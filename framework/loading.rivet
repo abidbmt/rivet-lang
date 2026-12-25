@@ -29,14 +29,17 @@ let GROWS = 0.1             -- MB more for pictures than before: new ones came. 
 let LAST = 0.25             -- how much of the bar that wait has
 let RESTLESS = 3.0          -- seconds it waits for long frames to end at most: a slow device has them all the time
 let PAUSES = 0.3            -- seconds without fetching, before it opens: a finished picture on its way paused 0.13 at most
-let FETCHES = 10            -- seconds it waits at most while Roblox fetches: a finished picture of 4,096 pixels took 7
+let FETCHES = 10            -- seconds it waits at most while Roblox fetches much
+let FEW = 3                 -- so many things at once aren't much: a picture that gets sharper in steps, or a game's small things
+let SHARPENS = 3.0          -- seconds it waits for so few: a finished picture had its first step 3.6 after it was shown
 let GIVES_BACK = 0.2        -- how much of its memory a picture that was only fetched gives back at once: a quarter, in the next frame
 let KEEPS = 0.15            -- seconds until what grew and gave nothing back is one that the device has finished
 let SETTLES = 1.0           -- seconds after the device finished a new picture, for the next: four at once came 0.6 apart
 let FINISHES = 3.5          -- seconds it waits for that at most: 2,048 pixels took 3 (a strong PC, 2026-12-25), and a sign can be missed
+let STARTS = 0.5            -- seconds the game's last files get to start, once all is ready
 let FADES = 0.3             -- seconds the dark takes to go
 
-let DARK_SHARE = 0.012      -- seconds of each frame that `breathe` gives to building while it is dark
+let DARK_SHARE = 0.03       -- seconds of each frame that `breathe` gives to building while it is dark: the frame stays under SMOOTH
 let SEEN_SHARE = 0.003      -- and once the game is seen
 
 let ACROSS = 16             -- so many shapes stand beside each other before the eye
@@ -65,6 +68,10 @@ client let shelf = Folder(Name: "Loaded")
 -- What `show_ahead` was given, for `fetch`.
 client let ahead: [Instance] = []
 
+-- The game's files start one after another in one thread, and a `client` block that waits holds up those after it.
+client let starting = coroutine.running()
+client var lets_go = false
+
 -- The keys that wait until the game is seen.
 client let held: [InputContext] = []
 
@@ -89,6 +96,7 @@ pub struct Pictures {
 
     -- When Roblox last fetched anything, and what all pictures take, in MB.
     busy_at: number = 0
+    much_at: number = 0
     took: number = 0
 
     -- When that last grew and by how much, while it isn't known yet whether that stays.
@@ -109,9 +117,13 @@ pub struct Pictures {
 
     -- A picture that was only fetched gives a quarter of its memory back in the next frame, and one the device has finished
     -- keeps it all (the F-16 on a PC, 2026-12-25). The fetching itself says nothing: a game asks for something all the time.
-    fn weigh(self, now: number, takes: number, fetches: bool) {
-        if fetches {
+    fn weigh(self, now: number, takes: number, fetches: int) {
+        if fetches > 0 {
             self.busy_at = now
+        }
+
+        if fetches > FEW {
+            self.much_at = now
         }
 
         if let grew = self.grew {
@@ -142,6 +154,11 @@ pub struct Pictures {
     -- Whether nothing comes any more. What Roblox has finished before says so in no other way.
     fn quiet(self, now: number) -> bool {
         now - self.busy_at > PAUSES and now - self.grew_at > CALM
+    }
+
+    -- Whether what still comes is no reason to stay dark: everything is there, and some of it gets sharper.
+    fn sharpens(self, now: number, since_ready: number) -> bool {
+        since_ready > SHARPENS and now - self.much_at > 1
     }
 }
 
@@ -176,9 +193,12 @@ pub client fn breathe() {
     }
 }
 
--- Waits until the game is seen.
+-- Waits until the game is seen. While the game's files still start it goes on a moment before that, in the dark: a file
+-- after this one may have something to `load`.
 pub client fn loaded() {
-    while loading {
+    let holds_up = coroutine.running() == starting
+
+    while loading and not (holds_up and lets_go) {
         await task.wait()
     }
 }
@@ -415,11 +435,23 @@ client fn look_at_frame(took: number) {
         look_at_pictures(now)
     }
 
-    pictures.weigh(now, Stats.GetMemoryUsageMbForTag(.GraphicsTexture), ContentProvider.RequestQueueSize > 0)
+    pictures.weigh(now, Stats.GetMemoryUsageMbForTag(.GraphicsTexture), ContentProvider.RequestQueueSize)
 
     if took > SMOOTH {
         restless_at = now
     }
+}
+
+-- Lets go who waits for the first picture while the game starts. Whether nothing more is to be loaded after that.
+client fn all_started() -> bool {
+    lets_go = true
+    let since = os.clock()
+
+    while coroutine.status(starting) != "dead" and os.clock() - since < STARTS {
+        await task.wait()
+    }
+
+    running == 0
 }
 
 client fn open() {
@@ -457,8 +489,10 @@ client fn open() {
             ready_at = ready_at ?? now
             let smooth = now - restless_at > CALM or since_ready > RESTLESS
 
-            if smooth and (pictures.quiet(now) or since_ready > FETCHES) {
-                break
+            if smooth and (pictures.quiet(now) or pictures.sharpens(now, since_ready) or since_ready > FETCHES) {
+                if lets_go or await all_started() {
+                    break
+                }
             }
         } else {
             -- A picture that is asked for only now is waited for from the start.

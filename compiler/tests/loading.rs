@@ -1,6 +1,6 @@
 //! What a player waits for before a game's first picture, `rivet.loading`:
 //! `tests/loading/` builds a small world in the dark, once to its end and once
-//! without one.
+//! without one. In `tests/loading-late/` an earlier file holds up a later one.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -25,10 +25,9 @@ fn luau_binary() -> PathBuf {
     home.join(version.trim()).join("build/luau")
 }
 
-#[test]
-fn dark_until_all_is_there_and_never_for_ever() {
+fn passes(game: &str) {
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
-        .args(["test", "tests/loading"])
+        .args(["test", game])
         .current_dir(repo())
         .env("RIVET_LUAU", luau_binary())
         .output()
@@ -39,4 +38,14 @@ fn dark_until_all_is_there_and_never_for_ever() {
         String::from_utf8_lossy(&out.stderr),
         String::from_utf8_lossy(&out.stdout)
     );
+}
+
+#[test]
+fn dark_until_all_is_there_and_never_for_ever() {
+    passes("tests/loading");
+}
+
+#[test]
+fn dark_for_what_a_file_held_up_loads() {
+    passes("tests/loading-late");
 }

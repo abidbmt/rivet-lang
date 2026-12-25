@@ -111,6 +111,8 @@ client {
 }
 ```
 
+The game's files start one after another, and a `client` block that waits holds up those after it. So `loaded()` lets such a block go on a moment earlier, in the dark, and it stays dark for what later files `load`. In a `spawn` block it holds up nothing and waits until the game is seen.
+
 The clock of `rivet.seen`, by which notes and hints count, starts with the first picture as well.
 
 ## When it opens

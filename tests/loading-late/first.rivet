@@ -1,0 +1,9 @@
+use rivet.loading.{loaded}
+
+-- A file that waits for the first picture in its `client` block. The files after it start only then.
+
+pub let NAME = "first"
+
+client {
+    await loaded()
+}
