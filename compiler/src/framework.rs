@@ -85,6 +85,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/seen.rivet",
         include_str!("../../framework/seen.rivet"),
     ),
+    // After `seen`, whose clock it holds.
+    (
+        "rivet/loading.rivet",
+        include_str!("../../framework/loading.rivet"),
+    ),
     (
         "rivet/note.rivet",
         include_str!("../../framework/note.rivet"),
@@ -262,6 +267,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/keycap.rivet",
         include_str!("../../framework/keycap.rivet"),
     ),
+    // It draws keys with `keycap`, in a `window`, and `gaze` and `seen` stand above.
+    (
+        "rivet/settings.rivet",
+        include_str!("../../framework/settings.rivet"),
+    ),
     (
         "rivet/goals.rivet",
         include_str!("../../framework/goals.rivet"),
@@ -269,6 +279,15 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/witness.rivet",
         include_str!("../../framework/witness.rivet"),
+    ),
+    // Reads what the witness has.
+    (
+        "rivet/here.rivet",
+        include_str!("../../framework/here.rivet"),
+    ),
+    (
+        "rivet/reopened.rivet",
+        include_str!("../../framework/reopened.rivet"),
     ),
     (
         "rivet/worlds.rivet",

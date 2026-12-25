@@ -95,7 +95,8 @@ client remote fn models_again() -> int {
     new_models
 }
 
-client {
+-- A test asks for it. Otherwise nothing is kept: in a real game nobody would ever let go of it again.
+client remote fn keep_frames() {
     looks.push(|| {
         see_models()
         let me = screen.own() ?? return
@@ -268,6 +269,7 @@ test fn falls_after(player: Player, seconds: int) -> bool {
 
 test("a replay shows what the screen showed") {
     let ana = await join("Ana")
+    keep_frames(ana)
     await can_play(ana)
 
     -- Longer than a replay goes back. In some of them a bot is faster.
@@ -298,6 +300,10 @@ let DEATHS = 2
 test("the eyes of the one who shot show what their screen showed") {
     numbers.fighting.a_side = 0
     let players = [await join("Ana"), await join("Ben")]
+
+    for player in players {
+        keep_frames(player)
+    }
 
     -- Until their screens' clocks have settled.
     await task.wait(10)

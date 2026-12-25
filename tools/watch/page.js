@@ -199,7 +199,7 @@ function shape_of(P, name, shapes) {
   g.bufferData(g.ARRAY_BUFFER, corners, g.STATIC_DRAW);
   [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([i, n, o]) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 32, o); });
   for (let i = 3; i < 8; i++) { g.enableVertexAttribArray(i); g.vertexAttribDivisor(i, 1); }
-  return P.made[name] = {vao, count: corners.length / 8, picture: s.picture, cut: s.cut};
+  return P.made[name] = {vao, count: corners.length / 8, picture: s.picture, cut: s.cut, two: s.two};
 }
 
 function skin_of(P, picture) {
@@ -287,6 +287,8 @@ function draw(P, W, shapes) {
     const s = put(name, rows);
     g.uniform1f(at.has, s.picture ? 1 : 0); g.uniform1f(at.cut, s.cut ? 1 : 0);
     g.bindTexture(g.TEXTURE_2D, s.picture ? skin_of(P, s.picture) : null);
+    // Roblox draws only the front of a mesh's triangles, unless its file asks for both.
+    if (s.two === false) g.enable(g.CULL_FACE); else g.disable(g.CULL_FACE);
     g.drawArraysInstanced(g.TRIANGLES, 0, s.count, rows.length / 16);
   };
   for (const [name, rows] of solid) show(name, rows);
@@ -294,6 +296,7 @@ function draw(P, W, shapes) {
   g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
   g.depthMask(false);
   for (const [, name, row] of glass.sort((x, y) => y[0] - x[0])) show(name, row);
+  g.disable(g.CULL_FACE);
   g.depthMask(true);
 }
 

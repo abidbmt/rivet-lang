@@ -1,9 +1,9 @@
+use rivet.loading.{loading}
 use rivet.act.{RATE}
 use rivet.window.{fit, room}
 use arena.{arena, screen}
 use bots.{begin_all, farm_goes_to}
 use field.{outside}
-use loading.{loading}
 use numbers.{METRE, numbers}
 use soldier.{Side, Soldier, fallen, start}
 use view.{away}

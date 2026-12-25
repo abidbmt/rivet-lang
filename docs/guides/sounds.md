@@ -289,7 +289,7 @@ client fn struck(wolf: int) {
 
 `sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
 
-`sound_out` is the fader all of it comes out of: a volume setting is `sound_out.Volume = 0.5`.
+`sound_out` is the fader all of it comes out of. A volume of one kind is `set_loud(.Voice, 0.5)`: a recording is an `.Effect` until its `kind` is `.Voice` or `.Music`. [Settings](settings.md) gives both to the player.
 
 ## In a test
 

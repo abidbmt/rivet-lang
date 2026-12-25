@@ -1,0 +1,20 @@
+use game.{arena, presses, run_and_hop, say}
+
+-- compiler/tests/act_at_once.rs reads what this prints as if it were Studio's log, and opens the moment again.
+workspace.SetAttribute("KeepsMoments", true)
+
+test("a moment is kept") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(2)
+    run_and_hop(ana)
+    await task.wait(6)
+    say(ana, "Ben runs beside you")
+    await task.wait(3)
+    await leave(ben)
+    say(ana, "You run alone")
+    await task.wait(7)
+    presses(ana)
+    await task.wait(4)
+    expect(arena.of(ana)[1].own().hops > 8)
+}

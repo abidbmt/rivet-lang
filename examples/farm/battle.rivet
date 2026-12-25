@@ -5,7 +5,7 @@ use rivet.walk.{ahead_of}
 use arena.{arena}
 use field.{field, outside}
 use ways.{ways_of}
-use bots.{Bot, bots, farm_goes_to, hear_shot, remove_bot}
+use bots.{Bot, bothers, bots, farm_goes_to, hear_shot, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
@@ -441,6 +441,28 @@ test("a bot holds its fire while a mate runs through behind the enemy") {
     let mates = its.count(|hit| hit.who == mate.id)
     print("{bot.man.own().rifle.shots} shots, {its.len()} hits, {mates} on the mate")
     expect(its.len() > 2 and mates == 0)
+}
+
+test("nobody goes right through the picture of a player who stands and looks out, and behind him they do") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let her = arena.of(ana)[1]
+    let bot = bots.find(|bot| bot.man.near.side == her.near.side)!
+    let ways = ways_of(field)
+
+    -- In the yard's gate, with the yard before her or behind her, and the bot goes from the west of it to the cart.
+    let costs = |yaw: number, speed: number| {
+        her.near.body.at = Vector3(-8, 0, 9) * METRE
+        her.near.body.yaw = yaw
+        her.near.body.velocity = Vector3.zAxis * speed
+        bot.man.near.body.at = Vector3(-13, 0, 6.5) * METRE
+        bot.from = ways.nearest(bot.man.near.body.at)
+        bothers(bot, ways.nearest(Vector3(-3.4, 0, 6) * METRE))
+    }
+
+    expect(costs(0, 0) > 0)
+    expect(costs(math.pi, 0) == 0)
+    expect(costs(0, 4 * METRE) == 0)
 }
 
 test("nobody in cover in the north field sees who walks between the house and the barn") {

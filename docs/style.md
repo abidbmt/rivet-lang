@@ -976,6 +976,36 @@ fn spawn_dummy(home: Vector3) {
 }
 ```
 
+What a client builds at the start goes into `load`, with `breathe` in its loops: it is dark until all of it stands, however fast the device is. A wait after so many parts, or a loading screen of so many seconds, is right for one device and wrong for the next.
+
+```rivet
+use rivet.loading.{breathe, load}
+
+client {
+    load() {
+        for i in 1..5000 {
+            await breathe()
+            Part(Anchored: true, Position: Vector3(i % 100 * 4, 0, i // 100 * 4), Parent: workspace)
+        }
+    }
+}
+```
+
+```rivet,avoid
+client {
+    for i in 1..5000 {
+        if i % 100 == 0 {
+            await task.wait()
+        }
+
+        Part(Anchored: true, Position: Vector3(i % 100 * 4, 0, i // 100 * 4), Parent: workspace)
+    }
+
+    await task.wait(5)
+    dark = false
+}
+```
+
 ## What an Instance holds
 
 A `type` with children names what a model holds; `as?` checks it once, and then `chest.Lid` reads the child. A player's character is a `Character`: `player.Character?.Humanoid`. Wait for what is still streaming in with `await`: `await x as? Chest`, `await chest.Glow`.
@@ -1069,6 +1099,8 @@ spawn {
 ```
 
 A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
+
+Change an amount in one go, with `+=` or `-=`: `purse.coins -= await price_of(item)` waits first and loses nothing. Not `let had = purse.coins` before the wait and `purse.coins = had - price` after it, which loses what came in meanwhile and warns.
 
 A function that runs lines its caller gives takes them last, as a `block`, and the call writes them after it, as `every` does; one that starts something that outlasts its call says `until life` after its values, and the caller says what it lasts until. Not a function value and a `Lifetime` passed in: a function value can't wait, and nothing checks that the caller ends what the function started.
 

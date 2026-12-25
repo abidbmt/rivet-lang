@@ -86,6 +86,13 @@ pub client fn show_legs(legs: Legs, at: CFrame, body: Body, inside: Inside, seen
     }
 }
 
+pub client fn drop_legs(legs: Legs) {
+    for one in legs.all {
+        one.leg.Destroy()
+        one.tyre.Destroy()
+    }
+}
+
 -- How high each drawn tyre's sole is over the ground, in metres. `origin` is where the drawn world's middle is.
 pub client fn soles(legs: Legs, origin: Vector3) -> [number] {
     legs.all.map(|one| {
