@@ -1,0 +1,35 @@
+use soldier.{Side}
+
+-- What the soldiers wear: one body in four sizes, and a uniform for each side.
+
+asset struct Kit {
+    @file("art/soldier.rbxm")
+    soldier: Model
+
+    @file("art/uniforms.rbxmx")
+    uniforms: Folder
+}
+
+pub client fn dressed(side: Side) -> Model {
+    let uniform = if side == .South { Kit.uniforms.Blue } else { Kit.uniforms.Sand }
+    let body = Kit.soldier.Clone()
+
+    for size in [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4] {
+        size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
+        let skin = uniform.Clone() ?? continue
+        skin.Parent = size
+    }
+
+    body
+}
+
+-- One of each side, for the pictures to be loaded.
+pub client fn both_dressed() -> [Model] {
+    let bodies = Side.cases.map(|side| dressed(side))
+
+    for body in bodies {
+        body.Parent = workspace
+    }
+
+    bodies
+}

@@ -1,8 +1,9 @@
+-- How a soldier who is shot falls, onto a real ground, and where they lie. `rivet.figure` uses it. A game doesn't read it itself.
+
+use rivet.metre.{METRE}
 use rivet.spring.{eased}
-use rivet.walk.{ahead_of}
-use field.{Field}
-use numbers.{METRE}
-use skeleton.{ARM_AT, COLLAR_AT, FOREARM, SHIN, THIGH, THIGH_AT, UPPER_ARM, limb, mirrored}
+use rivet.walk.{Ground, ahead_of}
+use rivet.skeleton.{ARM_AT, COLLAR_AT, FOREARM, SHIN, THIGH, THIGH_AT, UPPER_ARM, limb, mirrored}
 
 -- A body that falls. The hips drop first and the trunk goes over after them, along a way worked out from how the
 -- body stood to where the server says it lies. The arms, the legs and the gun hang from that by rods, and fall by
@@ -115,7 +116,7 @@ pub fn points(joints: [CFrame]) -> [Vector3] {
 
 -- Where a body lies: its feet at the place, its head the way it was hit, and out of any wall. The same on every
 -- screen, since it follows from what everybody is told.
-fn resting(field: Field, feet: Vector3, way: Vector3, yaw: number, kneels: bool) -> [Vector3] {
+pub fn resting[G: Ground](field: G, feet: Vector3, way: Vector3, yaw: number, kneels: bool) -> [Vector3] {
     let looks = ahead_of(yaw)
     let flat = Vector3(way.X, 0, way.Z)
     var up = if flat.Magnitude > 0.05 { flat.Unit } else { -looks }
@@ -183,7 +184,7 @@ fn trunk_of(at: [Vector3]) -> CFrame {
 }
 
 -- Where the gun lies: along the legs, on the side where it already is unless a wall stands there.
-fn beside(field: Field, feet: Vector3, down: CFrame, gun: CFrame, along: number) -> [Vector3] {
+fn beside[G: Ground](field: G, feet: Vector3, down: CFrame, gun: CFrame, along: number) -> [Vector3] {
     let up = Vector3(down.UpVector.X, 0, down.UpVector.Z).Unit
     let out = up.Cross(Vector3.yAxis)
     var side = if (gun.Position - feet).Dot(out) < 0 { -1 } else { 1 }
@@ -199,7 +200,7 @@ fn beside(field: Field, feet: Vector3, down: CFrame, gun: CFrame, along: number)
 }
 
 -- From the joints as drawn now, and the points a frame before.
-pub fn begin(field: Field, joints: [CFrame], was: [Vector3], dt: number, feet: Vector3, way: Vector3, yaw: number, kneels: bool, gun: CFrame) -> Fall {
+pub fn begin[G: Ground](field: G, joints: [CFrame], was: [Vector3], dt: number, feet: Vector3, way: Vector3, yaw: number, kneels: bool, gun: CFrame) -> Fall {
     let at = points(joints)
     let before: [Vector3] = []
     let share = DT / math.max(dt, 1e-3)

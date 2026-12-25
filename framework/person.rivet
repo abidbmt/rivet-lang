@@ -1,33 +1,72 @@
-use rivet.act.{RATE}
-use numbers.{METRE, numbers}
-use soldier.{Near, Soldier}
+-- What a screen knows of a soldier it draws: the body, what the hands do, and whether they stand, lie, sit or hang over
+-- somebody's shoulders. How to use it: docs/guides/soldier.md.
+--
+--     use rivet.person.{Person, Seen}
+--     use rivet.rifle.{Arms}
+--     use rivet.walk.{Walker}
+--
+--     struct Near: Seen {
+--         body: Walker = Walker()
+--         arms: Arms = Arms()
+--
+--         fn person(self) -> Person {
+--             Person(body: self.body, arms: self.arms)
+--         }
+--     }
+--
+-- `rivet.others` draws whoever says that of themselves, and `rivet.shapes` is what a bullet meets of them.
+
+use rivet.metre.{METRE}
+use rivet.act.{RATE, Since, Thing}
+use rivet.rifle.{Arms, Handling}
+use rivet.walk.{Walker}
 
 -- How a soldier stood at one moment. The picture of them and what a bullet meets both come from it, so a player
 -- hits what the screen showed.
 
-pub enum Part {
-    Head
-    Body
-    Leg
+-- What everybody sees of somebody. A game's own `Near` tells it with `person`.
+pub struct Person {
+    body: Walker = Walker()
+    arms: Arms = Arms()
+    posture: Posture = .Stands
 
-    fn called(self) -> string {
-        match self {
-            Head => "head"
-            Body => "chest"
-            Leg => "leg"
-        }
-    }
+    -- When the posture began.
+    since: Since = Since()
+}
+
+pub enum Posture {
+    -- On their own feet, or on a climb.
+    Stands
+
+    -- They fell, and lie: which way the blow went, and whether they live and may get up again.
+    Lies(way: Vector3, lives: bool)
+
+    -- On a bench, with the feet on the floor at their place.
+    Sits
+
+    -- Limp across the shoulders of somebody who stands at their place.
+    Slung
+}
+
+pub trait Seen {
+    fn person(self) -> Person
 }
 
 pub struct Stance {
     feet: Vector3
-    near: Near
+    near: Person
+    how: Handling
 
     -- How many strides the feet are ahead of the count of `near`: see `keep_ahead` in feet.rivet.
     ahead: number = 0
 
     -- Where who stands or stops comes to rest: the last word tells it before the body is drawn there.
     rest: Rest? = nil
+
+    -- The highest step they take without climbing, in studs.
+    fn step(self) -> number {
+        self.how.walking.step_high * METRE
+    }
 }
 
 -- Where the feet come to rest, and whether on the knee.
@@ -45,15 +84,15 @@ let AHEAD = 8
 -- Steps a soldier is drawn on without a word of them.
 let FARTHEST = 8
 
-fn stance(man: Soldier, moment: number) -> Stance {
-    let near = man.near_at(moment)
-    Stance(feet: near.body.feet(numbers.man.walking), near: near)
+fn stance[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: number) -> Stance {
+    let near = man.near_at(moment).person()
+    Stance(feet: near.body.feet(how.walking), near: near, how: how)
 }
 
 -- How a soldier stood at a moment, in steps of the server. The place is straight on between what is known, and
 -- past the last word on at the speed they had. A turn that went on would swing past its end, so the look, the
 -- crouch and the lean are the library's, `body`: some steps older, and always between two words.
-pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
+pub fn stood[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: number, body: Person) -> Stance {
     let track = man.track
     var i = track.ticks.len()
 
@@ -61,25 +100,25 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
         i -= 1
     }
 
-    let there = stance(man, moment)
+    let there = stance(man, how, moment)
 
     if i == 0 {
         return there
     }
 
     if i == track.ticks.len() {
-        if there.near.doing is .Up and there.near.body.climb == nil {
+        if there.near.posture is .Stands and there.near.body.climb == nil {
             let seconds = math.min(moment - track.ticks[i], FARTHEST) / RATE
             let speed = flat_speed(there.near)
             there.feet += there.near.body.velocity * seconds
-            there.near.body.stride += speed * seconds / numbers.man.walking.pace(speed, there.near.body.crouch)
+            there.near.body.stride += speed * seconds / how.walking.pace(there.near.body)
         }
     } else {
         -- What stood still was told of only once it moved again, one step or two before the next word.
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
-        let next = track.nears[i + 1]
-        let there_next = if next.body.climb == nil { next.body.at } else { stance(man, to).feet }
+        let next = track.nears[i + 1].person()
+        let there_next = if next.body.climb == nil { next.body.at } else { stance(man, how, to).feet }
 
         if moment > from and (there_next - there.feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
@@ -88,7 +127,7 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
         }
     }
 
-    there.rest = rests_at(man, i, moment)
+    there.rest = rests_at(man, how, i, moment)
 
     -- A new life looks its own way at once.
     if (body.body.at - there.near.body.at).Magnitude < 3 * METRE {
@@ -100,7 +139,7 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
 
 -- Where a soldier comes to rest as far as is known at a moment, whose last word before it is the `i`th. Or `nil`, for
 -- who goes on.
-fn rests_at(man: Soldier, i: int, moment: number) -> Rest? {
+fn rests_at[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, i: int, moment: number) -> Rest? {
     let track = man.track
     var k = i
 
@@ -108,8 +147,8 @@ fn rests_at(man: Soldier, i: int, moment: number) -> Rest? {
         k += 1
     }
 
-    let near = track.nears[k]
-    let before = if k > 1 { track.nears[k - 1] } else { near }
+    let near = track.nears[k].person()
+    let before = if k > 1 { track.nears[k - 1].person() } else { near }
     let speed = flat_speed(near)
     let stops = k > 1 and (flat_speed(before) - speed) * RATE / (track.ticks[k] - track.ticks[k - 1]) > STOPS
 
@@ -118,7 +157,7 @@ fn rests_at(man: Soldier, i: int, moment: number) -> Rest? {
     }
 
     -- The walk's own numbers say how fast it stops.
-    let seconds = speed * numbers.man.walking.stop_in / numbers.man.walking.walk_speed
+    let seconds = speed * how.walking.stop_in / how.walking.walk_speed
 
     Rest(
         feet: near.body.at + Vector3(near.body.velocity.X, 0, near.body.velocity.Z) * (seconds / 2),
@@ -131,7 +170,7 @@ pub struct Glance {
     feet: Vector3
     yaw: number
     stride: number
-    near: Near
+    near: Person
 
     -- Seconds since the hands began what they do.
     raised: number
@@ -139,7 +178,7 @@ pub struct Glance {
 
 -- The same as `stood` tells, for far less work, or `nil` for who doesn't walk or stand. `older` is how many steps
 -- the look is behind the place.
-pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
+pub fn glanced[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: number, older: number) -> Glance? {
     let track = man.track
     let last = track.ticks.len()
     var i = last
@@ -148,11 +187,16 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         i -= 1
     }
 
-    if i == 0 or track.nears[i].doing is not .Up or track.nears[i].body.climb != nil {
+    if i == 0 {
         return nil
     }
 
-    let near = track.nears[i]
+    let near = track.nears[i].person()
+
+    if near.posture is not .Stands or near.body.climb != nil {
+        return nil
+    }
+
     var feet = near.body.at
     var stride = near.body.stride
 
@@ -160,13 +204,13 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         let seconds = math.clamp(moment - track.ticks[i], 0, FARTHEST) / RATE
         let speed = flat_speed(near)
         feet += near.body.velocity * seconds
-        stride += speed * seconds / numbers.man.walking.pace(speed, near.body.crouch)
+        stride += speed * seconds / how.walking.pace(near.body)
     } else {
-        let next = track.nears[i + 1]
+        let next = track.nears[i + 1].person()
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
 
-        if next.doing is .Up and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
+        if next.posture is .Stands and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
             stride = math.lerp(stride, next.body.stride, t)
             feet = feet.Lerp(next.body.at, t)
@@ -181,19 +225,19 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         k -= 1
     }
 
-    var yaw = track.nears[k].body.yaw
+    var yaw = track.nears[k].person().body.yaw
 
     if k < last {
         let to = track.ticks[k + 1]
         let from = math.max(track.ticks[k], to - 2)
-        let turn = (track.nears[k + 1].body.yaw - yaw + math.pi) % (2 * math.pi) - math.pi
+        let turn = (track.nears[k + 1].person().body.yaw - yaw + math.pi) % (2 * math.pi) - math.pi
         yaw += turn * math.clamp((then - from) / (to - from), 0, 1)
     }
 
     Glance(feet: feet, yaw: yaw, stride: stride, near: near, raised: near.arms.since.age_at(moment))
 }
 
-fn turned(there: Stance, body: Near) {
+fn turned(there: Stance, body: Person) {
     let near = there.near
     near.body.yaw = body.body.yaw
     near.body.pitch = body.body.pitch
@@ -202,12 +246,12 @@ fn turned(there: Stance, body: Near) {
     near.body.velocity = body.body.velocity
 
     -- Up and down steps the feet go at a pace of their own, which the speed doesn't tell.
-    if near.doing is .Up and near.body.climb == nil and near.body.velocity.Y == 0 {
+    if near.posture is .Stands and near.body.climb == nil and near.body.velocity.Y == 0 {
         there.feet = Vector3(there.feet.X, body.body.at.Y, there.feet.Z)
     }
 }
 
 -- Metres a second over the ground.
-pub fn flat_speed(near: Near) -> number {
+pub fn flat_speed(near: Person) -> number {
     Vector3(near.body.velocity.X, 0, near.body.velocity.Z).Magnitude / METRE
 }

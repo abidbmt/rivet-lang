@@ -1,6 +1,8 @@
-use body.{Part, limbs_met, stood}
 use numbers.{numbers}
-use rivet.bullet.{Flight, Round, flies}
+use rivet.bullet.{Flight, Limb, Round, flies}
+use rivet.person.{Stance, stood}
+use rivet.shapes.{Part, limbs_met}
+use rivet.walk.{Ground}
 use soldier.{Now, Soldier, fallen}
 use valley.{Place, field}
 
@@ -43,11 +45,16 @@ pub fn fly_on(man: Soldier, at: Now) {
     }
 }
 
+-- What of somebody a bullet meets: nothing of those on the truck.
+pub fn limbs_to_hit[G: Ground](body: Stance, ground: G) -> [Limb[Part]]? {
+    if body.near.posture is .Sits { nil } else { limbs_met(body, ground) }
+}
+
 -- Moves one on by a step, and hurts whom it meets. Whether it is still in the air then.
 fn stays_in_the_air(round: Round, by: Soldier, at: Now) -> bool {
     let moment = math.min(at.view, at.tick - 1)
     let near = numbers.man.aiming.passes_within
-    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, moment)), |other| shake(other, at), near)
+    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_to_hit(stood(other, numbers.man, moment, at.near(other).person()), field), |other| shake(other, at), near)
 
     if met == nil {
         return round.flies_on()

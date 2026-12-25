@@ -1,7 +1,8 @@
 use rivet.sound.{Recording, play}
 use aboard.{Aboard, aboard, mine, worker}
 use arena.{screen}
-use sounds.{SAYS_CLOSE, SAYS_DRIVER_HIT, SAYS_ENGINE_GONE, SAYS_FIRE, SAYS_GLANCED, SAYS_GUNNER_HIT, SAYS_HE_BURNS, SAYS_HIT, SAYS_WHEEL_LOST}
+use harm.{BOILS}
+use sounds.{SAYS_CLOSE, SAYS_DRIVER_HIT, SAYS_ENGINE_GONE, SAYS_FIRE, SAYS_FUEL, SAYS_GET_OUT, SAYS_GLANCED, SAYS_GUNNER_HIT, SAYS_HE_BURNS, SAYS_HIT, SAYS_HOT, SAYS_JAMMED, SAYS_WATER, SAYS_WHEEL_LOST}
 use things.{Mark, man_of}
 use vehicle.{Job}
 
@@ -17,16 +18,27 @@ struct Line {
     who: Job
     words: Recording
     at: number
+
+    -- The man who says it, wherever he sits by then. Without him, whoever has the place.
+    by: int? = nil
 }
 
 -- The crew as it was a moment ago.
 struct Crew {
     number: int
-    out: [Job]
+
+    -- Who sat where, of those who could speak.
+    men: [Job: int]
+
     burning: bool
     drives: bool
     wheels: int
     lost: bool
+    water: bool
+    fuel: bool
+    hot: bool
+    powder: bool
+    jammed: bool
 }
 
 client let lines: [Line] = []
@@ -39,14 +51,21 @@ client var struck_at = -math.huge
 client var target: int? = nil
 client var target_at = 0.0
 
-client fn is_out(found: Aboard, job: Job) -> bool {
-    let place = found.vehicle.place_for(job) ?? return true
-    man_of(screen.near(worker(found.car, place) ?? return true))?.out ?? true
+-- Who sits there and can speak.
+client fn man_at(found: Aboard, job: Job) -> int? {
+    let place = found.vehicle.place_for(job) ?? return nil
+    let mover = worker(found.car, place) ?? return nil
+    if is_out(mover.id) { nil } else { mover.id }
 }
 
--- `later` is in how many seconds.
-pub client fn say(who: Job, words: Recording, later: number = 0) {
-    lines.push(Line(who: who, words: words, at: os.clock() + later))
+-- Whether he knows nothing of the world any more.
+client fn is_out(id: int) -> bool {
+    man_of(screen.near(screen.at.thing(id) ?? return true))?.out ?? true
+}
+
+-- `later` is in how many seconds. `by` is the man who saw it: he says it also when he has left his place to see to it.
+pub client fn say(who: Job, words: Recording, later: number = 0, by: int? = nil) {
+    lines.push(Line(who: who, words: words, at: os.clock() + later, by: by))
 }
 
 client fn speak(found: Aboard, mine: Job) {
@@ -60,7 +79,7 @@ client fn speak(found: Aboard, mine: Job) {
     let line = lines.find(|line| line.at <= now) ?? return
     lines.retain(|other| other != line)
 
-    if line.who != mine and not is_out(found, line.who) {
+    if line.who != mine and not is_out(line.by ?? man_at(found, line.who) ?? return) {
         let (from, to) = line.words.takes[1]
         speaks_until = now + to - from + BREATH
         play(line.words)
@@ -117,10 +136,40 @@ pub client fn went_close() {
     }
 }
 
+client fn is_jammed(found: Aboard) -> bool {
+    for (i, part) in found.vehicle.parts.enumerate() {
+        if part.job == .TurretRing and found.car.harm.part(i) == .Out {
+            return true
+        }
+    }
+
+    false
+}
+
 client fn watch(found: Aboard) {
     let car = found.car
-    let out = [Job.Driver, Job.Gunner, Job.Commander].filter(|job| is_out(found, job))
-    let now = Crew(number: car.number, out: out, burning: car.burning, drives: car.able.drive > 0, wheels: car.motion.gone.len(), lost: car.lost)
+    let men: [Job: int] = [:]
+
+    for job in [Job.Driver, Job.Gunner, Job.Commander] {
+        men[job] = man_at(found, job) ?? continue
+    }
+
+    let engine = car.motion.engine
+
+    let now = Crew(
+        number: car.number,
+        men: men,
+        burning: car.harm.fire > 0,
+        drives: car.able.drive > 0,
+        wheels: car.motion.gone.len(),
+        lost: car.lost,
+        water: engine.water_leak > 0,
+        fuel: engine.fuel_leak > 0,
+        hot: engine.heat > BOILS,
+        powder: car.harm.powder > 0,
+        jammed: is_jammed(found),
+    )
+
     let before = was
     was = now
 
@@ -128,22 +177,40 @@ client fn watch(found: Aboard) {
         return
     }
 
-    let falls = |job: Job| out.contains(job) and not before.out.contains(job)
-
-    if falls(.Driver) {
-        say(.Commander, SAYS_DRIVER_HIT, later: 0.5)
-    } else if falls(.Gunner) {
-        say(.Commander, SAYS_GUNNER_HIT, later: 0.5)
+    let tells = |who: Job, words: Recording, later: number| {
+        say(who, words, later: later, by: before.men[who] ?? return)
     }
 
-    if now.burning and not before.burning {
-        say(.Commander, SAYS_FIRE, later: 0.7)
+    let falls = |job: Job| if let man = before.men[job] { is_out(man) } else { false }
+
+    if falls(.Driver) {
+        tells(.Commander, SAYS_DRIVER_HIT, 0.5)
+    } else if falls(.Gunner) {
+        tells(.Commander, SAYS_GUNNER_HIT, 0.5)
+    }
+
+    if now.powder and not before.powder {
+        tells(.Commander, SAYS_GET_OUT, 0)
+    } else if now.burning and not before.burning {
+        tells(.Commander, SAYS_FIRE, 0.7)
+    }
+
+    if now.jammed and not before.jammed {
+        tells(.Gunner, SAYS_JAMMED, 0.8)
     }
 
     if now.wheels > before.wheels {
-        say(.Driver, SAYS_WHEEL_LOST, later: 0.8)
-    } else if before.drives and not now.drives and car.able.steers {
-        say(.Driver, SAYS_ENGINE_GONE, later: 0.8)
+        tells(.Driver, SAYS_WHEEL_LOST, 0.8)
+    }
+
+    if before.drives and not now.drives and car.able.steers {
+        tells(.Driver, SAYS_ENGINE_GONE, 0.8)
+    } else if now.hot and not before.hot {
+        tells(.Driver, SAYS_HOT, 0)
+    } else if now.water and not before.water {
+        tells(.Driver, SAYS_WATER, 0.8)
+    } else if now.fuel and not before.fuel {
+        tells(.Driver, SAYS_FUEL, 0.8)
     }
 }
 

@@ -27,7 +27,7 @@ client {
     screen.drawn = |dt| {
         draw_country()
         draw_truck(dt)
-        draw_others()
+        draw_others(dt)
         find_leader()
         find_goal()
         draw(dt)
