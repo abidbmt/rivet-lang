@@ -10,8 +10,14 @@ into a copy of it, prints the boxes of its rules. Then two things are asked, eac
 - of what is drawn solid, as high as a man: is there a box? Where none is, one walks and shoots through a wall.
 
 What is off by more than `--off` metres (0.15) counts, and what is off over more than `--most` square metres (2) of it
-is named, the worst first. The game's own file says what is so on purpose, each with its reason: `PASSES Chair ...` lets
-a shape or a box pass, and `OFF 0.4 Roof ...` lets a box be so far off.
+is named, the worst first. The game's own file says what is so on purpose, each with its reason:
+
+    PASSES Chair one walks through what is small      nothing is asked of what is called so
+    OFF 0.4 Roof it is made of steps                  it may be so many metres off
+    MOST 9 one drives here                            so many square metres of a thing may be off
+    GROUND x z y                                      how high the ground is there: a net of places, for a game with hills
+
+and `-- SECONDS 45` when its world stands only after so long.
 """
 import argparse
 import collections
@@ -63,6 +69,27 @@ class Box:
         return f"{self.what} at {', '.join(f'{v:.1f}' for v in self.at / M)}, {' × '.join(f'{v:.2f}' for v in self.size / M)} m"
 
 
+class Ground:
+    """How high the ground is: level at 0 where a game says nothing, or between the `GROUND` places it prints."""
+
+    def __init__(self, places):
+        if not places:
+            self.high = None
+            return
+        x, z, y = np.array(places, float).T
+        self.x, self.z = np.unique(x), np.unique(z)
+        self.high = y[np.lexsort((z, x))].reshape(len(self.x), len(self.z))
+
+    def under(self, points):
+        if self.high is None:
+            return np.zeros(len(points))
+        i = np.clip((points[:, 0] - self.x[0]) / (self.x[1] - self.x[0]), 0, len(self.x) - 1.001)
+        j = np.clip((points[:, 2] - self.z[0]) / (self.z[1] - self.z[0]), 0, len(self.z) - 1.001)
+        a, b = i.astype(int), j.astype(int)
+        u, v = i - a, j - b
+        return (self.high[a, b] * (1 - v) + self.high[a, b + 1] * v) * (1 - u) + (self.high[a + 1, b] * (1 - v) + self.high[a + 1, b + 1] * v) * u
+
+
 class Rules:
     """All the boxes, and which of them are near."""
 
@@ -81,7 +108,7 @@ class Rules:
         return out
 
 
-def bare(box, rules, scene, off, luck):
+def bare(box, rules, ground, scene, off, luck):
     """How many square metres of a box's faces stop a bullet with nothing drawn within `off` metres of them."""
     out = 0.0
     for axis in (0, 1, 2):
@@ -96,14 +123,14 @@ def bare(box, rules, scene, off, luck):
             points = at @ box.axes.T + box.at
             # A face against another box, the ground or under it is nobody's to see.
             before = points + way * box.axes[:, axis] * 0.05 * M
-            points = points[~rules.held(before, 0, but=box) & (points[:, 1] > 0.05 * M)]
+            points = points[~rules.held(before, 0, but=box) & (points[:, 1] > ground.under(points) + 0.05 * M)]
             if len(points):
                 far = scene.far(np.repeat(points, len(AROUND), 0), np.tile(AROUND, (len(points), 1)), off * M)
                 out += np.isinf(far).reshape(len(points), -1).all(1).sum() / count * area
     return out
 
 
-def open_to(part, rules, off, luck):
+def open_to(part, rules, ground, off, luck):
     """How many square metres of something drawn, as high as a man, lie in no box."""
     corners = part.corners()
     areas = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2 / M / M
@@ -111,7 +138,8 @@ def open_to(part, rules, off, luck):
     count = min(4000, max(60, int(whole * EACH)))
     pick = luck.choice(len(corners), count, p=areas / whole)
     points = np.einsum("ij,ijk->ik", luck.dirichlet([1, 1, 1], count), corners[pick])
-    high = (points[:, 1] > LOW * M) & (points[:, 1] < HIGH * M)
+    over = points[:, 1] - ground.under(points)
+    high = (over > LOW * M) & (over < HIGH * M)
     if not high.any():
         return 0.0
     return (~rules.held(points[high], off * M)).sum() / count * whole
@@ -121,7 +149,7 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game")
     ask.add_argument("--off", type=float, default=0.15)
-    ask.add_argument("--most", type=float, default=2)
+    ask.add_argument("--most", type=float)
     ask.add_argument("--again", action="store_true", help="look at what the last run left, without playing")
     ask = ask.parse_args()
     game = os.path.abspath(ask.game)
@@ -130,7 +158,9 @@ def main():
     record, said = folder + ".weighed", folder + ".boxes"
     if not ask.again:
         os.makedirs(watch.CACHE, exist_ok=True)
-        folder = watch.copy_of(game, os.path.join(watch.ROOT, "tools/drawn", name + ".rivet"), 21)
+        play = os.path.join(watch.ROOT, "tools/drawn", name + ".rivet")
+        seconds = re.search(r"^-- SECONDS (\d+)", open(play).read(), re.M)
+        folder = watch.copy_of(game, play, int(seconds[1]) if seconds else 21)
         os.environ["WATCH_BY"] = "weighed.luau"
         out = watch.play_it(folder, record)
         open(said, "w").write(out)
@@ -140,6 +170,12 @@ def main():
     boxes = [Box(w[1:]) for w in told if w[:1] == ["BOX"]]
     passes = {w[1]: " ".join(w[2:]) for w in told if w[:1] == ["PASSES"]}
     offs = {w[2]: float(w[1]) for w in told if w[:1] == ["OFF"]}
+
+    most = ask.most or next((float(w[1]) for w in told if w[:1] == ["MOST"]), 2)
+
+    def off_of(what):
+        return next((far for word, far in offs.items() if re.fullmatch(word, what)), ask.off)
+
     if not boxes:
         sys.exit(f"tools/drawn/{name}.rivet printed no box:\n" + open(said).read()[-2000:])
 
@@ -160,12 +196,13 @@ def main():
         return word
 
     rules, scene = Rules(boxes), Scene(np.concatenate([p.corners() for p in parts]))
-    empty = [(bare(b, rules, scene, offs.get(b.what, ask.off), luck), str(b)) for b in boxes if not named(b.what)]
-    loose = [(open_to(p, rules, ask.off, luck), f"{p.called} at {', '.join(f'{v:.1f}' for v in p.at / M)}") for p in parts if not named(p.called)]
+    ground = Ground([w[1:4] for w in told if w[:1] == ["GROUND"]])
+    empty = [(bare(b, rules, ground, scene, off_of(b.what), luck), str(b)) for b in boxes if not named(b.what)]
+    loose = [(open_to(p, rules, ground, off_of(p.called), luck), f"{p.called} at {', '.join(f'{v:.1f}' for v in p.at / M)}") for p in parts if not named(p.called)]
     print(f"{len(boxes):,} boxes, {len(parts):,} parts that stay and hide")
     failed = False
     for what, rows in (("A bullet stops where nothing is drawn", empty), ("Drawn solid, and no box is there", loose)):
-        over = sorted((r for r in rows if r[0] > ask.most), reverse=True)
+        over = sorted((r for r in rows if r[0] > most), reverse=True)
         failed |= bool(over)
         print(f"{'FAIL' if over else 'ok  '}  {what}: {len(over)} of {len(rows):,}, {sum(r[0] for r in rows):.1f} m² in all")
         for area, one in over[:10]:

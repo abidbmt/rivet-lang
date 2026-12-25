@@ -31,11 +31,20 @@ test("a stick held halfway turns the wheels a little, a trigger pressed halfway 
     expect(still < 0.01 and half > whole * 0.12 and half < whole * 0.5)
 
     tilt(ana, .Thumbstick1, Vector2.zero)
-    tilt(ana, .ButtonR2, 0.5)
-    await task.wait(3)
-    let slow = speed_of(ana)
-    tilt(ana, .ButtonR2, 1)
-    await task.wait(3)
-    print("half the pedal {slow} m/s, all of it {speed_of(ana)}")
-    expect(slow > 0.5 and speed_of(ana) > slow * 1.2)
+    let car = car_in(man_led_by(ana)!.seat!, arena.at)!
+    let stands = car.motion.copy()
+    let speeds: [number] = []
+
+    -- From a stand each time: a car that already rolls gets faster at half the pedal too.
+    for share in [0, 0.5, 1] {
+        tilt(ana, .ButtonR2, 0)
+        await task.wait(0.5)
+        car.motion = stands.copy()
+        tilt(ana, .ButtonR2, share)
+        await task.wait(3)
+        speeds.push(speed_of(ana))
+    }
+
+    print("no pedal {speeds[1]} m/s, half of it {speeds[2]}, all of it {speeds[3]}")
+    expect(speeds[1] < 0.3 and speeds[2] > 0.5 and speeds[3] > speeds[2] * 1.2)
 }

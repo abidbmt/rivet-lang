@@ -6,7 +6,7 @@ The farm in the east is cut off. The other side holds eight places along the roa
 
 The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step is [rivet.car](../../docs/guides/cars.md)'s, which works out the engine, the springs, the tyres and what the hull runs into. The valley answers it what is under a wheel and what a hull is in. The turret points where its gunner looks, so it answers him at once whoever drives.
 
-The valley is 1,500 by 400 metres. From the camp in the west the road goes over a kerb, ruts, a ford, a hill of 14 degrees, mud, a sharp bend and the roughest stretch, to the farm in the east.
+The valley is 1,500 by 400 metres. From the camp in the west the road goes over ruts, a ford, a hill of 14 degrees, mud, a sharp bend and the roughest stretch, to the farm in the east.
 
 | File | What it holds |
 |---|---|
