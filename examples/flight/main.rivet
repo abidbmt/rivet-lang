@@ -8,10 +8,10 @@ use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
-use pilot.{Grey, Gunner, Helper, fly_to, grey_pilot, holds_on}
+use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press, turned}
 use gun.{REACH, sight}
 use plane.{Near, Said, begin, put, rules, start, waits}
-use sense.{Wake, dark, eased, felt, leave, tremble}
+use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
@@ -152,10 +152,8 @@ client var aimed = false
 
 -- What the helper remembers of this hand.
 client var helper = Helper()
-client let gunner = Gunner()
 
--- Where the ring is, as it was last drawn, and how the camera outside is turned.
-client var ring: Vector3? = nil
+-- How the camera outside is turned.
 client var out = CFrame()
 
 -- How far the mouse has gone since the last start, and whether that or a key counts as steering.
@@ -193,7 +191,7 @@ client var behind_for = 0.0
 client let wakes: [int: Wake] = [:]
 client var inside_view = false
 client var chasing = false
-client var keys = Vector2.zero
+client var both = Both()
 client var pedals = 0.0
 client var clock = 0.0
 client var ease = Vector3.zero
@@ -335,12 +333,15 @@ client fn hold(tick: int) {
         return
     }
 
-    -- A key is all or nothing: a hand would take a fifth of a second.
-    -- Two at once are both pressed whole.
-    keys += (Vector2(math.sign(push.X), math.sign(push.Y)) - keys) * 0.16
+    -- Two keys at once are both pressed whole.
+    let pressed = Vector2(math.sign(push.X), math.sign(push.Y))
     pedals = math.lerp(pedals, rudder, 0.16)
     let stick = Stick()
     let (_, _, back) = axes(plane.near.body)
+
+    if pressed != Vector2.zero {
+        chasing = false
+    }
 
     if chasing {
         for thing in screen.things() {
@@ -364,19 +365,10 @@ client fn hold(tick: int) {
         stick.pitch = if math.abs(grip.Y) < 0.04 { 0 } else { bend(grip.Y) }
         aim = back * -1
         helper = Helper()
+        both.flies = false
+        press(plane.near, pressed, both, stick)
     } else {
-        fly_to(plane.near, holds_on(gunner, aim, if chasing { nil } else { ring }), stick, helper, gunner)
-        stick.pitch = eased(plane.near.pilot, stick.pitch)
-    }
-
-    -- A held key takes its own axis from the mouse and leaves it the others. The circle stays where it is: let go, the
-    -- aircraft flies there again. On the wheels the keys steer, and the circle waits before the nose.
-    stick.pitch = math.lerp(stick.pitch, eased(plane.near.pilot, -math.sign(keys.Y)), math.abs(keys.Y))
-    stick.roll = math.lerp(stick.roll, math.sign(keys.X), math.abs(keys.X))
-
-    if keys.Magnitude > 0.15 and plane.near.wheels.rests > 0.03 {
-        aim = back * -1
-        helper = Helper()
+        aim = fly_both(plane.near, aim, pressed, both, stick, helper)
     }
 
     hands.pitch = stick.pitch
@@ -594,6 +586,9 @@ client fn draw(dt: number) {
     let trembles = CFrame.Angles(wave(t) * shake, wave(t + 40) * shake, wave(t + 80) * shake)
     var want = CFrame()
 
+    -- While the keys fly, the circle goes with the nose as it is drawn.
+    let circle: Vector3 = turned(both, body, near.inside) * aim
+
     -- It turns to the other as far as a neck does, 140 degrees. Longer behind the seat than a second, it lets go.
     if let to = other {
         let there: Vector3 = at.VectorToObjectSpace(to)
@@ -619,7 +614,7 @@ client fn draw(dt: number) {
     if let to = glance {
         want = CFrame.lookAt(Vector3.zero, over_sill(at.VectorToObjectSpace(to)), Vector3.yAxis)
     } else if not looks and by_mouse {
-        want = if grips { CFrame.Angles(math.max(grip.Y, 0) * 0.12, 0, 0) } else { CFrame.lookAt(Vector3.zero, over_sill(at.VectorToObjectSpace(aim)), Vector3.yAxis) }
+        want = if grips { CFrame.Angles(math.max(grip.Y, 0) * 0.12, 0, 0) } else { CFrame.lookAt(Vector3.zero, over_sill(at.VectorToObjectSpace(circle)), Vector3.yAxis) }
     }
 
     nearer = math.lerp(nearer, if Keys.zoom.GetState() { 1 } else { 0 }, 1 - math.exp(-dt * 12))
@@ -632,7 +627,7 @@ client fn draw(dt: number) {
     } else {
         -- With the circle the horizon stays level and the picture goes where the mouse does; the aircraft flies after
         -- it. Who holds the stick sees what the aircraft does.
-        let to = glance ?? (if looks { other ?? aim } else { aim })
+        let to = glance ?? (if looks { other ?? circle } else { circle })
         let free = by_mouse and not grips
         out = if free { level_to(out, to, dt) } else { at.Rotation * lean }
         behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks and os.clock() - glanced_at > 0.7 { 40 } else { 9 })))
@@ -689,7 +684,6 @@ client fn draw(dt: number) {
 
     -- Until somebody's first hit: what the ring is.
     let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
-    ring = points
     let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
     show_news(if os.clock() < news_until and not near.wheels.down { news } else { ring_says }, warning)
 
@@ -710,7 +704,7 @@ client fn draw(dt: number) {
     }
 
     let help = if all_keys { help_text(by_mouse, grips, friends) } else { hint_of(near, body, target, range, at, dt) }
-    show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, marked, help, dt)
+    show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { circle } else { nil }, if by_mouse and grips { grip } else { nil }, marked, help, dt)
 
     drawn_tick = screen.at.tick
 
@@ -844,6 +838,7 @@ client {
             let (_, _, back) = axes(plane.near.body)
             aim = back * -1
             helper = Helper()
+            both = Both()
             grip = Vector2.zero
             looks = false
             brake_out = false
