@@ -110,6 +110,7 @@ many come at its base it calls everybody home, and once they are beaten it strik
 | [calls.rivet](calls.rivet) | Squads that call from where the player isn't looking |
 | [plant_shown.rivet](plant_shown.rivet) | What a player sees of the belts, and the shells in the air |
 | [controls.rivet](controls.rivet) | Picking, sending, and drawing a front |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: how the view moves, keys, sound, picture. Alone, the battle waits meanwhile |
 | [taught.rivet](taught.rivet) | What the depot teaches, a key and a few words once: to pick, to send, to draw a front, to have the guns fire |
 | [courses.rivet](courses.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet), [meter.rivet](meter.rivet) | The wars between programs, the tests of the game as a player has it, and what it costs |
 

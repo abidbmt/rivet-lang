@@ -17,6 +17,9 @@ use truck_seen.{truck_now}
 -- Where the player looks.
 pub client let gaze = Gaze()
 
+-- How wide the player sees without a sight, in degrees, once they chose it.
+pub client var wide: number? = nil
+
 client var crouched = false
 client var lies = false
 
@@ -104,7 +107,9 @@ pub client fn draw(dt: number) {
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if reading() { 0 } else { numbers.looking.mouse }
-    gaze.view = how.sight.view
+    let sight = how.sight.copy()
+    sight.view = wide ?? sight.view
+    gaze.view = sight.view
     gaze.low = math.lerp(-STEEP, LIES_LOW, body.prone) - kick
     gaze.high = math.lerp(STEEP, LIES_HIGH, body.prone) - kick
     gaze.pitch = math.clamp(gaze.pitch, gaze.low, gaze.high)
@@ -112,7 +117,7 @@ pub client fn draw(dt: number) {
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
     let closely = not reading() and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
-    camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
+    camera.FieldOfView = focus.view(sight, shown.arms, held, closely, dt, man.own().rifle.scope)
     camera.CFrame = eye * head_of(held)
     shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
@@ -125,7 +130,7 @@ pub client fn draw(dt: number) {
         }
 
         camera.CFrame = low_eye(man.near, at, gaze.yaw, gaze.pitch)
-        camera.FieldOfView = numbers.man.sight.view
+        camera.FieldOfView = sight.view
     }
 }
 

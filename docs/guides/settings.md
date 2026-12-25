@@ -10,6 +10,7 @@ A game that fits one hand fits no other: somebody looks twice as fast, plays wit
 ```rivet
 -- main.rivet
 use rivet.gaze.{Gaze}
+use rivet.keycap.{key_word}
 use rivet.settings.{choice, look, pausing, settings, slide}
 use rivet.sound.{hold_sounds, set_loud}
 
@@ -105,9 +106,19 @@ A row's name is what it is saved under, so a new name starts from the first valu
 
 ## Keys
 
-`keys:` lists the game's `input struct`s, and the menu has a row for every action, with the key it is on. A click and the next key pressed is the new one. A key that another row of its group has is said at both rows, at once. `named:` gives an action better words than its field's name. A `Vector2` has four: up, left, down, right. A picture of a key drawn by [`keycap`](../../framework/keycap.rivet) follows the change; the letter in a text of your own doesn't.
+`keys:` lists the game's `input struct`s, and the menu has a row for every action, with the key it is on. A click and the next key pressed is the new one. A key that another row of its group has is said at both rows, at once. `named:` gives an action better words than its field's name. A `Vector2` has four: up, left, down, right. Words about a key have to follow the change, so write no letter into a text:
+
+```rivet
+client fn hint() -> string {
+    "{key_word(Keys.reload, touch: "Reload")} to reload"
+}
+```
+
+`keycap(Keys.reload)` of the same [`rivet.keycap`](../../framework/keycap.rivet) draws the key.
 
 A finger's buttons stay where they are.
+
+A game that reads the mouse itself, or locks it in every frame, asks `settings_open()` first: then the mouse is the menu's.
 
 ## A pause
 

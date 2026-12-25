@@ -18,6 +18,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [numbers.rivet](numbers.rivet), [tune.rivet](tune.rivet) | Every number that tunes the car, and what makes one car another than the next |
 | [car.rivet](car.rivet), [engine.rivet](engine.rivet) | What a car is, what a driver holds, and its motor and gears |
 | [finger.rivet](finger.rivet), [keys.rivet](keys.rivet) | How far a key turns the wheel, and every key and button |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: steering, keys, sound, picture. Alone, the race waits meanwhile |
 | [track.rivet](track.rivet), [course.rivet](course.rivet) | What a road is and what a wheel asks of it; the lap, which a program wrote from its line |
 | [rules.rivet](rules.rivet), [race.rivet](race.rivet) | When a car is lost and put back; the start, the laps and the places |
 | [world.rivet](world.rivet), [touch.rivet](touch.rivet) | One step of all cars, and of two that touch |

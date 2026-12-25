@@ -22,7 +22,8 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
 | [hints.rivet](hints.rivet) | What a newcomer is told, one line at a time, when it is of use |
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
-| [main.rivet](main.rivet) | The keys, the camera, and each frame |
+| [main.rivet](main.rivet) | The camera, and each frame |
+| [keys.rivet](keys.rivet), [settings.rivet](settings.rivet) | Every key, and what each player sets for themselves, with O: the mouse, keys, sound, picture. Alone, the flight waits meanwhile |
 | [sticks.rivet](sticks.rivet) | A controller's two sticks, by how far they are pushed |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
 | [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |

@@ -982,7 +982,8 @@ pub client fn settings(
                 were[context] = context.Enabled
                 context.Enabled = false
             } else {
-                context.Enabled = were[context] ?? true
+                -- The game may have turned them on meanwhile, as one does that has loaded.
+                context.Enabled = context.Enabled or (were[context] ?? true)
             }
         }
 
@@ -1000,6 +1001,11 @@ pub client fn settings(
         screen.Parent = gui
         way_in().Parent = gui
     }
+}
+
+-- Whether the player is in the menu: for a game that reads the mouse itself, or locks it in each frame.
+pub client fn settings_open() -> bool {
+    menu.open
 }
 
 -- Puts a row where a player would, by its name: for a test, or a key of the game's own that turns it on and off.

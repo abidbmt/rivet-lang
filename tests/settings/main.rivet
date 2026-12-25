@@ -1,4 +1,5 @@
 use rivet.gaze.{Gaze}
+use rivet.keycap.{key_word}
 use rivet.settings.{RivetSettings, choice, choose_key, keep_settings, look, pausing, settings, settings_shown, slide}
 
 -- A small game with settings, for the tests of rivet.settings.
@@ -70,6 +71,10 @@ client fn binding(action: InputAction, pad: bool) -> InputBinding {
 
 client remote fn key_codes() -> string {
     "{binding(Keys.reload, false).KeyCode} {binding(Keys.lean, false).Down} {binding(Keys.lean, false).Up}"
+}
+
+client remote fn words() -> string {
+    "{key_word(Keys.reload, touch: "Reload")}, {key_word(Keys.walk, touch: "", which: 3)}, {key_word(Keys.lean, touch: "", which: 2)}"
 }
 
 client remote fn chooses(code: Enum.KeyCode) {
@@ -157,6 +162,7 @@ test("the game's keys are off while the menu is open, and on after it") {
 
 test("an action gets a new key, two on one key are said, and the keys are there in the next visit") {
     let ana = await join("Ana")
+    expect(await words(ana) == "R, S, E")
     await opened(ana, "Keys")
     has(await says(ana), "Look closely")
     has(await says(ana), "Lean right")
@@ -173,6 +179,7 @@ test("an action gets a new key, two on one key are said, and the keys are there 
     chooses(ana, .Q)
     await task.wait(0.1)
     expect(await key_codes(ana) == "Enum.KeyCode.Q Enum.KeyCode.Q Enum.KeyCode.E")
+    expect(await words(ana) == "Q, S, E")
     has(await says(ana), "The same key: Lean left")
     has(await says(ana), "The same key: Reload")
     await task.wait(1)

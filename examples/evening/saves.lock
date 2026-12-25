@@ -3,3 +3,4 @@
 [saves]
 Person = "Person"
 RivetGoals = "RivetGoals"
+RivetSettings = "RivetSettings"

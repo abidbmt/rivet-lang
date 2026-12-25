@@ -1,0 +1,126 @@
+use draw.{shade_road, shading}
+use eye.{wider}
+use hear.{others_loud, own_loud}
+use keys.{Keys, Wheel}
+use rivet.settings.{choice, put_setting, settings, settings_shown, slide, with_gamepad, with_mouse}
+use rivet.sound.{hold_sounds}
+
+-- What each player sets for their own hand, ears and machine.
+
+-- How far round the wheel goes for the same way of the mouse, and of the stick.
+pub client var mouse_share = 1.0
+pub client var stick_share = 1.0
+
+-- Whether the server waits for this player, who reads them.
+pub client var waits = false
+
+client fn have_settings() {
+    let times = |at: number| string.format("%.2f", at)
+
+    settings(
+        [
+            ("Driving", [
+                slide("Mouse", from: 0.3, to: 3, shows: times, sets: |at| { mouse_share = at }, there: with_mouse),
+                slide("Stick", from: 0.5, to: 2, shows: times, sets: |at| { stick_share = at }, there: with_gamepad),
+                slide("Field of view", at: 66, from: 56, to: 86, step: 1, shows: |at| "{at}°", sets: |at| { wider = at - 66 }),
+            ]),
+            ("Sound", [
+                slide("Your car", sets: |at| { own_loud = at }),
+                slide("Other cars", sets: |at| { others_loud = at }),
+            ]),
+            ("Picture", [
+                choice("Shadows", ["None", "Of the cars", "All"], at: 3, sets: |at| {
+                    Lighting.GlobalShadows = at > 1
+                    shade_road(at == 3)
+                }),
+            ]),
+        ],
+        keys: [("In the car", [Keys, Wheel])],
+        named: [
+            Keys.drive: ["Drive", "Steer left", "Brake", "Steer right"],
+            Keys.gas: ["Brake, another key", "Drive, another key"],
+            Keys.back: ["Back on the road"],
+            Keys.rivals: ["Computer drivers"],
+            Keys.watch: ["The computer drives"],
+            Keys.arrows: ["Forces as arrows"],
+            Keys.down: ["A gear down"],
+            Keys.up: ["A gear up"],
+            Keys.gears: ["The car changes gears"],
+            Keys.help: ["All keys on the screen"],
+            Keys.leads: ["Hints, or none"],
+            Wheel.steers: ["Keys or mouse steer"],
+        ],
+        waits: |stops| {
+            waits = stops
+            hold_sounds(stops)
+        },
+    )
+}
+
+client {
+    Lighting.GlobalShadows = true
+    have_settings()
+}
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    view: number
+    own: number
+    others: number
+    shadows: bool
+    shaded: int
+}
+
+client remote fn felt() -> Felt {
+    Felt(
+        view: workspace.CurrentCamera!.FieldOfView,
+        own: own_loud,
+        others: others_loud,
+        shadows: Lighting.GlobalShadows,
+        shaded: shading.count(|part| part.CastShadow),
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the race") {
+    let ana = await join("Ana")
+    await task.wait(10)
+    let was = await felt(ana)
+    expect(was.own == 1 and was.others == 1 and was.shadows and was.shaded > 0)
+
+    put(ana, "Field of view", 80)
+    put(ana, "Your car", 0.5)
+    put(ana, "Other cars", 0)
+    put(ana, "Shadows", 2)
+    await task.wait(0.5)
+    let now = await felt(ana)
+    expect(math.abs(now.view - was.view - 14) < 1)
+    expect(now.own == 0.5 and now.others == 0)
+    expect(now.shadows and now.shaded == 0)
+
+    put(ana, "Shadows", 1)
+    let least = await felt(ana)
+    expect(not least.shadows)
+}
+
+story("how one drives") {
+    have_settings()
+    settings_shown("Driving")
+}
+
+story("the race's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("what the race's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}

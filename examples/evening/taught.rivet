@@ -1,8 +1,9 @@
+use rivet.keycap.{key_word}
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use arena.{arena, screen}
 use evening.{Mine, choose, evening, ninety, plan, who_is}
 use first.{begin, first_words, way}
-use keys.{Keys, called, hand_key, reading}
+use keys.{Keys, Low, hand_key, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
@@ -253,7 +254,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
 
         -- Where a mate called them to his side. There shots come in, so nothing is too near for these words.
         Down => Ask(
-            text: Taught.Down(knee: called("C", "B", "Crouch"), flat: called("X", "D-pad down", "Lie down")),
+            text: Taught.Down(knee: key_word(Keys.crouch, touch: "Crouch"), flat: key_word(Low.prone, touch: "Lie down")),
             needed: stands_beside,
             done: || if let me = screen.own() { low(me) and Led.mine.beside != 0 } else { false },
             wait: 1,

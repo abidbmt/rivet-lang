@@ -19,8 +19,10 @@ let CROWDED = 4.5 * METRE     -- when they are so near
 -- The camera comes after a body that goes: about a third of a metre at a run, so one sees them set off, turn and stop.
 let COMES_AFTER = 32
 
-client let gaze = Gaze(mouse: 0.25, stick: 170, high: 0.7, view: CAMERA_WIDE, pitch: -0.15)
+pub client let gaze = Gaze(mouse: 0.25, stick: 170, high: 0.7, view: CAMERA_WIDE, pitch: -0.15)
 
+-- How wide the player sees, in degrees.
+pub client var wide: number = CAMERA_WIDE
 client var mine = 0
 
 -- How far the eyes are down with whoever lies there, 1 for all the way. They come up again as slowly.
@@ -81,7 +83,9 @@ client fn shoulder(dt: number) -> View? {
     back = math.lerp(far, back, math.exp(-2 * dt))
     let way = gaze.frame()
     looks = way.LookVector
-    behind(followed(at.Position + over, dt), way, man.id, back)
+    let view = behind(followed(at.Position + over, dt), way, man.id, back)
+    view.wide = wide
+    view
 }
 
 client let views = Views(rules: [("shoulder", shoulder)], free: |from, to| let_in(from, to, looks), clears: "SeeThrough")
