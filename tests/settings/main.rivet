@@ -169,8 +169,23 @@ client remote fn stick_turns() -> number {
     turned
 }
 
+-- How far a finger that goes 100 points to the right turns the look.
+client remote fn finger_turns() -> number {
+    let before = gaze.yaw
+    gaze.touched = Vector2(600, 100)
+    gaze.finger_moved(Vector2(700, 100))
+    before - gaze.yaw
+}
+
 client remote fn put(row: string, at: number) {
     put_setting(row, at)
+}
+
+test("a finger turns the look as fast as its row says") {
+    let ana = await join("Ana")
+    let was = await finger_turns(ana)
+    put(ana, "Finger", 2)
+    expect(was > 0 and math.abs(await finger_turns(ana) / was - 2) < 0.01)
 }
 
 test("the stick turns as fast as its row says") {
