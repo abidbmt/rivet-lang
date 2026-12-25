@@ -2,9 +2,9 @@
 //!
 //! A property written where an Instance is made follows what its value reads:
 //! `TextLabel(Text: "{coins} coins")` shows `coins` now, and again after every
-//! change to `coins`. A `for`, `if` or `match` among an Instance's children
-//! is made again when what its head reads changes. The compiler works out
-//! what each reads, through the functions it calls, so nothing is wrapped at
+//! change to `coins`. An `if` or `match` among an Instance's children is made
+//! again when its head gives another answer, and a `for` makes the rows whose
+//! items are new. The compiler works out what each reads, through the functions it calls, so nothing is wrapped at
 //! run time: a `var` is a plain Luau local, and only the code that changes it
 //! says so, with a call that runs what follows it.
 //!
@@ -24,17 +24,20 @@ mod built;
 mod fresh;
 mod heard;
 mod held;
+mod itself;
 mod lets;
 pub use lets::blocks;
 mod made;
 mod making;
 mod parts;
+mod plain;
 
 use crate::diag::Diagnostic;
 use crate::source::Span;
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
 use held::Held;
+use itself::Hold;
 
 /// What a piece of code reads or changes that a property can follow, and the
 /// functions it calls.
@@ -203,9 +206,12 @@ fn follow_into(
             return Err((more, round + 1));
         }
     }
+    let own = plain::own_lines(p, mk, &holds, &found);
+    let holding = itself::holds(p, &found);
+    let asks = parts::asks(p, &found, &holds, &own, &holding);
     let others = found
         .follows(|k| matches!(k, ShowKey::Local(l) if holds.contains_key(l)))
-        .then(|| Held::new(p, &holds, &top, &found));
+        .then(|| Held::new(p, &holds, &top, &found, &asks));
     written.retain(|k| {
         let read = |l| others.as_ref().is_some_and(|h| h.read.contains_key(l));
         by_name.contains(k) || matches!(k, ShowKey::Local(l) if read(l))
@@ -301,7 +307,11 @@ fn follow_into(
     }
     // A block that would be made again every frame, but for rows, which are
     // looked at once it is known which are kept.
-    let parted = |p: &Program, e: TExprId| parts::is_rows(p, e) || parts::splits(p, e);
+    let parted = |p: &Program, e: TExprId| {
+        parts::is_rows(p, e)
+            || parts::splits(p, e)
+            || asks.contains(&e) && parts::names_entities(p, e)
+    };
     let mut frames = parts::Frames::new(p, &found.heads);
     frames.check(p, &mut remakes, &mut found.given, &parted);
     remakes.retain(|(_, keys)| !keys.is_empty());
@@ -318,7 +328,7 @@ fn follow_into(
             diags.push(
                 Diagnostic::new(
                     at,
-                    format!("this block is made again each time {what} changes, so nothing in it can leave the lines around it"),
+                    format!("this block is made again when {what} changes, so nothing in it can leave the lines around it"),
                 )
                 .help("leave with `return`, `break` or `continue` outside the Instance's block"),
             );
@@ -327,9 +337,7 @@ fn follow_into(
         if !w.keys.is_disjoint(keys) && !making::changes(p, mk, b).is_disjoint(keys) {
             diags.push(Diagnostic::new(
                 p.expr(*e).span,
-                format!(
-                    "this block is made again each time {what} changes, and it changes that itself"
-                ),
+                format!("this block is made again when {what} changes, and it changes that itself"),
             ));
         }
     }
@@ -590,23 +598,23 @@ fn follow_into(
         // `for i in a..b` keeps each row while its `i` stays in the range,
         // and `for (i, x) in list.enumerate()` while its item stays at its
         // place.
-        let (v, row) = match b.stmts.as_slice() {
+        let row = match b.stmts.as_slice() {
             [
                 TStmt::Each {
                     key,
-                    var: Some(v),
+                    var: Some(_),
                     list,
                     body: row,
                     ..
                 },
-            ] if key.is_none() || p.walks_list(*list) => (v, row),
+            ] if key.is_none() || p.walks_list(*list) => row,
             [
                 TStmt::Range {
-                    var: Some(v),
+                    var: Some(_),
                     body: row,
                     ..
                 },
-            ] => (v, row),
+            ] => row,
             _ => continue,
         };
         // A row is made by a function of its own, which a `break` or
@@ -614,17 +622,22 @@ fn follow_into(
         if b.tail.is_some() || jump_out(p, row, 0).is_some() {
             continue;
         }
-        let mut t = Touch::default();
-        Made_ { p, mk, item: *v }.block(row, &mut t);
-        let t = resolve(&outside_keys(t, &top), &fn_reads);
         let changed = if on_client.contains(e) {
             &client_written
         } else {
             &written
         };
-        // An Instance's property read as a row is made stays as it was then.
-        let again = |k: &ShowKey| !matches!(k, ShowKey::Of(..)) && changes(changed, k);
-        if !t.other && !t.keys.iter().any(again) {
+        // An Instance's property read as a row is made stays as it was then,
+        // and so does what is a function's own.
+        let again = |k: &ShowKey| match k {
+            ShowKey::Of(..) | ShowKey::Given(_) => false,
+            ShowKey::Local(l) => top.contains(l) && changes(changed, k),
+            ShowKey::Field(..) | ShowKey::List(_) | ShowKey::Map(_) => {
+                mk.contains(k) && changes(changed, k)
+            }
+            _ => changes(changed, k),
+        };
+        if !own.get(e).into_iter().flatten().any(again) && holding.get(e) != Some(&Hold::Inside) {
             keyed.insert(*e);
         }
     }
@@ -738,7 +751,7 @@ fn follow_into(
     for (e, keys) in remakes {
         let shows = idx(&keys);
         let fields = patched.remove(&e).unwrap_or_default();
-        if !parts::is_rows(p, e) && frames.has(&keys) {
+        if asks.contains(&e) || !parts::is_rows(p, e) && frames.has(&keys) {
             parts::split(p, e);
         }
         if let TExprKind::Remake { body, part, .. } = p.expr(e).kind {
@@ -756,12 +769,14 @@ fn follow_into(
         if let TExprKind::Remake {
             shows: s,
             keyed: k,
+            itself: i,
             fields: f,
             ..
         } = &mut p.exprs[e as usize].kind
         {
             *s = shows;
             *k = keyed.contains(&e);
+            *i = holding.get(&e) == Some(&Hold::Itself);
             *f = fields;
         }
     }
@@ -807,99 +822,6 @@ fn follow_into(
     }
     crate::order::number(p);
     Ok(diags)
-}
-
-/// Only the top level's names: a function's own are new on each call.
-fn outside_keys(mut t: Touch, top: &HashSet<LocalId>) -> Touch {
-    t.keys
-        .retain(|k| !matches!(k, ShowKey::Local(l) if !top.contains(l)));
-    t
-}
-
-/// What a row reads as it is made: not what a handler reads when it runs, nor
-/// a property that follows what it reads, nor what is read through the row's
-/// own item, which is compared instead.
-struct Made_<'a> {
-    p: &'a Program,
-    mk: &'a Sent,
-    item: LocalId,
-}
-
-impl Made_<'_> {
-    fn through_item(&self, mut e: TExprId) -> bool {
-        loop {
-            match &self.p.expr(e).kind {
-                TExprKind::Local(l) => return *l == self.item,
-                TExprKind::Field(o, _)
-                | TExprKind::Index(o, _)
-                | TExprKind::ListIndex(o, _)
-                | TExprKind::ListLen(o) => e = *o,
-                _ => return false,
-            }
-        }
-    }
-
-    fn expr(&self, e: TExprId, t: &mut Touch) {
-        let p = self.p;
-        if !self.through_item(e) {
-            t.keys.extend(read_keys(p, self.mk, e));
-        }
-        match &p.expr(e).kind {
-            TExprKind::Fn(g) => {
-                t.calls.insert(*g);
-            }
-            // Set again by itself when what it reads changes.
-            TExprKind::Follow(..) => return,
-            _ => {}
-        }
-        for c in p.children(e) {
-            self.expr(c, t);
-        }
-        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
-            for a in arms {
-                for pat in &a.pats {
-                    if let Pattern::Value(v) = pat {
-                        self.expr(*v, t);
-                    }
-                }
-                if let Some(g) = a.guard {
-                    self.expr(g, t);
-                }
-            }
-        }
-        for b in p.inner_blocks(e) {
-            self.block(b, t);
-        }
-    }
-
-    fn block(&self, b: &Block, t: &mut Touch) {
-        for s in &b.stmts {
-            for e in crate::effects::stmt_roots(s) {
-                self.expr(e, t);
-            }
-            match s {
-                // Run later, when the event comes, the time is up, or the
-                // thread runs.
-                TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } => {}
-                TStmt::Each { list, .. } => {
-                    if !self.through_item(*list) {
-                        t.keys.extend(each_keys(self.p, self.mk, *list));
-                    }
-                    for inner in stmt_blocks(s) {
-                        self.block(inner, t);
-                    }
-                }
-                _ => {
-                    for inner in stmt_blocks(s) {
-                        self.block(inner, t);
-                    }
-                }
-            }
-        }
-        if let Some(e) = b.tail {
-            self.expr(e, t);
-        }
-    }
 }
 
 /// How a kept row reads its item (`item`): the fields it reads outside its
@@ -2545,6 +2467,34 @@ fn through(
             names: Vec::new(),
         }
     };
+    let see_heads = |e: TExprId, body: TExprId| -> Seen {
+        let heads = remake_heads(p, body);
+        if built.has(e) {
+            return see_built(&heads);
+        }
+        let mut s = Seen::default();
+        for h in heads {
+            let h = see(h);
+            s.keys.extend(h.keys);
+            s.names.extend(h.names);
+        }
+        s
+    };
+    // An entity that a block's head names is the one it named while the block
+    // stays, and what is in it changes: what reads it follows the head.
+    let mut ones: HashSet<LocalId> = HashSet::new();
+    for (i, x) in p.exprs.iter().enumerate() {
+        let id = i as TExprId;
+        if let TExprKind::Remake { body, .. } = x.kind {
+            for l in parts::entities(p, id) {
+                let s = see_heads(id, body);
+                let_seen.insert(l, s);
+                able.insert(l, true);
+                ones.insert(l);
+            }
+        }
+    }
+
     // Each place a screen works a value out again, with what it reads.
     let mut spots: Vec<(Spot, Seen)> = Vec::new();
     for i in 0..p.exprs.len() {
@@ -2577,18 +2527,8 @@ fn through(
                     spots.push((Spot::Prop(id, j), s));
                 }
             }
-            TExprKind::Remake { body, .. } if built.has(id) => {
-                let heads = remake_heads(p, *body);
-                spots.push((Spot::Remake(id), see_built(&heads)));
-            }
             TExprKind::Remake { body, .. } => {
-                let mut s = Seen::default();
-                for h in remake_heads(p, *body) {
-                    let h = see(h);
-                    s.keys.extend(h.keys);
-                    s.names.extend(h.names);
-                }
-                spots.push((Spot::Remake(id), s));
+                spots.push((Spot::Remake(id), see_heads(id, *body)));
             }
             _ => {}
         }
@@ -2763,7 +2703,9 @@ fn through(
     let mut needed: Vec<LocalId> = Vec::new();
     let mut want = |s: &Seen, memo: &mut HashMap<LocalId, BTreeSet<ShowKey>>| {
         for &(l, _) in &s.names {
-            if able.get(&l) == Some(&true) && !let_full(l, &lazy, &let_seen, &able, memo).is_empty()
+            if able.get(&l) == Some(&true)
+                && !ones.contains(&l)
+                && !let_full(l, &lazy, &let_seen, &able, memo).is_empty()
             {
                 needed.push(l);
             }
@@ -2859,6 +2801,21 @@ fn through(
                 out.given.push((a, keys));
                 continue;
             }
+            // The block that names the entity it reads is made again then.
+            let mut others = able.clone();
+            others.retain(|l, _| !ones.contains(l));
+            if !ones.is_empty()
+                && full(
+                    &arg_seen[&a],
+                    &lazy,
+                    &let_seen,
+                    &others,
+                    &mut HashMap::new(),
+                )
+                .is_empty()
+            {
+                continue;
+            }
             let param = &p.locals[y as usize].name;
             let last = p.fns[*g as usize].params.last() == Some(&y);
             let (why, help) = if !pure_args.contains(&a) {
@@ -2922,6 +2879,7 @@ fn through(
             .insert(l, let_full(l, &lazy, &let_seen, &able, &mut memo));
         for &(inner, _) in &let_seen[&l].names {
             if able.get(&inner) == Some(&true)
+                && !ones.contains(&inner)
                 && !let_full(inner, &lazy, &let_seen, &able, &mut memo).is_empty()
             {
                 needed.push(inner);

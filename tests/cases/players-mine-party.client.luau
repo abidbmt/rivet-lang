@@ -149,12 +149,18 @@ do
 
 			do
 				@native local function _11()
+					local function _12(member, _13)
+						local _14 = row(member)
+						_14.Parent = frame
+						rivet_made(_13, _14)
+					end
+
 					for _, member in Partying.record.members do
-						row(member).Parent = frame
+						rivet_row(member, _12)
 					end
 				end
 
-				rivet_remake(frame, _11, rivet_shows[4])
+				rivet_rows(frame, _11, true, "deep", rivet_shows[4])
 			end
 
 			frame.Parent = screengui

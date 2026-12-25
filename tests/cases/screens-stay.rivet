@@ -1,0 +1,164 @@
+-- A block of a screen is made again only when its head gives another answer,
+-- however often what the head reads is set.
+
+struct Offer {
+    name: string
+    price: int
+}
+
+enum News {
+    Quiet
+    Won(by: string)
+    Lost(offer: Offer)
+}
+
+entity struct Foe {
+    name: string
+    health: int = 100
+}
+
+var picked: [int] = []
+var coins = 0
+var offer: Offer? = nil
+var news = News.Quiet
+var target: Foe? = nil
+var names: [string] = []
+
+fn hint(does: string) -> Frame {
+    Frame(Name: does) {
+        TextLabel(Text: does)
+    }
+}
+
+fn price(offer: Offer) -> string {
+    "{offer.name} for {offer.price}"
+}
+
+fn screen(holder: Instance) -> Folder {
+    Folder(Name: "Screen", Parent: holder) {
+        if picked.len() > 0 {
+            hint("Send")
+            TextLabel(Name: "Count", Text: "{picked.len()} picked")
+        } else if coins > 10 {
+            hint("Rich")
+        }
+
+        -- A line of its own reads what the head does: made again each time.
+        if coins > 0 {
+            let label = TextLabel(Name: "Coins")
+            label.Text = "{coins} coins"
+        }
+
+        if let deal = offer {
+            TextLabel(Name: "Offer", Text: price(deal))
+        }
+
+        if let foe = target {
+            TextLabel(Name: "Foe", Text: "{foe.name} {foe.health}")
+        }
+
+        match news {
+            Won(by) => TextLabel(Name: "Won", Text: by)
+            Lost(deal) => TextLabel(Name: "Lost", Text: deal.name)
+            Quiet => TextLabel(Name: "Quiet", Text: "Nothing new")
+        }
+
+        for name in names {
+            TextLabel(Name: name, Text: name) {
+                if coins > 5 {
+                    TextLabel(Name: "Crown", Text: "{coins}")
+                }
+            }
+        }
+    }
+}
+
+let shown = screen(workspace)
+
+fn labels() -> [Instance] {
+    shown.GetDescendants().filter(|thing| thing is TextLabel)
+}
+
+fn text(name: string) -> string {
+    let label = shown.FindFirstChild(name, true) as? TextLabel ?? return "none"
+    label.Text
+}
+
+-- How many labels a change made.
+fn makes(change: fn()) -> int {
+    let before = labels()
+    change()
+    labels().count(|label| not before.contains(label))
+}
+
+test("an `if` stays while its answer does") {
+    expect(text("Send") == "none")
+    expect(makes(|| { picked = [1] }) == 2)
+    expect(text("Count") == "1 picked")
+    expect(makes(|| { picked = [1, 2] }) == 0)
+    expect(text("Count") == "2 picked")
+    expect(makes(|| { picked.push(3) }) == 0)
+    expect(text("Count") == "3 picked")
+
+    for _ in 1..60 {
+        expect(makes(|| { picked = picked.filter(|one| one > 0) }) == 0)
+    }
+
+    expect(makes(|| { picked = [] }) == 0)
+    expect(text("Count") == "none")
+}
+
+test("a line of a block's own is run again") {
+    expect(makes(|| { coins = 1 }) == 1)
+    expect(text("Coins") == "1 coins")
+    expect(makes(|| { coins = 2 }) == 1)
+    expect(text("Coins") == "2 coins")
+    coins = 0
+    expect(text("Coins") == "none")
+}
+
+test("`if let` stays while its value holds the same") {
+    expect(makes(|| { offer = Offer(name: "Hat", price: 5) }) == 1)
+    expect(text("Offer") == "Hat for 5")
+    expect(makes(|| { offer = Offer(name: "Hat", price: 5) }) == 0)
+    expect(makes(|| { offer!.price = 6 }) == 1)
+    expect(text("Offer") == "Hat for 6")
+    expect(makes(|| { offer = nil }) == 0)
+    expect(text("Offer") == "none")
+}
+
+test("an entity is itself, and what its label reads follows") {
+    let bo = Foe.add(name: "Bo")
+    let cy = Foe.add(name: "Cy")
+    expect(makes(|| { target = bo }) == 1)
+    expect(makes(|| { target = bo }) == 0)
+    expect(makes(|| { bo.health -= 30 }) == 0)
+    expect(text("Foe") == "Bo 70")
+    expect(makes(|| { target = cy }) == 1)
+    expect(text("Foe") == "Cy 100")
+}
+
+test("a `match` stays while its case and what that holds do") {
+    expect(text("Quiet") == "Nothing new")
+    expect(makes(|| { news = .Quiet }) == 0)
+    expect(makes(|| { news = .Won(by: "Ana") }) == 1)
+    expect(makes(|| { news = .Won(by: "Ana") }) == 0)
+    expect(makes(|| { news = .Won(by: "Bo") }) == 1)
+    expect(text("Won") == "Bo")
+    expect(makes(|| { news = .Lost(offer: Offer(name: "Hat", price: 5)) }) == 1)
+    expect(text("Won") == "none")
+    expect(makes(|| { news = .Lost(offer: Offer(name: "Hat", price: 5)) }) == 0)
+    expect(text("Lost") == "Hat")
+}
+
+test("a list's rows stay, with a block in them that follows by itself") {
+    names = ["Ana", "Bo"]
+    expect(makes(|| { names = ["Ana", "Bo"] }) == 0)
+    expect(makes(|| { coins = 6 }) == 3)
+    expect(text("Crown") == "6")
+    expect(makes(|| { names.push("Cy") }) == 2)
+    expect(makes(|| { coins = 7 }) == 1)
+    expect(text("Crown") == "7")
+    expect(makes(|| { coins = 3 }) == 1)
+    expect(text("Crown") == "none")
+}

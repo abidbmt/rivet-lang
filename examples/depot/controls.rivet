@@ -160,10 +160,7 @@ client fn guns() -> [Shown] {
 }
 
 client fn look_ahead() {
-    -- Only when somebody is gone: a new list makes what the screen shows of it anew.
-    if picked.any(|id| shown[id] == nil) {
-        picked = picked.filter(|id| shown[id] != nil)
-    }
+    picked = picked.filter(|id| shown[id] != nil)
 
     let mouse = UserInputService.GetMouseLocation()
     let top = ground_at(mouse, HEIGHT) ?? aim_at

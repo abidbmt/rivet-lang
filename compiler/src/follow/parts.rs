@@ -1,16 +1,22 @@
-//! A block among an Instance's children whose head is worked out every
-//! frame, as what it reads is the clock, a property Roblox changes without
-//! telling, or what the code of each frame changes.
+//! An `if` or `match` among an Instance's children is made again only when
+//! its head gives another answer: the head becomes a function value of its
+//! own, which gives the number of the part to make and what it names.
+//! `if picked.len() > 0 { ... }` stays while `picked` grows, and
+//! `if let foe = target { ... }` while `target` is set to the same foe. Not
+//! one whose own lines read what its head does (`plain`), and not one that
+//! holds on to something inside what it names (`itself`): those are made
+//! again after every change.
 //!
-//! `if Moment.now() < ends { ... }` is made again only when the answer
-//! changes: its head becomes a function value of its own, which gives the
-//! number of the part to make. The rows of a `for` are kept while their
-//! items are the same. Any other block can't tell, and would be made again
-//! every frame: an error, or a warning where the frame's code is only known
-//! by type.
+//! What a head reads may be the clock, a property Roblox changes without
+//! telling, or what the code of each frame changes: then it is asked every
+//! frame. The rows of a `for` are kept while their items are the same. A
+//! block that names what it read then, unless that is an entity, or that
+//! can't tell its answer, could be made again every frame: an error, or a
+//! warning where the frame's code is only known by type.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use super::itself::Hold;
 use super::{Through, closure_body, heard, names, remake_heads};
 use crate::diag::Diagnostic;
 use crate::source::Span;
@@ -99,18 +105,175 @@ fn nested(p: &Program, b: &Block) -> Option<TExprId> {
     matches!(p.expr(e).kind, TExprKind::If { .. }).then_some(e)
 }
 
-/// What a block that [`splits`] reads: its head alone, since its parts
-/// follow what they read themselves.
-pub fn heads(p: &Program, e: TExprId) -> Option<Vec<TExprId>> {
+/// The names a block's head gives, `if let foe = target`, that its parts
+/// read.
+pub fn names_read(p: &Program, e: TExprId) -> Vec<LocalId> {
+    let mut out: Vec<LocalId> = Vec::new();
+    let mut add = |names: Vec<LocalId>, part: &Block| {
+        p.each_expr_in_block(part, &mut |x| {
+            if let TExprKind::Local(l) = p.expr(x).kind
+                && names.contains(&l)
+                && !out.contains(&l)
+            {
+                out.push(l);
+            }
+        });
+    };
+    let first = body(p, e).and_then(|b| b.stmts.first());
+    let mut next = match first {
+        Some(TStmt::Expr { expr, .. }) => Some(*expr),
+        _ => None,
+    };
+    while let Some(e) = next.take() {
+        match &p.expr(e).kind {
+            TExprKind::If {
+                bind, then, els, ..
+            } => {
+                add(bind.iter().copied().collect(), then);
+                next = els.as_ref().and_then(|b| nested(p, b));
+            }
+            TExprKind::Match { arms, .. } => {
+                for a in arms {
+                    add(super::lets::pattern_names(std::slice::from_ref(a)), &a.body);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// How two values of a type are told apart: by what they hold, `true`, or as
+/// they are; `None` when neither will do, as for a list of entities, whose
+/// copy would copy each of them.
+fn by_what_it_holds(p: &Program, ty: TypeId) -> Option<bool> {
+    fn copies(p: &Program, t: TypeId, on: &mut Vec<TypeId>) -> bool {
+        if on.contains(&t) {
+            return false;
+        }
+        on.push(t);
+        let ok = match p.types.get(t) {
+            Ty::Struct(s, _) => {
+                let fields = &p.structs[*s as usize].fields;
+                fields.iter().all(|(_, t, _)| copies(p, *t, on))
+            }
+            Ty::OwnEnum(e, _) => {
+                let mut held = p.enums[*e as usize].cases.iter().flat_map(|c| &c.fields);
+                held.all(|(_, t)| copies(p, *t, on))
+            }
+            Ty::List(t) | Ty::Set(t) | Ty::Optional(t) => copies(p, *t, on),
+            Ty::Map(k, v) => copies(p, *k, on) && copies(p, *v, on),
+            Ty::Tuple(ts) => ts.iter().all(|t| copies(p, *t, on)),
+            _ => one(p, t),
+        };
+        on.pop();
+        ok
+    }
+    fn one(p: &Program, t: TypeId) -> bool {
+        matches!(
+            p.types.get(t),
+            Ty::Bool
+                | Ty::Int
+                | Ty::Number
+                | Ty::Moment
+                | Ty::String
+                | Ty::Rich
+                | Ty::Nil
+                | Ty::Class(_)
+                | Ty::Tag(_)
+                | Ty::Kids(_)
+                | Ty::Data(..)
+                | Ty::Enum(_)
+        )
+    }
+    let of = p.types.strip_optional(ty);
+    if one(p, of) || matches!(p.types.get(of), Ty::Entity(_)) {
+        return Some(false);
+    }
+    copies(p, of, &mut Vec::new()).then_some(true)
+}
+
+fn is_entity(p: &Program, l: LocalId) -> bool {
+    let of = p.types.strip_optional(p.locals[l as usize].ty);
+    matches!(p.types.get(of), Ty::Entity(_))
+}
+
+/// The entities among the names an `if` or `match` gives its parts.
+pub fn entities(p: &Program, e: TExprId) -> Vec<LocalId> {
+    let mut out = names_read(p, e);
+    out.retain(|&l| is_entity(p, l));
+    out
+}
+
+/// Whether each name its head gives is an entity.
+pub fn names_entities(p: &Program, e: TExprId) -> bool {
+    names_read(p, e).into_iter().all(|l| is_entity(p, l))
+}
+
+/// The names a block's head gives that hold no more than what is compared:
+/// a line that reads through one needs no other word of a change.
+pub fn compared(p: &Program, e: TExprId) -> Vec<LocalId> {
+    let mut out = names_read(p, e);
+    out.retain(|&l| {
+        let ty = p.locals[l as usize].ty;
+        let class = p.types.class_of(p.types.strip_optional(ty)).is_some();
+        !class && !is_entity(p, l) && by_what_it_holds(p, ty).is_some()
+    });
+    out
+}
+
+/// The blocks that ask their head first, and are made again only when it
+/// gives another answer: each `if` and `match` but those whose own lines
+/// read what the head does, which only making them again would run again.
+pub fn asks(
+    p: &Program,
+    found: &Through,
+    holds: &HashMap<LocalId, BTreeSet<ShowKey>>,
+    own: &HashMap<TExprId, BTreeSet<ShowKey>>,
+    held: &HashMap<TExprId, Hold>,
+) -> HashSet<TExprId> {
+    let asks = |e: TExprId, keys: &BTreeSet<ShowKey>| {
+        let one = body(p, e).is_some_and(
+            |b| matches!(b.stmts.as_slice(), [TStmt::Expr { .. }] if b.tail.is_none()),
+        );
+        let how: Option<Vec<bool>> = names_read(p, e)
+            .into_iter()
+            .map(|l| by_what_it_holds(p, p.locals[l as usize].ty))
+            .collect();
+        // An entity is the very one, and a struct beside it what it holds.
+        let how = how.is_some_and(|how| !how.contains(&true) || entities(p, e).is_empty());
+        let told = |k: &ShowKey| {
+            let within = |n: &ShowKey| matches!(n, ShowKey::Local(l) if holds.get(l).is_some_and(|h| h.contains(k)));
+            keys.contains(k) || keys.iter().any(within)
+        };
+        one && how
+            && held.get(&e) != Some(&Hold::Inside)
+            && !own.get(&e).into_iter().flatten().any(told)
+    };
+    let blocks = found.remakes.iter().filter(|(e, _)| !is_rows(p, *e));
+    blocks
+        .filter(|(e, keys)| asks(*e, keys))
+        .map(|(e, _)| *e)
+        .collect()
+}
+
+/// What a block reads whose parts follow what they read themselves: its head
+/// alone.
+pub fn heads(p: &Program, e: TExprId, asks: &HashSet<TExprId>) -> Option<Vec<TExprId>> {
     let TExprKind::Remake { body, .. } = p.expr(e).kind else {
         return None;
     };
-    splits(p, e).then(|| remake_heads(p, body))
+    let as_they_are = || {
+        let how = |l: LocalId| by_what_it_holds(p, p.locals[l as usize].ty);
+        names_read(p, e).into_iter().all(|l| how(l) == Some(false))
+    };
+    (splits(p, e) || asks.contains(&e) && as_they_are()).then(|| remake_heads(p, body))
 }
 
 /// Takes a block's head out of it: `if a { x } else if b { y }` becomes the
 /// head `if a { 1 } else if b { 2 } else { 0 }`, and a body that is given
-/// what it gives.
+/// what it gives. The names the head gives are given with it:
+/// `if let foe = target` gives `(1, foe)` or `(0, nil)`.
 pub fn split(p: &mut Program, e: TExprId) {
     let Some(b) = body(p, e) else { return };
     let (Some(TStmt::Expr { expr, .. }), TExprKind::Remake { body, .. }) =
@@ -119,6 +282,7 @@ pub fn split(p: &mut Program, e: TExprId) {
         return;
     };
     let (expr, body, span) = (*expr, *body, p.expr(e).span);
+    let names = names_read(p, e);
     let part = p.locals.len() as LocalId;
     p.locals.push(Local {
         name: "part".into(),
@@ -128,8 +292,27 @@ pub fn split(p: &mut Program, e: TExprId) {
         side: Side::Both,
         made: Made::Read,
     });
-    let head = split_in(p, expr, part, &mut 0);
-    let fty = p.types.add(Ty::Fn(Vec::new(), INT));
+    let gives = match names.is_empty() {
+        true => INT,
+        false => {
+            let mut parts = vec![INT];
+            for &l in &names {
+                let ty = p.locals[l as usize].ty;
+                parts.push(p.types.optional(ty));
+            }
+            p.types.add(Ty::Tuple(parts))
+        }
+    };
+    let mut head = Head {
+        part,
+        names,
+        gives,
+        n: 0,
+        own: HashMap::new(),
+    };
+    let top = head.split(p, expr);
+    let (names, head) = (head.names, top);
+    let fty = p.types.add(Ty::Fn(Vec::new(), gives));
     let closure = p.add(
         TExprKind::Closure {
             params: Vec::new(),
@@ -141,6 +324,7 @@ pub fn split(p: &mut Program, e: TExprId) {
     let again = p.add(TExprKind::Again(closure), fty, span);
     if let TExprKind::Closure { params, .. } = &mut p.exprs[body as usize].kind {
         params.push(part);
+        params.extend(names);
     }
     if let TExprKind::Remake { part, .. } = &mut p.exprs[e as usize].kind {
         *part = Some(again);
@@ -155,85 +339,160 @@ fn only(e: TExprId) -> Block {
     }
 }
 
-/// The head of an `if` or `match`, which gives a number; its own head reads
-/// that number from `part`.
-fn split_in(p: &mut Program, e: TExprId, part: LocalId, n: &mut u32) -> TExprId {
-    let span = p.expr(e).span;
-    let number = |p: &mut Program, n: u32| p.add(TExprKind::Number(f64::from(n)), INT, span);
-    let is = |p: &mut Program, n: u32| {
-        let l = p.add(TExprKind::Local(part), INT, span);
-        let n = p.add(TExprKind::Number(f64::from(n)), INT, span);
-        p.add(TExprKind::Binary(BinOp::Eq, l, n), crate::types::BOOL, span)
-    };
-    let kind = std::mem::replace(&mut p.exprs[e as usize].kind, TExprKind::Error);
-    match kind {
-        TExprKind::If {
-            cond,
-            bind,
-            then,
-            els,
-        } => {
-            *n += 1;
-            let at = *n;
-            let other = match els.as_ref().and_then(|b| nested(p, b)) {
-                Some(inner) => split_in(p, inner, part, n),
-                None => number(p, 0),
-            };
-            let one = number(p, at);
-            let cond_is = is(p, at);
-            p.exprs[e as usize].kind = TExprKind::If {
-                cond: cond_is,
+/// A head as it is taken out of its block.
+struct Head {
+    /// What the body reads the part's number from.
+    part: LocalId,
+    /// The names the body is given besides.
+    names: Vec<LocalId>,
+    /// What the head gives.
+    gives: TypeId,
+    /// The parts found so far.
+    n: u32,
+    /// The head's own name for each that a pattern gives.
+    own: HashMap<LocalId, LocalId>,
+}
+
+impl Head {
+    /// The head of an `if` or `match`, which gives a number; what is left of
+    /// it reads that number.
+    fn split(&mut self, p: &mut Program, e: TExprId) -> TExprId {
+        let span = p.expr(e).span;
+        let kind = std::mem::replace(&mut p.exprs[e as usize].kind, TExprKind::Error);
+        match kind {
+            TExprKind::If {
+                cond,
                 bind,
                 then,
                 els,
-            };
-            let head = TExprKind::If {
-                cond,
-                bind: None,
-                then: only(one),
-                els: Some(only(other)),
-            };
-            p.add(head, INT, span)
-        }
-        TExprKind::Match { scrutinee, arms } => {
-            let ty = p.expr(e).ty;
-            let first = *n + 1;
-            *n += arms.len() as u32;
-            let mut bodies = Vec::new();
-            let mut heads = Vec::new();
-            for (i, mut a) in arms.into_iter().enumerate() {
-                let one = number(p, first + i as u32);
-                bodies.push(std::mem::replace(&mut a.body, only(one)));
-                heads.push(a);
-            }
-            let mut out: Option<Block> = None;
-            for (i, then) in bodies.into_iter().enumerate().rev() {
-                let kind = TExprKind::If {
-                    cond: is(p, first + i as u32),
+            } => {
+                self.n += 1;
+                let at = self.n;
+                let other = match els.as_ref().and_then(|b| nested(p, b)) {
+                    Some(inner) => self.split(p, inner),
+                    None => self.answer(p, 0, &[], span),
+                };
+                let given: Vec<LocalId> = bind.iter().copied().collect();
+                let bind = bind.map(|l| self.own_name(p, l));
+                let one = self.answer(p, at, &given, span);
+                let cond_is = self.is(p, at, span);
+                p.exprs[e as usize].kind = TExprKind::If {
+                    cond: cond_is,
                     bind: None,
                     then,
-                    els: out.take(),
+                    els,
                 };
-                let expr = p.add(kind, ty, span);
-                out = Some(Block {
-                    stmts: vec![TStmt::Expr { expr, span }],
-                    tail: None,
-                });
+                let head = TExprKind::If {
+                    cond,
+                    bind,
+                    then: only(one),
+                    els: Some(only(other)),
+                };
+                p.add(head, self.gives, span)
             }
-            let whole = match out.and_then(|b| b.stmts.into_iter().next()) {
-                Some(TStmt::Expr { expr, .. }) => p.expr(expr).kind.clone(),
-                _ => TExprKind::Error,
-            };
-            p.exprs[e as usize].kind = whole;
-            let head = TExprKind::Match {
-                scrutinee,
-                arms: heads,
-            };
-            p.add(head, INT, span)
+            TExprKind::Match { scrutinee, arms } => {
+                let ty = p.expr(e).ty;
+                let first = self.n + 1;
+                self.n += arms.len() as u32;
+                let mut bodies = Vec::new();
+                let mut heads = Vec::new();
+                for (i, mut a) in arms.into_iter().enumerate() {
+                    let given = super::lets::pattern_names(std::slice::from_ref(&a));
+                    for pat in &mut a.pats {
+                        if let Pattern::Case(_, names) = pat {
+                            for l in names.iter_mut().flatten() {
+                                *l = self.own_name(p, *l);
+                            }
+                        }
+                    }
+                    if let Some(g) = a.guard {
+                        self.rename(p, g);
+                    }
+                    let one = self.answer(p, first + i as u32, &given, span);
+                    bodies.push(std::mem::replace(&mut a.body, only(one)));
+                    heads.push(a);
+                }
+                let mut out: Option<Block> = None;
+                for (i, then) in bodies.into_iter().enumerate().rev() {
+                    let kind = TExprKind::If {
+                        cond: self.is(p, first + i as u32, span),
+                        bind: None,
+                        then,
+                        els: out.take(),
+                    };
+                    let expr = p.add(kind, ty, span);
+                    out = Some(Block {
+                        stmts: vec![TStmt::Expr { expr, span }],
+                        tail: None,
+                    });
+                }
+                let whole = match out.and_then(|b| b.stmts.into_iter().next()) {
+                    Some(TStmt::Expr { expr, .. }) => p.expr(expr).kind.clone(),
+                    _ => TExprKind::Error,
+                };
+                p.exprs[e as usize].kind = whole;
+                let head = TExprKind::Match {
+                    scrutinee,
+                    arms: heads,
+                };
+                p.add(head, self.gives, span)
+            }
+            kind => {
+                p.exprs[e as usize].kind = kind;
+                self.answer(p, 0, &[], span)
+            }
         }
-        kind => {
-            p.exprs[e as usize].kind = kind;
-            number(p, 0)
+    }
+
+    /// The number of a part, with each name the body is given: those of
+    /// `given`, and `nil` for another part's.
+    fn answer(&self, p: &mut Program, n: u32, given: &[LocalId], span: Span) -> TExprId {
+        let number = p.add(TExprKind::Number(f64::from(n)), INT, span);
+        if self.names.is_empty() {
+            return number;
+        }
+        let mut items = vec![number];
+        for l in &self.names {
+            let ty = p.locals[*l as usize].ty;
+            let ty = p.types.optional(ty);
+            let kind = match given.contains(l) {
+                true => TExprKind::Local(self.own[l]),
+                false => TExprKind::Nil,
+            };
+            items.push(p.add(kind, ty, span));
+        }
+        p.add(TExprKind::Tuple(items), self.gives, span)
+    }
+
+    fn is(&self, p: &mut Program, n: u32, span: Span) -> TExprId {
+        let l = p.add(TExprKind::Local(self.part), INT, span);
+        let n = p.add(TExprKind::Number(f64::from(n)), INT, span);
+        p.add(TExprKind::Binary(BinOp::Eq, l, n), crate::types::BOOL, span)
+    }
+
+    /// The head's own name for one its body has as a parameter.
+    fn own_name(&mut self, p: &mut Program, l: LocalId) -> LocalId {
+        if !self.names.contains(&l) {
+            return l;
+        }
+        *self.own.entry(l).or_insert_with(|| {
+            let local = p.locals[l as usize].clone();
+            p.locals.push(local);
+            p.locals.len() as LocalId - 1
+        })
+    }
+
+    fn rename(&self, p: &mut Program, guard: TExprId) {
+        let mut reads: Vec<(TExprId, LocalId)> = Vec::new();
+        p.each_expr(guard, &mut |x| {
+            if let TExprKind::Local(l) = p.expr(x).kind
+                && let Some(&own) = self.own.get(&l)
+            {
+                reads.push((x, own));
+            }
+        });
+        for (x, own) in reads {
+            p.exprs[x as usize].kind = TExprKind::Local(own);
         }
     }
 }

@@ -2,6 +2,7 @@
 local RunService = game:GetService("RunService")
 
 local rivet_clock: number? = nil
+
 local rivet_ticks = { { {}, {}, {} } }
 
 local rivet_shows = {
@@ -28,11 +29,8 @@ local function mark(height: number?, height_get, height_sets)
 	local frame = Instance.new("Frame")
 
 	do
-		local function _1()
-			local height: number? = if height_get then height_get() else height
-			local height: number? = height
-
-			if height ~= nil then
+		local function _1(part: number, height: number)
+			if part == 1 then
 				do
 					local _2 = Instance.new("TextLabel")
 					_2.Text = `{height}`
@@ -41,37 +39,48 @@ local function mark(height: number?, height_get, height_sets)
 			end
 		end
 
-		rivet_remake(frame, _1, table.unpack(height_sets or {}))
+		local function _3()
+			local height: number? = if height_get then height_get() else height
+			local height: number? = height
+
+			if height ~= nil then
+				return 1, height
+			else
+				return 0, nil
+			end
+		end
+
+		rivet_part_named(frame, _3, _1, "is", table.unpack(height_sets or {}))
 	end
 
 	return frame
 end
 
 table.insert(rivet_tick_runs, @native function()
-	local _3 = rivet_ticks[1]
-	local _4, _5 = _3[1], _3[2]
+	local _4 = rivet_ticks[1]
+	local _5, _6 = _4[1], _4[2]
 
-	for _6 = #_4, 1, -1 do
-		local _7 = `{rat.health}`
+	for _7 = #_5, 1, -1 do
+		local _8 = `{rat.health}`
 
-		if _7 ~= _5[_6] then
-			_5[_6] = _7
-			_4[_6].Text = _7
+		if _8 ~= _6[_7] then
+			_6[_7] = _8
+			_5[_7].Text = _8
 		end
 	end
 end)
 
 @native local function board()
-	local _8 = table.create(#foes)
+	local _9 = table.create(#foes)
 
-	for _9, foe: {any} in foes do
-		local _10 = foe.name
-		local _11 = math.ceil(foe.health) + 0
-		if _11 * 0 ~= 0 then rivet_whole("math.ceil") end
-		_8[_9] = `{_10}: {_11}`
+	for _10, foe: {any} in foes do
+		local _11 = foe.name
+		local _12 = math.ceil(foe.health) + 0
+		if _12 * 0 ~= 0 then rivet_whole("math.ceil") end
+		_9[_10] = `{_11}: {_12}`
 	end
 
-	local lines: {any} = _8
+	local lines: {any} = _9
 	local lines_shows = rivet_set()
 	table.insert(lines, "the end")
 	rivet_show(lines_shows)
@@ -84,66 +93,66 @@ end)
 
 			if health ~= nil then
 				do
-					local _12 = Instance.new("TextLabel")
-					_12.Text = `{health}`
-					_12.Parent = frame_
+					local _13 = Instance.new("TextLabel")
+					_13.Text = `{health}`
+					_13.Parent = frame_
 				end
 			end
 		end
 
-		local function _13(part: number)
-			if part == 1 then
+		local function _14(part_: number)
+			if part_ == 1 then
 				do
-					local _14 = Instance.new("TextLabel")
-					_14.Text = rat.name .. " is hurt"
-					_14.Parent = frame_
+					local _15 = Instance.new("TextLabel")
+					_15.Text = rat.name .. " is hurt"
+					_15.Parent = frame_
 				end
 			end
 		end
 
-		local function _15()
+		local function _16()
 			return if rat.health < 50 then 1 else 0
 		end
 
-		rivet_part(frame_, _15, _13, rivet_shows[2])
+		rivet_part(frame_, _16, _14, rivet_shows[2])
 
 		do
-			local _16 = {}
-			local _17 = 0
+			local _17 = {}
+			local _18 = 0
 
 			for _, foe: {any} in foes do
 				if foe.health > 0 then
-					_17 += 1
-					_16[_17] = foe
+					_18 += 1
+					_17[_18] = foe
 				end
 			end
 
-			for _, foe: {any} in _16 do
+			for _, foe: {any} in _17 do
 				do
-					local _18 = Instance.new("TextLabel")
-					_18.Text = foe.name
-					_18.Parent = frame_
+					local _19 = Instance.new("TextLabel")
+					_19.Text = foe.name
+					_19.Parent = frame_
 				end
 			end
 		end
 
 		do
-			local _19 = Instance.new("TextLabel")
-			local _20 = `{rat.health}`
-			_19.Text = _20
-			rivet_tick(rivet_ticks[1], _19, _20)
-			_19.Parent = frame_
+			local _20 = Instance.new("TextLabel")
+			local _21 = `{rat.health}`
+			_20.Text = _21
+			rivet_tick(rivet_ticks[1], _20, _21)
+			_20.Parent = frame_
 		end
 
 		do
-			local _21 = Instance.new("TextLabel")
+			local _22 = Instance.new("TextLabel")
 
-			local function _22()
-				_21.Text = table.concat(lines, " ")
+			local function _23()
+				_22.Text = table.concat(lines, " ")
 			end
 
-			rivet_follow(_21, _22, lines_shows)
-			_21.Parent = frame_
+			rivet_follow(_22, _23, lines_shows)
+			_22.Parent = frame_
 		end
 	end
 
@@ -152,9 +161,9 @@ end
 
 board().Parent = workspace
 
-local function _23()
+local function _24()
 	local rat_health: number = rat.health
 	return if rat_health < 50 then rat_health else nil
 end
 
-mark(_23(), _23, {}).Parent = workspace
+mark(_24(), _24, {}).Parent = workspace

@@ -69,10 +69,8 @@ local function plane_row(plane: number)
 	frame.Name = rivet_text_Plane(plane)
 
 	do
-		local function _4()
-			local owned: boolean = owned_get()
-
-			if owned then
+		local function _4(part: number)
+			if part == 1 then
 				label("Fly", UDim2.new(0, 100, 0, 44)).Parent = frame
 			else
 				local button = Instance.new("TextButton")
@@ -88,7 +86,12 @@ local function plane_row(plane: number)
 			end
 		end
 
-		rivet_remake(frame, _4, rivet_shows[3], rivet_shows[4])
+		local function _6()
+			local owned: boolean = owned_get()
+			return if owned then 1 else 0
+		end
+
+		rivet_part(frame, _6, _4, rivet_shows[3], rivet_shows[4])
 	end
 
 	return frame
@@ -99,17 +102,17 @@ local function hud()
 	frame_.Name = "Hud"
 
 	do
-		local function _6()
+		local function _7()
 			return `Round {round}`
 		end
 
-		label(_6(), UDim2.new(1, 0, 0, 30), _6, { rivet_shows[1] }).Parent = frame_
+		label(_7(), UDim2.new(1, 0, 0, 30), _7, { rivet_shows[1] }).Parent = frame_
 
-		local function _7()
+		local function _8()
 			return Logbook.record.money
 		end
 
-		stat("Money", _7(), _7, { rivet_shows[2] }).Parent = frame_
+		stat("Money", _8(), _8, { rivet_shows[2] }).Parent = frame_
 		plane_row(1).Parent = frame_
 	end
 
@@ -149,9 +152,9 @@ local function dial(red, name, red_get, red_sets, name_get, name_sets)
 		return x_twice[2]
 	end
 
-	local _8 = Instance.new("TextLabel")
+	local _9 = Instance.new("TextLabel")
 
-	local function _9()
+	local function _10()
 		local red = if red_get then red_get() else red
 		local word: string = word_get()
 		local times: number = times_get()
@@ -161,16 +164,16 @@ local function dial(red, name, red_get, red_sets, name_get, name_sets)
 		if low_high ~= nil then
 			local low: number = low_high[1]
 			local high: number = low_high[2]
-			_8.Text = `{word} x{times}, x{twice}: red from {low} to {high}`
+			_9.Text = `{word} x{times}, x{twice}: red from {low} to {high}`
 		else
-			_8.Text = `{word} x{times}`
+			_9.Text = `{word} x{times}`
 		end
 	end
 
-	rivet_follow_given(_8, _9, rivet_given({}, red_sets, name_sets))
-	_8.Size = UDim2.new(0.9, 0, 0, 40)
-	_8.TextScaled = true
-	return _8
+	rivet_follow_given(_9, _10, rivet_given({}, red_sets, name_sets))
+	_9.Size = UDim2.new(0.9, 0, 0, 40)
+	_9.TextScaled = true
+	return _9
 end
 
 local function dials()
@@ -180,34 +183,34 @@ local function dials()
 
 	do
 		do
-			local _10 = Instance.new("UIListLayout")
-			_10.HorizontalAlignment = Enum.HorizontalAlignment.Center
-			_10.VerticalAlignment = Enum.VerticalAlignment.Center
-			_10.SortOrder = Enum.SortOrder.LayoutOrder
-			_10.Parent = frame__
+			local _11 = Instance.new("UIListLayout")
+			_11.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			_11.VerticalAlignment = Enum.VerticalAlignment.Center
+			_11.SortOrder = Enum.SortOrder.LayoutOrder
+			_11.Parent = frame__
 		end
 
-		local function _11()
+		local function _12()
 			return {round, 9}
 		end
 
-		dial(_11(), {"rpm", 1}, _11, { rivet_shows[1] }).Parent = frame__
+		dial(_12(), {"rpm", 1}, _12, { rivet_shows[1] }).Parent = frame__
 
-		local function _12()
+		local function _13()
 			return if round > 1 then {round, 8} else nil
 		end
 
-		local function _13()
+		local function _14()
 			return {"km/h", round + 1}
 		end
 
-		dial(_12(), _13(), _12, { rivet_shows[1] }, _13, { rivet_shows[1] }).Parent = frame__
+		dial(_13(), _14(), _13, { rivet_shows[1] }, _14, { rivet_shows[1] }).Parent = frame__
 
-		local function _14()
+		local function _15()
 			return {named(round)}
 		end
 
-		dial(nil, _14(), nil, nil, _14, { rivet_shows[1] }).Parent = frame__
+		dial(nil, _15(), nil, nil, _15, { rivet_shows[1] }).Parent = frame__
 	end
 
 	return frame__
@@ -218,7 +221,7 @@ function named(times: number)
 end
 
 do
-	local function _15()
+	local function _16()
 		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "screens-given.rivet:88")
 
 		if gui == nil then
@@ -240,5 +243,5 @@ do
 		end, true))
 	end
 
-	_15()
+	_16()
 end
