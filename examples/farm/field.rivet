@@ -1,3 +1,4 @@
+use boards.{wood_in}
 use farmstead.{barn, farmhouse}
 use numbers.{METRE}
 use pieces.{near_to}
@@ -50,7 +51,7 @@ pub fn outside(at: Vector3) -> number {
 pub type Field = Boxes[Stuff]
 
 pub fn farm() -> Field {
-    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| not stuff.stops())
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| not stuff.stops(), wood: wood_in)
     farmhouse(field, .Stone, .Wood)
     barn(field, .Stone, .Wood)
     yard(field)

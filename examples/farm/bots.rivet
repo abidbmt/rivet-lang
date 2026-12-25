@@ -40,6 +40,9 @@ pub struct Known {
     eyes: int = -100000
     open: bool = false
 
+    -- They went behind boards before the bot's eyes, and it fires through those a moment longer.
+    behind: bool = false
+
     -- When a sound last told where.
     placed: int = -1000
 }
@@ -363,6 +366,21 @@ fn reads(man: Soldier) -> bool {
     age < waits or (if came == 0 { age < LOADS } else { arena.at.tick - came < waits * RATE })
 }
 
+-- For so many seconds one fires through the boards behind which somebody went, and from no farther than so many metres.
+let THROUGH = 1.5
+let THROUGH_WITHIN = 25
+
+-- Who gets out of sight is a step farther on by then. With boards before that place and nothing else, there he is fired at.
+fn goes_behind(known: Known, from: Vector3) {
+    let there = known.mark + known.moves * 0.35
+    let boards = field.struck(from, there) ?? return
+
+    if boards.wood > 0 and (there - from).Magnitude < THROUGH_WITHIN * METRE and not field.shields(from, there) {
+        known.mark = there
+        known.behind = true
+    }
+}
+
 -- As many as a look takes in. Of more enemies, the rest wait for the looks after it.
 let AT_A_LOOK = 6
 
@@ -423,12 +441,18 @@ fn look_round(bot: Bot, tick: int) {
                 made.placed = tick
                 made.eyes = tick
                 made.open = true
+                made.behind = false
             }
 
             bot.known[other.id] = made
         } else if let known = known {
+            if known.seen {
+                goes_behind(known, from)
+            }
+
+            let since = (tick - known.eyes) / RATE
             known.seen = false
-            known.open = tick - known.eyes < fighting.keeps_down_for * RATE and field.sees(from, known.mark)
+            known.open = if known.behind { since < THROUGH } else { since < fighting.keeps_down_for and field.sees(from, known.mark) }
             known.sure = math.max(known.sure - dt / 3, 0)
 
             if (known.last == 0 and known.sure == 0) or (tick - known.last > fighting.remember_for * RATE and known.last > 0) {
@@ -629,6 +653,11 @@ fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number,
         -- Not too far to walk, not too far to shoot, in the farm rather than before it, and from there he can be shot at.
         -- Whoever goes while others fire may go far for it.
         var worth = walk * (if side == nil { 0.7 } else { 0.2 }) + math.abs(far - likes) * 0.5 + outside(spot.at) + just_left(bot, i) + luck.NextNumber(0, 6)
+
+        -- Boards hide, and stop nothing.
+        if spot.boards {
+            worth += 10
+        }
 
         if worth < cost {
             worth += bothers(bot, i)
@@ -890,7 +919,7 @@ fn shelter(bot: Bot, ways: Ways) {
     let known = bot.known[bot.target]
 
     let goal = ways.spots[bot.goal]
-    let near = goal.cover != nil and (goal.at - bot.man.near.body.at).Magnitude < 14 * METRE
+    let near = goal.cover != nil and not goal.boards and (goal.at - bot.man.near.body.at).Magnitude < 14 * METRE
 
     if bot.plan == .Hide or ((bot.plan == .Flank or bot.plan == .Storm) and not hurt) or (near and not hurt) {
         return
@@ -1465,9 +1494,14 @@ fn looks_along(bot: Bot) -> Vector3 {
 
 let BESIDE = 0.1 * METRE
 
--- Whether a wall takes the bullet well before it is there. The muzzle is lower than the eye, and before it.
-fn walled(eye: Vector3, way: Vector3, far: number) -> bool {
+-- Whether a wall takes the bullet well before it is there. The muzzle is lower than the eye, and before it. Boards are a
+-- wall too, unless he is to be hit through them.
+fn walled(eye: Vector3, way: Vector3, far: number, through: bool = false) -> bool {
     let muzzle = eye + way * 0.8 * METRE - Vector3(0, 0.12 * METRE, 0)
+
+    if through {
+        return field.free(eye, eye + way * METRE) < 1 or field.shields(muzzle, muzzle + way * far * 0.9)
+    }
 
     -- Close to a wall the bullet comes from the eye: the gun is drawn in.
     if field.free(eye, eye + way * METRE) < 1 or field.free(muzzle, muzzle + way * far * 0.9) < 1 {
@@ -1511,7 +1545,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     let far = (known.mark - now.from).Magnitude / METRE
 
     if bot.burst == 0 {
-        if turned <= wide and (walled(now.from, looks_along(bot), far * METRE) or past_leaves(now.from, known.mark)) {
+        if turned <= wide and (walled(now.from, looks_along(bot), far * METRE, known.behind) or past_leaves(now.from, known.mark)) {
             -- Seen, but not to be hit from here: after a second they look for another place.
             bot.blocked += 1
 
@@ -1537,7 +1571,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     }
 
     -- Where the rifle points now, not where they mean to hit.
-    if walled(now.from, looks_along(bot), far * METRE) or mate_ahead(man, now.from, now.from + looks_along(bot) * far * METRE) {
+    if walled(now.from, looks_along(bot), far * METRE, known.behind) or mate_ahead(man, now.from, now.from + looks_along(bot) * far * METRE) {
         bot.burst = 0
         bot.waits = RATE // 4
         return

@@ -654,6 +654,60 @@ test("nobody aims or fires at somebody behind a wall, a hedge or a corner, howev
     expect(through > 3 and frame * 4 <= through)
 }
 
+-- Somebody runs from one place to another before a bot and stands there. How often it fires while he runs and in the two
+-- seconds after, how many of those rounds go through boards, and how often it fires in the five seconds after that.
+test fn loses(bot: Bot, other: Soldier, from: Vector3, seen: Vector3, to: Vector3) -> (int, int, int) {
+    let _ = await faces(bot, other, from, seen, 4)
+    let shots = bot.man.own().rifle.shots
+    let boards: [bool] = []
+
+    arena.overheard.push(|_, sound| {
+        if let Shot(of, _, muzzle, way) = sound {
+            if of == bot.man.id {
+                boards.push((field.struck(muzzle, muzzle + way * (other.near.body.at - muzzle).Magnitude)?.wood ?? 0) > 0)
+            }
+        }
+    })
+
+    let way = (to - seen).Unit * 5
+    let runs = math.floor((to - seen).Magnitude / 5 * RATE)
+    let stays = ways_of(field).nearest(from * METRE)
+
+    for step in 1..runs + 2 * RATE {
+        let goes = step <= runs
+        other.near.body.at = (if goes { seen + way * (step / RATE) } else { to }) * METRE
+        other.near.body.velocity = if goes { way * METRE } else { Vector3.zero }
+        bot.goal = stays
+        bot.plan = .Hold
+        bot.ends.lasts(1)
+        await task.wait(1 / RATE)
+    }
+
+    let _ = arena.overheard.pop()
+    let after = bot.man.own().rifle.shots - shots
+    let (later, _, _) = await faces(bot, other, from, to, 5)
+    (after, boards.count(|one| one), later)
+}
+
+test("a bot fires a moment longer through the boards behind which somebody ran, and not through stone") {
+    numbers.fighting.a_side = 1
+    let other = arena.add()
+    other.near.side = .South
+    other.kept().home = Vector3(50, 0, 50) * METRE
+    start(other)
+    other.hands.legs.there = true
+    await task.wait(1.5)
+    remove_bot(.South)
+    let bot = bots.find(|bot| bot.man.near.side == .North)!
+
+    -- Past the barn's corner, and past the house's.
+    for (from, seen, to, wood) in [(Vector3(-14, 0, 2), Vector3(-8.5, 0, -12), Vector3(-8.5, 0, -20), true), (Vector3(18, 0, 8), Vector3(18, 0, -9), Vector3(10, 0, -12), false)] {
+        let (after, boards, later) = await loses(bot, other, from, seen, to)
+        print("{after} shots after he ran, {boards} of them through boards, and {later} later")
+        expect((boards > 0) == wood and boards <= 6 and later == 0)
+    }
+}
+
 test("nobody fires past the very edge of a hedge, where the other sees only leaves") {
     let eye = Vector3(0, 1.62, 0)
     let north = Vector3(9, 0, -48.7)
