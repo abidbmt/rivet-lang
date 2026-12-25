@@ -1,0 +1,11 @@
+type ManId: int
+type GunId: int
+
+let man: ManId = 1
+let gun: GunId? = 2
+let count: int? = 3
+let a: GunId? = man
+let b: ManId? = count
+let c = man == gun
+let d = man == count
+let e: string? = man
