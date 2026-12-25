@@ -1,5 +1,6 @@
 use ground.{ground}
 use numbers.{METRE, SIDE, WEST}
+use stands.{Stood}
 use surface.{surface, under}
 
 -- The ground one sees is the ground one drives on, and it has no holes.
@@ -63,4 +64,15 @@ test("what lies under the ground stays under it, and close") {
 
     print("{made.faces.len()} faces, {least} to {most} m under it")
     expect(least > 0.05 and most < 5)
+}
+
+-- What stands in the way is laid from the same places as what is drawn of it, and each by a line of its own.
+test("a car runs into nothing that isn't drawn") {
+    for box in ground.boxes {
+        let away = |one: Stood| Vector3(one.at.X - box.at.X, 0, one.at.Z - box.at.Z).Magnitude
+        let near = ground.stood.least(away)!
+
+        -- As far as the posts of the open barn stand from its middle.
+        assert(away(near) < 11, "nothing is drawn at {box.at}, where {box.kind} stands")
+    }
 }

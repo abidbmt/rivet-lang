@@ -1,9 +1,10 @@
 use rivet.sound.{heard, heard_now}
+use battle.{with_crew}
 use flying.{launch}
 use front.{peace}
 use rounds.{SOLID}
 use seats.{man_led_by, numbered, take_seat}
-use sounds.{CASE, COMES_IN, ENGINE, ENGINE_INSIDE, FEED, GLANCES, OWN_SHOT, STICKS}
+use sounds.{CASE, CHANGES, COMES_IN, ENGINE, ENGINE_INSIDE, FEED, GLANCES, OWN_SHOT, SHUTS, STICKS}
 use things.{Car}
 
 -- What each of a player's keys does in the car and on foot, and what they hear of it, for the tests.
@@ -74,6 +75,7 @@ test("the driver's keys go, steer, brake, go back and change gear, and the engin
     press(ana, .Z)
     await task.wait(0.8)
     expect(gear() == low)
+    expect(await gears_heard(ana) > 0)
     press(ana, .C)
     release(ana, .W)
     hold(ana, .Space)
@@ -86,16 +88,23 @@ test("the driver's keys go, steer, brake, go back and change gear, and the engin
     expect(ahead() < -1)
 }
 
+-- How often she heard a gear change, unless it is silent.
+client remote fn gears_heard() -> int {
+    heard.count(|it| it.recording == CHANGES and it.recording.loud > 0)
+}
+
 client remote fn wide() -> number {
     workspace.CurrentCamera!.FieldOfView
 }
 
--- How many shots of her own gun she was given, how many cases that fell, and how often it was loaded.
-client remote fn from_the_gun() -> (int, int, int) {
+-- How many shots of her own gun she was given, how many cases that fell, and how often it was loaded and
+-- shut.
+client remote fn from_the_gun() -> (int, int, int, int) {
     (
         heard.count(|it| it.recording == OWN_SHOT),
         heard.count(|it| it.recording == CASE),
         heard.count(|it| it.recording == FEED),
+        heard.count(|it| it.recording == SHUTS),
     )
 }
 
@@ -103,6 +112,12 @@ client remote fn from_the_gun() -> (int, int, int) {
 client remote fn blows_inside() -> int {
     let from_inside = [GLANCES.inside, STICKS.inside, COMES_IN.inside]
     heard.count(|it| from_inside.contains(it.recording))
+}
+
+-- How many bright things the picture of the last hit shows: the shell's way, where it struck, and what flew about.
+client remote fn bright_in_picture() -> int {
+    let shown = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Hit", true) ?? return 0
+    shown.GetDescendants().count(|it| (it as? BasePart)?.Material == .Neon)
 }
 
 test("the gunner's keys look through the sight, fire and take the other shell, and each is heard, as is a shell that hits the car") {
@@ -113,21 +128,53 @@ test("the gunner's keys look through the sight, fire and take the other shell, a
     expect(await wide(ana) < bare * 0.8)
 
     let shell = man_led_by(ana)!.gun.shell
-    let (_, _, loaded) = await from_the_gun(ana)
+    let (_, _, loaded, shut) = await from_the_gun(ana)
     press(ana, .MouseLeftButton)
     await task.wait(6)
-    let (shots, cases, feeds) = await from_the_gun(ana)
+    let (shots, cases, feeds, shuts) = await from_the_gun(ana)
     assert(shots == 1 and cases == 1 and feeds > loaded, "{shots} shots, {cases} cases and {feeds - loaded} times loaded")
+    expect(shuts > shut)
     press(ana, .F)
     await task.wait(0.5)
     expect(man_led_by(ana)!.gun.shell != shell)
 
-    -- A shell into the nose of the car she sits in.
+    -- A shell through the car she sits in.
     let at = car_of_hers(man_led_by(ana)!.seat!.car).motion.at
-    let from = at * Vector3(0, 1.4, -40)
-    launch(0, 0, SOLID, from, (at * Vector3(0, 1, 0) - from).Unit * 700)
+    let from = at * Vector3(0.5, 0.9, -40)
+    launch(0, 0, SOLID, from, (at * Vector3(0.5, 0.8, 0) - from).Unit * 700)
     await task.wait(1)
     expect(await blows_inside(ana) == 1)
+    await task.wait(1)
+
+    -- Its rod, a mark on each side of the turret, and splinters.
+    expect(await bright_in_picture(ana) > 3)
+}
+
+test("H bandages a wounded man, and G takes the next thing to do, here a broken sight") {
+    let ana = await in_seat(2)
+    let machine = with_crew(car_of_hers(man_led_by(ana)!.seat!.car))
+    man_led_by(ana)!.wounds.take(.Legs, 1)
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == .Sight {
+            machine.taken[i] = 100
+        }
+    }
+
+    await task.wait(0.3)
+    let does = || man_led_by(ana)!.does?.deed.task
+    hold(ana, .H)
+    await task.wait(0.3)
+    expect(does() == .Bandage)
+    release(ana, .H)
+    await task.wait(0.2)
+    press(ana, .G)
+    await task.wait(0.2)
+    expect(does() == nil)
+    hold(ana, .H)
+    await task.wait(0.3)
+    expect(does() == .Glass)
+    release(ana, .H)
 }
 
 test("the keys for the seats, for in and out, and for a walk") {
