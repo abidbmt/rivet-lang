@@ -276,6 +276,11 @@ test("a driver gets past wrecks on the road, wherever they stand on it") {
     peace = true
 
     for offs in [[(-481, -0.5), (-490, -1.8)], [(-470, 0.4)], [(-470, 1.6), (-462, -1.2)]] {
+        -- With nobody to stop and fight.
+        for one in others(0) {
+            clear_away(one.number)
+        }
+
         let number = holder(.Heron, -540, -400)
         let car = car_now(number)
 
@@ -288,15 +293,11 @@ test("a driver gets past wrecks on the road, wherever they stand on it") {
 
         var took: number = 0
 
-        while car.motion.at.X < -440 and took < 40 {
+        while car.motion.at.X < -440 and took < 30 {
             await task.wait(0.5)
             took += 0.5
         }
 
-        expect(took < 32)
-
-        for one in others(0) {
-            clear_away(one.number)
-        }
+        expect(took < 25)
     }
 }
