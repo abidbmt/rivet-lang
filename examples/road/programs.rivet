@@ -1,9 +1,11 @@
 use rivet.act.{RATE}
+use aid.{at_home}
 use arena.{arena}
 use battle.{falls}
 use fighter.{Fighter, alarm, fight, order}
 use fleet.{Model}
-use pilot.{Driver, drive_to}
+use mates.{lend_hands, mind_crew, needs_hands}
+use pilot.{Driver, drive_to, stand}
 use pointing.{asked}
 use seats.{crew_of, numbered, sit, sits_in}
 use things.{Mover, Side}
@@ -11,6 +13,9 @@ use umpire.{hits, station}
 
 -- The vehicles that programs crew: trucks that drive along the road and back with two men in the bed, and the armoured cars
 -- of the other side. In the players' own cars, the seats that no player has.
+
+let LOOKS = 15           -- steps from one look at a crew to the next
+let SHAKEN = 12          -- seconds after a hit until its crew gets out to mend it
 
 -- Metres. The next place that they hold is farther from the last one than that, so a player fights one place at a time.
 let HOLDERS_SEE = 330
@@ -78,6 +83,21 @@ pub fn send(number: int, to: number, back: number) {
     driver.returns = false
 }
 
+-- The step it is, and until when a car that was hit isn't left alone.
+var now = 0
+let shaken: [int: int] = [:]
+
+-- Whether nobody shoots at a car, or is to be shot at by it. At home the crew mends it with an enemy in sight.
+fn calm(number: int) -> bool {
+    if now <= (shaken[number] ?? 0) {
+        return false
+    }
+
+    let fighter = fighters.find(|fighter| fighter.number == number) ?? return true
+    let (_, car) = numbered(number) ?? return true
+    fighter.sure == 0 or at_home(car)
+}
+
 -- One of the other side leaves its place and comes there, facing `way`.
 pub fn meet(number: int, at: number, way: number) {
     let trip = trips.find(|trip| trip.number == number)
@@ -91,6 +111,7 @@ pub fn meet(number: int, at: number, way: number) {
     }
 }
 
+-- Whether a player sits in it.
 fn player_aboard(number: int) -> bool {
     for (man, _) in crew_of(number) {
         if man.player != nil {
@@ -105,6 +126,11 @@ fn fill_seats(number: int) {
     let (mover, car) = numbered(number) ?? return
 
     if car.lost or car.burning {
+        return
+    }
+
+    -- One of them is out there and mends something.
+    if arena.at.things().any(|mover| mover.player == nil and mover.kept().got_out_of == number) {
         return
     }
 
@@ -127,7 +153,20 @@ fn walkers_of(number: int) -> [Mover] {
     arena.at.things().filter(|mover| mover.player != nil and mover.kept().got_out_of == number)
 }
 
+-- Each crew in a step of its own.
+fn look_after(number: int, tick: int) {
+    if (tick + number) % LOOKS == 0 {
+        mind_crew(number, tick, calm(number))
+    }
+}
+
 pub fn run_programs(tick: int) {
+    now = tick
+
+    for hit in hits {
+        shaken[hit.number] = tick + SHAKEN * RATE
+    }
+
     trips.retain(|trip| numbered(trip.number) != nil)
     fighters.retain(|fighter| numbered(fighter.number) != nil)
 
@@ -176,9 +215,26 @@ pub fn run_programs(tick: int) {
     for trip in trips {
         let (mover, car) = numbered(trip.number) ?? continue
 
-        if mover.player == nil {
+        if mover.player != nil {
+            continue
+        }
+
+        -- Out of the fight first, and then one of them sees to it.
+        if calm(trip.number) and needs_hands(car) or car.burning {
+            stand(trip.driver, mover.hands)
+        } else {
             trip.driver.arrives(car, 6)
             drive_to(trip.driver, car, mover.hands, trip.driver.goal(), fastest: trip.fastest)
         }
     }
+
+    for fighter in fighters {
+        look_after(fighter.number, tick)
+    }
+
+    for trip in trips {
+        look_after(trip.number, tick)
+    }
+
+    lend_hands(tick, calm)
 }

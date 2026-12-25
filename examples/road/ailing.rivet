@@ -1,0 +1,293 @@
+use rivet.window.{fit, room}
+use aboard.{mine}
+use arena.{me, screen}
+use deeds.{Deed}
+use harm.{BOILS}
+use keys.{Aid}
+use things.{Car, Man, car_of, man_of}
+use vehicle.{Vehicle}
+use wounds.{Wounds}
+
+-- What the crew reads after a hit: what is wrong with the car and with each of them, the worst first, and what the player
+-- can do about it with a key held.
+
+let MOST = 6             -- lines
+
+struct Line {
+    text: string
+    bad: number            -- 0 to 1: how much it presses
+}
+
+client var ails: [Line] = []
+client var helps = ""
+client var done = 0.0
+client var next = false
+
+client fn car_here(man: Man) -> Car? {
+    if let seat = man.seat {
+        return car_of(screen.near(screen.at.thing(seat.car) ?? return nil))
+    }
+
+    for mover in screen.things() {
+        let car = car_of(screen.near(mover)) ?? continue
+
+        if not car.lost and (car.motion.at.Position - man.body.at).Magnitude < 5 {
+            return car
+        }
+    }
+
+    nil
+}
+
+fn percent(share: number) -> int {
+    math.round(share * 100)
+}
+
+fn of_car(car: Car, vehicle: Vehicle, found: [Line]) {
+    let harm = car.harm
+
+    if harm.powder > 0 {
+        found.push(Line(text: if harm.powder > 0.1 { "THE POWDER BURNS: GET OUT" } else { "The powder smoulders: get out" }, bad: 1))
+    }
+
+    if harm.fire > 0 {
+        found.push(Line(text: "Fire", bad: 0.7 + harm.fire * 0.3))
+    }
+
+    let engine = car.motion.engine
+
+    if engine.heat > BOILS or engine.water < 0.95 {
+        found.push(Line(text: "Water {percent(engine.water)}%     {math.round(engine.heat)}°", bad: math.clamp((engine.heat - 80) / 100, 0.3, 1)))
+    }
+
+    if engine.oil < 0.95 {
+        found.push(Line(text: "Oil {percent(engine.oil)}%", bad: 0.6 - engine.oil * 0.3))
+    }
+
+    if engine.fuel_leak > 0 or engine.fuel < 0.1 {
+        found.push(Line(text: "Fuel {percent(engine.fuel)}%", bad: 0.5 - engine.fuel * 0.3))
+    }
+
+    for (i, part) in vehicle.parts.enumerate() {
+        let now = harm.part(i)
+
+        if now == .Whole {
+            continue
+        }
+
+        let out = now == .Out
+
+        let says = match part.job {
+            Wheel => if out { "is gone" } else { "is flat" }
+            TurretRing => if out { "is jammed" } else { "turns hard" }
+            Sight => if out { "is broken" } else { "is cracked" }
+            Gun | Gearbox | Battery | Engine => if out { "is out" } else { "is hit" }
+            Driver | Gunner | Commander | Rider | Fuel | Ammunition | Radiator => continue
+        }
+
+        found.push(Line(text: "The {part.name} {says}", bad: if out { 0.4 } else { 0.2 }))
+    }
+}
+
+fn of_man(name: string, wounds: Wounds, found: [Line]) {
+    if not wounds.hurt() {
+        return
+    }
+
+    let who = if name == "" { "You" } else { "The {name}" }
+
+    if wounds.dead() {
+        found.push(Line(text: "{who} {if name == "" { "are" } else { "is" }} dead", bad: 0.35))
+        return
+    }
+
+    let where = match wounds.worst() {
+        Head => "head"
+        Chest => "chest"
+        Arms => "arm"
+        Legs => "leg"
+    }
+
+    let bleeds = if wounds.bleeds > 0 { ", {math.ceil(wounds.blood / wounds.bleeds / 5) * 5} s to live" } else { ", bandaged" }
+    found.push(Line(text: "{who}: {where}{bleeds}", bad: if wounds.bleeds > 0 { 0.9 - math.min(wounds.blood / wounds.bleeds, 600) / 1000 } else { 0.1 }))
+}
+
+client fn name_of(id: int, vehicle: Vehicle) -> string {
+    if id == me()?.id {
+        return "yourself"
+    }
+
+    let man = man_of((screen.at.thing(id) ?? return "him").near) ?? return "him"
+    "the {vehicle.places[(man.seat ?? return "your mate").place].name}"
+}
+
+client fn says(deed: Deed, vehicle: Vehicle) -> string {
+    match deed.task {
+        PutOut => "put the fire out"
+        Bandage => "bandage {name_of(deed.of, vehicle)}"
+        Glass => "put a new glass into the sight"
+        Plug => "plug the {vehicle.parts[deed.of].name}"
+        Fill => "fill up with water"
+        Wheel => "put the spare on: {vehicle.parts[deed.of].name}"
+        Mend => "mend the {vehicle.parts[deed.of].name}"
+        Care => "to the doctor with {name_of(deed.of, vehicle)}"
+    }
+}
+
+client var chosen = 0
+
+pub client fn draw_ails() {
+    let found: [Line] = []
+    helps = ""
+    done = 0
+    next = false
+    let man = man_of(screen.near(me() ?? return)) ?? return
+    let car = car_here(man)
+
+    if let car = car {
+        let vehicle = car.model.table()
+
+        if not car.lost {
+            of_car(car, vehicle, found)
+        }
+
+        for other in screen.things() {
+            let its = man_of(screen.near(other)) ?? continue
+            let seat = its.seat ?? continue
+
+            if seat.car == car.number and other.id != me()?.id {
+                of_man(vehicle.places[seat.place].name, its.wounds, found)
+            }
+        }
+
+        if man.can.len() > 0 {
+            let deed = man.does?.deed ?? man.can[chosen % man.can.len() + 1]
+            helps = says(deed, vehicle)
+            done = man.does?.done ?? 0
+            next = man.can.len() > 1
+        }
+    }
+
+    of_man("", man.wounds, found)
+    found.sort(|a, b| a.bad > b.bad)
+
+    while found.len() > MOST {
+        found.remove(found.len())
+    }
+
+    ails = found
+    let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
+    Aid.Enabled = not drives or UserInputService.PreferredInput != .Gamepad
+}
+
+client {
+    on Aid.other.Pressed {
+        chosen += 1
+        screen.hands.other.press()
+    }
+
+    on Aid.help.Released {
+        chosen = 0
+    }
+}
+
+client fn shade(bad: number) -> Color3 {
+    Color3.fromRGB(235, 226, 205).Lerp(Color3.fromRGB(255, 92, 66), math.clamp(bad * 1.3 - 0.3, 0, 1))
+}
+
+client fn key() -> string {
+    match UserInputService.PreferredInput {
+        KeyboardAndMouse => "Hold H"
+        Gamepad => "Hold ◄"
+        _ => "Hold Help"
+    }
+}
+
+-- A phone has no button for it: there it is the most urgent thing first.
+client fn other() -> string {
+    match UserInputService.PreferredInput {
+        KeyboardAndMouse => "     G: something else"
+        Gamepad => "     ►: something else"
+        _ => ""
+    }
+}
+
+client fn ailing() -> ScreenGui {
+    let small = room().X < 600 or room().Y < 500
+    let upright = room().X < 600
+
+    ScreenGui(Name: "Ailing", ResetOnSpawn: false, IgnoreGuiInset: true) {
+        fit()
+
+        Frame(
+            Position: UDim2(0, 16, 0, if small { 96 } else { 72 }),
+            Size: UDim2(0, if small { 210 } else { 320 }, 0, 0),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 2))
+
+            -- A phone held upright has its buttons under the third.
+            for line in if upright { ails[1..math.min(3, ails.len())] } else { ails } {
+                TextLabel(
+                    Text: line.text,
+                    Size: UDim2(1, 0, 0, 0),
+                    AutomaticSize: .Y,
+                    BackgroundTransparency: 1,
+                    TextXAlignment: .Left,
+                    TextWrapped: true,
+                    TextColor3: shade(line.bad),
+                    TextStrokeTransparency: 0.2,
+                    TextSize: if small { 16 } else { 20 },
+                    Font: .BuilderSansBold,
+                )
+            }
+        }
+
+        Frame(
+            Visible: helps != "",
+            AnchorPoint: Vector2(0.5, 1),
+            Position: UDim2.fromScale(0.5, if upright { 0.78 } else if small { 0.72 } else { 0.8 }),
+            Size: UDim2(0, if small { 280 } else { 420 }, 0, 0),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 4), HorizontalAlignment: .Center)
+
+            TextLabel(
+                Text: "{key()}: {helps}{if next { other() } else { "" }}",
+                Size: UDim2(1, 0, 0, 0),
+                AutomaticSize: .Y,
+                BackgroundTransparency: 1,
+                TextWrapped: true,
+                TextColor3: Color3.fromRGB(255, 214, 120),
+                TextStrokeTransparency: 0.2,
+                TextSize: if small { 17 } else { 22 },
+                Font: .BuilderSansBold,
+            )
+
+            Frame(Visible: done > 0, Size: UDim2(0, 220, 0, 6), BackgroundColor3: Color3.fromRGB(40, 40, 38), BorderSizePixel: 0) {
+                Frame(Size: UDim2.fromScale(math.clamp(done, 0, 1), 1), BackgroundColor3: Color3.fromRGB(255, 214, 120), BorderSizePixel: 0)
+            }
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    ailing().Parent = gui
+}
+
+story("what is wrong after a hit") {
+    ails = [
+        Line(text: "Fire", bad: 0.8),
+        Line(text: "The gunner: arm, 85 s to live", bad: 0.8),
+        Line(text: "Water 35%     engine 131°", bad: 0.4),
+        Line(text: "The front left wheel is flat", bad: 0.2),
+    ]
+
+    helps = "put the fire out"
+    done = 0.4
+    next = true
+    ailing()
+}

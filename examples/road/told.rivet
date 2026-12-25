@@ -5,6 +5,7 @@ use crew.{muzzle}
 use dashboard.{why}
 use front.{orders}
 use ground.{my_ground}
+use miss.{why_missed}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use rays.{meets}
@@ -44,7 +45,6 @@ client var place_far = ""
 -- How thick the black round the sight is, in pixels, 0 without one.
 client var tube = 0.0
 client var broken = ""
-client var hit_at = 0.0
 
 -- The first moments, while the valley is built, are dark.
 -- The shell would meet the ground before it is with the one he aims at.
@@ -164,21 +164,21 @@ client fn state(found: Aboard, aims: bool) -> string {
     } else if car.burning {
         "IT BURNS     E: jump out"
     } else if not car.able.steers {
-        "The driver is out.     1: take the wheel"
+        "Nobody steers.     1: take the wheel"
     } else if car.able.drive == 0 {
-        "It won't drive again.     R: leave it"
+        "It doesn't drive.     R: leave it"
     } else if os.clock() < back_at and car.motion.speed.Magnitude < SLOW {
         "Back on the road in {math.ceil(back_at - os.clock())} s"
     } else if car.able.shoot == 0 and found.vehicle.turret != nil {
         "The gun can't fire."
-    } else if car.able.aim < 1 and (found.vehicle.turret?.steadied ?? 0) > 0 {
-        "The turret is hit: nothing steadies the gun."
+    } else if math.min(car.able.aim, car.able.power) < 1 and (found.vehicle.turret?.steadied ?? 0) > 0 {
+        "Nothing steadies the gun."
     } else if aims and wrong_shell(found) {
         "This shell does nothing to armour.     F: the solid one"
     } else if short {
         "The ground is before the gun: aim higher, or have the car moved"
     } else {
-        ""
+        why_missed()
     }
 }
 
@@ -284,8 +284,7 @@ pub client fn tell() {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
-        hit_at = if man.out { hit_at } else { os.clock() }
-        line = if found.car.lost { "" } else if man.out { "You were hit. You come round in {math.max(math.ceil(12 - os.clock() + hit_at), 0)} s" } else { reads(found, place) }
+        line = if found.car.lost { "" } else if man.out { "You are down.     1, 2, 3: go on as another of the crew" } else { reads(found, place) }
         crew = seats(found, place)
     } else {
         line = near_by()

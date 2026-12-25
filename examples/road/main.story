@@ -1,8 +1,22 @@
+what is wrong after a hit
+  ScreenGui  "Ailing"
+    UIScale
+    Frame  at {0, 16}, {0, 72}  size {0, 320}, {0, 0}
+      UIListLayout
+      TextLabel  text "Fire"  size {1, 0}, {0, 0}
+      TextLabel  text "The gunner: arm, 85 s to live"  size {1, 0}, {0, 0}
+      TextLabel  text "Water 35%     engine 131°"  size {1, 0}, {0, 0}
+      TextLabel  text "The front left wheel is flat"  size {1, 0}, {0, 0}
+    Frame  at {0.5, 0}, {0.8, 0}  size {0, 420}, {0, 0}
+      UIListLayout
+      TextLabel  text "Hold H: put the fire out     G: something else"  size {1, 0}, {0, 0}
+      Frame  size {0, 220}, {0, 6}
+        Frame  size {0.4, 0}, {1, 0}
 where a shell went in
   ScreenGui  "Picture"
     UIScale
     Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
-      TextLabel  text "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
+      TextLabel  text "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver. Fuel runs out: 85 s."  at {0, 0}, {1, 0}  size {1, 0}, {0, 48}
 the driver's dials, and an engine that boils
   ScreenGui  "Dashboard"
     UIScale

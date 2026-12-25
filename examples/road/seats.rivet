@@ -55,11 +55,15 @@ pub fn others(number: int) -> [Car] {
     found
 }
 
+-- Who took a seat in each vehicle, so that nobody has to look through all the men for them.
+let riders: [int: Set[int]] = [:]
+
 -- Who is in a vehicle, and in which place.
 pub fn crew_of(number: int) -> [(Mover, int)] {
     let found: [(Mover, int)] = []
 
-    for mover in arena.at.things() {
+    for id in riders[number] ?? return found {
+        let mover = arena.at.thing(id) ?? continue
         let seat = man_of(mover.near)?.seat ?? continue
 
         if seat.car == number {
@@ -72,12 +76,23 @@ pub fn crew_of(number: int) -> [(Mover, int)] {
 
 pub fn sits_in(car: Mover, place: int) -> Mover? {
     let seat = Seat(car: car.id, place: place)
-    arena.at.things().find(|mover| man_of(mover.near)?.seat == seat)
+
+    for id in riders[car.id] ?? return nil {
+        let mover = arena.at.thing(id) ?? continue
+
+        if man_of(mover.near)?.seat == seat {
+            return mover
+        }
+    }
+
+    nil
 }
 
 -- Up from his seat. The turret stays as it is, and a car without a driver rolls on by itself.
-fn rise(man: Man) {
+fn rise(who: Mover) {
+    let man = man_of(who.near) ?? return
     let seat = man.seat ?? return
+    riders[seat.car]?.remove(who.id)
     let mover = arena.at.thing(seat.car) ?? return
     let car = car_of(mover.near) ?? return
     let job = car.model.table().places[seat.place].job
@@ -123,8 +138,8 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
         }
 
         -- For a moment nobody sits in either seat.
-        rise(his)
-        rise(man)
+        rise(there)
+        rise(who)
 
         if same_crew {
             put(there, number, mine!.place)
@@ -132,7 +147,7 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
             arena.remove(there)
         }
     } else {
-        rise(man)
+        rise(who)
     }
 
     put(who, number, place)
@@ -146,6 +161,9 @@ fn put(who: Mover, number: int, place: int) {
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: number, place: place)
+    let here = riders[number] ?? Set([])
+    here.add(who.id)
+    riders[number] = here
     who.kept().got_out_of = 0
     man.body.at = seat.at - vehicle.chassis.middle
     man.body.velocity = Vector3.zero
@@ -181,7 +199,7 @@ pub fn get_out(who: Mover) {
 
     let look = car.motion.at.LookVector
     who.kept().got_out_of = seat.car
-    rise(man)
+    rise(who)
     man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
     man.body.velocity = Vector3.zero
     man.body.yaw = math.atan2(-look.X, -look.Z)
@@ -245,9 +263,52 @@ pub server remote fn in_or_out(player: Player) {
     change(led_by(player) ?? return)
 }
 
+-- A program's man who got out of a car and can do something.
+fn mate_outside(number: int) -> Mover? {
+    arena.at.things().find(|mover| mover.player == nil and mover.kept().got_out_of == number and man_of(mover.near)?.out == false)
+}
+
+-- A player whose man is down goes on as the program's man in another seat, and the program lies there instead. Where nobody
+-- sits, it is the man who got out, and he gets in.
+fn become(who: Mover, place: int) {
+    let man = man_of(who.near) ?? return
+    let (mover, car) = numbered(man.seat?.car ?? return) ?? return
+    let there = sits_in(mover, place)
+    let other = there ?? mate_outside(car.number) ?? return
+    let its = man_of(other.near) ?? return
+
+    if other.player != nil or its.out or car.lost {
+        return
+    }
+
+    who.near.what = .Man(its)
+    other.near.what = .Man(man)
+    other.kept().wants = nil
+
+    for (one, seat) in [(who, its.seat), (other, man.seat)] {
+        if seat != nil and car.model.table().places[seat.place].job == .Driver {
+            arena.lead(mover, one.player)
+        }
+    }
+
+    if there == nil {
+        other.kept().got_out_of = 0
+        riders[car.number]!.remove(who.id)
+        riders[car.number]!.add(other.id)
+        sit(who, car.number, place)
+    }
+}
+
 @limit(per_second: 3)
 pub server remote fn take_seat(player: Player, place: int) {
     let who = led_by(player) ?? return
-    let seat = man_of(who.near)?.seat ?? return
+    let man = man_of(who.near) ?? return
+    let seat = man.seat ?? return
+
+    if man.out and place >= 1 and place <= 5 {
+        become(who, place)
+        return
+    }
+
     sit(who, seat.car, place)
 }
