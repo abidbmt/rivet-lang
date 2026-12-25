@@ -4,7 +4,7 @@
 //! the cases; `SLIPS=6000 SLIPS_IN=../examples/lobby SLIPS_SHOW=2` tries
 //! more, elsewhere, and shows each that gave 2 errors or more.
 //!
-//! The mistakes: a bracket, a comma or a quote left out, a bracket too many,
+//! The mistakes: a bracket or a comma left out, a bracket too many,
 //! and a name that is a word of Rivet's own, everywhere it is read.
 
 use std::collections::BTreeMap;

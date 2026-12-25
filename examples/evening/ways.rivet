@@ -30,7 +30,7 @@ pub struct Leg {
 }
 
 -- A search's open ends, the cheapest first.
-struct Heap {
+pub struct Heap {
     spots: [int] = []
     costs: [number] = []
 
@@ -95,6 +95,9 @@ let APART = 5 * METRE
 let LONGEST = 8 * METRE
 let COUNTRY = 20 * METRE
 let CELL = 10 * METRE
+
+-- Over a wall is as long as this much of a way round it: nobody climbs without need.
+let CLIMB = 30 * METRE
 
 -- A place's spots go this far past its edge.
 let ROUND = 22 * METRE
@@ -400,11 +403,13 @@ pub fn ways_of(field: Field) -> Ways {
         }
     }
 
-    -- Closer together upstairs, where the rooms are small.
-    for (_, top) in field.flights {
-        for i in -8..8 {
-            for j in -8..8 {
-                ways.add(top + Vector3(i * 1.2, 0, j * 1.2) * METRE, nil, 0.9, held_by(top))
+    -- Closer together in a house, where the rooms are small.
+    for (foot, top) in field.flights {
+        for floor in [foot, top] {
+            for i in -8..8 {
+                for j in -8..8 {
+                    ways.add(Vector3(top.X, floor.Y, top.Z) + Vector3(i * 1.2, 0, j * 1.2) * METRE, nil, 0.9, held_by(top))
+                }
             }
         }
     }
@@ -449,7 +454,7 @@ pub fn ways_of(field: Field) -> Ways {
             let b = spots[j]
 
             if j != i and (b.at - climb.to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
-                a.next.push(Way(to: j, far: 9 * METRE, climb: true))
+                a.next.push(Way(to: j, far: CLIMB, climb: true))
             }
         }
     }

@@ -1,0 +1,64 @@
+use field.{Field}
+use numbers.{METRE}
+use rivet.boxes.{Hole}
+
+-- The ground before the farm, for whoever comes to it from the ford: a wall by the road to fire from, a hedge on each
+-- side to go round behind, and the open between them.
+
+pub fn approach(field: Field) {
+    -- By the road, about ninety metres from the yard.
+    field.wall(-236, 4, -236, 30, 0, 1.15, 0.45, .Stone, [Hole(along: 12, wide: 2, to: 1.15)])
+    field.wall(-221, 40, -221, 58, 0, 1.15, 0.45, .Stone, [Hole(along: 9, wide: 2, to: 1.15)])
+
+    -- Round by the north, unseen from the wall to the barn's back.
+    hedge(field, -236, -14, -236, 3, nil)
+    hedge(field, -235, -14, -190, -14, 26)
+    hedge(field, -193, -5, -150, -5, 24)
+
+    -- Round by the south: over the road first, and then unseen to the south field.
+    hedge(field, -221, 59, -221, 68, nil)
+    hedge(field, -220, 68, -184, 68, 14)
+
+    -- What a man on his way over the open can drop behind.
+    field.wall(-211, 14, -211, 26, 0, 1.15, 0.45, .Stone)
+    field.wall(-205, 34, -193, 34, 0, 1.15, 0.45, .Stone)
+
+    for (x, z, turn) in [(-222, 8, 20), (-200, 4, 65), (-203, 45, 10), (-184, 28, 40), (-176, 36, 75), (-194, 58, 30), (-178, 62, 15)] {
+        field.box(x, 0, z, 1.6, 1.15, 1.1, .Wood, turn: turn)
+    }
+}
+
+-- Where nothing else may stand, since it would hide the farm from the wall by the road.
+pub fn before_farm(x: number, z: number) -> bool {
+    x > -230 and x < -176 and z > -20 and z < 70
+}
+
+-- As high as a man, on a bank that stops a bullet, with a gap to go through.
+fn hedge(field: Field, x: number, z: number, to_x: number, to_z: number, gap: number?) {
+    let gaps: [Hole] = if gap != nil { [Hole(along: gap, wide: 2, to: 1.9)] } else { [] }
+    field.wall(x, z, to_x, to_z, 0, 1.9, 1.1, .Leaves, gaps)
+    field.wall(x, z, to_x, to_z, 0, 0.95, 1.2, .Ground, gaps)
+}
+
+-- What a soldier names when he says where somebody is, and how near to it that has to be.
+struct Landmark {
+    name: string
+    x: number
+    z: number
+    round: number
+}
+
+let LANDMARKS = [
+    Landmark(name: "in the house", x: -120, z: 44, round: 6.5),
+    Landmark(name: "at the barn", x: -145, z: 31, round: 11),
+    Landmark(name: "at the gate", x: -150, z: 50, round: 7),
+    Landmark(name: "in the yard", x: -130, z: 48, round: 20),
+    Landmark(name: "in the lane", x: -170, z: 50, round: 17),
+    Landmark(name: "at the south wall", x: -135, z: 86, round: 14),
+    Landmark(name: "at the north wall", x: -135, z: 2, round: 14),
+]
+
+-- Where a point is, as somebody would shout it, or `nil` where there is nothing to name.
+pub fn by_what(at: Vector3) -> string? {
+    LANDMARKS.find(|mark| (Vector3(mark.x, 0, mark.z) * METRE - Vector3(at.X, 0, at.Z)).Magnitude < mark.round * METRE)?.name
+}

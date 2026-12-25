@@ -1,11 +1,11 @@
 sides.rivet:12:5: error[side]: `score` lives on the server, and this runs on the client
   12 |     score + LIMIT
      |     ^^^^^
-    help: give the client its own with `client let`, or send it in a client remote
+    help: a `synced var` is sent to every client each time it changes: `synced var score = 0`
 sides.rivet:16:20: error[side]: `score` lives on the server, and this runs on the client
   16 |     label.Text = "{score}"
      |                    ^^^^^
-    help: give the client its own with `client let`, or send it in a client remote
+    help: a `synced var` is sent to every client each time it changes: `synced var score = 0`
 sides.rivet:22:5: error[side]: `label` lives on the client, and this runs on the server
   22 |     label.Text = ""
      |     ^^^^^

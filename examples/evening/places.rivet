@@ -1,0 +1,227 @@
+use numbers.{METRE, numbers}
+use people.{Evening, Known, Task, Trooper, Why}
+use ways.{Spot, Ways, clear}
+
+-- What a place is worth to somebody who fights: whom he hits from it, who can't hit him there, and whether it brings
+-- him on. Once he has a good one he stays, and leaves it only for a reason that has a name.
+
+-- What somebody needs of a place: near what it is to be, and within how many metres.
+pub struct Need {
+    about: Vector3
+    within: number
+
+    -- On his way somewhere: how much nearer it has to bring him, in metres.
+    goal: Vector3? = nil
+    gains: number = 0
+}
+
+pub struct Choice {
+    spot: Spot
+    worth: number
+
+    -- How many of theirs he would see from it.
+    hits: int = 0
+}
+
+let APART = 2.2 * METRE
+
+-- No place this near to one of theirs, in metres.
+let NEARER = 14
+
+let EYE = Vector3(0, 1.6 * METRE, 0)
+
+-- So many are looked at closely, against so many of theirs: each look is a line through all the walls.
+let CLOSELY = 7
+let FOES = 4
+
+-- Metres about a goal in which a squad finds its places.
+let SPREAD = 26
+
+pub fn toward(from: Vector3, to: Vector3) -> Vector3 {
+    let off = Vector3(to.X - from.X, 0, to.Z - from.Z)
+    if off.Magnitude > 0.1 { off.Unit } else { Vector3.xAxis }
+}
+
+-- Before the look: how far it is, whether it brings him on, and against how many it covers him. `nil` where it won't do.
+fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
+    let walk = (spot.at - man.at).Magnitude / METRE
+    var worth = -0.5 * walk - 0.2 * (spot.at - need.about).Magnitude / METRE
+
+    if let goal = need.goal {
+        let gain = ((man.at - goal).Magnitude - (spot.at - goal).Magnitude) / METRE
+
+        if gain < need.gains or walk > numbers.fighting.rush * 1.4 {
+            return nil
+        }
+
+        worth += gain
+    }
+
+    for foe in foes {
+        let far = (foe.at - spot.at).Magnitude / METRE
+
+        if far < NEARER {
+            return nil
+        }
+
+        worth += (if toward(spot.at, foe.at).Dot(spot.cover ?? Vector3.zero) > 0.5 { 10 } else { -14 }) / foes.len()
+    }
+
+    worth
+}
+
+-- The best place for what he needs, or `nil`.
+pub fn place_for(evening: Evening, ways: Ways, man: Trooper, need: Need, foes: [Known]) -> Choice? {
+    let taken: [Vector3] = []
+
+    for other in evening.men {
+        if other.id != man.id and other.on_foot() and (other.place() - need.about).Magnitude < (need.within + 10) * METRE {
+            taken.push(other.place())
+        }
+    }
+
+    let choices: [Choice] = []
+
+    for spot in ways.covers(need.about, need.within) {
+        if not taken.any(|at| (at - spot.at).Magnitude < APART) {
+            choices.push(Choice(spot: spot, worth: guess(man, spot, need, foes) ?? continue))
+        }
+    }
+
+    choices.sort(|a, b| a.worth > b.worth)
+    var best: Choice? = nil
+
+    for i in 1..math.min(choices.len(), CLOSELY) {
+        let choice = choices[i]
+        let spot = choice.spot
+
+        for j in 1..math.min(foes.len(), FOES) {
+            if ways.field.sees(spot.at + EYE, foes[j].at + Vector3(0, foes[j].up * METRE, 0)) {
+                choice.hits += 1
+            }
+        }
+
+        choice.worth += if choice.hits > 0 { 14 + 3 * choice.hits } else { 0 }
+
+        -- Round something or over it: not for a little.
+        if not clear(ways.field, man.at, spot.at) {
+            choice.worth -= 12
+        }
+
+        if choice.worth > (best?.worth ?? -math.huge) {
+            best = choice
+        }
+    }
+
+    best
+}
+
+-- Why he had better go from where he is, or `nil`: then he stays and fires.
+pub fn reason(man: Trooper, need: Need, foes: [Known], clock: number) -> Why? {
+    let (at, look, behind) = match man.task {
+        Post(at, look, behind) => (at, look, behind)
+        _ => return .Order
+    }
+
+    if (at - need.about).Magnitude > (need.within + 6) * METRE {
+        return .Order
+    }
+
+    let been = clock - man.placed
+
+    if been < 5 or man.moves() {
+        return nil
+    }
+
+    let from_side = |foe: Known| clock - foe.fired < 4 and (foe.at - at).Magnitude < 150 * METRE and toward(at, foe.at).Dot(look) < 0.2
+
+    if behind and foes.any(from_side) {
+        return .Flanked
+    }
+
+    if not behind and been > 8 {
+        return .Open
+    }
+
+    if foes.len() > 0 and clock - foes[1].seen < numbers.fighting.waits and clock - math.max(man.saw, man.placed) > numbers.fighting.blind {
+        return .Blind
+    }
+
+    nil
+}
+
+pub fn go_to_place(evening: Evening, man: Trooper, spot: Spot, why: Why) {
+    man.placed = evening.clock
+    man.why = why
+    man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
+}
+
+-- Where he is or has to be, until he has a reason to go.
+pub fn settle(evening: Evening, ways: Ways, man: Trooper, need: Need, foes: [Known]) {
+    let why = reason(man, need, foes, evening.clock) ?? return
+    let best = place_for(evening, ways, man, need, foes)
+
+    -- He is asked again after a while, whatever comes of it.
+    man.placed = evening.clock
+
+    if best != nil and (why != .Blind or best.hits > 0) {
+        go_to_place(evening, man, best.spot, why)
+    } else if why == .Order {
+        -- Nothing to get behind: down on the knee.
+        let far = (man.at - need.about).Magnitude > need.within * METRE
+        let at = if far { ways.spots[ways.nearest(need.about)].at } else { man.at }
+        man.why = why
+        man.task = .Post(at, toward(at, foes.first()?.at ?? need.goal ?? at), false)
+    }
+}
+
+-- So many posts about a point, behind something against whoever comes from `ahead`, no two within three metres: those
+-- with a long view first, so that whoever comes is seen before he is there.
+pub fn posts(ways: Ways, at: Vector3, ahead: Vector3, count: int, taken: [Vector3] = []) -> [Task] {
+    let views: [View] = []
+
+    for spot in ways.covers(at, SPREAD) {
+        if (spot.cover ?? Vector3.zero).Dot(ahead) > 0.5 {
+            let off = spot.at - at
+            views.push(View(spot: spot, worth: view_from(ways, spot, ahead) * 9 * METRE + off.Dot(ahead) * 0.4 - off.Magnitude))
+        }
+    }
+
+    views.sort(|a, b| a.worth > b.worth)
+    let found: [Vector3] = []
+    let tasks: [Task] = []
+
+    for view in views {
+        let spot = view.spot
+        let near_it = |other: Vector3| (other - spot.at).Magnitude < 3 * METRE
+
+        if found.len() < count and not found.any(near_it) and not taken.any(near_it) {
+            found.push(spot.at)
+            tasks.push(.Post(spot.at, ahead, true))
+        }
+    }
+
+    -- What is left lies in a ring in the open.
+    for i in found.len() + 1..count {
+        let turn = CFrame.Angles(0, i * 2.4, 0) * Vector3(0, 0, (4 + i) * METRE)
+        tasks.push(.Post(ways.spots[ways.nearest(at + turn)].at, ahead, false))
+    }
+
+    tasks
+}
+
+struct View {
+    spot: Spot
+    worth: number
+}
+
+-- In how many of five directions somebody who stands there sees a man a hundred metres off.
+fn view_from(ways: Ways, spot: Spot, ahead: Vector3) -> int {
+    let across = ahead.Cross(Vector3.yAxis)
+    let eye = spot.at + Vector3(0, 1.6 * METRE, 0)
+
+    [-0.8, -0.4, 0, 0.4, 0.8].count(|turn| {
+        let there = spot.at + (ahead + across * turn).Unit * 100 * METRE
+        ways.field.sees(eye, Vector3(there.X, 1.3 * METRE, there.Z))
+    })
+}

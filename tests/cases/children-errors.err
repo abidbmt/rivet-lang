@@ -30,7 +30,7 @@ children-errors.rivet:21:11: error[no-member]: `Open` is a child, not a method
 children-errors.rivet:22:22: error[maybe-nil]: expected Part, and this is BasePart?
   22 |     let held: Part = chest.Glow
      |                      ^^^^^^^^^^
-    help: it may be another kind of BasePart: check with `as? Part`, as in `x as? Part ?? return`
+    help: it may be another kind of BasePart: check with `as? Part`, as in `let part = x as? Part ?? return`
 children-errors.rivet:24:17: error[no-member]: `Chest` has no child `Nme`, and Model has no `Nme`
   24 |     print(chest.Nme)
      |                 ^^^

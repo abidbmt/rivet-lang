@@ -1,7 +1,7 @@
 use rivet.act.{host, screen_of}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
-use hear.{build_sound, listen, seat_of}
+use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
 use clouds.{show_clouds}
 use chase.{Eased, carried, flown_on}
@@ -315,15 +315,20 @@ client fn hears(said: Said) {
         Hits(by, of, _) => {
             if by == own {
                 hit_at = os.clock()
+                hear_hit()
             }
 
             if of == own {
                 struck_at = os.clock()
+                hear_struck()
             }
         }
         Down(by, of) => {
             if let its = screen.at.thing(of) {
-                bursts((if of == own { its.near } else { its.track.near }).body.at)
+                let there = (if of == own { its.near } else { its.track.near }).body.at
+                bursts(there)
+                let me = screen.own()?.near.body.at ?? there
+                hear_lost(if of == own { nil } else { there - me })
             }
 
             if by == own {
@@ -391,7 +396,7 @@ client fn draw(dt: number) {
     begin_tracers()
     let ids: Set[int] = Set([plane.id])
     let seen: [Seen] = []
-    let heard: [(int, Body)] = []
+    let heard: [(int, Body, bool)] = []
 
     for thing in screen.things() {
         if thing.id == plane.id {
@@ -404,7 +409,7 @@ client fn draw(dt: number) {
         eases[thing.id] = eased
         let shown = eased.draw(flown_on, thing.track.near, thing.track.tick, clock, dt)
         let metres = (shown.at - body.at).Magnitude * STUD
-        heard.push((thing.id, shown))
+        heard.push((thing.id, shown, thing.track.near.gun.fires))
         show_jet(its, place_of(shown), shown, thing.track.near.inside, metres, far, dt)
 
         let wake = wakes[thing.id] ?? Wake()

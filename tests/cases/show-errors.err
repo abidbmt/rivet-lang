@@ -9,7 +9,7 @@ show-errors.rivet:3:18: error[generic]: a `{value}` in a string has a known type
 show-errors.rivet:8:9: error[wrong-type]: a `{value}` in a string is never nil, and this is int?
   8 | print("{maybe}")
     |         ^^^^^
-   help: handle the nil first: `if let maybe = maybe { ... }`
+   help: say what to show for a nil: `{maybe ?? 0}`
 show-errors.rivet:9:9: error[wrong-type]: a `{value}` in a string is a value, and this is nil
   9 | print("{nil}")
     |         ^^^

@@ -54,7 +54,7 @@ method-errors.rivet:48:8: error[generic]: `int` takes no types in `[]`
 method-errors.rivet:49:8: error[no-name]: no type `Sett`
   49 | let k: Sett[int] = 1
      |        ^^^^
-    help: did you mean `Seat`?
+    help: did you mean `Set`?
 method-errors.rivet:50:19: error[wrong-type]: expected Set[int], and this is int
   50 | let m: Set[int] = 1
      |                   ^
