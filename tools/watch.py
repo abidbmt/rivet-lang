@@ -231,6 +231,8 @@ def tell(name, record, out, said, seconds, heard):
                 stopped.setdefault(why.strip(), t)
         elif line.startswith("!\t"):
             wrong.append("Not drawn: " + line[2:].strip().replace("\t", ", "))
+        elif line.startswith("R\t"):
+            wrong.append(f"\"{line[2:].strip()}\" is made anew all the time, so Roblox may never show it.")
     for why, t in stopped.items():
         wrong.append(f"The player's side stopped at {t} s: {why}")
     lines += wrong or ["Nothing was black, frozen, silent or without a word."]

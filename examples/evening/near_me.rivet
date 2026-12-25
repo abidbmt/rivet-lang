@@ -11,7 +11,7 @@ use told.{large, middle, width}
 use truck_seen.{truck_now, truck_stands}
 use twenty.{now}
 use valley.{Place}
-use view.{held}
+use view.{carries, held}
 
 -- What a player can do for whoever lies near, and how they are themselves: a line for each, and two keys.
 
@@ -102,6 +102,7 @@ client fn time_left(left: int) -> string {
 
 pub client fn look_near() {
     find_hint()
+    carries = Mine.mine.carries or whom != 0
     asked = os.clock()
 }
 
