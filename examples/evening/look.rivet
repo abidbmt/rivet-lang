@@ -1,6 +1,8 @@
 use rivet.loading.{breathe, load}
+use arena.{arena}
 use banks.{on_bank}
 use dressed.{dressed}
+use evening.{who_is}
 use field.{LONG, WIDE}
 use valley_kit.{Hills, draw_hills}
 use numbers.{METRE}
@@ -257,7 +259,11 @@ fn tuft(x: number, z: number) -> Stood? {
 -- So near it throws a shadow: without any a meadow looks flat.
 let SHADED = 30         -- metres
 
-let PLANTS = 60         -- of each bed, looked for in a frame
+-- Squares of each bed that are looked at in a frame: a share of those that wait, from the first number to the second. So a
+-- row that comes on the truck takes eight frames, and nobody who jumps off it stands still for a whole meadow.
+let FEW = 4
+let MANY = 60
+let SHARE = 1 / 6
 
 client let beds = [Bed(step: 2.1, reach: 17, plant: sward), Bed(step: 1.1, reach: 18, plant: tuft), Bed(step: 0.3, reach: 18, plant: on_bank)]
 client let ground = Folder(Name: "Tufts")
@@ -294,6 +300,31 @@ client fn low(from: MeshPart) -> MeshPart? {
     part
 }
 
+-- The squares within so many steps of `here` that aren't so near to `there`. Whoever rides comes to a new square ten
+-- times a second, so this goes only along the rim and doesn't ask all thousand of them.
+fn only_near(here: Vector3, there: Vector3, reach: number) -> [Vector3] {
+    let found: [Vector3] = []
+    let rows = math.floor(reach)
+    let (x, off) = (math.floor(here.X), math.floor(there.X - here.X))
+
+    for j in -rows..rows {
+        let half = math.floor(math.sqrt(reach ^ 2 - j ^ 2))
+        let z = here.Z + j
+        let theirs = reach ^ 2 - (z - there.Z) ^ 2
+        let (from, to) = if theirs < 0 { (half + 1, half) } else { (off - math.floor(math.sqrt(theirs)), off + math.floor(math.sqrt(theirs))) }
+
+        for i in -half..math.min(half, from - 1) {
+            found.push(Vector3(x + i, 0, z))
+        }
+
+        for i in math.max(-half, to + 1)..half {
+            found.push(Vector3(x + i, 0, z))
+        }
+    }
+
+    found
+}
+
 client fn draw_bed(bed: Bed, eye: Vector3) {
     let square = Vector3(math.floor(eye.X / bed.step), 0, math.floor(eye.Z / bed.step))
 
@@ -301,31 +332,35 @@ client fn draw_bed(bed: Bed, eye: Vector3) {
         let last = bed.stands_at
         bed.stands_at = square
 
-        for (where, part) in bed.grown {
-            if (where - square).Magnitude > bed.reach + 1.5 {
-                bed.grown.remove(where)
-                let list = bed.spare[part.Name] ?? []
-                list.push(part)
-                bed.spare[part.Name] = list
-            } else {
-                part.CastShadow = (where - square).Magnitude * bed.step < SHADED
+        -- A step further than it is planted, or somebody who walks to and fro would plant a row each time.
+        for where in only_near(last, square, bed.reach + 1.5) {
+            let part = bed.grown[where] ?? continue
+            bed.grown.remove(where)
+            let list = bed.spare[part.Name] ?? []
+            list.push(part)
+            bed.spare[part.Name] = list
+        }
+
+        let shaded = SHADED / bed.step
+
+        -- Of the smaller beds everything throws one.
+        if shaded < bed.reach + 1.5 {
+            for where in only_near(last, square, shaded) {
+                (bed.grown[where] ?? continue).CastShadow = false
+            }
+
+            for where in only_near(square, last, shaded) {
+                (bed.grown[where] ?? continue).CastShadow = true
             }
         }
 
-        -- Only what came near just now: the rest is known, also where nothing grows.
-        for i in -bed.reach..bed.reach {
-            for j in -bed.reach..bed.reach {
-                let where = square + Vector3(i, 0, j)
-
-                if (where - square).Magnitude <= bed.reach and (where - last).Magnitude > bed.reach {
-                    bed.next.push(where)
-                }
-            }
+        -- What isn't near any more needn't be looked at. The rest is known, also where nothing grows.
+        for where in only_near(square, last, bed.reach) {
+            bed.next.push(where)
         }
     }
 
-    -- Some of them each frame, so that nobody who jumps off the truck stands still for it.
-    for _ in 1..math.min(bed.next.len(), PLANTS) {
+    for _ in 1..math.min(bed.next.len(), math.clamp(math.ceil(bed.next.len() * SHARE), FEW, MANY)) {
         let where = bed.next.pop()!
 
         if (where - square).Magnitude <= bed.reach and bed.grown[where] == nil {
@@ -354,4 +389,53 @@ pub client fn draw_country() {
     for bed in beds {
         draw_bed(bed, camera.CFrame.Position / METRE)
     }
+}
+
+-- Plants round the eye that stand, and those that lack, stand where none should be, or throw a shadow like the others.
+client remote fn grass_here() -> (int, int) {
+    var there = 0
+    var wrong = 0
+
+    for bed in beds {
+        let far = bed.reach + 3
+
+        for i in -far..far {
+            for j in -far..far {
+                let where = bed.stands_at + Vector3(i, 0, j)
+                let off = (where - bed.stands_at).Magnitude
+                let part = bed.grown[where]
+
+                if let part = part {
+                    there += 1
+                    wrong += if off > bed.reach + 1.5 or part.CastShadow != (off * bed.step <= SHADED) { 1 } else { 0 }
+                } else if off <= bed.reach and (bed.plant)(where.X * bed.step, where.Z * bed.step) != nil {
+                    wrong += 1
+                }
+            }
+        }
+    }
+
+    (there, wrong)
+}
+
+test("the grass round the eye is all there after a ride and a jump") {
+    let ana = await join("Ana")
+    await task.wait(5)
+    let man = who_is(ana)!
+    let body = arena.at.thing(man.id)!.near.body
+    let from = Place.Farm.at() + Vector3(-60, 0, 30) * METRE
+
+    -- Ten metres a second, aslant and with a turn, and then elsewhere at once.
+    for i in 0..60 {
+        body.at = from + Vector3(i, 0, 12 * math.sin(i / 10)) * METRE
+        await task.wait(0.1)
+    }
+
+    await task.wait(1)
+    let (rode, ride_wrong) = await grass_here(ana)
+    assert(rode > 300 and ride_wrong == 0, "{ride_wrong} of {rode} after the ride")
+    body.at = from + Vector3(0, 0, -100) * METRE
+    await task.wait(1)
+    let (jumped, jump_wrong) = await grass_here(ana)
+    assert(jumped > 300 and jump_wrong == 0, "{jump_wrong} of {jumped} after the jump")
 }
