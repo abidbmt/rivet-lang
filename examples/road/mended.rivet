@@ -7,7 +7,7 @@ use flying.{launch}
 use front.{peace}
 use programs.{holder, shot_at}
 use rounds.{SOLID}
-use seats.{GOES_ON, crew_of, man_led_by, numbered, take_seat}
+use seats.{GOES_ON, crew_of, man_led_by, numbered, others, take_seat}
 use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Job}
 use tally.{run}
@@ -133,8 +133,8 @@ test("a wreck stops a player's shells, and after the second the driver takes the
     peace = true
     let ana = await join("Ana")
 
-    -- He sees the valley after four, and then the driver begins.
-    await task.wait(6)
+    -- The driver begins when she sees the valley, or after nine: a player of the tests on Roblox has no screen.
+    await task.wait(10.5)
     let ours = man_led_by(ana)!.seat!.car
     let car = car_now(ours)
     let wreck = car_now(station(.Heron, car.motion.at.X + 60, side: .East, once: true))
@@ -166,6 +166,13 @@ test("a new car stands loaded, far from whoever took the last one") {
     await task.wait(AGAIN + 0.5)
     let car = car_now(ours)
     print("{car.motion.at.X} and {theirs.motion.at.X}")
+
+    -- Neither its own wreck nor anything else stands right before it.
+    expect(others(ours).all(|one| {
+        let ahead = one.motion.at.X - car.motion.at.X
+        ahead < 0 or ahead > 40
+    }))
+
     expect(not car.lost and theirs.motion.at.X - car.motion.at.X > 140)
     expect(man_led_by(ana)!.gun.wait == 0)
 }

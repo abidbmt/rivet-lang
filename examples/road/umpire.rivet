@@ -25,6 +25,7 @@ pub let AGAIN = 5        -- seconds until a crew has a new vehicle
 let APART = 7            -- metres between two vehicles that begin
 let PAST = 18            -- and between one and a wreck, so that he can steer round it
 let QUIET = 150          -- metres from a new car to the nearest of the other side
+let CLEAR = 45           -- and before it on the road, with nothing there: he fires and drives off at once
 let BACK = 25            -- metres at a time that it begins further back for that
 let END = 700            -- metres, as far as a car begins
 let EVERY = 12           -- steps from one look at what wears on to the next
@@ -291,12 +292,13 @@ fn leave_wreck(mover: Mover) {
     }
 }
 
--- Where a new one begins, so far back that none of the other side is near.
+-- Where a new one begins, so far back that none of the other side is near and nothing stands before it.
 fn quiet_from(post: Post) -> number {
     var x = post.x
 
     while math.abs(x) < END and others(post.number).any(|car| {
-        not car.lost and car.side != post.side and math.abs(car.motion.at.X - x) < QUIET
+        let ahead = (car.motion.at.X - x) * post.way
+        (ahead > -APART and ahead < CLEAR) or (not car.lost and car.side != post.side and math.abs(ahead) < QUIET)
     }) {
         x -= post.way * BACK
     }
