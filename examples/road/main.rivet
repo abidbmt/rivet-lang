@@ -91,7 +91,7 @@ client {
         one_frame(|| {
             note(dt)
             draw_all(dt)
-            draw_fumes()
+            draw_fumes(dt)
             draw_shots(dt)
             look(dt)
             draw_valley(dt)

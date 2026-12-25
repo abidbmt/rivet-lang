@@ -13,7 +13,6 @@ use rivet.walk.{Climbing}
 use soldier.{Side}
 use rivet.sky.{sky}
 use valley.{Place, field}
-use voice.{real_players}
 use weather.{daylight}
 
 -- A small fight with bodies and bullets, and an evening with dice.
@@ -96,7 +95,6 @@ test("whoever is told to stay where they are in the middle of a climb is still s
 
 test("a player's machine is told nothing of an enemy behind a wall") {
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
     let _ = add_band(evening, .Depot, Place.Depot.at(), 1)
@@ -116,7 +114,6 @@ test("a player's machine is told nothing of an enemy behind a wall") {
 
 test("the dusk hides whom the day shows, from players and programs alike") {
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
     let _ = add_band(evening, .Depot, Place.Depot.at(), 1)
@@ -240,7 +237,6 @@ fn faces(evening: Evening, ana: Player, him: Trooper, from: Vector3, to: Vector3
 
 test("nobody aims or fires at somebody behind a wall, a hedge or a corner, though a mate says where, and through a window he does") {
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
     let _ = add_band(evening, .Farm, at_farm(Vector3(0, 0, 10)), 1)
@@ -300,7 +296,6 @@ fn seen_over(evening: Evening, her: Trooper, him: Trooper, crouch: number) -> in
 
 test("who crouches behind a wall isn't seen over it, and who is shot at in the open lies down") {
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
     let _ = add_band(evening, .Farm, at_farm(Vector3(0, 0, 10)), 1)

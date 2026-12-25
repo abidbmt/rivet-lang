@@ -1,11 +1,11 @@
 use rivet.engine.{EngineNow}
 use aboard.{Aboard, aboard}
 use arena.{screen}
-use ground.{ground}
 use harm.{BOILS}
 use numbers.{METRE}
 use things.{Car}
 use vehicle.{Job, Vehicle}
+use wet.{Wet, wets}
 
 -- What comes out of a vehicle that was hit, for whoever looks: flames and black smoke, steam from a hot engine, what runs
 -- out under it, and the jet of burning powder over the roof. The flames and the smoke are films, made by art/fire/fire.py.
@@ -17,8 +17,6 @@ let FLAMES = 3.4         -- metres of a flame's picture when all of it burns; th
 let LIT = 5              -- metres round it that a fire lights
 let UNDER = 0.42         -- metres over the ground, under the hull, where one begins to see what runs out
 let STEAMS = 65          -- degrees from which water that runs out of a hole steams
-let DRIES = 26           -- seconds until a wet spot on the ground is gone
-let OVER = 0.04          -- metres that it lies over the ground
 
 struct Bed {
     at: Attachment
@@ -31,8 +29,7 @@ struct Bed {
 struct Leak {
     place: Vector3
     drops: ParticleEmitter
-    at: Attachment
-    wet: ParticleEmitter
+    wet: Wet
 }
 
 struct Fumes {
@@ -144,32 +141,6 @@ client fn black_smoke(at: Vector3, base: Part) -> ParticleEmitter {
     )
 }
 
--- Spots that lie on the ground and spread: a trail behind who drives.
-client fn wets(at: Attachment, color: Color3) -> ParticleEmitter {
-    ParticleEmitter(
-        Enabled: false,
-        Texture: Looks.cloud,
-        Color: ColorSequence(color),
-        Orientation: .VelocityPerpendicular,
-        Lifetime: NumberRange(DRIES * 0.8, DRIES),
-        Speed: NumberRange(0.004),
-        SpreadAngle: Vector2.zero,
-        Rotation: NumberRange(0, 360),
-        Size: NumberSequence([
-            NumberSequenceKeypoint(0, 0.25 * METRE),
-            NumberSequenceKeypoint(0.15, 0.6 * METRE),
-            NumberSequenceKeypoint(1, 1.1 * METRE),
-        ]),
-        Transparency: NumberSequence([
-            NumberSequenceKeypoint(0, 0.3),
-            NumberSequenceKeypoint(0.6, 0.45),
-            NumberSequenceKeypoint(1, 1),
-        ]),
-        LightInfluence: 1,
-        Parent: at,
-    )
-}
-
 client fn made(vehicle: Vehicle, number: int) -> Fumes {
     let base = Part(
         Name: "Fumes",
@@ -209,14 +180,14 @@ client fn made(vehicle: Vehicle, number: int) -> Fumes {
 
     -- Its drops, and what is wet with it.
     let jobs: [(Job, Color3, Color3)] = [
-        (.Radiator, Color3.fromRGB(196, 208, 212), Color3.fromRGB(46, 48, 48)),
-        (.Engine, Color3.fromRGB(28, 22, 16), Color3.fromRGB(20, 17, 14)),
-        (.Fuel, Color3.fromRGB(190, 140, 70), Color3.fromRGB(62, 50, 34)),
+        (.Radiator, Color3.fromRGB(196, 208, 212), Color3.fromRGB(255, 255, 255)),
+        (.Engine, Color3.fromRGB(28, 22, 16), Color3.fromRGB(110, 90, 70)),
+        (.Fuel, Color3.fromRGB(190, 140, 70), Color3.fromRGB(255, 225, 180)),
     ]
 
     let leaks: [Leak] = []
 
-    for (job, color, wet) in jobs {
+    for (job, color, tint) in jobs {
         let place = place_of(vehicle, job)
         let drops = emits(Vector3(place.X, UNDER, place.Z), base, Looks.cloud, ColorSequence(color), (0.24, 0.3), (0, 1))
         drops.Size = NumberSequence(0.1)
@@ -225,8 +196,8 @@ client fn made(vehicle: Vehicle, number: int) -> Fumes {
         drops.Transparency = NumberSequence(0.3)
         drops.Acceleration = Vector3(0, -40, 0)
         drops.Rate = 45
-        let at = Attachment(Parent: base)
-        leaks.push(Leak(place: Vector3(place.X, 0, place.Z), drops: drops, at: at, wet: wets(at, wet)))
+        let wet = Wet(folder: Folder(Name: "Wet", Parent: base), tint: tint)
+        leaks.push(Leak(place: Vector3(place.X, 0, place.Z), drops: drops, wet: wet))
     }
 
     -- Over the engine and weak, so that it hardly dyes the car. With shadows, the hull cut it into patches on the road.
@@ -274,7 +245,7 @@ fn steam_of(engine: EngineNow) -> number {
     runs + math.clamp(engine.heat - BOILS, 0, 12)
 }
 
-client fn put(fumes: Fumes, found: Aboard) {
+client fn put(fumes: Fumes, found: Aboard, dt: number) {
     let harm = found.car.harm
     let engine = found.car.motion.engine
     fumes.base.CFrame = found.world(CFrame(-found.vehicle.chassis.middle))
@@ -308,20 +279,12 @@ client fn put(fumes: Fumes, found: Aboard) {
     for (i, runs) in running(engine).enumerate() {
         let leak = fumes.leaks[i]
         leak.drops.Enabled = runs
-        leak.wet.Enabled = runs
-
-        if not runs {
-            continue
-        }
-
         let place = found.world(CFrame(leak.place - found.vehicle.chassis.middle)).Position / METRE
-        let under = Vector3(place.X, ground.earth(place.X, place.Z) + OVER, place.Z)
-        leak.at.WorldCFrame = CFrame(under * METRE)
-        leak.wet.Rate = 0.5 + math.min(fast * 1.5, 12)
+        wets(leak.wet, runs, place, fast, dt)
     }
 }
 
-pub client fn draw_fumes() {
+pub client fn draw_fumes(dt: number) {
     for (number, gone) in all {
         if screen.at.thing(number) == nil {
             gone.base.Destroy()
@@ -339,7 +302,7 @@ pub client fn draw_fumes() {
 
         let fumes = all[number] ?? made(found.vehicle, number)
         all[number] = fumes
-        put(fumes, found)
+        put(fumes, found, dt)
     }
 }
 

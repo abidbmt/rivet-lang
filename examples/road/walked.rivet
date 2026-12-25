@@ -4,12 +4,14 @@ use drawn.{men}
 use fleet.{Model}
 use ground.{ground}
 use measure.{ridden}
+use miss.{why_missed}
 use numbers.{METRE}
 use front.{peace}
-use seats.{in_or_out, led_by, man_led_by, numbered, sit, sits_in, take_seat}
+use seats.{get_out, in_or_out, led_by, man_led_by, numbered, sit, sits_in, take_seat}
 use things.{Mover, car_of, man_of}
-use umpire.{station}
+use umpire.{clear_away, station}
 use view.{played}
+use wounds.{GRAVE, LIGHT, Wounds}
 
 -- Getting in and out, changing seats while it rolls, and standing in the bed of a truck.
 
@@ -161,6 +163,61 @@ test("out of the car, a walk round it and into it again") {
     in_or_out(ana)
     await task.wait(0.5)
     expect(man_led_by(ana)!.seat != nil)
+}
+
+client remote fn told_why() -> string {
+    why_missed()
+}
+
+test("with a car on each side he gets out behind, and with one there too he is told that there is no room") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(1)
+    let number = station(.Heron, -640)
+    sit(led_by(ana)!, number, 1)
+    let (_, car) = numbered(number)!
+
+    let beside = |right: number, back: number| {
+        let (_, other) = numbered(station(.Heron, -640))!
+        other.motion.at = car.motion.at * CFrame(right, 0, back)
+    }
+
+    beside(2.6, 0)
+    beside(-2.6, 0)
+    await task.wait(0.3)
+    in_or_out(ana)
+    await task.wait(0.3)
+    let there: Vector3 = car.motion.at.PointToObjectSpace(man_led_by(ana)!.body.at)
+    print("out at {there}")
+    expect(man_led_by(ana)!.seat == nil and there.Z > 2)
+    sit(led_by(ana)!, number, 1)
+    beside(0, 4.4)
+    await task.wait(0.3)
+    in_or_out(ana)
+    await task.wait(0.3)
+    expect(man_led_by(ana)!.seat != nil)
+    expect(await told_why(ana) == "No room to get out here.")
+}
+
+test("who jumps off a car that drives is hurt as it is fast, and unhurt at a walk") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(1)
+
+    for (speed, least, most) in [(2, 0.001, LIGHT), (8, LIGHT, GRAVE), (16, GRAVE, 0.9)] {
+        let number = station(.Heron, -640)
+        sit(led_by(ana)!, number, 2)
+        let man = man_led_by(ana)!
+        man.wounds = Wounds()
+        let (_, car) = numbered(number)!
+        car.motion.speed = car.motion.at.LookVector * speed
+        get_out(led_by(ana)!)
+        let from = man.body.at
+        await task.wait(1.5)
+        print("{speed} m/s: legs {man.wounds.legs}, {(man.body.at - from).Magnitude} m on")
+        expect(man.seat == nil and man.wounds.legs >= least and man.wounds.legs < most)
+        clear_away(number)
+    }
 }
 
 -- In degrees, as a player's screen has it.

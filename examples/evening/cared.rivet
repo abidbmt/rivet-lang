@@ -10,7 +10,6 @@ use people.{Evening, Mark, Role, Squad}
 use squads.{squads_think}
 use truck.{Run, Truck}
 use valley.{Place}
-use voice.{real_players}
 use ways.{ways}
 
 -- What becomes of the wounded and the dead, played.
@@ -164,7 +163,6 @@ test("a player who dies is somebody else minutes later, and knows nothing") {
     at_peace(evening, plan)
     numbers.evening.gathers = 60
     numbers.caring.recruit_in = 4
-    real_players = false
     let ana = await join("Ana")
     let bo = await join("Bo")
     await task.wait(2)

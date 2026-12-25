@@ -115,7 +115,8 @@ fn point(column: number, row: number) -> CFrame {
 fn lay_floors(plan: Plan) {
     for row in 0..DEEP - 1 {
         for column in 0..WIDE - 1 {
-            if is_stone(column, row) {
+            -- Under a pillar too: it turns see-through while it stands before the player.
+            if is_stone(column, row) and not is_pillar(column, row) {
                 continue
             }
 

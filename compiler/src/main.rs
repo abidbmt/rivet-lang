@@ -1187,24 +1187,43 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     coverage,
                     ..Default::default()
                 };
-                let (stand_in, counted) =
-                    rivet::standin::run_with(module, Some(&sides), names, &luau_binary())?;
+                // A test that presses what only a client hears runs on the
+                // stand-in server alone: a test server has no client.
+                let clients = if roblox {
+                    rivet::tests::on_clients(&plan.program)
+                } else {
+                    Default::default()
+                };
+                let picks: Vec<usize> = (0..names.len())
+                    .filter(|&i| !clients.contains_key(&names[i]))
+                    .collect();
+                // Roblox plays its tests while the stand-in plays its own.
+                let real_place = if roblox { Some(place()?) } else { None };
+                let (stand_in, real) = std::thread::scope(|s| {
+                    let real = real_place.filter(|_| !run.next).map(|at| {
+                        let (picks, asks) = (&picks, &asks);
+                        s.spawn(move || {
+                            rivet::tests::run_picked(module, names, picks, at, None, asks)
+                        })
+                    });
+                    let stand_in =
+                        rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
+                    let real = real.map(|r| r.join().expect("the run on Roblox doesn't panic"));
+                    (stand_in, real)
+                });
+                let (stand_in, counted) = stand_in?;
                 side_lines = counted.client.zip(client.map(|c| c.map));
                 // Lines are the program's in both, so they are one count.
                 lines = match (lines, counted.server) {
                     (Some(a), Some(b)) => Some(a.with(b)),
                     (a, b) => a.or(b),
                 };
-                if roblox {
+                if let Some(place) = real_place {
                     let dir = if path.is_dir() {
                         path
                     } else {
                         path.parent().unwrap_or(path)
                     };
-                    let place = place()?;
-                    // A test that presses what only a client hears has run
-                    // already: a test server has no client.
-                    let clients = rivet::tests::on_clients(&plan.program);
                     let (mut here, stand_in): (Vec<_>, Vec<_>) = stand_in
                         .into_iter()
                         .partition(|s| clients.contains_key(&s.name));
@@ -1220,10 +1239,15 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                             if s.detail.is_empty() { "" } else { "\n" }
                         ));
                     }
-                    let picks: Vec<usize> = (0..names.len())
-                        .filter(|&i| !here.iter().any(|s| s.name == names[i]))
-                        .collect();
-                    let mut real = if run.next {
+                    let mut real = if let Some(real) = real {
+                        let (real, met) = real?;
+                        server = met;
+                        // With no test to run there, no task asked.
+                        if picks.is_empty() && !asks.is_empty() {
+                            server = rivet::tests::ask_assets(&asks, place)?;
+                        }
+                        rivet::standin::compare(real, &stand_in)
+                    } else {
                         let scratch = rivet::tests::scratch_place(dir)
                             .or_else(|| rivet::tests::scratch_place(Path::new(".")));
                         let (real, met, n) = test_next(module, names, &picks, place, scratch)?;
@@ -1232,15 +1256,6 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         // The stand-in is today's Roblox: a test that
                         // fails only on the next is the news, not a fault.
                         real
-                    } else {
-                        let (real, met) =
-                            rivet::tests::run_picked(module, names, &picks, place, None, &asks)?;
-                        server = met;
-                        // With no test to run there, no task asked.
-                        if picks.is_empty() && !asks.is_empty() {
-                            server = rivet::tests::ask_assets(&asks, place)?;
-                        }
-                        rivet::standin::compare(real, &stand_in)
                     };
                     real.extend(here);
                     Some(real)

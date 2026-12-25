@@ -302,13 +302,13 @@ A test that needs physics runs on real Roblox alone, as [below](#tests-that-need
 12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
 ```
 
-A game's tests share one real server and run one after another, so a game takes one run, however many tests it has. After each test its scripts stop and the world is put back: parts, tags, attributes, terrain and the services' settings. Rivet starts another server by itself where it has to, and says why:
+A game's tests share one real server and run one after another, so a game takes one run, however many tests it has. When they go on for more than 45 seconds, up to two more servers take some of those left, if the place has them free. After each test its scripts stop and the world is put back: parts, tags, attributes, terrain and the services' settings. Each test has data stores of its own, which are emptied after it: it finds nothing that another one saved. Rivet starts another server by itself where it has to, and says why:
 
 - **A test left what can't be put back.** The tests after it go on a new server.
 - **A test asks the data stores for more** than a server past its first seconds may. It runs again at the end, first on a new server.
 - **The server died in a test,** as one does that runs out of memory. That test fails by its name, and the others go on.
 
-The tests take real seconds there: one that waits half a minute takes half a minute. With `--verbose`, the report starts with how long each took. A place holds five test servers at once, shared by everyone who tests on it, so a run may wait for its turn. It says so, and for how long at most:
+The tests take real seconds there, while the stand-in server plays its own: one that waits half a minute takes half a minute. With `--verbose`, the report starts with how long each took. A place holds five test servers at once, shared by everyone who tests on it, so a run may wait for its turn. It says so, and for how long at most:
 
 ```text
 waiting for Roblox's limit: 33 s so far, 15 minutes at most (This place already has 5 active game servers (limit 5). Delete a game server or wait for one to shut down.)

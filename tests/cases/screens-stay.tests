@@ -1,0 +1,7 @@
+ok    an `if` stays while its answer does
+ok    a line of a block's own is run again
+ok    `if let` stays while its value holds the same
+ok    an entity is itself, and what its label reads follows
+ok    a `match` stays while its case and what that holds do
+ok    a list's rows stay, with a block in them that follows by itself
+6 tests: 6 passed, 0 failed

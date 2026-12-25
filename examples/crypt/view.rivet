@@ -88,7 +88,7 @@ client let views = Views(rules: [("shoulder", shoulder)], free: |from, to| let_i
 
 pub client fn draw_view(dt: number) {
     views.draw(dt, shake: shaken())
-    look_out(views.shown ?? return)
+    look_out(views.shown ?? return, views.view!.from)
 }
 
 client {

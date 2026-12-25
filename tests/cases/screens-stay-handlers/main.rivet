@@ -1,0 +1,132 @@
+-- A list set to an equal one keeps its rows, but not one whose handler
+-- changes its item or asks for it: that has the item which is there now.
+client input struct Keys {
+    @keys(.X, .ButtonX, touch: nil)
+    drop: bool
+
+    @keys(.C, .ButtonB, touch: nil)
+    again: bool
+
+    @keys(.V, .ButtonY, touch: nil)
+    add: bool
+
+    @keys(.B, .ButtonA, touch: nil)
+    tag: bool
+}
+
+struct Thing {
+    name: string
+    count: int = 0
+    tags: [string] = []
+}
+
+player struct Seen {
+    screen: string = ""
+    kept: string = ""
+}
+
+server remote fn sees(player: Player, screen: string, kept: string) {
+    let seen = Seen.of(player) ?? return
+    seen.screen = screen
+    seen.kept = kept
+}
+
+client fn some() -> [Thing] {
+    [Thing(name: "Ring"), Thing(name: "Hat")]
+}
+
+client var dropped = some()
+client var tagged = some()
+client var read = some()
+client var chosen: Thing? = Thing(name: "Sword")
+client var bought = ""
+
+client fn drops(thing: Thing) -> TextButton {
+    let button = TextButton(Name: "Drops", Text: thing.name)
+
+    on Keys.drop.Pressed until button {
+        if thing.name == "Hat" {
+            dropped.retain(|one| one != thing)
+        }
+    }
+
+    button
+}
+
+client fn buy(thing: Thing) {
+    bought += thing.name
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    on Keys.again.Pressed {
+        dropped = some()
+        tagged = some()
+        read = some()
+        chosen = Thing(name: "Sword")
+    }
+
+    let bag = ScreenGui(Name: "Bag", ResetOnSpawn: false, Parent: gui) {
+        -- Through a function.
+        for thing in dropped {
+            drops(thing)
+        }
+
+        -- What is inside the item, read as the row is made.
+        for thing in tagged {
+            let tags = thing.tags
+            let button = TextButton(Name: "Tags", Text: thing.name)
+
+            on Keys.tag.Pressed until button {
+                tags.push("new")
+            }
+        }
+
+        -- Only reads it, so its row stays.
+        for thing in read {
+            let button = TextButton(Name: "Reads", Text: thing.name)
+
+            on Keys.drop.Pressed until button {
+                buy(thing)
+            }
+        }
+
+        if let thing = chosen {
+            let button = TextButton(Name: "Adds", Text: thing.name)
+
+            on Keys.add.Pressed until button {
+                thing.count += 1
+            }
+        }
+    }
+
+    let first = bag.GetChildren()
+
+    every(0.1) {
+        let tags = tagged.map(|thing| "{thing.tags.len()}").join(" ")
+        let screen = "{dropped.len()} left, tags {tags}, {chosen?.count ?? -1} swords, bought {bought}"
+        sees(screen, first.filter(|one| one.Parent != nil).map(|one| one.Name).join(" "))
+    }
+}
+
+test("a handler in a row or block has what is there now") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    await task.wait(0.3)
+    let seen = Seen.of(ana)!
+    expect(seen.screen == "2 left, tags 0 0, 0 swords, bought ")
+    expect(seen.kept == "Drops Drops Tags Tags Reads Reads Adds")
+
+    press(ana, .C)
+    await task.wait(0.3)
+    expect(seen.kept == "Reads Reads")
+
+    press(ana, .X)
+    await task.wait(0.1)
+    press(ana, .V)
+    await task.wait(0.1)
+    press(ana, .B)
+    await task.wait(0.3)
+    expect(seen.screen == "1 left, tags 1 1, 1 swords, bought HatRing")
+}
