@@ -17,10 +17,11 @@
 
 use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
 use rivet.metre.{METRE}
-use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
+use rivet.rifle.{Arms, FreeHand, Grip, Gun, Rifle, Shooting, turned}
 use rivet.scope.{Scope}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
 use rivet.spring.{Spring, eased, settled}
+use rivet.upper.{apart, apart_looking, gun_at_change, gun_at_look, weighed}
 
 pub type Flash = BasePart {
     Face: BillboardGui {
@@ -151,14 +152,15 @@ client let BULLET = 3
 client let BOLT = 4
 client let TRIGGER = 9
 client let LEFT_ARM = 11
+client let THUMB = 14
+client let LAST_FINGER = 29
 client let RIGHT_ARM = 30
 client let FINGER = 36
 
--- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
-client let DOT = 0.002
-
--- How far the hand holds a magazine up to look at it.
-client let LOOKED_AT = Vector3(-0.4, 0.3, -0.1)
+-- The red dot and the shine around it, in studs: over a hundred metres, the dot is as wide as a man's shoulders are
+-- deep. A part this small isn't drawn at all, so a picture stands in its place.
+client let DOT = 0.0026
+client let SHINE = 0.0085
 
 -- What a gun looks like by the rounds in it: a magazine shot empty shows none, and the bolt stays back after
 -- the last.
@@ -166,6 +168,20 @@ pub enum Load {
     Full
     Last
     Empty
+}
+
+-- One round of the red dot: how wide in its picture, and how much is seen through it.
+client fn round(wide: number, clear: number) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2.fromScale(0.5, 0.5),
+        Size: UDim2.fromScale(wide, wide),
+        BackgroundColor3: Color3.fromRGB(255, 34, 20),
+        BackgroundTransparency: clear,
+        BorderSizePixel: 0,
+    ) {
+        UICorner(CornerRadius: UDim(0.5, 0))
+    }
 }
 
 pub fn load_of(rifle: Rifle) -> Load {
@@ -227,43 +243,58 @@ client fn name_of(grip: Grip) -> string {
     }
 }
 
--- A look at the magazine is the reload's own clip: out it comes, the hand holds it up, and in it goes.
-client let HELD = 0.66
-client let HELD_FOR = 1.2
+-- A look at the magazine is the reload's own clip: out it comes, the hand holds it up and turns it, and in it goes.
 client let BACK_FROM = 1.62
 
+-- And where in it the left hand is the most open.
+client let OPEN = 0.2
+
 client fn looking(reload: Clip, age: number) -> [CFrame] {
-    let now = pose(reload, math.min(0.6 + age, HELD))
-    let then = pose(reload, BACK_FROM + math.max(age - HELD_FOR, 0))
-    let goes = eased((age - HELD_FOR + 0.2) / 0.2)
+    let now = pose(reload, 0.6 + math.min(age, 0.5) * 0.3)
+    let then = pose(reload, BACK_FROM + math.max(age - 1.2, 0))
+    let goes = eased((age - 0.95) / 0.27)
 
     for (i, joint) in then.enumerate() {
         now[i] = now[i].Lerp(joint, goes)
     }
 
-    -- Up to where the eye can see the rounds in it.
-    let up = eased(age / 0.35) * (1 - goes)
-    let hand = CFrame(LOOKED_AT * up)
-    let gun = now[GUN]
-    now[LEFT_ARM] = hand * now[LEFT_ARM]
+    let (move, turn) = weighed(age)
+    let about = (now[GUN] * now[MAGAZINE]).Position
+    carry(now, CFrame(about + move) * turned(turn) * CFrame(-about))
 
-    for part in [MAGAZINE, BULLET] {
-        now[part] = gun.Inverse() * hand * gun * now[part]
+    -- The thumb feels for the top round.
+    let feels = math.exp(-((age - 0.6) / 0.09) ^ 2)
+
+    for i in THUMB..THUMB + 2 {
+        now[i] *= CFrame.Angles(math.rad(-13 * feels), 0, 0)
     }
 
     now
 }
 
--- While the magazine is changed the gun comes up and tips over, so it can be seen: 0 to 1.
-client fn lifted(arms: Arms) -> number {
+-- The left arm with the magazine in its hand, by as much in the gun's own space.
+client fn carry(joints: [CFrame], by: CFrame) {
+    let gun = joints[GUN]
+    joints[LEFT_ARM] = by * joints[LEFT_ARM]
+
+    for part in [MAGAZINE, BULLET] {
+        joints[part] = gun.Inverse() * by * gun * joints[part]
+    }
+}
+
+-- Where the hands' work has the gun, against its place at the shoulder, and how it turns it.
+client fn worked(arms: Arms) -> (Vector3, Vector3) {
     let age = arms.since.age()
 
     match arms.grip {
-        Reloading(empty) => eased(age / 0.3) * (1 - eased((age - if empty { 2.2 } else { 1.8 }) / 0.35))
-        Looking => 1 - eased((age - 1.35) / 0.35)
-        _ => 0
+        Reloading(empty) => gun_at_change(age, empty)
+        Looking => gun_at_look(age)
+        _ => (Vector3.zero, Vector3.zero)
     }
 }
+
+-- About where that is all the while, for the hand that is off the gun.
+client let WORKED = CFrame(-0.13, 0.36, -0.07) * CFrame.fromOrientation(math.rad(11), math.rad(-5), math.rad(-18))
 
 -- The sounds of a change of magazine, and of the arms, as their moments pass.
 fn cues(grip: Grip, sounds: GunSounds) -> [(Recording, number)] {
@@ -321,6 +352,10 @@ pub struct Hand {
     lay: Vector3? = nil
     drawn: number = os.clock()
 
+    -- Where the hands' work has the gun, and how it turns it.
+    moved: Spring = Spring()
+    turns: Spring = Spring()
+
     -- The scope, where the gun was drawn for it, and when.
     scope: Scope = Scope()
     lies: CFrame = CFrame()
@@ -366,7 +401,7 @@ pub struct Hand {
 
     -- The gun as these arms hold it at `gun`, in this frame: with the trigger pulled or not, and so many seconds
     -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun.
-    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil) {
+    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil, free: FreeHand = FreeHand()) {
         let joints = self.posed(arms)
         let back = bolt_back(since, load == .Empty)
         joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
@@ -383,12 +418,27 @@ pub struct Hand {
             joints[i] *= CFrame.Angles(math.rad(5) * pulls, 0, 0)
         }
 
-        let up = lifted(arms)
-        let gun = gun * CFrame(Vector3(-0.12, 0.4, -0.1) * up) * CFrame.fromOrientation(math.rad(11 * up), math.rad(-5 * up), math.rad(-20 * up))
+        let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
+        self.drawn = os.clock()
+        let (move, turn) = worked(arms)
+        self.moved = settled(self.moved, 26, 0.6, move, dt)
+        self.turns = settled(self.turns, 24, 0.55, turn, dt)
+        let held = gun
+        let gun = held * CFrame(self.moved.at) * turned(self.turns.at)
         self.root.CFrame = gun
 
         if let body = shoulders {
-            self.give(joints, gun, body)
+            -- The hand with the magazine hangs on the body, and the gun works against it.
+            let off = match arms.grip {
+                Reloading(empty) => apart(arms.since.age(), empty)
+                Looking => apart_looking(arms.since.age())
+                _ => 0
+            }
+
+            let there = held.Lerp(body, 0.7) * WORKED
+            carry(joints, CFrame.identity.Lerp(gun.Inverse() * there, off))
+
+            self.give(joints, gun, body, free, dt)
         }
 
         for (i, bone) in self.bones.enumerate() {
@@ -429,9 +479,7 @@ pub struct Hand {
     }
 
     -- The arms between the body and the gun: the elbows come after the hands do.
-    fn give(self, joints: [CFrame], gun: CFrame, body: CFrame) {
-        let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
-        self.drawn = os.clock()
+    fn give(self, joints: [CFrame], gun: CFrame, body: CFrame, free: FreeHand, dt: number) {
         let lies = body.PointToObjectSpace(gun.Position)
         let goes = (lies - (self.lay ?? lies)) / dt
         self.lay = lies
@@ -439,9 +487,27 @@ pub struct Hand {
         self.slack = settled(self.slack, 13, 0.5, if behind.Magnitude > 0.35 { behind.Unit * 0.35 } else { behind }, dt)
         let slack = gun.VectorToObjectSpace(body.VectorToWorldSpace(self.slack.at + Vector3(0, lies.Y * 0.3, 0)))
 
-        for arm in [LEFT_ARM, RIGHT_ARM] {
-            reach(joints, arm, gun.PointToObjectSpace(body * joints[arm].Position), slack)
+        let shoulder = gun.PointToObjectSpace(body * joints[LEFT_ARM].Position)
+        reach(joints, RIGHT_ARM, gun.PointToObjectSpace(body * joints[RIGHT_ARM].Position), slack)
+        var hangs = slack
+
+        if free.by > 0.001 {
+            let hand = joints[LEFT_ARM] * joints[LEFT_ARM + 1] * joints[LEFT_ARM + 2]
+            let there = hand.Lerp(gun.ToObjectSpace(free.at), free.by)
+            joints[LEFT_ARM] = there * hand.Inverse() * joints[LEFT_ARM]
+
+            -- Its elbow hangs below and outside.
+            let elbow = (joints[LEFT_ARM] * joints[LEFT_ARM + 1]).Position
+            let hint = (shoulder + there.Position) / 2 + gun.VectorToObjectSpace(body.VectorToWorldSpace(Vector3(-0.6, -1, 0.35).Lerp(Vector3(-1, 0.5, 0.6), free.open)))
+            hangs = slack.Lerp(hint - elbow, free.by)
+            let flat = pose(self.reload, OPEN)
+
+            for i in THUMB..LAST_FINGER {
+                joints[i] = joints[i].Lerp(flat[i], free.by * free.open)
+            }
         }
+
+        reach(joints, LEFT_ARM, shoulder, hangs)
     }
 
     fn put_away(self) {
@@ -610,7 +676,16 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         made.off.push(if name == "gun" or name == "L_arm" or name == "R_arm" { (base.CFrame * bone.CFrame).Inverse() } else { bone.CFrame.Inverse() })
     }
 
-    made.dot.Size = Vector3.one * DOT
+    BillboardGui(
+        Parent: made.dot,
+        Size: UDim2.fromScale(SHINE, SHINE),
+        LightInfluence: 0,
+        Brightness: 2,
+        ResetOnSpawn: false,
+    ) {
+        round(1, 0.86)
+        round(DOT / SHINE, 0)
+    }
 
     -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
     -- first shot would come without its flash and late to the ear.
