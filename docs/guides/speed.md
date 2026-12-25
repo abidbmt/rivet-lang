@@ -366,6 +366,7 @@ A list of structs is right for a few hundred things. For bullets, sparks or unit
 
 ## Where to go next
 
+- [A smooth picture](smooth.md): what a frame on the player's screen goes into.
 - [Shipping](shipping.md#slow-code): the profile and the warnings of a live game.
 - [Testing](testing.md#a-full-server): a full server in a test.
 - [Many things at once](entities.md) and [Acting at once](at-once.md).

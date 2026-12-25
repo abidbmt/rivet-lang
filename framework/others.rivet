@@ -5,7 +5,7 @@
 --
 --     use rivet.act.{Thing}
 --     use rivet.boxes.{Boxes}
---     use rivet.figures.{eye_now}
+--     use rivet.eye.{eye_now}
 --     use rivet.others.{Drawing, draw_man, draw_only}
 --     use rivet.person.{stood}
 --     use rivet.rifle.{Handling}
@@ -34,7 +34,8 @@
 
 use rivet.act.{Thing}
 use rivet.figure.{shot_by, struck_by}
-use rivet.figures.{Body, Eye, draw_far, drawn_all, goes_along, shares}
+use rivet.eye.{Eye}
+use rivet.figures.{Body, draw_far, drawn_all, goes_along, shares}
 use rivet.person.{Seen, Stance, glanced}
 use rivet.rifle.{Handling}
 use rivet.walk.{Ground, Walls}

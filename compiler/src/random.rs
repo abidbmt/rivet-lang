@@ -1107,7 +1107,7 @@ fn playing(task: &str) -> Result<String, String> {
             (
                 "local function rivet_dirty(",
                 "local function rivet_dirty(saved: any, record: any?)",
-                "if saved.remote ~= nil then rivet_s.mirrored(saved) end",
+                "if saved.remote ~= nil then rivet_s.mirrored(saved, record) end",
             ),
             (
                 "local function rivet_sync(",

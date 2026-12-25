@@ -19,10 +19,10 @@ client let OVER = 9
 client let NAMED = 45
 
 -- Metres to whoever leads, or to the mate who calls: further off than the first the sign is over them, until one is
--- nearer than the second.
+-- nearer than the last. From there on the sign, which counts in fives, would say 5 metres, and that is there.
 client let LEFT_BEHIND = 25
 client let CALLED = 10
-client let WITH_THEM = 6
+client let WITH_THEM = 7.5
 
 -- So near to the middle of the picture is looked at, as a cosine.
 client let LOOKED_AT = math.cos(math.rad(3.5))

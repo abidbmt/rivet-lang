@@ -2495,6 +2495,7 @@ A label, button or panel written many times is a function that gives it, called 
 
 Text with tags is a `Rich`: Rivet checks its tags and escapes what goes in it, and a label given one turns `RichText` on.
 A count, a price or a place is written by `rivet.text`, never by hand.
+What a player typed goes through `filtered(player, text)` of `rivet.typed` before others see it.
 
 ```rivet
 -- shown.rivet

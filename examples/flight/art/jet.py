@@ -416,7 +416,10 @@ def main(out, pixels):
         b = io.BytesIO(); Image.fromarray(a).save(b, 'PNG'); return b.getvalue()
 
     def jpeg(a):
-        b = io.BytesIO(); Image.fromarray(a).save(b, 'JPEG', quality=92, subsampling=0); return b.getvalue()
+        # Half as fine as it is drawn: 36 pixels a stud, and the nearest view from outside shows about 20 on a 1080p screen.
+        # A device finishes a new skin by itself the first time: 12 s for 4,096 pixels, 3 s for 2,048, measured on a PC.
+        half = Image.fromarray(a).resize((pixels // 2, pixels // 2), Image.BOX)
+        b = io.BytesIO(); half.save(b, 'JPEG', quality=92, subsampling=0); return b.getvalue()
     # The cloud: two halves, each soft at all its edges and torn along the wind.
     h, w = 512, 512
     both = []
