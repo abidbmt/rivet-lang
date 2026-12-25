@@ -1,0 +1,41 @@
+use front.{peace}
+use seats.{man_led_by, take_seat}
+use things.{car_in}
+use arena.{arena}
+
+-- A controller at the wheel and at the gun: half a push is less than a whole one.
+
+fn wheel_of(player: Player) -> number {
+    car_in(man_led_by(player)!.seat!, arena.at)!.motion.steer
+}
+
+fn speed_of(player: Player) -> number {
+    car_in(man_led_by(player)!.seat!, arena.at)!.motion.speed.Magnitude
+}
+
+test("a stick held halfway turns the wheels a little, a trigger pressed halfway drives slower, and a dead stick stays straight") {
+    peace = true
+    let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(6)
+    tilt(ana, .Thumbstick1, Vector2(0.08, 0))
+    await task.wait(1)
+    let still = math.abs(wheel_of(ana))
+    tilt(ana, .Thumbstick1, Vector2(0.5, 0))
+    await task.wait(1.5)
+    let half = math.abs(wheel_of(ana))
+    tilt(ana, .Thumbstick1, Vector2(1, 0))
+    await task.wait(1.5)
+    let whole = math.abs(wheel_of(ana))
+    print("the wheels: {still}, {half}, {whole}")
+    expect(still < 0.01 and half > whole * 0.12 and half < whole * 0.5)
+
+    tilt(ana, .Thumbstick1, Vector2.zero)
+    tilt(ana, .ButtonR2, 0.5)
+    await task.wait(3)
+    let slow = speed_of(ana)
+    tilt(ana, .ButtonR2, 1)
+    await task.wait(3)
+    print("half the pedal {slow} m/s, all of it {speed_of(ana)}")
+    expect(slow > 0.5 and speed_of(ana) > slow * 1.2)
+}

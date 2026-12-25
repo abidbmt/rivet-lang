@@ -58,11 +58,14 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [cleared.rivet](cleared.rivet) | The whole road cleared, and the way back |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
 | [seen.rivet](seen.rivet), [cover.rivet](cover.rivet), [others.rivet](others.rivet) | The ground one sees against the ground one drives on; what hides a car and what stops a shell; other valleys than the game's |
+| [thumbs.rivet](thumbs.rivet), [thumbed.rivet](thumbed.rivet) | What a stick asks for by how far it is pushed, and a controller held halfway |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
 A new player begins at the gun, with a truck of the other side 200 to 400 metres before them and a program at the wheel; whoever comes second gets the wheel. From the camp the road is straight for 110 metres. The line at the top says which place is next and how many hold it, and a mark in the picture where it is. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
+
+On a controller the left stick steers and the triggers are the pedals, the right stick turns the turret, and each goes by how far it is pushed: half a push turns the wheels a quarter of the way ([thumbs.rivet](thumbs.rivet)). RB fires, LB puts the other shell in, and the right stick pressed looks through the sight.
 
 The gears change by themselves. X and Z take the lever, up and down, and C lets go of it. By hand a low gear holds the car on the way down, and too high a one at a stand stalls the engine; W starts it again. Five dials say how fast, how many turns, how hot, and what oil and fuel are left. When the lamp is lit, a line says why. Three minutes at full power up 30 in 100 bring its water to 103 degrees, just under boiling, and the wind on the flat cools it again. With a hole in the radiator the lamp comes after 40 seconds at full power, and it seizes after two and a half minutes to six, as the hole is.
 

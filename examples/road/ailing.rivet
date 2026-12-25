@@ -199,7 +199,6 @@ pub client fn draw_ails() {
 
     ails = found
     drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
-    Aid.Enabled = not drives or UserInputService.PreferredInput != .Gamepad
 }
 
 client {

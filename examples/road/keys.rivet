@@ -2,8 +2,9 @@ pub client input struct Keys {
     @keys((.S, .W), (.ButtonL2, .ButtonR2), touch: nil)
     gas: number
 
-    @keys((.A, .D), (.DPadLeft, .DPadRight), touch: nil)
-    steer: number
+    -- The wheel, and on foot the way he walks.
+    @keys((.Up, .A, .Down, .D), .Thumbstick1, touch: nil)
+    stick: Vector2
 
     @keys(.Space, .ButtonA, touch: "Brake")
     brake: bool
@@ -39,7 +40,7 @@ pub client input struct Keys {
     sight: bool
 }
 
--- For what the crew does with their hands after a hit. A gamepad's driver steers with the same buttons: he has none free.
+-- For what the crew does with their hands after a hit.
 pub client input struct Aid {
     @keys(.H, .DPadLeft, touch: "Help")
     help: bool
