@@ -1973,7 +1973,7 @@ Some mistakes can only show while the game runs. Rivet stops at the line, naming
 | `` `x` is nil `` | `x!` where `x` is `nil` |
 | `no place 3 in a list of 2` | `list[i]` with `i` below 1 or past the last item; a list never gives `nil`. A written `list[0]` is an error before the game runs |
 | an int `//` by 0 | an int `//` or `%` by 0, which has no answer |
-| a field of an entity removed | reading or setting a field of an `entity struct` thing after `remove` |
+| a field of an entity removed | reading or setting a field of an `entity struct` thing after `remove`; a screen that already shows it keeps its last words and stops nothing |
 | a child that is gone | a `type`'s child, not marked `?`, read after it was removed |
 | `` `guard.watch` can't go from Chase to Listen `` | a state machine's place set to a case its case doesn't go to, where Rivet couldn't tell the case before the game ran ([`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to)) |
 | `error("...")` | your own |

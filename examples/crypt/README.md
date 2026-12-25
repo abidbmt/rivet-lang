@@ -70,7 +70,7 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 | At most two strike at a player at a time, and a brute strikes alone | holds.rivet, all the time |
 | Whoever comes in the rush reaches the players, and is held up nowhere | holds.rivet, all the time |
 | Of what one wears there is one thing on each spot | holds.rivet, all the time |
-| The camera is in the open, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time |
+| The camera is in the open, in a pillar, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time |
 | Every sound has a loudness | holds.rivet, all the time |
 | Each control does something, and more of it does more | holds.rivet |
 | What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |

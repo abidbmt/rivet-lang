@@ -625,6 +625,35 @@ client fn keys() -> Frame {
 
 `if let deal = offer` stays while `offer` holds the same, or is the same entity, and a `match` stays while its case and what that holds are the same.
 
+An entity may be removed while a screen shows it. The label keeps its last words until `target` is set, and `other.health -= 5` runs, though it asks the label to look again:
+
+```rivet
+client entity struct Boss {
+    name: string
+    health: int = 100
+}
+
+client var target: Boss? = nil
+
+client fn boss_label() -> Frame {
+    Frame() {
+        if let boss = target {
+            TextLabel(Text: "{boss.name}: {boss.health}")
+        }
+    }
+}
+
+client fn finish(other: Boss) {
+    if let boss = target {
+        Boss.remove(boss)
+    }
+
+    other.health -= 5
+}
+```
+
+A list's rows do the same until the list no longer holds it. A block or a row that is made new for an entity already gone is left out, with a warning that names the line.
+
 Two things make a row or a block again more often:
 
 - A line of its own that reads what changes and is no property, `label.Text = "{picked.len()} picked"`. Only making the block again runs it again, so that happens at each change.

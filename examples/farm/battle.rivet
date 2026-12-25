@@ -675,10 +675,16 @@ test("a bot hears somebody who runs or walks up behind him, and not one who goes
 }
 
 test("two of a player's side climb the first wall beside a player who stands where they would") {
-    numbers.fighting.waits_for_player = 5
+    numbers.fighting.waits_for_player = 1
     let ana = await join("Ana")
     await task.wait(4)
     let her = arena.of(ana)[1]
+    var waited = 0
+
+    while waited < 100 and not her.hands.legs.there {
+        await task.wait(0.1)
+        waited += 1
+    }
 
     -- On Roblox a test's player has no screen.
     if not her.hands.legs.there {
