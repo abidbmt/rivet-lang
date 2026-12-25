@@ -486,6 +486,15 @@ client fn look(body: Walker) {
 
 Who lies crawls at `crawl_speed`, and the gun fires only once they lie still. Then it rests on the ground: it wavers and kicks less, by `prone` in `Aiming` and `climb_prone` in `Shooting`. They turn the head and the arms at once and the body after it, which is what `held` keeps to. A bullet meets the lying body, as everybody sees it. Nobody lies down where the legs have no room, and nobody gets up under a low roof.
 
+Your own hands do it by themselves: the left one goes to the ground, the right one keeps the rifle, and both carry you by turns as you crawl. Lying, the forearms are in the way of a steep look down, so give the look less room:
+
+```rivet,piece
+client fn look(body: Walker) {
+    gaze.low = math.lerp(-STEEP, math.rad(-10), body.prone)
+    gaze.high = math.lerp(STEEP, math.rad(30), body.prone)
+}
+```
+
 ## Add a state of your own
 
 A soldier who drinks from his bottle walks slowly and can't shoot. That is a case, a line in `limits`, and an arm in the step:

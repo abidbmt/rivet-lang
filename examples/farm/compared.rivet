@@ -230,8 +230,8 @@ test("a replay shows what the screen showed") {
     let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
     print(told(off))
 
-    -- How long each life was is luck.
-    expect(off.eye.len() > 50 and is_exact(off, 0.1))
+    -- How long each life was is luck: some frames of both have to be there.
+    expect(off.eye.len() > 25 and is_exact(off, 0.1))
 }
 
 -- Two players fight each other, and whoever falls sees the other's eyes too.

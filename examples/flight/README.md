@@ -40,6 +40,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
+| [holds.rivet](holds.rivet) | Each lever moved by nothing, half and full |
 
 Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and lie over the mouse: each takes its own axis for as long as it is held, the circle stays where it is, and let go, the aircraft flies there again.
 
@@ -102,6 +103,19 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 - **From outside** the breath is gone, and the air, the wing and the gun stay.
 - **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
+## What has to hold
+
+| What | Asked by |
+|---|---|
+| Each lever does something at every speed, and more of it does more: throttle, air brake, pull, push, roll, rudder, wheels; and more fuel weighs more | [holds.rivet](holds.rivet) |
+| It pulls and rolls at once, and neither takes the other away | holds.rivet |
+| How much each does is what is published | [envelope.rivet](envelope.rivet) |
+| Land one sees is land one can hit | [hills.rivet](hills.rivet), for the rocks; art/land.py writes the heights from the drawn shape |
+| It never flies into the sea or a hill by itself | [ground.rivet](ground.rivet) |
+| Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
+
+Not solid yet: trees, houses, the airfield's sheds and its tower, and another aircraft. One flies through them.
+
 ## Whose numbers
 
 | What | Ours | Published |
@@ -117,14 +131,17 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 | The hardest pull at 5,000 ft, 25,000 lb, at 150, 200, 250, 300, 350, 400 and 450 knots | 1.5, 2.6, 4.0, 5.5, 7.2, 8.3 and 8.9 g | 1.4, 2.5, 3.8, 5.1, 6.6, 8.0 and 8.9, figure A1-9 |
 | Level at 1,000 ft, no power, 450 to 250 knots | 77 s, and 27 s with the air brake out | no chart; from the drag above and below |
 | Full roll at the angle limit, to 90° and 180° | 2.6 and 3.9 s | 2.6 and 3.8, NASA's table V |
+| Fuel in level flight, 20,000 lb, at 29 speeds from 210 to 600 knots, at sea level, 16,000, 30,000 and 35,000 ft | 1,680 to 8,950 lb an hour | all within 11%, figure A4-6 |
+| The same, heavy and slow, 24,000 to 36,000 lb | 2,256 to 5,323 lb an hour | all 12 within 7%, figure A4-6 |
 | Deep stall | 56 to 60° | [about 60°](https://ntrs.nasa.gov/citations/19800005879) |
 
 - **NASA TP-1538**, Nguyen and others, 1979, [ntrs.nasa.gov](https://ntrs.nasa.gov/citations/19800005879), a work of the US government: the forces (table III), the push (table VI), mass and inertia (table I), the control computer (figures 62 to 65) and the engine's lag (figure 66). Typed in from the scan.
 - **The flight manual, T.O. 1F-16A-1**, [archive.org](https://archive.org/details/f-16ab-flight-manual), appendix parts 3, 4 and 6: the charts of glide, descent, cruise and climb. The air brake's drag, 0.05, is worked out from them. At 300 knots with the brake open it comes down from 10,000 ft in 18 miles (figure A6-2) on 4,500 lb of fuel an hour. Level flight takes 2,850 at that speed, and each 50 of drag index 260 more (figure A4-6), so the engine pushes some 2,400 lb more than level flight needs, and the brake holds that and the 2,200 lb of going downhill. From 20,000 to 10,000 ft the same sum gives 0.049. We may be off by a tenth.
 - **The angle of the wing:** the flight manual's charts (figures A1-8 and A1-9) need some 1.4 degrees more for the same lift than NASA's model, so its tables are read that much lower. The nose stands higher in slow flight, and the hardest pull is less than the tables alone give. It is still up to a tenth more than the real one's at 300 and 350 knots.
+- **Drag from the fuel it burns:** level flight pushes as much as it drags, so figure A4-6 says both. NASA's model drags what the real one does up to 12 degrees, within 3%. Steeper it dragged up to 30% too little, and near the speed of sound 20%; both are mended from the same figure. How much fuel each pound of push takes is worked out from it too: 0.59 pounds an hour, and more the faster it flies. With the burner it is still a rounded handbook value.
 - **NASA's own columns for the brake** are used only above 15 to 25° between wing and air, where its report opened it to leave a deep stall. Flatter, they give it 0.39 of lift: the aircraft flew nose down and slowed no more than without it.
 - **Introduction to Aeronautics**, Brandt, Stiles, Bertin and Whitford, table 4.4: the drag from Mach 0.3 to 2, read through pages that quote it.
-- **Ours, from no source:** how far the lift moves back above Mach 1, how the push grows there, the fuel it burns, and how much less the tail does above 43.4 kN/m², where NASA's figures stop. So the top speeds are a weak check.
+- **Ours, from no source:** how far the lift moves back above Mach 1, how the push grows there, the fuel the burner takes, and how much less the tail does above 43.4 kN/m², where NASA's figures stop. So the top speeds are a weak check.
 - **Left out of NASA's model:** what the tail does to roll and yaw, what flying sideways does to lift and drag, and most of what the leading flap does sideways. NASA's roll at the limit slips 25° sideways, this one 11°.
 
 The published turns are pilots' readings of their own charts, on f-16.net's forum. No table comes from another simulator.

@@ -6,6 +6,7 @@ use look.{drawn, CAN, CANNOT, AIM, PICKED, PAPER, STENCIL}
 use squads.{right_of}
 use orders.{Member, Stand, formation}
 use guns.{in_reach}
+use radio.{say_yes, say_guns_fire}
 use play.{command, Command}
 use panel.{sign_at, draw_signs, over_map}
 use fog.{is_dark}
@@ -214,6 +215,15 @@ client fn stands() -> [int: Stand] {
     formation(FIELD, members, front_from ?? aim_at, front_end())
 }
 
+-- The first of them says over the radio that it heard.
+client fn answer() {
+    if aim is .Shell {
+        say_guns_fire()
+    } else if let squad = shown[picked.first() ?? 0] {
+        say_yes(squad.kind)
+    }
+}
+
 client fn send() {
     look_ahead()
     let queued = Hand.also.GetState()
@@ -246,6 +256,7 @@ client fn send() {
         drew_front = true
     }
 
+    answer()
     show_mark()
     mode = .Send
 }

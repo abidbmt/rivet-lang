@@ -55,6 +55,9 @@ pub fn ground_at(place: Vector3) -> number {
         return RUNWAY.Y
     }
 
+    -- The squares of two islands may lie over each other: the land of either counts.
+    var high = 0.0
+
     for isle in isles {
         let a = (x - isle.from.X) / APART
         let b = (z - isle.from.Z) / APART
@@ -68,16 +71,19 @@ pub fn ground_at(place: Vector3) -> number {
         let at = |right: int, down: int| buffer.readu16(isle.heights, ((j + down) * isle.points + i + right) * 2)
         let near = math.lerp(at(0, 0), at(1, 0), a - i)
         let far = math.lerp(at(0, 1), at(1, 1), a - i)
-        return math.lerp(near, far, b - j) / 5
+        high = math.max(high, math.lerp(near, far, b - j) / 5)
     }
 
-    0
+    high
 }
 
 test("the ground is even on the runway, high on the mountains and nothing over the sea") {
     expect(ground_at(Vector3(1900, 0, -9000)) == 9)
     expect(ground_at(Vector3(400, 0, -8950)) == 9)
     expect(ground_at(Vector3.zero) == 0)
+
+    -- A rock of the Teeth that stands in Haven's square too.
+    expect(ground_at(Vector3(-1040, 0, -4840)) > 150)
 
     -- The highest place of Haven, and the same a world further.
     var top = 0.0

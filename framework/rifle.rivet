@@ -34,7 +34,7 @@ use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
 use rivet.metre.{METRE}
 use rivet.spring.{Spring, eased, settled}
-use rivet.upper.{footfall, hand_at, head_at_change, head_at_look, head_in_run, on_wall, over_wall, pumped, uneven}
+use rivet.upper.{crawling, footfall, gun_crawls, gun_down, hand_at, hand_crawls, head_at_change, head_at_look, head_in_run, on_ground, on_wall, over_wall, pumped, to_ground, uneven}
 use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
 let DT = 1 / RATE
@@ -145,6 +145,9 @@ pub struct Gun {
     -- (right, up, back). It lies on its side across the forearm, its muzzle off the ground.
     crawl_turn: Vector3 = Vector3(6, 48, 62)
     crawl_at: Vector3 = Vector3(0.95, 0.52, -1.35)
+
+    -- Higher against the eye while its owner lies, so that its magazine stands on the ground.
+    lying_move: Vector3 = Vector3(0.02, 0.2, -0.3)
 
     -- Held up across the chest, where a wall leaves no room for it.
     up_turn: Vector3 = Vector3(90, 35, 0)
@@ -461,7 +464,7 @@ pub fn handle[G: Walls](
     -- Each foot that comes down is felt in the hands.
     let stood = body.stride * 2
     let fast = body.velocity.Magnitude / METRE
-    let gone = fast * DT / walking.pace(body) * 2
+    let gone = fast * DT / walking.stride(body) * 2
 
     if stood // 1 > (stood - gone) // 1 {
         let side = if stood // 1 % 2 == 0 { 1 } else { -1 }
@@ -726,10 +729,13 @@ pub fn carried[G: Walls](
     -- Nobody holds a lean quite still, but behind the sight they do.
     let wavers = 1 + (0.012 * math.sin(was.drift * 2.3) + 0.01 * math.sin(was.drift * 3.7 + 1)) * (1 - aim) * aiming.weight
     hold.tip = settled(was.tip, 12, 0.95, Vector3(body.lean * wavers, 0, 0), dt)
-    let (bow, head) = moved_by(hold, body, arms, how)
+    let (bow, head) = moved_by(hold, body, arms, how, hands)
     hold.bow = settled(was.bow, 11, 0.9, bow, dt)
     let runs = eased((hold.lean.at.Magnitude - 1.05) / 0.5) * how.gun.one_handed
-    let single = if climbing { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
+
+    -- Getting up, the other hand is back on the gun before the knee is.
+    let rises = body.prone < 0.35 and not hands.prone
+    let single = if climbing or (crawls and not rises) { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
     hold.single = settled(was.single, if climbing { 45 } else { 11 }, 0.75, Vector3(single * aiming.weight, 0, 0), dt)
     hold.head = settled(was.head, 10, 0.9, head, dt)
     hold.kick = settled(was.kick, math.lerp(40, 60, aim), math.lerp(0.55, 0.72, aim), Vector3.zero, dt)
@@ -756,12 +762,22 @@ pub fn carried[G: Walls](
     hold
 }
 
+-- From 0 to 1: how much somebody who lies is on their way. The body sets off and stops at once, the arms don't.
+fn crawled(body: Walker, hold: Hold) -> number {
+    eased(hold.lean.at.Magnitude / 0.2) * eased(body.prone * 5 - 4)
+}
+
 -- What the body wants to bow by, and the head to turn by.
-fn moved_by(hold: Hold, body: Walker, arms: Arms, how: Handling) -> (Vector3, Vector3) {
+fn moved_by(hold: Hold, body: Walker, arms: Arms, how: Handling, hands: WalkHands) -> (Vector3, Vector3) {
     let weight = how.aiming.weight
 
     if let climb = body.climb {
         let (bow, head) = over_wall(climb.share(how.walking))
+        return (bow * weight, head * weight)
+    }
+
+    if body.crawls(hands) {
+        let (bow, head) = if body.prone < 1 { to_ground(body.prone, hands.prone) } else { crawling(body.stride * TAU) }
         return (bow * weight, head * weight)
     }
 
@@ -801,6 +817,15 @@ pub fn free_hand(eye: CFrame, body: Walker, hold: Hold, how: Handling) -> FreeHa
     -- It lets go as the gun goes down, and comes back with it.
     let by = eased((math.min(hold.single.at.X, hold.carry.at.Y) - 0.15) / 0.7)
     let side = eye * pumped(body.stride * TAU)
+
+    if body.prone > 0 {
+        -- By turns with the other one in a crawl, and still on the ground on the way down or up.
+        let goes = by * crawled(body, hold)
+        let there = CFrame(body.at) * CFrame.Angles(0, body.yaw, 0) * hand_crawls(body.stride * TAU, crawled(body, hold))
+        let bears = math.max(goes, on_ground(body.prone)) * how.aiming.weight
+        return FreeHand(at: there, by: bears, open: bears)
+    }
+
     let climb = body.climb ?? return FreeHand(at: side, by: by, open: 0.16 + 0.16 * math.sin(body.stride * TAU + 1.2))
     let holds = on_wall(climb.share(how.walking)) * how.aiming.weight
     let ahead = ahead_of(body.yaw)
@@ -919,6 +944,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         Vector3(0, hold.jar.at.X * 0.01, hold.kick.at.X * 0.11) +
         Vector3(0.01, -0.045, 0.03) * arc +
         gun.up_move * up +
+        gun.lying_move * eased(body.prone) * loose +
         gun.low_move.Lerp(gun.one_move, single) * low +
         Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(1, 0.5, calm)) +
         Vector3(tip * 0.06, -0.03 * math.abs(tip), 0) * loose +
@@ -927,7 +953,17 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     let sight = CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens))
     let roll = CFrame(gun.lens) * turned(Vector3(0, 0, -hang.X * 40)) * CFrame(-gun.lens)
-    eye * CFrame(move) * hip.Lerp(sight, aim) * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder) * roll
+    let held = eye * CFrame(move) * hip.Lerp(sight, aim) * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder) * roll
+    let on_arm = math.clamp(single, 0, 1) * gun_down(body.prone) * aiming.weight
+
+    if on_arm < 0.001 {
+        return held
+    }
+
+    -- Over the ground it goes with the arm that bears, however the head turns.
+    let ground = CFrame(Vector3(eye.X, body.at.Y, eye.Z)) * CFrame.Angles(0, body.yaw, 0)
+    let there = ground * gun_crawls(phase, crawled(body, hold), gun.crawl_at, gun.crawl_turn)
+    held.Lerp(there, on_arm)
 }
 
 -- Where the gun would lie, for an eye there, if nothing moved it but the way to the sight and back. The shoulders stay
