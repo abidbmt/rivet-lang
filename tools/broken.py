@@ -54,6 +54,25 @@ SOUNDS = ("play", "play_shot", "say_aloud")
 
 GIVEN_UP = "broken.py gave this test up"
 
+# What runs each test in Luau's place. A test says how it went in the line below `--rivet--`, and 152 is what a shell
+# says of a program that had no time left.
+SHORT = """#!/bin/sh
+if [ -n "$BROKEN_UNTIL" ] && [ -e "$BROKEN_UNTIL" ]; then
+    echo "{given_up}" >&2
+    exit 1
+fi
+said=$(mktemp)
+({limit}exec "{luau}" "$@") > "$said"
+code=$?
+cat "$said"
+[ $code = 152 ] && echo "{given_up}" >&2
+if [ -n "$BROKEN_UNTIL" ] && grep -A1 -e '^--rivet--$' "$said" | grep -qE '^(error|expect)'; then
+    touch "$BROKEN_UNTIL"
+fi
+rm -f "$said"
+exit $code
+"""
+
 
 class Break:
     def __init__(self, kind, file, line, what, name, edits, of=None):
@@ -153,9 +172,12 @@ def mixed(breaks, seed):
     return order
 
 
-def run_tests(folder, seconds, luau, *also):
-    """The names of the tests that failed, or None when the game no longer compiles, and what the run said."""
-    p = subprocess.Popen([RIVET, "test", folder, *also], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=dict(os.environ, RIVET_LUAU=luau), start_new_session=True)
+def run_tests(folder, seconds, luau, *also, until=None):
+    """The names of the tests that failed, or None when the game no longer compiles, and what the run said.
+
+    With a file in `until`, which `short_luau` makes when a test fails, no more tests start after the first that fails."""
+    env = dict(os.environ, RIVET_LUAU=luau, BROKEN_UNTIL=str(until or ""))
+    p = subprocess.Popen([RIVET, "test", folder, *also], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, start_new_session=True)
     try:
         out, _ = p.communicate(timeout=seconds)
     except subprocess.TimeoutExpired:
@@ -172,11 +194,8 @@ def run_tests(folder, seconds, luau, *also):
 
 def short_luau(at, seconds):
     """A Luau that gives a test up after so many seconds of work, which don't count while it waits for its turn."""
-    if not seconds:
-        return LUAU
     path = Path(at) / "luau"
-    # 152 is what a shell says of a program that had no time left.
-    path.write_text(f'#!/bin/sh\n(ulimit -S -t {seconds} && exec "{LUAU}" "$@")\ncode=$?\n[ $code = 152 ] && echo "{GIVEN_UP}" >&2\nexit $code\n')
+    path.write_text(SHORT.format(limit=f"ulimit -S -t {seconds} && " if seconds else "", luau=LUAU, given_up=GIVEN_UP))
     path.chmod(0o755)
     return str(path)
 
@@ -212,7 +231,7 @@ def tried(game, one, at, seconds, luau):
         lines[n] = new
     path.write_text("\n".join(lines))
     began = time.time()
-    failed, _ = run_tests(str(folder), seconds, luau)
+    failed, _ = run_tests(str(folder), seconds, luau, until=folder.with_suffix(".failed"))
     subprocess.run(["rm", "-rf", str(folder)])
     return failed, time.time() - began
 
@@ -240,7 +259,7 @@ def main():
     with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor(said.at_once) as pool:
         luau = short_luau(at, said.each)
         began = time.time()
-        failed, out = run_tests(str(game), 1800, luau)
+        failed, out = run_tests(str(game), 1800, luau, "--coverage")
         if failed is None or failed:
             print("\n".join(failed) if failed else out[-3000:])
             print(f"{game.name}'s tests fail as it is, so they can't tell what is broken")
@@ -248,7 +267,7 @@ def main():
         whole = time.time() - began
         given_up = out.count(GIVEN_UP)
         print(f"{game.name}: its tests take {whole:.0f} s{f', {given_up} of them longer than {said.each} s each and given up' if given_up else ''}", flush=True)
-        unrun = never_run(game, run_tests(str(game), 1800, luau, "--coverage")[1])
+        unrun = never_run(game, out)
         noticed, missed, refused = 0, [], 0
         waits, left = {}, iter(order)
 
@@ -272,7 +291,7 @@ def main():
                     refused += 1
                 elif failed:
                     noticed += 1
-                    print(f"noticed  {one}\n         by: {failed[0]}{f' and {len(failed) - 1} more' if len(failed) > 1 else ''}", flush=True)
+                    print(f"noticed  {one}\n         by: {failed[0]}", flush=True)
                 else:
                     missed.append(one)
                     print(f"MISSED   {one}", flush=True)
