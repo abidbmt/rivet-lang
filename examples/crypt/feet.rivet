@@ -70,6 +70,9 @@ let OFF_TURN = 0.5
 -- How much shorter the steps of a fight are than those of a walk.
 let FIGHTS = 0.75
 
+-- How much of its way in the air the first foot has behind it at once.
+let FIRST = 0.3
+
 -- Nobody turns their hips faster, in radians a second.
 let TURNS = 5
 
@@ -200,9 +203,16 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     roll(foot, -pitch * toward, dt)
 }
 
+-- Whether who sets off goes with the left foot first: to a side the foot on that side, or else the one further behind.
+fn left_first(feet: Feet, way: Vector3, yaw: number) -> bool {
+    let across = way.Unit.Dot(CFrame.fromOrientation(0, yaw, 0).RightVector)
+    if math.abs(across) > 0.35 { across < 0 } else { (feet.left.at - feet.right.at).Dot(way) < 0 }
+}
+
 -- One frame of standing: whichever foot is further off its stance steps after it, one at a time.
 fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
     let takes = if goes.hurry > 0 { goes.hurry } else { 0.22 }
+    let sets_off = goes.hurry == 0 and goes.velocity.Magnitude > 0.05 * METRE * goes.size
     var worst: Foot? = nil
 
     -- One foot in the air is enough.
@@ -243,8 +253,9 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
             }
 
             let off = math.max(flat(to - foot.at).Magnitude / (OFF * goes.size), math.abs(turn_from(foot.yaw, to_yaw)) / OFF_TURN) * if goes.hurry > 0 { 1.8 } else { 1 }
+            let waits = sets_off and (foot.side < 0) != left_first(feet, goes.velocity, yaw)
 
-            if off > worst_off {
+            if off > worst_off and not waits {
                 worst = foot
                 worst_off = off
             }
@@ -303,13 +314,13 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
 
         if not feet.walks {
             -- To a side the foot on that side goes first, or else the one that is further behind.
-            let left = if math.abs(across) > 0.35 { across < 0 } else { (feet.left.at - feet.right.at).Dot(goes.velocity) < 0 }
             let flies = if feet.left.step >= 0 { feet.left } else { feet.right }
 
             feet.cycle = if flies.step >= 0 {
-                -- A foot in the air already goes on with its step.
-                math.lerp(feet.down, 1, flies.step) + if flies.side < 0 { 0 } else { 0.5 }
-            } else if left {
+                -- A foot in the air already goes on with its step, and the first one is quick: a long first step to a side
+                -- made the legs a tent.
+                math.lerp(feet.down, 1, math.max(flies.step, FIRST)) + if flies.side < 0 { 0 } else { 0.5 }
+            } else if left_first(feet, goes.velocity, points) {
                 feet.down
             } else {
                 feet.down + 0.5
