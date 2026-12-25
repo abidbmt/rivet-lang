@@ -206,7 +206,7 @@ impl Checker<'_> {
         self.diags.push(
             Diagnostic::new(
                 call,
-                "the matches of `string.gmatch` are gone over by a `for`, and aren't a value to keep",
+                "only a `for` goes over the matches of `string.gmatch`: they aren't a value to keep",
             )
             .help(format!("`for {names} in {text} {{ ... }}`")),
         );

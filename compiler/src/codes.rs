@@ -634,7 +634,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* needs a body",
             "* would hold nothing: this gives no value",
             "* would never get a value",
-            "the matches of `string.gmatch` *",
+            "only a `for` goes over the matches *",
             "* gives its block no values",
             "a `client` block *",
             "* goes at the top level of the file",
