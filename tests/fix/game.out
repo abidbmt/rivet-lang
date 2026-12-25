@@ -12,6 +12,12 @@ game/habits.rivet:48:5: Write `after(3)`
 game/habits.rivet:53:7: Write `saved struct`
 game/habits.rivet:58:5: Take the `!` away
 game/habits.rivet:69:9: Write `Open | Ajar`
+game/habits.rivet:84:21: Write `(guard.post?.lit ?? false)`
+game/habits.rivet:88:11: Write `push`
+game/habits.rivet:90:8: Write `string.find(...)`
+game/habits.rivet:90:42: Write `len()`
+game/habits.rivet:91:16: Write `string.upper(...)`
+game/habits.rivet:94:5: Write `string.sub(...)`
 game/main.rivet:7:11: Write `on Garden.added`
 game/main.rivet:30:22: Write `coin_pack.buy()`
 game/main.rivet:75:11: Write `pad.players()`
@@ -30,6 +36,7 @@ game/moves.rivet:91:15: Write `tall ?? (men.len() + 1)`
 game/habits.rivet:2:5: Write `not`
 game/habits.rivet:8:9: Write `i in 1..names.len()`
 game/habits.rivet:14:29: Write `"Ana"`
+game/habits.rivet:88:16: Write `string.match(...)`
 game/main.rivet:67:13: Write `Step.cases`
 game/main.rivet:78:18: Write `player.life()`
 game/moves.rivet:26:1: Take out `all`, which `Step.cases` says
@@ -46,4 +53,4 @@ game/moves.rivet:79:7: Write `men.any(|man| man.doing is .Up)`
 game/moves.rivet:81:15: Write `not men.any(|man| man.name == "Cy")`
 game/moves.rivet:82:7: Write `men.count(|man| man.colour == .Red)`
 game/moves.rivet:83:7: Write `men.first()`
-rewrote 37 old forms and 11 warnings in 3 files
+rewrote 44 old forms and 11 warnings in 3 files

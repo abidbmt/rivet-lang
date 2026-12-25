@@ -1,0 +1,68 @@
+write-what.rivet:26:5: error[syntax]: `??` takes all that stands before it, so write its brackets: `(unit.task?.watch ?? false)`
+  26 |     unit.side == .East and unit.task?.watch ?? false
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `unit.side == .East and (unit.task?.watch ?? false)`
+write-what.rivet:30:5: error[syntax]: `??` takes all that stands before it, so write its brackets: `(unit.task?.watch ?? false)`
+  30 |     not unit.task?.watch ?? false
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `not (unit.task?.watch ?? false)`
+write-what.rivet:34:5: error[syntax]: `??` takes all that stands before it, so write its brackets: `(unit.task?.hits ?? 1)`
+  34 |     2 * unit.task?.hits ?? 1
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `2 * (unit.task?.hits ?? 1)`
+write-what.rivet:42:25: error[syntax]: nothing is read by a number after a `.`
+  42 |     man.bandages = bags.1
+     |                         ^
+    help: name the values of a `(a, b)`, `let (a, b) = bags`; an item of a list is `bags[1]`
+write-what.rivet:45:17: error[syntax]: nothing is read by a number after a `.`
+  45 | print(split(3)!.1)
+     |                 ^
+    help: name the values of a `(a, b)`, `let (a, b) = split(3)!`; an item of a list is `split(3)![1]`
+write-what.rivet:48:5: error[maybe-nil]: expected bool, and this is bool?
+  48 |     unit.alone
+     |     ^^^^^^^^^^
+    help: say what it is for a nil: `unit.alone ?? false`
+write-what.rivet:52:5: error[maybe-nil]: expected int, and this is int?
+  52 |     unit.task?.hits
+     |     ^^^^^^^^^^^^^^^
+    help: say what it is for a nil: `unit.task?.hits ?? 0`
+write-what.rivet:56:5: error[wrong-type]: `*` does not work on int and number?
+  56 |     (1 + 2) * unit.speed
+     |     ^^^^^^^^^^^^^^^^^^^^
+    help: one that may be nil needs a number in its place first: `(1 + 2) * (unit.speed ?? 0)`
+write-what.rivet:60:8: error[maybe-nil]: expected bool, and this is Task?
+  60 |     if unit.task {
+     |        ^^^^^^^^^
+    help: ask whether it is there: `unit.task != nil`, or `if let task = unit.task { ... }`
+write-what.rivet:64:12: error[maybe-nil]: expected bool, and this is Task?
+  64 |     if not unit.task {
+     |            ^^^^^^^^^
+    help: ask whether there is none: `unit.task == nil`, with no `not`
+write-what.rivet:68:8: error[maybe-nil]: expected bool, and this is bool?
+  68 |     if unit.alone {
+     |        ^^^^^^^^^^
+    help: say what it is for a nil: `unit.alone ?? false`
+write-what.rivet:72:13: error[wrong-type]: a `{value}` in a string is never nil, and this is number?
+  72 |     print("{unit.speed} {unit.alone}")
+     |             ^^^^^^^^^^
+    help: say what to show for a nil: `{unit.speed ?? 0}`
+write-what.rivet:72:26: error[wrong-type]: a `{value}` in a string is never nil, and this is bool?
+  72 |     print("{unit.speed} {unit.alone}")
+     |                          ^^^^^^^^^^
+    help: say what to show for a nil: `{unit.alone ?? false}`
+write-what.rivet:77:26: error[no-member]: string has no method `find`
+  77 |     expect(reads["Ana"]!.find("fuel 0%") != nil)
+     |                          ^^^^
+    help: Luau's functions take the string first: `string.find(reads["Ana"]!, "fuel 0%", 1, true)`
+write-what.rivet:78:12: error[test]: `expect` takes a bool, what the test expects to be true, and this is bool?
+  78 |     expect(unit.alone)
+     |            ^^^^^^^^^^
+    help: say what it is for a nil: `unit.alone ?? false`
+write-what.rivet:79:16: error[maybe-nil]: expected bool, and this is bool?
+  79 |     expect(not unit.task?.watch)
+     |                ^^^^^^^^^^^^^^^^
+    help: say what it is for a nil: `(unit.task?.watch ?? false)`
+write-what.rivet:83:23: error[maybe-nil]: expected string, and this is string?
+  83 |     expect(string.len(hits) == 1)
+     |                       ^^^^
+    help: `expect` doesn't make `hits` sure: write `let hits = reads["Bo"]!`, which stops the test at a nil, and leave that `expect` out

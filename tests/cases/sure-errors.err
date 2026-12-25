@@ -41,7 +41,7 @@ sure-errors.rivet:89:11: error[maybe-nil]: `x8` may be nil (Man?), so it has no 
 sure-errors.rivet:93:5: error[maybe-nil]: `first` may be nil (Man?), so it has no `name`
   93 |     first.name
      |     ^^^^^
-    help: handle the nil where `first` is made: `if let first = map[1] { ... }`
+    help: handle the nil first: `let first = first ?? return ""`
 sure-errors.rivet:100:15: error[maybe-nil]: `x9` may be nil (Man?), so it has no `name`
   100 |         print(x9.name)
       |               ^^
@@ -61,4 +61,8 @@ sure-errors.rivet:138:11: error[maybe-nil]: `x12` may be nil (Man?), so it has n
 sure-errors.rivet:144:11: error[maybe-nil]: `x13` may be nil (Man?), so it has no `name`
   144 |     print(x13.name)
       |           ^^^
-     help: handle the nil where `x13` is made: `let x13 = map[2]!`
+     help: `expect` doesn't make `x13` sure: write `let x13 = map[2]!`, which stops the test at a nil, and leave that `expect` out
+sure-errors.rivet:148:11: error[maybe-nil]: `first` may be nil (Man?), so it has no `name`
+  148 |     print(first.name)
+      |           ^^^^^
+     help: handle the nil first: `let first = first!`

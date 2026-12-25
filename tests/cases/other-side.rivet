@@ -1,0 +1,27 @@
+fn twice(n: int) -> int {
+    n * 2
+}
+
+let ITEMS = ["rope", "lamp"]
+pub let CHILL = ITEMS.len() + 1
+let two = twice(1)
+
+var round = 0
+var names: [string] = []
+let door = workspace.FindFirstChild("Door")
+
+client let LIMIT = 3
+client let half = ITEMS.len() / 2
+client var hits = 0
+
+client {
+    print(CHILL)
+    print(two)
+    print(round)
+    print(names.len())
+    print(door)
+}
+
+print(LIMIT)
+print(half)
+print(hits)

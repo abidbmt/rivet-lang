@@ -717,11 +717,21 @@ impl Checker<'_> {
                 "a `{{value}}` in a string is never nil, and this is {}",
                 self.name_of(ty)
             );
+            let text = self.text_of(e);
+            let inner = self.p.types.strip_optional(ty);
+            let other = match self.p.types.get(self.p.types.base(inner)) {
+                Ty::Int | Ty::Number => Some("0"),
+                Ty::Bool => Some("false"),
+                Ty::String => Some("\"none\""),
+                _ => None,
+            };
             if let Some((_, mut help)) = self.nil_note(v, Some(e), None, false) {
                 // In a test `!` would stop it just when there is nothing to
                 // show, which is often what the line looks for.
                 if matches!(self.leave_here(), Leave::Stop) {
-                    help = format!("`print({})` by itself shows it, nil too", self.text_of(e));
+                    help = format!("`print({text})` by itself shows it, nil too");
+                } else if let Some(other) = other.filter(|_| text.len() <= 40) {
+                    help = format!("say what to show for a nil: `{{{text} ?? {other}}}`");
                 }
                 self.diags.push(Diagnostic::new(at, msg).help(help));
             }

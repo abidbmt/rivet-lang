@@ -1895,7 +1895,8 @@ impl Parser<'_> {
                     ));
                 }
                 self.bump();
-                let (inner, _) = self.binary(level)?;
+                let (inner, within) = self.binary(level)?;
+                self.loose(inner, within);
                 let span = self.from(start);
                 (self.tree.add(ExprKind::Prefix(op, inner), span), level)
             }
@@ -1936,21 +1937,15 @@ impl Parser<'_> {
                 return Err(Diagnostic::new(self.span(), why));
             }
             let start = self.tree.expr(left).span;
+            self.loose(left, level);
             self.bump();
             let kind = match tok {
                 Tok::QQ => {
                     let right = if matches!(self.peek(), Tok::Return | Tok::Break | Tok::Continue) {
                         self.jump()?
                     } else {
-                        let (right, level) = self.binary(L_COALESCE)?;
-                        let two = match &self.tree.expr(right).kind {
-                            ExprKind::Binary(op, ..) => *op != BinOp::Coalesce,
-                            ExprKind::Is(..) | ExprKind::IsCase(..) => true,
-                            _ => false,
-                        };
-                        if two && level < L_POSTFIX {
-                            self.tree.unbracketed.insert(right);
-                        }
+                        let (right, within) = self.binary(L_COALESCE)?;
+                        self.loose(right, within);
                         right
                     };
                     ExprKind::Binary(BinOp::Coalesce, left, right)
@@ -1977,20 +1972,22 @@ impl Parser<'_> {
                         Tok::Percent => (BinOp::Mod, L_CAST),
                         _ => (BinOp::Pow, L_UNARY),
                     };
-                    let (right, right_level) = self.binary(right_min)?;
-                    if op == BinOp::Or {
-                        for (side, level) in [(left, level), (right, right_level)] {
-                            if level == L_AND {
-                                self.tree.loose_ands.push(side);
-                            }
-                        }
-                    }
+                    let (right, within) = self.binary(right_min)?;
+                    self.loose(right, within);
                     ExprKind::Binary(op, left, right)
                 }
             };
             let span = self.from(start);
             left = self.tree.add(kind, span);
             level = op_level;
+        }
+    }
+
+    /// Notes a value with an operator in it and no brackets round it, by the
+    /// level of its loosest.
+    fn loose(&mut self, e: ExprId, level: u8) {
+        if level < L_POSTFIX {
+            self.tree.unbracketed.insert(e);
         }
     }
 
@@ -2016,10 +2013,12 @@ impl Parser<'_> {
                 }
                 Tok::Dot => {
                     self.bump();
+                    self.by_number(e)?;
                     ExprKind::Field(e, self.name("a name after `.`")?)
                 }
                 Tok::QDot => {
                     self.bump();
+                    self.by_number(e)?;
                     ExprKind::OptField(e, self.name("a name after `?.`")?)
                 }
                 Tok::Bang => {
@@ -2031,6 +2030,24 @@ impl Parser<'_> {
             let span = self.from(start);
             e = self.tree.add(kind, span);
         }
+    }
+
+    /// `bags.1`, where other languages read a tuple's second value.
+    fn by_number(&self, of: ExprId) -> R<()> {
+        let Tok::Number(..) = self.peek() else {
+            return Ok(());
+        };
+        let of = super::print::print_expr(&self.tree, of);
+        let (value, list) = if of.len() <= 40 && !of.contains('\n') {
+            (of.as_str(), of.as_str())
+        } else {
+            ("...", "list")
+        };
+        Err(
+            Diagnostic::new(self.span(), "nothing is read by a number after a `.`").help(format!(
+                "name the values of a `(a, b)`, `let (a, b) = {value}`; an item of a list is `{list}[1]`"
+            )),
+        )
     }
 
     /// What follows `is`: a type, or `.` and a case's name, each after a `not`

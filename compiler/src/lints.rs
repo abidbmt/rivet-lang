@@ -587,8 +587,20 @@ impl<'a> Linter<'a> {
     /// `a and b` beside an `or` goes first. That is right, but whoever reads
     /// the line stops to be sure, so brackets say it.
     fn loose_ands(&mut self) {
-        for &e in &self.tree.loose_ands {
-            let span = self.tree.expr(e).span;
+        let tree = self.tree;
+        let sides = tree.exprs.iter().flat_map(|e| match e.kind {
+            ExprKind::Binary(TBinOp::Or, a, b) => vec![a, b],
+            _ => Vec::new(),
+        });
+
+        for e in sides {
+            let is_and = matches!(tree.expr(e).kind, ExprKind::Binary(TBinOp::And, ..));
+
+            if !is_and || !tree.unbracketed.contains(&e) {
+                continue;
+            }
+
+            let span = tree.expr(e).span;
             let new = format!("({})", self.text(span));
             let help = if new.len() > 60 || new.contains('\n') {
                 "write brackets round it".to_string()

@@ -550,12 +550,9 @@ pub struct Tree {
     pub top: Vec<StmtId>,
     /// Where the `let` of each `if let` and `while let` is, by its pattern.
     pub lets: std::collections::HashMap<PatId, Span>,
-    /// What stands after a `??` with an operator in it and no brackets round
-    /// it, `size - 2` in `left ?? size - 2`.
+    /// Each side of an operator that has one in it itself and no brackets
+    /// round it: `size - 2` in `left ?? size - 2`.
     pub unbracketed: std::collections::HashSet<ExprId>,
-    /// Each `a and b` that stands beside an `or` with no brackets round it, in
-    /// the order they are written.
-    pub loose_ands: Vec<ExprId>,
 }
 
 impl Tree {

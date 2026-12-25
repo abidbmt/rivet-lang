@@ -1,0 +1,124 @@
+use approach.{by_what}
+use numbers.{METRE}
+use people.{Evening, Known, Squad, Trooper}
+
+-- What a squad says to itself in a fight. A plan nobody hears is no plan to whoever fights beside them.
+
+-- Seconds between two that can wait, so that each is heard to its end.
+let GAP = 2.2
+
+-- What has to be heard: an order, a warning. It waits for nobody.
+pub fn order(evening: Evening, squad: Squad, who: Trooper, text: string) {
+    squad.said = evening.clock
+    evening.says(who, text)
+}
+
+-- What is only good to know. It is left out when somebody else is speaking.
+pub fn remark(evening: Evening, squad: Squad, who: Trooper, text: string) {
+    let gap = if who.nature == .Loud { GAP * 0.6 } else { GAP }
+
+    if evening.clock - squad.said > gap {
+        order(evening, squad, who, text)
+    }
+}
+
+pub fn direction(off: Vector3) -> string {
+    if math.abs(off.X) > math.abs(off.Z) {
+        if off.X > 0 { "east" } else { "west" }
+    } else {
+        if off.Z > 0 { "south" } else { "north" }
+    }
+}
+
+-- Where somebody is: which way, how far, and by what.
+pub fn where_is(from: Vector3, foe: Known) -> string {
+    let off = (foe.at - from) / METRE
+    let far = math.max(math.round(off.Magnitude / 10) * 10, 10)
+    let what = by_what(foe.at)
+    if what != nil { "{direction(off)}, {far} metres, {what}" } else { "{direction(off)}, {far} metres" }
+}
+
+-- Several names as one says them: "Holt, Faber and Lund".
+pub fn names(men: [Trooper]) -> string {
+    let all = men.map(|man| man.last_name())
+    let last = all.pop() ?? return ""
+    if all.len() == 0 { last } else { "{all.join(", ")} and {last}" }
+}
+
+-- What somebody says before he runs, each in his way.
+pub fn going_word(evening: Evening, man: Trooper) -> string {
+    let words = match man.nature {
+        Bold => ["Going!", "Behind me!", "On, on!"]
+        Careful => ["Cover me!", "Keep them down, I am going!"]
+        Loud => ["I am going! Fire, fire, fire!", "Moving! Don't shoot me!"]
+        Steady => ["Moving!", "Going. Cover me!"]
+    }
+
+    words[evening.luck.NextInteger(1, words.len())]
+}
+
+-- What there is to say in a fight besides the plan: who is hit, whom somebody has just seen, an answer.
+pub fn talk(evening: Evening, squad: Squad, men: [Trooper], foes: [Known]) {
+    for man in evening.of_squad(squad.number) {
+        if man.state != man.known_as {
+            let worse = man.state == .Dying or (man.state == .Wounded and man.known_as == .Fit)
+            man.known_as = man.state
+
+            if worse {
+                hit(evening, squad, man, men)
+            }
+        }
+    }
+
+    if evening.clock - squad.said < GAP {
+        return
+    }
+
+    if let (id, text) = squad.says_next {
+        squad.says_next = nil
+
+        if let man = evening.man(id) {
+            order(evening, squad, man, text)
+        }
+
+        return
+    }
+
+    -- One whom only one of them sees so far. Whoever fights beside them learns where to look.
+    for foe in foes {
+        let man = men.find(|man| man.player == nil and man.foe == foe.id and man.foe_seen) ?? continue
+
+        if not foe.called and evening.clock - squad.said > GAP * 1.5 {
+            foe.called = true
+            order(evening, squad, man, "There, {where_is(man.at, foe)}!")
+            return
+        }
+    }
+}
+
+fn hit(evening: Evening, squad: Squad, man: Trooper, men: [Trooper]) {
+    if man.player == nil and man.state == .Wounded {
+        order(evening, squad, man, "I am hit!")
+        return
+    }
+
+    let mate = men.filter(|mate| mate != man and mate.player == nil).least(|mate| (mate.at - man.at).Magnitude) ?? return
+    order(evening, squad, mate, if man.state == .Dying { "{man.last_name()} is down! Medic!" } else { "{man.last_name()} is hit!" })
+}
+
+-- One of theirs fell. Whoever of flesh and blood did it hears it from the nearest mate.
+pub fn fell(evening: Evening, squad: Squad, foe: Trooper?) {
+    let by = evening.man((foe ?? return).hit_by) ?? return
+
+    if by.squad != squad.number or by.side != squad.side {
+        return
+    }
+
+    if by.player == nil {
+        remark(evening, squad, by, if by.nature == .Loud { "Got him! Did you see that?" } else { "He is down!" })
+        return
+    }
+
+    let mate = evening.of_squad(squad.number).filter(|man| man.player == nil and man.on_foot()).least(|man| (man.at - by.at).Magnitude) ?? return
+    order(evening, squad, mate, "Good shot, {by.last_name()}!")
+}

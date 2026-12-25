@@ -2,11 +2,11 @@ $ rivet test tests/players/both-sides.rivet
 both-sides.rivet:9:19: error[side]: `score` lives on the server, and this runs on the client
   9 |     print("score {score}")
     |                   ^^^^^
-   help: give the client its own with `client let`, or send it in a client remote
+   help: a `synced var` is sent to every client each time it changes: `synced var score = 0`
 
 $ rivet test --ping 150 --loss 2 tests/players/both-sides.rivet
 both-sides.rivet:9:19: error[side]: `score` lives on the server, and this runs on the client
   9 |     print("score {score}")
     |                   ^^^^^
-   help: give the client its own with `client let`, or send it in a client remote
+   help: a `synced var` is sent to every client each time it changes: `synced var score = 0`
 
