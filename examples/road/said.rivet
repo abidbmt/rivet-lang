@@ -1,5 +1,5 @@
 use rivet.sound.{Recording, play}
-use aboard.{Aboard, aboard, mine, worker}
+use aboard.{Aboard, aboard, mine, near, worker}
 use arena.{screen}
 use harm.{BOILS}
 use sounds.{SAYS_CLOSE, SAYS_DRIVER_HIT, SAYS_ENGINE_GONE, SAYS_FIRE, SAYS_FUEL, SAYS_GET_OUT, SAYS_GLANCED, SAYS_GUNNER_HIT, SAYS_HE_BURNS, SAYS_HIT, SAYS_HOT, SAYS_JAMMED, SAYS_WATER, SAYS_WHEEL_LOST}
@@ -60,7 +60,7 @@ client fn man_at(found: Aboard, job: Job) -> int? {
 
 -- Whether he knows nothing of the world any more.
 client fn is_out(id: int) -> bool {
-    man_of(screen.near(screen.at.thing(id) ?? return true))?.out ?? true
+    man_of(near(screen.at.thing(id) ?? return true))?.out ?? true
 }
 
 -- `later` is in how many seconds. `by` is the man who saw it: he says it also when he has left his place to see to it.
