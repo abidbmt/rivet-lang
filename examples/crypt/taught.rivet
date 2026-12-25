@@ -3,10 +3,12 @@ use rivet.melee.{Fighting}
 use arena.{arena, screen, shows}
 use fighter.{Led, fight, kind_of, start}
 use foes.{foe, minds}
+use friends.{companions}
 use keys.{Keys}
 use map.{middle}
 use numbers.{METRE, SIGN_NEAR}
 use person.{plays}
+use visit.{chest_at}
 
 -- What the crypt teaches: what nobody finds by themselves, each when the fight first asks for it.
 
@@ -131,18 +133,17 @@ test fn learn(player: Player, lesson: Lesson) {
             break
         }
 
-        -- Nobody dies of a lesson, though the friends strike too.
+        -- Nobody dies of a lesson.
         man.near.fight.health = 100
         enemy.man.near.fight.health = 60
 
-        -- A friend was quicker than the lesson.
-        if not enemy.man.near.fight.up() {
-            start(enemy.man)
+        -- The friends stay with the chest, or the enemy would fight them instead.
+        for friend in companions {
+            friend.man.near.at = chest_at()
         }
 
         raised -= 1
 
-        -- It would rather have gone after a friend.
         if (enemy.man.near.at - man.near.at).Magnitude > 3 * METRE {
             enemy.man.near.at = man.near.at + Vector3(0, 0, -2 * METRE)
         }

@@ -178,7 +178,7 @@ client {
 }
 ```
 - **Pillars, trees and lamps** turn see-through while they stand between the camera and the player, or right before the camera: give those parts a tag, and name it, `Views(rules: [...], clears: "Pillar")`.
-- **With a wall at the shoulder** there is no room beside the head, so the camera looks over it instead. For a fight, `climbs: true` in the `View` lets it climb also with a wall close behind, take in a little more, and look down only as far as the player's shoulders need: so they stay in the picture, and so do those before them. In a narrow passage it keeps to the middle. Leave it out where the player aims, since it tilts the look.
+- **With a wall at the shoulder** there is no room beside the head, so the camera looks over it instead. For a fight, `climbs: true` in the `View` lets it climb also with a wall close behind, take in a little more, and look down only as far as the player's shoulders need: so they stay in the picture, and so do those before them. Flat against a wall it stops at 38 degrees, so that whoever stands farther off is still seen. In a narrow passage it keeps to the middle. Leave it out where the player aims, since it tilts the look.
 - **Bodies in the way.** `in_the_way(at, eye, of)` says how much of a body to see through, from 0 to 1: one right before the camera, or one between it and the player. Set it as each part's `LocalTransparencyModifier`, the player's own body among them:
 
 ```rivet

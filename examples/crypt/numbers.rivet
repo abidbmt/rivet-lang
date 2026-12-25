@@ -73,10 +73,10 @@ pub let STRAIN_EASES = 0.07         -- a second, with nobody close
 pub let STRAIN_CALM = 0.35
 
 -- The rush
-pub let RUSH_COMES_IN = 7           -- after the chest is open
+pub let RUSH_COMES_IN = 5           -- after the chest is open
 pub let RUSH_EACH = 0.7            -- between two who come
-pub let LULL = 10                   -- at least so long between two waves
-pub let LULL_MOST = 25
+pub let LULL = 7                    -- at least so long between two waves
+pub let LULL_MOST = 14
 pub let LEFT_OVER = 2               -- a wave is over with so many left
 pub let OPEN_NEAR = 2.2 * METRE
 pub let OVER_FOR = 10               -- before the next visit begins
