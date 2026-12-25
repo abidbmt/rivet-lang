@@ -1,7 +1,18 @@
+struct Deal {
+    with: Player
+}
+
+enum Trading {
+    Alone
+    With(deal: Deal)
+}
+
 player struct Cutter {
     swings: int = 0
     log: Part? = nil
     held: [string: Model] = [:]
+    trading: Trading = .Alone
+    deals: [Trading] = []
 }
 
 client {
@@ -9,6 +20,8 @@ client {
     print(Cutter.mine.log?.Name ?? "no log")
     print(Cutter.mine.log == nil)
     print(Cutter.mine.held.len())
+    print(Cutter.mine.trading is .Alone)
+    print(Cutter.mine.deals.len())
 }
 
 fn count() -> int {
