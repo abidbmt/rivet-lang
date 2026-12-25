@@ -5,6 +5,7 @@ use rivet.boxes.{Box, meets}
 use rivet.sky.{sees_from}
 use rivet.walk.{Walker, ahead_of}
 use soldier.{Soldier, fallen}
+use war_kit.noises.{heard_as}
 use war_kit.{Stuff}
 
 -- Whom a player's machine is told of: whoever they see or hear, and whoever they may see in a moment. The rest
@@ -38,13 +39,6 @@ let KNEEL = TALL - Vector3(0, numbers.man.walking.crouch_down * METRE, 0)
 -- What shows of who lies, so far behind his head and so high, in metres: his back, his hips and his feet, and under a cart
 -- only the chest on the ground.
 let LAIN = [(0.0, 0.4), (0.85, 0.4), (1.65, 0.4), (0, 0.22)]
-
--- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
-pub fn heard_as(body: Walker) -> (number, number) {
-    let speed = body.velocity.Magnitude / METRE
-    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.prone > 0.5 { 0.25 } else if body.crouch > 0.5 { 0.4 } else { 1 }
-    (8 + 42 * loud, loud)
-}
 
 -- Where somebody may be by then: about this place, and so far to each side, in studs. From standing they get a
 -- step away. Who is about to wake is as good as home again.
@@ -147,7 +141,7 @@ pub fn knows_of(me: Soldier, other: Soldier, tick: int) -> bool {
     }
 
     let kept = me.kept()
-    let (carries, _) = heard_as(other.near.body)
+    let (carries, _) = heard_as(other.near.body, numbers.man.walking)
     let far = (other.near.body.at - me.near.body.at).Magnitude / METRE
 
     if far < carries or may_see(me, other) {
