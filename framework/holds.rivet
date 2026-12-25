@@ -1,0 +1,54 @@
+-- What has to hold in a game, asked all the time while it is tried: in its tests, while it plays itself
+-- (`rivet test --random`) and in Studio. A live game asks nothing. How to use it: docs/guides/testing.md.
+--
+--     use rivet.holds.{always, grows}
+--
+--     var fuel = 20.0
+--
+--     fn drive(gas: number) -> number {
+--         fuel -= gas
+--         gas * 12
+--     }
+--
+--     always("the tank is never below empty", || if fuel < 0 { "{fuel} litres" } else { nil })
+--
+--     test("more gas is more speed") {
+--         grows("gas", [0, 0.5, 1], drive, by: 1)
+--     }
+--
+-- Change first: `by`, how much more each amount has to do than the one before it.
+
+-- The place of the server that `rivet test` plays on, off Roblox.
+let TESTED = 1
+
+-- Asked once a frame: `wrong` gives what is wrong, or `nil`. The first time it stops the code there and says so. A test
+-- fails by it, and random play gives the shortest test that shows it.
+pub fn always(what: string, wrong: fn() -> string?) until life {
+    if not RunService.IsStudio() and game.PlaceId != TESTED {
+        return
+    }
+
+    var said = false
+
+    on RunService.Heartbeat until life {
+        if not said {
+            if let how = wrong() {
+                said = true
+                error("{what}: {how}")
+            }
+        }
+    }
+}
+
+-- For a test: each amount of a lever does more than the one before it, by at least so much. It gives what they did.
+pub fn grows(lever: string, amounts: [number], does: fn(number) -> number, by: number) -> [number] {
+    let did = amounts.map(does)
+
+    for i in 2..did.len() {
+        if did[i] < did[i - 1] + by {
+            error("{lever}: {amounts[i]} does {did[i]}, and {amounts[i - 1]} did {did[i - 1]}: that is not {by} more")
+        }
+    }
+
+    did
+}
