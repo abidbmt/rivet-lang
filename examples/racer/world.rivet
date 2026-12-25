@@ -1,8 +1,8 @@
 use track.{Track}
-use car.{Car, Hands, Push, move}
+use car.{Car, Hands, Push, move, put}
 use rules.{drive}
 use touch.{touch}
-use numbers.{STEP}
+use numbers.{BACK_SPEED, STEP}
 
 -- Everything that moves by one step: the same on both sides, and nothing else is needed to run it again.
 pub struct World {
@@ -49,13 +49,32 @@ pub fn copied(car: Car) -> Car {
     )
 }
 
+-- How much room a car needs that is put back on the road.
+let ROOM = 24
+
+-- Puts a car back at `s`, or a little further back while another stands there: two in one place would throw each other
+-- off the road.
+pub fn put_back(world: World, seat: int, track: Track, s: number) {
+    let car = world.cars[seat]
+
+    for k in 0..world.cars.len() {
+        put(car, track, s - k * ROOM, 0, BACK_SPEED)
+
+        if not world.cars.any(|it| it != car and it.there and (it.at - car.at).Magnitude < ROOM - 2) {
+            return
+        }
+    }
+}
+
 pub fn step(world: World, hands: [Hands], track: Track, touches: bool = true) {
     let cars = world.cars
     let pushes = world.pushes
 
     for (i, car) in cars.enumerate() {
         if car.there {
-            drive(car, hands[i], track, pushes[i])
+            if drive(car, hands[i], track, pushes[i]) {
+                put_back(world, i, track, car.s)
+            }
         }
     }
 

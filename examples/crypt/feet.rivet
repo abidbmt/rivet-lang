@@ -1,5 +1,6 @@
+use rivet.feet.{forth, lands_ahead, lifted, rolled, stands_for}
 use rivet.spring.{eased}
-use rivet.steps.{down_at, hips_to, run_share, shuffles, sideways, stride_at}
+use rivet.steps.{hips_to, run_share, shuffles, sideways, stride_at}
 use numbers.{METRE}
 use pose.{Print, Row}
 
@@ -84,6 +85,9 @@ let CM = METRE / 100
 
 -- No foot goes faster than this through the air, or up and down, in metres a second.
 let FAST = 9
+
+-- In a run it goes over the ground two and a half times as fast as the body, as a runner's does.
+let SWINGS = 2.5
 let LIFTS = 3
 
 -- No heel goes up or down faster, in radians a second.
@@ -114,16 +118,16 @@ fn put(foot: Foot, at: Vector3, yaw: number) {
 }
 
 -- A foot in the air, `t` of its way to where it lands.
-fn swing(foot: Foot, to: Vector3, yaw: number, t: number, high: number, dt: number) {
+-- `done` and `gone` are how far along its way it was and is, 0 to 1.
+fn swing(foot: Foot, to: Vector3, yaw: number, t: number, done: number, gone: number, high: number, most: number, dt: number) {
     -- So much of what is left of the way: where it lands may change until it does.
-    let done = eased(foot.step)
-    let share = if t >= 1 { 1 } else { (eased(t) - done) / (1 - done) }
+    let share = if t >= 1 { 1 } else { (gone - done) / math.max(1 - done, 1e-3) }
     let goes = (to - foot.at) * share
-    let most = FAST * METRE * dt
+    let most = most * dt
     foot.at += if goes.Magnitude > most { goes.Unit * most } else { goes }
     foot.yaw += turn_from(foot.yaw, yaw) * share
     let lifts = LIFTS * METRE * dt
-    foot.lift = math.clamp(math.sin(math.pi * t) * high, foot.lift - lifts, foot.lift + lifts)
+    foot.lift = math.clamp(high, foot.lift - lifts, foot.lift + lifts)
     foot.step = t
 }
 
@@ -147,15 +151,16 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     let ahead = way.Dot(hips.LookVector)
     let aside = math.abs(way.Dot(hips.RightVector))
 
+    -- A foot rolls from its heel to its toes ahead, and the less the more it goes aside.
+    let toward = math.clamp(ahead * 1.2, -0.4, 1)
+
     if phase < down {
         if foot.step >= 0 {
             foot.step = -1
             feet.lands = foot.side
         }
 
-        -- The toes come down, and at the end the heel goes up.
-        let rises = math.max((phase / down - 0.5) / 0.5, 0) ^ 1.5 * (0.35 + 0.35 * feet.running) * math.max(ahead, 0.35)
-        roll(foot, if phase < down / 2 { foot.heel * math.exp(-22 * dt) } else { rises }, dt)
+        roll(foot, -rolled(phase / down, feet.running) * toward, dt)
         return
     }
 
@@ -166,7 +171,7 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     let t = math.max((phase - down) / (1 - down), foot.step)
     let one = METRE * goes.size
     let left = (1 - phase) * seconds
-    let middle = goes.place.Position + goes.velocity * (left + down * seconds * 0.46)
+    let middle = goes.place.Position + goes.velocity * (left + down * seconds * lands_ahead(feet.running))
     let beside = foot.side * math.lerp(0.09, 0.05, feet.running) * one + foot.side * 0.07 * aside * one
     let across = way.Dot(hips.RightVector)
     let leads = way * (foot.side * math.sign(across) * LEADS * shuffles(speed) * sideways(math.asin(math.clamp(across, -1, 1))) * goes.size)
@@ -180,7 +185,8 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
         to += hips.RightVector * (foot.side * (least - apart))
     }
 
-    swing(foot, to, yaw - foot.side * 0.1, t, (0.045 + 0.045 * math.min(speed, 4.5)) * one, dt)
+    let (pitch, lift) = lifted(t, speed, feet.running, 0)
+    swing(foot, to, yaw - foot.side * 0.1, t, forth(foot.step, speed), forth(t, speed), lift * goes.size, math.max(FAST * METRE, SWINGS * goes.velocity.Magnitude), dt)
 
     -- Round the foot that stands, not through it.
     let off = foot.at - other.at
@@ -191,9 +197,7 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
         foot.at += hips.RightVector * (foot.side * (PASSES * goes.size - between) * beside_it * math.min(20 * dt, 1))
     }
 
-    -- Off the toes, the shin hangs, and the heel comes down first.
-    let hangs = (0.45 + 0.5 * feet.running) * math.max(ahead, 0.3)
-    roll(foot, math.lerp(hangs, -0.3 * math.max(ahead, 0) * (1 - 0.6 * feet.running), eased(t * 1.1)), dt)
+    roll(foot, -pitch * toward, dt)
 }
 
 -- One frame of standing: whichever foot is further off its stance steps after it, one at a time.
@@ -220,7 +224,7 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
             }
 
             let t = math.min(foot.step + dt / takes, 1)
-            swing(foot, to, to_yaw, t, math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size, dt)
+            swing(foot, to, to_yaw, t, eased(foot.step), eased(t), math.sin(math.pi * t) * math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size, FAST * METRE, dt)
             roll(foot, math.sin(math.pi * math.min(t * 1.1, 1)) * 0.3, dt)
 
             if t >= 1 {
@@ -296,7 +300,7 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
         let metres = goes.velocity.Magnitude / METRE
         let small = shuffles(metres, size: goes.size) * sideways(math.asin(math.clamp(across, -1, 1)))
         let seconds = stride_at(metres, aside, goes.size, small) * FIGHTS / math.max(metres, 0.35)
-        feet.down = down_at(metres, aside, goes.size)
+        feet.down = stands_for(metres / math.sqrt(goes.size), aside)
 
         if not feet.walks {
             -- To a side the foot on that side goes first, or else the one that is further behind.
