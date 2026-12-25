@@ -1914,7 +1914,7 @@ pub const STAND_IN_MODULE: &str = "rivet_roblox";
 
 /// Put before a package's own first line off Roblox, on that line, so its
 /// lines keep their numbers.
-const STAND_INS: &str = "local rivet_roblox = require(\"@rivet_roblox/rivet_roblox\"); local task, warn, os, Vector3, Random = rivet_roblox.task, rivet_roblox.warn, rivet_roblox.os, rivet_roblox.Vector3, rivet_roblox.Random; ";
+pub const STAND_INS: &str = "local rivet_roblox = require(\"@rivet_roblox/rivet_roblox\"); local task, warn, os, Vector3, Random = rivet_roblox.task, rivet_roblox.warn, rivet_roblox.os, rivet_roblox.Vector3, rivet_roblox.Random; ";
 
 /// The stand-in module: the tests' module fills in their own globals, and
 /// `Random` is its own, a Park-Miller generator from its seed, since a

@@ -1,0 +1,68 @@
+use tools
+
+-- `tools` is a Luau package: each of its functions needs another of Roblox's
+-- globals, and gets it on the server, on a player's side and in a story.
+
+client var rang = 0.0
+
+client {
+    let before = tools.clock()
+
+    tools.later(0.5, || {
+        rang = tools.clock() - before
+    })
+}
+
+client remote fn heard() -> number {
+    rang
+}
+
+test("a package waits on a player's side") {
+    let ana = await join("Ana")
+    await task.wait(0.3)
+    expect(await heard(ana) == 0)
+    await task.wait(0.5)
+    expect(await heard(ana) >= 0.5)
+}
+
+client remote fn halved(of: Vector3) -> Vector3 {
+    tools.half(of)
+}
+
+client remote fn name_there() -> string {
+    tools.me()
+}
+
+client remote fn text_there() -> string {
+    tools.label("hello").Text
+}
+
+test("a package finds each side's own game") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    expect(await halved(ana, Vector3(2, 4, 6)) == Vector3(1, 2, 3))
+    expect(await name_there(ana) == "Ana")
+    expect(await name_there(bo) == "Bo")
+    expect(await text_there(bo) == "hello")
+}
+
+test("a package finds the server's game") {
+    let _ = await join("Ana")
+    let before = tools.clock()
+    var after = 0.0
+
+    tools.later(0.5, || {
+        after = tools.clock() - before
+    })
+
+    await task.wait(0.7)
+    expect(after >= 0.5)
+    expect(tools.half(Vector3(2, 4, 6)) == Vector3(1, 2, 3))
+    expect(tools.me() == "the server")
+    expect(tools.label("hello").Text == "hello")
+}
+
+story("a label from a package") {
+    let me = tools.me()
+    tools.label("{me} at {tools.half(Vector3(2, 4, 6))}")
+}
