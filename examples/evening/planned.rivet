@@ -394,7 +394,7 @@ test("a mate tells the player by name where to lie, and then whom to fire at") {
     expect(says_one(said, "{name}, over here!"))
 
     -- When she runs, they know.
-    go_ahead(ana, 0, true, 2)
+    let _ = await go_ahead(ana, 0, true, 2)
     await task.wait(1.5)
     expect(evening.clock - me.ran < 1)
 

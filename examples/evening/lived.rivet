@@ -4,13 +4,11 @@ use evening.{evening, ninety, plan, who_is}
 use life.{Person}
 use north.{at_peace}
 use numbers.{numbers}
-use voice.{real_players}
 
 -- What stays of a player's life when lines are lost, the store fails and servers end.
 
 fn begin() {
     at_peace(evening, plan)
-    real_players = false
     numbers.caring.one_wound = 0
     numbers.evening.gathers = 60
 }

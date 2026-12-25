@@ -10,7 +10,6 @@ use rivet.bullet.{shot}
 use soldier.{Soldier}
 use valley.{Place}
 use view.{played}
-use voice.{real_players}
 
 -- The first minute of a player, played by a script for its tests.
 
@@ -23,8 +22,9 @@ client remote fn words_of() -> string {
     first_words()
 }
 
--- The player's hands walk, or run, straight ahead for so many seconds.
-pub client remote fn go_ahead(yaw: number, run: bool, seconds: number) {
+-- The player's hands walk, or run, straight ahead for so many seconds. It says so, and so a test that waits for that
+-- runs only where a player has a machine of their own.
+pub client remote fn go_ahead(yaw: number, run: bool, seconds: number) -> bool {
     played = |hands, _| {
         hands.legs.yaw = yaw
         hands.legs.walk = Vector2(0, 1)
@@ -34,6 +34,8 @@ pub client remote fn go_ahead(yaw: number, run: bool, seconds: number) {
     after(seconds) {
         played = nil
     }
+
+    true
 }
 
 fn metres(x: number, z: number) -> Vector3 {
@@ -56,7 +58,6 @@ fn face(player: Player, at: Vector3) -> Soldier {
 
 test("the first words say when the squad leaves, and stay until they were seen") {
     ninety()
-    real_players = false
     let ana = await join("Ana")
     await task.wait(8)
     let leader = evening.leader(who_is(ana)!.squad)!
@@ -69,7 +70,7 @@ test("the first words say when the squad leaves, and stay until they were seen")
     await task.wait(numbers.evening.gathers * 60)
     expect((leader.at - began).Magnitude > 10 * METRE)
     expect(string.find(await words_of(ana), "metres, ") != nil)
-    go_ahead(ana, 0, false, 2)
+    let _ = await go_ahead(ana, 0, false, 2)
     await task.wait(3)
     expect(await words_of(ana) == "")
 }
@@ -78,7 +79,6 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
     ninety()
     numbers.evening.gathers = 60
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
 
@@ -95,7 +95,6 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
 
 test("the men in the camp carry their guns low") {
     ninety()
-    real_players = false
     let _ = await join("Ana")
     await task.wait(4)
 
@@ -107,14 +106,13 @@ test("a program steps out of the way of a player who walks or runs at it") {
     ninety()
     numbers.evening.gathers = 60
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
 
     for run in [false, true] {
         let mate = face(ana, Place.Camp.at() + metres(10, 6))
         await task.wait(0.5)
-        go_ahead(ana, -math.pi / 2, run, 2.5)
+        let _ = await go_ahead(ana, -math.pi / 2, run, 2.5)
         var least = math.huge
 
         for _ in 1..50 {
