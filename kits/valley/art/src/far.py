@@ -3,6 +3,7 @@
 
 import sys
 import numpy as np
+from built import bale
 from heap import Heap, unit
 
 SIZE = 1024
@@ -12,8 +13,9 @@ CELLS = {
     'Oak1': (0, 0, 256, 256), 'Oak2': (256, 0, 256, 256), 'Oak3': (512, 0, 256, 256), 'Willow1': (768, 0, 256, 256),
     'Poplar1': (0, 256, 128, 512), 'Poplar2': (128, 256, 128, 512), 'Apple1': (256, 256, 256, 192), 'Apple2': (512, 256, 256, 192), 'Willow2': (768, 256, 256, 256),
     'Bush1': (256, 448, 256, 160), 'Bush2': (512, 448, 256, 160), 'Hedge1': (256, 608, 213, 160), 'Hedge2': (480, 608, 213, 160),
+    'Low1': (768, 512, 213, 92), 'Low2': (768, 608, 213, 92),
 }
-WIDE = {'Oak1': 10.4, 'Oak2': 9, 'Oak3': 11.4, 'Willow1': 9, 'Willow2': 9, 'Poplar1': 3.9, 'Poplar2': 3.6, 'Apple1': 6.0, 'Apple2': 6.0, 'Bush1': 4.2, 'Bush2': 5.0, 'Hedge1': 4.0, 'Hedge2': 4.0}
+WIDE = {'Oak1': 10.4, 'Oak2': 9, 'Oak3': 11.4, 'Willow1': 9, 'Willow2': 9, 'Poplar1': 3.9, 'Poplar2': 3.6, 'Apple1': 6.0, 'Apple2': 6.0, 'Bush1': 4.2, 'Bush2': 5.0, 'Hedge1': 4.0, 'Hedge2': 4.0, 'Low1': 4.0, 'Low2': 4.0}
 WOOD = (0, 768, 1024, 256)      # a wood's edge, 44 metres of it
 
 
@@ -65,7 +67,7 @@ def shapes():
     for name in CELLS:
         wide, high = box(name)
         h = Heap('far')
-        if name.startswith('Hedge'):
+        if name.startswith(('Hedge', 'Low')):
             # Longer than its place, and a little askew: the next one goes through it, and the hedge has no gaps.
             stand(h, (0, high / 2 - 0.15, 0), unit([1.0, 0, 0.05]), wide * 1.18, high, cell(CELLS[name]))
         else:
@@ -75,6 +77,8 @@ def shapes():
     stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD))
     out['WoodFar'] = h
     out['PylonFar'] = pylon()
+    for k in (1, 2):
+        out[f'Bale{k}Far'] = bale(40 + k, n=8, far=True)['Straw']
     return out
 
 

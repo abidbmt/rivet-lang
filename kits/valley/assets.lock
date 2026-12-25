@@ -202,8 +202,8 @@ id = 80437344490636
 
 [[asset]]
 file = "art/ground.glb"
-hash = "f8f9829f6b132044fcee679dd793003e357fa8eda0a605adeef80e0fc08d14fa"
-id = 106244053038173
+hash = "3d9be89596c8f5eb802a0e8881e39a6e9cacf3c6efa71992b1294db7fc2d4f13"
+id = 93046398053222
 
 [[asset]]
 file = "art/grown.glb"
@@ -238,6 +238,10 @@ triangles = 4
 [[mesh]]
 id = 71627926655752
 triangles = 36
+
+[[mesh]]
+id = 72311698089417
+triangles = 48
 
 [[mesh]]
 id = 72325999965919
@@ -470,6 +474,10 @@ triangles = 1080
 [[mesh]]
 id = 88430420398676
 triangles = 180
+
+[[mesh]]
+id = 88471681997534
+triangles = 4
 
 [[mesh]]
 id = 89494672284694
@@ -1092,6 +1100,10 @@ id = 128557091035941
 triangles = 4
 
 [[mesh]]
+id = 128589196552514
+triangles = 48
+
+[[mesh]]
 id = 128885336766639
 triangles = 112
 
@@ -1170,6 +1182,10 @@ triangles = 32
 [[mesh]]
 id = 135689190250406
 triangles = 64
+
+[[mesh]]
+id = 136092258988485
+triangles = 4
 
 [[mesh]]
 id = 136119054582699

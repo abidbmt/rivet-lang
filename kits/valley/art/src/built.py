@@ -412,22 +412,23 @@ def pylon_wires():
     return {'Dark': h}
 
 
-def bale(seed, r=0.72, long=1.25, n=16):
-    """A round bale as the baler dropped it, its net shining a little."""
+def bale(seed, r=0.72, long=1.25, n=16, far=False):
+    """A round bale as the baler dropped it, its net shining a little. From far off it is a drum."""
     h = Heap('ValleyStraw', smooth=True)
     rng = np.random.default_rng(seed)
     straw = np.array([0.80, 0.75, 0.62])
     P, C = [], []
-    for x, k in ((-0.5, 0.93), (-0.44, 1.0), (0, 1.015), (0.44, 1.0), (0.5, 0.93)):
+    rings = ((-0.5, 0.97), (0.5, 0.97)) if far else ((-0.5, 0.93), (-0.44, 1.0), (0, 1.015), (0.44, 1.0), (0.5, 0.93))
+    for x, k in rings:
         for i in range(n):
             a = 2 * np.pi * i / n
             y = max(np.sin(a), -0.9) * r * k * (1.0 if np.sin(a) < 0 else 0.97)
             P.append((x * long, y + r * 0.9, np.cos(a) * r * k))
             C.append(straw * (0.62 + 0.38 * (np.sin(a) + 1) / 2) * rng.uniform(0.93, 1.05))
-    h.add(P, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1] for j in range(4) for i in range(n)], C)
+    h.add(P, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1] for j in range(len(rings) - 1) for i in range(n)], C)
     end = Heap('ValleyStraw')
     for s in (-1, 1):               # the wound ends, darker toward their middle
-        for a, b, k in ((0.93, 0.55, 0.86), (0.55, 0.12, 0.7), (0.12, 0.0, 0.5)):
+        for a, b, k in ((0.97, 0.0, 0.76),) if far else ((0.93, 0.55, 0.86), (0.55, 0.12, 0.7), (0.12, 0.0, 0.5)):
             Q = [(s * long / 2, np.sin(t) * r * q * (1 if np.sin(t) > 0 else 0.95) + r * 0.9, np.cos(t) * r * q) for q in (a, b) for t in np.linspace(0, 2 * np.pi, n, endpoint=False)]
             F = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
             end.add(Q, F if s < 0 else [f[::-1] for f in F], straw * k)
