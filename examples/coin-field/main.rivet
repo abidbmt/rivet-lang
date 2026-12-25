@@ -1,3 +1,7 @@
+use rivet.effect.{Effect, Flare, show, sparks}
+use rivet.random.{pick}
+use rivet.sound.{Recording, play}
+
 let FIELD = 48          -- coins land at most this far from the middle, in studs
 let COINS = 30
 let COME_BACK = 5       -- seconds
@@ -9,18 +13,56 @@ SpawnLocation(
     Parent: workspace,
 )
 
-struct Kind {
-    value: int
-    size: number
-    color: Color3
+enum Kind {
+    Common
+    Rare
+
+    fn value(self) -> int {
+        match self {
+            Common => 1
+            Rare => 5
+        }
+    }
+
+    fn size(self) -> number {
+        match self {
+            Common => 2.5
+            Rare => 4
+        }
+    }
+
+    fn color(self) -> Color3 {
+        match self {
+            Common => Color3.fromRGB(255, 200, 40)
+            Rare => Color3.fromRGB(230, 40, 40)
+        }
+    }
+
+    -- How often it comes, against the other: one coin in five is rare.
+    fn weight(self) -> int {
+        match self {
+            Common => 4
+            Rare => 1
+        }
+    }
 }
 
-let COMMON = Kind(value: 1, size: 2.5, color: Color3.fromRGB(255, 200, 40))
-let RARE = Kind(value: 5, size: 4, color: Color3.fromRGB(230, 40, 40))
+asset struct Chimes {
+    @id(10128760939)
+    ding: Sound
+}
 
--- One coin in five is rare.
-fn kind_for(roll: int) -> Kind {
-    if roll <= 20 { RARE } else { COMMON }
+client let DING = Recording(file: Chimes.ding, loud: 0.5, carries: 40)
+
+-- What every screen shows where a coin was taken.
+client let TAKEN = Effect(
+    bursts: [sparks(12)],
+    flare: Flare(lasts: 0.1),
+    sound: |at| play(DING, at),
+)
+
+client remote fn taken(at: Vector3) {
+    show(TAKEN, at)
 }
 
 fn random_spot() -> Vector3 {
@@ -33,13 +75,13 @@ player struct Collector {
 }
 
 fn place_coin() {
-    let kind = kind_for(math.random(1, 100))
+    let kind = pick(Kind.cases, |kind| kind.weight(), math.random()) ?? .Common
 
     let coin = Part(
         Name: "Coin",
         Shape: .Cylinder,
-        Size: Vector3(0.4, kind.size, kind.size),
-        Color: kind.color,
+        Size: Vector3(0.4, kind.size(), kind.size()),
+        Color: kind.color(),
         Material: .Neon,
         Anchored: true,
         CanCollide: false,
@@ -49,7 +91,8 @@ fn place_coin() {
 
     on coin.entered |player| {
         let collector = Collector.of(player) ?? return
-        collector.coins += kind.value
+        collector.coins += kind.value()
+        taken.all(coin.Position)
         coin.Destroy()
 
         after(COME_BACK) {
