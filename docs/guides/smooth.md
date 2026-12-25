@@ -27,6 +27,8 @@ None of them is slow for the reason one would guess:
 
 So measure first. Press Ctrl+F6 in Studio or in the game for Roblox's MicroProfiler, and Ctrl+P to hold it. A long bar on the main thread is work for the processor: your own handlers and timers stand in it by their Rivet file and line. When the processor waits instead, it is the graphics card.
 
+Studio draws only so many frames a second, 165 on that PC, and then no frame is shorter than 6.06 ms. What wins something below that is seen in the MicroProfiler, and not in the length of a frame.
+
 Run the same thing twice before you change anything. The farm's middle frame differs by up to 0.6 ms from one run to the next, so a smaller gain proves nothing.
 
 ## Work out what the eye can tell
@@ -143,6 +145,8 @@ client fn make_some(trucks: [int: Vector3], model: Model) {
 ```
 
 What is there from the start is made while it is still dark: [Loading](loading.md).
+
+The same goes for a cut to another moment or another place. A replay on the farm ran its first half second ahead, unseen, for twenty soldiers in the frame in which it began. Now it does so a few soldiers at a time, while the fight is still on the screen, and that frame takes 6 to 12 ms where it took 52 to 66 (off Roblox, 25 December 2026). The key that asks for it is answered as soon as before.
 
 ## What can't be won back
 

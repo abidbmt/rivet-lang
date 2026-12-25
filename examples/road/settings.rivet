@@ -9,7 +9,7 @@ use view.{gaze, wide}
 -- What each player sets for their own hand, ears and machine.
 
 -- Metres to where a tree is a picture of itself, by the steps of its row.
-let TREES = [60, 100, 150]
+let TREES = [50, 80, 110]
 
 client fn have_settings() {
     let looks = look(gaze, sight: true)

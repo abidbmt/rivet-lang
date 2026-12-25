@@ -3,7 +3,7 @@ use arena.{NEARER, heard, screen}
 use field.{Field, field}
 use numbers.{numbers}
 use rivet.eye.{eye_now}
-use rivet.others.{Drawing, body_seen, draw_man, draw_only, show_hit, show_shot}
+use rivet.others.{Ahead, Drawing, body_seen, draw_man, draw_only, show_hit, show_shot}
 use rivet.person.{Stance, stood}
 use soldier.{Near, Noise, Soldier}
 use uniforms.{dressed}
@@ -29,16 +29,22 @@ pub client fn drawing(moment: number, dt: number) -> Drawing[Field, Near] {
     )
 }
 
-pub client fn draw_others(dt: number) {
+-- With `ahead` they are only worked out, for the moment at which a replay ends.
+pub client fn draw_others(dt: number, ahead: Ahead? = nil) {
     let me = screen.own()
     let now = drawing(screen.shown, dt)
     now.stay = true
+    now.ahead = ahead
 
     each(screen.things(), |man| {
         if man.id != me?.id {
             draw_man(man, now, || stance_of(man))
         }
     })
+
+    if ahead != nil {
+        return
+    }
 
     draw_only(numbers.man, |id| id != me?.id and screen.at.thing(id) != nil, stay: now.eye)
 }
@@ -49,10 +55,10 @@ pub client fn gun_of(id: int) -> CFrame? {
 }
 
 -- A shot, and a hit, as the bodies on the screen show them.
-pub client fn act_out(sound: Noise) {
+pub client fn act_out(sound: Noise, ahead: Ahead? = nil) {
     match sound {
-        Shot(of, _, _, way) => show_shot(of, way)
-        Struck(of, _, number, from, _, _) => show_hit(of, from, number)
+        Shot(of, _, _, way) => show_shot(of, way, ahead: ahead)
+        Struck(of, _, number, from, _, _) => show_hit(of, from, number, ahead: ahead)
         _ => {}
     }
 }

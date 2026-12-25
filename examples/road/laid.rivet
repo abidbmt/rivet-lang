@@ -2,11 +2,11 @@ use beyond.{hills_of}
 use fields.{Skin}
 use ground.{ground}
 use valley_kit.{ground_beyond, strips}
-use valley_kit.mesh.{Sheet, TILE, cut, on_grid, reach}
+use valley_kit.mesh.{Sheet, TILE, cut, join, on_grid, reach}
 use numbers.{METRE, WEST}
 use surface.{surface, under}
 use valley_kit.shade.{Shades, Size}
-use world.{BELOW, STRETCH, sheet_of}
+use world.{BELOW, JOINED, STRETCH, sheet_of}
 
 -- The ground's pieces, measured before Roblox does. One too large is refused, and is a hole in the valley.
 
@@ -46,13 +46,17 @@ test("Roblox takes every piece of the ground") {
     var x = WEST
 
     while x < -WEST {
-        let made = surface(ground, x, x + STRETCH)
-
         for skin in Skin.cases {
-            fits(sheet_of(made, skin))
+            let sheet = Sheet()
+
+            for i in 0..JOINED - 1 {
+                join(sheet, sheet_of(surface(ground, x + i * STRETCH, x + (i + 1) * STRETCH), skin))
+            }
+
+            fits(sheet)
         }
 
-        x += STRETCH
+        x += STRETCH * JOINED
     }
 }
 

@@ -206,7 +206,7 @@ taken = "2026-12-24"
 
 The credits a player reads write themselves from it, `use rivet.credits.{credits}`: a list of a `Credit` each, with its `name`, `maker`, `source` and `license`.
 
-`[limits]` in `rivet.toml` says what the game may cost a phone:
+`[limits]` in `rivet.toml` is for a game that has to run on phones: it says what the game may cost one. It is off until you set it, and these numbers are an example. A game that has more isn't a worse one, it may simply show more detail: what counts there is how long a frame takes on the machines it is made for ([smooth.md](smooth.md)).
 
 ```toml
 [limits]

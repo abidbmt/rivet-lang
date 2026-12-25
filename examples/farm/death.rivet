@@ -71,6 +71,11 @@ pub client fn lighten(dt: number) {
     dark = math.max(0, dark - dt / LIGHT_IN)
 }
 
+-- Whether hardly anything is to be seen.
+pub client fn is_dark() -> bool {
+    dark > 0.5
+}
+
 -- Under every word on the screen.
 client fn night() -> ScreenGui {
     ScreenGui(Name: "Night", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -1) {
