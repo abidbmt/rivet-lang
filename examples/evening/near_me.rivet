@@ -69,7 +69,7 @@ pub client fn look_near() {
 
     state = match mine.state {
         Wounded => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet with a red band, or back to the camp." }}"
-        Dying if now.alone => "You can't get up. {shot} {if mine.helped { "Somebody is on the way to you." } else { "" }}"
+        Dying if now.alone => "You can't get up. {shot} {if me.near.doing is .Carried { "They carry you to the truck." } else if mine.helped { "Somebody is on the way to you." } else { "" }}"
         Dying => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }
@@ -83,7 +83,7 @@ pub client fn look_near() {
             return
         }
         Up if me.near.body.climb == nil => {}
-        Down(_) => {
+        Down(_) | Carried(_) => {
             hint = if now.alone { "{hand_key()}  go on as another of the squad" } else { "" }
             return
         }

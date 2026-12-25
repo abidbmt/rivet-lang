@@ -208,7 +208,37 @@ RunService.PreRender:Connect(function()
 end)
 ```
 
-A time both sides read is a `Moment`, not `os.clock()`, which each side counts on its own. Only that player's client gets it; what every client sees is a [`synced var`](synced.md). A client can't change its copy, since the next send would undo it, and a field it reads holds what a save can: an Instance stays on the server.
+A time both sides read is a `Moment`, not `os.clock()`, which each side counts on its own. Only that player's client gets it; what every client sees is a [`synced var`](synced.md). A client can't change its copy, since the next send would undo it, and a field it reads holds what a save can, or a player. Any other Instance stays on the server, since a client may not have it; every client has every player.
+
+A party's members, who asked a player in, who is ready: each is a `Player`, and the screen reads it as one, with no names or user ids kept beside it.
+
+```rivet
+player struct Partying {
+    members: [Player] = []
+    asked_by: Player? = nil
+}
+
+@limit(per_second: 2)
+server remote fn ask(player: Player, who: Player) {
+    let theirs = Partying.of(who) ?? return
+    theirs.asked_by = player
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Party", Parent: gui) {
+        TextLabel(Text: if let by = Partying.mine.asked_by { "{by.DisplayName} asks you in" } else { "" })
+
+        for member in Partying.mine.members {
+            TextLabel(Text: member.DisplayName)
+        }
+    }
+}
+```
+
+A player goes as their user id and the client finds them again. One who has left by then drops out of a list, a set or a map, and a `Player?` is `nil`.
 
 A field that holds a `Moment` takes no other clock's time. In Luau both are numbers: the server's `os.clock()` reaches the client as a time its own clock never shows, and the bar says the boost is ready while the server still refuses it.
 
