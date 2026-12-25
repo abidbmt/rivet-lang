@@ -116,7 +116,8 @@ test("no part round a seat is drawn from its back") {
     for kind in Kind.cases {
         for place in kind.table().places {
             for part in round_him(kind, place, folder) {
-                expect(not part.DoubleSided)
+                -- But a wheel: nobody sits in a tyre.
+                expect(part.DoubleSided == (part.Name == "Wheel"))
             }
         }
     }

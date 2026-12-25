@@ -71,6 +71,12 @@ fn copy(from: MeshPart, paint: Color3, folder: Folder) -> MeshPart {
     let part = from.Clone()!
     part.Color = paint
     still(part, folder)
+
+    -- Through the holes of a wheel one looks at the far side of its tyre. Without that side the road shone through.
+    if from.Name == "Wheel" {
+        part.DoubleSided = true
+    }
+
     part
 }
 
