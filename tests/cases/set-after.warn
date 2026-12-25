@@ -1,0 +1,12 @@
+set-after.rivet:25:28: warning: this line sets `TextColor3` once, as the screen is made, so it won't follow `warm`
+  25 |         title.TextColor3 = warm
+     |                            ^^^^
+    help: give it as the Instance is made, `TextLabel(TextColor3: ...)`: that follows what it reads
+set-after.rivet:30:31: warning: this line sets `TextColor3` once, as the screen is made, so it won't follow `picking` and `warm`
+  30 |             text.TextColor3 = shade
+     |                               ^^^^^
+    help: give it to `line` as a value of its own, which sets it as it makes the Instance, `TextColor3: ...`: that follows what it is given
+set-after.rivet:33:21: warning: `row` sets `TextTransparency` from `chosen` once, on a line of its own, so it won't follow `picking`
+  33 |             row(it, i == picking)
+     |                     ^^^^^^^^^^^^
+    help: give `TextTransparency: ...` there as the Instance is made: that follows what the function is given
