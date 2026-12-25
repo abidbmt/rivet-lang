@@ -1,12 +1,231 @@
+use arena.{screen}
+use evening.{fill_bags, lend_hand}
+use numbers.{METRE}
+use soldier.{Hands, Soldier, fallen}
+use taught.{Led}
+use truck_seen.{truck_now, truck_stands}
+use twenty.{now}
+use valley.{Place, field}
 use view.{played}
 
--- Somebody who goes with the others: ahead at a run, after a look about.
+-- Somebody who opens the first evening for the first time and does what the screen says, for a film. It sees only what a
+-- player could: who is in the open, within 160 metres.
+
 client var time = 0.0
+client var looked: number = 0
+client var pressed = 0.0
+client var parts = 0.0
+client var part = now.part
+client var digs = false
+client var lain = 0.0
+client var goes = false
+client var off_it = false
+
+client fn turn_to(hands: Hands, from: Vector3, to: Vector3, dt: number, quick: number) {
+    let off = to - from
+    let yaw = math.atan2(-off.X, -off.Z)
+    let turn = (yaw - hands.legs.yaw + math.pi) % (2 * math.pi) - math.pi
+    hands.legs.yaw += math.clamp(turn, -quick * dt, quick * dt)
+    let pitch = math.atan2(off.Y, Vector3(off.X, 0, off.Z).Magnitude)
+    hands.legs.pitch += math.clamp(pitch - hands.legs.pitch, -quick * dt, quick * dt)
+}
+
+client fn seen_foe(me: Soldier, eye: Vector3) -> Soldier? {
+    screen.things().least(|man| {
+        let at = man.near.body.at + Vector3(0, 1.3 * METRE, 0)
+        let far = (at - eye).Magnitude
+
+        -- Nobody finds a man who stands still behind a wall far off, but one who runs is seen from farther.
+        let reach = if man.near.body.velocity.Magnitude > 2 * METRE { 90 } else { 60 }
+        if man.near.side == me.near.side or not (man.near.doing is .Up) or far > reach * METRE or not field.sees(eye, at) { nil } else { far }
+    })
+}
+
+-- Whether one of ours stands before the gun.
+client fn mate_before(me: Soldier, eye: Vector3, to: Vector3) -> bool {
+    let way = to - eye
+
+    screen.things().any(|man| {
+        let off = man.near.body.at + Vector3(0, 1.2 * METRE, 0) - eye
+        let along = off.Dot(way.Unit)
+
+        man.id != me.id and man.near.side == me.near.side and not fallen(man.near) and along > 0 and along < way.Magnitude
+            and (off - way.Unit * along).Magnitude < 1.4 * METRE
+    })
+}
+
+client fn plays(hands: Hands, dt: number) {
+    let me = screen.own() ?? return
+    let body = me.near.body
+    let at = body.at
+    let eye = at + Vector3(0, 1.6 * METRE, 0)
+    time += dt
+    pressed += dt
+    parts = if part == now.part { parts + dt } else { 0 }
+    part = now.part
+
+    -- Second 0 of the film.
+    if part == .Takes and not off_it {
+        off_it = true
+        print("THEY GET OFF")
+    }
+
+    hands.legs.walk = Vector2.zero
+    hands.legs.run = false
+    hands.legs.aim = false
+    hands.legs.crouch = false
+    hands.gun.trigger = false
+
+    if time < 7 {
+        -- Reads, and looks about.
+        hands.legs.yaw += math.sin(time * 1.1) * 0.35 * dt
+        return
+    }
+
+    -- On the ground he reads what stands there, and presses the key it names.
+    if me.near.doing is .Down or me.near.doing is .Carried {
+        lain += dt
+
+        if lain > 5 and pressed > 2 {
+            pressed = 0
+            lend_hand(0)
+        }
+
+        return
+    }
+
+    lain = 0
+
+    let tail = (truck_now() * CFrame(0, 0, 4 * METRE)).Position
+
+    if now.part == .Boards or now.part == .Rides {
+        if me.near.doing is .Riding {
+            turn_to(hands, eye, Place.Farm.at() + Vector3(0, 0, math.sin(time * 0.5) * 60 * METRE), dt, 0.8)
+            return
+        }
+
+        turn_to(hands, eye, tail + Vector3(0, 1.2 * METRE, 0), dt, 2)
+
+        if (tail - at).Magnitude > 3 * METRE {
+            hands.legs.walk = Vector2(0, 1)
+        } else if pressed > 2 and truck_stands() {
+            pressed = 0
+            lend_hand(0)
+        }
+
+        return
+    }
+
+    -- Whoever calls him he goes to first, at a run, as the line at the top says.
+    if Led.mine.beside != 0 {
+        if let mate = screen.at.thing(Led.mine.beside) {
+            let off = mate.near.body.at - at
+
+            if off.Magnitude > (if goes { 4 } else { 10 }) * METRE {
+                goes = true
+
+                -- A corner at his feet is passed: then on to the mate.
+                let first = Led.mine.round ?? mate.near.body.at
+                let next = if (first - at).Magnitude < 2.5 * METRE { mate.near.body.at } else { first }
+                turn_to(hands, eye, next + Vector3(0, 1.4 * METRE, 0), dt, 3)
+
+                -- Whoever stands before something low and gets no further climbs it.
+                if pressed > 2 and body.velocity.Magnitude < METRE / 2 {
+                    pressed = 0
+                    hands.legs.climb.press()
+                }
+
+                -- Nobody runs in a circle about a point beside him: he turns to it first.
+                let to = next - at
+                let faces = Vector3(-math.sin(hands.legs.yaw), 0, -math.cos(hands.legs.yaw)).Dot(to.Unit)
+                hands.legs.walk = Vector2(0, if faces > 0.7 { 1 } else { 0 })
+                hands.legs.run = to.Magnitude > 5 * METRE and faces > 0.9
+                return
+            }
+        }
+    }
+
+    goes = false
+
+    let foe = seen_foe(me, eye)
+    looked = if foe == nil { 0 } else { looked + dt }
+
+    if let foe = foe {
+        let far = (foe.near.body.at - at).Magnitude
+        turn_to(hands, eye, foe.near.body.at + Vector3(0, 1.1 * METRE, 0), dt, 2.5)
+        hands.legs.aim = true
+        let there = foe.near.body.at + Vector3(0, 1.1 * METRE, 0)
+        let blocked = mate_before(me, eye, there)
+
+        -- Low only where he still sees over the wall, and a step to the side when one of his own stands before the gun.
+        hands.legs.crouch = far > 40 * METRE and field.sees(at + Vector3(0, 1.1 * METRE, 0), there)
+
+        if blocked {
+            hands.legs.aim = false
+            hands.legs.walk = Vector2(1, 0.4)
+        }
+
+        let looks = CFrame.fromOrientation(hands.legs.pitch, hands.legs.yaw, 0).LookVector
+        let on_him = looks.Dot((there - eye).Unit) > 0.9995
+
+        -- He looks for some seconds before he fires, as somebody who isn't sure yet.
+        if pressed > 1.1 and on_him and not blocked and looked > 4 {
+            pressed = 0
+            hands.gun.fire.press()
+        }
+
+        if me.own().rifle.rounds < 2 {
+            hands.gun.reload.press()
+        }
+
+        return
+    }
+
+    -- In the quiet, a row of sandbags where he stands, once he is there.
+    let there = (Place.Farm.at() - at).Magnitude < Place.Farm.round()
+
+    if now.part == .Quiet and there and parts > 14 and parts < 30 {
+        turn_to(hands, eye, eye + Vector3.xAxis * 50, dt, 2)
+
+        if not digs and parts > 16 {
+            digs = true
+            fill_bags()
+        }
+
+        return
+    }
+
+    digs = false
+    let leader = screen.at.thing(Led.mine.by)
+
+    -- Beside the mate who minds him he looks where that one looks.
+    if let mate = screen.at.thing(Led.mine.beside) {
+        let yaw = mate.near.body.yaw
+        turn_to(hands, eye, eye + Vector3(-math.sin(yaw), 0, -math.cos(yaw)) * 50 * METRE, dt, 1.2)
+        return
+    }
+
+    if let leader = leader {
+        let off = leader.near.body.at - at
+
+        if off.Magnitude > 6 * METRE {
+            turn_to(hands, eye, leader.near.body.at + Vector3(0, 1.4 * METRE, 0), dt, 2.5)
+            hands.legs.walk = Vector2(0, 1)
+            hands.legs.run = off.Magnitude > 14 * METRE
+
+            if pressed > 2 and body.velocity.Magnitude < METRE / 2 {
+                pressed = 0
+                hands.legs.climb.press()
+            }
+
+            return
+        }
+    }
+
+    turn_to(hands, eye, Place.Farm.at() + Vector3(if now.part == .Takes { 0 } else { 60 * METRE }, 1.4 * METRE, math.sin(time * 0.4) * 20 * METRE), dt, 1.2)
+    hands.legs.crouch = true
+}
 
 client {
-    played = |hands, dt| {
-        time += dt
-        hands.legs.walk = Vector2(0, 1)
-        hands.legs.run = time % 12 < 8
-    }
+    played = plays
 }

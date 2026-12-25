@@ -16,8 +16,8 @@ behind the player: the player walks backwards into whatever is there and looks r
 It names what games got wrong three times and more (`watch/faults.py`): a camera that jumps, stone between it and the
 player, something right before the lens. `--no-film` says only that, in half the time.
 
-It draws the game's parts, the shapes of its own `.glb` files, beams, signs and every screen, under one sun with
-shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
+It draws the game's parts, the shapes of its own `.glb` files and those it makes itself, beams, signs and every
+screen, under one sun with shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
 hand. A model from Roblox (`.rbxm`) has no shape here: a skeleton is drawn as its bones, anything else as a box.
 
 Before a film on the owner's PC:
@@ -30,7 +30,7 @@ The folder is the game as the place was built from it. A request that lacks some
 stills are black or in a wall is refused. `--send` puts one into the PC's row once somebody has looked at its stills, and
 says what they show (`watch/job.py`).
 """
-import argparse, glob, json, os, re, shutil, subprocess, sys, time
+import argparse, atexit, glob, json, os, re, shutil, subprocess, sys, time
 
 from copied import copy_game
 
@@ -43,6 +43,7 @@ HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
 SOUNDS = "/mnt/project-files/rivet/overhaul/trials/*/sound"
 CACHE = os.path.expanduser(os.environ.get("WATCH_CACHE", "~/.cache/rivet-watch"))
+KEPT = os.path.join(CACHE, "jobs")
 FIRST_LINE = ("Not Roblox: its light, materials, effects, frame rate and feel are not here. Skeletons are drawn as bones, "
               "Roblox's own meshes as boxes. What stands where, what moves and what the screen says is the game's own.")
 
@@ -74,6 +75,39 @@ WALLS = """    await task.wait(5)
         await task.wait(5)
     }}
 """
+
+
+# What a shape is made of that the game makes itself: the stand-in keeps only its corners. Old, new, in `players.luau`.
+MADE = [
+    ("\t\tshape.counts[attr] = count\n\t\treturn id\n", """\t\tshape.counts[attr] = count
+		if attr == S.Enum.MeshAttribute.Face then
+			shape.faces = shape.faces or {}
+			shape.faces[id] = value
+		elseif attr == S.Enum.MeshAttribute.Color then
+			shape.tints = shape.tints or {}
+			shape.tints[id] = value
+		end
+		return id
+"""),
+    ("BatchSetFaceAttributes = nothing, ", """BatchSetFaceAttributes = function(i, faces, lists)
+			for n, face in faces do
+				tint_face(rec[i].shape, face, lists[n])
+			end
+		end,
+		"""),
+    ("SetFaceColors = nothing,", """SetFaceColors = function(i, face, list)
+			tint_face(rec[i].shape, face, list)
+		end,"""),
+    ("\tlocal MESH = {\n", """	local function tint_face(shape, face, list)
+		if shape.tints ~= nil and shape.tints[list[1]] ~= nil then
+			shape.face_tints = shape.face_tints or {}
+			shape.face_tints[face] = list
+		end
+	end
+	local MESH = {
+"""),
+    ("\t\t\t\tlocal part = make(\"MeshPart\", nil, true)\n", "\t\t\t\tlocal part = make(\"MeshPart\", nil, true)\n\t\t\t\trec[part].drawn_as = shape\n"),
+]
 
 
 # In front of all that is printed while a request is played: the record has each line in its moment, and the words of its
@@ -110,6 +144,8 @@ def luau(args):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
     shutil.copy(os.path.join(HERE, os.environ.get("WATCH_BY", "seen.luau")), "seen.luau")
     put("players.luau", "local sides_api = {}\n", "local sides_api = { all = sides }\n")
+    for old, new in MADE:
+        put("players.luau", old, new)
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
@@ -325,7 +361,7 @@ def check(job, game, play, out):
 
 def kept_place(place):
     """Where it is kept what the game was as the check built this place."""
-    return os.path.join(CACHE, "jobs", os.path.basename(place) + ".from")
+    return os.path.join(KEPT, os.path.basename(place) + ".from")
 
 
 def ask_the_pc(ask, game, play):
@@ -334,7 +370,7 @@ def ask_the_pc(ask, game, play):
     if job.wrong:
         sys.exit("Refused:\n" + "".join(f"  {one}\n" for one in job.wrong) + "\n`--job` alone shows how one is written.")
     out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), job.name + "-check.jpg")
-    kept = os.path.join(CACHE, "jobs", job.name + ".json")
+    kept = os.path.join(KEPT, job.name + ".json")
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if not os.path.exists(job.place):
@@ -523,6 +559,11 @@ def main():
         play = os.path.join(HERE, f"{name}-{ask.play}.rivet")
         if not os.path.exists(play):
             sys.exit(f"no {os.path.relpath(play, ROOT)}: write one, or name a file")
+    # Two may run at once, also of one game.
+    global CACHE
+    CACHE = os.path.join(CACHE, f"run-{os.getpid()}")
+    atexit.register(shutil.rmtree, CACHE, ignore_errors=True)
+    os.makedirs(CACHE)
     if ask.job:
         return ask_the_pc(ask, game, play)
     out = os.path.abspath(ask.out or os.path.join(game, "build"))

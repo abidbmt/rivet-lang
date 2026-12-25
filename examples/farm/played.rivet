@@ -1515,8 +1515,22 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     -- On to where her own screen saw her fall, which is after the server's: the word of it was on its way.
     expect(ends.time >= death.tick - 1 and ends.time < death.tick + RATE / 2 and ends.line > 0 and ends.why.len() > 1)
 
-    await task.wait(3)
+    -- The picture is dark as it goes over to their eyes.
+    var over = await what_shows(ana)
+
+    for _ in 1..150 {
+        if over.title != ends.title {
+            break
+        }
+
+        await task.wait(0.02)
+        over = await what_shows(ana)
+    }
+
+    expect(over.title != ends.title and over.dark > 0.5)
+    await task.wait(1)
     let theirs = await what_shows(ana)
+    expect(theirs.dark == 0)
     print("{theirs}, off by {off(theirs, death.shooter)}")
     expect(theirs.title == "As the one who shot you saw it, at half speed" and close(off(theirs, death.shooter)))
 

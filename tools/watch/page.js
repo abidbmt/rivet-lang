@@ -304,7 +304,32 @@ function draw(P, W, shapes) {
 
 const USUAL = {Block: 'box', Brick: 'box', Ball: 'ball', Sphere: 'ball', Head: 'ball', Cylinder: 'cylinder', Wedge: 'wedge', WedgePart: 'wedge', CornerWedge: 'corner', CornerWedgePart: 'corner'};
 
-function world(shapes) {
+// A shape the game made itself, as the record tells it: a triangle's three corners, and its colour, for which it gets a
+// spot on a picture of all its colours.
+function made_shape(said) {
+  const out = [], spots = new Map(), across = 32, picture = document.createElement('canvas'), h = picture.getContext('2d');
+  picture.width = picture.height = across * 4;
+  const spot_of = color => {
+    const css = `rgb(${color.map(v => Math.round(v * 255)).join()})`;
+    if (!spots.has(css) && spots.size < across * across) {
+      h.fillStyle = css;
+      h.fillRect(spots.size % across * 4, Math.floor(spots.size / across) * 4, 4, 4);
+      spots.set(css, spots.size);
+    }
+    const n = spots.get(css) ?? 0;
+    return [(n % across + .5) / across, (Math.floor(n / across) + .5) / across];
+  };
+  let plain = true;
+  for (const one of said.split(',')) {
+    const v = one.split(' ').map(Number), corners = [v.slice(0, 3), v.slice(3, 6), v.slice(6, 9)];
+    if (v.length > 9) plain = false;
+    const at = v.length > 9 ? spot_of(v.slice(9)) : [0, 0];
+    for (const c of corners) out.push(...c, ...cross(minus(corners[1], corners[0]), minus(corners[2], corners[0])), ...at);
+  }
+  return {corners: new Float32Array(out), image: plain ? null : picture};
+}
+
+function world(shapes, pictures) {
   const parts = new Map(), W = {camera: null, clock: 14, screen: '', signs: [], lines: [], limbs: [], now: 0, stopped: '', wrong: []};
   const nine = (q, t) => { q.p = [t[0], t[1], t[2]]; q.r = [t[3], t[4], t[5]]; q.u = [t[6], t[7], t[8]]; };
   // A bar from one point to another.
@@ -322,7 +347,14 @@ function world(shapes) {
         const q = {s: f[3].split(' ').map(v => Math.max(+v, .001)), c: f[4].split(' ').map(Number), clear: +f[5], neon: f[8] === 'Neon' || f[8] === 'ForceField', name: f[9]};
         nine(q, f[2].split(' ').map(Number));
         q.shape = f[7] && shapes[f[7]] ? f[7] : USUAL[f[6]] || 'box';
+        // On Roblox a material lies under these colours, and is about so dark.
+        if (shapes[q.shape].image) q.c = [.5, .5, .5];
         parts.set(f[1], q);
+        break;
+      }
+      case 'M': {
+        const s = shapes[f[1]] = made_shape(f[2]);
+        if (s.image) pictures[s.picture = f[1]] = s.image;
         break;
       }
       case '@': nine(parts.get(f[1]), f[2].split(' ').map(Number)); break;
@@ -364,7 +396,7 @@ async function film(models, from, to, only, zero = 0) {
   const P = painter();
   P.pictures = {};
   for (const [name, picture] of Object.entries(pictures)) P.pictures[name] = await picture;
-  const W = world(shapes), text = await (await fetch('/record')).text();
+  const W = world(shapes, P.pictures), text = await (await fetch('/record')).text();
   const whole = document.createElement('canvas'), small = document.createElement('canvas');
   whole.width = WIDE; whole.height = HIGH; small.width = 64; small.height = 36;
   const h = whole.getContext('2d'), s = small.getContext('2d', {willReadFrequently: true}), out = [];
