@@ -1,6 +1,16 @@
 # Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
 
 [[asset]]
+file = "art/fire/flames.png"
+hash = "0a8e65bf1dfb7b23f227533d3f69df6ede146ad2a0d63a047424665187819574"
+id = 77467277370231
+
+[[asset]]
+file = "art/fire/smoke.png"
+hash = "ae24f134941ab43310966f8fa67cd8794ff1b57d30fc698eeebfee21ae3cc9d6"
+id = 121835415089505
+
+[[asset]]
 file = "art/sight/glass.png"
 hash = "af3ecbc936d72c32ed37964965e34bbb722e5f990e49ae48e956dd2bea61ac14"
 id = 85344533943686
