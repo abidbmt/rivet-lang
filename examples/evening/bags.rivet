@@ -2,10 +2,11 @@ use rivet.walk.{ahead_of}
 use rivet.worlds.{World, things}
 use arena.{arena}
 use field.{Field, LONG, WIDE}
+use kit.{copied}
 use numbers.{METRE, numbers}
 use people.{Evening, Squad, Trooper}
+use pieces.{Stood}
 use valley.{field, from_road, road}
-use valley_kit.shapes.{copies}
 use ways.{Ways, clear, ways}
 use wheels.{stands_fast}
 
@@ -113,9 +114,29 @@ rows.added() until evening_long |row| {
 
 ground.hold(Vector3(-LONG, 0, -WIDE), Vector3(LONG, 0, WIDE)) until evening_long
 
--- The kit's row of sacks, in metres. Laid by hand it is shorter, and a little wider than what stops a bullet.
-client let SACKS = Vector3(3.33, 0.95, 0.87)
-client let LOOSE = Vector3(0.25, 0.05, 0.15)
+-- The farm's sacks lie on a pallet, crosswise. In metres: how large that heap is, and how high it begins.
+client let HEAP = Vector3(1.32, 0.73, 1.32)
+client let ON_PALLET = 0.127
+
+-- A row is a little larger than what stops a bullet, and two heaps long.
+client let LOOSE = Vector3(0.25, 0.04, 0.14)
+
+client fn sacks(foot: Vector3, yaw: number, row: Vector3) -> [MeshPart] {
+    let whole = row + LOOSE
+    let size = Vector3(whole.X / 2 + 0.03, whole.Y, whole.Z) / HEAP
+    let made: [MeshPart] = []
+
+    for turn in [0, math.pi] {
+        let at = CFrame.Angles(0, yaw + turn, 0) + foot / METRE
+        let heap = copied(Stood(name: "Sacks", at: at * CFrame(whole.X / 4, -ON_PALLET * size.Y, 0), size: size))
+
+        if let heap = heap {
+            made.push(heap)
+        }
+    }
+
+    made
+}
 
 client {
     on Sandbags.added |part| {
@@ -123,14 +144,14 @@ client {
         let foot = part.Position - Vector3(0, part.Size.Y / 2, 0)
         wall(field, foot, yaw)
 
-        let sacks = copies("Sandbags", CFrame.Angles(0, yaw, 0) + foot / METRE, (part.Size / METRE + LOOSE) / SACKS)
+        let made = sacks(foot, yaw, part.Size / METRE)
 
-        for sack in sacks {
-            sack.Parent = part
+        for heap in made {
+            heap.Parent = part
         }
 
         -- What the server made only shows itself where there are no sacks.
-        part.Transparency = if sacks.len() > 0 { 1 } else { 0 }
+        part.Transparency = if made.len() > 0 { 1 } else { 0 }
     }
 }
 
