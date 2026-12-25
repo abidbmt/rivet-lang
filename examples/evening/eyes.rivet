@@ -1,3 +1,4 @@
+use arena.{arena}
 use field.{Field, SEEN}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Trooper, View}
@@ -7,8 +8,11 @@ use weather.{daylight}
 -- only know of from their mates, and whom they mind.
 
 let EYE = 1.6 * METRE
-let CHEST = 1.15
-let HEAD = 1.58
+
+-- Metres above the feet of somebody's chest and head: upright, on the knee and lying.
+let CHEST = [1.15, 0.65, 0.25]
+let HEAD = [1.58, 0.95, 0.4]
+
 let LOOKS = 3       -- so many may be looked for in one look
 let SHOUTS = 50 * METRE
 
@@ -17,9 +21,17 @@ struct Seen {
     far: number
 }
 
+-- How low they are: 1 upright, 2 on the knee, 3 lying.
+fn stoops(man: Trooper) -> int {
+    let body = arena.at.thing(man.id)?.near.body ?? return 1
+    if body.prone > 0.5 { 3 } else if body.crouch > 0.5 { 2 } else { 1 }
+}
+
 -- What of somebody can be seen from a place, as metres above their feet, or `nil`.
 pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
-    for up in [CHEST, HEAD] {
+    let low = stoops(to)
+
+    for up in [CHEST[low], HEAD[low]] {
         let there = to.at + Vector3(0, up * METRE, 0)
 
         if field.sees(from, there) {
@@ -30,16 +42,18 @@ pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
     nil
 }
 
--- The same as long as neither has moved: the walls don't.
+-- The same as long as neither has moved or got up: the walls don't.
 fn view_of(field: Field, man: Trooper, eye: Vector3, other: Trooper) -> number? {
+    let low = stoops(other)
+
     if let view = man.views[other.id] {
-        if view.from == eye and view.to == other.at {
+        if view.from == eye and view.to == other.at and view.low == low {
             return view.up
         }
     }
 
     let up = seen_from(field, eye, other)
-    man.views[other.id] = View(from: eye, to: other.at, up: up)
+    man.views[other.id] = View(from: eye, to: other.at, low: low, up: up)
     up
 }
 
@@ -121,6 +135,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
     near.sort(|a, b| a.far < b.far)
     var looked = 0
 
+    -- The first they see is whom they mind. The others they only tell their squad of.
     for seen in near {
         let other = seen.man
         let far = (other.at - man.at).Magnitude / METRE
@@ -134,28 +149,28 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         looked += 1
 
         if let up = view_of(field, man, eye, other) {
-            if other.id != was or clock - man.foe_last > 4 {
-                man.foe_since = clock
-                aimed[other.id] += 1
-            }
-
-            man.foe = other.id
-            man.foe_at = other.at
-            man.foe_up = up
-            man.foe_seen = true
-            man.foe_last = clock
-            man.saw = clock
-
             if squad != nil {
                 let known = squad.known[other.id]
                 squad.known[other.id] = Known(id: other.id, at: other.at, first: known?.first ?? other.at, up: up, seen: clock, fired: other.fired, called: known?.called ?? false)
             }
 
-            if other.id != was {
-                shout(evening, man)
-            }
+            if not man.foe_seen {
+                if other.id != was or clock - man.foe_last > 4 {
+                    man.foe_since = clock
+                    aimed[other.id] += 1
+                }
 
-            return
+                man.foe = other.id
+                man.foe_at = other.at
+                man.foe_up = up
+                man.foe_seen = true
+                man.foe_last = clock
+                man.saw = clock
+
+                if other.id != was {
+                    shout(evening, man)
+                }
+            }
         }
 
         if looked >= LOOKS {
@@ -163,7 +178,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         }
     }
 
-    if man.foe != 0 and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.on_foot() ?? false)) {
+    if man.foe != 0 and not man.foe_seen and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.on_foot() ?? false)) {
         man.foe = 0
     }
 }

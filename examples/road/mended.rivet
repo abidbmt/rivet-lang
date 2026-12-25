@@ -192,6 +192,44 @@ test("a wreck stops a player's shells, and after the second the driver takes the
     expect(car.motion.at.X > before + 8)
 }
 
+test("a gun doesn't follow a car that went behind the ground, and waits where it was last seen") {
+    peace = true
+    let theirs = holder(.Heron, -300, -290)
+    let ours = station(.Heron, -180, side: .West, way: -1, once: true)
+
+    -- How far the gun is off the car, in degrees.
+    let off = || {
+        let way = car_now(ours).motion.at.Position - car_now(theirs).motion.at.Position
+        let body = man_in(theirs, car_now(theirs).model.table().place_for(.Gunner)!)!.body
+        math.abs(math.deg((math.atan2(-way.X, -way.Z) - body.yaw + math.pi) % (2 * math.pi) - math.pi))
+    }
+
+    -- Two seconds on it, or it only swings past.
+    var holds = 0
+
+    for _ in 1..400 {
+        holds = if off() < 2 { holds + 1 } else { 0 }
+
+        if holds == 20 {
+            break
+        }
+
+        await task.wait(0.1)
+    }
+
+    let before = off()
+    let at = car_now(ours).motion.at
+
+    -- Into the ground and aside.
+    for step in 1..4 * RATE {
+        car_now(ours).motion.at = at + Vector3(0, -12, math.min(step / RATE * 30, 60))
+        await task.wait(1 / RATE)
+    }
+
+    print("{before} degrees off while he saw it, {off()} after it went")
+    expect(holds == 20 and off() > 20)
+}
+
 test("a new car stands loaded, far from whoever took the last one") {
     peace = true
     let ana = await join("Ana")

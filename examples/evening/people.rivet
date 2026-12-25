@@ -187,6 +187,7 @@ pub enum Nature {
 pub struct View {
     from: Vector3
     to: Vector3
+    low: int
     up: number?
 }
 
