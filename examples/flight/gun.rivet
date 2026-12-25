@@ -81,7 +81,7 @@ pub fn leaves(body: Body, tick: int) -> Shot? {
     let turn = tick * 2.4
     let off = SPREAD * math.sqrt(tick * 0.618 % 1) / 2
     let way = (right * (math.cos(turn) * off) + up * (math.sin(turn) * off) - back).Unit
-    let from = body.at - back * studs(3.5) - right * studs(0.9) + up * studs(0.4)
+    let from = body.at - back * studs(4.48) - right * studs(0.905) + up * studs(0.35)
     Shot(at: from, speed: way * LEAVES + body.speed, hold: holds(body), tick: tick)
 }
 
