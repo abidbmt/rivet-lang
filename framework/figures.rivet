@@ -1,14 +1,7 @@
 -- How much of a frame each soldier gets: whoever is near is worked out by themselves, whoever is far away takes a step
--- that many share. `rivet.others` does it. A game asks it what the camera sees. How to use it: docs/guides/soldier.md.
---
---     use rivet.figures.{eye_now}
---
---     client {
---         let eye = eye_now()
---         print("a metre over there is {eye.size(Vector3(0, 0, -100))} pixels")
---     }
+-- that many share. `rivet.others` does it, and docs/guides/soldier.md says how to use that. A game doesn't read it itself.
 
-use rivet.metre.{METRE}
+use rivet.eye.{Eye}
 use rivet.figure.{Drawn, draw_body}
 use rivet.person.{Glance, Stance, flat_speed}
 use rivet.gaits.{Going, Stride, make_steps, on_from, pace_of, step_of}
@@ -85,44 +78,6 @@ pub struct Body {
 client var shared: number = SHARED
 client var spent = 0.0
 client let luck = Random.new()
-
--- What the camera sees in this frame.
-pub struct Eye {
-    from: Vector3
-    ahead: Vector3
-
-    -- Pixels for a metre that is a metre away.
-    pixels: number
-
-    -- How far a corner of the screen is off its middle, as a cosine.
-    corner: number
-
-    -- Pixels for each metre of what stands there.
-    fn size(self, at: Vector3) -> number {
-        self.pixels / math.max((at - self.from).Magnitude / METRE, 1)
-    }
-
-    -- Whether a place may be on the screen, or so near that its shadow is.
-    fn sees(self, at: Vector3) -> bool {
-        let to = at - self.from
-        let far = to.Magnitude
-        far < 12 * METRE or to.Dot(self.ahead) > far * self.corner - 2 * METRE
-    }
-}
-
-pub client fn eye_now() -> Eye {
-    let camera = workspace.CurrentCamera ?? return Eye(from: Vector3.zero, ahead: Vector3.zAxis, pixels: 1000, corner: -1)
-    let size = camera.ViewportSize
-    let up = math.tan(math.rad(camera.FieldOfView) / 2)
-    let corner = math.sqrt(1 + (size.X / size.Y) ^ 2) * up
-
-    Eye(
-        from: camera.CFrame.Position,
-        ahead: camera.CFrame.LookVector,
-        pixels: size.Y / (2 * up),
-        corner: 1 / math.sqrt(1 + corner * corner),
-    )
-}
 
 -- Which of the four meshes to show, from the largest.
 pub fn size_of(pixels: number) -> int {

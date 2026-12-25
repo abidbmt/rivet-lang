@@ -1,0 +1,46 @@
+use numbers.{METRE}
+
+-- The parts that move in this frame, and where to. Roblox takes them all in one call, which costs it much less than each
+-- by itself.
+
+client let parts: [Instance] = []
+client let places: [CFrame] = []
+
+-- Pixels that nobody sees something go: on the screen, and beside it, where only its shadow could show.
+let UNSEEN = 0.1
+let BESIDE = 4
+
+pub client fn move(part: BasePart, to: CFrame) {
+    parts.push(part)
+    places.push(to)
+}
+
+-- Once a frame, after everything is drawn.
+pub client fn move_all() {
+    if parts.len() > 0 {
+        workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
+        parts.clear()
+        places.clear()
+    }
+}
+
+-- Whether somebody could tell that a thing stands at one place and not at the other. Its ends are `reach` metres from its
+-- middle, and a metre there is so many pixels.
+pub fn tells(from: CFrame, to: CFrame, reach: number, pixels: number, on_screen: bool) -> bool {
+    let turned = (to.LookVector - from.LookVector).Magnitude + (to.UpVector - from.UpVector).Magnitude
+    ((to.Position - from.Position).Magnitude / METRE + turned * reach) * pixels > (if on_screen { UNSEEN } else { BESIDE })
+}
+
+test("what nobody can tell stays where it is") {
+    let here = CFrame(0, 0, 0)
+    let near = CFrame(0.01 * METRE, 0, 0)
+    expect(not tells(here, here, 4, 1000, true))
+
+    -- A centimetre beside the player is ten pixels, and half a kilometre off it is nothing.
+    expect(tells(here, near, 4, 1000, true))
+    expect(not tells(here, near, 4, 1.5, true))
+
+    -- A truck that turns moves its ends, though its middle stays.
+    expect(tells(here, CFrame.Angles(0, 0.01, 0), 4, 20, true))
+    expect(not tells(here, CFrame.Angles(0, 0.01, 0), 4, 20, false))
+}

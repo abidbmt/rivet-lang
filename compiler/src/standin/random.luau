@@ -343,8 +343,21 @@ return function(S, args, load_script)
 	local CALM = 120 -- frames from one look to the next
 	local mirrors, synced = {}, {}
 	local mines = setmetatable({}, { __mode = "k" })
-	function S.mirrored(saved)
+	local held = setmetatable({}, { __mode = "k" }) -- each save that a player here has had
+	function S.mirrored(saved, record)
 		mirrors[saved.remote.Name] = saved
+		if record == nil or saved.sessions == nil then
+			return
+		end
+		for _, theirs in saved.saves do
+			if theirs == record then
+				held[record] = true
+				return
+			end
+		end
+		if held[record] then
+			fault("save", `{saved.remote.Name}: the game changed the save of a player who had left, after it was written for the last time, so this change is lost\n{debug.traceback()}`)
+		end
 	end
 	function S.synced(s)
 		table.insert(synced, s)

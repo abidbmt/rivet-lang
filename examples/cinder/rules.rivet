@@ -10,22 +10,23 @@ pub let CHEERS = 6          -- seconds the winner's name stays up
 pub let SURVIVED = 5        -- coins for each player still standing when a cinder flares
 pub let WON = 30            -- coins for the last one standing
 
--- A player the cinder could go to: their name, and how far from the holder.
+-- A player the cinder could go to: their user id, since two may show the same name, and how far from the holder.
 pub struct Near {
+    id: int
     name: string
     studs: number
 }
 
 -- Where a pass goes.
 pub enum Pass {
-    To(name: string)
+    To(id: int, name: string)
     Nobody
     TooFar(name: string, studs: int)
     OnlyBack(name: string)
 
     fn text(self) -> string {
         match self {
-            To(name) => "To {name}"
+            To(_, name) => "To {name}"
             Nobody => "Nobody else is in the ring"
             TooFar(name, studs) => "Nobody within {REACH} studs: {name} is {studs} away"
             OnlyBack(name) => "Only {name} is in reach, and {name} just handed it to you"
@@ -34,12 +35,12 @@ pub enum Pass {
 }
 
 -- The nearest player in reach takes it, but never the one who just handed it over.
-pub fn pass_to(near: [Near], gave: string?) -> Pass {
+pub fn pass_to(near: [Near], gave: int?) -> Pass {
     var best: Near? = nil
     var back: Near? = nil
 
     for n in near {
-        if n.name == gave {
+        if n.id == gave {
             back = n
             continue
         }
@@ -51,7 +52,7 @@ pub fn pass_to(near: [Near], gave: string?) -> Pass {
 
     if let b = best {
         if b.studs <= REACH {
-            return .To(name: b.name)
+            return .To(id: b.id, name: b.name)
         }
     }
 
@@ -104,21 +105,21 @@ pub fn names_of(names: [string]) -> string {
 }
 
 test("a pass goes to the nearest player in reach") {
-    let near = [Near(name: "Bo", studs: 9), Near(name: "Cy", studs: 4.5), Near(name: "Di", studs: 30)]
+    let near = [Near(id: 2, name: "Bo", studs: 9), Near(id: 3, name: "Cy", studs: 4.5), Near(id: 4, name: "Di", studs: 30)]
     expect(pass_to(near, nil).text() == "To Cy")
-    expect(pass_to([Near(name: "Bo", studs: 12)], nil).text() == "To Bo")
+    expect(pass_to([Near(id: 2, name: "Bo", studs: 12)], nil).text() == "To Bo")
 }
 
 test("a pass never goes straight back") {
-    let near = [Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 7)]
-    expect(pass_to(near, "Ana").text() == "To Cy")
-    expect(pass_to([Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 40)], "Ana").text() == "Only Ana is in reach, and Ana just handed it to you")
-    expect(pass_to([Near(name: "Ana", studs: 2)], "Ana").text() == "Only Ana is in reach, and Ana just handed it to you")
+    let near = [Near(id: 1, name: "Ana", studs: 2), Near(id: 3, name: "Cy", studs: 7)]
+    expect(pass_to(near, 1).text() == "To Cy")
+    expect(pass_to([Near(id: 1, name: "Ana", studs: 2), Near(id: 3, name: "Cy", studs: 40)], 1).text() == "Only Ana is in reach, and Ana just handed it to you")
+    expect(pass_to([Near(id: 1, name: "Ana", studs: 2)], 1).text() == "Only Ana is in reach, and Ana just handed it to you")
 }
 
 test("a pass with nobody in reach says who is nearest") {
-    expect(pass_to([Near(name: "Bo", studs: 19.6), Near(name: "Cy", studs: 25)], nil).text() == "Nobody within 12 studs: Bo is 20 away")
-    expect(pass_to([Near(name: "Ana", studs: 30)], "Ana").text() == "Nobody within 12 studs: Ana is 30 away")
+    expect(pass_to([Near(id: 2, name: "Bo", studs: 19.6), Near(id: 3, name: "Cy", studs: 25)], nil).text() == "Nobody within 12 studs: Bo is 20 away")
+    expect(pass_to([Near(id: 1, name: "Ana", studs: 30)], 1).text() == "Nobody within 12 studs: Ana is 30 away")
     expect(pass_to([], nil).text() == "Nobody else is in the ring")
 }
 

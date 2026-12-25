@@ -20,6 +20,10 @@ let MOST = 26           -- puffs a second
 struct Trail {
     at: Attachment
     puffs: ParticleEmitter
+
+    -- What its puffs were last set to.
+    raises: number = 0
+    wind: Vector3 = Vector3.zero
 }
 
 client let trails: [int: Trail] = [:]
@@ -83,19 +87,37 @@ client fn raised(found: Aboard) -> number {
 }
 
 pub client fn draw_dust() {
-    holder.Parent = workspace
+    if holder.Parent == nil {
+        holder.Parent = workspace
+    }
+
+    let wind = workspace.GlobalWind * 0.4
     let seen: [int: bool] = [:]
 
     for mover in screen.things() {
         let found = aboard(mover) ?? continue
         let number = found.car.number
-        let trail = trails[number] ?? trail()
-        trails[number] = trail
         seen[number] = true
-        let chassis = found.vehicle.chassis
-        trail.at.WorldPosition = found.world(CFrame(0, 0.3 - chassis.middle.Y, chassis.hull.Z / 2)).Position
-        trail.puffs.Rate = MOST * raised(found)
-        trail.puffs.Acceleration = workspace.GlobalWind * 0.4
+
+        -- What stands raises none, and its trail stays where it is.
+        let raises = MOST * raised(found)
+        let trail = trails[number] ?? if raises > 0 { trail() } else { continue }
+        trails[number] = trail
+
+        if raises != trail.raises {
+            trail.raises = raises
+            trail.puffs.Rate = raises
+        }
+
+        if raises > 0 {
+            let chassis = found.vehicle.chassis
+            trail.at.WorldPosition = found.world(CFrame(0, 0.3 - chassis.middle.Y, chassis.hull.Z / 2)).Position
+        }
+
+        if wind != trail.wind {
+            trail.wind = wind
+            trail.puffs.Acceleration = wind
+        }
     }
 
     for (number, gone) in trails {

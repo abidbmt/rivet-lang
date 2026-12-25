@@ -1,0 +1,84 @@
+use rivet.eye.{eye_now}
+use aboard.{aboard}
+use arena.{arena, screen}
+use drawn.{cars, men}
+use ground.{ground}
+use numbers.{METRE, studs}
+use programs.{send, supplies}
+use rivet.car.{stand_on}
+use seats.{numbered}
+use things.{man_of}
+
+-- Many trucks at once. Far ones are worked out less often, and nobody may be able to tell.
+
+test fn convoy(from: number, trucks: int) {
+    for i in 1..trucks {
+        let number = supplies(from + 25 + i * 13)
+        send(number, from + 500 + i * 13, from + i * 13)
+    }
+}
+
+-- How many trucks and men are drawn, and how many pixels a part of a truck was off where it should have been, at most.
+client var most = 0.0
+client var looks = 0
+
+client fn look() {
+    let eye = eye_now()
+
+    for mover in screen.things() {
+        let found = aboard(mover) ?? continue
+        let shown = cars[found.car.number] ?? continue
+
+        if not eye.sees(found.at.Position) {
+            continue
+        }
+
+        let pixels = eye.size(found.at.Position)
+        let motion = found.car.motion
+        motion.at = found.at.Rotation + found.at.Position / METRE
+        stand_on(motion, found.vehicle.chassis, ground)
+        let hull = found.world(CFrame(-found.vehicle.chassis.middle)) * shown.skin.worn[1].off
+        most = math.max(most, (shown.skin.worn[1].part.Position - hull.Position).Magnitude / METRE * pixels)
+
+        for round in shown.skin.rounds {
+            let wheel = motion.wheel(found.vehicle.chassis, round.wheel) ?? continue
+            let hub = studs(motion.at * wheel) * round.side
+            most = math.max(most, (round.part.Position - (hub * round.off).Position).Magnitude / METRE * pixels)
+        }
+
+        looks += 1
+    }
+}
+
+client var watched = false
+
+client remote fn watch_convoy() {
+    watched = true
+}
+
+client {
+    on RunService.PreRender {
+        if watched {
+            look()
+        }
+    }
+}
+
+client remote fn convoy_drawn() -> (int, int, number, int) {
+    (cars.len(), men.len(), most, looks)
+}
+
+test("ten trucks that drive far off are where they should be, to the pixel") {
+    let ana = await join("Ana")
+    await task.wait(4)
+    let seat = man_of(arena.of(ana)[1].near)!.seat!
+    let (_, car) = numbered(seat.car)!
+    convoy(car.motion.at.X, 10)
+    await task.wait(3)
+    watch_convoy(ana)
+    await task.wait(5)
+    let (trucks, men, most, looks) = await convoy_drawn(ana)
+    print("{trucks} vehicles and {men} men drawn, at most {most} pixels off in {looks} looks")
+    expect(trucks > 10 and men > 30 and looks > 500)
+    expect(most < 1)
+}

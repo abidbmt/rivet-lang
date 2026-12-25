@@ -1,0 +1,27 @@
+-- What somebody earned is given to them after they left, and is lost, for `compiler/tests/random_play.rs`.
+
+saved struct Purse {
+    coins: int = 0
+}
+
+client {
+    print("coins at the start: {Purse.mine.coins}")
+}
+
+@limit(per_second: 5)
+server remote fn work(player: Player) {
+    let purse = Purse.of(player) ?? return
+    await task.wait(8)
+    purse.coins += 1
+}
+
+client {
+    work()
+}
+
+test("work is paid") {
+    let ana = await join("Ana")
+    work(ana)
+    await task.wait(9)
+    expect(Purse.of(ana)!.coins > 0)
+}

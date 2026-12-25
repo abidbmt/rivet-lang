@@ -20,8 +20,18 @@ pub struct Lot {
     curio: Curio = .Teacup
     stage: Stage = .Waiting
     bid: int = 0
-    leader: string? = nil
+    leader: Bidder? = nil
     seconds: int = 0
+
+    fn led_by(self, id: int) -> bool {
+        self.leader?.id == id
+    }
+}
+
+-- Who bids. Two collectors may show the same name, or Old Marrow's, so they are told apart by their ids. His is 0.
+pub struct Bidder {
+    id: int = 0
+    name: string = MARROW
 }
 
 -- A lot that went under the hammer; `to` is nil when nobody bought it.
@@ -34,6 +44,7 @@ pub struct Sale {
 
 -- One collector on the board.
 pub struct Row {
+    id: int
     name: string
     worth: int
     count: int
@@ -54,15 +65,15 @@ pub synced var board: [Row] = []
 var leading: Player? = nil     -- who pays at the hammer; nil while Old Marrow leads
 var marrow_limit = 0           -- the most Old Marrow will pay for this lot, never shown
 
--- A bid at this price, by this name: the clock goes back to the last call if it was nearly out.
-fn place(name: string, price: int) {
-    if let who = leading {
-        heard(who, .Outbid)
+-- A bid at this price: the clock goes back to the last call if it was nearly out.
+fn place(who: Bidder, price: int) {
+    if let before = leading {
+        heard(before, .Outbid)
     }
 
     bid_rang.all()
     lot.bid = price
-    lot.leader = name
+    lot.leader = who
 
     if lot.seconds < LAST_CALL {
         lot.seconds = LAST_CALL
@@ -70,12 +81,12 @@ fn place(name: string, price: int) {
 }
 
 -- A collector's bid: the next price for this raise, if they can pay it and aren't ahead already.
-pub fn take_bid(name: string, coins: int, raise: int) -> Result[int, string] {
+pub fn take_bid(who: Bidder, coins: int, raise: int) -> Result[int, string] {
     if lot.stage is not .Open {
         return Err("Wait for the next lot")
     }
 
-    if lot.leader == name {
+    if lot.led_by(who.id) {
         return Err("You lead already, at {lot.bid}")
     }
 
@@ -85,7 +96,7 @@ pub fn take_bid(name: string, coins: int, raise: int) -> Result[int, string] {
         return Err("That bid is {price}, and you have {coins} coins")
     }
 
-    place(name, price)
+    place(who, price)
     Ok(price)
 }
 
@@ -97,9 +108,9 @@ pub server remote fn bid(player: Player, raise: int) {
 
     let collector = Collector.of(player) ?? return
 
-    let over_marrow = lot.leader == MARROW
+    let over_marrow = lot.led_by(0)
 
-    match take_bid(player.DisplayName, collector.coins, raise) {
+    match take_bid(Bidder(id: player.UserId, name: player.DisplayName), collector.coins, raise) {
         Ok(_) => {
             leading = player
 
@@ -117,8 +128,8 @@ fn tick() {
         return
     }
 
-    if marrow_bids(lot.bid, lot.leader == MARROW, marrow_limit, lot.curio, lot.seconds, math.random(1, 100)) {
-        place(MARROW, next_bid(lot.bid, lot.curio, 10))
+    if marrow_bids(lot.bid, lot.led_by(0), marrow_limit, lot.curio, lot.seconds, math.random(1, 100)) {
+        place(Bidder(), next_bid(lot.bid, lot.curio, 10))
         leading = nil
     }
 
@@ -151,6 +162,7 @@ fn refresh_board(gone: Player?) {
         }
 
         rows.push(Row(
+            id: player.UserId,
             name: player.DisplayName,
             worth: collection_worth(collector.owned),
             count: count,
@@ -176,7 +188,7 @@ pub fn hammer() {
 
     var to: string? = nil
 
-    if lot.leader == MARROW {
+    if lot.led_by(0) {
         to = MARROW
     } else if let who = leading {
         if pay(who, lot.curio, lot.bid) {
@@ -284,45 +296,48 @@ pub fn run_auction(hall: Folder, gavel: Part) {
     }
 }
 
+let ANA = Bidder(id: 1, name: "Ana")
+let BO = Bidder(id: 2, name: "Bo")
+
 test("a bid takes the next price, and one in the last seconds holds the hammer back") {
     lot = Lot(number: 1, curio: .Globe, stage: .Open, seconds: 15)
-    expect((take_bid("Ana", 500, 10) ?? 0) == 60)
-    expect((take_bid("Bo", 500, 50) ?? 0) == 110)
-    expect(lot.leader == "Bo")
+    expect((take_bid(ANA, 500, 10) ?? 0) == 60)
+    expect((take_bid(BO, 500, 50) ?? 0) == 110)
+    expect(lot.led_by(BO.id))
     lot.seconds = 2
-    expect((take_bid("Ana", 500, 100) ?? 0) == 210)
+    expect((take_bid(ANA, 500, 100) ?? 0) == 210)
     expect(lot.seconds == LAST_CALL)
 }
 
 test("nobody outbids themselves, or bids more than they have") {
     lot = Lot(number: 2, curio: .Crown, stage: .Open, seconds: 15)
-    expect((take_bid("Ana", 1000, 10) ?? 0) == 170)
-    expect(take_bid("Ana", 1000, 10) == Err("You lead already, at 170"))
-    expect(take_bid("Bo", 150, 10) == Err("That bid is 180, and you have 150 coins"))
+    expect((take_bid(ANA, 1000, 10) ?? 0) == 170)
+    expect(take_bid(ANA, 1000, 10) == Err("You lead already, at 170"))
+    expect(take_bid(BO, 150, 10) == Err("That bid is 180, and you have 150 coins"))
     lot.stage = .Unsold
-    expect(take_bid("Bo", 1000, 10) == Err("Wait for the next lot"))
+    expect(take_bid(BO, 1000, 10) == Err("Wait for the next lot"))
 }
 
 test("Old Marrow bids against a collector until the lot passes his limit") {
     lot = Lot(number: 3, curio: .Globe, stage: .Open, seconds: 15)
     marrow_limit = 120
-    let _ = take_bid("Ana", 500, 10)
+    let _ = take_bid(ANA, 500, 10)
 
     for _ in 1..14 {
         tick()
 
-        if lot.leader == MARROW {
-            let _ = take_bid("Ana", 500, 10)
+        if lot.led_by(0) {
+            let _ = take_bid(ANA, 500, 10)
         }
     }
 
-    expect(lot.leader == "Ana")
+    expect(lot.led_by(ANA.id))
     expect(lot.bid <= 130)
     expect(lot.seconds >= 1)
 }
 
 test("the board puts the most valuable collection first") {
-    let rows = ranked([Row(name: "Ana", worth: 40, count: 1), Row(name: "Bo", worth: 900, count: 3), Row(name: "Cy", worth: 260, count: 1)])
+    let rows = ranked([Row(id: 1, name: "Ana", worth: 40, count: 1), Row(id: 2, name: "Bo", worth: 900, count: 3), Row(id: 3, name: "Cy", worth: 260, count: 1)])
     expect(rows[1].name == "Bo")
     expect(rows[2].name == "Cy")
     expect(rows[3].name == "Ana")
@@ -355,12 +370,26 @@ test("two collectors bid, and the higher pays once and takes the curio") {
     expect(Collector.of(bo)!.coins == before - 110)
 }
 
+test("whoever shows the same name as another, or Old Marrow's, bids and pays like anybody") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    ana.DisplayName = MARROW
+    bo.DisplayName = MARROW
+    lot = Lot(number: 1, curio: .Globe, stage: .Open, seconds: 15)
+    marrow_limit = 0
+    bid(ana, 10)
+    bid(bo, 50)
+    let before = Collector.of(bo)!.coins
+    hammer()
+    expect(Collector.of(bo)!.owned[.Globe] == 1 and Collector.of(bo)!.coins == before - 110)
+}
+
 test("a lot whose leader left goes unsold") {
     let cy = await join("Cy")
     lot = Lot(number: 1, curio: .Teacup, stage: .Open, seconds: 15)
     marrow_limit = 0
     bid(cy, 10)
-    expect(lot.leader == "Cy")
+    expect(lot.leader?.name == "Cy")
     await leave(cy)
     hammer()
     expect(lot.stage is .Unsold)
