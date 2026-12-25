@@ -30,7 +30,8 @@ end
 
 local function say(what: string)
 	lines += 1
-	local version = workspace:GetAttribute("Version") or "none"
+	-- A place without a version of its own is known by its code.
+	local version = workspace:GetAttribute("Version") or `code-{SAID.code}`
 	print(
 		`RIVET-HERE {os.time()}-number{lines} number 0/0 game={SAID.game} version={version} {what} at={string.format(
 			"%.1f",

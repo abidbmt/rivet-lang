@@ -222,10 +222,14 @@ local services: { [string]: any } = {
 		IsStudio = function()
 			return true
 		end,
+		RenderStepped = if on_client then real:GetService("RunService").RenderStepped else nil,
 	},
 	LogService = { MessageOut = signal("said") },
 	ScriptEditorService = {},
 	UserInputService = {
+		-- As in a game that aims with the mouse.
+		MouseBehavior = Enum.MouseBehavior.LockCenter,
+		MouseIconEnabled = false,
 		InputBegan = signal("key"),
 		GetFocusedTextBox = function()
 			return nil
@@ -322,6 +326,12 @@ if on_client then
 			end
 			local toast = gui:FindFirstChildOfClass("TextLabel")
 			local seen = if gui.Panel.Visible then "panel" elseif toast.Visible then toast.Text else "game"
+			-- The panel's mouse is the player's, and the game's again after.
+			local input = services.UserInputService
+			local free = input.MouseBehavior == Enum.MouseBehavior.Default
+			if free ~= gui.Panel.Visible or input.MouseIconEnabled ~= free then
+				seen = `{seen}, with the mouse {if free then "free" else "held"}`
+			end
 			fire("said", `{seen}: {table.concat(rows, " ")}`, Enum.MessageType.MessageOutput)
 			store.Shows:FireServer(`{seen}: {table.concat(rows, " ")}`)
 		end)
