@@ -22,7 +22,7 @@ pub fn to_base(player: Player) {
 }
 
 on Players.entered |player| {
-    board.push(Row(name: player.Name, started: if climbing() { Moment.now() } else { nil }))
+    board.push(Row(player: player, started: if climbing() { Moment.now() } else { nil }))
 }
 
 pub fn begin_round() {
@@ -42,7 +42,7 @@ pub fn begin_round() {
 
 pub fn end_round() {
     let top = fastest()
-    round = .Resting(next: Moment.now() + REST, winner: top?.name, took: top?.best ?? 0)
+    round = .Resting(next: Moment.now() + REST, winner: top?.player?.Name, took: top?.best ?? 0)
 
     for row in board {
         row.started = nil
