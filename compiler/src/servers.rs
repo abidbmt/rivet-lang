@@ -52,8 +52,13 @@ pub enum Done {
 
 impl GameServer {
     /// Starts a server of the place, of its saved `version` when one is
-    /// named, else its latest, and waits until it is ready.
-    pub fn start((universe, place): (u64, u64), version: Option<u64>) -> Result<GameServer, Fail> {
+    /// named, else its latest, and waits until it is ready. When the place
+    /// has none free, it waits for its turn, or gives up at once.
+    pub fn start(
+        (universe, place): (u64, u64),
+        version: Option<u64>,
+        waits: bool,
+    ) -> Result<GameServer, Fail> {
         let of = format!("/game-runtime/v1/universes/{universe}/places/{place}");
         let path = format!(
             "{of}/{}game-servers",
@@ -65,7 +70,11 @@ impl GameServer {
             &path,
             &Body::Json(body.write()),
             SCOPE,
-            patience(TURN),
+            if waits {
+                patience(TURN)
+            } else {
+                Duration::ZERO
+            },
         )?;
         let made = read_answer("POST", &path, &answer)?;
         let job = made

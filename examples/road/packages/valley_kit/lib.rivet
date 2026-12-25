@@ -1,5 +1,6 @@
 use mesh.{Sheet, Side, lay}
-use shapes.{copied, far_shape}
+use shapes.{copied, far_shape, turns}
+use squares.{face}
 
 -- The country round a valley, which nobody gets to: hills with meadows, dry grass and woods on them, as far as one sees.
 -- Fields are of all sizes and lie as they come, and rows of trees follow the slopes: nothing stands on a grid.
@@ -313,6 +314,11 @@ pub client fn draw_hills(into: Folder, hills: Hills) {
         let shape = far_shape(one.name) ?? continue
         let part = copied(shape, one.at, Vector3.one * one.size) ?? continue
         part.CastShadow = false
+
+        if turns(one.name) {
+            face(part)
+        }
+
         part.Parent = into
     }
 }

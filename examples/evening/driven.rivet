@@ -10,7 +10,6 @@ use numbers.{METRE}
 use truck.{Run, Truck, WHEEL, the_road}
 use truck_seen.{lamps_burn}
 use valley.{Place}
-use voice.{real_players}
 use wheels.{TRUCK, Trying, go_on, on_road, played, solid, truck_here}
 
 -- The truck in the valley itself, by a program and by a player.
@@ -79,7 +78,6 @@ client remote fn truck_seen() -> Vector3 {
 
 test("a player drives it, gets off, and it stands where they left it") {
     ninety()
-    real_players = false
     at_peace(evening, plan)
     let ana = await join("Ana")
     await task.wait(2)
