@@ -107,6 +107,12 @@ client fn put_up_farm(world: Folder) {
     for model in [Shapes.house.Clone()] {
         for one in model.GetDescendants() {
             if let part = one as? BasePart {
+                -- The trunks of the farm's own far trees came with its house. Here other hills stand behind it.
+                if string.find(part.Name, "FarTrunk") != nil {
+                    part.Destroy()
+                    continue
+                }
+
                 finished(part)
                 part.CFrame += FARM
             }
