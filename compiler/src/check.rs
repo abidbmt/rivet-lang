@@ -18812,6 +18812,7 @@ impl<'a> Checker<'a> {
             Builtin::Error => matches!(self.p.types.get(ty), Ty::String | Ty::Error),
             Builtin::Expect => matches!(self.p.types.get(ty), Ty::Bool | Ty::Error),
             Builtin::ExpectCmp(_)
+            | Builtin::ExpectAll
             | Builtin::ParseInt
             | Builtin::ParseNumber
             | Builtin::Quote
@@ -18829,6 +18830,7 @@ impl<'a> Checker<'a> {
                 Builtin::Error => "a string",
                 Builtin::Expect => "a bool, what the test expects to be true",
                 Builtin::ExpectCmp(_)
+                | Builtin::ExpectAll
                 | Builtin::ParseInt
                 | Builtin::ParseNumber
                 | Builtin::Quote
@@ -18856,9 +18858,29 @@ impl<'a> Checker<'a> {
             };
             self.diags.push(d);
         }
+        if b == Builtin::Expect {
+            return self.expected(arg, args[0].value, span);
+        }
+        // `error` never comes back, so it gives no value, as `return` does:
+        // `x ?? error("...")` and an `else { error("...") }` fit any type.
+        let ty = if b == Builtin::Error { NEVER } else { UNIT };
+        self.p.add(TExprKind::Builtin(b, vec![arg]), ty, span)
+    }
+
+    /// `expect(ok)`, whose `ok` is checked: what a failure shows of it.
+    fn expected(&mut self, ok: TExprId, written: ExprId, span: Span) -> TExprId {
+        // `expect(a and b)` is an `expect` of each, so a failure says which.
+        if let ExprKind::Binary(tree::BinOp::And, first, second) = self.tree.expr(written).kind
+            && let TExprKind::Binary(BinOp::And, a, b) = self.p.expr(ok).kind
+        {
+            let (told, _) = self.told_by(first);
+            let a = self.expected(a, first, self.tree.expr(first).span);
+            let b = self.where_told(told, |c| c.expected(b, second, c.tree.expr(second).span));
+            let all = Builtin::ExpectAll;
+            return self.p.add(TExprKind::Builtin(all, vec![a, b]), UNIT, span);
+        }
         // A comparison of values a failure can print shows both sides.
-        if b == Builtin::Expect
-            && let TExprKind::Binary(op, l, r) = self.p.expr(arg).kind
+        if let TExprKind::Binary(op, l, r) = self.p.expr(ok).kind
             && matches!(
                 op,
                 BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
@@ -18866,22 +18888,14 @@ impl<'a> Checker<'a> {
             && self.shown(self.p.expr(l).ty)
             && self.shown(self.p.expr(r).ty)
         {
-            return self.p.add(
-                TExprKind::Builtin(Builtin::ExpectCmp(op), vec![l, r]),
-                UNIT,
-                span,
-            );
+            let both = Builtin::ExpectCmp(op);
+            return self.p.add(TExprKind::Builtin(both, vec![l, r]), UNIT, span);
         }
         // A test of a case says what the value was: `expect(man.doing is .Up)`.
-        let was = match b {
-            Builtin::Expect => self.asked_of(args[0].value),
-            _ => None,
-        };
-        // `error` never comes back, so it gives no value, as `return` does:
-        // `x ?? error("...")` and an `else { error("...") }` fit any type.
-        let ty = if b == Builtin::Error { NEVER } else { UNIT };
-        let values = std::iter::once(arg).chain(was).collect();
-        self.p.add(TExprKind::Builtin(b, values), ty, span)
+        let was = self.asked_of(written);
+        let values = std::iter::once(ok).chain(was).collect();
+        self.p
+            .add(TExprKind::Builtin(Builtin::Expect, values), UNIT, span)
     }
 
     /// The text of the value a test of a case asks about, for the test's

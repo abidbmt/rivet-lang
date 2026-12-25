@@ -256,4 +256,5 @@ test("Ben drives off, and Ana sees him in his seat") {
 $ rivet test cars --ping 150 --loss 2
 ok    Ben drives off, and Ana sees him in his seat
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```

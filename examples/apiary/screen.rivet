@@ -2,6 +2,7 @@ use rules.{POUCH, FULL}
 use look.{PANEL, LIGHT, DIM, HONEY}
 use board.{Row, board}
 use hive.{hive}
+use rivet.keycap.{keycap}
 use rivet.note.{note}
 use bees.{Bee}
 
@@ -69,7 +70,7 @@ client {
         Frame(
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 16, 1, -16),
-            Size: UDim2(0, 300, 0, 112),
+            Size: UDim2(0, 300, 0, 120),
             BackgroundColor3: PANEL,
             BackgroundTransparency: 0.35,
         ) {
@@ -80,22 +81,20 @@ client {
             label("Pouch: {mine()?.pouch ?? 0} of {POUCH} nectar", HONEY, 22)
             label("{mine()?.coins ?? 0} coins", HONEY, 22)
 
-            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 24), BackgroundTransparency: 1) {
-                InputActionLabel(
-                    InputAction: Bee.gather,
-                    Size: UDim2(0, 24, 0, 24),
-                    TextColor3: LIGHT,
-                )
+            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 26), BackgroundTransparency: 1) {
+                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
+                keycap(Bee.gather, high: 24)
 
                 TextLabel(
                     Text: "Gather from a flower, or empty the pouch at the hive",
-                    Position: UDim2(0, 30, 0, 0),
-                    Size: UDim2(1, -30, 1, 0),
+                    Size: UDim2(0, 0, 1, 0),
                     BackgroundTransparency: 1,
                     TextColor3: DIM,
                     TextScaled: true,
                     TextXAlignment: .Left,
-                )
+                ) {
+                    UIFlexItem(FlexMode: .Fill)
+                }
             }
         }
 

@@ -698,6 +698,8 @@ pub struct Outcome {
     /// It ended without running one of the `expect`s it holds, as a test
     /// that returns early can: it passed, and checked nothing.
     pub unchecked: bool,
+    /// It passed and printed something, which `detail` leaves out.
+    pub hides: bool,
 }
 
 /// The `test fn`s a test calls, itself or through one another.
@@ -869,6 +871,7 @@ pub fn merge(
             skipped: true,
             unchecked: false,
             part: false,
+            hides: false,
         }));
     }
     out
@@ -1020,7 +1023,9 @@ fn run_each(
         };
         let (passed, unchecked, why) = went(&result);
         let mut detail = why;
-        if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !printed.is_empty() {
+        let shows = !passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed);
+        let hides = !shows && !printed.trim().is_empty();
+        if shows && !printed.is_empty() {
             detail.push_str(if detail.is_empty() {
                 "it printed:\n"
             } else {
@@ -1036,14 +1041,25 @@ fn run_each(
             skipped: false,
             unchecked,
             part: false,
+            hides,
         })
     });
     let outcomes = outcomes.into_iter().collect::<Result<_, String>>()?;
     Ok((outcomes, counting.map(|_| hits.into_inner().unwrap())))
 }
 
-/// Luau's counts turned into Rivet lines, leaving out the tests' own lines
-/// and Rivet's own Luau.
+impl Coverage {
+    /// What two runs counted, as one: a line ran when it did in either.
+    pub fn with(mut self, other: Coverage) -> Coverage {
+        self.ran.extend(other.ran);
+        self.missed.extend(other.missed);
+        self.missed.retain(|l| !self.ran.contains(l));
+        self
+    }
+}
+
+/// Luau's counts turned into Rivet lines: the game's own, without its tests,
+/// the framework and its packages.
 pub fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
     let mut ran = BTreeSet::new();
     let mut seen = BTreeSet::new();
@@ -1052,6 +1068,12 @@ pub fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage
             continue;
         };
         if line == 0 || module.tests.iter().any(|&(a, b)| a <= line && line <= b) {
+            continue;
+        }
+        // The framework's and a package's have tests of their own.
+        let place = module.map.place(line);
+        let file = place.rsplit_once(':').map_or(place.as_str(), |(f, _)| f);
+        if crate::framework::owns(file) || crate::source::package_of(file).is_some() {
             continue;
         }
         seen.insert(line);
@@ -1212,6 +1234,16 @@ pub fn report(outcomes: &[Outcome]) -> String {
         n - failed - skipped - part
     ));
     out
+}
+
+/// How many tests printed something that the report leaves out, and what
+/// shows it; empty when none did.
+pub fn hidden(outcomes: &[Outcome]) -> String {
+    match outcomes.iter().filter(|o| o.hides).count() {
+        0 => String::new(),
+        1 => "1 test printed something: --verbose shows it\n".to_string(),
+        n => format!("{n} tests printed something: --verbose shows it\n"),
+    }
 }
 
 /// The Roblox a run on Roblox met: the server's build, as `version()` gives
@@ -1448,6 +1480,7 @@ pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
         skipped: false,
         unchecked: false,
         part: false,
+        hides: false,
     }
 }
 
@@ -1899,6 +1932,7 @@ pub fn run_picked(
                 skipped: true,
                 unchecked: false,
                 part: false,
+                hides: false,
             },
         })
         .collect();
@@ -2104,7 +2138,9 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
     let mut detail = why;
     // What the game and the test printed, without the errors already named.
     let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
-    if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !before.is_empty() {
+    let shows = !passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed);
+    let hides = !shows && !before.is_empty();
+    if shows && !before.is_empty() {
         detail.push_str(if detail.is_empty() {
             "it printed:\n"
         } else {
@@ -2120,6 +2156,7 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
         skipped: false,
         unchecked,
         part: false,
+        hides,
     }
 }
 

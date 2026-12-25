@@ -1,0 +1,20 @@
+studio-only.rivet:13:13: warning: `UIBlur` works only in Studio, with its beta "UIBlur" on: players don't have it
+  13 |             UIBlur(Transparency: 0.2)
+     |             ^^^^^^
+    help: leave it out until Roblox gives it to players: https://devforum.roblox.com/t/5025072
+studio-only.rivet:16:9: warning: `InputActionLabel` works only in Studio, with its beta "InputActionLabel" on: players don't have it
+  16 |         InputActionLabel(InputAction: Keys.open)
+     |         ^^^^^^^^^^^^^^^^
+    help: write `keycap(Keys.jump)` of `use rivet.keycap.{keycap}`, which draws an action's key for every player
+studio-only.rivet:20:5: warning: `ProjectionType` set to `.Orthographic` works only in Studio, with its beta "Orthographic Camera" on: players don't have it
+  20 |     camera.ProjectionType = .Orthographic
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: leave it out until Roblox gives it to players: https://devforum.roblox.com/t/4966772
+studio-only.rivet:25:44: warning: `DetailEnabled` works only in Studio, with its beta "ParticleEmitter Detail & Warp Effects" on: players don't have it
+  25 | let smoke = ParticleEmitter(DetailEnabled: true, WarpEnabled: false, Parent: workspace)
+     |                                            ^^^^
+    help: leave it out until Roblox gives it to players: https://devforum.roblox.com/t/5016333
+studio-only.rivet:27:1: warning: `WarpEnabled` works only in Studio, with its beta "ParticleEmitter Detail & Warp Effects" on: players don't have it
+  27 | smoke.WarpEnabled = true
+     | ^^^^^^^^^^^^^^^^^^^^^^^^
+    help: leave it out until Roblox gives it to players: https://devforum.roblox.com/t/5016333
