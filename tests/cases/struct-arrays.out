@@ -1,0 +1,17 @@
+1 left
+2 name
+3 speed
+a2 1 3 no tag
+b a2 none seen
+b none late
+true true
+1 c true
+0 3 b
+3 3 true
+[0, 0, 3]
+b b
+follow a2
+stay 4 alone
+b true
+Pair(a: 5, b: nil)
+Pair(a: 6, b: nil)

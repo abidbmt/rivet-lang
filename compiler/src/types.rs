@@ -122,6 +122,9 @@ pub struct Types {
     /// The types an `any` was taken for: a function may be hidden in one
     /// (`effects::unknown_values`).
     any_as: Noted,
+    /// The types given where an `any` is wanted: Roblox, or Luau code, may
+    /// read what is inside one (`Program::seen`).
+    as_any: Noted,
 }
 
 /// Types noted while others only read `Types`.
@@ -173,6 +176,7 @@ impl Default for Types {
             distinct_bases: Vec::new(),
             called: Vec::new(),
             any_as: Noted::default(),
+            as_any: Noted::default(),
         };
         for ty in [
             Ty::Error,
@@ -311,7 +315,10 @@ impl Types {
                 self.any_as.0.lock().unwrap().insert(to);
                 true
             }
-            (_, Ty::Any) => true,
+            (_, Ty::Any) => {
+                self.as_any.0.lock().unwrap().insert(from);
+                true
+            }
             (Ty::Int, Ty::Number) => true,
             (Ty::Distinct(_), Ty::Optional(b)) => self.fits(from, *b),
             // `Coins` is an int, so it fits where any int does; an int is
@@ -407,6 +414,11 @@ impl Types {
     /// Each type an `any` was used as so far.
     pub fn any_as(&self) -> Vec<TypeId> {
         self.any_as.0.lock().unwrap().iter().copied().collect()
+    }
+
+    /// The types given where an `any` is wanted.
+    pub fn as_any(&self) -> Vec<TypeId> {
+        self.as_any.0.lock().unwrap().iter().copied().collect()
     }
 
     /// The type both branches of an `if` or a `??` fit, if there is one.

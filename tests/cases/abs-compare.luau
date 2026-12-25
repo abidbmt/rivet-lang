@@ -33,10 +33,10 @@ for _, x: number in {-3, -2, -1.5, -0, 0, 1.5, 2, 3, 1 / 0, -1 / 0, 0 / 0} do
 	print(`{x}: {sides(x)}`)
 end
 
-local spots: {any} = {{x = -600}, {x = 10}, {x = 1}}
+local spots: {any} = {{-600}, {10}, {1}}
 
 for _, spot: {any} in spots do
-	local spot_x: number = spot.x
+	local spot_x: number = spot[1]
 
 	if -500 > spot_x or spot_x > 500 then
 		print("out")

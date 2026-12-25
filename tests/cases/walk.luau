@@ -1,20 +1,20 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function Count_next(self: {any})
-	local self_at: number = self.at
+	local self_at: number = self[1]
 
-	if self_at >= self.to then
+	if self_at >= self[2] then
 		return nil
 	end
 
 	local self_at_: number = self_at + 1
-	self.at = self_at_
+	self[1] = self_at_
 	return self_at_
 end
 
 local function Pairs_next(self: {any})
-	local self_at__: number = self.at + 1
-	self.at = self_at__
-	local self_items: {any} = self.items
+	local self_at__: number = self[2] + 1
+	self[2] = self_at__
+	local self_items: {any} = self[1]
 
 	if self_at__ > #self_items then
 		return nil
@@ -23,7 +23,7 @@ local function Pairs_next(self: {any})
 	return self_at__, self_items[self_at__] or rivet_past_end(self_items, self_at__)
 end
 
-local walk_: {any} = {to = 5, at = 0}
+local walk_: {any} = {0, 5}
 
 while true do
 	local n: number? = Count_next(walk_)
@@ -43,7 +43,7 @@ while true do
 	end
 end
 
-local walk: {any} = {items = {"a", "b", "c"}, at = 0}
+local walk: {any} = {{"a", "b", "c"}, 0}
 
 while true do
 	local i: number?, s: string? = Pairs_next(walk)

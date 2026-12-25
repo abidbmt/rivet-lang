@@ -1,17 +1,17 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
-local a: {any} = {pos = 5, jump = 0, goal = "Walking", goal_1 = false, goal_2 = false, tags = {}}
-a.goal, a.goal_1, a.goal_2 = "Hitting", 1, 4
+local a: {any} = {5, 0, "Walking", false, false, {}}
+a[3], a[4], a[5] = "Hitting", 1, 4
 local b: {any} = table.clone(a)
-b.jump = 3
-b.pos = 9
-table.insert(b.tags, "shared")
-print(`{a.jump} {b.jump} {a.pos} {b.pos} {#a.tags}`)
-local _1 = b.goal
+b[2] = 3
+b[1] = 9
+table.insert(b[6], "shared")
+print(`{a[2]} {b[2]} {a[1]} {b[1]} {#a[6]}`)
+local _1 = b[3]
 
 if _1 == "Walking" then
 	print("walking")
 else
-	local at, power = b.goal_1, b.goal_2
+	local at, power = b[4], b[5]
 	print(`{at} {power}`)
 end
 

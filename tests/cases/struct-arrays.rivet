@@ -1,0 +1,109 @@
+-- A plain struct is an array in the Luau, each field at its place, unless something but Rivet's own Luau reads its fields by name.
+
+struct Mob {
+    name: string
+    at: number = 0
+    speed: number = 1
+    owner: Mob? = nil
+    left: int = 10
+    tag: string? = nil
+
+    fn hurt(self, by: int) -> bool {
+        self.left -= by
+        self.left <= 0
+    }
+}
+
+var asked = 0
+
+-- Says that it ran, for the order of the values.
+fn ask(what: string) -> int {
+    asked += 1
+    print("{asked} {what}")
+    asked
+}
+
+fn mob(name: string) -> Mob? {
+    if name == "" {
+        return nil
+    }
+
+    Mob(name: name)
+}
+
+-- Values are worked out in the order written, whatever their places.
+let first = Mob(left: ask("left"), name: "a{ask("name")}", tag: nil, owner: nil, speed: ask("speed"))
+print("{first.name} {first.left} {first.speed} {first.tag ?? "no tag"}")
+
+-- Every field that may be nil left out, in the middle and at the end.
+let second = Mob(name: "b", owner: first)
+
+if let owner = second.owner {
+    owner.tag = "seen"
+}
+
+print("{second.name} {second.owner?.name ?? "none"} {second.tag ?? "none"} {first.tag ?? "none"}")
+second.tag = "late"
+second.owner = nil
+print("{second.name} {second.owner?.name ?? "none"} {second.tag ?? "none"}")
+print("{first.hurt(1)} {second.hurt(10)}")
+
+-- One whose last value is a call gives that field one value.
+struct Pair {
+    a: int
+    b: Mob?
+}
+
+let pair = Pair(a: 1, b: mob("c"))
+print("{pair.a} {pair.b?.name ?? "none"} {Pair(a: 2, b: mob("")).b == nil}")
+
+-- A copy, a list, a map and a set of them, and one made from another.
+let copy = second.copy()
+copy.left = 3
+print("{second.left} {copy.left} {copy.name}")
+
+let by_name: [string: Mob] = [:]
+
+for one in [first, second, copy] {
+    by_name[one.name] = one
+}
+
+print("{by_name["b"]?.left ?? 0} {by_name[first.name]?.speed ?? 0} {by_name["z"] == nil}")
+
+let all = [first, second, copy]
+all.sort(|a, b| a.left < b.left)
+print(all.map(|one| one.left))
+print("{all.find(|one| one.left == 3)?.name ?? "none"} {all.least(|one| one.speed)?.name ?? "none"}")
+
+-- One an enum's case holds.
+enum Order {
+    Follow(Mob)
+    Stay(number, Mob?)
+}
+
+fn said(order: Order) -> string {
+    match order {
+        Follow(who) => "follow {who.name}"
+        Stay(at, who) => "stay {at} {who?.name ?? "alone"}"
+    }
+}
+
+print(said(.Follow(first)))
+print(said(.Stay(4, nil)))
+
+-- A generic one, and one a generic function is given.
+struct Box[T] {
+    label: string
+    held: T
+}
+
+fn held_by[T](boxes: [Box[T]], label: string) -> T? {
+    boxes.find(|box| box.label == label)?.held
+}
+
+let boxes = [Box(label: "x", held: first), Box(label: "y", held: second)]
+print("{held_by(boxes, "y")?.name ?? "none"} {held_by(boxes, "z") == nil}")
+
+-- Printed, it shows its fields under their names.
+print(Pair(a: 5, b: nil))
+print("{Pair(a: 6, b: nil)}")

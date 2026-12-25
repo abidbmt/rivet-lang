@@ -37,11 +37,11 @@ end
 end
 
 @native local function step(runner: {any}, dt: number)
-	local way = runner.way.go
-	runner.at += way(dt)
+	local way = runner[2][1]
+	runner[1] += way(dt)
 
-	for _, after in runner.after do
-		runner.at = after(runner.at)
+	for _, after in runner[3] do
+		runner[1] = after(runner[1])
 	end
 end
 
@@ -49,8 +49,8 @@ end
 	return half(x)
 end
 
-local runner: {any} = {way = {go = _1}, after = {slower}, at = 0}
-runner.at = far(sum_of({1, 2, 3}))
+local runner: {any} = {0, {_1}, {slower}}
+runner[1] = far(sum_of({1, 2, 3}))
 
 RunService.Heartbeat:Connect(rivet_thread("`on` at native-step.rivet:61", @native function(dt: number)
 	step(runner, dt)

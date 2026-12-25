@@ -1,3 +1,6 @@
-ok    a block is made again only when its answer changes
+FAIL  a block is made again only when its answer changes
+      parts.rivet:91: expect((rat_row as? TextLabel)?.Text != "100")
+        left:  "100"
+        right: "100"
 ok    what a block holds waits for the block
-2 tests: 2 passed, 0 failed
+2 tests: 1 passed, 1 failed

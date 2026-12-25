@@ -3,7 +3,7 @@ local function rivet_text_string(value: string?)
 	return if value ~= nil then rivet_quote(value) else "nil"
 end
 
-local men: {any} = {{name = "a", x = 5, alive = true}, {name = "b", x = 2, alive = true}, {name = "c", x = 1, alive = false}, {name = "d", x = 2, alive = true}}
+local men: {any} = {{"a", 5, true}, {"b", 2, true}, {"c", 1, false}, {"d", 2, true}}
 local none: {any} = {}
 
 @native local function near(men: {any}, at: number)
@@ -11,11 +11,11 @@ local none: {any} = {}
 	local _2 = math.huge
 
 	for _, man: {any} in men do
-		if not man.alive then
+		if not man[3] then
 			continue
 		end
 
-		local away: number = math.abs(man.x - at)
+		local away: number = math.abs(man[2] - at)
 
 		if away > 4 then
 			continue
@@ -30,17 +30,17 @@ local none: {any} = {}
 end
 
 local function far(man: {any})
-	return -man.x
+	return -man[2]
 end
 
 local function odd(man: {any})
-	return man.x % 2 == 1
+	return man[2] % 2 == 1
 end
 
 local _3 = false
 
 for _, man: {any} in men do
-	if man.x > 4 then
+	if man[2] > 4 then
 		_3 = true
 		break
 	end
@@ -50,7 +50,7 @@ print(_3)
 local _4 = false
 
 for _, man: {any} in men do
-	if man.x > 9 then
+	if man[2] > 9 then
 		_4 = true
 		break
 	end
@@ -60,7 +60,7 @@ print(_4)
 local _5 = false
 
 for _, man: {any} in none do
-	if man.x > 9 then
+	if man[2] > 9 then
 		_5 = true
 		break
 	end
@@ -70,7 +70,7 @@ print(_5)
 local _6 = true
 
 for _, man: {any} in men do
-	if not (man.x > 0) then
+	if not (man[2] > 0) then
 		_6 = false
 		break
 	end
@@ -80,7 +80,7 @@ print(_6)
 local _7 = true
 
 for _, man: {any} in men do
-	if not man.alive then
+	if not man[3] then
 		_7 = false
 		break
 	end
@@ -90,7 +90,7 @@ print(_7)
 local _8 = true
 
 for _, man: {any} in none do
-	if not man.alive then
+	if not man[3] then
 		_8 = false
 		break
 	end
@@ -100,7 +100,7 @@ print(_8)
 local _9 = 0
 
 for _, man: {any} in men do
-	if man.x == 2 then
+	if man[2] == 2 then
 		_9 += 1
 	end
 end
@@ -148,7 +148,7 @@ local _18
 local it: {any}? = men[1]
 
 if it ~= nil then
-	_18 = it.name
+	_18 = it[1]
 else
 	_18 = nil
 end
@@ -158,7 +158,7 @@ local _19
 local it_: {any}? = none[1]
 
 if it_ ~= nil then
-	_19 = it_.name
+	_19 = it_[1]
 else
 	_19 = nil
 end
@@ -168,7 +168,7 @@ local _20
 local it__: {any}? = men[#men]
 
 if it__ ~= nil then
-	_20 = it__.name
+	_20 = it__[1]
 else
 	_20 = nil
 end
@@ -178,7 +178,7 @@ local _21
 local it___: {any}? = none[#none]
 
 if it___ ~= nil then
-	_21 = it___.name
+	_21 = it___[1]
 else
 	_21 = nil
 end
@@ -188,7 +188,7 @@ local _22
 local it___4: {any}? = near(men, 1)
 
 if it___4 ~= nil then
-	_22 = it___4.name
+	_22 = it___4[1]
 else
 	_22 = nil
 end
@@ -198,7 +198,7 @@ local _23
 local it___5: {any}? = near(men, 9)
 
 if it___5 ~= nil then
-	_23 = it___5.name
+	_23 = it___5[1]
 else
 	_23 = nil
 end
@@ -208,7 +208,7 @@ local _24
 local it___6: {any}? = near(none, 9)
 
 if it___6 ~= nil then
-	_24 = it___6.name
+	_24 = it___6[1]
 else
 	_24 = nil
 end
@@ -229,7 +229,7 @@ end
 local it___7: {any}? = _26
 
 if it___7 ~= nil then
-	_25 = it___7.name
+	_25 = it___7[1]
 else
 	_25 = nil
 end
@@ -240,7 +240,7 @@ local _31 = nil
 local _32 = math.huge
 
 for _, man: {any} in men do
-	local _33 = man.x
+	local _33 = man[2]
 
 	if _33 < _32 then
 		_31, _32 = man, _33
@@ -250,7 +250,7 @@ end
 local it___8: {any}? = _31
 
 if it___8 ~= nil then
-	_30 = it___8.name
+	_30 = it___8[1]
 else
 	_30 = nil
 end
@@ -261,8 +261,8 @@ local _35 = nil
 local _36 = math.huge
 
 for _, man: {any} in men do
-	if man.alive then
-		local _37 = man.x
+	if man[3] then
+		local _37 = man[2]
 
 		if _37 < _36 then
 			_35, _36 = man, _37
@@ -273,7 +273,7 @@ end
 local it___9: {any}? = _35
 
 if it___9 ~= nil then
-	_34 = it___9.name
+	_34 = it___9[1]
 else
 	_34 = nil
 end
@@ -284,7 +284,7 @@ local _39 = nil
 local _40 = nil
 
 for _, man: {any} in men do
-	local _41 = man.name
+	local _41 = man[1]
 
 	if _40 == nil or _41 < _40 then
 		_39, _40 = man, _41
@@ -294,7 +294,7 @@ end
 local it___10: {any}? = _39
 
 if it___10 ~= nil then
-	_38 = it___10.name
+	_38 = it___10[1]
 else
 	_38 = nil
 end
@@ -304,13 +304,13 @@ local _42 = {}
 local _43 = 0
 
 for _, man: {any} in men do
-	local twice: number = man.x * 2
+	local twice: number = man[2] * 2
 
 	if twice > 5 then
 		continue
 	end
 
-	if man.alive then
+	if man[3] then
 		_43 += 1
 		_42[_43] = man
 	end
@@ -320,18 +320,18 @@ local some: {any} = _42
 local _44 = table.create(#some)
 
 for _45, man: {any} in some do
-	if man.x == 2 then
-		_44[_45] = "two " .. man.name
+	if man[2] == 2 then
+		_44[_45] = "two " .. man[1]
 		continue
 	end
 
-	_44[_45] = man.name
+	_44[_45] = man[1]
 end
 
 print(table.concat(_44, ", "))
 
 @native local function _46(man: {any})
-	local man_x: number = man.x
+	local man_x: number = man[2]
 
 	for i = 1, 3 do
 		if man_x == i then
@@ -358,7 +358,7 @@ for _, man: {any} in men do
 	local _50 = 0
 
 	for _, other: {any} in men do
-		if other.x == man.x then
+		if other[2] == man[2] then
 			_50 += 1
 		end
 	end
@@ -374,7 +374,7 @@ print(_49)
 local _51 = nil
 
 for _, man: {any} in men do
-	local man_name: string = man.name
+	local man_name: string = man[1]
 
 	if man_name == "b" then
 		_51 = man
@@ -388,11 +388,11 @@ for _, man: {any} in men do
 end
 
 local found: {any}? = _51
-print(rivet_text_string(if found ~= nil then found.name else nil))
+print(rivet_text_string(if found ~= nil then found[1] else nil))
 local _53 = false
 
 for _, man: {any} in men do
-	if man.name == "d" then
+	if man[1] == "d" then
 		_53 = true
 		break
 	end
@@ -423,7 +423,7 @@ local _55 = nil
 local _56 = math.huge
 
 for _, man: {any} in men do
-	local _57 = if man.x > 1 then math.huge else 0 / 0
+	local _57 = if man[2] > 1 then math.huge else 0 / 0
 
 	if _57 < _56 then
 		_55, _56 = man, _57
@@ -436,7 +436,7 @@ local _59 = nil
 local _60 = math.huge
 
 for _, man: {any} in men do
-	local man_x_: number = man.x
+	local man_x_: number = man[2]
 
 	if not (man_x_ > 4) then
 		local _61 = -man_x_
@@ -450,7 +450,7 @@ end
 local it___12: {any}? = _59
 
 if it___12 ~= nil then
-	_58 = it___12.name
+	_58 = it___12[1]
 else
 	_58 = nil
 end
@@ -461,8 +461,8 @@ local _63 = nil
 local _64 = nil
 
 for _, man: {any} in men do
-	if man.x > 4 then
-		local _65 = man.name
+	if man[2] > 4 then
+		local _65 = man[1]
 
 		if _64 == nil or _65 < _64 then
 			_63, _64 = man, _65
@@ -473,7 +473,7 @@ end
 local it___13: {any}? = _63
 
 if it___13 ~= nil then
-	_62 = it___13.name
+	_62 = it___13[1]
 else
 	_62 = nil
 end
@@ -484,7 +484,7 @@ local _67 = nil
 local _68 = nil
 
 for _, man: {any} in men do
-	local _69 = man.name
+	local _69 = man[1]
 
 	if _68 == nil or _69 < _68 then
 		_67, _68 = man, _69
@@ -494,7 +494,7 @@ end
 local it___14: {any}? = _67
 
 if it___14 ~= nil then
-	_66 = it___14.name
+	_66 = it___14[1]
 else
 	_66 = nil
 end
@@ -506,8 +506,8 @@ print(rivet_text_string(_66))
 	local _71 = math.huge
 
 	for _, man: {any} in men do
-		if man.alive then
-			local man_x__: number = man.x
+		if man[3] then
+			local man_x__: number = man[2]
 
 			if man_x__ > from then
 				if man_x__ < _71 then
@@ -524,7 +524,7 @@ local _72
 local it___15: {any}? = plain(men, 2)
 
 if it___15 ~= nil then
-	_72 = it___15.name
+	_72 = it___15[1]
 else
 	_72 = nil
 end
@@ -534,7 +534,7 @@ local _73
 local it___16: {any}? = plain(men, 9)
 
 if it___16 ~= nil then
-	_73 = it___16.name
+	_73 = it___16[1]
 else
 	_73 = nil
 end

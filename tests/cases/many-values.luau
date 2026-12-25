@@ -67,7 +67,7 @@ local function drain(xs: {any})
 end
 
 @native local function Bag_add(self: {any}, more: {any})
-	local self_items: {any} = self.items
+	local self_items: {any} = self[1]
 
 	for _, m: string in more do
 		table.insert(self_items, m)
@@ -106,11 +106,11 @@ print(last_of("a", {"b", "c"}))
 local kept: {any} = {1, 2, 3}
 print(drain(table.clone(kept)))
 print(#kept)
-local bag: {any} = {items = {}}
+local bag: {any} = {{}}
 Bag_add(bag, {"rope", "lamp"})
 Bag_add(bag, {})
 Bag_add(bag, {"map"})
-print(rivet_text_list_string(bag.items))
+print(rivet_text_list_string(bag[1]))
 print(Coin_worth(1, {1, 2}))
 print(Coin_worth(0, table.clone(prices)))
 print(tiles({rivet_make_Tile(1, 2), rivet_make_Tile(1, 2)}))

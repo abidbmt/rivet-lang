@@ -2,7 +2,9 @@
 //!
 //! `game/` is a Rivet game of three files. Built, at every level, its build
 //! folder holds a typed module beside `main` for each file but `main.rivet`,
-//! which must be `typed/` as written there. Then, beside them:
+//! which must be `typed/` as written there, since its `rivet.toml` says that
+//! Luau of its own calls it. Without those lines, or a script in `place/`, it
+//! holds none. Then, beside them:
 //! - `uses.luau` requires two of them, in `--!strict`. `luau-analyze` finds
 //!   nothing in it, and `luau` runs it and prints `uses.out`.
 //! - `wrong.luau` calls them wrongly, and `luau-analyze` reports each call
@@ -225,4 +227,34 @@ fn luau_requires_a_rivet_game_with_its_types() {
     }
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// The typed modules of the game in `tests/requires`, once `change` has
+/// changed a copy of it.
+fn typed_after(name: &str, change: impl FnOnce(&Path)) -> usize {
+    let game = std::env::temp_dir().join(format!("rivet-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&game);
+    copy(&repo().join("tests/requires/game"), &game);
+    change(&game);
+    let built = rivet::project::build(&game, Level::O1).unwrap_or_else(|e| panic!("{e}"));
+    let typed = files(&built.build.join("luau"));
+    let _ = std::fs::remove_dir_all(&game);
+    typed
+        .iter()
+        .filter(|(p, _)| !p.starts_with("main."))
+        .count()
+}
+
+/// Only a game with Luau of its own keeps its files open for it.
+#[test]
+fn a_game_without_luau_has_no_typed_modules() {
+    let quiet = |game: &Path| std::fs::remove_file(game.join("rivet.toml")).unwrap();
+    assert_eq!(typed_after("no-luau", quiet), 0);
+    let with_script = |game: &Path| {
+        quiet(game);
+        let kept = game.join("place/ServerScriptService");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join("Old.luau"), "return nil\n").unwrap();
+    };
+    assert!(typed_after("a-script", with_script) > 0);
 }

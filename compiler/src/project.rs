@@ -1847,13 +1847,7 @@ pub fn baseplate() -> Dom {
 /// setting as it is.
 pub fn place_settings(dir: &Path) -> Result<bool, String> {
     use crate::packages::toml;
-    // A place of several takes its own rivet.toml's, or else the game's.
-    let mut path = dir.join(crate::packages::MANIFEST);
-    if !path.is_file()
-        && let Ok(game) = game_of(dir)
-    {
-        path = game.root.join(crate::packages::MANIFEST);
-    }
+    let path = place_manifest(dir);
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(false);
     };
@@ -1867,6 +1861,11 @@ pub fn place_settings(dir: &Path) -> Result<bool, String> {
             match (key.as_str(), v) {
                 ("authority", toml::Val::Str(s)) if s == "server" => server = true,
                 ("authority", toml::Val::Str(s)) if s == "automatic" => server = false,
+                // `own_luau` reads it.
+                ("luau", toml::Val::Bool(_)) => {}
+                ("luau", _) => {
+                    return Err(at(format!("line {line}: `luau` is true or false")));
+                }
                 ("authority", _) => {
                     return Err(at(format!(
                         "line {line}: `authority` is \"server\" or \"automatic\""
@@ -1874,13 +1873,67 @@ pub fn place_settings(dir: &Path) -> Result<bool, String> {
                 }
                 _ => {
                     return Err(at(format!(
-                        "line {line}: `{key}` is not a setting `[place]` has; it has `authority`"
+                        "line {line}: `{key}` is not a setting `[place]` has; it has `authority` and `luau`"
                     )));
                 }
             }
         }
     }
     Ok(server)
+}
+
+/// The `rivet.toml` whose `[place]` a place goes by: its own, or else the
+/// game's.
+fn place_manifest(dir: &Path) -> PathBuf {
+    let own = dir.join(crate::packages::MANIFEST);
+    match game_of(dir) {
+        Ok(game) if !own.is_file() => game.root.join(crate::packages::MANIFEST),
+        _ => own,
+    }
+}
+
+/// Whether Luau code besides Rivet's may require this game's files: a script
+/// among what `place/` keeps, or, for scripts only Studio holds, `rivet.toml`:
+///
+/// ```toml
+/// [place]
+/// luau = true
+/// ```
+///
+/// Any other game's files give Luau nothing (`luau::exports`), so the
+/// compiler knows every caller of a `pub` function, and its structs are kept
+/// as is fastest. What can't be read counts as Luau.
+pub fn own_luau(dir: &Path) -> bool {
+    use crate::packages::toml;
+    let asked = std::fs::read_to_string(place_manifest(dir))
+        .ok()
+        .and_then(|text| toml::parse(&text).ok())
+        .is_some_and(|tables| {
+            let mut place = tables.iter().filter(|t| t.name == "place");
+            place.any(|t| {
+                let mut entries = t.entries.iter();
+                entries.any(|(k, v, _)| k == "luau" && *v == toml::Val::Bool(true))
+            })
+        });
+    fn scripts(at: &Path) -> bool {
+        let Ok(entries) = std::fs::read_dir(at) else {
+            return false;
+        };
+        entries.flatten().map(|e| e.path()).any(|path| {
+            if path.is_dir() {
+                return scripts(&path);
+            }
+            match path.extension().and_then(|x| x.to_str()) {
+                Some("luau" | "lua") => true,
+                Some("rbxm" | "rbxmx") => read_kept(&path).map_or(true, |dom| {
+                    let mut classes = dom.instances.iter().map(|i| i.class.as_str());
+                    classes.any(|c| matches!(c, "Script" | "LocalScript" | "ModuleScript"))
+                }),
+                _ => false,
+            }
+        })
+    }
+    asked || scripts(&dir.join(KEPT)) || root_of(dir).is_ok_and(|r| scripts(&r.join(KEPT)))
 }
 
 /// Server Authority in a place: `Workspace.AuthorityMode = Server` needs the

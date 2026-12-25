@@ -1,3 +1,13 @@
-ok    a throw at a point, and at a part
-ok    a beam held at a point, then let go
-2 tests: 2 passed, 0 failed
+FAIL  a throw at a point, and at a part
+      stopped with an error: aim.rivet:33: attempt to index nil with 'X'
+      it printed:
+      [warning] aim.rivet:33: attempt to index nil with 'X'
+        at aim.rivet:33
+        in the `on` at aim.rivet:26, sent by Ana (4960259406): Throwing.throw.Pressed(at: Vector3(0, 0, 20), part: nil)
+        the last calls the server heard, oldest first:
+          Ana (4960259406): Throwing.throw.Pressed(at: Vector3(0, 0, 20), part: nil), 0.0 s before
+FAIL  a beam held at a point, then let go
+      aim.rivet:82: expect(beams.len() == 1)
+        left:  0
+        right: 1
+2 tests: 0 passed, 2 failed

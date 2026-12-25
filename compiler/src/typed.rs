@@ -1872,6 +1872,36 @@ impl Program {
         self.closed(sent)
     }
 
+    /// The structs whose tables something besides the Luau Rivet writes for
+    /// them reads or makes, so each field stays under its name: those a save
+    /// keeps, those a remote or Luau code is given, those given to Roblox or
+    /// taken from it as an `any`, those Rivet's runtime makes, and those any
+    /// of them holds. Every other plain struct can be an array
+    /// (`Storage::arrays`).
+    pub fn seen(&self) -> Vec<bool> {
+        let mut seen = self.kept();
+        for (s, sent) in seen.iter_mut().zip(self.sent()) {
+            *s |= sent;
+        }
+        for (s, def) in seen.iter_mut().zip(&self.structs) {
+            *s |= def.per_player
+                || def.tag.is_some()
+                || def.children.is_some()
+                || def.entity.is_some()
+                || def.input.is_some()
+                || def.asset
+                || def.value;
+        }
+        for ty in self.types.any_as().into_iter().chain(self.types.as_any()) {
+            let mut found = Vec::new();
+            self.structs_in(ty, &mut found, &mut Vec::new());
+            for s in found {
+                seen[s as usize] = true;
+            }
+        }
+        self.closed(seen)
+    }
+
     /// `kept` with every struct a kept one holds.
     fn closed(&self, mut kept: Vec<bool>) -> Vec<bool> {
         let mut work: Vec<StructId> = (0..self.structs.len() as StructId)

@@ -80,7 +80,7 @@ do
 
 	local list: {any} = rivet_ask(remote_offers, "offers")
 	local list_item: {any} = list[2] or rivet_past_end(list, 2)
-	rivet_logs:Output("{list.len()} offers, the last {list[2].item} for {list[2].price}", { ["list.len()"] = #list, ["list[2].item"] = list_item.item, ["list[2].price"] = list_item.price })
+	rivet_logs:Output("{list.len()} offers, the last {list[2].item} for {list[2].price}", { ["list.len()"] = #list, ["list[2].item"] = list_item[1], ["list[2].price"] = list_item[2] })
 	rivet_logs:Output("pinged {await ping(1)}", { ["await ping(1)"] = rivet_ask(remote_ping, "ping", rivet_pack.ping(1)) })
 	local bought: boolean, message: string = table.unpack(rivet_ask(remote_buy, "buy", "Speed"), 1, 2)
 	rivet_logs:Output("bought {bought}: {message}", { bought = tostring(bought), message = message })

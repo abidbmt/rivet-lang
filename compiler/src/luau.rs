@@ -882,6 +882,7 @@ fn write_with<'a>(
         lines: 0,
         takes_lines: &spill.takes_lines,
         surprises: HashSet::default(),
+        placed: Default::default(),
         functions: Vec::new(),
         native,
         natives: Vec::new(),
@@ -2244,6 +2245,17 @@ fn write_with<'a>(
         // A ModuleScript must give exactly one value.
         w.line("return nil");
     }
+    // Who reads the Luau sees places, `mob[2]`: which field each is.
+    let placed = w.placed.take();
+    if !placed.is_empty() && tests.is_none() {
+        w.line(
+            "-- The structs written as arrays, each with its fields in the order of their places:",
+        );
+        for s in placed {
+            let keys = storage.arrays[&s].join(", ");
+            w.line(&format!("-- {}: {keys}", program.structs[s as usize].name));
+        }
+    }
     let modules = if tests.is_none() {
         let module = if side == Side::Client {
             "client"
@@ -3051,6 +3063,16 @@ fn parents_made_here(p: &Program, b: &Block, owner: Option<LocalId>, fns: &mut V
         _ => {}
     });
     ok
+}
+
+/// The last line of a list's function, after which a loop it is written into
+/// goes on by itself.
+fn last_said(b: &Block) -> Option<TExprId> {
+    match b.stmts.last() {
+        _ if b.tail.is_some() => b.tail,
+        Some(TStmt::Expr { expr, .. }) => Some(*expr),
+        _ => None,
+    }
 }
 
 fn walk_own(p: &Program, b: &Block, f: &mut dyn FnMut(&TStmt)) {
@@ -4149,6 +4171,8 @@ struct Writer<'a> {
     /// writing (`Luau::surprises`).
     takes_lines: &'a HashSet<TExprId>,
     surprises: HashSet<TExprId>,
+    /// The structs this Luau reads or makes as arrays.
+    placed: std::cell::RefCell<std::collections::BTreeSet<StructId>>,
 }
 
 /// A value to work out in its turn (`Writer::in_turn`).
@@ -4180,6 +4204,8 @@ struct ListWalk {
     item: String,
     /// `filter`'s length so far, or `least`'s least number so far.
     more: String,
+    /// The lines that put an item `filter` keeps at that place.
+    put: Vec<String>,
     /// Whether `least`'s are numbers, so the first is less than `math.huge`.
     numbers: bool,
     /// The item's place, for `map`.
@@ -5892,7 +5918,22 @@ impl Writer<'_> {
         }
         match self.item_of(o) {
             Some(l) => format!("{}[{ov}]", self.cols[&(l, key.to_string())]),
-            None => format!("{ov}{}", field_access(key)),
+            None => match self.p.types.get(self.p.expr(o).ty) {
+                Ty::Struct(s, _) => format!("{ov}{}", self.key_access(*s, key)),
+                _ => format!("{ov}{}", field_access(key)),
+            },
+        }
+    }
+
+    /// A struct's key as its table is read by it: `.health`, or `[2]` where
+    /// the struct is an array (`Storage::arrays`).
+    fn key_access(&self, s: StructId, key: &str) -> String {
+        match self.storage.place(s, key) {
+            Some(i) => {
+                self.placed.borrow_mut().insert(s);
+                format!("[{i}]")
+            }
+            None => field_access(key),
         }
     }
 
@@ -6568,7 +6609,7 @@ impl Writer<'_> {
                     .keys(self.p, s)
                     .into_iter()
                     .map(|k| {
-                        let read = format!("{name}{}", field_access(&k));
+                        let read = format!("{name}{}", self.key_access(s, &k));
                         (k, read)
                     })
                     .collect()
@@ -6605,7 +6646,8 @@ impl Writer<'_> {
     }
 
     /// `list.retain(|item| keep)` on a list kept by field: kept places move
-    /// down in every column, and the places left over are cleared.
+    /// down in every column, and the places left over are cleared. While
+    /// nothing has gone from it, nothing moves.
     fn retain_columns(&mut self, l: LocalId, keep: TExprId) {
         let TExprKind::Closure { params, body } = &self.p.expr(keep).kind else {
             unreachable!(
@@ -6623,10 +6665,23 @@ impl Writer<'_> {
         self.line(&format!("local {n} = 0"));
         let len = self.column_len(l, &keys);
         self.line(&format!("local {m} = {len}"));
+        // The item is its place.
         let name = self.names[item as usize].clone();
-        // A `return` in it gives back whether this one stays, so then it is
-        // a function, given the item's place.
-        let asked = self.leaves(body).then(|| {
+        let written = self.walked(keep).is_some();
+        let at = if written {
+            self.own_item(item, body)
+        } else {
+            name.clone()
+        };
+        let mut put = vec![format!("if {n} ~= {at} then")];
+        for k in &keys {
+            let c = &self.cols[&(l, k.clone())];
+            put.push(format!("\t{c}[{n}] = {c}[{at}]"));
+        }
+        put.push("end".to_string());
+        // One that can't be written into the loop is a function, given the
+        // item's place.
+        let asked = (!written).then(|| {
             let f = self.temp();
             self.line(&format!("local function {f}({name}: number)"));
             self.indent += 1;
@@ -6637,28 +6692,27 @@ impl Writer<'_> {
             self.line("end");
             f
         });
-        self.line(&format!("for {name} = 1, {m} do"));
+        self.line(&format!("for {at} = 1, {m} do"));
         self.indent += 1;
-        match body.tail {
-            _ if let Some(f) = &asked => self.line(&format!("if {f}({name}) then")),
-            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => {
-                self.written_there(t, |c| format!("if {c} then"));
-            }
-            _ => {
-                let k = self.temp();
-                self.line(&format!("local {k}"));
-                self.fn_block(body, &Tail::Assign(k.clone()));
-                self.line(&format!("if {k} then"));
+        if at != name {
+            self.line(&format!("local {name} = {at}"));
+        }
+        let walk = ListWalk {
+            which: ListFn::Filter,
+            out: String::new(),
+            item: name.clone(),
+            more: n.clone(),
+            put,
+            numbers: false,
+            place: at,
+            end: last_said(body),
+        };
+        match asked {
+            None => self.walk_item(item, body, walk),
+            Some(f) => {
+                self.item_lines(&walk, Val::atom(format!("{f}({name})")), None, false);
             }
         }
-        self.indent += 1;
-        self.line(&format!("{n} += 1"));
-        for k in &keys {
-            let c = &self.cols[&(l, k.clone())];
-            self.line(&format!("{c}[{n}] = {c}[{name}]"));
-        }
-        self.indent -= 1;
-        self.line("end");
         self.indent -= 1;
         self.line("end");
         let i = self.temp();
@@ -6746,6 +6800,43 @@ impl Writer<'_> {
             }
         }
         out
+    }
+
+    /// Whether a value is the same wherever in a line it stands: a number, a
+    /// string, a new empty list.
+    fn written_plainly(&self, e: TExprId) -> bool {
+        match &self.p.expr(e).kind {
+            TExprKind::Number(_) | TExprKind::String(_) | TExprKind::Bool(_) | TExprKind::Nil => {
+                true
+            }
+            TExprKind::NewList(items) => items.is_empty(),
+            _ => false,
+        }
+    }
+
+    /// A struct's values, worked out in the order written, in the order of
+    /// their places: where the two differ, each that could tell goes into a
+    /// local first.
+    fn in_places(&mut self, parts: Vec<(String, String)>, order: &[String]) -> Vec<String> {
+        let in_order = parts
+            .iter()
+            .filter(|(_, text)| !is_constant_text(text))
+            .map(|(n, _)| order.iter().position(|o| o == n))
+            .is_sorted();
+        let mut held = HashMap::default();
+        for (n, text) in parts {
+            if in_order || is_plain_text(&text) {
+                held.insert(n, text);
+            } else {
+                let t = self.temp();
+                self.line(&format!("local {t} = {text}"));
+                held.insert(n, t);
+            }
+        }
+        order
+            .iter()
+            .map(|n| held.remove(n).unwrap_or_else(|| "nil".into()))
+            .collect()
     }
 
     /// `values`, with the values `force` names put in a local in any case.
@@ -7198,14 +7289,14 @@ impl Writer<'_> {
             TExprKind::NewStruct(..) if self.once_values.contains_key(&e) => false,
             TExprKind::NewStruct(s, fields) => {
                 // A value struct is made with its fields in the order
-                // declared (`value_pool`).
+                // declared (`value_pool`), and so is an array.
                 let def = &self.p.structs[*s as usize];
-                let sorted = !def.value
-                    || def
-                        .fields
+                let sorted = !(def.value || self.storage.arrays.contains_key(s))
+                    || fields
                         .iter()
-                        .map(|(n, _, _)| n)
-                        .eq(fields.iter().map(|(n, _)| n));
+                        .filter(|(_, v)| !self.written_plainly(*v))
+                        .map(|(n, _)| def.field_index(n))
+                        .is_sorted();
                 fields.iter().any(|(n, v)| {
                     let flat = self.storage.flat.contains_key(&(*s, *n));
                     let takes = match &self.p.expr(*v).kind {
@@ -10049,6 +10140,19 @@ impl Writer<'_> {
         }
     }
 
+    /// A field of a list's items as a key in a table: `name`, or `[2]` where
+    /// they are arrays.
+    fn item_key(&self, list: TExprId, field: &str) -> String {
+        let place = match self.p.types.get(self.p.expr(list).ty) {
+            Ty::List(item) => match self.p.types.get(*item) {
+                Ty::Struct(s, _) => self.storage.place(*s, field),
+                _ => None,
+            },
+            _ => None,
+        };
+        place.map_or_else(|| field_key(field), |i| format!("[{i}]"))
+    }
+
     /// Whether a type is `Player` or `Player?`.
     fn is_player(&self, ty: crate::types::TypeId) -> bool {
         let t = self.p.types.strip_optional(ty);
@@ -10300,7 +10404,7 @@ impl Writer<'_> {
                             [TStmt::Each { list, .. }] => fields
                                 .iter()
                                 .filter(|f| !self.flat_item_field(*list, f))
-                                .map(|f| f.to_string())
+                                .map(|f| self.item_key(*list, f))
                                 .collect(),
                             _ => Vec::new(),
                         };
@@ -10309,10 +10413,8 @@ impl Writer<'_> {
                         } else if fields.is_empty() {
                             "nil, ".to_string()
                         } else {
-                            let named: Vec<String> = fields
-                                .iter()
-                                .map(|f| format!("{} = true", field_key(f)))
-                                .collect();
+                            let named: Vec<String> =
+                                fields.iter().map(|f| format!("{f} = true")).collect();
                             format!("{{ {} }}, ", named.join(", "))
                         };
                         let own = match self.own_rows {
@@ -11507,27 +11609,24 @@ impl Writer<'_> {
     }
 
     /// `list.retain(keep)`: the kept values move down in order, and the
-    /// places left over are cleared. A function value written in place is
-    /// written into the loop.
+    /// places left over are cleared. A function written in place is written
+    /// into the loop (`walked`).
     fn retain(&mut self, list: TExprId, keep: TExprId) {
-        let inline = match &self.p.expr(keep).kind {
-            TExprKind::Closure { params, body }
-                if params.len() == 1
-                    && body.stmts.is_empty()
-                    && body.tail.is_some_and(|t| !self.needs_stmts(t)) =>
-            {
-                Some((params[0], body.tail.unwrap()))
-            }
-            _ => None,
-        };
+        // What its function pushes into the list stays, after those kept;
+        // one that takes items out of it stops.
+        let pushes = self.may_resize(list, keep);
+        let inline = self
+            .walked(keep)
+            .map(|(param, body)| (param, body.clone()))
+            .filter(|(_, body)| !pushes || body.stmts.is_empty());
         self.line("do");
         self.indent += 1;
         let lv = self.value(list);
         let mut l = self.held(list, lv);
         // `names.retain(|names| ...)`: the loop reads the list by its name,
-        // which the item would hide.
-        if let Some((item, _)) = inline
-            && self.names[item as usize] == l
+        // which the item would hide, or a name of the function's.
+        if let Some((param, body)) = &inline
+            && (self.names[*param as usize] == l || self.hides(body, &l))
         {
             let whole = self.temp();
             self.line(&format!("local {whole} = {l}"));
@@ -11540,9 +11639,6 @@ impl Writer<'_> {
                 self.held(keep, kv)
             }
         };
-        // What its function pushes into the list stays, after those kept;
-        // one that takes items out of it stops.
-        let pushes = self.may_resize(list, keep);
         let n = self.temp();
         let i = self.temp();
         self.line(&format!("local {n} = 0"));
@@ -11554,23 +11650,37 @@ impl Writer<'_> {
         let whole = format!("if #{l} < {last} then rivet_taken(\"retain\") end");
         self.line(&format!("for {i} = 1, {last} do"));
         self.indent += 1;
-        let item = match inline {
+        match inline {
             Some((param, body)) => {
-                let pn = self.names[param as usize].clone();
-                self.line(&format!("local {pn} = {l}[{i}]"));
-                let slot = self.handle_slot(param, &[], Some(body), false);
+                let item = self.own_item(param, &body);
+                self.line(&format!("local {item} = {l}[{i}]"));
                 if pushes {
+                    let slot = self.handle_slot(param, &[], body.tail, false);
                     let k = self.temp();
-                    self.written_there(body, |c| format!("local {k} = {c}"));
+                    self.written_there(body.tail.unwrap(), |c| format!("local {k} = {c}"));
                     self.line(&whole);
                     self.line(&format!("if {k} then"));
+                    self.indent += 1;
+                    self.line(&format!("{n} += 1"));
+                    self.line(&format!("{l}[{n}] = {item}"));
+                    self.indent -= 1;
+                    self.line("end");
+                    if slot {
+                        self.drop_handle(param);
+                    }
                 } else {
-                    self.written_there(body, |c| format!("if {c} then"));
+                    let walk = ListWalk {
+                        which: ListFn::Filter,
+                        out: l.clone(),
+                        end: last_said(&body),
+                        put: vec![format!("{l}[{n}] = {item}")],
+                        item,
+                        more: n.clone(),
+                        numbers: false,
+                        place: i.clone(),
+                    };
+                    self.walk_item(param, &body, walk);
                 }
-                if slot {
-                    self.drop_handle(param);
-                }
-                pn
             }
             None => {
                 let v = self.temp();
@@ -11583,14 +11693,13 @@ impl Writer<'_> {
                 } else {
                     self.line(&format!("if {f}({v}) then"));
                 }
-                v
+                self.indent += 1;
+                self.line(&format!("{n} += 1"));
+                self.line(&format!("{l}[{n}] = {v}"));
+                self.indent -= 1;
+                self.line("end");
             }
-        };
-        self.indent += 1;
-        self.line(&format!("{n} += 1"));
-        self.line(&format!("{l}[{n}] = {item}"));
-        self.indent -= 1;
-        self.line("end");
+        }
         self.indent -= 1;
         self.line("end");
         if pushes {
@@ -11608,6 +11717,55 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
+    }
+
+    /// Whether a name declared in a function's body, written into a loop,
+    /// hides `name` of the Luau around it.
+    fn hides(&self, body: &Block, name: &str) -> bool {
+        let mut own = HashSet::default();
+        crate::share::declared_in_block(self.p, body, &mut own);
+        own.iter().any(|&l| self.names[l as usize] == name)
+    }
+
+    /// The Luau name of the item in a loop that a list's function is written
+    /// into: its parameter's, unless a name in the body hides that one,
+    /// `|man| { let man = man.next ... }`.
+    fn own_item(&mut self, param: LocalId, body: &Block) -> String {
+        let name = self.names[param as usize].clone();
+        if name != "_" && self.hides(body, &name) {
+            self.temp()
+        } else {
+            name
+        }
+    }
+
+    /// The body of a list's function, written into the loop over the list.
+    fn walk_item(&mut self, param: LocalId, body: &Block, walk: ListWalk) {
+        let name = self.names[param as usize].clone();
+        if walk.item != name {
+            let typed = self.typed_name(param);
+            self.line(&format!("local {typed} = {}", walk.item));
+        }
+        let slot = self.handle_slot(param, &body.stmts, body.tail, false);
+        let long = !body.stmts.is_empty() || body.tail.is_some_and(|t| self.needs_stmts(t));
+        if long {
+            // What was worked out before the loop may change in it.
+            self.kept.clear();
+        }
+        let outer = self.walk.replace(walk);
+        match body.tail {
+            Some(t) if !long => {
+                self.item_said(t);
+            }
+            _ => self.loop_block(body, &Tail::Item),
+        }
+        self.walk = outer;
+        if slot {
+            self.drop_handle(param);
+        }
+        if long {
+            self.kept.clear();
+        }
     }
 
     /// Whether the function a list's `retain` or `sort` is given may push
@@ -11742,13 +11900,11 @@ impl Writer<'_> {
             ListFn::Any => (vec![format!("{out} = true")], true),
             ListFn::All => (vec![format!("{out} = false")], true),
             ListFn::Count => (vec![format!("{out} += 1")], false),
-            ListFn::Filter => (
-                vec![
-                    format!("{} += 1", w.more),
-                    format!("{out}[{}] = {item}", w.more),
-                ],
-                false,
-            ),
+            ListFn::Filter => {
+                let mut lines = vec![format!("{} += 1", w.more)];
+                lines.extend(w.put.iter().cloned());
+                (lines, false)
+            }
             ListFn::Map => {
                 self.line(&format!("{out}[{}] = {}", w.place, c.text));
                 return false;
@@ -11865,7 +12021,14 @@ impl Writer<'_> {
             _ => "_".to_string(),
         };
         let (head, item) = match &walked {
-            Some((param, _)) => (self.typed_name(*param), self.names[*param as usize].clone()),
+            Some((param, body)) => {
+                let item = self.own_item(*param, body);
+                if item == self.names[*param as usize] {
+                    (self.typed_name(*param), item)
+                } else {
+                    (item.clone(), item)
+                }
+            }
             None => {
                 let t = self.temp();
                 (t.clone(), t)
@@ -11876,38 +12039,16 @@ impl Writer<'_> {
         let walk = ListWalk {
             which,
             out: out.clone(),
+            put: vec![format!("{out}[{more}] = {item}")],
             item: item.clone(),
             more,
             numbers,
             place,
-            end: walked.as_ref().and_then(|(_, b)| match b.stmts.last() {
-                _ if b.tail.is_some() => b.tail,
-                Some(TStmt::Expr { expr, .. }) => Some(*expr),
-                _ => None,
-            }),
+            end: walked.as_ref().and_then(|(_, b)| last_said(b)),
         };
         match walked {
             Some((param, body)) => {
-                let slot = self.handle_slot(param, &body.stmts, body.tail, false);
-                let long = !body.stmts.is_empty() || body.tail.is_some_and(|t| self.needs_stmts(t));
-                if long {
-                    // What was worked out before the loop may change in it.
-                    self.kept.clear();
-                }
-                let outer = self.walk.replace(walk);
-                match body.tail {
-                    Some(t) if !long => {
-                        self.item_said(t);
-                    }
-                    _ => self.loop_block(&body, &Tail::Item),
-                }
-                self.walk = outer;
-                if slot {
-                    self.drop_handle(param);
-                }
-                if long {
-                    self.kept.clear();
-                }
+                self.walk_item(param, &body, walk);
             }
             None => {
                 self.item_lines(&walk, Val::atom(format!("{call}({item})")), None, maybe);
@@ -13495,21 +13636,22 @@ impl Writer<'_> {
                     .iter()
                     .map(|(n, _, _)| n.to_string())
                     .collect();
-                let written: Vec<&String> = parts.iter().map(|(n, _)| n).collect();
-                let in_order = written.iter().zip(&order).all(|(a, b)| *a == b);
-                let mut held = HashMap::default();
-                for (n, text) in parts {
-                    if in_order || is_plain_text(&text) {
-                        held.insert(n, text);
-                    } else {
-                        let t = self.temp();
-                        self.line(&format!("local {t} = {text}"));
-                        held.insert(n, t);
-                    }
-                }
-                let args: Vec<String> = order.iter().map(|n| held.remove(n).unwrap()).collect();
+                let args = self.in_places(parts, &order);
                 let name = &self.p.structs[s as usize].name;
                 Val::atom(format!("rivet_make_{name}({})", args.join(", ")))
+            }
+            TExprKind::NewStruct(s, fields) if let Some(keys) = self.storage.arrays.get(s) => {
+                let (s, fields, keys) = (*s, fields.clone(), keys.clone());
+                self.placed.borrow_mut().insert(s);
+                let parts = self.struct_parts(s, &fields);
+                let mut values = self.in_places(parts, &keys);
+                // A call at the end of a table gives all its values.
+                if let Some(last) = values.last_mut()
+                    && last.ends_with(')')
+                {
+                    *last = format!("({last})");
+                }
+                Val::atom(format!("{{{}}}", values.join(", ")))
             }
             TExprKind::NewStruct(s, fields) => {
                 let (s, fields) = (*s, fields.clone());
@@ -14230,6 +14372,13 @@ fn once_value(
     by_key.insert(key, out.len());
     out.push((name, vec![e]));
     Some(out.len() - 1)
+}
+
+/// Whether a value's text gives the same wherever in a line it stands: a
+/// number, a string, `nil`, a new empty table.
+fn is_constant_text(text: &str) -> bool {
+    matches!(text, "nil" | "true" | "false" | "{}")
+        || (is_plain_text(text) && !text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_'))
 }
 
 /// Luau text that reads nothing that can change: a number, a string, a
