@@ -1,0 +1,145 @@
+use arena.{arena}
+use keys.{Keys, Menu}
+use lamps.{Shades, fires, great, shade_lights}
+use numbers.{CAMERA_WIDE, METRE}
+use rivet.settings.{choice, look, pausing, put_setting, settings, settings_shown, slide}
+use rivet.sound.{hold_sounds, set_loud, wanted_of}
+use sounds.{CALLS, SWISH}
+use view.{gaze, wide}
+
+-- What each player sets for their own hand, ears and machine.
+
+client fn have_settings() {
+    let looks = look(gaze)
+
+    looks.push(slide("Field of view", at: CAMERA_WIDE, from: 46, to: 62, step: 1, shows: |at| "{at}°", sets: |at| {
+        wide = at
+        gaze.view = at
+    }))
+
+    settings(
+        [
+            ("Look", looks),
+            ("Sound", [
+                slide("Effects", sets: |at| set_loud(.Effect, at)),
+                slide("Voices", sets: |at| set_loud(.Voice, at)),
+            ]),
+            ("Picture", [
+                choice("Shadows", ["None", "Not of torches", "All"], at: 3, sets: |at| shade_lights(Shades.cases[math.round(at)])),
+            ]),
+        ],
+        keys: [("In the crypt", [Keys, Menu])],
+        named: [
+            Keys.walk: ["Forward", "Left", "Back", "Right"],
+            Keys.cut: ["Light blow"],
+            Keys.heavy: ["Heavy blow"],
+            Keys.guard: ["Shield"],
+            Keys.help: ["Help a friend, open the chest"],
+            Menu.things: ["What you own"],
+        ],
+        waits: hold_sounds,
+    )
+}
+
+client {
+    have_settings()
+}
+
+pausing(|stops| {
+    arena.rests = stops
+})
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    -- Degrees to the right and up, for a hundred points of the mouse either way.
+    right: number
+    up: number
+
+    view: number
+    swish: number
+    calls: number
+    shades: int
+}
+
+client remote fn felt() -> Felt {
+    let (yaw, pitch) = (gaze.yaw, gaze.pitch)
+    gaze.mouse_moved(Vector3(100, 100, 0))
+    let (right, up) = (math.deg(yaw - gaze.yaw), math.deg(gaze.pitch - pitch))
+    gaze.yaw = yaw
+    gaze.pitch = pitch
+
+    Felt(
+        right: right,
+        up: up,
+        view: workspace.CurrentCamera!.FieldOfView,
+        swish: wanted_of(SWISH.kind),
+        calls: wanted_of(CALLS.kind),
+        shades: great.count(|light| light.Shadows) + fires.count(|fire| fire.light.Shadows),
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the crypt") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let was = await felt(ana)
+    expect(was.right > 0 and was.up < 0 and was.swish == 1 and was.calls == 1 and was.shades > 3)
+
+    put(ana, "Mouse", 2)
+    put(ana, "Up and down turned over", 2)
+    put(ana, "Field of view", 62)
+    put(ana, "Effects", 0.5)
+    put(ana, "Voices", 0)
+    put(ana, "Shadows", 2)
+    await task.wait(0.5)
+    let now = await felt(ana)
+    expect(math.abs(now.right / was.right - 2) < 0.01 and now.up > 0)
+    expect(math.abs(now.view - was.view - 62 + CAMERA_WIDE) < 1)
+    expect(now.swish == 0.5 and now.calls == 0)
+    expect(now.shades > 0 and now.shades < was.shades)
+
+    put(ana, "Shadows", 1)
+    let least = await felt(ana)
+    expect(least.shades == 0)
+}
+
+test("the crypt waits for who is alone and reads the settings, and goes on from there") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    press(ana, .O)
+    await task.wait(0.5)
+    let tick = arena.at.tick
+    await task.wait(10)
+    expect(arena.at.tick == tick)
+    press(ana, .O)
+    await task.wait(0.5)
+
+    let man = arena.of(ana)[1]
+    let at = man.near.at
+    hold(ana, .W)
+    await task.wait(1)
+    expect(arena.at.tick - tick > 60)
+    expect((man.near.at - at).Magnitude > METRE)
+}
+
+story("how one looks round in the crypt") {
+    have_settings()
+    settings_shown("Look")
+}
+
+story("the crypt's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("what the crypt's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}

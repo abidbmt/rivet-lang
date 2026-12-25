@@ -1,3 +1,4 @@
+use rivet.keycap.{key_word}
 use rivet.window.{Window}
 
 pub client input struct Keys {
@@ -64,27 +65,19 @@ pub client fn reading() -> bool {
     chart.open
 }
 
--- What the player calls a key, by what they hold: the keyboard's, the pad's, or what the touch button says.
-pub client fn called(key: string, pad: string, touch: string) -> string {
-    match UserInputService.PreferredInput {
-        Gamepad => pad
-        Touch => touch
-        _ => key
-    }
-}
-
+-- What the player calls a key, by what they hold and what they set.
 pub client fn hand_key() -> string {
-    called("F", "D-pad up", "Help")
+    key_word(Keys.hand, touch: "Help")
 }
 
 pub client fn shoulder_key() -> string {
-    called("G", "D-pad down", "Carry")
+    key_word(Keys.shoulder, touch: "Carry")
 }
 
 pub client fn bags_key() -> string {
-    called("B", "R1", "Bags")
+    key_word(Keys.bags, touch: "Bags")
 }
 
 pub client fn map_key() -> string {
-    called("M", "Select", "Map")
+    key_word(Keys.map, touch: "Map")
 }

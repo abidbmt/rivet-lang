@@ -1,7 +1,7 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
 use chipped.{blow_up, chip_off, through_leaves}
-use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
+use clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
 use field.{Stuff, field}
 use harm.{Hit}
@@ -256,6 +256,6 @@ client {
 
     spawn {
         let carbine = Weapon.carbine.Clone() as? Carbine ?? return
-        hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY), SOUNDS)
+        hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY, look: LOOK), SOUNDS)
     }
 }

@@ -89,13 +89,30 @@ client let picked: Set[int] = Set([])
 -- The server's step now, from when its words arrive: the soonest of them is the best measure.
 client var began = math.huge
 
+-- The step at which the battle waits for its only player, if it does.
+client var rests_at: number? = nil
+
+-- It goes on from the very same step.
+pub client fn rest(stops: bool) {
+    if stops {
+        rests_at = step_now()
+    } else if let step = rests_at {
+        began = os.clock() - step * STEP
+        rests_at = nil
+    }
+}
+
 client fn hear(tick: int) {
+    if rests_at != nil {
+        return
+    }
+
     let began_then = os.clock() - tick * STEP
     began = if began_then < began { began_then } else { math.lerp(began, began_then, 0.01) }
 }
 
 pub client fn step_now() -> number {
-    (os.clock() - began) / STEP
+    rests_at ?? ((os.clock() - began) / STEP)
 }
 
 client fn put_man_away(man: Man) {
