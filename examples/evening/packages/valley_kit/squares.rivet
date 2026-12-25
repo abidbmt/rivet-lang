@@ -12,9 +12,12 @@ struct Square {
 }
 
 let SQUARE = 40         -- metres
-let NEAR = 150          -- metres to where a tree is a picture of itself
 let TURNED = 40         -- pictures looked at in a frame, whether they still face the eye
 let AT_ONCE = 60        -- parts put into the world or taken out of it in a frame, and at least a square's
+
+-- Metres to where a tree is a picture of itself. Whole trees are most of what the valley costs to draw, so a player with a
+-- weak machine brings it nearer: every tree still stands where it did.
+pub client var whole_within = 150
 
 client let squares: [Square] = []
 client let found: [Vector3: Square] = [:]
@@ -113,7 +116,7 @@ pub client fn draw_near(camera: Camera) {
         let toward = square.middle - eye
         let far = Vector3(toward.X, 0, toward.Z).Magnitude
         let ahead = toward.Dot(way) > far * 0.9
-        let whole = far < NEAR * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
+        let whole = far < whole_within * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
 
         if whole != square.whole {
             square.whole = whole

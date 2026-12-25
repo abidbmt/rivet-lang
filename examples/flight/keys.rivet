@@ -1,0 +1,63 @@
+pub client input struct Keys {
+    -- The keys are those of who plays War Thunder: W pushes, S pulls.
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    stick: Vector2
+
+    -- Up and down the throttle, sideways the rudder. Left Ctrl is less power too, but with W or S it is a command of
+    -- Studio's: Z is for there.
+    @keys((.LeftShift, .Q, .Z, .E), .Thumbstick2, touch: nil)
+    other: Vector2
+
+    -- The air brake: pressed once it stays out, held it is out for so long.
+    @keys(.H, .ButtonL2, touch: "Brake")
+    brake: bool
+
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
+    fire: bool
+
+    @keys(.F, .ButtonY, touch: "View")
+    view: bool
+
+    @keys(.C, .ButtonL3, touch: nil)
+    around: bool
+
+    @keys(.X, .ButtonX, touch: "Look")
+    look: bool
+
+    @keys(.R, .ButtonR3, touch: nil)
+    lock: bool
+
+    @keys(.V, .ButtonA, touch: nil)
+    next: bool
+
+    @keys(.MouseRightButton, .ButtonL1, touch: nil)
+    zoom: bool
+
+    @keys(.J, .DPadUp, touch: "Again")
+    again: bool
+
+    @keys(.T, .DPadDown, touch: "Friend")
+    meet: bool
+
+    -- These two are for the mouse alone, and do nothing on a controller.
+    @keys(.Two, .ButtonR1, touch: nil)
+    chase: bool
+
+    @keys(.N, .ButtonSelect, touch: nil)
+    way: bool
+
+    @keys(.G, .ButtonB, touch: "Wheels")
+    gear: bool
+
+    @keys(.L, .DPadLeft, touch: "Land")
+    home: bool
+
+    @keys(.K, .DPadRight, touch: "Keys")
+    help: bool
+}
+
+-- The brakes of the wheels are never wanted together with the air brake on a controller.
+pub client input struct Wheels {
+    @keys(.B, .ButtonL2, touch: nil)
+    halts: bool
+}
