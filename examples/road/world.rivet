@@ -1,3 +1,4 @@
+use rivet.loading.{breathe}
 use beyond.{hills_of, line_beyond}
 use dust.{draw_dust}
 use fields.{Land, Skin}
@@ -86,8 +87,6 @@ client fn draw(world: Folder, made: Surface, skin: Skin, shades: Shades = Shades
     await lay(world, "{skin}", sheet_of(made, skin, shades), "{skin}")
 }
 
-let AT_ONCE = 60        -- things put up in a frame, so that the picture goes on while the valley is made
-
 -- What of the valley follows the eye, each frame.
 pub client fn draw_valley(_: number) {
     let camera = workspace.CurrentCamera ?? return
@@ -97,11 +96,8 @@ pub client fn draw_valley(_: number) {
 }
 
 client fn plant(world: Folder, stood: [Stood]) {
-    for (i, one) in stood.enumerate() {
-        if i % AT_ONCE == 0 {
-            await task.wait()
-        }
-
+    for one in stood {
+        await breathe()
         let whole = copies(one.name, one.at, Vector3.one * one.size)
 
         if let far = far_shape(one.name) {
@@ -156,7 +152,7 @@ pub client fn build(land: Valley) {
     for i in 0..WEST * -2 // BELOW - 1 {
         let from = WEST + i * BELOW
         await draw(world, under(land, from, from + BELOW), .Turf)
-        await task.wait()
+        await breathe()
     }
 
     let shades = Shades(sun: Lighting.GetSunDirection())

@@ -8,7 +8,7 @@ use taught.{Led}
 use told.{large, middle}
 use truck_seen.{truck_now}
 use twenty.{now}
-use valley.{Place}
+use valley.{Place, field}
 use view.{held}
 
 -- Where to, what for and who with: a line at the top, a sign over the place itself, and the name of whoever of the squad
@@ -56,6 +56,10 @@ client var mate: Part? = nil
 -- Whether whoever leads or calls is so far off that one has to go to them first.
 pub client var behind = false
 client var name = ""
+
+-- When one last saw them, on this machine's clock. For a second after that they count as seen, or the sign would jump.
+client var sighted = -1000.0
+client let SIGHT_LASTS = 1
 
 -- The mate over whose head the sign stands with their name, or 0: no other name belongs there.
 pub client var signed = 0
@@ -115,6 +119,14 @@ client fn look_at_mates(me: int) {
     }
 }
 
+-- Whether somebody who stands there is in the picture, with nothing before their head.
+client fn in_sight(at: Vector3) -> bool {
+    let camera = workspace.CurrentCamera ?? return false
+    let head = at + Vector3(0, 1.6 * METRE, 0)
+    let (_, inside) = camera.WorldToViewportPoint(head)
+    inside and field.sees(camera.CFrame.Position, head)
+}
+
 client fn put_sign(at: Vector3) {
     let camera = workspace.CurrentCamera ?? return
     let size = camera.ViewportSize
@@ -171,8 +183,14 @@ pub client fn find_goal() {
     if let at = place {
         far = math.round((at - me.near.body.at).Magnitude / METRE / 5) * 5
 
-        -- Round a hedge or a house the sign stands at its corner, not behind it.
-        let first = if behind { Led.mine.round } else { nil }
+        -- Round a hedge or a house the sign stands at its corner, not behind it, and names nobody: they aren't there. Whom
+        -- one sees has it over themselves.
+        if behind and in_sight(at) {
+            sighted = os.clock()
+        }
+
+        let first = if behind and os.clock() - sighted > SIGHT_LASTS { Led.mine.round } else { nil }
+        marks = if first == nil { marks } else { "" }
         put_sign((first ?? at) + Vector3(0, over, 0) * METRE)
 
         if behind and first == nil {

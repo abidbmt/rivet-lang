@@ -14,6 +14,8 @@
 //! Two sets, A and B, are kept for comparing: the match and the files have
 //! the one that is played. The other is kept in `build/compare.json`.
 
+pub mod sliders;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -672,19 +674,19 @@ fn range(n: &Number, value: f64) -> Range {
         round_up(size * 3.0)
     };
     let low = if value < 0.0 || place { -high } else { 0.0 };
-    let step = if n.whole {
-        1.0
-    } else {
-        // A two-hundredth of the way, as 1, 2 or 5 of some place.
-        let each = high / 200.0;
-        let ten = 10f64.powf(each.log10().floor());
-        let digit = [5.0, 2.0, 1.0]
-            .into_iter()
-            .find(|d| d * ten <= each * 1.000001)
-            .unwrap_or(1.0);
-        tidy(digit * ten)
-    };
+    let step = if n.whole { 1.0 } else { step(high) };
     Range { low, high, step }
+}
+
+/// A two-hundredth of a slider's length, as 1, 2 or 5 of some place.
+fn step(long: f64) -> f64 {
+    let each = long / 200.0;
+    let ten = 10f64.powf(each.log10().floor());
+    let digit = [5.0, 2.0, 1.0]
+        .into_iter()
+        .find(|d| d * ten <= each * 1.000001)
+        .unwrap_or(1.0);
+    tidy(digit * ten)
 }
 
 #[cfg(test)]

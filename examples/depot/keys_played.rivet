@@ -27,7 +27,7 @@ client remote fn ask_stays() {
 
 test("the keys for those who are picked stay on the screen") {
     let ana = await join("Ana")
-    await task.wait(1)
+    await task.wait(3)
     press(ana, .G)
     await task.wait(0.3)
     ask_stays(ana)

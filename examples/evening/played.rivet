@@ -153,7 +153,7 @@ test("a radio is heard by whoever has one, and by nobody else") {
 test("M opens the map and folds it again") {
     ninety()
     let ana = await join("Ana")
-    await task.wait(1)
+    await task.wait(3)
     expect(not await sees(ana, "Map"))
     press(ana, .M)
     expect(await sees(ana, "Map"))

@@ -171,11 +171,6 @@ pub client fn shapes(name: string) -> [MeshPart] {
 
     known[name] = found
 
-    -- Else a tree stands without its leaves for the first seconds that one sees it.
-    spawn {
-        await ContentProvider.PreloadAsync(found)
-    }
-
     found
 }
 
