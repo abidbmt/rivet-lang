@@ -1,0 +1,8 @@
+use rivet.here.{moment_key_alone}
+
+-- In Studio, U keeps the last 15 seconds of the screen for whoever mends the depot: the eye, the keys, the sounds and
+-- the words. Its squads are in no arena, so what they did is not in it.
+
+client {
+    moment_key_alone()
+}

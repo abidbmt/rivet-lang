@@ -19,7 +19,7 @@ MATERIALS = [
     ("Paint", "paint", WOOD, 5, False),
     ("PaintUp", "paintup", WOOD, 5, False),
     ("Plaster", "plaster", PLASTER, 8, False),
-    ("Straw", "straw", LEAFY, 5, True),
+    ("Straw", "straw", LEAFY, 3, False),
     ("Turf", "grass", LEAFY, 8, True),
     ("Track", "track", GROUND, 9, True),
     ("Mud", "mud", MUD, 9, True),

@@ -312,6 +312,7 @@ impl Types {
             }
             (_, Ty::Any) => true,
             (Ty::Int, Ty::Number) => true,
+            (Ty::Distinct(_), Ty::Optional(b)) => self.fits(from, *b),
             // `Coins` is an int, so it fits where any int does; an int is
             // not Coins.
             (Ty::Distinct(d), _) => self.fits(self.distinct_bases[*d as usize], to),

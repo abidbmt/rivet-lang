@@ -79,6 +79,10 @@ enum RivetPart {
 
     -- A text, a case that holds nothing, anything else: it is part of the shape.
     Same
+
+    -- What is never sent, where it is made of something else here than what another machine has in its place: that is
+    -- kept instead.
+    Fixed
 }
 
 -- What a value is made of. Two values of one shape differ in their numbers alone.
@@ -91,6 +95,9 @@ struct RivetShape {
     -- How many numbers it has, and the place of the first one of each part.
     count: int = 0
     first: [int] = []
+
+    -- How many fields the value has. Some may be only on this machine, and are in no key.
+    size: int = 0
 
     -- Whether it is a `Since`, whose clock isn't kept.
     since: bool = false
@@ -145,14 +152,17 @@ fn name_of(value: any) -> string {
     "=({parts.join(",")})"
 }
 
--- The shape of a value, its name written to `name`: the same on every machine.
-fn shape_of(value: any, name: [string]) -> RivetShape {
+-- The shape of a value, its name written to `name`: the same on every machine. `told` is the value as another machine
+-- gets it, without what is never sent, and says which numbers there are.
+fn shape_of(value: any, told: any, name: [string]) -> RivetShape {
     let shape = RivetShape()
     let fields = fields_of(value) ?? return shape
+    let theirs = fields_of(told) ?? return shape
     let named: [(string, any)] = []
-    shape.since = fields["thaws"] != nil and fields["froze"] != nil
+    shape.since = theirs["thaws"] != nil and theirs["froze"] != nil
+    shape.size = fields.len() - (if shape.since and fields["clock"] != nil { 1 } else { 0 })
 
-    for (key, _) in fields {
+    for (key, _) in theirs {
         if key != "clock" or not shape.since {
             named.push(("{key}", key))
         }
@@ -166,7 +176,13 @@ fn shape_of(value: any, name: [string]) -> RivetShape {
 
     for (text, key) in named {
         let item = fields[key]
-        let part = part_of(item)
+        let there = theirs[key]
+        var part = part_of(item)
+
+        if part != part_of(there) or (part == .Same and item != there) {
+            part = .Fixed
+        }
+
         shape.keys.push(key)
         shape.parts.push(part)
         shape.same.push(if part == .Same { item } else { false })
@@ -178,13 +194,22 @@ fn shape_of(value: any, name: [string]) -> RivetShape {
             Number | Flag => 1
             Vector => 3
             Frame => 6
-            Fields | Same => 0
+            Fields | Same | Fixed => 0
         }
 
         match part {
             Fields => {
                 name.push("(")
-                let inside = shape_of(item, name)
+                let inside = shape_of(item, there, name)
+                shape.inside[shape.keys.len()] = inside
+                shape.count += inside.count
+                name.push(")")
+            }
+            Fixed => {
+                name.push("fixed (")
+                let only: [string: any] = ["it": there]
+                let inside = shape_of(only, only, name)
+                shape.same[shape.keys.len()] = only
                 shape.inside[shape.keys.len()] = inside
                 shape.count += inside.count
                 name.push(")")
@@ -192,6 +217,10 @@ fn shape_of(value: any, name: [string]) -> RivetShape {
             Same => name.push(name_of(item))
             _ => name.push("{part}")
         }
+    }
+
+    if shape.size != shape.keys.len() {
+        name.push("of {shape.size}")
     }
 
     shape
@@ -273,6 +302,9 @@ fn gather(fields: [string: any], shape: RivetShape, row: buffer, at: int) -> int
                 put_frame(row, at, item as? CFrame ?? return -1)
                 at += 6
             }
+            Fixed => {
+                at = gather(shape.same[i], shape.inside[i]!, row, at)
+            }
             Fields => {
                 at = gather(fields_of(item) ?? return -1, shape.inside[i]!, row, at)
 
@@ -283,7 +315,7 @@ fn gather(fields: [string: any], shape: RivetShape, row: buffer, at: int) -> int
         }
     }
 
-    if fields.len() != keys.len() + (if shape.since and fields["clock"] != nil { 1 } else { 0 }) { -1 } else { at }
+    if fields.len() != shape.size + (if shape.since and fields["clock"] != nil { 1 } else { 0 }) { -1 } else { at }
 }
 
 -- What a record is made in: where the bits lie that say which numbers changed, one for each, and after them how
@@ -352,7 +384,7 @@ fn changes(into: RivetRecord, fields: [string: any], shape: RivetShape, place: i
     for i in 1..keys.len() {
         let item = fields[keys[i]]
 
-        if item == nil {
+        if item == nil and parts[i] != .Fixed {
             return -1
         }
 
@@ -393,6 +425,9 @@ fn changes(into: RivetRecord, fields: [string: any], shape: RivetShape, place: i
                 let frame: CFrame = item
                 at = change_frame(into, place + first[i], frame, at)
             }
+            Fixed => {
+                at = changes(into, shape.same[i], shape.inside[i]!, place + first[i], at)
+            }
             Fields => {
                 let inner: [string: any] = item
                 at = changes(into, inner, shape.inside[i]!, place + first[i], at)
@@ -404,7 +439,7 @@ fn changes(into: RivetRecord, fields: [string: any], shape: RivetShape, place: i
         }
     }
 
-    if not shape.since and fields.len() != keys.len() { -1 } else { at }
+    if not shape.since and fields.len() != shape.size { -1 } else { at }
 }
 
 -- The value again, from its shape and its numbers.
@@ -434,6 +469,11 @@ fn build(shape: RivetShape, row: buffer, from: int, clock: RivetClock) -> (any, 
             Fields => {
                 let (inner, next) = build(shape.inside[i]!, row, at, clock)
                 fields[key] = inner
+                at = next
+            }
+            Fixed => {
+                let (inner, next) = build(shape.inside[i]!, row, at, clock)
+                fields[key] = (inner as? [string: any])!["it"]
                 at = next
             }
         }
@@ -882,7 +922,8 @@ pub struct Witness[N, O, K, H, E] {
 
     fn kind_of(self, near: N, placed: bool, kinds: bool, extras: int) -> RivetKind[N] {
         let name: [string] = []
-        let shape = shape_of(near, name)
+        let told = self.host.rules.near_sends.copy(near)
+        let shape = shape_of(near, told, name)
         name.push("{placed}{extras}")
         let text = name.join(" ")
 
@@ -891,7 +932,7 @@ pub struct Witness[N, O, K, H, E] {
         }
 
         self.numbered = self.numbered % 65535 + 1
-        let kind: RivetKind[N] = RivetKind(number: self.numbered, shape: shape, one: near, placed: placed, kinds: kinds, extras: extras)
+        let kind: RivetKind[N] = RivetKind(number: self.numbered, shape: shape, one: told, placed: placed, kinds: kinds, extras: extras)
         self.kinds[text] = kind
         kind
     }
@@ -900,7 +941,7 @@ pub struct Witness[N, O, K, H, E] {
     fn hears(self, of: int, what: E) {
         let tick = self.host.at.tick
         let name: [string] = []
-        let shape = shape_of(what, name)
+        let shape = shape_of(what, what, name)
         let text = if fields_of(what) == nil { name_of(what) } else { name.join(" ") }
         let block = tick // BLOCK
 
@@ -1477,7 +1518,7 @@ pub struct Scene[N, O, K, H, E] {
         for (i, sent) in piece.kinds.enumerate() {
             self.kinds[sent.number] = RivetKind(
                 number: sent.number,
-                shape: shape_of(piece.near[i], []),
+                shape: shape_of(piece.near[i], piece.near[i], []),
                 one: piece.near[i],
                 placed: sent.placed,
                 kinds: sent.kinds,
@@ -1486,7 +1527,7 @@ pub struct Scene[N, O, K, H, E] {
         }
 
         for (i, number) in piece.sounds.enumerate() {
-            self.noises[number] = RivetKind(number: number, shape: shape_of(piece.heard[i], []), one: piece.heard[i])
+            self.noises[number] = RivetKind(number: number, shape: shape_of(piece.heard[i], piece.heard[i], []), one: piece.heard[i])
         }
 
         self.parts.push(piece.text)
