@@ -1,7 +1,7 @@
 use course.{course}
 use car.{Car, Hands, put}
 use net.{Client, Server, MIND_AHEAD}
-use numbers.{BACK_SPEED}
+use world.{put_back}
 use bytes.{read_news, read_words, write_words}
 use fighter.{Fighter}
 use finger.{turned as key_turns}
@@ -381,8 +381,7 @@ server remote fn back(player: Player) {
         return
     }
 
-    let car = server.world.cars[seat]
-    put(car, track, track.behind(car.s), 0, BACK_SPEED)
+    put_back(server.world, seat, track, track.behind(server.world.cars[seat].s))
 }
 
 @limit(per_second: 3)
