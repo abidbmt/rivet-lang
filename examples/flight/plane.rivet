@@ -207,7 +207,7 @@ pub fn step(plane: Aircraft, at: Now) {
     near.asked = asks
 
     -- Brought down, one starts anew after some seconds; a grey one a little ahead of who is nearest.
-    if near.body.at.Y < 4 or falls and near.gun.falls <= 0 or at.server and anew {
+    if near.body.at.Y < 4 or (falls and near.gun.falls <= 0) or (at.server and anew) {
         if at.server and plane.player == nil {
             put(near, comes_back(plane, at.things()))
         } else if at.server {

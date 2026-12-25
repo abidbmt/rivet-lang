@@ -4,11 +4,11 @@ use glass.{show_glass}
 use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
 use clouds.{show_clouds}
-use chase.{Eased, carried, flown_on}
+use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
-use pilot.{Grey, Helper, fly_to, grey_pilot}
+use pilot.{Grey, Gunner, Helper, fly_to, grey_pilot, holds_on}
 use gun.{REACH, sight}
 use plane.{Near, Said, begin, put, rules, start}
 use sense.{Wake, dark, eased, felt, leave, tremble}
@@ -118,6 +118,11 @@ client var aimed = false
 
 -- What the helper remembers of this hand.
 client var helper = Helper()
+client let gunner = Gunner()
+
+-- Where the ring is, as it was last drawn, and how the camera outside is turned.
+client var ring: Vector3? = nil
+client var out = CFrame()
 
 -- How far the mouse has gone since the last start, and whether that or a key counts as steering.
 client var mouse_went = 0.0
@@ -253,7 +258,7 @@ client fn hold(tick: int) {
         aim = back * -1
         helper = Helper()
     } else {
-        fly_to(plane.near, aim, stick, helper)
+        fly_to(plane.near, holds_on(gunner, aim, if chasing { nil } else { ring }), stick, helper, gunner)
         stick.pitch = eased(plane.near.pilot, stick.pitch)
     }
 
@@ -301,8 +306,10 @@ client fn move_aim(camera: Camera) {
         let off = math.acos(math.clamp(aim.Dot(nose), -1, 1))
         let side = aim - nose * aim.Dot(nose)
 
-        if off > LEASH and side.Magnitude > 0.001 {
-            aim = nose * math.cos(LEASH) + side.Unit * math.sin(LEASH)
+        let leash = if inside_view { LEASH } else { LEASH * 2 }
+
+        if off > leash and side.Magnitude > 0.001 {
+            aim = nose * math.cos(leash) + side.Unit * math.sin(leash)
         }
     }
 }
@@ -484,8 +491,13 @@ client fn draw(dt: number) {
         camera.CFrame = eye * CFrame(0, -math.clamp(load - 1, -2, 8) * 0.012, 0) * lean * trembles
         camera.FieldOfView = math.lerp(74 + math.clamp(body.speed.Magnitude / 340, 0, 1.5) * 4, 28, nearer)
     } else {
-        behind = CFrame().Lerp(at.Rotation, 1)
-        camera.CFrame = CFrame(at.Position) * behind * lean * CFrame(0, 13, 62) * trembles
+        -- With the circle the horizon stays level and the picture goes where the mouse does; the aircraft flies after
+        -- it. Who holds the stick sees what the aircraft does.
+        let to = if looks { other ?? aim } else { aim }
+        let free = by_mouse and not grips
+        out = if free { level_to(out, to, dt) } else { at.Rotation * lean }
+        behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks { 40 } else { 9 })))
+        camera.CFrame = CFrame(at.Position) * behind * CFrame(0, 17, 62) * trembles
         camera.FieldOfView = math.lerp(70, 28, nearer)
     }
 
@@ -536,7 +548,8 @@ client fn draw(dt: number) {
     }
 
     -- Until somebody's first hit: what the ring is.
-    let ring_says = if points != nil and hit_at < 0 { "Point the nose at the ring and shoot" } else { "" }
+    let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
+    ring = points
     let warning = if near.gun.falls > 0 { "SHOT DOWN" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
     show_news(if os.clock() < news_until { news } else { ring_says }, warning)
 
@@ -591,13 +604,12 @@ client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFra
         unseen: unseen,
         below: under and looks,
         throttle: throttle,
-        rounds: near.gun.left,
         flown: flown,
     )
 
     let now = hints.now
 
-    if push > 0 and now == .Faster or push < 0 and now == .Slower or near.stick.brake and now == .Brake {
+    if (push > 0 and now == .Faster) or (push < 0 and now == .Slower) or (near.stick.brake and now == .Brake) {
         hints.done.add(now!)
     }
 

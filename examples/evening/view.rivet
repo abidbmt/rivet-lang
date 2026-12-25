@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Focus, Hold, STEEP, gun_at, own_eye}
+use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
@@ -33,6 +33,10 @@ pub client var held = Hold()
 
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
+
+-- Where the arms begin, and what the hand does that a run or a wall leaves free.
+pub client var arms_from = CFrame()
+pub client var free = FreeHand()
 
 -- Before each step, after the keys: what else the hands ask for.
 client fn ask() {
@@ -83,6 +87,8 @@ pub client fn draw(dt: number) {
     let at = settle.place(body, dt)
     let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
+    arms_from = shoulders_at(eye, held, how.gun)
+    free = free_hand(eye, body, held, how)
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if reading() { 0 } else { numbers.looking.mouse }
@@ -94,7 +100,7 @@ pub client fn draw(dt: number) {
     camera.CameraType = .Scriptable
     let closely = not reading() and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
     camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
-    camera.CFrame = eye
+    camera.CFrame = eye * head_of(held)
     shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
 

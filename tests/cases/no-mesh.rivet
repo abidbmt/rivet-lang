@@ -1,31 +1,63 @@
--- A shape the game makes itself is `nil` on a test player's side, as on a device whose memory for them is used up.
+-- A shape the game makes itself: `nil` for a test's second player, as on a device whose memory for them is used up, and
+-- refused as Roblox refuses it when it is too large.
 
 client var drawn = 0
 client var without = 0
+client var size = Vector3.zero
 
-client fn draw() {
+client fn draw(wide: number) {
     let options: [string: any] = [:]
 
     without += 1
     let mesh = AssetService.CreateEditableMesh(options) ?? return
     without -= 1
-    mesh.BatchAdd(.Vertex, [Vector3.zero])
-    let part = await AssetService.CreateMeshPartAsync(Content.fromObject(mesh), options) ?? return
+    let corners = mesh.BatchAdd(.Vertex, [Vector3.zero, Vector3(wide, 0, 0), Vector3(0, 0, 5)]) as? [any] ?? return
+    mesh.BatchAdd(.Face, [corners])
+    let (_, kept) = await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
+    let part = await AssetService.CreateMeshPartAsync(kept ?? return, options) ?? return
     mesh.Destroy()
     part.Parent = workspace
+    size = part.Size
     drawn += 1
 }
 
 client {
-    await draw()
+    await draw(2048)
 }
 
-client remote fn made() -> (int, int) {
-    (drawn, without)
+client remote fn made() -> (int, int, number) {
+    (drawn, without, size.X)
 }
 
-test("a game goes on without its mesh") {
+client remote fn draw_too_wide() {
+    await draw(2049)
+}
+
+client remote fn draw_nothing() {
+    let options: [string: any] = [:]
+    let mesh = AssetService.CreateEditableMesh(options) ?? return
+    mesh.AddVertex(Vector3.zero)
+    let _ = await AssetService.CreateMeshPartAsync(Content.fromObject(mesh), options)
+}
+
+test("a game goes on with its mesh, and without") {
     let ana = await join("Ana")
-    let (drawn, without) = await made(ana)
-    expect(drawn == 0 and without == 1)
+    let ben = await join("Ben")
+    await task.wait(0.5)
+    let (hers, none, wide) = await made(ana)
+    expect(hers == 1 and none == 0 and wide == 2048)
+    let (his, without, _) = await made(ben)
+    expect(his == 0 and without == 1)
+}
+
+test("a mesh wider than 2048 studs") {
+    let ana = await join("Ana")
+    draw_too_wide(ana)
+    await task.wait(0.5)
+}
+
+test("a mesh without a face") {
+    let ana = await join("Ana")
+    draw_nothing(ana)
+    await task.wait(0.5)
 }

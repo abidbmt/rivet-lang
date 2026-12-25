@@ -663,7 +663,7 @@ test("a message tells its player's things, and nothing of another's") {
         let mine = if player == ana { hers.id } else { his.id }
 
         for one in r.server.viewer_of(player)!.news {
-            expect(one.row.id == mine or not one.row.own and one.row.held.len() == 0)
+            expect(one.row.id == mine or (not one.row.own and one.row.held.len() == 0))
         }
     }
 

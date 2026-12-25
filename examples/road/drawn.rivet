@@ -4,7 +4,7 @@ use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
-use ground.{my_ground}
+use ground.{ground}
 use harm.{Harm}
 use dents.{Scratch, scratch}
 use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
@@ -126,7 +126,7 @@ client fn put(shown: Shown, found: Aboard) {
     car.motion.at = found.at.Rotation + found.at.Position / METRE
 
     let motion = car.motion
-    stand_on(motion, chassis, my_ground)
+    stand_on(motion, chassis, ground)
 
     for round in shown.skin.rounds {
         let wheel = motion.wheel(chassis, round.wheel)

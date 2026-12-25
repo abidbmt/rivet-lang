@@ -1,5 +1,5 @@
 use fields.{land_at}
-use ground.{Valley, my_ground}
+use ground.{Valley, ground}
 use numbers.{METRE, ROAD}
 use stands.{Stood}
 use valley_kit.{copied, shapes}
@@ -77,7 +77,7 @@ client let bed = Folder(Name: "Grass")
 client var stands_at = Vector3(1e6, 0, 0)
 
 client fn plant(square: Vector3) {
-    let one = patch_at(my_ground, math.round(square.X), math.round(square.Z)) ?? return
+    let one = patch_at(ground, math.round(square.X), math.round(square.Z)) ?? return
     let found = spare[one.name]?.pop()
 
     if found == nil {

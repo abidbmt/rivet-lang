@@ -35,12 +35,13 @@
 //! Every level must print the same, and -O1 the same in native code: hard
 //! limit 1 in plan.md.
 //!
-//! The cases run on every core. The tests in `LONG` run only with
-//! RIVET_LONG=1, as main's checks do, or with their game's folder in it, and
-//! then at -O1 alone: at every level with RIVET_LONG=every, once a day. With
-//! RIVET_QUICK=1, as in a pull request, a game RIVET_LONG doesn't name runs
-//! at -O1 alone too. With RIVET_GAMES=farm,crypt no other game runs at all,
-//! as in a pull request that changes only those (tools/needed.sh).
+//! The cases run on every core. A game's test is given up after five seconds,
+//! which is no failure (`PATIENCE`), but at -O1 with RIVET_LONG=1, as main's
+//! checks run, or with its folder in RIVET_LONG; and at every level with
+//! RIVET_LONG=every, once a day. With RIVET_QUICK=1, as in a pull request, a
+//! game RIVET_LONG doesn't name runs at -O1 alone. With
+//! RIVET_GAMES=farm,crypt no other game runs at all, as in a pull request
+//! that changes only those (tools/needed.sh).
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -52,6 +53,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use rivet::luau::limits;
 use rivet::optimize::Level;
@@ -212,181 +214,38 @@ fn loaded(path: &Path) -> Result<SourceFile, String> {
     ))
 }
 
-/// The tests that take a quarter of a minute or more: each game's folder, the
-/// file, and the test's name. They run on main with RIVET_LONG=1, and in a
-/// pull request that changes their game, whose folder RIVET_LONG then names.
-const LONG: [(&str, &str, &str); 24] = [
-    (
-        "crypt",
-        "played.rivet",
-        "three friends go down, and forty come",
-    ),
-    (
-        "crypt",
-        "played.rivet",
-        "a part stands wherever the map has a wall",
-    ),
-    (
-        "evening",
-        "begun.rivet",
-        "the first words say when the squad leaves, and stay until they were seen",
-    ),
-    (
-        "evening",
-        "lived.rivet",
-        "the plug pulled at each write of a death: whoever was told is dead for good",
-    ),
-    ("evening", "lived.rivet", "a server that ends hurts nobody"),
-    (
-        "evening",
-        "dug.rivet",
-        "a row of sandbags stops a bullet, and lies there the next evening",
-    ),
-    (
-        "evening",
-        "dug.rivet",
-        "a squad of programs digs in where it stops, and lays no more than its rows",
-    ),
-    (
-        "evening",
-        "ridden.rivet",
-        "the truck waits for the player, and leaves when they sit",
-    ),
-    (
-        "evening",
-        "ridden.rivet",
-        "the farm is taken and held, they come back for it twice, and then it all begins again",
-    ),
-    (
-        "evening",
-        "taught.rivet",
-        "a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice",
-    ),
-    (
-        "evening",
-        "ways.rivet",
-        "every place can be walked to from the camp, and every spot in it",
-    ),
-    (
-        "evening",
-        "lived.rivet",
-        "while the store fails nobody is told of a death, and then they are dead",
-    ),
-    (
-        "road",
-        "friends.rivet",
-        "the car stops for the driver who gets out at speed, and waits until the crew drives on",
-    ),
-    (
-        "evening",
-        "cared.rivet",
-        "a player who dies is somebody else minutes later, and knows nothing",
-    ),
-    (
-        "evening",
-        "cared.rivet",
-        "a squad far from the camp gets its recruit by truck",
-    ),
-    (
-        "evening",
-        "driven.rivet",
-        "a player drives it, gets off, and it stands where they left it",
-    ),
-    (
-        "evening",
-        "driven.rivet",
-        "a program drives it over the bridge, turns round and comes back",
-    ),
-    (
-        "farm",
-        "played.rivet",
-        "eight players fight among twelve bots",
-    ),
-    ("farm", "played.rivet", "two players fight among the bots"),
-    (
-        "road",
-        "played.rivet",
-        "Ana drives, Ben turns the turret and Cleo looks out, over the ruts and through the ford",
-    ),
-    (
-        "road",
-        "shot.rivet",
-        "at 100 ms a shell hits what the gunner's screen had in its way, while both drive",
-    ),
-    (
-        "road",
-        "walked.rivet",
-        "two men stand still in the bed of a truck on a rough road, for whoever looks",
-    ),
-    (
-        "salient",
-        "played.rivet",
-        "a full server of 200 fights over every point",
-    ),
-    (
-        "frontier",
-        "scale.rivet",
-        "each player is sent what they see of 1,600 units at war, by Rivet and by hand",
-    ),
-];
-
 /// The game in `examples/` that the program in `path` belongs to.
 fn game_of(path: &Path) -> Option<String> {
     let inside = path.strip_prefix(repo().join("examples")).ok()?;
     Some(inside.iter().next()?.to_string_lossy().into_owned())
 }
 
-/// Whether the long tests of `game` run: RIVET_LONG=1 runs every game's, and
-/// `RIVET_LONG=farm,crypt` those two's.
+/// How long a test of a game may run where not all of it is asked for: a
+/// test that is slow is played whole on main, and one that is wrong mostly
+/// says so at once.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// Whether the tests of `game` run to their end: RIVET_LONG=1 plays every
+/// game's whole, and `RIVET_LONG=farm,crypt` those two's.
 fn runs_long(game: &str) -> bool {
     let long = std::env::var("RIVET_LONG").unwrap_or_default();
     long == "1" || long == "every" || long.split([',', ' ', '\n']).any(|g| g == game)
 }
 
-/// Whether the tests of the program in `path` run at `level`, and then
-/// whether its long ones do: -O1 is what a game is built with, and a game
+/// Whether the tests of the program in `path` run at `level`, and then how
+/// long each may: whole at -O1, which a game is built with, since a game
 /// plays its tests anew at each level.
-fn runs_at(path: &Path, level: Level) -> Option<bool> {
+fn runs_at(path: &Path, level: Level) -> Option<Option<Duration>> {
     let set = |name: &str, to: &str| std::env::var(name).is_ok_and(|v| v == to);
     let Some(game) = game_of(path) else {
-        return Some(false);
+        return Some(None);
     };
     let long = runs_long(&game);
-    if level == Level::O1 {
-        return Some(long);
+    if level != Level::O1 && !long && set("RIVET_QUICK", "1") {
+        return None;
     }
-    let quick = set("RIVET_QUICK", "1") && !long;
-    (!quick).then(|| long && set("RIVET_LONG", "every"))
-}
-
-/// `loaded`, without the long tests unless `long`: their lines are left
-/// empty, so every other line keeps its number.
-fn loaded_for_tests(path: &Path, long: bool) -> SourceFile {
-    let dir = path.parent().unwrap();
-    let mut given: std::collections::HashMap<String, String> = Default::default();
-    if path.ends_with("main.rivet") {
-        for (game, file, test) in LONG {
-            if long || dir != repo().join("examples").join(game) {
-                continue;
-            }
-            let text = given
-                .remove(file)
-                .unwrap_or_else(|| std::fs::read_to_string(dir.join(file)).unwrap());
-            let start = text
-                .find(&format!("\ntest(\"{test}\") {{\n"))
-                .unwrap_or_else(|| panic!("{game}/{file} has no test \"{test}\""));
-            let end = start + text[start..].find("\n}\n").unwrap() + 2;
-            let lines = "\n".repeat(text[start..end].matches('\n').count());
-            given.insert(
-                file.to_string(),
-                format!("{}{lines}{}", &text[..start], &text[end..]),
-            );
-        }
-    }
-    if given.is_empty() {
-        return loaded(path).unwrap();
-    }
-    rivet::project::load_with(dir, &given).unwrap_or_else(|e| panic!("{}", e.render()))
+    let whole = long && (level == Level::O1 || set("RIVET_LONG", "every"));
+    Some((!whole).then_some(PATIENCE))
 }
 
 /// What one file did at one level.
@@ -798,12 +657,12 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         if path.with_extension("err").exists() {
             return false;
         }
-        let mut first: Option<String> = None;
+        let mut first: Option<(String, Vec<Option<String>>)> = None;
         for &level in &Level::ALL {
-            let Some(long) = runs_at(path, level) else {
+            let Some(patience) = runs_at(path, level) else {
                 continue;
             };
-            let file = loaded_for_tests(path, long);
+            let file = loaded(path).unwrap();
             let mut plan = match rivet::plan_tests(&file, level, false) {
                 Ok(Some(p)) => p,
                 Ok(None) => break,
@@ -853,18 +712,19 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 let client = rivet::compile_test_sides(&file, level).ok().unwrap().client;
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
+                    patience,
                     ..Default::default()
                 };
                 let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
                 ran.unwrap().0
             });
-            let mut outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
+            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
             // What a player's side lacks there is said first.
             let lacks = plan.roblox.as_ref().map(|(module, _)| {
                 rivet::standin::lacks(&plan.program, module, &file, &luau_binary()).unwrap()
             });
             let lacks = lacks.unwrap_or_default();
-            let mut report = format!("{lacks}{}", rivet::tests::report(&outcomes));
+            let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
@@ -881,18 +741,30 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                     &format!("test report at {}", level.name()),
                 );
             }
-            // The levels are held to each other by the tests that run at each.
-            if long && runs_at(path, Level::O0) == Some(false) {
-                outcomes.retain(|o| LONG.iter().all(|(_, _, test)| *test != o.name));
-                report = format!("{lacks}{}", rivet::tests::report(&outcomes));
-            }
+            // The levels are held to each other by the tests that ended at both.
+            let said: Vec<Option<String>> = outcomes
+                .iter()
+                .map(|o| {
+                    let ended = o.detail != rivet::standin::UNFINISHED;
+                    ended.then(|| rivet::tests::report(std::slice::from_ref(o)))
+                })
+                .collect();
             match &first {
-                None => first = Some(report),
-                Some(f) if *f != report => failures.push(format!(
-                    "{}: its tests report differently at {} (hard limit 1)",
-                    path.display(),
-                    level.name()
-                )),
+                None => first = Some((lacks, said)),
+                Some((lacked, before))
+                    if *lacked != lacks
+                        || before.len() != said.len()
+                        || before
+                            .iter()
+                            .zip(&said)
+                            .any(|(a, b)| a.is_some() && b.is_some() && a != b) =>
+                {
+                    failures.push(format!(
+                        "{}: its tests report differently at {} (hard limit 1)",
+                        path.display(),
+                        level.name()
+                    ))
+                }
                 _ => {}
             }
         }

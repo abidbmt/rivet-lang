@@ -26,7 +26,7 @@ fn round_him(kind: Kind, place: Place, folder: Folder) -> [MeshPart] {
     for worn in dress(kind, vehicle, Color3.new(1, 1, 1), folder).worn {
         let part = worn.part as? MeshPart ?? continue
 
-        if worn.glass or place.job == .Driver and hides(worn) {
+        if worn.glass or (place.job == .Driver and hides(worn)) {
             continue
         }
 

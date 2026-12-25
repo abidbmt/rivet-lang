@@ -1,0 +1,37 @@
+-- `and` goes before `or`, so `a and b or c` is `(a and b) or c`. It is easily
+-- misread, and warns until the brackets say it. A line of one of the two
+-- alone, or with brackets already, gives none.
+struct Guard {
+    asleep: bool
+    hurt: bool
+    calls: int
+}
+
+fn leaves(guard: Guard, night: bool) -> bool {
+    night and guard.calls == 0 or guard.hurt
+}
+
+fn stays(guard: Guard, night: bool) -> bool {
+    not guard.hurt or night and guard.calls == 0 or guard.asleep and guard.calls < 2
+}
+
+fn long(guard: Guard, night: bool) -> bool {
+    if guard.asleep or night and guard.calls > 10
+        and not guard.hurt {
+            return true
+        }
+
+    false
+}
+
+fn said(guard: Guard, night: bool) -> bool {
+    let once = (night and guard.calls == 0) or guard.hurt
+    let both = night and (guard.asleep or guard.hurt)
+    let any = night or guard.asleep or guard.hurt
+    let all = night and guard.asleep and not guard.hurt
+    once or both or any or all
+}
+
+for guard in [Guard(asleep: false, hurt: true, calls: 1), Guard(asleep: true, hurt: false, calls: 12)] {
+    print("{leaves(guard, false)} {stays(guard, true)} {long(guard, true)} {said(guard, false)}")
+}

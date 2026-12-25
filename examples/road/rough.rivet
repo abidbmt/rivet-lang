@@ -1,7 +1,7 @@
 use rivet.act.{Host, Nothing, Screen, host, screen_of}
 use arena.{rules}
 use drive.{placed}
-use ground.{Valley, ground}
+use ground.{ground}
 use heron.{HERON}
 use measure.{Shakes}
 use numbers.{METRE}
@@ -86,12 +86,12 @@ pub struct Rig {
     }
 }
 
-pub fn rig(players: [Player], land: Valley, fps: number, wire: Wire = Wire()) -> Rig {
-    let server = host(rules(land))
+pub fn rig(players: [Player], fps: number, wire: Wire = Wire()) -> Rig {
+    let server = host(rules())
     let screens: [string: Window] = [:]
 
     for player in players {
-        let screen = screen_of(rules(land, me: player), player, |_| {})
+        let screen = screen_of(rules(me: player), player, |_| {})
         screens[player.Name] = screen
         server.leave(player)
         server.join(player)
@@ -112,7 +112,7 @@ struct Driven {
 
 -- Ana drives from a place on the road, and Ben turns the turret. Gives where each step of the server had the car.
 fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, from: number, shove: bool) -> Driven {
-    let r = rig([ana, ben], ground, fps, wire: Wire(way: way))
+    let r = rig([ana, ben], fps, wire: Wire(way: way))
     let hers = r.screens[1]
     let his = r.screens[2]
     let mover = r.server.add(ana)
