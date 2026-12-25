@@ -32,7 +32,7 @@ client {
         find_leader()
         find_goal()
         draw(dt)
-        draw_gun()
+        draw_gun(dt)
         draw_shots(dt)
         draw_map()
         look_near()

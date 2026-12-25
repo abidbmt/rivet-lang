@@ -21,6 +21,7 @@ use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{soil_at}
 use war_kit.country.{startle}
 use war_kit.measure.{answered}
+use war_kit.slips.{SLIPS, along, slipped}
 use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
 
@@ -38,7 +39,6 @@ pub client var hand: Hand? = nil
 
 -- For how long the rifle has slipped out of the hands of a player who is shot down, and for how long that is seen.
 client var slips = 0.0
-let SLIPS = 0.55        -- seconds
 
 pub client fn draw_gun(dt: number) {
     let hand = hand ?? return
@@ -55,13 +55,8 @@ pub client fn draw_gun(dt: number) {
         }
     }
 
-    -- Who is shot down lets the rifle sink, and the arms with it, about the shoulders.
-    let from = workspace.CurrentCamera!.CFrame.Position - Vector3.yAxis * (0.3 * METRE)
-    let turns = CFrame.fromAxisAngle(gun.RightVector, -1.3 * slips) * CFrame.fromAxisAngle(gun.LookVector, 0.5 * slips)
-    let sinks = CFrame(from - Vector3.yAxis * ((1.2 + 3.5 * slips) * slips * METRE)) * turns * CFrame(-from)
-    let loose = free.copy()
-    loose.at = sinks * free.at
-    hand.hold_up(shown.arms, sinks * gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, sinks * shoulders, loose)
+    let sinks = slipped(gun, slips)
+    hand.hold_up(shown.arms, sinks * gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, sinks * shoulders, along(free, sinks))
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {
