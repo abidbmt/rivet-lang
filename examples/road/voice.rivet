@@ -1,4 +1,6 @@
 use rivet.car.{CarMotion}
+use rivet.engine.{EngineNow}
+use harm.{BOILS, Harm}
 
 -- What a car sounds like at a moment: how loud each thing is, in numbers alone, so that a test can ask for them.
 -- `hear.rivet` plays them.
@@ -22,6 +24,29 @@ pub fn follow(now: number, wish: number, time: number, dt: number) -> number {
 -- An engine is louder the faster it turns.
 pub fn motor_loud(turns: number) -> number {
     0.55 + 0.45 * math.clamp((turns - IDLE) / (FAST - IDLE), 0, 1)
+}
+
+-- How loud a fire is. A small one is heard already, and burning powder is a jet.
+pub fn fire_loud(harm: Harm) -> number {
+    math.max(math.sqrt(harm.fire), if harm.powder > 0 { 0.6 + 0.4 * harm.powder } else { 0 })
+}
+
+-- Water that runs out onto the hot engine hisses, and more so what boils.
+pub fn hiss_loud(engine: EngineNow) -> number {
+    if engine.water == 0 {
+        0
+    } else if engine.heat > BOILS {
+        math.min(0.4 + (engine.heat - BOILS) / 40, 0.8)
+    } else if engine.water_leak > 0 {
+        0.3
+    } else {
+        0
+    }
+}
+
+-- A flat tyre slaps, and a wheel that is gone drags its hub.
+pub fn rim_loud(motion: CarMotion) -> number {
+    if motion.gone.len() > 0 { 0.8 } else if motion.flat.len() > 0 { 0.45 } else { 0 }
 }
 
 -- Brakes grind while they hold a car that rolls: by their own pedal, or by the gas against the way it goes.
@@ -84,6 +109,18 @@ pub struct Shaken {
         self.rests = AGAIN
         math.clamp(most / KNOCKS / 2.5, 0.4, 1)
     }
+}
+
+test("water hisses while it runs out and when it boils, and not once it is gone") {
+    let engine = EngineNow()
+    expect(hiss_loud(engine) == 0)
+    engine.water_leak = 12
+    let leaks = hiss_loud(engine)
+    expect(leaks > 0)
+    engine.heat = 130
+    expect(hiss_loud(engine) > leaks)
+    engine.water = 0
+    expect(hiss_loud(engine) == 0)
 }
 
 test("a wheel knocks once for a stone, and not at all in a car that stands") {

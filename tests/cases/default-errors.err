@@ -22,13 +22,15 @@ default-errors.rivet:18:29: error[values]: `radius` goes before `label`: named v
 default-errors.rivet:19:7: error[values]: `spread` takes 3 values, and is given 4
   19 | print(spread(8, 1, "a", "b"))
      |       ^^^^^^^^^^^^^^^^^^^^^^
+    help: it is `spread(count: int, radius: number = ..., label: string = ...)`
 default-errors.rivet:20:7: error[values]: `spread` needs `count`
   20 | print(spread(radius: 2))
      |       ^^^^^^^^^^^^^^^^^
+    help: it is `spread(count: int, radius: number = ..., label: string = ...)`
 default-errors.rivet:23:17: error[values]: a function value's values have no names: give them in order
   23 |     return step(by: 2)
      |                 ^^
 default-errors.rivet:26:38: error[planned]: a default value for a remote's parameter is planned, not built yet
   26 | server remote fn buy(player: Player, count: int = 1) {
      |                                      ^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: take it away, and give the value at each call; or let it be nil, `count: int?`, and write `count ?? 1` inside

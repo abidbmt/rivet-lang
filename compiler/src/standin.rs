@@ -521,6 +521,10 @@ pub fn data(module: &str) -> String {
             "ProximityPromptStyle",
         ]);
     }
+    // A font is a family, a weight and a style, whichever way it is made.
+    if enums.contains("Font") || module.contains("Font.") {
+        enums.extend(["Font", "FontWeight", "FontStyle"]);
+    }
     for name in enums {
         let Some(&e) = api.enum_index.get(name) else {
             continue;

@@ -5,7 +5,7 @@ other-languages.rivet:6:5: error[syntax]: `!` before a value is `not` in Rivet
 other-languages.rivet:10:9: error[syntax]: two names in a `for` go in `( )` in Rivet
   10 |     for i, name in names {
      |         ^^^^^^^
-    help: a list's items, each after its place: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+    help: `for (i, name) in names.enumerate()`
 other-languages.rivet:16:9: error[syntax]: two names in a `for` go in `( )` in Rivet
   16 |     for i, name in ipairs(names) {
      |         ^^^^^^^
@@ -65,7 +65,7 @@ other-languages.rivet:87:5: error[syntax]: how many a list holds is `list.len()`
 other-languages.rivet:91:10: error[syntax]: a block goes in `{ }` in Rivet, with no `then` and no `end`
   91 |     if a then print(1) end
      |          ^^^^
-    help: `if ready { start() }`
+    help: the lines go inside: `if ready { start() }`
 other-languages.rivet:97:7: error[syntax]: `elseif` is `else if` in Rivet
   97 |     } elseif b {
      |       ^^^^^^

@@ -5,9 +5,11 @@ assert-errors.rivet:1:1: error[values]: `assert` takes what must be true, and a 
 assert-errors.rivet:2:8: error[wrong-type]: expected bool, and this is int
   2 | assert(1)
     |        ^
+   help: a bool is written `true`
 assert-errors.rivet:3:14: error[wrong-type]: expected string, and this is int
   3 | assert(true, 5)
     |              ^
+   help: a string shows it in its `{ }`: `"{5}"`
 assert-errors.rivet:4:1: error[values]: `assert` takes what must be true, and a message if you like
   4 | assert(true, "a", "b")
     | ^^^^^^^^^^^^^^^^^^^^^^

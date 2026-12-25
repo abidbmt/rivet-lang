@@ -1,0 +1,138 @@
+habits/from_luau.rivet:3:1: Write `--` on each line
+habits/from_luau.rivet:7:19: Write it as Rivet does
+habits/from_luau.rivet:13:19: Write it as Rivet does
+habits/from_luau.rivet:23:18: Write `{ print("some") }`
+habits/from_luau.rivet:28:20: Write it as Rivet does
+habits/from_luau.rivet:34:9: Write it as Rivet does
+habits/from_luau.rivet:41:5: Write it as a `loop`
+habits/from_luau.rivet:46:1: Write it as Rivet does
+habits/from_luau.rivet:50:1: Write it as Rivet does
+habits/from_luau.rivet:55:11: Write `"Hi {name}"`
+habits/from_luau.rivet:56:11: Write `"Hi {name}, {coins} coins"`
+habits/from_luau.rivet:60:15: Write `.`
+habits/from_luau.rivet:64:16: Write `if coins > 1 { "coins" } else { "coin" }`
+habits/from_luau.rivet:65:15: Write `best ?? 0`
+habits/from_luau.rivet:66:16: Write `best ?? 1`
+habits/from_luau.rivet:70:21: Write `.`
+habits/from_luau.rivet:79:23: Write `.`
+habits/from_luau.rivet:82:18: Write `Folder()`
+habits/from_luau.rivet:88:11: Write `Players`
+habits/from_luau.rivet:91:1: Write `struct Item {`
+habits/from_luau.rivet:96:17: Write `[string]`
+habits/from_luau.rivet:96:35: Write `[string: number]`
+habits/from_luau.rivet:101:13: Write `!=`
+habits/from_luau.rivet:101:20: Write `{ print(best) }`
+habits/from_luau.rivet:105:12: Write the block after `after`
+habits/from_luau.rivet:106:14: Write it as Rivet does
+habits/from_luau.rivet:109:10: Write the block after `spawn`
+habits/from_luau.rivet:119:11: Write `math.floor`
+habits/from_luau.rivet:140:15: Write it as Rivet does
+habits/from_python.rivet:9:1: Write `--`
+habits/from_python.rivet:11:1: Write `fn`
+habits/from_python.rivet:11:22: Write it as Rivet does
+habits/from_python.rivet:14:1: Write `fn`
+habits/from_python.rivet:14:29: Write it as Rivet does
+habits/from_python.rivet:24:19: Write it as Rivet does
+habits/from_python.rivet:29:18: Write `{ print("top") }`
+habits/from_python.rivet:33:16: Write `if score > 90 { "top" } else { "low" }`
+habits/from_python.rivet:38:13: Write `^`
+habits/from_python.rivet:42:11: Write `"{n}"`
+habits/from_python.rivet:46:13: Write `!= nil`
+habits/from_python.rivet:47:13: Write `== nil`
+habits/from_python.rivet:51:17: Write `true`
+habits/from_python.rivet:56:17: Write `:`
+habits/from_python.rivet:63:15: Write `number`
+habits/from_python.rivet:64:11: Write `string.format("n is %.1f", n)`
+habits/from_python.rivet:68:18: Write `..`
+habits/from_python.rivet:72:8: Write `thing is Part`
+habits/from_rust.rivet:21:1: Write `--`
+habits/from_rust.rivet:28:13: Write ``
+habits/from_rust.rivet:34:5: Write `var`
+habits/from_rust.rivet:34:22: Take the `;` away
+habits/from_rust.rivet:35:15: Take the `;` away
+habits/from_rust.rivet:36:24: Take the `;` away
+habits/from_rust.rivet:39:21: Write `int?`
+habits/from_rust.rivet:40:16: Write `n`
+habits/from_rust.rivet:40:33: Write `nil`
+habits/from_rust.rivet:43:25: Write `number`
+habits/from_rust.rivet:45:13: Write `.`
+habits/from_rust.rivet:46:13: Write `.`
+habits/from_rust.rivet:50:17: Write `[string]`
+habits/from_rust.rivet:51:16: Take it away
+habits/from_rust.rivet:56:15: Write `..`
+habits/from_rust.rivet:57:15: Write `..1`
+habits/from_rust.rivet:60:9: Write `[T]`
+habits/from_rust.rivet:65:16: Write `error("too many")`
+habits/from_rust.rivet:69:5: Write `Dog(name: "Rex")`
+habits/from_rust.rivet:81:24: Write it as Rivet does
+habits/from_rust.rivet:83:27: Write `|player| {`
+habits/from_typescript.rivet:21:1: Write `--`
+habits/from_typescript.rivet:23:1: Write `--` on each line
+habits/from_typescript.rivet:27:1: Write `use steps.{Step}`
+habits/from_typescript.rivet:29:1: Write `let`
+habits/from_typescript.rivet:29:17: Take the `;` away
+habits/from_typescript.rivet:31:18: Write `->`
+habits/from_typescript.rivet:32:12: Write `"speed ${speed}"`
+habits/from_typescript.rivet:35:1: Write `fn`
+habits/from_typescript.rivet:35:31: Write `->`
+habits/from_typescript.rivet:36:17: Take the `;` away
+habits/from_typescript.rivet:39:1: Write `fn`
+habits/from_typescript.rivet:40:11: Write `task.wait(1)`
+habits/from_typescript.rivet:43:1: Write `struct`
+habits/from_typescript.rivet:45:12: Write `bool`
+habits/from_typescript.rivet:48:1: Write `struct`
+habits/from_typescript.rivet:52:1: Write `enum Mode { Easy, VeryHard }`
+habits/from_typescript.rivet:55:16: Write `Item(name: "Rope", owned: true)`
+habits/from_typescript.rivet:56:15: Take `new` away
+habits/from_typescript.rivet:61:5: Write `for i in 0..2`
+habits/from_typescript.rivet:66:17: Write `[string]`
+habits/from_typescript.rivet:66:33: Write `[int]`
+habits/from_typescript.rivet:67:5: Write `for name in names`
+habits/from_typescript.rivet:70:16: Write `len()`
+habits/from_typescript.rivet:73:29: Write `int?`
+habits/from_typescript.rivet:74:16: Write `if ready { "go" } else { "wait" }`
+habits/from_typescript.rivet:79:11: Write `==`
+habits/from_typescript.rivet:79:17: Write `and`
+habits/from_typescript.rivet:79:22: Write `!=`
+habits/from_typescript.rivet:81:22: Write `or`
+habits/from_typescript.rivet:81:25: Write `not`
+habits/from_typescript.rivet:88:5: Write `count += 1`
+habits/from_typescript.rivet:93:21: Write `|name|`
+habits/from_typescript.rivet:97:16: Write `nil`
+habits/from_typescript.rivet:98:16: Write `nil`
+habits/from_typescript.rivet:101:17: Write `[string: int]`
+habits/from_typescript.rivet:106:11: Write `bit32.lshift(a, b)`
+habits/from_typescript.rivet:107:11: Write `bit32.bor(a, b)`
+habits/from_typescript.rivet:111:22: Write `error("no best")`
+habits/from_typescript.rivet:130:1: Write `test`
+habits/from_typescript.rivet:130:12: Write `||`
+habits/from_typescript.rivet:135:1: Write `test("takes away")`
+habits/from_typescript.rivet:136:5: Write `expect(2 - 1 == 1)`
+habits/from_luau.rivet:61:11: Write `string.upper(...)`
+habits/from_luau.rivet:71:30: Write it as Rivet does
+habits/from_luau.rivet:80:1: Write `on workspace.ChildRemoved`
+habits/from_luau.rivet:107:12: Write the block after `after`
+habits/from_luau.rivet:141:13: Write the block after `test`
+habits/from_python.rivet:4:17: Write `string`
+habits/from_python.rivet:5:11: Take `f` away
+habits/from_python.rivet:8:25: Write `string`
+habits/from_python.rivet:9:18: Write it as Rivet does
+habits/from_python.rivet:11:5: Write `else if`
+habits/from_python.rivet:11:20: Write it as Rivet does
+habits/from_python.rivet:13:9: Write it as Rivet does
+habits/from_python.rivet:52:23: Write `:`
+habits/from_python.rivet:63:18: Write `[string]`
+habits/from_rust.rivet:13:11: Write `string`
+habits/from_rust.rivet:26:13: Write `int`
+habits/from_typescript.rivet:17:1: Write `pub`
+habits/from_typescript.rivet:30:11: Write `string`
+habits/from_typescript.rivet:42:15: Write `Dog(name: "Rex")`
+habits/from_typescript.rivet:116:12: Write the block after `test`
+habits/from_luau.rivet:71:1: Write `on workspace.ChildAdded`
+habits/from_luau.rivet:142:5: Write `expect(1 + 1 == 2)`
+habits/from_rust.rivet:9:9: Write `print`
+habits/from_rust.rivet:16:5: Write `print`
+habits/from_typescript.rivet:41:9: Write `print`
+habits/from_typescript.rivet:110:5: Write `expect(1 + 1 == 2)`
+habits/from_typescript.rivet:111:5: Write `expect(1 + 1 != 3)`
+rewrote 137 old forms in 4 files

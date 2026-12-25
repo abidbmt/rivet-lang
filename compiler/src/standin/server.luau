@@ -4046,17 +4046,69 @@ for _, name in {
 } do
 	S[name] = gap_value(`\`{name}\``)
 end
--- A font by its family. One made from `Enum.Font` keeps which, since a screen is laid out by it.
-local Font = record_type("Font", { "Family", "Weight", "Style" })
+-- A font by its family. It keeps the `Enum.Font` nearest to it, since a screen is laid out by one.
+local Font, FM = record_type("Font", { "Family", "Weight", "Style" })
 do
+	-- Each `Enum.Font` whose family isn't its own name, regular and upright (asked of Roblox 0.751, 2026-12-25).
+	local FAMILIES = {
+		Legacy = "LegacyArial", ArialBold = "Arial Bold", SourceSans = "SourceSansPro", SourceSansBold = "SourceSansPro Bold",
+		SourceSansLight = "SourceSansPro Light", SourceSansItalic = "SourceSansPro Regular Italic", Bodoni = "AccanthisADFStd",
+		Garamond = "Guru", Cartoon = "ComicNeueAngular", Code = "Inconsolata", Highway = "HighwayGothic", SciFi = "Zekton",
+		Arcade = "PressStart2P", Fantasy = "Balthazar", Antique = "RomanAntique", SourceSansSemibold = "SourceSansPro SemiBold",
+		Gotham = "GothamSSm", GothamMedium = "GothamSSm Medium", GothamBold = "GothamSSm Bold", GothamBlack = "GothamSSm Heavy",
+		BuilderSansMedium = "BuilderSans Medium", BuilderSansBold = "BuilderSans Bold", BuilderSansExtraBold = "BuilderSans ExtraBold",
+		ArimoBold = "Arimo Bold",
+	}
 	local new = Font.new
+	local function of_enum(item): { any }
+		local parts = string.split(FAMILIES[item.Name] or item.Name, " ")
+		return { `rbxasset://fonts/families/{parts[1]}.json`, Enum.FontWeight[parts[2] or "Regular"], Enum.FontStyle[parts[3] or "Normal"] }
+	end
+	-- The `Enum.Font` it is, or `Unknown`, and the nearest of its family.
+	local function which(family: string, weight, style)
+		local near, far = nil, math.huge
+		for _, item in Enum.Font:GetEnumItems() do
+			if item.Name ~= "Unknown" then
+				local of = of_enum(item)
+				if of[1] == family then
+					local off = math.abs(of[2].Value - weight.Value) + if of[3] == style then 0 else 50
+					if off == 0 then
+						return item, item
+					elseif off < far then
+						near, far = item, off
+					end
+				end
+			end
+		end
+		return Enum.Font.Unknown, near or Enum.Font.Unknown
+	end
 	Font.new = function(family: string, weight, style)
-		return new(family, weight or Enum.FontWeight.Regular, style or Enum.FontStyle.Normal)
+		weight, style = weight or Enum.FontWeight.Regular, style or Enum.FontStyle.Normal
+		local made = new(family, weight, style)
+		local font, near = which(family, weight, style)
+		rawset(made, "Bold", weight.Value >= Enum.FontWeight.SemiBold.Value)
+		rawset(made, "font", font)
+		rawset(made, "near", near)
+		return made
 	end
 	Font.fromEnum = function(font)
-		local made = Font.new(`rbxasset://fonts/families/{font.Name}.json`)
-		rawset(made, "font", font)
-		return made
+		if font == Enum.Font.Unknown then
+			error("Enum.Font.Unknown can't be passed to Font.fromEnum", 2)
+		end
+		local of = of_enum(font)
+		return Font.new(of[1], of[2], of[3])
+	end
+	Font.fromName = function(name: string, weight, style)
+		if string.find(name, "[^%w_-]") then
+			error("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.", 2)
+		end
+		return Font.new(`rbxasset://fonts/families/{name}.json`, weight, style)
+	end
+	Font.fromId = function(id: number, weight, style)
+		return Font.new(`rbxassetid://{id}`, weight, style)
+	end
+	FM.__tostring = function(f)
+		return `Font \{ Family = {f.Family}, Weight = {f.Weight.Name}, Style = {f.Style.Name} }`
 	end
 end
 S.Font = Font

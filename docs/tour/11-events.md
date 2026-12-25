@@ -419,6 +419,7 @@ main.rivet:7:12: error[wrong-type]: expected int, and this is string
 main.rivet:7:19: error[wrong-type]: expected string, and this is int
   7 | honey_made("Ana", 2)
     |                   ^
+   help: a string shows it in its `{ }`: `"{2}"`
 ```
 
 So is a handler that names a value the event doesn't have, which in Luau is `nil`:

@@ -73,7 +73,7 @@ A hit begins something. A holed radiator loses its water: the needle climbs, it 
 
 A man is hurt where he was hit: the head, the chest, the arms or the legs. Bad arms load and aim slowly, bad legs brake badly, and whoever bleeds has so many seconds. No clock heals him. A player whose man is down goes on as another of the crew, with 1, 2 or 3.
 
-The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where a new car of theirs would begin, which moves up with the front, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, drive home with a car that leaks, and jump out of one that is about to blow.
+The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where a new car of theirs would begin, which moves up with the front, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, but from a truck's bed nobody walks round to the cab under fire: it stands until the shooting ends. They drive home with a car that leaks, and jump out of one that is about to blow.
 
 A car is lost when its powder blows, when all of it burns, or when nobody in it can do anything more. It stays where it stopped, as a wreck, up to six of them. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that doesn't drive, which is for its driver to say when that is a player.
 
@@ -101,7 +101,9 @@ The sounds are cut and layered from free recordings, most of the engine from an 
 
 Inside, the car: its engine under load and off the gas, the gear changes, the wheels' blows through the hull and all that is loose. With the head out of the commander's hatch, or from behind the car, the country: wind, birds, the engine in the open, gravel, mud or water under the wheels. What comes from outside is dull inside, as behind two walls of stone.
 
-A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time, and whoever is out says nothing.
+A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time. Who climbs out to help still says what he saw, and whoever is down says nothing.
+
+What a hit left goes on in the ears. Water hisses while it runs out, and more when it boils. A flat tyre slaps, and a hub without its wheel grinds. A fire is as loud as it is large, and burning powder is a jet. The driver says once that the car loses water or fuel, or that the engine runs hot; the gunner, that his turret is jammed; the commander, "Get out!" when the powder burns.
 
 The engine is heard as it is: how hard it pulls, a cylinder that fails, a knock when it is worn, too hot or without oil. Of all engines, the player's own is heard and the three nearest of the others.
 
@@ -132,6 +134,7 @@ What hangs on the armour, such as mudguards, bins and the spare wheel, stops no 
 | The truck: loaded weight, engine, fastest | 4.0 to 7.4 t (ours 5.5), 91 hp at 2,750 turns, 72 km/h | GMC CCKW, [Wikipedia](https://en.wikipedia.org/wiki/GMC_CCKW_2%C2%BD-ton_6%C3%976_truck) |
 | A wheel's way up and down | 41 cm | Commercial Motor, 4 February 1944 |
 | Holes, and what runs out of them | what the shell or splinter cut, and water 30 cm deep over it | Torricelli's law; 60% of it gets through |
+| How hard an explosive shell's pieces fly | 790 m/s: seven tenths of what the explosive has | [Gurney's law](https://en.wikipedia.org/wiki/Gurney_equations), for 85 g of TNT in 775 g of steel |
 | How often it burns | a major fire in 30.5% of the tanks that solid shot went through | [the British survey of 1945](https://tanks-encyclopedia.com/british-tank-losses-march-to-may-1945-the-war-in-north-west-europe/) |
 | Fuel tanks | 150 litres (the truck) | GMC CCKW: 40 US gallons |
 | How long a man bleeds | 1 to 2 minutes from the worst wounds, 3 to 5 from an arm or a leg | training texts of the US forces |
@@ -152,10 +155,10 @@ A thousand hits on each vehicle, from 100 to 800 metres and from all sides, with
 | Of 100 hits | ended within 10 seconds | a second minute | goes on, worse for it | nothing |
 |---|---|---|---|---|
 | Heron, solid shell | 25 | 25 | 40 | 11 |
-| Heron, explosive shell | 0 | 0 | 46 | 54 |
+| Heron, explosive shell | 0 | 5 | 77 | 19 |
 | Truck, solid shell | 36 | 20 | 37 | 7 |
-| Truck, explosive shell | 2 | 55 | 34 | 9 |
+| Truck, explosive shell | 5 | 51 | 44 | 1 |
 
-Of the solid shells that went into the Heron, 28 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks.
+Of the solid shells that went into the Heron, 28 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks. Of 200 trucks that take explosive shells into the cab or the bonnet, 135 stand after the first and 184 after the second.
 
 Forty vehicles that all leak, half of them on fire and a man bleeding in each seat, with their crews at work, take a Roblox server 0.18 ms a step in the slowest of three runs, and 0.47 ms in the slowest of their 3,600 steps.

@@ -191,7 +191,14 @@ const PATTERNS: &[(&str, &[&str])] = &[
     // shares with others.
     (
         "no-name",
-        &["* in Rivet", "* in Rivet: *", "Rivet has no metatables*"],
+        &[
+            "* in Rivet",
+            "* in Rivet: *",
+            "* in Rivet, *",
+            "Rivet has no metatables*",
+            "Rivet has no `*`: Luau's function does it",
+            "`*` runs the block written after it",
+        ],
     ),
     // An operator's method, before the words its messages share with
     // others.
@@ -794,6 +801,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* holds no values",
             "* holds one value",
             "* takes its fields by name",
+            "a struct's fields are given by their names",
+            "* needs no `as` to be *",
             "* takes its value without a name",
             "* takes its values in order, without names",
             "name the field: *",
@@ -931,7 +940,7 @@ pub fn of(message: &str) -> Option<&'static str> {
 }
 
 /// Whether `text` is `pattern`, each `*` standing for any words.
-fn fits(pattern: &str, text: &str) -> bool {
+pub(crate) fn fits(pattern: &str, text: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();
     let (first, rest) = parts.split_first().unwrap();
     let Some(mut left) = text.strip_prefix(first) else {

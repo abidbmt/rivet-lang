@@ -447,6 +447,14 @@ OVERRIDES = {
     ("AssetService", "CreateDataModelContentAsync"): [
         "CreateDataModelContentAsync(content: Content, options: any) -> (Enum.CreateContentResult, Content?)",
     ],
+    # The docs name a font's family by the type `Content`, a text's old name,
+    # and `Enum.Font` as `Font`. On a server `Family` is a string, and `new`
+    # says "string expected, got Content" (Roblox 0.751.0.7511605, 2026-12-25).
+    ("Font", "new"): [
+        "new(family: string, weight: Enum.FontWeight = default, style: Enum.FontStyle = default)",
+    ],
+    ("Font", "fromEnum"): ["fromEnum(font: Enum.Font)"],
+    ("Font", "Family"): ["Family: string"],
 }
 
 # Properties whose text Roblox shows as rich text, typed `Rich`, from the
@@ -738,14 +746,21 @@ def main():
         d = doc_datatypes[name]
         w(f"datatype {name}")
         for m in d.get("constructors") or []:
-            if live(m):
-                w(f"  new {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {name}")
+            short = m["name"].split(".", 1)[1]
+            if (name, short) in OVERRIDES:
+                for sig in OVERRIDES[(name, short)]:
+                    w(f"  new {sig} -> {name}")
+            elif live(m):
+                w(f"  new {short}{doc_params(m.get('parameters'))} -> {name}")
         for m in d.get("constants") or []:
             if live(m):
                 w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
         for m in d.get("properties") or []:
-            if live(m):
-                w(f"  field {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+            short = m["name"].split(".", 1)[1]
+            if (name, short) in OVERRIDES:
+                w(f"  field {OVERRIDES[(name, short)][0]}")
+            elif live(m):
+                w(f"  field {short}: {docs_type(m.get('type') or '') or 'any'}")
         for m in d.get("methods") or []:
             short = m["name"].split(":", 1)[1]
             if (name, short) in OVERRIDES:

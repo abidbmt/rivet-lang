@@ -17,7 +17,7 @@ let ABOUT = 16
 let PIECES = 8
 
 -- Nobody goes nearer than this to them on the way, nor farther round than that.
-let KEEPS_OFF = 24 * METRE
+let KEEPS_OFF = 38 * METRE
 let ROUND = 130 * METRE
 
 -- A leg longer than this is looked at in its middle too, once for each square of the ground.

@@ -5,7 +5,8 @@ what is wrong after a hit
       UIListLayout
       TextLabel  text "Fire"  size {1, 0}, {0, 0}
       TextLabel  text "The gunner: arm, 85 s to live"  size {1, 0}, {0, 0}
-      TextLabel  text "Water 35%     engine 131°"  size {1, 0}, {0, 0}
+      TextLabel  text "Driving home to mend it"  size {1, 0}, {0, 0}
+      TextLabel  text "Water 35%     131°"  size {1, 0}, {0, 0}
       TextLabel  text "The front left wheel is flat"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.8, 0}  size {0, 420}, {0, 0}
       UIListLayout

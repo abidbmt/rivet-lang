@@ -1,0 +1,80 @@
+habits-help.rivet:7:5: error[syntax]: a struct is made by its name in Rivet, with each field: `Dog(name: "Rex")`
+  7 |     constructor(name: string) { }
+    |     ^^^^^^^^^^^
+   help: a field may have a default, `age: int = 1`; a function without `self` makes one another way: `fn stray() -> Dog { ... }`
+habits-help.rivet:9:5: error[syntax]: `static` isn't written in Rivet
+  9 |     static fn stray() -> string { "Rex" }
+    |     ^^^^^^
+   help: a function in a struct without a `self` is the struct's own: `Dog.stray()`
+habits-help.rivet:12:18: error[syntax]: an enum's case is no number in Rivet
+  12 | enum Side { East = 1, West = 2 }
+     |                  ^
+    help: write `East` alone; a number for each comes from a function in the enum: `fn worth(self) -> int { match self { East => 1, ... } }`
+habits-help.rivet:18:9: error[syntax]: a struct's fields are read by their names in Rivet
+  18 |     let { name } = d
+     |         ^^^^^^^^
+    help: `let name = d.name`, a line for each
+habits-help.rivet:19:16: error[syntax]: nothing has `new` before it in Rivet
+  19 |     let seen = new Map()
+     |                ^^^
+    help: an empty list is `[]`, a map `[:]` and a set `Set()`, each with its type: `let seen: [string: int] = [:]`
+habits-help.rivet:20:14: error[syntax]: a name holds one type in Rivet
+  20 |     let key: string | int = 1
+     |              ^^^^^^^^^^^^
+    help: an enum holds one or another, each by its case's name: `enum Key { Word(string), Place(int) }`
+habits-help.rivet:21:17: error[syntax]: a list has no `...` in it in Rivet
+  21 |     let more = [...[1, 2], 3]
+     |                 ^^^
+    help: copy it and add to that: `let more = [1, 2].copy()`, then `more.push(item)`
+habits-help.rivet:25:9: error[syntax]: `try` goes before one call in Rivet, not before a block
+  25 |     try {
+     |         ^
+    help: `catch await store.GetAsync(key)` gives a `Result`: `match` it for its `Ok(value)` and its `Err(error)`
+habits-help.rivet:35:5: error[syntax]: one line sets one name in Rivet
+  35 |     a, b = b, a
+     |     ^^^^
+    help: to swap them, keep one first: `let was = a`, then `a = b` and `b = was`
+habits-help.rivet:36:5: error[syntax]: `del` takes nothing out in Rivet
+  36 |     del m["a"]
+     |     ^^^
+    help: `m.remove("a")`
+habits-help.rivet:37:5: error[syntax]: a function changes a top-level `var` as it is in Rivet, so `global` isn't written
+  37 |     global score
+     |     ^^^^^^^^^^^^
+    help: take the line away, and make it with `var score = ...` at the top level
+habits-help.rivet:41:5: error[syntax]: Rivet has no `goto`
+  41 |     goto done
+     |     ^^^^^^^^^
+    help: `continue` goes on with a loop's next round, `break` ends it, and either may name an outer one: `continue outer`
+habits-help.rivet:44:7: error[syntax]: a block has no `while` after it in Rivet
+  44 |     } while (score < 3)
+     |       ^^^^^
+    help: `loop { ... }` runs until a `break`: `if done { break }` at its end
+habits-help.rivet:48:5: error[no-name]: a block may be empty in Rivet: `{ }`
+  48 |     pass
+     |     ^^^^
+    help: take the `pass` away
+habits-help.rivet:52:11: error[no-name]: a number by chance is `math.random(1, 6)` in Rivet, from 1 to 6
+  52 |     print(random.randint(1, 6))
+     |           ^^^^^^
+    help: an item by chance is `items[math.random(1, items.len())]`
+habits-help.rivet:53:11: error[no-name]: Roblox's `HttpService` reads and writes JSON
+  53 |     print(JSON.stringify([1]))
+     |           ^^^^
+    help: `HttpService.JSONEncode(value)` gives the text, and `HttpService.JSONDecode(text)` the value
+habits-help.rivet:54:11: error[no-name]: a map or a struct has its own methods in Rivet
+  54 |     print(Object.keys(["a": 1]))
+     |           ^^^^^^
+    help: `prices.keys()`, `prices.values()` and `prices.len()`, and `for (name, price) in prices` walks it
+habits-help.rivet:55:11: error[no-name]: a sum is counted up with a `for` in Rivet
+  55 |     print(sum([1, 2]))
+     |           ^^^
+    help: `var total = 0`, then `for item in [1, 2] { total += item }`
+habits-help.rivet:56:5: error[no-name]: `await task.wait(2)` waits, and `os.clock()` is the time in seconds
+  56 |     time.sleep(1)
+     |     ^^^^
+    help: `after(2) { ... }` runs a block 2 seconds later, and `every(2) { ... }` each 2 seconds
+habits-help.rivet:63:1: error[no-name]: a file's tests stand one under another in Rivet, with nothing round them
+  63 | describe("sums") {
+     | ^^^^^^^^
+    help: `test("a coin is worth 5") { expect(coin.worth == 5) }`

@@ -8,6 +8,7 @@ list-errors.rivet:2:12: error[maybe-nil]: a list cannot hold nil, and this holds
 list-errors.rivet:3:17: error[needs-type]: a list holds one type, and this is string among int
   3 | let mixed = [1, "two"]
     |                 ^^^^^
+   help: a tuple holds some of each in a known order, `("Ana", 3)`; an enum is one or another, each case holding its own
 list-errors.rivet:5:13: error[wrong-type]: expected int, and this is string
   5 | primes.push("seven")
     |             ^^^^^^^
@@ -22,6 +23,7 @@ list-errors.rivet:7:1: error[numbers]: `primes[1]` is an int, and this change ma
 list-errors.rivet:8:21: error[wrong-type]: expected string, and this is int
   8 | let first: string = primes[1]
     |                     ^^^^^^^^^
+   help: a string shows it in its `{ }`: `"{primes[1]}"`
 list-errors.rivet:9:14: error[no-member]: `len` is a method of a list: call it, `len(...)`
   9 | print(primes.len)
     |              ^^^
@@ -48,6 +50,7 @@ list-errors.rivet:15:13: error[wrong-type]: expected fn(int, int) -> bool, and t
 list-errors.rivet:16:20: error[wrong-type]: expected bool, and this is int
   16 | counts.sort(|a, b| a - b)
      |                    ^^^^^
+    help: ask something of it, such as `(a - b) > 0`
 list-errors.rivet:17:1: error[no-member]: `sort` is written `list.sort(|a, b| a.score > b.score)`
   17 | counts.sort()
      | ^^^^^^^^^^^^^
@@ -57,6 +60,7 @@ list-errors.rivet:18:1: error[flow]: this value is not used
 list-errors.rivet:18:17: error[wrong-type]: expected bool, and this is int
   18 | counts.find(|n| n)
      |                 ^
+    help: ask something of it, such as `n > 0`
 list-errors.rivet:19:22: error[maybe-nil]: a list cannot hold nil, and this holds int?
   19 | let bad = counts.map(|n| if n > 1 { n } else { nil })
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
