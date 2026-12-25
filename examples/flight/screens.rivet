@@ -1,13 +1,16 @@
 use dials.{Seen}
 use flight.{Body, Inside, axes}
 use pen.{Pen, pen}
-use units.{STUD, feet}
+use units.{STUD, dial, feet, knots}
 
 -- The two screens on the panel, and the two lamps on the hood. Left: from above, who is around. Right: the engine, the
--- fuel, and the hardest pull so far.
+-- fuel, and the hardest pull so far. Under them two round dials, whose hands are drawn here and whose faces
+-- art/cockpit.py paints.
 
 let SIDE = 0.148 / STUD
 let DOTS = 970
+let DIAL = 0.076 / STUD
+let HAND = Color3.fromRGB(236, 238, 228)
 let INK = Color3.fromRGB(120, 255, 150)
 let DIM = Color3.fromRGB(46, 120, 66)
 let HUNTED = Color3.fromRGB(255, 200, 70)
@@ -30,6 +33,8 @@ struct Lamp {
 struct Screens {
     around: Pen
     state: Pen
+    knots: Pen
+    feet: Pen
     caution: Lamp
     warning: Lamp
     since: number = 0
@@ -78,10 +83,16 @@ pub client fn build_screens(model: Model) {
     let state = pen("State", SIDE, SIDE, DOTS, INK, 1, 0)
     around.part.Parent = model
     state.part.Parent = model
+    let speed = pen("Knots", DIAL, DIAL, DOTS, HAND, 1, 1)
+    let height = pen("Feet", DIAL, DIAL, DOTS, HAND, 1, 1)
+    speed.part.Parent = model
+    height.part.Parent = model
 
     screens = Screens(
         around: around,
         state: state,
+        knots: speed,
+        feet: height,
         caution: lamp("CAUTION", Color3.fromRGB(255, 170, 40), model),
         warning: lamp("WARNING", Color3.fromRGB(255, 50, 36), model),
     )
@@ -149,6 +160,26 @@ client fn show_state(pen: Pen, body: Body, inside: Inside, most: number) {
     pen.finish()
 }
 
+-- A hand, `round` degrees from the top, `long` of the dial's half.
+client fn hand(pen: Pen, round: number, long: number, thick: number) {
+    let middle = pen.size / 2
+    let way = Vector2(math.sin(math.rad(round)), -math.cos(math.rad(round)))
+    pen.line(middle - way * middle.X * 0.16, middle + way * middle.X * long, thick)
+}
+
+client fn show_hands(speed: Pen, height: Pen, body: Body) {
+    let high = body.at.Y * STUD
+    speed.begin()
+    hand(speed, math.clamp(knots(dial(body.speed.Magnitude, high)), 0, 800) / 800 * 320, 0.74, 9)
+    speed.finish()
+
+    -- The long hand goes round once each 1,000 feet, the short one each 10,000.
+    height.begin()
+    hand(height, feet(high) / 10000 % 1 * 360, 0.44, 14)
+    hand(height, feet(high) / 1000 % 1 * 360, 0.76, 8)
+    height.finish()
+}
+
 -- `warns`: too low or too slow.
 pub client fn show_screens(body: Body, inside: Inside, others: [Seen], warns: bool, dt: number) {
     let screens = screens ?? return
@@ -162,6 +193,7 @@ pub client fn show_screens(body: Body, inside: Inside, others: [Seen], warns: bo
     screens.since = 0
     show_around(screens.around, body, others)
     show_state(screens.state, body, inside, screens.most)
+    show_hands(screens.knots, screens.feet, body)
 
     -- A warning blinks, twice a second.
     light(screens.caution, inside.fuel < LITTLE)

@@ -4,7 +4,8 @@
 //! one store, and says what must hold.
 //!
 //! A run that finds something names the storm or the pull; the same numbers
-//! play it again. On main alone (`RIVET_LONG`) there are more storms.
+//! play it again. On main (`RIVET_LONG=1`) there are more storms, and most
+//! once a day (`RIVET_LONG=every`).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -92,6 +93,16 @@ fn holds(mode: &str, first: u32, last: u32) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// How many storms to play: `few` in a pull request, three times as many on
+/// main (RIVET_LONG=1), and ten times once a day (RIVET_LONG=every).
+fn storms(few: u32) -> u32 {
+    match std::env::var("RIVET_LONG").as_deref() {
+        Err(_) => few,
+        Ok("every") => few * 10,
+        Ok(_) => few * 3,
+    }
+}
+
 #[test]
 fn a_plug_pulled_at_any_step_loses_no_save() {
     holds("plug", 1, 1);
@@ -99,34 +110,19 @@ fn a_plug_pulled_at_any_step_loses_no_save() {
 
 #[test]
 fn storms_lose_no_save() {
-    let last = if std::env::var_os("RIVET_LONG").is_some() {
-        1200
-    } else {
-        120
-    };
-    holds("storms", 1, last);
+    holds("storms", 1, storms(120));
 }
 
 /// Bodies that stay when their player leaves, each held by its server.
 #[test]
 fn storms_over_held_saves_lose_none() {
-    let last = if std::env::var_os("RIVET_LONG").is_some() {
-        600
-    } else {
-        60
-    };
-    holds("bodies", 1, last);
+    holds("bodies", 1, storms(60));
 }
 
 /// What a server asks of a save that another has, or nobody.
 #[test]
 fn storms_of_asks_do_each_once_or_never() {
-    let last = if std::env::var_os("RIVET_LONG").is_some() {
-        400
-    } else {
-        40
-    };
-    holds("asks", 1, last);
+    holds("asks", 1, storms(40));
 }
 
 #[test]
@@ -142,12 +138,7 @@ fn an_older_server_writes_over_nothing_it_cannot_read() {
 
 #[test]
 fn storms_in_the_middle_of_an_update_lose_no_save() {
-    let last = if std::env::var_os("RIVET_LONG").is_some() {
-        1200
-    } else {
-        120
-    };
-    holds("updates", 1, last);
+    holds("updates", 1, storms(120));
 }
 
 #[test]

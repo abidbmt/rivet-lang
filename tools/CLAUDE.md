@@ -20,6 +20,7 @@
 | `roblox-watch.py` | The daily watch's run on today's server: `api.txt` moved to its build, every game's checks there |
 | `platform-age.py` | The log's age, at session start |
 | `cldr.py` | `framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR |
+| `see_through.py` | Whether one can look through a shape in a .glb: missing backs, by lines of sight from all around |
 
 ## Sharing Roblox's limits
 

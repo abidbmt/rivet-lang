@@ -17,8 +17,8 @@ asset struct Hangar {
     glow: Image
 }
 
-let ORANGE = Color3.fromRGB(206, 78, 22)
-let BLUE = Color3.fromRGB(38, 78, 134)
+let ORANGE = Color3.fromRGB(168, 84, 44)
+let BLUE = Color3.fromRGB(64, 86, 112)
 let RED = Color3.fromRGB(255, 40, 30)
 let GREEN = Color3.fromRGB(40, 255, 110)
 
@@ -350,7 +350,7 @@ client fn enlarge(jet: Jet, metres: number) {
 
 -- Which of the three nozzles is seen: open when it idles, closed as it pushes, and wide with the burner.
 fn opening(power: number) -> int {
-    if power < 12 or power > BURNER and power < 72 {
+    if power < 12 or (power > BURNER and power < 72) {
         2
     } else if power <= BURNER {
         1

@@ -61,7 +61,7 @@ pub fn is_niche(column: int, row: int) -> bool {
 }
 
 fn shut(column: int, row: int) -> bool {
-    is_stone(column, row) and not is_pillar(column, row) or is_niche(column, row)
+    (is_stone(column, row) and not is_pillar(column, row)) or is_niche(column, row)
 }
 
 -- The squares from one wall to the other through this one: the first of them, and how many.
@@ -95,7 +95,7 @@ pub fn is_passage(column: int, row: int) -> bool {
 }
 
 fn of_a_room(column: int, row: int) -> bool {
-    is_pillar(column, row) or not is_stone(column, row) and not is_passage(column, row)
+    is_pillar(column, row) or (not is_stone(column, row) and not is_passage(column, row))
 }
 
 -- From one wall to the other, by way of the pillars between.
