@@ -400,8 +400,72 @@ return function(S, sides)
 	end
 
 	-------------------------------------------------------------------
+	-- What is heard: a line for each sound that begins (S) or is ended (X), and ten times a second for how each that
+	-- plays goes on (V) and where the ears are (E). `watch.py` has the stand-in keep them in `S.heard`.
+	-------------------------------------------------------------------
 
 	local begun = nil
+	local playing, heard_at = {}, ""
+
+	local function film_time(mixer: number): number
+		return mixer + 4294967296 - begun * I.FRAME
+	end
+
+	local function comes_from(i): string
+		local parent = rec[i].parent
+		local at = if parent and is_a(rec[parent].class, "Attachment") then where_point(parent) else nil
+		return if at then string.format("%.1f %.1f %.1f", at.X, at.Y, at.Z) else "-"
+	end
+
+	local function sounds(side)
+		for _, one in S.heard do
+			local i = one.i
+			if one.side ~= side then
+				continue
+			elseif one.stops then
+				if playing[i] then
+					say("X", id_of(i), string.format("%.4f", film_time(one.at)))
+					playing[i] = nil
+				end
+				continue
+			end
+			local region = one.region
+			local starts = film_time(one.at)
+			playing[i] = { ends = if one.loops then math.huge else starts + (region.Max - region.Min) / one.speed, said = "" }
+			say("S", id_of(i), one.asset, region.Min, region.Max, one.speed, one.volume, if one.loops then 1 else 0, string.format("%.4f", starts), comes_from(i))
+		end
+		table.clear(S.heard)
+		local now = (I.frame() - begun) * I.FRAME
+		for i, one in playing do
+			if rec[i] == nil or rec[i].parent == nil then
+				say("X", id_of(i), string.format("%.4f", now))
+				playing[i] = nil
+			elseif now > one.ends then
+				playing[i] = nil
+			else
+				local props = rec[i].props
+				local goes = string.format("%.4f\t%.4f\t%s", props.Volume or 1, props.PlaybackSpeed or 1, comes_from(i))
+				if goes ~= one.said then
+					one.said = goes
+					say("V", id_of(i), goes)
+				end
+			end
+		end
+		for _, i in rec[side.services.Workspace].kids do
+			if rec[i].class.name == "Terrain" then
+				for _, k in rec[i].kids do
+					if rec[k].props.Name == "RivetEar" then
+						local ear = placed(where_point(k))
+						if ear ~= heard_at then
+							heard_at = ear
+							say("E", ear)
+						end
+					end
+				end
+			end
+		end
+	end
+
 	local seen_as = ""
 
 	local function look(side, now: number)
@@ -417,6 +481,7 @@ return function(S, sides)
 		try("the world", world, side.services.Workspace, now, camera.CFrame.Position)
 		local said = screen(side)
 		try("the signs", signs, side, said)
+		try("the sounds", sounds, side)
 		local all = table.concat(said, " ~~ ")
 		if all ~= last_words then
 			last_words = all

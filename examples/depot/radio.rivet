@@ -1,0 +1,256 @@
+use rivet.sound.{Recording, play}
+use places.{Place}
+use news.{News}
+use squads.{Kind}
+use map.{base_of}
+use sides.{Side}
+
+-- What comes over the radio: squads that call, those that answer an order, and who holds what. One speaks at a time,
+-- and the news waits until it is quiet. The same words are on the screen.
+
+let PAUSE = 6               -- seconds of quiet before another squad calls
+let ANSWERS = 5             -- and between two answers to orders
+let KEY = 0.05              -- between a squad's words and where it is
+
+asset struct Radio {
+    @id(106021025171631)
+    sheet: Sound
+}
+
+-- Near a base or a place: what a call says of where it is.
+pub enum Where {
+    OurBase
+    TheirBase
+    By(place: Place)
+
+    fn text(self) -> string {
+        match self {
+            OurBase => "at our base"
+            TheirBase => "at their base"
+            By(place) => "by the {place.name()}"
+        }
+    }
+}
+
+pub fn where_is(at: Vector3, side: Side) -> Where {
+    var best = Where.OurBase
+    var best_far = (at - base_of(side)).Magnitude
+    let theirs = (at - base_of(side.other())).Magnitude
+
+    if theirs < best_far {
+        best = .TheirBase
+        best_far = theirs
+    }
+
+    for place in Place.cases {
+        let far = (at - place.at()).Magnitude
+
+        if far < best_far {
+            best = .By(place)
+            best_far = far
+        }
+    }
+
+    best
+}
+
+pub enum Trouble {
+    Fire
+    Flank
+    Broke
+
+    fn text(self) -> string {
+        match self {
+            Fire => "under fire"
+            Flank => "flanked"
+            Broke => "broke, and run home"
+        }
+    }
+}
+
+-- The words of one kind of squad: from and to, in seconds of the file.
+struct Speaker {
+    fire: [(number, number)]
+    flank: [(number, number)]
+    broke: [(number, number)]
+    yes: [(number, number)]
+    base: (number, number)
+    theirs: (number, number)
+    lookout: (number, number)
+    crossroads: (number, number)
+    ore: (number, number)
+
+    fn at(self, spot: Where) -> (number, number) {
+        match spot {
+            OurBase => self.base
+            TheirBase => self.theirs
+            By(place) => match place {
+                Lookout => self.lookout
+                Crossroads => self.crossroads
+                OreField => self.ore
+            }
+        }
+    }
+
+    fn cries(self, trouble: Trouble) -> [(number, number)] {
+        match trouble {
+            Fire => self.fire
+            Flank => self.flank
+            Broke => self.broke
+        }
+    }
+}
+
+client let RIFLES = Speaker(
+    fire: [(0.25, 1.8627), (2.0627, 4.222)],
+    flank: [(4.422, 6.097), (6.297, 8.175)],
+    broke: [(8.375, 10.9128), (11.1128, 13.0943)],
+    yes: [(19.7024, 20.5135), (20.7135, 21.7215), (21.9215, 22.9522)],
+    base: (13.2943, 14.2646),
+    theirs: (14.4646, 15.4781),
+    lookout: (15.6781, 16.7513),
+    crossroads: (16.9513, 18.1261),
+    ore: (18.3261, 19.5024),
+)
+
+client let GUNNERS = Speaker(
+    fire: [(23.1522, 25.1047), (25.3047, 27.5133)],
+    flank: [(27.7133, 29.6252), (29.8252, 31.9503)],
+    broke: [(32.1503, 34.6907), (34.8907, 37.0119)],
+    yes: [(44.4954, 45.4833), (45.6833, 46.8539), (47.0539, 48.2353)],
+    base: (37.2119, 38.2822),
+    theirs: (38.4822, 39.6869),
+    lookout: (39.8869, 41.1447),
+    crossroads: (41.3447, 42.6949),
+    ore: (42.8949, 44.2954),
+)
+
+client let CAR = Speaker(
+    fire: [(48.4353, 50.2452), (50.4452, 52.554)],
+    flank: [(52.754, 54.3878), (54.5878, 56.4963)],
+    broke: [(56.6963, 59.303), (59.503, 61.4543)],
+    yes: [(68.9805, 69.9705), (70.1705, 71.3592), (71.5592, 72.7287)],
+    base: (61.6543, 62.7538),
+    theirs: (62.9538, 64.1348),
+    lookout: (64.3348, 65.5748),
+    crossroads: (65.7748, 67.1536),
+    ore: (67.3536, 68.7805),
+)
+
+client let GUN = Speaker(
+    fire: [(72.9287, 74.5291), (74.7291, 76.7971)],
+    flank: [(76.9971, 78.6491), (78.8491, 80.7447)],
+    broke: [(80.9447, 83.356), (83.556, 85.5067)],
+    yes: [(92.1985, 93.2156), (93.4156, 94.3924), (94.5924, 95.6141)],
+    base: (85.7067, 86.645),
+    theirs: (86.845, 87.9264),
+    lookout: (88.1264, 89.1634),
+    crossroads: (89.3634, 90.6151),
+    ore: (90.8151, 91.9985),
+)
+
+client let GUN_FIRES = [(95.8141, 96.9553), (97.1553, 98.4638)]
+client let GUN_EMPTY = [(98.6638, 100.535)]
+
+client fn speaker(kind: Kind) -> Speaker {
+    match kind {
+        Rifles => RIFLES
+        Gunners => GUNNERS
+        Car => CAR
+        Gun => GUN
+    }
+}
+
+fn words_of(news: News) -> (number, number) {
+    match news {
+        WeTook(place) => match place {
+            Lookout => (100.735, 102.225)
+            Crossroads => (104.134, 105.737)
+            OreField => (107.751, 109.38)
+        }
+        TheyTook(place) => match place {
+            Lookout => (102.424, 103.934)
+            Crossroads => (105.937, 107.551)
+            OreField => (109.58, 111.252)
+        }
+        BaseInDanger => (111.453, 112.913)
+        TheirBaseFalls => (113.113, 114.645)
+        Won => (114.845, 116.379)
+        Lost => (116.579, 118.21)
+    }
+}
+
+-- Until when somebody speaks, and when an order was last answered.
+client var speaks_until = -math.huge
+client var answered = -math.huge
+client let waiting: [News] = []
+
+client fn say(takes: [(number, number)], loud: number) {
+    var starts = 0.0
+
+    for (from, to) in takes {
+        let words = Recording(file: Radio.sheet, takes: [(from, to)], loud: loud, differs: 0, says: .Much, hushes: 5)
+
+        after(starts) {
+            play(words)
+        }
+
+        starts += to - from + KEY
+    }
+
+    speaks_until = os.clock() + starts
+}
+
+pub client fn is_radio(recording: Recording) -> bool {
+    recording.file == Radio.sheet
+}
+
+client fn one_of(takes: [(number, number)]) -> (number, number) {
+    takes[math.random(1, takes.len())]
+}
+
+pub client fn say_trouble(kind: Kind, trouble: Trouble, spot: Where) {
+    if os.clock() < speaks_until + PAUSE or waiting.len() > 0 {
+        return
+    }
+
+    let voice = speaker(kind)
+    say([one_of(voice.cries(trouble)), voice.at(spot)], 0.55)
+}
+
+client fn answer(takes: [(number, number)]) {
+    let now = os.clock()
+
+    if now < speaks_until or now < answered + ANSWERS {
+        return
+    }
+
+    answered = now
+    say([one_of(takes)], 0.45)
+}
+
+pub client fn say_yes(kind: Kind) {
+    answer(speaker(kind).yes)
+}
+
+pub client fn say_guns_fire() {
+    answer(GUN_FIRES)
+}
+
+pub client fn say_no_shells() {
+    if os.clock() > speaks_until {
+        say(GUN_EMPTY, 0.55)
+    }
+}
+
+pub client fn say_news(news: News) {
+    waiting.push(news)
+}
+
+client {
+    every(0.1) {
+        if waiting.len() > 0 and os.clock() > speaks_until + 0.3 {
+            say([words_of(waiting.remove(1))], 0.7)
+        }
+    }
+}

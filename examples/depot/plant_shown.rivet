@@ -6,6 +6,7 @@ use shown.{step_now}
 use march.{STEP}
 use look.{drawn, item_color, SHOT}
 use shots.{draw_blast}
+use noises.{heard_gun, heard_blast}
 
 -- What a player sees of the machines: their own side's belts with what lies on them, why a machine stands
 -- still, and the shells in the air. The server says only what was put on a belt or taken from it; where each
@@ -173,6 +174,7 @@ pub client remote fn see_shells(shells: [ShellView]) {
     for shell in shells {
         let part = drawn("Shell", Vector3(3, 3, 3), SHOT, workspace, material: .Neon)
         part.Shape = .Ball
+        heard_gun(shell.from, shell.to, shell.steps * STEP)
 
         flying.push(Flying(
             part: part,
@@ -191,6 +193,7 @@ client fn draw_shell(shell: Flying) -> bool {
     if share >= 1 {
         shell.part.Destroy()
         draw_blast(shell.to)
+        heard_blast(shell.to)
         return false
     }
 
