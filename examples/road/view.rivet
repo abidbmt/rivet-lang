@@ -11,6 +11,7 @@ use rivet.act.{RATE}
 use rivet.camera.{View, Views, heading, level}
 use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
+use rivet.settings.{settings_open}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of}
 use thumbs.{pushed}
@@ -26,7 +27,8 @@ let STEADY = 0.5
 let AHEAD = 1.2
 let HIGH = 1.62          -- the eye of a man on foot
 
-let WIDE = 70            -- degrees from the top of the picture to the bottom
+let BEHIND = 65          -- degrees from behind, from the top of the picture to the bottom
+let MOUSE = 0.2          -- degrees for each point the mouse moves
 let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = [8.0, 4.0]  -- and in the commander's glasses, for each step of their zoom
 pub let ROUND = 0.84     -- how much of the picture's height the sight's round one takes
@@ -59,7 +61,10 @@ client var points = (0.0, 0.0)
 pub client var back_at = 0.0
 
 -- Where the mouse has turned him: from north on foot and at a gun, from the front of what he is in elsewhere.
-client let gaze = Gaze(mouse: 0.2, stick: 0, view: WIDE)
+pub client let gaze = Gaze(mouse: MOUSE, stick: 0, view: 70)
+
+-- Degrees from the top of the picture to the bottom, from a seat and on foot.
+pub client var wide = 70.0
 client var sat: Seat? = nil
 client var wheel = 0.0
 
@@ -82,7 +87,8 @@ client fn turn_wheel(hands: Hands) {
         hands.gas = math.clamp(hands.gas + stick.Y, -1, 1)
     }
 
-    hands.gear = lever
+    hands.shifts = lever != nil
+    hands.gear = lever ?? 0
 
     if not drives {
         wheel = 0
@@ -98,7 +104,7 @@ client fn turn_wheel(hands: Hands) {
 client fn on_foot(_: number) -> View? {
     let man = me() ?? return nil
     let at = screen.place(man) ?? return nil
-    View(from: at.Position + Vector3(0, HIGH * METRE, 0), way: gaze.frame(), wide: WIDE, of: man.id)
+    View(from: at.Position + Vector3(0, HIGH * METRE, 0), way: gaze.frame(), wide: wide, of: man.id)
 }
 
 -- The turret whose gun is in his hands.
@@ -115,11 +121,11 @@ client fn from_seat(_: number) -> View? {
     -- moment of black costs him the shot.
     if let turret = aimed() {
         let from = if zoom > 0 { found.gun() * (turret.sight * METRE) } else { found.over(turret) }
-        return View(from: from, way: CFrame.fromOrientation(man.body.pitch, man.body.yaw, 0), wide: WIDE, of: seat, inside: true, comes: 0)
+        return View(from: from, way: CFrame.fromOrientation(man.body.pitch, man.body.yaw, 0), wide: wide, of: seat, inside: true, comes: 0)
     }
 
     let head = found.at.Rotation.Lerp(level(found.at), STEADY)
-    View(from: eye(found, place, man), way: gaze.frame(), rides: head, wide: WIDE, of: seat, inside: true)
+    View(from: eye(found, place, man), way: gaze.frame(), rides: head, wide: wide, of: seat, inside: true)
 }
 
 -- The steps of what he can look through. A cracked sight has only the first, and a broken one none.
@@ -175,7 +181,7 @@ client fn from_behind(_: number) -> View? {
 
     -- The gunner aims from there as well: he looks over the turret, and the car turns under the picture.
     if aimed() != nil {
-        return View(from: found.at.Position + Vector3(0, 2.6, 0) * METRE, way: gaze.frame(), back: back, wide: 65)
+        return View(from: found.at.Position + Vector3(0, 2.6, 0) * METRE, way: gaze.frame(), back: back, wide: BEHIND)
     }
 
     View(
@@ -184,7 +190,7 @@ client fn from_behind(_: number) -> View? {
         rides: level(found.at),
         lags: 5,
         back: back,
-        wide: 65,
+        wide: BEHIND,
     )
 }
 
@@ -231,8 +237,12 @@ pub client fn look(dt: number) {
     settle(man)
     see_loss()
 
-    let turns = pushed(Vector2(gaze.held.X, gaze.held.Y))
-    gaze.turn(turns.X * TURNS * dt, -turns.Y * LIFTS * dt)
+    let turns = if settings_open() { Vector2.zero } else { pushed(Vector2(gaze.held.X, gaze.held.Y)) }
+    gaze.turn(turns.X * TURNS * gaze.by_stick * dt, -turns.Y * LIFTS * gaze.by_stick * dt)
+
+    -- From behind one sees a little less wide, and that is no sight.
+    gaze.view = if behind { BEHIND } else { wide }
+    gaze.mouse = if behind { MOUSE * 0.91 } else { MOUSE }
     let aims = aimed() != nil
 
     -- From the sight, the gun has to come along before he can look further on.

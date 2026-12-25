@@ -1,0 +1,74 @@
+name: broken
+
+# One game a night, by turns: tools/broken.py breaks one thing after another in
+# a copy and says what none of the game's tests noticed. That is a list to read,
+# in the run's summary, so it never fails the run; tests that fail with nothing
+# broken do. By hand it takes the game it is told.
+on:
+  schedule:
+    - cron: "50 3 * * *"
+  workflow_dispatch:
+    inputs:
+      game:
+        description: A game, such as racer. Without one, tonight's.
+        required: false
+
+permissions:
+  contents: read
+
+# As in tests.yml, or its kept build would be built anew.
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 1
+
+jobs:
+  # Its name is in NO_CHECK of tools/land.py: nobody who merges waits for it.
+  broken:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Check out the branch
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: The compiler as main last built it
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-games-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-games-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        run: sh tools/kept.sh take >> "$GITHUB_ENV"
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      - name: The rivet command
+        working-directory: compiler
+        run: cargo build
+
+      - name: One thing broken after another
+        shell: bash
+        env:
+          RIVET: ${{ github.workspace }}/compiler/target/debug/rivet
+          GAME: ${{ inputs.game }}
+        run: |
+          day=$(( $(date +%s) / 86400 ))
+          set -- racer depot flight crypt farm road evening
+          shift $(( day % 7 ))
+          python3 tools/broken.py "examples/${GAME:-$1}" --breaks 200 --seed "$day" --seconds 4200 | tee broken.txt
+          { echo '```text'; sed -n '/ breaks noticed,/,$p' broken.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,164 @@
+use arena.{arena}
+use keys.{Aid, Keys, Lever}
+use rivet.settings.{choice, look, pausing, put_setting, settings, settings_shown, slide}
+use rivet.sound.{hold_sounds, set_loud, wanted_of}
+use sounds.{SAYS_FIRE, SHUTS}
+use valley_kit.squares.{whole_within}
+use view.{gaze, wide}
+
+-- What each player sets for their own hand, ears and machine.
+
+-- Metres to where a tree is a picture of itself, by the steps of its row.
+let TREES = [60, 100, 150]
+
+client fn have_settings() {
+    let looks = look(gaze, sight: true)
+    looks.push(slide("Field of view", at: 70, from: 60, to: 90, step: 1, shows: |at| "{at}°", sets: |at| { wide = at }))
+
+    settings(
+        [
+            ("Look", looks),
+            ("Sound", [
+                slide("Effects", sets: |at| set_loud(.Effect, at)),
+                slide("Voices", sets: |at| set_loud(.Voice, at)),
+            ]),
+            ("Picture", [
+                choice("Whole trees", ["Close by", "Halfway", "Far"], at: 3, sets: |at| { whole_within = TREES[math.round(at)] }),
+                choice("Shadows", ["None", "All"], at: 2, sets: |at| { Lighting.GlobalShadows = at == 2 }),
+            ]),
+        ],
+        keys: [("In the car and on foot", [Keys, Aid, Lever])],
+        named: [
+            Keys.gas: ["Brake, back", "Gas"],
+            Keys.stick: ["Forward on foot", "Left", "Back on foot", "Right"],
+            Keys.swap: ["The other shell"],
+            Keys.point: ["Point at something"],
+            Keys.back: ["Back onto the road"],
+            Keys.view: ["From behind"],
+            Keys.seat: ["In or out"],
+            Keys.first: ["The first seat"],
+            Keys.second: ["The second seat"],
+            Keys.third: ["The third seat"],
+            Aid.help: ["Help, with your hands"],
+            Aid.other: ["The other thing to do"],
+            Lever.up: ["A gear up"],
+            Lever.down: ["A gear down"],
+            Lever.itself: ["The car changes gears"],
+        ],
+        waits: hold_sounds,
+    )
+}
+
+client {
+    have_settings()
+}
+
+pausing(|stops| {
+    arena.rests = stops
+})
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    -- Degrees to the right and up, for a hundred points of the mouse either way.
+    right: number
+    up: number
+
+    view: number
+    shuts: number
+    says: number
+    trees: int
+    shadows: bool
+}
+
+client remote fn felt() -> Felt {
+    var trees = 0
+
+    for folder in workspace.GetChildren() {
+        trees += if folder.Name == "Near" { folder.GetChildren().len() } else { 0 }
+    }
+
+    let (yaw, pitch) = (gaze.yaw, gaze.pitch)
+    gaze.mouse_moved(Vector3(100, 100, 0))
+    let (right, up) = (math.deg(yaw - gaze.yaw), math.deg(gaze.pitch - pitch))
+    gaze.yaw = yaw
+    gaze.pitch = pitch
+
+    Felt(
+        right: right,
+        up: up,
+        view: workspace.CurrentCamera!.FieldOfView,
+        shuts: wanted_of(SHUTS.kind),
+        says: wanted_of(SAYS_FIRE.kind),
+        trees: trees,
+        shadows: Lighting.GlobalShadows,
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the road") {
+    let ana = await join("Ana")
+    await task.wait(12)
+    let was = await felt(ana)
+    expect(was.right > 0 and was.up < 0 and was.view == 70 and was.shuts == 1 and was.says == 1 and was.trees > 0 and was.shadows)
+
+    put(ana, "Mouse", 2)
+    put(ana, "Up and down turned over", 2)
+    put(ana, "Field of view", 80)
+    put(ana, "Effects", 0.5)
+    put(ana, "Voices", 0)
+    put(ana, "Whole trees", 1)
+    put(ana, "Shadows", 1)
+    await task.wait(3)
+    let now = await felt(ana)
+    expect(math.abs(now.right / was.right - 2) < 0.01 and now.up > 0)
+    expect(now.view == 80)
+    expect(now.shuts == 0.5 and now.says == 0)
+    expect(now.trees < was.trees and not now.shadows)
+}
+
+test("through the gun's sight the mouse is as fast as its own row says") {
+    let ana = await join("Ana")
+    await task.wait(12)
+    press(ana, .MouseRightButton)
+    await task.wait(1)
+    let was = await felt(ana)
+    expect(was.view < 40)
+    put(ana, "Through the sight", 0.5)
+    let now = await felt(ana)
+    expect(math.abs(now.right / was.right - 0.5) < 0.05)
+}
+
+test("the road waits for who is alone and reads the settings, and goes on from there") {
+    let ana = await join("Ana")
+    await task.wait(12)
+    press(ana, .O)
+    await task.wait(0.5)
+    let tick = arena.at.tick
+    await task.wait(10)
+    expect(arena.at.tick == tick)
+    press(ana, .O)
+    await task.wait(2)
+    expect(arena.at.tick - tick > 60)
+}
+
+story("how one looks round on the road") {
+    have_settings()
+    settings_shown("Look")
+}
+
+story("the road's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("what the road's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}

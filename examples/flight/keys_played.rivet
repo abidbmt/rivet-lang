@@ -1,0 +1,160 @@
+use rivet.sound.{Recording, heard_now}
+use sounds.{BRAKE, BURN, GUN, HUM}
+
+-- The F-16's keys, for the tests: what each one does, as the player sees and hears it.
+
+struct Seen {
+    -- Where they look from and to, and how far the picture reaches to the sides, in degrees.
+    eye: CFrame
+    wide: number
+
+    -- What stands before them, by its name, such as "speed" in knots.
+    says: [string: string]
+
+    engine: number
+    burner: number
+    brake: number
+    gun: number
+
+    -- The first number of what stands there.
+    fn number(self, name: string) -> number {
+        number.parse(string.match(self.says[name] ?? "", "(%d+)") ?? "") ?? error("nothing says the {name}")
+    }
+
+    fn length(self, name: string) -> int {
+        string.len(self.says[name] ?? "")
+    }
+
+    -- How many degrees they look up, and how far their right side is down.
+    fn up(self) -> number {
+        math.deg(math.asin(self.eye.LookVector.Y))
+    }
+
+    fn rolled(self) -> number {
+        -math.deg(math.asin(self.eye.RightVector.Y))
+    }
+}
+
+client fn loud(recording: Recording) -> number {
+    var sum = 0.0
+
+    for it in heard_now() {
+        if it.recording == recording {
+            sum += it.loud
+        }
+    }
+
+    sum
+}
+
+client remote fn seen() -> Seen {
+    let says: [string: string] = [:]
+
+    for thing in Players.LocalPlayer!.PlayerGui!.GetDescendants() {
+        if let label = thing as? TextLabel {
+            if label.Visible {
+                says[label.Name] = label.Text
+            }
+        }
+    }
+
+    let camera = workspace.CurrentCamera!
+    Seen(eye: camera.CFrame, wide: camera.FieldOfView, says: says, engine: loud(HUM), burner: loud(BURN), brake: loud(BRAKE), gun: loud(GUN))
+}
+
+test("the keys climb, dive and roll, as the player sees it") {
+    let ana = await join("Ana")
+    await task.wait(4)
+    let level = await seen(ana)
+    hold(ana, .S)
+    await task.wait(1.5)
+    release(ana, .S)
+    let climbs = await seen(ana)
+    assert(climbs.up() > level.up() + 8, "S lifts the nose by {climbs.up() - level.up()} degrees")
+
+    hold(ana, .W)
+    await task.wait(2)
+    release(ana, .W)
+    let dives = await seen(ana)
+    assert(dives.up() < climbs.up() - 3, "W lowers the nose by {climbs.up() - dives.up()} degrees")
+
+    hold(ana, .MouseRightButton)
+    await task.wait(1)
+    expect((await seen(ana)).wide < dives.wide - 20)
+    release(ana, .MouseRightButton)
+
+    -- From the seat the picture leans with the aircraft.
+    press(ana, .F)
+    await task.wait(1)
+    let sits = await seen(ana)
+    expect(dives.engine == 0 and sits.engine > 0.05)
+
+    hold(ana, .D)
+    await task.wait(0.5)
+    release(ana, .D)
+    let right = (await seen(ana)).rolled() - sits.rolled()
+    assert(right > 20, "D leans the aircraft {right} degrees to the right")
+
+    await task.wait(3)
+    let again = await seen(ana)
+    hold(ana, .A)
+    await task.wait(0.5)
+    release(ana, .A)
+    let left = again.rolled() - (await seen(ana)).rolled()
+    assert(left > 10, "A leans the aircraft {left} degrees to the left")
+
+    hold(ana, .LeftShift)
+    await task.wait(2)
+    let burns = await seen(ana)
+    assert(sits.burner == 0 and burns.burner > 0.1, "the burner is heard at {burns.burner}")
+}
+
+test("power, the air brake, the gun and a new start do what they say") {
+    let ana = await join("Ana")
+    await task.wait(4)
+    let plain = await seen(ana)
+    hold(ana, .LeftShift)
+    await task.wait(3)
+    release(ana, .LeftShift)
+    let burns = await seen(ana)
+    expect(burns.length("power") > plain.length("power") + 5)
+    expect(burns.number("speed") > plain.number("speed") + 15)
+
+    hold(ana, .Z)
+    await task.wait(2)
+    release(ana, .Z)
+    let idle = await seen(ana)
+    expect(idle.number("power") < 30)
+
+    press(ana, .H)
+    await task.wait(3)
+    let slow = await seen(ana)
+    expect(idle.brake == 0 and slow.brake > 0.1)
+    expect(slow.number("speed") < idle.number("speed") - 15)
+    press(ana, .H)
+
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.5)
+    let fires = await seen(ana)
+    release(ana, .MouseLeftButton)
+    expect(slow.gun == 0 and fires.gun > 0.3)
+    expect(fires.number("gun") < slow.number("gun") - 20)
+
+    press(ana, .K)
+    await task.wait(0.3)
+    expect((await seen(ana)).length("help") > plain.length("help") + 100)
+
+    -- A new start: before the runway, and behind the grey one.
+    hold(ana, .L)
+    await task.wait(0.2)
+    release(ana, .L)
+    await task.wait(1)
+    let lands = await seen(ana)
+    expect(lands.number("height") < 2500)
+
+    hold(ana, .J)
+    await task.wait(0.2)
+    release(ana, .J)
+    await task.wait(1)
+    expect((await seen(ana)).number("height") > 4000)
+}

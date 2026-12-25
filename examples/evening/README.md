@@ -121,6 +121,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [orders.rivet](orders.rivet) | Who tells whom what |
 | [officer.rivet](officer.rivet), [squads.rivet](squads.rivet) | What programs do as the officer, as a leader, and behind one |
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the evening waits meanwhile |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
 | [twenty.rivet](twenty.rivet), [goal_seen.rivet](goal_seen.rivet), [ridden.rivet](ridden.rivet) | The twenty minutes of one squad, what the screen shows of them, and their tests |
 | [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |

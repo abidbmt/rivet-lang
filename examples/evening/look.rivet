@@ -255,6 +255,29 @@ let PLANTS = 60         -- of each bed, looked for in a frame
 client let beds = [Bed(step: 2.1, reach: 17, plant: sward), Bed(step: 1.1, reach: 18, plant: tuft)]
 client let ground = Folder(Name: "Tufts")
 
+-- Short grass only so many metres round the eye. The tufts stay, and with them all that could hide somebody.
+pub client fn keep_short_grass(metres: number) {
+    let bed = beds[1]
+    bed.reach = math.floor(metres / bed.step)
+    bed.next.clear()
+
+    for (_, part) in bed.grown {
+        let list = bed.spare[part.Name] ?? []
+        list.push(part)
+        bed.spare[part.Name] = list
+    }
+
+    bed.grown.clear()
+
+    for (_, parts) in bed.spare {
+        for part in parts {
+            part.Parent = nil
+        }
+    }
+
+    bed.stands_at = Vector3(1e6, 0, 0)
+}
+
 -- Another plant of that shape. It throws no shadow.
 client fn low(from: MeshPart) -> MeshPart? {
     let part = from.Clone() ?? return nil
@@ -310,6 +333,7 @@ client fn grow(bed: Bed, where: Vector3) {
     let part = bed.spare[one.name]?.pop() ?? low(from) ?? return
     part.Size = from.Size * one.size
     part.CFrame = place_of(from, one)
+    part.Parent = ground
     part.CastShadow = (where - bed.stands_at).Magnitude * bed.step < SHADED
     bed.grown[where] = part
 }

@@ -46,20 +46,44 @@ client fn spot(at: CFrame, parent: Instance, size: Vector3 = Vector3(0.05, 0.05,
     )
 }
 
-struct Fire {
+pub struct Fire {
     light: PointLight
     bright: number
     beat: number
 }
 
-client let fires: [Fire] = []
+pub client let fires: [Fire] = []
+
+-- What throws a shadow in the light of the crypt: every shadow is drawn anew as its fire moves, which costs most here.
+pub enum Shades {
+    Without
+    Great           -- of the moon and of the gold, not of torches and candles
+    All
+}
+
+client var shades = Shades.All
+
+-- The moon and what lights the chest.
+pub client let great: [Light] = []
+
+pub client fn shade_lights(how: Shades) {
+    shades = how
+
+    for light in great {
+        light.Shadows = how != .Without
+    }
+
+    for fire in fires {
+        fire.light.Shadows = how == .All
+    }
+}
 
 -- A little light from where one looks from, so that whoever stands against a torch is still seen, and their blow with them.
 client var eyes: PointLight? = nil
 
 client fn burn(at: CFrame, parent: Instance, number: int) {
     let place = spot(at * CFrame(FLAME), parent)
-    let light = PointLight(Range: 12 * METRE, Brightness: 1.5, Color: FIRE, Shadows: true, Parent: spot(at * CFrame(LIGHT), parent))
+    let light = PointLight(Range: 12 * METRE, Brightness: 1.5, Color: FIRE, Shadows: shades == .All, Parent: spot(at * CFrame(LIGHT), parent))
     fires.push(Fire(light: light, bright: 1.5, beat: number * 7.3))
 
     ParticleEmitter(
@@ -134,7 +158,7 @@ client fn let_moon_in(steps: CFrame, parent: Instance) {
     let head = steps * (Vector3(0, 5.3, -3.7) * METRE)
     let floor = steps * (Vector3(0, 0, 4.5) * METRE)
 
-    SpotLight(Range: 60, Brightness: 9, Angle: 62, Color: MOON, Shadows: true, Face: .Front, Parent: spot(CFrame.lookAt(head, floor), parent))
+    great.push(SpotLight(Range: 60, Brightness: 9, Angle: 62, Color: MOON, Shadows: shades != .Without, Face: .Front, Parent: spot(CFrame.lookAt(head, floor), parent)))
     PointLight(Range: 7 * METRE, Brightness: 1.5, Color: MOON, Parent: spot(steps * CFrame(Vector3(0, 4.4, -3) * METRE), parent))
 
     let sky = spot(steps * CFrame(Vector3(0, 4.5, -4.28) * METRE), parent, size: Vector3(2.7 * METRE, 3 * METRE, 0.2))
@@ -151,7 +175,7 @@ client fn let_moon_in(steps: CFrame, parent: Instance) {
 }
 
 client fn gild(shrine: CFrame, parent: Instance) {
-    PointLight(Range: 9 * METRE, Brightness: 1.8, Color: GOLD, Shadows: true, Parent: spot(shrine * CFrame(Vector3(0, 1.9, 0.12) * METRE), parent))
+    great.push(PointLight(Range: 9 * METRE, Brightness: 1.8, Color: GOLD, Shadows: shades != .Without, Parent: spot(shrine * CFrame(Vector3(0, 1.9, 0.12) * METRE), parent)))
 
     for chest in marked("c") {
         -- From the front, so that it is no black box to whoever comes in.
@@ -159,14 +183,14 @@ client fn gild(shrine: CFrame, parent: Instance) {
         PointLight(Range: 6 * METRE, Brightness: 1.6, Color: GOLD, Parent: spot(CFrame(before), parent))
 
         let over = chest + Vector3(0, 5.6, 0) * METRE
-        SpotLight(Range: 9 * METRE, Brightness: 3.5, Angle: 46, Color: GOLD, Face: .Bottom, Shadows: true, Parent: spot(CFrame(over), parent))
+        great.push(SpotLight(Range: 9 * METRE, Brightness: 3.5, Angle: 46, Color: GOLD, Face: .Bottom, Shadows: shades != .Without, Parent: spot(CFrame(over), parent)))
         shaft(over, chest, 1.9 * METRE, GOLD, parent)
         dust(CFrame(chest + Vector3(0, 2, 0) * METRE), Vector3(2, 4, 2) * METRE, GOLD, parent)
     }
 }
 
 client fn light_ring(at: CFrame, parent: Instance, number: int) {
-    let light = PointLight(Range: 11 * METRE, Brightness: 0.5, Color: CANDLE, Shadows: true, Parent: spot(at * CFrame(RING), parent))
+    let light = PointLight(Range: 11 * METRE, Brightness: 0.5, Color: CANDLE, Shadows: shades == .All, Parent: spot(at * CFrame(RING), parent))
     fires.push(Fire(light: light, bright: 0.5, beat: number * 3.1 + 100))
 
     ParticleEmitter(

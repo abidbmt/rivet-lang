@@ -5,7 +5,6 @@ use numbers.{METRE, numbers}
 use orders.{send}
 use over.{how_it_ended}
 use valley.{Place}
-use voice.{speak}
 
 -- The evening played by a script, for its tests.
 
@@ -136,8 +135,9 @@ test("a radio is heard by whoever has one, and by nobody else") {
     choose(ana, .Officer)
     choose(bo, .Leader)
     await task.wait(1.2)
-    speak(bo, true)
-    speak(cy, true)
+    hold(bo, .T)
+    hold(cy, .T)
+    await task.wait(0.5)
     let heard = Mine.of(ana)!.on_air
     expect(heard.len() == 1 and heard[1] == bo)
     expect(Mine.of(cy)!.on_air.len() == 0 and Mine.of(bo)!.on_air.len() == 0)

@@ -104,6 +104,13 @@ pub struct Kept {
 
     -- The step at which a car is put back onto the road, 0 for none.
     put_back: int = 0
+
+    -- Who took a seat in the vehicle, so that nobody has to look through all the men for them.
+    riders: Set[int] = Set([])
+
+    -- Since when the vehicle stands at home, 0 while it doesn't, and until when it isn't left alone after a hit.
+    home: int = 0
+    shaken: int = 0
 }
 
 pub enum What {
@@ -121,8 +128,10 @@ pub struct Hands {
     steer: number = 0
     brake: bool = false
 
-    -- The gear he has chosen, `nil` while the gearbox changes by itself.
-    gear: int? = nil
+    -- Whether his hand is on the gear lever, and the gear it is in. Without it the gearbox changes by itself. Two of them,
+    -- since a hand that is `nil` at first isn't sent.
+    shifts: bool = false
+    gear: number = 0
 
     fire: Press = Press()
 
