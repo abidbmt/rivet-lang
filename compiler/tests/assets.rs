@@ -25,21 +25,6 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// `said` with `folder` as `name`, and `/` in its paths on each system. `rivet` shows some paths in full: macOS then puts
-/// `/private` before a temporary folder, and Windows writes the short `RUNNER~1` out.
-fn without_folder(said: String, folder: &Path, name: &str) -> String {
-    let full = folder.canonicalize().unwrap();
-    let full = full.to_str().unwrap().trim_start_matches(r"\\?\");
-    let said = said
-        .replace(full, name)
-        .replace(folder.to_str().unwrap(), name);
-    if cfg!(windows) {
-        said.replace('\\', "/")
-    } else {
-        said
-    }
-}
-
 /// `tests/art`, copied, so a test can spoil it.
 struct Game(PathBuf);
 
@@ -67,7 +52,9 @@ impl Game {
         let said = [out.stdout, out.stderr].concat();
         (
             out.status.success(),
-            without_folder(String::from_utf8(said).unwrap(), &self.0, "<game>"),
+            String::from_utf8(said)
+                .unwrap()
+                .replace(self.0.to_str().unwrap(), "<game>"),
         )
     }
 
@@ -254,7 +241,10 @@ fn rivet(here: &Path, args: &[&str]) -> (bool, String) {
         .output()
         .unwrap();
     let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-    (out.status.success(), without_folder(said, here, "<here>"))
+    (
+        out.status.success(),
+        said.replace(here.to_str().unwrap(), "<here>"),
+    )
 }
 
 /// A folder with `kit`, a package that holds `tests/art`'s files, and `one`,

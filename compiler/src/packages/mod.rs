@@ -1862,6 +1862,128 @@ pub fn describe(inst: &Installed, alias: &str) -> Result<String, String> {
     ))
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rel(version: &str, deps: &[(&str, &str, &str)]) -> Release {
+        Release {
+            version: Version::parse(version).unwrap(),
+            realm: "shared".into(),
+            deps: deps
+                .iter()
+                .map(|(a, n, r)| (a.to_string(), n.to_string(), Req::parse(r).unwrap(), false))
+                .collect(),
+        }
+    }
+
+    fn index(name: &str) -> Result<Vec<Release>, String> {
+        Ok(match name {
+            "a/app" => vec![rel(
+                "1.0.0",
+                &[("Fusion", "e/fusion", "0.2"), ("Story", "f/story", "1")],
+            )],
+            "f/story" => vec![rel("1.0.0", &[("Fusion", "e/fusion", "0.3")])],
+            "e/fusion" => vec![rel("0.2.0", &[]), rel("0.2.1", &[]), rel("0.3.0", &[])],
+            "p/photo" => vec![rel(
+                "1.0.0",
+                &[("Trove", "s/trove", "1.5.1"), ("Par", "p/par", "1")],
+            )],
+            "p/par" => vec![rel("1.0.0", &[("Trove", "s/trove", "=1.5.1")])],
+            "s/trove" => vec![rel("1.5.1", &[]), rel("1.6.0", &[])],
+            _ => return Err(format!("no {name}")),
+        })
+    }
+
+    fn ids(lock: &[LockedLuau]) -> Vec<String> {
+        lock.iter().map(|l| l.id()).collect()
+    }
+
+    #[test]
+    fn two_lines_side_by_side() {
+        let (game, lock) = resolve(
+            &[("app".into(), "a/app".into(), Req::parse("1").unwrap())],
+            &[],
+            &mut index,
+        )
+        .unwrap();
+        assert_eq!(game, vec![("app".to_string(), "a/app@1.0.0".to_string())]);
+        assert_eq!(
+            ids(&lock),
+            [
+                "a/app@1.0.0",
+                "e/fusion@0.2.1",
+                "e/fusion@0.3.0",
+                "f/story@1.0.0"
+            ]
+        );
+        let story = lock.iter().find(|l| l.name == "f/story").unwrap();
+        assert_eq!(
+            story.deps,
+            vec![("Fusion".to_string(), "e/fusion@0.3.0".to_string())]
+        );
+    }
+
+    #[test]
+    fn one_version_that_fits_both() {
+        let (_, lock) = resolve(
+            &[("photo".into(), "p/photo".into(), Req::parse("1").unwrap())],
+            &[],
+            &mut index,
+        )
+        .unwrap();
+        assert_eq!(
+            ids(&lock),
+            ["p/par@1.0.0", "p/photo@1.0.0", "s/trove@1.5.1"]
+        );
+    }
+
+    #[test]
+    fn a_locked_version_stays() {
+        let (_, lock) = resolve(
+            &[("f".into(), "e/fusion".into(), Req::parse("0.2").unwrap())],
+            &[("e/fusion".into(), Version::parse("0.2.0").unwrap())],
+            &mut index,
+        )
+        .unwrap();
+        assert_eq!(ids(&lock), ["e/fusion@0.2.0"]);
+    }
+
+    #[test]
+    fn sources() {
+        assert_eq!(
+            Source::parse("Daemon6109/astar-pathfinding@1.1")
+                .unwrap()
+                .write(),
+            "daemon6109/astar-pathfinding@1.1"
+        );
+        assert_eq!(
+            Source::parse("../shapes").unwrap(),
+            Source::Path("../shapes".into())
+        );
+        assert_eq!(
+            Source::parse("https://github.com/o/shapes.git#v1").unwrap(),
+            Source::Git {
+                url: "https://github.com/o/shapes.git".into(),
+                rev: Some("v1".into())
+            }
+        );
+        assert!(Source::parse("nothing").is_err());
+        assert!(
+            Source::parse("@rbxts/ripple")
+                .unwrap_err()
+                .starts_with("`@rbxts/ripple` is a package from npm")
+        );
+        assert_eq!(
+            default_alias(&Source::parse("daemon6109/astar-pathfinding").unwrap()),
+            "astar_pathfinding"
+        );
+        assert!(check_alias("math").is_err());
+        assert!(check_alias("Astar").is_err());
+        assert!(check_alias("astar").is_ok());
+    }
+}
+
 // ---- Where packages go in the place -----------------------------------------
 
 /// A game's Luau packages as instances: a `Packages` folder for each side,
@@ -2071,126 +2193,4 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
         client,
         test_files: tests,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rel(version: &str, deps: &[(&str, &str, &str)]) -> Release {
-        Release {
-            version: Version::parse(version).unwrap(),
-            realm: "shared".into(),
-            deps: deps
-                .iter()
-                .map(|(a, n, r)| (a.to_string(), n.to_string(), Req::parse(r).unwrap(), false))
-                .collect(),
-        }
-    }
-
-    fn index(name: &str) -> Result<Vec<Release>, String> {
-        Ok(match name {
-            "a/app" => vec![rel(
-                "1.0.0",
-                &[("Fusion", "e/fusion", "0.2"), ("Story", "f/story", "1")],
-            )],
-            "f/story" => vec![rel("1.0.0", &[("Fusion", "e/fusion", "0.3")])],
-            "e/fusion" => vec![rel("0.2.0", &[]), rel("0.2.1", &[]), rel("0.3.0", &[])],
-            "p/photo" => vec![rel(
-                "1.0.0",
-                &[("Trove", "s/trove", "1.5.1"), ("Par", "p/par", "1")],
-            )],
-            "p/par" => vec![rel("1.0.0", &[("Trove", "s/trove", "=1.5.1")])],
-            "s/trove" => vec![rel("1.5.1", &[]), rel("1.6.0", &[])],
-            _ => return Err(format!("no {name}")),
-        })
-    }
-
-    fn ids(lock: &[LockedLuau]) -> Vec<String> {
-        lock.iter().map(|l| l.id()).collect()
-    }
-
-    #[test]
-    fn two_lines_side_by_side() {
-        let (game, lock) = resolve(
-            &[("app".into(), "a/app".into(), Req::parse("1").unwrap())],
-            &[],
-            &mut index,
-        )
-        .unwrap();
-        assert_eq!(game, vec![("app".to_string(), "a/app@1.0.0".to_string())]);
-        assert_eq!(
-            ids(&lock),
-            [
-                "a/app@1.0.0",
-                "e/fusion@0.2.1",
-                "e/fusion@0.3.0",
-                "f/story@1.0.0"
-            ]
-        );
-        let story = lock.iter().find(|l| l.name == "f/story").unwrap();
-        assert_eq!(
-            story.deps,
-            vec![("Fusion".to_string(), "e/fusion@0.3.0".to_string())]
-        );
-    }
-
-    #[test]
-    fn one_version_that_fits_both() {
-        let (_, lock) = resolve(
-            &[("photo".into(), "p/photo".into(), Req::parse("1").unwrap())],
-            &[],
-            &mut index,
-        )
-        .unwrap();
-        assert_eq!(
-            ids(&lock),
-            ["p/par@1.0.0", "p/photo@1.0.0", "s/trove@1.5.1"]
-        );
-    }
-
-    #[test]
-    fn a_locked_version_stays() {
-        let (_, lock) = resolve(
-            &[("f".into(), "e/fusion".into(), Req::parse("0.2").unwrap())],
-            &[("e/fusion".into(), Version::parse("0.2.0").unwrap())],
-            &mut index,
-        )
-        .unwrap();
-        assert_eq!(ids(&lock), ["e/fusion@0.2.0"]);
-    }
-
-    #[test]
-    fn sources() {
-        assert_eq!(
-            Source::parse("Daemon6109/astar-pathfinding@1.1")
-                .unwrap()
-                .write(),
-            "daemon6109/astar-pathfinding@1.1"
-        );
-        assert_eq!(
-            Source::parse("../shapes").unwrap(),
-            Source::Path("../shapes".into())
-        );
-        assert_eq!(
-            Source::parse("https://github.com/o/shapes.git#v1").unwrap(),
-            Source::Git {
-                url: "https://github.com/o/shapes.git".into(),
-                rev: Some("v1".into())
-            }
-        );
-        assert!(Source::parse("nothing").is_err());
-        assert!(
-            Source::parse("@rbxts/ripple")
-                .unwrap_err()
-                .starts_with("`@rbxts/ripple` is a package from npm")
-        );
-        assert_eq!(
-            default_alias(&Source::parse("daemon6109/astar-pathfinding").unwrap()),
-            "astar_pathfinding"
-        );
-        assert!(check_alias("math").is_err());
-        assert!(check_alias("Astar").is_err());
-        assert!(check_alias("astar").is_ok());
-    }
 }

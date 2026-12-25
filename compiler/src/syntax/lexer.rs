@@ -1105,8 +1105,6 @@ impl Lexer<'_> {
                     )
                     .help("a string over several lines starts and ends with `\"\"\"`"));
                 }
-                // A file from Windows ends its lines with `\r\n`; a string's lines end with `\n`, as in Luau.
-                b'\r' if self.peek(1) == b'\n' => self.i += 1,
                 b'{' => {
                     self.open.push(Open::Interp { at: self.i, triple });
                     self.i += 1;

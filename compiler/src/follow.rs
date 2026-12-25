@@ -443,7 +443,7 @@ fn follow_into(
     );
     said.extend(
         (found.again.iter())
-            .filter(|(l, _)| found.extra.get(l).is_some_and(hears))
+            .filter(|(l, _)| found.extra.get(l).is_some_and(&hears))
             .map(|(_, &v)| v),
     );
     if !said.is_empty() {
