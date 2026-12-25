@@ -1,0 +1,207 @@
+use rivet.act.{RATE, host}
+use rivet.holds.{always, grows}
+use arena.{arena, rules, screen}
+use fighter.{Fighter, body_of, kind_of, start}
+use foes.{minds}
+use items.{ITEMS}
+use kinds.{kind_named}
+use map.{HIGH, free, is_stone, middle, square}
+use numbers.{MANNERS, METRE}
+use pack.{Pack, item_named}
+
+-- What always holds in the crypt, whoever plays and whatever a test asks: README.md, "What has to hold".
+
+fn who(man: Fighter) -> string {
+    let at = man.near.at / METRE
+    string.format("%s %d at (%.2f, %.2f, %.2f), %s, %.1f of health", body_of(man.near).name, man.id, at.X, at.Y, at.Z, "{man.near.fight.doing}", man.near.fight.health)
+}
+
+fn in_stone(at: Vector3) -> bool {
+    is_stone(square(at.X), square(at.Z))
+}
+
+-- For how many frames in a row something is wrong with each fighter: a blow may push one into a wall, and the next step
+-- takes them out again.
+struct Long {
+    frames: [int: int] = [:]
+
+    fn first(self, most: int, wrong: fn(Fighter) -> bool) -> string? {
+        var worst: string? = nil
+
+        for man in arena.at.things() {
+            let frames = if wrong(man) { (self.frames[man.id] ?? 0) + 1 } else { 0 }
+            self.frames[man.id] = frames
+
+            if frames > most {
+                worst = worst ?? who(man)
+            }
+        }
+
+        worst
+    }
+}
+
+always("every place is a number, on the floor and in the open", || {
+    let lost = arena.at.things().find(|man| {
+        let at = man.near.at
+        at != at or at.Y != 0 or in_stone(at)
+    })
+
+    if let man = lost { who(man) } else { nil }
+})
+
+let in_walls = Long()
+
+always("nobody stands in a wall or in the chest", || in_walls.first(15, |man| {
+    (free(man.near.at, body_of(man.near).kit.round) - man.near.at).Magnitude > 0.05 * METRE
+}))
+
+let in_others = Long()
+
+-- Two players go through each other: neither can shut the other in.
+always("nobody stands in another", || in_others.first(90, |man| {
+    let round = body_of(man.near).kit.round
+
+    man.player == nil and man.near.fight.up() and arena.at.things().any(|other| {
+        other.id != man.id and other.near.fight.up() and (other.near.at - man.near.at).Magnitude < (round + body_of(other.near).kit.round) / 2
+    })
+}))
+
+always("who stands has health, and nobody has more than they can", || {
+    let wrong = arena.at.things().find(|man| {
+        let health = man.near.fight.health
+        health < 0 or health > kind_of(man.near).kit.health + 0.01 or (health == 0 and man.near.fight.up())
+    })
+
+    if let man = wrong { who(man) } else { nil }
+})
+
+always("no more strike at a player at a time than may", || {
+    let wrong = arena.at.things().find(|man| man.player != nil and minds.strikers_at(man) > MANNERS.at_once)
+    if let man = wrong { "{minds.strikers_at(man)} at {who(man)}" } else { nil }
+})
+
+-- Where one who hunts was last seen to get on, and at which step.
+let waits: [int: (Vector3, int)] = [:]
+
+always("whoever hunts comes, and is held up nowhere", || {
+    let players = arena.at.things().filter(|man| man.near.side == 1 and man.near.fight.up())
+
+    let held = minds.all.find(|foe| {
+        let man = foe.man
+        let at = man.near.at
+        let there = players.len() == 0 or players.any(|other| (other.near.at - at).Magnitude < 5 * METRE)
+        let (was, since) = waits[man.id] ?? (at, arena.at.tick)
+
+        if there or not foe.hunts or foe.plan is not .Come or not man.near.fight.up() or (at - was).Magnitude > 0.5 * METRE {
+            waits[man.id] = (at, arena.at.tick)
+            return false
+        }
+
+        waits[man.id] = (was, since)
+        arena.at.tick - since > 12 * RATE
+    })
+
+    if let foe = held { "{who(foe.man)}, {foe.plan}" } else { nil }
+})
+
+always("a pack holds what there is, and at most one thing worn on each spot", || {
+    for player in Players.playing() {
+        let pack = Pack.of(player) ?? continue
+        let worn: [string] = []
+
+        for thing in pack.things {
+            let item = ITEMS[item_named(thing.name) ?? return "{thing.name} is nothing"]
+            let spot = "{item.spot}"
+
+            if thing.worn and worn.contains(spot) {
+                return "two on {spot}"
+            }
+
+            if thing.worn {
+                worn.push(spot)
+            }
+        }
+    }
+
+    nil
+})
+
+-- What a fighter in the hall has done after `seconds` with their hands so, before a friend who lies there and an enemy
+-- who only stands.
+struct Did {
+    ahead: number
+    aside: number
+    turned: number
+    harm: number
+    raised: number
+}
+
+fn hands_do(seconds: number, asks: fn(Fighter)) -> Did {
+    let server = host(rules)
+    let at = middle(31, 14)
+
+    let add = |kind: string, side: int, off: Vector3| {
+        let man = server.add()
+        man.near.kind = kind_named(kind)
+        man.near.side = side
+        man.kept().home = at + off * METRE
+        start(man)
+        man
+    }
+
+    let man = add("Friend", 1, Vector3.zero)
+    let friend = add("Friend", 1, Vector3(0, 0, 1.2))
+    let foe = add("Brute", 2, Vector3(0, 0, -1.6))
+    friend.near.fight.go(.Fallen)
+    man.hands.fight.there = true
+    asks(man)
+
+    if man.hands.fight.walk.Magnitude > 0 {
+        server.remove(foe)
+        server.remove(friend)
+    }
+
+    for _ in 1..math.round(seconds * RATE) {
+        server.turn()
+    }
+
+    let went = (man.near.at - at) / METRE
+    Did(ahead: -went.Z, aside: went.X, turned: math.deg(man.near.yaw), harm: 240 - foe.near.fight.health, raised: friend.near.raised)
+}
+
+test("each control does something, and more of it does more") {
+    let walk = |amount: number| hands_do(2, |man| { man.hands.fight.walk = Vector2(0, amount) }).ahead
+    let walked = grows("ahead", [-1, -0.5, 0, 0.5, 1], walk, by: 1)
+    grows("aside", [-1, -0.5, 0, 0.5, 1], |amount| hands_do(2, |man| { man.hands.fight.walk = Vector2(amount, 0) }).aside, by: 1)
+    grows("turn", [-90, -30, 0, 30, 90], |amount| hands_do(0.3, |man| { man.hands.fight.yaw = math.rad(amount) }).turned, by: 25)
+
+    let runs = hands_do(2, |man| {
+        man.hands.fight.walk = Vector2(0, 1)
+        man.hands.fight.run = true
+    })
+
+    let creeps = hands_do(2, |man| {
+        man.hands.fight.walk = Vector2(0, 1)
+        man.hands.fight.guard = true
+    })
+
+    expect(runs.ahead > walked[5] + 3)
+    expect(creeps.ahead > 1 and creeps.ahead < walked[5] - 1.5)
+
+    let cut = hands_do(1, |man| man.hands.fight.cut.press()).harm
+    let heavy = hands_do(1, |man| man.hands.fight.heavy.press()).harm
+    expect(cut > 10)
+    expect(heavy > cut * 2)
+
+    grows("help", [0, 0.5, 1, 1.5], |seconds| hands_do(math.max(seconds, 0.1), |man| { man.hands.help = seconds > 0 }).raised, by: 20)
+}
+
+client {
+    always("the camera is in the open, between the floor and the roof", || {
+        let me = screen.own() ?? return nil
+        let _ = screen.place(me) ?? return nil
+        let at = workspace.CurrentCamera!.CFrame.Position
+        if at.Y > 0 and at.Y < HIGH and not in_stone(at) { nil } else { "{at / METRE}, behind {who(me)}" }
+    })
+}
