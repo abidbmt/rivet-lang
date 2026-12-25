@@ -100,7 +100,7 @@ impl<'a> Linter<'a> {
             }
         }
 
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 if let TStmt::Assign {
                     place: Place::Field(object, name),

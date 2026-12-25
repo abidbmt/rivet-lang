@@ -185,6 +185,14 @@ pub struct Truck {
         (self.place(clock) * CFrame(-2 * METRE, 0, -1 * METRE)).Position
     }
 
+    -- Where a player gets off who is to go to a place: behind it on the side that place is on, so that it doesn't hide the
+    -- place from them.
+    fn clear_of(self, to: Vector3, clock: number) -> Vector3 {
+        let place = self.place(clock)
+        let side = if place.PointToObjectSpace(to).X < 0 { -1 } else { 1 }
+        (place * CFrame(side * 2.6 * METRE, 0, 3.4 * METRE)).Position
+    }
+
     -- Beside its bed, where whoever sees the others on stands.
     fn beside(self, clock: number) -> Vector3 {
         (self.place(clock) * CFrame(2.6 * METRE, 0, 3.4 * METRE)).Position

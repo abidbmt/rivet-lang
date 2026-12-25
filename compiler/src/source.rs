@@ -214,8 +214,8 @@ impl SourceFile {
     pub fn join(files: Vec<(String, String)>) -> SourceFile {
         let mut text = String::new();
         let mut parts = Vec::new();
+        let mut lines_before = 0;
         for (name, t) in &files {
-            let lines_before = text.bytes().filter(|&b| b == b'\n').count() as u32;
             parts.push(Part {
                 name: name.clone(),
                 module: module_of(name),
@@ -229,7 +229,9 @@ impl SourceFile {
             text.push_str(t);
             if !t.ends_with('\n') {
                 text.push('\n');
+                lines_before += 1;
             }
+            lines_before += t.bytes().filter(|&b| b == b'\n').count() as u32;
         }
         let name = files.last().map_or(String::new(), |f| f.0.clone());
         let mut file = SourceFile::new(name, text);

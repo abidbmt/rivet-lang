@@ -720,7 +720,7 @@ pub fn load_with(
     dir: &Path,
     given: &std::collections::HashMap<String, String>,
 ) -> Result<SourceFile, LoadError> {
-    load_using(dir, given, &mut |text| uses_of(text))
+    load_using(dir, given, &mut Uses::default())
 }
 
 /// A file's `use` of another: the file's path in the project, the names
@@ -731,6 +731,37 @@ pub struct Use {
     pub path: Vec<String>,
     pub span: crate::source::Span,
     pub first: crate::source::Span,
+}
+
+/// What files use, each read once for as long as its text stays the same.
+#[derive(Default)]
+pub struct Uses(std::collections::HashMap<u64, Used>);
+
+type Used = Result<Vec<Use>, crate::diag::Diagnostic>;
+
+impl Uses {
+    fn key(text: &str) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        text.hash(&mut h);
+        h.finish()
+    }
+
+    /// Reads the new ones of these, side by side.
+    fn read(&mut self, texts: &std::collections::HashMap<String, String>) {
+        if self.0.len() > 4096 {
+            self.0.clear();
+        }
+        let texts = texts.values().map(|t| (Uses::key(t), t));
+        let new: Vec<(u64, &String)> = texts.filter(|(k, _)| !self.0.contains_key(k)).collect();
+        let used = crate::side_by_side(&new, |(k, t)| (*k, uses_of(t)));
+        self.0.extend(used);
+    }
+
+    fn of(&mut self, text: &str) -> Used {
+        let used = self.0.entry(Uses::key(text));
+        used.or_insert_with(|| uses_of(text)).clone()
+    }
 }
 
 /// The files a file uses, in order, or why it doesn't parse.
@@ -887,7 +918,7 @@ pub fn texts(dir: &Path) -> Result<Vec<(String, String)>, String> {
 pub fn load_using(
     dir: &Path,
     given: &std::collections::HashMap<String, String>,
-    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+    uses: &mut Uses,
 ) -> Result<SourceFile, LoadError> {
     let game = game_of(dir).map_err(LoadError::Io)?;
     let root = &game.root;
@@ -920,6 +951,7 @@ pub fn load_using(
         };
         texts.insert(name.clone(), text);
     }
+    uses.read(&texts);
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
     let kits = crate::assets::found::kits(dir, root, &installed).map_err(LoadError::Io)?;
     if let Some(text) = texts.get_mut("rivet/credits.rivet") {
@@ -1002,7 +1034,7 @@ pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError>
     };
     let mut texts = files.into_iter().collect();
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
-    in_order(&all, texts, &mut |t| uses_of(t), &names)
+    in_order(&all, texts, &mut Uses::default(), &names)
 }
 
 /// Depth first, main.rivet last: a file goes in once every file it uses is
@@ -1011,7 +1043,7 @@ pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError>
 fn in_order(
     all: &[String],
     mut texts: std::collections::HashMap<String, String>,
-    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+    uses: &mut Uses,
     names: &Aliases,
 ) -> Result<SourceFile, LoadError> {
     let mut order: Vec<String> = Vec::new();
@@ -1226,7 +1258,7 @@ fn visit(
     texts: &std::collections::HashMap<String, String>,
     order: &mut Vec<String>,
     open: &mut Vec<String>,
-    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+    uses: &mut Uses,
     names: &Aliases,
 ) -> Result<(), LoadError> {
     if order.iter().any(|n| n == name) || open.iter().any(|n| n == name) {
@@ -1239,7 +1271,7 @@ fn visit(
         text: text.clone(),
         diag: Box::new(diag),
     };
-    for used in uses(text).map_err(at)? {
+    for used in uses.of(text).map_err(at)? {
         let Some(file) = names.file(name, &used) else {
             continue;
         };

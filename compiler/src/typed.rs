@@ -1400,7 +1400,7 @@ pub struct Proven {
 /// Changes are told apart by type, not by value, as in `crate::effects`: a
 /// write to one Coin's `value` runs everything that reads any Coin's
 /// `value`. That is never wrong, only more work.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ShowKey {
     /// A `var`.
     Local(LocalId),
@@ -1417,9 +1417,9 @@ pub enum ShowKey {
     Tagged(StructId),
     /// A property of a Roblox service, `UserInputService.PreferredInput`:
     /// Roblox changes it, and its changed signal runs what follows it.
-    Prop(String, String),
+    Prop(Name, Name),
     /// A property of any Instance, by its class: `humanoid.Health`.
-    Of(String, String),
+    Of(Name, Name),
     /// Each Instance's property read as a value is worked out, whose changed
     /// signal works it out again (`crate::follow`).
     Heard,

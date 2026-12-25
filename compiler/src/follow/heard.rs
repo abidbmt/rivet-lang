@@ -44,15 +44,15 @@ fn listed(class: &str, prop: &str) -> Option<bool> {
 }
 
 /// The key an Instance's property gives, unless it never changes.
-pub(super) fn key(p: &Program, object: TExprId, prop: &str) -> Option<ShowKey> {
+pub(super) fn key(p: &Program, object: TExprId, prop: Name) -> Option<ShowKey> {
     let api = api();
     let class = p.types.class_of(p.expr(object).ty)? as usize;
-    let (_, Member::Prop { .. }) = api.member(class, prop)? else {
+    let (_, Member::Prop { .. }) = api.member(class, &prop)? else {
         return None;
     };
     let name = &api.classes[class].name;
-    (api.is_a(class, api.class("Object")?) && listed(name, prop) != Some(false))
-        .then(|| ShowKey::Of(name.clone(), prop.into()))
+    (api.is_a(class, api.class("Object")?) && listed(name, &prop) != Some(false))
+        .then(|| ShowKey::Of(name.into(), prop))
 }
 
 /// Whether what a key names changes without telling.
@@ -70,7 +70,7 @@ pub(super) fn sets(keys: &BTreeSet<ShowKey>) -> BTreeSet<ShowKey> {
             ShowKey::Often(_) => ShowKey::Clock,
             k if silent(k) => ShowKey::Clock,
             ShowKey::Of(..) => ShowKey::Heard,
-            k => k.clone(),
+            k => *k,
         });
     }
     if out.contains(&ShowKey::Clock) {
@@ -92,7 +92,7 @@ pub(super) fn say(p: &mut Program, roots: Vec<TExprId>) {
         }
         match &p.expr(e).kind {
             TExprKind::Fn(f) => next.push(*f),
-            TExprKind::Field(o, prop) if key(p, *o, prop).is_some_and(|k| !silent(&k)) => {
+            TExprKind::Field(o, prop) if key(p, *o, *prop).is_some_and(|k| !silent(&k)) => {
                 reads.push(e);
             }
             _ => {}

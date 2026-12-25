@@ -10,7 +10,7 @@ use crate::fast::{HashMap, HashSet};
 use std::collections::BTreeSet;
 
 use super::lets::{Named, runs_later};
-use super::{built, closure_body, holds_instance, names, remake_heads, stmt_block};
+use super::{Facts, built, closure_body, holds_instance, names, remake_heads, stmt_block};
 use crate::diag::Diagnostic;
 use crate::typed::*;
 use crate::types::Ty;
@@ -46,6 +46,7 @@ struct Walk<'a, 'b> {
 
 pub(super) fn warnings(
     p: &Program,
+    facts: &Facts,
     built: &built::Built,
     lets: &HashMap<LocalId, TExprId>,
     reads: Reads,
@@ -53,7 +54,7 @@ pub(super) fn warnings(
     let mut w = Walk {
         p,
         built,
-        named: Named::new(p),
+        named: Named::new(p, facts),
         reads,
         lines: Vec::new(),
         set: HashMap::default(),

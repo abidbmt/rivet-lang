@@ -5,7 +5,7 @@
 
 use crate::fast::HashSet;
 
-use super::{ByFn, Sent, through_calls, type_keys, writes_block};
+use super::{ByFn, Facts, Sent, through_calls, writes_block};
 use crate::typed::*;
 use crate::types::Ty;
 
@@ -24,6 +24,7 @@ struct Names {
 /// followed names hold, by type.
 pub fn makers(
     p: &Program,
+    facts: &Facts,
     all: &Sent,
     top: &HashSet<LocalId>,
     followed: &dyn Fn(LocalId) -> bool,
@@ -71,7 +72,7 @@ pub fn makers(
     let by_fn: Vec<Names> = p.fns.iter().map(|f| names(&f.body)).collect();
     let changes = writes(p, all);
     let alone = |g: FnId, reach: &HashSet<FnId>| {
-        let held = |l: &LocalId| type_keys(p, p.locals[*l as usize].ty);
+        let held = |l: &LocalId| facts.held(*l);
         let given = |l: &LocalId| {
             let ty = p.types.get(p.locals[*l as usize].ty);
             matches!(ty, Ty::Fn(..) | Ty::Block(_) | Ty::Any | Ty::Param(_)) || !held(l).is_empty()

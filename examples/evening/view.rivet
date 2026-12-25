@@ -11,6 +11,8 @@ use others.{shoulders, shoulders_yaw, stance_of}
 use soldier.{Hands, Near, facing}
 use truck.{seat_at}
 use truck_seen.{truck_now}
+use twenty.{now}
+use valley.{Place}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
@@ -29,8 +31,9 @@ pub client var carries = false
 -- What plays instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands, number))? = nil
 
--- The soldier the view belongs to now.
+-- The soldier the view belongs to now, and whether they sat on the truck when it was last drawn.
 client var mine = 0
+client var rode = false
 client let settle = Settle()
 client let focus = Focus()
 
@@ -91,8 +94,19 @@ pub client fn draw(dt: number) {
         gaze.pitch = 0
         crouched = false
         lies = false
+        rode = false
     }
 
+    -- Off the truck they look the way they are to go, not at its boards.
+    let rides = man.near.doing is .Riding
+
+    if rode and not rides and now.alone and now.part != .Boards {
+        let way = Place.Farm.at() - man.near.body.at
+        gaze.yaw = math.atan2(-way.X, -way.Z)
+        gaze.pitch = 0
+    }
+
+    rode = rides
     let how = numbers.man
     shown = man.near
     held = man.own().rifle.hold

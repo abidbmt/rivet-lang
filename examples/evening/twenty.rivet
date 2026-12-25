@@ -211,7 +211,7 @@ fn rides(evening: Evening, tale: Tale) {
     }
 
     for man in evening.of_squad(SQUAD) {
-        let _ = get_off(evening, man)
+        let _ = get_off(evening, man, if man.player == nil { nil } else { truck.clear_of(Place.Farm.at(), evening.clock) })
     }
 
     truck.waits = evening.clock

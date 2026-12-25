@@ -27,6 +27,9 @@ pub struct Analysis {
     /// The files as they were read, with `broken` left out.
     pub tree: Tree,
     pub program: Program,
+    /// The same as the checker gave it, when it has no mistakes: what its Luau
+    /// is written from.
+    pub checked: Option<Program>,
     pub diags: Vec<Diagnostic>,
     pub names: Names,
     /// Whether the text parsed, or did once `broken` was left out. When it
@@ -178,12 +181,16 @@ fn analyzed(
     let (mut program, mut diags, names) = crate::assets::found::with(file.found.as_ref(), || {
         crate::check::check_names(&tree, &file.parts, at)
     });
+    let mut checked = (diags.is_empty() && at.is_none()).then(|| program.clone());
     program.carry();
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(crate::plugin::mistakes(&tree));
     }
     diags.extend(crate::saves::lost(&program, &names, &file));
     cases::tell(&mut diags, &tree, &program, &names, &file);
+    if !diags.is_empty() {
+        checked = None;
+    }
     // With no errors, the editor shows the warnings `rivet check` gives.
     let diags = if diags.is_empty() && at.is_none() {
         crate::lints::lint(&tree, &program, &names, &file)
@@ -194,6 +201,7 @@ fn analyzed(
         file,
         tree,
         program,
+        checked,
         diags,
         names,
         parsed: true,
@@ -309,6 +317,7 @@ impl Analysis {
             file,
             tree: Tree::default(),
             program: Program::default(),
+            checked: None,
             diags: Vec::new(),
             names: Names::default(),
             parsed: false,

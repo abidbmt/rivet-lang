@@ -244,19 +244,21 @@ impl Checker<'_> {
         if shared.is_empty() {
             return;
         }
-        let changes = Changes::new(p);
-        let held = changes.held(p);
-        let all = changes.all(p, &changes.own);
-        let read = changes.all(p, &changes.reads);
+        let changes = || {
+            let changes = Changes::new(p);
+            let held = changes.held(p);
+            let all = changes.all(p, &changes.own);
+            let read = changes.all(p, &changes.reads);
+            (changes, held, all, read)
+        };
         // What stands under `if at.server` is none of a client's.
-        let less = crate::on_client::left_out(p);
+        let ((changes, held, all, read), less) = both(changes, || crate::on_client::left_out(p));
         let runs = |side: Side| match &less {
             Some(less) if side == Side::Client => runs_on(less, side),
             _ => runs_on(p, side),
         };
         // What the code of a side reads of each.
-        let reads = |side: Side| {
-            let runs = runs(side);
+        let reads = |runs: &HashSet<TExprId>| {
             let mut out: HashMap<LocalId, BTreeSet<Part>> = HashMap::default();
             for (e, l, part) in &changes.reads {
                 if runs.contains(e) {
@@ -273,8 +275,7 @@ impl Checker<'_> {
             out
         };
         // What the code of a side changes of each, and where first.
-        let on = |side: Side| {
-            let runs = runs(side);
+        let on = |runs: &HashSet<TExprId>| {
             let mut out: HashMap<LocalId, BTreeMap<Part, String>> = HashMap::default();
             for (e, to, f) in &changes.hands {
                 if !runs.contains(e) {
@@ -298,8 +299,12 @@ impl Checker<'_> {
             }
             out
         };
-        let (server, client) = (on(Side::Server), on(Side::Client));
-        let (server_reads, client_reads) = (reads(Side::Server), reads(Side::Client));
+        let of = |side: Side| {
+            let runs = runs(side);
+            (on(&runs), reads(&runs))
+        };
+        let ((server, server_reads), (client, client_reads)) =
+            both(|| of(Side::Server), || of(Side::Client));
         let mut one: Vec<(LocalId, Side, String)> = Vec::new();
         for (side, here, there, their_reads) in [
             (Side::Server, &server, &client, &client_reads),
@@ -326,6 +331,7 @@ impl Checker<'_> {
                 }
             }
         }
+        self.less = Some(less);
         for (l, side, how) in one {
             self.p.locals[l as usize].side = side;
             self.one_side.insert(l, how);

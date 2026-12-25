@@ -256,6 +256,16 @@ pub fn with<R>(packages: Option<&Packages>, f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// Runs `f` on a thread of its own as this one runs it: with the same API.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn carried<R>(f: impl FnOnce() -> R) -> impl FnOnce() -> R {
+    let api = CURRENT.get();
+    move || {
+        CURRENT.set(api);
+        f()
+    }
+}
+
 /// Roblox's API with packages added after everything it holds, so every
 /// index of Roblox's own stays the same.
 fn merge(base: &Api, p: &Packages) -> Api {
