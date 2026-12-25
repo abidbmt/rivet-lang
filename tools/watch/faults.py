@@ -61,6 +61,13 @@ class Drawn:
         return met.min() if len(met) else 1.0
 
 
+class Made:
+    """A shape the game made itself."""
+
+    def __init__(self, corners):
+        self.corners = corners
+
+
 class Look:
     """One moment, ten times a second."""
 
@@ -118,6 +125,10 @@ def read(record, shapes, only=None, far=0):
         elif kind == "+\t":
             f = line.rstrip("\n").split("\t")
             parts[f[1]] = Drawn(f, shapes)
+        elif kind == "M\t":
+            _, one, said = line.rstrip("\n").split("\t")
+            corners = np.array([side.split(" ")[:9] for side in said.split(",")], float).reshape(-1, 3, 3)
+            shapes[one] = Made(corners)
         elif kind == "-\t":
             parts.pop(line[2:].strip(), None)
         elif kind == "T\t":
