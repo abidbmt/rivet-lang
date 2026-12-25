@@ -137,7 +137,7 @@ def play_it(folder, record):
         f.write(f'#!/bin/sh\nexec {sys.executable} {os.path.abspath(__file__)} --as-luau "$@"\n')
     os.chmod(stand, 0o755)
     env["RIVET_LUAU"] = stand
-    rivet = os.path.join(ROOT, "compiler/target/release/rivet")
+    rivet = os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet")
     if not os.path.exists(rivet):
         subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
     out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", "--only", "watched", folder],

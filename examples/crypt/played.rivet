@@ -39,6 +39,15 @@ test("walls keep a body out and stop a look, and a doorway lets both through") {
     expect(math.abs(struck(middle(8, 11), middle(8, 1)) - 0.45) < 0.001)
     expect(struck(eye, Vector3(0, -1.6 * METRE, 0)) == 0)
     expect(math.abs(struck(middle(8, 12) + eye, middle(8, 12) - eye) - 0.5) < 0.001)
+
+    -- A pillar's shaft is round, half a metre from its middle: a blade and a look go past it, and not through it.
+    let past = |aside: number| {
+        let from = middle(28, 16) + eye + Vector3(-3, 0, aside) * METRE
+        struck(from, from + Vector3(6 * METRE, 0, 0))
+    }
+
+    expect(past(0.55) > 1 and past(-0.55) > 1)
+    expect(math.abs(past(0) - 2.5 / 6) < 0.001 and math.abs(past(0.4) - 2.7 / 6) < 0.001)
 }
 
 test("a part stands wherever the map has a wall") {

@@ -1,6 +1,7 @@
 use rivet.act.{host, screen_of}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
+use rivet.holds.{always}
 use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
 use clouds.{all_clouds}
@@ -10,16 +11,16 @@ use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press, turned}
 use gun.{REACH, sight}
-use plane.{Near, Said, begin, put, rules, start, waits}
+use plane.{Aircraft, Near, Said, begin, put, rules, start, too_fast, waits}
 use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
-use world.{all_of_it, build_world, drawn_at, move_world, place_of, show_air}
+use world.{all_of_it, build_world, drawn_at, move_world, origin, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
-use legs.{Legs, legs, show_legs}
+use legs.{Legs, legs, show_legs, soles}
 
 -- One F-16 to fly, and a grey one to hunt.
 
@@ -48,6 +49,45 @@ sky.before = |tick| {
 }
 
 sky.run()
+
+-- What always holds, whoever flies and whatever a test asks: README.md, "What has to hold".
+
+fn who(plane: Aircraft) -> string {
+    let body = plane.near.body
+    let at = body.at * STUD
+    string.format("%s at (%.0f, %.0f, %.0f) m, %.0f m/s, %.1f g, life %d", if plane.player == nil { "the grey one" } else { "a player" }, at.X, at.Y, at.Z, body.speed.Magnitude, plane.near.inside.load, plane.near.life)
+}
+
+fn every_one(holds: fn(Near) -> bool) -> string? {
+    if let plane = sky.at.things().find(|plane| not holds(plane.near)) { who(plane) } else { nil }
+}
+
+-- What breaks on the ground lies a little in it.
+always("an aircraft is over the ground and the sea, and in the air there is", || every_one(|near| {
+    let at = near.body.at * STUD
+    at.Y > floor_at(at) - 4 and at.Y < 20000
+}))
+
+always("it bears what it was built for, and goes no faster than it can", || every_one(|near| {
+    math.abs(near.inside.load) < 10 and near.body.speed.Magnitude < 700
+}))
+
+always("no tank and no drum holds less than nothing", || every_one(|near| near.inside.fuel >= 0 and near.gun.left >= 0))
+
+-- Each one's place at the last look, its life, and the step it was seen in. A test that puts one elsewhere takes its out.
+let seen_at: [int: (Vector3, int, int)] = [:]
+
+always("nobody jumps", || {
+    let jumped = sky.at.things().find(|plane| {
+        let near = plane.near
+        let (was, life, tick) = seen_at[plane.id] ?? (near.body.at, near.life, sky.at.tick)
+        seen_at[plane.id] = (near.body.at, near.life, sky.at.tick)
+        let far = (near.body.at - was).Magnitude * STUD
+        life == near.life and far > (near.body.speed.Magnitude + 20) * (sky.at.tick - tick + 1) / 60 and near.wreck == 0
+    })
+
+    if let plane = jumped { who(plane) } else { nil }
+})
 
 on Players.entered |player, stay| {
     let mine = sky.add(player)
@@ -680,7 +720,7 @@ client fn draw(dt: number) {
 
     -- Until somebody's first hit: what the ring is.
     let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
-    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
+    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if too_fast(body) > 0 { "TOO FAST: above 800 knots the engine breaks" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
     show_news(if os.clock() < news_until and not near.wheels.down { news } else { ring_says }, warning)
 
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
@@ -925,7 +965,12 @@ client {
     }
 
     screen.run()
+
+    -- Nobody steers before they see where they are.
+    Keys.Enabled = false
     await cover_until_loaded([all_of_it(), all_clouds(), office!.model, mine!.model])
+    Keys.Enabled = true
+    grip = Vector2.zero
 }
 
 test("it runs: a player flies, the other is there") {
@@ -936,6 +981,41 @@ test("it runs: a player flies, the other is there") {
     let gone = (plane.near.body.at - from).Magnitude * STUD
     print("flown {math.round(gone)} m in 10 s, {math.round(plane.near.body.at.Y * STUD)} m high, the grey one {math.round((grey.near.body.at - plane.near.body.at).Magnitude * STUD)} m away")
     expect(gone > 1500)
+}
+
+client remote fn soles_of(id: int) -> [number] {
+    if let its = feet[id] { soles(its, origin) } else { [] }
+}
+
+test("the tyres that one sees stand on the runway while it rolls") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(1)
+    let plane = sky.of(ana)[1]
+    let sees = sky.of(bo)[1]
+
+    -- He flies over her, since far off nobody's wheels are drawn.
+    for (it, high) in [(plane, 1.85), (sees, 300)] {
+        it.near.body = Body(
+            at: (RUNWAY + Vector3(-1000, high, 0)) / STUD,
+            speed: Vector3(if it == plane { 40 } else { 150 }, 0, 0),
+            turned: Vector3(0, -math.sin(math.pi / 4), 0),
+            turned_w: math.cos(math.pi / 4),
+        )
+
+        seen_at.remove(it.id)
+    }
+
+    plane.near.inside.wheels = 1
+    plane.near.wheels.down = true
+    await task.wait(3)
+    let over = await soles_of(bo, plane.id)
+    print("{plane.near.body.speed.Magnitude} m/s, {plane.near.body.at.Y * STUD - RUNWAY.Y} m high, rests {plane.near.wheels.rests}, the tyres {over} m over it")
+    expect(plane.near.wheels.rests > 0.8 and over.len() == 3)
+
+    for high in over {
+        expect(math.abs(high) < 0.01)
+    }
 }
 
 test("who joins late starts level, high and near the friend, and flies on without a key") {
@@ -1013,6 +1093,7 @@ test("the gun brings down who flies before it, who starts anew, whole") {
     let (_, _, back) = axes(hunter.near.body)
     prey.near.body = hunter.near.body.copy()
     prey.near.body.at -= back * studs(250)
+    seen_at.remove(prey.id)
     hunter.hands.fire = true
 
     -- The grey one steers its own way meanwhile, so she is held before its nose until she is down.
@@ -1022,6 +1103,7 @@ test("the gun brings down who flies before it, who starts anew, whole") {
         if hunter.near.gun.downs == 0 {
             let (_, _, behind) = axes(hunter.near.body)
             prey.near.body.at = hunter.near.body.at - behind * studs(250)
+            seen_at.remove(prey.id)
         }
     }
 

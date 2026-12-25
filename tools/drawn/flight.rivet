@@ -1,0 +1,21 @@
+-- For tools/drawn.py: where the F-16's islands are drawn, and how high its rules say that the land is.
+-- SECONDS 1
+
+use heights.{TABLES}
+use hills.{ground_at}
+use units.{STUD}
+use world.{about, LARGER}
+
+let ACROSS = 70     -- places from one side of an island's square to the other
+
+for table in TABLES {
+    let (_, at) = about(table.name)
+    print("LAND {table.name} {at.X / STUD} {at.Y / STUD} {at.Z / STUD} {LARGER}")
+
+    for i in 1..ACROSS {
+        for j in 1..ACROSS {
+            let place = table.middle + Vector3((i - 0.4) / ACROSS - 0.5, 0, (j - 0.6) / ACROSS - 0.5) * table.wide
+            print("HIGH {place.X / STUD} {place.Z / STUD} {ground_at(place) / STUD}")
+        }
+    }
+}

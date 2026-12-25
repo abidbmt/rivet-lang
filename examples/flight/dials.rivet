@@ -29,11 +29,9 @@ pub struct Seen {
 struct Dials {
     screen: ScreenGui? = nil
 
-    -- How far the numbers on each side have moved out of a frame's way, and are to move.
+    -- How dark it is behind the numbers on each side, 0 to 1: a frame that lies there would hide them.
     left: number = 0
     right: number = 0
-    left_to: number = 0
-    right_to: number = 0
     rungs: [Frame] = []
     marks: [string: GuiObject] = [:]
     words: [string: TextLabel] = [:]
@@ -139,6 +137,14 @@ pub client fn build_dials() {
     words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
     words("ahead", UDim2(), .Center, 20).Parent = screen
     words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
+
+    -- Over the frames of the others.
+    for name in ["speed", "left", "height", "right", "power"] {
+        if let label = dials.words[name] {
+            label.ZIndex = 3
+        }
+    }
+
     let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26, true)
     help.TextColor3 = Color3.fromRGB(240, 240, 240)
     dials.screen = screen
@@ -251,31 +257,23 @@ fn far(metres: number) -> string {
     if metres < 1000 { "{math.round(metres)} m" } else { "{string.format("%.1f", metres / 1000)} km" }
 }
 
--- Where a side's numbers stand: in the middle, or lower or higher when a frame lies there. `taken` is from
--- where to where the frames and their lines lie on that side. The numbers come back a little later than they
--- go, so a frame on the border doesn't shake them.
-fn room_for(taken: [(number, number)], now: number) -> number {
-    let free = |room: number, more: number| {
-        for (top, bottom) in taken {
-            if top < room + 90 + more and bottom > room - 32 - more {
-                return false
-            }
-        }
+-- Whether something lies on a side's numbers, or nearly. `taken` is from where to where the frames and their lines lie
+-- on that side. What was covered stays so a little longer, so a frame on the border makes nothing flicker.
+fn covered(taken: [(number, number)], before: bool) -> bool {
+    let more = if before { 30 } else { 0 }
 
-        true
-    }
-
-    if free(0, if now == 0 { 0 } else { 30 }) {
-        return 0
-    }
-
-    for room in [now, 200, -200] {
-        if room != 0 and free(room, 0) {
-            return room
+    for (top, bottom) in taken {
+        if top < 90 + more and bottom > -32 - more {
+            return true
         }
     }
 
-    now
+    false
+}
+
+-- Where a line of a frame goes that would lie on a side's numbers: right above them, or right below.
+fn past_numbers(line: number) -> number {
+    if line < -50 or line > 106 { line } else if line < 0 { -50 } else { 106 }
 }
 
 -- A frame and a line for each of the others: the hunted one yellow, a player blue and with a name.
@@ -334,6 +332,11 @@ client fn show_others(camera: Camera, others: [Seen], dt: number) {
             let down = if off.Y > 150 { -1 } else { 1 }
             line = spot.Y + (wide / 2 + 20) * down
 
+            -- Beside the numbers it would lie under them.
+            if dials.words["speed"]?.Visible == true and math.abs(math.abs(x - middle.X) - 420) < 130 + half {
+                line = middle.Y + past_numbers(line - middle.Y)
+            }
+
             for (at, half_there, y) in lines {
                 if math.abs(at - x) < half_there + half and math.abs(y - line) < 28 {
                     line = y + 28 * down
@@ -350,15 +353,22 @@ client fn show_others(camera: Camera, others: [Seen], dt: number) {
         }
     }
 
-    dials.left_to = room_for(left, dials.left_to)
-    dials.right_to = room_for(right, dials.right_to)
-    let part = 1 - math.exp(-dt * 14)
-    dials.left = math.lerp(dials.left, dials.left_to, part)
-    dials.right = math.lerp(dials.right, dials.right_to, part)
+    if let sight = dials.marks["sight"] {
+        let off = Vector2(sight.Position.X.Offset, sight.Position.Y.Offset) - middle
 
-    for (name, side, at) in [("speed", -1, -6), ("left", -1, 38), ("power", -1, 72), ("height", 1, -6), ("right", 1, 38)] {
+        if sight.Visible and math.abs(math.abs(off.X) - 395) < 147 {
+            (if off.X < 0 { left } else { right }).push((off.Y - 44, off.Y + 44))
+        }
+    }
+
+    -- The numbers never move: who looks for them finds them. It gets dark behind them instead.
+    let part = 1 - math.exp(-dt * 14)
+    dials.left = math.lerp(dials.left, if covered(left, dials.left > 0.5) { 1 } else { 0 }, part)
+    dials.right = math.lerp(dials.right, if covered(right, dials.right > 0.5) { 1 } else { 0 }, part)
+
+    for (name, dark) in [("speed", dials.left), ("left", dials.left), ("power", dials.left), ("height", dials.right), ("right", dials.right)] {
         if let label = dials.words[name] {
-            label.Position = UDim2(0.5, side * 300, 0.5, at + (if side < 0 { dials.left } else { dials.right }))
+            label.BackgroundTransparency = 1 - 0.6 * dark
         }
     }
 }
@@ -504,4 +514,16 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
         label.AnchorPoint = Vector2(if outside { 0.5 } else { 1 }, 0.5)
         label.Position = if outside { UDim2(0.5, 0, 1, -84) } else { UDim2(0.5, -300, 0.5, 72) }
     }
+}
+
+test("a frame on the numbers darkens them, and one beside them doesn't") {
+    expect(covered([(-20, 40)], false))
+    expect(not covered([(100, 160)], false))
+    expect(covered([(100, 160)], true))
+    expect(not covered([(130, 190), (-200, -80)], true))
+
+    -- How far it is to the other is read above or below them.
+    expect(past_numbers(-20) == -50)
+    expect(past_numbers(60) == 106)
+    expect(past_numbers(200) == 200)
 }

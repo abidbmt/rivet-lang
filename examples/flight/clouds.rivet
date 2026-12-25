@@ -79,10 +79,12 @@ client let kinds: [string: [MeshPart]] = [:]
 client var held: Instance? = nil
 client var inside: BasePart? = nil
 
--- One of each of their parts, painted, to be loaded before one sees it: a cloud without its paint is white and looks like
--- folded paper.
+-- One of each of their parts, painted, to be loaded before one sees a cloud: without its paint it is white and looks like
+-- folded paper. Roblox paints a part only some time after it first drew it, so until then these hang before the eye, tiny
+-- and nearly clear.
 client let painted = Folder(Name: "Clouds")
 client var loaded = false
+let PAINTS = 2.5
 
 -- One part of a cloud: 1 stud large, with a mesh as large as it needs. So Roblox moves it at once, where it takes long over
 -- parts of 2,000 studs.
@@ -167,7 +169,7 @@ pub client fn build_clouds(into: Instance) {
     for thing in Vapor.heaps.GetChildren() {
         let shape = thing as? MeshPart ?? continue
         let kind = string.match(shape.Name, "^%a+") ?? ""
-        let _ = shaped(shape, 1, painted)
+        shaped(shape, 0.00005, painted).part.Transparency = 0.98
 
         if let known = kinds[kind] {
             known.push(shape)
@@ -183,8 +185,11 @@ pub client fn build_clouds(into: Instance) {
     }
 
     spawn {
+        painted.Parent = into
         await ContentProvider.PreloadAsync([painted])
+        await task.wait(PAINTS)
         loaded = true
+        painted.Destroy()
     }
 
     let dice = Random.new(23)
@@ -256,6 +261,12 @@ fn deep_in(balls: [Ball], place: Vector3) -> number {
 -- After the camera has its place. Gives how deep in a cloud the eye is, 0 to 1.
 pub client fn show_clouds(eye: CFrame) -> number {
     if not loaded {
+        for thing in painted.GetChildren() {
+            if let part = thing as? BasePart {
+                part.CFrame = eye * CFrame(0, 0, -8)
+            }
+        }
+
         return 0
     }
 

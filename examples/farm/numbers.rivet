@@ -98,6 +98,9 @@ pub struct Fighting {
     -- From how far they hear somebody run, and walk upright, in metres.
     hears_running: number = 15
     hears_walking: number = 6
+
+    -- And within how many metres they turn the head to whom they hear.
+    turns_for: number = 10
 }
 
 pub struct Numbers {

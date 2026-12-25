@@ -80,6 +80,9 @@ pub struct Kept {
 
     -- The way the last bullet that hit them went: they fall that way.
     way: Vector3 = Vector3.xAxis
+
+    -- Where a step last changed nothing: the feet are down there.
+    rests: Vector3 = Vector3.zero
 }
 
 -- What a player, or a program, wants.

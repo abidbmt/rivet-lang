@@ -6,9 +6,10 @@ use rivet.spring.{eased}
 use rivet.walk.{WalkHands, Walker}
 use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
-use field.{field}
+use field.{HALF, field}
 use bots.{bots}
 use rivet.person.{Stance}
+use loading.{loading}
 use told.{line}
 use look_over.{wall_here}
 use harm.{Hit, hits, launch}
@@ -267,10 +268,17 @@ client input struct Films {
     fall: bool
 }
 
--- A player stands in the open, 25 metres in front of the other side's wall, where a bot begins a new life.
-fn stand_out(player: Player) {
+-- A player stands in the open, 25 metres in front of the other side's wall, where a bot begins a new life. Each time it
+-- is the next one's turn: one may run on to its next place and look elsewhere.
+fn stand_out(player: Player, turn: int) {
     let man = arena.of(player).first() ?? return
-    let bot = bots.find(|bot| bot.man.near.side != man.near.side) ?? return
+    let enemies = bots.filter(|bot| bot.man.near.side != man.near.side)
+
+    if enemies.len() == 0 {
+        return
+    }
+
+    let bot = enemies[turn % enemies.len() + 1]
     let kept = bot.man.kept()
     let head = Vector3(0, 1.6 * METRE, 0)
     let chest = Vector3(0, 1.3 * METRE, 0)
@@ -296,10 +304,10 @@ pub fn shot_soon(player: Player, lives: number = 0) {
     start(man)
     await task.wait(lives)
 
-    for _ in 1..12 {
-        stand_out(player)
+    for turn in 1..20 {
+        stand_out(player, turn)
 
-        for _ in 1..20 {
+        for _ in 1..12 {
             await task.wait(0.25)
 
             if fallen(man.near) {
@@ -1056,6 +1064,17 @@ client remote fn sees() -> number {
     workspace.CurrentCamera!.FieldOfView
 }
 
+-- Once the black is gone: before that nobody's keys do anything.
+client remote fn plays() -> bool {
+    not loading
+}
+
+pub test fn can_play(player: Player) {
+    while not (await plays(player)) {
+        await task.wait(0.5)
+    }
+}
+
 -- How many times nearer everything seems than over the gun.
 test fn nearer(player: Player) -> number {
     math.tan(math.rad(numbers.man.sight.view / 2)) / math.tan(math.rad(await sees(player) / 2))
@@ -1064,7 +1083,7 @@ test fn nearer(player: Player) -> number {
 test("a held key looks closely, with the sight and without it, but not in a run") {
     numbers.fighting.a_side = 0
     let ana = await join("Ana")
-    await task.wait(4)
+    await can_play(ana)
     let closer = numbers.man.sight.closer
     expect(math.abs(await nearer(ana) - 1) < 0.01)
 
@@ -1102,7 +1121,7 @@ client remote fn looks_through() -> (bool, Vector2, bool) {
 test("on the sight Z folds the scope in: four times nearer, and out again") {
     numbers.fighting.a_side = 0
     let ana = await join("Ana")
-    await task.wait(4)
+    await can_play(ana)
     let rifle = arena.of(ana)[1].own().rifle
 
     hold(ana, .MouseRightButton)
@@ -1262,6 +1281,22 @@ client remote fn what_shows() -> Shows {
 }
 
 -- The same step moves a player and a bot, so one body stands for both.
+test("nobody climbs over the fence around the farm, and a bullet goes through it") {
+    numbers.fighting.a_side = 0
+
+    for way in [Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis] {
+        let aside = way.Cross(Vector3.yAxis) * (5 * METRE)
+        let ends = await lead(way * (HALF - 3 * METRE) + aside, [way * (HALF + 4 * METRE) + aside], climb: true)
+        expect(ends.Dot(way) * METRE < HALF)
+
+        -- Over the wall it goes on, and lower it stops.
+        let eye = way * (HALF - 9 * METRE) + aside + Vector3.yAxis * (1.7 * METRE)
+        let far = way * (12 * METRE)
+        expect(field.struck(eye, eye + far) == nil)
+        expect(field.struck(eye, eye + far - Vector3.yAxis * (1.2 * METRE))?.stuff == .Stone)
+    }
+}
+
 test("nobody walks through a low wall, and it stays in the picture") {
     numbers.fighting.a_side = 0
     let man = arena.add()
@@ -1280,7 +1315,10 @@ test("nobody walks through a low wall, and it stays in the picture") {
             -- The steps of a stair are as thin, and no wall.
             let short = math.max(wall.size.X, wall.size.Z) < 2 * METRE
 
-            if short or wall_here(wall, foot) < 1 or field.blocked(from, 0.4 * METRE, foot.Y + 0.4 * METRE, foot.Y + 1.7 * METRE) or field.floor(from, 0.1, foot.Y + 0.1) < foot.Y - 0.1 {
+            -- Nobody gets to the far side of the wall around the farm.
+            let outside = math.max(math.abs(from.X), math.abs(from.Z)) > HALF
+
+            if short or outside or wall_here(wall, foot) < 1 or field.blocked(from, 0.4 * METRE, foot.Y + 0.4 * METRE, foot.Y + 1.7 * METRE) or field.floor(from, 0.1, foot.Y + 0.1) < foot.Y - 0.1 {
                 continue
             }
 
@@ -1351,8 +1389,9 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let put = arena.at.tick
     await shot_soon(ana)
     await task.wait(1)
-    let death = deaths[deaths.len()]
-    expect(death.victim == hers.id)
+
+    -- Others of the fight die in the same second.
+    let death = deaths.find(|death| death.victim == hers.id)!
     expect((await what_shows(ana)).hint == "K: see it again\nBack in 3")
     press(ana, .K)
     await task.wait(2.5)
