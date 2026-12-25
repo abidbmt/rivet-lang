@@ -323,11 +323,11 @@ test("two players who stand in one spot go apart, and one walks through the othe
     -- He walks at her and comes out behind her, and she stays where she is.
     let from = hers.near.at
     his.near.at = from + Vector3(0, 0, 1.5 * METRE)
-    his.near.fight.yaw = 0
+    his.near.yaw = 0
     hold(ben, .W)
     await task.wait(1.5)
     release(ben, .W)
-    print("he walks {short((his.near.at - from).Magnitude / METRE, places: 1)} m past her, she moves {(hers.near.at - from).Magnitude}")
+    print("he ends {(from - his.near.at) / METRE} m past her")
     expect((from - his.near.at).Z > METRE)
     expect((hers.near.at - from).Magnitude < 0.05 * METRE)
     clear()
