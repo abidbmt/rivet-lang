@@ -1,0 +1,160 @@
+use rivet.sound.{HeardNow, Recording, heard, heard_now}
+use course.{course}
+use screen.{gear, speed}
+use sounds.{AIR, DROP, JET, LAND, LEAP, LIGHT, OFF1, OFF2, OFF3, ON1, ON2, ON3, ON4, OUT, SLAM}
+
+-- A first drive with the keys, for the tests: what a player's own screen shows of it, and what they hear.
+
+struct Seen {
+    -- The car as it is drawn, and how far that is above the road.
+    car: CFrame
+    high: number
+    speed: int
+    gear: string
+
+    -- How far the picture reaches to the sides, in degrees.
+    wide: number
+
+    motor: number
+    jet: number
+    air: number
+}
+
+client fn loud(all: [HeardNow], recordings: [Recording]) -> number {
+    var sum = 0.0
+
+    for it in all {
+        if recordings.contains(it.recording) {
+            sum += it.loud
+        }
+    }
+
+    sum
+}
+
+client remote fn seen() -> Seen {
+    let car = (workspace.FindFirstChild("Car 1")!.FindFirstChildWhichIsA("BasePart") as? BasePart)!.GetPivot()
+    let track = course()
+    let (high, _, _) = track.above(car.Position, track.along(car.Position, 400))
+    let all = heard_now()
+
+    Seen(
+        car: car,
+        high: high,
+        speed: speed,
+        gear: gear,
+        wide: workspace.CurrentCamera!.FieldOfView,
+        motor: loud(all, [ON1, ON2, ON3, ON4, OFF1, OFF2, OFF3]),
+        jet: loud(all, [JET]),
+        air: loud(all, [AIR]),
+    )
+}
+
+-- What sounded once so far.
+client remote fn sounded() -> [string] {
+    let names: [string: [Recording]] = [
+        "leap": [LEAP],
+        "landing": [LAND, DROP, SLAM],
+        "jet's start": [LIGHT],
+        "jet's end": [OUT],
+    ]
+
+    let all: [string] = []
+
+    for (name, recordings) in names {
+        if heard.any(|it| recordings.contains(it.recording)) {
+            all.push(name)
+        }
+    }
+
+    all
+}
+
+-- How many degrees the nose has turned to the right.
+test fn turned(from: Seen, to: Seen) -> number {
+    math.deg(math.asin(math.clamp(from.car.RightVector.Dot(to.car.LookVector), -1, 1)))
+}
+
+test("each key does to the car what it says, and the player sees and hears it") {
+    let ana = await join("Ana")
+    hold(ana, .W)
+    await task.wait(3)
+    let stands = await seen(ana)
+
+    -- The road is built, somebody counts to three, and off it goes.
+    for _ in 1..120 {
+        await task.wait(0.25)
+
+        if (await seen(ana)).speed > 100 {
+            break
+        }
+    }
+
+    let goes = await seen(ana)
+    assert(goes.speed > 100, "W doesn't drive: {goes.speed} studs a second")
+    assert(goes.motor > stands.motor * 1.5, "the motor is as loud on the gas ({goes.motor}) as at the line ({stands.motor})")
+
+    hold(ana, .A)
+    await task.wait(0.4)
+    release(ana, .A)
+    let left = await seen(ana)
+    assert(turned(goes, left) < -25, "A turns the nose {turned(goes, left)} degrees to the right")
+
+    hold(ana, .D)
+    await task.wait(0.6)
+    release(ana, .D)
+    let right = await seen(ana)
+    assert(turned(left, right) > 25, "D turns the nose {turned(left, right)} degrees to the right")
+
+    press(ana, .R)
+    await task.wait(0.5)
+    let before = await seen(ana)
+    hold(ana, .E)
+    await task.wait(0.2)
+    release(ana, .E)
+    await task.wait(0.4)
+    let jumped = await seen(ana)
+    assert(jumped.high > before.high + 5, "E lifts the car {jumped.high - before.high} studs")
+
+    hold(ana, .LeftShift)
+    await task.wait(0.5)
+    let burns = await seen(ana)
+    release(ana, .LeftShift)
+    assert(burns.jet > burns.motor, "the jet is quieter than the motor: {burns.jet}")
+    await task.wait(1.5)
+    let fast = await seen(ana)
+    assert(fast.air > goes.air * 1.5 and fast.air > 0.05, "the air is as loud at {fast.speed} studs a second as at {goes.speed}")
+
+    assert(fast.wide > goes.wide + 1 and fast.wide < 80, "at {fast.speed} studs a second the picture is {fast.wide} degrees wide, and at {goes.speed} {goes.wide}")
+
+    release(ana, .W)
+    hold(ana, .S)
+    await task.wait(1)
+    let slow = await seen(ana)
+    assert(slow.speed < fast.speed - 40, "S only slows the car from {fast.speed} to {slow.speed}")
+
+    let all = await sounded(ana)
+
+    for name in ["leap", "landing", "jet's start", "jet's end"] {
+        assert(all.contains(name), "nobody hears the {name}")
+    }
+
+    release(ana, .S)
+    press(ana, .X)
+    await task.wait(0.5)
+    let up = int.parse((await seen(ana)).gear) ?? 0
+    press(ana, .Z)
+    await task.wait(0.5)
+    let down = int.parse((await seen(ana)).gear) ?? 0
+    assert(up > down, "X and Z leave the gears at {up} and {down}")
+
+    -- The arrow keys drive and brake too.
+    hold(ana, .Up)
+    await task.wait(0.8)
+    release(ana, .Up)
+    let quick = await seen(ana)
+    hold(ana, .Down)
+    await task.wait(0.8)
+    let braked = await seen(ana)
+    assert(braked.speed < quick.speed - 30, "Down brings the car from {quick.speed} to {braked.speed}")
+}

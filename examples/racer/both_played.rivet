@@ -1,0 +1,57 @@
+use rivet.sound.{heard, heard_now}
+use sounds.{CRASH, JET, KNOCK, TAP}
+
+-- Two players on one road, for the tests: what each one's screen shows of the other, and what they hear.
+
+client fn car(seat: int) -> CFrame {
+    (workspace.FindFirstChild("Car {seat}")!.FindFirstChildWhichIsA("BasePart") as? BasePart)!.GetPivot()
+}
+
+client remote fn other_car() -> CFrame {
+    car(2)
+}
+
+client remote fn blows() -> int {
+    heard.count(|it| [TAP, KNOCK, CRASH].contains(it.recording))
+}
+
+client remote fn hears_a_jet() -> bool {
+    heard_now().any(|it| it.recording == JET and it.loud > 0.02)
+}
+
+test("two players see each other drive, and both hear it when one drives into the other") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let at_first = await other_car(ana)
+    hold(ana, .W)
+    hold(ben, .W)
+
+    -- Until the road is built and the race is on.
+    for _ in 1..120 {
+        await task.wait(0.25)
+
+        if ((await other_car(ben)).Position - at_first.Position).Magnitude > 60 {
+            break
+        }
+    }
+
+    let (hers, his) = (await other_car(ana), await other_car(ben))
+    let moved = (hers.Position - at_first.Position).Magnitude
+    assert(moved > 40, "Ben's car has only gone {moved} studs on Ana's screen")
+    let apart = (hers.Position - his.Position).Magnitude
+    assert(apart < 15, "Ben's car is {apart} studs away from where he sees it")
+
+    hold(ben, .LeftShift)
+    await task.wait(0.3)
+    expect(await hears_a_jet(ana))
+    release(ben, .LeftShift)
+
+    -- He stands to the right of her.
+    hold(ben, .A)
+    await task.wait(0.3)
+    release(ben, .A)
+    await task.wait(1.2)
+    expect(await blows(ana) > 0)
+    expect(await blows(ben) > 0)
+}
