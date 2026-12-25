@@ -124,31 +124,28 @@ fn a_kept_moment_plays_again() {
     std::fs::create_dir_all(&folder).unwrap();
     let log = folder.join("log.txt");
     std::fs::write(&log, said).unwrap();
-    let out = Command::new("python3")
-        .arg(repo().join("tools/here.py"))
-        .arg(&log)
-        .args([
-            "--open",
-            "last",
-            "--no-film",
-            "--today",
-            "--game",
-            "tests/here",
-        ])
-        .arg("--out")
-        .arg(&folder)
-        .current_dir(repo())
-        .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
-        .env("RIVET_LUAU", luau_binary())
-        .output()
-        .expect("python3 runs it");
-    let said = format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(out.status.success(), "{said}");
-    let told = std::fs::read_to_string(folder.join("told.txt")).unwrap();
+    let open = |args: &[&str]| {
+        let out = Command::new("python3")
+            .arg(repo().join("tools/here.py"))
+            .arg(&log)
+            .args(args)
+            .args(["--no-film", "--game", "tests/here"])
+            .arg("--out")
+            .arg(&folder)
+            .current_dir(repo())
+            .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
+            .env("RIVET_LUAU", luau_binary())
+            .output()
+            .expect("python3 runs it");
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(out.status.success(), "{said}");
+        std::fs::read_to_string(folder.join("told.txt")).unwrap()
+    };
+    let told = open(&["--open", "last", "--today"]);
     for part in [
         "told [\"Hopped\", 1]",
         "runs beside you",
@@ -159,6 +156,19 @@ fn a_kept_moment_plays_again() {
     }
     assert!(!told.contains("the camera is up to"), "{told}");
     assert!(!told.contains("Ana") && !told.contains("Ben"), "{told}");
+
+    // The same seconds, out of the whole run.
+    let told = open(&["--at", "15"]);
+    for part in [
+        "seconds of the whole run",
+        "at  15",
+        "told [\"Hopped\", 1]",
+        "As it went, whatever the rules say",
+        "the camera was compared in 1",
+    ] {
+        assert!(told.contains(part), "no `{part}` in:\n{told}");
+    }
+    assert!(!told.contains("the camera is up to"), "{told}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

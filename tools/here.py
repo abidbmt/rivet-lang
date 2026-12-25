@@ -9,6 +9,15 @@
     python3 tools/here.py <log> --open last --test /tmp/farm-moment       a copy of the game with a test in it that plays
                                                                           the same moment: rivet test --only "the moment"
 
+A test on the owner's PC keeps all of itself, so what one asks afterwards needs no new run:
+
+    python3 tools/here.py 91-farm-things-6                                  that request's run: from which second to which
+    python3 tools/here.py 91-farm-things-6 --at 72                          the ten seconds round second 72, and a still
+    python3 tools/here.py 91-farm-things-6 --at 72 --eye "at 10 5 20 to 0 5 0"      from another place than the player's eye
+    python3 tools/here.py 91-farm-things-6 --at 72 --eye "on Truck from 0 6 20"     beside a thing of that name
+
+Its seconds are the request's own, from the words of its `From:` line on.
+
 How a line in the log is made stands in framework/here.rivet, above `print_part`. A short one of another kind, such as a
 number that was moved, is listed as it is.
 
@@ -24,9 +33,10 @@ The build's name says which game it is, or `--game` does. Its own lines for the 
 nothing for this tool.
 What is kept is the owner's own play: it never goes into the repository, which is public.
 """
-import argparse, atexit, base64, glob, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, atexit, base64, glob, json, os, re, shutil, subprocess, sys, tarfile, tempfile, time
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
+import job as jobs  # noqa: E402
 import watch  # noqa: E402
 from copied import copy_game  # noqa: E402
 
@@ -36,6 +46,11 @@ process.stdin.on('data', d => all.push(d)).on('end', () => process.stdout.write(
 
 # The moment begins once the game has loaded: rivet.reopened's `starts`.
 STARTS = 12
+
+# rivet.here's `PART` and `PART_AFTER`: a part of a whole run is the seconds before it was asked for, and one more.
+PART = 10
+PART_AFTER = 1
+CLOCK = re.compile(r"(?:\d{4}-\d\d-\d\dT)?(\d\d):(\d\d):(\d\d(?:\.\d+)?)")
 
 
 def moments(path):
@@ -56,6 +71,49 @@ def moments(path):
     return found
 
 
+def outputs(name):
+    """The files that hold a request's kept run, and the words at which its second 0 is."""
+    files = [f for f in jobs.results(name) if f.endswith((".txt", ".log")) and "RIVET-HERE" in open(f, errors="replace").read()]
+    if not files:
+        sys.exit(f"no file, and no result of a request of that name holds a kept run: {name}")
+    pages = glob.glob(f"{jobs.MACHINE}/queue/{name}.md") + glob.glob(f"{jobs.MACHINE}/done/{name}.md") + glob.glob(f"{jobs.MACHINE}/done/{name}/*.md")
+    return files, jobs.Job(pages[0]).starts if pages else ""
+
+
+def runs(files, starts):
+    """Each kept run in these files: its parts, each with the seconds it holds, counted from the words `starts`."""
+    found, zero, last = [], None, None
+    for file in files:
+        for line in open(file, errors="replace"):
+            clock = CLOCK.match(line)
+            now = int(clock[1]) * 3600 + int(clock[2]) * 60 + float(clock[3]) if clock else None
+            hit = LINE.search(line)
+            if not hit:
+                if starts and starts in line:
+                    zero = now
+                continue
+            name, side, i, _, text = hit.groups()
+            number = re.search(r"-run(\d+)$", name)
+            if i != "0" or not number:
+                continue
+            if last is None or int(number[1]) < last:
+                found.append({})
+            last = int(number[1])
+            part = found[-1].setdefault(name, {})
+            if side == "screen" and now is not None and zero is not None:
+                # It is written once the second after is over, and then says so.
+                took = re.search(r"took=([\d.]+)ms", text)
+                part["asked"] = (now - float(took[1] if took else 0) / 1000 - PART_AFTER - zero) % 86400
+            elif side == "server" and (step := re.search(r"step=(\d+)", text)):
+                part["step"] = int(step[1])
+    for run in found:
+        first = next((one["step"] for one in run.values() if "step" in one), 0)
+        for one in run.values():
+            # Without a clock in front of its lines, second 0 is where the first part begins.
+            one.setdefault("asked", (one.get("step", first) - first) / 60 + PART)
+    return found
+
+
 def whole(part):
     """The bytes of a part, or what is missing of it."""
     gone = [i for i in range(1, part["many"] + 1) if i not in part["lines"]]
@@ -64,6 +122,15 @@ def whole(part):
     packed = base64.b64decode("".join(part["lines"][i] for i in range(1, part["many"] + 1)))
     unzip = ["zstd", "-dc"] if shutil.which("zstd") else ["node", "-e", UNZIP]
     return subprocess.run(unzip, input=packed, capture_output=True, check=True).stdout
+
+
+def spans(kept):
+    """What the kept runs hold, in words."""
+    said = []
+    for i, run in enumerate(kept):
+        asked = [one["asked"] for one in run.values()]
+        said.append(f"run {i + 1} is kept from second {max(asked[0] - PART, 0):.0f} to {asked[-1] + PART_AFTER:.0f}")
+    return "; ".join(said) + ": --at 72 opens second 72"
 
 
 def list_them(found):
@@ -86,6 +153,47 @@ def about(parts):
     return dict(word.split("=", 1) for word in parts["server"]["about"].split() if "=" in word)
 
 
+def sent_code(request):
+    """The code a request's place was built from, as `watch.py --send` kept it: main's, with what was other laid over it."""
+    kept = f"{jobs.MACHINE}/code/{request}.tar.gz"
+    if not os.path.exists(kept):
+        return None
+    with tarfile.open(kept) as packed:
+        said = json.load(packed.extractfile("said.json"))
+        root = os.path.join(watch.CACHE, "code")
+        shutil.copytree(code_at(said["main"]), root, copy_function=os.link)
+        game = os.path.join(root, "examples", said["game"])
+        for where, _, files in os.walk(game):
+            for file in files:
+                if os.path.relpath(os.path.join(where, file), game) not in said["files"]:
+                    os.remove(os.path.join(where, file))
+        names = packed.getnames()
+        for one in packed.getmembers():
+            if one.name != "said.json" and one.isfile():
+                path = os.path.join(root, one.name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                # What lies there is main's own, shared with every other copy.
+                if os.path.exists(path):
+                    os.remove(path)
+                with open(path, "wb") as f:
+                    f.write(packed.extractfile(one).read())
+    # A program that played the game for the test would take the hands from those that were kept.
+    code = {file: open(os.path.join(game, file)).read() for file in os.listdir(game) if file.endswith(".rivet")}
+    ours = [one for one in code if f"examples/{said['game']}/{one}" in names and one not in said["main_has"]]
+    for one in ours:
+        used = any(re.search(rf"^use {one[:-len('.rivet')]}\.", text, re.M) for text in code.values())
+        if not used and re.search(r"\bplayed = |\.read = ", code[one]):
+            print(f"left out: {one}, which played the game for the test")
+            os.remove(os.path.join(game, one))
+    for name in ("rivet.toml", "rivet.lock"):
+        path = os.path.join(game, name)
+        if os.path.exists(path):
+            text = open(path).read().replace(said["root"] + "/", root + "/")
+            os.remove(path)
+            open(path, "w").write(text)
+    return root, game
+
+
 def built_from(version):
     """The commit a build was made from, by the pull request in its name, or None."""
     number = re.search(r"-(\d+)$", version)
@@ -96,7 +204,7 @@ def built_from(version):
     said = subprocess.run(git + ["log", "origin/main", "--format=%H %s"], capture_output=True, text=True, check=True).stdout
     found = [line.split(" ", 1)[0] for line in said.splitlines() if line.endswith(f"(#{number[1]})")]
     if not found:
-        sys.exit(f"no pull request {number[1]} in main, which {version} is named by: say --at <commit>, or --today")
+        sys.exit(f"no pull request {number[1]} in main, which {version} is named by: say --code <commit>, or --today")
     return found[0]
 
 
@@ -117,7 +225,7 @@ def code_at(commit):
     return folder
 
 
-def lines_that_open(folder, parts):
+def lines_that_open(folder, parts, as_it_went=False):
     """The few lines that play a moment in this game: which arenas and which screen, its own use of the key says."""
     files = [(name, open(os.path.join(folder, name)).read()) for name in sorted(os.listdir(folder)) if name.endswith(".rivet")]
     found = [(name, code) for name, code in files if re.search(r"^ *moment_key\((\w+)", code, re.M)]
@@ -152,7 +260,7 @@ def lines_that_open(folder, parts):
             leads = f"    played = |hands{', _' if plays[1] else ''}| again.wear(hands, {screen}.at.tick)\n    again.begin(leads: true)\n"
     begins = "".join(f"    spawn {{ await {kind}_again.begin(player) }}\n" for kind, _ in zip(others, hosts[1:]))
     body = f"""
-let first_again = Reopened(host: {hosts[0]}, lines: SERVER, shape: SHAPE)
+let first_again = Reopened(host: {hosts[0]}, lines: SERVER, shape: SHAPE{", as_it_went: true" if as_it_went else ""})
 {more}
 on Players.entered |player| {{
 {begins}    await first_again.begin(player)
@@ -165,7 +273,7 @@ client {{
     return name, uses, body
 
 
-def put_in(folder, parts, root):
+def put_in(folder, parts, root, as_it_went=False):
     """The moment and the lines that play it, into a copy of the game."""
     with open(os.path.join(folder, "kept_moment.rivet"), "w") as f:
         # A build of an older commit has lines that don't ask for it.
@@ -178,7 +286,7 @@ def put_in(folder, parts, root):
     if os.path.exists(first):
         shutil.copyfile(first, os.path.join(folder, "reopens.rivet"))
         return
-    name, uses, body = lines_that_open(folder, parts)
+    name, uses, body = lines_that_open(folder, parts, as_it_went)
     if name == "main.rivet":
         # Nothing can `use` main.rivet, so its own names are only there.
         path = os.path.join(folder, name)
@@ -224,16 +332,29 @@ def only_new(told):
     return said
 
 
-def write_down(out, name, said, rules):
-    """What the replay printed, sorted into files. `rules` is None where there was nothing to play again."""
+def in_seconds_of(told, asked):
+    """The lines of a part, their times those of the whole run."""
+    def moved(hit):
+        at = float(hit[2]) + asked
+        return f"{hit[1]} {at:6.2f}" if "." in hit[2] else f"{hit[1]} {round(at):6d}"
+
+    return [re.sub(r"^(at|me|again) +(-?\d+(?:\.\d+)?)(?=[: ])", moved, line) for line in told]
+
+
+def write_down(out, name, said, rules, asked=None, as_it_went=False):
+    """What the replay printed, sorted into files. `rules` is None where there was nothing to play again. `asked` is the
+    second of a whole run at which this part was asked for. Gives back how long before that it begins."""
     os.makedirs(out, exist_ok=True)
     told = [line.split("HERE ", 1)[1] for line in said.splitlines() if "HERE " in line and "RIVET-HERE" not in line]
     if not told:
         sys.exit("it didn't open:\n" + said[-3000:])
     if told[0].startswith("types:"):
-        sys.exit("the game's types aren't the ones it was kept with, so its bytes can't be read: open it with --at <the "
+        sys.exit("the game's types aren't the ones it was kept with, so its bytes can't be read: open it with --code <the "
                  "commit the build was made from>")
-    told = only_new(told)
+    begins = next((-float(line.split()[1]) for line in told if line.startswith("begins ")), PART)
+    told = only_new([line for line in told if not line.startswith("begins ")])
+    if asked is not None:
+        told = in_seconds_of(told, asked)
     # What is about a moment stands in the order it happened.
     timed = lambda line: re.match(r"at +(-?[\d.]+) ", line)  # noqa: E731
     rest = [line for line in told if not timed(line) and not line.startswith(("again", "me "))]
@@ -250,11 +371,12 @@ def write_down(out, name, said, rules):
             f.write("\n".join(mine) + "\n")
     again = [line for line in told if line.startswith("again")]
     with open(os.path.join(out, "told.txt"), "w") as f:
-        f.write("\n".join([f"{name}, seconds before and after the press", "", *events, "", *rest]
-                          + (["", f"Played again with {rules} and the same hands", "", *again] if rules else [])) + "\n")
+        f.write("\n".join([f"{name}, " + ("seconds before and after the press" if asked is None else "seconds of the whole run"), "", *events, "", *rest]
+                          + (["", "As it went, whatever the rules say" if as_it_went else f"Played again with {rules} and the same hands", "", *again] if rules else [])) + "\n")
     print(os.path.join(out, "told.txt"))
     for line in again:
         print("  " + line)
+    return begins
 
 
 def run_test(folder):
@@ -284,21 +406,43 @@ test("the moment") {
 
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument("log")
+    ask.add_argument("log", help="a file, a folder of them, or the name of a request to the owner's PC")
     ask.add_argument("--open", help="a moment's name, or `last`")
     ask.add_argument("--game", help="the game's folder: the one of examples/ that the build is named by, else examples/farm")
-    ask.add_argument("--at", help="the commit whose code opens it, instead of the build's own")
+    ask.add_argument("--at", type=float, help="a second of a run that was kept whole")
+    ask.add_argument("--run", type=int, default=1, help="which one, where a request was run several times")
+    ask.add_argument("--eye", help="where the camera stands, as a request says it: `at 10 5 20 to 0 5 0`, `on Truck from 0 6 20`")
+    ask.add_argument("--code", metavar="COMMIT", help="the commit whose code opens it, instead of the build's own")
     ask.add_argument("--today", action="store_true", help="this checkout's code opens it")
     ask.add_argument("--no-film", action="store_true")
     ask.add_argument("--test", help="the folder the game with its test goes to, instead of a film")
     ask.add_argument("--out", help="the folder the film and the text go to: here/ beside the log by default")
     ask = ask.parse_args()
-    found = moments(ask.log)
+    request, starts, files = None, "", None
+    if not os.path.exists(ask.log):
+        request = ask.log
+        files, starts = outputs(request)
+    found = {}
+    for file in files or [ask.log]:
+        for name, parts in moments(file).items():
+            found.setdefault(name, {}).update(parts)
     if not found:
         sys.exit("no moment is in it: a game prints one a few seconds after U was pressed")
+    kept = runs(files or ([ask.log] if os.path.isfile(ask.log) else []), starts)
+    asked = None
+    if ask.at is not None:
+        if not 1 <= ask.run <= len(kept):
+            sys.exit(f"{len(kept)} runs were kept whole in it")
+        # A second that two parts hold is taken from the later one, unless that has just begun.
+        holds = [(name, one["asked"]) for name, one in kept[ask.run - 1].items() if one["asked"] - PART + 0.3 <= ask.at <= one["asked"] + PART_AFTER]
+        if not holds:
+            sys.exit(f"second {ask.at:g} isn't in it. " + spans(kept))
+        ask.open, asked = holds[-1]
     if not ask.open:
-        return list_them(found)
-    whole_ones = [name for name, parts in found.items() if "server" in parts or "screen" in parts]
+        if kept:
+            print(spans(kept))
+        return list_them({name: parts for name, parts in found.items() if "-run" not in name})
+    whole_ones = [name for name, parts in found.items() if ("server" in parts or "screen" in parts) and "-run" not in name]
     name = whole_ones[-1] if ask.open == "last" and whole_ones else ask.open
     if name not in found:
         sys.exit(f"no {name} in it: " + ", ".join(found))
@@ -316,14 +460,19 @@ def main():
                 f.write(SCREEN_ALONE)
             return write_down(out, name, run_test(folder), None)
     version = about(parts).get("version", "none")
-    commit = None if ask.today else ask.at or built_from(version)
-    root = code_at(commit) if commit else watch.ROOT
-    if commit:
+    # Two may be opened at once, also of one game.
+    watch.CACHE = os.path.join(watch.CACHE, f"here-{os.getpid()}")
+    atexit.register(shutil.rmtree, watch.CACHE, ignore_errors=True)
+    os.makedirs(watch.CACHE)
+    sent = sent_code(request) if request and not ask.today and not ask.code else None
+    commit = None if ask.today or sent else ask.code or built_from(version)
+    root = sent[0] if sent else code_at(commit) if commit else watch.ROOT
+    if commit or sent:
         os.environ["RIVET_FRAMEWORK"] = os.path.join(root, "framework")
     called = re.match(r"\w+", version)[0]
     kind = called if os.path.isdir(os.path.join(root, "examples", called)) else "farm"
-    game = os.path.abspath(ask.game or os.path.join(root, "examples", kind))
-    rules = f"the rules of {version if not ask.at else commit}" if commit else "this checkout's rules"
+    game = os.path.abspath(ask.game or (sent[1] if sent else os.path.join(root, "examples", kind)))
+    rules = f"the rules of {commit if ask.code else version}" if commit or sent else "this checkout's rules"
     print(f"opened with {rules}")
     seconds = STARTS + 19
 
@@ -335,20 +484,26 @@ def main():
         print(f'{ask.test}: rivet test --ping 100 --only "the moment" {ask.test}')
         return
 
-    # Two may be opened at once, also of one game.
-    watch.CACHE = os.path.join(watch.CACHE, f"here-{os.getpid()}")
-    atexit.register(shutil.rmtree, watch.CACHE, ignore_errors=True)
-    os.makedirs(watch.CACHE)
     folder = watch.copy_of(game, None, seconds)
-    put_in(folder, parts, root)
+    # A look back shows what happened. Only another code is asked where it ends otherwise.
+    as_it_went = asked is not None and not ask.today and not ask.code
+    put_in(folder, parts, root, as_it_went)
     record = folder + ".seen"
     if ask.no_film:
         with open(os.path.join(folder, "the_moment.rivet"), "w") as f:
             f.write(TEST.replace("SECONDS", str(seconds)))
         said = run_test(folder)
     else:
+        if ask.eye:
+            # A request's own words for it, so that one asks for a film and for a look back in the same way.
+            place = jobs.Job.__new__(jobs.Job)
+            place.wrong, place.fields, place.eye = [], {"Camera": ask.eye}, None
+            place.read_camera()
+            if place.wrong:
+                sys.exit("--eye: " + " ".join(place.wrong))
+            os.environ["WATCH_JOB"] = json.dumps({"eye": place.eye, "from": "", "bare": True})
         said = watch.play_it(folder, record)
-    write_down(out, name, said, rules)
+    begins = write_down(out, name, said, rules, asked, as_it_went)
     if ask.no_film:
         return
     # The frames before the moment begins needn't be drawn: what they tell of the world still counts.
@@ -357,7 +512,7 @@ def main():
         f.writelines(line for line in lines if not (line.startswith("T\t") and float(line.split("\t")[1]) < STARTS))
     film = os.path.join(out, "film")
     with open(folder + ".json", "w") as f:
-        json.dump({"record": shown, "models": watch.models(folder), "out": film}, f)
+        json.dump({"record": shown, "models": watch.models(folder), "out": film, "zero": STARTS - (asked - begins) if asked is not None else 0}, f)
     subprocess.run(["node", os.path.join(watch.HERE, "draw.js"), folder + ".json"], check=True)
     from hear import mix  # numpy, for a film alone
 
@@ -365,8 +520,12 @@ def main():
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", film + ".mp4", "-ss", str(STARTS), "-i", record + ".m4a", "-map", "0:v",
                     "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", record + ".mp4"], check=True)
     shutil.move(record + ".mp4", film + ".mp4")
-    watch.sheet(film, 17)
-    print(film + ".mp4, .jpg; U was pressed about 15 seconds into it")
+    if asked is None:
+        watch.sheet(film, 17)
+        return print(film + ".mp4, .jpg; U was pressed about 15 seconds into it")
+    still = os.path.join(out, f"second-{ask.at:g}.jpg")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(ask.at - asked + begins, 0):.2f}", "-i", film + ".mp4", "-frames:v", "1", "-q:v", "2", still], check=True)
+    print(f"{film}.mp4, from second {asked - begins:.1f} on\n{still}")
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ const server = http.createServer((q, r) => {
     const only = ask.stills && ask.stills.filter((_, i) => i % pages === k);
     if (only && !only.length) return browser.close();
     const from = Math.floor(times.length * k / pages), to = Math.floor(times.length * (k + 1) / pages);
-    seen.push(...await page.evaluate(([m, b]) => film(m, ...b), [models, only ? [Math.min(...only), Math.max(...only) + 1, only, ask.zero] : [from, to]]));
+    seen.push(...await page.evaluate(([m, b]) => film(m, ...b), [models, only ? [Math.min(...only), Math.max(...only) + 1, only, ask.zero] : [from, to, undefined, ask.zero]]));
     await browser.close();
   }));
   server.close();

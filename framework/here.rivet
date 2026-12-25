@@ -928,6 +928,12 @@ client fn keep_run() {
 
     while true {
         await task.wait(PART)
+
+        -- One that is opened again keeps nothing.
+        if workspace.GetAttribute("Reopened") == true {
+            return
+        }
+
         let first = Players.GetPlayers().all(|player| player.UserId >= Players.LocalPlayer!.UserId)
 
         if first {

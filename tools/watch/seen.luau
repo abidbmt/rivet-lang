@@ -592,7 +592,8 @@ return function(S, sides)
 		end
 		try("the sun", sun, side)
 		try("the world", world, side.services.Workspace, now, camera.CFrame.Position)
-		local said = screen(side)
+		-- Whoever looks from elsewhere looks at the world, and not through what lies over the player's eyes.
+		local said = if S.bare then {} else screen(side)
 		try("the signs", signs, side, said)
 		look_for_new()
 		try("the sounds", sounds, side)

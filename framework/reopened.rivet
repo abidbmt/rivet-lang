@@ -107,6 +107,10 @@ pub struct Reopened[N, O, K, H, E] {
     -- `leads()`. Then all of it goes as it went, and nothing is led by the player's hands.
     beside: int? = nil
 
+    -- The player's own thing goes as it went too, as everybody's does, in place of the rules with the hands it had: to look
+    -- at what happened, whatever the rules are now and whoever hit the player.
+    as_it_went: bool = false
+
     -- The step of this server at which the moment begins: until then everybody stands as they did in its first.
     starts: int = 12 * RATE
     part_sends: Sending[HereServer[N, E]]
@@ -199,7 +203,7 @@ pub struct Reopened[N, O, K, H, E] {
         let real = host.rules.step
 
         host.rules.step = |thing, at| {
-            if thing.player != nil and at.tick > self.starts {
+            if thing.player != nil and at.tick > self.starts and not self.as_it_went {
                 real(thing, at)
             }
         }
@@ -227,7 +231,7 @@ pub struct Reopened[N, O, K, H, E] {
         }
 
         for thing in scene.things(scene.had(then)) {
-            if thing.id == part.me {
+            if thing.id == part.me and not (self.as_it_went and tick > self.starts) {
                 continue
             }
 
@@ -258,7 +262,7 @@ pub struct Reopened[N, O, K, H, E] {
 
         if tick > self.starts {
             for event in scene.heard(then - 1, then) {
-                if event.of != part.me {
+                if event.of != part.me or self.as_it_went {
                     if let thing = host.at.by_id[event.of] {
                         host.tell(thing, event.what)
                     }
@@ -269,7 +273,11 @@ pub struct Reopened[N, O, K, H, E] {
         if tick <= self.starts {
             self.put(self.checks[self.first] ?? return, tick)
         } else if let check = self.checks[then - 1] {
-            self.compare(check, tick)
+            if self.as_it_went {
+                self.put_own(check, tick - 1)
+            } else {
+                self.compare(check, tick)
+            }
         }
     }
 
@@ -278,14 +286,21 @@ pub struct Reopened[N, O, K, H, E] {
         let me = self.me ?? return
         let rules = self.host.rules
         let (near, _) = rules.near_sends.read(buffer.fromstring(check.near), 0, nil)
-        let (own, _) = rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
         later(near, tick - check.tick)
-        later(own, tick - check.tick)
         rules.near_walks.wind(near, self.host.clock, tick)
-        rules.own_walks.wind(own, self.host.clock, tick)
 
         -- What is never sent stays as this side has it.
         me.near = rules.near_sends.filled(near, me.near)
+        self.put_own(check, tick)
+    }
+
+    -- Only what the player alone is sent of it.
+    fn put_own(self, check: HereCheck, tick: int) {
+        let me = self.me ?? return
+        let rules = self.host.rules
+        let (own, _) = rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
+        later(own, tick - check.tick)
+        rules.own_walks.wind(own, self.host.clock, tick)
         me.own_part = rules.own_sends.filled(own, me.own())
     }
 
@@ -309,6 +324,7 @@ pub struct Reopened[N, O, K, H, E] {
         let part = self.read()
         let scene = self.scene!
         let ago = |tick: int| string.format("%6.2f", (tick - part.pressed) / RATE)
+        print("HERE begins {ago(self.first)}")
         print("HERE pressed at step {part.pressed}, kept {part.first} to {part.till}; the player is thing {part.me}, with {part.taped.filter(|taped| taped.checks.len() > 0).len()} players in it")
 
         if let place = self.host.rules.place {
@@ -359,6 +375,10 @@ pub struct Reopened[N, O, K, H, E] {
     -- What the same hands gave under the rules as they are now.
     fn tell_others(self) {
         let part = self.read()
+
+        if self.as_it_went {
+            return
+        }
 
         for (tick, text) in self.others {
             print("HERE again {string.format("%6.2f", (tick - part.pressed) / RATE)}: {string.sub(text, 1, 600)}")
