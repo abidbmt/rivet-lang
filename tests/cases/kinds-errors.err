@@ -34,10 +34,10 @@ kinds-errors.rivet:16:9: error[kinds]: `as` makes Coins from int, and this is nu
   16 | let h = 2.5 as Coins
      |         ^^^^^^^^^^^^
     help: round it first: `math.round(x) as Coins`
-kinds-errors.rivet:17:9: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
+kinds-errors.rivet:17:9: error[wrong-type]: int needs no `as` to be int
   17 | let i = count as int
      |         ^^^^^^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: take it away: `count`
 kinds-errors.rivet:18:15: error[wrong-type]: expected Gems, and this is Coins
   18 | let j: Gems = coins
      |               ^^^^^

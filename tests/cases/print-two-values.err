@@ -1,3 +1,4 @@
 print-two-values.rivet:1:1: error[values]: `print` takes one value, and this gives it 2
   1 | print(1, 2)
     | ^^^^^^^^^^^
+   help: a string shows them all: `print("{1} {2}")`

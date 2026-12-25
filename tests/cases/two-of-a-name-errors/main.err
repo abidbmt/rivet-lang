@@ -47,6 +47,7 @@ neither.rivet:7:19: error[no-member]: `moves.Way` has no field `y`
 neither.rivet:8:24: error[needs-type]: a list holds one type, and this is plans.Way among moves.Way
   8 |     let list = [way(), plan_way()]
     |                        ^^^^^^^^^^
+   help: a tuple holds some of each in a known order, `("Ana", 3)`; an enum is one or another, each case holding its own
 main.rivet:10:6: error[wrong-type]: expected Step, and this is Way
   10 | walk(way(), Doing.Standing, 3 as Paces)
      |      ^^^^^

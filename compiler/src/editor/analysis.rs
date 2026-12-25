@@ -9,11 +9,14 @@ use std::collections::{HashMap, HashSet};
 use super::cases;
 use super::repair;
 use super::spot::MODIFIERS;
+use crate::check::{BLOCK_AFTER, HEARD, PLACES};
 use crate::diag::Diagnostic;
 use crate::names::{Names, Recv, Sym, Want};
 use crate::roblox::{ApiType, Member, Sig, api};
 use crate::source::{SourceFile, Span};
+use crate::syntax::habits::FUNCTION_VALUE;
 use crate::syntax::lexer::{self, Tok};
+use crate::syntax::parser::TWO_NAMES;
 use crate::syntax::tree::Tree;
 use crate::typed::Program;
 use crate::types::{Ty, TypeId};
@@ -116,6 +119,36 @@ pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u
         .cloned()
         .collect();
     a.diags = kept;
+    // `door.Touched:Connect(function(hit) ... end)` is one mistake: the
+    // checker says what the whole of it is.
+    let part = |t: &Diagnostic| {
+        t.message == FUNCTION_VALUE || t.message.starts_with("a method is called with")
+    };
+    let whole = |d: &Diagnostic| {
+        d.message == HEARD || d.message.ends_with(BLOCK_AFTER) && d.rewrite().is_some()
+    };
+    for d in a.diags.iter_mut().filter(|d| whole(d)) {
+        let line = a.file.text_line(d.span.start);
+        let of = |t: &Diagnostic| part(t) && a.file.text_line(t.span.start) == line;
+        // Its own fix is for code that reads: first comes the part's.
+        if let Some(first) = told.iter().find(|t| of(t)) {
+            d.take_fix(first);
+        }
+        told.retain(|t| !of(t));
+    }
+    // `for item, i in items` is one mistake too, and the checker knows that
+    // `items` is a list.
+    for t in told.iter_mut().filter(|t| t.message == TWO_NAMES) {
+        let line = a.file.text_line(t.span.start);
+        let same = |d: &Diagnostic| d.message == PLACES && a.file.text_line(d.span.start) == line;
+        if let Some(i) = a.diags.iter().position(same) {
+            let of = a.diags.remove(i);
+            t.help = of.help;
+            if let Some(fix) = t.fixes().first().cloned() {
+                *t = t.clone().old_form(fix);
+            }
+        }
+    }
     a.diags.extend(told);
     a.diags.sort_by_key(|d| d.span.start);
     a

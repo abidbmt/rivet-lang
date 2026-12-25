@@ -6,6 +6,7 @@
 //! looked.
 
 pub mod format;
+pub mod habits;
 pub mod lexer;
 pub mod parser;
 pub mod print;

@@ -1,6 +1,10 @@
+game/habits.rivet:2:5: Write `not`
 game/habits.rivet:2:11: Write `and`
+game/habits.rivet:2:14: Write `not`
 game/habits.rivet:8:16: Write `names.len()`
 game/habits.rivet:12:12: Write `!=`
+game/habits.rivet:14:7: Write `else if`
+game/habits.rivet:14:29: Write `"Ana"`
 game/habits.rivet:21:5: Write `fn`
 game/habits.rivet:23:24: Write `{ left = n }`
 game/habits.rivet:29:9: Write `.`
@@ -20,10 +24,12 @@ game/habits.rivet:91:16: Write `string.upper(...)`
 game/habits.rivet:94:5: Write `string.sub(...)`
 game/main.rivet:7:11: Write `on Garden.added`
 game/main.rivet:30:22: Write `coin_pack.buy()`
+game/main.rivet:67:13: Write `Step.cases`
 game/main.rivet:75:11: Write `pad.players()`
 game/main.rivet:77:23: Write `Players.playing()`
 game/moves.rivet:1:23: Say `asset struct Heavy: Moves`
 game/moves.rivet:9:21: Say `struct Countdown: Iterator`
+game/moves.rivet:26:1: Take out `all`, which `Step.cases` says
 game/moves.rivet:56:1: Take the line out
 game/moves.rivet:58:16: Write `is`
 game/moves.rivet:58:41: Take the `!` away
@@ -33,15 +39,9 @@ game/moves.rivet:67:8: Write `man.doing is .Down`
 game/moves.rivet:81:22: Write `is not`
 game/moves.rivet:85:22: Write `is`
 game/moves.rivet:91:15: Write `tall ?? (men.len() + 1)`
-game/habits.rivet:2:5: Write `not`
 game/habits.rivet:8:9: Write `i in 1..names.len()`
-game/habits.rivet:14:29: Write `"Ana"`
 game/habits.rivet:88:16: Write `string.match(...)`
-game/main.rivet:67:13: Write `Step.cases`
 game/main.rivet:78:18: Write `player.life()`
-game/moves.rivet:26:1: Take out `all`, which `Step.cases` says
-game/habits.rivet:2:18: Write `not`
-game/habits.rivet:14:7: Write `else if`
 game/main.rivet:44:22: Write `>`
 game/main.rivet:48:5: Write the brackets
 game/main.rivet:54:5: Write `math.lerp(low, high, 0.5)`

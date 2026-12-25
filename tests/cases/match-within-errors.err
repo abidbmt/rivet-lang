@@ -17,11 +17,11 @@ match-within-errors.rivet:54:13: error[match]: `Message` is named as a case, and
 match-within-errors.rivet:60:9: error[planned]: `|` between two cases, one with a case named among its values, is planned, not built yet
   60 |         Ok(_) | Err(TooPoor) => "fine"
      |         ^^^^^^^^^^^^^^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: write an arm for each case
 match-within-errors.rivet:68:13: error[match]: the value is BuyError, not Tool
   68 |         Err(Tool.Sword) => "poor"
      |             ^^^^
 match-within-errors.rivet:75:17: error[planned]: a case's values named inside another case's values is planned, not built yet
   75 |         Hitting(Sword(x), _) => "sword"
      |                 ^^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: name the inner value, and `match` that inside the arm: `Hit(what) => match what { ... }`

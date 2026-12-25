@@ -1,9 +1,12 @@
 //! `rivet fix` rewrites each form Rivet changed as Rivet writes it now, and
 //! once the game checks, each warning whose fix is sure: tests/fix/game
 //! holds every old form that has a fix, every such warning, and in
-//! habits.rivet what other languages write and Rivet writes in one way, and tests/fix/fixed what `rivet fix` makes of it, which checks
-//! with no error and no warning; game.out is what it prints.
-//! `RIVET_ACCEPT=1` writes fixed/ and game.out again.
+//! habits.rivet what is nearly Rivet's own, and tests/fix/fixed what
+//! `rivet fix` makes of it, which checks with no error and no warning;
+//! game.out is what it prints. tests/fix/habits is what a person types by
+//! habit from Luau, Python, Rust and TypeScript, with habits-fixed/ and
+//! habits.out the same, and habits.err every message it gives.
+//! `RIVET_ACCEPT=1` writes what they should be again.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,13 +15,15 @@ fn here() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fix")
 }
 
-/// A fresh copy of the game in a folder of its own, named `game` there.
-fn copy(tag: &str) -> PathBuf {
+const GAME: &[&str] = &["habits.rivet", "main.rivet", "moves.rivet"];
+
+/// A fresh copy of a game in a folder of its own, named as here.
+fn copy(tag: &str, game: &str, files: &[&str]) -> PathBuf {
     let base = std::env::temp_dir().join(format!("rivet-fix-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(base.join("game")).unwrap();
-    for name in ["habits.rivet", "main.rivet", "moves.rivet"] {
-        std::fs::copy(here().join("game").join(name), base.join("game").join(name)).unwrap();
+    std::fs::create_dir_all(base.join(game)).unwrap();
+    for name in files {
+        std::fs::copy(here().join(game).join(name), base.join(game).join(name)).unwrap();
     }
     base
 }
@@ -56,31 +61,60 @@ fn expect(path: &Path, have: &str) {
     );
 }
 
-#[test]
-fn every_old_form_is_rewritten() {
-    let base = copy("game");
-    let (ok, out) = rivet(&base, &["check", "game"]);
-    assert!(!ok, "the old forms are errors:\n{out}");
+/// What `rivet fix` makes of a game is as `fixed` holds it: it checks, is in
+/// Rivet's layout, and has nothing left to rewrite. Gives what `rivet check`
+/// said before.
+fn rewritten(game: &str, fixed: &str, files: &[&str]) -> String {
+    let base = copy(game, game, files);
+    let (ok, told) = rivet(&base, &["check", game]);
+    assert!(!ok, "the old forms are errors:\n{told}");
 
-    let (ok, out) = rivet(&base, &["fix", "game"]);
+    let (ok, out) = rivet(&base, &["fix", game]);
     assert!(ok, "{out}");
-    expect(&here().join("game.out"), &out);
-    for name in ["habits.rivet", "main.rivet", "moves.rivet"] {
+    expect(&here().join(format!("{game}.out")), &out);
+    // Rivet's own old forms stay in its layout. A game written by another
+    // language's habits was in none, and `rivet fmt` lays it out.
+    if game == "habits" {
+        rivet(&base, &["fmt", game]);
+    }
+    for name in files {
         expect(
-            &here().join("fixed").join(name),
-            &read(&base.join("game").join(name)),
+            &here().join(fixed).join(name),
+            &read(&base.join(game).join(name)),
         );
     }
 
-    // What it wrote checks, in Rivet's layout, and has no old form left.
-    let (ok, out) = rivet(&base, &["check", "game"]);
+    let (ok, out) = rivet(&base, &["check", game]);
     assert!(ok, "{out}");
-    let (ok, out) = rivet(&base, &["fmt", "--check", "game"]);
+    assert!(!out.contains("warning: "), "{out}");
+    let (ok, out) = rivet(&base, &["fmt", "--check", game]);
     assert!(ok, "{out}");
-    let (ok, out) = rivet(&base, &["fix", "game"]);
+    let (ok, out) = rivet(&base, &["fix", game]);
     assert!(ok, "{out}");
     assert_eq!(out, "nothing to rewrite\n");
     let _ = std::fs::remove_dir_all(&base);
+    told
+}
+
+#[test]
+fn every_old_form_is_rewritten() {
+    rewritten("game", "fixed", GAME);
+}
+
+/// One habit, one message, which says what to write in the reader's words.
+#[test]
+fn what_other_languages_write() {
+    let files = [
+        "from_luau.rivet",
+        "from_python.rivet",
+        "from_rust.rivet",
+        "from_typescript.rivet",
+        "main.rivet",
+        "steps.rivet",
+    ];
+    let told = rewritten("habits", "habits-fixed", &files);
+    assert!(!told.contains("]: expected"), "{told}");
+    expect(&here().join("habits.err"), &told);
 }
 
 /// One file of a game is read with the game, and only it is written: the
@@ -88,7 +122,7 @@ fn every_old_form_is_rewritten() {
 /// game checks.
 #[test]
 fn one_file_of_a_game() {
-    let base = copy("one");
+    let base = copy("one", "game", GAME);
     // A file that can't be read is told before what is wrong in the rest.
     std::fs::copy(
         here().join("fixed/habits.rivet"),

@@ -21,3 +21,4 @@ walk-errors.rivet:37:10: error[flow]: `for` walks a struct that is an `Iterator`
 walk-errors.rivet:41:10: error[flow]: `for` goes over a range, `1..10`, a list, a map, a set or an `Iterator`, and this is int
   41 | for n in 5 {
      |          ^
+    help: to count up to it: `1..5`
