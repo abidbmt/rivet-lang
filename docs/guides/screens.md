@@ -273,6 +273,33 @@ end
 
 A change is shown at once, but for two: what the game's code of each frame changes, as `poison` does, and what a parameter or a loop's name holds. Those are read once a frame, and set only where they differ, so a foe hit a hundred times in a frame has its label set once.
 
+A loop over such a list is read whole in every frame, also while its window is closed. The evening's map made a row for each of its field's 2,753 boxes, some of which move, and cost 3 ms of every frame while it was folded away. What stands still is picked once, into a list of its own:
+
+```rivet
+struct Box {
+    at: Vector3
+    size: Vector3
+}
+
+struct Patch {
+    at: UDim2
+    size: UDim2
+}
+
+let boxes = [Box(at: Vector3(10, 0, 20), size: Vector3(4, 3, 1))]
+
+client let PATCHES = boxes.map(|box| Patch(
+    at: UDim2.fromScale(box.at.X / 100, box.at.Z / 100),
+    size: UDim2.fromScale(box.size.X / 100, box.size.Z / 100),
+))
+
+client fn ground(into: Frame) {
+    for patch in PATCHES {
+        Frame(Position: patch.at, Size: patch.size, Parent: into)
+    }
+}
+```
+
 A loop that makes a label each turn meets this too. Every label below follows `y`, so all of them would end where the last one is; Rivet warns, and shows the line that keeps each turn's value:
 
 ```rivet,warns
