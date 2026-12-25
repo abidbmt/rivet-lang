@@ -34,7 +34,7 @@ MATERIALS = [
 # No lamp lights the rooms: what falls in at their windows is painted on their walls, and `Ambient` does the rest.
 LIGHT = {
     "Ambient": (0.30, 0.295, 0.285),
-    "OutdoorAmbient": (0.38, 0.41, 0.47),
+    "OutdoorAmbient": (0.46, 0.49, 0.55),
     "ColorShift_Top": (0.07, 0.04, 0),
     "Brightness": 2.9,
     "EnvironmentDiffuseScale": 1.0,
@@ -45,7 +45,7 @@ LIGHT = {
     "GlobalShadows": True,
     "PrioritizeLightingQuality": True,
 }
-AIR = {"Density": 0.27, "Offset": 0.1, "Color": (0.76, 0.78, 0.80), "Decay": (0.50, 0.53, 0.56), "Glare": 0.15, "Haze": 1.1}
+AIR = {"Density": 0.27, "Offset": 0.1, "Color": (0.76, 0.78, 0.80), "Decay": (0.50, 0.53, 0.56), "Glare": 0.05, "Haze": 0.9}
 BLOOM = {"Intensity": 0.25, "Size": 20.0, "Threshold": 1.8}
 COLOR = {"Contrast": 0.06, "Saturation": -0.12, "TintColor": (1, 0.985, 0.955)}
 RAYS = {"Intensity": 0.03, "Spread": 0.6}
