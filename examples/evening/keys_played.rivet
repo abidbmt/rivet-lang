@@ -10,7 +10,7 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use people.{Trooper}
 use soldier.{Soldier}
-use sounds.{BREATH, MAG_IN, MAG_OUT, ON_GRASS, SELECT, SOUNDS}
+use sounds.{BREATH, CASE, MAG_IN, MAG_OUT, ON_GRASS, SELECT, SOUNDS}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
@@ -110,12 +110,16 @@ client remote fn hears_named() -> [string] {
         (ON_GRASS.walk, "step"),
         (ON_GRASS.run, "step"),
         (BREATH, "breath"),
+        (CASE, "case"),
+        (SOUNDS.earth!, "strikes"),
+        (SOUNDS.stone, "strikes"),
+        (SOUNDS.wood, "strikes"),
     ]
 
     heard.map(|it| {
         for (recording, name) in names {
-            if it.recording == recording and it.at == nil {
-                return name
+            if it.recording == recording {
+                return if it.at == nil { name } else { "{name} there" }
             }
         }
 
@@ -142,6 +146,9 @@ test fn shoots(ana: Player, man: Soldier) {
     expect(rifle.rounds < full - 3)
     let first = await hears_named(ana)
     expect(first.count(|it| it == "own shot") == full - rifle.rounds and first.contains("switch"))
+    await task.wait(0.4)
+    let after = await hears_named(ana)
+    expect(after.contains("case there") and after.contains("strikes there"))
 
     rifle.rounds = 0
     rifle.chambered = false
