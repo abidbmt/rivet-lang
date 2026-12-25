@@ -345,8 +345,15 @@ Give a puff each so many studs instead, with `Rate` 0 and `Emit(1)`: put an `Att
 
 Seen: 2026-12-25, in films on a PC
 
+## The server ends, and says nothing
+
+An attribute whose name has a letter that English doesn't, `sign.SetAttribute("öl", 3)`, ended the test server four times out of four: no error, no line in the log, and minutes later Roblox said "internal error". A name takes the letters A to Z, digits, `_`, `.`, `-` and `/`, at most 50 of them. With a space or another sign the line stops with an error. So what a player or a builder named doesn't go into one. A field of a `tag struct` always fits, and `rivet test` stops at every other name that Roblox doesn't take.
+
+Seen: 2026-12-25, on 0.751.0.7511605; the weekly check leaves it out, since it would end with it
+
 ## Told on other pages
 
+- Setting an attribute stops the code: [How much fits](tags.md#how-much-fits).
 - Models are white, then their pictures pop in: [Loading](loading.md).
 - A key does two things, or nothing, as O does under Roblox's own camera: [Keys Roblox uses too](input.md#keys-roblox-uses-too).
 - A player's screen gets `nil` for a part that is there: [Waiting for what isn't there yet](../tour/11-events.md#waiting-for-what-isnt-there-yet).

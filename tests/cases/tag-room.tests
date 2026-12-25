@@ -1,0 +1,5 @@
+FAIL  a text that has no room says so
+      stopped with an error: tag-room.rivet:42: no room for `line_16` in Workspace.Page: an Instance's attributes hold 1,024 bytes, and a text takes its letters and 4 more. Keep long texts elsewhere, such as in a `synced var`
+FAIL  so does one given as the tag is
+      stopped with an error: tag-room.rivet:48: no room for `line_16` in Workspace.Full: an Instance's attributes hold 1,024 bytes, and a text takes its letters and 4 more. Keep long texts elsewhere, such as in a `synced var`
+2 tests: 0 passed, 2 failed

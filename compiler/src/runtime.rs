@@ -1220,6 +1220,33 @@ pub fn life(defer: bool, end_written: bool) -> String {
     }
 }
 
+/// Sets an attribute of a tag struct whose texts may be so long that they
+/// don't fit in what Roblox holds for an Instance (`crate::attributes`), and
+/// says so where the game's code sets it: Roblox's own words name neither the
+/// Instance nor the field.
+const SET_ATTRIBUTE: &str = r##"local function rivet_set_attribute(i: Instance, name: string, value: any, level: number?)
+	local set, why = pcall(i.SetAttribute, i, name, value)
+	if set then
+		return
+	end
+	if string.find(why, "total payload", 1, true) ~= nil then
+		why = `no room for \`{name}\` in {i:GetFullName()}: an Instance's attributes hold 1,024 bytes, and a text takes its letters and 4 more. Keep long texts elsewhere, such as in a \`synced var\``
+	end
+	error(why, level or 2)
+end
+"##;
+
+/// `TAGS`, for a side that sets such a struct when `asked`.
+pub fn tags(asked: bool) -> String {
+    if !asked {
+        return TAGS.to_string();
+    }
+    let set = "i:SetAttribute(name, value)";
+    debug_assert!(TAGS.contains(set));
+    let tags = TAGS.replacen(set, "rivet_set_attribute(i, name, value, 3)", 1);
+    format!("{SET_ATTRIBUTE}{tags}")
+}
+
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
 /// `rivet_tag` sets the attributes given, then the tag, so whoever hears the
@@ -1228,7 +1255,7 @@ pub fn life(defer: bool, end_written: bool) -> String {
 /// its own thread, then for each that gets it, once until it loses it.
 /// `rivet_watch_tag` runs a followed set when a field changes on any Rock,
 /// or when the Rocks change.
-pub const TAGS: &str = r##"local rivet_tags = game:GetService("CollectionService")
+const TAGS: &str = r##"local rivet_tags = game:GetService("CollectionService")
 local function rivet_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)

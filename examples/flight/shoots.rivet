@@ -8,7 +8,7 @@ use hear.{hear_burst, hear_eye, hear_leave}
 use plane.{Near}
 use plumes.{end_missiles, flares_seen, light_flare, show_flares, show_missile}
 use seeker.{Seeker, look}
-use tracers.{bursts}
+use blast.{bursts}
 use units.{STUD}
 use world.{drawn_at}
 
@@ -80,6 +80,6 @@ pub client fn throws_there(flare: Flare, own: Vector3) {
 }
 
 pub client fn bursts_there(at: Vector3, own: Vector3) {
-    bursts(at)
+    bursts(at, own)
     hear_burst(at - own)
 }
