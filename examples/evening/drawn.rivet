@@ -1,4 +1,5 @@
 use dressed.{dressed}
+use field.{LONG, WIDE}
 use valley_kit.{ground_beyond, strips}
 use look.{HILLS}
 use valley_kit.mesh.{cut, reach}
@@ -95,6 +96,32 @@ test("one pushes through a hedge where nothing else stands in it") {
     let open = hedges.count(|box| not field.blocked(box.at, 0.3 * METRE, 0.5 * METRE, 1.8 * METRE))
     print("{open} of {hedges.len()} hedges and bushes let a body through")
     expect(open > 100)
+}
+
+test("the hills begin where the valley ends") {
+    let ends: [string: number] = [:]
+
+    for from in strips() {
+        for piece in cut(ground_beyond(HILLS, from)) {
+            for at in piece.points {
+                if math.abs(at.Z) < WIDE / METRE {
+                    let way = if at.X > 0 { "east" } else { "west" }
+                    ends[way] = math.min(ends[way] ?? math.huge, math.abs(at.X) - LONG / METRE)
+                }
+
+                if math.abs(at.X) < LONG / METRE {
+                    let way = if at.Z > 0 { "south" } else { "north" }
+                    ends[way] = math.min(ends[way] ?? math.huge, math.abs(at.Z) - WIDE / METRE)
+                }
+            }
+        }
+    }
+
+    for way in ["east", "west", "north", "south"] {
+        let off = ends[way]!
+        print("{way}: {off} m from the valley's end")
+        expect(math.abs(off) < 0.1)
+    }
 }
 
 test("Roblox takes every piece of the hills") {

@@ -21,7 +21,7 @@ pub struct Sheet {
     sides: [Side] = []
 }
 
--- Roblox takes no mesh wider than 2,048 studs, which is 573 metres, and no triangle here is wider than 57.
+-- Roblox takes no mesh wider than 2,048 studs, which is 573 metres, and no triangle here is wider than 60.
 let PIECE = 500         -- metres
 
 -- The sheet in pieces that Roblox takes, each triangle in the one its middle lies in.
