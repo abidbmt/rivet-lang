@@ -194,7 +194,7 @@ test("whoever comes to the road learns each thing when it is needed, in any orde
 
     for name in ["Ana", "Bo", "Cy"] {
         let player = await join(name)
-        await task.wait(2)
+        await task.wait(3)
         let order = Lesson.cases.copy()
         luck.Shuffle(order)
 

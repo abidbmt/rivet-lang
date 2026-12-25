@@ -1,3 +1,4 @@
+use rivet.loading.{loading}
 use rivet.act.{RATE}
 use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
@@ -55,13 +56,11 @@ client var broken = ""
 -- The shell would meet the ground before it is with the one he aims at.
 client var short = false
 
--- It is dark until the valley is there, and a moment when a new car stands elsewhere.
-client let BLACK = 10            -- seconds at most
+-- It is dark a moment when a new car stands elsewhere.
 client let CUT = 0.4
 client let FADES = 0.8           -- and until the picture is all there
 client let JUMP = 40             -- metres
-client let began = os.clock()
-client var lit: number? = nil
+client var lit = 0.0
 client var stood: Vector3? = nil
 
 -- Since when his car is lost.
@@ -315,21 +314,15 @@ client fn goes_on() -> string {
     "You are down. You go on as another of the crew in {left} s     1, 2, 3: now"
 }
 
--- The valley is there.
-pub client fn light_up() {
-    lit = lit ?? os.clock()
-}
-
 pub client fn is_dark() -> bool {
-    dark > 0.5
+    loading or dark > 0.5
 }
 
 pub client fn tell() {
     let camera = workspace.CurrentCamera ?? return
     show_orders(camera)
 
-    -- It begins in the dark, with one sentence, until the valley is there.
-    let since = os.clock() - (lit ?? (began + BLACK))
+    let since = os.clock() - lit
     dark = math.clamp(1 - since / FADES, 0, 1)
 
     if since < FADES {
@@ -351,7 +344,7 @@ pub client fn tell() {
         drives = place.job == .Driver
         let at = found.car.motion.at.Position
 
-        if lit != nil and (at - (stood ?? at)).Magnitude > JUMP {
+        if not loading and (at - (stood ?? at)).Magnitude > JUMP {
             lit = os.clock() + CUT
             dark = 1
         }

@@ -259,7 +259,7 @@ test("whoever lies or crouches behind a wall is out of sight, and stands up into
     let ana = await join("Ana")
     at_peace(evening, plan)
     gets_off(evening)
-    await task.wait(1)
+    await task.wait(3)
     let me = who_is(ana)!
     puts(me, metres(-236.9, 9))
     let theirs = metres(-197, 9) + Vector3(0, 1.6 * METRE, 0)

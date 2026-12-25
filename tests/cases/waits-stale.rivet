@@ -1,0 +1,71 @@
+-- A place set, after a wait, from what it held before it: what changed it
+-- while the lines waited is lost.
+struct Till {
+    held: int = 100
+}
+
+let till = Till()
+var coins = 100
+let counts: [string: int] = [:]
+
+fn price_of(id: int) -> int {
+    await task.wait(3)
+    id
+}
+
+fn buy(who: string) {
+    let had = till.held
+    let price = await price_of(20)
+
+    if had >= price {
+        print("{who} buys")
+        till.held = had - price
+    }
+
+    let now = coins
+    let cost = await price_of(5)
+    coins = math.max(now - cost, 0)
+
+    let last = coins
+    coins = last + await price_of(1)
+
+    let count = counts[who] ?? 0
+    await task.wait(1)
+    counts[who] = count + 1
+}
+
+-- None of these is sure to be a mistake.
+fn wait_and_set() {
+    -- Put back as it was.
+    let before = coins
+    coins = 0
+    await task.wait(1)
+    coins = before + 1
+
+    let old = coins
+    await task.wait(1)
+    coins = old
+
+    -- Asked again after the wait.
+    let seen = coins
+    await task.wait(1)
+    if coins == seen { coins = seen + 1 }
+
+    -- Nothing waits in between.
+    let quick = coins
+    print("quick")
+    coins = quick + 2
+
+    -- Only these lines set it.
+    var mine = 3
+    let m = mine
+    await task.wait(1)
+    mine = m + 1
+    print("{mine}")
+}
+
+spawn {
+    await buy("Bo")
+    await wait_and_set()
+    print("{coins} {till.held} {counts["Bo"] ?? 0}")
+}

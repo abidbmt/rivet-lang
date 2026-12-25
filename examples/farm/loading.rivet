@@ -1,112 +1,15 @@
+use rivet.loading.{load}
 use dressed.{put_up}
-use keys.{Keys}
-use kit.{Shapes, finished}
-use uniforms.{both_dressed}
-
--- Black, until the pictures of the soldiers and the gun are there. Roblox shows a body plain white before, can't
--- load a SurfaceAppearance ahead, and loads one only for what the camera sees: so one of each side stands
--- before it while nobody sees them.
-
-pub client var loading = true
 
 -- Whether the camera is in the soldier's eye yet.
 pub client var begun = false
 
--- For so many seconds: nothing in Roblox tells when the pictures are on.
-client let SEEN_FOR = 7
-
--- After so many the black goes, whatever is still missing: a farm half dressed can be played, and black can't.
-client let AT_MOST = 45
-
-client var bodies: [Model] = []
-
--- One of each shape of the farm, small, so that its pictures are there when the black goes.
-client let samples: [BasePart] = []
-
-client fn show_samples() {
-    let known: Set[string] = Set([])
-
-    for model in [Shapes.kit, Shapes.house, Shapes.land] {
-        for shape in model.GetDescendants() {
-            if shape is BasePart and not known.has(shape.Name) {
-                known.add(shape.Name)
-                let part = shape.Clone() as? BasePart ?? continue
-                finished(part)
-                part.Size *= 2 / math.max(part.Size.X, part.Size.Y, part.Size.Z)
-                part.Parent = workspace
-                samples.push(part)
-            }
-        }
-    }
-}
-
-client fn lift(shade: ScreenGui) {
-    if not loading {
-        return
-    }
-
-    loading = false
-    Keys.Enabled = true
-    shade.Destroy()
-
-    for part in samples {
-        part.Destroy()
-    }
-
-    samples.clear()
-
-    -- They stay, far below the ground, so that nothing is thrown out again.
-    for body in bodies {
-        body.PivotTo(CFrame(0, -300, 0))
-    }
-}
-
 client {
-    on RunService.RenderStepped {
-        let eye = workspace.CurrentCamera?.CFrame ?? return
-
-        if loading {
-            for (i, body) in bodies.enumerate() {
-                body.PivotTo(eye * CFrame(i * 6 - 3, -3, -12))
-            }
-
-            for (i, part) in samples.enumerate() {
-                part.CFrame = eye * CFrame((i % 14 - 6.5) * 2.4, (i // 14 - 4) * 2.4, -24)
-            }
-        }
-    }
-
-    -- Nobody walks or fires behind the black.
-    Keys.Enabled = false
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
-
-    let shade = ScreenGui(Name: "Loading", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 10, Parent: gui) {
-        TextLabel(
-            Text: "Loading",
-            Size: UDim2.fromScale(1, 1),
-            BackgroundColor3: Color3.new(0, 0, 0),
-            TextColor3: Color3.fromRGB(235, 235, 230),
-            TextSize: 28,
-            Font: .BuilderSansBold,
-        )
-    }
-
-    -- The rest of the game begins meanwhile.
-    spawn {
-        bodies = both_dressed()
-        show_samples()
+    load() {
         await put_up()
-        await task.wait(SEEN_FOR)
 
         while not begun {
             await task.wait()
         }
-
-        lift(shade)
-    }
-
-    spawn {
-        await task.wait(AT_MOST)
-        lift(shade)
     }
 }

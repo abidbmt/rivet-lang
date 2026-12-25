@@ -1,3 +1,4 @@
+use rivet.loading.{breathe}
 use dressed.{dressed}
 use field.{LONG, WIDE}
 use valley_kit.{Hills, draw_hills}
@@ -14,7 +15,6 @@ use valley_kit.shapes.{copied, copies, far_shape, shapes, tint}
 -- What one sees beyond the valley's edge.
 pub let HILLS = Hills(half: Vector3(LONG, 0, WIDE) / METRE, seed: 4, edge: |_, _| 0.3, light: 0.75)
 
-let AT_ONCE = 120       -- things put up in a frame, so that the evening goes on meanwhile
 let FARM = Place.Farm.at()
 
 -- The ground is written in cells of four studs, some of them together.
@@ -77,7 +77,7 @@ client fn lay_ground() {
 
     for patch in patches {
         lay_patch(terrain, math.round(patch.X), math.round(patch.Z))
-        await task.wait()
+        await breathe()
     }
 }
 
@@ -121,10 +121,8 @@ client fn put_up_farm(world: Folder) {
         model.Parent = world
     }
 
-    for (i, one) in dressed.farm.enumerate() {
-        if i % AT_ONCE == 0 {
-            await task.wait()
-        }
+    for one in dressed.farm {
+        await breathe()
 
         if let part = farm_copied(one) {
             part.CFrame += FARM
@@ -156,11 +154,8 @@ client fn put_up_country(world: Folder) {
         part.Parent = world
     }
 
-    for (i, one) in dressed.country.enumerate() {
-        if i % AT_ONCE == 0 {
-            await task.wait()
-        }
-
+    for one in dressed.country {
+        await breathe()
         let whole = copies(one.name, one.at, one.size)
 
         for part in whole {

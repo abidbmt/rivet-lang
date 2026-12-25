@@ -22,7 +22,7 @@
 --
 -- It goes on from the lines at the top of `rivet.witness`.
 
-use rivet.act.{Host, RATE, Screen}
+use rivet.act.{Host, RATE, Rules, Screen}
 use rivet.sending.{Sending}
 use rivet.sound.{HeardSound, heard}
 use rivet.witness.{ScenePiece, Witness}
@@ -173,6 +173,47 @@ pub fn frames_in(rows: string) -> [HereFrame] {
     }
 
     frames
+}
+
+------------------------------------------------------------------------
+-- What the types were
+------------------------------------------------------------------------
+
+fn fields_of(value: any) -> string {
+    if value is number {
+        return "number"
+    } else if value is bool {
+        return "bool"
+    } else if value is string {
+        return "string"
+    } else if value is CFrame or value is Vector3 or value is Vector2 or value is Color3 {
+        return "place"
+    }
+
+    let fields = value as? [string: any] ?? return "other"
+    let names: [string] = []
+
+    for (key, item) in fields {
+        if key != "clock" {
+            names.push("{key} {fields_of(item)}")
+        }
+    }
+
+    names.sort(|a, b| a < b)
+    "({names.join(", ")})"
+}
+
+-- A number for the fields of a game's things. What was kept can be read only by code whose types are the same, since the
+-- bytes name no field. A field that begins as `nil` isn't seen in it.
+pub fn shape_of[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> int {
+    let words = "{fields_of(rules.near)} {fields_of(rules.own)} {fields_of(rules.hands)}"
+    var sum = 7
+
+    for i in 1..string.len(words) {
+        sum = (sum * 31 + string.byte(words, i)) % 1000000007
+    }
+
+    sum
 }
 
 ------------------------------------------------------------------------
@@ -469,7 +510,7 @@ pub struct Moments[N, O, K, H, E] {
         )
 
         let bytes = self.part_sends.taken(self.part_sends.write(0, part, nil))
-        let about = "game={self.host.rules.name} version={workspace.GetAttribute("Version") ?? "none"} seconds={short((till - first) / RATE)}"
+        let about = "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} shape={shape_of(self.host.rules)} seconds={short((till - first) / RATE)}"
         print_part(id, "server", about, buffer.tostring(bytes), came)
     }
 
@@ -692,6 +733,10 @@ client fn sign() {
             TextBox(
                 Name: "Word",
                 PlaceholderText: "What was wrong? Then Enter.",
+                PlaceholderColor3: Color3.new(0.8, 0.8, 0.8),
+                TextColor3: Color3.new(1, 1, 1),
+                BackgroundColor3: Color3.new(0, 0, 0),
+                BackgroundTransparency: 0.25,
                 Text: "",
                 AnchorPoint: Vector2(0, 1),
                 Position: UDim2(0, 12, 1, -34),

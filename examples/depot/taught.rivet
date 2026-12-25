@@ -125,7 +125,7 @@ test("a commander learns to pick, to send, to draw a front and to fire the guns,
 
     for (name, order) in [("Ana", Lesson.cases), ("Bo", other)] {
         let player = await join(name)
-        await task.wait(1)
+        await task.wait(3)
 
         for lesson in order {
             if not lessons.knows(player, lesson) {

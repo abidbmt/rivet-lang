@@ -1476,6 +1476,9 @@ pub struct Program {
     /// go, by their `Builtin::Go`: the writer leaves the check out, at
     /// every level, since the proof is the checker's.
     pub goes_proven: HashSet<TExprId>,
+    /// Each `x += v`, by the value it sets, `x + v`, with its `v`, which is
+    /// worked out before `x` is read (`crate::changes`).
+    pub changes: HashMap<TExprId, TExprId>,
     /// The entity structs kept in groups by their key fields, whose handles
     /// never leave a loop over them (`crate::entities::grouped`).
     pub grouped: HashSet<StructId>,
