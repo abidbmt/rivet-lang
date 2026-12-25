@@ -312,7 +312,6 @@ fn said(field: string) -> string {
 }
 
 client let groups: [Group] = []
-client let contexts: [InputContext] = []
 
 client fn slots_of(context: InputContext, words: [InputAction: [string]]) -> [Slot] {
     let slots: [Slot] = []
@@ -966,7 +965,7 @@ pub client fn settings(
         let group = Group(name: name)
 
         for context in each {
-            contexts.push(context)
+            menu.others.push(context)
 
             for slot in slots_of(context, named) {
                 group.slots.push(slot)
@@ -981,21 +980,8 @@ pub client fn settings(
     let screen = menu_screen()
     made = screen
 
-    -- The game's keys are off as long as it is open, and then as they were.
-    let were: [InputContext: bool] = [:]
-
     on screen.GetPropertyChangedSignal("Enabled") {
         reads_settings(screen.Enabled)
-
-        for context in contexts {
-            if screen.Enabled {
-                were[context] = context.Enabled
-                context.Enabled = false
-            } else {
-                -- The game may have turned them on meanwhile, as one does that has loaded.
-                context.Enabled = context.Enabled or (were[context] ?? true)
-            }
-        }
 
         if screen.Enabled {
             found = true
