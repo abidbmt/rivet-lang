@@ -7,6 +7,10 @@ use crate::codes::fits;
 
 const INSTEAD: &[(&str, &str)] = &[
     (
+        "`()`",
+        "leave it out: what gives nothing has no value to write",
+    ),
+    (
         "a generic function of a Luau module",
         "name the type your game gives it: `fn first(list: [Item]) -> Item?`",
     ),

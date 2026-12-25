@@ -1,0 +1,2 @@
+-- What from_typescript.rivet imports.
+pub enum Step { Walk, Run }

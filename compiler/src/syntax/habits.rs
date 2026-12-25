@@ -1043,7 +1043,7 @@ impl<'a> Here<'a> {
         }
         let d = self
             .says(span, format!("{BLOCK}not after a `:`"))
-            .help("`if ready { start() }`");
+            .help("the lines go inside: `if ready { start() }`");
         let at = span.start as usize;
         let head = self.text[at..].split_inclusive('\n').next()?;
         if !head[1..].trim().is_empty() {
@@ -1640,18 +1640,23 @@ impl<'a> Here<'a> {
             }
             Tok::LBracket if matches!(word, "del" | "delete") => {
                 let end = self.line_end();
-                let entry = self.src(self.span(-1).start, end);
-                let whole = Span {
-                    start: head.start,
-                    end,
-                };
                 let map = self.name(-1)?;
-                let d = self
-                    .says(head, format!("`{word}` takes nothing out in Rivet"))
-                    .help(format!(
-                        "a map: `{entry} = nil`; a list: `{map}.remove(place)`"
-                    ));
-                Some(self.maybe(d, whole, format!("{entry} = nil")))
+                let d = self.says(head, format!("`{word}` takes nothing out in Rivet"));
+                let key = self
+                    .pair(self.i)
+                    .filter(|&close| self.tokens[close].span.end == end)
+                    .map(|close| self.code(self.i + 1, close));
+                Some(match key {
+                    // Theirs counts from 0.
+                    Some(key) if !key.starts_with(|c: char| c.is_ascii_digit()) => {
+                        let new = format!("{map}.remove({key})");
+                        let d = d.help(format!("`{new}`"));
+                        self.maybe(d, Span { start: head.start, end }, new)
+                    }
+                    _ => d.help(format!(
+                        "`{map}.remove(1)` takes out a list's first item, and a map's key goes in the same way"
+                    )),
+                })
             }
             Tok::Newline | Tok::RBrace | Tok::Eof => self.words_alone(first, &words),
             _ => None,

@@ -113,6 +113,8 @@ fn shows() {
     print("later")
 }
 
+later()
+
 fn libraries() {
     print(floor(2.5))
 }

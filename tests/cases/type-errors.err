@@ -19,6 +19,7 @@ type-errors.rivet:15:1: error[read-only]: `n` is a `let`, which never changes
 type-errors.rivet:16:13: error[flow]: an `if` that gives a value needs an `else`
   16 | let label = if n > 3 { "big" }
      |             ^^^^^^^^^^^^^^^^^^
+    help: `else { ... }` has the value for when it isn't so, or `nil`
 type-errors.rivet:17:18: error[wrong-type]: expected int, and this is nil
   17 | let wrong: int = nil
      |                  ^^^
@@ -38,3 +39,4 @@ type-errors.rivet:22:14: error[wrong-type]: expected int, and this is string
 type-errors.rivet:25:5: error[flow]: `give` gives back int, but its last line gives no value
   25 |     print("no value")
      |     ^^^^^^^^^^^^^^^^^
+    help: its last line is what it gives: write the value there, as in `coins * 2`, or `return coins` before it

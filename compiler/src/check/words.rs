@@ -880,8 +880,11 @@ impl<'a> Checker<'a> {
         } else {
             format!("{name}({})", codes.join(", "))
         };
-        let d = Diagnostic::new(callee.span, format!("`{name}` {BLOCK_AFTER}"))
-            .help(format!("`{head} {{ ... }}`"));
+        let d = Diagnostic::new(
+            callee.span,
+            format!("`{name}` runs the block written after it"),
+        )
+        .help(format!("`{head} {{ ... }}`"));
         Some(self.block_after(d, name, callee.span))
     }
 
@@ -928,6 +931,20 @@ impl<'a> Checker<'a> {
                     start: from,
                     end: call.end,
                 };
+                // One that takes values is given them in the block.
+                if let Some(Binding::Fn(id)) = self.lookup(f)
+                    && !self.p.fns[id as usize].params.is_empty()
+                {
+                    let head: Vec<String> = before.iter().map(|a| self.text_of(a.value)).collect();
+                    let head = if head.is_empty() {
+                        name.to_string()
+                    } else {
+                        format!("{name}({})", head.join(", "))
+                    };
+                    return d.help(format!(
+                        "`{head} {{ {f}(...) }}`, with what `{f}` takes in its `( )`"
+                    ));
+                }
                 vec![(at, format!("{close}{{ {f}() }}"))]
             }
             _ => return d,
@@ -1051,10 +1068,11 @@ impl<'a> Checker<'a> {
         .coded("wrong-type");
         let whole = |new: String, d: Diagnostic| self.instead(d, span, new);
         match (self.p.types.get(have), self.p.types.get(want)) {
-            _ if have == want || self.p.types.fits(have, want) => whole(
-                text.clone(),
-                d.help(format!("it is one as it is: `{text}`")),
-            ),
+            _ if have == want || self.p.types.fits(have, want) => {
+                let d = Diagnostic::new(span, format!("{is} needs no `as` to be {wants}"))
+                    .coded("wrong-type");
+                whole(text.clone(), d.help(format!("take it away: `{text}`")))
+            }
             (Ty::Number, Ty::Int) => d.help(format!(
                 "`math.round({text})` is the nearest whole number, and `math.floor({text})` the one below"
             )),

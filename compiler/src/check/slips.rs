@@ -42,7 +42,7 @@ impl Checker<'_> {
     /// `after(3, go)`: the word is Rivet's, and a block follows it.
     pub(super) fn block_word(&self, name: &str, span: Span) -> Option<Diagnostic> {
         let (_, form) = BLOCK_WORDS.iter().find(|(w, _)| *w == name)?;
-        let d = Diagnostic::new(span, format!("`{name}` {BLOCK_AFTER}"));
+        let d = Diagnostic::new(span, format!("`{name}` runs the block written after it"));
         Some(self.block_after(d.help(format!("`{form}`")), name, span))
     }
 

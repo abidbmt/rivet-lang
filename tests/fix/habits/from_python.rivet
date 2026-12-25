@@ -31,7 +31,7 @@ fn power(n: int) {
 }
 
 fn shows(n: int) {
-    print("n is " + str(n))
+    print(str(n))
 }
 
 fn none(best: int?) {

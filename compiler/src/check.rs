@@ -13792,10 +13792,10 @@ impl<'a> Checker<'a> {
             d = d.help(help);
         } else if let Some(help) = self.narrower(class, &field.text, of) {
             d = d.help(help);
-        } else if let Some(help) = of.and_then(|of| self.a_child(of, &field.text)) {
-            d = d.help(help);
         } else if api.classes[class].name == "PlayerGui" && self.in_test {
             d = d.help("a test sees the server's side alone, and a player's screen is their client's: test the function that gives what it shows");
+        } else if let Some(help) = of.and_then(|of| self.a_child(of, &field.text)) {
+            d = d.help(help);
         }
         self.diags.push(d);
     }
@@ -16013,6 +16013,8 @@ impl<'a> Checker<'a> {
                 } else if op == B::Add
                     && (aty == STRING || bty == STRING)
                     && let (Some(x), Some(y)) = (of(a), of(b))
+                    // `line += 1` is a line, and no value.
+                    && !self.tree.stmts.iter().any(|s| s.span == span)
                     && let Some(one) = self.as_one_string(&[x, y])
                 {
                     d = d.help(format!("`{one}`")).fix(Fix::Replace {

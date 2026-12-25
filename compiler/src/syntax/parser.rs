@@ -299,7 +299,7 @@ impl Parser<'_> {
             Tok::Name(w) if w == "then" || w == "do" => {
                 let d = says(format!("{}with no `{w}` and no `end`", habits::BLOCK)).help(
                     if w == "then" {
-                        "`if ready { start() }`"
+                        "the lines go inside: `if ready { start() }`"
                     } else {
                         "`while waiting { ... }`, `for item in list { ... }`"
                     },
@@ -1542,7 +1542,10 @@ impl Parser<'_> {
         let open = self.span();
         let names = &self.text[open.end as usize..];
         let from = names.len() - names.trim_start().len();
-        let d = Diagnostic::new(open, "what an event gives is named before the `{` in Rivet");
+        let d = Diagnostic::new(
+            open,
+            "what an event gives is named before its block in Rivet",
+        );
         let Some(len) = names[from + 1..].find('|').map(|n| n + 2) else {
             return d;
         };

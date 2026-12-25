@@ -1,11 +1,11 @@
 planned-forms.rivet:7:5: error[planned]: a saved value struct is planned, not built yet
   7 |     door: Tile = Tile(x: 0, y: 0)
     |     ^^^^
-   help: language.md lists what is built and what is planned
+   help: until then: save a plain struct with the same fields: write its `struct` without `value`
 planned-forms.rivet:11:5: error[planned]: a saved field's old value read through a function is planned, not built yet
   11 |     @was(gold, |old: number| old // 1)
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: `@was(old_name)` takes the old name alone: keep the old field, and set the new one from it as the player joins
 planned-forms.rivet:19:13: error[planned]: a range as a value is planned, not built yet
   19 | let steps = 1..10
      |             ^^^^^
@@ -13,8 +13,8 @@ planned-forms.rivet:19:13: error[planned]: a range as a value is planned, not bu
 planned-forms.rivet:20:11: error[planned]: writing a generic function's types at its call is planned, not built yet
   20 | let one = first[int]([1, 2])
      |           ^^^^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: leave them out: the values given say them, or the name it goes to, `let best: int? = first([])`
 planned-forms.rivet:23:7: error[planned]: testing a struct's fields with `match` is planned, not built yet
   23 | match tile {
      |       ^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: ask with an `if`: `if coin.worth == 5 { ... } else { ... }`

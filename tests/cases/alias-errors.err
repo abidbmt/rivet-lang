@@ -27,4 +27,4 @@ alias-errors.rivet:10:6: error[twice]: `int` is already a type
 alias-errors.rivet:13:10: error[planned]: a type inside a block is planned, not built yet
   13 |     type Inner = int
      |          ^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: write it at the top level, above this function

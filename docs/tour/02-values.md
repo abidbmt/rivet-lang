@@ -99,6 +99,7 @@ if lives {
 main.rivet:3:4: error[wrong-type]: expected bool, and this is int
   3 | if lives {
     |    ^^^^^
+   help: ask something of it, such as `lives > 0`
 ```
 
 Write what you mean: `if lives > 0`.

@@ -40,7 +40,8 @@ if-let-case-errors.rivet:67:11: error[match]: `Walking` holds nothing to take ou
 if-let-case-errors.rivet:71:12: error[flow]: an `if` that gives a value needs an `else`
   71 | let gone = if let Down(ends) = man.doing { ends }
      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `else { ... }` has the value for when it isn't so, or `nil`
 if-let-case-errors.rivet:78:5: error[planned]: this pattern after `for` is planned, not built yet
   78 | for Down(x) in [man.doing] {
      |     ^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: give the item a name, and ask inside: `for item in items { if item == 1 { ... } }`

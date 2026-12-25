@@ -1,0 +1,399 @@
+from_luau.rivet:3:1: error[syntax]: a comment is `--` to the end of its line in Rivet, on each of its lines
+  3 | --[[ A comment over
+    | ^^^^
+from_luau.rivet:7:19: error[syntax]: a block goes in `{ }` in Rivet, with no `then` and no `end`
+  7 |     if coins == 0 then
+    |                   ^^^^
+   help: the lines go inside: `if ready { start() }`
+from_luau.rivet:13:19: error[syntax]: a block goes in `{ }` in Rivet, with no `then` and no `end`
+  13 |     if coins == 0 then
+     |                   ^^^^
+    help: the lines go inside: `if ready { start() }`
+from_luau.rivet:23:18: error[syntax]: a block goes in `{ }` in Rivet, with no `then` and no `end`
+  23 |     if coins > 0 then print("some") end
+     |                  ^^^^
+    help: the lines go inside: `if ready { start() }`
+from_luau.rivet:28:20: error[syntax]: a block goes in `{ }` in Rivet, with no `do` and no `end`
+  28 |     while left > 0 do
+     |                    ^^
+    help: `while waiting { ... }`, `for item in list { ... }`
+from_luau.rivet:34:9: error[syntax]: a `for` that counts is written `for i in 1..3`
+  34 |     for i = 1, 3 do
+     |         ^^^^^^^^
+    help: `for i in 1..3 {`
+from_luau.rivet:41:5: error[syntax]: `repeat ... until done` is a `loop` in Rivet, and a `break`
+  41 |     repeat
+     |     ^^^^^^
+    help: `loop { ... }`, with `if done { break }` as its last line
+from_luau.rivet:46:1: error[syntax]: `function` is `fn` in Rivet
+  46 | function named(coins: int)
+     | ^^^^^^^^
+from_luau.rivet:50:1: error[syntax]: `local function` is `fn` in Rivet
+  50 | local function twice(n: number): number
+     | ^^^^^^^^^^^^^^
+from_luau.rivet:55:11: error[wrong-type]: `..` joins no strings in Rivet: a string shows a value in its `{ }`
+  55 |     print("Hi " .. name)
+     |           ^^^^^^^^^^^^^
+    help: `"Hi {name}"`
+from_luau.rivet:56:11: error[syntax]: `..` joins no strings in Rivet: a string shows a value in its `{ }`
+  56 |     print("Hi " .. name .. ", " .. tostring(coins) .. " coins")
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `"Hi {name}, {coins} coins"`
+from_luau.rivet:60:15: error[syntax]: a method is called with `.` in Rivet: `.upper(...)`
+  60 |     print(name:upper())
+     |               ^
+from_luau.rivet:64:16: error[wrong-type]: `and` and `or` pick no value in Rivet: an `if` does
+  64 |     let word = coins > 1 and "coins" or "coin"
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `if coins > 1 { "coins" } else { "coin" }`
+from_luau.rivet:65:15: error[wrong-type]: `best and best or 0` is `best ?? 0` in Rivet
+  65 |     let top = best and best or 0
+     |               ^^^^^^^^^^^^^^^^^^
+    help: `best ?? 0`
+from_luau.rivet:66:16: error[wrong-type]: `or` is between two conditions in Rivet, and `??` gives a value for a nil
+  66 |     let next = best or 1
+     |                ^^^^^^^^^
+    help: `best ?? 1`
+from_luau.rivet:70:22: error[event]: an event is heard with `on` in Rivet
+  70 | workspace.ChildAdded:Connect(function(child)
+     |                      ^^^^^^^
+    help: `on workspace.ChildAdded |child| { ... }`
+from_luau.rivet:79:24: error[event]: an event is heard with `on` in Rivet
+  79 | workspace.ChildRemoved:Connect(gone)
+     |                        ^^^^^^^
+    help: `on workspace.ChildRemoved |child| { gone(child) }`
+from_luau.rivet:82:18: error[no-name]: an Instance is made by its class's name in Rivet: `Folder(...)`, not `Instance.new("Folder")`
+  82 |     let folder = Instance.new("Folder")
+     |                  ^^^^^^^^
+    help: its properties go in the `( )`: `Folder(Name: "First", Parent: workspace)`
+from_luau.rivet:88:16: error[no-member]: a service is read by its name alone in Rivet: `Players`
+  88 |     print(game.Players.MaxPlayers)
+     |                ^^^^^^^
+from_luau.rivet:91:1: error[syntax]: a type with fields is a struct in Rivet: `struct Item { ... }`
+  91 | type Item = {
+     | ^^^^^^^^^^^^^
+from_luau.rivet:96:17: error[syntax]: `{string}` is `[string]` in Rivet
+  96 | fn types(names: {string}, prices: {[string]: number}) {
+     |                 ^^^^^^^^
+from_luau.rivet:96:35: error[syntax]: `{[string]: number}` is `[string: number]` in Rivet
+  96 | fn types(names: {string}, prices: {[string]: number}) {
+     |                                   ^^^^^^^^^^^^^^^^^^
+from_luau.rivet:101:13: error[syntax]: `~=` is `!=` in Rivet
+  101 |     if best ~= nil then print(best) end
+      |             ^^
+from_luau.rivet:101:20: error[syntax]: a block goes in `{ }` in Rivet, with no `then` and no `end`
+  101 |     if best ~= nil then print(best) end
+      |                    ^^^^
+     help: the lines go inside: `if ready { start() }`
+from_luau.rivet:105:5: error[values]: `after` runs the block written after it
+  105 |     after(3, shows)
+      |     ^^^^^
+     help: `after(3) { ... }`
+from_luau.rivet:106:5: error[values]: `after` runs the block written after it
+  106 |     after(3, function()
+      |     ^^^^^
+     help: `after(3) { ... }`
+from_luau.rivet:109:5: error[values]: `spawn` runs the block written after it
+  109 |     spawn(shows)
+      |     ^^^^^
+     help: `spawn { ... }`
+from_luau.rivet:119:11: error[no-name]: `floor` is `math.floor` in Rivet
+  119 |     print(floor(2.5))
+      |           ^^^^^
+from_luau.rivet:140:1: error[values]: `test` runs the block written after it
+  140 | test("a sum", function()
+      | ^^^^
+     help: `test("what it checks") { ... }`
+from_python.rivet:9:1: error[syntax]: a comment starts with `--` in Rivet
+  9 | # What a Python writer types by habit. Each function holds one.
+    | ^
+from_python.rivet:11:1: error[syntax]: `def` is `fn` in Rivet
+  11 | def greets(name: str):
+     | ^^^
+from_python.rivet:11:22: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  11 | def greets(name: str):
+     |                      ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:12:11: error[syntax]: a string has no `f` before it in Rivet
+  12 |     print(f"Hi {name}")
+     |           ^
+    help: every string shows what is in its `{ }`: `"n is {n}"`
+from_python.rivet:14:1: error[syntax]: `def` is `fn` in Rivet
+  14 | def grade(score: int) -> str:
+     | ^^^
+from_python.rivet:14:29: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  14 | def grade(score: int) -> str:
+     |                             ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:15:18: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  15 |     if score > 90:
+     |                  ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:17:5: error[syntax]: `elif` is `else if` in Rivet
+  17 |     elif score > 50:
+     |     ^^^^
+from_python.rivet:17:20: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  17 |     elif score > 50:
+     |                    ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:19:9: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  19 |     else:
+     |         ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:24:19: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  24 |     while left > 0:
+     |                   ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:29:18: error[syntax]: a block goes in `{ }` in Rivet, not after a `:`
+  29 |     if score > 90: print("top")
+     |                  ^
+    help: the lines go inside: `if ready { start() }`
+from_python.rivet:33:22: error[syntax]: an `if` that gives a value starts with its question in Rivet
+  33 |     let word = "top" if score > 90 else "low"
+     |                      ^^
+    help: `if score > 90 { "top" } else { "low" }`
+from_python.rivet:38:13: error[syntax]: `**` is `^` in Rivet
+  38 |     print(n ** 2)
+     |             ^^
+from_python.rivet:42:11: error[no-name]: a string's `{ }` shows any value in Rivet
+  42 |     print(str(n))
+     |           ^^^
+    help: `"{n}"`
+from_python.rivet:46:13: error[syntax]: `is` asks for a type or a case, and nil is neither
+  46 |     if best is not None { print(best) }
+     |             ^^^^^^^^^^^
+    help: `best != nil`
+from_python.rivet:47:13: error[syntax]: `is` asks for a type or a case, and nil is neither
+  47 |     if best is None { print("none") }
+     |             ^^^^^^^
+    help: `best == nil`
+from_python.rivet:51:17: error[no-name]: `True` is `true` in Rivet
+  51 |     let ready = True
+     |                 ^^^^
+from_python.rivet:56:17: error[syntax]: a value's name has `:` after it in Rivet, not `=`
+  56 |     print(area(w=2, h=3))
+     |                 ^
+    help: `w: 2`
+from_python.rivet:63:15: error[no-name]: `float` is `number` in Rivet
+  63 | fn formats(n: float) {
+     |               ^^^^^
+from_python.rivet:64:11: error[wrong-type]: `%` puts no values into a string in Rivet
+  64 |     print("n is %.1f" % n)
+     |           ^^^^^^^^^^^^^^^
+    help: `string.format("n is %.1f", n)`
+from_python.rivet:68:18: error[syntax]: some of a list is `list[a..b]` in Rivet
+  68 |     print(names[1:2])
+     |                  ^
+from_python.rivet:72:8: error[no-name]: `isinstance(x, T)` is `x is T` in Rivet
+  72 |     if isinstance(thing, Part) { print(thing.Name) }
+     |        ^^^^^^^^^^
+from_rust.rivet:21:1: error[syntax]: a comment starts with `--` in Rivet
+  21 | // What a Rust writer types by habit. Each function holds one.
+     | ^^
+from_rust.rivet:28:13: error[syntax]: `self` is written alone in Rivet, with no `&`
+  28 |     fn bark(&self) {
+     |             ^
+from_rust.rivet:34:5: error[syntax]: `let mut` is `var` in Rivet
+  34 |     let mut count = 0;
+     |     ^^^^^^^
+from_rust.rivet:34:22: error[syntax]: a line ends without a `;` in Rivet
+  34 |     let mut count = 0;
+     |                      ^
+from_rust.rivet:35:15: error[syntax]: a line ends without a `;` in Rivet
+  35 |     count += 1;
+     |               ^
+from_rust.rivet:36:24: error[syntax]: a line ends without a `;` in Rivet
+  36 |     println!("{count}");
+     |                        ^
+from_rust.rivet:39:21: error[syntax]: `Option<i32>` is `int?` in Rivet
+  39 | fn finds(n: i32) -> Option<i32> {
+     |                     ^^^^^^^^^^^
+from_rust.rivet:40:16: error[no-name]: a value that may be nil is written as it is in Rivet, with no `Some`
+  40 |     if n > 0 { Some(n) } else { None }
+     |                ^^^^
+    help: `n` fits an `int?` as an `int` does, and `nil` is none
+from_rust.rivet:40:33: error[no-name]: `None` is `nil` in Rivet
+  40 |     if n > 0 { Some(n) } else { None }
+     |                                 ^^^^
+from_rust.rivet:43:25: error[no-name]: `f64` is `number` in Rivet
+  43 | fn sides(side: Side) -> f64 {
+     |                         ^^^
+from_rust.rivet:45:13: error[syntax]: `::` is `.` in Rivet
+  45 |         Side::East => 1.5,
+     |             ^^
+from_rust.rivet:46:13: error[syntax]: `::` is `.` in Rivet
+  46 |         Side::West => 2.5,
+     |             ^^
+from_rust.rivet:50:17: error[syntax]: `Vec<string>` is `[string]` in Rivet
+  50 | fn lists(names: Vec<string>) {
+     |                 ^^^^^^^^^^^
+from_rust.rivet:51:16: error[no-name]: a list is `[1, 2]` in Rivet, with nothing before it
+  51 |     let ages = vec![1, 2]
+     |                ^^^
+from_rust.rivet:56:15: error[syntax]: `..=` is `..` in Rivet
+  56 |     for i in 0..=2 { print(i) }
+     |               ^^^
+    help: a range takes its last value too: `1..3` is 1, 2 and 3
+from_rust.rivet:57:15: error[syntax]: a range takes its last value too in Rivet
+  57 |     for i in 0..<2 { print(i) }
+     |               ^^^
+    help: `..1` stops before 2
+from_rust.rivet:60:9: error[syntax]: `<T>` is `[T]` in Rivet
+  60 | fn first<T>(items: [T]) -> T? {
+     |         ^^^
+from_rust.rivet:65:16: error[syntax]: `panic` is `error(...)` in Rivet, which stops with its text
+  65 |     if n > 9 { panic "too many" }
+     |                ^^^^^
+    help: `error("too many")`
+from_rust.rivet:69:9: error[syntax]: a struct is made with `( )` in Rivet: `Dog(...)`
+  69 |     Dog { name: "Rex" }
+     |         ^
+    help: `Dog(name: "Rex")`
+from_typescript.rivet:21:1: error[syntax]: a comment starts with `--` in Rivet
+  21 | // What a TypeScript writer types by habit. Each function holds one.
+     | ^^
+from_typescript.rivet:23:1: error[syntax]: a comment is `--` to the end of its line in Rivet, on each of its lines
+  23 | /* A comment over
+     | ^^
+from_typescript.rivet:27:1: error[syntax]: `import` is `use` in Rivet
+  27 | import { Step } from "./steps"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `use steps.{Step}`
+from_typescript.rivet:29:1: error[syntax]: `const` is `let` in Rivet
+  29 | const speed = 16;
+     | ^^^^^
+from_typescript.rivet:29:17: error[syntax]: a line ends without a `;` in Rivet
+  29 | const speed = 16;
+     |                 ^
+from_typescript.rivet:31:18: error[syntax]: what a function gives back is after `->` in Rivet, not `:`
+  31 | export fn shown(): string {
+     |                  ^
+from_typescript.rivet:32:12: error[syntax]: a string is in `"` in Rivet, and shows a value in `{ }`
+  32 |     return `speed ${speed}`
+     |            ^^^^^^^^^^^^^^^^
+from_typescript.rivet:35:1: error[syntax]: `function` is `fn` in Rivet
+  35 | function added(a: int, b: int): int {
+     | ^^^^^^^^
+from_typescript.rivet:35:31: error[syntax]: what a function gives back is after `->` in Rivet, not `:`
+  35 | function added(a: int, b: int): int {
+     |                               ^
+from_typescript.rivet:36:17: error[syntax]: a line ends without a `;` in Rivet
+  36 |     return a + b;
+     |                 ^
+from_typescript.rivet:39:1: error[syntax]: `async function` is `fn` in Rivet
+  39 | async function waits() {
+     | ^^^^^^^^^^^^^^
+from_typescript.rivet:40:11: error[no-name]: `sleep(n)` is `await task.wait(n)` in Rivet
+  40 |     await sleep(1)
+     |           ^^^^^
+    help: `after(n) { ... }` runs a block `n` seconds later, without waiting
+from_typescript.rivet:43:1: error[syntax]: `interface` is `struct` in Rivet
+  43 | interface Item {
+     | ^^^^^^^^^
+    help: its fields and its functions go inside: `struct Dog { name: string }`, and one is made with `Dog(name: "Rex")`
+from_typescript.rivet:45:12: error[no-name]: `boolean` is `bool` in Rivet
+  45 |     owned: boolean
+     |            ^^^^^^^
+from_typescript.rivet:48:1: error[syntax]: `class` is `struct` in Rivet
+  48 | class Dog {
+     | ^^^^^
+    help: its fields and its functions go inside: `struct Dog { name: string }`, and one is made with `Dog(name: "Rex")`
+from_typescript.rivet:52:13: error[syntax]: one of a few words is an enum's case in Rivet, not a string
+  52 | type Mode = "easy" | "very hard"
+     |             ^^^^^^
+    help: `enum Mode { Easy, VeryHard }`
+from_typescript.rivet:55:21: error[syntax]: a struct is made with `( )` in Rivet: `Item(...)`
+  55 |     let item = Item { name: "Rope", owned: true }
+     |                     ^
+    help: `Item(name: "Rope", owned: true)`
+from_typescript.rivet:56:15: error[syntax]: nothing has `new` before it in Rivet
+  56 |     let dog = new Dog("Rex")
+     |               ^^^
+    help: `Dog(...)`
+from_typescript.rivet:56:19: error[values]: a struct's fields are given by their names
+  56 |     let dog = new Dog("Rex")
+     |                   ^^^^^^^^^^
+    help: `Dog(name: "Rex")`
+from_typescript.rivet:61:5: error[syntax]: a `for` that counts is written `for i in 1..3`
+  61 |     for (let i = 0; i < 3; i++) {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `for i in 0..2 {`: a range takes its last value too
+from_typescript.rivet:66:17: error[syntax]: `string[]` is `[string]` in Rivet
+  66 | fn walks(names: string[], ages: Array<int>) {
+     |                 ^^^^^^^^
+from_typescript.rivet:66:33: error[syntax]: `Array<int>` is `[int]` in Rivet
+  66 | fn walks(names: string[], ages: Array<int>) {
+     |                                 ^^^^^^^^^^
+from_typescript.rivet:67:5: error[syntax]: `for (const name of names)` is `for name in names` in Rivet
+  67 |     for (const name of names) {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+from_typescript.rivet:70:16: error[no-member]: [int] has no field `length`
+  70 |     print(ages.length)
+     |                ^^^^^^
+    help: `ages.len()` is how many it holds
+from_typescript.rivet:73:29: error[syntax]: `int | null` is `int?` in Rivet
+  73 | fn picks(ready: bool, best: int | null) {
+     |                             ^^^^^^^^^^
+from_typescript.rivet:74:22: error[syntax]: one value or another is an `if` in Rivet, and no `? :`
+  74 |     let word = ready ? "go" : "wait"
+     |                      ^
+    help: `if ready { "go" } else { "wait" }`
+from_typescript.rivet:79:11: error[syntax]: `===` is `==` in Rivet
+  79 |     if (a === b && a !== 0) {
+     |           ^^^
+from_typescript.rivet:79:17: error[syntax]: `&&` is `and` in Rivet
+  79 |     if (a === b && a !== 0) {
+     |                 ^^
+from_typescript.rivet:79:22: error[syntax]: `!==` is `!=` in Rivet
+  79 |     if (a === b && a !== 0) {
+     |                      ^^^
+from_typescript.rivet:81:22: error[syntax]: `||` is `or` in Rivet
+  81 |     } else if a == 1 || !(b == 1) {
+     |                      ^
+from_typescript.rivet:81:25: error[syntax]: `!` before a value is `not` in Rivet
+  81 |     } else if a == 1 || !(b == 1) {
+     |                         ^
+    help: write `not (b == 1)`
+from_typescript.rivet:88:5: error[syntax]: `count++` is `count += 1` in Rivet
+  88 |     count++
+     |     ^^^^^^^
+from_typescript.rivet:93:21: error[syntax]: a function value has its names between `| |` in Rivet
+  93 |     print(names.map(name => string.upper(name)))
+     |                     ^^^^^^^
+    help: `|name| string.upper(name)`
+from_typescript.rivet:97:16: error[no-name]: `null` is `nil` in Rivet
+  97 |     if best != null { print(best) }
+     |                ^^^^
+from_typescript.rivet:98:16: error[no-name]: `undefined` is `nil` in Rivet
+  98 |     if best != undefined { print(best) }
+     |                ^^^^^^^^^
+from_typescript.rivet:101:17: error[syntax]: `Map<string, int>` is `[string: int]` in Rivet
+  101 | fn nested(ages: Map<string, int>, mode: Mode) {
+      |                 ^^^^^^^^^^^^^^^^
+from_typescript.rivet:106:11: error[syntax]: Rivet has no `<<`: Luau's function does it
+  106 |     print(a << b)
+      |           ^^^^^^
+     help: `bit32.lshift(a, b)`
+from_typescript.rivet:107:11: error[syntax]: Rivet has no `|`: Luau's function does it
+  107 |     print(a | b)
+      |           ^^^^^
+     help: `bit32.bor(a, b)`
+from_typescript.rivet:111:22: error[syntax]: `throw` is `error(...)` in Rivet, which stops with its text
+  111 |     if best == nil { throw "no best" }
+      |                      ^^^^^
+     help: `error("no best")`
+from_typescript.rivet:130:1: error[no-name]: `it` is `test` in Rivet
+  130 | it("adds", () => {
+      | ^^
+from_typescript.rivet:130:12: error[syntax]: a function value has its names between `| |` in Rivet
+  130 | it("adds", () => {
+      |            ^^^^^
+     help: `|| { ... }`
+from_typescript.rivet:135:1: error[syntax]: a call has its values in `( )` in Rivet
+  135 | test "takes away" {
+      | ^^^^
+     help: `test("takes away") { ... }`
+from_typescript.rivet:136:5: error[test]: `expect` takes one value, and this gives it 2
+  136 |     expect(2 - 1, 1)
+      |     ^^^^^^^^^^^^^^^^
+     help: it is one thing that holds: `expect(2 - 1 == 1)`
