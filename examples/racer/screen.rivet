@@ -84,7 +84,7 @@ client fn plate(place: UDim2, from: Vector2, size: UDim2, shown: bool) -> Frame 
 let KEYBOARD = [
     "W S   drive, brake",
     "A D   turn the nose in: the car slides round",
-    "Space   with A or D: sharper, the nose goes further",
+    "Space   with A or D: all the way round, for tight bends",
     "Shift   jet: pushes where the nose points",
     "E   hold and let go: jump",
     "Z X   change gears yourself, G   the car does it",
@@ -93,7 +93,7 @@ let KEYBOARD = [
     "C   how many computer drivers",
     "P   the computer drives your car",
     "V   from behind, or from the car",
-    "M   how you steer: keys that ease, keys that don't, the mouse",
+    "M   how you steer: keys, less far at speed or not, or the mouse",
     "F   the forces as arrows",
     "H   hide this, or show it again",
 ]

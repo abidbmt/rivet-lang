@@ -49,7 +49,7 @@ pub client input struct Keys {
     @keys(.H, .DPadRight, touch: nil)
     help: bool
 
-    -- For the keyboard alone, which holds on or off: whether a held key eases, and the mouse as the steering wheel.
+    -- For the keyboard alone, which holds on or off: whether a key turns less far at speed, and the mouse as the steering wheel.
     @keys(.M, .ButtonSelect, touch: nil)
     steers: bool
 }
