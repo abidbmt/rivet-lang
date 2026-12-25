@@ -101,7 +101,9 @@ The sounds are cut and layered from free recordings, most of the engine from an 
 
 Inside, the car: its engine under load and off the gas, the gear changes, the wheels' blows through the hull and all that is loose. With the head out of the commander's hatch, or from behind the car, the country: wind, birds, the engine in the open, gravel, mud or water under the wheels. What comes from outside is dull inside, as behind two walls of stone.
 
-A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time, and whoever is out says nothing.
+A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time. Who climbs out to help still says what he saw, and whoever is down says nothing.
+
+What a hit left goes on in the ears. Water hisses while it runs out, and more when it boils. A flat tyre slaps, and a hub without its wheel grinds. A fire is as loud as it is large, and burning powder is a jet. The driver says once that the car loses water or fuel, or that the engine runs hot; the gunner, that his turret is jammed; the commander, "Get out!" when the powder burns.
 
 The engine is heard as it is: how hard it pulls, a cylinder that fails, a knock when it is worn, too hot or without oil. Of all engines, the player's own is heard and the three nearest of the others.
 
