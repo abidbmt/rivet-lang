@@ -1,5 +1,5 @@
 use rivet.act.{RATE}
-use aimers.{Aim, aim_at, new_aim}
+use aimers.{Aim, aim_at, hit_now, new_aim}
 use arena.{arena}
 use valley.{field}
 use numbers.{METRE, numbers}
@@ -35,7 +35,14 @@ pub struct Program {
     -- left, -1 on their right: once it is chosen it stays so until one is past.
     beside: Soldier? = nil
     side: int = 0
+
+    -- The way they go now, as a share of a full pace.
+    goes: Vector3 = Vector3.zero
 }
+
+-- How much of a full pace the way they go changes by in a second, and how fast a look goes round, in radians a second.
+let WAY_TURNS = 4
+let LOOKS_ROUND = math.rad(220)
 
 pub let bodies: [int: Program] = [:]
 
@@ -112,10 +119,8 @@ pub fn look_where(evening: Evening) {
             } else {
                 who.at = man.near.body.at
 
-                if who.player != nil {
-                    let up = man.near.body.eye(Vector3.zero, 0, numbers.man.walking).Y / METRE
-                    who.tall = math.clamp(math.round(up * 10) / 10, 0.3, 1.58)
-                }
+                let up = man.near.body.eye(Vector3.zero, 0, numbers.man.walking).Y / METRE
+                who.tall = math.clamp(math.round(up * 10) / 10, 0.3, 1.58)
 
                 if who.player != nil and man.near.body.velocity.Magnitude > RUNS * METRE {
                     who.ran = evening.clock
@@ -254,8 +259,14 @@ pub fn move_bodies(evening: Evening, tick: int) {
         hands.there = true
         hands.walk = Vector2.zero
         hands.run = false
+        hands.prone = false
 
         if not body.who.on_foot() {
+            continue
+        }
+
+        if lies_down(evening, body, tick) {
+            change_way(body)
             continue
         }
 
@@ -339,7 +350,54 @@ pub fn move_bodies(evening: Evening, tick: int) {
         }
 
         make_room(body)
+        change_way(body)
     }
+}
+
+-- From standing to a run takes a person a third of a second, and to turn round twice that.
+fn change_way(body: Program) {
+    let hands = body.man.hands.legs
+    let (ahead, right) = (ahead_of(hands.yaw), right_of(hands.yaw))
+    let asked = ahead * hands.walk.Y + right * hands.walk.X
+    let more = asked - body.goes
+    body.goes = if more.Magnitude > WAY_TURNS / RATE { body.goes + more.Unit * WAY_TURNS / RATE } else { asked }
+    hands.walk = Vector2(body.goes.Dot(right), body.goes.Dot(ahead))
+}
+
+-- Whoever is shot at in the open lies down for some seconds, and fires from there if they see somebody. On the way they do
+-- so only when they are hit, with far to go. Gives whether that is all they do in this step.
+fn lies_down(evening: Evening, body: Program, tick: int) -> bool {
+    let who = body.who
+    let hands = body.man.hands.legs
+    let hit = hit_now(who, evening.clock)
+
+    let open = match who.task {
+        Post(at, _, behind) => not behind and not far_from(body, at, METRE) and (hit or who.scared > evening.clock)
+        Go(to, _) => hit and far_from(body, to, 10 * METRE)
+        Along(way) => hit and far_from(body, way[way.len()].at, 10 * METRE)
+        _ => false
+    }
+
+    if body.man.near.body.climb != nil {
+        return false
+    }
+
+    if open {
+        body.aim.lies = tick + math.floor(numbers.fighting.lies_for * RATE)
+    }
+
+    if tick >= body.aim.lies {
+        return false
+    }
+
+    hands.prone = true
+    hands.crouch = true
+
+    if not aim_at(evening, field, who, body.man, body.aim, nil, tick) and who.foe != 0 {
+        turn(body, who.foe_at - body.man.near.body.at)
+    }
+
+    true
 }
 
 fn far_from(body: Program, at: Vector3, far: number) -> bool {
@@ -394,7 +452,7 @@ fn turn(body: Program, way: Vector3) {
     let hands = body.man.hands.legs
     let to = math.atan2(-way.X, -way.Z)
     let off = (to - hands.yaw + math.pi) % TAU - math.pi
-    hands.yaw += math.clamp(off, -5 / RATE, 5 / RATE)
+    hands.yaw += math.clamp(off, -LOOKS_ROUND / RATE, LOOKS_ROUND / RATE)
 }
 
 -- On along the legs. Gives whether they are there.

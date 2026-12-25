@@ -19,6 +19,7 @@ let PLACE_ROUND = 26    -- and about the place they go for
 let TRIES = 2           -- so often they go round, and then they only fire until it is worth going in
 let LINE = 105          -- metres from the place to the line they first fire from,
 let NEAR_LINE = 60      -- and to the one they go on to while others go round
+let ROOM_BESIDE = 7     -- a player may be so much farther from the line than the last of them
 let IN_PLACE = 16       -- so near to the end of their way those who go round are there
 
 pub fn ahead_of_side(side: Side) -> Vector3 {
@@ -259,7 +260,12 @@ fn creeps(evening: Evening, squad: Squad, men: [Trooper], foes: [Known]) -> bool
     let clock = evening.clock
     let players = evening.of_squad(squad.number).filter(|man| man.player != nil and man.on_foot())
     let fired = foes.any(|foe| foe.fired > squad.since) or men.any(|man| man.scared > clock) or players.any(|player| player.fired > squad.since)
-    let there = |man: Trooper| man.busy() or ((man.at - squad.line).Magnitude < squad.spread * METRE and not man.moves())
+
+    -- A player lies beside one of them, who may be the last in the row.
+    let there = |man: Trooper| {
+        let far = squad.spread + if man.player == nil { 0 } else { ROOM_BESIDE }
+        man.busy() or ((man.at - squad.line).Magnitude < far * METRE and not man.moves())
+    }
 
     if not squad.told_there and men.all(there) and players.all(there) {
         squad.told_there = true

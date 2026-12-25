@@ -398,11 +398,12 @@ test("a mate tells the player by name where to lie, and then whom to fire at") {
     await task.wait(1.5)
     expect(evening.clock - me.ran < 1)
 
-    -- And now she lies beside whoever called her, and only looks.
-    let mate = evening.of_squad(1).find(|man| man.minds == me.id)!
-    puts(me, mate.place() + metres(0, 1.5))
-
+    -- And now she lies beside whoever calls her, also when he goes on to where he sees somebody, and only looks.
     for _ in 1..40 {
+        if let mate = evening.of_squad(1).find(|man| man.minds == me.id) {
+            puts(me, mate.place() + metres(0, 1.5))
+        }
+
         await task.wait(1)
 
         if says_one(said, "{name}, fire at that one") {
