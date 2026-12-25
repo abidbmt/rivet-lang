@@ -90,6 +90,14 @@ fn line_of(text: &str, at: usize) -> (usize, usize) {
     (from.map_or(0, |i| i + 1), to.map_or(b.len(), |i| at + i))
 }
 
+/// Whether nothing follows the bracket at `at` on its line. One a guess put
+/// in stands where the line's end was, so it has no line after it.
+fn ends_with(text: &str, at: usize) -> bool {
+    let (_, to) = line_of(text, at);
+    text.get(at + 1..to)
+        .is_none_or(|rest| rest.trim().is_empty())
+}
+
 /// The lines of a text, each from its first byte to its end's.
 fn lines(text: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
@@ -625,8 +633,7 @@ fn early(text: &str) -> Vec<usize> {
         let at = t.span.start as usize;
         match t.tok {
             Tok::LParen | Tok::LBracket | Tok::LBrace => {
-                let (_, to) = line_of(text, at);
-                open.push((at, text[at + 1..to].trim().is_empty()));
+                open.push((at, ends_with(text, at)));
             }
             Tok::RParen | Tok::RBracket | Tok::RBrace => {
                 let (from, _) = line_of(text, at);
@@ -805,7 +812,7 @@ fn before_else_there(text: &str) -> Option<(usize, usize)> {
 fn value_open(text: &str, d: &Diagnostic, whole: bool) -> Option<Mended> {
     let (_, at) = opener(d)?;
     let (_, to) = line_of(text, at);
-    if text[at + 1..to].trim().is_empty() {
+    if ends_with(text, at) {
         return None;
     }
     let toks = lex_partial(text);

@@ -14,7 +14,7 @@ use units.{knots, Knots, Feet}
 use look.{PANEL, INK, DIM, GOOD, WARN, ALARM, SKY, EARTH, GATE}
 
 client input struct Menu {
-    @keys(.M, .ButtonStart, touch: "Menu")
+    @keys(.M, .ButtonSelect, touch: "Menu")
     open: bool
 }
 
@@ -249,7 +249,7 @@ client fn landing_text() -> string {
 
 client fn hint_text() -> string {
     if UserInputService.PreferredInput == .Gamepad {
-        "Left stick fly  LB/RB rudder  LT/RT power  X flaps  Y gear  B brakes  D-pad trim/park  R3 camera  Start menu"
+        "Left stick fly  LB/RB rudder  LT/RT power  X flaps  Y gear  B brakes  D-pad trim/park  R3 camera  Select menu"
     } else {
         "W/S pitch  A/D roll  Q/E rudder  R/F power  V flaps  G gear  B brakes  P parking brake  ,/. trim  C camera  M menu"
     }

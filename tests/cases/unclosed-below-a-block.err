@@ -1,0 +1,11 @@
+unclosed-below-a-block.rivet:12:24: error[syntax]: expected `{`, found the end of the line
+  12 |         .retain(|crate|
+     |                        ^
+    help: `.retain(|crate| {`
+unclosed-below-a-block.rivet:12:24: error[syntax]: this `{` is never closed
+  12 |         .retain(|crate|
+     |                        ^
+    help: write its `}` on a line of its own after `ups[crate.size] == 4`
+unclosed-below-a-block.rivet:16:29: error[syntax]: this `(` is never closed
+  16 |     print("never {crates.len(}")
+     |                             ^

@@ -1971,7 +1971,7 @@ Some mistakes can only show while the game runs. Rivet stops at the line, naming
 | The stop | When |
 |---|---|
 | `` `x` is nil `` | `x!` where `x` is `nil` |
-| `no place 3 in a list of 2` | `list[i]` with `i` below 1 or past the last item; a list never gives `nil` |
+| `no place 3 in a list of 2` | `list[i]` with `i` below 1 or past the last item; a list never gives `nil`. A written `list[0]` is an error before the game runs |
 | an int `//` by 0 | an int `//` or `%` by 0, which has no answer |
 | a field of an entity removed | reading or setting a field of an `entity struct` thing after `remove` |
 | a child that is gone | a `type`'s child, not marked `?`, read after it was removed |

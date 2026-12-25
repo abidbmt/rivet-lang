@@ -1,0 +1,18 @@
+-- Keys no game can take.
+input struct Keys {
+    @keys(.Escape, .ButtonStart, touch: "Menu")
+    menu: bool
+
+    @keys(.F9, .ButtonB, vr: .ButtonStart, touch: "Notes")
+    notes: bool
+
+    @keys((.F11, .F12), (.ButtonL1, .ButtonR1), touch: nil)
+    turn: number
+
+    @keys(.Print, .ButtonY, touch: "Picture")
+    picture: bool
+}
+
+on Keys.menu.Pressed |player| {
+    print(player.Name)
+}
