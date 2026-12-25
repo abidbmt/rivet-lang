@@ -25,6 +25,23 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
+/// What rivet said, with the folder a test works in as `name`. macOS keeps its
+/// temporary folder behind a link, and Windows writes it in short names, so
+/// rivet, which says a folder by its real path, may name it another way.
+fn plain(said: Vec<u8>, folder: &Path, name: &str) -> String {
+    let real = folder.canonicalize().unwrap();
+    let real = real.to_str().unwrap();
+    let said = String::from_utf8(said)
+        .unwrap()
+        .replace(real.strip_prefix(r"\\?\").unwrap_or(real), name)
+        .replace(folder.to_str().unwrap(), name);
+    if cfg!(windows) {
+        said.replace('\\', "/")
+    } else {
+        said
+    }
+}
+
 /// `tests/art`, copied, so a test can spoil it.
 struct Game(PathBuf);
 
@@ -50,12 +67,7 @@ impl Game {
             .output()
             .unwrap();
         let said = [out.stdout, out.stderr].concat();
-        (
-            out.status.success(),
-            String::from_utf8(said)
-                .unwrap()
-                .replace(self.0.to_str().unwrap(), "<game>"),
-        )
+        (out.status.success(), plain(said, &self.0, "<game>"))
     }
 
     /// The build stops, and this is all it says.
@@ -240,11 +252,8 @@ fn rivet(here: &Path, args: &[&str]) -> (bool, String) {
         .current_dir(here)
         .output()
         .unwrap();
-    let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-    (
-        out.status.success(),
-        said.replace(here.to_str().unwrap(), "<here>"),
-    )
+    let said = [out.stdout, out.stderr].concat();
+    (out.status.success(), plain(said, here, "<here>"))
 }
 
 /// A folder with `kit`, a package that holds `tests/art`'s files, and `one`,
