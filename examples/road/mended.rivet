@@ -87,13 +87,17 @@ test("a car with a holed radiator, a flat tyre and a wounded gunner comes home a
 
 test("a car whose engine and gun are both out is left, and with one of them it goes on") {
     peace = true
-    let number = holder(.Heron, -300, -290)
+    let number = holder(.Heron, -300, -180)
+
+    -- Away from where it began, where its crew could mend it.
+    await task.wait(12)
     let machine = with_crew(car_now(number))
     machine.taken[part(machine, .Gun)] = 1000
     await task.wait(8)
     expect(not car_now(number).lost)
     machine.taken[part(machine, .Engine)] = 1000
     await task.wait(8)
+    print(tells(number))
     expect(car_now(number).lost)
 }
 
