@@ -168,10 +168,13 @@ pub client fn draw(dt: number) {
 
     ache(dt, away)
 
-    if down and not away {
-        darken(man.near)
-    } else {
-        lighten(dt)
+    -- A death that is shown again has its own dark.
+    if not away {
+        if down {
+            darken(man.near)
+        } else {
+            lighten(dt)
+        }
     }
 }
 
