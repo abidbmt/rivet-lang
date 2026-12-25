@@ -147,9 +147,9 @@ pub client fn look(gaze: Gaze, sight: bool = false) -> [Setting] {
 -- The keys a player can choose
 ------------------------------------------------------------------------
 
--- The rest is Roblox's own, such as Escape, F9 and the slash that opens the chat, or on few keyboards.
+-- The rest is Roblox's own, such as Escape, F9 and the slash that opens the chat, or on few keyboards. O is the menu's.
 let LETTERS_1: [Enum.KeyCode] = [.A, .B, .C, .D, .E, .F, .G, .H, .I, .J, .K, .L, .M]
-let LETTERS_2: [Enum.KeyCode] = [.N, .O, .P, .Q, .R, .S, .T, .U, .V, .W, .X, .Y, .Z]
+let LETTERS_2: [Enum.KeyCode] = [.N, .P, .Q, .R, .S, .T, .U, .V, .W, .X, .Y, .Z]
 let DIGITS: [Enum.KeyCode] = [.Zero, .One, .Two, .Three, .Four, .Five, .Six, .Seven, .Eight, .Nine]
 let ABOVE: [Enum.KeyCode] = [.F1, .F2, .F3, .F4, .F5, .F6, .F7, .F8, .F10]
 let MOVES: [Enum.KeyCode] = [.Up, .Down, .Left, .Right, .Home, .End, .PageUp, .PageDown, .Insert, .Delete, .Backspace]
@@ -814,7 +814,7 @@ client fn menu_screen() -> ScreenGui {
 }
 
 -- How the menu is opened: always there for a finger, and for a key until the player has been in it or the first minute
--- is over.
+-- is over. Not while the game still loads.
 client fn way_in() -> ScreenGui {
     ScreenGui(Name: "Settings button", ResetOnSpawn: false, ScreenInsets: .TopbarSafeInsets) {
         let press = TextButton(
@@ -830,7 +830,7 @@ client fn way_in() -> ScreenGui {
             TextSize: 18,
             Font: paint.font,
             Selectable: false,
-            Visible: not menu.open and (UserInputService.PreferredInput == .Touch or (seen() < 60 and not found)),
+            Visible: not menu.open and seen() > 0 and (UserInputService.PreferredInput == .Touch or (seen() < 60 and not found)),
         ) {
             UICorner(CornerRadius: UDim(0, 6))
             UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
@@ -894,13 +894,23 @@ pub client fn choose_key(code: Enum.KeyCode) {
     }
 }
 
+-- Not while a key is asked for, or while the player writes.
+client fn may_open() -> bool {
+    not menu.holds and UserInputService.GetFocusedTextBox() == nil
+}
+
 client {
-    on UserInputService.InputBegan |input| {
+    on UserInputService.InputBegan |input, taken| {
         choose_key(code_of(input))
+
+        -- Roblox's own camera zooms out with O and keeps it from the action below. A game's own camera doesn't.
+        if input.KeyCode == .O and taken and may_open() {
+            menu.toggle()
+        }
     }
 
     on RivetSettingsKeys.open.Pressed {
-        if menu.holds or UserInputService.GetFocusedTextBox() != nil {
+        if not may_open() {
             return
         }
 
@@ -982,7 +992,8 @@ pub client fn settings(
                 were[context] = context.Enabled
                 context.Enabled = false
             } else {
-                context.Enabled = were[context] ?? true
+                -- The game may have turned them on meanwhile, as one does that has loaded.
+                context.Enabled = context.Enabled or (were[context] ?? true)
             }
         }
 
@@ -1000,6 +1011,11 @@ pub client fn settings(
         screen.Parent = gui
         way_in().Parent = gui
     }
+}
+
+-- Whether the player is in the menu: for a game that reads the mouse itself, or locks it in each frame.
+pub client fn settings_open() -> bool {
+    menu.open
 }
 
 -- Puts a row where a player would, by its name: for a test, or a key of the game's own that turns it on and off.

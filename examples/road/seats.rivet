@@ -61,14 +61,16 @@ pub fn others(number: int) -> [Car] {
     found
 }
 
--- Who took a seat in each vehicle, so that nobody has to look through all the men for them.
-let riders: [int: Set[int]] = [:]
+-- Who took a seat in a vehicle.
+fn riders(number: int) -> Set[int]? {
+    arena.at.thing(number)?.kept().riders
+}
 
 -- Who is in a vehicle, and in which place.
 pub fn crew_of(number: int) -> [(Mover, int)] {
     let found: [(Mover, int)] = []
 
-    for id in riders[number] ?? return found {
+    for id in riders(number) ?? return found {
         let mover = arena.at.thing(id) ?? continue
         let seat = man_of(mover.near)?.seat ?? continue
 
@@ -83,7 +85,7 @@ pub fn crew_of(number: int) -> [(Mover, int)] {
 pub fn sits_in(car: Mover, place: int) -> Mover? {
     let seat = Seat(car: car.id, place: place)
 
-    for id in riders[car.id] ?? return nil {
+    for id in car.kept().riders {
         let mover = arena.at.thing(id) ?? continue
 
         if man_of(mover.near)?.seat == seat {
@@ -98,7 +100,7 @@ pub fn sits_in(car: Mover, place: int) -> Mover? {
 fn rise(who: Mover) {
     let man = man_of(who.near) ?? return
     let seat = man.seat ?? return
-    riders[seat.car]?.remove(who.id)
+    riders(seat.car)?.remove(who.id)
     let mover = arena.at.thing(seat.car) ?? return
     let car = car_of(mover.near) ?? return
     let job = car.model.table().places[seat.place].job
@@ -167,9 +169,7 @@ fn put(who: Mover, number: int, place: int) {
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: number, place: place)
-    let here = riders[number] ?? Set([])
-    here.add(who.id)
-    riders[number] = here
+    mover.kept().riders.add(who.id)
     who.kept().got_out_of = 0
     man.body.at = seat.at - vehicle.chassis.middle
     man.body.velocity = Vector3.zero
@@ -306,8 +306,8 @@ fn become(who: Mover, place: int) {
 
     if there == nil {
         other.kept().got_out_of = 0
-        riders[car.number]!.remove(who.id)
-        riders[car.number]!.add(other.id)
+        mover.kept().riders.remove(who.id)
+        mover.kept().riders.add(other.id)
         sit(who, car.number, place)
     }
 }

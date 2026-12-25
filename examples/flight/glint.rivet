@@ -69,6 +69,15 @@ struct Strip {
 
 client let strips: [Strip] = []
 client var turn = 0
+
+-- What of it is drawn: nothing, the waves, or the sun on them as well.
+pub enum Sea {
+    Flat
+    Waves
+    All
+}
+
+pub client var sea = Sea.All
 client var counted_from = Vector3(1e9, 0, 0)
 
 -- How bright the sun is in the water at `spot`, of the sun's own light.
@@ -211,6 +220,12 @@ client fn show_strip(strip: Strip, eye: Vector3, origin: Vector3, sun: Vector3, 
     }
 }
 
+client fn hide(beam: Beam?) {
+    if let beam = beam {
+        beam.Enabled = false
+    }
+}
+
 -- After the camera has its place, where it is in the world. A third of the strips each frame, or all when what they are
 -- drawn from moved.
 pub client fn show_glint(eye: Vector3, origin: Vector3, clear: number) {
@@ -220,7 +235,13 @@ pub client fn show_glint(eye: Vector3, origin: Vector3, clear: number) {
     turn = turn % 3 + 1
 
     for strip in strips {
-        if all or strip.turn == turn {
+        let drawn = if strip.waves != nil { sea != .Flat } else { sea == .All }
+
+        if not drawn {
+            hide(strip.waves)
+            hide(strip.gleam)
+            hide(strip.flash)
+        } else if all or strip.turn == turn {
             show_strip(strip, eye, origin, sun, clear)
         }
     }

@@ -138,6 +138,7 @@ Roblox listens to some keys itself. Shift is the one that Rivet frees for a game
 | `.ButtonSelect`, `.BackSlash` | picks a button of the screen, if there is one, and the stick then goes from button to button | both happen. A screen that opens over the game is a [`Window`](screens.md#a-bag-with-a-mouse-a-finger-or-a-gamepad), which has a button picked by itself; then `GuiService.AutoSelectGuiEnabled = false` in a `client` block leaves the stick to the player |
 | `.Tab` | shows and hides the list of players | both happen. `StarterGui.SetCoreGuiEnabled(.PlayerList, false)` in a `client` block takes the list away |
 | `.Slash` | opens the chat | both happen |
+| `.O`, `.I`, `.Left`, `.Right` | its own camera zooms and turns | the game isn't told, as long as the camera is Roblox's (seen with O on 25 December 2026). With a camera of its own, `.Scriptable`, it is. `Priority` and `Sink` of the context don't help |
 | `.Escape`, `.F9`, `.F11`, `.F12`, `.Print`, and a gamepad's `.ButtonStart` | its menu, its console, the whole screen, a video, a picture | an error: no game can have them |
 
 A player changes the keys themselves in [the settings](settings.md).
