@@ -890,7 +890,13 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
         expect(&expected, &report, failures, "coverage report");
         true
     });
-    assert!(ran >= 2, "no case reports coverage");
+    // One is a case, and the other the beacons, which RIVET_GAMES may leave out.
+    let least = if std::env::var_os("RIVET_GAMES").is_some() {
+        1
+    } else {
+        2
+    };
+    assert!(ran >= least, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
