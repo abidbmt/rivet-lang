@@ -172,6 +172,7 @@ fn a_question() {
         // Asked by readers who had only the command.
         ("show a number with commas", "rivet.text"),
         ("tutorial", "rivet.goals"),
+        ("settings menu", "rivet.settings"),
         ("give the camera back to Roblox", "rivet.camera"),
         ("make it rain", "rivet.sky"),
     ] {

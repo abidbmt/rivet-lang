@@ -1,0 +1,193 @@
+use again.{Watch}
+use arena.{arena}
+use dressed.{keep_short_grass, shade_grass}
+use keys.{Keys}
+use numbers.{METRE, numbers}
+use rivet.settings.{choice, look, pausing, put_setting, settings, settings_shown, slide}
+use rivet.sound.{Recording, hold_sounds, keep, set_loud}
+use sounds.{PAIN, WIND}
+use view.{gaze, wide}
+
+-- What each player sets for their own hand, ears and machine.
+
+-- Metres of short grass round the eye, by the steps of its row.
+let GRASS = [0, 10, 20]
+
+client fn have_settings() {
+    let looks = look(gaze, sight: true)
+    looks.push(slide("Field of view", at: 70, from: 60, to: 90, step: 1, shows: |at| "{at}°", sets: |at| { wide = at }))
+
+    settings(
+        [
+            ("Look", looks),
+            ("Sound", [
+                slide("Effects", sets: |at| set_loud(.Effect, at)),
+                slide("Voices", sets: |at| set_loud(.Voice, at)),
+            ]),
+            ("Picture", [
+                choice("Shadows", ["None", "Not of grass", "All"], at: 3, sets: |at| {
+                    Lighting.GlobalShadows = at > 1
+                    shade_grass(at == 3)
+                }),
+                choice("Short grass", ["None", "Close by", "All"], at: 3, sets: |at| keep_short_grass(GRASS[math.round(at)])),
+            ]),
+        ],
+        keys: [("On your feet", [Keys, Watch])],
+        named: [
+            Keys.walk: ["Forward", "Left", "Back", "Right"],
+            Keys.lean: ["Lean left", "Lean right"],
+            Keys.run: ["Run, and hold your breath"],
+            Keys.closely: ["Look closely, or fold the scope in"],
+            Keys.prone: ["Lie down"],
+            Keys.switch: ["Single shots or bursts"],
+            Watch.again: ["See your death again"],
+        ],
+        waits: hold_sounds,
+    )
+}
+
+client {
+    have_settings()
+}
+
+pausing(|stops| {
+    arena.rests = stops
+})
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    -- Degrees to the right and up, for a hundred points of the mouse either way.
+    right: number
+    up: number
+
+    view: number
+    wind: number
+    cry: number
+    shadows: bool
+    shaded: int
+    short: int
+}
+
+-- How loud a recording is now.
+client fn loudness(recording: Recording) -> number {
+    let were = SoundService.GetChildren()
+    let kept = keep(recording)
+    let its = SoundService.GetChildren().filter(|one| not were.contains(one))[1] as? AudioPlayer ?? return 0
+    await task.wait(0.3)
+    let loud = its.Volume
+    kept.end()
+    loud
+}
+
+client remote fn felt() -> Felt {
+    let wind = await loudness(WIND)
+    let cry = await loudness(PAIN)
+    var (shaded, short) = (0, 0)
+
+    for one in workspace.FindFirstChild("Tufts")?.GetChildren() ?? [] {
+        let tuft = one as? BasePart ?? continue
+        shaded += if tuft.CastShadow { 1 } else { 0 }
+        short += if string.sub(tuft.Name, 1, 5) == "Sward" { 1 } else { 0 }
+    }
+
+    let (yaw, pitch) = (gaze.yaw, gaze.pitch)
+    gaze.mouse_moved(Vector3(100, 100, 0))
+    let (right, up) = (math.deg(yaw - gaze.yaw), math.deg(gaze.pitch - pitch))
+    gaze.yaw = yaw
+    gaze.pitch = pitch
+
+    Felt(
+        right: right,
+        up: up,
+        view: workspace.CurrentCamera!.FieldOfView,
+        wind: wind,
+        cry: cry,
+        shadows: Lighting.GlobalShadows,
+        shaded: shaded,
+        short: short,
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the farm") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let was = await felt(ana)
+    expect(was.right > 0 and was.up < 0 and was.wind > 0 and was.cry > 0 and was.shaded > 0 and was.short > 0)
+
+    put(ana, "Mouse", 2)
+    put(ana, "Up and down turned over", 2)
+    put(ana, "Field of view", 90)
+    put(ana, "Effects", 0)
+    put(ana, "Shadows", 2)
+    put(ana, "Short grass", 2)
+    await task.wait(0.5)
+    let now = await felt(ana)
+    expect(math.abs(now.right / was.right - 2) < 0.01 and now.up > 0)
+    expect(now.view > was.view + 15)
+    expect(now.wind == 0 and now.cry > 0)
+    expect(now.shadows and now.shaded == 0)
+    expect(now.short > 0 and now.short < was.short / 2)
+
+    put(ana, "Voices", 0)
+    put(ana, "Shadows", 1)
+    put(ana, "Short grass", 1)
+    await task.wait(0.5)
+    let least = await felt(ana)
+    expect(least.cry == 0 and not least.shadows and least.short < 2)
+}
+
+test("through a sight the mouse is as fast as its own row says") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    hold(ana, .MouseRightButton)
+    await task.wait(1.5)
+    let was = await felt(ana)
+    put(ana, "Through the sight", 0.5)
+    let now = await felt(ana)
+    expect(math.abs(now.right / was.right - 0.5) < 0.05)
+}
+
+test("the farm waits for who is alone and reads the settings, and goes on from there") {
+    numbers.fighting.a_side = 2
+    let ana = await join("Ana")
+    await task.wait(9)
+    press(ana, .O)
+    await task.wait(0.5)
+    let tick = arena.at.tick
+    await task.wait(20)
+    expect(arena.at.tick == tick)
+    press(ana, .O)
+    await task.wait(0.5)
+
+    let man = arena.of(ana)[1]
+    let at = man.near.body.at
+    hold(ana, .W)
+    await task.wait(2)
+    expect(arena.at.tick - tick > 100)
+    expect((man.near.body.at - at).Magnitude > METRE)
+}
+
+story("the farm's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("how one looks round in the farm") {
+    have_settings()
+    settings_shown("Look")
+}
+
+story("what the farm's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}
