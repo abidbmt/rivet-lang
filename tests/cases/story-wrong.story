@@ -52,6 +52,34 @@ the same list, which scrolls
       TextLabel  text "Row 6"  size {1, 0}, {0, 90}
       TextLabel  text "Row 7"  size {1, 0}, {0, 90}
       TextLabel  text "Row 8"  size {1, 0}, {0, 90}
+a list that scrolls, of rows that cut what is in them
+  ScreenGui  "Story"
+    ScrollingFrame  at {0, 20}, {0, 80}  size {0, 200}, {1, -100}
+      UIListLayout
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 1"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 2"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 3"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 4"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 5"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 6"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 7"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 8"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 9"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 10"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 11"  size {1, 0}, {1, 0}
+      Frame  size {1, 0}, {0, 90}
+        TextLabel  text "Row 12"  size {1, 0}, {1, 0}
 FAIL  under a touch button
   ScreenGui  "Story"
     TextLabel  text "80 m"  at {1, -100}, {0.6, -60}  size {0, 90}, {0, 40}
@@ -67,4 +95,4 @@ FAIL  a sign Roblox has, and one it lacks
   wrong  every device: "Close □" shows an empty box for ✕, which Roblox's fonts don't have
 
 FAIL  a button that stops
-  as "The last" was pressed, it stopped: story-wrong.rivet:70: no place 0 in a list of 0
+  as "The last" was pressed, it stopped: story-wrong.rivet:82: no place 0 in a list of 0

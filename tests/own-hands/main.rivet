@@ -1,6 +1,7 @@
 use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing}
 use rivet.gaze.{Gaze}
 use rivet.thumb.{Thumb}
+use rivet.steer.{turn_on}
 
 -- A player's own keys and mouse, from the key to the server's step.
 
@@ -88,7 +89,11 @@ client {
 }
 
 client remote fn off(yes: bool) {
-    Keys.Enabled = not yes
+    if yes {
+        Keys.Enabled = false
+    } else {
+        turn_on(Keys)
+    }
 }
 
 test("the hands go as the keys of their names, and let go when the keys are off") {
@@ -119,11 +124,17 @@ test("the hands go as the keys of their names, and let go when the keys are off"
     await task.wait(0.5)
     expect(hands().walk == Vector2.zero and not hands().run and hands().rifle.lean == 0 and man.near.jumps == 1)
 
+    -- She leans on, as E was held all the while. To run she presses Shift again.
     off(ana, false)
     await task.wait(0.3)
     press(ana, .Space)
     await task.wait(0.5)
-    expect(hands().run and hands().rifle.lean == 1 and man.near.jumps == 2)
+    expect(not hands().run and hands().rifle.lean == 1 and man.near.jumps == 2)
+
+    release(ana, .LeftShift)
+    hold(ana, .LeftShift)
+    await task.wait(0.5)
+    expect(hands().run)
 }
 
 test("the look: the same share of the picture through a sight, and it stops at its ends") {

@@ -1,0 +1,57 @@
+use rivet.sound.{Recording, play}
+use rivet.effect.{Effect, Flare, show, sparks, fire}
+use rules.{Gem}
+use look.{GOLD}
+
+-- The sounds, from Roblox's own library.
+pub asset struct Sounds {
+    @id(10128760939)
+    chime: Sound
+
+    @id(9120972444)
+    swish: Sound
+}
+
+client let DUG = Recording(file: Sounds.chime, loud: 0.3, speed: 1.2, carries: 25, says: .Little)
+client let MADE = Recording(file: Sounds.chime, speed: 0.8, carries: 50, says: .Much)
+client let OFFERED = Recording(file: Sounds.chime, speed: 1.6, says: .Much)
+client let SWAPPED = Recording(file: Sounds.chime, loud: 0.8, says: .Much)
+client let BARTERED = Recording(file: Sounds.swish, loud: 0.6)
+
+-- What only you hear.
+pub enum Cue {
+    Offered
+    Swapped
+    Bartered
+}
+
+pub client remote fn heard(cue: Cue) {
+    play(match cue {
+        Offered => OFFERED
+        Swapped => SWAPPED
+        Bartered => BARTERED
+    })
+}
+
+-- A gem comes out of its vein, above whoever dug it.
+pub client remote fn dug(at: Vector3, gem: Gem) {
+    let glint = Effect(
+        matters: .Little,
+        bursts: [fire(1.4, color: gem.colour())],
+        flare: Flare(color: gem.colour(), bright: 2, reach: 8, lasts: 0.3),
+        sound: |at| play(DUG, at),
+    )
+
+    show(glint, at)
+}
+
+-- The jeweller takes a necklace.
+pub client remote fn made(at: Vector3) {
+    let paid = Effect(
+        bursts: [sparks(30)],
+        flare: Flare(color: GOLD, bright: 4, reach: 16, lasts: 0.4),
+        sound: |at| play(MADE, at),
+    )
+
+    show(paid, at)
+}

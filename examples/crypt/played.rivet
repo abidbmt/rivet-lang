@@ -1308,24 +1308,32 @@ bench("a kind with three things worn") {
 
 -- The screens a player sees.
 var on_screen: [string] = []
+var on_screen_says = ""
 
-server remote fn tell_screens(player: Player, names: [string]) {
+server remote fn tell_screens(player: Player, names: [string], says: string) {
     on_screen = names
+    on_screen_says = says
 }
 
 client remote fn ask_screens() {
     let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
     let shown: [string] = []
+    let says: [string] = []
 
     for part in gui.GetChildren() {
         let screen = part as? ScreenGui ?? continue
 
         if screen.Enabled {
             shown.push(screen.Name)
+
+            for inside in screen.GetDescendants() {
+                let label = inside as? TextLabel ?? continue
+                says.push(label.Text)
+            }
         }
     }
 
-    tell_screens(shown)
+    tell_screens(shown, says.join("\n"))
 }
 
 fn sees(player: Player, name: string) -> bool {
@@ -1399,7 +1407,9 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     add_companion(man.near.at + Vector3(0, 0, 1 * METRE))
     let friend = companions[companions.len()].man
     friend.near.fight.go(.Fallen)
-    await task.wait(1)
+    await task.wait(0.5)
+    expect(await sees(ana, "Crypt"))
+    expect(string.find(on_screen_says, "Hold E") != nil)
     hold(ana, .E)
     await task.wait(1)
     expect(friend.near.raised > 0)

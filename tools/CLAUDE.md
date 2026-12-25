@@ -57,3 +57,12 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 - **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
 - **A stand-in,** when a community tool does a job Rivet doesn't yet, says STAND-IN and never shapes Rivet: nobody writes its files by hand. None is left: Rivet writes its own place files.
+
+## Sharing GitHub's machines
+
+GitHub gives all threads together forty machines at a time, and on a busy day 35 to 40 of them are taken. A machine that a pull request takes for nothing keeps main's checks waiting, so:
+
+- **A test of 100 seconds is better cut in two.** A game's tests are shared among machines and cores test by test, and nothing splits a test. The evening's longest took 515 seconds and held all of main's checks up.
+- **A new step goes to a machine that ends early,** not to one of its own: each one spends about a minute before its first test. Which end last: `gh api repos/abidbmt/rivet-lang/actions/runs/<run>/jobs`.
+- **Don't push for each small change** while the last push is still being checked, and don't run a workflow by hand to see whether it works when a pull request runs it anyway.
+- **No change to `.github/workflows/` lands while a `release` run builds on main:** GitHub refuses the release at its end with a 403, "Resource not accessible by integration".

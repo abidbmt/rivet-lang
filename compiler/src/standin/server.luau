@@ -2316,6 +2316,9 @@ local function set(i, r, key: string, v: any)
 	if old ~= v then
 		changed(i, key, v)
 	end
+	if key == "Enabled" and v == false and is.InputContext and r.side ~= server and r.side.let_go ~= nil then
+		r.side.let_go(r)
+	end
 	if key == "Health" and old ~= v and is_a(c, "Humanoid") then
 		fire(i, "HealthChanged", v)
 	end
@@ -3571,6 +3574,13 @@ class_methods.AnalyticsService = {
 }
 
 class_methods.UserInputService = {
+	-- In a story nobody holds a key or writes.
+	IsKeyDown = function()
+		return false
+	end,
+	GetFocusedTextBox = function()
+		return nil
+	end,
 	-- The space bar's name is a blank, as a player's Roblox showed it.
 	GetStringForKeyCode = function(_, code)
 		return if code.Name == "Space" then " " else code.Name

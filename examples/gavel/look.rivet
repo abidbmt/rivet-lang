@@ -1,4 +1,4 @@
-use rules.{Curio, Rarity, rarity}
+use rules.{Curio}
 
 pub let FLOOR = Color3.fromRGB(110, 70, 48)
 pub let WALL = Color3.fromRGB(196, 178, 150)
@@ -10,22 +10,6 @@ pub let LIGHT = Color3.fromRGB(244, 236, 220)
 pub let GOLD = Color3.fromRGB(250, 210, 100)
 pub let GREEN = Color3.fromRGB(70, 150, 80)
 pub let DIM = Color3.fromRGB(150, 140, 130)
-
-pub fn rarity_color(curio: Curio) -> Color3 {
-    match rarity(curio) {
-        Common => LIGHT
-        Rare => Color3.fromRGB(110, 170, 255)
-        Legendary => Color3.fromRGB(255, 150, 60)
-    }
-}
-
-pub fn rarity_name(r: Rarity) -> string {
-    match r {
-        Common => "Common"
-        Rare => "Rare"
-        Legendary => "Legendary"
-    }
-}
 
 -- How each curio stands on the plinth: its shape, size, colour and what it is made of.
 pub struct Look {

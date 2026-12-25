@@ -85,9 +85,6 @@ pub let witness = witness_of(arena, |player, piece| show_piece(player, piece))
 
 pub let deaths: [Killed] = []
 
--- The last hit on each soldier in this life: when, where and by whom.
-let hurt: [int: (int, string, int)] = [:]
-
 fn name_of(man: Soldier?) -> string {
     man?.player?.DisplayName ?? "a bot"
 }
@@ -97,10 +94,9 @@ arena.overheard.push(|_, noise| {
         let man = arena.at.thing(of) ?? return
 
         if not dead {
-            hurt[of] = (arena.at.tick, part.called(), by)
+            man.kept().hurt = (arena.at.tick, part.called(), by)
         } else {
-            let (tick, where, whose) = hurt[of] ?? (0, "", 0)
-            hurt.remove(of)
+            let (tick, where, whose) = man.kept().hurt
 
             deaths.push(Killed(
                 tick: arena.at.tick,

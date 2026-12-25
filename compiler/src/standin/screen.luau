@@ -487,6 +487,8 @@ return function(S, letters)
 				turned = up.turned or x.Rotation % 360 ~= 0,
 				shown = up.shown and x.Visible,
 				see = up.see,
+				-- Whether something above it scrolls across, and down.
+				across = up.across == true, down = up.down == true,
 			}
 			at[x] = here
 			table.insert(up.kids, here)
@@ -533,6 +535,7 @@ return function(S, letters)
 				local sy = math.clamp(to.Y, 0, math.max(0, ch - see_h))
 				if x.ScrollingEnabled then
 					local c = here.clip
+					here.across, here.down = here.across or over, here.down or down
 					here.clip = {
 						if over then -math.huge else c[1], if down then -math.huge else c[2],
 						if over then math.huge else c[3], if down then math.huge else c[4],

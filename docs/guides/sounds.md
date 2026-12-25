@@ -285,7 +285,7 @@ client fn struck(wolf: int) {
 - **From its first moment.** Roblox leaves out the first 24 milliseconds of a sound, and up to 50 of one in five: the blow of a shot, or most of a click. So `rivet.sound` lets up to 45 milliseconds before the take go first. Leave a tenth of a second of silence before each take in its file, the first one too.
 - **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. Recorded on real Roblox, a computed listener with a person's limits pointed within 15 degrees at 35 of 40 shots and 15 of 20 people walking; with Roblox's own sound, at 8 and 1.
 - **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none. Sound bends round an edge, so whoever steps behind a corner gets duller little by little. For that, give their sounds the same `by`.
-- **Rooms.** A closed room rings, by its size, and through a door the ring changes little by little. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
+- **Rooms.** A closed room rings, by its size, and through a door the ring changes little by little. What one can walk through is neither its wall nor its roof. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
 - **What matters plays.** At most 24 sounds from a place play at once, and 8 in the player's own head. A new one takes the place of the one that says least, which fades in a quarter of a second: an echo that stops at once is heard to stop. `says` counts first, and then how loud it is.
 
 `sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
@@ -296,6 +296,6 @@ client fn struck(wolf: int) {
 
 `heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, what it `says`, whether it `played` or was left out, whether it was `hushed`, and whether the game `stopped` it.
 
-On the stand-in server, a sound from a place casts a ray for what stands between. A ray can't say where a loose part is, so while one is in the world, such as a falling tile or a welded head, that player's side stops at the first such sound and the test says `part`. Ask what was heard before the part comes loose, or ask a player in a world where nothing is loose.
+On the stand-in server, a sound from a place casts a ray for what stands between, as on Roblox. The ray can't say where a loose part (`Anchored: false`) that collides is, so while one is in the world, that player's side stops at the first such sound and the test says `part`. Give what is carried, falls away or is welded on `CanCollide: false`, and the sound passes it. Or ask what was heard before the part comes loose.
 
 `heard_now()` gives those that go on at this moment, as `keep` began them or a motor plays them: the recording, how `loud` it reaches the ears, 0 for silent, and at which `speed`.

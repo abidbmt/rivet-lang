@@ -41,6 +41,7 @@ pub struct Gaze {
     -- What the player set for their own hand, as shares of the game's numbers: `look` of `rivet.settings` fills these in.
     by_mouse: number = 1
     by_stick: number = 1
+    by_finger: number = 1
     by_sight: number = 1
     turned_over: bool = false
 
@@ -79,7 +80,8 @@ pub struct Gaze {
     fn finger_moved(self, to: Vector2) {
         let by = to - self.touched
         self.touched = to
-        self.turn(by.X * self.finger, by.Y * self.finger)
+        let turns = self.finger * self.by_finger
+        self.turn(by.X * turns, by.Y * turns)
     }
 
     fn frame(self) -> CFrame {

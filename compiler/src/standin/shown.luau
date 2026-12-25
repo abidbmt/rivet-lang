@@ -247,9 +247,9 @@ return function(S, heard)
 			local clip = {
 				math.max(node.clip[1], safe[1]), math.max(node.clip[2], safe[2]), math.min(node.clip[3], safe[3]), math.min(node.clip[4], safe[4]),
 			}
-			-- What scrolls has no end to be past.
+			-- What scrolls has no end to be past, nor has what it holds: only a box of its own can cut that.
 			for i = 1, 4 do
-				if math.abs(node.clip[i]) == math.huge then
+				if if i % 2 == 1 then node.across else node.down then
 					clip[i] = node.clip[i]
 				end
 			end

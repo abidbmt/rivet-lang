@@ -1,0 +1,94 @@
+-- Keys that were off for a while, as behind a window or while a game loads, and are on again. Roblox hears a key only when
+-- it goes down, so W held all that time would do nothing until it is let go and pressed again, by design
+-- (devforum.roblox.com/t/4019333, 2025-11-05).
+--
+--     use rivet.steer.{turn_on}
+--
+--     client input struct Keys {
+--         @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+--         drive: Vector2
+--     }
+--
+--     client {
+--         Keys.Enabled = false
+--         await task.wait(3)
+--         turn_on(Keys)
+--     }
+--
+-- Change first: None. Only what steers, a `Vector2` or a `number`, counts as held: a shot or a jump that nobody pressed
+-- just now would be a surprise.
+
+client fn down(key: Enum.KeyCode) -> number {
+    if key != .None and UserInputService.IsKeyDown(key) { 1 } else { 0 }
+}
+
+-- Where the keys that are down now steer, a `number` up and down.
+client fn push_of(action: InputAction) -> Vector2 {
+    var push = Vector2.zero
+
+    if UserInputService.GetFocusedTextBox() != nil {
+        return push
+    }
+
+    for one in action.GetChildren() {
+        if let keys = one as? InputBinding {
+            let its = Vector2(down(keys.Right) - down(keys.Left), down(keys.Up) - down(keys.Down))
+
+            if its != Vector2.zero {
+                push = if its.Magnitude > 1 { its.Unit } else { its }
+            }
+        }
+    }
+
+    push
+}
+
+client fn says(action: InputAction, push: Vector2) -> bool {
+    if action.Type == .Direction1D { action.GetState() == push.Y } else { action.GetState() == push }
+}
+
+client fn say(action: InputAction, by: InputBinding, push: Vector2) {
+    if action.Type == .Direction1D {
+        by.Fire(push.Y)
+    } else {
+        by.Fire(push)
+    }
+}
+
+-- Roblox knows nothing of these keys until they are up, so until then they are asked each frame, and a binding of our own
+-- says what they do.
+client fn follow(keys: InputContext, action: InputAction) {
+    let life = Lifetime()
+    let ours = InputBinding(Name: "Held", Type: .Scriptable, Parent: action) until life
+    say(action, ours, push_of(action))
+
+    on RunService.PreRender until life {
+        let push = push_of(action)
+
+        if keys.Enabled and not says(action, push) {
+            say(action, ours, push)
+
+            -- It said the same before, and a key that Roblox does hear came between.
+            if not says(action, push) {
+                say(action, ours, Vector2.zero)
+                say(action, ours, push)
+            }
+        }
+
+        if push == Vector2.zero or not keys.Enabled {
+            life.end()
+        }
+    }
+}
+
+pub client fn turn_on(keys: InputContext) {
+    keys.Enabled = true
+
+    for one in keys.GetChildren() {
+        if let action = one as? InputAction {
+            if (action.Type == .Direction1D or action.Type == .Direction2D) and push_of(action) != Vector2.zero {
+                follow(keys, action)
+            }
+        }
+    }
+}

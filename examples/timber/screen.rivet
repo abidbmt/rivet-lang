@@ -1,9 +1,11 @@
-use rules.{hits_for}
+use rules.{REACH, hits_for}
 use look.{PANEL, LIGHT, DIM, GOLD}
-use forest.{Tree}
-use round.{Net, Row, round, board, note}
+use forest.{Tree, Log, nearest_tree, nearest_log}
+use round.{Net, Row, Lesson, round, board}
 use assets.{Forest}
-use rivet.keycap.{keycap}
+use rivet.goals.{Ask, teach}
+use rivet.note.{note}
+use rivet.window.{fit}
 use rivet.time.{clock_to}
 
 client fn mine() -> Row? {
@@ -18,35 +20,33 @@ client fn headline() -> string {
     }
 }
 
--- A phone shows Rivet's touch buttons, so it needs no hints.
-client fn by_touch() -> bool {
-    UserInputService.PreferredInput == .Touch
+client fn at_me() -> Vector3 {
+    Players.LocalPlayer?.Character?.HumanoidRootPart.Position ?? Vector3(0, -1000, 0)
 }
 
--- The key or button of the device in hand, and what it does.
-client fn hint(action: InputAction, text: string) -> Frame {
-    Frame(Size: UDim2(1, 0, 0, 30), BackgroundTransparency: 1) {
-        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 8), VerticalAlignment: .Center)
-        keycap(action, high: 26)
+-- A log on your own shoulder.
+client fn carrying() -> bool {
+    let root = Players.LocalPlayer?.Character?.HumanoidRootPart ?? return false
 
-        TextLabel(
-            Text: text,
-            Size: UDim2(0, 0, 1, 0),
-            BackgroundTransparency: 1,
-            TextColor3: LIGHT,
-            TextStrokeTransparency: 0.5,
-            TextScaled: true,
-            TextXAlignment: .Left,
-        ) {
-            UIFlexItem(FlexMode: .Fill)
+    for log in Log {
+        if (log.FindFirstChildOfClass("WeldConstraint") as? WeldConstraint)?.Part0 == root {
+            return true
         }
     }
+
+    false
 }
 
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
     Forest.of(SoundService).birds.Play()
+
+    teach(Lesson.cases, |lesson| match lesson {
+        Chop => Ask(text: "Chop a tree", key: Net.chop, needed: || nearest_tree(at_me(), REACH) != nil and not carrying(), wait: 1)
+        Lift => Ask(text: "Lift the log", key: Net.lift, needed: || nearest_log(at_me(), REACH) != nil and not carrying(), wait: 1)
+        Walk => Ask(text: "Walk to the mill", needed: || carrying(), done: || (mine()?.logs ?? 0) > 0, wait: 1)
+    })
 
     on Tree.added |tree| {
         BillboardGui(
@@ -67,6 +67,8 @@ client {
     }
 
     ScreenGui(Name: "Timber", ResetOnSpawn: false, Parent: gui) {
+        fit()
+
         Frame(
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 10),
@@ -94,18 +96,6 @@ client {
                 TextColor3: GOLD,
                 TextScaled: true,
             )
-        }
-
-        Frame(
-            Visible: not by_touch(),
-            AnchorPoint: Vector2(0, 1),
-            Position: UDim2(0, 16, 1, -16),
-            Size: UDim2(0, 220, 0, 66),
-            BackgroundTransparency: 1,
-        ) {
-            UIListLayout(Padding: UDim(0, 6))
-            hint(Net.chop, "Chop")
-            hint(Net.lift, "Lift or put down a log")
         }
 
         Frame(
