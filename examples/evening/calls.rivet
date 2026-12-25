@@ -84,6 +84,10 @@ pub fn talk(evening: Evening, squad: Squad, men: [Trooper], foes: [Known]) {
         return
     }
 
+    if squad.quiet {
+        return
+    }
+
     -- One whom only one of them sees so far. Whoever fights beside them learns where to look.
     for foe in foes {
         let man = men.find(|man| man.player == nil and man.foe == foe.id and man.foe_seen) ?? continue

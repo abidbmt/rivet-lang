@@ -1,6 +1,6 @@
 use north.{add_band, go, owner}
 use numbers.{METRE, numbers}
-use people.{Band, Evening, Order, Trooper}
+use people.{Band, Evening, Order}
 use care.{get_off, sit}
 use officer.{way_to}
 use truck.{the_road}
@@ -54,10 +54,6 @@ pub struct Tale {
     few: number? = nil
 }
 
-fn first_name(man: Trooper) -> string {
-    string.split(man.name, " ")[1]
-}
-
 fn begin(evening: Evening, tale: Tale, part: Part) {
     now.part = part
     tale.since = evening.clock
@@ -92,7 +88,7 @@ fn tells(evening: Evening, tale: Tale, gone: number, lines: [(number, string)]) 
 -- Who comes along: one player is called by name.
 fn you(evening: Evening) -> string {
     let players = evening.of_squad(SQUAD).filter(|man| man.player != nil)
-    if players.len() == 1 { first_name(players[1]) } else { "All of you" }
+    if players.len() == 1 { players[1].first_name() } else { "All of you" }
 }
 
 -- Gives how it ended, once it has.
