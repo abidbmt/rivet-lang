@@ -12,6 +12,7 @@ What the bots do, each with its test in battle.rivet:
 - **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time, doesn't stop at a sound, and fires from near.
 - **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
+- **They go round a wall rather than over it:** a climb counts as much as 16 metres of way, and nobody goes back to the place they just left.
 - **A near miss, or a mate who falls beside them, puts them down** behind what is there, or on the knee.
 - **Who is hit is out of the fight** for four and a half seconds, gets behind something, and never runs again in that life.
 

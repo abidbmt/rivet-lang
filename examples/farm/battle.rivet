@@ -41,6 +41,7 @@ test("they go for the farm together, and whoever goes with them sees the other s
     var alone = 0
     var both = 0
     var stands = 0
+    var climbs = 0
 
     for second in 1..75 {
         await task.wait(1)
@@ -51,6 +52,7 @@ test("they go for the farm together, and whoever goes with them sees the other s
         }
 
         let up = arena.at.all.filter(|man| not fallen(man.near))
+        climbs += up.count(|man| man.near.body.climb != nil)
         let ours = up.filter(|man| man.near.side == .South)
         let theirs = up.filter(|man| man.near.side == .North)
         both += if ours.any(|man| outside(man.near.body.at) == 0) and theirs.any(|man| outside(man.near.body.at) == 0) { 1 } else { 0 }
@@ -73,8 +75,11 @@ test("they go for the farm together, and whoever goes with them sees the other s
     }
 
     let share = |some: int, of: int| math.round(some / math.max(of, 1) * 100)
-    print("an enemy in sight {share(seen, looks)}% of the time, {share(alone, moves)}% of the moves alone, both in the farm for {both} s of 75, {stands} s still in the open field")
+    print("an enemy in sight {share(seen, looks)}% of the time, {share(alone, moves)}% of the moves alone, both in the farm for {both} s of 75, {stands} s still in the open field, {climbs} climbs")
     expect(share(seen, looks) > 55 and share(alone, moves) < 35 and both > 45)
+
+    -- They go round a wall rather than over it. Before, each of the sixteen climbed three times a minute.
+    expect(climbs < 20)
 }
 
 test("four fight four") {

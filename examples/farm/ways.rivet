@@ -219,7 +219,7 @@ pub fn ways_of(field: Field) -> Ways {
 
         for (j, b) in spots.enumerate() {
             if j != i and (b.at - climb.to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
-                a.next.push(Way(to: j, far: 6 * METRE, climb: true))
+                a.next.push(Way(to: j, far: 16 * METRE, climb: true))
             }
         }
     }

@@ -76,6 +76,7 @@ pub struct Bot {
     -- The spots: the last one passed, the one they go to, and the one before it on the way.
     from: int = 1
     goal: int = 1
+    before: int = 0
     known: [int: Known] = [:]
     target: int = 0
 
@@ -392,6 +393,10 @@ fn choose(bot: Bot, tick: int) {
 ------------------------------------------------------------------------
 
 fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
+    if goal != bot.goal {
+        bot.before = bot.goal
+    }
+
     bot.plan = plan
     bot.goal = goal
     bot.why = why
@@ -400,6 +405,13 @@ fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
 
 fn taken(bot: Bot, spot: int) -> bool {
     bots.any(|other| other.goal == spot and mates(bot, other))
+}
+
+let KNEE = Vector3(0, 0.6 * METRE, 0)
+
+-- Nobody runs to and fro between two places.
+fn just_left(bot: Bot, spot: int) -> number {
+    if spot == bot.before { 12 } else { 0 }
 }
 
 -- The best spot with something between it and an enemy: `side` asks for one from which the enemy is seen from
@@ -430,14 +442,23 @@ fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number,
 
         -- Not too far to walk, not too far to shoot, in the farm rather than before it, and from there he can be shot at.
         -- Whoever goes while others fire may go far for it.
-        var worth = walk * (if side == nil { 0.7 } else { 0.2 }) + math.abs(far - likes) * 0.5 + outside(spot.at) + luck.NextNumber(0, 6)
+        var worth = walk * (if side == nil { 0.7 } else { 0.2 }) + math.abs(far - likes) * 0.5 + outside(spot.at) + just_left(bot, i) + luck.NextNumber(0, 6)
 
         if let there = side {
             let angle = off.Unit.Dot((enemy - there).Unit)
             worth += math.max(angle, -0.2) * 30
         }
 
-        if worth < cost and not taken(bot, i) and field.struck(spot.at + Vector3(0, 1.6 * METRE, 0), enemy + Vector3(0, 1.3 * METRE, 0)) == nil {
+        if worth >= cost or taken(bot, i) or field.struck(spot.at + Vector3(0, 1.6 * METRE, 0), enemy + Vector3(0, 1.3 * METRE, 0)) != nil {
+            continue
+        }
+
+        -- Behind a wall it is a long way round, though it is near.
+        if field.struck(me + KNEE, spot.at + KNEE) != nil {
+            worth += 8
+        }
+
+        if worth < cost {
             best = i
             cost = worth
         }
@@ -516,7 +537,7 @@ fn next_place(bot: Bot, ways: Ways) -> int {
 
         -- Who has the farm stays in it and looks out; who hasn't goes on.
         let goes = if holds(bot.man.near.side) { -outside(spot.at) * 3 } else { onward * 0.35 }
-        var worth = inward * 0.6 - goes - looks * 30 + luck.NextNumber(0, 10)
+        var worth = inward * 0.6 - goes - looks * 30 + just_left(bot, i) + luck.NextNumber(0, 10)
 
         if let middle = middle {
             worth += math.abs((spot.at - middle).Magnitude / METRE - 5) * 0.8
