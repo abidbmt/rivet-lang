@@ -1,6 +1,6 @@
 use arena.{screen}
 use evening.{Mine, choose, draw_mark, heard_it, order, rub, tell_officer}
-use evening_clock.{began, o_clock}
+use evening_clock.{o_clock, seconds}
 use field.{LONG, WIDE}
 use keys.{Keys, chart, reading}
 use numbers.{METRE}
@@ -396,7 +396,7 @@ client fn whose(size: int) -> TextLabel {
     let paper = Mine.mine.paper
 
     TextLabel(
-        Text: "{paper.name}, {paper.role.word()}, {squad_name(paper.squad)}. It is {o_clock(Moment.now() - began)}. By what you see, you stand at {here}.",
+        Text: "{paper.name}, {paper.role.word()}, {squad_name(paper.squad)}. It is {o_clock(seconds())}. By what you see, you stand at {here}.",
         Size: UDim2(1, 0, 0, 0),
         AutomaticSize: .Y,
         BackgroundTransparency: 1,
