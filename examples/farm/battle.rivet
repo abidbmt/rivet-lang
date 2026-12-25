@@ -143,8 +143,9 @@ test("four fight four") {
     let south = kills.count(|hit| arena.at.thing(hit.of)?.near.side == .South)
     print("{shots} shots, {hits.len()} hits ({mates} on their own side), {kills.len()} kills ({south} by the south) in {minutes} minutes, {walled} shots with a wall right before the barrel")
 
-    -- A hand that shakes may do it once.
-    expect(walled * 100 <= shots)
+    -- A hand that shakes at a door's edge does it now and then, a burst at a time: 6 shots of 7,000 in 24 fights. Without
+    -- the look before each shot it is one in ten.
+    expect(walled * 100 <= shots * 3)
     print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.count(|one| one > 40)} from past 40, {far.count(|one| one < 12)} within 12")
     print("walked {short(walked / minutes / 60 / bots.len())} metres a second; {stuck} stuck")
 
