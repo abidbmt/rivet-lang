@@ -1,6 +1,7 @@
 use rivet.loading.{loading}
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
+use rivet.thumb.{Thumb}
 use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{arena, screen}
@@ -16,6 +17,12 @@ use soldier.{Hands, Near, facing, fallen}
 
 -- Where the player looks.
 pub client let gaze = Gaze()
+client let thumb = Thumb()
+
+-- One thumb looks and presses the buttons, so by touch one press of "Aim" or "Run" holds it: the next lets go, and so
+-- does standing still for a run.
+client var aims = false
+client var runs = false
 
 client var crouched = false
 client var lies = false
@@ -63,6 +70,13 @@ client fn ask() {
     }
 
     hands.legs.there = hands.legs.there or not loading
+    hands.legs.walk = thumb.walk(hands.legs.walk)
+
+    if UserInputService.PreferredInput == .Touch {
+        runs = runs and hands.legs.walk.Y > 0.5
+        hands.legs.aim = aims
+        hands.legs.run = runs
+    }
 
     if away {
         hands.legs.walk = Vector2.zero
@@ -114,6 +128,7 @@ pub client fn draw(dt: number) {
         gaze.pitch = 0
         crouched = false
         lies = false
+        aims = false
     }
 
     let down = fallen(man.near)
@@ -163,6 +178,7 @@ pub client fn draw(dt: number) {
 client {
     screen.follow(Keys)
     gaze.run(Keys)
+    thumb.run(Keys)
     screen.read = |_| ask()
 
     screen.moved = |man, was| {
@@ -185,6 +201,14 @@ client {
         if not away {
             lies = not lies
         }
+    }
+
+    on Keys.aim.Pressed {
+        aims = not aims
+    }
+
+    on Keys.run.Pressed {
+        runs = not runs
     }
 
     on Keys.closely.Pressed {
