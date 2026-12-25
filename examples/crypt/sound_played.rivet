@@ -93,7 +93,15 @@ client remote fn ask_heard() {
         let voice = voice_of((screen.at.thing(it.by) ?? return "other").near)
 
         if it.recording == voice.light.at_me or it.recording == voice.heavy.at_me {
-            if not it.played { "left out" } else if it.stopped { "broken off" } else { "warning" }
+            if not it.played {
+                "left out"
+            } else if it.loud > 5 {
+                "far too loud"
+            } else if it.stopped {
+                "broken off"
+            } else {
+                "warning"
+            }
         } else {
             "other"
         }
@@ -151,7 +159,7 @@ test("every blow that reaches the player was heard to come, a light one as light
 
     ask_heard(ana)
     await task.wait(0.5)
-    expect(told.contains("warning") and not told.contains("left out"))
+    expect(told.contains("warning") and not told.contains("left out") and not told.contains("far too loud"))
     expect(told.contains("struck") and told.contains("hurt"))
 }
 
