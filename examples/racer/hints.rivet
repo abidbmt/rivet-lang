@@ -8,7 +8,7 @@ use numbers.{GRAVITY, TURN_IN}
 -- done it.
 
 -- A bend that turns less, a stud, is none.
-let SHARP = 0.001
+let SHARP = 0.0006
 
 -- How much of what a slide can hold somebody new gets out of it.
 pub let GETS = 0.85
@@ -20,7 +20,7 @@ let OVER = 0.2
 let LEAD = 0.5
 
 -- Seconds before that when the screen says that one comes.
-let READY = 1
+let READY = 1.25
 
 -- How much of what a slide holds one may be up to, or the screen says to let go of the gas as well, and to brake.
 let LIFTS = 0.95
@@ -79,10 +79,6 @@ let STAYS = 0.4
 -- Seconds before the end of a bend when the keys come up.
 let OUT = 0.65
 
--- How far round a car has turned, in radians, or how far it is on the inner side, that has to let go of the key.
-let ROUND = 0.8
-let INSIDE = 0.6
-
 -- A car that slides more than this doesn't brake.
 let STRAIGHT = 0.25
 
@@ -108,7 +104,6 @@ struct Bends {
         -- Of a bend that is over for the hands the end is still ahead.
         let skips = if self.way != 0 { OUT } else { math.max(self.over, 0) }
         let way = if goes_on { self.way } else { too_fast(track, car.s + fast * skips, fast, math.max(LEAD - skips, 0.05)) }
-        let (_, _, u) = track.above(car.at, car.s)
 
         -- A bend that is over has been held, unless the car fell in it.
         if self.way != 0 and way != self.way {
@@ -124,15 +119,11 @@ struct Bends {
             return "now let go of {if string.find(self.now, "both") != nil { "both keys" } else { "it" }}   the car straightens"
         }
 
-        if hands.slide > 0.5 and (math.abs(car.slide) > ROUND or (way != 0 and u * way > track.edge(car.s, way) * INSIDE)) {
-            return "let go of {slide}   the car straightens"
-        }
-
         if way != 0 {
             let key = if way > 0 { right } else { left }
 
             -- One key alone runs wide there, and once the car does it is too late for the other.
-            let both = eases and (string.find(self.now, "hold both") != nil or string.find(self.now, "let go of {slide}") != nil or asks_more(track, car.s, fast, LEAD + READY))
+            let both = eases and (string.find(self.now, "hold both") != nil or asks_more(track, car.s, fast, LEAD + 1))
             return if both { "now {slide} and {key}   hold both round the bend" } else { "now {key}   hold it round the bend" }
         }
 
@@ -154,7 +145,13 @@ struct Bends {
         let much = hands.jet or fast > limit(track, car.s + fast * LEAD, LIFTS * GETS * SLIDE_PAYS)
 
         -- It says so until the bend, also when the car has become slow enough.
-        if much or self.now == "{to}   let go of the gas" { "{to}   let go of the gas" } else { to }
+        if much or self.now == "{to}   let go of the gas" {
+            "{to}   let go of the gas"
+        } else if eases and asks_more(track, car.s + fast * READY, fast, LEAD) {
+            "{to}   {slide} and {if next > 0 { right } else { left }}"
+        } else {
+            to
+        }
     }
 
     fn next(self, car: Car, hands: Hands, track: Track, brake: string, slide: string, left: string, right: string, eases: bool, dt: number) -> string {
@@ -192,6 +189,11 @@ pub struct Hints {
     now: string = ""
     said: [string: int] = [:]
     left: number = 0
+
+    -- Whether it speaks of a bend now.
+    fn of_bend(self) -> bool {
+        self.bends.now != ""
+    }
 
     -- What to say, a step of `dt` seconds on. `eases`: whether a key turns the wheel less far the faster the car goes.
     fn next(self, car: Car, hands: Hands, track: Track, brake: string, slide: string, jet: string, left: string, right: string, eases: bool, dt: number) -> string {

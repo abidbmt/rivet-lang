@@ -95,6 +95,7 @@ let KEYBOARD = [
     "V   from behind, or from the car",
     "M   how you steer: keys, less far at speed or not, or the mouse",
     "F   the forces as arrows",
+    "N   the hints on the screen, or none",
     "H   hide this, or show it again",
 ]
 
@@ -110,6 +111,7 @@ let PAD = [
     "D-pad up   how many computer drivers",
     "D-pad down   the computer drives your car",
     "D-pad left   the forces as arrows",
+    "View, or Share   the hints on the screen, or none",
     "D-pad right   hide this, or show it again",
 ]
 

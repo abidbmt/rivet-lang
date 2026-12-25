@@ -8,7 +8,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 
 **The keys:** W and S drive and brake, A and D turn the nose in, SPACE with them turns it in further, SHIFT is the jet. On a controller the left stick steers and R2 and L2 drive and brake, as far as they are pressed. H shows them all.
 
-**The screen** leads somebody new round the bends: which keys, when to let go of them again, and when to brake. It stops once they have gone round fourteen, and starts again when they fall. A test drives a whole lap by it, up to a quarter of a second late.
+**The screen** leads somebody new round the bends: which keys, when to let go of them again, and when to brake. It stops once they have gone round fourteen, and starts again when they fall. N hides it. A test drives a whole lap by it, up to a quarter of a second late.
 
 **A key** is on or off, and a wheel isn't. So a key turns the wheel less far round the faster the car goes: all the way up to 220 studs a second, 38% at 400. All the way round at any speed took the car off the inner side of a fast bend within a second. It knows nothing of the road. SPACE turns it all the way at any speed: in a fast bend both are held from its start, and the screen says so. M goes on to keys that always do, and to the mouse as the wheel.
 
