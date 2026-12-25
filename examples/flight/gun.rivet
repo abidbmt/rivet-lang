@@ -216,9 +216,49 @@ pub fn hurts(gun: Gun, inside: Inside, met: number, part: Part) -> bool {
         return false
     }
 
+    goes_down(gun)
+    true
+}
+
+pub fn goes_down(gun: Gun) {
     gun.falls = 270
     gun.lost += 1
-    true
+}
+
+-- Two whose middles come nearer than this, in metres, break each other: 15 m long, and 9.4 from tip to tip.
+let TOUCH = 7.0
+
+-- Whether two flew into each other in this step, both as they stand at its end. Who starts in the same place as another
+-- only flies away from it.
+pub fn rams(one: Body, other: Body) -> bool {
+    let by = (other.speed - one.speed) / 60
+    let after = (other.at - one.at) * STUD
+    let before = after - by
+    let closing = -before.Dot(by)
+
+    if closing <= 0 or before.Magnitude < TOUCH - 0.5 {
+        return false
+    }
+
+    (before + by * math.min(closing / by.Dot(by), 1)).Magnitude < TOUCH
+}
+
+test("two that cross within seven metres break each other, and two side by side don't") {
+    let one = Body(at: Vector3.zero, speed: Vector3(0, 0, -300))
+
+    -- Head on, ten metres in a step: past each other between two steps.
+    let head_on = |aside: number| rams(one, Body(at: Vector3(aside, 0, 2) / STUD, speed: Vector3(0, 0, 300)))
+    expect(head_on(0))
+    expect(head_on(6))
+    expect(not head_on(9))
+
+    -- In formation, ten metres apart; and slowly together.
+    expect(not rams(one, Body(at: Vector3(10, 0, 0) / STUD, speed: one.speed)))
+    expect(rams(one, Body(at: Vector3(6.95, 0, 0) / STUD, speed: one.speed - Vector3(5, 0, 0))))
+
+    -- From the same start.
+    expect(not rams(one, Body(at: Vector3.zero, speed: one.speed)))
+    expect(not rams(one, Body(at: Vector3(6.8, 0, 0) / STUD, speed: one.speed + Vector3(20, 0, 0))))
 }
 
 -- The sight: a round that leaves now passes `other` where it will be then. Gives where the nose has to point for

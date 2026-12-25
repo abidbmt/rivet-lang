@@ -9,7 +9,7 @@ use aimed.{Aim, aim_at, last_aims}
 use arena.{arena, screen}
 use bodies.{cry_out, forget_steps, hear_step}
 use rivet.person.{Stance, stood}
-use rivet.others.{draw_man, draw_only}
+use rivet.others.{draw_man, draw_only, hide_man, start_over}
 use field.{field}
 use keys.{Keys}
 use numbers.{METRE, numbers}
@@ -226,7 +226,12 @@ struct Showing {
     place: int
     count: int
     asked: number = os.clock()
+
+    -- It is being worked out; what the one who fell saw can be shown; what the other one saw, too; and it runs.
+    opens: bool = false
     ready: bool = false
+    theirs_ready: bool = false
+    runs: bool = false
     eyes: Eyes = .Mine
 
     -- When each of them began that life, and the shot, in steps.
@@ -309,7 +314,7 @@ client fn close() {
     why = ""
     line_parts(0)
     ghost_parts(0)
-    draw_only(numbers.man, |_| false)
+    start_over()
     mark("shooter", nil)
     mark("victim", nil)
 }
@@ -337,12 +342,26 @@ client fn struck_of(body: Stance, part: string) -> Vector3 {
     limb?.at.Position ?? chest_of(body)
 }
 
+-- So many moments are looked at in one frame, at most. The picture goes on meanwhile.
+let LOOKS = 12
+client var looked = 0.0
+
+client fn take_turns(cost: number = 1) {
+    looked += cost
+
+    if looked >= LOOKS {
+        looked = 0
+        await task.wait()
+    }
+}
+
 -- The step in which somebody's life began that they lived in this one, or since which nobody put them elsewhere.
 client fn life_from(id: int, till: int) -> int {
     var from = till
     var feet = (body_in(id, scene.had(till)) ?? return from).feet
 
     while from > scene.from {
+        await take_turns(0.25)
         let body = body_in(id, scene.had(from - 1)) ?? break
 
         if body.near.posture is .Lies or (body.feet - feet).Magnitude > METRE {
@@ -417,6 +436,7 @@ client fn looks(me: int, other: int, from: int, till: int) -> [Look] {
     var tick = till
 
     while tick >= from {
+        await take_turns()
         all.push(look_at(me, other, tick) ?? break)
         tick -= 4
     }
@@ -449,7 +469,7 @@ client fn side_in(id: int, tick: int) -> Side? {
 -- Whether the one who shot saw them all the time since the hit before.
 client fn stayed(now: Showing) -> bool {
     let death = now.death
-    not looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired).any(|look| not seen(look.sight))
+    not (await looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired)).any(|look| not seen(look.sight))
 }
 
 -- Who stood behind something, and who didn't.
@@ -477,7 +497,7 @@ client fn why_mine(now: Showing) -> [string] {
     let friend = side_in(death.shooter, death.tick - 1) == side_in(death.victim, death.tick - 1)
     let lines = [if friend { "Your own side hit you in the {death.part}, from {far} metres." } else { "Hit in the {death.part} from {far} metres." }]
     var in_sight = false
-    let all = looks(death.victim, death.shooter, now.mine_from, death.tick - 1)
+    let all = await looks(death.victim, death.shooter, now.mine_from, death.tick - 1)
 
     if all.len() > 0 {
         let last = all[1]
@@ -513,7 +533,7 @@ client fn why_mine(now: Showing) -> [string] {
         if ago < RATE / 2 {
             lines.push("{whose} just before it: two hits, and no time to do anything.")
         } else {
-            lines.push("{whose} {seconds(ago)} before{if ago > BEFORE * RATE { ", so one more was enough" } else if stayed(now) { ", and you stayed in their sight" } else { "" }}.")
+            lines.push("{whose} {seconds(ago)} before{if ago > BEFORE * RATE { ", so one more was enough" } else if await stayed(now) { ", and you stayed in their sight" } else { "" }}.")
         }
     }
 
@@ -548,7 +568,7 @@ client let AT_THEM = math.cos(math.rad(6))
 client fn why_theirs(now: Showing) -> [string] {
     let death = now.death
     let lines: [string] = []
-    let all = looks(death.shooter, death.victim, now.theirs_from, now.fired)
+    let all = await looks(death.shooter, death.victim, now.theirs_from, now.fired)
     let hid = all.find(|look| not look.inside or not seen(look.sight))
     let first = if hid == nil { all.len() } else { (table.find(all, hid) ?? 1) - 1 }
     now.saw_from = math.min(now.fired - first * 4, now.fired - RATE)
@@ -575,6 +595,7 @@ client fn why_theirs(now: Showing) -> [string] {
     var covered = 0
 
     while covered < RATE {
+        await take_turns()
         let view = scene.eyes(death.victim, death.tick - 1 - covered)
         let gun = body_in(death.shooter, view) ?? break
         let body = body_in(death.victim, view) ?? break
@@ -897,12 +918,14 @@ client fn look_with(now: Showing, eyes: Eyes) {
 
 -- Seconds of it that nobody sees, and in how many frames.
 let WARM = 0.6
-let WARM_FRAMES = 24
+let WARM_FRAMES = 12
 
 -- A body goes on from the frame before: its feet, its fall, a hit that still shakes it, a gun on its way up. So the
 -- first moments run by unseen, in one frame, and then everybody moves as they did.
 client fn get_going(now: Showing) {
-    draw_only(numbers.man, |_| false)
+    start_over()
+    mark("shooter", nil)
+    mark("victim", nil)
     now.quiet = true
 
     for _ in 1..WARM_FRAMES {
@@ -920,32 +943,30 @@ client fn own_seconds(death: Killed) -> [Seen] {
     if all.len() > 1 and math.abs(last.step - death.tick) < RATE { all } else { [] }
 }
 
+-- A little in each frame, so that none is long. The words for the other's eyes are worked out while one's own run.
 client fn open_up(now: Showing) {
     let death = now.death
-    away = true
-    hide_left(20)
-    now.ready = true
     now.way = way_of(now)
 
     if now.place == 0 {
         now.own = own_seconds(death)
     }
 
-    now.mine_from = if let first = now.own.first() { math.ceil(first.step) } else { life_from(death.victim, death.tick - 1) }
+    now.mine_from = if let first = now.own.first() { math.ceil(first.step) } else { await life_from(death.victim, death.tick - 1) }
 
     if let body = body_in(death.victim, scene.had(death.tick - 1)) {
         now.struck = struck_of(body, death.part)
     }
 
-    now.theirs_from = life_from(death.shooter, now.fired)
-    now.why_mine = why_mine(now)
-    now.why_theirs = why_theirs(now)
+    now.theirs_from = await life_from(death.shooter, now.fired)
+    now.why_mine = await why_mine(now)
+    now.ready = now.place == 0
+    now.why_theirs = await why_theirs(now)
 
     -- Before the other one sees them there is only a wall to look at.
     now.theirs_from = math.max(now.theirs_from, now.saw_from - RATE)
-    silent()
-    line_parts(0)
-    look_with(now, now.eyes)
+    now.theirs_ready = true
+    now.ready = true
 }
 
 -- Seconds the rifle takes to go down at the end.
@@ -1173,6 +1194,7 @@ client fn go_on(now: Showing, dt: number) -> Seen? {
 client fn draw_cast(now: Showing, me: int, other: int, view: SceneView, dt: number) -> Stance? {
     let ends = now.held > 0
     let drawing = drawing(view.shown, dt)
+    drawing.shows = not now.quiet
     let ear = workspace.CurrentCamera!.CFrame.Position
     let there: [int: bool] = [:]
     var found: Stance? = nil
@@ -1183,12 +1205,14 @@ client fn draw_cast(now: Showing, me: int, other: int, view: SceneView, dt: numb
     for man in scene.things(view) {
         let hides = now.eyes == .Theirs and now.place == 0 and man.near.side == side and man.id != other and not fallen(man.near)
 
+        there[man.id] = true
+
         if man.id == me or hides {
+            hide_man(man.id)
             continue
         }
 
         draw_man(man, drawing, || stood(man, numbers.man, view.shown, man.near.person()))
-        there[man.id] = true
 
         if not now.quiet {
             hear_step(man.id, man.near.person(), false, ear)
@@ -1205,7 +1229,18 @@ client fn draw_cast(now: Showing, me: int, other: int, view: SceneView, dt: numb
         }
     }
 
-    draw_only(numbers.man, |id| there[id] ?? false)
+    if not now.quiet {
+        -- Whoever wasn't there then waits unseen: the fight goes on with them afterwards.
+        for man in screen.things() {
+            if not (there[man.id] ?? false) {
+                hide_man(man.id)
+                there[man.id] = true
+            }
+        }
+
+        draw_only(numbers.man, |id| there[id] ?? false)
+    }
+
     found
 }
 
@@ -1270,7 +1305,7 @@ client fn draw_scene(now: Showing, dt: number) {
 pub client fn moment_again() -> (int, number)? {
     let now = showing ?? return nil
 
-    if not now.ready {
+    if not now.runs {
         return nil
     }
 
@@ -1319,7 +1354,9 @@ pub client fn draw_again(dt: number) -> bool {
     }
 
     if not now.ready {
-        if scene.number != now.scene or not scene.ready(scene.till) {
+        scene.read()
+
+        if scene.number != now.scene or not scene.ready(scene.till) or not scene.is_read() {
             if os.clock() - now.asked > 6 {
                 close()
             }
@@ -1327,12 +1364,31 @@ pub client fn draw_again(dt: number) -> bool {
             return false
         }
 
-        open_up(now)
+        if not now.opens {
+            now.opens = true
+
+            spawn {
+                await open_up(now)
+            }
+        }
+
+        return false
+    }
+
+    if not now.runs {
+        now.runs = true
+        away = true
+        hide_left(20)
+        silent()
+        line_parts(0)
+        look_with(now, now.eyes)
     }
 
     if now.held > STANDS {
         if now.eyes == .Mine {
-            look_with(now, .Theirs)
+            if now.theirs_ready {
+                look_with(now, .Theirs)
+            }
         } else if now.place == 0 {
             close()
             return false
@@ -1358,7 +1414,7 @@ client fn again_key() -> string {
 client fn back_to_it() {
     let now = showing ?? return
 
-    if now.place == 0 and now.ready {
+    if now.place == 0 and now.runs {
         close()
     }
 }

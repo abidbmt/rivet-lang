@@ -62,6 +62,9 @@ pub struct Window {
     keys: InputContext? = nil
     open: bool = false
 
+    -- While it is true B and Backspace don't close it: the window waits for a key of its own.
+    holds: bool = false
+
     -- Its ScreenGui, and where in it the gamepad was last.
     screen: ScreenGui? = nil
     at: Vector2 = Vector2.zero
@@ -228,7 +231,7 @@ client {
     }
 
     on RivetWindowKeys.back.Pressed {
-        if UserInputService.GetFocusedTextBox() == nil {
+        if UserInputService.GetFocusedTextBox() == nil and top?.holds != true {
             top?.hide()
         }
     }

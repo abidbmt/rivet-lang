@@ -262,6 +262,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/keycap.rivet",
         include_str!("../../framework/keycap.rivet"),
     ),
+    // It draws keys with `keycap`, in a `window`, and `gaze` and `seen` stand above.
+    (
+        "rivet/settings.rivet",
+        include_str!("../../framework/settings.rivet"),
+    ),
     (
         "rivet/goals.rivet",
         include_str!("../../framework/goals.rivet"),

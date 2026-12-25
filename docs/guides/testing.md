@@ -626,9 +626,15 @@ An hour in one go shows what only an evening of play does. `--minutes 60` makes 
 
 ```text
 $ rivet test --random --minutes 60 --players 6 --ping 200 --loss 5 my-game
+                        the server                      | a player's side
+minute players step ms     MB Instances  waiting on blocks | Instances waiting calls
+     1       6    0.01    1.8       103        1         1 |       120       0     0
+     2       6    0.00    2.0       163        1         1 |       180       0     0
+   ...
+    45       6    0.02   12.1      2743        1         1 |      2760       0     0
 
 fault 1: something grows without end
-  Instances on the server: 1258.5 after 15 minutes, 2458.5 at the end, 1801 more of Part "Mark"
+  Instances on the server: 1273 in minutes 16 to 25, 2471 in minutes 36 to 45, 1800 more of Part "Mark"
 ```
 
 ## What always holds
