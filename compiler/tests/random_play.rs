@@ -142,6 +142,9 @@ fn an_hour_in_one_go_says_what_never_stops_growing() {
                 .fold(f64::MAX, f64::min)
         };
         let (early, late) = (least(6.0, 16.0), least(36.0, 46.0));
-        assert!(late < early * 1.2, "{game}: {early} MB, then {late} MB\n{said}");
+        assert!(
+            late < early * 1.2,
+            "{game}: {early} MB, then {late} MB\n{said}"
+        );
     }
 }
