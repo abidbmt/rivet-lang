@@ -1,6 +1,6 @@
 use rules.{REGROW, height_of, hits_for}
 use look.{MOSS, BARK, CUT, LEAF, PLANK, IRON}
-use assets.{Wood}
+use sounds.{heard_at}
 
 -- A standing tree: its trunk, with its crown inside it.
 pub tag struct Tree: Part {
@@ -68,9 +68,13 @@ pub fn nearest_log(at: Vector3, reach: number) -> Log? {
     var studs = reach
 
     for log in Log {
+        if not log.Anchored {
+            continue
+        }
+
         let away = (log.Position - at).Magnitude
 
-        if log.Anchored and away <= studs {
+        if away <= studs {
             best = log
             studs = away
         }
@@ -83,7 +87,7 @@ pub fn nearest_log(at: Vector3, reach: number) -> Log? {
 -- a log; a new one grows in its place a while later.
 pub fn strike(tree: Tree) {
     tree.hits += 1
-    Wood.of(tree).thunk.Play()
+    heard_at.all(.Thunk, tree.Position)
 
     if tree.hits < hits_for(tree.size) {
         return
@@ -93,14 +97,14 @@ pub fn strike(tree: Tree) {
     let at = tree.Position - Vector3(0, tree.Size.X / 2, 0)
     let forest = tree.Parent ?? return
     Tree.remove(tree)
-    Wood.of(tree).creak.Play()
+    heard_at.all(.Creak, tree.Position)
     tree.FindFirstChild("Crown")?.Destroy()
 
     after(0.8) until tree {
         tree.CFrame = CFrame(at + Vector3(tree.Size.X / 2 + 1, tree.Size.Y / 2, 0))
         tree.Color = CUT
         tree.Name = "Log"
-        Wood.of(tree).crash.Play()
+        heard_at.all(.Crash, tree.Position)
         Log.add(tree, size: size)
     }
 

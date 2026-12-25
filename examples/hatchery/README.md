@@ -12,7 +12,7 @@ coins, birds and what you bought are kept between visits.
 |---|---|---|---|
 | Hatch your eggs at the incubator, buy at the stall or the hearth | E | X | The Use button |
 
-About 830 lines of Rivet with its tests, in eight files. Every line a player reads is built from
+About 920 lines of Rivet with its tests, in nine files. Every line a player reads is built from
 values: try it with a display name that has `<` or `&` in it. Every line is in English and in
 Spanish: set your Roblox to Spanish and the game is in Spanish, signs and all.
 
@@ -24,7 +24,8 @@ Spanish: set your Roblox to Spanish and the game is in Spanish, signs and all.
 | [look.rivet](look.rivet) | Colours, and each bird's |
 | [flock.rivet](flock.rivet) | What a player keeps, the feed of rare hatches, the board, coins each second |
 | [meadow.rivet](meadow.rivet) | The meadow, eggs, the incubator, the stall and the hearth; six tests with players |
-| [screen.rivet](screen.rivet) | Your coins, basket and flock, prices, the feed, the board and the signs |
+| [screen.rivet](screen.rivet) | Your coins, basket and flock, prices, the feed, the board, the signs, and what a newcomer is told |
+| [sounds.rivet](sounds.rivet) | An egg picked up, a basket hatched, and a rare bird |
 | [main.rivet](main.rivet) | The start |
 
 ```sh

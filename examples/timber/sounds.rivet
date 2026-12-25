@@ -1,0 +1,57 @@
+use assets.{Axe, Load, Wood, Mill, Forest}
+use look.{CUT, MOSS}
+use rivet.sound.{Recording, play}
+use rivet.effect.{Effect, show, puff}
+
+-- Each thing that is heard in the woods.
+pub enum Noise {
+    Swish
+    Thunk
+    Creak
+    Crash
+    Drop
+    Saw
+    Ding
+}
+
+client let SWISH = Recording(file: Axe.swish, loud: 0.6, carries: 17)
+client let THUNK = Recording(file: Wood.thunk, loud: 0.9, near: 8, carries: 45)
+client let CREAK = Recording(file: Wood.creak, loud: 0.8, near: 8, carries: 60, says: .Some)
+client let CRASH = Recording(file: Wood.crash, near: 14, carries: 120, says: .Much)
+client let DROP = Recording(file: Load.drop, loud: 0.8, carries: 23)
+client let SAW = Recording(file: Mill.saw, loud: 0.7, near: 8, carries: 50)
+client let DING = Recording(file: Forest.ding, loud: 0.5, says: .Much)
+
+pub client fn recording(noise: Noise) -> Recording {
+    match noise {
+        Swish => SWISH
+        Thunk => THUNK
+        Creak => CREAK
+        Crash => CRASH
+        Drop => DROP
+        Saw => SAW
+        Ding => DING
+    }
+}
+
+-- A noise in the woods, with the chips and dust it throws up.
+pub client remote fn heard_at(noise: Noise, at: Vector3) {
+    let effect = Effect(
+        matters: if noise == .Crash { .Much } else { .Some },
+        bursts: match noise {
+            Thunk => [puff(1.2, 0.5, color: CUT, count: 8)]
+            Crash => [puff(9, 1.6, color: MOSS, count: 14)]
+            Drop => [puff(4, 0.9, color: MOSS, count: 8)]
+            Saw => [puff(3, 1.2, color: CUT, count: 16)]
+            _ => []
+        },
+        sound: |at| play(recording(noise), at),
+    )
+
+    show(effect, at)
+}
+
+-- A sale, in your own head.
+pub client remote fn ding() {
+    play(DING)
+}

@@ -1,5 +1,3 @@
-use rules.{Bird}
-
 pub let GRASS = Color3.fromRGB(110, 168, 72)
 pub let STRAW = Color3.fromRGB(222, 196, 120)
 pub let WOOD = Color3.fromRGB(122, 84, 52)
@@ -9,13 +7,3 @@ pub let PANEL = Color3.fromRGB(28, 32, 30)
 pub let LIGHT = Color3.fromRGB(246, 242, 230)
 pub let DIM = Color3.fromRGB(160, 164, 150)
 pub let GOLD = Color3.fromRGB(255, 206, 84)
-
-pub fn bird_colour(bird: Bird) -> Color3 {
-    match bird {
-        Sparrow => Color3.fromRGB(176, 136, 96)
-        Goose => Color3.fromRGB(236, 236, 236)
-        Owl => Color3.fromRGB(150, 110, 200)
-        Peacock => Color3.fromRGB(40, 170, 190)
-        Phoenix => Color3.fromRGB(255, 96, 40)
-    }
-}
