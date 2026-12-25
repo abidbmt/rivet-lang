@@ -200,6 +200,7 @@ client var nearer = 0.0
 -- When a round of ours last met somebody, and one of theirs us. What is written large, and until when.
 client var hit_at = -1.0
 client var struck_at = -10.0
+client let GOAL = "Catch the grey one and shoot it down"
 client var news = ""
 client var news_until = 0.0
 
@@ -749,9 +750,9 @@ client fn draw(dt: number) {
     show_dark(rim, middle)
     listen(felt_now, at, heard, inside_view, dt)
 
-    -- The goal stands there until one steers, and then for some seconds more.
-    if not steers {
-        news = "Catch the grey one and shoot it down"
+    -- The goal stands there until one steers, and then for some seconds more. An answer to a key goes before it.
+    if not steers and (news == GOAL or os.clock() > news_until) {
+        news = GOAL
         news_until = os.clock() + 6
     }
 
