@@ -1,7 +1,7 @@
 use calls.{direction, order, where_is}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Squad, Trooper}
-use places.{view_from}
+use places.{go_to_place, view_from}
 use ways.{Ways}
 
 -- What a squad does about a player among them. Programs know the plan, and a player only hears it. So whoever is nearest
@@ -14,16 +14,24 @@ let THERE = 4       -- and until the next word once they came and lie beside who
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
 let WORTH = 25       -- metres that one direction more is worth
 let WALK = 0.3       -- and a metre of the way there
-let STAYS = 20       -- and that he has been called to him already
+let SPREAD = 30      -- metres about a place in which its posts lie
+let APART = 3        -- and from one man there to the next
 let POST = 12       -- metres from the mate at whose side a player holds a place
 let CALLED_IN = 60  -- seconds in which a player is called to their post in a place just taken
 let WAITS = 15      -- metres a player may be behind the mate who takes them along
 let WAITS_FOR = 8   -- and the seconds he waits for them
 
-pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
+pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known], goal: Vector3) {
     for player in evening.of_squad(squad.number) {
         if player.player == nil or player.leads() or not player.on_foot() {
             continue
+        }
+
+        -- Whoever holds a place with a player stays where he took them, whatever he sees from there.
+        if squad.scheme is .Hold {
+            if let man = evening.of_squad(squad.number).find(|man| man.minds == player.id and man.posted == squad.since) {
+                man.sought = evening.clock
+            }
         }
 
         let came = evening.of_squad(squad.number).any(|man| man.minds == player.id and (man.place() - player.at).Magnitude < BESIDE * METRE)
@@ -41,7 +49,8 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
         let stay = mates.filter(|man| not goes(man))
 
         let his = stay.find(|man| man.minds == player.id)
-        let near = if squad.scheme is .Hold { looks_out(ways, stay, his, player, evening.clock - squad.since > CALLED_IN) } else { his } ?? nearest(stay, player) ?? continue
+        let watch = if squad.scheme is .Hold { looks_out(evening, ways, stay, his, player, goal, squad.since) } else { nil }
+        let near = watch ?? his ?? nearest(stay, player) ?? continue
         let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
         for man in evening.of_squad(squad.number) {
@@ -63,24 +72,23 @@ fn nearest(mates: [Trooper], player: Trooper) -> Trooper? {
     mates.least(|man| (man.place() - player.at).Magnitude)
 }
 
--- In a place they hold: one who looks where the others come from and sees far from his post outside, so that the player
--- beside him sees them too. Once all have found their places he stays the same.
-fn looks_out(ways: Ways, mates: [Trooper], his: Trooper?, player: Trooper, settled: bool) -> Trooper? {
-    if his != nil and settled {
+-- In a place they hold: one who goes to the wall from which one sees those who come from the east, and takes the player
+-- along. The others stay where the fight left them, which may be behind a barn.
+fn looks_out(evening: Evening, ways: Ways, mates: [Trooper], his: Trooper?, player: Trooper, goal: Vector3, since: number) -> Trooper? {
+    if his != nil and his.posted == since {
         return his
     }
 
-    let ahead = mates.filter(|man| man.watches == nil)
-    let out = ahead.filter(|man| outside(ways, man.place()))
+    let mate = nearest(mates.filter(|man| man.watches == nil), player) ?? return nil
+    let others = evening.men.filter(|man| man != mate and man.player == nil and man.on_foot())
+    let free = ways.covers(goal, SPREAD).filter(|spot| (spot.cover ?? Vector3.zero).X > 0.5 and outside(ways, spot.at) and not others.any(|man| (man.place() - spot.at).Magnitude < APART * METRE))
 
     -- Farther to the east is better, and so is a direction more. The way there counts for little: they have a minute.
-    let far = |man: Trooper| {
-        let view = view_from(ways, man.place(), Vector3.xAxis)
-        let way = (man.place() - player.at).Magnitude / METRE
-        way * WALK - man.place().X / METRE - view * WORTH - if man == his { STAYS } else { 0 }
-    }
+    let post = free.least(|spot| (spot.at - player.at).Magnitude / METRE * WALK - spot.at.X / METRE - view_from(ways, spot.at, Vector3.xAxis) * WORTH) ?? return mate
 
-    out.least(far) ?? nearest(ahead, player)
+    mate.posted = since
+    go_to_place(evening, mate, post, .Order)
+    mate
 }
 
 -- At a wall there is room beside a man, and the same view. At a window there is room for one.
