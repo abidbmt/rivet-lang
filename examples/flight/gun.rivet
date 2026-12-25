@@ -1,4 +1,4 @@
-use flight.{Body, axes}
+use flight.{Body, Inside, axes}
 use units.{GRAVITY, STUD, air_at, studs}
 
 -- The gun: an M61, 6,000 rounds a minute, 511 of them in an F-16 (General Dynamics' sheet), 1,050 m/s with the PGU-28.
@@ -55,6 +55,30 @@ pub struct Gun {
     -- How many it brought down, and how often it was.
     downs: int = 0
     lost: int = 0
+}
+
+-- What a round can meet, and how far from the middle the wings begin, in metres.
+pub enum Part {
+    LeftWing
+    RightWing
+    Engine
+    Tank
+}
+
+let BODY = 1.0
+
+-- What was hit badly enough to feel it, for the pilot to read.
+pub fn wounds(inside: Inside) -> string {
+    let all = [(inside.left_wing, "LEFT WING"), (inside.right_wing, "RIGHT WING"), (inside.engine, "ENGINE"), (inside.tank, "FUEL LEAKS")]
+    let hit: [string] = []
+
+    for (much, name) in all {
+        if much > 0.1 {
+            hit.push(name)
+        }
+    }
+
+    hit.join(", ")
 }
 
 fn along(speed: number, hold: number, seconds: number) -> number {
@@ -118,10 +142,12 @@ pub fn shoot(gun: Gun, rounds: Rounds?, body: Body, wants: bool, tick: int) {
     }
 }
 
--- How many of the rounds in the air met `other` in this step. Both as they stand at the end of it.
-pub fn meets(rounds: Rounds, other: Body, tick: int) -> number {
+-- How many of the rounds in the air met `other` in this step, both as they stand at the end of it, and which part.
+pub fn meets(rounds: Rounds, other: Body, tick: int) -> (number, Part) {
     var met = 0.0
-    let (_, _, back) = axes(other)
+    var aside = 0.0
+    var chased = 0.0
+    let (right, _, back) = axes(other)
 
     for shot in rounds.all {
         let age = (tick - shot.tick) / 60
@@ -145,17 +171,43 @@ pub fn meets(rounds: Rounds, other: Body, tick: int) -> number {
         let wide = NEAR + SPREAD * (other.at - shot.at).Magnitude * STUD / 2
 
         if beside < wide {
-            met += TOGETHER * math.exp(-1.2 * (beside / wide) ^ 2)
+            let many = TOGETHER * math.exp(-1.2 * (beside / wide) ^ 2)
+            met += many
+            aside += many * past.Dot(right)
+            chased -= many * by.Unit.Dot(back)
         }
     }
 
-    met
+    let to_side = aside / math.max(met, 0.001)
+
+    let part: Part = if to_side < -BODY {
+        .LeftWing
+    } else if to_side > BODY {
+        .RightWing
+    } else if chased > met * 0.7 {
+        .Engine
+    } else {
+        .Tank
+    }
+
+    (met, part)
 }
 
--- The rounds hurt it. Says whether that brought it down.
-pub fn hurts(gun: Gun, met: number) -> bool {
+-- The rounds hurt it, and the part they met. Says whether that brought it down.
+pub fn hurts(gun: Gun, inside: Inside, met: number, part: Part) -> bool {
     if gun.falls > 0 {
         return false
+    }
+
+    let worse = |was: number| -> number {
+        math.min(math.round((was + met / BEARS * 1.5) * 100) / 100, 1)
+    }
+
+    match part {
+        LeftWing => inside.left_wing = worse(inside.left_wing)
+        RightWing => inside.right_wing = worse(inside.right_wing)
+        Engine => inside.engine = worse(inside.engine)
+        Tank => inside.tank = worse(inside.tank)
     }
 
     gun.hurt = math.min(gun.hurt + met / BEARS, 1)
@@ -219,7 +271,9 @@ test("a burst with the sight on it brings it down, and one beside it doesn't") {
 
                 shoot(gun, rounds, own, tick < 120, tick)
 
-                if hurts(its, meets(rounds, other, tick)) and took == 0 {
+                let (met, part) = meets(rounds, other, tick)
+
+                if hurts(its, Inside(), met, part) and took == 0 {
                     took = tick
                 }
             }
@@ -227,5 +281,32 @@ test("a burst with the sight on it brings it down, and one beside it doesn't") {
             print("{apart} m apart, it turns with {math.round(turns / GRAVITY)} g, aimed {math.round(beside)} m beside: down after {string.format("%.1f", took / 60)} s, hurt {string.format("%.2f", its.hurt)}, {gun.left} rounds left")
             expect((took > 0) == (beside == 0))
         }
+    }
+}
+
+test("a round hurts the part that it meets") {
+    -- From behind and in the middle, on each wing, and from the side.
+    for (beside, from_side, meant) in [(0.0, false, Part.Engine), (-2.5, false, .LeftWing), (2.5, false, .RightWing), (0.0, true, .Tank)] {
+        let other = Body(at: Vector3(0, studs(2000), 0), speed: Vector3(0, 0, -230))
+        let start = if from_side { Vector3(-200, 0, 0) } else { Vector3(beside, 0, 200) }
+        let speed = if from_side { Vector3(1000, 0, -230) } else { Vector3(0, 0, -1230) }
+        let rounds = Rounds(all: [Shot(at: other.at + start / STUD, speed: speed, hold: 0.0001, tick: 0)])
+        var hit = false
+
+        for tick in 1..30 {
+            other.at += other.speed / 60 / STUD
+            let (met, part) = meets(rounds, other, tick)
+
+            if met > 0 {
+                hit = true
+                expect(part == meant)
+                let inside = Inside()
+                hurts(Gun(), inside, met, part)
+                print("{beside} m beside{if from_side { ", from the left" } else { "" }}: {met} rounds, {wounds(inside)}")
+                expect(wounds(inside) != "")
+            }
+        }
+
+        expect(hit)
     }
 }

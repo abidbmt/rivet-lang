@@ -613,3 +613,38 @@ test("heavy and slow it drags what the flight manual says") {
         expect(math.abs(ours / theirs - 1) < 0.1)
     }
 }
+
+test("what a hit does to how it flies") {
+    let flies = |inside: Inside, pitch: number| {
+        let body = Body(at: Vector3(0, studs(3000), 0), speed: Vector3(0, 0, -220), power: 50)
+        inside.fuel = 1500
+        let stick = Stick(throttle: 0.77)
+        var most = 0.0
+        var rolled = 0.0
+
+        for i in 1..60 * 8 {
+            stick.pitch = if i > 120 { pitch } else { 0 }
+            fly(body, inside, stick, 1 / 60, 4)
+            most = math.max(most, inside.load)
+            rolled += math.deg(body.spin.X) / 60
+        }
+
+        (rolled, most, body.speed.Magnitude, inside.fuel)
+    }
+
+    let (whole_roll, whole_load, whole_speed, whole_fuel) = flies(Inside(), 1)
+    let (left_roll, left_load, left_speed, _) = flies(Inside(left_wing: 1), 1)
+    let (right_roll, _, _, _) = flies(Inside(right_wing: 1), 1)
+    let (_, _, slow, _) = flies(Inside(engine: 1), 0)
+    let (_, _, fast, _) = flies(Inside(), 0)
+    let (_, _, _, leaked) = flies(Inside(tank: 1), 1)
+    print("whole: {one(whole_load)} g, {one(whole_roll)} degrees rolled, {one(whole_speed)} m/s")
+    print("left wing: {one(left_load)} g, {one(left_roll)} degrees rolled, {one(left_speed)} m/s; right wing: {one(right_roll)} degrees rolled")
+    print("level for 8 s: {one(fast)} m/s, with a hit engine {one(slow)}; fuel {math.round(whole_fuel)} kg, with a hole {math.round(leaked)}")
+    expect(math.abs(whole_roll) < 1)
+    expect(left_load < whole_load * 0.95)
+    expect(math.abs(left_roll) > 5)
+    expect(math.abs(left_roll + right_roll) < 1)
+    expect(slow < fast - 15)
+    expect(math.abs(whole_fuel - leaked - 48) < 5)
+}
