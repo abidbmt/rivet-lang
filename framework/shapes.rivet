@@ -17,7 +17,8 @@ use rivet.metre.{METRE}
 use rivet.bullet.{Limb}
 use rivet.spring.{eased}
 use rivet.person.{Stance, flat_speed}
-use rivet.feet.{Feet, HIPS, down_for, hips_go, standing, way_of}
+use rivet.feet.{Feet, HIPS, standing, way_of}
+use rivet.steps.{down_at, hips_to, shuffles}
 use rivet.fall.{resting}
 use rivet.figure.{Goals, follow, hung, lower, smooth, under, upper}
 use rivet.walk.{Ground}
@@ -105,7 +106,7 @@ fn upright(body: Stance) -> [Limb[Part]] {
     let speed = flat_speed(near)
     let goals = Goals(creeps: smooth(0.1, 0.6, speed / body.how.walking.walk_speed))
     let way = way_of(near.body)
-    let yaw = near.body.yaw + if speed > 0.3 { hips_go(way, math.abs(way) > 1.95, down) } else { HIPS }
+    let yaw = near.body.yaw + if speed > 0.3 { hips_to(way, math.abs(way) > 1.95, shuffles(speed, down)) } else { HIPS }
 
     upper(body, goals, if near.arms.low { 1 } else { 0 }, if near.arms.aims { 1 } else { 0 })
     follow(goals, yaw - near.body.yaw)
@@ -132,8 +133,8 @@ fn upright(body: Stance) -> [Limb[Part]] {
 
         if speed > 0.3 {
             let phase = (near.body.stride + if side < 0 { 0 } else { 0.5 }) % 1
-            let share = down_for(speed, near.body.aside())
-            let long = share * body.how.walking.pace(near.body) * METRE
+            let share = down_at(speed, near.body.aside())
+            let long = share * body.how.walking.stride(near.body) * METRE
             let swings = phase > share
             let t = if swings { (phase - share) / (1 - share) } else { phase / share }
             let ahead = if swings { math.lerp(-0.55, 0.45, eased(t)) } else { 0.45 - t }

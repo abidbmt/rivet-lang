@@ -146,7 +146,7 @@ fn make(gait: Gait, how: Handling) {
     let pace = gait.pace
     near.body.velocity = Vector3(-math.sin(pace.way), 0, -math.cos(pace.way)) * (pace.speed * METRE)
     near.body.crouch = pace.crouch
-    let dt = if pace.speed > 0 { how.walking.pace(near.body) / pace.speed / POSES } else { 1 / 60 }
+    let dt = if pace.speed > 0 { how.walking.stride(near.body) / pace.speed / POSES } else { 1 / 60 }
     near.body.at += near.body.velocity * dt
     near.body.stride = gait.made / POSES
     near.body.pitch = pace.pitch

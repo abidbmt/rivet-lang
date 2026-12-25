@@ -111,7 +111,7 @@ pub fn stood[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: nu
             let seconds = math.min(moment - track.ticks[i], FARTHEST) / RATE
             let speed = flat_speed(there.near)
             there.feet += there.near.body.velocity * seconds
-            there.near.body.stride += speed * seconds / how.walking.pace(there.near.body)
+            there.near.body.stride += speed * seconds / how.walking.stride(there.near.body)
         }
     } else {
         -- What stood still was told of only once it moved again, one step or two before the next word.
@@ -204,7 +204,7 @@ pub fn glanced[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: 
         let seconds = math.clamp(moment - track.ticks[i], 0, FARTHEST) / RATE
         let speed = flat_speed(near)
         feet += near.body.velocity * seconds
-        stride += speed * seconds / how.walking.pace(near.body)
+        stride += speed * seconds / how.walking.stride(near.body)
     } else {
         let next = track.nears[i + 1].person()
         let to = track.ticks[i + 1]

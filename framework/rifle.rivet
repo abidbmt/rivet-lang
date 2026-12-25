@@ -435,7 +435,7 @@ pub fn handle[G: Walls](
     -- Each foot that comes down is felt in the hands.
     let stood = body.stride * 2
     let fast = body.velocity.Magnitude / METRE
-    let gone = fast * DT / walking.pace(body) * 2
+    let gone = fast * DT / walking.stride(body) * 2
 
     if stood // 1 > (stood - gone) // 1 {
         let side = if stood // 1 % 2 == 0 { 1 } else { -1 }

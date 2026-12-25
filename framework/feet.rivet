@@ -2,6 +2,7 @@
 
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
+use rivet.steps.{down_at, hips_to, run_share, shuffles}
 use rivet.walk.{Climbing, Ground, Walker}
 use rivet.person.{Stance}
 use rivet.skeleton.{ANKLE_AT, HEEL_AT, curve, mirrored}
@@ -132,8 +133,8 @@ let SLOWS = 4
 -- How far beside the other foot one lands in a turn, at least, in studs.
 let APART = 0.7
 
--- Crouched and sideways: how far ahead of the hips' middle the one foot lands, and behind it the other, in studs.
-let SHUFFLES = 0.9
+-- In small steps sideways: how far ahead of the hips' middle the one foot lands, and behind it the other, in studs.
+let SHUFFLES = 0.5
 
 fn smooth_side(across: number) -> number {
     eased((math.abs(across) - 0.45) / 0.3)
@@ -151,29 +152,12 @@ pub fn shorter_way(turn: number) -> number {
     (turn + math.pi) % TAU - math.pi
 }
 
--- The part of a stride one foot is on the ground, at a speed in metres a second. Nobody flies sideways or backwards.
-pub fn down_for(speed: number, aside: number) -> number {
-    let share = if speed < 2.8 {
-        math.lerp(0.62, 0.29, math.clamp((speed - 1.5) / 1.3, 0, 1))
-    } else {
-        math.lerp(0.29, 0.21, math.clamp((speed - 2.8) / 2.6, 0, 1))
-    }
-
-    math.lerp(share, math.max(share, 0.54), aside)
-}
-
 -- How far the hips are turned from the look of one who stands, in radians to the left, as the shoulders are behind a rifle.
 pub let HIPS = -0.35
 
 -- Which way a body goes, against its look.
 pub fn way_of(body: Walker) -> number {
-    shorter_way(math.atan2(-body.velocity.X, -body.velocity.Z) - body.yaw)
-}
-
--- How far the hips turn for one who goes that way: towards it, forwards or backwards, as far as the back lets them, and
--- less far crouched.
-pub fn hips_go(way: number, backwards: bool, down: number) -> number {
-    math.clamp(if backwards { shorter_way(way + math.pi) } else { way }, -1.15 + 0.6 * down, 1 - 0.6 * down)
+    shorter_way(body.way())
 }
 
 -- `step` is the highest step that is taken without climbing, in studs.
@@ -291,7 +275,7 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
         feet.backwards = math.abs(way) > most and (feet.backwards or not slows)
 
         if feet.backwards or math.abs(way) <= most {
-            goal = near.body.yaw + hips_go(way, feet.backwards, down)
+            goal = near.body.yaw + hips_to(way, feet.backwards, shuffles(speed, down))
         }
     } else if math.abs(shorter_way(goal - feet.hips)) < 0.6 and math.abs(feet.turning) < 0.5 {
         goal = feet.hips
@@ -370,7 +354,7 @@ fn set_off(feet: Feet, body: Walker) {
     let ahead = (feet.right.print.Position - feet.left.print.Position).Dot(way)
     let right = if math.abs(aside) > 0.8 { aside > 0 } else { ahead < 0 }
     let speed = feet.way.Magnitude / METRE
-    let off = down_for(speed, body.aside()) + 0.02 + (if right { 0.5 } else { 0 }) - body.stride - feet.ahead
+    let off = down_at(speed, body.aside()) + 0.02 + (if right { 0.5 } else { 0 }) - body.stride - feet.ahead
     feet.ahead += off - math.round(off)
 }
 
@@ -495,18 +479,18 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
 
     -- `stride` counts strides, so a foot's place in its own is known on every machine.
     let aside = near.body.aside()
-    let share = down_for(speed, aside)
+    let share = down_at(speed, aside)
 
     -- The feet take turns: half a stride lies between the left and the right.
     let phase = (near.body.stride + feet.ahead + if foot.side < 0 { 0 } else { 0.5 }) % 1
-    let each = body.how.walking.pace(near.body) * METRE / (1 + MORE * math.max(feet.left.stairs, feet.right.stairs))
+    let each = body.how.walking.stride(near.body) * METRE / (1 + MORE * math.max(feet.left.stairs, feet.right.stairs))
     let left = (1 - phase) * each / (speed * METRE)
     let way = velocity.Unit
 
     -- In its swing, or lifted a little before it, as a leg that ends early is: much earlier on stairs.
     let swings = phase >= share * if math.abs(foot.from.Y - other.to.Y) > 0.3 { 0.2 } else { 0.6 }
 
-    let runs = math.clamp((speed - 1.9) / 0.9, 0, 1) * (1 - aside)
+    let runs = run_share(speed) * (1 - aside)
 
     -- Never both in the air for longer than a run has them, and to slow down one has to be on the ground.
     let brakes = speed < feet.speed - 3 * dt
@@ -568,9 +552,9 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
             let between = (ahead + beside - other.print.Position).Dot(turn.RightVector) * foot.side
             let apart = if math.abs(angle) > 0.2 { math.clamp(APART - between, 0, 1.2) } else { 0 }
 
-            -- Crouched and sideways the feet close up and open again, and don't cross: one leads, the other follows.
+            -- In small steps sideways the feet close up and open again, and don't cross: one leads, the other follows.
             let across = way.Dot(turn.RightVector)
-            let leads = way * (foot.side * math.sign(across) * SHUFFLES * down * smooth_side(across))
+            let leads = way * (foot.side * math.sign(across) * SHUFFLES * shuffles(speed, down) * smooth_side(across))
             let there = ahead + beside + leads + turn.RightVector * (foot.side * apart)
             foot.to = placed(field, there, turn * CFrame.Angles(0, out * 0.3, 0), ground(field, body.feet, there, body.step()), way, body.step())
             foot.over = over_edges(field, foot.from, foot.to)

@@ -22,6 +22,7 @@ use rivet.metre.{METRE}
 use rivet.rifle.{Gun, pushed_up}
 use rivet.spring.{Spring, eased, settled}
 use rivet.upper.{Way, on_wall, over_wall}
+use rivet.steps.{rise_at}
 use rivet.walk.{Climbing, Ground, Walls}
 use rivet.reload.{FRONT, gives, reloading}
 use rivet.person.{Person, Posture, Stance, flat_speed}
@@ -106,7 +107,7 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
     let runs = smooth(3.3, 4.6, speed)
     let phase = (near.body.stride + body.ahead) * TAU
 
-    let bob = Vector3(0, -0.07 * math.cos(2 * phase), 0) * moves
+    let bob = Vector3(0, rise_at(near.body.stride + body.ahead, speed, near.body.aside()) * METRE, 0)
     let eye = near.body.eye(body.feet, near.body.lean, body.how.walking) + bob + CFrame.Angles(0, near.body.yaw, 0) * (TO_STOCK * (aims * (1 - 0.7 * down)))
     let tilt = -near.body.lean * walking.lean_tilt
     let look = CFrame(eye) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(tilt))
