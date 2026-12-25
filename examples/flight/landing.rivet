@@ -1,0 +1,149 @@
+use flight.{Body, Inside, Stick, axes, fly, settle, PARTS}
+use pilot.{Helper, fly_to}
+use plane.{Near}
+use units.{STUD, from_dial, from_knots, knots, studs}
+use wheels.{Broke, RUNWAY, Wheels, handle, holds_back, holds_speed, last_mile, on_runway, touch}
+
+-- Off the runway and onto it again, by the white circle.
+
+fn goes_on(near: Near, stick: Stick) -> Broke? {
+    let body = near.body
+    handle(near.wheels, near.inside, body.speed.Magnitude, body.at.Y * STUD, false)
+    let (ground, broke) = touch(body, near.inside, near.wheels, stick)
+    fly(body, near.inside, stick, 1 / 60, PARTS, Vector3.zero, ground)
+    settle(body, near.inside)
+    broke
+}
+
+fn nose_up(body: Body) -> number {
+    let (_, _, back) = axes(body)
+    -math.deg(math.asin(back.Y))
+}
+
+-- To where the circle lies, `ahead` metres on and so high.
+fn to_place(body: Body, at: Vector3) -> Vector3 {
+    (at - body.at * STUD).Unit
+}
+
+test("it stands still on its wheels") {
+    let near = Near(body: Body(at: (RUNWAY + Vector3(0, 1.9, 0)) / STUD), inside: Inside(wheels: 1), wheels: Wheels(down: true))
+    let stick = Stick(brake: true)
+
+    for i in 1..600 {
+        let broke = goes_on(near, stick)
+        expect(broke == nil)
+
+        if i % 120 == 0 {
+            print("{near.body.at.Y * STUD - RUNWAY.Y} m, nose {nose_up(near.body)}, {near.body.speed.Magnitude} m/s, rests {near.wheels.rests}, tail {near.inside.tail}")
+        }
+    }
+
+    expect(near.body.speed.Magnitude < 0.3)
+}
+
+test("it takes off") {
+    for throttle in [0.77, 1.0] {
+        let near = Near(body: Body(at: (RUNWAY + Vector3(-1400, 1.75, 0)) / STUD, turned: Vector3(0, -math.sin(math.pi / 4), 0), turned_w: math.cos(math.pi / 4)), inside: Inside(wheels: 1), wheels: Wheels(down: true))
+        let stick = Stick(throttle: throttle)
+        let helper = Helper()
+        let from = near.body.at.X * STUD
+        var off = 0.0
+
+        for i in 1..60 * 40 {
+            let fast = knots(near.body.speed.Magnitude)
+            fly_to(near, Vector3(1, if fast > 125 { 0.17 } else { 0 }, 0).Unit, stick, helper)
+            let broke = goes_on(near, stick)
+            expect(broke == nil)
+
+            if i % 120 == 0 {
+                print("{i / 60} s: {math.round(fast)} knots, {string.format("%.1f m, nose %.1f, alpha %.1f, rests %.2f, tail %.1f, stick %.2f, side %.2f", near.body.at.Y * STUD - RUNWAY.Y, nose_up(near.body), near.inside.alpha, near.wheels.rests, near.inside.tail, stick.pitch, near.body.at.Z * STUD - RUNWAY.Z)}")
+            }
+
+            if near.body.at.Y * STUD - RUNWAY.Y > 5 {
+                off = near.body.at.X * STUD - from
+                print("off after {math.round(off)} m and {i / 60} s at {math.round(fast)} knots, nose {nose_up(near.body)}")
+                break
+            }
+        }
+
+        expect(off > 200)
+    }
+}
+
+test("it lands where the circle lies") {
+    let near = Near(body: Body(at: (RUNWAY + Vector3(-5500, 240, 150)) / STUD, speed: Vector3(85, 0, 0), power: 30, turned: Vector3(0, -math.sin(math.pi / 4), 0), turned_w: math.cos(math.pi / 4)), wheels: Wheels(down: true))
+    let stick = Stick(throttle: 0.4)
+    let helper = Helper()
+    var aims = RUNWAY + Vector3(-1100, 0, 0)
+    var met = false
+
+    for i in 1..60 * 200 {
+        let at = near.body.at * STUD
+        let far = at.X < RUNWAY.X - 1400
+        aims = if far { aims } else { RUNWAY + Vector3(1400, 0, 0) }
+        stick.throttle = if at.Y - RUNWAY.Y < 6 or not far { 0 } else { holds_speed(near.body, near.inside, stick.throttle) }
+        fly_to(near, to_place(near.body, aims), stick, helper)
+        stick.brake = near.wheels.rests > 0.5 or (at.Y - RUNWAY.Y > 6 and holds_back(near.body, near.inside))
+        let broke = goes_on(near, stick)
+
+        if i % (if at.X > RUNWAY.X - 1500 and at.X < RUNWAY.X { 60 } else { 300 }) == 0 or broke != nil {
+            print("{i / 60} s: {string.format("%.0f m to go, %.1f knots (%.1f), %.1f m, nose %.1f, alpha %.1f, rests %.2f, throttle %.2f, side %.1f", RUNWAY.X - at.X, knots(near.body.speed.Magnitude), knots(last_mile(near.inside.fuel)), at.Y - RUNWAY.Y, nose_up(near.body), near.inside.alpha, near.wheels.rests, stick.throttle, at.Z - RUNWAY.Z)}")
+        }
+
+        expect(broke == nil)
+
+        if near.wheels.rests > 0 and not met {
+            met = true
+            print("down at {math.round(at.X - RUNWAY.X)} m, {near.wheels.met} m/s, {math.round(knots(near.body.speed.Magnitude))} knots, nose {nose_up(near.body)}")
+        }
+
+        if met and near.body.speed.Magnitude < 1 {
+            print("stands after {math.round(at.X - RUNWAY.X)} m, {i / 60} s")
+            break
+        }
+    }
+
+    expect(met)
+    expect(on_runway(near.body.at * STUD))
+    expect(near.body.speed.Magnitude < 1)
+}
+
+-- How it goes down without the engine at one speed: how far for each metre of height, and its angle of attack.
+fn glides(dialled: number, wheels: number, fuel: number, slope: number?) -> (number, number, number) {
+    let speed = from_dial(from_knots(dialled), 300)
+    let body = Body(at: Vector3(0, studs(300), 0), speed: Vector3(0, 0, -speed))
+    let inside = Inside(wheels: wheels, fuel: 0.001)
+    let stick = Stick()
+    var way = slope ?? 7.0
+    var spare = 0.0
+
+    for _ in 1..60 * 30 {
+        inside.fuel = if slope == nil { 0 } else { fuel }
+        let a = math.rad(way)
+        body.speed = Vector3(0, -math.sin(a), -math.cos(a)) * speed
+        body.at = Vector3(0, studs(300), 0)
+        fly(body, inside, stick, 1 / 60, PARTS)
+        let gains = (body.speed.Magnitude - speed) * 60
+        spare = math.lerp(spare, gains, 0.05)
+
+        if slope == nil {
+            way -= gains * 0.05
+        }
+    }
+
+    (1 / math.tan(math.rad(way)), inside.alpha, spare)
+}
+
+test("it glides as far as the flight manual says, and comes in as slowly") {
+    -- Clean 7 miles for 5,000 feet, and with the wheels 30 percent less, best at 170 knots: 6 for 1.
+    let (far, _, _) = glides(170, 1, 0, nil)
+    print("wheels out, 170 knots, no engine: {string.format("%.2f", far)} m on for each metre down")
+    expect(math.abs(far - 5.95) < 0.4)
+
+    for fuel in [500, 1500, 3000] {
+        let dialled = 125 + 4 * fuel / 453.6
+        let (_, alpha, spare) = glides(dialled, 1, fuel, 3)
+        print("{fuel} kg of fuel, {math.round(dialled)} knots, 3 degrees down: {string.format("%.1f degrees to the air, %.0f N of push", alpha, -spare * (7717 + fuel))}")
+        expect(math.abs(alpha - 13) < 1.2)
+    }
+}
