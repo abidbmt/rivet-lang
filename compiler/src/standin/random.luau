@@ -16,6 +16,7 @@ return function(S, args, load_script)
 	local I = S.inside
 	local FRAME, rec, methods = I.FRAME, I.rec, I.methods
 	I.own_sources[debug.info(1, "s")] = true
+	S.stands_still = true -- each player's machine, now and then: see players.luau
 	local real_clock = os.clock
 
 	-- `12`, or `12.340.57`: play 12 until 340 things were done, then 57's
@@ -344,9 +345,16 @@ return function(S, args, load_script)
 	local mirrors, synced = {}, {}
 	local mines = setmetatable({}, { __mode = "k" })
 	local held = setmetatable({}, { __mode = "k" }) -- each save that a player here has had
+	local traded = nil -- a save that a trade has just written, and says so
+	function S.traded(record)
+		traded = record
+	end
 	function S.mirrored(saved, record)
 		mirrors[saved.remote.Name] = saved
 		if record == nil or saved.sessions == nil then
+			return
+		elseif record == traded then
+			traded = nil
 			return
 		end
 		for _, theirs in saved.saves do
@@ -441,7 +449,9 @@ return function(S, args, load_script)
 			watched = {}
 			side, looks, seen, off = if #all > 0 then all[int(#all)] else nil, 0, {}, {}
 		end
-		if side == nil or mines[side] == nil or side.gone or side.gap ~= nil or side.p.Parent == nil then
+		-- A machine that stands still hears nothing until it goes on.
+		local still = side ~= nil and (side.still or 1) <= 0
+		if side == nil or mines[side] == nil or side.gone or side.gap ~= nil or still or side.p.Parent == nil then
 			side, watched = nil, {}
 			return
 		end
