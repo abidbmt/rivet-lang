@@ -690,3 +690,70 @@ test("a bot without a round gets a magazine from a mate, and fires again") {
     print("after {took / 10} seconds he has {rifle.rounds} rounds")
     expect(took < 200)
 }
+
+test("a bot that is hit in the open field lies down, fires from there, and gets up again") {
+    let (bot, _) = await one_fights()
+    let man = bot.man
+    man.near.body.at = Vector3(17, 0, 36) * METRE
+    man.kept().health -= numbers.harm.leg
+    await task.wait(3)
+    expect(man.near.body.prone == 1)
+    let at = man.near.body.at
+    let shots = man.own().rifle.shots
+    var lay = 3.0
+
+    while man.near.body.prone > 0 and lay < 15 {
+        await task.wait(0.1)
+        lay += 0.1
+
+        if man.near.body.prone == 1 {
+            expect((man.near.body.at - at).Magnitude < 0.1 * METRE)
+        }
+    }
+
+    print("he lay {math.round(lay)} seconds, and fired {man.own().rifle.shots - shots} rounds meanwhile")
+    expect(lay < 12)
+}
+
+test("of two who stand in plain sight neither is left alone") {
+    numbers.fighting.a_side = 3
+
+    let targets = [Vector3(13, 0, 51), Vector3(21, 0, 57)].map(|at| {
+        let man = arena.add()
+        man.near.side = .South
+        man.kept().home = at * METRE
+        start(man)
+        man
+    })
+
+    arena.after.push(|_| {
+        for man in targets {
+            man.kept().health = 100
+        }
+    })
+
+    await task.wait(1.5)
+    let theirs = bots.filter(|bot| bot.man.near.side == .North)
+
+    for (i, bot) in theirs.enumerate() {
+        start(bot.man)
+        bot.alive = false
+        bot.man.near.body.at = Vector3(11 + i * 3, 0, 32) * METRE
+    }
+
+    var both = 0
+    var one = 0
+
+    for _ in 1..60 {
+        await task.wait(0.25)
+        let minded = targets.map(|man| theirs.count(|bot| bot.target == man.id and bot.known[man.id]?.seen == true))
+
+        if minded[1] + minded[2] == 3 {
+            both += if minded[1] > 0 and minded[2] > 0 { 1 } else { 0 }
+            one += if minded[1] == 0 or minded[2] == 0 { 1 } else { 0 }
+        }
+    }
+
+    print("all three mind the same one {one} times, and share them out {both} times")
+    expect(both > one * 3)
+}

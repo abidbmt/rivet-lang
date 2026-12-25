@@ -108,8 +108,9 @@ pub struct Bot {
     ends: int = 0
     turns: int = 0
 
-    -- Until when they stand where they are and fire, before they go anywhere.
+    -- Until when they stand where they are and fire, before they go anywhere, and until when they lie.
     stays: int = 0
+    lies: int = 0
     down: bool = false
     nerve: Nerve = Nerve()
     burst: int = 0
@@ -430,10 +431,18 @@ fn hear_steps(bot: Bot, tick: int) {
     }
 }
 
--- Whom to mind first: who can be seen, then who is near.
+-- Whom to mind first: who can be seen, then who is near and whom no mate minds yet, so that nobody stands in plain
+-- sight and is left alone.
 fn choose(bot: Bot, tick: int) {
     var best = 0
     var least = math.huge
+    let minded: [int: int] = [:]
+
+    for mate in bots {
+        if mate != bot and mate.alive and mate.man.near.side == bot.man.near.side {
+            minded[mate.target] += 1
+        }
+    }
 
     for (id, known) in bot.known {
         if fallen(arena.at.thing(id)?.near ?? GONE) {
@@ -446,7 +455,9 @@ fn choose(bot: Bot, tick: int) {
         }
 
         let far = (known.at - bot.man.near.body.at).Magnitude / METRE
-        let worth = far + if known.seen { 0 } else { 60 + (tick - known.last) / RATE * 4 } - if id == bot.target { 8 } else { 0 }
+        let known_only = if known.seen { 0 } else { 60 + (tick - known.last) / RATE * 4 }
+        let others = (minded[id] ?? 0) * numbers.fighting.spreads
+        let worth = far + known_only + others - if id == bot.target { 8 } else { 0 }
 
         if worth < least {
             best = id
@@ -672,10 +683,13 @@ fn shelter(bot: Bot, ways: Ways, tick: int) {
 
     let enemy = known?.at ?? (bot.man.near.body.at + ahead_of(bot.man.near.body.yaw) * 30 * METRE)
 
-    if let spot = cover_from(bot, ways, enemy, 0, if hurt { 8 } else { 12 }) {
+    let fighting = numbers.fighting
+
+    if let spot = cover_from(bot, ways, enemy, 0, if hurt { fighting.lies_hit_from } else { fighting.lies_from }) {
         go_to(bot, .Hide, spot, if hurt { "hit, gets behind something" } else { "shot at, gets behind something" }, 5)
-    } else {
-        go_to(bot, .Hide, ways.nearest(bot.man.near.body.at), if hurt { "hit, stays down" } else { "shot at, stays down" }, 3)
+    } else if tick >= bot.lies {
+        bot.lies = tick + math.floor(fighting.lies_for * RATE * luck.NextNumber(0.8, 1.3))
+        go_to(bot, .Hide, bot.goal, if hurt { "hit, lies down" } else { "shot at, lies down" }, fighting.lies_for)
     }
 }
 
@@ -983,7 +997,7 @@ fn find_way(bot: Bot, now: Now, ways: Ways) {
         bot.stays = 0
     }
 
-    if now.there or now.tick <= bot.stays or now.looks or reels(bot, now.tick) {
+    if now.there or now.tick <= bot.stays or now.tick < bot.lies or now.looks or reels(bot, now.tick) {
         return
     }
 
@@ -1163,7 +1177,8 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     -- Nobody stands about: who waits is on the knee, and looks over what is there two times in three.
     let waits = now.there and now.known == nil and (goal.cover == nil or now.tick // (RATE * 3) % 3 == bot.pair % 3)
     let ducks = now.way == Vector3.zero and now.tick < math.max(bot.nerve.ducks, bot.nerve.hurt)
-    legs.crouch = hidden or waits or ducks or (bot.low and now.fights and not covered)
+    legs.prone = now.tick < bot.lies
+    legs.crouch = hidden or waits or ducks or legs.prone or (bot.low and now.fights and not covered)
     let ahead = ahead_of(body.yaw)
 
     -- From standing to a run takes a person a third of a second, and to turn round twice that.
@@ -1371,6 +1386,7 @@ pub fn think(tick: int) {
             bot.look = Spring(at: Vector3(man.near.body.yaw, 0, 0))
             bot.nerve = Nerve()
             bot.goes = Vector3.zero
+            bot.lies = 0
         }
 
         feel(bot, tick, fell)
