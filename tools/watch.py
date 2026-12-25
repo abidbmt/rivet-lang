@@ -41,7 +41,7 @@ def luau(args):
         os.execv(real, [real, *args])
     for name in ("screen", "letters", "shown"):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
-    shutil.copy(os.path.join(HERE, "seen.luau"), ".")
+    shutil.copy(os.path.join(HERE, os.environ.get("WATCH_BY", "seen.luau")), "seen.luau")
     put("players.luau", "local sides_api = {}\n", "local sides_api = { all = sides }\n")
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
@@ -92,14 +92,16 @@ def copy_of(game, play, seconds):
 
 
 def models(folder):
-    """The .glb behind each model an asset struct names, by where Rivet keeps it."""
-    out = {}
-    for name in sorted(os.listdir(folder)):
-        if name.endswith(".rivet"):
-            code = open(os.path.join(folder, name)).read()
-            for struct, body in re.findall(r"asset struct (\w+) \{\n(.*?)\n\}", code, re.S):
-                for file, field in re.findall(r'@file\("([^"]+\.glb)"[^)]*\)\s+(\w+):', body):
-                    out[f"{struct}/{field}"] = os.path.join(folder, file)
+    """The .glb behind each model an asset struct names, by where Rivet keeps it: the game's own, and its kits'."""
+    out, wears = {}, os.path.join(folder, "rivet.toml")
+    kits = re.findall(r'"(/[^"]*)"', open(wears).read()) if os.path.exists(wears) else []
+    for home in [*filter(os.path.isdir, kits), folder]:
+        for name in sorted(os.listdir(home)):
+            if name.endswith(".rivet"):
+                code = open(os.path.join(home, name)).read()
+                for struct, body in re.findall(r"asset struct (\w+) \{\n(.*?)\n\}", code, re.S):
+                    for file, field in re.findall(r'@file\("([^"]+\.glb)"[^)]*\)\s+(\w+):', body):
+                        out[f"{struct}/{field}"] = os.path.join(home, file)
     return out
 
 
