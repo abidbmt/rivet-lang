@@ -8,18 +8,24 @@
 //! first: `??`, `or`, `and`, `not`, comparisons and `is`, `..`, `+ -`,
 //! `* / // %`, `as`, unary `- await try`, `^`, then postfix.
 
+use super::habits;
 use super::lexer::{Tok, Token, lex, lex_mended};
 use super::tree::*;
 use crate::diag::{Diagnostic, Fix};
 use crate::source::Span;
 
 pub fn parse(text: &str) -> Result<Tree, Diagnostic> {
-    parse_with(lex(text)?, text)
+    parse_with(lex(text).map_err(|d| lexed(text, d))?, text)
 }
 
 /// `parse`, for a text `editor::repair` mended.
 pub fn parse_mended(text: &str) -> Result<Tree, Diagnostic> {
-    parse_with(lex_mended(text)?, text)
+    parse_with(lex_mended(text).map_err(|d| lexed(text, d))?, text)
+}
+
+/// A mistake the lexer stopped at: in a comment over several lines, that.
+fn lexed(text: &str, d: Diagnostic) -> Diagnostic {
+    habits::long_comment(text, d.span.start as usize).unwrap_or(d)
 }
 
 /// Parses tokens as `lex` gives them, ending with `Tok::Eof`. The grammar
@@ -40,7 +46,10 @@ fn parse_with(tokens: Vec<Token>, text: &str) -> Result<Tree, Diagnostic> {
         tree: Tree::default(),
         text,
     };
-    let top = p.body(&Tok::Eof)?;
+    let top = match p.body(&Tok::Eof) {
+        Ok(top) => top,
+        Err(d) => return Err(habits::meant(&p.tokens, text, d)),
+    };
     p.tree.top = top;
     Ok(p.tree)
 }
@@ -150,6 +159,21 @@ fn assign_op(t: &Tok) -> Option<AssignOp> {
         Tok::CaretEq => AssignOp::Pow,
         _ => return None,
     })
+}
+
+/// `for name, coins in saved`.
+pub(crate) const TWO_NAMES: &str = "two names in a `for` go in `( )` in Rivet";
+
+/// Whether the second of a `for`'s two names is its place and the first isn't,
+/// as TypeScript's `forEach((item, i) => ...)` has them. Rivet's places come first.
+pub(crate) fn place_last(first: &str, second: &str) -> bool {
+    let place = |n: &str| {
+        matches!(
+            n,
+            "i" | "j" | "k" | "n" | "idx" | "index" | "place" | "position"
+        )
+    };
+    place(second) && !place(first)
 }
 
 impl Parser<'_> {
@@ -272,14 +296,16 @@ impl Parser<'_> {
         let span = self.span();
         let says = |m: String| slip(span, m);
         Some(match self.peek() {
-            Tok::Name(w) if w == "then" || w == "do" => says(format!(
-                "a block goes in `{{ }}` in Rivet, with no `{w}` and no `end`"
-            ))
-            .help(if w == "then" {
-                "`if ready { start() }`"
-            } else {
-                "`while waiting { ... }`, `for item in list { ... }`"
-            }),
+            Tok::Name(w) if w == "then" || w == "do" => {
+                let d = says(format!("{}with no `{w}` and no `end`", habits::BLOCK)).help(
+                    if w == "then" {
+                        "`if ready { start() }`"
+                    } else {
+                        "`while waiting { ... }`, `for item in list { ... }`"
+                    },
+                );
+                self.luau_block(d, span.start)
+            }
             Tok::Name(w) if matches!(w.as_str(), "elseif" | "elif") => self.write(
                 says(format!("`{w}` is `else if` in Rivet")),
                 span,
@@ -297,7 +323,12 @@ impl Parser<'_> {
                 true,
             ),
             // `part:Destroy()`
-            Tok::Colon if matches!(self.peek2(), Tok::Name(_)) && *self.tok(2) == Tok::LParen => {
+            Tok::Colon
+                if matches!(self.peek2(), Tok::Name(_))
+                    && *self.tok(2) == Tok::LParen
+                    && self.tok_touches(1)
+                    && self.tok_touches(0) =>
+            {
                 let Tok::Name(m) = self.peek2() else {
                     return None;
                 };
@@ -310,6 +341,37 @@ impl Parser<'_> {
             }
             _ => return None,
         })
+    }
+
+    /// `d`, with the block from `at` to its `end` in `{ }`.
+    fn luau_block(&self, d: Diagnostic, at: u32) -> Diagnostic {
+        match habits::luau_block(self.text, at as usize, false) {
+            Some((block, end)) => self.write(d, Span::new(at as usize, end), block, true),
+            None => d,
+        }
+    }
+
+    /// `function add(a: int): int ... end`, whose word is at `word` and whose
+    /// `( )` ends at `head`, with the type it `gives` after that.
+    fn luau_function(
+        &self,
+        d: Diagnostic,
+        word: Span,
+        head: u32,
+        gives: Option<&str>,
+    ) -> Diagnostic {
+        let line = self.text[head as usize..]
+            .find('\n')
+            .map_or(self.text.len(), |n| head as usize + n);
+        let Some((block, end)) = habits::luau_block(self.text, line, true) else {
+            return self.write(d, word, "fn".to_string(), true);
+        };
+        let params = &self.text[word.end as usize..head as usize];
+        let gives = gives.map_or(String::new(), |g| {
+            format!(" -> {}", habits::as_type(g).unwrap_or(g.to_string()))
+        });
+        let text = format!("fn{params}{gives}{block}");
+        self.write(d, Span::new(word.start as usize, end), text, true)
     }
 
     /// Whether the token `n` on starts where the one before it ends.
@@ -345,7 +407,37 @@ impl Parser<'_> {
         let (span, word, sure) = d;
         let was = self.quote(span);
         let d = slip(span, format!("`{was}` is `{word}` in Rivet"));
+        // Luau's has its lines up to an `end`.
+        if was.ends_with("function")
+            && let Some(head) = self.head_end()
+        {
+            let rest = &self.text[head as usize..];
+            let rest = &rest[..rest.find('\n').unwrap_or(rest.len())];
+            let gives = rest.trim().strip_prefix(':').map(str::trim);
+            if rest.trim().is_empty()
+                || gives.is_some_and(|g| !g.contains('{') || g.starts_with('{'))
+            {
+                return Some(self.luau_function(d, span, head, gives));
+            }
+        }
         Some(self.write(d, span, word.to_string(), sure))
+    }
+
+    /// Where the `( )` the parser is at ends.
+    fn head_end(&self) -> Option<u32> {
+        let mut deep = 0;
+        for t in &self.tokens[self.pos..] {
+            match t.tok {
+                Tok::LParen => deep += 1,
+                Tok::RParen => deep -= 1,
+                Tok::Newline => return None,
+                _ => {}
+            }
+            if deep == 0 {
+                return (t.tok == Tok::RParen).then_some(t.span.end);
+            }
+        }
+        None
     }
 
     /// `Red, Blue => ...`: cases of one arm go with `|` between them.
@@ -450,24 +542,15 @@ impl Parser<'_> {
                 let pair = self.quote(from).to_string();
                 let of = self.quote(self.tree.expr(over).span).to_string();
                 // The place comes first, whichever way round they were.
-                let placed = |n: &str| {
-                    matches!(
-                        n,
-                        "i" | "j" | "k" | "n" | "idx" | "index" | "place" | "position"
-                    )
-                };
                 let turned = match pair.split_once(',').map(|(a, b)| (a.trim(), b.trim())) {
-                    Some((item, place)) if placed(place) && !placed(item) => {
+                    Some((item, place)) if place_last(item, place) => {
                         format!("{place}, {item}")
                     }
                     _ => pair.clone(),
                 };
                 let list = format!("for ({turned}) in {of}.enumerate()");
                 let map = format!("for ({pair}) in {of}");
-                let d = slip(
-                    self.mark(names, stop),
-                    "two names in a `for` go in `( )` in Rivet",
-                );
+                let d = slip(self.mark(names, stop), TWO_NAMES);
                 let (d, text) = match kind {
                     "map" => (d.help(format!("`{map} {{`")), map),
                     "list" => (d.help(format!("`{list} {{`")), list),
@@ -501,7 +584,19 @@ impl Parser<'_> {
                 if steps {
                     d.help("a range counts up by 1; for other steps count with a `var` and `while`")
                 } else {
-                    self.write(d.help(format!("`for {line} {{`")), span, line, true)
+                    let d = d.help(format!("`for {line} {{`"));
+                    // Luau's has its lines up to an `end`.
+                    let after = self.span();
+                    let luau = matches!(self.peek(), Tok::Name(w) if w == "do")
+                        .then(|| habits::luau_block(self.text, after.start as usize, false))
+                        .flatten();
+                    match luau {
+                        Some((block, end)) => {
+                            let whole = Span::new(span.start as usize, end);
+                            self.write(d, whole, format!("{line} {block}"), true)
+                        }
+                        None => self.write(d, span, line, true),
+                    }
                 }
             }
             _ => return None,
@@ -540,6 +635,14 @@ impl Parser<'_> {
                 "`??` is followed by a value, or by `return`, `continue` or `break`, not by a block",
             )
             .help("do the lines first: `if found == nil { ... }`, and then `let it = found ?? return`");
+        }
+        let before = self.pos.checked_sub(1).map(|i| &self.tokens[i].tok);
+        if matches!(before, Some(Tok::Try | Tok::Catch)) {
+            return slip(
+                start,
+                super::habits::TRY_BLOCK,
+            )
+            .help("`catch await store.GetAsync(key)` gives a `Result`: `match` it for its `Ok(value)` and its `Err(error)`");
         }
         self.bump();
         self.eat(&Tok::Newline);
@@ -743,6 +846,21 @@ impl Parser<'_> {
         if self.at(&Tok::At) {
             let attrs = self.attrs()?;
             return self.decl(start, attrs);
+        }
+        if *self.peek2() == Tok::Newline
+            && !self.text.is_empty()
+            && let Tok::Name(w) = self.peek()
+        {
+            match w.as_str() {
+                "repeat" => return Err(habits::repeat(self.text, start)),
+                "do" => {
+                    let says = "a block of its own has no `do` and no `end` in Rivet";
+                    return Err(slip(start, says).help(
+                        "write its lines alone: a name is known to the end of the block it is in",
+                    ));
+                }
+                _ => {}
+            }
         }
         if decl_keyword(self.peek())
             || (matches!(self.peek(), Tok::Name(_))
@@ -1404,6 +1522,43 @@ impl Parser<'_> {
         Ok(bs)
     }
 
+    /// `i--`, whose `--` starts a comment.
+    fn one_less(&self, e: ExprId) -> Option<Diagnostic> {
+        let span = self.tree.expr(e).span;
+        let line = self.text.get(span.end as usize..)?.lines().next()?;
+        if line.trim_end() != "--" {
+            return None;
+        }
+        let name = &self.text[span.start as usize..span.end as usize];
+        let whole = Span::new(span.start as usize, span.end as usize + 2);
+        let new = format!("{name} -= 1");
+        let d = Diagnostic::new(whole, format!("`{name}--` is `{new}` in Rivet"))
+            .help("`--` starts a comment");
+        Some(self.write(d, whole, new, true))
+    }
+
+    /// `on hit { |damage| ... }`, whose names go before the `{`.
+    fn names_inside(&self, signal: ExprId) -> Diagnostic {
+        let open = self.span();
+        let names = &self.text[open.end as usize..];
+        let from = names.len() - names.trim_start().len();
+        let d = Diagnostic::new(open, "what an event gives is named before the `{` in Rivet");
+        let Some(len) = names[from + 1..].find('|').map(|n| n + 2) else {
+            return d;
+        };
+        let names = &names[from..from + len];
+        let end = open.end as usize + from + len;
+        let event = self.tree.expr(signal).span;
+        let event = &self.text[event.start as usize..event.end as usize];
+        let d = d.help(format!("`on {event} {names} {{ ... }}`"));
+        self.write(
+            d,
+            Span::new(open.start as usize, end),
+            format!("{names} {{"),
+            true,
+        )
+    }
+
     /// A statement that is not a declaration.
     fn simple(&mut self) -> R<StmtId> {
         let start = self.span();
@@ -1413,6 +1568,9 @@ impl Parser<'_> {
                 self.bump();
                 let signal = self.postfix()?;
                 let until = self.until()?;
+                if self.at(&Tok::LBrace) && *self.peek2() == Tok::Pipe {
+                    return Err(self.names_inside(signal));
+                }
                 let (params, block) = self.passed()?;
                 StmtKind::On {
                     signal,
@@ -1484,6 +1642,9 @@ impl Parser<'_> {
                     }
                 } else {
                     let (e, _) = self.climb(left, L_POSTFIX, L_COALESCE)?;
+                    if let Some(d) = self.one_less(e) {
+                        return Err(d);
+                    }
                     StmtKind::Expr(e)
                 }
             }
@@ -2056,6 +2217,16 @@ impl Parser<'_> {
         let word = self.tokens[self.pos.saturating_sub(1)].span;
         let not = self.eat(&Tok::Not);
         let word = word.to(self.prev_end());
+        let none = matches!(self.peek(), Tok::Nil)
+            || matches!(self.peek(), Tok::Name(w) if matches!(w.as_str(), "None" | "null" | "undefined"));
+        if none && !self.text.is_empty() {
+            let op = if not { "!=" } else { "==" };
+            let whole = word.to(self.span());
+            let value = self.quote(self.tree.expr(left).span);
+            let d = slip(whole, "`is` asks for a type or a case, and nil is neither")
+                .help(format!("`{value} {op} nil`"));
+            return Err(self.write(d, whole, format!("{op} nil"), true));
+        }
         if !self.eat(&Tok::Dot) {
             return Ok(ExprKind::Is(left, not, self.ty()?));
         }

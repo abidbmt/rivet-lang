@@ -158,13 +158,16 @@ pub(super) const KEYWORDS: &[(&str, Tok)] = &[
 const MEND_NAME: u8 = 0x0e;
 const MEND_FILL: u8 = 0x0f;
 
-/// Each stands for its token and the end of the line, in place of the `\n`.
-const MEND_ENDS: &[(u8, u8)] = &[
-    (0x10, b')'),
-    (0x11, b']'),
-    (0x12, b'}'),
-    (0x13, b'{'),
-    (0x14, b','),
+/// Each stands for its tokens and the end of the line, in place of the `\n`.
+const MEND_ENDS: &[(u8, &[u8])] = &[
+    (0x10, b")"),
+    (0x11, b"]"),
+    (0x12, b"}"),
+    (0x13, b"{"),
+    (0x14, b","),
+    (0x1a, b"}}"),
+    (0x1b, b"}}}"),
+    (0x1c, b"}}}}"),
 ];
 
 /// Each stands for a closer left out and the byte after it: `max(1, 2` before
@@ -184,6 +187,27 @@ const MEND_PAIRS: &[(u8, u8, u8)] = &[
     (0x18, b'}', b'}'),
 ];
 
+/// What another language writes for a token of Rivet's with fewer bytes: this
+/// byte and one that says which, then `MEND_FILL` to the end of what was
+/// written.
+const MEND_WORD: u8 = 0x19;
+const MEND_WORDS: &[(&str, &[Tok])] = &[
+    ("&&", &[Tok::And]),
+    ("elif", &[Tok::Else, Tok::If]),
+    ("elseif", &[Tok::Else, Tok::If]),
+    ("class", &[Tok::Struct]),
+    ("unless", &[Tok::If, Tok::Not]),
+];
+
+/// `word`, which another language writes, as the token of Rivet's it is.
+pub fn mend_word(word: &str) -> Option<String> {
+    let i = MEND_WORDS.iter().position(|(w, _)| *w == word)?;
+    let mut out = String::from(MEND_WORD as char);
+    out.push((b' ' + i as u8) as char);
+    out.extend((2..word.len()).map(|_| MEND_FILL as char));
+    Some(out)
+}
+
 /// The byte that is `with` and `then`.
 pub fn mend_pair(with: u8, then: u8) -> Option<char> {
     let (b, ..) = MEND_PAIRS.iter().find(|m| m.1 == with && m.2 == then)?;
@@ -197,7 +221,13 @@ pub fn ends_line(b: u8) -> bool {
 
 /// The byte that is `with` and the end of its line.
 pub fn mend_end(with: u8) -> Option<char> {
-    let (b, _) = MEND_ENDS.iter().find(|m| m.1 == with)?;
+    mend_ends(b'\n', with)
+}
+
+/// The byte that is `with` and what `b`, the end of a line, is already.
+pub fn mend_ends(b: u8, with: u8) -> Option<char> {
+    let there = MEND_ENDS.iter().find(|m| m.0 == b).map_or(&[][..], |m| m.1);
+    let (b, _) = (MEND_ENDS.iter()).find(|m| m.1.split_last() == Some((&with, there)))?;
     Some(*b as char)
 }
 
@@ -413,6 +443,33 @@ fn foreign(text: &str, start: usize, ch: char) -> Diagnostic {
     if rest.starts_with("&&") {
         return made(2, "`&&` is `and` in Rivet", "and".to_string(), true);
     }
+    if ch == ';' {
+        return semicolon(text, start);
+    }
+    if ch == '&' {
+        let of_self = line[1..].starts_with("self") || line[1..].starts_with("mut self");
+        let long = if line[1..].starts_with("mut ") { 5 } else { 1 };
+        let before = text[..start].trim_end_matches(' ');
+        let takes = before.ends_with(['(', ',', '=', '[', ':', '<']);
+        if of_self || takes {
+            let says = if of_self {
+                "`self` is written alone in Rivet, with no `&`"
+            } else {
+                "a value is given as it is in Rivet, with no `&`"
+            };
+            return made(long, says, String::new(), true);
+        }
+        return Diagnostic::new(
+            Span::new(start, start + 1),
+            "Rivet has no `&`: Luau's function does it",
+        )
+        .coded("syntax")
+        .help("`bit32.band(a, b)`; `and` is between two conditions");
+    }
+    if ch == '#' && (line[1..].starts_with(' ') || line[1..].is_empty()) {
+        let says = "a comment starts with `--` in Rivet";
+        return made(1, says, "--".to_string(), true);
+    }
     if ch == '#' {
         let long = line[1..]
             .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
@@ -442,6 +499,78 @@ fn foreign(text: &str, start: usize, ch: char) -> Diagnostic {
     Diagnostic::new(
         Span::new(start, start + ch.len_utf8()),
         format!("`{ch}` is not part of Rivet"),
+    )
+}
+
+/// `let a = 1;`, and the head of `for (let i = 0; i < 3; i++) {`.
+fn semicolon(text: &str, start: usize) -> Diagnostic {
+    let fix = |span: Span, title: &str, new: String| Fix::Replace {
+        title: title.to_string(),
+        span,
+        text: new,
+    };
+    let from = text[..start].rfind('\n').map_or(0, |n| n + 1);
+    let line = text[from..].lines().next().unwrap_or("");
+    let indent = line.len() - line.trim_start().len();
+    let one = Span::new(start, start + 1);
+    if let Some(d) = counting(text, from + indent, line.trim_start()) {
+        return d;
+    }
+    let after = &line[start - from + 1..];
+    if after.trim().is_empty() || after.trim_start().starts_with("--") {
+        return Diagnostic::new(one, "a line ends without a `;` in Rivet")
+            .coded("syntax")
+            .old_form(fix(one, "Take the `;` away", String::new()));
+    }
+    let gap = after.len() - after.trim_start().len();
+    let d = Diagnostic::new(
+        one,
+        "each statement has a line of its own in Rivet, with no `;`",
+    )
+    .coded("syntax");
+    if line.contains('{') {
+        return d;
+    }
+    let span = Span::new(start, start + 1 + gap);
+    let new = format!("\n{}", " ".repeat(indent));
+    d.old_form(fix(span, "Put it on the next line", new))
+}
+
+/// `for (let i = 0; i < 3; i++)`, a `for` over the numbers it counts.
+fn counting(text: &str, at: usize, line: &str) -> Option<Diagnostic> {
+    let head = line.strip_prefix("for")?.trim_start().strip_prefix('(')?;
+    let mut parts = head.splitn(3, ';');
+    let (first, test, step) = (parts.next()?, parts.next()?.trim(), parts.next()?);
+    let step = step[..step.find(')')?].trim();
+    let whole = Span::new(at, at + line.find(')')? + 1);
+    let d =
+        Diagnostic::new(whole, "a `for` that counts is written `for i in 1..3`").coded("syntax");
+    let (name, from) = first.split_once('=')?;
+    let (name, from) = (name.split_whitespace().last()?, from.trim());
+    let up = step == format!("{name}++") || step == format!("++{name}") || {
+        let gap = |s: &str| s.replace(' ', "");
+        gap(step) == format!("{name}+=1")
+    };
+    let to = test.strip_prefix(name)?.trim_start();
+    let to = match (to.strip_prefix("<="), to.strip_prefix('<')) {
+        (Some(to), _) => to.trim().to_string(),
+        (_, Some(to)) => match to.trim().parse::<i64>() {
+            Ok(n) => (n - 1).to_string(),
+            Err(_) => format!("{} - 1", to.trim()),
+        },
+        _ => return Some(d),
+    };
+    if !up || text[at..].is_empty() {
+        return Some(d);
+    }
+    let new = format!("for {name} in {from}..{to}");
+    Some(
+        d.help(format!("`{new} {{`: a range takes its last value too"))
+            .old_form(Fix::Replace {
+                title: format!("Write `{new}`"),
+                span: whole,
+                text: new,
+            }),
     )
 }
 
@@ -546,6 +675,7 @@ impl Lexer<'_> {
                 0 if self.i >= self.bytes.len() => break,
                 b if self.mended && b != b'\n' && ends_line(b) => self.mended_end(b)?,
                 MEND_NAME if self.mended => self.mended_name(),
+                MEND_WORD if self.mended => self.mended_word(),
                 b if self.mended && MEND_PAIRS.iter().any(|m| m.0 == b) => self.mended_pair(b)?,
                 _ => self.token()?,
             }
@@ -570,14 +700,17 @@ impl Lexer<'_> {
     /// A line's end that is the token left out there too.
     fn mended_end(&mut self, b: u8) -> Result<(), Diagnostic> {
         let start = self.i;
-        match MEND_ENDS.iter().find(|m| m.0 == b).map(|m| m.1) {
-            Some(b'{') => {
-                self.open.push(Open::Brace(start));
-                self.push(Tok::LBrace, start);
+        let with = MEND_ENDS.iter().find(|m| m.0 == b).map(|m| m.1);
+        for &ch in with.unwrap_or_default() {
+            self.i = start;
+            match ch {
+                b'{' => {
+                    self.open.push(Open::Brace(start));
+                    self.push(Tok::LBrace, start);
+                }
+                b',' => self.push(Tok::Comma, start),
+                _ => self.close(ch)?,
             }
-            Some(b',') => self.push(Tok::Comma, start),
-            Some(with) => self.close(with)?,
-            None => {}
         }
         self.i = start;
         self.newline();
@@ -598,6 +731,15 @@ impl Lexer<'_> {
             }
         }
         Ok(())
+    }
+
+    fn mended_word(&mut self) {
+        let start = self.i;
+        let (word, toks) = MEND_WORDS[(self.peek(1) - b' ') as usize % MEND_WORDS.len()];
+        self.i += word.len();
+        for t in toks {
+            self.push(t.clone(), start);
+        }
     }
 
     fn mended_name(&mut self) {
@@ -657,6 +799,11 @@ impl Lexer<'_> {
             || word(b"and")
             || word(b"or")
             || word(b"else")
+            || self.mended
+                && rest.first() == Some(&MEND_WORD)
+                && rest.get(1).is_some_and(|&b| {
+                    MEND_WORDS[(b - b' ') as usize % MEND_WORDS.len()].1[0] == Tok::Else
+                })
     }
 
     fn token(&mut self) -> Result<(), Diagnostic> {
@@ -691,6 +838,13 @@ impl Lexer<'_> {
             b':' => (Tok::Colon, 1),
             b'|' => (Tok::Pipe, 1),
             b'@' => (Tok::At, 1),
+            _ if two(b'/', b'*') => {
+                let close = self.text[start..].find("*/").map(|n| start + n + 2);
+                let close = close.unwrap_or(self.bytes.len());
+                return Err(super::habits::comment_lines(
+                    self.text, start, close, "/*", "*/",
+                ));
+            }
             _ if two(b'-', b'>') => (Tok::Arrow, 2),
             _ if two(b'=', b'>') => (Tok::FatArrow, 2),
             _ if two(b'=', b'=') => (Tok::EqEq, 2),

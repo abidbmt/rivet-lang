@@ -931,7 +931,7 @@ pub fn of(message: &str) -> Option<&'static str> {
 }
 
 /// Whether `text` is `pattern`, each `*` standing for any words.
-fn fits(pattern: &str, text: &str) -> bool {
+pub(crate) fn fits(pattern: &str, text: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();
     let (first, rest) = parts.split_first().unwrap();
     let Some(mut left) = text.strip_prefix(first) else {

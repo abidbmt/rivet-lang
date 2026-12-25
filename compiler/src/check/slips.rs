@@ -7,6 +7,7 @@ use super::*;
 /// A word that runs the block after it, and how it is written.
 const BLOCK_WORDS: &[(&str, &str)] = &[
     ("after", "after(3) { ... }"),
+    ("every", "every(3) { ... }"),
     ("spawn", "spawn { ... }"),
     ("defer", "defer { ... }"),
     ("client", "client { ... }"),
@@ -27,14 +28,22 @@ pub(super) fn snake(class: &str) -> String {
     out
 }
 
+/// What is told of a word whose block is given as a value.
+pub(crate) const BLOCK_AFTER: &str = "runs the block written after it";
+
+/// What a `.Connect(...)` is told: `editor::analysis` knows it.
+pub(crate) const HEARD: &str = "an event is heard with `on` in Rivet";
+
+/// What `for (i, item) in items` is told, which `editor::analysis` knows too.
+pub(crate) const PLACES: &str =
+    "a list gives its items alone in Rivet, and each with its place through `enumerate`";
+
 impl Checker<'_> {
     /// `after(3, go)`: the word is Rivet's, and a block follows it.
     pub(super) fn block_word(&self, name: &str, span: Span) -> Option<Diagnostic> {
         let (_, form) = BLOCK_WORDS.iter().find(|(w, _)| *w == name)?;
-        Some(
-            Diagnostic::new(span, format!("`{name}` runs the block written after it"))
-                .help(format!("`{form}`")),
-        )
+        let d = Diagnostic::new(span, format!("`{name}` {BLOCK_AFTER}"));
+        Some(self.block_after(d.help(format!("`{form}`")), name, span))
     }
 
     /// `task.spawn { ... }` and `task.delay(3) { ... }`, which are Rivet's
@@ -186,13 +195,131 @@ impl Checker<'_> {
             "part.Touched".into()
         };
         match name.text.as_str() {
-            "Connect" | "connect" | "Once" | "once" | "ConnectParallel" => Some(
-                Diagnostic::new(name.span, "an event is heard with `on` in Rivet").help(format!(
-                    "`on {text} {{ ... }}`, or `on {text} |value| {{ ... }}` with what it gives"
-                )),
-            ),
+            "Connect" | "connect" | "Once" | "once" | "ConnectParallel" => {
+                let d = Diagnostic::new(name.span, HEARD);
+                Some(self.heard_by_on(event, name, &text, d))
+            }
             "Wait" | "wait" => Some(self.waits_for(name.span, &text)),
+            "Fire" | "fire" => {
+                let d = Diagnostic::new(
+                    name.span,
+                    format!("only Roblox fires `{text}`, so it has no `{}`", name.text),
+                )
+                .coded("event");
+                Some(match self.does_in_test(&name.text) {
+                    Some(help) => d.help(help),
+                    None => d.help("call the function its `on` calls; an event of the game's own is a `fn hit(damage: int) -> event`"),
+                })
+            }
             _ => None,
+        }
+    }
+
+    /// `part.Touched.Connect(|hit| { ... })` as `on part.Touched |hit| { ... }`.
+    fn heard_by_on(
+        &self,
+        event: ExprId,
+        name: &tree::Name,
+        text: &str,
+        d: Diagnostic,
+    ) -> Diagnostic {
+        let either =
+            format!("`on {text} {{ ... }}`, or `on {text} |value| {{ ... }}` with what it gives");
+        let call = self.tree.exprs.iter().enumerate().find_map(|(i, e)| {
+            let ExprKind::Call(f, args) = &e.kind else {
+                return None;
+            };
+            let of =
+                matches!(&self.tree.expr(*f).kind, ExprKind::Field(_, n) if n.span == name.span);
+            of.then_some((i as ExprId, args))
+        });
+        let Some((call, args)) = call else {
+            return d.help(either);
+        };
+        let [handler] = args.as_slice() else {
+            return d.help(either);
+        };
+        let given = self.tree.expr(handler.value);
+        let whole = self.tree.expr(call).span;
+        let from = Span {
+            end: whole.start,
+            ..whole
+        };
+        let alone = name.text != "Once"
+            && self
+                .tree
+                .stmts
+                .iter()
+                .any(|s| matches!(s.kind, StmtKind::Expr(e) if e == call));
+        let (head, edits) = match &given.kind {
+            ExprKind::Closure { body, .. } => {
+                let shown = self.text_of(handler.value);
+                let bars = shown.split('|').nth(1).unwrap_or("").to_string();
+                let bars = if bars.is_empty() {
+                    String::new()
+                } else {
+                    format!(" |{bars}|")
+                };
+                let body = match body {
+                    tree::ClosureBody::Block(b) => b.span,
+                    tree::ClosureBody::Expr(_) => {
+                        return d.help(format!("`on {text}{bars} {{ ... }}`"));
+                    }
+                };
+                let gap = Span {
+                    start: self.tree.expr(event).span.end,
+                    end: body.start,
+                };
+                let last = Span {
+                    start: body.end,
+                    end: whole.end,
+                };
+                let head = format!("`on {text}{bars} {{ ... }}`");
+                (
+                    head,
+                    vec![
+                        (from, "on ".into()),
+                        (gap, format!("{bars} ")),
+                        (last, String::new()),
+                    ],
+                )
+            }
+            // `part.Touched.Connect(on_touched)`, a function of the game.
+            ExprKind::Name(f) => {
+                let takes = match self.lookup(f) {
+                    Some(Binding::Fn(id)) => self.p.fns[id as usize]
+                        .params
+                        .iter()
+                        .map(|&l| self.p.locals[l as usize].name.clone())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    _ => "value".to_string(),
+                };
+                let bars = if takes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" |{takes}|")
+                };
+                let end = Span {
+                    start: self.tree.expr(event).span.end,
+                    end: whole.end,
+                };
+                let head = format!("{bars} {{ {f}({takes}) }}");
+                (
+                    format!("`on {text}{head}`"),
+                    vec![(from, "on ".into()), (end, head)],
+                )
+            }
+            _ => return d.help(either),
+        };
+        let d = d.help(head);
+        if alone {
+            d.old_form(Fix::Several {
+                title: format!("Write `on {text}`"),
+                edits,
+            })
+        } else {
+            d
         }
     }
 
@@ -632,7 +759,7 @@ impl Checker<'_> {
     }
 
     /// Whether `e` is a side of an operator, where a `??` needs brackets.
-    fn beside_operator(&self, e: ExprId) -> bool {
+    pub(super) fn beside_operator(&self, e: ExprId) -> bool {
         self.tree.exprs.iter().any(|x| match &x.kind {
             ExprKind::Binary(_, a, b) => *a == e || *b == e,
             ExprKind::Prefix(_, a) => *a == e,

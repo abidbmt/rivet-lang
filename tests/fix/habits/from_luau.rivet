@@ -1,0 +1,140 @@
+-- What a Luau writer types by habit. Each function holds one.
+
+--[[ A comment over
+     two lines. ]]
+
+fn then_end(coins: int) {
+    if coins == 0 then
+        print("none")
+    end
+}
+
+fn elseif_chain(coins: int) {
+    if coins == 0 then
+        print("none")
+    elseif coins < 10 then
+        print("a few")
+    else
+        print("many")
+    end
+}
+
+fn one_line(coins: int) {
+    if coins > 0 then print("some") end
+}
+
+fn while_do() {
+    var left = 3
+    while left > 0 do
+        left -= 1
+    end
+}
+
+fn counts() {
+    for i = 1, 3 do
+        print(i)
+    end
+}
+
+fn repeats() {
+    var tries = 0
+    repeat
+        tries += 1
+    until tries > 3
+}
+
+function named(coins: int)
+    print(coins)
+end
+
+local function twice(n: number): number
+    return n * 2
+end
+
+fn joins(name: string, coins: int) {
+    print("Hi " .. name)
+    print("Hi " .. name .. ", " .. tostring(coins) .. " coins")
+}
+
+fn loud(name: string) {
+    print(name:upper())
+}
+
+fn picks(coins: int, best: int?) {
+    let word = coins > 1 and "coins" or "coin"
+    let top = best and best or 0
+    let next = best or 1
+    print("{word} {top} {next}")
+}
+
+workspace.ChildAdded:Connect(function(child)
+    -- What it is stays.
+    print(child.Name)
+end)
+
+fn gone(child: Instance) {
+    print(child.Name)
+}
+
+workspace.ChildRemoved:Connect(gone)
+
+fn makes() {
+    let folder = Instance.new("Folder")
+    folder.Name = "Doors"
+    folder.Parent = workspace
+}
+
+fn services() {
+    print(game.Players.MaxPlayers)
+}
+
+type Item = {
+    name: string,
+    cost: number,
+}
+
+fn types(names: {string}, prices: {[string]: number}) {
+    print("{names.len()} {prices.len()}")
+}
+
+fn nothing(best: number?) {
+    if best ~= nil then print(best) end
+}
+
+fn later() {
+    after(3, shows)
+    after(3, function()
+        shows()
+    end)
+    spawn(shows)
+}
+
+fn shows() {
+    print("later")
+}
+
+fn libraries() {
+    print(floor(2.5))
+}
+
+then_end(0)
+elseif_chain(0)
+one_line(0)
+while_do()
+counts()
+repeats()
+named(1)
+print(twice(2))
+joins("Ana", 2)
+loud("Ana")
+picks(2, nil)
+makes()
+services()
+print(Item(name: "Rope", cost: 5).cost)
+types([], [:])
+nothing(1)
+libraries()
+
+test("a sum", function()
+    expect(1 + 1).to.equal(2)
+end)
