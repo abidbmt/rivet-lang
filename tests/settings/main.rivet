@@ -192,6 +192,11 @@ test("an action gets a new key, two on one key are said, and the keys are there 
     await task.wait(0.1)
     has(await says(ana), "can't be chosen")
 
+    -- Nor the key that opens the menu.
+    chooses(ana, .O)
+    await task.wait(0.1)
+    expect(await key_codes(ana) == "Enum.KeyCode.R Enum.KeyCode.Q Enum.KeyCode.E")
+
     -- A gamepad's button is no key for the keyboard.
     chooses(ana, .ButtonY)
     await task.wait(0.1)
