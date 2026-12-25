@@ -97,22 +97,23 @@ client input struct Keys {
     @keys(.MouseRightButton, .ButtonL1, touch: nil)
     zoom: bool
 
-    @keys(.J, .ButtonStart, touch: "Again")
+    @keys(.J, .DPadUp, touch: "Again")
     again: bool
 
     @keys(.T, .DPadDown, touch: "Friend")
     meet: bool
 
-    @keys(.Two, .DPadUp, touch: nil)
+    -- These two are for the mouse alone: Start and Select are Roblox's own on a controller, and do nothing here.
+    @keys(.Two, .ButtonStart, touch: nil)
     chase: bool
 
-    @keys(.N, .DPadLeft, touch: nil)
+    @keys(.N, .ButtonSelect, touch: nil)
     way: bool
 
     @keys(.G, .ButtonB, touch: "Wheels")
     gear: bool
 
-    @keys(.L, .ButtonSelect, touch: "Land")
+    @keys(.L, .DPadLeft, touch: "Land")
     home: bool
 
     @keys(.K, .DPadRight, touch: "Keys")
@@ -135,7 +136,7 @@ fn help_text(mouse: bool, grips: bool, friends: int) -> string {
     }
 
     let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
-    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the target   right stick in: lock it   A: the next one   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   Start: behind the grey one   Select: before the runway, to land"
+    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the target   right stick in: lock it   A: the next one   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   D-pad up: behind the grey one   D-pad left: before the runway, to land"
 }
 
 -- How far the circle goes from the nose for who sits inside, in radians: as far as the head turns with ease.
@@ -908,6 +909,10 @@ client {
 
     -- The other way to hold the mouse: from the circle to the stick, or back.
     on Keys.way.Pressed {
+        if not by_mouse {
+            return
+        }
+
         grips = not grips
         grip = Vector2.zero
         helper = Helper()
@@ -918,7 +923,7 @@ client {
     }
 
     on Keys.chase.Pressed {
-        chasing = not chasing
+        chasing = by_mouse and not chasing
     }
 
     screen.run()
