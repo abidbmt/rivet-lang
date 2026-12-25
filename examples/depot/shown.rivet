@@ -5,7 +5,8 @@ use sides.{Side}
 use squads.{Kind, spot, right_of, in_line}
 use wire.{Word, Fresh, Plight}
 use view.{eye}
-use look.{side_color, picked_color, body_of, barrel}
+use look.{side_color, picked_color}
+use bodies.{Body, take_body, put_away, figure_of, barrel_of, fallen_color}
 use shots.{draw_shot}
 
 -- What a player sees of the squads. The server says where a squad is, what shape it has and who of it still stands;
@@ -19,19 +20,21 @@ let STRIDE = 0.5            -- how far through a step of the legs each stud take
 let LEADS = 0.4             -- seconds that a squad follows a click before the server has spoken
 let TRAIL = 4               -- studs between two points of the way a squad came
 let TRAILS = 14
+let BURST = 0.09            -- seconds between two shots of a machine gun
 let LIES = 30               -- seconds that the fallen lie there
 let AHEAD = 170             -- studs before one's base where the first picture looks
 
 pub struct Man {
     number: int
-    part: Part
-    barrel: Part?
+    body: Body
+    barrel: Body?
     at: Vector3
     spot: Vector3           -- where he belongs
     face: number
     aims: number            -- where his barrel points
     stride: number = 0
     low: number = 0         -- 1 when he lies on the ground
+    walks: bool = true
 }
 
 pub struct Shown {
@@ -83,7 +86,6 @@ pub client let ground = make_field()
 
 pub client let shown: [int: Shown] = [:]
 pub client var my_side = Side.West
-client let bodies = Folder(Name: "Squads", Parent: workspace)
 client let picked: Set[int] = Set([])
 
 -- The server's step now, from when its words arrive: the soonest of them is the best measure.
@@ -98,10 +100,21 @@ pub client fn step_now() -> number {
     (os.clock() - began) / STEP
 }
 
+client fn put_man_away(man: Man) {
+    put_away(man.body)
+
+    if let barrel = man.barrel {
+        put_away(barrel)
+    }
+}
+
+client fn color_now(squad: Shown) -> Color3 {
+    if picked.has(squad.id) { picked_color(squad.side) } else { side_color(squad.side) }
+}
+
 client fn throw_away(squad: Shown) {
     for man in squad.men {
-        man.part.Destroy()
-        man.barrel?.Destroy()
+        put_man_away(man)
     }
 }
 
@@ -151,16 +164,14 @@ client fn lay_out(squad: Shown, at: Vector3) {
 
 client fn add_man(squad: Shown, number: int, at: Vector3) {
     let face = math.atan2(squad.front.Z, squad.front.X)
-    let part = body_of(squad.kind, squad.side, bodies)
-
-    if picked.has(squad.id) {
-        part.Color = picked_color(squad.side)
-    }
+    let color = color_now(squad)
+    let body = take_body(figure_of(squad.kind, true, false, 0), color) ?? return
+    let barrel = barrel_of(squad.kind)
 
     squad.men.push(Man(
         number: number,
-        part: part,
-        barrel: barrel(squad.kind, squad.side, bodies),
+        body: body,
+        barrel: if barrel != nil { take_body(barrel, color) } else { nil },
         at: at,
         spot: at,
         face: face,
@@ -248,14 +259,25 @@ pub client remote fn see_words(tick: int, words: [Word]) {
 
 client fn falls(squad: Shown, man: Man) {
     squad.men.retain(|other| other != man)
-    man.barrel?.Destroy()
-    let part = man.part
-    let lies = CFrame(man.at + Vector3(0, 0.7, 0)) * CFrame.Angles(0, -man.face, 0)
-    part.CFrame = if squad.kind.on_wheels() { lies } else { lies * CFrame.Angles(0, 0, math.pi / 2) }
-    part.Color = side_color(squad.side).Lerp(Color3(0, 0, 0), 0.6)
+    let color = fallen_color(squad.side)
+
+    if squad.kind.on_wheels() {
+        man.body.paint(color)
+        man.barrel?.paint(color)
+
+        after(LIES) {
+            put_man_away(man)
+        }
+
+        return
+    }
+
+    put_man_away(man)
+    let lies = take_body(.Fallen, color) ?? return
+    lies.part.CFrame = lies.at(CFrame(man.at) * CFrame.Angles(0, -man.face + math.random() - 0.5, 0))
 
     after(LIES) {
-        part.Destroy()
+        put_away(lies)
     }
 }
 
@@ -276,14 +298,26 @@ pub client remote fn see_gone(ids: [int]) {
     }
 }
 
--- Shots that a man of each kind is seen to fire in a second.
-fn shots(kind: Kind) -> number {
+-- How often a man of each kind is seen to fire in a second, and how many shots one after another.
+fn shots(kind: Kind) -> (number, int) {
     match kind {
-        Rifles => 0.5
-        Gunners => 2.2
-        Car => 3
-        Gun => 0
+        Rifles => (0.5, 1)
+        Gunners => (0.5, 5)
+        Car => (0.7, 4)
+        Gun => (0, 1)
     }
+}
+
+-- Where his shots leave: the end of his rifle.
+client fn muzzle(kind: Kind, man: Man) -> Vector3 {
+    let (ahead, high) = match kind {
+        Rifles => (4, if man.low > 0.5 { 1 } else { 4 })
+        Gunners => (7, 1.1)
+        Car | Gun => (8, 6)
+    }
+
+    let way = if kind.on_wheels() { man.aims } else { man.face }
+    man.at + Vector3(math.cos(way) * ahead, high, math.sin(way) * ahead)
 }
 
 client fn fire(squad: Shown, dt: number) {
@@ -293,14 +327,19 @@ client fn fire(squad: Shown, dt: number) {
         return
     }
 
-    squad.due += shots(squad.kind) * squad.men.len() * (1 - squad.pinned * 0.22) * dt * (0.5 + math.random())
+    let (often, burst) = shots(squad.kind)
+    squad.due += often * squad.men.len() * (1 - squad.pinned * 0.22) * dt * (0.5 + math.random())
 
     while squad.due >= 1 {
         squad.due -= 1
         let man = squad.men[math.random(1, squad.men.len())]
         let at = foe.men[math.random(1, foe.men.len())]
-        let miss = Vector3(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5) * 9
-        draw_shot(man.at + Vector3(0, 3 - man.low * 2, 0), at.at + Vector3(0, 1.5, 0) + miss)
+        let from = muzzle(squad.kind, man)
+
+        for i in 1..burst {
+            let miss = Vector3(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5) * 9
+            draw_shot(from, at.at + Vector3(0, 1.5, 0) + miss, squad.side, wait: (i - 1) * BURST)
+        }
     }
 }
 
@@ -344,7 +383,8 @@ pub client fn paint(id: int, is_picked: bool) {
 
     if let squad = shown[id] {
         for man in squad.men {
-            man.part.Color = if is_picked { picked_color(squad.side) } else { side_color(squad.side) }
+            man.body.paint(color_now(squad))
+            man.barrel?.paint(color_now(squad))
         }
     }
 }
@@ -402,27 +442,34 @@ client fn step_man(squad: Shown, man: Man, spot: Vector3, dt: number) {
         man.face = turned(man.face, angle_of(way), if wheels { share * 0.3 } else { share })
     }
 
+    man.walks = walks and not wheels
     man.aims = turned(man.aims, angle_of(to_foe), share * 0.6)
     let lies = not wheels and not walks and (squad.pinned >= 1 or squad.foe != 0 and man.number % 3 != 0)
     man.low = math.lerp(man.low, if lies { 1 } else { 0 }, math.min(dt * 5, 1))
 }
 
-client fn frame_of(kind: Kind, man: Man) -> CFrame {
-    let size = man.part.Size
+-- Changes a man's shape when he gets up, lies down or sets the other foot forward.
+client fn hold_himself(squad: Shown, man: Man) {
+    let figure = figure_of(squad.kind, man.walks, man.low > 0.5, man.stride)
 
-    if kind.on_wheels() {
-        return CFrame(man.at + Vector3(0, size.Y / 2 + 0.4, 0)) * CFrame.Angles(0, -man.face, 0)
+    if figure != man.body.figure {
+        let body = take_body(figure, color_now(squad)) ?? return
+        put_away(man.body)
+        man.body = body
     }
-
-    let bob = math.abs(math.sin(man.stride)) * 0.5
-    let high = math.lerp(size.Y / 2 + bob, size.X / 2, man.low)
-    CFrame(man.at + Vector3(0, high, 0)) * CFrame.Angles(0, -man.face, 0) * CFrame.Angles(0, 0, -man.low * math.pi / 2)
 }
 
-fn barrel_frame(kind: Kind, man: Man, barrel: Part) -> CFrame {
-    let up = if kind == .Gun { 0.5 } else { 0.03 }
-    let high = if kind == .Gun { 4 } else { 6.2 }
-    CFrame(man.at + Vector3(0, high, 0)) * CFrame.Angles(0, -man.aims, 0) * CFrame.Angles(0, 0, up) * CFrame(barrel.Size.X / 2, 0, 0)
+client fn frame_of(kind: Kind, man: Man) -> CFrame {
+    let bob = if man.walks and not kind.on_wheels() { math.abs(math.sin(man.stride)) * 0.5 } else { 0 }
+    man.body.at(CFrame(man.at + Vector3(0, bob, 0)) * CFrame.Angles(0, -man.face, 0))
+}
+
+-- A turret sits on its car, and a field gun's barrel looks up.
+fn barrel_frame(kind: Kind, man: Man, barrel: Body) -> CFrame {
+    let seat = if kind == .Gun { Vector3(0.6, 3.2, 0) } else { Vector3(-0.6, 5.1, 0) }
+    let up = if kind == .Gun { 0.45 } else { 0.02 }
+    let at = CFrame(man.at) * CFrame.Angles(0, -man.face, 0) * seat
+    barrel.at(CFrame(at) * CFrame.Angles(0, -man.aims, 0) * CFrame.Angles(0, 0, up))
 }
 
 client {
@@ -462,11 +509,12 @@ client {
 
             for man in squad.men {
                 step_man(squad, man, man.spot, if out { dt * 8 } else { dt })
-                parts.push(man.part)
+                hold_himself(squad, man)
+                parts.push(man.body.part)
                 frames.push(frame_of(squad.kind, man))
 
                 if let barrel = man.barrel {
-                    parts.push(barrel)
+                    parts.push(barrel.part)
                     frames.push(barrel_frame(squad.kind, man, barrel))
                 }
             }

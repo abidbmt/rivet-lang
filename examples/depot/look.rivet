@@ -1,5 +1,4 @@
 use sides.{Side}
-use squads.{Kind}
 use factory.{Item, Machine}
 
 -- How things look: grey boxes.
@@ -7,6 +6,7 @@ use factory.{Item, Machine}
 pub let PICKED = Color3.fromRGB(250, 236, 130)
 pub let SHOT = Color3.fromRGB(255, 214, 120)
 pub let DUST = Color3.fromRGB(186, 172, 146)
+pub let SOIL = Color3.fromRGB(58, 50, 42)
 pub let GRASS = Color3.fromRGB(112, 118, 104)
 pub let BEYOND = Color3.fromRGB(38, 42, 44)
 pub let ROCK = Color3.fromRGB(150, 148, 142)
@@ -24,19 +24,14 @@ pub fn side_color(side: Side) -> Color3 {
     if side == .West { Color3.fromRGB(84, 122, 168) } else { Color3.fromRGB(168, 88, 76) }
 }
 
--- Picked men are bright, and still theirs to see.
+-- Picked men are brighter, and still their side's.
 pub fn picked_color(side: Side) -> Color3 {
-    side_color(side).Lerp(Color3(1, 1, 1), 0.6)
+    side_color(side).Lerp(Color3(1, 1, 1), 0.35)
 }
 
--- Long from back to front along x, the way a unit faces.
-fn size_of(kind: Kind) -> Vector3 {
-    match kind {
-        Rifles => Vector3(1.6, 5, 2.4)
-        Gunners => Vector3(3.8, 3.2, 2.6)
-        Car => Vector3(12, 6, 7)
-        Gun => Vector3(9, 4, 5)
-    }
+-- Each side's shots have a color, so that one sees who fires at whom.
+pub fn shot_color(side: Side) -> Color3 {
+    if side == .West { Color3.fromRGB(176, 220, 255) } else { Color3.fromRGB(255, 176, 96) }
 }
 
 -- A part that is only there to be seen: nothing touches it, and it throws no shadow.
@@ -53,25 +48,6 @@ pub client fn drawn(name: string, size: Vector3, color: Color3, into: Instance, 
         CastShadow: false,
         Parent: into,
     )
-}
-
-fn barrel_of(kind: Kind) -> Vector3 {
-    match kind {
-        Rifles | Gunners => Vector3(0, 0, 0)
-        Car => Vector3(9, 1, 1)
-        Gun => Vector3(13, 1.6, 1.6)
-    }
-}
-
--- The barrel of a car or a field gun, that turns to whom it fires at.
-pub client fn barrel(kind: Kind, side: Side, into: Folder) -> Part? {
-    if kind.on_wheels() { drawn("Barrel", barrel_of(kind), side_color(side).Lerp(Color3(0, 0, 0), 0.35), into) } else { nil }
-}
-
-pub client fn body_of(kind: Kind, side: Side, into: Folder) -> Part {
-    let body = drawn("Unit", size_of(kind), side_color(side), into)
-    body.CastShadow = kind.on_wheels()
-    body
 }
 
 pub fn item_color(item: Item) -> Color3 {
