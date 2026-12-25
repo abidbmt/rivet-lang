@@ -24,6 +24,7 @@ use crate::types::{NEVER, Ty, TypeId};
 
 mod entities;
 pub mod exports;
+mod gone;
 mod hides;
 pub mod limits;
 mod sending;
@@ -741,6 +742,8 @@ fn write_with(
         order_rows: false,
         own_rows: false,
         listens: false,
+        gone: gone::Gone::default(),
+        stays_here: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
@@ -1209,9 +1212,26 @@ fn write_with(
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     let hears = (followed.iter()).any(|&i| matches!(program.shows[i as usize], ShowKey::Heard));
     w.listens = hears;
+    w.gone = gone::Gone::new(program);
+    let screens = crate::runtime::Screens {
+        hears,
+        gone: used.iter().any(|&e| match &program.expr(e).kind {
+            TExprKind::Follow(_, f) | TExprKind::RowField(_, f) => w.gone.reads(program, *f),
+            TExprKind::Remake {
+                shows, body, part, ..
+            } => {
+                !shows.is_empty()
+                    && std::iter::once(body)
+                        .chain(part)
+                        .any(|&f| w.gone.reads(program, f))
+            }
+            _ => false,
+        }),
+    };
     w.patch_rows = patch_rows;
     w.order_rows = order_rows;
     w.own_rows = own_rows;
+    w.stays_here = screens.gone;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
     let top: HashSet<LocalId> = program
@@ -1356,7 +1376,7 @@ fn write_with(
         w.lines(crate::runtime::TAGS);
     }
     if !followed.is_empty() {
-        w.lines(&crate::runtime::follow(hears));
+        w.lines(&crate::runtime::follow(screens));
         if followed
             .iter()
             .any(|&i| matches!(program.shows[i as usize], ShowKey::Given(_)))
@@ -1370,22 +1390,25 @@ fn write_with(
             )
         };
         if used.iter().any(|&e| part(e) && w.head_gives(e).is_none()) {
-            w.lines(crate::runtime::PART);
+            w.lines(&crate::runtime::part_alone(screens));
         }
         if keyed_rows || named {
             w.lines(crate::runtime::COPY);
         }
         if named {
-            w.lines(crate::runtime::PART_NAMED);
+            w.lines(&crate::runtime::part_named(screens));
         }
         if keyed_rows {
             w.lines(&crate::runtime::rows(
-                patch_rows, order_rows, own_rows, hears,
+                patch_rows, order_rows, own_rows, screens,
             ));
         }
         w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
             w.lines(crate::runtime::TICK);
+            if w.tick_order.iter().any(|&v| w.gone.reads(program, v)) {
+                w.lines(crate::runtime::TICK_GONE);
+            }
             let lists: Vec<String> = w
                 .tick_order
                 .iter()
@@ -3825,6 +3848,11 @@ struct Writer<'a> {
     own_rows: bool,
     /// A screen on this side listens to Roblox's own Instances (`rivet_see`).
     listens: bool,
+    /// What reads a field of an entity, which may be gone when a change asks
+    /// a screen for it (`rivet_stay`).
+    gone: gone::Gone,
+    /// Whether some screen on this side does.
+    stays_here: bool,
     /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -9152,7 +9180,7 @@ impl Writer<'_> {
                     && self.ent.is_empty()
                     && self.fuse.is_none()
                 {
-                    self.tick_row(name, &target, &tick, &shows, f);
+                    self.tick_row(name, &target, &tick, &shows, *v, f);
                     continue;
                 }
                 // One that follows the clock runs every frame, and mostly
@@ -9167,6 +9195,7 @@ impl Writer<'_> {
                 });
                 let set = self.temp();
                 self.setter(&set, f, &target, last.as_deref(), clock);
+                let set = self.stays(set, *v, name, prop);
                 // What a parameter was given follows only what its call
                 // gave: a value that follows nothing is set once.
                 if shows
@@ -9190,6 +9219,15 @@ impl Writer<'_> {
                 let (fields, f) = (fields.clone(), *f);
                 let set = self.temp();
                 self.setter(&set, f, &target, None, false);
+                let set = match self.gone.reads(self.p, f) {
+                    true => {
+                        let kept = self.temp();
+                        let set = self.stays(set, *v, name, prop);
+                        self.line(&format!("local {kept} = {set}"));
+                        kept
+                    }
+                    false => set,
+                };
                 self.line(&format!("{set}({item})"));
                 let row = match &self.row {
                     Some((r, _)) => r.clone(),
@@ -9214,6 +9252,19 @@ impl Writer<'_> {
             }
         }
         self.at = saved;
+    }
+
+    /// What a property's `set` is given as to what it follows: `set` itself,
+    /// or one that leaves the property as it is where the value `v` reads an
+    /// entity that is gone.
+    fn stays(&self, set: String, v: TExprId, name: &str, prop: &str) -> String {
+        if !self.gone.reads(self.p, v) {
+            set
+        } else if prop == "Text" {
+            format!("rivet_stay({set}, {name})")
+        } else {
+            format!("rivet_stay({set})")
+        }
     }
 
     /// A row's table, when `parent` is the owner of the row being written
@@ -9441,7 +9492,16 @@ impl Writer<'_> {
             let value = body.tail.expect("a following property gives a value");
             let saved = self.at;
             self.at = self.rivet_line(v);
-            self.line("table.insert(rivet_tick_runs, @native function()");
+            // One that reads entities goes on after the row of one that is
+            // gone.
+            let gone = self.gone.reads(self.p, v);
+            self.line(&match gone {
+                true => format!(
+                    "table.insert(rivet_tick_runs, rivet_tick_over(rivet_ticks[{}][1], @native function(from: number)",
+                    tick.list
+                ),
+                false => "table.insert(rivet_tick_runs, @native function()".to_string(),
+            });
             self.indent += 1;
             let (list, insts, lasts, i) = (self.temp(), self.temp(), self.temp(), self.temp());
             self.line(&format!("local {list} = rivet_ticks[{}]", tick.list));
@@ -9458,8 +9518,16 @@ impl Writer<'_> {
                 names.join(", "),
                 reads.join(", ")
             ));
-            self.line(&format!("for {i} = #{insts}, 1, -1 do"));
+            let from = if gone {
+                "from".into()
+            } else {
+                format!("#{insts}")
+            };
+            self.line(&format!("for {i} = {from}, 1, -1 do"));
             self.indent += 1;
+            if gone {
+                self.line(&format!("rivet_tick_at = {i}"));
+            }
             // The names it reads and declares get names of their own here:
             // around it they may live in a table of their function's.
             let mut outer: Vec<(LocalId, String, bool)> = Vec::new();
@@ -9509,7 +9577,7 @@ impl Writer<'_> {
             self.indent -= 1;
             self.line("end");
             self.indent -= 1;
-            self.line("end)");
+            self.line(if gone { "end))" } else { "end)" });
             self.at = saved;
         }
     }
@@ -9518,7 +9586,15 @@ impl Writer<'_> {
     /// columns (`tick_loops`): its value now, set at once; or, with what else
     /// it follows, a function that sets it now and on those changes, and finds
     /// the value it set last through the row's handle.
-    fn tick_row(&mut self, name: &str, target: &str, tick: &Tick, shows: &[u32], f: TExprId) {
+    fn tick_row(
+        &mut self,
+        name: &str,
+        target: &str,
+        tick: &Tick,
+        shows: &[u32],
+        v: TExprId,
+        f: TExprId,
+    ) {
         let TExprKind::Closure { body, .. } = &self.p.expr(f).kind else {
             unreachable!("a following property's value is a function value")
         };
@@ -9538,8 +9614,21 @@ impl Writer<'_> {
         if others.is_empty() {
             let value = body.tail.expect("a following property gives a value");
             let t = self.temp();
-            self.bind(&t, value, Some(&t));
-            self.line(&format!("{target} = {t}"));
+            if self.gone.reads(self.p, v) {
+                self.line(&format!("local {t}"));
+                let set = self.temp();
+                self.line(&format!("local function {set}()"));
+                self.indent += 1;
+                self.fn_block(body, &Tail::Assign(t.clone()));
+                self.line(&format!("{target} = {t}"));
+                self.indent -= 1;
+                self.line("end");
+                let set = self.stays(set, v, name, &tick.prop);
+                self.line(&format!("{set}()"));
+            } else {
+                self.bind(&t, value, Some(&t));
+                self.line(&format!("{target} = {t}"));
+            }
             let mut args = vec![format!("rivet_ticks[{}]", tick.list), name.to_string(), t];
             args.extend(caps);
             self.line(&format!("rivet_tick({})", args.join(", ")));
@@ -9571,6 +9660,7 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
+        let set = self.stays(set, v, name, &tick.prop);
         self.line(&format!(
             "rivet_follow({name}, {set}, {})",
             others.join(", ")
@@ -9855,6 +9945,7 @@ impl Writer<'_> {
                 part,
                 keyed,
                 itself,
+                anew,
                 fields,
                 order,
             } => {
@@ -9953,7 +10044,11 @@ impl Writer<'_> {
                             o.text,
                             f.text,
                             listed.is_some(),
-                            if flat { "flat" } else { "deep" },
+                            match flat {
+                                _ if *anew => "anew",
+                                true => "flat",
+                                false => "deep",
+                            },
                             sets.join(", ")
                         ));
                     } else if let Some(again) = part
@@ -9974,8 +10069,13 @@ impl Writer<'_> {
                             sets.join(", ")
                         ));
                     } else {
+                        // Where a screen reads an entity, whether this does.
+                        let keeps = match self.stays_here {
+                            true => format!("{}, ", self.gone.reads(self.p, body)),
+                            false => String::new(),
+                        };
                         self.line(&format!(
-                            "rivet_remake({}, {}, {})",
+                            "rivet_remake({}, {}, {keeps}{})",
                             o.text,
                             f.text,
                             sets.join(", ")
