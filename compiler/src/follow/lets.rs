@@ -10,6 +10,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::{Sent, fresh, held, holds_instance, root, stmt_blocks, type_keys};
+use crate::source::Span;
 use crate::typed::*;
 
 /// Every `let` that holds a struct, list or map.
@@ -238,31 +239,98 @@ pub fn of_screens(p: &Program) -> HashMap<LocalId, TExprId> {
             view_block(p, body, &mut out);
         }
     }
+    let named = Named::new(p);
+    for b in blocks(p) {
+        for s in &b.stmts {
+            if let TStmt::Let { local, value, span } = s
+                && follows(p, *local)
+                && named.makes(*span)
+            {
+                out.insert(*local, *value);
+            }
+        }
+    }
     out
+}
+
+/// The lines of the blocks that name what they make (`Program::named_blocks`),
+/// which stand among the lines around them.
+pub(super) struct Named<'a> {
+    blocks: &'a [Span],
+    /// What runs later: a handler, a function value.
+    later: Vec<Span>,
+}
+
+impl Named<'_> {
+    pub fn new(p: &Program) -> Named<'_> {
+        let mut later = Vec::new();
+        if !p.named_blocks.is_empty() {
+            for b in blocks(p) {
+                later.extend(b.stmts.iter().filter(|s| runs_later(s)).map(|s| s.span()));
+            }
+            let remade: HashSet<TExprId> = p
+                .exprs
+                .iter()
+                .filter_map(|x| match &x.kind {
+                    TExprKind::Remake { body, .. } => Some(*body),
+                    _ => None,
+                })
+                .collect();
+            let closures = p.exprs.iter().enumerate().filter(|(e, x)| {
+                matches!(x.kind, TExprKind::Closure { .. }) && !remade.contains(&(*e as TExprId))
+            });
+            later.extend(closures.map(|(_, x)| x.span));
+        }
+        Named {
+            blocks: &p.named_blocks,
+            later,
+        }
+    }
+
+    /// Whether a line runs as such a block is made.
+    pub fn makes(&self, line: Span) -> bool {
+        let around = self.blocks.iter().filter(|b| b.holds(line));
+        let Some(block) = around.min_by_key(|b| b.end - b.start) else {
+            return false;
+        };
+        let later = |l: &&Span| l.holds(line) && block.holds(**l);
+        self.later.iter().find(later).is_none()
+    }
+}
+
+/// Whether the lines of a statement run later than those around it, by a
+/// handler or on a thread.
+pub(super) fn runs_later(s: &TStmt) -> bool {
+    matches!(
+        s,
+        TStmt::On { .. }
+            | TStmt::After { .. }
+            | TStmt::Spawn { .. }
+            | TStmt::Client { .. }
+            | TStmt::Defer { .. }
+    )
+}
+
+/// Whether a `let` follows what it was worked out from. What `let (a, b) =
+/// pair` takes apart follows as `pair` does.
+fn follows(p: &Program, l: LocalId) -> bool {
+    let l = &p.locals[l as usize];
+    !l.mutable && matches!(l.made, Made::No | Made::Parts)
 }
 
 fn view_block(p: &Program, b: &Block, out: &mut HashMap<LocalId, TExprId>) {
     for s in &b.stmts {
-        if let TStmt::Let { local, value, .. } = s {
-            let l = &p.locals[*local as usize];
-            // What `let (a, b) = pair` takes apart follows as `pair` does.
-            if !l.mutable && matches!(l.made, Made::No | Made::Parts) {
-                out.insert(*local, *value);
-            }
+        if let TStmt::Let { local, value, .. } = s
+            && follows(p, *local)
+        {
+            out.insert(*local, *value);
         }
         for e in crate::effects::stmt_roots(s) {
             view_expr(p, e, out);
         }
-        match s {
-            TStmt::On { .. }
-            | TStmt::After { .. }
-            | TStmt::Spawn { .. }
-            | TStmt::Client { .. }
-            | TStmt::Defer { .. } => {}
-            _ => {
-                for inner in stmt_blocks(s) {
-                    view_block(p, inner, out);
-                }
+        if !runs_later(s) {
+            for inner in stmt_blocks(s) {
+                view_block(p, inner, out);
             }
         }
     }

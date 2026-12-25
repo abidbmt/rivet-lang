@@ -289,7 +289,12 @@ fn flat_fields(p: &Program, out: &mut Storage) {
                 continue;
             };
             let en = &p.enums[*e as usize];
-            if !en.has_data() {
+            // A client's `.mine` is sent what the field holds, as it is.
+            let mirrored = p
+                .mine_fields
+                .iter()
+                .any(|(t, names)| *t == s as StructId && names.contains(name));
+            if !en.has_data() || mirrored {
                 continue;
             }
             let most = en.cases.iter().map(|c| c.fields.len()).max().unwrap_or(0);
