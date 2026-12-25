@@ -48,7 +48,7 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 
 | Job | Off Roblox, interpreted | Off Roblox, native | On Roblox |
 |---|---|---|---|
-| swarm | Rivet 1.107, target 1.216 | Rivet 0.258, target 0.290 | Rivet 1.524, target 1.751 |
+| swarm (2026-12-25) | Rivet 2.66, target 1.55 | Rivet 0.661, target 0.343 | Rivet 2.32, target 1.23 |
 | towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
 | snapshot, µs a snapshot | Rivet 13.63, target 14.65 | Rivet 2.86, target 3.19 | Rivet 14.67, target 15.59 |
 | snapshot, µs a cast | Rivet 0.251, target 0.258 | Rivet 0.121, target 0.135 | Rivet 1.365, target 1.337 (even) |
@@ -56,13 +56,17 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 | screens, µs a label | Rivet 0.338, target 0.318 | Rivet 0.300, target 0.267 | Rivet 6.37, target 6.24 (even) |
 | screens, µs a price | Rivet 0.485, target 0.357 | Rivet 0.454, target 0.291 | Rivet 11.0, target 10.5 |
 
+**The swarm is behind its target, by choice.** Its mobs are a plain list of structs since 25 December
+2026, which `retain` steps, in their order, with a test of `frozen` and `burning` for each. It was
+ahead (1.107, 0.258 and 1.524) with a form of its own, `entity struct`, which kept the mobs in groups
+by those two, as the target does. A whole game's step is faster without that form
+([decision](../../decisions/2026-12-25-2100-only-plain-structs.md)).
+
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
 [towers/step12.out](towers/step12.out)); the target on Roblox was slower that day than in step 11.
-What changed in the Luau, each in decisions.md 2026-12-14: the swarm is written with `entity struct
-Mob`, which the compiler keeps in groups by `burning` and `frozen` as the target does, and walks
-once per group with those known; columns carry their type for native code; `math.abs(x) > 500` is
-two compares. The towers' `cell()` gives its sum back untested and the sum, a list's index, is left
+What changed in the Luau, each in decisions.md 2026-12-14: columns carry their type for native code;
+`math.abs(x) > 500` is two compares. The towers' `cell()` gives its sum back untested and the sum, a list's index, is left
 to the index test; `towers[t]` is tested once for `nearest[t]` and `best[t]` too, since the three
 only ever grow together. Screens are below them; networking is below too.
 

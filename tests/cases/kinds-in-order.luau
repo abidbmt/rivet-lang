@@ -1,31 +1,6 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local rivet_thread, rivet_unwind
 
-local Spark = rivet_entity("Spark", {"at"})
-local Spark_at = Spark.at
-
-local function rivet_add_Spark(v1)
-	local free = Spark[3]
-	local s = #free
-
-	if s > 0 then
-		local f = free[s]
-		free[s] = nil
-		s = f
-	else
-		s = Spark[1] + 1
-		Spark[1] = s
-	end
-
-	Spark[2] += 1
-	local n = (Spark[4][s] or 0) + 1
-	Spark[4][s] = n
-	local h = s + n * 16777216
-	Spark[5][s] = h
-	Spark_at[s] = v1
-	return h
-end
-
 local rivet_goes_Mode = {
 	names = { "Idle", "Busy" },
 	ways = {
@@ -37,31 +12,30 @@ local rivet_goes_Mode = {
 }
 
 local failed: {any} = {1, 2, 3}
+local sparks: {any} = {}
 
-local function both(spark, a: number, b: number, spark_slot)
-	if not spark_slot then
-		spark_slot = spark % 16777216
+local function both(spark: {any}, a: number, b: number)
+	return spark[1] * 100 + a * 10 + b
+end
 
-		if Spark[5][spark_slot] ~= spark then
-			spark_slot = nil
-		end
-	end
-
-	return Spark_at[spark_slot or rivet_slot(Spark, spark)] * 100 + a * 10 + b
+local function light(i: number)
+	local spark: {any} = {i}
+	table.insert(sparks, spark)
+	return spark
 end
 
 local function add(i: number)
-	return both(rivet_add_Spark(i), failed[i] or rivet_past_end(failed, i), failed[i] or rivet_past_end(failed, i))
+	return both(light(i), failed[i] or rivet_past_end(failed, i), failed[i] or rivet_past_end(failed, i))
 end
 
-rivet_logs:Output("add {add(1)}, {Spark.len()} there", { ["add(1)"] = add(1), ["Spark.len()"] = Spark[2] })
+rivet_logs:Output("add {add(1)}, {sparks.len()} there", { ["add(1)"] = add(1), ["sparks.len()"] = #sparks })
 
-task.delay(0, rivet_thread("`after` at kinds-in-order.rivet:25", function()
+task.delay(0, rivet_thread("`after` at kinds-in-order.rivet:33", function()
 	print(add(5))
 end, true))
 
-task.delay(1, rivet_thread("`after` at kinds-in-order.rivet:29", function()
-	rivet_logs:Output("the stop came after the add: {Spark.len()} there", { ["Spark.len()"] = Spark[2] })
+task.delay(1, rivet_thread("`after` at kinds-in-order.rivet:37", function()
+	rivet_logs:Output("the stop came after the add: {sparks.len()} there", { ["sparks.len()"] = #sparks })
 end, true))
 
 local function end_(box: {any}, life)
@@ -72,7 +46,7 @@ local function end_(box: {any}, life)
 end
 
 local box: {any} = {0}
-task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at kinds-in-order.rivet:44", @native function()
+task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at kinds-in-order.rivet:52", @native function()
 	local _1 = rivet_defer(function()
 		box[1] += 1
 	end)
@@ -89,7 +63,7 @@ rivet_logs:Output("a lifetime ended: {end(box, life)}", { ["end(box, life)"] = e
 local function hear(bell: {any}, life)
 	local before: number = bell[1]
 
-	life:Connect(rivet_thread("`on` at kinds-in-order.rivet:64", function()
+	life:Connect(rivet_thread("`on` at kinds-in-order.rivet:72", function()
 		bell[1] += 1
 	end, true))
 
@@ -119,7 +93,7 @@ end
 
 local guard: {any} = {0, 0}
 
-task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at kinds-in-order.rivet:94", @native function()
+task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at kinds-in-order.rivet:102", @native function()
 	local _4 = rivet_defer(function()
 		guard[2] += 1
 	end)
@@ -148,10 +122,10 @@ end
 
 rivet_logs:Output("split {split(2, 1)}, {lost(3)}", { ["split(2, 1)"] = split(2, 1), ["lost(3)"] = lost(3) })
 
-task.delay(2, rivet_thread("`after` at kinds-in-order.rivet:122", function()
+task.delay(2, rivet_thread("`after` at kinds-in-order.rivet:130", function()
 	print(split(0, 5))
 end, true))
 
-task.delay(3, rivet_thread("`after` at kinds-in-order.rivet:126", function()
+task.delay(3, rivet_thread("`after` at kinds-in-order.rivet:134", function()
 	print(lost(0))
 end, true))

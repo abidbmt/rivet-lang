@@ -399,7 +399,7 @@ The newest still arrives: it is sent again reliably within 2 seconds, a player's
 
 ## What a remote can carry
 
-Ints, numbers, strings, bools, Roblox's values (`Vector3`, `CFrame`, `Color3`, ...), Instances, enums, and lists, structs and maps of these, keyed by strings or enums. A client can't send a saved struct or an entity: send what they hold.
+Ints, numbers, strings, bools, Roblox's values (`Vector3`, `CFrame`, `Color3`, ...), Instances, enums, and lists, structs and maps of these, keyed by strings or enums. A client can't send a saved struct: send what it holds.
 
 ```rivet
 enum Piece {

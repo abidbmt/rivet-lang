@@ -2,12 +2,8 @@ struct Thing {
     n: int = 0
 }
 
-entity struct Mote {
-    at: number = 0
-}
-
 synced let a = 1
-synced var mote = Mote.add()
+synced var life = Lifetime()
 synced var gravity = workspace.Gravity
 synced var things: Set[string] = Set([])
 

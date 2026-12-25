@@ -88,10 +88,6 @@ pub struct Effects {
     /// A change to the engine, or a signal it fires: any script's handler may
     /// then move a child, rename it, or set an attribute or a tag.
     pub engine: bool,
-    /// Entity structs some of whose things are removed.
-    pub removed: HashSet<StructId>,
-    /// Entity structs a loop goes over: `for mote in Mote`.
-    pub looped: HashSet<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
     /// A run of a block given after a call, `await turn()`: what one of
@@ -121,8 +117,6 @@ impl Effects {
         self.roblox |= other.roblox;
         self.yields |= other.yields;
         self.engine |= other.engine;
-        self.removed.extend(other.removed.iter().copied());
-        self.looped.extend(other.looped.iter().copied());
         self.all |= other.all;
         self.given |= other.given;
         self.values.extend(other.values.iter().copied());
@@ -162,13 +156,7 @@ impl Effects {
             && self.maps.is_empty()
             && self.key_removes.is_empty()
             && self.locals.is_empty()
-            && self.removed.is_empty()
             && !(self.roblox || self.yields || self.engine || self.all || self.given)
-    }
-
-    /// Whether some thing of this entity struct may be removed.
-    pub fn removes(&self, s: StructId) -> bool {
-        self.all || self.removed.contains(&s)
     }
 
     pub fn sets_field(&self, s: StructId, f: Name) -> bool {
@@ -273,10 +261,9 @@ pub fn does(p: &Program, e: TExprId) -> Does {
             _ => Does::NOTHING,
         },
         // Reading a property can run engine code and stop; a struct's field
-        // is only read, but an entity's stops when it is gone.
+        // is only read.
         TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
             Ty::Struct(..) | Ty::Data(..) => Does::ASKS,
-            Ty::Entity(s) if p.grouped.contains(s) => Does::ASKS,
             _ => Does::STOPS,
         },
         // An int's division by 0 stops, unless it is known never to be.
@@ -329,8 +316,6 @@ pub fn does(p: &Program, e: TExprId) -> Does {
         | TExprKind::SetAttr(..)
         | TExprKind::TagAdd(..)
         | TExprKind::TagRemove(..)
-        | TExprKind::EntityAdd(..)
-        | TExprKind::EntityRemove(..)
         | TExprKind::AssetOf(..)
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
@@ -355,8 +340,6 @@ pub fn does(p: &Program, e: TExprId) -> Does {
         | TExprKind::Show(_)
         | TExprKind::ShowItem(..)
         | TExprKind::Remake { .. } => Does::CHANGES,
-        // Only the head of a `for`, which walks what is there as it starts.
-        TExprKind::Entities(_) => Does::NOTHING,
         TExprKind::Error => Does::CHANGES,
     }
 }
@@ -1068,7 +1051,7 @@ fn unknown_values(p: &Program, put: &HashSet<TypeId>) -> Others {
             TExprKind::Method(..) => false,
             TExprKind::Field(o, _) => {
                 let o = p.types.strip_optional(p.expr(*o).ty);
-                matches!(p.types.get(o), Ty::Struct(..) | Ty::Entity(_))
+                matches!(p.types.get(o), Ty::Struct(..))
             }
             _ => true,
         };
@@ -1475,7 +1458,7 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
             d.locals.insert(*l);
         }
         Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s, _) | Ty::Entity(s) => {
+            Ty::Struct(s, _) => {
                 d.fields.insert((*s, *f));
             }
             // Setting a property fires its `Changed`.
@@ -1766,9 +1749,6 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         | TExprKind::Continue => {}
         // The function value it runs is counted above.
         TExprKind::Given(..) | TExprKind::Again(_) => {}
-        // Nothing keeps an entity struct's count, and a new thing is none
-        // that is there already.
-        TExprKind::EntityAdd(..) => {}
         // They note what to send once the code running now is done.
         TExprKind::Dirty(..) | TExprKind::Synced(_) => {}
         // Waits for an Instance, so any handler may run meanwhile.
@@ -1825,9 +1805,6 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             d.key_removes.extend(known_by(p, *m).map(|ty| (ty, k)));
         }
         TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => d.maps.extend(known_by(p, *m)),
-        TExprKind::EntityRemove(s, _) => {
-            d.removed.insert(*s);
-        }
         // Every player's struct, each field set again.
         TExprKind::PlayerReset(s) => {
             for (f, _, _) in &p.structs[*s as usize].fields {
@@ -1839,9 +1816,6 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             for f in &p.structs[*s as usize].life {
                 d.fields.insert((*s, *f));
             }
-        }
-        TExprKind::Entities(s) => {
-            d.looped.insert(*s);
         }
         // A player who joins, leaves or calls a remote runs the game's
         // handlers, which may change anything; joining and leaving wait.

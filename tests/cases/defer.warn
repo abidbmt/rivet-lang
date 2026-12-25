@@ -1,4 +1,4 @@
-defer.rivet:114:12: warning: this test is always `true`, so only its first branch runs
-  114 |         if true {
+defer.rivet:117:12: warning: this test is always `true`, so only its first branch runs
+  117 |         if true {
       |            ^^^^
      help: drop the `if` and keep the lines it runs

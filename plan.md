@@ -112,7 +112,7 @@ By the morning of 25 December the owner had played all seven, some of them twice
 
 ## The language
 
-- **The core stays:** functions, structs, enums with `match`, `?? return`, `until`, typed calls over the network. It is cleaned up: `entity` for five kinds of struct, one way for state to reach a player, `ask` and `tell` for remotes, `x is .Starting`.
+- **The core stays:** functions, structs, enums with `match`, `?? return`, `until`, typed calls over the network. It is cleaned up: `entity` for the three kinds of struct that are left, saved, player and tag, one way for state to reach a player, `ask` and `tell` for remotes, `x is .Starting`.
 - **`client` opens a block or a whole file,** never one line. In front of each line, 334 of 521 marks repeat what the whole file already is.
 - **Library first.** Three ideas start as a library, [rivet.act](framework/act.md): who is told what, a player's own actions at once with going back, and behaviour in states. In the sword fight test a Luau library did as well as new language. An idea becomes language only when a real game's code is worse without it. The first such reason is found: only the compiler can refuse a step that keeps something outside its thing.
 - **A new word** is added only when a game is worse without it, and two fresh readers understand it.

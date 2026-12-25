@@ -1,8 +1,11 @@
 var log: [string] = []
 
-entity struct Mote {
+struct Mote {
     age: int = 0
+    gone: bool = false
 }
+
+let motes: [Mote] = []
 
 fn note(text: string) {
     log.push(text)
@@ -100,10 +103,10 @@ fn round(players: int) {
 fn sweep() -> int {
     var seen = 0
 
-    for mote in Mote {
+    for mote in motes {
         defer {
             if mote.age > 2 {
-                Mote.remove(mote)
+                mote.gone = true
             }
         }
 
@@ -126,6 +129,7 @@ fn sweep() -> int {
         mote.age += 1
     }
 
+    motes.retain(|mote| not mote.gone)
     seen
 }
 
@@ -141,8 +145,8 @@ round(2)
 print(log.len())
 
 for age in 0..5 {
-    Mote.add(age: age)
+    motes.push(Mote(age: age))
 }
 
-print("seen {sweep()}, {Mote.len()} left")
-print("seen {sweep()}, {Mote.len()} left")
+print("seen {sweep()}, {motes.len()} left")
+print("seen {sweep()}, {motes.len()} left")

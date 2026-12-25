@@ -390,8 +390,6 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
             ["saved"]
                 | ["player"]
                 | ["tag"]
-                | ["entity"]
-                | ["client", "entity"]
                 | ["input"]
                 | ["client", "input"]
                 | ["asset"]
@@ -1460,8 +1458,8 @@ impl<'a> Checker<'a> {
     /// What each of the game's own files but `main.rivet` gives Luau code
     /// that requires it: its `pub` functions that Luau can call as they are
     /// (no remote, event, test or generic one), and its `pub` structs and
-    /// enums that are plain values (no saved, player, tag, entity or generic
-    /// one), in the order the file declares them.
+    /// enums that are plain values (no saved, player, tag or generic one), in
+    /// the order the file declares them.
     fn exports(&mut self) {
         for (m, part) in self.parts.iter().enumerate() {
             if part.name == "main.rivet"
@@ -1499,7 +1497,6 @@ impl<'a> Checker<'a> {
                             && !def.per_player
                             && def.tag.is_none()
                             && def.children.is_none()
-                            && def.entity.is_none()
                             && def.params.is_empty()
                         {
                             export.structs.push(*s);
@@ -1809,7 +1806,6 @@ impl<'a> Checker<'a> {
             | Ty::Set(_)
             | Ty::Result(..)
             | Ty::Tag(_)
-            | Ty::Entity(_)
             | Ty::Kids(_)
             | Ty::Param(_) => Some(ty),
             _ => None,
@@ -2978,8 +2974,7 @@ impl<'a> Checker<'a> {
                 let (params, made) = match self.top.get(&name) {
                     Some(&Binding::Struct(s))
                         if self.p.structs[s as usize].tag.is_none()
-                            && self.p.structs[s as usize].children.is_none()
-                            && self.p.structs[s as usize].entity.is_none() =>
+                            && self.p.structs[s as usize].children.is_none() =>
                     {
                         self.names.uses.push((path[0].span, Sym::Struct(s)));
                         (
@@ -3206,7 +3201,6 @@ impl<'a> Checker<'a> {
         let plain = !def.saved
             && !def.per_player
             && !def.asset
-            && def.entity.is_none()
             && def.tag.is_none()
             && def.input.is_none()
             && def.children.is_none();
@@ -3387,10 +3381,9 @@ impl<'a> Checker<'a> {
                 match self.top.get(*name) {
                     Some(Binding::Struct(s)) => {
                         let def = &self.p.structs[*s as usize];
-                        return match (def.tag, def.children, def.entity) {
-                            (Some(_), _, _) => self.p.types.add(Ty::Tag(*s)),
-                            (_, Some(_), _) => self.p.types.add(Ty::Kids(*s)),
-                            (_, _, Some(_)) => self.p.types.add(Ty::Entity(*s)),
+                        return match (def.tag, def.children) {
+                            (Some(_), _) => self.p.types.add(Ty::Tag(*s)),
+                            (_, Some(_)) => self.p.types.add(Ty::Kids(*s)),
                             _ if !def.params.is_empty() => {
                                 let msg = self.takes_types(name, def.params.len());
                                 self.error(span, msg);
@@ -3585,24 +3578,16 @@ impl<'a> Checker<'a> {
                     let per_player = words == ["player"];
                     let asset = words == ["asset"];
                     let value = words == ["value"];
-                    let (saved, tagged, entity, input) = match words[..] {
-                        [] | ["player"] | ["asset"] | ["value"] => (false, false, None, None),
-                        ["saved"] => (true, false, None, None),
-                        ["tag"] => (false, true, None, None),
-                        ["entity"] => (false, false, Some(Side::Server), None),
-                        ["client", "entity"] => (false, false, Some(Side::Client), None),
-                        ["input"] => (false, false, None, Some(Side::Server)),
-                        ["client", "input"] => (false, false, None, Some(Side::Client)),
+                    let (saved, tagged, input) = match words[..] {
+                        [] | ["player"] | ["asset"] | ["value"] => (false, false, None),
+                        ["saved"] => (true, false, None),
+                        ["tag"] => (false, true, None),
+                        ["input"] => (false, false, Some(Side::Server)),
+                        ["client", "input"] => (false, false, Some(Side::Client)),
                         _ => continue,
                     };
                     if (!generics.is_empty()
-                        && (saved
-                            || per_player
-                            || tagged
-                            || entity.is_some()
-                            || input.is_some()
-                            || asset
-                            || value))
+                        && (saved || per_player || tagged || input.is_some() || asset || value))
                         || (!supers.is_empty() && !tagged && !asset && !value && !words.is_empty())
                     {
                         continue;
@@ -3638,7 +3623,6 @@ impl<'a> Checker<'a> {
                         once: Vec::new(),
                         private: Vec::new(),
                         kept_as: None,
-                        entity,
                         params,
                         methods: Vec::new(),
                         input,
@@ -4214,7 +4198,6 @@ impl<'a> Checker<'a> {
             once: Vec::new(),
             private: Vec::new(),
             kept_as: None,
-            entity: None,
             params: Vec::new(),
             methods: Vec::new(),
             input: None,
@@ -4260,7 +4243,6 @@ impl<'a> Checker<'a> {
             once: Vec::new(),
             private: Vec::new(),
             kept_as: None,
-            entity: None,
             params: Vec::new(),
             methods: Vec::new(),
             input: None,
@@ -4723,10 +4705,6 @@ impl<'a> Checker<'a> {
             Ty::Class(_) => Some((
                 ty,
                 "an Instance can't be saved: save what makes it, such as its position".to_string(),
-            )),
-            Ty::Entity(_) => Some((
-                ty,
-                "an entity lives only while the server runs: save what it holds".to_string(),
             )),
             _ => Some((ty, kept.to_string())),
         }
@@ -6724,8 +6702,8 @@ impl<'a> Checker<'a> {
         }
         if let Some(sid) = sid {
             let def = &self.p.structs[sid as usize];
-            if def.tag.is_some() || def.entity.is_some() {
-                self.planned(f.name.span, "a method of a tag or entity struct");
+            if def.tag.is_some() {
+                self.planned(f.name.span, "a method of a tag struct");
                 return;
             }
         }
@@ -7127,8 +7105,6 @@ impl<'a> Checker<'a> {
                 "`player struct`"
             } else if def.tag.is_some() {
                 "`tag struct`"
-            } else if def.entity.is_some() {
-                "`entity struct`"
             } else if def.value {
                 "`value struct`"
             } else {
@@ -8154,11 +8130,7 @@ impl<'a> Checker<'a> {
                         local.name,
                         self.name_of(ty)
                     );
-                    let mut d = Diagnostic::new(local.span, msg);
-                    if self.has_entity(ty) {
-                        d = d.help("an entity's handle means nothing on the other side: send what it holds");
-                    }
-                    self.diags.push(d);
+                    self.diags.push(Diagnostic::new(local.span, msg));
                 }
                 continue;
             }
@@ -8240,16 +8212,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Whether a type holds an entity's handle.
-    fn has_entity(&self, ty: TypeId) -> bool {
-        match self.p.types.get(ty) {
-            Ty::Entity(_) => true,
-            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_entity(*t),
-            Ty::Map(k, v) => self.has_entity(*k) || self.has_entity(*v),
-            _ => false,
-        }
-    }
-
     /// Whether the server can send a value of this type to a client, which
     /// takes it as the server's: Roblox copies lists and string-keyed tables.
     fn sendable_to_client(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> bool {
@@ -8321,9 +8283,6 @@ impl<'a> Checker<'a> {
     fn unsendable_from_client(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
         let other = || "a client sends values the server can check by their type".to_string();
         match *self.p.types.get(self.p.types.base(ty)) {
-            Ty::Entity(_) => Some(
-                "an entity's handle means nothing on the other side: send what it holds".into(),
-            ),
             Ty::Rich => Some(
                 "a player's text is a `string`: the server can't trust a client's tags, so it puts the text into a `Rich` where it is shown, `\"<b>{name}</b>\"`".into(),
             ),
@@ -8626,13 +8585,16 @@ impl<'a> Checker<'a> {
                     .help("it names an old name, which saves or tags still use"),
                 );
             }
-            StmtKind::Decl { attrs, mods, .. } => {
+            StmtKind::Decl { attrs, mods, decl } => {
                 let at = attrs
                     .first()
                     .map(|a| a.span)
                     .or(mods.first().map(|m| m.span))
                     .unwrap_or(span);
-                if let Some(d) = Self::saved_player(mods).or_else(|| self.other_word(mods)) {
+                if let Some(d) = Self::saved_player(mods)
+                    .or_else(|| Self::old_entity(mods, decl))
+                    .or_else(|| self.other_word(mods))
+                {
                     self.diags.push(d);
                     return;
                 }
@@ -8984,8 +8946,6 @@ impl<'a> Checker<'a> {
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
             | TExprKind::SetAttr(..)
-            | TExprKind::EntityAdd(..)
-            | TExprKind::EntityRemove(..)
             | TExprKind::PlayerReset(_)
             | TExprKind::PlayerLifeReset(..)
             | TExprKind::Play(
@@ -9313,7 +9273,7 @@ impl<'a> Checker<'a> {
             } => {
                 let special = mods
                     .iter()
-                    .any(|m| matches!(m.text.as_str(), "saved" | "tag" | "entity" | "value"));
+                    .any(|m| matches!(m.text.as_str(), "saved" | "tag" | "value"));
                 if !generics.is_empty() && mods.iter().any(|m| m.text == "player") {
                     self.error(
                         name.span,
@@ -9850,12 +9810,7 @@ impl<'a> Checker<'a> {
                 name.text,
                 self.name_of(ty)
             );
-            let mut d = Diagnostic::new(name.span, msg);
-            if self.has_entity(ty) {
-                d = d
-                    .help("an entity's handle means nothing on the other side: sync what it holds");
-            }
-            self.diags.push(d);
+            self.diags.push(Diagnostic::new(name.span, msg));
             return;
         }
         if let Some(ty) = self.needs_instance(ty, &mut Vec::new()) {
@@ -10328,7 +10283,7 @@ impl<'a> Checker<'a> {
                             return;
                         }
                     },
-                    Ty::Struct(sid, _) | Ty::Entity(sid) => {
+                    Ty::Struct(sid, _) => {
                         if !self.open_field(sid, field) {
                             return;
                         }
@@ -11728,7 +11683,6 @@ impl<'a> Checker<'a> {
                 part: None,
                 keyed: false,
                 itself: false,
-                anew: false,
                 fields: Vec::new(),
                 order: None,
             },
@@ -12632,14 +12586,6 @@ impl<'a> Checker<'a> {
                     let ty = self.p.types.add(Ty::List(me));
                     self.p.add(TExprKind::Tagged(sid), ty, it.span)
                 }
-                ExprKind::Name(n)
-                    if let Some(Binding::Struct(sid)) = self.lookup(n)
-                        && self.p.structs[sid as usize].entity.is_some() =>
-                {
-                    let me = self.p.types.add(Ty::Entity(sid));
-                    let ty = self.p.types.add(Ty::List(me));
-                    self.p.add(TExprKind::Entities(sid), ty, it.span)
-                }
                 // `for ore in Ore` is `for ore in Ore.cases`.
                 ExprKind::Name(n)
                     if let Some(Binding::Enum(e)) = self.lookup(n)
@@ -13248,13 +13194,6 @@ impl<'a> Checker<'a> {
                 self.error(
                     span,
                     format!("`{name}` is a tag struct: `for x in {name}` goes over every one, and `{name}.add(part)` tags one"),
-                );
-                return self.err_expr(span);
-            }
-            Some(Binding::Struct(s)) if self.p.structs[s as usize].entity.is_some() => {
-                self.error(
-                    span,
-                    format!("`{name}` is an entity struct: `for x in {name}` goes over every one, and `{name}.add(...)` makes one"),
                 );
                 return self.err_expr(span);
             }
@@ -14068,141 +14007,6 @@ impl<'a> Checker<'a> {
         self.no_member(class, field, Some(of));
     }
 
-    /// `Mote.add(at: p)`, `Mote.remove(mote)`, `Mote.has(mote)` and
-    /// `Mote.len()`.
-    fn entity_call(
-        &mut self,
-        sid: StructId,
-        method: &tree::Name,
-        args: &[Arg],
-        span: Span,
-    ) -> TExprId {
-        let def = self.p.structs[sid as usize].clone();
-        let n = def.name.clone();
-        let me = self.p.types.add(Ty::Entity(sid));
-        match method.text.as_str() {
-            "add" => {
-                let mut values: Vec<(u32, TExprId)> = Vec::new();
-                let mut meant: Vec<String> = Vec::new();
-                for a in args {
-                    let Some(name) = &a.name else {
-                        let at = self.tree.expr(a.value).span;
-                        self.error(at, format!("name the field: `{n}.add(field: value)`"));
-                        self.expr(a.value, None);
-                        continue;
-                    };
-                    if !self.open_field(sid, name) {
-                        self.expr(a.value, None);
-                        meant.push(name.text.clone());
-                        continue;
-                    }
-                    let Some(i) = def.fields.iter().position(|(f, _, _)| *f == name.text) else {
-                        let near = Self::nearest(
-                            &name.text,
-                            def.fields.iter().map(|(f, _, _)| f.as_str()),
-                        );
-                        let mut d = Diagnostic::new(
-                            name.span,
-                            format!("`{n}` has no field `{}`", name.text),
-                        );
-                        if let Some(near) = near {
-                            d = d.did_you_mean(&near);
-                            meant.push(near);
-                        }
-                        self.diags.push(d);
-                        self.expr(a.value, None);
-                        continue;
-                    };
-                    self.member(name.span, Recv::Ty(me));
-                    if values.iter().any(|(j, _)| *j == i as u32) {
-                        self.error(name.span, format!("`{}` is given twice", name.text));
-                    }
-                    let v = self.expr_to(a.value, def.fields[i].1);
-                    values.push((i as u32, v));
-                }
-                let missing: Vec<&str> = def
-                    .fields
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, (f, _, d))| {
-                        d.is_none()
-                            && !values.iter().any(|(j, _)| *j == *i as u32)
-                            && !meant.iter().any(|m| f == m)
-                    })
-                    .map(|(_, (f, _, _))| f.as_str())
-                    .collect();
-                if !missing.is_empty() {
-                    let list: Vec<String> = missing.iter().map(|f| format!("`{f}`")).collect();
-                    let have = if missing.len() == 1 { "has" } else { "have" };
-                    self.error(
-                        span,
-                        format!(
-                            "`{n}.add` needs {}, which {have} no default",
-                            list.join(", ")
-                        ),
-                    );
-                }
-                for (i, (_, _, d)) in def.fields.iter().enumerate() {
-                    if let Some(d) = d
-                        && !values.iter().any(|(j, _)| *j == i as u32)
-                    {
-                        values.push((i as u32, *d));
-                    }
-                }
-                self.p.add(TExprKind::EntityAdd(sid, values), me, span)
-            }
-            "remove" | "has" => {
-                let [a] = args else {
-                    self.error(span, format!("`{n}.{}` takes one `{n}`", method.text));
-                    return self.err_expr(span);
-                };
-                if a.name.is_some() {
-                    self.error(span, format!("`{n}.{}` takes one `{n}`", method.text));
-                }
-                let v = self.expr_to(a.value, me);
-                if method.text == "remove" {
-                    self.p.add(TExprKind::EntityRemove(sid, v), UNIT, span)
-                } else {
-                    self.p.add(TExprKind::EntityHas(sid, v), BOOL, span)
-                }
-            }
-            "len" => {
-                if !args.is_empty() {
-                    self.error(span, format!("`{n}.len()` takes no values"));
-                }
-                self.p.add(TExprKind::EntityLen(sid), INT, span)
-            }
-            _ => {
-                self.no_entity_member(sid, method);
-                for a in args {
-                    self.expr(a.value, None);
-                }
-                self.err_expr(span)
-            }
-        }
-    }
-
-    fn no_entity_member(&mut self, sid: StructId, field: &tree::Name) {
-        let n = self.p.structs[sid as usize].name.clone();
-        let mut d = Diagnostic::new(
-            field.span,
-            format!(
-                "an entity struct has `{n}.add(...)`, `{n}.remove(x)`, `{n}.has(x)` and `{n}.len()`, and `for x in {n}` goes over every one"
-            ),
-        );
-        if let Some(near) = Self::nearest(&field.text, ["add", "remove", "has", "len"].into_iter())
-        {
-            d = d
-                .help(format!("did you mean `{n}.{near}`?"))
-                .fix(Fix::Replace {
-                    title: format!("Change to `{near}`"),
-                    span: field.span,
-                    text: near.to_string(),
-                });
-        }
-        self.diags.push(d);
-    }
-
     /// `Rock.add(part, hits: 3)` and `Rock.remove(rock)`.
     fn tag_call(
         &mut self,
@@ -14386,10 +14190,6 @@ impl<'a> Checker<'a> {
                     let me = self.p.types.add(Ty::Tag(sid));
                     let ty = self.p.types.add(Ty::Signal(vec![me], false));
                     return self.p.add(TExprKind::TagSignal(sid, added), ty, span);
-                }
-                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].entity.is_some() => {
-                    self.no_entity_member(sid, field);
-                    return self.err_expr(span);
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].asset => {
                     let Some(i) = self.asset_index(sid, field) else {
@@ -14772,7 +14572,7 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
             },
-            Ty::Struct(s, _) | Ty::Entity(s) => {
+            Ty::Struct(s, _) => {
                 if !self.open_field(s, field) {
                     return self.err_expr(span);
                 }
@@ -15973,7 +15773,7 @@ impl<'a> Checker<'a> {
             Ty::Set(_) => "set".to_string(),
             Ty::Struct(sid, _) => {
                 let def = &self.p.structs[*sid as usize];
-                if def.value || def.entity.is_some() {
+                if def.value {
                     return None;
                 }
                 def.name.clone()
@@ -16566,9 +16366,6 @@ impl<'a> Checker<'a> {
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     return self.tag_call(sid, method, args, span);
-                }
-                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].entity.is_some() => {
-                    return self.entity_call(sid, method, args, span);
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].per_player => {
                     if method.text == "reset" {
@@ -20301,17 +20098,15 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> TExprId {
         let def = self.p.structs[s as usize].clone();
-        if def.entity.is_some() || def.per_player {
+        if def.per_player {
             let n = &def.name;
-            let msg = if def.per_player {
+            let mut d = Diagnostic::new(
+                span,
                 format!(
                     "a `{n}` is each player's own: Rivet makes one as each joins, and `{n}.of(player)` reads it"
-                )
-            } else {
-                format!("a `{n}` is an entity: make one with `{n}.add(field: value)`")
-            };
-            let mut d = Diagnostic::new(span, msg);
-            if def.per_player && self.in_test {
+                ),
+            );
+            if self.in_test {
                 d = d.help(format!(
                     "a player joins in a test, `let ana = await join(\"Ana\")`, and theirs is `{}.of(ana)!`",
                     def.name
@@ -22867,17 +22662,6 @@ impl<'a> Checker<'a> {
                 } else {
                     "the server"
                 };
-                let entity = match (&x.kind, p.types.get(x.ty)) {
-                    (TExprKind::EntityLen(sid) | TExprKind::Entities(sid), _)
-                    | (_, Ty::Entity(sid)) => Some(*sid),
-                    _ => None,
-                };
-                if let Some(sid) = entity
-                    && p.structs[sid as usize].entity != Some(side)
-                {
-                    errors.push(told(entity_side(p, sid, x.span, here)));
-                    continue;
-                }
                 if let Some(d) = input_side(p, &x.kind, side, x.span, here) {
                     errors.push(d);
                     continue;
@@ -23180,7 +22964,6 @@ impl<'a> Checker<'a> {
     }
 }
 
-/// A use of an entity struct's things on the side they don't live on.
 /// An input struct's actions are made on each client, and heard where it
 /// says: the server for an `input struct`, the client for a `client input
 /// struct`.
@@ -23240,26 +23023,6 @@ fn input_side(p: &Program, x: &TExprKind, side: Side, at: Span, here: &str) -> O
         );
     }
     None
-}
-
-fn entity_side(p: &Program, sid: StructId, at: Span, here: &str) -> Diagnostic {
-    let name = &p.structs[sid as usize].name;
-    let (lives, help) = if p.structs[sid as usize].entity == Some(Side::Client) {
-        (
-            "each player's client",
-            "the server tells a client through a client remote",
-        )
-    } else {
-        (
-            "the server",
-            "make the client its own with `client entity struct`, or send what it needs in a client remote",
-        )
-    };
-    Diagnostic::new(
-        at,
-        format!("`{name}`s live on {lives}, and this runs on {here}"),
-    )
-    .help(help)
 }
 
 /// How many letters must be added, dropped, changed or swapped with the next

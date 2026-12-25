@@ -40,11 +40,11 @@ enum Door {
     Shut(n: int)
 }
 
-entity struct table {
+struct table {
     n: int
 }
 
-entity struct RivetList {
+struct RivetList {
     n: int
     lit: bool
 }
@@ -59,15 +59,16 @@ let doors: [Door] = [.Lock_Open, .Shut(n: 2)]
 kinds.push(.sort)
 print("{kinds} {locks} {doors} {halve(kinds.len())}")
 
-let one = table.add(n: 1)
-RivetList.add(n: 2, lit: true)
+let one = table(n: 1)
+let tables = [one]
+let lists = [RivetList(n: 2, lit: true)]
 
-for t in table {
+for t in tables {
     t.n += 1
 }
 
-for t in RivetList {
+for t in lists {
     t.n += one.n
 }
 
-print("{table.len()} {one.n} {RivetList.len()}")
+print("{tables.len()} {one.n} {lists[1].n}")

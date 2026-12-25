@@ -8,5 +8,4 @@ a struct: Foe(born: 14, hp: 14, at: 15)
 in another order: Foe(born: 16, hp: 17, at: 16)
 a value struct: Spot(x: 18, y: 18, z: 19)
 a sum: 202021
-an entity: 22 22 23
 a local: 1 1 2

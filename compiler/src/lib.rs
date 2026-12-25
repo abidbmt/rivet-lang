@@ -25,7 +25,6 @@ pub mod diag;
 pub mod doc;
 pub mod editor;
 pub mod effects;
-pub mod entities;
 pub mod fast;
 pub mod fix;
 pub mod follow;
@@ -510,9 +509,6 @@ fn ready(mut program: typed::Program, file: &SourceFile) -> typed::Program {
     }
     program.erase_distinct();
     program.carry();
-    // How entity structs are kept is chosen before any optimization level,
-    // so every level keeps them the same way.
-    program.grouped = entities::grouped(&program);
     numbers::ready(&mut program, file);
     program
 }

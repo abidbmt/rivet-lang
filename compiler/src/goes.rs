@@ -93,7 +93,7 @@ impl Goes<'_> {
             }),
             TExprKind::Field(o, f) => {
                 let sid = match self.p.types.get(self.p.expr(*o).ty) {
-                    Ty::Struct(s, _) | Ty::Entity(s) => *s,
+                    Ty::Struct(s, _) => *s,
                     _ => return None,
                 };
                 let mut path = self.path_of(*o)?;
@@ -112,7 +112,7 @@ impl Goes<'_> {
             }),
             Place::Field(o, f) => {
                 let sid = match self.p.types.get(self.p.expr(*o).ty) {
-                    Ty::Struct(s, _) | Ty::Entity(s) => *s,
+                    Ty::Struct(s, _) => *s,
                     _ => return None,
                 };
                 let mut path = self.path_of(*o)?;

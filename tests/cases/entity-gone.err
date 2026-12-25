@@ -1,0 +1,12 @@
+entity-gone.rivet:2:1: error[entity]: `entity struct` is gone: what comes by the thousand is a plain struct in a list
+  2 | entity struct Mote {
+    | ^^^^^^
+   help: write `struct Mote` and `let motes: [Mote] = []`: `motes.push(Mote(...))` adds one, and `motes.retain(|mote| ...)` goes over them and keeps those it gives `true` for
+entity-gone.rivet:7:8: error[entity]: `entity struct` is gone: what comes by the thousand is a plain struct in a list
+  7 | client entity struct GlowWorm {
+    |        ^^^^^^
+   help: write `struct GlowWorm` and `client let glow_worms: [GlowWorm] = []`: `glow_worms.push(GlowWorm(...))` adds one, and `glow_worms.retain(|glow_worm| ...)` goes over them and keeps those it gives `true` for
+entity-gone.rivet:11:5: error[entity]: `entity struct` is gone: what comes by the thousand is a plain struct in a list
+  11 | pub entity struct Crate {
+     |     ^^^^^^
+    help: write `struct Crate` and `let crates: [Crate] = []`: `crates.push(Crate(...))` adds one, and `crates.retain(|crate| ...)` goes over them and keeps those it gives `true` for

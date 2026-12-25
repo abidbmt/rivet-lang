@@ -343,16 +343,6 @@ impl Checker<'_> {
                 ));
                 b
             }
-            Ty::Entity(sid) => {
-                let name = self.p.structs[sid as usize].name.clone();
-                let me = self.read(v, span);
-                let parts = vec![
-                    Piece::Text(format!("{name}(")),
-                    Piece::Value(me),
-                    Piece::Text(")".to_string()),
-                ];
-                tail(self.joined(parts, span))
-            }
             Ty::Buffer => {
                 let me = self.read(v, span);
                 let len = self.p.add(

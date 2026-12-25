@@ -10,7 +10,7 @@
 //! drops a client's call with one outside them, so it packs again the same
 //! way. A struct a
 //! data store keeps is left out, since a save may hold anything, and so are
-//! entity, tag and children structs, which no remote carries.
+//! tag and children structs, which no remote carries.
 //!
 //! The bounds of a value are known for a whole number written as is, `a % n`
 //! with `n` at least 1 (Luau's `%` gives the sign of `n`), `math.clamp` of
@@ -18,7 +18,7 @@
 //! `for i in a..b`'s `i`, a name a `let` makes whose every value has
 //! known bounds, and a call of a named function whose last line and every
 //! `return` have known bounds. Anything else may be any int. `x.field = v`
-//! on an entity, tag or children struct gives only that struct's field a
+//! on a tag or children struct gives only that struct's field a
 //! value; on a value of no known struct, every field of that name.
 
 use crate::fast::{HashMap, HashSet};
@@ -69,7 +69,7 @@ pub fn int_fields(p: &Program) -> HashMap<(StructId, usize), Bounds> {
     let mut out = HashMap::default();
     for (s, def) in p.structs.iter().enumerate() {
         let s = s as StructId;
-        if kept[s as usize] || def.entity.is_some() || def.tag.is_some() || def.children.is_some() {
+        if kept[s as usize] || def.tag.is_some() || def.children.is_some() {
             continue;
         }
         for (i, (_, ty, default)) in def.fields.iter().enumerate() {
@@ -165,7 +165,7 @@ impl<'p> Walk<'p> {
                 Place::Local(l) => self.sets.entry(*l).or_default().push(*value),
                 Place::Field(o, name) => {
                     let p = self.p;
-                    if let Ty::Struct(st, _) | Ty::Entity(st) | Ty::Tag(st) | Ty::Kids(st) =
+                    if let Ty::Struct(st, _) | Ty::Tag(st) | Ty::Kids(st) =
                         p.types.get(p.expr(*o).ty)
                     {
                         if let Some(i) = p.structs[*st as usize].field_index(name) {

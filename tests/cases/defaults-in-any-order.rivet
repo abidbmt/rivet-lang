@@ -26,7 +26,7 @@ struct Deepest {
 
 let START = 7
 
-entity struct Mob {
+struct Mob {
     look: Hero = Hero(name: "mob")
 }
 
@@ -69,7 +69,7 @@ match game.goal {
     Idle => print("idle")
 }
 
-let mob = Mob.add()
+let mob = Mob()
 print("{mob.look.name} {mob.look.spot.x}")
 game.hero.health -= 1
 print("{game.hero.health} {Game().hero.health}")

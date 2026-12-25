@@ -5,7 +5,7 @@ enum Held {
     Bids(list: [int])
 }
 
-entity struct Mote {
+struct Mote {
     bids: [int]
 }
 
@@ -122,7 +122,7 @@ test("a list changed through any name reaches the player") {
     put(bag, 6)
     await reaches(ana)
 
-    let mote = Mote.add(bids: line)
+    let mote = Mote(bids: line)
     mote.bids.push(7)
     await reaches(ana)
 

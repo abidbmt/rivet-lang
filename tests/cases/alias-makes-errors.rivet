@@ -2,8 +2,8 @@ struct Spot {
     x: number
 }
 
-entity struct Unit {
-    x: number
+player struct Unit {
+    x: number = 0
 }
 
 type Place = Spot

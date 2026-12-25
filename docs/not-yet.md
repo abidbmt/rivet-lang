@@ -35,21 +35,21 @@ on part.Touched {
 
 Rivet has no form for Parallel Luau, and doesn't stop you from calling `task.desynchronize()`, which only works in a script under an `Actor`. Write that one piece in Luau, as an `Actor` with its script in the game's [`place/`](reference/project.md) folder. First see [whether you need it](guides/speed.md): the crowds of our own games run on one core. (Seen: 2026-12-25.)
 
-## A method on an entity or a tag
+## A method on a tag
 
 ```rivet,fails
-entity struct Unit {
-    at: Vector3
+tag struct Lamp: BasePart {
+    lit: bool = false
 
-    fn far(self) -> number {
-        self.at.Magnitude
+    fn dim(self) {
+        self.lit = false
     }
 }
 ```
 
 ```text
-main.rivet:4:8: error[planned]: a method of a tag or entity struct is planned, not built yet
-  4 |     fn far(self) -> number {
+main.rivet:4:8: error[planned]: a method of a tag struct is planned, not built yet
+  4 |     fn dim(self) {
     |        ^^^
    help: until then: write it outside, with what it is for as its first value: `fn dim(lamp: Lamp) { ... }`
 ```
@@ -57,12 +57,12 @@ main.rivet:4:8: error[planned]: a method of a tag or entity struct is planned, n
 A function beside it:
 
 ```rivet,new
-entity struct Unit {
-    at: Vector3
+tag struct Lamp: BasePart {
+    lit: bool = false
 }
 
-fn far(unit: Unit) -> number {
-    unit.at.Magnitude
+fn dim(lamp: Lamp) {
+    lamp.lit = false
 }
 ```
 

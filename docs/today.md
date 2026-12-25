@@ -1169,7 +1169,7 @@ fn sell_sword(seller: Player, buyer: Player) -> bool {
 
 ## Things in the world
 
-Every rule: [Tags and attributes](../language.md#tags-and-attributes), [Areas and hits](../language.md#areas-and-hits), [Entities](../language.md#entities).
+Every rule: [Tags and attributes](../language.md#tags-and-attributes), [Areas and hits](../language.md#areas-and-hits).
 
 ### `tag struct`
 
@@ -1223,26 +1223,25 @@ fn shoot(player: Player, from: Vector3, to: Vector3) {
 }
 ```
 
-### `entity struct`
+### Things by the thousand
 
-Things by the thousand, kept fast. [Entities](guides/entities.md)
+Bullets, sparks and enemies: plain structs in a list, and one `retain` steps them all. [Many things at once](guides/entities.md)
 
 ```rivet,new
-entity struct Spark {
+struct Spark {
     at: Vector3
     age: number = 0
 }
 
-Spark.add(at: Vector3(0, 5, 0))
+let sparks: [Spark] = []
+sparks.push(Spark(at: Vector3(0, 5, 0)))
 
 on RunService.Heartbeat |dt| {
-    for spark in Spark {
+    sparks.retain(|spark| {
         spark.age += dt
-
-        if spark.age > 3 {
-            Spark.remove(spark)
-        }
-    }
+        spark.at += Vector3(0, 10, 0) * dt
+        spark.age < 3
+    })
 }
 ```
 

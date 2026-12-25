@@ -40,7 +40,7 @@ pub fn meter(from: number) -> Meter {
     Meter(gone: gone, name: name)
 }
 
-pub entity struct Mote {
+pub struct Mote {
     at: number
 
     @private

@@ -20,9 +20,11 @@ saved struct Purse {
     coins: int = 0
 }
 
-entity struct Mine {
+struct Mine {
     at: number
 }
+
+let mines: [Mine] = []
 
 client remote fn boom(at: number) {
     print(at)
@@ -41,6 +43,7 @@ fn launch(at: number) {
 
 fn lay(at: number) {
     flying.push(at)
+    mines.push(Mine(at: at))
 }
 
 -- Told here: it knows itself.
@@ -49,7 +52,7 @@ fn fly_on(lap: Lap) {
 }
 
 fn sweep() -> int {
-    Mine.len()
+    mines.len()
 }
 
 fn step(car: Car, lap: Lap) {

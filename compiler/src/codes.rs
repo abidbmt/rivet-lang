@@ -59,7 +59,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("product", "a Robux purchase, `@product`"),
     ("instance", "an Instance's block and its children"),
     ("tag", "tag structs and attributes"),
-    ("entity", "entity structs"),
+    ("entity", "`entity struct`, which is a plain struct now"),
     ("input", "input structs and their keys"),
     ("asset", "asset structs, and the files they name"),
     ("screen", "a screen that follows values"),
@@ -500,19 +500,11 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a player's field lasts `until life`*",
         ],
     ),
-    (
-        "entity",
-        &[
-            "after the Instance, `*.add` takes fields by name*",
-            "a `*` is an entity*",
-            "* is an entity struct*",
-            "an entity struct *",
-            "an entity's handle *",
-        ],
-    ),
+    ("entity", &["`entity struct` is gone*"]),
     (
         "tag",
         &[
+            "after the Instance, `*.add` takes fields by name*",
             "a tag struct *",
             "`*` is the tag of *",
             "* is a tag struct: *",

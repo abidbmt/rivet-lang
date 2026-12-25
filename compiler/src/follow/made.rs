@@ -160,7 +160,7 @@ impl Made {
         match &x.kind {
             TExprKind::Local(l) => self.local_goes(*l, to),
             TExprKind::Field(o, f) => {
-                if let Ty::Struct(s, _) | Ty::Entity(s) = p.types.get(p.expr(*o).ty) {
+                if let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty) {
                     let from = self.node(Node::Field(*s, *f));
                     self.to[from].push(to);
                 } else {
@@ -239,7 +239,7 @@ impl Made {
         match &p.expr(e).kind {
             TExprKind::Local(l) => out.push(self.node(Node::Local(*l))),
             TExprKind::Field(o, f) => {
-                if let Ty::Struct(s, _) | Ty::Entity(s) = p.types.get(p.expr(*o).ty) {
+                if let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty) {
                     out.push(self.node(Node::Field(*s, *f)));
                 }
             }
@@ -292,7 +292,7 @@ impl Made {
                         self.goes(p, *value, to);
                     }
                     Place::Field(o, f) => {
-                        if let Ty::Struct(s, _) | Ty::Entity(s) = p.types.get(p.expr(*o).ty) {
+                        if let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty) {
                             let to = self.node(Node::Field(*s, *f));
                             self.goes(p, *value, to);
                         }
@@ -359,13 +359,6 @@ impl Made {
             TExprKind::NewStruct(s, fields) => {
                 for (f, v) in fields {
                     let to = self.node(Node::Field(*s, *f));
-                    self.goes(p, *v, to);
-                }
-            }
-            TExprKind::EntityAdd(s, fields) => {
-                for (i, v) in fields {
-                    let f = p.structs[*s as usize].fields[*i as usize].0;
-                    let to = self.node(Node::Field(*s, f));
                     self.goes(p, *v, to);
                 }
             }

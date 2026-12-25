@@ -302,7 +302,7 @@ The game is about 200 lines. Some ways to grow it, each with its guide:
 - A coin pack for Robux, granted exactly once with `@product` ([saving](../guides/saving.md)).
 - A sound and an animation when a coin is picked up ([animations and sounds](../guides/assets.md)).
 - Coins placed in Studio and tagged, rather than made in code ([tags and attributes](../guides/tags.md)).
-- A thousand coins, as an `entity struct` ([many things at once](../guides/entities.md)).
+- A thousand coins, stepped by one `retain` ([many things at once](../guides/entities.md)).
 - Publish it and read its live errors by Rivet line ([shipping](../guides/shipping.md)).
 
 The [guides](../guides/README.md) take each job further, and [the reference](../reference/README.md) has every form.

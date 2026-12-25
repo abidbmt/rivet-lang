@@ -658,12 +658,8 @@ impl Only<'_> {
             | TExprKind::SavedMine(_)
             | TExprKind::InputState(..)
             | TExprKind::Tagged(_)
-            | TExprKind::EntityLen(_)
-            | TExprKind::Entities(_)
             | TExprKind::Break(_)
             | TExprKind::Continue => true,
-            // One of an `entity struct` is put in the world.
-            TExprKind::NewStruct(..) if matches!(p.types.get(p.expr(e).ty), Ty::Entity(_)) => false,
             TExprKind::NewStruct(..)
             | TExprKind::NewMap(_)
             | TExprKind::NewSet(_)
@@ -696,7 +692,6 @@ impl Only<'_> {
             | TExprKind::AsKidsSure(..)
             | TExprKind::Child(..)
             | TExprKind::Attr(..)
-            | TExprKind::EntityHas(..)
             | TExprKind::TupleGet(..)
             | TExprKind::Animates(..) => self.kids(e, lines),
             TExprKind::Return(v) => {

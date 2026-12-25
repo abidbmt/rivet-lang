@@ -1,5 +1,5 @@
-2026-12-15  A remote's int field packs in the bytes its bounds need when a function gives its value, and an entity's field of the same name no longer hides them
-  before:  -- examples/frontier/wire.rivet: x and z went as varints, and act too, since `unit.act = STILL` on the entity Unit made every struct's `act` unknown
+2026-12-15  A remote's int field packs in the bytes its bounds need when a function gives its value
+  before:  -- examples/frontier/wire.rivet: x and z went as varints
            fn quarter(steps: int) -> int {
                math.clamp(steps // 16, 0, 2047)
            }
@@ -20,7 +20,6 @@
            at = int(at, v11.z)
            at = int(at, v11.face)
            at = int(at, v11.health)
-           at = int(at, v11.act)
   after:   -- the same Rivet; the Luau Rivet writes
            buffer.writeu16(out, at, v11.x)
            buffer.writeu16(out, at + 2, v11.z)
@@ -29,4 +28,4 @@
            buffer.writeu8(out, at + 6, v11.act)
            at += 7
   why:     Frontier's players got 19.0 KB a second each from Rivet against 15.5 by hand; now 17.2, with no change to the game's code (compiler/src/ranges.rs, tests/cases/wire_bounds.rivet)
-  undo:    easy: two rules in ranges.rs; nothing a game writes changes
+  undo:    easy: a rule in ranges.rs; nothing a game writes changes

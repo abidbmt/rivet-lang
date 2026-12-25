@@ -1,27 +1,11 @@
-15
-1 is struck
-error: value-calls.rivet:35: this Unit was removed
-  at value-calls.rivet:35, in strike
-  at value-calls.rivet:64
-  in the `spawn` at value-calls.rivet:63
-2 is cleared
-error: value-calls.rivet:42: this Unit was removed
-  at value-calls.rivet:42, in clear
-  at value-calls.rivet:68
-  in the `spawn` at value-calls.rivet:67
-3 rests
-error: value-calls.rivet:49: this Unit was removed
-  at value-calls.rivet:49, in rest
-  at value-calls.rivet:79
-  in the `spawn` at value-calls.rivet:78
-4 counts
-error: value-calls.rivet:56: this Unit was removed
-  at value-calls.rivet:56, in count
-  at value-calls.rivet:89
-  in the `spawn` at value-calls.rivet:88
-5 is told
-error: value-calls.rivet:102: this Unit was removed
-  at value-calls.rivet:102, in told
-  at value-calls.rivet:106
-  in the `spawn` at value-calls.rivet:105
-1
+18
+1 has 3
+1 is struck: 2
+2 has 3
+2 is burnt: 2
+3 has 3
+3 is awake: 2
+4 has 3
+4 has counted: 2
+5 has 3
+5 heard: 2

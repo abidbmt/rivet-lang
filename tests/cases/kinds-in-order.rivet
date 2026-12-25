@@ -7,27 +7,35 @@ struct Box {
 
 let failed = [1, 2, 3]
 
-entity struct Spark {
+struct Spark {
     at: int
 }
+
+let sparks: [Spark] = []
 
 fn both(spark: Spark, a: int, b: int) -> int {
     spark.at * 100 + a * 10 + b
 }
 
 -- A new thing, before a read that can stop.
-fn add(i: int) -> int {
-    return both(Spark.add(at: i), failed[i], failed[i])
+fn light(i: int) -> Spark {
+    let spark = Spark(at: i)
+    sparks.push(spark)
+    spark
 }
 
-print("add {add(1)}, {Spark.len()} there")
+fn add(i: int) -> int {
+    return both(light(i), failed[i], failed[i])
+}
+
+print("add {add(1)}, {sparks.len()} there")
 
 after(0) {
     print(add(5))
 }
 
 after(1) {
-    print("the stop came after the add: {Spark.len()} there")
+    print("the stop came after the add: {sparks.len()} there")
 }
 
 -- A lifetime that ends runs the `defer`s of what was tied to it.

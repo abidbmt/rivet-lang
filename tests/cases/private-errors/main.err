@@ -47,9 +47,9 @@ main.rivet:25:33: error[private]: `gone` of `Meter` is private: only `meter.rive
   25 |     ways.sort(|a, b| a.gone < b.gone)
      |                                 ^^^^
     help: it has `name`, `go()`, `total()`
-main.rivet:28:32: error[private]: `speed` of `Mote` is private: only `meter.rivet` reads and sets it
-  28 |     let mote = Mote.add(at: 1, speed: 3)
-     |                                ^^^^^
+main.rivet:28:28: error[private]: `speed` of `Mote` is private: only `meter.rivet` reads and sets it
+  28 |     let mote = Mote(at: 1, speed: 3)
+     |                            ^^^^^
     help: it has `at`
 main.rivet:29:10: error[private]: `speed` of `Mote` is private: only `meter.rivet` reads and sets it
   29 |     mote.speed = 2

@@ -24,8 +24,8 @@ fn all(way: Meter, old: Meter?, box: Lock) {
     let ways = [made, meter(2)]
     ways.sort(|a, b| a.gone < b.gone)
 
-    -- An entity's.
-    let mote = Mote.add(at: 1, speed: 3)
+    -- One of another struct's.
+    let mote = Mote(at: 1, speed: 3)
     mote.speed = 2
     print("{mote.at} {Plain(left: 2)}")
 }

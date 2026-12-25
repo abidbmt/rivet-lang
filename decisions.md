@@ -163,8 +163,8 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
   after:   server fn on_join(player: Player) { ... }
            @limit(per_second: 4)
            server remote fn buy(player: Player, item: Item) -> bool { ... }
-           saved struct Progress { ... }   entity struct Enemy { ... }   tag struct Spinner: BasePart { ... }
-  why:     each new game form reuses fn, struct or let, so none takes a word away from names: `remote` and `entity` stay usable as names.
+           saved struct Progress { ... }   tag struct Spinner: BasePart { ... }
+  why:     each new game form reuses fn, struct or let, so none takes a word away from names: `remote` and `saved` stay usable as names.
   undo:    medium
 
 2026-12-13  Rivet's grammar is bison's, with no conflict, and the parser must read exactly it
@@ -1249,41 +1249,9 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
 
 2026-12-14  Game 12 is Starfall: stars fall, break into motes, and players gather the dust
   before:  -- open pains after game 11, by rank: 13 (21st, taken by the thread making remotes unreliable, packed and capped), 36 (24th), 38 (34th)
-  after:   examples/starfall: 630 lines in seven files, answering 36 and 38 with `entity struct`
-  why:     Track 1 picks the highest-ranked open pain that no running thread holds. 36 (fast code means awkward rewrites: one list per field by hand) and 38 (many small tables mean collector pauses) have one answer: a form whose things are kept by field, so the fast layout is what the code says. A game with thousands of short-lived things shows both: motes come and go by the hundred each second.
+  after:   examples/starfall: 630 lines in seven files, answering 36 and 38 with motes in a list
+  why:     Track 1 picks the highest-ranked open pain that no running thread holds. 36 (fast code means awkward rewrites: one list per field by hand) and 38 (many small tables mean collector pauses) have one answer: Rivet writes the fast layout for the plain code. A game with thousands of short-lived things shows both: motes come and go by the hundred each second.
   undo:    easy: examples/starfall
-
-2026-12-14  `entity struct`: a column per field, and a handle per thing
-  before:  struct Orb { at: Vector3, flown: number = 0, done: bool = false }
-           let orbs: [Orb] = []
-           orbs.push(Orb(at: from))
-           for orb in orbs { if hits(orb) { orb.done = true } }   -- passing `orb` keeps a table per orb
-           orbs.retain(|orb| not orb.done)
-  after:   entity struct Mote { at: Vector3, age: number = 0 }
-           let mote = Mote.add(at: from)        -- a handle: a whole number
-           for mote in Mote { if hits(mote) { Mote.remove(mote) } }
-           Mote.has(mote)   Mote.len()          -- `Mote(...)`, saving one and sending one are errors
-  why:     pains 36 and 38. The list of structs is kept by field only while no item leaves the list (storage.rs), and real games pass items to functions, as Beacons does, so they get a table each, made and dropped by the hundred each second. An entity struct is kept by field always: a handle is a number, so passing one costs nothing, and things are removed by name, not by a flag and a `retain`. Its things live on one side (`client entity struct` for each client's own), can't be saved or sent, and a loop over them can't wait, since others may be removed meanwhile. This was language.md's planned form, written there as `enemy.remove()`; `Mote.remove(x)` matches `Spinner.remove(x)` of tag structs. A tag struct stays the form for Instances that Roblox copies to clients.
-  undo:    medium: check.rs entity_call, luau.rs entity_table, runtime.rs ENTITIES, entities.rs
-
-2026-12-14  A thing keeps its slot; a handle is the slot and how many things the slot has held
-  before:  local Mote = rivet_entity(...)        -- rows packed on Heartbeat; a handle maps to its row
-           Mote.at[Mote[6][mote] or rivet_gone(Mote)]
-  after:   local Mote_at, Mote_speed = Mote.at, Mote.speed
-           Mote_at[rivet_slot(Mote, mote)]      -- slot = mote % 2^24, checked against the slot's handle
-  why:     measured on the 50,000-mote step (bench/mote-step): handles mapped to rows that were packed between frames ran 10.6 ms a step against the hand-written bar's 4.1, with steps up to 41 ms, since the map from handle to row is a hash that grows with every handle ever given; and off Roblox, with no frames, rows were never packed. With fixed slots the column read needs no map, nothing waits for a frame, and a freed slot is used again, so the columns never grow past the most things at once. A handle is never given twice (the count in it goes up), so an old handle never reads a new thing. The cost: one added during a loop may take a removed one's slot and be visited, as in most ECS libraries; the language says so.
-  undo:    medium: runtime.rs ENTITIES, luau.rs entity_table
-
-2026-12-14  A read in a loop over things, or in a function given one, uses the slot in hand
-  before:  local function drift(mote, dt)
-               local speed = Mote_speed[rivet_slot(Mote, mote)] - ...
-               Mote_at[rivet_slot(Mote, mote)] = Mote_at[rivet_slot(Mote, mote)] + speed * dt
-  after:   local function drift(mote, dt, mote_slot)       -- the loop calls drift(mote, dt, _19)
-               if not mote_slot then mote_slot = mote % 16777216 ... end
-               local speed = Mote_speed[mote_slot or rivet_slot(Mote, mote)] - ...   -- the first read checks
-               Mote_at[mote_slot] = Mote_at[mote_slot] + speed * dt
-  why:     hard limit 2. At -O1 (entities.rs), a read where nothing since the iteration or call began can have removed one, or waited, uses the slot: a loop's slot holds a thing, and a function's, given by the caller or found once, is checked at the first read on each way through, so a removed one still stops at the line that reads it (hard limit 1: -O0 reads every field through `rivet_slot`, and both print the same). Steps on the 50,000-mote step, off Roblox, middle of nine: every read through the handle 10.6 ms; the slot found once per call, 6.8; given by the loop, 4.8; checked once, 4.50 interpreted and 2.70 native, against the hand-written bar's 4.00 and 2.68, and a table per mote's 4.60 and 3.67. The gap left interpreted is the handle check itself, which the bar doesn't make.
-  undo:    easy: luau.rs slot_params, find_slots; entities.rs
 
 2026-12-14  A test may read `math.pi`
   before:  test("a burst throws its motes around a ring") { ... math.pi ... }
@@ -1551,34 +1519,6 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
            Measured on Roblox: game 7's round 92 bytes a call before, 17 after; its board of eight 505, 89; a buy 21, 17 (bench/wire). Step 11's snapshot, 100 entities (bench/targets/snapshot/packed.out, middle of three, the same hour): 7,011 bytes before, 1,737 after (1,207 once Roblox packs them; by hand 1,612 and 1,055), 93.9 µs a snapshot before and 72.6 after (by hand 24.0); a cast 2.26 µs before and 2.98 after (by hand 1.98), 32 bytes before and 29 after. The rest is step 12's: reading takes 32 µs of the snapshot on Roblox, 7 of it making the 100 structs the handler is given, where the target reads the buffer in its loop.
   undo:    easy: luau/wire.rs (`packs` false sends every remote as it is), runtime.rs WIRE
 
-2026-12-14  An entity struct whose things never leave their loop is kept in groups by its flags
-  before:  for _2 = 1, Mob[1] do
-               local mob = _1[_2]
-               if mob then
-                   if not Mob_frozen_[_2] then
-                       Mob_position_[_2] += Mob_velocity_[_2] * dt
-                   ...
-                   local ends: number? = Mob_burning_[_2]
-                   if ends ~= nil then
-                       Mob_health_[_2] -= 1
-                       if Mob_health_[_2] <= 0 then
-                           rivet_remove(Mob, mob)
-  after:   local Mob = {rest = {n = 0, position = {}, ...}, burning = {...}, frozen = {...}, burning_frozen = {...}}
-           -- the burning group: no test of `frozen` or `burning`, which it knows
-           for mob = _12, 1, -1 do
-               local mob_velocity: vector = Mob_velocity[mob]
-               local mob_position_: vector = Mob_position[mob] + mob_velocity * dt
-               ...
-               local mob_health: number = Mob_health[mob] - 1
-               Mob_health[mob] = mob_health
-               if mob_health <= 0 then
-                   dead += 1
-                   local rivet_last = _8.n
-                   Mob_position[mob], ... = Mob_position[rivet_last], ...
-           -- the frozen group: nothing in the body touches it, so no loop
-  why:     step 12, the swarm. The step-11 target keeps mobs in four groups by what they are, as jecs keeps an archetype, so moving walks only what moves and burning only what burns; Rivet's slots walked every slot, tested each one's handle, and tested `frozen` and `burning` per mob. When no handle leaves the loop that found it (no `let` of one, no argument, no `has`, an `add` only as a statement, every `remove` of the loop's own thing the last that touches it in its turn, `continue` included), nothing can see where a thing sits, so the compiler keeps the struct as groups by its first three `bool` and optional fields and writes the loop's body once per group, with those known. A remove swaps with the group's last; setting a key moves the thing to its group; both at the end of the turn, where nothing reads it again. The loop walks each group backward with its count taken at the start, so a thing added meanwhile is not visited, which "may be visited" allows. A grouped thing's fields are shared and set from locals like a struct's. Starfall's motes are passed to `drift(mote, dt)`, so they keep slots; so does a struct walked by a loop with a `defer` in it. The swarm's Rivet is now `entity struct Mob` and `for mob in Mob` in place of a list and `retain`. Off Roblox, nine runs in turns: 1.157 ms a step interpreted against the target's 1.198, 0.230 native against 0.284 (it was 10.1 and 8.2 before step 12). `tests/cases/entity-groups.rivet` prints the same grouped and with slots, at both levels.
-  undo:    medium: entities.rs grouped, luau/entities.rs, the hooks in luau.rs (`self.p.grouped`)
-
 2026-12-14  A list kept by field has its columns typed
   before:  local enemies_position: {any}, enemies_next: {any}, enemies_health: {any} = enemies.position, enemies.next, enemies.health
   after:   local enemies_position: {vector}, enemies_next: {number}, enemies_health: {number} = enemies.position, enemies.next, enemies.health
@@ -1707,7 +1647,7 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
            print(token.worth(2))
            -- Luau: local function Token_worth(self: {any}, bonus: number) ... end
            --       print(Token_worth(token, 2))
-  why:     `function C:m()` is 7.5 per 1,000 lines of Luau and 37.8 in roblox-ts, in half and four fifths of projects (research/forms/counts.md), and three of the six real files met it first (research/real-code.md). A method is a local function named `Struct_method`, called directly: no metatable, no `:`, no lookup through `__index`. Luau inlines only local functions, at -O2 (platform/luau.md, "Only local functions … can be inlined"), and a struct stays a plain table, so saved structs and the storage passes see what they saw before. A function with no `self` is called on the struct's name, as `Instance.new` is in Roblox. `self` is the method's first value, untyped, and nowhere else. A method and a field can't share a name; a field that holds a function is called the same way, `door.opened("back")`. Not built: methods of enums, tag and entity structs, generic methods, and a method's attributes (`@native`); each says it is planned.
+  why:     `function C:m()` is 7.5 per 1,000 lines of Luau and 37.8 in roblox-ts, in half and four fifths of projects (research/forms/counts.md), and three of the six real files met it first (research/real-code.md). A method is a local function named `Struct_method`, called directly: no metatable, no `:`, no lookup through `__index`. Luau inlines only local functions, at -O2 (platform/luau.md, "Only local functions … can be inlined"), and a struct stays a plain table, so saved structs and the storage passes see what they saw before. A function with no `self` is called on the struct's name, as `Instance.new` is in Roblox. `self` is the method's first value, untyped, and nowhere else. A method and a field can't share a name; a field that holds a function is called the same way, `door.opened("back")`. Not built: methods of enums and tag structs, generic methods, and a method's attributes (`@native`); each says it is planned.
   undo:    easy: check.rs method_signature, struct_method, struct_fn; luau.rs names `.` as `_`
 
 2026-12-14  Generic structs and enums: `Signal[T]`, `Outcome[T]`, one Luau shape for every type

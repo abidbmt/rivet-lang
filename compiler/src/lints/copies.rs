@@ -285,7 +285,7 @@ impl Linter<'_> {
             Ty::List(_) | Ty::Map(..) | Ty::Set(_) => true,
             Ty::Struct(sid, _) => {
                 let s = &self.p.structs[*sid as usize];
-                !(s.value || s.saved || s.per_player || s.entity.is_some())
+                !(s.value || s.saved || s.per_player)
             }
             _ => false,
         }

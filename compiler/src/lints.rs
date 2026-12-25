@@ -1656,7 +1656,6 @@ impl<'a> Linter<'a> {
             | Ty::Class(_)
             | Ty::Tag(_)
             | Ty::Kids(_)
-            | Ty::Entity(_)
             | Ty::Data(..)
             | Ty::Enum(_) => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
@@ -1665,8 +1664,8 @@ impl<'a> Linter<'a> {
         }
     }
 
-    /// Whether a screen follows it: what it holds changes, as an entity's
-    /// health does.
+    /// Whether a screen follows it: what it holds changes, as a foe's health
+    /// does.
     fn shown(&self, l: LocalId) -> bool {
         self.p.shows.contains(&ShowKey::Local(l))
     }
@@ -1822,8 +1821,7 @@ impl<'a> Linter<'a> {
             | TExprKind::NewInstance(..)
             | TExprKind::Builtin(..)
             | TExprKind::Play(..)
-            | TExprKind::TagAdd(..)
-            | TExprKind::EntityAdd(..) => any = true,
+            | TExprKind::TagAdd(..) => any = true,
             TExprKind::Static(path, _) if !pure(path) => any = true,
             _ => {}
         });

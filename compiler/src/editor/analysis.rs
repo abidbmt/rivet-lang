@@ -451,7 +451,7 @@ impl Analysis {
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
                 Ty::Struct(s, _) => field(*s).or_else(|| method(*s)),
-                Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
+                Ty::Tag(s) | Ty::Kids(s) => field(*s),
                 Ty::OwnEnum(e, _) => case(*e).or_else(|| enum_fn(*e)),
                 _ => None,
             },
@@ -674,16 +674,6 @@ impl Analysis {
                         format!("{n}.reset(): each player's {n} as they joined"),
                     )),
                     "mine" => Some((Kind::Property, format!("{n}.mine: {n}"))),
-                    _ => None,
-                }
-            }
-            Recv::Struct(s) if p.structs[s as usize].entity.is_some() => {
-                let n = &p.structs[s as usize].name;
-                match name {
-                    "add" => Some((Kind::Method, format!("{n}.add(field: value) -> {n}"))),
-                    "remove" => Some((Kind::Method, format!("{n}.remove(x)"))),
-                    "has" => Some((Kind::Method, format!("{n}.has(x) -> bool"))),
-                    "len" => Some((Kind::Method, format!("{n}.len() -> int"))),
                     _ => None,
                 }
             }
@@ -1221,10 +1211,6 @@ impl Analysis {
                     let d = &p.structs[s as usize];
                     let word = if d.saved {
                         "saved struct".to_string()
-                    } else if d.entity == Some(crate::typed::Side::Client) {
-                        "client entity struct".to_string()
-                    } else if d.entity.is_some() {
-                        "entity struct".to_string()
                     } else if let Some(c) = d.tag {
                         format!("tag struct {}: {}", d.name, api().classes[c as usize].name)
                     } else {
@@ -1325,7 +1311,6 @@ impl Analysis {
                         names = vec!["copy".to_string()];
                     }
                 }
-                Ty::Entity(s) => struct_fields(*s, &mut out),
                 Ty::Tag(s) | Ty::Kids(s) => {
                     struct_fields(*s, &mut out);
                     if let Some(&c) = p.types.tag_bases.get(s) {
@@ -1456,9 +1441,7 @@ impl Analysis {
             Recv::Number(_) => names = vec!["parse".to_string()],
             Recv::Struct(s) => {
                 let d = &p.structs[s as usize];
-                names = if d.entity.is_some() {
-                    ["add", "remove", "has", "len"].map(String::from).to_vec()
-                } else if d.tag.is_some() {
+                names = if d.tag.is_some() {
                     ["add", "remove", "added", "removed"]
                         .map(String::from)
                         .to_vec()

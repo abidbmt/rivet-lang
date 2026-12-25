@@ -67,8 +67,7 @@
            in a map (not checked) each follow from what the form is, or are planned and say so.
            Question 5: `trade` and `crash` are in Bazaar alone, `->` and `until x.hold` in Gallery, value
            structs and operators in Hedge, `defer` in Lobby, `event fn` in Apiary and Clocktower; traits,
-           bounds, `while let`, named loops, struct patterns, `T...`, `@latest`, `@was` and `client entity
-           struct` in none. Each is the one form for its job, and step 20 asked for the general ones.
+           bounds, `while let`, named loops, struct patterns, `T...`, `@latest` and `@was` in none. Each is the one form for its job, and step 20 asked for the general ones.
            Question 6: no new name changes what code does. One old one does: a saved struct's name is its
            data store's, so renaming `saved struct Garden` starts every player fresh; that is work of its own,
            under "Start now" in the state file.

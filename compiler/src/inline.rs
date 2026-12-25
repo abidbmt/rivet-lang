@@ -242,7 +242,6 @@ fn plain_struct(p: &Program, s: StructId) -> bool {
         && !def.asset
         && def.tag.is_none()
         && def.children.is_none()
-        && def.entity.is_none()
         && def.input.is_none()
 }
 

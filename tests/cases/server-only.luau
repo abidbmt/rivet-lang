@@ -1,29 +1,5 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
-local Mine = rivet_entity("Mine", {"at"})
-local Mine_at = Mine.at
-
-local function rivet_add_Mine(v1)
-	local free = Mine[3]
-	local s = #free
-
-	if s > 0 then
-		local f = free[s]
-		free[s] = nil
-		s = f
-	else
-		s = Mine[1] + 1
-		Mine[1] = s
-	end
-
-	Mine[2] += 1
-	local n = (Mine[4][s] or 0) + 1
-	Mine[4][s] = n
-	local h = s + n * 16777216
-	Mine[5][s] = h
-	Mine_at[s] = v1
-	return h
-end
-
+local laid = {at = {}}
 local SECRET: string = `the winning lane is {math.random(1, 4)}`
 local flying = {by = {}, at = {}}
 local launched: number = 0
@@ -72,17 +48,13 @@ end
 	local car_at: number = car[2]
 
 	do
-		local _6, Mine_at_ = Mine[5], Mine.at
+		local laid_at: {number} = laid.at
 
-		for _7 = 1, Mine[1] do
-			local mine = _6[_7]
+		for mine = 1, #laid_at do
+			local _6: number = laid_at[mine] - car_at
 
-			if mine then
-				local _8: number = Mine_at_[_7] - car_at
-
-				if -5 < _8 and _8 < 5 then
-					near += 1
-				end
+			if -5 < _6 and _6 < 5 then
+				near += 1
 			end
 		end
 	end
@@ -120,32 +92,32 @@ end
 	end
 
 	launched = launched_
-	local _9 = car[4]
+	local _7 = car[4]
 
-	if _9 == "Crashed" and lap_server then
+	if _7 == "Crashed" and lap_server then
 		local hard = car[5]
 		launched += hard
-	elseif _9 == "Crashed" then
+	elseif _7 == "Crashed" then
 		car[3] = 0
 	end
 
 	do
-		local _10 = {1}
-		local _11 = 0
+		local _8 = {1}
+		local _9 = 0
 
-		for _12 = 1, #_10 do
-			local _ = _10[_12]
+		for _10 = 1, #_8 do
+			local _ = _8[_10]
 
 			if sure then
 				rivet_logs:Output("{SECRET == \"\"} {launched}", { ["SECRET == \"\""] = tostring(SECRET == ""), launched = launched })
 			end
 
-			_11 += 1
-			_10[_11] = _
+			_9 += 1
+			_8[_9] = _
 		end
 
-		for _12 = #_10, _11 + 1, -1 do
-			_10[_12] = nil
+		for _10 = #_8, _9 + 1, -1 do
+			_8[_10] = nil
 		end
 	end
 
@@ -156,7 +128,10 @@ end
 		return
 	end
 
-	local _ = rivet_add_Mine(car_at__)
+	do
+		local _11 = #laid.at + 1
+		laid.at[_11] = car_at__
+	end
 end
 
 local racing: {any} = {step}

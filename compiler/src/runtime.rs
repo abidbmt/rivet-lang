@@ -4733,14 +4733,6 @@ pub mod hidden;
 /// then what it made goes too. A block joins before what it makes, so a
 /// change remakes it first: a row it takes away never runs on a list that
 /// no longer holds its item.
-///
-/// Where a screen reads an entity's fields (`crate::luau`'s `gone`), one that
-/// was removed never stops the line whose change asked the screen to read it:
-/// a property keeps what it showed (`rivet_stay`), a list its rows, and an
-/// `if` its part, until what they read gives one that is there. So does a
-/// block or a row that is made again for its own lines (`keeps`). One made
-/// new from an entity that is gone is left out, with a warning. A screen that
-/// a line of the game makes itself still stops there.
 const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
 type RivetSet = {
 	list: { (any?, string?) -> () },
@@ -4822,40 +4814,6 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 		end
 	end
 end
-@gone -- Whether what a screen makes now is made after a change, not by the line of
-@gone -- the game that makes the screen.
-@gone local rivet_changing = false
-@gone -- Whether a stop is that of `rivet_slot`, for an entity that was removed.
-@gone local function rivet_gone(err: any): boolean
-@gone 	return type(err) == "string" and string.find(err, "this [^:]+ was removed$") ~= nil
-@gone end
-@gone -- What sets a property from an entity's fields: after the entity is removed
-@gone -- the property keeps what it showed. `label` is one whose text was never set,
-@gone -- so it shows none rather than Roblox's own "Label".
-@gone local function rivet_stay(set: (any?) -> (), label: any?): (any?) -> ()
-@gone 	local stops = not rivet_changing
-@gone 	return function(item)
-@gone 		if stops then
-@gone 			stops = false
-@gone 			label = nil
-@gone 			set(item)
-@gone 			return
-@gone 		end
-@gone 		local ok, err = pcall(set, item)
-@gone 		if not ok then
-@gone 			if not rivet_gone(err) then
-@gone 				error(err, 0)
-@gone 			end
-@gone 			if label ~= nil then
-@gone 				label.Text = ""
-@gone 			end
-@gone 		end
-@gone 		label = nil
-@gone 	end
-@gone end
-@gone local function rivet_left_out(err: any)
-@gone 	warn(`{err}, so what a screen would make from it is left out`)
-@gone end
 @hear -- What is being worked out, where it reads what Roblox changes.
 @hear local rivet_hearing: any = nil
 @hear -- An Instance whose property is read next: what is being worked out is
@@ -4958,14 +4916,11 @@ local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
 	end
 	rivet_until({ Disconnect = stop }, instance)
 end
-@sure @once local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
-@gone @once local function rivet_remake(owner: Instance, body: () -> (), keeps: boolean, ...: RivetSet)
-@sure @costs local function rivet_remake(owner: Instance, body: () -> (), name: string?, ...: RivetSet)
-@gone @costs local function rivet_remake(owner: Instance, body: () -> (), keeps: boolean, name: string?, ...: RivetSet)
+@once local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+@costs local function rivet_remake(owner: Instance, body: () -> (), name: string?, ...: RivetSet)
 	local sets = { ... }
 @waits 	local told: any, entry: any
 	local made, inner = {}, {}
-@gone 	local told = false
 	-- What it made goes, with what the blocks inside it made since.
 	local function clear(made: { Instance }, inner: { any })
 		for _, stop in inner do
@@ -4977,51 +4932,30 @@ end
 		end
 		table.clear(made)
 	end
-@sure 	local function run()
-@gone 	local function run(again: boolean)
-@gone 		local had, stops = made, inner
-@gone 		made, inner = {}, {}
+	local function run()
 		local before = {}
 		for _, child in owner:GetChildren() do
 			before[child] = true
 		end
 		local outer = rivet_scope
 		rivet_scope = inner
-@gone 		local changing = rivet_changing
-@gone 		rivet_changing = changing or again
 @waits 		local block = rivet_block
 @waits 		rivet_block = entry ~= nil
 		local ok, err = pcall(body)
 @waits 		rivet_block = block
 		rivet_scope = outer
-@gone 		rivet_changing = changing
 		for _, child in owner:GetChildren() do
 			if not before[child] then
 				table.insert(made, child)
 			end
 		end
-@gone 		if not ok and (changing or again) and rivet_gone(err) then
-@gone 			clear(made, inner)
-@gone 			made, inner = had, stops
-@gone 			if #had == 0 and not told then
-@gone 				told = true
-@gone 				rivet_left_out(err)
-@gone 			end
-@gone 			return
-@gone 		end
-@gone 		clear(had, stops)
 		if not ok then
 			error(err, 0)
 		end
-@gone 		told = false
 	end
 	local function show()
-@sure 		clear(made, inner)
-@sure 		run()
-@gone 		if not keeps then
-@gone 			clear(made, inner)
-@gone 		end
-@gone 		run(true)
+		clear(made, inner)
+		run()
 	end
 @costs-begin
 	if name ~= nil then
@@ -5052,8 +4986,7 @@ end
 @waits 	told, entry = rivet_wait(sets, show, owner)
 @waits 	rivet_join(sets, told)
 @always 	rivet_join(sets, show)
-@sure 	run()
-@gone 	run(false)
+	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
@@ -5065,8 +4998,6 @@ end"##;
 pub struct Screens {
     /// One reads a property of an Instance (`rivet_see`).
     pub hears: bool,
-    /// One reads a field of an entity, which may be removed (`rivet_stay`).
-    pub gone: bool,
     /// One waits while its `ScreenGui` is switched off (`hidden`).
     pub waits: bool,
     /// One follows the clock, and what each frame takes is told
@@ -5095,14 +5026,11 @@ const PART: &str = r#"local function rivet_part(owner: Instance, head: () -> num
 			rivet_show(turned)
 		end
 	end
-@sure 	rivet_follow(owner, ask, ...)
-@gone 	rivet_follow(owner, rivet_stay(ask), ...)
+	rivet_follow(owner, ask, ...)
 	rivet_remake(owner, function()
 		body(part)
-@sure @once 	end, turned)
-@gone @once 	end, false, turned)
-@sure @costs 	end, nil, turned)
-@gone @costs 	end, false, nil, turned)
+@once 	end, turned)
+@costs 	end, nil, turned)
 end"#;
 
 /// [`PART`], as these screens need it.
@@ -5139,14 +5067,11 @@ const PART_NAMED: &str = r##"local function rivet_part_named(owner: Instance, he
 	local function run()
 		ask(head())
 	end
-@sure 	rivet_follow(owner, run, ...)
-@gone 	rivet_follow(owner, rivet_stay(run), ...)
+	rivet_follow(owner, run, ...)
 	rivet_remake(owner, function()
 		body(table.unpack(given, 1, n))
-@sure @once 	end, turned)
-@gone @once 	end, false, turned)
-@sure @costs 	end, nil, turned)
-@gone @costs 	end, false, nil, turned)
+@once 	end, turned)
+@costs 	end, nil, turned)
 end"##;
 
 /// [`PART_NAMED`], as these screens need it.
@@ -5155,16 +5080,13 @@ pub fn part_named(of: Screens) -> String {
 }
 
 /// A line as these screens need it: one after `@hear ` where a screen listens
-/// to Roblox's own Instances, after `@plain ` where none does; after `@gone `
-/// where one reads an entity, after `@sure ` where none does; after `@waits `
+/// to Roblox's own Instances, after `@plain ` where none does; after `@waits `
 /// where a screen that is off waits, after `@always ` where none does; after
 /// `@costs ` where each frame's cost is told, after `@once ` where it isn't.
 fn picked(line: &str, of: Screens) -> Option<&str> {
     let marks = [
         ("@hear ", of.hears),
         ("@plain ", !of.hears),
-        ("@gone ", of.gone),
-        ("@sure ", !of.gone),
         ("@waits ", of.waits),
         ("@always ", !of.waits),
         ("@costs ", of.costs),
@@ -5309,24 +5231,6 @@ pub fn tick(of: Screens) -> String {
     pick(TICK, of)
 }
 
-/// A line's loop (`TICK`) whose rows read entities' fields: the row of one
-/// that was removed keeps what it showed, and the loop goes on after it.
-pub const TICK_GONE: &str = r##"local rivet_tick_at = 0
-local function rivet_tick_over(run: ({ { any } }, number) -> ()): ({ { any } }) -> ()
-	return function(list)
-		local from = #list[1]
-		while from > 0 do
-			local ok, err = pcall(run, list, from)
-			if ok then
-				return
-			elseif not rivet_gone(err) then
-				error(err, 0)
-			end
-			from = rivet_tick_at - 1
-		end
-	end
-end"##;
-
 /// A value as it is now, to see later whether something in it changed.
 pub const COPY: &str = r##"local function rivet_copy(v: any, depth: number): any
 	if typeof(v) ~= "table" then
@@ -5347,9 +5251,7 @@ end"##;
 /// follows in them; the rest go, and new items get new rows. An item is
 /// copied when its row is made, so a change inside it is seen: `"flat"`, a
 /// struct whose fields hold no tables, is copied as one table; `"deep"` stops
-/// 32 tables deep, and an item deeper than that always gets a new row;
-/// `"anew"`, an entity whose fields a row's own lines read, gets one at each
-/// change.
+/// 32 tables deep, and an item deeper than that always gets a new row.
 ///
 /// A row is made by one function, given the item and the row's own table,
 /// which holds the stops of what follows inside it and the Instances it made
@@ -5413,8 +5315,6 @@ end
 	local rows = {}
 @fields 	-- Each item's row, or false when the item has two.
 @fields 	local by_item = {}
-@gone 	-- Whether it runs after a change, rather than as the screen is made.
-@gone 	local again = false
 	-- What a row made goes, with what follows inside it. When its owner was
 	-- destroyed, what is still in the owner went with it.
 	local function drop(child: Instance, gone: boolean?)
@@ -5516,11 +5416,6 @@ end
 @own 			if own and r.of ~= item then
 @own 				return false
 @own 			end
-@gone 			-- One whose own lines read an entity's fields is made again at each
-@gone 			-- change, until the entity is gone.
-@gone 			if copy == "anew" and not r.gone then
-@gone 				return false
-@gone 			end
 			return not taken[r] and r.place == place and rivet_same(r.item, item)
 		end
 		local function row(item: any, make: (any, any, number?) -> (), place: number?)
@@ -5551,8 +5446,7 @@ end
 @own 			r.of = item
 			local outer = rivet_scope
 			rivet_scope = r
-@sure 			make(item, r, place)
-@gone 			local whole, err = pcall(make, item, r, place)
+			make(item, r, place)
 			rivet_scope = outer
 			if known ~= nil then
 				for _, child in owner:GetChildren() do
@@ -5562,30 +5456,6 @@ end
 					end
 				end
 			end
-@gone-begin
-			-- An entity that is gone keeps the row it had, or one with nothing
-			-- in it, and it isn't made again at each change.
-			if not whole then
-				clear(r)
-				if not rivet_changing or not rivet_gone(err) then
-					error(err, 0)
-				end
-				local made = r
-				r = nil
-				for _, had in old do
-					if not taken[had] and rivet_same(had.item, item) then
-						r = had
-						break
-					end
-				end
-				if r == nil then
-					rivet_left_out(err)
-					r = { item = made.item, of = made.of }
-				end
-				r.place, r.gone = place, true
-				taken[r] = true
-			end
-@gone-end
 @fields 			keep(r, item)
 @plain 			table.insert(new, r)
 		end
@@ -5594,26 +5464,9 @@ end
 		rivet_row = row
 @waits 		local block = rivet_block
 @waits 		rivet_block = entry ~= nil
-@gone 		local changing = rivet_changing
-@gone 		rivet_changing = changing or again
-@gone 		again = true
 		local ok, err = pcall(body)
 		rivet_row, rivet_scope = outer, scope
 @waits 		rivet_block = block
-@gone-begin
-		local kept = not ok and rivet_changing and rivet_gone(err)
-		rivet_changing = changing
-		-- The list is inside an entity that is gone: the rows stay.
-		if kept then
-			for _, r in new do
-				if not taken[r] then
-					clear(r)
-				end
-			end
-@fields 			by_item = was
-			return
-		end
-@gone-end
 		rows = new
 		for _, r in old do
 			if not taken[r] then
@@ -5711,12 +5564,11 @@ pub fn rows(fields: bool, order: bool, own: bool, of: Screens) -> String {
         match line {
             "@fields-begin" => keep = fields,
             "@order-begin" => keep = order,
-            "@gone-begin" => keep = of.gone,
             "@costs-begin" => keep = of.costs,
-            "@fields-end" | "@order-end" | "@gone-end" | "@costs-end" => keep = true,
+            "@fields-end" | "@order-end" | "@costs-end" => keep = true,
             "@head" => out.push(head.as_str()),
             _ if !keep => {}
-            _ if ["@hear ", "@gone ", "@sure ", "@waits ", "@always "]
+            _ if ["@hear ", "@waits ", "@always "]
                 .iter()
                 .any(|m| line.starts_with(m)) =>
             {
@@ -6227,46 +6079,6 @@ do
 	end
 end
 return nil"#;
-
-/// An `entity struct`'s things: one table, `e`, with a column per field,
-/// `e.at[slot]`, and in its first slots `e[1]` the slots ever used, `e[2]`
-/// how many things there are, `e[3]` the slots free again, `e[4]` each
-/// slot's count of things it has held, `e[5]` each slot's handle (`false`
-/// once removed), `e[6]` the struct's name and `e[7]` its columns' names. A
-/// thing keeps its slot. Its handle is the slot plus 2^24 times that count,
-/// so a handle is never given twice, and a handle of one removed never
-/// matches its slot's again. Removing clears the slot's fields and frees it.
-pub const ENTITIES: &str = r#"local function rivet_entity(name: string, keys: { string }): any
-	local e: any = { 0, 0, {}, {}, {}, name, keys }
-	for _, k in keys do
-		e[k] = {}
-	end
-	return e
-end
-local function rivet_remove(e: any, h: number)
-	local s = h % 16777216
-	local ids = e[5]
-	if ids[s] ~= h then
-		return
-	end
-	ids[s] = false
-	e[2] -= 1
-	local free = e[3]
-	free[#free + 1] = s
-	for _, k in e[7] do
-		e[k][s] = nil
-	end
-end
-@native local function rivet_has(e: any, h: number): boolean
-	return e[5][h % 16777216] == h
-end
-@native local function rivet_slot(e: any, h: number, ...): number
-	local s = h % 16777216
-	if e[5][s] == h then
-		return s
-	end
-	error(`this {e[6]} was removed`, 2)
-end"#;
 
 /// A test on Roblox runs as a Luau execution task: the game's server module
 /// is the body of `rivet_program(game, Instance, InstanceHandle, rivet_play)`,

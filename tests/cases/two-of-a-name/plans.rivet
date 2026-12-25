@@ -36,7 +36,7 @@ pub value struct Spot {
     name: string
 }
 
-pub entity struct Crate {
+pub struct Crate {
     lid: bool
 }
 
@@ -72,15 +72,15 @@ pub fn both() -> [string] {
         Going(w) => w.shown()
     }
 
-    MoveCrate.add(size: 2)
-    Crate.add(lid: true)
+    let theirs = [MoveCrate(size: 2)]
+    let ours = [Crate(lid: true)]
     var crates = 0
 
-    for crate in MoveCrate {
+    for crate in theirs {
         crates += crate.size
     }
 
-    for crate in Crate {
+    for crate in ours {
         crates += if crate.lid { 10 } else { 0 }
     }
 

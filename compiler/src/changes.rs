@@ -275,23 +275,8 @@ struct Change {
 /// where neither has that place, the line stops at `other[j]`. Of two things
 /// that are gone, either may be named.
 fn stops_first(p: &Program, set: Set, by: TExprId) -> bool {
-    let entity = |o: TExprId| matches!(p.types.get(p.expr(o).ty), Ty::Entity(_));
-
     match set {
         Set::Place(Place::ListIndex(..)) => effects::acts(p, by),
-        Set::Place(Place::Field(o, _)) if entity(*o) => {
-            let mut found = false;
-            p.each_expr(by, &mut |x| {
-                let never = match p.expr(x).kind {
-                    TExprKind::Field(q, _) => entity(q),
-                    // Vectors add as numbers do.
-                    TExprKind::Binary(..) | TExprKind::Neg(_) => p.expr(x).ty != crate::types::INT,
-                    _ => false,
-                };
-                found |= effects::does(p, x).stops && !never;
-            });
-            found
-        }
         _ => false,
     }
 }
@@ -308,8 +293,6 @@ fn comes_first(p: &Program, does: &Effects, shared: &HashSet<LocalId>, set: Set)
         Set::Place(Place::Local(l)) => does.locals.contains(l) || any && shared.contains(l),
         Set::Place(Place::Field(o, f)) => match p.types.get(p.expr(*o).ty) {
             Ty::Struct(s, _) => any || does.sets_field(*s, *f),
-            // A thing that is gone stops the line.
-            Ty::Entity(_) => acts(does),
             _ => engine,
         },
         Set::Place(Place::Index(m, _)) => {

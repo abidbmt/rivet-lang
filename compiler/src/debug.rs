@@ -914,14 +914,6 @@ pub fn node(p: &Program, ty: TypeId, v: &Json) -> Node {
                 kids: vec![("value".into(), inner)],
             }
         }
-        Ty::Entity(s) => leaf(
-            format!(
-                "{} {}",
-                p.types.struct_names[*s as usize],
-                scalar(v).unwrap_or_default()
-            ),
-            name,
-        ),
         Ty::Fn(..) => leaf("fn".into(), name),
         _ => plain(v, name),
     }

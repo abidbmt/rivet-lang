@@ -42,9 +42,11 @@ trait Shown {
     fn shown(self) -> string
 }
 
-entity struct Crate {
+struct Crate {
     size: int
 }
+
+let crates: [Crate] = []
 
 type Chest = Model {
     Lid: Model {
@@ -92,9 +94,9 @@ pub fn shop() -> [string] {
     lines.push("{Side.Left.show()}, {Coin(side: .Right(far: 4)).side.show()}")
     lines.push("box {Box(held: 3).held}")
 
-    Crate.add(size: 2)
+    crates.push(Crate(size: 2))
 
-    for crate in Crate {
+    for crate in crates {
         lines.push("shop crate {crate.size}")
     }
 

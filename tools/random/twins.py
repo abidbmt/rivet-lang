@@ -28,7 +28,7 @@ CLOBBERS = {
     "V": ["{} = V(x: 9, y: 9)"],
     "int?": ["{} = nil"],
     "string": ['{} = "x"'],
-    "Spark": ["{}.at = 0", "{}.lit = true", "{}.mark = nil", "Spark.remove({})"],
+    "Spark": ["{}.at = 0", "{}.lit = true", "{}.mark = nil", "douse({})"],
 }
 CHANGES = ("P", "[int]", "E")  # what a name for it doesn't keep as it was
 GLOBALS = [("g0", "int"), ("gl", "[int]"), ("gm", "[int: int]"), ("gp", "P")]
@@ -252,6 +252,9 @@ def in_full(root, uid, rng):
     place, value = line.parts[0], line.parts[2]
     if not isinstance(place, str) or value.type is None or leaves_here(value):
         return False
+    # `chief` is read before the value is worked out, and what the value calls may name another struct so.
+    if place.startswith("chief.") and re.search(r"\w\(", value.text()):
+        return False
     n = f"h{line.uid}"
     op = line.parts[1].strip()[0]
     before(home, line, [let(n, value.type, value)])
@@ -400,9 +403,9 @@ def written_out(root, uid, rng):
 WORDS = """
 end local function then do repeat elseif goto export typeof table select unpack rawget getmetatable
 setmetatable value values items rest key index count list result error_ next_ pairs xs ys n_ total_ m1_ _1
-_2 _3 _4 program module game_ script_ rivet Spark_at Spark_n P_poke P_score K_score V_add V_1_2
-Scored_twice Box_swap xs_item gl_len rivet_sort rivet_slot rivet_past_end rivet_nonzero rivet_thread
-rivet_value_up rivet_make_V rivet_add_Spark rivet_err rivet_top RivetSet rivet_
+_2 _3 _4 program module game_ script_ rivet sparks_at sparks_n P_poke P_score K_score V_add V_1_2
+Scored_twice Box_swap xs_item gl_len rivet_sort rivet_past_end rivet_nonzero rivet_thread
+rivet_value_up rivet_make_V rivet_make_Spark rivet_err rivet_top RivetSet rivet_
 """.split()
 # Names that a trait, a test or a printed line holds to.
 KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "hall", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "first", "best", "rang", "hear", "ask", "shown", "side", "sees"}
@@ -415,7 +418,7 @@ def renamed(root, uid, rng):
     text = root.text()
     taken = set(re.findall(r"\w+", text))
     names = {a or b for a, b in re.findall(r"\b(?:let|var|fn) (\w+)|\|(\w+)[:|]", text)}
-    names = {n for n in names if len(n) > 2 and n not in KEEP} | taken & {"heat", "lit", "power", "note"}
+    names = {n for n in names if len(n) > 2 and n not in KEEP} | taken & {"lit", "power", "note"}
     salt = rng.random()
     new = {}
     for n in sorted(names):
@@ -478,7 +481,7 @@ def hidden(root, uid, rng):
     return True
 
 
-TYPE = re.compile(r"(?:(?:value|entity) struct|struct|enum|trait|type) ")
+TYPE = re.compile(r"(?:value struct|struct|enum|trait|type) ")
 
 
 def turned(root, uid, rng):
@@ -499,7 +502,7 @@ def turned(root, uid, rng):
     return False
 
 
-DECLARES = re.compile(r"(?:(?:value|entity) struct|struct|enum|trait|type|event fn|fn|let|var) (\w+)")
+DECLARES = re.compile(r"(?:value struct|struct|enum|trait|type|event fn|fn|let|var) (\w+)")
 SHARED = {DECLARES.match(n.text())[1] for n in from_text(COMMON)}
 MAIN = "-- main.rivet"  # the line between a program's two files, the shared one first
 

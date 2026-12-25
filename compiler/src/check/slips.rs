@@ -902,6 +902,29 @@ impl Checker<'_> {
         )
     }
 
+    /// `entity struct Mote`, which is a plain struct in a list now.
+    pub(super) fn old_entity(mods: &[tree::Name], decl: &DeclKind) -> Option<Diagnostic> {
+        let word = mods.iter().find(|m| m.text == "entity")?;
+        let DeclKind::Struct { name, .. } = decl else {
+            return None;
+        };
+        let client = if mods.iter().any(|m| m.text == "client") {
+            "client "
+        } else {
+            ""
+        };
+        let (n, one) = (&name.text, snake(&name.text));
+        Some(
+            Diagnostic::new(
+                word.span,
+                "`entity struct` is gone: what comes by the thousand is a plain struct in a list",
+            )
+            .help(format!(
+                "write `struct {n}` and `{client}let {one}s: [{n}] = []`: `{one}s.push({n}(...))` adds one, and `{one}s.retain(|{one}| ...)` goes over them and keeps those it gives `true` for"
+            )),
+        )
+    }
+
     /// The names of declarations with words that aren't built: a use of one
     /// says nothing more.
     pub(super) fn unbuilt(&mut self) {

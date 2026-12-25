@@ -523,8 +523,6 @@ main.rivet:8:5: error[screen]: this block reads `Part.Position`, which Roblox ch
    help: ask it in a plain `if`, which is made again only when its answer changes: `if part.Position.Y < 0 { ... }`
 ```
 
-One that names an entity is no error: `if let foe = nearest() { ... }` is made again only when it is another foe.
-
 Roblox says of no property which of the two it is, so all of them were tried on a real server: 1,552 told, and [the others are listed](../../compiler/roblox/tells.txt).
 
 ### What is built in the world stays
@@ -748,16 +746,17 @@ client fn keys() -> Frame {
 }
 ```
 
-`if let deal = offer` stays while `offer` holds the same, or is the same entity, and a `match` stays while its case and what that holds are the same.
+`if let deal = offer` stays while `offer` holds the same, and a `match` stays while its case and what that holds are the same.
 
-An entity may be removed while a screen shows it. The label keeps its last words until `target` is set, and `other.health -= 5` runs, though it asks the label to look again:
+What a screen shows may be taken out of the game's list meanwhile: its label goes on showing it until `target` is set. So the line that takes it out sets it:
 
 ```rivet
-client entity struct Boss {
+struct Boss {
     name: string
     health: int = 100
 }
 
+client let bosses: [Boss] = []
 client var target: Boss? = nil
 
 client fn boss_label() -> Frame {
@@ -768,16 +767,14 @@ client fn boss_label() -> Frame {
     }
 }
 
-client fn finish(other: Boss) {
-    if let boss = target {
-        Boss.remove(boss)
-    }
+client fn finish(boss: Boss) {
+    bosses.retain(|one| one != boss)
 
-    other.health -= 5
+    if target == boss {
+        target = nil
+    }
 }
 ```
-
-A list's rows do the same until the list no longer holds it. A block or a row that is made new for an entity already gone is left out, with a warning that names the line.
 
 Two things make a row or a block again more often:
 

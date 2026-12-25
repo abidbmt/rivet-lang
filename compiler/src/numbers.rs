@@ -639,9 +639,7 @@ fn starts(p: &Program) -> HashSet<u32> {
                     place: Place::Field(o, f),
                     ..
                 } => {
-                    if let Ty::Struct(s, _) | Ty::Entity(s) =
-                        p.types.get(p.types.strip_optional(p.expr(*o).ty))
-                    {
+                    if let Ty::Struct(s, _) = p.types.get(p.types.strip_optional(p.expr(*o).ty)) {
                         set.insert(Reader::Field(*s, *f));
                     }
                 }
@@ -1024,22 +1022,13 @@ impl Walk<'_> {
             TExprKind::Tuned(n, _) => self.uses.numbers.entry(*n).or_default().add(later),
             TExprKind::Local(l) => self.read(Reader::Local(*l), later),
             TExprKind::Field(o, f) => {
-                if let Ty::Struct(s, _) | Ty::Entity(s) =
-                    p.types.get(p.types.strip_optional(p.expr(*o).ty))
-                {
+                if let Ty::Struct(s, _) = p.types.get(p.types.strip_optional(p.expr(*o).ty)) {
                     self.read(Reader::Field(*s, *f), later);
                 }
             }
             TExprKind::NewStruct(s, given) => {
                 let names: Vec<&str> = given.iter().map(|(n, _)| n.as_str()).collect();
                 self.makes(*s, &names, later);
-                for (_, v) in given {
-                    self.given(*v, later);
-                }
-                return;
-            }
-            TExprKind::EntityAdd(s, given) => {
-                self.makes(*s, &[], later);
                 for (_, v) in given {
                     self.given(*v, later);
                 }

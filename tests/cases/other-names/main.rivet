@@ -295,7 +295,7 @@ test("a handler and a function value change it by another name") {
     expect(text_of(list) == "Ana8 ")
 }
 
-entity struct Foe {
+struct Foe {
     name: string
     health: int = 100
 }
@@ -308,8 +308,8 @@ fn hit(foe: Foe) {
     foe.health -= 10
 }
 
-test("an entity a `var` holds, alone, in a list and in a struct") {
-    let bat = Foe.add(name: "Bat")
+test("one foe that a `var` holds, alone, in a list and in a struct") {
+    let bat = Foe(name: "Bat")
     var target: Foe? = nil
     var foes = [bat]
     var aims = [Aim(foe: bat)]
@@ -322,7 +322,7 @@ test("an entity a `var` holds, alone, in a list and in a struct") {
     hit(bat)
     expect(shown() == "90 90 90")
 
-    for foe in Foe {
+    for foe in foes {
         foe.health -= 1
     }
 

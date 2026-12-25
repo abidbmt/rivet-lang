@@ -36,11 +36,13 @@ pub player struct BasketMY {
     goods: int = 0
 }
 
-pub entity struct MoteMY {
+pub struct MoteMY {
     at: Vector3
     age: number = 0
     kind: int = MY
 }
+
+pub let motes_MY: [MoteMY] = []
 
 pub event fn sold_MY(player: Player, count: int)
 
@@ -79,10 +81,10 @@ on sold_MY |player, count| {
 }
 
 fill_MY(3)
-MoteMY.add(at: Vector3(MY, 0, 0))
+motes_MY.push(MoteMY(at: Vector3(MY, 0, 0)))
 
 every(1) {
-    for mote in MoteMY {
+    for mote in motes_MY {
         mote.age += 1
     }
 
