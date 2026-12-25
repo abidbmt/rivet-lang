@@ -1,5 +1,5 @@
 use rivet.boxes.{Boxes}
-use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.figure.{Drawn, Pose, draw_body, shot_by, struck_by}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
 use rivet.rifle.{Handling}
@@ -11,6 +11,7 @@ let ground = Boxes(ground: "grass", stops: |_| true)
 let how = Handling()
 
 let HIPS = 1
+let HEAD = 5
 let LEFT_FOOT = 16
 let KNEE = 19
 let RIGHT_FOOT = 20
@@ -62,4 +63,45 @@ test("on one knee, the knee is ahead of the foot") {
         expect((pose.joints[KNEE].Position - pose.joints[RIGHT_FOOT].Position).Dot(ahead) > 0.15 * METRE)
         expect(pose.joints[KNEE].Position.Y < 0.15 * METRE)
     })
+}
+
+-- How high his head is, in metres, so many frames after a bullet from the front struck him. In `fires` he shoots.
+fn heads(fires: int?) -> [number] {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    let heads: [number] = []
+
+    for i in 0..240 {
+        if i == 60 {
+            struck_by(figure, Vector3.zAxis, 1)
+        }
+
+        if i - 60 == fires {
+            shot_by(figure, -Vector3.zAxis)
+        }
+
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if i >= 60 {
+            heads.push(pose.joints[HEAD].Position.Y / METRE)
+        }
+    }
+
+    heads
+}
+
+test("a wounded one is bent over for more than a second, so that one sees it from far") {
+    let after_hit = heads(nil)
+    let stood = after_hit[1]
+    let bent = after_hit.count(|high| high < stood - 0.25) / 60
+    expect(bent > 1)
+    expect(bent < 2)
+    expect(math.abs(after_hit.last()! - stood) < 0.05)
+}
+
+test("a wounded one who fires is up again") {
+    let after_shot = heads(30)
+    expect(after_shot[30] < after_shot[1] - 0.25)
+    expect(after_shot[90] > after_shot[1] - 0.12)
 }

@@ -69,6 +69,17 @@ pub struct Body {
     fn chest(self) -> Vector3 {
         if let step = self.step { self.at * step.pose.joints[3].Position } else { self.drawn.pose.joints[3].Position }
     }
+
+    -- From a shared step on, this one is worked out by themselves.
+    fn goes_alone(self, yaw: number) {
+        if let step = self.step {
+            self.drawn = on_from(step, self.at, yaw)
+            self.step = nil
+            self.pace = nil
+        }
+
+        self.rests = 0
+    }
 }
 
 client var shared: number = SHARED
@@ -135,7 +146,7 @@ pub client fn drawn_all(how: Handling) {
 
 -- Gives one far away their shared step, and says whether there is one for what they do.
 pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool, dt: number, how: Handling) -> bool {
-    if seen and pixels > shared * if body.step == nil { 1 } else { 1.15 } {
+    if seen and (pixels > shared * if body.step == nil { 1 } else { 1.15 } or body.drawn.is_hurt()) {
         return false
     }
 
@@ -170,12 +181,7 @@ pub client fn goes_along(body: Body, glance: Glance, dt: number) -> bool {
 pub client fn draw_far[G: Ground + Walls](body: Body, stance: Stance, field: G, dt: number, pixels: number, seen: bool) {
     let near = stance.near
 
-    if let step = body.step {
-        body.drawn = on_from(step, body.at, near.body.yaw)
-        body.step = nil
-        body.pace = nil
-    }
-
+    body.goes_alone(near.body.yaw)
     let kneels = near.body.crouch > 0.02 and near.body.crouch < 0.98
     let moves = MOVES + MOVES_GOING * (flat_speed(near) + if kneels { 2 } else { 0 })
     body.every = if seen { math.clamp(math.floor(OFF / (moves * pixels)), 1, 4) } else { UNSEEN }

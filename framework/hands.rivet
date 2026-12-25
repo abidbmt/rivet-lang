@@ -643,18 +643,18 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
 -- A bullet that goes into somebody: dust out of the cloth, and blood along its way, gone in half a second. It is all that
 -- tells whoever fired that they hit, with the jerk and the fall, so from afar it stays large enough to be seen.
 client let INTO_CLOTH = [
-    puff(1.5, 0.6, Color3.fromRGB(150, 138, 116), 7),
+    puff(1.4, 0.6, Color3.fromRGB(150, 138, 116), 6),
     Burst(
-        count: 7,
+        count: 5,
         picture: SMOKE,
-        color: Color3.fromRGB(104, 14, 10),
-        size: (0.35, 0.95),
+        color: Color3.fromRGB(46, 7, 5),
+        size: (0.2, 0.65),
         lasts: (0.2, 0.38),
         speed: (5, 13),
         spread: 28,
         falls: 18,
         slows: 3,
-        clear: 0.2,
+        clear: 0.45,
     ),
 ]
 

@@ -432,6 +432,11 @@ pub struct Drawn {
 
     -- A hit: how the chest is thrown, in degrees.
     hit: Spring = Spring()
+
+    -- Then they are bent over the wound: for how many seconds more, how far (X, from 0 to 1), and to which side.
+    hurts_for: number = 0
+    bends: Spring = Spring()
+    bends_to: number = 1
     fall: Fall? = nil
     fall_off: [CFrame] = []
 
@@ -453,13 +458,18 @@ pub struct Drawn {
     fn is_sound(self) -> bool {
         let feet = self.feet
         var all = feet.hips + feet.turning + feet.walks + feet.ahead + self.height + self.rises + self.gives
-        let turns = feet.way + feet.gains + feet.under + self.carry.at + self.carry.speed + self.kick.at + self.kick.speed + self.hit.at + self.hit.speed
+        let turns = feet.way + feet.gains + feet.under + self.carry.at + self.carry.speed + self.kick.at + self.kick.speed + self.hit.at + self.hit.speed + self.bends.at + self.bends.speed
 
         for foot in [feet.left, feet.right] {
             all += foot.step + foot.remains + foot.pitch + foot.lift + foot.heel + foot.kneels + foot.print.X + foot.print.Y + foot.print.LookVector.X + foot.knee.X
         }
 
         math.isfinite(all + turns.X + turns.Y + turns.Z)
+    }
+
+    -- Whether a wound shows in how they stand.
+    fn is_hurt(self) -> bool {
+        self.hurts_for > 0 or self.bends.at.X > 0.02
     }
 }
 
@@ -565,9 +575,34 @@ fn shift_gun(goals: Goals, to: CFrame) {
     goals.left = by * goals.left
 }
 
+-- Seconds that a wounded one stays bent over it, and how fast they go down and come up again.
+let HURTS = 1.5
+let BENDS = 9
+let RISES_UP = 3.2
+
+-- Bent over a wound, with the knees giving and the gun hanging low. Who fires is over it.
+fn doubled(figure: Drawn, goals: Goals, down: number, dt: number) {
+    figure.hurts_for = if figure.shot == nil { math.max(figure.hurts_for - dt, 0) } else { 0 }
+    let hurts = figure.hurts_for > 0
+    figure.bends = settled(figure.bends, if hurts { BENDS } else { RISES_UP }, 0.9, Vector3(if hurts { 1 } else { 0 }, 0, 0), dt)
+    let much = figure.bends.at.X
+
+    if much < 0.01 {
+        return
+    }
+
+    let side = figure.bends_to
+    goals.chest *= turned(-36 * much, 12 * side * much, 9 * side * much)
+    goals.head *= turned(-14 * much, 0, 10 * side * much)
+    goals.hips *= turned(-16 * much * (1 - down), 0, 0)
+    shift_gun(goals, goals.gun * CFrame(0, -0.5 * much, 0.25 * much) * turned(-42 * much, 0, 12 * side * much))
+    goals.shift(Vector3(0, -1.15 * much * (1 - down), 0))
+}
+
 -- What shots and hits do for a moment.
 fn shaken(figure: Drawn, goals: Goals, down: number, dt: number) {
     figure.hit = settled(figure.hit, 11, 0.55, Vector3.zero, dt)
+    doubled(figure, goals, down, dt)
     let hit = figure.hit
     let thrown = hit.at
 
@@ -634,6 +669,8 @@ pub fn struck_by(figure: Drawn, way: Vector3, number: int) {
     let by = figure.goals.chest.Rotation.Inverse() * way.Unit
     let side = if number % 2 == 0 { 1 } else { -1 }
     throw_feet(figure.feet, way)
+    figure.hurts_for = HURTS
+    figure.bends_to = side
     figure.hit.speed += Vector3(-by.Z * -540 - 80, 270 * side, -by.X * 460 + 120 * side)
 }
 
@@ -836,6 +873,8 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
         figure.gives = 0
         figure.kick = Spring()
         figure.hit = Spring()
+        figure.hurts_for = 0
+        figure.bends = Spring()
     }
 
     let goals = figure.goals
