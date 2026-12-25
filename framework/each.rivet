@@ -1,0 +1,35 @@
+-- A loop in which nobody stops the others: `each(bots, |bot| bot.think())`. An error in one ends that one's turn, and
+-- the loop goes on with the next. In a `for`, everybody after the one that failed stands still until it is mended.
+--
+--     use rivet.each.{each}
+--
+--     struct Guard {
+--         name: string
+--         post: Vector3
+--         at: Vector3 = Vector3.zero
+--     }
+--
+--     let guards = [Guard(name: "Ana", post: Vector3(8, 0, 0)), Guard(name: "Bo", post: Vector3(0, 0, 8))]
+--
+--     on RunService.Heartbeat |dt| {
+--         each(guards, |guard| {
+--             guard.at = guard.at.Lerp(guard.post, math.min(dt, 1))
+--         })
+--     }
+--
+-- It is for whoever thinks, moves or is drawn once a step or a frame. The error is printed as any other. `return` ends one's
+-- turn, as `continue` does in a `for`.
+
+-- All go on in one `spawn` as long as none fails, so it costs no more than one for the whole loop.
+pub fn each[T](all: [T], run: fn(T)) {
+    var next = 1
+
+    while next <= all.len() {
+        spawn {
+            while next <= all.len() {
+                next += 1
+                run(all[next - 1])
+            }
+        }
+    }
+}

@@ -35,6 +35,7 @@
 -- `backs_from`. In `Manners`, how many strike `at_once`, and the `gap` between two.
 
 use rivet.act.{Host, RATE, Thing}
+use rivet.each.{each}
 use rivet.melee.{Fight, FightHands}
 use rivet.metre.{METRE}
 use rivet.moves.{turn_from, yaw_to}
@@ -253,7 +254,7 @@ pub struct Minds[N, O, K, H, E] {
             self.line_up()
         }
 
-        for mind in self.all.copy() {
+        each(self.all.copy(), |mind| {
             let fighting = self.fight.fighting(mind.man.near)
 
             if fighting.up() {
@@ -267,7 +268,7 @@ pub struct Minds[N, O, K, H, E] {
                 mind.of = nil
                 self.fell(mind)
             }
-        }
+        })
     }
 
     -- Towards a place, round the walls. Behind a shield that `ward` raised they stay where they are.

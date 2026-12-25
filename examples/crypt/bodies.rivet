@@ -6,6 +6,7 @@ use map.{struck}
 use numbers.{METRE}
 use pose.{BONES, CHEST, HEAD}
 use rivet.camera.{in_the_way}
+use rivet.each.{each}
 use rivet.effect.{flinch}
 use rivet.moves.{yaw_of}
 use rivet.walk.{ahead_of}
@@ -306,8 +307,8 @@ pub client fn draw_bodies(dt: number) {
     let eye = workspace.CurrentCamera?.CFrame ?? CFrame()
     var near = 0
 
-    for man in screen.things() {
-        let place = screen.place(man) ?? continue
+    each(screen.things(), |man| {
+        let place = screen.place(man) ?? return
         draw(man, place, eye, dt)
 
         -- Whoever place between the camera and the player is seen through, and never the player.
@@ -316,7 +317,7 @@ pub client fn draw_bodies(dt: number) {
         let wide = kind_of(man.near).kit.high * 0.31
         let mine = (screen.place(me ?? man) ?? place).Position
         let blocks = if own { 0 } else { in_the_way(place.Position + chest, eye.Position, mine + chest, wide: wide) }
-        let body = bodies[man.id] ?? continue
+        let body = bodies[man.id] ?? return
         let clear = seen_through(body.clear, blocks, dt)
 
         if own {
@@ -334,7 +335,7 @@ pub client fn draw_bodies(dt: number) {
                 }
             }
         }
-    }
+    })
 
     workspace.BulkMoveTo(moved, places, .FireCFrameChanged)
     moved.clear()

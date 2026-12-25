@@ -1,3 +1,4 @@
+use rivet.each.{each}
 use arena.{NEARER, heard, screen}
 use field.{Field, field}
 use numbers.{numbers}
@@ -33,11 +34,11 @@ pub client fn draw_others(dt: number) {
     let now = drawing(screen.shown, dt)
     now.stay = true
 
-    for man in screen.things() {
+    each(screen.things(), |man| {
         if man.id != me?.id {
             draw_man(man, now, || stance_of(man))
         }
-    }
+    })
 
     draw_only(numbers.man, |id| id != me?.id and screen.at.thing(id) != nil, stay: now.eye)
 }
