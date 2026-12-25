@@ -75,6 +75,32 @@ pub fn lay_ground() {
     terrain.WriteVoxelChannels(region, CELL, channels)
 }
 
+struct Tuft {
+    one: Stood
+    part: MeshPart
+
+    -- How far somebody has trodden it down, 0 to 1, and which way it lies.
+    down: number = 0
+    lies: Vector3 = Vector3.zero
+
+    -- How flat somebody who lies has pressed it, 0 to 1: what only bends over still holds its leaves up on one side.
+    flat: number = 0
+
+    -- Whether it is among the trodden.
+    trod: bool = false
+}
+
+-- What grows at the foot of the walls and hedges, by its square. It stays, and gives way only to somebody who lies there.
+client let rooted: [Vector3: [Tuft]] = [:]
+
+fn square_of(at: Vector3) -> Vector3 {
+    Vector3(math.round(at.X / SQUARE), 0, math.round(at.Z / SQUARE))
+}
+
+fn grows(one: Stood) -> bool {
+    ["Grass", "Dock", "Nettles", "Fern", "Dandelion"].any(|start| string.sub(one.name, 1, string.len(start)) == start)
+}
+
 -- All that stands. `true` when it is up.
 pub client fn put_up() {
     let world = Folder(Name: "Dressed")
@@ -98,17 +124,15 @@ pub client fn put_up() {
 
         if let part = copied(one) {
             part.Parent = world
+
+            if grows(one) {
+                let square = square_of(one.at.Position)
+                let there: [Tuft] = rooted[square] ?? []
+                there.push(Tuft(one: one, part: part))
+                rooted[square] = there
+            }
         }
     }
-}
-
-struct Tuft {
-    one: Stood
-    part: MeshPart
-
-    -- How far somebody has trodden it down, 0 to 1, and which way it lies.
-    down: number = 0
-    lies: Vector3 = Vector3.zero
 }
 
 client let bed = Folder(Name: "Tufts")
@@ -153,6 +177,7 @@ client fn move_tufts() {
     for (where, tuft) in grown {
         if (where - square).Magnitude > reach + 1.5 {
             grown.remove(where)
+            tuft.trod = false
             let list = spare[tuft.one.name] ?? []
             list.push(tuft)
             spare[tuft.one.name] = list
@@ -172,10 +197,11 @@ client fn move_tufts() {
 
 let TREAD = 0.75        -- metres round somebody in which the grass gives way
 let FLAT = 1.25         -- radians that it bends at most
+let THIN = 0.12         -- of its height that is left where somebody lies
 let RISES = 0.45        -- of its way in a second, once they are gone
 
 -- What lies down now.
-client let trodden: Set[Vector3] = Set([])
+client let trodden: [Tuft] = []
 
 -- How far a tuft goes down, and which way, under somebody whose body is over the ground from one place to another.
 fn pressed(tuft: Vector3, from: Vector3, to: Vector3, wide: number) -> (number, Vector3) {
@@ -186,27 +212,48 @@ fn pressed(tuft: Vector3, from: Vector3, to: Vector3, wide: number) -> (number, 
     (math.clamp(1.4 * (1 - off.Magnitude / wide), 0, 1), way)
 }
 
-client fn tread(from: Vector3, to: Vector3, wide: number) {
+-- How flat it is there by how far down it is: all flat as far as the elbows reach.
+fn flattened(down: number, prone: number) -> number {
+    prone * math.clamp(down * 1.7, 0, 1)
+}
+
+-- One tuft under a body that is over the ground from one place to another.
+client fn press(tuft: Tuft, from: Vector3, to: Vector3, wide: number, prone: number) {
+    let (down, way) = pressed(tuft.one.at.Position * Vector3(1, 0, 1), from, to, wide)
+
+    if down > tuft.down {
+        tuft.down = down
+        tuft.lies = way
+
+        if not tuft.trod {
+            tuft.trod = true
+            trodden.push(tuft)
+        }
+    }
+
+    tuft.flat = math.max(tuft.flat, flattened(down, prone))
+}
+
+client fn tread(from: Vector3, to: Vector3, wide: number, prone: number) {
     let from = Vector3(from.X, 0, from.Z) / METRE
     let to = Vector3(to.X, 0, to.Z) / METRE
-    let least = from.Min(to) - Vector3.one * wide
-    let most = from.Max(to) + Vector3.one * wide
+    let least = square_of(from.Min(to) - Vector3.one * wide)
+    let most = square_of(from.Max(to) + Vector3.one * wide)
 
-    for i in math.ceil(least.X / SQUARE)..math.floor(most.X / SQUARE) {
-        for j in math.ceil(least.Z / SQUARE)..math.floor(most.Z / SQUARE) {
+    for i in math.floor(least.X)..math.floor(most.X) {
+        for j in math.floor(least.Z)..math.floor(most.Z) {
             let where = Vector3(i, 0, j)
-            let tuft = grown[where] ?? continue
 
-            if is_short(tuft.one) {
-                continue
+            if let tuft = grown[where] {
+                if not is_short(tuft.one) {
+                    press(tuft, from, to, wide, prone)
+                }
             }
 
-            let (down, way) = pressed(where * SQUARE, from, to, wide)
-
-            if down > tuft.down {
-                tuft.down = down
-                tuft.lies = way
-                trodden.add(where)
+            if prone > 0 {
+                for tuft in rooted[where] ?? [] {
+                    press(tuft, from, to, wide, prone)
+                }
             }
         }
     }
@@ -223,37 +270,25 @@ pub client fn draw_tufts(dt: number) {
     for man in screen.things() {
         let body = man.near.body
         let wide = TREAD * (1 + 0.6 * body.crouch)
-        tread(body.at, body.at - ahead_of(body.along) * (LEGS * body.prone * METRE), wide)
-        tread(body.at, body.at + ahead_of(body.yaw) * (ELBOWS * body.prone * METRE), wide)
+        tread(body.at, body.at - ahead_of(body.along) * (LEGS * body.prone * METRE), wide, body.prone)
+        tread(body.at, body.at + ahead_of(body.yaw) * (ELBOWS * body.prone * METRE), wide, body.prone)
     }
 
-    let up: [Vector3] = []
+    trodden.retain(|tuft| tuft.trod and rises(tuft, dt))
+}
 
-    for where in trodden {
-        let tuft = grown[where]
-        let from = shape(tuft?.one.name ?? "")
-
-        if tuft == nil or from == nil {
-            up.push(where)
-            continue
-        }
-
-        let one = tuft.one
-        let axis = Vector3.yAxis.Cross(tuft.lies)
-        let bent = CFrame.fromAxisAngle(axis, FLAT * tuft.down) * one.at.Rotation
-        tuft.part.CFrame = place_of(from, Stood(name: one.name, at: bent + one.at.Position, size: one.size))
-        tuft.down -= RISES * dt
-
-        if tuft.down <= 0 {
-            tuft.down = 0
-            tuft.part.CFrame = place_of(from, one)
-            up.push(where)
-        }
-    }
-
-    for where in up {
-        trodden.remove(where)
-    }
+-- One that was trodden gets up a little. `false` when it stands again.
+client fn rises(tuft: Tuft, dt: number) -> bool {
+    let one = tuft.one
+    let from = shape(one.name) ?? return false
+    let bent = CFrame.fromAxisAngle(Vector3.yAxis.Cross(tuft.lies), FLAT * tuft.down * (1 - tuft.flat)) * one.at.Rotation
+    let size = one.size * Vector3(1, math.lerp(1, THIN, tuft.flat), 1)
+    tuft.part.Size = from.Size * size
+    tuft.part.CFrame = place_of(from, Stood(name: one.name, at: bent + one.at.Position, size: size))
+    tuft.trod = tuft.down > 0
+    tuft.down = math.max(tuft.down - RISES * dt, 0)
+    tuft.flat = math.max(tuft.flat - RISES * dt, 0)
+    tuft.trod
 }
 
 test("grass lies flat beside the elbows of somebody who lies in it, and away from their eyes") {
@@ -262,8 +297,38 @@ test("grass lies flat beside the elbows of somebody who lies in it, and away fro
     for tuft in [Vector3(-0.3, 0, -0.5), Vector3(0.3, 0, -0.5), Vector3(-0.4, 0, -0.9)] {
         let (down, way) = pressed(tuft, Vector3.zero, elbows, TREAD * 1.6)
         expect(down > 0.75 and way.X * tuft.X > 0 and way.Z <= 0)
+        expect(flattened(down, 1) == 1 and flattened(down, 0) == 0)
     }
 
     let (down, _) = pressed(Vector3(-1.3, 0, -0.5), Vector3.zero, elbows, TREAD * 1.6)
     expect(down == 0)
+}
+
+-- How high the first plant at a wall's foot is, of its own height, while somebody lies on it and once they are gone.
+client remote fn lain_on() -> (number, number) {
+    let all: [Tuft] = []
+
+    for (_, there) in rooted {
+        all.push(there[1])
+    }
+
+    let tuft = all[1]
+    let high = tuft.part.Size.Y
+    let at = tuft.one.at.Position * METRE
+
+    for _ in 1..30 {
+        tread(at, at, TREAD, 1)
+        await task.wait()
+    }
+
+    let flat = tuft.part.Size.Y
+    await task.wait(2.6)
+    (flat / high, tuft.part.Size.Y / high)
+}
+
+test("what grows at the foot of a wall is flat under somebody who lies there, and stands again once they are gone") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let (flat, stands) = await lain_on(ana)
+    expect(flat < 0.2 and math.abs(stands - 1) < 0.001)
 }

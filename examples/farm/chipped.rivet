@@ -120,6 +120,12 @@ client fn blown(color: Color3, count: int, wide: number, lasts: number) -> Burst
     burst
 }
 
+client fn wisp(color: Color3) -> Burst {
+    let burst = blown(color, 1, 2, 0.6)
+    burst.clear = 0.88
+    burst
+}
+
 client fn blades(count: int) -> Burst {
     Burst(
         count: count,
@@ -142,6 +148,20 @@ client let BLAST: [Soil: Effect] = [
     .Track: Effect(bursts: [chips(5, Color3.fromRGB(120, 102, 78), 0.08), blown(Color3.fromRGB(166, 148, 120), 5, 3.8, 1.4)]),
 ]
 
+-- What each shot adds to that in a burst. A whole cloud for each would be a wall, and nobody would see what they hit.
+client let WISP: [Soil: Effect] = [
+    .Grass: Effect(bursts: [blades(2), wisp(Color3.fromRGB(134, 126, 104))]),
+    .Dry: Effect(bursts: [blades(1), wisp(Color3.fromRGB(162, 146, 114))]),
+    .Mud: Effect(bursts: [wisp(Color3.fromRGB(108, 94, 76))]),
+    .Track: Effect(bursts: [chips(1, Color3.fromRGB(120, 102, 78), 0.08), wisp(Color3.fromRGB(166, 148, 120))]),
+]
+
+let ANEW = 0.35     -- seconds after which a shot blows up a whole cloud again
+let BESIDE = 1.5    -- metres within which it is the same gun
+
+client var blew = -math.huge
+client var blew_at = Vector3.zero
+
 -- Where the blast of a muzzle meets bare ground, or `nil` when the gun is too high or something else is under it.
 fn blast_at(farm: Field, muzzle: Vector3, way: Vector3) -> Vector3? {
     let before = muzzle + way * (0.3 * METRE)
@@ -154,7 +174,12 @@ fn blast_at(farm: Field, muzzle: Vector3, way: Vector3) -> Vector3? {
 pub client fn blow_up(muzzle: Vector3, way: Vector3) {
     let at = blast_at(field, muzzle, way) ?? return
     let flat = Vector3(way.X, 0, way.Z).Unit
-    show(BLAST[soil_at(at.X / METRE, at.Z / METRE, 1)]!, at + Vector3.yAxis * 0.15, flat + Vector3.yAxis * 0.45)
+    let now = os.clock()
+    let goes_on = now - blew < ANEW and (at - blew_at).Magnitude < BESIDE * METRE
+    blew = now
+    blew_at = at
+    let blast = if goes_on { WISP } else { BLAST }
+    show(blast[soil_at(at.X / METRE, at.Z / METRE, 1)]!, at + Vector3.yAxis * 0.15, flat + Vector3.yAxis * 0.45)
 }
 
 test("a muzzle close over the earth throws it up, and one higher or over boards does not") {
