@@ -1,5 +1,5 @@
 use built.{fit_of}
-use field.{Field, Stuff, field, my_field}
+use field.{Field, Stuff, field}
 use kit.{Bits}
 use numbers.{METRE}
 use rivet.effect.{Burst, Effect, show, smoke}
@@ -89,7 +89,7 @@ client let OFF: [Made: Effect] = [
 ]
 
 pub client fn chip_off(stuff: Stuff, at: Vector3, side: Vector3) {
-    let made = made_of(my_field, stuff, at) ?? return
+    let made = made_of(field, stuff, at) ?? return
     show(OFF[made]!, at, side)
 }
 
@@ -98,7 +98,7 @@ let FLIES = 800     -- metres a second, a bullet
 
 -- A bullet on its way shakes leaves out of the first hedge or tree it goes through.
 pub client fn through_leaves(from: Vector3, way: Vector3) {
-    let (box, share, _) = my_field.first(my_field.hides, from, from + way * (SEEN * METRE), true) ?? return
+    let (box, share, _) = field.first(field.hides, from, from + way * (SEEN * METRE), true) ?? return
 
     if box.stuff == .Leaves {
         after(share * SEEN / FLIES) {

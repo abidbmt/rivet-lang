@@ -3939,6 +3939,7 @@ impl Turn {
 /// A block being written, for `defer`: a jump out of it runs what it
 /// deferred.
 /// A loop over a list that a list's function is written into.
+#[derive(Clone)]
 struct ListWalk {
     which: ListFn,
     /// What the loop is for: the item found, the new list, the count.
@@ -11137,7 +11138,7 @@ impl Writer<'_> {
             self.if_stmt(*cond, None, then, Some(els), &Tail::Item);
             return false;
         }
-        let Some(w) = self.walk.take() else {
+        let Some(w) = self.walk.clone() else {
             unreachable!("a list's function is being written into its loop")
         };
         let ty = self.p.expr(v).ty;
@@ -11149,14 +11150,14 @@ impl Writer<'_> {
         let skipped = w.which == ListFn::Least && matches!(self.p.expr(v).kind, TExprKind::Nil);
         let mut left = false;
         if !skipped {
-            // A stop in it names its own line, not the call's.
+            // A stop in it names its own line, not the call's. A `return` in
+            // the middle of it, `x.tag ?? return false`, is this item's too.
             let outer = self.at;
             self.at = self.rivet_line(v);
             let c = self.value(v);
             left = self.item_lines(&w, c, said, self.p.types.is_optional(ty));
             self.at = outer;
         }
-        self.walk = Some(w);
         left
     }
 

@@ -1,10 +1,10 @@
-use field.{Field, field, my_field}
+use field.{field}
 use harm.{fly_on, launch}
 use known.{knows_of}
 use look_over.{stand_off}
 use numbers.{numbers}
 use rivet.act.{Rules, host, screen_of}
-use rivet.bullet.{Flight, shot}
+use rivet.bullet.{shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
 use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits, fallen, start}
@@ -15,26 +15,22 @@ use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits, fallen, start}
 -- much sooner; a body this heavy leaves the way it had by two centimetres before the next word comes.
 pub let NEARER = 6
 
--- What only the server does in a step: a bullet that leaves a gun, and those in the air.
-pub struct Work {
-    launch: fn(Soldier, Flight) = |_, _| {}
-    fly: fn(Soldier, Now) = |_, _| {}
-}
-
-fn step(field: Field, man: Soldier, at: Now, work: Work) {
-    act(field, man, at, work)
+fn step(man: Soldier, at: Now) {
+    act(man, at)
 
     -- A bullet flies in the step it is fired in, as it does on the shooter's screen.
-    work.fly(man, at)
+    if at.server {
+        fly_on(man, at)
+    }
 }
 
-fn act(field: Field, man: Soldier, at: Now, work: Work) {
+fn act(man: Soldier, at: Now) {
     if at.server and fallen(man.near) and man.near.since.age() > numbers.fighting.back_in and at.tick >= man.kept().watches {
         start(man)
         return
     }
 
-    if legs(field, man) {
+    if legs(man) {
         man.near.arms.go(.Raising)
         at.tell(.Climb(man.id))
     }
@@ -46,7 +42,10 @@ fn act(field: Field, man: Soldier, at: Now, work: Work) {
     match handle(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, limits(near, man.own().tired), man.id, at.tick) {
         Fired(from, way) => {
             at.tell(.Shot(man.id, rifle.shots, from, way))
-            work.launch(man, shot(from, way, numbers.man.shooting.cartridge))
+
+            if at.server {
+                launch(man, shot(from, way, numbers.man.shooting.cartridge))
+            }
         }
         Dry => at.tell(.Dry(man.id))
         Switched => at.tell(.Switch(man.id))
@@ -55,7 +54,7 @@ fn act(field: Field, man: Soldier, at: Now, work: Work) {
 }
 
 -- One step of the legs. Whether a climb began.
-fn legs(field: Field, man: Soldier) -> bool {
+fn legs(man: Soldier) -> bool {
     let near = man.near
     let own = man.own()
     let body = near.body
@@ -79,19 +78,17 @@ fn legs(field: Field, man: Soldier) -> bool {
     false
 }
 
-pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
-    Rules(
-        -- Who has reached cover is safe three tenths of a second later.
-        oldest: 18,
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: |man, at| step(field, man, at, work),
-        place: |man| CFrame(man.near.body.at),
-        nearer: NEARER,
-    )
-}
+pub let rules = Rules(
+    -- Who has reached cover is safe three tenths of a second later.
+    oldest: 18,
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: |man| CFrame(man.near.body.at),
+    nearer: NEARER,
+)
 
 -- What a soldier's doings sound like, one function for each file that plays some.
 pub client let heard: [fn(Noise)] = []
@@ -121,9 +118,9 @@ client fn hear(sound: Noise) {
     }
 }
 
-pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, hear)
+pub client let screen = screen_of(rules, Players.LocalPlayer!, hear)
 
-pub let arena = host(rules(field, Work(launch: launch, fly: fly_on)))
+pub let arena = host(rules)
 
 arena.rules.sees = |player, _, man| {
     let own = arena.of(player).first() ?? return true

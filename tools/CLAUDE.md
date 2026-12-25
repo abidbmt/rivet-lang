@@ -5,6 +5,7 @@
 | `check.sh` | Every check a pull request needs, here, as GitHub runs them |
 | `land.py` | A pull request merged once its checks pass |
 | `needed.sh` | Whether a pull request can touch what one part of GitHub's checks reads; a game or a page skips the others |
+| `kept.sh` | The built compiler, kept from one run of GitHub's checks to the next, so a run builds only what changed |
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
 | `luau-diff.py` | What a change does to a program's Luau, against main |
 | `rename-anvil.py` | Rivet renamed to Anvil, and a branch brought across the rename |

@@ -115,7 +115,7 @@ warning   3  {player.Name} left mid-round
 
 ## Slow code
 
-A handler, timer, `spawn` block or remote that runs past 4 ms in one go is reported as a warning, at most once in 30 seconds, and shows in the MicroProfiler under the same name. The memory each one holds shows under that name too, in the Developer Console's Luau heap:
+A handler, timer, `spawn` block or remote that runs past 4 ms in one go is reported as a warning, at most once in 30 seconds, or sooner when it runs twice as long, and shows in the MicroProfiler under the same name. The memory each one holds shows under that name too, in the Developer Console's Luau heap:
 
 ```text
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)

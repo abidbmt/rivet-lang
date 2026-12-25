@@ -1,0 +1,137 @@
+use numbers.{METRE}
+
+-- A surface that a player's machine makes for itself out of triangles.
+
+pub struct Side {
+    a: int
+    b: int
+    c: int
+
+    -- Which of the sheet's colours each corner is laid over with.
+    colors: (int, int, int)
+}
+
+-- One surface of one picture, in metres. Its triangles share their corners.
+pub struct Sheet {
+    points: [Vector3] = []
+    ups: [Vector3] = []
+    uvs: [Vector2] = []
+    colors: [Color3] = []
+    sides: [Side] = []
+}
+
+-- Roblox takes no mesh wider than 2,048 studs, which is 573 metres, and no triangle here is wider than 57.
+let PIECE = 500         -- metres
+
+-- The sheet in pieces that Roblox takes, each triangle in the one its middle lies in.
+pub fn cut(sheet: Sheet) -> [Sheet] {
+    let pieces: [Sheet] = []
+    let found: [Vector3: Sheet] = [:]
+    let places: [Vector3: [int: int]] = [:]
+
+    for side in sheet.sides {
+        let middle = (sheet.points[side.a] + sheet.points[side.b] + sheet.points[side.c]) / 3
+        let square = Vector3(math.floor(middle.X / PIECE), 0, math.floor(middle.Z / PIECE))
+
+        if found[square] == nil {
+            let fresh = Sheet(colors: sheet.colors)
+            found[square] = fresh
+            places[square] = [:]
+            pieces.push(fresh)
+        }
+
+        let piece = found[square]!
+        let place = places[square]!
+
+        let placed = |corner: int| {
+            if place[corner] == nil {
+                piece.points.push(sheet.points[corner])
+                piece.ups.push(sheet.ups[corner])
+                piece.uvs.push(sheet.uvs[corner])
+                place[corner] = piece.points.len()
+            }
+
+            place[corner]!
+        }
+
+        piece.sides.push(Side(a: placed(side.a), b: placed(side.b), c: placed(side.c), colors: side.colors))
+    }
+
+    pieces
+}
+
+-- From its lowest corner to its highest one, in metres.
+pub fn reach(sheet: Sheet) -> (Vector3, Vector3) {
+    var least = sheet.points[1]
+    var most = least
+
+    for point in sheet.points {
+        least = least.Min(point)
+        most = most.Max(point)
+    }
+
+    (least, most)
+}
+
+-- Puts it up, in what it wears. A piece that Roblox refuses is missing by itself, and the output says why.
+pub client fn lay(into: Folder, name: string, sheet: Sheet, worn: SurfaceAppearance?) {
+    for piece in cut(sheet) {
+        match await part_of(piece) {
+            Ok(part) => {
+                part.Name = name
+
+                if let its = worn?.Clone() {
+                    its.Parent = part
+                }
+
+                part.Parent = into
+            }
+            Err(why) => warn("{name}: a piece of the ground is missing: {why}")
+        }
+    }
+}
+
+client fn part_of(sheet: Sheet) -> Result[MeshPart, string] {
+    let options: [string: any] = [:]
+    let mesh = try AssetService.CreateEditableMesh(options) ?? return Err("no room for it")
+    let (least, most) = reach(sheet)
+    let middle = (least + most) / 2
+    let corners = mesh.BatchAdd(.Vertex, sheet.points.map(|at| (at - middle) * METRE)) as? [any] ?? return Err("no corners")
+    let ups = mesh.BatchAdd(.Normal, sheet.ups) as? [any] ?? return Err("no corners")
+    let uvs = mesh.BatchAdd(.UV, sheet.uvs) as? [any] ?? return Err("no corners")
+    let colors = sheet.colors.map(|color| mesh.AddColor(color, 1))
+    let sides: [[any]] = []
+    let side_ups: [[any]] = []
+    let side_uvs: [[any]] = []
+    let side_colors: [[any]] = []
+
+    for Side(a, b, c, colors: (first, second, third)) in sheet.sides {
+        sides.push([corners[a], corners[b], corners[c]])
+        side_ups.push([ups[a], ups[b], ups[c]])
+        side_uvs.push([uvs[a], uvs[b], uvs[c]])
+        side_colors.push([colors[first], colors[second], colors[third]])
+    }
+
+    let added = mesh.BatchAdd(.Face, sides)
+    mesh.BatchSetFaceAttributes(added, side_ups)
+    mesh.BatchSetFaceAttributes(added, side_uvs)
+    mesh.BatchSetFaceAttributes(added, side_colors)
+
+    -- It never changes again, so the copy that can be changed is let go: a phone has room for few.
+    let (_, kept) = try await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
+    let exact: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
+    let made = catch await AssetService.CreateMeshPartAsync(kept ?? return Err("no room for it"), exact)
+    mesh.Destroy()
+    let part = try made ?? return Err("no part of it")
+
+    -- A hair wider than its corners, or the sky shows as single dots where two sheets meet.
+    part.Size += Vector3(0.04, 0, 0.04)
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanTouch = false
+    part.CanQuery = false
+    part.CastShadow = false
+    part.Color = Color3.new(1, 1, 1)
+    part.CFrame = CFrame(middle * METRE)
+    Ok(part)
+}

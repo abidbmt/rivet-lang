@@ -1,5 +1,5 @@
 use arena.{screen}
-use field.{Field, my_field}
+use field.{Field, field}
 use kit.{Shapes, copied, finished, place_of, shape}
 use numbers.{METRE}
 use soil.{Soil, soil_at}
@@ -90,7 +90,7 @@ pub client fn put_up() {
 
     world.Parent = workspace
 
-    for (i, one) in stood(my_field).enumerate() {
+    for (i, one) in stood(field).enumerate() {
         if i % AT_ONCE == 0 {
             await task.wait()
         }
@@ -156,7 +156,7 @@ client fn move_tufts() {
             let where = square + Vector3(i, 0, j)
 
             if (where - square).Magnitude <= reach and grown[where] == nil {
-                plant(where, my_field)
+                plant(where, field)
             }
         }
     }

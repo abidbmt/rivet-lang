@@ -21,7 +21,7 @@ pub struct ShellView {
     steps: int
 }
 
-let READS = 260             -- studs from which a label is still read
+let READS = 160             -- studs from which a label is still read
 
 struct Flying {
     part: Part

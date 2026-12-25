@@ -1,0 +1,36 @@
+let text = "Ana,Bo"
+
+print(text.upper())
+print(text.len())
+print(text.length)
+print(text.split(","))
+print(text.find("a%"))
+print(text.contains("An"))
+print(text.includes("A.a"))
+print(text.startsWith("An"))
+print(text.ends_with("Bo"))
+print(text.trim())
+print(text.replace("a", "b"))
+print(text.substring(0, 2))
+print(text.isEmpty())
+print(text.toString())
+print("%02d".format(7))
+print(text.wobble())
+
+let names = ["Ana"]
+names.append("Bo")
+names.insert(1, "Cai")
+print(names.length)
+print(names.size())
+print(names.first)
+print(names.wobble)
+print(names.includes("Ana"))
+
+let prices = ["rope": 5]
+print(prices.rope)
+print(prices.size)
+prices.delete("rope")
+
+let price = 5
+print(price.to_string())
+print(price.floor())

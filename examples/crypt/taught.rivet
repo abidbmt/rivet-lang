@@ -134,6 +134,12 @@ test fn learn(player: Player, lesson: Lesson) {
         -- Nobody dies of a lesson, though the friends strike too.
         man.near.fight.health = 100
         enemy.man.near.fight.health = 60
+
+        -- A friend was quicker than the lesson.
+        if not enemy.man.near.fight.up() {
+            start(enemy.man)
+        }
+
         raised -= 1
 
         -- It would rather have gone after a friend.

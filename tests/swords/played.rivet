@@ -169,6 +169,30 @@ test("a stone flies, strikes the first on its way once, and a shield stops it") 
     expect(slinger.near.fight.flying == nil)
 }
 
+test("a stone slows whoever it hurts, a while, and nobody whose shield stops it") {
+    let quiet = quiet()
+    let man = quiet.put(.Knight, Vector3.zero)
+    let slinger = quiet.put(.Slinger, Vector3(0, 0, -5), math.pi)
+
+    for guards in [true, false] {
+        man.hands.fight.guard = guards
+        quiet.run(1)
+        slinger.hands.fight.cut.press()
+        quiet.run(1.5)
+        expect((man.near.fight.health < 100) != guards)
+        expect(man.near.paces().walk == if guards { 2.9 * METRE } else { 1.45 * METRE })
+    }
+
+    quiet.run(2)
+    expect(man.near.paces().walk == 2.9 * METRE)
+
+    -- Whoever falls is only fallen.
+    man.near.fight.health = 1
+    slinger.hands.fight.cut.press()
+    quiet.run(1.5)
+    expect(not man.near.fight.up() and man.near.paces().walk == 2.9 * METRE)
+}
+
 test("a button of its own begins its own move, from a stand or after a cut") {
     let quiet = quiet()
     let man = quiet.put(.Knight, Vector3.zero)

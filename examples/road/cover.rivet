@@ -1,4 +1,4 @@
-use fields.{FAR_NORTH, VERGE, land_at}
+use fields.{FAR_NORTH, VERGE, bent, land_at}
 use ground.{ground}
 use numbers.{SIDE, WEST}
 use rays.{meets}
@@ -41,9 +41,9 @@ test("ten metres into a wood a car is hidden from the road") {
 
     for i in 0..199 {
         let x = -60 + i * 3
-        let z = FAR_NORTH - 10
+        let edge = bent(ground, Vector3(x, 0, FAR_NORTH))
         let from = ground.on_road(x - 40) + Vector3(0, 2.2, 0)
-        let at = Vector3(x, ground.earth(x, z), z)
+        let at = Vector3(edge.X, ground.earth(edge.X, edge.Z - 10), edge.Z - 10)
         hull += if meets(ground, from, at + Vector3(0, 0.9, 0), looks: true) != nil { 1 } else { 0 }
         turret += if meets(ground, from, at + Vector3(0, 1.9, 0), looks: true) != nil { 1 } else { 0 }
     }

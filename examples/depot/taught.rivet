@@ -1,18 +1,20 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
-use controls.{Hand, picked}
+use controls.{Hand, drew_front, picked}
 use shown.{my_side, shown}
 
--- What the depot teaches: to pick squads, to send them, and to have the guns fire.
+-- What the depot teaches: to pick squads, to send them, to draw the front they stand in, and to have the guns fire.
 
 pub enum Lesson {
     Pick
     Send
+    Front
     Shell
 }
 
 pub text Taught in English {
     Pick => "Drag over your squads"
     Send => "Send them"
+    Front => "Hold and drag: a front"
     Shell => "Guns: fire at a place"
 }
 
@@ -36,8 +38,16 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             key: Hand.pick,
             needed: || picked.len() == 0,
             done: || picked.len() > 0,
+            stays: true,
         )
         Send => Ask(text: Taught.Send, key: Hand.send, needed: || picked.len() > 0)
+        Front => Ask(
+            text: Taught.Front,
+            key: Hand.send,
+            needed: || picked.len() > 0,
+            done: || drew_front,
+            after: .Send,
+        )
         Shell => Ask(
             text: Taught.Shell,
             key: Hand.shell,
@@ -78,6 +88,22 @@ test fn learn(player: Player, lesson: Lesson) {
             await comes_to(player, lesson)
             press(player, .MouseRightButton)
         }
+        Front => {
+            press(player, .G)
+
+            if not lessons.knows(player, .Send) {
+                await learn(player, .Send)
+            }
+
+            await comes_to(player, lesson)
+
+            -- A test's mouse rests, so the ground goes by under it.
+            hold(player, .MouseRightButton)
+            hold(player, .D)
+            await task.wait(1.5)
+            release(player, .D)
+            release(player, .MouseRightButton)
+        }
         Shell => {
             press(player, .G)
 
@@ -93,8 +119,8 @@ test fn learn(player: Player, lesson: Lesson) {
     await task.wait(0.5)
 }
 
-test("a commander learns to pick, to send and to fire the guns, in any order, and is told of none twice") {
-    let other: [Lesson] = [.Shell, .Pick, .Send]
+test("a commander learns to pick, to send, to draw a front and to fire the guns, in any order, and is told of none twice") {
+    let other: [Lesson] = [.Shell, .Pick, .Front, .Send]
 
     for (name, order) in [("Ana", Lesson.cases), ("Bo", other)] {
         let player = await join(name)

@@ -1,112 +1,20 @@
-use fields.{Land}
 use country.{Country}
 use ground.{Valley}
+use hills.{Hills, hill}
 use numbers.{SIDE, WEST}
 use stands.{FAR_SPAN, Stood}
-use surface.{Surface}
 
--- The country round the valley, which nobody gets to: hills with fields and woods on them, as far as one sees.
+-- What of a valley goes on beyond its walls: the hills, and the power line over them.
 
-let CELL = 50
-let WIDE = 40           -- cells from the middle to the west and the east
-let DEEP = 32           -- and to the north and the south
-
--- How far a place lies outside the valley, in metres.
-fn outside(x: number, z: number) -> number {
-    Vector2(math.max(math.abs(x) + WEST, 0), math.max(math.abs(z) - SIDE, 0)).Magnitude
-}
-
-pub fn hill(country: Country, x: number, z: number) -> number {
-    let edge = country.land(math.clamp(x, WEST, -WEST), math.clamp(z, -SIDE, SIDE))
-    let away = outside(x, z)
-    let grown = 1 - math.exp(-away / 420)
-    let rolls = math.noise(x / 520, z / 520, 3) * 75 + math.noise(x / 170, z / 170, 7) * 16
-    edge - 0.5 + (38 + rolls) * grown
-}
-
-let LANDS = [Land.Meadow, .Pasture, .Stubble, .Meadow, .Pasture, .Stubble, .Wood, .Meadow]
-
--- What grows there: a field is two cells by three, and none lies in the valley.
-fn land_of(i: int, j: int) -> Land {
-    let mixed = math.noise(i // 2 * 0.713 + 11.3, j // 3 * 0.927 + 5.1) * 2.4 + 0.5
-    LANDS[math.clamp(math.floor(mixed * LANDS.len()) + 1, 1, LANDS.len())]
-}
-
-pub fn beyond(country: Country) -> Surface {
-    let made = Surface()
-    let row = DEEP * 2 + 1
-
-    for i in -WIDE..WIDE {
-        for j in -DEEP..DEEP {
-            let (x, z) = (i * CELL, j * CELL)
-            let high = hill(country, x, z)
-            made.points.push(Vector3(x, high, z))
-            made.ups.push(Vector3(high - hill(country, x + 8, z), 8, high - hill(country, x, z + 8)).Unit)
-            made.offs.push(0)
-            made.alongs.push(0)
-        }
-    }
-
-    for i in -WIDE..WIDE - 1 {
-        for j in -DEEP..DEEP - 1 {
-            if outside((i + 0.5) * CELL, (j + 0.5) * CELL) == 0 {
-                continue
-            }
-
-            let a = (i + WIDE) * row + j + DEEP + 1
-            let land = land_of(i, j)
-            made.face(a, a + 1, a + row + 1, land.skin(), land)
-            made.face(a, a + row + 1, a + row, land.skin(), land)
-        }
-    }
-
-    made
-}
-
--- Rows of trees between the fields out there, and the woods, as pictures of them.
-pub fn trees_beyond(country: Country) -> [Stood] {
-    let made: [Stood] = []
-    let chance = Random(9)
-
-    for i in -WIDE..WIDE - 1 {
-        for j in -DEEP..DEEP - 1 {
-            let (x, z) = ((i + 0.5) * CELL, (j + 0.5) * CELL)
-            let away = outside(x, z)
-
-            if away < 15 or away > 1100 {
-                continue
-            }
-
-            let wood = land_of(i, j) == .Wood
-            let turned = if chance.NextNumber() < 0.5 { 0 } else { 90 }
-
-            if wood and (i + j) % 2 == 0 or chance.NextNumber() < 0.3 {
-                let at_x = if turned == 0 { x } else { i * CELL }
-                let at_z = if turned == 0 { j * CELL } else { z }
-                let a = if turned == 0 { hill(country, at_x - 20, at_z) } else { hill(country, at_x, at_z + 20) }
-                let b = if turned == 0 { hill(country, at_x + 20, at_z) } else { hill(country, at_x, at_z - 20) }
-                let from = if turned == 0 { Vector3(at_x - 20, a, at_z) } else { Vector3(at_x, a, at_z + 20) }
-                let to = if turned == 0 { Vector3(at_x + 20, b, at_z) } else { Vector3(at_x, b, at_z - 20) }
-                let at = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
-                made.push(Stood(name: "Wood", at: at, size: if wood { 1.15 } else { chance.NextNumber(0.75, 1.15) }))
-            }
-
-            for _ in 1.. (if wood and away < 700 { 3 } else { 1 }) {
-                let at_x = x + chance.NextNumber(-24, 24)
-                let at_z = z + chance.NextNumber(-24, 24)
-                let at = CFrame(at_x, hill(country, at_x, at_z) - 0.4, at_z) * CFrame.Angles(0, chance.NextNumber(0, 6), 0)
-                made.push(Stood(name: "Oak{chance.NextInteger(1, 3)}", at: at, size: chance.NextNumber(0.8, 1.4)))
-            }
-        }
-    }
-
-    made
+pub fn hills_of(country: Country) -> Hills {
+    Hills(half: Vector3(-WEST, 0, SIDE), seed: country.seed, edge: |x, z| country.land(x, z))
 }
 
 -- The power line, on over the hills, and its wires all the way.
 pub fn line_beyond(valley: Valley) -> [Stood] {
     let made: [Stood] = []
     let country = valley.country
+    let hills = hills_of(country)
     let x = country.pylons
     let middle = valley.on_road(x).Z
     var last: Vector3? = nil
@@ -114,7 +22,7 @@ pub fn line_beyond(valley: Valley) -> [Stood] {
     for i in -9..9 {
         let z = middle + (i + 0.5) * FAR_SPAN
         let inside = math.abs(z) < SIDE
-        let foot = Vector3(x, if inside { valley.earth(x, z) } else { hill(country, x, z) }, z)
+        let foot = Vector3(x, if inside { valley.earth(x, z) } else { hill(hills, x, z) }, z)
 
         if not inside {
             made.push(Stood(name: "Pylon", at: CFrame(foot)))

@@ -63,7 +63,7 @@ asset-errors.rivet:59:11: error[asset]: `Axe` is an asset struct: `Axe.of(x).cho
 asset-errors.rivet:60:17: error[wrong-type]: `Strides.animate` takes an Instance, and this is Instance?
   60 | Strides.animate(workspace.FindFirstChild("Ana"))
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: it may be nil: name it first, as in `let body = player.Character ?? return`
+    help: it may be nil: name it first, as in `if let body = player.Character { ... }`
 asset-errors.rivet:61:12: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, a call of a function that lasts `until` one, or an asset struct's `animate`
   61 | print("x") until tree
      |            ^^^^^

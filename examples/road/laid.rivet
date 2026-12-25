@@ -1,0 +1,46 @@
+use beyond.{hills_of}
+use fields.{Skin}
+use ground.{ground}
+use hills.{ground_beyond}
+use mesh.{Sheet, cut, reach}
+use numbers.{METRE, WEST}
+use surface.{surface, under}
+use world.{STRETCH, sheet_of}
+
+-- The ground's pieces, measured before Roblox does. One too large is refused, and is a hole in the valley.
+
+let WIDEST = 2048       -- studs
+let TRIANGLES = 20_000
+
+test fn fits(sheet: Sheet) {
+    var sides = 0
+
+    for piece in cut(sheet) {
+        let (least, most) = reach(piece)
+        let size = (most - least) * METRE
+        expect(math.max(size.X, size.Y, size.Z) < WIDEST - 1)
+        expect(piece.sides.len() <= TRIANGLES)
+        sides += piece.sides.len()
+    }
+
+    -- Nothing got lost between them.
+    expect(sides == sheet.sides.len())
+}
+
+test("Roblox takes every piece of the ground") {
+    fits(sheet_of(under(ground), .Turf))
+    fits(ground_beyond(hills_of(ground.country)))
+    var x = WEST
+
+    while x < -WEST {
+        let made = surface(ground, x, x + STRETCH)
+
+        for skin in Skin.cases {
+            fits(sheet_of(made, skin))
+        }
+
+        x += STRETCH
+    }
+
+    print("{cut(ground_beyond(hills_of(ground.country))).len()} pieces of hills, {cut(sheet_of(under(ground), .Turf)).len()} under the valley")
+}

@@ -52,7 +52,7 @@ A field without `@id`, an id written `"rbxassetid://..."`, or an option out of r
 
 ## Sounds and images from the game's files
 
-A sound or an image the game has as a file is named by `@file`, its path in the game's folder, and `rivet assets` uploads it. An `Image` is the image's id, for a `Decal`'s `Texture` or an `ImageLabel`'s `Image`:
+A sound or an image the game has as a file is named by `@file`, its path in the game's folder, and `rivet assets` uploads it. In a [Rivet package](packages.md#its-models-pictures-and-sounds) the path is in the package's folder, so two games can share one kit of models. An `Image` is the image's id, for a `Decal`'s `Texture` or an `ImageLabel`'s `Image`:
 
 ```rivet,warns
 asset struct Bell {
