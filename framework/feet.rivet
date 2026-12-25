@@ -686,9 +686,12 @@ fn carry_foot(foot: Foot, was: number, speed: number, dt: number) {
 pub fn climb_feet[G: Ground](feet: Feet, body: Stance, field: G, climb: Climbing, dt: number) {
     let near = body.near
     let Climbing(over, to) = climb
-    let faster = 1.15 / climb.lasts(body.how.walking)
-    let age = climb.since.age() * faster
-    let dt = dt * faster
+    let (up, over_in) = climb.takes(body.how.walking)
+    let gone = climb.since.age()
+
+    -- Its own clock: 0.65 up onto the edge and 0.5 down behind it, however long both take.
+    let age = if gone < up { gone / up * 0.65 } else { 0.65 + (gone - up) / over_in * 0.5 }
+    let dt = dt * if gone < up { 0.65 / up } else { 0.5 / over_in }
     let turn = CFrame.Angles(0, near.body.yaw, 0)
     let on_top = CFrame(over + turn * Vector3(-0.35, 0, 0.1)) * turn
     let pull = shorter_way(near.body.yaw - feet.hips) * 100 - feet.turning * 20
@@ -697,17 +700,17 @@ pub fn climb_feet[G: Ground](feet: Feet, body: Stance, field: G, climb: Climbing
     feet.walks = 0
 
     for foot in [feet.left, feet.right] {
-        let there = placed(field, to + turn * Vector3(0.4 * foot.side, 0, if foot.side < 0 { 0.55 } else { -0.5 }), turn, to.Y, Vector3.zero, body.step())
+        let there = placed(field, to + turn * Vector3(0.4 * foot.side, 0, if foot.side < 0 { -0.6 } else { 0.7 }), turn, to.Y, Vector3.zero, body.step())
 
         -- Each way of the foot: when it begins, when it ends, where, and how high it goes.
         if foot.side < 0 {
             if age < 0.66 {
-                swing(foot, on_top, age, 0.14, 0.52, math.min(over.Y + 0.5, body.feet.Y + 1.1), dt)
+                swing(foot, on_top, age, 0.10, 0.48, math.min(over.Y + 0.5, body.feet.Y + 1.1), dt)
             } else {
-                swing(foot, there, age, 0.70, 1.12, body.feet.Y + 0.45, dt)
+                swing(foot, there, age, 0.74, 1.15, body.feet.Y + 0.45, dt)
             }
         } else {
-            swing(foot, there, age, 0.30, 1.05, body.feet.Y + 0.35, dt)
+            swing(foot, there, age, 0.30, 1.00, body.feet.Y + 0.35, dt)
         }
     }
 }

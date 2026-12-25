@@ -21,6 +21,7 @@
 use rivet.metre.{METRE}
 use rivet.rifle.{Gun, pushed_up}
 use rivet.spring.{Spring, eased, settled}
+use rivet.upper.{Way, on_wall, over_wall}
 use rivet.walk.{Climbing, Ground, Walls}
 use rivet.reload.{FRONT, gives, reloading}
 use rivet.person.{Person, Posture, Stance, flat_speed}
@@ -502,17 +503,21 @@ fn handle(gun: Gun, near: Person, goals: Goals) -> CFrame {
     magazine
 }
 
+-- How far the chest goes down on the way over a wall, in degrees by the share of the way.
+let BOWS = Way(keys: [(0, 0), (0.3, -16), (0.55, -30), (0.78, -8), (1, -20)])
+
+-- How far the head goes along with the eye of a player who climbs: the back bends too.
+let BOWS_BY = 0.5
+
 -- Over a wall: one hand on its edge, the gun in the other.
-fn climbs(near: Person, goals: Goals, climb: Climbing) {
-    let age = climb.since.age()
+fn climbs(near: Person, goals: Goals, climb: Climbing, share: number) {
     let turn = CFrame.Angles(0, near.body.yaw, 0)
     let (_, chest) = under(goals)
     let gun_at = chest * Vector3(0.75, 0.15, -0.75)
     goals.gun = turn * turned(38, -12, -10) + gun_at
     goals.right = goals.gun * GRIP
     let edge = turn * CFrame.fromMatrix(Vector3(0, 0, 0), Vector3(0.95145, -0.21853, -0.21678), Vector3(0.28261, 0.34108, 0.89655)) + (climb.over + turn * Vector3(-1.15, 0.12, -0.05))
-    let holds = eased(age / 0.32) * (1 - eased((age - 0.74) / 0.32))
-    goals.left = (edge.Rotation + chest * Vector3(-0.8, 0.1, -1.3)).Lerp(edge, holds)
+    goals.left = (edge.Rotation + chest * Vector3(-0.8, 0.1, -1.3)).Lerp(edge, on_wall(share))
 }
 
 -- What was off when something changed, against the new goals, and what is left of it.
@@ -845,13 +850,16 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
         }
 
         climb_feet(feet, body, field, climb, dt)
+        goals.creeps = math.max(goals.creeps - dt / CREEPS_IN, 0)
         upper(body, goals, figure.carry.at.Y, figure.carry.at.X)
 
-        -- Over the edge the chest goes down, and that lifts the hips over it.
-        let age = climb.since.age()
-        goals.chest *= turned(-42 * eased((age - 0.15) / 0.35) * (1 - eased((age - 0.68) / 0.3)), 0, 0)
+        -- Over the edge the chest goes down towards the hand on it, and that lifts the hips.
+        let share = climb.share(body.how.walking)
+        let (bow, head) = over_wall(share)
+        goals.head = goals.head * turned(head.X, head.Y, head.Z) + CFrame.Angles(0, near.body.yaw, 0) * (bow * BOWS_BY)
+        goals.chest *= turned(BOWS.at(share), 0, 8 * on_wall(share))
         lower(body, goals, feet)
-        climbs(near, goals, climb)
+        climbs(near, goals, climb, share)
         ease(figure, goals, "climbs", dt)
         figure.pose.magazine = CFrame()
     } else {
