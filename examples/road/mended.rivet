@@ -10,7 +10,7 @@ use flying.{launch}
 use front.{peace}
 use programs.{holder, shot_at}
 use rounds.{SOLID}
-use seats.{GOES_ON, crew_of, man_led_by, numbered, others, take_seat}
+use seats.{GOES_ON, crew_of, get_out, man_led_by, numbered, others, sits_in, take_seat}
 use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Job}
 use tally.{run}
@@ -261,9 +261,11 @@ test("a small fire is put out in time, and nobody puts out burning powder: they 
     let at = car_now(number).motion.at.Position
     await task.wait(3)
     expect(crew_of(number).len() == 0)
-    await task.wait(12)
+
+    -- It blows ten seconds after the powder took fire, and is a number of the road's for five more.
+    await task.wait(9.5)
     expect(car_now(number).lost)
-    await task.wait(8)
+    await task.wait(10)
 
     -- Whoever held the road has no new one, and the old one lies where it blew.
     expect(numbered(number) == nil)
@@ -326,6 +328,18 @@ test("a player whose man is down goes on as another of the crew") {
     let man = man_led_by(ana)!
     expect(not man.out and man.seat!.car == number and man.seat!.place == 1)
     expect(man_in(number, place)!.wounds.head == 1)
+}
+
+test("the gun doesn't wait for a driver who is out there") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(4)
+    let number = man_led_by(ana)!.seat!.car
+    let (mover, _) = numbered(number)!
+    get_out(sits_in(mover, 1)!)
+    man_led_by(ana)!.wounds.take(.Head, 1)
+    await task.wait(1.2)
+    expect(man_led_by(ana)!.seat!.place == 3)
 }
 
 test("a player who is down and presses nothing goes on by themselves after a few seconds") {

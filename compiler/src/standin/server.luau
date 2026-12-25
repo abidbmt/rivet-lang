@@ -3838,8 +3838,11 @@ function methods.GenerateGUID(_, braces: boolean?)
 end
 
 -- DataStoreService: each data store in memory, copied in and out as Roblox
--- keeps them, and each call takes a frame.
+-- keeps them. Each call takes a frame, and there are as many as Roblox takes.
 local stores = {}
+S.limits = require("./limits")(S, methods, gap, function()
+	return frame
+end)
 local function copy(v)
 	if type(v) ~= "table" then
 		return v
@@ -3882,6 +3885,7 @@ local function now_ms()
 	return epoch * 1000 + math.floor(frame * FRAME * 1000)
 end
 function store_methods.GetAsync(s, key: string)
+	S.limits.take(s, "Read", key)
 	task.wait()
 	local e = s.keys[key]
 	if e == nil then
@@ -3889,50 +3893,63 @@ function store_methods.GetAsync(s, key: string)
 	end
 	return copy(e.value), key_info(e)
 end
-function store_methods.UpdateAsync(s, key: string, f)
-	task.wait()
-	local e = s.keys[key]
-	local value, users, meta
-	if e then
-		value, users, meta = f(copy(e.value), key_info(e))
-	else
-		value, users, meta = f(nil, nil)
+do
+	local function put(s, key: string, value: any, users: any, meta: any)
+		local t = now_ms()
+		local e = s.keys[key] or { created = t, version = 0 }
+		e.value, e.users, e.meta = copy(value), copy(users or {}), copy(meta or {})
+		e.updated, e.version = t, e.version + 1
+		s.keys[key] = e
+		return e
 	end
-	if value == nil then
-		return nil, nil
+	function store_methods.UpdateAsync(s, key: string, f)
+		while true do
+			S.limits.take(s, "Read", key)
+			task.wait()
+			local e = s.keys[key]
+			local before = if e then e.version else 0
+			local value, users, meta
+			if e then
+				value, users, meta = f(copy(e.value), key_info(e))
+			else
+				value, users, meta = f(nil, nil)
+			end
+			if value == nil then
+				return nil, nil
+			end
+			S.limits.take(s, "Write", key)
+			-- Written by another while this one waited: it is asked again.
+			e = s.keys[key]
+			if before == (if e then e.version else 0) then
+				e = put(s, key, value, users, meta)
+				return copy(e.value), key_info(e)
+			end
+		end
 	end
-	local t = now_ms()
-	e = e or { created = t, version = 0 }
-	e.value, e.users, e.meta = copy(value), copy(users or {}), copy(meta or {})
-	e.updated, e.version = t, e.version + 1
-	s.keys[key] = e
-	return copy(e.value), key_info(e)
-end
-function store_methods.SetAsync(s, key: string, value: any, users: { number }?, options: any?)
-	if options ~= nil then
-		gap("has no `DataStoreSetOptions`")
+	function store_methods.SetAsync(s, key: string, value: any, users: { number }?, options: any?)
+		if options ~= nil then
+			gap("has no `DataStoreSetOptions`")
+		end
+		S.limits.take(s, "Write", key)
+		task.wait()
+		return tostring(put(s, key, value, users, nil).version)
 	end
-	task.wait()
-	local t = now_ms()
-	local e = s.keys[key] or { created = t, version = 0 }
-	e.value, e.users, e.meta = copy(value), copy(users or {}), {}
-	e.updated, e.version = t, e.version + 1
-	s.keys[key] = e
-	return tostring(e.version)
-end
-function store_methods.RemoveAsync(s, key: string)
-	task.wait()
-	local e = s.keys[key]
-	s.keys[key] = nil
-	if e == nil then
-		return nil, nil
+	function store_methods.RemoveAsync(s, key: string)
+		S.limits.take(s, "Remove", key)
+		task.wait()
+		local e = s.keys[key]
+		s.keys[key] = nil
+		if e == nil then
+			return nil, nil
+		end
+		return copy(e.value), key_info(e)
 	end
-	return copy(e.value), key_info(e)
-end
-function store_methods.IncrementAsync(s, key: string, by: number?)
-	return (store_methods.UpdateAsync(s, key, function(old)
-		return (old or 0) + (by or 1)
-	end))
+	function store_methods.IncrementAsync(s, key: string, by: number?)
+		S.limits.take(s, "Write", key)
+		task.wait()
+		local e = s.keys[key]
+		return put(s, key, (if e then e.value else 0) + (by or 1), nil, nil).value
+	end
 end
 function methods.GetDataStore(_, name: string, scope: string?)
 	-- As Roblox does, 0.751.
@@ -3942,11 +3959,8 @@ function methods.GetDataStore(_, name: string, scope: string?)
 		error("DataStore name is too long", 2)
 	end
 	local full = `{scope or "global"}/{name}`
-	stores[full] = stores[full] or setmetatable({ keys = {} }, DS)
+	stores[full] = stores[full] or setmetatable({ keys = {}, ordered = false }, DS)
 	return stores[full]
-end
-function methods.GetRequestBudgetForRequestType()
-	return 100
 end
 
 -- MessagingService: this is the one server there is, which hears what it says
@@ -4090,6 +4104,15 @@ local function run_due(side)
 	end
 end
 
+-- Where a test begins: with a luck of its own (`$RIVET_LUCK`), up to a second
+-- into the game, since what a game does every so many frames falls elsewhere
+-- in a test each time on Roblox.
+function S.begin()
+	for _ = 1, S.late or 0 do
+		S.task.wait()
+	end
+end
+
 -- Runs a task's body until it ends, frame by frame, then says whether it
 -- reached a gap, after a line `--rivet-gap--`. The players' sides, when the
 -- task has any, hear and run each frame after the server.
@@ -4162,6 +4185,8 @@ function S.run(main: () -> ())
 end
 
 S.game = game
+-- A test's data stores, as `runtime::OWN_STORES` is on Roblox.
+S.stores = { service = methods.GetService(game, "DataStoreService"), empty = nothing, crowd = S.limits.crowd }
 -- The player whose client a story shows (`rivet story`): Players.LocalPlayer,
 -- named You, with a PlayerGui, at the device `S.device` names (`shown.luau`).
 local shown = nil

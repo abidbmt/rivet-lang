@@ -394,6 +394,30 @@ An attribute whose name has a letter that English doesn't, `sign.SetAttribute("Ã
 
 Seen: 2026-12-25, on 0.751.0.7511605; the weekly check leaves it out, since it would end with it
 
+## The last saves of a full server are refused
+
+A server takes 60 requests a minute to its data stores, and 40 more for each player on it. Once its players are gone it takes what an empty one takes, from the next second on, and forgets what it had saved up. When a full server closes, the saves of everybody who was on it may come just after that. Some wait, and beyond 30 of them Roblox refuses the rest: `StandardWrite request was throttled by game server limits`.
+
+A `saved struct` asks for more room when the server starts, so its last saves fit. A game that uses `DataStoreService` itself does the same, once for each kind:
+
+```rivet
+DataStoreService.SetRateLimitForRequestType(.StandardWrite, 1000, 40)
+```
+
+```luau
+-- Still true?
+local stores = game:GetService("DataStoreService")
+local kind = Enum.DataStoreRequestType.OrderedWrite
+stores:SetRateLimitForRequestType(kind, 6000, 0)
+task.wait(2.5)
+local before = stores:GetRequestBudgetForRequestType(kind)
+stores:SetRateLimitForRequestType(kind, 10, 0)
+task.wait(1.5)
+return before > 100 and stores:GetRequestBudgetForRequestType(kind) <= 30
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
 ## Two ways are the same, and the angle between them is no number
 
 `a.Unit.Dot(b.Unit)` should be 1 at most. Rounded, it comes out a hair more for about one way in four, and `math.acos` of that is no number. Neither is `(1 + dot) ^ 1.5` when the two point apart, since what is under the power is then below 0. From there it goes into whatever it is multiplied with: a sound's volume, a part's place. Put it between the ends first:
