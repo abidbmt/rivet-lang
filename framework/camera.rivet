@@ -94,7 +94,7 @@ let QUICK = 22
 
 -- How many places on the way aside are tried, and how many studs it stays from a wall there with `climbs`.
 let ASIDES = 6
-let SHUNS = 3.6
+let SHUNS = 3
 
 -- Over the head it goes up at most so much of how far behind it is: so the head stays in the picture.
 let LOOKS_DOWN = 0.5

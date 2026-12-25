@@ -1,3 +1,4 @@
+use rivet.walk.{ahead_of, right_of}
 use rivet.act.{Host, RATE, host}
 use arena.{arena, rules, screen}
 use fighter.{Fighter, Hands, Kept, Near, Noise, Own, kind_of, rise, start}
@@ -362,6 +363,28 @@ test("an enemy stands its ground, and a friend goes out of a player's way") {
     release(ana, .W)
     release(ana, .LeftShift)
     expect(least > 1.2)
+    clear()
+}
+
+test("a friend goes out from between a player and their camera") {
+    let ana = await join("Ana")
+    let man = arena.of(ana)[1]
+
+    for aside in [-0.6, 0, 0.6] {
+        clear()
+        man.kept().home = middle(34, 14)
+        start(man)
+        await task.wait(0.5)
+        let looks = man.hands.fight.yaw
+        let from = man.near.at - ahead_of(looks) * (2 * METRE) + right_of(looks) * (aside * METRE)
+        add_companion(from)
+        let friend = companions[1].man
+        arena.before = |_| help_along()
+        await task.wait(1.5)
+        let off = friend.near.at - man.near.at
+        expect(math.abs(off.Dot(right_of(looks))) > METRE or off.Dot(ahead_of(looks)) > 0)
+    }
+
     clear()
 }
 

@@ -78,6 +78,6 @@ test("the player fills half of the picture, and in a crowd not much less") {
 
         let share = (low(0) - low(1.8 * METRE)) / 2
         expect(share > least and share < most)
-        expect(low(0) < 1.05 and low(1.8 * METRE) < -0.1)
+        expect(low(0) < 1 and low(1.8 * METRE) < -0.1)
     }
 }
