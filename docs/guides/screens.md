@@ -124,6 +124,41 @@ end
 
 When `got_coins` sets `coins`, the first label's text is set again; the second label reads nothing that changed, so nothing is done to it. Changes one after another, `first = top` then `last = bottom`, set what follows them once, after both.
 
+Say a property where the Instance is made. A line after it is a line like any other, which runs once, and it warns:
+
+```rivet,warns
+client var chosen = "Oak"
+
+client remote fn choose(sword: string) {
+    chosen = sword
+}
+
+on Players.entered |player| {
+    choose(player, "Iron")
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Swords", Parent: gui) {
+        for sword in ["Oak", "Iron", "Gold"] {
+            let label = TextLabel(Text: sword)
+            label.TextTransparency = if sword == chosen { 0 } else { 0.5 }
+        }
+    }
+}
+```
+
+```text
+main.rivet:18:38: warning: this line sets `TextTransparency` once, as the screen is made, so it won't follow `chosen`
+  18 |             label.TextTransparency = if sword == chosen { 0 } else { 0.5 }
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: give it as the Instance is made, `TextLabel(TextTransparency: ...)`: that follows what it reads
+```
+
+`TextLabel(Text: sword, TextTransparency: if sword == chosen { 0 } else { 0.5 })` follows `chosen`. Where a function makes the label, give it the value, `sword_label(sword, sword == chosen)`, and let it say the property as it makes it.
+
 What is in a struct, list or map is followed too, and the change may be made through any name: a `var`'s, a `let`'s, a loop's, or that of a function given one of the rows. Every label below shows the new coins after `pay_all`, and after `pay`:
 
 ```rivet
