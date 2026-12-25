@@ -227,17 +227,18 @@ client fn come_near(cloud: Cloud) {
     }
 }
 
--- How white it is at a place so far from a cloud's foot, 0 to 1. It begins 80 m before the balls that fill the cloud and is
+-- How white it is at a place so far from a cloud's foot, 0 to 1. It begins 170 m before the balls that fill the cloud and is
 -- closed 25 m before them, about where the skin is.
 fn deep_in(balls: [Ball], place: Vector3) -> number {
     var deep = 0.0
 
     for ball in balls {
         let out = (ball.at - place).Magnitude - ball.wide * 1.08
-        deep = math.max(deep, 1 - (out - 25 / STUD) / (55 / STUD))
+        deep = math.max(deep, 1 - (out - 25 / STUD) / (145 / STUD))
     }
 
-    math.min(deep, 1)
+    deep = math.min(deep, 1)
+    deep * deep * (3 - 2 * deep)
 }
 
 -- After the camera has its place. Gives how deep in a cloud the eye is, 0 to 1.
