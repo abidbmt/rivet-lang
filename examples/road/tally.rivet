@@ -112,6 +112,7 @@ fn hurt(machine: Machine) -> bool {
     math.min(can.drive, can.shoot, can.aim, can.loads, can.sees, can.power) < 1
 }
 
+-- It gives way after every fifty hits: Roblox stops a script that works too long without a wait.
 fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
     let luck = Random(85)
     let made = Tally(count: Comes.cases.map(|_| 0), told: Comes.cases.map(|_| ""))
@@ -132,6 +133,11 @@ fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
         }
 
         hits += 1
+
+        if hits % 50 == 0 {
+            await task.wait()
+        }
+
         let said = story(one, shell, far, stages)
         let marks = hurt(one)
         let down = fallen(one)
@@ -174,7 +180,7 @@ fn count_dead(machine: Machine) -> int {
 test("a thousand hits on each vehicle, and what comes of them") {
     for vehicle in [HERON, TRUCK] {
         for shell in [SOLID, EXPLOSIVE] {
-            let found = tally(vehicle, shell)
+            let found = await tally(vehicle, shell)
             print("{vehicle.name}, {shell.name}: 1000 hits of {found.shots}, {found.into} went in, {found.burned} burned, {found.blew} blew up, {found.either} did either; for each 100 hits {found.down / 10} men down at once, {found.later / 10} after 5 minutes, {found.dead / 10} of them dead")
 
             for (i, comes) in Comes.cases.enumerate() {
