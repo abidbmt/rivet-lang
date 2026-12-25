@@ -1,0 +1,10 @@
+# What a player finds first on the panel of a build made with `rivet place --sliders`.
+[sliders]
+CAMERA_NEAR = "How far the camera stands behind you"
+CAMERA_FAR = "How far it goes back in a crowd"
+CAMERA_ASIDE = "How far it stands to the side"
+CAMERA_HIGH = "How high it stands"
+CAMERA_WIDE = "How wide it sees, 30 to 100"
+COMES_AFTER = "How closely it follows you, 4 to 80"
+"FENCING.hit_stop" = "How long a blow stops when it lands"
+"FENCING.move_pace" = "How fast you walk while you strike"

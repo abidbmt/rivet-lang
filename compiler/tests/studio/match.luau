@@ -7,6 +7,9 @@
 -- - a plugin may make 500 requests a minute;
 -- - a playtest's plugins have no widget.
 --
+-- A place made with `rivet place --sliders` is played here too, with its own
+-- scripts in the plugin's place and no `rivet dev`.
+--
 -- SAID is `rivet dev`'s first answer about the game's numbers.
 local SAID = [==[RIVET_SAID]==]
 
@@ -216,6 +219,9 @@ local services: { [string]: any } = {
 		IsServer = function()
 			return not on_client
 		end,
+		IsStudio = function()
+			return true
+		end,
 	},
 	LogService = { MessageOut = signal("said") },
 	ScriptEditorService = {},
@@ -275,7 +281,8 @@ if on_client then
 		local pressed = store:WaitForChild("Pressed")
 		pressed:GetPropertyChangedSignal("Value"):Connect(function()
 			local what, on = string.match(pressed.Value, "^(%S+) ?(.*)$")
-			local gui = real:GetService("Players").LocalPlayer.PlayerGui.RivetNumbers
+			local own = real:GetService("Players").LocalPlayer.PlayerGui
+			local gui = own:FindFirstChild("RivetNumbers") or own.RivetSliders
 			if what == "drag" then
 				local row = gui.Panel:FindFirstChild(on, true)
 				local track = row.Track
@@ -316,6 +323,7 @@ if on_client then
 			local toast = gui:FindFirstChildOfClass("TextLabel")
 			local seen = if gui.Panel.Visible then "panel" elseif toast.Visible then toast.Text else "game"
 			fire("said", `{seen}: {table.concat(rows, " ")}`, Enum.MessageType.MessageOutput)
+			store.Shows:FireServer(`{seen}: {table.concat(rows, " ")}`)
 		end)
 	end)
 else
@@ -323,12 +331,18 @@ else
 	folder.Name = "Rivet"
 	folder:SetAttribute("RivetGame", "numbers")
 	folder.Parent = real:GetService("ServerScriptService")
-	for name, parent in { Dev = server_storage, Output = server_storage, Pressed = store } do
+	for name, parent in { Dev = server_storage, Output = server_storage, Pressed = store, Shown = store } do
 		local value = Instance.new("StringValue")
 		value.Name = name
 		value.Parent = parent
 	end
 	output = server_storage.Output
+	local shows = Instance.new("RemoteEvent")
+	shows.Name = "Shows"
+	shows.OnServerEvent:Connect(function(_, text: string)
+		store.Shown.Value = text
+	end)
+	shows.Parent = store
 	-- A test saves other numbers by naming them all in `Dev`.
 	server_storage.Dev:GetPropertyChangedSignal("Value"):Connect(function()
 		dev.values = string.split(server_storage.Dev.Value, "\n")[2]
@@ -347,7 +361,17 @@ local function settings()
 end
 
 local panel = {}
-local game, script = studio, { Panel = panel }
+local beside = {
+	WaitForChild = function()
+		return panel
+	end,
+}
+local game, script = studio, { Panel = panel, Parent = beside }
+local function print(text: string)
+	if output then
+		output.Value ..= `{text}\n`
+	end
+end
 local function require(module)
 	assert(module == panel)
 	return (function() RIVET_PANEL end)()

@@ -1,5 +1,6 @@
 use rivet.loading.{loaded, loading_says}
 use rivet.act.{host, screen_of}
+use rivet.here.{Moments, moment_key}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
@@ -53,6 +54,8 @@ sky.before = |tick| {
     grey.near.inside.fuel = 1500
 }
 
+-- In Studio, U keeps the last 15 seconds for whoever mends the flight.
+Moments(host: sky).keep()
 sky.run()
 in_air.run()
 
@@ -960,6 +963,7 @@ client {
     mine = jet(false)
     build_sound()
     UserInputService.MouseIconEnabled = false
+    moment_key(screen)
     screen.read = hold
     screen.drawn = draw
 

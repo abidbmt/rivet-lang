@@ -160,6 +160,184 @@ fn the_plugin_takes_numbers_to_a_match_and_back() {
     }
 }
 
+/// A place made with `rivet place --sliders`: the panel in the match, with
+/// the few numbers the game chose, no `rivet dev`, and a line in the output
+/// for each number let go.
+#[test]
+fn a_place_has_sliders_of_its_own() {
+    let read = |path: &str| std::fs::read_to_string(repo().join(path)).unwrap();
+    let dir = sliders_game("match", CHOSEN);
+    let text = format!(
+        "{}\n{}",
+        read("tests/numbers/main.rivet"),
+        read("compiler/tests/studio/sliders.rivet")
+    );
+    std::fs::write(dir.join("main.rivet"), text).unwrap();
+    let mut file = rivet::project::load(&dir).unwrap();
+    file.sliders = true;
+    for ping in [0.0, 150.0] {
+        match_of(
+            &file,
+            Network { ping, loss: 0.0 },
+            4,
+            |server, client, numbers| {
+                let code = rivet::numbers::CODE;
+                let (on_server, on_client) =
+                    rivet::tune::sliders::scripts(&dir, "numbers", &file, numbers, code).unwrap();
+                let studio = read("compiler/tests/studio/match.luau")
+                    .replace(
+                        "RIVET_SAID",
+                        "{\"values\":\"0\",\"seq\":1,\"listed\":1,\"code\":\"\"}",
+                    )
+                    .replace("RIVET_PANEL", rivet::sync::PANEL_SOURCE);
+                // The scripts of a place start beside the game's own.
+                let with = |script: &str| {
+                    format!(
+                        "do (function()\n{studio}\ntask.spawn(function()\n{script}\nend)\nend)() end\n"
+                    )
+                };
+                *server = format!("{}{server}", with(&on_server[0].source));
+                *client = format!("{}{client}", with(&on_client[0].source));
+            },
+        );
+    }
+}
+
+const CHOSEN: &str = "[sliders]
+\"GUNS[1].damage\" = \"What the rifle takes\"
+SPEED = \"How fast you go\"
+\"Coin.worth\" = \"What a coin is worth, 1 to 9\"
+";
+
+/// A copy of `tests/numbers/` with a `rivet.toml` of its own.
+fn sliders_game(name: &str, toml: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("rivet-sliders-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = repo().join("tests/numbers/main.rivet");
+    std::fs::copy(from, dir.join("main.rivet")).unwrap();
+    std::fs::write(dir.join("rivet.toml"), toml).unwrap();
+    dir
+}
+
+/// The scripts of sliders are in the place that asked for them alone: every
+/// other is the same to the byte.
+#[test]
+fn only_a_place_that_asks_has_sliders() {
+    use rivet::project::{For, place, place_for, read_place, script_source};
+    let dir = sliders_game("place", "");
+    let build = |who| {
+        let out = match who {
+            For::Players => place(&dir, Level::O1, None, false),
+            who => place_for(&dir, Level::O1, None, false, who),
+        };
+        std::fs::read(out.unwrap_or_else(|e| panic!("{e}")).place).unwrap()
+    };
+    let plain = build(For::Players);
+    std::fs::write(dir.join("rivet.toml"), CHOSEN).unwrap();
+    let sliders = build(For::Trying);
+    assert!(plain == build(For::Players), "a place for players changed");
+
+    let server = ["ServerScriptService", "Rivet", "Rivet sliders"];
+    let client = [
+        "StarterPlayer",
+        "StarterPlayerScripts",
+        "Rivet",
+        "Rivet sliders",
+    ];
+    let main = ["ServerScriptService", "Rivet", "main"];
+    let (plain, sliders) = (read_place(&plain).unwrap(), read_place(&sliders).unwrap());
+    for path in [&server[..], &client[..]] {
+        assert!(script_source(&plain, path).is_none());
+        let source = script_source(&sliders, path).unwrap();
+        assert!(source.contains("IsStudio()"), "{source}");
+        assert!(!source.contains("RIVET_SAID"));
+    }
+    let panel = script_source(&sliders, &client).unwrap();
+    for part in [
+        r#""rank":3,"says":"What a coin is worth","fixed":true"#,
+        r#""low":1,"high":9"#,
+    ] {
+        assert!(panel.contains(part), "no {part} in {panel}");
+    }
+    assert!(!script_source(&plain, &main).unwrap().contains("rivet_n["));
+    assert!(script_source(&sliders, &main).unwrap().contains("rivet_n["));
+}
+
+/// A number `[sliders]` can't show is an error that names its line.
+#[test]
+fn sliders_name_numbers_that_can_be_turned() {
+    use rivet::project::{For, place_for};
+    let said = |name: &str, toml: &str| {
+        let dir = sliders_game(name, toml);
+        let Err(e) = place_for(&dir, Level::O1, None, false, For::Trying) else {
+            panic!("built with {toml}");
+        };
+        e
+    };
+    let e = said("gone", "[sliders]\n\"Pistol.damage\" = \"x\"\n");
+    assert!(
+        e.contains("line 2: no number is called `Pistol.damage`"),
+        "{e}"
+    );
+    assert!(e.contains("there is `GUNS[1].damage`"), "{e}");
+    let e = said("start", "[sliders]\nCOINS = \"How many coins\"\n");
+    assert!(
+        e.contains("line 2: `COINS` is read only as the match starts"),
+        "{e}"
+    );
+    let e = said("ends", "[sliders]\nSPEED = \"How fast, 20 to 30\"\n");
+    assert!(
+        e.contains("line 2: `SPEED` is 10, which is not from 20 to 30"),
+        "{e}"
+    );
+    let nine: String = (1..=9).map(|i| format!("a{i} = \"x\"\n")).collect();
+    let e = said("nine", &format!("[sliders]\n{nine}"));
+    assert!(e.contains("names 9 numbers, and at most 8"), "{e}");
+}
+
+/// Every game's `[sliders]` still names its numbers: a renamed one is found
+/// here, not when a place is built for someone to play.
+#[test]
+fn every_game_with_sliders_has_its_numbers() {
+    let mut games = Vec::new();
+    for game in std::fs::read_dir(repo().join("examples")).unwrap() {
+        let dir = game.unwrap().path();
+        if std::fs::read_to_string(dir.join("rivet.toml")).is_ok_and(|t| t.contains("[sliders]")) {
+            games.push(dir);
+        }
+    }
+    assert!(games.len() >= 3, "{games:?}");
+    std::thread::scope(|s| {
+        for dir in &games {
+            s.spawn(move || {
+                let mut file = rivet::project::load(dir).unwrap();
+                file.sliders = true;
+                let sides = rivet::compile_test_sides(&file, Level::O1)
+                    .unwrap_or_else(|_| panic!("{} doesn't compile", dir.display()));
+                let chosen = rivet::tune::sliders::chosen(dir, &file, &sides.numbers)
+                    .unwrap_or_else(|e| panic!("{e}"));
+                assert!(!chosen.is_empty());
+            });
+        }
+    });
+}
+
+/// An int goes by whole steps, unless the game writes an end with a point.
+#[test]
+fn an_end_with_a_point_gives_the_steps_between() {
+    let toml = "[sliders]\nSPEED = \"How fast, 0 to 30\"\n\"Coin.worth\" = \"What it is worth, 0 to 9.0\"\n";
+    let dir = sliders_game("steps", toml);
+    let mut file = rivet::project::load(&dir).unwrap();
+    file.sliders = true;
+    let sides = rivet::compile_test_sides(&file, Level::O1).unwrap_or_else(|_| panic!("no"));
+    let chosen = rivet::tune::sliders::chosen(&dir, &file, &sides.numbers).unwrap();
+    assert_eq!(
+        chosen.iter().map(|c| c.whole).collect::<Vec<_>>(),
+        [sides.numbers[chosen[0].at].whole, false]
+    );
+}
+
 #[test]
 fn each_number_says_when_it_shows() {
     let file = game();
