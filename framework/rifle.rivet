@@ -77,6 +77,12 @@ pub struct Aiming {
     shaken_by: number = 0.4
     calm_in: number = 2.5
     flinch: number = 26
+
+    -- How hard a bullet is felt that passes so many metres from the head: 1 at the ear, a quarter where it is hardly heard
+    -- to be near. For `rifle.blows`.
+    fn felt(self, gap: number) -> number {
+        1 - 0.75 * math.clamp(gap / self.passes_within, 0, 1)
+    }
 }
 
 -- The carbine, measured against an M4 with M855.
@@ -339,7 +345,7 @@ pub struct Rifle {
     next: number = 0
 
     -- Bullets that hit or passed, each to be felt at its step.
-    blows: Later[int] = Later()
+    blows: Later[number] = Later()
 
     -- A full one, with its spare magazines.
     fn full(shooting: Shooting) -> Rifle {
@@ -423,10 +429,10 @@ pub fn handle[G: Walls](
     arms.aims = walk.aim and not arms.low and arms.grip is .Ready and may == .All and body.climb == nil
     arms.shaken = math.max(arms.shaken - DT / aiming.calm_in, 0)
 
-    for _ in rifle.blows.take(tick) {
+    for blow in rifle.blows.take(tick) {
         let side = if rifle.hold.drift % 2 < 1 { 1 } else { -1 }
-        arms.shaken = math.min(arms.shaken + aiming.shaken_by, 1)
-        rifle.jar(Vector3(1, 0.6 * side, side) * aiming.flinch)
+        arms.shaken = math.min(arms.shaken + aiming.shaken_by * blow, 1)
+        rifle.jar(Vector3(1, 0.6 * side, side) * (aiming.flinch * blow))
     }
 
     rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT, step: true)
@@ -524,7 +530,12 @@ pub fn handle_plainly[G: Walls](
         rifle.next = math.max(rifle.next - DT, 0)
     }
 
-    let blows = rifle.blows.take(tick).len()
+    var blows = 0.0
+
+    for blow in rifle.blows.take(tick) {
+        blows += blow
+    }
+
     let calms = arms.shaken > 0 and tick % CALMS == seed % CALMS
 
     if calms or blows > 0 {

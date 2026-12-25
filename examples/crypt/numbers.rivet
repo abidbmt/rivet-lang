@@ -28,6 +28,15 @@ pub let FENCING = Fencing(
     move_pace: 0.45,
 )
 
+-- The camera. From `CAMERA_NEAR` behind, a fighter who stands is more than half as high as the picture; in a crowd it
+-- goes back to `CAMERA_FAR`, to take in who comes from the sides. A wider lens makes them small, and pulls the walls out
+-- of shape. It turns about the chest, so the head is above the middle of the picture and the feet are in it.
+pub let CAMERA_HIGH = 1.5 * METRE
+pub let CAMERA_NEAR = 2.8 * METRE
+pub let CAMERA_FAR = 3.3 * METRE
+pub let CAMERA_WIDE = 54
+pub let CAMERA_ASIDE = 0.75 * METRE
+
 -- Raising a friend who has fallen
 pub let RAISED_IN = 2
 pub let RAISE_NEAR = 1.8 * METRE
@@ -64,6 +73,7 @@ pub let GROUP = 3
 pub let KEEPS_BY = 3 * METRE        -- they walk so near to a player
 pub let FRIEND_SEES = 7 * METRE
 pub let THEIRS = 2.2 * METRE        -- an enemy so near to a player is the player's to fight
+pub let VIEW_ASIDE = 1.4 * METRE    -- so far to the side they stay out of what a player's camera looks through
 
 -- How hard it is for a player, from 0 to 1
 pub let STRAIN_HARM = 0.8           -- for all of their health

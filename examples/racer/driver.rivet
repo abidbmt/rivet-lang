@@ -130,6 +130,9 @@ let SOON = 0.25
 -- And how many seconds ahead he looks for where on the road to be.
 let RISES = 0.5
 
+-- Below this speed a car is steered by where its nose points.
+let CRAWLS = 130
+
 -- A driver that reads the road: keeps `u` studs from the middle at up to `most` studs a second.
 pub struct Driver {
     u: number = 0
@@ -175,6 +178,13 @@ pub struct Driver {
         let want = nose_in(math.abs(wish), fast, math.max(load - pressed(fast), 5), 0) * math.sign(wish)
         let points = car.slide * 1.5
         hands.steer = math.clamp((want + (want - points) * LEADS) / TURN_IN, -1, 1)
+
+        -- Hardly rolling, after a push or a spin, it brings the nose back onto the road like any car.
+        if fast < CRAWLS {
+            let aim = (ahead + right * math.clamp(off * 0.02, -0.5, 0.5)).Unit
+            hands.steer = math.clamp(aim.Dot(car.look.Cross(car.up)) * 3, -1, 1)
+        }
+
         hands.slide = 0
         let pays = if self.slides { SLIDE_PAYS } else { 1 }
         let most = math.min(self.most, limit(track, car.s, self.care * pays))
@@ -182,8 +192,8 @@ pub struct Driver {
         let along = car.speed.Dot(ahead)
         hands.gas = if along > most + 25 { -1 } else { math.clamp((most - along) / 15, -0.3, 1) }
 
-        -- The jet pushes along the nose: only where the road goes straight on.
-        let level = car.load > 20 and math.abs(bend) < 0.001 and math.abs(track.turn_at(car.s)) < 0.001 and math.abs(track.turn_at(car.s + fast * 0.6)) < 0.001
+        -- The jet pushes along the nose: only where the road goes straight on, and the car too.
+        let level = car.load > 20 and math.abs(car.slide) < 0.2 and math.abs(bend) < 0.001 and math.abs(track.turn_at(car.s)) < 0.001 and math.abs(track.turn_at(car.s + fast * 0.6)) < 0.001
         hands.jet = (hands.slide == 1 and self.jets and car.heat < 0.9 and math.abs(car.slide) > 0.1) or (level and ((most - along > 40 and car.heat < 0.6) or (hands.jet and car.heat < 0.8 and most - along > -15)))
     }
 }
