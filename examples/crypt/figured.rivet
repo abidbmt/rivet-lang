@@ -150,6 +150,29 @@ test("a foot that is down stays where it is, at a walk and at a run") {
     }
 }
 
+test("who sets off to a side goes with the foot on that side, and nobody does the splits") {
+    for (kind, one) in KINDS.enumerate() {
+        for way in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, -1)] {
+            let (server, man) = alone(kind)
+            let body = figure(one, man.near.at)
+            var first = 0.0
+
+            for frame in 1..2 * RATE {
+                man.hands.fight.there = true
+                man.hands.fight.walk = if frame > 30 { way } else { Vector2.zero }
+                server.turn()
+                let _ = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+                first = if first == 0 { body.feet.lands } else { first }
+                expect((body.feet.left.at - body.feet.right.at).Magnitude < METRE * body.build.size * 1.02)
+            }
+
+            if way.X != 0 {
+                expect(first == way.X)
+            }
+        }
+    }
+}
+
 test("when a machine stood still, the hips of who walks go no further than a body can turn") {
     for frames in [18, 90, 300] {
         for before in [2, 6, 12, 20] {

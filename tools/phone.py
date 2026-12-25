@@ -99,6 +99,22 @@ def main():
     if wrong:
         sys.exit("\n".join(wrong))
 
+    for part in parts:
+        # Asked of what the PC filmed: men who walk far off are gone from the smaller file's measure.
+        told = said("ffmpeg", "-hide_banner", "-ss", part[1], "-t", part[2], "-i", part[0], "-vf",
+                    "scale=1280:-2,blackdetect=d=0.5:pix_th=0.06,freezedetect=n=0.0001:d=2",
+                    "-af", "volumedetect", "-f", "null", "-")
+        where = f"{part[0].name} from second {part[1]:g}"
+        loudest = float(re.search(r"max_volume: (-?[\d.]+|-inf) dB", told)[1])
+        if loudest < -50:
+            wrong.append(f"{where}: one hears nothing, its loudest sound is {loudest:g} dB.")
+        for black in re.findall(r"black_start:([\d.]+)", told):
+            wrong.append(f"{where}: it is black after {float(black):.1f} seconds.")
+        for still in re.findall(r"freeze_start: ([\d.]+)", told):
+            wrong.append(f"{where}: the picture stands still after {float(still):.1f} seconds.")
+    if wrong:
+        sys.exit("\n".join(wrong))
+
     wide = min(WIDEST, max(part[4] for part in parts)) // 2 * 2
     high = max(round(part[5] * wide / part[4]) for part in parts) // 2 * 2
     with tempfile.TemporaryDirectory() as kept:
@@ -123,26 +139,9 @@ def main():
              "-c:v", "libx264", "-preset", "medium", "-crf", 20, "-maxrate", "4M", "-bufsize", "8M",
              "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", film)
 
-        begun = 0
-        for part in parts:
-            # Asked of each part, so that a loud one doesn't hide a silent one.
-            told = said("ffmpeg", "-hide_banner", "-ss", begun, "-t", part[2], "-i", film, "-vf",
-                        "scale=640:-2,blackdetect=d=0.5:pix_th=0.06,freezedetect=n=0.0005:d=2",
-                        "-af", "volumedetect", "-f", "null", "-")
-            where = f"{part[0].name} from second {part[1]:g}"
-            loudest = float(re.search(r"max_volume: (-?[\d.]+|-inf) dB", told)[1])
-            if loudest < -50:
-                wrong.append(f"{where}: one hears nothing, its loudest sound is {loudest:g} dB.")
-            for black in re.findall(r"black_start:([\d.]+)", told):
-                wrong.append(f"{where}: it is black after {float(black):.1f} seconds.")
-            for still in re.findall(r"freeze_start: ([\d.]+)", told):
-                wrong.append(f"{where}: the picture stands still after {float(still):.1f} seconds.")
-            begun += part[2]
         size = film.stat().st_size / 1e6
         if size >= MEGABYTES:
-            wrong.append(f"It has {size:.1f} MB, and a phone's file may have {MEGABYTES}.")
-        if wrong:
-            sys.exit("\n".join(wrong))
+            sys.exit(f"It has {size:.1f} MB, and a phone's file may have {MEGABYTES}.")
 
         across = 4
         down = -(-int(whole / 2) // across)

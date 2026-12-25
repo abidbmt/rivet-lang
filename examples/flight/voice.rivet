@@ -23,6 +23,17 @@ let TWISTS = 14
 let STRAINS = 4
 let ALL_HE_HAS = 9
 
+-- As fast as it leaves the ground, in m/s, its tyres are at their loudest.
+let ROLLS_FAST = 80
+
+-- They squeal above this speed, and when it flew for so many seconds before: a wheel that hops doesn't.
+let SQUEALS = 20
+let HOPS = 0.4
+
+-- An engine that has taken this much bangs, and one that runs slower than this, in power, no longer does.
+let BANGS = 0.3
+let RUNS = 8
+
 -- How loud a recording goes, and how fast.
 pub struct Tone {
     loud: number = 0
@@ -55,6 +66,13 @@ pub struct Seat {
 
     -- The aircraft pulls up by itself.
     saves: bool = false
+
+    -- How much of the weight the wheels carry, from 0 to 1, and how fast it came down when they met the ground.
+    rests: number = 0
+    met: number = 0
+
+    -- What its engine has taken, from 0, whole, to 1, shot through.
+    broken: number = 0
 }
 
 pub struct Voice {
@@ -76,6 +94,12 @@ pub struct Voice {
     horn: Tone = Tone()
     gun: Tone = Tone()
 
+    -- The tyres on the ground.
+    rolls: Tone = Tone()
+
+    -- What is loose in an engine that was hit.
+    rough: Tone = Tone()
+
     -- What the ear has followed so far.
     trembles: number = 0
     lost: number = 0
@@ -86,6 +110,16 @@ pub struct Voice {
     effort: number = 0
     breath: Breath = Breath()
     warned: Warned = Warned()
+
+    -- Seconds since the wheels last carried it. At first it stands.
+    flown: number = 0
+
+    -- How far a broken engine's turns have come, in seconds, and how long until its next bang.
+    turns: number = 0
+    bangs: number = 1
+
+    -- How much of its breath the last bang still takes, from 0 to 1.
+    chokes: number = 0
 }
 
 -- `now` on its way to `wish`, there in some `time` seconds.
@@ -136,6 +170,20 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
     voice.burn.loud = 0.8 * voice.burns * yields
     voice.burn.speed = 0.86 + 0.16 * voice.burns
 
+    -- One that is hit rattles, its pitch goes up and down, and it pushes less.
+    let broken = math.clamp(seat.broken, 0, 1)
+    let runs = math.clamp(seat.power / 30, 0, 1)
+    voice.turns = (voice.turns + dt) % 60
+    voice.chokes = follow(voice.chokes, 0, 0.2, dt)
+    let pushes = 1 - 0.7 * voice.chokes
+    let sways = -0.12 * voice.chokes + broken * (0.05 * math.sin(voice.turns * math.pi * 2.6) + 0.03 * math.sin(voice.turns * math.pi * 6.2))
+    voice.whine.speed *= 1 + sways
+    voice.hum.speed *= 1 + sways
+    voice.pull.loud *= (1 - 0.6 * broken) * pushes
+    voice.burn.loud *= (1 - 0.5 * broken) * pushes
+    voice.rough.loud = follow(voice.rough.loud, 0.8 * broken ^ 0.7 * runs * (0.6 + 0.4 * dry) * warns, 0.1, dt)
+    voice.rough.speed = (0.65 + 0.4 * dry) * (1 + sways * 1.5)
+
     voice.air.loud = 0.58 * math.min(press, 2.4) ^ 0.9 * yields
     voice.air.speed = 0.72 + 0.34 * math.min(blows, 1.6)
     voice.hiss.loud = 0.28 * math.min(press, 2.4) ^ 1.1 * yields
@@ -151,6 +199,11 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
     voice.tears.speed = 0.85 + 0.25 * math.min(blows, 1.5)
     voice.brake.loud = 0.75 * seat.brake * math.min(press, 1.6) ^ 0.7 * yields
     voice.brake.speed = 0.8 + 0.3 * math.min(blows, 1.5)
+
+    -- Each stone of the runway, the more and the faster the quicker it rolls. The wing takes the weight off them.
+    let rolls = math.clamp(seat.speed / ROLLS_FAST, 0, 1.2)
+    voice.rolls.loud = follow(voice.rolls.loud, 0.6 * rolls ^ 0.8 * math.sqrt(math.clamp(seat.rests, 0, 1)) * warns, 0.04, dt)
+    voice.rolls.speed = 0.5 + 0.55 * rolls
 }
 
 ------------------------------------------------------------------------
@@ -164,6 +217,12 @@ pub enum Beat {
 
     -- The gun's last round.
     Stops
+
+    -- The air in a broken engine turns round, with a bang.
+    Bang(hard: number)
+
+    -- The wheels touch down. How hard, from 0 to 1.
+    Touch(hard: number)
 
     -- He breathes in or out at rest, holds his breath against the pull and changes it in half a second, or pants after.
     -- How hard, from 0 to 1.
@@ -331,6 +390,28 @@ pub fn beats(voice: Voice, seat: Seat, dt: number) -> [Beat] {
     }
 
     voice.warned.fired = seat.fires
+
+    if seat.broken > BANGS and seat.power > RUNS {
+        voice.bangs -= dt
+
+        -- The more power is asked of it the sooner, and never evenly.
+        if voice.bangs <= 0 {
+            let hard = math.clamp(seat.broken * (0.5 + seat.power / DRY / 2), 0, 1)
+            voice.bangs = math.max(3.2 + 2.6 * math.noise(voice.turns * 7.3, 0.5), 1) / (0.4 + hard)
+            voice.chokes = hard
+            list.push(.Bang(hard: hard))
+        }
+    }
+
+    if seat.rests > 0 {
+        if voice.flown > HOPS and seat.speed > SQUEALS {
+            list.push(.Touch(hard: math.clamp(seat.met / 3, 0, 1)))
+        }
+
+        voice.flown = 0
+    } else {
+        voice.flown += dt
+    }
 
     if let beat = breathe(voice, seat.load, dt) {
         list.push(beat)
@@ -640,6 +721,62 @@ test("it says \"pull up\" while the aircraft saves itself, and nothing over it")
     }
 
     expect(waits > 40 and waits < 50)
+}
+
+test("the wheels squeal once when they touch, and roll until it stands") {
+    let voice = Voice()
+    let seat = Seat(height: 10, speed: 70, fuel: 1500)
+    var touches = 0
+    var fast = 0.0
+
+    -- It stands first, flies, touches with a hop, and rolls out.
+    for tick in 1..60 * 30 {
+        let t = tick * STEP
+        seat.rests = if t < 1 or (t > 5 and not (t > 5.2 and t < 5.4)) { 1 } else { 0 }
+        seat.speed = if t < 1 { 0 } else { math.clamp(70 - (t - 5) * 3.5, 0, 70) }
+        touches += beats(voice, seat, STEP).count(|beat| beat is .Touch)
+        sound(voice, seat, STEP)
+
+        if tick == 60 * 3 {
+            expect(voice.rolls.loud < 0.01)
+        }
+
+        fast = math.max(fast, voice.rolls.loud)
+    }
+
+    expect(touches == 1)
+    expect(fast > 0.45)
+    expect(voice.rolls.loud < 0.01)
+}
+
+test("an engine that is hit rattles and bangs, the more it has taken, and a whole one never") {
+    let after = |broken: number, power: number| -> (int, number, number) {
+        let voice = Voice()
+        let seat = Seat(height: 3000, speed: 220, power: power, broken: broken)
+        var bangs = 0
+        var push = 0.0
+
+        for _ in 1..60 * 60 {
+            bangs += beats(voice, seat, STEP).count(|beat| beat is .Bang)
+            sound(voice, seat, STEP)
+            push += voice.pull.loud / 3600
+        }
+
+        (bangs, voice.rough.loud, push)
+    }
+
+    let (never, calm, pushes) = after(0, 50)
+    expect(never == 0 and calm == 0)
+    let (_, faint, _) = after(0.1, 50)
+    let (some, more, _) = after(0.5, 50)
+    let (many, most, weak) = after(1, 50)
+    expect(faint > 0.08 and faint < more and more < most)
+    expect(some > 8 and many > some and many < 50)
+    expect(weak < pushes * 0.5)
+
+    -- One that stands still is quiet.
+    let (none, quiet, _) = after(1, 0)
+    expect(none == 0 and quiet < 0.01)
 }
 
 test("the wing shakes before it lets go, and sooner high up") {

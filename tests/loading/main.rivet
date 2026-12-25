@@ -1,7 +1,8 @@
-use rivet.loading.{breathe, load, loaded, loading, loading_says, show_ahead, Pictures}
+use rivet.loading.{breathe, load, loaded, loading, loading_says, show_ahead, Pictures, filled}
 use rivet.seen.{seen}
 
--- A small world that takes three seconds to build, for the tests of rivet.loading. For who is called Stuck it never is.
+-- A small world that takes three seconds to build, for the tests of rivet.loading. For who is called Stuck it never is, and the
+-- device of who is called Slow takes 26 seconds.
 
 client input struct Keys {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
@@ -68,6 +69,13 @@ client {
         while Players.LocalPlayer!.Name == "Stuck" {
             await task.wait(1)
         }
+
+        if Players.LocalPlayer!.Name == "Slow" {
+            for _ in 1..23 {
+                await task.wait(1)
+                await breathe()
+            }
+        }
     }
 
     await loaded()
@@ -112,6 +120,16 @@ test("what never ends keeps nobody out") {
     let late = await side(stuck)
     expect(not late.dark)
     expect(late.opened_at > 19 and late.opened_at < 21)
+}
+
+test("a slow device that still builds is waited for") {
+    let slow = await join("Slow")
+    await task.wait(23)
+    expect((await side(slow)).dark)
+    await task.wait(6)
+    let late = await side(slow)
+    expect(not late.dark)
+    expect(late.opened_at > 26 and late.opened_at < 28)
 }
 
 test("a key held in the dark steers once it is seen") {
@@ -298,4 +316,31 @@ test("a picture Roblox has finished isn't waited for") {
     pictures.weigh(1, 20, 0)
     pictures.weigh(3, 22, 0)
     expect(pictures.there(3))
+}
+
+-- Where the bar is after each half second of a game that says nothing for 8 seconds, and then waits 4 for its pictures.
+client remote fn bar() -> [number] {
+    let shows: [number] = []
+    var share = 0.0
+
+    for i in 1..720 {
+        share = filled(share, if i > 480 { 1 } else { 0.5 }, i > 480, 1 / 60)
+
+        if i % 30 == 0 {
+            shows.push(share)
+        }
+    }
+
+    shows
+}
+
+test("the bar never stands still, and is never full while it still waits") {
+    let ana = await join("Ana")
+    let shows = await bar(ana)
+
+    for i in 2..shows.len() {
+        expect(shows[i] - shows[i - 1] > 0.004)
+    }
+
+    expect(shows[16] < 0.75 and shows[24] < 1)
 }

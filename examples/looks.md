@@ -15,6 +15,7 @@ Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a 
 9. **What grows low throws no shadow.** On Roblox a tuft's shadow is a soft black blot beside it. Short grass round its foot keeps it on the ground.
 10. **A tuft is single blades with room between them,** as bright as the ground. A card full of dark leaves, cut off straight by the ground, made the farm's short grass a net of black lines in every film (#977).
 11. **A trail of smoke is puffs that never part.** Less than half their width apart, wider apart they are beads. Hardly farther apart far off, since who shot flies past there two seconds later. They drift slowly and live equally long, or some are left alone. What is left over of a frame's way goes to the next frame ([flight/plumes.rivet](flight/plumes.rivet), mended twice).
+12. **Words over the ground stand on a dark plate,** or in a dark line of their own. Pale letters with a thin edge read well in a film made here, where unlit ground is dark, and not at all on Roblox, whose haze makes ground, stone and letters the same pale grey ([depot/marks.rivet](depot/marks.rivet), made larger once before the plate came). From far off a sign says less, not smaller.
 
 ## The country
 

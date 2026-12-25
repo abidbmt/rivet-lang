@@ -251,6 +251,28 @@ return moved({ hull }) * 2 < moved(apart)
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## People on bones make single frames long
+
+Roblox packs the meshes that move by bones together by where they stand, and packs them anew whenever one moves. Only a `Model` with a `Humanoid` in it is packed by itself, once ([Roblox says so](https://create.roblox.com/docs/performance-optimization/improve)). In a fight of 35 soldiers the slowest frame in a hundred took 16.1 ms without and 12.8 with, and the usual one 8.2 either way. The Humanoid has nothing to do: no states, no name over the head, no health.
+
+```rivet,new
+fn pack_alone(body: Model) {
+    Humanoid(
+        EvaluateStateMachine: false,
+        DisplayDistanceType: .None,
+        HealthDisplayType: .AlwaysOff,
+        RequiresNeck: false,
+        BreakJointsOnDeath: false,
+        AutomaticScalingEnabled: false,
+        Parent: body,
+    )
+}
+```
+
+[`rivet.others`](soldier.md) does this for its soldiers.
+
+Seen: 2026-12-25, in the same fight on a PC, in and out every twelve seconds
+
 ## Glass has hard, torn edges
 
 A picture that is partly see-through is cut out hard, each pixel there or not, while its part's `Transparency` is 0. From 0.02 on its edges are soft ([`SurfaceAppearance.AlphaMode`](https://create.roblox.com/docs/reference/engine/classes/SurfaceAppearance#AlphaMode)).

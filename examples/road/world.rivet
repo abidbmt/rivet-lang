@@ -85,9 +85,6 @@ pub fn sheet_of(made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.
     sheet
 }
 
--- How many stretches of the ground are laid already, the nearest first.
-pub client var laid = 0
-
 -- The ground from one place to another, a sheet for each skin. Fewer and longer ones are drawn faster, but would stop the
 -- picture while they are made: so it is a stretch at a time, with a rest after each.
 client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: Shades) {
@@ -108,8 +105,6 @@ client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: S
         await lay(world, "{skin}", sheets[n], "{skin}")
         await breathe()
     }
-
-    laid += count
 }
 
 -- What of the valley follows the eye, each frame.
@@ -201,7 +196,7 @@ pub client fn build(land: Valley) {
         things[left[stretch_of(one.at.X, left.len())]]!.push(one)
     }
 
-    -- Always those nearest to the eye.
+    -- Those nearest to the eye first: a slow device is let in after 20 seconds, and then only the far ones are missing.
     while left.len() > 0 {
         let eye = (workspace.CurrentCamera?.CFrame.X ?? 0) / METRE
         let from = left.least(|x| math.abs(x + long / 2 - eye))!

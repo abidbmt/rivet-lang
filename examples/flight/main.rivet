@@ -199,6 +199,10 @@ client var clock = 0.0
 client var ease = Vector3.zero
 client var lean = CFrame()
 client var behind = CFrame()
+
+-- Where the own aircraft broke. What is left of it may fall through a roof, and the camera must not follow it in there.
+client var broke_at: Vector3? = nil
+
 client var shake = 0.0
 client var nearer = 0.0
 
@@ -712,6 +716,7 @@ client fn draw(dt: number) {
     nearer = math.lerp(nearer, if Keys.zoom.GetState() { 1 } else { 0 }, 1 - math.exp(-dt * 12))
     lean = lean.Lerp(want, 1 - math.exp(-dt * 14))
     let eye = at * CFrame(SEAT)
+    broke_at = if near.wreck > 0 { broke_at ?? body.at } else { nil }
 
     if inside_view and near.wreck == 0 {
         camera.CFrame = eye * CFrame(0, -math.clamp(load - 1, -2, 8) * 0.012, 0) * lean * trembles
@@ -723,7 +728,8 @@ client fn draw(dt: number) {
         let free = by_mouse and not grips
         out = if free { level_to(out, to, dt) } else { at.Rotation * lean }
         behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks and os.clock() - glanced_at > 0.7 { 40 } else { 9 })))
-        camera.CFrame = CFrame(at.Position) * behind * CFrame(0, 17, 62) * trembles
+        let middle = if let there = broke_at { drawn_at(there) } else { at.Position }
+        camera.CFrame = CFrame(middle) * behind * CFrame(0, 17, 62) * trembles
         camera.FieldOfView = math.lerp(wide, 28, nearer)
     }
 
@@ -1066,6 +1072,11 @@ test("the flight waits for who is alone and reads the settings, and goes on from
     expect(sky.at.tick - tick > 60 and sky.of(ana)[1].near.body.at != at)
 }
 
+-- How high the camera is, in metres over Haven's runway.
+client remote fn eye_height() -> number {
+    (workspace.CurrentCamera!.CFrame.Position + origin).Y * STUD - RUNWAY.Y
+}
+
 client remote fn soles_of(id: int) -> [number] {
     if let its = feet[id] { soles(its, origin) } else { [] }
 }
@@ -1258,11 +1269,24 @@ test("who flies into the other brings both down, and who flies into a shed break
     )
 
     seen_at.remove(plane.id)
-    await task.wait(2)
+
+    while plane.near.broke == nil {
+        await task.wait()
+    }
+
+    let high = || (plane.near.body.at * STUD - RUNWAY).Y
+    let (broke, eye) = (high(), await eye_height(ana))
+    await task.wait(1)
     let there = plane.near.body.at * STUD - RUNWAY
     print("it lies {math.round(there.X)} m along the runway, {string.format("%.1f", there.Y)} m high")
     expect(plane.near.broke == .House)
     expect(math.abs(there.X + 340) < 6 and there.Y < 8)
+
+    -- What is left of it falls to the floor, and the camera stays over the roof.
+    let later = await eye_height(ana)
+    print("the wreck fell {string.format("%.1f", broke - high())} m, and the camera went from {string.format("%.1f", eye)} to {string.format("%.1f", later)} m")
+    expect(broke - high() > 2)
+    expect(math.abs(later - eye) < 0.5)
 
     await task.wait(3)
     expect(plane.near.broke == nil)

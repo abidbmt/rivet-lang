@@ -9,6 +9,7 @@ use guns.{in_reach}
 use radio.{say_yes, say_guns_fire}
 use play.{command, Command}
 use panel.{sign_at, draw_signs, over_map}
+use marks.{draw_boards}
 use fog.{is_dark}
 use rivet.keycap.{keycap}
 use rivet.window.{fit, larger, room}
@@ -467,6 +468,7 @@ client {
         look_ahead()
         box_to = mouse_at
         draw_signs(Set(picked))
+        draw_boards()
         draw_lines()
 
         -- Where nobody can go it lies above the rocks, so that it is seen.

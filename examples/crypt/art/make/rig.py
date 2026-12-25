@@ -96,8 +96,9 @@ def seen(m,F):
                 free[side]+=np.array([g and tree.ray_cast(a,b)[0] is None for a,b,g in zip(o.tolist(),d.tolist(),ok)])
     return free[0]>0,free[1]>0
 def bared(m,F):
-    """Without what nobody ever sees: the head in a hood, the body in a coat. Fewer triangles, and nothing to show through."""
-    f,b=seen(m,F); T=m['t'][f|b]; u,i=np.unique(T,return_inverse=True); print('  of',len(m['t']),'triangles seen',len(T)); return dict({k:a[u] for k,a in m.items() if k!='t'},t=i.reshape(-1,3))
+    """Without what nobody ever sees: the head in a hood, the body in a coat. Fewer triangles, and nothing to show through.
+    What touches a seen one stays too: a line by chance misses a narrow crack, and the wall behind him showed under his chin."""
+    f,b=seen(m,F); at=np.unique(np.round(m['v']/1e-4).astype(int),axis=0,return_inverse=True)[1].ravel()[m['t']]; near=np.zeros(at.max()+1,bool); near[at[f|b]]=True; T=m['t'][near[at].any(1)]; u,i=np.unique(T,return_inverse=True); print('  of',len(m['t']),'triangles kept',len(T)); return dict({k:a[u] for k,a in m.items() if k!='t'},t=i.reshape(-1,3))
 def lined(m,F):
     """Roblox draws only the front of a triangle: what is seen from behind, as the inside of a coat, gains its own back, and so do those beside it."""
     V,T=m['v'],m['t']; at=np.unique(np.round(V/1e-4).astype(int),axis=0,return_inverse=True)[1].ravel()[T]; near=np.zeros(at.max()+1,bool); near[at[seen(m,F)[1]]]=True; b=T[near[at].sum(1)>1][:,::-1]; u,i=np.unique(b,return_inverse=True); r={k:np.concatenate([a,a[u]]) for k,a in m.items() if k!='t'}; r['n'][len(V):]*=-1; r['t']=np.concatenate([T,i.reshape(-1,3)+len(V)]); print('  lined',len(b)); return r

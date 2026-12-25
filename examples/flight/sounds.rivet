@@ -74,6 +74,17 @@ pub client let GUN = Recording(file: Shot.sheet, takes: [(0.35, 2.35)], near: 70
 pub client let GUNS = Recording(file: Shot.sheet, takes: [(2.6, 4.6)], near: 70, carries: 400, differs: 0)
 pub client let GUNEND = Recording(file: Shot.sheet, takes: [(4.75, 5.85)], differs: 0.05)
 
+-- The tyres roll, and touch down, and an engine that was hit rattles and bangs: a file of its own too.
+asset struct Wheeled {
+    @id(74232034319510)
+    sheet: Sound
+}
+
+pub client let ROLLS = Recording(file: Wheeled.sheet, takes: [(0.35, 5.85)], near: 70, carries: 400, differs: 0)
+pub client let TOUCH = Recording(file: Wheeled.sheet, takes: [(11.75, 12.22), (12.42, 12.89), (13.09, 13.56)], says: .Much, differs: 0.05)
+pub client let ROUGH = Recording(file: Wheeled.sheet, takes: [(6.1, 11.6)], near: 70, carries: 400, differs: 0)
+pub client let BANG = Recording(file: Wheeled.sheet, takes: [(13.76, 14.264), (14.464, 14.968), (15.168, 15.672)], says: .Much, differs: 0.06)
+
 -- The missile's eye that growls and sings, its motor, and a flare: art/missile_sound.py makes them.
 asset struct Missiles {
     @file("sounds/missile.ogg")
