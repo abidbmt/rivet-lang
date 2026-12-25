@@ -72,8 +72,8 @@ id = 89887578208635
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "4e3a568487b4f41a92dd9907f4e7b9d19815963b6d19701c6c7e4ec0a66c3d4b"
-id = 132014236191052
+hash = "6e02498bb2ff579237a203cda5368a97e38c5eb48eee4965b4c16db20cf506d2"
+id = 121507947469260
 
 [[asset]]
 file = "art/place/things.glb"
@@ -134,8 +134,16 @@ id = 74666223234164
 triangles = 1348
 
 [[mesh]]
+id = 75542354613930
+triangles = 1933
+
+[[mesh]]
 id = 75589971333268
 triangles = 4512
+
+[[mesh]]
+id = 75619419342101
+triangles = 556
 
 [[mesh]]
 id = 75702426285066
@@ -282,6 +290,10 @@ id = 98130251560167
 triangles = 1201
 
 [[mesh]]
+id = 98193647636558
+triangles = 372
+
+[[mesh]]
 id = 98321299621135
 triangles = 10686
 
@@ -338,6 +350,14 @@ id = 105704921287601
 triangles = 1180
 
 [[mesh]]
+id = 106126796275691
+triangles = 1156
+
+[[mesh]]
+id = 106251496646517
+triangles = 598
+
+[[mesh]]
 id = 106260136243029
 triangles = 644
 
@@ -348,6 +368,10 @@ triangles = 4523
 [[mesh]]
 id = 109058302640480
 triangles = 1180
+
+[[mesh]]
+id = 109485563273457
+triangles = 7480
 
 [[mesh]]
 id = 109669429212460
@@ -390,12 +414,24 @@ id = 113719920566599
 triangles = 13306
 
 [[mesh]]
+id = 114660775259838
+triangles = 1349
+
+[[mesh]]
+id = 115159684190618
+triangles = 1233
+
+[[mesh]]
 id = 115225027228705
 triangles = 580
 
 [[mesh]]
 id = 115401264565001
 triangles = 128
+
+[[mesh]]
+id = 115422824549540
+triangles = 1348
 
 [[mesh]]
 id = 116102949395136
@@ -454,8 +490,16 @@ id = 122755467407374
 triangles = 17763
 
 [[mesh]]
+id = 122924401694102
+triangles = 1204
+
+[[mesh]]
 id = 123776457279374
 triangles = 1156
+
+[[mesh]]
+id = 123995354002135
+triangles = 580
 
 [[mesh]]
 id = 124642605007142
@@ -466,8 +510,16 @@ id = 124697627509311
 triangles = 598
 
 [[mesh]]
+id = 125013087819386
+triangles = 580
+
+[[mesh]]
 id = 125750260365912
 triangles = 2892
+
+[[mesh]]
+id = 125808064153022
+triangles = 742
 
 [[mesh]]
 id = 126830603239495
@@ -486,6 +538,10 @@ id = 127931618095818
 triangles = 13306
 
 [[mesh]]
+id = 128642134062692
+triangles = 598
+
+[[mesh]]
 id = 129265089767768
 triangles = 1601
 
@@ -502,6 +558,10 @@ id = 129521274096045
 triangles = 4128
 
 [[mesh]]
+id = 130637056781958
+triangles = 580
+
+[[mesh]]
 id = 131636459670663
 triangles = 7448
 
@@ -516,6 +576,10 @@ triangles = 598
 [[mesh]]
 id = 132622408804897
 triangles = 5343
+
+[[mesh]]
+id = 132745909505822
+triangles = 372
 
 [[mesh]]
 id = 133235296146517
@@ -580,6 +644,10 @@ triangles = 9603
 [[mesh]]
 id = 140200174374064
 triangles = 96
+
+[[mesh]]
+id = 140498221478866
+triangles = 1180
 
 [[mesh]]
 id = 140501188867930

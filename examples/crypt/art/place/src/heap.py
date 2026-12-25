@@ -51,7 +51,7 @@ def stone(
     out=0.02,
     deep=-0.02,
     joint=0.007,
-    bevel=0.026,
+    bevel=0.013,
     chip=0.045,
     open_left=False,
     open_right=False,
