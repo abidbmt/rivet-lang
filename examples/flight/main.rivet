@@ -1328,6 +1328,7 @@ test("a missile leaves, both see it in one place, and the server says whom it hi
 -- beside its tail.
 fn sees_for(lost: int, aspect: number) -> number {
     let near = grey.near.copy()
+    near.gun = near.gun.copy()
     near.gun.lost = lost
     let (_, _, back) = axes(near.body)
     let to = CFrame.Angles(0, math.rad(aspect), 0) * (back * Vector3(1, 0, 1)).Unit
