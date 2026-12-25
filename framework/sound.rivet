@@ -74,6 +74,13 @@ pub enum Says {
     }
 }
 
+-- What a player can set the loudness of by itself.
+pub enum Kind {
+    Effect
+    Voice
+    Music
+}
+
 -- One kind of sound: where it is recorded and how it goes.
 pub struct Recording {
     file: Sound
@@ -92,6 +99,7 @@ pub struct Recording {
     carries: number = 60
 
     says: Says = .Little
+    kind: Kind = .Effect
 
     -- Within this many metres it says `Much`, as a step behind you does.
     warns: number = 0
@@ -603,6 +611,24 @@ pub client fn shut_in(walls: number) {
     shut = math.max(walls, 0)
 }
 
+-- How loud the player wants each kind, against the game's own.
+client let wanted: [Kind: number] = [:]
+client var held_back = false
+
+-- How loud all of a kind is from now on, from 0 to 1, for a row of the player's settings.
+pub client fn set_loud(kind: Kind, share: number) {
+    wanted[kind] = math.max(share, 0)
+}
+
+-- Nothing is heard from now on, or all of it again: the game waits.
+pub client fn hold_sounds(on_hold: bool) {
+    held_back = on_hold
+}
+
+client fn wanted_of(kind: Kind) -> number {
+    if held_back { 0 } else { wanted[kind] ?? 1 }
+}
+
 -- Loads recordings before they are needed. One that isn't loaded is late the first time.
 pub client fn load_sounds(recordings: [Recording]) {
     for recording in recordings {
@@ -735,7 +761,7 @@ pub client fn keep(recording: Recording, place: (fn() -> Vector3?)? = nil, loud:
 -- Roblox makes them on its servers, for each player some six a minute, so what matters is on the screen as well.
 pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1) {
     let mouth = Attachment(Name: "RivetMouth", Parent: workspace.Terrain)
-    let speech = AudioTextToSpeech(Text: words, VoiceId: "{voice}", Speed: speed, Volume: loud, Parent: mouth)
+    let speech = AudioTextToSpeech(Text: words, VoiceId: "{voice}", Speed: speed, Volume: loud * wanted_of(.Voice), Parent: mouth)
 
     if place == nil {
         wire(speech, own)
@@ -754,7 +780,7 @@ pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)
             while SoundService.GetMixerTime() < ends {
                 if let place = place {
                     mouth.WorldPosition = place() ?? break
-                    speech.Volume = loud * after_metres((mouth.WorldPosition - ear_place()).Magnitude / STUDS, MOUTH, SHOUT)
+                    speech.Volume = loud * wanted_of(.Voice) * after_metres((mouth.WorldPosition - ear_place()).Magnitude / STUDS, MOUTH, SHOUT)
                 }
 
                 await task.wait()
@@ -878,7 +904,7 @@ client fn volume_of(cue: RivetCue, now: number) -> number {
     let given = cue.heard
     let hushed = if given.says == .Danger or given.at == nil { 1 } else { comes_back(HUSH, hushed_until, now) }
     let gives = left_of(given.recording, now) * hushed
-    given.loud * cue.lift * if cue.rings() { gives ^ ECHOES } else { gives }
+    given.loud * wanted_of(given.recording.kind) * cue.lift * if cue.rings() { gives ^ ECHOES } else { gives }
 }
 
 -- A sound begins, and all else gives way to a loud one, by less the farther off it is.
@@ -973,14 +999,14 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
 
     if place == nil {
         voice.player.PlaybackSpeed = recording.speed * kept.speed
-        voice.player.Volume = recording.loud * kept.loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
+        voice.player.Volume = recording.loud * kept.loud * wanted_of(recording.kind) * left_of(recording, now) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
         return true
     }
 
     -- One that nobody hears costs next to nothing.
     let at = place() ?? return hush(voice)
     let far = (at - ear_place()).Magnitude / STUDS
-    let loud = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries * carried)
+    let loud = recording.loud * kept.loud * wanted_of(recording.kind) * after_metres(far, recording.near, recording.carries * carried)
 
     if loud <= 0 {
         return hush(voice)

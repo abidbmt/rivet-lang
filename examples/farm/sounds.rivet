@@ -89,10 +89,16 @@ pub client let MAG_OUT = some(MAG_OUT_AT, 0.5, near: 1.5, carries: 20)
 pub client let MAG_IN = some(MAG_IN_AT, 0.7, near: 1.5, carries: 20)
 
 -- And what they say.
-pub client let BREATH = own(BREATH_AT, 0.4)
-pub client let PAIN = some(PAIN_AT, 0.7, near: 4, carries: 60)
-pub client let DEATH = some(DEATH_AT, 0.7, near: 4, carries: 60)
-pub client let RELOADING = some(RELOADING_AT, 0.7, near: 4, carries: 50, says: .Some)
+client fn voice(takes: [(number, number)], loud: number, near: number = 2, carries: number = 40, says: Says = .Little) -> Recording {
+    let says_it = some(takes, loud, near: near, carries: carries, says: says)
+    says_it.kind = .Voice
+    says_it
+}
+
+pub client let BREATH = voice(BREATH_AT, 0.4)
+pub client let PAIN = voice(PAIN_AT, 0.7, near: 4, carries: 60)
+pub client let DEATH = voice(DEATH_AT, 0.7, near: 4, carries: 60)
+pub client let RELOADING = voice(RELOADING_AT, 0.7, near: 4, carries: 50, says: .Some)
 
 -- The farm itself. The wind is all round, and the leaves are in the nearest tree.
 pub client let WIND = own(WIND_AT, 0.1)
