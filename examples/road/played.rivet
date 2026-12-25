@@ -1,7 +1,7 @@
 use aboard.{mine}
 use arena.{arena, me, screen}
 use front.{peace}
-use ground.{my_ground}
+use ground.{ground}
 use measure.{Ride, ridden}
 use pilot.{pilot}
 use seats.{man_led_by, take_seat}
@@ -16,7 +16,7 @@ client remote fn go(to: number, fastest: number) {
         let my_mover = me() ?? return
         let seat = man_of(my_mover.near)?.seat ?? return
         let car = car_in(seat, screen.at) ?? return
-        pilot(my_ground, car.model.table(), car, hands, to, fastest: fastest)
+        pilot(ground, car.model.table(), car, hands, to, fastest: fastest)
     }
 }
 

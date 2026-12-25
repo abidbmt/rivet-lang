@@ -61,7 +61,7 @@ pub fn going_word(evening: Evening, man: Trooper) -> string {
 pub fn talk(evening: Evening, squad: Squad, men: [Trooper], foes: [Known]) {
     for man in evening.of_squad(squad.number) {
         if man.state != man.known_as {
-            let worse = man.state == .Dying or man.state == .Wounded and man.known_as == .Fit
+            let worse = man.state == .Dying or (man.state == .Wounded and man.known_as == .Fit)
             man.known_as = man.state
 
             if worse {

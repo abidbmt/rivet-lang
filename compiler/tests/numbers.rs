@@ -91,7 +91,7 @@ fn match_of(
     let sides = Sides {
         client: Some(&client),
         network,
-        coverage: false,
+        ..Default::default()
     };
     let (outcomes, _) =
         rivet::standin::run_with(&module, Some(&sides), &names, &luau_binary()).unwrap();

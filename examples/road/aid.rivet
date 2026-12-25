@@ -190,7 +190,7 @@ fn beside(who: Mover, car: Car, found: [Deed]) {
     for (i, part) in machine.vehicle.parts.enumerate() {
         let now = state(machine, i)
 
-        if part.job.man() or now == .Whole and left(machine, part.job) > 0.5 {
+        if part.job.man() or (now == .Whole and left(machine, part.job) > 0.5) {
             continue
         }
 

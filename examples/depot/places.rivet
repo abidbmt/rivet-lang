@@ -61,7 +61,7 @@ pub fn places_of(side: Side) -> int {
 }
 
 pub fn is_supplied(side: Side, at: Vector3) -> bool {
-    (at - base_of(side)).Magnitude < SUPPLY or holder(.Crossroads) == side and (at - Place.Crossroads.at()).Magnitude < SUPPLY
+    (at - base_of(side)).Magnitude < SUPPLY or (holder(.Crossroads) == side and (at - Place.Crossroads.at()).Magnitude < SUPPLY)
 }
 
 pub let LOOK_EVERY = 5      -- steps

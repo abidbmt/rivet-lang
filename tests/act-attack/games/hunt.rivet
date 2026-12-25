@@ -722,7 +722,7 @@ fn look(game: Game, seat: Sitter) {
     )
 
     for one in screen.things() {
-        if one.player == seat.player or game.plan.together and one.near.kind is .Vehicle {
+        if one.player == seat.player or (game.plan.together and one.near.kind is .Vehicle) {
             frame.own.push(one.id)
 
             if game.world.now > game.from + LOOKED / 2 {
@@ -856,7 +856,7 @@ fn carried(shot: [int: Was], id: int, own: [int], deep: int = 0) -> bool {
     let near = shot[id]?.near ?? return false
 
     match near.kind {
-        Rider(car) => own.contains(car) or deep < 12 and carried(shot, car, own, deep + 1)
+        Rider(car) => own.contains(car) or (deep < 12 and carried(shot, car, own, deep + 1))
         _ => false
     }
 }

@@ -160,7 +160,7 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
             if foes.len() == 0 and lasts > numbers.fighting.waits {
                 go_on(evening, squad, leader, men, goal)
                 return false
-            } else if lasts > 9 or lasts > numbers.fighting.decides and squad.scout?.done != false {
+            } else if lasts > 9 or (lasts > numbers.fighting.decides and squad.scout?.done != false) {
                 decide(evening, squad, leader, men, foes)
             }
         }
@@ -177,7 +177,7 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
 
             let about = foes.any(|foe| (foe.at - goal).Magnitude < 60 * METRE and evening.clock - foe.seen < 15)
 
-            if near and not about or foes.len() == 0 and evening.clock - squad.called > numbers.fighting.waits {
+            if (near and not about) or (foes.len() == 0 and evening.clock - squad.called > numbers.fighting.waits) {
                 go_on(evening, squad, leader, men, goal)
                 return near
             }
@@ -225,7 +225,7 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
 fn point_out(evening: Evening, ways: Ways, man: Trooper, foes: [Known]) {
     let clock = evening.clock
 
-    if man.foe_seen or man.moves() or man.fights(clock) and clock - man.foe_last < 4 {
+    if man.foe_seen or man.moves() or (man.fights(clock) and clock - man.foe_last < 4) {
         return
     }
 
@@ -363,7 +363,7 @@ fn go_in(evening: Evening, ways: Ways, man: Trooper, foes: [Known], goal: Vector
     let patience = numbers.fighting.patience * nature * if left < 60 { 1 } else { 2.5 }
     let been = clock - man.placed
 
-    if going * 3 >= all or been < 3 or clock - man.sought < 3 or waits_for(evening, man) or not hardly_fire(evening, foes) and been < patience {
+    if going * 3 >= all or been < 3 or clock - man.sought < 3 or waits_for(evening, man) or (not hardly_fire(evening, foes) and been < patience) {
         settle(evening, ways, man, here, foes)
         return
     }

@@ -7,6 +7,7 @@ use ways.{Ways}
 -- tells them their part of it by name: where to lie, whom to fire at, and when they go together.
 
 let BESIDE = 7      -- metres from a mate who lies behind something: near enough
+let LEFT = 25       -- whoever is farther from him has gone with others
 let AGAIN = 11      -- seconds until they are spoken to again
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
 let WAITS = 15      -- metres a player may be behind the mate who takes them along
@@ -18,8 +19,14 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
             continue
         }
 
+        -- The same one all along, so that they aren't called here and there. Only a player who went along with those who
+        -- go round has one of them.
         let mates = evening.of_squad(squad.number).filter(|man| man.player == nil and not man.busy())
-        let mate = mates.find(|man| man.minds == player.id) ?? mates.least(|man| (man.place() - player.at).Magnitude) ?? continue
+        let goes = |man: Trooper| squad.scheme is .Round and man.job == .Round
+        let along = mates.find(|man| goes(man) and (man.at - player.at).Magnitude < BESIDE * METRE)
+        let stay = mates.filter(|man| not goes(man))
+        let near = stay.find(|man| man.minds == player.id) ?? stay.least(|man| (man.place() - player.at).Magnitude) ?? continue
+        let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
         for man in mates {
             if man.minds == player.id {
