@@ -157,13 +157,13 @@ id = 113160648742146
 
 [[asset]]
 file = "art/place/house.glb"
-hash = "b25ec7d72a5f9dd1403cca4c3e8140dda4e8e5f022c665ce3e97fc6ac1f8e531"
-id = 134396483937719
+hash = "2fe71c76bcf90bbeddc800d1202b1afeedb61e0284e717bc24ecbecb4ee06039"
+id = 95778270979188
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "a7ac220792d07b86f2cd5f142c2e519d658c409546c9e307b33e52b7ceeda830"
-id = 103700176248117
+hash = "34b03a66c8fecd4e5f081881fe61d024c29f2019b3e30ddca0b56feb4e53b48e"
+id = 133014653174083
 
 [[asset]]
 file = "art/place/land.glb"
