@@ -255,7 +255,7 @@ fn step_dummies(now: number, dt: number) {
     }
 }
 
--- A Humanoid whose root is anchored never dies by itself: a defeated dummy goes, and comes back later.
+-- A defeated dummy goes, and comes back later.
 fn clear_dummies() {
     for dummy in dummies {
         if dummy.humanoid.Health > 0 {

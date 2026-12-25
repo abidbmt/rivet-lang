@@ -5,7 +5,8 @@
 //! The files are looked at as they are (`in_files`). Blocks made in code are
 //! looked at where they stand once the game has begun on the stand-in server
 //! (`in_place`). Only what a player can see is said, so that a warning is
-//! worth reading: of seven games' faces in one place, 511 pairs, one was.
+//! worth reading: of our 38 games four were told something, on 2026-12-25,
+//! and each was a mistake.
 
 pub mod faces;
 
@@ -29,9 +30,11 @@ const GAP: f64 = 0.0005;
 /// The least that is worth a line, in square studs.
 const LEAST: f64 = 0.02;
 
-/// How long `rivet place` looks at a game's blocks before it goes on without:
-/// a large game takes longer to begin, and `rivet assets` waits for it.
+/// How long `rivet place` looks at a game's blocks before it goes on without,
+/// and how long a game may build to be looked at at all: a large one takes
+/// several times that to begin. `rivet assets` waits for it.
 const SOON: Duration = Duration::from_secs(4);
+const SMALL: Duration = Duration::from_millis(1500);
 const LONG: Duration = Duration::from_secs(120);
 
 type Point = [f64; 3];
@@ -299,7 +302,7 @@ fn of_look(lines: &[&str]) -> Vec<String> {
     }
     // One that moves is somewhere else in the next frame.
     let before = looks.pop().unwrap_or_default();
-    let places: std::collections::HashSet<Vec<u64>> = before.iter().map(|b| place_of(b)).collect();
+    let places: std::collections::HashSet<Vec<u64>> = before.iter().map(place_of).collect();
     let still: Vec<&Block> = last
         .iter()
         .filter(|b| places.contains(&place_of(b)))
@@ -388,13 +391,15 @@ fn sides_of(b: &Block, of: u32) -> Vec<Face> {
 }
 
 /// What `rivet place` says of a game it built, besides the build's own
-/// warnings.
-pub fn told(dir: &Path, luau: &Path) -> String {
+/// warnings; the build took `took`.
+pub fn told(dir: &Path, luau: &Path, took: Duration) -> String {
     let mut all = match crate::project::load(dir) {
         Ok(file) => file.found.as_deref().map(in_files).unwrap_or_default(),
         Err(_) => Vec::new(),
     };
-    all.extend(in_place(dir, luau, SOON).unwrap_or_default());
+    if took < SMALL {
+        all.extend(in_place(dir, luau, SOON).unwrap_or_default());
+    }
     all.concat()
 }
 

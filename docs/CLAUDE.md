@@ -23,6 +23,7 @@ The [documentation](README.md) teaches Rivet to people; [agents.md](agents.md) i
 
   `python3 tools/lists.py docs/guides` prints the list, and `docs/changed` what changed; the site shows both. The line of a README that ends with `<!-- list -->` gives its place to the list.
 - ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
+- [What Roblox doesn't tell you](guides/traps.md) ends each entry with `Seen: ` and when it was last true. A `luau` block there that starts `-- Still true?` gives `true` while it is, and `python3 tools/traps.py` asks a real server. An entry of [What Rivet can't do yet](not-yet.md) has a `rivet,fails` sample, so the day Rivet can do it, `cargo test` says to take it out.
 - Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
 - The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
 

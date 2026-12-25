@@ -238,9 +238,14 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         }),
         ["place", dir, flags @ ..] => match place_flags(flags) {
             Some((template, archive)) => {
+                let began = std::time::Instant::now();
                 rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
+                    let took = began.elapsed();
                     eprint!("{}", o.warnings);
-                    eprint!("{}", rivet::traps::told(Path::new(dir), &luau_binary()));
+                    eprint!(
+                        "{}",
+                        rivet::traps::told(Path::new(dir), &luau_binary(), took)
+                    );
                     if o.place == o.model {
                         println!("built {}", shown(&o.place))
                     } else {
