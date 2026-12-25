@@ -1,0 +1,67 @@
+use rivet.metre.{METRE}
+
+-- Wires between poles. One of three centimetres is thinner than a pixel from forty metres on, and breaks into dots. So
+-- each is drawn at least as wide as a pixel and a half, and the wider it is drawn the more one sees through it.
+
+let PIXELS = 1.5
+
+struct Wire {
+    beam: Beam
+    from: Vector3
+    to: Vector3
+    thick: number       -- metres
+    seen: number        -- metres from which on the haze has it
+}
+
+client let all: [Wire] = []
+
+-- How wide a wire is drawn so many metres away, in metres, where a pixel is so wide one metre away.
+pub fn drawn_width(thick: number, far: number, pixel: number) -> number {
+    math.max(thick, far * pixel * PIXELS)
+}
+
+client fn end(at: Vector3, way: Vector3) -> Attachment {
+    Attachment(CFrame: CFrame.lookAlong(at, way) * CFrame.Angles(0, math.pi / 2, 0), Parent: workspace.Terrain)
+}
+
+-- One wire from one place to another, in metres, which hangs so deep in its middle.
+pub client fn hang(from: Vector3, to: Vector3, sags: number, thick: number = 0.03, seen: number = 400) {
+    let (from, to) = (from * METRE, to * METRE)
+    let third = (to - from) / 3
+    let down = Vector3(0, -sags * 4 / 3 * METRE, 0)
+
+    let beam = Beam(
+        Attachment0: end(from, third + down),
+        Attachment1: end(to, third - down),
+        CurveSize0: (third + down).Magnitude,
+        CurveSize1: (third - down).Magnitude,
+        Segments: 12,
+        FaceCamera: true,
+        Color: ColorSequence.new(Color3.fromRGB(26, 26, 28)),
+        LightInfluence: 1,
+        Parent: workspace.Terrain,
+    )
+
+    all.push(Wire(beam: beam, from: from, to: to, thick: thick, seen: seen))
+}
+
+client {
+    every(0.1) {
+        let camera = workspace.CurrentCamera ?? return
+        let eye = camera.CFrame.Position
+        let pixel = 2 * math.tan(math.rad(camera.FieldOfView / 2)) / camera.ViewportSize.Y
+
+        for wire in all {
+            let (near, far) = ((wire.from - eye).Magnitude / METRE, (wire.to - eye).Magnitude / METRE)
+            let seen = math.min(near, far) < wire.seen
+            wire.beam.Enabled = seen
+
+            if seen {
+                let (a, b) = (drawn_width(wire.thick, near, pixel), drawn_width(wire.thick, far, pixel))
+                wire.beam.Width0 = a * METRE
+                wire.beam.Width1 = b * METRE
+                wire.beam.Transparency = NumberSequence.new(1 - wire.thick / a, 1 - wire.thick / b)
+            }
+        }
+    }
+}

@@ -345,19 +345,6 @@ def gate(long=3.4):
     return m
 
 
-SPAN = 42           # metres of wire between two poles, and between two pylons
-FAR_SPAN = 130
-
-
-def sagging(h, a, b, sag, thick, color, parts):
-    """A wire from one place to another. Three-sided: nobody gets near it."""
-    a, b = np.array(a, float), np.array(b, float)
-    t = np.linspace(0, 1, parts + 1)
-    line = a + (b - a) * t[:, None]
-    line[:, 1] -= sag * 4 * t * (1 - t)
-    h.tube(line, thick, 3, color)
-
-
 def pole():
     m = Made(22)
     m.wood.tube([(0, -0.6, 0), (0, 4, 0), (0.03, 7.6, 0)], [0.14, 0.12, 0.09], 7, [OAK * 0.45, OAK * 0.7, OAK * 0.8], cap=True)
@@ -365,14 +352,6 @@ def pole():
     for z in (-0.85, -0.4, 0.4, 0.85):
         m.dark.tube([(0, 7.12, z), (0, 7.28, z)], [0.045, 0.03], 5, [0.75, 0.78, 0.76], cap=True)
     return m
-
-
-def pole_wires():
-    """From one pole's top to the next one's, along x round its middle."""
-    h = Heap('Plain')
-    for z in (-0.85, -0.4, 0.4, 0.85):
-        sagging(h, (-SPAN / 2, 0, z), (SPAN / 2, 0, z), 0.55, 0.014, [0.10, 0.10, 0.11], 8)
-    return {'Dark': h}
 
 
 def pylon(high=27.0):
@@ -399,17 +378,6 @@ def pylon(high=27.0):
                 h.tube([(s * 0.55, y + 1.5, z), tip], 0.05, 3, steel * 0.95)
             h.tube([tip, (s * long, y - 1.7, 0)], [0.09, 0.09], 6, [0.30, 0.36, 0.34], cap=True)
     return {'Iron': h}
-
-
-def pylon_wires():
-    """From one pylon to the next, along z round its middle, 19 metres up."""
-    h = Heap('Plain')
-    half = FAR_SPAN / 2
-    for y, long in ((17.0, 5.2), (20.2, 6.4), (23.4, 4.6)):
-        for s in (-1, 1):
-            sagging(h, (s * long, y - 20.7, -half), (s * long, y - 20.7, half), 4.2, 0.03, [0.13, 0.13, 0.14], 14)
-    sagging(h, (0, 8, -half), (0, 8, half), 3.4, 0.022, [0.13, 0.13, 0.14], 14)
-    return {'Dark': h}
 
 
 def bale(seed, r=0.72, long=1.25, n=16, far=False):

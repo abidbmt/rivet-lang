@@ -58,6 +58,8 @@ art/kit.glb: warning: `HedgeA`, `TreeLeaves` have faces that are lit from behind
   help: turn their normals to the side they look to where the file is made, as `kits/valley/art/src/heap.py` does with leaves
 ```
 
+It is the same with a flat picture of a tree, for far away, whose normals look up. Roblox mirrors the sun on it at a low angle even where its roughness is 1, so it is white-grey toward the sun, beside dark ones. Turn its normals to the side that one sees.
+
 Seen: 2026-12-25, in films on a PC
 
 ## You see into a shape
