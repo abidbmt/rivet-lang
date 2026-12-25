@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-24
+checked: 2026-12-25
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-24
+announcements_through: 2026-12-25
 rfcs: "ca29938, 2026-12-07"
-rust: "1.100.1"
-docs_through: 2026-12-24
+rust: "1.101.0"
+docs_through: 2026-12-25
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-24
+community: 2026-12-25
 ---
 # Platform log
 
@@ -18,6 +18,39 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-25: daily run, Rust 1.101.0, and what kept a release from building
+
+One day since the run of 2026-12-24. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens or speeds up anything.** Two briefs from today's server are under "Start now": the stand-in's Sounds never end, and the evening fails nine tests there. Rust 1.101.0 came out on 2026-12-24; the compiler moves to it in a second pull request, since that one builds a release, and a release built on neither macOS nor Windows. No Roblox announcement, release note, Luau release, RFC change, Lute build or release of a community tool since, so the tests stay on Luau 0.751. No line of the reference is wrong. `watch.md` no longer points at parts of plan.md that the plan of 2026-12-24 doesn't have.
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 300 pull requests have a head ref and 105 a merge ref, as on 2026-12-24, and the newest head commit is still PR 297's (`b3c89e5`), read then. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live counts unchanged: 747 10 of 31, 748 4 of 41, 749 3 of 28, 750 3 of 58, 751 2 of 28. | The release notes category; each page's `__NEXT_DATA__` JSON. |
+| Announcements | No new topic. Nine earlier ones were bumped since 2026-12-23, none with a new reply from Roblox staff; no first post was edited and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic. The export beta (t/4988432) has no reply since the last run; its first post is unchanged since 2026-12-02. | The Luau category, `t/<id>.json`. |
+| Roblox API changes | `0.751.0.7511605`, new: "No changes". | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players now both `0.751.0.7511605`; the tracker is still at `b044d34`, of `0.751.0.7511598`. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. | `git ls-remote`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| Today's server | Roblox **0.751.0.7511605**, a newer build than the `0.751.0.7511604` of 2026-12-24. `api.txt` stays at `0.751.0.7511598`, since the client tracker has no dump of a newer build. The overhaul's games are in the run for the first time. 36 programs ran their tests there: 33 pass whole. Salient passes 31 of 32: "a full server of 200 fights over every point" fails for the data store budget, as on every run since 2026-12-15. Timber passes 7 of 8, for the Sound below. The evening passes 56 of 65: five tests give a test's player, which on Roblox is a Folder, to `AudioDeviceInput.Player`, and four more fail for reasons of their own; under "Start now". The road failed two of 78 and passed all 81 on main of an hour later, #780 among it. The stand-in's probe: 0 answers differ. | `tools/roblox-watch.py --api`; [roblox-checks.tsv](roblox-checks.tsv). |
+| Open Cloud and Creator Hub | creator-docs moved from `e5efd26` to `83b1fed` (2026-12-24): forum and video listings only, no page and no endpoint. No page yet for the week of 2026-12-21 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`; each page with `.md`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4` (`HEAD` still `e6d3361`), luau-lsp `1.71.0`, Alloy `v0.2.1` and `v0.3.0-rc.2` (`HEAD` `3e4db56`), roblox-ts `3.0.0` (npm; `HEAD` still `d850993`), `@flamework/core` `1.3.2` (npm). | `git ls-remote --tags --refs`; the npm registry. |
+| Libraries in the benchmarks | 40 repositories, 0 unreadable. Only NevermoreEngine is past its commit in `commits.json`, still at `0a4956c`, read on 2026-12-22. | `git ls-remote HEAD` against `bench/targets/repos/commits.json`. |
+| Rust | **1.101.0** (2026-12-24), new; row below. Tried here: `cargo build` passes; `cargo clippy -D warnings` found two new faults (`needless_borrows_for_generic_args` twice, mended by its own fix, and `items_after_test_module`, mended by moving the tests of `packages/mod.rs` to its end); `cargo test`: 317 passed, 0 failed, 2 ignored as always, so the Luau written is the same. | The channel file; `RELEASES.md` at the tag. |
+
+**What kept a release from building.** The change of Rust made GitHub build a release for each system, as the daily run does, and it failed on macOS and Windows, on main too. None of the three faults is Rust's:
+
+- Two tests in `tests/assets.rs` compared a path that `rivet` writes in full with a temporary folder's short name. Mended.
+- **A string over several lines kept `\r` at each line's end in a file with Windows' line ends.** The crypt's map is such a string: 37 of its Instances were missing, and in a minute no enemy struck. `git` and editors on Windows write such files, so a game there could meet it. Mended in the lexer, with a test; Luau does the same.
+- The racer left the road in one bend on Apple's chips, where Luau joins a `*` and a `+` into one step that rounds once. The race's thread mended it (#796, #800). To see such a fault on Linux, build Luau with `-mfma -ffp-contract=fast`.
+
+**Sounds on a server.** A test of Timber fails that passed on 2026-12-24. The tests now run on a running server and no longer in a task of their own, and there a Sound plays to its end: one of 0.65 s fired `Ended` after 0.67 s. In a Luau execution task its `TimePosition` stays 0 and it never ends, still so on this build, and the stand-in server copies that. So it is no change of Roblox's.
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-24 | [Rust 1.101.0](https://github.com/rust-lang/rust/blob/1.101.0/RELEASES.md) | `#[optimize(speed)]` and `#[optimize(size)]` for one function; `profile.trim-paths`, which takes the builder's own folders out of a binary; `build.profile` as a setting. Programs for `windows-gnu` use Windows' own thread-local storage. Cargo fetches with the `git` program when it is there. | Nothing for Rivet beyond the move: it changes how `rivet` is built, not the Luau it writes. `tools/release-build.sh` builds for `windows-gnu`; a debug build for it still links with MinGW 13.2, not run on Windows. |
+| 2026-12-24 | [creator-docs `83b1fed`](https://github.com/Roblox/creator-docs/commit/83b1fed) | Counts and listings of the forum's and videos' pages. | Nothing for Rivet: no page of the docs changed. |
 
 ### 2026-12-24: daily run, a quiet day, a newer build on the servers
 
