@@ -126,7 +126,8 @@ client fn pace(body: Body, at: Vector3, dt: number) {
     let gone = (at - body.at).Magnitude
     body.at = at
 
-    if gone < JUMPS {
+    -- Frames in no time at all happen: speed would never be a number again.
+    if gone < JUMPS and dt > 0 {
         body.speed = math.lerp(body.speed, gone / METRE / dt, math.min(dt * 10, 1))
     }
 }

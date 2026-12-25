@@ -1,5 +1,6 @@
 use rivet.act.{RATE, host}
 use rivet.holds.{always, grows}
+use rivet.sound.{heard}
 use arena.{arena, rules, screen}
 use fighter.{Fighter, body_of, kind_of, start}
 use foes.{minds}
@@ -204,5 +205,10 @@ client {
         let eye = workspace.CurrentCamera!.CFrame
         let at = eye.Position
         if at.Y > 0 and at.Y < HIGH and (not in_stone(at) or walls_before(at, eye.LookVector).len() > 0) { nil } else { "{at / METRE}, behind {who(me)}" }
+    })
+
+    always("every sound is as loud as a number says", || {
+        let wrong = heard.find(|one| one.loud != one.loud)
+        if let one = wrong { "{one.recording.takes.len()} takes, by {one.by}" } else { nil }
     })
 }
