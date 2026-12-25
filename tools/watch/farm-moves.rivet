@@ -1,0 +1,67 @@
+use arena.{screen}
+use soldier.{Hands, facing}
+use view.{played}
+
+-- One move of the player's hands after another, for `senses.py`, which reads from the world's name which it is.
+
+client var time = 0.0
+client var pressed = ""
+
+client fn begin(move: string) -> bool {
+    workspace.Name = move
+    let first = pressed != move
+    pressed = move
+    first
+}
+
+client fn make(hands: Hands) {
+    if time < 2 {
+        let _ = begin("stand")
+    } else if time < 4 {
+        let _ = begin("lean")
+        hands.legs.lean = 1
+    } else if time < 6 {
+        let _ = begin("back")
+    } else if time < 11 {
+        if begin("magazine") {
+            hands.gun.reload.press()
+        }
+
+        hands.gun.look = time < 9.5
+    } else if time < 16 {
+        if begin("reload") {
+            hands.gun.reload.press()
+        }
+    } else if time < 20 {
+        let _ = begin("walk")
+        hands.legs.walk = Vector2(0, 1)
+    } else {
+        let _ = begin("run")
+        hands.legs.walk = Vector2(0, 1)
+        hands.legs.run = true
+    }
+}
+
+client {
+    spawn {
+        while screen.own() == nil {
+            await task.wait(0.1)
+        }
+
+        await task.wait(1.5)
+
+        played = |hands, dt| {
+            let me = screen.own() ?? return
+            time += dt
+            hands.legs.there = true
+            hands.legs.lean = 0
+            hands.legs.run = false
+            hands.legs.walk = Vector2.zero
+            hands.gun.look = false
+
+            -- Away from the fight, and past the wall behind the start.
+            hands.legs.yaw = facing(me.near.side) + if time < 16 { math.pi } else { math.pi / 2 }
+            make(hands)
+        }
+    }
+}
