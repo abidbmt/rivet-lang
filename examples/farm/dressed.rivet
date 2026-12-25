@@ -115,6 +115,11 @@ client let grown: [Vector3: Tuft] = [:]
 client let spare: [string: [Tuft]] = [:]
 client var stands_at = Vector3(1e6, 0, 0)
 
+-- Short grass lies too low to throw a shadow or to be trodden down.
+fn is_short(one: Stood) -> bool {
+    string.sub(one.name, 1, 5) == "Sward"
+}
+
 client fn plant(square: Vector3, field: Field) {
     let one = tuft_at(field, square.X * SQUARE, square.Z * SQUARE) ?? return
 
@@ -124,6 +129,8 @@ client fn plant(square: Vector3, field: Field) {
         old.part.CFrame = place_of(from, one)
         grown[square] = Tuft(one: one, part: old.part)
     } else if let part = copied(one) {
+        -- So near, a tuft without a shadow seems to float.
+        part.CastShadow = not is_short(one)
         part.Parent = bed
         grown[square] = Tuft(one: one, part: part)
     }
@@ -177,6 +184,11 @@ client fn tread(at: Vector3, wide: number) {
         for j in -1..1 {
             let where = square + Vector3(i, 0, j)
             let tuft = grown[where] ?? continue
+
+            if is_short(tuft.one) {
+                continue
+            }
+
             let off = where * SQUARE - place
             let down = math.clamp(1.4 * (1 - off.Magnitude / wide), 0, 1)
 

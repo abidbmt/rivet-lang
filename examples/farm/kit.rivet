@@ -139,7 +139,7 @@ pub asset struct Bits {
 }
 
 -- What throws no shadow worth its cost: what grows low, and what lies far off.
-let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Fence", "Purlins", "Rail", "Muck", "Hill", "FarTree", "EdgeWall"]
+let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Purlins", "Rail", "Muck", "Hill", "FarTree"]
 
 fn starts(name: string, with: string) -> bool {
     string.sub(name, 1, string.len(with)) == with
