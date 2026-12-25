@@ -1,0 +1,55 @@
+client var picking = 1
+client var picks: [string] = ["a", "b"]
+client var warm = Color3.fromRGB(255, 128, 0)
+
+client fn line(says: string) -> TextLabel {
+    TextLabel(Text: says)
+}
+
+-- The parameter is read by a line of its own.
+client fn marked(says: string, picked: bool) -> TextLabel {
+    let text = TextLabel(Text: says)
+    text.TextTransparency = if picked { 0 } else { 0.5 }
+    text
+}
+
+client fn row(says: string, chosen: bool) -> TextLabel {
+    marked(says, chosen)
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Picks", Parent: gui) {
+        let title = TextLabel(Text: "Picks")
+        title.TextColor3 = warm
+
+        for (i, it) in picks.enumerate() {
+            let shade = if i == picking { warm } else { Color3.new(1, 1, 1) }
+            let text = line(it)
+            text.TextColor3 = shade
+            text.Name = "{i} of {picks.len()}"
+            text.TextSize = title.AbsoluteSize.Y
+            row(it, i == picking)
+        }
+
+        if picking > 1 {
+            let more = TextLabel(Text: "More")
+            more.LayoutOrder = picking
+        }
+
+        -- Set by hand from then on.
+        let count = TextLabel()
+        count.Text = "{picking}"
+
+        on UserInputService.WindowFocused {
+            count.Text = "{picking}!"
+        }
+    }
+
+    after(60) {
+        picking += 1
+        picks.push("c")
+        warm = Color3.new(1, 0, 0)
+    }
+}

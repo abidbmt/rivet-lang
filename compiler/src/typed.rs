@@ -1550,6 +1550,10 @@ pub struct Program {
     /// The `story`s: client functions with a `test` name, which `rivet
     /// story` shows and `rivet test` makes once.
     pub stories: Vec<FnId>,
+    /// Each Instance's block that names what it makes, `Frame() { let title =
+    /// ... }`: its lines stand among those around it, so that the names are
+    /// seen after it, and it is part of a screen all the same.
+    pub named_blocks: Vec<Span>,
     /// What each of the game's files gives Luau code that requires it: its
     /// `pub` functions, structs and enums (`luau::exports`).
     pub exports: Vec<Export>,

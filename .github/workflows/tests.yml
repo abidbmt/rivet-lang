@@ -22,9 +22,11 @@ concurrency:
   cancel-in-progress: true
 
 # Debug information is a third of the compiler's build, and nothing here reads it.
+# The build is kept from run to run (tools/kept.sh): main saves it, everything
+# else takes it, and once a day it is built whole again.
 env:
   CARGO_PROFILE_DEV_DEBUG: 0
-  CARGO_INCREMENTAL: 0
+  CARGO_INCREMENTAL: 1
 
 jobs:
   # On main alone: whether this merge is checked, or a newer one speaks for it.
@@ -50,7 +52,7 @@ jobs:
           fi
 
   # Four machines side by side: the cases, the tests written in Rivet (every
-  # game's), the framework's, and all others. Each compiles for a minute.
+  # game's), the framework's, and all others.
   tests:
     needs: needed
     if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
@@ -84,6 +86,18 @@ jobs:
       - name: Rust, at the release in rust-toolchain.toml
         if: env.SKIP == ''
         run: rustup toolchain install
+
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-${{ matrix.part }}-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-${{ matrix.part }}-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
 
       - name: Keep the Luau build between runs
         if: env.SKIP == ''
@@ -147,7 +161,12 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$PR" ]; then export RIVET_LONG=1; fi
-          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
+          files=$(ls tests/*.rs)
+          # A change of games or pages alone: only the tests that read some.
+          if [ -n "$ONLY_READERS" ]; then
+            files=$(grep -l -E 'examples|docs|\.md|site/|ports|tests/cases' tests/*.rs)
+          fi
+          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 
@@ -157,6 +176,17 @@ jobs:
           cd compiler && cargo build -q && cd ..
           printf '%s\n' examples/*/ | xargs -P 4 -I {} compiler/target/debug/rivet place {}
           compiler/target/debug/rivet place examples/hello --archive
+
+      - name: Note what it was built from
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        run: sh tools/kept.sh note
+
+      - name: Keep the build
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: compiler/target
+          key: build-${{ matrix.part }}-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
 
   lint:
     needs: needed
@@ -188,6 +218,20 @@ jobs:
         if: env.SKIP == ''
         run: rustup toolchain install
 
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            compiler/target
+            site/playground/target
+          key: build-lint-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-lint-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
+
       - name: Keep the Luau build between runs
         if: env.SKIP == ''
         uses: actions/cache@v4
@@ -212,6 +256,19 @@ jobs:
       - name: Each starting point's workflow, as GitHub runs it, with this rivet
         if: env.SKIP == ''
         run: sh tools/check.sh --starters
+
+      - name: Note what it was built from
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        run: sh tools/kept.sh note
+
+      - name: Keep the build
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            compiler/target
+            site/playground/target
+          key: build-lint-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
 
   editor:
     needs: needed
@@ -242,6 +299,18 @@ jobs:
       - name: Rust, at the release in rust-toolchain.toml
         if: env.SKIP == ''
         run: rustup toolchain install
+
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
 
       - name: The rivet command
         if: env.SKIP == ''
@@ -309,6 +378,18 @@ jobs:
       - name: Rust, at the release in rust-toolchain.toml
         if: env.SKIP == ''
         run: rustup toolchain install
+
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
 
       - name: The rivet command
         if: env.SKIP == ''

@@ -75,7 +75,10 @@ test("with the next place far away, one of them comes to meet us") {
     }
 
     expect(orders.name == "the ford")
+    let far = orders.at - car.motion.at.X
     let away = theirs().map(|one| (one.motion.at.Position - car.motion.at.Position).Magnitude)
-    print("they are {away} m away, and the ford {orders.at - car.motion.at.X}")
-    expect(orders.at - car.motion.at.X > 400 and away.any(|far| far < 330))
+    print("they are {away} m away, and the ford {far}")
+
+    -- From how near depends on where nobody of ours sees him.
+    expect(far > 400 and away.any(|one| one < far - 50))
 }

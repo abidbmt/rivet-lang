@@ -769,6 +769,36 @@ pub type Library<'a> = (String, &'a LockedLuau, Vec<(Option<String>, String)>);
 /// by its folder.
 type OwnedWant = (Option<String>, Want);
 
+/// A Rivet package's own folder.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kit {
+    /// Its folder in `packages/`, which holds its code.
+    pub folder: String,
+    /// The folder that holds its other files, from the game's, `/` between.
+    pub at: String,
+    /// Whether that is a copy from a registry or a git repository, which the
+    /// next version replaces.
+    pub fetched: bool,
+}
+
+/// A path without its `.`s, and without each `..` that a folder before it
+/// answers: `../kit/../other/.` is `../other`.
+fn folded(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let mut out: Vec<&str> = Vec::new();
+    for p in path.split('/') {
+        match p {
+            "" | "." => {}
+            ".." if out.last().is_some_and(|l| *l != "..") => {
+                out.pop();
+            }
+            p => out.push(p),
+        }
+    }
+    let root = if path.starts_with('/') { "/" } else { "" };
+    format!("{root}{}", out.join("/"))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Named {
     /// A Luau package, by the name the checker and the Luau know it by.
@@ -800,6 +830,45 @@ impl Installed {
     /// Every Rivet package's folder in `packages/`: the game's and theirs.
     pub fn rivet_folders(&self) -> Vec<String> {
         self.lock.rivet.iter().map(|r| r.alias.clone()).collect()
+    }
+
+    /// Where each Rivet package's own files are, its pictures and models among
+    /// them, as a path from the game's folder. One from a folder stays there,
+    /// `../kit`, so every game that uses it reads the same files; one fetched
+    /// brought them along, `packages/kit`.
+    pub fn sources(&self) -> Result<Vec<Kit>, String> {
+        let mut out: Vec<Kit> = Vec::new();
+        // Each package, as somebody names it, and from which folder.
+        let mut queue: std::collections::VecDeque<(String, Source, Option<String>)> =
+            read_manifest(&self.dir)?
+                .into_iter()
+                .map(|w| (w.alias, w.source, Some(String::new())))
+                .collect();
+        while let Some((folder, source, by)) = queue.pop_front() {
+            let known = self.lock.rivet.iter().find(|r| r.alias == folder);
+            let Some(known) = known.filter(|_| !out.iter().any(|k| k.folder == folder)) else {
+                continue;
+            };
+            let here = match (&source, &by) {
+                (Source::Path(p), Some(by)) => {
+                    let at = resolve_path(Path::new(by), p);
+                    Some(folded(&at.to_string_lossy()))
+                }
+                _ => None,
+            };
+            for w in read_manifest(&self.dir.join(FOLDER).join(&folder))? {
+                let to = known.uses.iter().find(|(a, _)| *a == w.alias);
+                if let Some(f) = to.and_then(|(_, t)| t.strip_prefix("rivet:")) {
+                    queue.push_back((f.to_string(), w.source, here.clone()));
+                }
+            }
+            out.push(Kit {
+                fetched: here.is_none(),
+                at: here.unwrap_or_else(|| format!("{FOLDER}/{folder}")),
+                folder,
+            });
+        }
+        Ok(out)
     }
 
     pub fn luau_dir(&self, l: &LockedLuau) -> PathBuf {
@@ -956,6 +1025,15 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
     Ok(inst)
 }
 
+/// The Rivet packages a game reads from folders beside it; none while they
+/// aren't installed.
+pub fn from_folders(root: &Path) -> Vec<Kit> {
+    let kits = installed(root).and_then(|i| i.sources());
+    let mut kits = kits.unwrap_or_default();
+    kits.retain(|k| !k.fetched);
+    kits
+}
+
 /// A Rivet package waiting to be installed: who names it, by what name, and
 /// where its folder's relative paths start (none inside a git repository).
 struct Pending {
@@ -1073,7 +1151,7 @@ fn install_rivet(
                 let (commit, base) = match &p.source {
                     Source::Path(path) => {
                         let from = from_path(&p.base, path)?;
-                        copy_rivet(&from, &to)?;
+                        copy_rivet(&from, &to, false)?;
                         its_registry = registry::named(&from)?.or(its_registry);
                         (None, Some(from))
                     }
@@ -1444,8 +1522,44 @@ fn rivet_package_files(root: &Path, at: &Path, out: &mut Vec<PathBuf>) -> Result
     Ok(())
 }
 
-/// Copies a Rivet package into `to`, which then holds its files alone.
-fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
+/// Those, and what its code names with `@file`: each file, what Roblox made of
+/// it, their ids, whose they are, and the package's materials.
+fn whole_package_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    use crate::assets;
+    let mut out = Vec::new();
+    rivet_package_files(root, root, &mut out)?;
+    let mut named: Vec<String> = Vec::new();
+    for rel in out.iter().filter(|p| !p.ends_with(MANIFEST)) {
+        let text = std::fs::read_to_string(root.join(rel))
+            .map_err(|e| format!("{}: {e}", rel.display()))?;
+        for path in assets::found::named(&text) {
+            named.push(assets::made_file(&path));
+            named.push(path);
+        }
+    }
+    if named.is_empty() {
+        return Ok(out);
+    }
+    named.extend([assets::LOCK, assets::found::CREDITS].map(String::from));
+    let materials = format!("{}/{}", crate::project::KEPT, assets::MATERIALS);
+    let kept = std::fs::read_dir(root.join(&materials));
+    for e in kept.into_iter().flatten().flatten() {
+        named.push(format!("{materials}/{}", e.file_name().to_string_lossy()));
+    }
+    named.sort();
+    named.dedup();
+    out.extend(
+        named
+            .into_iter()
+            .map(PathBuf::from)
+            .filter(|p| root.join(p).is_file()),
+    );
+    Ok(out)
+}
+
+/// Copies a Rivet package's code into `to`, which then holds its files alone;
+/// `whole`, with the files its code names, for one whose folder won't be there.
+fn copy_rivet(from: &Path, to: &Path, whole: bool) -> Result<(), String> {
     if !from.join("lib.rivet").is_file() {
         return Err(format!(
             "{} is not a Rivet package: it has no lib.rivet, the file `use` reads first",
@@ -1460,8 +1574,15 @@ fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
     }
     // Checks its own rivet.toml before anything is copied.
     read_manifest(from)?;
-    let mut files = Vec::new();
-    rivet_package_files(from, from, &mut files)?;
+    let files_of = |at: &Path| {
+        if whole {
+            return whole_package_files(at);
+        }
+        let mut files = Vec::new();
+        rivet_package_files(at, at, &mut files)?;
+        Ok(files)
+    };
+    let files = files_of(from)?;
     let mut keep = std::collections::HashSet::new();
     for rel in &files {
         let src = std::fs::read(from.join(rel)).map_err(|e| format!("{}: {e}", rel.display()))?;
@@ -1474,9 +1595,7 @@ fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
         std::fs::write(&dst, src).map_err(|e| format!("{}: {e}", dst.display()))?;
     }
     // Files the package no longer has go.
-    let mut held = Vec::new();
-    rivet_package_files(to, to, &mut held)?;
-    for rel in held {
+    for rel in files_of(to)? {
         if !keep.contains(&to.join(&rel)) {
             let _ = std::fs::remove_file(to.join(rel));
         }
@@ -1522,7 +1641,7 @@ fn fetch_git(
         git(&["checkout", "--quiet", rev], Some(&tmp))?;
     }
     let commit = git(&["rev-parse", "HEAD"], Some(&tmp))?;
-    let result = copy_rivet(&tmp, to);
+    let result = copy_rivet(&tmp, to, true);
     let _ = std::fs::remove_dir_all(&tmp);
     result?;
     std::fs::write(to.join(".rivet-commit"), &commit).map_err(|e| e.to_string())?;
