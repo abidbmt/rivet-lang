@@ -161,6 +161,11 @@ pub client fn finished(part: BasePart) {
         part.Reflectance = 0.3
     }
 
+    -- Soot, soft at its edge.
+    if name == "Mark_dirtB" {
+        part.Transparency = 0.02
+    }
+
     if starts(name, "Pool") {
         part.Material = .SmoothPlastic
         part.Color = Color3.fromRGB(46, 42, 36)
