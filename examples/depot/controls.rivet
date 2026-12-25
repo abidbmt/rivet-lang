@@ -334,8 +334,11 @@ client fn draw_lines() {
                 continue
             }
 
+            -- The last of the way tells where they go, and the whole of it is drawn while Shift is held.
+            let way = goal - at
+            let from = if Hand.also.GetState() { at } else { goal - way.Unit * math.min(way.Magnitude, eye.height * 0.16) }
             i += 1
-            line(i, at + up, goal + up, PICKED, wide, clear: if Hand.also.GetState() { 0.5 } else { clear })
+            line(i, from + up, goal + up, PICKED, wide, clear: if Hand.also.GetState() { 0.5 } else { clear })
         }
     }
 

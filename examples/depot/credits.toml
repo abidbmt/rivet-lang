@@ -1,0 +1,7 @@
+[[credit]]
+files = ["art/army.glb"]
+name = "The men, cars and field guns"
+maker = "Rivet"
+source = "art/make/army.py"
+license = "ours"
+taken = "2026-12-25"

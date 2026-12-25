@@ -81,6 +81,9 @@ let SPLINTER = Color3.fromRGB(255, 150, 90)
 let FIRE = Color3.fromRGB(255, 190, 80)
 
 client let camera = Camera(FieldOfView: 34)
+
+-- How much of the screen's width it takes.
+pub client var wide = 0.34
 client let window = ViewportFrame(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, CurrentCamera: camera, Ambient: Color3.fromRGB(150, 150, 150), LightColor: Color3.fromRGB(190, 190, 190))
 client var said = ""
 client var age: number = SHOWS
@@ -198,8 +201,8 @@ pub client fn draw_picture(dt: number) {
 -- Roblox gives a label that was hidden the height of one line, so it has at least the height counted here: a letter is about
 -- 8 wide.
 client fn lines(words: string) -> int {
-    let wide = if room().X < 600 { room().X - 32 } else { room().X * if room().Y < 500 { 0.6 } else { 0.34 } }
-    math.ceil(utf8.len(words) * 7.4 / wide + 0.2)
+    let line = if room().X < 600 { room().X - 32 } else { room().X * if room().Y < 500 { 0.6 } else { wide } }
+    math.ceil(utf8.len(words) * 7.4 / line + 0.2)
 }
 
 client fn picture() -> ScreenGui {
@@ -214,7 +217,7 @@ client fn picture() -> ScreenGui {
             Visible: age < SHOWS,
             AnchorPoint: Vector2(if left { 0 } else { 1 }, 0),
             Position: UDim2(if left { 0 } else { 1 }, if left { 16 } else { -16 }, 0, if room().X < 600 { 110 } else { 60 }),
-            Size: if room().X < 600 { UDim2(1, -32, 0.2, 0) } else { UDim2.fromScale(0.34, if room().Y < 500 { 0.28 } else { 0.36 }) },
+            Size: if room().X < 600 { UDim2(1, -32, 0.2, 0) } else { UDim2.fromScale(wide, if room().Y < 500 { 0.28 } else { 0.36 }) },
             BackgroundColor3: Color3.fromRGB(24, 28, 27),
             BackgroundTransparency: 0.25,
             BorderSizePixel: 0,
@@ -222,7 +225,7 @@ client fn picture() -> ScreenGui {
             TextLabel(
                 Text: said,
                 Position: UDim2.fromScale(0, 1),
-                Size: UDim2(if room().X >= 600 and room().Y < 500 { 0.6 / 0.34 } else { 1 }, 0, 0, lines(said) * 20 + 8),
+                Size: UDim2(if room().X >= 600 and room().Y < 500 { 0.6 / wide } else { 1 }, 0, 0, lines(said) * 20 + 8),
                 AutomaticSize: .Y,
                 BackgroundColor3: Color3.fromRGB(24, 28, 27),
                 BackgroundTransparency: 0.25,

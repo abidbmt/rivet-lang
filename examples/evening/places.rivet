@@ -127,7 +127,7 @@ pub fn reason(man: Trooper, need: Need, foes: [Known], clock: number) -> Why? {
         return .Order
     }
 
-    let been = clock - man.placed
+    let been = clock - math.max(man.placed, man.sought)
 
     if been < 5 or man.moves() {
         return nil
@@ -162,7 +162,7 @@ pub fn settle(evening: Evening, ways: Ways, man: Trooper, need: Need, foes: [Kno
     let best = place_for(evening, ways, man, need, foes)
 
     -- He is asked again after a while, whatever comes of it.
-    man.placed = evening.clock
+    man.sought = evening.clock
 
     if best != nil and (why != .Blind or best.hits > 0) {
         go_to_place(evening, man, best.spot, why)

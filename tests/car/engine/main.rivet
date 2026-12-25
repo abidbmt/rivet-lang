@@ -122,6 +122,31 @@ test("after a hard stop the gearbox goes straight to the gear that fits") {
     expect(pulls < 0.6)
 }
 
+test("on every hill it pulls off soon, forwards and backwards, whatever gear it stopped in") {
+    for chassis in [ARMY_TRUCK, DAIMLER] {
+        for (way, gear) in [(1, 2), (1, -2), (-1, -2), (-1, 2)] {
+            let took: [string] = []
+
+            for rises in [0, 5, 8, 10, 11, 12, 13, 14, 15, 20] {
+                let road = Road.of(rises / 100 * way)
+                let car = road.stand(chassis, gear: gear)
+                road.go(chassis, car, Pedals(brake: true), 2)
+                var soon = 0.0
+
+                road.go(chassis, car, Pedals(gas: way), 6, |time| {
+                    soon = time
+                    car.speed.Magnitude < METRE
+                })
+
+                took.push("{rises}% {tidy(soon)}")
+                expect(soon < 2)
+            }
+
+            print("from gear {gear} to 1 m/s, {if way > 0 { "forwards" } else { "backwards" }}, in seconds: {took.join(", ")}")
+        }
+    }
+}
+
 test("a turbo comes late") {
     let flat = Road.of(0)
     let took: [number] = []

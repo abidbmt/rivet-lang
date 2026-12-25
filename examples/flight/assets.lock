@@ -2,8 +2,8 @@
 
 [[asset]]
 file = "art/cockpit.glb"
-hash = "ebb4d6b6630b2edd1ce52dd2d5fdbc0725c45a06935960b44b82c4b635d7b2ad"
-id = 75208719076400
+hash = "001d96bcf7ba579b9346f80bae1357da549ea52e11afbfd3f4090f40d568bae9"
+id = 101561723285165
 
 [[asset]]
 file = "art/glitter.png"
@@ -52,8 +52,8 @@ id = 119405639092450
 
 [[asset]]
 file = "art/puffs.png"
-hash = "6cdbb5d1c6c60e30ade583d7714e81bf5406414c7e00169bfaf1a4f2c6cbbb39"
-id = 82346354922797
+hash = "eb73142c597abd94e6a4ac714592bf7769013f07ad613b20684bee0ceb324aad"
+id = 99693463776448
 
 [[asset]]
 file = "art/sea-color.jpg"
@@ -143,6 +143,10 @@ id = 78296156695945
 triangles = 2724
 
 [[mesh]]
+id = 78378367921300
+triangles = 360
+
+[[mesh]]
 id = 78473030718886
 triangles = 9920
 
@@ -193,6 +197,10 @@ triangles = 6
 [[mesh]]
 id = 81960351503245
 triangles = 1020
+
+[[mesh]]
+id = 82064056035361
+triangles = 276
 
 [[mesh]]
 id = 82349776921414
@@ -345,6 +353,10 @@ triangles = 48
 [[mesh]]
 id = 93784086562734
 triangles = 8276
+
+[[mesh]]
+id = 93938254813609
+triangles = 11564
 
 [[mesh]]
 id = 94663628304850
@@ -801,6 +813,10 @@ triangles = 4
 [[mesh]]
 id = 137336795473980
 triangles = 3000
+
+[[mesh]]
+id = 137591652313975
+triangles = 4
 
 [[mesh]]
 id = 138689987101858

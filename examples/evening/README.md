@@ -52,6 +52,8 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 
 - **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
 - **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. [plans.rivet](plans.rivet) holds it.
+- **A player has a part in it.** Whoever is nearest calls them by name to the wall, shows them whom to fire at, and takes them along when they go in ([beside.rivet](beside.rivet)).
+- **A place that is taken is held.** The leader says who watches which side, and nobody fires before those who come are near or fire themselves ([holds.rivet](holds.rivet)). They come straight on or from one side, and an attack that gets nowhere goes back after four minutes.
 - **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires.
 - **The way round is looked for**, not drawn: the one they see least of, to a place from which one sees into theirs. In the farm's fields they see about a fifth of it.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
@@ -71,7 +73,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 
 The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun is down by twenty to eight, and at the end it is night: one sees 450 metres at first and some 80 at last, players and programs alike. An enemy the dark hides isn't told to a player's machine, but his shot is heard and its flash seen. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
 
-- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres. One of Roblox's voices says it from his mouth, and every other sound gives way until it is said.
+- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres. A recorded voice says it from his mouth ([said.rivet](said.rivet)), and every other sound gives way until it is said.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
 - **The first words** say who one is and what comes next, with the seconds until the squad leaves. They stay until the picture is smooth, the squad has left and the player has walked.
 - **In the camp** a shot at one of ours does no harm, and whoever fired it is told so. Out in the valley it does.
@@ -118,6 +120,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [plans.rivet](plans.rivet), [calls.rivet](calls.rivet) | How a squad fights: its leader's plan, each man's part in it, and what they say aloud |
+| [beside.rivet](beside.rivet), [holds.rivet](holds.rivet) | What a squad tells the player in it, and how it holds a place |
 | [places.rivet](places.rivet), [scouts.rivet](scouts.rivet) | What a place is worth to somebody who fights, and the way round that is seen least |
 | [eyes.rivet](eyes.rivet), [aimers.rivet](aimers.rivet) | What a program sees, and what its hands do with the gun |
 | [weather.rivet](weather.rivet) | The hour, the haze and how far one sees by them, from [rivet.sky](../../framework/sky.rivet) |
