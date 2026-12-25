@@ -106,9 +106,11 @@ test("who is hit sees it for the rest of that life, and reads where") {
     }
 
     expect((await sight(ana)).shows == 0)
+
+    -- They came this moment, and behind the player's back: this screen doesn't know of them.
     let enemy = arena.add()
     enemy.near.side = man.near.side.other()
-    let from = Vector3(-2.8, 1.6, 8) * METRE
+    let from = man.near.body.at + Vector3(2, 1.7, 8) * METRE
     let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
     launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
     await task.wait(0.5)
