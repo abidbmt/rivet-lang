@@ -1,0 +1,19 @@
+kinds-or-nil-errors.rivet:7:17: error[wrong-type]: expected GunId?, and this is ManId
+  7 | let a: GunId? = man
+    |                 ^^^
+   help: GunId is a kind of its own: if this is one, say so, `man as GunId`
+kinds-or-nil-errors.rivet:8:17: error[maybe-nil]: expected ManId?, and this is int?
+  8 | let b: ManId? = count
+    |                 ^^^^^
+   help: ManId is a kind of its own: if this is one, say so, `count as ManId`
+kinds-or-nil-errors.rivet:9:9: error[kinds]: `==` on ManId and GunId: one would pass for the other
+  9 | let c = man == gun
+    |         ^^^^^^^^^^
+   help: ManId and GunId are two kinds; say how one becomes the other: `(x * RATE) as ManId`
+kinds-or-nil-errors.rivet:10:9: error[kinds]: `==` on ManId and int: one would pass for the other
+  10 | let d = man == count
+     |         ^^^^^^^^^^^^
+    help: if this int is ManId, say so where it is made, `x as ManId`, or give it the type `ManId`
+kinds-or-nil-errors.rivet:11:18: error[wrong-type]: expected string?, and this is ManId
+  11 | let e: string? = man
+     |                  ^^^

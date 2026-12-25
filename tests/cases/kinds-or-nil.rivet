@@ -1,0 +1,24 @@
+-- A number of its own kind goes where one or nothing may be, and is compared
+-- with it.
+type ManId: int
+
+struct Man {
+    id: ManId
+    chases: ManId? = nil
+}
+
+fn man_of(men: [Man], id: ManId?) -> Man? {
+    men.find(|man| man.id == id)
+}
+
+let men = [Man(id: 1), Man(id: 2)]
+let first = men[1].id
+let maybe: ManId? = first
+men[2].chases = first
+print("{man_of(men, first)?.id ?? 0} {man_of(men, nil) == nil}")
+print("{maybe == first} {first == men.last()?.id} {first == men.first()?.id}")
+print(men.any(|man| man.chases == first))
+
+let plain: int? = first
+let wide: number? = first
+print("{plain ?? 0} {wide ?? 0}")
