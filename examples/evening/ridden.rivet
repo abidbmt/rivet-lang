@@ -66,6 +66,16 @@ test("the truck waits for the player, and leaves when they sit") {
     expect(evening.of_squad(1).all(|man| man.seat == 0))
     await task.wait(1)
     expect(string.find(await goal_seen(ana), "Take the farm. Go with ") != nil)
+
+    -- Whoever stays by the truck is sent after them.
+    var ahead = false
+
+    for _ in 1..40 {
+        await task.wait(1)
+        ahead = ahead or string.find(await goal_seen(ana), " went ahead. Go to them.") != nil
+    }
+
+    expect(ahead)
 }
 
 test("the farm is taken and held, they come back for it twice, and then it all begins again") {

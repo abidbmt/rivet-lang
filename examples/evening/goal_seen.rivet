@@ -18,6 +18,10 @@ use view.{held}
 client let OVER = 9
 client let NAMED = 45
 
+-- Metres to whoever leads: further off than the first the sign is over them, until one is nearer than the second.
+client let LEFT_BEHIND = 25
+client let WITH_THEM = 10
+
 -- So near to the middle of the picture is looked at, as a cosine.
 client let LOOKED_AT = math.cos(math.rad(3.5))
 
@@ -41,10 +45,14 @@ every(2) {
 client var what = ""
 client var how = ""
 client var far = 0
+client var marks = ""
 client var place: Vector3? = nil
 
 client var aims = false
 client var mate: Part? = nil
+
+-- Whether whoever leads is so far off that one has to go after them first.
+client var behind = false
 client var name = ""
 
 -- Where the sign stands on the screen, in pixels, and whether the place is out of the picture: then it is at its edge.
@@ -56,6 +64,13 @@ client let EDGE = 60
 
 client fn leader() -> string {
     if Led.mine.by == 0 { "your squad" } else { Led.mine.name }
+}
+
+-- From the player to whoever leads them, once the squad is off the truck.
+client fn to_leader(me: Vector3) -> Vector3? {
+    let leads = screen.at.thing(Led.mine.by) ?? return nil
+    let on_foot = now.part == .Takes or now.part == .Quiet or now.part == .Comes
+    if on_foot { leads.near.body.at - me } else { nil }
 }
 
 -- What there is to do now, in a few words, how one does it, and where.
@@ -119,9 +134,22 @@ pub client fn find_goal() {
     what = new_what
     how = new_how
     place = at
+    marks = ""
+    var over: number = if now.part == .Boards { 3 } else { OVER }
 
-    if let at = at {
-        put_sign(at + Vector3(0, if now.part == .Boards { 3 } else { OVER }, 0) * METRE)
+    -- First after whoever leads: they know the way, and the wall to lie behind.
+    let off = to_leader(me.near.body.at)
+    behind = off != nil and off.Magnitude > (if behind { WITH_THEM } else { LEFT_BEHIND }) * METRE
+
+    if behind and off != nil {
+        how = "{leader()} went ahead. Go to them."
+        place = me.near.body.at + off
+        marks = "{leader()}  "
+        over = 2.6
+    }
+
+    if let at = place {
+        put_sign(at + Vector3(0, over, 0) * METRE)
         far = math.round((at - me.near.body.at).Magnitude / METRE / 5) * 5
     }
 
@@ -180,10 +208,11 @@ client fn sign() -> ScreenGui {
         )
 
         TextLabel(
-            Text: if beyond { if sign_at.X < 100 { "<  {far} m" } else { "{far} m  >" } } else { "{far} m" },
-            AnchorPoint: Vector2(0.5, 0),
+            Text: if beyond { if sign_at.X < 100 { "<  {marks}{far} m" } else { "{marks}{far} m  >" } } else { "{marks}{far} m" },
+            AnchorPoint: Vector2(if not beyond { 0.5 } else if sign_at.X < 100 { 0 } else { 1 }, 0),
             Position: UDim2(0, sign_at.X, 0, sign_at.Y + large(12)),
-            Size: UDim2(0, 140, 0, large(22)),
+            Size: UDim2(0, 320, 0, large(22)),
+            TextXAlignment: if not beyond { .Center } else if sign_at.X < 100 { .Left } else { .Right },
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(255, 232, 170),
             TextStrokeTransparency: if aims { 0.9 } else { 0.15 },
