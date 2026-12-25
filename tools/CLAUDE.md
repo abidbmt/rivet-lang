@@ -41,3 +41,16 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 - **A place holds five such servers,** for all threads together. A run waits up to 15 minutes for its turn and says so; `RIVET_PATIENCE=60` makes that a minute. Don't start two runs of one game at once.
 - **`roblox-run.py` and `tests/roblox/run.py`** each take one of 5 Luau execution tasks a minute.
 - **A test that passes only after another:** `RIVET_ORDER=1`, `2` or any number shuffles them, and `RIVET_ORDER=alone` gives each a server of its own, which is one start a test: use it for one test's trouble, not for a whole game.
+
+## GitHub's checks
+
+- **`tests`** runs on every pull request and merge. On main alone it plays each game's tests whole and at each level of the compiler; a pull request plays an untouched game's for five seconds each, and one of games or pages skips the parts that never read it (`needed.sh`). **`grammar`** runs when the grammar or the parser changes, and once a day. **`release`** runs on Windows, macOS and Linux, once a day when main changed. **`broken`** breaks one game on purpose each night and lists what its tests missed.
+- **Main is checked at its newest merge,** and at the first of each ten minutes. `land.py` waits for main's own checks on your merge, or says that a newer one's speak for it.
+- **GitHub Actions is free only while the repository is public.** If it is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `check.sh` is the check, and `release-build.sh` builds the zips for all three systems in a container.
+
+## Real Roblox
+
+- **The Open Cloud key** is added by the cloud environment to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too). The test place is in `roblox-test-place.json`. A run puts Rivet's scripts into it as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
+- **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
+- **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
+- **A stand-in,** when a community tool does a job Rivet doesn't yet, says STAND-IN and never shapes Rivet: nobody writes its files by hand. None is left: Rivet writes its own place files.
