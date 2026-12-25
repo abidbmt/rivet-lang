@@ -29,9 +29,9 @@ pub fn picked_color(side: Side) -> Color3 {
     side_color(side).Lerp(Color3(1, 1, 1), 0.35)
 }
 
--- Each side's shots have a color, so that one sees who fires at whom.
+-- Each side's shots have a color, so that one sees who fires at whom. Strong ones: a pale one glows white.
 pub fn shot_color(side: Side) -> Color3 {
-    if side == .West { Color3.fromRGB(176, 220, 255) } else { Color3.fromRGB(255, 176, 96) }
+    if side == .West { Color3.fromRGB(20, 90, 255) } else { Color3.fromRGB(255, 60, 10) }
 }
 
 -- A part that is only there to be seen: nothing touches it, and it throws no shadow.

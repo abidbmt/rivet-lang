@@ -160,7 +160,11 @@ client fn guns() -> [Shown] {
 }
 
 client fn look_ahead() {
-    picked = picked.filter(|id| shown[id] != nil)
+    -- Only when somebody is gone: a new list makes what the screen shows of it anew.
+    if picked.any(|id| shown[id] == nil) {
+        picked = picked.filter(|id| shown[id] != nil)
+    }
+
     let mouse = UserInputService.GetMouseLocation()
     let top = ground_at(mouse, HEIGHT) ?? aim_at
     aim_at = ground_at(mouse) ?? aim_at
@@ -169,7 +173,9 @@ client fn look_ahead() {
         aim_at = top
     }
 
-    aim = if picked.len() == 0 or over_map { .Nothing } else { aim_now(mouse) }
+    -- It is at the corner until the mouse has moved, or a finger touched.
+    let is_nowhere = mouse == Vector2.zero
+    aim = if picked.len() == 0 or over_map or is_nowhere { .Nothing } else { aim_now(mouse) }
 }
 
 client fn aim_now(mouse: Vector2) -> Aim {

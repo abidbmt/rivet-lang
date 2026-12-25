@@ -1,0 +1,36 @@
+-- Whether the line of keys that a player sees stays, or is made anew all the time: then Roblox never shows it.
+var stays = false
+
+server remote fn tell_stays(_player: Player, does: bool) {
+    stays = does
+}
+
+client fn key_line() -> TextLabel? {
+    let screens = Players.LocalPlayer!.PlayerGui ?? return nil
+
+    for thing in screens.GetDescendants() {
+        if let label = thing as? TextLabel {
+            if label.Text == "run there" {
+                return label
+            }
+        }
+    }
+
+    nil
+}
+
+client remote fn ask_stays() {
+    let label = key_line()
+    await task.wait(0.3)
+    tell_stays(label != nil and label == key_line())
+}
+
+test("the keys for those who are picked stay on the screen") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    press(ana, .G)
+    await task.wait(0.3)
+    ask_stays(ana)
+    await task.wait(0.6)
+    expect(stays)
+}
