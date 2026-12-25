@@ -102,6 +102,8 @@ pub fn look_where(evening: Evening) {
                 }
 
                 who.at = seat
+            } else if who.carried_by != 0 {
+                who.at = arena.at.thing(who.carried_by)?.near?.body?.at ?? who.at
             } else {
                 who.at = man.near.body.at
             }
@@ -127,6 +129,11 @@ fn carry_on(evening: Evening) {
         if who.carries != 0 {
             let by = arena.at.thing(who.id) ?? continue
             let man = arena.at.thing(who.carries) ?? continue
+
+            -- A player's own machine would be put right in each step. It draws them on that back anyway.
+            if man.player != nil and (man.near.body.at - by.near.body.at).Magnitude < 25 * METRE {
+                continue
+            }
 
             if man.near.body.at != by.near.body.at or man.near.body.yaw != by.near.body.yaw {
                 man.near.body.at = by.near.body.at
