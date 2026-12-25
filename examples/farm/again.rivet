@@ -8,7 +8,6 @@ use rivet.window.{fit, room}
 use rivet.witness.{ScenePiece, SceneView, scene_of, witness_of}
 use aimed.{Aim, aim_at, last_aims}
 use arena.{arena, screen}
-use bodies.{cry_out, forget_steps, hear_step}
 use death.{darken}
 use rivet.person.{Person, Stance, stood}
 use rivet.others.{Ahead, Drawing, cut_to, draw_man, draw_only, hide_man}
@@ -23,6 +22,7 @@ use soldier.{Near, Noise, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
 use rivet.worn.{hide_left, model_of}
+use war_kit.noises.{cry_out, forget_steps, hear_step}
 use war_kit.{Field}
 use war_kit.uniforms.{Side}
 
@@ -1363,7 +1363,7 @@ client fn draw_scene(now: Showing, take: Take, dt: number) {
         }
 
         draw_there(picture, man)
-        hear_step(man.id, man.near.person(), false, picture.eye.from)
+        hear_step(field, numbers.man.walking, man.id, man.near.person(), false, picture.eye.from)
 
         if man.id == picture.other {
             found = stance_there(picture, man)
@@ -1388,7 +1388,7 @@ client fn draw_scene(now: Showing, take: Take, dt: number) {
     went_by(take, picture)
 
     if let near = picture.walks {
-        hear_step(picture.me, near, true, picture.eye.from)
+        hear_step(field, numbers.man.walking, picture.me, near, true, picture.eye.from)
     }
 
     draw_signs(now, take, picture.other, found, picture.view)

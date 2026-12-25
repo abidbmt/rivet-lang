@@ -2,8 +2,8 @@
 -- built, stars fall and break into motes, a mote walked over is gathered, one
 -- nearby flies to its player, dust poured into the well is banked, a star
 -- landing beside a player knocks a third of their dust loose, and motes go
--- out after 30 seconds. Stars and motes are entity structs: their parts are
--- the only Instances the sky makes. tests/roblox/run.py builds and runs it.
+-- out after 30 seconds. The parts of stars and motes are the only
+-- Instances the sky makes. tests/roblox/run.py builds and runs it.
 local real = game
 local store = real:GetService("DataStoreService"):GetDataStore("Gatherer")
 

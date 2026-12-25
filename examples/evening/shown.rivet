@@ -1,7 +1,5 @@
 use arena.{heard, screen}
-use country.{startle}
-use harm.{Hit, limbs_to_hit}
-use measure.{answered, struck}
+use harm.{limbs_to_hit}
 use noises.{hear_bodies}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
@@ -13,8 +11,7 @@ use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sky.{sky}
 use rivet.sound.{play, play_shot}
-use soldier.{Soldier}
-use sounds.{CASE, SELECT, SOUNDS, THEIRS, WHINE}
+use sounds.{SOUNDS, THEIRS}
 use told.{say}
 use under.{under}
 use valley.{Place, field}
@@ -22,6 +19,9 @@ use view.{arms_from, free, gun, held, shown}
 use war_kit.chipped.{Site, blow_up, chip_off, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{Soil}
+use war_kit.country.{startle}
+use war_kit.measure.{answered}
+use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
 
 -- What a muzzle close over the ground blows up there.
@@ -104,14 +104,6 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
     }
 }
 
-client fn strike_man(round: Round, man: Soldier, at: Vector3) {
-    hand?.wounds(at, at - round.came)
-
-    if round.of == screen.own()?.id {
-        struck.push(Hit(of: round.of, number: round.number, who: man.id))
-    }
-}
-
 -- Splinters on both sides, and most of them where it comes out.
 client fn go_through(board: Struck[Stuff], way: Vector3) {
     if board.side != Vector3.zero {
@@ -137,7 +129,7 @@ pub client fn draw_shots(dt: number) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
-                        Body(man, _, at) => strike_man(round, man, at)
+                        Body(_, _, at) => hand?.wounds(at, at - round.came)
                     }
                 })
 

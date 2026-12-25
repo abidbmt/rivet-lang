@@ -15,14 +15,6 @@ license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["sounds.rivet"]
-name = "The farm's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024"
-maker = "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"
-source = "https://sonniss.com/gameaudiogdc"
-license = "Sonniss GameAudioGDC, free in games"
-taken = "2026-12-24"
-
-[[credit]]
 files = ["others.rivet"]
 name = "Open Motion Project: eleven steps measured from it, and the middle of many more, changed"
 maker = "ACCAD, The Ohio State University"

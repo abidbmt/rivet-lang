@@ -14,7 +14,7 @@ pub let VIEW_DELAY = 0.1           -- how far behind the server a client draws o
 let TRACER_REACH = 600.0           -- who is sent a shot: everyone this near where it left
 let FROM_SLACK = 8.0               -- how far from their head a shot may leave
 
-entity struct Round {
+struct Round {
     at: Vector3
     speed: Vector3
     by: Player
@@ -23,6 +23,8 @@ entity struct Round {
     seen: Moment
     age: number = 0
 }
+
+let in_flight: [Round] = []
 
 -- What a client is sent of a shot it didn't fire: where it left, how fast, and when.
 pub struct Tracer {
@@ -35,9 +37,9 @@ pub struct Tracer {
 let rays = map_rays()
 var behind = 0.0
 
--- One step of one round: the map stops it, and the first body it meets on the way, as its shooter
--- saw that body, takes the round.
-fn step_round(round: Round) {
+-- One step of one round, and whether it flies on: the map stops it, and the first body it meets on
+-- the way, as its shooter saw that body, takes the round.
+fn step_round(round: Round) -> bool {
     let (next, falling) = fly_round(round.at, round.speed, STEP)
     let line = next - round.at
     let wall = workspace.Raycast(round.at, line, rays)
@@ -67,30 +69,24 @@ fn step_round(round: Round) {
     }
 
     if let victim = struck {
-        let gun = round.gun
-        let by = round.by
-        let at = round.at
-
-        Round.remove(round)
-
         if alive(victim) {
-            hurt(victim, wound(gun, zone), by)
-            credit(by, .Hit)
-            hit_mark(by, zone)
-            hurt_you(victim, at)
+            hurt(victim, wound(round.gun, zone), round.by)
+            credit(round.by, .Hit)
+            hit_mark(round.by, zone)
+            hurt_you(victim, round.at)
         }
 
-        return
+        return false
     }
 
     if wall != nil or round.age + STEP > ROUND_LIFE {
-        Round.remove(round)
-        return
+        return false
     }
 
     round.at = next
     round.speed = falling
     round.age += STEP
+    true
 }
 
 -- Every round, in steps of 1/60 s however long the frame was, then each client's tracers.
@@ -100,9 +96,7 @@ pub fn step_rounds(dt: number) {
     while behind >= STEP {
         behind -= STEP
 
-        for round in Round {
-            step_round(round)
-        }
+        in_flight.retain(step_round)
     }
 
     for player in Players.playing() {
@@ -153,7 +147,7 @@ pub server remote fn fire(player: Player, from: Vector3, way: Vector3, fired: Mo
     let seen = math.max(fired - VIEW_DELAY - now, -REWIND)
     let speed = way.Unit * spec.speed
 
-    let round = Round.add(
+    let round = Round(
         at: from,
         speed: speed,
         by: player,
@@ -172,10 +166,15 @@ pub server remote fn fire(player: Player, from: Vector3, way: Vector3, fired: Mo
 
     var missed = math.min(now - fired, REWIND)
 
-    while missed >= STEP and Round.has(round) {
-        step_round(round)
+    while missed >= STEP {
+        if not step_round(round) {
+            return
+        }
+
         missed -= STEP
     }
+
+    in_flight.push(round)
 }
 
 @limit(per_second: 2)
@@ -193,13 +192,15 @@ pub server remote fn reload(player: Player) {
 
 -- Each client's own tracers: its shots at once, others' as they are sent, each flown in the same
 -- steps as the server's round, from the moment it left.
-client entity struct Streak {
+struct Streak {
     part: Part
     at: Vector3
     speed: Vector3
     fired: Moment
     flown: number = 0
 }
+
+client let streaks: [Streak] = []
 
 client fn draw_tracer(from: Vector3, speed: Vector3, fired: Moment, side: Side) {
     let part = Part(
@@ -216,7 +217,7 @@ client fn draw_tracer(from: Vector3, speed: Vector3, fired: Moment, side: Side) 
         Parent: workspace,
     )
 
-    Streak.add(part: part, at: from, speed: speed, fired: fired)
+    streaks.push(Streak(part: part, at: from, speed: speed, fired: fired))
 }
 
 client remote fn tracers(list: [Tracer]) {
@@ -229,16 +230,15 @@ pub client fn fly_streaks() {
     let now = Moment.now()
     let rays = client_rays() ?? return
 
-    for streak in Streak {
+    streaks.retain(|streak| {
         let due = now - streak.fired
-        var gone = false
 
         while streak.flown + STEP <= due {
             let (next, falling) = fly_round(streak.at, streak.speed, STEP)
 
             if workspace.Raycast(streak.at, next - streak.at, rays) != nil or streak.flown > ROUND_LIFE {
-                gone = true
-                break
+                streak.part.Destroy()
+                return false
             }
 
             streak.at = next
@@ -246,13 +246,9 @@ pub client fn fly_streaks() {
             streak.flown += STEP
         }
 
-        if gone {
-            streak.part.Destroy()
-            Streak.remove(streak)
-        } else {
-            streak.part.CFrame = CFrame.lookAt(streak.at, streak.at + streak.speed)
-        }
-    }
+        streak.part.CFrame = CFrame.lookAt(streak.at, streak.at + streak.speed)
+        true
+    })
 }
 
 -- What the shooter's screen shows of a hit, and the hit one's of where it came from.

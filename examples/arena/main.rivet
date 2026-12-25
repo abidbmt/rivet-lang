@@ -325,13 +325,15 @@ fn still_stands(dummy: Dummy) -> bool {
 }
 
 -- The abilities, on the server: the client asks, the server checks and acts.
-entity struct Fireball {
+struct Fireball {
     part: Part
     position: Vector3
     velocity: Vector3
     owner: Player
     ends: number
 }
+
+let fireballs: [Fireball] = []
 
 fn swing(player: Player, body: Body) {
     let front = body.root.CFrame.LookVector
@@ -376,13 +378,13 @@ fn throw(player: Player, body: Body, at: Vector3) {
 
     blow.all(.Threw, start)
 
-    Fireball.add(
+    fireballs.push(Fireball(
         part: part,
         position: start,
         velocity: aim.Unit * FIREBALL_SPEED,
         owner: player,
         ends: os.clock() + FIREBALL_LIFE,
-    )
+    ))
 }
 
 fn heal(body: Body) {
@@ -411,7 +413,7 @@ fn cast(player: Player, ability: Ability, at: Vector3) {
 fn step_fireballs(now: number, dt: number) {
     let targets = bodies()
 
-    for ball in Fireball {
+    fireballs.retain(|ball| {
         ball.position += ball.velocity * dt
         ball.part.CFrame = CFrame(ball.position)
 
@@ -430,9 +432,11 @@ fn step_fireballs(now: number, dt: number) {
 
         if now >= ball.ends {
             ball.part.Destroy()
-            Fireball.remove(ball)
+            return false
         }
-    }
+
+        true
+    })
 }
 
 on RunService.Heartbeat |dt| {

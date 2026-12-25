@@ -13,17 +13,17 @@ use field.{HALF, field}
 use bots.{Bot, bots}
 use rivet.person.{Stance}
 use told.{line}
-use look_over.{wall_here}
 use harm.{Hit, hits, launch}
-use measure.{pressed, struck}
 use numbers.{METRE, numbers}
 use rivet.figure.{Drawn, draw_body}
 use rivet.shapes.{shapes}
 use rivet.worn.{left_at, model_of}
-use shown.{dust, hand}
+use shown.{dust, hand, struck}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, facing, fallen, go, start}
 use view.{looking, gun, held, played, shown}
+use war_kit.look_over.{wall_here}
+use war_kit.measure.{pressed}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
 -- a player would see it.

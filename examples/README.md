@@ -9,7 +9,7 @@ Ten small games to learn from. Each has a job that the others don't show, and ea
 | [Match lobby](lobby/README.md) | One match after another, for everyone in the server. |
 | [Clocktower](clocktower/README.md) | A climb where everything that moves follows one clock that every screen shares. |
 | [Gallery](gallery/README.md) | Guards that see and hear, as states that say what may follow them. |
-| [Starfall](starfall/README.md) | Many things falling and bouncing at once, as entity structs. |
+| [Starfall](starfall/README.md) | Many things falling and bouncing at once. |
 | [Bazaar](bazaar/README.md) | Keeping and swapping: a saved struct, and a trade between two players. |
 | [Gavel](gavel/README.md) | One auction that every screen sees: synced vars and a checked remote. |
 | [Timber](timber/README.md) | Animations, sounds and carrying, with asset structs. |

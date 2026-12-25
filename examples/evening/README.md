@@ -165,4 +165,4 @@ A soldier who walks, holds a rifle and fires is the library's, the same as the f
 
 ## Whose work is in it
 
-The carbine and the hands are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The makers of the farm's and the valley's pictures stand in the credits of [their](../../kits/war/credits.toml) [kits](../../kits/valley/credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.
+The carbine and the hands are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the recordings of [the war's kit](../../kits/war), the shots set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The makers of the farm's and the valley's pictures stand in the credits of [their](../../kits/war/credits.toml) [kits](../../kits/valley/credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.

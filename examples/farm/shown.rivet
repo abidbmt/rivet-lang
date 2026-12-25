@@ -1,9 +1,7 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
-use country.{startle}
 use field.{field}
 use harm.{Hit}
-use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.boxes.{Struck}
@@ -15,12 +13,15 @@ use rivet.rifle.{at_scope}
 use rivet.sound.{play, play_shot}
 use rivet.shapes.{limbs_met}
 use soldier.{Noise, Soldier}
-use sounds.{CASE, SELECT, SOUNDS, WHINE}
+use sounds.{SOUNDS}
 use told.{say}
 use view.{away, free, gun, held, shoulders, shown}
 use war_kit.chipped.{Made, Site, blast_at, blow_up, chip_off, made_of, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{soil_at}
+use war_kit.country.{startle}
+use war_kit.measure.{answered}
+use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
 
 let site = Site(field: field, soil: |at| soil_at(at.X / METRE, at.Z / METRE, 1))
@@ -143,6 +144,9 @@ pub client fn dust_again(from: number, till: number) {
         }
     }
 }
+
+-- The player's own bullets that struck somebody on this screen.
+pub client var struck: [Hit] = []
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
     hand?.wounds(at, at - round.came)

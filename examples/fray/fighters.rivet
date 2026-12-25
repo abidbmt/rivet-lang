@@ -34,7 +34,7 @@ pub enum Goal {
 
 -- Everyone fighting: players and bots alike, by the same rules. A player's fighter follows their
 -- character; a bot's is all there is of it on the server.
-pub entity struct Fighter {
+pub struct Fighter {
     side: Side
     weapon: Weapon
     player: Player? = nil
@@ -62,7 +62,12 @@ pub entity struct Fighter {
     skill: number = 0.5
     walking: Vector3 = Vector3(0, 0, 0)
     last_by: Fighter? = nil
+
+    -- Fallen or left: somebody may still know them.
+    gone: bool = false
 }
+
+pub let on_field: [Fighter] = []
 
 -- The move a stance swings.
 pub fn move_of(set: Moveset, move: int, heavy: bool) -> Move {
@@ -170,7 +175,7 @@ pub fn remember(now: Moment) {
         stamps[stamp_at] = now
     }
 
-    for f in Fighter {
+    for f in on_field {
         if f.past.len() < LOOK_BACK {
             f.past.push(f.at)
         } else {
@@ -225,7 +230,7 @@ pub fn sort_into_cells() {
         list.clear()
     }
 
-    for f in Fighter {
+    for f in on_field {
         if f.stance is .Down {
             continue
         }

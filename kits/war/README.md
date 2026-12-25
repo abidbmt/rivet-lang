@@ -17,11 +17,16 @@ let grey = dressed(.South)
 | [between.rivet](between.rivet) | What stands between a rifle and somebody, for whoever is played by a program: walls, leaves, boards he ran behind |
 | [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
 | [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead of a box: which shape stands on which, and what grows between them |
+| [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |
 | [soil.rivet](soil.rivet) | Where the farm's ground is grass, mud or track |
 | [shapes.rivet](shapes.rivet) | The shapes themselves, and a copy of one where it stands |
 | [uniforms.rivet](uniforms.rivet) | The two sides, and what their soldiers wear |
 | [clips.rivet](clips.rivet) | What the hands do with the rifle |
 | [takes.rivet](takes.rivet) | Where each sound lies in the one uploaded file |
+| [sounds.rivet](sounds.rivet) | Every sound both games play, how loud it is and what gives way to it |
+| [noises.rivet](noises.rivet) | What one hears of soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
+| [country.rivet](country.rivet) | A place when nobody shoots: wind, leaves, birds that stop at the first shot |
+| [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [art/](art) | The soldier, the uniforms and the farm's shapes and pictures |
 | [credits.toml](credits.toml) | Whose work is in it |
 

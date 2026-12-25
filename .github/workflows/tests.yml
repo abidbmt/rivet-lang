@@ -268,6 +268,10 @@ jobs:
       - name: Nothing in our pages is gone
         run: python3 tools/stale.py
 
+      # Also for a pull request of a game alone.
+      - name: No two games hold the same twenty lines
+        run: python3 tools/twice.py
+
       - name: Whether the change can touch this
         env:
           PR: ${{ github.event.pull_request.number }}

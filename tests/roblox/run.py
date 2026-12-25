@@ -10,7 +10,7 @@
     python3 tests/roblox/run.py lanterns  # game 9 played by two test players, with a screen
     python3 tests/roblox/run.py harbor    # game 10 played by two test players, with a screen
     python3 tests/roblox/run.py quarry    # game 11 played by two test players, with billboards
-    python3 tests/roblox/run.py starfall  # game 12 played by two test players: stars and motes as entities
+    python3 tests/roblox/run.py starfall  # game 12 played by two test players: stars and motes
     python3 tests/roblox/run.py hedge     # game 13 played by a test player, chased by the gardener
     python3 tests/roblox/run.py regatta   # game 15: a boat drawn on the screen, sent, checked and built
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines

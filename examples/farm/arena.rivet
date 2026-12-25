@@ -1,13 +1,13 @@
 use field.{field}
 use harm.{fly_on, launch}
 use known.{knows_of}
-use look_over.{stand_off}
 use numbers.{numbers}
 use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
 use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits, fallen, start}
+use war_kit.look_over.{stand_off}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -71,7 +71,7 @@ fn legs(man: Soldier) -> bool {
         }
 
         if body.climb == nil {
-            stand_off(field, body)
+            stand_off(field, body, numbers.man.walking, numbers.looking.off_walls)
         }
     } else {
         body.look(hands)
