@@ -296,7 +296,6 @@ fn seen_over(evening: Evening, her: Trooper, him: Trooper, crouch: number) -> in
 
 test("who crouches behind a wall isn't seen over it, and who is shot at in the open lies down") {
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(1)
     let _ = add_band(evening, .Farm, at_farm(Vector3(0, 0, 10)), 1)
