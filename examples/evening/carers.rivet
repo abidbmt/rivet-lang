@@ -1,15 +1,16 @@
 use care.{AID, free_hands, get_off, help, lift, load, lower, sit}
 use numbers.{METRE, numbers}
-use people.{Evening, Trooper}
+use people.{Evening, Squad, Trooper}
 use truck.{WHEEL}
-use valley.{Place, place_at}
+use valley.{Place, field, place_at}
 
 -- What programs do for somebody who is hit: the medic runs to them, and where no medic can come, a mate carries them to
 -- one. And when the truck drives, and who waits for it.
 
 let CALLS = 250 * METRE         -- how far a medic goes
 let CARRIES = 120 * METRE       -- how far a mate comes to lift somebody
-let UNDER_FIRE = 30 * METRE     -- and how far either goes while somebody shoots at them
+let UNDER_FIRE = 30 * METRE     -- and how far while he has an enemy himself
+let MEDIC_DARES = 90 * METRE    -- a medic then
 let RIDES = 200 * METRE         -- who is farther than this from their leader waits for the truck
 
 pub fn carers_think(evening: Evening) {
@@ -42,6 +43,13 @@ fn call(evening: Evening, man: Trooper) {
         return
     }
 
+    -- First the fight is won: nobody runs to one who lies in their sights, unless it is a player.
+    let fight = evening.squad_of(man)
+
+    if man.player == nil and fight != nil and in_sight(evening, fight, man) {
+        return
+    }
+
     let camp = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
 
     let medic = nearest(evening, man, CALLS, |other| {
@@ -50,11 +58,21 @@ fn call(evening: Evening, man: Trooper) {
 
     if let medic = medic {
         medic.goes_to = man.id
-    } else if man.down() {
+    } else if man.down() and (fight == nil or fight.scheme is .March or fight.scheme is .Hold) {
         if let mate = nearest(evening, man, CARRIES, |other| other.fit() and not other.leads() and other.squad != 0) {
             mate.goes_to = man.id
         }
     }
+}
+
+fn in_sight(evening: Evening, squad: Squad, man: Trooper) -> bool {
+    for (_, foe) in squad.known {
+        if evening.clock - foe.fired < 5 and field.sees(foe.at + Vector3(0, 1.6 * METRE, 0), man.at + Vector3(0, 0.8 * METRE, 0)) {
+            return true
+        }
+    }
+
+    false
 }
 
 fn nearest(evening: Evening, man: Trooper, within: number, fits: fn(Trooper) -> bool) -> Trooper? {
@@ -68,7 +86,7 @@ fn nearest(evening: Evening, man: Trooper, within: number, fits: fn(Trooper) -> 
 
         let far = (other.at - man.at).Magnitude
 
-        if far > UNDER_FIRE and other.fights(evening.clock) {
+        if far > (if other.role.heals() { MEDIC_DARES } else { UNDER_FIRE }) and other.fights(evening.clock) {
             continue
         }
 
