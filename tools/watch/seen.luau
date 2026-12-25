@@ -283,88 +283,6 @@ return function(S, sides)
 		before, labels = labels, {}
 	end
 
-	-- Every text and every solid box of the screen and its signs, the lowest first, each in the order it is drawn.
-	local on_top = {}
-	local function lay_down(laid, off: { number }, gui: number)
-		local function walk(node)
-			for _, k in node.kids do
-				if k.shown and k.see > 0.1 then
-					local x = k.object
-					local cut = { k.cut[1] + off[1], k.cut[2] + off[2], k.cut[3] + off[1], k.cut[4] + off[2] }
-					if x.BackgroundTransparency < 0.4 and k.see > 0.6 then
-						table.insert(on_top, { cut, gui, nil, x.Name })
-					end
-					if k.said ~= nil and x.TextTransparency < 0.7 and k.see > 0.4 then
-						local text = ""
-						for _, line in k.said.lines do
-							for _, piece in line.pieces do
-								text ..= piece.text
-							end
-							text ..= " "
-						end
-						text = string.match(string.gsub(text, "%s+", " "), "^ *(.-) *$")
-						local a, b = k.said.x + off[1], k.said.y + off[2]
-						-- A line is higher than its letters.
-						local low = k.said.high * 0.15
-						if text ~= "" then
-							table.insert(on_top, { { math.max(a, cut[1]), math.max(b + low, cut[2]), math.min(a + k.said.wide, cut[3]), math.min(b + k.said.high - low, cut[4]) }, gui, text, x.Name })
-						end
-					end
-					walk(k)
-				end
-			end
-		end
-		if laid.top.shown then
-			walk(laid.top)
-		end
-	end
-
-	local function meet(a: { number }, b: { number }): number
-		return math.max(0, math.min(a[3], b[3]) - math.max(a[1], b[1])) * math.max(0, math.min(a[4], b[4]) - math.max(a[2], b[2]))
-	end
-
-	-- Words that lie on others, and words cut by the edge of a box of another screen or sign: a line for each moment.
-	local last_over = ""
-	local function over()
-		local out = {}
-		for i, low in on_top do
-			local size = meet(low[1], low[1])
-			if low[3] == nil or size < 20 then
-				continue
-			end
-			local hidden = false
-			for k = i + 1, #on_top do
-				hidden = hidden or on_top[k][3] == nil and meet(low[1], on_top[k][1]) > size * 0.9
-			end
-			if hidden then
-				continue
-			end
-			for k = i + 1, #on_top do
-				local top = on_top[k]
-				local both = meet(low[1], top[1])
-				if top[3] ~= nil then
-					local least = math.min(size, meet(top[1], top[1]))
-					if least > 20 and both > least * 0.2 and top[3] ~= low[3] then
-						local between = false
-						for n = i + 1, k - 1 do
-							between = between or on_top[n][3] == nil and meet(low[1], on_top[n][1]) > size * 0.4
-						end
-						if not between then
-							table.insert(out, `{low[3]} ~~ {top[3]}`)
-						end
-					end
-				elseif top[2] ~= low[2] and both > size * 0.2 then
-					table.insert(out, `{low[3]} ~~ ={top[4]}`)
-				end
-			end
-		end
-		local all = table.concat(out, " || ")
-		if all ~= last_over then
-			last_over = all
-			say("O", all)
-		end
-	end
-
 	local function words(laid, list, off: { number })
 		local function walk(node)
 			for _, k in node.kids do
@@ -403,7 +321,6 @@ return function(S, sides)
 		return (string.gsub(text, "[\n\t]", " "))
 	end
 
-	local side_tops = {}
 	local function screen(side)
 		local size = rec[side.camera].props.ViewportSize
 		local device = { name = "computer", w = size.X, h = size.Y, insets = { 0, 0, 0, 0 }, display = "Medium", input = "KeyboardAndMouse", least = 18 }
@@ -425,7 +342,6 @@ return function(S, sides)
 		table.sort(tops, function(a, b)
 			return a.at < b.at
 		end)
-		side_tops = tops
 		local picture = ""
 		if #tops > 0 then
 			local rest = {}
@@ -443,9 +359,7 @@ return function(S, sides)
 		return said
 	end
 
-	local near_first = {}
 	local function signs(side, said)
-		table.clear(near_first)
 		local camera = rec[side.camera].props
 		local at, size = camera.CFrame, camera.ViewportSize
 		local high = math.tan(math.rad(camera.FieldOfView) / 2)
@@ -481,7 +395,6 @@ return function(S, sides)
 			if laid ~= nil then
 				local left, top = x - w / 2, y - h / 2
 				try("its words", words, laid, said, { left, top })
-				table.insert(near_first, { depth, laid, { left, top } })
 				local picture = try("its picture", function()
 					return svg(shown.draw(laid, device, {}, {}))
 				end)
@@ -604,19 +517,6 @@ return function(S, sides)
 		local said = screen(side)
 		try("the signs", signs, side, said)
 		look_for_new()
-		try("what lies on words", function()
-			table.clear(on_top)
-			table.sort(near_first, function(a, b)
-				return a[1] > b[1]
-			end)
-			for k, one in near_first do
-				lay_down(one[2], one[3], -k)
-			end
-			for k, one in side_tops do
-				lay_down(one.laid, { 0, 0 }, k)
-			end
-			over()
-		end)
 		try("the sounds", sounds, side)
 		local all = table.concat(said, " ~~ ")
 		if all ~= last_words then
@@ -637,9 +537,9 @@ return function(S, sides)
 				return false
 			end)
 		end
-		-- What `faults.py` needs of every frame: where the eye is, and how long the server's step and the player's side took.
-		local p = rec[side.camera].props.CFrame.Position
-		say("P", string.format("%.3f %.3f %.3f %.1f %.1f", p.X, p.Y, p.Z, S.took[1] * 1000, S.took[2] * 1000))
+		-- For `faults.py`, which finds a jump of the picture: the eye in every frame.
+		local at = rec[side.camera].props.CFrame.Position
+		say("P", string.format("%.3f %.3f %.3f", at.X, at.Y, at.Z))
 		if (I.frame() - begun) % EVERY ~= 0 then
 			return
 		end

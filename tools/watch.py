@@ -10,7 +10,11 @@ film, farm.jpg one picture every five seconds, and farm.txt what the screen said
 
 `--play first` is `tools/watch/<game>-first.rivet`: a file of the game's own that plays it as somebody new does, and
 reads only what the screen says. It begins by itself, in a `client` block, and may `use` any name of the game's files,
-`pub` or not. Without `--play` the player stands where the game puts them.
+`pub` or not. Without `--play` the player stands where the game puts them. `--play walls` is for a game with its camera
+behind the player: the player walks backwards into whatever is there and looks round, again and again.
+
+It names what games got wrong three times and more (`watch/faults.py`): a camera that jumps, stone between it and the
+player, something right before the lens. `--no-film` says only that, in half the time.
 
 It draws the game's parts, the shapes of its own `.glb` files, beams, signs and every screen, under one sun with
 shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
@@ -21,6 +25,8 @@ import argparse, glob, json, os, re, shutil, subprocess, sys, time
 from copied import copy_game
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
+
+import faults
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
@@ -76,14 +82,8 @@ def luau(args):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
     shutil.copy(os.path.join(HERE, os.environ.get("WATCH_BY", "seen.luau")), "seen.luau")
     put("players.luau", "local sides_api = {}\n", "local sides_api = { all = sides }\n")
-    put("server.luau", "\t\trun_due(server)\n\t\tS.tween(server)\n",
-        "\t\tlocal began = S.real_clock()\n\t\trun_due(server)\n\t\tS.tween(server)\n")
-    # The game's own `os.clock` counts frames.
-    put("server.luau", "local os = table.clone(os)\n", "S.real_clock = os.clock\nlocal os = table.clone(os)\n")
     put("server.luau", "\t\t\tS.sides.frame()\n",
-        '\t\t\tlocal stepped_at = S.real_clock()\n\t\t\tS.sides.frame()\n'
-        '\t\t\tS.took = { stepped_at - began, S.real_clock() - stepped_at }\n'
-        '\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
+        '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
     if os.environ.get("WATCH_WALLS"):
         shutil.copy(os.path.join(HERE, "walls.luau"), ".")
@@ -224,11 +224,10 @@ def with_sound(record, film, folders):
     return heard
 
 
-def tell(name, record, out, said, seconds, heard):
+def tell(record, out, said, seconds, heard, wrong):
     light = json.load(open(record + ".light"))
     times = [f["t"] for f in light]
     lines = [FIRST_LINE, ""]
-    wrong = []
     for a, b in spans(times, [f["light"] < 0.02 for f in light], 3):
         wrong.append(f"The screen is black from {a:.1f} to {b:.1f} s.")
     for a, b in spans(times, [f["moved"] < 0.0004 for f in light], 5):
@@ -290,9 +289,9 @@ def main():
         luau(sys.argv[2:])
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game")
-    ask.add_argument("--play", help="`first`, or a file")
+    ask.add_argument("--play", help="`first`, `walls`, or a file")
     ask.add_argument("--seconds", type=int, default=180)
-    ask.add_argument("--no-film", action="store_true")
+    ask.add_argument("--no-film", action="store_true", help="only what went wrong, in words")
     ask.add_argument("--out", help="the folder the film goes to: the game's build/ by default")
     ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
@@ -321,7 +320,8 @@ def main():
             line for line in said.splitlines() if "warning" not in line and not re.match(r" *(\d* *\||help:)", line))[-3000:])
     print(f"played in {time.time() - began:.0f} s")
     if ask.no_film:
-        print(said[said.rfind("FAIL  watched"):] if "FAIL  watched" in said else "")
+        found = faults.find(record, models(folder)) + ([said[said.rfind("FAIL  watched"):]] if "FAIL  watched" in said else [])
+        print("\n".join(found or ["Nothing went wrong that it knows."]))
         return
     began = time.time()
     with open(folder + ".json", "w") as f:
@@ -331,7 +331,7 @@ def main():
     film = os.path.join(out, name)
     sheet(film, ask.seconds)
     heard = with_sound(record, film, ask.sounds)
-    for one in tell(name, record, film, said, ask.seconds, heard):
+    for one in tell(record, film, said, ask.seconds, heard, faults.find(record, models(folder))):
         print("  " + one)
     print(f"{film}.mp4, .jpg and .txt")
 

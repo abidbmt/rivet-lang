@@ -1,0 +1,57 @@
+-- `0 / 0` in a property: Roblox takes it without a word, and the test server stops there.
+
+client remote fn gauge(shots: number, hits: number) {
+    let bar = Part()
+    bar.Size = Vector3(hits / shots, 1, 1)
+}
+
+client remote fn look(from: Vector3, to: Vector3) {
+    let part = Part()
+    part.CFrame = CFrame.fromMatrix(from, (to - from).Unit, Vector3.yAxis)
+}
+
+client remote fn dim(steps: number) {
+    let light = PointLight()
+    light.Brightness = steps / steps
+}
+
+client remote fn fill(share: number) {
+    let bar = Frame()
+    bar.Size = UDim2.fromScale(share / share, 1)
+}
+
+test("numbers that are some") {
+    let ana = await join("Ana")
+    gauge(ana, 2, 1)
+    look(ana, Vector3.zero, Vector3.xAxis)
+    dim(ana, 1)
+    fill(ana, 1)
+
+    -- More than any number is a number.
+    gauge(ana, 0, 1)
+    await task.wait(0.1)
+}
+
+test("a size of no shots") {
+    let ana = await join("Ana")
+    gauge(ana, 0, 0)
+    await task.wait(0.1)
+}
+
+test("the way between two places that are one") {
+    let ana = await join("Ana")
+    look(ana, Vector3.one, Vector3.one)
+    await task.wait(0.1)
+}
+
+test("a light in no steps") {
+    let ana = await join("Ana")
+    dim(ana, 0)
+    await task.wait(0.1)
+}
+
+test("a bar of nothing") {
+    let ana = await join("Ana")
+    fill(ana, 0)
+    await task.wait(0.1)
+}

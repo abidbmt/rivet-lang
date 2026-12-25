@@ -1,10 +1,13 @@
 //! What `rivet place` says of a place with four traps in it (`tests/traps`)
-//! before anybody plays it: three of them.
+//! before anybody plays it: three of them. And what it says of a card of
+//! leaves, whose two sides flicker or are lit alike.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use rivet::assets::glb::Glb;
 use rivet::json::Json;
+use rivet::traps::in_glb;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -90,4 +93,54 @@ fn three_of_four_traps_are_told_before_anybody_sees_them() {
     assert!(!less.contains("inside out"), "{less}");
     assert!(less.contains("`Ground`"), "{less}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A card with a picture of leaves: its front, and `apart` behind it its back,
+/// cut the other way across. Each is lit from where it says.
+fn card(apart: f32, front: [f32; 3], back: [f32; 3]) -> Glb {
+    let mut bin = Vec::new();
+    for x in [0.0, -apart] {
+        for (y, z) in [(0.0f32, 0.0f32), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)] {
+            bin.extend([x, y, z].map(f32::to_le_bytes).concat());
+        }
+    }
+    for lit in [front, back] {
+        bin.extend([lit; 4].concat().iter().flat_map(|v| v.to_le_bytes()));
+    }
+    bin.extend([0u8, 1, 2, 0, 2, 3, 7, 6, 5, 7, 5, 4]);
+    let json = r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"Oak","mesh":0}],
+        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2,"material":0}]}],
+        "materials":[{"alphaMode":"MASK","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],
+        "textures":[{"source":0}],"images":[{}],"buffers":[{"byteLength":204}],
+        "bufferViews":[{"buffer":0,"byteLength":96},{"buffer":0,"byteOffset":96,"byteLength":96},{"buffer":0,"byteOffset":192,"byteLength":12}],
+        "accessors":[{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":8,"type":"VEC3"},{"bufferView":2,"componentType":5121,"count":12,"type":"SCALAR"}]}"#;
+    let mut json = json.as_bytes().to_vec();
+    json.resize(json.len().next_multiple_of(4), b' ');
+    let long = |n: usize| (n as u32).to_le_bytes();
+    let mut glb = [&b"glTF"[..], &long(2), &long(28 + json.len() + bin.len())].concat();
+    glb.extend([&long(json.len())[..], b"JSON", &json].concat());
+    glb.extend([&long(bin.len())[..], b"BIN\0", &bin].concat());
+    Glb::read(&glb).unwrap()
+}
+
+#[test]
+fn leaves_that_flicker_or_are_lit_from_behind() {
+    let said = |glb: Glb| in_glb("oak.glb", &glb).concat();
+    let (east, west) = ([1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]);
+    assert_eq!(said(card(0.02, east, west)), "");
+    let flickers = said(card(0.0, east, west));
+    assert!(
+        flickers.contains("`Oak` has two faces in one place"),
+        "{flickers}"
+    );
+    assert!(!flickers.contains("lit from behind"), "{flickers}");
+    let white = said(card(0.02, east, east));
+    assert!(
+        white.contains("`Oak` has faces that are lit from behind"),
+        "{white}"
+    );
+    assert!(!white.contains("one place"), "{white}");
+    // Both sides lit alike and in one place: nobody sees which is drawn.
+    let alike = said(card(0.0, east, east));
+    assert!(!alike.contains("one place"), "{alike}");
 }
