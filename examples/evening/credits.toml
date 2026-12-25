@@ -30,6 +30,7 @@ source = "https://huggingface.co/hexgrad/Kokoro-82M"
 license = "Apache 2.0"
 taken = "2026-12-25"
 
+[[credit]]
 files = ["art/truck.glb"]
 name = "The Marten truck, the road's"
 maker = "Rivet"
