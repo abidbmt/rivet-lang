@@ -2,11 +2,12 @@ use arena.{arena, heard, screen}
 use harm.{launch}
 use numbers.{METRE, numbers}
 use rivet.bullet.{shot}
-use soldier.{fallen}
+use rivet.walk.{toward}
+use soldier.{Soldier, fallen}
 use told.{line, say}
 
 -- What a wound does to a player's own sight: a dark blow at first, and pale colours with dark edges for the rest of
--- that life, since nothing here heals.
+-- that life, since nothing here heals. And what bullets do that miss: the picture closes in while they come near.
 
 -- From 0, unhurt, to 1, where the next hit of any kind kills.
 client var wound = 0.0
@@ -18,6 +19,12 @@ let BLOW = 0.7          -- seconds
 
 -- How much of it is on the screen. What is watched again was seen by other eyes.
 client var shows = 0.0
+
+-- How hard bullets that pass press on them, 0 to 1: it is there at once and leaves slowly.
+client var pressed = 0.0
+
+let PRESSED_IN = 0.08       -- seconds
+let LETS_GO_IN = 0.6
 
 -- Where the last shot came from, how much of that is still felt, and that way as the player looks now: to the right
 -- and ahead.
@@ -31,6 +38,7 @@ pub client fn unhurt() {
     wound = 0
     blow = 0
     felt = 0
+    pressed = 0
 }
 
 -- Each frame, with whether they watch a death again.
@@ -42,6 +50,9 @@ pub client fn ache(dt: number, away: bool) {
     if felt > 0 {
         way = way_to(came)
     }
+
+    let shaken = if away { 0 } else { screen.own()?.near.arms.shaken ?? 0 }
+    pressed = toward(pressed, shaken, dt / if shaken > pressed { PRESSED_IN } else { LETS_GO_IN })
 }
 
 -- The way to a place as the player looks now: to the right and ahead.
@@ -73,8 +84,8 @@ client fn edge(size: UDim2, at: UDim2, turned: number, to: Vector2) -> Frame {
         Position: at,
         BorderSizePixel: 0,
         BackgroundColor3: Color3.fromRGB(14, 4, 3).Lerp(Color3.fromRGB(120, 10, 6), hit),
-        BackgroundTransparency: 1 - math.max(0.85 * shows, 0.9 * hit),
-        Visible: shows > 0,
+        BackgroundTransparency: 1 - math.max(0.85 * shows, 0.9 * hit, 0.6 * pressed),
+        Visible: shows > 0 or pressed > 0,
     ) {
         UIGradient(
             Rotation: turned,
@@ -93,7 +104,7 @@ client fn edges() -> ScreenGui {
 }
 
 client fn pale() -> ColorCorrectionEffect {
-    ColorCorrectionEffect(Name: "Wound", Saturation: -0.55 * shows, Brightness: -0.05 * shows)
+    ColorCorrectionEffect(Name: "Wound", Saturation: -math.max(0.55 * shows, 0.35 * pressed), Brightness: -0.05 * shows)
 }
 
 client {
@@ -127,10 +138,11 @@ struct Sight {
     shows: number
     way: Vector2
     line: string
+    pressed: number
 }
 
 client remote fn sight() -> Sight {
-    Sight(shows: shows, way: way, line: line)
+    Sight(shows: shows, way: way, line: line, pressed: pressed)
 }
 
 test("who is hit sees it for the rest of that life, and reads where") {
@@ -170,4 +182,44 @@ test("who is hit sees it for the rest of that life, and reads where") {
 
     await task.wait(0.5)
     expect((await sight(ana)).shows == 0)
+}
+
+-- So many bullets, one after the other, so many metres above the head. How shaken they are then, and how much of it
+-- their screen shows.
+test fn pressed_by(player: Player, enemy: Soldier, rounds: int, above: number) -> (number, number) {
+    let man = arena.of(player)[1]
+    let over = man.near.body.at + Vector3(0, numbers.man.walking.eye_high + above, 0) * METRE
+
+    for _ in 1..rounds {
+        launch(enemy, shot(over + Vector3(0, 0, 6) * METRE, -Vector3.zAxis, numbers.man.shooting.cartridge))
+        await task.wait(0.1)
+    }
+
+    await task.wait(0.4)
+    let felt = (man.near.arms.shaken, (await sight(player)).pressed)
+    await task.wait(numbers.man.aiming.calm_in + 1)
+    expect(man.near.arms.shaken == 0 and (await sight(player)).pressed == 0)
+    felt
+}
+
+test("a bullet that misses presses by how near it passes, and many press more") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    if not man.hands.legs.there {
+        return
+    }
+
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+
+    let (near, near_seen) = await pressed_by(ana, enemy, 1, 0.4)
+    let (far, far_seen) = await pressed_by(ana, enemy, 1, 2)
+    let (many, many_seen) = await pressed_by(ana, enemy, 4, 0.4)
+    let (none, none_seen) = await pressed_by(ana, enemy, 4, 4)
+    print("one at 0.4 metres {near}, one at 2 metres {far}, four at 0.4 metres {many}")
+    expect(near > far * 1.8 and far > 0.05 and many > near * 1.7 and none == 0)
+    expect(near_seen > far_seen and many_seen > near_seen and far_seen > 0 and none_seen == 0)
 }

@@ -125,14 +125,15 @@ let ASKED = 4
 let MIDDLE = 0.9
 
 -- Flies a round on by one step, among things whose feet are at `feet` and whose bodies are these `limbs`, the head
--- first; `nil` for one that no bullet stops at. Whoever's head it passes within `near` metres hears of it once.
+-- first; `nil` for one that no bullet stops at. Whoever's head it passes within `near` metres hears of it once, and how near it
+-- came, in metres.
 pub fn flies[S, P, N, O, K, H](
     round: Round,
     ground: Boxes[S],
     things: [Thing[N, O, K, H]],
     feet: fn(Thing[N, O, K, H]) -> Vector3,
     limbs: fn(Thing[N, O, K, H]) -> [Limb[P]]?,
-    passes: fn(Thing[N, O, K, H]) = |_| {},
+    passes: fn(Thing[N, O, K, H], number) = |_, _| {},
     near: number = 1.6,
 ) -> Met[Thing[N, O, K, H], S, P]? {
     let from = round.flight.at
@@ -185,9 +186,12 @@ pub fn flies[S, P, N, O, K, H](
         let head = body[1].at.Position
         let past = math.clamp((head - from).Dot(way) / (long * long), 0, 1)
 
-        if (from + way * past - head).Magnitude < near * METRE and not round.passed.contains(thing.id) {
+        let gap = (from + way * past - head).Magnitude / METRE
+
+        -- At the end of a step it may still come nearer in the next, unless something stops it here.
+        if gap < near and (past < 1 or met != nil) and not round.passed.contains(thing.id) {
             round.passed.push(thing.id)
-            passes(thing)
+            passes(thing, gap)
         }
     }
 

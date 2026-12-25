@@ -48,6 +48,9 @@ client let LOWEST = [
 
 let ROOM = 0.12
 
+-- From so far on nobody sees whether a car's body or its wheels stand a hand too high or too low.
+let FAR = 500
+
 let COOL = Color3.fromRGB(110, 190, 255)
 let HOT = Color3.fromRGB(255, 92, 30)
 
@@ -95,6 +98,13 @@ pub struct Shell {
     rolled: number = 0
     burns: number = 0
     marks: bool = false
+
+    -- Each part's own place in the model, the other way round, as it never changes.
+    middles: [BasePart: CFrame] = [:]
+
+    -- Whether it is drawn at all, and whether its flame is.
+    drawn: bool = true
+    flames: bool = true
 
     -- How far it is drawn above its place.
     lifted: number = 0
@@ -260,6 +270,12 @@ pub client fn shell(seat: int, own: bool) -> Shell {
         made.wheels.push(wheel(from, seat, ground, model, own))
     }
 
+    for it in model.GetDescendants() {
+        if let part = it as? BasePart {
+            made.middles[part] = part.PivotOffset.Inverse()
+        }
+    }
+
     made
 }
 
@@ -285,6 +301,12 @@ client fn lift(track: Track, eased: Eased, here: number, ahead: Vector3, above: 
 -- Puts a car's parts where it is drawn. `hands` are what its driver holds now: its own driver's hands move the wheels
 -- in the same frame. `sat_in` is for the car one looks out of: its driver's helmet isn't drawn.
 pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Track, dt: number, seen: bool, sat_in: bool) {
+    -- A seat that nobody has: away with the car, once.
+    if not seen and not shell.drawn {
+        return
+    }
+
+    shell.drawn = seen
     let parts: [Instance] = []
     let places: [CFrame] = []
 
@@ -294,7 +316,8 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
     let (above, floor, u) = track.above(eased.at, here)
 
     -- Up at once and down slowly: a body that scrapes along doesn't tremble.
-    let wish = lift(track, eased, here, ahead, above, eased.up.Dot(floor))
+    let close = (eased.at - (workspace.CurrentCamera?.CFrame.Position ?? eased.at)).Magnitude < FAR
+    let wish = if close { lift(track, eased, here, ahead, above, eased.up.Dot(floor)) } else { 0 }
     shell.lifted = math.lerp(shell.lifted, wish, (1 - math.exp(-(if wish > shell.lifted { 40 } else { 4 }) * dt)))
     shell.over = floor * shell.lifted
     let place = eased.at + shell.over
@@ -303,7 +326,7 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
     -- A part's own place in the model is its pivot.
     let put = |part: BasePart, here: CFrame| {
         parts.push(part)
-        places.push(here * part.PivotOffset.Inverse())
+        places.push(here * (shell.middles[part] ?? CFrame.identity))
     }
 
     for part in shell.body {
@@ -328,14 +351,16 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
     shell.rolled = (shell.rolled + math.min(fast / WHEEL, 24) * dt) % (2 * math.pi)
     let down = seen and above < 6 and above > -3
     let slides = math.abs(car.slide)
-    shell.marks = down and fast > 60 and slides > (if shell.marks { MARKS_END } else { MARKS })
+    shell.marks = down and close and fast > 60 and slides > (if shell.marks { MARKS_END } else { MARKS })
 
     for (i, wheel) in shell.wheels.enumerate() {
         let x = if i <= 2 { -TRACK } else { TRACK }
         let z = if i % 2 == 1 { -AXLE } else { AXLE }
         var low = -1.8 * SIZE
 
-        if down {
+        if down and not close {
+            low = math.clamp(WHEEL - above, -1.9 * SIZE, 0.45 * SIZE)
+        } else if down {
             let foot = place + right * x - eased.look * z
             let (high, stands, _) = track.above(foot, here + (foot - place).Dot(ahead))
             low = math.clamp(WHEEL - high, -1.9 * SIZE, 0.45 * SIZE)
@@ -365,7 +390,12 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
         let from = Vector3(math.sign(x) * 0.9 * SIZE, -0.3 * SIZE, z * 0.8)
         let to = Vector3(x, low + 1.35 * SIZE, z)
         let long = (to - from).Magnitude
-        wheel.arm.Size = Vector3(long, wheel.arm.Size.Y, wheel.arm.Size.Z)
+
+        -- A part's size costs far more than its place.
+        if math.abs(wheel.arm.Size.X - long) > 0.02 {
+            wheel.arm.Size = Vector3(long, wheel.arm.Size.Y, wheel.arm.Size.Z)
+        }
+
         parts.push(wheel.arm)
         places.push(at * CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0))
 
@@ -396,17 +426,31 @@ client fn jet(shell: Shell, at: CFrame, hands: Hands, car: Car, dt: number) {
     let wish = if hands.jet { math.clamp(1 - (car.heat - 0.6) * 2, 0.15, 1) } else { 0 }
     shell.burns = math.lerp(shell.burns, wish, 1 - math.exp(-25 * dt))
     let color = COOL.Lerp(HOT, car.heat)
+
+    shell.heart.Color = Color3.fromRGB(40, 20, 16).Lerp(color, math.max(shell.burns, car.heat * 0.7))
+
+    if shell.burns <= 0.03 {
+        if shell.flames {
+            shell.flames = false
+            shell.veil.Transparency = 1
+            shell.core.Transparency = 1
+            shell.glow.Brightness = 0
+        }
+
+        return
+    }
+
+    shell.flames = true
     let flicker = 0.9 + 0.1 * math.sin(os.clock() * 97) * math.sin(os.clock() * 61)
 
     for (part, long, wide, clear) in [(shell.veil, 12.0 * SIZE, 2.6 * SIZE, 0.5), (shell.core, 7.5 * SIZE, 1.5 * SIZE, 0.05)] {
         let size = math.max(long * shell.burns * flicker * (if shell.own { 1 } else { 0.55 }), 0.1)
         part.Size = Vector3(wide, wide, size)
-        part.Transparency = if shell.burns > 0.03 { if shell.own { clear } else { math.lerp(clear, 1, 0.4) } } else { 1 }
+        part.Transparency = if shell.own { clear } else { math.lerp(clear, 1, 0.4) }
         part.Color = if part == shell.core { color.Lerp(Color3(1, 1, 1), 0.7) } else { color }
         part.CFrame = at * CFrame(0, 0.08 * SIZE, 5.5 * SIZE + size / 2)
     }
 
-    shell.heart.Color = Color3.fromRGB(40, 20, 16).Lerp(color, math.max(shell.burns, car.heat * 0.7))
     shell.glow.Color = color
     shell.glow.Brightness = shell.burns * 1.2
 }
