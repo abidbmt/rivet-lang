@@ -7,7 +7,7 @@ use pieces.{Stood, chance, one_of}
 use valley_kit.squares.{draw_near, put}
 use under.{Under, off_road, under}
 use valley.{Place, field, flats}
-use valley_kit.shapes.{copied, copies, far_shape, shapes}
+use valley_kit.shapes.{copied, copies, far_shape, shapes, tint}
 
 -- The valley as each player's machine puts it up for itself, over the boxes of field.rivet. The server needs none of it.
 
@@ -139,9 +139,9 @@ let BROWN = Color3.fromRGB(222, 204, 178)
 let DARK = Color3.fromRGB(180, 160, 150)
 
 client fn browned(part: MeshPart) {
-    let tint = if string.find(part.Name, "Leaves") != nil { DARK } else if string.find(part.Name, "Far") != nil { BROWN } else { return }
+    let color = if string.find(part.Name, "Leaves") != nil { DARK } else if string.find(part.Name, "Far") != nil { BROWN } else { return }
 
-    part.Color = Color3(part.Color.R * tint.R, part.Color.G * tint.G, part.Color.B * tint.B)
+    tint(part, color)
 }
 
 client fn put_up_country(world: Folder) {

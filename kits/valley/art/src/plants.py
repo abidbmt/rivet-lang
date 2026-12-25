@@ -81,8 +81,8 @@ def oak(seed, high=9.5):
 
 
 def poplar(seed, high=14.0):
-    eggs = [((0, high * t, 0), (r, high * 0.13, r), n) for t, r, n in ((0.16, 0.7, 14), (0.3, 1.05, 24), (0.45, 1.2, 28), (0.6, 1.1, 26), (0.75, 0.85, 20), (0.89, 0.45, 12))]
-    return tree(seed, high, 0.24, eggs, 1.75, [FULL, FULL, ROUND], tint=0.94, bare=0.05)
+    eggs = [((0, high * t, 0), (r, high * 0.13, r), n) for t, r, n in ((0.16, 0.75, 18), (0.3, 1.15, 30), (0.45, 1.3, 36), (0.6, 1.2, 32), (0.75, 0.95, 24), (0.89, 0.5, 14))]
+    return tree(seed, high, 0.24, eggs, 1.45, [FULL, FULL, ROUND], tint=0.94, bare=0.05)
 
 
 def apple(seed):

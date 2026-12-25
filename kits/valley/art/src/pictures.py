@@ -59,6 +59,19 @@ class Ground:
             setattr(self, what, getattr(self, what)[np.ix_(i, j)])
         return self
 
+    def ploughed(self, furrows):
+        """Turned over in furrows, none quite straight: their crests are dry and light, and it is dark between them."""
+        y = np.arange(SIZE)[:, None] / SIZE
+        bent = (noise(11, 3) - 0.5) * 0.5 + (noise(12, 24) - 0.5) * 0.55
+        high = 0.5 + 0.5 * np.cos(2 * np.pi * (y * furrows + bent))
+        high = high**0.8 * (0.75 + 0.25 * noise(13, 40))
+        self.color = self.color * (0.52 + 0.75 * high)[..., None]
+        steep = np.stack([np.roll(high, 1, k) - np.roll(high, -1, k) for k in (1, 0)], -1) * SIZE / 2 / (5 / 0.09)
+        self.normal[..., 0] += steep[..., 0]
+        self.normal[..., 1] -= steep[..., 1]
+        self.normal /= np.linalg.norm(self.normal, axis=-1, keepdims=True)
+        return self
+
     def save(self, name):
         save(name + '-color', shown(self.color))
         save(name + '-normal', self.normal / 2 + 0.5)
@@ -191,7 +204,7 @@ if __name__ == '__main__':
         sys.exit()
     turf().save('turf')
     Ground('withered_grass', 0.48, keep=0.6, tint=(1.0, 0.95, 0.76), contrast=1.3, flat=3, bump=1.4, rough=(0.3, 0.7)).save('stubble')
-    Ground('brown_mud_03', 0.27, keep=0.6, tint=(1.04, 0.97, 0.84), contrast=0.8, flat=4, bump=1.2, rough=(0.5, 0.45)).save('soil')
+    Ground('brown_mud_03', 0.27, keep=0.6, tint=(1.04, 0.97, 0.84), contrast=0.8, flat=4, bump=1.2, rough=(0.5, 0.45)).tiled(2, 2).ploughed(12).save('soil')
     Ground('grass_path_3', 0.33, keep=0.5, tint=(1.08, 0.98, 0.8), contrast=0.8, bump=0.8, rough=(0.3, 0.7)).save('yard')
     Ground('forest_leaves_03', 0.3, keep=0.8, contrast=0.8, rough=(0.4, 0.6)).save('litter')
     Ground('broken_wall', 0.42, keep=0.35, contrast=0.9, flat=3, rough=(0.5, 0.5)).save('rubble')

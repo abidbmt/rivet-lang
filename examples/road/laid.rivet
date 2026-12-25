@@ -2,7 +2,7 @@ use beyond.{hills_of}
 use fields.{Skin}
 use ground.{ground}
 use valley_kit.{ground_beyond, strips}
-use valley_kit.mesh.{Sheet, cut, reach}
+use valley_kit.mesh.{Sheet, TILE, cut, on_grid, reach}
 use numbers.{METRE, WEST}
 use surface.{surface, under}
 use valley_kit.shade.{Shades, Size}
@@ -17,7 +17,13 @@ test fn fits(sheet: Sheet) {
     var sides = 0
 
     for piece in cut(sheet) {
-        let (least, most) = reach(piece)
+        let (low, high) = reach(piece)
+        let (least, most) = on_grid(low, high)
+        expect(least.Min(low) == least and most.Max(high) == most)
+
+        -- Its picture goes on from its neighbour's.
+        let middle = (least + most) / 2
+        expect(middle.X % TILE == 0 and middle.Z % TILE == 0)
         let size = (most - least) * METRE
         expect(math.max(size.X, size.Y, size.Z) < WIDEST - 1)
         expect(piece.sides.len() <= TRIANGLES)
