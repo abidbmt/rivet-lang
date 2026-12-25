@@ -3,14 +3,21 @@ local RunService = game:GetService("RunService")
 
 local rivet_clock: number? = nil
 
-local rivet_ticks = { { {}, {}, {} } }
-
+local rivet_ticks: { { { any } } } = { { {}, {}, {} } }
+local rivet_tick_names = { "`Text` at made-once.rivet:48" }
 local rivet_shows = {
 	false,
 	rivet_set(), -- the clock
 }
 
-game:GetService("RunService").Heartbeat:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[2]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").Heartbeat:Connect(rivet_thread("screens", @native function()
+	local from = os.clock()
+	rivet_clock = workspace:GetServerTimeNow()
+	rivet_tick_all(rivet_shows[2])
+	rivet_clock = nil
+	rivet_spend(os.clock() - from)
+end, true, function() rivet_clock = nil end))
+
 local foes: {any} = {{name = "Rat", target = nil, health = 100}, {name = "Bat", target = nil, health = 100}}
 local rat: {any} = foes[1] or rivet_past_end(foes, 1)
 
@@ -56,8 +63,7 @@ local function mark(height: number?, height_get, height_sets)
 	return frame
 end
 
-table.insert(rivet_tick_runs, @native function()
-	local _4 = rivet_ticks[1]
+table.insert(rivet_tick_runs, @native function(_4: { { any } })
 	local _5, _6 = _4[1], _4[2]
 
 	for _7 = #_5, 1, -1 do

@@ -1457,6 +1457,13 @@ A server remote with no loop and no call but `math`'s can't run that long, and i
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 ```
 
+What a client's screens read once a frame is timed together, under the name `screens`, and each loop of 32 rows or more in it by its place.
+It is reported when it takes over 1 ms in more than 100 of 120 frames, and again when it takes twice as long:
+
+```text
+slow: the screens take 2.9 ms of every frame (a frame has 16.7 ms), most of it the `for` at map.rivet:181
+```
+
 `rivet profile` reads a profile in the same names, with Rivet's lines: an export from Studio's Script Profiler, or, off Roblox, `luau --profile`:
 
 ```text
@@ -2400,6 +2407,8 @@ The few that Roblox changes without telling, such as a Part's `Position`, a soun
 A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second.
 An `if` or `match` whose head reads the clock, or what Roblox changes without telling, asks every frame, and is made again only when its answer changes: `if Moment.now() < ends { ... }`.
 An `if let` or a `match` that names what it read, and a `for` that skips some rows, could be made again every frame, so they are errors there, unless what they name is an entity.
+What is read once a frame waits while the `ScreenGui` it is in has `Enabled` false, and is worked out before the picture that shows it, or before a line reads it from there.
+A `Sound`, the `ScreenGui`'s own properties, a block whose lines do more than show, and what is in no `ScreenGui` don't wait ([a window that is switched off](docs/guides/screens.md#a-window-that-is-switched-off)).
 A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 What is built in the world stays as it was built: a Part, a light or a sound follows a name at the top of a file, or a `var` a handler sets, `on prompt.Triggered { is_open = not is_open }`, a synced name, `Garden.mine`, a tag's field, a service's property and the clock.

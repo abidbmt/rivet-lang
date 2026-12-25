@@ -57,6 +57,11 @@ const LOOKS: &[&str] = &[
     "IsDescendantOf",
 ];
 
+/// Whether one of Roblox's methods of an Instance only looks.
+pub fn only_looks(method: &str) -> bool {
+    LOOKS.contains(&method)
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Effects {
     /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
@@ -146,6 +151,19 @@ impl Effects {
             || self.given
             || !self.values.is_empty()
             || !self.calls.is_empty()
+    }
+
+    /// Whether nothing at all changes: what it calls was asked too
+    /// ([`Analysis::node`]).
+    pub fn nothing(&self) -> bool {
+        self.fields.is_empty()
+            && self.resized.is_empty()
+            && self.items.is_empty()
+            && self.maps.is_empty()
+            && self.key_removes.is_empty()
+            && self.locals.is_empty()
+            && self.removed.is_empty()
+            && !(self.roblox || self.yields || self.engine || self.all || self.given)
     }
 
     /// Whether some thing of this entity struct may be removed.

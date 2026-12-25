@@ -82,14 +82,17 @@ fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
 /// must begin so, but for Luau's and Roblox's own, which no game name takes.
 #[test]
 fn every_name_of_the_runtime_begins_with_rivet() {
-    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/runtime.rs"));
+    let source = ["runtime.rs", "runtime/hidden.rs"].map(|f| {
+        std::fs::read_to_string(format!("{}/src/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    });
     let mut other = Vec::new();
-    for text in source.unwrap().split("\npub const ").skip(1) {
+    for text in source.join("\n").split("\npub const ").skip(1) {
         // In a block of their own (`luau/wire.rs`, `luau/sending.rs`).
         if text.starts_with("WIRE:") || text.starts_with("SENDING:") {
             continue;
         }
-        let Some((_, luau)) = text.split_once("r#\"") else {
+        let luau = text.split_once("r#\"");
+        let Some((_, luau)) = luau.or_else(|| text.split_once("r##\"")) else {
             continue;
         };
         for line in luau.split("\"#").next().unwrap().lines() {

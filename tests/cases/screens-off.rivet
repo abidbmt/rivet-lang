@@ -1,0 +1,80 @@
+-- What a client's screens follow of the clock: which of it waits while the
+-- ScreenGui above it is switched off, and which goes on (`rivet_always`).
+-- `tests/hidden/` plays it; this is the Luau.
+
+client let began = Moment.now()
+
+client fn age() -> number {
+    Moment.now() - began
+}
+
+client fn near(n: number) -> [int] {
+    let out: [int] = []
+
+    for i in 1..math.floor(n) {
+        out.push(i)
+    }
+
+    out
+}
+
+client var seen = 0
+
+-- What it is given may be the clock.
+client fn label(text: string) -> TextLabel {
+    TextLabel(Text: text)
+}
+
+client fn hum(volume: number) -> Sound {
+    Sound(Volume: volume)
+}
+
+client fn window() -> ScreenGui {
+    ScreenGui(Name: "Window", Enabled: false) {
+        -- They wait: a property, one a call was given, a list and a part.
+        TextLabel(Text: "{math.round(age())}")
+        label("{math.round(age())}")
+
+        Frame(Name: "Rows") {
+            for i in near(age()) {
+                TextLabel(Name: "Row{i}", Text: "{i}")
+            }
+        }
+
+        Frame() {
+            if age() > 10 {
+                TextLabel(Text: "late")
+            }
+        }
+
+        -- These don't: a sound is heard, and the second part does more.
+        hum(math.min(age(), 1))
+        Sound(Volume: math.min(age(), 1))
+
+        Frame() {
+            if age() > 20 {
+                seen += 1
+                TextLabel(Text: "later")
+            }
+        }
+    }
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    let shown = window()
+    shown.Parent = gui
+
+    on shown.GetPropertyChangedSignal("Enabled") {
+        -- Who looks into it finds it as it would be now.
+        let rows = shown.FindFirstChild("Rows") ?? return
+        print("{rows.GetChildren().len()} rows, {seen}")
+    }
+
+    shown.Enabled = true
+}
+
+story("a window nobody switched on") {
+    window()
+}

@@ -136,6 +136,12 @@ A handler, timer, `spawn` block or remote that runs past 4 ms in one go is repor
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 ```
 
+What a client's screens read once a frame is timed together, and reported when it takes over 1 ms in nearly every one of 120 frames: a little in each frame costs more than much in one.
+
+```text
+slow: the screens take 2.9 ms of every frame (a frame has 16.7 ms), most of it the `for` at map.rivet:181
+```
+
 `rivet profile` reads a profile in Rivet's names and lines: an export from Studio's Script Profiler, or, with none given, the game run off Roblox under `luau --profile`:
 
 ```text
