@@ -3,6 +3,7 @@ use gun.{REACH, Rounds, hurts, meets, shoot, sight}
 use plane.{Aircraft, Near, ahead_of, put}
 use sense.{bear, eased}
 use units.{GRAVITY, STUD, air_at, studs}
+use wheels.{floor_at}
 
 -- Who holds the stick when no hand does: the helper that flies to where the mouse points, and the
 -- pilot of the grey aircraft one hunts.
@@ -108,6 +109,29 @@ fn around(nose: Vector3, aim: Vector3) -> Vector3 {
     aim.Lerp((next * to.Magnitude + Vector3(0, aim.Y, 0)).Unit, part).Unit
 }
 
+-- Near the ground it comes down no faster than this: four seconds from the ground at any height, and half a metre a second.
+fn softly(body: Body, aim: Vector3) -> Vector3 {
+    let at = body.at * STUD
+    let over = at.Y - floor_at(at) - 1.9
+    let least = -(0.5 + math.max(over, 0) / 4) / math.max(body.speed.Magnitude, 30)
+
+    if aim.Y > least { aim } else { Vector3(aim.X, least, aim.Z).Unit }
+}
+
+-- On its wheels: the nose wheel goes to the circle, the wings stay level, and the nose rises to it, but not so far that the
+-- engine's end scrapes.
+fn drive(near: Near, aim: Vector3, stick: Stick) {
+    let body = near.body
+    let (right, _, back) = axes(body)
+    let nose = back * -1
+    let side = math.atan2(aim.Dot(right), math.max(aim.Dot(nose), 0.1))
+    stick.yaw = math.clamp(side * 4, -1, 1)
+    stick.roll = math.clamp(right.Y * 3, -1, 1)
+    let to = math.min(math.asin(math.clamp(aim.Y, -1, 1)), math.rad(11))
+    let rises = math.clamp((to - math.asin(math.clamp(nose.Y, -1, 1))) * 1.5, -0.12, 0.12)
+    stick.pitch = math.clamp(rises * body.speed.Magnitude / GRAVITY / 8, -1, 1)
+}
+
 -- Pitch, roll and a little rudder that turn the nose to `aim`, a direction in the world. The farther off it is,
 -- the harder it pulls: how fast the nose has to turn says how the air must push the aircraft, gravity counted
 -- in, and the lift is rolled there. `helper` is for a hand, whose misses it must not follow.
@@ -115,32 +139,43 @@ pub fn fly_to(near: Near, to_where: Vector3, stick: Stick, helper: Helper? = nil
     let body = near.body
     let (right, up, back) = axes(body)
     let nose = back * -1
-    let aim = around(nose, to_where)
+    let carried = near.wheels.rests
+
+    if carried > 0.03 {
+        drive(near, to_where, stick)
+        return
+    }
+
+    -- With the wheels out it is where it flies that goes to the circle, not where it points: one lays the circle on the
+    -- runway. The nose stands some ten degrees over it.
+    let out = if body.speed.Magnitude > 30 { near.inside.wheels } else { 0 }
+    let flies = if out > 0 { nose.Lerp((body.speed + body.pull * 2.5).Unit, out).Unit } else { nose }
+    let aim = around(flies, if out > 0.9 { softly(body, to_where) } else { to_where })
     let pace = math.max(body.speed.Magnitude, 60)
-    let ahead = aim.Dot(nose)
-    let side = aim - nose * ahead
+    let ahead = aim.Dot(flies)
+    let side = aim - flies * ahead
     let off = math.atan2(side.Magnitude, ahead)
     let to = if side.Magnitude > 1e-5 { side.Unit } else { up }
 
     -- Up and to the side, seen against the horizon. Straight up or down there is none.
-    let steep = Vector3.yAxis - nose * nose.Y
+    let steep = Vector3.yAxis - flies * flies.Y
     let level = math.clamp(steep.Magnitude * 4 - 1, 0, 1)
     let high = if level > 0 { steep.Unit } else { up }
-    let wide = nose.Cross(high)
+    let wide = flies.Cross(high)
 
     -- The turn: so much for each degree it is off, and near the end no more than can still be stopped in time.
-    let quick = math.min(off * QUICK, math.sqrt(2 * STOP * off))
+    let quick = math.min(off * QUICK * (1 - out / 2), math.sqrt(2 * STOP * off))
     let turns = to * quick
     let marks = gunner?.holds ?? false
     let followed = if let hand = helper { turning(hand, aim) } else { Vector3.zero }
     let rate = if marks { gunner!.rate } else { followed }
     let follows = math.clamp((rate.Magnitude - FOLLOWS) / FOLLOWS, 0, 1)
     let gently = turns.Dot(wide) * (1 - GENTLY) * math.clamp(1 - off / 0.2, 0, 1) * level * (1 - follows) * (if marks { 0 } else { 1 })
-    var asked = (turns - wide * gently + rate - nose * rate.Dot(nose)) * (pace / GRAVITY)
+    var asked = (turns - wide * gently + rate - flies * rate.Dot(flies)) * (pace / GRAVITY)
 
     if let hand = helper {
         let more = asked - hand.asked
-        hand.asked += more * (if marks { AT_ONCE } else { math.lerp(SLOW, AT_ONCE, math.clamp((more.Magnitude - 0.5) / 6, 0, 1)) })
+        hand.asked += more * (if marks or out > 0.5 { AT_ONCE } else { math.lerp(SLOW, AT_ONCE, math.clamp((more.Magnitude - 0.5) / 6, 0, 1)) })
         hand.long += (hand.asked - hand.long) * LASTS
         asked = hand.asked
     }

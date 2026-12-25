@@ -13,7 +13,10 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [plane.rivet](plane.rivet) | An aircraft as a thing of `rivet.act`, and where one starts |
 | [pilot.rivet](pilot.rivet) | The helper that flies to where the mouse points, and the pilot of the grey aircraft |
 | [air.rivet](air.rivet) | The air, which is never quite still |
-| [ground.rivet](ground.rivet) | What pulls the aircraft up before it would hit the sea |
+| [ground.rivet](ground.rivet) | What pulls the aircraft up before it would hit the sea or a hill |
+| [wheels.rivet](wheels.rivet) | The wheels: springs, tyres, brakes, and what breaks the aircraft |
+| [legs.rivet](legs.rivet) | The wheels as one sees them, plain until the jet's model has its own |
+| [landing.rivet](landing.rivet) | Tests that take off, glide and land |
 | [gun.rivet](gun.rivet) | The gun: how a round flies, whom it meets, and where to point for that |
 | [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
@@ -50,7 +53,10 @@ H shows every key. Until then one line at a time says what is of use just now, a
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
 | The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by M or a gamepad, is only warned | ours |
-| The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea, and not yet the hills |
+| The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea and the islands' hills |
+| Wheels 7 ft 9 in and 13 ft 2 in apart, out below 300 knots, the nose wheel turns 32° | the same | [T.O. 1F-16A-1](https://archive.org/details/f-16ab-flight-manual), 1-2, 1-46, 2-14 |
+| The last mile: 13° to the air at 125 knots, and 4 more for each 1,000 lb of fuel | 12.0° to 12.7° | T.O. 1F-16A-1, figure 2-3 |
+| Without its engine: 7 miles for 5,000 ft, and 30% less with the wheels, best at 170 knots, so 6 m for each metre down | 6.1 m | T.O. 1F-16A-1, figure 3-10 |
 | The pilot faints | 15% longer than that | [FAA AC 91-61](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC%2091-61.pdf): 4.7 g for the sight, 5.4 for the mind |
 | The air moves | always a little, and on a tenth of the way ten times as much | [NASA TM-4511](https://ntrs.nasa.gov/citations/19940010351), table 2-79b, light and moderate |
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |

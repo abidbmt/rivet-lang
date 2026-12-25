@@ -1,4 +1,5 @@
 use flight.{Body, Inside, Stick, axes, fly, PARTS}
+use hills.{ground_at}
 use units.{GRAVITY, STUD, studs}
 
 -- What an F-16 does by itself before it would hit the ground: wings level and five g, at the last moment that is enough,
@@ -35,7 +36,36 @@ fn sinks(body: Body, load: number) -> number {
 }
 
 -- Whether it holds the stick now. Once it does, until the aircraft climbs.
+-- Whether it would hit a hill in the next seconds: straight on, or, with `pulls`, though it pulled up now.
+fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
+    let at = body.at * STUD
+
+    -- No hill is higher.
+    if at.Y > 1300 and body.speed.Y > -100 {
+        return false
+    }
+
+    let waits = WAITS + math.abs(leans(body)) * ROLLS + math.max(1 - load, 0) * 0.35
+
+    for k in 1..12 {
+        let t = k * 0.5
+        let rises = if pulls { (PULL - 1) * GRAVITY / 2 * math.max(t - waits, 0) ^ 2 } else { 0 }
+        let there = at + body.speed * t + Vector3(0, rises, 0)
+        let hill = ground_at(there)
+
+        if hill > 1 and there.Y - hill < LEAVES {
+            return true
+        }
+    }
+
+    false
+}
+
 pub fn saves(body: Body, load: number, was: bool) -> bool {
+    if meets_hill(body, load, not was) {
+        return true
+    }
+
     if body.speed.Y > 3 {
         return false
     }
@@ -102,4 +132,38 @@ test("it never hits the sea, however one dives, and leaves who flies low alone")
 
     expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), 1, false))
     expect(not saves(Body(at: Vector3(0, studs(200), 0), speed: Vector3(0, -15, -250)), 1, false))
+}
+
+test("it climbs over a hill ahead by itself, and lets one fly beside it") {
+    -- From the sea to Haven's mountains, level and fast.
+    for (from, way, height) in [(Vector3(6200, 0, -2500), Vector3(0, 0, -1), 200), (Vector3(-1500, 0, -11500), Vector3(1, 0, 0), 300), (Vector3(14500, 0, -12500), Vector3(-1, 0, 0.1), 250)] {
+        let turned = CFrame.lookAt(Vector3.zero, way)
+        let (axis, angle) = turned.ToAxisAngle()
+        let body = Body(at: (from + Vector3(0, height, 0)) / STUD, speed: way.Unit * 270, power: 40, turned: axis * math.sin(angle / 2), turned_w: math.cos(angle / 2))
+        let inside = Inside(fuel: 1500)
+        let stick = Stick(throttle: 0.77)
+        var holds = false
+        var steps = 0
+        var nearest = 1e9
+        var top = 0.0
+
+        for _ in 1..60 * 40 {
+            stick.pitch = 0
+            stick.roll = 0
+            holds = saves(body, inside.load, holds)
+
+            if holds {
+                pulls_up(body, inside.load, stick)
+                steps += 1
+            }
+
+            fly(body, inside, stick, 1 / 60, PARTS)
+            let hill = ground_at(body.at * STUD)
+            top = math.max(top, hill)
+            nearest = math.min(nearest, body.at.Y * STUD - hill)
+        }
+
+        print("over a hill of {math.round(top)} m: {string.format("%.1f", steps / 60)} s by itself, {math.round(nearest)} m from the ground at the nearest, then {math.round(body.at.Y * STUD)} m high")
+        expect(nearest > 5)
+    }
 }
