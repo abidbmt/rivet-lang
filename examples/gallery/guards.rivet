@@ -22,8 +22,11 @@ use rules.{
 use look.{UNIFORM, SKIN, LANTERN, ALERT, WARY}
 use gems.{drop_from}
 use thieves.{sneaking, send_out, put}
+use sounds.{SPOTTED, BELL, WONDER, CAUGHT}
+use rivet.effect.{Effect, show, sparks}
 use rivet.note.{tell}
 use rivet.hits.{ray}
+use rivet.sound.{play}
 
 -- A guard: their round, their body, and what they are doing. No Humanoid: the server moves them.
 pub struct Guard {
@@ -40,6 +43,30 @@ pub struct Guard {
 
 -- The alarm, which every screen shows.
 pub synced var alarm = Alarm.Quiet
+
+-- What a guard does that every screen hears, from where they are.
+enum Cue {
+    Wondered
+    Spotted
+    Caught
+}
+
+client remote fn cue(what: Cue, at: Vector3) {
+    match what {
+        Wondered => play(WONDER, at)
+        Spotted => show(Effect(bursts: [sparks(8)], sound: |spot| play(SPOTTED, spot)), at)
+        Caught => play(CAUGHT, at)
+    }
+}
+
+-- The bell rings on every screen for as long as the alarm does.
+client {
+    every(1) {
+        if alarm is .Ringing {
+            play(BELL, Vector3(0, 12, 0))
+        }
+    }
+}
 
 -- Rings the alarm, or rings it longer.
 fn ring() {
@@ -166,6 +193,7 @@ fn search(guard: Guard, at: Vector3) {
 -- A guard after a thief, from now until they catch them or lose them.
 fn chase(guard: Guard, thief: Player) {
     guard.watch = .Chase(thief)
+    cue.all(.Spotted, guard.head.Position)
     guard.seen = Moment.now()
     guard.last = sight_of(guard, thief) ?? guard.body.Position
     ring()
@@ -183,6 +211,7 @@ fn step(guard: Guard, dt: number) {
                 chase(guard, thief)
             } else if let at = heard(guard) {
                 guard.watch = .Listen(at)
+                cue.all(.Wondered, guard.head.Position)
 
                 after(LISTEN) until guard.watch {
                     search(guard, at)
@@ -223,24 +252,25 @@ fn step(guard: Guard, dt: number) {
         }
     }
 
-    show(guard)
+    mark(guard)
 }
 
 -- A thief caught drops what they carry and is put back outside.
 fn caught(thief: Player) {
     drop_from(thief)
+    cue.all(.Caught, thief.Character?.HumanoidRootPart.Position ?? Vector3.zero)
     send_out(thief)
     tell(thief, "A guard caught you and put you out")
 }
 
 -- What a guard shows: a mark over their head, and a lantern that turns red after a thief.
-fn show(guard: Guard) {
+fn mark(guard: Guard) {
     guard.sign.Text = guard.watch.mark()
 
     guard.lantern.Color = match guard.watch {
-        Patrol(_) => LANTERN
-        Listen(_) | Search(_) => WARY
-        Chase(_) => ALERT
+        Patrol => LANTERN
+        Listen | Search => WARY
+        Chase => ALERT
     }
 
     guard.sign.TextColor3 = guard.lantern.Color
@@ -250,14 +280,6 @@ on RunService.Heartbeat |dt| {
     for guard in guards {
         step(guard, dt)
     }
-}
-
-fn listening(guard: Guard) -> bool {
-    guard.watch is .Listen
-}
-
-fn searching(guard: Guard) -> bool {
-    guard.watch is .Search
 }
 
 test("a guard sees a thief in front, runs after them and puts them out, and the alarm rings") {
@@ -282,9 +304,9 @@ test("a guard hears a thief who doesn't sneak, listens, then searches where they
     await task.wait(0.01)
     put(ana, START)
     await task.wait(0.1)
-    expect(listening(guard))
+    expect(guard.watch is .Listen)
     await task.wait(LISTEN)
-    expect(searching(guard))
+    expect(guard.watch is .Search)
     await task.wait(SEARCH)
     expect(guard.watch.mark() == "")
     expect(alarm is .Quiet)

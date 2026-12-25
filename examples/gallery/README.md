@@ -13,7 +13,7 @@ takes it first.
 | Grab a gem in reach | E | X | The Grab button |
 | Sneak, while held | C | B | The Sneak button |
 
-About 1,000 lines of Rivet with its tests, in seven files. Each guard, each gem and the alarm is a
+About 1,080 lines of Rivet with its tests, in eight files. Each guard, each gem and the alarm is a
 state machine: its enum says where each case goes, and Rivet checks every move. The guards have no
 Humanoid: the server moves them each frame.
 
@@ -25,7 +25,8 @@ Humanoid: the server moves them each frame.
 | [thieves.rivet](thieves.rivet) | Grab and Sneak, and the coins and gems a thief keeps, saved and on the leaderboard |
 | [gems.rivet](gems.rivet) | The gems: grabbed, carried, dropped, sold and back on their stands; two tests with players |
 | [guards.rivet](guards.rivet) | The guards: patrol, listen, chase and search; the alarm; three tests with players |
-| [screen.rivet](screen.rivet) | The alarm, what you carry, your coins, the hints |
+| [screen.rivet](screen.rivet) | The alarm, what you carry, your coins |
+| [sounds.rivet](sounds.rivet) | The sounds, and where each is heard |
 | [main.rivet](main.rivet) | The start |
 
 ```sh

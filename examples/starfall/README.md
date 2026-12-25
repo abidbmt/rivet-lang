@@ -8,12 +8,13 @@ A star that lands beside you knocks a third of your dust loose and throws you cl
 off, and you can catch it again. A mote nobody gathers dims after 22 seconds and goes out at 30.
 Every hundred seconds comes a star shower: twenty seconds of four times as many stars. Your banked
 dust and your best single pour are saved, and the dust banked names your title, from Stargazer to
-Keeper of the Sky. About 630 lines of Rivet, in seven files:
+Keeper of the Sky. About 700 lines of Rivet, in eight files:
 
 | File | What it holds |
 |---|---|
 | [rules.rivet](rules.rivet) | The numbers, showers, bursts, bounces, knocks, spots and titles, and the eight tests |
-| [look.rivet](look.rivet) | Colors, and the flash of a landing star |
+| [look.rivet](look.rivet) | Colors |
+| [sounds.rivet](sounds.rivet) | The sounds, and what a landing, a gather and a pour show |
 | [meadow.rivet](meadow.rivet) | The night, the grass, the edge, the well and its pool, and the trees |
 | [sky.rivet](sky.rivet) | The entity structs `Star` and `Mote`, falling, landing, bouncing, gathering, and two tests |
 | [gatherer.rivet](gatherer.rivet) | The saved `Gatherer` with its leaderboard columns, gathering, banking and knocks |

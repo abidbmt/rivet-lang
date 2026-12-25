@@ -76,10 +76,6 @@ pub fn title(banked: int) -> string {
     }
 }
 
-pub fn short(n: int) -> string {
-    if n >= 10000 { "{n // 1000}k" } else { "{n}" }
-}
-
 test("a shower comes in the last fifth of every hundred seconds") {
     expect(not in_shower(10))
     expect(in_shower(85))

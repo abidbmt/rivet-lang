@@ -1,6 +1,7 @@
 use rules.{GROUND, SKY, STAR_SPEED, GRAVITY, MOTE_SIZE, MOTE_LIFE, FADE, PULL, PULL_SPEED, TAKE, LOOSE, HIT, WELL, WELL_AT, in_shower, stars_per_second, motes_of, burst, bounce, settled, spot}
-use look.{STAR, MOTE, flash}
+use look.{STAR, MOTE}
 use gatherer.{gather, bank, knock}
+use sounds.{landed}
 
 -- A star on its way down.
 pub entity struct Star {
@@ -20,19 +21,19 @@ pub entity struct Mote {
     part: Part? = nil
 }
 
--- Who is on the meadow this step, and where: kept between steps, so a step makes no new table.
-let walkers: [Player] = []
-let spots: [Vector3] = []
+-- Somebody on the meadow this step, and where their feet are.
+struct Walker {
+    player: Player
+    spot: Vector3
+}
+
+let walkers: [Walker] = []
 
 pub var clock = 0.0
 var owed = 0.0
-var showering = false
 
-pub client var shower = false
-
-client remote fn shower_now(now: bool) {
-    shower = now
-}
+-- Whether a shower falls now, which every screen shows.
+pub synced var shower = false
 
 -- A mote falls, bounces and comes to rest.
 pub fn drift(mote: Mote, dt: number) {
@@ -83,7 +84,7 @@ fn drop_star(sky: Folder) {
     var aim = spot(math.random(), math.random())
 
     if walkers.len() > 0 and math.random() < 0.35 {
-        let near = spots[math.random(1, spots.len())]
+        let near = walkers[math.random(1, walkers.len())].spot
         aim = Vector3(near.X + math.random(-6, 6), GROUND, near.Z + math.random(-6, 6))
     }
 
@@ -118,19 +119,19 @@ fn drop_star(sky: Folder) {
 
 -- A star lands: it breaks into motes, and anyone beside it is thrown clear, dropping dust.
 fn land(at: Vector3, size: number, sky: Folder) {
-    flash(at, size * 3)
+    landed.all(at, size)
     let n = motes_of(size)
 
     for i in 1..n {
         throw(at + Vector3(0, 1, 0), burst(i, n, 16 + math.random() * 12), sky)
     }
 
-    for (i, spot) in spots.enumerate() {
-        if (spot - at).Magnitude < HIT {
-            let lost = knock(walkers[i], at)
+    for walker in walkers {
+        if (walker.spot - at).Magnitude < HIT {
+            let lost = knock(walker.player, at)
 
             for j in 1..lost {
-                throw(spot, burst(j, lost, 22), sky)
+                throw(walker.spot, burst(j, lost, 22), sky)
             }
         }
     }
@@ -164,31 +165,21 @@ fn step_motes(dt: number) {
         }
 
         -- The nearest walker in reach pulls the mote in, and gathers it once it is close.
-        var best = 0
-        var near: number = PULL
+        let pulls = if mote.age > LOOSE { nearest(mote.at) } else { nil }
 
-        if mote.age > LOOSE {
-            for (i, spot) in spots.enumerate() {
-                let d = (spot - mote.at).Magnitude
-
-                if d < near {
-                    near = d
-                    best = i
-                }
+        if let walker = pulls {
+            if (walker.spot - mote.at).Magnitude < TAKE {
+                gather(walker.player)
+                mote.part?.Destroy()
+                Mote.remove(mote)
+                continue
             }
         }
 
-        if best > 0 and near < TAKE {
-            gather(walkers[best])
-            mote.part?.Destroy()
-            Mote.remove(mote)
-            continue
-        }
+        let moving = pulls != nil or not mote.resting
 
-        let moving = best > 0 or not mote.resting
-
-        if best > 0 {
-            mote.speed = (spots[best] - mote.at).Unit * PULL_SPEED
+        if let walker = pulls {
+            mote.speed = (walker.spot - mote.at).Unit * PULL_SPEED
             mote.at += mote.speed * dt
             mote.resting = false
         } else {
@@ -208,15 +199,18 @@ fn step_motes(dt: number) {
     }
 }
 
+fn nearest(at: Vector3) -> Walker? {
+    let walker = walkers.least(|walker| (walker.spot - at).Magnitude) ?? return nil
+    if (walker.spot - at).Magnitude < PULL { walker } else { nil }
+}
+
 -- Who is where, and dust poured into the well by anyone standing at it.
 fn find_walkers() {
     walkers.clear()
-    spots.clear()
 
     for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
-        walkers.push(player)
-        spots.push(root.Position - Vector3(0, 1.5, 0))
+        walkers.push(Walker(player: player, spot: root.Position - Vector3(0, 1.5, 0)))
 
         if (root.Position - WELL_AT).Magnitude < WELL {
             bank(player)
@@ -230,10 +224,7 @@ pub fn run_sky() {
     on RunService.Heartbeat until sky |dt| {
         clock += dt
 
-        if in_shower(clock) != showering {
-            showering = in_shower(clock)
-            shower_now.all(showering)
-        }
+        shower = in_shower(clock)
 
         find_walkers()
         owed += stars_per_second(clock) * dt

@@ -1,4 +1,5 @@
-use rules.{dropped}
+use rules.{dropped, WELL_AT}
+use sounds.{gathered, poured}
 use rivet.note.{tell}
 
 -- What a player keeps between visits. Dust in hand is kept too, until a star knocks it loose.
@@ -13,7 +14,7 @@ pub saved struct Gatherer {
 }
 
 -- A star landed beside you: you are thrown away from it.
-client remote fn shaken(from: Vector3) {
+client remote fn thrown(from: Vector3) {
     let root = Players.LocalPlayer!.Character?.HumanoidRootPart ?? return
     let away = root.Position - from
     let flat = Vector3(away.X, 0, away.Z)
@@ -24,6 +25,7 @@ client remote fn shaken(from: Vector3) {
 pub fn gather(player: Player) {
     let gatherer = Gatherer.of(player) ?? return
     gatherer.carried += 1
+    gathered(player)
 }
 
 pub fn bank(player: Player) {
@@ -37,12 +39,13 @@ pub fn bank(player: Player) {
     gatherer.banked += dust
     gatherer.carried = 0
     gatherer.most = math.max(gatherer.most, dust)
+    poured.all(WELL_AT)
     tell(player, "You poured {dust} dust into the well")
 }
 
 -- A star landed beside a player: the dust they lose, which flies out of their hands.
 pub fn knock(player: Player, from: Vector3) -> int {
-    shaken(player, from)
+    thrown(player, from)
     let gatherer = Gatherer.of(player) ?? return 0
     let lost = dropped(gatherer.carried)
     gatherer.carried -= lost
