@@ -1448,11 +1448,7 @@ pub fn run(
     ));
     for (n, (f, short)) in faults.iter().zip(&shorts).enumerate() {
         let short = short.as_ref().unwrap();
-        out.push_str(&format!(
-            "\nfault {}: {}\n",
-            n + 1,
-            in_words(&f.kind)
-        ));
+        out.push_str(&format!("\nfault {}: {}\n", n + 1, in_words(&f.kind)));
         for line in crate::tests::stopped(&short.message)
             .trim_start_matches("stopped with an error: ")
             .lines()
@@ -1550,7 +1546,9 @@ fn long(built: &Built, run: &Run, game_name: &str) -> Result<(String, bool), Str
         played.players,
     );
     out.push_str("                        the server                      | a player's side\n");
-    out.push_str("minute players step ms     MB Instances  waiting on blocks | Instances waiting calls\n");
+    out.push_str(
+        "minute players step ms     MB Instances  waiting on blocks | Instances waiting calls\n",
+    );
     for m in &played.minutes {
         let at = |i: usize| m.get(i).copied().unwrap_or(0.0);
         out.push_str(&format!(
