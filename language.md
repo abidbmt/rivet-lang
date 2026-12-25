@@ -2203,7 +2203,8 @@ A remote checks both too.
 Only the server changes them: a change on a client is an error, since nobody else would see it.
 A property that reads a field follows it (see Screens), on either side.
 `@was(old)` reads a renamed field from its old name, and `@was(Wheel)` before `tag struct Spinner` keeps the tag `Wheel` of a struct renamed from it, so what was tagged in Studio is still its own.
-Roblox copies at most 64 attributes of an Instance to clients, with names and strings of at most 50 characters: a tag struct with more fields, or a longer name or default, is an error, and a longer string set while the game runs stays on the server.
+An Instance has at most 64 attributes, with names and strings of at most 50 bytes, and they hold 1,024 together: a tag struct with more fields, a longer name or a longer string written out is an error, and so is one whose fields take more bytes once all are set.
+Where only the strings' lengths decide it, or an attribute that something else set, the line that sets one with no room stops while the game runs.
 
 ```rivet
 @was(Wheel)

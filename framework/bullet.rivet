@@ -44,12 +44,23 @@ fn drag(speed: number) -> number {
 pub struct Cartridge {
     speed: number = 880
     drag_g7: number = 0.151
+
+    -- What a metre of softwood takes off the square of its speed. Three M855 that came at 930 to 940 metres a second were
+    -- left with 420, 195 and 185 behind 248 millimetres of it (doi.org/10.52202/069179-0010, figure 7).
+    wood: number = 3.2e6
 }
 
 pub struct Flight {
     at: Vector3
     velocity: Vector3
     drag_g7: number
+    wood: number
+
+    -- What so many metres of wood take of its force, as a share: all of it from 1 on.
+    fn takes(self, wood: number) -> number {
+        let speed = self.velocity.Magnitude / METRE
+        self.wood * wood / (speed * speed)
+    }
 }
 
 -- What the air and the ground do to it, in metres a second each second.
@@ -60,7 +71,7 @@ fn pull(velocity: Vector3, drag_g7: number) -> Vector3 {
 }
 
 pub fn shot(from: Vector3, way: Vector3, of: Cartridge) -> Flight {
-    Flight(at: from, velocity: way * (of.speed * METRE), drag_g7: of.drag_g7)
+    Flight(at: from, velocity: way * (of.speed * METRE), drag_g7: of.drag_g7, wood: of.wood)
 }
 
 -- Moves it on by one step of the game, a sixtieth of a second.
@@ -102,6 +113,9 @@ pub struct Round {
     age: int = 0
     passed: [int] = []
 
+    -- What boards have left it of its force, 0 to 1: what it does to a body is so much less.
+    force: number = 1
+
     -- Whether it is still worth flying: for a second and a half.
     fn flies_on(self) -> bool {
         self.age < FARTHEST
@@ -126,7 +140,7 @@ let MIDDLE = 0.9
 
 -- Flies a round on by one step, among things whose feet are at `feet` and whose bodies are these `limbs`, the head
 -- first; `nil` for one that no bullet stops at. Whoever's head it passes within `near` metres hears of it once, and how near it
--- came, in metres.
+-- came, in metres. `pierces` hears of all the boards it goes through.
 pub fn flies[S, P, N, O, K, H](
     round: Round,
     ground: Boxes[S],
@@ -135,6 +149,7 @@ pub fn flies[S, P, N, O, K, H](
     limbs: fn(Thing[N, O, K, H]) -> [Limb[P]]?,
     passes: fn(Thing[N, O, K, H], number) = |_, _| {},
     near: number = 1.6,
+    pierces: fn(Struck[S]) = |_| {},
 ) -> Met[Thing[N, O, K, H], S, P]? {
     let from = round.flight.at
     fly(round.flight)
@@ -142,9 +157,28 @@ pub fn flies[S, P, N, O, K, H](
     var to = round.flight.at
     var met: Met[Thing[N, O, K, H], S, P]? = nil
 
-    if let wall = ground.struck(from, to) {
-        met = .Wall(wall)
-        to = wall.at
+    -- Boards let it through while it has the force.
+    let boards: [Struck[S]] = []
+    var force = 1.0
+    var at = from
+
+    while let wall = ground.struck(at, to) {
+        force -= round.flight.takes(wall.wood)
+
+        if wall.wood == 0 or force <= 0 {
+            met = .Wall(wall)
+            to = wall.at
+            break
+        }
+
+        boards.push(wall)
+        at = wall.out + round.flight.velocity.Unit * 0.01
+
+        if (to - at).Dot(round.flight.velocity) <= 0 {
+            to = at
+            round.flight.at = at
+            break
+        }
     }
 
     let way = to - from
@@ -192,6 +226,15 @@ pub fn flies[S, P, N, O, K, H](
         if gap < near and (past < 1 or met != nil) and not round.passed.contains(thing.id) {
             round.passed.push(thing.id)
             passes(thing, gap)
+        }
+    }
+
+    for board in boards {
+        if (board.at - from).Magnitude <= nearest * long {
+            let left = 1 - round.flight.takes(board.wood)
+            round.force *= left
+            round.flight.velocity *= math.sqrt(left)
+            pierces(board)
         }
     }
 

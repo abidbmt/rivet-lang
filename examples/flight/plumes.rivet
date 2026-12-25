@@ -1,7 +1,7 @@
 use flares.{Flare, burns, flare_at}
 use jet.{Hangar, enlarged}
 use missile.{Missile, burns_still}
-use smoke.{Smoke, leave, smoke, unseen}
+use smoke.{Kind, Smoke, leave, smoke, unseen}
 use units.{STUD}
 use world.{drawn_at}
 
@@ -39,7 +39,9 @@ struct Burning {
 
 client let flying: [int: Seen] = [:]
 client let burning: [Burning] = []
-client let WHITE = Color3.fromRGB(236, 238, 242)
+client let WHITE = ColorSequence(Color3.fromRGB(236, 238, 242))
+client let MOTOR = Kind(color: WHITE, each: 3.2, small: 5, large: 20, clear: 0.66, seconds: 6)
+client let FLARE = Kind(color: WHITE, each: 2.2, small: 3.5, large: 11, clear: 0.62, seconds: 3)
 
 client fn fire(at: Instance, color: Color3, from: number, to: number, clear: number, lasts: number, speed: number, rate: number) -> Fire {
     let emitter = ParticleEmitter(
@@ -134,7 +136,7 @@ client fn new_one(missile: Missile) -> Seen {
             fire(mouth, Color3.fromRGB(255, 236, 200), 1.5, 0.5, 0.1, 0.05, 70, 120),
         ],
         light: PointLight(Color: Color3.fromRGB(255, 200, 120), Brightness: 4, Range: 30, Parent: mouth),
-        smoke: smoke(WHITE, 20, 3.2, 5, 20, 0.66, 6),
+        smoke: smoke(MOTOR, 20),
         size: body.Size,
         was: missile.copy(),
     )
@@ -163,7 +165,7 @@ pub client fn light_flare(flare: Flare) {
                 fire(part, Color3.fromRGB(255, 246, 225), 3.4, 2.2, 0.05, 0.07, 0, 50),
             ],
             light: PointLight(Color: Color3.fromRGB(255, 220, 170), Brightness: 6, Range: 40, Parent: part),
-            smoke: smoke(WHITE, 12, 2.2, 3.5, 11, 0.62, 3),
+            smoke: smoke(FLARE, 12),
         ),
     )
 }

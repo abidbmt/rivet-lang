@@ -1279,6 +1279,13 @@ fn write_with<'a>(
         )
     };
     let tags = !testing && used.iter().any(tag_kinds);
+    // Whether a tag struct set here has texts that may be too long together.
+    let asked = used.iter().any(|&e| match program.expr(e).kind {
+        TExprKind::SetAttr(_, s, ..) | TExprKind::TagAdd(s, ..) => {
+            crate::attributes::may_pass(program, s)
+        }
+        _ => false,
+    });
     // What this side's properties and blocks follow, and the saved structs a
     // client reads as `.mine`.
     let mut followed: HashSet<u32> = HashSet::default();
@@ -1494,7 +1501,7 @@ fn write_with<'a>(
         w.lines(crate::runtime::SYNC);
     }
     if tags && followed.is_empty() {
-        w.lines(crate::runtime::TAGS);
+        w.lines(&crate::runtime::tags(asked));
     }
     if !followed.is_empty() {
         w.plan_ticks(&body);
@@ -1632,7 +1639,7 @@ fn write_with<'a>(
             )
         });
         if tags {
-            w.lines(crate::runtime::TAGS);
+            w.lines(&crate::runtime::tags(asked));
         }
         if watched {
             w.lines(crate::runtime::TAG_WATCH);
@@ -13887,7 +13894,11 @@ impl Writer<'_> {
                 let value = self.attr_value(self.p.structs[s as usize].fields[i as usize].1, value);
                 let target = vs.pop().unwrap().at_atom();
                 let name = &self.p.structs[s as usize].fields[i as usize].0;
-                Val::atom(format!("{target}:SetAttribute(\"{name}\", {value})"))
+                if crate::attributes::may_pass(self.p, s) {
+                    Val::atom(format!("rivet_set_attribute({target}, \"{name}\", {value})"))
+                } else {
+                    Val::atom(format!("{target}:SetAttribute(\"{name}\", {value})"))
+                }
             }
             TExprKind::TagAdd(s, o, values) => {
                 let s = *s;

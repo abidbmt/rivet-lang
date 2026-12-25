@@ -75,6 +75,8 @@ client {
 
 `stops` says which stuff stops a body and a bullet. Leaves only hide.
 
+A bullet goes through a wall of boards. `wood` says how many metres of wood a box holds from one side to the other: `Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves, wood: |box| if box.stuff == .Boards { 0.04 } else { 0 })`. It comes out slower and goes on, `field.sees` still says no, and `field.shields(from, to)` says whether anything keeps bullets out.
+
 ## What a soldier is
 
 The parts give you plain structs. You hold them in your own, beside your own states:
@@ -209,7 +211,7 @@ pub fn fly(field: Field, man: Soldier, at: Now) {
 
 `flies` moves one bullet by one step and says what it met. `at.near(other)` is the other soldier as the shooter's screen showed them, so whoever aims at what they see hits it, on a slow connection too.
 
-A hit here is a fall. A game with wounds writes them in the `Body` arm.
+A hit here is a fall. A game with wounds writes them in the `Body` arm. Behind boards a bullet does less: `round.force` is what they left it, 0 to 1. On the screen, `flies(…, pierces: |board| …)` hears of each wall of boards it goes through, with `board.at` where it went in and `board.out` where it came out, for the marks.
 
 ## The step
 

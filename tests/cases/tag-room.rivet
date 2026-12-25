@@ -1,0 +1,67 @@
+-- An Instance's attributes hold 1,024 bytes. Sixteen texts may be too long
+-- together, so who sets one that has no room is told which, and where.
+tag struct Page: Folder {
+    line_1: string = ""
+    line_2: string = ""
+    line_3: string = ""
+    line_4: string = ""
+    line_5: string = ""
+    line_6: string = ""
+    line_7: string = ""
+    line_8: string = ""
+    line_9: string = ""
+    line_10: string = ""
+    line_11: string = ""
+    line_12: string = ""
+    line_13: string = ""
+    line_14: string = ""
+    line_15: string = ""
+    line_16: string = ""
+    turned: int = 0
+}
+
+test("a text that has no room says so") {
+    let page = Page.add(Folder(Name: "Page", Parent: workspace), turned: 1)
+    let long = string.rep("x", 50)
+    page.line_1 = long
+    page.line_2 = long
+    page.line_3 = long
+    page.line_4 = long
+    page.line_5 = long
+    page.line_6 = long
+    page.line_7 = long
+    page.line_8 = long
+    page.line_9 = long
+    page.line_10 = long
+    page.line_11 = long
+    page.line_12 = long
+    page.line_13 = long
+    page.line_14 = long
+    page.line_15 = "short"
+    expect(page.line_14 == long)
+    page.line_16 = long
+}
+
+test("so does one given as the tag is") {
+    let long = string.rep("x", 50)
+
+    Page.add(
+        Folder(Name: "Full", Parent: workspace),
+        line_1: long,
+        line_2: long,
+        line_3: long,
+        line_4: long,
+        line_5: long,
+        line_6: long,
+        line_7: long,
+        line_8: long,
+        line_9: long,
+        line_10: long,
+        line_11: long,
+        line_12: long,
+        line_13: long,
+        line_14: long,
+        line_15: long,
+        line_16: long,
+    )
+}
