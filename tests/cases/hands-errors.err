@@ -1,0 +1,16 @@
+hands-errors.rivet:12:5: error[remote]: `Legs.reach` can't be sent: a struct in a player's hands holds no other
+  12 |     reach: Reach = Reach()
+     |     ^^^^^
+    help: write what it holds into this one
+hands-errors.rivet:23:5: error[remote]: `Hands.throw` can't be sent: a `Press` in a player's hands is always there
+  23 |     throw: Press? = nil
+     |     ^^^^^
+    help: `throw: Press = Press()`
+hands-errors.rivet:24:5: error[remote]: `Hands.stance` can't be sent: a player's hands hold no `Stance`
+  24 |     stance: Stance = .Up
+     |     ^^^^^^
+    help: they hold `Press`es, bools, numbers, Vector2s, Vector3s and structs of these
+hands-errors.rivet:25:5: error[remote]: `Hands.bag` can't be sent: a player's hands hold no `[int]`
+  25 |     bag: [int] = []
+     |     ^^^
+    help: they hold `Press`es, bools, numbers, Vector2s, Vector3s and structs of these

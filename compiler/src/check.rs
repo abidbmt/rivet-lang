@@ -146,6 +146,8 @@ pub fn check_names(
         walked: None,
         walkers: Vec::new(),
         walk_names: 0,
+        rules: None,
+        press: None,
         prelude: Vec::new(),
         inner: Vec::new(),
         inner_locals: Vec::new(),
@@ -829,6 +831,10 @@ struct Checker<'a> {
     walked: Option<StructId>,
     walkers: Vec<StructId>,
     walk_names: u32,
+    /// `rivet.act`'s `Rules` and `Press`: a player's hands are sent by their
+    /// types (`check/walks.rs`).
+    rules: Option<StructId>,
+    press: Option<StructId>,
     /// The `let`s a pattern's tuple adds at the start of its arm:
     /// `Ok((value, info))` binds the tuple, then takes it apart.
     prelude: Vec<TStmt>,
@@ -3634,10 +3640,13 @@ impl<'a> Checker<'a> {
                     }
                     if self.parts[m].name == crate::framework::WALKS {
                         self.walkers.push(sid);
-                    } else if self.parts[m].name == crate::framework::ACT
-                        && name.text == "RivetClock"
-                    {
-                        self.walked = Some(sid);
+                    } else if self.parts[m].name == crate::framework::ACT {
+                        match name.text.as_str() {
+                            "RivetClock" => self.walked = Some(sid),
+                            "Rules" => self.rules = Some(sid),
+                            "Press" => self.press = Some(sid),
+                            _ => {}
+                        }
                     }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
@@ -20375,6 +20384,12 @@ impl<'a> Checker<'a> {
                 let want = self.p.types.subst(want, &found);
                 self.expect(v, want);
             }
+        }
+        if self.rules == Some(s) && !given.iter().any(|(g, _)| g == "hands_hold") {
+            let hands = def.fields.iter().find(|f| f.0 == "hands");
+            let hands = hands.map_or(ERROR, |f| self.p.types.subst(f.1, &found));
+            let made = self.hands_hold(if told { ERROR } else { hands }, span);
+            given.push(("hands_hold".into(), made));
         }
         // Rivet's own to fill, now that its type is known.
         for (n, want, d) in &def.fields {
