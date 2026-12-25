@@ -1,5 +1,5 @@
 use mesh.{Sheet, Side, lay}
-use shapes.{copied, far_shape, skin_of}
+use shapes.{copied, far_shape}
 
 -- The country round a valley, which nobody gets to: hills with meadows, dry grass and woods on them, as far as one sees.
 -- Fields are of all sizes and lie as they come, and rows of trees follow the slopes: nothing stands on a grid.
@@ -220,7 +220,7 @@ let AT_ONCE = 120       -- trees put up in a frame
 
 pub client fn draw_hills(into: Folder, hills: Hills) {
     for from in strips() {
-        await lay(into, "Hills", ground_beyond(hills, from), skin_of("Turf"))
+        await lay(into, "Hills", ground_beyond(hills, from), "Turf")
         await task.wait()
     }
 

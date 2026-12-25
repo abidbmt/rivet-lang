@@ -6,6 +6,7 @@ import numpy as np
 from heap import Heap, unit
 
 SIZE = 1024
+DARK = 0.86
 # Name: left, top, wide, high in the picture; and what it shows in metres, from the middle out and from the ground up.
 CELLS = {
     'Oak1': (0, 0, 256, 256), 'Oak2': (256, 0, 256, 256), 'Oak3': (512, 0, 256, 256), 'Willow1': (768, 0, 256, 256),
@@ -27,12 +28,14 @@ def cell(at):
 
 
 def stand(h, middle, right, wide, high, at, round):
-    """A card whose two sides are lit each from its own side. Did both look up, a low sun behind them would turn them white."""
+    """A card whose two sides are lit a little each from its own side. Did both look up, a low sun behind them would turn
+    them white; and were it more, a tree of two crossed cards would be half light and half dark. It is darker than its
+    picture, as a crown is that shades itself."""
     a, b, c, d = at
     for side in (1, -1):
         out = np.cross(right * side, [0, 1, 0])
         h.card(middle, right * side * wide, (0, high, 0), at if side == 1 else (c, b, a, d),
-               lambda p: unit(out * 0.8 + np.array([0, 0.6, 0]) + right * np.dot(p, right) / wide * round), both=False)
+               lambda p: unit(out * 0.4 + np.array([0, 0.75, 0]) + right * np.dot(p, right) / wide * round * 0.6), both=False)
 
 
 def shapes():
@@ -126,7 +129,8 @@ def draw(glb, out):
             copies.append(c)
     shapes += copies
     sheet.paste(shoot(copies, 44, 11, (1024, 256)), (0, 768))
-    bleed(sheet).save(f'{out}/far.png')
+    a = np.asarray(bleed(sheet)).astype(np.float32) * np.float32([DARK, DARK, DARK, 1])
+    Image.fromarray(a.astype(np.uint8), 'RGBA').save(f'{out}/far.png')
 
 
 if __name__ == '__main__':

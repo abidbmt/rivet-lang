@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use rivet.window.{fit, room}
 use arena.{arena, screen}
-use bots.{begin_all}
+use bots.{begin_all, farm_goes_to}
 use field.{outside}
 use loading.{loading}
 use numbers.{METRE, numbers}
@@ -36,6 +36,7 @@ fn stands_in(man: Soldier) -> bool {
 -- Everybody at their walls, and nobody has the farm.
 pub fn begin_anew() {
     farm = Farm()
+    farm_goes_to(nil)
     begin_all()
 
     for man in arena.at.all {
@@ -60,6 +61,7 @@ fn count() {
 
     if south != north {
         farm.holder = if south > north { .South } else { .North }
+        farm_goes_to(farm.holder)
     }
 
     match farm.holder ?? return {

@@ -80,7 +80,7 @@ client fn load_ground() {
     let worn: [Instance] = []
 
     for skin in Skin.cases {
-        worn.push(skin_of("{skin}") ?? continue)
+        worn.push(skin_of("{skin}") ?? MaterialService.FindFirstChild("Valley{skin}") ?? continue)
     }
 
     await ContentProvider.PreloadAsync(worn)

@@ -79,6 +79,30 @@ license = "CC0"
 taken = "2026-12-24"
 
 [[credit]]
+files = ["art/grain/soil-color.jpg", "art/grain/soil-normal.jpg", "art/grain/soil-rough.jpg"]
+name = "brown_mud_03, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/brown_mud_03"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/litter-color.jpg", "art/grain/litter-normal.jpg", "art/grain/litter-rough.jpg"]
+name = "forest_leaves_03, changed"
+maker = "Rob Tuytel, Dimitrios Savva"
+source = "https://polyhaven.com/a/forest_leaves_03"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/yard-color.jpg", "art/grain/yard-normal.jpg", "art/grain/yard-rough.jpg"]
+name = "grass_path_3, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/grass_path_3"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["art/props.glb"]
 name = "old_military_crate, wooden_military_crate, metal_jerrycan_green, Barrel_01, old_tyre and wine_barrel_01, with fewer triangles"
 maker = "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"

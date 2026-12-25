@@ -68,7 +68,7 @@ fn block(name: string, at: Vector3, size: Vector3, parent: Instance) -> Part {
         CFrame: CFrame(at),
         Anchored: true,
         CanTouch: false,
-        Color: Color3.fromRGB(84, 76, 66),
+        Color: Color3.fromRGB(46, 41, 36),
         Material: .Slate,
         Parent: parent,
     )
