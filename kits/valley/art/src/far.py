@@ -1,4 +1,4 @@
-"""Trees as they look from far off: two crossed cards each, cut from one picture of the near ones.
+"""Trees as they look from far off: a card each, cut from one picture of the near ones.
    python3 far.py <the grown shapes' .glb> <folder of the pictures>   draws the picture; the export takes the shapes."""
 
 import sys
@@ -27,34 +27,26 @@ def cell(at):
     return ((x + 1) / SIZE, (y + 1) / SIZE, (x + w - 1) / SIZE, (y + h - 1) / SIZE)
 
 
-def stand(h, middle, right, wide, high, at, round, side_light):
-    """A card whose two sides are lit each from its own side. Did both look up, a low sun behind them would turn them white.
-    It is darker than its picture, as a crown is that shades itself."""
+def stand(h, middle, right, wide, high, at):
+    """A card with a side for each eye. It looks out and not up: what looks up mirrors the sun behind it, and turns white."""
     a, b, c, d = at
     for side in (1, -1):
         out = np.cross(right * side, [0, 1, 0])
-        h.card(middle, right * side * wide, (0, high, 0), at if side == 1 else (c, b, a, d),
-               lambda p: unit(out * side_light + np.array([0, 0.75, 0]) + right * np.dot(p, right) / wide * round * 0.6), both=False)
+        h.card(middle, right * side * wide, (0, high, 0), at if side == 1 else (c, b, a, d), unit(out * 0.8 + np.array([0, 0.5, 0])), both=False)
 
 
-def cross(h, high, wide, at):
-    """Two cards through one another leave four rooms between them, and one looks into one or two of these at a time. All that
-    stands round a room is lit from there, as that side of a crown is: a tree has no line down its middle, and against the
-    sun it is dark."""
+def crown(h, high, wide, at):
+    """A card that the game turns to the eye, lit as the round crown is that it shows: brighter toward the sun, darker away
+    from it, and dark where the sun is behind it."""
     a, b, c, d = at
     half = (a + c) / 2
-    for right in (np.array([1.0, 0, 0]), np.array([0, 0, 1.0])):
-        for end in (1, -1):
-            for side in (1, -1):
-                out, along = np.cross(right * side, [0, 1, 0]), right * end
-                mine = (half, b, c, d) if end == 1 else (a, b, half, d)
 
-                def normal(p):
-                    share = abs(np.dot(p, right)) / (wide / 2)
-                    return unit(along * (0.35 + 0.25 * share) + out * (0.35 - 0.15 * share) + np.array([0, 0.75, 0]))
+    def normal(p):
+        t = np.radians(65) * p[0] / (wide / 2)
+        return unit([np.sin(t) * 0.8, 0.35 + 0.2 * p[1] / high, np.cos(t) * 0.8])
 
-                h.card(along * wide / 4 + np.array([0, high / 2 - 0.15, 0]), right * side * wide / 2, (0, high, 0),
-                       mine if side == 1 else (mine[2], b, mine[0], d), normal, both=False)
+    for end, mine in ((-1, (a, b, half, d)), (1, (half, b, c, d))):
+        h.card((end * wide / 4, high / 2 - 0.15, 0), (wide / 2, 0, 0), (0, high, 0), mine, normal, both=False)
 
 
 def pylon(high=27.0):
@@ -74,12 +66,13 @@ def shapes():
         wide, high = box(name)
         h = Heap('far')
         if name.startswith('Hedge'):
-            stand(h, (0, high / 2 - 0.15, 0), np.array([1.0, 0, 0]), wide, high, cell(CELLS[name]), 0.3, 0.6)
+            # Longer than its place, and a little askew: the next one goes through it, and the hedge has no gaps.
+            stand(h, (0, high / 2 - 0.15, 0), unit([1.0, 0, 0.05]), wide * 1.18, high, cell(CELLS[name]))
         else:
-            cross(h, high, wide, cell(CELLS[name]))
+            crown(h, high, wide, cell(CELLS[name]))
         out[name + 'Far'] = h
     h = Heap('far')
-    stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD), 0, 0.6)
+    stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD))
     out['WoodFar'] = h
     out['PylonFar'] = pylon()
     return out

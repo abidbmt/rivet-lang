@@ -5,6 +5,7 @@ use rivet.person.{Person, Stance}
 use rivet.rifle.{Handling}
 use rivet.steps.{down_at, stride_at}
 use rivet.shapes.{Part, limbs_met}
+use rivet.skeleton.{ANKLE_AT, HEEL_AT, mirrored}
 use rivet.walk.{Limits, WalkHands, ahead_of, walk}
 
 -- The drawn soldier, walked over a flat field by the same step as the game's: where the hips, knees and feet are.
@@ -251,6 +252,61 @@ test("who is shot while lying stays where they lie") {
         let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
         expect(pose.joints[HEAD].Y < 0.45 * METRE)
         expect((pose.joints[HIPS].Position - was).Magnitude < 0.5 * METRE)
+    }
+}
+
+test("a foot on the ground stays where it is, and none goes through it") {
+    let ways = [
+        ("walks", WalkHands(there: true, walk: Vector2(0, 1))),
+        ("runs", WalkHands(there: true, walk: Vector2(0, 1), run: true)),
+        ("aims", WalkHands(there: true, walk: Vector2(0, 1), aim: true)),
+        ("goes to the side", WalkHands(there: true, walk: Vector2(1, 0))),
+        ("goes back", WalkHands(there: true, walk: Vector2(0.7, -0.7))),
+        ("goes low", WalkHands(there: true, walk: Vector2(0, 1), crouch: true)),
+    ]
+
+    for (what, hands) in ways {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        var low = 1e9
+        let slides: [number] = []
+        let was = [Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero]
+        let downs = [0, 0, 0, 0]
+
+        for i in 1..360 {
+            walk(near.body, ground, hands, how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+            -- The ball and the heel of each foot, on the sole.
+            let points = [
+                pose.joints[LEFT_FOOT + 1].Position,
+                pose.joints[LEFT_FOOT] * (HEEL_AT - ANKLE_AT),
+                pose.joints[RIGHT_FOOT + 1].Position,
+                pose.joints[RIGHT_FOOT] * (mirrored(HEEL_AT, 1) - mirrored(ANKLE_AT, 1)),
+            ]
+
+            for (k, point) in points.enumerate() {
+                if i > 60 {
+                    low = math.min(low, point.Y / METRE)
+
+                    -- In the first frame it is still coming down.
+                    if point.Y < 0.01 * METRE and downs[k] > 1 {
+                        slides.push(((point - was[k]) * Vector3(1, 0, 1)).Magnitude / METRE * 60)
+                    }
+                }
+
+                was[k] = point
+                downs[k] = if point.Y < 0.01 * METRE { downs[k] + 1 } else { 0 }
+            }
+        }
+
+        slides.sort(|a, b| a < b)
+        let middle = slides[slides.len() // 2 + 1]
+        let most = slides[math.ceil(slides.len() * 0.99)]
+        print("who {what}: {slides.len()} on the ground, sliding {middle} m/s, 99 of 100 below {most}, at most {slides[slides.len()]}, the lowest at {low} m")
+        expect(middle < 0.01 and most < 0.5)
+        expect(low > -0.005)
     }
 }
 

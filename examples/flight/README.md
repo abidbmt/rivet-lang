@@ -92,6 +92,8 @@ Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, t
 
 An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step. An empty gun is full again after 6 seconds, until there is a runway to land on for more.
 
+Above 800 knots the engine breaks, at sea level from Mach 1.21 on. The flight manual allows no more (page 1-108), and this first engine doesn't hold its own pressure back above it. How fast it breaks, ten seconds at 50 knots too many, is ours.
+
 A hit counts for the part it meets: rounds beside the body hurt that wing, rounds from behind the engine, and all others the tank. A wing without its outer half carries 0.15 less of all the lift and rolls the aircraft to that side, the more the harder it pulls; both follow from the wing's shape. A hit engine gives down to a fifth of its push, and a holed tank loses up to 6 kg a second; these two are guesses. The panel names what is hit, and the crew at the runway mends it. With one wing half gone the mouse still flies it, but a turn of 60° takes 5 seconds and not 4.
 
 Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
@@ -127,7 +129,7 @@ Not solid yet: trees, houses, the airfield's sheds and its tower, and another ai
 | What | Ours | Published |
 |---|---|---|
 | Top speed at 40,000 ft | Mach 2.06 | [2.05](https://www.f-16.net/) |
-| Top speed at sea level | Mach 1.39 | 1.2, probably what the airframe may do |
+| Top speed at sea level | Mach 1.39 for some seconds, then the engine breaks | 800 knots, Mach 1.2, is the most the manual allows |
 | Best climb at sea level | 56,000 ft/min | 50,000 to 62,000 |
 | The turn it can keep at 15,000 ft | 14.3 to 14.8°/s | [about 14](https://www.f-16.net/forum/viewtopic.php?p=295883) |
 | The hardest turn at 15,000 ft | 17 to 20°/s | 18 to 20 |

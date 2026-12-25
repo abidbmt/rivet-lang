@@ -1,4 +1,5 @@
 use rivet.metre.{METRE}
+use shapes.{turns}
 
 -- Trees by the square of ground they stand on: whole near the eye, and as a picture of themselves from far off.
 
@@ -12,11 +13,52 @@ struct Square {
 
 let SQUARE = 40         -- metres
 let NEAR = 150          -- metres to where a tree is a picture of itself
+let TURNED = 40         -- pictures looked at in a frame, whether they still face the eye
 let AT_ONCE = 60        -- parts put into the world or taken out of it in a frame, and at least a square's
 
 client let squares: [Square] = []
 client let found: [Vector3: Square] = [:]
 client var turn = 0
+
+-- A picture of a tree, which faces the eye wherever that is.
+struct Facing {
+    part: MeshPart
+    way: Vector3 = Vector3.zero
+}
+
+client let facing: [Facing] = []
+client var next = 0
+
+client fn turn_to(one: Facing, eye: Vector3) {
+    let at = one.part.Position
+    let way = (eye - at) * Vector3(1, 0, 1)
+
+    -- From closer than it is ever shown, or already facing the eye but for ten degrees.
+    if way.Magnitude < 1 or way.Unit.Dot(one.way) > 0.985 {
+        return
+    }
+
+    one.way = way.Unit
+    one.part.CFrame = CFrame.lookAt(at, at - way)
+}
+
+-- From now on this picture turns to the eye, about its own middle.
+pub client fn face(picture: MeshPart) {
+    let one = Facing(part: picture)
+    facing.push(one)
+
+    if let camera = workspace.CurrentCamera {
+        turn_to(one, camera.CFrame.Position)
+    }
+}
+
+-- A few of them each frame: it takes many frames until a tree seems turned away.
+client fn turn_some(eye: Vector3) {
+    for _ in 1..math.min(TURNED, facing.len()) {
+        next = next % facing.len() + 1
+        turn_to(facing[next], eye)
+    }
+}
 
 client fn square_at(at: Vector3) -> Square {
     let corner = Vector3(math.floor(at.X / SQUARE), 0, math.floor(at.Z / SQUARE)) * SQUARE
@@ -47,6 +89,10 @@ pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart? = nil) {
     square.parts += whole.len()
 
     if let picture = picture {
+        if turns(picture.Name) {
+            face(picture)
+        }
+
         picture.Parent = square.far
         square.parts += 1
     }
@@ -55,6 +101,7 @@ pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart? = nil) {
 -- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that whoever puts
 -- his eye to a sight doesn't stop the picture.
 pub client fn draw_near(camera: Camera) {
+    turn_some(camera.CFrame.Position)
     let eye = camera.CFrame.Position / METRE
     let way = camera.CFrame.LookVector
     let closer = 70 / camera.FieldOfView
