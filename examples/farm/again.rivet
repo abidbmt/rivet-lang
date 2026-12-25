@@ -460,13 +460,13 @@ client fn covers(mine: Stance?, theirs: Stance?) -> string {
     let they_were = covered(head_of(me), them)
 
     if i_was and they_were {
-        "You both stood up behind cover"
+        "You both looked out from behind cover"
     } else if they_were {
-        "They stood behind cover, and you in the open"
+        "They had cover, and you had none"
     } else if i_was {
-        "You stood up behind your cover"
+        "You looked out from behind your cover, and they had none"
     } else {
-        "Nothing between you could stop a bullet"
+        "Neither of you had cover"
     }
 }
 
@@ -533,6 +533,14 @@ client fn why_mine(now: Showing) -> [string] {
     lines
 }
 
+-- Whether the one who fell had cover, as the one who shot had them on their screen.
+client fn had_cover(now: Showing) -> bool {
+    let view = scene.eyes(now.death.shooter, now.fired)
+    let gun = body_in(now.death.shooter, view) ?? return false
+    let body = body_in(now.death.victim, view) ?? return false
+    covered(head_of(gun), body)
+}
+
 -- A round that leaves within six degrees of somebody was meant for them.
 client let AT_THEM = math.cos(math.rad(6))
 
@@ -549,14 +557,17 @@ client fn why_theirs(now: Showing) -> [string] {
         if all.len() > 0 and all[1].sight == .Leaves { "They fired through the leaves." } else { "They fired at what little they saw of you." }
     } else {
         let what = if all[1].sight == .Head { "your head" } else { "you" }
+
+        -- Who looks out from behind a wall isn't in plain sight, or the two reasons speak against each other.
+        let how = if had_cover(now) { "could see {what} past your cover" } else { "had {what} in plain sight" }
         let long = first * 4 / RATE
 
         if first == all.len() {
-            "They had {what} in plain sight for all these seconds."
+            "They {how} for all these seconds."
         } else if long < 0.3 {
             "They fired the moment they saw {what}."
         } else {
-            "They had {what} in plain sight for {seconds(first * 4)} before the shot."
+            "They {how} for {seconds(first * 4)} before the shot."
         }
     })
 
@@ -683,8 +694,9 @@ client fn line_parts(count: int) -> [BasePart] {
 -- The line's pieces in each step of the bullet, each as wide as it takes to be seen from the eye.
 client let PIECES = 6
 
--- Lays the bullet's line as far as it has come by now. Next to the eye it fades: a line from the gun one looks along,
--- or into one's own head, would cross the whole picture.
+-- Lays the bullet's line as far as it has come by now. It is two centimetres thick, and so grows toward the eye as
+-- anything does: as thin near as far, a line that comes at one stands in the picture like a stake. Next to the eye it
+-- fades: a line from the gun one looks along, or into one's own head, would cross the whole picture.
 client fn draw_line(now: Showing, view: SceneView) {
     let steps = now.way.len() - 1
     let all = steps * PIECES
@@ -701,13 +713,13 @@ client fn draw_line(now: Showing, view: SceneView) {
         let from = place(math.min(i - 1, all) / PIECES)
         let to = place(math.min(i, all) / PIECES)
         let far = ((from + to) / 2 - camera.CFrame.Position).Magnitude
-        part.Transparency = 1 - math.clamp((far / METRE - 1.5) / 3, 0, 1)
+        part.Transparency = 1 - math.clamp((far / METRE - 2) / 8, 0, 1)
 
         if i > all {
             part.Size = Vector3.one * math.max(far * thin * 4, 0.15)
             part.CFrame = CFrame(to)
         } else {
-            let wide = math.max(far * thin, 0.01)
+            let wide = math.max(far * thin, 0.02 * METRE)
             part.Size = Vector3(wide, wide, (to - from).Magnitude)
             part.CFrame = CFrame.lookAt((from + to) / 2, to)
         }

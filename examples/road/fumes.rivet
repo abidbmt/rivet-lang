@@ -5,7 +5,7 @@ use harm.{BOILS}
 use numbers.{METRE}
 use things.{Car}
 use vehicle.{Job, Vehicle}
-use wet.{Wet, wets}
+use wet.{Wet, dry_what_is_left, leave, wets}
 
 -- What comes out of a vehicle that was hit, for whoever looks: flames and black smoke, steam from a hot engine, what runs
 -- out under it, and the jet of burning powder over the roof. The flames and the smoke are films, made by art/fire/fire.py.
@@ -196,7 +196,7 @@ client fn made(vehicle: Vehicle, number: int) -> Fumes {
         drops.Transparency = NumberSequence(0.3)
         drops.Acceleration = Vector3(0, -40, 0)
         drops.Rate = 45
-        let wet = Wet(folder: Folder(Name: "Wet", Parent: base), tint: tint)
+        let wet = Wet(folder: Folder(Name: "Wet", Parent: workspace), tint: tint)
         leaks.push(Leak(place: Vector3(place.X, 0, place.Z), drops: drops, wet: wet))
     }
 
@@ -285,10 +285,16 @@ client fn put(fumes: Fumes, found: Aboard, dt: number) {
 }
 
 pub client fn draw_fumes(dt: number) {
+    dry_what_is_left(dt)
+
     for (number, gone) in all {
         if screen.at.thing(number) == nil {
             gone.base.Destroy()
             all.remove(number)
+
+            for leak in gone.leaks {
+                leave(leak.wet)
+            }
         }
     }
 
