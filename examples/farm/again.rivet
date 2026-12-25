@@ -15,7 +15,7 @@ use keys.{Keys}
 use numbers.{METRE, numbers}
 use others.{act_out, drawing}
 use rivet.shapes.{shapes}
-use remember.{Seen, heard_then, last_seconds, seen_at}
+use remember.{Seen, heard_then, hurt_before, last_seconds, seen_at}
 use shown.{dust_again, hand, play_noise}
 use soldier.{Near, Noise, Side, Soldier, fallen, limits}
 use told.{line, silent}
@@ -1063,7 +1063,7 @@ client fn look_as_seen(now: Showing, seen: Seen) {
     if now.held > 0 {
         hand?.put_away()
     } else {
-        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free)
+        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free, seen.work)
         hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)
     }
@@ -1205,6 +1205,7 @@ client fn draw_scene(now: Showing, dt: number) {
         Above => (0, death.shooter)
     }
 
+    let begins = now.eyes == .Mine and now.own.first()?.clock == now.clock
     let seen = go_on(now, dt * now.speed)
     let view = view_of(now, me, seen)
     let ends = now.held > 0 and now.eyes != .Above
@@ -1221,6 +1222,10 @@ client fn draw_scene(now: Showing, dt: number) {
     }
 
     let found = draw_cast(now, me, other, view, dt * now.speed)
+
+    if begins {
+        hurt_before(now.clock)
+    }
 
     -- The hit before the last one, when it comes by.
     let since = now.time - death.hurt

@@ -37,8 +37,6 @@ asset struct Land {
 let FAR = 16384
 let CELL = 4096
 let AROUND = 72000 / STUD
-let SPECKS = 70
-let ROOM = 420
 
 -- How far one sees: there the sea is as light as the sky over it.
 pub let SEES = 34000 / STUD
@@ -58,10 +56,7 @@ struct Isle {
 
 client let world = Folder(Name: "World", Parent: workspace)
 client let isles: [Isle] = []
-client let specks: [Instance] = []
-client let speck_at: [Vector3] = []
 client var sea: Part? = nil
-client var long = 0.35
 
 -- From the model's place to the drawn one.
 pub client fn drawn_at(at: Vector3) -> Vector3 {
@@ -161,18 +156,9 @@ pub client fn build_world() {
     build_sea()
     build_clouds(world)
 
-    let dice = Random.new(11)
-
     for part in build_field() {
         part.part.Parent = world
         isles.push(Isle(part: part.part, middle: (Vector3(6200, 0, -10500) + FIELD + part.at) / STUD))
-    }
-
-    for _ in 1..SPECKS {
-        let speck = plain(Vector3(0.35, 0.35, 0.35), Color3(0.93, 0.95, 0.97))
-        speck.Transparency = 0.85
-        specks.push(speck)
-        speck_at.push(Vector3(dice.NextNumber(), dice.NextNumber(), dice.NextNumber()) * ROOM)
     }
 }
 
@@ -225,29 +211,6 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
         water.CFrame = CFrame(Vector3(at.X, -0.5, at.Z) - origin)
     }
 
-    -- The specks stand in the air; one that is left behind comes again in front. Each is drawn as long
-    -- as it moves in a frame of a sixtieth, as an eye would see it.
-    let shown: [CFrame] = []
-    let along = if speed.Magnitude > 1 { CFrame.lookAt(Vector3.zero, speed.Unit) } else { CFrame() }
-    let size = Vector3(0.08, 0.08, math.clamp(speed.Magnitude / STUD / 60, 0.3, 24))
-
-    for spot in speck_at {
-        let off = spot - at
-        let near = Vector3((off.X + ROOM / 2) % ROOM, (off.Y + ROOM / 2) % ROOM, (off.Z + ROOM / 2) % ROOM) - Vector3.one * (ROOM / 2)
-        shown.push(along + (at + near - origin))
-    }
-
-    if math.abs(long - size.Z) > 1 {
-        long = size.Z
-
-        for speck in specks {
-            if let part = speck as? Part {
-                part.Size = size
-            }
-        }
-    }
-
-    workspace.BulkMoveTo(specks, shown, .FireCFrameChanged)
     far
 }
 

@@ -44,7 +44,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 | [holds.rivet](holds.rivet) | Each lever moved by nothing, half and full |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and go before the mouse: from W, S, A or D on the keys fly, the circle goes along with the nose, and let go, the aircraft stays as they left it. The mouse has it again from there as soon as it moves. Moved while a key is held, it steers what the key doesn't: A rolls, and the mouse pulls.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and go before the mouse: from W, S, A or D on the keys fly, the circle goes along with the nose, and let go, the aircraft stays as they left it. The mouse has it again from there as soon as it moves. Moved while a key is held, it steers what the key doesn't: with A held it pulls each time it comes upright, up to 5 g, and the nose reaches the circle once A is let go.
 
 | Key | What it does | With a controller |
 |---|---|---|

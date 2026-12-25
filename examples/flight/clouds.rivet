@@ -71,13 +71,18 @@ struct Cloud {
     -- Where it is drawn, how much of the near ones shows, and how clear the far one is.
     drawn: Vector3 = Vector3.zero
     shown: number = 0
-    clear: number = 0
+    clear: number = 1
 }
 
 client let clouds: [Cloud] = []
 client let kinds: [string: [MeshPart]] = [:]
 client var held: Instance? = nil
 client var inside: BasePart? = nil
+
+-- One of each of their parts, painted, to be loaded before one sees it: a cloud without its paint is white and looks like
+-- folded paper.
+client let painted = Folder(Name: "Clouds")
+client var loaded = false
 
 -- One part of a cloud: 1 stud large, with a mesh as large as it needs. So Roblox moves it at once, where it takes long over
 -- parts of 2,000 studs.
@@ -132,7 +137,7 @@ client fn shadow_of(foot: BasePart, middle: Vector3, off: Vector3, wide: number,
         FaceCamera: false,
         Segments: 1,
         Color: ColorSequence(Color3.fromRGB(5, 17, 30)),
-        Transparency: NumberSequence(0.55),
+        Transparency: NumberSequence(1),
         Parent: foot,
     )
 }
@@ -141,6 +146,7 @@ client fn build_cloud(kind: string, middle: Vector3, size: number, into: Instanc
     let shapes = kinds[kind] ?? return
     let far = shapes.find(|shape| string.find(shape.Name, "Far") != nil) ?? return
     let piece = shaped(far, size, into)
+    piece.part.Transparency = 1
     let wide = far.Size.X * LARGER * size
     let deep = far.Size.Z * LARGER * size
 
@@ -161,6 +167,7 @@ pub client fn build_clouds(into: Instance) {
     for thing in Vapor.heaps.GetChildren() {
         let shape = thing as? MeshPart ?? continue
         let kind = string.match(shape.Name, "^%a+") ?? ""
+        let _ = shaped(shape, 1, painted)
 
         if let known = kinds[kind] {
             known.push(shape)
@@ -173,6 +180,11 @@ pub client fn build_clouds(into: Instance) {
         let ball = shaped(shape, 1, into).part
         ball.Transparency = 1
         inside = ball
+    }
+
+    spawn {
+        await ContentProvider.PreloadAsync([painted])
+        loaded = true
     }
 
     let dice = Random.new(23)
@@ -227,21 +239,26 @@ client fn come_near(cloud: Cloud) {
     }
 }
 
--- How white it is at a place so far from a cloud's foot, 0 to 1. It begins 80 m before the balls that fill the cloud and is
+-- How white it is at a place so far from a cloud's foot, 0 to 1. It begins 170 m before the balls that fill the cloud and is
 -- closed 25 m before them, about where the skin is.
 fn deep_in(balls: [Ball], place: Vector3) -> number {
     var deep = 0.0
 
     for ball in balls {
         let out = (ball.at - place).Magnitude - ball.wide * 1.08
-        deep = math.max(deep, 1 - (out - 25 / STUD) / (55 / STUD))
+        deep = math.max(deep, 1 - (out - 25 / STUD) / (145 / STUD))
     }
 
-    math.min(deep, 1)
+    deep = math.min(deep, 1)
+    deep * deep * (3 - 2 * deep)
 }
 
 -- After the camera has its place. Gives how deep in a cloud the eye is, 0 to 1.
 pub client fn show_clouds(eye: CFrame) -> number {
+    if not loaded {
+        return 0
+    }
+
     let here = eye.Position
     var deep = 0.0
 
@@ -289,7 +306,7 @@ pub client fn show_clouds(eye: CFrame) -> number {
 
 -- What the clouds are made of and painted with, to be loaded before one sees it.
 pub client fn all_clouds() -> Instance {
-    Vapor.heaps
+    painted
 }
 
 test("it is white in the heart of every cloud, and clear beside it and under it") {

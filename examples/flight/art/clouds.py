@@ -16,7 +16,22 @@ SUN = np.array([.8387, .4461, .3124]); SUN /= np.linalg.norm(SUN)
 CELL = 9.0
 TONES, WISPS = 32, 2            # how many tones and shapes the wisps' picture has
 SMALLER = 10                    # the file has all that much smaller, since Roblox takes no mesh over 573 m
-SHADES = np.array([[104, 122, 152.], [140, 156, 182.], [178, 190, 208.], [214, 220, 228.], [255, 253, 248.]])
+# What an eye shall see on the screen, from shade to sun. The bright ones lie far apart, so that a cloud keeps its shape with
+# the sun behind the eye: photographs have as much between the knobs of a sunny side and its creases.
+LEVELS = [0, .25, .5, .72, .88, .95, 1]
+SEEN = np.array([[122, 137, 165.], [146, 159, 183.], [171, 182, 200.], [193, 201, 214.], [214, 219, 226.], [229, 231, 234.], [242, 241, 238.]])
+
+
+def painted(seen):
+    """The paint that Roblox shows as `seen`. Of light x, 0 to 1, it shows 1 - exp(-2.3 x) in this game's sun: measured in a
+    film, where paint of 161, 218 and 255 came out as 198, 231 and 242."""
+    s = seen / 255
+    light = np.where(s < .04, s / 12.92, ((s + .055) / 1.055) ** 2.4)
+    x = np.clip(-np.log(1 - light) / 2.3, 0, 1)
+    return (1.055 * x ** (1 / 2.4) - .055) * 255
+
+
+SHADES = painted(SEEN)
 
 
 def noise(shape, cells, dice, octaves=4, rough=.5):
@@ -140,7 +155,7 @@ class Field:
             sky += w * (.55 * np.exp(-s / 40) + .45 * np.exp(-s / 220))
         sky /= sum(w[3] for w in ways)
         # Its folds are darker than its bulges, on the bright side too.
-        folds = sum(w * (self.at(b, places) - .5) for w, b in ((1.7, self.near), (1.3, self.wide)))
+        folds = sum(w * (self.at(b, places) - .5) for w, b in ((1.3, self.near), (2.3, self.wide)))
         return np.clip((.58 * sun * (.25 + .75 * faces) + .33 * sky) * np.clip(1 - folds * deep, .45, 1.12), 0, 1)
 
 
@@ -208,8 +223,7 @@ class Piece:
 
 
 def tint(t):
-    at = np.linspace(0, 1, len(SHADES))
-    return np.stack([np.interp(t, at, SHADES[:, k]) for k in range(3)], -1)
+    return np.stack([np.interp(t, LEVELS, SHADES[:, k]) for k in range(3)], -1)
 
 
 def picture(dice, n=1024):
@@ -288,19 +302,20 @@ def parts(name, c):
     # One of six is larger and faint: the haze round the rims.
     faint = dice.uniform(0, 1, m) < .16
     s = np.minimum(np.where(faint, s * 1.9, s), 150)
-    # Half of them lie on the skin like scales, a little turned up. The others stand in it, for the rims.
-    lies = ~faint & (dice.uniform(0, 1, m) < .5)
+    # Most lie on the skin like scales, a little turned up. The others stand in it, for the rims, and are faint: a dense one
+    # seen from its edge would stand out of the rim like a hair.
+    lies = ~faint & (dice.uniform(0, 1, m) < .72)
     any_way = dice.standard_normal((m, 3))
     flat = np.cross(n, any_way); flat /= np.linalg.norm(flat, axis=1)[:, None]
     lean = np.where(lies[:, None], flat + n * dice.uniform(-.1, .45, m)[:, None], n * np.where(faint, .2, .7)[:, None] + any_way * .8)
     lean /= np.linalg.norm(lean, axis=1)[:, None]
     side = np.cross(lean, np.where(lies[:, None], n, dice.standard_normal((m, 3)))); side /= np.linalg.norm(side, axis=1)[:, None]
-    # Wider than it is tall, and half sunk in: a card seen from its edge would stand out of the rim like a hair.
+    # Wider than it is tall, and half sunk in.
     foot = p - n * (s * np.where(faint, .06, np.where(lies, -.02, .16)))[:, None]
     a, b = side * (s * .62)[:, None], lean * (s * np.where(faint | lies, .5, .33))[:, None]
     q = np.stack([foot - a - b, foot + a - b, foot + a + b, foot - a + b], 1)
     row = np.clip(np.round(c['ptone'] * (TONES - 1) + dice.uniform(-.3, .3, m)), 0, TONES - 1)
-    kind = faint.astype(int); flip = dice.integers(0, 2, m)
+    kind = (~lies).astype(int); flip = dice.integers(0, 2, m)
     e, w = 1.5 / 1024, 1 / 8
     column, row = place_of(row.astype(int), kind)
     u0, u1 = column * w + e, (column + 1) * w - e
@@ -357,7 +372,7 @@ if __name__ == '__main__':
     way = np.einsum('ij,ij->i', np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), v[f].mean(1))
     f = np.where((way > 0)[:, None], f[:, ::-1], f)
     up = v[:, 1] / 150
-    pieces.append(Piece('Inside', 'Far', v / SMALLER, np.stack([np.full(len(v), .5), .70 + .12 * up], 1), f.reshape(-1)))
+    pieces.append(Piece('Inside', 'Far', v / SMALLER, np.stack([np.full(len(v), .5), .84 + .10 * up], 1), f.reshape(-1)))
     for one in pieces:
         one.kind = 'Cloud'
     write_glb(os.path.join(out, 'clouds.glb'), pieces, None, dict(Cloud=dict(color=(1, 1, 1, 1), rough=1.0)))

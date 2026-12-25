@@ -7,8 +7,7 @@ a place that is being taken
       Frame  size {0, 90}, {0, 6}
         Frame  size {0.6, 0}, {1, 0}
 
-  small  computer: "ore for cars" is 14 high, too small to read there
-  small  TV: "Ore field" is 18 high, too small to read there (1 more like it)
+  small  TV: "Ore field" is 24 high, too small to read there (1 more like it)
 
 the war from above
   ScreenGui  "War"
@@ -29,13 +28,10 @@ the war from above
           UIPadding
           TextLabel  text "Ore field"  size {0, 0}, {0, 0}
       TextLabel  text "Hold on, and push at their base"  size {0, 0}, {0, 0}
-        UISizeConstraint
         UIPadding
       TextLabel  text "Men a minute: 30 to us, 15 to them.  Fallen: 0 of ours, 0 of theirs"  size {0, 0}, {0, 0}
-        UISizeConstraint
         UIPadding
       TextLabel  text "We hold the Crossroads"  size {0, 0}, {0, 0}
-        UISizeConstraint
         UIPadding
       Frame  size {1, 0}, {0, 0}
         UISizeConstraint

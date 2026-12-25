@@ -10,6 +10,7 @@ use ways.{Ways}
 let BESIDE = 7      -- metres from a mate who lies behind something: near enough
 let LEFT = 25       -- whoever is farther from him has gone with others
 let AGAIN = 11      -- seconds until they are spoken to again
+let THERE = 4       -- and until the next word once they came and lie beside whoever called them
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
 let WORTH = 25       -- metres that one direction more is worth
 let WALK = 0.3       -- and a metre of the way there
@@ -21,7 +22,14 @@ let WAITS_FOR = 8   -- and the seconds he waits for them
 
 pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
     for player in evening.of_squad(squad.number) {
-        if player.player == nil or player.leads() or not player.on_foot() or evening.clock - player.told < if squad.scheme is .In { 2 * AGAIN } else { AGAIN } {
+        if player.player == nil or player.leads() or not player.on_foot() {
+            continue
+        }
+
+        let came = evening.of_squad(squad.number).any(|man| man.minds == player.id and (man.place() - player.at).Magnitude < BESIDE * METRE)
+        let pause = if squad.scheme is .In { 2 * AGAIN } else if came and squad.quiet { THERE } else { AGAIN }
+
+        if evening.clock - player.told < pause {
             continue
         }
 
