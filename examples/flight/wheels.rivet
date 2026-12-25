@@ -201,19 +201,25 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
 }
 
 -- The speed for the last mile, in m/s: 125 knots, and 4 more for each 1,000 pounds of fuel.
-pub fn last_mile(fuel: number) -> number {
+fn last_mile(fuel: number) -> number {
     from_knots(125 + 4 * fuel / 453.6)
+}
+
+-- What one comes in with: 8 knots more, and so at 11 degrees to the air where that is 13. The flight manual has both
+-- ways, and from this one the pilot sees the runway over the nose. Without power it settles to 13 before it touches.
+pub fn comes_in(fuel: number) -> number {
+    last_mile(fuel) + from_knots(8)
 }
 
 -- The throttle that brings it to that speed and holds it there.
 pub fn holds_speed(body: Body, inside: Inside, throttle: number) -> number {
     let speed = body.speed.Magnitude
     let changes = body.pull.Dot(body.speed) / math.max(speed, 1)
-    let want = math.clamp((last_mile(inside.fuel) - speed) * 0.15, -4, 2)
+    let want = math.clamp((comes_in(inside.fuel) - speed) * 0.15, -4, 2)
     math.clamp(throttle + (want - changes) * 0.004, 0.02, 0.76)
 }
 
 -- The air brake's part in it.
 pub fn holds_back(body: Body, inside: Inside) -> bool {
-    body.speed.Magnitude > last_mile(inside.fuel) * 1.12
+    body.speed.Magnitude > comes_in(inside.fuel) * 1.12
 }

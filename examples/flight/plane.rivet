@@ -5,7 +5,7 @@ use gun.{Gun, Rounds, hurts, meets, shoot}
 use ground.{pulls_up, saves}
 use sense.{Pilot, bear}
 use units.{STUD, studs}
-use wheels.{Broke, RUNWAY, Wheels, handle, last_mile, on_runway, touch}
+use wheels.{Broke, RUNWAY, Wheels, comes_in, handle, on_runway, touch}
 
 -- Half its fuel.
 pub let HALF = 1581
@@ -89,10 +89,10 @@ pub fn ahead_of(leader: Body, metres: number, side: number) -> Near {
 -- Three miles before Haven's runway, on the slope that ends a little behind its near end, with the wheels out.
 pub fn before_runway(place: int) -> Near {
     let near = start()
-    let speed = last_mile(HALF)
+    let speed = comes_in(HALF)
     let slope = math.rad(3)
     let back = 5000.0 + place * 500
-    let up = math.rad(9.5) / 2
+    let up = math.rad(7.7) / 2
     let turn = -math.pi / 4
     near.body.at = (RUNWAY + Vector3(-1150 - back, math.tan(slope) * back + 2, 0)) / STUD
     near.body.speed = Vector3(math.cos(slope), -math.sin(slope), 0) * speed
@@ -101,7 +101,7 @@ pub fn before_runway(place: int) -> Near {
     near.body.power = 12
     near.stick.throttle = 0.18
     near.inside.wheels = 1
-    near.inside.angle = 12.5
+    near.inside.angle = 10.7
     near.wheels.down = true
     near
 }

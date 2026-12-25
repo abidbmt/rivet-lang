@@ -59,6 +59,7 @@ H shows every key. Until then one line at a time says what is of use just now, a
 | The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea and the islands' hills |
 | Wheels 7 ft 9 in and 13 ft 2 in apart, out below 300 knots, the nose wheel turns 32° | the same | [T.O. 1F-16A-1](https://archive.org/details/f-16ab-flight-manual), 1-2, 1-46, 2-14 |
 | The last mile: 13° to the air at 125 knots, and 4 more for each 1,000 lb of fuel | 12.0° to 12.7° | T.O. 1F-16A-1, figure 2-3 |
+| It comes in 8 knots faster, at 11°, to see the runway over the nose, and touches at 13° | 10.7° to 11.1°, down at 13° | T.O. 1F-16A-1, "Landing configuration" |
 | Without its engine: 7 miles for 5,000 ft, and 30% less with the wheels, best at 170 knots, so 6 m for each metre down | 6.1 m | T.O. 1F-16A-1, figure 3-10 |
 | The pilot faints | 15% longer than that | [FAA AC 91-61](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC%2091-61.pdf): 4.7 g for the sight, 5.4 for the mind |
 | The air moves | always a little, and on a tenth of the way ten times as much | [NASA TM-4511](https://ntrs.nasa.gov/citations/19940010351), table 2-79b, light and moderate |
