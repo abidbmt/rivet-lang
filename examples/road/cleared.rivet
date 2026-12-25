@@ -48,9 +48,12 @@ test("the road is cleared place after place, the truck gets through, and it goes
 
     expect(came == 13 and orders.name == "the farm" and orders.left == 0)
     let truck = others(0).find(|one| one.model == .Truck and one.side == .West)!
-    expect(truck.motion.at.X < 600)
-    put(truck, 600)
-    await task.wait(9)
+    expect(truck.motion.at.X < 560)
+
+    -- Where no wreck stands: it would be thrown off it.
+    let free = [600, 590, 580, 570].find(|x| others(0).all(|one| math.abs(one.motion.at.X - x) > 12))!
+    put(truck, free)
+    await task.wait(13)
     print("the truck at {truck.motion.at.X}")
     expect(orders.word == "The truck is through.")
 
@@ -69,15 +72,9 @@ test("a place is ours when one of our cars is there, and with the next one far a
         with_crew(one).lost = true
     }
 
+    -- Nobody is left there, and we are at the camp: somebody comes from the place after it.
     await task.wait(2)
-    expect(orders.name == "the first bend" and orders.open)
-    put(car, -600)
-    await task.wait(1)
-    expect(orders.name == "the second bend" and not orders.open)
-
-    -- Back at the camp nobody of theirs is near.
-    put(car, -690)
-    await task.wait(1)
+    expect(orders.name == "the first bend" and orders.open and theirs().len() == 1)
     let before = theirs()[1].motion.at.X
     await task.wait(14)
     let after = theirs()[1].motion.at.X
@@ -85,4 +82,8 @@ test("a place is ours when one of our cars is there, and with the next one far a
 
     -- Uphill from a stand he is slow.
     expect(after < before - 5)
+
+    put(car, -600)
+    await task.wait(1)
+    expect(orders.name == "the second bend" and not orders.open)
 }

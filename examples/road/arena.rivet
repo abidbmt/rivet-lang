@@ -13,19 +13,41 @@ use things.{Car, Hands, Kept, Mover, Near, Now, Sight, What, car_of, kind_of, ma
 pub let PUTS_BACK = 3    -- seconds
 pub let SLOW = 1.5       -- metres a second
 let NEAR = 9             -- metres between two middles
+let CLEAR = 7            -- and with room between the two
+
+-- Metres east, where nobody stands in the middle of the road: where it is, or as far behind it as it takes.
+fn clear_of_others(mover: Mover, car: Car, at: Now) -> number {
+    let behind = -math.sign(car.motion.at.LookVector.X)
+    var x = car.motion.at.X
+
+    for _ in 1..4 {
+        let there = ground.on_road(x)
+
+        if not at.things().any(|thing| {
+            let its = car_of(thing.near) ?? return false
+            thing.id != mover.id and (its.motion.at.Position - there).Magnitude < CLEAR
+        }) {
+            return x
+        }
+
+        x += behind * CLEAR
+    }
+
+    car.motion.at.X
+}
 
 -- Back onto the middle of the road, on its wheels, some seconds after the driver asked for it: at once, it would be a way
 -- to dodge a shell. Only the server does it. When the car rolls off meanwhile, that is the end of it.
-fn put_back(mover: Mover, car: Car, tick: int) {
+fn put_back(mover: Mover, car: Car, at: Now) {
     let kept = mover.kept()
     let asked = mover.hands.back.take()
 
     if car.motion.speed.Magnitude > SLOW or not car.able.steers or car.lost {
         kept.put_back = 0
     } else if asked and kept.put_back == 0 {
-        kept.put_back = tick + PUTS_BACK * RATE
-    } else if kept.put_back > 0 and tick >= kept.put_back {
-        let x = math.clamp(car.motion.at.X, WEST + 20, -WEST - 20)
+        kept.put_back = at.tick + PUTS_BACK * RATE
+    } else if kept.put_back > 0 and at.tick >= kept.put_back {
+        let x = math.clamp(clear_of_others(mover, car, at), WEST + 20, -WEST - 20)
         let east = if car.motion.at.LookVector.X < 0 { math.pi } else { 0 }
         car.motion.at = placed(ground, car.model, x, ground.on_road(x).Z, ground.heading(x) + east).motion.at
         car.motion.speed = Vector3.zero
@@ -40,7 +62,7 @@ fn step(me: Player?, mover: Mover, at: Now) {
     match mover.near.what {
         Car(car) => {
             if at.server {
-                put_back(mover, car, at.tick)
+                put_back(mover, car, at)
             }
 
             roll(ground, car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] }, tick: at.tick)
