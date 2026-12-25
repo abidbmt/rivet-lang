@@ -59,6 +59,7 @@ pub synced var orders = Orders()
 var way = 1
 var ahead: [Place] = []
 var held: [int]? = nil     -- who holds the first of those, `nil` before they come
+var coming: [int]? = nil   -- and who holds the second, once nobody is left at the first
 var front = CAMP.at        -- where a new car of ours begins
 var trips = 0
 var rests_until = 0
@@ -148,12 +149,13 @@ fn occupy(place: Place) -> [int] {
     numbers
 }
 
--- With everybody who is left far away, the nearest of them leaves the place and comes.
+-- With everybody who is left far away, the nearest of them leaves the place and comes. With nobody left, one from the
+-- place after it: the way there isn't empty.
 fn come_to_us() {
     var nearest = math.huge
     var who = 0
 
-    for number in held ?? return {
+    for number in coming ?? held ?? return {
         let (_, car) = numbered(number) ?? continue
         let x = car.motion.at.X * way
 
@@ -220,17 +222,19 @@ fn set_out(word: string) {
     ahead.sort(|a, b| a.at * way < b.at * way)
     ahead.push(goal())
     held = nil
+    coming = nil
     say(word)
     drive_on()
 }
 
 fn taken() {
     let place = ahead.remove(1)
-    held = nil
+    held = coming
+    coming = nil
     front = place.at - way * BEHIND
 
     if ahead.len() > 0 {
-        held = occupy(ahead[1])
+        held = held ?? occupy(ahead[1])
         say("We have {place.name}. Now {ahead[1].name}.")
     } else {
         say("We have {place.name}. Here comes the truck.")
@@ -267,6 +271,9 @@ pub fn run_front(tick: int) {
             held = occupy(place)
         } else if left() == 0 and place.at * way - (foremost() ?? -math.huge) < THERE {
             taken()
+        } else if left() == 0 and coming == nil and ahead.len() > 1 and held != nil {
+            coming = occupy(ahead[2])
+            say("Somebody comes from {ahead[2].name}.")
         } else if left() != orders.left {
             say(orders.word)
         }
