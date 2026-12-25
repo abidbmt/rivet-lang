@@ -192,31 +192,23 @@ def build(state):
     print(f"{OUT}: {len(files)} files, {sum((OUT / f).stat().st_size for f in files) / 1e6:.1f} MB, from {commit}")
 
 
-def green():
-    """The newest of main's commits whose checks have passed, or None."""
+def newest_green():
+    """The newest of main's last commits whose checks have passed. It waits for none: main gets a merge every few
+    minutes, and a page a little behind is better than one that is never published."""
     import land
 
-    for sha in git("log", "-20", "--format=%H", "origin/main").split("\n"):
+    commits = git("log", "-30", "--format=%H", "origin/main").split("\n")
+    for sha in commits:
         runs = land.get(f"repos/{land.REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
         runs = [r for r in runs if r["name"].startswith("tests")]
         ended = [r["conclusion"] for r in runs if r["status"] == "completed"]
-        if any(c not in land.PASSED for c in ended):
-            print(f"main's checks fail on {sha[:10]}, so an older commit is published: see to it")
-        elif "success" in ended and len(ended) == len(runs):
+        if "success" in ended and len(ended) == len(runs) and all(c in land.PASSED for c in ended):
+            later = git("log", "--format=  %h %s", f"{sha}..origin/main", "--", "docs", "language.md", "site")
+            if later:
+                print(f"These change the docs too, and main's checks haven't passed on them yet. Once they have, "
+                      f"run this again:\n{later}")
             return sha
-    return None
-
-
-def newest_green():
-    """The commit to publish. It waits for checks that run only when main's newest commit says something that the
-    newest green one doesn't: main gets a merge every few minutes, and most change nothing here."""
-    import land
-
-    sha, newest = green(), git("rev-parse", "origin/main")
-    if sha is None or git("diff", "--name-only", sha, newest, "--", "docs", "language.md", "site"):
-        land.wait_for_checks(newest, f"main's checks on {newest[:10]}")
-        sha = green()
-    return sha or sys.exit("none of main's last 20 commits has passed its checks")
+    sys.exit(f"none of main's last {len(commits)} commits has passed its checks")
 
 
 def publish(state):
