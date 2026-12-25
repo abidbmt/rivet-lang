@@ -5,7 +5,7 @@ use units.{STUD}
 -- An F-16 as others see it: art/jet.glb, which art/jet.py makes from NASA's drawing, 15.1 m long and 9.45 m wide.
 -- Its tail, ailerons, front flaps, rudder and brakes stand as the flight has them, so one sees a pull before the turn.
 
-asset struct Hangar {
+pub asset struct Hangar {
     @file("art/jet.glb")
     jet: Model
 

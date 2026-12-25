@@ -298,9 +298,10 @@ params.RespectCanCollide = true
 
 let posts = RaycastParams.new()
 let close = OverlapParams.new()
-let CLEAR = 0.8
-let TOUCHES = 1          -- so near the camera nothing of it is left, in studs
-let APART = 4            -- and from here on it is only as clear as `CLEAR`
+let CLEAR = 0.88
+let TOUCHES = 5          -- so near the camera nothing of it is left, in studs: even a little would veil half the picture
+let APART = 9            -- and from here on it is only as clear as `CLEAR`
+let STAYS = 0.4          -- seconds it stays clear after it was in the way, so that it doesn't come and go
 let NEAR = 5.5           -- studs around a place so many studs before the camera
 let BEFORE = 3
 
@@ -400,6 +401,7 @@ pub struct Views {
 
     -- How far each part is see-through now, and the seconds until the tag is read again.
     cleared: [BasePart: number] = [:]
+    stays: [BasePart: number] = [:]
     reads: number = 0
 
     -- Whether it is on its way to dark.
@@ -474,6 +476,7 @@ pub struct Views {
                 }
 
                 self.cleared.clear()
+                self.stays.clear()
             }
         } else {
             self.clear(dt)
@@ -541,16 +544,20 @@ pub struct Views {
 
         for part in before {
             self.cleared[part] = self.cleared[part] ?? 0
+            self.stays[part] = STAYS
         }
 
         for (part, clear) in self.cleared {
-            let to = if before.has(part) { math.lerp(1, CLEAR, math.clamp((apart(part, eye) - TOUCHES) / (APART - TOUCHES), 0, 1)) } else { 0 }
-            let next = math.lerp(to, clear, math.exp(-10 * dt))
+            let stays = self.stays[part] ?? 0
+            self.stays[part] = stays - dt
+            let to = if stays > 0 { math.lerp(1, CLEAR, math.clamp((apart(part, eye) - TOUCHES) / (APART - TOUCHES), 0, 1)) } else { 0 }
+            let next = math.lerp(to, clear, math.exp(-14 * dt))
             let done = to == 0 and next < 0.01
             part.LocalTransparencyModifier = if done { 0 } else { next }
 
             if done {
                 self.cleared.remove(part)
+                self.stays.remove(part)
             } else {
                 self.cleared[part] = next
             }

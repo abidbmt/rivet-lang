@@ -14,7 +14,7 @@ use arrows.{point_at}
 use strips.{lay_strips}
 use keys.{Keys, Wheel}
 use build.{build, light}
-use look.{Shell, shell, show}
+use look.{Shell, shell, show, treads}
 use eye.{bump, cut, look, sits_in, stand_at}
 use hear.{listen}
 use log.{MEASURE, drew, hear, results, stepped}
@@ -919,4 +919,50 @@ test("the race waits for who is alone and reads the settings, and goes on from t
     press(ana, .O)
     await task.wait(2)
     expect(server.tick - tick > 60)
+}
+
+-- For the test below: how far over the road her own car's tyres are drawn.
+client remote fn treads_of() -> [number] {
+    let own = mine ?? return []
+    let it = shells[own.me] ?? return []
+    treads(it, my_track, own.world.cars[own.me].s)
+}
+
+test("the tyres that one sees roll on the road, not in it or over it") {
+    let ana = await join("Ana")
+    let car = server.world.cars[seat_of(ana)!]
+    hold(ana, .W)
+
+    var looks = 0
+
+    -- The road is built first, and then the lights go through.
+    for _ in 1..60 {
+        if car.speed.Magnitude < 50 {
+            await task.wait(1)
+        }
+    }
+
+    for look in 1..24 {
+        -- Now and then into a slide, in which the body leans.
+        if look % 8 == 4 {
+            hold(ana, .A)
+        } else if look % 8 == 6 {
+            release(ana, .A)
+        }
+
+        await task.wait(0.25)
+        let over = await treads_of(ana)
+        expect(over.len() == 4)
+
+        -- One that hangs over the edge has no road to stand on.
+        if over.all(|high| high < math.huge) {
+            looks += 1
+
+            for high in over {
+                expect(math.abs(high) < 0.05)
+            }
+        }
+    }
+
+    expect(looks > 8 and car.speed.Magnitude > 100)
 }
