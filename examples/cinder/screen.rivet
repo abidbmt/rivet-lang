@@ -2,22 +2,26 @@ use rules.{REACH, title, names_of}
 use look.{PANEL, LIGHT, GOLD, RED, GREEN, DIM, EMBER}
 use keeper.{Keeper}
 use rivet.note.{note}
-use round.{Stage, round, headline, ready, pass}
+use round.{Stage, Who, round, headline, ready, pass}
 
-client fn me() -> string {
-    Players.LocalPlayer!.DisplayName
+client fn is_me(who: Who) -> bool {
+    who.id == Players.LocalPlayer!.UserId
+}
+
+client fn names(list: [Who]) -> string {
+    names_of(list.map(|who| who.name))
 }
 
 client fn holding() -> bool {
-    round.stage is .Burning and round.holder == me()
+    round.stage is .Burning and round.holder?.id == Players.LocalPlayer!.UserId
 }
 
 client fn playing() -> bool {
-    round.playing.contains(me())
+    round.playing.any(is_me)
 }
 
 client fn waiting() -> bool {
-    round.ready.contains(me())
+    round.ready.any(is_me)
 }
 
 client fn banner_color() -> Color3 {
@@ -38,10 +42,10 @@ client fn under_banner() -> string {
     }
 
     if round.stage is .Waiting or round.stage is .Starting {
-        return "Ready: {names_of(round.ready)}"
+        return "Ready: {names(round.ready)}"
     }
 
-    "Standing: {names_of(round.playing)}"
+    "Standing: {names(round.playing)}"
 }
 
 client fn play_text() -> string {

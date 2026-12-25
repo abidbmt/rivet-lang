@@ -12,15 +12,21 @@ pub enum Stage {
     Won(by: string)
 }
 
+-- A player as every screen knows them: two may show the same name, so they are told apart by their user ids.
+pub struct Who {
+    id: int
+    name: string
+}
+
 -- The round, as every screen shows it.
 pub struct Round {
     stage: Stage = .Waiting
     ends: Moment = Moment.now()  -- when the countdown before a round, a flare's breather or the winner's cheers ends
-    holder: string? = nil
+    holder: Who? = nil
     flaring: bool = false      -- the cinder's last seconds
-    playing: [string] = []     -- still standing this round
+    playing: [Who] = []        -- still standing this round
     out: [string] = []         -- singed this round, first first
-    ready: [string] = []       -- waiting to play the next round
+    ready: [Who] = []          -- waiting to play the next round
 }
 
 pub synced var round = Round()
@@ -30,7 +36,7 @@ pub fn headline() -> string {
     match round.stage {
         Waiting => "Press Play to join the next round"
         Starting => "The next round starts in {clock_to(round.ends)}"
-        Burning => if round.flaring { "The cinder flares!" } else { "{round.holder ?? "Nobody"} holds the cinder" }
+        Burning => if round.flaring { "The cinder flares!" } else { "{round.holder?.name ?? "Nobody"} holds the cinder" }
         Flared(singed) => "{singed} is singed!"
         Won(by) => "{by} is the last one standing!"
     }
@@ -43,8 +49,12 @@ var gave: Player? = nil          -- who handed the cinder to the holder
 var fuse = 0.0                   -- seconds left before the cinder flares
 var pausing = Lifetime()         -- the countdown, breather or cheers running now; the next one ends it
 
-fn names(list: [Player]) -> [string] {
-    list.map(|p| p.DisplayName)
+fn who(player: Player) -> Who {
+    Who(id: player.UserId, name: player.DisplayName)
+}
+
+fn shown(list: [Player]) -> [Who] {
+    list.map(who)
 }
 
 fn root_of(player: Player) -> Vector3? {
@@ -56,7 +66,7 @@ pub fn light(player: Player, seconds: number) {
     holder = player
     gave = nil
     fuse = seconds
-    round.holder = player.DisplayName
+    round.holder = who(player)
     round.flaring = false
     round.stage = .Burning
 }
@@ -65,9 +75,9 @@ pub fn light(player: Player, seconds: number) {
 pub fn begin(list: [Player]) {
     players = list.copy()
     ready_players.retain(|p| not players.contains(p))
-    round.playing = names(players)
+    round.playing = shown(players)
     round.out = []
-    round.ready = names(ready_players)
+    round.ready = shown(ready_players)
 
     for p in players {
         if let keeper = Keeper.of(p) {
@@ -109,13 +119,13 @@ pub server remote fn ready(player: Player) {
 
     if ready_players.contains(player) {
         ready_players.retain(|p| p != player)
-        round.ready = names(ready_players)
+        round.ready = shown(ready_players)
         maybe_stop()
         return
     }
 
     ready_players.push(player)
-    round.ready = names(ready_players)
+    round.ready = shown(ready_players)
     maybe_start()
 }
 
@@ -130,14 +140,14 @@ fn others(player: Player) -> [Near] {
         }
 
         let studs = if let a = from { if let b = root_of(p) { (b - a).Magnitude } else { 1000000.0 } } else { 1000000.0 }
-        near.push(Near(name: p.DisplayName, studs: studs))
+        near.push(Near(id: p.UserId, name: p.DisplayName, studs: studs))
     }
 
     near
 }
 
-fn player_named(name: string) -> Player? {
-    players.find(|p| p.DisplayName == name)
+fn player_of(id: int) -> Player? {
+    players.find(|p| p.UserId == id)
 }
 
 -- The holder hands the cinder to the nearest player in reach.
@@ -148,14 +158,14 @@ pub server remote fn pass(player: Player) {
         return
     }
 
-    let to = pass_to(others(player), gave?.DisplayName)
+    let to = pass_to(others(player), gave?.UserId)
 
     match to {
-        To(name) => {
-            let next = player_named(name) ?? return
+        To(id, _) => {
+            let next = player_of(id) ?? return
             holder = next
             gave = player
-            round.holder = name
+            round.holder = who(next)
             tell(next, "{player.DisplayName} passed you the cinder!")
         }
         _ => tell(player, to.text())
@@ -200,7 +210,7 @@ fn flare() {
     let singed = holder ?? return
     holder = nil
     players.retain(|p| p != singed)
-    round.playing = names(players)
+    round.playing = shown(players)
     round.out.push(singed.DisplayName)
     round.holder = nil
     round.flaring = false
@@ -235,7 +245,7 @@ fn flare() {
 -- A player who leaves is out of the round; a holder who leaves hands the cinder on.
 fn leaving(player: Player) {
     ready_players.retain(|p| p != player)
-    round.ready = names(ready_players)
+    round.ready = shown(ready_players)
     maybe_stop()
 
     if not players.contains(player) {
@@ -244,7 +254,7 @@ fn leaving(player: Player) {
 
     let near = others(player)
     players.retain(|p| p != player)
-    round.playing = names(players)
+    round.playing = shown(players)
 
     if players.len() == 1 {
         win(players[1])
@@ -258,12 +268,12 @@ fn leaving(player: Player) {
 
     if holder == player {
         match pass_to(near, nil) {
-            To(name) => holder = player_named(name)
+            To(id, _) => holder = player_of(id)
             _ => holder = players[math.random(1, players.len())]
         }
 
         gave = nil
-        round.holder = holder?.DisplayName
+        round.holder = if let next = holder { who(next) } else { nil }
     }
 }
 
@@ -302,7 +312,7 @@ test("a round waits for two players, then lights the cinder in one's hands") {
     await task.wait(COUNTDOWN + 0.5)
     expect(round.stage is .Burning)
     expect(round.playing.len() == 2)
-    expect(round.holder == "Ana" or round.holder == "Bo")
+    expect(round.holder?.name == "Ana" or round.holder?.name == "Bo")
     expect(round.ready.len() == 0)
 }
 
@@ -313,11 +323,23 @@ test("a pass goes to the nearest player in reach, and never straight back") {
     begin([ana, bo, cy])
     light(ana, 20)
     pass(ana)
-    expect(round.holder == "Bo")
+    expect(round.holder?.name == "Bo")
     expect(tell.last(bo) == "Ana passed you the cinder!")
     pass(bo)
-    expect(round.holder == "Bo")
+    expect(round.holder?.name == "Bo")
     expect(tell.last(bo) == "Only Ana is in reach, and Ana just handed it to you")
+}
+
+test("two who show the same name are told apart") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let bo = await join("Bo", at: Vector3(8, 3, 0))
+    let cy = await join("Cy", at: Vector3(30, 3, 0))
+    bo.DisplayName = "Ana"
+    begin([ana, bo, cy])
+    light(ana, 20)
+    pass(ana)
+    expect(round.holder?.id == bo.UserId)
+    expect(tell.last(bo) == "Ana passed you the cinder!")
 }
 
 test("only the holder passes, and only to someone in reach") {
@@ -328,7 +350,7 @@ test("only the holder passes, and only to someone in reach") {
     pass(bo)
     expect(tell.last(bo) == "Only the one holding the cinder can pass it")
     pass(ana)
-    expect(round.holder == "Ana")
+    expect(round.holder?.name == "Ana")
     expect(tell.last(ana) == "Nobody within 12 studs: Bo is 20 away")
 }
 
@@ -340,7 +362,7 @@ test("when the fuse burns out the holder is singed, and the rest play on") {
     light(ana, 5)
     await task.wait(3)
     expect(round.flaring)
-    expect(round.holder == "Ana")
+    expect(round.holder?.name == "Ana")
     await task.wait(2.5)
     expect(headline() == "Ana is singed!")
     expect(round.out.len() == 1 and round.out[1] == "Ana")
@@ -351,7 +373,7 @@ test("when the fuse burns out the holder is singed, and the rest play on") {
     expect(Keeper.of(cy)!.flares == 1)
     await task.wait(BREATHER + 0.5)
     expect(round.stage is .Burning)
-    expect(round.holder == "Bo" or round.holder == "Cy")
+    expect(round.holder?.name == "Bo" or round.holder?.name == "Cy")
 }
 
 test("the last one standing wins, and the win is there next visit") {
@@ -377,7 +399,7 @@ test("a holder who leaves hands the cinder to the nearest player") {
     begin([ana, bo, cy])
     light(ana, 20)
     await leave(ana)
-    expect(round.holder == "Cy")
+    expect(round.holder?.name == "Cy")
     expect(round.playing.len() == 2)
     await leave(bo)
     expect(headline() == "Cy is the last one standing!")
