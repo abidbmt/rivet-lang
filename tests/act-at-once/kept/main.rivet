@@ -1,0 +1,219 @@
+use rivet.act.{beside, host, screen_of, Beside, Host, Nothing, Press, RATE, Rules, Screen, Step, Thing, Until}
+use wire.{Wire, connect}
+
+-- What a game keeps of a thing outside it: until when something goes on, and what goes with the thing.
+pub struct Near {
+    guard: Until = Until()
+    asked: int = 0
+}
+
+pub struct Kept {
+    rests: Until = Until()
+}
+
+pub struct Hands {
+    guard: Press = Press(keep: 0.3)
+}
+
+type One = Thing[Near, Nothing, Kept, Hands]
+type Now = Step[Near, Nothing, Kept, Hands, Nothing]
+type Act = Rules[Near, Nothing, Kept, Hands, Nothing]
+type Server = Host[Near, Nothing, Kept, Hands, Nothing]
+type Side = Screen[Near, Nothing, Kept, Hands, Nothing]
+
+fn step(one: One, _at: Now) {
+    if one.hands.guard.take() {
+        one.near.guard.lasts(0.5)
+    }
+
+    if one.near.guard.runs() {
+        one.near.asked += 1
+    }
+}
+
+fn rules() -> Act {
+    Rules(near: Near(), own: Nothing(), kept: Kept(), hands: Hands(), step: step, careful: true)
+}
+
+struct Rig {
+    wire: Wire
+    server: Server
+    screens: [Side] = []
+
+    fn join(self, player: Player) -> Side {
+        let screen = screen_of(rules(), player, |_| {})
+        connect(self.wire, self.server, screen)
+        self.screens.push(screen)
+        screen
+    }
+
+    fn run(self, steps: int) {
+        for _ in 1..steps {
+            let time = self.wire.now
+
+            for screen in self.screens {
+                screen.frame(1 / 60)
+            }
+
+            self.wire.deliver(time + 1 / 120)
+            self.server.turn()
+            self.wire.deliver(time + 1 / 60)
+        }
+    }
+}
+
+fn rig(ran: int = 0) -> Rig {
+    let server = host(rules())
+    server.at.tick = ran
+    server.time = ran / RATE
+    Rig(wire: Wire(ping: 0.1, loss: 0), server: server)
+}
+
+-- What a bot of a game holds, in no thing.
+struct Nerve {
+    ducks: Until = Until()
+}
+
+test("one that no thing holds counts the server's steps") {
+    for ran in [0, 1000] {
+        let r = rig(ran)
+        r.run(1)
+        let nerve = Nerve()
+        expect(nerve.ducks.over() and not nerve.ducks.runs())
+        nerve.ducks.lasts(0.5)
+        expect(nerve.ducks.runs() and nerve.ducks.left() == 0.5)
+        r.run(29)
+        expect(nerve.ducks.runs() and math.abs(nerve.ducks.left() - 1 / RATE) < 1e-9)
+        r.run(1)
+        expect(nerve.ducks.over() and nerve.ducks.left() == 0)
+        r.run(60)
+        expect(nerve.ducks.left() == -1)
+
+        -- For no time at all is over at once.
+        nerve.ducks.lasts(0)
+        expect(nerve.ducks.over())
+    }
+}
+
+test("what a step asks before all things have moved is the step that runs") {
+    let r = rig(100)
+    let nerve = Nerve()
+    var ran = 0
+    r.run(1)
+    nerve.ducks.lasts(0.05)
+
+    r.server.before = |_| {
+        if nerve.ducks.runs() {
+            ran += 1
+        }
+    }
+
+    r.run(4)
+    expect(ran == 2)
+}
+
+test("in a thing it is as long on her own screen, on another's and on the server") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let r = rig(600)
+    let hers = r.join(ana)
+    let his = r.join(bo)
+    let one = r.server.add(ana)
+    let _ = r.server.add(bo)
+    r.run(60)
+    let was = hers.backs
+    hers.hands.guard.press()
+    r.run(20)
+
+    -- Her own runs ahead of the server's.
+    let ahead = (hers.at.tick - r.server.at.tick) / RATE
+    let mine = hers.own()!
+    expect(mine.near.guard.runs() and one.near.guard.runs())
+    expect(math.abs(one.near.guard.left() - mine.near.guard.left() - ahead) < 1e-6)
+
+    -- His shows her as she was.
+    let shown = his.near(his.at.thing(one.id)!)
+    expect(math.abs(shown.guard.left() - one.near_at(his.shown).guard.left()) < 1e-6)
+    r.run(60)
+    expect(mine.near.guard.over() and one.near.guard.over())
+    expect(one.near.asked == 30 and hers.own()!.near.asked == 30)
+    expect(hers.backs == was)
+    one.kept().rests.lasts(1)
+    r.run(59)
+    expect(one.kept().rests.runs())
+    r.run(1)
+    expect(one.kept().rests.over())
+}
+
+struct Strain {
+    hard: int = 0
+}
+
+test("what is kept beside a thing is made once, and goes with it") {
+    let r = rig()
+    let made: [int] = []
+    let gone: [int] = []
+
+    let strains = beside(
+        r.server.at,
+        |one| {
+            made.push(one.id)
+            Strain(hard: one.id * 10)
+        },
+        gone: |strain| gone.push(strain.hard),
+    )
+
+    let one = r.server.add()
+    let two = r.server.add()
+    let three = r.server.add()
+    strains.of(one).hard += 1
+    expect(strains.of(one).hard == one.id * 10 + 1)
+    expect(strains.of(two).hard == two.id * 10)
+    expect(made.len() == 2 and made[1] == one.id and made[2] == two.id and strains.all.len() == 2)
+
+    -- Nothing was asked of the third, so nothing goes with it.
+    r.server.remove(three)
+    r.server.remove(one)
+    r.server.remove(one)
+    expect(gone.len() == 1 and gone[1] == one.id * 10 + 1 and strains.all.len() == 1)
+
+    -- Whoever asks of one that is gone gets a new one, which nobody keeps.
+    expect(strains.of(one).hard == one.id * 10)
+    expect(strains.all.len() == 1)
+}
+
+test("one whose end stops with an error holds up neither the others nor the arena") {
+    let r = rig()
+    let gone: [int] = []
+
+    let first = beside(r.server.at, |_| Strain(), gone: |_| error("wrong on purpose"))
+    let last = beside(r.server.at, |_| Strain(), gone: |_| gone.push(2))
+    let one = r.server.add()
+    let _ = first.of(one)
+    let _ = last.of(one)
+    r.server.remove(one)
+    r.run(5)
+    expect(gone.len() == 1 and gone[1] == 2 and r.server.at.all.len() == 0)
+}
+
+test("on a screen it goes when its thing leaves") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let r = rig()
+    let hers = r.join(ana)
+    let _ = r.join(bo)
+    let _ = r.server.add(ana)
+    let his = r.server.add(bo)
+    let gone: [int] = []
+    let bodies: Beside[Near, Nothing, Kept, Hands, Strain] = beside(hers.at, |one| Strain(hard: one.id), gone: |strain| gone.push(strain.hard))
+    r.run(60)
+
+    for one in hers.at.things() {
+        let _ = bodies.of(one)
+    }
+
+    expect(bodies.all.len() == 2)
+    r.server.remove(his)
+    r.run(60)
+    expect(gone.len() == 1 and gone[1] == his.id and bodies.all.len() == 1)
+}
