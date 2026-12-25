@@ -6,9 +6,9 @@ use units.{GRAVITY, STUD, studs}
 let PULL = 5.0
 
 -- How long until the wings are level, in seconds for each radian, and until the pull is there. How much it leaves.
-let ROLLS = 0.3
-let WAITS = 0.7
-let LEAVES = 45.0
+let ROLLS = 0.2
+let WAITS = 0.5
+let LEAVES = 60.0
 
 -- How far the wings are from level, in radians, to the side the stick has to go.
 fn leans(body: Body) -> number {
@@ -20,11 +20,13 @@ fn leans(body: Body) -> number {
 }
 
 -- How many metres it still goes down if it is caught now.
-fn sinks(body: Body) -> number {
+fn sinks(body: Body, load: number) -> number {
     let speed = math.max(body.speed.Magnitude, 1)
     let sink = -body.speed.Y
     let down = math.asin(math.clamp(sink / speed, 0, 1))
-    let waits = sink * (WAITS + math.abs(leans(body)) * ROLLS)
+
+    -- Who was just pushing down needs longer until it pulls.
+    let waits = sink * (WAITS + math.abs(leans(body)) * ROLLS + math.max(1 - load, 0) * 0.35)
     let part = (1 - math.cos(down)) / (PULL - 1)
 
     -- It gains speed on the way down, and a faster turn is a wider one.
@@ -33,26 +35,34 @@ fn sinks(body: Body) -> number {
 }
 
 -- Whether it holds the stick now. Once it does, until the aircraft climbs.
-pub fn saves(body: Body, was: bool) -> bool {
+pub fn saves(body: Body, load: number, was: bool) -> bool {
     if body.speed.Y > 3 {
         return false
     }
 
-    was or (body.speed.Y < -3 and body.at.Y * STUD - sinks(body) < LEAVES)
+    was or (body.speed.Y < -3 and body.at.Y * STUD - sinks(body, load) < LEAVES)
 }
 
-pub fn pulls_up(body: Body, stick: Stick) {
+pub fn pulls_up(body: Body, load: number, stick: Stick) {
     let turn = leans(body)
+
+    -- What it takes to come out above the sea from here, five g at least; and more is asked while it isn't there yet.
+    let speed = math.max(body.speed.Magnitude, 1)
+    let down = math.asin(math.clamp(-body.speed.Y / speed, 0, 1))
+    let room = math.max(body.at.Y * STUD - LEAVES * 0.6 + body.speed.Y * 0.3, 20)
+    let takes = speed ^ 2 / GRAVITY * (1 - math.cos(down)) / room + 1
+    let pull = math.clamp(takes, PULL, 8)
+    let asks = pull + math.clamp(pull - load, 0, 3)
     stick.roll = math.clamp(turn * 0.75, -1, 1)
 
     -- On its back it pulls nothing, or it would pull itself down.
-    stick.pitch = if math.abs(turn) < 1 { (PULL - 1) / 8 } else { -1 / 8 }
+    stick.pitch = if math.abs(turn) < 1 { math.min((asks - 1) / 8, 1) } else { -1 / 8 }
     stick.yaw = 0
     stick.brake = false
 }
 
 test("it never hits the sea, however one dives, and leaves who flies low alone") {
-    for (steep, speed, bank) in [(12, 250, 0), (30, 300, 60), (60, 300, 180), (85, 250, 90), (45, 420, 120), (20, 180, -90)] {
+    for (steep, speed, bank, pushes) in [(12, 250, 0, 0.0), (30, 300, 60, 0.0), (60, 300, 180, 0.0), (85, 250, 90, 0.0), (45, 420, 120, 0.0), (20, 180, -90, 0.0), (50, 300, 0, -0.4), (25, 330, 0, -0.4)] {
         let a = math.rad(-steep)
         let turned = CFrame.Angles(a, 0, 0) * CFrame.Angles(0, 0, math.rad(bank))
         let (axis, angle) = turned.ToAxisAngle()
@@ -62,30 +72,34 @@ test("it never hits the sea, however one dives, and leaves who flies low alone")
         var holds = false
         var began = 0.0
         var lowest = 1e9
+        var most = 0.0
 
         for _ in 1..60 * 60 {
-            stick.pitch = 0
+            stick.pitch = pushes
             stick.roll = 0
-            holds = saves(body, holds)
+            holds = saves(body, inside.load, holds)
 
             if holds {
                 began = if began == 0 { body.at.Y * STUD } else { began }
-                pulls_up(body, stick)
+                pulls_up(body, inside.load, stick)
             }
 
             fly(body, inside, stick, 1 / 60, PARTS)
             lowest = math.min(lowest, body.at.Y * STUD)
+            most = math.max(most, inside.load)
 
             if began > 0 and not holds {
                 break
             }
         }
 
-        print("{steep} degrees down at {speed} m/s, {bank} of bank: caught at {math.round(began)} m, lowest {math.round(lowest)} m")
+        print("{steep} degrees down at {speed} m/s, {bank} of bank{if pushes < 0 { ", pushing" } else { "" }}: caught at {math.round(began)} m, lowest {math.round(lowest)} m, {string.format("%.1f", most)} g")
         expect(lowest > 8)
-        expect(lowest < 250)
+
+        -- Not much earlier than it had to.
+        expect(lowest < 80 + began * 0.2)
     }
 
-    expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), false))
-    expect(not saves(Body(at: Vector3(0, studs(200), 0), speed: Vector3(0, -15, -250)), false))
+    expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), 1, false))
+    expect(not saves(Body(at: Vector3(0, studs(200), 0), speed: Vector3(0, -15, -250)), 1, false))
 }
