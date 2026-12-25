@@ -1,8 +1,8 @@
-use body.{Part, stood}
+use rivet.person.{stood}
 use field.{field}
 use numbers.{METRE, numbers}
 use rivet.bullet.{Flight, Round, flies}
-use shapes.{limbs_met}
+use rivet.shapes.{Part, limbs_met}
 use soldier.{Now, Soldier, fallen, go}
 
 -- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
@@ -46,7 +46,7 @@ pub fn fly_on(man: Soldier, at: Now) {
 -- Moves one on by a step, and hurts whom it meets. Whether it is still in the air then.
 fn stays_in_the_air(round: Round, at: Now) -> bool {
     let near = numbers.man.aiming.passes_within
-    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, at.view, at.near(other))), |other| shake(other, at), near)
+    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, numbers.man, at.view, at.near(other).person()), field), |other| shake(other, at), near)
 
     if met == nil {
         return round.flies_on()

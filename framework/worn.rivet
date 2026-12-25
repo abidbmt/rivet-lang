@@ -1,19 +1,21 @@
+-- The models that soldiers wear, on whose bones the poses are written. `rivet.others` puts them on and takes them off.
+-- A game asks it for somebody's model. How to use it: docs/guides/soldier.md.
+--
+--     use rivet.worn.{model_of}
+--
+--     pub client fn hide(id: int) {
+--         if let model = model_of(id) {
+--             model.Parent = nil
+--         }
+--     }
+
+use rivet.metre.{METRE}
 use rivet.spring.{eased}
-use far.{Body, size_of}
-use numbers.{METRE}
-use pose.{Pose}
-use soldier.{Side}
-use steps.{Pace, Stride}
+use rivet.figures.{Body, size_of}
+use rivet.figure.{Pose}
+use rivet.gaits.{Going, Stride}
 
 -- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.
-
-asset struct Kit {
-    @file("art/soldier.rbxm")
-    soldier: Model
-
-    @file("art/uniforms.rbxmx")
-    uniforms: Folder
-}
 
 pub struct Worn {
     model: Model
@@ -30,7 +32,7 @@ pub struct Worn {
 
     -- The shared step on the bones, or `nil` for a pose of its own.
     step: Stride? = nil
-    pace: Pace? = nil
+    pace: Going? = nil
 
     -- What the bones are set to, and what they go over from: how far that is, 0 to 1.
     now: [CFrame] = []
@@ -60,43 +62,22 @@ client var dressed = 0
 client let moved: [Instance] = []
 client let places: [CFrame] = []
 
-client fn dress(side: Side) -> Worn {
-    let uniform = if side == .South { Kit.uniforms.Blue } else { Kit.uniforms.Sand }
-    let body = Kit.soldier.Clone()
-    let made = Worn(model: body, root: body.RootPart, sizes: [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4])
+client fn dress(body: Model) -> Worn {
+    let root = (body.FindFirstChild("RootPart") as? BasePart)!
+    let made = Worn(model: body, root: root, sizes: [1, 2, 3, 4].map(|size| (body.FindFirstChild("MeshBody{size}") as? BasePart)!))
 
     for name in NAMES {
-        let bone = (body.RootPart.root.FindFirstChild(name) as? Bone)!
+        let bone = (root.FindFirstChild(name, true) as? Bone)!
         made.bones.push(bone)
         made.off.push(bone.CFrame.Inverse())
     }
 
     for size in made.sizes {
         size.Transparency = 1
-        size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
-        let skin = uniform.Clone() ?? continue
-        skin.Parent = size
     }
 
     body.Parent = workspace
     made
-}
-
--- One of each side, in all four sizes, for the pictures to be loaded.
-pub client fn both_dressed() -> [Model] {
-    let bodies: [Model] = []
-
-    for side in Side.cases {
-        let made = dress(side)
-
-        for size in made.sizes {
-            size.Transparency = 0
-        }
-
-        bodies.push(made.model)
-    }
-
-    bodies
 }
 
 -- Whether a soldier of so many pixels a metre is on the screen, or can come onto it in this frame. When many come at
@@ -105,13 +86,19 @@ pub client fn has_room(id: int, pixels: number) -> bool {
     worn[id] != nil or pixels > LARGE or dressed < DRESSED
 }
 
--- One soldier as worked out for this frame, at so many pixels a metre.
-pub client fn show(id: int, side: Side, body: Body, pixels: number, seen: bool, dt: number) {
-    if worn[id] == nil {
-        dressed += 1
-        worn[id] = dress(side)
-    }
+pub client fn wears(id: int) -> bool {
+    worn[id] != nil
+}
 
+-- What a soldier wears from now on: a Model with a `RootPart` that holds the bones, and the four meshes `MeshBody1` to
+-- `MeshBody4`, the finest first.
+pub client fn wear(id: int, body: Model) {
+    dressed += 1
+    worn[id] = dress(body)
+}
+
+-- One soldier as worked out for this frame, at so many pixels a metre.
+pub client fn show(id: int, body: Body, pixels: number, seen: bool, dt: number) {
     let man = worn[id] ?? return
     let size = size_of(pixels)
 

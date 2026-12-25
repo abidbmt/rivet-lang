@@ -2,25 +2,25 @@ use rivet.act.{RATE}
 use rivet.bullet.{Round, fly, shot}
 use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, free_hand, gun_at, handle, head_of as moves_head, shoulders_at}
 use rivet.spring.{Spring, eased}
-use rivet.walk.{WalkHands}
+use rivet.walk.{WalkHands, Walker}
 use rivet.window.{fit, room}
 use rivet.witness.{ScenePiece, SceneView, scene_of, witness_of}
 use aimed.{Aim, aim_at, last_aims}
 use arena.{arena, screen}
 use bodies.{cry_out, forget_steps, hear_step}
-use body.{Stance, stood}
-use far.{eye_now}
+use rivet.person.{Stance, stood}
+use rivet.others.{draw_man, draw_only}
 use field.{field}
 use keys.{Keys}
 use numbers.{METRE, numbers}
-use others.{act_out, draw_man, draw_only}
-use shapes.{shapes}
+use others.{act_out, drawing}
+use rivet.shapes.{shapes}
 use remember.{Seen, heard_then, last_seconds, seen_at}
 use shown.{dust_again, hand, play_noise}
 use soldier.{Near, Noise, Side, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
-use worn.{model_of}
+use rivet.worn.{model_of}
 
 -- A death again: its last seconds as whoever fell saw them, then as whoever shot did, at half speed, with the
 -- bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
@@ -309,7 +309,7 @@ client fn close() {
     why = ""
     line_parts(0)
     ghost_parts(0)
-    draw_only(|_| false)
+    draw_only(numbers.man, |_| false)
     mark("shooter", nil)
     mark("victim", nil)
 }
@@ -321,7 +321,7 @@ client fn close() {
 -- How somebody stood in a view. What the hands do counts to the same moment.
 client fn body_in(id: int, view: SceneView) -> Stance? {
     let man = scene.thing(id, view) ?? return nil
-    stood(man, if id == view.me { view.tick } else { view.shown }, man.near)
+    stood(man, numbers.man, if id == view.me { view.tick } else { view.shown }, man.near.person())
 }
 
 client fn head_of(body: Stance) -> Vector3 {
@@ -329,11 +329,11 @@ client fn head_of(body: Stance) -> Vector3 {
 }
 
 client fn chest_of(body: Stance) -> Vector3 {
-    shapes(body)[2].at.Position
+    shapes(body, field)[2].at.Position
 }
 
 client fn struck_of(body: Stance, part: string) -> Vector3 {
-    let limb = shapes(body).find(|limb| limb.part.called() == part)
+    let limb = shapes(body, field).find(|limb| limb.part.called() == part)
     limb?.at.Position ?? chest_of(body)
 }
 
@@ -345,7 +345,7 @@ client fn life_from(id: int, till: int) -> int {
     while from > scene.from {
         let body = body_in(id, scene.had(from - 1)) ?? break
 
-        if fallen(body.near) or (body.feet - feet).Magnitude > METRE {
+        if body.near.posture is .Lies or (body.feet - feet).Magnitude > METRE {
             break
         }
 
@@ -754,11 +754,11 @@ client fn draw_ghost(id: int, tick: number, drawn: Stance?) -> bool {
     let body = body_in(id, scene.had(tick)) ?? return false
     let other = drawn ?? return false
 
-    if (body.feet - other.feet).Magnitude < 0.15 * METRE or fallen(body.near) {
+    if (body.feet - other.feet).Magnitude < 0.15 * METRE or body.near.posture is .Lies {
         return false
     }
 
-    let made = shapes(body)
+    let made = shapes(body, field)
 
     for (i, part) in ghost_parts(made.len()).enumerate() {
         part.CFrame = made[i].at
@@ -872,12 +872,12 @@ client fn look_with(now: Showing, eyes: Eyes) {
 
 -- Seconds of it that nobody sees, and in how many frames.
 let WARM = 0.6
-let WARM_FRAMES = 12
+let WARM_FRAMES = 24
 
 -- A body goes on from the frame before: its feet, its fall, a hit that still shakes it, a gun on its way up. So the
 -- first moments run by unseen, in one frame, and then everybody moves as they did.
 client fn get_going(now: Showing) {
-    draw_only(|_| false)
+    draw_only(numbers.man, |_| false)
     now.quiet = true
 
     for _ in 1..WARM_FRAMES {
@@ -926,18 +926,18 @@ client fn open_up(now: Showing) {
 let LOWERS = 0.35
 
 -- A body that looks and walks exactly as was kept of it.
-client fn go_as(near: Near, aim: Aim) {
-    near.body.yaw = aim.yaw
-    near.body.pitch = aim.pitch
-    near.body.velocity = aim.velocity
-    near.body.stride = aim.stride
+client fn go_as(body: Walker, aim: Aim) {
+    body.yaw = aim.yaw
+    body.pitch = aim.pitch
+    body.velocity = aim.velocity
+    body.stride = aim.stride
 }
 
 -- How somebody stood at a moment, looking exactly where they looked.
 client fn aimed_at(now: Showing, id: int, tick: number) -> (Near, Aim)? {
     let near = scene.thing(id, scene.eyes(id, tick))?.near ?? return nil
     let aim = aim_at(now.aims ?? return nil, now.death.tick, tick)
-    go_as(near, aim)
+    go_as(near.body, aim)
     (near, aim)
 }
 
@@ -1006,14 +1006,14 @@ client fn look_through(now: Showing, id: int, body: Stance) {
     let camera = workspace.CurrentCamera ?? return
     let near = body.near
     let tick = now.time
-    let hold = if fallen(near) { nil } else { hold_of(now, id, tick) }
+    let hold = if near.posture is .Lies { nil } else { hold_of(now, id, tick) }
 
     var tired = 0.0
 
     if let aims = now.aims {
         let aim = aim_at(aims, now.death.tick, tick)
         tired = aim.tired
-        go_as(near, aim)
+        go_as(near.body, aim)
     }
 
     if hold == nil {
@@ -1146,7 +1146,7 @@ client fn go_on(now: Showing, dt: number) -> Seen? {
 -- Everybody whom these eyes see, and the one among them that it is about.
 client fn draw_cast(now: Showing, me: int, other: int, view: SceneView, dt: number) -> Stance? {
     let ends = now.held > 0
-    let eye = eye_now()
+    let drawing = drawing(view.shown, dt)
     let ear = workspace.CurrentCamera!.CFrame.Position
     let there: [int: bool] = [:]
     var found: Stance? = nil
@@ -1161,15 +1161,15 @@ client fn draw_cast(now: Showing, me: int, other: int, view: SceneView, dt: numb
             continue
         }
 
-        draw_man(man, view.shown, || man.near, dt, eye)
+        draw_man(man, drawing, || stood(man, numbers.man, view.shown, man.near.person()))
         there[man.id] = true
 
         if not now.quiet {
-            hear_step(man.id, man.near, false, ear)
+            hear_step(man.id, man.near.person(), false, ear)
         }
 
         if man.id == other {
-            found = stood(man, view.shown, man.near)
+            found = stood(man, numbers.man, view.shown, man.near.person())
         }
 
         if man.id == now.death.shooter {
@@ -1179,7 +1179,7 @@ client fn draw_cast(now: Showing, me: int, other: int, view: SceneView, dt: numb
         }
     }
 
-    draw_only(|id| there[id] ?? false)
+    draw_only(numbers.man, |id| there[id] ?? false)
     found
 }
 
@@ -1199,7 +1199,7 @@ client fn draw_scene(now: Showing, dt: number) {
     -- The eye first, as on every screen: whom it sees, and how large, says how they are drawn.
     if let seen = seen {
         look_as_seen(now, seen)
-        hear_step(me, seen.near, true, seen.eye.Position)
+        hear_step(me, seen.near.person(), true, seen.eye.Position)
     } else if now.eyes == .Above {
         from_above(now)
     } else if let body = body_in(me, view) {
