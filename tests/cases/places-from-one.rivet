@@ -9,6 +9,7 @@ let bag = Bag(items: ["rope"])
 print(names[0])
 print(names[-1])
 print(names[-2])
+print(names[(-1)] ?? "nobody")
 print(bag.items[0] ?? "nothing")
 bag.items[0] = "lamp"
 bag.items[-1] = "lamp"

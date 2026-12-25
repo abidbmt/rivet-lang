@@ -403,16 +403,18 @@ impl Checker<'_> {
 
     /// `xs[0]` and `xs[-1]`, which always stop: a list's places start at 1,
     /// as Luau's do. Whether it was told.
-    pub(super) fn before_first(&mut self, list: ExprId, place: ExprId, sets: bool) -> bool {
+    pub(super) fn before_first(
+        &mut self,
+        list: ExprId,
+        place: ExprId,
+        whole: Span,
+        sets: bool,
+    ) -> bool {
         let written = self.text_of(place).parse::<i64>().ok();
         let Some(n) = written.filter(|&n| n < 1) else {
             return false;
         };
         let at = self.tree.expr(place).span;
-        let whole = Span {
-            start: self.tree.expr(list).span.start,
-            end: at.end + 1,
-        };
         // `xs[0] ?? 0` asks for one that may be missing, as `first()` gives.
         let asked = self.tree.exprs.iter().any(|e| {
             matches!(e.kind, ExprKind::Binary(tree::BinOp::Coalesce, a, _) if self.tree.expr(a).span == whole)

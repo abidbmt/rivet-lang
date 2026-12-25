@@ -10366,7 +10366,7 @@ impl<'a> Checker<'a> {
                             );
                             return;
                         }
-                        if self.before_first(*obj, keys[0], true) {
+                        if self.before_first(*obj, keys[0], tspan, true) {
                             return;
                         }
                         (Place::ListIndex(o, key), v)
@@ -12937,7 +12937,7 @@ impl<'a> Checker<'a> {
                     }
                     Ty::List(v) if keys.len() == 1 => {
                         let key = self.expr_to(keys[0], INT);
-                        if self.before_first(*obj, keys[0], false) {
+                        if self.before_first(*obj, keys[0], span, false) {
                             return self.err_expr(span);
                         }
                         self.p.add(TExprKind::ListIndex(o, key), v, span)
