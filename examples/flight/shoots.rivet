@@ -1,0 +1,75 @@
+use rivet.act.{screen_of}
+use arsenal.{missile_rules}
+use dials.{show_eye}
+use flares.{Flare, heat_of_flare}
+use flight.{Body}
+use heat.{Hot, heat_of}
+use hear.{hear_burst, hear_eye, hear_leave}
+use plane.{Near}
+use plumes.{end_missiles, flares_seen, light_flare, show_flares, show_missile}
+use seeker.{Seeker, look}
+use tracers.{bursts}
+use units.{STUD}
+
+-- One's own missiles, from the tone in the ear until they leave, and all that fly, as one sees them.
+
+pub client let missiles = screen_of(missile_rules(), Players.LocalPlayer!, |_| {})
+client let seeker = Seeker()
+
+pub client fn eye_way() -> Vector3 {
+    seeker.eye
+}
+
+-- Why no missile leaves just now, if one can't.
+pub client fn stays_because(near: Near) -> string? {
+    if near.missiles == 0 {
+        "New missiles in {math.ceil(near.missiles_come / 60)} seconds"
+    } else if near.wheels.rests > 0 {
+        "Missiles leave in the air only"
+    } else if not seeker.holds {
+        "No tone yet: bring the grey one before the nose, behind it is best"
+    } else {
+        nil
+    }
+}
+
+-- The eye of the next one, turned by what is drawn: `locked` is the way to the target that one locked.
+pub client fn aim_missile(camera: Camera, near: Near, body: Body, locked: Vector3?, others: [Body], clock: number, dt: number) {
+    let from = body.at * STUD
+    let hot = others.map(|it| Hot(at: it.at * STUD, heat: heat_of(it, from)))
+
+    for flare in flares_seen() {
+        hot.push(heat_of_flare(flare, clock))
+    }
+
+    look(seeker, body, locked, hot, dt)
+    let ready = near.missiles > 0 and near.wheels.rests == 0 and near.wreck == 0 and near.gun.falls == 0
+    hear_eye(seeker.strong, seeker.holds, ready)
+    show_eye(camera, if ready and seeker.holds { seeker.eye } else { nil })
+}
+
+pub client fn show_weapons(body: Body, clock: number, moved: bool, dt: number) {
+    let here: Set[int] = Set([])
+
+    for it in missiles.things() {
+        here.add(it.id)
+        show_missile(it.id, it.track.near, clock, body.at, moved, dt)
+    }
+
+    end_missiles(here)
+    show_flares(clock, body.at, moved)
+}
+
+pub client fn leaves_there(at: Vector3, own: Vector3) {
+    hear_leave(at - own, false)
+}
+
+pub client fn throws_there(flare: Flare, own: Vector3) {
+    light_flare(flare)
+    hear_leave(flare.at - own, true)
+}
+
+pub client fn bursts_there(at: Vector3, own: Vector3) {
+    bursts(at)
+    hear_burst(at - own)
+}

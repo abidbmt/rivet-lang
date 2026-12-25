@@ -1,0 +1,285 @@
+use flares.{Flare, drop_old, heat_of_flare, thrown}
+use flight.{Body, Inside, Stick, PARTS, fly}
+use heat.{ASIDE, Hot, follow, heat_of, seen_heat}
+use hills.{ground_at}
+use units.{GRAVITY, STUD, air_at, from_feet}
+
+-- An AIM-9L, which flies to what is hot. Its page in the US Navy's Intercept Procedures Textbook (CNATRA P-825, page 98):
+-- 185 pounds, 2,880 pounds of push for five seconds, which makes it Mach 2 faster than who shot it, turns of 45 g, a fuse
+-- that is ready 1,000 feet away, and 60 seconds of battery.
+let HEAVY = 83.9                -- kg
+let PUSH = 12811.0              -- N
+let BURNS = 5.0
+let MOST = 45.0
+let ARMED = from_feet(1000)
+let BATTERY = 60.0
+
+-- What burns away. From the push, as such fuel gives 235 s of it for its weight. Ours.
+let FUEL = 27.8                 -- kg
+
+-- Five inches across: the face that the coefficients count for.
+let FACE = 0.01267              -- m²
+
+-- NASA TP-1316, figures 3 and 4: drag flying straight, and how it grows with the square of the lift, at Mach 1.7 and 2.86,
+-- for a missile of this shape with smaller fins and a sharp nose. The most lift it had there is 8.5, at 23 degrees. Below
+-- and above those speeds the numbers are ours, by the shape such curves have. So is `BLUNT`: the real one's nose is a
+-- round glass, and with half as much drag again it gets near the Navy's Mach 2.
+let DRAG = [(0.0, 0.45), (0.8, 0.45), (1.1, 1.0), (1.7, 0.8), (2.86, 0.53), (4.0, 0.42)]
+let BLUNT = 1.5
+let BEHIND = 0.12
+let LIFT = 8.5
+
+-- It turns four times as fast as its eye does. How long its fins take, and for how long it flies straight at first, to be
+-- clear of who shot it. Ours: textbooks give 3 to 5 for the first.
+let GAIN = 4.0
+let FINS = 0.12
+let STRAIGHT = 0.4
+
+-- It bursts where it is nearest, if that is within so many metres. Ours.
+pub let NEAR = 9.0
+
+pub enum Over {
+    -- Beside the one with this id, so many metres from its middle.
+    Burst(of: int, by: number)
+    Ground
+    Spent
+}
+
+pub struct Missile {
+    @sent(nearest: 1 / 50)
+    at: Vector3 = Vector3.zero          -- studs
+
+    @sent(nearest: 1 / 20)
+    speed: Vector3 = Vector3.zero       -- m/s
+
+    @sent(nearest: 0.1)
+    pull: Vector3 = Vector3.zero        -- m/s²
+
+    -- Which way its eye looks, the steps since it left, and who shot it.
+    @sent(nearest: 1 / 1000)
+    eye: Vector3 = Vector3(0, 0, -1)
+
+    age: int = 0
+    by: int = 0
+
+    -- The aircraft's step that it is as told at.
+    tick: int = 0
+
+    -- How far it has flown, in metres, and whether its eye has something.
+    @sent(nearest: 1)
+    flown: number = 0
+
+    sees: bool = false
+}
+
+-- One it can hit: where it is at the end of this step.
+pub struct Prey {
+    id: int
+    body: Body
+}
+
+fn read(table: [(number, number)], at: number) -> number {
+    for k in 2..table.len() {
+        let (from, low) = table[k - 1]
+        let (to, high) = table[k]
+
+        if at < to {
+            return math.lerp(low, high, math.max(at - from, 0) / (to - from))
+        }
+    }
+
+    let (_, last) = table[table.len()]
+    last
+}
+
+-- From a rail at `from`, in studs, with its eye on `eye`.
+pub fn launched(body: Body, from: Vector3, eye: Vector3, by: int) -> Missile {
+    Missile(at: from, speed: body.speed, eye: eye, by: by)
+}
+
+-- The hardest it can turn now, in m/s².
+fn can_turn(speed: number, mass: number, air: number) -> number {
+    math.min(air * speed * speed / 2 * FACE * LIFT / mass, MOST * GRAVITY)
+}
+
+-- A step. `prey` are the aircraft but its own, `flares` what burns. Gives how it ended, once it does.
+pub fn fly_missile(missile: Missile, prey: [Prey], flares: [Flare], tick: int) -> Over? {
+    let dt = 1 / 60
+    let at = missile.at * STUD
+    let seconds = missile.age / 60
+    let speed = missile.speed.Magnitude
+    let way = missile.speed.Unit
+    let hot = prey.map(|it| Hot(at: it.body.at * STUD, heat: heat_of(it.body, at)))
+
+    for flare in flares {
+        hot.push(heat_of_flare(flare, tick))
+    }
+
+    -- The eye follows what it sees; with nothing in it, it looks on the same way.
+    let before = missile.eye
+    let (to, _) = seen_heat(before, at, hot)
+    missile.sees = to != nil and way.Angle(before) < ASIDE
+
+    if missile.sees {
+        missile.eye = follow(before, to!, dt)
+    }
+
+    -- Which way the eye turned, for each second: the missile turns the same way, and faster.
+    let turned = before.Cross(missile.eye) / dt
+    let burning = seconds < BURNS
+    let air = air_at(at.Y)
+    let mass = HEAVY - FUEL * math.min(seconds / BURNS, 1)
+    let wants = if missile.sees and seconds > STRAIGHT { turned.Cross(missile.speed) * GAIN } else { Vector3.zero }
+    let most = can_turn(speed, mass, air.density)
+    let bounded = if wants.Magnitude > most { wants.Unit * most } else { wants }
+    let across = missile.pull - way * missile.pull.Dot(way)
+    let turns = across.Lerp(bounded, 1 - math.exp(-dt / FINS))
+
+    let press = air.density * speed * speed / 2 * FACE
+    let mach = speed / air.sound
+    let lift = turns.Magnitude * mass / math.max(press, 1)
+    let drag = read(DRAG, mach) * BLUNT - (if burning { BEHIND } else { 0 }) + read([(1.7, 0.04), (2.86, 0.053)], mach) * lift * lift
+    let along = ((if burning { PUSH } else { 0 }) - drag * press) / mass
+    let fall = Vector3(0, -GRAVITY, 0)
+    missile.pull = turns + way * along
+    let next = missile.speed + (missile.pull + fall) * dt
+    let moved = (missile.speed + next) * (dt / 2)
+    missile.speed = next
+    missile.at += moved / STUD
+    missile.age += 1
+    missile.tick = tick
+    missile.flown += moved.Magnitude
+
+    if missile.flown > ARMED {
+        for it in prey {
+            -- Both as they stand at the end of the step; how near they came within it.
+            let after = missile.at * STUD - it.body.at * STUD
+            let by = moved - it.body.speed * dt
+            let was = after - by
+            let part = math.clamp(-was.Dot(by) / math.max(by.Dot(by), 0.001), 0, 1)
+            let past = was + by * part
+
+            if past.Magnitude < NEAR and part < 1 {
+                missile.at -= moved * (1 - part) / STUD
+                return .Burst(of: it.id, by: past.Magnitude)
+            }
+        }
+    }
+
+    if missile.at.Y * STUD < ground_at(missile.at * STUD) {
+        return .Ground
+    }
+
+    if missile.age > BATTERY * 60 { .Spent } else { nil }
+}
+
+pub fn burns_still(missile: Missile) -> bool {
+    missile.age < BURNS * 60
+}
+
+-- What one shot at does: it flies on, pulls as hard as it can from when the missile is on its way, or does that and
+-- throws a flare each third of a second.
+enum Does {
+    Straight
+    Turns
+    Flares
+}
+
+fn faces(way: Vector3, roll: number) -> (Vector3, number) {
+    let (axis, angle) = (CFrame.lookAt(Vector3.zero, way) * CFrame.Angles(0, 0, math.rad(roll))).ToAxisAngle()
+    (axis * math.sin(angle / 2), math.cos(angle / 2))
+}
+
+-- Whether it hits: a shot from `far` metres at one who flies 250 m/s at `height`, from `aspect` degrees beside its tail, nose on it.
+fn shot(far: number, aspect: number, height: number, power: number, does: Does, dice: Random) -> bool {
+    let start = Vector3(0, height, 0)
+    let (turned, turned_w) = faces(Vector3(0, 0.03, -1), if does == .Straight { 0 } else { 80 * (if dice.NextNumber() < 0.5 { 1 } else { -1 }) })
+    let prey = Body(at: start / STUD, speed: Vector3(0, 0, -250), power: power, turned: turned, turned_w: turned_w)
+    let inside = Inside(fuel: 1500)
+    let a = math.rad(aspect)
+    let from = start + Vector3(math.sin(a), 0, math.cos(a)) * far
+
+    -- Its nose is a little before the target, as the eye may look up to 40 degrees aside.
+    let eye = (start - from).Unit
+    let missile = Missile(at: from / STUD, speed: eye * 250, eye: eye, by: 1)
+    let flares: [Flare] = []
+    let stick = Stick(throttle: 0.77)
+    let begins = dice.NextInteger(20, 60)
+
+    for tick in 1..1200 {
+        if does != .Straight and tick > begins {
+            stick.pitch = 1
+
+            if does == .Flares and (tick - begins) % 20 == 1 {
+                flares.push(thrown(prey, tick))
+            }
+        }
+
+        fly(prey, inside, stick, 1 / 60, PARTS)
+        prey.power = power
+        drop_old(flares, tick)
+        let over = fly_missile(missile, [Prey(id: 2, body: prey)], flares, tick)
+
+        if over != nil {
+            return over is .Burst
+        }
+    }
+
+    false
+}
+
+test("the missile gets Mach 2 faster than who shot it, and loses that again") {
+    for height in [100, 1500, 5000, 10000] {
+        let missile = Missile(at: Vector3(0, height, 0) / STUD, speed: Vector3(0, 0, -250))
+        var top = 0.0
+        var line = ""
+
+        for tick in 1..1800 {
+            fly_missile(missile, [], [], tick)
+            top = math.max(top, missile.speed.Magnitude)
+
+            if tick % 300 == 0 {
+                line = "{line} {math.round(missile.speed.Magnitude)}"
+            }
+        }
+
+        let gained = (top - 250) / air_at(height).sound
+        print("{height} m: Mach {string.format("%.2f", gained)} gained; m/s each 5 s:{line}; {math.round(missile.flown)} m in 30 s")
+        expect(gained > 1.9 and gained < 2.9)
+
+        if height == 100 {
+            expect(gained < 2.2)
+        }
+    }
+}
+
+-- In the Falklands 21 of 24 of them hit (Wikipedia, "AIM-9 Sidewinder"), at jets that flew on, mostly shot from behind.
+test("it hits who flies straight, mostly who turns, and seldom who throws flares") {
+    let dice = Random(7)
+    let shares: [Does: number] = [:]
+
+    for does in [Does.Straight, .Turns, .Flares] {
+        var hits = 0
+        var line = ""
+
+        for (aspect, far) in [(0, 800), (0, 2000), (40, 2000), (90, 3000), (180, 2500), (180, 4000)] {
+            var here = 0
+
+            for _ in 1..5 {
+                if shot(far, aspect, 1500, 50, does, dice) {
+                    here += 1
+                }
+            }
+
+            line = "{line}  {far} m, {aspect}°: {here} of 5"
+            hits += here
+        }
+
+        print("{does}: {hits} of 30:{line}")
+        shares[does] = hits / 30
+    }
+
+    expect(shares[.Straight]! >= 0.85)
+    expect(shares[.Turns]! >= 0.6)
+    expect(shares[.Flares]! <= 0.3)
+}

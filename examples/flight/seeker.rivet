@@ -1,0 +1,77 @@
+use flight.{Body, axes}
+use heat.{ASIDE, Hot, follow, seen_heat}
+use units.{STUD}
+
+-- The eye of the next missile while it still hangs at the wing. It looks along the nose, or at the locked target; when
+-- something warm comes into it, it holds that and follows it by itself, and sings.
+pub struct Seeker {
+    eye: Vector3 = Vector3(0, 0, -1)
+    holds: bool = false
+
+    -- How strong what it sees is: 1 is just enough.
+    strong: number = 0
+}
+
+-- Before it holds something it is turned by a motor, faster than it follows: ten times. Ours.
+let SLEWS = 10
+
+-- A moment of it. `locked` is the way to the target that the pilot locked.
+pub fn look(seeker: Seeker, body: Body, locked: Vector3?, hot: [Hot], dt: number) {
+    let (_, _, back) = axes(body)
+    let nose = back * -1
+    let from = body.at * STUD
+    let slaved = if let way = locked { way.Angle(nose) < ASIDE } else { false }
+    let wants = if slaved { locked! } else { nose }
+
+    -- Another target was locked: it lets go.
+    if seeker.holds and slaved and seeker.eye.Angle(wants) > math.rad(4) {
+        seeker.holds = false
+    }
+
+    if not seeker.holds {
+        seeker.eye = follow(seeker.eye, wants, dt * SLEWS)
+    }
+
+    let (to, strong) = seen_heat(seeker.eye, from, hot)
+    seeker.strong = strong
+    seeker.holds = to != nil and seeker.eye.Angle(nose) < ASIDE
+
+    if seeker.holds {
+        seeker.eye = follow(seeker.eye, to!, dt)
+    }
+}
+
+test("the eye finds what comes before the nose, follows it aside, and lets go at 40 degrees") {
+    let seeker = Seeker()
+    let body = Body(at: Vector3(0, 3000, 0) / STUD, speed: Vector3(0, 0, -250))
+
+    let at = |degrees: number| {
+        let a = math.rad(degrees)
+        [Hot(at: Vector3(0, 3000, 0) + Vector3(math.sin(a), 0, -math.cos(a)) * 2000, heat: 2000)]
+    }
+
+    look(seeker, body, nil, at(10), 1 / 60)
+    expect(not seeker.holds)
+    look(seeker, body, nil, at(1), 1 / 60)
+    expect(seeker.holds)
+
+    -- Ten degrees a second to the side.
+    var aside = 1.0
+
+    while seeker.holds and aside < 60 {
+        aside += 10 / 60
+        look(seeker, body, nil, at(aside), 1 / 60)
+    }
+
+    print("it let go at {math.round(aside)} degrees")
+    expect(math.abs(aside - 40) < 2)
+
+    -- With a lock it looks there by itself.
+    let way = Vector3(math.sin(math.rad(30)), 0, -math.cos(math.rad(30)))
+
+    for _ in 1..30 {
+        look(seeker, body, way, at(30), 1 / 60)
+    }
+
+    expect(seeker.holds and seeker.eye.Angle(way) < 0.01)
+}
