@@ -1,0 +1,104 @@
+use rivet.wardens.{RivetHere, is_warden, let_all_back, send_away, wardens, wardens_shown}
+
+-- A small game among friends, for the tests of rivet.wardens.
+
+-- All that a player's side shows of the menu: "none" while there is none, and "" while it is shut.
+client remote fn says() -> string {
+    let screen = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Wardens") as? ScreenGui ?? return "none"
+
+    if not screen.Enabled {
+        return ""
+    }
+
+    let words: [string] = []
+
+    for part in screen.GetDescendants() {
+        if let label = part as? TextLabel {
+            words.push(label.Text)
+        } else if let button = part as? TextButton {
+            words.push(button.Text)
+        }
+    }
+
+    words.join(" | ")
+}
+
+-- Ana is a warden, and Bo and Cy play.
+test fn three() -> (Player, Player, Player) {
+    let (ana, bo, cy) = (await join("Ana"), await join("Bo"), await join("Cy"))
+    wardens([ana.UserId])
+    await task.wait(0.5)
+    (ana, bo, cy)
+}
+
+test fn there(player: Player) -> bool {
+    Players.playing().contains(player)
+}
+
+test("only a warden has the menu, and nobody else's call does anything") {
+    let (ana, bo, cy) = await three()
+    expect(is_warden(ana) and not is_warden(bo))
+    expect(await says(ana) == "")
+    expect(await says(bo) == "none")
+    expect(not await send_away(bo, cy.UserId, true))
+    await task.wait(0.5)
+    expect(there(cy))
+}
+
+test("a warden picks somebody in the menu, and they are gone") {
+    let (ana, bo, cy) = await three()
+    press(ana, .F7)
+    await task.wait(0.3)
+    expect(await says(ana) == "Close | Whom do you want to send away? | Bo (@Bo) | Cy (@Cy) | Let everybody back in")
+    press(ana, "Bo (@Bo)")
+    await task.wait(0.2)
+    press(ana, "Send away for this evening")
+    await task.wait(0.7)
+    expect(not there(bo) and there(cy))
+    let now = await says(ana)
+    expect(string.find(now, "| Bo (@Bo) was sent away. |", 1, true) != nil and string.find(now, "| Cy (@Cy)", 1, true) != nil)
+}
+
+test("who is sent away stays out for three minutes, and can then come back") {
+    let (ana, bo, _) = await three()
+    expect(await send_away(ana, bo.UserId, false))
+    await task.wait(0.5)
+    expect(not there(bo))
+    let again = await join("Bo")
+    await task.wait(0.5)
+    expect(not there(again))
+    await task.wait(181)
+    let later = await join("Bo")
+    await task.wait(0.5)
+    expect(there(later))
+}
+
+test("who is sent away for the evening stays out until a warden lets everybody back") {
+    let (ana, bo, cy) = await three()
+    expect(await send_away(ana, bo.UserId, true))
+    await task.wait(185)
+    let again = await join("Bo")
+    await task.wait(0.5)
+    expect(not there(again))
+    let_all_back(cy)
+    let still = await join("Bo")
+    await task.wait(0.5)
+    expect(not there(still))
+    let_all_back(ana)
+    let later = await join("Bo")
+    await task.wait(0.5)
+    expect(there(later))
+}
+
+test("nobody sends a warden away, nor somebody who isn't there") {
+    let (ana, bo, _) = await three()
+    wardens([bo.UserId])
+    expect(not await send_away(ana, bo.UserId, true))
+    expect(not await send_away(ana, 77, true))
+    await task.wait(0.5)
+    expect(there(bo))
+}
+
+story("a warden picks somebody") {
+    wardens_shown([RivetHere(id: 1, name: "Bo (@Bo_the_builder_2016)"), RivetHere(id: 2, name: "Cy (@Cy)")], pick: 1)
+}

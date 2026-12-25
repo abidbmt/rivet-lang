@@ -354,23 +354,35 @@ def box(x0, x1, y0, y1, s0, s1):
 
 
 def missile(sheet, side, tag):
-    """A plain long-range missile at the wing's tip, 3.66 m long and 0.178 m thick, as the real ones there are."""
+    """An AIM-9L at the wing's tip, 2.85 m long and 0.127 m thick, its fins 0.63 m across (designation-systems.net): a glass
+    eye, the grey steering part with its four pointed fins, windows of the fuse, the warhead's yellow band, the motor's
+    brown one, and four large fins behind with a small wheel at each tip."""
     x = side * 4.775
-    at = hinge((x, 0, 9.8 - CG), (1, 0, 0))
+    s0 = 8.62
+    at = hinge((x, 0, 10.05 - CG), (1, 0, 0))
     m = Solid(f'Missile{tag}', hinge=at, crease=40)
-    r = .089
-    nose = [(.001, 8.0), (.018, 8.03), (.045, 8.15), (.067, 8.32), (.082, 8.5), (r, 8.72)]
-    tube(m, nose + [(r, 8.73), (r, 9.3), (r, 9.36), (r, 10.2), (r, 10.26), (r, 11.62), (.07, 11.66), (.05, 11.6), (.001, 11.6)], (x, 0), 14,
-         ['missile_nose'] * 5 + ['missile_nose', 'missile', 'band_yellow', 'missile', 'band_brown', 'missile', 'dark', 'black', 'black'])
+    r = .0635
+    line = [(.001, 0, 'black'), (.017, .004, 'black'), (.029, .016, 'black'), (.034, .034, 'steel'), (.037, .036, 'missile_head'), (.049, .11, 'missile_head'),
+            (.058, .20, 'missile_head'), (r, .30, 'missile_head'), (r, .655, 'dark'), (r, .665, 'missile_nose'), (r, .70, 'dark'), (r, .745, 'missile_nose'), (r, .79, 'band_yellow'),
+            (r, .84, 'missile_nose'), (r, 1.09, 'dark'), (r, 1.10, 'missile_nose'), (r, 1.20, 'band_brown'), (r, 1.25, 'missile_nose'), (r, 2.835, 'dark'),
+            (.055, 2.85, 'dark'), (.042, 2.85, 'black'), (.028, 2.78, 'black'), (.001, 2.78, 'black')]
+    tube(m, [(a, s0 + b) for a, b, _ in line], (x, 0), 16, [c for _, _, c in line[:-1]])
+
+    def blade(shape, thick, chart, c, d):
+        n = np.array([-d, c, 0]) * thick / 2
+        o = [np.array((x + b * c, b * d, s0 + s - CG)) for b, s in shape]
+        k = len(o)
+        start = len(m.f)
+        sides = [(0, i, i + 1) for i in range(1, k - 1)]
+        m.flat([tuple(p + n) for p in o] + [tuple(p - n) for p in o],
+               sides + [tuple(k + i for i in f[::-1]) for f in sides] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)], chart)
+        m.outward(start)
+
     for a in (45, 135, 225, 315):
         c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
-        for s0, s1, tip0, tip1, long in ((9.42, 9.80, 9.72, 9.80, .20), (11.18, 11.56, 11.36, 11.56, .22)):
-            o = [(x + r * .8 * c, r * .8 * d, s0), (x + r * .8 * c, r * .8 * d, s1), (x + (r + long) * c, (r + long) * d, tip1), (x + (r + long) * c, (r + long) * d, tip0)]
-            n = np.array([-d, c, 0]) * .006
-            v = [tuple(np.array((p[0], p[1], p[2] - CG)) + n) for p in o] + [tuple(np.array((p[0], p[1], p[2] - CG)) - n) for p in o]
-            start = len(m.f)
-            m.flat(v, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(k, k + 4, (k + 1) % 4 + 4, (k + 1) % 4) for k in range(4)], 'missile')
-            m.outward(start)
+        blade([(.05, .33), (.12, .435), (.279, .545), (.279, .575), (.05, .60)], .009, 'missile_head', c, d)
+        blade([(.05, 2.27), (.315, 2.60), (.315, 2.83), (.05, 2.83)], .008, 'missile_nose', c, d)
+        blade([(.262, 2.755), (.300, 2.755), (.300, 2.835), (.262, 2.835)], .026, 'steel', c, d)
     return m
 
 
@@ -753,7 +765,7 @@ def marks(sheet):
 
 SWATCHES = dict(paint_dark=((82, 89, 95), .55, 0), paint_mid=((134, 140, 144), .55, 0), paint_light=((160, 167, 172), .55, 0), white_duct=((196, 198, 196), .5, 0), duct_dark=((92, 94, 94), .7, 0),
                 black=((14, 15, 17), .85, 0), dark=((38, 40, 44), .6, 0), steel=((128, 124, 118), .38, .9), frame=((62, 67, 72), .5, 0), nozzle_in=((96, 88, 80), .6, .5), duct_soot=((40, 37, 35), .8, .2),
-                brake_red=((132, 62, 52), .7, 0), brake_rib=((176, 176, 168), .6, 0), missile=((172, 176, 178), .5, 0), missile_nose=((214, 212, 204), .45, 0), band_yellow=((196, 160, 40), .5, 0), band_brown=((104, 70, 44), .5, 0),
+                brake_red=((132, 62, 52), .7, 0), brake_rib=((176, 176, 168), .6, 0), missile_nose=((206, 208, 206), .45, 0), missile_head=((112, 118, 122), .4, .3), band_yellow=((196, 160, 40), .5, 0), band_brown=((104, 70, 44), .5, 0),
                 cabin=((58, 64, 66), .8, 0), seat=((46, 50, 44), .85, 0), seat_red=((74, 66, 48), .85, 0), helmet=((168, 172, 172), .35, 0), visor=((16, 18, 22), .08, .6), suit=((78, 86, 66), .9, 0), vest=((52, 58, 46), .9, 0), glassy=((60, 92, 80), .1, .3))
 
 

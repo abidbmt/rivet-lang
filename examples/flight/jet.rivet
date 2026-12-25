@@ -311,6 +311,17 @@ pub client fn jet(hunted: bool) -> Jet {
     made
 }
 
+-- The missiles that still hang at its wing tips: the right one leaves first.
+pub client fn show_tips(jet: Jet, missiles: int) {
+    for piece in jet.pieces {
+        if piece.part.Name == "MissileR" {
+            piece.part.Transparency = if missiles > 1 { 0 } else { 1 }
+        } else if piece.part.Name == "MissileL" {
+            piece.part.Transparency = if missiles > 0 { 0 } else { 1 }
+        }
+    }
+}
+
 -- How much larger than it is an aircraft is drawn, so far away. A screen shows 14 dots of an F-16 at 430 m,
 -- where a pilot's eye sees which way it banks. Simulators draw them larger for that (Falcon BMS's "smart
 -- scaling", after Serfoss's study of F-16 pilots); this curve is our own. True to 100 m, 2.6 times at 430 m,

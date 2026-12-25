@@ -6189,6 +6189,8 @@ function rivet_stand.GetPlayers()
 	return table.clone(rivet_list)
 end
 function rivet_stand.GetPlayerByUserId(_, id)
+	-- Roblox takes a `User` or its number.
+	id = if typeof(id) == "User" then id.Id else id
 	for _, p in rivet_list do
 		if p.UserId == id then
 			return p

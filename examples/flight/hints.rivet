@@ -1,4 +1,4 @@
-use keys.{Keys}
+use keys.{Keys, Mouse}
 use rivet.keycap.{key_word}
 
 -- What a newcomer is told, one line at a time, when it is of use, until they have done it once.
@@ -11,6 +11,7 @@ pub enum Hint {
     Faster
     Brake
     Again
+    Missile
     Grip
     Inside
     Nearer
@@ -26,6 +27,9 @@ pub struct Stands {
     off: number = 0
     unseen: number = 0
     below: bool = false
+
+    -- Whether the missile's eye holds something.
+    holds: bool = false
     throttle: number = 0.77
     flown: number = 0
 }
@@ -45,6 +49,7 @@ fn helps(hint: Hint, at: Stands) -> bool {
     match hint {
         Steer => not at.steers
         Again => at.range > 2600
+        Missile => at.holds and at.range > 500
         Below => at.below and at.range < 2600
         Look => at.unseen > 1.5 and at.range < 2600
         Slower => at.faster > 45 and at.off > 25 and at.throttle > 0.7
@@ -76,7 +81,7 @@ pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
         return nil
     }
 
-    for hint in [Hint.Steer, .Again, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Inside] {
+    for hint in [Hint.Steer, .Again, .Missile, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Inside] {
         if helps(hint, at) and not hints.done.has(hint) and (hints.told[hint] ?? 0) < LONG {
             hints.now = hint
             return hint
@@ -97,7 +102,8 @@ pub client fn words(hint: Hint) -> string {
         Faster => "It gets away. {if mouse { key_word(Keys.other, touch: "Shift") } else { "Right stick up" }}: more power"
         Brake => "{key_word(Keys.brake, touch: "Brake")}: air brake, or you fly past it"
         Again => "Lost it? {key_word(Keys.again, touch: "Again")} puts you behind it again"
-        Grip => "{key_word(Keys.way, touch: "N")}: the mouse becomes the stick itself, and again the circle"
+        Missile => "Hear it sing? The missile sees the grey one. {key_word(Keys.launch, touch: "Missile")} lets it go"
+        Grip => "{key_word(Mouse.way, touch: "N")}: the mouse becomes the stick itself, and again the circle"
         Inside => "{key_word(Keys.view, touch: "View")}: sit in the cockpit"
         Nearer => "Hold {key_word(Keys.zoom, touch: "the right mouse button")}: look closer"
     }

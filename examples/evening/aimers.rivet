@@ -42,6 +42,9 @@ pub struct Aim {
 
     -- Whether a gun on the knee gets there too.
     knee: bool = true
+
+    -- Whether he holds his fire.
+    holds: bool = false
 }
 
 let luck = Random.new()
@@ -196,6 +199,21 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         _ => 1
     }
 
+    -- Nobody fires before the leader says so, and those who went round stay down until all of them are there.
+    let squad = if who.player == nil { evening.squad_of(who) } else { nil }
+    let gathers = squad != nil and squad.scheme is .Round and who.job == .Round and not squad.told_there and not scared
+    let quiet = gathers or squad?.quiet == true
+
+    -- While they wait for that they look over it for long, and are down for long: nobody bobs up and down.
+    let holds = quiet and not scared
+    let calm = if holds { 4 } else { 1 }
+
+    if aim.holds and not holds {
+        aim.turns = tick
+    }
+
+    aim.holds = holds
+
     if covered {
         if hit {
             aim.down = true
@@ -207,17 +225,12 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         } else if tick > aim.turns {
             aim.down = not aim.down
             aim.cowers = if aim.down { 0 } else { aim.cowers }
-            aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for * dares }) * RATE * luck.NextNumber(0.6, 1.5))
+            aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for * dares }) * calm * RATE * luck.NextNumber(0.6, 1.5))
         }
     } else {
         -- In the open they are on the knee, where that sees far enough.
         aim.down = aim.knee or hit or scared
     }
-
-    -- Nobody fires before the leader says so, and those who went round stay down until all of them are there.
-    let squad = if who.player == nil { evening.squad_of(who) } else { nil }
-    let gathers = squad != nil and squad.scheme is .Round and who.job == .Round and not squad.told_there and not scared
-    let quiet = gathers or squad?.quiet == true
 
     -- Whoever hasn't fired yet hasn't got the range.
     if quiet {

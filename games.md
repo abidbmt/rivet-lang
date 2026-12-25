@@ -212,7 +212,7 @@ Also of this kind, listed elsewhere: VR Hands, Heartopia.
 
 ### The owner's own games
 
-**The big one.** The owner, 24 December 2026:
+**The big one.** In one sentence, which the owner agreed to on 25 December: one long war in which you are one person among hundreds, on foot, in a tank or in a jet, and what happened yesterday still counts today. The owner, 24 December 2026:
 
 > We could have extremely realistic infantry gameplay along with extremely realistic tank gameplay along with extremely realistic air gameplay with cooperation, tactical planing, CCRPPD and more together. [...] it would be one long war, modern to near future period and against both players and AI because it would require many combatants to be realistic.
 
@@ -252,6 +252,8 @@ What ours has to do better:
 **Its pieces:** wheels and engine, acting at once, others moving right, impact, the camera, live tuning and sound.
 
 **Nothing is copied.** The mod's files can't be used in anything sold. The film's cars and names belong to their owners. So the driving is the film's, and the cars, names and tracks are our own.
+
+**The fighting game.** Like The Strongest Battlegrounds, and the owner's first that isn't meant to be realistic: "in all of these cases so far i intended them to be realistic which is a gap ive noticed now" (25 December). It comes after the farm, and its first page and a drawing come before any code. Fun wins over realism here. Its pieces: timed moves, impact, others moving right, the camera, and acting at once.
 
 **What we know too little about**
 

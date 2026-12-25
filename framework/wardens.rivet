@@ -1,0 +1,290 @@
+-- Who may send somebody away, from a menu inside the game: for three minutes, or until the server ends.
+-- How to use it: docs/guides/shipping.md.
+--
+--     use rivet.wardens.{wardens}
+--
+--     wardens([66818151])
+--
+-- The numbers are the wardens' user ids, as they stand in the address of a profile on Roblox. Whoever made the game is
+-- one without being named, so `wardens()` is enough for that. Only a warden has the button at the top of the screen, and
+-- F7, or up on a gamepad's cross, which open the menu. No warden can send another away. Nothing is saved: a new server
+-- knows nothing of it.
+--
+use rivet.seen.{seen}
+use rivet.window.{Window, finger, window}
+
+-- So long somebody stays out of this server who isn't sent away for good, in minutes.
+let STAYS_OUT = 3
+
+------------------------------------------------------------------------
+-- Who is one, and what they can do
+------------------------------------------------------------------------
+
+let named: Set[int] = Set([])
+
+-- Until when somebody stays out of this server, by their id.
+let out: [int: number] = [:]
+
+pub fn is_warden(player: Player) -> bool {
+    let id = player.UserId
+    named.has(id) or (game.CreatorType == .User and game.CreatorId == id)
+}
+
+-- Once, on the server.
+pub fn wardens(ids: [int] = []) {
+    for id in ids {
+        named.add(id)
+    }
+
+    for player in Players.GetPlayers() {
+        greet(player)
+    }
+}
+
+fn greet(player: Player) {
+    if is_warden(player) {
+        wardens_menu(player)
+    }
+}
+
+-- Whether it was done, which only a warden can.
+@limit(per_second: 5)
+pub server remote fn send_away(player: Player, id: int, for_good: bool) -> bool {
+    let other = Players.GetPlayerByUserId(User.fromId(id)) ?? return false
+
+    if not is_warden(player) or is_warden(other) {
+        return false
+    }
+
+    out[id] = if for_good { math.huge } else { os.clock() + STAYS_OUT * 60 }
+    other.Kick(if for_good { "You were sent away for this evening." } else { "You were sent away. You can come back in {STAYS_OUT} minutes." })
+    true
+}
+
+@limit(per_second: 5)
+pub server remote fn let_all_back(player: Player) {
+    if is_warden(player) {
+        out.clear()
+    }
+}
+
+------------------------------------------------------------------------
+-- The menu
+------------------------------------------------------------------------
+
+client input struct RivetWardenKeys {
+    @keys(.F7, .DPadUp, touch: nil)
+    open: bool
+}
+
+let DARK = Color3.fromRGB(16, 16, 18)
+let PLATE = Color3.fromRGB(40, 40, 44)
+let LIGHT = Color3.fromRGB(235, 235, 230)
+let QUIET = Color3.fromRGB(170, 170, 166)
+
+-- Somebody as the menu shows them.
+pub struct RivetHere {
+    id: int
+    name: string
+}
+
+client var menu = Window()
+client var here: [RivetHere] = []
+client var picked = 0
+client var answer = ""
+client var made = false
+
+client fn look() {
+    here = Players.GetPlayers()
+        .filter(|one| one != Players.LocalPlayer)
+        .map(|one| RivetHere(id: one.UserId, name: "{one.DisplayName} (@{one.Name})"))
+}
+
+client fn send(one: RivetHere, for_good: bool) {
+    picked = 0
+    answer = ""
+
+    spawn {
+        let done = await send_away(one.id, for_good)
+        answer = if done { "{one.name} was sent away." } else { "{one.name} is gone already, or a warden too." }
+    }
+}
+
+client fn words(text: string) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+        TextWrapped: true,
+        TextXAlignment: .Left,
+        TextColor3: QUIET,
+        TextSize: 18,
+        Font: .BuilderSansBold,
+    )
+}
+
+client fn button(text: string, lit: bool = false, press: fn()) -> TextButton {
+    let made = TextButton(
+        Text: text,
+        Size: UDim2(1, 0, 0, finger()),
+        AutomaticSize: .Y,
+        BackgroundColor3: if lit { LIGHT } else { PLATE },
+        BorderSizePixel: 0,
+        TextWrapped: true,
+        TextColor3: if lit { DARK } else { LIGHT },
+        TextSize: 18,
+        Font: .BuilderSansBold,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+        UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8))
+    }
+
+    on made.Activated {
+        press()
+    }
+
+    made
+}
+
+client fn screen() -> ScreenGui {
+    window("Wardens", menu) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2(1, -24, 1, -24),
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.06,
+            BorderSizePixel: 0,
+        ) {
+            UISizeConstraint(MaxSize: Vector2(460, 560))
+            UICorner(CornerRadius: UDim(0, 8))
+            UIPadding(PaddingLeft: UDim(0, 14), PaddingRight: UDim(0, 14), PaddingTop: UDim(0, 12), PaddingBottom: UDim(0, 12))
+            UIListLayout(Padding: UDim(0, 10))
+
+            button("Close", press: || {
+                menu.hide()
+            })
+
+            ScrollingFrame(
+                Size: UDim2(1, 0, 0, 0),
+                BackgroundTransparency: 1,
+                BorderSizePixel: 0,
+                CanvasSize: UDim2(0, 0, 0, 0),
+                AutomaticCanvasSize: .Y,
+                ScrollingDirection: .Y,
+                ScrollBarThickness: 6,
+                ScrollBarImageColor3: QUIET,
+                Selectable: false,
+            ) {
+                UIFlexItem(FlexMode: .Fill)
+                UIListLayout(Padding: UDim(0, 8))
+                UIPadding(PaddingRight: UDim(0, 12))
+                words(if answer != "" { answer } else if here.len() == 0 { "Nobody else is here." } else { "Whom do you want to send away?" })
+
+                for one in here {
+                    button(one.name, lit: picked == one.id, press: || {
+                        picked = if picked == one.id { 0 } else { one.id }
+                    })
+
+                    if picked == one.id {
+                        button("Send away for {STAYS_OUT} minutes", press: || {
+                            send(one, false)
+                        })
+
+                        button("Send away for this evening", press: || {
+                            send(one, true)
+                        })
+                    }
+                }
+
+                button("Let everybody back in", press: || {
+                    let_all_back()
+                    answer = "Whoever was sent away can come back."
+                })
+            }
+        }
+    }
+}
+
+-- Beside the settings' button, at the top.
+client fn way_in() -> ScreenGui {
+    ScreenGui(Name: "Wardens button", ResetOnSpawn: false, ScreenInsets: .TopbarSafeInsets) {
+        let press = TextButton(
+            Text: "Wardens",
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -110, 0, 2),
+            Size: UDim2(0, 0, 1, -4),
+            AutomaticSize: .X,
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.35,
+            BorderSizePixel: 0,
+            TextColor3: LIGHT,
+            TextSize: 18,
+            Font: .BuilderSansBold,
+            Selectable: false,
+            Visible: not menu.open and (UserInputService.PreferredInput == .Touch or seen() < 60),
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+            UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+        }
+
+        on press.Activated {
+            open()
+        }
+    }
+}
+
+client fn open() {
+    menu.toggle()
+    picked = 0
+    answer = ""
+    look()
+}
+
+-- The server says that this player is a warden. Nobody else has the menu.
+client remote fn wardens_menu() {
+    if made {
+        return
+    }
+
+    made = true
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    screen().Parent = gui
+    way_in().Parent = gui
+    look()
+
+    on RivetWardenKeys.open.Pressed {
+        open()
+    }
+}
+
+client {
+    on Players.PlayerAdded {
+        look()
+    }
+
+    on Players.PlayerRemoving {
+        await task.wait()
+        look()
+    }
+}
+
+on Players.entered |player| {
+    let left = (out[player.UserId] ?? 0) - os.clock()
+
+    if left > 0 and not is_warden(player) {
+        player.Kick(if left == math.huge { "You were sent away for this evening." } else { "You were sent away. You can come back in {math.ceil(left / 60)} minutes." })
+        return
+    }
+
+    greet(player)
+}
+
+-- For a story: the menu open, with these players in it and one of them picked.
+pub client fn wardens_shown(players: [RivetHere], pick: int = 0) -> ScreenGui {
+    here = players
+    picked = pick
+    menu.open = true
+    screen()
+}
