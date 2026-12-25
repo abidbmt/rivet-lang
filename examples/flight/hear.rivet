@@ -2,6 +2,7 @@ use rivet.sound.{Recording, SteadySound, keep, load_sounds, play}
 use flight.{Body, axes}
 use plane.{Near}
 use sounds.{WHINE, HUM, PULL, BURN, AIR, HISS, RUSH, SHAKE, TEARS, BRAKE, HORN, NOSE, ROAR, RIP, FAR}
+use sounds.{GUN, GUNS, GUNEND, STRUCK, TICK, LOST}
 use sounds.{LIGHT, OUT, IN, PUFF, STRAIN, PANT, WHOOP, FUEL, BOOM}
 use units.{STUD, studs}
 use voice.{Beat, Past, Seat, Tone, Trail, Voice, Was, beats, hear_it, keep_was, sound, sound_past}
@@ -22,7 +23,13 @@ let BESIDE = 20
 let MOST = 2
 
 -- From outside, one's own jet is quieter than another's: one hears it all the time.
-let OWN = 0.45
+let OWN = 0.6
+
+-- And of what the seat hears of the air, the wing and the gun, so much is left: a hard turn has to be heard there too.
+let OUTSIDE = 0.75
+
+-- Seconds between two rounds that are heard to strike.
+let APART = 0.07
 
 -- One tone of the voice as it plays. The air plays on both sides, the right a little slower, so that it is all around.
 struct Played {
@@ -50,11 +57,15 @@ struct Around {
     ahead: number
     pitch: number
     power: number
+    fires: number
 }
 
 client let voice = Voice()
 client let playing: [Played] = []
 client let warning: [Played] = []
+
+-- The air, the wing and the gun, which stay when one looks from outside.
+client let stays: [Played] = []
 client let passing: [Passing] = []
 client let trails: [int: Trail] = [:]
 client let own = Passing()
@@ -63,6 +74,7 @@ client let own = Passing()
 client var turned = CFrame()
 client var clock = 0.0
 client var inside = true
+client var struck = 0.0
 
 client fn head() -> Vector3 {
     workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
@@ -73,34 +85,35 @@ client fn round_head(recording: Recording, off: Vector3) -> SteadySound {
     keep(recording, || head() + turned.VectorToWorldSpace(off), 0)
 }
 
-client fn in_seat(tone: Tone, recording: Recording, off: Vector3) {
-    playing.push(Played(of: tone, left: round_head(recording, off)))
+client fn in_seat(list: [Played], tone: Tone, recording: Recording, off: Vector3) {
+    list.push(Played(of: tone, left: round_head(recording, off)))
 }
 
 client fn all_round(tone: Tone, recording: Recording) {
-    playing.push(Played(of: tone, left: round_head(recording, LEFT), right: round_head(recording, RIGHT)))
+    stays.push(Played(of: tone, left: round_head(recording, LEFT), right: round_head(recording, RIGHT)))
 }
 
 client fn outside(it: Passing) {
     let past = it.past
 
-    for (tone, recording) in [(past.nose, NOSE), (past.roar, ROAR), (past.rip, RIP), (past.far, FAR)] {
+    for (tone, recording) in [(past.nose, NOSE), (past.roar, ROAR), (past.rip, RIP), (past.far, FAR), (past.guns, GUNS)] {
         it.playing.push(Played(of: tone, left: keep(recording, || head() + it.way * studs(BESIDE), 0)))
     }
 }
 
 pub client fn build_sound() {
-    load_sounds([WHINE])
-    in_seat(voice.whine, WHINE, BEHIND)
-    in_seat(voice.hum, HUM, BEHIND)
-    in_seat(voice.pull, PULL, BEHIND)
-    in_seat(voice.burn, BURN, BEHIND)
+    load_sounds([WHINE, GUN])
+    in_seat(playing, voice.whine, WHINE, BEHIND)
+    in_seat(playing, voice.hum, HUM, BEHIND)
+    in_seat(playing, voice.pull, PULL, BEHIND)
+    in_seat(playing, voice.burn, BURN, BEHIND)
     all_round(voice.air, AIR)
     all_round(voice.hiss, HISS)
     all_round(voice.rush, RUSH)
-    in_seat(voice.shake, SHAKE, BELOW)
-    in_seat(voice.tears, TEARS, BELOW)
-    in_seat(voice.brake, BRAKE, BEHIND)
+    in_seat(stays, voice.shake, SHAKE, BELOW)
+    in_seat(stays, voice.tears, TEARS, BELOW)
+    in_seat(stays, voice.brake, BRAKE, BEHIND)
+    in_seat(stays, voice.gun, GUN, BELOW)
     warning.push(Played(of: voice.horn, left: round_head(HORN, AHEAD)))
     outside(own)
 
@@ -137,13 +150,15 @@ pub client fn seat_of(near: Near) -> Seat {
         load: inside.load,
         brake: inside.brake / 60,
         fuel: inside.fuel,
+        fires: near.gun.fires,
     )
 }
 
 client fn once(beat: Beat) {
     match beat {
-        Light => play(LIGHT, loud: 0.9)
-        Out => play(OUT, loud: 0.7)
+        Light => play(LIGHT, loud: if inside { 0.65 } else { 0.4 })
+        Out => play(OUT, loud: if inside { 0.6 } else { 0.35 })
+        Stops => play(GUNEND, loud: 0.6)
         Low => play(WHOOP, loud: 0.55)
         Fuel => play(FUEL, loud: 0.45)
         In(hard) => breathe(IN, 0.1 + 0.35 * hard, 0.95 + 0.45 * hard)
@@ -161,7 +176,7 @@ client fn breathe(recording: Recording, loud: number, speed: number) {
 }
 
 -- What of `body` gets to the ear now. All places in metres.
-client fn listen_for(id: int, body: Body, ear: Vector3, ear_goes: Vector3) -> Around? {
+client fn listen_for(id: int, body: Body, fires: bool, ear: Vector3, ear_goes: Vector3) -> Around? {
     let at = body.at * STUD
     var trail = trails[id] ?? Trail()
 
@@ -174,7 +189,7 @@ client fn listen_for(id: int, body: Body, ear: Vector3, ear_goes: Vector3) -> Ar
 
     trails[id] = trail
     let (_, _, back) = axes(body)
-    keep_was(trail, Was(when: clock, at: at, goes: body.speed, nose: back * -1, power: body.power))
+    keep_was(trail, Was(when: clock, at: at, goes: body.speed, nose: back * -1, power: body.power, fires: if fires { 1 } else { 0 }))
     let heard = hear_it(trail, ear, ear_goes, clock) ?? return nil
     let way = (heard.was.at - ear).Unit
 
@@ -182,7 +197,7 @@ client fn listen_for(id: int, body: Body, ear: Vector3, ear_goes: Vector3) -> Ar
         play(BOOM, head() + way * studs(BESIDE), loud: 1.1 * math.min(200 / heard.metres, 1) ^ 0.75)
     }
 
-    Around(id: id, way: way, metres: heard.metres, ahead: heard.ahead, pitch: heard.pitch, power: heard.was.power)
+    Around(id: id, way: way, metres: heard.metres, ahead: heard.ahead, pitch: heard.pitch, power: heard.was.power, fires: heard.was.fires)
 }
 
 -- The nearest of the others play, two at once. One that is no longer among them fades first.
@@ -197,7 +212,7 @@ client fn listen_to_others(around: [Around], dt: number) {
         let mine = around.find(|one| one.id == it.id)
 
         if let heard = mine {
-            sound_past(it.past, heard.power, heard.ahead, heard.metres, heard.pitch, inside)
+            sound_past(it.past, heard.power, heard.ahead, heard.metres, heard.pitch, inside, heard.fires)
             it.way = heard.way
             it.part = math.min(it.part + dt / 0.03, 1)
         } else {
@@ -212,8 +227,9 @@ client fn listen_to_others(around: [Around], dt: number) {
     }
 }
 
--- Each frame. `near` is the player's own aircraft as it is drawn at `at`, `others` the rest by their ids.
-pub client fn listen(near: Near, at: CFrame, others: [(int, Body)], from_inside: bool, dt: number) {
+-- Each frame. `near` is the player's own aircraft as it is drawn at `at`, `others` the rest: its id, and
+-- whether its gun fires.
+pub client fn listen(near: Near, at: CFrame, others: [(int, Body, bool)], from_inside: bool, dt: number) {
     clock += dt
     inside = from_inside
     turned = at.Rotation
@@ -227,8 +243,8 @@ pub client fn listen(near: Near, at: CFrame, others: [(int, Body)], from_inside:
     let ear = (near.body.at + off) * STUD
     let around: [Around] = []
 
-    for (id, body) in others {
-        if let heard = listen_for(id, body, ear, near.body.speed) {
+    for (id, body, fires) in others {
+        if let heard = listen_for(id, body, fires, ear, near.body.speed) {
             around.push(heard)
         }
     }
@@ -254,5 +270,31 @@ pub client fn listen(near: Near, at: CFrame, others: [(int, Body)], from_inside:
 
     set(own.playing, own.part)
     set(playing, if inside { 1 } else { 0 })
+    set(stays, if inside { 1 } else { OUTSIDE })
     set(warning, 1)
+}
+
+-- A round of one's own strikes another.
+pub client fn hear_hit() {
+    if clock - struck > APART {
+        struck = clock
+        play(TICK, loud: 0.5)
+    }
+}
+
+-- One strikes one's own aircraft.
+pub client fn hear_struck() {
+    if clock - struck > APART {
+        struck = clock
+        play(STRUCK, loud: 0.8)
+    }
+}
+
+-- An aircraft is lost so far from one's own, in studs. `nil` is one's own.
+pub client fn hear_lost(off: Vector3?) {
+    if let off = off {
+        play(LOST, head() + off, loud: 1.2)
+    } else {
+        play(LOST, loud: 0.8)
+    }
 }
