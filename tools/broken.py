@@ -5,7 +5,7 @@
     python3 tools/broken.py examples/racer --breaks 60 --seed 7
     python3 tools/broken.py examples/racer --only JUMP     all breaks of a line or a file with this in it
     python3 tools/broken.py examples/racer --list          what it could break, and breaks nothing
-    python3 tools/broken.py examples/farm --each 60        a test that works longer than this is given up: 20 without it
+    python3 tools/broken.py examples/farm --each 10        a test that works longer than this is given up: 60 without it
 
 In a copy of the game it swaps two keys, leaves out a sound or a call, or sets a number to nothing or tenfold, one
 such break at a time. It runs the game's tests on each, and lists those that no test noticed. A line that no test
@@ -51,6 +51,8 @@ CALL = re.compile(r"^(\s+)(?:([\w.()]+) => )?((?:await )?[a-z_][\w.!?]*\(.*\))$"
 # What only a test, a maker or nobody sees.
 TELLS = ("print", "warn", "assert", "expect", "error", "note")
 SOUNDS = ("play", "play_shot", "say_aloud")
+
+GIVEN_UP = "broken.py gave this test up"
 
 
 class Break:
@@ -162,8 +164,9 @@ def run_tests(folder, seconds, luau, *also):
         return ["they never ended"], ""
     if not re.search(r"^\d+ tests?: ", out, re.M):
         return None, out
-    # A test that was given up says nothing of the game: it ends without a word.
-    failed = re.findall(r"^FAIL  (.*)\n(?!      stopped with an error: *$)", out, re.M)
+    # A test that was given up says nothing of the game.
+    ends = re.split(r"^(?=ok    |FAIL  |\d+ tests?: )", out, flags=re.M)
+    failed = [end.split("\n")[0][6:] for end in ends if end.startswith("FAIL  ") and GIVEN_UP not in end]
     return failed or (["the run"] if p.returncode and "\nFAIL  " not in "\n" + out else []), out
 
 
@@ -172,7 +175,8 @@ def short_luau(at, seconds):
     if not seconds:
         return LUAU
     path = Path(at) / "luau"
-    path.write_text(f'#!/bin/sh\nulimit -t {seconds}\nexec "{LUAU}" "$@"\n')
+    # 152 is what a shell says of a program that had no time left.
+    path.write_text(f'#!/bin/sh\n(ulimit -S -t {seconds} && exec "{LUAU}" "$@")\ncode=$?\n[ $code = 152 ] && echo "{GIVEN_UP}" >&2\nexit $code\n')
     path.chmod(0o755)
     return str(path)
 
@@ -221,7 +225,7 @@ def main():
     ask.add_argument("--only", help="breaks whose file, line or name has this in it, all of them")
     ask.add_argument("--list", action="store_true")
     ask.add_argument("--at-once", type=int, default=2, help="breaks tried side by side; each uses every core as it is")
-    ask.add_argument("--each", type=int, default=20, help="gives a test up after so many seconds of work, 0 never")
+    ask.add_argument("--each", type=int, default=60, help="gives a test up after so many seconds of work, 0 never")
     ask.add_argument("--seconds", type=int, help="starts no new break after so long")
     said = ask.parse_args()
     game = said.game.resolve()
@@ -238,11 +242,11 @@ def main():
         began = time.time()
         failed, out = run_tests(str(game), 1800, luau)
         if failed is None or failed:
-            print(out[-3000:])
+            print("\n".join(failed) if failed else out[-3000:])
             print(f"{game.name}'s tests fail as it is, so they can't tell what is broken")
             return 1
         whole = time.time() - began
-        given_up = len(re.findall(r"^FAIL  ", out, re.M))
+        given_up = out.count(GIVEN_UP)
         print(f"{game.name}: its tests take {whole:.0f} s{f', {given_up} of them longer than {said.each} s each and given up' if given_up else ''}", flush=True)
         unrun = never_run(game, run_tests(str(game), 1800, luau, "--coverage")[1])
         noticed, missed, refused = 0, [], 0
