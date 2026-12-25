@@ -131,17 +131,27 @@ client fn truck(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     skin
 }
 
--- What a fire leaves: black where the paint was, and soot on the rest.
-pub client fn burn(skin: Skin) {
-    for worn in skin.worn {
-        worn.part.Color = BURNT
+-- What a fire has left so far, 0 for nothing and 1 for all: black where the paint was, and soot on the rest.
+pub client fn char(skin: Skin, paint: Color3, share: number) {
+    let soot = Color3.new(1, 1, 1).Lerp(SOOT, share)
 
+    for worn in skin.worn {
         if worn.glass {
-            worn.part.Transparency = 1
+            worn.part.Transparency = if share > 0.4 { 1 } else { 0.7 }
+        } else {
+            worn.part.Color = paint.Lerp(BURNT, share)
         }
 
         if let look = worn.look {
-            look.Color = SOOT
+            look.Color = soot
+        }
+    }
+
+    for round in skin.rounds {
+        round.part.Color = paint.Lerp(BURNT, share)
+
+        if let look = round.part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+            look.Color = soot
         }
     }
 }

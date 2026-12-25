@@ -40,6 +40,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
 | [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
+| [wreck.rivet](wreck.rivet) | Where the turret flies when the shells in a vehicle blow up, and how it lies across the hull |
 | [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [dashboard.rivet](dashboard.rivet), [lever.rivet](lever.rivet) | The driver's dials, with their lamp and what it means, and his hand on the gear lever |
