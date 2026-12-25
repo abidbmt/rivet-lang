@@ -1,0 +1,4 @@
+# The packages this game uses, by the name its code gives each: `use valley_kit`.
+# `rivet add` writes here; rivet.lock holds the exact versions.
+[packages]
+valley_kit = "../../kits/valley"

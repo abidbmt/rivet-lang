@@ -1,6 +1,6 @@
 use dressed.{shade}
 use field.{LONG, Stuff, WIDE}
-use hills.{field_of, of_field}
+use valley_kit.{field_of, of_field}
 use numbers.{METRE}
 use soil.{lane_at, soil_at, track_at}
 use valley.{Place, flats, from_road, road}

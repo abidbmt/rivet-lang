@@ -398,9 +398,22 @@ client fn told() -> ScreenGui {
             }
         }
 
+        -- Through the round sight what is wrong stands in the black at its left, as the hit's picture does at its right.
+        if tube > 0 and not low() {
+            Frame(
+                AnchorPoint: Vector2(0, 0.5),
+                Position: UDim2.fromScale(0.0125, 0.5),
+                Size: UDim2.fromScale(wide - 0.0125, 0),
+                AutomaticSize: .Y,
+                BackgroundTransparency: 1,
+            ) {
+                text(broken, 24)
+            }
+        }
+
         lines(UDim2(0.5, 0, 1, -if low() { 34 } else { 16 }), 1) {
             if not low() {
-                text(broken, 24)
+                text(if tube > 0 { "" } else { broken }, 24)
                 text(line, 24)
             }
 

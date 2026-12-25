@@ -34,6 +34,7 @@ Each folder's own `CLAUDE.md` or `README.md` says what is in it and how to work 
 | [framework/](framework/README.md) | Rivet's own framework, written in Rivet and built into the compiler: `use rivet.note.{tell}`, `use rivet.round.{count_down}`. |
 | [tests/](tests/CLAUDE.md), [ports/](ports/README.md) | The case tests, the checks on real Roblox, and real Luau written again in Rivet. |
 | [examples/](examples/CLAUDE.md) | The games, and programs that build into places. |
+| `kits/` | Shapes, pictures and materials that several games wear, each a package: `rivet add examples/road ../../kits/valley as valley_kit`. |
 | [editors/](editors/CLAUDE.md), `starters/` | VS Code's and Neovim's extensions, and what `rivet new` starts a game from. |
 | [site/](site/README.md) | The owner's pages. A new large game adds its `site/games/` page, and a small one shows by itself; a change to language.md is mirrored. |
 | [bench/](bench/CLAUDE.md), [tools/](tools/CLAUDE.md) | The speed checks, and the scripts. |
