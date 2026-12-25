@@ -71,9 +71,12 @@ fn yard(field: Field) {
     field.wall(-20, 10, 22.2, 10, 0, high, thick, .Stone, [Hole(along: 12, wide: 4, to: high), Hole(along: 33, wide: 1.4, to: high)])
     field.wall(-20, -9.8, -20, 9.8, 0, high, thick, .Stone, [Hole(along: 10, wide: 4, to: high)])
 
+    field.box(22, 0, 10, 0.64, 1.45, 0.64, .Stone)
+
     -- A cart, a trough, a well, a stack of bales and a shed.
     field.box(-3.4, 0.55, 2.2, 3.6, 0.75, 1.7, .Wood, turn: 24)
-    field.box(-3.4, 0, 2.2, 2.4, 0.55, 0.3, .Wood, turn: 24)
+    field.box(-3.13, 0, 2.8, 1.2, 0.55, 0.2, .Wood, turn: 24)
+    field.box(-3.67, 0, 1.6, 1.2, 0.55, 0.2, .Wood, turn: 24)
     field.box(-9.6, 0, -4.4, 2.6, 0.7, 0.8, .Stone)
     field.box(2.2, 0, -14.6, 1.9, 1, 1.9, .Stone, turn: 45)
     field.box(12.6, 0, 1.4, 3.2, 1.35, 0.9, .Wood)
