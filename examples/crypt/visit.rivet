@@ -26,6 +26,9 @@ pub struct Visit {
 
     -- How many of the rush are left.
     left: int = 0
+
+    -- Once somebody is back at the steps: in how many seconds it ends without the others.
+    ends_in: int? = nil
 }
 
 pub synced var visit = Visit()
@@ -64,8 +67,9 @@ pub enum Finds {
     Nothing
     Lost
 
-    -- They got out, and the server that keeps the saves hasn't answered yet.
+    -- They got out, and the server that keeps the saves hasn't answered yet, or not for long.
     Saving
+    Late
     Yours
 }
 
@@ -102,12 +106,16 @@ pub client fn finds() -> Finds {
     Luck.mine.finds
 }
 
--- Whoever stands at the steps when the visit ends is out; the others have lost what they found.
-pub fn end(out: bool) {
+-- A save that takes longer than so many seconds is said to be late.
+let SAVES_FOR = 8
+
+-- Whoever stands when the visit ends is out, or when it ended `without` those who weren't at the steps yet, whoever
+-- stands there; the others have lost what they found.
+pub fn end(out: bool, without: bool = false) {
     for man in arena.at.things() {
         let player = man.player ?? continue
         let last = Luck.of(player) ?? continue
-        let kept = out and man.near.fight.up()
+        let kept = out and man.near.fight.up() and (not without or at_steps(man))
         settle_up(player, kept)
         last.finds = if kept { .Saving } else { .Lost }
 
@@ -117,20 +125,34 @@ pub fn end(out: bool) {
                     last.finds = .Yours
                 }
             }
+
+            -- It is written again and again until it is there, which takes long when Roblox doesn't answer.
+            spawn {
+                await task.wait(SAVES_FOR)
+
+                if last.finds == .Saving {
+                    last.finds = .Late
+                }
+            }
         }
     }
 
     minds.call_off()
+    visit.ends_in = nil
     this_visit = HttpService.GenerateGUID(false)
     turn(.Over(out))
 }
 
-fn at_steps(man: Fighter) -> bool {
+pub fn at_steps(man: Fighter) -> bool {
     square(man.near.at.X) < 11 and square(man.near.at.Z) > 28
 }
 
--- The step the stage began at, and who is still to come in this wave.
+-- Once the first is back at the steps the others have so many seconds. From the chest it is 50 metres.
+let WAITS = 90
+
+-- The step the stage began at, and the first came to the steps at, and who is still to come in this wave.
 var since = 0
+var came = 0
 var queue: [string] = []
 
 pub fn chest_at() -> Vector3 {
@@ -250,8 +272,21 @@ pub fn go_on() {
         Free => {
             let players = friends().filter(|man| man.player != nil)
 
-            if players.len() > 0 and not players.any(|man| not at_steps(man)) {
+            let there = players.count(at_steps)
+
+            if there == 0 {
+                visit.ends_in = nil
+            } else if there == players.len() {
                 end(true)
+            } else {
+                came = if visit.ends_in == nil { arena.at.tick } else { came }
+                let left = WAITS - (arena.at.tick - came) // RATE
+
+                if left <= 0 {
+                    end(true, without: true)
+                } else if visit.ends_in != left {
+                    visit.ends_in = left
+                }
             }
         }
         Over(_) => {

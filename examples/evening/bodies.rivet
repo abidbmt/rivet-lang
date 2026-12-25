@@ -494,7 +494,7 @@ fn walk_on(body: Program, run: bool, tick: int) -> bool {
         hands.run = run and ahead > 0.8
     }
 
-    -- Whoever gets nowhere for a second begins the way again.
+    -- Whoever gets nowhere for a second begins the way again, and tries the other side of whoever stands there.
     if (tick + body.who.id) % (RATE // 2) == 0 {
         body.stuck = if (near.at - body.was).Magnitude < 0.3 * METRE { body.stuck + 1 } else { 0 }
         body.was = near.at
@@ -502,6 +502,7 @@ fn walk_on(body: Program, run: bool, tick: int) -> bool {
         if body.stuck >= 3 {
             body.stuck = 0
             body.goal = nil
+            body.side = -body.side
         }
     }
 
