@@ -136,12 +136,12 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: these, and so many more for each metre a second. Less crouched,
-            -- and less sideways and backwards.
-            pace_least: 0.75,
-            pace_more: 0.6,
+            -- How long the steps are against those of people who were measured, and how much shorter crouched.
+            pace: 1,
             pace_crouched: 0.2,
-            pace_aside: 0.2,
+
+            -- Crouched, one who walks holds the eye this much higher than one on the knee.
+            crouch_rises: 0.2,
         ),
 
         aiming: Aiming(

@@ -1,6 +1,7 @@
 use calls.{direction, order, where_is}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Squad, Trooper}
+use places.{view_from}
 use ways.{Ways}
 
 -- What a squad does about a player among them. Programs know the plan, and a player only hears it. So whoever is nearest
@@ -10,7 +11,8 @@ let BESIDE = 7      -- metres from a mate who lies behind something: near enough
 let LEFT = 25       -- whoever is farther from him has gone with others
 let AGAIN = 11      -- seconds until they are spoken to again
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
-let CALLED_IN = 45  -- seconds in which a player is called to their post in a place just taken
+let SEES = 2        -- of five directions, in which he sees a man a hundred metres off
+let CALLED_IN = 60  -- seconds in which a player is called to their post in a place just taken
 let WAITS = 15      -- metres a player may be behind the mate who takes them along
 let WAITS_FOR = 8   -- and the seconds he waits for them
 
@@ -27,10 +29,8 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
         let along = mates.find(|man| goes(man) and (man.at - player.at).Magnitude < BESIDE * METRE)
         let stay = mates.filter(|man| not goes(man))
 
-        -- In a place they hold it is one who looks where they come from: a player who watches a side sees nobody.
-        let looks = if squad.scheme is .Hold { stay.filter(|man| man.watches == nil) } else { stay }
-        let stay = if looks.len() > 0 { looks } else { stay }
-        let near = stay.find(|man| man.minds == player.id) ?? stay.least(|man| (man.place() - player.at).Magnitude) ?? continue
+        let his = stay.find(|man| man.minds == player.id)
+        let near = if squad.scheme is .Hold { looks_out(ways, stay, his, player) } else { his } ?? nearest(stay, player) ?? continue
         let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
         for man in evening.of_squad(squad.number) {
@@ -46,6 +46,22 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
             order(evening, squad, mate, text)
         }
     }
+}
+
+fn nearest(mates: [Trooper], player: Trooper) -> Trooper? {
+    mates.least(|man| (man.place() - player.at).Magnitude)
+}
+
+-- In a place they hold: one who looks where the others come from and sees far from his post, so that the player beside him
+-- sees them too. He stays the same as long as he does.
+fn looks_out(ways: Ways, mates: [Trooper], his: Trooper?, player: Trooper) -> Trooper? {
+    let sees = |man: Trooper| man.watches == nil and view_from(ways, man.place(), Vector3.xAxis) >= SEES
+
+    if his != nil and sees(his) {
+        return his
+    }
+
+    nearest(mates.filter(sees), player) ?? nearest(mates.filter(|man| man.watches == nil), player)
 }
 
 fn word_for(evening: Evening, ways: Ways, squad: Squad, player: Trooper, mate: Trooper, foes: [Known]) -> string? {

@@ -1,5 +1,5 @@
 use arena.{arena}
-use bots.{add_bot, remove_bot}
+use bots.{add_bot, bots, remove_bot}
 use numbers.{METRE, numbers}
 use soldier.{Side, Soldier, facing}
 
@@ -42,4 +42,19 @@ pub fn enlist(man: Soldier) {
     man.near.side = side
     man.kept().home = home(side)
     man.kept().facing = facing(side)
+}
+
+test("when a player joins, the bot who makes room is not the one before another player's eyes") {
+    let ana = await join("Ana")
+    await task.wait(9)
+    let me = arena.of(ana)[1]
+    let mates = bots.filter(|bot| bot.man.near.side == me.near.side)
+    let near = mates[1].man
+    near.near.body.at = me.near.body.at + Vector3(2, 0, -4) * METRE
+    let _ = await join("Ben")
+    let _ = await join("Cem")
+    await task.wait(1.1)
+    let left = bots.filter(|bot| bot.man.near.side == me.near.side)
+    expect(left.len() == mates.len() - 1)
+    expect(left.any(|bot| bot.man.id == near.id))
 }

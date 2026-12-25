@@ -7,7 +7,7 @@ use evening.{evening, plan, who_is}
 use north.{add_band, at_peace, go}
 use numbers.{METRE, numbers}
 use people.{Evening, Order, Trooper}
-use places.{posts}
+use places.{posts, view_from}
 use plans.{line_before}
 use scouts.{new_scout, seen_of}
 use truck.{Run, the_road, truck_place}
@@ -385,6 +385,39 @@ test("a mate tells the player by name where to lie, and then whom to fire at") {
 
     print(said.join("\n"))
     expect(says_one(said, "{name}, fire at that one"))
+}
+
+test("who holds the farm with a player lies where one sees far to the east") {
+    let ana = await join("Ana")
+    at_peace(evening, plan)
+    let me = who_is(ana)!
+    let goal = Place.Farm.at()
+    let said = heard(evening)
+    evening.truck.run = Run(from: DROP, to: DROP, began: -1000)
+
+    for (i, man) in evening.of_squad(1).enumerate() {
+        man.seat = 0
+        man.boards = false
+        puts(man, goal + metres(-10, i * 3 - 12))
+        evening.state_changed(man)
+    }
+
+    let leader = evening.leader(1)!
+    leader.paper.orders.push(Order(id: evening.new_id(), squad: 1, verb: .Hold, way: [goal], by: 100000))
+    let views: [int] = []
+
+    for _ in 1..10 {
+        await task.wait(4)
+        let mate = evening.of_squad(1).find(|man| man.minds == me.id)
+        views.push(if let mate = mate { view_from(ways, mate.place(), Vector3.xAxis) } else { -1 })
+    }
+
+    let all = evening.of_squad(1).map(|man| "{man.name} {view_from(ways, man.place(), Vector3.xAxis)} {man.watches == nil}")
+    print("{views}")
+    print(all.join("\n"))
+    print(said.join("\n"))
+    expect(views[10] >= 2)
+    expect(says_one(said, "You watch the east with me"))
 }
 
 test("whoever holds a place watches each side of it, and lets them come near before anybody fires") {

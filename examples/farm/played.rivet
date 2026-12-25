@@ -756,6 +756,26 @@ test("the magazine comes out to be looked at, and goes back in with what it held
     expect(own.rifle.rounds == 31)
 }
 
+test("a climb in the middle of a change of magazine only puts it off, and a new life keeps the rifle's switch") {
+    let man = dummy(0, 9)
+    await task.wait(1)
+    let own = man.own()
+    own.rifle.rounds = 16
+    man.hands.gun.reload.press()
+    await task.wait(1.2)
+    expect(own.rifle.rounds == 1)
+    man.hands.legs.climb.press()
+    await task.wait(0.5)
+    expect(man.near.body.climb != nil and man.near.arms.grip is .Raising)
+    await task.wait(5)
+    expect(man.near.body.climb == nil and own.rifle.rounds == 31)
+
+    own.rifle.single = false
+    own.rifle.scope = true
+    start(man)
+    expect(not man.own().rifle.single and man.own().rifle.scope and man.own().rifle.rounds == 31)
+}
+
 test("others see whether a soldier aims, is at the ready or runs") {
     let man = dummy(-9, 14)
     let legs = man.hands.legs
