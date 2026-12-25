@@ -15,7 +15,7 @@ use foes.{foe, foe_at, hunter, minds}
 use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
 use numbers.{FENCING, METRE}
 use strain.{feel, strain_of}
-use visit.{Luck, at_steps, chest_at, end, go_on, visit}
+use visit.{Luck, at_steps, chest_at, end, go_on, stopping, visit}
 use why.{told_of, why, words}
 use person.{Seen, seen}
 
@@ -1174,7 +1174,7 @@ test("whoever leaves the game loses what they found once the visit is over, and 
     -- What was carried out stays, wherever they go.
     find(late, "Quick ring")
     end(true)
-    await task.wait(1)
+    await task.wait(5)
     find(late, "Oak shield")
     expect(await Pack.save(late))
     crash(after_writes: 0)
@@ -1188,6 +1188,29 @@ test("whoever leaves the game loses what they found once the visit is over, and 
     let last = await join("Ana")
     await task.wait(1)
     expect(owned(last) == "2 Quick ring")
+}
+
+test("an update takes nothing from whoever it throws out, and to leave an empty server is no way out") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    find(ana, "Red ring")
+    await leave(ana)
+    stopping(.DeveloperUpdate)
+    await task.wait(5)
+    end(false)
+    let back = await join("Ana")
+    await task.wait(1)
+    expect(owned(back) == "1 Red ring found")
+
+    -- That server is over, and this one is another.
+    stopping(.ServerEmpty)
+    await leave(back)
+    stopping(.ServerEmpty)
+    end(false)
+    let after = await join("Ana")
+    await task.wait(1)
+    expect(owned(after) == "")
 }
 
 -- Rounds in which many come, own things and leave, while the server stops after a request of its own choosing in two
@@ -1287,6 +1310,9 @@ test("wherever the server stops, no thing is lost and none is there twice") {
         -- With fewer writes than that, it stops now.
         if stopped {
             crash(after_writes: 0)
+
+            -- The save of who had just left is held a minute longer.
+            await task.wait(70)
         }
     }
 
