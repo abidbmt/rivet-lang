@@ -1,6 +1,6 @@
 use moves.{Weapon, facing_at, face_of}
 use fighters.{Fighter, Act, News, Spot, HEALTH, Stance, take_wire, give_back_wire, remember, sort_into_cells, shown, spot_of}
-use combat.{news, act, step_fighter, fall, pace, stance_changed, thrown, fell}
+use combat.{news, act, step_fighter, fall, hurt, pace, stance_changed, thrown, fell}
 use bots.{step_bots}
 use field.{Side, muster, facing, GALLERY}
 use look.{side_name}
@@ -194,7 +194,9 @@ fn follow_players() {
 
         if body == nil or body.Humanoid.Health <= 0 {
             if f.stance is not .Down {
-                fall(f, f.last_by)
+                -- Whoever struck them last may have fallen since, and is no fighter any more.
+                let by = f.last_by
+                fall(f, if by != nil and Fighter.has(by) { by } else { nil })
             }
 
             continue
@@ -603,4 +605,18 @@ test("a fallen player waits for the next wave, and their side pays for it") {
     expect(Warrior.of(ana)?.fighter == nil)
     expect(Warrior.of(ana)?.falls == 1)
     expect(ana.Character == nil or (ana.Character?.Humanoid.Health ?? 0) <= 0)
+}
+
+test("a player falls like any other when whoever struck them last has fallen since") {
+    let ana = await join("Ana", at: Vector3(80, 3, 0))
+    await task.wait(MUSTERING + 1)
+    let mine = Warrior.of(ana)?.fighter ?? error("Ana has no fighter")
+    let foe = foe_before(ana, Vector3(80, 0, 0))
+    hurt(mine, foe, 1, 0, 0, Moment.now())
+    fall(foe, nil)
+    await task.wait(0.2)
+    expect(not Fighter.has(foe))
+    ana.Character!.Humanoid.Health = 0
+    await task.wait(0.2)
+    expect(Warrior.of(ana)?.fighter == nil and Warrior.of(ana)?.falls == 1)
 }
