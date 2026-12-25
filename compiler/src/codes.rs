@@ -217,6 +217,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a `\"\"\"` string starts on the next line",
             "* binds looser than what comes before it*",
             "`??` takes all of `*",
+            "`??` takes all that stands before it, so write its brackets: `*",
+            "nothing is read by a number after a `.`",
             "expected *, found *",
             "this `*` is never closed",
             "a `*` is missing here",
