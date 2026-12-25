@@ -170,7 +170,7 @@ fn too_many_triangles() {
 main.rivet:4:5: error[asset]: `art/carbine.glb` has 48 triangles, and a model of this game may have 40
   4 |     @file("art/carbine.glb")
     |     ^^^^^^^^^^^^^^^^^^^^^^^^
-   help: make it plainer: in Blender, the Decimate modifier takes triangles away; or raise `model_triangles` under `[limits]` in rivet.toml
+   help: the limit is this game's own, `model_triangles` under `[limits]` in rivet.toml: raise it if the model is worth it, or take triangles away in Blender with the Decimate modifier
 nothing is built while players would get this
 "#);
 }
@@ -182,7 +182,7 @@ fn too_many_triangles_in_one_view() {
     game.stops(r#"
 rivet.toml: error: one view of `art/carbine.glb` holds 48 triangles, and a view of this game may hold 30
   most of it: 1 `Body` with 12, 1 `Magazine` with 12, 1 `WallA` with 12
-  help: make those plainer or fewer, or raise `view_triangles` under `[limits]` in rivet.toml
+  help: the limit is this game's own, `view_triangles` under `[limits]` in rivet.toml: raise it if the game is meant to show more, or make those plainer or fewer
 nothing is built while players would get this
 "#);
 }

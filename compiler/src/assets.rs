@@ -398,7 +398,7 @@ pub fn over_view(found: &Found, kept: &[Kept], models: &[Kept]) -> Option<String
         format!("  seen from ({x:.0}, {y:.0}, {z:.0}) toward {toward}\n")
     });
     Some(format!(
-        "rivet.toml: error: one view of {whose} holds {} triangles, and a view of this game may hold {}\n  most of it: {}\n{}  help: make those plainer or fewer, or raise `view_triangles` under `[limits]` in rivet.toml\n",
+        "rivet.toml: error: one view of {whose} holds {} triangles, and a view of this game may hold {}\n  most of it: {}\n{}  help: the limit is this game's own, `view_triangles` under `[limits]` in rivet.toml: raise it if the game is meant to show more, or make those plainer or fewer\n",
         n(most.triangles),
         n(limit),
         costs.join(", "),
