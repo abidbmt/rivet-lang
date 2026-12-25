@@ -43,6 +43,9 @@ touches() { printf '%s\n' "$changed" | grep -qE "$1"; }
 say "Nothing in our pages is gone"
 python3 tools/stale.py
 
+say "No two games hold the same twenty lines"
+python3 tools/twice.py
+
 say "Format and lint"
 cd "$root/compiler"
 cargo fmt --check

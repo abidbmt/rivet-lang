@@ -9,7 +9,7 @@ use vehicle.{Place, Turret, Vehicle}
 -- One step of a man: he walks, stands on what carries him, or turns the turret by its cranks and fires.
 
 let DT = 1 / RATE
-pub let AFOOT = Walking(metre: 1)
+pub let AFOOT = Walking(metre: 1, run_speed: 5.4, full_run_in: 0.7)
 let ON_BOARD = 1.4       -- metres a second
 let CRANK = 9            -- close to where he wants it he turns slower: by so much of what is left, each second
 

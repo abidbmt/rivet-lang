@@ -1,11 +1,5 @@
-use arena.{screen}
-use harm.{Hit}
-
 -- What a playtest in Studio measures, printed on the server every five seconds: how many frames pass
 -- from a press to the frame that shows it, how often the server put this player right, and the frames.
-
--- The player's own bullets that struck somebody on this screen.
-pub client var struck: [Hit] = []
 
 struct Measured {
     pressed: number? = nil
@@ -21,6 +15,14 @@ client var waited = 0
 client var moves = 0
 client var farthest = 0.0
 client var answers = false
+
+-- How often the server put this player's screen right, and how many steps ahead of what it shows of the others it is.
+client var screens: fn() -> (int, number) = || (0, 0)
+
+-- From now on a playtest is measured.
+pub client fn measure(screen: fn() -> (int, number)) {
+    screens = screen
+}
 
 -- The player pressed something that a frame has to answer.
 pub client fn pressed() {
@@ -41,7 +43,14 @@ pub client fn answered() {
     answers = true
 }
 
+-- What the tests look at once a frame is drawn.
+pub client let looks: [fn()] = []
+
 pub client fn drawn(dt: number) {
+    for look in looks {
+        look()
+    }
+
     measured.frames += 1
     measured.slowest = math.max(measured.slowest, dt)
 
@@ -71,7 +80,8 @@ server remote fn log(player: Player, line: string) {
 client {
     if RunService.IsStudio() {
         every(5) {
-            log("{measured.frames} frames, the slowest {math.round(measured.slowest * 1000)} ms; frames until shown: {measured.answers.map(|n| "{n}").join(" ")}; went back {screen.backs} times, which moved the player {moves} times, {math.round(farthest * 100)} cm at most; {screen.at.tick - screen.view} steps ahead")
+            let (backs, ahead) = screens()
+            log("{measured.frames} frames, the slowest {math.round(measured.slowest * 1000)} ms; frames until shown: {measured.answers.map(|n| "{n}").join(" ")}; went back {backs} times, which moved the player {moves} times, {math.round(farthest * 100)} cm at most; {ahead} steps ahead")
             measured = Measured()
         }
     }

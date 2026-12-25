@@ -8,6 +8,7 @@ use rivet.rifle.{handle, handle_plainly}
 use rivet.walk.{lie, walk}
 use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits}
 use valley.{field}
+use war_kit.look_over.{stand_off}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -79,6 +80,11 @@ fn legs(man: Soldier) -> bool {
             if walk(body, field, hands.legs, how, can) {
                 near.arms.go(.Raising)
                 return true
+            }
+
+            -- Only a player looks over a wall.
+            if man.player != nil and body.climb == nil {
+                stand_off(field, body, how, numbers.looking.off_walls)
             }
         }
         Down(_) | Fallen(_) => lie(body, field)

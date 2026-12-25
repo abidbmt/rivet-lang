@@ -70,12 +70,13 @@ pub struct Aiming {
 
     -- How much the gun weighs in the hands: with 1 it hangs behind them and settles after them, with 0 the two are one
     -- piece. On the sight it only moves aside by this and never turns, so no bullet goes elsewhere.
-    weight: number = 0
+    weight: number = 1
 
-    -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
-    passes_within: number = 1.6
-    shaken_by: number = 0.4
-    calm_in: number = 2.5
+    -- A bullet that passes within so many metres shakes the arms: by this much right at the ear, by a quarter of it that
+    -- far off. Many add up, to 1, and that takes so long to calm.
+    passes_within: number = 2.4
+    shaken_by: number = 0.55
+    calm_in: number = 3.5
     flinch: number = 26
 
     -- How hard a bullet is felt that passes so many metres from the head: 1 at the ear, a quarter where it is hardly heard
@@ -132,9 +133,9 @@ pub struct Gun {
     hip_turn: Vector3 = Vector3(-0.5, 0.8, 0)
     behind_lens: number = 0.62
 
-    -- Lowered, to run and to climb.
-    low_turn: Vector3 = Vector3(-13, 24, 12)
-    low_move: Vector3 = Vector3(-0.1, -0.1, 0.06)
+    -- Lowered, to run and to climb: across the chest, below where one looks for people.
+    low_turn: Vector3 = Vector3(22, 48, -14)
+    low_move: Vector3 = Vector3(1.15, -1.15, -0.95)
 
     -- In the right hand alone, over a wall, and by how much in a run, from 0 to 1.
     one_turn: Vector3 = Vector3(36, 10, 2)

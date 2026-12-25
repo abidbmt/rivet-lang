@@ -6,12 +6,12 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use places.{view_from}
 use goal_seen.{goal_words}
-use sounds.{ON_GRASS}
 use truck_seen.{ENGINE}
 use view.{gaze}
 use twenty.{Part, now}
 use valley.{Place}
 use ways.{ways}
+use war_kit.sounds.{ON_GRASS}
 
 -- The twenty minutes of one squad, with a player who does nothing but get on.
 

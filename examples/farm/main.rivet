@@ -4,7 +4,6 @@ use again.{draw_again}
 use arena.{arena, screen}
 use field.{build, field}
 use holding.{begin_anew, hold_farm}
-use measure.{drawn}
 use bots.{bring_back, think}
 use dressed.{draw_tufts, lay_ground}
 use sides.{enlist, fill}
@@ -13,6 +12,7 @@ use others.{draw_others}
 use remember.{remember}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
+use war_kit.measure.{drawn, measure}
 use war_kit.stands.{shown_as}
 
 let _ = build(field, |box| shown_as(box) == .Grey)
@@ -62,6 +62,7 @@ client {
         drawn(dt)
     }
 
+    measure(|| (screen.backs, screen.at.tick - screen.view))
     screen.run()
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false

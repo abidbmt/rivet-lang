@@ -65,6 +65,8 @@ Any other change starts the match again, with the players in it, and says what i
 
 Each number written in a top-level `let` or `var`, and each field's default, by file and in the file's order, with the file's comments. Search looks through names, files and comments. A number nothing reads is left out.
 
+Only your game's own files are in it, not a package's and not the library's. To turn one of those, write it in your game with the value it has, as in `Handling(walking: Walking(run_speed: 4.8))`.
+
 A slider goes from nothing to about three times the number; one pulled to its end gets longer. Type a number to go past it. "was 12" beside a number puts it back.
 
 Some numbers can't show at once, and the panel says so:
