@@ -211,7 +211,9 @@ def main():
     with open(folder + ".json", "w") as f:
         json.dump({"record": shown, "models": watch.models(folder), "out": film}, f)
     subprocess.run(["node", os.path.join(watch.HERE, "draw.js"), folder + ".json"], check=True)
-    watch.mix(record, glob.glob(watch.SOUNDS), record + ".m4a")
+    from hear import mix  # numpy, for a film alone
+
+    mix(record, glob.glob(watch.SOUNDS), record + ".m4a")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", film + ".mp4", "-ss", str(STARTS), "-i", record + ".m4a", "-map", "0:v",
                     "-map", "1:a", "-c", "copy", "-shortest", "-movflags", "+faststart", record + ".mp4"], check=True)
     shutil.move(record + ".mp4", film + ".mp4")
