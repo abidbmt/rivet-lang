@@ -84,12 +84,16 @@ pub fn rolls(machine: Machine) -> number {
 
 -- Whether the machine can neither drive nor fire, whoever tries.
 pub fn useless(machine: Machine) -> bool {
-    let armed = machine.vehicle.parts.any(|part| part.job == .Gun)
-    rolls(machine) == 0 and (not armed or works(machine, .Gun, 1) == 0)
+    rolls(machine) == 0 and (not armed(machine) or works(machine, .Gun, 1) == 0)
+}
+
+fn armed(machine: Machine) -> bool {
+    machine.vehicle.parts.any(|part| part.job == .Gun)
 }
 
 -- Whether a crew of programs leaves it: it won't drive again, or one of them at most can still do something. Without this
--- an armoured car took six hits before it was out of the fight, and with it two or three.
+-- an armoured car took six hits before it was out of the fight, and with it two or three. Soldiers get off a truck whose
+-- driver is down: one that stood with four of them took fifteen shells.
 pub fn hopeless(machine: Machine) -> bool {
     var men = 0
     var down = 0
@@ -101,7 +105,9 @@ pub fn hopeless(machine: Machine) -> bool {
         }
     }
 
-    men > 0 and (rolls(machine) == 0 or down >= math.min(men, 2))
+    let stands = not armed(machine) and able(machine).drive == 0
+
+    men > 0 and (rolls(machine) == 0 or down >= math.min(men, 2) or stands)
 }
 
 pub fn able(machine: Machine) -> Able {
