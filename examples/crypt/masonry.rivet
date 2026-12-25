@@ -1,7 +1,7 @@
 use looks.{Look, PASSAGE, STAIR, TREASURY}
-use map.{CELL, DEEP, WIDE, is_stone, marked, middle, square}
+use map.{CELL, DEEP, WIDE, is_pillar, is_stone, marked, middle, square}
 use numbers.{METRE}
-use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, is_pillar, open_around, span, walls}
+use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, open_around, span, walls}
 
 -- Which cut stone goes where, worked out from the map's letters. Nothing here is drawn yet: built.rivet does that.
 

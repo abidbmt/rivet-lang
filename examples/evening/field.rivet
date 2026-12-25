@@ -41,9 +41,6 @@ pub let WIDE = 300 * METRE
 -- How far off anybody is still told of by day, in metres. The air is clearer than that, so nobody fades before.
 pub let SEEN = 450
 
-pub let FLOOR = 2.9     -- metres, from one floor to the next
-pub let SLAB = 0.25
-
 pub type Field = Boxes[Stuff]
 
 -- What stops nobody and is only seen, underfoot: the road and the stream. In studs.

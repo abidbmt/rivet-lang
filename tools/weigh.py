@@ -36,10 +36,10 @@ def stem(name):
 
 
 class Shape:
-    """One mesh as it lies on its part: corners from -0.5 to 0.5, three to a triangle."""
+    """One mesh as it lies on its part: corners from -0.5 to 0.5, three to a triangle, and `middle`, where that lies in the file."""
 
-    def __init__(self, corners, box, material, solid):
-        self.corners, self.box, self.material, self.solid = corners, box, material, solid
+    def __init__(self, corners, box, material, solid, middle):
+        self.corners, self.box, self.material, self.solid, self.middle = corners, box, material, solid, middle
         self.triangles = len(corners)
         laid = np.round(corners.reshape(-1, 9) * 2000).astype(np.int32)
         self.sign = hashlib.sha1(laid[np.lexsort(laid.T)].tobytes() + np.round(box * 100).astype(np.int32).tobytes()).hexdigest()[:12]
@@ -91,7 +91,7 @@ def shapes_of(path, model):
             box = np.maximum(top - low, 1e-6)
             stuff = told["materials"][one["material"]] if "material" in one else {}
             kept[key] = Shape(((place - (low + top) / 2) / box)[order].reshape(-1, 3, 3), box, stuff.get("name", ""),
-                              stuff.get("alphaMode", "OPAQUE") == "OPAQUE")
+                              stuff.get("alphaMode", "OPAQUE") == "OPAQUE", (low + top) / 2)
         found[f"{model}|{name}|{count[name]}"] = kept[key]
 
     nodes = told["nodes"]

@@ -3,7 +3,7 @@ use arena.{arena}
 use evening.{evening, ninety, plan}
 use fast.{begin, step}
 use field.{SEEN}
-use north.{add_band, at_peace}
+use north.{add_band, at_peace, beside}
 use numbers.{METRE, numbers}
 use rivet.act.{RATE}
 use orders.{send}
@@ -29,7 +29,7 @@ fn attack(evening: Evening, squads: int, theirs: int, puts: fn(Trooper, Vector3)
 
     for number in 1..squads {
         for (i, man) in evening.of_squad(number).enumerate() {
-            puts(man, metres(-560 - i * 2, -30 + number * 12))
+            puts(man, beside(metres(-560 - i * 2, -30 + number * 12), 0.1))
         }
 
         let goal = Place.Ford.at() + metres(-10, number * 12 - 30)

@@ -30,7 +30,12 @@ fn step(man: Soldier, at: Now) {
         let own = man.own()
         own.tired = numbers.man.walking.tired(own.tired, false)
     } else {
+        let was = man.near.body.at
         let _ = legs(man)
+
+        if man.near.body.at == was {
+            man.kept().rests = was
+        }
     }
 
     let near = man.near
@@ -95,7 +100,7 @@ fn still(man: Soldier) -> bool {
         Up => {}
     }
 
-    hands.walk == Vector2.zero and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero
+    hands.walk == Vector2.zero and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero and body.at == man.kept().rests
         and body.crouch == if hands.crouch { 1 } else { 0 }
         and body.prone == 0 and not hands.prone
 }

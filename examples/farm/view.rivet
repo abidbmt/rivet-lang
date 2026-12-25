@@ -6,7 +6,7 @@ use arena.{arena, screen}
 use death.{alive_again, darken, dying, lighten}
 use hurt.{ache}
 use keys.{Keys}
-use loading.{begun}
+use loading.{begun, loading}
 use measure.{pressed, put_right}
 use numbers.{METRE, numbers}
 use soldier.{Hands, Near, facing, fallen}
@@ -49,14 +49,16 @@ pub client var free = FreeHand()
 -- Before each step, after the keys: what else the hands ask for.
 client fn ask() {
     let hands = screen.hands
-    hands.legs.there = true
 
     if let play = played {
+        hands.legs.there = true
         play(hands, 1 / RATE)
         gaze.yaw = hands.legs.yaw
         gaze.pitch = hands.legs.pitch
         return
     }
+
+    hands.legs.there = hands.legs.there or not loading
 
     if away {
         hands.legs.walk = Vector2.zero

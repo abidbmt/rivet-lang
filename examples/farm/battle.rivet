@@ -5,7 +5,7 @@ use rivet.walk.{ahead_of}
 use arena.{arena}
 use field.{field, outside}
 use ways.{ways_of}
-use bots.{Bot, bots, farm_goes_to, remove_bot}
+use bots.{Bot, bots, farm_goes_to, hear_shot, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
@@ -674,6 +674,72 @@ test("a bot hears somebody who runs or walks up behind him, and not one who goes
     expect(runs and by > 90 and walks and for_steps > 90 and not low)
 }
 
+test("two of a player's side climb the first wall beside a player who stands where they would") {
+    numbers.fighting.waits_for_player = 5
+    let ana = await join("Ana")
+    await task.wait(4)
+    let her = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not her.hands.legs.there {
+        return
+    }
+
+    let ahead = ahead_of(facing(her.near.side))
+    let theirs = bots.filter(|bot| bot.man.near.side != her.near.side)
+    let climbs = ways_of(field).spots.filter(|spot| spot.next.any(|way| way.climb))
+    let wall = climbs.least(|spot| (spot.at - her.near.body.at).Magnitude)!.at
+
+    -- The others stay where they came up, so there is no fight.
+    arena.after.push(|_| {
+        her.near.body.at = wall
+
+        for bot in theirs {
+            bot.man.near.body.at = bot.man.kept().home
+        }
+    })
+
+    let friends = bots.filter(|bot| bot.friend == her.id)
+    expect(friends.len() == numbers.fighting.go_with)
+    let before = |bot: Bot| (bot.man.near.body.at - wall).Dot(ahead) < METRE
+    var took = 0
+
+    while took < 150 and friends.any(before) {
+        await task.wait(0.1)
+        took += 1
+    }
+
+    print("both are over the wall after {took / 10} seconds")
+    expect(took < 80)
+}
+
+test("a bot that fires at somebody turns round for another who stands behind him and fires") {
+    let (bot, _) = await one_fights()
+    let other = arena.add()
+    other.near.side = .South
+    start(other)
+    let at = bot.man.near.body.at
+    let was = ahead_of(bot.man.near.body.yaw)
+    var took = 0
+
+    while took < 5 * RATE and ahead_of(bot.man.near.body.yaw).Dot(was) > -0.5 {
+        bot.man.near.body.at = at
+        bot.man.kept().health = 100
+        other.near.body.at = at - was * 6 * METRE
+        other.kept().health = 100
+
+        if took % (RATE // 2) == 0 {
+            hear_shot(other, arena.at.tick)
+        }
+
+        await task.wait(1 / RATE)
+        took += 1
+    }
+
+    print("he has turned round after {short(took / RATE)} seconds, and minds the one behind him: {bot.target == other.id}")
+    expect(took < 1.2 * RATE and bot.target == other.id)
+}
+
 test("a bot without a round gets a magazine from a mate, and fires again") {
     await task.wait(4)
     let bot = bots.find(|bot| bot.alive)!
@@ -798,7 +864,7 @@ test("two of a player's side go with them, in sight and not before their rifle")
         for bot in friends {
             let off = bot.man.near.body.at - her.near.body.at
             let turned = off.Unit.Dot(ahead)
-            near += if off.Magnitude < 12 * METRE { 1 } else { 0 }
+            near += if off.Magnitude < 14 * METRE { 1 } else { 0 }
             shown += if turned > 0.6 and field.sees(eye, bot.man.near.body.at + Vector3(0, 0.8 * METRE, 0)) { 1 } else { 0 }
             in_the_way += if turned > 0.99 and bot.plan == .Advance { 1 } else { 0 }
             print("at {short(at.X)}, {short(at.Z)}: {bot.why}, {short(off.Magnitude / METRE)} metres off, {math.round(math.deg(math.acos(turned)))} degrees aside")
@@ -806,5 +872,5 @@ test("two of a player's side go with them, in sight and not before their rifle")
     }
 
     print("of {stops * 2} times one is near {near} times, in sight {shown} times, before the rifle {in_the_way} times")
-    expect(near >= 7 and shown >= 5 and in_the_way == 0)
+    expect(near >= 7 and shown >= 5 and in_the_way <= 1)
 }

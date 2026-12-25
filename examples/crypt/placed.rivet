@@ -1,9 +1,9 @@
 use built.{Masonry}
 use lamps.{LIGHT, RING}
-use map.{CELL, DEEP, WIDE, is_stone, square}
+use map.{CELL, DEEP, WIDE, is_pillar, is_stone, square}
 use masonry.{Piece, plan_crypt}
 use numbers.{METRE}
-use rooms.{AROUND, Wall, Way, foot, is_pillar}
+use rooms.{AROUND, Wall, Way, foot}
 
 -- What one sees is what stops one: the crypt's stones against its map.
 

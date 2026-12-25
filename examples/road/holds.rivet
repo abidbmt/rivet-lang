@@ -1,0 +1,83 @@
+use rivet.holds.{always}
+use arena.{arena}
+use crew.{AFOOT, Afoot}
+use ground.{ground}
+use seats.{sits_in}
+use things.{Man, Mover, car_of, man_of}
+
+-- What always holds on the road, whoever plays and whatever a test asks: README.md, "What has to hold".
+
+fn whose(mover: Mover) -> string {
+    if mover.player == nil { "a program's" } else { "a player's" }
+}
+
+fn told(what: string, mover: Mover, at: Vector3) -> string {
+    string.format("%s %s %d at (%.2f, %.2f, %.2f)", whose(mover), what, mover.id, at.X, at.Y, at.Z)
+}
+
+-- For how many frames in a row something is wrong with each: a test may put one down anywhere, and the next steps take
+-- them out of a wall.
+struct Long {
+    frames: [int: int] = [:]
+
+    fn first(self, most: int, wrong: fn(Mover) -> string?) -> string? {
+        var worst: string? = nil
+
+        for mover in arena.at.things() {
+            let how = wrong(mover)
+            let frames = if how == nil { 0 } else { (self.frames[mover.id] ?? 0) + 1 }
+            self.frames[mover.id] = frames
+
+            if frames > most {
+                worst = worst ?? how
+            }
+        }
+
+        worst
+    }
+}
+
+let lost = Long()
+
+always("a car's place is a number, in the valley and over the ground", || lost.first(0, |mover| {
+    let car = car_of(mover.near) ?? return nil
+    let at = car.motion.at.Position
+    let ok = math.abs(at.X) <= 760 and math.abs(at.Z) <= 210 and at.Y > ground.earth(at.X, at.Z) - 0.5 and at.Y < ground.earth(at.X, at.Z) + 60
+    if ok { nil } else { told("car", mover, at) }
+}))
+
+-- A man on his own feet.
+fn afoot(mover: Mover) -> Man? {
+    let man = man_of(mover.near) ?? return nil
+    if man.seat == nil and man.body.climb == nil { man } else { nil }
+}
+
+let stuck = Long()
+
+always("nobody stands in a wall or in a car", || stuck.first(30, |mover| {
+    let at = (afoot(mover) ?? return nil).body.at
+    let blocked = Afoot(land: ground, at: arena.at).blocked(at, AFOOT.round * 0.7, at.Y + AFOOT.step_high, at.Y + AFOOT.high)
+    if blocked { told("man", mover, at) } else { nil }
+}))
+
+let floating = Long()
+
+always("nobody stands on air or under the ground", || floating.first(45, |mover| {
+    let body = (afoot(mover) ?? return nil).body
+    let over = body.at.Y - ground.floor(body.at.X, body.at.Z, body.at.Y + 0.1)
+    if over < -0.1 or (over > 0.05 and body.velocity.Y == 0) { told("man", mover, body.at) } else { nil }
+}))
+
+always("everybody who sits has a seat of his own, in a car that is there", || {
+    for mover in arena.at.things() {
+        let man = man_of(mover.near) ?? continue
+        let seat = man.seat ?? continue
+        let car = arena.at.thing(seat.car) ?? return "{told("man", mover, man.body.at)}: car {seat.car} is gone"
+
+        if sits_in(car, seat.place)?.id != mover.id {
+            return "{told("man", mover, man.body.at)}: place {seat.place} of car {seat.car} is somebody else's"
+        }
+    }
+
+    nil
+})

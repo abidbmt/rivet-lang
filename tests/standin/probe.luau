@@ -213,6 +213,36 @@ say("pivot root", comps(root.CFrame))
 say("pivot other", comps(other.CFrame))
 say("GetPivot", comps(m:GetPivot()))
 
+-- A model without a PrimaryPart: its middle until something moves it, and from then on wherever it was put.
+local loose = Instance.new("Model")
+say("the pivot of an empty model", comps(loose:GetPivot()))
+local low, high = Instance.new("Part"), Instance.new("Part")
+low.Size, high.Size = Vector3.new(2, 2, 2), Vector3.new(1, 4, 1)
+low.CFrame = CFrame.new(10, 0, 0)
+high.CFrame = CFrame.new(20, 10, 4) * CFrame.Angles(0, 0, math.rad(90))
+low.Parent, high.Parent = loose, loose
+say("the pivot of a loose model", comps(loose:GetPivot()))
+low.CFrame = CFrame.new(0, 0, 0)
+say("the pivot after a part went", comps(loose:GetPivot()))
+loose:PivotTo(CFrame.new(100, 0, 0) * CFrame.Angles(0, math.rad(90), 0))
+say("a part after the loose model went", comps(high.CFrame))
+low.CFrame = CFrame.new(0, 50, 0)
+say("the pivot after both", comps(loose:GetPivot()))
+say("the pivot of a loose model's copy", comps(loose:Clone():GetPivot()))
+local hinged = Instance.new("Part")
+hinged.CFrame = CFrame.new(10, 5, 2)
+say("a part's PivotOffset", comps(hinged.PivotOffset))
+hinged.PivotOffset = CFrame.new(1, 0, -3) * CFrame.Angles(0, math.pi / 2, 0)
+say("the pivot of a part with an offset", comps(hinged:GetPivot()))
+hinged:PivotTo(CFrame.new(20, 5, 2) * CFrame.Angles(0, math.pi, 0))
+say("a part put by its pivot", comps(hinged.CFrame))
+local gate = Instance.new("Model")
+hinged.Parent = gate
+gate.PrimaryPart = hinged
+say("the pivot of a model by its first part's offset", comps(gate:GetPivot()))
+gate:PivotTo(CFrame.new(0, 1, 0))
+say("a first part put by its model", comps(hinged.CFrame))
+
 -- Data stores
 local store = game:GetService("DataStoreService"):GetDataStore("rivet-standin-probe")
 store:RemoveAsync("k")

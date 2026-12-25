@@ -82,6 +82,14 @@ pub fn is_stone(column: int, row: int) -> bool {
     column < 0 or row < 0 or column >= WIDE or row >= DEEP or letter(column, row) == STONE
 }
 
+-- One stone by itself. Its foot fills the square and stops a body, and its shaft is round.
+pub fn is_pillar(column: int, row: int) -> bool {
+    is_stone(column, row) and not (is_stone(column - 1, row) or is_stone(column + 1, row) or is_stone(column, row - 1) or is_stone(column, row + 1))
+}
+
+-- From a pillar's middle to where a blade and a look meet it.
+pub let SHAFT = 0.5 * METRE
+
 -- Each row of the map ends with a line break.
 fn letter(column: int, row: int) -> int {
     string.byte(MAP, row * (WIDE + 1) + column + 1)
@@ -158,6 +166,23 @@ pub fn free(at: Vector3, round: number) -> Vector3 {
     Vector3(x, 0, z)
 }
 
+-- How far along a way it meets the pillar of a square, or `FREE`.
+fn shaft(from: Vector3, way: Vector3, column: int, row: int) -> number {
+    let off = (from - middle(column, row)) * Vector3(1, 0, 1)
+    let long = way.X * way.X + way.Z * way.Z
+    let nears = off.X * way.X + off.Z * way.Z
+    let out = off.Dot(off) - SHAFT * SHAFT
+    let root = nears * nears - long * out
+
+    if out <= 0 {
+        0
+    } else if root < 0 or nears >= 0 {
+        FREE
+    } else {
+        (-nears - math.sqrt(root)) / long
+    }
+}
+
 -- How far along the way from one place to another the first stone, the floor or the roof is, from 0 to 1, or
 -- `FREE`.
 pub fn struck(from: Vector3, to: Vector3) -> number {
@@ -182,7 +207,11 @@ pub fn struck(from: Vector3, to: Vector3) -> number {
 
     while share <= 1 {
         if is_stone(column, row) {
-            return math.min(share, level)
+            let share = if is_pillar(column, row) { shaft(from, way, column, row) } else { share }
+
+            if share <= 1 {
+                return math.min(share, level)
+            }
         }
 
         if next_x < next_z {
