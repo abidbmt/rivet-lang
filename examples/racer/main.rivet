@@ -6,7 +6,7 @@ use bytes.{read_news, read_words, write_words}
 use fighter.{Fighter}
 use finger.{turned as key_turns}
 use rival.{Seen, fighter, hands_of}
-use race.{LAPS, goal, grid, lap_of, place_of}
+use race.{LAPS, Laps, goal, grid, lap_of, place_of}
 use hints.{Hints}
 use arrows.{point_at}
 use strips.{lay_strips}
@@ -17,7 +17,7 @@ use eye.{bump, cut, look, sits_in, stand_at}
 use hear.{listen}
 use log.{MEASURE, drew, hear, results, stepped}
 use engine.{MOTOR, TURNS}
-use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad}
+use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad, scale}
 
 -- The race: eight seats, each a player's, a computer's or empty. Every side runs `World.step` on the same cars.
 
@@ -125,19 +125,42 @@ server remote fn ready(player: Player) {
     if begins == 0 {
         begins = server.tick + COUNT
         raced.all(begins, done, times)
-    } else if done.any(|it| it == seat) and all_done() {
-        line_up()
+    } else if done.any(|it| it == seat) {
+        let waits = still_waits()
+
+        if waits > 0 {
+            wait_for(player, math.ceil(waits / 60))
+        } else {
+            line_up()
+        }
     }
 }
 
-fn all_done() -> bool {
+-- For how many more steps those who have finished wait for the other players.
+fn still_waits() -> int {
     for (seat, _) in holders {
         if not done.any(|it| it == seat) {
-            return server.tick > player_done + WAIT
+            return math.max(player_done + WAIT - server.tick, 0)
         }
     }
 
-    true
+    0
+}
+
+client remote fn wait_for(seconds: int) {
+    tell("others are still driving   the next race in {seconds} s at the latest", 3)
+}
+
+-- A seat that somebody else takes hasn't finished.
+fn forget(seat: int) {
+    for (at, it) in done.enumerate() {
+        if it == seat {
+            done.remove(at)
+            times.remove(at)
+            raced.all(begins, done, times)
+            return
+        }
+    }
 }
 
 -- After each step: who came over the line for the last time.
@@ -178,7 +201,12 @@ fn place_in(seat: int) {
         s += 150 + number_of(seat) * 90
     }
 
-    put(car, track, s, (seat - 4.5) * 10, fast)
+    -- Nor in a bend, upside down or in the air: at the last easy place, no faster than one can take it over.
+    if holders.len() > 1 or bots[seat] != nil {
+        s = track.behind(s)
+    }
+
+    put(car, track, s, (seat - 4.5) * 10, math.min(fast, 300))
     car.heat = 0
     car.spin = Vector3.zero
     car.there = true
@@ -228,6 +256,7 @@ fn fill() {
             bots.remove(seat)
             server.take(seat, nil)
             server.world.cars[seat].there = false
+            forget(seat)
         }
     }
 
@@ -259,6 +288,7 @@ client remote fn raced(begins: int, done: [int], times: [number]) {
     goes_at = begins
     finished.clear()
     took.clear()
+    rows = []
 
     for (i, seat) in done.enumerate() {
         finished.push(seat)
@@ -266,10 +296,22 @@ client remote fn raced(begins: int, done: [int], times: [number]) {
     }
 }
 
-on Players.entered |player, stay| {
-    let seat = free_seat() ?? return
+client remote fn all_taken() {
+    said = "every car has its driver   you get the next free one"
+}
+
+-- A player gets a car, in place of a computer driver if need be. Where every car has its player, they wait for one.
+fn sit(player: Player) {
+    let seat = free_seat()
+
+    if seat == nil {
+        all_taken(player)
+        return
+    }
+
     bots.remove(seat)
     server.take(seat, nil)
+    forget(seat)
     holders[seat] = player
     place_in(seat)
     fill()
@@ -280,10 +322,24 @@ on Players.entered |player, stay| {
     } else {
         raced(player, begins, done, times)
     }
+}
+
+on Players.entered |player, stay| {
+    sit(player)
 
     on stay.ended {
+        let seat = seat_of(player) ?? return
         holders.remove(seat)
         server.world.cars[seat].there = false
+        forget(seat)
+
+        for other in Players.playing() {
+            if other != player and seat_of(other) == nil {
+                sit(other)
+                return
+            }
+        }
+
         fill()
         name.all(names())
     }
@@ -315,8 +371,14 @@ on told.OnServerEvent |player, data| {
 @limit(per_second: 2)
 server remote fn back(player: Player) {
     let seat = seat_of(player) ?? return
+
+    -- At the line nobody rolls off before the start, and who has finished doesn't drive any more.
+    if begins == 0 or server.tick < begins or done.any(|it| it == seat) {
+        return
+    }
+
     let car = server.world.cars[seat]
-    put(car, track, track.start(car.s), 0, BACK_SPEED)
+    put(car, track, track.behind(car.s), 0, BACK_SPEED)
 }
 
 @limit(per_second: 3)
@@ -350,9 +412,7 @@ client var shows_arrows = false
 client var by_mouse = false
 client var view = 1
 client var early = 0.0
-client var lap_from = 0
-client var laps = 0
-client var fastest = math.huge
+client let laps = Laps()
 client let hints = Hints()
 
 -- Whether the screen shows them. N changes that.
@@ -495,41 +555,38 @@ client fn tell_screen(client: Client, dt: number) {
     turned = math.round(car.steer * 50) / 50
     pedal = math.round(car.gas * 20) / 20
     by_pad = UserInputService.PreferredInput == .Gamepad
+    let high = workspace.CurrentCamera?.ViewportSize.Y ?? 900
+    scale = math.clamp(math.round(high / 90) / 10, 0.5, 2)
     let over = finished.any(|it| it == client.me)
     let since = (client.tick - goes_at) / 60
     let on_way = goes_at > 0 and since >= 0
 
     if not on_way {
-        laps = 1
-        lap_from = goes_at
+        laps.wait(goes_at)
     }
 
-    let now = lap_of(my_track, car, ROUNDS)
+    -- The last lap is over with the race.
+    if on_way {
+        if let lap_took = laps.over(if over { ROUNDS + 1 } else { lap_of(my_track, car, ROUNDS) }, client.tick) {
+            if lap_took == laps.best {
+                best = "best lap {timed(lap_took)}"
+            }
 
-    if on_way and (now > laps or (over and laps == ROUNDS)) {
-        let lap_took = (client.tick - lap_from) / 60
-        laps += 1
-        lap_from = client.tick
-
-        if lap_took < fastest {
-            fastest = lap_took
-            best = "best lap {timed(lap_took)}"
+            tell(if laps.now == ROUNDS {
+                "last lap   {timed(lap_took)}"
+            } else if ALONE and lap_took == laps.best {
+                "{timed(lap_took)}   your best"
+            } else {
+                timed(lap_took)
+            }, if ALONE { 5 } else { 2.5 })
         }
-
-        tell(if laps == ROUNDS {
-            "last lap   {timed(lap_took)}"
-        } else if ALONE and lap_took == fastest {
-            "{timed(lap_took)}   your best"
-        } else {
-            timed(lap_took)
-        }, if ALONE { 5 } else { 2.5 })
     }
 
     if not over {
         lap = if ALONE {
-            "lap {now}   {timed(if on_way { (client.tick - lap_from) / 60 } else { 0 })}"
+            "lap {laps.now}   {timed(if on_way { (client.tick - laps.from) / 60 } else { 0 })}"
         } else {
-            "lap {now}/{LAPS}   {timed(if on_way { since } else { 0 })}"
+            "lap {laps.now}/{LAPS}   {timed(if on_way { since } else { 0 })}"
         }
     }
 
@@ -555,6 +612,7 @@ client fn tell_screen(client: Client, dt: number) {
     } else if on_way and not watching {
         hints.next(car, client.hands, my_track, key("S", "L2", "the stick back"), key("SPACE", "R1", "Slide"), key("SHIFT", "A", "Jet"), key("A", "left", "left"), key("D", "right", "right"), opens and not by_mouse and not by_pad, dt)
     } else {
+        hints.hush()
         ""
     }
 
@@ -647,6 +705,11 @@ client {
         -- Off to the line, or back on the road: the view goes along at once.
         if (me.at - seen_at).Magnitude > 200 {
             cut(me, my_track)
+
+            -- Who changes gears by hand goes on from the gear that fits, not in the sixth from the line.
+            if by_hand > 0 {
+                by_hand = me.line.gear
+            }
         }
 
         seen_at = me.at

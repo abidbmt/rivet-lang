@@ -529,7 +529,20 @@ FAIL  every crate bought is there
 1 test: 0 passed, 1 failed
 ```
 
-Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there and the test goes on. It then says `part` in place of `ok`, with where the side stopped under it, since what it checks may not have run. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. Roblox may tell a player's machine that a frame was 0 seconds long, so a test's side has some: the first three and three more half a second on, and the next frame has their time. So a speed that divides by `dt` without asking whether it is 0 fails its test. A mesh the game makes itself (`AssetService.CreateEditableMesh`) is there for a test's first player and `nil` for its second, as on a device with no memory left for one, and so on in turn; `CreateMeshPartAsync` refuses one wider than 2,048 studs, with more than 60,000 corners or 20,000 triangles, or without a face, in Roblox's words. A picture (`CreateEditableImage`) is always `nil`. The first 8 players of a test have a side, and the rest are on the server alone. With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost. `--roblox` runs no player's side, since a server started for a test has no real players.
+Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there and the test goes on. It then says `part` in place of `ok`, with where the side stopped under it, since what it checks may not have run.
+
+A test's side has what goes wrong on some players' machines:
+
+- **Frames of 0 seconds,** as Roblox may give: the first three, and three more half a second on. The next frame has their time. So a speed that divides by `dt` without asking whether it is 0 fails its test.
+- **No memory left** for a mesh the game makes itself: `AssetService.CreateEditableMesh` gives one to a test's first player and `nil` to the second, and so on in turn. A picture, `CreateEditableImage`, is always `nil`.
+- **A mesh too large for Roblox.** `CreateMeshPartAsync` refuses one wider than 2,048 studs, with more than 60,000 corners or 20,000 triangles, or without a face, in Roblox's words.
+
+What to know besides:
+
+- Roblox lets a client move its own character and sends the server where it is. Here the test moves it, on the server.
+- The first 8 players of a test have a side, and the rest are on the server alone.
+- With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost.
+- `--roblox` runs no player's side, since a server started for a test has no real players.
 
 What a player's side asks of Roblox and the stand-in doesn't have is listed before the tests run, each with the first line that asks for it:
 

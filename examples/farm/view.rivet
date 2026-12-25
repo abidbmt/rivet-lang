@@ -17,6 +17,7 @@ use soldier.{Hands, Near, facing, fallen}
 pub client let gaze = Gaze()
 
 client var crouched = false
+client var lies = false
 
 -- What plays instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands, number))? = nil
@@ -25,10 +26,10 @@ pub client var played: (fn(Hands, number))? = nil
 -- neither seen nor heard.
 pub client var away = false
 
--- The soldier the view belongs to now.
+-- The soldier the view belongs to now, and which of their lives.
 client var mine = 0
+client var life = 0
 
-client var down = false
 client let settle = Settle()
 client let focus = Focus()
 
@@ -74,9 +75,11 @@ client fn ask() {
 
     if hands.legs.run and hands.legs.walk.Y > 0.5 {
         crouched = false
+        lies = false
     }
 
     hands.legs.crouch = crouched
+    hands.legs.prone = lies
     hands.legs.yaw = gaze.yaw
     hands.legs.pitch = gaze.pitch
     hands.gun.trigger = Keys.fire.GetState()
@@ -93,16 +96,19 @@ pub client fn looking() -> CFrame {
 pub client fn draw(dt: number) {
     let man = screen.now(screen.own() ?? return)
 
-    if man.id != mine or (down and not fallen(man.near)) {
+    if man.id != mine or man.own().life != life {
         mine = man.id
+        life = man.own().life
         alive_again(man.near.body.at)
         gaze.yaw = facing(man.near.side)
         gaze.pitch = 0
         crouched = false
+        lies = false
     }
 
-    down = fallen(man.near)
+    let down = fallen(man.near)
     let how = numbers.man
+    gaze.yaw = man.near.body.held(gaze.yaw, how.walking)
     shown = man.near
     held = man.own().rifle.hold
     let body = shown.body
@@ -154,9 +160,17 @@ client {
         }
     }
 
+    -- From the ground up to the knee.
     on Keys.crouch.Pressed {
         if not away {
-            crouched = not crouched
+            crouched = lies or not crouched
+            lies = false
+        }
+    }
+
+    on Keys.prone.Pressed {
+        if not away {
+            lies = not lies
         }
     }
 
@@ -167,6 +181,7 @@ client {
     }
 
     on Keys.climb.Pressed {
+        lies = false
         pressed()
     }
 

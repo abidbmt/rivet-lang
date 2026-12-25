@@ -12,10 +12,10 @@ use strokes.{BACK, CHOP, CUT, DOWN, FALL, RISE, SWEEP}
 -- feet, and what the two hands hold. While a blade cuts, the sword that is drawn is the one that the fight judges by.
 
 -- Standing ready, behind the shield, beaten back, and open to more.
-let READY: Row = [0, -5, 4, -4, -25, 1, -12, -30, -2, -26, -44, -30, 29, -46, -12, -20, 0, -20, -10, 0, 20, 0, 20, -36, 0]
-let GUARD: Row = [0, -14, 4, -8, -30, 0, -24, -40, 0, -6, -16, -46, 32, -34, -5, -20, 0, -26, -5, 0, 22, 0, 24, -60, 10]
-let HIT: Row = [0, -8, 14, 14, -10, 4, 26, 16, 6, -44, -30, -5, 40, -30, 20, -22, 0, -14, -5, 0, 22, 0, 34, -50, 10]
-let OPEN: Row = [0, -24, 18, -20, 20, 0, -62, 45, 10, -58, -22, 12, 55, -35, 25, -26, 0, -30, 10, 0, 26, 0, 36, -50, 25]
+let READY: Row = [0, -2, 4, -4, -25, 1, -12, -30, -2, -26, -44, -30, 29, -46, -12, -15, 0, -13, -6, 0, 16, 0, 15, -36, 0]
+let GUARD: Row = [0, -7, 4, -8, -30, 0, -24, -40, 0, -6, -16, -46, 32, -34, -5, -16, 0, -17, -4, 0, 18, 0, 17, -45, 6]
+let HIT: Row = [-3, -7, 17, 18, 4, 5, 36, 30, 12, -44, -30, -5, 40, -30, 20, -17, 0, -8, -5, 0, 18, 0, 24, -42, 10]
+let OPEN: Row = [0, -14, 18, -20, 20, 0, -62, 45, 10, -58, -22, 12, 55, -35, 25, -20, 0, -18, 10, 0, 21, 0, 26, -45, 20]
 
 -- Seconds in which a body goes over from one thing to the next.
 let MIX = 0.11
@@ -24,13 +24,18 @@ let MIX = 0.11
 let FALLS = 0.75
 let RISES = 0.95
 
+-- How much faster than time a fall or a rise goes on while it is behind.
+let CATCHES_UP = 1.4
+
 -- The row of `RISE` in which they sit, held up by a friend.
 let SITS = 5.5
 
--- The sword before a fighter who stands ready, and beside the shield.
+-- The sword before a fighter who stands ready, beside the shield, beaten aside, and flung wide.
 let AT_REST = Hold(at: Vector3(0.3, 1.02, -0.36), way: Vector3(-0.16, 0.74, -0.65).Unit)
 let TWO_HANDS = Hold(at: Vector3(0.16, 0.98, -0.36), way: Vector3(-0.42, 0.72, -0.5).Unit)
 let BY_SHIELD = Hold(at: Vector3(0.36, 1.12, -0.12), way: Vector3(-0.1, 0.5, -0.86).Unit)
+let BEATEN = Hold(at: Vector3(0.44, 0.94, -0.16), way: Vector3(0.62, 0.25, -0.74).Unit)
+let FLUNG = Hold(at: Vector3(0.6, 1.2, 0), way: Vector3(0.72, 0.62, 0.3).Unit)
 
 -- How each stands when nothing happens: a knight upright, a skeleton stooped and crooked, a shield-bearer low behind his
 -- board, a brute broad; and no two of a kind alike. `own` is any number of the fighter's own.
@@ -40,20 +45,19 @@ fn ready(kind: Kind, own: int) -> Row {
 
     match kind.name {
         "Skeleton" => {
-            row[2] -= 5
+            row[2] -= 2
             row[7] -= 14
             row[9] += 12
             row[21] -= 5
         }
         "Shield-bearer" => {
-            row[2] -= 7
-            row[7] -= 6
+            row[2] -= 3
             row[8] -= 10
             row[18] -= 6
             row[23] += 8
         }
         "Brute" => {
-            row[2] -= 5
+            row[2] -= 2
             row[7] -= 10
             row[16] -= 9
             row[21] += 9
@@ -61,7 +65,7 @@ fn ready(kind: Kind, own: int) -> Row {
         _ => {}
     }
 
-    for (at, most) in [(2, 3), (4, 3), (5, 9), (7, 4), (8, 8), (9, 4), (16, 5), (18, 6), (19, 12), (21, 5), (23, 6), (24, 14)] {
+    for (at, most) in [(2, 1.5), (4, 3), (5, 9), (7, 4), (8, 8), (9, 4), (16, 5), (18, 6), (19, 12), (21, 5), (23, 6), (24, 14)] {
         row[at] += luck.NextNumber(-most, most)
     }
 
@@ -95,16 +99,50 @@ fn doing_of(fighting: Fighting) -> int {
     }
 }
 
--- How far along a blow is, 0 to 3. A slow one winds up nearly as soon as a quick one, and then goes on by a little, so
--- that it says early what it is. The body goes ahead of the blade a little: the hips lead.
-fn along(move: Move, age: number) -> number {
+-- How a body goes after what a blow asks of it: a weight on a spring, never all at once. In recordings of people with a
+-- sword (Carnegie Mellon 02_07 to 02_09) the hips turn fastest about 130 ms before the hand and the chest 60 ms before
+-- it, so each sets out so much ahead of the blade. The other hand goes with the chest.
+let HIPS = Part(first: 1, last: 6, quick: 14, leads: 0.1)
+let CHEST = Part(first: 7, last: 9, quick: 17, leads: 0.055)
+let OTHER = Part(first: 10, last: 15, quick: 15, leads: 0.03)
+
+-- A part of a row: which numbers of it, how quick it is, and how many seconds ahead of the blade.
+struct Part {
+    first: int
+    last: int
+    quick: number
+    leads: number
+}
+
+-- How far along a blow is for a part that leads by so many seconds, 0 to 3. A slow blow winds up nearly as soon as a
+-- quick one, and then goes on by a little, so that it says early what it is.
+fn along(move: Move, now: number, leads: number) -> number {
+    let age = now + math.min(leads, move.winds * 0.45)
+
     if age < move.winds {
         let left = 1 - age / move.winds
-        return 1 - left ^ math.max(3, 5 * move.winds)
+        return 1 - left ^ math.clamp(5 * move.winds, 3, 4.5)
     }
 
-    let cut = (age - move.winds) / move.cuts
-    if cut < 1 { 1 + math.min(cut * 1.15, 1) } else { 2 + math.min((age - move.winds - move.cuts) / move.recovers, 1) }
+    if now < move.winds + move.cuts { 2 } else { 2 + math.min((now - move.winds - move.cuts) / move.recovers, 1) }
+}
+
+-- How the body goes in a blow. Nobody waits like a statue: through a long wind-up it winds on, and sinks into its legs.
+fn wound(move: Move, age: number, leads: number) -> Row {
+    let stroke = stroke_of(move)
+    let row = row_at(stroke, along(move, age, leads))
+    let long = move.winds - 0.4
+
+    if long > 0.1 and age < move.winds + 0.1 {
+        let gathers = math.clamp((age - 0.3) / long, 0, 1) * (1 - eased((age + leads - move.winds) / 0.1))
+        row[2] -= 5 * gathers
+
+        for k in 4..9 {
+            row[k] *= 1 + 0.22 * gathers
+        }
+    }
+
+    row
 }
 
 -- How much the drawn sword is the judge's, 0 to 1: wholly long before it cuts, and until it has cut.
@@ -127,6 +165,16 @@ fn stroke_of(move: Move) -> Row {
     }
 }
 
+fn still() -> Row {
+    let row: Row = []
+
+    for _ in 1..25 {
+        row.push(0)
+    }
+
+    row
+}
+
 pub struct Carriage {
     -- How they stand when nothing happens.
     ready: Row
@@ -144,6 +192,9 @@ pub struct Carriage {
 
     -- What it goes over from, and how far that is, 0 to 1.
     was_row: Row
+
+    -- How fast each number of the row changes.
+    speeds: Row
     was_sword: Hold
     was_faces: number = 0
     mixed: number = 1
@@ -159,6 +210,11 @@ pub struct Carriage {
     doing: int = 0
     age: number = 0
 
+    -- How far a fall or a rise is shown. News that comes late starts at its beginning too, and catches up. Whoever
+    -- lies already as they are first drawn lies.
+    shown: number = 0
+    drawn: bool = false
+
     -- One frame of it. `age` is how long they have done what they do.
     fn carry(self, build: Build, kind: Kind, fighting: Fighting, raised: number, dt: number) -> Footing {
         let kit = kind.kit
@@ -173,9 +229,12 @@ pub struct Carriage {
             self.was_faces = self.faces
             self.mixed = 0
             self.doing = doing
+            self.shown = if self.drawn { 0 } else { age }
         }
 
+        self.drawn = true
         self.age = age
+        self.shown = math.min(self.shown + dt * CATCHES_UP, age)
         self.helped = raised
         self.mixed = math.min(self.mixed + dt / MIX, 1)
         let rest = sized(if build.haft > 0 { TWO_HANDS } else { AT_REST }, build.size)
@@ -186,10 +245,12 @@ pub struct Carriage {
         var sword = rest
         var faces = 0.0
         var lies = 0.0
+        var hurried = 1.0
+        var blow: Move? = nil
 
         match fighting.doing {
             Ready => {
-                let up = age / (RISES * math.sqrt(build.size))
+                let up = self.shown / (RISES * math.sqrt(build.size))
                 self.rises = self.rises and up < 1
 
                 if self.rises {
@@ -205,7 +266,7 @@ pub struct Carriage {
                 let move = kit.move(place)
                 let stroke = stroke_of(move)
                 let sets_out = move.winds - 0.1
-                row = row_at(stroke, along(move, age))
+                blow = move
                 sword = hold_between(rest, judge, judged(move, age))
 
                 if age < sets_out {
@@ -225,14 +286,21 @@ pub struct Carriage {
                 faces = 1
             }
             Stagger(seconds, open) => {
-                let deep = eased((seconds - age) / 0.25)
+                -- They come to slowly, then all at once, and reel until they do.
+                let deep = eased((seconds - age) / 0.25) * (1 - 0.35 * math.clamp(age / seconds, 0, 1))
+                let reels = math.sin(age * 5.5) * deep * math.clamp(age * 2, 0, 1)
                 row = row_between(self.ready, if open { OPEN } else { HIT }, deep)
-                sword = hold_between(rest, judge, deep)
+                row[1] += 4 * reels
+                row[6] += 6 * reels
+                row[7] += 5 * math.cos(age * 4.2) * deep
+                row[9] -= 9 * reels
+                sword = hold_between(rest, sized(if open { FLUNG } else { BEATEN }, build.size), deep)
                 footing.stance = row
+                hurried = if age < 0.2 { 1.8 } else { 1 }
             }
             Fallen => {
                 -- On the way down, and then helped up a little at a time.
-                let down = age / (FALLS * math.sqrt(build.size))
+                let down = self.shown / (FALLS * math.sqrt(build.size))
                 row = if down < 1.2 { row_on(FALL, down * 14) } else { row_between(row_on(FALL, 14), row_on(RISE, SITS), raised) }
                 footing.laid = true
                 lies = eased(down) * (1 - raised * 0.5)
@@ -242,11 +310,34 @@ pub struct Carriage {
         }
 
         let share = eased(self.mixed)
-        self.row = row_between(self.was_row, row, share)
+
+        if footing.laid {
+            self.row = row_between(self.was_row, row, share)
+            self.speeds = still()
+        } else {
+            for part in [HIPS, CHEST, OTHER] {
+                let leads = part.leads * math.sqrt(build.size)
+                let to = if let blow = blow { wound(blow, age, leads) } else { row }
+                self.follow(to, part, part.quick * hurried / math.sqrt(build.size), dt)
+            }
+        }
+
         self.sword = hold_between(self.was_sword, sword, share)
         self.faces = math.lerp(self.was_faces, faces, share)
         self.lies = lies
         footing
+    }
+
+    -- A part of the body goes after `to`, as fast as its weight lets it, and doesn't swing over.
+    fn follow(self, to: Row, part: Part, quick: number, dt: number) {
+        let left = math.exp(-quick * dt)
+
+        for k in part.first..part.last {
+            let off = self.row[k] - to[k]
+            let pull = (self.speeds[k] + quick * off) * dt
+            self.row[k] = to[k] + (off + pull) * left
+            self.speeds[k] = (self.speeds[k] - quick * pull) * left
+        }
     }
 
     -- The sword in the hand of somebody who falls: it comes to lie beside them.
@@ -288,15 +379,15 @@ pub struct Carriage {
 
         -- Beside whoever lies, its face up.
         let down = hand_of(build, row, 10, self.lies)
-        let there = at.Lerp(Vector3(down.X - 0.12 * size, math.max(down.Y, 0.16 * size), down.Z), self.lies)
-        CFrame.lookAt(there, there + face.Lerp(Vector3(-0.35, 0.9, 0.1), self.lies), Vector3(0.12, 1, 0).Lerp(Vector3(0.1, 0.1, -1), self.lies))
+        let there = at.Lerp(Vector3(down.X - 0.3 * size, math.lerp(down.Y, 0.09 * size, eased(self.lies * 2 - 1)), down.Z), self.lies)
+        CFrame.lookAt(there, there + face.Lerp(Vector3(-0.12, 0.98, 0.1), self.lies), Vector3(0.12, 1, 0).Lerp(Vector3(0.1, 0.1, -1), self.lies))
     }
 }
 
 pub fn standing(build: Build, kind: Kind, own: int) -> Carriage {
     let rest = sized(if build.haft > 0 { TWO_HANDS } else { AT_REST }, build.size)
     let row = ready(kind, own)
-    Carriage(ready: row, row: row, sword: rest, was_row: row, was_sword: rest)
+    Carriage(ready: row, row: row.copy(), sword: rest, was_row: row, speeds: still(), was_sword: rest)
 }
 
 -- What the other hand holds: the strap of a shield.

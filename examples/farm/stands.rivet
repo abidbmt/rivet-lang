@@ -225,7 +225,7 @@ fn meadow(stood: [Stood], walls: [Run]) {
             }
 
             let turned = CFrame.Angles(0, math.pi / 2 * math.floor(chance(i, j, 13) * 4) + (chance(i, j, 14) - 0.5) * 0.4, 0)
-            stood.push(Stood(name: "SwardB", at: turned + Vector3(x, 0, z), size: Vector3(1.05, 0.7 + chance(i, j, 15) * 0.45, 1.05)))
+            stood.push(Stood(name: "SwardB", at: turned + Vector3(x, 0, z), size: Vector3(1.2, 0.85 + chance(i, j, 15) * 0.5, 1.2)))
         }
     }
 }
@@ -288,7 +288,6 @@ fn ruts(stood: [Stood], from: number, to: number, middle: fn(number) -> number) 
                 let which = if chance(x, side, 22) < 0.5 { "A" } else { "B" }
                 let size = Vector3(1.1 + chance(x, side, 23) * 0.8, 1, 0.55)
                 stood.push(Stood(name: "Mark_puddle{which}", at: turned + Vector3(x, 0.036, z), size: size))
-                stood.push(Stood(name: "Pool{which}", at: turned + Vector3(x, 0.031, z), size: size))
             }
         }
     }

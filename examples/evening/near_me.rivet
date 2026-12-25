@@ -2,6 +2,7 @@ use arena.{screen}
 use bags.{room_for}
 use death.{shot}
 use evening.{Mine, fill_bags, lend_hand, shoulder}
+use goal_seen.{behind}
 use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
 use rivet.window.{fit, room}
@@ -17,6 +18,13 @@ use view.{held}
 client var hint = ""
 client var state = ""
 client var whom = 0
+
+-- Since when a player stands at their post in the quiet, for how long they were offered sandbags there, and when they
+-- were last asked, in seconds.
+client let OFFERED = 9
+client var stands_since: number = 0
+client var offered: number = 0
+client var asked: number = 0
 
 -- Whoever lies or limps in reach, those who lie first.
 client fn someone(me: Soldier) -> Soldier? {
@@ -38,10 +46,35 @@ client fn at_tail(me: Soldier) -> bool {
     at_truck(me, 0, 4, 4.3)
 }
 
--- Whether it is time for sandbags: in the first twenty minutes the quiet, later whenever one is low. Never over a sight.
+-- Whether it is time for sandbags. In the first twenty minutes that is the quiet, once one stands at one's post and
+-- looks where they come from, and for a few seconds only. Later it is whenever one is low. Never over a sight.
 client fn digs(me: Soldier) -> bool {
-    let time = if now.alone { now.part == .Quiet } else { me.near.body.crouch > 0.5 }
-    time and held.carry.at.X < 0.5
+    if held.carry.at.X >= 0.5 {
+        return false
+    }
+
+    if not now.alone {
+        return me.near.body.crouch > 0.5
+    }
+
+    if now.part != .Quiet {
+        offered = 0
+        stands_since = os.clock()
+        return false
+    }
+
+    let looks = CFrame.fromOrientation(0, me.near.body.yaw, 0).LookVector.Dot(Vector3.xAxis)
+
+    if behind or me.near.body.velocity.Magnitude > METRE / 2 or looks < 0.6 {
+        stands_since = os.clock()
+    }
+
+    if os.clock() - stands_since < 1 or offered > OFFERED {
+        return false
+    }
+
+    offered += os.clock() - asked
+    true
 }
 
 -- What the truck does with whoever gets on.
@@ -68,6 +101,11 @@ client fn time_left(left: int) -> string {
 }
 
 pub client fn look_near() {
+    find_hint()
+    asked = os.clock()
+}
+
+client fn find_hint() {
     state = ""
     let me = screen.own() ?? return
     let mine = Mine.mine

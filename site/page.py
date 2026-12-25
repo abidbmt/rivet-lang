@@ -1,8 +1,9 @@
 """The owner's page: whether the published one is behind, and building it.
 
     python3 site/page.py              # what changed since the page was last published; exit 1 when it is behind
-    python3 site/page.py build        # site/build/, every file of the page, and which of them to publish
-    python3 site/page.py published    # after publishing site/build: what it was made from is what is published
+    python3 site/page.py publish      # builds and checks main's newest green commit, and prints the call that publishes it
+    python3 site/page.py published    # after that call: what is published now
+    python3 site/page.py build        # site/build/ alone, from the files as they are here
 
 What the published page was made from is kept in /mnt/project-files/rivet/page.json, or --state FILE.
 site/README.md says how to publish.
@@ -19,10 +20,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "build"
+# What the last build was made from, beside the page and no file of it.
+MADE = OUT.with_name("made-from.json")
 STATE = Path("/mnt/project-files/rivet/page.json")
+SLUG = "5fdba332-5adb-448b-98bf-c0498aac7c36"
 
 sys.path.insert(0, str(ROOT / "tools"))
 import lists  # noqa: E402
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def digest(*paths):
@@ -129,8 +137,17 @@ def build(state):
     for d in ("docs", "games"):
         (OUT / d).mkdir(parents=True)
 
+    # Each file but index.html has its contents' hash in its name, so none ever changes once it is published, and
+    # index.html says which it reads. A name that changed is a new file.
+    named = {}
+
+    def keep(name, data):
+        at = Path(name)
+        named[name] = at.with_name(f"{at.stem}.{hashlib.sha256(data).hexdigest()[:10]}{at.suffix}").as_posix()
+        (OUT / named[name]).write_bytes(data)
+
     def write(name, value):
-        (OUT / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), "utf-8")
+        keep(name, json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
 
     # The compiler and the games' pages, side by side: each builds in a folder of its own.
     wasm = subprocess.Popen(["cargo", "build", "-q", "--release", "--target", "wasm32-unknown-unknown"],
@@ -148,22 +165,85 @@ def build(state):
     for g in games():
         write(f"games/{g['game']}.json", g.pop("files"))
         index["games"].append(g)
+    if wasm.wait() or pages.wait():
+        sys.exit("the playground's compiler or the games' pages didn't build")
+    keep("rivet.wasm", (HERE / "playground/target/wasm32-unknown-unknown/release/rivet_playground.wasm").read_bytes())
+    keep("pages.json", (OUT / "pages.json").read_bytes())
+    (OUT / "pages.json").unlink()
+    index["files"] = named
     page = (HERE / "page" / "index.html").read_text("utf-8")
     held = json.dumps(index, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     assert page.count("{/*index*/}") == 1
     (OUT / "index.html").write_text(page.replace("{/*index*/}", held), "utf-8")
-    if wasm.wait() or pages.wait():
-        sys.exit("the playground's compiler or the games' pages didn't build")
-    shutil.copy(HERE / "playground/target/wasm32-unknown-unknown/release/rivet_playground.wasm", OUT / "rivet.wasm")
-    commit = subprocess.run(["git", "rev-parse", "--short=10", "HEAD"], cwd=ROOT, check=True,
-                            capture_output=True, text=True).stdout.strip()
+    commit = git("rev-parse", "--short=10", "HEAD")
     files = {p.relative_to(OUT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
              for p in sorted(OUT.rglob("*")) if p.is_file()}
-    write("made-from.json", {"commit": commit, **sources(), "files": files})
+    was = json.loads(state.read_text("utf-8")) if state.exists() else {"files": {}}
+    # A page that somebody has open reads the files of its own version, so those stay until the publish after this one.
+    before = {f: h for f, h in was["files"].items() if f not in files}
+    there = {**was.get("before", {}), **was["files"]}
+    call = {
+        "slug": SLUG, "artifact_title": "Rivet", "shared_live": "public", "mode": "patch",
+        "files": [{"as": f, "path": str(OUT / f)} for f, h in files.items() if there.get(f) != h],
+        "remove": [f for f in was.get("before", {}) if f not in files and f not in before],
+    }
+    made = {"commit": commit, **sources(), "files": files, "before": before, "call": call}
+    MADE.write_text(json.dumps(made, ensure_ascii=False), "utf-8")
     print(f"{OUT}: {len(files)} files, {sum((OUT / f).stat().st_size for f in files) / 1e6:.1f} MB, from {commit}")
-    was = json.loads(state.read_text("utf-8")).get("files", {}) if state.exists() else {}
-    print("to publish: " + json.dumps([f for f, h in files.items() if was.get(f) != h]))
-    print("to remove: " + json.dumps([f for f in was if f not in files]))
+
+
+def newest_green():
+    """The newest commit of main whose checks pass, once those that run now have ended."""
+    import land
+
+    def tests(sha):
+        runs = land.get(f"repos/{land.REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+        return [r for r in runs if r["name"].startswith("tests")]
+
+    def newest():
+        return git("log", "-20", "--format=%H", "origin/main").split("\n")
+
+    # Main's newest merge is checked, and those that a newer one overtook are not.
+    for sha in newest():
+        runs = tests(sha)
+        if not runs or any(r["status"] != "completed" for r in runs):
+            land.wait_for_checks(sha, f"main's checks on {sha[:10]}")
+        break
+    for sha in newest():
+        ended = [r["conclusion"] for r in tests(sha) if r["status"] == "completed"]
+        if "success" in ended and all(c in land.PASSED for c in ended) and len(ended) == len(tests(sha)):
+            return sha
+        if any(c not in land.PASSED for c in ended):
+            print(f"main's checks fail on {sha[:10]}, so an older commit is published: see to it")
+    sys.exit("none of main's last 20 commits has passed its checks")
+
+
+def publish(state):
+    if git("status", "--porcelain"):
+        sys.exit("commit what you changed first: this checks out main to build it")
+    git("fetch", "-q", "origin", "main")
+    back = git("branch", "--show-current") or git("rev-parse", "HEAD")
+    git("checkout", "-q", "--detach", newest_green())
+    try:
+        here = [sys.executable, str(HERE / "page.py"), "--state", str(state)]
+        if subprocess.run(here).returncode == 0:
+            return
+        subprocess.run([*here, "build"], check=True)
+        subprocess.run(["node", str(HERE / "check.js")], check=True)
+    except subprocess.CalledProcessError:
+        sys.exit("not published: mend what it says above, land that, and run this again")
+    finally:
+        git("checkout", "-q", back)
+    was, made = json.loads(state.read_text("utf-8")), json.loads(MADE.read_text("utf-8"))
+    print(f"""
+1. get_artifact with the slug gives the live version, for `base_version`. read_file with `paths: ["index.html"]`
+   gives index.html's sha256: {was["files"]["index.html"]}
+   Another one means that somebody else published. Then stop and find out who.
+2. publish_files, with `base_version` and:
+
+{json.dumps(made["call"])}
+
+3. python3 site/page.py published""")
 
 
 def behind(state):
@@ -193,9 +273,13 @@ def main(args):
             behind(state)
         case ["build"]:
             build(state)
+        case ["publish"]:
+            publish(state)
         case ["published"]:
-            shutil.copyfile(OUT / "made-from.json", state)
-            print(f"{state}: the published page is site/build")
+            made = json.loads(MADE.read_text("utf-8"))
+            del made["call"]
+            state.write_text(json.dumps(made, ensure_ascii=False), "utf-8")
+            print(f"{state}: the published page is the one made from {made['commit']}")
         case _:
             sys.exit(__doc__)
 

@@ -53,6 +53,7 @@ pub struct Aiming {
     breath: number = 0.12
     arms: number = 0.11
     crouched: number = 0.55
+    prone: number = 0.25
     tired: number = 5
     walking: number = 1.4
     shaken: number = 3.2
@@ -76,6 +77,12 @@ pub struct Aiming {
     shaken_by: number = 0.4
     calm_in: number = 2.5
     flinch: number = 26
+
+    -- How hard a bullet is felt that passes so many metres from the head: 1 at the ear, a quarter where it is hardly heard
+    -- to be near. For `rifle.blows`.
+    fn felt(self, gap: number) -> number {
+        1 - 0.75 * math.clamp(gap / self.passes_within, 0, 1)
+    }
 }
 
 -- The carbine, measured against an M4 with M855.
@@ -96,6 +103,7 @@ pub struct Shooting {
     climb: number = 28.3
     climb_back: number = 8
     climb_crouched: number = 0.72
+    climb_prone: number = 0.5
     climb_walking: number = 1.2
     to_right: number = 0.3
     luck_up: number = 0.16
@@ -132,6 +140,11 @@ pub struct Gun {
     one_turn: Vector3 = Vector3(36, 10, 2)
     one_move: Vector3 = Vector3(1.4, -1.5, -0.95)
     one_handed: number = 0
+
+    -- In the right hand over the ground, of somebody who crawls or is on the way down: against their own place there, as
+    -- (right, up, back). It lies on its side across the forearm, its muzzle off the ground.
+    crawl_turn: Vector3 = Vector3(6, 48, 62)
+    crawl_at: Vector3 = Vector3(0.95, 0.52, -1.35)
 
     -- Held up across the chest, where a wall leaves no room for it.
     up_turn: Vector3 = Vector3(90, 35, 0)
@@ -319,6 +332,9 @@ pub struct Rifle {
     chambered: bool = true
     spare: [int] = []
 
+    -- The magazine is out of the gun: what breaks a change off, such as a climb, leaves it so.
+    out: bool = false
+
     -- One round for each pull of the trigger, or as long as it is held.
     single: bool = true
 
@@ -332,7 +348,7 @@ pub struct Rifle {
     next: number = 0
 
     -- Bullets that hit or passed, each to be felt at its step.
-    blows: Later[int] = Later()
+    blows: Later[number] = Later()
 
     -- A full one, with its spare magazines.
     fn full(shooting: Shooting) -> Rifle {
@@ -343,6 +359,14 @@ pub struct Rifle {
         }
 
         Rifle(rounds: shooting.rounds + 1, spare: spare)
+    }
+
+    -- The same one for a new life: full again, with its switch and its scope as they were left.
+    fn again(self, shooting: Shooting) -> Rifle {
+        let rifle = Rifle.full(shooting)
+        rifle.single = self.single
+        rifle.scope = self.scope
+        rifle
     }
 
     fn change(self, arms: Arms, hands: RifleHands, gun: Gun, empty: bool) {
@@ -371,10 +395,12 @@ pub struct Rifle {
             }
 
             self.rounds = chamber
+            self.out = true
             self.jar(Vector3(-3, 1.5, 3) * 5)
         } else if part == 3 {
             -- The fullest one goes in.
             self.rounds += self.spare.pop() ?? 0
+            self.out = false
             self.jar(Vector3(7, -1.5, -4) * 5)
         } else if part == 4 and empty {
             self.chambered = true
@@ -412,14 +438,14 @@ pub fn handle[G: Walls](
     let Limits(may) = limits
     let Handling(walking, aiming, gun) = how
     rifle.next -= DT
-    arms.low = may == .All and body.climb == nil and body.runs(walk, limits)
+    arms.low = may == .All and body.climb == nil and (body.runs(walk, limits) or body.crawls(walk))
     arms.aims = walk.aim and not arms.low and arms.grip is .Ready and may == .All and body.climb == nil
     arms.shaken = math.max(arms.shaken - DT / aiming.calm_in, 0)
 
-    for _ in rifle.blows.take(tick) {
+    for blow in rifle.blows.take(tick) {
         let side = if rifle.hold.drift % 2 < 1 { 1 } else { -1 }
-        arms.shaken = math.min(arms.shaken + aiming.shaken_by, 1)
-        rifle.jar(Vector3(1, 0.6 * side, side) * aiming.flinch)
+        arms.shaken = math.min(arms.shaken + aiming.shaken_by * blow, 1)
+        rifle.jar(Vector3(1, 0.6 * side, side) * (aiming.flinch * blow))
     }
 
     rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT, step: true)
@@ -428,14 +454,14 @@ pub fn handle[G: Walls](
     if walk.there {
         let pushed = rifle.hold.climb.at + rifle.hold.rest
         body.pushed = math.rad(pushed.X)
-        body.yaw = walk.yaw + body.pushed
+        body.yaw = body.held(walk.yaw + body.pushed, walking)
         body.pitch = math.clamp(walk.pitch + math.rad(pushed.Y), -STEEP, STEEP)
     }
 
     -- Each foot that comes down is felt in the hands.
     let stood = body.stride * 2
     let fast = body.velocity.Magnitude / METRE
-    let gone = fast * DT / walking.pace(body) * 2
+    let gone = fast * DT / walking.stride(body) * 2
 
     if stood // 1 > (stood - gone) // 1 {
         let side = if stood // 1 % 2 == 0 { 1 } else { -1 }
@@ -470,8 +496,9 @@ pub fn handle[G: Walls](
                 did = .Switched
             }
 
-            -- With a round in the chamber the magazine can always come out, if only to see what it holds.
-            if hands.reload.take() and (rifle.chambered or rifle.spare.len() > 0) and free {
+            -- With a round in the chamber the magazine can always come out, if only to see what it holds. A change that was
+            -- broken off goes on by itself.
+            if (hands.reload.take() or rifle.out) and (rifle.chambered or rifle.spare.len() > 0) and free {
                 arms.go(.Reloading(empty: not rifle.chambered))
             } else if rifle.rounds == 0 {
                 if hands.fire.take() {
@@ -517,7 +544,12 @@ pub fn handle_plainly[G: Walls](
         rifle.next = math.max(rifle.next - DT, 0)
     }
 
-    let blows = rifle.blows.take(tick).len()
+    var blows = 0.0
+
+    for blow in rifle.blows.take(tick) {
+        blows += blow
+    }
+
     let calms = arms.shaken > 0 and tick % CALMS == seed % CALMS
 
     if calms or blows > 0 {
@@ -526,7 +558,7 @@ pub fn handle_plainly[G: Walls](
     }
 
     if walk.there and free {
-        body.yaw = walk.yaw
+        body.yaw = body.held(walk.yaw, how.walking)
         body.pitch = math.clamp(walk.pitch, -STEEP, STEEP)
     }
 
@@ -574,7 +606,7 @@ fn fire_plainly[G: Walls](rifle: Rifle, ground: G, body: Walker, arms: Arms, how
     -- What a rested man's breath, arms and rifle do to a shot, as one throw: more on the move and after a scare.
     let luck = Random.new(tick * 64 + seed)
     let speed = body.velocity.Magnitude / METRE / how.walking.walk_speed
-    let wide = (0.13 + 0.5 * math.min(speed, 1) + 0.6 * arms.shaken) * math.lerp(1, 0.6, body.crouch)
+    let wide = (0.13 + 0.5 * math.min(speed, 1) + 0.6 * arms.shaken) * math.lerp(math.lerp(1, 0.6, body.crouch), 0.35, body.prone)
     let far = math.rad(wide * math.sqrt(-2 * math.log(1 - luck.NextNumber())))
     let round = luck.NextNumber(0, TAU)
     let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
@@ -618,7 +650,7 @@ fn short(turn: number) -> number {
 fn wander(body: Walker, arms: Arms, hold: Hold, tired: number, aiming: Aiming) -> (number, number) {
     let more = (aiming.tired - 1) * tired
     let moves = math.min(hold.lean.at.Magnitude, 1)
-    let stance = math.lerp(1, aiming.crouched, body.crouch) * math.lerp(1, aiming.walking, moves)
+    let stance = math.lerp(math.lerp(1, aiming.crouched, body.crouch), aiming.prone, body.prone) * math.lerp(1, aiming.walking, moves)
     let chest = (1 + more) * (1 - hold.still)
     let shakes = (1 + more * 0.6 + aiming.shaken * arms.shaken) * math.lerp(1, aiming.held, hold.still)
     (chest * stance, shakes * stance)
@@ -649,7 +681,8 @@ pub fn carried[G: Walls](
     let Handling(walking, aiming, shooting) = how
     let hold = was.copy()
     let climbing = body.climb != nil or may == .Nothing
-    let low = climbing or may == .Carry or body.runs(hands, limits)
+    let crawls = body.crawls(hands)
+    let low = climbing or may == .Carry or body.runs(hands, limits) or crawls
 
     if step and hands.there {
         let looks = Vector3(math.deg(hands.yaw), math.deg(hands.pitch), 0)
@@ -949,7 +982,7 @@ fn slow_luck(seed: int, number: int, salt: int) -> number {
 fn kicked(hold: Hold, body: Walker, shooting: Shooting, seed: int, shot: int) {
     let aim = math.clamp(hold.carry.at.X, 0, 1)
     let moves = math.min(hold.lean.at.Magnitude, 1)
-    let share = math.lerp(1, shooting.climb_crouched, body.crouch) * math.lerp(1, shooting.climb_walking, moves)
+    let share = math.lerp(math.lerp(1, shooting.climb_crouched, body.crouch), shooting.climb_prone, body.prone) * math.lerp(1, shooting.climb_walking, moves)
     let up = 1 + shooting.luck_up * luck(seed, shot, 1) + shooting.wander_up * slow_luck(seed, shot, 2)
     let left = -shooting.to_right + shooting.luck_side * luck(seed, shot, 3) + shooting.wander_side * slow_luck(seed, shot, 4)
     hold.climb.speed += Vector3(left, up, 0) * (shooting.climb * share)

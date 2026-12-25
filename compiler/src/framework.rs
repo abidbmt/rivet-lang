@@ -178,6 +178,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/swings.rivet"),
     ),
     (
+        "rivet/steps.rivet",
+        include_str!("../../framework/steps.rivet"),
+    ),
+    (
         "rivet/feet.rivet",
         include_str!("../../framework/feet.rivet"),
     ),
@@ -192,6 +196,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/figure.rivet",
         include_str!("../../framework/figure.rivet"),
+    ),
+    (
+        "rivet/prone.rivet",
+        include_str!("../../framework/prone.rivet"),
     ),
     (
         "rivet/shapes.rivet",

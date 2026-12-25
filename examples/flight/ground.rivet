@@ -8,7 +8,7 @@ let PULL = 5.0
 
 -- How long until the wings are level, in seconds for each radian, and until the pull is there. How much it leaves.
 let ROLLS = 0.2
-let WAITS = 0.5
+let WAITS = 0.75
 let LEAVES = 60.0
 
 -- How far the wings are from level, in radians, to the side the stick has to go.

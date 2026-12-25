@@ -129,6 +129,9 @@ def main():
         print("Merged. A newer merge is on main already, and its checks speak for yours too.")
     else:
         print("Main's checks pass on it.")
+    files = [f["filename"] for f in get(f"repos/{REPO}/pulls/{n}/files?per_page=100")]
+    if any(f == "language.md" or f.startswith(("docs/", "site/")) for f in files):
+        print("The owner's page is behind: python3 site/page.py publish")
 
 
 if __name__ == "__main__":

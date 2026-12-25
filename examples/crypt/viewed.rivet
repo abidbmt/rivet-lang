@@ -1,6 +1,6 @@
 use kinds.{KINDS}
 use map.{CELL, struck}
-use numbers.{METRE}
+use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
 use view.{behind}
 use rivet.camera.{Views}
 
@@ -12,7 +12,7 @@ fn at(column: number, row: number) -> Vector3 {
 
 test("out of no door the picture lurches, and no stone comes near it for nothing") {
     let paces = KINDS[1].paces
-    let eyes = Vector3(0, 1.9 * METRE, 0)
+    let eyes = Vector3(0, CAMERA_HIGH, 0)
 
     for (name, from, to) in [
         ("into the hall", at(9, 12), at(27, 12)),
@@ -54,5 +54,30 @@ test("out of no door the picture lurches, and no stone comes near it for nothing
                 }
             }
         }
+    }
+}
+
+test("the player fills half of the picture, and in a crowd not much less") {
+    let feet = at(20, 13)
+
+    for (back, least, most) in [(CAMERA_NEAR, 0.5, 0.7), (CAMERA_FAR, 0.42, 0.6)] {
+        let way = CFrame.Angles(-0.15, 0, 0)
+        let views = Views(rules: [("shoulder", |_| behind(feet + Vector3(0, CAMERA_HIGH, 0), way, 1, back))], free: |_, _| 1)
+
+        for _ in 1..120 {
+            views.move(1 / 60)
+        }
+
+        let eye = views.shown!
+
+        -- How far under the middle of the picture, as a share of half of it.
+        let low = |high: number| {
+            let seen = eye.Inverse() * (feet + Vector3(0, high, 0))
+            seen.Y / seen.Z / math.tan(math.rad(views.wide / 2))
+        }
+
+        let share = (low(0) - low(1.8 * METRE)) / 2
+        expect(share > least and share < most)
+        expect(low(0) < 1 and low(1.8 * METRE) < -0.1)
     }
 }

@@ -49,9 +49,13 @@ pub client fn draw_gun(dt: number) {
         }
     }
 
-    -- Out of the hands of who is shot down it goes to the ground, muzzle first.
-    let lies = gun * CFrame.Angles(-2.2 * slips, 0, -1.6 * slips) - Vector3.yAxis * ((1.2 + 3.5 * slips) * slips * METRE)
-    hand.hold_up(shown.arms, lies, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free)
+    -- Who is shot down lets the rifle sink, and the arms with it, about the shoulders.
+    let from = workspace.CurrentCamera!.CFrame.Position - Vector3.yAxis * (0.3 * METRE)
+    let turns = CFrame.fromAxisAngle(gun.RightVector, -1.3 * slips) * CFrame.fromAxisAngle(gun.LookVector, 0.5 * slips)
+    let sinks = CFrame(from - Vector3.yAxis * ((1.2 + 3.5 * slips) * slips * METRE)) * turns * CFrame(-from)
+    let loose = free.copy()
+    loose.at = sinks * free.at
+    hand.hold_up(shown.arms, sinks * gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, sinks * shoulders, loose)
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {

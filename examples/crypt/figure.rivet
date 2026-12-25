@@ -2,11 +2,15 @@ use carriage.{Carriage, build_of, standing, strap}
 use feet.{Feet, Goes, print_of, step}
 use kinds.{Kind}
 use numbers.{METRE}
-use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Wants, hand_of, lowered, posed, print_in}
+use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Print, Wants, hand_of, lowered, posed, print_between, print_in}
 use rivet.melee.{Fighting}
+use rivet.spring.{eased}
 
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
 -- they go. Nothing here is an Instance, so a test can look at it.
+
+-- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
+let LIES_IN = 0.18
 
 pub struct Figure {
     build: Build
@@ -15,9 +19,17 @@ pub struct Figure {
     at: Vector3
     speed: Vector3 = Vector3.zero
 
+    -- How much faster they get, or slower.
+    gains: Vector3 = Vector3.zero
+
     -- How far the hips are down for the feet to reach the ground.
     low: number = 0
     elbows: Elbows = Elbows()
+
+    -- How much the feet are those of somebody who lies, 0 to 1, and where those were last.
+    laid: number = 0
+    laid_left: Print = Print()
+    laid_right: Print = Print()
 
     -- Seconds they have been there. No two breathe together.
     clock: number
@@ -27,7 +39,9 @@ pub struct Figure {
         let gone = place.Position - self.at
 
         if gone.Magnitude < 1 * METRE and dt > 0 {
+            let was = self.speed
             self.speed = self.speed.Lerp(Vector3(gone.X, 0, gone.Z) / dt, math.min(dt * 14, 1))
+            self.gains = self.gains.Lerp((self.speed - was) / dt, math.min(dt * 9, 1))
         }
 
         self.at = place.Position
@@ -48,8 +62,10 @@ pub struct Figure {
             dt,
         )
 
-        -- Whoever goes leans that way.
-        let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(self.speed) * (0.022 / METRE))
+        -- Whoever goes leans that way, and more as they set out, or back as they stop.
+        let pushes = self.gains / METRE * 0.018
+        let leans = self.speed / METRE * 0.022 + if pushes.Magnitude > 0.2 { pushes.Unit * 0.2 } else { pushes }
+        let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(leans))
         let shield = self.carriage.shield_at(build)
         let row = self.carriage.row.copy()
         let sword = self.carriage.sword.copy()
@@ -66,9 +82,19 @@ pub struct Figure {
         var left = print_of(self.feet.left, place)
         var right = print_of(self.feet.right, place)
 
+        self.laid = math.clamp(self.laid + dt / if footing.laid { LIES_IN } else { -LIES_IN }, 0, 1)
+
         if footing.laid {
-            left = print_in(build, row, -1)
-            right = print_in(build, row, 1)
+            self.laid_left = print_in(build, row, -1)
+            self.laid_right = print_in(build, row, 1)
+        }
+
+        if self.laid > 0 {
+            left = print_between(left, self.laid_left, eased(self.laid))
+            right = print_between(right, self.laid_right, eased(self.laid))
+        }
+
+        if self.laid == 1 {
             self.feet.there = false
         }
 
@@ -97,25 +123,33 @@ pub struct Figure {
         Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield)
     }
 
-    -- The chest breathes and the weight goes from foot to foot; with each step the shoulders go against the hips, and all
-    -- of it up and down.
+    -- The chest breathes and the weight goes from foot to foot. Walking, the hips go where the feet go, over the foot that
+    -- is down, and the shoulders against them. A walk is highest over the foot and a run lowest.
     fn sway(self, row: Row, sword: Hold) {
         let breath = math.sin(self.clock * 1.9)
+        let walks = self.feet.walking
         row[7] += 1.6 * breath
-        row[1] += 1.6 * math.sin(self.clock * 0.55)
-        row[9] += 1.5 * math.sin(self.clock * 0.55 + 0.7)
+        row[1] += 1.6 * math.sin(self.clock * 0.55) * (1 - walks)
+        row[9] += 1.5 * math.sin(self.clock * 0.55 + 0.7) * (1 - walks)
+        row[5] = math.lerp(row[5], 0, walks) + self.feet.hips * 100
+        row[8] = math.lerp(row[8], row[8] * 0.6, walks) + self.feet.hips * 22
 
-        if not self.feet.walks {
+        if walks < 0.02 {
             return
         }
 
-        let much = math.min(self.speed.Magnitude / (3 * METRE), 1.4)
-        let turn = math.cos(self.feet.cycle * 2 * math.pi) * much
-        let bob = math.cos(self.feet.cycle * 4 * math.pi + 0.6) * much
-        row[5] -= 9 * turn
-        row[8] += 11 * turn
-        row[2] -= 2.2 * bob + 2 * much
-        sword.at += Vector3(-0.02 * turn, -0.018 * bob, -0.05 * turn) * (METRE * self.build.size)
+        let runs = self.feet.running
+        let round = self.feet.cycle * 2 * math.pi
+        let turn = math.cos(round) * walks
+        let over = math.sin(round) * walks
+        let high = math.lerp(-1.9 * math.cos(2 * round - 0.6), -3 * math.cos(2 * round - 2 * math.pi * self.feet.down), runs) * walks
+        row[1] -= math.lerp(2.6, 1.2, runs) * over
+        row[2] += high - math.lerp(1, 3, runs) * walks
+        row[5] -= math.lerp(7, 11, runs) * turn
+        row[6] -= math.lerp(6, 4, runs) * over
+        row[8] += math.lerp(6, 10, runs) * turn
+        row[9] += math.lerp(3, 2, runs) * over
+        sword.at += Vector3(-0.015 * turn, 0.008 * high, -0.04 * turn) * (METRE * self.build.size)
     }
 }
 

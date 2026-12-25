@@ -27,7 +27,7 @@ fn to_place(body: Body, at: Vector3) -> Vector3 {
 
 test("it stands still on its wheels") {
     let near = Near(body: Body(at: (RUNWAY + Vector3(0, 1.9, 0)) / STUD), inside: Inside(wheels: 1), wheels: Wheels(down: true))
-    let stick = Stick(brake: true)
+    let stick = Stick(brake: true, halts: true)
 
     for i in 1..600 {
         let broke = goes_on(near, stick)
@@ -83,7 +83,8 @@ test("it lands where the circle lies") {
         aims = if far { aims } else { RUNWAY + Vector3(1400, 0, 0) }
         stick.throttle = if at.Y - RUNWAY.Y < 6 or not far { 0 } else { holds_speed(near.body, near.inside, stick.throttle) }
         fly_to(near, to_place(near.body, aims), stick, helper)
-        stick.brake = near.wheels.rests > 0.5 or (at.Y - RUNWAY.Y > 6 and holds_back(near.body, near.inside))
+        stick.halts = near.wheels.rests > 0.5
+        stick.brake = stick.halts or (at.Y - RUNWAY.Y > 6 and holds_back(near.body, near.inside))
         let broke = goes_on(near, stick)
 
         if i % (if at.X > RUNWAY.X - 1500 and at.X < RUNWAY.X { 60 } else { 300 }) == 0 or broke != nil {

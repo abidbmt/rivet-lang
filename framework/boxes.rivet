@@ -215,18 +215,35 @@ pub struct Boxes[S]: Ground + Walls {
             stuff: stuff,
         )
 
-        self.boxes.push(made)
-        self.place(made, self.hides)
+        self.put(made)
+    }
+
+    fn put(self, box: Box[S]) {
+        self.boxes.push(box)
+        self.place(box, self.hides)
         let stops = self.stops
         let bars = self.bars
 
-        if stops(stuff) {
-            self.place(made, self.cells)
+        if stops(box.stuff) {
+            self.place(box, self.cells)
         }
 
-        if stops(stuff) or bars(stuff) {
-            self.place(made, self.bodies)
+        if stops(box.stuff) or bars(box.stuff) {
+            self.place(box, self.bodies)
         }
+    }
+
+    -- Some of these boxes by themselves, such as those that nobody can see through or past.
+    fn only(self, keeps: fn(Box[S]) -> bool) -> Boxes[S] {
+        let some: Boxes[S] = Boxes(ground: self.ground, stops: self.stops, bars: self.bars)
+
+        for box in self.boxes {
+            if keeps(box) {
+                some.put(box)
+            }
+        }
+
+        some
     }
 
     -- Into every cell it may be touched from.

@@ -53,6 +53,9 @@ pub struct Fighting {
     storms_within: number = 20
     storm: int = 5
 
+    -- Seconds from one time they go in together to the next.
+    storms_every: number = 30
+
     -- Seconds whoever is hit is out of the fight, and about how long whoever is nearly hit keeps down.
     wounded_for: number = 4.5
     ducks_for: number = 1.6
@@ -76,6 +79,9 @@ pub struct Fighting {
     hide_for: number = 1.1
     show_for: number = 3.2
     remember_for: number = 12
+
+    -- How long they fire at the place where somebody just got out of sight, while the air to it is clear.
+    keeps_down_for: number = 2.5
 }
 
 pub struct Numbers {
@@ -130,12 +136,12 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: these, and so many more for each metre a second. Less crouched,
-            -- and less sideways and backwards.
-            pace_least: 0.75,
-            pace_more: 0.6,
+            -- How long the steps are against those of people who were measured, and how much shorter crouched.
+            pace: 1,
             pace_crouched: 0.2,
-            pace_aside: 0.2,
+
+            -- Crouched, one who walks holds the eye this much higher than one on the knee.
+            crouch_rises: 0.2,
         ),
 
         aiming: Aiming(
@@ -164,10 +170,11 @@ pub synced var numbers = Numbers(
             weight: 1,
             on_sight: 0.3,
 
-            -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
-            passes_within: 1.6,
-            shaken_by: 0.4,
-            calm_in: 2.5,
+            -- A bullet that passes within so many metres shakes the arms: by this much right at the ear, by a quarter of it
+            -- that far off. Many add up, to 1, and that takes so long to calm.
+            passes_within: 2.4,
+            shaken_by: 0.55,
+            calm_in: 3.5,
             flinch: 26,
         ),
 

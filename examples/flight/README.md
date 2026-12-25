@@ -43,7 +43,25 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, the left mouse button shoots, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and lie over the mouse: each takes its own axis for as long as it is held, the circle stays where it is, and let go, the aircraft flies there again.
+
+| Key | What it does | With a controller |
+|---|---|---|
+| W, S | Push, pull | left stick |
+| A, D | Roll | left stick |
+| Q, E | Rudder | right stick sideways |
+| Left Shift, Left Ctrl, or the mouse wheel | More power and less; the burner from 77%. In Studio Z is less, where Ctrl with W or S is a command | right stick up, down |
+| C, held | Look around; the aircraft flies on to the circle | left stick pressed, then the right one |
+| R | Lock who is nearest to the middle of the picture, or let go. Without a lock the nearest is the target | right stick pressed |
+| V | The next target | A |
+| X | Look at the target: pressed it stays, held it lasts so long | X |
+| H | Air brake: pressed it stays out, held it lasts so long | LT |
+| B | Wheel brakes | LT |
+| G | Wheels in and out | B |
+| F | View from the seat or from outside. The flaps, F's job there, move by themselves | Y |
+| Left and right mouse button | Shoot, nearer | RT, LB |
+
+Ours: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. J starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys. Roblox's shift lock is off, since Shift is the throttle.
 
 With a controller the left stick is the aircraft's own: at 450 knots half of it pulls some 3 g within two seconds and all of it over 7, and rolling goes the same way. The right stick is the throttle up and down, faster the farther it is pushed, and the rudder sideways. RT shoots, LT brakes, LB brings nearer, B is the wheels.
 
@@ -90,14 +108,23 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 
 | What | Ours | Published |
 |---|---|---|
-| Top speed at 40,000 ft | Mach 2.07 | [2.05](https://www.f-16.net/) |
+| Top speed at 40,000 ft | Mach 2.06 | [2.05](https://www.f-16.net/) |
 | Top speed at sea level | Mach 1.39 | 1.2, probably what the airframe may do |
 | Best climb at sea level | 56,000 ft/min | 50,000 to 62,000 |
 | The turn it can keep at 15,000 ft | 14.3 to 14.8°/s | [about 14](https://www.f-16.net/forum/viewtopic.php?p=295883) |
 | The hardest turn at 15,000 ft | 17 to 20°/s | 18 to 20 |
+| How far it glides without its engine, at 200, 250 and 300 knots from 20,000 and 40,000 ft | 55, 50 and 39 miles from the higher | 56, 52 and 42, figure A6-3 of the flight manual; all six within 7% |
+| The same with the engine idle, 24,000 lb at 200 knots from 30,000 ft | 67 miles | 69, figure A6-1 |
+| To 30,000 ft without the burner, 20,000 lb | 2.1 min over 18 miles | 2.3 over 23, figure A3-4 |
+| The hardest pull at 5,000 ft, 25,000 lb, at 150, 200, 250, 300, 350, 400 and 450 knots | 1.5, 2.6, 4.0, 5.5, 7.2, 8.3 and 8.9 g | 1.4, 2.5, 3.8, 5.1, 6.6, 8.0 and 8.9, figure A1-9 |
+| Level at 1,000 ft, no power, 450 to 250 knots | 77 s, and 27 s with the air brake out | no chart; from the drag above and below |
+| Full roll at the angle limit, to 90° and 180° | 2.6 and 3.9 s | 2.6 and 3.8, NASA's table V |
 | Deep stall | 56 to 60° | [about 60°](https://ntrs.nasa.gov/citations/19800005879) |
 
 - **NASA TP-1538**, Nguyen and others, 1979, [ntrs.nasa.gov](https://ntrs.nasa.gov/citations/19800005879), a work of the US government: the forces (table III), the push (table VI), mass and inertia (table I), the control computer (figures 62 to 65) and the engine's lag (figure 66). Typed in from the scan.
+- **The flight manual, T.O. 1F-16A-1**, [archive.org](https://archive.org/details/f-16ab-flight-manual), appendix parts 3, 4 and 6: the charts of glide, descent, cruise and climb. The air brake's drag, 0.05, is worked out from them. At 300 knots with the brake open it comes down from 10,000 ft in 18 miles (figure A6-2) on 4,500 lb of fuel an hour. Level flight takes 2,850 at that speed, and each 50 of drag index 260 more (figure A4-6), so the engine pushes some 2,400 lb more than level flight needs, and the brake holds that and the 2,200 lb of going downhill. From 20,000 to 10,000 ft the same sum gives 0.049. We may be off by a tenth.
+- **The angle of the wing:** the flight manual's charts (figures A1-8 and A1-9) need some 1.4 degrees more for the same lift than NASA's model, so its tables are read that much lower. The nose stands higher in slow flight, and the hardest pull is less than the tables alone give. It is still up to a tenth more than the real one's at 300 and 350 knots.
+- **NASA's own columns for the brake** are used only above 15 to 25° between wing and air, where its report opened it to leave a deep stall. Flatter, they give it 0.39 of lift: the aircraft flew nose down and slowed no more than without it.
 - **Introduction to Aeronautics**, Brandt, Stiles, Bertin and Whitford, table 4.4: the drag from Mach 0.3 to 2, read through pages that quote it.
 - **Ours, from no source:** how far the lift moves back above Mach 1, how the push grows there, the fuel it burns, and how much less the tail does above 43.4 kN/m², where NASA's figures stop. So the top speeds are a weak check.
 - **Left out of NASA's model:** what the tail does to roll and yaw, what flying sideways does to lift and drag, and most of what the leading flap does sideways. NASA's roll at the limit slips 25° sideways, this one 11°.

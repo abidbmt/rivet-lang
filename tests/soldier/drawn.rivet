@@ -3,6 +3,8 @@ use rivet.figure.{Drawn, Pose, draw_body, shot_by, struck_by}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
 use rivet.rifle.{Handling}
+use rivet.steps.{down_at, stride_at}
+use rivet.shapes.{Part, limbs_met}
 use rivet.walk.{Limits, WalkHands, walk}
 
 -- The drawn soldier, walked over a flat field by the same step as the game's: where the hips, knees and feet are.
@@ -57,6 +59,46 @@ test("sideways and backwards, a foot is always down") {
     }
 }
 
+test("steps are as long as people were measured to take them") {
+    -- 115 runners at 9, 11 and 13 kilometres an hour: metres for two steps, and the share a foot is down.
+    for (speed, long, down) in [(2.5, 1.85, 0.377), (3.06, 2.21, 0.347), (3.61, 2.53, 0.326), (1.31, 1.35, 0.605), (1.81, 1.61, 0.56)] {
+        expect(math.abs(stride_at(speed) - long) < 0.03)
+        expect(math.abs(down_at(speed) - down) < 0.015)
+    }
+}
+
+test("in small steps to the side the feet never cross, nor do the legs do the splits") {
+    for way in [Vector2(1, 0), Vector2(-1, 0)] {
+        walked(way, true, 4, |pose, _| {
+            let hips = pose.joints[HIPS]
+            let apart = (pose.joints[RIGHT_FOOT].Position - pose.joints[LEFT_FOOT].Position).Dot(hips.RightVector) / METRE
+            expect(apart > -0.03)
+            expect(apart < 0.95)
+        })
+    }
+}
+
+test("who sets off to a side goes first with the foot on that side") {
+    for side in [-1, 1] {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+
+        for _ in 1..30 {
+            let _ = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+        }
+
+        let hands = WalkHands(there: true, walk: Vector2(side, 0.8))
+
+        for _ in 1..40 {
+            walk(near.body, ground, hands, how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+            let apart = (pose.joints[RIGHT_FOOT].Position - pose.joints[LEFT_FOOT].Position).Dot(pose.joints[HIPS].RightVector) / METRE
+            expect(apart > -0.15)
+        }
+    }
+}
+
 test("on one knee, the knee is ahead of the foot") {
     walked(Vector2.zero, true, 3, |pose, near| {
         let ahead = CFrame.Angles(0, near.body.yaw, 0).LookVector
@@ -104,4 +146,83 @@ test("a wounded one who fires is up again") {
     let after_shot = heads(30)
     expect(after_shot[30] < after_shot[1] - 0.25)
     expect(after_shot[90] > after_shot[1] - 0.12)
+}
+
+-- Somebody goes down, crawls, looks aside, aims and gets up again, in ten seconds of 60 frames.
+fn lies(frame: fn(Pose, Person, number)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    var yaw = 0.0
+
+    for i in 1..600 {
+        let t = i / 60
+        yaw = math.clamp(yaw + if t > 5 and t < 7 { 0.03 } else { 0 }, 0, 1.2)
+        let hands = WalkHands(there: true, yaw: yaw, prone: t > 0.5 and t < 8, aim: t > 4.5, walk: if t > 2.5 and t < 4.2 { Vector2(0, 1) } else { Vector2.zero })
+        walk(near.body, ground, hands, how.walking, Limits())
+        near.arms.low = near.body.crawls(hands)
+        near.arms.aims = hands.aim and not near.arms.low
+        frame(draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60), near, t)
+    }
+}
+
+test("who lies down, crawls and gets up goes through no ground, and no limb of them jumps") {
+    var was: [CFrame] = []
+
+    lies(|pose, _, t| {
+        for (i, joint) in pose.joints.enumerate() {
+            -- A hand turns about its wrist, and the toes lie on the ground.
+            let high = joint.Position.Y / METRE
+
+            if high < if i == 17 or i == 21 { -0.03 } else { 0.02 } {
+                error("joint {i} is {high} metres high after {t} seconds")
+            }
+
+            -- Metres a second.
+            if was.len() > 0 and (joint.Position - was[i].Position).Magnitude / METRE * 60 > 9 {
+                error("joint {i} jumps after {t} seconds")
+            }
+        }
+
+        was = pose.joints.copy()
+    })
+}
+
+test("a bullet meets who lies where the picture shows them") {
+    lies(|pose, near, t| {
+        if near.body.prone < 1 or t % 0.1 > 0.01 {
+            return
+        }
+
+        let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+        let off = |place: int, joint: int| (limbs[place].at * Vector3(0, limbs[place].size.Y / 2, 0) - pose.joints[joint].Position).Magnitude / METRE
+        expect(limbs[1].part == .Head)
+        expect((limbs[1].at.Position - pose.joints[HEAD].Position).Magnitude / METRE < 0.16)
+        expect(limbs.all(|limb| limb.at.Y / METRE < 0.35))
+
+        -- The left thigh and shin, and the right ones.
+        for (place, joint) in [(4, 14), (5, 15), (6, 18), (7, 19)] {
+            expect(off(place, joint) < 0.16)
+        }
+    })
+}
+
+test("who is shot while lying stays where they lie") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+
+    for _ in 1..180 {
+        walk(near.body, ground, WalkHands(there: true, prone: true), how.walking, Limits())
+        let _ = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+    }
+
+    near.posture = .Lies(Vector3(0, 0, 1), lives: true)
+    let was = figure.pose.joints[HIPS].Position
+
+    for _ in 1..120 {
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+        expect(pose.joints[HEAD].Y < 0.45 * METRE)
+        expect((pose.joints[HIPS].Position - was).Magnitude < 0.5 * METRE)
+    }
 }

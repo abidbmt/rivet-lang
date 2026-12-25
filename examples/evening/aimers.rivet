@@ -6,6 +6,7 @@ use numbers.{METRE, numbers}
 use people.{Evening, Trooper}
 use soldier.{Soldier}
 use rivet.spring.{Spring, settled}
+use rivet.walk.{Walker}
 
 -- What the hands of a program do with an enemy: up over the wall and down behind it, the gun on him, and bursts. Whom
 -- they mind is the rules' to say (eyes.rivet), where they stand too (plans.rivet).
@@ -29,6 +30,15 @@ pub struct Aim {
     cowers: int = 0
     burst: int = 0
     waits: int = 0
+
+    -- Whether nothing stands between his eye, upright, and the place he aims at, and the feet of the other when he last
+    -- saw them so.
+    open: bool = false
+    feet: Vector3 = Vector3.zero
+    sees: bool = false
+
+    -- Whether a gun on the knee gets there too.
+    knee: bool = true
 }
 
 let luck = Random.new()
@@ -61,6 +71,40 @@ fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> boo
     false
 }
 
+-- So many steps from one look along the rifle to the next.
+let LOOKS_EVERY = 8
+
+fn looks_along(body: Walker) -> Vector3 {
+    CFrame.fromOrientation(body.pitch, body.yaw, 0).LookVector
+}
+
+-- Whether a wall takes the bullet well before it is there. The muzzle is lower than the eye, and before it.
+fn walled(field: Field, eye: Vector3, way: Vector3, far: number) -> bool {
+    let muzzle = eye + way * 0.8 * METRE - Vector3(0, 0.12 * METRE, 0)
+    field.free(muzzle, muzzle + way * far * 0.9) < 1
+}
+
+-- Whether he sees the place he would aim at. Between two looks of the eyes the other one may have gone behind something:
+-- then the place is the edge where that was.
+fn look_along(who: Trooper, field: Field, aim: Aim, at: Vector3) {
+    let eye = at + Vector3(0, numbers.man.walking.eye_high * METRE, 0)
+    let up = Vector3(0, who.foe_up * METRE, 0)
+    let body = if who.foe_seen { arena.at.thing(who.foe)?.near.body } else { nil }
+    aim.sees = body != nil and field.sees(eye, body.at + up)
+
+    if aim.sees {
+        aim.feet = body!.at
+    } else if aim.foe != who.foe or (aim.feet - who.foe_at).Magnitude > 3 * METRE {
+        aim.feet = who.foe_at
+    }
+
+    let mark = aim.feet + up
+    aim.open = aim.sees or field.sees(eye, mark)
+
+    let low = eye - Vector3(0, numbers.man.walking.crouch_down * METRE, 0)
+    aim.knee = aim.open and not walled(field, low, (mark - low).Unit, (mark - low).Magnitude)
+}
+
 -- The hands of somebody who stands at their post, or was met on the way. `cover` is the way to what they stand behind,
 -- `nil` in the open. Gives whether they fight, so that nothing else turns them.
 pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: Aim, cover: Vector3?, tick: int) -> bool {
@@ -91,19 +135,29 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         return false
     }
 
-    if aim.foe != who.foe {
+    let changed = aim.foe != who.foe
+
+    if changed or (tick + who.id) % LOOKS_EVERY == 0 {
+        look_along(who, field, aim, body.at)
+    }
+
+    -- He may know where the other one is, by a mate or from before, but with a wall between them his rifle stays down.
+    if changed or not aim.open {
         aim.foe = who.foe
         aim.off = 1
         aim.burst = 0
-        aim.look.at = Vector3(body.yaw, body.pitch, 0)
-        aim.look.speed = Vector3.zero
+        aim.look = Spring(at: Vector3(body.yaw, body.pitch, 0))
+    }
+
+    if not aim.open {
+        return false
     }
 
     let from = body.eye(body.feet(walking), body.lean, walking)
 
-    -- Between two looks the eyes stay on whoever they see.
-    let seen = if who.foe_seen { arena.at.thing(who.foe)?.near.body } else { nil }
-    let feet = if let seen = seen { seen.feet(walking) } else { who.foe_at }
+    -- Between two looks the eyes stay on whoever they see, and else on the edge he went behind.
+    let seen = if who.foe_seen and aim.sees { arena.at.thing(who.foe)?.near.body } else { nil }
+    let feet = if let seen = seen { seen.feet(walking) } else { aim.feet }
     let speed = seen?.velocity ?? Vector3.zero
     let off = feet + Vector3(0, who.foe_up * METRE, 0) - from
     let far = off.Magnitude / METRE
@@ -137,8 +191,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
             aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for * dares }) * RATE * luck.NextNumber(0.6, 1.5))
         }
     } else {
-        -- In the open they are on the knee.
-        aim.down = true
+        -- In the open they are on the knee, where that sees far enough.
+        aim.down = aim.knee or hit or scared
     }
 
     -- Nobody fires before the leader says so, and those who went round stay down until all of them are there.
@@ -152,7 +206,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     let hidden = covered and (aim.down or gathers or changes or rifle.rounds == 0)
-    hands.legs.crouch = hidden or not covered
+    hands.legs.crouch = hidden or (not covered and aim.down)
     hands.legs.aim = not hidden and not hit and not hands.legs.run
 
     let settles = 1 / (fighting.settles_in * RATE)
@@ -205,9 +259,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
 
     if aim.burst == 0 {
         -- Nothing between the gun and near him: along a wall the wall's own edge is in the way, not only right before it.
-        let muzzle = from + way * (0.8 * METRE) - Vector3(0, 0.12 * METRE, 0)
-
-        if turned > wide or field.struck(muzzle, from + mark * 0.7) != nil or mate_ahead(evening, who, from, from + mark) {
+        if turned > wide or walled(field, from, way, mark.Magnitude) or mate_ahead(evening, who, from, from + mark) {
             return true
         }
 
@@ -222,7 +274,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     if rifle.next <= 0 and turned < wide * 2 {
-        if mate_ahead(evening, who, from, from + mark) {
+        if walled(field, from, looks_along(body), mark.Magnitude) or mate_ahead(evening, who, from, from + mark) {
             aim.burst = 0
             return true
         }
