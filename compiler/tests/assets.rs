@@ -231,3 +231,198 @@ the fullest view, of `art/carbine.glb`: 48 triangles, of 5,000
   1 `WallA`: 12"#
     );
 }
+
+/// Runs `rivet`, and gives whether it went well and all it said, with the
+/// folder the test works in as `<here>`.
+fn rivet(here: &Path, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(args)
+        .current_dir(here)
+        .output()
+        .unwrap();
+    let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+    (
+        out.status.success(),
+        said.replace(here.to_str().unwrap(), "<here>"),
+    )
+}
+
+/// A folder with `kit`, a package that holds `tests/art`'s files, and `one`,
+/// a game that uses it.
+fn beside_a_kit(name: &str) -> Game {
+    let dir = std::env::temp_dir().join(format!("rivet-kit-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let kit = dir.join("kit");
+    copy(&root().join("tests/art"), &kit);
+    std::fs::remove_file(kit.join("main.rivet")).unwrap();
+    std::fs::write(
+        kit.join("rivet.toml"),
+        "[package]\nname = \"ours/kit\"\nversion = \"0.1.0\"\n\n[registry]\nrivet = \"../registry\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        kit.join("lib.rivet"),
+        "pub asset struct Rifle {\n    @file(\"art/carbine.glb\")\n    gun: Model\n\n    @file(\"sounds/chime.wav\", volume: 0.5)\n    shot: Sound\n}\n",
+    )
+    .unwrap();
+    material(&kit, "Bricks", 848);
+    game(&dir, "one", "../kit");
+    Game(dir)
+}
+
+fn material(folder: &Path, name: &str, base: u32) {
+    let at = folder.join("place/MaterialService");
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(
+        at.join(format!("{name}.rbxmx")),
+        format!(
+            "<roblox version=\"4\"><Item class=\"MaterialVariant\" referent=\"0\"><Properties><string name=\"Name\">{name}</string><token name=\"BaseMaterial\">{base}</token></Properties></Item></roblox>"
+        ),
+    )
+    .unwrap();
+}
+
+fn game(dir: &Path, name: &str, kit: &str) {
+    let at = dir.join(name);
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(
+        at.join("main.rivet"),
+        "use kit.{Rifle}\nuse rivet.credits.{credits}\n\nlet gun = Rifle.gun.Clone()\n\ntest(\"the kit is here\") {\n    expect(gun.Carbine.Body.Muzzle.Name == \"Muzzle\")\n    expect(credits.any(|c| c.name == \"Chime\"))\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        at.join("rivet.toml"),
+        format!("[registry]\nrivet = \"../registry\"\n\n[packages]\nkit = \"{kit}\"\n"),
+    )
+    .unwrap();
+}
+
+/// Two games on one kit: its models, their ids, whose they are and its
+/// materials are read where they lie, so neither game holds any of them.
+#[test]
+fn a_package_brings_its_own_files() {
+    let here = beside_a_kit("two");
+    game(&here.0, "two", "../kit/../kit");
+    let lock = std::fs::read_to_string(here.0.join("kit/assets.lock")).unwrap();
+    for g in ["one", "two"] {
+        for (command, said) in [
+            ("check", "no errors, no warnings"),
+            ("test", "1 passed"),
+            ("build", &format!("built <here>/{g}/build\n")),
+        ] {
+            let (ok, out) = rivet(&here.0, &[command, g]);
+            assert!(ok && out.contains(said), "{command}: {out}");
+            assert!(!out.contains("warning:"), "{command}: {out}");
+        }
+        let (ok, out) = rivet(&here.0, &["place", g]);
+        assert!(ok, "{out}");
+        let place = std::fs::read(here.0.join(g).join("build/place.rbxl")).unwrap();
+        let model = rivet::project::read_place(&place).unwrap();
+        let named = |n: &str| model.instances.iter().any(|i| i.name() == n);
+        assert!(named("Muzzle") && named("Bricks"));
+        let luau = std::fs::read_to_string(here.0.join(g).join("build/luau/main.luau")).unwrap();
+        assert!(luau.contains("rbxassetid://75946704103621"), "{luau}");
+        assert!(!here.0.join(g).join("packages/kit/art").exists());
+        assert!(!here.0.join(g).join("assets.lock").exists());
+    }
+    let (_, out) = rivet(&here.0, &["assets", "one"]);
+    assert!(
+        out.contains("../kit/art/carbine.glb   model  48 triangles")
+            && out.contains("Rivet, ours  on Roblox"),
+        "{out}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(here.0.join("kit/assets.lock")).unwrap(),
+        lock
+    );
+}
+
+/// What is wrong with a package's file says so from the package's folder.
+#[test]
+fn a_package_s_file_is_wrong() {
+    let here = beside_a_kit("wrong");
+    here.change("kit/lib.rivet", "chime.wav", "chimes.wav");
+    let (ok, out) = rivet(&here.0, &["check", "one"]);
+    assert!(!ok);
+    assert_eq!(
+        out.trim_end(),
+        r#"
+packages/kit/lib.rivet:5:11: error[asset]: there is no file `sounds/chimes.wav` in the folder of the package `kit`, ../kit
+  5 |     @file("sounds/chimes.wav", volume: 0.5)
+    |           ^^^^^^^^^^^^^^^^^^^
+   help: did you mean `sounds/chime.wav`?
+"#
+        .trim()
+    );
+    here.change("kit/lib.rivet", "chimes.wav", "chime.wav");
+    here.change("kit/credits.toml", "\"art/\"", "\"arts/\"");
+    let (ok, out) = rivet(&here.0, &["build", "one"]);
+    assert!(!ok);
+    assert_eq!(
+        out.trim_end(),
+        r#"
+packages/kit/lib.rivet:2:5: error[asset]: nobody says whose `../kit/art/carbine.glb` is, so nobody knows if the game may use it
+  2 |     @file("art/carbine.glb")
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^
+   help: write it in ../kit/credits.toml, the package's own, as:
+
+[[credit]]
+files = ["art/carbine.glb"]
+maker = "who made it"
+source = "the page it is from, or how you made it"
+license = "CC0, or CC BY 4.0, or ours"
+taken = "the day you took it, 2026-12-24"
+
+nothing is built while players would get this
+"#
+        .trim()
+    );
+}
+
+/// The game's own material wins, and two packages can't both have theirs.
+#[test]
+fn materials_of_one_name() {
+    let here = beside_a_kit("materials");
+    copy(&here.0.join("kit"), &here.0.join("town"));
+    here.change("town/lib.rivet", "Rifle", "Pistol");
+    material(&here.0.join("town"), "Bricks", 816);
+    here.change("one/rivet.toml", "kit = ", "town = \"../town\"\nkit = ");
+    let (ok, out) = rivet(&here.0, &["build", "one"]);
+    assert!(!ok);
+    assert_eq!(
+        out.trim_end(),
+        r#"
+../town and ../kit each have a material called `Bricks`: keep the one you mean in the game's own place/MaterialService/
+"#
+        .trim()
+    );
+    material(&here.0.join("one"), "Bricks", 1040);
+    let (ok, out) = rivet(&here.0, &["build", "one"]);
+    assert!(ok, "{out}");
+}
+
+/// A published package takes its files along, since nobody else has its
+/// folder.
+#[test]
+fn a_published_package_brings_its_files() {
+    let here = beside_a_kit("published");
+    std::fs::create_dir_all(here.0.join("registry")).unwrap();
+    let (ok, out) = rivet(&here.0, &["publish", "kit"]);
+    assert!(ok, "{out}");
+    game(&here.0, "far", "rivet:ours/kit@0.1.0");
+    std::fs::rename(here.0.join("kit"), here.0.join("elsewhere")).unwrap();
+    let (ok, out) = rivet(&here.0, &["build", "far"]);
+    assert!(ok && !out.contains("warning:"), "{out}");
+    let kit = here.0.join("far/packages/kit");
+    for f in [
+        "art/carbine.glb",
+        "art/carbine.glb.rbxm",
+        "sounds/chime.wav",
+        "assets.lock",
+        "credits.toml",
+        "place/MaterialService/Bricks.rbxmx",
+    ] {
+        assert!(kit.join(f).is_file(), "{f}");
+    }
+    assert!(!kit.join("art/wave.glb").exists());
+}

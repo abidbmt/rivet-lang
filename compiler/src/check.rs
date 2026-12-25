@@ -4822,7 +4822,10 @@ impl<'a> Checker<'a> {
                             Ok(path) => {
                                 path_at = at;
                                 id = Some(String::new());
-                                file = Some(path);
+                                file = Some(match crate::assets::found::here() {
+                                    Some(f) => f.key(&self.parts[self.cur].name, &path),
+                                    None => path,
+                                });
                             }
                             Err((message, help)) => {
                                 self.diags.push(Diagnostic::new(at, message).help(help))
@@ -5048,29 +5051,37 @@ impl<'a> Checker<'a> {
         at: Span,
     ) -> Option<std::sync::Arc<crate::assets::found::File>> {
         let Some(read) = found.file(path) else {
-            let d = Diagnostic::new(
-                at,
-                format!("there is no file `{path}` in the game's folder"),
-            );
-            let d = if let Some(now) = found.renamed(path) {
+            let key = path;
+            // As the code writes it: a package's file, from its own folder.
+            let kit = found.kit(path);
+            let own = |p: String| found.kit(&p).map_or(p.clone(), |(_, p)| p.to_string());
+            let (whose, holds) = match kit {
+                Some((k, _)) => (
+                    format!("the folder of the package `{}`, {}", k.folder, k.at),
+                    "lib.rivet",
+                ),
+                None => ("the game's folder".to_string(), "rivet.toml"),
+            };
+            let path = kit.map_or(path, |(_, p)| p);
+            let beside: Vec<String> = found.beside(key).into_iter().map(own).collect();
+            let d = Diagnostic::new(at, format!("there is no file `{path}` in {whose}"));
+            let d = if let Some(now) = found.renamed(key).map(own) {
                 d.help(format!("the same file is `{now}` now"))
                     .fix(Fix::Replace {
                         title: format!("Change to `{now}`"),
                         span: at,
                         text: format!("\"{now}\""),
                     })
-            } else if let Some(near) =
-                nearest_name(path, found.beside(path).iter().map(String::as_str))
-            {
+            } else if let Some(near) = nearest_name(path, beside.iter().map(String::as_str)) {
                 d.help(format!("did you mean `{near}`?")).fix(Fix::Replace {
                     title: format!("Change to `{near}`"),
                     span: at,
                     text: format!("\"{near}\""),
                 })
             } else {
-                d.help(
-                    "put it there, or write the path it has, from the folder that holds rivet.toml",
-                )
+                d.help(format!(
+                    "put it there, or write the path it has, from the folder that holds {holds}"
+                ))
             };
             self.diags.push(d);
             return None;
