@@ -24,6 +24,9 @@ use rivet.walk.{Ground, Walls}
 
 let CELL = 4 * METRE
 
+-- From a cell to the one beside it to the east.
+let ROW = 1000
+
 -- The widest anything that looks something up may be, so that one cell holds all it can touch.
 let REACH = 0.6 * METRE
 
@@ -255,7 +258,7 @@ pub struct Boxes[S]: Ground + Walls {
 
         for i in math.floor((box.at.X - x) / CELL)..math.floor((box.at.X + x) / CELL) {
             for j in math.floor((box.at.Z - z) / CELL)..math.floor((box.at.Z + z) / CELL) {
-                let cell = i * 1000 + j
+                let cell = i * ROW + j
 
                 if let list = cells[cell] {
                     list.push(box)
@@ -268,7 +271,7 @@ pub struct Boxes[S]: Ground + Walls {
 
     -- What may touch somebody who stands here.
     fn near(self, x: number, z: number) -> [Box[S]] {
-        self.bodies[math.floor(x / CELL) * 1000 + math.floor(z / CELL)] ?? self.none
+        self.bodies[math.floor(x / CELL) * ROW + math.floor(z / CELL)] ?? self.none
     }
 
     -- Whether anything stands in a round column from `low` to `high`.
@@ -325,48 +328,65 @@ pub struct Boxes[S]: Ground + Walls {
         let way = to - from
         let low = math.min(from.Y, to.Y)
         let high = math.max(from.Y, to.Y)
-        var x = math.floor(from.X / CELL)
-        var z = math.floor(from.Z / CELL)
+        let x = math.floor(from.X / CELL)
+        let z = math.floor(from.Z / CELL)
 
         -- From one edge of the cells to the next, in shares of the way.
         let each_x = CELL / math.max(math.abs(way.X), 1e-9)
         let each_z = CELL / math.max(math.abs(way.Z), 1e-9)
         var edge_x = (if way.X > 0 { x + 1 - from.X / CELL } else { from.X / CELL - x }) * each_x
         var edge_z = (if way.Z > 0 { z + 1 - from.Z / CELL } else { from.Z / CELL - z }) * each_z
-        var best: (Box[S], number, Vector3)? = nil
+        let next_x = math.sign(way.X) * ROW
+        let next_z = math.sign(way.Z)
+        var cell = x * ROW + z
+        var best: Box[S]? = nil
         var least = 1.0
+        var side = Vector3.zero
         var edge = 0.0
 
         while edge < least {
-            for box in cells[x * 1000 + z] ?? self.none {
-                if box.top < low or box.bottom > high {
-                    continue
-                }
+            -- Most cells are empty, and a line passes a hundred of them.
+            if let here = cells[cell] {
+                for box in here {
+                    if box.top < low or box.bottom > high {
+                        continue
+                    }
 
-                if let (share, side) = meets(box.inward(from - box.at), box.inward(way), box.size / 2) {
-                    if share < least {
-                        best = (box, share, side)
-                        least = share
+                    var start = from - box.at
+                    var goes = way
 
-                        if any {
-                            return best
+                    -- Most boxes are turned by nothing.
+                    if box.turn != 0 {
+                        start = box.inward(start)
+                        goes = box.inward(way)
+                    }
+
+                    if let (share, by) = meets(start, goes, box.size / 2) {
+                        if share < least {
+                            if any {
+                                return (box, share, by)
+                            }
+
+                            best = box
+                            least = share
+                            side = by
                         }
                     }
                 }
             }
 
-            edge = math.min(edge_x, edge_z)
-
             if edge_x < edge_z {
-                x += math.sign(way.X)
+                edge = edge_x
+                cell += next_x
                 edge_x += each_x
             } else {
-                z += math.sign(way.Z)
+                edge = edge_z
+                cell += next_z
                 edge_z += each_z
             }
         }
 
-        best
+        if let box = best { (box, least, side) } else { nil }
     }
 
     -- The first thing a bullet meets on a straight way, or `nil`.
