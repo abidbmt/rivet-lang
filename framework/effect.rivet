@@ -57,7 +57,7 @@ pub struct Burst {
 
     -- So many studs nearer to the eye than it is, so that the body it comes from doesn't hide it.
     front: number = 0
-    jets: [RivetJet] = []
+    look: RivetLook? = nil
 }
 
 -- Sparks of steel: how many, and how fast the fastest go.
@@ -151,6 +151,28 @@ struct RivetJet {
     big: number = 1
 }
 
+-- What a burst's emitters look like, `count` left out. A burst that is made anew each time looks as the last one did.
+struct RivetLook {
+    of: Burst
+    jets: [RivetJet] = []
+    used: number = 0
+
+    fn fits(self, other: Burst) -> bool {
+        let of = self.of
+
+        of.picture == other.picture and of.color == other.color and same(of.size, other.size) and of.long == other.long
+            and same(of.lasts, other.lasts) and same(of.speed, other.speed) and of.spread == other.spread
+            and of.falls == other.falls and of.slows == other.slows and of.bright == other.bright and of.clear == other.clear
+            and of.like == other.like and of.front == other.front
+    }
+}
+
+fn same(one: (number, number), other: (number, number)) -> bool {
+    let (a, b) = one
+    let (c, d) = other
+    a == c and b == d
+}
+
 struct RivetLamp {
     light: PointLight
     at: Attachment
@@ -188,8 +210,8 @@ client let hits: [int: number] = [:]
 client let marks: [[RivetMarked]] = [[], [], [], []]
 client var marks_in_all = 0
 
--- The bursts that have been shown, for their idle emitters to go: one that shows nothing still costs time in each frame.
-client let used: [Burst] = []
+-- What has been shown, for its idle emitters to go: one that shows nothing still costs time in each frame.
+client let looks: [RivetLook] = []
 client var alive = 0
 client var begun = 0
 client var turns = 0
@@ -331,10 +353,22 @@ client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
     )
 }
 
+client fn look_of(burst: Burst) -> RivetLook {
+    if let look = burst.look {
+        return look
+    }
+
+    let look = looks.find(|look| look.fits(burst)) ?? RivetLook(of: burst)
+    burst.look = look
+    look
+}
+
 -- An emitter none of whose particles still fly, so that its next ones can be taken back alone. The first in the list was
 -- used the longest ago.
 client fn jet_of(burst: Burst, now: number) -> RivetJet {
-    let jets = burst.jets
+    let look = look_of(burst)
+    let jets = look.jets
+    look.used = now
 
     if jets.len() > 0 and jets[1].free <= now {
         let jet = jets.remove(1)
@@ -342,8 +376,8 @@ client fn jet_of(burst: Burst, now: number) -> RivetJet {
         return jet
     }
 
-    if jets.len() == 0 and not used.contains(burst) {
-        used.push(burst)
+    if jets.len() == 0 {
+        looks.push(look)
     }
 
     let at = holder()
@@ -562,15 +596,20 @@ client fn tidy() {
         })
     }
 
-    for burst in used {
+    -- Two stay for the next time, and none of what nobody has seen for two minutes.
+    looks.retain(|look| {
+        let stay = if now - look.used < 120 { 2 } else { 0 }
+
         for _ in 1..10 {
-            if burst.jets.len() <= 2 or burst.jets[1].free > now - 3 {
+            if look.jets.len() <= stay or look.jets[1].free > now - 3 {
                 break
             }
 
-            burst.jets.remove(1).at.Destroy()
+            look.jets.remove(1).at.Destroy()
         }
-    }
+
+        look.jets.len() > 0
+    })
 }
 
 -- How hard the last thing shown on them still has it: 1 in its frame, and less by `fades` a second. For a jolt of the body, or

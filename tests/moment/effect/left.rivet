@@ -1,0 +1,50 @@
+use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
+
+-- An effect shown for an hour of play leaves nothing behind, also when a game makes it anew each time.
+
+client let KEPT = Effect(bursts: [sparks(6), smoke(2)])
+
+client remote fn anew(times: int) -> int {
+    for n in 1..times {
+        let glint = Effect(bursts: [sparks(4), fire(1.4, color: Color3.fromRGB(255, 200, 40))], flare: Flare(lasts: 0.1))
+        show(glint, Vector3(n, 5, 0))
+        show(KEPT, Vector3(n, 5, 0))
+        await task.wait(1)
+    }
+
+    places()
+}
+
+-- A burst of another color each time.
+client remote fn of_every_color(times: int) -> int {
+    for n in 1..times {
+        show(Effect(bursts: [fire(1, color: Color3.fromHSV(n / times, 1, 1))]), Vector3(n, 5, 0))
+        await task.wait(0.1)
+    }
+
+    places()
+}
+
+client fn places() -> int {
+    let stage = workspace.FindFirstChild("Effects") ?? return 0
+    stage.GetChildren().len()
+}
+
+client remote fn left() -> int {
+    places()
+}
+
+test("an effect made anew each time uses the emitters of the last one") {
+    let ana = await join("Ana")
+    let few = await anew(ana, 3)
+    expect(few >= 4)
+    expect(await anew(ana, 60) == few)
+}
+
+test("what nobody has seen for two minutes is let go") {
+    let ana = await join("Ana")
+    let many = await of_every_color(ana, 100)
+    expect(many >= 100)
+    await task.wait(130)
+    expect(await left(ana) <= 1)
+}
