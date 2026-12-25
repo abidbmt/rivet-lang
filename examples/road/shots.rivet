@@ -38,8 +38,8 @@ struct Glow {
 }
 
 let CALIBRE = 0.04       -- metres: as large as the shell itself, close by,
-let SPOT = 5             -- and never less in the picture than so many pixels, or nobody sees it half a kilometre off
-let STREAK = 7           -- metres
+let SPOT = 8             -- and never less in the picture than so many pixels, or nobody sees it half a kilometre off
+let STREAK = 14          -- metres
 
 client let STRUCK_EARTH = Effect(
     bursts: [smoke(1.8 * METRE, 1.6, Color3.fromRGB(94, 77, 55))],
@@ -116,10 +116,10 @@ client fn short_flash(wide: number) -> Burst {
     burst
 }
 
--- It drifts off the way it is shown.
+-- It leaves the way it is shown.
 client fn thin_smoke(wide: number) -> Burst {
-    let burst = off_it(smoke(wide, 1.4, Color3.fromRGB(176, 172, 164), count: 5), 25)
-    burst.speed = (0.2 * METRE, 0.6 * METRE)
+    let burst = off_it(smoke(wide, 0.7, Color3.fromRGB(176, 172, 164), count: 5), 25)
+    burst.speed = (1.2 * METRE, 2.4 * METRE)
     burst.slows = 0.5
     burst.clear = 0.7
     burst

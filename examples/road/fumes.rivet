@@ -200,13 +200,13 @@ client fn made(vehicle: Vehicle, number: int) -> Fumes {
         leaks.push(Leak(place: Vector3(place.X, 0, place.Z), drops: drops, wet: wet))
     }
 
-    -- Over the engine, and stopped by the plates: from inside the hull it would dye all of the car, and those who drive by.
+    -- Over the engine and weak, so that it hardly dyes the car. With shadows, the hull cut it into patches on the road.
     let glow = PointLight(
         Enabled: false,
         Color: Color3.fromRGB(255, 140, 60),
         Range: LIT * METRE,
-        Shadows: true,
-        Parent: Attachment(Position: (engine + Vector3(0, 0.9, 0)) * METRE, Parent: base),
+        Shadows: false,
+        Parent: Attachment(Position: (engine + Vector3(0, 1.3, 0)) * METRE, Parent: base),
     )
 
     Fumes(base: base, beds: beds, smoke: smoke, jet: jet, steam: steam, glow: glow, beat: number * 7.3, leaks: leaks)
@@ -265,7 +265,7 @@ client fn put(fumes: Fumes, found: Aboard, dt: number) {
     ])
 
     fumes.glow.Enabled = harm.fire > 0 or harm.powder > 0
-    fumes.glow.Brightness = (0.4 + 0.9 * math.max(harm.fire, harm.powder)) * (1 + 0.7 * math.noise(os.clock() * 7, fumes.beat))
+    fumes.glow.Brightness = (0.2 + 0.5 * math.max(harm.fire, harm.powder)) * (1 + 0.7 * math.noise(os.clock() * 7, fumes.beat))
 
     fumes.jet.Enabled = harm.powder > 0 and not found.car.lost
     fumes.jet.Rate = 10 + 120 * harm.powder

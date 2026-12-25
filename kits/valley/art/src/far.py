@@ -28,9 +28,8 @@ def cell(at):
 
 
 def stand(h, middle, right, wide, high, at, round, side_light):
-    """A card whose two sides are lit each from its own side. Did both look up, a low sun behind them would turn them white;
-    but a tree of two crossed cards bears little of it, or it is half light and half dark. It is darker than its picture, as
-    a crown is that shades itself."""
+    """A card whose two sides are lit each from its own side. Did both look up, a low sun behind them would turn them white.
+    It is darker than its picture, as a crown is that shades itself."""
     a, b, c, d = at
     for side in (1, -1):
         out = np.cross(right * side, [0, 1, 0])
@@ -38,18 +37,51 @@ def stand(h, middle, right, wide, high, at, round, side_light):
                lambda p: unit(out * side_light + np.array([0, 0.75, 0]) + right * np.dot(p, right) / wide * round * 0.6), both=False)
 
 
+def cross(h, high, wide, at):
+    """Two cards through one another leave four rooms between them, and one looks into one or two of these at a time. All that
+    stands round a room is lit from there, as that side of a crown is: a tree has no line down its middle, and against the
+    sun it is dark."""
+    a, b, c, d = at
+    half = (a + c) / 2
+    for right in (np.array([1.0, 0, 0]), np.array([0, 0, 1.0])):
+        for end in (1, -1):
+            for side in (1, -1):
+                out, along = np.cross(right * side, [0, 1, 0]), right * end
+                mine = (half, b, c, d) if end == 1 else (a, b, half, d)
+
+                def normal(p):
+                    share = abs(np.dot(p, right)) / (wide / 2)
+                    return unit(along * (0.35 + 0.25 * share) + out * (0.35 - 0.15 * share) + np.array([0, 0.75, 0]))
+
+                h.card(along * wide / 4 + np.array([0, high / 2 - 0.15, 0]), right * side * wide / 2, (0, high, 0),
+                       mine if side == 1 else (mine[2], b, mine[0], d), normal, both=False)
+
+
+def pylon(high=27.0):
+    """Only what one sees of a pylon from 150 metres on, and thick enough to be a line there: thinner, it is a row of dots."""
+    h = Heap('Plain')
+    steel = np.array([0.50, 0.52, 0.53])
+    for x, z in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
+        h.tube([(x * 2.6, -0.5, z * 2.6), (x * 0.55, 17, z * 0.55), (0, high, 0)], 0.17, 3, steel)
+    for y, long in ((17.0, 5.2), (20.2, 6.4), (23.4, 4.6)):
+        h.tube([(-long, y, 0), (0, y + 0.7, 0), (long, y, 0)], 0.2, 3, steel)
+    return h
+
+
 def shapes():
     out = {}
     for name in CELLS:
         wide, high = box(name)
         h = Heap('far')
-        ways = [(1, 0, 0)] if name.startswith('Hedge') else [(1, 0, 0), (0, 0, 1)]
-        for r in ways:
-            stand(h, (0, high / 2 - 0.15, 0), np.array(r, float), wide, high, cell(CELLS[name]), 0.9, 0.5 / len(ways) ** 1.4)
+        if name.startswith('Hedge'):
+            stand(h, (0, high / 2 - 0.15, 0), np.array([1.0, 0, 0]), wide, high, cell(CELLS[name]), 0.3, 0.6)
+        else:
+            cross(h, high, wide, cell(CELLS[name]))
         out[name + 'Far'] = h
     h = Heap('far')
-    stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD), 0, 0.5)
+    stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD), 0, 0.6)
     out['WoodFar'] = h
+    out['PylonFar'] = pylon()
     return out
 
 
