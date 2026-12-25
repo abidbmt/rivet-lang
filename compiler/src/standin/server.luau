@@ -3926,6 +3926,7 @@ local function new_game()
 	r.props.JobId = "rivet-stand-in"
 	r.props.PlaceVersion = 1
 	r.props.CreatorId = 0
+	r.props.CreatorType = Enum.CreatorType.User
 	return game
 end
 local game = new_game()

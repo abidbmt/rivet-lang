@@ -219,6 +219,30 @@ the flight's keys
           UIListLayout
           Frame  size {1, -156}, {0, 0}
             UIListLayout
+            TextLabel  text "Missile"  size {1, 0}, {0, 0}
+          TextButton  "Keys.launch"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Space"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Flares"  size {1, 0}, {0, 0}
+          TextButton  "Keys.flare"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "One"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
             TextLabel  text "Cockpit or outside"  size {1, 0}, {0, 0}
           TextButton  "Keys.view"  text ""  size {0, 150}, {0, 42}
             UICorner
@@ -317,30 +341,6 @@ the flight's keys
           UIListLayout
           Frame  size {1, -156}, {0, 0}
             UIListLayout
-            TextLabel  text "Fly after the grey one"  size {1, 0}, {0, 0}
-          TextButton  "Keys.chase"  text ""  size {0, 150}, {0, 42}
-            UICorner
-            UIPadding
-            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
-              TextLabel  text "Two"  size {0, 26}, {0, 26}
-                UICorner
-                UIPadding
-        Frame  size {1, 0}, {0, 0}
-          UIListLayout
-          Frame  size {1, -156}, {0, 0}
-            UIListLayout
-            TextLabel  text "Circle, or the mouse as stick"  size {1, 0}, {0, 0}
-          TextButton  "Keys.way"  text ""  size {0, 150}, {0, 42}
-            UICorner
-            UIPadding
-            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
-              TextLabel  text "N"  size {0, 26}, {0, 26}
-                UICorner
-                UIPadding
-        Frame  size {1, 0}, {0, 0}
-          UIListLayout
-          Frame  size {1, -156}, {0, 0}
-            UIListLayout
             TextLabel  text "Wheels up or down"  size {1, 0}, {0, 0}
           TextButton  "Keys.gear"  text ""  size {0, 150}, {0, 42}
             UICorner
@@ -371,6 +371,30 @@ the flight's keys
             UIPadding
             Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
               TextLabel  text "K"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Fly after the grey one"  size {1, 0}, {0, 0}
+          TextButton  "Mouse.chase"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Two"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Circle, or the mouse as stick"  size {1, 0}, {0, 0}
+          TextButton  "Mouse.way"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "N"  size {0, 26}, {0, 26}
                 UICorner
                 UIPadding
         Frame  size {1, 0}, {0, 0}

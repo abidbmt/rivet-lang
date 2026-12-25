@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use rivet.wardens.{wardens}
 use again.{draw_again}
 use arena.{arena, screen}
 use field.{build, field}
@@ -17,12 +18,13 @@ use view.{draw}
 let _ = build(field, |box| shown_as(box) == .Grey)
 lay_ground()
 arena.run()
+wardens()
 
 -- Before each step: the bots think, and once a second the sides are filled.
 arena.before = |tick| {
     if tick % RATE == 0 {
         fill()
-        bring_back(tick)
+        bring_back()
     }
 
     hold_farm(tick)

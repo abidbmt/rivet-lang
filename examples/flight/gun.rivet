@@ -225,6 +225,12 @@ pub fn goes_down(gun: Gun) {
     gun.lost += 1
 }
 
+-- A warhead that bursts so many metres from its middle, of at most `most`: near it, that is the end; farther off it hurts,
+-- and a second one ends it. Says whether it goes down. Ours: how near is near.
+pub fn blown(gun: Gun, inside: Inside, by: number, most: number, part: Part) -> bool {
+    hurts(gun, inside, if by < most / 2 { BEARS } else { BEARS * 1.2 * (most - by) / most + 2 }, part)
+}
+
 -- Two whose middles come nearer than this, in metres, break each other: 15 m long, and 9.4 from tip to tip.
 let TOUCH = 7.0
 

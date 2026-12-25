@@ -1,6 +1,7 @@
 use flight.{Body, Inside, axes}
-use gun.{Gun, wounds}
+use gun.{wounds}
 use jet.{enlarged}
+use plane.{Near}
 use units.{STUD, air_at, dial, feet, knots}
 
 -- What the glass in front shows, in green lines that lie on the world: where the nose points, where it
@@ -129,6 +130,9 @@ pub client fn build_dials() {
     let cross = ring("hit", 70, false, Color3.fromRGB(255, 255, 255))
     cross.Rotation = 45
     cross.Parent = screen
+    let eye = ring("eye", 26, false, GREEN)
+    eye.Rotation = 45
+    eye.Parent = screen
     words("gun", UDim2(0.5, 0, 1, -84), .Center, 24).Parent = screen
 
     words("speed", UDim2(0.5, -300, 0.5, -6), .Right, 40).Parent = screen
@@ -439,9 +443,23 @@ pub client fn show_news(news: string, warning: string) {
     }
 }
 
+-- A diamond lies where the missile's eye looks, once it holds something.
+pub client fn show_eye(camera: Camera, way: Vector3?) {
+    mark("eye", camera, way)
+}
+
+-- How many are left of missiles and flares, and how soon there are new ones.
+pub fn stores(near: Near) -> string {
+    let missiles = if near.missiles > 0 { "MISSILES {near.missiles}" } else { "MISSILES IN {math.ceil(near.missiles_come / 60)}" }
+    let flares = if near.flares > 0 { "FLARES {near.flares}" } else { "FLARES IN {math.ceil(near.flares_come / 60)}" }
+    "{missiles}   {flares}"
+}
+
 -- The sight: a ring where the nose has to point for the gun to hit. Red when it does: `beside` is by how many metres
 -- it misses. A cross lies on the other aircraft, which is `its` way, for a moment when a round met, `since` seconds ago.
-pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, inside: Inside, since: number) {
+pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: Vector3?, beside: number, near: Near, since: number) {
+    let gun = near.gun
+    let inside = near.inside
     mark("sight", camera, points)
     mark("hit", camera, if since < 0.15 { its } else { nil })
     let lies = beside < 6
@@ -462,6 +480,7 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
     }
 
     parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
+    parts.push(stores(near))
 
     if gun.downs > 0 {
         parts.push("DOWN {gun.downs}")

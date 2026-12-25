@@ -1,6 +1,7 @@
 use rivet.shapes.{Part}
 use numbers.{numbers}
-use rivet.act.{Since, Step, Thing}
+use rivet.act.{Since, Step, Thing, Until}
+use rivet.bullet.{Round}
 use rivet.person.{Person, Seen}
 use rivet.rifle.{Arms, Rifle, RifleHands}
 use rivet.walk.{Limits, WalkHands, Walker}
@@ -68,14 +69,21 @@ pub struct Kept {
     home: Vector3 = Vector3.zero
     facing: number = 0
 
-    -- The step until which a new life waits, for a player who watches their death again.
-    watches: int = 0
+    -- Until when a new life waits, for a player who watches their death again.
+    watches: Until = Until()
 
     -- The step in which the hands of its player first came: until then their screen is black.
     came: int = 0
 
     -- When its machine had last to know of each enemy, by their ids.
     knew: [int: int] = [:]
+
+    -- Their bullets in the air.
+    flying: [Round] = []
+
+    -- How many rounds they had fired by the last step, and whether they stood in it.
+    shots: int = 0
+    stood: bool = false
 }
 
 -- What a player, or a bot, wants.

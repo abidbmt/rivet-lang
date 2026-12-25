@@ -1,0 +1,62 @@
+use flight.{Body, axes}
+use heat.{Hot}
+use units.{GRAVITY, STUD, air_at, studs}
+
+-- Flares: hot as a jet with its burner, for four seconds. The air stops them fast, so a missile's eye that has one in view
+-- with the jet looks between the two, and then the jet is gone from it.
+
+-- How bright and how long: a patent's own test of such a flare, up to 11 kW a unit of angle, 3.5 seconds from its first light
+-- to its last (US 5,561,260, figure 2). It falls from 140 to 100 m/s in its first second there.
+let BRIGHT = 10000.0
+let BURNS = 3.8
+let HOLD = 0.0029
+
+-- How fast it is thrown out, down from the belly, in m/s. Ours.
+let THROWN = 30.0
+
+pub struct Flare {
+    at: Vector3                 -- studs
+    speed: Vector3              -- m/s
+    tick: int
+}
+
+pub fn thrown(body: Body, tick: int) -> Flare {
+    let (right, up, back) = axes(body)
+    let side = if tick % 2 == 0 { 1 } else { -1 }
+    let from = body.at + back * studs(3) - up * studs(1)
+    Flare(at: from, speed: body.speed + right * (side * THROWN / 2) - up * THROWN, tick: tick)
+}
+
+-- Where it is, in studs, so many seconds after it was thrown.
+pub fn flare_at(flare: Flare, seconds: number) -> Vector3 {
+    let hold = HOLD * air_at(flare.at.Y * STUD).density / 1.225
+    let gone = flare.speed.Unit * (math.log(1 + hold * flare.speed.Magnitude * seconds) / hold)
+
+    -- It soon falls at an even speed.
+    let falls = GRAVITY * 2.5 * (seconds - 2.5 * (1 - math.exp(-seconds / 2.5)))
+    flare.at + (gone - Vector3(0, falls, 0)) / STUD
+}
+
+pub fn burns(seconds: number) -> number {
+    if seconds < 0 or seconds > BURNS { 0 } else { math.min(seconds / 0.15, (BURNS - seconds) / 0.8, 1) }
+}
+
+pub fn heat_of_flare(flare: Flare, tick: number) -> Hot {
+    let seconds = (tick - flare.tick) / 60
+    Hot(at: flare_at(flare, seconds) * STUD, heat: BRIGHT * burns(seconds))
+}
+
+pub fn drop_old(flares: [Flare], tick: number) {
+    while flares.len() > 0 and tick - flares[1].tick > BURNS * 60 {
+        flares.remove(1)
+    }
+}
+
+test("a flare stays behind the jet that throws it, and is out after four seconds") {
+    let jet = Body(at: Vector3(0, studs(1000), 0), speed: Vector3(0, 0, -200))
+    let flare = thrown(jet, 0)
+    let after = |seconds: number| (flare_at(flare, seconds) - (jet.at + jet.speed * seconds / STUD)).Magnitude * STUD
+    print("behind the jet after 0.5, 1 and 2 s: {math.round(after(0.5))}, {math.round(after(1))}, {math.round(after(2))} m")
+    expect(after(0.5) > 20 and after(1) > 50 and after(1) < 130)
+    expect(burns(1) == 1 and burns(4) == 0)
+}

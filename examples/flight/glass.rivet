@@ -1,7 +1,8 @@
 use dials.{Seen}
-use flight.{Body, Inside, axes}
-use gun.{Gun, wounds}
+use flight.{Body, axes}
+use gun.{wounds}
 use pen.{Pen, pen}
+use plane.{Near}
 use units.{STUD, air_at, dial, feet, knots}
 
 -- The glass in front of the pilot. Its light seems to come from far away: a line of it lies on the world and not on the
@@ -74,7 +75,9 @@ client fn scale(pen: Pen, x: number, middle: number, value: number, step: number
 }
 
 -- `eye` is where the camera is, `seat` where the pilot's eye belongs. Both in the world, as it is drawn.
-pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside, gun: Gun, others: [Seen]) {
+pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, near: Near, others: [Seen]) {
+    let inside = near.inside
+    let gun = near.gun
     let glass = glass ?? return
     let pen = glass.pen
     let off = seat.PointToObjectSpace(eye)
@@ -200,6 +203,8 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
     pen.say("{math.round(inside.alpha)}°", Vector2(24, 760), SMALL, .Left)
 
     pen.say(if gun.left > 0 { "GUN {gun.left}" } else { "NEW IN {math.ceil(gun.loads / 60)}" }, Vector2(pen.size.X - 24, 700), SMALL, .Right)
+    pen.say(if near.missiles > 0 { "MSL {near.missiles}" } else { "MSL IN {math.ceil(near.missiles_come / 60)}" }, Vector2(pen.size.X - 24, 820), SMALL, .Right)
+    pen.say(if near.flares > 0 { "FLR {near.flares}" } else { "FLR IN {math.ceil(near.flares_come / 60)}" }, Vector2(pen.size.X - 24, 880), SMALL, .Right)
 
     if gun.downs > 0 {
         pen.say("DOWN {gun.downs}", Vector2(pen.size.X - 24, 760), SMALL, .Right)

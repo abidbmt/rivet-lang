@@ -1,5 +1,5 @@
 use glint.{Sea, sea}
-use keys.{Keys, Wheels}
+use keys.{Keys, Mouse, Wheels}
 use rivet.settings.{choice, put_setting, settings, settings_shown, slide, switch, with_mouse}
 use rivet.sound.{hold_sounds, set_loud, wanted_of}
 use sounds.{GUN, WHOOP}
@@ -37,12 +37,14 @@ client fn have_settings() {
                 choice("Shadows", ["None", "All"], at: 2, sets: |at| { Lighting.GlobalShadows = at == 2 }),
             ]),
         ],
-        keys: [("In the air", [Keys, Wheels])],
+        keys: [("In the air", [Keys, Mouse, Wheels])],
         named: [
             Keys.stick: ["Push", "Roll left", "Pull", "Roll right"],
             Keys.other: ["More power", "Rudder left", "Less power", "Rudder right"],
             Keys.brake: ["Air brake"],
             Keys.fire: ["Gun"],
+            Keys.launch: ["Missile"],
+            Keys.flare: ["Flares"],
             Keys.view: ["Cockpit or outside"],
             Keys.around: ["Look around"],
             Keys.look: ["Look at the target"],
@@ -51,8 +53,8 @@ client fn have_settings() {
             Keys.zoom: ["Nearer"],
             Keys.again: ["Behind the grey one"],
             Keys.meet: ["To the other player"],
-            Keys.chase: ["Fly after the grey one"],
-            Keys.way: ["Circle, or the mouse as stick"],
+            Mouse.chase: ["Fly after the grey one"],
+            Mouse.way: ["Circle, or the mouse as stick"],
             Keys.gear: ["Wheels up or down"],
             Keys.home: ["Before the runway"],
             Keys.help: ["All keys on the screen"],

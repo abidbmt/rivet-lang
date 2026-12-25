@@ -79,3 +79,18 @@ test("nobody runs past the eyes of a player who begins a life, on the way to the
         }
     }
 }
+
+test("twenty who come at once play ten against ten, each in a place of their own, and no bot is left") {
+    for i in 1..20 {
+        let _ = await join("Player{i}")
+    }
+
+    await task.wait(3)
+    expect(arena.at.all.len() == 20 and of_side(.South).len() == 10 and bots.len() == 0)
+
+    for (i, man) in arena.at.all.enumerate() {
+        for (k, other) in arena.at.all.enumerate() {
+            expect(i == k or (man.near.body.at - other.near.body.at).Magnitude > METRE)
+        }
+    }
+}
