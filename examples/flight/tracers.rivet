@@ -5,11 +5,17 @@ use world.{drawn_at, place_of}
 
 -- What one sees of a gun: the rounds as they fly, the flash, and the smoke of an aircraft that was hit.
 
+asset struct Clouds {
+    @id("rbxasset://textures/particles/smoke_main.dds")
+    smoke: Image
+}
+
 struct Trailing {
     seat: Part
     smoke: ParticleEmitter
     fire: ParticleEmitter
     flash: Part
+    light: PointLight
 
     -- Its rounds, and the last step that sent one.
     shots: [Shot] = []
@@ -36,6 +42,7 @@ client fn glows(size: Vector3, color: Color3) -> Part {
 
 client fn puffs(parent: Part, color: Color3, small: number, large: number, seconds: number) -> ParticleEmitter {
     ParticleEmitter(
+        Texture: Clouds.smoke,
         Color: ColorSequence(color),
         Size: NumberSequence(small, large),
         Transparency: NumberSequence(0.2, 1),
@@ -64,6 +71,7 @@ client fn trail_of(id: int) -> Trailing {
         smoke: puffs(seat, Color3.fromRGB(40, 40, 44), 5, 26, 3),
         fire: puffs(seat, Color3.fromRGB(255, 150, 50), 9, 3, 0.4),
         flash: flash,
+        light: PointLight(Color: Color3.fromRGB(255, 200, 120), Brightness: 2.5, Range: 16, Enabled: false, Parent: flash),
     )
 
     new.fire.LightEmission = 1
@@ -85,7 +93,13 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
     its.smoke.Rate = 25 + gun.hurt * 60
     its.fire.Enabled = gun.falls > 0
     its.flash.CFrame = at * CFrame(-studs(0.905), studs(0.35), -studs(5.1))
-    its.flash.Transparency = if gun.fires and math.floor(now) % 2 == 0 { 0.2 } else { 1 }
+
+    -- From the seat, an arm's length off, it would be a white bar over a third of the picture: there only its light flickers.
+    let burns = gun.fires and math.floor(now) % 2 == 0
+    let eye_at = workspace.CurrentCamera?.CFrame.Position ?? at.Position
+    let near = (its.flash.Position - eye_at).Magnitude < studs(8)
+    its.flash.Transparency = if burns and not near { 0.2 } else { 1 }
+    its.light.Enabled = burns
 
     if moved {
         its.smoke.Clear()
