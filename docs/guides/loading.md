@@ -64,25 +64,27 @@ gui:Destroy()
 
 Using anything of `rivet.loading` is enough for the dark: it waits for your `asset struct`s without being asked.
 
+While it is dark the keys of your input structs wait too, so nobody walks or fires at what they can't see.
+
 ## Why shapes stand before the camera
 
 Roblox loads a picture when something wearing it is drawn, and its `PreloadAsync` [does nothing for a `SurfaceAppearance` or a `MaterialVariant`](https://create.roblox.com/docs/reference/engine/classes/ContentProvider). So behind the dark, one small copy of each shape stands before the camera until its pictures are there. You don't see it, and you write nothing for it.
 
-What no `asset struct` holds, and what a player first sees in a fight, you name once:
+A thing that wears a picture of its own, by its address and not through an `asset struct`'s shape, you name once:
 
 ```rivet
 -- shots.rivet
 use rivet.loading.{show_ahead}
 
-pub client let flash = Part(Name: "Flash", Size: Vector3.one, Material: .Neon, Anchored: true)
-pub client let smoke = ParticleEmitter(Name: "Smoke", Rate: 0, Lifetime: NumberRange(1, 2))
+pub client let flash = Decal(Name: "Flash", Texture: "rbxasset://textures/particles/fire_main.dds")
+pub client let smoke = ParticleEmitter(Name: "Smoke", Texture: "rbxasset://textures/particles/smoke_main.dds", Rate: 0, Lifetime: NumberRange(1, 2))
 
 client {
     show_ahead([flash, smoke])
 }
 ```
 
-A copy of each is drawn in the dark, so the first shot costs no more than the tenth.
+A copy of each is drawn in the dark, so the first shot looks like the tenth. Sparks, beams, lamps and glass without a picture need nothing: on a PC their first time took no longer than their second.
 
 ## While it is dark
 
@@ -106,6 +108,12 @@ client {
 ```
 
 The clock of `rivet.seen`, by which notes and hints count, starts with the first picture as well.
+
+## When it opens
+
+It opens when all of this is so: every `load` is done, Roblox has drawn the shapes for a second, and for half a second no frame was long and no picture came. On a device whose frames are always long it waits 3 seconds for that calm and no more.
+
+In a test a player's side opens after about two seconds, so wait `await task.wait(3)` before you press a key.
 
 ## When something doesn't come
 

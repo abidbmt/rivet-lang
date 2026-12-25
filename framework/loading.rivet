@@ -13,16 +13,18 @@
 --     }
 --
 -- Change first: `loading_says("The islands are being painted")` is what stands on the dark, "Loading" unless you say.
--- `show_ahead([flash, smoke])` is for what is first seen in a fight and no asset struct holds.
+-- `show_ahead([flash, smoke])` is for what wears a picture of its own and is first seen in a fight.
 --
 -- It never keeps a player out: after `LONGEST` seconds it opens, whatever is missing, and Studio's output says what.
 
 use rivet.seen.{not_seen}
 
 let LONGEST = 20            -- seconds until it opens without what still hasn't come
-let SHOWN = 1.0             -- seconds each shape stands before the eye, at least: Roblox doesn't say when it wears its pictures
-let CALM = 12               -- frames in a row that are no longer than `SMOOTH`, before it opens
-let SMOOTH = 0.03           -- seconds
+let SHOWN = 1.0             -- seconds each shape is drawn before the eye, at least: Roblox doesn't say when it wears its pictures
+let CALM = 0.5              -- seconds without a long frame or a new picture, before it opens
+let SMOOTH = 0.05           -- seconds, the longest frame that is calm
+let GROWS = 0.5             -- MB more for pictures than before: new ones came
+let RESTLESS = 3.0          -- seconds it waits for that calm at most: a slow device has long frames all the time
 let FADES = 0.3             -- seconds the dark takes to go
 
 let DARK_SHARE = 0.012      -- seconds of each frame that `breathe` gives to building while it is dark
@@ -62,8 +64,10 @@ client var frame = 0
 client var building = -1
 client var since = 0.0
 
--- So many frames in a row were short.
-client var smooth = 0
+-- When a frame was last long or a picture came, how much the pictures took then, and since when Roblox draws at all.
+client var restless_at = 0.0
+client var pictures = 0.0
+client var drawn_at: number? = nil
 client let began = os.clock()
 
 -- What stands on the dark.
@@ -138,8 +142,8 @@ client fn sample(part: BasePart) {
     stand(copy)
 }
 
--- For things that a player first sees later and no asset struct holds, a flash, sparks or a fall: a copy of each is drawn
--- while it is dark, so that its first time costs nothing.
+-- For things that wear a picture no asset struct shows, a cloud or a flash: a copy of each is drawn while it is dark, so
+-- that they wear it the first time one sees them.
 pub client fn show_ahead(things: [Instance]) {
     if not loading {
         return
@@ -281,6 +285,22 @@ client fn hold_keys() {
     }
 }
 
+-- Roblox has drawn nothing yet for the first seconds, and its first picture takes the longest of all.
+client fn look_at_frame(took: number) {
+    let now = os.clock()
+
+    if drawn_at == nil and Stats.SceneTriangleCount > 0 {
+        drawn_at = now
+    }
+
+    let grown = Stats.GetMemoryUsageMbForTag(.GraphicsTexture)
+
+    if took > SMOOTH or grown > pictures + GROWS {
+        restless_at = now
+        pictures = grown
+    }
+}
+
 client fn open() {
     var fetched = false
 
@@ -299,18 +319,20 @@ client fn open() {
 
     await show_samples()
     let shown = os.clock()
+    var ready_at: number? = nil
 
     -- Dark until all is done, and then until whatever went to the graphics card is there.
     while os.clock() - began < LONGEST {
-        let stood = math.min((os.clock() - shown) / SHOWN, 1)
+        let now = os.clock()
+        let stood = math.clamp((now - math.max(shown, drawn_at ?? now)) / SHOWN, 0, 1)
         share = math.max(share, (given - running + (if fetched { 1 } else { 0 }) + stood) / (given + 2))
 
         if running == 0 and fetched and stood == 1 {
-            if smooth >= CALM {
+            ready_at = ready_at ?? now
+
+            if now - restless_at > CALM or now - ready_at! > RESTLESS {
                 break
             }
-        } else {
-            smooth = 0
         }
 
         await task.wait()
@@ -341,9 +363,9 @@ client {
 
     on RunService.PreRender until dark |took| {
         frame += 1
-        smooth = if took > SMOOTH { 0 } else { smooth + 1 }
 
         if loading {
+            look_at_frame(took)
             hold_samples()
         } else {
             fades += took / FADES

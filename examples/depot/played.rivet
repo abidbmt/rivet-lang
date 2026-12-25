@@ -60,7 +60,7 @@ test("a war goes on by itself for a minute, watched by one who came late") {
 
 test("a player picks everybody and sends them, with the keys") {
     let ana = await join("Ana")
-    await task.wait(1)
+    await task.wait(3)
     press(ana, .G)
     await task.wait(0.2)
     press(ana, .MouseRightButton)

@@ -1563,11 +1563,11 @@ test("behind the black of a game that still loads nobody walks or fires, and nob
     numbers.fighting.a_side = 0
     let ana = await join("Ana")
     let hers = arena.of(ana)[1]
-    await task.wait(1)
+    await task.wait(0.3)
     let from = hers.near.body.at
     hold(ana, .W)
     hold(ana, .MouseLeftButton)
-    await task.wait(3)
+    await task.wait(0.5)
     expect((hers.near.body.at - from).Magnitude < 0.1 and hers.own().rifle.shots == 0)
     expect(reads(hers) and hers.kept().came == 0)
 

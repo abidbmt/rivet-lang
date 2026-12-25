@@ -1378,6 +1378,15 @@ local PhysicalProperties = record_type(
 	"PhysicalProperties",
 	{ "Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight" }
 )
+-- What a part shows: a mesh or a picture made in the game, one by its address, or none (asked of Roblox 0.751, 2026-12-25).
+local Content, CM = record_type("Content", { "Object", "Uri" })
+CM.__index = function(_, k)
+	if k ~= "Object" and k ~= "Uri" then
+		gap(`has no \`Content.{k}\``)
+	end
+	return nil
+end
+rawset(Content, "fromObject", Content.new)
 local User = record_type("User", { "Id" })
 User.fromId = User.new
 local Rect = record_type("Rect", { "Min", "Max" }, function(a, b, c, d)
@@ -1612,6 +1621,8 @@ local defaults = {
 	["Part.Shape"] = function()
 		return Enum.PartType.Block
 	end,
+	-- Nothing is drawn here, and what waits for the first picture goes on.
+	["Stats.SceneTriangleCount"] = 1,
 	["BasePart.MaterialVariant"] = "",
 	["MeshPart.MeshId"] = "",
 	["MeshPart.TextureID"] = "",
@@ -1732,6 +1743,9 @@ for _, class in { "ImageLabel", "ImageButton" } do
 	defaults[class .. ".ImageColor3"] = function()
 		return Color3.new(1, 1, 1)
 	end
+end
+for _, name in { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" } do
+	defaults[`SurfaceAppearance.{name}Content`] = Content.new
 end
 defaults["ScreenGui.Enabled"] = true
 defaults["ScreenGui.ResetOnSpawn"] = true
@@ -2203,6 +2217,15 @@ function get(i, r, key: string)
 		return r.attrs.TimeLength
 	end
 	local v = r.props[key]
+	if v == nil and c.name == "MeshPart" and (key == "MeshId" or key == "TextureID") then
+		-- A model keeps them under their newer names.
+		v = r.props[if key == "MeshId" then "MeshContent" else "TextureContent"]
+		if type(v) ~= "string" then
+			v = nil
+		end
+	elseif type(v) == "string" and string.sub(key, -7) == "Content" then
+		return Content.new(nil, v)
+	end
 	if v == NIL then
 		return nil
 	elseif v ~= nil then
@@ -3333,6 +3356,9 @@ end
 function methods.IsLoaded()
 	return true
 end
+function methods.GetMemoryUsageMbForTag()
+	return 0
+end
 
 -- RunService
 function methods.IsServer(i)
@@ -4432,7 +4458,7 @@ S.inside = {
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
-	run_due = run_due, run_deferred = run_deferred, resume_on = resume_on, record_type = record_type,
+	run_due = run_due, run_deferred = run_deferred, resume_on = resume_on, record_type = record_type, Content = Content,
 	print = roblox_print,
 	frame = function()
 		return frame

@@ -676,8 +676,7 @@ return function(S, options)
 	-- Its limits, words and numbers were asked of a real server (0.751, 2026-12-25). A corner that no face uses counts for
 	-- how wide it is, and one that is no number doesn't.
 	local WIDEST, CORNERS, TRIANGLES = 2048, 60000, 20000
-	local Content = I.record_type("Content", { "Object" })
-	rawset(Content, "fromObject", Content.new)
+	local Content = I.Content
 
 	local function shape_in(content)
 		return rawget(content, "shape") or rec[content.Object].shape
