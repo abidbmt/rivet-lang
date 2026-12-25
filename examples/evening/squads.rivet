@@ -299,8 +299,14 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
             continue
         }
 
-        -- One behind the other, now left and now right of his steps.
+        -- One behind the other, now left and now right of his steps. Nobody walks back to get his distance: he waits.
         let behind = trail[math.max(steps, 1)]
+
+        if (man.at - leader.at).Magnitude < (behind - leader.at).Magnitude - 2 * METRE {
+            man.task = .Rest
+            continue
+        }
+
         let before = trail[math.max(steps - 1, 1)]
         let way = behind - before
         let side = if way.Magnitude > 0.1 { way.Unit.Cross(Vector3.yAxis) * (if i % 2 == 0 { 1.6 } else { -1.6 }) * METRE } else { Vector3.zero }
