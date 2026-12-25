@@ -588,7 +588,8 @@ fn follow_into(
     // A `for x in list` whose rows read nothing that changes, besides `x`
     // and what follows by itself, keeps each row while its item stays.
     let mut keyed: HashSet<TExprId> = HashSet::new();
-    for (e, _) in &remakes {
+    let mut anew: HashSet<TExprId> = HashSet::new();
+    for (e, keys) in &remakes {
         let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
             continue;
         };
@@ -639,11 +640,16 @@ fn follow_into(
         };
         if !own.get(e).into_iter().flatten().any(again) && holding.get(e) != Some(&Hold::Inside) {
             keyed.insert(*e);
+            // A row's own lines read what is in its entity, which changes.
+            let told = |k: &ShowKey| parts::told(&holds, keys, k);
+            if parts::rows_of_entities(p, *e) && own.get(e).into_iter().flatten().any(told) {
+                anew.insert(*e);
+            }
         }
     }
     // Rows that would all be made again every frame.
     let kept = |p: &Program, e: TExprId| {
-        !parts::is_rows(p, e) || keyed.contains(&e) && !parts::loops(p, e)
+        !parts::is_rows(p, e) || keyed.contains(&e) && !anew.contains(&e) && !parts::loops(p, e)
     };
     frames.check(p, &mut remakes, &mut found.given, &kept);
     remakes.retain(|(_, keys)| !keys.is_empty());
@@ -770,6 +776,7 @@ fn follow_into(
             shows: s,
             keyed: k,
             itself: i,
+            anew: a,
             fields: f,
             ..
         } = &mut p.exprs[e as usize].kind
@@ -777,6 +784,7 @@ fn follow_into(
             *s = shows;
             *k = keyed.contains(&e);
             *i = holding.get(&e) == Some(&Hold::Itself);
+            *a = anew.contains(&e);
             *f = fields;
         }
     }
