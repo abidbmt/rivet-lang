@@ -32,6 +32,8 @@ fn ahead_of(car: Car, slid: number, steps: int, track: Track) -> Car {
         at: car.at + (car.speed + speed) * (t / 2),
         speed: speed,
         s: car.s + car.speed.Dot(along) * t,
+        look: car.look,
+        up: car.up,
         slide: math.clamp(car.slide + (car.slide - slid) * steps / 2, -1, 1),
         load: car.load,
         heat: car.heat,
