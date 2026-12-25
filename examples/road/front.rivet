@@ -32,6 +32,7 @@ let PLACES = [
 let FARM = Place(name: "the farm", at: 650, held_by: [.Heron, .Heron, .Truck])
 
 let NEAR = 330           -- metres: with none of ours this near to the next place, one of them comes to meet us
+let THERE = 160          -- a place is ours with nobody left and one of our cars this near to it
 let MEETS = 170          -- and this far before the first of our cars
 let COMES = [20, 240]    -- how far behind it they come from, the nearest that nobody of ours sees
 let APART = 14           -- between two of them
@@ -44,6 +45,9 @@ pub struct Orders {
     name: string = ""
     at: number = 0
     left: int = 0
+
+    -- Nobody is left there, and none of ours is there yet.
+    open: bool = false
     word: string = ""
 }
 
@@ -124,15 +128,12 @@ fn meeting(at: number) -> number? {
     }
 }
 
--- With the place far away the first of them meets us, and the others are no farther than `NEAR` either: whoever drives
--- there has somebody to fight on the way.
 fn occupy(place: Place) -> [int] {
     let meets_at = meeting(place.at)
-    let nearest = math.min(place.at * way, (foremost() ?? math.huge) + NEAR) * way
     let numbers: [int] = []
 
     for (i, model) in holders(place).enumerate() {
-        let to = if i == 1 and meets_at != nil { meets_at } else { nearest + way * (i - 1) * APART }
+        let to = if i == 1 and meets_at != nil { meets_at } else { place.at + way * (i - 1) * APART }
         numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to))
     }
 
@@ -176,7 +177,7 @@ fn left() -> int {
 
 fn say(word: string) {
     let next = if ahead.len() > 0 { ahead[1] } else { goal() }
-    orders = Orders(name: next.name, at: next.at, left: left(), word: word)
+    orders = Orders(name: next.name, at: next.at, left: left(), open: ahead.len() > 0 and left() == 0, word: word)
 }
 
 -- Our cars go for the next place.
@@ -256,7 +257,7 @@ pub fn run_front(tick: int) {
 
         if held == nil and ours.len() > 0 {
             held = occupy(place)
-        } else if left() == 0 {
+        } else if left() == 0 and place.at * way - (foremost() ?? -math.huge) < THERE {
             taken()
         } else if left() != orders.left {
             say(orders.word)

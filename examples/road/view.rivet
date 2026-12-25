@@ -231,7 +231,7 @@ pub client fn look(dt: number) {
 
     if aims and behind {
         points_at()
-        wish = hits_at()
+        wish = if lost { nil } else { hits_at() }
     } else if aims {
         points = (gaze.yaw, gaze.pitch)
         wish = wished(between(man.body.yaw, screen.hands.turn), screen.hands.lift - man.body.pitch)
