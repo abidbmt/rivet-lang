@@ -1,0 +1,4 @@
+ok    what steers is still held once a window closes
+ok    what was let go behind the window is no longer held
+ok    what goes down behind the window steers once it closes
+3 tests: 3 passed, 0 failed

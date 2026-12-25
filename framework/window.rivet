@@ -23,6 +23,8 @@
 --
 -- Change first: None. `room()` is how much of the screen there is, and `finger()` the least height of a button.
 
+use rivet.steer.{turn_on}
+
 -- The screen in pixels, all of it.
 client var seen = workspace.CurrentCamera?.ViewportSize ?? Vector2(1280, 720)
 
@@ -87,7 +89,10 @@ client fn let_go(keys: InputContext) {
     if off.windows == 0 {
         offs.remove(keys)
         off.ends.end()
-        keys.Enabled = keys.Enabled or off.after
+
+        if off.after and not keys.Enabled {
+            turn_on(keys)
+        }
     }
 }
 

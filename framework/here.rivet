@@ -25,6 +25,7 @@
 use rivet.act.{Host, RATE, Rules, Screen}
 use rivet.sending.{Sending}
 use rivet.sound.{HeardSound, heard}
+use rivet.steer.{turn_on}
 use rivet.witness.{ScenePiece, Witness, witness_of}
 
 let MARK = "RIVET-HERE"
@@ -775,7 +776,9 @@ client fn ask_word(id: string, keys: InputContext?) {
         asks = false
 
         if let keys = keys {
-            keys.Enabled = were_on
+            if were_on {
+                turn_on(keys)
+            }
         }
     }
 

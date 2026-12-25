@@ -275,7 +275,7 @@ Each press and release goes among them, an `Aim`'s with its point and part. A `n
 
 ## What the player sees
 
-Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. `Controls.Enabled = false` turns them all off.
+Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. `Controls.Enabled = false` turns them all off. To turn them on again write `turn_on(Controls)` of `rivet.steer`: a W that was held all the while [counts then](traps.md#a-key-that-was-held-does-nothing).
 
 To show a player which key to press, `use rivet.keycap.{keycap}` and write `keycap(Controls.swing)`: a cap with the key's name, a mouse with the button lit, both keys side by side, or the gamepad's picture, for the device in hand. By touch it is empty, since the button is on the screen. `keycap(Controls.swing, high: 24)` draws it smaller, beside small words.
 
