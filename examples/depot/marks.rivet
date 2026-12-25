@@ -77,7 +77,7 @@ client var is_far = false
 -- The name, what it is good for, and how far somebody is with taking it: on a dark plate, since the ground is as pale as
 -- the words, with its owner's color round it.
 client fn plate(name: string, use_of_it: string, color: Color3, taking: Taking?) -> Frame {
-    Frame(AutomaticSize: .XY, AnchorPoint: Vector2(0.5, 1), Position: UDim2.fromScale(0.5, 0.5), BackgroundColor3: PAPER, BackgroundTransparency: 0.2, BorderSizePixel: 0) {
+    Frame(AutomaticSize: .XY, AnchorPoint: Vector2(0.5, 1), Position: UDim2.fromScale(0.5, 0.25), BackgroundColor3: PAPER, BackgroundTransparency: 0.2, BorderSizePixel: 0) {
         UIStroke(Thickness: 2, Color: color)
         UIPadding(PaddingLeft: UDim(0, 9), PaddingRight: UDim(0, 9), PaddingTop: UDim(0, 2), PaddingBottom: UDim(0, 4))
         UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
