@@ -77,6 +77,7 @@ Each line names what asks it. The first four are asked in every frame of every t
 | A new life, and a round that begins again, keep nothing of a wound | [hurt.rivet](hurt.rivet) |
 | Nobody vanishes before a player's eyes because another player joins | [sides.rivet](sides.rivet) |
 | A change of magazine that a climb breaks off goes on after it | [played.rivet](played.rivet) |
+| Behind the black of a game that still loads nobody walks or fires, and nobody fires at them | [bots.rivet](bots.rivet) |
 
 ## A new thing in the field
 

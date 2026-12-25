@@ -106,6 +106,7 @@ To change a shape or a picture: `kits/valley/art/src/` holds the scripts, each s
 | The car speeds up, climbs, stops and turns as its figures say, and the gun flies as its table says | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) |
 | What is seen is what is hit, and the drawn ground is where the wheels roll | [skin.rivet](skin.rivet), [seen.rivet](seen.rivet) |
 | What hides a car, and what stops a shell | [cover.rivet](cover.rivet) |
+| What stops a car and a shell is where it is drawn, and what is drawn solid stops one | [tools/drawn.py](../../tools/drawn.py) on every triangle |
 | The same way at every frame rate and any ping, and a shell hits what the gunner saw | [rough.rivet](rough.rivet), [shot.rivet](shot.rivet) |
 | A man in the bed of a truck stands still, and one beside a car works at its part | [walked.rivet](walked.rivet), [beside.rivet](beside.rivet) |
 | Whoever is down goes on as another | [mended.rivet](mended.rivet) |

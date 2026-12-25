@@ -1377,8 +1377,9 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let put = arena.at.tick
     await shot_soon(ana)
     await task.wait(1)
-    let death = deaths[deaths.len()]
-    expect(death.victim == hers.id)
+
+    -- Others of the fight die in the same second.
+    let death = deaths.find(|death| death.victim == hers.id)!
     expect((await what_shows(ana)).hint == "K: see it again\nBack in 3")
     press(ana, .K)
     await task.wait(2.5)
