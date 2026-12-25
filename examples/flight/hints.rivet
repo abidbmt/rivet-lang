@@ -1,0 +1,136 @@
+-- What a newcomer is told, one line at a time, when it is of use, until they have done it once.
+
+pub enum Hint {
+    Steer
+    Look
+    Below
+    Slower
+    Faster
+    Brake
+    Again
+    Empty
+    Grip
+    Outside
+    Nearer
+}
+
+-- How things stand: metres to the other, by how many m/s one is faster, how far it is from the nose in degrees, for
+-- how long it wasn't on the screen, whether it is under the seat, and how long one has flown.
+pub struct Stands {
+    steers: bool = false
+    mouse: bool = true
+    range: number = 0
+    faster: number = 0
+    off: number = 0
+    unseen: number = 0
+    below: bool = false
+    throttle: number = 0.77
+    rounds: int = 511
+    flown: number = 0
+}
+
+-- One is told for so many seconds in all, and the next comes after a pause.
+let LONG = 9.0
+let PAUSE = 2.5
+
+pub struct Hints {
+    now: Hint? = nil
+    told: [Hint: number] = [:]
+    done: Set[Hint] = Set([])
+    waits: number = 0
+}
+
+fn helps(hint: Hint, at: Stands) -> bool {
+    match hint {
+        Steer => not at.steers
+        Empty => at.rounds == 0
+        Again => at.range > 2600
+        Below => at.below and at.range < 2600
+        Look => at.unseen > 1.5 and at.range < 2600
+        Slower => at.faster > 45 and at.off > 25 and at.throttle > 0.7
+        Brake => at.faster > 25 and at.range < 260 and at.off < 60
+        Faster => at.faster < 5 and at.range > 900 and at.throttle < 0.9
+        Grip => at.mouse and at.flown > 75
+        Nearer => at.flown > 100
+        Outside => at.flown > 125
+    }
+}
+
+-- What to say now, if anything.
+pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
+    hints.waits -= dt
+
+    if let now = hints.now {
+        let told = (hints.told[now] ?? 0) + dt
+        hints.told[now] = told
+
+        if helps(now, at) and not hints.done.has(now) and (told < LONG or now == .Steer or now == .Empty) {
+            return now
+        }
+
+        hints.now = nil
+        hints.waits = PAUSE
+    }
+
+    if hints.waits > 0 {
+        return nil
+    }
+
+    for hint in [Hint.Steer, .Empty, .Again, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Outside] {
+        if helps(hint, at) and not hints.done.has(hint) and (hints.told[hint] ?? 0) < LONG {
+            hints.now = hint
+            return hint
+        }
+    }
+
+    nil
+}
+
+pub fn words(hint: Hint, mouse: bool) -> string {
+    match hint {
+        Steer => if mouse { "Move the mouse: the aircraft flies to the white circle" } else { "Left stick: pull back to climb, sideways to roll" }
+        Look => "{if mouse { "C" } else { "X" }}: look at the grey one"
+        Below => "It is below you: roll over, then pull"
+        Slower => "Too fast to turn with it. {if mouse { "Z" } else { "LB" }}: less power"
+        Faster => "It gets away. {if mouse { "Left Shift" } else { "RB" }}: more power"
+        Brake => "{if mouse { "Space" } else { "B" }}: brake, or you fly past it"
+        Again => "Lost it? {if mouse { "R" } else { "Start" }} puts you behind it again"
+        Empty => "No rounds left. {if mouse { "R" } else { "Start" }} starts anew"
+        Grip => "M: the mouse becomes the stick itself, and M again the circle"
+        Outside => "{if mouse { "V" } else { "Y" }}: see it from outside"
+        Nearer => "{if mouse { "Hold the right mouse button" } else { "Press the left stick" }}: look closer"
+    }
+}
+
+test("one hint at a time, each until it was done, and none for who knows") {
+    let hints = Hints()
+    let said: [string] = []
+
+    let fly = |at: Stands, seconds: int| {
+        for _ in 1..seconds * 10 {
+            if let hint = next(hints, at, 0.1) {
+                let text = words(hint, at.mouse)
+
+                if said.len() == 0 or said[said.len()] != text {
+                    said.push(text)
+                }
+            }
+        }
+    }
+
+    fly(Stands(), 20)
+    expect(said.len() == 1)
+
+    -- It steers, falls behind, and gives more power: that is done, and isn't told again.
+    fly(Stands(steers: true, range: 1200, throttle: 0.77), 4)
+    hints.done.add(.Faster)
+    fly(Stands(steers: true, range: 1200, throttle: 0.77), 20)
+    expect(said.len() == 2)
+
+    -- Out of sight: told for nine seconds, and then no more.
+    fly(Stands(steers: true, range: 600, unseen: 3), 60)
+    expect(said.len() == 3)
+    fly(Stands(steers: true, range: 600, rounds: 0), 5)
+    print(said.join("\n"))
+    expect(said.len() == 4)
+}

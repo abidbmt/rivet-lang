@@ -50,6 +50,13 @@ pub fn bear(pilot: Pilot, load: number, dt: number) {
     }
 }
 
+-- How far a pilot pulls who flies to the circle, -1 to 1 as the stick: all of it while fresh, and back to under 5 g
+-- before the middle of the sight goes. Who holds the stick itself decides alone.
+pub fn eased(pilot: Pilot, pull: number) -> number {
+    let load = math.lerp(9, GREYS_AT - 0.2, math.clamp((pilot.tired - 0.12) / 0.2, 0, 1))
+    math.min(pull, (load - 1) / 8)
+}
+
 -- How dark it is, 0 to 1: at the rim first, and in the middle last.
 pub fn dark(pilot: Pilot) -> (number, number) {
     if pilot.out > 0 {
@@ -115,7 +122,7 @@ pub fn felt(wake: Wake, at: Vector3, now: number) -> number {
 -- plainly an eye hardly sees, and at 10 degrees the glass has to move by some lines already.
 pub fn tremble(body: Body, inside: Inside, wake: number) -> number {
     let burner = if body.power > 50 { 0.0006 } else { 0.0 }
-    math.sqrt(buffet(inside.alpha)) * 0.1 + math.min(wake, 24) * 0.0015 + rough_at(body.at) * 0.002 + burner
+    math.sqrt(buffet(inside.alpha)) * 0.045 + math.min(wake, 24) * 0.0015 + rough_at(body.at) * 0.002 + burner
 }
 
 test("the sight goes when NASA's report says") {
@@ -142,6 +149,24 @@ test("the sight goes when NASA's report says") {
             bear(pilot, 1, 1 / 60)
         }
     }
+}
+
+test("who flies to the circle never loses the middle of the sight") {
+    let pilot = Pilot()
+    var most = 0.0
+    var pulled = 0.0
+
+    for _ in 1..60 * 60 {
+        let load = 1 + eased(pilot, 1) * 8
+        bear(pilot, load, 1 / 60)
+        let (rim, middle) = dark(pilot)
+        most = math.max(most, rim)
+        pulled += load / 3600
+        expect(middle == 0)
+    }
+
+    print("a minute of all it has: {string.format("%.1f", pulled)} g on average, the rim {string.format("%.2f", most)} dark at most")
+    expect(most < 0.5)
 }
 
 test("another's wake is felt behind it, a little lower") {

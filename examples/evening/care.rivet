@@ -111,7 +111,7 @@ pub fn gone(evening: Evening, man: Trooper) {
 pub fn succeed(evening: Evening) {
     let officer = evening.officer()
 
-    if not (officer?.on_foot() ?? false) {
+    if not evening.alone and not (officer?.on_foot() ?? false) {
         if let next = evening.men.find(|man| man.leads() and man.side == .South and man.on_foot()) {
             -- They trade places: whoever was the officer is one of that squad, should he live.
             if let down = officer {
@@ -133,7 +133,11 @@ pub fn succeed(evening: Evening) {
             continue
         }
 
-        let men = evening.of_squad(squad.number).filter(|man| man.on_foot())
+        let all = evening.of_squad(squad.number).filter(|man| man.on_foot())
+        let programs = all.filter(|man| man.player == nil)
+
+        -- In the twenty minutes a player follows as long as there is somebody to follow.
+        let men = if evening.alone and programs.len() > 0 { programs } else { all }
         let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.first() ?? continue
 
         if let down = leader {
@@ -254,14 +258,14 @@ fn at_tail(evening: Evening, man: Trooper) -> bool {
 }
 
 pub fn sit(evening: Evening, man: Trooper) -> bool {
-    free_hands(man) and at_tail(evening, man) and take_seat(evening, man, evening.truck.free())
+    free_hands(man) and at_tail(evening, man) and take_seat(evening, man, evening.truck.free(player: man.player != nil))
 }
 
 -- A player at the cab's door drives it from then on.
 pub fn take_wheel(evening: Evening, man: Trooper) -> bool {
     let truck = evening.truck
     let near = truck.stands(evening.clock) and (man.at - truck.door(evening.clock)).Magnitude < REACHES
-    free_hands(man) and near and not truck.driven() and take_seat(evening, man, WHEEL)
+    free_hands(man) and near and truck.seats[WHEEL] == 0 and take_seat(evening, man, WHEEL)
 }
 
 fn take_seat(evening: Evening, man: Trooper, seat: int?) -> bool {

@@ -3549,6 +3549,7 @@ impl<'a> Checker<'a> {
                         again: Vec::new(),
                         sent: Vec::new(),
                         once: Vec::new(),
+                        private: Vec::new(),
                         kept_as: None,
                         entity,
                         params,
@@ -3856,6 +3857,7 @@ impl<'a> Checker<'a> {
                         fields.push((name.text.clone(), t, None));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
                         self.again_attr(sid, attrs, t, name);
+                        self.private_attr(sid, attrs, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
@@ -4117,6 +4119,7 @@ impl<'a> Checker<'a> {
             again: Vec::new(),
             sent: Vec::new(),
             once: Vec::new(),
+            private: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -4165,6 +4168,7 @@ impl<'a> Checker<'a> {
             again: Vec::new(),
             sent: Vec::new(),
             once: Vec::new(),
+            private: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -6442,7 +6446,7 @@ impl<'a> Checker<'a> {
         for a in attrs {
             if matches!(
                 a.name.text.as_str(),
-                "leaderboard" | "again" | "once" | "sent"
+                "leaderboard" | "again" | "once" | "sent" | "private"
             ) {
                 continue;
             }
@@ -6854,6 +6858,68 @@ impl<'a> Checker<'a> {
             let list = if again { &mut def.again } else { &mut def.once };
             list.push(name.text.clone());
         }
+    }
+
+    /// `@private` before a field: only the file it is written in, or the
+    /// library that file is of, reads and sets it.
+    fn private_attr(&mut self, sid: StructId, attrs: &[tree::Attr], name: &tree::Name) {
+        for a in attrs.iter().filter(|a| a.name.text == "private") {
+            if a.args.is_some() {
+                self.error(a.span, "`@private` takes no values".to_string());
+            }
+            if self.p.structs[sid as usize].tag.is_some() {
+                self.error(
+                    a.span,
+                    "a tag struct's field is its Instance's attribute, which anything in the place can set, so it can't be `@private`".to_string(),
+                );
+                continue;
+            }
+            self.p.structs[sid as usize]
+                .private
+                .push((name.text.clone(), name.span));
+        }
+    }
+
+    /// Whether a field may be named here; says so when it is another file's
+    /// own.
+    fn open_field(&mut self, sid: StructId, field: &tree::Name) -> bool {
+        let def = &self.p.structs[sid as usize];
+        let Some(&(_, at)) = def.private.iter().find(|(n, _)| *n == field.text) else {
+            return true;
+        };
+        let home = &self.parts[self.module_of(at)];
+        let here = &self.parts[self.module_of(field.span)];
+        if crate::source::together(&home.name, &here.name) {
+            return true;
+        }
+
+        let whose = if crate::framework::owns(&home.name) {
+            format!("`{}`", home.module)
+        } else if let Some(p) = crate::source::package_of(&home.name) {
+            format!("the package `{p}`")
+        } else {
+            format!("`{}`", home.name)
+        };
+        let msg = format!(
+            "`{}` of `{}` is private: only {whose} reads and sets it",
+            field.text, def.name
+        );
+
+        // What it gives everyone: the fields left, and its methods.
+        let gives: Vec<String> = def
+            .fields
+            .iter()
+            .map(|(n, _, _)| n)
+            .filter(|n| !def.private.iter().any(|(p, _)| p == *n))
+            .map(|n| format!("`{n}`"))
+            .chain(def.methods.iter().map(|(n, _)| format!("`{n}()`")))
+            .collect();
+        let mut d = Diagnostic::new(field.span, msg);
+        if !gives.is_empty() {
+            d = d.help(format!("it has {}", gives.join(", ")));
+        }
+        self.diags.push(d);
+        false
     }
 
     /// `@sent(nearest: 1 / 256)` before a number or a Roblox value made of
@@ -9397,6 +9463,12 @@ impl<'a> Checker<'a> {
                     continue;
                 }
             };
+            if !self.open_field(sid, &field) {
+                // Its name is there, so what reads it says nothing more.
+                let part = self.err_expr(qspan);
+                self.bind_part(sub, part, side, span, out, "a struct's pattern");
+                continue;
+            }
             let def = &self.p.structs[sid as usize];
             let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == field.text) else {
                 let near =
@@ -10046,6 +10118,9 @@ impl<'a> Checker<'a> {
                         }
                     },
                     Ty::Struct(sid, _) | Ty::Entity(sid) => {
+                        if !self.open_field(sid, field) {
+                            return;
+                        }
                         let def = &self.p.structs[sid as usize];
                         match def.fields.iter().find(|(n, _, _)| *n == field.text) {
                             Some(_) if def.value => {
@@ -13622,6 +13697,11 @@ impl<'a> Checker<'a> {
                         self.expr(a.value, None);
                         continue;
                     };
+                    if !self.open_field(sid, name) {
+                        self.expr(a.value, None);
+                        meant.push(name.text.clone());
+                        continue;
+                    }
                     let Some(i) = def.fields.iter().position(|(f, _, _)| *f == name.text) else {
                         let near = Self::nearest(
                             &name.text,
@@ -14302,6 +14382,9 @@ impl<'a> Checker<'a> {
                 }
             },
             Ty::Struct(s, _) | Ty::Entity(s) => {
+                if !self.open_field(s, field) {
+                    return self.err_expr(span);
+                }
                 let def = &self.p.structs[s as usize];
                 match def.fields.iter().find(|(n, _, _)| *n == field.text) {
                     Some(&(_, ty, _)) => {
@@ -17125,6 +17208,12 @@ impl<'a> Checker<'a> {
             return self.fn_call(fid, Some(o), name.span, args, None, span);
         }
         if let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) {
+            if !self.open_field(sid, name) {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                return self.err_expr(span);
+            }
             let fty = self.of_args(oty, fty);
             if let Ty::Fn(params, ret) = self.p.types.get(fty).clone() {
                 let fe = self
@@ -19790,6 +19879,11 @@ impl<'a> Checker<'a> {
                 self.error(at, format!("name the field: `{}(field: value)`", def.name));
                 continue;
             };
+            if !self.open_field(s, name) {
+                self.expr(a.value, None);
+                meant.push(name.text.clone());
+                continue;
+            }
             let Some((_, ty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) else {
                 let near = Self::nearest(&name.text, def.fields.iter().map(|(n, _, _)| n.as_str()));
                 let mut d = Diagnostic::new(
@@ -19904,7 +19998,20 @@ impl<'a> Checker<'a> {
             })
             .map(|(n, _, _)| n.as_str())
             .collect();
-        if !missing.is_empty() {
+        // What no other file can give.
+        let own = missing
+            .iter()
+            .find_map(|m| def.private.iter().find(|(p, _)| p == m));
+        if let Some(&(ref field, at)) = own
+            && let (home, here) = (self.module_of(at), self.module_of(span))
+            && !crate::source::together(&self.parts[home].name, &self.parts[here].name)
+        {
+            let msg = format!(
+                "`{}` is made in `{}` alone: its `{field}` is private and has no default",
+                def.name, self.parts[home].name
+            );
+            self.error(span, msg);
+        } else if !missing.is_empty() {
             self.error(
                 span,
                 format!(
@@ -21289,10 +21396,7 @@ impl<'a> Checker<'a> {
             Ty::Result(_, e) => Some(*e),
             _ => None,
         });
-        let mut call = v;
-        while let TExprKind::Await(inner) = self.p.expr(call).kind {
-            call = inner;
-        }
+        let call = self.awaited(v);
         let (fails_with, kind, ty) = match self.p.types.get(vty).clone() {
             Ty::Result(t, e) => (e, TExprKind::Try(v), t),
             Ty::Error => return v,
@@ -21301,6 +21405,7 @@ impl<'a> Checker<'a> {
                 TExprKind::Method(..) | TExprKind::Static(..)
             ) =>
             {
+                self.try_before(call);
                 (STRING, TExprKind::TryCall(v), vty)
             }
             _ => {
@@ -21375,10 +21480,7 @@ impl<'a> Checker<'a> {
         if vty == ERROR {
             return v;
         }
-        let mut call = v;
-        while let TExprKind::Await(inner) = self.p.expr(call).kind {
-            call = inner;
-        }
+        let call = self.awaited(v);
         if !matches!(
             self.p.expr(call).kind,
             TExprKind::Method(..) | TExprKind::Static(..)
@@ -21397,7 +21499,136 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let ty = self.p.types.add(Ty::Result(vty, STRING));
-        self.p.add(TExprKind::Catch(v), ty, span)
+        self.catch_from(v, call, ty, span)
+    }
+
+    /// `catch a().b()`: Roblox may stop `a` as well as `b`, so each is caught,
+    /// `a` first, and so is `c` in `catch b(c())`:
+    ///
+    /// ```rivet
+    /// match catch a() {
+    ///     Ok(object) => catch object.b()
+    ///     Err(why) => Err(why)
+    /// }
+    /// ```
+    fn catch_from(&mut self, v: TExprId, call: TExprId, ty: TypeId, span: Span) -> TExprId {
+        let first = self.calls_before(call).first().copied();
+        let Some(at) = first.filter(|&at| self.runs_first(call, at)) else {
+            return self.p.add(TExprKind::Catch(v), ty, span);
+        };
+        let first = self.p.expr(at).clone();
+        let object = self.read_name("object", first.ty, first.span);
+        self.p.exprs[at as usize].kind = TExprKind::Local(object);
+        let rest = self.catch_from(v, call, ty, span);
+
+        let (first_ty, first_span) = (first.ty, first.span);
+        let first = self.p.add(first.kind, first_ty, first_span);
+        let first_call = self.awaited(first);
+        let caught = self.p.types.add(Ty::Result(first_ty, STRING));
+        let scrutinee = self.catch_from(first, first_call, caught, first_span);
+
+        let why = self.read_name("why", STRING, first_span);
+        let said = self.p.add(TExprKind::Local(why), STRING, first_span);
+        let failed = self.p.add(TExprKind::MakeErr(said), ty, first_span);
+        let arm = |case: u32, name: LocalId, value: TExprId| Arm {
+            pats: vec![Pattern::Case(case, vec![Some(name)])],
+            guard: None,
+            body: Block {
+                stmts: Vec::new(),
+                tail: Some(value),
+            },
+            within: None,
+        };
+        let arms = vec![arm(0, object, rest), arm(1, why, failed)];
+        self.p.add(TExprKind::Match { scrutinee, arms }, ty, span)
+    }
+
+    /// `try a().b(c())` is `(try a()).b(try c())`.
+    fn try_before(&mut self, call: TExprId) {
+        for at in self.calls_before(call) {
+            let first = self.p.expr(at).clone();
+            let first_call = self.p.add(first.kind, first.ty, first.span);
+            let inner = self.awaited(first_call);
+            self.try_before(inner);
+            self.p.exprs[at as usize].kind = TExprKind::TryCall(first_call);
+        }
+    }
+
+    /// The Roblox calls that give a call its object, and then its values, in
+    /// the order they run: `a()` and `c()` for `a()!.b(c())`, each with its
+    /// `await`.
+    fn calls_before(&self, call: TExprId) -> Vec<TExprId> {
+        let (object, args) = match &self.p.expr(call).kind {
+            TExprKind::Method(object, _, args) => (Some(*object), args.as_slice()),
+            TExprKind::Static(_, args) => (None, args.as_slice()),
+            _ => return Vec::new(),
+        };
+        let given = object.into_iter().chain(args.iter().copied());
+        given.filter_map(|e| self.call_giving(e)).collect()
+    }
+
+    /// The Roblox call a value comes from: `a()` for `a()!.Name`. One of a
+    /// CFrame or another value of Roblox's can't fail.
+    fn call_giving(&self, mut e: TExprId) -> Option<TExprId> {
+        loop {
+            e = match self.p.expr(self.awaited(e)).kind {
+                TExprKind::Method(of, ..)
+                    if !matches!(self.p.types.get(self.p.expr(of).ty), Ty::Data(..)) =>
+                {
+                    return Some(e);
+                }
+                TExprKind::Method(of, ..) => of,
+                TExprKind::Coalesce(a, _)
+                | TExprKind::Field(a, _)
+                | TExprKind::AsClass(a, _)
+                | TExprKind::AsTag(a, _)
+                | TExprKind::AsKids(a, _) => a,
+                _ => return None,
+            };
+        }
+    }
+
+    /// Whether what a call is given before `at` runs nothing, so that `at`
+    /// may be worked out ahead of it.
+    fn runs_first(&self, call: TExprId, at: TExprId) -> bool {
+        let mut runs = false;
+        for e in self.p.children(call) {
+            if self.call_giving(e) == Some(at) {
+                break;
+            }
+            self.p.each_expr(e, &mut |x| {
+                runs |= matches!(
+                    self.p.expr(x).kind,
+                    TExprKind::Call(..)
+                        | TExprKind::Method(..)
+                        | TExprKind::Static(..)
+                        | TExprKind::Builtin(..)
+                );
+            });
+        }
+        !runs
+    }
+
+    /// What `await` waits for, or the value itself.
+    fn awaited(&self, mut e: TExprId) -> TExprId {
+        while let TExprKind::Await(inner) = self.p.expr(e).kind {
+            e = inner;
+        }
+        e
+    }
+
+    /// A name the program doesn't have, for a value read once.
+    fn read_name(&mut self, name: &str, ty: TypeId, span: Span) -> LocalId {
+        let l = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: name.into(),
+            ty,
+            mutable: false,
+            span,
+            side: Side::Both,
+            made: Made::Read,
+        });
+        l
     }
 
     /// `value?.field` and `value?.method(...)`: nil when the value is nil,

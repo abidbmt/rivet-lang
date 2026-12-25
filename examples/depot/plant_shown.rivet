@@ -3,7 +3,7 @@ use sides.{Side}
 use plant.{Plant}
 use factory.{Item, Why, Belt}
 use shown.{step_now}
-use crowd.{STEP}
+use march.{STEP}
 use look.{drawn, item_color, SHOT}
 
 -- What a player sees of the machines: their own side's belts with what lies on them, why a machine stands
@@ -170,7 +170,7 @@ pub client remote fn see_belts(step: int, puts: [int], takes: [int], stopped: [i
 
 pub client remote fn see_shells(shells: [ShellView]) {
     for shell in shells {
-        let part = drawn("Shell", Vector3(2.4, 2.4, 2.4), SHOT, workspace, material: .Neon)
+        let part = drawn("Shell", Vector3(3, 3, 3), SHOT, workspace, material: .Neon)
         part.Shape = .Ball
 
         flying.push(Flying(
@@ -193,14 +193,14 @@ client fn draw_shell(shell: Flying) -> bool {
         return true
     }
 
-    let burns = (share - 1) * shell.lasts / 0.35
+    let burns = (share - 1) * shell.lasts / 0.5
 
     if burns > 1 {
         shell.part.Destroy()
         return false
     }
 
-    let wide = 4 + 18 * math.sqrt(burns)
+    let wide = 6 + 30 * math.sqrt(burns)
     shell.part.Size = Vector3(wide, wide, wide)
     shell.part.Position = shell.to
     shell.part.Transparency = burns

@@ -1,0 +1,127 @@
+use fleet.{Model as Kind}
+use hit.{Stage}
+use numbers.{studs}
+use skeleton.{limb}
+use skin.{Skins, still}
+use things.{Dent, Mark}
+use vehicle.{Moves, Plate, Vehicle, facing, point}
+
+-- What a shell leaves on the plate where it struck: the server keeps it with the car, so that it goes along, stays on
+-- the wreck, and is there for whoever comes later. The marks are made by art/vehicles/src/marks.py.
+
+pub let MOST = 16        -- on one vehicle
+
+-- Of a hit whose first stage is `first`, on a turret that is turned by `turn`. `nil` when it met no plate.
+pub fn dent_of(first: Stage, how: Mark, vehicle: Vehicle, turn: number, way: Vector3) -> Dent? {
+    if let Met(name, _, _, _) = first.event {
+        for body in vehicle.bodies {
+            if body.plates.any(|plate| plate.name == name) {
+                let turned = if body.turns { CFrame.Angles(0, turn, 0) } else { CFrame.identity }
+                let at = turned.VectorToObjectSpace(first.at - vehicle.pivot) + vehicle.pivot
+                return Dent(how: how, at: at, way: turned.VectorToObjectSpace(way), turret: body.turns)
+            }
+        }
+    }
+
+    nil
+}
+
+fn nearest(vehicle: Vehicle, at: Vector3, turns: bool) -> Plate? {
+    var found: Plate? = nil
+    var least = math.huge
+
+    for body in vehicle.bodies {
+        -- On a body, not where one of its plates would go on past its edge.
+        let is_on = body.plates.all(|plate| facing(plate).Dot(at - point(plate)) < 0.05)
+
+        if body.turns == turns and is_on {
+            for plate in body.plates {
+                let off = math.abs(facing(plate).Dot(at - point(plate)))
+
+                if off < least {
+                    least = off
+                    found = plate
+                }
+            }
+        }
+    }
+
+    found
+}
+
+-- Where the mark lies, in the frame of the hull or the turret: Y out of the plate, X the way the shell went on.
+pub fn lies(vehicle: Vehicle, dent: Dent) -> CFrame? {
+    let plate = nearest(vehicle, dent.at, dent.turret) ?? return nil
+    let out = facing(plate)
+    let place = dent.at - out * out.Dot(dent.at - point(plate))
+    let along = dent.way - out * out.Dot(dent.way)
+    let right = if along.Magnitude > 0.05 { along } else { out.Cross(Vector3(0.3, 0.9, 0.2)) }
+    limb(place, out, right)
+}
+
+-- Which way the plate looks that is nearest to a place, both as the hull has them.
+pub fn out_of(vehicle: Vehicle, at: Vector3, turn: number) -> Vector3? {
+    let round = CFrame.Angles(0, turn, 0)
+    let in_turret = vehicle.turret != nil and at.Y > vehicle.pivot.Y
+
+    if in_turret {
+        let there = round.VectorToObjectSpace(at - vehicle.pivot) + vehicle.pivot
+        return round.VectorToWorldSpace(facing(nearest(vehicle, there, true) ?? return nil))
+    }
+
+    facing(nearest(vehicle, at, false) ?? return nil)
+}
+
+pub struct Scratch {
+    part: MeshPart
+    moves: Moves
+    off: CFrame
+}
+
+pub client fn scratch(vehicle: Vehicle, dent: Dent, folder: Folder) -> Scratch? {
+    let from = match dent.how {
+        Hole => Skins.marks.Hole
+        Spark => Skins.marks.Gouge
+        Stuck => Skins.marks.Stuck
+        Blast => Skins.marks.Blast
+        Dust => return nil
+    }
+
+    let part = from.Clone() ?? return nil
+    part.CastShadow = false
+    still(part, folder)
+
+    -- Over the lids that lie on the plate, and no two marks at the same height, or they would flicker through each other.
+    let high = 0.015 + folder.GetChildren().len() % 7 * 0.0006
+    let at = (lies(vehicle, dent) ?? return nil) * CFrame(0, high, 0)
+
+    if let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+        look.AlphaMode = .Transparency
+    }
+
+    Scratch(part: part, moves: if dent.turret { .Turret } else { .Hull }, off: studs(at) * from.PivotOffset.Inverse())
+}
+
+test("a mark lies on the plate it struck, however the turret is turned") {
+    let vehicle = Kind.Heron.table()
+
+    for turn in [0, 1.2, -2.5] {
+        let front = vehicle.bodies.find(|body| body.turns)!.plates.find(|plate| plate.name == "turret front")!
+        let there = point(front) + Vector3(0.1, 0, 0)
+        let there = there - facing(front) * facing(front).Dot(there - point(front))
+        let round = CFrame.Angles(0, turn, 0)
+        let first = Stage(at: round * (there - vehicle.pivot) + vehicle.pivot, event: .Met("turret front", 20, 0, .Glanced(0)))
+        let dent = dent_of(first, .Spark, vehicle, turn, round * Vector3(0.4, 0, 1))!
+        expect(dent.turret)
+        expect((dent.at - there).Magnitude < 0.001)
+        let lies = lies(vehicle, dent)!
+        expect(lies.UpVector.Dot(facing(front)) > 0.999)
+        expect((lies.Position - there).Magnitude < 0.001)
+    }
+
+    let side = vehicle.bodies[2].plates.find(|plate| plate.name == "left side")!
+    let there = point(side) + facing(side).Cross(Vector3.zAxis) * 0.2
+    let dent = dent_of(Stage(at: there, event: .Met("left side", 10, 0, .Glanced(0))), .Hole, vehicle, 1, Vector3(1, 0, 0))!
+    expect(not dent.turret)
+    expect(lies(vehicle, dent)!.UpVector.Dot(facing(side)) > 0.999)
+}

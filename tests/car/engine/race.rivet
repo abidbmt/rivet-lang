@@ -1,0 +1,235 @@
+use rivet.driveline.{Driveline, DrivelineNow, Locks, Shafts}
+use rivet.engine.{Engine}
+
+-- From the engine to four wheels that spin by themselves, on a straight road: a fast car of a tonne, made up.
+
+let DT = 1 / 60
+let ROUND = 0.35
+let WHEEL = 1.5              -- kg m²
+let WEIGHT = 1000
+
+let RACER = Driveline(
+    engine: Engine(
+        curve: [(3000, 700), (6000, 1300), (9000, 2050), (11500, 2230), (12000, 2050)],
+        idle: 2500,
+        heft: 0.12,
+        answers: 0.04,
+        drags: 0.15,
+        cylinders: 12,
+    ),
+    gears: [5, 4.1, 3.4, 2.85, 2.45, 2.17],
+    front: 0.4,
+    middle: Locks(always: 50, gas: 0.3, coast: 0.2),
+    rear_axle: Locks(always: 50, gas: 0.4, coast: 0.3),
+)
+
+-- What a tyre gives of its best at a slip, 1 for the best.
+fn share(slips: number) -> number {
+    math.sin(1.5 * math.atan(1.7320508 * slips))
+}
+
+struct Racer {
+    line: Driveline
+    speed: number = 0
+    spins: [number] = [0, 0, 0, 0]
+    now: DrivelineNow = DrivelineNow()
+    shafts: Shafts = Shafts()
+    grips: [number] = [2.8, 2.8, 2.8, 2.8]
+    drag: number = 0.336        -- newtons at 1 m/s, for each kilogram a thousandth
+    slipped: number = 0
+
+    fn step(self, gas: number, gear: int? = nil, brake: number = 0) {
+        self.line.step(self.now, gas, gear, self.spins, WHEEL, DT, self.shafts)
+        var push = -self.drag * self.speed * self.speed
+        self.slipped = 0
+
+        for i in 1..4 {
+            let weight = WEIGHT * 9.81 / 4 + self.speed * self.speed * 0.7
+            let most = weight * self.grips[i]
+            let heavy = (WHEEL + self.shafts.heavier[i]) / ROUND / ROUND / DT
+            let by = 0.1 * math.max(self.speed, 6)
+            let rim = self.spins[i] * ROUND
+            let asks = self.shafts.turned[i] / ROUND - brake * most * math.sign(rim)
+
+            -- Where the wheel turns at the end of the step, halved down to: the ground and the shaft agree there.
+            var low = -400.0
+            var high = 800.0
+
+            for _ in 1..40 {
+                let at = (low + high) / 2
+
+                if heavy * (at - rim) - asks + most * share((at - self.speed) / by) > 0 {
+                    high = at
+                } else {
+                    low = at
+                }
+            }
+
+            self.spins[i] = low / ROUND
+            let slips = (low - self.speed) / by
+            self.slipped = math.max(self.slipped, math.abs(slips))
+            push += most * share(slips)
+        }
+
+        self.speed += push / WEIGHT * DT
+    }
+
+    fn kmh(self) -> number {
+        self.speed * 3.6
+    }
+}
+
+fn tidy(value: number, places: int = 1) -> string {
+    string.format("%.{places}f", value)
+}
+
+test("a fast car: 0 to 300 in some 5 s, and 700 km/h at last") {
+    let car = Racer(line: RACER)
+    var to_300: number? = nil
+
+    for i in 1..60 * 60 {
+        car.step(1)
+        to_300 = to_300 ?? (if car.kmh() >= 300 { i / 60 } else { nil })
+    }
+
+    print("0 to 300 in {tidy(to_300 ?? 99, 2)} s, {tidy(car.kmh(), 0)} km/h in gear {car.now.gear} at {tidy(car.now.revs, 0)} turns")
+    expect((to_300 ?? 99) > 4 and (to_300 ?? 99) < 6)
+    expect(car.kmh() > 680 and car.kmh() < 720 and car.now.gear == 6)
+}
+
+test("a change takes 50 ms: the gas is lifted going up, and blipped going down") {
+    for (gear, to) in [(2, 3), (3, 2)] {
+        let car = Racer(line: RACER, speed: 80)
+        car.spins = [80 / ROUND, 80 / ROUND, 80 / ROUND, 80 / ROUND]
+        car.now.gear = gear
+
+        for _ in 1..30 {
+            car.step(0.5, gear: gear)
+        }
+
+        let had = car.now.revs
+        var steps = 0
+        var load = 0.0
+        car.step(0.5, gear: to)
+
+        while car.shafts.turned[3] == 0 and steps < 60 {
+            steps += 1
+            load = math.max(load, car.now.load)
+            car.step(0.5, gear: to)
+        }
+
+        let meets = car.speed / ROUND * RACER.gears[to] * 30 / math.pi
+        print("{gear} to {to}: {tidy(steps / 60 * 1000, 0)} ms without a push, {tidy(had, 0)} to {tidy(car.now.revs, 0)} turns, load {load}")
+        expect(steps == 3 and car.now.gear == to)
+        expect(math.abs(car.now.revs / meets - 1) < 0.05)
+        expect(if to > gear { load == 0 } else { load > 0.5 })
+    }
+}
+
+test("the limiter stutters, and a gear that would tear the engine apart doesn't go in") {
+    let car = Racer(line: RACER)
+    var cuts = 0
+    var cut = false
+
+    for i in 1..60 * 10 {
+        car.step(1, gear: 1)
+
+        if i > 60 * 8 and (car.now.cut > 0) != cut {
+            cut = not cut
+            cuts += 1
+        }
+    }
+
+    print("in first: {tidy(car.kmh(), 0)} km/h, {tidy(car.now.revs, 0)} turns, {cuts / 2} cuts in two seconds")
+    expect(cuts > 8 and car.now.revs > 11000 and car.now.revs < 12600)
+
+    let fast = Racer(line: RACER, speed: 150)
+    fast.spins = [150 / ROUND, 150 / ROUND, 150 / ROUND, 150 / ROUND]
+    fast.now.gear = 5
+    fast.step(0, gear: 1)
+    expect(fast.now.gear == 5)
+}
+
+test("with one end on ice a lock takes it off, and nothing swings") {
+    let open = RACER.copy()
+    open.middle = Locks()
+    open.rear_axle = Locks()
+    let went: [number] = []
+
+    for line in [open, RACER] {
+        let car = Racer(line: line)
+        car.grips = [0.05, 0.05, 2.8, 2.8]
+        var swings = 0
+        var sign = 0
+
+        for _ in 1..60 * 3 {
+            car.step(1)
+            let now = math.sign(car.spins[1] - car.spins[3])
+
+            if now != 0 and now != sign {
+                swings += 1
+                sign = now
+            }
+        }
+
+        print("{tidy(car.kmh(), 0)} km/h after 3 s, the front wheels at {tidy(car.spins[1] * ROUND * 3.6, 0)}, {swings} turns about")
+        expect(swings < 20)
+        went.push(car.kmh())
+    }
+
+    expect(went[2] > went[1] * 1.15)
+}
+
+test("off the gas a low gear holds it back, and it goes backwards by hand") {
+    let slows = |gear: int| {
+        let car = Racer(line: RACER, speed: 60)
+        car.spins = [60 / ROUND, 60 / ROUND, 60 / ROUND, 60 / ROUND]
+        car.now.gear = gear
+
+        for _ in 1..60 {
+            car.step(0, gear: gear)
+        }
+
+        60 - car.speed
+    }
+
+    print("in a second off the gas: {tidy(slows(1))} m/s slower in first, {tidy(slows(6))} in sixth, {tidy(slows(0))} in none")
+    expect(slows(1) > slows(6) + 0.5 and slows(6) > slows(0))
+
+    let back = Racer(line: RACER)
+
+    for _ in 1..60 {
+        back.step(0.5, gear: -1)
+    }
+
+    expect(back.speed < -3)
+}
+
+test("all that lasts is in `DrivelineNow`: a copy goes the same way on") {
+    let car = Racer(line: RACER)
+
+    for i in 1..200 {
+        car.step(if i % 50 < 40 { 1 } else { 0 })
+    }
+
+    let other = car.copy()
+    other.now = car.now.copy()
+    other.spins = car.spins.copy()
+    other.shafts = Shafts()
+
+    for i in 1..200 {
+        car.step(if i % 50 < 40 { 1 } else { 0 })
+        other.step(if i % 50 < 40 { 1 } else { 0 })
+    }
+
+    expect(car.speed == other.speed and car.now.revs == other.now.revs)
+}
+
+bench("a thousand steps from the engine to four wheels") {
+    let car = Racer(line: RACER, speed: 60)
+    let spins = [180.5, 181, 182, 183]
+
+    for i in 1..1000 {
+        RACER.step(car.now, i / 1000, nil, spins, WHEEL, DT, car.shafts)
+    }
+}

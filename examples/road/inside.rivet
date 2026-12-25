@@ -1,0 +1,241 @@
+use rivet.car.{engine_in}
+use aboard.{Aboard, mine}
+use crewman.{AtWheel, pose}
+use dashboard.{gear_name}
+use fleet.{Model as Kind}
+use numbers.{METRE, studs}
+use skin.{Skins, still}
+use view.{behind, zoom}
+
+-- What a driver has round him: the walls and the flap of an armoured car, the steering wheel that turns with the
+-- wheels, and the needles on his board. The models are made by art/vehicles/src/cabin.py and truck.py, which have
+-- the same places.
+
+-- Metres, from the point on the ground under the vehicle's middle. Z of the board and of the wheel looks at him.
+pub struct Cab {
+    board: CFrame
+    size: number = 1       -- of the board: 1 is the armoured car's
+    wheel: CFrame
+    round: number
+
+    -- His hips, on what he sits, and between his feet.
+    hips: Vector3
+    feet: Vector3
+}
+
+fn facing_him(at: Vector3, out: Vector3) -> CFrame {
+    CFrame.lookAt(at, at - out, Vector3.yAxis)
+}
+
+pub fn cab_of(kind: Kind) -> Cab {
+    match kind {
+        Heron => Cab(
+            board: facing_him(Vector3(0, 1.415, -1.545), Vector3(0, 0.57, 0.82)),
+            wheel: facing_him(Vector3(0, 1.14, -1.47), Vector3(0, 0.83, 0.55)),
+            round: 0.19,
+            hips: Vector3(0, 0.9, -1.08),
+            feet: Vector3(0, 0.76, -1.6),
+        )
+        Truck => Cab(
+            board: facing_him(Vector3(-0.45, 1.4, -1.449), Vector3(0, 0.14, 0.99)),
+            size: 1.4,
+            wheel: facing_him(Vector3(-0.45, 1.36, -1.24), Vector3(0, 0.788, 0.616)),
+            round: 0.21,
+            hips: Vector3(-0.45, 1.1, -0.78),
+            feet: Vector3(-0.45, 0.68, -1.4),
+        )
+    }
+}
+
+-- The wheel and the rest of it, in studs from where he sits.
+pub fn at_wheel(kind: Kind, seat: Vector3) -> AtWheel {
+    let cab = cab_of(kind)
+
+    AtWheel(
+        middle: studs(cab.wheel - seat),
+        round: cab.round * METRE,
+        hips: CFrame((cab.hips - seat) * METRE),
+        feet: (cab.feet - seat) * METRE,
+    )
+}
+
+-- How far the steering wheel is turned, to the left, when the front wheels are turned `steer` to the right.
+let GEARED = 14
+
+pub fn wheel_turn(steer: number) -> number {
+    -steer * GEARED
+}
+
+-- A dial: where its middle is on the board, how big it is, and what it shows, from its first mark to its last.
+struct Dial {
+    at: Vector2
+    round: number
+    from: number = 0
+    to: number
+}
+
+let DIALS = [
+    Dial(at: Vector2(-0.143, 0), round: 0.043, to: 100),              -- km/h
+    Dial(at: Vector2(0.143, 0), round: 0.043, to: 4000),              -- turns a minute
+    Dial(at: Vector2(-0.063, -0.01), round: 0.028, from: 40, to: 140),  -- degrees of the water
+    Dial(at: Vector2(0, -0.01), round: 0.028, to: 5),                 -- bar of the oil
+    Dial(at: Vector2(0.063, -0.01), round: 0.028, to: 1),             -- of the fuel
+]
+
+let FIRST = 225          -- degrees: where a dial's first mark is, and how far round its last one
+let ROUND = 270
+let SETTLES = 0.12       -- seconds until a needle has gone two thirds of its way
+
+struct Inside {
+    kind: Kind
+    folder: Folder
+    walls: MeshPart? = nil
+    wheel: MeshPart? = nil
+    needles: [Part] = []
+    shows: [number] = [0, 0, 0, 0, 0]
+    gear: TextLabel? = nil
+    lamp: Part? = nil
+}
+
+client var inside: Inside? = nil
+
+client fn built(kind: Kind) -> Inside {
+    let folder = Folder(Name: "Inside", Parent: workspace)
+    let made = Inside(kind: kind, folder: folder)
+
+    if kind == .Heron {
+        let walls = Skins.cabin.Cabin.Clone()
+        let wheel = Skins.cabin.Steer.Clone()
+        still(walls, folder)
+        still(wheel, folder)
+        made.walls = walls
+
+        -- What comes in at the flap and the hatch, for the eye that got used to it.
+        let light = Attachment(Position: walls.PivotOffset * (Vector3(0, 1.55, -1) * METRE), Parent: walls)
+        PointLight(Brightness: 0.5, Range: 7, Color: Color3.fromRGB(214, 224, 230), Shadows: false, Parent: light)
+        made.wheel = wheel
+    }
+
+    for dial in DIALS {
+        let long = dial.round * cab_of(kind).size * METRE
+
+        let needle = Part(
+            Size: Vector3(0.06 * long, long, 0.02 * long),
+            Color: Color3.fromRGB(226, 214, 180),
+            Material: .Neon,
+            CastShadow: false,
+        )
+
+        still(needle, folder)
+        made.needles.push(needle)
+    }
+
+    -- The gear stands in a small window over the dials, and the red lamp is a real one.
+    let size = cab_of(kind).size * METRE
+    let window = Part(Size: Vector3(0.03, 0.03, 0.004) * size, Color: Color3.fromRGB(16, 18, 17), CastShadow: false)
+    let gear = TextLabel(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, TextColor3: Color3.fromRGB(240, 214, 150), TextScaled: true, Font: .BuilderSansBold)
+
+    gear.Parent = SurfaceGui(Face: .Back, CanvasSize: Vector2(60, 60), LightInfluence: 0, Parent: window)
+    let lamp = Part(Shape: .Ball, Size: Vector3.one * (0.017 * size), Color: Color3.fromRGB(255, 60, 40), Material: .Neon, CastShadow: false)
+    still(window, folder)
+    still(lamp, folder)
+    made.needles.push(window)
+    made.gear = gear
+    made.lamp = lamp
+    made
+}
+
+fn reads(found: Aboard) -> [number] {
+    let motion = found.car.motion
+    let speed = math.abs(motion.speed.Dot(motion.at.LookVector)) * 3.6
+    let engine = engine_in(found.vehicle.chassis)
+    let oil = if engine != nil { motion.engine.pressure(engine, motion.revs) } else { 0 }
+    [speed, motion.revs, motion.engine.heat, oil, motion.engine.fuel]
+}
+
+-- Whether the player looks out from the driver's place, with his board before him.
+pub client fn drives_inside() -> (Aboard, Kind)? {
+    let (found, place, _) = mine() ?? return nil
+    if place.job == .Driver and not behind and zoom == 0 and not found.car.lost { (found, found.car.model) } else { nil }
+}
+
+client fn clear() {
+    inside?.folder.Destroy()
+    inside = nil
+}
+
+pub client fn draw_inside(dt: number) {
+    let there = drives_inside()
+
+    if there == nil {
+        clear()
+        return
+    }
+
+    let (found, kind) = there
+
+    if (inside?.kind ?? kind) != kind {
+        clear()
+    }
+
+    let shown = inside ?? built(kind)
+    inside = shown
+    let cab = cab_of(kind)
+    let under = found.world(CFrame(-found.vehicle.chassis.middle))
+
+    if let walls = shown.walls {
+        walls.CFrame = under * walls.PivotOffset.Inverse()
+    }
+
+    if let wheel = shown.wheel {
+        wheel.CFrame = under * studs(cab.wheel) * CFrame.Angles(0, 0, wheel_turn(found.car.motion.steer)) * wheel.PivotOffset.Inverse()
+    }
+
+    let board = under * studs(cab.board)
+    let engine = engine_in(found.vehicle.chassis)
+    shown.needles[6].CFrame = board * CFrame(Vector3(0, 0.073, 0) * (cab.size * METRE))
+
+    if let gear = shown.gear {
+        gear.Text = gear_name(found.car.motion)
+    }
+
+    if let lamp = shown.lamp {
+        lamp.CFrame = board * CFrame(Vector3(-0.03, 0.041, 0.006) * (cab.size * METRE))
+        lamp.Transparency = if engine != nil and found.car.motion.engine.warns(engine) { 0 } else { 1 }
+    }
+
+    let share = 1 - math.exp(-dt / SETTLES)
+
+    for (i, reading) in reads(found).enumerate() {
+        let dial = DIALS[i]
+        let goal = math.clamp((reading - dial.from) / (dial.to - dial.from), 0, 1.04)
+        shown.shows[i] = math.lerp(shown.shows[i], goal, share)
+        let turn = math.rad(FIRST - ROUND * shown.shows[i] - 90)
+        let at = Vector3(dial.at.X, dial.at.Y, 0.004) * (cab.size * METRE)
+        shown.needles[i].CFrame = board * CFrame(at) * CFrame.Angles(0, 0, turn) * CFrame(0, dial.round * cab.size * METRE * 0.3, 0)
+    }
+}
+
+test("a driver's hands reach his wheel, however it is turned") {
+    for kind in Kind.cases {
+        let place = kind.table().places.find(|place| place.job == .Driver)!
+        let cab = cab_of(kind)
+
+        -- He sits behind the wheel and over his feet, and his eye is over the wheel.
+        expect(cab.hips.Z > cab.wheel.Z)
+        expect(cab.hips.Y > cab.feet.Y)
+        expect(place.at.Y + place.high > cab.wheel.Y + 0.2)
+        let him = at_wheel(kind, place.at)
+
+        for turn in [-6, -0.5, 0, 0.5, 6] {
+            let joints = pose(.Drives, place.high, wheel: him, turn: turn)
+
+            for hand in [9, 13] {
+                let off = him.middle.PointToObjectSpace(joints[hand].Position)
+                let from_rim = math.abs(Vector2(off.X, off.Y).Magnitude - him.round)
+                print("{kind}, turned {turn}: the hand {from_rim / METRE} m off the rim")
+                expect(from_rim < 0.1 and math.abs(off.Z) < 0.5)
+            }
+        }
+    }
+}

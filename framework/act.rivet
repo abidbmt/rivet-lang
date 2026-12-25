@@ -164,10 +164,16 @@ let AGES = 10000000
 -- Since when something is so: a state, a buff. It counts steps, so it is the same on every side. Whatever
 -- holds it, in a list, a case or a struct of its own, `rivet.act` tells it which step runs.
 pub struct Since {
+    @private
     began: int = UNPUT
+
+    @private
     froze: int = UNPUT - 1
+
+    @private
     thaws: int = UNPUT - 1
 
+    @private
     @sent(never)
     clock: RivetClock? = nil
 
@@ -2235,7 +2241,8 @@ pub struct Host[N, O, K, H, E] {
             var end = its.ends[one.number]!
 
             if size + to - from + end - start > most and size + to - from > head {
-                self.newest(viewer.player, first(self.message, self.put(size, sheet, from, to)))
+                let full = self.put(size, sheet, from, to)
+                self.newest(viewer.player, first(self.message, full))
                 size = head
                 from = 0
                 to = 0

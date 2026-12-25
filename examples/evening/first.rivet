@@ -5,7 +5,8 @@ use keys.{hand_key, map_key, reading}
 use numbers.{METRE, numbers}
 use people.{Role}
 use rivet.window.{fit, room}
-use told.{middle, width}
+use told.{large, middle, width}
+use twenty.{now}
 
 -- The first words of a life: who one is, what the evening is about, and what comes next. They stay until they were
 -- seen: so many seconds of a smooth picture, and the player has walked or opened the map.
@@ -67,9 +68,9 @@ client fn next_for(role: Role, leader: string, by: int, start: Start) -> string 
 }
 
 pub client fn begin(name: string, role: Role, leader: string, by: int, start: Start) {
-    who = "{name} The valley has to be ours before {o_clock(numbers.evening.lasts * 60)}."
-    next = || next_for(role, leader, by, start)
-    till = if start == .Waits and role != .Officer and role != .Leader { leaves() + LEFT } else { 0 }
+    who = if now.alone { name } else { "{name} The valley has to be ours before {o_clock(numbers.evening.lasts * 60)}." }
+    next = || if now.alone { "Do as {leader} says, who leads you.{way_to(by)}" } else { next_for(role, leader, by, start) }
+    till = if not now.alone and start == .Waits and role != .Officer and role != .Leader { leaves() + LEFT } else { 0 }
     text = ""
     read = 0
     from = nil
@@ -105,7 +106,7 @@ client fn first() -> ScreenGui {
 
         Frame(
             AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, middle(), if room().X < 600 { 0.62 } else { 0.16 }, 0),
+            Position: UDim2(0.5, middle(), if room().X < 600 { 0.62 } else { 0.24 }, 0),
             Size: width(),
             AutomaticSize: .Y,
             BackgroundTransparency: 1,
@@ -121,7 +122,7 @@ client fn first() -> ScreenGui {
                     TextColor3: Color3.fromRGB(235, 235, 230),
                     TextStrokeTransparency: 0.2,
                     TextWrapped: true,
-                    TextSize: if room().Y < 500 or room().X < 600 { 18 } else { 28 },
+                    TextSize: if room().Y < 500 or room().X < 600 { 18 } else { large(24) },
                     Font: .BuilderSansBold,
                 )
             }

@@ -53,6 +53,9 @@ pub client fn cockpit() -> Cockpit {
     for thing in model.GetChildren() {
         let part = thing as? BasePart ?? continue
         part.CastShadow = part.Name != "Combiner"
+        part.CanCollide = false
+        part.CanTouch = false
+        part.CanQuery = false
         made.fittings.push(Fitting(part: part, rest: part.CFrame * part.PivotOffset, middle: part.PivotOffset.Inverse()))
     }
 

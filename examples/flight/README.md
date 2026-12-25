@@ -1,6 +1,6 @@
 # The F-16
 
-One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The world is a grey model until it has a better one.
+One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. It flies over a morning sea with nine islands.
 
 The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies it, 60 times a second, on the server and at once on the pilot's own machine. After each step every number is rounded as it is sent, so both go on from the very same ones.
 
@@ -13,27 +13,33 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [plane.rivet](plane.rivet) | An aircraft as a thing of `rivet.act`, and where one starts |
 | [pilot.rivet](pilot.rivet) | The helper that flies to where the mouse points, and the pilot of the grey aircraft |
 | [air.rivet](air.rivet) | The air, which is never quite still |
+| [gun.rivet](gun.rivet) | The gun: how a round flies, whom it meets, and where to point for that |
+| [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
+| [hints.rivet](hints.rivet) | What a newcomer is told, one line at a time, when it is of use |
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
 | [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |
 | [mist.rivet](mist.rivet) | How wet the air is, and when a turn makes a cloud of it |
-| [art/](art/jet.py) | The F-16's and the cockpit's shape and paint, made by scripts |
+| [art/](art/jet.py) | Shape and paint of the F-16, its cockpit, the islands, the clouds and the sea, made by scripts |
 | [cockpit.rivet](cockpit.rivet) | What the pilot has around: panel, seat, stick and throttle |
 | [glass.rivet](glass.rivet) | The numbers and lines on the glass in front, which lie on the world |
 | [screens.rivet](screens.rivet) | The two screens on the panel, and the lamps over them |
 | [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
-| [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
+| [world.rivet](world.rivet) | The sea, nine islands with trees and houses, the light and the haze, kept near the player |
+| [clouds.rivet](clouds.rivet) | Clouds one flies beside and through |
+| [field.rivet](field.rivet) | The airfield on the island Haven |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
-| [boxes.rivet](boxes.rivet) | What the grey models are made of |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, the left mouse button shoots, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
 
-The grey one flies wide turns before somebody new until they steer. Then it turns hard, and comes back when it gets too far from everybody.
+The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
+
+H shows every key. Until then one line at a time says what is of use just now, and never again once it was done.
 
 ## What it tells the pilot
 
@@ -41,11 +47,18 @@ The grey one flies wide turns before somebody new until they steer. Then it turn
 |---|---|---|
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
+| The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by M or a gamepad, is only warned | ours |
 | The pilot faints | 15% longer than that | [FAA AC 91-61](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC%2091-61.pdf): 4.7 g for the sight, 5.4 for the mind |
 | The air moves | always a little, and on a tenth of the way ten times as much | [NASA TM-4511](https://ntrs.nasa.gov/citations/19940010351), table 2-79b, light and moderate |
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |
 
 Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, the sight comes back in 8, and how far the picture shakes for each g. The wake shakes the head but doesn't roll the aircraft yet.
+
+## The gun
+
+An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step.
+
+Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
 
 ## What the pilot hears
 
@@ -78,10 +91,12 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script.
 
-The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
+The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. The islands are worked out from noise and running water, after no real place. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
 
 ```sh
 python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
 python3 examples/flight/art/cockpit.py examples/flight/art/cockpit.glb 2048
+python3 examples/flight/art/land.py examples/flight/art
+python3 examples/flight/art/puffs.py examples/flight/art
 rivet assets examples/flight 126266032320624
 ```

@@ -38,3 +38,15 @@ pub client input struct Keys {
     @keys(.MouseRightButton, .ButtonR3, touch: "Sight")
     sight: bool
 }
+
+-- The driver's hand on the gear lever, and off it again. On a gamepad they are the gunner's buttons.
+pub client input struct Lever {
+    @keys(.X, .ButtonR1, touch: nil)
+    up: bool
+
+    @keys(.Z, .ButtonL1, touch: nil)
+    down: bool
+
+    @keys(.C, .ButtonR3, touch: nil)
+    itself: bool
+}

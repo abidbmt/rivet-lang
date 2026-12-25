@@ -8,6 +8,12 @@ fn name_of(id: User) -> Result[string, string] {
     Ok(name)
 }
 
+fn coins_of(store: DataStore, key: string) -> Result[int, string] {
+    let (coins, info) = try await store.GetAsync(key)
+    print(info != nil)
+    Ok(coins as? int ?? 0)
+}
+
 on Players.PlayerAdded |player| {
     let head = player.Character?.Head
     head?.Destroy()
@@ -19,4 +25,8 @@ on Players.PlayerAdded |player| {
 
     let name = await name_of(User.fromId(-5)) ?? "someone"
     print(name)
+
+    if let store = DataStoreService.GetDataStore("Coins") {
+        print(await coins_of(store, "{player.UserId}") ?? 0)
+    }
 }

@@ -110,6 +110,9 @@ pub fn truck_place(road: Track, run: Run, clock: number) -> CFrame {
 -- The seat in the cab.
 pub let WHEEL = 9
 
+-- The benches' seats, those behind the cab first, and there the one the driver doesn't hide.
+let FRONT_FIRST = [2, 1, 4, 3, 6, 5, 8, 7]
+
 -- The feet of whoever sits there, measured from the truck: two benches, four on each, and the wheel.
 pub fn seat_at(seat: int) -> CFrame {
     if seat == WHEEL {
@@ -131,6 +134,10 @@ pub struct Truck {
     stop: Place = .Camp
     waits: number? = nil
 
+    -- Where along the road it stops at the front, if that isn't at a place. And whether a program has the wheel.
+    ahead: number? = nil
+    hired: bool = false
+
     -- How it drives, in the valley itself.
     body: CarMotion? = nil
 
@@ -144,17 +151,24 @@ pub struct Truck {
 
     -- Whether a player has the wheel.
     fn driven(self) -> bool {
-        self.seats[WHEEL] != 0
+        self.seats[WHEEL] != 0 and not self.hired
     }
 
     fn arrived(self) -> bool {
         math.abs(the_road.along(self.place(0).Position) - self.run.to) < 2 * METRE
     }
 
-    -- A seat on the benches.
-    fn free(self) -> int? {
-        let seat = table.find(self.seats, 0) ?? return nil
-        if seat == WHEEL { nil } else { seat }
+    -- A seat on the benches: for a player the one farthest in front, where the road is seen, and for a program the last.
+    fn free(self, player: bool = true) -> int? {
+        for i in 1..WHEEL - 1 {
+            let seat = if player { FRONT_FIRST[i] } else { FRONT_FIRST[WHEEL - i] }
+
+            if self.seats[seat] == 0 {
+                return seat
+            }
+        }
+
+        nil
     }
 
     fn place(self, clock: number) -> CFrame {
@@ -171,12 +185,23 @@ pub struct Truck {
         (self.place(clock) * CFrame(-2 * METRE, 0, -2 * METRE)).Position
     }
 
+    -- Beside its bed, where whoever sees the others on stands.
+    fn beside(self, clock: number) -> Vector3 {
+        (self.place(clock) * CFrame(2.6 * METRE, 0, 3.4 * METRE)).Position
+    }
+
     fn drive(self, stop: Place, clock: number) {
+        let at = the_road.along(stop.at())
+        self.drive_to(if stop == .Camp { at } else { self.ahead ?? at }, stop, clock)
+    }
+
+    -- To a point of the road, which counts as this stop.
+    fn drive_to(self, along: number, stop: Place, clock: number) {
         if self.driven() {
             return
         }
 
-        self.run = Run(from: self.run.to, to: the_road.along(stop.at()), began: clock)
+        self.run = Run(from: self.run.to, to: along, began: clock)
         self.stop = stop
         self.waits = nil
     }

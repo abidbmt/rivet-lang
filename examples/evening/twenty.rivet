@@ -1,0 +1,295 @@
+use north.{add_band, go, owner}
+use numbers.{METRE, numbers}
+use people.{Band, Evening, Order, Trooper}
+use care.{get_off, sit}
+use officer.{way_to}
+use truck.{the_road}
+use valley.{Place}
+use ways.{Ways}
+
+-- Twenty minutes of one squad: it rides out, takes the farm, holds it, and they come back for it twice. The long evening,
+-- with its four squads and its officer, begins with `ninety` in evening.rivet.
+
+let SQUAD = 1
+
+-- Where the truck lets them off: behind a hedge, 150 metres before the farm.
+pub let DROP = the_road.along(Vector3(-280, 0, -14) * METRE)
+
+-- So near, those who come back are seen by everybody.
+let NEAR = 160 * METRE
+
+pub enum Part {
+    Boards
+    Rides
+    Takes
+    Quiet
+    Comes
+}
+
+-- What every screen shows of it: where to and what for.
+pub struct Now {
+    -- Whether these are the twenty minutes at all.
+    alone: bool = false
+    part: Part = .Boards
+
+    -- How many players the truck still waits for, and how often they came back.
+    waits: int = 0
+    waves: int = 0
+}
+
+pub synced var now = Now()
+
+pub struct Tale {
+    since: number = 0
+
+    -- Since when a player is there, and since when one sits.
+    first: number? = nil
+    sat: number? = nil
+    called: number = -1000
+    said: int = 0
+    from: number = 0
+    came: bool = false
+}
+
+fn first_name(man: Trooper) -> string {
+    string.split(man.name, " ")[1]
+}
+
+fn begin(evening: Evening, tale: Tale, part: Part) {
+    now.part = part
+    tale.since = evening.clock
+    tale.said = 0
+    tale.called = -1000
+    tale.came = false
+}
+
+-- The leader says something, unless a player leads.
+fn says(evening: Evening, text: string) {
+    let leader = evening.leader(SQUAD) ?? return
+
+    if leader.player == nil {
+        evening.says(leader, text)
+    }
+}
+
+-- One line after the other, each once it is due.
+fn tells(evening: Evening, tale: Tale, gone: number, lines: [(number, string)]) {
+    if tale.said >= lines.len() {
+        return
+    }
+
+    let (due, text) = lines[tale.said + 1]
+
+    if gone >= due {
+        tale.said += 1
+        says(evening, text)
+    }
+}
+
+-- Who comes along: one player is called by name.
+fn you(evening: Evening) -> string {
+    let players = evening.of_squad(SQUAD).filter(|man| man.player != nil)
+    if players.len() == 1 { first_name(players[1]) } else { "All of you" }
+}
+
+-- Gives how it ended, once it has.
+pub fn goes_on(evening: Evening, tale: Tale, ways: Ways) -> string? {
+    match now.part {
+        Boards => boards(evening, tale)
+        Rides => rides(evening, tale)
+        Takes => return takes(evening, tale, ways)
+        Quiet => return quiet(evening, tale, ways)
+        Comes => return comes(evening, tale, ways)
+    }
+
+    nil
+}
+
+------------------------------------------------------------------------
+-- Out there
+------------------------------------------------------------------------
+
+-- The men get on one after the other, and the leader waits beside it until every player sits.
+fn boards(evening: Evening, tale: Tale) {
+    let truck = evening.truck
+    let leader = evening.leader(SQUAD) ?? return
+    let men = evening.of_squad(SQUAD)
+    let players = men.filter(|man| man.player != nil)
+
+    if players.len() == 0 {
+        return
+    }
+
+    let first = tale.first ?? evening.clock
+    tale.first = first
+    let tail = truck.tail(evening.clock)
+    let mates = men.filter(|man| man.player == nil and man != leader)
+
+    for (i, man) in mates.enumerate() {
+        if man.seat == 0 and evening.clock - first > 3 + i * 1.5 {
+            man.boards = true
+
+            if not sit(evening, man) {
+                man.task = .Go(tail, false)
+            }
+        }
+    }
+
+    let standing = players.filter(|man| man.seat == 0)
+    now.waits = standing.len()
+
+    if standing.len() < players.len() {
+        tale.sat = tale.sat ?? evening.clock
+    }
+
+    let late = evening.clock - (tale.sat ?? math.huge) > numbers.twenty.waits
+    let ready = (standing.len() == 0 or late) and not mates.any(|man| man.seat == 0)
+
+    if ready and leader.player == nil and leader.seat == 0 {
+        leader.boards = true
+
+        if not sit(evening, leader) {
+            leader.task = .Go(tail, true)
+        }
+
+        return
+    }
+
+    if ready {
+        begin(evening, tale, .Rides)
+        tale.from = truck.run.to
+        truck.drive_to(DROP, .Ford, evening.clock)
+        return
+    }
+
+    if let man = standing.first() {
+        leader.task = .Post(truck.beside(evening.clock), man.at - leader.at, false)
+
+        if evening.clock - first > 2 and evening.clock - tale.called > numbers.twenty.calls {
+            tale.called = evening.clock
+            tale.said += 1
+
+            says(evening, if tale.said == 1 {
+                "{you(evening)}! We take the farm, six hundred metres down the road. You're with me. Get on!"
+            } else {
+                "{you(evening)}, get on the truck! We leave when you sit."
+            })
+        }
+    }
+}
+
+fn rides(evening: Evening, tale: Tale) {
+    let truck = evening.truck
+    let along = the_road.along(truck.place(evening.clock).Position)
+    let share = (along - tale.from) / math.max(DROP - tale.from, 1)
+
+    tells(evening, tale, share, [
+        (0.06, "Listen. Eight of theirs hold the farm. By dark it has to be ours."),
+        (0.34, "We get off behind the last hedge. Half of us keep them down, the other half goes round."),
+        (0.62, "{you(evening)}, stay near me. Shoot at what shoots."),
+        (0.86, "There it is, ahead. Get ready!"),
+    ])
+
+    if evening.clock - tale.since < 3 or not truck.stands(evening.clock) {
+        return
+    }
+
+    for man in evening.of_squad(SQUAD) {
+        let _ = get_off(evening, man)
+    }
+
+    truck.waits = evening.clock
+    begin(evening, tale, .Takes)
+    says(evening, "Off, all of you! Into cover!")
+}
+
+------------------------------------------------------------------------
+-- The farm
+------------------------------------------------------------------------
+
+-- Whoever leads has the order, also who leads only since somebody died.
+fn orders(evening: Evening, ways: Ways) {
+    let leader = evening.leader(SQUAD) ?? return
+
+    if leader.paper.orders.len() > 0 {
+        return
+    }
+
+    let way = way_to(ways, leader, Place.Farm.at())
+    leader.paper.orders.push(Order(id: evening.new_id(), squad: SQUAD, verb: .Hold, way: way, by: math.floor(evening.clock) + 3600))
+    evening.wrote(leader)
+}
+
+fn takes(evening: Evening, tale: Tale, ways: Ways) -> string? {
+    if evening.clock - tale.since > 7 {
+        orders(evening, ways)
+    }
+
+    if evening.clock - tale.since > numbers.twenty.takes * 60 {
+        return "The farm stays theirs."
+    }
+
+    if owner(evening, .Farm).side == .North {
+        return nil
+    }
+
+    says(evening, "The farm is ours! They will come back for it, from the east.")
+
+    -- The truck comes up, with magazines, and whoever is hit goes back on it.
+    evening.truck.ahead = nil
+
+    if evening.truck.stands(evening.clock) and evening.truck.stop != .Camp {
+        evening.truck.drive(.Farm, evening.clock)
+    }
+
+    begin(evening, tale, .Quiet)
+    nil
+}
+
+fn quiet(evening: Evening, tale: Tale, ways: Ways) -> string? {
+    orders(evening, ways)
+    let gone = evening.clock - tale.since
+
+    tells(evening, tale, gone, [
+        (6, "Medics to the wounded. {you(evening)}: fill your pouches at the truck, then lay sandbags, looking east."),
+        (numbers.twenty.quiet, "Everybody to his place. They won't be long now."),
+    ])
+
+    if gone > numbers.twenty.quiet and not tale.came {
+        tale.came = true
+        now.waves += 1
+        let band = add_band(evening, .Farm, Place.Sawmill.at(), numbers.twenty.comes[now.waves])
+        go(evening, band, .Farm, false, ways)
+    }
+
+    if tale.came and (attackers(evening).len() == 0 or attackers(evening).any(|band| (band.at - Place.Farm.at()).Magnitude < NEAR)) {
+        begin(evening, tale, .Comes)
+        says(evening, "There they come, from the east! Let them come near, then fire!")
+    }
+
+    lost(evening)
+}
+
+fn attackers(evening: Evening) -> [Band] {
+    evening.bands.filter(|band| band.want == .Attack)
+}
+
+fn lost(evening: Evening) -> string? {
+    if owner(evening, .Farm).side == .North { "They have the farm again." } else { nil }
+}
+
+fn comes(evening: Evening, tale: Tale, ways: Ways) -> string? {
+    orders(evening, ways)
+
+    if attackers(evening).len() > 0 {
+        return lost(evening)
+    }
+
+    if now.waves == numbers.twenty.comes.len() {
+        return "The farm is ours, and stays ours."
+    }
+
+    begin(evening, tale, .Quiet)
+    says(evening, "They run! But that wasn't all of them.")
+    nil
+}

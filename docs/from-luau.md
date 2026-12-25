@@ -137,7 +137,7 @@ let token = Token(value: 10)
 print(token.worth(2))
 ```
 
-No metatable, no `__index`, and no `:` to forget: a method is called with `.`, and `self` is passed for you.
+No metatable, no `__index`, and no `:` to forget: a method is called with `.`, and `self` is passed for you. A field whose name began with `_` says `@private`, and no other file can touch it.
 
 ## String enums
 

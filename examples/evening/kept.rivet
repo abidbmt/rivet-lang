@@ -82,6 +82,16 @@ pub fn kept_deed(man: Trooper, deed: Deed) -> bool {
     }
 }
 
+-- A player who lies there waits for nobody any more.
+pub fn let_go(user: int) {
+    turn(user, |life| life.let_go())
+}
+
+-- An evening is over: his own people carried off whoever lay there.
+pub fn carried_off(user: int) {
+    turn(user, |life| life.carry_off())
+}
+
 pub fn rescue(user: int) {
     turn(user, |life| life.rescue())
 }
