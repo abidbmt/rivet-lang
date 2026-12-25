@@ -33,7 +33,7 @@ how you were hit, shown again
         UICorner
         UIPadding
         UISizeConstraint
-    Frame  at {0.03, 0}, {1, -12}  size {0, 864}, {0, 0}
+    Frame  at {0, 216}, {1, -12}  size {0, 864}, {0, 0}
       UIListLayout
       TextLabel  text "Hit in the chest from 84 metres.
   You had been in sight for 1.2 s."  size {0, 0}, {0, 0}
