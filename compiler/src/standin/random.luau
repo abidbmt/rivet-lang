@@ -1378,7 +1378,7 @@ return function(S, args, load_script)
 			end, one[3])
 			if from then
 				local what = if one[5] then `, {most(one[5], one[4])}` else ""
-				fault("grows", string.format("%s: %.4g after 15 minutes, %.4g at the end%s", one[1], from, to, what))
+				fault("grows", `{one[1]}: {math.round(from * 10) / 10} after 15 minutes, {math.round(to * 10) / 10} at the end{what}`)
 			end
 		end
 		for name in at_last.sizes do
