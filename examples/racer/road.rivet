@@ -17,11 +17,11 @@ let THICK = 3.5
 -- How far apart the legs stand.
 let LEGS = 150
 
-let STONE = rgb(150, 132, 110)
-let WORN = rgb(84, 80, 80)
-let JOINT = rgb(104, 94, 84)
-let STREAK = rgb(196, 184, 164)
-let TAR = rgb(62, 58, 58)
+let STONE = rgb(182, 164, 140)
+let WORN = rgb(124, 116, 112)
+let JOINT = rgb(120, 108, 98)
+let STREAK = rgb(222, 210, 188)
+let TAR = rgb(84, 78, 76)
 pub let NAVY = rgb(26, 62, 110)
 pub let CREAM = rgb(232, 220, 196)
 pub let AMBER = rgb(250, 176, 48)
