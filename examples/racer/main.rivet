@@ -1,7 +1,7 @@
 use course.{course}
 use car.{Car, Hands, put}
 use net.{Client, Server, MIND_AHEAD}
-use numbers.{BACK_SPEED}
+use world.{put_back}
 use bytes.{read_news, read_words, write_words}
 use fighter.{Fighter}
 use finger.{turned as key_turns}
@@ -381,8 +381,7 @@ server remote fn back(player: Player) {
         return
     }
 
-    let car = server.world.cars[seat]
-    put(car, track, track.behind(car.s), 0, BACK_SPEED)
+    put_back(server.world, seat, track, track.behind(server.world.cars[seat].s))
 }
 
 @limit(per_second: 3)
@@ -846,4 +845,37 @@ if MEASURE {
             print(line)
         }
     }
+}
+
+test("a player gets a car, and leaves it free for the next") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    let hers = seat_of(ana)
+    expect(hers != nil and seat_of(ben) != nil and hers != seat_of(ben))
+    expect(server.world.cars[hers!].there)
+
+    await leave(ana)
+    expect(holders.len() == 1)
+
+    let cem = await join("Cem")
+    expect(seat_of(cem) != nil and seat_of(cem) != seat_of(ben))
+}
+
+test("the ninth player waits, and gets the first car that is free") {
+    let all: [Player] = []
+
+    for n in 1..SEATS {
+        all.push(await join("P{n}"))
+    }
+
+    expect(holders.len() == SEATS)
+
+    let ninth = await join("Ninth")
+    expect(seat_of(ninth) == nil)
+
+    let freed = seat_of(all[3])!
+    await leave(all[3])
+    expect(seat_of(ninth) == freed)
+    expect(server.world.cars[freed].there)
+    expect(holders.len() == SEATS)
 }

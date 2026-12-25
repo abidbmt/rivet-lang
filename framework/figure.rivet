@@ -22,7 +22,7 @@ use rivet.metre.{METRE}
 use rivet.rifle.{Gun, pushed_up}
 use rivet.spring.{Spring, eased, settled}
 use rivet.upper.{Way, gun_down, on_wall, over_wall}
-use rivet.steps.{rise_at}
+use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at, run_share}
 use rivet.walk.{Climbing, Ground, Walls}
 use rivet.reload.{FRONT, gives, reloading}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
@@ -120,10 +120,12 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
     let look = CFrame(eye) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(tilt))
 
     -- The gun: at the eye, at the ready with the eyes over it, or low across the chest in a run.
-    let swing = math.sin(phase)
-    let on_sight = look * CFrame(-EYE) * CFrame(Vector3(0.02 * swing, -0.02 * math.cos(2 * phase), 0) * moves)
-    let across = look * CFrame.fromOrientation(-near.body.pitch * 0.8, 0, 0) * CFrame(-EYE + Vector3(0.12 + 0.05 * swing, -0.62 + 0.06 * math.cos(2 * phase), -0.10)) * turned(-24, 42 + 5 * swing, 14)
-    let sways = CFrame(Vector3(0.03 * swing, -0.03 * math.cos(2 * phase), 0) * moves)
+    let gait = run_share(speed) * (1 - near.body.aside())
+    let sway = in_step(phase, SWAYS, gait)
+    let twist = in_step(phase, SHOULDERS, gait)
+    let on_sight = look * CFrame(-EYE) * CFrame(Vector3(0.02 * sway, -0.02 * math.cos(2 * phase), 0) * moves)
+    let across = look * CFrame.fromOrientation(-near.body.pitch * 0.8, 0, 0) * CFrame(-EYE + Vector3(0.12 + 0.05 * sway, -0.62 + 0.06 * math.cos(2 * phase), -0.10)) * turned(-24, 42 + 5 * twist, 14)
+    let sways = CFrame(Vector3(0.03 * sway, -0.03 * math.cos(2 * phase), 0) * moves)
     let ready = look * CFrame.fromOrientation(-near.body.pitch * 0.15 * (1 - level), 0, 0) * AT_READY * sways * turned(READY_TURN.X * (1 - level), READY_TURN.Y * (1 - level), READY_TURN.Z) * CFrame(-SHOULDER)
     let rests = ready.Lerp(look * CFrame(-EYE) * READY_LYING, eased(near.body.prone * 2 - 1))
     goals.gun = rests.Lerp(on_sight, aims).Lerp(across, low)
@@ -138,7 +140,7 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
     let bend = 11 + 9 * aims * (1 - down) + (35 + 24 * goals.creeps) * down + 14 * runs + 4 * math.min(moves, 1)
     let pitch = math.deg(near.body.pitch)
     let side = near.body.lean * -24
-    goals.chest = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, side) * turned(pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) - bend + 6 * (1 - down) * math.min(below, 1), -17 - 10 * aims + 11 * runs + 5 * swing * moves, 7 * aims)
+    goals.chest = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, side) * turned(pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) - bend + 6 * (1 - down) * math.min(below, 1), -17 - 10 * aims + 11 * runs + 5 * twist * moves, 7 * aims)
     goals.shrugs = aims
 }
 
@@ -170,11 +172,13 @@ pub fn lower(body: Stance, goals: Goals, feet: Feet) {
     let speed = Vector3(near.body.velocity.X, 0, near.body.velocity.Z).Magnitude / METRE
     let moves = math.min(speed / body.how.walking.walk_speed, 1.4)
     let phase = (near.body.stride + feet.ahead) * TAU
-    let swing = math.cos(phase)
+    let aside = near.body.aside()
+    let gait = run_share(speed) * (1 - aside)
+    let much = math.min(moves, 1) * (1 - 0.7 * aside)
     let down = eased(near.body.crouch)
     let lean = near.body.lean * -9
-    let tips = turned(-4 - (if near.body.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.body.pitch) - (30 + 20 * goals.creeps) * down - 6 * math.min(moves, 1), 8 * swing * moves, 0)
-    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 4 * math.sin(phase) * moves)
+    let tips = turned(-4 - (if near.body.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.body.pitch) - (30 + 20 * goals.creeps) * down - 6 * math.min(moves, 1), 6 * in_step(phase, HIPS_TURN, gait) * much, 0)
+    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 3 * in_step(phase, HIPS_TIP, gait) * much)
 }
 
 -- The neck and the chest hang from the head.
@@ -722,13 +726,20 @@ pub fn shot_by(figure: Drawn, way: Vector3) {
     figure.shot = way.Unit
 }
 
--- A bullet that flew along `way` struck this one.
-pub fn struck_by(figure: Drawn, way: Vector3, number: int) {
+-- A bullet that flew along `way` struck this one, `ago` seconds before now.
+pub fn struck_by(figure: Drawn, way: Vector3, number: int, ago: number = 0) {
     let by = figure.goals.chest.Rotation.Inverse() * way.Unit
     let side = if number % 2 == 0 { 1 } else { -1 }
-    throw_feet(figure.feet, way)
-    figure.hurts_for = HURTS
+    figure.hurts_for = math.max(HURTS - ago, 0)
     figure.bends_to = side
+
+    -- What threw them is over: they are down over the wound already, or on the way up again.
+    if ago > 0 {
+        figure.bends = Spring(at: Vector3(math.clamp(1 - (ago - HURTS), 0, 1), 0, 0))
+        return
+    }
+
+    throw_feet(figure.feet, way)
     figure.hit.speed += Vector3(-by.Z * -540 - 80, 270 * side, -by.X * 460 + 120 * side)
 }
 

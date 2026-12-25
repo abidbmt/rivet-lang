@@ -1,11 +1,11 @@
 use rivet.engine.{EngineNow}
 use aboard.{Aboard, aboard}
 use arena.{screen}
-use ground.{ground}
 use harm.{BOILS}
 use numbers.{METRE}
 use things.{Car}
 use vehicle.{Job, Vehicle}
+use wet.{Wet, wets}
 
 -- What comes out of a vehicle that was hit, for whoever looks: flames and black smoke, steam from a hot engine, what runs
 -- out under it, and the jet of burning powder over the roof. The flames and the smoke are films, made by art/fire/fire.py.
@@ -17,17 +17,6 @@ let FLAMES = 3.4         -- metres of a flame's picture when all of it burns; th
 let LIT = 5              -- metres round it that a fire lights
 let UNDER = 0.42         -- metres over the ground, under the hull, where one begins to see what runs out
 let STEAMS = 65          -- degrees from which water that runs out of a hole steams
-let DRIES = 26           -- seconds until a wet spot on the ground is gone
-let OVER = 0.04          -- metres that it lies over the ground
-
--- A puddle under a vehicle that stands: how wide it gets, in how many seconds, and in how many it is gone again.
-let WIDEST = 1.5
-let FILLS = 30
-let SINKS = 45
-let STANDS = 0.4         -- metres a second
-
--- What it is made of, for no puddle is round: where each piece is and how wide, as shares of the whole.
-let PIECES: [(number, number, number)] = [(0, 0, 0.72), (0.2, 0.16, 0.5), (-0.24, 0.08, 0.44), (0.05, -0.25, 0.4)]
 
 struct Bed {
     at: Attachment
@@ -40,13 +29,7 @@ struct Bed {
 struct Leak {
     place: Vector3
     drops: ParticleEmitter
-    at: Attachment
-    wet: ParticleEmitter
-    pieces: [Part]
-
-    -- How full the puddle is, 0 to 1, and where it lies, in metres.
-    full: number = 0
-    lies: Vector3 = Vector3.zero
+    wet: Wet
 }
 
 struct Fumes {
@@ -158,71 +141,6 @@ client fn black_smoke(at: Vector3, base: Part) -> ParticleEmitter {
     )
 }
 
--- Spots that lie on the ground and spread: a trail behind who drives, and a puddle under who stands.
-client fn wets(at: Attachment, color: Color3) -> ParticleEmitter {
-    ParticleEmitter(
-        Enabled: false,
-        Texture: Looks.cloud,
-        Color: ColorSequence(color),
-        Orientation: .VelocityPerpendicular,
-        Lifetime: NumberRange(DRIES * 0.8, DRIES),
-        Speed: NumberRange(0.004),
-        SpreadAngle: Vector2.zero,
-        Rotation: NumberRange(0, 360),
-        Size: NumberSequence([
-            NumberSequenceKeypoint(0, 0.25 * METRE),
-            NumberSequenceKeypoint(0.15, 0.6 * METRE),
-            NumberSequenceKeypoint(1, 1.1 * METRE),
-        ]),
-        Transparency: NumberSequence([
-            NumberSequenceKeypoint(0, 0.3),
-            NumberSequenceKeypoint(0.6, 0.45),
-            NumberSequenceKeypoint(1, 1),
-        ]),
-        LightInfluence: 1,
-        Parent: at,
-    )
-}
-
-client fn puddle(color: Color3, base: Part) -> [Part] {
-    PIECES.map(|_| Part(
-        Name: "Puddle",
-        Shape: .Cylinder,
-        Color: color,
-        Material: .SmoothPlastic,
-        Reflectance: 0.35,
-        Transparency: 1,
-        Anchored: true,
-        CanCollide: false,
-        CanTouch: false,
-        CanQuery: false,
-        CastShadow: false,
-        Parent: base,
-    ))
-}
-
--- `dt` seconds of a puddle: it fills where the vehicle stands, and sinks in once nothing more runs into it.
-fn fill(leak: Leak, runs: bool, under: Vector3, dt: number) {
-    let away = (leak.lies - under).Magnitude > WIDEST / 2
-
-    if runs and away {
-        leak.full = 0
-        leak.lies = under
-    }
-
-    leak.full = math.clamp(leak.full + if runs { dt / FILLS } else { -dt / SINKS }, 0, 1)
-}
-
-client fn lay(leak: Leak) {
-    for (i, piece) in leak.pieces.enumerate() {
-        let (x, z, share) = PIECES[i]
-        let wide = WIDEST * math.sqrt(leak.full)
-        piece.Transparency = if leak.full > 0 { 0.25 } else { 1 }
-        piece.Size = Vector3(0.02, math.max(wide * share, 0.05), math.max(wide * share, 0.05)) * METRE
-        piece.CFrame = CFrame((leak.lies + Vector3(x * wide, 0.005 * i, z * wide)) * METRE) * CFrame.Angles(0, 0, math.rad(90))
-    }
-}
-
 client fn made(vehicle: Vehicle, number: int) -> Fumes {
     let base = Part(
         Name: "Fumes",
@@ -262,31 +180,33 @@ client fn made(vehicle: Vehicle, number: int) -> Fumes {
 
     -- Its drops, and what is wet with it.
     let jobs: [(Job, Color3, Color3)] = [
-        (.Radiator, Color3.fromRGB(196, 208, 212), Color3.fromRGB(46, 48, 48)),
-        (.Engine, Color3.fromRGB(28, 22, 16), Color3.fromRGB(20, 17, 14)),
-        (.Fuel, Color3.fromRGB(190, 140, 70), Color3.fromRGB(62, 50, 34)),
+        (.Radiator, Color3.fromRGB(196, 208, 212), Color3.fromRGB(255, 255, 255)),
+        (.Engine, Color3.fromRGB(28, 22, 16), Color3.fromRGB(110, 90, 70)),
+        (.Fuel, Color3.fromRGB(190, 140, 70), Color3.fromRGB(255, 225, 180)),
     ]
 
     let leaks: [Leak] = []
 
-    for (job, color, wet) in jobs {
+    for (job, color, tint) in jobs {
         let place = place_of(vehicle, job)
         let drops = emits(Vector3(place.X, UNDER, place.Z), base, Looks.cloud, ColorSequence(color), (0.24, 0.3), (0, 1))
-        drops.Size = NumberSequence(0.35, 0.22)
-        drops.Transparency = NumberSequence(0.1)
+        drops.Size = NumberSequence(0.1)
+        drops.Squash = NumberSequence(1.2)
+        drops.Orientation = .VelocityParallel
+        drops.Transparency = NumberSequence(0.3)
         drops.Acceleration = Vector3(0, -40, 0)
         drops.Rate = 45
-        let at = Attachment(Parent: base)
-        leaks.push(Leak(place: Vector3(place.X, 0, place.Z), drops: drops, at: at, wet: wets(at, wet), pieces: puddle(wet, base)))
+        let wet = Wet(folder: Folder(Name: "Wet", Parent: base), tint: tint)
+        leaks.push(Leak(place: Vector3(place.X, 0, place.Z), drops: drops, wet: wet))
     }
 
-    -- Over the engine, and stopped by the plates: from inside the hull it would dye all of the car, and those who drive by.
+    -- Over the engine and weak, so that it hardly dyes the car. With shadows, the hull cut it into patches on the road.
     let glow = PointLight(
         Enabled: false,
         Color: Color3.fromRGB(255, 140, 60),
         Range: LIT * METRE,
-        Shadows: true,
-        Parent: Attachment(Position: (engine + Vector3(0, 0.9, 0)) * METRE, Parent: base),
+        Shadows: false,
+        Parent: Attachment(Position: (engine + Vector3(0, 1.3, 0)) * METRE, Parent: base),
     )
 
     Fumes(base: base, beds: beds, smoke: smoke, jet: jet, steam: steam, glow: glow, beat: number * 7.3, leaks: leaks)
@@ -345,7 +265,7 @@ client fn put(fumes: Fumes, found: Aboard, dt: number) {
     ])
 
     fumes.glow.Enabled = harm.fire > 0 or harm.powder > 0
-    fumes.glow.Brightness = (0.4 + 0.9 * math.max(harm.fire, harm.powder)) * (1 + 0.7 * math.noise(os.clock() * 7, fumes.beat))
+    fumes.glow.Brightness = (0.2 + 0.5 * math.max(harm.fire, harm.powder)) * (1 + 0.7 * math.noise(os.clock() * 7, fumes.beat))
 
     fumes.jet.Enabled = harm.powder > 0 and not found.car.lost
     fumes.jet.Rate = 10 + 120 * harm.powder
@@ -359,18 +279,8 @@ client fn put(fumes: Fumes, found: Aboard, dt: number) {
     for (i, runs) in running(engine).enumerate() {
         let leak = fumes.leaks[i]
         leak.drops.Enabled = runs
-        leak.wet.Enabled = runs
-
-        if not runs and leak.full == 0 {
-            continue
-        }
-
         let place = found.world(CFrame(leak.place - found.vehicle.chassis.middle)).Position / METRE
-        let under = Vector3(place.X, ground.earth(place.X, place.Z) + OVER, place.Z)
-        leak.at.WorldCFrame = CFrame(under * METRE)
-        leak.wet.Rate = 0.5 + math.min(fast * 1.5, 12)
-        fill(leak, runs and fast < STANDS, under, dt)
-        lay(leak)
+        wets(leak.wet, runs, place, fast, dt)
     }
 }
 
@@ -404,17 +314,4 @@ test("hot water steams where it runs out, and what boils steams without a hole")
     hot.water = 0
     expect(steam_of(hot) == 0)
     expect(steam_of(EngineNow(heat: BOILS + 10, water: 1)) >= 10)
-}
-
-test("a puddle grows where the car stands, stays when it drives on, and sinks in") {
-    let base = Part()
-    let at = Attachment(Parent: base)
-    let leak = Leak(place: Vector3.zero, drops: ParticleEmitter(), at: at, wet: ParticleEmitter(), pieces: [])
-    let here = Vector3(5, 0, 0)
-    fill(leak, true, here, FILLS / 2)
-    expect(leak.lies == here and math.abs(leak.full - 0.5) < 0.01)
-    fill(leak, false, Vector3(40, 0, 0), SINKS / 4)
-    expect(leak.lies == here and math.abs(leak.full - 0.25) < 0.01)
-    fill(leak, true, Vector3(40, 0, 0), 1)
-    expect(leak.lies.X == 40 and leak.full < 0.05)
 }

@@ -24,7 +24,8 @@ struct Road: Ground {
     }
 }
 
-pub fn drive(car: Car, hands: Hands, track: Track, out: Push) {
+-- One step of a car. Whether it has been put back on the road.
+pub fn drive(car: Car, hands: Hands, track: Track, out: Push) -> bool {
     car.s = track.along(car.at, car.s)
     let (high, floor, u) = track.above(car.at, car.s)
     let near = high < 40 and high > -6
@@ -46,7 +47,7 @@ pub fn drive(car: Car, hands: Hands, track: Track, out: Push) {
             put(car, track, track.start(car.s), 0, BACK_SPEED)
             out.push = Vector3(0, 0, 0)
             out.turn = Vector3(0, 0, 0)
-            return
+            return true
         }
     }
 
@@ -70,4 +71,6 @@ pub fn drive(car: Car, hands: Hands, track: Track, out: Push) {
             out.push -= across * hold + road * (math.sign(car.speed.Dot(road)) * hold * RAIL_RUB)
         }
     }
+
+    false
 }

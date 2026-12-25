@@ -76,7 +76,7 @@ pub struct Rest {
 }
 
 -- Who gets slower by so much in a second, in metres a second, stops.
-let STOPS = 6
+pub let STOPS = 6
 
 -- Steps of the server that a word may be ahead of the moment that is drawn.
 let AHEAD = 8

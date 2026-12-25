@@ -65,9 +65,12 @@ let MARK_HIGH = 0.16
 let SPOT_DARK = 0.62
 let SPOT_HIGH = 0.1
 
+-- Where what isn't drawn waits. Not below: Roblox takes loose parts away there.
+let AWAY = CFrame(0, 30000, 0)
+
 pub struct Wheel {
-    tyre: [BasePart] = []
-    cover: [BasePart] = []
+    tyre: BasePart
+    cover: BasePart
     arm: BasePart
     left: Attachment
     right: Attachment
@@ -77,8 +80,8 @@ pub struct Wheel {
 
 pub struct Shell {
     own: bool
-    body: [BasePart] = []
-    helmet: [BasePart] = []
+    body: BasePart
+    helmet: BasePart
     wheels: [Wheel] = []
     heart: BasePart
     veil: BasePart
@@ -141,6 +144,24 @@ client fn piece(model: Instance, name: string, seat: int, into: Model) -> BasePa
     part
 }
 
+-- Several parts that always move as one, held by the first of them: Roblox moves one part, not each.
+client fn joined(from: Instance, names: [string], seat: int, into: Model) -> BasePart {
+    let parts = names.map(|name| piece(from, name, seat, into))
+    let lead = parts[1]
+
+    for part in parts {
+        part.CFrame = part.PivotOffset.Inverse()
+
+        if part != lead {
+            WeldConstraint(Part0: lead, Part1: part, Parent: part)
+            part.Massless = true
+            part.Anchored = false
+        }
+    }
+
+    lead
+}
+
 client fn sparks_on(at: Instance) -> ParticleEmitter {
     ParticleEmitter(
         Enabled: false,
@@ -160,12 +181,11 @@ client fn sparks_on(at: Instance) -> ParticleEmitter {
 }
 
 client fn wheel(from: Instance, seat: int, ground: BasePart, into: Model, own: bool) -> Wheel {
-    let tyre = ["Tyre", "RimDark", "RimTrim"].map(|name| piece(from, name, seat, into))
-    let cover = ["CoverPaint", "CoverTrim", "CoverDark"].map(|name| piece(from, name, seat, into))
-    let hub = cover[1]
+    let tyre = joined(from, ["Tyre", "RimDark", "RimTrim"], seat, into)
+    let cover = joined(from, ["CoverPaint", "CoverTrim", "CoverDark"], seat, into)
     let left = Attachment(Parent: ground)
     let right = Attachment(Parent: ground)
-    let puffs = Attachment(CFrame: hub.PivotOffset * CFrame(0, -WHEEL + 0.9 * SIZE, 0.6 * SIZE), Parent: hub)
+    let puffs = Attachment(CFrame: cover.PivotOffset * CFrame(0, -WHEEL + 0.9 * SIZE, 0.6 * SIZE), Parent: cover)
 
     Wheel(
         tyre: tyre,
@@ -209,17 +229,17 @@ pub client fn shell(seat: int, own: bool) -> Shell {
     let from = Racer.car
     let model = Model(Name: "Car {seat}", Parent: workspace)
     let (paint, _) = LOOKS[(seat - 1) % LOOKS.len() + 1]
-    let body = ["BodyPaint", "BodyTrim", "BodyDark", "BodyGlass", "BodyMetal", "Lamps"].map(|name| piece(from, name, seat, model))
+    let body = joined(from, ["BodyPaint", "BodyTrim", "BodyDark", "BodyGlass", "BodyMetal", "Lamps"], seat, model)
     let veil = piece(from, "Veil", seat, model)
     let heart = piece(from, "Heat", seat, model)
-    let side = Attachment(Parent: body[1])
+    let side = Attachment(Parent: body)
 
     let board = BillboardGui(
         Size: UDim2(0, 160, 0, 22),
         StudsOffsetWorldSpace: Vector3(0, 7, 0),
         AlwaysOnTop: true,
         MaxDistance: 3000,
-        Parent: body[1],
+        Parent: body,
     )
 
     let name = TextLabel(
@@ -251,12 +271,12 @@ pub client fn shell(seat: int, own: bool) -> Shell {
         spot: spot,
         dark: Decal(Texture: Racer.spot, Face: .Top, Transparency: 1, Parent: spot),
         body: body,
-        helmet: ["HelmetPaint", "HelmetTrim", "HelmetGlass"].map(|name| piece(from, name, seat, model)),
+        helmet: joined(from, ["HelmetPaint", "HelmetTrim", "HelmetGlass"], seat, model),
         heart: heart,
         veil: veil,
         core: piece(from, "Core", seat, model),
         glow: PointLight(Color: COOL, Range: 22, Brightness: 0, Parent: heart),
-        sparks: sparks_on(body[1]),
+        sparks: sparks_on(body),
         grinds: sparks_on(side),
         side: side,
         name: name,
@@ -321,7 +341,7 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
     shell.lifted = math.lerp(shell.lifted, wish, (1 - math.exp(-(if wish > shell.lifted { 40 } else { 4 }) * dt)))
     shell.over = floor * shell.lifted
     let place = eased.at + shell.over
-    let at = if seen { CFrame.fromMatrix(place, eased.look.Cross(eased.up), eased.up, -eased.look) } else { CFrame(0, -5000, 0) }
+    let at = if seen { CFrame.fromMatrix(place, eased.look.Cross(eased.up), eased.up, -eased.look) } else { AWAY }
 
     -- A part's own place in the model is its pivot.
     let put = |part: BasePart, here: CFrame| {
@@ -329,13 +349,8 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
         places.push(here * (shell.middles[part] ?? CFrame.identity))
     }
 
-    for part in shell.body {
-        put(part, at)
-    }
-
-    for part in shell.helmet {
-        put(part, if sat_in { CFrame(0, -5000, 0) } else { at })
-    }
+    put(shell.body, at)
+    put(shell.helmet, if sat_in { AWAY } else { at })
 
     let v = car.speed - floor * car.speed.Dot(floor)
     let fast = v.Magnitude
@@ -378,13 +393,8 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
         let turned = hub * CFrame.Angles(0, if z > 0 { shell.rear } else { shell.turned }, 0)
         let rolled = turned * CFrame.Angles(-shell.rolled, 0, 0)
 
-        for part in wheel.cover {
-            put(part, turned)
-        }
-
-        for part in wheel.tyre {
-            put(part, rolled)
-        }
+        put(wheel.cover, turned)
+        put(wheel.tyre, rolled)
 
         -- The arm reaches from the body to the top of what holds the wheel.
         let from = Vector3(math.sign(x) * 0.9 * SIZE, -0.3 * SIZE, z * 0.8)
@@ -408,7 +418,7 @@ pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Tr
 
     shell.dark.Transparency = 1 - SPOT_DARK * near
     parts.push(shell.spot)
-    places.push(if near > 0 { under } else { CFrame(0, -5000, 0) })
+    places.push(if near > 0 { under } else { AWAY })
 
     put(shell.heart, at)
     jet(shell, at, hands, car, dt)

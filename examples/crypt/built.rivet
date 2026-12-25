@@ -1,6 +1,6 @@
 use chest.{draw_chests}
 use lamps.{light_up}
-use map.{ALONG_WALL, CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before}
+use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before}
 use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
 use rooms.{Room, Wall}
@@ -59,9 +59,9 @@ let IRON = ["Torch", "Ring"]
 let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps", "Banner", "Haunch", "Behind", "Vault", "VaultWide", "Rib", "RibWide"]
 let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring", "MouthFlat", "Behind", "Console"]
 
-let PANE = 3 * METRE           -- how far it goes into the stone
 let BLOCKS = ["Wall", "Lintel", "Back"]
 
+let THIN = 0.1 -- a pane inside a wall, in studs
 let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints
 
 fn block(name: string, at: Vector3, size: Vector3, parent: Instance) -> Part {
@@ -214,58 +214,67 @@ pub fn blocks_in(walls: [Stretch]) -> [BasePart] {
     blocks
 }
 
--- What closes the picture at its edges then, for whoever looks along the wall: a pane of the same dark stone behind the
--- face, across the wall, at each end of what isn't drawn. Where the wall has a door before that, the door's side does it.
-client let panes: [Part] = []
+-- What closes the picture then, for whoever looks along the wall: dark stone round the space that isn't drawn. Its back,
+-- its floor, and its ends, each a place and a size. A wall that ends at a door is open there: one looks into the door.
+pub fn round(wall: Stretch) -> [(Vector3, Vector3)] {
+    let across = Vector3(math.abs(wall.out.X), 0, math.abs(wall.out.Z))
+    let along = Vector3(across.Z, 0, across.X)
+    let up = Vector3(0, TOP, 0)
+    let deep = CELL - 2 * INSET
+    let middle = wall.at - wall.out * (CELL / 2)
 
--- Whether the wall is stone all the way along, two squares deep.
-fn goes_on(wall: Stretch, way: Vector3) -> bool {
-    for deep in 0..1 {
-        for i in 0..math.ceil(ALONG_WALL / CELL) {
-            let at = wall.at - wall.out * CELL * (deep + 0.5) + way * CELL * i
+    let sides = [
+        (middle - wall.out * (deep / 2) + up / 2, along * wall.half * 2 + across * THIN + up),
+        (middle, along * wall.half * 2 + across * deep + Vector3(0, THIN, 0)),
+    ]
 
-            if not is_stone(square(at.X), square(at.Z)) {
-                return false
-            }
+    for side in [-1, 1] {
+        let end = middle + along * (side * (wall.half - INSET))
+
+        let beyond = end + along * (side * CELL / 2)
+
+        if is_stone(square(beyond.X), square(beyond.Z)) {
+            sides.push((end + up / 2, along * THIN + across * deep + up))
         }
     }
 
-    true
+    sides
 }
 
-client fn close_ends(walls: [Stretch]) {
-    let ends: [CFrame] = []
+client let panes: [Part] = []
+
+client fn close_round(walls: [Stretch]) {
+    let sides: [(Vector3, Vector3)] = []
 
     for wall in walls {
-        let along = Vector3(math.abs(wall.out.Z), 0, math.abs(wall.out.X))
-
-        for side in [-1, 1] {
-            if not goes_on(wall, along * side) {
-                continue
-            }
-
-            let at = wall.at + along * (side * ALONG_WALL) - wall.out * (PANE / 2 + 2 * INSET) + Vector3(0, TOP / 2, 0)
-            ends.push(CFrame.lookAt(at, at + along))
+        for side in round(wall) {
+            sides.push(side)
         }
     }
 
-    for i in 1..math.max(ends.len(), panes.len()) {
+    for i in 1..math.max(sides.len(), panes.len()) {
         if i > panes.len() {
-            let pane = block("Pane", Vector3.zero, Vector3(PANE, TOP, 0.2), workspace)
+            let pane = block("Pane", Vector3.zero, Vector3.one, workspace)
             pane.CanCollide = false
             pane.CanQuery = false
             pane.CastShadow = false
             panes.push(pane)
         }
 
-        panes[i].CFrame = if i <= ends.len() { ends[i] } else { CFrame(0, -500, 0) }
+        if i <= sides.len() {
+            let (at, size) = sides[i]
+            panes[i].Size = size
+            panes[i].CFrame = CFrame(at)
+        } else {
+            panes[i].CFrame = CFrame(0, -500, 0)
+        }
     }
 }
 
 -- From inside a wall one looks out of it: nothing on it is drawn. Call it after the camera has moved.
 pub client fn look_out(eye: CFrame) {
     let now = walls_before(eye.Position, eye.LookVector)
-    let same = now.len() == hides.len() and now.all(|wall| hides.any(|was| was.at == wall.at))
+    let same = now.len() == hides.len() and now.all(|wall| hides.any(|was| was.at == wall.at and was.out == wall.out))
 
     if not same {
         hides = now
@@ -274,7 +283,7 @@ pub client fn look_out(eye: CFrame) {
             part.LocalTransparencyModifier = 0
         }
 
-        close_ends(now)
+        close_round(now)
         hidden = blocks_in(now)
 
         for part in drawn {

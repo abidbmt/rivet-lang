@@ -75,6 +75,9 @@ pub struct Fighting {
 
     -- Seconds whoever is hit keeps down and neither aims nor fires, and how near a mate has to fall to put one down.
     shocked_for: number = 4.5
+
+    -- And for how long somebody shot at in the open lies, at least.
+    lies_for: number = 5
     falls_beside: number = 9
     remember_for: number = 10
 
@@ -150,7 +153,7 @@ pub struct Wars {
     last_for: number = 100
 
     -- Seconds those before a place fight there until they run back to it.
-    before_for: number = 20
+    before_for: number = 4
 
     -- Seconds after which one of those who hold a place fires from another one near, and metres to that at least.
     moves_every: number = 6

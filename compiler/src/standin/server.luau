@@ -1634,6 +1634,7 @@ local defaults = {
 	["AudioPlayer.Volume"] = 1,
 	["AudioTextToSpeech.TimeLength"] = 1,
 	["AudioPlayer.Asset"] = "",
+	["Sound.SoundId"] = "",
 	["Sound.Volume"] = 0.5,
 	["Sound.Looped"] = false,
 	["Sound.PlaybackSpeed"] = 1,
@@ -1855,14 +1856,10 @@ for _, side in { "Left", "Right", "Top", "Bottom" } do
 	end
 end
 -- Properties Roblox keeps as 64-bit numbers; the rest of the numbers are 32-bit.
-local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true }
+local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true, ["Sound.TimePosition"] = true }
 
 -- Events this server fires as Roblox does, and those nothing fires in a test
--- on either, since only a real client's input fires them. A sound's `Ended`
--- is one: a Luau execution task runs no frames, so no `Sound` there moves or
--- ends, not even played from past its length (checked on Roblox 0.751,
--- 2026-12-15); an `AudioPlayer`'s does end there.
-local ends = { Sound = true }
+-- on either, since only a real client's input fires them.
 local driven = {
 	Destroying = true, ChildAdded = true, ChildRemoved = true, DescendantAdded = true,
 	DescendantRemoving = true, AncestryChanged = true, Changed = true, AttributeChanged = true,
@@ -1890,6 +1887,13 @@ local physics_events = {
 	Explosion = { Hit = true },
 	RunService = { Stepped = true, PreSimulation = true, PostSimulation = true },
 	AnimationTrack = { Ended = true, DidLoop = true, KeyframeReached = true },
+}
+
+-- Sounds: every one that plays, in the order they began, and what one fires as it plays (`class_methods.Sound`), which
+-- other classes' events of the same name don't.
+local sounds = {
+	playing = {},
+	events = { Played = true, Paused = true, Resumed = true, Ended = true, DidLoop = true },
 }
 
 ---------------------------------------------------------------------------
@@ -2187,6 +2191,9 @@ function get(i, r, key: string)
 			return r.props.AssemblyLinearVelocity or vector.zero
 		end
 	end
+	if key == "TimeLength" and c.name == "Sound" and r.attrs.TimeLength ~= nil then
+		return r.attrs.TimeLength
+	end
 	local v = r.props[key]
 	if v == NIL then
 		return nil
@@ -2281,8 +2288,15 @@ local function set(i, r, key: string, v: any)
 	if key == "Health" and old ~= v and is_a(c, "Humanoid") then
 		fire(i, "HealthChanged", v)
 	end
-	if key == "Playing" and is_a(c, "Sound") then
-		set(i, r, "IsPlaying", v)
+	if c.name == "Sound" then
+		if key == "Playing" then
+			set(i, r, "IsPlaying", v)
+			if v then
+				sounds.begin(i, r)
+			end
+		elseif key == "TimePosition" then
+			r.begins = v
+		end
 	end
 end
 
@@ -2382,7 +2396,7 @@ instance_meta.__index = function(i, key)
 			end
 		end
 		local quiet = S.random_fires ~= nil and S.random_fires[key]
-		if not quiet and not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
+		if not quiet and not driven[key] and not r.side.driven[key] and not (c.name == "Sound" and sounds.events[key]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
 		return event(i, key)
@@ -2539,6 +2553,9 @@ local function copy_of(i, made)
 	local cr = rec[copy]
 	for k, v in r.props do
 		cr.props[k] = v
+	end
+	if r.class.name == "Sound" and r.props.Playing then
+		sounds.begin(copy, cr)
 	end
 	cr.attrs = table.clone(r.attrs)
 	cr.tags = table.clone(r.tags)
@@ -2803,27 +2820,83 @@ function methods.GetStateEnabled(i, state)
 	local d = rec[i].disabled
 	return not (d and d[state])
 end
--- A sound plays, as a server sees it: it is playing until stopped. A
--- Luau execution task runs no frames, so on Roblox a sound there never
--- ends either; the stand-in never ends one, as it knows no lengths.
+-- A sound plays to its end, as on a running server (Roblox 0.751,
+-- 2026-12-25): from where a script last set it, only while it is in the
+-- world and has a file, faster by its `PlaybackSpeed`. At its end it is at 0
+-- and fires `Ended`, which `Stop` doesn't; a looped one goes on. Setting
+-- `Playing` fires nothing. In a Luau execution task none moves.
 class_methods.Sound = {
 	Play = function(i)
 		local r = rec[i]
-		set(i, r, "TimePosition", 0)
+		r.props.TimePosition = r.begins or 0
+		if in_game(i) and not get(i, r, "Playing") then
+			fire(i, "Played", get(i, r, "SoundId"))
+		end
 		set(i, r, "Playing", true)
 	end,
 	Stop = function(i)
 		local r = rec[i]
+		if get(i, r, "Playing") then
+			fire(i, "Stopped", r.props.SoundId)
+		end
 		set(i, r, "Playing", false)
-		set(i, r, "TimePosition", 0)
+		r.props.TimePosition, r.begins, r.loops = 0, nil, nil
 	end,
 	Pause = function(i)
-		set(i, rec[i], "Playing", false)
+		local r = rec[i]
+		if get(i, r, "Playing") then
+			fire(i, "Paused", r.props.SoundId)
+		end
+		set(i, r, "Playing", false)
 	end,
 	Resume = function(i)
-		set(i, rec[i], "Playing", true)
+		local r = rec[i]
+		if not get(i, r, "Playing") then
+			fire(i, "Resumed", r.props.SoundId)
+		end
+		set(i, r, "Playing", true)
 	end,
 }
+function sounds.begin(i, r)
+	if r.sounds == nil then
+		r.sounds = true
+		table.insert(sounds.playing, i)
+	end
+end
+-- Every one a frame on. How long a file is only Roblox knows: here a second, or what the sound's attribute
+-- `TimeLength` says.
+function sounds.on()
+	local was = current
+	for n = #sounds.playing, 1, -1 do
+		local r = rec[sounds.playing[n]]
+		if not r.props.Playing or r.locked or r.side.gone or r.side ~= server and r.side.gap ~= nil then
+			r.sounds = nil
+			table.remove(sounds.playing, n)
+		end
+	end
+	for _, i in table.clone(sounds.playing) do
+		local r = rec[i]
+		local id = r.props.SoundId
+		if id == nil or id == "" or not in_game(i) then
+			continue
+		end
+		current = r.side
+		local long = r.attrs.TimeLength or 1
+		local at = (r.props.TimePosition or 0) + FRAME * get(i, r, "PlaybackSpeed")
+		if at < long then
+			r.props.TimePosition = at
+		elseif get(i, r, "Looped") then
+			r.loops = (r.loops or 0) + 1
+			r.props.TimePosition = at % long
+			fire(i, "DidLoop", id, r.loops)
+		else
+			r.props.TimePosition, r.begins, r.loops = 0, nil, nil
+			set(i, r, "Playing", false)
+			fire(i, "Ended", id)
+		end
+	end
+	current = was
+end
 -- The newer audio objects: a file is never fetched here, so an `AudioPlayer`
 -- is never ready, and what would play waits, as on a player's machine before
 -- the file has come.
@@ -3814,6 +3887,10 @@ function S.run(main: () -> ())
 			S.sides.arrive()
 			run_deferred()
 		end
+		if #sounds.playing > 0 then
+			sounds.on()
+			run_deferred()
+		end
 		run_due(server)
 		S.tween(server)
 		stepped.now(frame * FRAME, FRAME)
@@ -4323,7 +4400,7 @@ end
 S.inside = {
 	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
 	class_methods = class_methods, store_methods = store_methods, doubles = doubles, typed = typed,
-	where_part = where_part, driven = driven, physics_events = physics_events, ends = ends,
+	where_part = where_part, driven = driven, physics_events = physics_events, sounds = sounds,
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,

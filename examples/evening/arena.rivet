@@ -97,6 +97,7 @@ fn still(man: Soldier) -> bool {
 
     hands.walk == Vector2.zero and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero
         and body.crouch == if hands.crouch { 1 } else { 0 }
+        and body.prone == 0 and not hands.prone
 }
 
 let rules = Rules(

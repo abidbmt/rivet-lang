@@ -117,6 +117,8 @@ The Heron and the Marten are Rivet's own models, built by [art/vehicles/src](art
 python3 art/vehicles/src/heron.py art/vehicles/heron.glb    # five minutes; --draft makes the shape alone, in ten seconds
 python3 art/vehicles/src/truck.py art/vehicles/truck.glb
 python3 art/vehicles/src/cabin.py art/vehicles/cabin.glb    # what the Heron's driver sees round him
+python3 art/vehicles/src/flat.py art/vehicles/heron.glb art/vehicles/truck.glb art/vehicles/flat.glb    # their wheels without air, bent from the finished ones
+python3 art/vehicles/src/wet.py art/vehicles/wet.glb        # what runs out, on the ground
 python3 art/vehicles/src/look.py /tmp/heron heron out.png front back    # pictures of it, without Roblox
 rivet assets . <place id>
 ```

@@ -34,8 +34,8 @@ arena.before = |tick| {
 
 arena.run()
 
--- Late on a summer's afternoon: the sun is behind whoever drives to the farm.
-sky.go(hour: 16.4, pace: 0)
+-- A summer's afternoon: the sun is behind whoever drives to the farm. Lower, all that lies flat mirrors it and goes white.
+sky.go(hour: 15.5, pace: 0)
 sky.turn(Weather(cloud: 0.25, sees: 9000, wind: Vector3(3, 0, 1)), over: 0)
 let herons: [int] = []
 client let NEAR = 14            -- stretches of the ground: as far as the first bend
