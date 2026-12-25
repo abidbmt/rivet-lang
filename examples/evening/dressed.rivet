@@ -106,11 +106,7 @@ fn stone(dressed: Dressed, i: int, box: Box[Stuff], roofs: [Box[Stuff]]) {
     let size = box.size / METRE
     let thick = math.min(size.X, size.Z)
 
-    if near_to(size.Y, 2.6) and math.max(size.X, size.Z) > 500 {
-        -- The valley's edge: a hedge higher than a man.
-        row(dressed, box, ["Hedge1", "Hedge2"], EDGE)
-        dressed.shaped.add(i)
-    } else if near_to(size.Y, 0.6) {
+    if near_to(size.Y, 0.6) {
         -- A slab of a roof. The house it is on draws it.
         dressed.shaped.add(i)
     } else if near_to(size.Y, 1.15) and thick > 0.55 {
@@ -208,6 +204,10 @@ pub fn dress(field: Field) -> Dressed {
             Stone => stone(dressed, i, box, roofs)
             Leaves => {
                 leaves(dressed, box, crowns)
+                dressed.shaped.add(i)
+            }
+            Edge => {
+                row(dressed, box, ["Hedge1", "Hedge2"], EDGE)
                 dressed.shaped.add(i)
             }
             Ground => {

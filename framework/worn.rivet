@@ -22,7 +22,12 @@ pub struct Worn {
     model: Model
     root: BasePart
     sizes: [BasePart]
+
+    -- Which of the sizes shows, or 0 for whoever isn't to be seen.
     size: int = 0
+
+    -- What the body holds: the gun and its magazine, parts of their own that come and go with it.
+    holds: [BasePart]
     bones: [Bone] = []
 
     -- Where the body was put last.
@@ -62,11 +67,27 @@ pub struct Worn {
         if size != self.size {
             if self.size > 0 {
                 self.sizes[self.size].Transparency = 1
+            } else {
+                for part in self.holds {
+                    part.Transparency = 0
+                }
             }
 
             self.size = size
             self.sizes[size].Transparency = 0
         }
+    }
+
+    fn unseen(self) {
+        for part in self.sizes {
+            part.Transparency = 1
+        }
+
+        for part in self.holds {
+            part.Transparency = 1
+        }
+
+        self.size = 0
     }
 }
 
@@ -104,7 +125,12 @@ client var left: [Left] = []
 
 client fn dress(body: Model) -> Worn {
     let root = (body.FindFirstChild("RootPart") as? BasePart)!
-    let made = Worn(model: body, root: root, sizes: [1, 2, 3, 4].map(|size| (body.FindFirstChild("MeshBody{size}") as? BasePart)!))
+    let sizes = [1, 2, 3, 4].map(|size| (body.FindFirstChild("MeshBody{size}") as? BasePart)!)
+    let made = Worn(model: body, root: root, sizes: sizes, holds: [])
+
+    for name in ["MeshGun", "MeshMagazine"] {
+        made.holds.push(body.FindFirstChild(name) as? BasePart ?? continue)
+    }
 
     for name in NAMES {
         let bone = (root.FindFirstChild(name, true) as? Bone)!
@@ -112,10 +138,7 @@ client fn dress(body: Model) -> Worn {
         made.off.push(bone.CFrame.Inverse())
     }
 
-    for size in made.sizes {
-        size.Transparency = 1
-    }
-
+    made.unseen()
     body.Parent = workspace
     made
 }
@@ -135,7 +158,7 @@ pub client fn is_shown(id: int) -> bool {
 }
 
 -- What a soldier wears from now on: a Model with a `RootPart` that holds the bones, and the four meshes `MeshBody1` to
--- `MeshBody4`, the finest first.
+-- `MeshBody4`, the finest first. A `MeshGun` and a `MeshMagazine` in it are seen when the body is.
 pub client fn wear(id: int, body: Model) {
     dressed += 1
     worn[id] = dress(body)
@@ -259,8 +282,7 @@ pub client fn hide(id: int) {
     let man = worn[id] ?? return
 
     if man.size > 0 {
-        man.sizes[man.size].Transparency = 1
-        man.size = 0
+        man.unseen()
         man.anew()
     }
 }
