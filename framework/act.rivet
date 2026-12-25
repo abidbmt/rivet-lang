@@ -3658,8 +3658,9 @@ pub struct Screen[N, O, K, H, E] {
         self.mine.part = self.left
         self.show_others(dt)
 
+        -- In a `spawn` of its own, so that a long frame says whether the game's drawing took it.
         if let drawn = self.drawn {
-            drawn(dt)
+            spawn { drawn(dt) }
         }
     }
 

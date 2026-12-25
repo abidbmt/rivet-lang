@@ -50,6 +50,8 @@ pub struct Seat {
 
     -- How loud another's jet goes by, from 0 to 1.
     passes: number = 0
+
+    fires: bool = false
 }
 
 pub struct Voice {
@@ -69,6 +71,7 @@ pub struct Voice {
     tears: Tone = Tone()
     brake: Tone = Tone()
     horn: Tone = Tone()
+    gun: Tone = Tone()
 
     -- What the ear has followed so far.
     trembles: number = 0
@@ -113,7 +116,8 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
     let hard = math.clamp(press / 0.35, 0.2, 1.3) ^ 0.5
     voice.trembles = follow(voice.trembles, math.max(part(past, -1, 5) * hard, seat.wake), 0.06, dt)
     voice.lost = follow(voice.lost, part(past, LETS_GO - 5, LETS_GO + 1) * hard, 0.08, dt)
-    let warns = 1 - 0.4 * voice.speaks
+    voice.gun.loud = follow(voice.gun.loud, if seat.fires { 1.2 } else { 0 }, if seat.fires { 0.01 } else { 0.03 }, dt)
+    let warns = (1 - 0.4 * voice.speaks) * (1 - 0.25 * voice.gun.loud)
     let lifts = math.clamp(seat.alpha / TWISTS * blows, 0, 1)
     let yields = (1 - 0.4 * math.max(lifts * 0.6, voice.trembles * 0.6, voice.lost)) * (1 - 0.35 * seat.passes) * warns
 
@@ -155,6 +159,9 @@ pub enum Beat {
     Light
     Out
 
+    -- The gun's last round.
+    Stops
+
     -- He breathes in or out at rest, holds his breath against the pull and changes it in half a second, or pants after.
     -- How hard, from 0 to 1.
     In(hard: number)
@@ -176,6 +183,7 @@ struct Breath {
 -- What it said, and how long ago.
 struct Warned {
     lit: bool? = nil
+    fired: bool = false
     slow: bool = false
     low: number = 100
     fuel: number = 100
@@ -297,6 +305,12 @@ pub fn beats(voice: Voice, seat: Seat, dt: number) -> [Beat] {
 
     voice.warned.lit = lit
 
+    if voice.warned.fired and not seat.fires {
+        list.push(.Stops)
+    }
+
+    voice.warned.fired = seat.fires
+
     if let beat = breathe(voice, seat.load, dt) {
         list.push(beat)
     }
@@ -319,6 +333,7 @@ pub struct Past {
     roar: Tone = Tone()
     rip: Tone = Tone()
     far: Tone = Tone()
+    guns: Tone = Tone()
 }
 
 -- So near, in metres, it is as loud as it gets.
@@ -330,7 +345,7 @@ let DEEP_THROUGH = 1.5
 let HIGH_THROUGH = 0.45
 
 -- `ahead` is 1 for an ear before its nose and -1 for one behind it. `inside` is for an ear under a canopy.
-pub fn sound_past(past: Past, power: number, ahead: number, metres: number, pitch: number, inside: bool) {
+pub fn sound_past(past: Past, power: number, ahead: number, metres: number, pitch: number, inside: bool, fires: number = 0) {
     let dry = math.clamp(power / DRY, 0, 1)
     let more = math.clamp((power - DRY) / (100 - DRY), 0, 1)
     let burns = if more > 0.02 { 0.55 + 0.45 * more } else { 0 }
@@ -349,6 +364,7 @@ pub fn sound_past(past: Past, power: number, ahead: number, metres: number, pitc
     past.roar.loud = roars * (1 - 0.85 * away) * if inside { DEEP_THROUGH * 0.6 * falls } else { high }
     past.rip.loud = 0.95 * burns * behind ^ 1.6 * (1 - part(metres, 400, 2500)) * high
     past.far.loud = roars * (0.45 + 0.75 * away) * deep
+    past.guns.loud = 1.4 * fires * (0.5 + 0.5 * front) * deep
 
     for tone in [past.nose, past.roar, past.rip, past.far] {
         tone.speed = pitch
@@ -364,6 +380,9 @@ pub struct Was {
     goes: Vector3
     nose: Vector3
     power: number
+
+    -- 1 while its gun fires.
+    fires: number = 0
 }
 
 -- How fast sound goes here, in metres a second, and how far back it is kept, in seconds.
@@ -419,6 +438,7 @@ fn between(a: Was, b: Was, x: number) -> Was {
         goes: a.goes.Lerp(b.goes, x),
         nose: a.nose.Lerp(b.nose, x),
         power: math.lerp(a.power, b.power, x),
+        fires: b.fires,
     )
 }
 
@@ -524,6 +544,25 @@ fn heard_in(seconds: number, seat: Seat) -> [Beat] {
     }
 
     list
+}
+
+test("the gun sounds as long as it fires, and ends once") {
+    let voice = Voice()
+    let seat = Seat(height: 3000, speed: 250)
+    var ends = 0
+
+    for tick in 1..120 {
+        seat.fires = tick > 30 and tick <= 90
+        ends += beats(voice, seat, STEP).count(|beat| beat is .Stops)
+        sound(voice, seat, STEP)
+
+        if tick == 60 {
+            expect(voice.gun.loud > 1)
+        }
+    }
+
+    expect(ends == 1)
+    expect(voice.gun.loud < 0.01)
 }
 
 test("at 9 g the breath is held for three seconds at a time") {

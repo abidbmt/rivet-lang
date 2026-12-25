@@ -1,7 +1,9 @@
+use ailing.{draw_ails}
 use arena.{arena, screen}
 use dashboard.{read_dials}
 use drawn.{draw_all}
 use front.{new_car, run_front}
+use fumes.{draw_fumes}
 use ground.{my_ground}
 use hear.{hear}
 use measure.{note}
@@ -68,12 +70,14 @@ client {
     screen.drawn = |dt| {
         note(dt)
         draw_all(dt)
+        draw_fumes()
         draw_shots(dt)
         look(dt)
         draw_valley(dt)
         hear(dt)
         draw_picture(dt)
         tell()
+        draw_ails()
         read_dials()
     }
 

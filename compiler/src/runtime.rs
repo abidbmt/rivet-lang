@@ -566,7 +566,10 @@ RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and me
 			logs = service
 		end
 	end)
-	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	-- When each was last told of, and how long it had run. Told of again half a minute later, or at once
+	-- when it runs twice as long: one of 5 ms would hide one of 80.
+	local slow, longest = {}, {}
+	local begin, finish = debug.profilebegin, debug.profileend
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 	function rivet_thread(
@@ -596,8 +599,8 @@ RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and me
 				if finish then
 					finish()
 				end
-				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
-					slow[started] = t
+				if took > 0.004 and (t - (slow[started] or -1000) >= 30 or took > 2 * longest[started]) then
+					slow[started], longest[started] = t, took
 					local ms = string.format("%.1f", took * 1000)
 					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
 						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)

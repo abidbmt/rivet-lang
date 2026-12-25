@@ -1,0 +1,72 @@
+use battle.{Fall}
+use seats.{crew_of, others}
+use things.{Car}
+
+-- A miss has its reason too: where a shell came down, beside the vehicle that it was most likely meant for.
+
+let MEANT = 0.06         -- radians between the shot and a vehicle, for it to be meant
+let CLOSE = 1.5          -- metres to a side that still hit something as wide as a vehicle
+let SHOWS = 4            -- seconds
+
+client var text = ""
+client var ends = 0.0
+
+pub client fn why_missed() -> string {
+    if os.clock() < ends { text } else { "" }
+}
+
+client remote fn hear_miss(why: string) {
+    text = why
+    ends = os.clock() + SHOWS
+}
+
+fn flat(way: Vector3) -> Vector3 {
+    Vector3(way.X, 0, way.Z)
+}
+
+-- The nearest to its way, of those it could have been meant for.
+fn meant(fall: Fall) -> Car? {
+    let shot = flat(fall.at - fall.first)
+    var nearest = MEANT
+    var found: Car? = nil
+
+    for car in others(fall.from) {
+        let there = flat(car.motion.at.Position - fall.first)
+
+        if car.side != .West and not car.lost and there.Magnitude > 10 and shot.Angle(there) < nearest {
+            nearest = shot.Angle(there)
+            found = car
+        }
+    }
+
+    found
+}
+
+pub fn reason(fall: Fall) -> string? {
+    let car = meant(fall) ?? return nil
+    let way = flat(fall.at - fall.first).Unit
+    let there = flat(car.motion.at.Position - fall.first)
+    let far = there.Dot(way)
+    let short = far - flat(fall.at - fall.first).Magnitude
+    let right = -there.Dot(way.Cross(Vector3.yAxis))
+    let side = if right > 0 { "right" } else { "left" }
+    let name = car.model.table().name
+
+    if math.abs(right) > CLOSE {
+        "{math.round(math.abs(right))} m to the {side} of the {name}."
+    } else if short > 0 {
+        "The ground stopped it, {math.max(math.round(short), 1)} m before the {name}."
+    } else {
+        "Over the {name}, into the ground {math.round(-short)} m behind it."
+    }
+}
+
+pub fn tell_misses(falls: [Fall]) {
+    for fall in falls {
+        let why = reason(fall) ?? continue
+
+        for (man, _) in crew_of(fall.from) {
+            hear_miss(man.player ?? continue, why)
+        }
+    }
+}

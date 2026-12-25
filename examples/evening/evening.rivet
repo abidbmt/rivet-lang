@@ -49,8 +49,8 @@ pub player struct Mine {
     -- Whether their pouches are being filled.
     fills: bool = false
 
-    -- Whom they hear on their radio now, by the player's number.
-    on_air: [int] = []
+    -- Whom they hear on their radio now.
+    on_air: [Player] = []
 }
 
 fn hand_over(man: Trooper) {
