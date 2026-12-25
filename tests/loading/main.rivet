@@ -143,9 +143,10 @@ fn there_at(shapes: int, asks: number, came: number, grows: [(number, number)]) 
             }
         }
 
-        pictures.look(at, if at >= asks and at < came { shapes * 4 } else { 0 }, if at >= came { shapes * 4 } else { 0 }, takes)
+        pictures.look(at, if at >= asks and at < came { shapes } else { 0 }, if at >= came { shapes } else { 0 })
+        pictures.weigh(at, takes, at < came)
 
-        if at > asks and pictures.there(at) {
+        if at > asks and pictures.there(at) and pictures.quiet(at) {
             return at
         }
 
@@ -171,10 +172,54 @@ test("a new picture is waited for until the device has finished it") {
     expect(two > 17 and two < 18)
 }
 
+test("what else takes memory meanwhile doesn't count as the new picture") {
+    let pictures = Pictures()
+    pictures.weigh(0.5, 20, true)
+    pictures.look(1, 1, 0)
+
+    -- The world of a game, before the picture has come, and something small that is fetched after it.
+    pictures.weigh(1.5, 25, false)
+    pictures.look(2.9, 0, 1)
+    pictures.weigh(3, 30, true)
+    expect(not pictures.there(5.8))
+
+    pictures.weigh(5.9, 40, false)
+    expect(not pictures.there(6))
+    expect(pictures.there(8))
+}
+
+test("a picture that comes finished is waited for while Roblox fetches it") {
+    -- One of 4,096 pixels: its ids are never asked for, and it grows in steps from 3.6 seconds on, until 7.
+    let pictures = Pictures()
+    var at = 0.0
+    var takes = 60.0
+    var quiet_at: number? = nil
+
+    while at < 12 {
+        if at > 3.5 and at < 7 {
+            takes += 0.3
+        }
+
+        pictures.look(at, 0, 0)
+        pictures.weigh(at, takes, at < 7)
+        expect(pictures.there(at))
+
+        if pictures.quiet(at) {
+            quiet_at = quiet_at ?? at
+        }
+
+        at += 0.1
+    }
+
+    let opens = quiet_at ?? 0
+    expect(opens > 7.4 and opens < 8)
+}
+
 test("a picture Roblox has finished isn't waited for, and one that never comes keeps nobody") {
     let pictures = Pictures()
-    pictures.look(1, 0, 0, 20)
-    pictures.look(3, 0, 0, 22)
+    pictures.look(1, 0, 0)
+    pictures.weigh(1, 20, false)
+    pictures.weigh(3, 22, false)
     expect(pictures.there(3))
 
     let never = there_at(1, 1, 2, [])
