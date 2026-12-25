@@ -18,8 +18,8 @@ fn stays(guard: Guard, night: bool) -> bool {
 fn long(guard: Guard, night: bool) -> bool {
     if guard.asleep or night and guard.calls > 10
         and not guard.hurt {
-        return true
-    }
+            return true
+        }
 
     false
 }
