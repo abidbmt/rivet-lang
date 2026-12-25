@@ -16,9 +16,10 @@ use measure.{pressed, struck}
 use numbers.{METRE, numbers}
 use rivet.figure.{Drawn, draw_body}
 use rivet.shapes.{shapes}
+use rivet.worn.{left_at}
 use shown.{hand}
 use others.{stance_of}
-use soldier.{Hands, Near, Soldier, facing, fallen, start}
+use soldier.{Hands, Near, Soldier, facing, fallen, go, start}
 use view.{looking, gun, held, played, shown}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
@@ -731,6 +732,28 @@ test("a magazine is fired in two and a quarter seconds, and changed in three") {
     await task.wait(2.5)
     print("{own.rifle.rounds} rounds, {own.rifle.spare}")
     expect(own.rifle.rounds == 31 and own.rifle.spare.len() == 5)
+}
+
+client remote fn bodies_left() -> [Vector3] {
+    left_at()
+}
+
+test("who fell goes on lying there on a player's screen after he got up elsewhere") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    let bot = dummy(-6, 20)
+    man.near.body.at = metres(-6, 0, 32)
+    await task.wait(1)
+    let there = bot.near.body.at
+    bot.kept().home = metres(4, 0, 20)
+    go(bot, .Fallen(Vector3.zAxis * -1))
+    await task.wait(3)
+    expect((await bodies_left(ana)).len() == 0)
+    await task.wait(2)
+    let left = await bodies_left(ana)
+    expect(not fallen(bot.near) and left.len() == 1)
+    expect((left[1] - there).Magnitude < 2 * METRE)
 }
 
 test("two shots to the chest kill, and he is back at his place four seconds later") {
