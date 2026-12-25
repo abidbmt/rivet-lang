@@ -1,10 +1,12 @@
 use rivet.loading.{breathe}
-use arena.{screen}
+use arena.{arena, screen}
+use death.{is_dark}
 use field.{Field, field}
 use kit.{Shapes, copied, finished, place_of, shape}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use rivet.walk.{ahead_of}
 use soil.{Soil, soil_at}
+use soldier.{fallen, go}
 use pieces.{Stood}
 use stands.{stood, tuft_at}
 
@@ -166,15 +168,32 @@ client fn plant(square: Vector3, far: number, field: Field) {
     }
 }
 
+-- So many squares are planted in one frame while the picture is dark, before a new life elsewhere: a thousand at once
+-- stop the game for a moment.
+let PLANTED = 80
+
+-- The squares round the eye where nothing was planted yet, the furthest first.
+client let bare: [Vector3] = []
+
+client fn plant_some() {
+    for _ in 1..if is_dark() { math.min(PLANTED, bare.len()) } else { bare.len() } {
+        let where = bare.pop()!
+        plant(where, (where - stands_at).Magnitude, field)
+    }
+}
+
 -- The tufts go along with the eye: those left behind come up again before it.
 client fn move_tufts() {
     let eye = workspace.CurrentCamera?.CFrame.Position ?? return
     let square = Vector3(math.floor(eye.X / METRE / SQUARE), 0, math.floor(eye.Z / METRE / SQUARE))
 
     if square == stands_at {
+        plant_some()
         return
     }
 
+    -- What was in reach already has what grows there, unless it still waits or is only planted from nearer.
+    let before = if bare.len() > 0 or short_within < NEAR { NOWHERE } else { stands_at }
     stands_at = square
     bed.Parent = workspace
     let reach = math.floor(NEAR / SQUARE)
@@ -189,17 +208,20 @@ client fn move_tufts() {
         }
     }
 
+    bare.clear()
+
     for i in -reach..reach {
         for j in -reach..reach {
             let where = square + Vector3(i, 0, j)
 
-            let far = (where - square).Magnitude
-
-            if far <= reach and grown[where] == nil {
-                plant(where, far, field)
+            if (where - square).Magnitude <= reach and (where - before).Magnitude > reach and grown[where] == nil {
+                bare.push(where)
             }
         }
     }
+
+    bare.sort(|a, b| (a - square).Magnitude > (b - square).Magnitude)
+    plant_some()
 }
 
 -- Short grass from now on only so many metres round the eye.
@@ -352,6 +374,59 @@ client remote fn lain_on() -> (number, number) {
     let flat = tuft.part.Size.Y
     await task.wait(2.6)
     (flat / high, tuft.part.Size.Y / high)
+}
+
+-- Squares round the eye that have their tuft, and those that lack it.
+client remote fn planted() -> (int, int) {
+    let reach = math.floor(NEAR / SQUARE)
+    var there = 0
+    var lack = 0
+
+    for i in -reach..reach {
+        for j in -reach..reach {
+            let where = stands_at + Vector3(i, 0, j)
+
+            if (where - stands_at).Magnitude > reach or tuft_at(field, where.X * SQUARE, where.Z * SQUARE) == nil {
+                continue
+            }
+
+            if grown[where] == nil {
+                lack += 1
+            } else {
+                there += 1
+            }
+        }
+    }
+
+    (there, lack)
+}
+
+test("the grass round the eye is all there after a walk, a jump and a new life") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    let (before, lacks) = await planted(ana)
+    expect(before > 300 and lacks == 0)
+
+    -- Seven metres a second over the field, and then elsewhere at once.
+    for i in 0..60 {
+        man.near.body.at = Vector3(-20 + i * 0.7, 0, 30) * METRE
+        await task.wait(0.1)
+    }
+
+    let (walked, walk_lacks) = await planted(ana)
+    expect(walked > 300 and walk_lacks == 0)
+    man.near.body.at = Vector3(-26, 0, -24) * METRE
+    await task.wait(0.5)
+    let (_, jump_lacks) = await planted(ana)
+    expect(jump_lacks == 0)
+
+    -- Back at the wall in the dark, where it is planted over some frames, the nearest first.
+    go(man, .Fallen(Vector3.zAxis))
+    await task.wait(numbers.fighting.back_in + 0.5)
+    expect(not fallen(man.near))
+    let (again, life_lacks) = await planted(ana)
+    expect(again > 300 and life_lacks == 0)
 }
 
 test("what grows at the foot of a wall is flat under somebody who lies there, and stands again once they are gone") {

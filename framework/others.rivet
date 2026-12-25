@@ -46,6 +46,12 @@ client var bodies: [int: Body] = [:]
 -- Further than anybody runs between two frames, in studs.
 client let JUMP = 3 / 0.28
 
+-- A picture that is worked out over a few frames before a cut, while another is on the screen: how everybody stands in
+-- it. A body goes on from the frame before, so the first frames of a picture take it from nothing: nobody should see them.
+pub struct Ahead {
+    bodies: [int: Body] = [:]
+}
+
 -- What a frame draws them by.
 pub struct Drawing[G, N] {
     ground: G
@@ -60,44 +66,48 @@ pub struct Drawing[G, N] {
     dt: number
     eye: Eye
 
-    -- Whether it goes on the screen, or is only worked out: a replay runs its first moments ahead unseen.
-    shows: bool = true
+    -- What it is worked out for, unseen, or `nil` for what goes on the screen: see `cut_to`.
+    ahead: Ahead? = nil
 
     -- Whether the fallen go on lying where they fell once they stand elsewhere. Not in a look back at a moment.
     stay: bool = false
 }
 
-client fn body_of(id: int, feet: Vector3, stays: bool) -> Body {
+client fn body_of[G, N](id: int, feet: Vector3, now: Drawing[G, N]) -> Body {
+    let all = now.ahead?.bodies ?? bodies
+
     -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
-    if let last = bodies[id] {
+    if let last = all[id] {
         if (feet - last.at.Position).Magnitude < JUMP {
             return last
         }
 
-        if stays and last.drawn.fall != nil {
+        if now.stay and now.ahead == nil and last.drawn.fall != nil {
             leave(id)
         }
     }
 
     let body = Body()
-    bodies[id] = body
+    all[id] = body
     body
 }
 
 -- One who costs little in this frame, by a step that others share or because they wait, or `false` for one who needs
 -- working out.
 client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G, N]) -> bool {
-    if let body = bodies[man.id] {
+    let ahead = now.ahead
+
+    if let body = (ahead?.bodies ?? bodies)[man.id] {
         body.late += now.dt
 
-        if body.rests > 0 and is_shown(man.id) {
+        if body.rests > 0 and (ahead != nil or is_shown(man.id)) {
             body.rests -= 1
             return true
         }
     }
 
     let glance = glanced(man, now.how, now.moment, now.nearer) ?? return false
-    let body = body_of(man.id, glance.feet, now.stay)
+    let body = body_of(man.id, glance.feet, now)
     let size = now.eye.size(glance.feet)
     let seen = now.eye.sees(glance.feet)
 
@@ -105,7 +115,7 @@ client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G
         return false
     }
 
-    if now.shows {
+    if ahead == nil {
         show(man.id, body, size, seen, body.late)
     }
 
@@ -115,12 +125,14 @@ client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G
 
 -- One soldier in this frame. `stance` works out how they stand, and is asked only where that shows.
 pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, H], now: Drawing[G, N], stance: fn() -> Stance) {
-    if not has_room(man.id, now.eye.size(man.near.person().body.at)) {
-        return
-    }
+    if now.ahead == nil {
+        if not has_room(man.id, now.eye.size(man.near.person().body.at)) {
+            return
+        }
 
-    if not wears(man.id) {
-        wear(man.id, now.dress(man.near))
+        if not wears(man.id) {
+            wear(man.id, now.dress(man.near))
+        }
     }
 
     if draw_cheap(man, now) {
@@ -128,23 +140,29 @@ pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, 
     }
 
     let stance = stance()
-    let body = body_of(man.id, stance.feet, now.stay)
+    let body = body_of(man.id, stance.feet, now)
     let size = now.eye.size(stance.feet)
     let seen = now.eye.sees(stance.feet)
     draw_far(body, stance, now.ground, now.dt, size, seen)
 
-    if now.shows {
+    if now.ahead == nil {
         show(man.id, body, size, seen, now.dt)
     }
 
     body.late = 0
 }
 
--- As after a cut in a film, when a replay begins or ends: everybody stands on new feet, and nothing of the moment
--- before goes on in them. They keep their models, since to put on a new one takes a millisecond each.
-pub client fn start_over() {
-    bodies.clear()
+-- As after a cut in a film, when a replay begins or ends: everybody stands as they do in the picture that was worked out
+-- ahead, and nothing of the one before goes on in them. They keep their models, since to put on a new one takes a
+-- millisecond each.
+pub client fn cut_to(ahead: Ahead) {
+    bodies = ahead.bodies
     move_anew()
+}
+
+-- The same with nothing worked out: everybody stands on new feet.
+pub client fn start_over() {
+    cut_to(Ahead())
 }
 
 -- One who isn't to be seen in this frame but will be again, so their model stays: `there` of `draw_only` says yes.
@@ -181,16 +199,16 @@ pub client fn body_seen(id: int) -> Body? {
 }
 
 -- Somebody fired along `way`: their gun jumps, on the bullet's line.
-pub client fn show_shot(of: int, way: Vector3) {
-    if let body = bodies[of] {
+pub client fn show_shot(of: int, way: Vector3, ahead: Ahead? = nil) {
+    if let body = (ahead?.bodies ?? bodies)[of] {
         shot_by(body.drawn, way)
     }
 }
 
 -- Somebody was hit, by a bullet from there: it throws them, and they bend over the wound. For a picture that begins
 -- later, `ago` is how many seconds before it that was.
-pub client fn show_hit(of: int, from: Vector3, number: int, ago: number = 0) {
-    if let body = bodies[of] {
+pub client fn show_hit(of: int, from: Vector3, number: int, ago: number = 0, ahead: Ahead? = nil) {
+    if let body = (ahead?.bodies ?? bodies)[of] {
         let (_, yaw, _) = body.at.ToOrientation()
         body.goes_alone(yaw)
         struck_by(body.drawn, body.chest() - from, number, ago)
