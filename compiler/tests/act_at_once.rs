@@ -161,7 +161,7 @@ fn a_kept_moment_plays_again() {
     let told = open(&["--at", "15"]);
     for part in [
         "seconds of the whole run",
-        "at  15",
+        "at     15 60 frames",
         "told [\"Hopped\", 1]",
         "As it went, whatever the rules say",
         "the camera was compared in 1",

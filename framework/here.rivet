@@ -936,8 +936,9 @@ client fn keep_run() {
 
         let first = Players.GetPlayers().all(|player| player.UserId >= Players.LocalPlayer!.UserId)
 
+        parts += 1
+
         if first {
-            parts += 1
             let id = "{math.floor(os.time())}-run{parts}"
             mark(id)
             spawn { await keep_mine(id, PART, PART_AFTER) }

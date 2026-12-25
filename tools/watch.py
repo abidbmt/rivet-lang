@@ -422,7 +422,9 @@ def ask_the_pc(ask, game, play):
     if ask.send:
         if not os.path.exists(kept) or json.load(open(kept)) != now:
             sys.exit("Refused: this request with this place wasn't checked. Run it without `--send` and look at its stills.")
-        to, why = jobs.send(job, build, " ".join(ask.send.split()))
+        # A time that is measured while the run keeps itself is no time of the game's.
+        keeps = not job.runs and any(re.search(r"^ *moment_key(_alone)?\(", open(f).read(), re.M) for f in glob.glob(f"{game}/*.rivet"))
+        to, why = jobs.send(job, build, " ".join(ask.send.split()), keeps)
         if to:
             keep_code(game, job.name)
         sys.exit(f"Refused: {why}" if why else print(f"{to}\nTell the coordinator its name: the PC doesn't see new files by itself."))
