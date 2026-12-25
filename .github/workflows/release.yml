@@ -112,7 +112,8 @@ jobs:
 
       - name: Tests
         working-directory: compiler
-        run: cargo test
+        # All of them, so one run shows every test that doesn't fit a system.
+        run: cargo test --no-fail-fast
 
       - name: rivet, numbered, without debug info
         working-directory: compiler

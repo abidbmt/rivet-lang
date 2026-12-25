@@ -1,3 +1,5 @@
+use rivet.keycap.{keycap}
+
 input struct Net {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -41,7 +43,7 @@ client {
             _ => 1
         })
 
-        InputActionLabel(InputAction: Net.swing)
+        keycap(Net.swing)
 
         TextLabel(Text: "jar {Net.jar.GetState()}", Visible: UserInputService.PreferredInput != .Touch)
     }

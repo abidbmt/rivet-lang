@@ -3,6 +3,7 @@ use look.{PANEL, LIGHT, DIM, GOLD, SHELL}
 use flock.{Flock, feed, board}
 use meadow.{Hands, Board}
 use say.{Say}
+use rivet.keycap.{keycap}
 use rivet.note.{note}
 use rivet.window.{fit, room}
 
@@ -115,7 +116,7 @@ client fn hatchery() -> ScreenGui {
 
             Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
                 UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
-                InputActionLabel(InputAction: Hands.work, Size: UDim2(0, 26, 0, 26), TextColor3: LIGHT)
+                keycap(Hands.work, high: 24)
 
                 TextLabel(
                     Text: Say.HowTo,

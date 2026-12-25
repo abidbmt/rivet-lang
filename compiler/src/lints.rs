@@ -30,6 +30,7 @@ mod lists;
 mod older;
 mod silent;
 mod slips;
+mod studio;
 
 /// Every lint, each with its own name, which the editor shows beside the
 /// warning.
@@ -206,6 +207,9 @@ pub enum Lint {
     /// Two actions of one `input struct` with the same key or button, which
     /// one press does both of.
     SharedKey,
+    /// `UIBlur()`, `camera.ProjectionType = .Orthographic`: a class or a
+    /// property that only Studio has, with a beta feature on (`studio.rs`).
+    StudioOnly,
 }
 
 impl Lint {
@@ -274,6 +278,7 @@ impl Lint {
             Lint::Untraded => "untraded",
             Lint::Unseen => "unseen",
             Lint::SharedKey => "shared_key",
+            Lint::StudioOnly => "studio_only",
         }
     }
 
@@ -1866,6 +1871,7 @@ impl<'a> Linter<'a> {
         self.lost_keys();
         self.slips_run();
         self.slips_written();
+        self.studio_only();
         let p = self.p;
         for b in self.blocks() {
             for s in &b.stmts {

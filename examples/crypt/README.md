@@ -27,6 +27,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [masonry.rivet](masonry.rivet) | Which stone lies where, worked out from the map: a changed map builds itself anew |
 | [built.rivet](built.rivet) | The dark blocks behind the stone that stop a look and a sound, and the stone on each screen |
 | [lamps.rivet](lamps.rivet), [chest.rivet](chest.rivet) | Torches, candles, the moon on the steps, the air; the chest and its shrine |
+| [holds.rivet](holds.rivet) | What always holds, asked while it is tested and played, and each control by itself |
 | [placed.rivet](placed.rivet) | The test that nothing drawn stands more than a hand into the open floor |
 | [fighter.rivet](fighter.rivet) | What a fighter is, who knows what of them, and where [the fight](../../docs/guides/swords.md) finds its part of it |
 | [fight.rivet](fight.rivet) | The step: the fight, then the legs, and lying until a friend helps |
@@ -59,6 +60,25 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 **One finds the way by looking.** The moon shines down the steps at the end of the long passage, and the shrine with the chest glows gold at the end of the other. The hall has red cloth, one room is full of bones, one lies under water.
 
 W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to three times in a row; R is the heavy blow, which beats a shield aside. The right button raises the shield: raised just before the sword arrives, it parries, and the enemy stands open. E opens the chest, and raises a friend while you hold it. C opens what you own.
+
+## What has to hold
+
+| What | Asked by |
+|---|---|
+| Everybody is on the floor and in the open, and nobody stands in a wall, in the chest or in another. Two players go through each other: neither can shut the other in | [holds.rivet](holds.rivet), all the time |
+| Who stands has health, and nobody has more than they can | holds.rivet, all the time |
+| At most two strike at a player at a time, and a brute strikes alone | holds.rivet, all the time |
+| Whoever comes in the rush reaches the players, and is held up nowhere | holds.rivet, all the time |
+| Of what one wears there is one thing on each spot | holds.rivet, all the time |
+| The camera is in the open | holds.rivet, all the time |
+| Each control does something, and more of it does more | holds.rivet |
+| What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet) |
+| The sword that is drawn is the one that cuts, and a foot that is down doesn't slide | [figured.rivet](figured.rivet) |
+| A shield raised in time on the player's screen counts | [played.rivet](played.rivet) |
+| Nobody is stuck, whatever is pressed | played.rivet |
+| Whoever comes in has a place of their own, away from the enemies | played.rivet |
+| Wherever the server stops, no thing is lost and none is there twice | played.rivet |
+| A blow is heard to come | [sound_played.rivet](sound_played.rivet) |
 
 ## Whose work is in it
 

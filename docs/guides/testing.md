@@ -9,7 +9,7 @@ Rivet's tests run without Studio. Tests of game logic run on Luau in a moment; t
 
 ## A test
 
-`test("what it checks") { ... }` at the top level of any file of the game. `expect(ok)` fails the test when `ok` is false; for a comparison, a failure shows both sides.
+`test("what it checks") { ... }` at the top level of any file of the game. `expect(ok)` fails the test when `ok` is false; for a comparison, a failure shows both sides, and for `expect(a and b)` it names the one that isn't so.
 
 ```rivet
 enum Side {
@@ -418,7 +418,7 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 
 ## A full server
 
-`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
+`rivet test --verbose` shows what each test printed (without it, the report shows what a failed test printed, and says how many others did), and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
 
 ```text
 $ rivet test my-game --verbose
@@ -553,17 +553,17 @@ a test player's side never hears `Part.Touched` (pads.rivet:17): it goes on with
 
 ## What no test ran
 
-`--coverage` lists the lines no test ran, among every function a test could call:
+`--coverage` lists the game's lines no test ran, on Luau or on the stand-in server, without the tests' own, the framework's and the packages':
 
 ```text
 $ rivet test examples/beacons --coverage
 ...
-coverage: 103 of 163 lines ran
-  rules.rivet:57-59     match side {
-  rules.rivet:64-68     match weapon {
+coverage: 322 of 726 lines ran
+  rules.rivet:31-35      match self {
+  rules.rivet:42-44      Scatter => 60
 ```
 
-The players' sides are counted on their own, after it: `on the players' sides, coverage: 565 of 633 lines ran`.
+The players' sides are counted on their own, after it: `on the players' sides, coverage: 550 of 652 lines ran`.
 
 ## A game that plays itself
 

@@ -1,0 +1,49 @@
+-- What only Roblox Studio has, while its beta feature is on: a published game's
+-- players don't have it. A program that makes or sets one is warned
+-- (src/lints/studio.rs). Written by hand, and kept by the daily watch, which runs
+-- `python3 tools/studio-only.py` (platform/watch.md).
+--
+-- beta <its name in Studio> | <its post> | <the day it was last read> | <Roblox's flag for it>
+--   class X           whoever makes an X
+--   prop X.P          whoever sets P of an X, but not to false
+--   prop X.P Item     whoever sets it to that item
+--   instead ...       what to write today, where Rivet has it
+--
+-- Only what is sure is here. Left out, on 2026-12-25: MaterialVariant.AlphaMode
+-- (t/4406303, some players have it already), Camera.ViewStretch (t/4966772 doesn't
+-- say) and CreateSurfaceAppearanceAsync with asset ids (t/4977713), which a line of
+-- code doesn't always show.
+
+beta InputActionLabel | 4779420 | 2026-12-25 | InputActionLabelBetaFeature
+  class InputActionLabel
+  instead write `keycap(Keys.jump)` of `use rivet.keycap.{keycap}`, which draws an action's key for every player
+
+beta UIBlur | 5025072 | 2026-12-25 | UIBlurBetaFeature
+  class UIBlur
+
+beta Orthographic Camera | 4966772 | 2026-12-25 | OrthographicCameraBetaFeature
+  prop Camera.ProjectionType Orthographic
+
+beta AnimatedImage | 5012654 | 2026-12-25 | AnimatedImagesBetaFeature2
+  class AnimationPlayer
+
+beta ParticleEmitter Detail & Warp Effects | 5016333 | 2026-12-25 | ParticleTextureEffectsBetaFeature
+  prop ParticleEmitter.AlphaErosion
+  prop ParticleEmitter.DetailEnabled
+  prop ParticleEmitter.WarpEnabled
+  prop ParticleEmitter2D.AlphaErosion
+  prop ParticleEmitter2D.DetailEnabled
+  prop ParticleEmitter2D.WarpEnabled
+
+beta New Video API | 3972775 | 2026-12-25 | VideoApiBetaFeature
+  class VideoDisplay
+  class VideoPlayer
+  instead write `VideoFrame(Video: ...)`, which every player has
+
+beta Layered Clothing Fitting Maps | 5014752 | 2026-12-25 | LayeredClothingDeformationMapsBetaFeature
+  prop WrapLayer.NonUniformScaleContent
+  prop WrapLayer.RotateUniformScaleContent
+  prop WrapLayer.UniformScaleContent
+
+beta Next Generation Physics Solver | 5012672 | 2026-12-25 | NextGenerationPhysicsSolverBetaFeature
+  prop Workspace.NextGenerationPhysicsSolver Enabled

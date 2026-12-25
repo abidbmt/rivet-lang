@@ -1,3 +1,5 @@
+use rivet.keycap.{keycap}
+
 input struct Moves {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -39,7 +41,7 @@ client {
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Hints", Parent: gui) {
-        InputActionLabel(InputAction: Moves.wave)
+        keycap(Moves.wave)
 
         TextLabel(Text: "waving {Moves.wave.GetState()}")
     }

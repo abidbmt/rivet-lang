@@ -26,9 +26,17 @@ arena.before = |_| {
     feel()
 }
 
--- Where each of the group comes down the steps.
-fn home(number: int) -> Vector3 {
-    middle(5 + number, 34)
+-- Where the next one comes down the steps: a square that is nobody's.
+fn home() -> Vector3 {
+    for number in 0..24 {
+        let at = middle(5 + number % 5, 34 - number // 5)
+
+        if not arena.at.things().any(|man| man.near.side == 1 and man.kept().home == at) {
+            return at
+        }
+    }
+
+    middle(5, 34)
 }
 
 fn leave(man: Fighter) {
@@ -50,13 +58,14 @@ fn fill_up() {
     }
 
     while players > 0 and players + companions.len() < GROUP {
-        add_companion(home(players + companions.len()))
+        add_companion(home())
     }
 }
 
 on Players.entered |player, stay| {
+    let at = home()
     let man = arena.add(player)
-    man.kept().home = home(playing() - 1)
+    man.kept().home = at
     come_in(man)
     fill_up()
 

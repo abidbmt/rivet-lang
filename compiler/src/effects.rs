@@ -1664,6 +1664,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             Builtin::Error
             | Builtin::Expect
             | Builtin::ExpectCmp(_)
+            | Builtin::ExpectAll
             | Builtin::ParseInt
             | Builtin::ParseNumber
             | Builtin::Quote

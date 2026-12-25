@@ -639,6 +639,7 @@ $ rivet test range
 ok    a hit knocks a plate down, and it comes back
 ok    a gun being reloaded doesn't fire
 2 tests: 2 passed, 0 failed
+2 tests printed something: --verbose shows it
 ```
 
 `press` takes a key, a gamepad button such as `.ButtonX`, or the words on a phone's button, `press(ana, "Reload")`. A test's lines are the server's, so it can't look at Ana's screen. That is why the text is made by a function, `line`, which a test can call. [Testing](guides/testing.md#players) has all a test's player can do.
