@@ -29,6 +29,8 @@ The version is left out when the dump is of the build the docs name. A member a 
 
 `tells.txt` lists the properties that change without their changed signal, and those that never change: a screen reads the first again every frame, and listens to every other (`src/follow/heard.rs`). It is written by hand. `python3 tools/roblox-tells.py` sets every property on a real server in a few seconds, and names each quiet one the list lacks.
 
+`studio-only.txt` lists the classes and properties that only Studio has, each under its beta feature, with Roblox's post and the day it was last read. The API dump lists them like any other, so the compiler warns of a program that makes or sets one (`src/lints/studio.rs`). It is written by hand; `python3 tools/studio-only.py` says which betas may be over.
+
 `rollouts.txt` comes from the same dump: every switch for a change Roblox rolls out, a service's property of type `Enum.RolloutState` that a place file holds, whether or not a script may read it. `rivet test --roblox --next` turns on each one the test place leaves at `Default` (`src/next.rs`).
 
 ## What it keeps, and how it types

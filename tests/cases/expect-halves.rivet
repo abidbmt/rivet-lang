@@ -1,0 +1,49 @@
+-- `expect(a and b)` fails with the side that isn't so.
+enum Mood { Dry, Wet, Ripe(days: int) }
+
+struct Bed {
+    mood: Mood = .Dry
+    holds: int? = nil
+}
+
+fn water(bed: Bed) {
+    bed.mood = .Wet
+    bed.holds = 4
+}
+
+test("both are so") {
+    let bed = Bed()
+    water(bed)
+    expect(bed.mood is .Wet and bed.holds != nil and bed.holds! == 4)
+}
+
+test("the first isn't") {
+    let bed = Bed()
+    expect(bed.holds != nil and bed.holds! == 4)
+}
+
+test("the last isn't, and what it reads is there by then") {
+    let bed = Bed()
+    water(bed)
+    expect(bed.holds != nil and bed.holds! > 4)
+}
+
+test("the case isn't") {
+    let bed = Bed()
+    expect(bed.holds == nil and bed.mood is .Wet)
+}
+
+test("each of two lines") {
+    let bed = Bed()
+    water(bed)
+
+    expect(
+        bed.mood is .Wet and
+            bed.holds == 5
+    )
+}
+
+test("one of either") {
+    let bed = Bed()
+    expect((bed.holds == 1 or bed.holds == 2) and bed.mood is .Dry)
+}

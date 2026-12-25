@@ -1,0 +1,20 @@
+ok    both are so
+FAIL  the first isn't
+      expect-halves.rivet:22: expect(bed.holds != nil)
+        left:  nil
+        right: nil
+FAIL  the last isn't, and what it reads is there by then
+      expect-halves.rivet:28: expect(bed.holds! > 4)
+        left:  4
+        right: 4
+FAIL  the case isn't
+      expect-halves.rivet:33: expect(bed.mood is .Wet)
+        it was: Dry
+FAIL  each of two lines
+      expect-halves.rivet:42: expect(bed.holds == 5)
+        left:  4
+        right: 5
+        at expect-halves.rivet:40, in the test
+FAIL  one of either
+      expect-halves.rivet:48: expect(bed.holds == 1 or bed.holds == 2)
+6 tests: 1 passed, 5 failed

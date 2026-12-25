@@ -14,7 +14,7 @@ let FROZE = 0.1
 client var so_far = 0.0
 
 client {
-    on RunService.RenderStepped |dt| {
+    on RunService.PreRender |dt| {
         if game.IsLoaded() {
             so_far += math.min(dt, FROZE)
         }

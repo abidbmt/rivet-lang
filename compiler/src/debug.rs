@@ -517,6 +517,7 @@ impl Debuggee {
                 skipped: false,
                 unchecked,
                 part: false,
+                hides: false,
             },
         })
     }

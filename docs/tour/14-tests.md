@@ -181,6 +181,7 @@ end
 $ rivet test tour
 ok    each player is welcomed, and a wave reaches everyone
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 `await leave(ana)` waits until her saves are written, and the same name joins again as the same player, so a test can check that progress survives a visit. `press(ana, .ButtonR2)` presses a key or button for her. [Testing](../guides/testing.md) has all of it, with coverage and runs on real Roblox.
