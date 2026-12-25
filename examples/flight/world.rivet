@@ -158,7 +158,7 @@ pub client fn build_world() {
 
     for part in build_field() {
         part.part.Parent = world
-        isles.push(Isle(part: part.part, middle: (Vector3(6200, 0, -10500) + FIELD + part.at) / STUD))
+        isles.push(Isle(part: part.part, middle: (FIELD + part.at) / STUD))
     }
 }
 

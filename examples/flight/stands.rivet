@@ -1,0 +1,221 @@
+use field.{FIELD, SOLID}
+use flight.{Body, axes}
+use grows.{GROWS}
+use heights.{TABLES, Table}
+use hills.{AROUND, ground_at, letter}
+use units.{STUD}
+
+-- What stands on the islands and can be flown into: each tree and house one sees, from grows.rivet, and the airfield's
+-- buildings.
+
+-- A strip is so many metres from north to south, and a square of it as wide.
+let CELL = 100
+let LETTERS = 88
+
+-- Farther than this from its middle, in metres, nothing of the aircraft meets anything: 8 m of nose and 12 of a house.
+let NEAR = 20.0
+
+-- Higher over the ground than this there is nothing: a tree of 20 m, a tower of 32 and half a wing's span.
+let TOP = 38.0
+
+-- A tree's crown is so wide at its foot, in metres, and comes to a point: the outermost twigs give way.
+let CROWN = 3.4
+
+-- One kind of an island's things: its strips' letters, and at which letter each square begins, 0 for an empty one.
+struct Pile {
+    strips: [string]
+    begins: buffer
+    each: int
+}
+
+struct Isle {
+    -- Its corner, in metres, and how many squares it has each way.
+    corner: Vector3
+    squares: int
+    piles: [Pile]
+}
+
+pub enum Met {
+    Tree
+    House
+}
+
+fn pair(letters: string, spot: int) -> int {
+    letter(letters, spot) * LETTERS + letter(letters, spot + 1)
+}
+
+fn pile(strips: [string], squares: int, each: int) -> Pile {
+    let begins: buffer = buffer.create(squares * squares * 4)
+
+    for (z, letters) in strips.enumerate() {
+        var spot = 1
+
+        while spot < string.len(letters) {
+            buffer.writeu32(begins, ((z - 1) * squares + pair(letters, spot)) * 4, spot + 2)
+            spot += 4 + pair(letters, spot + 2) * each
+        }
+    }
+
+    Pile(strips: strips, begins: begins, each: each)
+}
+
+fn opened(table: Table) -> Isle {
+    let squares = math.ceil(table.wide / CELL)
+    let strips = GROWS.find(|it| it.name == table.name)?.strips ?? []
+    let trees = pile(strips.map(|it| it.trees), squares, 3)
+    let houses = pile(strips.map(|it| it.houses), squares, 5)
+    Isle(corner: table.middle - Vector3(table.wide / 2, 0, table.wide / 2), squares: squares, piles: [trees, houses])
+}
+
+let isles = TABLES.map(opened)
+
+-- Whether one of these points is in a tree or a house, whose foot is on the ground there.
+fn in_one(parts: [Vector3], foot: Vector3, high: number, wide: number, deep: number) -> bool {
+    let ground = ground_at(foot)
+
+    for part in parts {
+        let off = part - foot
+        let height = off.Y - ground
+
+        if height > high {
+            continue
+        }
+
+        if wide > 0 {
+            if math.abs(off.X) < wide and math.abs(off.Z) < deep {
+                return true
+            }
+        } else if Vector2(off.X, off.Z).Magnitude < CROWN * (1 - height / high) {
+            return true
+        }
+    }
+
+    false
+}
+
+-- Whether a part of an aircraft, in metres, is in something, `over` the ground its middle flies.
+pub fn meets_thing(body: Body, over: number) -> Met? {
+    if over > TOP {
+        return nil
+    }
+
+    let at = body.at * STUD
+    let around = Vector3((at.X + AROUND / 2) % AROUND - AROUND / 2, at.Y, (at.Z + AROUND / 2) % AROUND - AROUND / 2)
+    let (right, up, back) = axes(body)
+
+    -- Its nose, its middle, its tail with the fin, and the tips of its wings.
+    let parts = [around - back * 7, around, around + back * 5, around + back * 5 + up * 3, around - right * 4.6, around + right * 4.6]
+    let field = around - FIELD
+
+    if math.abs(field.X) < 600 and math.abs(field.Z) < 340 {
+        for solid in SOLID {
+            for part in parts {
+                let off = part - FIELD - solid.at
+
+                if math.abs(off.X) < solid.size.X / 2 and math.abs(off.Y) < solid.size.Y / 2 and math.abs(off.Z) < solid.size.Z / 2 {
+                    return .House
+                }
+            }
+        }
+    }
+
+    for isle in isles {
+        let here = around - isle.corner
+        let wide = isle.squares * CELL
+
+        if here.X < 0 or here.Z < 0 or here.X >= wide or here.Z >= wide {
+            continue
+        }
+
+        let last = isle.squares - 1
+
+        for z in math.max(math.floor((here.Z - NEAR) / CELL), 0)..math.min(math.floor((here.Z + NEAR) / CELL), last) {
+            for x in math.max(math.floor((here.X - NEAR) / CELL), 0)..math.min(math.floor((here.X + NEAR) / CELL), last) {
+                for pile in isle.piles {
+                    let begins = buffer.readu32(pile.begins, (z * isle.squares + x) * 4)
+
+                    if begins == 0 {
+                        continue
+                    }
+
+                    let letters = pile.strips[z + 1]
+
+                    for k in 0..pair(letters, begins) - 1 {
+                        let spot = begins + 2 + k * pile.each
+                        let thing = Vector3((x + (letter(letters, spot) + 0.5) / LETTERS) * CELL, 0, (z + (letter(letters, spot + 1) + 0.5) / LETTERS) * CELL)
+
+                        if math.abs(thing.X - here.X) > NEAR or math.abs(thing.Z - here.Z) > NEAR {
+                            continue
+                        }
+
+                        let high = letter(letters, spot + pile.each - 1) / 4
+                        let house = pile.each == 5
+                        let half_wide = if house { letter(letters, spot + 2) / 4 } else { 0 }
+                        let half_deep = if house { letter(letters, spot + 3) / 4 } else { 0 }
+
+                        if in_one(parts, isle.corner + thing, high, half_wide, half_deep) {
+                            return if house { .House } else { .Tree }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    nil
+}
+
+-- Level flight over so many metres to the east, at a height over the ground: what it meets first, and where.
+fn flies_over(from: Vector3, over: number, metres: number) -> (Met?, Vector3) {
+    let body = Body(speed: Vector3(200, 0, 0))
+
+    -- Its nose to the east.
+    let turned = CFrame.lookAt(Vector3.zero, Vector3(1, 0, 0))
+    let (axis, angle) = turned.ToAxisAngle()
+    body.turned = axis * math.sin(angle / 2)
+    body.turned_w = math.cos(angle / 2)
+
+    for k in 0..math.floor(metres / 3) {
+        let at = from + Vector3(k * 3, 0, 0)
+        let there = Vector3(at.X, ground_at(at) + over, at.Z)
+        body.at = there / STUD
+
+        if let thing = meets_thing(body, over) {
+            return (thing, there)
+        }
+    }
+
+    (nil, from)
+}
+
+test("low over a wood or a town it hits what stands there, above it and along the runway nothing") {
+    var trees = 0
+    var houses = 0
+
+    -- Haven, each half kilometre from north to south.
+    for k in 0..20 {
+        let from = Vector3(1500, 0, -15500 + k * 500)
+        let (low, _) = flies_over(from, 4, 9000)
+        let (high, _) = flies_over(from, 30, 3000)
+
+        if low == .Tree {
+            trees += 1
+        } else if low == .House {
+            houses += 1
+        }
+
+        expect(high == nil)
+    }
+
+    print("21 lines of 9 km at 4 m over Haven: {trees} end in a tree, {houses} in a house")
+    expect(trees > 5)
+
+    -- The runway, and the sheds beside it.
+    let (runway, _) = flies_over(Vector3(400, 0, -9000), 3, 3000)
+    expect(runway == nil)
+    let (shed, there) = flies_over(Vector3(1400, 0, -8715), 6, 400)
+    expect(shed == .House)
+    expect(math.abs(there.X - 1558) < 5)
+    let (above, _) = flies_over(Vector3(1400, 0, -8715), 25, 400)
+    expect(above == nil)
+}
