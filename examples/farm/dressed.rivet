@@ -2,6 +2,7 @@ use arena.{screen}
 use field.{Field, field}
 use kit.{Shapes, copied, finished, place_of, shape}
 use numbers.{METRE}
+use rivet.walk.{ahead_of}
 use soil.{Soil, soil_at}
 use pieces.{Stood}
 use stands.{stood, tuft_at}
@@ -176,38 +177,54 @@ let RISES = 0.45        -- of its way in a second, once they are gone
 -- What lies down now.
 client let trodden: Set[Vector3] = Set([])
 
-client fn tread(at: Vector3, wide: number) {
-    let place = Vector3(at.X, 0, at.Z) / METRE
-    let square = Vector3(math.round(place.X / SQUARE), 0, math.round(place.Z / SQUARE))
+-- How far a tuft goes down, and which way, under somebody whose body is over the ground from one place to another.
+fn pressed(tuft: Vector3, from: Vector3, to: Vector3, wide: number) -> (number, Vector3) {
+    let long = to - from
+    let share = if long.Magnitude > 0.01 { math.clamp((tuft - from).Dot(long) / long.Dot(long), 0, 1) } else { 0 }
+    let off = tuft - from - long * share
+    let way = if off.Magnitude > 0.05 { off.Unit } else if long.Magnitude > 0.01 { long.Unit } else { Vector3.xAxis }
+    (math.clamp(1.4 * (1 - off.Magnitude / wide), 0, 1), way)
+}
 
-    for i in -1..1 {
-        for j in -1..1 {
-            let where = square + Vector3(i, 0, j)
+client fn tread(from: Vector3, to: Vector3, wide: number) {
+    let from = Vector3(from.X, 0, from.Z) / METRE
+    let to = Vector3(to.X, 0, to.Z) / METRE
+    let least = from.Min(to) - Vector3.one * wide
+    let most = from.Max(to) + Vector3.one * wide
+
+    for i in math.ceil(least.X / SQUARE)..math.floor(most.X / SQUARE) {
+        for j in math.ceil(least.Z / SQUARE)..math.floor(most.Z / SQUARE) {
+            let where = Vector3(i, 0, j)
             let tuft = grown[where] ?? continue
 
             if is_short(tuft.one) {
                 continue
             }
 
-            let off = where * SQUARE - place
-            let down = math.clamp(1.4 * (1 - off.Magnitude / wide), 0, 1)
+            let (down, way) = pressed(where * SQUARE, from, to, wide)
 
             if down > tuft.down {
                 tuft.down = down
-                tuft.lies = if off.Magnitude > 0.05 { off.Unit } else { Vector3.xAxis }
+                tuft.lies = way
                 trodden.add(where)
             }
         }
     }
 }
 
--- Grass lies down under whoever goes or kneels in it, and gets up slowly.
+-- Whoever lies has the legs so far behind the head, and the elbows and the rifle so far before it, in metres.
+let LEGS = 1.4
+let ELBOWS = 0.8
+
+-- Grass lies down under whoever goes, kneels or lies in it, and gets up slowly.
 pub client fn draw_tufts(dt: number) {
     move_tufts()
 
     for man in screen.things() {
         let body = man.near.body
-        tread(body.at, TREAD * (1 + 0.6 * body.crouch))
+        let wide = TREAD * (1 + 0.6 * body.crouch)
+        tread(body.at, body.at - ahead_of(body.along) * (LEGS * body.prone * METRE), wide)
+        tread(body.at, body.at + ahead_of(body.yaw) * (ELBOWS * body.prone * METRE), wide)
     }
 
     let up: [Vector3] = []
@@ -237,4 +254,16 @@ pub client fn draw_tufts(dt: number) {
     for where in up {
         trodden.remove(where)
     }
+}
+
+test("grass lies flat beside the elbows of somebody who lies in it, and away from their eyes") {
+    let elbows = Vector3(0, 0, -ELBOWS)
+
+    for tuft in [Vector3(-0.3, 0, -0.5), Vector3(0.3, 0, -0.5), Vector3(-0.4, 0, -0.9)] {
+        let (down, way) = pressed(tuft, Vector3.zero, elbows, TREAD * 1.6)
+        expect(down > 0.75 and way.X * tuft.X > 0 and way.Z <= 0)
+    }
+
+    let (down, _) = pressed(Vector3(-1.3, 0, -0.5), Vector3.zero, elbows, TREAD * 1.6)
+    expect(down == 0)
 }

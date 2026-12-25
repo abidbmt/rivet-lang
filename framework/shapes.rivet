@@ -18,12 +18,12 @@ use rivet.bullet.{Limb}
 use rivet.spring.{eased}
 use rivet.person.{Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
-use rivet.feet.{Feet, HIPS, standing, way_of}
-use rivet.steps.{down_at, hips_to, shuffles}
+use rivet.feet.{Feet, HIPS, forth, lands_ahead, lifted, rolled, standing, stands_for, way_of}
+use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
 use rivet.figure.{Goals, follow, hung, lower, smooth, under, upper}
 use rivet.walk.{Ground}
-use rivet.skeleton.{BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
+use rivet.skeleton.{ANKLE_AT, BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
 
 -- What a bullet meets: the same body as the one drawn. The head and the chest come from the same lines as the
 -- picture's. The legs are where a walk has them; a screen's own feet may be a little ahead or behind.
@@ -142,13 +142,20 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
 
         if speed > 0.3 {
             let phase = (near.body.stride + if side < 0 { 0 } else { 0.5 }) % 1
-            let share = down_at(speed, near.body.aside())
-            let long = share * body.how.walking.stride(near.body) * METRE
+            let aside = near.body.aside()
+            let runs = run_share(speed) * (1 - aside)
+            let share = stands_for(speed, aside)
+            let stride = body.how.walking.stride(near.body) * METRE
+            let lands = lands_ahead(runs) * share
             let swings = phase > share
             let t = if swings { (phase - share) / (1 - share) } else { phase / share }
-            let ahead = if swings { math.lerp(-0.55, 0.45, eased(t)) } else { 0.45 - t }
-            let lift = if swings { math.sin(t * math.pi) * 0.25 * math.clamp(speed / 2.6, 0.55, 1.5) } else { 0 }
-            ankle = body.feet + flat.Unit * (ahead * long) + turn * Vector3(side * 0.32, 0, 0.35) + Vector3(0, 0.4 + lift * METRE, 0)
+
+            -- A foot in the air goes a whole stride, and the body goes on under it meanwhile.
+            let ahead = if swings { lands - share + forth(t, speed) - t * (1 - share) } else { lands - phase }
+            let (pitch, lift) = if swings { lifted(t, speed, runs, down) } else { (rolled(t, runs), 0) }
+            let under = Vector3(hips.X - body.feet.X, 0, hips.Z - body.feet.Z) * (1 - 0.45 * down)
+            let print = body.feet + under + flat.Unit * (ahead * stride) + turn * Vector3(side * 0.42, lift, 0)
+            ankle = (turn * CFrame.Angles(pitch * (1 - aside), 0, 0) + print) * mirrored(ANKLE_AT, side)
         }
 
         if near.body.prone > 0 {

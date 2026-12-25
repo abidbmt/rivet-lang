@@ -82,6 +82,16 @@ test("nothing that looks solid is drawn where no box is") {
     }
 }
 
+test("a gate's post stops a bullet as high as it is drawn, above the wall beside it") {
+    let posts = stood(field).filter(|one| one.name == "Post")
+    expect(posts.len() > 10)
+
+    for post in posts {
+        let at = post.at.Position * METRE
+        expect(field.floor(at, 0.1 * METRE, 100) > 1.4 * METRE)
+    }
+}
+
 test("every shape that the rules name is in the kit") {
     let names: Set[string] = Set([])
 
