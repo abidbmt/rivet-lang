@@ -3,15 +3,33 @@ pub player struct Purse {
     names: [string] = []
 }
 
+pub struct Row {
+    player: Player?
+    earned: int = 0
+}
+
 synced var round = 1
+synced var rows: [Row] = []
+
+on Players.PlayerAdded |player| {
+    rows.push(Row(player: player))
+}
+
+on Players.PlayerRemoving |player| {
+    rows.retain(|row| row.player != player)
+}
 
 server remote fn earn(player: Player, by: int) {
     let purse = Purse.of(player) ?? return
     purse.coins += by % 10
     purse.names.push("a coin")
     round += 1
+
+    if let row = rows.find(|row| row.player == player) {
+        row.earned += by % 10
+    }
 }
 
 client {
-    print("{Purse.mine.coins} {Purse.mine.names.len()} {round}")
+    print("{Purse.mine.coins} {Purse.mine.names.len()} {round} {rows.len()}")
 }
