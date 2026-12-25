@@ -20,6 +20,21 @@ pub fn hurt(evening: Evening, man: Trooper, wound: string, deadly: bool) {
     man.struck = evening.clock
     do_to(evening, man, .Hit(wound, deadly))
     settle(evening, man)
+
+    if man.down() {
+        frighten(evening, man)
+    }
+}
+
+-- Whoever sees a mate fall beside them gets down.
+fn frighten(evening: Evening, man: Trooper) {
+    let fighting = numbers.fighting
+
+    for mate in evening.men {
+        if mate.player == nil and mate.side == man.side and mate.on_foot() and (mate.at - man.at).Magnitude < fighting.falls_beside * METRE {
+            mate.scared = math.max(mate.scared, evening.clock + fighting.down_for * evening.luck.NextNumber(0.5, 1))
+        }
+    }
 }
 
 fn do_to(evening: Evening, man: Trooper, deed: Deed) {

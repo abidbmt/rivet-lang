@@ -88,10 +88,10 @@ fn road_skin(valley: Valley, x: number) -> Skin {
     }
 }
 
--- How light the ground is at a place, from -4 to 4: patches as large as a house and as large as a field, so that the
+-- How light the ground is at a place, from -2 to 2: patches as large as a house and as large as a field, so that the
 -- picture isn't seen to repeat.
 pub fn patches(x: number, z: number) -> int {
-    math.round(math.clamp(math.noise(x / 9, z / 9) * 3 + math.noise(x / 47, z / 47, 5) * 6, -4, 4))
+    math.round(math.clamp(math.noise(x / 9, z / 9) * 2 + math.noise(x / 47, z / 47, 5) * 2.5, -2, 2))
 }
 
 -- What lies between two places from west to east, both a multiple of `CELL` from the valley's end.

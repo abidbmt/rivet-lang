@@ -16,6 +16,7 @@ let MOST = 6             -- lines
 struct Line {
     text: string
     bad: number            -- 0 to 1: how much it presses
+    good: bool = false     -- somebody sees to it
 }
 
 client var ails: [Line] = []
@@ -115,7 +116,7 @@ fn of_man(name: string, wounds: Wounds, found: [Line]) {
 -- What another of the crew has in hand.
 client fn of_work(man: Man, vehicle: Vehicle, found: [Line]) {
     let does = man.does ?? return
-    found.push(Line(text: "Your crew: {says(does.deed, vehicle, own: false)}, {percent(does.done)}%", bad: 0.65))
+    found.push(Line(text: "Crew: {says(does.deed, vehicle, own: false)}, {percent(does.done)}%", bad: 0.65, good: true))
 }
 
 client fn name_of(id: int, vehicle: Vehicle, own: bool) -> string {
@@ -179,7 +180,7 @@ pub client fn draw_ails() {
         }
 
         if car.homeward and not car.lost {
-            found.push(Line(text: "Driving home to mend it", bad: 0.65))
+            found.push(Line(text: "Driving home to mend it", bad: 0.65, good: true))
         }
 
         if man.can.len() > 0 {
@@ -212,8 +213,12 @@ client {
     }
 }
 
-client fn shade(bad: number) -> Color3 {
-    Color3.fromRGB(235, 226, 205).Lerp(Color3.fromRGB(255, 92, 66), math.clamp(bad * 1.3 - 0.3, 0, 1))
+client fn shade(line: Line) -> Color3 {
+    if line.good {
+        return Color3.fromRGB(158, 214, 140)
+    }
+
+    Color3.fromRGB(235, 226, 205).Lerp(Color3.fromRGB(255, 92, 66), math.clamp(line.bad * 1.3 - 0.3, 0, 1))
 }
 
 client fn key() -> string {
@@ -257,7 +262,7 @@ client fn ailing() -> ScreenGui {
                     BackgroundTransparency: 1,
                     TextXAlignment: .Left,
                     TextWrapped: true,
-                    TextColor3: shade(line.bad),
+                    TextColor3: shade(line),
                     TextStrokeTransparency: 0.2,
                     TextSize: if small { 16 } else { 20 },
                     Font: .BuilderSansBold,
@@ -303,7 +308,7 @@ story("what is wrong after a hit") {
     ails = [
         Line(text: "Fire", bad: 0.8),
         Line(text: "The gunner: arm, 85 s to live", bad: 0.8),
-        Line(text: "Driving home to mend it", bad: 0.65),
+        Line(text: "Driving home to mend it", bad: 0.65, good: true),
         Line(text: "Water 35%     131°", bad: 0.4),
         Line(text: "The front left wheel is flat", bad: 0.2),
     ]

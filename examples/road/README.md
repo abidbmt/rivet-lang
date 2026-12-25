@@ -23,7 +23,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [picture.rivet](picture.rivet) | The picture of a hit: the vehicle in glass, the shell's way through it, and what it broke |
 | [wear.rivet](wear.rivet), [wounds.rivet](wounds.rivet) | What goes on after a hit, second by second, in the machine and in a man |
 | [harm.rivet](harm.rivet), [fumes.rivet](fumes.rivet), [ailing.rivet](ailing.rivet) | What every screen is told of it, the flames, steam and drops, and what the crew reads. The films of fire and smoke come from [art/fire/fire.py](art/fire/fire.py) |
-| [deeds.rivet](deeds.rivet), [aid.rivet](aid.rivet), [mates.rivet](mates.rivet) | What a crew can do about it with their hands, and what programs do |
+| [deeds.rivet](deeds.rivet), [aid.rivet](aid.rivet), [mates.rivet](mates.rivet), [beside.rivet](beside.rivet) | What a crew can do about it with their hands, what programs do, and where one stands at the vehicle to do it |
 | [umpire.rivet](umpire.rivet) | When a vehicle is lost, the wreck it leaves, and a new one for its crew |
 | [miss.rivet](miss.rivet) | Why a shell missed |
 | [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
@@ -43,7 +43,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
 | [wreck.rivet](wreck.rivet) | Where the turret flies when the shells in a vehicle blow up, and how it lies across the hull |
 | [look_out.rivet](look_out.rivet) | A test on real Roblox that looks out of every seat, and fails when a model stands before the eyes |
-| [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
+| [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, works on a vehicle, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [dashboard.rivet](dashboard.rivet), [lever.rivet](lever.rivet) | The driver's dials, with their lamp and what it means, and his hand on the gear lever |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
