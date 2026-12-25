@@ -12,17 +12,19 @@ use bodies.{cry_out, forget_steps, hear_step}
 use death.{darken}
 use rivet.person.{Person, Stance, stood}
 use rivet.others.{Ahead, Drawing, cut_to, draw_man, draw_only, hide_man}
-use field.{Field, field}
+use field.{field}
 use keys.{Keys}
 use numbers.{METRE, numbers}
 use others.{act_out, draw_others, drawing}
 use rivet.shapes.{shapes}
 use remember.{Seen, heard_then, hurt_before, last_seconds, seen_at}
 use shown.{dust_again, hand, play_noise}
-use soldier.{Near, Noise, Side, Soldier, fallen, limits}
+use soldier.{Near, Noise, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
 use rivet.worn.{hide_left, model_of}
+use war_kit.{Field}
+use war_kit.uniforms.{Side}
 
 -- A death again: its last seconds as whoever fell saw them, then as whoever shot did, at half speed, with the
 -- bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.

@@ -1,6 +1,6 @@
 use numbers.{METRE}
-use pieces.{Stood, chance, near_to, one_of}
 use valley.{field}
+use war_kit.pieces.{Stood, chance, near_to, one_of}
 
 -- What grows on the banks of earth under the hedges. Bare, a bank is a smooth green sheet before the eye of whoever
 -- kneels behind it.

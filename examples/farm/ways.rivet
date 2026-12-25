@@ -1,6 +1,7 @@
-use field.{Field, HALF, farm}
+use field.{HALF, farm}
 use numbers.{METRE, numbers}
 use rivet.walk.{Walker, climb_from}
+use war_kit.{Field}
 
 -- Where a bot can stand and walk: spots a few metres apart, on the ground and upstairs, joined where a soldier
 -- can walk straight from one to the other, and which of them have something to hide behind.

@@ -1,38 +1,12 @@
-use boards.{wood_in}
-use farmstead.{barn, farmhouse}
 use numbers.{METRE}
-use pieces.{near_to}
 use rivet.boxes.{Box, Boxes, Hole, door, window}
+use war_kit.boards.{wood_in}
+use war_kit.farmstead.{barn, farmhouse}
+use war_kit.pieces.{near_to}
+use war_kit.{Field, Stuff}
 
 -- The farm as a list of boxes, 120 by 120 metres. The parts players see are made from it, and so are the
 -- walls they walk into, so the server and every player walk through exactly the same place.
-
-pub enum Stuff {
-    Ground
-    Stone
-    Wood
-    Steel
-    Leaves
-
-    -- The fence on the wall around the farm: nobody climbs it.
-    Wire
-
-    -- A bullet passes leaves and wire.
-    fn stops(self) -> bool {
-        self != .Leaves and self != .Wire
-    }
-
-    fn grey(self) -> Color3 {
-        match self {
-            Ground => Color3.fromRGB(112, 114, 110)
-            Stone => Color3.fromRGB(150, 150, 150)
-            Wood => Color3.fromRGB(128, 124, 119)
-            Steel => Color3.fromRGB(186, 190, 196)
-            Leaves => Color3.fromRGB(92, 100, 91)
-            Wire => Color3.fromRGB(186, 190, 196)
-        }
-    }
-}
 
 pub let HALF = 60 * METRE
 
@@ -47,8 +21,6 @@ pub fn outside(at: Vector3) -> number {
     let (x, z) = (at.X / METRE, at.Z / METRE)
     math.max(WEST - x, x - EAST, 0) + math.max(NORTH - z, z - SOUTH, 0)
 }
-
-pub type Field = Boxes[Stuff]
 
 pub fn farm() -> Field {
     let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| not stuff.stops(), wood: wood_in)

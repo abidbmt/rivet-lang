@@ -9,3 +9,6 @@
 "numbers.man.walking.climb_up_in" = "Seconds up a chest-high wall, 0.4 to 3"
 "numbers.man.walking.lean_tilt" = "How far you tip in a lean, 0 to 15.0"
 "numbers.man.walking.lean_in" = "Seconds until you lean all the way, 0.1 to 1"
+
+[packages]
+war_kit = "../../kits/war"

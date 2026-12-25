@@ -8,12 +8,12 @@ use measure.{drawn}
 use bots.{bring_back, think}
 use dressed.{draw_tufts, lay_ground}
 use sides.{enlist, fill}
-use stands.{shown_as}
 use soldier.{start}
 use others.{draw_others}
 use remember.{remember}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
+use war_kit.stands.{shown_as}
 
 let _ = build(field, |box| shown_as(box) == .Grey)
 lay_ground()

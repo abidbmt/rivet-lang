@@ -5,9 +5,10 @@ use arena.{arena, screen}
 use bots.{begin_all, farm_goes_to}
 use field.{outside}
 use numbers.{METRE, numbers}
-use soldier.{Side, Soldier, fallen, start}
+use soldier.{Soldier, fallen, start}
 use told.{colour_of}
 use view.{away}
+use war_kit.uniforms.{Side}
 
 -- What the fight is for: the farm. The side with more men in it takes it, and has it until the other side has more.
 -- Who has had it long enough wins, and both begin again at their walls.

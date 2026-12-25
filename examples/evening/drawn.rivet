@@ -1,11 +1,11 @@
 use dressed.{dressed}
-use field.{Stuff}
 use valley_kit.{ground_beyond, strips}
 use look.{HILLS}
 use valley_kit.mesh.{cut, reach}
 use numbers.{METRE}
 use rivet.boxes.{Box}
 use valley.{field, road}
+use war_kit.{Stuff}
 
 -- What is drawn is what blocks.
 
@@ -88,6 +88,13 @@ test("the hedge round the valley stops people and trucks, and no bullet") {
         expect(not field.sees(chest - out * 3, chest + out * 3))
         expect(field.blocked(box.at, 0.3 * METRE, 0.5 * METRE, 1.8 * METRE))
     }
+}
+
+test("one pushes through a hedge where nothing else stands in it") {
+    let hedges = field.boxes.filter(|box| box.stuff == .Leaves and box.bottom < 0.1 * METRE)
+    let open = hedges.count(|box| not field.blocked(box.at, 0.3 * METRE, 0.5 * METRE, 1.8 * METRE))
+    print("{open} of {hedges.len()} hedges and bushes let a body through")
+    expect(open > 100)
 }
 
 test("Roblox takes every piece of the hills") {

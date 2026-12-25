@@ -1,6 +1,6 @@
-use farmstead.{barn, farmhouse}
-use field.{Field}
 use rivet.boxes.{Hole, door, window}
+use war_kit.farmstead.{barn, farmhouse}
+use war_kit.{Field}
 
 -- The farm, as `examples/farm` has it, about the point the field is measured from.
 pub fn farm(field: Field) {

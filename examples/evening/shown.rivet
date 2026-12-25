@@ -1,7 +1,5 @@
 use arena.{heard, screen}
-use clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
-use field.{Stuff}
 use harm.{Hit, limbs_to_hit}
 use measure.{answered, struck}
 use noises.{hear_bodies}
@@ -19,6 +17,8 @@ use sounds.{CASE, SELECT, SOUNDS, THEIRS, WHINE}
 use told.{say}
 use valley.{field}
 use view.{arms_from, free, gun, held, shown}
+use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
+use war_kit.{Stuff}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.

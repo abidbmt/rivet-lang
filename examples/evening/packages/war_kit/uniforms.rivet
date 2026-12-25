@@ -1,0 +1,31 @@
+-- The two sides, and what their soldiers wear: one body in four sizes, and a uniform for each side.
+
+pub enum Side {
+    South
+    North
+
+    fn other(self) -> Side {
+        if self == .South { .North } else { .South }
+    }
+}
+
+asset struct Kit {
+    @file("art/soldier.rbxm")
+    soldier: Model
+
+    @file("art/uniforms.rbxmx")
+    uniforms: Folder
+}
+
+pub client fn dressed(side: Side) -> Model {
+    let uniform = if side == .South { Kit.uniforms.Grey } else { Kit.uniforms.Brown }
+    let body = Kit.soldier.Clone()
+
+    for size in [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4] {
+        size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
+        let skin = uniform.Clone() ?? continue
+        skin.Parent = size
+    }
+
+    body
+}

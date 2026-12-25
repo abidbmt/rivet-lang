@@ -10,10 +10,10 @@ use orders.{send}
 use life.{State}
 use people.{Evening, Trooper}
 use rivet.walk.{Climbing}
-use soldier.{Side}
 use rivet.sky.{sky}
 use valley.{Place, field}
 use weather.{daylight}
+use war_kit.uniforms.{Side}
 
 -- A small fight with bodies and bullets, and an evening with dice.
 

@@ -5,6 +5,7 @@ use rivet.bullet.{Round}
 use rivet.person.{Person, Seen}
 use rivet.rifle.{Arms, Rifle, RifleHands}
 use rivet.walk.{Limits, WalkHands, Walker}
+use war_kit.uniforms.{Side}
 
 -- What a soldier of this game is: a body and a rifle, as every game has them, and what is only the farm's.
 
@@ -13,15 +14,6 @@ pub enum Doing {
     Up
 
     Fallen(way: Vector3)
-}
-
-pub enum Side {
-    South
-    North
-
-    fn other(self) -> Side {
-        if self == .South { .North } else { .South }
-    }
 }
 
 -- Which way a side looks from its wall: at the farm.

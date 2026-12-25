@@ -1,0 +1,44 @@
+use rivet.boxes.{Boxes}
+
+-- What the places of this war are built of, and what each does to a body and a bullet. A place is one list of boxes:
+-- what is seen stands on them, and the server and every player walk through exactly the same one.
+
+pub enum Stuff {
+    Ground
+    Stone
+    Wood
+    Steel
+    Leaves
+
+    -- A fence nobody climbs, and the thick hedge round a valley: a bullet goes through, a body and a truck don't.
+    Wire
+    Edge
+
+    -- Only seen, underfoot.
+    Road
+    Water
+
+    -- What stops a bullet, and with it a body.
+    fn stops(self) -> bool {
+        self != .Leaves and self != .Wire and self != .Edge
+    }
+
+    -- What stops a body in the valley, where one pushes through a hedge. On the farm none gets through one.
+    fn bars(self) -> bool {
+        self != .Leaves
+    }
+
+    fn grey(self) -> Color3 {
+        match self {
+            Ground => Color3.fromRGB(112, 114, 110)
+            Stone => Color3.fromRGB(150, 150, 150)
+            Wood => Color3.fromRGB(128, 124, 119)
+            Steel | Wire => Color3.fromRGB(186, 190, 196)
+            Leaves | Edge => Color3.fromRGB(92, 100, 91)
+            Road => Color3.fromRGB(134, 132, 126)
+            Water => Color3.fromRGB(92, 104, 114)
+        }
+    }
+}
+
+pub type Field = Boxes[Stuff]

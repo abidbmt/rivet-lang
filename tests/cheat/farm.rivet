@@ -9,8 +9,9 @@ use rivet.act.{RATE}
 use rivet.rifle.{barrel}
 use rivet.shapes.{shapes}
 use rivet.spring.{Spring, settled}
-use soldier.{Side, Soldier, fallen, start}
+use soldier.{Soldier, fallen, start}
 use view.{gun, played}
+use war_kit.uniforms.{Side}
 
 -- What a player gains in the farm whose machine lies, beside an honest one.
 

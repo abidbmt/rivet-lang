@@ -1,9 +1,10 @@
 use dressed.{shade}
-use field.{LONG, Stuff, WIDE}
+use field.{LONG, WIDE}
 use valley_kit.{field_of, of_field}
 use numbers.{METRE}
-use soil.{lane_at, soil_at, track_at}
 use valley.{Place, flats, from_road, road}
+use war_kit.soil.{lane_at, soil_at, track_at}
+use war_kit.{Stuff}
 
 -- What the valley's ground is made of at each place, in metres. It is flat, as the evening's rules have it.
 

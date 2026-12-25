@@ -1,6 +1,6 @@
 use rivet.hands.{GunSounds}
 use rivet.sound.{Gunshot, Recording, Says}
-use takes.{BIRD_AT, BODY_AT, BOLT_HOME_AT, BREATH_AT, CASE_AT, CLOTH_AT, CRACK_AT, CROW_AT, DRY_AT, EARTH_AT, EJECT_AT, FAR_AT, GEAR_AT, GEAR_RUN_AT, GEAR_WALK_AT, GRASS_RUN_AT, GRASS_WALK_AT, LEAVES_AT, MAG_IN_AT, MAG_OUT_AT, MAG_TAP_AT, MID_AT, NEAR_AT, OWN_AT, PAIN_AT, RELOADING_AT, RING_OPEN_AT, RING_ROOM_AT, RING_YARD_AT, SELECT_AT, STEEL_AT, STONE_AT, STONE_RUN_AT, STONE_WALK_AT, TAIL_OPEN_AT, TAIL_ROOM_AT, TAIL_YARD_AT, WHINE_AT, WIND_AT, WOOD_AT, WOOD_RUN_AT, WOOD_WALK_AT}
+use war_kit.takes.{BIRD_AT, BODY_AT, BOLT_HOME_AT, BREATH_AT, CASE_AT, CLOTH_AT, CRACK_AT, CROW_AT, DRY_AT, EARTH_AT, EJECT_AT, FAR_AT, GEAR_AT, GEAR_RUN_AT, GEAR_WALK_AT, GRASS_RUN_AT, GRASS_WALK_AT, LEAVES_AT, MAG_IN_AT, MAG_OUT_AT, MAG_TAP_AT, MID_AT, MID_SHARP_AT, NEAR_AT, OWN_AT, PAIN_AT, RELOADING_AT, RING_OPEN_AT, RING_ROOM_AT, RING_YARD_AT, SELECT_AT, STEEL_AT, STONE_AT, STONE_RUN_AT, STONE_WALK_AT, TAIL_OPEN_AT, TAIL_ROOM_AT, TAIL_YARD_AT, WHINE_AT, WIND_AT, WOOD_AT, WOOD_RUN_AT, WOOD_WALK_AT}
 
 -- Every sound lies in one file, and each recording is some stretches of it.
 
@@ -42,22 +42,9 @@ client fn shot(takes: [(number, number)], loud: number, hushes: number, speed: n
 client let RINGS = answers(some(RING_OPEN_AT, 1.2, near: 12, carries: 900), RING_YARD_AT, RING_ROOM_AT)
 client let CRACK = some(CRACK_AT, 0.7, near: 400, carries: 900, says: .Some, hushes: 5)
 
--- Every second recording from 50 metres is of a sharper rifle.
-client fn each_second(takes: [(number, number)], from: int) -> [(number, number)] {
-    let picked: [(number, number)] = []
-
-    for (i, take) in takes.enumerate() {
-        if i % 2 == from {
-            picked.push(take)
-        }
-    }
-
-    picked
-}
-
 pub client let THEIRS = Gunshot(
     near: shot(NEAR_AT, 0.8, hushes: 7, speed: 0.9),
-    mid: shot(each_second(MID_AT, 0), 1.7, hushes: 6, speed: 0.9),
+    mid: shot(MID_SHARP_AT, 1.7, hushes: 6, speed: 0.9),
     far: shot(FAR_AT, 3, hushes: 3, speed: 0.88),
     rings: RINGS,
     crack: CRACK,
@@ -66,7 +53,7 @@ pub client let THEIRS = Gunshot(
 pub client let SOUNDS = GunSounds(
     shot: Gunshot(
         near: shot(OWN_AT, 0.5, hushes: 7),
-        mid: shot(each_second(MID_AT, 1), 1.8, hushes: 6, speed: 1.05),
+        mid: shot(MID_AT, 1.8, hushes: 6, speed: 1.05),
         far: shot(FAR_AT, 3, hushes: 3, speed: 1.08),
         rings: RINGS,
         crack: CRACK,

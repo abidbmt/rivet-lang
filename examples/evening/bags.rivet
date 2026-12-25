@@ -1,14 +1,15 @@
 use rivet.walk.{ahead_of}
 use rivet.worlds.{World, things}
 use arena.{arena}
-use field.{Field, LONG, WIDE}
-use kit.{copied}
+use field.{LONG, WIDE}
 use numbers.{METRE, numbers}
 use people.{Evening, Squad, Trooper}
-use pieces.{Stood}
 use valley.{field, from_road, road}
 use ways.{Ways, clear, ways}
 use wheels.{stands_fast}
+use war_kit.pieces.{Stood}
+use war_kit.shapes.{copied}
+use war_kit.{Field}
 
 -- Sandbags. A man fills a row where he stands and lays it before him. It stops bullets and bodies, programs take
 -- cover behind it, and it is there again the next evening.

@@ -603,7 +603,7 @@ client fn draw(dt: number) {
 - A body goes on from its frame before, so the first half second of a new moment is worked out unseen, a few bodies in each frame, while the old one is still on the screen: `Drawing(..., ahead: ahead)`, with an `Ahead()` of your own. All of it at once was a pause of 30 ms on the farm. [Its replay](../../examples/farm/again.rivet) does it in `get_going`. `start_over()` cuts to nothing worked out: everybody stands on new feet.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
 
-The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. [The farm's](../../examples/farm/art/soldier.rbxm) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../examples/farm/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.rbxm` and of `others.rivet` in [the farm's credits.toml](../../examples/farm/credits.toml).
+The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. [The farm's](../../kits/war/art/soldier.rbxm) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../kits/war/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.rbxm` in [the kit's credits.toml](../../kits/war/credits.toml), and of `others.rivet` in [the farm's](../../examples/farm/credits.toml).
 
 ## A ground of your own
 
