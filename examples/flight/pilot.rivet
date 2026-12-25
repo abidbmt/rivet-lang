@@ -1,7 +1,8 @@
 use flight.{Body, Stick, axes, bank, fly, PARTS}
 use gun.{REACH, Rounds, hurts, meets, shoot, sight}
 use plane.{Aircraft, Near, ahead_of, put}
-use units.{GRAVITY, STUD, studs}
+use sense.{bear, eased}
+use units.{GRAVITY, STUD, air_at, studs}
 
 -- Who holds the stick when no hand does: the helper that flies to where the mouse points, and the
 -- pilot of the grey aircraft one hunts.
@@ -81,13 +82,40 @@ fn turning(helper: Helper, aim: Vector3) -> Vector3 {
     helper.rate * (helper.rate.Magnitude / (helper.rate.Magnitude + 0.04))
 }
 
+-- The next point of a long turn. The shortest way to something behind goes far below the horizon, or over the top: a
+-- pilot goes round, at the height they want.
+let ROUND = 50.0
+
+fn around(nose: Vector3, aim: Vector3) -> Vector3 {
+    let from = Vector3(nose.X, 0, nose.Z)
+    let to = Vector3(aim.X, 0, aim.Z)
+    let flat = math.min(from.Magnitude, to.Magnitude)
+
+    if flat < 0.5 {
+        return aim
+    }
+
+    let turn = math.atan2(to.Cross(from).Y, from.Dot(to))
+    let part = math.clamp((math.abs(math.deg(turn)) - ROUND) / 20, 0, 1) * math.clamp((flat - 0.5) / 0.2, 0, 1)
+
+    if part == 0 {
+        return aim
+    }
+
+    let a = math.rad(ROUND) * math.sign(turn)
+    let way = from.Unit
+    let next = way * math.cos(a) + Vector3(-way.Z, 0, way.X) * math.sin(a)
+    aim.Lerp((next * to.Magnitude + Vector3(0, aim.Y, 0)).Unit, part).Unit
+}
+
 -- Pitch, roll and a little rudder that turn the nose to `aim`, a direction in the world. The farther off it is,
 -- the harder it pulls: how fast the nose has to turn says how the air must push the aircraft, gravity counted
 -- in, and the lift is rolled there. `helper` is for a hand, whose misses it must not follow.
-pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil, gunner: Gunner? = nil) {
+pub fn fly_to(near: Near, to_where: Vector3, stick: Stick, helper: Helper? = nil, gunner: Gunner? = nil) {
     let body = near.body
     let (right, up, back) = axes(body)
     let nose = back * -1
+    let aim = around(nose, to_where)
     let pace = math.max(body.speed.Magnitude, 60)
     let ahead = aim.Dot(nose)
     let side = aim - nose * ahead
@@ -116,6 +144,11 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil, gun
         hand.long += (hand.asked - hand.long) * LASTS
         asked = hand.asked
     }
+
+    -- No more than the wing and the pilot can give: what is asked beyond it would be taken from what holds it up.
+    let air = air_at(body.at.Y * STUD).density / 1.225
+    let able = math.min(math.clamp(9 * (pace / 200) ^ 2 * air, 1.5, 8), 0.5 + eased(near.pilot, 1) * 8)
+    asked = if asked.Magnitude > able { asked.Unit * able } else { asked }
 
     -- What the lift has to give, in g, against the horizon: to the side and up. A little down is pushed, as far
     -- as a pilot likes to hang in the straps; more is rolled over and pulled.
@@ -426,6 +459,36 @@ fn leans(degrees: number) -> number {
     }
 
     most
+}
+
+test("a hard turn stays at its height, however far round") {
+    for (degrees, speed) in [(60, 280), (100, 250), (150, 320), (180, 280), (-150, 220)] {
+        let near = Near(body: Body(at: Vector3(0, 400 / STUD, 0), speed: Vector3(0, 0, -speed), power: 70))
+        let stick = Stick(throttle: 0.75)
+        let helper = Helper()
+        var low = 1e9
+        var high = 0.0
+        var there = 0.0
+
+        for tick in 1..60 * 25 {
+            fly_to(near, aim_at(degrees, 0), stick, helper)
+            stick.pitch = eased(near.pilot, stick.pitch)
+            fly(near.body, near.inside, stick, 1 / 60, PARTS)
+            bear(near.pilot, near.inside.load, 1 / 60)
+            low = math.min(low, near.body.at.Y * STUD)
+            high = math.max(high, near.body.at.Y * STUD)
+            let (_, _, back) = axes(near.body)
+
+            if there == 0 and -back.Dot(aim_at(degrees, 0)) > math.cos(math.rad(4)) {
+                there = tick / 60
+            }
+        }
+
+        print("{degrees} degrees round at {speed} m/s from 400 m: there after {one(there)} s, {one(low)} to {one(high)} m")
+        expect(low > 330)
+        expect(high < 520)
+        expect(there > 0)
+    }
 }
 
 test("a small move to the side leans the wings a little") {

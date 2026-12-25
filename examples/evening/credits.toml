@@ -1,4 +1,12 @@
 [[credit]]
+files = ["art/soldier.rbxm", "art/uniforms.rbxmx"]
+name = "Military_Male_04 of Microsoft Rocketbox, changed"
+maker = "Microsoft"
+source = "https://github.com/microsoft/Microsoft-Rocketbox"
+license = "MIT"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["art/carbine.rbxm"]
 name = "fps animated carbine, changed"
 maker = "DJMaesen"
@@ -20,6 +28,22 @@ name = "The valley's sounds, the farm's, cut and layered from the Sonniss GameAu
 maker = "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["others.rivet"]
+name = "Open Motion Project: eleven steps measured from it, changed"
+maker = "ACCAD, The Ohio State University"
+source = "https://accad.osu.edu/research/motion-lab/mocap-system-and-data"
+license = "CC BY 3.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["others.rivet"]
+name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed"
+maker = "Carnegie Mellon University"
+source = "http://mocap.cs.cmu.edu"
+license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
 taken = "2026-12-24"
 
 [[credit]]
