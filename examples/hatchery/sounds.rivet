@@ -1,0 +1,54 @@
+use rules.{Bird, INCUBATOR_AT}
+use look.{SHELL}
+use rivet.sound.{Recording, play}
+use rivet.effect.{Effect, Flare, show, sparks, puff}
+
+-- The sounds, from Roblox's own library.
+pub asset struct Sounds {
+    @id(10128760939)
+    chime: Sound
+
+    @id(9116653976)
+    thud: Sound
+
+    @id(9120972444)
+    swish: Sound
+}
+
+client let PICKED = Recording(file: Sounds.swish, loud: 0.5, speed: 1.6, carries: 20, says: .Little)
+client let HATCHED = Recording(file: Sounds.chime, speed: 1.3, carries: 30)
+client let RARE = Recording(file: Sounds.chime, speed: 0.8, says: .Much)
+client let BOUGHT = Recording(file: Sounds.thud, loud: 0.6, speed: 1.4, carries: 25)
+
+pub client remote fn picked(at: Vector3) {
+    play(PICKED, at)
+}
+
+pub client remote fn bought(at: Vector3) {
+    play(BOUGHT, at)
+}
+
+-- The shells of a basket fly from the incubator; a rare bird among them shines in its colour.
+pub client remote fn hatched_here(best: Bird) {
+    let shells = Effect(
+        bursts: [puff(3, 0.9, color: SHELL, count: 14)],
+        sound: |at| play(HATCHED, at),
+    )
+
+    show(shells, INCUBATOR_AT)
+
+    if best.rare() {
+        let shine = Effect(
+            matters: .Much,
+            bursts: [sparks(30)],
+            flare: Flare(color: best.colour(), bright: 5, reach: 24, lasts: 0.8),
+        )
+
+        show(shine, INCUBATOR_AT)
+    }
+}
+
+-- Somebody hatched a rare one, wherever you are.
+pub client remote fn rare_hatch() {
+    play(RARE)
+}

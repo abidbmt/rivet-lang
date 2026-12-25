@@ -256,6 +256,7 @@ fn spawn_dummy(home: Vector3) {
             Size: Vector3(1.4, 1.4, 1.4),
             CFrame: CFrame(home + Vector3(0, 4.7, 0)),
             Color: Color3.fromRGB(230, 200, 150),
+            CanCollide: false,
         )
 
         let root = Part(

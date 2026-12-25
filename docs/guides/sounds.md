@@ -296,8 +296,6 @@ client fn struck(wolf: int) {
 
 `heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, what it `says`, whether it `played` or was left out, whether it was `hushed`, and whether the game `stopped` it.
 
-A loose part (`Anchored: false`) that collides, and may be between the player and a sound, stops that side off Roblox, since only physics knows where it is. Give what is carried, falls away or is welded on `CanCollide: false`, and the sound passes it.
-
-On the stand-in server, a sound from a place casts a ray for what stands between. A ray can't say where a loose part is, so while one is in the world, such as a falling tile or a welded head, that player's side stops at the first such sound and the test says `part`. Ask what was heard before the part comes loose, or ask a player in a world where nothing is loose.
+On the stand-in server, a sound from a place casts a ray for what stands between, as on Roblox. The ray can't say where a loose part (`Anchored: false`) that collides is, so while one is in the world, that player's side stops at the first such sound and the test says `part`. Give what is carried, falls away or is welded on `CanCollide: false`, and the sound passes it. Or ask what was heard before the part comes loose.
 
 `heard_now()` gives those that go on at this moment, as `keep` began them or a motor plays them: the recording, how `loud` it reaches the ears, 0 for silent, and at which `speed`.

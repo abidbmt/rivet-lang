@@ -137,6 +137,11 @@ def wire(part, pack, unpack):
 # The server packs what clients hear and checks what they send; a client packs
 # what it sends and reads what it hears.
 wired = wire(luau, "wire_pack", "wire_checked") + wire(client, "wire_pack", "wire_unpack")
+# A big client's part keeps its constants in a table, which its reading of the
+# cases without values names: the check gives that table the server's.
+if "rivet_top." in wired:
+    cases = re.findall(r'^local (\w+) = (table\.freeze\(\{"\w+"\}\))$', luau, re.M)
+    wired = "local rivet_top = {}\n" + "".join(f"rivet_top.{name} = {value}\n" for name, value in cases) + wired
 # The `@latest` remotes, whose calls the check numbers as the server does.
 for n in re.findall(r'^local \w+ = Instance\.new\("UnreliableRemoteEvent"\)\n\w+\.Name = "(\w+)"', luau, re.M):
     wired += f"wire_latest.{n} = 0\n"

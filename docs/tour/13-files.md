@@ -80,7 +80,7 @@ print(Shop.price("Sword") + Smith.price(2))
 
 The same goes for types, and for Rivet's framework, below: a game may have a `Way` of its own beside `rivet.moves`'s. Only what a save or a place knows by its name has one name in the whole game: a saved struct, a tag, a remote.
 
-A big game splits by what each part does: `rules.rivet` for the numbers and the logic its tests check, `round.rivet` for the round, `shop.rivet`, `screens.rivet`. Game 7, [the keep](../../examples/keep), is seven files. [A big game's files](../guides/big-games.md) shows how thirty fit together.
+A big game splits by what each part does: `rules.rivet` for the numbers and the logic its tests check, `round.rivet` for the round, `shop.rivet`, `screens.rivet`. Game 20, [timber](../../examples/timber), is eight files. [A big game's files](../guides/big-games.md) shows how thirty fit together.
 
 ## Rivet's framework
 
