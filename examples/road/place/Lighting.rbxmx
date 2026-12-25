@@ -1,0 +1,24 @@
+<roblox version="4">
+  <Item class="Lighting" referent="RBX0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient"><R>0.4</R><G>0.4</G><B>0.39</B></Color3>
+      <Color3 name="OutdoorAmbient"><R>0.54</R><G>0.54</G><B>0.52</B></Color3>
+      <Color3 name="ColorShift_Top"><R>0.07</R><G>0.04</G><B>0</B></Color3>
+      <float name="Brightness">3.2</float>
+      <float name="EnvironmentDiffuseScale">1</float>
+      <float name="EnvironmentSpecularScale">0.4</float>
+      <float name="ShadowSoftness">0.2</float>
+      <bool name="GlobalShadows">true</bool>
+      <bool name="PrioritizeLightingQuality">true</bool>
+    </Properties>
+    <Item class="BloomEffect" referent="RBX1">
+      <Properties>
+        <string name="Name">Bloom</string>
+        <float name="Intensity">0.25</float>
+        <float name="Size">20</float>
+        <float name="Threshold">1.8</float>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
