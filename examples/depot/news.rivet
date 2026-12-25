@@ -1,5 +1,6 @@
 use sides.{Side}
 use places.{Place}
+use radio.{say_news}
 
 -- What a client is told of the war as a whole: who holds which place, what comes to its side, and what happened.
 
@@ -59,6 +60,7 @@ pub client remote fn see_standing(now: Standing) {
 pub client remote fn see_news(news: News) {
     last_news = news
     told_at = os.clock()
+    say_news(news)
 }
 
 pub client fn owner_of(place: Place) -> Side? {

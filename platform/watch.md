@@ -3,7 +3,7 @@
 Roblox and Luau ship every week, the community's tools every few weeks, and Rust every six weeks; announcements and docs change any day. Claude cannot tell how much time has passed since its training, so it cannot know what is current. Three things keep Rivet current without relying on memory:
 
 1. **The log**, [log.md](log.md): what was last read from each source, with bookmarks in its top lines.
-2. **The daily watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, sorts each item by what it changes for Rivet, and turns what breaks, opens or speeds up something into work (plan.md, "Keeping up").
+2. **The daily watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, sorts each item by what it changes for Rivet, and turns what breaks, opens or speeds up something into work, as this file says.
 3. **The start-of-session line**: `tools/platform-age.py` prints today's date and the log's age when a session starts, and says so loudly when the log is more than two days old, when the tests run on an older Luau than the log knows, or when the compiler is built with an older Rust.
 
 A Luau or Roblox fact used in a decision comes from the log, these notes or the live source, with its version and date (CLAUDE.md, rule 10).
@@ -20,6 +20,10 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | API changes by version | `https://setup-rbxcdn.github.io/ref/updates/index.html` | A community site: each client version with the API members it adds, removes and changes, often before a release note. |
 | Client files by version | `https://github.com/MaximumADHD/Roblox-Client-Tracker`, branch `roblox`, through git | A community mirror: `API-Dump.json`, `LuauTypes.d.luau`, `FVariables.txt` (flag names without values). A new `FFlagLuau...` name hints at Luau work before any post. Flag values come from `clientsettingscdn.roblox.com/v2/settings/application/<app>`. |
 | Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Since the week of 2026-12-07 Roblox also lists each week's endpoint changes, a page a week, `https://create.roblox.com/docs/cloud/updates/<that week's Monday>.md`: read every one since the bookmark, one log line per feature. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
+| Roblox's index for AI tools | `https://create.roblox.com/docs/best-practices.json`, named by `https://create.roblox.com/docs/llms.txt` | Features with a `status` (stable, beta, deprecated), what each replaces, a date and its post. Compared each day with the list in the newest entry that holds one: a feature that is new, or whose status changed, gets a line. |
+| Search of the docs | `https://create.roblox.com/docs/api/search?q=...` | Answers in JSON, to find a page. |
+
+The last two can be wrong, the owner warns, and leave things out. They say where to look: a fact is taken only from the page or post behind them, or from our own measurement. Where those disagree, the measurement counts and the log says so.
 
 **Luau**
 
@@ -52,13 +56,13 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 3. **A source that cannot be read is written as unreadable**, by name. It is never reported as a quiet week, and `checked` does not move unless every source was read.
 4. **One line per new item, read from its own page**, never a row of several and never from its title alone: its date, title and link, what changed, its kind, and the reason. Each line answers one question: what can Rivet do with this? The kinds:
    - **Breaks**: something deprecated or changed that Rivet, its tools or a game relies on. It names its deadline.
-   - **Opens**: something Rivet or its tools could not do before, such as an Open Cloud API the `rivet` command could use (plan.md's "Now possible").
+   - **Opens**: something Rivet or its tools could not do before, such as an Open Cloud API the `rivet` command could use.
    - **Faster**: a Luau or native-code change that lets the compiler write faster Luau, or moves the speed bar.
-   - **Eases or adds a pain**: an entry on the pain list (plan.md), by number, that Roblox eases, or a new pain.
+   - **Eases or adds a pain**: an entry on the pain list ([pains.md](../pains.md)), by number, that Roblox eases, or a new pain.
    - **A rival moved**: a new version of a tool or library Rivet compares against, read again before it is next used.
    - **Nothing for Rivet**: none of the above, with the reason.
 
-   The reason names a form in language.md, an entry in decisions.md, a compiler stage, a tool, a game, a pain, or why nothing. Items from before the bookmarks are the one-time sweep's (plan.md, "Keeping up"), not the watch's.
+   The reason names a form in language.md, a choice in decisions/, a compiler stage, a tool, a game, a pain, or why nothing. Items from before the bookmarks were the one-time sweep's (14 December 2026), not the watch's.
 5. **Write the entry at the top of the log** and move the bookmarks.
 6. **Correct the reference.** An item that makes a line in `luau.md`, `luau-coming.md`, `roblox.md` or `roblox-coming.md` wrong gets that line corrected in the same commit, citing the entry's date. The reference describes the platform and decides nothing.
 7. **Start now.** Every Breaks, Opens or Faster item becomes work: a three-line brief under "Start now" in `/mnt/project-files/rivet/state.md` (what is wrong or missing, what done looks like, how to prove it), with its link and date; a Breaks item names its deadline. The coordinator starts a thread for each. First check that no running thread already has it (the state file's "What is running", and the project's threads); if one does, the log line names that thread instead. Read the state file again just before writing it. The watch never changes a decision itself, and never messages the owner.
@@ -77,7 +81,7 @@ python3 tools/roblox-watch.py --api
 
 1. **The server's build**: `version()` on a server of the test place, written in the entry as "Today's server: Roblox 0.751.0.7511587".
 2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. [docs/reference/builtins.md](../docs/reference/builtins.md) names that build near its top, as `api.txt`'s second line does: write the new one there, and run the whole `cargo test` after, not a part. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
-3. **Every game's checks on Roblox**: `rivet test <game> --roblox` for each example with tests, and `tests/cases/kits`; each test that reaches Roblox runs on a fresh server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
+3. **Every game's checks on Roblox**: `rivet test <game> --roblox` for each example with tests, and `tests/cases/kits`; those that reach Roblox run on one running server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
 4. **The stand-in's probe**: `tests/standin/check.py`, Roblox's answers against the stand-in server's; an answer that moved is a Breaks item for the stand-in.
 
 A game whose checks passed on the last build and fail on this one is a Breaks item under "Start now", naming both builds and the failing tests, as the script prints it; its deadline is now, since players' servers already run the build. A check that fails on two builds in a row is already work, and is not written twice. `rivet test <game> --roblox --next` is for a thread to name a switch, not for the daily run: it saves versions of a place.
@@ -104,7 +108,7 @@ The compiler is built with the newest stable Rust, named in one place, `rust-too
 
 ## The scheduled task
 
-"Rivet daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Rivet platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and plan.md's "Keeping up", where plan.md wins, so a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the games run on today's server with `api.txt` following it, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
+"Rivet daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Rivet platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and for plan.md's "Keeping up", which the plan of 24 December 2026 no longer has: this file alone says how the watch runs, and a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the games run on today's server with `api.txt` following it, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
 
 ## Outside the watch
 

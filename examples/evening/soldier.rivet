@@ -126,6 +126,6 @@ pub fn start(man: Soldier) {
     near.arms.go(.Raising)
     near.hurt = false
     near.burden = false
-    man.own_part = Own(rifle: Rifle.full(numbers.man.shooting))
+    man.own_part = Own(rifle: man.own().rifle.again(numbers.man.shooting))
     go(man, .Up)
 }

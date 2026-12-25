@@ -57,6 +57,23 @@ What the bots do, each with its test in battle.rivet:
 
 W, A, S and D walk, Shift runs, C crouches, X lies down and gets up, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine; hold it to take the magazine out and see how much is in it. V switches between single shots, which is how you begin, and automatic.
 
+## What has to hold
+
+Each line names what asks it. The first four are asked in every frame of every test, and while the farm plays itself (`rivet test --random 10m examples/farm`), which gives the shortest way to a fault.
+
+| What | Asked by |
+|---|---|
+| Everybody's place is a number, and on the field | [holds.rivet](holds.rivet) |
+| Nobody stands in a wall for longer than a quarter of a second | holds.rivet |
+| Nobody stands on air | holds.rivet |
+| A step gives the same whoever takes it, the server or the player's own machine | [rivet.act](../../framework/act.md) |
+| What stops a bullet is where it is drawn | [stood.rivet](stood.rivet) |
+| Nobody aims or fires at somebody behind a wall, and through a window they do | [battle.rivet](battle.rivet) |
+| A hedge hides nobody from you whom a bullet reaches | battle.rivet |
+| A new life, and a round that begins again, keep nothing of a wound | [hurt.rivet](hurt.rivet) |
+| Nobody vanishes before a player's eyes because another player joins | [sides.rivet](sides.rivet) |
+| A change of magazine that a climb breaks off goes on after it | [played.rivet](played.rivet) |
+
 ## A new thing in the field
 
 Add its box to field.rivet. If it is a wall, a hedge, a tree, a bale or boards of a size the farm already has, it is dressed by itself. Anything else needs a shape in `art/place/kit.glb`, as large as its box, and its size in `FITS` in built.rivet; until then a test says that the box is grey. After a change to `art/place/`, `rivet assets examples/farm <place>` sends the files, and `python3 art/place/src/materials.py` writes the materials and the light into `place/`.

@@ -765,6 +765,58 @@ fn a_rivet_package_with_packages_of_its_own() {
     }
 }
 
+/// A kit's files read Rivet's framework as a game's do, and a file of it its
+/// own `lib.rivet`.
+#[test]
+fn a_rivet_package_uses_the_framework_and_its_own_lib() {
+    let beside = fresh("kit-beside");
+    let kit = beside.join("kit");
+    std::fs::create_dir_all(&kit).unwrap();
+    std::fs::write(
+        kit.join("lib.rivet"),
+        "use rivet.metre.{METRE}\n\npub let WIDE: number = 7\n\npub fn metres() -> number {\n    WIDE / METRE\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        kit.join("pads.rivet"),
+        "use lib.{WIDE}\nuse rivet.metre.{METRE}\n\npub fn pad(metres: number) -> Part {\n    Part(Size: Vector3(metres * METRE, 1, WIDE), Anchored: true, Parent: workspace)\n}\n\npub fn on_it(pad: Part) -> int {\n    pad.players().len()\n}\n",
+    )
+    .unwrap();
+    let game = fresh("kit-game");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use kit.{metres}\nuse kit.pads.{pad, on_it}\nuse rivet.metre.{METRE}\n\ntest(\"a kit in metres\") {\n    expect(math.abs(metres() * METRE - 7) < 0.001)\n    let one = pad(metres())\n    expect(math.abs(one.Size.X - one.Size.Z) < 0.001)\n    expect(on_it(one) == 0)\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    let (ok, out) = rivet("", &["add", g, kit.to_str().unwrap()]);
+    assert!(ok, "{out}");
+    let (ok, out) = rivet("", &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+    let (ok, out) = rivet("", &["build", g]);
+    assert!(ok, "{out}");
+
+    // A file of the framework that isn't there is told as in a game.
+    std::fs::write(
+        kit.join("pads.rivet"),
+        "use rivet.meter.{METRE}\n\npub let STEP: number = METRE\n",
+    )
+    .unwrap();
+    std::fs::write(
+        game.join("main.rivet"),
+        "use kit.pads.{STEP}\n\nprint(STEP)\n",
+    )
+    .unwrap();
+    let (ok, out) = rivet("", &["check", g]);
+    assert!(
+        !ok && out.contains("metre") && !out.contains("kit/rivet"),
+        "{out}"
+    );
+    for d in [game, beside] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
 const SIGNAL: &str = "--!strict
 export type Connection = { Connected: boolean, Disconnect: (self: Connection) -> () }
 export type Signal<T...> = {

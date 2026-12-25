@@ -622,6 +622,54 @@ A refused call or your own `warn` is no fault. After the faults come the lines o
 
 `rivet test --random` plays for a minute; give it a time to play longer, `10m` or `8h`. Each play has a number, and `--play 37` plays that one again, the same way. `--from 1000` starts at another number, so a second night plays other games. `--players 8` is how many are here at once at most, `--ping 150 --loss 2` puts all of them that far away, and `--at-once 2` leaves the rest of your computer free. It ends with an error when it found a fault, as a failed test does.
 
+## What always holds
+
+Some things hold whatever happens: nobody stands in a wall, a tank is never below empty. Say each once, in the game, and every test asks it in every frame:
+
+```rivet,new
+use rivet.holds.{always}
+
+player struct Bag {
+    coins: int = 10
+}
+
+always("nobody owes coins", || {
+    let owes = Players.playing().find(|player| (Bag.of(player)?.coins ?? 0) < 0) ?? return nil
+    "{owes.Name} has {Bag.of(owes)!.coins}"
+})
+
+server remote fn buy(player: Player) {
+    let bag = Bag.of(player) ?? return
+    bag.coins -= 4
+}
+
+test("a hat costs four coins") {
+    let ana = await join("Ana")
+    buy(ana)
+    expect(Bag.of(ana)!.coins == 6)
+}
+```
+
+The function gives what is wrong, or `nil`. What is wrong stops the code there, so a test fails by it that asks about something else, and a game that plays itself gives the shortest way to it:
+
+```text
+fault 1: the game's code stops
+  rivet/holds.rivet:37: nobody owes coins: Di has -2
+  found after 1 s, in 141 of 141 plays
+  a test that fails the same way:
+
+    test("random play 26") {
+        let di = await join("Di", at: Vector3(-33, 3, -40))
+        buy(di)
+        buy(di)
+        buy(di)
+    }
+```
+
+It is asked off Roblox and in Studio. A live game asks nothing, so it costs nothing there.
+
+`grows`, in a test, asks that more of something does more: `grows("gas", [0, 0.5, 1], |gas| drive(gas), by: 1)` stops where one amount doesn't do at least 1 more than the one before it. An air brake that slows an aircraft less when it is open is found that way.
+
 ## Tests that need physics
 
 The stand-in runs no physics, so `rivet test` lists a test that needs it as `skip`, and `rivet test --roblox` runs it, on a server where parts fall and touch. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:

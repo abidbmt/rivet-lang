@@ -13,18 +13,39 @@ reads only what the screen says. It begins by itself, in a `client` block, and m
 `pub` or not. Without `--play` the player stands where the game puts them.
 
 It draws the game's parts, the shapes of its own `.glb` files, beams, signs and every screen, under one sun with
-shadows. A model from Roblox (`.rbxm`) has no shape here: a skeleton is drawn as its bones, anything else as a box.
+shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
+hand. A model from Roblox (`.rbxm`) has no shape here: a skeleton is drawn as its bones, anything else as a box.
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
 
 from copied import copy_game
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
+from hear import mix  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
+SOUNDS = "/mnt/project-files/rivet/overhaul/trials/*/sound"
 CACHE = os.path.expanduser("~/.cache/rivet-watch")
 FIRST_LINE = ("Not Roblox: its light, materials, effects, frame rate and feel are not here. Skeletons are drawn as bones, "
               "Roblox's own meshes as boxes. What stands where, what moves and what the screen says is the game's own.")
+
+
+# What the stand-in writes down of a sound as it begins, since the same player soon plays another.
+HEARD = """S.heard = {}
+class_methods.AudioPlayer = {
+	Play = function(i, at)
+		local p = rec[i].props
+		table.insert(S.heard, {
+			i = i, side = current, at = at or frame * FRAME - 4294967296, asset = tostring(p.Asset or ""),
+			region = p.PlaybackRegion or S.NumberRange.new(0, 1), speed = p.PlaybackSpeed or 1, volume = p.Volume or 1, loops = p.Looping == true,
+		})
+	end,
+	Stop = function(i)
+		table.insert(S.heard, { i = i, side = current, at = frame * FRAME - 4294967296, stops = true })
+	end,
+"""
 
 
 def put(path, old, new):
@@ -41,10 +62,11 @@ def luau(args):
         os.execv(real, [real, *args])
     for name in ("screen", "letters", "shown"):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
-    shutil.copy(os.path.join(HERE, "seen.luau"), ".")
+    shutil.copy(os.path.join(HERE, os.environ.get("WATCH_BY", "seen.luau")), "seen.luau")
     put("players.luau", "local sides_api = {}\n", "local sides_api = { all = sides }\n")
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
+    put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -92,14 +114,16 @@ def copy_of(game, play, seconds):
 
 
 def models(folder):
-    """The .glb behind each model an asset struct names, by where Rivet keeps it."""
-    out = {}
-    for name in sorted(os.listdir(folder)):
-        if name.endswith(".rivet"):
-            code = open(os.path.join(folder, name)).read()
-            for struct, body in re.findall(r"asset struct (\w+) \{\n(.*?)\n\}", code, re.S):
-                for file, field in re.findall(r'@file\("([^"]+\.glb)"[^)]*\)\s+(\w+):', body):
-                    out[f"{struct}/{field}"] = os.path.join(folder, file)
+    """The .glb behind each model an asset struct names, by where Rivet keeps it: the game's own, and its kits'."""
+    out, wears = {}, os.path.join(folder, "rivet.toml")
+    kits = re.findall(r'"(/[^"]*)"', open(wears).read()) if os.path.exists(wears) else []
+    for home in [*filter(os.path.isdir, kits), folder]:
+        for name in sorted(os.listdir(home)):
+            if name.endswith(".rivet"):
+                code = open(os.path.join(home, name)).read()
+                for struct, body in re.findall(r"asset struct (\w+) \{\n(.*?)\n\}", code, re.S):
+                    for file, field in re.findall(r'@file\("([^"]+\.glb)"[^)]*\)\s+(\w+):', body):
+                        out[f"{struct}/{field}"] = os.path.join(home, file)
     return out
 
 
@@ -163,7 +187,16 @@ def said_on_screen(record):
     return sorted(seen.values(), key=lambda s: s["first"])
 
 
-def tell(name, record, out, said, seconds):
+def with_sound(record, film, folders):
+    """Lays the mix under the film."""
+    heard = mix(record, folders, record + ".m4a")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", film + ".mp4", "-i", record + ".m4a", "-map", "0:v", "-map", "1:a",
+                    "-c", "copy", "-movflags", "+faststart", record + ".mp4"], check=True)
+    shutil.move(record + ".mp4", film + ".mp4")
+    return heard
+
+
+def tell(name, record, out, said, seconds, heard):
     light = json.load(open(record + ".light"))
     times = [f["t"] for f in light]
     lines = [FIRST_LINE, ""]
@@ -172,6 +205,13 @@ def tell(name, record, out, said, seconds):
         wrong.append(f"The screen is black from {a:.1f} to {b:.1f} s.")
     for a, b in spans(times, [f["moved"] < 0.0004 for f in light], 5):
         wrong.append(f"Nothing moves from {a:.1f} to {b:.1f} s.")
+    level = heard["level"]
+    for a, b in spans([i / 10 for i in range(len(level))], [v < 0.001 for v in level], 3):
+        wrong.append(f"Nothing is heard from {a:.1f} to {b:.1f} s.")
+    if heard["limited"] > 0.1:
+        wrong.append(f"Too loud for {heard['limited'] * 100:.0f}% of the time: Roblox would turn it down there.")
+    for asset, often in heard["missing"].items():
+        wrong.append(f"No file here for the sound {asset}, played {often} times: `--sounds` names the folder with its assets.lock.json.")
     words = said_on_screen(record)
     if not words:
         wrong.append("No text is on the screen from beginning to end.")
@@ -193,7 +233,8 @@ def tell(name, record, out, said, seconds):
             wrong.append("Not drawn: " + line[2:].strip().replace("\t", ", "))
     for why, t in stopped.items():
         wrong.append(f"The player's side stopped at {t} s: {why}")
-    lines += wrong or ["Nothing was black, frozen or silent about what to do."]
+    lines += wrong or ["Nothing was black, frozen, silent or without a word."]
+    lines += ["", f"{heard['sounds']} sounds began, {heard['sounds'] / seconds:.1f} a second."]
     lines += ["", "What the screen said, a number in it left out", ""]
     for one in words:
         total, often = sum(one["long"]), len(one["long"])
@@ -222,6 +263,8 @@ def main():
     ask.add_argument("--play", help="`first`, or a file")
     ask.add_argument("--seconds", type=int, default=180)
     ask.add_argument("--out", help="the folder the film goes to: the game's build/ by default")
+    ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
+                     "each with its assets.lock.json: those of the project's trials by default")
     ask = ask.parse_args()
     game = os.path.abspath(ask.game)
     name = os.path.basename(game)
@@ -250,7 +293,8 @@ def main():
     print(f"drawn in {time.time() - began:.0f} s")
     film = os.path.join(out, name)
     sheet(film, ask.seconds)
-    for one in tell(name, record, film, said, ask.seconds):
+    heard = with_sound(record, film, ask.sounds)
+    for one in tell(name, record, film, said, ask.seconds, heard):
         print("  " + one)
     print(f"{film}.mp4, .jpg and .txt")
 

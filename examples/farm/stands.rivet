@@ -225,7 +225,7 @@ fn meadow(stood: [Stood], walls: [Run]) {
             }
 
             let turned = CFrame.Angles(0, math.pi / 2 * math.floor(chance(i, j, 13) * 4) + (chance(i, j, 14) - 0.5) * 0.4, 0)
-            stood.push(Stood(name: "SwardB", at: turned + Vector3(x, 0, z), size: Vector3(1.05, 0.7 + chance(i, j, 15) * 0.45, 1.05)))
+            stood.push(Stood(name: "SwardB", at: turned + Vector3(x, 0, z), size: Vector3(1.2, 0.85 + chance(i, j, 15) * 0.5, 1.2)))
         }
     }
 }

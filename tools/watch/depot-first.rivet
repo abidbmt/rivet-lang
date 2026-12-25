@@ -2,6 +2,7 @@ use view.{eye}
 use controls.{pick, mine, stands, aim, aim_at, show_mark, Aim}
 use shown.{shown, lead, my_side, Shown}
 use play.{command}
+use radio.{say_yes}
 use places.{Place}
 use news.{owner_of, last_news, standing}
 use map.{base_of}
@@ -34,6 +35,7 @@ client fn told(ids: [int], to: Vector3, end: Vector3?) {
     let goals: [int: Vector3] = [:]
     for (i, stand) in stands() { goals[i] = stand.place }
     lead(ids, goals)
+    say_yes(shown[ids[1]]?.kind ?? .Rifles)
     show_mark()
 }
 

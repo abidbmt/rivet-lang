@@ -1,0 +1,73 @@
+use rivet.sound.{Recording, SteadySound, keep}
+use noises.{ears}
+use shown.{shown, step_now, Shown}
+
+-- The engines of the nearest cars that drive.
+
+let ENGINES = 4             -- heard at once
+let DRIVES = 3              -- studs a second: slower than this, a car stands
+
+asset struct Motor {
+    @id(112528775526454)
+    sheet: Sound
+}
+
+client let ENGINE = Recording(file: Motor.sheet, takes: [(12.3816, 18.0224)], loud: 0.8, near: 12, carries: 170)
+
+struct Engine {
+    car: int = 0
+    loud: number = 0
+    sound: SteadySound? = nil
+
+    fn at(self) -> Vector3? {
+        shown[self.car]?.drawn_at(step_now())
+    }
+}
+
+client let engines: [Engine] = []
+
+client fn nearest() -> [int] {
+    let ear = ears()?.Position ?? return []
+    let now = step_now()
+    let cars: [Shown] = []
+
+    for (_, squad) in shown {
+        if squad.kind == .Car and squad.speed.Magnitude > DRIVES {
+            cars.push(squad)
+        }
+    }
+
+    let far = |car: Shown| (car.drawn_at(now) - ear).Magnitude
+    cars.sort(|one, other| far(one) < far(other))
+    cars[1..math.min(ENGINES, cars.len())].map(|car| car.id)
+}
+
+-- An engine fades out before it goes over to another car.
+client fn run(engine: Engine, near: [int]) {
+    let goes = near.contains(engine.car)
+    engine.loud = math.clamp(engine.loud + if goes { 0.15 } else { -0.2 }, 0, 1)
+
+    if engine.loud == 0 {
+        engine.car = near.find(|id| not engines.any(|other| other.car == id)) ?? 0
+    }
+
+    -- No two cars go round alike.
+    let pace = shown[engine.car]?.speed.Magnitude ?? 0
+    engine.sound?.set(loud: engine.loud, speed: 0.7 + pace / 70 + engine.car % 5 * 0.03)
+}
+
+client {
+    for _ in 1..ENGINES {
+        let engine = Engine()
+        engine.sound = keep(ENGINE, || engine.at(), loud: 0)
+        engines.push(engine)
+    }
+
+    every(0.1) {
+        let near = nearest()
+
+        for engine in engines {
+            run(engine, near)
+        }
+    }
+}

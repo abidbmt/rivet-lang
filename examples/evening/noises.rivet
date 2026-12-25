@@ -69,7 +69,7 @@ client fn hear_steps(me: Soldier?) {
         let gear = if runs { GEAR_RUN } else { GEAR_WALK }
 
         if mine {
-            play(boot, loud: 0.15 * loud ^ 0.5)
+            play(boot, loud: 0.3 * loud ^ 0.5)
             play(gear, loud: 0.2 * loud)
             continue
         }

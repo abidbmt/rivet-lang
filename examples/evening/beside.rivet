@@ -1,6 +1,7 @@
 use calls.{direction, order, where_is}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Squad, Trooper}
+use places.{view_from}
 use ways.{Ways}
 
 -- What a squad does about a player among them. Programs know the plan, and a player only hears it. So whoever is nearest
@@ -10,7 +11,10 @@ let BESIDE = 7      -- metres from a mate who lies behind something: near enough
 let LEFT = 25       -- whoever is farther from him has gone with others
 let AGAIN = 11      -- seconds until they are spoken to again
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
-let CALLED_IN = 45  -- seconds in which a player is called to their post in a place just taken
+let WORTH = 25
+let SEES = 3        -- of five directions, in which he sees a man a hundred metres off
+let POST = 12       -- metres from the mate at whose side a player holds a place
+let CALLED_IN = 60  -- seconds in which a player is called to their post in a place just taken
 let WAITS = 15      -- metres a player may be behind the mate who takes them along
 let WAITS_FOR = 8   -- and the seconds he waits for them
 
@@ -27,10 +31,8 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
         let along = mates.find(|man| goes(man) and (man.at - player.at).Magnitude < BESIDE * METRE)
         let stay = mates.filter(|man| not goes(man))
 
-        -- In a place they hold it is one who looks where they come from: a player who watches a side sees nobody.
-        let looks = if squad.scheme is .Hold { stay.filter(|man| man.watches == nil) } else { stay }
-        let stay = if looks.len() > 0 { looks } else { stay }
-        let near = stay.find(|man| man.minds == player.id) ?? stay.least(|man| (man.place() - player.at).Magnitude) ?? continue
+        let his = stay.find(|man| man.minds == player.id)
+        let near = if squad.scheme is .Hold { looks_out(ways, stay, his, player) } else { his } ?? nearest(stay, player) ?? continue
         let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
         for man in evening.of_squad(squad.number) {
@@ -48,6 +50,31 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
     }
 }
 
+fn nearest(mates: [Trooper], player: Trooper) -> Trooper? {
+    mates.least(|man| (man.place() - player.at).Magnitude)
+}
+
+-- In a place they hold: one who looks where the others come from and sees far from his post outside, so that the player
+-- beside him sees them too. He stays the same as long as he does.
+fn looks_out(ways: Ways, mates: [Trooper], his: Trooper?, player: Trooper) -> Trooper? {
+    let view = |man: Trooper| view_from(ways, man.place(), Vector3.xAxis)
+
+    if his != nil and his.watches == nil and outside(ways, his.place()) and view(his) >= SEES {
+        return his
+    }
+
+    -- One direction more is worth so many metres of the way to him.
+    let ahead = mates.filter(|man| man.watches == nil)
+    let out = ahead.filter(|man| outside(ways, man.place()))
+    let far = |man: Trooper| (man.place() - player.at).Magnitude / METRE - view(man) * WORTH
+    out.least(far) ?? nearest(ahead, player)
+}
+
+-- At a wall there is room beside a man, and the same view. At a window there is room for one.
+fn outside(ways: Ways, at: Vector3) -> bool {
+    ways.field.sees(at + Vector3(0, 2 * METRE, 0), at + Vector3(0, 12 * METRE, 0))
+}
+
 fn word_for(evening: Evening, ways: Ways, squad: Squad, player: Trooper, mate: Trooper, foes: [Known]) -> string? {
     let name = player.first_name()
     let far = (mate.place() - player.at).Magnitude / METRE
@@ -58,7 +85,7 @@ fn word_for(evening: Evening, ways: Ways, squad: Squad, player: Trooper, mate: T
 
     match squad.scheme {
         March | Look => return nil
-        Hold if far > BESIDE and evening.clock - squad.since < CALLED_IN => return "{name}, over here! You watch the {direction(mate.watches ?? Vector3.xAxis)} with me."
+        Hold if far > POST and evening.clock - squad.since < CALLED_IN => return "{name}, over here! You watch the {direction(mate.watches ?? Vector3.xAxis)} with me."
         Hold if squad.quiet => return nil
         Cover | Round(_) if far > BESIDE => return "{name}, over here! Down, beside me!"
         In if far > WAITS => return "{name}, with me! We go in!"

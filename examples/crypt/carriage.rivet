@@ -24,6 +24,9 @@ let MIX = 0.11
 let FALLS = 0.75
 let RISES = 0.95
 
+-- How much faster than time a fall or a rise goes on while it is behind.
+let CATCHES_UP = 1.4
+
 -- The row of `RISE` in which they sit, held up by a friend.
 let SITS = 5.5
 
@@ -207,6 +210,11 @@ pub struct Carriage {
     doing: int = 0
     age: number = 0
 
+    -- How far a fall or a rise is shown. News that comes late starts at its beginning too, and catches up. Whoever
+    -- lies already as they are first drawn lies.
+    shown: number = 0
+    drawn: bool = false
+
     -- One frame of it. `age` is how long they have done what they do.
     fn carry(self, build: Build, kind: Kind, fighting: Fighting, raised: number, dt: number) -> Footing {
         let kit = kind.kit
@@ -221,9 +229,12 @@ pub struct Carriage {
             self.was_faces = self.faces
             self.mixed = 0
             self.doing = doing
+            self.shown = if self.drawn { 0 } else { age }
         }
 
+        self.drawn = true
         self.age = age
+        self.shown = math.min(self.shown + dt * CATCHES_UP, age)
         self.helped = raised
         self.mixed = math.min(self.mixed + dt / MIX, 1)
         let rest = sized(if build.haft > 0 { TWO_HANDS } else { AT_REST }, build.size)
@@ -239,7 +250,7 @@ pub struct Carriage {
 
         match fighting.doing {
             Ready => {
-                let up = age / (RISES * math.sqrt(build.size))
+                let up = self.shown / (RISES * math.sqrt(build.size))
                 self.rises = self.rises and up < 1
 
                 if self.rises {
@@ -289,7 +300,7 @@ pub struct Carriage {
             }
             Fallen => {
                 -- On the way down, and then helped up a little at a time.
-                let down = age / (FALLS * math.sqrt(build.size))
+                let down = self.shown / (FALLS * math.sqrt(build.size))
                 row = if down < 1.2 { row_on(FALL, down * 14) } else { row_between(row_on(FALL, 14), row_on(RISE, SITS), raised) }
                 footing.laid = true
                 lies = eased(down) * (1 - raised * 0.5)

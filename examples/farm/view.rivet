@@ -26,10 +26,10 @@ pub client var played: (fn(Hands, number))? = nil
 -- neither seen nor heard.
 pub client var away = false
 
--- The soldier the view belongs to now.
+-- The soldier the view belongs to now, and which of their lives.
 client var mine = 0
+client var life = 0
 
-client var down = false
 client let settle = Settle()
 client let focus = Focus()
 
@@ -92,12 +92,17 @@ pub client fn looking() -> CFrame {
     CFrame.fromOrientation(math.clamp(gaze.pitch + math.rad(pushed.Y), -STEEP, STEEP), gaze.yaw + math.rad(pushed.X), 0)
 }
 
+-- How far down and up one looks who lies: the forearms are in the way, and the neck.
+client let LIES_LOW = math.rad(-10)
+client let LIES_HIGH = math.rad(30)
+
 -- The camera at the soldier's eye, and the gun in their hands.
 pub client fn draw(dt: number) {
     let man = screen.now(screen.own() ?? return)
 
-    if man.id != mine or (down and not fallen(man.near)) {
+    if man.id != mine or man.own().life != life {
         mine = man.id
+        life = man.own().life
         alive_again(man.near.body.at)
         gaze.yaw = facing(man.near.side)
         gaze.pitch = 0
@@ -105,7 +110,7 @@ pub client fn draw(dt: number) {
         lies = false
     }
 
-    down = fallen(man.near)
+    let down = fallen(man.near)
     let how = numbers.man
     gaze.yaw = man.near.body.held(gaze.yaw, how.walking)
     shown = man.near
@@ -121,8 +126,9 @@ pub client fn draw(dt: number) {
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if away { 0 } else { numbers.looking.mouse }
     gaze.view = how.sight.view
-    gaze.low = -STEEP - kick
-    gaze.high = STEEP - kick
+    gaze.low = math.lerp(-STEEP, LIES_LOW, body.prone) - kick
+    gaze.high = math.lerp(STEEP, LIES_HIGH, body.prone) - kick
+    gaze.pitch = math.clamp(gaze.pitch, gaze.low, gaze.high)
 
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
