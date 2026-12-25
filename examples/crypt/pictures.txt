@@ -1,0 +1,8 @@
+# Six pictures of each build, always the same, to lie beside the last build's: python3 tools/watch.py examples/crypt --six
+# The second at which each is taken, its camera, and what one sees. Change none without a reason: the last build's was taken here.
+24  the game's  what a new player sees first
+29  at 27.8 7.7 112.9 to 42.0 1.7 75.9  the first hall, from its passage
+34  at 30 9 60 to 90 7 50  a hall with its pillars and vaults
+39  at 107 8 66 to 112 4 57  beds of bones in the wall
+44  at 196 7 186 to 206 2 185  the chest at the end
+49  at 30 6.3 177.5 to 34.5 4.6 184.8  the three knights from the front

@@ -1,0 +1,8 @@
+# Six pictures of each build, always the same, to lie beside the last build's: python3 tools/watch.py examples/racer --six
+# The second at which each is taken, its camera, and what one sees. Change none without a reason: the last build's was taken here.
+24  the game's  what a new player sees first
+29  on BodyPaint from 9 4 -12  your car from the front
+34  at -20 112 110 to -20 100 40  the line of eight at the start, from behind
+39  at -60 130 -60 to 0 98 60  the start from above
+44  at 0 130 300 to 0 95 525  the first straight
+49  at 300 420 200 to 0 90 900  the track from high above
