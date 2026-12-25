@@ -28,7 +28,10 @@ let FADES = 0.25            -- seconds in which it does: cut off, an echo is hea
 let BLOWS = 0.12            -- and a blow under the next of the same gun
 let BREAKS = 0.04           -- seconds in which a sound ends that the game stops
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
-let AHEAD = 0.05            -- seconds before its time a sound is given to Roblox, which starts it to the sample
+let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
+let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
+let SOONEST = 0.064         -- seconds until what Roblox is given at once is heard
+let AHEAD = 0.1             -- seconds before its time it is given, to start on time
 
 let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6, but speakers have less to give
 let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
@@ -885,9 +888,10 @@ client fn start(next: RivetWaiting, now: number) {
 
     let (from, to) = take_of(recording, load(recording.file).TimeLength)
     let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
-    player.PlaybackRegion = NumberRange(from, to)
+    let early = math.min(DROPS * speed, from)
+    player.PlaybackRegion = NumberRange(from - early, to)
     player.PlaybackSpeed = speed
-    player.TimePosition = from
+    player.TimePosition = from - early
     given.hushed = hushes(given, now)
     voice.volume = volume_of(cue, now)
     player.Volume = voice.volume
@@ -897,10 +901,12 @@ client fn start(next: RivetWaiting, now: number) {
         voice.wall!.Gain = -WALL_DULLS * given.walls
     }
 
-    player.Play(math.max(next.due, now))
+    let first = early / speed - DROPPED
+    let starts = math.max(next.due, now + SOONEST + first)
+    player.Play(starts - first)
     voice.cut_at = nil
     voice.begun = false
-    voice.slot = RivetSlot(cue: cue, starts: next.due, ends: next.due + (to - from) / speed)
+    voice.slot = RivetSlot(cue: cue, starts: starts, ends: starts + (to - from) / speed)
 }
 
 client fn hushes(given: HeardSound, now: number) -> bool {
@@ -956,7 +962,7 @@ client fn go_on(voice: RivetVoice, now: number) {
     let cue = voice.slot.cue ?? return
     var left = 1.0
 
-    if not voice.begun and now >= voice.slot.starts {
+    if not voice.begun and now >= voice.slot.starts - SOONEST {
         voice.begun = true
         make_way(cue.heard, voice.slot.starts, voice.slot.ends)
     }

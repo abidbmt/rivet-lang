@@ -282,6 +282,7 @@ client fn struck(wolf: int) {
 ## What Rivet does with it
 
 - **As late as it is far.** Sound goes 340 metres a second: a gun at 200 metres is heard 0.6 seconds after its flash.
+- **From its first moment.** Roblox leaves out the first 24 milliseconds of a sound, and up to 50 of one in five: the blow of a shot, or most of a click. So `rivet.sound` lets up to 45 milliseconds before the take go first. Leave a tenth of a second of silence before each take in its file, the first one too.
 - **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. Recorded on real Roblox, a computed listener with a person's limits pointed within 15 degrees at 35 of 40 shots and 15 of 20 people walking; with Roblox's own sound, at 8 and 1.
 - **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none. Sound bends round an edge, so whoever steps behind a corner gets duller little by little. For that, give their sounds the same `by`.
 - **Rooms.** A closed room rings, by its size, and through a door the ring changes little by little. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
