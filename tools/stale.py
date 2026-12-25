@@ -159,7 +159,7 @@ class Folder:
         return any(os.path.exists(os.path.join(r, t)) for r in roots)
 
     def living(self):
-        """The pages that say what is so now. A task's page is one until its thread ends."""
+        """The pages that say what is so now. A task's page is one until its thread ends, and common-in-full.md is only searched."""
         yield f"{self.rivet}/state.md"
         yield f"{self.trials}/whole/play.md"
         yield f"{self.trials}/play-machine/how-to.md"
@@ -167,7 +167,7 @@ class Folder:
         for page in sorted(glob.glob(f"{self.overhaul}/briefs/*.md")):
             m = re.match(r"(\d+)-", os.path.basename(page))
             known = m and int(m[1]) and self.thread(int(m[1]))
-            if not m or m[1] == "00" or (known and known[0] == "open"):
+            if (not m and not page.endswith("/common-in-full.md")) or (m and m[1] == "00") or (known and known[0] == "open"):
                 yield page
 
     def pages(self):
@@ -232,7 +232,7 @@ class Folder:
                 part = line[3:]
             if part.startswith("Start now"):
                 # "110 sliders in the owner's builds": a task by its number.
-                for m in re.finditer(r"(?<![\d#.:])(?<!for )(?<!after )(?<!and )\b(\d{2,3}) (?=[a-z])", line):
+                for m in re.finditer(r"(?:^- |[:,;] |\*\* )(\d{2,3}) (?=[a-z])", line):
                     known = self.thread(int(m[1]))
                     if known:
                         what = "runs" if known[0] == "open" else "has ended"
@@ -301,9 +301,12 @@ class Folder:
 
     def copies(self):
         for copy, of in (("plan.md", "plan.md"), ("games.md", "games.md"), ("pains.md", "pains.md"), ("language-mirror.md", "language.md")):
+            # The mirror says what the owner's doc holds, so the doc comes first: copied alone, nothing looks behind any more.
+            mend = ("the doc \"Rivet's forms\" is behind. Its changed parts first, then the copy: site/README.md, \"Mirroring language.md\""
+                    if copy == "language-mirror.md" else f"git show origin/main:{of} > {self.rivet}/{copy}")
             with open(f"{self.rivet}/{copy}", encoding="utf-8") as mine:
                 if mine.read() != git("show", f"origin/main:{of}"):
-                    self.say(f"{self.rivet}/{copy}", 0, f"isn't main's: git show origin/main:{of} > {self.rivet}/{copy}")
+                    self.say(f"{self.rivet}/{copy}", 0, f"isn't main's: {mend}")
 
     def check(self):
         self.pages()
