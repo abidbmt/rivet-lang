@@ -5,6 +5,7 @@
     python3 tools/here.py <log> --open 1797283441-1                       that moment: what the rules knew, what the
                                                                           screen showed, and a film of it
     python3 tools/here.py <log> --open last --no-film                     the same without the film, in half a minute
+    python3 tools/here.py <log> --open last --today               the same with this checkout's code: does a fix help?
     python3 tools/here.py <log> --open last --test /tmp/farm-moment       a copy of the game with a test in it that plays
                                                                           the same moment: rivet test --only "the moment"
 
@@ -12,9 +13,12 @@ How a line in the log is made stands in framework/here.rivet, above `print_part`
 number that was moved, is listed as it is.
 
 It needs no Studio: the game's own code runs on Rivet's stand-in server. Everybody goes where they went, the player's own
-soldier is led by the hands it had, through the rules as they are in this checkout, and the camera stands where it stood.
-So the film shows the moment as the code of today draws it, and the lines that begin with "again" say where today's
-rules end elsewhere. Light, materials and Roblox's own effects aren't in it.
+soldier is led by the hands it had, through the rules, and the camera stands where it stood. The lines that begin with
+"again" say where the rules end elsewhere now. Light, materials and Roblox's own effects aren't in it.
+
+It opens with the code the build was made from, `farm-904` with main as pull request 904 left it. A build without a
+number, and `--today`, take this checkout. What is kept can be read only by code whose types are the same: when a field
+was added to them since, `--today` says so and stops.
 
 Which game it is, `--game` says: examples/farm unless you do. Each has its few lines in tools/watch/<game>-here.rivet.
 What is kept is the owner's own play: it never goes into the repository, which is public.
@@ -76,13 +80,53 @@ def literal(name, data):
     return f"pub let {name}: [string] = [\n{rows}]\n"
 
 
+def about(parts):
+    """What the server's first line says: place, version, shape."""
+    return dict(word.split("=", 1) for word in parts["server"]["about"].split() if "=" in word)
+
+
+def built_from(version):
+    """The commit a build was made from, by the pull request in its name, or None."""
+    number = re.search(r"-(\d+)$", version)
+    if not number:
+        return None
+    git = ["git", "-C", watch.ROOT]
+    subprocess.run(git + ["fetch", "-q", "origin", "main"], check=False)
+    said = subprocess.run(git + ["log", "origin/main", "--format=%H %s"], capture_output=True, text=True, check=True).stdout
+    found = [line.split(" ", 1)[0] for line in said.splitlines() if line.endswith(f"(#{number[1]})")]
+    if not found:
+        sys.exit(f"no pull request {number[1]} in main, which {version} is named by: say --at <commit>, or --today")
+    return found[0]
+
+
+def code_at(commit):
+    """The games, kits and framework as they were at a commit, in a folder of their own."""
+    git = ["git", "-C", watch.ROOT]
+    commit = subprocess.run(git + ["rev-parse", "--verify", commit + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+    folder = os.path.expanduser(f"~/.cache/rivet-here/{commit[:12]}")
+    if not os.path.exists(folder):
+        half = folder + ".half"
+        shutil.rmtree(half, ignore_errors=True)
+        os.makedirs(half)
+        packed = subprocess.Popen(git + ["archive", commit, "examples", "kits", "framework", "tools/watch"], stdout=subprocess.PIPE)
+        subprocess.run(["tar", "x", "-C", half], stdin=packed.stdout, check=True)
+        if packed.wait():
+            sys.exit(f"git gave no files of {commit}")
+        os.rename(half, folder)
+    return folder
+
+
 def put_in(folder, game, parts, by=None):
     """The moment and the lines that play it, into a copy of the game."""
     name = os.path.basename(game)
-    glue = by or os.path.join(watch.HERE, f"{name}-here.rivet")
+    # Beside the code it opens, since both have to fit.
+    root = os.path.dirname(os.path.dirname(game))
+    glue = by or os.path.join(root, "tools/watch", f"{name}-here.rivet")
     if not os.path.exists(glue):
         sys.exit(f"no tools/watch/{name}-here.rivet: write one after farm-here.rivet")
     with open(os.path.join(folder, "kept_moment.rivet"), "w") as f:
+        # A build of an older commit has lines that don't ask for it.
+        f.write(f'pub let SHAPE = {about(parts).get("shape", 0)}\n\n')
         f.write(literal("SERVER", whole(parts["server"])) + "\n" + literal("SCREEN", whole(parts["screen"])))
     with open(os.path.join(folder, "reopens.rivet"), "w") as f:
         f.write(open(glue).read())
@@ -143,7 +187,9 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("log")
     ask.add_argument("--open", help="a moment's name, or `last`")
-    ask.add_argument("--game", default=os.path.join(watch.ROOT, "examples/farm"))
+    ask.add_argument("--game", help="the game's folder: the one of examples/ that the build is named by, else examples/farm")
+    ask.add_argument("--at", help="the commit whose code opens it, instead of the build's own")
+    ask.add_argument("--today", action="store_true", help="this checkout's code opens it")
     ask.add_argument("--by", help="the lines that open it in that game, where they aren't in tools/watch/")
     ask.add_argument("--no-film", action="store_true")
     ask.add_argument("--test", help="the folder the game with its test goes to, instead of a film")
@@ -162,8 +208,17 @@ def main():
     for side in ("server", "screen"):
         if side not in parts:
             sys.exit(f"the {side}'s part of {name} isn't in this log")
-    game = os.path.abspath(ask.game)
     list_them({name: parts})
+    version = about(parts).get("version", "none")
+    commit = None if ask.today else ask.at or built_from(version)
+    root = code_at(commit) if commit else watch.ROOT
+    if commit:
+        os.environ["RIVET_FRAMEWORK"] = os.path.join(root, "framework")
+    called = re.match(r"\w+", version)[0]
+    kind = called if os.path.isdir(os.path.join(root, "examples", called)) else "farm"
+    game = os.path.abspath(ask.game or os.path.join(root, "examples", kind))
+    rules = f"the rules of {version if not ask.at else commit}" if commit else "this checkout's rules"
+    print(f"opened with {rules}")
     seconds = STARTS + 19
 
     if ask.test:
@@ -189,15 +244,27 @@ def main():
     told = [line.split("HERE ", 1)[1] for line in said.splitlines() if "HERE " in line and "RIVET-HERE" not in line]
     if not told:
         sys.exit("it didn't open:\n" + said[-3000:])
+    if told[0].startswith("types:"):
+        sys.exit("the game's types aren't the ones it was kept with, so its bytes can't be read: open it with --at <the "
+                 "commit the build was made from>")
     told = only_new(told)
     # What is about a moment stands in the order it happened.
     timed = lambda line: re.match(r"at +(-?[\d.]+) ", line)  # noqa: E731
-    rest = [line for line in told if not timed(line) and not line.startswith("again")]
+    rest = [line for line in told if not timed(line) and not line.startswith(("again", "me "))]
     events = sorted((line for line in told if timed(line)), key=lambda line: float(timed(line)[1]))
+    # Hundreds of steps and shots: they'd bury all else.
+    heard = [line for line in events if re.match(r"at +-?[\d.]+ heard ", line)]
+    events = [line for line in events if line not in set(heard)]
+    with open(os.path.join(out, "heard.txt"), "w") as f:
+        f.write("\n".join(heard) + "\n")
+    rest.append(f"{len(heard)} sounds are in heard.txt, and all that the player was and asked for, four times a second, in me.txt")
+    mine = sorted((line[3:] for line in told if line.startswith("me ")), key=lambda line: float(line.split()[0]))
+    with open(os.path.join(out, "me.txt"), "w") as f:
+        f.write("\n".join(mine) + "\n")
     again = [line for line in told if line.startswith("again")]
     with open(os.path.join(out, "told.txt"), "w") as f:
         f.write("\n".join([f"{name}, seconds before and after the press", "", *events, "", *rest, "",
-                           "Played again with today's rules and the same hands", "", *again]) + "\n")
+                           f"Played again with {rules} and the same hands", "", *again]) + "\n")
     print(os.path.join(out, "told.txt"))
     for line in again:
         print("  " + line)
