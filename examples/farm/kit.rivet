@@ -160,8 +160,11 @@ pub client fn finished(part: BasePart) {
         part.Transparency = 0.3
         part.Reflectance = 0.3
     } else if starts(name, "Pool") {
+        -- Muddy water in a rut: as a mirror it was a pale sheet with cut edges.
         part.Material = .SmoothPlastic
-        part.Reflectance = 0.26
+        part.Color = Color3.fromRGB(74, 66, 54)
+        part.Transparency = 0.5
+        part.Reflectance = 0.06
     }
 }
 

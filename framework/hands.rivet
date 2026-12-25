@@ -627,6 +627,13 @@ client let BY_DAY = flash_of(1, 0.25, 60)
 -- Its light is dim and ends near the man, or nobody could say whose gun it was.
 client let BY_NIGHT = flash_of(1, 1, 35, Flare(color: Color3.fromRGB(255, 212, 168), bright: 0.4, reach: 10 * METRE, lasts: 0.045))
 
+-- What hangs at the muzzle for a second after the flash, or nobody could say where a shot came from.
+client let BREATH = Effect(
+    matters: .Some,
+    bursts: [puff(0.9 * METRE, 1.2, Color3.fromRGB(176, 172, 164), 3)],
+    no_smaller: 45 * METRE,
+)
+
 -- Somebody else's gun fires, with its muzzle at `muzzle`. `sees` is the game's own rule, from the eye to there: nothing
 -- shows of a gun it hides, for a glow round a corner would tell where somebody is whom nobody can see.
 -- By `night` it shines, and lights what is about it.
@@ -637,24 +644,25 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
         return nil
     }
 
+    show(BREATH, muzzle.Position + muzzle.LookVector * 0.5 * METRE, muzzle.LookVector)
     show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.25, muzzle.LookVector)
 }
 
 -- A bullet that goes into somebody: dust out of the cloth, and blood along its way, gone in half a second. It is all that
 -- tells whoever fired that they hit, with the jerk and the fall, so from afar it stays large enough to be seen.
 client let INTO_CLOTH = [
-    puff(1.5, 0.6, Color3.fromRGB(150, 138, 116), 7),
+    puff(1.4, 0.6, Color3.fromRGB(150, 138, 116), 6),
     Burst(
-        count: 7,
+        count: 5,
         picture: SMOKE,
-        color: Color3.fromRGB(104, 14, 10),
-        size: (0.35, 0.95),
+        color: Color3.fromRGB(46, 7, 5),
+        size: (0.2, 0.65),
         lasts: (0.2, 0.38),
         speed: (5, 13),
         spread: 28,
         falls: 18,
         slows: 3,
-        clear: 0.2,
+        clear: 0.45,
     ),
 ]
 
