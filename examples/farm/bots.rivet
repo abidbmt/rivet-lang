@@ -247,7 +247,8 @@ pub fn remove_bot(side: Side) -> bool {
     for (i, bot) in bots.enumerate() {
         let much = if bot.man.near.side == side { missed(bot, players) } else { math.huge }
 
-        if much < least {
+        -- Of those whom nobody misses the last one, who wakes farthest from the gap in the wall.
+        if much <= least and much < math.huge {
             gone = i
             least = much
         }

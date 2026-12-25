@@ -7,24 +7,28 @@ use soldier.{Side, Soldier, facing}
 
 let SOUTH = 40.9    -- metres
 let NORTH = -50.6
-let ALONG = [-2.8, 0.2, -7.5, 3.2, -10, 6.2, -12.5, 9.2, 12.2, -15]
+
+-- How far along the south wall, in metres, with its gap at -5: bots wake about the gap, and players to the right of them, so
+-- that nobody runs past a player's eyes to the gap. The north wall is the other way round.
+let BOTS = [-2.8, -7.5, -10, -12.5, 0.2, 3.2, -15, 12.2, 9.2, 6.2]
+let PLAYERS = [6.2, 9.2, 12.2, 3.2, 0.2, -2.8, -7.5, -10, -12.5, -15]
 
 fn of_side(side: Side) -> [Soldier] {
     arena.at.all.filter(|man| man.near.side == side)
 }
 
-fn home(side: Side) -> Vector3 {
-    let z = if side == .South { SOUTH } else { NORTH }
+fn home(side: Side, along: [number]) -> Vector3 {
+    let (z, turned) = if side == .South { (SOUTH, 1) } else { (NORTH, -1) }
     let taken = of_side(side).map(|man| man.kept().home.X)
-    let x = ALONG.find(|x| not taken.any(|other| math.abs(other - x * METRE) < 0.1)) ?? 0
-    Vector3(x, 0, z) * METRE
+    let x = along.find(|x| not taken.any(|other| math.abs(other - x * turned * METRE) < 0.1)) ?? 0
+    Vector3(x * turned, 0, z) * METRE
 }
 
 -- Bots come and go until each side is full.
 pub fn fill() {
     for side in Side.cases {
         while of_side(side).len() < numbers.fighting.a_side {
-            let _ = add_bot(side, home(side), facing(side))
+            let _ = add_bot(side, home(side, BOTS), facing(side))
         }
 
         var full = of_side(side).len() > numbers.fighting.a_side
@@ -40,7 +44,7 @@ pub fn enlist(man: Soldier) {
     let players = |side: Side| of_side(side).count(|other| other.player != nil and other.id != man.id)
     let side: Side = if players(.North) < players(.South) { .North } else { .South }
     man.near.side = side
-    man.kept().home = home(side)
+    man.kept().home = home(side, PLAYERS)
     man.kept().facing = facing(side)
 }
 
@@ -57,4 +61,21 @@ test("when a player joins, the bot who makes room is not the one before another 
     let left = bots.filter(|bot| bot.man.near.side == me.near.side)
     expect(left.len() == mates.len() - 1)
     expect(left.any(|bot| bot.man.id == near.id))
+}
+
+test("nobody runs past the eyes of a player who begins a life, on the way to the gap in the wall") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(3)
+
+    for player in [ana, ben] {
+        let me = arena.of(player)[1]
+        let gap = if me.near.side == .South { -5 } else { 5 } * METRE
+        let mates = of_side(me.near.side).filter(|man| man.id != me.id)
+        expect(mates.len() == numbers.fighting.a_side - 1)
+
+        for mate in mates {
+            expect(math.abs(mate.kept().home.X - gap) < math.abs(me.kept().home.X - gap))
+        }
+    }
 }
