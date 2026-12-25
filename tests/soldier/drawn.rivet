@@ -1,0 +1,65 @@
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling}
+use rivet.walk.{Limits, WalkHands, walk}
+
+-- The drawn soldier, walked over a flat field by the same step as the game's: where the hips, knees and feet are.
+
+let ground = Boxes(ground: "grass", stops: |_| true)
+let how = Handling()
+
+let HIPS = 1
+let LEFT_FOOT = 16
+let KNEE = 19
+let RIGHT_FOOT = 20
+
+-- Seconds of walking one way, and what comes of each frame after the first second.
+fn walked(way: Vector2, crouch: bool, seconds: number, frame: fn(Pose, Person)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    let hands = WalkHands(there: true, walk: way, crouch: crouch)
+
+    for i in 1..math.floor(seconds * 60) {
+        walk(near.body, ground, hands, how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if i > 60 {
+            frame(pose, near)
+        }
+    }
+}
+
+test("who walks crouched is on his feet, not on his heels") {
+    for way in [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)] {
+        walked(way, true, 3, |pose, _| {
+            expect(pose.joints[HIPS].Position.Y > 0.38 * METRE)
+        })
+    }
+}
+
+test("sideways and backwards, a foot is always down") {
+    for way in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)] {
+        var flies = 0
+
+        walked(way, false, 4, |pose, _| {
+            let low = math.min(pose.joints[LEFT_FOOT].Position.Y, pose.joints[RIGHT_FOOT].Position.Y)
+
+            if low > 0.26 * METRE {
+                flies += 1
+            }
+        })
+
+        expect(flies == 0)
+    }
+}
+
+test("on one knee, the knee is ahead of the foot") {
+    walked(Vector2.zero, true, 3, |pose, near| {
+        let ahead = CFrame.Angles(0, near.body.yaw, 0).LookVector
+        expect((pose.joints[KNEE].Position - pose.joints[RIGHT_FOOT].Position).Dot(ahead) > 0.15 * METRE)
+        expect(pose.joints[KNEE].Position.Y < 0.15 * METRE)
+    })
+}

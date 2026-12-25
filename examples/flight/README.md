@@ -13,6 +13,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [plane.rivet](plane.rivet) | An aircraft as a thing of `rivet.act`, and where one starts |
 | [pilot.rivet](pilot.rivet) | The helper that flies to where the mouse points, and the pilot of the grey aircraft |
 | [air.rivet](air.rivet) | The air, which is never quite still |
+| [ground.rivet](ground.rivet) | What pulls the aircraft up before it would hit the sea |
 | [gun.rivet](gun.rivet) | The gun: how a round flies, whom it meets, and where to point for that |
 | [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
@@ -48,6 +49,7 @@ H shows every key. Until then one line at a time says what is of use just now, a
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
 | The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by M or a gamepad, is only warned | ours |
+| The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea, and not yet the hills |
 | The pilot faints | 15% longer than that | [FAA AC 91-61](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC%2091-61.pdf): 4.7 g for the sight, 5.4 for the mind |
 | The air moves | always a little, and on a tenth of the way ten times as much | [NASA TM-4511](https://ntrs.nasa.gov/citations/19940010351), table 2-79b, light and moderate |
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |

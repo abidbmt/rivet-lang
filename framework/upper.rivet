@@ -11,7 +11,7 @@ use rivet.spring.{eased}
 
 -- A number that goes through its keys, (seconds, number), without stopping at them: only where it turns round, and at
 -- its ends, does it stand still for a moment.
-struct Way {
+pub struct Way {
     keys: [(number, number)]
 
     fn at(self, seconds: number) -> number {
