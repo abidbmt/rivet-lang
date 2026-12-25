@@ -1,6 +1,6 @@
 use chest.{draw_chests}
 use lamps.{light_up}
-use map.{CELL, DEEP, WIDE, is_stone, middle}
+use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, walls_before}
 use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
 use rooms.{Room, Wall}
@@ -74,17 +74,6 @@ fn block(name: string, at: Vector3, size: Vector3, parent: Instance) -> Part {
     )
 }
 
--- Whether a stone square has an open one beside it; the rest is never seen.
-fn seen(column: int, row: int) -> bool {
-    for (over, down) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-        if not is_stone(column + over, row + down) {
-            return true
-        }
-    }
-
-    false
-}
-
 -- Whether a stone square shows its dark block: not where something is let into it, nor inside a pillar.
 fn shows(plan: Plan, column: int, row: int) -> bool {
     let alone = not is_stone(column - 1, row) and not is_stone(column + 1, row) and not is_stone(column, row - 1) and not is_stone(column, row + 1)
@@ -97,9 +86,33 @@ fn inset(column: int, row: int) -> number {
     if is_stone(column, row) { 0 } else { INSET }
 }
 
--- The blocks of one row that are alike go on in one.
-fn alike(plan: Plan, column: int, other: int, row: int) -> bool {
-    shows(plan, column, row) == shows(plan, other, row) and is_stone(column, row - 1) == is_stone(other, row - 1) and is_stone(column, row + 1) == is_stone(other, row + 1)
+-- The blocks beside each other along a wall that are alike go on in one, so that from inside it no joint is seen.
+fn alike(plan: Plan, one: (int, int), other: (int, int), down: bool) -> bool {
+    let ((column, row), (next, below)) = (one, other)
+    let (over, under) = if down { (1, 0) } else { (0, 1) }
+
+    shows(plan, column, row) == shows(plan, next, below)
+        and is_stone(column - over, row - under) == is_stone(next - over, below - under)
+        and is_stone(column + over, row + under) == is_stone(next + over, below + under)
+}
+
+-- Whether a stone square has an open one across the way that a wall goes, down the map or over it.
+fn is_wall(column: int, row: int, down: bool) -> bool {
+    let (over, under) = if down { (1, 0) } else { (0, 1) }
+    is_stone(column, row) and (not is_stone(column - over, row - under) or not is_stone(column + over, row + under))
+}
+
+-- One block for all these squares.
+fn wall_up(plan: Plan, one: (int, int), last: (int, int), crypt: Instance) {
+    let ((left, top), (right, bottom)) = (one, last)
+    let least = Vector3(left * CELL + inset(left - 1, top), 0, top * CELL + inset(left, top - 1))
+    let most = Vector3((right + 1) * CELL - inset(right + 1, bottom), TOP, (bottom + 1) * CELL - inset(right, bottom + 1))
+    let wall = block("Wall", (least + most) / 2, most - least, crypt)
+
+    if not shows(plan, left, top) {
+        wall.Transparency = 1
+        wall.CastShadow = false
+    }
 }
 
 -- The wall above and behind a grave: nothing is let in deeper than a metre and a tenth.
@@ -124,29 +137,25 @@ pub fn build() {
     let _ = block("Floor", Vector3(wide / 2, -1 - INSET, deep / 2), Vector3(wide, 2, deep), crypt)
     let _ = block("Roof", Vector3(wide / 2, TOP + 1, deep / 2), Vector3(wide, 2, deep), crypt)
 
-    for row in 0..DEEP - 1 {
-        var from = -1
+    for down in [false, true] {
+        let (lines, long) = if down { (WIDE, DEEP) } else { (DEEP, WIDE) }
 
-        for column in 0..WIDE {
-            let stone = column < WIDE and is_stone(column, row) and seen(column, row)
+        for line in 0..lines - 1 {
+            let at = |i: int| if down { (line, i) } else { (i, line) }
+            var from = -1
 
-            if from >= 0 and (not stone or not alike(plan, column, from, row)) {
-                let left = from * CELL + inset(from - 1, row)
-                let right = column * CELL - inset(column, row)
-                let top = row * CELL + inset(from, row - 1)
-                let bottom = (row + 1) * CELL - inset(from, row + 1)
-                let wall = block("Wall", Vector3((left + right) / 2, TOP / 2, (top + bottom) / 2), Vector3(right - left, TOP, bottom - top), crypt)
+            for i in 0..long {
+                let (column, row) = at(i)
+                let stone = i < long and is_wall(column, row, down)
 
-                if not shows(plan, from, row) {
-                    wall.Transparency = 1
-                    wall.CastShadow = false
+                if from >= 0 and (not stone or not alike(plan, at(from), at(i), down)) {
+                    wall_up(plan, at(from), at(i - 1), crypt)
+                    from = -1
                 }
 
-                from = -1
-            }
-
-            if stone and from < 0 {
-                from = column
+                if stone and from < 0 {
+                    from = i
+                }
             }
         }
     }
@@ -177,6 +186,33 @@ client fn clear_with(shape: MeshPart, parent: Instance) {
     }
 }
 
+client let drawn: [MeshPart] = []
+
+-- The shapes on the walls that the camera is in, and which walls those are.
+client var hidden: [MeshPart] = []
+client var hides: [Stretch] = []
+
+-- From inside a wall one looks out of it: nothing on it is drawn. Call it after the camera has moved.
+pub client fn look_out(eye: CFrame) {
+    let now = walls_before(eye.Position, eye.LookVector)
+    let same = now.len() == hides.len() and now.all(|wall| hides.any(|was| was.at == wall.at))
+
+    if not same {
+        hides = now
+
+        for part in hidden {
+            part.LocalTransparencyModifier = 0
+        }
+
+        hidden = if now.len() == 0 { [] } else { drawn.filter(|part| now.any(|wall| wall.has(part.Position))) }
+    }
+
+    -- Each frame, for the camera clears a torch by itself.
+    for part in hidden {
+        part.LocalTransparencyModifier = 1
+    }
+}
+
 -- One shape of the kit, where the plan has it.
 client fn set(piece: Piece, name: string, parent: Instance) {
     let shape = (Masonry.kit.FindFirstChild(name) as? MeshPart)!
@@ -197,6 +233,7 @@ client fn set(piece: Piece, name: string, parent: Instance) {
     }
 
     part.Parent = parent
+    drawn.push(part)
 
     if IN_THE_WAY.contains(name) {
         clear_with(part, parent)
