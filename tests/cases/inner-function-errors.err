@@ -5,11 +5,11 @@ inner-function-errors.rivet:2:5: error[no-name]: no name `early` here
 inner-function-errors.rivet:8:8: error[planned]: a generic function inside a block is planned, not built yet
   8 |     fn pick[T](a: T) -> T {
     |        ^^^^
-   help: language.md lists what is built and what is planned
+   help: until then: write it at the top level, above this function
 inner-function-errors.rivet:12:13: error[planned]: a default value in a function inside a block is planned, not built yet
   12 |     fn grow(by: int = 2) -> int {
      |             ^^
-    help: language.md lists what is built and what is planned
+    help: until then: write it at the top level, above this function
 inner-function-errors.rivet:16:13: error[needs-type]: `n` needs a type: `n: int`
   16 |     fn half(n) -> int {
      |             ^

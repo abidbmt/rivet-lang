@@ -13,11 +13,11 @@ value-struct-errors.rivet:12:12: error[wrong-type]: a value struct holds ints, n
 value-struct-errors.rivet:15:14: error[planned]: a generic value struct is planned, not built yet
   15 | value struct Box[T] {
      |              ^^^
-    help: language.md lists what is built and what is planned
+    help: until then: write one for each type it holds
 value-struct-errors.rivet:20:5: error[planned]: a saved value struct is planned, not built yet
   20 |     home: Cell = Cell(x: 0, y: 0)
      |     ^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: save a plain struct with the same fields: write its `struct` without `value`
 value-struct-errors.rivet:24:1: error[read-only]: `Cell` is a value struct, so its fields are fixed once it is made
   24 | c.y = 3
      | ^^^

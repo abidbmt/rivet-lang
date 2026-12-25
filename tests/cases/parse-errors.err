@@ -5,6 +5,7 @@ parse-errors.rivet:1:13: error[no-member]: `int` has no `prase`
 parse-errors.rivet:2:22: error[wrong-type]: expected string, and this is int
   2 | let b = number.parse(5)
     |                      ^
+   help: a string shows it in its `{ }`: `"{5}"`
 parse-errors.rivet:3:9: error[values]: `parse` takes one value, the text: `int.parse(text)`
   3 | let c = int.parse("1", 10)
     |         ^^^^^^^^^^^^^^^^^^

@@ -17,4 +17,4 @@ callback-errors.rivet:9:8: error[remote]: Roblox's `OnClientInvoke` has no form 
 callback-errors.rivet:10:17: error[planned]: Roblox's callback `OnIncomingMessage` is planned, not built yet
   10 | TextChatService.OnIncomingMessage = buy
      |                 ^^^^^^^^^^^^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: set it in a Luau module of the `place/` folder, which `use "@game/ServerScriptService/Chat"` starts
