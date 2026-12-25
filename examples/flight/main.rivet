@@ -2,7 +2,7 @@ use rivet.act.{host, screen_of}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
-use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
+use hear.{build_sound, forget, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
 use clouds.{all_clouds}
 use chase.{Eased, carried, flown_on, level_to}
@@ -20,7 +20,7 @@ use world.{all_of_it, build_world, drawn_at, move_world, origin, place_of, show_
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
-use legs.{Legs, legs, show_legs, soles}
+use legs.{Legs, drop_legs, legs, show_legs, soles}
 
 -- One F-16 to fly, and a grey one to hunt.
 
@@ -520,6 +520,21 @@ client fn stand(id: int, at: CFrame, body: Body, inside: Inside, seen: bool) {
     show_legs(its, at, body, inside, seen)
 }
 
+-- Whoever leaves the game takes their aircraft along, and all that was kept of it.
+client fn take_away(id: int) {
+    others[id]?.model.Destroy()
+    others.remove(id)
+
+    if let its = feet[id] {
+        drop_legs(its)
+    }
+
+    feet.remove(id)
+    eases.remove(id)
+    wakes.remove(id)
+    forget(id)
+}
+
 client fn wave(at: number) -> number {
     math.noise(at, 3.7) * 2
 }
@@ -616,6 +631,12 @@ client fn draw(dt: number) {
 
     if not still_there {
         locked = nil
+    }
+
+    for (id, _) in others {
+        if not ids.has(id) {
+            take_away(id)
+        }
     }
 
     show_gun(plane.id, body, near.gun, drawn_at(body.at), clock, far)

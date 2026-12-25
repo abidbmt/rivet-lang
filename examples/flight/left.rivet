@@ -1,0 +1,20 @@
+-- What stays in the sky of a player who left: nothing.
+
+-- How many things there are in her world.
+client remote fn things_drawn() -> int {
+    workspace.GetDescendants().count(|thing| thing.Name != "Terrain" and thing.FindFirstAncestor("World") == nil)
+}
+
+test("whoever leaves takes their aircraft along") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let alone = await things_drawn(ana)
+    let bo = await join("Bo")
+    await task.wait(3)
+    let both = await things_drawn(ana)
+    await leave(bo)
+    await task.wait(2)
+    let after = await things_drawn(ana)
+    print("{alone} things, {both} with Bo, {after} without")
+    expect(both > alone + 20 and after <= alone)
+}

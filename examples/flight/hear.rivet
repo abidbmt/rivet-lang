@@ -175,6 +175,11 @@ client fn breathe(recording: Recording, loud: number, speed: number) {
     }
 }
 
+-- Whoever left is not heard any more.
+pub client fn forget(id: int) {
+    trails.remove(id)
+}
+
 -- What of `body` gets to the ear now. All places in metres.
 client fn listen_for(id: int, body: Body, fires: bool, ear: Vector3, ear_goes: Vector3) -> Around? {
     let at = body.at * STUD
