@@ -1812,6 +1812,42 @@ fn stops(fences: [Fence], from: Vector3, to: Vector3) -> bool {
 
 What only the server does in a step of `rivet.act`, such as launching a shell, stands in the step under `if at.server`, where it is called by its name. No function handed in from outside, and no note left for another loop to find. [Moving at once](guides/at-once.md) has a whole step.
 
+How long something goes on, such as how long a bot keeps its head down, is an `Until` of `rivet.act`: `ducks.lasts(2)`, then `ducks.runs()`. No step worked out with `RATE` and `math.floor`, and none compared with `<` here and `<=` there.
+
+```rivet
+use rivet.act.{Until}
+
+struct Nerve {
+    ducks: Until = Until()
+}
+
+fn feel(nerve: Nerve, shot_at: bool) -> bool {
+    if shot_at {
+        nerve.ducks.lasts(2)
+    }
+
+    nerve.ducks.runs()
+}
+```
+
+```rivet,avoid
+use rivet.act.{RATE}
+
+struct Nerve {
+    ducks: int = 0
+}
+
+fn feel(nerve: Nerve, tick: int, shot_at: bool) -> bool {
+    if shot_at {
+        nerve.ducks = tick + math.floor(2 * RATE)
+    }
+
+    tick < nerve.ducks
+}
+```
+
+What belongs to one thing stands in the thing: a value the server alone needs is a field of its `kept`. What one file or one screen keeps of each thing is a [`beside`](../framework/act.md#what-a-file-keeps-of-each-thing), which goes with the thing. No map by its id, which nobody empties when it leaves.
+
 `rivet.note`'s `tell(player, text)` and `tell.all(text)` put a line on a player's screen; `rivet.round`'s `wait_for_players` and `count_down` run a round's start.
 
 ## Tagged things

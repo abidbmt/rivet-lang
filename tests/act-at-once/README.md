@@ -9,6 +9,7 @@ The library is [framework/act.rivet](../../framework/act.rivet), its page [act.m
 | `dash/` | The game on the library's page, word for word |
 | `edges/` | The library alone: lost and late messages, machines that stand still, what is told to whom, hostile bytes |
 | `since/` | A `Since` in every place a thing can hold one: as old on every side, on a server just started as after a week |
+| `kept/` | `Until`, in a thing and in none, and `beside`: as long on every side, and gone with its thing |
 | `stops/` | Steps and a sound that are wrong on purpose: each test here must fail |
 | `wire.rivet` | In each folder the same: a network inside one program, for a real server, where no player's client runs |
 
