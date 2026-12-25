@@ -145,7 +145,7 @@ fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
         for (i, other) in Comes.cases.enumerate() {
             if other == comes {
                 made.count[i] += 1
-                made.told[i] = said
+                made.told[i] = "{said.what} {said.how}"
             }
         }
 

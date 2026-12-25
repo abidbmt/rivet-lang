@@ -5,10 +5,11 @@ use hit.{Machine, State}
 use numbers.{METRE}
 use rivet.window.{fit, room}
 use shape.{pieces}
+use story.{Story}
 use vehicle.{Vehicle}
 
 -- What a crew sees after a hit: the vehicle as if its armour were glass, the shell's way through it, and what it did on
--- that way. Under it, the sentence.
+-- that way. Under it, what it did in a few large words, and how in small ones.
 
 -- Places are metres from the point on the ground under the vehicle's middle, as in its table.
 pub struct Picture {
@@ -26,10 +27,10 @@ pub struct Picture {
     met: [Vector3]
     bursts: [Vector3]
     splinters: [Vector3]
-    text: string
+    story: Story
 }
 
-pub fn picture_of(report: Report, machine: Machine, model: Model, text: string) -> Picture {
+pub fn picture_of(report: Report, machine: Machine, model: Model, story: Story) -> Picture {
     let first = report.stages[1].at
 
     let made = Picture(
@@ -41,7 +42,7 @@ pub fn picture_of(report: Report, machine: Machine, model: Model, text: string) 
         met: [],
         bursts: [],
         splinters: [],
-        text: text,
+        story: story,
     )
 
     for _ in machine.taken {
@@ -85,7 +86,8 @@ client let camera = Camera(FieldOfView: 34)
 -- How much of the screen's width it takes.
 pub client var wide = 0.34
 client let window = ViewportFrame(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, CurrentCamera: camera, Ambient: Color3.fromRGB(150, 150, 150), LightColor: Color3.fromRGB(190, 190, 190))
-client var said = ""
+client var what = ""
+client var how = ""
 client var age: number = SHOWS
 
 -- The shell's rod and where it lies, and what is only there once it has flown.
@@ -173,7 +175,8 @@ pub client fn show_picture(picture: Picture) {
     let middle = Vector3(0, 1.2, 0)
     let eye = middle + (level.Cross(Vector3.yAxis) * 0.8 - level * 0.5 + Vector3(0, 0.55, 0)).Unit * (vehicle.chassis.hull.Z * 2.3 + 1)
     camera.CFrame = CFrame.lookAt(eye * METRE, middle * METRE)
-    said = picture.text
+    what = picture.story.what
+    how = picture.story.how
     age = 0
 }
 
@@ -198,16 +201,36 @@ pub client fn draw_picture(dt: number) {
     }
 }
 
+-- How large the words are: what it did, and how.
+client fn sizes() -> (int, int) {
+    if room().X < 600 or room().Y < 500 { (23, 16) } else { (32, 20) }
+}
+
 -- Roblox gives a label that was hidden the height of one line, so it has at least the height counted here: a letter is about
--- 8 wide.
-client fn lines(words: string) -> int {
+-- four tenths as wide as it is high.
+client fn high(words: string, size: int) -> number {
     let line = if room().X < 600 { room().X - 32 } else { room().X * if room().Y < 500 { 0.6 } else { wide } }
-    math.ceil(utf8.len(words) * 7.4 / line + 0.2)
+    math.ceil(utf8.len(words) * size * 0.42 / line + 0.2) * size * 1.1
+}
+
+client fn words(text: string, size: int, color: Color3, font: Enum.Font) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, high(text, size)),
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+        TextColor3: color,
+        TextSize: size,
+        TextWrapped: true,
+        TextYAlignment: .Top,
+        Font: font,
+    )
 }
 
 client fn picture() -> ScreenGui {
     -- The touch buttons are at the right.
     let left = UserInputService.PreferredInput == .Touch
+    let (large, small) = sizes()
 
     ScreenGui(Name: "Picture", DisplayOrder: 1, ResetOnSpawn: false, IgnoreGuiInset: true) {
         fit()
@@ -222,20 +245,19 @@ client fn picture() -> ScreenGui {
             BackgroundTransparency: 0.25,
             BorderSizePixel: 0,
         ) {
-            TextLabel(
-                Text: said,
+            Frame(
                 Position: UDim2.fromScale(0, 1),
-                Size: UDim2(if room().X >= 600 and room().Y < 500 { 0.6 / wide } else { 1 }, 0, 0, lines(said) * 20 + 8),
+                Size: UDim2(if room().X >= 600 and room().Y < 500 { 0.6 / wide } else { 1 }, 0, 0, 0),
                 AutomaticSize: .Y,
                 BackgroundColor3: Color3.fromRGB(24, 28, 27),
                 BackgroundTransparency: 0.25,
                 BorderSizePixel: 0,
-                TextColor3: Color3.fromRGB(235, 235, 230),
-                TextSize: 18,
-                TextWrapped: true,
-                TextYAlignment: .Top,
-                Font: .BuilderSansMedium,
-            )
+            ) {
+                UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8), PaddingBottom: UDim(0, 6))
+                UIListLayout(SortOrder: .LayoutOrder)
+                words(what, large, Color3.fromRGB(255, 214, 120), .BuilderSansBold)
+                words(how, small, Color3.fromRGB(205, 205, 198), .BuilderSansMedium)
+            }
         }
     }
 }
@@ -249,6 +271,7 @@ client {
 
 story("where a shell went in") {
     age = 0
-    said = "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver. Fuel runs out: 85 s."
+    what = "Driver, gunner and commander out. We can't drive or fire."
+    how = "We were hit: solid shell, 154 m, front right corner, 12 mm at 47°, stayed inside."
     picture()
 }
