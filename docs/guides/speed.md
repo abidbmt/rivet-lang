@@ -23,7 +23,7 @@ The farm's own limit is 4 ms in 99 steps of 100, which it is just over. Players 
 
 Don't guess. In the farm, moving, aiming, bullets and hits for twenty men together take 0.5 ms. The bots' thoughts take three times as much.
 
-- **While you play,** Rivet warns when a handler, a timer or a remote runs longer than 4 ms in one go, and names it: ``slow: the remote `crunch` ran 17.6 ms in one go``.
+- **While you play,** Rivet warns when a handler, a timer or a remote runs longer than 4 ms in one go, and names it: ``slow: the remote `crunch` ran 17.6 ms in one go``. It warns of [the screens](screens.md#a-window-that-is-switched-off) when they take over 1 ms of every frame.
 - **`rivet profile`** says where the time went, by Rivet's names and lines. Record in Studio's Script Profiler, export the file, and give it that. With no file it runs the program off Roblox, for code that needs no Roblox.
 
 Here is a crowd of bots, each looking for the nearest other one in every step:

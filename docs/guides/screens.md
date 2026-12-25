@@ -273,7 +273,7 @@ end
 
 A change is shown at once, but for two: what the game's code of each frame changes, as `poison` does, and what a parameter or a loop's name holds. Those are read once a frame, and set only where they differ, so a foe hit a hundred times in a frame has its label set once.
 
-A loop over such a list is read whole in every frame, also while its window is closed. The evening's map made a row for each of its field's 2,753 boxes, some of which move, and cost 3 ms of every frame while it was folded away. What stands still is picked once, into a list of its own:
+A loop over such a list is read whole in every frame while its window is open. The evening's map made a row for each of its field's 2,753 boxes, some of which move, and cost 3 ms of every frame. What stands still is picked once, into a list of its own:
 
 ```rivet
 struct Box {
@@ -333,6 +333,104 @@ What a property can follow:
 - a property of any Instance: [`humanoid.Health`](#a-health-bar), `camera.ViewportSize`, another label's `Text`
 - who can play, `"{Players.playing().len()} here"`, and whether a player lives, `me.life() == nil`
 - the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
+
+### A window that is switched off
+
+A window whose `ScreenGui` has `Enabled` false costs next to nothing. What it reads once a frame, the clock and long lists among it, waits, and is right in the first picture that shows it again, so nobody sees an old value. The evening's map cost 3 ms of every frame while it was closed, and costs 0.01 now, both off Roblox.
+
+```rivet
+client var is_open = false
+
+client fn switch_scores() {
+    is_open = not is_open
+}
+
+client fn scores(names: [string], ends: Moment) -> ScreenGui {
+    ScreenGui(Enabled: is_open) {
+        TextLabel(Text: "{math.ceil(ends - Moment.now())} seconds left")
+
+        for name in names {
+            TextLabel(Text: name)
+        }
+    }
+}
+```
+
+```luau,beside
+local isOpen = false
+local switched = Instance.new("BindableEvent")
+
+local function switchScores()
+	isOpen = not isOpen
+	switched:Fire()
+end
+
+local function scores(names: { string }, ends: number): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Enabled = isOpen
+
+	local left = Instance.new("TextLabel")
+	left.Parent = gui
+
+	local list = Instance.new("Frame")
+	list.Parent = gui
+
+	local shownNames: { string } = {}
+
+	local function draw()
+		if not gui.Enabled then
+			return -- or a closed window costs as much as an open one
+		end
+
+		local text = `{math.ceil(ends - workspace:GetServerTimeNow())} seconds left`
+
+		if left.Text ~= text then
+			left.Text = text
+		end
+
+		if table.concat(names, "\n") ~= table.concat(shownNames, "\n") then
+			shownNames = table.clone(names)
+			list:ClearAllChildren()
+
+			for _, name in names do
+				local label = Instance.new("TextLabel")
+				label.Text = name
+				label.Parent = list
+			end
+		end
+	end
+
+	local everyFrame = RunService.PreRender:Connect(draw)
+	local shown = switched.Event:Connect(function()
+		gui.Enabled = isOpen
+		draw() -- or its first picture shows what was there when it closed
+	end)
+
+	gui.Destroying:Once(function()
+		everyFrame:Disconnect()
+		shown:Disconnect()
+	end)
+
+	return gui
+end
+```
+
+This goes on while a window is off:
+
+- what is told of a change, a `var`, a synced name or `.mine`: it is set as it changes, which costs nothing in a frame without one
+- the `ScreenGui`'s own properties, such as `Enabled: Moment.now() < ends`
+- a `Sound`, which is heard with no window open
+- a `for`, an `if` or a `match` that does more than show: one whose lines set a name outside it, send, print, or call what may do so
+- a screen in the world, a `SurfaceGui` or a `BillboardGui`, and what is in nothing yet
+- a window that is on, and hides its frame with `Visible: false`: to hide what costs much, switch its `ScreenGui` off
+
+Code that looks into a window that is off finds it as it would be now: `label.Text`, `frame.AbsoluteSize` and `rows.GetChildren()` work it out first. Only a [Luau package](packages.md) that reads the window by itself finds it as it was when it closed, and `ChildRemoved` tells of a row that went meanwhile as the window opens.
+
+When all screens together take over 1 ms in nearly every frame, Rivet says so, and names the loop that takes most of it. The MicroProfiler shows them as `screens`, with each loop of 32 rows or more by its place:
+
+```text
+slow: the screens take 2.9 ms of every frame (a frame has 16.7 ms), most of it the `for` at map.rivet:181
+```
 
 ### A health bar
 

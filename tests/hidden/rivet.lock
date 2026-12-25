@@ -1,0 +1,10 @@
+# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.
+
+[game]
+raw = "acme/raw@1.0.0"
+
+[[luau]]
+name = "acme/raw"
+version = "1.0.0"
+realm = "shared"
+blake3 = "0"

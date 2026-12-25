@@ -4690,6 +4690,8 @@ local function rivet_reset(kind: any)
 	end
 end"#;
 
+pub mod hidden;
+
 /// Properties and blocks that follow what they read (`crate::follow`). Each
 /// thing followed has a set of functions, which run in the order they joined
 /// it; a change runs `rivet_show` with the set of what it changes, or
@@ -4719,6 +4721,7 @@ type RivetSet = {
 	dead: number,
 	one: ((any?, string?) -> ())?,
 @hear 	hears: boolean?,
+@waits 	block: boolean?,
 }
 @plain local function rivet_set(): RivetSet
 @plain 	return { list = {}, live = {}, dead = 0, one = nil }
@@ -4903,12 +4906,20 @@ end
 local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
 @plain 	show()
 	local sets = { ... }
+@waits 	local told: any, entry: any
 @hear 	local quiet
-@hear 	show, quiet = rivet_hear(sets, show)
+@hear @always 	show, quiet = rivet_hear(sets, show)
+@hear @waits 	show, quiet = rivet_hear(sets, show, function()
+@hear @waits 		told()
+@hear @waits 	end)
 @hear 	show()
-	rivet_join(sets, show)
+@waits 	told, entry = rivet_wait(sets, show, instance)
+@waits 	rivet_join(sets, told)
+@always 	rivet_join(sets, show)
 	local function stop()
-		rivet_leave(sets, show)
+@waits 		rivet_leave(sets, told)
+@waits 		rivet_quit(entry)
+@always 		rivet_leave(sets, show)
 @hear 		if quiet ~= nil then
 @hear 			quiet()
 @hear 		end
@@ -4920,9 +4931,12 @@ local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
 	end
 	rivet_until({ Disconnect = stop }, instance)
 end
-@sure local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
-@gone local function rivet_remake(owner: Instance, body: () -> (), keeps: boolean, ...: RivetSet)
+@sure @once local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+@gone @once local function rivet_remake(owner: Instance, body: () -> (), keeps: boolean, ...: RivetSet)
+@sure @costs local function rivet_remake(owner: Instance, body: () -> (), name: string?, ...: RivetSet)
+@gone @costs local function rivet_remake(owner: Instance, body: () -> (), keeps: boolean, name: string?, ...: RivetSet)
 	local sets = { ... }
+@waits 	local told: any, entry: any
 	local made, inner = {}, {}
 @gone 	local told = false
 	-- What it made goes, with what the blocks inside it made since.
@@ -4948,7 +4962,10 @@ end
 		rivet_scope = inner
 @gone 		local changing = rivet_changing
 @gone 		rivet_changing = changing or again
+@waits 		local block = rivet_block
+@waits 		rivet_block = entry ~= nil
 		local ok, err = pcall(body)
+@waits 		rivet_block = block
 		rivet_scope = outer
 @gone 		rivet_changing = changing
 		for _, child in owner:GetChildren() do
@@ -4979,16 +4996,35 @@ end
 @gone 		end
 @gone 		run(true)
 	end
+@costs-begin
+	if name ~= nil then
+		local all = show
+		show = function()
+			if rivet_clock ~= nil and #made >= 32 then
+				rivet_loop(name, all)
+			else
+				all()
+			end
+		end
+	end
+@costs-end
 @hear 	local quiet
-@hear 	body, quiet = rivet_hear(sets, body, show)
+@hear @always 	body, quiet = rivet_hear(sets, body, show)
+@hear @waits 	body, quiet = rivet_hear(sets, body, function()
+@hear @waits 		told()
+@hear @waits 	end)
 	local function stop()
-		rivet_leave(sets, show)
+@waits 		rivet_leave(sets, told)
+@waits 		rivet_quit(entry)
+@always 		rivet_leave(sets, show)
 @hear 		if quiet ~= nil then
 @hear 			quiet()
 @hear 		end
 		clear(made, inner)
 	end
-	rivet_join(sets, show)
+@waits 	told, entry = rivet_wait(sets, show, owner)
+@waits 	rivet_join(sets, told)
+@always 	rivet_join(sets, show)
 @sure 	run()
 @gone 	run(false)
 	if rivet_scope ~= nil then
@@ -5004,6 +5040,11 @@ pub struct Screens {
     pub hears: bool,
     /// One reads a field of an entity, which may be removed (`rivet_stay`).
     pub gone: bool,
+    /// One waits while its `ScreenGui` is switched off (`hidden`).
+    pub waits: bool,
+    /// One follows the clock, and what each frame takes is told
+    /// (`hidden::COSTS`).
+    pub costs: bool,
 }
 
 /// [`FOLLOW`], as these screens need it.
@@ -5017,6 +5058,7 @@ pub fn follow(of: Screens) -> String {
 const PART: &str = r#"local function rivet_part(owner: Instance, head: () -> number, body: (number) -> (), ...: RivetSet)
 	local part = -1
 	local turned = rivet_set()
+@waits 	turned.block = rivet_block or table.find({ ... }, rivet_clocked) ~= nil
 	-- Before the block is made, so that a change makes it again before
 	-- anything in it reads what its head asked for.
 	local function ask()
@@ -5030,8 +5072,10 @@ const PART: &str = r#"local function rivet_part(owner: Instance, head: () -> num
 @gone 	rivet_follow(owner, rivet_stay(ask), ...)
 	rivet_remake(owner, function()
 		body(part)
-@sure 	end, turned)
-@gone 	end, false, turned)
+@sure @once 	end, turned)
+@gone @once 	end, false, turned)
+@sure @costs 	end, nil, turned)
+@gone @costs 	end, false, nil, turned)
 end"#;
 
 /// [`PART`], as these screens need it.
@@ -5049,6 +5093,7 @@ const PART_NAMED: &str = r##"local function rivet_part_named(owner: Instance, he
 	local given: { any } = {}
 	local was, n = given, 0
 	local turned = rivet_set()
+@waits 	turned.block = rivet_block or table.find({ ... }, rivet_clocked) ~= nil
 	local function ask(...: any)
 		local same = n > 0
 		n = select("#", ...)
@@ -5071,8 +5116,10 @@ const PART_NAMED: &str = r##"local function rivet_part_named(owner: Instance, he
 @gone 	rivet_follow(owner, rivet_stay(run), ...)
 	rivet_remake(owner, function()
 		body(table.unpack(given, 1, n))
-@sure 	end, turned)
-@gone 	end, false, turned)
+@sure @once 	end, turned)
+@gone @once 	end, false, turned)
+@sure @costs 	end, nil, turned)
+@gone @costs 	end, false, nil, turned)
 end"##;
 
 /// [`PART_NAMED`], as these screens need it.
@@ -5082,25 +5129,40 @@ pub fn part_named(of: Screens) -> String {
 
 /// A line as these screens need it: one after `@hear ` where a screen listens
 /// to Roblox's own Instances, after `@plain ` where none does; after `@gone `
-/// where one reads an entity, after `@sure ` where none does.
+/// where one reads an entity, after `@sure ` where none does; after `@waits `
+/// where a screen that is off waits, after `@always ` where none does; after
+/// `@costs ` where each frame's cost is told, after `@once ` where it isn't.
 fn picked(line: &str, of: Screens) -> Option<&str> {
     let marks = [
         ("@hear ", of.hears),
         ("@plain ", !of.hears),
         ("@gone ", of.gone),
         ("@sure ", !of.gone),
+        ("@waits ", of.waits),
+        ("@always ", !of.waits),
+        ("@costs ", of.costs),
+        ("@once ", !of.costs),
     ];
     for (mark, on) in marks {
         if let Some(rest) = line.strip_prefix(mark) {
-            return on.then_some(rest);
+            return if on { picked(rest, of) } else { None };
         }
     }
     Some(line)
 }
 
 fn pick(text: &str, of: Screens) -> String {
-    let lines: Vec<&str> = text.lines().filter_map(|l| picked(l, of)).collect();
-    lines.join("\n")
+    let mut out = Vec::new();
+    let mut on = true;
+    for l in text.lines() {
+        match l {
+            "@costs-begin" => on = of.costs,
+            "@costs-end" => on = true,
+            _ if on => out.extend(picked(l, of)),
+            _ => {}
+        }
+    }
+    out.join("\n")
 }
 
 /// What a function's parameter a screen follows was given (`Program::lazy`):
@@ -5139,12 +5201,18 @@ end"##;
 /// around it. A row that goes takes the last one's place, so the columns keep
 /// no holes; while the frame's loops run, it goes after them, so no loop
 /// loses its place. It gives back the row's handle.
-pub const TICK: &str = r##"local rivet_ticking = false
-local rivet_tick_gone: { () -> () } = {}
-local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+///
+/// A line's function is given the columns it goes over: where a screen that
+/// is off waits, each screen has its own (`hidden::HIDDEN`), and the handle
+/// says which its row is in.
+const TICK: &str = r##"@always local rivet_ticking = false
+@always local rivet_tick_gone: { () -> () } = {}
+@always local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+@waits local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): any
 	local insts = list[1]
 	local n = #insts + 1
-	local handle: { number? } = { n }
+@always 	local handle: { number? } = { n }
+@waits 	local handle: any = { n, list = list }
 	insts[n] = instance
 	list[2][n] = last
 	list[3][n] = handle
@@ -5159,14 +5227,15 @@ local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...:
 		local at = handle[1]
 		if at ~= nil then
 			handle[1] = nil
-			local m = #insts
-			for _, column in list do
-				column[at] = column[m]
-				column[m] = nil
-			end
-			if at ~= m then
-				list[3][at][1] = at
-			end
+@waits 			rivet_tick_out(handle.list, at)
+@always 			local m = #insts
+@always 			for _, column in list do
+@always 				column[at] = column[m]
+@always 				column[m] = nil
+@always 			end
+@always 			if at ~= m then
+@always 				list[3][at][1] = at
+@always 			end
 		end
 	end
 	if rivet_scope ~= nil then
@@ -5175,39 +5244,52 @@ local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...:
 	rivet_until({ Disconnect = stop }, instance)
 	return handle
 end
-local rivet_tick_runs: { () -> () } = {}
-local function rivet_tick_end()
-	rivet_ticking = false
-	if #rivet_tick_gone > 0 then
-		local gone = rivet_tick_gone
-		rivet_tick_gone = {}
-		for _, stop in gone do
-			stop()
-		end
-	end
-end
--- A frame that stopped on an error ends its rows first. Blocks are made again
--- before the rows, some of which may go with them.
-@native local function rivet_tick_all(set: RivetSet)
-	rivet_tick_end()
-	if #set.list > 0 then
-		rivet_show(set)
-	end
-	rivet_ticking = true
-	for i = 1, #rivet_tick_runs do
-		rivet_tick_runs[i]()
-	end
-	rivet_tick_end()
-end"##;
+@always local rivet_tick_runs: { ({ { any } }) -> () } = {}
+@always local function rivet_tick_end()
+@always 	rivet_ticking = false
+@always 	if #rivet_tick_gone > 0 then
+@always 		local gone = rivet_tick_gone
+@always 		rivet_tick_gone = {}
+@always 		for _, stop in gone do
+@always 			stop()
+@always 		end
+@always 	end
+@always end
+@always @costs local function rivet_tick_line(k: number, list: { { any } })
+@always @costs 	if #list[1] >= 32 then
+@always @costs 		rivet_loop(rivet_tick_names[k], rivet_tick_runs[k], list)
+@always @costs 	else
+@always @costs 		rivet_tick_runs[k](list)
+@always @costs 	end
+@always @costs end
+@always -- A frame that stopped on an error ends its rows first. Blocks are made again
+@always -- before the rows, some of which may go with them.
+@always @native local function rivet_tick_all(set: RivetSet)
+@always 	rivet_tick_end()
+@always 	if #set.list > 0 then
+@always 		rivet_show(set)
+@always 	end
+@always 	rivet_ticking = true
+@always 	for k = 1, #rivet_tick_runs do
+@always @costs 		rivet_tick_line(k, rivet_ticks[k])
+@always @once 		rivet_tick_runs[k](rivet_ticks[k])
+@always 	end
+@always 	rivet_tick_end()
+@always end"##;
+
+/// [`TICK`], as these screens need it.
+pub fn tick(of: Screens) -> String {
+    pick(TICK, of)
+}
 
 /// A line's loop (`TICK`) whose rows read entities' fields: the row of one
 /// that was removed keeps what it showed, and the loop goes on after it.
 pub const TICK_GONE: &str = r##"local rivet_tick_at = 0
-local function rivet_tick_over(insts: { any }, run: (number) -> ()): () -> ()
-	return function()
-		local from = #insts
+local function rivet_tick_over(run: ({ { any } }, number) -> ()): ({ { any } }) -> ()
+	return function(list)
+		local from = #list[1]
 		while from > 0 do
-			local ok, err = pcall(run, from)
+			local ok, err = pcall(run, list, from)
 			if ok then
 				return
 			elseif not rivet_gone(err) then
@@ -5299,6 +5381,7 @@ end
 @order-end
 @head
 	local sets = { ... }
+@waits 	local told: any, entry: any
 	local flat = copy == "flat"
 	local rows = {}
 @fields 	-- Each item's row, or false when the item has two.
@@ -5482,11 +5565,14 @@ end
 		-- A stop in a row leaves the list as it was before this run.
 		local outer, scope = rivet_row, rivet_scope
 		rivet_row = row
+@waits 		local block = rivet_block
+@waits 		rivet_block = entry ~= nil
 @gone 		local changing = rivet_changing
 @gone 		rivet_changing = changing or again
 @gone 		again = true
 		local ok, err = pcall(body)
 		rivet_row, rivet_scope = outer, scope
+@waits 		rivet_block = block
 @gone-begin
 		local kept = not ok and rivet_changing and rivet_gone(err)
 		rivet_changing = changing
@@ -5527,10 +5613,27 @@ end
 			error(err, 0)
 		end
 	end
+@costs-begin
+	if name ~= nil then
+		local all = run
+		run = function(item, field)
+			if rivet_clock ~= nil and #rows >= 32 then
+				rivet_loop(name, all, item, field)
+			else
+				all(item, field)
+			end
+		end
+	end
+@costs-end
 @hear 	local quiet
-@hear 	body, quiet = rivet_hear(sets, body, run)
+@hear @always 	body, quiet = rivet_hear(sets, body, run)
+@hear @waits 	body, quiet = rivet_hear(sets, body, function()
+@hear @waits 		told()
+@hear @waits 	end)
 	local function stop(gone: boolean?)
-		rivet_leave(sets, run)
+@waits 		rivet_leave(sets, told)
+@waits 		rivet_quit(entry)
+@always 		rivet_leave(sets, run)
 @hear 		if quiet ~= nil then
 @hear 			quiet()
 @hear 		end
@@ -5540,7 +5643,9 @@ end
 		table.clear(rows)
 @fields 		table.clear(by_item)
 	end
-	rivet_join(sets, run)
+@waits 	told, entry = rivet_wait(sets, run, owner)
+@waits 	rivet_join(sets, told)
+@always 	rivet_join(sets, run)
 	run()
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
@@ -5569,6 +5674,9 @@ pub fn rows(fields: bool, order: bool, own: bool, of: Screens) -> String {
     if fields {
         params += "fields: { [string]: boolean }?, ";
     }
+    if of.costs {
+        params += "name: string?, ";
+    }
     let head = format!(
         "local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, {params}...: RivetSet)"
     );
@@ -5577,10 +5685,11 @@ pub fn rows(fields: bool, order: bool, own: bool, of: Screens) -> String {
             "@fields-begin" => keep = fields,
             "@order-begin" => keep = order,
             "@gone-begin" => keep = of.gone,
-            "@fields-end" | "@order-end" | "@gone-end" => keep = true,
+            "@costs-begin" => keep = of.costs,
+            "@fields-end" | "@order-end" | "@gone-end" | "@costs-end" => keep = true,
             "@head" => out.push(head.as_str()),
             _ if !keep => {}
-            _ if ["@hear ", "@gone ", "@sure "]
+            _ if ["@hear ", "@gone ", "@sure ", "@waits ", "@always "]
                 .iter()
                 .any(|m| line.starts_with(m)) =>
             {

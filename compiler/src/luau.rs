@@ -26,6 +26,7 @@ use crate::types::{NEVER, Ty, TypeId};
 mod entities;
 pub mod exports;
 mod gone;
+mod hidden;
 mod hides;
 pub mod limits;
 mod sending;
@@ -847,6 +848,9 @@ fn write_with<'a>(
         listens: false,
         gone: gone::Gone::default(),
         stays_here: false,
+        hidden: hidden::Hidden::default(),
+        costs: false,
+        always: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
@@ -1070,7 +1074,17 @@ fn write_with<'a>(
         matches!(program.expr(e).kind, TExprKind::Closure { .. })
             && matches!(program.types.get(program.expr(e).ty), Ty::Block(_))
     });
-    let threads = !testing && (blocks || uses_threads(program, &body, side));
+    // What follows the clock runs every frame, on a thread of its own.
+    let clocked = |shows: &[u32]| {
+        (shows.iter()).any(|&i| matches!(program.shows[i as usize], ShowKey::Clock))
+    };
+    let on_clock = used.iter().any(|&e| match &program.expr(e).kind {
+        TExprKind::Follow(shows, _)
+        | TExprKind::Remake { shows, .. }
+        | TExprKind::Given(shows, _) => clocked(shows),
+        _ => false,
+    });
+    let threads = !testing && (blocks || on_clock || uses_threads(program, &body, side));
     // The line that reads its own number; `RIVET_LINE` becomes it once the
     // parts are spaced apart.
     let mut own_line = None;
@@ -1310,7 +1324,16 @@ fn write_with<'a>(
     let hears = (followed.iter()).any(|&i| matches!(program.shows[i as usize], ShowKey::Heard));
     w.listens = hears;
     w.gone = gone::Gone::new(program);
+    // A story shows its screen whether it is switched on or not, and so
+    // nothing in one waits.
+    if side == Side::Client && !testing && !story && w.clock_follows {
+        let changes = |e| w.analysis().node(program, e);
+        w.hidden = hidden::Hidden::new(program, &changes, &used);
+    }
+    w.costs = threads && w.clock_follows;
     let screens = crate::runtime::Screens {
+        waits: w.hidden.any(),
+        costs: w.costs,
         hears,
         gone: used.iter().any(|&e| match &program.expr(e).kind {
             TExprKind::Follow(_, f) | TExprKind::RowField(_, f) => w.gone.reads(program, *f),
@@ -1473,7 +1496,45 @@ fn write_with<'a>(
         w.lines(crate::runtime::TAGS);
     }
     if !followed.is_empty() {
+        w.plan_ticks(&body);
+        if screens.costs {
+            w.lines(crate::runtime::hidden::COSTS);
+        }
+        // Each screen has columns of its own for a line's properties, so
+        // what waits knows them all.
+        if screens.waits || !w.tick_order.is_empty() {
+            let lists: Vec<String> = w
+                .tick_order
+                .iter()
+                .map(|v| {
+                    let t = &w.ticks[v];
+                    format!(
+                        "{{ {} }}",
+                        vec!["{}"; 3 + t.caps.len() + t.fields.len()].join(", ")
+                    )
+                })
+                .collect();
+            let lists = format!("{{ {} }}", lists.join(", ")).replace("{  }", "{}");
+            w.line(&format!(
+                "local rivet_ticks: {{ {{ {{ any }} }} }} = {lists}"
+            ));
+            if screens.costs {
+                let names: Vec<String> = w
+                    .tick_order
+                    .iter()
+                    .map(|v| w.named_at(&format!("`{}`", w.ticks[v].prop), program.expr(*v).span))
+                    .collect();
+                let names = format!("{{ {} }}", names.join(", ")).replace("{  }", "{}");
+                w.line(&format!("local rivet_tick_names = {names}"));
+            }
+        }
+        if screens.waits {
+            w.lines(crate::runtime::hidden::HIDDEN);
+        }
         w.lines(&crate::runtime::follow(screens));
+        if screens.waits {
+            w.lines(crate::runtime::hidden::ALWAYS);
+        }
         if followed
             .iter()
             .any(|&i| matches!(program.shows[i as usize], ShowKey::Given(_)))
@@ -1500,24 +1561,11 @@ fn write_with<'a>(
                 patch_rows, order_rows, own_rows, screens,
             ));
         }
-        w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
-            w.lines(crate::runtime::TICK);
+            w.lines(&crate::runtime::tick(screens));
             if w.tick_order.iter().any(|&v| w.gone.reads(program, v)) {
                 w.lines(crate::runtime::TICK_GONE);
             }
-            let lists: Vec<String> = w
-                .tick_order
-                .iter()
-                .map(|v| {
-                    let t = &w.ticks[v];
-                    format!(
-                        "{{ {} }}",
-                        vec!["{}"; 3 + t.caps.len() + t.fields.len()].join(", ")
-                    )
-                })
-                .collect();
-            w.line(&format!("local rivet_ticks = {{ {} }}", lists.join(", ")));
         }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
@@ -1600,13 +1648,42 @@ fn write_with<'a>(
                 // The clock moves every frame: on a client before it is
                 // drawn, on the server after its physics.
                 // Each line's loop of the properties that follow it runs
-                // first, then what follows it as a function of its own.
-                ShowKey::Clock => w.line(&format!(
-                    "game:GetService(\"RunService\").{}:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall({}, rivet_shows[{}]) rivet_clock = nil if not ok then error(message, 0) end end)",
-                    if side == Side::Client { "PreRender" } else { "Heartbeat" },
-                    if w.tick_order.is_empty() { "rivet_show" } else { "rivet_tick_all" },
-                    i + 1
-                )),
+                // last, after what follows it as a function of its own.
+                ShowKey::Clock => {
+                    let frame = match side {
+                        Side::Client => "PreRender",
+                        _ => "Heartbeat",
+                    };
+                    let set = format!("rivet_shows[{}]", i + 1);
+                    let all = match w.tick_order.is_empty() {
+                        true => "rivet_show",
+                        false => "rivet_tick_all",
+                    };
+                    let on = format!("game:GetService(\"RunService\").{frame}:Connect");
+                    if !threads {
+                        w.line(&format!(
+                            "{on}(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall({all}, {set}) rivet_clock = nil if not ok then error(message, 0) end end)"
+                        ));
+                        continue;
+                    }
+                    if screens.waits {
+                        w.line(&format!("rivet_clocked = {set}"));
+                    }
+                    w.line(&format!("{on}(rivet_thread(\"screens\", @native function()"));
+                    w.indent += 1;
+                    w.line("local from = os.clock()");
+                    w.line("rivet_clock = workspace:GetServerTimeNow()");
+                    if screens.waits {
+                        w.line("rivet_show(rivet_always)");
+                        w.line("rivet_frame()");
+                    } else {
+                        w.line(&format!("{all}({set})"));
+                    }
+                    w.line("rivet_clock = nil");
+                    w.line("rivet_spend(os.clock() - from)");
+                    w.indent -= 1;
+                    w.line("end, true, function() rivet_clock = nil end))");
+                }
                 _ => {}
             }
         }
@@ -3952,6 +4029,13 @@ struct Writer<'a> {
     gone: gone::Gone,
     /// Whether some screen on this side does.
     stays_here: bool,
+    /// What waits while the `ScreenGui` above it is switched off.
+    hidden: hidden::Hidden,
+    /// Whether each frame's cost is told (`runtime`'s `hidden::COSTS`), and
+    /// so a long loop is given its place.
+    costs: bool,
+    /// The property or block written now never waits.
+    always: bool,
     /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -8750,6 +8834,7 @@ impl Writer<'_> {
         match &self.p.shows[i as usize] {
             ShowKey::Local(l) if let Some(n) = self.own_shows.get(l) => n.clone(),
             ShowKey::Given(l) => self.again_names[l].1.clone(),
+            ShowKey::Clock if self.always => "rivet_always".into(),
             _ => format!("rivet_shows[{}]", i + 1),
         }
     }
@@ -8765,13 +8850,18 @@ impl Writer<'_> {
         if given.is_empty() {
             return own;
         }
+        // The clock among them may be a call's, for one that never waits.
+        let all = |sets: String| match self.always {
+            true => format!("rivet_always_in({sets})"),
+            false => sets,
+        };
         // What one parameter was given, as it was given: `nil` when nothing.
         if own == "{}" && given.len() == 1 {
-            return self.show_set(given[0]);
+            return all(self.show_set(given[0]));
         }
         let mut lists = vec![own];
         lists.extend(given.iter().map(|&i| self.show_set(i)));
-        format!("rivet_given({})", lists.join(", "))
+        all(format!("rivet_given({})", lists.join(", ")))
     }
 
     /// The sets of `shows` as a call's last values: each by name, and those
@@ -9289,6 +9379,7 @@ impl Writer<'_> {
                 let set = self.temp();
                 self.setter(&set, f, &target, last.as_deref(), clock);
                 let set = self.stays(set, *v, name, prop);
+                self.always = self.hidden.any() && !self.hidden.waits(*v);
                 // What a parameter was given follows only what its call
                 // gave: a value that follows nothing is set once.
                 if shows
@@ -9297,11 +9388,13 @@ impl Writer<'_> {
                 {
                     let sets = self.given_sets(&shows);
                     self.line(&format!("rivet_follow_given({name}, {set}, {sets})"));
+                    self.always = false;
                     continue;
                 }
                 let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
+                self.always = false;
                 continue;
             }
             if let TExprKind::RowField(fields, f) = &self.p.expr(*v).kind {
@@ -9588,16 +9681,17 @@ impl Writer<'_> {
             // One that reads entities goes on after the row of one that is
             // gone.
             let gone = self.gone.reads(self.p, v);
+            let list = self.temp();
             self.line(&match gone {
                 true => format!(
-                    "table.insert(rivet_tick_runs, rivet_tick_over(rivet_ticks[{}][1], @native function(from: number)",
-                    tick.list
+                    "table.insert(rivet_tick_runs, rivet_tick_over(@native function({list}: {{ {{ any }} }}, from: number)"
                 ),
-                false => "table.insert(rivet_tick_runs, @native function()".to_string(),
+                false => format!(
+                    "table.insert(rivet_tick_runs, @native function({list}: {{ {{ any }} }})"
+                ),
             });
             self.indent += 1;
-            let (list, insts, lasts, i) = (self.temp(), self.temp(), self.temp(), self.temp());
-            self.line(&format!("local {list} = rivet_ticks[{}]", tick.list));
+            let (insts, lasts, i) = (self.temp(), self.temp(), self.temp());
             let columns: Vec<String> = tick.caps.iter().map(|_| self.temp()).collect();
             let field_columns: Vec<String> = tick.fields.iter().map(|_| self.temp()).collect();
             let mut names = vec![insts.clone(), lasts.clone()];
@@ -9724,7 +9818,11 @@ impl Writer<'_> {
             }
             let mut args = vec![format!("rivet_ticks[{}]", tick.list), name.to_string(), t];
             args.extend(caps);
-            self.line(&format!("rivet_tick({})", args.join(", ")));
+            let row = format!("rivet_tick({})", args.join(", "));
+            self.line(&match self.hidden.waits(v) {
+                true => format!("rivet_wait_row({row}, {})", tick.list),
+                false => row,
+            });
             return;
         }
         // What else it follows sets it too, through its row's last value,
@@ -9737,13 +9835,19 @@ impl Writer<'_> {
         args.extend(caps);
         let handle = self.temp();
         self.line(&format!("local {handle} = rivet_tick({})", args.join(", ")));
+        if self.hidden.waits(v) {
+            self.line(&format!("rivet_wait_row({handle}, {})", tick.list));
+        }
         let set = self.temp();
         self.line(&format!("local function {set}()"));
         self.indent += 1;
         let (t, at) = (self.temp(), self.temp());
         self.line(&format!("local {t}"));
         self.fn_block(body, &Tail::Assign(t.clone()));
-        let last = format!("rivet_ticks[{}][2][{at}]", tick.list);
+        let last = match self.hidden.any() {
+            true => format!("{handle}.list[2][{at}]"),
+            false => format!("rivet_ticks[{}][2][{at}]", tick.list),
+        };
         self.line(&format!("local {at} = {handle}[1]"));
         self.line(&format!("if {at} ~= nil and {t} ~= {last} then"));
         self.indent += 1;
@@ -10139,7 +10243,22 @@ impl Writer<'_> {
                     self.indent -= 1;
                     self.line("end");
                 } else {
+                    self.always = self.hidden.any() && !self.hidden.waits(e);
                     let sets: Vec<String> = self.show_args(shows);
+                    self.always = false;
+                    // A loop that runs every frame has its place told.
+                    let clocked = shows.iter().any(|&i| {
+                        matches!(self.p.shows[i as usize], ShowKey::Clock | ShowKey::Given(_))
+                    });
+                    let loops = matches!(
+                        b.stmts.as_slice(),
+                        [TStmt::Each { .. } | TStmt::Range { .. } | TStmt::While { .. }]
+                    );
+                    let place = match () {
+                        _ if !self.costs => String::new(),
+                        _ if clocked && loops => format!("{}, ", self.named_at("`for`", x.span)),
+                        _ => "nil, ".to_string(),
+                    };
                     let o = self.value(owner);
                     // Each row's own lines name what it puts in the owner,
                     // or the owner's children are read after it is made.
@@ -10201,7 +10320,7 @@ impl Writer<'_> {
                             false => String::new(),
                         };
                         self.line(&format!(
-                            "rivet_rows({}, {}, {}, \"{}\", {order}{own}{fields}{})",
+                            "rivet_rows({}, {}, {}, \"{}\", {order}{own}{fields}{place}{})",
                             o.text,
                             f.text,
                             listed.is_some(),
@@ -10236,7 +10355,7 @@ impl Writer<'_> {
                             false => String::new(),
                         };
                         self.line(&format!(
-                            "rivet_remake({}, {}, {keeps}{})",
+                            "rivet_remake({}, {}, {keeps}{place}{})",
                             o.text,
                             f.text,
                             sets.join(", ")
@@ -10393,6 +10512,15 @@ impl Writer<'_> {
         }
     }
 
+    /// What runs every frame and where, as Luau text: `` "`for` at map.rivet:170" ``.
+    fn named_at(&self, what: &str, span: crate::source::Span) -> String {
+        let part = &self.file.parts[self.file.part_at(span.start)];
+        let mut out = String::new();
+        let line = self.file.line(span.start);
+        string(&mut out, &format!("{what} at {}:{line}", part.name));
+        out
+    }
+
     /// `"file.rivet:12"`, as Luau text: where an `expect` is.
     fn place_of(&self, span: crate::source::Span) -> String {
         let part = &self.file.parts[self.file.part_at(span.start)];
@@ -10402,6 +10530,15 @@ impl Writer<'_> {
             &format!("{}:{}", part.name, self.file.line(span.start)),
         );
         out
+    }
+
+    /// An Instance whose property or method `name` is next: where it may be
+    /// on a screen that is off, that is worked out first (`hidden`).
+    fn looked(&self, object: TExprId, text: String, name: &str) -> String {
+        match self.hidden.looks(self.p, object, name) {
+            true => format!("rivet_look({text})"),
+            false => text,
+        }
     }
 
     /// The Rivet an `expect` is written as, as Luau text, on one line.
@@ -12678,7 +12815,9 @@ impl Writer<'_> {
                 }
                 let stand_in =
                     matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
+                let object = *o;
                 let o = it.next().unwrap().at_atom();
+                let o = self.looked(object, o, name);
                 let args: Vec<String> = it
                     .zip(args.iter())
                     .map(|(v, &a)| {
@@ -12806,6 +12945,7 @@ impl Writer<'_> {
                 }
                 let o2 = *o;
                 let ov = self.value(o2).at_atom();
+                let ov = self.looked(o2, ov, f);
                 let read = self.field_at(o2, &ov, f);
                 if self.false_column(o2, f) {
                     return Val {
@@ -13492,12 +13632,14 @@ impl Writer<'_> {
                     .types
                     .class_of(from)
                     .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
-                let v = self.value(*v);
+                let from = *v;
+                let v = self.value(from).text;
+                let v = self.looked(from, v, "FindFirstChild");
                 let kids = self.kids_name(*s);
                 if known {
-                    Val::atom(format!("rivet_as_kids({}, {kids}, false)", v.text))
+                    Val::atom(format!("rivet_as_kids({v}, {kids}, false)"))
                 } else {
-                    Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
+                    Val::atom(format!("rivet_as_kids({v}, {kids})"))
                 }
             }
             TExprKind::AsKidsSure(v, s, what, name) => {
@@ -13510,16 +13652,15 @@ impl Writer<'_> {
                     .types
                     .class_of(from)
                     .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
-                let v = self.value(*v);
+                let from = *v;
+                let v = self.value(from).text;
+                let v = self.looked(from, v, "FindFirstChild");
                 let kids = self.kids_name(*s);
                 let (mut w, mut n) = (String::new(), String::new());
                 string(&mut w, what);
                 string(&mut n, name);
                 let known = if known { ", false" } else { "" };
-                Val::atom(format!(
-                    "rivet_as_kids_sure({}, {kids}, {w}, {n}{known})",
-                    v.text
-                ))
+                Val::atom(format!("rivet_as_kids_sure({v}, {kids}, {w}, {n}{known})"))
             }
             TExprKind::AsKidsWait(v, s) => {
                 let v = self.value(*v);
@@ -13547,11 +13688,13 @@ impl Writer<'_> {
                 {
                     return Val::atom(n.clone());
                 }
-                let o = self.value(*o);
+                let from = *o;
+                let o = self.value(from).text;
+                let o = self.looked(from, o, "FindFirstChild");
                 let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
                 if !self.p.types.is_optional(*ty) {
                     // `as?` looked at its class: a read finds it by name.
-                    return Val::atom(format!("rivet_child_sure({}, \"{name}\")", o.text));
+                    return Val::atom(format!("rivet_child_sure({o}, \"{name}\")"));
                 }
                 // Only the class: a child's own children are looked at when
                 // they are read.
@@ -13561,7 +13704,7 @@ impl Writer<'_> {
                     .class_of(self.p.types.strip_optional(*ty))
                     .unwrap();
                 let class = &crate::roblox::api().classes[class as usize].name;
-                Val::atom(format!("rivet_child({}, \"{name}\", \"{class}\")", o.text))
+                Val::atom(format!("rivet_child({o}, \"{name}\", \"{class}\")"))
             }
             TExprKind::Attr(o, s, i) => {
                 let o = self.value(*o);
