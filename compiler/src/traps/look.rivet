@@ -1,0 +1,65 @@
+-- What `rivet place` plays to see what stands in the game: each block that is held fast, twice,
+-- so one that moves shows. A player is sent what the server made and makes
+-- more beside it, so their side is what counts; the server's is for a game
+-- whose side for players needs what the stand-in lacks.
+
+fn tell_block(p: Part) {
+    let c = p.CFrame
+    let x = c.XVector
+    let y = c.YVector
+    let z = c.ZVector
+    let s = p.Size
+    let k = p.Color
+    print("RIVET-BLOCK\t{c.X} {c.Y} {c.Z} {x.X} {x.Y} {x.Z} {y.X} {y.Y} {y.Z} {z.X} {z.Y} {z.Z} {s.X} {s.Y} {s.Z}\t{p.Material} {k.R} {k.G} {k.B}\t{p.Name}")
+}
+
+fn tell_eye(at: Vector3) {
+    print("RIVET-EYE\t{at.X} {at.Y} {at.Z}")
+}
+
+fn tell_all() {
+    print("RIVET-LOOK")
+    tell_eye(Vector3(0, 20, 20))
+
+    for i in workspace.GetDescendants() {
+        if let p = i as? Part {
+            if p.Anchored and p.Shape == Enum.PartType.Block and p.Transparency < 0.98 and p.FindFirstChildWhichIsA("DataModelMesh") == nil and p.Parent?.FindFirstChildWhichIsA("Humanoid") == nil {
+                tell_block(p)
+            }
+        }
+
+        if let spawn_at = i as? SpawnLocation {
+            tell_eye(spawn_at.Position + Vector3(0, spawn_at.Size.Y / 2 + 4.5, 0))
+        }
+
+        if let camera = i as? Camera {
+            tell_eye(camera.CFrame.Position)
+        }
+    }
+}
+
+fn tell_twice() {
+    await task.wait(1.5)
+    tell_all()
+    await task.wait(0.5)
+    tell_all()
+    print("RIVET-DONE")
+}
+
+client {
+    spawn {
+        await tell_twice()
+    }
+}
+
+test("what rivet place looks at") {
+    spawn {
+        await tell_twice()
+    }
+
+    let _ = await join("Rivet")
+    await task.wait(2.2)
+
+    -- A test that passes hides what it printed.
+    assert(false, "looked")
+}

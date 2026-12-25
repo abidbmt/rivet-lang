@@ -112,7 +112,7 @@ main.rivet:12:13: error[wrong-type]: expected Mote, and this is Star
 
 ## Where they live
 
-On the server, or on each client with `client entity struct`. They can't be saved or sent through a remote: send what they hold.
+On the server, or on each client with `client entity struct`. They can't be saved or sent through a remote: send what they hold. They have [no methods yet](../not-yet.md#a-method-on-an-entity-or-a-tag): write a function.
 
 ```rivet
 client entity struct Glow {

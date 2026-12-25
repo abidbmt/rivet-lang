@@ -71,7 +71,7 @@ def doc_paths():
                 out.append(p)
         return out
 
-    first = ["docs/README.md", "docs/in-15-minutes.md", "docs/start.md", "docs/today.md", "docs/changed/README.md"]
+    first = ["docs/README.md", "docs/in-15-minutes.md", "docs/start.md", "docs/today.md", "docs/not-yet.md", "docs/changed/README.md"]
     order = [p for p in first if p in found]
     for part in ("tour", "guides", "reference"):
         readme = f"docs/{part}/README.md"

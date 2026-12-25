@@ -22,11 +22,29 @@ client fn box(name: string, at: Vector3, size: Vector3, color: Color3, material:
     )
 }
 
+-- What stands in the woods, whose shadows are most of all that is drawn twice here.
+client let woods: [Part] = []
+client var woods_shade = true
+
+pub client fn shade_woods(is_on: bool) {
+    woods_shade = is_on
+
+    for part in woods {
+        part.CastShadow = is_on
+    }
+}
+
 client {
     load() {
         -- Beyond the map's edge the land goes on in the dark, so that nobody looks into nothing.
         -- Neon because no sun shines on it, and the ground is concrete because plastic that large mirrors the sun.
-        box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(4000, 1, 4000), BEYOND, material: .Neon)
+        -- Four of them, since Roblox makes no part over 2,048 studs wide.
+        for x in [-1, 1] {
+            for z in [-1, 1] {
+                box("Beyond", Vector3(across / 2 + x * 1000, -1.6, across / 2 + z * 1000), Vector3(2000, 1, 2000), BEYOND, material: .Neon)
+            }
+        }
+
         box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS, material: .Concrete)
 
         for block in all_rocks() {
@@ -45,8 +63,13 @@ client {
                     await breathe()
                     let at = Vector3((block.x + x * 2 + 0.4 + dice.NextNumber()) * CELL, 0, (block.z + z * 2 + 0.4 + dice.NextNumber()) * CELL)
                     let height = 13 + dice.NextNumber() * 6
-                    box("Trunk", at + Vector3(0, height / 2, 0), Vector3(1.4, height, 1.4), TRUNK)
-                    box("Crown", at + Vector3(0, height, 0), Vector3(7, 5, 7), WOOD)
+                    let trunk = box("Trunk", at + Vector3(0, height / 2, 0), Vector3(1.4, height, 1.4), TRUNK)
+                    let crown = box("Crown", at + Vector3(0, height, 0), Vector3(7, 5, 7), WOOD)
+
+                    for part in [trunk, crown] {
+                        part.CastShadow = woods_shade
+                        woods.push(part)
+                    }
                 }
             }
 

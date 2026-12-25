@@ -1,5 +1,6 @@
 use rivet.gaze.{Gaze}
-use rivet.settings.{RivetSettings, choice, choose_key, keep_settings, look, pausing, settings, settings_shown, slide}
+use rivet.keycap.{key_word}
+use rivet.settings.{RivetSettings, choice, choose_key, keep_settings, look, pausing, put_setting, settings, settings_shown, slide}
 
 -- A small game with settings, for the tests of rivet.settings.
 
@@ -70,6 +71,10 @@ client fn binding(action: InputAction, pad: bool) -> InputBinding {
 
 client remote fn key_codes() -> string {
     "{binding(Keys.reload, false).KeyCode} {binding(Keys.lean, false).Down} {binding(Keys.lean, false).Up}"
+}
+
+client remote fn words() -> string {
+    "{key_word(Keys.reload, touch: "Reload")}, {key_word(Keys.walk, touch: "", which: 3)}, {key_word(Keys.lean, touch: "", which: 2)}"
 }
 
 client remote fn chooses(code: Enum.KeyCode) {
@@ -145,6 +150,26 @@ test("each row changes the game, and is there again in the next visit") {
     expect(RivetSettings.of(back)!.numbers["Voices"] == nil)
 }
 
+-- Degrees that the stick, held all the way to the right, turns in a tenth of a second.
+client remote fn stick_turns() -> number {
+    let yaw = gaze.yaw
+    gaze.stick_held(Vector3(1, 0, 0), 0.1)
+    let turned = math.deg(yaw - gaze.yaw)
+    gaze.yaw = yaw
+    turned
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("the stick turns as fast as its row says") {
+    let ana = await join("Ana")
+    let was = await stick_turns(ana)
+    put(ana, "Stick", 2)
+    expect(was > 0 and math.abs(await stick_turns(ana) / was - 2) < 0.01)
+}
+
 test("the game's keys are off while the menu is open, and on after it") {
     let ana = await join("Ana")
     expect(await works(ana))
@@ -157,6 +182,7 @@ test("the game's keys are off while the menu is open, and on after it") {
 
 test("an action gets a new key, two on one key are said, and the keys are there in the next visit") {
     let ana = await join("Ana")
+    expect(await words(ana) == "R, S, E")
     await opened(ana, "Keys")
     has(await says(ana), "Look closely")
     has(await says(ana), "Lean right")
@@ -166,6 +192,11 @@ test("an action gets a new key, two on one key are said, and the keys are there 
     await task.wait(0.1)
     has(await says(ana), "can't be chosen")
 
+    -- Nor the key that opens the menu.
+    chooses(ana, .O)
+    await task.wait(0.1)
+    expect(await key_codes(ana) == "Enum.KeyCode.R Enum.KeyCode.Q Enum.KeyCode.E")
+
     -- A gamepad's button is no key for the keyboard.
     chooses(ana, .ButtonY)
     await task.wait(0.1)
@@ -173,6 +204,7 @@ test("an action gets a new key, two on one key are said, and the keys are there 
     chooses(ana, .Q)
     await task.wait(0.1)
     expect(await key_codes(ana) == "Enum.KeyCode.Q Enum.KeyCode.Q Enum.KeyCode.E")
+    expect(await words(ana) == "Q, S, E")
     has(await says(ana), "The same key: Lean left")
     has(await says(ana), "The same key: Reload")
     await task.wait(1)

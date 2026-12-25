@@ -110,22 +110,21 @@ pub fn send(number: int, to: number, back: number) {
     }
 }
 
--- Until when a car that was hit isn't left alone.
-let shaken: [int: int] = [:]
-
 -- From now on its crew minds that it is shot at.
 pub fn shot_at(number: int) {
-    shaken[number] = now + SHAKEN * RATE
+    let (mover, _) = numbered(number) ?? return
+    mover.kept().shaken = now + SHAKEN * RATE
 }
 
 -- Whether nobody shoots at a car, or is to be shot at by it. At home the crew mends it with an enemy in sight.
 fn calm(number: int) -> bool {
-    if now <= (shaken[number] ?? 0) {
+    let (mover, car) = numbered(number) ?? return true
+
+    if now <= mover.kept().shaken {
         return false
     }
 
     let fighter = fighters.find(|fighter| fighter.number == number) ?? return true
-    let (_, car) = numbered(number) ?? return true
     fighter.sure == 0 or at_home(car)
 }
 

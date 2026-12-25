@@ -65,7 +65,14 @@ return function(S, sides)
 				walk(r.kids)
 			end
 		end
-		walk(rec[side.services.Workspace].kids)
+		-- The copies that `rivet.loading` draws while it is dark are no part of the game.
+		local kids = {}
+		for _, i in rec[side.services.Workspace].kids do
+			if rec[i].props.Name ~= "Loaded" then
+				table.insert(kids, i)
+			end
+		end
+		walk(kids)
 		for name, count in kinds do
 			say("K", name, count)
 		end
