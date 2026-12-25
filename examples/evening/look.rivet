@@ -1,4 +1,4 @@
-use rivet.loading.{breathe}
+use rivet.loading.{breathe, load}
 use banks.{on_bank}
 use dressed.{dressed}
 use field.{LONG, WIDE}
@@ -181,14 +181,17 @@ pub client fn put_up() {
     let world = Folder(Name: "Dressed", Parent: workspace)
     lay_water(world)
 
-    spawn {
+    load() {
         await lay_ground()
+    }
+
+    load() {
+        await draw_hills(world, HILLS)
     }
 
     hang_wires()
     await put_up_country(world)
     await put_up_farm(world)
-    await draw_hills(world, HILLS)
 }
 
 -- What grows close to the eye: one bed of short grass, which reaches further, one of tufts, and one

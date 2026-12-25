@@ -1,4 +1,4 @@
-use rivet.loading.{breathe, load, loaded, loading, loading_says, show_ahead, Pictures}
+use rivet.loading.{breathe, load, loaded, loading, loading_says, show_ahead, Pictures, filled}
 use rivet.seen.{seen}
 
 -- A small world that takes three seconds to build, for the tests of rivet.loading. For who is called Stuck it never is.
@@ -298,4 +298,31 @@ test("a picture Roblox has finished isn't waited for") {
     pictures.weigh(1, 20, 0)
     pictures.weigh(3, 22, 0)
     expect(pictures.there(3))
+}
+
+-- Where the bar is after each half second of a game that says nothing for 8 seconds, and then waits 4 for its pictures.
+client remote fn bar() -> [number] {
+    let shows: [number] = []
+    var share = 0.0
+
+    for i in 1..720 {
+        share = filled(share, if i > 480 { 1 } else { 0.5 }, i > 480, 1 / 60)
+
+        if i % 30 == 0 {
+            shows.push(share)
+        }
+    }
+
+    shows
+}
+
+test("the bar never stands still, and is never full while it still waits") {
+    let ana = await join("Ana")
+    let shows = await bar(ana)
+
+    for i in 2..shows.len() {
+        expect(shows[i] - shows[i - 1] > 0.004)
+    }
+
+    expect(shows[16] < 0.75 and shows[24] < 1)
 }

@@ -27,6 +27,7 @@ let SMOOTH = 0.05           -- seconds, the longest frame that is calm
 let LOOKS = 0.1             -- seconds from one look at the pictures to the next
 let GROWS = 0.1             -- MB more for pictures than before: new ones came. One of 256 pixels takes 0.17
 let LAST = 0.25             -- how much of the bar that wait has
+let FILLS = 6.0             -- seconds in which the bar goes most of its way by itself, while nothing says how far it is
 let RESTLESS = 3.0          -- seconds it waits for long frames to end at most: a slow device has them all the time
 let PAUSES = 0.3            -- seconds without fetching, before it opens: a finished picture on its way paused 0.13 at most
 let FETCHES = 10            -- seconds it waits at most while Roblox fetches much
@@ -454,6 +455,14 @@ client fn all_started() -> bool {
     running == 0
 }
 
+-- How far the bar is `passed` seconds later. A game may be one long block, which says nothing until it ends, and a bar that
+-- stands for six seconds looks broken. So it also goes on by itself, ever slower and never to the end.
+pub client fn filled(share: number, done: number, ready: bool, passed: number) -> number {
+    let (goal, takes) = if ready { (1, FILLS / 3) } else { (1 - LAST, FILLS) }
+    let by_itself = share + (goal - share) * math.min(passed / takes, 1)
+    math.max(share, by_itself, done * (1 - LAST))
+}
+
 client fn open() {
     var fetched = false
 
@@ -473,6 +482,7 @@ client fn open() {
     await show_samples()
     let shown = os.clock()
     var ready_at: number? = nil
+    var passed = 0.0
 
     -- Dark until all is done, and then until whatever went to the graphics card is there.
     while os.clock() - began < LONGEST {
@@ -480,9 +490,7 @@ client fn open() {
         let stood = math.clamp((now - math.max(shown, drawn_at ?? now)) / SHOWN, 0, 1)
         let done = (given - running + (if fetched { 1 } else { 0 }) + stood) / (given + 2)
 
-        -- Never full while it still waits: that looks stuck.
-        let calms = if let at = ready_at { math.min((now - at) / FETCHES, 0.9) } else { 0 }
-        share = math.max(share, done * (1 - LAST) + calms * LAST)
+        share = filled(share, done, ready_at != nil, passed)
 
         if running == 0 and fetched and stood == 1 and pictures.there(now) {
             let since_ready = now - (ready_at ?? now)
@@ -499,7 +507,7 @@ client fn open() {
             ready_at = nil
         }
 
-        await task.wait()
+        passed = await task.wait()
     }
 
     if running > 0 {

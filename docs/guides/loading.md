@@ -90,6 +90,41 @@ client {
 
 A copy of each is drawn in the dark, so the first burst looks like the tenth. Sparks, beams, lamps and glass without a picture need nothing: on a PC their first time took no longer than their second.
 
+## A shape the game works out itself
+
+A track, a hillside or a cave made of numbers is built as a mesh on each player's device. `mesh_part` gives you an empty one to fill, and gives back the part, or says why there is none:
+
+```rivet
+-- hills.rivet
+use rivet.loading.{load}
+use rivet.mesh.{mesh_part}
+
+client fn hill(at: Vector3) {
+    let made = await mesh_part(|mesh| {
+        let corners = [Vector3.zero, Vector3(0, 20, 40), Vector3(40, 0, 0)].map(|corner| mesh.AddVertex(corner))
+        mesh.AddTriangle(corners[1], corners[2], corners[3])
+    })
+
+    match made {
+        Ok(part) => {
+            part.Position = at
+            part.Parent = workspace
+        }
+        Err(why) => warn("A hill is missing: {why}")
+    }
+}
+
+client {
+    for i in 1..70 {
+        load() {
+            await hill(Vector3(i * 40, 10, 0))
+        }
+    }
+}
+```
+
+Each in its own `load`, they are made three at a time. One after another takes longer, since each waits for Roblox twice. And all at once loses some: a device has room for few meshes that can still be changed, 8 in Studio on a PC, and `CreateEditableMesh` gives `nil` for the next. `mesh_part` waits until there is room. Of 32 shapes with 5,000 triangles, one by one took 788 ms, four at a time 291 and sixteen 849 (one run, 25 December 2026).
+
 ## While it is dark
 
 `loading_says` sets the words on the dark, which are "Loading" until you say others. Below them a line shows how far it is.
