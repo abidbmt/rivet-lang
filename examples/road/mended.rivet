@@ -1,13 +1,20 @@
+use rivet.act.{RATE}
 use arena.{arena}
 use battle.{machine_of, with_crew}
+use beside.{place_by, worked}
+use drive.{placed}
+use ground.{ground}
 use heron.{HERON}
 use hit.{Machine, new_machine, state}
+use flying.{launch}
 use front.{peace}
-use programs.{holder}
-use seats.{crew_of, man_led_by, numbered, take_seat}
-use things.{Car, Man, car_of, man_of}
+use programs.{holder, shot_at}
+use rounds.{SOLID}
+use seats.{GOES_ON, crew_of, man_led_by, numbered, others, take_seat}
+use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Job}
 use tally.{run}
+use umpire.{AGAIN, begins_at, clear_away, settle, station}
 use wear.{hurt_engine}
 
 -- After a hit: what gets worse, what the crew does about it, and how a car comes home and is whole again.
@@ -85,6 +92,130 @@ test("a car with a holed radiator, a flat tyre and a wounded gunner comes home a
     }
 }
 
+test("who mends stands at the part he works on") {
+    peace = true
+    let number = holder(.Heron, -300, -180)
+    await task.wait(9)
+    let machine = with_crew(car_now(number))
+    machine.taken[part(machine, .Radiator)] = 1
+    machine.holes[part(machine, .Radiator)] = 0.5
+    machine.taken[part(machine, .Wheel)] = 5
+    var looks = 0
+    var farthest = 0.0
+
+    for _ in 1..150 {
+        await task.wait(0.5)
+        let car = car_now(number)
+        let middle = HERON.chassis.middle
+
+        for mover in arena.at.things() {
+            let man = man_of(mover.near) ?? continue
+            let deed = man.does?.deed ?? continue
+
+            if man.seat != nil {
+                continue
+            }
+
+            let its = worked(HERON, deed) ?? continue
+            let at = car.motion.at.PointToObjectSpace(man.body.at) + middle
+            let to = place_by(HERON, its, at)
+            looks += 1
+            farthest = math.max(farthest, Vector3(at.X - to.X, 0, at.Z - to.Z).Magnitude)
+        }
+    }
+
+    print("{looks} looks at somebody at work, at most {farthest} m from his place")
+    expect(looks > 20 and farthest < 0.6)
+}
+
+test("a car whose engine and gun are both out is left, and with one of them it goes on") {
+    peace = true
+    let number = holder(.Heron, -300, -180)
+
+    -- Away from where it began, where its crew could mend it.
+    await task.wait(12)
+    let machine = with_crew(car_now(number))
+    machine.taken[part(machine, .Gun)] = 1000
+    await task.wait(8)
+    expect(not car_now(number).lost)
+    machine.taken[part(machine, .Engine)] = 1000
+    await task.wait(8)
+    print(tells(number))
+    expect(car_now(number).lost)
+}
+
+test("a crew of programs leaves a car that won't drive again at the next hit, and a player's crew doesn't") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(1)
+    let ours = man_led_by(ana)!.seat!.car
+    let theirs = holder(.Heron, -300, -180)
+    await task.wait(2)
+
+    for number in [theirs, ours] {
+        let car = car_now(number)
+        let machine = with_crew(car)
+        machine.taken[part(machine, .Engine)] = math.huge
+
+        -- Into the nose from close by.
+        let at = car.motion.at
+        let from: Vector3 = at * Vector3(0, 1.4, -40)
+        launch(0, 0, SOLID, from, (at * Vector3(0, 1, 0) - from).Unit * 700)
+    }
+
+    await task.wait(0.5)
+    expect(car_now(theirs).lost)
+    expect(not car_now(ours).lost and car_now(ours).able.drive == 0)
+}
+
+test("a wreck stops a player's shells, and after the second the driver takes the gun past it") {
+    peace = true
+    let ana = await join("Ana")
+
+    -- The driver begins when she sees the valley, or after nine: a player of the tests on Roblox has no screen.
+    await task.wait(10.5)
+    let ours = man_led_by(ana)!.seat!.car
+    let car = car_now(ours)
+    let wreck = car_now(station(.Heron, car.motion.at.X + 60, side: .East, once: true))
+    with_crew(wreck).lost = true
+    settle(wreck)
+    let before = car.motion.at.X
+
+    for _ in 1..2 {
+        let from: Vector3 = car.motion.at * Vector3(0, 1.4, -5)
+        launch(0, ours, SOLID, from, (wreck.motion.at.Position + Vector3(0, 0.3, 0) - from).Unit * 700)
+        await task.wait(0.5)
+    }
+
+    await task.wait(4)
+    print("from {before} to {car.motion.at.X}")
+    expect(car.motion.at.X > before + 8)
+}
+
+test("a new car stands loaded, far from whoever took the last one") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(1)
+    let ours = man_led_by(ana)!.seat!.car
+    begins_at(ours, -500, 1)
+    let theirs = car_now(station(.Heron, -490, side: .East, once: true))
+    man_led_by(ana)!.gun = Gun(shell: 2, wait: 14 * RATE)
+    with_crew(car_now(ours)).lost = true
+    settle(car_now(ours))
+    await task.wait(AGAIN + 0.5)
+    let car = car_now(ours)
+    print("{car.motion.at.X} and {theirs.motion.at.X}")
+
+    -- Neither its own wreck nor anything else stands right before it.
+    expect(others(ours).all(|one| {
+        let ahead = one.motion.at.X - car.motion.at.X
+        ahead < 0 or ahead > 40
+    }))
+
+    expect(not car.lost and theirs.motion.at.X - car.motion.at.X > 140)
+    expect(man_led_by(ana)!.gun.wait == 0)
+}
+
 test("a small fire is put out in time, and nobody puts out burning powder: they jump, and the wreck stays") {
     peace = true
     let number = holder(.Heron, -300, -290)
@@ -132,13 +263,18 @@ test("an engine without water seizes in minutes, and sooner with the pedal down"
     expect(took[2] > 180 and took[2] < 420 and took[1] > took[2] * 1.5)
 }
 
-test("when the driver of a truck falls, a soldier takes the wheel") {
+test("when the driver of a truck falls it stands, and a soldier takes the wheel once nobody shoots at it") {
     peace = true
     let number = holder(.Truck, -300, -100)
     await task.wait(5)
     let machine = with_crew(car_now(number))
+    let (_, car) = numbered(number)!
     machine.men[part(machine, .Driver)]!.take(.Head, 6)
-    await task.wait(2)
+    shot_at(number)
+    await task.wait(9)
+    print(tells(number))
+    expect(not car.able.steers and car.motion.speed.Magnitude < 0.5)
+    await task.wait(6)
     print(tells(number))
     expect(car_now(number).able.steers and not man_in(number, 1)!.out)
 }
@@ -158,4 +294,47 @@ test("a player whose man is down goes on as another of the crew") {
     let man = man_led_by(ana)!
     expect(not man.out and man.seat!.car == number and man.seat!.place == 1)
     expect(man_in(number, place)!.wounds.head == 1)
+}
+
+test("a player who is down and presses nothing goes on by themselves after a few seconds") {
+    let ana = await join("Ana")
+    await task.wait(4)
+    let number = man_led_by(ana)!.seat!.car
+    man_led_by(ana)!.wounds.take(.Head, 1)
+    await task.wait(GOES_ON - 2)
+    expect(man_led_by(ana)!.out)
+    await task.wait(3)
+    let man = man_led_by(ana)!
+    print("on place {man.seat!.place}")
+    expect(not man.out and man.seat!.car == number)
+}
+
+test("a driver gets past wrecks on the road, wherever they stand on it") {
+    peace = true
+
+    for offs in [[(-481, -0.5), (-490, -1.8)], [(-470, 0.4)], [(-470, 1.6), (-462, -1.2)]] {
+        -- With nobody to stop and fight.
+        for one in others(0) {
+            clear_away(one.number)
+        }
+
+        let number = holder(.Heron, -540, -400)
+        let car = car_now(number)
+
+        for (x, off) in offs {
+            let wreck = car_now(station(.Heron, x, side: .East, once: true))
+            wreck.motion.at = placed(ground, .Heron, x, ground.on_road(x).Z + off, ground.heading(x) + 0.5).motion.at
+            with_crew(wreck).lost = true
+            settle(wreck)
+        }
+
+        var took: number = 0
+
+        while car.motion.at.X < -440 and took < 30 {
+            await task.wait(0.5)
+            took += 0.5
+        }
+
+        expect(took < 25)
+    }
 }

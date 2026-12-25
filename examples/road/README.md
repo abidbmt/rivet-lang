@@ -22,8 +22,8 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [battle.rivet](battle.rivet), [rays.rivet](rays.rivet) | The shells in the air on the server, and what lies on a straight way |
 | [picture.rivet](picture.rivet) | The picture of a hit: the vehicle in glass, the shell's way through it, and what it broke |
 | [wear.rivet](wear.rivet), [wounds.rivet](wounds.rivet) | What goes on after a hit, second by second, in the machine and in a man |
-| [harm.rivet](harm.rivet), [fumes.rivet](fumes.rivet), [ailing.rivet](ailing.rivet) | What every screen is told of it, the flames, steam and drops, and what the crew reads |
-| [deeds.rivet](deeds.rivet), [aid.rivet](aid.rivet), [mates.rivet](mates.rivet) | What a crew can do about it with their hands, and what programs do |
+| [harm.rivet](harm.rivet), [fumes.rivet](fumes.rivet), [ailing.rivet](ailing.rivet) | What every screen is told of it, the flames, steam and drops, and what the crew reads. The films of fire and smoke come from [art/fire/fire.py](art/fire/fire.py) |
+| [deeds.rivet](deeds.rivet), [aid.rivet](aid.rivet), [mates.rivet](mates.rivet), [beside.rivet](beside.rivet) | What a crew can do about it with their hands, what programs do, and where one stands at the vehicle to do it |
 | [umpire.rivet](umpire.rivet) | When a vehicle is lost, the wreck it leaves, and a new one for its crew |
 | [miss.rivet](miss.rivet) | Why a shell missed |
 | [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
@@ -34,13 +34,16 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [country.rivet](country.rivet) | What makes this valley another than the next: its land, its road's line, its ford, where people settled. `home()` is the game's, `found(7)` another whole one |
 | [fields.rivet](fields.rivet), [stands.rivet](stands.rivet) | Whose land is what, and what stands on it: the box that stops something, and the shape that shows it |
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
-| [hills.rivet](hills.rivet), [beyond.rivet](beyond.rivet) | The hills round the valley, for the evening's too, and the power line over them |
-| [valley_kit.rivet](valley_kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them. The first evening wears them too, by links to these files |
-| [mesh.rivet](mesh.rivet), [laid.rivet](laid.rivet), [squares.rivet](squares.rivet) | A surface that a player's machine makes for itself, in pieces that Roblox takes, the test that measures them, and trees that are pictures from far off, for the evening too |
+| [beyond.rivet](beyond.rivet) | What goes on beyond the valley: its hills, and the power line over them |
+| [kits/valley/](../../kits/valley) | The shapes, pictures and materials the valley is put together from, the hills round it, and a surface that a player's machine makes for itself. The first evening wears them too: `use valley_kit.shapes.{copies}` |
+| [laid.rivet](laid.rivet) | The test that measures every piece of the ground before Roblox does |
+| [sighted.rivet](sighted.rivet) | The test that no grass stands right before a gunner's sight |
 | [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
 | [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
-| [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
+| [wreck.rivet](wreck.rivet) | Where the turret flies when the shells in a vehicle blow up, and how it lies across the hull |
+| [look_out.rivet](look_out.rivet) | A test on real Roblox that looks out of every seat, and fails when a model stands before the eyes |
+| [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, works on a vehicle, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [dashboard.rivet](dashboard.rivet), [lever.rivet](lever.rivet) | The driver's dials, with their lamp and what it means, and his hand on the gear lever |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
@@ -55,11 +58,14 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [cleared.rivet](cleared.rivet) | The whole road cleared, and the way back |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
 | [seen.rivet](seen.rivet), [cover.rivet](cover.rivet), [others.rivet](others.rivet) | The ground one sees against the ground one drives on; what hides a car and what stops a shell; other valleys than the game's |
+| [thumbs.rivet](thumbs.rivet), [thumbed.rivet](thumbed.rivet) | What a stick asks for by how far it is pushed, and a controller held halfway |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
 A new player begins at the gun, with a truck of the other side 200 to 400 metres before them and a program at the wheel; whoever comes second gets the wheel. From the camp the road is straight for 110 metres. The line at the top says which place is next and how many hold it, and a mark in the picture where it is. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
+
+On a controller the left stick steers and the triggers are the pedals, the right stick turns the turret, and each goes by how far it is pushed: half a push turns the wheels a quarter of the way ([thumbs.rivet](thumbs.rivet)). RB fires, LB puts the other shell in, and the right stick pressed looks through the sight.
 
 The gears change by themselves. X and Z take the lever, up and down, and C lets go of it. By hand a low gear holds the car on the way down, and too high a one at a stand stalls the engine; W starts it again. Five dials say how fast, how many turns, how hot, and what oil and fuel are left. When the lamp is lit, a line says why. Three minutes at full power up 30 in 100 bring its water to 103 degrees, just under boiling, and the wind on the flat cools it again. With a hole in the radiator the lamp comes after 40 seconds at full power, and it seizes after two and a half minutes to six, as the hole is.
 
@@ -71,7 +77,7 @@ A hit begins something. A holed radiator loses its water: the needle climbs, it 
 
 A man is hurt where he was hit: the head, the chest, the arms or the legs. Bad arms load and aim slowly, bad legs brake badly, and whoever bleeds has so many seconds. No clock heals him. A player whose man is down goes on as another of the crew, with 1, 2 or 3.
 
-The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where a new car of theirs would begin, which moves up with the front, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, drive home with a car that leaks, and jump out of one that is about to blow.
+The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where a new car of theirs would begin, which moves up with the front, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, but from a truck's bed nobody walks round to the cab under fire: it stands until the shooting ends. They drive home with a car that leaks, and jump out of one that is about to blow.
 
 A car is lost when its powder blows, when all of it burns, or when nobody in it can do anything more. It stays where it stopped, as a wreck, up to six of them. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that doesn't drive, which is for its driver to say when that is a player.
 
@@ -87,7 +93,7 @@ The valley lies in the country of the farm and the evening, late in a summer of 
 
 A ditch runs along the road, 30 to 45 centimetres deep.
 
-To change a shape or a picture: `art/valley/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 art/valley/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
+To change a shape or a picture: `kits/valley/art/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 ../../kits/valley/art/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
 
 ## Whose work is in it
 
@@ -99,7 +105,9 @@ The sounds are cut and layered from free recordings, most of the engine from an 
 
 Inside, the car: its engine under load and off the gas, the gear changes, the wheels' blows through the hull and all that is loose. With the head out of the commander's hatch, or from behind the car, the country: wind, birds, the engine in the open, gravel, mud or water under the wheels. What comes from outside is dull inside, as behind two walls of stone.
 
-A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time, and whoever is out says nothing.
+A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time. Who climbs out to help still says what he saw, and whoever is down says nothing.
+
+What a hit left goes on in the ears. Water hisses while it runs out, and more when it boils. A flat tyre slaps, and a hub without its wheel grinds. A fire is as loud as it is large, and burning powder is a jet. The driver says once that the car loses water or fuel, or that the engine runs hot; the gunner, that his turret is jammed; the commander, "Get out!" when the powder burns.
 
 The engine is heard as it is: how hard it pulls, a cylinder that fails, a knock when it is worn, too hot or without oil. Of all engines, the player's own is heard and the three nearest of the others.
 
@@ -130,6 +138,7 @@ What hangs on the armour, such as mudguards, bins and the spare wheel, stops no 
 | The truck: loaded weight, engine, fastest | 4.0 to 7.4 t (ours 5.5), 91 hp at 2,750 turns, 72 km/h | GMC CCKW, [Wikipedia](https://en.wikipedia.org/wiki/GMC_CCKW_2%C2%BD-ton_6%C3%976_truck) |
 | A wheel's way up and down | 41 cm | Commercial Motor, 4 February 1944 |
 | Holes, and what runs out of them | what the shell or splinter cut, and water 30 cm deep over it | Torricelli's law; 60% of it gets through |
+| How hard an explosive shell's pieces fly | 790 m/s: seven tenths of what the explosive has | [Gurney's law](https://en.wikipedia.org/wiki/Gurney_equations), for 85 g of TNT in 775 g of steel |
 | How often it burns | a major fire in 30.5% of the tanks that solid shot went through | [the British survey of 1945](https://tanks-encyclopedia.com/british-tank-losses-march-to-may-1945-the-war-in-north-west-europe/) |
 | Fuel tanks | 150 litres (the truck) | GMC CCKW: 40 US gallons |
 | How long a man bleeds | 1 to 2 minutes from the worst wounds, 3 to 5 from an arm or a leg | training texts of the US forces |
@@ -150,10 +159,10 @@ A thousand hits on each vehicle, from 100 to 800 metres and from all sides, with
 | Of 100 hits | ended within 10 seconds | a second minute | goes on, worse for it | nothing |
 |---|---|---|---|---|
 | Heron, solid shell | 25 | 25 | 40 | 11 |
-| Heron, explosive shell | 0 | 0 | 46 | 54 |
+| Heron, explosive shell | 0 | 5 | 77 | 19 |
 | Truck, solid shell | 36 | 20 | 37 | 7 |
-| Truck, explosive shell | 2 | 55 | 34 | 9 |
+| Truck, explosive shell | 5 | 51 | 44 | 1 |
 
-Of the solid shells that went into the Heron, 28 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks.
+Of the solid shells that went into the Heron, 28 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks. Of 200 trucks that take explosive shells into the cab or the bonnet, 135 stand after the first and 184 after the second.
 
 Forty vehicles that all leak, half of them on fire and a man bleeding in each seat, with their crews at work, take a Roblox server 0.18 ms a step in the slowest of three runs, and 0.47 ms in the slowest of their 3,600 steps.

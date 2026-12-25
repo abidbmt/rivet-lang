@@ -188,6 +188,12 @@ def vault(seed=60, half=3.0, rise=3.0, n=11, far=0.75):
                     if side < 0:
                         f = [x[::-1] for x in f]
                     h.add(Q, f, [c * rng.uniform(0.9, 1.04) for _ in range(5)] + [c * 0.25] * 4)
+        # the mortar behind the stones closes the joints and holds the light
+        for side in (1, -1):
+            for x0, x1 in zip(cut, cut[1:]):
+                V = [(side * x, SPRING + arch(x, half, rise) + 0.035, z) for x, z in ((x0, x0), (x0, half), (x1, half), (x1, x1))]
+                f = [(0, 1, 2), (0, 2, 3)]
+                h.add(np.array(V, float) @ R.T, f if side > 0 else [x[::-1] for x in f], STONE * 0.4)
     # it is seen from below
     P = np.array(h.v)
     G = []
@@ -245,6 +251,29 @@ def barrel(seed, wide=2 * W, rise=1.5, long=W):
 
 for k in range(2):
     kit[f'Barrel{k + 1}'] = barrel(70 + k)
+
+
+# The dark stone round a passage's barrel: it closes the joints, and no light of a room comes in over the vault.
+def haunch(half=W, rise=1.5, long=W - 0.04, n=14):
+    h = Heap()
+    x = np.linspace(-1, 1, n + 1)
+    low = np.c_[x * (half + 0.08), SPRING + arch(x * half, half, rise) + 0.1]
+    low[[0, -1], 1] = SPRING
+    loop = np.r_[low, [[half + 0.08, TOP], [-half - 0.08, TOP]]]
+    m = len(loop)
+    for z in (-long / 2, long / 2):
+        h.add([(*p, z) for p in loop], [], STONE * 0.3)
+    for i in range(m):
+        h.f.append((i, (i + 1) % m, m + (i + 1) % m, m + i))
+    for i in range(n):  # its two ends, strip by strip up to the top
+        for z in (-long / 2, long / 2):
+            (x0, y0), (x1, y1) = low[i], low[i + 1]
+            k = [(x0, y0, z), (x1, y1, z), (x1, TOP, z), (x0, TOP, z)]
+            quad(h, *(k if z > 0 else k[::-1]), STONE * 0.3)
+    return h
+
+
+kit['Haunch'] = haunch()
 
 
 def rib(half, rise, deep, thick, seed, n=22, lead=0.2, stilt=0.0, scale_z=1.0):
@@ -446,7 +475,7 @@ for k in range(2):
 
 def earth(seed):
     h, rng = Heap('CryptEarth'), np.random.default_rng(seed)
-    n = 7
+    n = 15
     g = np.linspace(-H, H, n)
     bump = np.zeros((n, n))
     bump[1:-1, 1:-1] = rng.uniform(-0.012, 0.0, (n - 2, n - 2))
@@ -457,5 +486,4 @@ def earth(seed):
     return h
 
 
-for k in range(2):
-    kit[f'Earth{k + 1}'] = earth(97 + k)
+kit['Earth'] = earth(97)  # stretched over a whole room, so that no square shows

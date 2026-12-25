@@ -2,9 +2,9 @@ use rivet.act.{RATE}
 use again.{draw_again}
 use arena.{arena, screen}
 use field.{build, field}
-use holding.{hold_farm}
+use holding.{begin_anew, hold_farm}
 use measure.{drawn}
-use bots.{think}
+use bots.{bring_back, think}
 use dressed.{draw_tufts, lay_ground}
 use sides.{enlist, fill}
 use stands.{shown_as}
@@ -22,6 +22,7 @@ arena.run()
 arena.before = |tick| {
     if tick % RATE == 0 {
         fill()
+        bring_back(tick)
     }
 
     hold_farm(tick)
@@ -34,6 +35,11 @@ on Players.entered |player, stay| {
     enlist(man)
     start(man)
 
+    -- The first one finds everybody at the start.
+    if arena.at.all.count(|other| other.player != nil) == 1 {
+        begin_anew()
+    }
+
     on stay.ended {
         arena.remove(man)
     }
@@ -42,11 +48,11 @@ on Players.entered |player, stay| {
 client {
     screen.drawn = |dt| {
         draw(dt)
-        draw_tufts()
+        draw_tufts(dt)
 
         if not draw_again(dt) {
             draw_others(dt)
-            draw_gun()
+            draw_gun(dt)
             remember()
         }
 

@@ -1,0 +1,173 @@
+use arena.{arena, heard, screen}
+use harm.{launch}
+use numbers.{METRE, numbers}
+use rivet.bullet.{shot}
+use soldier.{fallen}
+use told.{line, say}
+
+-- What a wound does to a player's own sight: a dark blow at first, and pale colours with dark edges for the rest of
+-- that life, since nothing here heals.
+
+-- From 0, unhurt, to 1, where the next hit of any kind kills.
+client var wound = 0.0
+
+-- The blow itself, which passes.
+client var blow = 0.0
+
+let BLOW = 0.7          -- seconds
+
+-- How much of it is on the screen. What is watched again was seen by other eyes.
+client var shows = 0.0
+
+-- Where the last shot came from, how much of that is still felt, and that way as the player looks now: to the right
+-- and ahead.
+client var came = Vector3.zero
+client var felt = 0.0
+client var way = Vector2.zero
+
+let FELT = 2.5          -- seconds
+
+pub client fn unhurt() {
+    wound = 0
+    blow = 0
+    felt = 0
+}
+
+-- Each frame, with whether they watch a death again.
+pub client fn ache(dt: number, away: bool) {
+    blow = math.max(0, blow - dt / BLOW)
+    shows = if away { 0 } else { math.min((wound + blow) * 0.6, 1) }
+    felt = if away { 0 } else { math.max(0, felt - dt / FELT) }
+
+    if felt > 0 {
+        way = way_to(came)
+    }
+}
+
+-- The way to a place as the player looks now: to the right and ahead.
+client fn way_to(place: Vector3) -> Vector2 {
+    let looks = workspace.CurrentCamera?.CFrame ?? return Vector2.zero
+    let there = looks.PointToObjectSpace(place)
+    let flat = Vector2(there.X, -there.Z)
+    if flat.Magnitude > 0.1 { flat.Unit } else { Vector2.zero }
+}
+
+client fn side_called(way: Vector2) -> string {
+    if way.Y < -0.7 {
+        "behind"
+    } else if way.Y > 0.7 {
+        "the front"
+    } else if way.X < 0 {
+        "the left"
+    } else {
+        "the right"
+    }
+}
+
+-- A dark edge that thins out toward the middle. The one toward the shot stays red a little longer: `to` is its way.
+client fn edge(size: UDim2, at: UDim2, turned: number, to: Vector2) -> Frame {
+    let hit = math.min(felt * 2, 1) * math.max(0, way.Dot(to))
+
+    Frame(
+        Size: size,
+        Position: at,
+        BorderSizePixel: 0,
+        BackgroundColor3: Color3.fromRGB(14, 4, 3).Lerp(Color3.fromRGB(120, 10, 6), hit),
+        BackgroundTransparency: 1 - math.max(0.85 * shows, 0.9 * hit),
+        Visible: shows > 0,
+    ) {
+        UIGradient(
+            Rotation: turned,
+            Transparency: NumberSequence([NumberSequenceKeypoint(0, 0), NumberSequenceKeypoint(0.4, 0.6), NumberSequenceKeypoint(1, 1)]),
+        )
+    }
+}
+
+client fn edges() -> ScreenGui {
+    ScreenGui(Name: "Wound", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -2) {
+        edge(UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), 0, Vector2(-1, 0))
+        edge(UDim2.fromScale(0.3, 1), UDim2.fromScale(0.7, 0), 180, Vector2(1, 0))
+        edge(UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), 90, Vector2(0, 1))
+        edge(UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.7), 270, Vector2(0, -1))
+    }
+}
+
+client fn pale() -> ColorCorrectionEffect {
+    ColorCorrectionEffect(Name: "Wound", Saturation: -0.55 * shows, Brightness: -0.05 * shows)
+}
+
+client {
+    pale().Parent = Lighting
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    edges().Parent = gui
+}
+
+client {
+    heard.push(|sound| {
+        if let Struck(of, _, _, from, part, dead) = sound {
+            if of != screen.own()?.id or dead {
+                return
+            }
+
+            wound = math.min(1, wound + match part {
+                Head => numbers.harm.head
+                Body => numbers.harm.body
+                Leg => numbers.harm.leg
+            } / 100)
+
+            blow = 1
+            came = from
+            felt = 1
+            say("You are hit in the {part.called()}, from {side_called(way_to(from))}. Wounds don't heal in this life", 3)
+        }
+    })
+}
+
+struct Sight {
+    shows: number
+    way: Vector2
+    line: string
+}
+
+client remote fn sight() -> Sight {
+    Sight(shows: shows, way: way, line: line)
+}
+
+test("who is hit sees it for the rest of that life, and reads where") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    expect((await sight(ana)).shows == 0)
+
+    -- They came this moment, and behind the player's back: this screen doesn't know of them.
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    let from = man.near.body.at + Vector3(2, 1.7, 8) * METRE
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+    launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+    await task.wait(0.5)
+    expect(not fallen(man.near))
+    let first = await sight(ana)
+    expect(first.shows > 0.5 and string.find(first.line, "from behind") != nil)
+    expect(first.way.Y < -0.8)
+    await task.wait(8)
+    let later = await sight(ana)
+    expect(later.shows > 0.2 and later.shows < first.shows)
+    launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+    await task.wait(0.5)
+    expect(fallen(man.near))
+
+    while fallen(man.near) {
+        await task.wait(0.2)
+    }
+
+    await task.wait(0.5)
+    expect((await sight(ana)).shows == 0)
+}

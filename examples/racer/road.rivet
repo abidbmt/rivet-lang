@@ -1,0 +1,300 @@
+use track.{GAP, Track}
+use shape.{Bag, Shape, chance, cloud, rgb, times}
+use stretch.{Part}
+
+-- Our own road: a causeway of pale sea stone with a dark lane worn into it, blue and cream blocks along its edges, and
+-- white arches down to the water. It is made from the numbers the wheels use, so that what one sees is what one drives on.
+
+-- How wide the blocks along the edges are, and how long.
+let BORDER = 6
+let BLOCK = 40
+
+-- How wide a face is at most across the curl: wider, and the wheels sink into it.
+let ACROSS = 5.5
+
+let THICK = 3.5
+
+-- How far apart the legs stand.
+let LEGS = 150
+
+let STONE = rgb(182, 164, 140)
+let WORN = rgb(124, 116, 112)
+let JOINT = rgb(120, 108, 98)
+let STREAK = rgb(222, 210, 188)
+let TAR = rgb(84, 78, 76)
+pub let NAVY = rgb(26, 62, 110)
+pub let CREAM = rgb(232, 220, 196)
+pub let AMBER = rgb(250, 176, 48)
+pub let CORAL = rgb(236, 98, 76)
+pub let CHALK = rgb(208, 200, 186)
+
+pub fn hollow(track: Track, s: number) -> bool {
+    track.open[math.floor((s + 0.01) / GAP) % track.count + 1]
+}
+
+-- How far the road has turned from a little before a place to a little behind it: to the left is more than 0.
+pub fn turn(track: Track, s: number) -> number {
+    let (_, _, a) = track.place((s - 60) % track.length, 0)
+    let (_, _, b) = track.place((s + 60) % track.length, 0)
+    a.Cross(b).Y
+}
+
+-- The stone's color: each slab a little lighter or darker than the next, worn dark where most cars drive, with patches the salt has bleached.
+fn stone(s: number, u: number, slab: number) -> Color3 {
+    let patch = 0.86 + 0.2 * cloud(s / 60, u / 14 + 40)
+    let lane = math.exp(-((math.abs(u) - 9) / 7) ^ 2) * (0.5 + 0.5 * cloud(s / 140, 7))
+    times(STONE.Lerp(WORN, lane), math.min(patch * slab, 1))
+}
+
+-- Everything of one stretch.
+pub fn paved(track: Track, part: Part) -> Bag {
+    let bag = Bag()
+    let shape = bag.of(.Steel)
+    let first = part.rows[1]
+    let last = part.rows[part.rows.len()]
+    var most = 0.0
+
+    for s in part.rows {
+        most = math.max(most, track.edge(s, 1), track.edge(s, -1))
+    }
+
+    let lanes = math.ceil((most - BORDER) / ACROSS)
+
+    for k in 1..part.rows.len() - 1 {
+        let a = part.rows[k]
+        let b = part.rows[k + 1]
+        let color = if math.floor((a + 0.01) / BLOCK) % 2 == 0 { NAVY } else { CREAM }
+
+        for side in [-1, 1] {
+            let e0 = track.edge(a, side)
+            let e1 = track.edge(b, side)
+
+            let quad = |u0: number, u1: number, w0: number, w1: number, slab: number, tint: Color3?| {
+                let corner = |s: number, u: number| {
+                    let (at, up, _) = track.place(s, u * side)
+                    shape.corner(at, up, tint ?? stone(s, u * side, slab))
+                }
+
+                shape.face(corner(a, u0), corner(a, u1), corner(b, w1), corner(b, w0))
+            }
+
+            for i in 0..lanes - 1 {
+                let f = i / lanes
+                let g = (i + 1) / lanes
+                let slab = 0.92 + 0.08 * chance(math.floor((a + 0.01) / 50), side * (i // 2 + 1))
+                quad((e0 - BORDER) * f, (e0 - BORDER) * g, (e1 - BORDER) * f, (e1 - BORDER) * g, slab, nil)
+            }
+
+            quad(e0 - BORDER, e0, e1 - BORDER, e1, 1, color)
+            hang(track, shape, a, b, e0 * side, e1 * side, side)
+
+            -- The lower side.
+            let under = |s: number, u: number| {
+                let (at, up, _) = track.place(s, u)
+                shape.corner(at - up * THICK, -up, rgb(150, 144, 138))
+            }
+
+            shape.face(under(a, 0), under(a, e0 * side), under(b, e1 * side), under(b, 0))
+        }
+    }
+
+    marks(track, shape, first, last)
+
+    for (s, way) in [(first, -1), (last, 1)] {
+        if hollow(track, s + way * GAP / 2) {
+            ended(track, shape, s, way)
+        }
+    }
+
+    bag
+}
+
+-- The slab's side, under the blocks.
+fn hang(track: Track, shape: Shape, a: number, b: number, u0: number, u1: number, out: number) {
+    let (p, up, ahead) = track.place(a, u0)
+    let (q, over, onward) = track.place(b, u1)
+    let right = ahead.Cross(up) * out
+    let after = onward.Cross(over) * out
+
+    shape.face(
+        shape.corner(p, right, CHALK),
+        shape.corner(q, after, CHALK),
+        shape.corner(q - over * THICK, after, times(CHALK, 0.7)),
+        shape.corner(p - up * THICK, right, times(CHALK, 0.7)),
+    )
+}
+
+-- What is painted on the stone, a little above it: joints across, which tell how fast one goes, and a dashed line in
+-- the middle that turns into arrows before a bend.
+fn marks(track: Track, shape: Shape, from: number, till: number) {
+    let paint = |s: number, t: number, u0: number, u1: number, v0: number, v1: number, tint: Color3| {
+        let corner = |at_s: number, u: number| {
+            let (at, up, _) = track.place(at_s, u)
+            shape.corner(at + up * 0.07, up, tint)
+        }
+
+        shape.face(corner(s, u0), corner(s, u1), corner(t, v1), corner(t, v0))
+    }
+
+    -- Long thin streaks of salt and seams of tar, which run past fast and tell the speed. Each is cut where the road bends.
+    for k in math.ceil(from / 12)..math.ceil(till / 12) - 1 {
+        let s = k * 12
+        let most = math.min(track.edge(s, -1), track.edge(s, 1)) - BORDER - 3
+
+        for i in 0..5 {
+            let lot = chance(k, i * 3 + 1)
+
+            if lot > 0.55 {
+                continue
+            }
+
+            let u = (chance(k, i + 20) * 2 - 1) * most
+            let wide = 0.16 + 0.22 * chance(i, k)
+            let long = 12 + 14 * chance(k + i, 4)
+
+            if s + long < till {
+                let half = s + long / 2
+                let tint = if lot < 0.34 { STREAK } else { TAR }
+                paint(s, half, u, u + wide * 0.4, u, u + wide, tint)
+                paint(half, s + long, u, u + wide, u, u + wide * 0.4, tint)
+            }
+        }
+    }
+
+    for k in math.ceil(from / 25)..math.ceil(till / 25) - 1 {
+        let s = k * 25
+
+        if s + 14 > till {
+            continue
+        }
+
+        if k % 2 == 0 {
+            let left = track.edge(s, -1) - BORDER
+            let right = track.edge(s, 1) - BORDER
+            let pieces = math.ceil((left + right) / 5)
+
+            for i in 0..pieces - 1 {
+                let u = math.lerp(-left, right, i / pieces)
+                let v = math.lerp(-left, right, (i + 1) / pieces)
+                paint(s, s + 0.4, u, v, u, v, JOINT)
+            }
+        }
+
+        let coming = turn(track, (s + 160) % track.length)
+
+        if math.abs(coming) > 0.16 and math.abs(turn(track, s)) < 0.12 {
+            let way = if coming > 0 { -1 } else { 1 }
+
+            for side in [0, 5] {
+                paint(s, s + 6, side * way - 4 * way, side * way - 1.5 * way, side * way, side * way + 2.5 * way, AMBER)
+                paint(s + 6, s + 12, side * way, side * way + 2.5 * way, side * way - 4 * way, side * way - 1.5 * way, AMBER)
+            }
+        } else if k % 2 == 1 {
+            paint(s, s + 12, -0.45, 0.45, -0.45, 0.45, CREAM)
+        }
+    }
+}
+
+-- The road's cut end, before the gap or behind it.
+fn ended(track: Track, shape: Shape, s: number, way: number) {
+    let wide = track.edge(s, 1)
+
+    for k in -8..7 {
+        let (p, up, ahead) = track.place(s, k * wide / 8)
+        let (q, over, _) = track.place(s, (k + 1) * wide / 8)
+        shape.flat(p, q, q - over * THICK, p - up * THICK, ahead * way, if k % 2 == 0 { AMBER } else { NAVY })
+    }
+}
+
+-- The line where the race starts: three rows of squares between two amber bands.
+pub fn started(track: Track, shape: Shape) {
+    let square = |s: number, long: number, u: number, wide: number, tint: Color3| {
+        let corner = |at_s: number, at_u: number| {
+            let (at, up, _) = track.place(at_s, at_u)
+            shape.corner(at + up * 0.1, up, tint)
+        }
+
+        shape.face(corner(s, u), corner(s, u + wide), corner(s + long, u + wide), corner(s + long, u))
+    }
+
+    for k in -6..5 {
+        square(2, 2, k * 5, 5, AMBER)
+        square(22, 2, k * 5, 5, AMBER)
+
+        for row in 0..2 {
+            square(5 + row * 5, 5, k * 5, 5, if (row + k) % 2 == 0 { CREAM } else { NAVY })
+        }
+    }
+}
+
+-- Whether nothing of the road comes nearer than `far` to a place, seen from above. With `below` only the road that runs
+-- lower than that counts.
+pub fn clear(track: Track, at: Vector3, far: number, below: number? = nil) -> bool {
+    for k in 1..track.count // 4 {
+        let other = track.middle[k * 4]
+
+        if Vector3(other.X - at.X, 0, other.Z - at.Z).Magnitude < far and (below == nil or other.Y < below) {
+            return false
+        }
+    }
+
+    true
+}
+
+fn under(track: Track, s: number, u: number) -> Vector3 {
+    let (at, up, _) = track.place(s, u)
+    at - up * (THICK + 9)
+}
+
+-- White legs down to the water, with an arch from each to the next where the road runs high.
+pub fn legs(track: Track, bag: Bag, from: number, till: number) {
+    let shape = bag.of(.Steel)
+
+    let stands = |s: number| {
+        let (at, _, _) = track.place(s % track.length, 0)
+        not hollow(track, s % track.length) and clear(track, at, 95, at.Y - 25)
+    }
+
+    for k in math.ceil(from / LEGS)..math.ceil(till / LEGS) - 1 {
+        let s = k * LEGS
+
+        if not stands(s) {
+            continue
+        }
+
+        let (at, _, ahead) = track.place(s, 0)
+        let way = Vector3(ahead.X, 0, ahead.Z).Unit
+        let right = way.Cross(Vector3.yAxis)
+
+        for side in [-1, 1] {
+            -- Under the road's own lean, and a little lower, so that a thick leg never comes through it.
+            let (above, over, _) = track.place(s, side * 15)
+            let top = above - over * (THICK + 1) - Vector3(0, 5.5 * math.sqrt(1 - over.Y ^ 2) / math.max(over.Y, 0.4), 0)
+            let foot = Vector3(top.X, -12, top.Z) + right * (side * top.Y * 0.06)
+            shape.bar(foot, top, 9, 7, CHALK)
+            shape.bar(Vector3(foot.X, -12, foot.Z), Vector3(foot.X, 3, foot.Z), 15, 13, rgb(150, 156, 146))
+        }
+
+        if at.Y > 30 {
+            shape.bar(under(track, s, -15), under(track, s, 15), 4, 5, times(CHALK, 0.9))
+        }
+
+        if at.Y > 45 and stands(s + LEGS) and s + LEGS < track.length {
+            for side in [-1, 1] {
+                var before: Vector3? = nil
+
+                for i in 0..8 {
+                    let f = i / 8
+                    let (p, over, _) = track.place(s + LEGS * f, side * 15)
+                    let here = p - over * (THICK + 1 + math.min(at.Y * 0.5, 34) * (2 * f - 1) ^ 2)
+
+                    if let last = before {
+                        shape.bar(last, here, 5, 3.5, CHALK)
+                    }
+
+                    before = here
+                }
+            }
+        }
+    }
+}

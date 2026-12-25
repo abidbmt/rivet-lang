@@ -1,0 +1,229 @@
+use car.{Car, Hands}
+
+-- What goes over the wire, as bytes: 64 for a car, and for hands 5 for each time they change.
+
+fn put_i16(b: buffer, at: int, value: number, by: number) {
+    buffer.writei16(b, at, math.clamp(math.round(value * by), -32767, 32767))
+}
+
+fn put_dir(b: buffer, at: int, v: Vector3, by: number) {
+    put_i16(b, at, v.X, by)
+    put_i16(b, at + 2, v.Y, by)
+    put_i16(b, at + 4, v.Z, by)
+}
+
+fn dir(b: buffer, at: int, by: number) -> Vector3 {
+    Vector3(buffer.readi16(b, at) / by, buffer.readi16(b, at + 2) / by, buffer.readi16(b, at + 4) / by)
+}
+
+let CAR = 64
+
+pub fn put_car(b: buffer, at: int, car: Car) {
+    buffer.writef32(b, at, car.at.X)
+    buffer.writef32(b, at + 4, car.at.Y)
+    buffer.writef32(b, at + 8, car.at.Z)
+    put_dir(b, at + 12, car.speed, 32)
+    put_dir(b, at + 18, car.look, 32000)
+    put_dir(b, at + 24, car.up, 32000)
+    put_dir(b, at + 30, car.spin, 512)
+    buffer.writei8(b, at + 36, math.round(car.steer * 120))
+    buffer.writeu8(b, at + 38, math.round(car.heat * 255))
+    buffer.writeu8(b, at + 39, math.round(car.charge * 240))
+    buffer.writeu8(b, at + 40, math.clamp(math.round(car.free * 60), 0, 255))
+    buffer.writeu8(b, at + 41, math.clamp(math.round(car.lost * 60), 0, 255))
+    buffer.writef32(b, at + 42, car.s)
+    buffer.writei8(b, at + 46, math.round(car.gas * 120))
+    buffer.writeu8(b, at + 47, math.round(car.leap * 2))
+    put_i16(b, at + 48, car.rear, 10000)
+
+    for i in 1..4 {
+        put_i16(b, at + 48 + i * 2, car.rims[i], 30)
+    }
+
+    let line = car.line
+    buffer.writeu16(b, at + 58, math.clamp(math.round(line.revs * 2), 0, 65535))
+    buffer.writeu8(b, at + 60, line.gear + 1 + (if line.blips { 16 } else { 0 }))
+    buffer.writeu8(b, at + 61, math.round(line.change * 240))
+    buffer.writeu8(b, at + 62, math.round(line.cut * 240))
+    buffer.writeu8(b, at + 63, math.clamp(math.round(line.pedal * 240), 0, 240))
+}
+
+pub fn read_car(b: buffer, at: int) -> Car {
+    let look = dir(b, at + 18, 32000).Unit
+    let up = dir(b, at + 24, 32000)
+
+    let car = Car(
+        at: Vector3(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8)),
+        speed: dir(b, at + 12, 32),
+        look: look,
+        up: (up - look * up.Dot(look)).Unit,
+        spin: dir(b, at + 30, 512),
+        steer: buffer.readi8(b, at + 36) / 120,
+        rear: buffer.readi16(b, at + 48) / 10000,
+        heat: buffer.readu8(b, at + 38) / 255,
+        charge: buffer.readu8(b, at + 39) / 240,
+        free: buffer.readu8(b, at + 40) / 60,
+        lost: buffer.readu8(b, at + 41) / 60,
+        s: buffer.readf32(b, at + 42),
+        gas: buffer.readi8(b, at + 46) / 120,
+        leap: buffer.readu8(b, at + 47) / 2,
+    )
+
+    for i in 1..4 {
+        car.rims[i] = buffer.readi16(b, at + 48 + i * 2) / 30
+    }
+
+    let gear = buffer.readu8(b, at + 60)
+    let line = car.line
+    line.revs = buffer.readu16(b, at + 58) / 2
+    line.gear = gear % 16 - 1
+    line.blips = gear >= 16
+    line.change = buffer.readu8(b, at + 61) / 240
+    line.cut = buffer.readu8(b, at + 62) / 240
+    line.pedal = buffer.readu8(b, at + 63) / 240
+
+    car
+}
+
+pub fn put_hands(b: buffer, at: int, hands: Hands) {
+    buffer.writei8(b, at, math.round(hands.steer * 120))
+    buffer.writei8(b, at + 1, math.round(hands.slide * 120))
+    buffer.writei8(b, at + 2, math.round(hands.gas * 120))
+    buffer.writeu8(b, at + 3, (if hands.jet { 1 } else { 0 }) + (if hands.jack { 2 } else { 0 }) + hands.gear * 4)
+}
+
+pub fn read_hands(b: buffer, at: int) -> Hands {
+    let flags = buffer.readu8(b, at + 3)
+
+    Hands(
+        steer: math.clamp(buffer.readi8(b, at) / 120, -1, 1),
+        slide: math.clamp(buffer.readi8(b, at + 1) / 120, -1, 1),
+        gas: math.clamp(buffer.readi8(b, at + 2) / 120, -1, 1),
+        jet: flags % 2 == 1,
+        jack: flags // 2 % 2 == 1,
+        gear: flags // 4 % 8,
+    )
+}
+
+fn alike_hands(a: Hands, b: Hands) -> bool {
+    a.steer == b.steer and a.slide == b.slide and a.gas == b.gas and a.jet == b.jet and a.jack == b.jack and a.gear == b.gear
+}
+
+-- How often a car's hands change in one piece of news at most: with eight cars it stays under the 1,000 bytes that go
+-- over the wire at once.
+let MOST = 10
+
+-- The cars that are there, and the hands known of each from this step on, those that stay the same once.
+pub fn write_news(tick: int, margin: int, cars: [Car], hands: [[Hands]]) -> string {
+    let b = buffer.create(2000)
+    buffer.writeu32(b, 0, tick)
+    buffer.writei16(b, 4, margin)
+    buffer.writeu8(b, 6, cars.len())
+    var at = 7
+
+    for (i, car) in cars.enumerate() {
+        buffer.writeu8(b, at, if car.there { 1 } else { 0 })
+        at += 1
+
+        if not car.there {
+            continue
+        }
+
+        put_car(b, at, car)
+        at += CAR
+        let list = hands[i]
+        let runs = at
+        var count = 0
+        var same = 0
+        at += 1
+
+        for (k, held) in list.enumerate() {
+            if k > 1 and alike_hands(held, list[k - 1]) {
+                same += 1
+                buffer.writeu8(b, at - 5, same)
+            } else if count < MOST {
+                count += 1
+                same = 1
+                buffer.writeu8(b, at, 1)
+                put_hands(b, at + 1, held)
+                at += 5
+            } else {
+                break
+            }
+        }
+
+        buffer.writeu8(b, runs, count)
+    }
+
+    buffer.readstring(b, 0, at)
+}
+
+pub fn read_news(data: string) -> (int, int, [Car], [[Hands]]) {
+    let b = buffer.fromstring(data)
+    let cars: [Car] = []
+    let hands: [[Hands]] = []
+    var at = 7
+
+    for _ in 1..buffer.readu8(b, 6) {
+        let there = buffer.readu8(b, at) == 1
+        let list: [Hands] = []
+        at += 1
+
+        if there {
+            cars.push(read_car(b, at))
+            at += CAR
+            let count = buffer.readu8(b, at)
+            at += 1
+
+            for _ in 1..count {
+                let held = read_hands(b, at + 1)
+
+                for _ in 1..buffer.readu8(b, at) {
+                    list.push(held)
+                }
+
+                at += 5
+            }
+        } else {
+            let none = Car()
+            none.there = false
+            cars.push(none)
+            list.push(Hands())
+        }
+
+        hands.push(list)
+    }
+
+    (buffer.readu32(b, 0), buffer.readi16(b, 4), cars, hands)
+}
+
+-- The newest hands first.
+pub fn write_words(tick: int, hands: [Hands]) -> string {
+    let b = buffer.create(5 + hands.len() * 4)
+    buffer.writeu32(b, 0, tick)
+    buffer.writeu8(b, 4, hands.len())
+
+    for (i, held) in hands.enumerate() {
+        put_hands(b, 1 + i * 4, held)
+    }
+
+    buffer.tostring(b)
+}
+
+-- `nil` where it isn't what `write_words` writes: anyone can send anything.
+pub fn read_words(data: string) -> (int, [Hands])? {
+    let b = buffer.fromstring(data)
+    let size = buffer.len(b)
+
+    if size < 9 or size != 5 + buffer.readu8(b, 4) * 4 or size > 60 {
+        return nil
+    }
+
+    let hands: [Hands] = []
+
+    for i in 1..buffer.readu8(b, 4) {
+        hands.push(read_hands(b, 1 + i * 4))
+    }
+
+    (buffer.readu32(b, 0), hands)
+}

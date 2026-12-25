@@ -22,6 +22,9 @@ pub struct Seen {
     look: Vector2 = Vector2.zero
     aboard: bool = false
 
+    -- For who works: how high what he works on is, in metres.
+    work: number = 1
+
     -- For who drives: the wheel, how far it is turned, and whether it is he himself who looks.
     wheel: AtWheel? = nil
     turn: number = 0
@@ -61,6 +64,7 @@ let MIX = 0.35           -- seconds from one thing he does to the next
 let LEAPS = 0.7          -- seconds from a hatch to the ground
 let HOPS = 0.7           -- metres, over the way between them
 let NEAR_BY = 7          -- metres: from farther he didn't leap, he was put there
+let PULLS = 4.6          -- radians a second that a spanner goes round
 let STILL = 60           -- metres from which his breath and his steps on the spot aren't seen
 let GONE = 900           -- and from which he isn't
 
@@ -80,6 +84,11 @@ pub client fn figure(side: Side) -> Figure {
         size.CanCollide = false
         size.CanTouch = false
         size.CanQuery = false
+
+        if let mesh = size as? MeshPart {
+            mesh.DoubleSided = false
+        }
+
         size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
         let uniform = if side == .West { Kit.uniforms.Green } else { Kit.uniforms.Sand }
         let look = uniform.Clone() ?? continue
@@ -168,7 +177,7 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
     man.gone += fast * dt
     man.mixed = math.min(man.mixed + dt / MIX, 1)
     let way = if fast > 0.1 { seen.at.VectorToObjectSpace(Vector3(seen.speed.X, 0, seen.speed.Z)).Unit } else { Vector3(0, 0, -1) }
-    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone), wheel: seen.wheel, turn: seen.turn)
+    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone), wheel: seen.wheel, turn: seen.turn, work: seen.work, beat: os.clock() * PULLS + man.gone * 5)
 
     -- His own head would be before his eyes: it is in his chest.
     if seen.looks_out {

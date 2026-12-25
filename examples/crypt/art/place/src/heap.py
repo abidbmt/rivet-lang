@@ -51,11 +51,11 @@ def stone(
     out=0.02,
     deep=-0.02,
     joint=0.007,
-    bevel=0.026,
+    bevel=0.013,
     chip=0.045,
     open_left=False,
     open_right=False,
-    edge=0.62,
+    edge=0.4,
     d=None,
 ):
     """One stone from u=p..q and v=r..s. Its corners are chipped, its edges fall back into the joint. An open side goes on

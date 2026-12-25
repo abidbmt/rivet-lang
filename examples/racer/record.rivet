@@ -1,0 +1,87 @@
+use track.{Track}
+use car.{Car, Hands, put}
+use driver.{Driver}
+use fighter.{Fighter}
+use world.{World, add, copied, step}
+
+-- What drivers did in a race on one machine: every hand of every step, to play again over any network.
+pub struct Drive {
+    hands: [[Hands]] = []
+    start: [Car] = []
+    fighters: [Fighter] = []
+}
+
+-- Side by side from `s` on, four in a row.
+pub fn line_up(
+    track: Track,
+    seed: int,
+    count: int,
+    s: number,
+    speed: number,
+    keys: bool,
+    wild: bool,
+) -> Drive {
+    let random = Random.new(seed)
+    let drive = Drive()
+
+    for i in 1..count {
+        let car = Car()
+        let row = (i - 1) // 4
+        let u = (i - 1 - row * 4 - math.min(count - row * 4 - 1, 3) / 2) * 13
+        put(car, track, s - row * 26 + random.NextNumber(-3, 3), u, speed)
+        drive.start.push(car)
+
+        drive.fighters.push(Fighter(
+            random: Random.new(seed * 100 + i),
+            speed: speed,
+            keys: keys,
+            wild: wild,
+            driver: Driver(u: u, most: speed, slides: wild),
+        ))
+    }
+
+    drive
+}
+
+-- They race and lean on each other the whole time, each seeing the others 0.2 s late.
+pub fn record(
+    track: Track,
+    seed: int,
+    count: int,
+    seconds: number,
+    s: number,
+    speed: number,
+    keys: bool,
+    wild: bool,
+) -> Drive {
+    let drive = line_up(track, seed, count, s, speed, keys, wild)
+    let world = World()
+
+    for car in drive.start {
+        add(world, copied(car))
+    }
+
+    let seen: [[(number, number)]] = []
+
+    for tick in 1..math.round(seconds * 60) {
+        let now: [(number, number)] = []
+
+        for car in world.cars {
+            let (_, _, u) = track.above(car.at, car.s)
+            now.push((car.s, u))
+        }
+
+        seen.push(now)
+        let then = seen[math.max(1, tick - 12)]
+        let hands: [Hands] = []
+
+        for (i, car) in world.cars.enumerate() {
+            hands.push(drive.fighters[i].hold(tick, i, car, track, then, 0.2))
+        }
+
+        drive.hands.push(hands)
+        step(world, hands, track)
+    }
+
+    drive
+}

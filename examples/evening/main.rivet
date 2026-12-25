@@ -1,5 +1,6 @@
 use arena.{arena, screen}
 use evening.{evening, gather, pass}
+use dressed.{dressed}
 use field.{build}
 use first.{read_first}
 use goal_seen.{find_goal}
@@ -7,14 +8,15 @@ use map.{draw_map}
 use measure.{drawn}
 use near_me.{look_near}
 use leader_seen.{find_leader}
+use look.{draw_country, put_up}
 use others.{draw_others}
 use shown.{draw_gun, draw_shots}
 use truck_seen.{draw_truck}
-use valley.{field, flats}
+use valley.{field}
 use view.{draw}
 use wheels.{park, trucks}
 
-let stands = build(field, flats()).FindFirstChild("Solid") as? Folder
+let stands = build(field, dressed.faced).FindFirstChild("Solid") as? Folder
 gather()
 park(evening, stands!)
 trucks.run()
@@ -23,8 +25,9 @@ arena.before = |tick| pass(tick)
 
 client {
     screen.drawn = |dt| {
+        draw_country()
         draw_truck(dt)
-        draw_others()
+        draw_others(dt)
         find_leader()
         find_goal()
         draw(dt)
@@ -37,4 +40,5 @@ client {
     }
 
     screen.run()
+    await put_up()
 }

@@ -10,6 +10,7 @@ use told.{large, middle, width}
 use truck_seen.{truck_now, truck_stands}
 use twenty.{now}
 use valley.{Place}
+use view.{held}
 
 -- What a player can do for whoever lies near, and how they are themselves: a line for each, and two keys.
 
@@ -35,6 +36,12 @@ client fn at_truck(me: Soldier, x: number, z: number, near: number) -> bool {
 
 client fn at_tail(me: Soldier) -> bool {
     at_truck(me, 0, 4, 4.3)
+}
+
+-- Whether it is time for sandbags: in the first twenty minutes the quiet, later whenever one is low. Never over a sight.
+client fn digs(me: Soldier) -> bool {
+    let time = if now.alone { now.part == .Quiet } else { me.near.body.crouch > 0.5 }
+    time and held.carry.at.X < 0.5
 }
 
 -- What the truck does with whoever gets on.
@@ -115,12 +122,12 @@ pub client fn look_near() {
         return
     }
 
-    if not now.alone and at_truck(me, -2, -2, 1.9) {
+    if not now.alone and at_truck(me, -2, -1, 1.9) {
         hint = "{hand_key()}  drive"
     } else if at_tail(me) {
         -- It takes nobody to the camp who has no reason to go there.
         hint = if in_camp() or mine.state == .Wounded or not now.alone { "{hand_key()}  {truck_goes()}" } else { "" }
-    } else if (me.near.body.crouch > 0.5 or now.alone and now.part == .Quiet) and room_for(me.near.body.at, me.near.body.yaw) != nil {
+    } else if digs(me) and room_for(me.near.body.at, me.near.body.yaw) != nil {
         hint = "{bags_key()}  lay sandbags here"
     }
 }

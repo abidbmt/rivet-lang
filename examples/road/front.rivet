@@ -1,9 +1,10 @@
 use rivet.act.{RATE}
+use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
-use programs.{friend, holder, meet, send, supplies}
+use programs.{friend, holder, meet, send, supplies, waits}
 use rays.{meets}
-use seats.{numbered}
+use seats.{numbered, others}
 use things.{Car}
 use umpire.{begins_at}
 
@@ -31,12 +32,18 @@ let PLACES = [
 
 let FARM = Place(name: "the farm", at: 650, held_by: [.Heron, .Heron, .Truck])
 
-let NEAR = 330           -- metres: with none of ours this near to the next place, one of them comes to meet us
-let MEETS = 170          -- and this far before the first of our cars
+let NEAR = 170           -- metres: with none of ours this near to the next place, one of them comes to meet us
+let THERE = 200          -- a place is ours with nobody left and one of our cars this near to it
+let MEETS = 110          -- and this far before the first of our cars
 let COMES = [20, 240]    -- how far behind it they come from, the nearest that nobody of ours sees
+let FAR = 60             -- farther than that behind it, he doesn't have to drive the whole way
 let APART = 14           -- between two of them
 let BEHIND = 60          -- and how far before a place that was taken a new car of ours begins
 let FOLLOWS = 70         -- metres behind the last of our cars the truck stays
+let BAD = 6              -- times as long as the best of them until the first shot, at the start of the first way
+let GOOD = 2.5
+let LOOKS = 20           -- steps from one look at the road to the next
+let QUIET = 8            -- seconds without any of them on the way to an empty place, until one more comes
 let RESTS = 12           -- seconds at the end of the road, before it goes back
 
 -- What the players are told: which place is next, where it is, how many still hold it, and the last thing that happened.
@@ -44,6 +51,12 @@ pub struct Orders {
     name: string = ""
     at: number = 0
     left: int = 0
+
+    -- Nobody is left there, and none of ours is there yet.
+    open: bool = false
+
+    -- But somebody comes from the place after it.
+    met: bool = false
     word: string = ""
 }
 
@@ -53,6 +66,8 @@ pub synced var orders = Orders()
 var way = 1
 var ahead: [Place] = []
 var held: [int]? = nil     -- who holds the first of those, `nil` before they come
+var coming: [int]? = nil   -- and who holds the second, once nobody is left at the first
+var quiet = 0              -- for how many steps nobody has come
 var front = CAMP.at        -- where a new car of ours begins
 var trips = 0
 var rests_until = 0
@@ -124,24 +139,31 @@ fn meeting(at: number) -> number? {
     }
 }
 
+-- How badly they shoot. The first of them take their time, for whoever has never sat in this car; the last are as good as
+-- all of them on the way back.
+fn errs() -> number {
+    if trips > 1 { GOOD } else { math.lerp(GOOD, BAD, ahead.len() / (PLACES.len() + 1)) }
+}
+
 fn occupy(place: Place) -> [int] {
     let meets_at = meeting(place.at)
     let numbers: [int] = []
 
     for (i, model) in holders(place).enumerate() {
         let to = if i == 1 and meets_at != nil { meets_at } else { place.at + way * (i - 1) * APART }
-        numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to))
+        numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to, errs: errs()))
     }
 
     numbers
 }
 
--- With everybody who is left far away, the nearest of them leaves the place and comes.
+-- With everybody who is left far away, the nearest of them leaves the place and comes. With nobody left, one from the
+-- place after it: the way there isn't empty.
 fn come_to_us() {
     var nearest = math.huge
     var who = 0
 
-    for number in held ?? return {
+    for number in coming ?? held ?? return {
         let (_, car) = numbered(number) ?? continue
         let x = car.motion.at.X * way
 
@@ -152,8 +174,54 @@ fn come_to_us() {
     }
 
     if who > 0 {
-        meet(who, meeting(nearest * way) ?? return, -way)
+        let at = meeting(nearest * way) ?? return
+        bring_near(who, at)
+        meet(who, at, -way)
     }
+}
+
+-- On the way to a place that nobody holds, one more comes once it has been quiet for a while.
+fn keep_coming() {
+    let numbers = coming ?? return
+
+    if numbers.any(holds) or left() > 0 {
+        quiet = 0
+        return
+    }
+
+    quiet += LOOKS
+
+    if quiet > QUIET * RATE {
+        quiet = 0
+        let at = meeting(ahead[2].at) ?? return
+        let model: Model = if numbers.len() % 2 == 0 { .Truck } else { .Heron }
+        numbers.push(holder(model, math.clamp(at + way * hidden(at), -735, 735), at, errs: errs()))
+    }
+}
+
+-- Whoever has far to go, and is seen neither where he is nor there, is there at once: nobody waits a minute for him.
+fn bring_near(number: int, at: number) {
+    let (_, car) = numbered(number) ?? return
+
+    if (car.motion.at.X - at) * way < FAR + COMES[1] {
+        return
+    }
+
+    let x = at + way * hidden(at)
+
+    if (car.motion.at.X - x) * way < FAR or seen(car.motion.at.X) or seen(x) or taken_up(x) {
+        return
+    }
+
+    let turned = if way > 0 { math.pi } else { 0 }
+    car.motion.at = placed(ground, car.model, x, ground.on_road(x).Z, ground.heading(x) + turned).motion.at
+    car.motion.speed = Vector3.zero
+    car.motion.spin = Vector3.zero
+    car.motion.still = 0
+}
+
+fn taken_up(x: number) -> bool {
+    others(0).any(|car| (car.motion.at.Position - ground.on_road(x)).Magnitude < APART)
 }
 
 fn holds(number: int) -> bool {
@@ -171,9 +239,13 @@ fn left() -> int {
     }
 }
 
+fn met() -> bool {
+    coming?.any(holds) ?? false
+}
+
 fn say(word: string) {
     let next = if ahead.len() > 0 { ahead[1] } else { goal() }
-    orders = Orders(name: next.name, at: next.at, left: left(), word: word)
+    orders = Orders(name: next.name, at: next.at, left: left(), open: ahead.len() > 0 and left() == 0, met: met(), word: word)
 }
 
 -- Our cars go for the next place.
@@ -197,6 +269,11 @@ fn lead_truck() {
             let x = car.motion.at.X - way * FOLLOWS
             to = if x * way < to * way { x } else { to }
         }
+
+        -- It never turns round: a new car of ours may begin behind it.
+        if let (_, its) = numbered(truck) {
+            to = math.max(to * way, its.motion.at.X * way) * way
+        }
     }
 
     send(truck, to, to)
@@ -208,17 +285,19 @@ fn set_out(word: string) {
     ahead.sort(|a, b| a.at * way < b.at * way)
     ahead.push(goal())
     held = nil
+    coming = nil
     say(word)
     drive_on()
 }
 
 fn taken() {
     let place = ahead.remove(1)
-    held = nil
+    held = coming
+    coming = nil
     front = place.at - way * BEHIND
 
     if ahead.len() > 0 {
-        held = occupy(ahead[1])
+        held = held ?? occupy(ahead[1])
         say("We have {place.name}. Now {ahead[1].name}.")
     } else {
         say("We have {place.name}. Here comes the truck.")
@@ -241,7 +320,7 @@ set_out("The farm is cut off. Clear the road for the truck with the supplies.")
 pub var peace = false
 
 pub fn run_front(tick: int) {
-    if tick % 20 != 0 or peace {
+    if tick % LOOKS != 0 or peace {
         return
     }
 
@@ -251,13 +330,18 @@ pub fn run_front(tick: int) {
     if ahead.len() > 0 {
         let place = ahead[1]
 
-        if held == nil and ours.len() > 0 {
+        if held == nil and ours.any(|number| not waits(number)) {
             held = occupy(place)
-        } else if left() == 0 {
+        } else if left() == 0 and place.at * way - (foremost() ?? -math.huge) < THERE {
             taken()
-        } else if left() != orders.left {
+        } else if left() == 0 and coming == nil and ahead.len() > 1 and held != nil {
+            coming = occupy(ahead[2])
+            say("Somebody comes from {ahead[2].name}.")
+        } else if left() != orders.left or met() != orders.met {
             say(orders.word)
         }
+
+        keep_coming()
 
         return
     }

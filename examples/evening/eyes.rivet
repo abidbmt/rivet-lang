@@ -50,6 +50,9 @@ fn notices(off: number, other: Trooper, clock: number, light: number, told: bool
 
     let moves = match other.task {
         Go(_, _) | Along(_) => true
+
+        -- Who stands in the open is as easy to make out.
+        Post(_, _, behind) => not behind or other.player != nil
         _ => other.player != nil
     }
 
@@ -91,6 +94,8 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
     -- How light it is, 0 to 1, and how far one sees by it. For the players `sees_from` in known.rivet says it.
     let light = daylight(clock)
     let sight = light * SEEN * METRE
+    let squad = evening.squad_of(man)
+    let eased = squad?.eased == true
 
     for other in evening.men {
         if other.side == man.side or not other.on_foot() {
@@ -100,7 +105,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         let far = (other.at - man.at).Magnitude
         let flashes = clock - other.fired < 2
 
-        if far > most or (far > sight and not flashes) {
+        if far > most or (far > sight and not flashes) or (eased and far > numbers.war.eased_sees * METRE and not flashes) {
             continue
         }
 
@@ -111,7 +116,6 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
     }
 
     let was = man.foe
-    let squad = evening.squad_of(man)
     let eye = man.at + Vector3(0, EYE, 0)
     man.foe_seen = false
     near.sort(|a, b| a.far < b.far)
@@ -143,8 +147,8 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
             man.saw = clock
 
             if squad != nil {
-                let called = squad.known[other.id]?.called ?? false
-                squad.known[other.id] = Known(id: other.id, at: other.at, up: up, seen: clock, fired: other.fired, called: called)
+                let known = squad.known[other.id]
+                squad.known[other.id] = Known(id: other.id, at: other.at, first: known?.first ?? other.at, up: up, seen: clock, fired: other.fired, called: known?.called ?? false)
             }
 
             if other.id != was {

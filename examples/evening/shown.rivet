@@ -1,9 +1,8 @@
 use arena.{heard, screen}
-use body.{limbs_met}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
 use field.{Stuff}
-use harm.{Hit}
+use harm.{Hit, limbs_to_hit}
 use measure.{answered, struck}
 use noises.{hear_bodies}
 use numbers.{METRE, numbers}
@@ -79,7 +78,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
-    hand?.wounds(at)
+    hand?.wounds(at, at - round.came)
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))
@@ -95,7 +94,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_to_hit(stance_of(man), field)) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)

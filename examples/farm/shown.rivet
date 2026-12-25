@@ -1,5 +1,6 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
+use chipped.{chip_off, through_leaves}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
 use field.{Stuff, field}
@@ -13,7 +14,7 @@ use rivet.effect.{Moments, show}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sound.{play, play_shot}
-use shapes.{limbs_met}
+use rivet.shapes.{limbs_met}
 use soldier.{Noise, Soldier}
 use sounds.{CASE, SELECT, SOUNDS, WHINE}
 use told.{say}
@@ -29,16 +30,28 @@ asset struct Weapon {
 
 pub client var hand: Hand? = nil
 
-pub client fn draw_gun() {
+-- For how long the rifle has slipped out of the hands of a player who is shot down, and for how long that is seen.
+client var slips = 0.0
+let SLIPS = 0.55        -- seconds
+
+pub client fn draw_gun(dt: number) {
     let hand = hand ?? return
     let rifle = screen.own()?.own()?.rifle ?? return
 
-    if shown.doing is not .Up {
-        hand.put_away()
-        return
+    if shown.doing is .Up {
+        slips = 0
+    } else {
+        slips += dt
+
+        if away or slips > SLIPS {
+            hand.put_away()
+            return
+        }
     }
 
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free)
+    -- Out of the hands of who is shot down it goes to the ground, muzzle first.
+    let lies = gun * CFrame.Angles(-2.2 * slips, 0, -1.6 * slips) - Vector3.yAxis * ((1.2 + 3.5 * slips) * slips * METRE)
+    hand.hold_up(shown.arms, lies, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free)
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {
@@ -65,6 +78,7 @@ client let GLANCES = 0.2
 struct Dust {
     clock: number
     kind: string
+    stuff: Stuff
     at: Vector3
     side: Vector3
     glances: bool
@@ -81,6 +95,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     }
 
     hand?.strikes(kind, at, side)
+    chip_off(stuff, at, side)
     let glances = (kind == "stone" or kind == "steel") and math.random() < GLANCES
 
     if glances {
@@ -89,7 +104,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
 
     let now = os.clock()
     dust.retain(|one| one.clock > now - 12)
-    dust.push(Dust(clock: now, kind: kind, at: at, side: side, glances: glances))
+    dust.push(Dust(clock: now, kind: kind, stuff: stuff, at: at, side: side, glances: glances))
 }
 
 -- The dust that rose between two moments, once more. Its marks are on the walls already.
@@ -101,6 +116,7 @@ pub client fn dust_again(from: number, till: number) {
             let blow = hand.struck[one.kind]!.copy()
             blow.scar = nil
             show(blow, one.at, one.side)
+            chip_off(one.stuff, one.at, one.side)
 
             if one.glances {
                 play(WHINE, one.at)
@@ -110,7 +126,7 @@ pub client fn dust_again(from: number, till: number) {
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
-    hand?.wounds(at)
+    hand?.wounds(at, at - round.came)
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))
@@ -131,7 +147,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man), field)) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
@@ -217,6 +233,7 @@ client {
                 }
 
                 fly_off(of, number, from, way)
+                through_leaves(from, way)
             }
             Climb(of) if of == me => answered()
             _ => {}

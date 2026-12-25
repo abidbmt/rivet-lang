@@ -192,4 +192,30 @@ for _, name in {
 } do
 	ask(`ProximityPrompt.{name}`, function() return (Instance.new("ProximityPrompt") :: any)[name] end)
 end
+-- Fonts, by each way to make one
+ask("every font", function()
+	local t = {}
+	for _, item in Enum.Font:GetEnumItems() do
+		if item ~= Enum.Font.Unknown then
+			local f = Font.fromEnum(item)
+			table.insert(t, `{item.Name} {f.Family} {f.Weight.Name} {f.Style.Name} {f.Bold}`)
+		end
+	end
+	return table.concat(t, ", ")
+end)
+for _, font in {
+	{ "by enum", function() return Font.fromEnum(Enum.Font.Garamond) end },
+	{ "by family", function() return Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold) end },
+	{ "by name", function() return Font.fromName("Merriweather") end },
+	{ "by name, italic", function() return Font.fromName("SourceSansPro", Enum.FontWeight.Regular, Enum.FontStyle.Italic) end },
+	{ "by id", function() return Font.fromId(12187362578, Enum.FontWeight.SemiBold) end },
+} :: { { any } } do
+	ask(`font {font[1]}`, function()
+		local f, label = font[2](), Instance.new("TextLabel")
+		label.FontFace = f
+		return f, f.Bold, label.Font, label.FontFace == f, f == Font.new(f.Family, f.Weight, f.Style)
+	end)
+end
+ask("font by a wrong name", function() return Font.fromName("No such font!") end)
+ask("font by Unknown", function() return Font.fromEnum(Enum.Font.Unknown) end)
 print(table.concat(out, "\n"))

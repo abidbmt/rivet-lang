@@ -1,0 +1,333 @@
+use car.{Car, Hands}
+use sim.{jet_push}
+use numbers.{JET, STEP}
+
+-- What a car sounds like at a moment: how loud and how fast each of its recordings goes. Only numbers, so that a test
+-- can ask for it. `hear.rivet` plays it.
+
+-- The tones the motor was recorded at, in firings a second: on the gas and off it.
+let ON = [165, 235, 345, 490]
+let OFF = [160, 270, 440]
+
+-- The motor's highest tone, and at how many turns a minute it has that.
+let TOP = 600
+let TURNS = 12000
+let IDLE = 92
+
+-- How hot the jet is when it begins to flutter. It pushes less from 0.6 on.
+let FLUTTERS = 0.4
+
+-- The jet burns clearly louder than the motor.
+let JET_LOUD = 1.45
+
+-- From here on a slide costs speed: a held one settles just under it, and who brakes in it goes past.
+let TOO_FAR = 1.14
+
+-- How loud a recording goes, and how fast.
+pub struct Tone {
+    loud: number = 0
+    speed: number = 1
+}
+
+pub struct Voice {
+    -- The motor on the gas, and off it.
+    pulls: [Tone] = [Tone(), Tone(), Tone(), Tone()]
+    coasts: [Tone] = [Tone(), Tone(), Tone()]
+    jet: Tone = Tone()
+
+    -- The jet before it fades, and while it has.
+    gasp: Tone = Tone()
+
+    -- The air: low and in gusts, and high.
+    buffet: Tone = Tone()
+    air: Tone = Tone()
+    roll: Tone = Tone()
+
+    -- The tyres: they sing while they hold, howl at the most they do, and tear when they let go.
+    sing: Tone = Tone()
+    howl: Tone = Tone()
+    tear: Tone = Tone()
+    scrape: Tone = Tone()
+
+    -- The jacks: the air that goes in, and the pump whose tone climbs with it.
+    fill: Tone = Tone()
+    pump: Tone = Tone()
+
+    -- The turbine that feeds the motor: it whistles, and is heard once the gas is gone.
+    whistle: Tone = Tone()
+
+    -- How fast that turbine spins, from 0 to 1.
+    spins: number = 0
+
+    -- The motor's tone, and what the ear has followed so far of what jumps from step to step.
+    revs: number = IDLE
+    gas: number = 0
+    stands: number = 1
+    used: number = 0
+    rubs: number = 0
+    burns: number = 0
+
+    -- How much a blow hushes all this for a moment.
+    hush: number = 0
+}
+
+-- `now` on its way to `wish`, there in some `time` seconds.
+fn follow(now: number, wish: number, time: number, dt: number) -> number {
+    math.lerp(wish, now, math.exp(-dt / time))
+}
+
+-- 0 below `from`, 1 above `to`, and evenly between.
+fn part(value: number, from: number, to: number) -> number {
+    let x = math.clamp((value - from) / (to - from), 0, 1)
+    x * x * (3 - 2 * x)
+}
+
+-- The two recordings nearest to a tone, faded into each other so that together they stay as loud.
+fn spread(list: [Tone], held: [int], tone: number, loud: number) {
+    for (i, one) in list.enumerate() {
+        let here = math.log(tone / held[i])
+        var share = 1.0
+
+        if here < 0 and i > 1 {
+            share = 1 + here / math.log(held[i] / held[i - 1])
+        } else if here > 0 and i < held.len() {
+            share = 1 - here / math.log(held[i + 1] / held[i])
+        }
+
+        one.loud = loud * math.sin(math.clamp(share, 0, 1) * math.pi / 2)
+        one.speed = tone / held[i]
+    }
+}
+
+-- One moment on. `hands` are what its driver holds.
+pub fn sound(voice: Voice, car: Car, hands: Hands, dt: number) {
+    let fast = car.speed.Magnitude
+    voice.stands = follow(voice.stands, if car.load > 0 { 1 } else { 0 }, 0.035, dt)
+    voice.used = follow(voice.used, if car.load > 0 { car.used } else { 0 }, 0.05, dt)
+    voice.rubs = follow(voice.rubs, math.clamp(car.scrapes / 250, 0, 1), 0.05, dt)
+
+    -- The engine itself says how fast it turns and how hard it works: no gas while it changes up, and a blip going down.
+    voice.revs = follow(voice.revs, math.clamp(TOP * car.line.revs / TURNS, IDLE, TOP * 1.06), 0.02, dt)
+    voice.gas = follow(voice.gas, car.line.load, 0.015, dt)
+    voice.hush = follow(voice.hush, 0, 0.16, dt)
+    let loose = 1 - voice.stands
+    let grips = voice.stands * part(fast, 25, 110)
+
+    -- What the tyres say comes first: the nearer they are to losing it, the more the rest gives way.
+    let loses = part(voice.used, TOO_FAR, 1.4) * grips
+    let holds = part(voice.used, 0.55, 0.95) * grips
+    let sings = holds * (1 - part(voice.used, 0.9, 1.05))
+    let howls = part(voice.used, 0.82, 1.02) * (1 - 0.65 * part(voice.used, TOO_FAR, 1.4)) * grips
+    let yields = 1 - 0.42 * math.max(loses, howls * 0.75)
+    voice.sing.loud = 0.65 * sings
+    voice.sing.speed = 0.86 + 0.2 * voice.used
+    voice.howl.loud = 1.2 * howls
+    voice.howl.speed = 0.84 + 0.16 * voice.used
+    voice.tear.loud = 1.25 * loses
+    voice.tear.speed = 1.12 - 0.22 * part(voice.used, TOO_FAR, 1.8)
+
+    -- With the wheels in the air there is a hush, until they are back.
+    let open = 1 - 0.45 * loose
+    let struck = 1 - 0.6 * voice.hush
+
+    let burns = if hands.jet { jet_push(car.heat) / JET } else { 0 }
+    voice.burns = follow(voice.burns, burns, if burns > voice.burns { 0.03 } else { 0.07 }, dt)
+    let warm = math.min(car.heat / 0.6, 1)
+    let flutters = part(car.heat, FLUTTERS, 0.52)
+    let jet = voice.burns ^ 0.75 * yields * struck
+
+    -- While it flutters the motor, the air and the road give way to it.
+    let warns = 1 - 0.35 * flutters * voice.burns
+    voice.jet.loud = JET_LOUD * jet * (1 - 0.8 * flutters)
+    voice.jet.speed = (0.9 + 0.28 * warm) * (0.7 + 0.3 * voice.burns)
+    voice.gasp.loud = if voice.burns > 0.02 { 1.7 * flutters * (0.5 + 0.5 * voice.burns) * yields * struck } else { 0 }
+    voice.gasp.speed = (0.85 + 0.4 * warm) * (0.6 + 0.4 * voice.burns)
+
+    let motor = 0.8 * (1 - 0.3 * voice.burns) * yields * struck * open * warns
+    let gas = voice.gas
+    spread(voice.pulls, ON, voice.revs, motor * math.sqrt(gas) * (0.7 + 0.3 * voice.revs / TOP))
+    spread(voice.coasts, OFF, voice.revs, motor * math.sqrt(1 - gas) * 0.3)
+
+    -- The turbine takes up speed with the gas and runs on for seconds without it.
+    voice.spins = follow(voice.spins, gas * voice.revs / TOP, if gas > 0.3 { 0.35 } else { 2.2 }, dt)
+    voice.whistle.loud = 0.6 * part(voice.spins, 0.02, 0.5) * (0.2 + 0.8 * (1 - gas)) * yields * struck * (1 - 0.6 * voice.burns)
+    voice.whistle.speed = 0.75 + 0.75 * voice.spins
+
+    let blows = fast / 700
+    let broad = math.abs(car.look.Dot(car.speed)) / math.max(fast, 1)
+    voice.air.loud = 0.62 * math.min(blows, 1.2) ^ 1.7 * yields * struck * warns * (1 - 0.2 * voice.burns)
+    voice.air.speed = 0.72 + 0.5 * blows
+    voice.buffet.loud = math.min(blows, 1.2) ^ 1.3 * (0.65 + 0.5 * (1 - broad)) * yields * struck * warns
+    voice.buffet.speed = 0.8 + 0.4 * blows
+    voice.roll.loud = 0.45 * voice.stands * part(fast, 8, 330) * yields * struck * warns
+    voice.roll.speed = 0.55 + 0.75 * blows
+
+    voice.scrape.loud = 0.95 * voice.rubs * part(fast, 15, 160)
+    voice.scrape.speed = 0.75 + 0.5 * blows
+
+    -- The jacks are full when the hiss ends and the tone stays.
+    voice.fill.loud = if car.charge > 0 and car.charge < 1 { 0.4 } else { 0 }
+    voice.fill.speed = 0.9 + 0.3 * car.charge
+    voice.pump.loud = if car.charge > 0 { 0.28 + 0.3 * car.charge } else { 0 }
+    voice.pump.speed = 0.7 + 1.1 * car.charge
+}
+
+------------------------------------------------------------------------
+-- What happens once
+------------------------------------------------------------------------
+
+pub enum Beat {
+    -- The jet lights, as strongly as its push and its rest since the last time say, or goes out.
+    Light(push: number)
+    Out
+    Leap(charge: number)
+
+    -- Down on the wheels, or on what comes first, so many studs a second fast.
+    Land(fast: number)
+}
+
+-- What a car did when it was last looked at.
+pub struct Before {
+    jet: bool = false
+
+    -- Seconds since it lit or went out.
+    lit: number = 1
+    charge: number = 0
+    away: number = 0
+    sinks: number = 0
+    at: Vector3 = Vector3(0, 0, 0)
+}
+
+-- So long it has to have been in the air for its landing to be heard, in seconds.
+let AWAY = 0.12
+
+-- So long the jet has to have rested before it is heard to light again, in seconds: a computer driver at the edge of
+-- its heat turns it on and off twenty times a second.
+let RESTS = 0.3
+
+-- What it did since. `floor` is the road's own up under it, or `nil` when there is none.
+pub fn beats(before: Before, car: Car, hands: Hands, floor: Vector3?, dt: number) -> [Beat] {
+    let list: [Beat] = []
+
+    if hands.jet and not before.jet {
+        if before.lit > RESTS {
+            list.push(.Light(push: jet_push(car.heat) / JET * math.clamp(before.lit / 0.9, 0.35, 1)))
+        }
+
+        before.lit = 0
+    } else if before.jet and not hands.jet and before.lit > 0.4 {
+        list.push(.Out)
+        before.lit = 0
+    } else if before.jet and not hands.jet {
+        before.lit = 0
+    }
+
+    before.lit += dt
+    before.jet = hands.jet
+
+    if before.charge > 0 and car.charge == 0 and car.free > 0 {
+        list.push(.Leap(charge: before.charge))
+    }
+
+    before.charge = car.charge
+
+    -- One that was put back on the road didn't fall there.
+    let moved = (car.at - before.at).Magnitude
+    before.at = car.at
+
+    if moved > 60 + car.speed.Magnitude * dt * 2 {
+        before.away = 0
+    } else if car.load > 0 or car.scrapes > 0 {
+        if before.away > AWAY {
+            list.push(.Land(fast: before.sinks))
+        }
+
+        before.away = 0
+        before.sinks = 0
+    } else {
+        before.away += dt
+
+        if let floor = floor {
+            before.sinks = math.max(-car.speed.Dot(floor), 0)
+        }
+    }
+
+    list
+}
+
+------------------------------------------------------------------------
+-- Two that touch
+------------------------------------------------------------------------
+
+-- Steps without a push after which two that touch again are heard again.
+let APART = 15
+
+-- A pair that touches: when last, and how hard it was heard.
+struct Pair {
+    last: int
+    heard_at: int
+    heard: number
+}
+
+pub struct Blow {
+    a: int
+    b: int
+
+    -- How fast they closed, in studs a second.
+    fast: number
+}
+
+pub struct Touches {
+    pairs: [int: Pair] = [:]
+
+    -- The blows of a step to be heard, each once however long the two push each other.
+    fn step(self, tick: int, cars: [Car], hits: [(int, int, number)]) -> [Blow] {
+        let blows: [Blow] = []
+
+        for (a, b, hard) in hits {
+            let key = a * 100 + b
+            let off = cars[b].at - cars[a].at
+            let closes = (cars[a].speed - cars[b].speed).Dot(off / math.max(off.Magnitude, 0.1))
+            let fast = math.max(closes, 0) + hard * STEP * 2
+            var sounds = true
+
+            if let pair = self.pairs[key] {
+                sounds = tick - pair.last > APART or (fast > pair.heard * 2 + 8 and tick - pair.heard_at > 6)
+                pair.last = tick
+            }
+
+            if sounds {
+                blows.push(Blow(a: a, b: b, fast: fast))
+                self.pairs[key] = Pair(last: tick, heard_at: tick, heard: fast)
+            }
+        }
+
+        blows
+    }
+
+    -- Whether these two push each other now.
+    fn rubbing(self, tick: int, a: int, b: int) -> bool {
+        let pair = self.pairs[math.min(a, b) * 100 + math.max(a, b)] ?? return false
+        tick - pair.last <= 2 and tick - pair.heard_at > 9
+    }
+}
+
+------------------------------------------------------------------------
+-- Going past
+------------------------------------------------------------------------
+
+-- How fast sound goes, in studs a second.
+let SOUND = 340.3 / 0.28
+
+-- How much higher or lower something is heard than it sounds, by how both move: twice as high at most.
+pub fn shifted(ear: Vector3, ear_goes: Vector3, at: Vector3, goes: Vector3) -> number {
+    let off = ear - at
+    let far = off.Magnitude
+
+    if far < 1 {
+        return 1
+    }
+
+    let way = off / far
+    math.clamp((SOUND - ear_goes.Dot(way)) / math.max(SOUND - goes.Dot(way), 1), 0.4, 2.2)
+}

@@ -16,6 +16,16 @@ let SHARES = [(Place.Ford, 12), (Place.Farm, 16), (Place.Sawmill, 16), (Place.Ha
 -- Metres a second on the march.
 let PACE = 1.35
 
+-- An attack leaves the road so far before a place, and comes from so far left or right of straight on.
+let OFF_ROAD = 170 * METRE
+let ASIDE = 90 * METRE
+
+-- From so far a shot is heard.
+let HEARS = 250 * METRE
+
+-- So many stay in the house when the others go.
+let LAST = 2
+
 -- When the next group comes again, and the next truck of theirs.
 pub struct Plan {
     again: number? = nil
@@ -95,12 +105,13 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
     let squad = band.squad
     let men = evening.of_squad(squad.number)
     let marches = band.want != .Hold and not squad.arrived
-    let places: [Task] = if marches { [] } else { posts(ways, band.at, ahead_of_side(squad.side), band.strength) }
+    let stands = band.before and squad.eased
+    let places: [Task] = if marches or stands { [] } else { posts(ways, band.at, ahead_of_side(squad.side), band.strength) }
 
     for i in 1..math.min(band.count, 6) {
         let n = men.len() + i
 
-        let task = if marches { Task.Rest } else { places[math.min(n, places.len())] }
+        let task = if marches { Task.Rest } else if stands { stands_about(band.at, n) } else { places[math.min(n, places.len())] }
 
         let at = match task {
             Post(at, _, _) => at
@@ -117,6 +128,12 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
     if band.count == 0 {
         band.real = true
     }
+}
+
+-- With the others in a ring in the open, and nobody looks for whoever comes.
+fn stands_about(at: Vector3, n: int) -> Task {
+    let off = CFrame.Angles(0, n * 2.1, 0).LookVector
+    Task.Post(at + off * 1.6 * METRE, -off, false)
 }
 
 fn dissolve(evening: Evening, band: Band) {
@@ -157,10 +174,16 @@ pub fn go(evening: Evening, band: Band, place: Place, back: bool, ways: Ways) {
     band.want = if back { .Back } else { .Attack }
     band.place = place
     let way: [Vector3] = []
+    let ahead = ahead_of_side(band.squad.side)
 
-    -- By the road, and off it for the last hundred metres.
-    for point in along_road(from, place.at() - ahead_of_side(band.squad.side) * if back { 0 } else { 90 * METRE }) {
+    -- By the road, and off it for the last hundred metres: straight on, or from one side or the other, as it comes.
+    for point in along_road(from, place.at() - ahead * if back { 0 } else { OFF_ROAD }) {
         way.push(point)
+    }
+
+    if not back {
+        let aside = ahead.Cross(Vector3.yAxis) * ASIDE * evening.luck.NextInteger(-1, 1)
+        way.push(ways.spots[ways.nearest(place.at() - ahead * 90 * METRE + aside)].at)
     }
 
     way.push(ways.spots[ways.nearest(place.at())].at)
@@ -196,6 +219,16 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     }
 
     band.at = middle / up.len()
+
+    if squad.eased {
+        if not alarmed(evening, band, up) {
+            return
+        }
+
+        squad.eased = false
+        band.since = evening.clock
+    }
+
     let fights = contact(evening, up)
 
     if not fights {
@@ -207,9 +240,22 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     let fought = evening.clock - band.since
     let stuck = band.want == .Attack and fought > 60 * numbers.war.tries_for
     let spent = band.want == .Hold and band.place != .Depot and fought > 60 * numbers.war.holds_for
-    let beaten = band.want != .Back and band.place != .Depot and fights and too_few(evening, up, .North, band.at, band.strength * numbers.war.gives_up)
+    let many = band.strength * numbers.war.gives_up
+    let few = if band.ends != nil { up.len() < LAST } else { fights and too_few(evening, up, .North, band.at, many) }
+    let beaten = band.want != .Back and not band.before and band.place != .Depot and few
 
-    if stuck or spent or beaten {
+    -- The last in the house go when the others are away.
+    let late = evening.clock > (band.ends ?? math.huge)
+
+    if band.before {
+        if fights and (fought > numbers.war.before_for or up.len() < LAST) {
+            to_the_others(evening, band, up, ways)
+        }
+    } else if beaten and band.want == .Hold and band.ends == nil {
+        leave_two(evening, band, up, ways)
+    }
+
+    if stuck or spent or beaten or late {
         go(evening, band, next_east(band.place), true, ways)
 
         for man in up {
@@ -220,7 +266,7 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     match band.want {
         Hold => {
             squad.scheme = .Hold
-            let _ = fight(evening, ways, squad, leader, up, band.at)
+            let _ = fight(evening, ways, squad, leader, up, if band.ends != nil { squad.line } else { band.at })
         }
         Attack | Back => {
             if band.want == .Back {
@@ -242,6 +288,70 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
             }
         }
     }
+}
+
+-- Whether those who reckoned with nobody do now: one of them saw somebody, or there was a shot.
+fn alarmed(evening: Evening, band: Band, up: [Trooper]) -> bool {
+    let clock = evening.clock
+    let shot = evening.men.any(|man| clock - man.fired < 3 and (man.at - band.at).Magnitude < HEARS)
+    shot or up.any(|man| man.foe_seen or man.scared > clock)
+}
+
+-- So many stand about before a place, where they are seen first, and run back to it once somebody has come.
+pub fn post_before(evening: Evening, place: Place, at: Vector3, count: int) {
+    let band = add_band(evening, place, at, count)
+    band.before = true
+    band.squad.eased = true
+}
+
+-- Back over the open to those who hold the place, all of them at a run.
+fn to_the_others(evening: Evening, band: Band, up: [Trooper], ways: Ways) {
+    band.before = false
+    band.want = .Back
+    band.since = evening.clock - numbers.war.backs_for
+    set_out(band.squad, [ways.spots[ways.nearest(band.place.at())].at], band.at, ways, false)
+
+    for man in up {
+        man.task = .Rest
+    }
+}
+
+-- The middle of the house there, at the foot of its stairs.
+fn house_near(ways: Ways, at: Vector3) -> Vector3? {
+    for (foot, _) in ways.field.flights {
+        if (foot - at).Magnitude < 40 * METRE {
+            return foot
+        }
+    }
+
+    nil
+}
+
+-- Two of them stay in the house at the place, where there is one, and fire from its windows until the others are away.
+fn leave_two(evening: Evening, band: Band, up: [Trooper], ways: Ways) {
+    let house = house_near(ways, band.at) ?? return
+    let fit = up.filter(|man| man.fit() and man.role != .Leader)
+
+    if fit.len() < LAST + 1 {
+        return
+    }
+
+    fit.sort(|a, b| (a.at - house).Magnitude < (b.at - house).Magnitude)
+    let rear = add_band(evening, band.place, band.at, 0)
+    rear.real = true
+    rear.strength = LAST
+    rear.ends = evening.clock + numbers.war.last_for
+    rear.squad.line = house
+    rear.squad.round = 8
+    rear.squad.known = band.squad.known.copy()
+
+    for man in fit[1..LAST] {
+        man.squad = rear.squad.number
+        man.task = .Rest
+        up.retain(|other| other != man)
+    }
+
+    band.strength -= LAST
 }
 
 -- Away, the slower ones too, each by himself.

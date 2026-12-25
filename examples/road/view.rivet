@@ -1,7 +1,7 @@
-use aboard.{eye, mine}
+use aboard.{eye, mine, near}
 use arena.{PUTS_BACK, me, screen}
 use crew.{angles, between, muzzle}
-use ground.{my_ground}
+use ground.{ground}
 use keys.{Aid, Keys}
 use lever.{let_go, lever}
 use numbers.{METRE}
@@ -13,6 +13,7 @@ use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of}
+use thumbs.{pushed}
 use umpire.{give_it_up}
 use vehicle.{Turret}
 
@@ -28,13 +29,17 @@ let HIGH = 1.62          -- the eye of a man on foot
 let WIDE = 70            -- degrees from the top of the picture to the bottom
 let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = [8.0, 4.0]  -- and in the commander's glasses, for each step of their zoom
-pub let ROUND = 0.88     -- how much of the picture's height the sight's round one takes
+pub let ROUND = 0.84     -- how much of the picture's height the sight's round one takes
 let HOLDS = 0.3          -- seconds: the sight's button held for longer is let go to lower it
 let FAR = 1000           -- metres: where the gun and the picture from behind meet when there is nothing in the way
 
 -- How far the steering wheel turns in a step, of all the way.
 let INTO = 1 / 0.55 / RATE
 let BACK = 1 / 0.2 / RATE
+
+-- Degrees in a second with the right stick at its end, and up and down.
+let TURNS = 150
+let LIFTS = 80
 
 pub client var behind = false
 client var lost = false
@@ -54,7 +59,7 @@ client var points = (0.0, 0.0)
 pub client var back_at = 0.0
 
 -- Where the mouse has turned him: from north on foot and at a gun, from the front of what he is in elsewhere.
-client let gaze = Gaze(mouse: 0.2, view: WIDE)
+client let gaze = Gaze(mouse: 0.2, stick: 0, view: WIDE)
 client var sat: Seat? = nil
 client var wheel = 0.0
 
@@ -62,13 +67,20 @@ client var wheel = 0.0
 pub client var played: (fn(Hands))? = nil
 
 client fn free_way(from: Vector3, to: Vector3) -> number {
-    let far = meets(my_ground, from / METRE, to / METRE, fine: 1, looks: true) ?? return 1
+    let far = meets(ground, from / METRE, to / METRE, fine: 1, looks: true) ?? return 1
     far * METRE / (to - from).Magnitude
 }
 
 -- A key is all or nothing, but a driver's arms take a moment: a tap is a small correction.
 client fn turn_wheel(hands: Hands) {
     let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
+    let stick = pushed(Keys.stick.GetState())
+    hands.steer = stick.X
+
+    -- A driver's pedals are the triggers alone, and who walks has the stick for both.
+    if not drives or UserInputService.PreferredInput != .Gamepad {
+        hands.gas = math.clamp(hands.gas + stick.Y, -1, 1)
+    }
 
     hands.gear = lever
 
@@ -111,7 +123,7 @@ client fn from_seat(_: number) -> View? {
 }
 
 -- The steps of what he can look through. A cracked sight has only the first, and a broken one none.
-client fn zooms() -> [number]? {
+pub client fn zooms() -> [number]? {
     let (found, place, _) = mine() ?? return nil
 
     match place.job {
@@ -215,9 +227,12 @@ client fn see_loss() {
 
 pub client fn look(dt: number) {
     let my_mover = me() ?? return
-    let man = man_of(screen.near(my_mover)) ?? return
+    let man = man_of(near(my_mover)) ?? return
     settle(man)
     see_loss()
+
+    let turns = pushed(Vector2(gaze.held.X, gaze.held.Y))
+    gaze.turn(turns.X * TURNS * dt, -turns.Y * LIFTS * dt)
     let aims = aimed() != nil
 
     -- From the sight, the gun has to come along before he can look further on.
@@ -231,7 +246,7 @@ pub client fn look(dt: number) {
 
     if aims and behind {
         points_at()
-        wish = hits_at()
+        wish = if lost { nil } else { hits_at() }
     } else if aims {
         points = (gaze.yaw, gaze.pitch)
         wish = wished(between(man.body.yaw, screen.hands.turn), screen.hands.lift - man.body.pitch)
@@ -244,7 +259,7 @@ client fn points_at() {
     let turret = aimed() ?? return
     let from = views.at.Position / METRE
     let way = views.at.LookVector
-    let far = (meets(my_ground, from + way * 12, from + way * FAR, fine: 3, looks: true) ?? FAR) + 12
+    let far = (meets(ground, from + way * 12, from + way * FAR, fine: 3, looks: true) ?? FAR) + 12
     points = angles(from + way * far - (found.gun() * (turret.gun * METRE)) / METRE)
 }
 
@@ -254,7 +269,7 @@ client fn hits_at() -> Vector2? {
     let camera = workspace.CurrentCamera ?? return nil
     let car = found.at.Rotation + found.at.Position / METRE
     let (from, way) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
-    let far = meets(my_ground, from, from + way * FAR, fine: 3, looks: true) ?? FAR
+    let far = meets(ground, from, from + way * FAR, fine: 3, looks: true) ?? FAR
     let (at, seen) = camera.WorldToViewportPoint((from + way * far) * METRE)
     let size = camera.ViewportSize
     if seen { Vector2(at.X / size.X - 0.5, at.Y / size.Y - 0.5) } else { nil }
@@ -288,14 +303,14 @@ client fn step_zoom(by: int, round: bool = false) {
 client fn point() {
     let from = views.at.Position / METRE
     let way = views.at.LookVector
-    var at = from + way * (meets(my_ground, from, from + way * 1500, fine: 3, looks: true) ?? 1500)
+    var at = from + way * (meets(ground, from, from + way * 1500, fine: 3, looks: true) ?? 1500)
     var nearest = NEARLY
 
     for mover in screen.things() {
         let car = car_of(mover.near) ?? continue
         let toward = car.motion.at.Position - from
         let off = math.max(way.Angle(toward) - 2 / toward.Magnitude, 0)
-        let seen = meets(my_ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3, looks: true) == nil
+        let seen = meets(ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3, looks: true) == nil
 
         if toward.Magnitude > 8 and off < nearest and seen {
             nearest = off

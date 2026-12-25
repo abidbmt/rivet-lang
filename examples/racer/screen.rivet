@@ -1,0 +1,235 @@
+-- What stands on the screen: the speed, the jet's heat, the jacks' charge, the lap, and the keys.
+
+pub client var speed = 0
+pub client var heat = 0.0
+
+-- The engine's turns, 1 for the most, and the gear.
+pub client var revs = 0.0
+pub client var gear = "1"
+pub client var charge = 0.0
+
+-- Where the steering wheel and the pedals stand: -1 to 1.
+pub client var turned = 0.0
+pub client var pedal = 0.0
+pub client var lap = ""
+pub client var best = ""
+pub client var rivals = ""
+pub client var network = ""
+pub client var said = ""
+pub client var big = ""
+pub client var place = 1
+pub client var of = 1
+pub client var helps = false
+pub client var by_pad = false
+
+-- Who has finished, once the player has.
+pub struct Row {
+    place: int
+    name: string
+    time: string
+    me: bool
+}
+
+pub client var rows: [Row] = []
+
+let DARK = Color3.fromRGB(14, 18, 28)
+let COOL = Color3.fromRGB(110, 200, 255)
+let HOT = Color3.fromRGB(255, 96, 30)
+
+-- White on a dark edge, so that it can be read before a white wall and before the sky.
+client fn line(text: string, size: int, place: UDim2, from: Vector2, side: Enum.TextXAlignment) -> TextLabel {
+    TextLabel(
+        Text: text,
+        TextSize: size,
+        Position: place,
+        AnchorPoint: from,
+        Size: UDim2(0, 620, 0, size + 6),
+        BackgroundTransparency: 1,
+        TextColor3: Color3(1, 1, 1),
+        TextStrokeColor3: DARK,
+        TextStrokeTransparency: 0.35,
+        TextXAlignment: side,
+        Font: .BuilderSansBold,
+    )
+}
+
+-- A bar with its name before it, inside the speed's plate.
+client fn bar(name: string, share: number, down: int, color: Color3) -> Frame {
+    Frame(Position: UDim2(0, 18, 0, down), Size: UDim2(1, -36, 0, 24), BackgroundTransparency: 1) {
+        line(name, 21, UDim2(0, 0, 0.5, 0), Vector2(0, 0.5), .Left)
+
+        Frame(
+            Position: UDim2(0, 62, 0.5, 0),
+            AnchorPoint: Vector2(0, 0.5),
+            Size: UDim2(1, -62, 0, 12),
+            BackgroundColor3: Color3(1, 1, 1),
+            BackgroundTransparency: 0.82,
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+
+            Frame(Size: UDim2(share, 0, 1, 0), BackgroundColor3: color, BorderSizePixel: 0) {
+                UICorner(CornerRadius: UDim(0, 6))
+            }
+        }
+    }
+}
+
+client fn plate(place: UDim2, from: Vector2, size: UDim2, shown: bool) -> Frame {
+    Frame(Visible: shown, Position: place, AnchorPoint: from, Size: size, BackgroundColor3: DARK, BackgroundTransparency: 0.4, BorderSizePixel: 0) {
+        UICorner(CornerRadius: UDim(0, 10))
+    }
+}
+
+let KEYBOARD = [
+    "W S   drive, brake",
+    "A D   turn the nose in: the car slides round",
+    "Space   with A or D: all the way round, for tight bends",
+    "Shift   jet: pushes where the nose points",
+    "E   hold and let go: jump",
+    "Z X   change gears yourself, G   the car does it",
+    "In the air   W lifts the nose, S drops it",
+    "R   back on the road, or the next race",
+    "C   how many computer drivers",
+    "P   the computer drives your car",
+    "V   from behind, or from the car",
+    "M   how you steer: keys, less far at speed or not, or the mouse",
+    "F   the forces as arrows",
+    "N   the hints on the screen, or none",
+    "H   hide this, or show it again",
+]
+
+let PAD = [
+    "Left stick   turn the nose in: the car slides round",
+    "R2 L2   drive, brake",
+    "R1   with the stick: sharper, the nose goes further",
+    "A   jet: pushes where the nose points",
+    "L1   hold and let go: jump",
+    "X B   change gears yourself, L3   the car does it",
+    "Y   back on the road, or the next race",
+    "R3   from behind, or from the car",
+    "D-pad up   how many computer drivers",
+    "D-pad down   the computer drives your car",
+    "D-pad left   the forces as arrows",
+    "View, or Share   the hints on the screen, or none",
+    "D-pad right   hide this, or show it again",
+]
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Race", ResetOnSpawn: false, Parent: gui) {
+        plate(UDim2(1, -28, 1, -28), Vector2(1, 1), UDim2(0, 310, 0, 184), true) {
+            line("{speed}", 78, UDim2(1, -82, 0, 4), Vector2(1, 0), .Right)
+            line("km/h", 22, UDim2(1, -18, 0, 46), Vector2(1, 0), .Right)
+            line(gear, 50, UDim2(0, 18, 0, 20), Vector2(0, 0), .Left)
+            bar("revs", math.min(revs, 1), 88, if revs > 0.95 { HOT } else { Color3(1, 1, 1) })
+            bar("jet", 1 - heat, 118, COOL.Lerp(HOT, heat))
+            bar("jump", charge, 148, COOL)
+        }
+
+        -- What the driver does: the wheel above, the brake to the left and the gas to the right below.
+        plate(UDim2(0.5, 0, 1, -28), Vector2(0.5, 1), UDim2(0, 300, 0, 44), true) {
+            Frame(Position: UDim2(0.5, -130, 0, 12), Size: UDim2(0, 260, 0, 4), BackgroundColor3: Color3(1, 1, 1), BackgroundTransparency: 0.75, BorderSizePixel: 0)
+
+            Frame(
+                Position: UDim2(0.5 + turned * 130 / 300, 0, 0, 14),
+                AnchorPoint: Vector2(0.5, 0.5),
+                Size: UDim2(0, 8, 0, 16),
+                BackgroundColor3: Color3(1, 1, 1),
+                BorderSizePixel: 0,
+            )
+
+            Frame(
+                Position: UDim2(0.5, 0, 0, 30),
+                AnchorPoint: Vector2(if pedal < 0 { 1 } else { 0 }, 0),
+                Size: UDim2(0, math.abs(pedal) * 130, 0, 6),
+                BackgroundColor3: if pedal < 0 { HOT } else { COOL },
+                BorderSizePixel: 0,
+            )
+        }
+
+        plate(UDim2(0.5, 0, 0, 10), Vector2(0.5, 0), UDim2(0, 260, 0, 42), lap != "") {
+            line(lap, 28, UDim2(0.5, 0, 0.5, 0), Vector2(0.5, 0.5), .Center)
+        }
+
+        line(best, 18, UDim2(0.5, 0, 0, 56), Vector2(0.5, 0), .Center)
+
+        -- What to do now, on its own plate above the road.
+        Frame(
+            Visible: said != "",
+            Position: UDim2(0.5, 0, 0.13, 0),
+            AnchorPoint: Vector2(0.5, 0),
+            Size: UDim2(0, 0, 0, 46),
+            AutomaticSize: .X,
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.3,
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIPadding(PaddingLeft: UDim(0, 20), PaddingRight: UDim(0, 20))
+
+            TextLabel(
+                Text: said,
+                TextSize: 30,
+                AutomaticSize: .X,
+                Size: UDim2(0, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: Color3(1, 1, 1),
+                Font: .BuilderSansBold,
+            )
+        }
+
+        line(big, 150, UDim2(0.5, 0, 0.22, 0), Vector2(0.5, 0), .Center)
+
+        plate(UDim2(0, 28, 0, 28), Vector2(0, 0), UDim2(0, 150, 0, 86), of > 1) {
+            line("{place}", 78, UDim2(0, 18, 0.5, 0), Vector2(0, 0.5), .Left)
+            line("of {of}", 24, UDim2(1, -16, 1, -12), Vector2(1, 1), .Right)
+        }
+
+        -- The order at the finish.
+        Frame(
+            Visible: rows.len() > 0,
+            Position: UDim2(0, 28, 0, 128),
+            Size: UDim2(0, 380, 0, 24 + rows.len() * 32),
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.3,
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIListLayout()
+            UIPadding(PaddingLeft: UDim(0, 16), PaddingTop: UDim(0, 12), PaddingRight: UDim(0, 16))
+
+            for row in rows {
+                Frame(Size: UDim2(1, 0, 0, 32), BackgroundTransparency: 1) {
+                    line("{row.place}   {row.name}", 24, UDim2(0, 0, 0.5, 0), Vector2(0, 0.5), .Left)
+                    line(row.time, 24, UDim2(1, 0, 0.5, 0), Vector2(1, 0.5), .Right)
+                }
+            }
+        }
+
+        line(network, 15, UDim2(0, 20, 1, -20), Vector2(0, 1), .Left)
+        line(rivals, 18, UDim2(0, 20, 1, -42), Vector2(0, 1), .Left)
+
+        line(if helps { "" } else if by_pad { "D-pad right   the buttons" } else { "H   the keys" }, 22, UDim2(0, 20, 0.5, 0), Vector2(0, 0.5), .Left)
+
+        Frame(
+            Visible: helps,
+            Position: UDim2(0, 20, 0.5, 0),
+            AnchorPoint: Vector2(0, 0.5),
+            Size: UDim2(0, 430, 0, 388),
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.4,
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIListLayout(Padding: UDim(0, 2))
+            UIPadding(PaddingLeft: UDim(0, 14), PaddingTop: UDim(0, 10))
+
+            for text in if by_pad { PAD } else { KEYBOARD } {
+                line(text, 17, UDim2(), Vector2(), .Left)
+            }
+        }
+    }
+}

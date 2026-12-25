@@ -127,7 +127,7 @@ def shroud(seed):
     return h.add(P, F, C)
 
 
-def recess(h, l, r, y0, y1, deep, rng, tone=0.62, arched=0, n=10):
+def recess(h, l, r, y0, y1, deep, rng, tone=0.95, arched=0, n=10):
     """The inside of a hole in the wall: back, floor, sides and top."""
     if arched == 0:
         top = [(l, y1), (r, y1)]
@@ -139,8 +139,8 @@ def recess(h, l, r, y0, y1, deep, rng, tone=0.62, arched=0, n=10):
     k = len(loop)
     c = STONE * tone
     P = [(x, y, 0) for x, y in loop] + [(x, y, -deep) for x, y in loop]
-    h.add(P, [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)], [c] * k + [c * 0.45] * k)
-    h.add([(x, y, -deep) for x, y in loop], [tuple(range(k))[::-1]], c * 0.4)
+    h.add(P, [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)], [c] * k + [c * 0.8] * k)
+    h.add([(x, y, -deep) for x, y in loop], [tuple(range(k))[::-1]], c * 0.85)
 
 
 def cut_arch(h, seed, y0, y1, ys, wide, w, l, r, bottom, spring, rise, voussoir=0.3, across=1.0, out=0.02):
@@ -332,7 +332,7 @@ kit['Dead'], kit['DeadBones'] = dead(120)
 def grave(seed):
     h, rng = Heap(), np.random.default_rng(seed)
     cut_arch(h, seed, 0, SPRING, DRESSED, (0.5, 0.85), T, -1.15, 1.15, 0, 1.45, 1.2)
-    recess(h, -1.15, 1.15, 0, 1.45, 1.05, rng, arched=1.2, tone=0.7)
+    recess(h, -1.15, 1.15, 0, 1.45, 1.05, rng, arched=1.2)
     box(h, (-1.12, 0, -1.0), (1.12, 0.16, -0.02), STONE * 0.9, bevel=0.03, rng=rng)
     box(h, (-1.0, 0.16, -0.92), (1.0, 0.72, -0.12), STONE * 1.05, bevel=0.02, rng=rng)
     for i in range(5):  # small arches along its side
@@ -410,6 +410,57 @@ def mouth(seed):
 
 
 kit['Mouth'] = mouth(150)
+
+
+# The same where a vault comes down in the middle of the opening: a flat arch it can stand on, and the wall over it, seen
+# from the room and from the passage. Behind the stones there is dark stone, which throws their shadow.
+LOW = 3.0
+
+
+def flat_mouth(seed):
+    h, rng = Heap(), np.random.default_rng(seed)
+    half, high, thick = 1.5, 3.5, 0.5
+
+    def face(turn, z):
+        f = Heap()
+        n = 7
+        x = np.linspace(-half, half, n + 1)
+        top = x * 1.0
+        for i in range(n):
+            c = pick(rng) * 1.08
+            lean = 0.16 * (x[i : i + 2] / half)  # the joints fan out from below
+            q = np.clip(top[i : i + 2] + lean, -half, half)
+            box8(f, *(np.array(p) for p in ((x[i], LOW), (x[i + 1], LOW), (q[0], high), (q[1], high))), -0.02, 0.045, c, 0.006)
+        ys = [high, 3.98, 4.5, 5.1, 5.7, TOP]
+        for k, (a, b) in enumerate(zip(ys, ys[1:])):
+            g = np.linspace(-half, half, 5 + k % 2)
+            g[1:-1] += rng.uniform(-0.09, 0.09, len(g) - 2)
+            for p, r in zip(g, g[1:]):
+                stone(f, rng, p, r, a, b, flat, pick(rng), out=0.022)
+        h.put(f, turn, (0, 0, z))
+
+    face(0, 0)
+    face(180, -thick)
+    x = np.linspace(-half, half, 5)
+    for a, b in zip(x, x[1:]):
+        box(h, (a + 0.006, LOW, -thick + 0.02), (b - 0.006, LOW + 0.2, -0.02), pick(rng) * 0.8, bevel=0.012, bottom=True, rng=rng)
+    return h.shade(damp)
+
+
+kit['MouthFlat'] = flat_mouth(151)
+kit['Behind'] = Heap()
+box(kit['Behind'], (-1.5, LOW + 0.05, -0.48), (1.5, TOP, -0.02), STONE * 0.3, bottom=True)
+
+
+# What the vault stands on over a flat arch.
+def console():
+    h, rng = Heap(), np.random.default_rng(13)
+    for y0, y1, r in ((LOW, 3.1, 0.2), (3.1, 3.24, 0.29)):
+        box(h, (-r - 0.05, y0, -0.03), (r + 0.05, y1, r), pick(rng) * 1.05, bevel=0.022, bottom=True, rng=rng)
+    return h
+
+
+kit['Console'] = console()
 
 
 # The way in and out: steps that rise in the wall to where the moon comes in, four and a half metres deep.

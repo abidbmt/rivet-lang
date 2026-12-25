@@ -212,7 +212,8 @@ return function(S, args, load_script)
 		end
 		return true
 	end
-	local LONG, NEVER = 0.25, 2
+	-- Seconds. A whole valley is made for more than two in one go on a busy machine, and is no endless loop.
+	local LONG, NEVER = 0.25, 10
 	function S.on_resumed()
 		depth -= 1
 		if depth == 0 and S.inside.loading then

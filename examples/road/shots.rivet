@@ -2,7 +2,7 @@ use rivet.sound.{play}
 use aboard.{aboard, mine}
 use arena.{screen}
 use dents.{out_of}
-use ground.{my_ground}
+use ground.{ground}
 use hear.{hear_shot, hear_strike, hear_struck}
 use hit.{hit, new_machine}
 use numbers.{METRE}
@@ -11,6 +11,7 @@ use rivet.effect.{Burst, Effect, Flare, fire, show, smoke, sparks}
 use shells.{Shell, fly}
 use sounds.{BURSTS, COMES_IN, EARTH_HIT, GLANCES, STICKS}
 use things.{Mark, Sight, car_of}
+use view.{zoom, zooms}
 
 -- What is seen and heard of a shot: the flash, the shell on its way, and where it meets something. It flies here by the
 -- same rule as on the server, and stops at the ground or at a vehicle that is drawn there. What it did, the server says.
@@ -23,9 +24,22 @@ client entity struct Tracer {
     shell: Shell
     at: Vector3
     velocity: Vector3
-    part: Part
+    from: Vector3
+    glow: Glow
     since: number = 0
 }
+
+-- What burns in the shell's tail, and the streak behind it.
+struct Glow {
+    ball: Part
+    head: Attachment
+    tail: Attachment
+    streak: Beam
+}
+
+let CALIBRE = 0.04       -- metres: as large as the shell itself, close by,
+let SPOT = 5             -- and never less in the picture than so many pixels, or nobody sees it half a kilometre off
+let STREAK = 7           -- metres
 
 client let STRUCK_EARTH = Effect(
     bursts: [smoke(1.8 * METRE, 1.6, Color3.fromRGB(94, 77, 55))],
@@ -91,9 +105,41 @@ client let FIRED = Effect(
     shake: 0.8,
 )
 
--- The crew's own smoke is small and ahead, or they would see nothing else.
 client let GUN_SMOKE = Effect(bursts: [smoke(1.8 * METRE, 0.9)])
+
+-- The crew's own smoke is small and ahead, or they would see nothing else.
 client let OWN_SMOKE = Effect(bursts: [smoke(0.7 * METRE, 0.35, count: 4)])
+
+client fn short_flash(wide: number) -> Burst {
+    let burst = fire(wide, count: 2)
+    burst.lasts = (0.04, 0.07)
+    burst
+}
+
+-- It drifts off the way it is shown.
+client fn thin_smoke(wide: number) -> Burst {
+    let burst = off_it(smoke(wide, 1.4, Color3.fromRGB(176, 172, 164), count: 5), 25)
+    burst.speed = (0.2 * METRE, 0.6 * METRE)
+    burst.slows = 0.5
+    burst.clear = 0.7
+    burst
+}
+
+-- Through the sight the muzzle is as near as a hand before the eye. A flash there would hide all of the shell's way, and
+-- that is what the gunner learns from.
+client let SIGHT_FLASH = Effect(matters: .Much, bursts: [short_flash(0.25 * METRE)], shake: 0.8)
+client let SIGHT_SMOKE = Effect(matters: .Much, bursts: [thin_smoke(0.45 * METRE)])
+
+-- Metres before the muzzle where its side of the barrel is just inside a picture one degree wide.
+let INSIDE = 50
+
+-- The shot of the gun whose sight one looks through, `wide` degrees of it: it flashes at the picture's edge, and the smoke
+-- drifts out of it.
+client fn seen_in_sight(at: Vector3, way: Vector3, wide: number) {
+    let there = (at + way * INSIDE / wide) * METRE
+    show(SIGHT_FLASH, there, way)
+    show(SIGHT_SMOKE, there, way.Cross(Vector3.yAxis))
+}
 
 client fn mine_in(number: int) -> bool {
     let (found, _, _) = mine() ?? return false
@@ -115,30 +161,70 @@ client fn plate_out(at: Vector3) -> Vector3? {
     nil
 }
 
+client fn glow() -> Glow {
+    let ball = Part(
+        Shape: .Ball,
+        Color: Color3.fromRGB(255, 96, 34),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+    )
+
+    let head = Attachment(Parent: ball)
+    let tail = Attachment(Parent: ball)
+
+    let streak = Beam(
+        Attachment0: head,
+        Attachment1: tail,
+        FaceCamera: true,
+        Color: ColorSequence(Color3.fromRGB(255, 150, 70), Color3.fromRGB(255, 70, 20)),
+        Transparency: NumberSequence(0.1, 1),
+        LightEmission: 0.8,
+        LightInfluence: 0,
+        Segments: 1,
+        Parent: ball,
+    )
+
+    Glow(ball: ball, head: head, tail: tail, streak: streak)
+}
+
+-- `at` in metres, `flown` so far.
+client fn put(glow: Glow, at: Vector3, way: Vector3, flown: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let off = (camera.CFrame.Position / METRE - at).Magnitude
+    let pixel = 2 * math.tan(math.rad(camera.FieldOfView / 2)) / camera.ViewportSize.Y
+    let wide = math.max(CALIBRE, SPOT * pixel * off) * METRE
+    glow.ball.Size = Vector3.one * wide
+    glow.ball.CFrame = CFrame.lookAlong(at * METRE, way)
+    glow.tail.Position = Vector3(0, 0, math.min(STREAK, flown) * METRE)
+    glow.streak.Width0 = wide * 0.7
+    glow.streak.Width1 = wide * 0.2
+    glow.ball.Parent = workspace
+}
+
 pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
-            show(FIRED, at * METRE, way)
             hear_shot(number, at * METRE, way)
+
             let ours = mine_in(number)
-            show(if ours { OWN_SMOKE } else { GUN_SMOKE }, (at + way * if ours { 4 } else { 1 }) * METRE, way)
+            let steps = zooms() ?? []
+
+            if ours and zoom > 0 and zoom <= steps.len() {
+                seen_in_sight(at, way, steps[zoom])
+            } else {
+                show(FIRED, at * METRE, way)
+                show(if ours { OWN_SMOKE } else { GUN_SMOKE }, (at + way * if ours { 4 } else { 1 }) * METRE, way)
+            }
 
             -- A car behind a hill isn't known here, and neither is its shell. It is only heard.
             let mover = screen.at.thing(number) ?? return
             let kind = car_of(mover.near)?.model.table().turret?.shells[shell] ?? return
 
-            let part = Part(
-                Size: Vector3(0.09, 0.09, 5) * METRE,
-                Color: Color3.fromRGB(255, 220, 140),
-                Material: .Neon,
-                Anchored: true,
-                CanCollide: false,
-                CanTouch: false,
-                CanQuery: false,
-                CastShadow: false,
-            )
-
-            Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
+            Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, from: at, glow: glow())
         }
         Struck(at, how) => {
             let effect = match how {
@@ -197,7 +283,7 @@ client fn stopped(tracer: Tracer, to: Vector3) -> bool {
 client fn flies_on(tracer: Tracer) -> bool {
     let (to, velocity) = fly(tracer.shell, tracer.at, tracer.velocity)
 
-    if let far = meets(my_ground, tracer.at, to) {
+    if let far = meets(ground, tracer.at, to) {
         show(if tracer.shell.bursts > 0 { BURST_OPEN } else { STRUCK_EARTH }, (tracer.at + (to - tracer.at).Unit * far) * METRE)
         return false
     } else if stopped(tracer, to) {
@@ -225,14 +311,13 @@ pub client fn draw_shots(dt: number) {
                 ended_at = os.clock()
             }
 
-            tracer.part.Destroy()
+            tracer.glow.ball.Destroy()
             Tracer.remove(tracer)
 
             continue
         }
 
         let at = tracer.at + tracer.velocity * tracer.since
-        tracer.part.CFrame = CFrame.lookAt(at * METRE, (at + tracer.velocity) * METRE)
-        tracer.part.Parent = workspace
+        put(tracer.glow, at, tracer.velocity, (at - tracer.from).Magnitude)
     }
 }

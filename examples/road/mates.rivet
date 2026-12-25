@@ -2,6 +2,7 @@ use rivet.act.{RATE}
 use aid.{at_home, deeds, work}
 use arena.{arena}
 use battle.{with_crew}
+use beside.{place_by, way_round, worked}
 use deeds.{Deed}
 use seats.{crew_of, free, get_out, numbered, sit, sits_in}
 use things.{Car, Man, Mover, man_of}
@@ -15,6 +16,8 @@ let HANDS = 12           -- steps from one move of a program's hands to the next
 let CLOSE = 14           -- metres from a burning car that are too near
 let STILL = 0.4          -- metres a second
 let RESTS = 8            -- seconds at home until others have taken the places of the dead
+let NEAR = 0.25          -- metres from where he wants to stand that are near enough
+let GIVES_UP = 40        -- moves of his hands on his way to a part, until he works from where he has got to
 
 pub struct Crew {
     -- Since when it stands at home, 0 while it doesn't.
@@ -53,7 +56,7 @@ pub fn mind_crew(number: int, tick: int, calm: bool) {
         return
     }
 
-    take_seats(mover, car)
+    take_seats(mover, car, calm)
     share_out(mover, car, calm)
     renew(number, car, tick)
 }
@@ -66,12 +69,13 @@ fn jump_out(number: int) {
     }
 }
 
--- Somebody at the wheel comes first, then at the gun.
-fn take_seats(mover: Mover, car: Car) {
+-- Somebody at the wheel comes first, then at the gun. From a truck's bed one has to walk round to the cab, and nobody does that
+-- under fire: it stands meanwhile.
+fn take_seats(mover: Mover, car: Car, calm: bool) {
     let vehicle = car.model.table()
     let driver = vehicle.place_for(.Driver) ?? return
     let gunner = vehicle.place_for(.Gunner)
-    let spare = program(mover, vehicle.place_for(.Commander)) ?? rider(mover, car)
+    let spare = program(mover, vehicle.place_for(.Commander)) ?? if calm { rider(mover, car) } else { nil }
 
     -- He is out there, and comes back.
     if sits_in(mover, driver) == nil and outside(car.number) > 0 {
@@ -165,7 +169,7 @@ fn hands_needed(car: Car) -> int {
             continue
         }
 
-        if home or part.job == .Wheel or part.job.holds() and machine_leaks(car, i) {
+        if home or part.job == .Wheel or (part.job.holds() and machine_leaks(car, i)) {
             count += 1
         }
     }
@@ -245,6 +249,8 @@ fn mind_outside(who: Mover, man: Man, calm: bool, looks: bool) {
         if wants == nil or not can.contains(wants) {
             let others = done_by_others(car.number, who)
             who.kept().wants = can.find(|deed| deed.task.outside() and not others.contains(deed))
+            who.kept().there = false
+            who.kept().walks = 0
         }
     } else if who.kept().wants == nil {
         return
@@ -256,18 +262,24 @@ fn mind_outside(who: Mover, man: Man, calm: bool, looks: bool) {
         return
     }
 
-    -- To the part he works on.
-    let deed = who.kept().wants ?? return
+    go_to_it(who, man, car)
+}
 
-    if deed.task == .Care or deed.task == .Fill {
-        return
-    }
-
-    let part = car.model.table().parts[deed.of]
-    let there = car.motion.at * (part.at - car.model.table().chassis.middle)
-    let way = there - man.body.at
-    hands.turn = math.atan2(-way.X, -way.Z)
-    hands.gas = if Vector3(way.X, 0, way.Z).Magnitude > 1.1 { 1 } else { 0 }
+-- Round the car to the part he works on, and then he looks at it.
+fn go_to_it(who: Mover, man: Man, car: Car) {
+    let kept = who.kept()
+    let vehicle = car.model.table()
+    let part = worked(vehicle, kept.wants ?? return) ?? return
+    let middle = vehicle.chassis.middle
+    let from = car.motion.at.PointToObjectSpace(man.body.at) + middle
+    let to = place_by(vehicle, part, from)
+    let left = Vector3(to.X - from.X, 0, to.Z - from.Z).Magnitude
+    kept.walks += 1
+    kept.there = kept.there or left < NEAR or kept.walks > GIVES_UP
+    let next = if kept.there { part.at } else { way_round(vehicle, from, to) }
+    let way: Vector3 = car.motion.at * (next - middle) - man.body.at
+    who.hands.turn = math.atan2(-way.X, -way.Z)
+    who.hands.gas = if kept.there { 0 } else { math.clamp(left, 0.35, 1) }
 }
 
 fn done_by_others(number: int, who: Mover) -> [Deed] {
@@ -304,7 +316,10 @@ pub fn lend_hands(tick: int, calm: fn(int) -> bool) {
             mind_outside(who, man, calm(who.kept().got_out_of), looks: (tick + who.id) % (HANDS * 2) == 0)
         }
 
-        work(who, who.kept().wants, HANDS / RATE)
+        -- Nobody works on a part before he stands at it.
+        let kept = who.kept()
+        let walks = man.seat == nil and kept.walks > 0 and not kept.there
+        work(who, if walks { nil } else { kept.wants }, HANDS / RATE)
     }
 }
 

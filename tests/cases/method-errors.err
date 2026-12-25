@@ -10,6 +10,7 @@ method-errors.rivet:20:21: error[no-member]: `self` is a method's first value
 method-errors.rivet:33:7: error[no-member]: `self` is the struct a method is called on, so it is only inside a method
   33 | print(self.value)
      |       ^^^^
+    help: a function outside a struct names what it takes: `fn bark(dog: Dog)`
 method-errors.rivet:35:9: error[no-member]: `Coin` has no method `wroth`
   35 | print(c.wroth())
      |         ^^^^^

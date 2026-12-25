@@ -45,8 +45,8 @@ pub enum Land {
             Verge => Color3.fromRGB(255, 255, 255)
             Meadow => Color3.fromRGB(238, 255, 226)
             Pasture => Color3.fromRGB(255, 240, 190)
-            Stubble => Color3.fromRGB(255, 240, 206)
-            Plough => Color3.fromRGB(236, 208, 176)
+            Stubble => Color3.fromRGB(255, 233, 181)
+            Plough => Color3.fromRGB(242, 199, 176)
             Orchard => Color3.fromRGB(226, 246, 214)
             Wood => Color3.fromRGB(200, 196, 184)
             Yard => Color3.fromRGB(255, 240, 216)
@@ -151,7 +151,7 @@ pub fn land_at(valley: Valley, x: number, z: number) -> Land {
     let field = field_at(valley, x, z) ?? return .Meadow
     let off = math.abs(valley.off(x, z))
 
-    if off < VERGE and field.land != .Yard or math.abs(x - valley.country.ford) < 26 {
+    if (off < VERGE and field.land != .Yard) or math.abs(x - valley.country.ford) < 26 {
         .Verge
     } else {
         field.land

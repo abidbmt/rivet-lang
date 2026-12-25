@@ -7,8 +7,8 @@ use numbers.{METRE, numbers}
 use others.{stance_of}
 use rivet.act.{RATE}
 use rivet.rifle.{barrel}
+use rivet.shapes.{shapes}
 use rivet.spring.{Spring, settled}
-use shapes.{shapes}
 use soldier.{Side, Soldier, fallen, start}
 use view.{gun, played}
 
@@ -68,7 +68,7 @@ client fn play(who: Who, id: int) {
         hands.legs.there = true
         hands.legs.aim = true
         steps += 1
-        let body = shapes(stance_of(target))
+        let body = shapes(stance_of(target), field)
 
         if steps == 1 {
             look.at = Vector3(me.near.body.yaw, me.near.body.pitch, 0)
@@ -195,7 +195,8 @@ fn duels(player: Player, who: Who, fights: int) -> Score {
         let first = hits.len()
         let shots = me.own().rifle.shots
 
-        while not fallen(me.near) and not fallen(bot.man.near) and arena.at.tick < from + 12 * RATE {
+        -- Whoever is shot at gets behind a wall and fires back from there: that can go on.
+        while not fallen(me.near) and not fallen(bot.man.near) and arena.at.tick < from + 8 * RATE {
             await task.wait(1 / RATE)
         }
 
@@ -220,14 +221,17 @@ fn duels(player: Player, who: Who, fights: int) -> Score {
 
 fn ready(player: Player) {
     numbers.fighting.a_side = 1
+
+    -- She fights where she comes up, so the bot waits for nobody there.
+    numbers.fighting.waits_for_player = 0
     await task.wait(2.5)
 }
 
-test("aim: a hundred fights against one bot") {
+test("aim: twenty fights against one bot") {
     let ana = await join("Ana")
     await ready(ana)
 
-    let fights = 25
+    let fights = 20
 
     for who in [Who.Person, .Machine] {
         let score = await duels(ana, who, fights)

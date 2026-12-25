@@ -45,7 +45,8 @@ struct Dials {
 
 client let dials = Dials()
 
-client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int) -> TextLabel {
+-- What is a sentence stands on a dark strip; numbers are light on the world, with a dark rim.
+client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int, strip: bool = false) -> TextLabel {
     let label = TextLabel(
         Name: name,
         AnchorPoint: Vector2(if side == .Right { 1 } else if side == .Center { 0.5 } else { 0 }, 0.5),
@@ -53,10 +54,10 @@ client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int) -
         Size: UDim2(0, 0, 0, size + 8),
         AutomaticSize: .X,
         BackgroundColor3: Color3.new(0, 0, 0),
-        BackgroundTransparency: 0.5,
+        BackgroundTransparency: if strip { 0.6 } else { 1 },
         BorderSizePixel: 0,
         TextColor3: GREEN,
-        TextStrokeTransparency: 0.2,
+        TextStrokeTransparency: if strip { 0.6 } else { 0.5 },
         TextSize: size,
         TextXAlignment: side,
         Font: .Code,
@@ -138,7 +139,7 @@ pub client fn build_dials() {
     words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
     words("ahead", UDim2(), .Center, 20).Parent = screen
     words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
-    let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26)
+    let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26, true)
     help.TextColor3 = Color3.fromRGB(240, 240, 240)
     dials.screen = screen
     build_dark(gui)
@@ -146,10 +147,38 @@ pub client fn build_dials() {
     -- What one has to read stays readable, however dark it gets.
     let over = ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 6, Parent: gui)
     help.Parent = over
-    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34).Parent = over
-    let warning = words("warning", UDim2(0.5, 0, 0.3, 0), .Center, 40)
+    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34, true).Parent = over
+    let warning = words("warning", UDim2(0.5, 0, 0.3, 0), .Center, 40, true)
     warning.TextColor3 = RED
     warning.Parent = over
+}
+
+-- Dark until the world and the cockpit have their pictures, six seconds at most: Roblox shows them white before. It says
+-- they are there two seconds before one sees them.
+pub client fn cover_until_loaded(things: [Instance]) {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    let cover = ScreenGui(Name: "Cover", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 7, Parent: gui)
+    let dark = Frame(Size: UDim2(1, 0, 1, 0), BackgroundColor3: Color3.fromRGB(8, 14, 22), BorderSizePixel: 0, Parent: cover)
+    let says = TextLabel(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2(0.5, 0, 0.5, 0), BackgroundTransparency: 1, TextColor3: GREEN, TextSize: 28, Font: .Code, Text: "The islands are being painted", Parent: dark)
+    var loaded = false
+
+    spawn {
+        await ContentProvider.PreloadAsync(things)
+        loaded = true
+    }
+
+    let since = os.clock()
+
+    while not loaded and os.clock() - since < 6 {
+        await task.wait(0.1)
+    }
+
+    await task.wait(math.clamp(4.5 - (os.clock() - since), 0, 3))
+
+    print("flight: loaded after {string.format("%.1f", os.clock() - since)} s")
+    says.Visible = false
+    TweenService.Create(dark, TweenInfo(0.6), ["BackgroundTransparency": 1])?.Play()
+    Debris.AddItem(cover, 1)
 }
 
 -- The sight that goes: black from each side to the middle, over all else.
@@ -412,7 +441,7 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
 
     for name in ["speed", "left", "height", "right", "power"] {
         if let label = dials.words[name] {
-            label.Visible = outside or on_what == .Helmet and name != "right" and name != "power"
+            label.Visible = outside or (on_what == .Helmet and name != "right" and name != "power")
         }
     }
 }
@@ -442,12 +471,15 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
         }
     }
 
-    -- On the glass the rounds stand beside the other numbers.
+    -- On the glass they all stand beside the other numbers.
     let parts: [string] = []
 
-    if on_what != .Glass or gun.left == 0 {
-        parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
+    if on_what == .Glass {
+        say("gun", "")
+        return
     }
+
+    parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
 
     if gun.downs > 0 {
         parts.push("DOWN {gun.downs}")
@@ -460,6 +492,11 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
     say("gun", parts.join("   "))
 
     if let label = dials.words["gun"] {
-        label.Visible = parts.len() > 0
+        label.Visible = true
+
+        -- In the seat the panel is at the bottom: there it stands under the numbers of the helmet.
+        let outside = on_what == .Outside
+        label.AnchorPoint = Vector2(if outside { 0.5 } else { 1 }, 0.5)
+        label.Position = if outside { UDim2(0.5, 0, 1, -84) } else { UDim2(0.5, -300, 0.5, 72) }
     }
 }

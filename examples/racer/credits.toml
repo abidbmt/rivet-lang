@@ -1,0 +1,31 @@
+[[credit]]
+files = ["art/car2.glb"]
+name = "The Stag, our own racer"
+maker = "Claude, for this game, by art/car2.py"
+source = "https://github.com/abidbmt/rivet-lang"
+license = "the game's own"
+taken = "2026-12-25"
+
+[[credit]]
+files = ["art/spot.png"]
+name = "The dark under a car"
+maker = "Claude, for this game"
+source = "https://github.com/abidbmt/rivet-lang"
+license = "the game's own"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/dusk/front.png", "art/dusk/back.png", "art/dusk/left.png", "art/dusk/right.png", "art/dusk/top.png", "art/dusk/bottom.png"]
+name = "An evening sky over a bay"
+maker = "Claude, for this game, by art/dusk.py"
+source = "https://github.com/abidbmt/rivet-lang"
+license = "the game's own"
+taken = "2026-12-25"
+
+[[credit]]
+files = ["sounds.rivet"]
+name = "The race's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024"
+maker = "Airborne Sound, Bluezone Corporation, Coll Anderson, Digital Rain Lab, Justsoundeffects, Pole Position, Pole Position Production, SoundBits"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"

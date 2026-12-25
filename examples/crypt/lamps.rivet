@@ -24,6 +24,9 @@ let MOON = Color3.fromRGB(150, 186, 255)
 -- From the foot of a torch's wall to its flame.
 pub let FLAME = Vector3(0, 2.62, 0.26) * METRE
 
+-- Its light stands further from the wall than its flame does, or the wall beside it would stay dark.
+pub let LIGHT = Vector3(0, 2.7, 0.6) * METRE
+
 -- From the floor to the candles of a ring.
 pub let RING = Vector3(0, 3.6, 0) * METRE
 
@@ -56,8 +59,8 @@ client var eyes: PointLight? = nil
 
 client fn burn(at: CFrame, parent: Instance, number: int) {
     let place = spot(at * CFrame(FLAME), parent)
-    let light = PointLight(Range: 14 * METRE, Brightness: 1.4, Color: FIRE, Shadows: true, Parent: place)
-    fires.push(Fire(light: light, bright: 1.4, beat: number * 7.3))
+    let light = PointLight(Range: 12 * METRE, Brightness: 1.5, Color: FIRE, Shadows: true, Parent: spot(at * CFrame(LIGHT), parent))
+    fires.push(Fire(light: light, bright: 1.5, beat: number * 7.3))
 
     ParticleEmitter(
         Texture: Motes.flame,
@@ -138,7 +141,7 @@ client fn let_moon_in(steps: CFrame, parent: Instance) {
     sky.Name = "Night"
     sky.Transparency = 0
     sky.Material = .Neon
-    sky.Color = Color3.fromRGB(34, 48, 88)
+    sky.Color = Color3.fromRGB(26, 34, 54)
 
     for aside in [-0.7, 0, 0.7] {
         shaft(steps * (Vector3(aside, 5.2, -3.6) * METRE), steps * (Vector3(aside * 1.8, 0.2, 3.4) * METRE), 1.5 * METRE, MOON, parent)
@@ -151,6 +154,10 @@ client fn gild(shrine: CFrame, parent: Instance) {
     PointLight(Range: 9 * METRE, Brightness: 1.8, Color: GOLD, Shadows: true, Parent: spot(shrine * CFrame(Vector3(0, 1.9, 0.12) * METRE), parent))
 
     for chest in marked("c") {
+        -- From the front, so that it is no black box to whoever comes in.
+        let before = chest + shrine.ZVector * 1.5 * METRE + Vector3(0, 1.5, 0) * METRE
+        PointLight(Range: 6 * METRE, Brightness: 1.6, Color: GOLD, Parent: spot(CFrame(before), parent))
+
         let over = chest + Vector3(0, 5.6, 0) * METRE
         SpotLight(Range: 9 * METRE, Brightness: 3.5, Angle: 46, Color: GOLD, Face: .Bottom, Shadows: true, Parent: spot(CFrame(over), parent))
         shaft(over, chest, 1.9 * METRE, GOLD, parent)
@@ -159,8 +166,8 @@ client fn gild(shrine: CFrame, parent: Instance) {
 }
 
 client fn light_ring(at: CFrame, parent: Instance, number: int) {
-    let light = PointLight(Range: 13 * METRE, Brightness: 0.75, Color: CANDLE, Shadows: true, Parent: spot(at * CFrame(RING), parent))
-    fires.push(Fire(light: light, bright: 0.75, beat: number * 3.1 + 100))
+    let light = PointLight(Range: 11 * METRE, Brightness: 0.5, Color: CANDLE, Shadows: true, Parent: spot(at * CFrame(RING), parent))
+    fires.push(Fire(light: light, bright: 0.5, beat: number * 3.1 + 100))
 
     ParticleEmitter(
         Texture: Motes.flame,
@@ -197,8 +204,8 @@ pub client fn light_up(plan: Plan, parent: Instance) {
     }
 
     eyes = PointLight(Range: 12 * METRE, Brightness: 0.4, Color: Color3.fromRGB(214, 224, 255), Parent: spot(CFrame(), parent))
-    Lighting.Ambient = Color3.fromRGB(74, 74, 86)
-    Lighting.OutdoorAmbient = Color3.fromRGB(74, 74, 86)
+    Lighting.Ambient = Color3.fromRGB(58, 62, 80)
+    Lighting.OutdoorAmbient = Color3.fromRGB(58, 62, 80)
     Lighting.Brightness = 0
     Lighting.ClockTime = 0
     Lighting.EnvironmentDiffuseScale = 0

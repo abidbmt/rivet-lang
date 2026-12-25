@@ -13,6 +13,9 @@ pub struct Need {
     -- On his way somewhere: how much nearer it has to bring him, in metres.
     goal: Vector3? = nil
     gains: number = 0
+
+    -- And how far it has to be from where he is.
+    away: number = 0
 }
 
 pub struct Choice {
@@ -45,6 +48,11 @@ pub fn toward(from: Vector3, to: Vector3) -> Vector3 {
 -- Before the look: how far it is, whether it brings him on, and against how many it covers him. `nil` where it won't do.
 fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
     let walk = (spot.at - man.at).Magnitude / METRE
+
+    if walk < need.away {
+        return nil
+    }
+
     var worth = -0.5 * walk - 0.2 * (spot.at - need.about).Magnitude / METRE
 
     if let goal = need.goal {
@@ -127,7 +135,12 @@ pub fn reason(man: Trooper, need: Need, foes: [Known], clock: number) -> Why? {
         return .Order
     }
 
-    let been = clock - man.placed
+    let been = clock - math.max(man.placed, man.sought)
+
+    -- Nobody stays in the open for longer than it takes to look about.
+    if not behind and been > 2 and not man.moves() {
+        return .Open
+    }
 
     if been < 5 or man.moves() {
         return nil
@@ -137,10 +150,6 @@ pub fn reason(man: Trooper, need: Need, foes: [Known], clock: number) -> Why? {
 
     if behind and foes.any(from_side) {
         return .Flanked
-    }
-
-    if not behind and been > 8 {
-        return .Open
     }
 
     if foes.len() > 0 and clock - foes[1].seen < numbers.fighting.waits and clock - math.max(man.saw, man.placed) > numbers.fighting.blind {
@@ -162,7 +171,7 @@ pub fn settle(evening: Evening, ways: Ways, man: Trooper, need: Need, foes: [Kno
     let best = place_for(evening, ways, man, need, foes)
 
     -- He is asked again after a while, whatever comes of it.
-    man.placed = evening.clock
+    man.sought = evening.clock
 
     if best != nil and (why != .Blind or best.hits > 0) {
         go_to_place(evening, man, best.spot, why)

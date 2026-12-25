@@ -1,15 +1,20 @@
 use rivet.car.{stand_on}
-use aboard.{Aboard, aboard, mine}
+use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
+use aboard.{Aboard, aboard, mine, near}
+use beside.{worked}
 use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
-use ground.{my_ground}
+use ground.{ground}
+use harm.{Harm}
 use dents.{Scratch, scratch}
 use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
 use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
-use skin.{Skin, burn, dress}
+use skin.{Skin, char, dress, hides, still}
 use things.{Man, Mover, Side, car_of, man_of}
+use vehicle.{Vehicle, wheel_of}
+use wreck.{thrown}
 use view.{behind, zoom}
 
 -- The vehicles and the men. The hull is where the library has it in this frame; the wheels stand on the
@@ -19,11 +24,33 @@ struct Shown {
     folder: Folder
     skin: Skin
     scratches: [Scratch] = []
-    lost: bool = false
+    paint: Color3
+
+    -- How much of it is burnt, and when its shells blew up: long ago, for one that was a wreck when it came into sight.
+    burnt: number = 0
+    blown_at: number? = nil
+    drawn: bool = false
+
+    -- The black hole where the turret sat.
+    hole: Part? = nil
 }
 
 let WEST = Color3.fromRGB(78, 82, 56)
 let EAST = Color3.fromRGB(150, 128, 92)
+
+let FLAT = 0.075         -- metres that a wheel without air stands lower
+let BESIDE = 5           -- metres from a vehicle's middle, for who works on it
+let CHEST = 1.15         -- metres over the ground, where somebody's hands are who binds a wound
+let LOWEST = 0.45        -- and between these for a part of a vehicle
+let HIGHEST = 1.35
+
+client let BLEW = Effect(
+    matters: .Much,
+    bursts: [fire(5 * METRE, count: 10), sparks(60, 90), smoke(8 * METRE, 5, Color3.fromRGB(48, 44, 40), count: 20)],
+    flare: Flare(bright: 10, reach: 30 * METRE, lasts: 0.4),
+    shake: 2.5,
+    felt: 80 * METRE,
+)
 
 client let cars: [int: Shown] = [:]
 pub client let men: [int: Figure] = [:]
@@ -31,7 +58,7 @@ pub client let men: [int: Figure] = [:]
 client fn made(found: Aboard) -> Shown {
     let folder = Folder(Name: found.vehicle.name, Parent: workspace)
     let paint = if found.car.side == .East { EAST } else { WEST }
-    let shown = Shown(folder: folder, skin: dress(found.car.model, found.vehicle, paint, folder))
+    let shown = Shown(folder: folder, skin: dress(found.car.model, found.vehicle, paint, folder), paint: paint)
     shown
 }
 
@@ -44,9 +71,27 @@ client fn put(shown: Shown, found: Aboard) {
     let vehicle = found.vehicle
     let chassis = vehicle.chassis
     let hull = found.world(CFrame(-chassis.middle))
-    let turret = found.world(turret_at(vehicle, found.turn))
-    let gun = found.gun()
+    var turret = found.world(turret_at(vehicle, found.turn))
+    var gun = found.gun()
     let drives = drives_it(found)
+    let harm = found.car.harm
+    let burnt = if found.car.lost { 1 } else { 0.8 * harm.fire }
+
+    if math.abs(burnt - shown.burnt) > 0.02 {
+        shown.burnt = burnt
+        char(shown.skin, shown.paint, burnt)
+    }
+
+    if let off = thrown_off(shown, found) {
+        turret = hull * off * hull.Inverse() * turret
+        gun = hull * off * hull.Inverse() * gun
+        let hole = shown.hole ?? opened(shown.folder)
+        shown.hole = hole
+        hole.CFrame = hull * CFrame((vehicle.pivot + Vector3(0, 0.004, 0)) * METRE) * CFrame.Angles(0, 0, math.rad(90))
+    } else {
+        shown.hole?.Destroy()
+        shown.hole = nil
+    }
 
     for worn in shown.skin.worn {
         let on_it = match worn.moves {
@@ -57,8 +102,7 @@ client fn put(shown: Shown, found: Aboard) {
 
         worn.part.CFrame = on_it * worn.off
 
-        -- The barrel would swing through the driver's view.
-        worn.part.LocalTransparencyModifier = if drives and (worn.flap or worn.moves == .Gun) { 1 } else { 0 }
+        worn.part.LocalTransparencyModifier = if drives and hides(worn) { 1 } else { 0 }
     }
 
     if let wheel = shown.skin.steer {
@@ -84,18 +128,10 @@ client fn put(shown: Shown, found: Aboard) {
         mark.part.CFrame = (if mark.moves == .Turret { turret } else { hull }) * mark.off
     }
 
-    if car.lost != shown.lost {
-        shown.lost = car.lost
-
-        if car.lost {
-            burn(shown.skin)
-        }
-    }
-
     car.motion.at = found.at.Rotation + found.at.Position / METRE
 
     let motion = car.motion
-    stand_on(motion, chassis, my_ground)
+    stand_on(motion, chassis, ground)
 
     for round in shown.skin.rounds {
         let wheel = motion.wheel(chassis, round.wheel)
@@ -103,7 +139,61 @@ client fn put(shown: Shown, found: Aboard) {
         -- `nil` for a wheel that has come off.
         round.part.Transparency = if wheel == nil { 1 } else { 0 }
         round.part.CFrame = studs(motion.at * (wheel ?? continue)) * round.off
+
+        if flat(vehicle, harm, round.wheel) {
+            round.part.CFrame += Vector3(0, -FLAT * METRE, 0)
+        }
     }
+
+    shown.drawn = true
+}
+
+client fn opened(folder: Folder) -> Part {
+    let hole = Part(Shape: .Cylinder, Size: Vector3(0.01, 1.15, 1.15) * METRE, Color: Color3.fromRGB(8, 7, 7), Material: .SmoothPlastic, CastShadow: false)
+    still(hole, folder)
+    hole
+}
+
+fn flat(vehicle: Vehicle, harm: Harm, wheel: int) -> bool {
+    for (i, part) in vehicle.parts.enumerate() {
+        if part.job == .Wheel and harm.part(i) == .Hurt and wheel_of(vehicle, part) == wheel {
+            return true
+        }
+    }
+
+    false
+}
+
+-- Where the turret went when the shells in it blew up, in the hull's frame. `nil` while it sits on its ring.
+client fn thrown_off(shown: Shown, found: Aboard) -> CFrame? {
+    if found.car.harm.powder < 1 or found.vehicle.turret == nil {
+        shown.blown_at = nil
+        return nil
+    }
+
+    if shown.blown_at == nil and shown.drawn {
+        show(BLEW, found.at.Position + Vector3(0, METRE, 0))
+    }
+
+    let at = shown.blown_at ?? if shown.drawn { os.clock() } else { -math.huge }
+    shown.blown_at = at
+    studs(thrown(os.clock() - at, found.vehicle.pivot))
+}
+
+-- How high what he works on is over the ground, in metres. For a wound it is before his chest.
+client fn height_of(man: Man) -> number {
+    let deed = man.does?.deed ?? return CHEST
+
+    for mover in screen.things() {
+        let car = car_of(near(mover)) ?? continue
+
+        if (car.motion.at.Position - man.body.at).Magnitude < BESIDE {
+            let part = worked(car.model.table(), deed) ?? return CHEST
+            return math.clamp(part.at.Y, LOWEST, HIGHEST)
+        }
+    }
+
+    CHEST
 }
 
 -- Where a man is drawn, and what he does there. `nil` for one that nobody sees from outside.
@@ -112,8 +202,11 @@ client fn seen(mover: Mover, man: Man) -> Seen? {
 
     if seat == nil {
         let at = screen.place(mover) ?? return nil
-        let does: Does = if man.out { .Lies } else { .Stands }
-        return Seen(does: does, at: at, high: 1.62, speed: man.body.velocity / METRE, look: Vector2(0, man.body.pitch))
+
+        -- Who plays sees the part he works on, and not his own back bent before it.
+        let works = man.does != nil and mover.id != me()?.id
+        let does: Does = if man.out { .Lies } else if works { .Works } else { .Stands }
+        return Seen(does: does, at: at, high: 1.62, speed: man.body.velocity / METRE, look: Vector2(0, man.body.pitch), work: height_of(man))
     }
 
     let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
@@ -121,13 +214,14 @@ client fn seen(mover: Mover, man: Man) -> Seen? {
     let hangs = man.out or found.car.lost
 
     if place.turns {
-        if not place.seen {
+        if not place.seen or found.car.harm.powder >= 1 {
             return nil
         }
 
-        let at = found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at))
-        let look = Vector2(man.body.yaw - found.turn, man.body.pitch)
-        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: look, aboard: true)
+        -- All of him turns to where he looks, or he would look over his own back.
+        let turns = CFrame.Angles(0, if hangs { 0 } else { man.body.yaw - found.turn }, 0)
+        let at = found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at) * turns)
+        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: Vector2(0, man.body.pitch), aboard: true)
     }
 
     if place.job == .Driver {
@@ -159,7 +253,7 @@ client fn side_of(man: Man) -> Side {
 
 client fn draw_men(dt: number) {
     for mover in screen.things() {
-        let man = man_of(screen.near(mover)) ?? continue
+        let man = man_of(near(mover)) ?? continue
         let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 

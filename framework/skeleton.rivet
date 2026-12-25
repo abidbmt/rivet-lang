@@ -1,0 +1,60 @@
+-- The 21 joints of the soldier that `rivet.figure` moves, and what turns two ends into a bent limb. A game doesn't read it itself.
+--
+-- A joint's own frame has X right, Y up the limb and Z back, so a pose is written straight from where the joints are.
+-- Lengths are studs.
+
+-- From each joint to the next, standing straight. The left side has X the other way round.
+pub let BELLY_AT = Vector3(0, 0.430, 0.006)
+pub let CHEST_AT = Vector3(0, 0.546, 0.025)
+pub let NECK_AT = Vector3(0, 1.259, 0.013)
+pub let HEAD_AT = Vector3(0, 0.236, -0.073)
+pub let COLLAR_AT = Vector3(0.26, 1.039, 0.053)
+pub let ARM_AT = Vector3(0.491, -0.112, 0.007)
+pub let THIGH_AT = Vector3(0.316, 0, 0)
+
+pub let UPPER_ARM = 1.021
+pub let FOREARM = 0.968
+pub let THIGH = 1.425
+pub let SHIN = 1.417
+
+-- The right eye, from the head's joint: the one behind the sight.
+pub let EYE_AT = Vector3(0.115, 0.37, -0.36)
+
+-- The ankle and the heel, from the ball of the foot.
+pub let ANKLE_AT = Vector3(-0.122, 0.354, 0.478)
+pub let HEEL_AT = Vector3(-0.122, 0, 0.73)
+
+pub fn mirrored(at: Vector3, side: number) -> Vector3 {
+    Vector3(at.X * side, at.Y, at.Z)
+}
+
+-- Where the middle joint of a limb is, bent towards `pole`, and where its end is: at `to`, or as near as it reaches.
+pub fn bent(from: Vector3, to: Vector3, upper: number, lower: number, pole: Vector3) -> (Vector3, Vector3) {
+    let way = to - from
+    let far = math.clamp(way.Magnitude, math.abs(upper - lower) + 0.05, (upper + lower) * 0.9995)
+    let along = way.Unit
+    let foot = (upper * upper - lower * lower + far * far) / (2 * far)
+    let out = math.sqrt(math.max(upper * upper - foot * foot, 0))
+    let side = (pole - along * pole.Dot(along)).Unit
+    (from + along * foot + side * out, from + along * far)
+}
+
+-- A limb's frame: at `at`, up towards `up`, with X as near to `right` as it can be.
+pub fn limb(at: Vector3, up: Vector3, right: Vector3) -> CFrame {
+    let y = up.Unit
+    let x = (right - y * right.Dot(y)).Unit
+    CFrame.fromMatrix(at, x, y, x.Cross(y))
+}
+
+-- A smooth line through evenly spaced heights, for `t` from 0 to 1.
+pub fn curve(heights: [number], t: number) -> number {
+    let last = heights.len() - 1
+    let place = math.clamp(t, 0, 1) * last
+    let i = math.min(math.floor(place), last - 1)
+    let u = place - i
+    let b = heights[i + 1]
+    let c = heights[i + 2]
+    let a = if i > 0 { heights[i] } else { b }
+    let d = if i + 3 <= last + 1 { heights[i + 3] } else { c }
+    b + u * ((c - a) / 2 + u * (a - 2.5 * b + 2 * c - d / 2 + u * (1.5 * (b - c) + (d - a) / 2)))
+}

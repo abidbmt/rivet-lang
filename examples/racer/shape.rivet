@@ -1,0 +1,154 @@
+-- Shapes made of numbers: corners, each with its way up, its place on a picture and its light, and faces between them.
+-- Nothing here needs Roblox: draw.rivet sends them to the screen, and the tests measure them.
+
+-- What a face is made of: plain paint, or light.
+pub enum Skin {
+    Steel
+    Neon
+}
+
+pub fn times(color: Color3, by: number) -> Color3 {
+    Color3(color.R * by, color.G * by, color.B * by)
+}
+
+-- Every picture gets its light and dirt from the corners' tints.
+pub struct Shape {
+    points: [Vector3] = []
+    ups: [Vector3] = []
+    spots: [Vector2] = []
+    tints: [Color3] = []
+    faces: [[int]] = []
+
+    fn corner(self, at: Vector3, up: Vector3, tint: Color3, spot: Vector2 = Vector2.zero) -> int {
+        self.points.push(at)
+        self.ups.push(up)
+        self.spots.push(spot)
+        self.tints.push(tint)
+        self.points.len()
+    }
+
+    -- A face seen from the side its corners' ways up point to.
+    fn face(self, a: int, b: int, c: int, d: int) {
+        let across = (self.points[c] - self.points[a]).Cross(self.points[d] - self.points[b])
+        let seen = across.Dot(self.ups[a] + self.ups[b] + self.ups[c] + self.ups[d]) > 0
+        self.faces.push(if seen { [a, b, c, d] } else { [d, c, b, a] })
+    }
+
+    -- A flat face of its own, seen from the side `up` points to. Its picture runs from `low` at `a` to `high` at `c`.
+    fn flat(self, a: Vector3, b: Vector3, c: Vector3, d: Vector3, up: Vector3, tint: Color3, low: Vector2 = Vector2.zero, high: Vector2 = Vector2.zero) {
+        self.face(
+            self.corner(a, up, tint, low),
+            self.corner(b, up, tint, Vector2(high.X, low.Y)),
+            self.corner(c, up, tint, high),
+            self.corner(d, up, tint, Vector2(low.X, high.Y)),
+        )
+    }
+
+    -- The same with one light below, at `a` and `b`, and another above.
+    fn shaded(self, a: Vector3, b: Vector3, c: Vector3, d: Vector3, up: Vector3, below: Color3, above: Color3, low: Vector2 = Vector2.zero, high: Vector2 = Vector2.zero) {
+        self.face(
+            self.corner(a, up, below, low),
+            self.corner(b, up, below, Vector2(high.X, low.Y)),
+            self.corner(c, up, above, high),
+            self.corner(d, up, above, Vector2(low.X, high.Y)),
+        )
+    }
+
+    -- A square bar from one place to another, without ends.
+    fn bar(self, a: Vector3, b: Vector3, wide: number, high: number, tint: Color3) {
+        let along = (b - a).Unit
+        let other = if math.abs(along.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis }
+        let x = along.Cross(other).Unit * (wide / 2)
+        let y = x.Cross(along).Unit * (high / 2)
+        let corners = [x + y, x - y, -x - y, -x + y]
+
+        for k in 1..4 {
+            let p = corners[k]
+            let q = corners[k % 4 + 1]
+            self.flat(a + p, a + q, b + q, b + p, (p + q).Unit, tint)
+        }
+    }
+
+    -- A round tube through places, `radii` thick at each, with `sides` sides.
+    fn tube(self, places: [Vector3], radii: [number], sides: int, tint: Color3) {
+        var before: [int] = []
+
+        for (i, at) in places.enumerate() {
+            let from = places[math.max(i - 1, 1)]
+            let to = places[math.min(i + 1, places.len())]
+            let along = (to - from).Unit
+            let other = if math.abs(along.X) > 0.8 { Vector3.zAxis } else { Vector3.xAxis }
+            let x = along.Cross(other).Unit
+            let y = along.Cross(x)
+            let now: [int] = []
+
+            for k in 0..sides - 1 {
+                let angle = k * 2 * math.pi / sides
+                let out = x * math.cos(angle) + y * math.sin(angle)
+                now.push(self.corner(at + out * radii[i], out, tint))
+            }
+
+            if before.len() > 0 {
+                for k in 1..sides {
+                    self.face(before[k], before[k % sides + 1], now[k % sides + 1], now[k])
+                }
+            }
+
+            before = now
+        }
+    }
+
+    -- A block that stands on a place: `right` and `back` say how it is turned, `size` how large it is.
+    fn block(self, foot: CFrame, size: Vector3, tint: Color3, scale: number = 0) {
+        let x = foot.RightVector * (size.X / 2)
+        let y = foot.UpVector * size.Y
+        let z = foot.LookVector * (size.Z / 2)
+        let at = foot.Position
+
+        for (out, half) in [(x, z), (-x, z), (z, x), (-z, x)] {
+            let low = at + out
+            let long = half.Magnitude * 2
+            let far = if scale > 0 { Vector2(long / scale, size.Y / scale) } else { Vector2.zero }
+            self.flat(low - half, low + half, low + half + y, low - half + y, out.Unit, tint, Vector2(0, far.Y), Vector2(far.X, 0))
+        }
+
+        self.flat(at + y - x - z, at + y + x - z, at + y + x + z, at + y - x + z, foot.UpVector, tint)
+        self.flat(at - x - z, at + x - z, at + x + z, at - x + z, -foot.UpVector, times(tint, 0.5))
+    }
+}
+
+-- One shape for each skin: what stands together and is drawn together.
+pub struct Bag {
+    shapes: [Skin: Shape] = [:]
+
+    fn of(self, skin: Skin) -> Shape {
+        if let shape = self.shapes[skin] {
+            return shape
+        }
+
+        let shape = Shape()
+        self.shapes[skin] = shape
+        shape
+    }
+}
+
+-- A number from 0 to 1 that is the same for the same two, without a pattern one sees.
+pub fn chance(a: number, b: number = 0) -> number {
+    let x = math.sin(a * 12.9898 + b * 78.233) * 43758.5453
+    x - math.floor(x)
+}
+
+-- Soft noise from 0 to 1 over a plane.
+pub fn cloud(x: number, y: number) -> number {
+    let i = math.floor(x)
+    let j = math.floor(y)
+    let f = x - i
+    let g = y - j
+    let a = f * f * (3 - 2 * f)
+    let b = g * g * (3 - 2 * g)
+    math.lerp(math.lerp(chance(i, j), chance(i + 1, j), a), math.lerp(chance(i, j + 1), chance(i + 1, j + 1), a), b)
+}
+
+pub fn rgb(r: number, g: number, b: number) -> Color3 {
+    Color3.fromRGB(r, g, b)
+}

@@ -16,7 +16,7 @@ operator-errors.rivet:24:8: error[twice]: `+` is already a method of `Money`
 operator-errors.rivet:28:8: error[planned]: comparing a struct or enum with `<` is planned, not built yet
   28 |     fn <(self, other: Money) -> bool {
      |        ^
-    help: language.md lists what is built and what is planned
+    help: until then: compare a field: `a.price < b.price`, and `items.sort(|a, b| a.price < b.price)`
 operator-errors.rivet:37:4: error[values]: `fn +` is a struct's or an enum's operator
   37 | fn +(a: Money, b: Money) -> Money {
      |    ^
@@ -24,7 +24,7 @@ operator-errors.rivet:37:4: error[values]: `fn +` is a struct's or an enum's ope
 operator-errors.rivet:42:8: error[planned]: a trait's operator is planned, not built yet
   42 |     fn +(self, other: Self) -> Self
      |        ^
-    help: language.md lists what is built and what is planned
+    help: until then: give it a name: `fn plus(self, other: Self) -> Self`
 operator-errors.rivet:46:15: error[wrong-type]: `*` does not work on int and Money
   46 | let doubled = 2 * wage
      |               ^^^^^^^^

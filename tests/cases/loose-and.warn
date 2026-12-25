@@ -1,0 +1,16 @@
+loose-and.rivet:11:5: warning: this `and` goes before the `or` beside it, which is easily misread
+  11 |     night and guard.calls == 0 or guard.hurt
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write its brackets: `(night and guard.calls == 0)`
+loose-and.rivet:15:23: warning: this `and` goes before the `or` beside it, which is easily misread
+  15 |     not guard.hurt or night and guard.calls == 0 or guard.asleep and guard.calls < 2
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write its brackets: `(night and guard.calls == 0)`
+loose-and.rivet:15:53: warning: this `and` goes before the `or` beside it, which is easily misread
+  15 |     not guard.hurt or night and guard.calls == 0 or guard.asleep and guard.calls < 2
+     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write its brackets: `(guard.asleep and guard.calls < 2)`
+loose-and.rivet:19:24: warning: this `and` goes before the `or` beside it, which is easily misread
+  19 |     if guard.asleep or night and guard.calls > 10
+     |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write brackets round it

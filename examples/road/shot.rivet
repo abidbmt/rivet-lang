@@ -64,7 +64,8 @@ test("the same shot tells the same story, and armour of both kinds") {
                 for _ in 1..2 {
                     let one = new_machine(table)
                     let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, 500), 7, sway: 0.03)
-                    told.push(story(one, shell, 500, stages))
+                    let its = story(one, shell, 500, stages)
+                    told.push("{its.what} {its.how}")
                     drives = able(one).drive
                 }
 
@@ -205,9 +206,15 @@ test("who jumped out of a burning car comes back to its next one, and the driver
     await task.wait(1)
     get_out(led_by(ben)!)
     expect(car_now(number).burning and man_led_by(ben)!.seat == nil)
-    await task.wait(14)
+
+    for _ in 1..75 {
+        if not car_now(number).lost {
+            await task.wait(0.2)
+        }
+    }
+
     expect(car_now(number).lost and man_led_by(ana)!.out)
-    await task.wait(8)
+    await task.wait(6)
 
     for (player, place) in [(ana, 1), (ben, 2)] {
         let man = man_led_by(player)!

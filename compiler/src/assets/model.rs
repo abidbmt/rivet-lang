@@ -39,6 +39,8 @@ pub struct Shown {
     pub clear: f64,
     /// Whether its picture has holes.
     pub holes: bool,
+    /// Whether the file wants its faces drawn from behind too.
+    pub both_sides: bool,
     /// Its material's name in the file.
     pub material: String,
     pub triangles: u64,
@@ -304,6 +306,7 @@ impl Maker<'_> {
             color: s.material.and_then(|m| self.glb.materials[m].color),
             clear: s.material.map_or(0.0, |m| self.glb.materials[m].clear),
             holes: s.material.is_some_and(|m| self.glb.materials[m].holes),
+            both_sides: s.material.is_none_or(|m| self.glb.materials[m].both_sides),
             material: s
                 .material
                 .map_or(String::new(), |m| self.glb.materials[m].name.clone()),
@@ -564,6 +567,16 @@ impl Model {
             }
             // Its middle on Roblox, its own origin in the file.
             inst.set("PivotOffset", frame(&moved(&SAME, middle.map(|v| -v))));
+            // As it was made, always. Else Roblox draws a thinner copy of its own
+            // whenever it sees fit, half the leaves of a plant and the stones of
+            // a wall gone, and swaps the two while the player looks.
+            inst.set("RenderFidelity", Value::Enum(1));
+            // Roblox's import shows a picture with holes from both sides, asked
+            // or not: a leaf with a face for each side is then drawn twice in one
+            // place, and flickers.
+            if !shown.both_sides {
+                inst.set("DoubleSided", Value::Bool(false));
+            }
             // One of several parts, so it stays where the model has it.
             inst.set("Anchored", Value::Bool(!shown.skinned));
             if let Some(c) = shown.color {
@@ -707,4 +720,25 @@ pub fn mesh_of(inst: &Instance) -> Option<u64> {
     ["MeshContent", "MeshId"]
         .iter()
         .find_map(|p| inst.get(p).and_then(of))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A shape is drawn as it was made: never Roblox's thinner copy, and from
+    /// behind only where the file asks for it.
+    #[test]
+    fn drawn_as_made() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/art/art/wave.glb");
+        let mut glb = Glb::read(&std::fs::read(file).unwrap()).unwrap();
+        for (both_sides, wanted) in [(false, Some(Value::Bool(false))), (true, None)] {
+            glb.materials[0].both_sides = both_sides;
+            let made = Model::of(&glb).unwrap().dom("Wave", None, &HashMap::new());
+            let mut parts = made.instances.iter().filter(|i| i.class == "MeshPart");
+            let part = parts.next().unwrap();
+            assert_eq!(part.get("RenderFidelity"), Some(&Value::Enum(1)));
+            assert_eq!(part.get("DoubleSided").cloned(), wanted);
+        }
+    }
 }

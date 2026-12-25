@@ -11,10 +11,13 @@ use std::collections::HashSet;
 
 use crate::diag::{Diagnostic, Fix};
 use crate::source::Span;
+use crate::syntax::habits::{BLOCK, FUNCTION, FUNCTION_VALUE, Word, luau_words};
 use crate::syntax::lexer::{
-    Tok, Token, ends_line, lex_mended, lex_partial, mend_end, mend_name, mend_pair,
+    Tok, Token, ends_line, lex_mended, lex_partial, mend_end, mend_ends, mend_name, mend_pair,
+    mend_word,
 };
 use crate::syntax::parse_mended;
+use crate::syntax::parser::TWO_NAMES;
 use crate::syntax::parser::{OWN_WORD, OWN_WORD_READ, own_word, parse_tokens};
 
 /// A text read as it was meant.
@@ -33,6 +36,9 @@ pub struct Mended {
 /// are those of Rivet's own that this file uses as names.
 pub fn mend(text: &str, d: &Diagnostic, words: &mut HashSet<&'static str>) -> Option<Mended> {
     if let Some(m) = a_word(text, d, words) {
+        return Some(m);
+    }
+    if let Some(m) = another_form(text, d) {
         return Some(m);
     }
     // One mend after which all of it reads is surely the one: only when none
@@ -227,6 +233,250 @@ fn read_before(
         }
     }
     best
+}
+
+// ---- What another language writes ----
+
+/// The text with Rivet's form in place of the one `d` tells of, when it fits
+/// where that was.
+fn another_form(text: &str, d: &Diagnostic) -> Option<Mended> {
+    let out = if d.message == FUNCTION_VALUE {
+        closure_there(text, d)
+    } else if d.message.starts_with(BLOCK) || d.message.ends_with(FUNCTION) {
+        luau_there(text, d).or_else(|| lines_under(text, d))
+    } else if d.message.starts_with("a `for` that counts") {
+        counts_there(text, d)
+    } else if d.message.starts_with("a `match`'s arm") {
+        arm_there(text, d)
+    } else {
+        None
+    };
+    let out = out.or_else(|| match d.rewrite()? {
+        Fix::Replace {
+            span, text: new, ..
+        } => fits(text, *span, new),
+        _ => None,
+    });
+    let out = out.or_else(|| two_names(text, d))?;
+    let next = read(&out);
+    // The lexer reads the whole of it first, then the parser from its start.
+    let stops = |t: &str| lex_mended(t).err().map(|d| d.span.start);
+    let gone_on = match (stops(text), stops(&out)) {
+        (Some(was), now) => now.is_none_or(|now| now > was),
+        (None, Some(_)) => false,
+        (None, None) => next.as_ref().is_none_or(|n| n.span.start > d.span.start),
+    };
+    if !gone_on {
+        return None;
+    }
+    Some(Mended {
+        text: out,
+        told: Some(d.clone()),
+        guess: None,
+        next,
+    })
+}
+
+/// `new` over `span`, and over a space beside it when it is longer.
+fn fits(text: &str, span: Span, new: &str) -> Option<String> {
+    let (mut from, mut to) = (span.start as usize, span.end as usize);
+    let was = text.get(from..to)?;
+    if was.contains(|c: char| ends_line(c as u8)) || !new.is_ascii() || new.contains('\n') {
+        return None;
+    }
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+    let same = mend_word(was).filter(|_| matches!(new, "and" | "else if" | "struct" | "if not"));
+    let new = same.as_deref().unwrap_or(new);
+    while new.len() > to - from {
+        let (before, after) = (&text[..from], &text[to..]);
+        if after.starts_with(' ') && !(word(new.chars().last()) && word(after.chars().nth(1))) {
+            to += 1;
+        } else if before.ends_with(' ')
+            && !(word(new.chars().next()) && word(before.chars().rev().nth(1)))
+        {
+            from -= 1;
+        } else {
+            return None;
+        }
+    }
+    let mut out = text.to_string();
+    let pad = " ".repeat(to - from - new.len());
+    out.replace_range(from..to, &format!("{new}{pad}"));
+    Some(out)
+}
+
+/// `function(child) ... end` as `|child| { ... }`.
+fn closure_there(text: &str, d: &Diagnostic) -> Option<String> {
+    let (from, to) = (d.span.start as usize, d.span.end as usize);
+    let open = from + text[from..to].find('(')?;
+    let close = to - 1;
+    let mut out = text.to_string();
+    out.replace_range(from..open, &" ".repeat(open - from));
+    out.replace_range(open..open + 1, "|");
+    out.replace_range(close..close + 1, "|");
+    if text[from..].starts_with("function") {
+        put_brace(&mut out, to, b'{')?;
+        let parts = luau_words(text, to, true)?;
+        blocked(text, &mut out, parts)?;
+    }
+    Some(out)
+}
+
+/// `for i = 1, 10 do ... end` as `for i in 1..10{ ... }`.
+fn counts_there(text: &str, d: &Diagnostic) -> Option<String> {
+    let Some(Fix::Replace { text: new, .. }) = d.rewrite() else {
+        return None;
+    };
+    let from = d.span.start as usize;
+    let word = d.span.end as usize + text[d.span.end as usize..].find(|c: char| c != ' ')?;
+    if !text[word..].starts_with("do") {
+        return None;
+    }
+    let mut parts = luau_words(text, word, false)?;
+    parts.remove(0);
+    let line = new.lines().next()?;
+    let head = line[..line.find('{')?].trim_end();
+    let mut out = text.to_string();
+    let room = word + "do".len() - from;
+    if head.len() + 1 > room {
+        return None;
+    }
+    out.replace_range(
+        from..from + room,
+        &format!("{:<room$}", format!("{head}{{")),
+    );
+    blocked(text, &mut out, parts)?;
+    Some(out)
+}
+
+/// `for name, coins in saved {` as `for(name, coins)in saved {`, where its fix
+/// is longer than what is written.
+fn two_names(text: &str, d: &Diagnostic) -> Option<String> {
+    if d.message != TWO_NAMES {
+        return None;
+    }
+    let from = d.span.start as usize;
+    let to = from + text[from..].find(" in ")?;
+    let mut out = text[..from].strip_suffix(' ')?.to_string();
+    out.push('(');
+    out.push_str(&text[from..to]);
+    out.push(')');
+    out.push_str(&text[to + 1..]);
+    Some(out)
+}
+
+/// `case 1:` and the lines under it as `1 => { ... }`.
+fn arm_there(text: &str, d: &Diagnostic) -> Option<String> {
+    let Some(Fix::Replace { span, .. }) = d.rewrite() else {
+        return None;
+    };
+    let (from, end) = (span.start as usize, span.end as usize);
+    let line = from + text[from..].find('\n')?;
+    let colon = from + text[from..line].rfind(':')?;
+    if text.as_bytes().get(end) != Some(&b'\n') || !text[from..].starts_with("case ") {
+        return None;
+    }
+    let case = text[from + 4..colon].trim();
+    let mut out = text.to_string();
+    out.replace_range(from..=colon, &format!("{case:<w$}=>", w = colon - from - 1));
+    put_brace(&mut out, line, b'{')?;
+    put_brace(&mut out, end, b'}')?;
+    Some(out)
+}
+
+/// A bracket over a line's end or a space.
+fn put_brace(out: &mut String, i: usize, ch: u8) -> Option<()> {
+    let with = match *out.as_bytes().get(i)? {
+        b' ' => ch as char,
+        end if ends_line(end) => mend_ends(end, ch)?,
+        _ => return None,
+    };
+    out.replace_range(i..i + 1, with.encode_utf8(&mut [0; 4]));
+    Some(())
+}
+
+/// Luau's `then ... end`, `do ... end` and `function ... end` with `{ }`.
+fn luau_there(text: &str, d: &Diagnostic) -> Option<String> {
+    let function = d.message.ends_with(FUNCTION);
+    let mut at = d.span.start as usize;
+    if function {
+        // To the end of its head's line, where its `{` goes.
+        at = text[at..].find(|c: char| ends_line(c as u8))? + at;
+    }
+    let parts = luau_words(text, at, function)?;
+    let mut out = text.to_string();
+    if function {
+        let from = d.span.start as usize;
+        let name = if text[from..].starts_with("local") {
+            "local function".len()
+        } else {
+            "function".len()
+        };
+        out.replace_range(from..from + name, &format!("fn{}", " ".repeat(name - 2)));
+        put_brace(&mut out, at, b'{')?;
+        // `(n: number): number`, whose type goes after a `->`.
+        let head = &text[from..at];
+        if let Some(i) = head.rfind("): ").or_else(|| head.rfind("):"))
+            && let Some(i) = Some(from + i + 1)
+            && text[i..at].starts_with(": ")
+        {
+            out.replace_range(i..i + 2, "->");
+        }
+    }
+    blocked(text, &mut out, parts)?;
+    Some(out)
+}
+
+/// `{ }` over the words of a Luau block.
+fn blocked(text: &str, out: &mut String, parts: Vec<(Span, Word)>) -> Option<()> {
+    // The last byte before a word that isn't a space: its line's end, or the
+    // space before the word.
+    let before = |i: usize| {
+        let bare = text[..i].trim_end_matches(' ').len();
+        match text.as_bytes().get(bare.wrapping_sub(1)) {
+            Some(b'\n') => Some(bare - 1),
+            _ if bare < i => Some(bare),
+            _ => None,
+        }
+    };
+    for (span, word) in parts {
+        let (from, to) = (span.start as usize, span.end as usize);
+        let long = to - from;
+        match word {
+            Word::Open => out.replace_range(from..to, &format!("{{{}", " ".repeat(long - 1))),
+            Word::Close => out.replace_range(from..to, &format!("}}{}", " ".repeat(long - 1))),
+            Word::Else => {
+                put_brace(out, before(from)?, b'}')?;
+                put_brace(out, to, b'{')?;
+            }
+            Word::ElseIf => {
+                put_brace(out, before(from)?, b'}')?;
+                out.replace_range(from..to, &mend_word("elseif")?);
+            }
+        }
+    }
+    Some(())
+}
+
+/// `if ready:` and the lines under it, further in, or after it.
+fn lines_under(text: &str, d: &Diagnostic) -> Option<String> {
+    let Some(Fix::Replace { span, .. }) = d.rewrite() else {
+        return None;
+    };
+    let (at, end) = (span.start as usize, span.end as usize);
+    if text.as_bytes().get(at) != Some(&b':') {
+        return None;
+    }
+    let mut out = text.to_string();
+    put_brace(&mut out, end, b'}')?;
+    let head = at + 1 + text[at + 1..].find(|c: char| c != ' ')?;
+    if text.as_bytes()[head] == b'\n' {
+        out.replace_range(at..at + 1, " ");
+        put_brace(&mut out, head, b'{')?;
+    } else {
+        out.replace_range(at..at + 1, "{");
+    }
+    Some(out)
 }
 
 // ---- Brackets ----

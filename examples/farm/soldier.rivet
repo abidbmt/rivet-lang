@@ -1,6 +1,7 @@
-use body.{Part}
+use rivet.shapes.{Part}
 use numbers.{numbers}
 use rivet.act.{Since, Step, Thing}
+use rivet.person.{Person, Seen}
 use rivet.rifle.{Arms, Rifle, RifleHands}
 use rivet.walk.{Limits, WalkHands, Walker}
 
@@ -28,12 +29,24 @@ pub fn facing(side: Side) -> number {
 }
 
 -- What everybody is told.
-pub struct Near {
+pub struct Near: Seen {
     body: Walker = Walker()
     arms: Arms = Arms()
     side: Side = .South
     doing: Doing = .Up
     since: Since = Since()
+
+    fn person(self) -> Person {
+        Person(
+            body: self.body,
+            arms: self.arms,
+            posture: match self.doing {
+                Up => .Stands
+                Fallen(way) => .Lies(way, lives: false)
+            },
+            since: self.since,
+        )
+    }
 }
 
 -- What only the soldier's own player knows.

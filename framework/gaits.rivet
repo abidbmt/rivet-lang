@@ -1,0 +1,204 @@
+-- The steps that soldiers far away share, so that a hundred of them cost little. `rivet.figures` uses it.
+-- A game doesn't read it itself.
+
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance, flat_speed}
+use rivet.feet.{Feet, Foot}
+use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.rifle.{Handling}
+use rivet.walk.{Ground, Walls}
+
+-- The steps of soldiers far away. Each way of standing or walking is worked out once, as a near soldier is, and kept
+-- as a row of poses that all of them share.
+
+-- Poses to a stride.
+let POSES = 32
+
+-- A moment of a stride: the pose against the feet and the look, and the feet it goes on from.
+pub struct Stride {
+    pose: Pose
+    feet: Feet
+
+    -- What each bone of a body is set to, worked out when it is first worn.
+    bones: [CFrame] = []
+}
+
+-- Which way of going it is: the speed, the way against the look, the height of the look, crouched, the gun low.
+-- Soldiers with the same pace share their poses.
+pub value struct Going {
+    speed: number
+    way: number
+    pitch: number
+    crouch: number
+    low: bool
+    aims: bool
+}
+
+-- The one who walks a pace to make its poses, and how far that is.
+struct Gait {
+    pace: Going
+    near: Person = Person()
+    figure: Drawn = Drawn()
+    made: int = 0
+    steps: [Stride] = []
+}
+
+let WAYS = 8
+let PITCH = 0.25    -- radians from one to the next
+client let gaits: [Going: Gait] = [:]
+
+-- A flat place, for making them.
+struct Flat: Ground + Walls {
+    fn blocked(self, _: Vector3, _: number, _: number, _: number) -> bool {
+        false
+    }
+
+    fn floor(self, _: Vector3, _: number, _: number) -> number {
+        0
+    }
+
+    fn freed(self, at: Vector3, velocity: Vector3, _: number, _: number, _: number) -> (Vector3, Vector3) {
+        (at, velocity)
+    }
+
+    fn free(self, _: Vector3, _: Vector3) -> number {
+        1
+    }
+}
+
+let flat = Flat()
+
+-- The pace of a soldier whose hands began what they do so many seconds ago, or `nil` for one who does something of
+-- their own.
+pub fn pace_of(near: Person, raised: number, how: Handling) -> Going? {
+    let plain = match near.arms.grip {
+        Ready => true
+        Raising => raised > 0.8
+        _ => false
+    }
+
+    if near.posture is not .Stands or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or (near.body.crouch > 0.1 and near.body.crouch < 0.9) {
+        return nil
+    }
+
+    let walking = how.walking
+    let gone = flat_speed(near)
+
+    let speed = if gone < 0.4 {
+        0
+    } else if gone < (walking.crouch_speed + walking.walk_speed) / 2 {
+        walking.crouch_speed
+    } else if gone < (walking.walk_speed + walking.run_speed) / 2 {
+        walking.walk_speed
+    } else {
+        walking.run_speed
+    }
+
+    let turns = (math.atan2(-near.body.velocity.X, -near.body.velocity.Z) - near.body.yaw) / (2 * math.pi)
+
+    Going(
+        speed: speed,
+        way: if speed > 0 { math.round(turns * WAYS) % WAYS * 2 * math.pi / WAYS } else { 0 },
+        pitch: math.clamp(math.round(near.body.pitch / PITCH), -4, 4) * PITCH,
+        crouch: if near.body.crouch > 0.5 { 1 } else { 0 },
+        low: near.arms.low,
+        aims: near.arms.aims,
+    )
+}
+
+client fn gait_for(pace: Going) -> Gait {
+    let known = gaits[pace] ?? Gait(pace: pace)
+    gaits[pace] = known
+    known
+}
+
+fn posed(pose: Pose, by: CFrame) -> Pose {
+    Pose(
+        joints: pose.joints.map(|joint| by * joint),
+        gun: by * pose.gun,
+        magazine: by * pose.magazine,
+        twist_left: pose.twist_left,
+        twist_right: pose.twist_right,
+    )
+}
+
+fn put_foot(foot: Foot, by: CFrame) -> Foot {
+    let there = foot.copy()
+    there.print = by * foot.print
+    there.from = by * foot.from
+    there.to = by * foot.to
+    there
+}
+
+fn put(feet: Feet, by: CFrame, yaw: number) -> Feet {
+    let there = feet.copy()
+    there.left = put_foot(feet.left, by)
+    there.right = put_foot(feet.right, by)
+    there.hips += yaw
+    there.under = by.VectorToWorldSpace(feet.under)
+    there
+}
+
+-- One step more of the one who walks a gait: two strides to come into it, so that the end of the one that is kept
+-- meets its beginning.
+fn make(gait: Gait, how: Handling) {
+    let near = gait.near
+    let pace = gait.pace
+    near.body.velocity = Vector3(-math.sin(pace.way), 0, -math.cos(pace.way)) * (pace.speed * METRE)
+    near.body.crouch = pace.crouch
+    let dt = if pace.speed > 0 { how.walking.pace(near.body) / pace.speed / POSES } else { 1 / 60 }
+    near.body.at += near.body.velocity * dt
+    near.body.stride = gait.made / POSES
+    near.body.pitch = pace.pitch
+    near.arms.low = pace.low
+    near.arms.aims = pace.aims
+    near.arms.grip = .Ready
+
+    -- Coming into it, the legs may turn as fast as it takes.
+    if gait.made < POSES {
+        gait.figure.feet.left.thigh = Vector3.zero
+        gait.figure.feet.right.thigh = Vector3.zero
+    }
+
+    let pose = draw_body(gait.figure, Stance(feet: near.body.at, near: near, how: how), flat, dt)
+
+    if gait.made >= POSES * 2 {
+        let back = CFrame(-near.body.at)
+        gait.steps.push(Stride(pose: posed(pose, back), feet: put(gait.figure.feet, back, 0)))
+    }
+
+    gait.made += 1
+}
+
+-- Works on the poses that were asked for and aren't there yet, some steps in a frame.
+pub client fn make_steps(most: int, how: Handling) {
+    var left = most
+
+    for (_, gait) in gaits {
+        while gait.steps.len() < POSES {
+            if left == 0 {
+                return
+            }
+
+            make(gait, how)
+            left -= 1
+        }
+    }
+}
+
+-- The moment of a gait at a stride, or `nil` while it is being made. `fine` 1 takes every one
+-- of the row, 2 every second one.
+pub client fn step_of(pace: Going, stride: number, fine: int) -> Stride? {
+    let gait = gait_for(pace)
+
+    if gait.steps.len() < POSES {
+        return nil
+    }
+
+    gait.steps[math.floor(stride % 1 * POSES / fine) * fine + 1]
+}
+
+-- A body that goes on by itself from a shared step, with its feet where the step has them.
+pub fn on_from(step: Stride, at: CFrame, yaw: number) -> Drawn {
+    Drawn(pose: posed(step.pose, at), feet: put(step.feet, at, yaw))
+}

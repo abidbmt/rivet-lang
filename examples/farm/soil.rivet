@@ -37,6 +37,13 @@ pub struct Area {
     }
 }
 
+-- The house, the barn and the shed.
+pub let ROOFED = [
+    Area(west: 3.8, north: -10.2, east: 16.2, south: -1.8),
+    Area(west: -20.2, north: -27.2, east: -9.8, south: -9.8),
+    Area(west: 16.5, north: -24.1, east: 21.1, south: -19.9),
+]
+
 -- The ground inside the yard's walls.
 let YARD = [Area(west: -20, north: -10, east: 22, south: 10), Area(west: -10, north: -26, east: 22, south: -10)]
 
@@ -88,6 +95,11 @@ pub fn soil_at(x: number, z: number, foot: number) -> Soil {
     let rough = patchy(x, z, 3.2, 1) * 0.65 + patchy(x, z, 1.1, 2) * 0.35
     let path = off_path(x, z)
     let road = off_road(x, z)
+
+    -- Trodden earth under a roof, where nothing grows.
+    if ROOFED.any(|area| area.has(x, z)) {
+        return if rough < 0.4 { .Mud } else { .Track }
+    }
 
     if road < 0.35 + rough * 0.35 {
         return .Dry

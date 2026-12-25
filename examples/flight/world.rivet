@@ -123,8 +123,8 @@ client fn build_light() {
     Lighting.ClockTime = 8.2
     Lighting.GeographicLatitude = 35
     Lighting.Brightness = 3
-    Lighting.Ambient = Color3.fromRGB(96, 108, 124)
-    Lighting.OutdoorAmbient = Color3.fromRGB(140, 152, 168)
+    Lighting.Ambient = Color3.fromRGB(102, 108, 118)
+    Lighting.OutdoorAmbient = Color3.fromRGB(148, 154, 163)
     Lighting.EnvironmentDiffuseScale = 0.8
     Lighting.EnvironmentSpecularScale = 1
     Lighting.GlobalShadows = true
@@ -169,7 +169,8 @@ client fn build_sea() {
         wave.Material = .Sand
         wave.MaterialVariant = "Sea"
 
-        -- They end softly, in a circle.
+        -- They end softly, in a circle. Against the sun the edge of the first ones shows, since only a solid part has its
+        -- gleam; but all of them solid end in dark steps, which one sees from everywhere.
         let out = Vector2(k % 11 - 5, k // 11 - 5).Magnitude
         wave.Transparency = math.clamp((out - 1) * 0.22, 0, 1)
         waves.push(wave)
@@ -201,6 +202,11 @@ client fn build_sea() {
         ]),
         Parent: bed,
     )
+}
+
+-- What it is made of and painted with, to be loaded before one sees it.
+pub client fn all_of_it() -> Instance {
+    world
 }
 
 pub client fn build_world() {

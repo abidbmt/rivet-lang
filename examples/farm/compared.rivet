@@ -1,9 +1,9 @@
 use again.{moment_again}
 use arena.{arena, screen}
-use far.{eye_now}
+use rivet.figures.{eye_now}
 use measure.{looks}
 use numbers.{METRE, numbers}
-use others.{body_seen}
+use rivet.others.{body_seen}
 use played.{fight_on, shot_soon}
 use rivet.act.{RATE}
 use shown.{hand}
@@ -221,7 +221,7 @@ test("a replay shows what the screen showed") {
     for _ in 1..DEATHS {
         fight_on(ana)
         await task.wait(8)
-        await shot_soon(ana)
+        await shot_soon(ana, lives: 2)
         await task.wait(1)
         press(ana, .K)
         await task.wait(26)

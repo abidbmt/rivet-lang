@@ -1,0 +1,204 @@
+use track.{Track}
+use car.{Car, Hands}
+use sim.{holds, pressed}
+use numbers.{GRAVITY, TURN_IN, ALL_AT}
+
+let BANK_ENDS = 30
+
+-- What is left of the tyres' hold in a bend at `s`, for a car that stands `lean` radians up the road's outer side.
+fn left_over(track: Track, s: number, speed: number, care: number, lean: number) -> number {
+    let (_, ahead, up) = track.frame(s)
+    let turn = track.turn_at(s)
+
+    -- Where a bank ends the road falls away while the car still turns.
+    let climb = math.min(track.climb_at(s), track.climb_at(s + BANK_ENDS))
+    let v2 = speed * speed
+    let right = ahead.Cross(up)
+    let down = v2 * climb + GRAVITY * up.Y
+    let out = v2 * math.abs(turn) + GRAVITY * right.Y * math.sign(turn)
+
+    -- How hard the road pushes back, and how much the wheels must keep it from going out.
+    let load = math.max(down * math.cos(lean) + out * math.sin(lean) + pressed(speed), 5)
+    let side = out * math.cos(lean) - down * math.sin(lean)
+    load * holds(load) * care - side
+}
+
+let ROOM = 20
+
+-- How far up its outer side the road goes there, in radians, with room for the car.
+fn furthest(track: Track, s: number) -> number {
+    let (flat, curl) = track.shape(s)
+    math.clamp((track.edge(s, -math.sign(track.turn_at(s))) - ROOM - flat) / curl, 0, 1.2)
+}
+
+-- How far up the outer side a car has to go so that its tyres hold it there at this speed, or nil when they don't.
+fn climbs_to(track: Track, s: number, speed: number, care: number) -> number? {
+    let most = furthest(track, s)
+
+    for k in 0..5 {
+        if left_over(track, s, speed, care, most * k / 5) >= 0 {
+            return most * k / 5
+        }
+    }
+
+    nil
+}
+
+fn hold(track: Track, s: number, speed: number, care: number) -> number {
+    if climbs_to(track, s, speed, care) != nil { 1 } else { -1 }
+}
+
+-- A bend of less, a stud, is none.
+let STRAIGHT = 0.0004
+
+-- How far ahead the driver looks, how often on the way, and how hard the brakes slow the car.
+let REACH = 960
+let LOOKS = 24
+let BRAKES = 170
+
+-- The fastest the car may go now so that it can still brake for what comes.
+pub fn limit(track: Track, s: number, care: number) -> number {
+    var best = 760.0
+
+    for k in 0..REACH // LOOKS {
+        let ahead = k * LOOKS
+
+        -- Straight on, one may fly over a crest.
+        if math.abs(track.turn_at(s + ahead)) < STRAIGHT {
+            continue
+        }
+
+        -- As fast as one would come there anyway: when that holds, the bend changes nothing.
+        let comes = best * best - 2 * BRAKES * ahead
+
+        if comes < 60 * 60 or hold(track, s + ahead, math.sqrt(comes), care) >= 0 {
+            continue
+        }
+
+        var low = 60.0
+        var high = math.sqrt(comes)
+
+        for _ in 1..6 {
+            let mid = (low + high) / 2
+
+            if hold(track, s + ahead, mid, care) >= 0 {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+
+        best = math.sqrt(low * low + 2 * BRAKES * ahead)
+    }
+
+    -- Not so fast into a jump that one comes down behind the road.
+    if track.leap > 0 {
+        let ahead = track.gap(s, 960)
+        best = math.min(best, math.sqrt(track.leap * track.leap + 2 * BRAKES * ahead))
+    }
+
+    best
+}
+
+-- How far a driver points the nose in at most, in twentieths of a radian.
+let FURTHEST = 17
+
+-- How far the nose has to point in, in radians, so that the car goes round with `need`, in studs a second, a second.
+pub fn nose_in(need: number, speed: number, floor: number, jet: number) -> number {
+    for k in 0..FURTHEST {
+        let off = k * 0.05
+        let weighs = floor + pressed(speed)
+        let tyres = math.sin(1.5 * math.atan(1.732 * math.min(off / ALL_AT, 1))) * holds(weighs) * weighs
+
+        if tyres + jet * math.sin(off) >= need {
+            return off
+        }
+    }
+
+    FURTHEST * 0.05
+}
+
+-- How quickly a driver turns the wheel past where he wants the nose, to bring it there sooner.
+let LEADS = 0.6
+pub let SLIDE_PAYS = 1
+
+-- How hard a driver steers toward its line, and against drifting off it.
+let PULLS = 3.5
+let SOAKS = 2
+let SOON = 0.25
+
+-- And how many seconds ahead he looks for where on the road to be.
+let RISES = 0.5
+
+-- Below this speed a car is steered by where its nose points.
+let CRAWLS = 130
+
+-- A driver that reads the road: keeps `u` studs from the middle at up to `most` studs a second.
+pub struct Driver {
+    u: number = 0
+    most: number = 760
+    care: number = 0.85
+
+    -- Whether it pulls the handbrake to turn in where the front wheels alone don't, and how much too far.
+    slides: bool = true
+    over: number = 0
+
+    -- Whether it holds the jet in a slide.
+    jets: bool = false
+
+    fn hold(self, car: Car, track: Track, hands: Hands) {
+        let fast = math.max(car.speed.Magnitude, 20)
+        let (_, floor, u) = track.above(car.at, car.s)
+        let (_, ahead, _) = track.frame(car.s)
+        let right = ahead.Cross(floor)
+        let drift = car.speed.Dot(right)
+
+        -- Where it will be when the steering has come round.
+        let soon = SOON
+        let bend = track.turn_at(car.s + fast * soon)
+
+        -- Over the jump near the middle: the dish throws whoever lands on its side.
+        let lane = if track.leap > 0 and track.gap(car.s, 900) < 900 { self.u * 0.35 } else { self.u }
+        let nears = car.s + fast * RISES
+        let (flat, curl) = track.shape(nears)
+        let turns = track.turn_at(nears)
+        let rises = if math.abs(turns) < STRAIGHT { 0 } else { climbs_to(track, nears, fast, self.care * 0.9) ?? furthest(track, nears) }
+        let line = if rises > 0 { -math.sign(turns) * (flat + curl * rises) } else { lane }
+        let off = track.clear(car.s, line, fast * 1.2) - (u + drift * 0.15)
+
+        -- In a corkscrew a car beside the middle goes round it, and is thrown out.
+        let round = track.twist_at(car.s) * fast
+
+        -- What the road asks here, with the lean of the spot he drives on: how hard the wheels push to the right, and what
+        -- they carry.
+        let (_, _, up) = track.frame(car.s)
+        let asks = ahead.Cross(up) * (bend * fast * fast) + up * (track.climb_at(car.s) * fast * fast) + Vector3(0, GRAVITY, 0)
+        let wish = math.clamp(off * PULLS, -140, 140) - drift * SOAKS + asks.Dot(right) - u * round * round
+        let load = math.max(asks.Dot(floor) + pressed(fast), 40)
+        let want = nose_in(math.abs(wish), fast, math.max(load - pressed(fast), 5), 0) * math.sign(wish)
+        let points = car.slide * 1.5
+        hands.steer = math.clamp((want + (want - points) * LEADS) / TURN_IN, -1, 1)
+
+        -- Hardly rolling, after a push or a spin, it brings the nose back onto the road like any car.
+        if fast < CRAWLS {
+            let aim = (ahead + right * math.clamp(off * 0.02, -0.5, 0.5)).Unit
+            hands.steer = math.clamp(aim.Dot(car.look.Cross(car.up)) * 3, -1, 1)
+        }
+
+        hands.slide = 0
+        let pays = if self.slides { SLIDE_PAYS } else { 1 }
+        let most = math.min(self.most, limit(track, car.s, self.care * pays))
+
+        let along = car.speed.Dot(ahead)
+        hands.gas = if along > most + 25 { -1 } else { math.clamp((most - along) / 15, -0.3, 1) }
+
+        -- The jet pushes along the nose: only where the road goes straight on, and the car too.
+        let level = car.load > 20 and math.abs(car.slide) < 0.2 and math.abs(bend) < 0.001 and math.abs(track.turn_at(car.s)) < 0.001 and math.abs(track.turn_at(car.s + fast * 0.6)) < 0.001
+        hands.jet = (hands.slide == 1 and self.jets and car.heat < 0.9 and math.abs(car.slide) > 0.1) or (level and ((most - along > 40 and car.heat < 0.6) or (hands.jet and car.heat < 0.8 and most - along > -15)))
+    }
+}
+
+-- Whether grip alone holds at `s` at this speed.
+pub fn grips(track: Track, s: number, speed: number, care: number) -> bool {
+    hold(track, s, speed, care) >= 0
+}

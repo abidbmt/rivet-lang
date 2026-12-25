@@ -1,20 +1,15 @@
 use rivet.act.{RATE}
 use rivet.window.{fit, room}
 use arena.{arena, screen}
-use bots.{begin_all}
+use bots.{begin_all, farm_goes_to}
+use field.{outside}
 use loading.{loading}
 use numbers.{METRE, numbers}
 use soldier.{Side, Soldier, fallen, start}
 use view.{away}
 
--- What the fight is for: the farm. The side that stands in it alone takes it, and has it until the other side does.
+-- What the fight is for: the farm. The side with more men in it takes it, and has it until the other side has more.
 -- Who has had it long enough wins, and both begin again at their walls.
-
--- The house, the barn and the yard's wall about them, in metres.
-let WEST = -20
-let EAST = 22
-let NORTH = -27
-let SOUTH = 10
 
 pub struct Farm {
     holder: Side? = nil
@@ -35,8 +30,18 @@ pub synced var farm = Farm()
 var begins_in = 0
 
 fn stands_in(man: Soldier) -> bool {
-    let at = man.near.body.at / METRE
-    not fallen(man.near) and at.X > WEST and at.X < EAST and at.Z > NORTH and at.Z < SOUTH
+    not fallen(man.near) and outside(man.near.body.at) == 0
+}
+
+-- Everybody at their walls, and nobody has the farm.
+pub fn begin_anew() {
+    farm = Farm()
+    farm_goes_to(nil)
+    begin_all()
+
+    for man in arena.at.all {
+        start(man)
+    }
 }
 
 -- Once a second.
@@ -45,22 +50,18 @@ fn count() {
         begins_in -= 1
 
         if begins_in <= 0 {
-            farm = Farm()
-            begin_all()
-
-            for man in arena.at.all {
-                start(man)
-            }
+            begin_anew()
         }
 
         return
     }
 
-    let south = arena.at.all.any(|man| man.near.side == .South and stands_in(man))
-    let north = arena.at.all.any(|man| man.near.side == .North and stands_in(man))
+    let south = arena.at.all.count(|man| man.near.side == .South and stands_in(man))
+    let north = arena.at.all.count(|man| man.near.side == .North and stands_in(man))
 
     if south != north {
-        farm.holder = if south { .South } else { .North }
+        farm.holder = if south > north { .South } else { .North }
+        farm_goes_to(farm.holder)
     }
 
     match farm.holder ?? return {

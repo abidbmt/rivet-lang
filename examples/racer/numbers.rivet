@@ -1,0 +1,161 @@
+-- Every number that tunes the car. Studs and seconds; a push is studs a second, a second. A stud is 0.28 m,
+-- so 700 studs a second are 705 km/h.
+pub let STEP = 1 / 60
+
+-- How hard the car is to turn, as the square of a length.
+pub let HEAVY_YAW = 18.75
+pub let HEAVY_PITCH = 16.5
+pub let HEAVY_ROLL = 6.75
+
+-- Where the wheels hang, how long a leg is, and its spring.
+pub let AXLE = 3.6
+pub let TRACK = 2.18
+pub let LEG = 2.4
+pub let SPRING = 19
+pub let DAMP = 0.7
+
+-- Studs of a leg's way until its damper holds whole.
+pub let DROOP = 0.5
+
+-- How much harder a leg gets the further it is pressed.
+pub let HARDER = 2.5
+
+pub let GRAVITY = 35
+
+-- How much the air presses it down at 200 studs a second, growing with the speed, and from which height that fades and
+-- where it ends. So a slow car falls from a steep wall.
+pub let PRESS = 35
+pub let PRESS_LOW = 4
+pub let PRESS_HIGH = 8
+
+-- How much of it presses on the rear wheels.
+pub let PRESS_BACK = 0.55
+
+pub let GRIP = 1.9
+
+-- How quickly a tyre holds less of its weight the more there is on it.
+pub let GRIP_FADES = 0.12
+pub let BRAKE = 60
+pub let BRAKE_FRONT = 0.6
+pub let FASTEST = 1000
+pub let DRAG = 0.00012
+
+-- How many times more the air holds a car back that goes all the way broadside.
+pub let BROAD = 0.4
+
+-- How much of its press the air gives up when it goes broadside.
+pub let ASKEW_LOSES = 0
+
+-- The tyres: what the front ones hold against the rear ones, and how far askew one holds the most, in radians.
+pub let GRIP_FRONT = 1
+pub let SLIP_BEST = 0.166
+
+-- How much faster or slower than the ground a wheel's rim goes when it pulls the most, as a share of the speed, how
+-- heavy a wheel is to turn against the whole car, and how far past its best the computer lets a motor or a brake go.
+pub let PULL_BEST = 0.1
+pub let RIM_HEAVY = 0.012
+pub let LETS = 1.5
+
+-- How much sooner it eases a motor whose wheel already goes askew: who holds the gas in a bend still gets round.
+pub let EASES = 1.1
+
+-- The furthest the front wheels turn outside a slide, in radians, and how quickly the rear ones turn in one, in a second.
+pub let STEER_MOST = 1.2
+pub let REAR_FAST = 9
+
+-- The same when they straighten after a slide.
+pub let REAR_BACK = 0.8
+
+-- How hard the computer turns the wheels against a nose that swings, and how far
+-- the rear ones turn for that, in radians.
+pub let CALMS = 100
+pub let CALM_REAR = 0.08
+
+-- How far below the weight's middle the tyres' pull leans and dips the car, as a share of a leg.
+pub let LEANS = 0.17
+
+-- How hard the air pushes on its flank in a slide.
+pub let FLANK = 0.0002
+
+-- Seconds from straight to full lock, and back.
+pub let STEER_TIME = 0.25
+pub let STEER_BACK = 0.2
+
+-- Seconds from no gas to full, or to the whole brake: a sudden one is what the other screens can't know of.
+pub let GAS_TIME = 0.12
+
+-- What `Car.slide` counts as 1, in radians.
+pub let SLIDE_MOST = 1.5
+
+pub let JET = 30
+pub let JET_HEATS = 3.5
+pub let JET_COOLS = 6
+
+-- A strip on the road: how hard it pushes, along the road, and how much it cools the jet in a second.
+pub let STRIP_PUSH = 700
+pub let STRIP_COOLS = 4
+
+pub let CHARGE_TIME = 2
+pub let JUMP_LEAST = 45
+pub let JUMP_MORE = 65
+
+-- How much of it in each step.
+pub let JUMP_STEP = 12
+
+-- Seconds away from the road until it is put back.
+pub let BACK_AFTER = 1.4
+
+-- Two cars that touch: how round they are, how stiff, how springy, and how much they rub.
+pub let ROUND = 2.7
+pub let CORE = 3.45
+pub let FLAT = 1.7
+pub let STIFF = 420
+pub let SOAK = 9
+pub let RUB = 0.15
+pub let HARD = false
+
+-- Steps between a hand's move and the car's, so that the others hear of it sooner.
+pub let LAG = 0
+
+-- How upright it must be for its wheels to hold the road, 1 when it stands on them.
+pub let UPRIGHT = 0.3
+
+-- In the air: how much the nose turns for each stud a second that the wheels speed up or slow down, how that dies away,
+-- and how much the air draws the nose to where it flies, at 500 studs a second.
+pub let WHEEL_LIFT = 0.0006
+pub let AIR_SOAK = 0.25
+pub let VANE = 0.5
+
+-- The body's corners on the road, which are in `HULL` in car.rivet: how stiff, how springy, and how much they rub.
+pub let HULL_STIFF = 320
+pub let HULL_SOAK = 5
+pub let HULL_RUB = 0.35
+
+-- A rail at the road's side: up to which height it holds, how hard, how springy, and how much it rubs.
+pub let RAIL_HIGH = 9
+pub let RAIL_WIDE = 14
+pub let RAIL_STIFF = 140
+pub let RAIL_SOAK = 14
+pub let RAIL_RUB = 0.25
+
+-- The speed it is put back with.
+pub let BACK_SPEED = 200
+
+-- The steering sets how far the nose points in from the way the car goes, in radians: a full turn, and with the slide's
+-- key. How quickly it comes there, as a share of what is missing in a second.
+pub let TURN_IN = 0.95
+pub let TURN_FAR = 1.6
+pub let NOSE_QUICK = 3.4
+
+-- How much of a spin that nobody asked for the wheels take away in one step.
+pub let HOLD_SPIN = 0.35
+
+-- So far in, the tyres push the car round with all they hold. Less far in they push less.
+pub let ALL_AT = 0.78
+
+-- The turbine: what it gives along the nose with full gas, and which part of that when the nose points where the car goes.
+-- It comes in between these two angles.
+pub let TURBINE = 28
+pub let TURBINE_LOW = 0.4
+pub let TURBINE_FROM = 0.5
+pub let TURBINE_ALL = 1.05

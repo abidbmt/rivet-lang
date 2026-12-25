@@ -1,0 +1,117 @@
+// What a TypeScript writer types by habit. Each function holds one.
+
+/* A comment over
+ * two lines.
+ */
+
+import { Step } from "./steps"
+
+const speed = 16;
+
+export fn shown(): string {
+    return `speed ${speed}`
+}
+
+function added(a: int, b: int): int {
+    return a + b;
+}
+
+async function waits() {
+    await sleep(1)
+}
+
+interface Item {
+    name: String
+    owned: boolean
+}
+
+class Dog {
+    name: string
+}
+
+type Mode = "easy" | "very hard"
+
+fn made() {
+    let item = Item { name: "Rope", owned: true }
+    let dog = new Dog("Rex")
+    print("{item.name} {dog.name}")
+}
+
+fn counts() {
+    for (let i = 0; i < 3; i++) {
+        console.log(i)
+    }
+}
+
+fn walks(names: string[], ages: Array<int>) {
+    for (const name of names) {
+        print(name)
+    }
+    print(ages.length)
+}
+
+fn picks(ready: bool, best: int | null) {
+    let word = ready ? "go" : "wait"
+    print("{word} {best ?? 0}")
+}
+
+fn asks(a: int, b: int) {
+    if (a === b && a !== 0) {
+        print("same")
+    } else if a == 1 || !(b == 1) {
+        print("one")
+    }
+}
+
+fn steps() {
+    var count = 0
+    count++
+    print(count)
+}
+
+fn arrows(names: [string]) {
+    print(names.map(name => string.upper(name)))
+}
+
+fn none(best: int?) {
+    if best != null { print(best) }
+    if best != undefined { print(best) }
+}
+
+fn nested(ages: Map<string, int>, mode: Mode) {
+    print("{ages.len()} {mode}")
+}
+
+fn bits(a: int, b: int) {
+    print(a << b)
+    print(a | b)
+}
+
+fn stops(best: int?) {
+    if best == nil { throw "no best" }
+}
+
+print(shown())
+print(Step.Walk)
+print(added(1, 2))
+spawn { await waits() }
+made()
+counts()
+walks([], [])
+picks(true, nil)
+asks(1, 2)
+steps()
+arrows([])
+none(1)
+nested([:], .Easy)
+bits(1, 2)
+stops(1)
+
+it("adds", () => {
+    expect(1 + 1).toBe(2)
+    expect(1 + 1).not.toBe(3)
+})
+
+test "takes away" {
+    expect(2 - 1, 1)
+}

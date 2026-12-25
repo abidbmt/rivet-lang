@@ -4,7 +4,18 @@ The first slice of the plan (step 4): a rifle fight around a farmhouse, an old f
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
-Two sides of four, each with a wall to wake at: blue in the south, sand in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later.
+Two sides of eight, each with a wall to wake at: field grey in the south, dark brown in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later. The side with more men in the farm holds it, and three minutes of that win.
+
+What the bots do, each with its test in battle.rivet:
+
+- **They go together.** They leave the wall in teams of four, over the field all at a run and in the farm two by two while the others look. The fallen come back three at a time, or with a player. Nobody leaves the wall while a player still stands there and reads.
+- **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time, doesn't stop at a sound, and fires from near. Once most of them are there, half of them run into the half that the others hold while the rest fire, and then those.
+- **They aim and fire only at whom their own eyes saw,** and for two and a half seconds after at the edge he went behind, while the air to it is clear. A sound tells them where to go and to look, not where to aim. With a wall before the barrel nobody fires.
+- **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
+- **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
+- **They go round a wall rather than over it:** a climb counts as much as 16 metres of way, and nobody goes back to the place they just left.
+- **A near miss, or a mate who falls beside them, puts them down** behind what is there, or on the knee.
+- **Who is hit is out of the fight** for four and a half seconds, gets behind something, and never runs again in that life.
 
 | File | What it holds |
 |---|---|
@@ -13,17 +24,16 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead: which shape stands on which box, and what grows between them. A box that moves takes its shape along |
 | [soil.rivet](soil.rivet) | Where the ground is grass, mud or track |
 | [kit.rivet](kit.rivet), [dressed.rivet](dressed.rivet) | The shapes themselves, and each player's machine putting them up |
+| [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
 | [stood.rivet](stood.rivet) | Tests that what is drawn stands where its box is |
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
-| [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |
-| [shapes.rivet](shapes.rivet) | What a bullet meets of them |
 | [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
 | [known.rivet](known.rivet) | Whom a player's machine is told of: enemies they see, hear, or may see in a moment |
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
-| [holding.rivet](holding.rivet) | What the fight is for: the side that holds the farm for three minutes wins |
+| [holding.rivet](holding.rivet) | What the fight is for: the side with more men in the farm holds it, and three minutes of that win |
 | [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player sees and is told when they die, and what each part of the farm is called |
 | [again.rivet](again.rivet) | A death again: K after it shows its last seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
 | [remember.rivet](remember.rivet), [aimed.rivet](aimed.rivet) | What a death is shown from: each frame your own screen drew, and each step of how whoever shot looked and held the gun |
@@ -33,12 +43,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [arena.rivet](arena.rivet) | One step of a soldier, from the library's parts: [rivet.walk](../../framework/walk.rivet) walks, [rivet.rifle](../../framework/rifle.rivet) holds and fires, [rivet.bullet](../../framework/bullet.rivet) flies. [The guide](../../docs/guides/soldier.md) makes one from nothing |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
-| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame. Whoever is far away waits until a move could be seen |
-| [steps.rivet](steps.rivet) | Who is far away takes a step from a row that all share: each way of going is walked once, by the same rules as a near soldier, and kept as 32 poses |
-| [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them: across him in a run, at the ready with the muzzle down, or on the sight in a combat stance |
-| [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls |
-| [swings.rivet](swings.rivet) | How a foot goes in the steps a walk doesn't have, measured from recordings: a stop, down on the knee, a quick step and stairs. Where it lands is worked out, never recorded |
-| [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
+| [others.rivet](others.rivet), [uniforms.rivet](uniforms.rivet) | The other soldiers on the screen, and what each side wears. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
 | [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
 | [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
 | [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
@@ -58,4 +63,4 @@ Add its box to field.rivet. If it is a wall, a hedge, a tree, a bale or boards o
 
 ## Whose work is in it
 
-[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in feet.rivet, are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine. The recorded steps in swings.rivet are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.
+[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in [rivet.feet](../../framework/feet.rivet), are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine. The recorded steps in [rivet.swings](../../framework/swings.rivet) are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.

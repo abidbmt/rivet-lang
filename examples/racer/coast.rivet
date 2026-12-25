@@ -1,0 +1,464 @@
+use track.{Track}
+use course.{part}
+use shape.{Bag, Shape, chance, cloud, rgb, times}
+use road.{AMBER, CHALK, CORAL, CREAM, NAVY, clear, hollow, turn}
+
+-- What stands around our own lap: a bay of salt islands, with one landmark for each part of the road, so that a driver
+-- knows by it what comes next. Everything is placed by the road's numbers and keeps clear of it.
+
+let SAND = rgb(232, 210, 164)
+let GRASS = rgb(122, 150, 84)
+let ROCK = rgb(164, 140, 118)
+let SALT = rgb(248, 246, 242)
+let WOOD = rgb(140, 98, 66)
+let ROOFS = 5
+
+fn hue(k: int) -> Color3 {
+    match k % ROOFS {
+        0 => CORAL
+        1 => AMBER
+        2 => rgb(58, 150, 160)
+        3 => CREAM
+        _ => NAVY
+    }
+}
+
+-- A place beside the road, `off` studs out from its edge on one side, at the height `y`.
+fn beside(track: Track, s: number, side: number, off: number, y: number) -> (Vector3, Vector3) {
+    let (at, up, ahead) = track.place(s % track.length, 0)
+    let out = ahead.Cross(up) * side
+    let flat = Vector3(out.X, 0, out.Z).Unit
+    let place = at + flat * (track.edge(s % track.length, side) + off)
+    (Vector3(place.X, y, place.Z), flat)
+}
+
+-- The middle of the ring that a long bend goes round.
+fn center(track: Track, name: string) -> Vector3 {
+    let (from, till) = part(name)
+    let (a, _, _) = track.place(math.lerp(from, till, 0.2), 0)
+    let (b, _, _) = track.place((from + till) / 2, 0)
+    let (c, _, _) = track.place(math.lerp(from, till, 0.8), 0)
+    let d = 2 * (a.X * (b.Z - c.Z) + b.X * (c.Z - a.Z) + c.X * (a.Z - b.Z))
+    let (p, q, r) = (a.X ^ 2 + a.Z ^ 2, b.X ^ 2 + b.Z ^ 2, c.X ^ 2 + c.Z ^ 2)
+    Vector3((p * (b.Z - c.Z) + q * (c.Z - a.Z) + r * (a.Z - b.Z)) / d, 0, (p * (c.X - b.X) + q * (a.X - c.X) + r * (b.X - a.X)) / d)
+}
+
+-- An island: sand at the water, grass or bare rock above it.
+fn island(shape: Shape, at: Vector3, wide: number, high: number, bare: bool = false) {
+    let rings = 7
+    let round = 28
+    var before: [int] = []
+
+    for i in 0..rings {
+        let f = i / rings
+        let now: [int] = []
+
+        for k in 0..round - 1 {
+            let angle = k * 2 * math.pi / round
+            let out = Vector3(math.cos(angle), 0, math.sin(angle))
+            let bumps = 0.78 + 0.34 * cloud(out.X * 1.7 + at.X, out.Z * 1.7 + at.Z)
+            let y = -8 + (high + 8) * (1 - f ^ 1.6) * (0.85 + 0.3 * cloud(f * 4 + at.X, k / 3 + at.Z))
+            let tint = if y < 5 { SAND } else if bare or cloud(k / 2, f * 7 + at.X) > 0.72 { ROCK } else { times(GRASS, 0.85 + 0.3 * cloud(k, f * 9)) }
+            now.push(shape.corner(at + out * (wide * f * bumps) + Vector3(0, y, 0), (out * high * 1.4 + Vector3(0, wide, 0)).Unit, tint))
+        }
+
+        if before.len() > 0 {
+            for k in 1..round {
+                shape.face(before[k], before[k % round + 1], now[k % round + 1], now[k])
+            }
+        }
+
+        -- Trees in loose groves, and rocks, from above the sand to below the top.
+        if i >= 2 and i < rings {
+            for k in 1..round {
+                let lot = cloud(k / 3 + at.X, i / 2 + at.Z)
+                let here = shape.points[now[k]].Lerp(shape.points[now[k % round + 1]], chance(k, i + at.X))
+
+                if here.Y < 9 {
+                    continue
+                }
+
+                if lot > (if bare { 0.74 } else { 0.5 }) {
+                    grove(shape, here, wide, k + i * 40)
+                } else if lot < 0.2 {
+                    rock(shape, here, 5 + wide * 0.02 * (1 + chance(i, k)), k)
+                }
+            }
+        }
+
+        before = now
+    }
+}
+
+-- A few dark, narrow trees close together. On a far, large island they are larger, so that one still sees them.
+fn grove(shape: Shape, at: Vector3, wide: number, lot: int) {
+    let tall = 15 + wide * 0.045
+
+    for k in 0..2 {
+        let angle = lot + k * 2.2
+        let foot = at + Vector3(math.cos(angle), 0, math.sin(angle)) * (tall * 0.42 * k) - Vector3(0, tall * 0.16, 0)
+        let high = tall * (0.75 + 0.5 * chance(lot, k))
+        let tint = times(rgb(64, 96, 62), 0.8 + 0.4 * chance(k, lot))
+        shape.tube([foot, foot + Vector3(0, high * 0.3, 0), foot + Vector3(0, high, 0)], [high * 0.12, high * 0.19, 0.3], 4, tint)
+    }
+}
+
+fn rock(shape: Shape, at: Vector3, size: number, lot: int) {
+    let turned = CFrame(at - Vector3(0, size * 0.3, 0)) * CFrame.Angles(chance(lot, 1) * 0.6 - 0.3, lot * 1.0, chance(lot, 2) * 0.6 - 0.3)
+    shape.block(turned, Vector3(size * 1.5, size, size), times(ROCK, 0.75 + 0.3 * chance(lot, 3)))
+}
+
+-- A heap of salt as it falls from the spout: ridges down its sides, a wall of planks round its foot, and the gantry
+-- that fills it.
+fn heap(shape: Shape, at: Vector3, wide: number, high: number) {
+    let round = 20
+    var before: [int] = []
+
+    for i in 0..5 {
+        let f = i / 5
+        let now: [int] = []
+
+        for k in 0..round - 1 {
+            let angle = k * 2 * math.pi / round
+            let out = Vector3(math.cos(angle), 0, math.sin(angle))
+            let ridge = 1 + (0.11 * chance(k, at.X) - 0.05) * (1 - f)
+            let tint = times(SALT, 0.8 + 0.2 * f - 0.1 * chance(k, i + at.Z))
+            now.push(shape.corner(at + out * (wide * (1 - f) ^ 1.15 * ridge) + Vector3(0, high * f, 0), (out * high + Vector3(0, wide, 0)).Unit, tint))
+        }
+
+        if before.len() > 0 {
+            for k in 1..round {
+                shape.face(before[k], before[k % round + 1], now[k % round + 1], now[k])
+            }
+        }
+
+        before = now
+    }
+
+    for k in 0..11 {
+        let place = |i: int| at + Vector3(math.cos(i * math.pi / 6), 0, math.sin(i * math.pi / 6)) * (wide * 1.04)
+        shape.bar(place(k) + Vector3(0, 6, 0), place(k + 1) + Vector3(0, 6, 0), 1.6, 12, times(WOOD, 0.8 + 0.3 * chance(k, at.Z)))
+        shape.bar(place(k), place(k) + Vector3(0, 15, 0), 2.6, 2.6, times(WOOD, 0.7))
+    }
+
+    let top = at + Vector3(0, high + 9, 0)
+    let foot = at + Vector3(wide * 1.5, 0, 0)
+    shape.bar(foot + Vector3(0, high * 0.3, 0), top, 4, 2.4, CORAL)
+    shape.bar(top, top - Vector3(0, 7, 0), 3, 3, NAVY)
+    shape.bar(foot, foot + Vector3(0, high * 0.34, 0), 3, 3, WOOD)
+}
+
+-- The lighthouse inside the screw: the road goes round it in one long slide.
+fn lighthouse(bag: Bag, at: Vector3) {
+    let shape = bag.of(.Steel)
+    island(shape, at, 300, 46)
+
+    for k in 0..6 {
+        let low = 40 + k * 42
+        let wide = 34 - k * 2.4
+        shape.tube([at + Vector3(0, low, 0), at + Vector3(0, low + 42, 0)], [wide, wide - 2.4], 18, if k % 2 == 0 { CREAM } else { CORAL })
+    }
+
+    let top = at + Vector3(0, 334, 0)
+    shape.tube([top, top + Vector3(0, 5, 0), top + Vector3(0, 5, 0), top], [26, 26, 14, 14], 18, NAVY)
+    bag.of(.Neon).tube([top + Vector3(0, 5, 0), top + Vector3(0, 27, 0)], [11, 11], 12, rgb(255, 226, 150))
+    shape.tube([top + Vector3(0, 27, 0), top + Vector3(0, 30, 0), top + Vector3(0, 46, 0)], [17, 17, 1], 18, NAVY)
+
+    for k in 0..8 {
+        let angle = k * 2 * math.pi / 9 + 0.3
+        let foot = at + Vector3(math.cos(angle) * 120, 28, math.sin(angle) * 120)
+        house(shape, foot, Vector3(-math.sin(angle), 0, math.cos(angle)), 34, 26, 20, hue(k), CHALK)
+    }
+}
+
+-- A house with a gable towards `out`.
+fn house(shape: Shape, foot: Vector3, out: Vector3, wide: number, deep: number, high: number, roof: Color3, wall: Color3) {
+    let right = out.Cross(Vector3.yAxis)
+    let y = Vector3(0, high, 0)
+    let ridge = Vector3(0, high + wide * 0.45, 0)
+    let (x, z) = (right * (wide / 2), out * (deep / 2))
+
+    for way in [-1, 1] {
+        let side = x * way
+        shape.shaded(foot + side - z, foot + side + z, foot + side + z + y, foot + side - z + y, right * way, times(wall, 0.8), wall)
+        shape.shaded(foot + z * way - x, foot + z * way + x, foot + z * way + x + y, foot + z * way - x + y, out * way, times(wall, 0.8), wall)
+        shape.flat(foot + z * way - x + y, foot + z * way + x + y, foot + z * way + ridge, foot + z * way + ridge, out * way, wall)
+        shape.flat(foot + side * 1.12 - z * 1.1 + y * 0.95, foot + side * 1.12 + z * 1.1 + y * 0.95, foot + z * 1.1 + ridge, foot - z * 1.1 + ridge, (right * way + Vector3.yAxis).Unit, roof)
+    }
+
+    let face = foot + z + out * 0.3
+    shape.flat(face - x * 0.55, face + x * 0.55, face + x * 0.55 + y * 0.72, face - x * 0.55 + y * 0.72, out, times(roof, 0.45))
+}
+
+-- A windmill that pumps the sea into the salt pans, its six sails turned to `out`.
+fn mill(shape: Shape, foot: Vector3, out: Vector3, high: number, sails: Color3) {
+    shape.tube([foot, foot + Vector3(0, high, 0)], [high * 0.17, high * 0.10], 12, CREAM)
+    shape.tube([foot + Vector3(0, high, 0), foot + Vector3(0, high * 1.18, 0)], [high * 0.13, 0.5], 12, NAVY)
+    let hub = foot + Vector3(0, high, 0) + out * (high * 0.16)
+    let right = out.Cross(Vector3.yAxis)
+
+    for k in 0..5 {
+        let angle = k * math.pi / 3 + foot.X
+        let way = right * math.cos(angle) + Vector3.yAxis * math.sin(angle)
+        let over = right * -math.sin(angle) + Vector3.yAxis * math.cos(angle)
+        let tip = hub + way * (high * 0.72)
+        shape.bar(hub, tip, 1.6, 1.6, WOOD)
+
+        for seen in [-1, 1] {
+            shape.flat(hub + way * (high * 0.14), tip, tip + over * (high * 0.17) + out * 2, hub + way * (high * 0.14) + over * (high * 0.09), out * seen, sails)
+        }
+    }
+}
+
+-- A boat with one leaning sail and a small one before it.
+fn boat(shape: Shape, at: Vector3, angle: number, size: number, sail: Color3) {
+    let way = Vector3(math.cos(angle), 0, math.sin(angle))
+    let right = way.Cross(Vector3.yAxis)
+    let y = Vector3.yAxis
+    let (bow, stern) = (at + way * (size * 0.55) + y * (size * 0.16), at - way * (size * 0.42) + y * (size * 0.12))
+
+    for side in [-1, 1] {
+        let rail = at + right * (side * size * 0.17) + y * (size * 0.12)
+        let keel = at - y * (size * 0.05)
+        let out = (right * side - y * 0.3).Unit
+        shape.flat(bow, rail, keel, keel, out, CHALK)
+        shape.flat(rail, stern + right * (side * size * 0.12), keel - way * (size * 0.38), keel, out, CHALK)
+        shape.flat(bow, rail, stern + right * (side * size * 0.12), stern, y, WOOD)
+        let mast = at + way * (size * 0.08)
+        shape.flat(mast + y * (size * 0.2), stern + y * (size * 0.1), mast + y * (size * 1.15) - way * (size * 0.05), mast + y * (size * 1.2), right * side, sail)
+        shape.flat(mast + y * (size * 0.95), mast + y * (size * 0.18) + way * (size * 0.06), bow + y * (size * 0.06), bow + y * (size * 0.06), right * side, CREAM)
+    }
+
+    shape.bar(at, at + way * (size * 0.08) + y * (size * 1.22), size * 0.025, size * 0.025, WOOD)
+}
+
+-- The boathouses and the terraces along the start, on a quay of their own.
+fn quay(track: Track, shape: Shape) {
+    let (from, _) = part("home")
+    let (_, till) = part("line")
+    let long = track.length - from + till
+
+    for k in 0..math.floor(long / 60) - 1 {
+        let s = (from + 30 + k * 60) % track.length
+
+        for side in [-1, 1] {
+            let (at, out) = beside(track, s, side, 0, 0)
+            let (road, _, ahead) = track.place(s, 0)
+            let deck = road.Y + 6
+            shape.block(CFrame.fromMatrix(at + out * 68 + Vector3(0, -10, 0), ahead.Cross(Vector3.yAxis), Vector3.yAxis, -ahead), Vector3(120, deck + 10, 60.2), CHALK)
+
+            if side > 0 or k % 8 == 3 {
+                -- Terraces: six steps with people on them.
+                for row in 0..6 {
+                    let foot = at + out * (18 + row * 9) + Vector3(0, deck, 0)
+                    shape.block(CFrame.fromMatrix(foot, ahead.Cross(Vector3.yAxis), Vector3.yAxis, -ahead), Vector3(9, 4 + row * 4, 60), if row % 2 == 0 { CHALK } else { rgb(196, 214, 214) })
+
+                    for seat in 0..11 {
+                        if chance(k * 31 + row * 7 + seat, side) > 0.35 {
+                            let place = foot + ahead * (seat * 5 - 27) + Vector3(0, 4 + row * 4, 0)
+                            let color = hue(math.floor(chance(seat + row * 13, k) * 5))
+                            shape.bar(place, place + Vector3(0, 3.4, 0), 1.9, 1.3, color)
+                            shape.bar(place + Vector3(0, 3.5, 0), place + Vector3(0, 4.9, 0), 1.2, 1.2, rgb(196, 146, 112))
+                        }
+                    }
+                }
+
+                -- A striped awning over them.
+                let back = at + out * 80 + Vector3(0, deck + 62, 0)
+                let front = at + out * 22 + Vector3(0, deck + 52, 0)
+
+                for i in 0..5 {
+                    let (a, b) = (ahead * (i * 10 - 30), ahead * (i * 10 - 20))
+
+                    for seen in [-1, 1] {
+                        shape.flat(back + a, back + b, front + b, front + a, Vector3(0, seen, 0), if i % 2 == 0 { CORAL } else { CREAM })
+                    }
+                }
+
+                shape.bar(back - Vector3(0, 62, 0), back, 2, 2, WOOD)
+            } else {
+                let wide = 44 + 10 * chance(k, 3)
+                house(shape, at + out * 50 + Vector3(0, deck, 0), -out, wide, 56, 30 + 14 * chance(k, 9), hue(k), if k % 3 == 0 { rgb(196, 220, 218) } else { CHALK })
+            }
+        }
+    }
+
+    -- Two masts with a row of pennants between them, over the line.
+    let (a, out) = beside(track, 13, 1, 6, 0)
+    let (b, _) = beside(track, 13, -1, 6, 0)
+    let (road, _, ahead) = track.place(13, 0)
+    let top = road.Y + 74
+
+    for foot in [a, b] {
+        shape.tube([foot, Vector3(foot.X, top + 14, foot.Z)], [3, 1.4], 10, WOOD)
+    }
+
+    shape.bar(Vector3(a.X, top, a.Z), Vector3(b.X, top, b.Z), 1, 1, WOOD)
+    let wide = (a - b).Magnitude
+
+    for i in 0..11 {
+        let x = b + out * (wide * (i + 0.1) / 12) + Vector3(0, top, 0)
+
+        for seen in [-1, 1] {
+            shape.flat(x, x + out * (wide * 0.8 / 12), x + out * (wide * 0.4 / 12) - Vector3(0, 13, 0), x + out * (wide * 0.4 / 12) - Vector3(0, 13, 0), ahead * seen, hue(i))
+        }
+    }
+}
+
+-- What stands along the edges of one stretch: posts with pennants, and boards with arrows on the outer side of a bend.
+pub fn edges(track: Track, bag: Bag, from: number, till: number) {
+    let shape = bag.of(.Steel)
+
+    -- Low bollards close together: they flick past at the edge of the eye.
+    for k in math.ceil(from / 25)..math.ceil(till / 25) - 1 {
+        let s = k * 25
+
+        if hollow(track, s) {
+            continue
+        }
+
+        for side in [-1, 1] {
+            let (at, up, _) = track.place(s, track.edge(s, side) * side)
+            shape.bar(at - up * 1, at + up * 2.6, 1.3, 1.3, if k % 4 == 0 { CORAL } else { CHALK })
+        }
+    }
+
+    for k in math.ceil(from / 75)..math.ceil(till / 75) - 1 {
+        let s = k * 75
+
+        if hollow(track, s) or s < 1000 or s > track.length - 1100 {
+            continue
+        }
+
+        let bend = turn(track, s)
+
+        for side in [-1, 1] {
+            let (at, up, ahead) = track.place(s, track.edge(s, side) * side)
+            let out = ahead.Cross(up) * side
+            let foot = at + out * 1.5 - up * 2
+
+            if bend * side > 0.14 {
+                -- The road turns away from this side: its board points along the bend.
+                let y = Vector3.yAxis
+                let along = Vector3(ahead.X, 0, ahead.Z).Unit
+                let look = (-along * 0.8 - Vector3(out.X, 0, out.Z) * 0.6).Unit
+                let right = look.Cross(y)
+                let middle = foot + out * 7 + y * 11
+                shape.bar(foot, middle, 1.4, 1.4, WOOD)
+                let point = if right.Dot(-out) > 0 { 1 } else { -1 }
+                shape.flat(middle - right * 9 - y * 6, middle + right * 9 - y * 6, middle + right * 9 + y * 6, middle - right * 9 + y * 6, look, NAVY)
+                shape.flat(middle - right * 9 - y * 6, middle + right * 9 - y * 6, middle + right * 9 + y * 6, middle - right * 9 + y * 6, -look, CHALK)
+
+                for i in [-1, 0, 1] {
+                    let tip = middle + right * (point * (i * 5.4 + 2.4)) + look * 0.15
+                    let back = right * (point * -3.4)
+                    let thick = right * (point * -2.2)
+                    shape.flat(tip, tip + thick, tip + thick + back + y * 4, tip + back + y * 4, look, AMBER)
+                    shape.flat(tip, tip + thick, tip + thick + back - y * 4, tip + back - y * 4, look, AMBER)
+                }
+            } else if k % 2 == 0 {
+                let top = foot + up * 17
+                shape.bar(foot, top, 0.8, 0.8, CHALK)
+
+                for seen in [-1, 1] {
+                    shape.flat(top, top - up * 5, top - up * 2.5 - ahead * 9 + out * 2, top - up * 2.5 - ahead * 9 + out * 2, out * seen, hue(k // 2 + side))
+                }
+            }
+        }
+    }
+}
+
+-- All that stands in the bay.
+pub fn bay(track: Track) -> [Bag] {
+    let near = Bag()
+    quay(track, near.of(.Steel))
+
+    let marks = Bag()
+    let shape = marks.of(.Steel)
+    lighthouse(marks, center(track, "screw"))
+
+    -- Kettle: a hill with the great mill, which one sees from the top of the plunge.
+    let kettle = center(track, "kettle")
+    island(shape, kettle, 82, 16)
+    mill(shape, kettle + Vector3(0, 12, 0), Vector3(-1, 0, 0.1).Unit, 150, CORAL)
+
+    -- The jump: two tall sails stand like a gate beside the gap.
+    let (from, till) = part("gap")
+
+    for side in [-1, 1] {
+        for (s, color) in [(from, CORAL), (till, AMBER)] {
+            let (foot, out) = beside(track, s, side, 22, -8)
+            let (road, _, ahead) = track.place(s, 0)
+            let top = Vector3(foot.X, road.Y + 105, foot.Z)
+            shape.tube([foot, top], [4.5, 1.5], 10, WOOD)
+
+            for seen in [-1, 1] {
+                shape.flat(top, top - Vector3(0, 92, 0), top - Vector3(0, 88, 0) + out * 58, top - Vector3(0, 40, 0) + out * 22, ahead * seen, color)
+            }
+        }
+    }
+
+    -- The wall: a row of mills on the outer side, whose sails one passes at full speed.
+    let (wall, end) = part("wall")
+
+    for k in 0..6 {
+        let s = wall + (end - wall) * (k + 0.5) / 7
+        let side = if turn(track, s) > 0 { 1 } else { -1 }
+        let (foot, out) = beside(track, s, side, 170, 0)
+        island(shape, foot, 95, 20)
+        mill(shape, foot + Vector3(0, 14, 0), -out, 130, hue(k))
+    }
+
+    -- The alley: heaps of white salt on both sides.
+    let (alley, top) = part("alley")
+
+    for k in 0..math.floor((top - alley) / 80) {
+        for side in [-1, 1] {
+            let (foot, _) = beside(track, alley + k * 80, side, 62 + 26 * chance(k, side), -4)
+
+            if clear(track, foot, 85) {
+                heap(shape, foot, 40 + 22 * chance(side, k), 62 + 50 * chance(k, side + 5))
+            }
+        }
+    }
+
+    -- Islands with houses, boats and rocks, wherever the road leaves room.
+    let far = Bag()
+    let open = far.of(.Steel)
+
+    for i in 0..13 {
+        for j in 0..15 {
+            let x = -2600 + i * 560 + 380 * chance(i, j)
+            let z = -4500 + j * 560 + 380 * chance(j, i + 20)
+            let at = Vector3(x, 0, z)
+            let kind = chance(i * 7 + 1, j * 3 + 2)
+
+            if kind < 0.34 {
+                let wide = 120 + 150 * chance(i, j + 60)
+
+                if clear(track, at, wide + 90) and (at - center(track, "screw")).Magnitude > wide + 330 {
+                    island(open, at, wide, 26 + 70 * chance(j, i), kind < 0.1)
+
+                    for k in 0..4 {
+                        let angle = k * 1.1 + i
+                        let foot = at + Vector3(math.cos(angle), 0, math.sin(angle)) * (wide * 0.42) + Vector3(0, 14, 0)
+                        house(open, foot, Vector3(math.cos(angle), 0, math.sin(angle)), 30, 30, 34, hue(k + j), CHALK)
+                    }
+                }
+            } else if clear(track, at, 130) and (at - center(track, "screw")).Magnitude > 330 {
+                for k in 0..math.floor(kind * 4) {
+                    boat(open, at + Vector3(k * 70 - 60, 0, 50 * chance(k, i)), 0.6 + 0.5 * chance(i, k), 38 + 30 * chance(k, j), hue(i + j + k))
+                }
+            }
+        }
+    }
+
+    -- High islands far out, so that the sea ends somewhere.
+    for k in 0..15 {
+        let angle = k * 2 * math.pi / 16
+        let at = Vector3(1300 + math.cos(angle) * 6600, 0, -100 + math.sin(angle) * 6600)
+        island(open, at, 900 + 500 * chance(k, 2), 260 + 380 * chance(k, 4), k % 3 == 0)
+    }
+
+    [near, marks, far]
+}

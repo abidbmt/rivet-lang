@@ -23,9 +23,10 @@ pub struct Aim {
     off: number = 1
     sway: number = 0
 
-    -- Down behind something, and the step at which that changes.
+    -- Down behind something, the step at which that changes, and for how many steps bullets have kept them there.
     down: bool = false
     turns: int = 0
+    cowers: int = 0
     burst: int = 0
     waits: int = 0
 }
@@ -111,6 +112,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     -- Up and down.
     let covered = cover != nil and (feet - body.at).Unit.Dot(cover) > 0.4
     let changes = not ready
+    let since = clock - who.struck
+    let hit = since >= 0 and since < fighting.shocked_for
     let scared = near.arms.shaken > 0.45 or who.scared > clock
 
     -- The careful one is up for less long, the bold one for longer.
@@ -121,12 +124,16 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     if covered {
-        if scared {
-            -- Down, and down for as long as they go on passing.
+        if hit {
+            aim.down = true
+        } else if scared and aim.cowers < fighting.cowers_for / dares * RATE {
+            -- Down while they pass, but not without end: then he fires back all the same.
+            aim.cowers += 1
             aim.down = true
             aim.turns = math.max(aim.turns, tick + math.floor(fighting.hide_for * RATE * 0.5))
         } else if tick > aim.turns {
             aim.down = not aim.down
+            aim.cowers = if aim.down { 0 } else { aim.cowers }
             aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for * dares }) * RATE * luck.NextNumber(0.6, 1.5))
         }
     } else {
@@ -134,9 +141,19 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.down = true
     }
 
-    let hidden = covered and (aim.down or changes or rifle.rounds == 0)
+    -- Nobody fires before the leader says so, and those who went round stay down until all of them are there.
+    let squad = if who.player == nil { evening.squad_of(who) } else { nil }
+    let gathers = squad != nil and squad.scheme is .Round and who.job == .Round and not squad.told_there and not scared
+    let quiet = gathers or squad?.quiet == true
+
+    -- Whoever hasn't fired yet hasn't got the range.
+    if quiet {
+        aim.off = 1
+    }
+
+    let hidden = covered and (aim.down or gathers or changes or rifle.rounds == 0)
     hands.legs.crouch = hidden or not covered
-    hands.legs.aim = not hidden and not hands.legs.run
+    hands.legs.aim = not hidden and not hit and not hands.legs.run
 
     let settles = 1 / (fighting.settles_in * RATE)
     let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
@@ -150,8 +167,12 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let wild = Vector3(math.sin(t * 1.7) + 0.6 * math.sin(t * 3.1 + 1), math.sin(t * 1.3 + 2) + 0.6 * math.sin(t * 2.7), 0) * miss
     let way = mark.Unit
     let now = aim.look.at
-    let yaw = math.atan2(-way.X, -way.Z) + wild.X
-    let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), math.asin(math.clamp(way.Y, -1, 1)) + wild.Y, 0)
+
+    -- What the shots did to the rifle's look is taken off, or it would point higher with every one.
+    let pushed = rifle.hold.rest + rifle.hold.climb.at * 0.7
+    let yaw = math.atan2(-way.X, -way.Z) + wild.X - math.rad(pushed.X)
+    let pitch = math.asin(math.clamp(way.Y, -1, 1)) + wild.Y - math.rad(pushed.Y)
+    let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), pitch, 0)
     aim.look = settled(aim.look, fighting.follow, 0.9, to, 1 / RATE)
 
     if aim.burst > 0 or (aim.look.at - Vector3(hands.legs.yaw, hands.legs.pitch, 0)).Magnitude > miss * STILL {
@@ -175,7 +196,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     -- Whoever keeps them down fires at where they were too.
     let recent = who.foe_seen or clock - who.foe_last < if who.keeps { fighting.remember_for } else { 3 }
 
-    if hidden or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
+    if hidden or hit or quiet or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
         aim.burst = 0
         return true
     }

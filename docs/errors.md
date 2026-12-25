@@ -696,6 +696,7 @@ heal(5, 10)
 main.rivet:5:1: error[values]: `heal` takes 1 value, and is given 2
   5 | heal(5, 10)
     | ^^^^^^^^^^^
+   help: it is `heal(amount: int)`
 ```
 
 The same for a struct made with a field missing or named twice, an enum case with values, and a pattern that names more values than its case holds.
@@ -1860,14 +1861,14 @@ Luau gives a function at most 200 local names alive at once and 255 registers. R
 ## `planned`: a form that is planned, not built yet
 
 ```rivet,fails
-let whole = 3.0 as int
+let three = 3 is int
 ```
 
 ```text
-main.rivet:1:13: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
-  1 | let whole = 3.0 as int
-    |             ^^^^^^^^^^
-   help: language.md lists what is built and what is planned
+main.rivet:1:13: error[planned]: `is` other than from one Roblox class to another is planned, not built yet
+  1 | let three = 3 is int
+    |             ^^^^^^^^
+   help: until then: `shape is .Flat` asks for a case, `x != nil` whether it is there, and `match` goes over an enum's cases
 ```
 
 Rivet reads every form it is planned to have, so a planned form doesn't clash with a built one later; the checker turns away the ones not built yet. [language.md](../language.md) lists both.

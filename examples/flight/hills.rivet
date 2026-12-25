@@ -1,0 +1,101 @@
+use heights.{TABLES, Table}
+
+-- How high the ground stands at a place: what one can land on and fly into. Between the points of heights.rivet it is
+-- read off, so it is off by a metre or two in most places, and by ten and more on a cliff; the runway is even.
+
+let APART = 40
+
+-- The world comes again after so many metres.
+let AROUND = 72000
+
+-- The runway's height, its middle, and half its length and width with some grass around it.
+let RUNWAY = Vector3(1900, 9, -9000)
+let HALF = Vector2(1550, 100)
+
+-- What two letters stand for: art/land.py counts from `#`, without `<`, the backslash and the braces.
+let FIRST = 35
+let LETTERS = 88
+
+struct Isle {
+    -- Its corner, in metres, and how many points it has each way.
+    from: Vector3
+    points: int
+
+    -- The heights in fifths of a metre, a row of x after another.
+    heights: buffer
+}
+
+fn letter(at: string, spot: int) -> int {
+    let code = string.byte(at, spot)
+    code - FIRST - (if code > 125 { 4 } else if code > 123 { 3 } else if code > 92 { 2 } else if code > 60 { 1 } else { 0 })
+}
+
+fn opened(table: Table) -> Isle {
+    let points = table.wide // APART + 1
+    let heights: buffer = buffer.create(points * points * 2)
+
+    for (z, row) in table.rows.enumerate() {
+        for k in 0..string.len(row.heights) // 2 - 1 {
+            let height = letter(row.heights, k * 2 + 1) * LETTERS + letter(row.heights, k * 2 + 2)
+            buffer.writeu16(heights, ((z - 1) * points + row.from + k) * 2, height)
+        }
+    }
+
+    Isle(from: table.middle - Vector3(table.wide / 2, 0, table.wide / 2), points: points, heights: heights)
+}
+
+let isles = TABLES.map(opened)
+
+-- In metres over the sea, at a place in metres from where one starts. Over the sea it is 0.
+pub fn ground_at(place: Vector3) -> number {
+    let x = (place.X + AROUND / 2) % AROUND - AROUND / 2
+    let z = (place.Z + AROUND / 2) % AROUND - AROUND / 2
+
+    if math.abs(x - RUNWAY.X) < HALF.X and math.abs(z - RUNWAY.Z) < HALF.Y {
+        return RUNWAY.Y
+    }
+
+    for isle in isles {
+        let a = (x - isle.from.X) / APART
+        let b = (z - isle.from.Z) / APART
+
+        if a < 0 or b < 0 or a >= isle.points - 1 or b >= isle.points - 1 {
+            continue
+        }
+
+        let i = math.floor(a)
+        let j = math.floor(b)
+        let at = |right: int, down: int| buffer.readu16(isle.heights, ((j + down) * isle.points + i + right) * 2)
+        let near = math.lerp(at(0, 0), at(1, 0), a - i)
+        let far = math.lerp(at(0, 1), at(1, 1), a - i)
+        return math.lerp(near, far, b - j) / 5
+    }
+
+    0
+}
+
+test("the ground is even on the runway, high on the mountains and nothing over the sea") {
+    expect(ground_at(Vector3(1900, 0, -9000)) == 9)
+    expect(ground_at(Vector3(400, 0, -8950)) == 9)
+    expect(ground_at(Vector3.zero) == 0)
+
+    -- The highest place of Haven, and the same a world further.
+    var top = 0.0
+    var there = Vector3.zero
+
+    for x in 0..149 {
+        for z in 0..149 {
+            let place = Vector3(-1300 + x * 100, 0, -18000 + z * 100)
+            let height = ground_at(place)
+
+            if height > top {
+                top = height
+                there = place
+            }
+        }
+    }
+
+    print("the highest place is {math.round(top)} m")
+    expect(top > 900 and top < 1300)
+    expect(math.abs(ground_at(there + Vector3(AROUND, 0, -AROUND)) - top) < 0.01)
+}

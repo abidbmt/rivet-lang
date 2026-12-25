@@ -51,10 +51,15 @@ pub struct Skin {
 }
 
 let GLASS = Color3.fromRGB(38, 48, 46)
-let BURNT = Color3.fromRGB(26, 24, 22)
-let SOOT = Color3.fromRGB(70, 66, 62)
+let BURNT = Color3.fromRGB(62, 55, 50)
+let SOOT = Color3.fromRGB(128, 122, 116)
 
-pub client fn still(part: BasePart, folder: Folder) {
+pub fn still(part: BasePart, folder: Folder) {
+    -- Roblox takes every model in with both its sides drawn, and then a driver looks at the hull's own back.
+    if let mesh = part as? MeshPart {
+        mesh.DoubleSided = false
+    }
+
     part.Anchored = true
     part.CanCollide = false
     part.CanTouch = false
@@ -62,14 +67,14 @@ pub client fn still(part: BasePart, folder: Folder) {
     part.Parent = folder
 }
 
-client fn copy(from: MeshPart, paint: Color3, folder: Folder) -> MeshPart {
+fn copy(from: MeshPart, paint: Color3, folder: Folder) -> MeshPart {
     let part = from.Clone()!
     part.Color = paint
     still(part, folder)
     part
 }
 
-client fn wear(skin: Skin, from: MeshPart, moves: Moves, paint: Color3, folder: Folder, at: CFrame = CFrame.identity) {
+fn wear(skin: Skin, from: MeshPart, moves: Moves, paint: Color3, folder: Folder, at: CFrame = CFrame.identity) {
     let part = copy(from, paint, folder)
     let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance
 
@@ -81,7 +86,7 @@ client fn wear(skin: Skin, from: MeshPart, moves: Moves, paint: Color3, folder: 
     skin.worn.push(Worn(part: part, moves: moves, off: at * from.PivotOffset.Inverse(), look: look))
 }
 
-pub client fn dress(kind: Kind, vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
+pub fn dress(kind: Kind, vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     match kind {
         Heron => heron(vehicle, paint, folder)
         Truck => truck(vehicle, paint, folder)
@@ -89,10 +94,15 @@ pub client fn dress(kind: Kind, vehicle: Vehicle, paint: Color3, folder: Folder)
 }
 
 -- A wheel shows its outer side on the left too, and the spare one leans there on the hull.
-client let LEFT = CFrame.Angles(0, math.pi, 0)
-client let SPARE = CFrame(Vector3(-1.038, 1.14, 0) * METRE) * LEFT * CFrame.Angles(0, 0, math.rad(20))
+fn left() -> CFrame {
+    CFrame.Angles(0, math.pi, 0)
+}
 
-client fn heron(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
+fn spare() -> CFrame {
+    CFrame(Vector3(-1.038, 1.14, 0) * METRE) * left() * CFrame.Angles(0, 0, math.rad(20))
+}
+
+fn heron(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     let model = Skins.heron
     let skin = Skin()
     wear(skin, model.Hull, .Hull, paint, folder)
@@ -100,21 +110,21 @@ client fn heron(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     skin.worn[2].flap = true
     wear(skin, model.Turret, .Turret, paint, folder)
     wear(skin, model.Gun, .Gun, paint, folder)
-    wear(skin, model.Wheel, .Hull, paint, folder, SPARE)
+    wear(skin, model.Wheel, .Hull, paint, folder, spare())
     roll(skin, model.Wheel, vehicle, paint, folder)
     skin
 }
 
-client fn roll(skin: Skin, from: MeshPart, vehicle: Vehicle, paint: Color3, folder: Folder) {
+fn roll(skin: Skin, from: MeshPart, vehicle: Vehicle, paint: Color3, folder: Folder) {
     let hub = from.PivotOffset.Inverse()
 
     for wheel in 1..vehicle.chassis.axles.len() * 2 {
         let part = copy(from, paint, folder)
-        skin.rounds.push(Round(part: part, wheel: wheel, off: if wheel % 2 == 1 { hub } else { LEFT * hub }))
+        skin.rounds.push(Round(part: part, wheel: wheel, off: if wheel % 2 == 1 { hub } else { left() * hub }))
     }
 }
 
-client fn truck(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
+fn truck(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     let model = Skins.truck
     let skin = Skin()
     wear(skin, model.Hull, .Hull, paint, folder)
@@ -131,17 +141,37 @@ client fn truck(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     skin
 }
 
--- What a fire leaves: black where the paint was, and soot on the rest.
-pub client fn burn(skin: Skin) {
-    for worn in skin.worn {
-        worn.part.Color = BURNT
+-- What isn't drawn for who drives it: his flap is open, and the barrel would swing through his view.
+pub fn hides(worn: Worn) -> bool {
+    worn.flap or worn.moves == .Gun
+}
 
+-- Their pictures, before anybody sees them: without theirs they are white.
+pub client fn load_skins() {
+    await ContentProvider.PreloadAsync([Skins.cabin, Skins.heron, Skins.truck, Skins.marks])
+}
+
+-- What a fire has left so far, 0 for nothing and 1 for all: black where the paint was, and soot on the rest.
+pub client fn char(skin: Skin, paint: Color3, share: number) {
+    let soot = Color3.new(1, 1, 1).Lerp(SOOT, share)
+
+    for worn in skin.worn {
         if worn.glass {
-            worn.part.Transparency = 1
+            worn.part.Transparency = if share > 0.4 { 1 } else { 0.7 }
+        } else {
+            worn.part.Color = paint.Lerp(BURNT, share)
         }
 
         if let look = worn.look {
-            look.Color = SOOT
+            look.Color = soot
+        }
+    }
+
+    for round in skin.rounds {
+        round.part.Color = paint.Lerp(BURNT, share)
+
+        if let look = round.part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+            look.Color = soot
         }
     }
 }

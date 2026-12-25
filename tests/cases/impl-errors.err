@@ -26,4 +26,4 @@ impl-errors.rivet:41:11: error[no-member]: Model has no `top`
 impl-errors.rivet:44:10: error[planned]: an `impl` inside a block is planned, not built yet
   44 |     impl Model {
      |          ^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: write it at the top level, above this function

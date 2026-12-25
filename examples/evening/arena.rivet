@@ -13,7 +13,7 @@ use valley.{field}
 
 -- Steps by which others are shown nearer to now than what was told of them. Whoever reaches cover is safe that
 -- much sooner; a body this heavy leaves the way it had by two centimetres before the next word comes.
-let NEARER = 6
+pub let NEARER = 6
 
 let REACH = (SEEN + 20) * METRE
 
@@ -118,11 +118,26 @@ let rules = Rules(
 -- What a soldier's doings sound like, one function for each file that plays some.
 pub client let heard: [fn(Noise)] = []
 
-pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
+-- The last shot heard from each soldier, and when. One who has only just come may be told of it both from afar and by
+-- the arena, which now knows of him.
+client let shots: [int: (int, number)] = [:]
+
+client fn hear(sound: Noise) {
+    if let Shot(of, number, _, _) = sound {
+        let (last, at) = shots[of] ?? (0, 0)
+        shots[of] = (number, os.clock())
+
+        if number == last and os.clock() - at < 1 {
+            return
+        }
+    }
+
     for play in heard {
         play(sound)
     }
-})
+}
+
+pub client let screen = screen_of(rules, Players.LocalPlayer!, hear)
 
 pub let arena = host(rules)
 
@@ -131,15 +146,13 @@ arena.rules.sees = may_see
 
 -- A shot is heard, and its bullet seen, also from somebody whom this player's machine isn't told of.
 client remote fn far_shot(shot: Noise) {
-    for play in heard {
-        play(shot)
-    }
+    hear(shot)
 }
 
 arena.overheard.push(|of, noise| {
     if let Shot(_, _, from, _) = noise {
         for viewer in arena.viewers {
-            if viewer.knows[of] == nil and not viewer.fresh and viewer.from_where.any(|at| (at - from).Magnitude < REACH) {
+            if viewer.knows[of] == nil and viewer.from_where.any(|at| (at - from).Magnitude < REACH) {
                 far_shot(viewer.player, noise)
             }
         }

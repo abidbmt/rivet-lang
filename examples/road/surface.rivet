@@ -1,6 +1,6 @@
 use fields.{Land, Skin, VERGE, bent, land_at}
 use ground.{Cover, Valley}
-use numbers.{SIDE, WEST}
+use numbers.{SIDE}
 
 -- The ground as one surface of triangles that share their corners, from the numbers the wheels use: a stretch at a time,
 -- from the wall in the north to the one in the south. Along the road the corners lie in rows across it, close where the
@@ -13,11 +13,11 @@ let CELL = 5
 let ACROSS = [-VERGE, -9, -7, -5.2, -3.9, -3.2, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.2, 3.9, 5.2, 7, 9, VERGE]
 
 -- The road's picture is so many metres wide and long. Its edges are the grass beside it.
-let STRIP = 10.4
+pub let STRIP = 10.4
 let LONG = 12
 
 -- And the fields' pictures.
-let TILE = 5.2
+let TILE = 5
 
 -- No corner of a field lies closer to the road's last ones than this.
 let APART = 1
@@ -88,10 +88,10 @@ fn road_skin(valley: Valley, x: number) -> Skin {
     }
 }
 
--- How light the ground is at a place, from -4 to 4: patches as large as a house and as large as a field, so that the
+-- How light the ground is at a place, from -2 to 2: patches as large as a house and as large as a field, so that the
 -- picture isn't seen to repeat.
 pub fn patches(x: number, z: number) -> int {
-    math.round(math.clamp(math.noise(x / 9, z / 9) * 3 + math.noise(x / 47, z / 47, 5) * 6, -4, 4))
+    math.round(math.clamp(math.noise(x / 9, z / 9) * 2 + math.noise(x / 47, z / 47, 5) * 2.5, -2, 2))
 }
 
 -- What lies between two places from west to east, both a multiple of `CELL` from the valley's end.
@@ -183,13 +183,13 @@ fn sew(made: Surface, land: Valley, west: [int], east: [int], edge: [int]) {
 -- here and there, and through it one would see the sky as a dot of light, from far off and through a sight above all.
 let COARSE = 10
 
-pub fn under(land: Valley) -> Surface {
+pub fn under(land: Valley, from: int, to: int) -> Surface {
     let made = Surface()
     let row = SIDE * 2 // COARSE + 1
 
-    for i in 0..-WEST * 2 // COARSE {
+    for i in 0.. (to - from) // COARSE {
         for j in 0..row - 1 {
-            let (x, z) = (WEST + i * COARSE, j * COARSE - SIDE)
+            let (x, z) = (from + i * COARSE, j * COARSE - SIDE)
             made.points.push(Vector3(x, lowest(land, x, z) - 0.3, z))
             made.ups.push(Vector3.yAxis)
             made.offs.push(0)

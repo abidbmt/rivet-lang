@@ -2,7 +2,7 @@ use battle.{with_crew}
 use drive.{placed}
 use front.{orders}
 use ground.{ground}
-use seats.{man_led_by, numbered, others}
+use seats.{man_led_by, numbered, others, take_seat}
 use things.{Car}
 
 -- The whole road, there and half of the way back: who holds a place comes when a player's car does, and with the last of
@@ -16,6 +16,17 @@ fn put(car: Car, x: number) {
 
 fn theirs() -> [Car] {
     others(0).filter(|car| car.side == .East and not car.lost)
+}
+
+-- They come when a player sees the valley, and it takes some seconds to make.
+test fn come() {
+    for _ in 1..60 {
+        if theirs().len() > 0 {
+            return
+        }
+
+        await task.wait(0.2)
+    }
 }
 
 -- Drives up to the place that is next, and everybody there is lost. Gives how many they were.
@@ -37,7 +48,7 @@ test fn clear(car: Car) -> int {
 
 test("the road is cleared place after place, the truck gets through, and it goes back against more of them") {
     let ana = await join("Ana")
-    await task.wait(1)
+    await come()
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
     expect(orders.name == "the first bend" and orders.left == 1)
     var came = 0
@@ -48,9 +59,12 @@ test("the road is cleared place after place, the truck gets through, and it goes
 
     expect(came == 13 and orders.name == "the farm" and orders.left == 0)
     let truck = others(0).find(|one| one.model == .Truck and one.side == .West)!
-    expect(truck.motion.at.X < 600)
-    put(truck, 600)
-    await task.wait(9)
+    expect(truck.motion.at.X < 560)
+
+    -- Where no wreck stands: it would be thrown off it.
+    let free = [600, 590, 580, 570].find(|x| others(0).all(|one| math.abs(one.motion.at.X - x) > 12))!
+    put(truck, free)
+    await task.wait(13)
     print("the truck at {truck.motion.at.X}")
     expect(orders.word == "The truck is through.")
 
@@ -60,25 +74,35 @@ test("the road is cleared place after place, the truck gets through, and it goes
     expect(orders.name == "the mud")
 }
 
-test("with the next place far away, one of them comes to meet us") {
+test("a place is ours when one of our cars is there, and with the next one far away somebody comes to meet us") {
     let ana = await join("Ana")
-    await task.wait(1)
+    await come()
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
 
-    -- Two places are cleared from the camp.
-    for _ in 1..2 {
-        for one in theirs() {
-            with_crew(one).lost = true
-        }
+    -- At the wheel, so that the car stays where it is.
+    take_seat(ana, 1)
 
-        await task.wait(2)
+    for one in theirs() {
+        with_crew(one).lost = true
     }
 
-    expect(orders.name == "the ford")
-    let far = orders.at - car.motion.at.X
-    let away = theirs().map(|one| (one.motion.at.Position - car.motion.at.Position).Magnitude)
-    print("they are {away} m away, and the ford {far}")
+    -- Nobody is left there, and we are at the camp: somebody comes from the place after it.
+    await task.wait(2)
+    expect(orders.name == "the first bend" and orders.open and theirs().len() == 1)
+    let before = theirs()[1].motion.at.X
+    await task.wait(14)
+    let after = theirs()[1].motion.at.X
+    print("he came from {before} to {after}")
 
-    -- From how near depends on where nobody of ours sees him.
-    expect(far > 400 and away.any(|one| one < far - 50))
+    -- Uphill from a stand he is slow.
+    expect(after < before - 5)
+
+    -- When he is lost too, and the way stays quiet, there is one more.
+    with_crew(theirs()[1]).lost = true
+
+    await task.wait(10)
+    expect(orders.open and theirs().len() == 1)
+    put(car, -600)
+    await task.wait(1)
+    expect(orders.name == "the second bend" and not orders.open)
 }

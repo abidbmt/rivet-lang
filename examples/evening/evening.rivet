@@ -1,7 +1,8 @@
+use approach.{before_the_farm}
 use rivet.act.{RATE}
+use rivet.shapes.{Part}
 use arena.{arena}
 use bags.{bags_pass, dig, digging, left_to_dig, why_not}
-use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
 use care.{care_passes, gone, help, hurt, lift, load, lower, settle, sit, take_wheel, get_off, succeed}
 use carers.{carers_think, truck_thinks}
@@ -10,7 +11,7 @@ use evening_clock.{HOME, seconds}
 use harm.{own_hit, strikes}
 use kept.{News, carried_off, enlist, let_go, kept_deed, kept_passes, rescue, told}
 use life.{Life, Person, State}
-use north.{Plan, add_band, deploy, north_thinks}
+use north.{Plan, add_band, deploy, north_thinks, post_before}
 use numbers.{Caring, Driving, METRE, Wars, numbers}
 use officer.{officer_thinks}
 use over.{Lived, ends_soon, how_it_ended, it_begins, it_ends_soon, it_is_over}
@@ -69,6 +70,9 @@ let corpses: [Corpse] = []
 
 -- How far a leader is heard.
 let HEARD = 60 * METRE
+
+-- In the first twenty minutes nobody is lost for a word: whoever leads is heard over the whole farm.
+let SHOUTED = 170 * METRE
 
 -- Who each player was before, by their number.
 let ended: [int: [Lived]] = [:]
@@ -182,6 +186,7 @@ pub fn gather() {
     numbers.driving.waits = 6
     numbers.driving.turns_in = 12
     numbers.war.owned_after = 8
+    numbers.war.gives_up = 0.5
     evening.truck.ahead = DROP
     plan.again = math.huge
     plan.truck = math.huge
@@ -190,7 +195,8 @@ pub fn gather() {
         evening.owned.push(Owned(place: place, side: if place == .Camp or place == .Ford { .South } else { .North }))
     }
 
-    let _ = add_band(evening, .Farm, Place.Farm.at(), numbers.twenty.holds)
+    add_band(evening, .Farm, Place.Farm.at(), numbers.twenty.holds).squad.eased = true
+    post_before(evening, .Farm, before_the_farm(), numbers.twenty.before)
     evening.squads.push(Squad(number: 1))
     let _ = add(.Leader, 1)
     let _ = add(.Medic, 1)
@@ -535,8 +541,10 @@ evening.body = |side| {
 }
 
 evening.says = |who, text| {
+    let far = if now.alone and who.leads() { SHOUTED } else { HEARD }
+
     for man in evening.men {
-        if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < HEARD {
+        if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < far {
             hears(man.player ?? continue, who.id, who.name, text)
         }
     }
@@ -575,7 +583,7 @@ strikes = |id, part, _| {
     let where = match part {
         Head => "a shot in the head"
         Body => "a shot in the chest"
-        Leg | Gun => "a shot in the leg"
+        Leg => "a shot in the leg"
     }
 
     hurt(evening, man, where, part == .Head)
@@ -675,7 +683,7 @@ pub fn pass(tick: int) {
         18 => {
             carers_think(evening)
 
-            if not evening.alone or now.part != .Boards and now.part != .Rides {
+            if not evening.alone or (now.part != .Boards and now.part != .Rides) {
                 truck_thinks(evening)
             }
         }

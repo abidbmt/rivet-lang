@@ -1,0 +1,73 @@
+use track.{GAP, Track}
+use car.{Car, Hands, Push, put}
+use sim.{Ground, sim}
+use numbers.{STEP, BACK_AFTER, BACK_SPEED, RAIL_HIGH, RAIL_WIDE, RAIL_STIFF, RAIL_SOAK, RAIL_RUB, STRIP_PUSH, STRIP_COOLS, UPRIGHT}
+
+-- What the track does to a car, beside what any ground does: its rails, its strips, and putting a car back that fell off.
+
+-- The ground a car feels: the track near the place where the car is. The car is told heights and nothing else.
+struct Road: Ground {
+    track: Track
+    s: number
+    at: Vector3
+    road: Vector3
+
+    fn under(self, at: Vector3) -> (number, Vector3) {
+        let (above, n, _) = self.track.above(at, self.s + (at - self.at).Dot(self.road))
+
+        -- Far below the road there is none, or a car that fell would be caught.
+        if above < -6 {
+            return (math.huge, n)
+        }
+
+        (above, n)
+    }
+}
+
+pub fn drive(car: Car, hands: Hands, track: Track, out: Push) {
+    car.s = track.along(car.at, car.s)
+    let (high, floor, u) = track.above(car.at, car.s)
+    let near = high < 40 and high > -6
+
+    -- One that flies over a gap or a crest still comes down on the road.
+    let (over, aside) = track.beside(car.at, car.s)
+    let flies = over > (if track.open[math.floor(car.s / GAP) % track.count + 1] { -50 } else { 0 }) and over < 250 and math.abs(aside) < track.wide(car.s) + 25
+
+    -- One that stands still on a wall can't go on by itself.
+    let stands = near and floor.Y < 0.75 and car.speed.Magnitude < 12
+
+    if (near and not stands and (car.up.Dot(floor) > UPRIGHT or high > 6)) or (not near and flies) {
+        car.lost = 0
+    } else {
+        car.lost += STEP
+
+        -- Off the road, on its roof, or stuck: back to where it can get up to speed again.
+        if car.lost > BACK_AFTER {
+            put(car, track, track.start(car.s), 0, BACK_SPEED)
+            out.push = Vector3(0, 0, 0)
+            out.turn = Vector3(0, 0, 0)
+            return
+        }
+    }
+
+    let (_, road, _) = track.frame(car.s)
+    sim(car, hands, Road(track: track, s: car.s, at: car.at, road: road), out)
+
+    -- A strip under it pushes it on, and the jet can go again.
+    if car.load > 0 and track.on_strip(car.s, u) {
+        out.push += road * STRIP_PUSH
+        car.heat = math.max(car.heat - STRIP_COOLS * STEP, 0)
+    }
+
+    -- A rail: it pushes back, and rubs as hard as it is leant on.
+    if near and high < RAIL_HIGH and track.railed(car.s, u) {
+        let into = math.abs(u) - track.wide(car.s) + RAIL_WIDE
+
+        if into > 0 {
+            let across = road.Cross(floor).Unit * (if u > 0 { 1 } else { -1 })
+            let hold = math.max(into * RAIL_STIFF + car.speed.Dot(across) * RAIL_SOAK, 0)
+            car.scrapes += hold
+            out.push -= across * hold + road * (math.sign(car.speed.Dot(road)) * hold * RAIL_RUB)
+        }
+    }
+}

@@ -1,5 +1,5 @@
 use rivet.act.{RATE}
-use aid.{homes}
+use aid.{at_home, homes}
 use chance.{bell}
 use crew.{angles, muzzle}
 use ground.{ground}
@@ -30,6 +30,8 @@ let HOLDS = 0.0016
 let BLIND = 4            -- how many times worse he holds it without his sight
 let LEARNS = 0.5         -- what is left of a mistake after a shot he saw land
 let MOVES_ON = 14        -- metres, when the ground is before the gun
+let WIDE = 2             -- metres from the middle of a car that a shell doesn't get past
+let STOPPED = 2          -- shells of a player that are stopped on their way, until the driver takes them closer
 let SHOWS_EVERY = 8      -- seconds
 let SETTLES = 0.75       -- and how much steadier a bad hand is with each
 let HOLDS_FOR = 0.9      -- seconds on the target before he fires
@@ -90,7 +92,13 @@ pub struct Fighter {
 
     -- A player showed him the place he moves to, so he waits there.
     sent: bool = false
+
+    -- How many of the player's shells the ground or a wreck has stopped, one after the other.
+    stopped: int = 0
     stays: bool = false
+
+    -- The step until which he waits, so that nobody comes into a car that drives already.
+    begins: int = 0
     shown: int = 0
 }
 
@@ -298,6 +306,19 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
     }
 }
 
+-- Whether a wreck, or one of ours, stands before the gun.
+fn behind_car(car: Car, other: Car) -> bool {
+    let vehicle = car.model.table()
+    let gun = car.motion.at * ((vehicle.turret?.gun ?? Vector3(0, 1.8, 0)) - vehicle.chassis.middle)
+    let way = middle(other) - gun
+
+    others(car.number).any(|one| {
+        let to = middle(one) - gun
+        let along = to.Dot(way.Unit)
+        one.number != other.number and along > 0 and along < way.Magnitude and (to - way.Unit * along).Magnitude < WIDE
+    })
+}
+
 -- For a player's gunner the driver sees to it that the gun can reach whom he fights: that one, while it can't.
 fn in_the_way(fighter: Fighter, car: Car, tick: int) -> (Mover, Car)? {
     if not fighter.helps or tick % LOOKS_EVERY != 0 or not fighter.seen {
@@ -305,7 +326,21 @@ fn in_the_way(fighter: Fighter, car: Car, tick: int) -> (Mover, Car)? {
     }
 
     let (mover, other) = numbered(fighter.target) ?? return nil
-    if behind_ground(car, other) { (mover, other) } else { nil }
+    if behind_ground(car, other) or behind_car(car, other) { (mover, other) } else { nil }
+}
+
+-- The ground, or a wreck, stopped a player's shell before whom it was meant for. After the second the driver takes the gun
+-- closer.
+pub fn blocked(fighter: Fighter, other: Car, tick: int) {
+    let (_, car) = numbered(fighter.number) ?? return
+    fighter.stopped += 1
+
+    if fighter.stopped >= STOPPED and fighter.plan != .Moves and not fighter.stays {
+        let x = car.motion.at.X
+        fighter.plan = .Moves
+        fighter.moves_to = x + math.sign(other.motion.at.X - x) * MOVES_ON * 2
+        fighter.waits = tick + 6 * RATE
+    }
 }
 
 fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
@@ -313,7 +348,8 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
     let driver = fighter.driver
     let fights = fighter.sure == 1 and fighter.seen
 
-    if worn(car) {
+    -- Nobody takes a player out of a fight that they can still fight.
+    if worn(car) and not (fighter.helps and can_fight(car)) {
         fighter.plan = .Limps
     }
 
@@ -393,6 +429,11 @@ fn worn(car: Car) -> bool {
     down or math.min(engine.water, engine.oil) < 0.9 or engine.fuel_leak > 0 or engine.heat > 115 or car.able.aim < 0.5 or car.able.shoot < 0.5
 }
 
+fn can_fight(car: Car) -> bool {
+    let engine = car.motion.engine
+    car.able.shoot > 0 and car.able.aim > 0.2 and math.min(engine.water, engine.oil) > 0.3 and engine.heat < 125
+}
+
 -- One step of the programs in one car. A player's seats are left to them.
 pub fn fight(fighter: Fighter, tick: int) {
     let (mover, car) = numbered(fighter.number) ?? return
@@ -426,6 +467,8 @@ pub fn fight(fighter: Fighter, tick: int) {
     -- With nobody left to shoot at, he waits a while before he leaves a car that won't drive.
     fighter.beaten = if car.able.drive == 0 and car.able.steers and fighter.sure < 1 { fighter.beaten + 1 } else { 0 }
 
+    car.homeward = driver != nil and fighter.plan == .Limps and not at_home(car)
+
     if driver == nil {
         return
     }
@@ -434,7 +477,7 @@ pub fn fight(fighter: Fighter, tick: int) {
         give_up(fighter.number)
     }
 
-    if fighter.stays or car.burning or needs_hands(car) and fighter.sure == 0 and car.motion.speed.Magnitude < 0.5 {
+    if fighter.stays or tick < fighter.begins or car.burning or (needs_hands(car) and fighter.sure == 0 and car.motion.speed.Magnitude < 0.5) {
         stand(fighter.driver, mover.hands)
     } else {
         steer(fighter, car, mover.hands, tick)

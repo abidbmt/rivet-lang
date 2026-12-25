@@ -29,10 +29,14 @@ pub struct Looking {
 -- The two sides and their bots.
 pub struct Fighting {
     -- Bots fill the places that players leave.
-    a_side: int = 4
+    a_side: int = 8
 
-    -- Seconds from a death to a new life.
+    -- Seconds from a death to a new life. A bot waits up to so many seconds for others who fell, and comes back with them.
     back_in: number = 4
+    waits_for_mates: number = 16
+
+    -- So many seconds bots stand at the wall for a player who hasn't left it yet.
+    waits_for_player: number = 20
 
     -- Seconds a side must have the farm to win it, and how long until it begins again.
     holds_for: int = 180
@@ -44,6 +48,17 @@ pub struct Fighting {
 
     -- They go on toward whoever is farther than this, in metres, and fire at nobody there.
     fights_within: number = 42
+
+    -- Whoever comes for a farm the others have goes nearer before they fire, and so many who fell come back together.
+    storms_within: number = 20
+    storm: int = 5
+
+    -- Seconds from one time they go in together to the next.
+    storms_every: number = 30
+
+    -- Seconds whoever is hit is out of the fight, and about how long whoever is nearly hit keeps down.
+    wounded_for: number = 4.5
+    ducks_for: number = 1.6
 
     -- How far off the first shot is meant, in degrees, how far the later ones, and how long that takes.
     first_off: number = 3
@@ -64,6 +79,9 @@ pub struct Fighting {
     hide_for: number = 1.1
     show_for: number = 3.2
     remember_for: number = 12
+
+    -- How long they fire at the place where somebody just got out of sight, while the air to it is clear.
+    keeps_down_for: number = 2.5
 }
 
 pub struct Numbers {
@@ -78,7 +96,7 @@ pub synced var numbers = Numbers(
     man: Handling(
         walking: Walking(
             walk_speed: 2.8,
-            run_speed: 5.4,
+            run_speed: 4.8,
             crouch_speed: 1.4,
             aim_speed: 1.7,
 
@@ -87,13 +105,13 @@ pub synced var numbers = Numbers(
             side_share: 0.85,
 
             full_speed_in: 0.28,
-            full_run_in: 0.7,
+            full_run_in: 1,
             stop_in: 0.2,
 
             crouch_in: 0.35,
-            lean_in: 0.22,
+            lean_in: 0.36,
             lean_far: 0.38,
-            lean_tilt: 11,
+            lean_tilt: 5,
 
             -- The highest step taken without climbing, and how fast the body rises and sinks on stairs.
             step_high: 0.35,
@@ -101,8 +119,9 @@ pub synced var numbers = Numbers(
 
             climb_low: 0.45,
             climb_high: 1.35,
-            climb_up_in: 0.65,
-            climb_over_in: 0.5,
+            -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
+            climb_up_in: 1.1,
+            climb_over_in: 0.8,
 
             -- Seen from above the body is a circle this wide from its middle, and its feet are half that.
             round: 0.27,
@@ -117,10 +136,12 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: these, and so many more for each metre a second, less crouched.
+            -- Metres of ground for two steps: these, and so many more for each metre a second. Less crouched,
+            -- and less sideways and backwards.
             pace_least: 0.75,
-            pace_more: 0.5,
+            pace_more: 0.6,
             pace_crouched: 0.2,
+            pace_aside: 0.2,
         ),
 
         aiming: Aiming(
@@ -189,7 +210,6 @@ pub synced var numbers = Numbers(
         gun: Gun(
             low_turn: Vector3(22, 48, -14),
             low_move: Vector3(1.15, -1.15, -0.95),
-            one_handed: 1,
         ),
     ),
 )

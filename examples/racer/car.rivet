@@ -1,0 +1,151 @@
+use track.{Track}
+use tune.{Tune}
+use rivet.driveline.{DrivelineNow}
+use engine.{gear_at}
+
+use numbers.{STEP, FASTEST, LEG}
+
+-- What a driver holds.
+pub struct Hands {
+    -- 1 is right.
+    steer: number = 0
+
+    -- 1 while the driver slides: the rear wheels then turn as well, and with the brake they lock.
+    slide: number = 0
+
+    -- -1 brakes, and backs up from a stand.
+    gas: number = 0
+    jet: bool = false
+    jack: bool = false
+
+    -- The gear a driver has put in, or 0 while the car changes by itself.
+    gear: int = 0
+}
+
+pub struct Car {
+    at: Vector3 = Vector3(0, 0, 0)
+    speed: Vector3 = Vector3(0, 0, 0)
+    look: Vector3 = Vector3(0, 0, -1)
+    up: Vector3 = Vector3(0, 1, 0)
+    spin: Vector3 = Vector3(0, 0, 0)
+
+    -- How far along the road.
+    s: number = 0
+
+    -- Where the steering is now, which follows the hands in its own time, and how far the nose points away from where the
+    -- car goes, 1 for `SLIDE_MOST` to the right: what the tyres and the driver made of it, for the eye and the ear.
+    steer: number = 0
+    slide: number = 0
+
+    -- How far the front and the rear wheels are turned to the right, in radians.
+    front: number = 0
+    rear: number = 0
+    gas: number = 0
+
+    -- How fast each wheel's rim goes round, in studs a second: as fast as the ground under it, but for one that spins
+    -- or locks. The front left one, the front right one, the rear left one, the rear right one.
+    rims: [number] = [0, 0, 0, 0]
+
+    -- The engine and its gears.
+    line: DrivelineNow = DrivelineNow()
+    heat: number = 0
+    charge: number = 0
+
+    -- What is left of a jump that began, in studs a second: a jump all at once is what no other screen can know of.
+    leap: number = 0
+
+    -- What the last step added to its speed and its spin, a second: it is drawn on between two steps with both.
+    pushed: Vector3 = Vector3(0, 0, 0)
+    swayed: Vector3 = Vector3(0, 0, 0)
+
+    -- Seconds left in which nothing presses it down, after a jump, and seconds away from the road.
+    free: number = 0
+    lost: number = 0
+
+    -- All that touches ever did to its speed, for the sound and the meter.
+    shoved: Vector3 = Vector3(0, 0, 0)
+
+    -- For the ear, anew in each step: how much of what the wheels hold is asked of them, 1 for a slide as good as it
+    -- gets and more for one that goes too far; how hard they stand on the road; how hard a rail or the road rubs it.
+    used: number = 0
+    load: number = 0
+    scrapes: number = 0
+
+    -- For the eye, anew in each step, of each wheel: how far askew its tyre goes over the ground, in radians, and what
+    -- weight is on it. The front left one, the front right one, the rear left one, the rear right one.
+    slips: [number] = [0, 0, 0, 0]
+    weights: [number] = [0, 0, 0, 0]
+
+    tune: Tune = Tune()
+
+    -- Whether somebody drives it. One that nobody does isn't there.
+    there: bool = true
+}
+
+-- Whose push an arrow on the screen shows.
+pub enum Pusher {
+    Weight
+    Spring
+    Tyre
+    Air
+    Body
+}
+
+-- What a step adds to a car: a push, and a turn, as an angle a second, a second.
+pub struct Push {
+    push: Vector3 = Vector3(0, 0, 0)
+    turn: Vector3 = Vector3(0, 0, 0)
+
+    -- Each push by itself, from where it acts, for who wants to see them.
+    arrows: [(Vector3, Vector3, Pusher)]? = nil
+}
+
+pub fn put(car: Car, track: Track, from: number, u: number, speed: number) {
+    -- Never into the gap: behind it.
+    let s = track.solid(from)
+    let (at, up, ahead) = track.place(s, u)
+    car.at = at + up * LEG
+    car.up = up
+    car.look = ahead
+    car.speed = ahead * speed
+    car.spin = Vector3(0, 0, 0)
+    car.s = s
+    car.steer = 0
+    car.slide = 0
+    car.front = 0
+    car.rear = 0
+    car.gas = 0
+    car.charge = 0
+    car.leap = 0
+    car.free = 0
+    car.lost = 0
+    car.rims = [speed, speed, speed, speed]
+    car.line = DrivelineNow(gear: gear_at(speed))
+}
+
+-- Moves a car on by what was pushed at it.
+pub fn move(car: Car, push: Push) {
+    car.speed += push.push * STEP
+    car.pushed = push.push
+    car.swayed = push.turn
+
+    -- As fast as the wire can say.
+    if car.speed.Magnitude > FASTEST {
+        car.speed = car.speed.Unit * FASTEST
+    }
+
+    car.spin += push.turn * STEP
+    car.at += car.speed * STEP
+    let spin = car.spin
+    let angle = spin.Magnitude * STEP
+
+    if angle > 1e-6 {
+        let axis = spin.Unit
+        let c = math.cos(angle)
+        let s = math.sin(angle)
+        let look = car.look * c + axis.Cross(car.look) * s + axis * (axis.Dot(car.look) * (1 - c))
+        let up = car.up * c + axis.Cross(car.up) * s + axis * (axis.Dot(car.up) * (1 - c))
+        car.look = look.Unit
+        car.up = (up - car.look * up.Dot(car.look)).Unit
+    }
+}

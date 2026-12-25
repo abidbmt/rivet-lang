@@ -36,15 +36,16 @@ for k in range(4):
         spots.append((px + np.cos(a) * c * ps * .8, py + u * ps * .95, pz + np.sin(a) * c * ps * .8, dice.uniform(.08, .19)))
     for cx, cy, cz, s in spots:
         d = np.maximum(d, (1 - np.sqrt((x - cx) ** 2 + ((y - cy) * 1.1) ** 2 + (z - cz) ** 2) / s) * min(1, s / .2 + .25))
-    n = noise3(N, 5, 5, .6) - .5
-    body = d + n * 1.5 - np.clip((-.34 - y) * 4, 0, 2)
+    # Its rim is torn: finer noise bites deeper where the heap is thin.
+    n, torn = noise3(N, 5, 5, .6) - .5, noise3(N, 14, 4, .7) - .5
+    body = d + n * 1.6 + torn * 1.3 * np.clip(1.1 - d * 1.6, .2, 1) - np.clip((-.34 - y) * 6, 0, 2)
     edge = np.clip((1 - np.maximum(np.abs(x), np.maximum(np.abs(y), np.abs(z)))) * 7, 0, 1)
-    dense = np.clip(body * 3.2, 0, 1) * edge * .16
+    dense = np.clip(body * 2.6, 0, 1) * edge * .15
     # The light that reaches each place: from above, and a little from the left and the front.
     down = np.cumsum(dense, axis=0)
     left = np.cumsum(dense, axis=1)
     sun = .72 * np.exp(-down * .42) + .28 * np.exp(-left * .42)
-    lit = .36 + .64 * sun + .10 * np.clip(y, -1, 1)
+    lit = .30 + .66 * sun + .22 * np.clip(y + .1, -.5, 1)
     see = np.exp(-np.cumsum(dense, axis=2) * 1.6)
     see = np.concatenate([np.ones((N, N, 1), np.float32), see], 2)
     part = see[..., :-1] - see[..., 1:]

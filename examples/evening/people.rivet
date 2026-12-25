@@ -164,6 +164,9 @@ pub enum Why {
 
     -- His turn to go on.
     Turn
+
+    -- They know where he fires from.
+    Known
 }
 
 -- How somebody is, which shows in how he fights.
@@ -240,17 +243,27 @@ pub struct Trooper {
     -- When he last saw anybody of theirs himself.
     saw: number = -1000
 
-    -- Until when a bullet that passed keeps them down, when they last fired, when a bullet last hit them, and when they
-    -- last looked for a place to fire from.
+    -- Until when a bullet that passed keeps them down, when they last fired, when a bullet last hit them, when they were
+    -- last given a place, and when they last looked for another in vain.
     scared: number = -1000
     fired: number = -1000
     struck: number = -1000
     shots: int = 0
     placed: number = -1000
+    sought: number = -1000
 
     -- Who hit them last, and what their mates last knew of how they are.
     hit_by: int = 0
     known_as: State = .Fit
+
+    -- Which side he watches of a place that they hold, or `nil` for whoever looks ahead.
+    watches: Vector3? = nil
+
+    -- Of a program, which player he takes along, and of a player, when a mate last told them what to do.
+    -- And when a player last ran.
+    minds: int = 0
+    told: number = -1000
+    ran: number = -1000
 
     fn leads(self) -> bool {
         self.role == .Leader
@@ -299,6 +312,10 @@ pub struct Trooper {
         }
     }
 
+    fn first_name(self) -> string {
+        string.split(self.name, " ")[1]
+    }
+
     fn last_name(self) -> string {
         string.split(self.name, " ").last() ?? self.name
     }
@@ -340,12 +357,20 @@ pub enum Scheme {
 pub struct Known {
     id: int
     at: Vector3
+
+    -- Where he was when they saw him first, which tells whether he comes or goes.
+    first: Vector3
     up: number
     seen: number
     fired: number
 
     -- Whether somebody has called him out.
     called: bool = false
+
+    -- How much nearer he is to a place than when they saw him first, in metres. Below 0 he goes away from it.
+    fn nearer(self, place: Vector3) -> number {
+        ((self.first - place).Magnitude - (self.at - place).Magnitude) / METRE
+    }
 }
 
 pub struct Squad {
@@ -373,6 +398,10 @@ pub struct Squad {
     scheme: Scheme = .March
     since: number = 0
     line: Vector3 = Vector3.zero
+
+    -- Metres about it in which they lie, and the line after that one, which they go on to while others go round.
+    spread: number = 22
+    nearer: Vector3? = nil
     known: [int: Known] = [:]
 
     -- Who looks for a way round them, from the moment there is somebody to go round.
@@ -393,6 +422,19 @@ pub struct Squad {
 
     -- How many of theirs have fallen since the first was seen, as far as they know.
     felled: int = 0
+
+    -- How often those who went round were thrown back.
+    failed: int = 0
+
+    -- How far from the middle of a place they hold it, in metres.
+    round: number = 26
+
+    -- When it saw them come to a place it holds, and whether nobody fires until its leader says so.
+    came: number? = nil
+    quiet: bool = false
+
+    -- Whether it reckons with nobody: then its men make out only who comes near.
+    eased: bool = false
 
     -- Where it falls back to, when too few of it are left.
     falls_back_to: Vector3? = nil
@@ -444,6 +486,12 @@ pub struct Band {
 
     -- Since when it has been fighting on its way.
     since: number = 0
+
+    -- Of the last who stay while the others go: until when.
+    ends: number? = nil
+
+    -- Whether they stand before the place, and go back to it once somebody comes.
+    before: bool = false
 }
 
 pub struct Owned {
@@ -554,13 +602,14 @@ pub struct Evening {
         man
     }
 
-    -- Nobody in a squad has another's last name, since that is what they shout.
+    -- Nobody in a squad has a name of another's, first or last, since that is what they shout.
     fn new_name(self, squad: int = -1) -> string {
         for _ in 1..40 {
+            let first = FIRST[self.luck.NextInteger(1, FIRST.len())]
             let last = LAST[self.luck.NextInteger(1, LAST.len())]
-            let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {last}"
+            let name = "{first} {last}"
 
-            if not self.men.any(|man| man.name == name or man.squad == squad and man.last_name() == last) {
+            if not self.men.any(|man| man.name == name or (man.squad == squad and (man.last_name() == last or man.first_name() == first))) {
                 return name
             }
         }

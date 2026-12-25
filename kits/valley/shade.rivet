@@ -1,0 +1,99 @@
+use numbers.{METRE}
+use shapes.{shapes}
+
+-- The shade that trees, hedges and houses lay on the ground. Roblox draws a shadow only near the eye, and without one a
+-- tree farther off hangs in the air. This one is in the ground's own colour and costs nothing while playing.
+
+-- What is too thin, or what one goes over.
+let BARE = ["Pole", "PoleWires", "Mast", "Pylon", "Bridge", "Cross", "Sign", "Gate"]
+
+let SQUARE = 16         -- metres
+let SOFT = 3            -- metres from its darkest to where it ends
+
+-- How far a thing reaches from its middle, and how high, in metres.
+pub value struct Size {
+    round: number
+    high: number
+}
+
+client let sizes: [string: Size] = [:]
+
+pub client fn size_of(name: string) -> Size {
+    if let known = sizes[name] {
+        return known
+    }
+
+    var most = Vector3.zero
+
+    for shape in shapes(name) {
+        let end = shape.Position + shape.Size / 2
+        let start = shape.Position - shape.Size / 2
+        most = most.Max(end.Max(-start))
+    }
+
+    most /= METRE
+    let size = if BARE.contains(name) { Size(round: 0, high: 0) } else { Size(round: math.sqrt(most.X * most.Z), high: most.Y) }
+    sizes[name] = size
+    size
+}
+
+value struct Spot {
+    at: Vector3
+
+    -- Away from the sun, as long as the middle of the shade is from the foot.
+    way: Vector3
+    round: number
+
+    -- As far as the place lies from the line between the foot and the far end of the shade.
+    fn dark(self, x: number, z: number) -> number {
+        let off = Vector3(x - self.at.X, 0, z - self.at.Z)
+        let long = self.way * 2
+        let share = math.clamp(off.Dot(long) / math.max(long.Dot(long), 0.01), 0, 1)
+        math.clamp((self.round + SOFT - (off - long * share).Magnitude) / (SOFT * 2), 0, 1)
+    }
+}
+
+pub struct Shades {
+    -- To where the sun stands.
+    sun: Vector3
+    spots: [Vector3: [Spot]] = [:]
+
+    -- What stands at a place, in metres.
+    fn add(self, at: Vector3, its: Size, times: number = 1) {
+        let (round, high) = (its.round * times, its.high * times)
+
+        if round < 0.7 or high < 0.8 {
+            return
+        }
+
+        let level = Vector3(self.sun.X, 0, self.sun.Z)
+
+        -- To the middle of the crown's shade, which is round: its far end lies as much further.
+        let long = math.max(high - round, high / 2) * level.Magnitude / math.max(self.sun.Y, 0.3)
+        let way = if level.Magnitude < 0.01 { Vector3.zero } else { level.Unit * -math.min(long, 25) / 2 }
+        let spot = Spot(at: at, way: way, round: round)
+        let reach = round + SOFT + way.Magnitude
+        let middle = at + way
+
+        for x in math.floor((middle.X - reach) / SQUARE)..math.floor((middle.X + reach) / SQUARE) {
+            for z in math.floor((middle.Z - reach) / SQUARE)..math.floor((middle.Z + reach) / SQUARE) {
+                let corner = Vector3(x, 0, z)
+                let its = self.spots[corner] ?? []
+                its.push(spot)
+                self.spots[corner] = its
+            }
+        }
+    }
+
+    -- How dark the ground lies there, from 0 to 1.
+    fn at(self, x: number, z: number) -> number {
+        let spots = self.spots[Vector3(math.floor(x / SQUARE), 0, math.floor(z / SQUARE))] ?? return 0
+        var dark = 0.0
+
+        for spot in spots {
+            dark = math.max(dark, spot.dark(x, z))
+        }
+
+        dark
+    }
+}

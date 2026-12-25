@@ -75,7 +75,9 @@ test("a squad of programs digs in where it stops, and lays no more than its rows
     numbers.evening.gathers = 60
     await ground.loaded()
     await task.wait(1)
-    let goal = Vector3(-622, 0, 10) * METRE
+
+    -- Open ground: behind the bank of a hedge there is no room for a row, and no need of one.
+    let goal = Vector3(-650, 0, -10) * METRE
     expect(send(evening, evening.officer()!, 1, .Hold, [Vector3(-664, 0, 40) * METRE, goal], 900))
     await task.wait(230)
     let near = rows.all().filter(|row| (row.now.at - goal).Magnitude < 60 * METRE)

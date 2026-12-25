@@ -1,6 +1,6 @@
 # Depot: a war of squads
 
-The grey boxes of a war game: two sides, each with 32 squads, cars and field guns, three places worth holding
+A war game whose ground is still grey boxes: two sides, each with 32 squads, cars and field guns, three places worth holding
 between them, and at each base the machines that make its shells and cars. Built in parts, each played before the
 next (plan step 7).
 
@@ -57,6 +57,7 @@ at the other base again and again it won 6. The guns did 12 of 100 losses, and 3
 **The server knows squads, and no men.** A squad has a middle, a front, a shape and the numbers of those who still
 stand. Where man 7 stands follows from that (`spot` in squads.rivet), for the shells on the server and for each
 screen alike. A screen lets every man walk to his spot at a man's pace, round the rocks.
+Men and vehicles are shapes of `art/army.glb`, which `python3 art/make/army.py` writes.
 
 **A column, then a line.** On the way a squad is two files along the way it came. When it gets hot it spreads out
 beside each other, 11 studs apart, its front to the foe. Lines that would stand in each other move apart along

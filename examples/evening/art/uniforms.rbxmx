@@ -1,0 +1,23 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">Uniforms</string>
+    </Properties>
+    <Item class="SurfaceAppearance" referent="RBX1">
+      <Properties>
+        <string name="Name">Grey</string>
+        <Content name="ColorMapContent"><uri>rbxassetid://76799831807625</uri></Content>
+        <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
+        <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
+      </Properties>
+    </Item>
+    <Item class="SurfaceAppearance" referent="RBX2">
+      <Properties>
+        <string name="Name">Brown</string>
+        <Content name="ColorMapContent"><uri>rbxassetid://83299437946180</uri></Content>
+        <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
+        <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

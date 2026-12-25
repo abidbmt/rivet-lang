@@ -142,7 +142,7 @@ pub client let RUNS = step(TAKES.run, 0.2, 18)
 pub client let CALLS = Recording(file: Sounds.sheet, takes: TAKES.man_calls, loud: 0.7, carries: 45, says: .Much)
 
 -- The room
-pub client let FIRE = Recording(file: Sounds.sheet, takes: TAKES.fire, loud: 0.16, near: 1.5, carries: 9)
+pub client let FIRE = Recording(file: Sounds.sheet, takes: TAKES.fire, loud: 0.16, near: 1.5, carries: 15)
 pub client let WIND = Recording(file: Sounds.sheet, takes: TAKES.wind, loud: 0.2, near: 5, carries: 34)
 pub client let DRIP = Recording(file: Sounds.sheet, takes: TAKES.drip, loud: 0.14, differs: 0.12, carries: 25)
 

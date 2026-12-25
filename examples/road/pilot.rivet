@@ -13,8 +13,10 @@ pub struct Driver {
     ahead: number
     returns: bool = false
 
-    -- For how many steps he has been stuck.
+    -- For how many steps he has been stuck, and for how many more he goes back from what holds him, how often already.
     stuck: int = 0
+    frees: int = 0
+    freed: int = 0
 
     fn goal(self) -> number {
         if self.returns { self.home } else { self.ahead }
@@ -69,47 +71,118 @@ pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: numbe
     hands.brake = false
 }
 
+let CLEARS = 3.9         -- metres between his middle and that of one that stands, slanted as wrecks do
+let ALONG = 6            -- metres past its middle until he turns in again
+let AT_A_TIME = 18       -- metres of road he finds one way through
+let ASIDE = 5.5          -- metres from the road's middle
+
 -- How far south of the road's middle he drives: past whoever is in his way. Two who meet both keep to their right.
 fn past(ground: Valley, car: Car, others: [Car], way: number) -> number {
     var nearest = 40.0
-    var aside = 0.0
+    var right = 0.0
+    let stand: [(number, number)] = []
 
     for other in others {
         let at = other.motion.at.Position
         let ahead = (at.X - car.motion.at.X) * way
-        let off = at.Z - ground.on_road(at.X).Z
+        let off = (at.Z - ground.on_road(at.X).Z) * way
 
-        if ahead < 0 or ahead > nearest or math.abs(off) > 5 {
+        if ahead < -ALONG or ahead > 40 or math.abs(off) > ASIDE + CLEARS {
             continue
         }
 
-        nearest = ahead
-        let right = other.motion.speed.X * way < -1 or off * way < 0.5
-        aside = if right { math.max(off * way + 3.5, 1.8) * way } else { (off * way - 3.5) * way }
-        aside = math.clamp(aside, -5, 5)
+        if other.motion.speed.Magnitude < 1 {
+            stand.push((ahead, off))
+        } else if ahead > 0 and ahead < nearest and math.abs(off) < 5 {
+            nearest = ahead
+            let meets = other.motion.speed.X * way < -1 or off < 0.5
+            right = math.clamp(if meets { math.max(off + 3.5, 1.8) } else { off - 3.5 }, -5, 5)
+        }
     }
 
-    aside
+    (free_way(stand, right) ?? right) * way
 }
 
--- One more step to `to`. When he has been stuck for three seconds he asks to be put back on the road.
+-- The place across the road nearest to `right` where none of those who stand next is in the way.
+fn free_way(stand: [(number, number)], right: number) -> number? {
+    let (first, _) = stand.least(|one| {
+        let (ahead, _) = one
+        ahead
+    }) ?? return nil
+
+    let next = stand.filter(|one| {
+        let (ahead, _) = one
+        ahead < first + AT_A_TIME
+    })
+
+    var best: number? = nil
+    var room = 0.0
+
+    for i in 0..math.floor(ASIDE * 4) {
+        for side in [1, -1] {
+            let to = right + side * i * 0.5
+
+            if math.abs(to) > ASIDE {
+                continue
+            }
+
+            var least = CLEARS
+
+            for (_, off) in next {
+                least = math.min(least, math.abs(to - off))
+            }
+
+            if least > room {
+                room = least
+                best = to
+            }
+        }
+    }
+
+    best
+}
+
+let HELD = 1.2           -- seconds until he sees that he is stuck
+let FREES = 3.5          -- seconds he goes back then
+let TRIES = 2            -- times he does that, before he asks to be put back on the road
+
+-- One more step to `to`. When something holds him he goes back a few metres, with the wheel the other way, and tries again.
 pub fn drive_to(driver: Driver, car: Car, hands: Hands, to: number, fastest: number, backs: bool = false) {
     pilot(ground, car.model.table(), car, hands, to, fastest: fastest, backs: backs, others: others(car.number))
+
+    if driver.frees > 0 {
+        driver.frees -= 1
+        hands.gas = -math.sign(hands.gas) * 0.8
+        hands.steer = -hands.steer
+        return
+    }
+
+    if car.motion.speed.Magnitude > 2 {
+        driver.freed = 0
+    }
 
     if math.abs(hands.gas) < 0.2 or car.motion.speed.Magnitude > 0.4 or car.able.drive == 0 or not car.able.steers {
         driver.stuck = 0
     } else {
         driver.stuck += 1
 
-        if driver.stuck > 3 * RATE {
-            hands.back.press()
+        if driver.stuck > HELD * RATE {
             driver.stuck = 0
+            driver.freed += 1
+
+            if driver.freed > TRIES {
+                hands.back.press()
+                driver.freed = 0
+            } else {
+                driver.frees = math.floor(FREES * RATE)
+            }
         }
     }
 }
 
 pub fn stand(driver: Driver, hands: Hands) {
     driver.stuck = 0
+    driver.frees = 0
     hands.gas = 0
     hands.steer = 0
     hands.brake = true

@@ -1,0 +1,658 @@
+use track.{Track}
+use car.{Car, Hands, Push, move}
+use rules.{drive}
+use touch.{touch}
+use world.{World, add, alike, copied, same, step}
+use ease.{Eased}
+use bytes.{read_news, write_news}
+
+-- How a screen shows the other cars, and who decides that two touched.
+pub enum Way {
+    -- The others where the server has them now. The server alone decides.
+    Present
+
+    -- The others where they will be at the driver's own moment. The server alone decides.
+    Blind
+
+    -- The same, and each screen pushes its own car when it sees a touch. The server takes its word.
+    Claim
+
+    -- The same, and every screen runs all cars and their touches, and runs them again when it was wrong.
+    Together
+}
+
+-- What a driver's machine sends: the hands of the newest steps, and what its car felt in each.
+pub struct Word {
+    hands: Hands
+    felt: Vector3 = Vector3(0, 0, 0)
+    turn: Vector3 = Vector3(0, 0, 0)
+    with: int = 0
+}
+
+-- What the server sends: every car at a step, and the hands it knows of each from then on.
+pub struct News {
+    tick: int
+    cars: [Car]
+    hands: [[Hands]]
+    margin: int
+}
+
+let AGAIN = 6
+
+-- How much faster or slower a screen's clock runs while it has to move: a whole step at once is seen.
+let CATCH_UP = 0.2
+
+-- Until this step nothing moves, so that every side has heard of the others.
+pub let READY = 60
+
+fn round_to(v: Vector3, by: number) -> Vector3 {
+    Vector3(math.round(v.X * by) / by, math.round(v.Y * by) / by, math.round(v.Z * by) / by)
+}
+
+-- As it goes over the wire.
+fn sent(car: Car) -> Car {
+    let c = copied(car)
+    c.at = round_to(c.at, 256)
+    c.speed = round_to(c.speed, 32)
+    c.look = round_to(c.look, 16000)
+    c.up = round_to(c.up, 16000)
+    c.spin = round_to(c.spin, 512)
+    c.steer = math.round(c.steer * 120) / 120
+    c.rear = math.round(c.rear * 10000) / 10000
+    c.heat = math.round(c.heat * 255) / 255
+    c.charge = math.round(c.charge * 240) / 240
+    c.rims = c.rims.map(|rim| math.round(rim * 30) / 30)
+    c.line.revs = math.round(c.line.revs * 2) / 2
+    c.line.change = math.round(c.line.change * 240) / 240
+    c.line.cut = math.round(c.line.cut * 240) / 240
+    c.line.pedal = math.round(c.line.pedal * 240) / 240
+    c
+}
+
+------------------------------------------------------------------------
+-- The server
+------------------------------------------------------------------------
+
+struct Seat {
+    words: [int: Word] = [:]
+    last: Word
+    newest: int = 0
+    margin: int = 1000
+    missed: int = 0
+
+    -- What drives it when no player does: its hands so many steps later, which the screens hear of before.
+    mind: (fn(int) -> Hands)? = nil
+}
+
+pub let MIND_AHEAD = 8
+
+pub struct Server {
+    way: Way
+    track: Track
+    world: World = World()
+    seats: [Seat] = []
+    tick: int = 0
+    lost_words: int = 0
+
+    -- Who claimed a touch with whom, and when last.
+    claims: [string: int] = [:]
+
+    fn join(self, car: Car) {
+        add(self.world, car)
+        self.seats.push(Seat(last: Word(hands: Hands())))
+    }
+
+    fn hear(self, who: int, tick: int, words: [Word]) {
+        let seat = self.seats[who]
+        seat.margin = math.min(seat.margin, tick - self.tick)
+
+        for (i, word) in words.enumerate() {
+            let at = tick - i + 1
+
+            -- What was told once stays: the others have it already.
+            if at > self.tick and at < self.tick + 180 and seat.words[at] == nil {
+                seat.words[at] = word
+                seat.newest = math.max(seat.newest, at)
+            }
+        }
+    }
+
+    fn hear_hands(self, who: int, tick: int, hands: [Hands]) {
+        self.hear(who, tick, hands.map(|held| Word(hands: held)))
+    }
+
+    fn turn(self) {
+        self.tick += 1
+        let hands: [Hands] = []
+
+        for seat in self.seats {
+            if let mind = seat.mind {
+                seat.newest = self.tick + MIND_AHEAD
+                seat.words[seat.newest] = Word(hands: mind(self.tick))
+            }
+
+            if let word = seat.words[self.tick] {
+                seat.words.remove(self.tick)
+                seat.last = word
+                seat.missed = 0
+            } else {
+                self.lost_words += 1
+                seat.missed += 1
+                seat.last = Word(hands: seat.last.hands)
+            }
+
+            hands.push(seat.last.hands)
+        }
+
+        if self.tick <= READY {
+            return
+        }
+
+        if self.way == .Claim {
+            self.claimed(hands)
+        } else {
+            step(self.world, hands, self.track)
+        }
+    }
+
+    -- Each car is pushed as its own driver's machine felt it, and the other one back, unless its driver's
+    -- machine says something itself.
+    fn claimed(self, hands: [Hands]) {
+        let world = self.world
+        world.hits = []
+
+        for (i, car) in world.cars.enumerate() {
+            drive(car, hands[i], self.track, world.pushes[i])
+        }
+
+        for (i, seat) in self.seats.enumerate() {
+            let word = seat.last
+
+            if word.with == 0 {
+                continue
+            }
+
+            let j = word.with
+            let size = word.felt.Magnitude
+
+            -- Near enough to be true.
+            if (world.cars[i].at - world.cars[j].at).Magnitude > 25 {
+                continue
+            }
+
+            world.pushes[i].push += word.felt
+            world.cars[i].shoved += word.felt / 60
+            world.pushes[i].turn += word.turn
+            self.claims["{i} {j}"] = self.tick
+            world.hits.push((math.min(i, j), math.max(i, j), size))
+        }
+
+        for (i, car) in world.cars.enumerate() {
+            move(car, world.pushes[i])
+        }
+    }
+
+    -- A player or a computer takes a seat, or nobody.
+    fn take(self, who: int, mind: (fn(int) -> Hands)?) {
+        let seat = self.seats[who]
+        seat.words = [:]
+        seat.last = Word(hands: Hands())
+        seat.newest = 0
+        seat.margin = 1000
+        seat.mind = mind
+    }
+
+    -- The same as bytes.
+    fn news_bytes(self, who: int) -> string {
+        let news = self.news(who)
+        write_news(news.tick, news.margin, self.world.cars, news.hands)
+    }
+
+    fn news(self, who: int) -> News {
+        let seat = self.seats[who]
+        let margin = seat.margin
+        seat.margin = 1000
+
+        News(
+            tick: self.tick,
+            cars: self.world.cars.map(|car| sent(car)),
+            hands: self.seats.map(|other| {
+                let list = [other.last.hands]
+
+                for tick in self.tick + 1..other.newest {
+                    list.push(other.words[tick]?.hands ?? break)
+                }
+
+                list
+            }),
+            margin: margin,
+        )
+    }
+}
+
+------------------------------------------------------------------------
+-- A driver's machine
+------------------------------------------------------------------------
+
+pub struct Client {
+    way: Way
+    track: Track
+    me: int
+    hands: Hands = Hands()
+
+    -- Steps between a hand's move and the car's, and the newest step whose hands are set.
+    lag: int
+    held_to: int = 0
+
+    -- What the game asks of the driver before each step.
+    read: (fn(int))? = nil
+    world: World = World()
+    tick: int = 0
+
+    -- The step the server is at, as far as this side can tell.
+    now: number = 0
+    ahead: number = 0
+    past: [int: [Car]] = [:]
+    words: [int: Word] = [:]
+
+    -- The hands of the others by step, as told, and those taken where nothing was told.
+    told: [[int: Hands]] = []
+    used: [[int: Hands]] = []
+    last: [Hands] = []
+    last_at: [int] = []
+    waiting: News? = nil
+    heard: int = -1
+
+    -- Up to which step what was told is thrown away.
+    cleared: int = 0
+
+    -- Until its first news this side knows nothing: what it draws then goes straight to where it belongs.
+    fresh: bool = true
+    base: News? = nil
+    left: number = 0
+    add: number = 0
+    least: int = 1000
+    margins: int = 0
+    wait: int = 0
+    drawn: [Eased] = []
+    others: World = World()
+    felt: (Vector3, Vector3, int) = (Vector3(0, 0, 0), Vector3(0, 0, 0), 0)
+
+    -- How often it went back for its own car, and how many steps it ran again, all cars counted.
+    fixes: int = 0
+    again: int = 0
+    most_again: int = 0
+
+    -- How far its own car was put over, each time by more than a twentieth of a stud.
+    moves: [number] = []
+
+    fn start(self, cars: [Car], tick: int, ahead: int) {
+        for car in cars {
+            add(self.world, copied(car))
+            add(self.others, copied(car))
+            self.told.push([:])
+            self.used.push([:])
+            self.last.push(Hands())
+            self.last_at.push(-1)
+            self.drawn.push(Eased())
+        }
+
+        self.tick = tick + ahead
+        self.now = tick
+        self.past[self.tick] = self.world.cars.map(|car| copied(car))
+        self.wait = self.tick + 30
+    }
+
+    fn hear_bytes(self, data: string) {
+        let (tick, margin, cars, hands) = read_news(data)
+        self.hear(News(tick: tick, cars: cars, hands: hands, margin: margin))
+    }
+
+    fn hear(self, news: News) {
+        if news.tick <= self.heard {
+            return
+        }
+
+        self.heard = news.tick
+        self.waiting = news
+
+        for (i, list) in news.hands.enumerate() {
+            for (k, hands) in list.enumerate() {
+                self.told[i][news.tick + k - 1] = hands
+
+                if news.tick + k - 1 > self.last_at[i] {
+                    self.last_at[i] = news.tick + k - 1
+                    self.last[i] = hands
+                }
+            }
+        }
+
+        self.keep_ahead(if news.margin >= 1000 { news.margin } else { news.margin - self.lag })
+    }
+
+    fn keep_ahead(self, margin: int) {
+        if margin >= 1000 or self.tick < self.wait {
+            return
+        }
+
+        -- One side stood still for a while: straight to where this side belongs.
+        if math.abs(margin) > 30 {
+            self.tick += 3 - margin
+            self.held_to = 0
+            self.past = [:]
+            self.add = 0
+            self.wait = self.tick + 60
+            return
+        }
+
+        self.least = math.min(self.least, margin)
+        self.margins += 1
+        var by = 0
+
+        if self.least < 2 {
+            by = math.min(12, 3 - self.least)
+        } else if self.margins >= 60 {
+            by = if self.least > 4 { 4 - self.least } else { 0 }
+            self.least = 1000
+            self.margins = 0
+        }
+
+        if by != 0 {
+            self.add += by
+            self.least = 1000
+            self.margins = 0
+            self.wait = self.tick + 45 + math.ceil(math.abs(by) / CATCH_UP)
+        }
+    }
+
+    -- What one holds at a step: told, or as last told.
+    fn holds(self, who: int, tick: int) -> Hands {
+        let hands = if who == self.me {
+            self.words[tick]?.hands ?? self.hands
+        } else {
+            self.told[who][tick] ?? self.last[who]
+        }
+
+        self.used[who][tick] = hands
+        hands
+    }
+
+    fn one_step(self, tick: int, again: bool) {
+        let world = self.world
+        let hands: [Hands] = []
+
+        for who in 1..world.cars.len() {
+            hands.push(self.holds(who, tick))
+        }
+
+        if tick <= READY {
+            self.past[tick] = world.cars.map(|car| copied(car))
+            return
+        }
+
+        match self.way {
+            Together => step(world, hands, self.track)
+            Blind => step(world, hands, self.track, touches: false)
+            Present => {
+                drive(world.cars[self.me], hands[self.me], self.track, world.pushes[self.me])
+                move(world.cars[self.me], world.pushes[self.me])
+            }
+            Claim => self.claim(tick, hands, again)
+        }
+
+        self.past[tick] = world.cars.map(|car| copied(car))
+        self.past.remove(tick - 90)
+    }
+
+    -- The driver's own car is pushed by what is seen here and now, and stays so when steps run again.
+    fn claim(self, tick: int, hands: [Hands], again: bool) {
+        let world = self.world
+        let me = self.me
+
+        for (i, car) in world.cars.enumerate() {
+            drive(car, hands[i], self.track, world.pushes[i])
+        }
+
+        if again {
+            if let word = self.words[tick] {
+                world.pushes[me].push += word.felt
+                world.pushes[me].turn += word.turn
+
+                if word.with > 0 {
+                    world.pushes[word.with].push -= word.felt
+                    world.pushes[word.with].turn += word.turn
+                }
+            }
+        } else {
+            let mine = Push()
+            var with = 0
+
+            for (j, car) in world.cars.enumerate() {
+                if j != me and touch(world.cars[me], car, mine, world.pushes[j]) > 0 {
+                    with = j
+                }
+            }
+
+            world.pushes[me].push += mine.push
+            world.cars[me].shoved += mine.push / 60
+            world.pushes[me].turn += mine.turn
+            self.words[tick] = Word(hands: hands[me], felt: mine.push, turn: mine.turn, with: with)
+        }
+
+        for (i, car) in world.cars.enumerate() {
+            move(car, world.pushes[i])
+        }
+    }
+
+    -- Whether what the server says is what this side had.
+    fn wrong(self, news: News) -> bool {
+        let past = self.past[news.tick] ?? return true
+
+        if not alike(past[self.me], news.cars[self.me]) {
+            self.fixes += 1
+            return true
+        }
+
+        if self.way == .Present {
+            return false
+        }
+
+        for (i, car) in news.cars.enumerate() {
+            if i == self.me {
+                continue
+            }
+
+            if not alike(past[i], car) {
+                return true
+            }
+
+            for tick in news.tick + 1..self.tick {
+                let used = self.used[i][tick] ?? return true
+
+                if not same(used, self.told[i][tick] ?? self.last[i]) {
+                    return true
+                }
+            }
+        }
+
+        false
+    }
+
+    fn past_shoved(self, tick: int, who: int) -> Vector3? {
+        let cars = self.past[tick] ?? return nil
+        cars[who].shoved
+    }
+
+    fn go_back(self, news: News) {
+        -- Behind the server, or a second ahead of it: one side stood still.
+        if news.tick >= self.tick or self.tick > news.tick + 60 {
+            self.tick = news.tick + 10
+            self.held_to = 0
+        }
+
+        let now = self.tick
+        let first = self.fresh
+        self.fresh = false
+        let before = self.world.cars.map(|car| copied(car))
+
+        for (i, car) in news.cars.enumerate() {
+            self.world.cars[i] = copied(car)
+
+            -- What touches did to it isn't on the wire: this side's own count goes on.
+            if self.way == .Together {
+                self.world.cars[i].shoved = self.past_shoved(news.tick, i) ?? before[i].shoved
+            }
+        }
+
+        self.past[news.tick] = self.world.cars.map(|car| copied(car))
+
+        if news.tick < now {
+            for tick in news.tick + 1..now {
+                self.one_step(tick, true)
+                self.again += 1
+            }
+
+            self.most_again = math.max(self.most_again, now - news.tick)
+        }
+
+        for (i, car) in self.world.cars.enumerate() {
+            if first or car.there != before[i].there {
+                self.drawn[i] = Eased()
+            } else if self.way != .Present or i == self.me {
+                self.drawn[i].moved(before[i], car)
+            }
+        }
+
+        let far = (before[self.me].at - self.world.cars[self.me].at).Magnitude
+
+        if far > 0.05 and not first {
+            self.moves.push(far)
+        }
+    }
+
+    -- The others where the server has them at its step `self.now`, run on from the newest word of them.
+    fn run_others(self, news: News?) {
+        let world = self.others
+
+        if let news = news {
+            let before = world.cars.map(|car| copied(car))
+
+            for (i, car) in news.cars.enumerate() {
+                world.cars[i] = copied(car)
+            }
+
+            for tick in news.tick + 1..math.floor(self.now) {
+                self.others_step(tick)
+            }
+
+            for (i, car) in world.cars.enumerate() {
+                if i != self.me {
+                    self.drawn[i].moved(before[i], car)
+                }
+            }
+        }
+    }
+
+    fn others_step(self, tick: int) {
+        if tick <= READY {
+            return
+        }
+
+        for (i, car) in self.others.cars.enumerate() {
+            if i != self.me {
+                drive(car, self.told[i][tick] ?? self.last[i], self.track, self.others.pushes[i])
+                move(car, self.others.pushes[i])
+            }
+        }
+    }
+
+    -- One frame. Gives the words to send, if a step ran.
+    fn frame(self, dt: number) -> [Word]? {
+        if let news = self.waiting {
+            self.waiting = nil
+
+            if self.wrong(news) {
+                self.go_back(news)
+            }
+
+            if self.way == .Present {
+                self.run_others(news)
+            }
+
+            -- News that got lost leaves nothing behind either.
+            for tick in math.max(self.cleared + 1, news.tick - 600)..news.tick - 30 {
+                for (i, told) in self.told.enumerate() {
+                    told.remove(tick)
+                    self.used[i].remove(tick)
+                }
+            }
+
+            self.cleared = math.max(self.cleared, news.tick - 30)
+        }
+
+        self.left += dt * 60
+
+        if self.add != 0 {
+            let by = math.clamp(self.add, -dt * 60 * CATCH_UP, dt * 60 * CATCH_UP)
+            self.left += by
+            self.add -= by
+        }
+
+        let due = math.floor(self.left + 1e-6)
+        self.left = math.max(self.left - due, 0)
+
+        -- A frame that took long says nothing of the network.
+        if due > 3 {
+            self.wait = math.max(self.wait, self.tick + due + 20)
+            self.least = 1000
+        }
+
+        for _ in 1..due {
+            self.tick += 1
+
+            if let read = self.read {
+                read(self.tick + self.lag)
+            }
+
+            let held = Hands(
+                steer: math.round(self.hands.steer * 120) / 120,
+                slide: math.round(self.hands.slide * 120) / 120,
+                gas: math.round(self.hands.gas * 120) / 120,
+                jet: self.hands.jet,
+                jack: self.hands.jack,
+                gear: self.hands.gear,
+            )
+
+            -- One more step of lag has two steps held the same, one less has a step told before.
+            for tick in math.max(self.held_to + 1, self.tick)..self.tick + self.lag {
+                self.words[tick] = Word(hands: held)
+                self.held_to = tick
+            }
+
+            self.words.remove(self.tick - 90)
+            self.one_step(self.tick, false)
+
+            if self.way == .Present {
+                self.now += 1
+                self.others_step(math.floor(self.now))
+            }
+        }
+
+        for (i, eased) in self.drawn.enumerate() {
+            let car = if self.way == .Present and i != self.me { self.others.cars[i] } else { self.world.cars[i] }
+            eased.frame(car, self.left / 60, dt)
+        }
+
+        if due <= 0 {
+            return nil
+        }
+
+        let words: [Word] = []
+
+        for back in 0..math.clamp(due + 2, AGAIN, 12) - 1 {
+            words.push(self.words[self.held_to - back] ?? break)
+        }
+
+        words
+    }
+}

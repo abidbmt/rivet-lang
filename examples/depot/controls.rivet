@@ -1,7 +1,7 @@
-use shown.{shown, ground, my_side, lead, stop_leading, paint, step_now, Shown}
+use shown.{shown, my_side, lead, stop_leading, paint, step_now, Shown}
 use rivet.camera.{ground_at}
 use view.{eye}
-use map.{HEIGHT, on_rock}
+use map.{FIELD, HEIGHT, on_rock}
 use look.{drawn, CAN, CANNOT, AIM, PICKED, PAPER, STENCIL}
 use squads.{right_of}
 use orders.{Member, Stand, formation}
@@ -188,7 +188,7 @@ client fn aim_now(mouse: Vector2) -> Aim {
 -- Whether the first of them could walk there.
 client fn can_reach() -> bool {
     let squad = shown[picked[1]] ?? return false
-    let ways = ground.ways
+    let ways = FIELD.ways
 
     -- From a rock a way leads to the open place beside it, but nobody can go where the ring lies.
     not on_rock(aim_at) and ways.leads(ways.nearest_open(squad.drawn_at(step_now())), aim_at)
@@ -210,7 +210,7 @@ client fn stands() -> [int: Stand] {
         }
     }
 
-    formation(ground, members, front_from ?? aim_at, front_end())
+    formation(FIELD, members, front_from ?? aim_at, front_end())
 }
 
 client fn send() {
@@ -334,8 +334,11 @@ client fn draw_lines() {
                 continue
             }
 
+            -- The last of the way tells where they go, and the whole of it is drawn while Shift is held.
+            let way = goal - at
+            let from = if Hand.also.GetState() { at } else { goal - way.Unit * math.min(way.Magnitude, eye.height * 0.16) }
             i += 1
-            line(i, at + up, goal + up, PICKED, wide, clear: if Hand.also.GetState() { 0.5 } else { clear })
+            line(i, from + up, goal + up, PICKED, wide, clear: if Hand.also.GetState() { 0.5 } else { clear })
         }
     }
 

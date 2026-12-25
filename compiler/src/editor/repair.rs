@@ -9,8 +9,9 @@
 
 use std::collections::HashSet;
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::source::Span;
+use crate::syntax::habits::{BLOCK, TRY_BLOCK, long_comments};
 use crate::syntax::lexer::{Tok, ends_line, lex_mended, lex_partial};
 use crate::syntax::parse_mended;
 use crate::syntax::parser::{OWN_WORD, OWN_WORD_READ, own_word};
@@ -63,14 +64,20 @@ const MOST: usize = 6;
 pub fn repair(text: &str) -> Option<Repaired> {
     let whole = crate::syntax::parse(text).err()?;
     let ended = format!("{}\n", text.strip_suffix('\n').unwrap_or(text));
-    let text = ended.as_str();
+    // A comment of several lines would be told once for each of them.
+    let comments = long_comments(&ended);
+    let read = comments.iter().fold(ended, |text, (at, _)| {
+        blank(&text, at.start as usize, at.end as usize)
+    });
+    let text = read.as_str();
+    let mut mended = !comments.is_empty();
     let mut out = Repaired {
         text: text.to_string(),
+        diags: comments.into_iter().map(|c| c.1).collect(),
         ..Repaired::default()
     };
     // The words of Rivet's own this file uses as names.
     let mut words = given_words(text);
-    let mut mended = false;
     for (from, to) in declarations(text) {
         let Err(first) = crate::syntax::parse(&text[from..to]) else {
             continue;
@@ -246,7 +253,13 @@ fn declarations(text: &str) -> Vec<(usize, usize)> {
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         let head = line.as_bytes().first().copied().unwrap_or(b' ');
-        let opens = head.is_ascii_alphabetic() || head == b'_' || head == b'@';
+        // The words that go on with a block of another language.
+        let word = line.split(|c: char| !c.is_ascii_alphanumeric()).next();
+        let goes_on = matches!(
+            word,
+            Some("end" | "else" | "elseif" | "elif" | "until" | "except" | "finally")
+        );
+        let opens = (head.is_ascii_alphabetic() || head == b'_' || head == b'@') && !goes_on;
         if opens {
             if !waiting {
                 starts.push(at);
@@ -349,6 +362,27 @@ fn declaration(text: &str, first: Diagnostic, words: &mut HashSet<&'static str>)
 /// and the mistake it stops at then.
 fn blanked(now: &str, error: &Diagnostic) -> Option<(String, Span, Option<Diagnostic>)> {
     let at = (error.span.start as usize).min(now.len());
+    // A form of another language over several lines goes whole.
+    if let Some(Fix::Replace { span, .. }) = error.fixes().first()
+        && now[span.start as usize..span.end as usize].contains('\n')
+        && !error.message.starts_with(BLOCK)
+    {
+        let (from, to) = lines_of(now, span.start as usize, span.end as usize);
+        let tried = blank(now, from, to);
+        let next = parse_mended(&tried).err();
+        if next.as_ref().is_none_or(|d| d.span.start as usize > to) {
+            return Some((tried, Span::new(from, to), next));
+        }
+    }
+    // `try { ... } catch { ... }` goes with every block it has.
+    if error.message.starts_with(TRY_BLOCK) {
+        let (from, to) = tried_block(now, at);
+        let tried = blank(now, from, to);
+        let next = parse_mended(&tried).err();
+        if next.as_ref().is_none_or(|d| d.span.start as usize > to) {
+            return Some((tried, Span::new(from, to), next));
+        }
+    }
     let opener = at_opener(now, error.clone()).span.start as usize;
     let lexed = lex_mended(now).is_ok();
     // A `match` arm keeps its block when only its cases can't be read:
@@ -395,6 +429,24 @@ fn blanked(now: &str, error: &Diagnostic) -> Option<(String, Span, Option<Diagno
     }
     let (from, to, _, next) = best?;
     Some((blank(now, from, to), Span::new(from, to), next))
+}
+
+/// The lines of a `try` block, from the line a byte is on to the end of the
+/// last of the blocks that go on from it.
+fn tried_block(text: &str, at: usize) -> (usize, usize) {
+    let from = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let deep = |l: &str| l.len() - l.trim_start().len();
+    let own = deep(&text[from..]);
+    let mut to = from;
+    for (i, line) in text[from..].split_inclusive('\n').enumerate() {
+        let end = to + line.trim_end().len();
+        to += line.len();
+        let same = i > 0 && !line.trim().is_empty() && deep(line) <= own;
+        if same && !line.trim_end().ends_with('{') {
+            return (from, end);
+        }
+    }
+    (from, text.trim_end().len().max(from))
 }
 
 /// The `match` arm a byte is in, `Red, Blue => {`, with `_` for its cases,

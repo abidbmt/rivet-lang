@@ -1,0 +1,243 @@
+use rivet.sound.{Recording}
+
+-- The race's recordings, all in one file. What each is cut from: sound/credits.md. Written by tools/sounds.py.
+
+asset struct Race {
+    @id(121008175000634)
+    sheet: Sound
+}
+
+-- A V8 on the gas and off it, each held at one tone: `voice.rivet` says which.
+pub client let ON1 = Recording(
+    file: Race.sheet,
+    takes: [(0.35, 4.20421)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let ON2 = Recording(
+    file: Race.sheet,
+    takes: [(4.45421, 8.35112)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let ON3 = Recording(
+    file: Race.sheet,
+    takes: [(8.60112, 12.47462)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let ON4 = Recording(
+    file: Race.sheet,
+    takes: [(12.72462, 16.62292)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let OFF1 = Recording(
+    file: Race.sheet,
+    takes: [(16.87292, 18.39783)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let OFF2 = Recording(
+    file: Race.sheet,
+    takes: [(18.64783, 21.7305)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let OFF3 = Recording(
+    file: Race.sheet,
+    takes: [(21.9805, 25.87996)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let JET = Recording(
+    file: Race.sheet,
+    takes: [(26.12996, 29.92996)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let GASP = Recording(
+    file: Race.sheet,
+    takes: [(30.17996, 34.12996)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let BUFFET = Recording(
+    file: Race.sheet,
+    takes: [(38.37971, 43.97971)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let AIR = Recording(
+    file: Race.sheet,
+    takes: [(44.22971, 48.82971)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let ROLL = Recording(
+    file: Race.sheet,
+    takes: [(49.07971, 54.07971)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let SING = Recording(
+    file: Race.sheet,
+    takes: [(54.32971, 56.32971)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let HOWL = Recording(
+    file: Race.sheet,
+    takes: [(56.57971, 59.37971)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let TEAR = Recording(
+    file: Race.sheet,
+    takes: [(59.62971, 64.41837)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let SCRAPE = Recording(
+    file: Race.sheet,
+    takes: [(64.66837, 67.56838)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let FILL = Recording(
+    file: Race.sheet,
+    takes: [(67.81838, 71.11838)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let PUMP = Recording(
+    file: Race.sheet,
+    takes: [(71.36838, 76.91067)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let WHISTLE = Recording(
+    file: Race.sheet,
+    takes: [(34.37996, 38.12971)],
+    near: 9,
+    carries: 420,
+    differs: 0,
+)
+
+pub client let LIGHT = Recording(
+    file: Race.sheet,
+    takes: [(77.06067, 77.76067)],
+    near: 9,
+    carries: 300,
+    says: .Some,
+    differs: 0.04,
+)
+
+pub client let OUT = Recording(
+    file: Race.sheet,
+    takes: [(77.96067, 78.56067)],
+    near: 9,
+    carries: 300,
+    says: .Some,
+    differs: 0.04,
+)
+
+pub client let LEAP = Recording(
+    file: Race.sheet,
+    takes: [(78.76067, 79.61067)],
+    near: 9,
+    carries: 300,
+    says: .Some,
+    differs: 0.04,
+)
+
+-- Landing and touching, each soft, hard and very hard.
+pub client let LAND = Recording(
+    file: Race.sheet,
+    takes: [(79.81067, 80.31067), (80.51067, 81.01067)],
+    near: 9,
+    carries: 300,
+    says: .Much,
+    differs: 0.04,
+)
+
+pub client let DROP = Recording(
+    file: Race.sheet,
+    takes: [(81.21067, 82.01067), (82.21067, 83.01067)],
+    near: 9,
+    carries: 300,
+    says: .Much,
+    differs: 0.04,
+)
+
+pub client let SLAM = Recording(
+    file: Race.sheet,
+    takes: [(83.21067, 84.41067), (84.61067, 85.81067)],
+    near: 9,
+    carries: 300,
+    says: .Much,
+    differs: 0.04,
+)
+
+pub client let TAP = Recording(
+    file: Race.sheet,
+    takes: [(86.01067, 86.36067), (86.56067, 86.91067)],
+    near: 9,
+    carries: 300,
+    says: .Much,
+    differs: 0.04,
+)
+
+pub client let KNOCK = Recording(
+    file: Race.sheet,
+    takes: [(87.11067, 87.70729), (87.90729, 88.50729)],
+    near: 9,
+    carries: 300,
+    says: .Much,
+    differs: 0.04,
+)
+
+pub client let CRASH = Recording(
+    file: Race.sheet,
+    takes: [(88.70729, 89.70729), (89.90729, 90.90729)],
+    near: 9,
+    carries: 300,
+    says: .Much,
+    differs: 0.04,
+)

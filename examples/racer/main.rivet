@@ -1,0 +1,807 @@
+use course.{course}
+use car.{Car, Hands, put}
+use net.{Client, Server, MIND_AHEAD}
+use numbers.{BACK_SPEED}
+use bytes.{read_news, read_words, write_words}
+use fighter.{Fighter}
+use finger.{turned as key_turns}
+use rival.{Seen, fighter, hands_of}
+use race.{LAPS, Laps, goal, grid, lap_of, place_of}
+use hints.{Hints}
+use arrows.{point_at}
+use strips.{lay_strips}
+use keys.{Keys, Wheel}
+use build.{build, light}
+use look.{Shell, shell, show}
+use eye.{bump, cut, look, sits_in, stand_at}
+use hear.{listen}
+use log.{MEASURE, drew, hear, results, stepped}
+use engine.{MOTOR, TURNS}
+use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad}
+
+-- The race: eight seats, each a player's, a computer's or empty. Every side runs `World.step` on the same cars.
+
+let SEATS = 8
+
+-- One player against the clock: no computer drivers until C, and no last lap.
+let ALONE = true
+client let ROUNDS = if ALONE { 999 } else { LAPS }
+let track = course()
+client let my_track = course()
+
+------------------------------------------------------------------------
+-- The server
+------------------------------------------------------------------------
+
+pub let server = Server(way: .Together, track: track)
+pub let holders: [int: Player] = [:]
+let bots: [int: Fighter] = [:]
+let seen = Seen()
+let FIRST = 7
+var wanted = if MEASURE or ALONE { 0 } else { FIRST }
+var left = 0.0
+var cost = 0.0
+var steps = 0
+var worst = 0.0
+
+for seat in 1..SEATS {
+    let car = Car()
+    put(car, track, 300, (seat - 4.5) * 10, 0)
+    car.there = false
+    server.join(car)
+}
+
+-- What the server puts there for each player's machine.
+type Remotes = ReplicatedStorage {
+    Words: UnreliableRemoteEvent
+}
+
+let words = UnreliableRemoteEvent(Name: "Words", Parent: ReplicatedStorage)
+let told = RemoteEvent(Name: "Log", Parent: ReplicatedStorage)
+
+fn seat_of(player: Player) -> int? {
+    for (seat, holder) in holders {
+        if holder == player {
+            return seat
+        }
+    }
+
+    nil
+}
+
+-- The step in which the race begins, 0 while they stand at the line and nobody has pressed a key yet, who has finished,
+-- in this order, after how many seconds, and when the first player had.
+var begins: int = 0
+let done: [int] = []
+let times: [number] = []
+var player_done: int = 0
+
+-- Steps from the key to GO, and how long who has finished waits for the other players at most.
+let COUNT = 210
+let WAIT = 2700
+
+-- Which of the computer drivers it is, counted from the first seat.
+fn number_of(seat: int) -> int {
+    var number = 1
+
+    for other in 1..seat - 1 {
+        if bots[other] != nil {
+            number += 1
+        }
+    }
+
+    number
+}
+
+-- Everybody to the line, the computer drivers in front.
+fn line_up() {
+    begins = 0
+    done.clear()
+    times.clear()
+    player_done = 0
+    var at = 1
+
+    for computers in [true, false] {
+        for seat in 1..SEATS {
+            if (if computers { bots[seat] != nil } else { holders[seat] != nil }) {
+                let (s, u) = grid(track, at)
+                let car = server.world.cars[seat]
+                put(car, track, s, u, 0)
+                car.heat = 0
+                car.there = true
+                at += 1
+            }
+        }
+    }
+
+    raced.all(begins, done, times)
+}
+
+-- A player at the line drives off, or one who has finished wants another race.
+@limit(per_second: 3)
+server remote fn ready(player: Player) {
+    let seat = seat_of(player) ?? return
+
+    if begins == 0 {
+        begins = server.tick + COUNT
+        raced.all(begins, done, times)
+    } else if done.any(|it| it == seat) {
+        let waits = still_waits()
+
+        if waits > 0 {
+            wait_for(player, math.ceil(waits / 60))
+        } else {
+            line_up()
+        }
+    }
+}
+
+-- For how many more steps those who have finished wait for the other players.
+fn still_waits() -> int {
+    for (seat, _) in holders {
+        if not done.any(|it| it == seat) {
+            return math.max(player_done + WAIT - server.tick, 0)
+        }
+    }
+
+    0
+}
+
+client remote fn wait_for(seconds: int) {
+    tell("others are still driving   the next race in {seconds} s at the latest", 3)
+}
+
+-- A seat that somebody else takes hasn't finished.
+fn forget(seat: int) {
+    for (at, it) in done.enumerate() {
+        if it == seat {
+            done.remove(at)
+            times.remove(at)
+            raced.all(begins, done, times)
+            return
+        }
+    }
+}
+
+-- After each step: who came over the line for the last time.
+fn judge() {
+    if begins == 0 or server.tick < begins {
+        return
+    }
+
+    for (seat, car) in server.world.cars.enumerate() {
+        if car.there and not ALONE and car.s >= goal(track) and not done.any(|it| it == seat) {
+            done.push(seat)
+            times.push((server.tick - begins) / 60)
+
+            if holders[seat] != nil and player_done == 0 {
+                player_done = server.tick
+            }
+
+            raced.all(begins, done, times)
+        }
+    }
+}
+
+-- Into a race that is on: next to a player who is there, or at the start.
+fn place_in(seat: int) {
+    let car = server.world.cars[seat]
+    var s = track.length + 300
+    var fast = 0.0
+
+    for (other, _) in holders {
+        if other != seat {
+            s = server.world.cars[other].s - 25
+            fast = server.world.cars[other].speed.Magnitude
+        }
+    }
+
+    -- A computer driver never comes in right beside anybody.
+    if bots[seat] != nil {
+        s += 150 + number_of(seat) * 90
+    }
+
+    put(car, track, s, (seat - 4.5) * 10, fast)
+    car.heat = 0
+    car.spin = Vector3.zero
+    car.there = true
+}
+
+fn free_seat() -> int? {
+    for seat in 1..SEATS {
+        if holders[seat] == nil and bots[seat] == nil {
+            return seat
+        }
+    }
+
+    for seat in 1..SEATS {
+        if holders[seat] == nil {
+            return seat
+        }
+    }
+
+    nil
+}
+
+fn bot(seat: int) {
+    let it = fighter(seat, seat * 77 + server.tick)
+    bots[seat] = it
+
+    server.take(seat, |tick| {
+        if begins == 0 or tick < begins {
+            return Hands()
+        }
+
+        var near: int? = nil
+
+        for (other, _) in holders {
+            near = math.min(near ?? other, other)
+        }
+
+        hands_of(it, seat, tick, server.world, seen, track, near, number_of(seat), bots.len(), track.length, MIND_AHEAD)
+    })
+
+    place_in(seat)
+}
+
+-- As many computer drivers as are asked for, in the seats that are left.
+fn fill() {
+    for seat in 1..SEATS {
+        if holders[seat] == nil and bots[seat] != nil and bots.len() > wanted {
+            bots.remove(seat)
+            server.take(seat, nil)
+            server.world.cars[seat].there = false
+            forget(seat)
+        }
+    }
+
+    for seat in 1..SEATS {
+        if holders[seat] == nil and bots[seat] == nil and bots.len() < wanted {
+            bot(seat)
+        }
+    }
+}
+
+fn names() -> [string] {
+    let list: [string] = []
+
+    for seat in 1..SEATS {
+        list.push(holders[seat]?.DisplayName ?? "computer {seat}")
+    }
+
+    list
+}
+
+client var goes_at: int = 0
+
+-- Whether the whole road stands: nobody drives off before.
+client var built = false
+client let finished: [int] = []
+client let took: [number] = []
+
+client remote fn raced(begins: int, done: [int], times: [number]) {
+    goes_at = begins
+    finished.clear()
+    took.clear()
+
+    for (i, seat) in done.enumerate() {
+        finished.push(seat)
+        took.push(times[i])
+    }
+}
+
+on Players.entered |player, stay| {
+    let seat = free_seat() ?? return
+    bots.remove(seat)
+    server.take(seat, nil)
+    forget(seat)
+    holders[seat] = player
+    place_in(seat)
+    fill()
+    name.all(names())
+
+    if begins == 0 or holders.len() == 1 {
+        line_up()
+    } else {
+        raced(player, begins, done, times)
+    }
+
+    on stay.ended {
+        holders.remove(seat)
+        server.world.cars[seat].there = false
+        forget(seat)
+        fill()
+        name.all(names())
+    }
+}
+
+client var called: [string] = []
+
+client remote fn name(list: [string]) {
+    called = list
+}
+
+on words.OnServerEvent |player, data| {
+    let seat = seat_of(player) ?? return
+    let text = data as? string ?? return
+
+    if let (tick, hands) = read_words(text) {
+        server.hear_hands(seat, tick, hands)
+    }
+}
+
+on told.OnServerEvent |player, data| {
+    let seat = seat_of(player) ?? return
+
+    if MEASURE {
+        hear(server, seat, SEATS, data as? string ?? return)
+    }
+}
+
+@limit(per_second: 2)
+server remote fn back(player: Player) {
+    let seat = seat_of(player) ?? return
+
+    -- At the line nobody rolls off before the start, and who has finished doesn't drive any more.
+    if begins == 0 or server.tick < begins or done.any(|it| it == seat) {
+        return
+    }
+
+    let car = server.world.cars[seat]
+    put(car, track, track.behind(car.s), 0, BACK_SPEED)
+}
+
+@limit(per_second: 3)
+server remote fn more_rivals(player: Player) {
+    let _ = seat_of(player) ?? return
+
+    wanted = match wanted {
+        0 => 1
+        1 => 3
+        3 => 7
+        _ => 0
+    }
+
+    fill()
+
+    if begins == 0 {
+        line_up()
+    }
+}
+
+------------------------------------------------------------------------
+-- A player's machine
+------------------------------------------------------------------------
+
+client var mine: Client? = nil
+client let shells: [int: Shell] = [:]
+client let my_seen = Seen()
+client var helper: Fighter? = nil
+client var watching = MEASURE
+client var shows_arrows = false
+client var by_mouse = false
+client var view = 1
+client var early = 0.0
+client let laps = Laps()
+client let hints = Hints()
+
+-- Whether the screen shows them. N changes that.
+client var leads = true
+client var tells = ""
+client var told_for = 0.0
+client var asked = 0.0
+client var seen_at = Vector3.zero
+client var shoved = Vector3.zero
+client var fixes = 0
+client var shown_for = 0.0
+
+@latest
+client remote fn news(seat: int, data: string) {
+    let client = mine ?? start(seat, data)
+    mine = client
+    client.hear_bytes(data)
+    settle_lag(client, client.heard)
+}
+
+-- Where the mouse stands, as a steering wheel: all the way round a third of the screen's height from the middle.
+client fn mouse_at() -> number {
+    let screen = workspace.CurrentCamera?.ViewportSize ?? return 0
+    let off = (UserInputService.GetMouseLocation().X - screen.X / 2) / (screen.Y / 3)
+    math.clamp(off, -1, 1)
+}
+
+-- The gear the player has put in, or 0 while the car changes by itself.
+client var by_hand = 0
+
+-- One gear up or down from where it is.
+client fn shift(by: int) {
+    let client = mine ?? return
+    let now = if by_hand > 0 { by_hand } else { client.world.cars[client.me].line.gear }
+    let to = math.clamp(now + by, 1, MOTOR.gears.len())
+
+    -- One that would tear the engine apart doesn't go in.
+    if by < 0 and client.world.cars[client.me].line.revs * MOTOR.gears[to] / MOTOR.gears[math.max(now, 1)] > TURNS * 1.03 {
+        return
+    }
+
+    if by_hand == 0 {
+        tell("you change gears now   Z down, X up, G the car does it", 4)
+    }
+
+    by_hand = to
+}
+
+-- Whether A and D turn the wheel less far round the faster the car goes. M changes that.
+client var opens = false
+
+-- What the player's hands hold at this moment.
+client fn held() -> Hands {
+    let drive = Keys.drive.GetState()
+    let pad = UserInputService.PreferredInput == .Gamepad
+
+    if by_mouse and not pad {
+        let left = UserInputService.IsMouseButtonPressed(.MouseButton1)
+        let right = UserInputService.IsMouseButtonPressed(.MouseButton2)
+
+        return Hands(
+            steer: math.clamp(mouse_at() + drive.X, -1, 1),
+            slide: if Keys.slide.GetState() { 1 } else { 0 },
+            gas: math.clamp(drive.Y + (if left { 1 } else { 0 }) - (if right { 1 } else { 0 }), -1, 1),
+            jet: Keys.jet.GetState(),
+            jack: Keys.jack.GetState(),
+            gear: by_hand,
+        )
+    }
+
+    let slides = Keys.slide.GetState()
+    let fast = if let client = mine { client.world.cars[client.me].speed.Magnitude } else { 0 }
+
+    Hands(
+        steer: if pad { math.sign(drive.X) * math.abs(drive.X) ^ 1.4 } else { key_turns(math.sign(drive.X), fast, slides or not opens) },
+        slide: if slides { 1 } else { 0 },
+        gas: math.clamp((if pad { 0 } else { drive.Y }) + Keys.gas.GetState(), -1, 1),
+        jet: Keys.jet.GetState(),
+        jack: Keys.jack.GetState(),
+        gear: by_hand,
+    )
+}
+
+client fn start(seat: int, data: string) -> Client {
+    let (tick, _, cars, _) = read_news(data)
+    let made = Client(way: .Together, track: my_track, me: seat, lag: 0)
+    made.start(cars, tick, 10)
+
+    made.read = |tick| {
+        if not MEASURE and (goes_at == 0 or tick < goes_at) {
+            made.hands = Hands()
+        } else if watching or finished.any(|it| it == seat) {
+            let it = helper ?? fighter(seat, seat * 31)
+            helper = it
+            my_seen.note(made.world, my_track)
+            made.hands = hands_of(it, seat, tick, made.world, my_seen, my_track, nil)
+        } else {
+            made.hands = held()
+        }
+    }
+
+    cut(cars[seat], my_track)
+    made
+}
+
+-- With the ping the hands go a few steps ahead of the car, up to a tenth of a second: the others hear of them
+-- before they count, and their screens are less often wrong. The wheels and the view still answer at once.
+client fn settle_lag(client: Client, tick: int) {
+    early = math.lerp(early, (client.tick - tick), 0.02)
+
+    client.lag = math.clamp(math.round((early - 5.5) / 2.1), 0, 6)
+}
+
+client fn timed(seconds: number) -> string {
+    string.format("%d:%05.2f", seconds // 60, seconds % 60)
+}
+
+client fn key(keyboard: string, pad: string, touch: string) -> string {
+    match UserInputService.PreferredInput {
+        Gamepad => pad
+        Touch => touch
+        _ => keyboard
+    }
+}
+
+-- A line for a few seconds, instead of the hint.
+client fn tell(text: string, seconds: number) {
+    tells = text
+    told_for = seconds
+}
+
+client fn tell_screen(client: Client, dt: number) {
+    let cars = client.world.cars
+    let car = cars[client.me]
+    speed = math.round(car.speed.Magnitude * 1.008)
+    heat = math.round(car.heat * 50) / 50
+    charge = math.round(car.charge * 50) / 50
+    revs = math.round(car.line.revs / TURNS * 50) / 50
+    gear = if car.line.gear < 0 { "R" } else { "{car.line.gear}" }
+    turned = math.round(car.steer * 50) / 50
+    pedal = math.round(car.gas * 20) / 20
+    by_pad = UserInputService.PreferredInput == .Gamepad
+    let over = finished.any(|it| it == client.me)
+    let since = (client.tick - goes_at) / 60
+    let on_way = goes_at > 0 and since >= 0
+
+    if not on_way {
+        laps.wait(goes_at)
+    }
+
+    -- The last lap is over with the race.
+    if on_way {
+        if let lap_took = laps.over(if over { ROUNDS + 1 } else { lap_of(my_track, car, ROUNDS) }, client.tick) {
+            if lap_took == laps.best {
+                best = "best lap {timed(lap_took)}"
+            }
+
+            tell(if laps.now == ROUNDS {
+                "last lap   {timed(lap_took)}"
+            } else if ALONE and lap_took == laps.best {
+                "{timed(lap_took)}   your best"
+            } else {
+                timed(lap_took)
+            }, if ALONE { 5 } else { 2.5 })
+        }
+    }
+
+    if not over {
+        lap = if ALONE {
+            "lap {laps.now}   {timed(if on_way { (client.tick - laps.from) / 60 } else { 0 })}"
+        } else {
+            "lap {laps.now}/{LAPS}   {timed(if on_way { since } else { 0 })}"
+        }
+    }
+
+    place = place_of(cars, finished, client.me)
+    of = cars.count(|car| car.there)
+
+    big = if goes_at == 0 or since > 1 {
+        ""
+    } else if since >= 0 {
+        "GO"
+    } else {
+        "{math.min(math.ceil(-since), 3)}"
+    }
+
+    told_for -= dt
+
+    let hint = if over {
+        "press {key("R", "Y", "Back on the road")} for the next race"
+    } else if not built {
+        "the road is being built"
+    } else if goes_at == 0 {
+        "press {key("W", "R2", "the stick")} to {if ALONE { "drive" } else { "start the race" }}"
+    } else if on_way and not watching {
+        hints.next(car, client.hands, my_track, key("S", "L2", "the stick back"), key("SPACE", "R1", "Slide"), key("SHIFT", "A", "Jet"), key("A", "left", "left"), key("D", "right", "right"), opens and not by_mouse and not by_pad, dt)
+    } else {
+        ""
+    }
+
+    -- What helps in a bend comes before a lap's time.
+    said = if not leads and not over and on_way { if told_for > 0 { tells } else { "" } } else if told_for > 0 and not hints.of_bend() { tells } else { hint }
+
+    if over {
+        let list: [Row] = []
+
+        for (i, seat) in finished.enumerate() {
+            list.push(Row(place: i, name: if seat == client.me { "you" } else { called[seat] }, time: timed(took[i]), me: seat == client.me))
+        }
+
+        if list.len() != rows.len() {
+            rows = list
+        }
+    } else if rows.len() > 0 {
+        rows = []
+    }
+
+    shown_for += dt
+
+    if shown_for > 1 {
+        shown_for = 0
+        rivals = if watching { "the computer drives your car: P" } else { "" }
+        let numbers = "{math.round(early / 60 * 1000)} ms ahead of the server's news, hands {client.lag} steps early, put right {client.moves.len() - fixes} times a second by {string.format("%.1f", if client.moves.len() > fixes { client.moves[client.moves.len()] } else { 0 })} studs"
+        network = if MEASURE { numbers } else { "" }
+        fixes = client.moves.len()
+    }
+}
+
+client {
+    light()
+    UserInputService.MouseIconEnabled = false
+
+    spawn {
+        await build(my_track)
+        lay_strips(my_track, workspace)
+        built = true
+    }
+
+    let to_server = (await ReplicatedStorage as? Remotes ?? return).Words
+
+    on RunService.PreRender |dt| {
+        let client = mine ?? return
+        let began = os.clock()
+        let before = client.tick
+
+        if let sent = client.frame(math.min(dt, 0.25)) {
+            to_server.FireServer(write_words(client.held_to, sent.map(|word| word.hands)))
+        }
+
+        let world = client.world
+        let me = world.cars[client.me]
+        let shook = me.shoved - shoved
+        shoved = me.shoved
+
+        if shook.Magnitude > 2 and shook.Magnitude < 200 {
+            bump(shook * 0.012)
+        }
+
+        for (i, car) in world.cars.enumerate() {
+            if shells[i] == nil {
+                if not car.there {
+                    continue
+                }
+
+                shells[i] = shell(i, i == client.me)
+            }
+
+            let hands = if i == client.me { client.hands } else { client.last[i] }
+            let it = shells[i]!
+            show(it, client.drawn[i], car, hands, my_track, dt, car.there, i == client.me and sits_in())
+            let wish = if i == client.me { "" } else { if i <= called.len() { called[i] } else { "" } }
+
+            if it.name.Text != wish {
+                it.name.Text = wish
+            }
+        }
+
+        if client.tick > before {
+            for (i, j, hard) in world.hits {
+                if hard > 60 {
+                    shells[i]?.sparks.Emit(math.min(math.floor(hard / 80), 12))
+                    shells[j]?.sparks.Emit(math.min(math.floor(hard / 80), 12))
+                }
+            }
+        }
+
+        -- Off to the line, or back on the road: the view goes along at once.
+        if (me.at - seen_at).Magnitude > 200 {
+            cut(me, my_track)
+        }
+
+        seen_at = me.at
+        look(client.drawn[client.me], shells[client.me]?.over ?? Vector3.zero, me, my_track, dt)
+
+        if shows_arrows != (world.pushes[client.me].arrows != nil) {
+            world.pushes[client.me].arrows = if shows_arrows { [] } else { nil }
+        }
+
+        point_at(if shows_arrows { world.pushes[client.me] } else { nil }, client.drawn[client.me].at - me.at)
+
+        listen(client, my_track, dt)
+        tell_screen(client, dt)
+        asked -= dt
+
+        if built and goes_at == 0 and asked <= 0 and (watching or held().gas > 0) {
+            asked = 0.5
+            ready()
+        }
+
+        drew(client, client.tick > before, dt, os.clock() - began)
+    }
+
+    on Keys.back.Pressed {
+        if finished.any(|it| it == (mine?.me ?? 0)) {
+            ready()
+        } else {
+            back()
+        }
+    }
+
+    on Keys.rivals.Pressed {
+        more_rivals()
+    }
+
+    on Keys.watch.Pressed {
+        watching = not watching
+    }
+
+    on Keys.arrows.Pressed {
+        shows_arrows = not shows_arrows
+    }
+
+    on Keys.view.Pressed {
+        view = view % 4 + 1
+        stand_at(view)
+    }
+
+    -- By turns: A and D that turn all the way, A and D that turn less far at speed, and the mouse, with its buttons as gas and brake.
+    on Wheel.steers.Pressed {
+        if by_pad {
+            return
+        }
+
+        if by_mouse {
+            by_mouse = false
+            tell("A and D steer: all the way round at any speed", 3)
+        } else if not opens {
+            opens = true
+            tell("A and D steer: less far round the faster you go", 3)
+        } else {
+            opens = false
+            by_mouse = true
+            tell("the mouse steers   left button gas, right button brake", 3)
+        }
+    }
+
+    on Keys.up.Pressed {
+        shift(1)
+    }
+
+    on Keys.down.Pressed {
+        shift(-1)
+    }
+
+    on Keys.gears.Pressed {
+        by_hand = 0
+        tell("the car changes gears", 2)
+    }
+
+    on Keys.help.Pressed {
+        helps = not helps
+    }
+
+    on Keys.leads.Pressed {
+        leads = not leads
+        tell(if leads { "the screen says how to take the bends" } else { "no more hints   N brings them back" }, 3)
+    }
+}
+
+------------------------------------------------------------------------
+-- The server's steps
+------------------------------------------------------------------------
+
+on RunService.Heartbeat |dt| {
+    left = math.min(left + dt * 60, 6)
+
+    while left >= 1 {
+        left -= 1
+        let began = os.clock()
+        seen.note(server.world, track)
+        server.turn()
+        judge()
+
+        if server.tick % 2 == 0 {
+            for (seat, player) in holders {
+                news(player, seat, server.news_bytes(seat))
+            }
+        }
+
+        let took = os.clock() - began
+        cost += took
+        worst = math.max(worst, took)
+        steps += 1
+        stepped(server)
+    }
+}
+
+if MEASURE {
+    let kept = Folder(Name: "Results", Parent: ServerStorage)
+
+    every(20) {
+        let line = "server {string.format("%.3f", cost / math.max(steps, 1) * 1000)} ms a step, {string.format("%.2f", worst * 1000)} at most"
+        cost = 0
+        steps = 0
+        worst = 0
+
+        if let text = results(server, "seats {holders.len()}") {
+            StringValue(Name: "Part {kept.GetChildren().len() + 1}", Value: "{text}\n{line}", Parent: kept)
+            print(line)
+        }
+    }
+}

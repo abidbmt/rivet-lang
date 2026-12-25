@@ -1,0 +1,234 @@
+use arena.{screen}
+use crew.{angles, muzzle}
+use aboard.{mine}
+use ground.{ground}
+use numbers.{METRE}
+use picture.{what}
+use pilot.{pilot}
+use pointing.{point_at}
+use rays.{meets}
+use seats.{take_seat}
+use shells.{laid}
+use things.{Car, car_of}
+use told.{broken, goal, line, word}
+use umpire.{give_it_up}
+use view.{gaze, played, zoom}
+
+-- Somebody who opens the road for the first time and does what the screen says, for a film: he drives, shows the crew the
+-- first enemy he sees, takes the gun, looks through the sight and fires at what he sees. With nobody to be seen for long
+-- he takes the wheel again.
+
+client var began = 0.0
+client var seen_for = 0.0
+client var none_for = 0.0
+client var sat_for = 0.0
+client var on_for = 0.0
+client var showed = false
+client var place_was = 0
+client var asked_at = 0.0
+client var told_at = -1
+client var wrong_for = 0.0
+client var drove = false
+client var swaps = false
+client var dead_for = 0.0
+client var steers_for = 0.0
+client var looks_at = 0.0
+client var hit_was = ""
+
+client fn target(from: Vector3) -> Car? {
+    var found: Car? = nil
+    var nearest = 700.0
+
+    for mover in screen.things() {
+        let car = car_of(screen.near(mover)) ?? continue
+        let far = (car.motion.at.Position - from).Magnitude
+
+        if car.side == .West or car.lost or far > nearest {
+            continue
+        }
+
+        if meets(ground, from, car.motion.at.Position + Vector3(0, 0.8, 0), fine: 3) == nil {
+            nearest = far
+            found = car
+        }
+    }
+
+    found
+}
+
+-- Who stands in the way: he steers round them, as anybody would.
+client fn around(mine: Car) -> [Car] {
+    let found: [Car] = []
+
+    for mover in screen.things() {
+        let car = car_of(screen.near(mover)) ?? continue
+
+        if car.number != mine.number {
+            found.push(car)
+        }
+    }
+
+    found
+}
+
+client fn in_view(camera: Camera, car: Car) -> bool {
+    let (_, seen) = camera.WorldToViewportPoint(car.motion.at.Position * METRE)
+    seen
+}
+
+client fn plays(dt: number) {
+    let (found, place, man) = mine() ?? return
+    let t = os.clock() - began
+    let car = found.car
+    let camera = workspace.CurrentCamera ?? return
+    let eye = camera.CFrame.Position / METRE
+    let other = target(eye)
+    let in_picture = if let its = other { in_view(camera, its) } else { false }
+    seen_for = if in_picture { seen_for + dt } else { 0 }
+    none_for = if other == nil { none_for + dt } else { 0 }
+    sat_for = if man.seat!.place == place_was { sat_for + dt } else { 0 }
+    place_was = man.seat!.place
+    let drives = place.job == .Driver
+
+    if math.floor(t) != told_at {
+        told_at = math.floor(t)
+        let its = if let one = other { "{one.model} at {math.round((one.motion.at.Position - eye).Magnitude)} m{if in_picture { "" } else { ", not in the picture" }}" } else { "nobody" }
+        print("FIRST {told_at} s | {place.name} zoom {zoom} | at {math.round(car.motion.at.X)} | {line} | {goal} | {word}{broken} | sees {its}")
+    }
+
+    if what != hit_was {
+        hit_was = what
+        print("HIT {math.floor(t)} s | {hit_was}")
+    }
+
+    -- Once at the wheel he looks up, at his board and ahead again.
+    if drives and sat_for > 3 and looks_at == 0 {
+        looks_at = os.clock()
+        print("FIRST {math.floor(t)} s: looks up and down")
+    }
+
+    if drives and looks_at > 0 and os.clock() - looks_at < 5 {
+        gaze.pitch = 0.45 * math.sin((os.clock() - looks_at) / 5 * math.pi * 2)
+    }
+
+    if man.out or car.lost or os.clock() < asked_at {
+        return
+    }
+
+    let wrong = if let one = other { place.job == .Gunner and (one.model == .Truck) != (man.gun.shell == 2) } else { false }
+    wrong_for = if wrong { wrong_for + dt } else { 0 }
+
+    if wrong_for > 4 {
+        wrong_for = 0
+        swaps = true
+        print("FIRST {math.floor(t)} s: F, the other shell")
+    }
+
+    dead_for = if car.able.drive == 0 and car.able.steers { dead_for + dt } else { 0 }
+
+    if dead_for > 5 {
+        dead_for = 0
+        print("FIRST {math.floor(t)} s: R, leaves it")
+        give_it_up()
+    }
+
+    let nobody = place.job == .Gunner and not car.able.steers and not car.lost
+    steers_for = if nobody { steers_for + dt } else { 0 }
+
+    if steers_for > 3 {
+        steers_for = 0
+        print("FIRST {math.floor(t)} s: 1, as the screen says")
+        take_seat(1)
+        asked_at = os.clock() + 3
+    }
+
+    if place.job == .Gunner and t > 90 and not drove and other == nil {
+        drove = true
+        print("FIRST {math.floor(t)} s: 1, to try the wheel")
+        take_seat(1)
+        asked_at = os.clock() + 1
+    } else if drives and seen_for > 3 and not showed {
+        showed = true
+        print("FIRST {math.floor(t)} s: Q")
+        point_at(other!.motion.at.Position)
+        asked_at = os.clock() + 4
+    } else if drives and seen_for > 3 {
+        print("FIRST {math.floor(t)} s: 2, the gun")
+        take_seat(2)
+        asked_at = os.clock() + 1
+    } else if place.job == .Gunner and sat_for > 2 and zoom == 0 and other != nil {
+        zoom = 1
+    } else if place.job == .Gunner and none_for > 6 and zoom > 0 {
+        zoom = 0
+    } else if place.job == .Gunner and none_for > 25 and sat_for > 25 {
+        print("FIRST {math.floor(t)} s: 1, the wheel")
+        take_seat(1)
+        asked_at = os.clock() + 1
+    }
+}
+
+client {
+    spawn {
+        await task.wait(5)
+        began = os.clock()
+
+        played = |hands| {
+            let (found, place, man) = mine() ?? return
+            let car = found.car
+            let t = os.clock() - began
+
+            if place.job == .Driver {
+                if t > 7 {
+                    pilot(ground, found.vehicle, car, hands, 700, fastest: 14, others: around(car))
+                }
+
+                return
+            }
+
+            if place.job != .Gunner {
+                return
+            }
+
+            let turret = found.vehicle.turret ?? return
+
+            if swaps {
+                swaps = false
+                hands.swap.press()
+            }
+
+            let eye = car.motion.at.Position + Vector3(0, 1.5, 0)
+            let other = target(eye)
+
+            if other == nil {
+                -- Slowly round, looking for somebody.
+                let (yaw, _) = angles(car.motion.at.LookVector)
+                hands.turn = yaw + math.sin(t * 0.35) * 0.9
+                hands.lift = 0
+                on_for = 0
+                return
+            }
+
+            let (from, points) = muzzle(found.vehicle, car.motion.at, man.body.yaw, man.body.pitch)
+            let to = other.motion.at.Position + Vector3(0, 0.3, 0)
+            let (rise, takes) = laid(turret.shells[man.gun.shell], (to - from).Magnitude)
+            let to = to + other.motion.speed * takes
+            let (yaw, pitch) = angles((to - from).Unit)
+
+            -- His hand wanders by about a metre at 300 metres.
+            hands.turn = yaw + math.sin(t * 1.7) * 0.0025
+            hands.lift = pitch + rise + math.sin(t * 2.3) * 0.0015
+            let (yaw_is, _) = angles(points)
+            on_for = if math.abs(yaw_is - yaw) < 0.006 { on_for + 1 / 60 } else { 0 }
+
+            if t > 5 and on_for > 1 and man.gun.wait == 0 {
+                hands.fire.press()
+                print("FIRST {math.floor(t)} s: fires at {other.model}, {math.round((to - from).Magnitude)} m")
+                on_for = 0
+            }
+        }
+
+        loop {
+            plays(await task.wait())
+        }
+    }
+}

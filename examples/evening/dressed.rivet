@@ -1,0 +1,284 @@
+use farm.{farm}
+use field.{Field, Stuff}
+use houses.{Face, IRON, LOGS, OLIVE, PLANKS, STONES, Slab, house, roofed, stone_of}
+use numbers.{METRE}
+use pieces.{Stood, chance, near_to, one_of}
+use rivet.boxes.{Box, Boxes}
+use roadside.{BARN, POLE, poles}
+use stands.{shown_as, stood}
+use valley.{Place, field, road}
+
+-- What the valley looks like: for each box of its ground plan a shape of a kit, or the box itself in stone or wood. The
+-- boxes stay the rule. The farm wears what examples/farm made for it, all else what the road's valley is made of.
+
+pub struct Dressed {
+    -- The farm's shapes, about the farm's own middle, and the valley's.
+    farm: [Stood] = []
+    country: [Stood] = []
+
+    -- Boxes that are seen themselves, by their place in the list, and what is seen beside them.
+    faced: [int: Face] = [:]
+    slabs: [Slab] = []
+
+    -- Those that a shape stands for.
+    shaped: Set[int] = Set([])
+}
+
+fn alone() -> Field {
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops())
+    farm(field)
+    field
+}
+
+-- The farm alone, from its own middle.
+let only_farm = alone()
+
+-- Whether two places are less than so many metres apart, seen from above.
+fn near_each(a: Vector3, b: Vector3, metres: number) -> bool {
+    let (x, z) = (a.X - b.X, a.Z - b.Z)
+    x * x + z * z < (metres * METRE) ^ 2
+}
+
+-- The farm's own box that stands here, or `nil`.
+fn of_farm(box: Box[Stuff]) -> Box[Stuff]? {
+    let at = box.at - Place.Farm.at()
+
+    if math.max(math.abs(at.X), math.abs(at.Z)) > 62 * METRE {
+        return nil
+    }
+
+    only_farm.boxes.find(|its| near_each(its.at, at, 0.01) and math.abs(its.at.Y - at.Y) < 0.01 and (its.size - box.size).Magnitude < 0.01)
+}
+
+-- A row of shapes that fills a box from one end to the other. `own` is how large one is by itself, in metres.
+fn row(dressed: Dressed, box: Box[Stuff], names: [string], own: Vector3) {
+    let size = box.size / METRE
+    let along = size.X > size.Z
+    let long = math.max(size.X, size.Z)
+    let count = math.max(math.round(long / own.X), 1)
+    let each = long / count
+    let scale = Vector3(each / own.X, size.Y / own.Y, math.min(size.X, size.Z) / own.Z)
+    let foot = Vector3(box.at.X, box.bottom, box.at.Z) / METRE
+    let turned = CFrame.Angles(0, box.turn + if along { 0 } else { math.pi / 2 }, 0)
+
+    for i in 1..count {
+        let at = foot + turned * Vector3(each * (i - 0.5) - long / 2, 0, 0)
+
+        -- Either way round, so that no two are alike beside each other.
+        let way = CFrame.Angles(0, if chance(at.X, at.Z, 1) < 0.5 { 0 } else { math.pi }, 0)
+        dressed.country.push(Stood(name: one_of(names, chance(at.X, at.Z, 2)), at: turned * way + at, size: scale))
+    }
+}
+
+fn one(dressed: Dressed, box: Box[Stuff], names: [string], size: Vector3) {
+    let at = Vector3(box.at.X, box.bottom, box.at.Z) / METRE
+    let turned = CFrame.Angles(0, box.turn + math.pi * math.floor(chance(at.X, at.Z, 1) * 2), 0)
+    dressed.country.push(Stood(name: one_of(names, chance(at.X, at.Z, 2)), at: turned + at, size: size))
+}
+
+-- A tree by its crown. Those that stand alone are apple trees or young oaks, those in a wood are higher.
+fn tree(dressed: Dressed, crown: Box[Stuff], alone: bool) {
+    let at = Vector3(crown.at.X, 0, crown.at.Z) / METRE
+    let roll = chance(at.X, at.Z, 3)
+    let turned = CFrame.Angles(0, roll * 2 * math.pi, 0) + at
+
+    let (name, size) = if alone and roll < 0.35 {
+        (one_of(["Apple1", "Apple2"], chance(at.X, at.Z, 4)), 1.25)
+    } else {
+        (one_of(["Oak1", "Oak2", "Oak3"], chance(at.X, at.Z, 4)), if alone { 0.62 + roll * 0.15 } else { 0.7 + roll * 0.35 })
+    }
+
+    dressed.country.push(Stood(name: name, at: turned, size: Vector3.one * size))
+}
+
+let WALLS = ["Wall1", "Wall2", "Wall3"]
+let WALL = Vector3(2.9, 1.25, 0.72)
+let HEDGES = ["Low1", "Low2"]
+let HEDGE = Vector3(4.2, 1.8, 1.4)
+let EDGE = Vector3(4.6, 2.6, 1.8)
+let BANKS = ["Hedge1Bank", "Hedge2Bank"]
+let BANK = Vector3(3.9, 0.87, 2.3)
+let BAGS = Vector3(3.33, 0.95, 0.87)
+let BUSH = Vector3(3.3, 2.27, 3)
+let BALE = Vector3(1.3, 1.2, 1.3)
+
+fn stone(dressed: Dressed, i: int, box: Box[Stuff], roofs: [Box[Stuff]]) {
+    let size = box.size / METRE
+    let thick = math.min(size.X, size.Z)
+
+    if near_to(size.Y, 2.6) and math.max(size.X, size.Z) > 500 {
+        -- The valley's edge: a hedge higher than a man.
+        row(dressed, box, ["Hedge1", "Hedge2"], EDGE)
+        dressed.shaped.add(i)
+    } else if near_to(size.Y, 0.6) {
+        -- A slab of a roof. The house it is on draws it.
+        dressed.shaped.add(i)
+    } else if near_to(size.Y, 1.15) and thick > 0.55 {
+        row(dressed, box, ["Sandbags"], BAGS)
+        dressed.shaped.add(i)
+    } else if size.Y < 1.2 and near_to(box.bottom, 0) and thick > 0.38 and math.max(size.X, size.Z) > 1.2 {
+        row(dressed, box, WALLS, WALL)
+        dressed.shaped.add(i)
+    } else {
+        let roof = roofs.find(|roof| roofed(roof, box))
+        dressed.faced[i] = if roof == nil { STONES } else { stone_of(roof) }
+    }
+}
+
+fn leaves(dressed: Dressed, box: Box[Stuff], crowns: [Vector3]) {
+    let size = box.size / METRE
+
+    if near_to(size.X, 3.4) {
+        tree(dressed, box, crowns.count(|crown| near_each(crown, box.at, 14)) < 5)
+    } else if near_to(size.X, 2.6) and near_to(size.Z, 2.2) {
+        one(dressed, box, ["Bush1", "Bush2"], size * 1.1 / BUSH)
+    } else {
+        row(dressed, box, HEDGES, HEDGE)
+    }
+}
+
+fn wood(box: Box[Stuff]) -> Face {
+    let size = box.size / METRE
+
+    if near_to(size.Y, 1.2) and near_to(size.Z, 1.6) {
+        LOGS
+    } else if near_to(size.X, 1.1) and near_to(size.Z, 1.1) {
+        OLIVE
+    } else {
+        PLANKS
+    }
+}
+
+-- The telephone, from pole to pole.
+fn wires(dressed: Dressed) {
+    let all = poles(road())
+    let high = Vector3.yAxis * 7.27
+
+    for (i, at) in all.enumerate() {
+        let next = if i < all.len() { all[i + 1] } else { at * 2 - all[i - 1] }
+        let way = CFrame.lookAlong(Vector3.zero, next - at)
+        dressed.country.push(Stood(name: "Pole", at: way * CFrame.Angles(0, math.pi / 2, 0) + at))
+
+        if i < all.len() {
+            let turned = way * CFrame.Angles(0, math.pi / 2, 0)
+            dressed.country.push(Stood(name: "PoleWires", at: turned + (at + next) / 2 + high, size: Vector3((next - at).Magnitude / 42, 1, 1)))
+        }
+    }
+}
+
+-- What wheels have pressed into the road, as far as anybody rides: a strip each two metres.
+fn ruts(dressed: Dressed) {
+    let points = road()
+
+    for i in 2..12 {
+        let way = points[i] - points[i - 1]
+        let long = way.Magnitude
+        let turned = CFrame.lookAlong(Vector3.zero, way) * CFrame.Angles(0, math.pi / 2, 0)
+
+        for step in 0..math.floor(long / 2) {
+            for side in [-0.95, 0.95] {
+                let at = points[i - 1] + way * (step * 2 / long) + turned * Vector3(0, 0, side + (chance(step, i, 19) - 0.5) * 0.12)
+
+                -- Each a hair higher than the last, or two that overlap would flicker.
+                dressed.farm.push(Stood(name: "Mark_rut", at: turned + at + Vector3(0, 0.012 + 0.0013 * (step % 12), 0) - Place.Farm.at() / METRE, size: Vector3(1.62, 1, 0.6)))
+            }
+        }
+    }
+}
+
+pub fn dress(field: Field) -> Dressed {
+    let dressed = Dressed(farm: stood(only_farm))
+    let crowns = field.boxes.filter(|box| box.stuff == .Leaves and near_to(box.size.X / METRE, 3.4)).map(|box| box.at)
+    let roofs: [Box[Stuff]] = []
+
+    for (i, box) in field.boxes.enumerate() {
+        if of_farm(box) == nil and house(dressed.slabs, field.boxes, i) {
+            roofs.push(box)
+        }
+    }
+
+    for (i, box) in field.boxes.enumerate() {
+        let size = box.size / METRE
+
+        if let its = of_farm(box) {
+            if shown_as(its) == .Grey {
+                dressed.faced[i] = if box.stuff == .Stone { STONES } else { PLANKS }
+            } else {
+                dressed.shaped.add(i)
+            }
+
+            continue
+        }
+
+        match box.stuff {
+            Stone => stone(dressed, i, box, roofs)
+            Leaves => {
+                leaves(dressed, box, crowns)
+                dressed.shaped.add(i)
+            }
+            Ground => {
+                row(dressed, box, BANKS, BANK)
+                dressed.shaped.add(i)
+            }
+            Wood => {
+                if near_to(size.X, 0.55) and near_to(size.Y, 3.2) {
+                    -- A trunk, which its crown's tree has.
+                    dressed.shaped.add(i)
+                } else if near_to(size.X, 1.6) and near_to(size.Y, 1.15) {
+                    let at = Vector3(box.at.X, 0, box.at.Z) / METRE
+                    dressed.farm.push(Stood(name: "Bale0", at: CFrame.Angles(0, box.turn, 0) + (at - Place.Farm.at() / METRE), size: size / BALE))
+                    dressed.shaped.add(i)
+                } else if near_to(size.X, BARN.X) and near_to(size.Z, BARN.Z) {
+                    let at = Vector3(box.at.X, 0, box.at.Z) / METRE
+                    dressed.country.push(Stood(name: "Barn", at: CFrame.Angles(0, box.turn, 0) + at))
+                    dressed.shaped.add(i)
+                } else if near_to(size.X, POLE.X) and near_to(size.Y, POLE.Y) {
+                    dressed.shaped.add(i)
+                } else if roofs.contains(box) {
+                    dressed.shaped.add(i)
+                } else {
+                    let roof = roofs.find(|roof| roof.stuff == .Wood and roofed(roof, box))
+                    dressed.faced[i] = if roof == nil { wood(box) } else { stone_of(roof) }
+                }
+            }
+            _ => dressed.faced[i] = IRON
+        }
+    }
+
+    wires(dressed)
+    ruts(dressed)
+    dressed
+}
+
+let SHADE = 4           -- metres that a cell of shade is wide
+
+pub fn shaded() -> [Vector3: int] {
+    let shades: [Vector3: int] = [:]
+
+    for box in field.boxes {
+        if box.stuff == .Leaves and near_to(box.size.X / METRE, 3.4) and of_farm(box) == nil {
+            let at = box.at / METRE / SHADE
+
+            for i in -2..2 {
+                for j in -2..2 {
+                    let cell = Vector3(math.floor(at.X) + i, 0, math.floor(at.Z) + j)
+                    shades[cell] += 1
+                }
+            }
+        }
+    }
+
+    shades
+}
+
+-- How many trees stand over each cell of the ground.
+let shades = shaded()
+
+-- From 0 to 1, how much it lies under trees: in a wood, and not under one that stands alone.
+pub fn shade(x: number, z: number) -> number {
+    let over = shades[Vector3(math.floor(x / SHADE), 0, math.floor(z / SHADE))] ?? 0
+    math.clamp((over - 1) / 2, 0, 1)
+}
+
+-- The same on the server and on every screen.
+pub let dressed = dress(field)

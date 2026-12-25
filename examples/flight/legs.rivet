@@ -1,0 +1,87 @@
+use flight.{Body, Inside}
+use units.{STUD}
+use wheels.{floor_at}
+
+-- Its three wheels as one sees them: a leg and a tyre each, which fold forward into the body.
+
+struct One {
+    leg: Part
+    tyre: Part
+
+    -- Where the leg hangs, how long it is, and which way it folds.
+    from: Vector3
+    long: number
+    across: number
+    folds: CFrame
+}
+
+pub struct Legs {
+    all: [One] = []
+}
+
+let STEEL = Color3.fromRGB(196, 200, 204)
+let RUBBER = Color3.fromRGB(28, 28, 30)
+
+client fn round(wide: number, across: number, color: Color3, material: Enum.Material) -> Part {
+    Part(
+        Shape: .Cylinder,
+        Size: Vector3(wide, across, across) / STUD,
+        Color: color,
+        Material: material,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+    )
+}
+
+pub client fn legs() -> Legs {
+    let made = Legs()
+
+    -- The tyres are 27.75 and 18 inches across.
+    for (at, foot, across) in [
+        (Vector3(-0.75, -0.75, 0.52), Vector3(-1.18, -1.87, 0.52), 0.70),
+        (Vector3(0.75, -0.75, 0.52), Vector3(1.18, -1.87, 0.52), 0.70),
+        (Vector3(0, -0.9, -3.49), Vector3(0, -1.82, -3.49), 0.46),
+    ] {
+        let axle = foot + Vector3(0, across / 2, 0)
+        let long = (axle - at).Magnitude
+
+        made.all.push(One(
+            leg: round(long, 0.13, STEEL, .Metal),
+            tyre: round(if across > 0.5 { 0.22 } else { 0.145 }, across, RUBBER, .SmoothPlastic),
+            from: at,
+            long: long,
+            across: across,
+            folds: CFrame.lookAt(Vector3.zero, axle - at, Vector3(0, 0, -1)),
+        ))
+    }
+
+    made
+}
+
+-- `at` is where it is drawn, and `body` where it is.
+pub client fn show_legs(legs: Legs, at: CFrame, body: Body, inside: Inside, seen: bool) {
+    let out = inside.wheels
+    let shows = seen and out > 0.02
+    let low = body.at.Y * STUD < 1200 and out > 0.98
+    let over = if low { body.at.Y - floor_at(body.at * STUD) / STUD } else { 1e9 }
+
+    for one in legs.all {
+        one.leg.Parent = if shows { workspace } else { nil }
+        one.tyre.Parent = one.leg.Parent
+
+        if not shows {
+            continue
+        }
+
+        -- `folds` looks down along the leg with its top forward: folding turns that way.
+        let hangs = at * CFrame(one.from / STUD) * CFrame.Angles(math.rad((1 - out) * 88), 0, 0) * one.folds
+        one.leg.CFrame = hangs * CFrame(0, 0, -one.long / STUD / 2) * CFrame.Angles(0, math.rad(90), 0)
+
+        -- What stands on it goes in, and the tyre stays on the ground.
+        let hub = (hangs * CFrame(0, 0, -one.long / STUD)).Position
+        let sinks = one.across / 2 / STUD - (over + hub.Y - at.Y)
+        one.tyre.CFrame = CFrame(hub + Vector3(0, math.clamp(sinks, 0, 0.35 / STUD), 0)) * at.Rotation
+    }
+}

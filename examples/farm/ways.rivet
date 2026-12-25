@@ -11,6 +11,10 @@ pub struct Spot {
 
     -- The way to what one crouches behind here and fires over, or `nil` in the open.
     cover: Vector3? = nil
+
+    -- How much of each field somebody sees who stands up there, 0 to 1: that is where the others come from.
+    south: number = 0
+    north: number = 0
 }
 
 pub struct Way {
@@ -109,6 +113,22 @@ fn walkable(field: Field, from: Vector3, to: Vector3) -> bool {
     true
 }
 
+-- How many of these places in a field one sees from an eye, 0 to 1, and no farther than a bot fires.
+fn sees_of(field: Field, eye: Vector3, rows: [number]) -> number {
+    var seen = 0
+    var looks = 0
+
+    for z in rows {
+        for x in [-24, -14, -5, 5, 14, 24] {
+            let chest = Vector3(x, 1.2, z) * METRE
+            looks += 1
+            seen += if (chest - eye).Magnitude < numbers.fighting.fights_within * METRE and field.sees(eye, chest) { 1 } else { 0 }
+        }
+    }
+
+    seen / looks
+}
+
 pub fn ways_of(field: Field) -> Ways {
     let ways = Ways()
     let spots = ways.spots
@@ -199,8 +219,16 @@ pub fn ways_of(field: Field) -> Ways {
 
         for (j, b) in spots.enumerate() {
             if j != i and (b.at - climb.to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
-                a.next.push(Way(to: j, far: 6 * METRE, climb: true))
+                a.next.push(Way(to: j, far: 16 * METRE, climb: true))
             }
+        }
+    }
+
+    for spot in spots {
+        if spot.cover != nil {
+            let eye = spot.at + Vector3(0, 1.6 * METRE, 0)
+            spot.south = sees_of(field, eye, [15, 21, 28, 34])
+            spot.north = sees_of(field, eye, [-31, -36, -40, -45])
         }
     }
 

@@ -1,7 +1,7 @@
 use rivet.car.{shakes}
 use arena.{me, screen}
 use crew.{eye_in, gun_at, in_turret, turret_at}
-use things.{Car, Man, Mover, Seat, car_of, man_of}
+use things.{Car, Man, Mover, Near, Seat, car_of, man_of}
 use numbers.{METRE}
 use vehicle.{Place, Turret, Vehicle}
 
@@ -34,20 +34,72 @@ pub struct Aboard {
     }
 }
 
+-- What has been worked out for the frame that is being drawn. Everything that draws asks for the same vehicles.
+struct Frame {
+    nears: [int: Near] = [:]
+    cars: [int: Aboard] = [:]
+
+    -- Who sits in each vehicle, by his place.
+    crews: [int: [int: Mover]] = [:]
+}
+
+client var frame: Frame? = nil
+
+-- Draws one frame: until it is done, whatever moves stands where it did when it was first asked for.
+pub client fn one_frame(draw: fn()) {
+    let made = Frame()
+
+    for mover in screen.things() {
+        if let seat = man_of(mover.near)?.seat {
+            let crew = made.crews[seat.car] ?? [:]
+            crew[seat.place] = mover
+            made.crews[seat.car] = crew
+        }
+    }
+
+    frame = made
+    draw()
+    frame = nil
+}
+
+-- What is near of it, as this screen shows it.
+pub client fn near(mover: Mover) -> Near {
+    let frame = frame ?? return screen.near(mover)
+    let found = frame.nears[mover.id] ?? screen.near(mover)
+    frame.nears[mover.id] = found
+    found
+}
+
 -- Who has a job in a vehicle.
 pub client fn worker(car: Car, place: int) -> Mover? {
+    if let frame = frame {
+        let crew = frame.crews[car.number] ?? return nil
+        return crew[place]
+    }
+
     let seat = Seat(car: car.number, place: place)
     screen.things().find(|other| man_of(other.near)?.seat == seat)
 }
 
 pub client fn gunner(found: Aboard) -> Man? {
     let place = found.vehicle.place_for(.Gunner) ?? return nil
-    man_of(screen.near(worker(found.car, place) ?? return nil))
+    man_of(near(worker(found.car, place) ?? return nil))
 }
 
 pub client fn aboard(mover: Mover) -> Aboard? {
+    if car_of(mover.near) == nil {
+        return nil
+    }
+
+    let frame = frame ?? return boarded(mover)
+    let found = frame.cars[mover.id] ?? boarded(mover) ?? return nil
+    frame.cars[mover.id] = found
+    found
+}
+
+client fn boarded(mover: Mover) -> Aboard? {
     let place = screen.place(mover) ?? return nil
-    let car = car_of(screen.near(mover)) ?? return nil
+    let car = car_of(near(mover)) ?? return nil
     let vehicle = car.model.table()
 
     -- Its engine shakes it, and all who sit in it.
@@ -67,7 +119,7 @@ pub client fn aboard(mover: Mover) -> Aboard? {
 -- What the player is in, his place in it and himself. `nil` on foot.
 pub client fn mine() -> (Aboard, Place, Man)? {
     let my_mover = me() ?? return nil
-    let man = man_of(screen.near(my_mover)) ?? return nil
+    let man = man_of(near(my_mover)) ?? return nil
     let seat = man.seat ?? return nil
     let car = screen.at.thing(seat.car) ?? return nil
     let found = aboard(car) ?? return nil

@@ -46,7 +46,8 @@ pub let AROUND = [Way(over: 1, down: 0), Way(over: -1, down: 0), Way(over: 0, do
 let NARROW = 3              -- squares: what is no wider is a passage
 let BESIDE = 4 * CELL       -- what is so near is beside it
 
-fn open_around(column: int, row: int) -> int {
+-- How many of the four squares around are open.
+pub fn open_around(column: int, row: int) -> int {
     AROUND.count(|way| not is_stone(column + way.over, row + way.down))
 }
 
@@ -61,7 +62,7 @@ pub fn is_niche(column: int, row: int) -> bool {
 }
 
 fn shut(column: int, row: int) -> bool {
-    is_stone(column, row) and not is_pillar(column, row) or is_niche(column, row)
+    (is_stone(column, row) and not is_pillar(column, row)) or is_niche(column, row)
 }
 
 -- The squares from one wall to the other through this one: the first of them, and how many.
@@ -95,7 +96,7 @@ pub fn is_passage(column: int, row: int) -> bool {
 }
 
 fn of_a_room(column: int, row: int) -> bool {
-    is_pillar(column, row) or not is_stone(column, row) and not is_passage(column, row)
+    is_pillar(column, row) or (not is_stone(column, row) and not is_passage(column, row))
 }
 
 -- From one wall to the other, by way of the pillars between.

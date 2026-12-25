@@ -1,0 +1,121 @@
+use sides.{Side}
+use squads.{Kind}
+use look.{side_color, SOIL}
+
+-- The men and vehicles as one sees them, shapes of art/army.glb. A man who runs, kneels or lies is another shape
+-- each time, and those not in use are kept, since making parts is what makes a picture stutter.
+
+asset struct Army {
+    @file("art/army.glb")
+    shapes: Model
+}
+
+pub enum Figure {
+    Step
+    Stride
+    Kneels
+    Lies
+    Fallen
+    GunnerStep
+    GunnerStride
+    GunnerLies
+    Car
+    Turret
+    FieldGun
+    FieldBarrel
+}
+
+let AWAY = CFrame(0, -300, 0)
+
+pub struct Body {
+    figure: Figure
+    part: MeshPart
+    skin: SurfaceAppearance?
+    middle: CFrame          -- its part's middle from where it stands
+
+    fn paint(self, color: Color3) {
+        self.part.Color = color
+
+        if let skin = self.skin {
+            skin.Color = color
+        }
+    }
+
+    -- Where its part belongs, to stand at a place.
+    fn at(self, place: CFrame) -> CFrame {
+        place * self.middle
+    }
+}
+
+client let into = Folder(Name: "Squads", Parent: workspace)
+client let spare: [Figure: [Body]] = [:]
+
+pub client fn take_body(figure: Figure, color: Color3) -> Body? {
+    let body = spare[figure]?.pop() ?? (new_body(figure) ?? return nil)
+    body.paint(color)
+    body
+}
+
+client fn new_body(figure: Figure) -> Body? {
+    let shape = Army.shapes.FindFirstChild("{figure}") as? MeshPart ?? return nil
+    let part = shape.Clone() ?? return nil
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = figure == .Car or figure == .FieldGun
+    part.CFrame = AWAY
+    part.Parent = into
+
+    Body(
+        figure: figure,
+        part: part,
+        skin: part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance,
+        middle: part.PivotOffset.Inverse(),
+    )
+}
+
+pub client fn put_away(body: Body) {
+    body.part.CFrame = AWAY
+
+    if let kept = spare[body.figure] {
+        kept.push(body)
+    } else {
+        spare[body.figure] = [body]
+    }
+}
+
+-- How a man of a kind looks now. Of three who fire, one kneels.
+pub fn figure_of(kind: Kind, walks: bool, low: bool, stride: number) -> Figure {
+    let left = math.floor(stride / math.pi) % 2 == 0
+
+    match kind {
+        Car => .Car
+        Gun => .FieldGun
+        Gunners => if walks {
+            if left { .GunnerStep } else { .GunnerStride }
+        } else {
+            .GunnerLies
+        }
+        Rifles => if walks {
+            if left { .Step } else { .Stride }
+        } else if low {
+            .Lies
+        } else {
+            .Kneels
+        }
+    }
+}
+
+pub fn barrel_of(kind: Kind) -> Figure? {
+    match kind {
+        Rifles | Gunners => nil
+        Car => .Turret
+        Gun => .FieldBarrel
+    }
+}
+
+-- The fallen lose their side's color, so that nobody takes them for men who lie and fire.
+pub fn fallen_color(side: Side) -> Color3 {
+    side_color(side).Lerp(SOIL, 0.8)
+}

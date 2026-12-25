@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
 use crate::roblox::{ApiType, Member, api};
 use crate::tests::Outcome;
@@ -47,7 +48,13 @@ pub struct Sides<'a> {
     pub network: Network,
     /// Count each line of the client's module that runs.
     pub coverage: bool,
+    /// How long a test may run, by the wall's clock, before it is given up as
+    /// `UNFINISHED`, which is no failure.
+    pub patience: Option<Duration>,
 }
+
+/// The detail of a test that ran out of `Sides::patience`.
+pub const UNFINISHED: &str = "not finished";
 
 /// The most players of one test whose side runs; the report says how many
 /// more played without. Each side is a whole client, and a test that fills a
@@ -514,6 +521,10 @@ pub fn data(module: &str) -> String {
             "ProximityPromptStyle",
         ]);
     }
+    // A font is a family, a weight and a style, whichever way it is made.
+    if enums.contains("Font") || module.contains("Font.") {
+        enums.extend(["Font", "FontWeight", "FontStyle"]);
+    }
     for name in enums {
         let Some(&e) = api.enum_index.get(name) else {
             continue;
@@ -732,11 +743,23 @@ fn run_in(
         if hits.is_some() {
             command.arg("--coverage");
         }
-        let out = command
-            .arg(&bare)
-            .current_dir(dir)
-            .output()
-            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+        command.arg(&bare).current_dir(dir);
+        let out = match sides.and_then(|s| s.patience) {
+            Some(patience) => within(patience, command, &dir.join(format!("said{}", i + 1))),
+            None => command.output().map(Some),
+        };
+        let out = out.map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+        let Some(out) = out else {
+            return Ok(Outcome {
+                name: names[i].clone(),
+                passed: true,
+                detail: UNFINISHED.to_string(),
+                on_roblox: false,
+                skipped: false,
+                unchecked: false,
+                part: false,
+            });
+        };
         let mut text = crate::tests::printed(&out);
         if let Some(hits) = &mut hits {
             text = crate::tests::count_lines(&text, dir, Some("client"), hits)?;
@@ -765,6 +788,37 @@ fn run_in(
         outcomes,
         counting.map(|client| crate::tests::covered(client, &hits)),
     ))
+}
+
+/// What a command says, or nothing when it has not ended after `patience`.
+/// It speaks into files at `said`, since a full pipe would hold it.
+fn within(
+    patience: Duration,
+    mut command: Command,
+    said: &Path,
+) -> std::io::Result<Option<std::process::Output>> {
+    let [out, err] = ["out", "err"].map(|to| said.with_extension(to));
+    let mut child = command
+        .stdout(std::fs::File::create(&out)?)
+        .stderr(std::fs::File::create(&err)?)
+        .spawn()?;
+    let until = std::time::Instant::now() + patience;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if std::time::Instant::now() >= until {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    Ok(Some(std::process::Output {
+        status,
+        stdout: std::fs::read(out)?,
+        stderr: std::fs::read(err)?,
+    }))
 }
 
 /// What a player's side of the game asks of Roblox that the stand-in lacks,

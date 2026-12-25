@@ -9,6 +9,7 @@ use front.{peace}
 use seats.{man_led_by, numbered, park}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
+use told.{is_dark}
 use view.{played, zoom}
 
 -- What the road teaches: to drive, to show the crew an enemy, and the gun with its sight and its two shells.
@@ -39,7 +40,7 @@ client fn working(job: Job) -> (Aboard, Man)? {
     let (found, place, man) = mine() ?? return nil
     let car = found.car
 
-    if place.job != job or man.out or car.lost or car.burning or played != nil { nil } else { (found, man) }
+    if place.job != job or man.out or car.lost or car.burning or is_dark() or played != nil { nil } else { (found, man) }
 }
 
 -- An enemy's vehicle in the picture. What a hill hides, this machine isn't told of.

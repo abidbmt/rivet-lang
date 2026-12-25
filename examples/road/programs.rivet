@@ -2,12 +2,13 @@ use rivet.act.{RATE}
 use aid.{at_home}
 use arena.{arena}
 use battle.{falls}
-use fighter.{Fighter, alarm, fight, order}
+use fighter.{Fighter, alarm, fight, order, blocked}
 use fleet.{Model}
 use mates.{lend_hands, mind_crew, needs_hands}
+use miss.{stopped_before}
 use pilot.{Driver, drive_to, stand}
 use pointing.{asked}
-use seats.{crew_of, numbered, sit, sits_in}
+use seats.{crew_of, man_led_by, numbered, sit, sits_in}
 use things.{Mover, Side}
 use umpire.{hits, station}
 
@@ -20,8 +21,8 @@ let SHAKEN = 12          -- seconds after a hit until its crew gets out to mend 
 -- Metres. The next place that they hold is farther from the last one than that, so a player fights one place at a time.
 let HOLDERS_SEE = 330
 
--- Metres a second, of a truck that comes to meet us.
-let HURRY = 12
+let BEGINS = 9           -- seconds a player's new car stands at most, until they see the valley
+let HURRY = 12           -- metres a second, of a truck that comes to meet us
 
 struct Trip {
     number: int
@@ -32,6 +33,9 @@ struct Trip {
 let trips: [Trip] = []
 let fighters: [Fighter] = []
 let friends: [Fighter] = []
+
+-- The step it is.
+var now = 0
 
 fn manned_by_programs(model: Model, x: number, way: number, places: [int], side: Side = .East, once: bool = true) -> int {
     let number = station(model, x, side: side, way: way, once: once)
@@ -52,7 +56,7 @@ pub fn supplies(x: number) -> int {
 
 -- A vehicle of the other side, which comes along the road from `x` to hold the place `to`. An armoured car fights from
 -- there, a truck goes up and down before it.
-pub fn holder(model: Model, x: number, to: number) -> int {
+pub fn holder(model: Model, x: number, to: number, errs: number = 2.5) -> int {
     let way = math.sign(to - x)
 
     if model == .Truck {
@@ -62,30 +66,56 @@ pub fn holder(model: Model, x: number, to: number) -> int {
     }
 
     let number = manned_by_programs(model, x, way, [1, 2, 3])
-    fighters.push(Fighter(number: number, driver: Driver(home: to - way * 25, ahead: to), errs: 2.5, reach: HOLDERS_SEE))
+    fighters.push(Fighter(number: number, driver: Driver(home: to - way * 25, ahead: to), errs: errs, reach: HOLDERS_SEE))
     number
 }
 
 -- An armoured car for players, which programs drive where `send` says as long as nobody aboard says otherwise.
 pub fn friend(x: number, way: number) -> int {
     let number = station(.Heron, x, way: way)
-    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: x), helps: true)
+    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: x), helps: true, begins: now + BEGINS * RATE)
     fighters.push(fighter)
     friends.push(fighter)
     number
 }
 
--- One of ours drives there, and up and down between there and `back`.
+-- Whether a players' car still waits until they see something.
+pub fn waits(number: int) -> bool {
+    now < (friends.find(|friend| friend.number == number)?.begins ?? 0)
+}
+
+-- The valley is there for him, so his car drives off.
+@limit(per_second: 1)
+pub server remote fn sees_valley(player: Player) {
+    let number = (man_led_by(player)?.seat ?? return).car
+
+    if let friend = friends.find(|friend| friend.number == number) {
+        friend.begins = math.min(friend.begins, now + RATE)
+    }
+}
+
+-- The program at that wheel drives there, and up and down between there and `back`. Whoever watches at the end of his last
+-- way drives off at once.
 pub fn send(number: int, to: number, back: number) {
-    let driver = trips.find(|trip| trip.number == number)?.driver ?? friends.find(|one| one.number == number)?.driver ?? return
+    let trip = trips.find(|trip| trip.number == number)
+    let fighter = fighters.find(|one| one.number == number)
+    let driver = trip?.driver ?? fighter?.driver ?? return
     driver.ahead = to
     driver.home = back
     driver.returns = false
+
+    if fighter != nil and fighter.plan == .Watches {
+        fighter.plan = .Drives
+    }
 }
 
--- The step it is, and until when a car that was hit isn't left alone.
-var now = 0
+-- Until when a car that was hit isn't left alone.
 let shaken: [int: int] = [:]
+
+-- From now on its crew minds that it is shot at.
+pub fn shot_at(number: int) {
+    shaken[number] = now + SHAKEN * RATE
+}
 
 -- Whether nobody shoots at a car, or is to be shot at by it. At home the crew mends it with an enemy in sight.
 fn calm(number: int) -> bool {
@@ -100,13 +130,9 @@ fn calm(number: int) -> bool {
 
 -- One of the other side leaves its place and comes there, facing `way`.
 pub fn meet(number: int, at: number, way: number) {
-    let trip = trips.find(|trip| trip.number == number)
-    let driver = trip?.driver ?? fighters.find(|one| one.number == number)?.driver ?? return
-    driver.ahead = at
-    driver.home = at - way * 25
-    driver.returns = false
+    send(number, at, at - way * 25)
 
-    if trip != nil {
+    if let trip = trips.find(|trip| trip.number == number) {
         trip.fastest = HURRY
     }
 }
@@ -164,7 +190,7 @@ pub fn run_programs(tick: int) {
     now = tick
 
     for hit in hits {
-        shaken[hit.number] = tick + SHAKEN * RATE
+        shot_at(hit.number)
     }
 
     trips.retain(|trip| numbered(trip.number) != nil)
@@ -203,8 +229,19 @@ pub fn run_programs(tick: int) {
 
         let (_, car) = numbered(fighter.number) ?? continue
 
+        for hit in hits {
+            if hit.from == fighter.number and hit.wreck and fighter.helps {
+                let (_, wreck) = numbered(hit.number) ?? continue
+                blocked(fighter, wreck, tick)
+            } else if hit.from == fighter.number {
+                fighter.stopped = 0
+            }
+        }
+
         for fall in falls {
-            if fall.from != fighter.number and (fall.at - car.motion.at.Position).Magnitude < 25 {
+            if fall.from == fighter.number and fighter.helps {
+                blocked(fighter, stopped_before(fall) ?? continue, tick)
+            } else if fall.from != fighter.number and (fall.at - car.motion.at.Position).Magnitude < 25 {
                 alarm(fighter, fall.from, tick)
             }
         }
@@ -220,7 +257,7 @@ pub fn run_programs(tick: int) {
         }
 
         -- Out of the fight first, and then one of them sees to it.
-        if calm(trip.number) and needs_hands(car) or car.burning {
+        if (calm(trip.number) and needs_hands(car)) or car.burning {
             stand(trip.driver, mover.hands)
         } else {
             trip.driver.arrives(car, 6)

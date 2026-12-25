@@ -6,14 +6,14 @@ use rivet.sound.{Recording, SteadySound, keep, play, play_shot, shut_in}
 use aboard.{Aboard, aboard, gunner, mine}
 use arena.{screen}
 use crew.{turret_at}
-use ground.{Cover, my_ground}
+use ground.{Cover, ground}
 use numbers.{METRE}
 use said.{say, saw_hit, talk, went_close}
 use sounds.{AIR, BIRDS, BLAZE, BODY, BRAKES, CANNON, CASE, CHANGES, CRANK, DIES, ENGINE, ENGINE_INSIDE, FEED, FIRE_INSIDE, GROUNDS, HISS, JOLT, LOST, OWN_SHOT, POPS, RATTLE, RIM, RINGING, SAYS_LOADED, SHUTS, SPLASH, STARTS, Strike, WIND}
 use things.{Car, Gun, Mark}
 use vehicle.{Place, Vehicle}
 use view.{behind}
-use voice.{Shaken, brakes_loud, follow, motor_loud}
+use voice.{Shaken, brakes_loud, fire_loud, follow, hiss_loud, motor_loud, rim_loud}
 
 -- Plays what `voice.rivet` says of the cars. Who looks out hears the country, and who sits inside hears the car. Of all
 -- the engines the player's own is heard and the `OTHERS` nearest: more run into one hum, and cost.
@@ -56,8 +56,6 @@ struct Cabin {
     wait: int = 0
     wet: bool = false
     engine: EngineState = .Runs
-    pull: number = 1
-    hisses: number = 0
 
     inside: MotorSound
     outside: MotorSound
@@ -123,10 +121,6 @@ client fn knocks(car: Car, vehicle: Vehicle) -> number {
     car.motion.engine.knocks(engine, car.motion.revs)
 }
 
-client fn burns(car: Car) -> number {
-    if car.lost { 0.9 } else if car.burning { 0.6 } else { 0 }
-}
-
 ------------------------------------------------------------------------
 -- The others
 ------------------------------------------------------------------------
@@ -185,7 +179,7 @@ client fn run(one: Runner, found: Aboard) {
     let loud = if engine == .Runs { motor_loud(motion.revs) * one.part } else { 0 }
     one.motor.set(motion.revs, motion.engine.load, loud: loud, misses: misses(car, found.vehicle), knocks: knocks(car, found.vehicle))
     one.rolls.set(one.part * 0.5 * math.clamp(motion.speed.Magnitude / 14, 0, 1), 0.85)
-    one.burns.set(one.part * burns(car))
+    one.burns.set(one.part * fire_loud(car.harm), 1 + 0.4 * car.harm.powder)
 }
 
 client fn switched(car: Car, was: EngineState, now: EngineState) {
@@ -236,7 +230,7 @@ client fn hear_ground(cabin: Cabin, found: Aboard, dt: number) {
     for i in 1..count {
         let wheel = motion.wheel(chassis, i) ?? continue
         let at = (motion.at * wheel).Position
-        let cover = my_ground.cover(at.X, at.Z)
+        let cover = ground.cover(at.X, at.Z)
         under[cover] += 1 / count
     }
 
@@ -291,9 +285,7 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
     if cabin.number != car.number {
         cabin.number = car.number
         cabin.engine = engine_now(car)
-        cabin.pull = motion.pull
         cabin.wait = gun_of(found)?.wait ?? 0
-        cabin.hisses = 0
         shaken.wheels = []
     }
 
@@ -308,14 +300,6 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
     let engine = engine_now(car)
     switched(car, cabin.engine, engine)
     cabin.engine = engine
-
-    -- An engine that is hit blows steam for a while.
-    if motion.pull < cabin.pull {
-        cabin.hisses = 1
-    }
-
-    cabin.pull = motion.pull
-    cabin.hisses = math.max(cabin.hisses - dt / 25, 0)
 
     let hands = found.mover.hands
     let load = motion.engine.load
@@ -335,11 +319,11 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
     cabin.body.set(0.35 * shaken.rolls * hidden, 0.75 + 0.35 * shaken.rolls)
     cabin.rattle.set(0.6 * shaken.rattles * hidden, 0.95 + 0.1 * shaken.rattles)
     cabin.brakes.set(0.3 * brakes_loud(motion, hands.gas, hands.brake), 0.8 + 0.2 * shaken.rolls)
-    cabin.rim.set(if motion.gone.len() > 0 { 0.8 * shaken.rolls } else { 0 }, 0.6 + 0.6 * shaken.rolls)
+    cabin.rim.set(rim_loud(motion) * shaken.rolls, 0.6 + 0.6 * shaken.rolls)
     cabin.crank.set(if place.job == .Driver { 0.2 } else { 0.4 } * shaken.cranks * hidden, 0.75 + 0.35 * shaken.cranks)
-    cabin.hiss.set(0.5 * cabin.hisses)
-    cabin.fire.set(if car.burning { 0.8 * cabin.shut } else { 0 })
-    cabin.blaze.set(burns(car))
+    cabin.hiss.set(hiss_loud(motion.engine))
+    cabin.fire.set(0.8 * fire_loud(car.harm) * cabin.shut, 1 + 0.4 * car.harm.powder)
+    cabin.blaze.set(fire_loud(car.harm), 1 + 0.4 * car.harm.powder)
     cabin.air.set(0.5 * (1 - cabin.shut) * shaken.rolls ^ 1.5, 0.8 + 0.3 * shaken.rolls)
     hear_loading(cabin, found)
 }

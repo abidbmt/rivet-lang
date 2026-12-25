@@ -5,7 +5,8 @@ what is wrong after a hit
       UIListLayout
       TextLabel  text "Fire"  size {1, 0}, {0, 0}
       TextLabel  text "The gunner: arm, 85 s to live"  size {1, 0}, {0, 0}
-      TextLabel  text "Water 35%     engine 131°"  size {1, 0}, {0, 0}
+      TextLabel  text "Driving home to mend it"  size {1, 0}, {0, 0}
+      TextLabel  text "Water 35%     131°"  size {1, 0}, {0, 0}
       TextLabel  text "The front left wheel is flat"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.8, 0}  size {0, 420}, {0, 0}
       UIListLayout
@@ -16,7 +17,11 @@ where a shell went in
   ScreenGui  "Picture"
     UIScale
     Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
-      TextLabel  text "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver. Fuel runs out: 85 s."  at {0, 0}, {1, 0}  size {1, 0}, {0, 48}
+      Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
+        UIPadding
+        UIListLayout
+        TextLabel  text "Driver, gunner and commander out. We can't drive or fire."  size {1, 0}, {0, 70}
+        TextLabel  text "We were hit: solid shell, 154 m, front right corner, 12 mm at 47°, stayed inside."  size {1, 0}, {0, 44}
 the driver's dials, and an engine that boils
   ScreenGui  "Dashboard"
     UIScale
@@ -177,7 +182,7 @@ the driver's dials, and an engine that boils
 a gunner's sight
   ScreenGui  "Told"
     UIScale
-    Frame  at {0.5, 0}, {0.5, 0}  size {0.88, 0}, {0.88, 0}
+    Frame  at {0.5, 0}, {0.5, 0}  size {0.84, 0}, {0.84, 0}
       UIAspectRatioConstraint
       UICorner
       UIStroke
@@ -186,9 +191,11 @@ a gunner's sight
       UIListLayout
       TextLabel  text ""  size {1, 0}, {0, 0}  hidden
       TextLabel  text "We have the bend. Now the ford."  size {1, 0}, {0, 0}
+    Frame  at {0.0125, 0}, {0.5, 0}  size {0.3275, 0}, {0, 0}
+      TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
-      TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
       TextLabel  text "turret 34 right     loading: armour piercing, 4 s     38 km/h"  size {1, 0}, {0, 0}
       TextLabel  text "1 Driver: program     2 Gunner: you     3 Loader: Rasmus Zeller     4 Commander: free"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.5, 0}  size {0, 4}, {0, 4}

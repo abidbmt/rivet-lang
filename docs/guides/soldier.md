@@ -16,6 +16,7 @@ Rivet has these parts ready. This guide puts them together on a flat field, from
 | `rivet.bullet` | a bullet that slows and falls, and whom it meets | the boxes of a body |
 | `rivet.boxes` | a ground made of boxes, for all three | your boxes |
 | `rivet.gaze` | where the player looks | your keys |
+| `rivet.others` | the others, drawn as people | how each stands, and a model |
 
 Each stands alone. A game with swords takes `rivet.walk` and leaves the rest.
 
@@ -489,6 +490,79 @@ pub fn limits(near: Near, tired: number) -> Limits {
 
 In the step, `Up | Drinking => walk(...)`. With `limp` they go no faster than so many metres a second, and neither run nor climb. No file of the library changes.
 
+## A person instead of two boxes
+
+The library draws the others as people too: feet that stay where they are planted, steps up a stair, three ways to hold a rifle, a reload, a fall. A hundred cost about as much as twenty, since whoever is far away shares their steps with others.
+
+It needs to know how somebody is, whatever your own states are called. `Near` says it with `person`:
+
+```rivet,piece
+-- soldier.rivet
+use rivet.person.{Person, Seen}
+
+pub struct Near: Seen {
+    body: Walker = Walker()
+    arms: Arms = Arms()
+    doing: Doing = .Up
+    since: Since = Since()
+
+    fn person(self) -> Person {
+        Person(
+            body: self.body,
+            arms: self.arms,
+            posture: match self.doing {
+                Up => .Stands
+                Fallen => .Lies(-Vector3.zAxis, lives: false)
+            },
+            since: self.since,
+        )
+    }
+}
+```
+
+A posture is one of four: `Stands`, `Lies` with the way the bullet went, `Sits` on a bench, and `Slung` over somebody's shoulders. Whoever lies and lives gets up again by themselves once they stand.
+
+In `view.rivet`, `draw_other` goes, and this draws them all:
+
+```rivet,piece
+use rivet.figures.{eye_now}
+use rivet.others.{Drawing, draw_man, draw_only}
+use rivet.person.{stood}
+
+asset struct Bodies {
+    @file("art/soldier.rbxm")
+    soldier: Model
+}
+
+client fn draw_others(dt: number) {
+    let moment = screen.shown
+
+    let now: Drawing[Field, Near] = Drawing(
+        ground: my_field,
+        how: numbers,
+        dress: |_| Bodies.soldier.Clone(),
+        moment: moment,
+        nearer: 6,
+        dt: dt,
+        eye: eye_now(),
+    )
+
+    for man in screen.things() {
+        if man.player != screen.me {
+            draw_man(man, now, || stood(man, numbers, moment, screen.near(man).person()))
+        }
+    }
+
+    draw_only(numbers, |id| screen.at.thing(id) != nil)
+}
+```
+
+- `nearer` is your game's `nearer` in `Rules`, or 0 without one: how many steps newer the place is than the look.
+- `show_shot` and `show_hit` make a gun jump and throw whoever is hit. Call them where the game hears of it.
+- A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
+
+The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. [The farm's](../../examples/farm/art/soldier.rbxm) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../examples/farm/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.rbxm` and of `others.rivet` in [the farm's credits.toml](../../examples/farm/credits.toml).
+
 ## A ground of your own
 
 Hills, or a truck that drives by, are no boxes in a list. `walk` takes any struct that is a `Ground`: it says whether something is in the way, how high the floor is, and where a body comes free. `out_of` does the last for one box that is tilted or moves:
@@ -516,7 +590,7 @@ For the rifle it says one thing more, as a `Walls`: how much of a straight way i
 
 ## What is left to you
 
-- **Bodies.** The others are two boxes here. `limbs` is all that a bullet and the screen know of them, so a drawn body starts there.
+- **Another body.** `rivet.others` draws soldiers with a rifle. For anybody else, `limbs` is all that a bullet and the screen know of them, so a body of your own starts there.
 - **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`.
 - **Its weight.** With `weight: 1` in `Aiming` the gun hangs behind the hands and settles after them. For arms that give with it, pass `Hand.hold_up` the shoulders: `shoulders_at` says where they are.
 - **The left hand.** `free_hand` says where it is while it is off the gun: on a wall its owner climbs over, or beside the chest in a run, for a `Gun` with `one_handed: 1`.

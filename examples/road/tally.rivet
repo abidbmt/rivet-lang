@@ -112,6 +112,7 @@ fn hurt(machine: Machine) -> bool {
     math.min(can.drive, can.shoot, can.aim, can.loads, can.sees, can.power) < 1
 }
 
+-- It gives way after every fifty hits: Roblox stops a script that works too long without a wait.
 fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
     let luck = Random(85)
     let made = Tally(count: Comes.cases.map(|_| 0), told: Comes.cases.map(|_| ""))
@@ -132,6 +133,11 @@ fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
         }
 
         hits += 1
+
+        if hits % 50 == 0 {
+            await task.wait()
+        }
+
         let said = story(one, shell, far, stages)
         let marks = hurt(one)
         let down = fallen(one)
@@ -145,7 +151,7 @@ fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
         for (i, other) in Comes.cases.enumerate() {
             if other == comes {
                 made.count[i] += 1
-                made.told[i] = said
+                made.told[i] = "{said.what} {said.how}"
             }
         }
 
@@ -174,7 +180,7 @@ fn count_dead(machine: Machine) -> int {
 test("a thousand hits on each vehicle, and what comes of them") {
     for vehicle in [HERON, TRUCK] {
         for shell in [SOLID, EXPLOSIVE] {
-            let found = tally(vehicle, shell)
+            let found = await tally(vehicle, shell)
             print("{vehicle.name}, {shell.name}: 1000 hits of {found.shots}, {found.into} went in, {found.burned} burned, {found.blew} blew up, {found.either} did either; for each 100 hits {found.down / 10} men down at once, {found.later / 10} after 5 minutes, {found.dead / 10} of them dead")
 
             for (i, comes) in Comes.cases.enumerate() {
@@ -182,4 +188,33 @@ test("a thousand hits on each vehicle, and what comes of them") {
             }
         }
     }
+}
+
+-- Into the cab or the bonnet of a truck, from all sides: how many shells until it doesn't drive on. Between two there are six
+-- seconds, and nobody in it helps.
+test("a truck stands after two explosive shells into its cab or its bonnet") {
+    let luck = Random(3)
+    let counts: [int] = [0, 0, 0, 0, 0, 0]
+
+    for (n, place) in [Vector3(0, 1.4, -0.9), Vector3(0, 1.1, -2.2)].enumerate() {
+        for i in 1..100 {
+            let one = new_machine(TRUCK)
+            var shells = 0
+
+            while shells < 5 and goes(one) and not one.men[1]!.down() and not one.lost {
+                shells += 1
+                let round = luck.NextNumber(0, 2 * math.pi)
+                let from = place + Vector3(math.sin(round) * 25, 0.6, math.cos(round) * 25)
+                let to = place + Vector3(bell(luck), bell(luck), bell(luck)) * 0.2
+                let _ = hit(one, EXPLOSIVE, from, (to - from).Unit * speed_at(EXPLOSIVE, 250), n * 1000 + i * 10 + shells, sway: 0.03)
+                hurt_engine(one)
+                let _ = after(one, 6, luck)
+            }
+
+            counts[shells] += 1
+        }
+    }
+
+    print("of 200 trucks stood after 1, 2, 3, 4 and 5 shells: {counts[1]}, {counts[2]}, {counts[3]}, {counts[4]}, {counts[5]}")
+    expect(counts[1] + counts[2] >= 180)
 }

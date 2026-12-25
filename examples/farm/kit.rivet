@@ -12,7 +12,7 @@ pub asset struct Shapes {
     @file("art/place/house.glb")
     house: Model
 
-    -- The hills round the farm, and their walls.
+    -- The hills round the farm, and their woods.
     @file("art/place/land.glb")
     land: Model
 }
@@ -129,8 +129,17 @@ asset struct Pictures {
     sky_up: Image
 }
 
+-- What flies off when a bullet strikes: a chip, which drawn out is a splinter or a straw, and a leaf.
+pub asset struct Bits {
+    @file("art/place/chip.png")
+    chip: Image
+
+    @file("art/place/leaf.png")
+    leaf: Image
+}
+
 -- What throws no shadow worth its cost: what grows low, and what lies far off.
-let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Fence", "Purlins", "Rail", "Muck", "Hill", "FarWall", "FarTree", "EdgeWall"]
+let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Purlins", "Rail", "Muck", "Hill", "FarTree", "FarTrunk"]
 
 fn starts(name: string, with: string) -> bool {
     string.sub(name, 1, string.len(with)) == with
@@ -151,8 +160,11 @@ pub client fn finished(part: BasePart) {
         part.Transparency = 0.3
         part.Reflectance = 0.3
     } else if starts(name, "Pool") {
+        -- Muddy water in a rut: as a mirror it was a pale sheet with cut edges.
         part.Material = .SmoothPlastic
-        part.Reflectance = 0.26
+        part.Color = Color3.fromRGB(74, 66, 54)
+        part.Transparency = 0.5
+        part.Reflectance = 0.06
     }
 }
 

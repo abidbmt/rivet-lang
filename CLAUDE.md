@@ -34,6 +34,7 @@ Each folder's own `CLAUDE.md` or `README.md` says what is in it and how to work 
 | [framework/](framework/README.md) | Rivet's own framework, written in Rivet and built into the compiler: `use rivet.note.{tell}`, `use rivet.round.{count_down}`. |
 | [tests/](tests/CLAUDE.md), [ports/](ports/README.md) | The case tests, the checks on real Roblox, and real Luau written again in Rivet. |
 | [examples/](examples/CLAUDE.md) | The games, and programs that build into places. |
+| `kits/` | Shapes, pictures and materials that several games wear, each a package: `rivet add examples/road ../../kits/valley as valley_kit`. |
 | [editors/](editors/CLAUDE.md), `starters/` | VS Code's and Neovim's extensions, and what `rivet new` starts a game from. |
 | [site/](site/README.md) | The owner's pages. A new large game adds its `site/games/` page, and a small one shows by itself; a change to language.md is mirrored. |
 | [bench/](bench/CLAUDE.md), [tools/](tools/CLAUDE.md) | The speed checks, and the scripts. |
@@ -77,7 +78,7 @@ Work on your thread's branch, with the tests your change touches passing. Push, 
 
 **The Luau Rivet writes is not kept in git:** never add a game's `main.luau` or `site/pages.json`.
 
-**What runs when:** `tests` on every pull request and merge, with the longest tests, and every game at each level of the compiler, on main alone, while a pull request of games or pages skips the parts that never read it (`tools/needed.sh`); `grammar` when the grammar or the parser changes, and once a day; `release`, on Windows, macOS and Linux, once a day when main changed.
+**What runs when:** `tests` on every pull request and merge; on main alone each game's tests whole and at each level of the compiler (a pull request plays an untouched game's for five seconds each), while a pull request of games or pages skips the parts that never read it (`tools/needed.sh`); `grammar` when the grammar or the parser changes, and once a day; `release`, on Windows, macOS and Linux, once a day when main changed.
 
 **GitHub Actions is free only while the repository is public.** If it is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `tools/check.sh` is the check, and `tools/release-build.sh` builds the zips for all three systems in a container.
 

@@ -2,8 +2,10 @@ use rivet.act.{Nothing, Rules, Step, Thing}
 use air.{wind_at}
 use flight.{Body, Inside, Stick, fly, PARTS, axes, settle}
 use gun.{Gun, Rounds, hurts, meets, shoot}
+use ground.{pulls_up, saves}
 use sense.{Pilot, bear}
-use units.{studs}
+use units.{STUD, studs}
+use wheels.{Broke, RUNWAY, Wheels, comes_in, handle, on_runway, touch}
 
 -- Half its fuel.
 pub let HALF = 1581
@@ -16,10 +18,18 @@ pub struct Near {
     stick: Stick = Stick()
     pilot: Pilot = Pilot()
     gun: Gun = Gun()
+    wheels: Wheels = Wheels()
     life: int = 0
 
     -- Whether the key for a new start is still down: one press is one start.
     asked: bool = false
+
+    -- Against what it broke, and the steps it still lies there.
+    broke: Broke? = nil
+    wreck: int = 0
+
+    -- Whether the aircraft pulls up by itself just now.
+    saves: bool = false
 }
 
 pub struct Hands {
@@ -33,6 +43,10 @@ pub struct Hands {
     -- To 400 m behind the hunted one, or behind another player.
     again: bool = false
     meet: bool = false
+
+    -- The handle of the wheels, and a start before the runway.
+    gear: bool = false
+    home: bool = false
 
     -- Whether the player has steered since the last start.
     steers: bool = false
@@ -69,6 +83,26 @@ pub fn ahead_of(leader: Body, metres: number, side: number) -> Near {
     near.body.speed = way * 230
     near.body.turned = Vector3(0, math.sin(half), 0)
     near.body.turned_w = math.cos(half)
+    near
+}
+
+-- Three miles before Haven's runway, on the slope that ends a little behind its near end, with the wheels out.
+pub fn before_runway(place: int) -> Near {
+    let near = start()
+    let speed = comes_in(HALF)
+    let slope = math.rad(3)
+    let back = 5000.0 + place * 500
+    let up = math.rad(7.7) / 2
+    let turn = -math.pi / 4
+    near.body.at = (RUNWAY + Vector3(-1150 - back, math.tan(slope) * back + 2, 0)) / STUD
+    near.body.speed = Vector3(math.cos(slope), -math.sin(slope), 0) * speed
+    near.body.turned = Vector3(math.cos(turn) * math.sin(up), math.sin(turn) * math.cos(up), -math.sin(turn) * math.sin(up))
+    near.body.turned_w = math.cos(turn) * math.cos(up)
+    near.body.power = 12
+    near.stick.throttle = 0.18
+    near.inside.wheels = 1
+    near.inside.angle = 10.7
+    near.wheels.down = true
     near
 }
 
@@ -116,6 +150,10 @@ pub fn put(near: Near, from: Near) {
     near.stick = from.stick
     near.pilot = from.pilot
     near.gun = Gun(downs: near.gun.downs, lost: near.gun.lost)
+    near.wheels = from.wheels
+    near.broke = nil
+    near.wreck = 0
+    near.saves = false
     near.life += 1
 }
 
@@ -170,9 +208,53 @@ fn strike(plane: Aircraft, at: Now) {
     }
 }
 
+fn anew(plane: Aircraft, at: Now, home: bool) {
+    let near = plane.near
+
+    if home {
+        put(near, before_runway(plane.id % 3))
+    } else if at.server and plane.player == nil {
+        put(near, comes_back(plane, at.things()))
+    } else if at.server {
+        begin(plane, at.things(), plane.hands.meet)
+    } else {
+        put(near, start())
+    }
+}
+
+-- For how many steps what broke lies there.
+let LIES = 150
+
+-- Whoever stands on Haven's runway gets fuel and rounds, and is mended.
+fn serve(near: Near) {
+    if near.wheels.rests < 0.8 or near.body.speed.Magnitude > 1.5 or not on_runway(near.body.at * STUD) {
+        return
+    }
+
+    near.inside.fuel = math.max(near.inside.fuel, math.min(near.inside.fuel + 6, HALF))
+    near.gun.left = math.min(near.gun.left + 2, Gun().left)
+    near.gun.hurt = math.max(near.gun.hurt - 0.01, 0)
+}
+
+-- Whether it is served, and still wants something.
+pub fn waits(near: Near) -> bool {
+    near.inside.fuel < HALF - 7 or near.gun.left < Gun().left or near.gun.hurt > 0
+}
+
 pub fn step(plane: Aircraft, at: Now) {
     let near = plane.near
     let hands = plane.hands
+
+    -- What broke lies there for some seconds, and then one starts anew.
+    if near.wreck > 0 {
+        near.wreck -= 1
+
+        if near.wreck == 0 {
+            anew(plane, at, false)
+        }
+
+        return
+    }
 
     -- Who has fainted holds nothing, and who was brought down neither.
     let falls = near.gun.falls > 0
@@ -191,8 +273,36 @@ pub fn step(plane: Aircraft, at: Now) {
         near.gun.falls -= 1
     }
 
-    fly(near.body, near.inside, near.stick, 1 / 60, PARTS, wind_at(near.body.at))
-    settle(near.body, near.inside)
+    let body = near.body
+    handle(near.wheels, near.inside, body.speed.Magnitude, body.at.Y * STUD, hands.gear and holds == 1)
+
+    -- With the wheels out one means to come down.
+    near.saves = not falls and near.inside.wheels == 0 and saves(near.body, near.inside.load, near.saves)
+
+    if near.saves {
+        pulls_up(near.body, near.inside.load, near.stick)
+    }
+
+    -- On the ground the stick turns the nose wheel too.
+    if near.wheels.rests > 0.3 {
+        near.stick.yaw = math.clamp(near.stick.yaw + near.stick.roll, -1, 1)
+    }
+
+    let (ground, broke) = touch(body, near.inside, near.wheels, near.stick)
+
+    if broke != nil {
+        near.broke = broke
+        near.wreck = LIES
+        body.speed = Vector3.zero
+        body.pull = Vector3.zero
+        body.spin = Vector3.zero
+        near.gun.falls = 0
+        return
+    }
+
+    fly(body, near.inside, near.stick, 1 / 60, PARTS, wind_at(body.at), ground)
+    settle(body, near.inside)
+    serve(near)
     shoot(near.gun, if at.server { plane.kept() } else { nil }, near.body, hands.fire and holds == 1, at.tick)
     strike(plane, at)
 
@@ -201,20 +311,14 @@ pub fn step(plane: Aircraft, at: Now) {
         bear(near.pilot, near.inside.load, 1 / 60)
     }
 
-    -- Into the sea, or asked for: a new start. Where the others are, the server knows.
-    let asks = hands.again or hands.meet
-    let anew = asks and not near.asked
+    -- Asked for: a new start. Where the others are, the server knows.
+    let asks = hands.again or hands.meet or hands.home
+    let asked = asks and not near.asked
     near.asked = asks
 
     -- Brought down, one starts anew after some seconds; a grey one a little ahead of who is nearest.
-    if near.body.at.Y < 4 or falls and near.gun.falls <= 0 or at.server and anew {
-        if at.server and plane.player == nil {
-            put(near, comes_back(plane, at.things()))
-        } else if at.server {
-            begin(plane, at.things(), hands.meet)
-        } else {
-            put(near, start())
-        }
+    if (falls and near.gun.falls <= 0) or (at.server and asked) {
+        anew(plane, at, asked and hands.home)
     }
 }
 

@@ -66,11 +66,16 @@ pub struct Fighting {
     -- So many fire at one enemy; the rest look for another, or move.
     at_once: int = 3
 
-    -- Seconds behind something, over it, how long a bullet that passed keeps them down, and how long they mind somebody
-    -- they no longer see.
+    -- Seconds behind something, over it, how long a bullet that passed keeps them down, how long they
+    -- stay down under many, and how long they mind somebody they no longer see.
     hide_for: number = 1.6
     show_for: number = 3.4
     down_for: number = 3
+    cowers_for: number = 4
+
+    -- Seconds whoever is hit keeps down and neither aims nor fires, and how near a mate has to fall to put one down.
+    shocked_for: number = 4.5
+    falls_beside: number = 9
     remember_for: number = 10
 
     -- Metres one runs over the open at a time, some five seconds, and the seconds he waits for a lull before he goes in
@@ -83,6 +88,12 @@ pub struct Fighting {
     reckons: number = 40
     looks: number = 12
 
+    -- Seconds they fire at those who stand before a place before anything else, at most.
+    drives_off: number = 25
+
+    -- Seconds after some have gone round until the others go on to the next line.
+    goes_nearer: number = 6
+
     -- So long nobody has fired: then they run the rest of the way together.
     hush: number = 8
     waits: number = 10
@@ -91,12 +102,20 @@ pub struct Fighting {
     -- Seconds from the first enemy until the leader says what they do.
     decides: number = 3.5
 
+    -- Seconds they hold their fire at most when nobody has seen them come, and seconds a player among them has to look
+    -- and to fire first once all of them are there.
+    creeps: number = 45
+    takes_aim: number = 7
+
+    -- And how long they only fire, once those who went round were thrown back.
+    again: number = 30
+
     -- The share of a way round them that they may see, the seconds it may take, and how long those who went round fire
     -- from the side before all go in, at least, and at most while more than a few of theirs are left.
     shows: number = 0.5
     round_in: number = 120
     shakes: number = 10
-    shakes_most: number = 45
+    shakes_most: number = 25
 
     -- A man on the move stops for an enemy this near, in metres.
     meets: number = 14
@@ -122,10 +141,23 @@ pub struct Wars {
     enough: int = 16
 
     -- Minutes after which an attack that isn't through goes back.
-    tries_for: number = 9
+    tries_for: number = 4
 
     -- And after which a group under fire without a pause gives its place up.
     holds_for: number = 13
+
+    -- Seconds the last two hold the house once the others go, at most.
+    last_for: number = 100
+
+    -- Seconds those before a place fight there until they run back to it.
+    before_for: number = 20
+
+    -- Seconds after which one of those who hold a place fires from another one near, and metres to that at least.
+    moves_every: number = 6
+    moves_far: number = 7
+
+    -- Metres within which those who reckon with nobody make somebody out.
+    eased_sees: number = 22
 
     -- Seconds they go back from cover to cover before they run.
     backs_for: number = 40
@@ -144,9 +176,10 @@ pub struct Wars {
 
 -- The twenty minutes of one squad.
 pub struct Twenties {
-    -- How many the squad is, how many of theirs hold the farm, and how many come back for it each time.
+    -- How many the squad is, how many of theirs hold the farm and stand before it, and how many come back for it.
     squad: int = 8
-    holds: int = 8
+    holds: int = 5
+    before: int = 3
     comes: [int] = [8, 11]
 
     -- Seconds until the leader calls again whoever still stands about, and how long he waits for the others once the first
@@ -154,10 +187,8 @@ pub struct Twenties {
     calls: number = 14
     waits: number = 45
 
-    -- Seconds from the farm taken, or an attack beaten, until they set out for it. They are seen some fifty later, and
-    -- so many before that the leader calls everybody to their places.
+    -- Seconds from the farm taken, or an attack beaten, until they set out for it. They are seen some fifty later.
     quiet: number = 45
-    places: number = 25
 
     -- Minutes for the farm, or it stays theirs.
     takes: number = 14
@@ -226,9 +257,9 @@ pub synced var numbers = Numbers(
             stop_in: 0.2,
 
             crouch_in: 0.35,
-            lean_in: 0.22,
+            lean_in: 0.36,
             lean_far: 0.38,
-            lean_tilt: 11,
+            lean_tilt: 5,
 
             -- The highest step taken without climbing, and how fast the body rises and sinks on stairs.
             step_high: 0.35,
@@ -236,8 +267,9 @@ pub synced var numbers = Numbers(
 
             climb_low: 0.45,
             climb_high: 1.35,
-            climb_up_in: 0.65,
-            climb_over_in: 0.5,
+            -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
+            climb_up_in: 1.1,
+            climb_over_in: 0.8,
 
             -- Seen from above the body is a circle this wide from its middle, and its feet are half that.
             round: 0.27,
@@ -252,9 +284,9 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: 2.2 at a walk and 3.5 at a run, about three steps a second.
+            -- Metres of ground for two steps: 2.4 at a walk and 4 at a run, about 2.7 steps a second.
             pace_least: 0.75,
-            pace_more: 0.5,
+            pace_more: 0.6,
             pace_crouched: 0.2,
         ),
 
@@ -320,11 +352,10 @@ pub synced var numbers = Numbers(
             kick_sight: 52,
         ),
 
-        -- In a run and over a wall the rifle is across the chest, and one hand is free.
+        -- In a run and over a wall the rifle is across the chest, below where one looks for people.
         gun: Gun(
             low_turn: Vector3(22, 48, -14),
             low_move: Vector3(1.15, -1.15, -0.95),
-            one_handed: 1,
         ),
     ),
 )

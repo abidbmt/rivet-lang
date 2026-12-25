@@ -4,14 +4,17 @@ use arena.{SLOW, me, screen}
 use crew.{muzzle}
 use dashboard.{why}
 use front.{orders}
-use ground.{my_ground}
+use ground.{ground}
 use miss.{why_missed}
 use numbers.{METRE}
+use picture.{wide}
 use pointing.{pointed, points_until}
 use rays.{meets}
 use rivet.window.{fit, room}
+use seats.{GOES_ON}
 use shells.{laid}
 use things.{Car, Gun, Man, car_of, man_of}
+use umpire.{AGAIN}
 use vehicle.{Place, Turret}
 use view.{ROUND, back_at, wish, zoom}
 
@@ -20,6 +23,7 @@ use view.{ROUND, back_at, wish, zoom}
 
 client var line = ""
 client var crew = ""
+client var drives = false        -- who reads it sits at the wheel
 
 -- How far under the middle of the picture a shell comes down, as a share of it, for each of `FAR`.
 let FAR = [400, 600, 800, 1000]
@@ -46,11 +50,23 @@ client var place_far = ""
 client var tube = 0.0
 client var broken = ""
 
--- The first moments, while the valley is built, are dark.
 -- The shell would meet the ground before it is with the one he aims at.
 client var short = false
 
+-- It is dark until the valley is there, and a moment when a new car stands elsewhere.
+client let BLACK = 10            -- seconds at most
+client let CUT = 0.4
+client let FADES = 0.8           -- and until the picture is all there
+client let JUMP = 40             -- metres
 client let began = os.clock()
+client var lit: number? = nil
+client var stood: Vector3? = nil
+
+-- Since when his car is lost.
+client var lost_at = 0.0
+
+-- Since when he is down.
+client var down_at = 0.0
 
 client fn degrees(turn: number) -> string {
     let whole = math.round(math.deg(turn))
@@ -90,7 +106,8 @@ client fn seats(found: Aboard, place: Place) -> string {
     }
 
     let sight = if UserInputService.PreferredInput == .KeyboardAndMouse and place.job != .Driver and zoom == 0 { "Right button: sight     " } else { "" }
-    "{names.join("     ")}     {sight}E: get out"
+    let gap = if at_board() { "\n" } else { "     " }
+    "{names.join(gap)}{gap}{sight}E: get out"
 }
 
 client fn near_by() -> string {
@@ -142,7 +159,7 @@ client fn falls_short(found: Aboard, man: Man) -> bool {
 
     let (rise, _) = laid(turret.shells[man.gun.shell], far)
     let to = from + way * far - Vector3(0, math.tan(rise) * far, 0)
-    (meets(my_ground, from, to, fine: 1.5) ?? far) < far - 6
+    (meets(ground, from, to, fine: 1.5) ?? far) < far - 6
 }
 
 -- The explosive shell bursts on armour and does it nothing: whoever has it in the gun and an armoured car before it is told.
@@ -158,9 +175,10 @@ client fn wrong_shell(found: Aboard) -> bool {
 
 client fn state(found: Aboard, aims: bool) -> string {
     let car = found.car
+    lost_at = if car.lost { lost_at } else { os.clock() }
 
     if car.lost {
-        "The car is lost. You get a new one."
+        "The car is lost. You get a new one in {math.max(math.ceil(AGAIN - os.clock() + lost_at), 0)} s."
     } else if car.burning {
         "IT BURNS     E: jump out"
     } else if not car.able.steers {
@@ -229,6 +247,13 @@ client fn show_point(camera: Camera) {
     }
 
     points_far = "{name}{far}"
+
+    -- Two marks on one spot can't be read, and the enemy is the nearer matter.
+    if let it = place_at {
+        if math.abs(it.X - points!.X) < 0.12 and math.abs(it.Y - points!.Y) < 0.08 {
+            place_at = nil
+        }
+    }
 }
 
 -- A way to something: where it is in the picture, or on which side of it, with how far it is.
@@ -253,38 +278,88 @@ client fn show_orders(camera: Camera) {
     }
 
     word = if os.clock() < word_until { orders.word } else { "" }
-    goal = if orders.left > 0 { "Take {orders.name}: {orders.left} left" } else { "" }
     place_at = nil
 
     -- Near it, and through the sight, he looks at them and not at a mark.
-    let at = my_ground.on_road(orders.at) + Vector3(0, 7, 0)
+    let at = ground.on_road(orders.at) + Vector3(0, 7, 0)
 
-    if orders.left > 0 and zoom == 0 and (at - camera.CFrame.Position / METRE).Magnitude > 60 {
+    goal = if orders.left > 0 {
+        "Take {orders.name}: {orders.left} left"
+    } else if orders.met {
+        "Stop who comes, then drive to {orders.name}"
+    } else if orders.open {
+        "Nobody holds {orders.name}: drive there, {math.round((at - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
+    } else {
+        ""
+    }
+
+    if (orders.left > 0 or orders.open) and zoom == 0 and (at - camera.CFrame.Position / METRE).Magnitude > 60 {
         let (there, far) = shown(camera, at)
         place_at = there
         place_far = "{orders.name}\n{far}"
     }
 }
 
+-- What a man who is down reads.
+client fn goes_on() -> string {
+    let left = math.max(math.ceil(GOES_ON - os.clock() + down_at), 0)
+    "You are down. You go on as another of the crew in {left} s     1, 2, 3: now"
+}
+
+-- The valley is there.
+pub client fn light_up() {
+    lit = lit ?? os.clock()
+}
+
+pub client fn is_dark() -> bool {
+    dark > 0.5
+}
+
 pub client fn tell() {
     let camera = workspace.CurrentCamera ?? return
     show_orders(camera)
     marks = []
-    dark = if os.clock() - began < 1.5 { 1 } else { 0 }
     broken = ""
+
+    -- It begins in the dark, with one sentence, until the valley is there.
+    let since = os.clock() - (lit ?? (began + BLACK))
+    dark = math.clamp(1 - since / FADES, 0, 1)
+
+    if since < FADES {
+        place_at = nil
+        line = ""
+        crew = ""
+        return
+    }
+
     tube = if zoom > 0 { camera.ViewportSize.Magnitude / 2 } else { 0 }
+
+    -- Beside a round sight the hit's picture has the black to itself: he fights on through the glass.
+    wide = if low() { 0.34 } else if zoom > 0 { math.min(0.49 - ROUND / 2 * room().Y / room().X, 0.34) } else { 0.24 }
     show_point(camera)
 
+    drives = false
+
     if let (found, place, man) = mine() {
+        drives = place.job == .Driver
+        let at = found.car.motion.at.Position
+
+        if lit != nil and (at - (stood ?? at)).Magnitude > JUMP {
+            lit = os.clock() + CUT
+            dark = 1
+        }
+
+        stood = at
         short = place.job == .Gunner and not man.out and falls_short(found, man)
         broken = state(found, aims: place.job == .Gunner)
-        dark = if man.out { math.max(dark, 0.6) } else { dark }
+        dark = if man.out and not found.car.lost { math.max(dark, 0.6) } else { dark }
 
         if place.job == .Gunner and zoom > 0 {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
-        line = if found.car.lost { "" } else if man.out { "You are down.     1, 2, 3: go on as another of the crew" } else { reads(found, place) }
+        down_at = if man.out { down_at } else { os.clock() }
+        line = if found.car.lost { "" } else if man.out { goes_on() } else { reads(found, place) }
         crew = seats(found, place)
     } else {
         line = near_by()
@@ -292,7 +367,7 @@ pub client fn tell() {
     }
 }
 
-client fn text(words: string, size: int) -> TextLabel {
+client fn text(words: string, size: int, left: bool = false) -> TextLabel {
     TextLabel(
         Text: words,
         Visible: words != "",
@@ -300,6 +375,7 @@ client fn text(words: string, size: int) -> TextLabel {
         AutomaticSize: .Y,
         BackgroundTransparency: 1,
         TextWrapped: true,
+        TextXAlignment: if left { .Left } else { .Center },
         TextColor3: Color3.fromRGB(235, 235, 230),
         TextStrokeTransparency: 0.2,
         TextSize: size,
@@ -322,6 +398,10 @@ client fn lines(at: UDim2, foot: int) -> Frame {
 
 client fn low() -> bool {
     room().Y < 500 or room().X < 600
+}
+
+client fn at_board() -> bool {
+    drives and not low()
 }
 
 -- Where the number of a mark stands. The marks are close together, so the numbers take turns: left and right, and
@@ -380,16 +460,49 @@ client fn told() -> ScreenGui {
                 -- Over the round sight there is room for one line.
                 text(if tube > 0 and word != "" { "" } else { goal }, 24)
                 text(word, 24)
+
+                if at_board() {
+                    text(broken, 24)
+                    text(line, 24)
+                }
+            }
+        }
+
+        -- The bottom of a driver's picture is his board.
+        if at_board() {
+            Frame(
+                AnchorPoint: Vector2(0, 1),
+                Position: UDim2(0, 20, 1, -16),
+                Size: UDim2.fromScale(0.2, 0),
+                AutomaticSize: .Y,
+                BackgroundTransparency: 1,
+            ) {
+                text(crew, 18, left: true)
+            }
+        }
+
+        -- Through the round sight what is wrong stands in the black at its left, as the hit's picture does at its right.
+        if tube > 0 and not low() {
+            Frame(
+                AnchorPoint: Vector2(0, 0.5),
+                Position: UDim2.fromScale(0.0125, 0.5),
+                Size: UDim2.fromScale(wide - 0.0125, 0),
+                AutomaticSize: .Y,
+                BackgroundTransparency: 1,
+            ) {
+                text(broken, 24)
             }
         }
 
         lines(UDim2(0.5, 0, 1, -if low() { 34 } else { 16 }), 1) {
-            if not low() {
-                text(broken, 24)
-                text(line, 24)
-            }
+            if not at_board() {
+                if not low() {
+                    text(if tube > 0 { "" } else { broken }, 24)
+                    text(line, 24)
+                }
 
-            text(crew, if low() { 16 } else { 18 })
+                text(crew, if low() { 16 } else { 18 })
+            }
         }
 
         Frame(

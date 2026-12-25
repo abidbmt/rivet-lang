@@ -1,0 +1,541 @@
+-- The road as numbers: a middle line with a way forward and a way up every ten studs, and at each its
+-- shape across, flat in the middle and curled up at both sides. A car asks it how high it is above the
+-- road, so a wall, a loop and a ceiling are all a floor, and both sides get the same answer.
+-- Studs of easy road a car that fell off is put back before, how often that is looked at, and how far on it may be.
+let CALM_ROAD = 260
+let CALM_STEP = 20
+let NEXT = 900
+
+-- The sharpest bend on it, a stud.
+let EASY = 0.0037
+
+pub let GAP = 10
+
+-- How long and how wide a strip is.
+pub let STRIP_LONG = 60
+pub let STRIP_WIDE = 18
+
+-- So steep the curled sides get, in radians. Beyond is no road.
+let LIP = 1.35
+
+-- How far from a hole's edge a car keeps its middle.
+let PAST = 9
+
+pub struct Track {
+    middle: [Vector3] = []
+    ahead: [Vector3] = []
+    up: [Vector3] = []
+    flat: [number] = []
+    curl: [number] = []
+    open: [bool] = []
+    rail_left: [bool] = []
+    rail_right: [bool] = []
+
+    -- How far the road goes to each side, measured on it, and half the width of a hole in its middle.
+    left: [number] = []
+    right: [number] = []
+    hole: [number] = []
+
+    -- The least of both sides anywhere.
+    narrow: number = 0
+
+    -- The fastest one may be where a gap begins, to come down on the road behind it: 0 for any speed.
+    leap: number = 0
+
+    -- How sharply it turns to the right and climbs, a stud, for whoever drives by it.
+    turns: [number] = []
+    climbs: [number] = []
+
+    -- And how fast it leans over, a stud.
+    twists: [number] = []
+    count: int = 0
+    length: number = 0
+
+    -- The strips that push a car on: how far from the middle, for each ten studs that have one.
+    strips: [int: number] = [:]
+
+    -- The middle line, the way forward and the way up at so many studs from the start. One smooth curve through
+    -- the points: at 500 studs a second a car passes one in almost every step, and would feel each kink.
+    fn frame(self, s: number) -> (Vector3, Vector3, Vector3) {
+        let place = s / GAP
+        let whole = math.floor(place)
+        let f = place - whole
+        let n = self.count
+        let i = whole % n + 1
+        let j = i % n + 1
+        let h = (i - 2) % n + 1
+        let k = j % n + 1
+        let a = self.middle[h]
+        let b = self.middle[i]
+        let c = self.middle[j]
+        let d = self.middle[k]
+        let f2 = f * f
+        let f3 = f2 * f
+        let g = 1 - f
+        let at = a * (g * g * g / 6) + b * ((3 * f3 - 6 * f2 + 4) / 6) + c * ((3 * f2 - 3 * f3 + 3 * f + 1) / 6) + d * (f3 / 6)
+        let ahead = ((b - a) * (g * g) + (c - b) * (1 + 2 * f - 2 * f2) + (d - c) * f2).Unit
+        let up = self.up[h] * (g * g * g / 6) + self.up[i] * ((3 * f3 - 6 * f2 + 4) / 6) + self.up[j] * ((3 * f2 - 3 * f3 + 3 * f + 1) / 6) + self.up[k] * (f3 / 6)
+        (at, ahead, (up - ahead * up.Dot(ahead)).Unit)
+    }
+
+    -- Half the width of the flat middle, and the radius of the curled sides: they flow from one shape to the next.
+    fn shape(self, s: number) -> (number, number) {
+        let place = s / GAP
+        let near = math.round(place)
+        let t = place - near
+        let n = self.count
+        let i = near % n + 1
+        let before = (i - 2) % n + 1
+        let after = i % n + 1
+        let x = 0.5 * (0.5 - t) ^ 2
+        let y = 0.75 - t * t
+        let z = 0.5 * (0.5 + t) ^ 2
+        let flat = self.flat
+        let curl = self.curl
+        (flat[before] * x + flat[i] * y + flat[after] * z, curl[before] * x + curl[i] * y + curl[after] * z)
+    }
+
+    -- How far along a place is, from a guess near it.
+    fn along(self, at: Vector3, guess: number) -> number {
+        var s = guess
+
+        for _ in 1..2 {
+            let (middle, ahead, _) = self.frame(s)
+            s += math.clamp((at - middle).Dot(ahead), -60, 60)
+        }
+
+        s
+    }
+
+    -- How high a place is above the road at `s`, the road's own up there, and how far it is from the
+    -- middle, measured on the road. Where there is no road the height is `math.huge`.
+    fn above(self, at: Vector3, s: number) -> (number, Vector3, number) {
+        let (middle, ahead, up) = self.frame(s)
+        let i = math.floor(s / GAP) % self.count + 1
+        let right = ahead.Cross(up)
+        let off = at - middle
+        let x = off.Dot(right)
+        let high = off.Dot(up)
+
+        if self.open[i] {
+            return (math.huge, up, x)
+        }
+
+        let (flat, curl) = self.shape(s)
+        let past = math.abs(x) - flat
+
+        if past <= 0 {
+            if math.abs(x) < self.hole[i] or (math.abs(x) > self.narrow and math.abs(x) > self.edge(s, x)) {
+                return (math.huge, up, x)
+            }
+
+            return (high, up, x)
+        }
+
+        let left = curl - high
+        let far = math.sqrt(past * past + left * left)
+        let angle = math.atan2(past, left)
+        let side = if x < 0 { -1 } else { 1 }
+
+        if angle > LIP {
+            return (math.huge, up, side * (flat + curl * LIP))
+        }
+
+        let u = side * (flat + curl * angle)
+
+        if (math.abs(u) > self.narrow and math.abs(u) > self.edge(s, u)) or math.abs(u) < self.hole[i] {
+            return (math.huge, up, u)
+        }
+
+        (curl - far, (up * left - right * (past * side)) / far, u)
+    }
+
+    -- The place on the road at `s`, `u` studs from the middle measured on it, and the road's up there.
+    fn place(self, s: number, u: number) -> (Vector3, Vector3, Vector3) {
+        let (middle, ahead, up) = self.frame(s)
+        let right = ahead.Cross(up)
+        let (flat, curl) = self.shape(s)
+        let past = math.abs(u) - flat
+
+        if past <= 0 {
+            return (middle + right * u, up, ahead)
+        }
+
+        let side = if u < 0 { -1 } else { 1 }
+        let angle = math.min(past / curl, LIP)
+        let at = middle + right * (side * (flat + curl * math.sin(angle))) + up * (curl * (1 - math.cos(angle)))
+        (at, up * math.cos(angle) - right * (side * math.sin(angle)), ahead)
+    }
+
+    -- The next place from here on that has road under it, and 40 studs more.
+    fn solid(self, from: number) -> number {
+        var s = from
+
+        while self.open[math.floor(s / GAP) % self.count + 1] or self.open[math.floor((s - 40) / GAP) % self.count + 1] {
+            s += GAP
+        }
+
+        s
+    }
+
+    -- Whether a car can get up to speed again from here: for a while the road lies nearly level, with no sharp bend.
+    fn eases(self, from: number) -> bool {
+        for k in 0..CALM_ROAD // CALM_STEP {
+            let at = from + k * CALM_STEP
+            let (_, _, up) = self.frame(at)
+
+            if up.Y < 0.75 or math.abs(self.turn_at(at)) > EASY or self.open[math.floor(at / GAP) % self.count + 1] {
+                return false
+            }
+        }
+
+        true
+    }
+
+    -- Where a car that fell off begins again: a place soon after, so that nobody hangs at one bend for ever, and if there
+    -- is none, the last one before.
+    fn start(self, from: number) -> number {
+        let s = self.solid(from)
+
+        if s > from {
+            return s
+        }
+
+        for k in 0..NEXT // GAP {
+            if self.eases(s + k * GAP) {
+                return s + k * GAP
+            }
+        }
+
+        for k in 0..600 {
+            if self.eases(s - k * GAP) {
+                return s - k * GAP
+            }
+        }
+
+        s
+    }
+
+    -- Where a driver begins again who asks for it: here, or the last easy place before. So nobody asks to get ahead.
+    fn behind(self, from: number) -> number {
+        for k in 0..600 {
+            if self.eases(from - k * GAP) {
+                return from - k * GAP
+            }
+        }
+
+        self.solid(from)
+    }
+
+    -- Whether there is a rail on that side: 1 is right.
+    fn railed(self, s: number, side: number) -> bool {
+        let i = math.floor(s / GAP) % self.count + 1
+        if side > 0 { self.rail_right[i] } else { self.rail_left[i] }
+    }
+
+    -- Lays a strip from `s` on.
+    fn strip(self, s: number, u: number) {
+        for k in 0..STRIP_LONG // GAP - 1 {
+            self.strips[(math.floor(s / GAP) + k) % self.count + 1] = u
+        }
+    }
+
+    -- How far from the middle the next strip lies, within `far` studs.
+    fn next_strip(self, s: number, far: number) -> number? {
+        for k in 0..math.floor(far / GAP) {
+            if let u = self.strips[(math.floor(s / GAP) + k) % self.count + 1] {
+                return u
+            }
+        }
+
+        nil
+    }
+
+    -- Whether a car at that place is on a strip.
+    fn on_strip(self, s: number, u: number) -> bool {
+        let at = self.strips[math.floor(s / GAP) % self.count + 1] ?? return false
+        math.abs(u - at) < STRIP_WIDE / 2 + 2
+    }
+
+    -- How far the road goes to a side, measured on it: 1 is right.
+    fn edge(self, s: number, side: number) -> number {
+        let place = s / GAP
+        let i = math.floor(place)
+        let list = if side > 0 { self.right } else { self.left }
+        math.lerp(list[i % self.count + 1], list[(i + 1) % self.count + 1], place - i)
+    }
+
+    -- The same to the side where it is less.
+    fn wide(self, s: number) -> number {
+        math.min(self.edge(s, 1), self.edge(s, -1))
+    }
+
+    -- Where a place is beside the line, road or not: how high above it, and how far to the right.
+    fn beside(self, at: Vector3, s: number) -> (number, number) {
+        let (middle, ahead, up) = self.frame(s)
+        let off = at - middle
+        (off.Dot(up), off.Dot(ahead.Cross(up)))
+    }
+
+    -- How far it is to the next gap: `math.huge` when none is within `far` studs.
+    fn gap(self, s: number, far: number) -> number {
+        for k in 0..math.floor(far / GAP / 3) {
+            if self.open[(math.floor(s / GAP) + k * 3) % self.count + 1] {
+                return k * 3 * GAP
+            }
+        }
+
+        math.huge
+    }
+
+    -- The way nearest to `u` that goes past the next hole within `far` studs.
+    fn clear(self, s: number, u: number, far: number) -> number {
+        var least = 0.0
+
+        for k in 0..math.floor(far / GAP) {
+            least = math.max(least, self.hole[(math.floor(s / GAP) + k) % self.count + 1])
+        }
+
+        if least == 0 or math.abs(u) > least + PAST {
+            return u
+        }
+
+        (least + PAST) * (if u < 0 { -1 } else { 1 })
+    }
+
+    fn turn_at(self, s: number) -> number {
+        self.turns[math.floor(s / GAP) % self.count + 1]
+    }
+
+    fn twist_at(self, s: number) -> number {
+        self.twists[math.floor(s / GAP) % self.count + 1]
+    }
+
+    fn climb_at(self, s: number) -> number {
+        self.climbs[math.floor(s / GAP) % self.count + 1]
+    }
+}
+
+-- What follows from the points: the ways forward, the ways up, and how sharply it bends.
+fn finished(track: Track) -> Track {
+    track.narrow = math.huge
+
+    for i in 1..track.count {
+        track.narrow = math.min(track.narrow, track.left[i], track.right[i])
+    }
+
+    for i in 1..track.count {
+        let after = track.middle[i % track.count + 1]
+        let before = track.middle[(i - 2) % track.count + 1]
+        track.ahead[i] = (after - before).Unit
+    }
+
+    for i in 1..track.count {
+        let t = track.ahead[i]
+        let u = (track.up[i] - t * track.up[i].Dot(t)).Unit
+        track.up[i] = u
+    }
+
+    for i in 1..track.count {
+        let next = track.ahead[i % track.count + 1]
+        let t = track.ahead[i]
+        track.turns.push(next.Dot(t.Cross(track.up[i])) / GAP)
+        track.climbs.push(next.Dot(track.up[i]) / GAP)
+        track.twists.push(track.up[i % track.count + 1].Dot(t.Cross(track.up[i])) / GAP)
+    }
+
+    track
+}
+
+-- A stretch where the road goes `wide` studs to a side instead of the usual: a kerb.
+pub struct Edge {
+    side: int
+    from: number
+    till: number
+}
+
+-- A hole in the middle of the road: a lens, so long and so wide to each side.
+pub struct Hole {
+    at: number
+    long: number
+    wide: number
+}
+
+-- A road that was measured: `points` are the control points of one smooth ring, every `apart` studs, each with its way
+-- up. `edges` are its kerbs, and `bowls` how far it goes to both sides where it widens.
+pub struct Line {
+    apart: number
+    points: [(number, number, number, number, number, number)]
+    flat: number
+    curl: number
+
+    -- How far the road goes to each side, and with a kerb.
+    road: number
+    kerb: number
+    edges: [Edge] = []
+
+    -- How far it goes to both sides from there on, where that changes along the lap: at which place, how far.
+    reach: [(number, number)] = []
+
+    -- Where the start straight lies almost flat, from and till behind the line, and the radius of its sides there.
+    level: (number, number) = (0, 0)
+    level_curl: number = 0
+
+    bowl_flat: number = 0
+    bowl_curl: number = 0
+    bowls: [(number, number)] = []
+    holes: [Hole] = []
+
+    -- Where there is no road, from and till, and how fast one may be there.
+    gap: (number, number) = (0, 0)
+    leap: number = 0
+
+    -- Behind it the road is a wide dish that narrows to the road again over its last third: how long, how far to each side, and its curl.
+    catch_long: number = 0
+    catch_wide: number = 0
+    catch_curl: number = 0
+}
+
+-- A kerb widens the road over so many studs.
+let RAMP = 60
+
+-- And over so many its sides lie down for the start.
+let LEVELS = 300
+
+pub fn through(line: Line) -> Track {
+    let track = Track(leap: line.leap)
+    let n = line.points.len()
+    let places: [Vector3] = []
+    let ups: [Vector3] = []
+
+    for (x, y, z, a, b, c) in line.points {
+        places.push(Vector3(x, y, z))
+        ups.push(Vector3(a, b, c))
+    }
+
+    -- The curve at `t` control points from the start.
+    let curve = |list: [Vector3], t: number| {
+        let whole = math.floor(t)
+        let f = t - whole
+        let f2 = f * f
+        let f3 = f2 * f
+        let g = 1 - f
+        let a = list[(whole - 1) % n + 1]
+        let b = list[whole % n + 1]
+        let c = list[(whole + 1) % n + 1]
+        let d = list[(whole + 2) % n + 1]
+        a * (g * g * g / 6) + b * ((3 * f3 - 6 * f2 + 4) / 6) + c * ((3 * f2 - 3 * f3 + 3 * f + 1) / 6) + d * (f3 / 6)
+    }
+
+    -- How far it is to each of many places on it, so that the track's own points lie ten studs apart.
+    let fine = 20
+    let till: [number] = [0]
+    var total = 0.0
+    var last = curve(places, 0)
+
+    for k in 1..n * fine {
+        let at = curve(places, k / fine)
+        total += (at - last).Magnitude
+        till.push(total)
+        last = at
+    }
+
+    let count = math.round(total / GAP)
+    var i = 1
+
+    for k in 0..count - 1 {
+        let far = total * k / count
+
+        while till[i + 1] < far {
+            i += 1
+        }
+
+        let t = (i - 1 + (far - till[i]) / (till[i + 1] - till[i])) / fine
+        let s = t * line.apart
+        track.middle.push(curve(places, t))
+        track.ahead.push(Vector3(0, 0, -1))
+        track.up.push(curve(ups, t))
+        let (from, to) = line.gap
+        track.open.push(s > from and s < to)
+        track.rail_left.push(false)
+        track.rail_right.push(false)
+        var wide = [line.road, line.road]
+
+        for (j, (at, goes)) in line.reach.enumerate() {
+            let (_, first) = line.reach[1]
+            let (next, then) = if j < line.reach.len() { line.reach[j + 1] } else { (n * line.apart, first) }
+
+            if s >= at and s < next {
+                let there = math.lerp(goes, then, (s - at) / (next - at))
+                wide = [there, there]
+            }
+        }
+
+        for edge in line.edges {
+            -- A kerb over the start lies on both sides of it.
+            let into = math.min(s - edge.from, edge.till - s)
+
+            if into > 0 {
+                let side = if edge.side > 0 { 2 } else { 1 }
+                wide[side] = math.max(wide[side], math.lerp(line.road, line.kerb, math.min(into / RAMP, 1)))
+            }
+        }
+
+        var flat = line.flat
+        var curl = line.curl
+
+        if line.level_curl > 0 {
+            let (from, till) = line.level
+            let into = if s >= from { s - from } else { till - s }
+            curl = 1 / math.lerp(1 / line.curl, 1 / line.level_curl, math.clamp(into / LEVELS, 0, 1))
+        }
+
+        for (j, (at, goes)) in line.bowls.enumerate() {
+            if j == line.bowls.len() {
+                break
+            }
+
+            let (next, then) = line.bowls[j + 1]
+
+            if s >= at and s < next {
+                let there = math.lerp(goes, then, (s - at) / (next - at))
+                wide = [math.max(wide[1], there), math.max(wide[2], there)]
+                let (first, _) = line.bowls[1]
+                let (end, _) = line.bowls[line.bowls.len()]
+                let part = math.clamp(math.min(s - first, end - s) / 200, 0, 1)
+                flat = math.lerp(flat, line.bowl_flat, part)
+                curl = math.lerp(curl, line.bowl_curl, part)
+            }
+        }
+
+        let (_, lands) = line.gap
+
+        if s >= lands and s < lands + line.catch_long {
+            let left = 1 - (s - lands) / line.catch_long
+            let goes = math.min(left * 3, 1)
+            let part = goes * goes * (3 - 2 * goes)
+            wide = [math.lerp(wide[1], line.catch_wide, part), math.lerp(wide[2], line.catch_wide, part)]
+            curl = 1 / math.lerp(1 / curl, 1 / line.catch_curl, part)
+        }
+
+        var hole = 0.0
+
+        for it in line.holes {
+            let off = (s - it.at) / (it.long / 2)
+
+            if math.abs(off) < 1 {
+                hole = it.wide * (1 - off * off)
+            }
+        }
+
+        track.flat.push(flat)
+        track.curl.push(curl)
+        track.left.push(wide[1])
+        track.right.push(wide[2])
+        track.hole.push(hole)
+    }
+
+    track.count = count
+    track.length = count * GAP
+    finished(track)
+}

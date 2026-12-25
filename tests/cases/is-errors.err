@@ -7,7 +7,7 @@ is-errors.rivet:7:7: error[wrong-type]: Part is never Model
 is-errors.rivet:8:7: error[planned]: `is` other than from one Roblox class to another is planned, not built yet
   8 | print(3 is int)
     |       ^^^^^^^^
-   help: language.md lists what is built and what is planned
+   help: until then: `shape is .Flat` asks for a case, `x != nil` whether it is there, and `match` goes over an enum's cases
 is-errors.rivet:9:15: error[no-name]: no type `Glass`
   9 | print(part is Glass)
     |               ^^^^^

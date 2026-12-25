@@ -1,8 +1,10 @@
+use arena.{screen}
 use field.{Field, field}
 use kit.{Shapes, copied, finished, place_of, shape}
 use numbers.{METRE}
 use soil.{Soil, soil_at}
-use stands.{lights, stood, tuft_at}
+use pieces.{Stood}
+use stands.{stood, tuft_at}
 
 -- The farm as it looks. Each player's own machine puts it up over the boxes, and the server only lays the ground.
 
@@ -30,6 +32,12 @@ fn slot(soil: Soil) -> int {
 pub fn lay_ground() {
     let terrain = workspace.Terrain ?? return
     let white = Color3.new(1, 1, 1)
+
+    -- They come with the place file, and a test server has a place of its own.
+    if not ["Turf", "Mud", "Track"].all(|name| MaterialService.FindFirstChild(name) != nil) {
+        return
+    }
+
     terrain.SetMaterialSlot(slot(.Grass), .LeafyGrass, "Turf", Color3.fromRGB(205, 235, 175))
     terrain.SetMaterialSlot(slot(.Dry), .LeafyGrass, "Turf", Color3.fromRGB(220, 232, 180))
     terrain.SetMaterialSlot(slot(.Mud), .Mud, "Mud", white)
@@ -66,33 +74,6 @@ pub fn lay_ground() {
     terrain.WriteVoxelChannels(region, CELL, channels)
 }
 
--- Roblox carries no light round corners by itself, so a little of it falls in at each window and door.
-client fn let_light_in(world: Folder) {
-    for (at, wide, high) in lights(field) {
-        Part(
-            Name: "Daylight",
-            Size: Vector3(wide * METRE, high * METRE, 0.05),
-            CFrame: at.Rotation + at.Position * METRE,
-            Anchored: true,
-            CanCollide: false,
-            CanTouch: false,
-            CanQuery: false,
-            CastShadow: false,
-            Transparency: 1,
-            Parent: world,
-        ) {
-            SurfaceLight(
-                Face: .Front,
-                Angle: 120,
-                Range: 22,
-                Brightness: if at.Y < 2.5 { 0.75 } else { 0.5 },
-                Color: Color3.new(0.9, 0.94, 1),
-                Shadows: at.Y < 2.5,
-            )
-        }
-    }
-}
-
 -- All that stands. `true` when it is up.
 pub client fn put_up() {
     let world = Folder(Name: "Dressed")
@@ -107,7 +88,6 @@ pub client fn put_up() {
         model.Parent = world
     }
 
-    let_light_in(world)
     world.Parent = workspace
 
     for (i, one) in stood(field).enumerate() {
@@ -122,14 +102,23 @@ pub client fn put_up() {
 }
 
 struct Tuft {
-    name: string
+    one: Stood
     part: MeshPart
+
+    -- How far somebody has trodden it down, 0 to 1, and which way it lies.
+    down: number = 0
+    lies: Vector3 = Vector3.zero
 }
 
 client let bed = Folder(Name: "Tufts")
 client let grown: [Vector3: Tuft] = [:]
 client let spare: [string: [Tuft]] = [:]
 client var stands_at = Vector3(1e6, 0, 0)
+
+-- Short grass lies too low to throw a shadow or to be trodden down.
+fn is_short(one: Stood) -> bool {
+    string.sub(one.name, 1, 5) == "Sward"
+}
 
 client fn plant(square: Vector3, field: Field) {
     let one = tuft_at(field, square.X * SQUARE, square.Z * SQUARE) ?? return
@@ -138,15 +127,17 @@ client fn plant(square: Vector3, field: Field) {
         let from = shape(one.name) ?? return
         old.part.Size = from.Size * one.size
         old.part.CFrame = place_of(from, one)
-        grown[square] = old
+        grown[square] = Tuft(one: one, part: old.part)
     } else if let part = copied(one) {
+        -- So near, a tuft without a shadow seems to float.
+        part.CastShadow = not is_short(one)
         part.Parent = bed
-        grown[square] = Tuft(name: one.name, part: part)
+        grown[square] = Tuft(one: one, part: part)
     }
 }
 
 -- The tufts go along with the eye: those left behind come up again before it.
-pub client fn draw_tufts() {
+client fn move_tufts() {
     let eye = workspace.CurrentCamera?.CFrame.Position ?? return
     let square = Vector3(math.floor(eye.X / METRE / SQUARE), 0, math.floor(eye.Z / METRE / SQUARE))
 
@@ -161,9 +152,9 @@ pub client fn draw_tufts() {
     for (where, tuft) in grown {
         if (where - square).Magnitude > reach + 1.5 {
             grown.remove(where)
-            let list = spare[tuft.name] ?? []
+            let list = spare[tuft.one.name] ?? []
             list.push(tuft)
-            spare[tuft.name] = list
+            spare[tuft.one.name] = list
         }
     }
 
@@ -175,5 +166,75 @@ pub client fn draw_tufts() {
                 plant(where, field)
             }
         }
+    }
+}
+
+let TREAD = 0.75        -- metres round somebody in which the grass gives way
+let FLAT = 1.25         -- radians that it bends at most
+let RISES = 0.45        -- of its way in a second, once they are gone
+
+-- What lies down now.
+client let trodden: Set[Vector3] = Set([])
+
+client fn tread(at: Vector3, wide: number) {
+    let place = Vector3(at.X, 0, at.Z) / METRE
+    let square = Vector3(math.round(place.X / SQUARE), 0, math.round(place.Z / SQUARE))
+
+    for i in -1..1 {
+        for j in -1..1 {
+            let where = square + Vector3(i, 0, j)
+            let tuft = grown[where] ?? continue
+
+            if is_short(tuft.one) {
+                continue
+            }
+
+            let off = where * SQUARE - place
+            let down = math.clamp(1.4 * (1 - off.Magnitude / wide), 0, 1)
+
+            if down > tuft.down {
+                tuft.down = down
+                tuft.lies = if off.Magnitude > 0.05 { off.Unit } else { Vector3.xAxis }
+                trodden.add(where)
+            }
+        }
+    }
+}
+
+-- Grass lies down under whoever goes or kneels in it, and gets up slowly.
+pub client fn draw_tufts(dt: number) {
+    move_tufts()
+
+    for man in screen.things() {
+        let body = man.near.body
+        tread(body.at, TREAD * (1 + 0.6 * body.crouch))
+    }
+
+    let up: [Vector3] = []
+
+    for where in trodden {
+        let tuft = grown[where]
+        let from = shape(tuft?.one.name ?? "")
+
+        if tuft == nil or from == nil {
+            up.push(where)
+            continue
+        }
+
+        let one = tuft.one
+        let axis = Vector3.yAxis.Cross(tuft.lies)
+        let bent = CFrame.fromAxisAngle(axis, FLAT * tuft.down) * one.at.Rotation
+        tuft.part.CFrame = place_of(from, Stood(name: one.name, at: bent + one.at.Position, size: one.size))
+        tuft.down -= RISES * dt
+
+        if tuft.down <= 0 {
+            tuft.down = 0
+            tuft.part.CFrame = place_of(from, one)
+            up.push(where)
+        }
+    }
+
+    for where in up {
+        trodden.remove(where)
     }
 }

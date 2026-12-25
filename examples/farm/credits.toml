@@ -31,7 +31,7 @@ license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["swings.rivet"]
+files = ["others.rivet"]
 name = "Open Motion Project: eleven steps measured from it, changed"
 maker = "ACCAD, The Ohio State University"
 source = "https://accad.osu.edu/research/motion-lab/mocap-system-and-data"
@@ -39,7 +39,7 @@ license = "CC BY 3.0"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["swings.rivet"]
+files = ["others.rivet"]
 name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed"
 maker = "Carnegie Mellon University"
 source = "http://mocap.cs.cmu.edu"
@@ -376,9 +376,9 @@ taken = "2026-12-24"
 
 [[credit]]
 files = ["art/place/sky/"]
-name = "evening_road_01_puresky"
-maker = "Sergej Majboroda (photo), Jarod Guest (sky edits)"
-source = "https://polyhaven.com/a/evening_road_01_puresky"
+name = "kloofendal_38d_partly_cloudy_puresky"
+maker = "Greg Zaal (photo), Jarod Guest (sky edits)"
+source = "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky"
 license = "CC0"
 taken = "2026-12-24"
 

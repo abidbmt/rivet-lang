@@ -1,0 +1,111 @@
+[[credit]]
+files = ["art/grown.glb", "art/built.glb", "art/ground.glb"]
+name = "The valley's trees, hedges, houses, camp and grounds, with the pictures below in them"
+maker = "Rivet"
+source = "art/src"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/wall-color.jpg", "art/grain/wall-normal.jpg", "art/grain/wall-rough.jpg", "art/grain/lime-color.jpg", "art/grain/lime-normal.jpg", "art/grain/lime-rough.jpg"]
+name = "rock_08, cut into stones by art/src/pictures.py"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/rock_08"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/rubble-color.jpg", "art/grain/rubble-normal.jpg", "art/grain/rubble-rough.jpg"]
+name = "broken_wall, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/broken_wall"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/slate-color.jpg", "art/grain/slate-normal.jpg", "art/grain/slate-rough.jpg"]
+name = "grey_roof_01, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/grey_roof_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/planks-color.jpg", "art/grain/planks-normal.jpg", "art/grain/planks-rough.jpg"]
+name = "weathered_planks, changed"
+maker = "Dario Barresi, Dimitrios Savva"
+source = "https://polyhaven.com/a/weathered_planks"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/bark-color.jpg", "art/grain/bark-normal.jpg", "art/grain/bark-rough.jpg"]
+name = "jolcham_oak_bark_01, changed"
+maker = "Charlotte Baglioni"
+source = "https://polyhaven.com/a/jolcham_oak_bark_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/iron-color.jpg", "art/grain/iron-normal.jpg", "art/grain/iron-rough.jpg"]
+name = "corrugated_iron_02, changed"
+maker = "Jenelle van Heerden, Sergej Majboroda"
+source = "https://polyhaven.com/a/corrugated_iron_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/cloth-color.jpg", "art/grain/cloth-normal.jpg", "art/grain/cloth-rough.jpg"]
+name = "hessian_230, changed"
+maker = "colormass, Rico Cilliers"
+source = "https://polyhaven.com/a/hessian_230"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/stubble-color.jpg", "art/grain/stubble-normal.jpg", "art/grain/stubble-rough.jpg"]
+name = "withered_grass, changed"
+maker = "Charlotte Baglioni"
+source = "https://polyhaven.com/a/withered_grass"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/turf-color.jpg", "art/grain/turf-normal.jpg", "art/grain/turf-rough.jpg"]
+name = "forrest_ground_01, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/forrest_ground_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/soil-color.jpg", "art/grain/soil-normal.jpg", "art/grain/soil-rough.jpg"]
+name = "brown_mud_03, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/brown_mud_03"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/litter-color.jpg", "art/grain/litter-normal.jpg", "art/grain/litter-rough.jpg"]
+name = "forest_leaves_03, changed"
+maker = "Rob Tuytel, Dimitrios Savva"
+source = "https://polyhaven.com/a/forest_leaves_03"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/yard-color.jpg", "art/grain/yard-normal.jpg", "art/grain/yard-rough.jpg"]
+name = "grass_path_3, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/grass_path_3"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/props.glb"]
+name = "old_military_crate, wooden_military_crate, metal_jerrycan_green, Barrel_01, old_tyre and wine_barrel_01, with fewer triangles"
+maker = "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"
+source = "https://polyhaven.com/models"
+license = "CC0"
+taken = "2026-12-24"

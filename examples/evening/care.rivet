@@ -20,6 +20,21 @@ pub fn hurt(evening: Evening, man: Trooper, wound: string, deadly: bool) {
     man.struck = evening.clock
     do_to(evening, man, .Hit(wound, deadly))
     settle(evening, man)
+
+    if man.down() {
+        frighten(evening, man)
+    }
+}
+
+-- Whoever sees a mate fall beside them gets down.
+fn frighten(evening: Evening, man: Trooper) {
+    let fighting = numbers.fighting
+
+    for mate in evening.men {
+        if mate.player == nil and mate.side == man.side and mate.on_foot() and (mate.at - man.at).Magnitude < fighting.falls_beside * METRE {
+            mate.scared = math.max(mate.scared, evening.clock + fighting.down_for * evening.luck.NextNumber(0.5, 1))
+        }
+    }
 }
 
 fn do_to(evening: Evening, man: Trooper, deed: Deed) {
@@ -138,7 +153,11 @@ pub fn succeed(evening: Evening) {
 
         -- In the twenty minutes a player follows as long as there is somebody to follow.
         let men = if evening.alone and programs.len() > 0 { programs } else { all }
-        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.first() ?? continue
+
+        -- Whoever is near him, and not a recruit on his way from the camp: a fit rifleman before the medic or one who is hurt.
+        let at = leader?.at ?? squad.trail.last() ?? squad.line
+        let last = |man: Trooper| (if man.role == .Rifleman { 0 } else { 60 }) + (if man.fit() { 0 } else { 30 })
+        let next = men.least(|man| (man.at - at).Magnitude / METRE + last(man)) ?? continue
 
         if let down = leader {
             evening.promote(down, .Rifleman)

@@ -8,11 +8,11 @@ many-value-errors.rivet:13:10: error[maybe-nil]: a list cannot hold nil, and thi
 many-value-errors.rivet:18:20: error[planned]: a trait's method that takes any number of values is planned, not built yet
   18 |     fn count(self, xs: int...) -> int
      |                    ^^
-    help: language.md lists what is built and what is planned
+    help: until then: take a list, `points: [int]`, and give it one: `[1, 2]`
 many-value-errors.rivet:21:17: error[planned]: an event that takes any number of values is planned, not built yet
   21 | event fn scored(points: int...)
      |                 ^^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: give it a list: `fn scored(points: [int]) -> event`
 many-value-errors.rivet:25:13: error[values]: `prices` takes any number of values, given in order, without its name
   25 | print(total(prices: [1]))
      |             ^^^^^^
@@ -46,4 +46,4 @@ many-value-errors.rivet:33:7: error[values]: `...` gives a list's values to a fu
 many-value-errors.rivet:35:38: error[planned]: a remote that takes any number of values is planned, not built yet
   35 | server remote fn buy(player: Player, items: string...) {
      |                                      ^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: take a list, `points: [int]`, and give it one: `[1, 2]`

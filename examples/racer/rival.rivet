@@ -1,0 +1,159 @@
+use track.{Track}
+use car.{Car, Hands}
+use world.{World}
+use driver.{Driver}
+use fighter.{Fighter}
+use numbers.{STEP}
+
+-- A computer driver. It drives its own race, and now and then leans on a player who is beside it.
+pub fn fighter(seat: int, seed: int) -> Fighter {
+    Fighter(
+        random: Random.new(seed),
+        speed: 600,
+        keys: false,
+        wild: false,
+        driver: Driver(u: (seat - 4.5) * 9, most: 600, slides: true),
+    )
+}
+
+pub let SEEN = 12
+
+-- So far, in studs, a player drives before the computer drivers lean on them: past the first bends.
+let CALM = 5800
+
+-- Where a car will be in `steps` steps, as far as a driver needs it whose hands count only then: it goes on as it moves
+-- now, is pushed as it is now, and swings half as fast.
+fn ahead_of(car: Car, slid: number, steps: int, track: Track) -> Car {
+    let t = steps * STEP
+    let (_, along, _) = track.frame(car.s)
+    let speed = car.speed + car.pushed * t
+
+    Car(
+        at: car.at + (car.speed + speed) * (t / 2),
+        speed: speed,
+        s: car.s + car.speed.Dot(along) * t,
+        look: car.look,
+        up: car.up,
+        slide: math.clamp(car.slide + (car.slide - slid) * steps / 2, -1, 1),
+        load: car.load,
+        heat: car.heat,
+    )
+}
+
+-- What a screen or the server had 0.2 s ago: how far along and across each car was.
+pub struct Seen {
+    rows: [[int: (number, number)]] = []
+
+    fn note(self, world: World, track: Track) {
+        let row: [int: (number, number)] = [:]
+
+        for (i, car) in world.cars.enumerate() {
+            if car.there {
+                let (_, _, u) = track.above(car.at, car.s)
+                row[i] = (car.s, u)
+            }
+        }
+
+        self.rows.push(row)
+
+        if self.rows.len() > SEEN {
+            self.rows.remove(1)
+        }
+    }
+}
+
+-- How fast a computer driver goes at most when it drives for itself.
+let PACE = 740
+
+-- How much of what the tyres hold the best of them uses. The next is a little worse, and the one behind it by twice
+-- that, and so on: the first are close to each other, the last leave more room, and a player finds somebody at their
+-- own pace. Then how much more than the tyres hold one asks for that errs, and seconds from one mistake to the next.
+let BEST = 0.67
+let WORSE = 0.003
+let LATE = 0.04
+let ERRS = 40
+
+-- How hard the first of them drives off at the line.
+let AWAY = 0.85
+
+-- How much of the tyres' hold the `number`th uses.
+pub fn care_of(number: int) -> number {
+    BEST - WORSE * number * (number - 1) / 2
+}
+
+-- In which lane it goes then: further out they fall off where the road ends in a fast bend.
+fn lane(number: int) -> number {
+    (if number % 2 == 1 { -1 } else { 1 }) * 7
+}
+
+-- How long, in steps, a computer driver's turn to come close lasts. One has it at a time, of many two, and one that
+-- is alone every other time.
+let TURN = 720
+
+-- The hands of the car in this seat, the `number`th computer driver of `of`. `near` is the player it looks at, if any,
+-- and `line` where the race began. They count `early` steps later.
+pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, track: Track, near: int?, number: int = 1, of: int = 1, line: number = 0, early: int = 0) -> Hands {
+    let car = world.cars[seat]
+    let then: [(number, number)] = []
+
+    if seen.rows.len() > 0 {
+        for (i, there) in seen.rows[1] {
+            if i != seat {
+                then.push(there)
+            }
+        }
+    }
+
+    it.calm = true
+    it.speed = PACE
+
+    -- Each drives as well as it can: the first almost at the tyres' limit, the last with a lot to spare. And all of
+    -- them brake too late now and then.
+    if tick > it.errs and it.random.NextNumber() < 1 / (ERRS * 60) {
+        it.errs = tick + 90
+    }
+
+    it.driver.care = care_of(number) + (if tick < it.errs { LATE } else { 0 })
+    it.lane = lane(number)
+
+    -- Every other one takes the strips.
+    if number % 2 == 1 {
+        it.lane = track.next_strip(car.s, 600) ?? it.lane
+    }
+
+    if let near = near {
+        let other = world.cars[near]
+        let ahead = car.s - other.s
+
+        -- It pushes for half a second, and then lets go for some.
+        for (i, j, _) in world.hits {
+            if (i == near and j == seat) or (i == seat and j == near) {
+                it.pushed += 1
+            }
+        }
+
+        if it.pushed > 30 {
+            it.pushed = 0
+            it.rests = tick + 300
+        }
+
+        let turn = (number + tick // TURN) % math.max(of, 2) < (if of >= 5 { 2 } else { 1 })
+
+        if turn and other.s - line > CALM and math.abs(ahead) < 220 and tick >= it.rests {
+            it.calm = false
+            it.speed = math.clamp(other.speed.Magnitude, 60, 740) - math.clamp(ahead * 0.35, -140, 120)
+        }
+    }
+
+    let sees = if early > 0 { ahead_of(car, it.slid, early, track) } else { car }
+    it.slid = car.slide
+    let hands = it.hold(tick, 1, sees, track, then, SEEN / 60)
+
+    -- None gets away from the line as if it knew the moment.
+    if car.speed.Magnitude < 250 {
+        hands.gas = math.min(hands.gas, AWAY - number * 0.05)
+        hands.jet = false
+    }
+
+    hands
+}

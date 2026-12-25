@@ -1,13 +1,14 @@
 use rivet.act.{RATE}
+use rivet.rifle.{Rifle}
 use rivet.walk.{ahead_of}
 use arena.{arena}
-use field.{field}
+use field.{field, outside}
 use ways.{ways_of}
-use bots.{bots}
+use bots.{Bot, bots, farm_goes_to, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
-use soldier.{fallen, start}
+use soldier.{Soldier, fallen, go, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 
@@ -18,6 +19,68 @@ fn middle(list: [number]) -> number {
 
 fn short(value: number) -> number {
     math.round(value * 10) / 10
+}
+
+-- How high of a man a screen of 1080 lines shows from an eye, in pixels.
+fn tall(eye: Vector3, man: Soldier) -> number {
+    let top = 1.75 - 0.6 * man.near.body.crouch
+    var shows = 0
+
+    for part in 0..8 {
+        shows += if field.sees(eye, man.near.body.at + Vector3(0, (top - part * 0.2) * METRE, 0)) { 1 } else { 0 }
+    }
+
+    shows * 0.2 * 771 * METRE / (man.near.body.at - eye).Magnitude
+}
+
+test("they go for the farm together, and whoever goes with them sees the other side") {
+    await task.wait(2)
+    let still: [int: int] = [:]
+    var looks = 0
+    var seen = 0
+    var moves = 0
+    var alone = 0
+    var both = 0
+    var stands = 0
+    var climbs = 0
+
+    for second in 1..75 {
+        await task.wait(1)
+
+        -- By now each of them is through the gates of their walls.
+        if second == 12 {
+            expect(not arena.at.all.any(|man| not fallen(man.near) and outside(man.near.body.at) > 25))
+        }
+
+        let up = arena.at.all.filter(|man| not fallen(man.near))
+        climbs += up.count(|man| man.near.body.climb != nil)
+        let ours = up.filter(|man| man.near.side == .South)
+        let theirs = up.filter(|man| man.near.side == .North)
+        both += if ours.any(|man| outside(man.near.body.at) == 0) and theirs.any(|man| outside(man.near.body.at) == 0) { 1 } else { 0 }
+
+        for man in ours {
+            let at = man.near.body.at
+            let eye = at + Vector3(0, 1.6 * METRE, 0)
+            looks += 1
+            seen += if theirs.any(|other| tall(eye, other) >= 8) { 1 } else { 0 }
+
+            if man.near.body.velocity.Magnitude > METRE {
+                moves += 1
+                alone += if ours.any(|mate| mate.id != man.id and (mate.near.body.at - at).Magnitude < 12 * METRE) { 0 } else { 1 }
+                still[man.id] = 0
+            } else if outside(at) > 0 and outside(at) < 25 {
+                still[man.id] += 1
+                stands = math.max(stands, still[man.id]!)
+            }
+        }
+    }
+
+    let share = |some: int, of: int| math.round(some / math.max(of, 1) * 100)
+    print("an enemy in sight {share(seen, looks)}% of the time, {share(alone, moves)}% of the moves alone, both in the farm for {both} s of 75, {stands} s still in the open field, {climbs} climbs")
+    expect(share(seen, looks) > 55 and share(alone, moves) < 35 and both > 45)
+
+    -- They go round a wall rather than over it. Before, each of the sixteen climbed three times a minute.
+    expect(climbs < 20)
 }
 
 test("four fight four") {
@@ -33,6 +96,13 @@ test("four fight four") {
     let was: [int: Vector3] = [:]
     var stuck = 0
     var walked = 0.0
+    var walled = 0
+
+    arena.overheard.push(|_, sound| {
+        if let Shot(_, _, muzzle, way) = sound {
+            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 { 1 } else { 0 }
+        }
+    })
 
     for second in 1..minutes * 60 {
         await task.wait(1)
@@ -71,7 +141,10 @@ test("four fight four") {
     let far = kills.map(|hit| hit.far / METRE)
     let mates = hits.count(|hit| arena.at.thing(hit.of)?.near.side == arena.at.thing(hit.who)?.near.side)
     let south = kills.count(|hit| arena.at.thing(hit.of)?.near.side == .South)
-    print("{shots} shots, {hits.len()} hits ({mates} on their own side), {kills.len()} kills ({south} by the south) in {minutes} minutes")
+    print("{shots} shots, {hits.len()} hits ({mates} on their own side), {kills.len()} kills ({south} by the south) in {minutes} minutes, {walled} shots with a wall right before the barrel")
+
+    -- A hand that shakes may do it once.
+    expect(walled * 100 <= shots)
     print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.count(|one| one > 40)} from past 40, {far.count(|one| one < 12)} within 12")
     print("walked {short(walked / minutes / 60 / bots.len())} metres a second; {stuck} stuck")
 
@@ -285,6 +358,9 @@ test("twenty fight") {
 test("a bot holds its fire while a mate runs through behind the enemy") {
     numbers.fighting.a_side = 2
 
+    -- He stands there and fires, and goes for no cover.
+    numbers.fighting.fires_first = 60
+
     let men = [(17, 57), (-50, 55), (17, 60)].map(|place| {
         let (x, z) = place
         let man = arena.add()
@@ -336,4 +412,176 @@ test("nobody in cover in the north field sees who walks between the house and th
         let near = north.filter(|spot| (spot.at - chest).Magnitude < numbers.fighting.fights_within * METRE)
         expect(not near.any(|spot| field.sees(spot.at + Vector3(0, 1.6 * METRE, 0), chest)))
     }
+}
+
+-- One bot of the north that fights somebody who stands before it in the open, 25 metres off, and can't die.
+test fn one_fights() -> (Bot, Soldier) {
+    numbers.fighting.a_side = 1
+    let target = arena.add()
+    target.near.side = .South
+    target.kept().home = Vector3(17, 0, 57) * METRE
+    start(target)
+    await task.wait(1.5)
+    let bot = bots.find(|bot| bot.man.near.side == .North)!
+    start(bot.man)
+    bot.alive = false
+    bot.man.near.body.at = Vector3(17, 0, 32) * METRE
+
+    arena.after.push(|_| {
+        target.kept().health = 100
+    })
+
+    while bot.man.own().rifle.shots < 3 {
+        await task.wait(0.1)
+    }
+
+    (bot, target)
+}
+
+test("a bot that is hit doesn't fire for some seconds, gets down, and runs no more") {
+    let (bot, _) = await one_fights()
+    let man = bot.man
+    man.kept().health -= numbers.harm.leg
+    await task.wait(0.3)
+    let shots = man.own().rifle.shots
+    await task.wait(1.7)
+    expect(man.near.body.crouch > 0.8 or bot.goal != bot.from)
+
+    await task.wait(numbers.fighting.wounded_for - 2.3)
+    expect(man.own().rifle.shots == shots)
+
+    for _ in 1..40 {
+        await task.wait(0.5)
+        expect(fallen(man.near) or not man.hands.legs.run)
+    }
+
+    expect(man.own().rifle.shots > shots)
+}
+
+test("a bot that is nearly hit gets down or runs for cover at once") {
+    let (bot, _) = await one_fights()
+    let man = bot.man
+
+    for _ in 1..5 {
+        man.near.arms.shaken = 0.5
+        await task.wait(0.7)
+        expect(man.hands.legs.crouch or man.near.body.velocity.Magnitude > METRE)
+        await task.wait(4)
+    }
+}
+
+test("whoever lost the farm comes back for it together, and gets in") {
+    await task.wait(2)
+    farm_goes_to(.South)
+    let north = bots.filter(|bot| bot.man.near.side == .North)
+
+    for bot in north {
+        await task.wait(0.4)
+        go(bot.man, .Fallen(Vector3.zAxis))
+    }
+
+    let began: [number] = []
+
+    for bot in north {
+        while fallen(bot.man.near) {
+            await task.wait(0.1)
+        }
+
+        began.push(arena.at.tick / RATE - bot.man.near.since.age())
+    }
+
+    let first = began.least(|time| time)!
+    let with = began.count(|time| time - first < 1)
+    print("{with} of {north.len()} come back at once")
+    expect(with >= numbers.fighting.storm)
+
+    var most = 0
+
+    for _ in 1..50 {
+        await task.wait(1)
+        most = math.max(most, north.count(|bot| not fallen(bot.man.near) and outside(bot.man.near.body.at) == 0))
+    }
+
+    print("at most {most} of them are in the farm at once")
+    expect(most >= 3)
+}
+
+-- A bot of the north that holds the spot nearest to a place, and somebody of the south who fires at nothing every half second and can't
+-- die. How often it fired within so many seconds, for how many steps it aimed, and how many rounds met something on
+-- their way.
+test fn faces(bot: Bot, other: Soldier, from: Vector3, to: Vector3, seconds: number) -> (int, int, int) {
+    var aims = 0
+    var walls = 0
+    let shots = bot.man.own().rifle.shots
+    let ways = ways_of(field)
+    let spot = ways.nearest(from * METRE)
+
+    -- His rounds go the other way.
+    other.hands.legs.yaw = math.atan2(from.X - to.X, from.Z - to.Z)
+
+    arena.overheard.push(|_, sound| {
+        if let Shot(of, _, muzzle, way) = sound {
+            if of == bot.man.id and field.free(muzzle, muzzle + way * (other.near.body.at - muzzle).Magnitude * 0.85) < 1 {
+                walls += 1
+            }
+        }
+    })
+
+    for step in 1..math.floor(seconds * RATE) {
+        other.kept().health = 10000
+        bot.man.kept().health = 100
+        bot.man.near.body.at = ways.spots[spot].at
+        bot.goal = spot
+        bot.plan = .Hold
+        bot.ends = arena.at.tick + RATE
+
+        -- He goes a step to each side.
+        other.near.body.at = (to + Vector3(0, 0, math.sin(step / 40) * 0.4)) * METRE
+
+        if step % 30 == 0 {
+            other.own().rifle = Rifle.full(numbers.man.shooting)
+            other.hands.gun.fire.press()
+        }
+
+        await task.wait(1 / RATE)
+        aims += if bot.man.hands.legs.aim { 1 } else { 0 }
+    }
+
+    let _ = arena.overheard.pop()
+    (bot.man.own().rifle.shots - shots, aims, walls)
+}
+
+test("nobody aims or fires at somebody behind a wall, a hedge or a corner, however loud he is, and through a window he does") {
+    numbers.fighting.a_side = 1
+    let other = arena.add()
+    other.near.side = .South
+    other.kept().home = Vector3(50, 0, 50) * METRE
+    start(other)
+    other.hands.legs.there = true
+    await task.wait(1.5)
+    remove_bot(.South)
+    let bot = bots.find(|bot| bot.man.near.side == .North)!
+    let eye = Vector3(0, 1.62, 0)
+
+    -- The barn's wall, and the hedge before the south field.
+    for (from, to) in [(Vector3(-5, 0, -20.5), Vector3(-11.4, 0, -20.5)), (Vector3(-2, 0, 16), Vector3(-2, 0, 27))] {
+        expect(not field.sees((from + eye) * METRE, (to + eye) * METRE))
+        let (shots, aims, _) = await faces(bot, other, from, to, 8)
+        print("behind something: {shots} shots, {aims} steps with the gun up")
+        expect(bot.known[other.id] != nil and shots == 0 and aims == 0)
+    }
+
+    -- Beside the barn he is seen, and then he goes round its corner.
+    let from = Vector3(-6, 0, 4)
+    let (first, _, _) = await faces(bot, other, from, Vector3(-8, 0, -12), 5)
+    let (after, _, walls) = await faces(bot, other, from, Vector3(-12, 0, -12), 3)
+    let (later, aims, _) = await faces(bot, other, from, Vector3(-12, 0, -12), 5)
+    print("at a corner: {first} shots while he was seen, {after} in the three seconds after, {walls} of them into something, and then {later}")
+    expect(first > 0 and later == 0 and aims == 0 and walls == 0)
+
+    -- In the kitchen, seen through its window.
+    expect(field.sees((Vector3(6, 0, 4) + eye) * METRE, (Vector3(6, 0, -7) + eye) * METRE))
+    let (through, _, frame) = await faces(bot, other, Vector3(6, 0, 4), Vector3(6, 0, -7), 8)
+    print("through a window: {through} shots, {frame} into the wall")
+    expect(through > 3 and frame * 4 <= through)
 }

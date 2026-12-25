@@ -30,21 +30,22 @@ MATERIALS = [
     ("Climber", None, GRASS, 8, False),
 ]
 
-# A low sun in the west, late in the afternoon.
+# The sun in the south-west, 38 degrees up. Lower, everything that lies flat mirrors it, and grass goes white against it.
+# No lamp lights the rooms: what falls in at their windows is painted on their walls, and `Ambient` does the rest.
 LIGHT = {
-    "Ambient": (0.11, 0.107, 0.105),
-    "OutdoorAmbient": (0.38, 0.41, 0.47),
-    "ColorShift_Top": (0.14, 0.07, 0),
-    "Brightness": 3.4,
+    "Ambient": (0.30, 0.295, 0.285),
+    "OutdoorAmbient": (0.46, 0.49, 0.55),
+    "ColorShift_Top": (0.07, 0.04, 0),
+    "Brightness": 2.9,
     "EnvironmentDiffuseScale": 1.0,
-    "EnvironmentSpecularScale": 1.0,
+    "EnvironmentSpecularScale": 0.5,
     "ShadowSoftness": 0.12,
-    "ExposureCompensation": 0.1,
+    "ExposureCompensation": 0.0,
     "GeographicLatitude": 52.0,
     "GlobalShadows": True,
     "PrioritizeLightingQuality": True,
 }
-AIR = {"Density": 0.27, "Offset": 0.1, "Color": (0.80, 0.76, 0.70), "Decay": (0.55, 0.52, 0.50), "Glare": 0.15, "Haze": 1.1}
+AIR = {"Density": 0.27, "Offset": 0.1, "Color": (0.76, 0.78, 0.80), "Decay": (0.50, 0.53, 0.56), "Glare": 0.05, "Haze": 0.9}
 BLOOM = {"Intensity": 0.25, "Size": 20.0, "Threshold": 1.8}
 COLOR = {"Contrast": 0.06, "Saturation": -0.12, "TintColor": (1, 0.985, 0.955)}
 RAYS = {"Intensity": 0.03, "Spread": 0.6}
@@ -92,8 +93,8 @@ inside = (
     + item("Atmosphere", "Atmosphere", [value(*x) for x in AIR.items()])
     + item("BloomEffect", "Bloom", [value(*x) for x in BLOOM.items()])
     + item("ColorCorrectionEffect", "Color", [value(*x) for x in COLOR.items()])
-    + item("SunRaysEffect", "Rays", [value(*x) for x in RAYS.items()])
+    + item("SunRaysEffect", "SunRays", [value(*x) for x in RAYS.items()])
 )
-lines = [value(*x) for x in LIGHT.items()] + ['<string name="TimeOfDay">16:25:00</string>', '<token name="Technology">4</token>']
+lines = [value(*x) for x in LIGHT.items()] + ['<string name="TimeOfDay">15:00:00</string>', '<token name="Technology">4</token>']
 write("Lighting.rbxmx", item("Lighting", "Lighting", lines, inside))
 print(len(MATERIALS), "materials and the light")
