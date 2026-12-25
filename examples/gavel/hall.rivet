@@ -86,7 +86,8 @@ pub fn build_hall() -> (Folder, Part) {
         Part(
             Name: "Rim",
             Size: Vector3(4.6, 0.3, 4.6),
-            CFrame: CFrame(PLINTH - Vector3(0, 0.15, 0)),
+            -- Its top a hair over the plinth's: in one place they would flicker.
+            CFrame: CFrame(PLINTH - Vector3(0, 0.1, 0)),
             Color: BRASS,
             Material: .Metal,
             Anchored: true,

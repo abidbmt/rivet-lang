@@ -69,6 +69,7 @@ pub mod sync;
 pub mod syntax;
 pub mod tests;
 pub mod text;
+pub mod traps;
 pub mod tune;
 pub mod typed;
 pub mod types;

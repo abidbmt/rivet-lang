@@ -2,7 +2,7 @@
 
 Every form of Rivet, each as a few lines of code that run today. Under each is where it is taught. Find one by its name with the page's search, or read down the list to see what the language consists of.
 
-Forms that are planned and don't run yet are in [Every form, under Planned](../language.md#planned). What was changed, and when, is in [What changed](changed/README.md).
+What people look for and don't find, with what to write instead, is in [What Rivet can't do yet](not-yet.md). Forms that are planned and don't run yet are in [Every form, under Planned](../language.md#planned). What was changed, and when, is in [What changed](changed/README.md).
 
 ## Values
 
