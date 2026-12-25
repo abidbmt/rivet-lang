@@ -1,11 +1,12 @@
 use beyond.{hills_of}
 use fields.{Skin}
 use ground.{ground}
-use hills.{ground_beyond}
-use mesh.{Sheet, cut, reach}
+use valley_kit.{ground_beyond, strips}
+use valley_kit.mesh.{Sheet, cut, reach}
 use numbers.{METRE, WEST}
 use surface.{surface, under}
-use world.{STRETCH, sheet_of}
+use valley_kit.shade.{Shades, Size}
+use world.{BELOW, STRETCH, sheet_of}
 
 -- The ground's pieces, measured before Roblox does. One too large is refused, and is a hole in the valley.
 
@@ -28,8 +29,14 @@ test fn fits(sheet: Sheet) {
 }
 
 test("Roblox takes every piece of the ground") {
-    fits(sheet_of(under(ground), .Turf))
-    fits(ground_beyond(hills_of(ground.country)))
+    for i in 0..WEST * -2 // BELOW - 1 {
+        fits(sheet_of(under(ground, WEST + i * BELOW, WEST + (i + 1) * BELOW), .Turf))
+    }
+
+    for from in strips() {
+        fits(ground_beyond(hills_of(ground.country), from))
+    }
+
     var x = WEST
 
     while x < -WEST {
@@ -41,6 +48,16 @@ test("Roblox takes every piece of the ground") {
 
         x += STRETCH
     }
+}
 
-    print("{cut(ground_beyond(hills_of(ground.country))).len()} pieces of hills, {cut(sheet_of(under(ground), .Turf)).len()} under the valley")
+test("shade lies away from the sun, and only by what is high enough to throw it") {
+    let shades = Shades(sun: Vector3(-1, 1, 0).Unit)
+    shades.add(Vector3(0, 0, 0), Size(round: 4, high: 10))
+    shades.add(Vector3(60, 0, 0), Size(round: 1, high: 0.4))
+
+    expect(shades.at(0, 0) == 1)
+    expect(shades.at(9, 0) == 1)
+    expect(shades.at(-9, 0) == 0)
+    expect(shades.at(0, 9) == 0)
+    expect(shades.at(60, 0) == 0)
 }

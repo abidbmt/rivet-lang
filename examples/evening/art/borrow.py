@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""The evening wears the farm's and the road's shapes, which are links to their files. This takes over what those
-two games know of the files, their ids on Roblox and whose they are, so nothing is uploaded twice. Run it after the
-farm's or the road's shapes have changed:
+"""The evening wears the farm's shapes, which are links to its files. This takes over what the farm knows
+of the files, their ids on Roblox and whose they are, so nothing is uploaded twice. Run it after its shapes have changed:
 
     python3 art/borrow.py
 """
@@ -10,12 +9,12 @@ import pathlib
 import re
 
 here = pathlib.Path(__file__).resolve().parent.parent
-FROM = {"farm": "art/place/", "road": "art/valley/"}
+FROM = {"farm": "art/place/"}
 
 
 def entries(file, kind):
     text = file.read_text() if file.exists() else ""
-    return [f"[[{kind}]]" + part.rstrip() + "\n" for part in text.split(f"[[{kind}]]")[1:]]
+    return [part.rstrip() + "\n" for part in re.split(r"^(?=\[\[)", text, flags=re.M) if part.startswith(f"[[{kind}]]")]
 
 
 def files(entry):
@@ -40,8 +39,10 @@ for game, start in FROM.items():
             listed = "files = [" + ", ".join(f'"{name}"' for name in wanted) + "]"
             credits.append(re.sub(r"^files = \[.*?\]", lambda _: listed, one, count=1, flags=re.M | re.S))
 
+# How many triangles each shape on Roblox has, by its id.
+meshes = sorted({one for game in (here, *(here.parent / name for name in FROM)) for one in entries(game / "assets.lock", "mesh")})
 locks.sort(key=lambda one: files(one)[0])
 head = "# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.\n\n"
-(here / "assets.lock").write_text(head + "\n".join(locks))
+(here / "assets.lock").write_text(head + "\n".join(locks + meshes))
 (here / "credits.toml").write_text("\n".join(credits))
 print(f"{len(locks)} files, {len(credits)} credits")
