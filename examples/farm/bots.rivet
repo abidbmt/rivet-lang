@@ -1122,7 +1122,7 @@ fn looks_along(bot: Bot) -> Vector3 {
 -- Whether a wall takes the bullet well before it is there. The muzzle is lower than the eye, and before it.
 fn walled(eye: Vector3, way: Vector3, far: number) -> bool {
     let muzzle = eye + way * 0.8 * METRE - Vector3(0, 0.12 * METRE, 0)
-    field.free(muzzle, eye + way * far * 0.9) < 1
+    field.free(muzzle, muzzle + way * far * 0.9) < 1
 }
 
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.
