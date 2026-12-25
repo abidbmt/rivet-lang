@@ -61,6 +61,49 @@ test("a player walks, runs, is stopped by a wall and climbs over the low one") {
     expect(body.at.Z / METRE < -11 and body.at.Y == 0)
 }
 
+test("a fall bends the knees and costs a moment, the higher the more") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let body = arena.of(ana)[1].near.body
+    let deepest: [number] = []
+    let gone: [number] = []
+
+    for high in [0.1, 0.5, 1.5, 2.9] {
+        stand(arena.of(ana)[1], Vector3(-20, high, 0))
+        play(ana, Vector2(0, 1), true, false, 0, false, false)
+
+        -- From where the feet are down.
+        while body.at.Y > 0 or body.velocity.Z == 0 {
+            await task.wait(1 / RATE)
+        }
+
+        let from = body.at
+        var deep = 0.0
+        var eye = body.eye(body.at, 0, numbers.walking).Y
+        var fast = 0.0
+
+        for _ in 1..RATE * 3 // 2 {
+            await task.wait(1 / RATE)
+            deep = math.max(deep, body.crouch)
+            let now = body.eye(body.at, 0, numbers.walking).Y
+            fast = math.max(fast, math.abs(now - eye) / METRE * RATE)
+            eye = now
+        }
+
+        print("{high} m: the knees at {deep}, the eye at most {fast} m/s, {(body.at - from).Magnitude / METRE} m in the next second and a half, then at {body.crouch}")
+        expect(body.crouch == 0 and body.bends == 0)
+
+        -- The eye goes on down after a hard one, and never faster than it fell.
+        let fell = math.sqrt(2 * 9.81 * high)
+        expect(fast < fell and fast > (fell - 2) * 0.5)
+        deepest.push(deep)
+        gone.push((body.at - from).Magnitude / METRE)
+    }
+
+    expect(deepest[1] == 0 and deepest[2] < 0.25 and deepest[3] > 0.3 and deepest[4] > 0.45 and deepest[4] < 0.7)
+    expect(gone[4] < gone[3] and gone[3] < gone[2])
+}
+
 test("a shot down the sight strikes who stands 25 metres off, who falls and stands again") {
     let ana = await join("Ana")
     await task.wait(0.5)
