@@ -123,8 +123,8 @@ client fn build_light() {
     Lighting.ClockTime = 8.2
     Lighting.GeographicLatitude = 35
     Lighting.Brightness = 3
-    Lighting.Ambient = Color3.fromRGB(96, 108, 124)
-    Lighting.OutdoorAmbient = Color3.fromRGB(140, 152, 168)
+    Lighting.Ambient = Color3.fromRGB(102, 108, 118)
+    Lighting.OutdoorAmbient = Color3.fromRGB(148, 154, 163)
     Lighting.EnvironmentDiffuseScale = 0.8
     Lighting.EnvironmentSpecularScale = 1
     Lighting.GlobalShadows = true

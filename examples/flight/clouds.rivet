@@ -58,7 +58,7 @@ client fn heap(dice: Random, middle: Vector3, into: Instance) -> Cloud {
         -- below its middle.
         let rises = k % 3 == 2
         let size = if rises { math.lerp(450, 800, dice.NextNumber()) } else { math.lerp(620, 1000, dice.NextNumber()) * math.lerp(0.8, 1.35, large) }
-        let high = size * 0.21 + (if rises { (0.1 + dice.NextNumber() * 0.22) * heaped * wide } else { dice.NextNumber() * 40 })
+        let high = size * 0.21 + (if rises { (0.04 + dice.NextNumber() * 0.12) * heaped * wide } else { dice.NextNumber() * 40 })
         let held = Attachment(Position: (along * x + across * z + Vector3(0, high, 0)) / STUD, Parent: cloud.foot)
         let light = math.lerp(0.93, 1, math.min(high / 600, 1))
         let gui = BillboardGui(Adornee: held, Size: UDim2.fromScale(size / STUD, size / STUD), LightInfluence: 0, Brightness: 1.12, MaxDistance: math.huge, Parent: held)
