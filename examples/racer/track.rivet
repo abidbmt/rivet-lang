@@ -216,6 +216,17 @@ pub struct Track {
         s
     }
 
+    -- Where a driver begins again who asks for it: here, or the last easy place before. So nobody asks to get ahead.
+    fn behind(self, from: number) -> number {
+        for k in 0..600 {
+            if self.eases(from - k * GAP) {
+                return from - k * GAP
+            }
+        }
+
+        self.solid(from)
+    }
+
     -- Whether there is a rail on that side: 1 is right.
     fn railed(self, s: number, side: number) -> bool {
         let i = math.floor(s / GAP) % self.count + 1

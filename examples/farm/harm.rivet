@@ -46,7 +46,7 @@ pub fn fly_on(man: Soldier, at: Now) {
 -- Moves one on by a step, and hurts whom it meets. Whether it is still in the air then.
 fn stays_in_the_air(round: Round, at: Now) -> bool {
     let near = numbers.man.aiming.passes_within
-    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, numbers.man, at.view, at.near(other).person()), field), |other| shake(other, at), near)
+    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, numbers.man, at.view, at.near(other).person()), field), |other, gap| shake(other, numbers.man.aiming.felt(gap), at), near)
 
     if met == nil {
         return round.flies_on()
@@ -88,11 +88,11 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
         go(man, .Fallen(over.Unit))
         man.near.arms.go(.Raising)
     } else {
-        shake(man, at)
+        shake(man, 1, at)
     }
 }
 
 -- A bullet that hit or passed shakes the arms, as soon as their player can know of it.
-fn shake(man: Soldier, at: Now) {
-    man.own().rifle.blows.add(1, at.reach(man))
+fn shake(man: Soldier, how_hard: number, at: Now) {
+    man.own().rifle.blows.add(how_hard, at.reach(man))
 }

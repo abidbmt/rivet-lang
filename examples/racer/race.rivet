@@ -19,6 +19,36 @@ pub fn lap_of(track: Track, car: Car, laps: int = LAPS) -> int {
     math.clamp(math.floor(car.s / track.length), 1, laps)
 }
 
+-- One driver's laps on their own screen, in steps. Whoever comes into a race that is on has no time for the lap they
+-- come into: they didn't drive all of it.
+pub struct Laps {
+    now: int = 0
+    from: int = 0
+    whole: bool = false
+    best: number = math.huge
+
+    -- At the line, before the race.
+    fn wait(self, begins: int) {
+        self.now = 1
+        self.from = begins
+        self.whole = true
+    }
+
+    -- In `lap` at this step: the seconds the last one took, if it has just ended.
+    fn over(self, lap: int, tick: int) -> number? {
+        if lap <= self.now {
+            return nil
+        }
+
+        let took = if self.whole { (tick - self.from) / 60 } else { nil }
+        self.whole = self.now > 0
+        self.now = lap
+        self.from = tick
+        self.best = math.min(self.best, took ?? math.huge)
+        took
+    }
+}
+
 -- Which place a car is in. Who has finished is ahead of all who haven't.
 pub fn place_of(cars: [Car], done: [int], me: int) -> int {
     for (at, seat) in done.enumerate() {
