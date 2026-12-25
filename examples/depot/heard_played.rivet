@@ -1,4 +1,5 @@
-use rivet.sound.{heard}
+use rivet.sound.{Gunshot, Recording, heard}
+use noises.{CAR_BURSTS, CRY, FIELD_GUN, RIFLE, SHELL_COMES, SHELL_LANDS, TWENTY}
 use map.{base_of}
 use squads.{squads_of}
 use play.{command}
@@ -21,16 +22,60 @@ client remote fn ask_heard() {
     tell_heard(said, heard.len() - said, heard.count(|it| not it.played))
 }
 
+-- Whether a gun reached the player's ears, from near or from far.
+client fn has_fired(gun: Gunshot) -> bool {
+    heard.any(|it| it.loud > 0 and (it.recording == gun.near or it.recording == gun.far))
+}
+
+client fn has_reached(recording: Recording) -> bool {
+    heard.any(|it| it.loud > 0 and it.recording == recording)
+}
+
+-- What of a battle was among the last hundred sounds.
+client remote fn kinds_heard() -> [string] {
+    let kinds = [
+        ("rifles", has_fired(RIFLE[.West]!) and has_fired(RIFLE[.East]!)),
+        ("cars", has_fired(TWENTY[.West]!) or has_fired(TWENTY[.East]!)),
+        ("a cry", has_reached(CRY)),
+        ("a field gun", has_fired(FIELD_GUN)),
+        ("a shell that comes", has_reached(SHELL_COMES)),
+        ("a shell that lands", has_fired(SHELL_LANDS)),
+        ("a car that bursts", has_reached(CAR_BURSTS)),
+    ]
+
+    let found: [string] = []
+
+    for (name, there) in kinds {
+        if there {
+            found.push(name)
+        }
+    }
+
+    found
+}
+
 -- The key that looks where somebody calls: in the picture a fight is loud.
 test("a battle is heard, and the radio over it, and hardly a sound that was chosen is left out") {
     let ana = await join("Ana")
     await task.wait(0.5)
     command(ana, squads_of(.West).map(|squad| squad.id), .Fight(base_of(.East), nil), false)
-    await task.wait(25)
-    press(ana, .Space)
-    await task.wait(5)
+    let kinds: Set[string] = Set([])
+
+    for i in 1..6 {
+        if i == 6 {
+            press(ana, .Space)
+        }
+
+        await task.wait(5)
+
+        for kind in await kinds_heard(ana) {
+            kinds.add(kind)
+        }
+    }
+
     ask_heard(ana)
     await task.wait(0.5)
+    assert(kinds.len() == 7, "only heard: {kinds}")
     expect(others > 40)
     expect(left_out < 20)
     expect(words > 0)

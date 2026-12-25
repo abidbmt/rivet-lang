@@ -1,0 +1,13 @@
+use arena.{screen}
+use person.{play_as}
+
+-- Somebody who plays the crypt from the first second, by what the screen shows.
+client {
+    spawn {
+        while screen.own() == nil {
+            await task.wait(0.1)
+        }
+
+        play_as(1)
+    }
+}

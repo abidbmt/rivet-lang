@@ -1,7 +1,9 @@
 use rivet.sound.{heard, heard_now}
+use flying.{launch}
 use front.{peace}
+use rounds.{SOLID}
 use seats.{man_led_by, numbered, take_seat}
-use sounds.{CASE, ENGINE, ENGINE_INSIDE, FEED, OWN_SHOT}
+use sounds.{CASE, COMES_IN, ENGINE, ENGINE_INSIDE, FEED, GLANCES, OWN_SHOT, STICKS}
 use things.{Car}
 
 -- What each of a player's keys does in the car and on foot, and what they hear of it, for the tests.
@@ -97,7 +99,13 @@ client remote fn from_the_gun() -> (int, int, int) {
     )
 }
 
-test("the gunner's keys look through the sight, fire and take the other shell, and each is heard") {
+-- How often something struck the car round her, as it sounds from inside.
+client remote fn blows_inside() -> int {
+    let from_inside = [GLANCES.inside, STICKS.inside, COMES_IN.inside]
+    heard.count(|it| from_inside.contains(it.recording))
+}
+
+test("the gunner's keys look through the sight, fire and take the other shell, and each is heard, as is a shell that hits the car") {
     let ana = await in_seat(2)
     let bare = await wide(ana)
     press(ana, .MouseRightButton)
@@ -113,6 +121,13 @@ test("the gunner's keys look through the sight, fire and take the other shell, a
     press(ana, .F)
     await task.wait(0.5)
     expect(man_led_by(ana)!.gun.shell != shell)
+
+    -- A shell into the nose of the car she sits in.
+    let at = car_of_hers(man_led_by(ana)!.seat!.car).motion.at
+    let from = at * Vector3(0, 1.4, -40)
+    launch(0, 0, SOLID, from, (at * Vector3(0, 1, 0) - from).Unit * 700)
+    await task.wait(1)
+    expect(await blows_inside(ana) == 1)
 }
 
 test("the keys for the seats, for in and out, and for a walk") {

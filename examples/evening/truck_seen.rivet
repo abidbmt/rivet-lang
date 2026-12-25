@@ -50,6 +50,8 @@ let GEARED = 14
 -- A wheel shows its outer side on the left too.
 client let LEFT = CFrame.Angles(0, math.pi, 0)
 
+pub client let ENGINE = Recording(file: Recorded.engine, near: 4, carries: 250)
+
 client var engine: MotorSound? = nil
 client var was = 0.0
 client var load = 0.0
@@ -167,8 +169,7 @@ client {
         round.push(Piece(part: copy(model.Wheel), at: if i % 2 == 1 { hub } else { LEFT * hub }))
     }
 
-    let recorded = Recording(file: Recorded.engine, near: 4, carries: 250)
-    engine = run_motor(Motor(pulls: [Held(recording: recorded, turns: 2000)]), || (now * CFrame(0, METRE, -2 * METRE)).Position)
+    engine = run_motor(Motor(pulls: [Held(recording: ENGINE, turns: 2000)]), || (now * CFrame(0, METRE, -2 * METRE)).Position)
 }
 
 pub client fn draw_truck(dt: number) {

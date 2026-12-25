@@ -129,8 +129,8 @@ fn without_the_mistake_it_passes() {
     }
 }
 
-/// `coin-field` has no code of its own for the client, so its players' sides
-/// hold what Roblox shows them; Fray's draw its fights. `--verbose` counts
+/// `coin-field`'s players' sides hold what Roblox shows them and play what
+/// they are told; Fray's draw its fights. `--verbose` counts
 /// what crossed the network, so a run that went another way would show.
 #[test]
 fn games_play_the_same_twice_on_a_bad_network() {
