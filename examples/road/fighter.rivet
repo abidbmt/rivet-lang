@@ -30,6 +30,7 @@ let HOLDS = 0.0016
 let BLIND = 4            -- how many times worse he holds it without his sight
 let LEARNS = 0.5         -- what is left of a mistake after a shot he saw land
 let MOVES_ON = 14        -- metres, when the ground is before the gun
+let WIDE = 1.3           -- metres from the middle of a car that a shell doesn't get past
 let STOPPED = 2          -- shells of a player that are stopped on their way, until the driver takes them closer
 let SHOWS_EVERY = 8      -- seconds
 let SETTLES = 0.75       -- and how much steadier a bad hand is with each
@@ -305,6 +306,19 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
     }
 }
 
+-- Whether a wreck, or one of ours, stands before the gun.
+fn behind_car(car: Car, other: Car) -> bool {
+    let vehicle = car.model.table()
+    let gun = car.motion.at * ((vehicle.turret?.gun ?? Vector3(0, 1.8, 0)) - vehicle.chassis.middle)
+    let way = middle(other) - gun
+
+    others(car.number).any(|one| {
+        let to = middle(one) - gun
+        let along = to.Dot(way.Unit)
+        one.number != other.number and along > 0 and along < way.Magnitude and (to - way.Unit * along).Magnitude < WIDE
+    })
+}
+
 -- For a player's gunner the driver sees to it that the gun can reach whom he fights: that one, while it can't.
 fn in_the_way(fighter: Fighter, car: Car, tick: int) -> (Mover, Car)? {
     if not fighter.helps or tick % LOOKS_EVERY != 0 or not fighter.seen {
@@ -312,7 +326,7 @@ fn in_the_way(fighter: Fighter, car: Car, tick: int) -> (Mover, Car)? {
     }
 
     let (mover, other) = numbered(fighter.target) ?? return nil
-    if behind_ground(car, other) { (mover, other) } else { nil }
+    if behind_ground(car, other) or behind_car(car, other) { (mover, other) } else { nil }
 }
 
 -- The ground, or a wreck, stopped a player's shell before whom it was meant for. After the second the driver takes the gun

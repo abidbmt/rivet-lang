@@ -269,6 +269,11 @@ fn lead_truck() {
             let x = car.motion.at.X - way * FOLLOWS
             to = if x * way < to * way { x } else { to }
         }
+
+        -- It never turns round: a new car of ours may begin behind it.
+        if let (_, its) = numbered(truck) {
+            to = math.max(to * way, its.motion.at.X * way) * way
+        }
     }
 
     send(truck, to, to)
