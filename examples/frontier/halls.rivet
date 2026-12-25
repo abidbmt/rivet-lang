@@ -8,7 +8,7 @@ use map.{start_of}
 use units.{tower}
 
 pub fn add_unit(m: Match, side: int, kind: Kind, x: int, z: int) -> Unit {
-    let unit = Unit.add(id: m.next_id, kind: kind, side: side, x: x, z: z, hp: kind.health())
+    let unit = Unit(id: m.next_id, kind: kind, side: side, x: x, z: z, hp: kind.health())
     m.by_id[m.next_id] = unit
     m.units.push(unit)
     m.next_id += 1

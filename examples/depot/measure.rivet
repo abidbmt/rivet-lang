@@ -1,7 +1,7 @@
 use sides.{Side}
 use battle.{muster_side, see_and_fire, walk, tick}
 use map.{FIELD, base_of}
-use squads.{Squad, squads_of}
+use squads.{squads_of, on_field}
 use orders.{give}
 use wire.{compare}
 use factory.{Factory}
@@ -22,7 +22,7 @@ test("the cost of a battle's step, on a real server", empty: true) {
         muster_side(side)
     }
 
-    for squad in Squad {
+    for squad in on_field {
         squad.hurt = -1000000
     }
 
@@ -60,7 +60,7 @@ test("the cost of a battle's step, on a real server", empty: true) {
     print("walk: half under {at_most(walks, 0.5)}, 95 of 100 under {at_most(walks, 0.95)}")
     print("compare: half under {at_most(tells, 0.5)}, 95 of 100 under {at_most(tells, 0.95)}")
     print("all of a step: half under {at_most(steps, 0.5)}, 95 of 100 under {at_most(steps, 0.95)}")
-    print("{told / 500} squads told of in a step, {Squad.len()} left, {server >= 0}")
+    print("{told / 500} squads told of in a step, {on_field.len()} left, {server >= 0}")
 }
 
 test("the slowest step of a war of ten minutes, on a real server", empty: true) {
@@ -84,7 +84,7 @@ test("the slowest step of a war of ten minutes, on a real server", empty: true) 
         steps.push(os.clock() - start)
     }
 
-    print("95 of 100 steps under {at_most(steps, 0.95)}, the slowest {at_most(steps, 1)}, {Squad.len()} left, {server >= 0}")
+    print("95 of 100 steps under {at_most(steps, 0.95)}, the slowest {at_most(steps, 1)}, {on_field.len()} left, {server >= 0}")
 }
 
 test("what 20,000 machines that stand still cost, on a real server") {

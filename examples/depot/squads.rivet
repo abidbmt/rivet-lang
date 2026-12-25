@@ -158,7 +158,7 @@ pub struct Task {
     pace: number = math.huge -- studs a second at most: cars sent along with men don't leave them behind
 }
 
-pub entity struct Squad {
+pub struct Squad {
     id: int                 -- what a client knows it by
     side: Side
     kind: Kind
@@ -202,6 +202,7 @@ pub entity struct Squad {
     told_state: int = -1
     told: int = -1
     known: int = 0          -- which sides were told of it (`Side.is_in`)
+    fallen: bool = false    -- nobody of it is left
 }
 
 pub fn walks(squad: Squad) -> bool {
@@ -213,6 +214,8 @@ pub fn breaks(squad: Squad, tick: int) -> bool {
     tick < squad.breaks_until
 }
 
+-- Every squad on the field, in the order they came, and each by its number.
+pub let on_field: [Squad] = []
 pub let everyone: [int: Squad] = [:]
 var last_id = 0
 
@@ -220,7 +223,7 @@ pub fn add_squad(side: Side, kind: Kind, at: Vector3, shells: int = 0) -> Squad 
     last_id += 1
     let kit = kind.kit()
 
-    let squad = Squad.add(
+    let squad = Squad(
         id: last_id,
         side: side,
         kind: kind,
@@ -233,6 +236,7 @@ pub fn add_squad(side: Side, kind: Kind, at: Vector3, shells: int = 0) -> Squad 
         shells: shells,
     )
 
+    on_field.push(squad)
     everyone[last_id] = squad
     squad
 }
@@ -250,7 +254,7 @@ fn range(count: int) -> [int] {
 pub fn squads_of(side: Side) -> [Squad] {
     let squads: [Squad] = []
 
-    for squad in Squad {
+    for squad in on_field {
         if squad.side == side {
             squads.push(squad)
         }
@@ -262,7 +266,7 @@ pub fn squads_of(side: Side) -> [Squad] {
 pub fn men_of(side: Side) -> int {
     var men = 0
 
-    for squad in Squad {
+    for squad in on_field {
         if squad.side == side {
             men += squad.men.len()
         }
@@ -273,19 +277,21 @@ pub fn men_of(side: Side) -> int {
 
 -- Those who haven't fallen.
 pub fn living(squads: [Squad]) -> [Squad] {
-    squads.filter(|squad| Squad.has(squad))
+    squads.filter(|squad| not squad.fallen)
 }
 
 pub fn remove_squad(squad: Squad) {
+    squad.fallen = true
+    on_field.retain(|one| not one.fallen)
     everyone.remove(squad.id)
-    Squad.remove(squad)
 }
 
 pub fn remove_everyone() {
-    for squad in Squad {
-        Squad.remove(squad)
+    for squad in on_field {
+        squad.fallen = true
     }
 
+    on_field.clear()
     everyone.clear()
     last_id = 0
 }

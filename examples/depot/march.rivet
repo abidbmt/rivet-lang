@@ -1,6 +1,6 @@
 use rivet.crowd.{Crowd}
 use ground.{dot}
-use squads.{Squad, Field, walks, right_of, width}
+use squads.{Squad, Field, walks, right_of, width, on_field}
 
 -- How squads walk. Each finds its own way to its own place, in a column, and keeps clear of the others as a whole:
 -- so men are never pushed about one by one. When it gets hot it spreads into a line and faces the foe.
@@ -82,7 +82,7 @@ fn elbow_room(squad: Squad) -> Vector3 {
     var by = 0.0
 
     for other in columns.within(squad.at, width(squad.kind), except: squad) {
-        if not Squad.has(other) or other.side != squad.side or other.shape != .Line or dot(other.front, squad.front) < 0.5 {
+        if other.fallen or other.side != squad.side or other.shape != .Line or dot(other.front, squad.front) < 0.5 {
             continue
         }
 
@@ -100,7 +100,7 @@ fn elbow_room(squad: Squad) -> Vector3 {
 
 -- A step of everybody.
 pub fn march(field: Field) {
-    for squad in Squad {
+    for squad in on_field {
         squad.was = squad.at
         let wanted = wish(field, squad)
         let turn = wanted - squad.speed
@@ -117,7 +117,7 @@ pub fn march(field: Field) {
 
     keep_apart(field)
 
-    for squad in Squad {
+    for squad in on_field {
         settle(squad)
     }
 }
@@ -125,7 +125,7 @@ pub fn march(field: Field) {
 fn keep_apart(field: Field) {
     columns.clear()
 
-    for squad in Squad {
+    for squad in on_field {
         let weight = if walks(squad) { 1 } else { AT_REST }
         columns.put(squad, squad.at, radius: squad.kit.room, weight: weight, was: squad.was)
     }

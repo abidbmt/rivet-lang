@@ -1,7 +1,7 @@
 use march.{STEP}
 use ground.{dot}
 use sides.{Side}
-use squads.{Squad, Kind, breaks}
+use squads.{Squad, Kind, breaks, on_field}
 use fight.{is_dug_in}
 
 -- What a client is told of squads. It moves each on by itself, straight ahead at the pace it was last told, and
@@ -144,7 +144,7 @@ pub struct Astray {
 pub fn compare(tick: int) -> [Astray] {
     let astray: [Astray] = []
 
-    for squad in Squad {
+    for squad in on_field {
         let word = word_of(squad, tick)
         let off = (squad.at - thought(squad, tick)).Magnitude
         let halted = squad.told_speed.Magnitude > 0 and word.pace == 0

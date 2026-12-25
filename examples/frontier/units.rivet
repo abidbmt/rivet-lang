@@ -75,7 +75,7 @@ pub fn enemy_near(m: Match, side: int, x: int, z: int, cells: int, units: bool, 
 
     if units {
         let found = m.crowd.nearest(Vector3(x, 0, z), reach, |other| {
-            Unit.has(other) and other.hp > 0 and not m.allied(side, other.side)
+            other.hp > 0 and not m.allied(side, other.side)
         })
 
         if let unit = found {

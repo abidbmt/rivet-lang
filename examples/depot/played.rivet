@@ -1,7 +1,7 @@
 use fog.{is_dark}
 use map.{ACROSS, FIELD, base_of}
 use ground.{CELL, middle}
-use squads.{Squad, everyone, squads_of, walks}
+use squads.{everyone, squads_of, walks, on_field}
 use play.{command, Seat}
 
 -- The game as a player has it, on a server of its own.
@@ -56,7 +56,7 @@ test("a war goes on by itself for a minute, watched by one who came late") {
     await task.wait(30)
     await join("Bo")
     await task.wait(30)
-    expect(Squad.len() > 40)
+    expect(on_field.len() > 40)
 }
 
 test("a player picks everybody and sends them, with the keys") {

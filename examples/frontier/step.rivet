@@ -1,6 +1,6 @@
 -- One step of a match, a tenth of a second, and the number that checks it came out the same.
 
-use state.{Match, Unit, place_units, new_match}
+use state.{Match, place_units, new_match}
 use halls.{settle}
 use computer.{Mind, think}
 use units.{act, spread, fly}
@@ -51,7 +51,6 @@ fn bury(m: Match) {
 
         side.pop -= 1
         m.by_id.remove(unit.id)
-        Unit.remove(unit)
     }
 }
 
