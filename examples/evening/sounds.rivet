@@ -71,8 +71,9 @@ pub client let SOUNDS = GunSounds(
         rings: RINGS,
         crack: CRACK,
     ),
-    own_shot: some(OWN_AT, 0.9, says: .Some, hushes: 14),
-    tail: answers(some(TAIL_OPEN_AT, 1, hushes: 1), TAIL_YARD_AT, TAIL_ROOM_AT),
+    -- With its echo it stays under the limiter, which would squeeze it, but for a hair in a room.
+    own_shot: some(OWN_AT, 0.75, says: .Some, hushes: 14),
+    tail: answers(some(TAIL_OPEN_AT, 0.8, hushes: 1), TAIL_YARD_AT, TAIL_ROOM_AT),
     bolt: own(EJECT_AT, 0.4),
     bolt_home: own(BOLT_HOME_AT, 0.5),
     dry: own(DRY_AT, 0.6),
