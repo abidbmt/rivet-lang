@@ -1,6 +1,6 @@
 use chest.{draw_chests}
 use lamps.{light_up}
-use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, walls_before}
+use map.{ALONG_WALL, CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before}
 use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
 use rooms.{Room, Wall}
@@ -58,6 +58,9 @@ let IRON = ["Torch", "Ring"]
 -- joints would be black. A vault does it itself, or the light of one bay would shine over it into the next.
 let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps", "Banner", "Haunch", "Behind", "Vault", "VaultWide", "Rib", "RibWide"]
 let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring", "MouthFlat", "Behind", "Console"]
+
+let PANE = 3 * METRE           -- how far it goes into the stone
+let BLOCKS = ["Wall", "Lintel", "Back"]
 
 let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints
 
@@ -189,8 +192,75 @@ client fn clear_with(shape: MeshPart, parent: Instance) {
 client let drawn: [MeshPart] = []
 
 -- The shapes on the walls that the camera is in, and which walls those are.
-client var hidden: [MeshPart] = []
+client var hidden: [BasePart] = []
 client var hides: [Stretch] = []
+
+-- The dark blocks behind the faces of these walls. A camera sees the side of the next block, not of the one it is in.
+pub fn blocks_in(walls: [Stretch]) -> [BasePart] {
+    let blocks: [BasePart] = []
+
+    if walls.len() == 0 {
+        return blocks
+    }
+
+    for one in workspace.FindFirstChild("Crypt")?.GetChildren() ?? [] {
+        let block = one as? BasePart ?? continue
+
+        if BLOCKS.contains(block.Name) and walls.any(|wall| wall.meets(block.Position, block.Size)) {
+            blocks.push(block)
+        }
+    }
+
+    blocks
+}
+
+-- What closes the picture at its edges then, for whoever looks along the wall: a pane of the same dark stone behind the
+-- face, across the wall, at each end of what isn't drawn. Where the wall has a door before that, the door's side does it.
+client let panes: [Part] = []
+
+-- Whether the wall is stone all the way along, two squares deep.
+fn goes_on(wall: Stretch, way: Vector3) -> bool {
+    for deep in 0..1 {
+        for i in 0..math.ceil(ALONG_WALL / CELL) {
+            let at = wall.at - wall.out * CELL * (deep + 0.5) + way * CELL * i
+
+            if not is_stone(square(at.X), square(at.Z)) {
+                return false
+            }
+        }
+    }
+
+    true
+}
+
+client fn close_ends(walls: [Stretch]) {
+    let ends: [CFrame] = []
+
+    for wall in walls {
+        let along = Vector3(math.abs(wall.out.Z), 0, math.abs(wall.out.X))
+
+        for side in [-1, 1] {
+            if not goes_on(wall, along * side) {
+                continue
+            }
+
+            let at = wall.at + along * (side * ALONG_WALL) - wall.out * (PANE / 2 + 2 * INSET) + Vector3(0, TOP / 2, 0)
+            ends.push(CFrame.lookAt(at, at + along))
+        }
+    }
+
+    for i in 1..math.max(ends.len(), panes.len()) {
+        if i > panes.len() {
+            let pane = block("Pane", Vector3.zero, Vector3(PANE, TOP, 0.2), workspace)
+            pane.CanCollide = false
+            pane.CanQuery = false
+            pane.CastShadow = false
+            panes.push(pane)
+        }
+
+        panes[i].CFrame = if i <= ends.len() { ends[i] } else { CFrame(0, -500, 0) }
+    }
+}
 
 -- From inside a wall one looks out of it: nothing on it is drawn. Call it after the camera has moved.
 pub client fn look_out(eye: CFrame) {
@@ -204,7 +274,14 @@ pub client fn look_out(eye: CFrame) {
             part.LocalTransparencyModifier = 0
         }
 
-        hidden = if now.len() == 0 { [] } else { drawn.filter(|part| now.any(|wall| wall.has(part.Position))) }
+        close_ends(now)
+        hidden = blocks_in(now)
+
+        for part in drawn {
+            if now.any(|wall| wall.has(part.Position)) {
+                hidden.push(part)
+            }
+        }
     }
 
     -- Each frame, for the camera clears a torch by itself.
