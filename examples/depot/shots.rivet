@@ -1,8 +1,9 @@
 use view.{eye}
-use look.{drawn, SHOT, DUST}
+use sides.{Side}
+use look.{drawn, shot_color, SHOT, DUST, SOIL}
 
--- Shots as one sees them from above: a flash at the barrel, a streak that flies over, and dust where it lands. The
--- same few parts are used again and again.
+-- Shots as one sees them from above: a flash at the barrel, a streak in its side's color that flies over, and dust
+-- where it lands. A shell throws up earth. The same few parts are used again and again.
 
 enum Spark {
     Flash
@@ -10,9 +11,9 @@ enum Spark {
     Dust
 }
 
-let MOST = 180              -- of each
-let FLIES = 650             -- studs a second: slower than a bullet, so that an eye can follow it
-let LONG = 16               -- studs
+let MOST = 240              -- of each
+let FLIES = 520             -- studs a second: slower than a bullet, so that an eye can follow it
+let LONG = 34               -- studs
 let AWAY = CFrame(0, -200, 0)
 
 struct Flying {
@@ -22,6 +23,8 @@ struct Flying {
     to: Vector3
     start: number
     lasts: number
+    wide: number            -- at first, and at last: of a flash and dust
+    grows: number
 }
 
 client let into = Folder(Name: "Shots", Parent: workspace)
@@ -29,11 +32,12 @@ client let spare: [Spark: [Part]] = [.Flash: [], .Streak: [], .Dust: []]
 client let made: [Spark: int] = [:]
 client var flying: [Flying] = []
 
-client fn part_for(look: Spark) -> Part? {
+client fn part_for(look: Spark, color: Color3) -> Part? {
     let free = spare[look] ?? return nil
 
-    if free.len() > 0 {
-        return free.pop()
+    if let part = free.pop() {
+        part.Color = color
+        return part
     }
 
     let count = made[look] ?? 0
@@ -43,7 +47,8 @@ client fn part_for(look: Spark) -> Part? {
     }
 
     made[look] = count + 1
-    let part = drawn("{look}", Vector3(1, 1, 1), if look == .Dust { DUST } else { SHOT }, into, material: if look == .Dust { .SmoothPlastic } else { .Neon })
+    let part = drawn("{look}", Vector3(1, 1, 1), color, into, material: if look == .Dust { .SmoothPlastic } else { .Neon })
+    part.CFrame = AWAY
 
     if look != .Streak {
         part.Shape = .Ball
@@ -52,16 +57,33 @@ client fn part_for(look: Spark) -> Part? {
     part
 }
 
-client fn start(look: Spark, from: Vector3, to: Vector3, wait: number, lasts: number) {
-    let part = part_for(look) ?? return
-    flying.push(Flying(look: look, part: part, from: from, to: to, start: os.clock() + wait, lasts: lasts))
+client fn start(
+    look: Spark, from: Vector3, to: Vector3, color: Color3,
+    wait: number, lasts: number, wide: number = 0, grows: number = 0,
+) {
+    let part = part_for(look, color) ?? return
+    flying.push(Flying(look: look, part: part, from: from, to: to, start: os.clock() + wait, lasts: lasts, wide: wide, grows: grows))
 }
 
-pub client fn draw_shot(from: Vector3, to: Vector3) {
+pub client fn draw_shot(from: Vector3, to: Vector3, side: Side, wait: number = 0) {
     let takes = (to - from).Magnitude / FLIES
-    start(.Flash, from, from, 0, 0.06)
-    start(.Streak, from, to, 0, takes)
-    start(.Dust, to, to, takes, 0.35)
+    let wide = thick()
+    start(.Flash, from, from, SHOT, wait, 0.07, wide * 5, wide * 3)
+    start(.Streak, from, to, shot_color(side), wait, takes)
+    start(.Dust, to, to + Vector3(0, 3, 0), DUST, wait + takes, 0.5, wide * 2, wide * 7)
+}
+
+-- Earth goes up and hangs there for a while.
+pub client fn draw_blast(at: Vector3) {
+    start(.Flash, at, at, SHOT, 0, 0.1, 10, 22)
+
+    for i in 1..9 {
+        let round = math.random() * math.pi * 2
+        let out = Vector3(math.cos(round), 0, math.sin(round)) * (3 + math.random() * 9)
+        let high = if i <= 3 { 26 } else { 9 }
+        let color = if i % 2 == 0 { SOIL } else { DUST }
+        start(.Dust, at + out * 0.2, at + out + Vector3(0, high * (0.6 + math.random() * 0.6), 0), color, 0.03, 0.9 + math.random() * 0.9, 5, 15)
+    }
 }
 
 -- The higher one looks from, the thicker, so that they are seen from everywhere.
@@ -83,22 +105,24 @@ client fn draw_one(one: Flying, now: number) -> bool {
         return true
     }
 
-    let wide = thick()
+    -- Fast at first.
+    let far = 1 - (1 - share) * (1 - share)
 
     match one.look {
         Flash => {
-            part.Size = Vector3(1, 1, 1) * wide * 4
+            part.Size = Vector3(1, 1, 1) * math.lerp(one.wide, one.grows, share)
             part.CFrame = CFrame(one.from)
         }
         Streak => {
             let way = one.to - one.from
-            part.Size = Vector3(wide, wide, math.min(LONG, way.Magnitude))
-            part.CFrame = CFrame.lookAt(one.from + way * share, one.to)
+            let long = math.min(LONG, way.Magnitude)
+            part.Size = Vector3(thick(), thick(), long)
+            part.CFrame = CFrame.lookAt(one.from + way.Unit * (long / 2 + (way.Magnitude - long) * share), one.to)
         }
         Dust => {
-            part.Size = Vector3(1, 1, 1) * wide * (3 + share * 6)
-            part.Transparency = 0.35 + share * 0.65
-            part.CFrame = CFrame(one.from)
+            part.Size = Vector3(1, 1, 1) * math.lerp(one.wide, one.grows, far)
+            part.Transparency = 0.25 + share * 0.75
+            part.CFrame = CFrame(one.from.Lerp(one.to, far))
         }
     }
 

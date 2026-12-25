@@ -810,7 +810,8 @@ fn load(bot: Bot, now: Now) {
 }
 
 fn looks_along(bot: Bot) -> Vector3 {
-    CFrame.fromOrientation(bot.look.at.Y, bot.look.at.X, 0).LookVector
+    let body = bot.man.near.body
+    CFrame.fromOrientation(body.pitch, body.yaw, 0).LookVector
 }
 
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.

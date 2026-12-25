@@ -7,7 +7,7 @@ use news.{owner_of}
 -- The dark over what a side doesn't see. A client works it out from its own squads, so the server never
 -- speaks of it.
 
-let DARK = 0.55             -- how much of the ground one still sees through it
+let DARK = 0.66             -- how much of the ground one still sees through it
 
 client let sees_round = circle()
 client let sees_far = circle(FAR_REACH)
