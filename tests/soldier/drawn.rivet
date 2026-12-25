@@ -99,6 +99,32 @@ test("who sets off to a side goes first with the foot on that side") {
     }
 }
 
+test("who turns the look round and walks on takes the feet along with the hips") {
+    for turn in [-170, -120, -60, 60, 120, 170] {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        let hands = WalkHands(there: true, walk: Vector2(0, 1))
+        var most = 0.0
+
+        for i in 1..150 {
+            -- The look goes round in a third of a second.
+            hands.yaw = math.rad(turn) * math.clamp((i - 60) / 20, 0, 1)
+            hands.walk = Vector2(math.sin(hands.yaw), math.cos(hands.yaw))
+            walk(near.body, ground, hands, how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+            for foot in [LEFT_FOOT, RIGHT_FOOT] {
+                let across = pose.joints[foot].RightVector
+                let straight = Vector3(across.X, 0, across.Z).Unit.Dot(pose.joints[HIPS].RightVector)
+                most = math.max(most, math.deg(math.acos(math.clamp(straight, -1, 1))))
+            }
+        }
+
+        expect(most < 55)
+    }
+}
+
 test("on one knee, the knee is ahead of the foot") {
     walked(Vector2.zero, true, 3, |pose, near| {
         let ahead = CFrame.Angles(0, near.body.yaw, 0).LookVector
