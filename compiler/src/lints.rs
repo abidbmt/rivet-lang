@@ -96,6 +96,8 @@ pub enum Lint {
     /// `a + (b - a) * t` of numbers, which `math.lerp(a, b, t)` says, exact
     /// at both ends.
     LerpByHand,
+    /// `a and b or c`, read twice to be sure: `(a and b) or c` says it.
+    LooseAnd,
     /// `task.spawn` and `task.delay`, which `spawn` and `after` say.
     TaskCall,
     /// `spawn { loop { await task.wait(n) ... } }`, which `every(n)` says.
@@ -235,6 +237,7 @@ impl Lint {
             Lint::TestThenForce => "test_then_force",
             Lint::WholeDivision => "whole_division",
             Lint::LerpByHand => "lerp_by_hand",
+            Lint::LooseAnd => "loose_and",
             Lint::TaskCall => "task_call",
             Lint::RepeatByHand => "repeat_by_hand",
             Lint::DestroyedByHand => "destroyed_by_hand",
@@ -578,6 +581,44 @@ impl<'a> Linter<'a> {
         let top = self.tree.top.clone();
         self.stmts(&top);
         self.player_maps();
+        self.loose_ands();
+    }
+
+    /// `a and b` beside an `or` goes first. That is right, but whoever reads
+    /// the line stops to be sure, so brackets say it.
+    fn loose_ands(&mut self) {
+        let tree = self.tree;
+        let sides = tree.exprs.iter().flat_map(|e| match e.kind {
+            ExprKind::Binary(TBinOp::Or, a, b) => vec![a, b],
+            _ => Vec::new(),
+        });
+
+        for e in sides {
+            let is_and = matches!(tree.expr(e).kind, ExprKind::Binary(TBinOp::And, ..));
+
+            if !is_and || !tree.unbracketed.contains(&e) {
+                continue;
+            }
+
+            let span = tree.expr(e).span;
+            let new = format!("({})", self.text(span));
+            let help = if new.len() > 60 || new.contains('\n') {
+                "write brackets round it".to_string()
+            } else {
+                format!("write its brackets: `{new}`")
+            };
+            self.warn_sure(
+                Lint::LooseAnd,
+                span,
+                "this `and` goes before the `or` beside it, which is easily misread".into(),
+                &help,
+                Fix::Replace {
+                    title: "Write the brackets".into(),
+                    span,
+                    text: new,
+                },
+            );
+        }
     }
 
     /// A block's lines: what never runs after a leave, and swaps that lose a

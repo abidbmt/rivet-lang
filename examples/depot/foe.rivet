@@ -234,14 +234,14 @@ fn follow(side: Side, plan: Plan, tick: int) {
 
     match plan.phase {
         Gather => {
-            if waited > GATHERING or all_stand(plan.front) and all_stand(plan.others) {
+            if waited > GATHERING or (all_stand(plan.front) and all_stand(plan.others)) {
                 go(plan, .GoRound, tick)
                 give(FIELD, front, .Fight(inside(plan.goal - plan.from * NEAR)))
                 give(FIELD, others, .Fight(inside(plan.goal + aside(plan) - plan.from * 60)))
             }
         }
         GoRound => {
-            if waited > ROUND or waited > 50 and all_stand(plan.others) {
+            if waited > ROUND or (waited > 50 and all_stand(plan.others)) {
                 go(plan, .GoIn, tick)
                 give(FIELD, others, .Fight(plan.goal))
                 give(FIELD, front, .Fight(plan.goal), queued: true)

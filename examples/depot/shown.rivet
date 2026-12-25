@@ -1,5 +1,5 @@
 use meter.{note_here}
-use map.{make_field, base_of}
+use map.{FIELD, base_of}
 use march.{STEP}
 use sides.{Side}
 use squads.{Kind, spot, right_of, in_line}
@@ -78,9 +78,6 @@ pub struct Shown {
     }
 }
 
--- The ground as this client knows it, to say where nobody can go, and to start squads on their way.
-pub client let ground = make_field()
-
 pub client let shown: [int: Shown] = [:]
 pub client var my_side = Side.West
 client let bodies = Folder(Name: "Squads", Parent: workspace)
@@ -125,7 +122,7 @@ client fn spot_at(squad: Shown, number: int, at: Vector3) -> Vector3 {
     let (ahead, right) = spot(squad.kind, if squad.line { .Line } else { .Column }, number)
 
     if squad.line or squad.trail.len() < 2 {
-        return in_line(ground.ways, at, squad.front, ahead, right)
+        return in_line(FIELD.ways, at, squad.front, ahead, right)
     }
 
     let back = math.min(math.floor(-ahead / TRAIL) + 1, squad.trail.len() - 1)
@@ -318,7 +315,7 @@ pub client fn lead(ids: [int], goals: [int: Vector3]) {
             continue
         }
 
-        squad.lead = (ground.ways_for(squad.kind).heading(at, goal) ?? continue) * squad.kind.kit().in_column()
+        squad.lead = (FIELD.ways_for(squad.kind).heading(at, goal) ?? continue) * squad.kind.kit().in_column()
         squad.lead_from = at
         squad.lead_step = now
         squad.off = Vector3(0, 0, 0)
@@ -387,7 +384,7 @@ client fn step_man(squad: Shown, man: Man, spot: Vector3, dt: number) {
 
     if far > 0.05 {
         let to = man.at + left / far * step
-        man.at = if wheels { to } else { ground.ways.slide(man.at, to) }
+        man.at = if wheels { to } else { FIELD.ways.slide(man.at, to) }
     }
 
     let foe = shown[squad.foe]
@@ -403,7 +400,7 @@ client fn step_man(squad: Shown, man: Man, spot: Vector3, dt: number) {
     }
 
     man.aims = turned(man.aims, angle_of(to_foe), share * 0.6)
-    let lies = not wheels and not walks and (squad.pinned >= 1 or squad.foe != 0 and man.number % 3 != 0)
+    let lies = not wheels and not walks and (squad.pinned >= 1 or (squad.foe != 0 and man.number % 3 != 0))
     man.low = math.lerp(man.low, if lies { 1 } else { 0 }, math.min(dt * 5, 1))
 }
 

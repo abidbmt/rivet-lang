@@ -42,7 +42,7 @@ on Players.entered |player, stay| {
 client {
     screen.drawn = |dt| {
         draw(dt)
-        draw_tufts()
+        draw_tufts(dt)
 
         if not draw_again(dt) {
             draw_others(dt)

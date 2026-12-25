@@ -1,0 +1,34 @@
+use chance.{bell}
+use shells.{Shell}
+
+-- The shells in the air. The server alone has them.
+
+let SPREAD = 0.0003      -- radians, of a gun that is held still
+
+pub entity struct Flying {
+    by: int                -- the man who fired it
+    number: int            -- and his vehicle's
+    shell: Shell
+    from: Vector3
+    at: Vector3
+    velocity: Vector3
+    seed: int
+}
+
+let luck = Random()
+
+pub fn launch(by: int, number: int, shell: Shell, from: Vector3, velocity: Vector3) {
+    let aside = Vector3(bell(luck), bell(luck), bell(luck)) * (SPREAD * velocity.Magnitude)
+    Flying.add(by: by, number: number, shell: shell, from: from, at: from, velocity: velocity + aside, seed: luck.NextInteger(1, 1000000))
+}
+
+-- Whether a shell of his is still to come down.
+pub fn waits(by: int) -> bool {
+    for flying in Flying {
+        if flying.by == by {
+            return true
+        }
+    }
+
+    false
+}

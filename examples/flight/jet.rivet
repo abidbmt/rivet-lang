@@ -350,7 +350,7 @@ client fn enlarge(jet: Jet, metres: number) {
 
 -- Which of the three nozzles is seen: open when it idles, closed as it pushes, and wide with the burner.
 fn opening(power: number) -> int {
-    if power < 12 or power > BURNER and power < 72 {
+    if power < 12 or (power > BURNER and power < 72) {
         2
     } else if power <= BURNER {
         1

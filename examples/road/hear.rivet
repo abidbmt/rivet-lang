@@ -6,7 +6,7 @@ use rivet.sound.{Recording, SteadySound, keep, play, play_shot, shut_in}
 use aboard.{Aboard, aboard, gunner, mine}
 use arena.{screen}
 use crew.{turret_at}
-use ground.{Cover, my_ground}
+use ground.{Cover, ground}
 use numbers.{METRE}
 use said.{say, saw_hit, talk, went_close}
 use sounds.{AIR, BIRDS, BLAZE, BODY, BRAKES, CANNON, CASE, CHANGES, CRANK, DIES, ENGINE, ENGINE_INSIDE, FEED, FIRE_INSIDE, GROUNDS, HISS, JOLT, LOST, OWN_SHOT, POPS, RATTLE, RIM, RINGING, SAYS_LOADED, SHUTS, SPLASH, STARTS, Strike, WIND}
@@ -236,7 +236,7 @@ client fn hear_ground(cabin: Cabin, found: Aboard, dt: number) {
     for i in 1..count {
         let wheel = motion.wheel(chassis, i) ?? continue
         let at = (motion.at * wheel).Position
-        let cover = my_ground.cover(at.X, at.Z)
+        let cover = ground.cover(at.X, at.Z)
         under[cover] += 1 / count
     }
 

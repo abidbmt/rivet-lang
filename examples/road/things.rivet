@@ -71,15 +71,6 @@ pub struct Man {
     can: [Deed] = []
 }
 
--- A shell that left a gun: which of its vehicle's, from where, and how fast.
-pub struct Fired {
-    model: Model
-    number: int
-    shell: int
-    at: Vector3
-    velocity: Vector3
-}
-
 -- A vehicle as somebody saw it, and how its turret was turned.
 pub struct Seen {
     number: int
@@ -87,12 +78,9 @@ pub struct Seen {
     turn: number
 }
 
--- What only the server knows of a man: what he fired in this step, and what he saw then, as long as he waits for a shell
--- to come down.
+-- What only the server knows of a man: what he sees, as long as he waits for a shell to come down.
 pub struct Kept {
-    fired: [Fired] = []
     seen: [Seen] = []
-    waits: bool = false
 
     -- Which of the things he can do he has chosen, from 0, and for a program what it wants to do.
     choice: int = 0

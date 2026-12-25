@@ -151,7 +151,7 @@ pub fn land_at(valley: Valley, x: number, z: number) -> Land {
     let field = field_at(valley, x, z) ?? return .Meadow
     let off = math.abs(valley.off(x, z))
 
-    if off < VERGE and field.land != .Yard or math.abs(x - valley.country.ford) < 26 {
+    if (off < VERGE and field.land != .Yard) or math.abs(x - valley.country.ford) < 26 {
         .Verge
     } else {
         field.land
