@@ -139,8 +139,9 @@ var teams = 1
 let ways = ways_of(field)
 let luck = Random.new()
 
--- How near a bot comes to anybody else.
+-- How near a bot comes to anybody else, and how near he stands to a player, who has his rifle right before the eyes else.
 let CLEAR = 1 * METRE
+let CLEAR_OF_PLAYER = 2 * METRE
 
 -- Seconds it takes a runner to stop.
 let STOPS = 0.2
@@ -346,9 +347,11 @@ fn look_round(bot: Bot, tick: int) {
         let known = bot.known[other.id]
         let faces = Vector3(off.X, 0, off.Z).Unit.Dot(ahead)
 
-        -- Eyes see far ahead, less to the sides, less in fog, and what is right beside is heard.
+        -- Eyes see far ahead, less to the sides, less in fog. For who is right beside them, or is heard near, they turn
+        -- the head.
+        let heard = far < fighting.turns_for and known != nil and known.last > 0 and tick - known.last < RATE
         let clear = contrast(from, from + off)
-        let mark = if clear > 0 and (faces > 0.35 or far < 4) { mark_on(from, other) } else { nil }
+        let mark = if clear > 0 and (faces > 0.35 or far < 4 or heard) { mark_on(from, other) } else { nil }
 
         if let mark = mark {
             let made = known ?? Known(id: other.id, first: tick)
@@ -408,7 +411,7 @@ fn hears(bot: Bot, of: Soldier, off: number, tick: int) {
 }
 
 -- A shot is heard over the whole farm, and says about where it came from. Mates are told of what one sees.
-fn hear_shot(of: Soldier, tick: int) {
+pub fn hear_shot(of: Soldier, tick: int) {
     for bot in bots {
         if bot.man.near.side != of.near.side and bot.alive and bot.known[of.id]?.seen != true {
             hears(bot, of, 0.12, tick)
@@ -459,7 +462,7 @@ fn choose(bot: Bot, tick: int) {
 
         let far = (known.at - bot.man.near.body.at).Magnitude / METRE
         let known_only = if known.seen { 0 } else { 60 + (tick - known.last) / RATE * 4 }
-        let others = (minded[id] ?? 0) * numbers.fighting.spreads
+        let others = if far < numbers.fighting.turns_for { 0 } else { (minded[id] ?? 0) * numbers.fighting.spreads }
         let worth = far + known_only + others - if id == bot.target { 8 } else { 0 }
 
         if worth < least {
@@ -489,8 +492,14 @@ fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
     bot.ends = arena.at.tick + math.floor(seconds * RATE * luck.NextNumber(0.8, 1.25))
 }
 
+-- Whether a player of theirs stands there already.
+fn by_player(bot: Bot, spot: int) -> bool {
+    let at = ways.spots[spot].at
+    standing[bot.man.near.side]!.any(|man| man.player != nil and (man.near.body.at - at).Magnitude < CLEAR_OF_PLAYER)
+}
+
 fn taken(bot: Bot, spot: int) -> bool {
-    bots.any(|other| other.goal == spot and mates(bot, other))
+    bots.any(|other| other.goal == spot and mates(bot, other)) or by_player(bot, spot)
 }
 
 let KNEE = Vector3(0, 0.6 * METRE, 0)
@@ -886,6 +895,11 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
         return
     }
 
+    -- A player who comes to their place has it, and they look for another at once.
+    if by_player(bot, bot.goal) {
+        bot.ends = tick - 4 * RATE
+    }
+
     if target_of(bot) == nil {
         go_on(bot, ways, there, tick)
         return
@@ -1013,7 +1027,7 @@ fn look_beside(bot: Bot) {
 
     for (_, side) in standing {
         for other in side {
-            if other.id != bot.man.id and (between(bot.man, other) ?? continue).Magnitude < 3 * METRE {
+            if other.id != bot.man.id and (between(bot.man, other) ?? continue).Magnitude < 4 * METRE {
                 bot.beside.push(other)
             }
         }
@@ -1037,8 +1051,9 @@ fn round_others(bot: Bot, way: Vector3) -> Vector3 {
         let to = off.Unit
         let closes = (body.velocity - other.near.body.velocity).Dot(to)
         let far = off.Magnitude - math.max(closes, 0) * STOPS
+        let clear = if other.player != nil and way == Vector3.zero { CLEAR_OF_PLAYER } else { CLEAR }
 
-        if far > CLEAR * 1.5 {
+        if far > clear * 1.5 {
             continue
         }
 
@@ -1046,9 +1061,18 @@ fn round_others(bot: Bot, way: Vector3) -> Vector3 {
             body.velocity -= to * math.max(body.velocity.Dot(to), 0)
         }
 
-        -- Both step to their own right, so two who meet pass each other.
-        goes += (to.Cross(Vector3.yAxis) - to) * math.max(goes.Dot(to), 0)
-        goes -= to * math.max(1 - far / CLEAR, 0) * 2
+        -- They go past on the side where their way leads, unless a wall is there. Two who run straight at each other both
+        -- step to their right.
+        let into = goes.Dot(to)
+
+        if into > 0 {
+            let right = to.Cross(Vector3.yAxis)
+            let past = if goes.Dot(right) < -0.1 { -right } else { right }
+            let shut = field.struck(body.at + KNEE, body.at + KNEE + past * CLEAR) != nil
+            goes += (if shut { -past } else { past } - to) * into
+        }
+
+        goes -= to * math.max(1 - far / clear, 0) * 2
     }
 
     if goes.Magnitude > 1 { goes.Unit } else { goes }
