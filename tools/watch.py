@@ -26,8 +26,6 @@ from copied import copy_game
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
 
-import faults
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
@@ -136,6 +134,13 @@ def copy_of(game, play, seconds, walls=False):
         f.write(f'test("watched") {{\n    let names = "{screens}"\n    let ana = await join("Ana")\n'
                 f'{plays}    expect(names != "" and ana.Name != "")\n}}\n')
     return folder
+
+
+def faults_in(record, folder):
+    # Here, since `here.py` runs without numpy.
+    import faults
+
+    return faults.find(record, models(folder))
 
 
 def models(folder):
@@ -320,7 +325,7 @@ def main():
             line for line in said.splitlines() if "warning" not in line and not re.match(r" *(\d* *\||help:)", line))[-3000:])
     print(f"played in {time.time() - began:.0f} s")
     if ask.no_film:
-        found = faults.find(record, models(folder)) + ([said[said.rfind("FAIL  watched"):]] if "FAIL  watched" in said else [])
+        found = faults_in(record, folder) + ([said[said.rfind("FAIL  watched"):]] if "FAIL  watched" in said else [])
         print("\n".join(found or ["Nothing went wrong that it knows."]))
         return
     began = time.time()
@@ -331,7 +336,7 @@ def main():
     film = os.path.join(out, name)
     sheet(film, ask.seconds)
     heard = with_sound(record, film, ask.sounds)
-    for one in tell(record, film, said, ask.seconds, heard, faults.find(record, models(folder))):
+    for one in tell(record, film, said, ask.seconds, heard, faults_in(record, folder)):
         print("  " + one)
     print(f"{film}.mp4, .jpg and .txt")
 
