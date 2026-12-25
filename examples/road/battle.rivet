@@ -16,7 +16,7 @@ let SWAY = 0.03          -- how much one shot differs from the next, as the Army
 let SIZE = 4             -- metres from the middle of a vehicle to the farthest part of it
 let SPLASH = 6
 let MOVED = 30
-let FRAGMENTS = 60       -- kilojoules for each kilogram, that a man a metre away takes
+let FRAGMENTS = 110      -- kilojoules for each kilogram of explosive, that a man a metre away takes
 
 pub struct Fall {
     from: int              -- the vehicle it came from
