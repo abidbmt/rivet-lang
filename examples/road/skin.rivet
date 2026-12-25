@@ -186,8 +186,8 @@ pub fn airless(kind: Kind, wheel: BasePart, folder: Folder) -> Airless {
     }
 
     match kind {
-        Heron => Airless(rim: taken(model.HeronRim), tyres: [taken(model.HeronTyre1), taken(model.HeronTyre2), taken(model.HeronTyre3)], bars: 22, low: 0.077)
-        Truck => Airless(rim: taken(model.TruckRim), tyres: [taken(model.TruckTyre1), taken(model.TruckTyre2), taken(model.TruckTyre3)], bars: 24, low: 0.063)
+        Heron => Airless(rim: taken(model.HeronRim), tyres: [taken(model.HeronTyre1), taken(model.HeronTyre2), taken(model.HeronTyre3)], bars: 22, low: 0.107)
+        Truck => Airless(rim: taken(model.TruckRim), tyres: [taken(model.TruckTyre1), taken(model.TruckTyre2), taken(model.TruckTyre3)], bars: 24, low: 0.088)
     }
 }
 

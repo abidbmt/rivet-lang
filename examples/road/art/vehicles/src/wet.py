@@ -44,13 +44,13 @@ def main(to):
 
     grain = noise(1.1)
     damp = step(deep, 0.30, 0.44)                       # the ground is dark here
-    stands = step(deep + 0.12 * noise(7) + 0.10 * grain, 0.72, 1.0)      # and here it stands in it, over all but the highest grains
-    cover = damp * (0.50 + 0.05 * grain) + stands * 0.26
+    stands = damp * step(0.6 * noise(7) + 0.8 * noise(2.2) + 1.1 * (deep - 0.8), 0.7, 1.7)   # and here it stands between the grains
+    cover = damp * (0.68 + 0.05 * grain) + stands * 0.14
     color = np.array([0.105, 0.095, 0.080]) * (1 - stands[..., None]) + np.array([0.040, 0.042, 0.042]) * stands[..., None]
-    rough = 0.72 - 0.66 * stands + 0.05 * grain * (1 - stands)
+    rough = 0.74 - 0.40 * stands + 0.05 * grain
 
-    # The film of water is even, and what is only damp is as uneven as the ground.
-    high = 0.6 * grain * (1 - stands) + 1.2 * noise(9) * stands
+    # The ground's grains stand out of it: they glint, and no smooth pool mirrors a blue sky.
+    high = (0.7 - 0.3 * stands) * grain + 0.8 * noise(4) * stands
     dy, dx = np.gradient(high * 0.10)
     normal = np.stack([-dx, dy, np.ones_like(dx)], 2)
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)

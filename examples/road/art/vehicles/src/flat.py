@@ -16,7 +16,7 @@ from glb import METRE, Glb
 TURNS = 3
 
 # Metres: where the tyre leaves the rim, how much lower the hub stands without air, and the bars round it.
-WHEELS = {"Heron": (0.285, 0.16, 22), "Truck": (0.25, 0.135, 24)}
+WHEELS = {"Heron": (0.285, 0.19, 22), "Truck": (0.25, 0.16, 24)}
 
 
 def read(path):

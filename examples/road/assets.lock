@@ -22,8 +22,8 @@ id = 130403377400109
 
 [[asset]]
 file = "art/vehicles/flat.glb"
-hash = "c1c6f8f757d44408adc8d206961cb74466813ff6c4d4501d4807c58792ed8858"
-id = 84801459808449
+hash = "20b0fc2fdb2dfadfc0a5694549d40520f9c71b4b0865c064c5061788a463f470"
+id = 71631052226542
 
 [[asset]]
 file = "art/vehicles/heron.glb"
@@ -42,8 +42,8 @@ id = 104100586918307
 
 [[asset]]
 file = "art/vehicles/wet.glb"
-hash = "eec5141ff742faeaa3b2bcf74faf64ccc974433f7026057775b2b7596f79700b"
-id = 79951050126930
+hash = "5e9b31dad6479dea107f45d964d3f573ba4f2da0766838545bf87c5b34ba6b1f"
+id = 95163039196898
 
 [[mesh]]
 id = 70556517860074
@@ -262,6 +262,10 @@ id = 93771687866551
 triangles = 90
 
 [[mesh]]
+id = 93881596284401
+triangles = 1760
+
+[[mesh]]
 id = 94090923881576
 triangles = 1252
 
@@ -280,6 +284,10 @@ triangles = 8
 [[mesh]]
 id = 95600728529389
 triangles = 11114
+
+[[mesh]]
+id = 96201317433398
+triangles = 1760
 
 [[mesh]]
 id = 96339589915603
@@ -446,12 +454,20 @@ id = 110891280684265
 triangles = 768
 
 [[mesh]]
+id = 111046067111276
+triangles = 1680
+
+[[mesh]]
 id = 111082994175558
 triangles = 8
 
 [[mesh]]
 id = 111116947614990
 triangles = 700
+
+[[mesh]]
+id = 111509291026561
+triangles = 1760
 
 [[mesh]]
 id = 111823746299895
@@ -634,6 +650,10 @@ id = 129181918089293
 triangles = 152
 
 [[mesh]]
+id = 129356363393919
+triangles = 1680
+
+[[mesh]]
 id = 129828836283980
 triangles = 2844
 
@@ -680,6 +700,10 @@ triangles = 208
 [[mesh]]
 id = 132746740230255
 triangles = 212
+
+[[mesh]]
+id = 132761781892920
+triangles = 1680
 
 [[mesh]]
 id = 133273615136706
