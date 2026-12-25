@@ -522,12 +522,14 @@ pub struct Near: Seen {
 
 A posture is one of four: `Stands`, `Lies` with the way the bullet went, `Sits` on a bench, and `Slung` over somebody's shoulders. Whoever lies and lives gets up again by themselves once they stand.
 
-In `view.rivet`, `draw_other` goes, and this draws them all:
+In `view.rivet`, `bodies` and `draw_other` go, and this draws them all:
 
 ```rivet,piece
 use rivet.figures.{eye_now}
 use rivet.others.{Drawing, draw_man, draw_only}
 use rivet.person.{stood}
+use field.{Field, METRE, field}
+use soldier.{Near, Soldier, limbs, numbers}
 
 asset struct Bodies {
     @file("art/soldier.rbxm")
@@ -538,11 +540,11 @@ client fn draw_others(dt: number) {
     let moment = screen.shown
 
     let now: Drawing[Field, Near] = Drawing(
-        ground: my_field,
+        ground: field,
         how: numbers,
         dress: |_| Bodies.soldier.Clone(),
         moment: moment,
-        nearer: 6,
+        nearer: 0,
         dt: dt,
         eye: eye_now(),
     )
@@ -555,9 +557,17 @@ client fn draw_others(dt: number) {
 
     draw_only(numbers, |id| screen.at.thing(id) != nil)
 }
+
+client fn draw(dt: number) {
+    if let mine = screen.things().find(|man| man.player == screen.me) {
+        draw_mine(mine, dt)
+    }
+
+    draw_others(dt)
+}
 ```
 
-- `nearer` is your game's `nearer` in `Rules`, or 0 without one: how many steps newer the place is than the look.
+- `nearer` is the same number as in your `Rules`, which has none here, so 0: how many steps newer the place is than the look.
 - `show_shot` and `show_hit` make a gun jump and throw whoever is hit. Call them where the game hears of it.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
 
@@ -591,7 +601,10 @@ For the rifle it says one thing more, as a `Walls`: how much of a straight way i
 ## What is left to you
 
 - **Another body.** `rivet.others` draws soldiers with a rifle. For anybody else, `limbs` is all that a bullet and the screen know of them, so a body of your own starts there.
-- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`. With `weight: 1` in `Aiming` it hangs behind the hands and settles after them, and `shoulders_at` says where the shoulders are, for arms that give: `Hand.hold_up` takes it. `free_hand` says where the left hand is while it is off the gun: on a wall its owner climbs over, and in a run beside the chest, by `one_handed` in `Gun`. `camera.CFrame = eye * head_of(hold)` lets the head tip over a wall and glance at the magazine. No bullet goes elsewhere by it.
+- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`.
+- **Its weight.** With `weight: 1` in `Aiming` the gun hangs behind the hands and settles after them. For arms that give with it, pass `Hand.hold_up` the shoulders: `shoulders_at` says where they are.
+- **The left hand.** `free_hand` says where it is while it is off the gun: on a wall its owner climbs over, or beside the chest in a run, for a `Gun` with `one_handed: 1`.
+- **The head.** `camera.CFrame = eye * head_of(hold)` lets it tip over a wall and glance at the magazine. No bullet goes elsewhere by it.
 - **Looking closely.** `Focus().view(numbers.sight, arms, hold, closely, dt)` is the camera's `FieldOfView`: wide over the gun, narrower on the sight, and `closer` times as near while a key is held.
 - **A scope.** A press of `scope` in the rifle's hands folds it in behind the red dot. `Focus` then narrows the view by `scope`, and `Hand.look_through`, right after `hold_up`, draws the round picture.
 - **Programs.** They fill the same `hands` that a player's keys do. For a hundred of them, `handle_plainly` is a cheaper `handle` without the sway that nobody looks through.

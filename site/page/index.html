@@ -253,10 +253,11 @@ function paint(line, lang) {
   return html;
 }
 
-// What the build wrote into the page: the docs' pages by path and title, and the games.
-const {docs, games} = JSON.parse($('index').textContent);
+// What the build wrote into the page: the docs' pages by path and title, the games, and the name each file is
+// stored under, which has its contents' hash in it.
+const {docs, games, files: stored} = JSON.parse($('index').textContent);
 const got = {};
-const load = name => got[name] ??= fetch(name).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); }).catch(e => { delete got[name]; throw e; });
+const load = name => got[name] ??= fetch(stored[name]).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); }).catch(e => { delete got[name]; throw e; });
 const wide = href => new Promise((done, no) => {
   const css = href.endsWith('.css') || href.includes('/css2');
   const el = Object.assign(document.createElement(css ? 'link' : 'script'), css ? {rel: 'stylesheet', href} : {src: href, async: false}, {onload: done, onerror: () => no(new Error('could not load ' + href))});
@@ -293,7 +294,7 @@ const openEditors = () => editors ??= (async () => {
 // The compiler, as WebAssembly.
 let starting = null;
 const loadCompiler = () => starting ??= (async () => {
-  const {instance} = await WebAssembly.instantiate(await (await fetch('rivet.wasm')).arrayBuffer(), {});
+  const {instance} = await WebAssembly.instantiate(await (await fetch(stored['rivet.wasm'])).arrayBuffer(), {});
   wasm = instance.exports;
 })().catch(e => { starting = null; $('status').innerHTML = `<span class="bad">The compiler could not start here:</span> ${esc(e.message || e)}`; throw e; });
 function compile(files) {
