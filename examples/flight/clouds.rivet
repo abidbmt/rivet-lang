@@ -1,3 +1,4 @@
+use rivet.loading.{show_ahead}
 use heaps.{Ball, HEAPS}
 use units.{STUD}
 
@@ -79,13 +80,6 @@ client let kinds: [string: [MeshPart]] = [:]
 client var held: Instance? = nil
 client var inside: BasePart? = nil
 
--- One of each of their parts, painted, to be loaded before one sees a cloud: without its paint it is white and looks like
--- folded paper. Roblox paints a part only some time after it first drew it, so until then these hang before the eye, tiny
--- and nearly clear.
-client let painted = Folder(Name: "Clouds")
-client var loaded = false
-let PAINTS = 2.5
-
 -- One part of a cloud: 1 stud large, with a mesh as large as it needs. So Roblox moves it at once, where it takes long over
 -- parts of 2,000 studs.
 client fn shaped(shape: MeshPart, size: number, into: Instance?) -> Piece {
@@ -165,11 +159,12 @@ client fn build_cloud(kind: string, middle: Vector3, size: number, into: Instanc
 
 pub client fn build_clouds(into: Instance) {
     held = into
+    let painted: [Instance] = []
 
     for thing in Vapor.heaps.GetChildren() {
         let shape = thing as? MeshPart ?? continue
         let kind = string.match(shape.Name, "^%a+") ?? ""
-        shaped(shape, 0.00005, painted).part.Transparency = 0.98
+        painted.push(shaped(shape, 2 / LARGER / math.max(shape.Size.X, shape.Size.Y, shape.Size.Z), nil).part)
 
         if let known = kinds[kind] {
             known.push(shape)
@@ -184,13 +179,8 @@ pub client fn build_clouds(into: Instance) {
         inside = ball
     }
 
-    spawn {
-        painted.Parent = into
-        await ContentProvider.PreloadAsync([painted])
-        await task.wait(PAINTS)
-        loaded = true
-        painted.Destroy()
-    }
+    -- Without its paint a cloud is white and looks like folded paper.
+    show_ahead(painted)
 
     let dice = Random.new(23)
     let spots: [Vector3] = []
@@ -260,16 +250,6 @@ fn deep_in(balls: [Ball], place: Vector3) -> number {
 
 -- After the camera has its place. Gives how deep in a cloud the eye is, 0 to 1.
 pub client fn show_clouds(eye: CFrame) -> number {
-    if not loaded {
-        for thing in painted.GetChildren() {
-            if let part = thing as? BasePart {
-                part.CFrame = eye * CFrame(0, 0, -8)
-            }
-        }
-
-        return 0
-    }
-
     let here = eye.Position
     var deep = 0.0
 
@@ -313,11 +293,6 @@ pub client fn show_clouds(eye: CFrame) -> number {
     }
 
     deep
-}
-
--- What the clouds are made of and painted with, to be loaded before one sees it.
-pub client fn all_clouds() -> Instance {
-    painted
 }
 
 test("it is white in the heart of every cloud, and clear beside it and under it") {

@@ -1,0 +1,395 @@
+-- What a player waits for before a game's first picture: dark until the shapes and pictures of every `asset struct` are
+-- there, all that `load` was given is done, and the picture runs smoothly. How to use it: docs/guides/loading.md.
+--
+--     use rivet.loading.{breathe, load}
+--
+--     client {
+--         load() {
+--             for i in 1..5000 {
+--                 await breathe()
+--                 Part(Anchored: true, Position: Vector3(i % 100 * 4, 0, i // 100 * 4), Parent: workspace)
+--             }
+--         }
+--     }
+--
+-- Change first: `loading_says("The islands are being painted")` is what stands on the dark, "Loading" unless you say.
+-- `show_ahead([flash, smoke])` is for what wears a picture of its own and is first seen in a fight.
+--
+-- It never keeps a player out: after `LONGEST` seconds it opens, whatever is missing, and Studio's output says what.
+
+use rivet.seen.{not_seen}
+
+let LONGEST = 20            -- seconds until it opens without what still hasn't come
+let SHOWN = 1.0             -- seconds each shape is drawn before the eye, at least: Roblox doesn't say when it wears its pictures
+let CALM = 0.5              -- seconds without a long frame or a new picture, before it opens
+let SMOOTH = 0.05           -- seconds, the longest frame that is calm
+let GROWS = 0.5             -- MB more for pictures than before: new ones came
+let LAST = 0.25             -- how much of the bar that wait has
+let RESTLESS = 3.0          -- seconds it waits for that calm at most: a slow device has long frames all the time
+let FADES = 0.3             -- seconds the dark takes to go
+
+let DARK_SHARE = 0.012      -- seconds of each frame that `breathe` gives to building while it is dark
+let SEEN_SHARE = 0.003      -- and once the game is seen
+
+let ACROSS = 16             -- so many shapes stand beside each other before the eye
+let APART = 2.2             -- studs from one to the next
+let AWAY = 30.0             -- studs from the eye
+let BELOW = -400.0          -- how high they stand once the game is seen
+
+let BLACK = Color3.new(0, 0, 0)
+let WORDS = Color3.fromRGB(235, 235, 230)
+
+-- Whether the game is still dark: a screen follows it, `Visible: not loading`.
+pub client var loading = true
+
+client var says: Rich = "Loading"
+
+-- How much is there and done, 0 to 1.
+client var share = 0.0
+client var fades = 0.0
+
+-- The blocks of `load` that still run, and how many there were.
+client var running = 0
+client var given = 0
+
+client let samples: [PVInstance] = []
+
+-- What `show_ahead` was given, for `fetch`.
+client let ahead: [Instance] = []
+
+-- The keys that wait until the game is seen.
+client let held: [InputContext] = []
+
+-- The frame that is building now, and when it began to.
+client var frame = 0
+client var building = -1
+client var since = 0.0
+
+-- When a frame was last long or a picture came, how much the pictures took then, and since when Roblox draws at all.
+client var restless_at = 0.0
+client var pictures = 0.0
+client var drawn_at: number? = nil
+client let began = os.clock()
+
+-- What stands on the dark.
+pub client fn loading_says(words: Rich) {
+    says = words
+}
+
+-- Runs these lines while it is dark, and keeps it dark until they are done.
+pub client fn load(work: block) {
+    running += 1
+    given += 1
+
+    spawn {
+        await work()
+        running -= 1
+    }
+}
+
+-- In a loop that builds much: goes on at once while this frame has time left, and else in the next one.
+pub client fn breathe() {
+    if building != frame {
+        building = frame
+        since = os.clock()
+    }
+
+    if os.clock() - since > (if loading { DARK_SHARE } else { SEEN_SHARE }) {
+        await task.wait()
+    }
+}
+
+-- Waits until the game is seen.
+pub client fn loaded() {
+    while loading {
+        await task.wait()
+    }
+}
+
+-- A shape is known by its mesh and what it wears: two that share both are drawn alike.
+client fn look_of(part: MeshPart) -> string {
+    let wears = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance
+    "{part.MeshId} {part.TextureID} {part.Material} {part.MaterialVariant} {wears?.ColorMapContent.Uri ?? ""}"
+}
+
+client fn stand(thing: PVInstance) {
+    let parts = thing.GetDescendants()
+    parts.push(thing)
+
+    for one in parts {
+        if let part = one as? BasePart {
+            part.Anchored = true
+            part.CanCollide = false
+            part.CanTouch = false
+            part.CanQuery = false
+        }
+    }
+
+    thing.Parent = workspace
+    samples.push(thing)
+}
+
+-- A copy of the shape alone, small enough to stand among the others.
+client fn sample(part: BasePart) {
+    let copy = part.Clone() ?? return
+
+    for below in copy.GetChildren() {
+        if below is not SurfaceAppearance and below is not Decal {
+            below.Destroy()
+        }
+    }
+
+    copy.Size *= 2 / math.max(copy.Size.X, copy.Size.Y, copy.Size.Z)
+    stand(copy)
+}
+
+-- For things that wear a picture no asset struct shows, a cloud or a flash: a copy of each is drawn while it is dark, so
+-- that they wear it the first time one sees them.
+pub client fn show_ahead(things: [Instance]) {
+    if not loading {
+        return
+    }
+
+    for thing in things {
+        let copy = thing.Clone() ?? continue
+        ahead.push(copy)
+
+        if let whole = copy as? PVInstance {
+            stand(whole)
+            continue
+        }
+
+        let holder = Part(Size: Vector3.one, Transparency: 1)
+        copy.Parent = holder
+        stand(holder)
+
+        if let sparks = copy as? ParticleEmitter {
+            sparks.Emit(1)
+        }
+    }
+}
+
+client fn show_samples() {
+    let known: Set[string] = Set([])
+    let loose: [SurfaceAppearance] = []
+    var some: MeshPart? = nil
+
+    if let models = ReplicatedStorage.FindFirstChild("Rivet") {
+        for one in models.GetDescendants() {
+            if let part = one as? MeshPart {
+                let look = look_of(part)
+                some = some ?? part
+
+                if not known.has(look) {
+                    known.add(look)
+                    await breathe()
+                    sample(part)
+                }
+            } else if let wears = one as? SurfaceAppearance {
+                if wears.Parent is not MeshPart {
+                    loose.push(wears)
+                }
+            }
+        }
+    }
+
+    -- What a shape puts on only later, a uniform or a kind of ground. Any shape can show it.
+    if let part = some {
+        for wears in loose {
+            await breathe()
+            let copy = part.Clone() ?? continue
+            copy.ClearAllChildren()
+            let its = wears.Clone() ?? continue
+            its.Parent = copy
+            sample(copy)
+        }
+    }
+
+    for one in MaterialService.GetChildren() {
+        if let material = one as? MaterialVariant {
+            await breathe()
+            sample(Part(Material: material.BaseMaterial, MaterialVariant: material.Name))
+        }
+    }
+}
+
+-- They stand before the eye, wherever the game turns it.
+client fn hold_samples() {
+    let eye = workspace.CurrentCamera?.CFrame ?? return
+    let rows = samples.len() // ACROSS
+
+    for (i, thing) in samples.enumerate() {
+        let across = ((i - 1) % ACROSS - (ACROSS - 1) / 2) * APART
+        let up = (rows / 2 - (i - 1) // ACROSS) * APART
+        thing.PivotTo(eye * CFrame(across, up, -AWAY))
+    }
+}
+
+client fn put_up_dark(gui: PlayerGui) -> ScreenGui {
+    ScreenGui(Name: "Loading", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 1000, Parent: gui) {
+        Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: BLACK, BackgroundTransparency: fades, BorderSizePixel: 0) {
+            TextLabel(
+                Text: says,
+                AnchorPoint: Vector2(0.5, 1),
+                Position: UDim2(0.5, 0, 0.5, -10),
+                Size: UDim2(0.9, 0, 0, 34),
+                BackgroundTransparency: 1,
+                TextColor3: WORDS,
+                TextTransparency: fades,
+                TextSize: 28,
+                Font: .BuilderSansBold,
+            )
+
+            Frame(
+                AnchorPoint: Vector2(0.5, 0),
+                Position: UDim2(0.5, 0, 0.5, 10),
+                Size: UDim2.fromOffset(240, 3),
+                BackgroundColor3: WORDS,
+                BackgroundTransparency: 0.8 + 0.2 * fades,
+                BorderSizePixel: 0,
+            ) {
+                Frame(Size: UDim2.fromScale(share, 1), BackgroundColor3: WORDS, BackgroundTransparency: fades, BorderSizePixel: 0)
+            }
+        }
+    }
+}
+
+-- What didn't come, said once and only to who makes the game.
+client fn missing(what: string) {
+    if RunService.IsStudio() {
+        warn("rivet.loading: {what}. The game goes on without it")
+    }
+}
+
+-- Loads what Roblox can load by itself, which says in the output what didn't come. It does nothing for the pictures of a
+-- SurfaceAppearance or a material: those come once a shape that wears them stands before the eye.
+client fn fetch() {
+    let all = ahead.map(|thing| thing)
+    all.push(Lighting)
+
+    if let models = ReplicatedStorage.FindFirstChild("Rivet") {
+        all.push(models)
+    }
+
+    await ContentProvider.PreloadAsync(all)
+}
+
+-- Nobody walks or fires behind the dark.
+client fn hold_keys() {
+    for one in ReplicatedStorage.GetChildren() {
+        if let keys = one as? InputContext {
+            if keys.Enabled {
+                keys.Enabled = false
+                held.push(keys)
+            }
+        }
+    }
+}
+
+-- Roblox has drawn nothing yet for the first seconds, and its first picture takes the longest of all.
+client fn look_at_frame(took: number) {
+    let now = os.clock()
+
+    if drawn_at == nil and Stats.SceneTriangleCount > 0 {
+        drawn_at = now
+    }
+
+    let grown = Stats.GetMemoryUsageMbForTag(.GraphicsTexture)
+
+    if took > SMOOTH or grown > pictures + GROWS {
+        restless_at = now
+        pictures = grown
+    }
+}
+
+client fn open() {
+    var fetched = false
+
+    -- At least a frame, in which the game's files say what they `load`.
+    await task.wait()
+    hold_keys()
+
+    while not game.IsLoaded() {
+        await task.wait()
+    }
+
+    spawn {
+        await fetch()
+        fetched = true
+    }
+
+    await show_samples()
+    let shown = os.clock()
+    var ready_at: number? = nil
+
+    -- Dark until all is done, and then until whatever went to the graphics card is there.
+    while os.clock() - began < LONGEST {
+        let now = os.clock()
+        let stood = math.clamp((now - math.max(shown, drawn_at ?? now)) / SHOWN, 0, 1)
+        let done = (given - running + (if fetched { 1 } else { 0 }) + stood) / (given + 2)
+
+        -- Never full while it still waits: that looks stuck.
+        let calms = if let at = ready_at { (now - at) / RESTLESS } else { 0 }
+        share = math.max(share, done * (1 - LAST) + calms * LAST)
+
+        if running == 0 and fetched and stood == 1 {
+            ready_at = ready_at ?? now
+
+            if now - restless_at > CALM or now - ready_at! > RESTLESS {
+                break
+            }
+        }
+
+        await task.wait()
+    }
+
+    if running > 0 {
+        missing("{running} of the {given} blocks of `load` weren't done after {LONGEST} seconds")
+    } else if not fetched {
+        missing("not all shapes and pictures had come after {LONGEST} seconds")
+    }
+
+    share = 1
+    loading = false
+    not_seen(false)
+
+    for keys in held {
+        keys.Enabled = true
+    }
+
+    -- They stay, far below the ground, so that Roblox throws nothing out again.
+    for thing in samples {
+        thing.PivotTo(CFrame(0, BELOW, 0))
+    }
+}
+
+client {
+    not_seen(true)
+    let dark = Lifetime()
+
+    on RunService.PreRender {
+        frame += 1
+    }
+
+    on RunService.PreRender until dark |took| {
+        if loading {
+            look_at_frame(took)
+            hold_samples()
+        } else {
+            fades += took / FADES
+
+            if fades >= 1 {
+                dark.end()
+            }
+        }
+    }
+
+    spawn {
+        let gui = await Players.LocalPlayer!.PlayerGui ?? return
+        let _ = put_up_dark(gui) until dark
+    }
+
+    spawn {
+        await open()
+    }
+}

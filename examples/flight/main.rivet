@@ -1,12 +1,12 @@
+use rivet.loading.{loaded, loading_says}
 use rivet.act.{host, screen_of}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
 use hear.{build_sound, forget, trails_kept, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Hangar, Jet, jet, show_jet, sit_in}
-use clouds.{all_clouds}
 use chase.{Eased, carried, flown_on, level_to}
-use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
+use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press, turned}
@@ -16,7 +16,7 @@ use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
-use world.{all_of_it, build_world, drawn_at, move_world, origin, place_of, show_air}
+use world.{build_world, drawn_at, move_world, origin, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
@@ -890,6 +890,7 @@ fn one_after(ids: [int], now: int) -> int? {
 }
 
 client {
+    loading_says("The islands are being painted")
     build_world()
     await build_dials()
     office = cockpit()
@@ -1001,10 +1002,8 @@ client {
 
     screen.run()
 
-    -- Nobody steers before they see where they are.
-    Keys.Enabled = false
-    await cover_until_loaded([all_of_it(), all_clouds(), office!.model, mine!.model])
-    Keys.Enabled = true
+    -- Whoever moved the mouse in the dark flies straight on.
+    await loaded()
     grip = Vector2.zero
 }
 

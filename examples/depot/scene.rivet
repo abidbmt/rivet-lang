@@ -1,3 +1,4 @@
+use rivet.loading.{breathe, load}
 use map.{ACROSS, HEIGHT, all_rocks, all_woods}
 use ground.{CELL}
 use look.{BEYOND, GRASS, ROCK, WOOD, TRUNK, FLOOR, BELT, machine_color, machine_height}
@@ -22,48 +23,53 @@ client fn box(name: string, at: Vector3, size: Vector3, color: Color3, material:
 }
 
 client {
-    -- Beyond the map's edge the land goes on in the dark, so that nobody looks into nothing.
-    -- Neon because no sun shines on it, and the ground is concrete because plastic that large mirrors the sun.
-    box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(4000, 1, 4000), BEYOND, material: .Neon)
-    box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS, material: .Concrete)
+    load() {
+        -- Beyond the map's edge the land goes on in the dark, so that nobody looks into nothing.
+        -- Neon because no sun shines on it, and the ground is concrete because plastic that large mirrors the sun.
+        box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(4000, 1, 4000), BEYOND, material: .Neon)
+        box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS, material: .Concrete)
 
-    for block in all_rocks() {
-        let size = Vector3(block.wide * CELL, HEIGHT, block.deep * CELL)
-        let corner = Vector3(block.x * CELL, 0, block.z * CELL)
-        box("Rock", corner + size / 2, size, ROCK)
-    }
+        for block in all_rocks() {
+            await breathe()
+            let size = Vector3(block.wide * CELL, HEIGHT, block.deep * CELL)
+            let corner = Vector3(block.x * CELL, 0, block.z * CELL)
+            box("Rock", corner + size / 2, size, ROCK)
+        }
 
-    -- A wood is trunks with crowns that lie apart, so that one sees who is in it.
-    let dice = Random.new(7)
+        -- A wood is trunks with crowns that lie apart, so that one sees who is in it.
+        let dice = Random.new(7)
 
-    for block in all_woods() {
-        for z in 0..block.deep // 2 - 1 {
-            for x in 0..block.wide // 2 - 1 {
-                let at = Vector3((block.x + x * 2 + 0.4 + dice.NextNumber()) * CELL, 0, (block.z + z * 2 + 0.4 + dice.NextNumber()) * CELL)
-                let height = 13 + dice.NextNumber() * 6
-                box("Trunk", at + Vector3(0, height / 2, 0), Vector3(1.4, height, 1.4), TRUNK)
-                box("Crown", at + Vector3(0, height, 0), Vector3(7, 5, 7), WOOD)
+        for block in all_woods() {
+            for z in 0..block.deep // 2 - 1 {
+                for x in 0..block.wide // 2 - 1 {
+                    await breathe()
+                    let at = Vector3((block.x + x * 2 + 0.4 + dice.NextNumber()) * CELL, 0, (block.z + z * 2 + 0.4 + dice.NextNumber()) * CELL)
+                    let height = 13 + dice.NextNumber() * 6
+                    box("Trunk", at + Vector3(0, height / 2, 0), Vector3(1.4, height, 1.4), TRUNK)
+                    box("Crown", at + Vector3(0, height, 0), Vector3(7, 5, 7), WOOD)
+                }
             }
+
+            let corner = Vector3(block.x, 0, block.z) * CELL
+            let size = Vector3(block.wide * CELL, 0.1, block.deep * CELL)
+            box("Wood", corner + size / 2, size, FLOOR, material: .Concrete)
         }
 
-        let corner = Vector3(block.x, 0, block.z) * CELL
-        let size = Vector3(block.wide * CELL, 0.1, block.deep * CELL)
-        box("Wood", corner + size / 2, size, FLOOR, material: .Concrete)
-    }
+        for side in Side.cases {
+            let plant = Plant.of(side, ACROSS)
 
-    for side in Side.cases {
-        let plant = Plant.of(side, ACROSS)
+            for works in plant.factory.works {
+                await breathe()
+                let height = machine_height(works.kind)
+                let at = plant.at(works)
+                box(works.kind.name(), at + Vector3(0, height / 2, 0), Vector3(SIZE * CELL - 1, height, SIZE * CELL - 1), machine_color(works.kind))
+            }
 
-        for works in plant.factory.works {
-            let height = machine_height(works.kind)
-            let at = plant.at(works)
-            box(works.kind.name(), at + Vector3(0, height / 2, 0), Vector3(SIZE * CELL - 1, height, SIZE * CELL - 1), machine_color(works.kind))
-        }
-
-        for path in plant.paths {
-            for i in 2..path.len() {
-                let way = path[i] - path[i - 1]
-                box("Belt", path[i - 1] + way / 2 + Vector3(0, 0.4, 0), Vector3(math.abs(way.X) + 2.4, 0.8, math.abs(way.Z) + 2.4), BELT)
+            for path in plant.paths {
+                for i in 2..path.len() {
+                    let way = path[i] - path[i - 1]
+                    box("Belt", path[i - 1] + way / 2 + Vector3(0, 0.4, 0), Vector3(math.abs(way.X) + 2.4, 0.8, math.abs(way.Z) + 2.4), BELT)
+                }
             }
         }
     }
