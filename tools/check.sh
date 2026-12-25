@@ -40,6 +40,9 @@ git fetch -q origin main
 changed=$(git diff --name-only origin/main...HEAD)
 touches() { printf '%s\n' "$changed" | grep -qE "$1"; }
 
+say "Nothing in our pages is gone"
+python3 tools/stale.py
+
 say "Format and lint"
 cd "$root/compiler"
 cargo fmt --check
