@@ -68,13 +68,24 @@ let PACE = 740
 -- How much of what they know the road to hold the best of them uses. The next is a little worse, and the one behind it by twice
 -- that, and so on: the first are close to each other, the last leave more room, and a player finds somebody at their
 -- own pace. Then how much more than the tyres hold one asks for that errs, and seconds from one mistake to the next.
-let BEST = 0.97
-let WORSE = 0.0015
+let BEST = 0.96
+let WORSE = 0.001
 let LATE = 0.04
 let ERRS = 40
 
--- How hard the first of them drives off at the line.
-let AWAY = 0.85
+-- In studs: how far ahead one looks for others, how far beside them it goes past, how far beside is clear of them, and
+-- how much it leaves between two cars.
+let LOOKS_ON = 140
+let PAST = 14
+let BESIDE = 10
+let LENGTH = 22
+
+-- In a bend that turns more than this none leans on a player: both would go off the road.
+let LEAN_BEND = 0.0015
+
+-- How much gas they give at the line: the first all of it, each one behind it a little less.
+let PULLS_OFF = 1.01
+let EACH_LESS = 0.01
 
 -- How much of the tyres' hold the `number`th uses.
 pub fn care_of(number: int) -> number {
@@ -89,6 +100,33 @@ fn lane(number: int) -> number {
 -- How long, in steps, a computer driver's turn to come close lasts. One has it at a time, of many two, and one that
 -- is alone every other time.
 let TURN = 720
+
+-- Who has somebody ahead goes past where there is room, and stays behind while there is none.
+fn mind(it: Fighter, car: Car, seat: int, world: World, track: Track) {
+    let (_, _, mine) = track.above(car.at, car.s)
+
+    -- Over the jump each keeps its lane.
+    let jumps = car.load <= 0 or track.gap(car.s, 900) < 900
+
+    for (i, other) in world.cars.enumerate() {
+        let gap = other.s - car.s
+
+        if i == seat or not other.there or other.lost > 0 or gap <= 0 or gap > LOOKS_ON {
+            continue
+        }
+
+        let (_, _, theirs) = track.above(other.at, other.s)
+        let closing = car.speed.Magnitude - other.speed.Magnitude
+
+        if math.abs(theirs - it.lane) < PAST and closing > -10 and not jumps {
+            it.lane = theirs + (if theirs > 0 { -PAST } else { PAST })
+        }
+
+        if math.abs(theirs - mine) < BESIDE and gap < LENGTH + math.max(closing, 0) * 0.6 {
+            it.speed = math.min(it.speed, other.speed.Magnitude + (gap - LENGTH) * 2)
+        }
+    }
+}
 
 -- The hands of the car in this seat, the `number`th computer driver of `of`. `near` is the player it looks at, if any,
 -- and `line` where the race began. They count `early` steps later.
@@ -121,6 +159,9 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
         it.lane = track.next_strip(car.s, 600) ?? it.lane
     }
 
+    let fast = car.speed.Magnitude
+    mind(it, car, seat, world, track)
+
     if let near = near {
         let other = world.cars[near]
         let ahead = car.s - other.s
@@ -139,7 +180,9 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
 
         let turn = (number + tick // TURN) % math.max(of, 2) < (if of >= 5 { 2 } else { 1 })
 
-        if turn and other.s - line > CALM and math.abs(ahead) < 220 and tick >= it.rests {
+        let bends = math.max(math.abs(track.turn_at(car.s)), math.abs(track.turn_at(car.s + fast * 0.8))) > LEAN_BEND
+
+        if turn and not bends and other.s - line > CALM and math.abs(ahead) < 220 and tick >= it.rests {
             it.calm = false
             it.speed = math.clamp(other.speed.Magnitude, 60, 740) - math.clamp(ahead * 0.35, -140, 120)
         }
@@ -149,10 +192,9 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
     it.slid = car.slide
     let hands = it.hold(tick, 1, sees, track, then, SEEN / 60)
 
-    -- None gets away from the line as if it knew the moment. Out of a slow bend all of them go as hard as they can.
+    -- They don't get away from the line all alike. Out of a slow bend all of them go as hard as they can.
     if car.speed.Magnitude < 250 and car.s < line + 600 {
-        hands.gas = math.min(hands.gas, AWAY - number * 0.05)
-        hands.jet = false
+        hands.gas = math.min(hands.gas, PULLS_OFF - number * EACH_LESS)
     }
 
     hands
