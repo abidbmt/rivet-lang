@@ -157,13 +157,13 @@ id = 113160648742146
 
 [[asset]]
 file = "art/place/house.glb"
-hash = "e3fb62933c893882715245d9c1a364bb26336d5f227ddbaec1f8b9c7fbe4f7fa"
-id = 136223100847388
+hash = "2c6b8622f3122d6c2112392c43727e253510a3bfcdb905cb9a600333d1c78bf2"
+id = 71415395574034
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "9ce8159a31429d73b099106138f1776becc5a98152eb0be2e7300aaa138d216d"
-id = 91767275046238
+hash = "05fee8b740bbdd0792375bb188982513904e6f17f9d1e6633713ac72290b468e"
+id = 123081734741900
 
 [[asset]]
 file = "art/place/land.glb"
@@ -514,6 +514,10 @@ id = 88451872669375
 triangles = 799
 
 [[mesh]]
+id = 89284428177429
+triangles = 9774
+
+[[mesh]]
 id = 89425957763950
 triangles = 4
 
@@ -566,6 +570,10 @@ id = 91920664208233
 triangles = 878
 
 [[mesh]]
+id = 92512030245699
+triangles = 1380
+
+[[mesh]]
 id = 92793137865817
 triangles = 974
 
@@ -584,6 +592,10 @@ triangles = 3452
 [[mesh]]
 id = 93902750608972
 triangles = 899
+
+[[mesh]]
+id = 93909175179706
+triangles = 736
 
 [[mesh]]
 id = 94224756739754
@@ -662,6 +674,10 @@ id = 98258533205824
 triangles = 500
 
 [[mesh]]
+id = 98276523168389
+triangles = 1544
+
+[[mesh]]
 id = 98364201833267
 triangles = 32
 
@@ -716,6 +732,10 @@ triangles = 704
 [[mesh]]
 id = 100920401731561
 triangles = 24
+
+[[mesh]]
+id = 101067203081281
+triangles = 888
 
 [[mesh]]
 id = 101397866964664
@@ -896,6 +916,14 @@ triangles = 1520
 [[mesh]]
 id = 111989977731174
 triangles = 762
+
+[[mesh]]
+id = 112206511134210
+triangles = 542
+
+[[mesh]]
+id = 112307132045251
+triangles = 904
 
 [[mesh]]
 id = 112332591072254
@@ -1090,6 +1118,10 @@ id = 123849532623898
 triangles = 700
 
 [[mesh]]
+id = 123954033215324
+triangles = 1520
+
+[[mesh]]
 id = 124117555831837
 triangles = 350
 
@@ -1218,12 +1250,20 @@ id = 132466827103834
 triangles = 1520
 
 [[mesh]]
+id = 132640461201872
+triangles = 730
+
+[[mesh]]
 id = 132644314797193
 triangles = 48
 
 [[mesh]]
 id = 133243173911363
 triangles = 904
+
+[[mesh]]
+id = 133801428905174
+triangles = 724
 
 [[mesh]]
 id = 134254940242789

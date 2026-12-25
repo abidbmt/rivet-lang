@@ -19,25 +19,44 @@ let BLOW = 0.7          -- seconds
 -- How much of it is on the screen. What is watched again was seen by other eyes.
 client var shows = 0.0
 
+-- Where the last shot came from, how much of that is still felt, and that way as the player looks now: to the right
+-- and ahead.
+client var came = Vector3.zero
+client var felt = 0.0
+client var way = Vector2.zero
+
+let FELT = 2.5          -- seconds
+
 pub client fn unhurt() {
     wound = 0
     blow = 0
+    felt = 0
 }
 
 -- Each frame, with whether they watch a death again.
 pub client fn ache(dt: number, away: bool) {
     blow = math.max(0, blow - dt / BLOW)
     shows = if away { 0 } else { math.min((wound + blow) * 0.6, 1) }
+    felt = if away { 0 } else { math.max(0, felt - dt / FELT) }
+
+    if felt > 0 {
+        let looks = workspace.CurrentCamera?.CFrame ?? return
+        let there = looks.PointToObjectSpace(came)
+        let flat = Vector2(there.X, -there.Z)
+        way = if flat.Magnitude > 0.1 { flat.Unit } else { Vector2.zero }
+    }
 }
 
--- A dark edge that thins out toward the middle.
-client fn edge(size: UDim2, at: UDim2, turned: number) -> Frame {
+-- A dark edge that thins out toward the middle. The one toward the shot stays red a little longer: `to` is its way.
+client fn edge(size: UDim2, at: UDim2, turned: number, to: Vector2) -> Frame {
+    let hit = felt * math.max(0, way.Dot(to))
+
     Frame(
         Size: size,
         Position: at,
         BorderSizePixel: 0,
-        BackgroundColor3: Color3.fromRGB(14, 4, 3),
-        BackgroundTransparency: 1 - 0.85 * shows,
+        BackgroundColor3: Color3.fromRGB(14, 4, 3).Lerp(Color3.fromRGB(120, 10, 6), hit),
+        BackgroundTransparency: 1 - math.max(0.85 * shows, 0.9 * hit),
         Visible: shows > 0,
     ) {
         UIGradient(
@@ -49,10 +68,10 @@ client fn edge(size: UDim2, at: UDim2, turned: number) -> Frame {
 
 client fn edges() -> ScreenGui {
     ScreenGui(Name: "Wound", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -2) {
-        edge(UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), 0)
-        edge(UDim2.fromScale(0.3, 1), UDim2.fromScale(0.7, 0), 180)
-        edge(UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), 90)
-        edge(UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.7), 270)
+        edge(UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), 0, Vector2(-1, 0))
+        edge(UDim2.fromScale(0.3, 1), UDim2.fromScale(0.7, 0), 180, Vector2(1, 0))
+        edge(UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), 90, Vector2(0, 1))
+        edge(UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.7), 270, Vector2(0, -1))
     }
 }
 
@@ -68,7 +87,7 @@ client {
 
 client {
     heard.push(|sound| {
-        if let Struck(of, _, _, _, part, dead) = sound {
+        if let Struck(of, _, _, from, part, dead) = sound {
             if of != screen.own()?.id or dead {
                 return
             }
@@ -80,6 +99,8 @@ client {
             } / 100)
 
             blow = 1
+            came = from
+            felt = 1
             say("You are hit in the {part.called()}. Wounds don't heal in this life", 3)
         }
     })
@@ -87,11 +108,12 @@ client {
 
 struct Sight {
     shows: number
+    way: Vector2
     line: string
 }
 
 client remote fn sight() -> Sight {
-    Sight(shows: shows, line: line)
+    Sight(shows: shows, way: way, line: line)
 }
 
 test("who is hit sees it for the rest of that life, and reads where") {
@@ -117,6 +139,7 @@ test("who is hit sees it for the rest of that life, and reads where") {
     expect(not fallen(man.near))
     let first = await sight(ana)
     expect(first.shows > 0.5 and string.find(first.line, "You are hit in the") != nil)
+    expect(first.way.Y < -0.8)
     await task.wait(8)
     let later = await sight(ana)
     expect(later.shows > 0.2 and later.shows < first.shows)
