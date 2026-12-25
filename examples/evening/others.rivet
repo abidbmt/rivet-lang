@@ -116,7 +116,7 @@ pub client fn draw_others() {
     frame += 1
 
     for man in screen.things() {
-        if man.id == me?.id or figures[man.id] != nil and not due(man, camera) {
+        if man.id == me?.id or (figures[man.id] != nil and not due(man, camera)) {
             continue
         }
 

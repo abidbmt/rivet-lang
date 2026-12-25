@@ -32,7 +32,7 @@ fn shown(list: Frame) -> string {
         all.push(Seen(at: laid.LayoutOrder, put: put, text: text))
     }
 
-    all.sort(|a, b| a.at < b.at or a.at == b.at and a.put < b.put)
+    all.sort(|a, b| a.at < b.at or (a.at == b.at and a.put < b.put))
     var names = ""
 
     for seen in all {

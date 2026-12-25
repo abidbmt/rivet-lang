@@ -106,6 +106,22 @@ test("the GTI: 100 km/h in 6.4 s, and 250 km/h") {
     expect(math.abs(kmh(car) - 250) < 8)
 }
 
+test("after a hard stop the gearbox goes straight to the gear that fits") {
+    let flat = Road.of(0)
+    let car = flat.stand(DAIMLER, 60, 5)
+    flat.go(DAIMLER, car, Pedals(gas: 1), 1)
+    car.speed = car.speed.Unit * (4 / 3.6 * METRE)
+    var pulls = 0.0
+
+    flat.go(DAIMLER, car, Pedals(gas: 1), 4, |time| {
+        pulls = time
+        car.change > 0 or car.gear > 2
+    })
+
+    print("from fifth to {car.gear} in {tidy(pulls, 2)} s")
+    expect(pulls < 0.6)
+}
+
 test("a turbo comes late") {
     let flat = Road.of(0)
     let took: [number] = []

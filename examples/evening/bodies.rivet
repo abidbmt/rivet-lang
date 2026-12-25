@@ -164,7 +164,7 @@ fn look_beside(evening: Evening, body: Program) {
 
     for man in evening.men {
         -- Of two programs the one who came later makes room.
-        let counts = man.player != nil or man.id < body.man.id and (man.at - body.who.at).Magnitude < 2 * METRE
+        let counts = man.player != nil or (man.id < body.man.id and (man.at - body.who.at).Magnitude < 2 * METRE)
 
         if counts and man.id != body.man.id and not man.down() {
             let other = arena.at.thing(man.id) ?? continue

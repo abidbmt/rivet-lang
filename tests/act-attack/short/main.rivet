@@ -573,7 +573,7 @@ test("a sound that only she heard doesn't take the place of another's") {
     let ana = await join("Ana")
 
     let r = rig(ana, || rules(|one, at| {
-        if at.tick == 195 and one.player == nil or at.tick == 200 and one.player != nil and not at.server {
+        if (at.tick == 195 and one.player == nil) or (at.tick == 200 and one.player != nil and not at.server) {
             at.tell(.Tick(1))
         }
     }))

@@ -120,7 +120,7 @@ pub client fn look_near() {
     } else if at_tail(me) {
         -- It takes nobody to the camp who has no reason to go there.
         hint = if in_camp() or mine.state == .Wounded or not now.alone { "{hand_key()}  {truck_goes()}" } else { "" }
-    } else if (me.near.body.crouch > 0.5 or now.alone and now.part == .Quiet) and room_for(me.near.body.at, me.near.body.yaw) != nil {
+    } else if (me.near.body.crouch > 0.5 or (now.alone and now.part == .Quiet)) and room_for(me.near.body.at, me.near.body.yaw) != nil {
         hint = "{bags_key()}  lay sandbags here"
     }
 }
