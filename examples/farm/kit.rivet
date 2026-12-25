@@ -169,7 +169,7 @@ pub client fn finished(part: BasePart) {
     if starts(name, "Pool") {
         part.Material = .SmoothPlastic
         part.Color = Color3.fromRGB(46, 42, 36)
-        part.Reflectance = 0.45
+        part.Reflectance = 0.32
     }
 }
 
