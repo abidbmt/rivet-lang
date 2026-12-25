@@ -323,7 +323,6 @@ Something looked wrong, and a second later it was gone. With `rivet.here` in the
 ```rivet,new
 use rivet.act.{Nothing, RATE, Rules, host, screen_of}
 use rivet.here.{Moments, moment_key}
-use rivet.witness.{witness_of}
 
 struct Near {
     at: Vector3 = Vector3(0, 3, 0)
@@ -347,7 +346,7 @@ let rules: Rules[Near, Nothing, Nothing, Hands, Nothing] = Rules(
 let arena = host(rules)
 
 -- What everybody did.
-Moments(host: arena, witness: witness_of(arena)).keep()
+Moments(host: arena).keep()
 arena.run()
 
 on Players.entered |player| {
@@ -363,7 +362,7 @@ client {
 }
 ```
 
-It works in Studio alone, and a small line at the bottom left says that it is on. In a game that players join, it keeps nothing and shows nothing. A second U within a second asks for a word on what was wrong.
+It works in Studio alone, and a small line at the left says that it is on. In a game that players join, it keeps nothing and shows nothing. A second U within a second asks for a word on what was wrong. A game that keeps its things some other way than `rivet.act` writes `moment_key_alone()`: then only the player's own screen is kept.
 
 What is kept is the game and nothing else: what everybody did, your hands, the camera of each frame, the sounds, the words on the screen, the errors, and what the rules knew. Players' names are gone over. Nothing is sent anywhere: it is printed, and what a game prints stands in Studio's own log on your computer (`%LOCALAPPDATA%\Roblox\logs` on Windows, `~/Library/Logs/Roblox` on a Mac). [tools/here.py](../../tools/here.py) reads such a log, films the moment without Studio, and with `--test` writes a copy of the game with a test that plays the same moment again.
 

@@ -4,4 +4,3 @@ The library is [framework/here.rivet](../../framework/here.rivet), and [framewor
 
 - `game.rivet`: runners who walk, turn and hop, with the key in it.
 - `main.rivet`: somebody runs, another leaves, and the key is pressed.
-- `opens.txt`: the lines that play a moment in this game again, as `tools/watch/farm-here.rivet` does for the farm.
