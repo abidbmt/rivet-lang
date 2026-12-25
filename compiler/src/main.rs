@@ -113,6 +113,10 @@ usage:
                                     players join, act and leave at random, up to 200 or
                                     --players, and each fault found is cut down to a test
                                     that shows it; --play <n> plays one again by its number
+  rivet test --random --minutes <n> <project|file.rivet> [--players <n>] [--ping <ms>] [--loss <%>]
+                                    one play that lasts <n> of the game's minutes, with one
+                                    player here to its end: a line for each of what is held
+                                    then, and from 45 minutes on what never stops growing
   rivet repl                        type Rivet, see what it gives: each entry is checked and
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
@@ -1341,6 +1345,9 @@ fn random(args: &[&str], level: Level) -> ExitCode {
             "--ping" => number("milliseconds there and back").map(|n| run.ping = Some(n)),
             "--loss" => number("how many of a hundred sends are lost").map(|n| run.loss = Some(n)),
             "--at-once" => number("how many plays at once").map(|n| run.at_once = n as usize),
+            "--minutes" => {
+                number("how long one play lasts").map(|n| run.minutes = Some((n as u32).max(1)))
+            }
             a if !a.starts_with("--") && path.is_none() => {
                 path = Some(Path::new(a));
                 Ok(())
