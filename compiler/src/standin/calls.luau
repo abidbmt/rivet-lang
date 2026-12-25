@@ -488,6 +488,7 @@ return function(S)
 				if #self.left <= self.size then
 					fail("No pages to advance to")
 				end
+				S.limits.take(self.store, "List", "")
 				S.task.wait()
 				self.left = table.move(self.left, self.size + 1, #self.left, 1, {})
 			end
@@ -519,6 +520,7 @@ return function(S)
 			if size < 1 or size > 100 then
 				fail("106: PageSize must be within a predefined range")
 			end
+			S.limits.take(s, "List", "")
 			S.task.wait()
 			local all = {}
 			for key, e in s.keys do
@@ -532,7 +534,7 @@ return function(S)
 				end
 				return a.key < b.key
 			end)
-			return setmetatable({ left = all, size = size }, Pages)
+			return setmetatable({ left = all, size = size, store = s }, Pages)
 		end,
 	}
 	Ordered.__index = function(_, k)
@@ -540,7 +542,7 @@ return function(S)
 	end
 	function methods.GetOrderedDataStore(_, name: string, scope: string?)
 		local full = `{scope or "global"}/{name}`
-		ordered[full] = ordered[full] or setmetatable({ keys = {} }, Ordered)
+		ordered[full] = ordered[full] or setmetatable({ keys = {}, ordered = true }, Ordered)
 		return ordered[full]
 	end
 

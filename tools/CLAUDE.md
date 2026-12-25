@@ -46,6 +46,7 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 - **A place holds five such servers,** for all threads together. A run waits up to 15 minutes for its turn and says so; `RIVET_PATIENCE=60` makes that a minute. Don't start two runs of one game at once.
 - **`roblox-run.py` and `tests/roblox/run.py`** each take one of 5 Luau execution tasks a minute.
 - **A test that passes only after another:** `RIVET_ORDER=1`, `2` or any number shuffles them, and `RIVET_ORDER=alone` gives each a server of its own, which is one start a test: use it for one test's trouble, not for a whole game.
+- **A test that passes here and fails on Roblox:** run it with `RIVET_LUCK=1` to `8` first. Each number is another seed and another first frame. On 25 December that found six such tests of the road, and two faults of the game behind them.
 
 ## GitHub's checks
 

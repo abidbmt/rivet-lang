@@ -2801,8 +2801,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- save, then takes it; a lock no save has touched for STALE is taken at
 	-- once. Each save is written every EVERY seconds, which keeps its lock.
 	-- A player whose save has not loaded in GIVE_UP is asked to join again,
-	-- unless the game hears `not_loaded` and tells them itself.
-	local WAIT, STALE, EVERY, GIVE_UP = 30, 180, 60, 60
+	-- unless the game hears `not_loaded` and tells them itself. It is longer
+	-- than the minute after which a game that asked too much may ask again.
+	local WAIT, STALE, EVERY, GIVE_UP = 30, 180, 60, 90
 	-- A save with a `hold` is written every BEAT seconds. Another server that
 	-- wants it waits as long as that goes on, and takes it once nothing was
 	-- written for SILENT, watched for WAIT by its own clock too: after an
@@ -2875,6 +2876,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- In Studio every store is opened under the scope "studio", so a
 	-- playtest never loads, locks or writes a live player's save.
 	local studio = game:GetService("RunService"):IsStudio()
+	-- A server gets fewer requests as its players leave. When a full one
+	-- closes, all its last saves are written just then. Studio's limits stay
+	-- as they are.
+	for _, kind in { Enum.DataStoreRequestType.StandardRead, Enum.DataStoreRequestType.StandardWrite } do
+		pcall(DataStoreService.SetRateLimitForRequestType, DataStoreService, kind, 1000, 40)
+	end
 	-- Studio without access to data stores keeps a playtest's saves in
 	-- memory: everything works as with a store, and goes with the playtest.
 	local memory = false
@@ -6087,8 +6094,9 @@ return nil"#;
 /// was sent; everything else is the real server's. It starts the game, runs
 /// the test `RIVET_PICK` names, and prints how it went after `--rivet--`. A
 /// stop in any thread fails the test, and so does a test still running after
-/// RIVET_LIMIT seconds. On Roblox, RIVET_STORES gives it data stores of its
-/// own (`OWN_STORES`), which are emptied afterwards.
+/// RIVET_LIMIT seconds. RIVET_STORES gives it data stores with the limits of a
+/// server with its players: on Roblox those of its own (`OWN_STORES`), which
+/// are emptied afterwards, and otherwise the stand-in's.
 pub const PLAY: &str = r#"local rivet_real_game, rivet_real_instance = game, Instance
 local rivet_players_real = game:GetService("Players")
 local function rivet_signal()
@@ -6265,7 +6273,7 @@ local rivet_stand_game = setmetatable({
 	GetService = function(_, name)
 		if name == "Players" then
 			return rivet_stand
-		elseif name == "DataStoreService" and rivet_stores ~= nil then
+		elseif name == "DataStoreService" then
 			return rivet_stores.service
 		end
 		return rivet_real_game:GetService(name)
@@ -6425,6 +6433,7 @@ function rivet_play.join(name, at, loading, locale)
 	end
 	p.Parent = rivet_stand
 	table.insert(rivet_list, p)
+	rivet_stores.crowd(#rivet_list)
 	if rivet_sides ~= nil then
 		rivet_sides.join(p, rivet_list)
 	end
@@ -6471,6 +6480,7 @@ function rivet_play.leave(p)
 		return
 	end
 	table.remove(rivet_list, i)
+	rivet_stores.crowd(#rivet_list)
 	if rivet_sides ~= nil then
 		rivet_sides.leave(p)
 	end
@@ -6918,19 +6928,26 @@ if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
 	print("sent most: " .. table.concat(most_sent, ", "))
 end
 print("--rivet--\n" .. rivet_result)
-if rivet_stores ~= nil then
-	rivet_stores.empty()
-end
+rivet_stores.empty()
 return nil"#;
 
 /// The data stores of one test on Roblox: the game's own by name, each in a
 /// scope of the test's, so that it finds nothing of a test before it or of one
 /// on another server, and leaves nothing: `empty` removes what it kept.
+/// `crowd` says how many players the test has.
 pub const OWN_STORES: &str = r#"(function()
 	local real = game:GetService("DataStoreService")
 	local own = string.sub(string.gsub(game:GetService("HttpService"):GenerateGUID(false), "-", ""), 1, 16)
 	local opened = {}
+	-- A test's players aren't Roblox's: the server counts none, and would take
+	-- as few requests as an empty one. So it takes the most there are. The
+	-- stand-in is the one that counts them.
+	for _, kind in { "StandardRead", "StandardWrite", "StandardList", "StandardRemove", "OrderedRead", "OrderedWrite", "OrderedList", "OrderedRemove" } do
+		real:SetRateLimitForRequestType((Enum.DataStoreRequestType :: any)[kind], 10000, 0)
+	end
+	local function nothing() end
 	local service = setmetatable({
+		SetRateLimitForRequestType = nothing,
 		GetDataStore = function(_, name, scope, options)
 			if options ~= nil then
 				return real:GetDataStore(name, scope, options)
@@ -6974,7 +6991,7 @@ pub const OWN_STORES: &str = r#"(function()
 			end)
 		end
 	end
-	return { service = service, empty = empty }
+	return { service = service, empty = empty, crowd = nothing }
 end)()"#;
 
 /// What each player's client sends of an `input struct` the server hears.

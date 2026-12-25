@@ -17,6 +17,7 @@ python3 ../tools/luau-diff.py beacons # what this checkout does to a game's or a
 cargo run -- repl                     # type Rivet, see what it gives, on the stand-in server; :help
 cargo run -- story ../tests/cases/story.rivet   # each `story`'s screen, an Instance a line; `rivet test` shows each once
 cargo run -- test ../examples/orchard            # those that reach Roblox too, on Rivet's stand-in server off Roblox
+RIVET_LUCK=2 cargo run -- test ../examples/road  # with another seed for `Random()` and up to a second later, each number its own way
 cargo run -- test ../examples/orchard --roblox   # and those on the test place, one after another (a long game's on up to three servers at once), where both must agree; RIVET_ORDER=7 shuffles them, RIVET_ORDER=alone gives each its own server
 cargo run -- test ../tests/roblox/next --roblox --next   # on the coming Roblox: each switch left at Default turned on, a failure's switch named
 RIVET_FRAMEWORK=../framework cargo run -- test ../tests/act-at-once/edges   # with the framework's files in that folder, without building Rivet again

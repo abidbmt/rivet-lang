@@ -3,7 +3,7 @@ use drive.{placed}
 use front.{orders}
 use ground.{ground}
 use seats.{man_led_by, numbered, others, take_seat}
-use things.{Car}
+use things.{Car, Seat}
 
 -- The whole road, there and half of the way back: who holds a place comes when a player's car does, and with the last of
 -- them the next place is told, up to the farm, where the truck has to arrive.
@@ -79,8 +79,10 @@ test("a place is ours when one of our cars is there, and with the next one far a
     await come()
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
 
-    -- At the wheel, so that the car stays where it is.
+    -- At the wheel, so that the car stays where it is, and at the gun, so that nobody shoots.
     take_seat(ana, 1)
+    let bo = await join("Bo")
+    expect(man_led_by(bo)!.seat! == Seat(car: car.number, place: 2))
 
     for one in theirs() {
         with_crew(one).lost = true
@@ -105,4 +107,13 @@ test("a place is ours when one of our cars is there, and with the next one far a
     put(car, -600)
     await task.wait(1)
     expect(orders.name == "the second bend" and not orders.open)
+}
+
+test("whoever comes to an empty valley finds the truck with the supplies behind them, not in their way") {
+    await task.wait(15)
+    let ana = await join("Ana")
+    let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
+    let truck = others(0).find(|one| one.model == .Truck and one.side == .West)!
+    print("the car at {car.motion.at.X}, the truck at {truck.motion.at.X}")
+    expect(truck.motion.at.X < car.motion.at.X - 30)
 }
