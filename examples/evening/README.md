@@ -100,6 +100,17 @@ A rifleman's ninety minutes, on average: 56 fighting, 22 waiting, 8 walking, 1 r
 
 The rows lie there again the next evening. They are kept with [rivet.worlds](../../docs/guides/worlds.md), at most 80 in each square of 200 metres.
 
+## What has to hold
+
+| What | Asked by |
+|---|---|
+| Everybody is in the valley, and nobody stands in a wall or on air | [always.rivet](always.rivet), all the time |
+| Everybody of the evening has a body, and nobody two parts at once: a seat is one man's, and whoever is carried is carried by one | always.rivet, all the time |
+| Whoever comes for a place begins beside what stands there, not in it | [north.rivet](north.rivet) |
+| Nobody is lost: who leaves, dies or is let go is somebody again, and a death is told once the store has it | [lived.rivet](lived.rivet), [ridden.rivet](ridden.rivet) |
+| A burst is one wound, and a medic, a carrier and the truck do what they say | [cared.rivet](cared.rivet) |
+| An order reaches its leader and nobody else | [played.rivet](played.rivet) |
+
 ## Files
 
 | File | What it holds |
@@ -119,6 +130,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
 | [taught.rivet](taught.rivet) | What the evening teaches, a key and a few words once: the map, whom to go with, the breath, and the truck |
 | [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
+| [always.rivet](always.rivet) | What always holds in the evening, asked while it is tested and played |
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [plans.rivet](plans.rivet), [calls.rivet](calls.rivet) | How a squad fights: its leader's plan, each man's part in it, and what they say aloud |

@@ -2704,16 +2704,33 @@ function methods.GetTags(i)
 	end
 	return out
 end
+-- The middle of the box round every part below, along the world's axes.
+local function middle_of(i): vector
+	local low, high = nil, nil
+	each_below(i, function(d)
+		local dr = rec[d]
+		if is_a(dr.class, "BasePart") then
+			local at: any, half = get(d, dr, "CFrame"), get(d, dr, "Size") / 2
+			local x, y, z = at.RightVector * half.X, at.UpVector * half.Y, at.ZVector * half.Z
+			local far = vector.abs(x) + vector.abs(y) + vector.abs(z)
+			low = if low == nil then at.Position - far else vector.min(low, at.Position - far)
+			high = if high == nil then at.Position + far else vector.max(high, at.Position + far)
+		end
+	end)
+	return if low == nil then vector.zero else (low + high) / 2
+end
 function methods.GetPivot(i)
 	local r = rec[i]
 	if is_a(r.class, "BasePart") then
 		return get(i, r, "CFrame")
 	end
 	local primary = r.props.PrimaryPart
-	if primary == nil or primary == NIL then
-		gap("can't find the pivot of a model with no PrimaryPart")
+	if primary ~= nil and primary ~= NIL then
+		return primary.CFrame
 	end
-	return primary.CFrame
+	-- Without one it is the middle of its parts, along the world's axes, until something moves the model, and from then
+	-- on where that put it (Roblox 0.751, 2026-12-25: `tests/standin/probe.luau`).
+	return r.props.WorldPivot or CFrame.new(middle_of(i))
 end
 function methods.PivotTo(i, to)
 	local r = rec[i]
@@ -2732,6 +2749,9 @@ function methods.PivotTo(i, to)
 			set(d, dr, "CFrame", move * (dr.props.CFrame or CFrame.identity))
 		end
 	end)
+	if r.props.PrimaryPart == nil or r.props.PrimaryPart == NIL then
+		set(i, r, "WorldPivot", to)
+	end
 end
 methods.SetPrimaryPartCFrame = methods.PivotTo
 function methods.GetPrimaryPartCFrame(i)

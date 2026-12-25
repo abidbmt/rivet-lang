@@ -1,6 +1,7 @@
 use rivet.act.{host, screen_of}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
+use rivet.holds.{always}
 use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
 use clouds.{show_clouds}
@@ -10,7 +11,7 @@ use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Grey, Gunner, Helper, fly_to, grey_pilot, holds_on}
 use gun.{REACH, sight}
-use plane.{Near, Said, begin, put, rules, start, waits}
+use plane.{Aircraft, Near, Said, begin, put, rules, start, waits}
 use sense.{Wake, dark, eased, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
@@ -48,6 +49,45 @@ sky.before = |tick| {
 }
 
 sky.run()
+
+-- What always holds, whoever flies and whatever a test asks: README.md, "What has to hold".
+
+fn who(plane: Aircraft) -> string {
+    let body = plane.near.body
+    let at = body.at * STUD
+    string.format("%s at (%.0f, %.0f, %.0f) m, %.0f m/s, %.1f g, life %d", if plane.player == nil { "the grey one" } else { "a player" }, at.X, at.Y, at.Z, body.speed.Magnitude, plane.near.inside.load, plane.near.life)
+}
+
+fn every_one(holds: fn(Near) -> bool) -> string? {
+    if let plane = sky.at.things().find(|plane| not holds(plane.near)) { who(plane) } else { nil }
+}
+
+-- What breaks on the ground lies a little in it.
+always("an aircraft is over the ground and the sea, and in the air there is", || every_one(|near| {
+    let at = near.body.at * STUD
+    at.Y > floor_at(at) - 4 and at.Y < 20000
+}))
+
+always("it bears what it was built for, and goes no faster than it can", || every_one(|near| {
+    math.abs(near.inside.load) < 10 and near.body.speed.Magnitude < 700
+}))
+
+always("no tank and no drum holds less than nothing", || every_one(|near| near.inside.fuel >= 0 and near.gun.left >= 0))
+
+-- Each one's place at the last look, its life, and the step it was seen in.
+let seen_at: [int: (Vector3, int, int)] = [:]
+
+always("nobody jumps", || {
+    let jumped = sky.at.things().find(|plane| {
+        let near = plane.near
+        let (was, life, tick) = seen_at[plane.id] ?? (near.body.at, near.life, sky.at.tick)
+        seen_at[plane.id] = (near.body.at, near.life, sky.at.tick)
+        let far = (near.body.at - was).Magnitude * STUD
+        life == near.life and far > (near.body.speed.Magnitude + 20) * (sky.at.tick - tick + 1) / 60 and near.wreck == 0
+    })
+
+    if let plane = jumped { who(plane) } else { nil }
+})
 
 -- Roblox's shift lock would swallow Shift, which is the throttle.
 StarterPlayer.EnableMouseLockOption = false

@@ -36,6 +36,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [beyond.rivet](beyond.rivet) | What goes on beyond the valley: its hills, and the power line over them |
 | [kits/valley/](../../kits/valley) | The shapes, pictures and materials the valley is put together from, the hills round it, and a surface that a player's machine makes for itself. The first evening wears them too: `use valley_kit.shapes.{copies}` |
+| [holds.rivet](holds.rivet) | What always holds on the road, asked while it is tested and played |
 | [laid.rivet](laid.rivet) | The test that measures every piece of the ground before Roblox does |
 | [sighted.rivet](sighted.rivet) | The test that no grass stands right before a gunner's sight |
 | [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
@@ -94,6 +95,20 @@ The valley lies in the country of the farm and the evening, late in a summer of 
 A ditch runs along the road, 30 to 45 centimetres deep.
 
 To change a shape or a picture: `kits/valley/art/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 ../../kits/valley/art/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
+
+## What has to hold
+
+| What | Asked by |
+|---|---|
+| Every car is in the valley and over its ground, and nobody stands in a wall, in a car, on air or under the ground | [holds.rivet](holds.rivet), all the time |
+| Everybody who sits has a seat of his own | holds.rivet, all the time |
+| A little of the stick or a trigger does a little, and more of it more | [thumbed.rivet](thumbed.rivet), [thumbs.rivet](thumbs.rivet) |
+| The car speeds up, climbs, stops and turns as its figures say, and the gun flies as its table says | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) |
+| What is seen is what is hit, and the drawn ground is where the wheels roll | [skin.rivet](skin.rivet), [seen.rivet](seen.rivet) |
+| What hides a car, and what stops a shell | [cover.rivet](cover.rivet) |
+| The same way at every frame rate and any ping, and a shell hits what the gunner saw | [rough.rivet](rough.rivet), [shot.rivet](shot.rivet) |
+| A man in the bed of a truck stands still, and one beside a car works at its part | [walked.rivet](walked.rivet), [beside.rivet](beside.rivet) |
+| Whoever is down goes on as another | [mended.rivet](mended.rivet) |
 
 ## Whose work is in it
 

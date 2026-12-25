@@ -213,6 +213,23 @@ say("pivot root", comps(root.CFrame))
 say("pivot other", comps(other.CFrame))
 say("GetPivot", comps(m:GetPivot()))
 
+-- A model without a PrimaryPart: its middle until something moves it, and from then on wherever it was put.
+local loose = Instance.new("Model")
+say("the pivot of an empty model", comps(loose:GetPivot()))
+local low, high = Instance.new("Part"), Instance.new("Part")
+low.Size, high.Size = Vector3.new(2, 2, 2), Vector3.new(1, 4, 1)
+low.CFrame = CFrame.new(10, 0, 0)
+high.CFrame = CFrame.new(20, 10, 4) * CFrame.Angles(0, 0, math.rad(90))
+low.Parent, high.Parent = loose, loose
+say("the pivot of a loose model", comps(loose:GetPivot()))
+low.CFrame = CFrame.new(0, 0, 0)
+say("the pivot after a part went", comps(loose:GetPivot()))
+loose:PivotTo(CFrame.new(100, 0, 0) * CFrame.Angles(0, math.rad(90), 0))
+say("a part after the loose model went", comps(high.CFrame))
+low.CFrame = CFrame.new(0, 50, 0)
+say("the pivot after both", comps(loose:GetPivot()))
+say("the pivot of a loose model's copy", comps(loose:Clone():GetPivot()))
+
 -- Data stores
 local store = game:GetService("DataStoreService"):GetDataStore("rivet-standin-probe")
 store:RemoveAsync("k")

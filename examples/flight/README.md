@@ -112,6 +112,7 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 | How much each does is what is published | [envelope.rivet](envelope.rivet) |
 | Land one sees is land one can hit | [hills.rivet](hills.rivet), for the rocks; art/land.py writes the heights from the drawn shape |
 | It never flies into the sea or a hill by itself | [ground.rivet](ground.rivet) |
+| Nobody is under the ground, jumps, bears ten g, or has less than nothing in a tank | [main.rivet](main.rivet), all the time |
 | Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
 
 Not solid yet: trees, houses, the airfield's sheds and its tower, and another aircraft. One flies through them.

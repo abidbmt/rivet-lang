@@ -872,6 +872,12 @@ return function(S, options)
 			GetMouseLocation = function()
 				return Vector2.new(SCREEN.X / 2, SCREEN.Y / 2)
 			end,
+			-- How far it went since the last frame, and only while the game holds it (create.roblox.com/docs, read
+			-- 2026-12-25). Random play moves it (`random.luau`).
+			GetMouseDelta = function(i)
+				local free = rec[i].props.MouseBehavior == S.Enum.MouseBehavior.Default
+				return if free then Vector2.new(0, 0) else rec[i].side.mouse_went or Vector2.new(0, 0)
+			end,
 			IsKeyDown = function()
 				return false
 			end,
@@ -1193,6 +1199,7 @@ return function(S, options)
 		end
 		now("PreRender", dt)
 		now("RenderStepped", dt)
+		side.mouse_went = nil
 		now("PreAnimation", dt)
 		now("Stepped", (I.frame() - side.began) * FRAME, dt)
 		now("PreSimulation", dt)
