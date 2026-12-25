@@ -107,3 +107,23 @@ test("whoever lies there can go on as another of the squad, who stands where he 
     expect(was.state == .Dead and now.id != was.id and now.fit())
     expect((now.at - evening.leader(1)!.at).Magnitude < 40 * METRE)
 }
+
+test("a squad of which nearly nobody is left is beaten, and it begins again") {
+    real_players = false
+    numbers.twenty.ends = 5
+    numbers.caring.one_wound = 0
+    let ana = await join("Ana")
+    await task.wait(12)
+    let _ = await ride_out(ana)
+    let men = evening.of_squad(1)
+
+    for man in men {
+        hurt(evening, man, "a shot in the leg", false)
+    }
+
+    await task.wait(numbers.twenty.gives_up_in + 1)
+    expect(now.part == .Takes)
+    let _ = await reach(.Boards, 15)
+    await task.wait(3)
+    expect(who_is(ana)!.fit() and evening.of_squad(1).len() == 8)
+}

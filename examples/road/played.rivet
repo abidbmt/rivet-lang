@@ -1,3 +1,4 @@
+use aboard.{mine}
 use arena.{arena, me, screen}
 use front.{peace}
 use ground.{my_ground}
@@ -27,6 +28,43 @@ client remote fn aim() {
         hands.turn = man.body.yaw + 0.25
         hands.lift = 0.1 * math.sin(time())
     }
+}
+
+-- How hard the engine pulls, as this player's screen has it for its sound.
+client remote fn pulls() -> number {
+    let (found, _, _) = mine() ?? return -1
+    found.car.motion.engine.load
+}
+
+test("the gunner hears how hard the engine pulls, as its driver does") {
+    peace = true
+    let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(0.4)
+    let ben = await join("Ben")
+    await task.wait(1.5)
+    expect(await pulls(ben) < 0.4)
+    go(ana, 720, 22)
+    await task.wait(1.5)
+    var pulled = 0
+    var heard = 0
+
+    -- Between two gears it pulls nothing, so only what the server's own car does then counts.
+    for _ in 1..200 {
+        await task.wait(0.1)
+        let engine = car_in(man_led_by(ana)!.seat!, arena.at)!.motion.engine
+
+        if engine.load > 0.9 and pulled < 20 {
+            pulled += 1
+            heard += if await pulls(ben) > 0.9 { 1 } else { 0 }
+        }
+
+        if pulled == 20 {
+            break
+        }
+    }
+
+    expect(pulled == 20 and heard >= 16)
 }
 
 test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and through the ford") {

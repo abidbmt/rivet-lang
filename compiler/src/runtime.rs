@@ -1831,13 +1831,18 @@ end"#;
 
 /// The codec, with a set's lines only for a game that saves one, and those
 /// of an enum whose cases hold values only for one that saves such an enum.
-/// `saves` is for a server's saves, which hold on to what they can't read.
-pub fn codec(sets: bool, cases: bool, saves: bool) -> String {
-    part(
-        &part(&part(CODEC, "set", sets), "case", cases),
-        "keep",
-        saves,
-    )
+/// `saves` is for a server's saves, which hold on to what they can't read, and
+/// `players` for a game whose clients' copies hold one.
+pub fn codec(sets: bool, cases: bool, saves: bool, players: bool) -> String {
+    let parts = [
+        ("set", sets),
+        ("case", cases),
+        ("keep", saves),
+        ("player", players),
+    ];
+    parts.iter().fold(CODEC.to_string(), |text, (name, keep)| {
+        part(&text, name, *keep)
+    })
 }
 
 /// `.mine` on a client, with a set's lines only for a game that saves one.
@@ -1851,6 +1856,12 @@ pub fn mine(sets: bool) -> String {
 const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
+--rivet:player
+-- A player is only in a client's copy, by their user id. One who has left by
+-- the time it is read does not fit: they drop out of a list, a map or a set,
+-- as does an item that holds them, and an optional is nil.
+local rivet_codec_players = game:GetService("Players")
+--rivet:end player
 --rivet:keep
 -- What it couldn't read of a value it gives third, and a save writes that
 -- back as it was: another version of the game knows it. A struct's is kept
@@ -1871,6 +1882,11 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			return type(raw) == "string" and utf8.len(raw) ~= nil, raw
 		elseif shape == "bool" then
 			return type(raw) == "boolean", raw
+--rivet:player
+		elseif shape == "Player" then
+			local player = if type(raw) == "number" then rivet_codec_players:GetPlayerByUserId(raw) else nil
+			return player ~= nil, player
+--rivet:end player
 		end
 		local count = if shape == "CFrame" then 12 else 3
 		if type(raw) ~= "table" or #raw ~= count then
@@ -1960,7 +1976,12 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 --rivet:keep
 		return rivet_decode(shape.maybe, raw, all)
 --rivet:else keep
+--rivet:player
+		local fits, value = rivet_decode(shape.maybe, raw)
+		return true, if fits then value else nil
+--rivet:else player
 		return rivet_decode(shape.maybe, raw)
+--rivet:end player
 --rivet:end keep
 	elseif type(raw) ~= "table" then
 		return false, nil
@@ -2016,7 +2037,12 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, out, left
 --rivet:else keep
 		for k, item in raw do
+--rivet:player
+			local by_id = shape.key == "int" or shape.key == "Player"
+			local key_fits, key = rivet_decode(shape.key, if by_id then tonumber(k) else k)
+--rivet:else player
 			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+--rivet:end player
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -2036,7 +2062,12 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			local at = if item == true then k else item
 			local fits, value = false, nil
 			if item ~= false then
+--rivet:player
+				local by_id = shape.key == "int" or shape.key == "Player"
+				fits, value = rivet_decode(shape.key, if item == true and by_id then tonumber(k) else at)
+--rivet:else player
 				fits, value = rivet_decode(shape.key, if item == true and shape.key == "int" then tonumber(k) else at)
+--rivet:end player
 			end
 			if fits then
 				out[value] = true
@@ -2157,6 +2188,10 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			return utf8.len(v) ~= nil, v
 		elseif shape == "bool" then
 			return true, v
+--rivet:player
+		elseif shape == "Player" then
+			return true, v.UserId
+--rivet:end player
 		end
 		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
 			elseif shape == "Color3" then { v.R, v.G, v.B }
@@ -2240,7 +2275,13 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in v do
+--rivet:player
+			local key = if type(shape.key) == "table" then shape.key.cases[k + 1]
+				elseif shape.key == "Player" then tostring(k.UserId)
+				else tostring(k)
+--rivet:else player
 			local key = if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)
+--rivet:end player
 --rivet:keep
 			local part = if left ~= nil then left[key] else nil
 			local fits, value = rivet_encode(shape.map, item, keep, if part ~= nil then part.rest else nil)
@@ -2269,7 +2310,13 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if shape.key == "string" and utf8.len(k) == nil then
 				return false, nil
 			end
+--rivet:player
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1]
+				elseif shape.key == "Player" then tostring(k.UserId)
+				else tostring(k)] = true
+--rivet:else player
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
+--rivet:end player
 		end
 --rivet:keep
 		if left ~= nil then

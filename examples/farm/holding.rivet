@@ -1,0 +1,179 @@
+use rivet.act.{RATE}
+use rivet.window.{fit, room}
+use arena.{arena, screen}
+use bots.{begin_all}
+use loading.{loading}
+use numbers.{METRE, numbers}
+use soldier.{Side, Soldier, fallen, start}
+use view.{away}
+
+-- What the fight is for: the farm. The side that stands in it alone takes it, and has it until the other side does.
+-- Who has had it long enough wins, and both begin again at their walls.
+
+-- The house, the barn and the yard's wall about them, in metres.
+let WEST = -20
+let EAST = 22
+let NORTH = -27
+let SOUTH = 10
+
+pub struct Farm {
+    holder: Side? = nil
+
+    -- Seconds each side has had it.
+    south: int = 0
+    north: int = 0
+
+    -- Who has won it, until it begins again.
+    won: Side? = nil
+
+    fn held_by(self, side: Side) -> int {
+        if side == .South { self.south } else { self.north }
+    }
+}
+
+pub synced var farm = Farm()
+var begins_in = 0
+
+fn stands_in(man: Soldier) -> bool {
+    let at = man.near.body.at / METRE
+    not fallen(man.near) and at.X > WEST and at.X < EAST and at.Z > NORTH and at.Z < SOUTH
+}
+
+-- Once a second.
+fn count() {
+    if farm.won != nil {
+        begins_in -= 1
+
+        if begins_in <= 0 {
+            farm = Farm()
+            begin_all()
+
+            for man in arena.at.all {
+                start(man)
+            }
+        }
+
+        return
+    }
+
+    let south = arena.at.all.any(|man| man.near.side == .South and stands_in(man))
+    let north = arena.at.all.any(|man| man.near.side == .North and stands_in(man))
+
+    if south != north {
+        farm.holder = if south { .South } else { .North }
+    }
+
+    match farm.holder ?? return {
+        South => farm.south += 1
+        North => farm.north += 1
+    }
+
+    if farm.held_by(farm.holder!) >= numbers.fighting.holds_for {
+        farm.won = farm.holder
+        begins_in = numbers.fighting.begins_again_in
+    }
+}
+
+pub fn hold_farm(tick: int) {
+    if tick % RATE == 0 {
+        count()
+    }
+}
+
+------------------------------------------------------------------------
+-- What a player reads of it
+------------------------------------------------------------------------
+
+fn clock(seconds: int) -> string {
+    string.format("%d:%02d", seconds // 60, seconds % 60)
+}
+
+fn who(side: Side, mine: Side) -> string {
+    if side == mine { "Your side" } else { "The other side" }
+}
+
+pub fn standing_of(farm: Farm, mine: Side) -> string {
+    if let won = farm.won {
+        return "{who(won, mine)} has won the farm. It begins again at the walls"
+    }
+
+    let holder = farm.holder ?? return "Nobody holds the farm"
+    "{who(holder, mine)} holds the farm: {clock(farm.held_by(holder))} of {clock(numbers.fighting.holds_for)}"
+}
+
+client var mine: Side? = nil
+
+client fn board() -> ScreenGui {
+    ScreenGui(Name: "Farm", ResetOnSpawn: false) {
+        fit()
+
+        TextLabel(
+            Text: if let side = mine { standing_of(farm, side) } else { "" },
+            Visible: mine != nil and not loading and not away,
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 8),
+            AutomaticSize: .XY,
+            BackgroundColor3: Color3.fromRGB(16, 16, 18),
+            BackgroundTransparency: 0.35,
+            BorderSizePixel: 0,
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextSize: if room().X < 600 { 18 } else { 22 },
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+
+            UIPadding(
+                PaddingTop: UDim(0, 5),
+                PaddingBottom: UDim(0, 5),
+                PaddingLeft: UDim(0, 12),
+                PaddingRight: UDim(0, 12),
+            )
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    board().Parent = gui
+
+    while screen.own() == nil {
+        await task.wait(0.2)
+    }
+
+    mine = screen.own()!.near.side
+}
+
+test("who stands in the farm alone takes it, keeps it when they leave, and wins it with time") {
+    numbers.fighting.a_side = 0
+    numbers.fighting.holds_for = 10
+    numbers.fighting.begins_again_in = 2
+
+    let one = arena.add()
+    one.near.side = .South
+    one.kept().home = Vector3(0, 0, 41) * METRE
+    start(one)
+    let other = arena.add()
+    other.near.side = .North
+    other.kept().home = Vector3(0, 0, -50) * METRE
+    start(other)
+    await task.wait(2)
+    expect(standing_of(farm, .South) == "Nobody holds the farm")
+
+    one.near.body.at = Vector3(0, 0, 0)
+    await task.wait(2.1)
+    expect(farm.holder == .South and farm.south >= 2)
+    expect(standing_of(farm, .North) == "The other side holds the farm: 0:0{farm.south} of 0:10")
+
+    other.near.body.at = Vector3(5, 0, 5) * METRE
+    await task.wait(1.1)
+    expect(farm.holder == .South)
+
+    one.near.body.at = Vector3(0, 0, 41) * METRE
+    await task.wait(1.1)
+    expect(farm.holder == .North and farm.south < 6)
+
+    await task.wait(9.5)
+    expect(farm.won == .North)
+    await task.wait(3)
+    expect(farm.won == nil and farm.north == 0 and other.near.body.at.Z < -49 * METRE)
+}

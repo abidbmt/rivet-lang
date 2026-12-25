@@ -113,6 +113,22 @@ fn stops(squad: Squad) -> bool {
     }
 }
 
+-- How many times as much hits those who don't face the fire.
+fn side_factor(squad: Squad, foe: Squad) -> number {
+    if foe.kind.on_wheels() {
+        return 1
+    }
+
+    if foe.shape == .Column {
+        return PACKED
+    }
+
+    let way = squad.at - foe.at
+    let ahead = dot(way, foe.front) / math.max(way.Magnitude, 1)
+
+    if ahead > 0.6 { 1 } else if ahead > -0.4 { FROM_SIDE } else { FROM_BEHIND }
+}
+
 -- How much of a squad's fire hits, by where the other stands and how.
 fn hits(squad: Squad, foe: Squad) -> number {
     let kit = squad.kit
@@ -126,18 +142,6 @@ fn hits(squad: Squad, foe: Squad) -> number {
         return by_range * by_walk * kit.on_cars * grenades
     }
 
-    let ahead = dot(way, foe.front) / math.max(far, 1)
-
-    let by_side = if foe.shape == .Column {
-        PACKED
-    } else if ahead > 0.6 {
-        1
-    } else if ahead > -0.4 {
-        FROM_SIDE
-    } else {
-        FROM_BEHIND
-    }
-
     let cover = if foe.stood > DUG_IN {
         IN_HOLES
     } else if FIELD.in_wood(foe.at) {
@@ -148,16 +152,25 @@ fn hits(squad: Squad, foe: Squad) -> number {
         1
     }
 
-    by_range * by_walk * by_side * cover
+    by_range * by_walk * side_factor(squad, foe) * cover
+}
+
+pub fn is_dug_in(squad: Squad) -> bool {
+    squad.stood > DUG_IN
 }
 
 -- Whether shells hardly touch it.
 pub fn in_cover(squad: Squad) -> bool {
-    squad.stood > DUG_IN or FIELD.in_wood(squad.at)
+    is_dug_in(squad) or FIELD.in_wood(squad.at)
 }
 
 fn shoot(squad: Squad, foe: Squad, tick: int) {
     let kit = squad.kit
+
+    if foe.shape == .Line and side_factor(squad, foe) > 1 {
+        foe.flanked_at = tick
+    }
+
     let fire = kit.power * squad.men.len() * (1 - squad.pinned * 0.7) * hits(squad, foe) * (LOOK_EVERY * STEP)
     foe.fired_at = tick
     pin(foe, fire / 100 * kit.pins * PINS)
@@ -169,6 +182,9 @@ pub fn pin(squad: Squad, by: number) {
         squad.pinned = math.min(squad.pinned + by, 1)
     }
 }
+
+-- Men of each side who fell in this war.
+pub let fallen: [Side: int] = [:]
 
 let dying: [Squad] = []
 
@@ -184,6 +200,7 @@ pub fn hurt(squad: Squad, by: number, tick: int) {
 
 pub fn fall(squad: Squad, number: int, tick: int) {
     squad.men.retain(|other| other != number)
+    fallen[squad.side] += 1
 
     if squad.men.len() == 0 {
         dying.push(squad)

@@ -17,7 +17,7 @@ use shapes.{limbs_met}
 use soldier.{Noise, Soldier}
 use sounds.{CASE, SELECT, SOUNDS, WHINE}
 use told.{say}
-use view.{away, gun, held, shoulders, shown}
+use view.{away, free, gun, held, shoulders, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -38,12 +38,12 @@ pub client fn draw_gun() {
         return
     }
 
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders)
+    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free)
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {
         after(0.4) {
-            say(by_feel(rifle, numbers.man.shooting), 1.6)
+            say("The magazine: {by_feel(rifle, numbers.man.shooting)}", 2.4)
         }
     }
 }

@@ -1,7 +1,8 @@
 use march.{STEP}
 use ground.{dot}
 use sides.{Side}
-use squads.{Squad, Kind}
+use squads.{Squad, Kind, breaks}
+use fight.{is_dug_in}
 
 -- What a client is told of squads. It moves each on by itself, straight ahead at the pace it was last told, and
 -- the server does the same sum: it speaks only of those who are no longer where the clients think, or who changed.
@@ -14,6 +15,25 @@ let FARTHEST = 4095         -- the last place of the map
 let TURNS = 64              -- ways to face
 let LEVELS = 15             -- how whole a car is, and
 let PINS = 3                -- how pinned a squad, in so many steps
+
+-- What a player should know of how a squad fares.
+pub enum Plight {
+    None
+    Flanked                 -- fired at from its side or from behind
+    DugIn
+    Runs                    -- home, and hears no order
+
+    fn number(self) -> int {
+        match self {
+            None => 0
+            Flanked => 1
+            DugIn => 2
+            Runs => 3
+        }
+    }
+}
+
+let SHOWS = 30              -- steps that a sign says so after such a shot
 
 pub struct Word {
     id: int
@@ -28,6 +48,7 @@ pub struct Word {
     pinned: int
     foe: int                -- whom it fires at, 0 for nobody
     shells: int
+    plight: Plight
 
     fn at(self) -> Vector3 {
         Vector3(self.x / SPOTS, 0, self.z / SPOTS)
@@ -66,7 +87,19 @@ fn bit(number: int) -> int {
     bit32.lshift(1, number - 1)
 }
 
-pub fn word_of(squad: Squad) -> Word {
+fn plight_of(squad: Squad, tick: int) -> Plight {
+    if breaks(squad, tick) {
+        .Runs
+    } else if tick - squad.flanked_at < SHOWS {
+        .Flanked
+    } else if is_dug_in(squad) and not squad.kind.on_wheels() {
+        .DugIn
+    } else {
+        .None
+    }
+}
+
+pub fn word_of(squad: Squad, tick: int) -> Word {
     var men = 0
 
     for number in squad.men {
@@ -86,6 +119,7 @@ pub fn word_of(squad: Squad) -> Word {
         pinned: math.clamp(math.ceil(squad.pinned * PINS - 0.2), 0, PINS),
         foe: math.clamp(squad.foe?.id ?? 0, 0, 4095),
         shells: math.clamp(squad.shells, 0, 15),
+        plight: plight_of(squad, tick),
     )
 }
 
@@ -93,7 +127,7 @@ pub fn word_of(squad: Squad) -> Word {
 fn state_of(word: Word) -> int {
     let hull = if word.men == 1 { word.whole } else { 0 }
     let own = ((word.men * 4 + word.pinned) * 16 + hull) * 16 + word.shells
-    (own * 4096 + word.foe) * 2 + (if word.line { 1 } else { 0 })
+    ((own * 4096 + word.foe) * 4 + word.plight.number()) * 2 + (if word.line { 1 } else { 0 })
 }
 
 -- Where the clients think that a squad is.
@@ -111,7 +145,7 @@ pub fn compare(tick: int) -> [Astray] {
     let astray: [Astray] = []
 
     for squad in Squad {
-        let word = word_of(squad)
+        let word = word_of(squad, tick)
         let off = (squad.at - thought(squad, tick)).Magnitude
         let halted = squad.told_speed.Magnitude > 0 and word.pace == 0
         let turned = dot(squad.told_front, squad.front) < ALIKE

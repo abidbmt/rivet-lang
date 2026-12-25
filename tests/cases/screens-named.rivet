@@ -1,0 +1,53 @@
+-- A block that names what it makes stands among the lines around it: its names follow all the same.
+
+client var picking = 1
+
+client remote fn pick(next: int) {
+    picking = next
+}
+
+client remote fn shown() -> string {
+    let gui = Players.LocalPlayer!.PlayerGui!
+    let out: [string] = []
+
+    for x in gui.GetDescendants() {
+        if let label = x as? TextLabel {
+            out.push("{label.Name}: {label.Text}")
+        }
+    }
+
+    out.join(", ")
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    let first = "{picking}"
+
+    ScreenGui(Name: "Picks", Parent: gui) {
+        let says = "{picking}"
+        let twice = "{says}, {says}"
+        let title = TextLabel(Name: "Title", Text: twice)
+
+        -- What a handler names is its own, worked out as it runs.
+        on title.MouseEnter {
+            let over = "{picking}"
+            TextLabel(Name: "Over", Text: over, Parent: gui)
+        }
+
+        Frame(Name: "In") {
+            let more = "{picking} more"
+            TextLabel(Name: "More", Text: more)
+        }
+
+        TextLabel(Name: "First", Text: first)
+    }
+}
+
+test("a name in a screen's block follows") {
+    let ana = await join("Ana")
+
+    expect(await shown(ana) == "Title: 1, 1, More: 1 more, First: 1")
+
+    pick(ana, 2)
+    expect(await shown(ana) == "Title: 2, 2, More: 2 more, First: 1")
+}
