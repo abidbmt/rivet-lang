@@ -1,6 +1,8 @@
--- How a foot goes through the air in the steps that a walk doesn't have: measured from people who did them. From "Open
--- Motion Project" by ACCAD, The Ohio State University, CC BY 3.0, changed: each is one step of one recording, in ten
--- parts.
+-- How a foot goes through the air in the steps that a walk doesn't have, measured from people who did them.
+-- `rivet.feet` uses it. A game doesn't read it itself.
+--
+-- From "Open Motion Project" by ACCAD, The Ohio State University, CC BY 3.0, changed: each is one step of one
+-- recording, in ten parts. Those on stairs are from Carnegie Mellon's. docs/guides/soldier.md has the lines for a game's credits.toml.
 
 pub struct Swing {
     -- Seconds that it took.

@@ -1,5 +1,7 @@
--- The soldier's 21 joints, as model/mesh.py lays them out. A joint's own frame has X right, Y up the limb and Z
--- back, so a pose is written straight from where the joints are. Lengths are studs.
+-- The 21 joints of the soldier that `rivet.figure` moves, and what turns two ends into a bent limb. A game doesn't read it itself.
+--
+-- A joint's own frame has X right, Y up the limb and Z back, so a pose is written straight from where the joints are.
+-- Lengths are studs.
 
 -- From each joint to the next, standing straight. The left side has X the other way round.
 pub let BELLY_AT = Vector3(0, 0.430, 0.006)

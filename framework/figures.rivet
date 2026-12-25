@@ -1,9 +1,19 @@
-use numbers.{METRE}
-use pose.{Drawn, draw_body}
-use body.{Glance, Stance, flat_speed}
-use field.{Field}
-use soldier.{fallen}
-use steps.{Pace, Stride, make_steps, on_from, pace_of, step_of}
+-- How much of a frame each soldier gets: whoever is near is worked out by themselves, whoever is far away takes a step
+-- that many share. `rivet.others` does it. A game asks it what the camera sees. How to use it: docs/guides/soldier.md.
+--
+--     use rivet.figures.{eye_now}
+--
+--     client {
+--         let eye = eye_now()
+--         print("a metre over there is {eye.size(Vector3(0, 0, -100))} pixels")
+--     }
+
+use rivet.metre.{METRE}
+use rivet.figure.{Drawn, draw_body}
+use rivet.person.{Glance, Stance, flat_speed}
+use rivet.gaits.{Going, Stride, make_steps, on_from, pace_of, step_of}
+use rivet.rifle.{Handling}
+use rivet.walk.{Ground, Walls}
 
 -- Soldiers far away cost little. They take their steps from rows that all of them share, and only who is near, or
 -- does something of their own, is worked out by themselves, as often as the eye can tell.
@@ -36,7 +46,7 @@ pub struct Body {
 
     -- The shared step they are at and the row it is from, or `nil` for one worked out by themselves.
     step: Stride? = nil
-    pace: Pace? = nil
+    pace: Going? = nil
 
     -- Where the feet were and which way the look was, for the pose that is shown.
     at: CFrame = CFrame()
@@ -49,6 +59,11 @@ pub struct Body {
 
     fn gun(self) -> CFrame {
         if let step = self.step { self.at * step.pose.gun } else { self.drawn.pose.gun }
+    }
+
+    -- The middle of the head.
+    fn head(self) -> CFrame {
+        (if let step = self.step { self.at * step.pose.joints[5] } else { self.drawn.pose.joints[5] }) * CFrame(0, 0.37, -0.05)
     }
 
     fn chest(self) -> Vector3 {
@@ -112,19 +127,19 @@ pub fn size_of(pixels: number) -> int {
 }
 
 -- Once a frame, after everybody is drawn: what it took says from how far away the shared steps begin.
-pub client fn drawn_all() {
+pub client fn drawn_all(how: Handling) {
     shared = math.clamp(shared * if spent > MOST { 1.1 } else { 0.98 }, SHARED, 200)
     spent = 0
-    make_steps(6)
+    make_steps(6, how)
 }
 
 -- Gives one far away their shared step, and says whether there is one for what they do.
-pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool, dt: number) -> bool {
+pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool, dt: number, how: Handling) -> bool {
     if seen and pixels > shared * if body.step == nil { 1 } else { 1.15 } {
         return false
     }
 
-    let pace = pace_of(glance.near, glance.raised) ?? return false
+    let pace = pace_of(glance.near, glance.raised, how) ?? return false
     let fine = if not seen { 8 } else if pixels > 7 { 1 } else if pixels > 3.5 { 2 } else { 4 }
     body.step = step_of(pace, glance.stride, fine) ?? return false
     let each = math.max(math.max(flat_speed(glance.near), 0.5) * dt * pixels, 1e-6)
@@ -152,7 +167,7 @@ pub client fn goes_along(body: Body, glance: Glance, dt: number) -> bool {
 }
 
 -- One soldier worked out by themselves, at so many pixels a metre, seen or not.
-pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pixels: number, seen: bool) {
+pub client fn draw_far[G: Ground + Walls](body: Body, stance: Stance, field: G, dt: number, pixels: number, seen: bool) {
     let near = stance.near
 
     if let step = body.step {
@@ -176,12 +191,12 @@ pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pix
 }
 
 -- Worked out anew each so many frames, and moved along as it was between them.
-fn draw_often(figure: Drawn, stance: Stance, field: Field, dt: number, every: int) {
+fn draw_often[G: Ground + Walls](figure: Drawn, stance: Stance, field: G, dt: number, every: int) {
     figure.waits += 1
     figure.late += dt
 
     -- A shot is seen in its own frame, and a fall from its beginning.
-    let now = figure.shot != nil or (figure.fall == nil and fallen(stance.near))
+    let now = figure.shot != nil or (figure.fall == nil and stance.near.posture is .Lies)
 
     if figure.waits < every and figure.known and not now {
         figure.moved = stance.feet - figure.at
