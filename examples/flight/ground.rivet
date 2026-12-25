@@ -6,10 +6,15 @@ use units.{GRAVITY, STUD, studs}
 -- also with a pilot who has fainted. The real one's computer (Auto GCAS) knows the hills too; this one knows the sea.
 let PULL = 5.0
 
--- How long until the wings are level, in seconds for each radian, and until the pull is there. How much it leaves.
+-- How long until the wings are level, in seconds for each radian, and until the pull is there.
 let ROLLS = 0.2
 let WAITS = 0.75
+
+-- How many metres it leaves over the sea and over a hill, where trees are 20 m high. Who flies lower than that by their own
+-- hand may: then it leaves a good half of what they have.
 let LEAVES = 60.0
+let LEAVES_HILL = 26.0
+let PART = 0.6
 
 -- How far the wings are from level, in radians, to the side the stick has to go.
 fn leans(body: Body) -> number {
@@ -35,7 +40,6 @@ fn sinks(body: Body, load: number) -> number {
     (speed ^ 2 / GRAVITY + first) * part + waits
 }
 
--- Whether it holds the stick now. Once it does, until the aircraft climbs.
 -- Whether it would hit a hill in the next seconds: straight on, or, with `pulls`, though it pulled up now.
 fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
     let at = body.at * STUD
@@ -46,14 +50,16 @@ fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
     }
 
     let waits = WAITS + math.abs(leans(body)) * ROLLS + math.max(1 - load, 0) * 0.35
+    let leaves = math.min(LEAVES_HILL, math.max(at.Y - ground_at(at), 0) * PART)
 
-    for k in 1..12 {
-        let t = k * 0.5
+    -- Haven's mountains take eight seconds of climbing.
+    for k in 1..if pulls { 22 } else { 16 } {
+        let t = if k <= 8 { k * 0.25 } else { k * 0.5 - 2 }
         let rises = if pulls { (PULL - 1) * GRAVITY / 2 * math.max(t - waits, 0) ^ 2 } else { 0 }
         let there = at + body.speed * t + Vector3(0, rises, 0)
         let hill = ground_at(there)
 
-        if hill > 1 and there.Y - hill < LEAVES {
+        if hill > 1 and there.Y - hill < leaves {
             return true
         }
     }
@@ -61,6 +67,7 @@ fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
     false
 }
 
+-- Whether it holds the stick now. Once it does, until the aircraft climbs.
 pub fn saves(body: Body, load: number, was: bool) -> bool {
     if meets_hill(body, load, not was) {
         return true
@@ -70,7 +77,8 @@ pub fn saves(body: Body, load: number, was: bool) -> bool {
         return false
     }
 
-    was or (body.speed.Y < -3 and body.at.Y * STUD - sinks(body, load) < LEAVES)
+    let height = body.at.Y * STUD
+    was or (body.speed.Y < -3 and height - sinks(body, load) < math.min(LEAVES, height * PART))
 }
 
 pub fn pulls_up(body: Body, load: number, stick: Stick) {
@@ -165,5 +173,42 @@ test("it climbs over a hill ahead by itself, and lets one fly beside it") {
 
         print("over a hill of {math.round(top)} m: {string.format("%.1f", steps / 60)} s by itself, {math.round(nearest)} m from the ground at the nearest, then {math.round(body.at.Y * STUD)} m high")
         expect(nearest > 5)
+    }
+}
+
+test("one may fly low over land by one's own hand, and it still pulls up from a dive there") {
+    -- The grass beside the runway, by a hand that holds the height, or goes down at so many metres each second.
+    for (height, sink, held) in [(14, 0, false), (40, 3, false), (40, 12, true), (300, 50, true)] {
+        let from = Vector3(500, 0, -9100)
+        let body = Body(at: (from + Vector3(0, ground_at(from) + height, 0)) / STUD, speed: Vector3(180, -sink, 0), power: 20)
+
+        -- Its nose a little over its way, as it has to be to fly level.
+        let turned = CFrame.lookAt(Vector3.zero, body.speed + Vector3(0, 11, 0))
+        let (axis, angle) = turned.ToAxisAngle()
+        body.turned = axis * math.sin(angle / 2)
+        body.turned_w = math.cos(angle / 2)
+        let inside = Inside(fuel: 1500)
+        let stick = Stick(throttle: 0.4)
+        var holds = false
+        var held_once = false
+        var nearest = 1e9
+
+        for _ in 1..60 * 8 {
+            stick.pitch = math.clamp((-sink - body.speed.Y) * 0.04, -0.2, 0.3)
+            stick.roll = 0
+            holds = saves(body, inside.load, holds)
+            held_once = held_once or holds
+
+            if holds {
+                pulls_up(body, inside.load, stick)
+            }
+
+            fly(body, inside, stick, 1 / 60, PARTS)
+            nearest = math.min(nearest, body.at.Y * STUD - ground_at(body.at * STUD))
+        }
+
+        print("{height} m over the plain, down at {sink} m/s: {if held_once { "it pulls up" } else { "it leaves one alone" }}, {string.format("%.1f", nearest)} m at the lowest")
+        expect(held_once == held)
+        expect(nearest > 3)
     }
 }

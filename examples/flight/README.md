@@ -38,6 +38,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [glint.rivet](glint.rivet) | The waves, and the sun's road on them, worked out for each piece of water from the sun and the eye |
 | [field.rivet](field.rivet) | The airfield on the island Haven |
 | [hills.rivet](hills.rivet) | How high the ground stands at a place, for landing and crashing, read from [heights.rivet](heights.rivet), which art/land.py writes |
+| [stands.rivet](stands.rivet) | The trees, houses, sheds and the tower that one can fly into, read from [grows.rivet](grows.rivet), which art/stands.py writes from the drawn shapes. Run it after art/land.py |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
@@ -77,7 +78,7 @@ K shows every key. Until then one line at a time says what is of use just now, a
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
 | The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by N or a gamepad, is only warned | ours |
-| The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea and the islands' hills |
+| The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea and the islands' hills, but no tree or house. Who flies lower than 26 m over land by their own hand may (that number is ours) |
 | Wheels 7 ft 9 in and 13 ft 2 in apart, out below 300 knots, the nose wheel turns 32° | the same | [T.O. 1F-16A-1](https://archive.org/details/f-16ab-flight-manual), 1-2, 1-46, 2-14 |
 | The last mile: 13° to the air at 125 knots, and 4 more for each 1,000 lb of fuel | 12.0° to 12.7° | T.O. 1F-16A-1, figure 2-3 |
 | It comes in 8 knots faster, at 11°, to see the runway over the nose, and touches at 13° | 10.7° to 11.1°, down at 13° | T.O. 1F-16A-1, "Landing configuration" |
@@ -122,7 +123,7 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 | Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
 | The wheels one sees stand on the runway | main.rivet |
 
-Not solid yet: trees, houses, the airfield's sheds and its tower, and another aircraft. One flies through them.
+What one sees is what one hits: trees (their outermost twigs give way), houses, the airfield's sheds and its tower, and another aircraft within 7 m of one's middle, which brings both down.
 
 ## Whose numbers
 
