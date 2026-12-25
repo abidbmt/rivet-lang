@@ -1,0 +1,84 @@
+use dressed.{dressed}
+use field.{Stuff}
+use hills.{ground_beyond}
+use look.{HILLS}
+use mesh.{cut, reach}
+use numbers.{METRE}
+use rivet.boxes.{Box}
+use valley.{field, road}
+
+-- What is drawn is what blocks.
+
+-- Shapes that a man or a truck cannot go through.
+fn blocks(name: string) -> bool {
+    ["Wall1", "Wall2", "Wall3", "Low1", "Low2", "Hedge1Bank", "Hedge2Bank", "Sandbags", "Barn"].contains(name)
+}
+
+fn covers(box: Box[Stuff], at: Vector3) -> bool {
+    let off = CFrame.Angles(0, box.turn, 0).VectorToObjectSpace(at - box.at)
+    math.abs(off.X) < box.size.X / 2 and math.abs(off.Y) < box.size.Y / 2 and math.abs(off.Z) < box.size.Z / 2
+}
+
+test("every box has a look, and every wall that is drawn has its box") {
+    for i in 1..field.boxes.len() {
+        expect((dressed.faced[i] != nil) != dressed.shaped.has(i))
+    }
+
+    let shown = dressed.country.filter(|one| blocks(one.name))
+    let bare = shown.filter(|one| not field.boxes.any(|box| covers(box, (one.at.Position + Vector3(0, 0.4, 0)) * METRE)))
+
+    for one in bare {
+        print("{one.name} at {one.at.Position} has no box")
+    }
+
+    print("{shown.len()} walls, banks and hedges are drawn over {field.boxes.len()} boxes")
+    expect(bare.len() == 0)
+}
+
+test("nothing solid stands on the road between the camp and the farm") {
+    let points = road()
+    var blocked = 0
+
+    for i in 2..7 {
+        let way = points[i] - points[i - 1]
+
+        for step in 0..math.floor(way.Magnitude / 2) {
+            let at = points[i - 1] + way.Unit * step * 2
+            let across = Vector3(-way.Unit.Z, 0, way.Unit.X)
+
+            for off in [-4, -2, 0, 2, 4] {
+                let eye = (at + across * off + Vector3(0, 0.6, 0)) * METRE
+
+                for box in field.boxes {
+                    if covers(box, eye) {
+                        print("{box.stuff} {box.size / METRE} at {box.at / METRE}, {off} m from the road")
+                        blocked += 1
+                    }
+                }
+            }
+        }
+    }
+
+    expect(blocked == 0)
+}
+
+test("nobody stands unseen inside a hedge") {
+    let deep = field.boxes.filter(|box| box.stuff == .Leaves and box.bottom < METRE and math.min(box.size.X, box.size.Z) > 0.7 * METRE)
+    let open = deep.filter(|box| not field.boxes.any(|other| other.stuff.stops() and covers(other, Vector3(box.at.X, 0.3 * METRE, box.at.Z))))
+
+    for box in open {
+        print("{box.size / METRE} at {box.at / METRE}")
+    }
+
+    print("{open.len()} of {deep.len()} are open")
+    expect(open.len() == 0)
+}
+
+test("Roblox takes every piece of the hills") {
+    for piece in cut(ground_beyond(HILLS)) {
+        let (least, most) = reach(piece)
+        let size = (most - least) * METRE
+        expect(math.max(size.X, size.Y, size.Z) < 2047)
+        expect(piece.sides.len() <= 20_000)
+    }
+}
