@@ -1,0 +1,75 @@
+-- How people walk and run, in numbers, for a body of any size: how long a step is, how long a foot stays down, how the
+-- body rises and falls. `rivet.walk` and `rivet.others` go by it, and so can any figure of your own.
+--
+--     use rivet.steps.{down_at, stride_at}
+--
+--     let SPEED = 2.8                               -- metres a second
+--
+--     let stride = stride_at(SPEED)                 -- two steps: 2.04 metres
+--     let seconds = stride / SPEED
+--     print("{2 / seconds} steps a second, each foot down for {down_at(SPEED) * seconds} seconds")
+--
+-- Lengths are metres and speeds metres a second. `aside` is how much somebody goes sideways or backwards, 0 to 1, and
+-- `size` is how tall they are against a grown person of 1.78 metres. The numbers are of people who were measured: 115
+-- runners from 2.5 to 3.6 metres a second (Patoz and others 2022, PMC9760857), and walkers at 1.3 and 1.8 (PMC1628350,
+-- PMC7388584).
+
+let TAU = 2 * math.pi
+
+-- Nobody's steps get shorter than at this speed.
+let SLOWEST = 0.6
+
+-- How much shorter steps are sideways and backwards, and all in all in small steps to the side: any longer, and the
+-- feet would cross where they close up, or the legs do the splits.
+let ASIDE = 0.2
+let TO_THE_SIDE = 0.4
+
+-- A small body goes at its own speed as a big one goes at a higher.
+fn sized(speed: number, size: number) -> number {
+    speed / math.sqrt(size)
+}
+
+-- How much somebody runs at a speed, 0 to 1: at about two metres a second, people go over from a walk to a run.
+pub fn run_share(speed: number, size: number = 1) -> number {
+    math.clamp((sized(speed, size) - 1.8) / 0.5, 0, 1)
+}
+
+-- How much somebody goes in small steps, 0 to 1: `crouched`, or slowly, as with a rifle at the eye.
+pub fn shuffles(speed: number, crouched: number = 0, size: number = 1) -> number {
+    math.max(crouched, 1 - run_share(speed, size))
+}
+
+-- How much a way that is so many radians off the look goes to the side, 0 to 1, more or less straight there.
+pub fn sideways(way: number) -> number {
+    math.clamp((math.abs(math.sin(way)) - 0.75) / 0.2, 0, 1)
+}
+
+-- Metres of ground for two steps. `sidesteps` is how much they are small ones to the side: `shuffles` by `sideways`.
+pub fn stride_at(speed: number, aside: number = 0, size: number = 1, sidesteps: number = 0) -> number {
+    let fast = sized(speed, size)
+    let long = math.lerp(0.67 + 0.52 * math.max(fast, SLOWEST), 0.32 + 0.615 * fast, run_share(fast))
+    long * math.lerp(1 - ASIDE * aside, 1 - TO_THE_SIDE, sidesteps) * size
+}
+
+-- The share of a stride for which one foot is on the ground. Nobody flies sideways or backwards.
+pub fn down_at(speed: number, aside: number = 0, size: number = 1) -> number {
+    let fast = sized(speed, size)
+    let share = math.lerp(0.7 - 0.08 * math.max(fast, 1), math.max(0.49 - 0.046 * fast, 0.22), run_share(fast))
+    math.lerp(share, math.max(share, 0.54), aside)
+}
+
+-- How far the body is above or below its middle height, so many strides after the left foot came down. A walker is
+-- highest over the foot that is down. A runner is lowest there, on a bent knee, and highest in the air.
+pub fn rise_at(strides: number, speed: number, aside: number = 0, size: number = 1) -> number {
+    let walks = -0.02 * math.cos(2 * TAU * strides) * math.min(sized(speed, size) / 1.5, 1)
+    let runs = -0.036 * math.cos(2 * TAU * (strides - down_at(speed, aside, size) / 2))
+    math.lerp(walks, runs, run_share(speed, size) * (1 - aside)) * size
+}
+
+-- How far the hips turn from the look for who goes a `way` against it, in radians to the left: towards it, forwards or
+-- backwards, as far as the back lets them. `shuffles` is how much they go in small steps instead, 0 to 1, with the hips
+-- nearly where the look is and no foot past the other.
+pub fn hips_to(way: number, backwards: bool = false, shuffles: number = 0) -> number {
+    let there = if backwards { (way + TAU) % TAU - math.pi } else { way }
+    math.clamp(there, -1.15 + 0.6 * shuffles, 1 - 0.6 * shuffles)
+}

@@ -54,6 +54,27 @@ test("the sword that is drawn is the one that cuts, within a hand's width") {
     }
 }
 
+test("late news of a fall is shown from its beginning, and whoever lies as they are first drawn lies") {
+    let (server, man) = alone(1)
+    let one = KINDS[1]
+    let known = figure(one, man.near.at)
+    let _ = known.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+    man.near.fight.go(.Fallen)
+
+    for _ in 1..RATE {
+        server.turn()
+    }
+
+    let new = figure(one, man.near.at)
+
+    for body in [known, new] {
+        let _ = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+    }
+
+    expect(known.carriage.lies < 0.05)
+    expect(new.carriage.lies == 1)
+}
+
 test("the streak behind a cut lies on the way that the tip came") {
     for (kind, one) in KINDS.enumerate() {
         for place in 1..one.kit.count() {

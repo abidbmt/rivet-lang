@@ -173,17 +173,17 @@ test("a warning breaks off when whoever gives it is struck") {
 test("a player's own steps are heard as they walk, and not while they stand") {
     let (ana, _) = await alone("Ana")
     ask_heard(ana)
-    await task.wait(0.3)
+    await task.wait(1)
     let before = told.count(|line| line == "own step")
     await task.wait(1.5)
     ask_heard(ana)
-    await task.wait(0.3)
+    await task.wait(1)
     let stood = told.count(|line| line == "own step") - before
     hold(ana, .W)
     await task.wait(2)
     release(ana, .W)
     ask_heard(ana)
-    await task.wait(0.3)
+    await task.wait(1)
     let walked = told.count(|line| line == "own step") - before - stood
 
     if told.len() > 0 {

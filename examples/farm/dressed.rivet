@@ -41,7 +41,7 @@ pub fn lay_ground() {
     terrain.SetMaterialSlot(slot(.Grass), .LeafyGrass, "Turf", Color3.fromRGB(205, 235, 175))
     terrain.SetMaterialSlot(slot(.Dry), .LeafyGrass, "Turf", Color3.fromRGB(220, 232, 180))
     terrain.SetMaterialSlot(slot(.Mud), .Mud, "Mud", white)
-    terrain.SetMaterialSlot(slot(.Track), .Ground, "Track", white)
+    terrain.SetMaterialSlot(slot(.Track), .Ground, "Track", Color3.fromRGB(182, 164, 142))
 
     let kinds: [[[int]]] = []
     let fulls: [[[number]]] = []
