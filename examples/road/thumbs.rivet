@@ -1,0 +1,24 @@
+-- What a thumb on a controller asks for: by how far a stick is pushed, not only that it is.
+
+-- A stick that is let go of never stands quite in the middle. So far it counts for nothing, and from there on it begins
+-- at nothing.
+let LOOSE = 0.12
+
+-- Fine in the middle and all of it at the end, so that a small push is a small correction. A key is all of it at once.
+pub fn pushed(stick: Vector2) -> Vector2 {
+    let far = math.min(stick.Magnitude, 1)
+
+    if far <= LOOSE {
+        return Vector2.zero
+    }
+
+    let share = (far - LOOSE) / (1 - LOOSE)
+    stick.Unit * (share * (0.4 + 0.6 * share * share))
+}
+
+test("a stick let go of asks for nothing, halfway for less than half, and at its end for all") {
+    expect(pushed(Vector2(0.1, 0)) == Vector2.zero)
+    let half = pushed(Vector2(0.5, 0)).X
+    expect(half > 0.15 and half < 0.35)
+    expect(pushed(Vector2(-1, 0)) == Vector2(-1, 0))
+}

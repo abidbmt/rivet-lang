@@ -13,6 +13,7 @@ use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of}
+use thumbs.{pushed}
 use umpire.{give_it_up}
 use vehicle.{Turret}
 
@@ -36,6 +37,10 @@ let FAR = 1000           -- metres: where the gun and the picture from behind me
 let INTO = 1 / 0.55 / RATE
 let BACK = 1 / 0.2 / RATE
 
+-- Degrees in a second with the right stick at its end, and up and down.
+let TURNS = 150
+let LIFTS = 80
+
 pub client var behind = false
 client var lost = false
 
@@ -54,7 +59,7 @@ client var points = (0.0, 0.0)
 pub client var back_at = 0.0
 
 -- Where the mouse has turned him: from north on foot and at a gun, from the front of what he is in elsewhere.
-client let gaze = Gaze(mouse: 0.2, view: WIDE)
+client let gaze = Gaze(mouse: 0.2, stick: 0, view: WIDE)
 client var sat: Seat? = nil
 client var wheel = 0.0
 
@@ -69,6 +74,13 @@ client fn free_way(from: Vector3, to: Vector3) -> number {
 -- A key is all or nothing, but a driver's arms take a moment: a tap is a small correction.
 client fn turn_wheel(hands: Hands) {
     let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
+    let stick = pushed(Keys.stick.GetState())
+    hands.steer = stick.X
+
+    -- A driver's pedals are the triggers alone, and who walks has the stick for both.
+    if not drives or UserInputService.PreferredInput != .Gamepad {
+        hands.gas = math.clamp(hands.gas + stick.Y, -1, 1)
+    }
 
     hands.gear = lever
 
@@ -218,6 +230,9 @@ pub client fn look(dt: number) {
     let man = man_of(screen.near(my_mover)) ?? return
     settle(man)
     see_loss()
+
+    let turns = pushed(Vector2(gaze.held.X, gaze.held.Y))
+    gaze.turn(turns.X * TURNS * dt, -turns.Y * LIFTS * dt)
     let aims = aimed() != nil
 
     -- From the sight, the gun has to come along before he can look further on.
