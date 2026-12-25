@@ -624,6 +624,9 @@ pub struct Rules[N, O, K, H, E] {
     near_blends: RivetBlends[N]
     own_blends: RivetBlends[O]
 
+    -- What each of the hands holds, which Rivet fills in as well: `gear` an `int?`, `legs.fire` a `Press`.
+    hands_hold: [string: string]
+
     fn copy_own(self, own: O?) -> O? {
         if let own = own { self.own_walks.copy(own) } else { nil }
     }
@@ -956,6 +959,9 @@ struct RivetHand {
     name: string
     under: string? = nil
 
+    -- Whether it holds whole numbers. A client that lies can send any, and gets it rounded.
+    whole: bool = false
+
     -- What holds it, in the fields of a thing's hands.
     fn holder(self, fields: [string: any]) -> [string: any] {
         let under = self.under ?? return fields
@@ -977,45 +983,20 @@ struct RivetLayout {
     -- Vector2s, each two numbers after the plain ones.
     sticks: [RivetHand] = []
 
+    -- Those that may be `nil`: for each a flag after the plain ones says whether it is there.
+    maybe: [RivetHand] = []
+
     fn reals(self) -> int {
         self.numbers.len() + self.sticks.len() * 2
     }
 
-    -- How many bytes the hands of one step take.
-    fn size(self) -> int {
-        self.presses.len() * 2 + self.flags.len() + self.reals() * 4 + self.vectors.len() * 12
+    fn bools(self) -> int {
+        self.flags.len() + self.maybe.len()
     }
 
-    -- The hands of a struct, by their names in order.
-    fn find(self, fields: [string: any], under: string? = nil) {
-        let names: [string] = []
-
-        for (name, _) in fields {
-            names.push(name)
-        }
-
-        names.sort(|a, b| a < b)
-
-        for name in names {
-            let value = fields[name]
-            let hand = RivetHand(name: name, under: under)
-
-            if value as? bool != nil {
-                self.flags.push(hand)
-            } else if value as? number != nil {
-                self.numbers.push(hand)
-            } else if value as? Vector3 != nil {
-                self.vectors.push(hand)
-            } else if value as? Vector2 != nil {
-                self.sticks.push(hand)
-            } else if is_press(value) {
-                self.presses.push(hand)
-            } else if under == nil and fields_of(value) != nil {
-                self.find(fields_of(value)!, under: name)
-            } else {
-                error("hands hold a `Press`, a bool, a number, a Vector2, a Vector3 or a struct of these, and `{name}` is none of them")
-            }
-        }
+    -- How many bytes the hands of one step take.
+    fn size(self) -> int {
+        self.presses.len() * 2 + self.bools() + self.reals() * 4 + self.vectors.len() * 12
     }
 }
 
@@ -1071,14 +1052,36 @@ struct RivetSample {
     }
 }
 
-fn is_press(value: any) -> bool {
-    let fields = fields_of(value) ?? return false
-    fields["keep"] != nil and fields["heard"] != nil
-}
-
-fn layout_of(hands: any) -> RivetLayout {
+fn layout_of(holds: [string: string]) -> RivetLayout {
     let layout = RivetLayout()
-    layout.find(fields_of(hands) ?? [:])
+    let names: [string] = []
+
+    for (name, _) in holds {
+        names.push(name)
+    }
+
+    names.sort(|a, b| a < b)
+
+    for name in names {
+        let path = string.split(name, ".")
+        let kind = holds[name]!
+        let maybe = string.sub(kind, -1) == "?"
+        let what = if maybe { string.sub(kind, 1, -2) } else { kind }
+        let hand = RivetHand(name: path[path.len()], under: if path.len() > 1 { path[1] } else { nil }, whole: what == "int")
+
+        match what {
+            "Press" => layout.presses.push(hand)
+            "bool" => layout.flags.push(hand)
+            "Vector3" => layout.vectors.push(hand)
+            "Vector2" => layout.sticks.push(hand)
+            _ => layout.numbers.push(hand)
+        }
+
+        if maybe {
+            layout.maybe.push(hand)
+        }
+    }
+
     layout
 }
 
@@ -1101,6 +1104,16 @@ fn as_sent(value: number) -> number {
 
 fn vector_sent(value: Vector3) -> Vector3 {
     if finite(value.X + value.Y + value.Z) { value } else { Vector3.zero }
+}
+
+fn flags_of(fields: [string: any], layout: RivetLayout) -> [bool] {
+    let flags = layout.flags.map(|hand| hand.of(fields) as? bool ?? false)
+
+    for hand in layout.maybe {
+        flags.push(hand.of(fields) != nil)
+    }
+
+    flags
 }
 
 fn numbers_of(fields: [string: any], layout: RivetLayout) -> [number] {
@@ -1136,7 +1149,7 @@ fn sample_of(
         present: present,
         presses: presses,
         pressed: pressed,
-        flags: layout.flags.map(|hand| hand.of(fields) as? bool ?? false),
+        flags: flags_of(fields, layout),
         numbers: numbers_of(fields, layout).map(as_sent),
         vectors: layout.vectors.map(|hand| vector_sent(hand.of(fields) as? Vector3 ?? Vector3.zero)),
     )
@@ -1148,7 +1161,7 @@ fn hands_of(hands: any, layout: RivetLayout, held: [int]) -> RivetHands {
 
     RivetHands(
         held: held,
-        flags: layout.flags.map(|hand| hand.of(fields) as? bool ?? false),
+        flags: flags_of(fields, layout),
         numbers: numbers_of(fields, layout),
         vectors: layout.vectors.map(|hand| hand.of(fields) as? Vector3 ?? Vector3(0, 0, 0)),
     )
@@ -1192,7 +1205,7 @@ fn wear(hands: any, presses: [Press], layout: RivetLayout, sample: RivetSample?,
         }
 
         for (i, hand) in layout.numbers.enumerate() {
-            hand.holder(fields)[hand.name] = sample.numbers[i]
+            hand.holder(fields)[hand.name] = if hand.whole { math.round(sample.numbers[i]) } else { sample.numbers[i] }
         }
 
         for (i, hand) in layout.sticks.enumerate() {
@@ -1202,6 +1215,12 @@ fn wear(hands: any, presses: [Press], layout: RivetLayout, sample: RivetSample?,
 
         for (i, hand) in layout.vectors.enumerate() {
             hand.holder(fields)[hand.name] = sample.vectors[i]
+        }
+
+        for (i, hand) in layout.maybe.enumerate() {
+            if not sample.flags[layout.flags.len() + i] {
+                hand.holder(fields)[hand.name] = nil
+            }
         }
     } else {
         for press in presses {
@@ -1222,6 +1241,10 @@ fn wear(hands: any, presses: [Press], layout: RivetLayout, sample: RivetSample?,
 
         for hand in layout.vectors {
             hand.holder(fields)[hand.name] = Vector3(0, 0, 0)
+        }
+
+        for hand in layout.maybe {
+            hand.holder(fields)[hand.name] = nil
         }
     }
 }
@@ -1411,7 +1434,7 @@ fn read_hands(data: string, layout: RivetLayout, held: [int: RivetSample], now: 
             at += 2
         }
 
-        for _ in layout.flags {
+        for _ in 1..layout.bools() {
             sample.flags.push(buffer.readu8(b, at) == 1)
             at += 1
         }
@@ -2517,7 +2540,7 @@ pub fn host[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Host[N, O, K, H, E] {
         rules: rules,
         at: at,
         clock: RivetClock(),
-        layout: layout_of(rules.hands),
+        layout: layout_of(rules.hands_hold),
     )
 
     at.say = |what| {
@@ -4744,7 +4767,7 @@ pub fn screen_of[N, O, K, H, E](
         me: me,
         at: at,
         guess: guess,
-        layout: layout_of(rules.hands),
+        layout: layout_of(rules.hands_hold),
         hands: rules.hands_walks.copy(rules.hands),
         mine: RivetClock(),
         theirs: RivetClock(),
