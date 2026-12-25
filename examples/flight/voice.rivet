@@ -171,7 +171,7 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
 
     -- Each stone of the runway, the more and the faster the quicker it rolls. The wing takes the weight off them.
     let rolls = math.clamp(seat.speed / ROLLS_FAST, 0, 1.2)
-    voice.rolls.loud = follow(voice.rolls.loud, 1.1 * rolls ^ 0.8 * math.sqrt(math.clamp(seat.rests, 0, 1)) * warns, 0.04, dt)
+    voice.rolls.loud = follow(voice.rolls.loud, 0.6 * rolls ^ 0.8 * math.sqrt(math.clamp(seat.rests, 0, 1)) * warns, 0.04, dt)
     voice.rolls.speed = 0.5 + 0.55 * rolls
 }
 
@@ -699,7 +699,7 @@ test("the wheels squeal once when they touch, and roll until it stands") {
     }
 
     expect(touches == 1)
-    expect(fast > 0.8)
+    expect(fast > 0.45)
     expect(voice.rolls.loud < 0.01)
 }
 
