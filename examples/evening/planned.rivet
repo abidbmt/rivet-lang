@@ -5,7 +5,8 @@ use people.{Evening, Trooper}
 use places.{posts}
 use plans.{line_before}
 use scouts.{new_scout, seen_of}
-use twenty.{now}
+use truck.{Run, the_road, truck_place}
+use twenty.{DROP, now}
 use valley.{Place}
 use ways.{ways}
 
@@ -18,11 +19,13 @@ fn metres(x: number, z: number) -> Vector3 {
 -- The squad has just got off, on the road before the farm, and theirs hold it.
 fn gets_off(evening: Evening) {
     now.part = .Takes
+    evening.truck.run = Run(from: DROP, to: DROP, began: -1000)
+    let truck = truck_place(the_road, evening.truck.run, evening.clock)
 
     for (i, man) in evening.of_squad(1).enumerate() {
-        let at = metres(-296 - i * 2, -29 + i % 2 * 2)
-        arena.at.thing(man.id)!.near.body.at = at
-        man.at = at
+        let at = (truck * CFrame(Vector3(if i % 2 == 0 { 1 } else { -1 }, 0, 4 + i * 0.5) * METRE)).Position
+        arena.at.thing(man.id)!.near.body.at = Vector3(at.X, 0, at.Z)
+        man.at = arena.at.thing(man.id)!.near.body.at
     }
 }
 
@@ -46,7 +49,7 @@ test("before the farm there is a line to fire from, and a way round it that they
         var steps = 0
 
         while not scout.done {
-            scout.look(20)
+            scout.look(25)
             steps += 1
         }
 

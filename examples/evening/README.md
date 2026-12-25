@@ -51,11 +51,13 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 Two and a half men of theirs for each seat of ours hold the five places. They give one up when four in ten are left of them, or when they are three to one, and six to ten minutes later fourteen come for it again. A truck brings them nine more every nine minutes, until all have come.
 
 - **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
-- **Both sides fight alike.** Once a second each looks for whom he can see, a squad tells its men where, and everybody goes behind the nearest thing that stops a bullet and still lets him fire. One half goes 32 metres on while the other half fires.
+- **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. [plans.rivet](plans.rivet) holds it.
+- **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires.
+- **The way round is looked for**, not drawn: the one they see least of, to a place from which one sees into theirs. In the farm's fields they see about a fifth of it.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
 
-| Measured on a Roblox server, 148 men in one fight about the farm | |
+| Measured on a Roblox server, 148 men in one fight about the farm, before the squads had plans | |
 |---|---|
 | A step, in the middle | 2.6 ms |
 | 95 of 100 steps under | 3.3 ms |
@@ -75,7 +77,7 @@ The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun 
 - **In the camp** a shot at one of ours does no harm, and whoever fired it is told so. Out in the valley it does.
 - **The officer's program** sends all squads but one, and every ten minutes the one that waited changes with another. It goes to the front itself.
 
-A hundred evenings, each played by programs alone, in fast time:
+A hundred evenings, each played by programs alone, in fast time, before the squads had plans:
 
 | | |
 |---|---|
@@ -115,17 +117,19 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
-| [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
+| [plans.rivet](plans.rivet), [calls.rivet](calls.rivet) | How a squad fights: its leader's plan, each man's part in it, and what they say aloud |
+| [places.rivet](places.rivet), [scouts.rivet](scouts.rivet) | What a place is worth to somebody who fights, and the way round that is seen least |
+| [eyes.rivet](eyes.rivet), [aimers.rivet](aimers.rivet) | What a program sees, and what its hands do with the gun |
 | [weather.rivet](weather.rivet) | The hour, the haze and how far one sees by them, from [rivet.sky](../../framework/sky.rivet) |
 | [bags.rivet](bags.rivet) | Sandbags, which stay from one evening to the next |
 | [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |
 | [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
-| [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [field.rivet](field.rivet) | The camp and five places, and the list of boxes they are |
+| [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [approach.rivet](approach.rivet), [field.rivet](field.rivet) | The camp and five places, the ground before the farm, and the list of boxes they are |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
-| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [dug.rivet](dug.rivet) | The tests |
+| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet) | The tests |
 
 A soldier who walks, holds a rifle and fires is the library's, the same as the farm's: `rivet.walk`, `rivet.rifle`, `rivet.bullet`, `rivet.boxes` and `rivet.hands`. [soldier.rivet](soldier.rivet) and [arena.rivet](arena.rivet) say what one is here, and [numbers.rivet](numbers.rivet) how it feels. [The guide](../../docs/guides/soldier.md) makes one from nothing.
 

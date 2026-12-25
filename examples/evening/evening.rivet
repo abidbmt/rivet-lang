@@ -653,7 +653,7 @@ pub fn pass(tick: int) {
     }
 
     eyes_look(evening, field, tick % RATE, RATE)
-    scouts_look(evening, 20)
+    scouts_look(evening, 25)
 
     -- The rest twice a second, and no two heavy things in the same step.
     match tick % (RATE // 2) {

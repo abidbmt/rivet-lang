@@ -183,14 +183,17 @@ pub fn set_out(squad: Squad, way: [Vector3], from: Vector3, ways: Ways, attacks:
         return
     }
 
-    let last = way.len()
-    let goal = way[last]
-    let line = line_before(ways, if last > 1 { way[last - 1] } else { from }, goal) ?? return
+    let goal = way[way.len()]
+    let far = way.filter(|at| (at - goal).Magnitude > 120 * METRE)
+    let line = line_before(ways, far.last() ?? from, goal) ?? return
 
+    -- Whatever of the way lies nearer to it comes after the line, and that is straight on.
     if (from - goal).Magnitude > (line - goal).Magnitude {
-        squad.look = last
-        squad.way[last] = line
+        squad.way = far
+        squad.way.push(line)
+        squad.look = squad.way.len()
         squad.way.push(goal)
+        squad.leg = nearest_leg(squad.way, from)
     }
 }
 

@@ -159,7 +159,7 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
 
             if not squad.told_there and lasts > numbers.fighting.hush and foes.all(|foe| evening.clock - foe.fired > numbers.fighting.hush) {
                 squad.told_there = true
-                order(evening, squad, leader, "They have had enough. All of you, in!")
+                order(evening, squad, leader, "They have had enough. On!")
             }
         }
         Hold => {}
@@ -311,8 +311,8 @@ fn go_in(evening: Evening, ways: Ways, man: Trooper, foes: [Known], goal: Vector
         return
     }
 
-    -- Nobody has fired for a while: all at once then, and all the way.
-    let hush = foes.all(|foe| clock - foe.fired > numbers.fighting.hush)
+    -- Nobody has fired for a while: all the way then, half of them at a time.
+    let hush = going * 2 < all and foes.all(|foe| clock - foe.fired > numbers.fighting.hush)
 
     if man.state == .Wounded or left < 14 or hush {
         settle(evening, ways, man, if man.state == .Wounded { here } else { Need(about: goal, within: PLACE_ROUND) }, foes)
@@ -399,7 +399,7 @@ fn see_round(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], fo
     let there = team.count(|man| (man.at - end).Magnitude < (IN_PLACE + 4) * METRE and man.task is .Post and not man.moves())
     let lasts = evening.clock - squad.since
 
-    if there > 0 and there == team.len() and not squad.told_there {
+    if team.len() > 1 and there == team.len() and not squad.told_there {
         squad.told_there = true
         squad.there_at = evening.clock
         order(evening, squad, team[1], "We are in place! We have them from the side!")

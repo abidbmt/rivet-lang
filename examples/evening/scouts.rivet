@@ -7,8 +7,14 @@ use ways.{Heap, Leg, Ways}
 -- A metre that all of them see is as long as so many more that none sees.
 let DREADS = 5
 
--- A shot at one of them from the side is worth so many metres of a longer way.
-let HITS = 30 * METRE
+-- A shot at one of them from the side is worth so many metres of a longer way, and so is a look at the ground about the
+-- goal, for a piece of it.
+let HITS = 25 * METRE
+let LOOKS = 14 * METRE
+
+-- That far about the goal, in metres, and in so many pieces.
+let ABOUT = 16
+let PIECES = 8
 
 -- Nobody goes nearer than this to them on the way, nor farther round than that.
 let KEEPS_OFF = 24 * METRE
@@ -21,6 +27,7 @@ let CELL = 4 * METRE
 pub struct Scout {
     ways: Ways
     from: Vector3
+    goal: Vector3
 
     -- From where they look, and the middle of them.
     eyes: [Vector3]
@@ -33,13 +40,23 @@ pub struct Scout {
     done: bool = false
     found: [Leg]? = nil
 
-    -- On by so many spots. In the end it knows the best way to each of them.
+    -- The places it may end in, the one with the shortest way last, and the best so far.
+    ends: [int]? = nil
+    best: int = 0
+    least: number = math.huge
+
+    -- On by so many spots. In the end it knows the best way to each of them, and then it looks at the ends, a few at a time.
     fn look(self, spots: int) {
+        if let ends = self.ends {
+            self.weigh(ends, spots // 8)
+            return
+        }
+
         for _ in 1..spots {
             let next = self.open.pop()
 
             if next == nil {
-                self.end()
+                self.ends = self.beside(flat(self.middle - self.from))
                 return
             }
 
@@ -94,32 +111,48 @@ pub struct Scout {
         near + self.eyes.count(|eye| self.ways.field.sees(eye, at)) / self.eyes.len()
     }
 
-    -- The place beside them that is worth its way.
-    fn end(self) {
-        self.done = true
-        let ahead = flat(self.middle - self.from)
-        let beside = self.beside(ahead)
-        var best = 0
-        var least = math.huge
+    -- Which place beside them is worth its way.
+    fn weigh(self, ends: [int], count: int) {
+        for _ in 1..count {
+            let i = ends.pop()
 
-        for n in 1..math.min(beside.len(), 24) {
-            let i = beside[n]
+            -- The next are all so far that nothing one sees from there makes up for it.
+            if i == nil or self.long[i]! - self.eyes.len() * HITS - PIECES * LOOKS > self.least {
+                self.end()
+                return
+            }
+
             let eye = self.ways.spots[i].at + Vector3(0, 1.6 * METRE, 0)
             let hits = self.eyes.count(|foe| self.ways.field.sees(eye, foe))
-            let worth = self.long[i]! - hits * HITS
+            var looks = 0
 
-            if hits > 0 and worth < least {
-                least = worth
-                best = i
+            for piece in 1..PIECES {
+                let turn = piece / PIECES * 2 * math.pi
+
+                if self.ways.field.sees(eye, self.goal + Vector3(math.cos(turn) * ABOUT, 1.2, math.sin(turn) * ABOUT) * METRE) {
+                    looks += 1
+                }
+            }
+
+            let worth = self.long[i]! - hits * HITS - looks * LOOKS
+
+            if hits + looks > 2 and worth < self.least {
+                self.least = worth
+                self.best = i
             }
         }
+    }
 
-        if best == 0 {
+    -- The way there, back from its end.
+    fn end(self) {
+        self.done = true
+
+        if self.best == 0 {
             return
         }
 
         let back: [Leg] = []
-        var spot = best
+        var spot = self.best
 
         while spot != 0 {
             let before = self.before[spot] ?? 0
@@ -139,7 +172,7 @@ pub struct Scout {
         }
     }
 
-    -- Something to fire from behind, to their side and near enough, the easiest to get to first.
+    -- Something to fire from behind, to their side and near enough, the easiest to get to last.
     fn beside(self, ahead: Vector3) -> [int] {
         let found: [int] = []
 
@@ -154,7 +187,7 @@ pub struct Scout {
                 }
         }
 
-        found.sort(|a, b| self.long[a]! < self.long[b]!)
+        found.sort(|a, b| self.long[a]! > self.long[b]!)
         found
     }
 }
@@ -182,7 +215,7 @@ pub fn new_scout(ways: Ways, from: Vector3, goal: Vector3, foes: [Vector3], post
         eyes.push(post + eye)
     }
 
-    let scout = Scout(ways: ways, from: from, eyes: eyes, middle: middle)
+    let scout = Scout(ways: ways, from: from, goal: goal, eyes: eyes, middle: middle)
     let start = ways.nearest(from)
     scout.long[start] = 0
     scout.open.push(start, 0)
