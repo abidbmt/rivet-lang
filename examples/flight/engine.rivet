@@ -32,8 +32,13 @@ let BURNING: [[number]] = [
 
 let NEWTONS = 4.44822
 
--- Pounds of fuel an hour for each pound of push: rounded handbook values, not checked at a source.
-let THIRST = 0.74
+-- Pounds of fuel an hour. Without the burner: worked out from the 29 speeds and heights of the flight manual's cruise
+-- tables that a test in `envelope.rivet` flies (figure A4-6). A wide open engine burns 0.59 for each pound of push and
+-- more the faster it flies; an idle one 1,675, and less in fast flight, where the air turns it. With the burner: a rounded
+-- handbook value, not checked at a source.
+let IDLES = 1675.0
+let THIRST = 0.59
+let THIRST_FAST = 0.365
 let THIRST_BURNING = 2.1
 
 fn look_up(table: [[number]], height: number, mach: number) -> number {
@@ -52,17 +57,19 @@ fn look_up(table: [[number]], height: number, mach: number) -> number {
 pub fn push(power: number, height: number, mach: number, air: Air) -> (number, number) {
     let thin = if height > 15240 { air.pressure / 11597 } else { 1.0 }
     let military = look_up(MILITARY, height, mach)
+    let dry = military * thin * (THIRST + THIRST_FAST * math.min(mach, 1))
 
     if power < 50 {
         let pounds = math.lerp(look_up(IDLE, height, mach), military, power / 50) * thin
-        return (pounds * NEWTONS, math.max(pounds, 600) * THIRST / 7936.64)
+        let idles = IDLES * (1 - 0.6 * math.min(mach, 1))
+        return (pounds * NEWTONS, math.lerp(idles, dry, power / 50) / 7936.64)
     }
 
     let faster = if mach > 1 { (1 + 0.7 * mach) / 1.7 } else { 1.0 }
     let burning = look_up(BURNING, height, mach) * faster
     let part = (power - 50) / 50
     let pounds = math.lerp(military, burning, part) * thin
-    (pounds * NEWTONS, pounds * math.lerp(THIRST, THIRST_BURNING, part) / 7936.64)
+    (pounds * NEWTONS, math.lerp(dry, burning * thin * THIRST_BURNING, part) / 7936.64)
 }
 
 -- How fast the engine follows the lever, per second (figure 66).

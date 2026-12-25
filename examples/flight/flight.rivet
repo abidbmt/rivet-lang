@@ -196,6 +196,13 @@ let LOWER = 1.4
 let LOWER_COS = math.cos(math.rad(LOWER))
 let LOWER_SIN = math.sin(math.rad(LOWER))
 
+-- Up to 12 degrees the model drags what the real one does, within 3 percent. From there on the real wing's nose pulls
+-- forward less: so much for each degree, up to 16. Both from the fuel it burns in slow level flight, heavy and light, in 24
+-- places of the flight manual's figure A4-6. Steeper than 25 degrees, where the air has let go of the wing, the model is
+-- right.
+let STEEP_FROM = 11.9
+let STEEP_DRAG = 0.0185
+
 -- An engine that stands still drags too: with this much it glides as far as figure A6-3 says.
 let DEAD_ENGINE = 0.012
 
@@ -208,7 +215,8 @@ struct Fast {
 }
 
 -- Mach, slope, added drag, suction, lift moved back. The slope below Mach 1: the DATCOM formula for this
--- wing. From Mach 1.05, drag and slope: Brandt's table 4.4, CD0 0.0428, 0.0380 and 0.0356 and
+-- wing. The drag from Mach 0.9 to 1: so much that level flight burns the fuel of the flight manual's cruise tables
+-- (figure A4-6). From Mach 1.05, drag and slope: Brandt's table 4.4, CD0 0.0428, 0.0380 and 0.0356 and
 -- k1 0.128, 0.252 and 0.367 at Mach 1.05, 1.5 and 2, against 0.0169 slow. The last column is a guess
 -- from what wings of this shape do.
 let FAST: [[number]] = [
@@ -216,7 +224,9 @@ let FAST: [[number]] = [
     [0.6, 1.08, 0.0000, 1.00, 0.00],
     [0.8, 1.17, 0.0000, 1.00, 0.00],
     [0.86, 1.21, 0.0000, 1.00, 0.02],
-    [0.95, 1.27, 0.0130, 0.80, 0.07],
+    [0.92, 1.25, 0.0087, 0.87, 0.05],
+    [0.96, 1.27, 0.0220, 0.78, 0.08],
+    [1.0, 1.28, 0.0275, 0.69, 0.10],
     [1.05, 1.29, 0.0259, 0.60, 0.13],
     [1.2, 1.22, 0.0243, 0.35, 0.16],
     [1.5, 1.05, 0.0211, 0.00, 0.16],
@@ -431,10 +441,11 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let rolling = SPAN / (2 * speed)
         let level = 0.0202
         let steep = ramp(alpha, 15, 25, 0, 1) * braking
-        let brake = BRAKE_DRAG * (braking - steep) / speed
+        let steeply = STEEP_DRAG * math.clamp(alpha - STEEP_FROM, 0, 16 - STEEP_FROM) * ramp(alpha, 25, 35, 1, 0)
+        let drags = BRAKE_DRAG * (braking - steep) / speed
         let shape = by_tail(1) + look(16) * up + level
 
-        let along = shape * quick.suction - level - quick.drag - inside.wheels * FLAPS_DRAG + look(19) * steep +
+        let along = shape * quick.suction - level - quick.drag - steeply - inside.wheels * FLAPS_DRAG + look(19) * steep +
             turning * q * (look(22) + look(23) * up)
 
         let straight = ramp(math.abs(alpha), 10, 25, 1, 0)
@@ -444,8 +455,8 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
             turning * q * (look(24) + look(25) * up)
 
         -- Turned from the tunnel's angle to its own, with what goes against the wind or straight up from it.
-        let cx = along * LOWER_COS - down * LOWER_SIN + flapped * w / speed - brake * u
-        let cz = along * LOWER_SIN + down * LOWER_COS - flapped * u / speed - brake * w
+        let cx = along * LOWER_COS - down * LOWER_SIN + flapped * w / speed - drags * u
+        let cz = along * LOWER_SIN + down * LOWER_COS - flapped * u / speed - drags * w
 
         let cm = (by_tail(11) + look(18) * up) * quick.lift + down * quick.back + look(21) * steep +
             turning * q * (look(26) + look(27) * up)
