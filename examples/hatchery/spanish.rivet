@@ -1,23 +1,25 @@
 use rules.{Bird}
 use say.{Say}
-use look.{DIM, bird_colour}
+use look.{DIM}
 use rivet.text.{grouped, short, count, ordinal, listed}
 
 text Say in Spanish {
     Full(holds) => "Tu cesta lleva {count(holds, "huevo", "huevos")}: incúbalos en la incubadora"
     Empty => "Tu cesta está vacía: recoge huevos en el prado"
     Hatched(got) => "Incubaste {listed(hatched(got))}"
-    RareHatch(who, bird, odds) => "<b>{who}</b> incubó <font color={bird_colour(bird)}>{one(bird)}</font>, 1 de cada {grouped(odds)}"
+    RareHatch(who, bird, odds) => "<b>{who}</b> incubó <font color={bird.colour()}>{one(bird)}</font>, 1 de cada {grouped(odds)}"
     BasketCosts(price) => "Una cesta más grande cuesta <b>{short(price)}</b> monedas"
     BiggerBasket(holds) => "Tu cesta lleva <b>{count(holds, "huevo", "huevos")}</b> ahora"
     WarmthCosts(price) => "Más calor cuesta <b>{short(price)}</b> monedas"
     Warmer(warmth) => "La incubadora está más caliente: calor <b>{warmth}</b>"
     Coins(coins, income) => "<b>{short(coins)}</b> monedas <font color={DIM}>+{grouped(income)} por segundo</font>"
     Basket(eggs, holds) => "Cesta: {count(eggs, "huevo", "huevos")} de {holds}"
-    Odds(bird, held, odds) => "<font color={bird_colour(bird)}><b>{counted(bird, held)}</b></font> <font color={DIM}>1 de cada {grouped(odds)}</font>"
+    Odds(bird, held, odds) => "<font color={bird.colour()}><b>{counted(bird, held)}</b></font> <font color={DIM}>1 de cada {grouped(odds)}</font>"
     Prices(basket, warmth) => "Cesta <b>{short(basket)}</b>, calor <b>{short(warmth)}</b>"
     YourFlock => "Tu bandada"
-    HowTo => "Incuba o compra donde estés"
+    Gather => "Toca un huevo"
+    HatchThem => "Incuba en la incubadora"
+    BuyBasket => "Compra una cesta mayor"
     RareHatches => "Nacimientos raros"
     Richest => "Bandadas más ricas"
     Place(place, name, coins) => "{ordinal(place)} <b>{name}</b> {short(coins)}"

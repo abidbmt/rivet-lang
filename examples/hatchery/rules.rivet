@@ -35,6 +35,16 @@ pub enum Bird {
     fn rare(self) -> bool {
         self == .Owl or self == .Peacock or self == .Phoenix
     }
+
+    fn colour(self) -> Color3 {
+        match self {
+            Sparrow => Color3.fromRGB(176, 136, 96)
+            Goose => Color3.fromRGB(236, 236, 236)
+            Owl => Color3.fromRGB(150, 110, 200)
+            Peacock => Color3.fromRGB(40, 170, 190)
+            Phoenix => Color3.fromRGB(255, 96, 40)
+        }
+    }
 }
 
 pub let EGGS_AT_ONCE = 14       -- eggs on the meadow, at most
@@ -42,6 +52,7 @@ pub let LAY_EVERY = 1.5         -- seconds between eggs
 pub let FEED_LINES = 5          -- hatches the feed keeps
 pub let BOARD_ROWS = 5          -- players the board shows
 pub let START = Vector3(0, 3, 40)
+pub let INCUBATOR_AT = Vector3(0, 3, -30)
 
 -- How many of 10,000 eggs hatch a bird, at a warmth: each warmth makes an Owl or rarer one and a
 -- half times as likely, out of the Sparrows.
