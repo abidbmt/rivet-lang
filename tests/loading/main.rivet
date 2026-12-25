@@ -1,0 +1,95 @@
+use rivet.loading.{breathe, load, loaded, loading, loading_says, show_ahead}
+use rivet.seen.{seen}
+
+-- A small world that takes three seconds to build, for the tests of rivet.loading. For who is called Stuck it never is.
+
+client var built = 0
+client var opened_at = 0.0
+
+struct Side {
+    dark: bool
+    words: [string]
+    built: int
+    opened_at: number
+    seen: number
+
+    -- How many shapes stand before the eye, or below the ground.
+    before: int
+    below: int
+}
+
+client remote fn side() -> Side {
+    let words: [string] = []
+
+    if let screen = Players.LocalPlayer!.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Loading") {
+        for one in screen.GetDescendants() {
+            if let label = one as? TextLabel {
+                words.push(label.Text)
+            }
+        }
+    }
+
+    let flashes = workspace.GetChildren().filter(|one| one.Name == "Flash").map(|one| (one as? Part)!.Position.Y)
+
+    Side(
+        dark: loading,
+        words: words,
+        built: built,
+        opened_at: opened_at,
+        seen: seen(),
+        before: flashes.count(|high| high > -100),
+        below: flashes.count(|high| high <= -100),
+    )
+}
+
+client {
+    let began = os.clock()
+    loading_says("Laying the stones")
+    show_ahead([Part(Name: "Flash", Material: .Neon), ParticleEmitter(Name: "Sparks")])
+
+    load() {
+        for i in 1..300 {
+            await breathe()
+            Part(Name: "Stone", Anchored: true, Position: Vector3(i * 4, 0, 0), Parent: workspace)
+            built += 1
+        }
+
+        await task.wait(3)
+
+        while Players.LocalPlayer!.Name == "Stuck" {
+            await task.wait(1)
+        }
+    }
+
+    await loaded()
+    opened_at = os.clock() - began
+}
+
+test("it is dark until all is built, and one's time begins when it is seen") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let early = await side(ana)
+    expect(early.dark)
+    expect(early.words.contains("Laying the stones"))
+    expect(early.built == 300)
+    expect(early.before == 1)
+    expect(early.seen == 0)
+
+    await task.wait(5)
+    let late = await side(ana)
+    expect(not late.dark)
+    expect(late.words.len() == 0)
+    expect(late.opened_at > 3 and late.opened_at < 4)
+    expect(late.before == 0 and late.below == 1)
+    expect(late.seen > 1 and late.seen < 4)
+}
+
+test("what never ends keeps nobody out") {
+    let stuck = await join("Stuck")
+    await task.wait(15)
+    expect((await side(stuck)).dark)
+    await task.wait(8)
+    let late = await side(stuck)
+    expect(not late.dark)
+    expect(late.opened_at > 19 and late.opened_at < 21)
+}
