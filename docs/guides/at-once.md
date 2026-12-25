@@ -354,6 +354,7 @@ test("a dash uses one up, and with none left there is no dash") {
 $ rivet test dash --ping 150 --loss 2
 ok    a dash uses one up, and with none left there is no dash
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 `--ping 150` is a player far from the server, and `--loss 2` loses two messages in a hundred. `screen.backs` counts how often a screen went back.

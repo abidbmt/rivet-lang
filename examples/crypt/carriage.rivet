@@ -154,6 +154,18 @@ fn judged(move: Move, age: number) -> number {
     1 - eased((age - move.winds - move.cuts) / move.recovers * 1.3 - 0.25)
 }
 
+-- How the hands are off the judge's while a blow winds up, in metres for a body of 1.8 m: an overhead is held high, clear
+-- of the eyes, by `both` hands higher yet, and a sweep low, under the chin. By the time it cuts they are where he has them.
+fn cocked(move: Move, age: number, both: bool) -> Vector3 {
+    let off = match move.name {
+        "heavy blow" => if both { Vector3(0.24, 0.32, 0.14) } else { Vector3(0.12, 0.13, 0.1) }
+        "sweep" => Vector3(0.04, -0.17, 0)
+        _ => return Vector3.zero
+    }
+
+    off * (eased(age / 0.3) * (1 - eased((age - move.winds + 0.16) / 0.15)))
+}
+
 -- By the names that kinds.rivet gives the moves.
 fn stroke_of(move: Move) -> Row {
     match move.name {
@@ -197,6 +209,9 @@ pub struct Carriage {
     speeds: Row
     was_sword: Hold
     was_faces: number = 0
+
+    -- How far a free hand is out for balance, 0 to 1.
+    free: number = 0
     mixed: number = 1
 
     -- Whether they come up from the ground.
@@ -265,9 +280,13 @@ pub struct Carriage {
             Move(place) => {
                 let move = kit.move(place)
                 let stroke = stroke_of(move)
-                let sets_out = move.winds - 0.1
+
+                -- Into a quick blow one steps straight; before a slow one the weight goes back first.
+                let quick = move.winds < 0.4
+                let sets_out = if quick { 0 } else { move.winds - 0.1 }
                 blow = move
                 sword = hold_between(rest, judge, judged(move, age))
+                sword.at += cocked(move, age, build.haft > 0) * (METRE * build.size)
 
                 if age < sets_out {
                     footing.stance = row_at(stroke, 1)
@@ -276,7 +295,7 @@ pub struct Carriage {
                     let done = math.clamp((age - move.winds + 0.12) / (move.cuts + 0.12), 0, 1)
                     footing.stance = row_at(stroke, 2)
                     footing.carried = move.carries * (1 - done)
-                    footing.hurry = 0.16
+                    footing.hurry = if quick { math.clamp(move.winds + move.cuts * 0.4, 0.16, 0.32) } else { 0.16 }
                 }
             }
             Guard(_) => {
@@ -338,6 +357,16 @@ pub struct Carriage {
             self.row[k] = to[k] + (off + pull) * left
             self.speeds[k] = (self.speeds[k] - quick * pull) * left
         }
+    }
+
+    -- A hand with nothing in it goes out ahead in a blow, for balance.
+    fn balanced(self, row: Row, fighting: Fighting, dt: number) -> Row {
+        self.free += ((if fighting.move() != nil { 1 } else { 0 }) - self.free) * (1 - math.exp(-9 * dt))
+        let there = row.copy()
+        there[10] = math.lerp(row[10], math.min(row[10], -44), self.free)
+        there[11] = math.lerp(row[11], math.max(row[11], -26), self.free)
+        there[12] = math.lerp(row[12], math.min(row[12], -30), self.free)
+        there
     }
 
     -- The sword in the hand of somebody who falls: it comes to lie beside them.

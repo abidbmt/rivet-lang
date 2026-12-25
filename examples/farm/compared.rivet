@@ -217,20 +217,24 @@ let DEATHS = 2
 test("a replay shows what the screen showed") {
     let ana = await join("Ana")
     await task.wait(1.5)
+    var off = Off()
 
-    for _ in 1..DEATHS {
+    -- How long each life was is luck: after short ones, others.
+    for death in 1..DEATHS * 3 {
         fight_on(ana)
         await task.wait(8)
         await shot_soon(ana, lives: 2)
         await task.wait(1)
         press(ana, .K)
         await task.wait(26)
+        off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
+
+        if death >= DEATHS and off.eye.len() > 50 {
+            break
+        }
     }
 
-    let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
     print(told(off))
-
-    -- How long each life was is luck.
     expect(off.eye.len() > 50 and is_exact(off, 0.1))
 }
 

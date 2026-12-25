@@ -1,0 +1,59 @@
+use rivet.holds.{always}
+use arena.{arena}
+use field.{HALF, field}
+use numbers.{METRE, numbers}
+use soldier.{Soldier, fallen}
+
+-- What always holds on the farm, whoever plays and whatever a test asks: README.md, "What has to hold".
+
+fn where(man: Soldier) -> string {
+    let at = man.near.body.at / METRE
+    string.format("%s %d at (%.2f, %.2f, %.2f)", if man.player == nil { "bot" } else { "player" }, man.id, at.X, at.Y, at.Z)
+}
+
+-- For how many frames in a row something is wrong with each soldier: a test may put one down anywhere, and the next step
+-- takes them out of a wall.
+struct Long {
+    frames: [int: int] = [:]
+
+    fn first(self, most: int, wrong: fn(Soldier) -> bool) -> string? {
+        var worst: string? = nil
+
+        for man in arena.at.all {
+            let frames = if not fallen(man.near) and man.near.body.climb == nil and wrong(man) { (self.frames[man.id] ?? 0) + 1 } else { 0 }
+            self.frames[man.id] = frames
+
+            if frames > most {
+                worst = worst ?? where(man)
+            }
+        }
+
+        worst
+    }
+}
+
+always("every place is a number, and on the field", || {
+    let lost = arena.at.all.find(|man| {
+        let at = man.near.body.at
+        not (math.abs(at.X) <= HALF and math.abs(at.Z) <= HALF and at.Y >= -0.01 * METRE)
+    })
+
+    if let man = lost { where(man) } else { nil }
+})
+
+let stuck = Long()
+
+always("nobody stands in a wall", || stuck.first(15, |man| {
+    let body = man.near.body
+    let how = numbers.man.walking
+    let high = math.lerp(how.high - how.crouch_down * body.crouch, how.high_prone, body.prone)
+    field.blocked(body.at, 0.2 * METRE, body.at.Y + how.step_high * METRE + 0.01, body.at.Y + high * METRE - 0.01)
+}))
+
+let floating = Long()
+
+always("nobody stands on air", || floating.first(45, |man| {
+    let body = man.near.body
+    let floor = field.floor(body.at, numbers.man.walking.round * METRE * 0.5, body.at.Y + 0.1)
+    body.velocity.Y == 0 and body.at.Y - floor > 0.05 * METRE
+}))

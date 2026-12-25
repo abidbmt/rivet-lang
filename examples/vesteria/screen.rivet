@@ -3,6 +3,7 @@ use hero.{Hero, Vitals, Stack, BAG_SIZE, raise, equip, unequip, use_item, drop_i
 use levels.{exp_to_next_level}
 use shop.{Keeper, shelf, price, buy, sell}
 use skills.{Skill, Casting, Cast, icon_of}
+use rivet.keycap.{keycap}
 use rivet.note.{note}
 use rivet.text.{grouped}
 
@@ -413,12 +414,9 @@ client fn skill_button(skill: Skill, action: InputAction) -> Frame {
             ImageTransparency: if cooling or short { 0.6 } else { 0 },
         )
 
-        InputActionLabel(
-            AnchorPoint: Vector2(0, 0),
-            Position: UDim2(0, 2, 0, 2),
-            Size: UDim2(0, 20, 0, 20),
-            InputAction: action,
-        )
+        Frame(Position: UDim2(0, 2, 0, 2), AutomaticSize: .XY, BackgroundTransparency: 1) {
+            keycap(action, high: 24)
+        }
 
         TextLabel(
             AnchorPoint: Vector2(0.5, 0),

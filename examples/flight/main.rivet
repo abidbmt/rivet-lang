@@ -173,6 +173,9 @@ client var looks = false
 -- Where one looks while C is held. The aircraft flies on to the circle.
 client var glance: Vector3? = nil
 
+-- When it was let go: the picture then comes back in half a second, and not at once.
+client var glanced_at = -10.0
+
 -- The one that was locked, and who is nearest to the middle of the picture. Without a lock the nearest is the target.
 client var locked: int? = nil
 client var target_id: int? = nil
@@ -316,11 +319,12 @@ client fn hold(tick: int) {
     steers = steers or push.Magnitude > 0.2 or mouse_went > 150 or chasing
     hands.steers = steers
 
-    -- The circle starts at the nose.
+    -- The circle starts at the nose, or with the wheels out where it flies to, which is the runway.
     if not aimed {
         aimed = true
         let (_, _, back) = axes(plane.near.body)
-        aim = back * -1
+        let speed = plane.near.body.speed
+        aim = if plane.near.wheels.down and speed.Magnitude > 30 { speed.Unit } else { back * -1 }
     }
 
     if not by_mouse {
@@ -631,7 +635,7 @@ client fn draw(dt: number) {
         let to = glance ?? (if looks { other ?? aim } else { aim })
         let free = by_mouse and not grips
         out = if free { level_to(out, to, dt) } else { at.Rotation * lean }
-        behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks { 40 } else { 9 })))
+        behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks and os.clock() - glanced_at > 0.7 { 40 } else { 9 })))
         camera.CFrame = CFrame(at.Position) * behind * CFrame(0, 17, 62) * trembles
         camera.FieldOfView = math.lerp(70, 28, nearer)
     }
@@ -863,6 +867,7 @@ client {
     -- Held, the mouse turns the head and the aircraft flies on to the circle. Let go, one looks there again.
     on Keys.around.Released {
         glance = nil
+        glanced_at = os.clock()
     }
 
     on Keys.look.Pressed {
@@ -899,6 +904,8 @@ client {
         let now = locked ?? target_id ?? 0
         let others = screen.things().filter(|thing| thing.id != own).map(|thing| thing.id)
         locked = one_after(others, now)
+        news = if locked == nil { "Nobody else is there" } else { "Next target locked. {if by_mouse { "R" } else { "The right stick" }} lets it go" }
+        news_until = os.clock() + 2
     }
 
     on UserInputService.InputChanged |input| {

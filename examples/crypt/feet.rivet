@@ -1,4 +1,5 @@
 use rivet.spring.{eased}
+use rivet.steps.{down_at, hips_to, run_share, shuffles, sideways, stride_at}
 use numbers.{METRE}
 use pose.{Print, Row}
 
@@ -6,8 +7,8 @@ use pose.{Print, Row}
 -- walking, a step goes to where the body will be; in a blow, to where the blow wants the foot.
 --
 -- The hips turn towards the way they go, forwards or backwards, while the chest stays on the enemy: so nobody has to
--- cross their feet. Strides are those of people, a tenth shorter, since who fights keeps their feet under them: a walk
--- of 1.35 m a stride at 1.3 m/s and a run of 0.32 m and 0.615 m more for each metre a second (PMC1628350, PMC9760857).
+-- cross their feet. How long a stride is comes from `rivet.steps`, a tenth shorter, since who fights keeps their feet
+-- under them.
 
 struct Foot {
     -- -1 the left one, 1 the right one.
@@ -65,8 +66,17 @@ let WALKS = 0.4 * METRE
 let OFF = 0.11 * METRE
 let OFF_TURN = 0.5
 
--- How far the hips turn from the look, in radians.
-let HIPS_TURN = 0.95
+-- How much shorter the steps of a fight are than those of a walk.
+let FIGHTS = 0.75
+
+-- Nobody turns their hips faster, in radians a second.
+let TURNS = 5
+
+-- In small steps to the side one foot leads and the other closes up behind it, by so much.
+let LEADS = 0.06 * METRE
+
+-- How far beside the foot that stands the other one passes it.
+let PASSES = 0.13 * METRE
 
 -- A foot is never further from under the body.
 let LUNGE = 0.58 * METRE
@@ -75,6 +85,9 @@ let CM = METRE / 100
 -- No foot goes faster than this through the air, or up and down, in metres a second.
 let FAST = 9
 let LIFTS = 3
+
+-- No heel goes up or down faster, in radians a second.
+let ROLLS = 13
 
 fn turn_from(from: number, to: number) -> number {
     (to - from + math.pi) % (2 * math.pi) - math.pi
@@ -114,20 +127,14 @@ fn swing(foot: Foot, to: Vector3, yaw: number, t: number, high: number, dt: numb
     foot.step = t
 }
 
+-- The heel towards `to`.
+fn roll(foot: Foot, to: number, dt: number) {
+    foot.heel += math.clamp(to - foot.heel, -ROLLS * dt, ROLLS * dt)
+}
+
 fn begin(foot: Foot) {
     foot.from = foot.at
     foot.step = 0
-}
-
--- How far one stride goes, both feet, in metres for a body of 1.8 m.
-fn stride_of(speed: number, sideways: number, backwards: bool) -> number {
-    let long = if speed < 2 { 0.55 + 0.5 * speed } else { 0.55 + 0.5 * 2 + 0.52 * (speed - 2) }
-    long * (1 - 0.35 * sideways) * if backwards { 0.8 } else { 1 }
-}
-
--- For what share of a stride a foot is down.
-fn down_of(speed: number) -> number {
-    if speed < 1.8 { math.lerp(0.68, 0.57, speed / 1.8) } else { math.max(0.57 - 0.17 * (speed - 1.8), 0.49 - 0.046 * speed) }
 }
 
 -- One frame of a walk or a run. `yaw` is where the hips point.
@@ -138,7 +145,7 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     let hips = CFrame.fromOrientation(0, yaw, 0)
     let way = goes.velocity.Unit
     let ahead = way.Dot(hips.LookVector)
-    let sideways = math.abs(way.Dot(hips.RightVector))
+    let aside = math.abs(way.Dot(hips.RightVector))
 
     if phase < down {
         if foot.step >= 0 {
@@ -148,7 +155,7 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
 
         -- The toes come down, and at the end the heel goes up.
         let rises = math.max((phase / down - 0.5) / 0.5, 0) ^ 1.5 * (0.35 + 0.35 * feet.running) * math.max(ahead, 0.35)
-        foot.heel = if phase < down / 2 { foot.heel * math.exp(-22 * dt) } else { rises }
+        roll(foot, if phase < down / 2 { foot.heel * math.exp(-22 * dt) } else { rises }, dt)
         return
     }
 
@@ -160,8 +167,10 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     let one = METRE * goes.size
     let left = (1 - phase) * seconds
     let middle = goes.place.Position + goes.velocity * (left + down * seconds * 0.46)
-    let beside = foot.side * math.lerp(0.09, 0.05, feet.running) * one + foot.side * 0.07 * sideways * one
-    var to = middle + hips.RightVector * beside
+    let beside = foot.side * math.lerp(0.09, 0.05, feet.running) * one + foot.side * 0.07 * aside * one
+    let across = way.Dot(hips.RightVector)
+    let leads = way * (foot.side * math.sign(across) * LEADS * shuffles(speed) * sideways(math.asin(math.clamp(across, -1, 1))) * goes.size)
+    var to = middle + hips.RightVector * beside + leads
 
     -- Never across the other foot.
     let apart = (to - other.at).Dot(hips.RightVector) * foot.side
@@ -173,9 +182,18 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
 
     swing(foot, to, yaw - foot.side * 0.1, t, (0.045 + 0.045 * math.min(speed, 4.5)) * one, dt)
 
+    -- Round the foot that stands, not through it.
+    let off = foot.at - other.at
+    let between = off.Dot(hips.RightVector) * foot.side
+    let beside_it = 1 - math.clamp(math.abs(off.Dot(hips.LookVector)) / (0.3 * one), 0, 1)
+
+    if between < PASSES * goes.size {
+        foot.at += hips.RightVector * (foot.side * (PASSES * goes.size - between) * beside_it * math.min(20 * dt, 1))
+    }
+
     -- Off the toes, the shin hangs, and the heel comes down first.
     let hangs = (0.45 + 0.5 * feet.running) * math.max(ahead, 0.3)
-    foot.heel = math.lerp(hangs, -0.3 * math.max(ahead, 0) * (1 - 0.6 * feet.running), eased(t * 1.1))
+    roll(foot, math.lerp(hangs, -0.3 * math.max(ahead, 0) * (1 - 0.6 * feet.running), eased(t * 1.1)), dt)
 }
 
 -- One frame of standing: whichever foot is further off its stance steps after it, one at a time.
@@ -203,7 +221,7 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
 
             let t = math.min(foot.step + dt / takes, 1)
             swing(foot, to, to_yaw, t, math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size, dt)
-            foot.heel = math.sin(math.pi * math.min(t * 1.1, 1)) * 0.3
+            roll(foot, math.sin(math.pi * math.min(t * 1.1, 1)) * 0.3, dt)
 
             if t >= 1 {
                 foot.step = -1
@@ -243,11 +261,12 @@ fn turn_hips(feet: Feet, goes: Goes, walks: bool, dt: number) {
         let off = math.atan2(-way.X, -way.Z)
         let wide = math.abs(off)
         feet.backwards = wide > if feet.backwards { 1.5 } else { 1.9 }
-        goal = math.clamp(if feet.backwards { turn_from(math.pi, off) } else { off }, -HIPS_TURN, HIPS_TURN)
+        goal = hips_to(off, feet.backwards, shuffles(goes.velocity.Magnitude / METRE, size: goes.size))
     }
 
     let quick = 13
     feet.turning += ((goal - feet.hips) * quick * quick - feet.turning * 2 * quick) * math.min(dt, 1 / 30)
+    feet.turning = math.clamp(feet.turning, -TURNS, TURNS)
     feet.hips += feet.turning * dt
 }
 
@@ -265,22 +284,33 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
         }
     }
 
-    let speed = goes.velocity.Magnitude / METRE / goes.size
     let walks = goes.hurry == 0 and goes.velocity.Magnitude > WALKS * if feet.walks { 0.7 } else { 1 }
     turn_hips(feet, goes, walks, dt)
     feet.walking = math.lerp(if walks { 1 } else { 0 }, feet.walking, math.exp(-9 * dt))
-    feet.running = math.clamp((speed - 1.9) / 1.4, 0, 1)
+    feet.running = run_share(goes.velocity.Magnitude / METRE, goes.size)
 
     if walks {
         let points = yaw + feet.hips
-        let sideways = math.abs(goes.velocity.Unit.Dot(CFrame.fromOrientation(0, points, 0).RightVector))
-        let seconds = stride_of(speed, sideways, feet.backwards) / math.max(speed, 0.35)
-        feet.down = down_of(speed)
+        let across = goes.velocity.Unit.Dot(CFrame.fromOrientation(0, points, 0).RightVector)
+        let aside = if feet.backwards { 1 } else { math.abs(across) }
+        let metres = goes.velocity.Magnitude / METRE
+        let small = shuffles(metres, size: goes.size) * sideways(math.asin(math.clamp(across, -1, 1)))
+        let seconds = stride_at(metres, aside, goes.size, small) * FIGHTS / math.max(metres, 0.35)
+        feet.down = down_at(metres, aside, goes.size)
 
         if not feet.walks {
-            -- The foot that is further behind goes first.
-            let behind = (feet.left.at - feet.right.at).Dot(goes.velocity) < 0
-            feet.cycle = if behind { feet.down } else { feet.down + 0.5 }
+            -- To a side the foot on that side goes first, or else the one that is further behind.
+            let left = if math.abs(across) > 0.35 { across < 0 } else { (feet.left.at - feet.right.at).Dot(goes.velocity) < 0 }
+            let flies = if feet.left.step >= 0 { feet.left } else { feet.right }
+
+            feet.cycle = if flies.step >= 0 {
+                -- A foot in the air already goes on with its step.
+                math.lerp(feet.down, 1, flies.step) + if flies.side < 0 { 0 } else { 0.5 }
+            } else if left {
+                feet.down
+            } else {
+                feet.down + 0.5
+            }
         }
 
         feet.cycle = (feet.cycle + dt / seconds) % 1

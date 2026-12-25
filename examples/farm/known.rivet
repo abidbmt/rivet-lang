@@ -3,7 +3,7 @@ use field.{Stuff, field}
 use numbers.{METRE, numbers}
 use rivet.boxes.{Box, meets}
 use rivet.sky.{sees_from}
-use rivet.walk.{Walker}
+use rivet.walk.{Walker, ahead_of}
 use soldier.{Soldier, fallen}
 
 -- Whom a player's machine is told of: whoever they see or hear, and whoever they may see in a moment. The rest
@@ -31,10 +31,16 @@ let CHEST = TALL * 0.7
 let KNEES = TALL * 0.2
 let OVER = TALL + Vector3(0, 0.6 * METRE, 0)
 
+-- Who lies gets no higher than his knee before the next look. His back is this high, and his hips and his feet lie so
+-- far behind his head, in metres.
+let KNEEL = TALL - Vector3(0, numbers.man.walking.crouch_down * METRE, 0)
+let BACK = Vector3(0, 0.4 * METRE, 0)
+let BEHIND = [0, 0.85, 1.65]
+
 -- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
 pub fn heard_as(body: Walker) -> (number, number) {
     let speed = body.velocity.Magnitude / METRE
-    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
+    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.prone > 0.5 { 0.25 } else if body.crouch > 0.5 { 0.4 } else { 1 }
     (8 + 42 * loud, loud)
 }
 
@@ -76,6 +82,10 @@ fn hider(last: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
     box
 }
 
+fn lies(man: Soldier) -> bool {
+    man.near.body.prone > 0.5
+}
+
 -- Whether one could see any of the other by then, wherever both go.
 fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
     let (from, my_way) = soon(me, OWN_WAY, tick)
@@ -93,7 +103,13 @@ fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
     let aside = off.Unit.Cross(Vector3.yAxis)
 
     -- The eye and what it looks for: the chest, the head, the knees, and either of them up on a wall.
-    let lines = [(TALL, CHEST), (TALL, TALL), (TALL, KNEES)]
+    let eye = if lies(me) { KNEEL } else { TALL }
+
+    let lines = if lies(other) {
+        BEHIND.map(|far| (eye, BACK - ahead_of(other.near.body.along) * (far * METRE)))
+    } else {
+        [(eye, CHEST), (eye, TALL), (eye, KNEES)]
+    }
 
     if me.near.body.climb != nil {
         lines.push((OVER, TALL))

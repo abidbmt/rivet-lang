@@ -71,6 +71,8 @@ def ours(n,r):
     r=settle(r)
     # The feet a third nearer to each other than in the clips: people who fight don't stand in a lunge.
     r[:,[17,22]]*=.62; r[:,[15,20]]*=.85
+    # A brute stands broad to swing a club.
+    if n=='SWEEP': r[:,15]-=.08; r[:,20]+=.08
     if n in OURS: r[:,9:12]=hand(r,OURS[n])
     if n=='CHOP': r[:5,6]=[0,.14,.24,.26,.2]; r[:5,3]=[0,.02,.05,.05,0]
     if n=='CHOP':

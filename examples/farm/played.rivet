@@ -38,6 +38,7 @@ pub struct Cue {
     lean: number = 0
     run: bool = false
     crouch: bool = false
+    prone: bool = false
     climb: bool = false
     aim: bool = false
 
@@ -63,6 +64,7 @@ fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
             hands.legs.lean = cue.lean
             hands.legs.run = cue.run
             hands.legs.crouch = cue.crouch
+            hands.legs.prone = cue.prone
             hands.legs.aim = cue.aim
             hands.gun.trigger = cue.fire
             hands.gun.look = cue.look

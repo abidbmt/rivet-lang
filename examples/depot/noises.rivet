@@ -1,0 +1,161 @@
+use rivet.sound.{Gunshot, Recording, hear_from, keep, load_sounds, play, play_shot}
+use map.{base_of}
+use sides.{Side}
+use squads.{Kind}
+use view.{eye}
+
+-- What a commander hears of the battle from above it. Hundreds of shots a second are seen, and nobody can tell more
+-- than some nine apart, so the nearest are heard and the others only when there is room for them.
+
+let METRE = 1 / 0.28        -- studs
+let A_SECOND = 9            -- shots heard
+let ROOM = 5                -- and at once, after a quiet moment
+let BURST_TAKES = 2
+let FAR = 130               -- metres: a shot so far off needs room for one more
+let DOWN = 0.5              -- the ears are this far down from the camera to the ground
+let COMES = 2               -- seconds that a shell is heard before it lands
+
+asset struct Heard {
+    @id(106021025171631)
+    sheet: Sound
+
+    -- The evening's, for rifles and cries, and the road's, for the car.
+    @id(96302625048760)
+    rifles: Sound
+
+    @id(112528775526454)
+    car: Sound
+}
+
+client fn shot(file: Sound, takes: [(number, number)], loud: number, speed: number = 1, near: number = 25) -> Recording {
+    Recording(file: file, takes: takes, loud: loud, speed: speed, differs: 0.07, near: near, carries: 700, says: .Some)
+}
+
+-- Theirs are deeper, so that one hears whose they are.
+client fn rifle(speed: number) -> Gunshot {
+    Gunshot(
+        near: shot(Heard.rifles, [(61.5895, 62.0895), (62.7595, 63.2595), (63.7795, 64.2795)], 0.45, speed),
+        far: shot(Heard.rifles, [(65.6495, 68.2045), (68.4045, 70.9595), (71.1595, 73.7145), (73.9145, 76.4695)], 0.7, speed),
+    )
+}
+
+client fn machine_gun(speed: number) -> Gunshot {
+    Gunshot(
+        near: shot(Heard.sheet, [(118.41, 120.026), (120.226, 121.84), (122.04, 123.682), (123.882, 125.286)], 0.22, speed),
+        far: shot(Heard.sheet, [(125.486, 128.012), (128.212, 130.736), (130.936, 133.284)], 0.5, speed),
+    )
+}
+
+client fn cannon(speed: number) -> Gunshot {
+    Gunshot(
+        near: shot(Heard.sheet, [(133.484, 134.449), (137.029, 137.941), (140.521, 141.406), (143.986, 144.985)], 0.35, speed),
+        far: shot(Heard.sheet, [(134.649, 136.829), (138.141, 140.321), (141.606, 143.786), (145.185, 147.365)], 0.6, speed),
+    )
+}
+
+client let RIFLE = [Side.West: rifle(1.05), .East: rifle(0.88)]
+client let BURST = [Side.West: machine_gun(1.05), .East: machine_gun(0.88)]
+client let TWENTY = [Side.West: cannon(1.05), .East: cannon(0.9)]
+
+client let FIELD_GUN = Gunshot(
+    near: Recording(file: Heard.sheet, takes: [(147.565, 150.13), (150.33, 152.908), (153.108, 155.673)], loud: 0.6, near: 40, carries: 900, says: .Much, hushes: 5),
+    far: Recording(file: Heard.sheet, takes: [(155.873, 159.273), (159.473, 162.609), (162.809, 165.75), (165.95, 169.35)], loud: 0.8, near: 60, carries: 1200, says: .Much, hushes: 3),
+)
+
+client let SHELL_COMES = Recording(file: Heard.sheet, takes: [(169.55, 171.65), (171.85, 173.812), (174.012, 176.27)], loud: 0.3, near: 25, carries: 220, says: .Much)
+
+client let SHELL_LANDS = Gunshot(
+    near: Recording(file: Heard.sheet, takes: [(176.47, 179.222), (179.422, 182.422), (182.622, 185.234), (185.434, 188.424)], loud: 0.5, near: 30, carries: 900, says: .Much, hushes: 7),
+    far: Recording(file: Heard.sheet, takes: [(188.625, 192.225), (192.424, 196.024), (196.225, 199.825)], loud: 0.6, near: 60, carries: 1200, says: .Much, hushes: 3),
+)
+
+client let CRY = Recording(
+    file: Heard.rifles,
+    takes: [(163.5534, 164.0034), (164.2034, 165.1034), (165.3034, 165.8534), (166.0534, 166.8534)],
+    loud: 0.3,
+    differs: 0.12,
+    near: 15,
+    carries: 110,
+)
+
+client let CAR_BURSTS = Recording(file: Heard.car, takes: [(274.6193, 278.2193), (278.3193, 281.9193)], loud: 0.6, near: 30, carries: 900, says: .Much, hushes: 6)
+client let WORKS = Recording(file: Heard.sheet, takes: [(200.024, 212.024)], loud: 0.5, near: 25, carries: 170)
+client let WIND = Recording(file: Heard.rifles, takes: [(171.0461, 195.0461)])
+client let BIRDS = Recording(file: Heard.car, takes: [(163.7093, 184.2093)])
+
+client var room = 0.0
+client var room_at = 0.0
+
+-- Halfway down to what the player looks at, so that left and right on the screen are left and right in the ears, and
+-- a fight one goes near to gets loud.
+pub client fn ears() -> CFrame? {
+    let camera = workspace.CurrentCamera ?? return nil
+    camera.CFrame.Rotation + camera.CFrame.Position.Lerp(eye.focus, DOWN)
+}
+
+client fn has_room(at: Vector3, takes: number = 1) -> bool {
+    let now = os.clock()
+    room = math.min(room + (now - room_at) * A_SECOND, ROOM)
+    room_at = now
+    let ear = ears() ?? return false
+    let far = (at - ear.Position).Magnitude / METRE
+
+    if room < takes + far / FAR {
+        return false
+    }
+
+    room -= takes
+    true
+}
+
+-- One shot, or one burst of a machine gun. `by` is whose gun it is.
+pub client fn heard_shot(kind: Kind, side: Side, by: int, from: Vector3, to: Vector3) {
+    -- A burst is as many shots.
+    if not has_room(from, takes: if kind == .Gunners { BURST_TAKES } else { 1 }) {
+        return
+    }
+
+    match kind {
+        Rifles => play_shot(RIFLE[side]!, from, to - from, by: by)
+        Gunners => play_shot(BURST[side]!, from, to - from, by: by)
+        Car | Gun => play_shot(TWENTY[side]!, from, to - from, by: by)
+    }
+}
+
+pub client fn heard_fall(at: Vector3, on_wheels: bool) {
+    if on_wheels {
+        play(CAR_BURSTS, at)
+    } else if has_room(at) {
+        play(CRY, at)
+    }
+}
+
+-- A field gun, and its shell from a little before it lands.
+pub client fn heard_gun(from: Vector3, to: Vector3, lasts: number) {
+    play_shot(FIELD_GUN, from, to - from)
+
+    after(math.max(lasts - COMES, 0)) {
+        play(SHELL_COMES, to)
+    }
+}
+
+pub client fn heard_blast(at: Vector3) {
+    play_shot(SHELL_LANDS, at, Vector3.yAxis)
+}
+
+client {
+    hear_from(ears)
+    load_sounds([SHELL_COMES, CRY, CAR_BURSTS])
+    let wind = keep(WIND, loud: 0)
+    let birds = keep(BIRDS, loud: 0)
+
+    for side in Side.cases {
+        keep(WORKS, || base_of(side))
+    }
+
+    every(0.1) {
+        let high = math.clamp((eye.height - 60) / 500, 0, 1)
+        wind.set(0.12 + high * 0.3)
+        birds.set(0.2 * (1 - high))
+    }
+}

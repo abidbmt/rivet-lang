@@ -7,7 +7,9 @@ FAIL  a failed comparison shows both sides
         left:  .Blue
         right: .Red
 FAIL  a failure shows the line and what it printed
-      tests.rivet:84: expect(red_points > 0 and blue_points > 0)
+      tests.rivet:84: expect(red_points > 0)
+        left:  0
+        right: 0
       it printed:
       red has 0
 FAIL  a mistake stops the test with its line

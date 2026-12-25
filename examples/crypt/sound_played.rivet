@@ -113,7 +113,7 @@ test fn alone(name: string) -> (Player, Fighter) {
 
 fn surround(man: Fighter) {
     for (i, kind) in ["Skeleton", "Shield-bearer", "Brute"].enumerate() {
-        let way = i * 2.1
+        let way = i * 2.1 + 0.5
         let _ = foe_at(kind_named(kind), man.near.at + Vector3(math.sin(way), 0, math.cos(way)) * (2.5 * METRE), way, hunts: true)
     }
 }

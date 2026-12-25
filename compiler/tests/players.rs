@@ -155,6 +155,8 @@ fn coverage_counts_the_players_side() {
         said.contains("on the players' sides, coverage: 3 of 3 lines ran"),
         "{said}"
     );
+    // The server's lines are counted too, without the test's own.
+    assert!(said.contains("\ncoverage: 3 of 3 lines ran"), "{said}");
 }
 
 #[test]
@@ -167,6 +169,46 @@ fn a_network_is_a_ping_and_a_loss() {
         let (passed, said) = rivet_test(&args, "tests/players/right/late.rivet");
         assert!(!passed && said.contains(why), "{args:?}: {said}");
     }
+}
+
+/// What a passing test printed is said to be there, and shown when asked.
+#[test]
+fn a_passing_tests_prints_are_told() {
+    let text = r#"fn greet(name: string) {
+    print("hello, {name}")
+}
+
+test("off Roblox") {
+    greet("nobody")
+}
+
+test("with a player") {
+    let ana = await join("Ana")
+    greet(ana.Name)
+}
+
+test("in silence") {
+    expect(1 + 1 == 2)
+}
+"#;
+    let dir = std::env::temp_dir().join(format!("rivet-prints-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let game = dir.join("prints.rivet");
+    std::fs::write(&game, text).unwrap();
+    let game = game.to_str().unwrap();
+    let (passed, said) = rivet_test(&[], game);
+    assert!(passed && !said.contains("hello"), "{said}");
+    assert!(
+        said.ends_with("2 tests printed something: --verbose shows it\n"),
+        "{said}"
+    );
+    let (_, said) = rivet_test(&["--verbose"], game);
+    assert!(
+        said.contains("hello, Ana") && said.contains("hello, nobody"),
+        "{said}"
+    );
+    assert!(!said.contains("printed something"), "{said}");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// A test that outlasts `Sides::patience` is given up, which is no failure,

@@ -9,7 +9,7 @@ Rivet's tests run without Studio. Tests of game logic run on Luau in a moment; t
 
 ## A test
 
-`test("what it checks") { ... }` at the top level of any file of the game. `expect(ok)` fails the test when `ok` is false; for a comparison, a failure shows both sides.
+`test("what it checks") { ... }` at the top level of any file of the game. `expect(ok)` fails the test when `ok` is false; for a comparison, a failure shows both sides, and for `expect(a and b)` it names the one that isn't so.
 
 ```rivet
 enum Side {
@@ -418,7 +418,7 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 
 ## A full server
 
-`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
+`rivet test --verbose` shows what each test printed (without it, the report shows what a failed test printed, and says how many others did), and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
 
 ```text
 $ rivet test my-game --verbose
@@ -553,17 +553,17 @@ a test player's side never hears `Part.Touched` (pads.rivet:17): it goes on with
 
 ## What no test ran
 
-`--coverage` lists the lines no test ran, among every function a test could call:
+`--coverage` lists the game's lines no test ran, on Luau or on the stand-in server, without the tests' own, the framework's and the packages':
 
 ```text
 $ rivet test examples/beacons --coverage
 ...
-coverage: 103 of 163 lines ran
-  rules.rivet:57-59     match side {
-  rules.rivet:64-68     match weapon {
+coverage: 322 of 726 lines ran
+  rules.rivet:31-35      match self {
+  rules.rivet:42-44      Scatter => 60
 ```
 
-The players' sides are counted on their own, after it: `on the players' sides, coverage: 565 of 633 lines ran`.
+The players' sides are counted on their own, after it: `on the players' sides, coverage: 550 of 652 lines ran`.
 
 ## A game that plays itself
 
@@ -621,6 +621,54 @@ A fault is one of these:
 A refused call or your own `warn` is no fault. After the faults come the lines of the game that no play ran, longest first: a fault there isn't found. Where the stand-in can't say what Roblox does, that thread stops and the report says so. It has no physics: a player who walks into a part touches it, but a loose part stays where the game put it.
 
 `rivet test --random` plays for a minute; give it a time to play longer, `10m` or `8h`. Each play has a number, and `--play 37` plays that one again, the same way. `--from 1000` starts at another number, so a second night plays other games. `--players 8` is how many are here at once at most, `--ping 150 --loss 2` puts all of them that far away, and `--at-once 2` leaves the rest of your computer free. It ends with an error when it found a fault, as a failed test does.
+
+## What always holds
+
+Some things hold whatever happens: nobody stands in a wall, a tank is never below empty. Say each once, in the game, and every test asks it in every frame:
+
+```rivet,new
+use rivet.holds.{always}
+
+player struct Bag {
+    coins: int = 10
+}
+
+always("nobody owes coins", || {
+    let owes = Players.playing().find(|player| (Bag.of(player)?.coins ?? 0) < 0) ?? return nil
+    "{owes.Name} has {Bag.of(owes)!.coins}"
+})
+
+server remote fn buy(player: Player) {
+    let bag = Bag.of(player) ?? return
+    bag.coins -= 4
+}
+
+test("a hat costs four coins") {
+    let ana = await join("Ana")
+    buy(ana)
+    expect(Bag.of(ana)!.coins == 6)
+}
+```
+
+The function gives what is wrong, or `nil`. What is wrong stops the code there, so a test fails by it that asks about something else, and a game that plays itself gives the shortest way to it:
+
+```text
+fault 1: the game's code stops
+  rivet/holds.rivet:37: nobody owes coins: Di has -2
+  found after 1 s, in 141 of 141 plays
+  a test that fails the same way:
+
+    test("random play 26") {
+        let di = await join("Di", at: Vector3(-33, 3, -40))
+        buy(di)
+        buy(di)
+        buy(di)
+    }
+```
+
+It is asked off Roblox and in Studio. A live game asks nothing, so it costs nothing there.
+
+`grows`, in a test, asks that more of something does more: `grows("gas", [0, 0.5, 1], |gas| drive(gas), by: 1)` stops where one amount doesn't do at least 1 more than the one before it. An air brake that slows an aircraft less when it is open is found that way.
 
 ## Tests that need physics
 

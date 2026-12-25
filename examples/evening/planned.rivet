@@ -4,7 +4,7 @@ use begun.{go_ahead}
 use bodies.{bodies}
 use care.{hurt}
 use evening.{evening, plan, who_is}
-use north.{add_band, at_peace, go}
+use north.{add_band, at_peace, go, owner}
 use numbers.{METRE, numbers}
 use people.{Evening, Order, Trooper}
 use places.{posts, view_from}
@@ -394,6 +394,8 @@ test("who holds the farm with a player lies where one sees far to the east") {
     let goal = Place.Farm.at()
     let said = heard(evening)
     evening.truck.run = Run(from: DROP, to: DROP, began: -1000)
+    owner(evening, .Farm).side = .South
+    now.part = .Quiet
 
     for (i, man) in evening.of_squad(1).enumerate() {
         man.seat = 0
@@ -412,11 +414,13 @@ test("who holds the farm with a player lies where one sees far to the east") {
         views.push(if let mate = mate { view_from(ways, mate.place(), Vector3.xAxis) } else { -1 })
     }
 
-    let all = evening.of_squad(1).map(|man| "{man.name} {view_from(ways, man.place(), Vector3.xAxis)} {man.watches == nil}")
+    let all = evening.of_squad(1).map(|man| "{man.name} {view_from(ways, man.place(), Vector3.xAxis)} {man.watches == nil} {man.place() / METRE}")
     print("{views}")
     print(all.join("\n"))
     print(said.join("\n"))
-    expect(views[10] >= 2)
+    expect(views[10] >= 3)
+    let post = evening.of_squad(1).find(|man| man.minds == me.id)!.place()
+    expect(ways.field.sees(post + Vector3(0, 2 * METRE, 0), post + Vector3(0, 12 * METRE, 0)))
     expect(says_one(said, "You watch the east with me"))
 }
 

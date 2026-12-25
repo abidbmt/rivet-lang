@@ -1,0 +1,27 @@
+-- What only Studio has warns: a class made, a property set as it is made, and one set on a line.
+client input struct Keys {
+    @keys(.E, .ButtonX, touch: "Open")
+    open: bool
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        Frame(BackgroundTransparency: 0.5) {
+            UIBlur(Transparency: 0.2)
+        }
+
+        InputActionLabel(InputAction: Keys.open)
+    }
+
+    let camera = workspace.CurrentCamera!
+    camera.ProjectionType = .Orthographic
+    print("flat")
+    camera.ProjectionType = .Perspective
+}
+
+let smoke = ParticleEmitter(DetailEnabled: true, WarpEnabled: false, Parent: workspace)
+smoke.DetailEnabled = false
+smoke.WarpEnabled = true
