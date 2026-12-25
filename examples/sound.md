@@ -19,7 +19,7 @@ Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) ha
 
 ## What a real shot does
 
-Measured on 25 December 2026: 32 recordings of rifles, and the levels of an army rifle, an SA80, from 50 to 300 metres in front ([Paddan and Lower, 2016](https://eprints.soton.ac.uk/390601)). `/mnt/project-files/rivet/overhaul/trials/shots/` has the table and the tools.
+Measured on 25 December 2026: 37 recordings of rifles and machine guns, and the levels of an army rifle, an SA80, from 50 to 300 metres in front ([Paddan and Lower, 2016](https://eprints.soton.ac.uk/390601)). `/mnt/project-files/rivet/overhaul/trials/shots/` has the table and the tools.
 
 | | Real | The farm until then | The farm now |
 |---|---|---|---|
