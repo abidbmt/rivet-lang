@@ -226,8 +226,13 @@ impl Walk<'_> {
             | TExprKind::NewList(_)
             | TExprKind::NewMap(_)
             | TExprKind::NewSet(_)
-            | TExprKind::Again(_)
-            | TExprKind::Return(_) => self.most(&p.children(e)),
+            | TExprKind::Again(_) => self.most(&p.children(e)),
+            // As what a function value ends with: whoever calls it has it.
+            TExprKind::Return(_) => {
+                let has = self.most(&p.children(e));
+                self.keep(has.filter(|_| self.later).map(|_| Hold::Inside));
+                has
+            }
             // What only looks: a length, a text, a test of its case.
             TExprKind::ListLen(_)
             | TExprKind::MapLen(_)
