@@ -1122,7 +1122,7 @@ fn looks_along(bot: Bot) -> Vector3 {
 -- Whether a wall takes the bullet well before it is there. The muzzle is lower than the eye, and before it.
 fn walled(eye: Vector3, way: Vector3, far: number) -> bool {
     let muzzle = eye + way * 0.8 * METRE - Vector3(0, 0.12 * METRE, 0)
-    field.free(muzzle, eye + way * far * 0.9) < 1
+    field.free(muzzle, muzzle + way * far * 0.9) < 1
 }
 
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.
@@ -1195,6 +1195,9 @@ fn reels(bot: Bot, tick: int) -> bool {
     bot.nerve.hurt - tick > (numbers.fighting.wounded_for - REELS) * RATE
 }
 
+-- What passes close enough to send them down, as it shakes the arms.
+let DUCKS_AT = 0.25
+
 -- What a hit does to them, a bullet that passes, and a mate who falls beside them.
 fn feel(bot: Bot, tick: int, fell: [Soldier]) {
     let nerve = bot.nerve
@@ -1207,7 +1210,7 @@ fn feel(bot: Bot, tick: int, fell: [Soldier]) {
         nerve.hurt = tick + math.floor(numbers.fighting.wounded_for * RATE)
         bot.thinks = tick
         bot.burst = 0
-    } else if tick > nerve.ducks and (beside or shaken > nerve.shaken + 0.1) {
+    } else if tick > nerve.ducks and (beside or shaken > nerve.shaken + DUCKS_AT) {
         nerve.ducks = tick + math.floor(numbers.fighting.ducks_for * RATE * luck.NextNumber(0.6, 1.4))
         bot.thinks = tick + luck.NextInteger(6, 15)
     }

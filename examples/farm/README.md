@@ -55,7 +55,7 @@ What the bots do, each with its test in battle.rivet:
 | [compared.rivet](compared.rivet) | Holds each frame of a death shown again against what the two screens drew when it happened |
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |
 
-W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine; hold it to take the magazine out and see how much is in it. V switches between single shots, which is how you begin, and automatic.
+W, A, S and D walk, Shift runs, C crouches, X lies down and gets up, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine; hold it to take the magazine out and see how much is in it. V switches between single shots, which is how you begin, and automatic.
 
 ## A new thing in the field
 

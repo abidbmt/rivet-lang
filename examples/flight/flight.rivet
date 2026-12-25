@@ -166,7 +166,9 @@ pub struct Stick {
     @sent(nearest: 1 / 2000)
     throttle: number = 0        -- 0 to 1, the burner from 0.77
 
+    -- The air brake, and those of the wheels.
     brake: bool = false
+    halts: bool = false
 }
 
 -- What the ground does to it in one step: newtons in the world, how that turns it about its roll, its pitch and its
@@ -180,8 +182,22 @@ pub struct Ground {
 -- The flaps behind the wing, which come with the wheels, and what both drag. NASA's report has neither: this much lift
 -- makes it fly at 13 degrees with the speed the flight manual gives for the last mile, 125 knots and 4 more for each
 -- 1,000 pounds of fuel (figure 2-3), and this much drag takes 30 percent off how far it glides (figure 3-10).
-let FLAPS_LIFT = 0.08
-let FLAPS_DRAG = 0.045
+let FLAPS_LIFT = 0.18
+let FLAPS_DRAG = 0.047
+
+-- What the open air brake drags. NASA's columns for it are from slow, steep flight, to get out of a deep stall: flat, they
+-- give it more lift than drag, and it flew on almost as fast. The flight manual says it slows the aircraft at any speed and
+-- changes no trim, and its descent at 300 knots with the brake open (figure A6-2) gives this drag, worked out in the README.
+let BRAKE_DRAG = 0.05
+
+-- The wing of the real one carries at each angle what the tunnel's model does some 1.4 degrees lower: so its angle in level
+-- flight and its hardest pulls are those of the flight tests (flight manual, figures A1-8 and A1-9).
+let LOWER = 1.4
+let LOWER_COS = math.cos(math.rad(LOWER))
+let LOWER_SIN = math.sin(math.rad(LOWER))
+
+-- An engine that stands still drags too: with this much it glides as far as figure A6-3 says.
+let DEAD_ENGINE = 0.012
 
 -- What the air does differently near the speed of sound and above it.
 struct Fast {
@@ -250,7 +266,7 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
     body.power = spool(body.power, math.clamp(stick.throttle, 0, 1), dt)
     let (thrust, burned) = push(body.power, height, mach, air)
     inside.fuel = math.max(inside.fuel - burned * dt, 0)
-    let force = if inside.fuel > 0 { thrust } else { 0.0 }
+    let force = if inside.fuel > 0 { thrust } else { -DEAD_ENGINE * 0.5 * air.density * pace * pace * WING }
     let mass = EMPTY + inside.fuel
 
     -- The whole state in plain numbers, which are 64 bits; a Vector3 holds 32.
@@ -284,7 +300,10 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
     var yaw_lead = inside.yaw_lead
     var yaw_slow = inside.yaw_slow
     var flap_lag = inside.flap_lag
-    inside.brake = toward(inside.brake, if stick.brake { 60 } else { 0 }, 5, 30, dt)
+
+    -- With the wheels down it opens to 43 degrees, or it would strike the runway, and all the way once it rolls.
+    let open = if inside.wheels > 0.5 and (ground?.rests ?? 0) < 0.5 { 43 } else { 60 }
+    inside.brake = toward(inside.brake, if stick.brake { open } else { 0 }, 5, 30, dt)
     let braking = inside.brake / 60
 
     -- The report's gains end at 43.4 kN/m². Beyond, pitch and rudder answer less as the air's force
@@ -380,7 +399,7 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         flap = toward(flap, flap_to, 7.35, 25, h)
 
         -- The tunnel's tables, at this angle, sideslip and tail.
-        let row = math.clamp(alpha / 5 + 4, 0, 21.999)
+        let row = math.clamp((alpha - LOWER) / 5 + 4, 0, 21.999)
         let i = math.floor(row)
         let f = row - i
         let at = i * WIDE
@@ -411,18 +430,24 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let turning = CHORD / (2 * speed)
         let rolling = SPAN / (2 * speed)
         let level = 0.0202
+        let steep = ramp(alpha, 15, 25, 0, 1) * braking
+        let brake = BRAKE_DRAG * (braking - steep) / speed
         let shape = by_tail(1) + look(16) * up + level
 
-        let cx = shape * quick.suction - level - quick.drag - inside.wheels * FLAPS_DRAG + flapped * w / speed + look(19) * braking +
+        let along = shape * quick.suction - level - quick.drag - inside.wheels * FLAPS_DRAG + look(19) * steep +
             turning * q * (look(22) + look(23) * up)
 
         let straight = ramp(math.abs(alpha), 10, 25, 1, 0)
         let stronger = 1 + (quick.lift - 1) * straight
 
-        let cz = (by_tail(6) + look(17) * up) * stronger - flapped * u / speed + look(20) * braking +
+        let down = (by_tail(6) + look(17) * up) * stronger + look(20) * steep +
             turning * q * (look(24) + look(25) * up)
 
-        let cm = (by_tail(11) + look(18) * up) * quick.lift + cz * quick.back + look(21) * braking +
+        -- Turned from the tunnel's angle to its own, with what goes against the wind or straight up from it.
+        let cx = along * LOWER_COS - down * LOWER_SIN + flapped * w / speed - brake * u
+        let cz = along * LOWER_SIN + down * LOWER_COS - flapped * u / speed - brake * w
+
+        let cm = (by_tail(11) + look(18) * up) * quick.lift + down * quick.back + look(21) * steep +
             turning * q * (look(26) + look(27) * up)
 
         let bend = ailerons / 20

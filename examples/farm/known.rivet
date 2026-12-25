@@ -28,6 +28,7 @@ let SHARES = [0, 1, -1, 0.5, -0.5]
 
 let TALL = Vector3(0, numbers.man.walking.eye_high * METRE, 0)
 let CHEST = TALL * 0.7
+let KNEES = TALL * 0.2
 let OVER = TALL + Vector3(0, 0.6 * METRE, 0)
 
 -- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
@@ -57,6 +58,11 @@ fn soon(man: Soldier, time: number, tick: int) -> (Vector3, number) {
     (near.body.at + gone, gone.Magnitude + aside)
 }
 
+-- What takes somebody off a screen: walls, floors and roofs. The leaves of a hedge or a tree never do, for one sees
+-- through them here and there, and past what is narrower than this, in metres, some of a body shows.
+let WIDE = 1.5
+let walls = field.only(|box| box.stuff.stops() and math.max(box.size.X, box.size.Z) > WIDE * METRE)
+
 -- Whether one place is hidden from another, and by what. What hid the last place mostly hides the next one too,
 -- so that is looked at first.
 fn hider(last: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
@@ -66,7 +72,7 @@ fn hider(last: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
         }
     }
 
-    let (box, _, _) = field.first(field.hides, from, to, true) ?? return nil
+    let (box, _, _) = walls.first(walls.hides, from, to, true) ?? return nil
     box
 }
 
@@ -86,8 +92,8 @@ fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
 
     let aside = off.Unit.Cross(Vector3.yAxis)
 
-    -- The eye and what it looks for: the chest, the head, and either of them up on a wall.
-    let lines = [(TALL, CHEST), (TALL, TALL)]
+    -- The eye and what it looks for: the chest, the head, the knees, and either of them up on a wall.
+    let lines = [(TALL, CHEST), (TALL, TALL), (TALL, KNEES)]
 
     if me.near.body.climb != nil {
         lines.push((OVER, TALL))

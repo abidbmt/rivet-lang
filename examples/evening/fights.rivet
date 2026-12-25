@@ -5,6 +5,7 @@ use fast.{begin, step}
 use field.{SEEN}
 use north.{add_band, at_peace}
 use numbers.{METRE, numbers}
+use rivet.act.{RATE}
 use orders.{send}
 use life.{State}
 use people.{Evening, Trooper}
@@ -187,4 +188,90 @@ test("their men are there before anybody can see them, places change hands, and 
     expect(nearest > SEEN * METRE)
     expect(most >= 2)
     expect(fast.plan.returns > 0)
+}
+
+-- A place on the farm in metres, as farm.rivet has it.
+fn at_farm(at: Vector3) -> Vector3 {
+    Place.Farm.at() + at * METRE
+}
+
+-- One of theirs at `from`, told all the time by a mate where Ana is, and Ana at `to`: his shots, for how many steps he
+-- aims, and how many of the shots go into something well before her.
+fn faces(evening: Evening, ana: Player, him: Trooper, from: Vector3, to: Vector3, seconds: number) -> (int, int, int) {
+    var shots = 0
+    var aims = 0
+    var walls = 0
+    let her = evening.men.find(|man| man.player == ana)!
+    let body = arena.of(ana)[1].near.body
+    let his = arena.at.thing(him.id)!
+
+    arena.overheard.push(|_, sound| {
+        if let Shot(of, _, muzzle, way) = sound {
+            if of == him.id {
+                shots += 1
+                walls += if field.free(muzzle, muzzle + way * (body.at - muzzle).Magnitude * 0.85) < 1 { 1 } else { 0 }
+            }
+        }
+    })
+
+    for step in 1..math.floor(seconds * RATE) {
+        her.struck = evening.clock + 1000
+        him.struck = -1000
+        him.task = .Post(at_farm(from), (to - from).Unit, false)
+        his.near.body.at = at_farm(from)
+        body.at = at_farm(to + Vector3(0, 0, math.sin(step / 40) * 0.4))
+
+        if step % RATE == 0 and not him.foe_seen {
+            him.foe = her.id
+            him.foe_at = body.at
+            him.foe_up = 1.15
+            him.foe_last = evening.clock
+        }
+
+        await task.wait(1 / RATE)
+
+        -- He looks along his rifle some ten times a second.
+        aims += if his.hands.legs.aim and step > RATE // 5 { 1 } else { 0 }
+    }
+
+    let _ = arena.overheard.pop()
+    (shots, aims, walls)
+}
+
+test("nobody aims or fires at somebody behind a wall, a hedge or a corner, though a mate says where, and through a window he does") {
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(1)
+    let _ = add_band(evening, .Farm, at_farm(Vector3(0, 0, 10)), 1)
+
+    for _ in 1..30 {
+        arena.of(ana)[1].near.body.at = at_farm(Vector3(-6, 0, 30))
+        await task.wait(0.1)
+    }
+
+    let him = evening.men.find(|man| man.side == .North)!
+    let eye = Vector3(0, 1.62, 0) * METRE
+
+    -- The barn's wall, and the hedge before the south field.
+    for (from, to) in [(Vector3(-5, 0, -20.5), Vector3(-11.4, 0, -20.5)), (Vector3(-2, 0, 16), Vector3(-2, 0, 27))] {
+        expect(not field.sees(at_farm(from) + eye, at_farm(to) + eye))
+        let (shots, aims, _) = await faces(evening, ana, him, from, to, 8)
+        print("behind something: {shots} shots, {aims} steps with the gun up")
+        expect(shots == 0 and aims == 0)
+    }
+
+    -- Beside the barn she is seen, and then she goes round its corner.
+    let from = Vector3(-6, 0, 4)
+    let (first, _, _) = await faces(evening, ana, him, from, Vector3(-8, 0, -12), 6)
+    let (after, _, walls) = await faces(evening, ana, him, from, Vector3(-12, 0, -12), 3)
+    let (later, aims, _) = await faces(evening, ana, him, from, Vector3(-12, 0, -12), 5)
+    print("at a corner: {first} shots while she was seen, {after} in the three seconds after, {walls} of them into something, and then {later}, {aims} steps with the gun up")
+    expect(first > 0 and later == 0 and aims == 0 and walls == 0)
+
+    -- In the kitchen, seen through its window.
+    expect(field.sees(at_farm(Vector3(6, 0, 4)) + eye, at_farm(Vector3(6, 0, -7)) + eye))
+    let (through, _, frame) = await faces(evening, ana, him, Vector3(6, 0, 4), Vector3(6, 0, -7), 8)
+    print("through a window: {through} shots, {frame} into the wall")
+    expect(through > 3 and frame * 4 <= through)
 }

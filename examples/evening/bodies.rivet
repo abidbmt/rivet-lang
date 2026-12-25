@@ -315,8 +315,14 @@ pub fn move_bodies(evening: Evening, tick: int) {
                     -- then, and not without end: whoever turns has to be told to everybody near.
                     let eased = evening.squad_of(body.who)?.eased == true and not behind
                     hands.crouch = not eased and tick // (RATE * 4) % 3 != id % 3
-                    let turns = Random.new(tick // (RATE * 5) * 100 + id).NextNumber(-0.9, 0.9)
-                    turn(body, look + ahead_of(math.atan2(-look.X, -look.Z) + turns) * 1.4)
+
+                    if body.who.foe != 0 {
+                        -- Where a mate says somebody is, or he himself saw him go behind something.
+                        turn(body, body.who.foe_at - man.near.body.at)
+                    } else {
+                        let turns = Random.new(tick // (RATE * 5) * 100 + id).NextNumber(-0.9, 0.9)
+                        turn(body, look + ahead_of(math.atan2(-look.X, -look.Z) + turns) * 1.4)
+                    }
                 }
             }
         }
