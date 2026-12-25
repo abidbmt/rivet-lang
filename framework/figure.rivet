@@ -504,10 +504,10 @@ fn handle(gun: Gun, near: Person, goals: Goals) -> CFrame {
 }
 
 -- How far the chest goes down on the way over a wall, in degrees by the share of the way.
-let BOWS = Way(keys: [(0, 0), (0.3, -16), (0.55, -30), (0.78, -8), (1, -20)])
+let BOWS = Way(keys: [(0, 0), (0.3, -20), (0.55, -36), (0.78, -10), (1, -8)])
 
 -- How far the head goes along with the eye of a player who climbs: the back bends too.
-let BOWS_BY = 0.5
+let BOWS_BY = 0.25
 
 -- Over a wall: one hand on its edge, the gun in the other.
 fn climbs(near: Person, goals: Goals, climb: Climbing, share: number) {

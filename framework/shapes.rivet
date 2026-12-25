@@ -105,7 +105,7 @@ fn upright(body: Stance) -> [Limb[Part]] {
     let speed = flat_speed(near)
     let goals = Goals(creeps: smooth(0.1, 0.6, speed / body.how.walking.walk_speed))
     let way = way_of(near.body)
-    let yaw = near.body.yaw + if speed > 0.3 { hips_go(way, math.abs(way) > 1.95) } else { HIPS }
+    let yaw = near.body.yaw + if speed > 0.3 { hips_go(way, math.abs(way) > 1.95, down) } else { HIPS }
 
     upper(body, goals, if near.arms.low { 1 } else { 0 }, if near.arms.aims { 1 } else { 0 })
     follow(goals, yaw - near.body.yaw)
