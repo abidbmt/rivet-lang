@@ -51,9 +51,10 @@ jobs:
             echo "::notice::Not checked by itself: the run of $newest speaks for it."
           fi
 
-  # Eight machines side by side: the cases, the cheaters in the games, the
-  # framework's tests, all others, and four that share the games' tests, one
-  # by one (RIVET_PART in tests/cases.rs), so a new game needs no line here.
+  # Ten machines side by side: the cases, the cheaters in the games, the
+  # framework's tests, all others, and six that share the games' tests
+  # (RIVET_PART in tests/cases.rs), so a new game needs no line here. A pull
+  # request takes two or four of the six (tools/needed.sh).
   tests:
     name: tests (${{ matrix.part }}${{ matrix.share && ' ' }}${{ matrix.share }})
     needs: needed
@@ -65,10 +66,12 @@ jobs:
         part: [cases, cheats, framework, others]
         share: [""]
         include:
-          - { part: games, share: 1/4 }
-          - { part: games, share: 2/4 }
-          - { part: games, share: 3/4 }
-          - { part: games, share: 4/4 }
+          - { part: games, share: 1/6 }
+          - { part: games, share: 2/6 }
+          - { part: games, share: 3/6 }
+          - { part: games, share: 4/6 }
+          - { part: games, share: 5/6 }
+          - { part: games, share: 6/6 }
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -89,7 +92,7 @@ jobs:
       - name: Whether the change can touch this
         env:
           PR: ${{ github.event.pull_request.number }}
-        run: sh tools/needed.sh ${{ matrix.part }} | tee -a "$GITHUB_ENV"
+        run: sh tools/needed.sh ${{ matrix.part }} ${{ matrix.share }} | tee -a "$GITHUB_ENV"
 
       - name: Rust, at the release in rust-toolchain.toml
         if: env.SKIP == ''
@@ -140,8 +143,6 @@ jobs:
       - name: The tests written in Rivet, every game's too
         if: env.SKIP == '' && matrix.part == 'games'
         working-directory: compiler
-        env:
-          RIVET_PART: ${{ matrix.share }}
         run: cargo test --test cases tests_written_in_rivet
 
       - name: The cheaters in the games
@@ -230,11 +231,11 @@ jobs:
 
       # The machines that share a part build the same, so the first keeps it for all.
       - name: Note what it was built from
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/4') }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/6') }}
         run: sh tools/kept.sh note
 
       - name: Keep the build
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/4') }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/6') }}
         uses: actions/cache/save@v4
         with:
           path: compiler/target
