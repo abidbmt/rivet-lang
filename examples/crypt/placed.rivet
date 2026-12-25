@@ -96,6 +96,37 @@ test("every wall of the map has its stone, and every open square its floor") {
     expect(bare.join(", ") == "")
 }
 
+test("no vault comes down in the air") {
+    let plan = plan_crypt()
+    let hangs: [string] = []
+
+    for room in plan.rooms {
+        for bay in room.bays {
+            let feet: [Vector3] = []
+
+            if bay.left != room.left {
+                feet.push(Vector3(bay.left, 0, room.top))
+                feet.push(Vector3(bay.left, 0, room.bottom + 1))
+            }
+
+            if bay.top != room.top {
+                feet.push(Vector3(room.left, 0, bay.top))
+                feet.push(Vector3(room.right + 1, 0, bay.top))
+            }
+
+            for foot in feet {
+                let stands = plan.pieces.any(|piece| is_one(piece, ["Corbel", "Console"]) and (piece.at.Position - foot * CELL).Magnitude < 0.1)
+
+                if not stands {
+                    hangs.push("{room.look.name} at {foot.X} {foot.Z}")
+                }
+            }
+        }
+    }
+
+    expect(hangs.join(", ") == "")
+}
+
 test("the steps and the shrine are seen from afar") {
     let plan = plan_crypt()
     expect(plan.steps != nil)
