@@ -182,7 +182,7 @@ test("nobody walks through a player") {
         bot.man.near.body.at = from * METRE
         await task.wait(0.1)
         bot.goal = ways.nearest(to * METRE)
-        bot.ends = arena.at.tick + 60 * RATE
+        bot.ends.lasts(60)
         await task.wait(wait)
         player.near.body.at = bot.man.near.body.at + ahead_of(bot.man.near.body.yaw) * (1.5 * METRE)
         var least = 100.0
@@ -597,7 +597,7 @@ test fn faces(bot: Bot, other: Soldier, from: Vector3, to: Vector3, seconds: num
         bot.man.near.body.at = ways.spots[spot].at
         bot.goal = spot
         bot.plan = .Hold
-        bot.ends = arena.at.tick + RATE
+        bot.ends.lasts(1)
 
         -- He goes a step to each side.
         other.near.body.at = (to + Vector3(0, 0, math.sin(step / 40) * 0.4)) * METRE
@@ -668,7 +668,7 @@ test fn turns(bot: Bot, other: Soldier, fast: number, crouch: number) -> (bool, 
         bot.man.kept().health = 100
         bot.man.near.body.at = at
         bot.plan = .Hold
-        bot.ends = arena.at.tick + RATE
+        bot.ends.lasts(1)
 
         -- The rules move him, and so these are the numbers of one who runs, walks or goes low.
         other.near.body.at = at + from * (14 - 9 * step / steps) * METRE

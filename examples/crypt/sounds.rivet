@@ -1,4 +1,4 @@
-use rivet.sound.{Recording, Says, load_sounds}
+use rivet.sound.{Kind, Recording, Says, load_sounds}
 use fighter.{Near, body_of}
 use takes.{TAKES}
 
@@ -49,8 +49,8 @@ client fn warning(takes: [(number, number)]) -> Warning {
     )
 }
 
-client fn cry(takes: [(number, number)], loud: number, carries: number = 30) -> Recording {
-    Recording(file: Sounds.sheet, takes: takes, loud: loud, carries: carries, says: .Some)
+client fn cry(takes: [(number, number)], loud: number, carries: number = 30, kind: Kind = .Effect) -> Recording {
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, carries: carries, says: .Some, kind: kind)
 }
 
 client fn step(takes: [(number, number)], loud: number, carries: number) -> Recording {
@@ -58,8 +58,8 @@ client fn step(takes: [(number, number)], loud: number, carries: number) -> Reco
 }
 
 -- What only this player hears of themselves, in their own head.
-client fn own(takes: [(number, number)], loud: number, says: Says = .Some) -> Recording {
-    Recording(file: Sounds.sheet, takes: takes, loud: loud, says: says)
+client fn own(takes: [(number, number)], loud: number, says: Says = .Some, kind: Kind = .Effect) -> Recording {
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, says: says, kind: kind)
 }
 
 client fn far_off(takes: [(number, number)], loud: number, carries: number) -> Recording {
@@ -71,7 +71,7 @@ client let VOICES: [string: Voice] = [
         light: warning(TAKES.man_effort),
         heavy: warning(TAKES.man_heave),
         met: cry(TAKES.on_flesh, 0.7),
-        hurt: cry(TAKES.man_hurt, 0.5),
+        hurt: cry(TAKES.man_hurt, 0.5, kind: .Voice),
         falls: Recording(file: Sounds.sheet, takes: TAKES.man_down, carries: 45, says: .Much),
         wakes: cry(TAKES.man_effort, 0.3),
         step: step(TAKES.step, 0.16, 14),
@@ -80,7 +80,7 @@ client let VOICES: [string: Voice] = [
         light: warning(TAKES.bone_light),
         heavy: warning(TAKES.bone_heavy),
         met: cry(TAKES.on_bone, 0.9),
-        hurt: cry(TAKES.bone_hurt, 0.35),
+        hurt: cry(TAKES.bone_hurt, 0.35, kind: .Voice),
         falls: cry(TAKES.bone_falls, 0.7),
         wakes: cry(TAKES.bone_wakes, 0.4),
         step: step(TAKES.bone_step, 0.3, 16),
@@ -89,7 +89,7 @@ client let VOICES: [string: Voice] = [
         light: warning(TAKES.mail_light),
         heavy: warning(TAKES.mail_heavy),
         met: cry(TAKES.on_mail, 0.9),
-        hurt: cry(TAKES.mail_hurt, 0.4),
+        hurt: cry(TAKES.mail_hurt, 0.4, kind: .Voice),
         falls: cry(TAKES.mail_falls, 0.7),
         wakes: cry(TAKES.mail_wakes, 0.4),
         step: step(TAKES.mail_step, 0.32, 18),
@@ -98,7 +98,7 @@ client let VOICES: [string: Voice] = [
         light: warning(TAKES.brute_light),
         heavy: warning(TAKES.brute_heavy),
         met: cry(TAKES.on_brute, 1),
-        hurt: cry(TAKES.brute_hurt, 0.5),
+        hurt: cry(TAKES.brute_hurt, 0.5, kind: .Voice),
         falls: cry(TAKES.brute_falls, 0.9, 45),
         wakes: Recording(file: Sounds.sheet, takes: TAKES.brute_wakes, loud: 0.7, near: 5, carries: 60, says: .Much),
         step: step(TAKES.brute_step, 0.6, 26),
@@ -123,23 +123,23 @@ pub client let PARRY_THERE = Recording(file: Sounds.sheet, takes: TAKES.parry, l
 
 -- The player's own
 pub client let ON_ME = own(TAKES.on_me, 0.7, says: .Much)
-pub client let MY_HURT = own(TAKES.man_hurt, 0.35)
-pub client let MY_EFFORT = own(TAKES.man_effort, 0.22)
-pub client let MY_HEAVE = own(TAKES.man_heave, 0.35)
+pub client let MY_HURT = own(TAKES.man_hurt, 0.35, kind: .Voice)
+pub client let MY_EFFORT = own(TAKES.man_effort, 0.22, kind: .Voice)
+pub client let MY_HEAVE = own(TAKES.man_heave, 0.35, kind: .Voice)
 pub client let MY_FALL = own(TAKES.man_down, 0.9, says: .Much)
 pub client let MY_GUARD = own(TAKES.guard, 0.25)
 pub client let MY_WALK = own(TAKES.step, 0.09, says: .Little)
 pub client let MY_RUN = own(TAKES.run, 0.14, says: .Little)
 pub client let MY_CREEP = own(TAKES.creep, 0.05, says: .Little)
 pub client let MY_SPLASH = own(TAKES.splash, 0.12, says: .Little)
-pub client let MY_BREATH = own(TAKES.breath, 0.3)
+pub client let MY_BREATH = own(TAKES.breath, 0.3, kind: .Voice)
 pub client let MY_HEART = own(TAKES.heart, 0.6)
 pub client let FOUND = own(TAKES.found, 0.4)
 
 -- Others
 pub client let SPLASH = step(TAKES.splash, 0.25, 18)
 pub client let RUNS = step(TAKES.run, 0.2, 18)
-pub client let CALLS = Recording(file: Sounds.sheet, takes: TAKES.man_calls, loud: 0.7, carries: 45, says: .Much)
+pub client let CALLS = Recording(file: Sounds.sheet, takes: TAKES.man_calls, loud: 0.7, carries: 45, says: .Much, kind: .Voice)
 
 -- The room
 pub client let FIRE = Recording(file: Sounds.sheet, takes: TAKES.fire, loud: 0.16, near: 1.5, carries: 15)

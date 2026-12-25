@@ -86,7 +86,6 @@ pub client fn light() {
     Lighting.ColorShift_Top = Color3.fromRGB(70, 28, 0)
     Lighting.EnvironmentDiffuseScale = 0.35
     Lighting.EnvironmentSpecularScale = 0.25
-    Lighting.GlobalShadows = true
 
     Sky(
         SkyboxFt: Dusk.front,

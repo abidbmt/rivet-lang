@@ -61,6 +61,7 @@ python3 ../tools/land.py 217          # merge pull request 217 once its checks p
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
 - **Stand-ins**, when a community tool does a job Rivet doesn't yet, say STAND-IN and never shape Rivet: nobody writes their files by hand. None is left: Rivet writes its own place files.
 - **Rivet is written as [docs/style.md](docs/style.md) says,** in games, ports, tests and docs: when Rivet has a form for a job, that form, not the Luau way written in Rivet. A new form adds its line there.
+- **A trap of Roblox is told once, for every game:** who finds one adds it to [docs/guides/traps.md](docs/guides/traps.md) in the same pull request, with a check that `tools/traps.py` can ask, or makes the build say it.
 - **Game files hold game code.** Notes go in decisions/ or a folder's README, not at the top of a game.
 - **Only licensed code is ported or copied.** Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description.
@@ -78,7 +79,7 @@ Work on your thread's branch, with the tests your change touches passing. Push, 
 
 **The Luau Rivet writes is not kept in git:** never add a game's `main.luau` or `site/pages.json`.
 
-**What runs when:** `tests` on every pull request and merge; on main alone each game's tests whole and at each level of the compiler (a pull request plays an untouched game's for five seconds each), while a pull request of games or pages skips the parts that never read it (`tools/needed.sh`); `grammar` when the grammar or the parser changes, and once a day; `release`, on Windows, macOS and Linux, once a day when main changed.
+**What runs when:** `tests` on every pull request and merge; on main alone each game's tests whole and at each level of the compiler (a pull request plays an untouched game's for five seconds each), while a pull request of games or pages skips the parts that never read it (`tools/needed.sh`); `grammar` when the grammar or the parser changes, and once a day; `release`, on Windows, macOS and Linux, once a day when main changed; `broken` breaks one game on purpose each night and lists what its tests missed.
 
 **GitHub Actions is free only while the repository is public.** If it is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `tools/check.sh` is the check, and `tools/release-build.sh` builds the zips for all three systems in a container.
 

@@ -1,0 +1,148 @@
+use calls.{Call}
+use controls.{Hand}
+use noises.{CAR_BURSTS, CRY}
+use rivet.settings.{choice, put_setting, settings, settings_shown, slide, switch, with_mouse}
+use rivet.sound.{hold_sounds, set_loud, wanted_of}
+use scene.{shade_woods}
+use shown.{rest, step_now}
+use view.{Camera, eye}
+
+-- What each player sets for their own hand, ears and machine.
+
+let SPEED = 1.3         -- heights a second that the view moves
+let EDGE = 8            -- pixels
+
+client fn have_settings() {
+    settings(
+        [
+            ("Look", [
+                slide("How fast the view moves", from: 0.25, to: 3, shows: |at| string.format("%.2f", at), sets: |at| { eye.speed = SPEED * at }),
+                switch("The screen's edge moves it", at: true, sets: |yes| { eye.edge = if yes { EDGE } else { 0 } }, there: with_mouse),
+            ]),
+            ("Sound", [
+                slide("Effects", sets: |at| set_loud(.Effect, at)),
+                slide("Voices", sets: |at| set_loud(.Voice, at)),
+            ]),
+            ("Picture", [
+                choice("Shadows", ["None", "Not of trees", "All"], at: 3, sets: |at| {
+                    Lighting.GlobalShadows = at > 1
+                    shade_woods(at == 3)
+                }),
+            ]),
+        ],
+        keys: [("Over the field", [Camera, Hand, Call])],
+        named: [
+            Camera.pan: ["Up", "Left", "Down", "Right"],
+            Hand.pick: ["Pick a squad"],
+            Hand.send: ["Send it"],
+            Hand.run: ["Run there"],
+            Hand.shell: ["Shell a place"],
+            Hand.hold: ["Hold"],
+            Hand.stop: ["Stop"],
+            Hand.all: ["Pick all"],
+            Hand.also: ["Pick another as well"],
+            Call.look: ["Look where they call"],
+        ],
+        waits: |stops| {
+            rest(stops)
+            hold_sounds(stops)
+        },
+    )
+}
+
+client {
+    have_settings()
+}
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    speed: number
+    edge: number
+    bursts: number
+    cry: number
+    shadows: bool
+    shaded: int
+}
+
+client remote fn felt() -> Felt {
+    var shaded = 0
+
+    for one in workspace.GetChildren() {
+        let part = one as? Part ?? continue
+        shaded += if part.Name == "Crown" and part.CastShadow { 1 } else { 0 }
+    }
+
+    Felt(
+        speed: eye.speed,
+        edge: eye.edge,
+        bursts: wanted_of(CAR_BURSTS.kind),
+        cry: wanted_of(CRY.kind),
+        shadows: Lighting.GlobalShadows,
+        shaded: shaded,
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the depot") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    put(ana, "How fast the view moves", 2)
+    put(ana, "The screen's edge moves it", 1)
+    put(ana, "Effects", 0.5)
+    put(ana, "Voices", 0)
+    put(ana, "Shadows", 2)
+    let now = await felt(ana)
+    expect(now.speed == 2 * SPEED and now.edge == 0)
+    expect(now.bursts == 0.5 and now.cry == 0)
+    expect(now.shadows and now.shaded == 0)
+
+    put(ana, "Shadows", 3)
+    let all = await felt(ana)
+    expect(all.shaded > 0)
+    put(ana, "Shadows", 1)
+    let least = await felt(ana)
+    expect(not least.shadows)
+}
+
+client remote fn step_seen() -> number {
+    step_now()
+}
+
+test("the depot waits for who is alone and reads the settings, and goes on from there on both sides") {
+    let ana = await join("Ana")
+    await task.wait(5)
+    let was = await step_seen(ana)
+    press(ana, .O)
+    await task.wait(0.5)
+    let stops = await step_seen(ana)
+    await task.wait(60)
+    expect(await step_seen(ana) == stops and stops - was < 20)
+    press(ana, .O)
+    await task.wait(2)
+
+    -- The screen goes on from the step it stopped at, and not a minute later.
+    let goes = await step_seen(ana)
+    expect(goes > stops and goes - stops < 60)
+}
+
+story("how one looks over the depot") {
+    have_settings()
+    settings_shown("Look")
+}
+
+story("the depot's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("what the depot's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}

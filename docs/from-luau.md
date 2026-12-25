@@ -2,7 +2,7 @@
 
 You know Luau and Roblox. This page puts each Luau habit beside the Rivet that replaces it, so you can read the tour fast and write Rivet the way it is meant to be written. Every Rivet sample compiles, and every Luau one is valid Luau.
 
-Rivet compiles to Luau and runs on Roblox's own engine, so everything you know about Roblox's classes, services and events still holds. What changes is what the compiler checks for you, and how much you write.
+Rivet compiles to Luau and runs on Roblox's own engine, so everything you know about Roblox's classes, services and events still holds. What changes is what the compiler checks for you, and how much you write. What you will look for and not find is in [What Rivet can't do yet](not-yet.md).
 
 ## The syntax in one table
 

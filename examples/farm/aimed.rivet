@@ -1,4 +1,4 @@
-use rivet.act.{RATE}
+use rivet.act.{RATE, beside}
 use arena.{arena}
 
 -- Which way everybody looked and how their gun lay, step by step: with the eyes of whoever shot, a tenth of a second
@@ -35,7 +35,7 @@ let SHARE = 8000
 let DEGREE = 200
 let SPEED = 300
 
-let rings: [int: buffer] = [:]
+let rings = beside(arena.at, |_| buffer.create(STEPS * SIZE))
 
 fn whole(value: number) -> int {
     math.round(math.clamp(value, -32767, 32767))
@@ -50,8 +50,7 @@ arena.after.push(|tick| {
     let at = tick % STEPS * SIZE
 
     for man in arena.at.all {
-        let ring = rings[man.id] ?? buffer.create(STEPS * SIZE)
-        rings[man.id] = ring
+        let ring = rings.of(man)
         let body = man.near.body
         let hold = man.own().rifle.hold
         let carry = hold.carry.at
@@ -71,19 +70,11 @@ arena.after.push(|tick| {
         buffer.writei16(ring, at + 28, whole(body.velocity.Z * SPEED))
         buffer.writei16(ring, at + 30, whole(body.stride % 1 * 32767))
     }
-
-    if tick % (10 * RATE) == 0 {
-        for (id, _) in rings {
-            if arena.at.thing(id) == nil {
-                rings.remove(id)
-            }
-        }
-    }
 })
 
 -- The last seconds of somebody up to this step, the oldest first.
 pub fn last_aims(id: int) -> string {
-    let ring = rings[id] ?? return ""
+    let ring = rings.all[id] ?? return ""
     let next = (arena.at.tick + 1) % STEPS * SIZE
     let all = buffer.tostring(ring)
     string.sub(all, next + 1) + string.sub(all, 1, next)

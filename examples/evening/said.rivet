@@ -239,7 +239,7 @@ client fn recording_of(piece: string, voice: int) -> Recording {
     }
 
     let (one, other) = PIECES[piece]!
-    let made = Recording(file: Spoken.words, takes: [if voice == 1 { one } else { other }], loud: 0.8, near: 5, carries: 120, says: .Much, differs: 0, hushes: 8)
+    let made = Recording(file: Spoken.words, takes: [if voice == 1 { one } else { other }], loud: 0.8, near: 5, carries: 120, says: .Much, differs: 0, hushes: 8, kind: .Voice)
     recordings[name] = made
     made
 }

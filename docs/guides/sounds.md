@@ -294,3 +294,5 @@ client fn struck(wolf: int) {
 ## In a test
 
 `heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, what it `says`, whether it `played` or was left out, whether it was `hushed`, and whether the game `stopped` it.
+
+`heard_now()` gives those that go on at this moment, as `keep` began them or a motor plays them: the recording, how `loud` it reaches the ears, 0 for silent, and at which `speed`.

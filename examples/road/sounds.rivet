@@ -164,7 +164,7 @@ pub client let POPS = Recording(file: Recorded.sheet, takes: [(282.0193, 282.348
 -- The crew's words, over the car's telephone. A program made these voices (credits.toml), and they are nobody's.
 
 client fn word(take: (number, number)) -> Recording {
-    Recording(file: Recorded.sheet, takes: [take], loud: 0.8, differs: 0, says: .Much, hushes: 6, aboard: true)
+    Recording(file: Recorded.sheet, takes: [take], loud: 0.8, differs: 0, says: .Much, hushes: 6, aboard: true, kind: .Voice)
 }
 
 pub client let SAYS_LOADED = word((308.9495, 309.7127))

@@ -123,8 +123,8 @@ pub struct Shooting {
 -- seconds its hands take. These are the carbine's.
 pub struct Gun {
     -- The glass of the sight, where the bullets leave, and the shoulder it turns about.
-    lens: Vector3 = Vector3(0, 0.789, -0.164)
-    muzzle: Vector3 = Vector3(0, 0.545, -2.42)
+    lens: Vector3 = Vector3(0, 0.825, -0.271)
+    muzzle: Vector3 = Vector3(0, 0.546, -2.402)
     shoulder: Vector3 = Vector3(0, 0.45, 1.15)
 
     -- Where the eye is at the hip, and how far behind the glass on the sight.
@@ -158,20 +158,20 @@ pub struct Gun {
     long: number = 3.57
     room: number = 3.95
 
-    raises_in: number = 0.72
+    raises_in: number = 0.58
 
     -- When the old magazine is out, when the new one is in and when the hands are back, each from the one before.
     -- After the last round the bolt has to go home too.
-    out_in: number = 0.60
-    in_in: number = 1.38
-    back_in: number = 0.34
-    empty_out_in: number = 0.73
-    empty_in_in: number = 1.37
-    empty_home_in: number = 0.49
-    empty_back_in: number = 0.29
+    out_in: number = 0.51
+    in_in: number = 1.28
+    back_in: number = 0.71
+    empty_out_in: number = 0.35
+    empty_in_in: number = 1.27
+    empty_home_in: number = 0.57
+    empty_back_in: number = 0.59
 
     -- From the magazine in the hand to it in again and the hands back, for a look.
-    look_in: number = 1.9
+    look_in: number = 2.35
 }
 
 -- How wide one sees, in degrees from the picture's lower edge to its upper.
