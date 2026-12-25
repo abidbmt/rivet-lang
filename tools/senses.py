@@ -9,7 +9,8 @@ The game runs on Rivet's stand-in server as `watch.py` plays it, and everything 
 
 - `walk` and `run`: how far the steps of whoever is near lie outside of what real people do at that speed, in the length and
   number of steps, the angle between the legs, the knees, feet that slide, cross or both leave the ground. Real people get 0.3.
-  They walk and run upright with empty hands: somebody who fights on foot steps otherwise, and gets more.
+  They walk and run upright with empty hands: somebody who fights on foot steps otherwise, and gets more. Only who goes
+  straight ahead, upright and at one speed is judged: a bad step to the side, crouched or lying it doesn't find.
 - `gun`: how near the gun hand is to the head of somebody who stands.
 - `bob`: how often the player's own eye goes up and down. A runner takes 2.5 to 3.6 steps a second.
 - `cut`: how many sounds a minute are stopped while one still hears them.
@@ -52,7 +53,7 @@ PEOPLE = {
     "bent knees": (8, [(63, 94), (76, 108), (86, 126), (90, 124), (95, 126), (95, 126)]),
 }
 
-WALK = 3.0     # wrong: the farm of #730, 5.9 at a walk, and the crypt of #765, 5.4; passed: the farms of #588 and #658, 0.8 to 1.5
+WALK = 3.0     # wrong: the farm of #730, 5.9 at a walk, and the crypt of #765, 5.4; passed: the first farm, 1.6, and that of #658, 1.5
 GUN = 0.20     # metres: wrong in the first farm, 0.15; passed since, 0.31
 BOB = 3.9      # a second: wrong in the evening of #558, 6.2; passed in the farm, 3.1
 CUT = 40       # a minute: wrong in the farm of #730, 97; passed in the crypt, 0
