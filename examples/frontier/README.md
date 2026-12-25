@@ -111,7 +111,7 @@ In the lobby, press Ready; a player alone plays the computer, and more computers
 13. **Sending less by hand.** `see_units(player, gone, fresh, moved)` is a call; the compiler packs it.
 16. **Rate limits and checks.** `@limit(per_second: 30, units: 200)` on `command`, and every command is checked against the side's own units and buildings in orders.rivet.
 41. **Every device.** One `input struct` gives keyboard, gamepad and touch their bindings: `@keys(.MouseLeftButton, .ButtonA, touch: "Select") pick: Aim`.
-50. **NPCs at scale.** 1,600 units with no Humanoid and no part on the server: data in an `entity struct`, parts only on clients.
+50. **NPCs at scale.** 1,600 units with no Humanoid and no part on the server: data in a plain `struct`, parts only on clients.
 57. **What a client gets.** A client never hears of a unit its side can't see, so a cheat can't show it.
 60. **State machines.** A unit's `Task` and the lobby's `Phase` are enums matched in full.
 
@@ -121,22 +121,21 @@ Measured on 2026-12-15, in this container (Luau 0.750), off Roblox unless said.
 
 | What | Rivet | Careful Luau by hand |
 |---|---|---|
-| A step of 1,600 units at war (`rivet bench`, 2026-12-22) | 3.3 to 3.5 ms native, 9.3 to 10.2 interpreted | about 4.0 ms (see below) |
+| A step of 1,600 units at war (`rivet bench`, 2026-12-25) | 2.7 ms native, 6.5 interpreted | about 4.0 ms native, in columns (2026-12-15) |
 | A step of a match of eight computers, 10 minutes | 0.25 ms on average, 2.5 at most, native; 0.5 and 7.4 interpreted | |
 | Bytes each player gets a second, 8 players, 1,600 units at war | 13,413 | 15,445 |
 | `rivet build` | 0.25 s | |
 | `rivet check` | 0.06 s | |
 | Editor: a file opened to its errors / an edit to its errors / completion / hover | 59 / 36 / 17 / 0 ms | |
 
-The step fits in a server's frame since an entity in a list is looked up once where nothing can remove it (PR 251); it was 15 ms native and 21 interpreted, two thirds of its pushing apart in `rivet_slot`. The bar, about 4.0 ms, is the same Luau with that check taken out by hand. A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Rivet packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
+A `Unit` was an `entity struct` until 2026-12-25. Its functions take one unit after another, so each had to find its columns first: 3.6 ms native, 8.0 interpreted, and on Roblox's servers 5.8 where a plain struct takes 4.7. A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Rivet packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
 
 The bytes are counted by the packing the compiler writes for `see_units` (scale.rivet), at 9 bytes a call, before Roblox's own compression.
 
 ## What it found in Rivet
 
 - A remote field built by a function, `x: quarter(unit.x)`, took a varint, and an `entity struct`'s field of the same name, `unit.act = STILL`, made every struct's `act` unknown. Both fixed here (compiler/src/ranges.rs): a call gives the bounds of what its function gives, and an entity's field is its own.
-- Entities in a plain list (`m.buckets[b]`) are checked at every field read; see Numbers.
-- `for unit in Unit` goes in an order that depends on what was removed before, so a simulation that must come out the same keeps its own list, `m.units`, in the order made.
+- A simulation that must come out the same goes over a list, `m.units`, in the order made. `for unit in Unit`, over an `entity struct`, goes in an order that depends on what was removed before.
 - `x ?? { ... }` isn't a form; `if let` or `?? return` did each job.
 - `return f()` where `f` gives nothing is an error, so a function that ends a branch with one takes two lines.
 - `if let Troop(id) = at` and names in `|` patterns aren't built yet: a `match` with an arm each.

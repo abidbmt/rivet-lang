@@ -1,6 +1,6 @@
 use map.{ACROSS, FIELD}
 use sides.{Side, Both}
-use squads.{Squad, walks, spot, in_line}
+use squads.{Squad, walks, spot, in_line, on_field}
 use plant.{Plant}
 use sight.{lit_for}
 use places.{is_supplied, holder}
@@ -83,7 +83,7 @@ fn aim(gun: Squad, at: Vector3, tick: int) {
 }
 
 fn land(shell: Shell, tick: int) {
-    for squad in Squad {
+    for squad in on_field {
         let middle = (squad.at - shell.to).Magnitude
 
         if squad.side == shell.side or middle > FRIGHT + 60 {
@@ -146,7 +146,7 @@ pub fn run_guns(tick: int) {
         plant.factory.run(tick)
     }
 
-    for squad in Squad {
+    for squad in on_field {
         if squad.kind != .Gun {
             continue
         }

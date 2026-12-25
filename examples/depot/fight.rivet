@@ -2,7 +2,7 @@ use rivet.crowd.{Crowd}
 use ground.{dot}
 use map.{FIELD}
 use sides.{Side, Both}
-use squads.{Squad, walks, breaks, remove_squad}
+use squads.{Squad, walks, breaks, remove_squad, on_field}
 use sight.{lit_for, put_out}
 use orders.{flee}
 use march.{STEP}
@@ -44,14 +44,14 @@ fn sort_by_side() {
     sides.west.clear()
     sides.east.clear()
 
-    for squad in Squad {
+    for squad in on_field {
         sides.of(squad.side).put(squad, squad.at)
     }
 }
 
 -- The nearest squad of a side within so many studs.
 pub fn stands_by(side: Side, at: Vector3, within: number) -> Squad? {
-    sides.of(side).nearest(at, within, |squad| Squad.has(squad))
+    sides.of(side).nearest(at, within, |squad| not squad.fallen)
 }
 
 -- Whether a side sees a squad: it lies in its light, and not hidden in a wood.
@@ -64,7 +64,7 @@ fn is_near(side: Side, at: Vector3) -> bool {
 }
 
 fn can_hit(squad: Squad, foe: Squad) -> bool {
-    Squad.has(foe)
+    not foe.fallen
         and (foe.at - squad.at).Magnitude <= squad.kit.range
         and sees(squad.side, foe)
         and FIELD.ways.straight(squad.at, foe.at)
@@ -89,7 +89,7 @@ fn find_foe(squad: Squad) -> Squad? {
     let on_foot = not squad.kind.on_wheels()
 
     if on_foot {
-        if let foe = foes.nearest(squad.at, squad.kit.range, |foe| Squad.has(foe) and is_worth_it(foe, squad.at) and can_hit(squad, foe)) {
+        if let foe = foes.nearest(squad.at, squad.kit.range, |foe| not foe.fallen and is_worth_it(foe, squad.at) and can_hit(squad, foe)) {
             return foe
         }
     }
@@ -214,7 +214,7 @@ pub fn fire(tick: int) {
         sort_by_side()
     }
 
-    for squad in Squad {
+    for squad in on_field {
         squad.pinned = math.max(squad.pinned - CALMS * STEP, 0)
 
         if (tick + squad.id) % LOOK_EVERY != 0 {
@@ -257,9 +257,9 @@ pub fn bury() {
 
     dying.clear()
 
-    for squad in Squad {
+    for squad in on_field {
         if let foe = squad.foe {
-            if not Squad.has(foe) {
+            if foe.fallen {
                 squad.foe = nil
             }
         }

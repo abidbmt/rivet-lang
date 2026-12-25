@@ -2,7 +2,7 @@ use rivet.ways.{Ways}
 use ground.{CELL, dot}
 use sides.{Side}
 use map.{base_of}
-use squads.{Squad, Kind, Field, Order, Task, right_of, width}
+use squads.{Squad, Kind, Field, Order, Task, right_of, width, on_field}
 
 -- What an order does: each squad gets a place in a front of its own order, and what comes next waits its turn.
 
@@ -188,7 +188,7 @@ pub fn flee(squad: Squad, until_step: int) {
 
 -- Whoever did what they were told goes on to what comes next.
 pub fn carry_on(seen: fn(Side, Squad) -> bool) {
-    for squad in Squad {
+    for squad in on_field {
         let task = squad.task ?? continue
 
         if let Attack(prey) = task.order {
@@ -207,7 +207,7 @@ pub fn carry_on(seen: fn(Side, Squad) -> bool) {
 
 -- A prey that nobody sees any more is looked for where it was last.
 fn chase(squad: Squad, task: Task, prey: Squad, seen: fn(Side, Squad) -> bool) {
-    if not Squad.has(prey) {
+    if prey.fallen {
         squad.going = false
     } else if seen(squad.side, prey) {
         task.place = prey.at

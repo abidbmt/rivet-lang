@@ -1,6 +1,6 @@
 use map.{FIELD, base_of}
 use sides.{Side}
-use squads.{Squad, squads_of, men_of}
+use squads.{squads_of, men_of, on_field}
 use battle.{muster_side, step_battle, clear_battle, tick}
 use orders.{give}
 use foe.{think, forget_plans, guns_fire}
@@ -93,5 +93,5 @@ test("a side with a plan beats one that sits at home, one that sits in the middl
         expect(won * 2 > WARS * 2)
     }
 
-    expect(Squad.len() > 0)
+    expect(on_field.len() > 0)
 }

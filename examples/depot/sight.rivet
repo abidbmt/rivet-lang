@@ -1,7 +1,7 @@
 use ground.{CELL}
 use map.{ACROSS}
 use sides.{Side, Both}
-use squads.{Squad, add_squad, remove_squad}
+use squads.{Squad, add_squad, remove_squad, on_field}
 
 -- What each side sees. The map is cut into tiles, and each squad lights those round it: a tile counts how
 -- many light it, so a squad that steps from one tile to the next takes its light off one circle and puts it
@@ -75,7 +75,7 @@ pub fn lit_for(side: Side, at: Vector3) -> bool {
 
 -- Moves everybody's light to where they stand now.
 pub fn look_round() {
-    for squad in Squad {
+    for squad in on_field {
         let tile = tile_of(squad.at)
 
         if tile == squad.lights {

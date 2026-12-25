@@ -1,6 +1,6 @@
 use map.{FIELD, base_of}
 use sides.{Side}
-use squads.{Squad, Kind, add_squad, squads_of, remove_everyone}
+use squads.{Squad, Kind, add_squad, squads_of, remove_everyone, on_field}
 use march.{march, STEP}
 use orders.{give, carry_on}
 use sight.{look_round, forget_all}
@@ -162,7 +162,7 @@ test fn left_after(others: [Vector3], seconds: number) -> int {
     }
 
     run(seconds)
-    if Squad.has(squad) { squad.men.len() } else { 0 }
+    if squad.fallen { 0 } else { squad.men.len() }
 }
 
 test("two squads that fire from two sides do more than two that stand in a row", empty: true) {
@@ -220,7 +220,7 @@ test("a base falls to those who hold it three to one, and nobody new comes out m
     let ours = muster(.West, .Rifles, 4, theirs, apart: 30)
     muster(.West, .Rifles, 1, WEST)
 
-    for squad in Squad {
+    for squad in on_field {
         squad.hurt = -1e6
     }
 
@@ -229,7 +229,7 @@ test("a base falls to those who hold it three to one, and nobody new comes out m
     expect(squads_of(.East).len() == 1)
     run(8)
     expect(loser() == .East)
-    expect(Squad.has(stays) and ours.len() == 4)
+    expect(not stays.fallen and ours.len() == 4)
 }
 
 test("a squad that is fired at from its side says so, and one that nobody comes near has dug in", empty: true) {
@@ -255,10 +255,10 @@ test("squads never walk through each other for long, nor cars through stone", em
     for _ in 1..300 {
         step_battle()
 
-        for one in Squad {
+        for one in on_field {
             expect(FIELD.ways_for(one.kind).open_at(one.at))
 
-            for other in Squad {
+            for other in on_field {
                 let need = (one.kit.room + other.kit.room) * 0.4
 
                 if one.id < other.id and one.side == other.side and (one.at - other.at).Magnitude < need {
@@ -278,7 +278,7 @@ bench("a step of a war, 32 squads a side", empty: true) {
         give(FIELD, squads_of(side), .Fight(base_of(side.other())))
     }
 
-    for squad in Squad {
+    for squad in on_field {
         squad.hurt = -1e6
     }
 
