@@ -3,7 +3,7 @@ use rivet.walk.{ahead_of}
 use fighter.{Fighter, Noise, fight, kind_of}
 use rivet.moves.{turn_from, yaw_to}
 use kinds.{KINDS}
-use numbers.{METRE, RAISE_NEAR, SIGN_NEAR}
+use numbers.{METRE, CAMERA_NEAR, RAISE_NEAR, SIGN_NEAR}
 use rivet.melee.{Clash}
 use rivet.moves.{touches}
 use rivet.act.{RATE}
@@ -80,7 +80,7 @@ client var person: Person? = nil
 
 -- Whether the camera behind a player who looks `yaw` has a place in view.
 fn in_view(me: Vector3, yaw: number, at: Vector3) -> bool {
-    math.abs(turn_from(yaw, yaw_to(at - me + ahead_of(yaw) * (3.4 * METRE)))) < math.rad(48)
+    math.abs(turn_from(yaw, yaw_to(at - me + ahead_of(yaw) * CAMERA_NEAR))) < math.rad(42)
 }
 
 client fn look(me: Fighter) -> [Glimpse] {
