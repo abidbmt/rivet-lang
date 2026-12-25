@@ -406,6 +406,9 @@ pub struct Squad {
     -- How many of theirs have fallen since the first was seen, as far as they know.
     felled: int = 0
 
+    -- How often those who went round were thrown back.
+    failed: int = 0
+
     -- While it holds a place: when it saw them come, and whether nobody fires until its leader says so.
     came: number? = nil
     quiet: bool = false

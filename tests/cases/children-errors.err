@@ -38,4 +38,4 @@ children-errors.rivet:24:17: error[no-member]: `Chest` has no child `Nme`, and M
 children-errors.rivet:28:10: error[planned]: a type inside a block is planned, not built yet
   28 |     type Box = Model {
      |          ^^^
-    help: language.md lists what is built and what is planned
+    help: until then: write it at the top level, above this function

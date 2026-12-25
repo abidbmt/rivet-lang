@@ -10642,11 +10642,11 @@ datatype FloatCurveKey
   field RightTangent: number
   field LeftTangent: number
 datatype Font
-  new new(family: Content, weight: Enum.FontWeight = default, style: Enum.FontStyle = default) -> Font
-  new fromEnum(font: Font) -> Font
+  new new(family: string, weight: Enum.FontWeight = default, style: Enum.FontStyle = default) -> Font
+  new fromEnum(font: Enum.Font) -> Font
   new fromName(name: string, weight: Enum.FontWeight = default, style: Enum.FontStyle = default) -> Font
   new fromId(id: number, weight: Enum.FontWeight = default, style: Enum.FontStyle = default) -> Font
-  field Family: Content
+  field Family: string
   field Weight: Enum.FontWeight
   field Style: Enum.FontStyle
   field Bold: bool

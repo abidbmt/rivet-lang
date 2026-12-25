@@ -48,6 +48,7 @@ trait-errors.rivet:55:9: error[generic]: `Priced` is a trait, not a value
 trait-errors.rivet:56:9: error[values]: `Pair.price` takes 0 values, and is given 1
   56 | let z = cheapest([Pair(a: 1)])?.price(3)
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: it is `Pair.price()`
 trait-errors.rivet:59:5: error[generic]: `cheapest` takes a `T` that is `Priced`, and U is not
   59 |     cheapest(items)
      |     ^^^^^^^^^^^^^^^

@@ -706,13 +706,13 @@ data type FloatCurveKey
 ```text
 data type Font
     Font.Bold: bool
-    Font.Family: Content
+    Font.Family: string
     Font.Style: Enum.FontStyle
     Font.Weight: Enum.FontWeight
-    Font.fromEnum(font: Font) -> Font
+    Font.fromEnum(font: Enum.Font) -> Font
     Font.fromId(id: number, weight?: Enum.FontWeight, style?: Enum.FontStyle) -> Font
     Font.fromName(name: string, weight?: Enum.FontWeight, style?: Enum.FontStyle) -> Font
-    Font.new(family: Content, weight?: Enum.FontWeight, style?: Enum.FontStyle) -> Font
+    Font.new(family: string, weight?: Enum.FontWeight, style?: Enum.FontStyle) -> Font
 ```
 
 ### `InstanceHandle`

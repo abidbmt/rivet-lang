@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from matplotlib.tri import LinearTriInterpolator, Triangulation
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay
 from solid import write_glb
 
@@ -257,6 +258,7 @@ def mesh(isle, h):
     if isle.field:
         inside = (np.abs(q[:, 0] / k - isle.wide / 2 - fx) < 1570) & (np.abs(q[:, 1] / k - isle.wide / 2 - fz) < 280)
         y[inside] = 9
+    isle.ground = LinearNDInterpolator(Delaunay(q), np.maximum(y, 0))
     good = (y[tris].max(1) > -13.5) & (depth[q[tris, 1].astype(int), q[tris, 0].astype(int)].max(1) < 60)
     tris = tris[good]
     # What lies under water is drawn as a skin just over the sea, half a metre up and sinking to its edge.
@@ -360,10 +362,59 @@ class Grown:
         return v, self.N.reshape(-1, 3), [(None, a, .5) for a in self.U.reshape(-1)], index
 
 
+# Two letters a height, in fifths of a metre. The quote, `<`, the backslash and the braces mean something in Rivet.
+LETTERS = [chr(c) for c in range(35, 127) if chr(c) not in '<\\{}']
+APART = 40
+HEIGHTS = """-- Written by art/land.py: how high the drawn land stands, each 40 m. hills.rivet reads it.
+
+-- `from`: how many points of the row are sea before its land begins. Two letters a height, in fifths of a metre.
+pub struct Row {
+    from: int
+    heights: string
+}
+
+-- An island: where its middle lies from where one starts, and how wide its square is, in metres.
+pub struct Table {
+    name: string
+    middle: Vector3
+    wide: int
+    rows: [Row]
+}
+
+pub let TABLES = [
+"""
+
+
+def table(isle):
+    """The heights of the drawn land, 40 m apart, for heights.rivet: a row is where its land begins and its letters."""
+    n = isle.wide // APART + 1
+    # From the island's middle, in metres, to the mesh's own points, which count in squares of the shape.
+    at = lambda x, z: isle.ground((x / isle.wide + .5) * 1024, (z / isle.wide + .5) * 1024)
+    axis = np.arange(n) * APART - isle.wide / 2
+    X, Z = np.meshgrid(axis, axis)
+    fifths = np.round(np.nan_to_num(at(X, Z)) * 5).astype(int)
+    rows = []
+    for row in fifths:
+        land = np.flatnonzero(row)
+        first, last = (land[0], land[-1] + 1) if len(land) else (0, 0)
+        rows.append(f'        Row(from: {first}, heights: "' + ''.join(LETTERS[v // len(LETTERS)] + LETTERS[v % len(LETTERS)] for v in row[first:last]) + '"),')
+    # How far it is off between its points.
+    dice = np.random.default_rng(3)
+    x, z = dice.uniform(-.499, .499, (2, 40000)) * isle.wide
+    real = np.nan_to_num(at(x, z))
+    a, b = (x + isle.wide / 2) / APART, (z + isle.wide / 2) / APART
+    i, j = np.minimum(a.astype(int), n - 2), np.minimum(b.astype(int), n - 2)
+    a, b = a - i, b - j
+    read = ((fifths[j, i] * (1 - a) + fifths[j, i + 1] * a) * (1 - b) + (fifths[j + 1, i] * (1 - a) + fifths[j + 1, i + 1] * a) * b) / 5
+    off = np.abs(read - real)[real > 1]
+    print('  table', n, 'wide, off by', *(f'{np.percentile(off, p):.1f}' for p in (50, 90, 99, 100)), 'm (half, 9 of 10, 99 of 100, most)')
+    return f'    Table(name: "{isle.name}", middle: Vector3({isle.at[0]}, 0, {isle.at[1]}), wide: {isle.wide}, rows: [\n' + '\n'.join(rows) + '\n    ]),'
+
+
 def main(out):
     size = 1024
     sheets = {k: np.zeros((PICTURE, PICTURE, 3), np.uint8) for k in (1, 2, 3)}
-    solids, lines, grown = [], [], []
+    solids, lines, grown, tables = [], [], [], []
     for isle in ISLANDS:
         sheet, sx, sy, side = LAYOUT[isle.name]
         n = int(PICTURE * side)
@@ -372,6 +423,7 @@ def main(out):
         sheets[sheet][y:y + n, x:x + n] = paint(isle, h, n)
         v, f, uv = mesh(isle, h)
         print(isle.name, 'top', round(float(h.max())), 'm', len(f), 'triangles')
+        tables.append(table(isle))
         solids.append(Plain(isle.name, v, f, np.c_[sx + uv[:, 0] * side, sy + uv[:, 1] * side]))
         # In squares, so that Roblox draws those in sight, and none has more triangles than it takes.
         part = 0
@@ -390,6 +442,7 @@ def main(out):
     Image.fromarray(np.repeat(np.repeat(np.array([SWATCHES], np.uint8), 16, 0), 16, 1)).save(os.path.join(out, 'growth.png'))
     for k, im in sheets.items():
         Image.fromarray(im).save(os.path.join(out, f'land-{k}.jpg'), quality=82)
+    open(os.path.join(out, 'heights.rivet'), 'w').write(HEIGHTS + '\n'.join(tables) + '\n]\n')
     open(os.path.join(out, 'islands.txt'), 'w').write('\n'.join(lines))
 
 

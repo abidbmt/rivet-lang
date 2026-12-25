@@ -1,0 +1,87 @@
+use approach.{before_farm}
+use field.{Field}
+
+-- What one sees from the truck: hedges that open and close the view, a barn at the road, trees and telephone poles.
+-- Nothing solid stands within five metres of the road's middle.
+
+-- A hedge on its bank from one place to another, in metres.
+fn hedge(field: Field, x: number, z: number, to_x: number, to_z: number) {
+    let way = Vector3(to_x - x, 0, to_z - z)
+    let turn = -math.deg(math.atan2(way.Z, way.X))
+    field.box((x + to_x) / 2, 0, (z + to_z) / 2, way.Magnitude, 1.45, 1.1, .Leaves, turn: turn)
+    field.box((x + to_x) / 2, 0, (z + to_z) / 2, way.Magnitude, 0.95, 1.2, .Ground, turn: turn)
+}
+
+fn tree(field: Field, x: number, z: number) {
+    field.box(x, 0, z, 0.55, 3.2, 0.55, .Wood, turn: x * 7)
+    field.box(x, 2.6, z, 3.4, 3, 3.4, .Leaves, turn: x * 7)
+}
+
+-- How large a barn and a pole are, by which dressed.rivet knows them.
+pub let BARN = Vector3(18, 5.2, 8)
+pub let POLE = Vector3(0.26, 7.2, 0.26)
+
+-- A place beside the road, `off` metres to the south of its middle, a `share` of the way between two of its points.
+fn beside(road: [Vector3], i: int, share: number, off: number) -> Vector3 {
+    let way = (road[i + 1] - road[i]).Unit
+    road[i].Lerp(road[i + 1], share) + Vector3(-way.Z, 0, way.X) * off
+}
+
+fn hedges(field: Field, road: [Vector3], i: int, off: number, parts: [(number, number)]) {
+    for (from, to) in parts {
+        let a = beside(road, i, from, off)
+        let b = beside(road, i, to, off)
+        hedge(field, a.X, a.Z, b.X, b.Z)
+    }
+}
+
+pub fn roadside(field: Field, road: [Vector3]) {
+    -- Out of the camp the view is open to the north. Then a hedge closes it on both sides, and the barn stands in its gap.
+    hedges(field, road, 2, 7.4, [(0.1, 0.42), (0.48, 0.8)])
+    hedges(field, road, 2, -7.4, [(0.72, 0.98)])
+    hedges(field, road, 3, -7.4, [(0.05, 0.4), (0.46, 0.75)])
+    let barn = beside(road, 3, 0.45, 13)
+    field.box(barn.X, 0, barn.Z, BARN.X, BARN.Y, BARN.Z, .Wood, turn: -math.deg(math.atan2(road[4].Z - road[3].Z, road[4].X - road[3].X)))
+
+    -- After the ford it is a hollow way, until the farm lies there in the open.
+    hedges(field, road, 5, 7.4, [(0.55, 0.96)])
+    hedges(field, road, 6, 7.4, [(0.04, 0.42)])
+    hedges(field, road, 6, -7.4, [(0.04, 0.42)])
+
+    for (i, share, off) in [
+        (1, 0.55, -9.0), (2, 0.25, 9.5), (2, 0.66, 10.5), (2, 0.86, -9.5), (3, 0.2, -10), (3, 0.62, -9), (3, 0.84, 9), (5, 0.7, -10), (5, 0.9, 9.5), (6, 0.24, 9.6), (6, 0.48, -9.4), (7, 0.3, -12), (7, 0.72, 11), (8, 0.35, 11), (8, 0.6, 12),
+    ] {
+        let at = beside(road, i, share, off)
+
+        if not before_farm(at.X, at.Z) {
+            tree(field, at.X, at.Z)
+        }
+    }
+
+    for at in poles(road) {
+        field.box(at.X, 0, at.Z, POLE.X, POLE.Y, POLE.Z, .Wood)
+    }
+}
+
+let SPAN = 42           -- metres from one pole to the next, as long as the kit's wires are
+
+-- The telephone's poles, from the camp to the farm, on the north side of the road.
+pub fn poles(road: [Vector3]) -> [Vector3] {
+    let made: [Vector3] = []
+    var last: Vector3? = nil
+
+    for i in 1..8 {
+        let long = (road[i + 1] - road[i]).Magnitude
+
+        for step in 0..math.floor(long) {
+            let at = beside(road, i, step / long, -5.9)
+
+            if (at - (last ?? Vector3(1e6, 0, 0))).Magnitude >= SPAN {
+                made.push(at)
+                last = at
+            }
+        }
+    }
+
+    made
+}

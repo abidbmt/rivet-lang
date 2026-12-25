@@ -5,7 +5,7 @@ second-slips.rivet:2:1: error[no-member]: `Lighting` is a Roblox service, which 
 second-slips.rivet:20:9: error[syntax]: two names in a `for` go in `( )` in Rivet
   20 |     for runner, i in runners {
      |         ^^^^^^^^^
-    help: a list's items, each after its place: `for (i, runner) in runners.enumerate() {`; a map's keys and values: `for (runner, i) in runners {`
+    help: `for (i, runner) in runners.enumerate()`
 second-slips.rivet:28:9: error[syntax]: cases that do the same go with `|` between them in Rivet
   28 |         Hiding, Seeking => {
      |         ^^^^^^^^^^^^^^^

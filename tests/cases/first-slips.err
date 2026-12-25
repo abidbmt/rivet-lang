@@ -4,7 +4,7 @@ first-slips.rivet:13:13: error[no-name]: no type `Press`
 first-slips.rivet:21:5: error[values]: `after` runs the block written after it
   21 |     after(3, go)
      |     ^^^^^
-    help: `after(3) { ... }`
+    help: `after(3) { go(...) }`, with what `go` takes in its `( )`
 first-slips.rivet:23:5: error[values]: `task.spawn` with a block is `spawn { ... }` in Rivet
   23 |     task.spawn {
      |     ^^^^^^^^^^
@@ -70,7 +70,7 @@ first-slips.rivet:79:5: error[event]: `Touched` is an event, not a property: `on
 first-slips.rivet:80:13: error[event]: an event is heard with `on` in Rivet
   80 | pad.Touched.Connect(|hit| print(hit))
      |             ^^^^^^^
-    help: `on pad.Touched { ... }`, or `on pad.Touched |value| { ... }` with what it gives
+    help: `on pad.Touched |hit| { ... }`
 first-slips.rivet:84:49: error[wrong-type]: expected Model, and this is Instance
   84 |     let player = Players.GetPlayerFromCharacter(body) ?? return
      |                                                 ^^^^
@@ -82,7 +82,7 @@ first-slips.rivet:85:12: error[no-member]: Player has no `LoadCharacter`
 first-slips.rivet:88:12: error[no-name]: an Instance is made by its class's name in Rivet: `Part(...)`, not `Instance.new("Part")`
   88 | let made = Instance.new("Part")
      |            ^^^^^^^^
-    help: `Part(Size: Vector3(4, 1, 4), Anchored: true, Parent: workspace)`
+    help: its properties go in the `( )`: `Part(Name: "First", Parent: workspace)`
 first-slips.rivet:94:33: error[event]: `Activated` is an event, not a property: `on` hears it
   94 |         TextButton(Text: "Buy", Activated: || go(1))
      |                                 ^^^^^^^^^

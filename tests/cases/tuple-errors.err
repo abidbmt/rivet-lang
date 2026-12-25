@@ -21,11 +21,11 @@ tuple-errors.rivet:11:8: error[values]: a tuple holds values, and `()` is none
 tuple-errors.rivet:11:24: error[planned]: `()` is planned, not built yet
   11 | let g: (int, ()) = (1, ())
      |                        ^^
-    help: language.md lists what is built and what is planned
+    help: until then: leave it out: what gives nothing has no value to write
 tuple-errors.rivet:18:22: error[planned]: an `if` on an arm that takes a tuple apart is planned, not built yet
   18 |     Ok((text, n)) if n > 1 => print(text)
      |                      ^^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: ask inside the arm: `Moved((x, y)) => if x > y { ... }`
 tuple-errors.rivet:23:5: error[save]: a data store can't keep `pair`, which is (int, int)
   23 |     pair: (int, int) = (0, 0)
      |     ^^^^

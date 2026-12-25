@@ -294,7 +294,8 @@ return function(S, letters)
 
 		-- A text's size as drawn, its lines, and the room it takes.
 		local function text_in(x, w: number, h: number, scale: number, free: boolean?)
-			local font = string.gsub(tostring(x.Font), "^Enum%.Font%.", "")
+			local face = if tostring(x.Font) == "Enum.Font.Unknown" then rawget(x.FontFace, "near") else x.Font
+			local font = string.gsub(tostring(face), "^Enum%.Font%.", "")
 			local text = x.Text
 			if x.ClassName == "TextBox" and text == "" then
 				text = x.PlaceholderText

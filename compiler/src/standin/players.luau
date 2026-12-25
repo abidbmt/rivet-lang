@@ -672,9 +672,6 @@ return function(S, options)
 
 	local Vector2, CFrame = S.Vector2, S.CFrame
 	local Ray = I.record_type("Ray", { "Origin", "Direction" })
-	-- A font only goes from the game to its text: nothing here is drawn.
-	local Font = I.record_type("Font", { "from" })
-	rawset(Font, "fromEnum", Font.new)
 	-- A mesh the game makes itself: where its corners are and how many faces it has, which is what Roblox refuses one by.
 	-- Its limits, words and numbers were asked of a real server (0.751, 2026-12-25). A corner that no face uses counts for
 	-- how wide it is, and one that is no number doesn't.
@@ -1028,7 +1025,7 @@ return function(S, options)
 				return S.Random.new(seed or math.floor(next_number() * 2147483647))
 			end,
 		}, { __index = S.Random })
-		out.Ray, out.Font, out.Content = Ray, Font, Content
+		out.Ray, out.Font, out.Content = Ray, S.Font, Content
 		out._G, out.shared = {}, {}
 		out.rivet_require = options.packages and options.packages(out) or function(name)
 			gap(`can't find the package \`{name}\` for a player's side`)
@@ -1658,7 +1655,7 @@ return function(S, options)
 	-- here, by its place in the list.
 	function sides_api.lacks(asks: { { any } }): { number }
 		local out = {}
-		local ON_SIDES = { Ray = Ray, Font = Font, Content = Content }
+		local ON_SIDES = { Ray = Ray, Font = S.Font, Content = Content }
 		local values = {
 			CFrame = CFrame.identity, Vector2 = Vector2.new(), Color3 = S.Color3.new(), UDim = S.UDim.new(0, 0),
 			UDim2 = S.UDim2.new(0, 0, 0, 0), Random = S.Random.new(1), DateTime = S.DateTime.now(),

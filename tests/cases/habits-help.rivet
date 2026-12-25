@@ -1,0 +1,65 @@
+-- What other languages write, where `rivet fix` can't be sure of the form:
+-- each message still says what to write.
+
+struct Dog {
+    name: string
+
+    constructor(name: string) { }
+
+    static fn stray() -> string { "Rex" }
+}
+
+enum Side { East = 1, West = 2 }
+
+var score = 0
+
+fn makes(d: Dog) {
+    speed = 16
+    let { name } = d
+    let seen = new Map()
+    let key: string | int = 1
+    let more = [...[1, 2], 3]
+}
+
+fn tries() {
+    try {
+        makes(Dog(name: "Rex"))
+    } catch {
+        print("no")
+    }
+}
+
+fn swaps(m: [string: int]) {
+    var a = 1
+    var b = 2
+    a, b = b, a
+    del m["a"]
+    global score
+}
+
+fn goes() {
+    goto done
+    do {
+        score += 1
+    } while (score < 3)
+}
+
+fn nothing() {
+    pass
+}
+
+fn asks() {
+    print(random.randint(1, 6))
+    print(JSON.stringify([1]))
+    print(Object.keys(["a": 1]))
+    print(sum([1, 2]))
+    time.sleep(1)
+}
+
+impl Dog {
+    fn bark(self) { }
+}
+
+describe("sums") {
+    assert_eq(1 + 1, 2)
+}

@@ -207,10 +207,11 @@ fn make_room(body: Program) {
     let to = off.Unit
     let into = math.max(way.Dot(to), 0)
 
-    -- Past him on the side where there is room.
+    -- Past him on the side that brings one on, if there is room.
     let left = to.Cross(Vector3.yAxis)
+    let first = if left.Dot(way) < -0.1 { -left } else { left }
     let at = body.man.near.body.at
-    let round = if field.blocked(at + left * 0.7 * METRE, 0.27 * METRE, at.Y + 0.4 * METRE, at.Y + 1.6 * METRE) { -left } else { left }
+    let round = if field.blocked(at + first * 0.7 * METRE, 0.27 * METRE, at.Y + 0.4 * METRE, at.Y + 1.6 * METRE) { -first } else { first }
     let asked = way + (round - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
     let goes = if asked.Magnitude > 1 { asked.Unit } else { asked }
     hands.walk = Vector2(goes.Dot(right), goes.Dot(ahead))
