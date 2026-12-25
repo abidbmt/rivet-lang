@@ -41,23 +41,25 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with V, from the seat. The keys are War Thunder's, and lie over the mouse: each takes its own axis for as long as it is held, the circle stays where it is, and let go, the aircraft flies there again.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F2, from the seat. The keys are those of a War Thunder player, and lie over the mouse: each takes its own axis for as long as it is held, the circle stays where it is, and let go, the aircraft flies there again.
 
 | Key | What it does | With a controller |
 |---|---|---|
-| W, S or the mouse wheel | Power; the burner from 77% | right stick up, down |
+| W, S | Push, pull | left stick |
 | A, D | Roll | left stick |
 | Q, E | Rudder | right stick sideways |
-| Page Up, Page Down | Pull, push | left stick |
+| Left Shift, Left Ctrl, or the mouse wheel | More power and less; the burner from 77%. In Studio Z is less, where Ctrl with W or S is a command | right stick up, down |
 | C, held | Look around; the aircraft flies on to the circle | left stick pressed, then the right one |
-| Left Shift | Look at the target: pressed it stays, held it lasts so long | X |
-| X | Lock who is nearest to the middle of the picture; without a lock the nearest is the target | right stick pressed |
+| R | Lock who is nearest to the middle of the picture, or let go. Without a lock the nearest is the target | right stick pressed |
+| V | The next target | A |
+| X | Look at the target: pressed it stays, held it lasts so long | X |
 | H | Air brake: pressed it stays out, held it lasts so long | LT |
-| B | Wheel brakes | A, or LT |
-| G, V | Wheels, view from outside or the seat | B, Y |
+| B | Wheel brakes | LT |
+| G | Wheels in and out | B |
+| F2, F3 | View from the seat, from outside | Y |
 | Left and right mouse button | Shoot, nearer | RT, LB |
 
-Not theirs: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. R starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys. Theirs is F1, which [Studio is said to open its own help with](https://devforum.roblox.com/t/keyboard-shortcuts-not-working-in-studio/27614).
+Ours: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. J starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys. Theirs is F1, which [Studio is said to open its own help with](https://devforum.roblox.com/t/keyboard-shortcuts-not-working-in-studio/27614).
 
 With a controller the left stick is the aircraft's own: at 450 knots half of it pulls some 3 g within two seconds and all of it over 7, and rolling goes the same way. The right stick is the throttle up and down, faster the farther it is pushed, and the rudder sideways. RT shoots, LT brakes, LB brings nearer, B is the wheels.
 

@@ -59,40 +59,41 @@ on Players.entered |player, stay| {
 }
 
 client input struct Keys {
-    -- War Thunder's keys, as it gives them to a new player.
-    @keys((.PageDown, .A, .PageUp, .D), .Thumbstick1, touch: nil)
+    -- The keys are those of who plays War Thunder: W pushes, S pulls.
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     stick: Vector2
 
-    -- Up and down the throttle, sideways the rudder.
-    @keys((.W, .Q, .S, .E), .Thumbstick2, touch: nil)
+    -- Up and down the throttle, sideways the rudder. Left Ctrl is less power too, but with W or S it is a command of
+    -- Studio's: Z is for there.
+    @keys((.LeftShift, .Q, .Z, .E), .Thumbstick2, touch: nil)
     other: Vector2
 
     -- The air brake: pressed once it stays out, held it is out for so long.
     @keys(.H, .ButtonL2, touch: "Brake")
     brake: bool
 
-    @keys(.B, .ButtonA, touch: nil)
-    halts: bool
-
     @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
     fire: bool
 
-    @keys(.V, .ButtonY, touch: "View")
+    @keys(.F2, .ButtonY, touch: "View")
     view: bool
 
     @keys(.C, .ButtonL3, touch: nil)
     around: bool
 
-    @keys(.LeftShift, .ButtonX, touch: "Look")
+    @keys(.X, .ButtonX, touch: "Look")
     look: bool
 
-    @keys(.X, .ButtonR3, touch: nil)
+    @keys(.R, .ButtonR3, touch: nil)
     lock: bool
+
+    @keys(.V, .ButtonA, touch: nil)
+    next: bool
 
     @keys(.MouseRightButton, .ButtonL1, touch: nil)
     zoom: bool
 
-    @keys(.R, .ButtonStart, touch: "Again")
+    @keys(.J, .ButtonStart, touch: "Again")
     again: bool
 
     @keys(.T, .DPadDown, touch: "Friend")
@@ -114,16 +115,23 @@ client input struct Keys {
     help: bool
 }
 
+-- The brakes of the wheels are never wanted together with the air brake on a controller.
+client input struct Wheels {
+    @keys(.B, .ButtonL2, touch: nil)
+    halts: bool
+}
+
 -- Every key, for who asks. The way to the other player is told only while there is one.
 fn help_text(mouse: bool, grips: bool, friends: int) -> string {
     if mouse {
+        let less = if RunService.IsStudio() { "Z" } else { "Ctrl" }
         let meet = if friends > 0 { "   T: to the other player" } else { "" }
         let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   N: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   N: the mouse is the stick" }
-        return "{moves}   Left mouse button: gun   R: behind the grey one{meet}\nW/S or the wheel: power   H air brake   B wheel brakes   A/D roll, Q/E rudder, PgUp/PgDn pull and push   G wheels   L: before the runway, to land\nhold C: look around   Shift: look at the target   X: lock the target   hold right mouse: nearer   V view"
+        return "{moves}   Left mouse button: gun   J: behind the grey one{meet}\nShift and {less} or the wheel: power   H air brake   B wheel brakes   S pulls, W pushes, A/D roll, Q/E rudder   G wheels   L: before the runway, to land\nhold C: look around   R: lock the target   V: the next one   X: look at it   hold right mouse: nearer   F2 cockpit, F3 outside"
     }
 
     let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
-    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the other   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   Start: behind the grey one   Select: before the runway, to land"
+    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the target   right stick in: lock it   A: the next one   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   Start: behind the grey one   Select: before the runway, to land"
 }
 
 -- How far the circle goes from the nose for who sits inside, in radians: as far as the head turns with ease.
@@ -162,6 +170,7 @@ client var glance: Vector3? = nil
 
 -- The one that was locked, and who is nearest to the middle of the picture. Without a lock the nearest is the target.
 client var locked: int? = nil
+client var target_id: int? = nil
 client var before_eyes: int? = nil
 
 -- Whether the air brake is out, since when its key and the one for the head are held, and how far the wheel was turned.
@@ -239,7 +248,13 @@ client fn tell_back(now: Near, before: Near) {
 -- What the feet and the throttle's hand do: -1 to 1 each.
 client fn feet_and_hand() -> (number, number) {
     -- A controller's right stick turns the head meanwhile.
-    if not by_mouse and Keys.around.GetState() { (0, 0) } else { feet_and_power(Keys.other.GetState(), by_mouse) }
+    if not by_mouse and Keys.around.GetState() {
+        return (0, 0)
+    }
+
+    let push = Keys.other.GetState()
+    let less = by_mouse and UserInputService.IsKeyDown(.LeftControl)
+    feet_and_power(if less { Vector2(push.X, -1) } else { push }, by_mouse)
 }
 
 -- With the wheels out the throttle and the air brake hold the speed for the last mile by themselves, until one touches the
@@ -285,7 +300,7 @@ client fn hold(tick: int) {
     hands.brake = brake_out
 
     -- One brake for a controller's or a phone's hand, two for the keys.
-    hands.halts = Keys.halts.GetState() or (brake_out and UserInputService.PreferredInput != .KeyboardAndMouse)
+    hands.halts = Wheels.halts.GetState() or (brake_out and UserInputService.PreferredInput != .KeyboardAndMouse)
     hands.fire = Keys.fire.GetState()
     hands.again = Keys.again.GetState()
     hands.meet = Keys.meet.GetState()
@@ -477,6 +492,10 @@ client fn draw(dt: number) {
     ease *= math.exp(-dt / 0.06)
     body.at += ease
 
+    if UserInputService.IsKeyDown(.F3) {
+        inside_view = false
+    }
+
     if by_mouse {
         move_aim(camera)
     } else if Keys.around.GetState() {
@@ -542,6 +561,7 @@ client fn draw(dt: number) {
 
         if is_locked or to.Magnitude < closest {
             closest = if is_locked { 0 } else { to.Magnitude }
+            target_id = thing.id
             other = to.Unit
             target = if thing.track.near.gun.falls > 0 { nil } else { shown }
             range = to.Magnitude * STUD
@@ -729,7 +749,7 @@ client fn landing_says(near: Near) -> string {
 
     if near.wheels.rests == 0 {
         if near.inside.wheels < 0.1 and speed > 160 {
-            return "The wheels come out below 300 knots: {if by_mouse { "S for less power, H for the air brake" } else { "right stick down for less power, LT to brake" }}"
+            return "The wheels come out below 300 knots: {if by_mouse { "less power, then H for the air brake" } else { "right stick down for less power, LT to brake" }}"
         }
 
         if self_power or not was_down {
@@ -749,7 +769,7 @@ client fn landing_says(near: Near) -> string {
         return "They bring fuel and rounds"
     }
 
-    if by_mouse { "To take off: hold W for full power. At 140 knots lift the circle over the horizon, then G" } else { "To take off: right stick up for full power. At 140 knots pull a little, then B" }
+    if by_mouse { "To take off: hold Shift for full power. At 140 knots lift the circle over the horizon, then G" } else { "To take off: right stick up for full power. At 140 knots pull a little, then B" }
 }
 
 -- The line for a newcomer, if one is of use now. What they have done is told no more.
@@ -792,6 +812,11 @@ client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFra
 
     let hint = next(hints, stands, dt)
     if let hint = hint { "{words(hint, by_mouse)}        {if by_mouse { "K" } else { "D-pad right" }}: all keys" } else { "" }
+}
+
+-- The next in the order they came, and after the last the first.
+fn one_after(ids: [int], now: int) -> int? {
+    ids.filter(|id| id > now).least(|id| id) ?? ids.least(|id| id)
 }
 
 client {
@@ -864,8 +889,15 @@ client {
 
     on Keys.lock.Pressed {
         locked = if locked == nil { before_eyes } else { nil }
-        news = if locked == nil { "No target locked: the nearest counts" } else { "Target locked. X lets it go" }
+        news = if locked == nil { "No target locked: the nearest counts" } else { "Target locked. {if by_mouse { "R" } else { "The right stick" }} lets it go" }
         news_until = os.clock() + 2
+    }
+
+    on Keys.next.Pressed {
+        let own = screen.own()?.id ?? 0
+        let now = locked ?? target_id ?? 0
+        let others = screen.things().filter(|thing| thing.id != own).map(|thing| thing.id)
+        locked = one_after(others, now)
     }
 
     on UserInputService.InputChanged |input| {
@@ -1000,4 +1032,12 @@ test("the gun brings down who flies before it, who starts anew, whole") {
     expect(prey.near.gun.falls == 0)
     expect(prey.near.gun.hurt == 0)
     expect(hunter.near.gun.hurt == 0)
+}
+
+test("the next target goes round all of them") {
+    expect(one_after([4, 2, 9], 0) == 2)
+    expect(one_after([4, 2, 9], 2) == 4)
+    expect(one_after([4, 2, 9], 9) == 2)
+    expect(one_after([4], 4) == 4)
+    expect(one_after([], 4) == nil)
 }

@@ -86,14 +86,14 @@ pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
 pub fn words(hint: Hint, mouse: bool) -> string {
     match hint {
         Steer => if mouse { "Move the mouse: the aircraft flies to the white circle" } else { "Left stick: pull back to climb, sideways to roll" }
-        Look => "{if mouse { "Shift" } else { "X" }}: look at the grey one"
+        Look => "X: look at the grey one"
         Below => "It is below you: roll over, then pull"
-        Slower => "Too fast to turn with it. {if mouse { "S" } else { "Right stick down" }}: less power"
-        Faster => "It gets away. {if mouse { "W" } else { "Right stick up" }}: more power"
+        Slower => "Too fast to turn with it. {if mouse { "Ctrl, in Studio Z" } else { "Right stick down" }}: less power"
+        Faster => "It gets away. {if mouse { "Shift" } else { "Right stick up" }}: more power"
         Brake => "{if mouse { "H" } else { "LT" }}: air brake, or you fly past it"
-        Again => "Lost it? {if mouse { "R" } else { "Start" }} puts you behind it again"
+        Again => "Lost it? {if mouse { "J" } else { "Start" }} puts you behind it again"
         Grip => "N: the mouse becomes the stick itself, and N again the circle"
-        Inside => "{if mouse { "V" } else { "Y" }}: sit in the cockpit"
+        Inside => "{if mouse { "F2" } else { "Y" }}: sit in the cockpit"
         Nearer => "{if mouse { "Hold the right mouse button" } else { "Hold LB" }}: look closer"
     }
 }
