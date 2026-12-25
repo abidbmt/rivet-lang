@@ -153,7 +153,8 @@ pub client fn build_dials() {
     warning.Parent = over
 }
 
--- Dark until the world and the cockpit have their pictures, or for six seconds at most: Roblox shows them white before.
+-- Dark until the world and the cockpit have their pictures, six seconds at most: Roblox shows them white before. It says
+-- they are there two seconds before one sees them.
 pub client fn cover_until_loaded(things: [Instance]) {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
     let cover = ScreenGui(Name: "Cover", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 7, Parent: gui)
@@ -171,6 +172,8 @@ pub client fn cover_until_loaded(things: [Instance]) {
     while not loaded and os.clock() - since < 6 {
         await task.wait(0.1)
     }
+
+    await task.wait(math.clamp(4.5 - (os.clock() - since), 0, 3))
 
     print("flight: loaded after {string.format("%.1f", os.clock() - since)} s")
     says.Visible = false

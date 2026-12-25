@@ -5,6 +5,7 @@ use valley_kit.{ground_beyond, strips}
 use valley_kit.mesh.{Sheet, cut, reach}
 use numbers.{METRE, WEST}
 use surface.{surface, under}
+use valley_kit.shade.{Shades, Size}
 use world.{BELOW, STRETCH, sheet_of}
 
 -- The ground's pieces, measured before Roblox does. One too large is refused, and is a hole in the valley.
@@ -47,4 +48,16 @@ test("Roblox takes every piece of the ground") {
 
         x += STRETCH
     }
+}
+
+test("shade lies away from the sun, and only by what is high enough to throw it") {
+    let shades = Shades(sun: Vector3(-1, 1, 0).Unit)
+    shades.add(Vector3(0, 0, 0), Size(round: 4, high: 10))
+    shades.add(Vector3(60, 0, 0), Size(round: 1, high: 0.4))
+
+    expect(shades.at(0, 0) == 1)
+    expect(shades.at(9, 0) == 1)
+    expect(shades.at(-9, 0) == 0)
+    expect(shades.at(0, 9) == 0)
+    expect(shades.at(60, 0) == 0)
 }

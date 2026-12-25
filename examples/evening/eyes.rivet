@@ -143,8 +143,8 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
             man.saw = clock
 
             if squad != nil {
-                let called = squad.known[other.id]?.called ?? false
-                squad.known[other.id] = Known(id: other.id, at: other.at, up: up, seen: clock, fired: other.fired, called: called)
+                let known = squad.known[other.id]
+                squad.known[other.id] = Known(id: other.id, at: other.at, first: known?.first ?? other.at, up: up, seen: clock, fired: other.fired, called: known?.called ?? false)
             }
 
             if other.id != was {

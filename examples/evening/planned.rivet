@@ -157,6 +157,28 @@ test("the nearest man leads when the leader falls, and the plan goes on") {
     expect(squad.scheme is .Round and next.paper.orders.len() > 0)
 }
 
+test("when they give the farm up, two of them hold the house until the others are away") {
+    gets_off(evening)
+
+    while evening.squads[1].scheme is .March {
+        await task.wait(0.2)
+    }
+
+    let band = evening.bands.find(|band| band.place == .Farm)!
+    await task.wait(3)
+
+    for man in evening.of_squad(band.squad.number)[1..3] {
+        hurt(evening, man, "a shot in the head", true)
+    }
+
+    await task.wait(25)
+    let rear = evening.bands.find(|other| other.ends != nil)!
+    let last = evening.of_squad(rear.squad.number).filter(|man| man.on_foot())
+    let house = Place.Farm.at() + metres(10, -6)
+    expect(band.want == .Back and rear.want == .Hold)
+    expect(last.len() == 2 and last.all(|man| (man.at - house).Magnitude < 12 * METRE))
+}
+
 test("a mate tells the player by name where to lie, and then whom to fire at") {
     let ana = await join("Ana")
     await task.wait(8)

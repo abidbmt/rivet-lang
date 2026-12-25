@@ -26,6 +26,15 @@ def cell(at):
     return ((x + 1) / SIZE, (y + 1) / SIZE, (x + w - 1) / SIZE, (y + h - 1) / SIZE)
 
 
+def stand(h, middle, right, wide, high, at, round):
+    """A card whose two sides are lit each from its own side. Did both look up, a low sun behind them would turn them white."""
+    a, b, c, d = at
+    for side in (1, -1):
+        out = np.cross(right * side, [0, 1, 0])
+        h.card(middle, right * side * wide, (0, high, 0), at if side == 1 else (c, b, a, d),
+               lambda p: unit(out * 0.8 + np.array([0, 0.6, 0]) + right * np.dot(p, right) / wide * round), both=False)
+
+
 def shapes():
     out = {}
     for name in CELLS:
@@ -33,11 +42,10 @@ def shapes():
         h = Heap('far')
         ways = [(1, 0, 0)] if name.startswith('Hedge') else [(1, 0, 0), (0, 0, 1)]
         for r in ways:
-            r = np.array(r, float)
-            h.card((0, high / 2 - 0.15, 0), r * wide, (0, high, 0), cell(CELLS[name]), lambda p: unit([p[0] / wide * 1.5, 0.9 + p[1] / high, p[2] / wide * 1.5]))
+            stand(h, (0, high / 2 - 0.15, 0), np.array(r, float), wide, high, cell(CELLS[name]), 0.9)
         out[name + 'Far'] = h
     h = Heap('far')
-    h.card((0, 5.5 - 0.3, 0), (44, 0, 0), (0, 11, 0), cell(WOOD), (0, 1, 0))
+    stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD), 0)
     out['WoodFar'] = h
     return out
 

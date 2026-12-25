@@ -100,6 +100,10 @@ pub struct Inside {
     @sent(nearest: 1 / 20000)
     flap_lag: number = 0
 
+    -- How far the wheels are out, and the flaps behind the wing with them: 0 to 1.
+    @sent(nearest: 1 / 1000)
+    wheels: number = 0
+
     -- For the dials.
     @sent(nearest: 1 / 1000)
     alpha: number = 0           -- degrees
@@ -144,6 +148,7 @@ pub fn settle(body: Body, inside: Inside) {
     inside.yaw_lead = to(inside.yaw_lead, 1 / 20000)
     inside.yaw_slow = to(inside.yaw_slow, 1 / 20000)
     inside.flap_lag = to(inside.flap_lag, 1 / 20000)
+    inside.wheels = to(inside.wheels, 1 / 1000)
     inside.alpha = to(inside.alpha, 1 / 1000)
     inside.load = to(inside.load, 1 / 1000)
 }
@@ -163,6 +168,20 @@ pub struct Stick {
 
     brake: bool = false
 }
+
+-- What the ground does to it in one step: newtons in the world, how that turns it about its roll, its pitch and its
+-- yaw in newton metres, and how much of its weight the wheels carry.
+pub struct Ground {
+    force: Vector3 = Vector3.zero
+    turn: Vector3 = Vector3.zero
+    rests: number = 0
+}
+
+-- The flaps behind the wing, which come with the wheels, and what both drag. NASA's report has neither: this much lift
+-- makes it fly at 13 degrees with the speed the flight manual gives for the last mile, 125 knots and 4 more for each
+-- 1,000 pounds of fuel (figure 2-3), and this much drag takes 30 percent off how far it glides (figure 3-10).
+let FLAPS_LIFT = 0.08
+let FLAPS_DRAG = 0.045
 
 -- What the air does differently near the speed of sound and above it.
 struct Fast {
@@ -220,7 +239,7 @@ fn ramp(x: number, from: number, to: number, a: number, b: number) -> number {
 }
 
 -- Flies it on for `dt` seconds, in `parts` parts, through air that moves by `wind`, in m/s.
-pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, wind: Vector3 = Vector3.zero) {
+pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, wind: Vector3 = Vector3.zero, ground: Ground? = nil) {
     let h = dt / parts
     let height = body.at.Y * STUD
     let air = air_at(height)
@@ -274,9 +293,16 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
     let beyond = math.min(43.4 / math.max(thick, 1), 1)
     let calm = 1.5 * ramp(thick, 12.5, 43.4, 1, 0.44) * beyond
     let want_pitch = math.clamp(stick.pitch, -1, 1)
-    let want_roll = math.clamp(stick.roll, -1, 1) * 308
+    let want_roll = math.clamp(stick.roll, -1, 1) * 308 * (1 - inside.wheels / 2)
     let want_yaw = -30 * math.clamp(stick.yaw, -1, 1)
     let ix = IXX * IZZ - IXZ * IXZ
+
+    -- With the wheels out the flaps are all down below 240 knots and in from 370, and it rolls half as fast.
+    let flaps = inside.wheels * ramp(thick, 9.35, 22.2, 1, 0)
+    let flapped = flaps * FLAPS_LIFT
+    let rests = ground?.rests ?? 0
+    let pushed = (ground?.force ?? Vector3.zero) / mass
+    let turned = ground?.turn ?? Vector3.zero
     var alpha = 0.0
     var load = inside.load
 
@@ -310,7 +336,10 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let r_deg = math.deg(r)
         let p_deg = math.deg(p)
         angle += (math.clamp(alpha, -5, 30) - angle) * 10 * h
-        heavy += (load - 1 - heavy) * 50 * h
+
+        -- On its wheels it feels one g whatever it does: there the stick asks how fast the nose rises.
+        let feels_now = if rests > 0 { math.lerp(load - 1, q * speed / GRAVITY, rests) } else { load - 1 }
+        heavy += (feels_now - heavy) * 50 * h
         pitch_slow = math.lerp(pitch_slow, q_deg, h)
         let changing = q_deg - pitch_slow
         let felt = 0.7 * ramp(dense, 5, 15.3, 1, 0.35) * changing
@@ -384,13 +413,13 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let level = 0.0202
         let shape = by_tail(1) + look(16) * up + level
 
-        let cx = shape * quick.suction - level - quick.drag + look(19) * braking +
+        let cx = shape * quick.suction - level - quick.drag - inside.wheels * FLAPS_DRAG + flapped * w / speed + look(19) * braking +
             turning * q * (look(22) + look(23) * up)
 
         let straight = ramp(math.abs(alpha), 10, 25, 1, 0)
         let stronger = 1 + (quick.lift - 1) * straight
 
-        let cz = (by_tail(6) + look(17) * up) * stronger + look(20) * braking +
+        let cz = (by_tail(6) + look(17) * up) * stronger - flapped * u / speed + look(20) * braking +
             turning * q * (look(24) + look(25) * up)
 
         let cm = (by_tail(11) + look(18) * up) * quick.lift + cz * quick.back + look(21) * braking +
@@ -415,15 +444,15 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let ax = (cx * lift + force) / mass
         let ay = cy * lift / mass
         let az = cz * lift / mass
-        load = -az / GRAVITY
-        let gx = -ax * bx + ay * rx - az * ux
-        let gy = -ax * by + ay * ry - az * uy - GRAVITY
-        let gz = -ax * bz + ay * rz - az * uz
+        load = (pushed.X * ux + pushed.Y * uy + pushed.Z * uz - az) / GRAVITY
+        let gx = pushed.X - ax * bx + ay * rx - az * ux
+        let gy = pushed.Y - ax * by + ay * ry - az * uy - GRAVITY
+        let gz = pushed.Z - ax * bz + ay * rz - az * uz
 
         -- How it turns: the wind's moments, and one axis into another.
-        let l = cl * lift * SPAN
-        let m = cm * lift * CHORD
-        let n = cn * lift * SPAN
+        let l = cl * lift * SPAN + turned.X
+        let m = cm * lift * CHORD + turned.Y
+        let n = cn * lift * SPAN + turned.Z
         let ln = l + IXZ * p * q - (IZZ - IYY) * q * r
         let nn = n - IXZ * q * r - (IYY - IXX) * p * q + SPIN_OF_ENGINE * q
         let mm = m - (IXX - IZZ) * p * r - IXZ * (p * p - r * r) - SPIN_OF_ENGINE * r

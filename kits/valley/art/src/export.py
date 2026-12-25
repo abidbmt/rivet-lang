@@ -55,7 +55,7 @@ def material(look):
     if look in CUT:
         m.use_nodes = True
         picture(m, f'{GRAIN}/{look}.png', 'cut', False)
-        m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1
+        picture(m, f'{GRAIN}/matt.png', 'Roughness', True)
     elif look.startswith('skin '):
         m.use_nodes = True
         name = look[5:]
