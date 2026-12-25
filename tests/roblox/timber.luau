@@ -1,7 +1,7 @@
 -- Game 20, Timber, on real Roblox: Ava is a real R15 character, as Roblox
 -- makes one, with its Animator and its Animate script. Her axe's chop loads
--- on her Animator and plays, its sounds inside her body and the tree, each
--- loaded from Roblox's library. With a log on her shoulder, her walk, run and
+-- on her Animator and plays, every screen is told of each noise it makes, and
+-- the game's sounds load from Roblox's library. With a log on her shoulder, her walk, run and
 -- idle are the heavy ones, in her own Animate script, and her own come back
 -- when the log is sawn, put down or gone.
 -- tests/roblox/run.py builds and runs it.
@@ -91,8 +91,27 @@ local function playing(id)
 	end
 	return nil
 end
-local function loaded(sound)
-	return sound ~= nil and wait_for(function() return sound.IsLoaded end, 5) and sound.TimeLength > 0
+-- The noises every screen is told of, which each client plays where they are.
+local noises = {}
+-- A case of `Noise` goes as its place in the enum, from 0.
+local named = { "Swish", "Thunk", "Creak", "Crash", "Drop", "Saw" }
+A.on_fire = function(r, _, ...)
+	if r.Name == "heard_at" then
+		local noise = named[wire_unpack.heard_at(...) + 1]
+		noises[noise] = (noises[noise] or 0) + 1
+	end
+end
+local function told(noise, times)
+	return wait_for(function() return (noises[noise] or 0) == times end, 2)
+end
+
+-- Every sound the game records, from Roblox's library.
+for _, id in { 9120972444, 9120871244, 9120811299, 9125407239, 9120262423, 9114769979, 10128760939, 9116971178 } do
+	local sound = RealInstance.new("Sound")
+	sound.SoundId = `rbxassetid://{id}`
+	sound.Parent = workspace
+	check(`sound {id} loads`, wait_for(function() return sound.IsLoaded end, 10) and sound.TimeLength > 0)
+	sound:Destroy()
 end
 
 -- A small tree, and Ava beside it.
@@ -109,35 +128,22 @@ press("chop")
 local chop = playing("522635514")
 check("a swing plays the chop on her Animator", chop ~= nil and chop.Priority == Enum.AnimationPriority.Action)
 check("which Roblox loads", chop ~= nil and wait_for(function() return chop.Length > 0 end, 5))
-local swish = body:FindFirstChild("swish")
-check("and a swish inside her body, from Roblox's library", swish ~= nil and swish:IsA("Sound") and loaded(swish))
-check("as loud and as far as written", swish ~= nil and math.abs(swish.Volume - 0.6) < 1e-6 and swish.RollOffMaxDistance == 60)
+check("and every screen is told of the swish", told("Swish", 1))
 task.wait(0.4)
 check("the axe bites", tree:GetAttribute("hits") == 1)
-local thunk = tree:FindFirstChild("thunk")
-check("with a thunk inside the tree", thunk ~= nil and loaded(thunk))
+check("and of the thunk", told("Thunk", 1))
 local before = #humanoid.Animator:GetPlayingAnimationTracks()
 task.wait(0.8)
 press("chop")
--- No sound ends on a Luau execution task's server, so the first swish still
--- plays: the second is a copy beside it, as when swings come faster than a
--- swish lasts.
-local swishes = {}
-for _, s in body:GetChildren() do
-	if s.Name == "swish" and s:IsA("Sound") and s.IsPlaying then
-		table.insert(swishes, s)
-	end
-end
-check("a second swish plays beside the first, both heard", #swishes == 2 and swishes[1] ~= swishes[2])
-check("the copy loads from Roblox's library, as loud and as far", swishes[2] ~= nil and loaded(swishes[2]) and loaded(swishes[1]) and math.abs(swishes[2].Volume - 0.6) < 1e-6 and swishes[2].RollOffMaxDistance == 60)
+check("a second swing is told too", told("Swish", 2))
 task.wait(0.8)
 press("chop")
 task.wait(0.4)
 check("each swing plays the same track again, loaded once", #humanoid.Animator:GetPlayingAnimationTracks() <= before + 1 and playing("522635514") == chop)
 check("three swings fell it", not CollectionService:HasTag(tree, "Tree"))
-check("it creaks", loaded(tree:FindFirstChild("creak")))
+check("it creaks", told("Creak", 1))
 check("and lies as a log", wait_for(function() return CollectionService:HasTag(tree, "Log") end, 2))
-check("with a crash", loaded(tree:FindFirstChild("crash")))
+check("with a crash", told("Crash", 1))
 
 -- The log on her shoulder.
 stand(tree.Position - Vector3.new(0, 1, 2))
@@ -155,8 +161,7 @@ check("she walks slower", humanoid.WalkSpeed == 9)
 stand(Vector3.new(2, 0, 0))
 press("lift")
 check("at the mill the log is sawn", wait_for(function() return tree.Parent == nil end, 1))
-local mill = workspace.Forest.Mill
-check("with the saw's sound, in the mill", loaded(mill:FindFirstChild("saw")) and mill.saw.Playing)
+check("with the saw heard at the mill", told("Saw", 1))
 check("and counts", wait_for(function() local b = A.last("synced_board", false) return b ~= nil and b[1].score == 1 end, 2))
 check("the hold stops", not hold.IsPlaying)
 check("her own walk, run and idle come back", animate.walk.WalkAnim.AnimationId == own.walk and animate.run.RunAnim.AnimationId == own.run)
@@ -177,7 +182,7 @@ check("she lifts another", wait_for(function() return animate.walk.WalkAnim.Anim
 stand(Vector3.new(160, 0, 170))
 press("lift")
 check("away from the mill she puts it down, where she stands", wait_for(function() return log.Anchored end, 1) and (log.Position - Vector3.new(160, 1, 167)).Magnitude < 1)
-check("with a thud", loaded(log:FindFirstChild("drop")))
+check("with a thud", told("Drop", 1))
 check("and walks as herself again", animate.walk.WalkAnim.AnimationId == own.walk and humanoid.WalkSpeed == 16)
 
 -- Lifted again, and then her body goes, as when she dies or leaves: the log

@@ -10,7 +10,7 @@ What it looks like is [looks.md](looks.md), what it sounds like [sound.md](sound
 - **Before you write what another game may have,** read `rivet doc rivet`, a line for each part: the framework may have it.
 - **Numbers that tune the feel** stand at the top of a file or in `numbers.rivet`, with their unit in a comment.
 - **Game files hold game code.** Notes go into the game's README, not to the top of a file. A comment says why.
-- **Each rule is a function of plain values** with a test. A test that plays people uses `join`: [Testing](../docs/guides/testing.md) has it, with clicks, lag and what the stand-in for Roblox can't do.
+- **Each rule is a function of plain values** with a test. A test that plays people uses `join`: [Testing](../docs/guides/testing.md) has it, with clicks, lag and what the stand-in for Roblox can't do. A test of a key also says what the key left alone: two keys swapped passed one that pressed both and looked only for both results.
 
 ## The loop
 
@@ -52,4 +52,4 @@ The large games lie in one invented country, today or in the near future: no rea
 
 Light, materials, sound, frames and feel show only on the owner's PC, one film for each new build: `trials/play-machine/how-to.md` beside the games' folders says how to ask. Speed is measured once a game, on three real servers, with a fixed sum timed in the same run: a step of it against careful Luau written by hand and, for a large game, a full server's step and what each player is sent.
 
-A new large game adds its page, `site/games/<game>.md`. A small one shows by itself.
+A new large game adds its page, `site/games/<game>.md`. A small one shows only if [README.md](README.md) lists it; the others are tests.

@@ -23,14 +23,6 @@ an evening's flock
       TextLabel  text "<font color="#28aabe"><b>2 Peacocks</b></font> <font color="#a0a496">1 in 111</font>"  size {1, 0}, {0, 0}
       TextLabel  text "<font color="#ff6028"><b>1 Phoenix</b></font> <font color="#a0a496">1 in 1,000</font>"  size {1, 0}, {0, 0}
       TextLabel  text "Basket <b>50</b>, warmth <b>200</b>"  size {1, 0}, {0, 0}
-      Frame  size {1, 0}, {0, 0}
-        UIListLayout
-        Frame  size {0, 0}, {0, 0}
-          UIListLayout
-          TextLabel  text "E"  size {0, 24}, {0, 24}
-            UICorner
-            UIPadding
-        TextLabel  text "Hatch, or buy, where you stand"  size {1, -32}, {0, 0}
     Frame  at {1, -12}, {0, 6}  size {0, 320}, {0, 0}
       UICorner
       UIPadding

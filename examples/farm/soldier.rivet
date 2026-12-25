@@ -81,6 +81,9 @@ pub struct Kept {
     -- Their bullets in the air.
     flying: [Round] = []
 
+    -- The last hit in this life: in which step, where and by whom.
+    hurt: (int, string, int) = (0, "", 0)
+
     -- How many rounds they had fired by the last step, and whether they stood in it.
     shots: int = 0
     stood: bool = false
@@ -125,6 +128,7 @@ pub fn start(man: Soldier) {
     near.arms.shaken = 0
     near.arms.go(.Raising)
     man.kept().health = 100
+    man.kept().hurt = (0, "", 0)
     man.own_part = Own(life: man.own().life + 1, rifle: man.own().rifle.again(numbers.man.shooting))
     go(man, .Up)
 }

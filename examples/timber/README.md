@@ -12,16 +12,17 @@ wins it, and the woods grow back for the next.
 | Chop | Left click | Right trigger | The Chop button |
 | Lift or put down a log | E | X | The Lift button |
 
-About 800 lines of Rivet, in seven files:
+About 840 lines of Rivet, in eight files:
 
 | File | What it holds |
 |---|---|
 | [rules.rivet](rules.rivet) | Reach, swings, points, the round, and three tests off Roblox |
 | [look.rivet](look.rivet) | Colours |
 | [assets.rivet](assets.rivet) | Every animation and sound, `asset struct`s |
+| [sounds.rivet](sounds.rivet) | How far each noise in the woods carries, and the chips and dust with it |
 | [forest.rivet](forest.rivet) | The clearing, the mill, the trees and logs as `tag struct`s, and how a tree falls |
 | [round.rivet](round.rivet) | The controls, chopping, lifting, the mill, the round and the board; four tests with players |
-| [screen.rivet](screen.rivet) | Each player's screen, the swings left on a tree, and the forest's birds |
+| [screen.rivet](screen.rivet) | Each player's screen, the swings left on a tree, what a new woodcutter is told, and the forest's birds |
 | [main.rivet](main.rivet) | The start |
 
 ```sh
@@ -29,26 +30,29 @@ cd compiler
 cargo run -- test ../examples/timber            # all seven, the four with players on the stand-in server
 cargo run -- test ../examples/timber --roblox   # and on a real server, where both must agree
 cargo run -- place ../examples/timber           # build/place.rbxl: open it in Studio and press Play
-python3 ../tests/roblox/run.py timber           # a real R15 character chops, lifts and saws: 33 checks
+python3 ../tests/roblox/run.py timber           # a real R15 character chops, lifts and saws: 41 checks
 ```
 
 The pains it removes (plan.md):
 
 48. **Animations and sounds are loaded, layered and stopped by hand.** Each is named once, with its
     options, and played by name. `Axe.of(body).chop` loads the chop on that body's Animator once and
-    gives the same track after; a sound goes inside what it plays from, once, and goes with it.
+    gives the same track after. A sound of the woods is a `Recording`, heard from where it happens,
+    with how far it carries said once.
 
 ```rivet
 pub asset struct Axe {
     @id(522635514, priority: .Action)
     chop: Animation
 
-    @id(9120972444, volume: 0.6, range: 60)
+    @id(9120972444)
     swish: Sound
 }
 
+client let SWISH = Recording(file: Axe.swish, loud: 0.6, carries: 17)
+
 Axe.of(body).chop.Play()
-Axe.of(body).swish.Play()
+play(SWISH, at)
 ```
 
 42. **Changing Roblox's character scripts means forking them,** the part game 19 left open: a
@@ -76,8 +80,8 @@ Heavy.animate(body) until carrying
     still strings.
 
 ```text
-assets.rivet:33:9: error: an asset id is written as its number
-  33 |     @id("rbxassetid://9120811299", volume: 0.9, range: 90)
+assets.rivet:33:9: error[asset]: an asset id is written as its number
+  33 |     @id("rbxassetid://9120811299")
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: `@id(9120811299)`
 ```
@@ -86,10 +90,10 @@ assets.rivet:33:9: error: an asset id is written as its number
     speed end together, with the log or the woodcutter's life, through one `Lifetime` within
     `player.life()`, so a woodcutter who dies drops the log at once, not at the next spawn.
 
-On real Roblox (`tests/roblox/run.py timber`, 33 checks), Ava is an R15 character as Roblox makes
+On real Roblox (`tests/roblox/run.py timber`, 41 checks), Ava is an R15 character as Roblox makes
 one. Her chop and hold load on her Animator and Roblox loads their lengths; every sound loads from
-Roblox's library inside her body, the tree, the log or the mill; her Animate script holds the heavy
-walk, run and idle while she carries, and her own, both idles included, after.
+Roblox's library, and every screen is told of each noise; her Animate script holds the heavy walk,
+run and idle while she carries, and her own, both idles included, after.
 
 The sounds are from Roblox's own library (ProSoundEffects and Roblox), which every game may use;
 the chop and hold are Roblox's tool animations, and the heavy moves its zombie pack.

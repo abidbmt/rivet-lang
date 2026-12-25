@@ -138,7 +138,7 @@ pub asset struct Bits {
     leaf: Image
 }
 
--- What throws no shadow worth its cost: what grows low, and what lies far off.
+-- What throws no shadow: what grows low, whose shadow is only a black blot in the grass, and what lies far off.
 let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Purlins", "Rail", "Muck", "Hill", "FarT"]
 
 fn starts(name: string, with: string) -> bool {
@@ -169,7 +169,7 @@ pub client fn finished(part: BasePart) {
     if starts(name, "Pool") {
         part.Material = .SmoothPlastic
         part.Color = Color3.fromRGB(46, 42, 36)
-        part.Reflectance = 0.45
+        part.Reflectance = 0.32
     }
 }
 

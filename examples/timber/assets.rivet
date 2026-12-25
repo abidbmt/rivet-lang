@@ -5,7 +5,7 @@ pub asset struct Axe {
     @id(522635514, priority: .Action)
     chop: Animation
 
-    @id(9120972444, volume: 0.6, range: 60)
+    @id(9120972444)
     swish: Sound
 }
 
@@ -14,7 +14,7 @@ pub asset struct Load {
     @id(507768375, priority: .Action, looped: true)
     hold: Animation
 
-    @id(9120871244, volume: 0.8, range: 80)
+    @id(9120871244)
     drop: Sound
 }
 
@@ -30,18 +30,18 @@ pub asset struct Heavy: Moves {
 }
 
 pub asset struct Wood {
-    @id(9120811299, volume: 0.9, range: 90)
+    @id(9120811299)
     thunk: Sound
 
-    @id(9125407239, volume: 0.8, range: 120)
+    @id(9125407239)
     creak: Sound
 
-    @id(9120262423, volume: 1, range: 160)
+    @id(9120262423)
     crash: Sound
 }
 
 pub asset struct Mill {
-    @id(9114769979, volume: 0.7, range: 100)
+    @id(9114769979)
     saw: Sound
 }
 
@@ -50,6 +50,6 @@ pub asset struct Forest {
     @id(9116971178, volume: 0.35, looped: true)
     birds: Sound
 
-    @id(10128760939, volume: 0.5)
+    @id(10128760939)
     ding: Sound
 }

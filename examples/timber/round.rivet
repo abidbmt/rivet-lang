@@ -1,6 +1,11 @@
 use rules.{REACH, MILL_REACH, SWING, BITE, ROUND, REST, WALK, LADEN, points, ready}
 use forest.{Tree, Log, MILL_AT, grow, plant, nearest_tree, nearest_log, strike}
-use assets.{Axe, Load, Heavy, Wood, Mill, Forest}
+use assets.{Axe, Load, Heavy}
+use sounds.{Noise, heard_at, ding, recording}
+use rivet.sound.{heard}
+use rivet.note.{tell}
+use rivet.text.{count}
+use rivet.goals.{goals}
 
 -- What a woodcutter does, on a computer, a gamepad or a phone.
 pub input struct Net {
@@ -30,19 +35,14 @@ pub struct Round {
 pub synced var round = Round()
 pub synced var board: [Row] = []
 
-pub client var note = ""
-
--- A sale, told to the woodcutter who made it.
-client remote fn tell(text: string) {
-    note = text
-    Forest.of(SoundService).ding.Play()
-
-    after(3) {
-        if note == text {
-            note = ""
-        }
-    }
+-- What a new woodcutter is told, when they first need it and never again.
+pub enum Lesson {
+    Chop
+    Lift
+    Walk
 }
+
+goals(Lesson.cases, |lesson| "{lesson}")
 
 -- Each woodcutter's axe and load, on the server alone.
 player struct Cutter {
@@ -50,8 +50,6 @@ player struct Cutter {
     log: Log? = nil
     carrying: Lifetime? = nil
 }
-
-var mill: Instance? = nil
 
 fn row_of(player: Player) -> Row? {
     board.find(|row| row.name == player.Name)
@@ -76,7 +74,7 @@ on Net.chop.Pressed |player| {
 
     cutter.swung = os.clock()
     Axe.of(body).chop.Play()
-    Axe.of(body).swish.Play()
+    heard_at.all(.Swish, body.HumanoidRootPart.Position)
 
     after(BITE) until life {
         let tree = nearest_tree(body.HumanoidRootPart.Position, REACH) ?? return
@@ -131,7 +129,7 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
         let spot = body.HumanoidRootPart.CFrame * CFrame(0, 0, -3)
         cutter.carrying?.end()
         log.CFrame = CFrame(spot.Position.X, log.Size.Y / 2, spot.Position.Z) * CFrame.Angles(0, math.rad(90), 0)
-        Load.of(log).drop.Play()
+        heard_at.all(.Drop, log.Position)
         return
     }
 
@@ -139,9 +137,10 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
     let got = points(log.size)
     row.score += got
     row.logs += 1
-    Mill.of(mill ?? log).saw.Play()
     log.Destroy()
-    tell(player, if got == 1 { "Sawn: 1 point" } else { "Sawn: {got} points" })
+    heard_at.all(.Saw, MILL_AT + Vector3(0, 2, 0))
+    ding(player)
+    tell(player, "Sawn: {count(got, "point")}")
 }
 
 on Net.lift.Pressed |player| {
@@ -173,8 +172,6 @@ fn best() -> string? {
 -- Round after round: two minutes to fell, carry and saw, then the winner's name for a few
 -- seconds, and the woods grow again.
 pub fn rounds(forest: Folder) {
-    mill = forest.FindFirstChild("Mill")
-
     spawn {
         loop {
             for row in board {
@@ -201,6 +198,10 @@ fn score_of(name: string) -> int {
     board.find(|row| row.name == name)?.score ?? -1
 }
 
+client remote fn times(noise: Noise) -> int {
+    heard.count(|sound| sound.recording == recording(noise))
+}
+
 fn a_log(at: Vector3, size: int) -> Log {
     let part = Part(
         Name: "Log",
@@ -220,30 +221,30 @@ test("three swings fell a small tree, each a chop, a swish and a thunk") {
     let tree = plant(Vector3(304, 0, 0), 1, workspace)
     press(ana, .MouseLeftButton)
     expect(Axe.of(body).chop.IsPlaying)
-    expect(Axe.of(body).swish.IsPlaying)
-    expect(Axe.of(body).swish.Parent == body)
     await task.wait(BITE + 0.05)
     expect(tree.hits == 1)
-    expect(Wood.of(tree).thunk.IsPlaying)
+    expect((await times(ana, .Swish)) == 1)
+    expect((await times(ana, .Thunk)) == 1)
     press(ana, .MouseLeftButton)
     await task.wait(BITE + 0.05)
     expect(tree.hits == 1)
     await task.wait(SWING)
     press(ana, .ButtonR2)
-    expect(Axe.of(body).swish.IsPlaying)
-    expect(body.GetChildren().count(|c| c.Name == "swish") == 1)
+    await task.wait(0.1)
+    expect((await times(ana, .Swish)) == 2)
     await task.wait(SWING)
     press(ana, "Chop")
     await task.wait(BITE + 0.05)
     expect(not (tree is Tree))
-    expect(Wood.of(tree).creak.IsPlaying)
+    expect((await times(ana, .Creak)) == 1)
     await task.wait(1)
     expect(tree is Log)
-    expect(Wood.of(tree).crash.IsPlaying)
+    expect((await times(ana, .Crash)) == 1)
 }
 
 test("a log on the shoulder is held, walked under slowly, and sawn at the mill") {
     let bo = await join("Bo", at: Vector3(-300, 3, 0))
+    let eve = await join("Eve", at: MILL_AT + Vector3(8, 3, 0))
     let body = bo.Character!
     let log = a_log(Vector3(-302, 1, 0), 2)
     press(bo, .E)
@@ -258,6 +259,8 @@ test("a log on the shoulder is held, walked under slowly, and sawn at the mill")
     await task.wait(0.1)
     expect(log.Parent == nil)
     expect(score_of("Bo") == 4)
+    expect((await times(eve, .Saw)) == 1)
+    expect((await times(bo, .Ding)) == 1)
     expect(not Heavy.animates(body))
     expect(not Load.of(body).hold.IsPlaying)
     expect(body.Humanoid.WalkSpeed == WALK)
@@ -274,7 +277,7 @@ test("a log put down in the woods lies there, and so does one whose woodcutter l
     await task.wait(0.1)
     expect(log.Anchored)
     expect(log.Parent != nil)
-    expect(Load.of(log).drop.IsPlaying)
+    expect((await times(cy, .Drop)) == 1)
     expect(not Heavy.animates(body))
     expect(score_of("Cy") == 0)
     press(cy, .E)

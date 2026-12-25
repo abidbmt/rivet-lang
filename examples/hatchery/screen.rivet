@@ -3,14 +3,18 @@ use look.{PANEL, LIGHT, DIM, GOLD, SHELL}
 use flock.{Flock, feed, board}
 use meadow.{Hands, Board}
 use say.{Say}
-use rivet.keycap.{keycap}
+use rivet.goals.{Ask, goals, teach}
 use rivet.note.{note}
 use rivet.window.{fit, room}
 
--- A phone shows Rivet's touch buttons, so it needs no hints.
-client fn by_touch() -> bool {
-    UserInputService.PreferredInput == .Touch
+-- What a newcomer is told, when they first need it and never again.
+enum Lesson {
+    Gather
+    Hatch
+    Buy
 }
+
+goals(Lesson.cases, |lesson| "{lesson}")
 
 -- A phone has room for what is the player's own, and not for what others hatched.
 client fn small() -> bool {
@@ -113,23 +117,6 @@ client fn hatchery() -> ScreenGui {
             if not small() {
                 label(prices_line(), GOLD)
             }
-
-            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
-                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
-                keycap(Hands.work, high: 24)
-
-                TextLabel(
-                    Text: Say.HowTo,
-                    Size: UDim2(1, -32, 0, 0),
-                    AutomaticSize: .Y,
-                    BackgroundTransparency: 1,
-                    TextColor3: DIM,
-                    TextSize: 18,
-                    TextWrapped: true,
-                    TextXAlignment: .Left,
-                    Font: .FredokaOne,
-                )
-            }
         }
 
         if not small() {
@@ -157,6 +144,18 @@ client {
     let gui = await me.PlayerGui ?? return
 
     hatchery().Parent = gui
+
+    teach(Lesson.cases, |lesson| match lesson {
+        Gather => Ask(text: Say.Gather, done: || Flock.mine.eggs > 0 or Flock.mine.birds.len() > 0, wait: 2)
+        Hatch => Ask(text: Say.HatchThem, key: Hands.work, needed: || Flock.mine.eggs > 0, done: || Flock.mine.birds.len() > 0, wait: 1)
+        Buy => Ask(
+            text: Say.BuyBasket,
+            key: Hands.work,
+            needed: || Flock.mine.coins >= basket_price(Flock.mine.basket),
+            done: || Flock.mine.basket > 0,
+            wait: 1,
+        )
+    })
 
     -- Each board's sign, in this player's language.
     on Board.added |board| {

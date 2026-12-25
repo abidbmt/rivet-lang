@@ -1,7 +1,8 @@
-use rules.{Bird, EGGS_AT_ONCE, LAY_EVERY, START, hatch_of, odds, basket_holds, basket_price, warmth_price}
-use look.{GRASS, STRAW, WOOD, SHELL, EMBER, bird_colour}
+use rules.{Bird, EGGS_AT_ONCE, LAY_EVERY, START, INCUBATOR_AT, hatch_of, odds, basket_holds, basket_price, warmth_price}
+use look.{GRASS, STRAW, WOOD, SHELL, EMBER}
 use flock.{Flock, tell_all, feed, board}
 use say.{Say, Sign}
+use sounds.{picked, bought, hatched_here, rare_hatch}
 use rivet.note.{tell}
 
 -- An egg on the meadow: a player who walks into it picks it up, if their basket has room.
@@ -27,7 +28,6 @@ pub input struct Hands {
     work: bool
 }
 
-pub let INCUBATOR_AT = Vector3(0, 3, -30)
 pub let STALL_AT = Vector3(-34, 3, 0)
 pub let HEARTH_AT = Vector3(34, 3, 0)
 
@@ -165,6 +165,7 @@ on Egg.added |egg| {
 
         flock.eggs += 1
         laid -= 1
+        picked.all(egg.Position)
         egg.Destroy()
     }
 }
@@ -184,11 +185,23 @@ pub fn hatch(player: Player, flock: Flock, roll: fn() -> number) {
         flock.birds[bird] += 1
 
         if bird.rare() {
+            rare_hatch.all()
             tell_all(.RareHatch(who: player.DisplayName, bird: bird, odds: odds(bird, flock.warmth)))
         }
     }
 
     flock.eggs = 0
+
+    -- The rarest of them, for what the incubator shows.
+    var best = Bird.Sparrow
+
+    for (bird, _) in got {
+        if bird.base_chance() < best.base_chance() {
+            best = bird
+        }
+    }
+
+    hatched_here.all(best)
     tell(player, Say.Hatched(got: got))
 }
 
@@ -202,6 +215,7 @@ fn buy_basket(player: Player, flock: Flock) {
 
     flock.coins -= price
     flock.basket += 1
+    bought.all(STALL_AT)
     tell(player, Say.BiggerBasket(holds: basket_holds(flock.basket)))
 }
 
@@ -215,6 +229,7 @@ fn buy_warmth(player: Player, flock: Flock) {
 
     flock.coins -= price
     flock.warmth += 1
+    bought.all(HEARTH_AT)
     tell(player, Say.Warmer(warmth: flock.warmth))
 }
 
@@ -281,7 +296,7 @@ test("a hatch tells its player what came out, and everyone a rare one, the name 
     expect(tell.last(bo) == "You hatched 2 Sparrows and 1 Owl")
     expect(flock.eggs == 0)
     expect(flock.birds[.Owl] == 1)
-    expect(feed[feed.len()].text(.English) == "<b>&lt;Bo&gt; &amp; &apos;Co&apos;</b> hatched <font color={bird_colour(.Owl)}>an Owl</font>, 1 in 17")
+    expect(feed[feed.len()].text(.English) == "<b>&lt;Bo&gt; &amp; &apos;Co&apos;</b> hatched <font color={Bird.Owl.colour()}>an Owl</font>, 1 in 17")
     hatch(bo, flock, || 0.5)
     expect(tell.last(bo) == "Your basket is empty: pick up eggs on the meadow")
 }

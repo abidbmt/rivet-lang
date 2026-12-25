@@ -12,6 +12,7 @@ Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a 
 6. **What is far costs less than what is near,** in triangles, copies and lights. `python3 ../tools/weigh.py farm` counts them.
 7. **It makes sense:** a window somebody could close, a chimney above a hearth, a cupboard with its back to the wall.
 8. **No two faces in one place.** They flicker. `weigh.py` names a shape that stands twice in one place, and `trials/farm-look/flicker/doubled.py *.glb` finds two faces of one shape. What is thinner than a pixel flickers too.
+9. **What grows low throws no shadow.** On Roblox a tuft's shadow is a soft black blot beside it. Short grass round its foot keeps it on the ground.
 
 ## The country
 
