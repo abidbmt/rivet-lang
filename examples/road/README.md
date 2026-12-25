@@ -22,7 +22,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [battle.rivet](battle.rivet), [rays.rivet](rays.rivet) | The shells in the air on the server, and what lies on a straight way |
 | [picture.rivet](picture.rivet) | The picture of a hit: the vehicle in glass, the shell's way through it, and what it broke |
 | [wear.rivet](wear.rivet), [wounds.rivet](wounds.rivet) | What goes on after a hit, second by second, in the machine and in a man |
-| [harm.rivet](harm.rivet), [fumes.rivet](fumes.rivet), [ailing.rivet](ailing.rivet) | What every screen is told of it, the flames, steam and drops, and what the crew reads |
+| [harm.rivet](harm.rivet), [fumes.rivet](fumes.rivet), [ailing.rivet](ailing.rivet) | What every screen is told of it, the flames, steam and drops, and what the crew reads. The films of fire and smoke come from [art/fire/fire.py](art/fire/fire.py) |
 | [deeds.rivet](deeds.rivet), [aid.rivet](aid.rivet), [mates.rivet](mates.rivet) | What a crew can do about it with their hands, and what programs do |
 | [umpire.rivet](umpire.rivet) | When a vehicle is lost, the wreck it leaves, and a new one for its crew |
 | [miss.rivet](miss.rivet) | Why a shell missed |
