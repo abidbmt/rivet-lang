@@ -35,6 +35,15 @@ fn mob(name: string) -> Mob? {
 let first = Mob(left: ask("left"), name: "a{ask("name")}", tag: nil, owner: nil, speed: ask("speed"))
 print("{first.name} {first.left} {first.speed} {first.tag ?? "no tag"}")
 
+-- A name read before a call that changes it.
+fn told() -> string {
+    asked += 1
+    "told"
+}
+
+let third = Mob(left: asked, speed: asked * 2, name: told())
+print("{third.name} {third.left} {third.speed} {asked}")
+
 -- Every field that may be nil left out, in the middle and at the end.
 let second = Mob(name: "b", owner: first)
 

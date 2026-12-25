@@ -11635,7 +11635,10 @@ impl Writer<'_> {
         let inline = self
             .walked(keep)
             .map(|(param, body)| (param, body.clone()))
-            .filter(|(_, body)| !pushes || body.stmts.is_empty());
+            .filter(|(_, body)| {
+                let short = |t| !self.needs_stmts(t);
+                !pushes || body.stmts.is_empty() && body.tail.is_some_and(short)
+            });
         self.line("do");
         self.indent += 1;
         let lv = self.value(list);

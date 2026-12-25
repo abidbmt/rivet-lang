@@ -13,6 +13,16 @@ local function rivet_text_string(value: string?)
 	return if value ~= nil then rivet_quote(value) else "nil"
 end
 
+@native local function rivet_text_list_int(value: {any})
+	local parts: {any} = {}
+
+	for _, item: number in value do
+		table.insert(parts, `{item}`)
+	end
+
+	return "[" .. table.concat(parts, ", ") .. "]"
+end
+
 @native local function before_b(men: {any})
 	local _1 = {}
 	local _2 = 0
@@ -272,3 +282,53 @@ end
 
 slow()
 print(rivet_text_list_string(told()))
+
+@native local function grow(list: {any}, by: number)
+	if #list < 6 then
+		table.insert(list, by)
+	end
+
+	return by % 2 == 1
+end
+
+@native local function odd(list: {any}, tags: {any})
+	do
+		local function _31(n: number)
+			local _32 = (tags[n] or rivet_past_end(tags, n))[1]
+
+			if _32 == nil then
+				return n == 2
+			end
+
+			return grow(list, _32)
+		end
+
+		local _33 = 0
+		local _35 = #list
+
+		for _34 = 1, _35 do
+			local _36 = list[_34]
+			local _37 = _31(_36)
+			if #list < _35 then rivet_taken("retain") end
+
+			if _37 then
+				_33 += 1
+				list[_33] = _36
+			end
+		end
+
+		for _34 = _35 + 1, #list do
+			_33 += 1
+			list[_33] = list[_34]
+		end
+
+		for _34 = #list, _33 + 1, -1 do
+			list[_34] = nil
+		end
+	end
+
+	return #list
+end
+
+local list: {any} = {1, 2, 3}
+print(`{odd(list, {{5}, {nil}, {4}})} {rivet_text_list_int(list)}`)

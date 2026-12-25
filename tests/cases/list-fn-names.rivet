@@ -118,3 +118,24 @@ for _ in 1..3 {
 
 slow()
 print(told())
+
+-- A function that pushes into the list it is asked about, and leaves early.
+struct Tagged {
+    tag: int?
+}
+
+fn grow(list: [int], by: int) -> bool {
+    if list.len() < 6 {
+        list.push(by)
+    }
+
+    by % 2 == 1
+}
+
+fn odd(list: [int], tags: [Tagged]) -> int {
+    list.retain(|n| grow(list, tags[n].tag ?? return n == 2))
+    list.len()
+}
+
+let list = [1, 2, 3]
+print("{odd(list, [Tagged(tag: 5), Tagged(tag: nil), Tagged(tag: 4)])} {list}")

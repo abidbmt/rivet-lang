@@ -54,6 +54,17 @@ local _2 = `a{ask("name")}`
 local _3 = ask("speed")
 local first: {any} = {_2, 0, _3, nil, _1, nil}
 print(`{first[1]} {first[5]} {first[3]} {first[6] or "no tag"}`)
+
+local function told()
+	asked += 1
+	return "told"
+end
+
+local _4 = asked
+local _5 = asked * 2
+local _6 = told()
+local third: {any} = {_6, 0, _5, nil, _4, nil}
+print(`{third[1]} {third[5]} {third[3]} {asked}`)
 local second: {any} = {"b", 0, 1, first, 10, nil}
 local owner: {any}? = second[4]
 
@@ -61,31 +72,12 @@ if owner ~= nil then
 	owner[6] = "seen"
 end
 
-local _4 = second[1]
-local _6
+local _7 = second[1]
+local _9
 local it: {any}? = second[4]
 
 if it ~= nil then
-	_6 = it[1]
-else
-	_6 = nil
-end
-
-local _5 = _6
-
-if _5 == nil then
-	_5 = "none"
-end
-
-print(_4 .. " " .. _5 .. " " .. (second[6] or "none") .. " " .. (first[6] or "none"))
-second[6] = "late"
-second[4] = nil
-local _7 = second[1]
-local _9
-local it_: {any}? = second[4]
-
-if it_ ~= nil then
-	_9 = it_[1]
+	_9 = it[1]
 else
 	_9 = nil
 end
@@ -96,15 +88,15 @@ if _8 == nil then
 	_8 = "none"
 end
 
-print(_7 .. " " .. _8 .. " " .. (second[6] or "none"))
-print(`{Mob_hurt(first, 1)} {Mob_hurt(second, 10)}`)
-local pair: {any} = {1, (mob("c"))}
-local _10 = pair[1]
+print(_7 .. " " .. _8 .. " " .. (second[6] or "none") .. " " .. (first[6] or "none"))
+second[6] = "late"
+second[4] = nil
+local _10 = second[1]
 local _12
-local it__: {any}? = pair[2]
+local it_: {any}? = second[4]
 
-if it__ ~= nil then
-	_12 = it__[1]
+if it_ ~= nil then
+	_12 = it_[1]
 else
 	_12 = nil
 end
@@ -115,7 +107,26 @@ if _11 == nil then
 	_11 = "none"
 end
 
-print(`{_10} {_11} {({2, (mob(""))})[2] == nil}`)
+print(_10 .. " " .. _11 .. " " .. (second[6] or "none"))
+print(`{Mob_hurt(first, 1)} {Mob_hurt(second, 10)}`)
+local pair: {any} = {1, (mob("c"))}
+local _13 = pair[1]
+local _15
+local it__: {any}? = pair[2]
+
+if it__ ~= nil then
+	_15 = it__[1]
+else
+	_15 = nil
+end
+
+local _14 = _15
+
+if _14 == nil then
+	_14 = "none"
+end
+
+print(`{_13} {_14} {({2, (mob(""))})[2] == nil}`)
 local copy: {any} = table.clone(second)
 copy[5] = 3
 print(`{second[5]} {copy[5]} {copy[1]}`)
@@ -125,91 +136,65 @@ for _, one: {any} in {first, second, copy} do
 	by_name[one[1]] = one
 end
 
-local _14
+local _17
 local it___: {any}? = by_name["b"]
 
 if it___ ~= nil then
-	_14 = it___[5]
+	_17 = it___[5]
 else
-	_14 = nil
+	_17 = nil
 end
 
-local _13 = _14
+local _16 = _17
 
-if _13 == nil then
-	_13 = 0
+if _16 == nil then
+	_16 = 0
 end
 
-local _16
+local _19
 local it___4: {any}? = by_name[first[1]]
 
 if it___4 ~= nil then
-	_16 = it___4[3]
+	_19 = it___4[3]
 else
-	_16 = nil
+	_19 = nil
 end
 
-local _15 = _16
+local _18 = _19
 
-if _15 == nil then
-	_15 = 0
+if _18 == nil then
+	_18 = 0
 end
 
-print(`{_13} {_15} {by_name["z"] == nil}`)
+print(`{_16} {_18} {by_name["z"] == nil}`)
 local all: {any} = {first, second, copy}
 
-local function _17(a: {any}, b: {any})
+local function _20(a: {any}, b: {any})
 	return a[5] < b[5]
 end
 
-rivet_sort(all, _17)
-local _18 = table.create(#all)
+rivet_sort(all, _20)
+local _21 = table.create(#all)
 
-for _19, one: {any} in all do
-	_18[_19] = one[5]
+for _22, one: {any} in all do
+	_21[_22] = one[5]
 end
 
-print(rivet_text_list_int(_18))
-local _21
-local _22 = nil
+print(rivet_text_list_int(_21))
+local _24
+local _25 = nil
 
 for _, one: {any} in all do
 	if one[5] == 3 then
-		_22 = one
+		_25 = one
 		break
 	end
 end
 
-local it___5: {any}? = _22
+local it___5: {any}? = _25
 
 if it___5 ~= nil then
-	_21 = it___5[1]
-else
-	_21 = nil
-end
-
-local _20 = _21
-
-if _20 == nil then
-	_20 = "none"
-end
-
-local _24
-local _25 = nil
-local _26 = math.huge
-
-for _, one: {any} in all do
-	local _27 = one[3]
-
-	if _27 < _26 then
-		_25, _26 = one, _27
-	end
-end
-
-local it___6: {any}? = _25
-
-if it___6 ~= nil then
-	_24 = it___6[1]
+	_24 = it___5[1]
 else
 	_24 = nil
 end
@@ -220,12 +205,38 @@ if _23 == nil then
 	_23 = "none"
 end
 
-print(_20 .. " " .. _23)
+local _27
+local _28 = nil
+local _29 = math.huge
+
+for _, one: {any} in all do
+	local _30 = one[3]
+
+	if _30 < _29 then
+		_28, _29 = one, _30
+	end
+end
+
+local it___6: {any}? = _28
+
+if it___6 ~= nil then
+	_27 = it___6[1]
+else
+	_27 = nil
+end
+
+local _26 = _27
+
+if _26 == nil then
+	_26 = "none"
+end
+
+print(_23 .. " " .. _26)
 
 local function said(order: {any})
-	local _28 = order[1]
+	local _31 = order[1]
 
-	if _28 == "Follow" then
+	if _31 == "Follow" then
 		local who = order[2]
 		return "follow " .. who[1]
 	else
@@ -238,16 +249,16 @@ print(said({"Follow", first}))
 print(said({"Stay", 4, nil}))
 
 @native local function held_by(boxes: {any}, label: string)
-	local _29 = nil
+	local _32 = nil
 
 	for _, box: {any} in boxes do
 		if box[1] == label then
-			_29 = box
+			_32 = box
 			break
 		end
 	end
 
-	local it___8: {any}? = _29
+	local it___8: {any}? = _32
 
 	if it___8 ~= nil then
 		return it___8[2]
@@ -257,21 +268,21 @@ print(said({"Stay", 4, nil}))
 end
 
 local boxes: {any} = {{"x", first}, {"y", second}}
-local _31
+local _34
 local it___9: {any}? = held_by(boxes, "y")
 
 if it___9 ~= nil then
-	_31 = it___9[1]
+	_34 = it___9[1]
 else
-	_31 = nil
+	_34 = nil
 end
 
-local _30 = _31
+local _33 = _34
 
-if _30 == nil then
-	_30 = "none"
+if _33 == nil then
+	_33 = "none"
 end
 
-print(`{_30} {held_by(boxes, "z") == nil}`)
+print(`{_33} {held_by(boxes, "z") == nil}`)
 print(rivet_text_Pair({5, nil}))
 print(rivet_text_Pair({6, nil}))

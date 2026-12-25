@@ -94,12 +94,12 @@ Plot = "Garden"
 
 | Path | What it holds |
 |---|---|
-| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line; and beside `main.luau`, in a game with [Luau of its own](../guides/packages.md#rivet-from-luau), each file's typed module, `shop.luau` for `shop.rivet` |
+| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line; and beside `main.luau`, each file's typed module for [Luau of the game's own](../guides/packages.md#rivet-from-luau), `shop.luau` for `shop.rivet`: closed in a game that has none |
 | `build/place.rbxl` | from `rivet place`: a whole place to open in Studio, or your template with Rivet's scripts in it |
 | `build/place.rbx` | the same as a Roblox Archive, with `--archive` or an archive template |
 | `build/rivet.rbxm` | the `Rivet` folder alone, as a model |
 | `build/published/` | from `rivet publish`: each published version's line maps, for `rivet errors` |
 
-In a place, the server's scripts are in `ServerScriptService.Rivet` and the client's in `StarterPlayer.StarterPlayerScripts.Rivet`, each beside its typed modules, if it has any: `Rivet.shop`, `Rivet.shared.money`. Rivet owns those two folders and nothing else. A build rewrites only the files whose text changed, and removes anything else in `build/` but `published/`.
+In a place, the server's scripts are in `ServerScriptService.Rivet` and the client's in `StarterPlayer.StarterPlayerScripts.Rivet`, each beside its typed modules: `Rivet.shop`, `Rivet.shared.money`. Rivet owns those two folders and nothing else. A build rewrites only the files whose text changed, and removes anything else in `build/` but `published/`.
 
 The Luau begins with `--!nocheck`, `--!nolint` and `--!optimize 2`: Rivet has checked it, and Studio's own checks on Luau nobody wrote only mislead. Edit the Rivet, never the Luau.

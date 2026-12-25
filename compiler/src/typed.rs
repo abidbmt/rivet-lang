@@ -1575,6 +1575,9 @@ pub struct Program {
     /// What each of the game's files gives Luau code that requires it: its
     /// `pub` functions, structs and enums (`luau::exports`).
     pub exports: Vec<Export>,
+    /// The paths of the files that would be in `exports`, had the game Luau
+    /// of its own (`project::own_luau`).
+    pub closed: Vec<String>,
     /// Each string with values that a `print` or `warn` shows as written,
     /// by its `Interp`, with each value's text as written between its
     /// braces: on Roblox the line is structured, the template and the

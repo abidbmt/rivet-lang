@@ -1900,9 +1900,10 @@ fn place_manifest(dir: &Path) -> PathBuf {
 /// luau = true
 /// ```
 ///
-/// Any other game's files give Luau nothing (`luau::exports`), so the
+/// Any other game's files are closed to Luau (`luau::exports`), so the
 /// compiler knows every caller of a `pub` function, and its structs are kept
-/// as is fastest. What can't be read counts as Luau.
+/// as is fastest. A script that only Studio holds and that requires one is
+/// told these two lines. What can't be read counts as Luau.
 pub fn own_luau(dir: &Path) -> bool {
     use crate::packages::toml;
     let asked = std::fs::read_to_string(place_manifest(dir))

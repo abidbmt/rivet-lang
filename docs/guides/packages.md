@@ -353,7 +353,7 @@ Luau that stays, beside a game moving to Rivet, uses the game's files with their
 luau = true
 ```
 
-Any other game's files stay closed, which lets Rivet write its structs the fastest way. Rivet writes a typed module beside `main` for each file but `main.rivet`, `ServerScriptService.Rivet.shop` for `shop.rivet`. It gives the file's `pub` functions, its structs' and enums' functions, and an enum's cases when they hold no values. Its `pub` structs and enums are its types:
+Any other game's files are closed, which lets Rivet write its structs the fastest way: a script that requires one stops, and the error gives these two lines. For an open file Rivet writes a typed module beside `main` for each file but `main.rivet`, `ServerScriptService.Rivet.shop` for `shop.rivet`. It gives the file's `pub` functions, its structs' and enums' functions, and an enum's cases when they hold no values. Its `pub` structs and enums are its types:
 
 ```luau
 --!strict

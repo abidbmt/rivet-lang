@@ -3,8 +3,8 @@
 //! `game/` is a Rivet game of three files. Built, at every level, its build
 //! folder holds a typed module beside `main` for each file but `main.rivet`,
 //! which must be `typed/` as written there, since its `rivet.toml` says that
-//! Luau of its own calls it. Without those lines, or a script in `place/`, it
-//! holds none. Then, beside them:
+//! Luau of its own calls it. Without those lines, or a script in `place/`,
+//! each stops who requires it and says so. Then, beside them:
 //! - `uses.luau` requires two of them, in `--!strict`. `luau-analyze` finds
 //!   nothing in it, and `luau` runs it and prints `uses.out`.
 //! - `wrong.luau` calls them wrongly, and `luau-analyze` reports each call
@@ -229,30 +229,34 @@ fn luau_requires_a_rivet_game_with_its_types() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// The typed modules of the game in `tests/requires`, once `change` has
-/// changed a copy of it.
-fn typed_after(name: &str, change: impl FnOnce(&Path)) -> usize {
+/// What `uses.luau` prints and luau-analyze says of it, once `change` has
+/// changed a copy of the game it requires, and whether it ran.
+fn used_after(name: &str, change: impl FnOnce(&Path)) -> (bool, String, String) {
+    let here = repo().join("tests/requires");
     let game = std::env::temp_dir().join(format!("rivet-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&game);
-    copy(&repo().join("tests/requires/game"), &game);
+    copy(&here.join("game"), &game);
     change(&game);
     let built = rivet::project::build(&game, Level::O1).unwrap_or_else(|e| panic!("{e}"));
-    let typed = files(&built.build.join("luau"));
+    let luau = built.build.join("luau");
+    std::fs::copy(here.join("uses.luau"), luau.join("uses.luau")).unwrap();
+    let said = |program: PathBuf| {
+        let mut run = Command::new(program);
+        run.current_dir(&luau).arg("uses.luau").output().unwrap()
+    };
+    let (ran, analyzed) = (said(luau_binary()), said(luau_analyze()));
     let _ = std::fs::remove_dir_all(&game);
-    typed
-        .iter()
-        .filter(|(p, _)| !p.starts_with("main."))
-        .count()
+    (ran.status.success(), printed(&ran), printed(&analyzed))
 }
 
-/// Only a game with Luau of its own keeps its files open for it.
+/// Only a game with Luau of its own keeps its files open for it. In any
+/// other, a script that requires one stops, and is told what opens it.
 #[test]
-fn a_game_without_luau_has_no_typed_modules() {
+fn a_file_closed_to_luau_says_what_opens_it() {
     let quiet = |game: &Path| std::fs::remove_file(game.join("rivet.toml")).unwrap();
-    assert_eq!(typed_after("no-luau", quiet), 0);
     let with = |file: &'static str, text: String| {
         move |game: &Path| {
-            std::fs::remove_file(game.join("rivet.toml")).unwrap();
+            quiet(game);
             let kept = game.join("place/ServerScriptService");
             std::fs::create_dir_all(&kept).unwrap();
             std::fs::write(kept.join(file), text).unwrap();
@@ -264,10 +268,23 @@ fn a_game_without_luau_has_no_typed_modules() {
              referent=\"1\">\n\t\t</Item>\n\t</Item>\n</roblox>\n"
         )
     };
-    let old = with("Old.luau", "return nil\n".to_string());
-    assert!(typed_after("a-script", old) > 0);
-    let held = with("Shed.rbxmx", model("ModuleScript"));
-    assert!(typed_after("a-held-script", held) > 0);
-    let bare = with("Shed.rbxmx", model("Part"));
-    assert_eq!(typed_after("no-script", bare), 0);
+    let open = [
+        ("a-script", with("Old.luau", "return nil\n".to_string())),
+        ("a-held-script", with("Shed.rbxmx", model("ModuleScript"))),
+    ];
+    for (name, change) in open {
+        let (ran, said, _) = used_after(name, change);
+        assert!(ran, "{name}: {said}");
+    }
+    let none = [used_after("no-luau", quiet), {
+        used_after("no-script", with("Shed.rbxmx", model("Part")))
+    }];
+    for (ran, said, analyzed) in none {
+        assert!(!ran, "a closed file was used: {said}");
+        assert!(said.contains("is closed to Luau"), "{said}");
+        assert!(said.contains("[place]\nluau = true\n"), "{said}");
+        // The types are closed too, and that is all Studio marks.
+        let more = analyzed.lines().find(|l| !l.contains("Unknown type"));
+        assert_eq!(more.filter(|l| !l.is_empty()), None, "{analyzed}");
+    }
 }
