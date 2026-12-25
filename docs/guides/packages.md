@@ -126,7 +126,7 @@ main.rivet:5:6: error[no-member]: signal.Signal has no method `Fyre`
 
 ## A Rivet package
 
-A Rivet package is a folder with `lib.rivet`. It is used as the game's own files are: `use shapes.{area}` reads its `lib.rivet`, and `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
+A Rivet package is a folder with `lib.rivet`. It is used as the game's own files are: `use shapes.{area}` reads its `lib.rivet`, and `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files, `lib` among them, and Rivet's framework as any game does: `use rivet.metre.{METRE}`.
 
 ```rivet,new
 -- packages/shapes/geo.rivet

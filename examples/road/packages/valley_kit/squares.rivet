@@ -1,4 +1,4 @@
-use numbers.{METRE}
+use rivet.metre.{METRE}
 
 -- Trees by the square of ground they stand on: whole near the eye, and as a picture of themselves from far off.
 

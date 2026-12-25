@@ -38,6 +38,9 @@ pub let GRIP_FADES = 0.12
 pub let BRAKE = 60
 pub let BRAKE_FRONT = 0.6
 pub let FASTEST = 1000
+
+-- As fast as a car tumbles that hits an edge or lies on its side, in radians a second: one turn and a half in a second. Faster it only flickers.
+pub let TUMBLES = 9
 pub let DRAG = 0.00012
 
 -- How many times more the air holds a car back that goes all the way broadside.
