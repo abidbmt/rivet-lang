@@ -22,11 +22,12 @@ let WAITS_AGAIN = 70    -- and not again before so many
 -- From one point of a leader's trail to the next.
 let TRAIL_STEP = 2 * METRE
 
-pub fn squads_think(evening: Evening, ways: Ways) {
+-- The squads think one after the other: `part` counts from 0 to one less than `of`.
+pub fn squads_think(evening: Evening, ways: Ways, part: int = 0, of: int = 1) {
     for squad in evening.squads {
         let leader = evening.leader(squad.number) ?? continue
 
-        if not leader.on_foot() {
+        if squad.number % of != part or not leader.on_foot() {
             continue
         }
 

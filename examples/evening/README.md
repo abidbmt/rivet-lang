@@ -57,11 +57,11 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
 
-| Measured on a Roblox server, 148 men in one fight about the farm, before the squads had plans | |
+| Measured on three Roblox servers, 148 men in one fight about the farm, 25 December 2026 | |
 |---|---|
-| A step, in the middle | 2.6 ms |
-| 95 of 100 steps under | 3.3 ms |
-| The longest of 600 | 4.3 ms |
+| A step, in the middle | 2.3 ms |
+| 95 of 100 steps under | 3.7 ms |
+| The longest of 600, when a squad looks for its places | 12 ms |
 
 A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox a player in a fight of 62 men is sent about 10 KB a second.
 

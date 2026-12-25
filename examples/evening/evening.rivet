@@ -670,7 +670,7 @@ pub fn pass(tick: int) {
                 officer_thinks(evening, ways)
             }
         }
-        6 => squads_think(evening, ways)
+        6 | 7 | 8 | 9 => squads_think(evening, ways, tick % (RATE // 2) - 6, 4)
         12 => north_thinks(evening, plan, 0.5, ways)
         18 => {
             carers_think(evening)

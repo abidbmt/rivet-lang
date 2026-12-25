@@ -137,8 +137,9 @@ fn carry_on(evening: Evening) {
     }
 }
 
--- How many walks are worked out in one step.
+-- How many walks are worked out in one step. One to somewhere far is a step's work by itself.
 let WALKS = 3
+let FAR_WALK = 60 * METRE
 
 -- How near a program comes to a player, and from how far off it steps out of the way of one who walks at it.
 let CLEAR = 1 * METRE
@@ -245,7 +246,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
                 hands.aim = false
 
                 if walks < WALKS and head_for(body, to) {
-                    walks += 1
+                    walks += if far_from(body, to, FAR_WALK) { WALKS } else { 1 }
                 }
 
                 if not meets(evening, body, tick) {
@@ -269,12 +270,12 @@ pub fn move_bodies(evening: Evening, tick: int) {
             }
             Post(at, look, behind) => {
                 if walks < WALKS and head_for(body, at) {
-                    walks += 1
+                    walks += if far_from(body, at, FAR_WALK) { WALKS } else { 1 }
                 }
 
                 let fights = body.who.fights(evening.clock)
 
-                if far_from(body, at) and meets(evening, body, tick) {
+                if far_from(body, at, 3 * METRE) and meets(evening, body, tick) {
                     -- He goes on once that one is down.
                 } else if not walk_on(body, fights, tick) {
                     hands.crouch = false
@@ -299,8 +300,8 @@ pub fn move_bodies(evening: Evening, tick: int) {
     }
 }
 
-fn far_from(body: Program, at: Vector3) -> bool {
-    (at - body.man.near.body.at).Magnitude > 3 * METRE
+fn far_from(body: Program, at: Vector3, far: number) -> bool {
+    (at - body.man.near.body.at).Magnitude > far
 }
 
 -- Whoever runs into an enemy stops and fires, standing.
