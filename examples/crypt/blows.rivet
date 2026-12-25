@@ -1,12 +1,47 @@
 use arena.{screen, shows}
 use bodies.{chest_of, meet, place_of, shield_of, sword_of, throw}
-use fighter.{Noise}
+use fighter.{Noise, kind_of}
 use hud.{struck_from}
-use rivet.effect.{Burst, Effect, Flare, show, sparks}
+use numbers.{METRE}
+use rivet.effect.{Burst, Effect, Flare, SMOKE, Scar, puff, show, sparks}
 
 -- What each end of a blow looks like, and how far it throws the player's picture.
+--
+-- What flies out of a wound along the blade's way, and lies on the floor after it. It is dust and splinters, never blood.
+struct Wound {
+    flies: Effect
+    lies: Effect
+}
 
-client let CUT = Effect(matters: .Much, bursts: [Burst(count: 14, size: (0.7, 0), lasts: (0.12, 0.3), speed: (6, 16), falls: 40, bright: 0.6, front: 1.5)])
+client fn wound(color: Color3) -> Wound {
+    let dust = puff(2.6, 0.5, color, 9)
+    dust.speed = (5, 15)
+    dust.spread = 24
+    dust.slows = 6
+    dust.clear = 0.35
+    dust.front = 1
+
+    let splinters = Burst(
+        count: 16,
+        picture: SMOKE,
+        color: color,
+        size: (0.32, 0.2),
+        long: 1,
+        lasts: (0.35, 0.7),
+        speed: (12, 30),
+        spread: 30,
+        falls: 70,
+        bright: 0.15,
+        front: 1,
+    )
+
+    let mark = Part(Size: Vector3(3.2, 3.2, 0.05), Transparency: 1, Anchored: true, CanCollide: false, CanTouch: false, CanQuery: false, CastShadow: false)
+    Decal(Texture: SMOKE, Color3: color, Transparency: 0.25, Face: .Front, Parent: mark)
+    Wound(flies: Effect(matters: .Much, bursts: [dust, splinters]), lies: Effect(scar: Scar(like: mark, lasts: 40)))
+}
+
+client let BONE = wound(Color3.fromRGB(226, 212, 180))
+client let HIDE = wound(Color3.fromRGB(96, 70, 52))
 client let BLOCKED = Effect(bursts: [sparks(10)])
 
 client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(color: Color3.fromRGB(255, 244, 230), bright: 2, reach: 11, lasts: 0.12))
@@ -23,13 +58,19 @@ client {
 
         match clash {
             Hits(of, by, harm, _) => {
-                throw(of, by)
+                let way = throw(of, by) ?? Vector3.yAxis
+
+                let wound = match kind_of(screen.at.thing(of)?.near ?? return).name {
+                    "Skeleton" | "Shield-bearer" => BONE
+                    _ => HIDE
+                }
 
                 if of == me {
                     struck_from(place_of(by) ?? place_of(of) ?? return)
                 }
 
-                show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
+                show(wound.lies, (place_of(of) ?? return) + way * Vector3(1, 0, 1) * (0.8 * METRE))
+                show(wound.flies, chest_of(of) ?? return, way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
                 meet(of, aside: false)
