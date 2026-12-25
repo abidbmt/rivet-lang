@@ -1,0 +1,94 @@
+use rivet.sound.{Recording, heard}
+use battle.{with_crew}
+use front.{peace}
+use hit.{Machine}
+use seats.{man_led_by, numbered, take_seat}
+use sounds.{SAYS_DRIVER_HIT, SAYS_GET_OUT, SAYS_GUNNER_HIT, SAYS_HOT, SAYS_JAMMED, SAYS_WATER}
+use vehicle.{Job}
+
+-- What a player hears of his car and his crew after a hit.
+
+client let NAMES: [(Recording, string)] = [
+    (SAYS_WATER, "water"),
+    (SAYS_HOT, "hot"),
+    (SAYS_JAMMED, "jammed"),
+    (SAYS_GET_OUT, "get out"),
+    (SAYS_DRIVER_HIT, "driver"),
+    (SAYS_GUNNER_HIT, "gunner"),
+]
+
+-- What his crew said, in the order they said it.
+client remote fn said() -> string {
+    let all: [string] = []
+
+    for sound in heard {
+        for (recording, name) in NAMES {
+            if recording == sound.recording {
+                all.push(name)
+            }
+        }
+    }
+
+    all.join(", ")
+}
+
+fn hurt(machine: Machine, job: Job, taken: number, hole: number = 0) {
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == job {
+            machine.taken[i] = taken
+            machine.holes[i] = hole
+        }
+    }
+}
+
+test fn crewed(name: string, place: int) -> (Player, Machine) {
+    peace = true
+    let player = await join(name)
+    take_seat(player, place)
+    await task.wait(4)
+    let (_, car) = numbered(man_led_by(player)!.seat!.car)!
+    (player, with_crew(car))
+}
+
+test("a driver is told that the turret is stuck, and not of the water he sees himself") {
+    let (ana, machine) = await crewed("Ana", 1)
+    hurt(machine, .TurretRing, 1000)
+    hurt(machine, .Radiator, 1, hole: 0.5)
+    await task.wait(4)
+    expect(await said(ana) == "jammed")
+}
+
+test("a gunner is told once that the engine is hot, and once that water runs out") {
+    let (ana, machine) = await crewed("Ana", 2)
+    hurt(machine, .TurretRing, 1000)
+    machine.engine.heat = 118
+    await task.wait(2)
+    hurt(machine, .Radiator, 1, hole: 0.5)
+    await task.wait(4)
+    expect(await said(ana) == "hot, water")
+}
+
+test("the commander calls everybody out of a car whose powder burns, and is out himself") {
+    let (ana, machine) = await crewed("Ana", 2)
+    machine.powder = 0.02
+    await task.wait(3)
+    expect(await said(ana) == "get out")
+}
+
+test("nobody calls a man hit who only leaves his seat, and the commander does once he is") {
+    let (ana, machine) = await crewed("Ana", 2)
+    take_seat(ana, 1)
+    await task.wait(3)
+    take_seat(ana, 2)
+    await task.wait(5)
+    expect(await said(ana) == "")
+
+    for (i, man) in machine.men {
+        if machine.vehicle.parts[i].job == .Driver {
+            man.take(.Head, 10)
+        }
+    }
+
+    await task.wait(3)
+    expect(await said(ana) == "driver")
+}
