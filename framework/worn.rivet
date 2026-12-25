@@ -11,7 +11,7 @@
 
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
-use rivet.figures.{Body, size_of}
+use rivet.figures.{Body, Eye, size_of}
 use rivet.figure.{Pose}
 use rivet.gaits.{Going, Stride}
 
@@ -41,6 +41,20 @@ pub struct Worn {
 
     -- A fallen body that lies still is written once.
     lies: bool = false
+
+    -- Shows the mesh that so many pixels a metre need.
+    fn size_for(self, pixels: number) {
+        let size = size_of(pixels)
+
+        if size != self.size {
+            if self.size > 0 {
+                self.sizes[self.size].Transparency = 1
+            }
+
+            self.size = size
+            self.sizes[size].Transparency = 0
+        }
+    }
 }
 
 -- Seconds in which the limbs go over from one way of going to another, far away.
@@ -61,6 +75,19 @@ client var dressed = 0
 -- The bodies that move in this frame, and where to.
 client let moved: [Instance] = []
 client let places: [CFrame] = []
+
+-- One who lies where they fell, while the soldier they were stands elsewhere by now.
+struct Left {
+    id: int
+    man: Worn
+    since: number
+}
+
+-- So many lie there at most, and for so many seconds. They go while nobody looks, unless there are twice as many.
+let MOST = 10
+let STAYS = 90
+
+client var left: [Left] = []
 
 client fn dress(body: Model) -> Worn {
     let root = (body.FindFirstChild("RootPart") as? BasePart)!
@@ -100,22 +127,16 @@ pub client fn wear(id: int, body: Model) {
 -- One soldier as worked out for this frame, at so many pixels a metre.
 pub client fn show(id: int, body: Body, pixels: number, seen: bool, dt: number) {
     let man = worn[id] ?? return
-    let size = size_of(pixels)
-
-    if size != man.size {
-        if man.size > 0 {
-            man.sizes[man.size].Transparency = 1
-        }
-
-        man.size = size
-        man.sizes[size].Transparency = 0
-    }
-
+    man.size_for(pixels)
     let figure = body.drawn
     let lies = body.step == nil and (figure.fall?.still ?? false)
 
     if man.lies and lies {
         return
+    }
+
+    if lies and left.len() > 0 {
+        lies_again(id, (body.at + figure.moved).Position)
     }
 
     -- The place goes on in every frame in which that can be seen. The bones wait until they are worked out again.
@@ -213,5 +234,63 @@ pub client fn take_away(id: int) {
     if let man = worn[id] {
         man.model.Destroy()
         worn.remove(id)
+    }
+}
+
+-- Somebody who fell gets up again elsewhere: their body stays, and they wear a new one.
+pub client fn leave(id: int) {
+    let man = worn[id] ?? return
+    worn.remove(id)
+    left.push(Left(id: id, man: man, since: os.clock()))
+}
+
+-- Whoever is seen again lying where a body of theirs was left has only the one.
+client fn lies_again(id: int, at: Vector3) {
+    left.retain(|one| {
+        if one.id != id or (one.man.placed.Position - at).Magnitude > 2 * METRE {
+            return true
+        }
+
+        one.man.model.Destroy()
+        false
+    })
+}
+
+-- Those left lying, in a frame of the fight.
+pub client fn tend_left(eye: Eye) {
+    let now = os.clock()
+    let more = left.len() - MOST
+
+    for (i, one) in left.enumerate() {
+        let at = one.man.placed.Position
+        let goes = i <= more or now - one.since > STAYS
+
+        if i <= more - MOST or (goes and not eye.sees(at)) {
+            one.man.model.Destroy()
+            one.since = -1
+            continue
+        }
+
+        one.man.size_for(eye.size(at))
+
+        if one.man.model.Parent == nil {
+            one.man.model.Parent = workspace
+        }
+    }
+
+    left.retain(|one| one.since >= 0)
+}
+
+-- Where they lie, for a game's tests.
+pub client fn left_at() -> [Vector3] {
+    left.map(|one| one.man.placed.Position)
+}
+
+-- For a look back at a moment when those of the last `seconds` still stood.
+pub client fn hide_left(seconds: number) {
+    for one in left {
+        if os.clock() - one.since < seconds {
+            one.man.model.Parent = nil
+        }
     }
 }
