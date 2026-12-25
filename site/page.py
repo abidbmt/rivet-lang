@@ -90,34 +90,36 @@ def doc_id(path):
 
 
 def games():
-    """Every game the playground can open whole, numbered ones first: one with packages, with
-    Luau of its own in place/, or with models beside its code needs what the playground doesn't have."""
+    """The games the page shows: the small ones that examples/README.md lists, in its order and with what it says
+    each shows, then the large ones, which have a page in games/. Every other folder of examples/ is a test."""
+    listed = dict(re.findall(r"^\| \[[^\]]+\]\(([\w-]+)/README\.md\) \| (.+) \|$",
+                             (ROOT / "examples" / "README.md").read_text("utf-8"), re.M))
     out = []
-    for main in sorted((ROOT / "examples").glob("*/main.rivet")):
-        d = main.parent
-        readme = d / "README.md"
-        if (d / "rivet.toml").exists() or (d / "place").exists() or not readme.exists():
-            continue
-        title = readme.read_text("utf-8").split("\n", 1)[0].removeprefix("# ")
-        number = re.match(r"Game (\d+): ", title)
+    for name in [*listed, *sorted(p.stem for p in (HERE / "games").glob("*.md") if p.stem not in listed)]:
+        d = ROOT / "examples" / name
+        page = HERE / "games" / f"{name}.md"
         files = [[p.relative_to(d).as_posix(), p.read_text("utf-8")] for p in sorted(d.rglob("*.rivet"))
                  if not {"build", "packages"} & set(p.relative_to(d).parts)]
-        if any("@file(" in text for _, text in files):
+        # One with packages, with Luau of its own in place/, or with models beside its code needs what the
+        # playground doesn't have.
+        cannot = (d / "rivet.toml").exists() or (d / "place").exists() or any("@file(" in text for _, text in files)
+        if name in listed and (cannot or not files):
+            sys.exit(f"examples/README.md lists {name}, which the playground can't open whole")
+        if cannot:
             continue
-        # What it is: its page's first words, or its README's.
-        page = HERE / "games" / f"{d.name}.md"
-        first = (page if page.exists() else readme).read_text("utf-8").split("\n\n")[1]
+        title = (d / "README.md").read_text("utf-8").split("\n", 1)[0].removeprefix("# ")
+        # What it is: what the list says it shows, or its page's first words.
+        first = listed[name] if name in listed else page.read_text("utf-8").split("\n\n")[1]
         about = re.sub(r" \([^)]*\)|`|\[|\]\([^)]*\)", "", " ".join(first.split()))
         out.append({
-            "game": d.name,
+            "game": name,
             "about": about if len(about) <= 110 else about[:110].rsplit(" ", 1)[0].rstrip(",:;") + "…",
             "title": re.sub(r"^(Game \d+|Large game): |: (?!.*\().*$", "", title),
-            "number": int(number[1]) if number else None,
             "lines": sum(t.count("\n") for _, t in files),
             "page": page.exists(),
             "files": files,
         })
-    return sorted(out, key=lambda g: (g["number"] is None, g["number"] or 0, g["game"]))
+    return out
 
 
 def sources():
@@ -127,7 +129,7 @@ def sources():
                  else digest(p) for p in doc_paths()},
         "the playground's compiler": digest("compiler/src", "compiler/roblox", "compiler/Cargo.toml",
                                             "compiler/Cargo.lock", "framework", "site/playground"),
-        "the games": digest(*(f"examples/{g['game']}" for g in games()), "site/games"),
+        "the games": digest(*(f"examples/{g['game']}" for g in games()), "examples/README.md", "site/games"),
         "the page itself": digest("site/page"),
     }
 

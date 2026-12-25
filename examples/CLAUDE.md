@@ -52,4 +52,4 @@ The large games lie in one invented country, today or in the near future: no rea
 
 Light, materials, sound, frames and feel show only on the owner's PC, one film for each new build: `trials/play-machine/how-to.md` beside the games' folders says how to ask. Speed is measured once a game, on three real servers, with a fixed sum timed in the same run: a step of it against careful Luau written by hand and, for a large game, a full server's step and what each player is sent.
 
-A new large game adds its page, `site/games/<game>.md`. A small one shows by itself.
+A new large game adds its page, `site/games/<game>.md`. A small one shows only if [README.md](README.md) lists it; the others are tests.

@@ -36,7 +36,7 @@ Its addresses are plain names, which the artifact's address keeps: `#docs` (the 
 
 ## A game's page
 
-A large game has `games/<game>.md`, its key lines beside Luau and the slips Rivet catches in it; a small game opens whole in the playground instead, and what it teaches is in the tour and the guides. `cargo test --test site` compiles each, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and makes `pages.json` of it, which `site/page.py build` keeps in `site/build/`. A line or a slip's text that the game no longer has fails the test.
+A large game has `games/<game>.md`, its key lines beside Luau and the slips Rivet catches in it; a small game that `examples/README.md` lists opens whole in the playground instead, and what it teaches is in the tour and the guides. `cargo test --test site` compiles each, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and makes `pages.json` of it, which `site/page.py build` keeps in `site/build/`. A line or a slip's text that the game no longer has fails the test.
 
 ~~~md
 # Large game: The keep
