@@ -103,6 +103,19 @@ test("the keys climb, dive and roll, as the player sees it") {
     let sits = await seen(ana)
     expect(dives.engine == 0 and sits.engine > 0.05)
 
+    -- The rudder: the nose goes to one side and to the other, before the wings lean much.
+    hold(ana, .E)
+    await task.wait(0.7)
+    let nose_right = sits.eye.RightVector.Dot((await seen(ana)).eye.LookVector)
+    release(ana, .E)
+    hold(ana, .Q)
+    await task.wait(1.4)
+    let nose_left = sits.eye.RightVector.Dot((await seen(ana)).eye.LookVector)
+    release(ana, .Q)
+    assert(nose_right > 0.03 and nose_left < -0.03, "E takes the nose {nose_right} to the right, and Q {nose_left}")
+    await task.wait(2)
+    let sits = await seen(ana)
+
     hold(ana, .D)
     await task.wait(0.5)
     release(ana, .D)
