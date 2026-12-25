@@ -4,11 +4,13 @@ import concurrent.futures, datetime, glob, hashlib, os, re
 
 TOP = "/mnt/project-files"
 MACHINE = f"{TOP}/rivet/overhaul/trials/play-machine"
+THREADS = f"{TOP}/rivet/overhaul/briefs/threads.md"
 
 FORM = '''A request is a file named <task>-<name>-<number>.md. It begins with these lines, and free text may follow them:
 
     # 91: are the farm's mended things right from close by
 
+    For: Finish the farm's first corner
     Place: /mnt/project-files/rivet/overhaul/trials/farm-look/places/farm-things-5.rbxl
     Plays: nobody
     Camera: the game's
@@ -17,6 +19,9 @@ FORM = '''A request is a file named <task>-<name>-<number>.md. It begins with th
     Stills: 2, 5.5, 9, 12.5
     Question: does the basket in the yard have a woven floor?
 
+For      the thread that reads the result: its title in overhaul/briefs/threads.md, or its id, `cmsg_...`. A result that
+         nobody has taken up after an hour is listed under it, until somebody runs, in the project's folder,
+         `python3 rivet/overhaul/trials/play-machine/unread.py --taken 91-farm-things-6 "<what came of it>"`.
 Place    one place. If there is no such file yet, it is built from the game's folder.
 Plays    `nobody`, `a program` (the game's folder holds it, or `--play` names it), or `the keys`, with the steps in a
          block of code below: `wait 0.5`, `down W`, `up W`, `press R`, `mouse click left`, `mouse down right`.
@@ -40,7 +45,7 @@ Question one line, one question. What else to look at goes into the text below.
 Run      in place of Film, Camera and Stills when only numbers or the output are wanted: `Run: 0 to 80 s`.
 Again    only for a place that was filmed already: why the film that is there doesn't answer.'''
 
-FIELDS = ("Place", "Plays", "Camera", "From", "Film", "Stills", "Question", "Run", "Again", "Checked")
+FIELDS = ("For", "Place", "Plays", "Camera", "From", "Film", "Stills", "Question", "Run", "Again", "Checked")
 LINE = re.compile(rf"^\**({'|'.join(FIELDS)}):\**[ \t]*(.*?)[ \t]*$", re.M)
 NUMBER = r"-?\d+(?:\.\d+)?"
 SPAN = re.compile(rf"({NUMBER}) to ({NUMBER}) s")
@@ -110,13 +115,15 @@ class Job:
         lacks = self.wrong.append
         if not re.fullmatch(r"\d+-[\w-]+-\d+", self.name):
             lacks(f"The file is called {self.name}.md, and has to be <task>-<name>-<number>.md.")
-        needs = ["Place", "Plays", "Question"] + (["Run"] if self.runs else ["Camera", "Film", "Stills"])
+        needs = ["For", "Place", "Plays", "Question"] + (["Run"] if self.runs else ["Camera", "Film", "Stills"])
         for name in needs:
             if not self.fields.get(name):
                 lacks(f"No `{name}:` line.")
         for name in ("Film", "Camera", "Stills"):
             if self.runs and name in self.fields:
                 lacks(f"`Run:` is for numbers alone, and `{name}:` is there too.")
+        if (said := self.fields.get("For")) and not known_thread(said):
+            lacks(f"`For:` names no thread: {said!r} is no title in {THREADS}, and no id.")
         if self.place and not re.fullmatch(rf"{TOP}/\S+\.rbxlx?", self.place):
             lacks(f"`Place:` is one path under {TOP}/ that ends in .rbxl, and nothing else on its line.")
         if self.question and (self.question.count("?") != 1 or not self.question.endswith("?")):
@@ -209,6 +216,15 @@ class Job:
             if b - a < 0.4:
                 break
         return sorted(set(out))
+
+
+def known_thread(said):
+    if re.fullmatch(r"cmsg_\w{20,}", said) or not os.path.exists(THREADS):
+        return True
+    with open(THREADS, encoding="utf-8") as f:
+        titles = [line.split("|")[2] for line in f if line.count("|") >= 4]
+    # A row may say after its title that the thread is done.
+    return any(title.split(", done")[0].strip().lower() == said.strip("\"").lower() for title in titles)
 
 
 def digest(path):

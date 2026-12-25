@@ -30,7 +30,7 @@ The folder is the game as the place was built from it. A request that lacks some
 stills are black or in a wall is refused. `--send` puts one into the PC's row once somebody has looked at its stills, and
 says what they show (`watch/job.py`).
 """
-import argparse, glob, json, os, re, shutil, subprocess, sys, time
+import argparse, atexit, glob, json, os, re, shutil, subprocess, sys, time
 
 from copied import copy_game
 
@@ -43,6 +43,7 @@ HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
 SOUNDS = "/mnt/project-files/rivet/overhaul/trials/*/sound"
 CACHE = os.path.expanduser(os.environ.get("WATCH_CACHE", "~/.cache/rivet-watch"))
+KEPT = os.path.join(CACHE, "jobs")
 FIRST_LINE = ("Not Roblox: its light, materials, effects, frame rate and feel are not here. Skeletons are drawn as bones, "
               "Roblox's own meshes as boxes. What stands where, what moves and what the screen says is the game's own.")
 
@@ -360,7 +361,7 @@ def check(job, game, play, out):
 
 def kept_place(place):
     """Where it is kept what the game was as the check built this place."""
-    return os.path.join(CACHE, "jobs", os.path.basename(place) + ".from")
+    return os.path.join(KEPT, os.path.basename(place) + ".from")
 
 
 def ask_the_pc(ask, game, play):
@@ -369,7 +370,7 @@ def ask_the_pc(ask, game, play):
     if job.wrong:
         sys.exit("Refused:\n" + "".join(f"  {one}\n" for one in job.wrong) + "\n`--job` alone shows how one is written.")
     out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), job.name + "-check.jpg")
-    kept = os.path.join(CACHE, "jobs", job.name + ".json")
+    kept = os.path.join(KEPT, job.name + ".json")
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if not os.path.exists(job.place):
@@ -558,6 +559,11 @@ def main():
         play = os.path.join(HERE, f"{name}-{ask.play}.rivet")
         if not os.path.exists(play):
             sys.exit(f"no {os.path.relpath(play, ROOT)}: write one, or name a file")
+    # Two may run at once, also of one game.
+    global CACHE
+    CACHE = os.path.join(CACHE, f"run-{os.getpid()}")
+    atexit.register(shutil.rmtree, CACHE, ignore_errors=True)
+    os.makedirs(CACHE)
     if ask.job:
         return ask_the_pc(ask, game, play)
     out = os.path.abspath(ask.out or os.path.join(game, "build"))
