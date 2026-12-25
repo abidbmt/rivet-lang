@@ -252,6 +252,27 @@ test("a picture that comes finished is waited for while Roblox fetches it") {
     expect(opens > 7.4 and opens < 8)
 }
 
+test("the small things a game fetches all the time don't hold it back") {
+    -- The F-16's third first start: its paint was finished at 4.88, and it stayed dark until 7.9.
+    let pictures = Pictures()
+    var at = 2.94
+    pictures.weigh(at, 65.67, true)
+    pictures.look(at, 0, 1)
+
+    while at < 10 and not (pictures.there(at) and pictures.quiet(at)) {
+        at += 0.01
+        var fetches = false
+
+        for (from, to) in [(3.54, 3.87), (4.97, 5.25), (5.85, 6.19), (6.37, 6.71), (7.02, 7.37)] {
+            fetches = fetches or (at > from and at < to)
+        }
+
+        pictures.weigh(at, if at < 4.88 { 65.67 } else { 76.34 }, fetches)
+    }
+
+    expect(at > 5.8 and at < 7.1)
+}
+
 test("a picture Roblox has finished isn't waited for, and one that never comes keeps nobody") {
     let pictures = Pictures()
     pictures.look(1, 0, 0)
