@@ -1915,25 +1915,52 @@ pub fn own_luau(dir: &Path) -> bool {
                 entries.any(|(k, v, _)| k == "luau" && *v == toml::Val::Bool(true))
             })
         });
-    fn scripts(at: &Path) -> bool {
-        let Ok(entries) = std::fs::read_dir(at) else {
-            return false;
-        };
-        entries.flatten().map(|e| e.path()).any(|path| {
-            if path.is_dir() {
-                return scripts(&path);
-            }
+    let kept = [
+        Some(dir.join(KEPT)),
+        root_of(dir).ok().map(|r| r.join(KEPT)),
+    ];
+    asked || kept.iter().flatten().any(|at| scripts(at))
+}
+
+/// Whether a folder of `place/` holds a script: a file of its own, or one
+/// inside a model, which takes a look at the whole model.
+fn scripts(at: &Path) -> bool {
+    let (mut folders, mut models) = (vec![at.to_path_buf()], Vec::new());
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = path.path();
             match path.extension().and_then(|x| x.to_str()) {
-                Some("luau" | "lua") => true,
-                Some("rbxm" | "rbxmx") => read_kept(&path).map_or(true, |dom| {
-                    let mut classes = dom.instances.iter().map(|i| i.class.as_str());
-                    classes.any(|c| matches!(c, "Script" | "LocalScript" | "ModuleScript"))
-                }),
-                _ => false,
+                _ if path.is_dir() => folders.push(path),
+                Some("luau" | "lua") => return true,
+                Some("rbxm" | "rbxmx") => models.push(path),
+                _ => {}
             }
-        })
+        }
     }
-    asked || scripts(&dir.join(KEPT)) || root_of(dir).is_ok_and(|r| scripts(&r.join(KEPT)))
+    models.iter().any(|model| holds_script(model))
+}
+
+/// Whether a kept model holds a script. The editor asks with each letter
+/// typed, so what a file held is known until it changes.
+fn holds_script(model: &Path) -> bool {
+    type Known = std::collections::BTreeMap<PathBuf, (u64, std::time::SystemTime, bool)>;
+    static KNOWN: std::sync::Mutex<Known> = std::sync::Mutex::new(Known::new());
+    let now = std::fs::metadata(model).and_then(|m| Ok((m.len(), m.modified()?)));
+    if let Ok((size, time)) = now
+        && let Some(&(s, t, holds)) = KNOWN.lock().unwrap().get(model)
+        && (s, t) == (size, time)
+    {
+        return holds;
+    }
+    let holds = read_kept(model).map_or(true, |dom| {
+        let mut classes = dom.instances.iter().map(|i| i.class.as_str());
+        classes.any(|c| matches!(c, "Script" | "LocalScript" | "ModuleScript"))
+    });
+    if let Ok((size, time)) = now {
+        let mut known = KNOWN.lock().unwrap();
+        known.insert(model.to_path_buf(), (size, time, holds));
+    }
+    holds
 }
 
 /// Server Authority in a place: `Workspace.AuthorityMode = Server` needs the

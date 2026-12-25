@@ -250,11 +250,24 @@ fn typed_after(name: &str, change: impl FnOnce(&Path)) -> usize {
 fn a_game_without_luau_has_no_typed_modules() {
     let quiet = |game: &Path| std::fs::remove_file(game.join("rivet.toml")).unwrap();
     assert_eq!(typed_after("no-luau", quiet), 0);
-    let with_script = |game: &Path| {
-        quiet(game);
-        let kept = game.join("place/ServerScriptService");
-        std::fs::create_dir_all(&kept).unwrap();
-        std::fs::write(kept.join("Old.luau"), "return nil\n").unwrap();
+    let with = |file: &'static str, text: String| {
+        move |game: &Path| {
+            std::fs::remove_file(game.join("rivet.toml")).unwrap();
+            let kept = game.join("place/ServerScriptService");
+            std::fs::create_dir_all(&kept).unwrap();
+            std::fs::write(kept.join(file), text).unwrap();
+        }
     };
-    assert!(typed_after("a-script", with_script) > 0);
+    let model = |class: &str| {
+        format!(
+            "<roblox version=\"4\">\n\t<Item class=\"Folder\" referent=\"0\">\n\t\t<Item class=\"{class}\" \
+             referent=\"1\">\n\t\t</Item>\n\t</Item>\n</roblox>\n"
+        )
+    };
+    let old = with("Old.luau", "return nil\n".to_string());
+    assert!(typed_after("a-script", old) > 0);
+    let held = with("Shed.rbxmx", model("ModuleScript"));
+    assert!(typed_after("a-held-script", held) > 0);
+    let bare = with("Shed.rbxmx", model("Part"));
+    assert_eq!(typed_after("no-script", bare), 0);
 }

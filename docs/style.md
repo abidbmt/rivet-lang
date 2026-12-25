@@ -2049,7 +2049,8 @@ for pad in CollectionService.GetTagged("Pad") {
 
 ## Thousands of things
 
-Things a game makes and throws away by the thousand, such as bullets, motes or enemies in a wave, are an `entity struct`: a column per field, nothing for the collector to sweep.
+Things a game makes and throws away by the thousand and that nobody else keeps, such as bullets, sparks or motes, are an `entity struct`: a column per field, nothing for the collector to sweep.
+What a squad, a target or a driver keeps by name, such as soldiers, enemies and cars, is a plain `struct` in a list, also by the thousand.
 
 ```rivet
 entity struct Mote {
@@ -2661,7 +2662,7 @@ on RunService.Heartbeat |dt| {
 ## Speed
 
 Write the plain form first.
-Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, and an `entity struct` keeps its fields in columns.
+Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, writes a plain struct as an array, and keeps an `entity struct`'s fields in columns.
 `rivet profile` names the lines that are slow, in Rivet's names.
 
 ## Studio plugins
