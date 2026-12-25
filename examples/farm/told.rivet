@@ -66,8 +66,8 @@ client {
             await task.wait(0.2)
         }
 
-        let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
-        let theirs = if colour == "blue" { "sand" } else { "blue" }
+        let colour = if screen.own()!.near.side == .South { "grey" } else { "brown" }
+        let theirs = if colour == "grey" { "brown" } else { "grey" }
         let words = "Take the farm with your side, in {colour}, and hold it for {numbers.fighting.holds_for // 60} minutes. Shoot who wears {theirs}."
         line = words
 
@@ -85,6 +85,6 @@ client {
 }
 
 story("whose side you are on") {
-    line = "Your side wears blue. Shoot who wears sand."
+    line = "Your side wears grey. Shoot who wears brown."
     told()
 }
