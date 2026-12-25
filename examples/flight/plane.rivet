@@ -38,6 +38,7 @@ pub struct Hands {
     yaw: number = 0
     throttle: number = 0
     brake: bool = false
+    halts: bool = false
     fire: bool = false
 
     -- To 400 m behind the hunted one, or behind another player.
@@ -62,10 +63,14 @@ pub type Aircraft = Thing[Near, Nothing, Rounds, Hands]
 pub type AircraftRules = Rules[Near, Nothing, Rounds, Hands, Said]
 type Now = Step[Near, Nothing, Rounds, Hands, Said]
 
+-- In level flight at that speed the nose stands so high: half of 1.7 degrees, as a turn is written.
+let LEVEL = math.rad(1.7) / 2
+
+-- Its tail and its computer start as they are after a while of flying level, or it would sink first.
 pub fn start() -> Near {
     Near(
-        body: Body(at: Vector3(0, studs(2500), 0), speed: Vector3(0, 0, -230), power: 60),
-        inside: Inside(fuel: HALF),
+        body: Body(at: Vector3(0, studs(2500), 0), speed: Vector3(0, 0, -230), power: 60, turned: Vector3(math.sin(LEVEL), 0, 0), turned_w: math.cos(LEVEL)),
+        inside: Inside(fuel: HALF, tail: -0.77, angle: 1.7, alpha: 1.7, summed: -1.54, flap_lag: 1.7),
         stick: Stick(throttle: 0.77),
     )
 }
@@ -81,8 +86,8 @@ pub fn ahead_of(leader: Body, metres: number, side: number) -> Near {
     let near = start()
     near.body.at = Vector3(at.X, math.clamp(leader.at.Y, studs(2000), studs(4500)), at.Z)
     near.body.speed = way * 230
-    near.body.turned = Vector3(0, math.sin(half), 0)
-    near.body.turned_w = math.cos(half)
+    near.body.turned = Vector3(math.cos(half) * math.sin(LEVEL), math.sin(half) * math.cos(LEVEL), -math.sin(half) * math.sin(LEVEL))
+    near.body.turned_w = math.cos(half) * math.cos(LEVEL)
     near
 }
 
@@ -264,6 +269,7 @@ pub fn step(plane: Aircraft, at: Now) {
     near.stick.yaw = math.clamp(hands.yaw, -1, 1) * holds
     near.stick.throttle = math.clamp(hands.throttle, 0, 1)
     near.stick.brake = hands.brake
+    near.stick.halts = hands.halts
 
     -- It rolls down with a dead engine.
     if falls {
