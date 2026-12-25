@@ -12,6 +12,9 @@ let REACH = 40          -- metres round the camera
 
 let PLANTS = 80         -- in a frame: a turret that swings round must not stop the picture
 
+-- So near it throws a shadow: without any a meadow looks flat, and from further off nobody sees them.
+let SHADED = 16         -- metres
+
 -- Through a sight one looks past the grass at one's feet. So it also grows where he looks, in the round of the sight:
 -- so many patches, and no further than this. The stronger the sight, the further.
 let THROUGH = 30        -- degrees of the picture's height: less is a sight
@@ -84,6 +87,18 @@ pub fn patch_at(valley: Valley, i: int, j: int) -> Stood? {
 struct Patch {
     name: string
     parts: [MeshPart]
+    dark: bool = false
+
+    -- Whether it throws a shadow.
+    fn shade(self, dark: bool) {
+        if dark != self.dark {
+            self.dark = dark
+
+            for part in self.parts {
+                part.CastShadow = dark
+            }
+        }
+    }
 }
 
 client let grown: [Vector3: Patch] = [:]
@@ -93,6 +108,10 @@ client var stands_at = View()
 
 -- What is still to be planted, the nearest last.
 client var next: [Vector3] = []
+
+client fn is_near(square: Vector3) -> bool {
+    (square - stands_at.square).Magnitude * PATCH < SHADED
+}
 
 client fn plant(square: Vector3) {
     let one = patch_at(ground, math.round(square.X), math.round(square.Z)) ?? return
@@ -108,7 +127,9 @@ client fn plant(square: Vector3) {
             parts.push(part)
         }
 
-        grown[square] = Patch(name: one.name, parts: parts)
+        let patch = Patch(name: one.name, parts: parts)
+        patch.shade(is_near(square))
+        grown[square] = patch
         return
     }
 
@@ -118,6 +139,7 @@ client fn plant(square: Vector3) {
         part.CFrame = (one.at.Rotation + one.at.Position * METRE) * CFrame(shape.Position * one.size) * shape.CFrame.Rotation
     }
 
+    found.shade(is_near(square))
     grown[square] = found
 }
 
@@ -178,6 +200,8 @@ client fn look_from(view: View) {
             let list = spare[patch.name] ?? []
             list.push(patch)
             spare[patch.name] = list
+        } else {
+            patch.shade(is_near(where))
         }
     }
 }
