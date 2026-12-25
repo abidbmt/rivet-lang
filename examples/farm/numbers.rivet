@@ -117,10 +117,12 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: these, and so many more for each metre a second, less crouched.
+            -- Metres of ground for two steps: these, and so many more for each metre a second. Less crouched,
+            -- and less sideways and backwards.
             pace_least: 0.75,
-            pace_more: 0.5,
+            pace_more: 0.6,
             pace_crouched: 0.2,
+            pace_aside: 0.2,
         ),
 
         aiming: Aiming(

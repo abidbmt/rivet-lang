@@ -14,7 +14,7 @@ use rivet.effect.{Moments, show}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sound.{play, play_shot}
-use shapes.{limbs_met}
+use rivet.shapes.{limbs_met}
 use soldier.{Noise, Soldier}
 use sounds.{CASE, SELECT, SOUNDS, WHINE}
 use told.{say}
@@ -135,7 +135,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man), field)) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)

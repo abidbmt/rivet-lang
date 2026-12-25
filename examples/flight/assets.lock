@@ -27,8 +27,8 @@ id = 73363657825853
 
 [[asset]]
 file = "art/jet.glb"
-hash = "b57cc906cac9113ec24595c1843cd6f477dc6b949a752a5e8345c82dcff845ef"
-id = 121149337323369
+hash = "a66c79deaa90779e520bbaf5279913ee273a33cda8929223a314ecc698d79cbd"
+id = 101271358438219
 
 [[asset]]
 file = "art/land-1.jpg"
@@ -595,6 +595,10 @@ id = 116237641998551
 triangles = 2241
 
 [[mesh]]
+id = 116467839161869
+triangles = 448
+
+[[mesh]]
 id = 116624666769846
 triangles = 1632
 
@@ -817,6 +821,10 @@ triangles = 3000
 [[mesh]]
 id = 137591652313975
 triangles = 4
+
+[[mesh]]
+id = 138589330486904
+triangles = 448
 
 [[mesh]]
 id = 138689987101858

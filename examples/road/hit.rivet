@@ -144,12 +144,18 @@ pub fn state(machine: Machine, index: int) -> State {
 }
 
 -- What of the energy behind a plate goes with the splinters, how many there are, and how wide they fly: 95 of 100 within
--- 34 degrees. A shell that bursts throws more, wider.
+-- 34 degrees.
 let SHARE = 0.07
 let SPLINTERS = 12
 let NARROW = 14
-let WIDE = 50
+
+-- A shell that bursts throws its whole case. By Gurney's law that takes seven tenths of what the explosive has: a 2-pounder's
+-- case flies apart at 790 metres a second. Its pieces are smaller and more, and each is less likely to light something.
 let CHARGE = 4000        -- kilojoules in a kilogram of explosive
+let THROWS = 0.7
+let PIECES = 60
+let WIDE = 50
+let SHOWN = 12           -- of them are kept as stages, for the picture
 let FUSE = 0.3           -- metres a thin shell goes on behind a plate
 let BLAST = 0.15         -- of the charge goes into what the shell bursts on
 let BLAST_REACH = 3      -- metres
@@ -174,7 +180,8 @@ struct Trail {
     stages: [Stage] = []
 
     -- `hole` is how large a one it makes, in square centimetres: a splinter's, or the shell's own.
-    fn harm(self, index: int, energy: number, at: Vector3, hole: number = CHIP) {
+    -- `odds` is how likely it sets something alight, against a plate's splinter.
+    fn harm(self, index: int, energy: number, at: Vector3, hole: number = CHIP, odds: number = 1) {
         let machine = self.machine
         let part = machine.vehicle.parts[index]
         let before = state(machine, index)
@@ -201,12 +208,12 @@ struct Trail {
 
         let through = hole > CHIP
 
-        if (part.job == .Fuel or part.job == .Engine) and self.luck.NextNumber() < (if through { LIGHTS } else { SPARKS }) {
+        if (part.job == .Fuel or part.job == .Engine) and self.luck.NextNumber() < (if through { LIGHTS } else { SPARKS * odds }) {
             machine.fire = math.max(machine.fire, 0.1)
         } else if part.job == .Ammunition {
             if through {
                 machine.powder = math.max(machine.powder, FLASH)
-            } else if self.luck.NextNumber() < CATCHES {
+            } else if self.luck.NextNumber() < CATCHES * odds {
                 machine.powder = math.max(machine.powder, SMOULDERS)
             }
         }
@@ -231,7 +238,7 @@ struct Trail {
     -- Explosive goes off inside.
     fn burst(self, at: Vector3, way: Vector3) {
         self.stages.push(Stage(at: at, event: .Burst))
-        self.spray(at, way, self.shell.bursts * CHARGE * SHARE, WIDE)
+        self.spray(at, way, self.shell.bursts * CHARGE * THROWS, WIDE, PIECES)
     }
 
     -- Explosive goes off outside, and reaches what isn't behind plates.
@@ -252,19 +259,19 @@ struct Trail {
             if far < BLAST_REACH and not shielded(self.machine, at, there, self.turret) {
                 let face = part.size.Y * math.max(part.size.X, part.size.Z) * if part.job == .Commander { 0.15 } else { 1 }
                 let share = math.min(face / (4 * math.pi * far * far), 1)
-                self.harm(i, self.shell.bursts * CHARGE * SHARE * share, there)
+                self.harm(i, self.shell.bursts * CHARGE * THROWS * share, there)
             }
         }
     }
 
     -- Splinters from one point: each goes to the first thing in its way.
-    fn spray(self, at: Vector3, way: Vector3, energy: number, wide: number) {
+    fn spray(self, at: Vector3, way: Vector3, energy: number, wide: number, pieces: int = SPLINTERS) {
         let up = if math.abs(way.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis }
         let right = way.Cross(up).Unit
         let above = right.Cross(way)
         let at_turret: Vector3 = self.turret.PointToObjectSpace(at)
 
-        for _ in 1..SPLINTERS {
+        for n in 1..pieces {
             let off = math.rad(math.min(wide * math.sqrt(-2 * math.log(1 - self.luck.NextNumber())), 175))
             let round = self.luck.NextNumber() * 2 * math.pi
             let aside = right * math.cos(round) + above * math.sin(round)
@@ -288,11 +295,14 @@ struct Trail {
 
             if let index = met {
                 let there = at + going * first
-                self.stages.push(Stage(at: at, event: .Splinter(there)))
+
+                if n <= SHOWN {
+                    self.stages.push(Stage(at: at, event: .Splinter(there)))
+                }
 
                 -- Most splinters are small and a few are large, as Mott found of shells' fragments.
                 let size = math.log(1 - self.luck.NextNumber())
-                self.harm(index, energy / SPLINTERS * size * size / 2, there)
+                self.harm(index, energy / pieces * size * size / 2, there, odds: SPLINTERS / pieces)
             }
         }
     }

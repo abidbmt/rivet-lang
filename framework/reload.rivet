@@ -1,6 +1,9 @@
+-- What the left hand and the head do in a reload and when they look at the magazine. `rivet.figure` uses it.
+-- A game doesn't read it itself.
+
+use rivet.person.{Person}
+use rivet.rifle.{Gun}
 use rivet.spring.{eased}
-use numbers.{numbers}
-use soldier.{Near}
 
 -- What the left hand does while the gun is reloaded, and where the magazine is: from the time since it began alone, so
 -- a screen that comes late shows the right moment.
@@ -28,9 +31,7 @@ struct Key {
 }
 
 -- When the old magazine is out, the new one in, and the hands are back.
-fn times(empty: bool) -> (number, number, number) {
-    let gun = numbers.man.gun
-
+fn times(gun: Gun, empty: bool) -> (number, number, number) {
     if empty {
         let home = gun.empty_out_in + gun.empty_in_in
         (gun.empty_out_in, home, home + gun.empty_home_in + gun.empty_back_in)
@@ -41,8 +42,8 @@ fn times(empty: bool) -> (number, number, number) {
 }
 
 -- `pouch` is where the hand finds the next magazine, against the gun.
-fn keys(empty: bool, pouch: CFrame) -> [Key] {
-    let (out, home, _) = times(empty)
+fn keys(gun: Gun, empty: bool, pouch: CFrame) -> [Key] {
+    let (out, home, _) = times(gun, empty)
     let below = CFrame(0, -0.75, 0.12) * MAGAZINE
 
     let all = [
@@ -68,12 +69,12 @@ fn keys(empty: bool, pouch: CFrame) -> [Key] {
 }
 
 -- `chest` tips the gun by so much, 0 to 1, and says where the chest is then, against the gun.
-pub fn reloading(near: Near, age: number, chest: fn(number) -> CFrame) -> Reload? {
+pub fn reloading(gun: Gun, near: Person, age: number, chest: fn(number) -> CFrame) -> Reload? {
     match near.arms.grip {
         Reloading(empty) => {
-            let (_, _, long) = times(empty)
+            let (_, _, long) = times(gun, empty)
             let tips = eased(age / 0.4) * (1 - eased((age - long + 0.45) / 0.45))
-            let all = keys(empty, chest(tips) * POUCH)
+            let all = keys(gun, empty, chest(tips) * POUCH)
             var i = 1
 
             while i < all.len() and all[i + 1].at <= age {
@@ -93,10 +94,10 @@ pub fn reloading(near: Near, age: number, chest: fn(number) -> CFrame) -> Reload
 }
 
 -- How the gun gives under the left hand, down as the magazine is pulled, and up as it is pushed home.
-pub fn gives(near: Near, age: number) -> number {
+pub fn gives(gun: Gun, near: Person, age: number) -> number {
     match near.arms.grip {
         Reloading(empty) => {
-            let (out, home, _) = times(empty)
+            let (out, home, _) = times(gun, empty)
 
             let knock = |at: number, long: number| {
                 let t = math.clamp((age - at) / long, 0, 1)
