@@ -374,6 +374,12 @@ return RunService.Heartbeat:Wait() > 0.45
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## Dust and splinters shine in a dark barn
+
+Particles lie in no shadow. The sun lights them behind a wall and under a roof as in the open field, also with a `LightInfluence` of 1, so pale splinters look like sparks there. Ask the rules whether anything stands between the place and the sun, and show the same effect darker: `dimmed(effect, 0.5)` of `rivet.effect`, made once and kept. The farm does so in [`lit_as`](https://github.com/abidbmt/rivet-lang/blob/main/kits/war/chipped.rivet).
+
+Seen: 2026-12-25, in a film of shots through the boards of a barn
+
 ## Smoke behind something fast falls into balls
 
 A `ParticleEmitter` gives so many puffs a second (`Rate`), however fast its part flies. At 890 studs a second, 85 of them lie 10 studs apart. Seen from behind it looks whole, and a few seconds later there is a row of balls. More `Rate` helps only up to one speed.

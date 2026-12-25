@@ -1,4 +1,4 @@
-use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, flinch, shaken, show}
+use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, dimmed, flinch, shaken, show}
 
 -- A hit shows all of itself in one frame, it can be taken back whole, and what matters least goes first.
 
@@ -219,4 +219,23 @@ test("what a player has to see from afar looks no smaller there") {
     puff_at(ana, 120)
     await task.wait(0.5)
     expect(math.abs(told[1].flinch - 3) < 0.05)
+}
+
+-- How red the first grain of each burst is: of a pale one, of one that shines by itself, and of one made in Studio.
+client remote fn show_dimmed() {
+    let made = ParticleEmitter(Color: ColorSequence(Color3(0.8, 0.8, 0.8)), LightEmission: 0)
+    let pale = Color3(1, 1, 1)
+    let all = Effect(bursts: [Burst(color: pale), Burst(color: pale, bright: 1), Burst(like: made)])
+    let dim = dimmed(all, 0.5)
+    let of = |i: int| dim.bursts[i].color.R
+    let keys: [ColorSequenceKeypoint] = dim.bursts[3].like!.Color.Keypoints
+    tell_room([math.round(of(1) * 100), math.round(of(2) * 100), math.round(keys[1].Value.R * 100), math.round(all.bursts[1].color.R * 100)])
+}
+
+test("an effect in the shade is darker, and what shines by itself is not") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    show_dimmed(ana)
+    await task.wait(0.5)
+    expect("{room}" == "[50, 100, 40, 100]")
 }

@@ -398,6 +398,26 @@ def keep_code(game, request):
         shutil.copyfile(packed, f"{jobs.MACHINE}/code/{request}.tar.gz")
 
 
+def six(ask, game):
+    """`--six`: the game's six pictures drawn here, and with a version the request for them, checked and sent."""
+    name = os.path.basename(game)
+    ask.job = os.path.join(KEPT, f"135-{name}-{ask.six or 0}.md")
+    os.makedirs(KEPT, exist_ok=True)
+    with open(ask.job, "w") as f:
+        f.write(jobs.of_six(name, ask.six or 0))
+    if ask.six:
+        ask_the_pc(ask, game, None)
+        ask.send = f"the six of examples/{name}/pictures.txt"
+        return ask_the_pc(ask, game, None)
+    job = jobs.Job(ask.job)
+    if job.wrong:
+        sys.exit("\n".join(job.wrong))
+    out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), "six.jpg")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    wrong, notes = check(job, game, None, out)
+    print("\n".join([*notes, *wrong, out]))
+
+
 def ask_the_pc(ask, game, play):
     """`--job`: refuses a request, or shows its stills, or sends it."""
     job = jobs.Job(ask.job)
@@ -580,6 +600,8 @@ def main():
     ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
     ask.add_argument("--job", nargs="?", const="", help="a request to the owner's PC: checks it here. Alone: how one is written")
+    ask.add_argument("--six", nargs="?", const="", metavar="VERSION", help="the game's six fixed pictures (its pictures.txt), "
+                     "drawn here; with a build's version they are asked of the owner's PC")
     ask.add_argument("--send", metavar="WHAT ONE SEES", help="puts the checked request into the PC's row")
     usage = ask.error
     ask = ask.parse_args()
@@ -602,6 +624,8 @@ def main():
     CACHE = os.path.join(CACHE, f"run-{os.getpid()}")
     atexit.register(shutil.rmtree, CACHE, ignore_errors=True)
     os.makedirs(CACHE)
+    if ask.six is not None:
+        return six(ask, game)
     if ask.job:
         return ask_the_pc(ask, game, play)
     out = os.path.abspath(ask.out or os.path.join(game, "build"))

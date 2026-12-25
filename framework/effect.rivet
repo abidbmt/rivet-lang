@@ -353,6 +353,32 @@ client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
     )
 }
 
+-- The same effect where hardly any light falls, from 0 to 1. The sun lights particles also in a dark barn, where pale
+-- splinters look like sparks, so whoever shows them says how light it is there. What has a light of its own keeps it. Make
+-- it once and keep it: each one has emitters of its own.
+pub client fn dimmed(effect: Effect, light: number) -> Effect {
+    let dim = effect.copy()
+
+    dim.bursts = effect.bursts.map(|burst| {
+        let burst = burst.copy()
+        burst.color = burst.color.Lerp(Color3(0, 0, 0), (1 - light) * (1 - burst.bright))
+        burst.look = nil
+
+        if let like = burst.like {
+            let made = like.Clone()!
+            let dark = (1 - light) * (1 - like.LightEmission)
+            let keys: [ColorSequenceKeypoint] = like.Color.Keypoints
+            let darker = |key: ColorSequenceKeypoint| key.Value.Lerp(Color3(0, 0, 0), dark)
+            made.Color = ColorSequence(darker(keys[1]), darker(keys[keys.len()]))
+            burst.like = made
+        }
+
+        burst
+    })
+
+    dim
+}
+
 client fn look_of(burst: Burst) -> RivetLook {
     if let look = burst.look {
         return look

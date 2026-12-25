@@ -465,7 +465,9 @@ def main():
     watch.CACHE = os.path.join(watch.CACHE, f"here-{os.getpid()}")
     atexit.register(shutil.rmtree, watch.CACHE, ignore_errors=True)
     os.makedirs(watch.CACHE)
-    sent = sent_code(request) if request and not ask.today and not ask.code else None
+    # A build of main says in its name which code it is; any other place was sent with its own.
+    ours = not re.search(r"-\d+$", version)
+    sent = sent_code(request) if request and ours and not ask.today and not ask.code else None
     commit = None if ask.today or sent else ask.code or built_from(version)
     root = sent[0] if sent else code_at(commit) if commit else watch.ROOT
     if commit or sent:
