@@ -1,0 +1,35 @@
+use front.{peace}
+use grass.{CLEAR}
+use numbers.{METRE}
+use seats.{take_seat}
+
+-- What a gunner sees of the grass at his own car, and what he sees of it through the sight.
+
+client remote fn blades() -> int {
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? return -1
+    var near = 0
+
+    for part in workspace.FindFirstChild("Grass")?.GetChildren() ?? [] {
+        let off = (part as? BasePart)?.Position ?? continue
+
+        if (off - eye).Magnitude < (CLEAR - 4) * METRE {
+            near += 1
+        }
+    }
+
+    near
+}
+
+test("no grass stands right before the sight, and it is back when he looks up") {
+    peace = true
+    let ana = await join("Ana")
+    take_seat(ana, 2)
+    await task.wait(3)
+    expect(await blades(ana) > 5)
+    hold(ana, .MouseRightButton)
+    await task.wait(1)
+    expect(await blades(ana) == 0)
+    release(ana, .MouseRightButton)
+    await task.wait(1)
+    expect(await blades(ana) > 5)
+}

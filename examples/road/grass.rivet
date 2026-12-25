@@ -13,13 +13,16 @@ let REACH = 40          -- metres round the camera
 let PLANTS = 80         -- in a frame: a turret that swings round must not stop the picture
 
 -- So near it throws a shadow: without any a meadow looks flat, and from further off nobody sees them.
-let SHADED = 16         -- metres
+let SHADED = 30         -- metres
 
 -- Through a sight one looks past the grass at one's feet. So it also grows where he looks, in the round of the sight:
 -- so many patches, and no further than this. The stronger the sight, the further.
 let THROUGH = 30        -- degrees of the picture's height: less is a sight
 let SEEN = 900
 let FURTHEST = 380      -- metres
+
+-- And none so near before a sight, where a single tuft would fill the round.
+pub let CLEAR = 14          -- metres
 
 -- From where the grass was last looked at, in squares, and through what.
 value struct View {
@@ -87,6 +90,7 @@ pub fn patch_at(valley: Valley, i: int, j: int) -> Stood? {
 struct Patch {
     name: string
     parts: [MeshPart]
+    stands: Vector3
     dark: bool = false
 
     -- Whether it throws a shadow.
@@ -127,7 +131,7 @@ client fn plant(square: Vector3) {
             parts.push(part)
         }
 
-        let patch = Patch(name: one.name, parts: parts)
+        let patch = Patch(name: one.name, parts: parts, stands: square)
         patch.shade(is_near(square))
         grown[square] = patch
         return
@@ -139,6 +143,7 @@ client fn plant(square: Vector3) {
         part.CFrame = (one.at.Rotation + one.at.Position * METRE) * CFrame(shape.Position * one.size) * shape.CFrame.Rotation
     }
 
+    found.stands = square
     found.shade(is_near(square))
     grown[square] = found
 }
@@ -180,6 +185,28 @@ fn close_by(square: Vector3) -> [Vector3] {
     shown
 }
 
+-- Whether a tuft would stand before the sight.
+fn in_the_way(view: View, square: Vector3) -> bool {
+    view.wide < THROUGH and (square - view.square).Magnitude * PATCH < CLEAR
+}
+
+let AWAY = Vector3(1e5, 0, 0)
+
+-- What is not wanted there and still stands before the sight goes out of it.
+client fn clear(view: View) {
+    for (_, list) in spare {
+        for patch in list {
+            if in_the_way(view, patch.stands) {
+                patch.stands = AWAY
+
+                for part in patch.parts {
+                    part.CFrame += AWAY
+                }
+            }
+        }
+    }
+}
+
 -- What no longer has to stand where it does is planted elsewhere when it is needed. Until then it stays.
 client fn look_from(view: View) {
     stands_at = view
@@ -187,7 +214,9 @@ client fn look_from(view: View) {
     next = if view.wide < THROUGH { through(view.square, view.way, view.wide) } else { [] }
 
     for where in close_by(view.square) {
-        next.push(where)
+        if not in_the_way(view, where) {
+            next.push(where)
+        }
     }
 
     for where in next {
@@ -203,6 +232,10 @@ client fn look_from(view: View) {
         } else {
             patch.shade(is_near(where))
         }
+    }
+
+    if view.wide < THROUGH {
+        clear(view)
     }
 }
 

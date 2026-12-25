@@ -190,11 +190,12 @@ test("no light goes through a wall") {
     }
 
     for lamp in lamps {
-        for down in [0, -0.12, -0.3] {
-            for i in 0..359 {
-                let turn = math.rad(i + 0.5)
-                let way = Vector3(math.cos(turn), 0, math.sin(turn))
-                let out = comes_out(lamp, way, 14 * METRE) ?? continue
+        for i in 0..359 {
+            let turn = math.rad(i + 0.5)
+            let way = Vector3(math.cos(turn), 0, math.sin(turn))
+            let out = comes_out(lamp, way, 14 * METRE) ?? continue
+
+            for down in [0, -0.12, -0.3] {
                 let line = (way + Vector3(0, down, 0)) * out
 
                 if lamp.Y + line.Y > 0 and workspace.Raycast(lamp, line, meets) == nil {
@@ -202,6 +203,9 @@ test("no light goes through a wall") {
                 }
             }
         }
+
+        -- Roblox stops what runs too long in one go.
+        await task.wait()
     }
 
     expect(leaks.join(", ") == "")
