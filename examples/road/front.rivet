@@ -124,12 +124,15 @@ fn meeting(at: number) -> number? {
     }
 }
 
+-- With the place far away the first of them meets us, and the others are no farther than `NEAR` either: whoever drives
+-- there has somebody to fight on the way.
 fn occupy(place: Place) -> [int] {
     let meets_at = meeting(place.at)
+    let nearest = math.min(place.at * way, (foremost() ?? math.huge) + NEAR) * way
     let numbers: [int] = []
 
     for (i, model) in holders(place).enumerate() {
-        let to = if i == 1 and meets_at != nil { meets_at } else { place.at + way * (i - 1) * APART }
+        let to = if i == 1 and meets_at != nil { meets_at } else { nearest + way * (i - 1) * APART }
         numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to))
     }
 
