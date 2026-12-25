@@ -38,6 +38,8 @@ let COMES = [20, 240]    -- how far behind it they come from, the nearest that n
 let APART = 14           -- between two of them
 let BEHIND = 60          -- and how far before a place that was taken a new car of ours begins
 let FOLLOWS = 70         -- metres behind the last of our cars the truck stays
+let BAD = 6              -- times as long as the best of them until the first shot, at the start of the first way
+let GOOD = 2.5
 let RESTS = 12           -- seconds at the end of the road, before it goes back
 
 -- What the players are told: which place is next, where it is, how many still hold it, and the last thing that happened.
@@ -128,13 +130,19 @@ fn meeting(at: number) -> number? {
     }
 }
 
+-- How badly they shoot. The first of them take their time, for whoever has never sat in this car; the last are as good as
+-- all of them on the way back.
+fn errs() -> number {
+    if trips > 1 { GOOD } else { math.lerp(GOOD, BAD, ahead.len() / (PLACES.len() + 1)) }
+}
+
 fn occupy(place: Place) -> [int] {
     let meets_at = meeting(place.at)
     let numbers: [int] = []
 
     for (i, model) in holders(place).enumerate() {
         let to = if i == 1 and meets_at != nil { meets_at } else { place.at + way * (i - 1) * APART }
-        numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to))
+        numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to, errs: errs()))
     }
 
     numbers

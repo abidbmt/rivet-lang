@@ -11,7 +11,7 @@ use hit.{Machine, State, state}
 use miss.{tell_misses}
 use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
-use story.{able, story}
+use story.{able, story, useless}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
 use vehicle.{wheel_of}
 use wear.{hurt_engine, wear}
@@ -20,6 +20,7 @@ use wounds.{Wounds}
 -- What comes of the hits, on the server: what wears on in each vehicle and each man, when a car is lost, the wreck it
 -- leaves, and a new one for its crew.
 
+let LEAVES = 5           -- seconds until a crew leaves a car that can neither drive nor fire
 let AGAIN = 8            -- seconds until a crew has a new vehicle
 let APART = 7            -- metres between two vehicles that begin
 let EVERY = 12           -- steps from one look at what wears on to the next
@@ -36,6 +37,9 @@ struct Post {
     once: bool             -- it doesn't come back
     again: int = 0
     crew: [(Mover, int)] = []
+
+    -- For how many steps it has neither driven nor fired, whoever tries.
+    dead_for: int = 0
 }
 
 let posts: [Post] = []
@@ -197,6 +201,13 @@ fn mind(post: Post, tick: int) {
         post.crew = crew_of(post.number)
     } else if not car.burning and not car.lost {
         post.crew = []
+    }
+
+    post.dead_for = if useless(with_crew(car)) { post.dead_for + 1 } else { 0 }
+
+    if post.dead_for > LEAVES * RATE and not car.lost {
+        with_crew(car).lost = true
+        settle(car)
     }
 
     if car.lost and post.again == 0 {

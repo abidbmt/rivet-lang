@@ -82,6 +82,12 @@ pub fn rolls(machine: Machine) -> number {
     works(machine, .Engine, 1) * works(machine, .Gearbox, 0.6) * if machine.fire > BURNT { 0.4 } else { 1 }
 }
 
+-- Whether the machine can neither drive nor fire, whoever tries.
+pub fn useless(machine: Machine) -> bool {
+    let armed = machine.vehicle.parts.any(|part| part.job == .Gun)
+    rolls(machine) == 0 and (not armed or works(machine, .Gun, 1) == 0)
+}
+
 pub fn able(machine: Machine) -> Able {
     if machine.lost {
         return Able(drive: 0, shoot: 0, aim: 0, loads: 0, sees: 0, power: 0, steers: false)

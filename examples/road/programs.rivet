@@ -52,7 +52,7 @@ pub fn supplies(x: number) -> int {
 
 -- A vehicle of the other side, which comes along the road from `x` to hold the place `to`. An armoured car fights from
 -- there, a truck goes up and down before it.
-pub fn holder(model: Model, x: number, to: number) -> int {
+pub fn holder(model: Model, x: number, to: number, errs: number = 2.5) -> int {
     let way = math.sign(to - x)
 
     if model == .Truck {
@@ -62,7 +62,7 @@ pub fn holder(model: Model, x: number, to: number) -> int {
     }
 
     let number = manned_by_programs(model, x, way, [1, 2, 3])
-    fighters.push(Fighter(number: number, driver: Driver(home: to - way * 25, ahead: to), errs: 2.5, reach: HOLDERS_SEE))
+    fighters.push(Fighter(number: number, driver: Driver(home: to - way * 25, ahead: to), errs: errs, reach: HOLDERS_SEE))
     number
 }
 
