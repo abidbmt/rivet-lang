@@ -27,7 +27,8 @@ Place    one place. If there is no such file yet, it is built from the game's fo
 Plays    `nobody`, `a program` (the game's folder holds it, or `--play` names it), or `the keys`, with the steps in a
          block of code below: `wait 0.5`, `down W`, `up W`, `press R`, `mouse click left`, `mouse down right`.
 Camera   `the game's`, also when the test's own code moves it; `at 10 5 20 to 0 5 0`, in studs; or `on Truck from 0 6 20`,
-         which goes with the thing of that name: to its right, up, and behind it. `the six of farm` are the game's fixed
+         which goes with the thing of that name: to its right, up, and behind it. It looks at the thing's middle, which for a
+         soldier is at his feet: `on soldier from 5 4 -8 up 4` looks 4 studs higher. `the six of farm` are the game's fixed
          pictures (`pictures.txt` in its folder); `watch.py examples/farm --six 1075` writes that request itself.
 From     the words of the output at which second 0 is, for the film and for the keys. Without this line it is when the
          player joins. What a real computer loads takes longer than here, so let the test say when it begins. For a
@@ -52,7 +53,7 @@ LINE = re.compile(rf"^\**({'|'.join(FIELDS)}):\**[ \t]*(.*?)[ \t]*$", re.M)
 NUMBER = r"-?\d+(?:\.\d+)?"
 SPAN = re.compile(rf"({NUMBER}) to ({NUMBER}) s")
 AT = re.compile(rf"at ({NUMBER}) ({NUMBER}) ({NUMBER}) to ({NUMBER}) ({NUMBER}) ({NUMBER})")
-ON = re.compile(rf"on (.+) from ({NUMBER}) ({NUMBER}) ({NUMBER})")
+ON = re.compile(rf"on (.+?) from ({NUMBER}) ({NUMBER}) ({NUMBER})(?: up ({NUMBER}))?")
 
 DIGITS = "Zero One Two Three Four Five Six Seven Eight Nine".split()
 KEYS = {"Shift": "LeftShift", "Ctrl": "LeftControl", "Control": "LeftControl", "Alt": "LeftAlt", "Enter": "Return",
@@ -75,7 +76,7 @@ GOES = """	local thing = workspace:FindFirstChild("{}", true)
 		ahead = Vector3.new(0, 0, -1)
 	end
 	local from = CFrame.lookAt(at.Position, at.Position + ahead) * Vector3.new({}, {}, {})
-	return CFrame.lookAt(from, at.Position)"""
+	return CFrame.lookAt(from, at.Position + Vector3.new(0, {}, 0))"""
 # Six cameras, one after the other: each stands from halfway between the picture before and its own. `false` leaves the
 # camera to the game.
 SIX = """	local at = 0
@@ -87,16 +88,52 @@ SIX = """	local at = 0
 	return if at == 0 then false else ({{
 {}
 	}})[at]()"""
+# The game may set its camera last in a frame, so this one stands after it, and again before the picture is drawn and as
+# soon as anything moves it. Found on the PC on 25 December 2026: at step 2001 all twelve pictures of the farm showed the player's own view.
 ON_THE_PC = """
 ## The camera, for the PC
 
-Run on the client once play has begun:
+A LocalScript in ReplicatedFirst, put there before play begins. Every five seconds its `CAMERA held` line in the output says
+in how many frames the camera stood where it should: a picture counts only if that is all of them.
 
 ```lua
-{}game:GetService("RunService"):BindToRenderStep("RivetFilm", 2001, function()
-	local at = eye(workspace, CFrame, Vector3, time())
-	if at then
-		workspace.CurrentCamera.CFrame, workspace.CurrentCamera.FieldOfView = at, 70
+{}
+local Run = game:GetService("RunService")
+local want, camera, watch = nil, nil, nil
+local frames, held, said = 0, 0, 0
+local function hold()
+	if want and camera then
+		if camera.CFrame ~= want then
+			camera.CFrame = want
+		end
+		if camera.FieldOfView ~= 70 then
+			camera.FieldOfView = 70
+		end
+	end
+end
+Run:BindToRenderStep("RivetFilm", 10000, function()
+	if workspace.CurrentCamera ~= camera then
+		camera = workspace.CurrentCamera
+		if watch then
+			watch:Disconnect()
+		end
+		watch = camera and camera.Changed:Connect(hold)
+	end
+	want = eye(workspace, CFrame, Vector3, time()) or nil
+	hold()
+end)
+Run.PreRender:Connect(hold)
+Run.Heartbeat:Connect(function()
+	if want and camera then
+		frames += 1
+		local at = camera.CFrame
+		if (at.Position - want.Position).Magnitude < 0.05 and at.LookVector:Dot(want.LookVector) > 0.99999 then
+			held += 1
+		end
+	end
+	if frames > 0 and time() - said >= 5 then
+		print(string.format("CAMERA held %d of %d frames until %.0f s", held, frames, time()))
+		frames, held, said = 0, 0, time()
 	end
 end)
 ```
@@ -198,7 +235,7 @@ class Job:
         name = on[1].strip("`\"")
         if '"' in name or "\\" in name or not any(map(float, on.group(2, 3, 4))):
             self.wrong.append("`Camera: on` takes a name, and a point that isn't the thing itself.")
-        return GOES.format(name, *on.group(2, 3, 4))
+        return GOES.format(name, *on.group(2, 3, 4), on[5] or 0)
 
     def read_six(self, game):
         """`pictures.txt` in a game's folder: a line each with its second, its camera, and what one sees there."""

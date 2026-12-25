@@ -76,12 +76,12 @@ def strip(film, second, columns, out):
 
 def taken(build, number):
     """One of a build's six pictures, as the PC brought it, moved away or not."""
-    name = f"135-{build}-{number}."
-    for where in (TOP, f"{TOP}/rivet/overhaul/trials/play-machine/done/*"):
-        for path in glob.glob(f"{where}/{name}*"):
-            if path.endswith((".jpg", ".png")):
-                return path
-    sys.exit(f"No picture {name}jpg from the PC. Ask for them: python3 tools/watch.py examples/{build.partition('-')[0]} --six {build.rpartition('-')[2]}")
+    name = f"135-{build}-{number}"
+    there = [path for where in (TOP, f"{TOP}/rivet/overhaul/trials/play-machine/done/*") for path in glob.glob(f"{where}/{name}[.-]*")
+             if path.endswith((".jpg", ".png"))]
+    if there:
+        return max(there, key=os.path.getmtime)
+    sys.exit(f"No picture {name} from the PC. Ask for them: python3 tools/watch.py examples/{build.partition('-')[0]} --six {build.rpartition('-')[2]}")
 
 
 def six(folder, old, new):

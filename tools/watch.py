@@ -384,7 +384,8 @@ def six(ask, game):
     out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), "six.jpg")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     wrong, notes = check(job, game, None, out)
-    print("\n".join([*notes, *wrong, out]))
+    print("".join(f"  {one}\n" for one in notes), end="")
+    sys.exit("\n".join(wrong)) if wrong else print(out)
 
 
 def ask_the_pc(ask, game, play):
