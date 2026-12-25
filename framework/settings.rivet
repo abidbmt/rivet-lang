@@ -894,17 +894,23 @@ pub client fn choose_key(code: Enum.KeyCode) {
     }
 }
 
-client {
-    -- Roblox's own camera zooms out with O and hears of it at 2000, so that the menu has to be asked before it.
-    RivetSettingsKeys.Priority = 3000
-    RivetSettingsKeys.Sink = true
+-- Not while a key is asked for, or while the player writes.
+client fn may_open() -> bool {
+    not menu.holds and UserInputService.GetFocusedTextBox() == nil
+}
 
-    on UserInputService.InputBegan |input| {
+client {
+    on UserInputService.InputBegan |input, taken| {
         choose_key(code_of(input))
+
+        -- Roblox's own camera zooms out with O and keeps it from the action below. A game's own camera doesn't.
+        if input.KeyCode == .O and taken and may_open() {
+            menu.toggle()
+        }
     }
 
     on RivetSettingsKeys.open.Pressed {
-        if menu.holds or UserInputService.GetFocusedTextBox() != nil {
+        if not may_open() {
             return
         }
 

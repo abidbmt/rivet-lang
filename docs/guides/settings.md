@@ -75,7 +75,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 ```
 
-O opens it, a gamepad's Select held for half a second, or the small button at the top of the screen, which a phone always has and a computer for its first minute. While it is open the game's keys are off. `settings` is called once.
+O opens it (beside Roblox's own camera, that camera zooms with O too), a gamepad's Select held for half a second, or the small button at the top of the screen, which a phone always has and a computer for its first minute. While it is open the game's keys are off. `settings` is called once.
 
 ## Rows
 

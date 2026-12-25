@@ -1,4 +1,4 @@
-use rivet.loading.{load}
+use rivet.loading.{load, loaded}
 use course.{course}
 use car.{Car, Hands, put}
 use net.{Client, Server, MIND_AHEAD}
@@ -909,9 +909,15 @@ test("the ninth player waits, and gets the first car that is free") {
     expect(holders.len() == SEATS)
 }
 
+-- For the test below: the keys work once the road is built and the race is seen.
+client remote fn sees_it() -> bool {
+    await loaded()
+    true
+}
+
 test("the race waits for who is alone and reads the settings, and goes on from there") {
     let ana = await join("Ana")
-    await task.wait(3)
+    expect(await sees_it(ana))
     press(ana, .O)
     await task.wait(0.5)
     let tick = server.tick
