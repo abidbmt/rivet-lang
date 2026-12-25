@@ -13,6 +13,7 @@ use rivet.daylight.{show_sky}
 use rivet.sky.{Weather, sky}
 use seats.{free, get_out, numbered, sit}
 use shots.{draw_shots, see}
+use skin.{load_skins}
 use things.{Mover}
 use told.{tell}
 use umpire.{umpire}
@@ -83,6 +84,7 @@ client {
 
     screen.heard = see
     screen.run()
+    spawn { await load_skins() }
     show_sky()
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false

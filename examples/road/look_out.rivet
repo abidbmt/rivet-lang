@@ -1,0 +1,181 @@
+use crew.{gun_at, turret_at}
+use fleet.{Model as Kind}
+use inside.{cab_of}
+use numbers.{METRE, studs}
+use skin.{Skins, dress, hides, still}
+use vehicle.{Place}
+
+-- What stands before the eyes of who sits in a vehicle, asked of the finished models themselves: a wall that nobody
+-- sees from inside must not be there for the driver either.
+
+-- What a seat has round it: each part's own mesh, and where it is.
+struct Wall {
+    part: MeshPart
+    mesh: EditableMesh
+}
+
+let WAYS = [-15, -10, -5, 0, 5, 10, 15]     -- degrees to the sides, in the middle of his picture
+let HEIGHTS = [-4, 0, 4, 8]
+
+-- The parts he has round him, put where they belong. In studs from the ground under the vehicle's middle.
+fn round_him(kind: Kind, place: Place, folder: Folder) -> [MeshPart] {
+    let vehicle = kind.table()
+    let to_ground = CFrame(vehicle.chassis.middle)
+    let parts: [MeshPart] = []
+
+    for worn in dress(kind, vehicle, Color3.new(1, 1, 1), folder).worn {
+        let part = worn.part as? MeshPart ?? continue
+
+        if worn.glass or (place.job == .Driver and hides(worn)) {
+            continue
+        }
+
+        let on_it = match worn.moves {
+            Hull => CFrame.identity
+            Turret => studs(to_ground * turret_at(vehicle, 0))
+            Gun => studs(to_ground * gun_at(vehicle, 0, 0))
+        }
+
+        part.CFrame = on_it * worn.off
+        parts.push(part)
+    }
+
+    if kind == .Heron and place.job == .Driver {
+        let walls = Skins.cabin.Cabin.Clone()
+        still(walls, folder)
+        walls.CFrame = walls.PivotOffset.Inverse()
+        parts.push(walls)
+    }
+
+    parts
+}
+
+-- How far it is to the first thing he sees that way, in studs. A side that isn't drawn stops nobody's eye.
+fn stops(wall: Wall, from: Vector3, way: Vector3) -> number? {
+    let scale = wall.mesh.GetSize() / wall.part.Size
+    let along = wall.part.CFrame.VectorToObjectSpace(way) * scale
+    let start = wall.part.CFrame.PointToObjectSpace(from) * scale
+    var at = start
+
+    for _ in 1..40 {
+        let (face, met, _, _, _, _) = wall.mesh.RaycastLocal(at, along * 100)
+        let its = face ?? return nil
+        let there = met ?? return nil
+        let corners = wall.mesh.GetFaceVertices(its) as? [any] ?? return nil
+        let sides = corners.map(|corner| wall.mesh.GetPosition((corner as? int)!))
+        let (a, b, c) = (sides[1], sides[2], sides[3])
+
+        if wall.part.DoubleSided or (b - a).Cross(c - a).Dot(along) < 0 {
+            return (there - start).Magnitude / along.Magnitude
+        }
+
+        at = there + along * 0.001
+    }
+
+    nil
+}
+
+fn first(walls: [Wall], from: Vector3, way: Vector3) -> (string, number)? {
+    var nearest: (string, number)? = nil
+
+    for wall in walls {
+        let far = stops(wall, from, way) ?? continue
+
+        if let (_, before) = nearest {
+            if before < far {
+                continue
+            }
+        }
+
+        nearest = (wall.part.Name, far)
+    }
+
+    nearest
+}
+
+-- The meshes can only be asked on real Roblox. The stand-in still says whether a part has both its sides drawn.
+fn meshes(parts: [MeshPart]) -> [Wall] {
+    let options: [string: any] = [:]
+    let walls: [Wall] = []
+
+    for part in parts {
+        let read = catch await AssetService.CreateEditableMeshAsync(part.MeshContent, options)
+
+        match read {
+            Ok(mesh) => walls.push(Wall(part: part, mesh: mesh ?? continue))
+            Err(why) => print("{part.Name} can't be asked: {why}")
+        }
+    }
+
+    walls
+}
+
+test("no part round a seat is drawn from its back") {
+    let folder = Folder(Parent: workspace)
+
+    for kind in Kind.cases {
+        for place in kind.table().places {
+            for part in round_him(kind, place, folder) {
+                expect(not part.DoubleSided)
+            }
+        }
+    }
+
+    folder.Destroy()
+}
+
+test("nothing stands before the eyes in any seat") {
+    let folder = Folder(Name: "Looks out", Parent: workspace)
+
+    for kind in Kind.cases {
+        let vehicle = kind.table()
+
+        for place in vehicle.places {
+            let parts = round_him(kind, place, folder)
+
+            let walls = await meshes(parts)
+
+            if walls.len() == 0 {
+                continue
+            }
+
+            expect(walls.len() == parts.len())
+            let eye = if place.job == .Gunner { vehicle.turret!.over } else { place.at + Vector3(0, place.high, 0) }
+            var shut = 0
+            var by = ""
+
+            for turn in WAYS {
+                for up in HEIGHTS {
+                    let way = CFrame.fromOrientation(math.rad(up), math.rad(-turn), 0).LookVector
+
+                    if let (name, far) = first(walls, eye * METRE, way) {
+                        shut += 1
+                        by = "{name} at {far / METRE} m"
+                    }
+                }
+            }
+
+            -- The question itself is asked right: he sees his board where it is, and a hull with both its sides drawn is a wall.
+            if kind == .Heron and place.job == .Driver {
+                let to_board = (cab_of(kind).board.Position - eye) * METRE
+                let (name, far) = first(walls, eye * METRE, to_board.Unit)!
+                expect(name == "Cabin" and math.abs(far - to_board.Magnitude) < 0.03 * METRE)
+
+                for wall in walls {
+                    wall.part.DoubleSided = true
+                }
+
+                expect(first(walls, eye * METRE, Vector3(0, 0, -1)) != nil)
+            }
+
+            for wall in walls {
+                wall.mesh.Destroy()
+            }
+
+            print("{kind}, {place.name}: {shut} of {WAYS.len() * HEIGHTS.len()} ways shut {by}")
+            expect(shut <= 4)
+        }
+    }
+
+    folder.Destroy()
+}

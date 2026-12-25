@@ -1,0 +1,33 @@
+use rivet.spring.{eased}
+
+-- What the fire and the powder make of a vehicle. When the shells in it blow up they throw the turret off its ring: it
+-- goes up, turns over itself, and comes down across the hull. Metres and seconds.
+
+let FLIES = 1.5
+let HIGH = 4.5
+let ASIDE = Vector3(0.62, 0.14, 0.42)
+
+-- Where the turret is, so long after it blew, against where it sat: to be laid on in the hull's frame, round `pivot`.
+pub fn thrown(since: number, pivot: Vector3) -> CFrame {
+    let share = math.clamp(since / FLIES, 0, 1)
+    let up = 4 * HIGH * share * (1 - share)
+    let lies = CFrame.fromOrientation(math.rad(-10), math.rad(34), math.rad(-27))
+    let turns = CFrame.fromOrientation(math.rad(360) * share, 0, math.rad(-25) * math.sin(math.pi * share))
+    let there = CFrame(ASIDE * share + Vector3(0, up, 0)) * CFrame.identity.Lerp(lies, eased(share)) * turns
+    CFrame(pivot) * there * CFrame(-pivot)
+}
+
+test("a turret that blew off starts on its ring and lies across the hull") {
+    let pivot = Vector3(0, 1.8, 0.1)
+    let ring = Vector3(0.5, 1.8, 0.1)
+    expect((thrown(0, pivot) * ring - ring).Magnitude < 0.001)
+    expect((thrown(FLIES / 2, pivot) * pivot).Y > 5)
+
+    -- It rests: over where it sat, hanging over the side, and no part of its ring far down in the hull.
+    let rests = thrown(60, pivot)
+    expect((rests.Position - thrown(FLIES, pivot).Position).Magnitude < 0.001)
+
+    for corner in [Vector3(0.6, 1.8, 0.1), Vector3(-0.6, 1.8, 0.1), Vector3(0, 1.8, 0.7), Vector3(0, 1.8, -0.5)] {
+        expect((rests * corner).Y > 1.5 and (rests * corner).Y < 2.4)
+    }
+}
