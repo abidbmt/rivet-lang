@@ -1,6 +1,7 @@
-use rules.{Gem, DIG_EVERY, BARTER, START, held, wanted}
-use look.{STONE, SAND, WOOD, CLOTH, gem_colour}
+use rules.{Gem, DIG_EVERY, BARTER, START, BENCH_AT, STALL_AT, held, wanted}
+use look.{STONE, SAND, WOOD, CLOTH}
 use hoard.{Hoard, add, make_necklace}
+use sounds.{dug, made, heard}
 use rivet.note.{tell}
 
 -- A vein of one gem: whoever digs that gem gets one for each while they stand in it.
@@ -43,18 +44,6 @@ fn area(name: string, size: Vector3, at: Vector3, parent: Instance) -> Part {
         Parent: parent,
     )
 }
-
--- Where each vein lies, round the square.
-pub fn vein_at(gem: Gem) -> Vector3 {
-    match gem {
-        Ruby => Vector3(-40, 0.5, -30)
-        Sapphire => Vector3(0, 0.5, -48)
-        Emerald => Vector3(40, 0.5, -30)
-    }
-}
-
-pub let BENCH_AT = Vector3(-30, 3, 20)
-pub let STALL_AT = Vector3(30, 3, 20)
 
 -- The square, its three veins, the jeweller's bench and the merchant's stall.
 pub fn build_market() {
@@ -113,8 +102,8 @@ pub fn build_market() {
         Vein.add(Part(
             Name: "{gem.name(2)} vein",
             Size: Vector3(16, 1, 16),
-            CFrame: CFrame(vein_at(gem)),
-            Color: gem_colour(gem),
+            CFrame: CFrame(gem.vein()),
+            Color: gem.colour(),
             Material: .Glass,
             Transparency: 0.2,
             Anchored: true,
@@ -124,29 +113,6 @@ pub fn build_market() {
 
     Bench.add(area("Bench", Vector3(12, 6, 10), BENCH_AT, square))
     Stall.add(area("Stall", Vector3(12, 6, 10), STALL_AT, square))
-}
-
--- A dug gem flashes above its digger for a moment.
-fn sparkle(player: Player, gem: Gem) {
-    let root = player.Character?.HumanoidRootPart ?? return
-
-    let flash = Part(
-        Name: "Gem",
-        Shape: .Ball,
-        Size: Vector3(1, 1, 1),
-        CFrame: CFrame(root.Position + Vector3(0, 4, 0)),
-        Color: gem_colour(gem),
-        Material: .Neon,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Parent: workspace,
-    )
-
-    after(0.6) {
-        flash.Destroy()
-    }
 }
 
 -- Standing in a vein of your own gem digs one every few seconds; another's gem stays put.
@@ -162,7 +128,10 @@ on Vein.added |vein| {
 
         every(DIG_EVERY) until stay {
             add(hoard, vein.gem, 1)
-            sparkle(player, vein.gem)
+
+            if let root = player.Character?.HumanoidRootPart {
+                dug.all(root.Position + Vector3(0, 4, 0), vein.gem)
+            }
         }
     }
 }
@@ -178,6 +147,7 @@ fn barter(player: Player, hoard: Hoard) {
     let gem = wanted(hoard.gems, own)
     add(hoard, own, -BARTER)
     add(hoard, gem, 1)
+    heard(player, .Bartered)
     tell(player, "The merchant gave you {gem.name(1)} for {own.name(BARTER)}")
 }
 
@@ -192,6 +162,7 @@ on Hands.work.Pressed |player| {
     for bench in Bench {
         if stands_in(player, bench) {
             if make_necklace(hoard) {
+                made.all(BENCH_AT)
                 tell(player, "You made a necklace: {hoard.necklaces} so far")
             } else {
                 tell(player, "A necklace takes two of every gem")
@@ -220,8 +191,8 @@ test("standing in your own vein digs a gem every two seconds, and another's digs
     let gem = Hoard.of(ana)!.gem!
     let other = Hoard.of(bo)!.gem!
     expect(gem != other)
-    put(ana, vein_at(gem) + Vector3(0, 3, 0))
-    put(bo, vein_at(gem) + Vector3(2, 3, 0))
+    put(ana, gem.vein() + Vector3(0, 3, 0))
+    put(bo, gem.vein() + Vector3(2, 3, 0))
     await task.wait(5)
     expect(held(Hoard.of(ana)!.gems, gem) == 2)
     expect(held(Hoard.of(bo)!.gems, gem) == 0)
