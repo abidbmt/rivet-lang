@@ -1069,7 +1069,7 @@ client remote fn plays() -> bool {
     not loading
 }
 
-test fn can_play(player: Player) {
+pub test fn can_play(player: Player) {
     while not (await plays(player)) {
         await task.wait(0.5)
     }
