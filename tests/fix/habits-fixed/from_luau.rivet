@@ -25,6 +25,7 @@ fn one_line(coins: int) {
 
 fn while_do() {
     var left = 3
+
     while left > 0 {
         left -= 1
     }
@@ -38,6 +39,7 @@ fn counts() {
 
 fn repeats() {
     var tries = 0
+
     loop {
         tries += 1
         if tries > 3 { break }
@@ -104,9 +106,11 @@ fn nothing(best: number?) {
 
 fn later() {
     after(3) { shows() }
+
     after(3) {
         shows()
     }
+
     spawn { shows() }
 }
 

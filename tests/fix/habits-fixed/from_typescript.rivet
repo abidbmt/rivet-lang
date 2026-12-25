@@ -46,6 +46,7 @@ fn walks(names: [string], ages: [int]) {
     for name in names {
         print(name)
     }
+
     print(ages.len())
 }
 

@@ -18,6 +18,7 @@ fn grade(score: int) -> string {
 
 fn counts() {
     var left = 3
+
     while left > 0 {
         left -= 1
     }

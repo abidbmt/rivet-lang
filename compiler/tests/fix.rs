@@ -61,8 +61,8 @@ fn expect(path: &Path, have: &str) {
     );
 }
 
-/// What `rivet fix` makes of a game is as `fixed` holds it: it checks and has
-/// nothing left to rewrite. Gives what `rivet check`
+/// What `rivet fix` makes of a game is as `fixed` holds it: it checks, is in
+/// Rivet's layout, and has nothing left to rewrite. Gives what `rivet check`
 /// said before.
 fn rewritten(game: &str, fixed: &str, files: &[&str]) -> String {
     let base = copy(game, game, files);
@@ -72,6 +72,11 @@ fn rewritten(game: &str, fixed: &str, files: &[&str]) -> String {
     let (ok, out) = rivet(&base, &["fix", game]);
     assert!(ok, "{out}");
     expect(&here().join(format!("{game}.out")), &out);
+    // Rivet's own old forms stay in its layout. A game written by another
+    // language's habits was in none, and `rivet fmt` lays it out.
+    if game == "habits" {
+        rivet(&base, &["fmt", game]);
+    }
     for name in files {
         expect(
             &here().join(fixed).join(name),
@@ -82,11 +87,6 @@ fn rewritten(game: &str, fixed: &str, files: &[&str]) -> String {
     let (ok, out) = rivet(&base, &["check", game]);
     assert!(ok, "{out}");
     assert!(!out.contains("warning: "), "{out}");
-    // Rivet's own old forms stay in its layout. A game written by another
-    // language's habits was in none, and `rivet fmt` lays it out.
-    if game == "habits" {
-        rivet(&base, &["fmt", game]);
-    }
     let (ok, out) = rivet(&base, &["fmt", "--check", game]);
     assert!(ok, "{out}");
     let (ok, out) = rivet(&base, &["fix", game]);
