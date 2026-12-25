@@ -115,7 +115,9 @@ The clock of `rivet.seen`, by which notes and hints count, starts with the first
 
 ## When it opens
 
-It opens when all of this is so: every `load` is done, Roblox has drawn the shapes for a second, and for half a second no frame was long and no picture came. On a device whose frames are always long it waits 3 seconds for that calm and no more.
+It opens when all of this is so: every `load` is done, Roblox has drawn the shapes for a second, and for half a second no frame was long and no picture was on its way. On a device whose frames are always long it waits 3 seconds for that calm and no more.
+
+A picture of a `SurfaceAppearance` that nobody has seen before takes longer. At first each device finishes it by itself, while the shape is white, and later it comes finished. In Studio the pictures up to 2,048 pixels came finished 3 minutes after their first use, and of eight with 4,096 pixels three did after 25 minutes. The dark waits for it: on a strong PC 12 seconds for 4,096 pixels, 3 for 2,048 and under 1 for 1,024 (all measured on 25 December 2026, not yet in a published game). So play a place once before you show it to anybody, and make a picture no larger than it is seen.
 
 In a test a player's side opens after about two seconds, so wait `await task.wait(3)` before you press a key.
 
