@@ -20,10 +20,11 @@ It opens with the code the build was made from, `farm-904` with main as pull req
 number, and `--today`, take this checkout. What is kept can be read only by code whose types are the same: when a field
 was added to them since, `--today` says so and stops.
 
-Which game it is, `--game` says: examples/farm unless you do. Each has its few lines in tools/watch/<game>-here.rivet.
+The build's name says which game it is, or `--game` does. Its own lines for the key say how it opens, so a game needs
+nothing for this tool.
 What is kept is the owner's own play: it never goes into the repository, which is public.
 """
-import argparse, base64, glob, json, os, re, shutil, subprocess, sys, time
+import argparse, base64, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
 import watch  # noqa: E402
@@ -116,20 +117,76 @@ def code_at(commit):
     return folder
 
 
-def put_in(folder, game, parts, by=None):
+def lines_that_open(folder, parts):
+    """The few lines that play a moment in this game: which arenas and which screen, its own use of the key says."""
+    files = [(name, open(os.path.join(folder, name)).read()) for name in sorted(os.listdir(folder)) if name.endswith(".rivet")]
+    found = [(name, code) for name, code in files if re.search(r"^ *moment_key\((\w+)", code, re.M)]
+    if not found:
+        sys.exit("this game has no `moment_key(screen)`, so nothing says how it opens")
+    name, code = found[0]
+    screen = re.search(r"^ *moment_key\((\w+)", code, re.M)[1]
+    hosts = re.findall(r"^ *Moments\(host: (\w+)", code, re.M)
+    others = [kind for kind in parts if kind.startswith("server_")]
+    uses = []
+    if name != "main.rivet":
+        for line in re.findall(r"^use (?!rivet\.)\w+\.\{[^}]*\}", code, re.M):
+            module, names = re.match(r"use (\w+)\.\{([^}]*)\}", line).groups()
+            wanted = [one.strip() for one in names.split(",") if one.strip().split(" as ")[-1] in hosts + [screen]]
+            if wanted:
+                uses.append(f"use {module}.{{{', '.join(wanted)}}}")
+        # What it doesn't read from another file is its own.
+        own = [one for one in hosts + [screen] if not any(re.search(rf"\b{one}\b", line) for line in uses)]
+        if own:
+            uses.append(f"use {name[:-len('.rivet')]}.{{{', '.join(own)}}}")
+    values = ["SCREEN", "SERVER", "SHAPE"] + [kind.upper() for kind in others]
+    uses = ["use rivet.reopened.{Reopened, ReopenedScreen}", *uses, f"use kept_moment.{{{', '.join(values)}}}"]
+    # The first is the one that the player's hands lead.
+    more = "".join(f"let {kind}_again = Reopened(host: {host}, lines: {kind.upper()}, beside: first_again.leads())\n"
+                   for kind, host in zip(others, hosts[1:]))
+    # Where a script can play the game in place of the keys, it turns the game's own eye too.
+    leads = "    again.begin()\n"
+    for file, text in files:
+        plays = re.search(r"^pub client var played: \(fn\(Hands(, number)?\)\)\?", text, re.M)
+        if plays:
+            uses.append(f"use {file[:-len('.rivet')]}.{{played}}")
+            leads = f"    played = |hands{', _' if plays[1] else ''}| again.wear(hands, {screen}.at.tick)\n    again.begin(leads: true)\n"
+    begins = "".join(f"    spawn {{ await {kind}_again.begin(player) }}\n" for kind, _ in zip(others, hosts[1:]))
+    body = f"""
+let first_again = Reopened(host: {hosts[0]}, lines: SERVER, shape: SHAPE)
+{more}
+on Players.entered |player| {{
+{begins}    await first_again.begin(player)
+}}
+
+client {{
+    let again = ReopenedScreen(screen: {screen}, server: SERVER, lines: SCREEN)
+{leads}}}
+"""
+    return name, uses, body
+
+
+def put_in(folder, parts, root):
     """The moment and the lines that play it, into a copy of the game."""
-    name = os.path.basename(game)
-    # Beside the code it opens, since both have to fit.
-    root = os.path.dirname(os.path.dirname(game))
-    glue = by or os.path.join(root, "tools/watch", f"{name}-here.rivet")
-    if not os.path.exists(glue):
-        sys.exit(f"no tools/watch/{name}-here.rivet: write one after farm-here.rivet")
     with open(os.path.join(folder, "kept_moment.rivet"), "w") as f:
         # A build of an older commit has lines that don't ask for it.
         f.write(f'pub let SHAPE = {about(parts).get("shape", 0)}\n\n')
-        f.write(literal("SERVER", whole(parts["server"])) + "\n" + literal("SCREEN", whole(parts["screen"])))
-    with open(os.path.join(folder, "reopens.rivet"), "w") as f:
-        f.write(open(glue).read())
+        for kind in parts:
+            if kind == "screen" or kind.startswith("server"):
+                f.write(literal(kind.upper(), whole(parts[kind])) + "\n")
+    # The first builds with the key, of 25 December 2026, have their lines in a file.
+    first = os.path.join(root, "tools/watch/farm-here.rivet")
+    if os.path.exists(first):
+        shutil.copyfile(first, os.path.join(folder, "reopens.rivet"))
+        return
+    name, uses, body = lines_that_open(folder, parts)
+    if name == "main.rivet":
+        # Nothing can `use` main.rivet, so its own names are only there.
+        path = os.path.join(folder, name)
+        code = open(path).read()
+        open(path, "w").write("\n".join(uses) + "\n" + code + body)
+    else:
+        with open(os.path.join(folder, "reopens.rivet"), "w") as f:
+            f.write("\n".join(uses) + "\n" + body)
 
 
 def only_new(told):
@@ -167,80 +224,9 @@ def only_new(told):
     return said
 
 
-def run_test(folder):
-    rivet = os.environ.get("RIVET") or os.path.join(watch.ROOT, "compiler/target/release/rivet")
-    out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", "--only", "the moment", folder], capture_output=True, text=True)
-    return out.stdout + out.stderr
-
-
-TEST = """use kept_moment.{SERVER}
-
-test("the moment") {
-    let _ = await join("Ana")
-    await task.wait(SECONDS)
-    expect(SERVER.len() > 0)
-}
-"""
-
-
-def main():
-    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument("log")
-    ask.add_argument("--open", help="a moment's name, or `last`")
-    ask.add_argument("--game", help="the game's folder: the one of examples/ that the build is named by, else examples/farm")
-    ask.add_argument("--at", help="the commit whose code opens it, instead of the build's own")
-    ask.add_argument("--today", action="store_true", help="this checkout's code opens it")
-    ask.add_argument("--by", help="the lines that open it in that game, where they aren't in tools/watch/")
-    ask.add_argument("--no-film", action="store_true")
-    ask.add_argument("--test", help="the folder the game with its test goes to, instead of a film")
-    ask.add_argument("--out", help="the folder the film and the text go to: here/ beside the log by default")
-    ask = ask.parse_args()
-    found = moments(ask.log)
-    if not found:
-        sys.exit("no moment is in it: a game prints one a few seconds after U was pressed")
-    if not ask.open:
-        return list_them(found)
-    whole_ones = [name for name, parts in found.items() if "server" in parts or "screen" in parts]
-    name = whole_ones[-1] if ask.open == "last" and whole_ones else ask.open
-    if name not in found:
-        sys.exit(f"no {name} in it: " + ", ".join(found))
-    parts = found[name]
-    for side in ("server", "screen"):
-        if side not in parts:
-            sys.exit(f"the {side}'s part of {name} isn't in this log")
-    list_them({name: parts})
-    version = about(parts).get("version", "none")
-    commit = None if ask.today else ask.at or built_from(version)
-    root = code_at(commit) if commit else watch.ROOT
-    if commit:
-        os.environ["RIVET_FRAMEWORK"] = os.path.join(root, "framework")
-    called = re.match(r"\w+", version)[0]
-    kind = called if os.path.isdir(os.path.join(root, "examples", called)) else "farm"
-    game = os.path.abspath(ask.game or os.path.join(root, "examples", kind))
-    rules = f"the rules of {version if not ask.at else commit}" if commit else "this checkout's rules"
-    print(f"opened with {rules}")
-    seconds = STARTS + 19
-
-    if ask.test:
-        copy_game(game, ask.test)
-        put_in(ask.test, game, parts, ask.by)
-        with open(os.path.join(ask.test, "the_moment.rivet"), "w") as f:
-            f.write(TEST.replace("SECONDS", str(seconds)))
-        print(f'{ask.test}: rivet test --ping 100 --only "the moment" {ask.test}')
-        return
-
-    out = os.path.abspath(ask.out or os.path.join(ask.log if os.path.isdir(ask.log) else os.path.dirname(os.path.abspath(ask.log)), "here", name))
+def write_down(out, name, said, rules):
+    """What the replay printed, sorted into files. `rules` is None where there was nothing to play again."""
     os.makedirs(out, exist_ok=True)
-    os.makedirs(watch.CACHE, exist_ok=True)
-    folder = watch.copy_of(game, None, seconds)
-    put_in(folder, game, parts, ask.by)
-    record = folder + ".seen"
-    if ask.no_film:
-        with open(os.path.join(folder, "the_moment.rivet"), "w") as f:
-            f.write(TEST.replace("SECONDS", str(seconds)))
-        said = run_test(folder)
-    else:
-        said = watch.play_it(folder, record)
     told = [line.split("HERE ", 1)[1] for line in said.splitlines() if "HERE " in line and "RIVET-HERE" not in line]
     if not told:
         sys.exit("it didn't open:\n" + said[-3000:])
@@ -257,17 +243,109 @@ def main():
     events = [line for line in events if line not in set(heard)]
     with open(os.path.join(out, "heard.txt"), "w") as f:
         f.write("\n".join(heard) + "\n")
-    rest.append(f"{len(heard)} sounds are in heard.txt, and all that the player was and asked for, four times a second, in me.txt")
+    rest.append(f"{len(heard)} sounds are in heard.txt" + (", and all that the player was and asked for, four times a second, in me.txt" if rules else ""))
     mine = sorted((line[3:] for line in told if line.startswith("me ")), key=lambda line: float(line.split()[0]))
-    with open(os.path.join(out, "me.txt"), "w") as f:
-        f.write("\n".join(mine) + "\n")
+    if mine:
+        with open(os.path.join(out, "me.txt"), "w") as f:
+            f.write("\n".join(mine) + "\n")
     again = [line for line in told if line.startswith("again")]
     with open(os.path.join(out, "told.txt"), "w") as f:
-        f.write("\n".join([f"{name}, seconds before and after the press", "", *events, "", *rest, "",
-                           f"Played again with {rules} and the same hands", "", *again]) + "\n")
+        f.write("\n".join([f"{name}, seconds before and after the press", "", *events, "", *rest]
+                          + (["", f"Played again with {rules} and the same hands", "", *again] if rules else [])) + "\n")
     print(os.path.join(out, "told.txt"))
     for line in again:
         print("  " + line)
+
+
+def run_test(folder):
+    rivet = os.environ.get("RIVET") or os.path.join(watch.ROOT, "compiler/target/release/rivet")
+    out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", "--only", "the moment", folder], capture_output=True, text=True)
+    return out.stdout + out.stderr
+
+
+TEST = """use kept_moment.{SERVER}
+
+test("the moment") {
+    let _ = await join("Ana")
+    await task.wait(SECONDS)
+    expect(SERVER.len() > 0)
+}
+"""
+
+
+SCREEN_ALONE = """use rivet.reopened.{tell_screen}
+use kept_moment.{SCREEN}
+
+test("the moment") {
+    tell_screen(SCREEN)
+}
+"""
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("log")
+    ask.add_argument("--open", help="a moment's name, or `last`")
+    ask.add_argument("--game", help="the game's folder: the one of examples/ that the build is named by, else examples/farm")
+    ask.add_argument("--at", help="the commit whose code opens it, instead of the build's own")
+    ask.add_argument("--today", action="store_true", help="this checkout's code opens it")
+    ask.add_argument("--no-film", action="store_true")
+    ask.add_argument("--test", help="the folder the game with its test goes to, instead of a film")
+    ask.add_argument("--out", help="the folder the film and the text go to: here/ beside the log by default")
+    ask = ask.parse_args()
+    found = moments(ask.log)
+    if not found:
+        sys.exit("no moment is in it: a game prints one a few seconds after U was pressed")
+    if not ask.open:
+        return list_them(found)
+    whole_ones = [name for name, parts in found.items() if "server" in parts or "screen" in parts]
+    name = whole_ones[-1] if ask.open == "last" and whole_ones else ask.open
+    if name not in found:
+        sys.exit(f"no {name} in it: " + ", ".join(found))
+    parts = found[name]
+    if "screen" not in parts:
+        sys.exit(f"the screen's part of {name} isn't in this log")
+    list_them({name: parts})
+    out = os.path.abspath(ask.out or os.path.join(ask.log if os.path.isdir(ask.log) else os.path.dirname(os.path.abspath(ask.log)), "here", name))
+    if "server" not in parts:
+        print("only the screen was kept, as in a game without an arena: there is nothing to film or to play again")
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "kept_moment.rivet"), "w") as f:
+                f.write(literal("SCREEN", whole(parts["screen"])))
+            with open(os.path.join(folder, "main.rivet"), "w") as f:
+                f.write(SCREEN_ALONE)
+            return write_down(out, name, run_test(folder), None)
+    version = about(parts).get("version", "none")
+    commit = None if ask.today else ask.at or built_from(version)
+    root = code_at(commit) if commit else watch.ROOT
+    if commit:
+        os.environ["RIVET_FRAMEWORK"] = os.path.join(root, "framework")
+    called = re.match(r"\w+", version)[0]
+    kind = called if os.path.isdir(os.path.join(root, "examples", called)) else "farm"
+    game = os.path.abspath(ask.game or os.path.join(root, "examples", kind))
+    rules = f"the rules of {version if not ask.at else commit}" if commit else "this checkout's rules"
+    print(f"opened with {rules}")
+    seconds = STARTS + 19
+
+    if ask.test:
+        copy_game(game, ask.test)
+        put_in(ask.test, parts, root)
+        with open(os.path.join(ask.test, "the_moment.rivet"), "w") as f:
+            f.write(TEST.replace("SECONDS", str(seconds)))
+        print(f'{ask.test}: rivet test --ping 100 --only "the moment" {ask.test}')
+        return
+
+    os.makedirs(watch.CACHE, exist_ok=True)
+    folder = watch.copy_of(game, None, seconds)
+    put_in(folder, parts, root)
+    record = folder + ".seen"
+    if ask.no_film:
+        with open(os.path.join(folder, "the_moment.rivet"), "w") as f:
+            f.write(TEST.replace("SECONDS", str(seconds)))
+        said = run_test(folder)
+    else:
+        said = watch.play_it(folder, record)
+    write_down(out, name, said, rules)
     if ask.no_film:
         return
     # The frames before the moment begins needn't be drawn: what they tell of the world still counts.
