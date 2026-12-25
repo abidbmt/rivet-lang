@@ -7,6 +7,7 @@
 | `needed.sh` | Whether a pull request can touch what one part of GitHub's checks reads; a game or a page skips the others |
 | `kept.sh` | The built compiler, kept from one run of GitHub's checks to the next, so a run builds only what changed |
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
+| `lines.py` | One sentence on each line in `language.md` and `docs/style.md`, so that a search gives back one sentence. Run it after a change to either; a line of prose over 400 characters fails `cargo test --test format` |
 | `stale.py` | What our own pages say that is no longer true: a file, a script or a name that is gone. A step of `lint`. `--folder /mnt/project-files` asks it of the project's folder once a day: what waits for a pull request that landed, a date that passed, a request to the PC that is done |
 | `said.py` | The owner's words, each with where it is kept, so none is forgotten: run once a day, in the project's folder alone |
 | `luau-diff.py` | What a change does to a program's Luau, against main |
