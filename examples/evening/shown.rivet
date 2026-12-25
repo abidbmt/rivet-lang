@@ -16,7 +16,7 @@ use told.{say}
 use under.{under}
 use valley.{Place, field}
 use view.{arms_from, free, gun, held, shown}
-use war_kit.chipped.{Site, blow_up, chip_off, through_leaves}
+use war_kit.chipped.{Site, blow_up, chip_off, lit_as, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{Soil}
 use war_kit.country.{startle}
@@ -100,13 +100,14 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
         _ => "earth"
     }
 
+    var blow = lit_as(site, hand.struck[kind]!, at, side)
+
     if out {
-        let blow = hand.struck[kind]!.copy()
+        blow = blow.copy()
         blow.sound = nil
-        show(blow, at, side)
-    } else {
-        hand.strikes(kind, at, side)
     }
+
+    show(blow, at, side)
 
     chip_off(site, stuff, at, side)
 

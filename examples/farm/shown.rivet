@@ -16,7 +16,7 @@ use soldier.{Noise, Soldier}
 use sounds.{SOUNDS}
 use told.{say}
 use view.{away, free, gun, held, shoulders, shown}
-use war_kit.chipped.{Made, Site, blast_at, blow_up, chip_off, made_of, through_leaves}
+use war_kit.chipped.{Made, Site, blast_at, blow_up, chip_off, lit_as, made_of, sunlit, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{soil_at}
 use war_kit.country.{startle}
@@ -102,13 +102,14 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
 
     let hand = hand ?? return
 
+    var blow = lit_as(site, hand.struck[kind]!, at, side)
+
     if out {
-        let blow = hand.struck[kind]!.copy()
+        blow = blow.copy()
         blow.sound = nil
-        show(blow, at, side)
-    } else {
-        hand.strikes(kind, at, side)
     }
+
+    show(blow, at, side)
 
     chip_off(site, stuff, at, side)
     let glances = (kind == "stone" or kind == "steel") and math.random() < GLANCES
@@ -128,7 +129,7 @@ pub client fn dust_again(from: number, till: number) {
 
     for one in dust {
         if one.clock > from and one.clock <= till {
-            let blow = hand.struck[one.kind]!.copy()
+            let blow = lit_as(site, hand.struck[one.kind]!, one.at, one.side).copy()
             blow.scar = nil
             show(blow, one.at, one.side)
             chip_off(site, one.stuff, one.at, one.side)
@@ -304,4 +305,16 @@ test("a bullet knocks off what is seen there") {
     expect(made_of(site, .Wood, metres(-14.6, 0.5, 5)) == .Boards)
     expect(made_of(site, .Ground, metres(0, 0, 0)) == .Earth)
     expect(made_of(site, .Steel, metres(-3.4, 1.5, 26)) == nil)
+}
+
+test("what a bullet knocks off lies in the shade in the barn and behind a wall, and in the sun in the field") {
+    let metres = |x: number, y: number, z: number| Vector3(x, y, z) * METRE
+    let sun = Vector3(0, 1, 1).Unit
+    expect(sunlit(field, metres(4, 0, 32), Vector3.yAxis, sun))
+    expect(not sunlit(field, metres(-9.85, 1, -25), Vector3.xAxis, sun) and not sunlit(field, metres(-9.85, 1, -25), -Vector3.xAxis, sun))
+
+    -- The south wall's far side, and its near one.
+    expect(not sunlit(field, metres(0, 0.5, 37.7), -Vector3.zAxis, sun))
+    expect(sunlit(field, metres(0, 0.5, 38.3), Vector3.zAxis, sun))
+    expect(sunlit(field, metres(-9.85, 1, -25), Vector3.xAxis, -sun))
 }

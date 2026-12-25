@@ -19,11 +19,11 @@
 -- figure of your own, one frame after another.
 
 use rivet.metre.{METRE}
-use rivet.rifle.{Gun, pushed_up}
+use rivet.rifle.{Gun, Handling, pushed_up}
 use rivet.spring.{Spring, eased, settled}
 use rivet.upper.{Way, gun_down, on_wall, over_wall}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at, run_share}
-use rivet.walk.{Climbing, Ground, Walls}
+use rivet.walk.{Climbing, Ground, Walls, ahead_of}
 use rivet.reload.{FRONT, gives, reloading}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
 use rivet.prone.{gun_on_arm, hand_bears, hand_down, leg_down, trunk}
@@ -932,6 +932,22 @@ pub fn hung(feet: Vector3, yaw: number) -> Pose {
     Pose(joints: joints, gun: gun, magazine: gun)
 }
 
+-- Behind what hides him, who kneels holds the muzzle up, clear of it: a rifle held level there looks as if he aimed at the
+-- stones before him. So many degrees up, from so many metres before the eyes on.
+let HELD_UP = 65
+let COVER_NEAR = 1.4
+
+fn held_up[G: Walls](field: G, near: Person, how: Handling) -> number {
+    let body = near.body
+
+    if body.crouch < 0.5 or body.prone > 0 or near.arms.aims {
+        return 0
+    }
+
+    let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
+    if field.free(eye, eye + ahead_of(body.yaw) * (COVER_NEAR * METRE)) < 1 { HELD_UP } else { 0 }
+}
+
 fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     let near = body.near
 
@@ -950,7 +966,7 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
 
     let goals = figure.goals
     let feet = figure.feet
-    let wall = pushed_up(field, near.body, body.how)
+    let wall = math.max(pushed_up(field, near.body, body.how), held_up(field, near, body.how))
     let carry = Vector3(if near.arms.aims { 1 } else { 0 }, if near.arms.low { 1 } else { 0 }, wall)
     figure.carry = if figure.known { settled(figure.carry, body.how.aiming.raise, 0.94, carry, dt) } else { Spring(at: carry) }
 
