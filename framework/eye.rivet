@@ -1,0 +1,50 @@
+-- What the camera sees in this frame, and how large something is on the screen. What nobody can tell needn't be worked out:
+-- a wheel half a kilometre off is less than two pixels.
+--
+--     use rivet.eye.{eye_now}
+--
+--     client {
+--         let eye = eye_now()
+--         print("a metre over there is {eye.size(Vector3(0, 0, -100))} pixels")
+--     }
+
+use rivet.metre.{METRE}
+
+-- What the camera sees in this frame.
+pub struct Eye {
+    from: Vector3
+    ahead: Vector3
+
+    -- Pixels for a metre that is a metre away.
+    pixels: number
+
+    -- How far a corner of the screen is off its middle, as a cosine.
+    corner: number
+
+    -- Pixels for each metre of what stands there.
+    fn size(self, at: Vector3) -> number {
+        self.pixels / math.max((at - self.from).Magnitude / METRE, 1)
+    }
+
+    -- Whether something may be on the screen, or so near that its shadow is: its middle, and the metres from there to its
+    -- ends.
+    fn sees(self, at: Vector3, reach: number = 2) -> bool {
+        let to = at - self.from
+        let far = to.Magnitude
+        far < (10 + reach) * METRE or to.Dot(self.ahead) > far * self.corner - reach * METRE
+    }
+}
+
+pub client fn eye_now() -> Eye {
+    let camera = workspace.CurrentCamera ?? return Eye(from: Vector3.zero, ahead: Vector3.zAxis, pixels: 1000, corner: -1)
+    let size = camera.ViewportSize
+    let up = math.tan(math.rad(camera.FieldOfView) / 2)
+    let corner = math.sqrt(1 + (size.X / size.Y) ^ 2) * up
+
+    Eye(
+        from: camera.CFrame.Position,
+        ahead: camera.CFrame.LookVector,
+        pixels: size.Y / (2 * up),
+        corner: 1 / math.sqrt(1 + corner * corner),
+    )
+}

@@ -11,7 +11,8 @@
 
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
-use rivet.figures.{Body, Eye, size_of}
+use rivet.eye.{Eye}
+use rivet.figures.{Body, size_of}
 use rivet.figure.{Pose}
 use rivet.gaits.{Going, Stride}
 

@@ -1,7 +1,7 @@
 use again.{moment_again}
 use arena.{arena, screen}
 use harm.{launch}
-use rivet.figures.{eye_now}
+use rivet.eye.{eye_now}
 use measure.{looks}
 use numbers.{METRE, numbers}
 use rivet.others.{body_seen}

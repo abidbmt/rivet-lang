@@ -552,7 +552,7 @@ A posture is one of four: `Stands`, `Lies` with the way the bullet went, `Sits` 
 In `view.rivet`, `bodies` and `draw_other` go, and this draws them all:
 
 ```rivet,piece
-use rivet.figures.{eye_now}
+use rivet.eye.{eye_now}
 use rivet.others.{Drawing, draw_man, draw_only}
 use rivet.person.{stood}
 use field.{Field, METRE, field}
