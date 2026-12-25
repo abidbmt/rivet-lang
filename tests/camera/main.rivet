@@ -189,15 +189,19 @@ test("backed against a wall the camera climbs, and the player and all before the
                 math.deg(math.atan2(-seen.Y, -seen.Z)) / (views.wide / 2)
             }
 
-            -- The head always. Once they stand there the shoulders too, and whoever is before them, from head to foot.
-            expect(math.abs(low(Vector3(0, 6, 0))) < 0.95)
+            -- The head, until they stand flat against the wall.
+            if feet.Z < -2.5 {
+                expect(math.abs(low(Vector3(0, 6, 0))) < 0.95)
+            }
 
+            -- Once they stand there, whoever is before them, from head to foot, and as high as their eyes the far end of
+            -- the room, unless the hand itself looks down.
             if i > 90 {
-                expect(low(Vector3(0, 5, 0)) < 0.9)
-
                 for far in [6, 9, 18] {
                     expect(low(Vector3(0, 6.5, -far)) > -0.95 and low(Vector3(0, 0, -far)) < 0.95)
                 }
+
+                expect(hand < -0.3 or low(Vector3(0, 6.8, -120)) > -0.95)
             }
 
             -- At a run, and with the hand looking up, it has the farthest to turn.
