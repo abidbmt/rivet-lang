@@ -16,10 +16,22 @@ SUN = np.array([.8387, .4461, .3124]); SUN /= np.linalg.norm(SUN)
 CELL = 9.0
 TONES, WISPS = 32, 2            # how many tones and shapes the wisps' picture has
 SMALLER = 10                    # the file has all that much smaller, since Roblox takes no mesh over 573 m
-# From shade to sun. The bright ones lie far apart, so that a cloud keeps its shape with the sun behind the eye: photographs
-# have as much between the knobs of a sunny side and its creases.
-LEVELS = [0, .25, .5, .72, .88, 1]
-SHADES = np.array([[100, 118, 149.], [131, 147, 174.], [161, 174, 195.], [188, 197, 210.], [218, 222, 228.], [255, 253, 248.]])
+# What an eye shall see on the screen, from shade to sun. The bright ones lie far apart, so that a cloud keeps its shape with
+# the sun behind the eye: photographs have as much between the knobs of a sunny side and its creases.
+LEVELS = [0, .25, .5, .72, .88, .95, 1]
+SEEN = np.array([[122, 137, 165.], [146, 159, 183.], [171, 182, 200.], [193, 201, 214.], [214, 219, 226.], [229, 231, 234.], [242, 241, 238.]])
+
+
+def painted(seen):
+    """The paint that Roblox shows as `seen`. Of light x, 0 to 1, it shows 1 - exp(-2.3 x) in this game's sun: measured in a
+    film, where paint of 161, 218 and 255 came out as 198, 231 and 242."""
+    s = seen / 255
+    light = np.where(s < .04, s / 12.92, ((s + .055) / 1.055) ** 2.4)
+    x = np.clip(-np.log(1 - light) / 2.3, 0, 1)
+    return (1.055 * x ** (1 / 2.4) - .055) * 255
+
+
+SHADES = painted(SEEN)
 
 
 def noise(shape, cells, dice, octaves=4, rough=.5):
