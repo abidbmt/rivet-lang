@@ -2,7 +2,7 @@
 
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
-use rivet.steps.{down_at, hips_to, run_share, shuffles}
+use rivet.steps.{down_at, hips_to, hips_turned, run_share, shuffles}
 use rivet.walk.{Climbing, Ground, Walker}
 use rivet.person.{Rest, STOPS, Stance}
 use rivet.skeleton.{ANKLE_AT, HEEL_AT, curve, mirrored}
@@ -314,9 +314,9 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
         goal = feet.hips
     }
 
-    let pull = shorter_way(goal - feet.hips) * 100 - feet.turning * 20
-    feet.turning = math.clamp(feet.turning + pull * dt, -FASTEST, FASTEST)
-    feet.hips += feet.turning * dt
+    let (goes, turning) = hips_turned(shorter_way(goal - feet.hips), feet.turning, 10, FASTEST, dt)
+    feet.hips += goes
+    feet.turning = turning
     feet.walks += ((if moves { 1 } else { 0 }) - feet.walks) * (1 - math.exp(-12 * dt))
 
     -- Going down, the feet go at once to where the knee needs them.
@@ -781,9 +781,9 @@ pub fn climb_feet[G: Ground](feet: Feet, body: Stance, field: G, climb: Climbing
     let dt = dt * if gone < up { 0.65 / up } else { 0.5 / over_in }
     let turn = CFrame.Angles(0, near.body.yaw, 0)
     let on_top = CFrame(over + turn * Vector3(-0.35, 0, 0.4)) * turn
-    let pull = shorter_way(near.body.yaw - feet.hips) * 100 - feet.turning * 20
-    feet.turning += pull * dt
-    feet.hips += feet.turning * dt
+    let (goes, turning) = hips_turned(shorter_way(near.body.yaw - feet.hips), feet.turning, 10, FASTEST * 2.4, dt)
+    feet.hips += goes
+    feet.turning = turning
     feet.walks = 0
 
     for foot in [feet.left, feet.right] {

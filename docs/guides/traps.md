@@ -298,6 +298,37 @@ server remote fn write(player: Player, words: string) {
 
 Seen: 2026-12-25, on Roblox's page
 
+## A body spins after a pause
+
+While a picture loads or the window is dragged, a machine draws nothing. The next frame's `dt` is all of that time, five seconds if it was so long. A speed of your own, `at += speed * dt`, then goes far past its goal and swings back. `settled` works out where a spring is after any time:
+
+```rivet,new
+use rivet.spring.{Spring, settled}
+
+client {
+    let door = Part(Parent: workspace, Anchored: true)
+    var angle = Spring()
+
+    on RunService.PreRender |dt| {
+        angle = settled(angle, 10, 1, Vector3(0, math.rad(90), 0), dt)
+        door.CFrame = CFrame.Angles(0, angle.at.Y, 0)
+    }
+}
+```
+
+What comes so many times a second, such as shots or sparks, takes `math.min(dt, 0.25)`, or five seconds of it come at once. `rivet test --random` lets each player's machine stand still now and then.
+
+```luau
+-- Still true?
+local RunService = game:GetService("RunService")
+RunService.Heartbeat:Wait()
+local from = os.clock()
+while os.clock() - from < 0.5 do end
+return RunService.Heartbeat:Wait() > 0.45
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
 ## Told on other pages
 
 - Models are white, then their pictures pop in: [Loading](loading.md).

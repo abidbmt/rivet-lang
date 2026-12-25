@@ -1,4 +1,5 @@
 use rivet.boxes.{Boxes}
+use rivet.feet.{shorter_way}
 use rivet.figure.{Drawn, Pose, draw_body, shot_by, struck_by}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
@@ -409,5 +410,51 @@ test("with the sight at the eye no foot crosses the other, whichever way they go
         changes(WalkHands(there: true), goes, 60, |side, ahead, _| {
             expect(math.abs(ahead) > 0.45 or side > -0.08)
         })
+    }
+}
+
+-- Two pictures of one soldier: one is drawn in every frame, and the other's machine stood still for so many of them.
+fn stood_still(frames: int, way: Vector2) -> number {
+    let near = Person()
+    near.arms.grip = .Ready
+    let (always, still) = (Drawn(), Drawn())
+    var worst = 0.0
+
+    for i in 1.. (100 + frames) {
+        let hands = WalkHands(there: true, walk: if i > 60 { way } else { Vector2.zero })
+        walk(near.body, ground, hands, how.walking, Limits())
+        let stance = Stance(feet: near.body.at, near: near, how: how)
+        draw_body(always, stance, ground, 1 / 60)
+
+        if i <= 64 or i > 64 + frames {
+            draw_body(still, stance, ground, if i == 65 + frames { (frames + 1) / 60 } else { 1 / 60 })
+        }
+
+        if i > 65 + frames {
+            worst = math.max(worst, math.abs(shorter_way(always.feet.hips - still.feet.hips)))
+        }
+    }
+
+    worst
+}
+
+test("when a machine stood still, the hips of who walks are where they were going") {
+    for frames in [18, 30, 90, 300] {
+        expect(stood_still(frames, Vector2(1, 0)) < 0.3)
+        expect(stood_still(frames, Vector2(-1, 0)) < 0.3)
+    }
+}
+
+test("a long frame on a stair takes a body no higher than the stair") {
+    for frame in [0.1, 0.25, 0.5, 5] {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        draw_body(figure, Stance(feet: Vector3.zero, near: near, how: how), ground, 1 / 60)
+
+        for _ in 1..3 {
+            draw_body(figure, Stance(feet: Vector3(0, 0.6, 0), near: near, how: how), ground, frame)
+            expect(figure.height > 0 and figure.height < 0.9)
+        }
     }
 }

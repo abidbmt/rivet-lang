@@ -87,3 +87,13 @@ pub fn hips_to(way: number, backwards: bool = false, shuffles: number = 0) -> nu
     let there = if backwards { (way + TAU) % TAU - math.pi } else { way }
     math.clamp(there, -1.15 + 0.6 * shuffles, 1 - 0.6 * shuffles)
 }
+
+-- The hips on their way to where they are to point, `off` radians from where they are: how far they turn in `dt` seconds,
+-- and how fast they turn then. Like a spring that doesn't swing over, `answer` radians a second fast, and never faster than
+-- `most`. It is solved exactly, so that a frame of five seconds brings them there and no further.
+pub fn hips_turned(off: number, turning: number, answer: number, most: number, dt: number) -> (number, number) {
+    let decay = math.exp(-answer * dt)
+    let goes = off - (off * (1 + answer * dt) - turning * dt) * decay
+    let speed = (answer * answer * off * dt + turning * (1 - answer * dt)) * decay
+    (math.clamp(goes, -most * dt, most * dt), math.clamp(speed, -most, most))
+}

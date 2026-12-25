@@ -227,7 +227,9 @@ pub fn run_sky() {
         shower = in_shower(clock)
 
         find_walkers()
-        owed += stars_per_second(clock) * dt
+
+        -- After a frame of five seconds not all of its stars come at once.
+        owed += stars_per_second(clock) * math.min(dt, 0.25)
 
         while owed >= 1 {
             owed -= 1

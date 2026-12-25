@@ -150,6 +150,30 @@ test("a foot that is down stays where it is, at a walk and at a run") {
     }
 }
 
+test("when a machine stood still, the hips of who walks go no further than a body can turn") {
+    for frames in [18, 90, 300] {
+        for before in [2, 6, 12, 20] {
+            let (server, man) = alone(1)
+            let body = figure(KINDS[1], man.near.at)
+
+            for i in 1..frames + 100 {
+                man.hands.fight.there = true
+                man.hands.fight.walk = if i > 30 { Vector2.xAxis } else { Vector2.zero }
+                server.turn()
+
+                -- So many frames after the first step.
+                let stood = i - 30 - before
+
+                if stood <= 0 or stood > frames {
+                    let dt = if stood == frames + 1 { (frames + 1) / RATE } else { 1 / RATE }
+                    let _ = body.frame(KINDS[1], man.near.fight, stands(man), Vector3.zero, 0, dt)
+                    expect(math.abs(body.feet.hips) < 1.2)
+                }
+            }
+        }
+    }
+}
+
 test("arms go with the legs, and a cut is quicker than its wind-up") {
     for (kind, one) in KINDS.enumerate() {
         let (_, man) = alone(kind)

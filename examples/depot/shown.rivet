@@ -344,6 +344,9 @@ client fn fire(squad: Shown, dt: number) {
     }
 
     let (often, burst) = shots(squad.kind)
+
+    -- After a frame of five seconds they don't fire all of its shots at once.
+    let dt = math.min(dt, 0.25)
     squad.due += often * squad.men.len() * (1 - squad.pinned * 0.22) * dt * (0.5 + math.random())
 
     while squad.due >= 1 {
