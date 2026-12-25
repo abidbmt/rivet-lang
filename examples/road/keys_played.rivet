@@ -1,0 +1,152 @@
+use rivet.sound.{heard, heard_now}
+use front.{peace}
+use seats.{man_led_by, numbered, take_seat}
+use sounds.{CASE, ENGINE, ENGINE_INSIDE, FEED, OWN_SHOT}
+use things.{Car}
+
+-- What each of a player's keys does in the car and on foot, and what they hear of it, for the tests.
+
+test fn in_seat(place: int) -> Player {
+    peace = true
+    let ana = await join("Ana")
+    take_seat(ana, place)
+    await task.wait(3)
+    ana
+}
+
+-- The car as it stands now: each step's is another.
+fn car_of_hers(number: int) -> Car {
+    let (_, car) = numbered(number)!
+    car
+}
+
+-- How loud the engines are at her ears.
+client remote fn engines() -> number {
+    var all = 0.0
+
+    for it in heard_now() {
+        for parts in [ENGINE.pulls, ENGINE.coasts, ENGINE_INSIDE.pulls, ENGINE_INSIDE.coasts] {
+            if parts.any(|part| part.recording == it.recording) {
+                all += it.loud
+            }
+        }
+    }
+
+    all
+}
+
+test("the driver's keys go, steer, brake, go back and change gear, and the engine is heard") {
+    let ana = await in_seat(1)
+    let number = man_led_by(ana)!.seat!.car
+    let ahead = || car_of_hers(number).motion.speed.Dot(car_of_hers(number).motion.at.LookVector)
+    let right = || car_of_hers(number).motion.at.RightVector
+    let rests = await engines(ana)
+    hold(ana, .W)
+    await task.wait(3)
+    let went = ahead()
+    let pulls = await engines(ana)
+    expect(went > 3)
+    assert(rests > 0 and pulls > rests, "the engine is {rests} loud at rest and {pulls} on the gas")
+
+    let before = right()
+    hold(ana, .A)
+    await task.wait(0.7)
+    release(ana, .A)
+    let left = car_of_hers(number).motion.at.LookVector.Dot(before)
+    await task.wait(0.4)
+    let before = right()
+    hold(ana, .D)
+    await task.wait(0.9)
+    release(ana, .D)
+    let turned = car_of_hers(number).motion.at.LookVector.Dot(before)
+    assert(left < -0.02 and turned > 0.02, "A turns it {left} to the right, and D {turned}")
+
+    -- Down a gear by hand, and up again.
+    let gear = || car_of_hers(number).motion.gear
+    press(ana, .Z)
+    await task.wait(0.8)
+    let low = gear()
+    press(ana, .X)
+    await task.wait(0.8)
+    expect(gear() == low + 1)
+    press(ana, .Z)
+    await task.wait(0.8)
+    expect(gear() == low)
+    press(ana, .C)
+    release(ana, .W)
+    hold(ana, .Space)
+    await task.wait(3)
+    release(ana, .Space)
+    expect(math.abs(ahead()) < 0.5)
+    hold(ana, .S)
+    await task.wait(3)
+    release(ana, .S)
+    expect(ahead() < -1)
+}
+
+client remote fn wide() -> number {
+    workspace.CurrentCamera!.FieldOfView
+}
+
+-- How many shots of her own gun she was given, how many cases that fell, and how often it was loaded.
+client remote fn from_the_gun() -> (int, int, int) {
+    (
+        heard.count(|it| it.recording == OWN_SHOT),
+        heard.count(|it| it.recording == CASE),
+        heard.count(|it| it.recording == FEED),
+    )
+}
+
+test("the gunner's keys look through the sight, fire and take the other shell, and each is heard") {
+    let ana = await in_seat(2)
+    let bare = await wide(ana)
+    press(ana, .MouseRightButton)
+    await task.wait(0.4)
+    expect(await wide(ana) < bare * 0.8)
+
+    let shell = man_led_by(ana)!.gun.shell
+    let (_, _, loaded) = await from_the_gun(ana)
+    press(ana, .MouseLeftButton)
+    await task.wait(6)
+    let (shots, cases, feeds) = await from_the_gun(ana)
+    assert(shots == 1 and cases == 1 and feeds > loaded, "{shots} shots, {cases} cases and {feeds - loaded} times loaded")
+    press(ana, .F)
+    await task.wait(0.5)
+    expect(man_led_by(ana)!.gun.shell != shell)
+}
+
+test("the keys for the seats, for in and out, and for a walk") {
+    let ana = await in_seat(1)
+    let number = man_led_by(ana)!.seat!.car
+
+    for (press_it, place) in [(|| press(ana, .Two), 2), (|| press(ana, .Three), 3), (|| press(ana, .One), 1)] {
+        press_it()
+        await task.wait(0.5)
+        expect(man_led_by(ana)!.seat!.place == place)
+    }
+
+    press(ana, .E)
+    await task.wait(0.7)
+    expect(man_led_by(ana)!.seat == nil)
+
+    -- Away from the car, which would hold her.
+    let stood = man_led_by(ana)!.body.at
+    man_led_by(ana)!.body.at = stood + Vector3(0, 0, math.sign(stood.Z - car_of_hers(number).motion.at.Z) * 4)
+    let goes = || man_led_by(ana)!.body.at
+    let from = goes()
+    hold(ana, .A)
+    await task.wait(1.2)
+    release(ana, .A)
+    let left = goes() - from
+    let from = goes()
+    hold(ana, .D)
+    await task.wait(0.8)
+    release(ana, .D)
+    let right = goes() - from
+    assert(left.Magnitude > 1 and right.Magnitude > 0.7 and left.Dot(right) < 0, "A walks {left}, and D {right}")
+    man_led_by(ana)!.body.at = stood
+    await task.wait(0.3)
+    press(ana, .E)
+    await task.wait(0.7)
+    expect(man_led_by(ana)!.seat != nil)
+}

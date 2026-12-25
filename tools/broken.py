@@ -220,7 +220,7 @@ def main():
     ask.add_argument("--only", help="breaks whose file, line or name has this in it, all of them")
     ask.add_argument("--list", action="store_true")
     ask.add_argument("--at-once", type=int, default=2, help="breaks tried side by side; each uses every core as it is")
-    ask.add_argument("--each", type=int, default=8, help="gives a test up after so many seconds, 0 never")
+    ask.add_argument("--each", type=int, default=20, help="gives a test up after so many seconds of work, 0 never")
     ask.add_argument("--seconds", type=int, help="starts no new break after so long")
     said = ask.parse_args()
     game = said.game.resolve()
