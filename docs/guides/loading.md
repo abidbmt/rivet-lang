@@ -60,6 +60,7 @@ gui:Destroy()
 ```
 
 - `load` runs its lines at once and keeps the game dark until they are done. A game may have as many as it likes, each in the file that builds something.
+- Give it everything one sees from where one starts, the hills behind the last hedge too. What is built outside of `load` comes after the light, while the player watches: the road's hills came 3 seconds late that way. A test can hold you to it: `await loaded()` on the player's side, and count what stands.
 - `await breathe()` goes on at once while this frame has time left, and else in the next frame. So a loop builds as fast as the player's device can, and never stops the picture. It works after the start too, with a smaller share of each frame.
 
 Using anything of `rivet.loading` is enough for the dark: it waits for your `asset struct`s without being asked.
