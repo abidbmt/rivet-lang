@@ -72,12 +72,10 @@ fn take_seats(mover: Mover, car: Car, calm: bool) {
     let gunner = vehicle.place_for(.Gunner)
     let spare = program(mover, vehicle.place_for(.Commander)) ?? if calm { rider(mover, car) } else { nil }
 
-    -- He is out there, and comes back.
-    if sits_in(mover, driver) == nil and outside(car.number) > 0 {
-        return
-    }
+    -- Who isn't in his seat may be out there, and comes back to the wheel.
+    let comes_back = sits_in(mover, driver) == nil and outside(car.number) > 0
 
-    if missing(mover, driver) {
+    if missing(mover, driver) and not comes_back {
         let who = spare ?? program(mover, gunner) ?? return
         sit(who, car.number, driver)
     } else if gunner != nil and missing(mover, gunner) {

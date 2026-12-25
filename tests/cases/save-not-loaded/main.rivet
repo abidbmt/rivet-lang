@@ -21,13 +21,13 @@ test("a save that doesn't load is no new player's") {
     expect(loads == 2)
 }
 
-test("a player whose save hasn't loaded in a minute is asked to join again") {
+test("a player whose save hasn't loaded in a minute and a half is asked to join again") {
     let ana = await join("Ana")
     Garden.of(ana)!.coins = 900
     await leave(ana)
-    outage(seconds: 90)
+    outage(seconds: 120)
     let _ = await join("Ana")
-    await task.wait(50)
+    await task.wait(80)
     expect(Players.playing().len() == 1)
     await task.wait(20)
     expect(Players.playing().len() == 0)

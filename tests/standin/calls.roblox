@@ -182,3 +182,15 @@ font by name, italic = Font { Family = rbxasset://fonts/families/SourceSansPro.j
 font by id = Font { Family = rbxassetid://12187362578, Weight = SemiBold, Style = Normal } true Enum.Font.Unknown true true
 font by a wrong name = stops: Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.
 font by Unknown = stops: Enum.Font.Unknown can't be passed to Font.fromEnum
+budget StandardRead = 33
+budget StandardWrite = 36
+budget StandardList = 15
+budget StandardRemove = 42
+budget OrderedRead = 45
+budget OrderedWrite = 48
+budget OrderedList = 13
+budget OrderedRemove = 54
+limit 10001 0 = stops: SetRateLimitForRequestType: proposed base limit 10001 for DataStoreRequestType.StandardRead is out of range [0, 10000].
+limit -1 0 = stops: SetRateLimitForRequestType: proposed base limit -1 for DataStoreRequestType.StandardRead is out of range [0, 10000].
+limit 0 201 = stops: SetRateLimitForRequestType: proposed per-player limit 201 for DataStoreRequestType.StandardRead is out of range [0, 200].
+limit 0 -1 = stops: SetRateLimitForRequestType: proposed per-player limit -1 for DataStoreRequestType.StandardRead is out of range [0, 200].

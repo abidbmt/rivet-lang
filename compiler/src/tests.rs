@@ -2226,7 +2226,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
                 if on_roblox {
                     crate::runtime::OWN_STORES
                 } else {
-                    "nil"
+                    "rivet_s.stores"
                 }
             )
             .replace("RIVET_PICK", &pick)

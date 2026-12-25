@@ -149,6 +149,21 @@ return part.Position.Y < -1000
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## Whoever turns the graphics down sees into the dark
+
+At the graphics levels 4 and 1 Roblox draws no shadows at all. A cart's shadow on the grass is gone, and a room behind a window is half as bright again as at 21. So a soldier in a dark room stands out more for whoever turned the graphics down: a guess from the brightness, no soldier stood there. On the farm, in the same place:
+
+| Graphics level | The room behind the window, from 0 to 255 | The grass in the cart's shade | The grass in the sun |
+|---|---|---|---|
+| 21 | 103 | 36 | 90 |
+| 10 | 104 | 33 | 83 |
+| 4 | 160 | 67 | 66 |
+| 1 | 160 | 67 | 66 |
+
+Let no rule of the game depend on shade, and look at a game at level 1 before you hide anybody in the dark. The fog of [`rivet.sky`](sky.md) hides alike at every level.
+
+Seen: in Studio, 2026-12-25
+
 ## Far away, things move in jerks
 
 A place in the world has about seven digits, so far from the middle few are left for small steps. A step of 0.01 studs is 0.0098 at 10,000 studs, 0.0078 at 100,000, and nothing at 1,000,000. Keep what a player looks at closely within some 10,000 studs of the middle.
@@ -235,6 +250,28 @@ return moved({ hull }) * 2 < moved(apart)
 ```
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## People on bones make single frames long
+
+Roblox packs the meshes that move by bones together by where they stand, and packs them anew whenever one moves. Only a `Model` with a `Humanoid` in it is packed by itself, once ([Roblox says so](https://create.roblox.com/docs/performance-optimization/improve)). In a fight of 35 soldiers the slowest frame in a hundred took 16.1 ms without and 12.8 with, and the usual one 8.2 either way. The Humanoid has nothing to do: no states, no name over the head, no health.
+
+```rivet,new
+fn pack_alone(body: Model) {
+    Humanoid(
+        EvaluateStateMachine: false,
+        DisplayDistanceType: .None,
+        HealthDisplayType: .AlwaysOff,
+        RequiresNeck: false,
+        BreakJointsOnDeath: false,
+        AutomaticScalingEnabled: false,
+        Parent: body,
+    )
+}
+```
+
+[`rivet.others`](soldier.md) does this for its soldiers.
+
+Seen: 2026-12-25, in the same fight on a PC, in and out every twelve seconds
 
 ## Glass has hard, torn edges
 
@@ -356,6 +393,30 @@ Seen: 2026-12-25, in films on a PC
 An attribute whose name has a letter that English doesn't, `sign.SetAttribute("öl", 3)`, ended the test server four times out of four: no error, no line in the log, and minutes later Roblox said "internal error". A name takes the letters A to Z, digits, `_`, `.`, `-` and `/`, at most 50 of them. With a space or another sign the line stops with an error. So what a player or a builder named doesn't go into one. A field of a `tag struct` always fits, and `rivet test` stops at every other name that Roblox doesn't take.
 
 Seen: 2026-12-25, on 0.751.0.7511605; the weekly check leaves it out, since it would end with it
+
+## The last saves of a full server are refused
+
+A server takes 60 requests a minute to its data stores, and 40 more for each player on it. Once its players are gone it takes what an empty one takes, from the next second on, and forgets what it had saved up. When a full server closes, the saves of everybody who was on it may come just after that. Some wait, and beyond 30 of them Roblox refuses the rest: `StandardWrite request was throttled by game server limits`.
+
+A `saved struct` asks for more room when the server starts, so its last saves fit. A game that uses `DataStoreService` itself does the same, once for each kind:
+
+```rivet
+DataStoreService.SetRateLimitForRequestType(.StandardWrite, 1000, 40)
+```
+
+```luau
+-- Still true?
+local stores = game:GetService("DataStoreService")
+local kind = Enum.DataStoreRequestType.OrderedWrite
+stores:SetRateLimitForRequestType(kind, 6000, 0)
+task.wait(2.5)
+local before = stores:GetRequestBudgetForRequestType(kind)
+stores:SetRateLimitForRequestType(kind, 10, 0)
+task.wait(1.5)
+return before > 100 and stores:GetRequestBudgetForRequestType(kind) <= 30
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
 
 ## Two ways are the same, and the angle between them is no number
 
