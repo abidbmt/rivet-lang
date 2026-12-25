@@ -1,4 +1,4 @@
-use rivet.act.{Nothing, Press, Step, Thing}
+use rivet.act.{Nothing, Press, Since, Step, Thing}
 use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding, Paces}
 use rivet.moves.{Kit}
 use rivet.turns.{Habits}
@@ -48,6 +48,20 @@ pub struct Near {
     yaw: number = 0
 
     fight: Fighting = Fighting()
+
+    -- Since a stone last struck them.
+    dazed: Since = Since()
+
+    fn paces(self) -> Paces {
+        let paces = self.kind.paces()
+
+        if self.dazed.age() < 2 {
+            paces.walk /= 2
+            paces.run /= 2
+        }
+
+        paces
+    }
 }
 
 -- What only their own player knows, and what the hands ask.
@@ -73,6 +87,11 @@ pub let fight: Fight[Near, Own, Nothing, Hands, Clash] = Fight(
     faces: |near| near.yaw,
     foes: |near, other| near.kind == .Knight or other.kind == .Knight,
     told: |clash| clash,
+    struck: |man, by| {
+        if by.near.kind == .Slinger {
+            man.near.dazed.start()
+        }
+    },
 )
 
 -- Puts somebody on the field, in metres, well and with a whole shield.

@@ -1,16 +1,36 @@
 use hit.{Machine, Stage, State, state}
 use shells.{Shell}
 use vehicle.{Job}
+use wear.{has, left, litres, runs_out}
 
 -- What a vehicle can still do, and one sentence for the whole way of a shell.
 
 -- Each from 0, not at all, to 1, as new. `steers` is whether the driver can hold the wheel.
 pub struct Able {
+    @sent(nearest: 1 / 100)
     drive: number = 1
+
+    @sent(nearest: 1 / 100)
     shoot: number = 1
+
+    @sent(nearest: 1 / 100)
     aim: number = 1
+
+    -- How fast the loader's hands still are.
+    @sent(nearest: 1 / 100)
+    loads: number = 1
+
+    -- Through the gunner's sight, and what drives the gyroscope: the battery, and a turret that turns freely.
+    @sent(nearest: 1 / 100)
+    sees: number = 1
+
+    @sent(nearest: 1 / 100)
+    power: number = 1
+
     steers: bool = true
 }
+
+let BURNT = 0.5          -- a fire this large takes the engine's air
 
 -- How well a job is still done. A gun and its barrel are both needed, and of the rest the best part that has the job will
 -- do. A vehicle without such a part doesn't need it.
@@ -32,27 +52,53 @@ fn works(machine: Machine, job: Job, hurt: number) -> number {
     found ?? 1
 }
 
-pub fn able(machine: Machine) -> Able {
-    if machine.lost {
-        return Able(drive: 0, shoot: 0, aim: 0, steers: false)
-    }
+-- How well the best man with a job does it, with his hands and with his feet. Where nobody sits, nothing is hurt.
+fn man_at(machine: Machine, job: Job) -> (number, number) {
+    var hands = 0.0
+    var feet = 0.0
+    var sits = false
 
-    var rolls = 1.0
+    for (i, man) in machine.men {
+        if machine.vehicle.parts[i].job == job and not machine.empty[i] {
+            sits = true
 
-    for (i, part) in machine.vehicle.parts.enumerate() {
-        if part.job == .Wheel and state(machine, i) == .Out {
-            rolls *= 0.6
+            if not machine.busy.has(i) {
+                hands = math.max(hands, man.hands())
+                feet = math.max(feet, man.feet())
+            }
         }
     }
 
-    let driver = works(machine, .Driver, 0.7)
-    let gunner = works(machine, .Gunner, 0.8)
+    if sits { (hands, feet) } else { (1, 1) }
+}
+
+-- How well the machine itself drives, whoever is at the wheel, beside what `rivet.car` knows by itself: cylinders that are
+-- gone, heat and flat tyres.
+pub fn rolls(machine: Machine) -> number {
+    if left(machine, .Fuel) == 0 {
+        return 0
+    }
+
+    works(machine, .Engine, 1) * works(machine, .Gearbox, 0.6) * if machine.fire > BURNT { 0.4 } else { 1 }
+}
+
+pub fn able(machine: Machine) -> Able {
+    if machine.lost {
+        return Able(drive: 0, shoot: 0, aim: 0, loads: 0, sees: 0, power: 0, steers: false)
+    }
+
+    let (steers, pedals) = man_at(machine, .Driver)
+    let (gunner, _) = man_at(machine, .Gunner)
+    let (loader, _) = man_at(machine, .Commander)
 
     Able(
-        drive: driver * works(machine, .Engine, 0.5) * works(machine, .Gearbox, 0.6) * rolls,
+        drive: pedals * rolls(machine),
         shoot: gunner * works(machine, .Gun, 0.6),
         aim: gunner * works(machine, .TurretRing, 0.4),
-        steers: driver > 0,
+        loads: loader,
+        sees: works(machine, .Sight, 0.5),
+        power: works(machine, .Battery, 0.5) * works(machine, .TurretRing, 0),
+        steers: steers > 0,
     )
 }
 
@@ -136,16 +182,26 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
         said.push("Damaged: {named(.Hurt)}.")
     }
 
-    if machine.lost {
-        said.push(if works(machine, .Ammunition, 1) > 0 { "Its crew is beaten: the car is lost." } else { "It blew up." })
+    if machine.powder > 0 {
+        said.push(if machine.powder > 0.1 { "Its powder burns: jump out!" } else { "Its powder smoulders: nothing puts that out." })
         return said.join(" ")
+    }
+
+    if machine.fire > 0 {
+        said.push("Its fuel burns.")
+    }
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if machine.holes[i] > 0 and left(machine, part.job) > 0 and states[i] != nil {
+            said.push(runs(part.job, left(machine, part.job) * litres(machine.vehicle, part.job) / runs_out(machine.holes[i])))
+        }
     }
 
     let can = able(machine)
     let lost: [string] = []
 
-    for (left, what) in [(can.drive, "drive"), (can.shoot, "shoot"), (can.aim, "turn the turret")] {
-        if left == 0 {
+    for (left, job, what) in [(can.drive, Job.Engine, "drive"), (can.shoot, Job.Gun, "shoot"), (can.aim, Job.TurretRing, "turn the turret")] {
+        if left == 0 and has(machine, job) {
             lost.push(what)
         }
     }
@@ -154,9 +210,16 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
         said.push("It can't {lost.join(" or ")}.")
     }
 
-    if machine.burning {
-        said.push("It burns.")
+    said.join(" ")
+}
+
+-- What runs out, and how long it lasts.
+fn runs(job: Job, lasts: number) -> string {
+    let what = match job {
+        Radiator => "Water"
+        Fuel => "Fuel"
+        _ => "Oil"
     }
 
-    said.join(" ")
+    "{what} runs out: {if lasts < 100 { "{math.ceil(lasts / 5) * 5} s" } else { "{math.round(lasts / 60)} min" }}."
 }
