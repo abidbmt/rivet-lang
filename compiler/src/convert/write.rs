@@ -4840,6 +4840,13 @@ impl<'g, 'a> Writer<'g, 'a> {
             Some(v) if w.is_read(v) => w.g.var_name(v),
             _ => "_".to_string(),
         };
+        if let [e] = exprs
+            && let Some((text, pattern)) = super::infer::matches_of(e)
+        {
+            let names: Vec<String> = vs.iter().map(|&v| name(self, v)).collect();
+            self.match_for(s, names, text, pattern, body);
+            return;
+        }
         let (iter, kind) = match exprs.first().map(|e| &e.kind) {
             Some(ExprKind::Call(f, args))
                 if args.len() == 1
@@ -4918,6 +4925,43 @@ impl<'g, 'a> Writer<'g, 'a> {
         } else {
             self.line(&format!("for ({k}, {v}) in {src} {{"));
         }
+        self.loops.push((self.ret_stack.len(), true));
+        self.block(body);
+        self.loops.pop();
+        self.line("}");
+    }
+
+    /// `for key, value in string.gmatch(line, "(%w+)=(%w*)") do`: each match,
+    /// with a name for every capture of the pattern.
+    fn match_for(
+        &mut self,
+        s: &Stmt,
+        mut names: Vec<String>,
+        text: &Expr,
+        pattern: &Expr,
+        body: &Block,
+    ) {
+        let n = super::infer::match_gives(pattern).map_or(1, |gives| gives.len());
+        if names.iter().skip(n).any(|name| name != "_") {
+            self.note(
+                s.line,
+                "a `for` over `string.gmatch` that names more than its pattern is seen to capture",
+                true,
+            );
+            return;
+        }
+        names.resize(n, "_".to_string());
+        let names = match names.as_slice() {
+            [one] => one.clone(),
+            many => format!("({})", many.join(", ")),
+        };
+        let [text, pattern] = [text, pattern].map(|e| match self.ty(e) {
+            Ty::Dyn => format!("({} as? string)!", self.expr(e, L_CAST).at(L_CAST)),
+            _ => self.expr_needed(e, L_ANY),
+        });
+        self.line(&format!(
+            "for {names} in string.gmatch({text}, {pattern}) {{"
+        ));
         self.loops.push((self.ret_stack.len(), true));
         self.block(body);
         self.loops.pop();

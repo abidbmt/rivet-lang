@@ -192,6 +192,18 @@ let trimmed: string = string.match(line, "^%s*(.-)%s*$")
 let (first, last) = string.find(line, "%d+") ?? (0, 0)
 ```
 
+A `for` over `string.gmatch` goes over every match in the text, each what `string.match` gives, and never `nil`. The pattern is written in the call when it has several captures, and the matches aren't a value to keep.
+
+```rivet
+for word in string.gmatch("rope lamp map", "%a+") {
+    print(word)
+}
+
+for (key, value) in string.gmatch("gold=40 rope=3", "(%w+)=(%w*)") {
+    print("{key}: {value}")
+}
+```
+
 `int.parse(text)` reads a whole number from text, and gives `nil` when the text holds none, or one past 9,007,199,254,740,991 either way, where whole numbers stop being exact. `number.parse(text)` reads any number, and gives `nil` for an infinity or NaN. Both read what Luau's `tonumber` does: spaces around the number, `0x1F`, `1e3`.
 
 ```rivet
