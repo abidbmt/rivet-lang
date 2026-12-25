@@ -45,7 +45,10 @@ From     the words of the output at which second 0 is, for the film and for the 
 Film     from when to when, in seconds.
 Stills   at which seconds. The check here draws them, and more up to six.
 Question one line, one question. What else to look at goes into the text below.
-Run      in place of Film, Camera and Stills when only numbers or the output are wanted: `Run: 0 to 80 s`.
+         The run keeps itself, if the game has the key U (`rivet.here`): a question that comes later needs no new film.
+         `python3 tools/here.py 91-farm-things-6 --at 12` opens second 12 of it here, `--eye` from anywhere.
+Run      in place of Film, Camera and Stills when only numbers or the output are wanted: `Run: 0 to 80 s`. It doesn't keep
+         itself, since keeping costs time.
 Again    only for a place that was filmed already: why the film that is there doesn't answer.'''
 
 FIELDS = ("For", "Place", "Plays", "Camera", "From", "Film", "Stills", "Question", "Run", "Again", "Checked")
@@ -137,6 +140,18 @@ Run.Heartbeat:Connect(function()
 	end
 end)
 ```
+"""
+
+KEEPS = """
+## It keeps itself
+
+In the copy of the place, before play begins:
+
+```lua
+workspace:SetAttribute("KeepsRun", true)
+```
+
+Bring the whole output of both sides as `{0}-output.txt`, each line with its time, and every line with `RIVET-HERE` whole: about 0.9 MB a minute. A later question to this run is answered from them: `python3 tools/here.py {0} --at 12`.
 """
 
 
@@ -409,8 +424,8 @@ def refused(job, build):
     return out
 
 
-def send(job, build, sees):
-    """Puts it into the PC's row, with what was seen here and the camera for the PC."""
+def send(job, build, sees, keeps=False):
+    """Puts it into the PC's row, with what was seen here, the camera for the PC, and whether the run keeps itself."""
     to = f"{MACHINE}/queue/{job.name}.md"
     for there in (to, f"{MACHINE}/done/{job.name}", f"{MACHINE}/done/{job.name}.md"):
         if os.path.exists(there):
@@ -421,7 +436,8 @@ def send(job, build, sees):
     # After the last of its lines, so that they stay together.
     last = max(m.end() for m in LINE.finditer(text))
     with open(to, "w", encoding="utf-8") as f:
-        f.write(text[:last] + "\n" + said + text[last:] + "\n" + (ON_THE_PC.format(job.eye) if job.eye else ""))
+        f.write(text[:last] + "\n" + said + text[last:] + "\n" + (ON_THE_PC.format(job.eye) if job.eye else "")
+                + (KEEPS.format(job.name) if keeps else ""))
     return to, None
 
 

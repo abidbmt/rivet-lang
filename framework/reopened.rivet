@@ -107,6 +107,10 @@ pub struct Reopened[N, O, K, H, E] {
     -- `leads()`. Then all of it goes as it went, and nothing is led by the player's hands.
     beside: int? = nil
 
+    -- The player's own thing ends each step where it was then, whatever the rules make of its hands: to look at what
+    -- happened, also after another's bullet, which no hands of the player's say.
+    as_it_went: bool = false
+
     -- The step of this server at which the moment begins: until then everybody stands as they did in its first.
     starts: int = 12 * RATE
     part_sends: Sending[HereServer[N, E]]
@@ -201,6 +205,10 @@ pub struct Reopened[N, O, K, H, E] {
         host.rules.step = |thing, at| {
             if thing.player != nil and at.tick > self.starts {
                 real(thing, at)
+
+                if self.as_it_went and thing.id == self.me?.id {
+                    self.set_right(at.tick)
+                }
             }
         }
 
@@ -273,19 +281,46 @@ pub struct Reopened[N, O, K, H, E] {
         }
     }
 
+    -- Where the player's thing was after this step of then, if the rules left it elsewhere. The witness looks at a thing in
+    -- one step of four, so what is a hair off is the rules' own and nearer to the truth.
+    fn set_right(self, tick: int) {
+        let me = self.me ?? return
+        let scene = self.scene!
+        let then = self.then(tick)
+        let thing = scene.thing(me.id, scene.had(then)) ?? return
+        let rules = self.host.rules
+        let place = rules.place ?? return
+        let was = place(thing)?.Position ?? return
+        let far = if let now = place(me) { (now.Position - was).Magnitude } else { math.huge }
+
+        if then <= self.read().till and far > 0.5 {
+            let near = rules.near_walks.copy(thing.near)
+            later(near, tick - then)
+            rules.near_walks.wind(near, self.host.clock, tick)
+            me.near = rules.near_sends.filled(near, me.near)
+        }
+    }
+
     -- The player's thing as it was at a check.
     fn put(self, check: HereCheck, tick: int) {
         let me = self.me ?? return
         let rules = self.host.rules
         let (near, _) = rules.near_sends.read(buffer.fromstring(check.near), 0, nil)
-        let (own, _) = rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
         later(near, tick - check.tick)
-        later(own, tick - check.tick)
         rules.near_walks.wind(near, self.host.clock, tick)
-        rules.own_walks.wind(own, self.host.clock, tick)
 
         -- What is never sent stays as this side has it.
         me.near = rules.near_sends.filled(near, me.near)
+        self.put_own(check, tick)
+    }
+
+    -- Only what the player alone is sent of it.
+    fn put_own(self, check: HereCheck, tick: int) {
+        let me = self.me ?? return
+        let rules = self.host.rules
+        let (own, _) = rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
+        later(own, tick - check.tick)
+        rules.own_walks.wind(own, self.host.clock, tick)
         me.own_part = rules.own_sends.filled(own, me.own())
     }
 
@@ -309,6 +344,7 @@ pub struct Reopened[N, O, K, H, E] {
         let part = self.read()
         let scene = self.scene!
         let ago = |tick: int| string.format("%6.2f", (tick - part.pressed) / RATE)
+        print("HERE begins {ago(self.first)}")
         print("HERE pressed at step {part.pressed}, kept {part.first} to {part.till}; the player is thing {part.me}, with {part.taped.filter(|taped| taped.checks.len() > 0).len()} players in it")
 
         if let place = self.host.rules.place {
@@ -359,6 +395,10 @@ pub struct Reopened[N, O, K, H, E] {
     -- What the same hands gave under the rules as they are now.
     fn tell_others(self) {
         let part = self.read()
+
+        if self.as_it_went {
+            return
+        }
 
         for (tick, text) in self.others {
             print("HERE again {string.format("%6.2f", (tick - part.pressed) / RATE)}: {string.sub(text, 1, 600)}")
