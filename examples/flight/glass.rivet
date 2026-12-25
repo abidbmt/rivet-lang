@@ -199,7 +199,15 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
     pen.say("{string.format("%.1f", glass.most)} G", Vector2(24, 700), SMALL, .Left)
     pen.say("{math.round(inside.alpha)}°", Vector2(24, 760), SMALL, .Left)
 
-    pen.say(if gun.left > 0 { "GUN {gun.left}" } else { "EMPTY" }, Vector2(pen.size.X - 24, 700), SMALL, .Right)
+    pen.say(if gun.left > 0 { "GUN {gun.left}" } else { "NEW IN {math.ceil(gun.loads / 60)}" }, Vector2(pen.size.X - 24, 700), SMALL, .Right)
+
+    if gun.downs > 0 {
+        pen.say("DOWN {gun.downs}", Vector2(pen.size.X - 24, 760), SMALL, .Right)
+    }
+
+    if gun.hurt > 0.05 {
+        pen.say("HURT {math.round(gun.hurt * 100)}%", Vector2(24, 820), SMALL, .Left)
+    }
 
     -- The way it heads, along the foot.
     let heads = (math.deg(math.atan2(nose.X, -nose.Z)) + 360) % 360
