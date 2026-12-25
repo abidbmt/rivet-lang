@@ -85,7 +85,7 @@ end
 	end
 
 	for _, g: {any} in table.clone(greeters) do
-		local g_stays: {any} = g.stays
+		local g_stays: {any} = g[2]
 		local stay = g_stays[player]
 
 		if stay ~= nil then
@@ -120,13 +120,13 @@ end
 end
 
 @native function greet(g: {any}, player)
-	if not g.live or g.stays[player] ~= nil then
+	if not g[3] or g[2][player] ~= nil then
 		return
 	end
 
 	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-	local run = g.heard
-	g.stays[player] = stay
+	local run = g[1]
+	g[2][player] = stay
 
 	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:119", function()
 		rivet_run(run, player, stay)

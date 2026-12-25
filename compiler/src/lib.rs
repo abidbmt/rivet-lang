@@ -504,6 +504,9 @@ fn given_ids(program: &mut typed::Program, file: &SourceFile) {
 
 /// A checked program as every later stage reads it.
 fn ready(mut program: typed::Program, file: &SourceFile) -> typed::Program {
+    if file.dir.as_deref().is_some_and(|d| !project::own_luau(d)) {
+        program.closed = program.exports.drain(..).map(|e| e.path).collect();
+    }
     program.erase_distinct();
     program.carry();
     // How entity structs are kept is chosen before any optimization level,

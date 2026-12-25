@@ -3651,6 +3651,7 @@ impl<'a> Checker<'a> {
                     }
                     if self.parts[m].name == crate::framework::SENDING {
                         self.p.sending = Some(sid);
+                        self.p.made.push(sid);
                     }
                     if self.parts[m].name == crate::framework::WALKS {
                         self.walkers.push(sid);
@@ -4266,6 +4267,7 @@ impl<'a> Checker<'a> {
         });
         self.p.types.struct_names.push("Aim".to_string());
         self.aim = Some(sid);
+        self.p.made.push(sid);
         sid
     }
 

@@ -1847,13 +1847,7 @@ pub fn baseplate() -> Dom {
 /// setting as it is.
 pub fn place_settings(dir: &Path) -> Result<bool, String> {
     use crate::packages::toml;
-    // A place of several takes its own rivet.toml's, or else the game's.
-    let mut path = dir.join(crate::packages::MANIFEST);
-    if !path.is_file()
-        && let Ok(game) = game_of(dir)
-    {
-        path = game.root.join(crate::packages::MANIFEST);
-    }
+    let path = place_manifest(dir);
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(false);
     };
@@ -1867,6 +1861,11 @@ pub fn place_settings(dir: &Path) -> Result<bool, String> {
             match (key.as_str(), v) {
                 ("authority", toml::Val::Str(s)) if s == "server" => server = true,
                 ("authority", toml::Val::Str(s)) if s == "automatic" => server = false,
+                // `own_luau` reads it.
+                ("luau", toml::Val::Bool(_)) => {}
+                ("luau", _) => {
+                    return Err(at(format!("line {line}: `luau` is true or false")));
+                }
                 ("authority", _) => {
                     return Err(at(format!(
                         "line {line}: `authority` is \"server\" or \"automatic\""
@@ -1874,13 +1873,95 @@ pub fn place_settings(dir: &Path) -> Result<bool, String> {
                 }
                 _ => {
                     return Err(at(format!(
-                        "line {line}: `{key}` is not a setting `[place]` has; it has `authority`"
+                        "line {line}: `{key}` is not a setting `[place]` has; it has `authority` and `luau`"
                     )));
                 }
             }
         }
     }
     Ok(server)
+}
+
+/// The `rivet.toml` whose `[place]` a place goes by: its own, or else the
+/// game's.
+fn place_manifest(dir: &Path) -> PathBuf {
+    let own = dir.join(crate::packages::MANIFEST);
+    match game_of(dir) {
+        Ok(game) if !own.is_file() => game.root.join(crate::packages::MANIFEST),
+        _ => own,
+    }
+}
+
+/// Whether Luau code besides Rivet's may require this game's files: a script
+/// among what `place/` keeps, or, for scripts only Studio holds, `rivet.toml`:
+///
+/// ```toml
+/// [place]
+/// luau = true
+/// ```
+///
+/// Any other game's files are closed to Luau (`luau::exports`), so the
+/// compiler knows every caller of a `pub` function, and its structs are kept
+/// as is fastest. A script that only Studio holds and that requires one is
+/// told these two lines. What can't be read counts as Luau.
+pub fn own_luau(dir: &Path) -> bool {
+    use crate::packages::toml;
+    let asked = std::fs::read_to_string(place_manifest(dir))
+        .ok()
+        .and_then(|text| toml::parse(&text).ok())
+        .is_some_and(|tables| {
+            let mut place = tables.iter().filter(|t| t.name == "place");
+            place.any(|t| {
+                let mut entries = t.entries.iter();
+                entries.any(|(k, v, _)| k == "luau" && *v == toml::Val::Bool(true))
+            })
+        });
+    let kept = [
+        Some(dir.join(KEPT)),
+        root_of(dir).ok().map(|r| r.join(KEPT)),
+    ];
+    asked || kept.iter().flatten().any(|at| scripts(at))
+}
+
+/// Whether a folder of `place/` holds a script: a file of its own, or one
+/// inside a model, which takes a look at the whole model.
+fn scripts(at: &Path) -> bool {
+    let (mut folders, mut models) = (vec![at.to_path_buf()], Vec::new());
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = path.path();
+            match path.extension().and_then(|x| x.to_str()) {
+                _ if path.is_dir() => folders.push(path),
+                Some("luau" | "lua") => return true,
+                Some("rbxm" | "rbxmx") => models.push(path),
+                _ => {}
+            }
+        }
+    }
+    models.iter().any(|model| holds_script(model))
+}
+
+/// Whether a kept model holds a script. The editor asks with each letter
+/// typed, so what a file held is known until it changes.
+fn holds_script(model: &Path) -> bool {
+    type Known = std::collections::BTreeMap<PathBuf, (u64, std::time::SystemTime, bool)>;
+    static KNOWN: std::sync::Mutex<Known> = std::sync::Mutex::new(Known::new());
+    let now = std::fs::metadata(model).and_then(|m| Ok((m.len(), m.modified()?)));
+    if let Ok((size, time)) = now
+        && let Some(&(s, t, holds)) = KNOWN.lock().unwrap().get(model)
+        && (s, t) == (size, time)
+    {
+        return holds;
+    }
+    let holds = read_kept(model).map_or(true, |dom| {
+        let mut classes = dom.instances.iter().map(|i| i.class.as_str());
+        classes.any(|c| matches!(c, "Script" | "LocalScript" | "ModuleScript"))
+    });
+    if let Ok((size, time)) = now {
+        let mut known = KNOWN.lock().unwrap();
+        known.insert(model.to_path_buf(), (size, time, holds));
+    }
+    holds
 }
 
 /// Server Authority in a place: `Workspace.AuthorityMode = Server` needs the

@@ -1456,6 +1456,9 @@ pub struct Program {
     pub sendings: Vec<TypeId>,
     /// `rivet.sending`'s `Sending[T]`, in a program that reads it.
     pub sending: Option<StructId>,
+    /// The structs whose values Rivet's runtime makes: `Sending[T]`, and
+    /// what an action is told, `Aim`.
+    pub made: Vec<StructId>,
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
@@ -1572,6 +1575,9 @@ pub struct Program {
     /// What each of the game's files gives Luau code that requires it: its
     /// `pub` functions, structs and enums (`luau::exports`).
     pub exports: Vec<Export>,
+    /// The paths of the files that would be in `exports`, had the game Luau
+    /// of its own (`project::own_luau`).
+    pub closed: Vec<String>,
     /// Each string with values that a `print` or `warn` shows as written,
     /// by its `Interp`, with each value's text as written between its
     /// braces: on Roblox the line is structured, the template and the
@@ -1870,6 +1876,79 @@ impl Program {
             }
         }
         self.closed(sent)
+    }
+
+    /// The structs whose tables something besides the Luau Rivet writes for
+    /// them reads or makes, so each field stays under its name: those a save
+    /// keeps, those a remote or Luau code is given, those given to Roblox or
+    /// taken from it as an `any`, those Rivet's runtime makes, as an `Aim`,
+    /// and those any of them holds. Every other plain struct can
+    /// be an array (`Storage::arrays`).
+    ///
+    /// A generic function's `T` that it gives as an `any` is every type a
+    /// call puts there: `rivet.act` reads a game's own `Hands` so.
+    pub fn seen(&self) -> Vec<bool> {
+        let (kept, sent) = (self.kept(), self.sent());
+        let own = |(s, def): (usize, &StructDef)| {
+            kept[s]
+                || sent[s]
+                || self.made.contains(&(s as StructId))
+                || def.per_player
+                || def.tag.is_some()
+                || def.children.is_some()
+                || def.entity.is_some()
+                || def.input.is_some()
+                || def.asset
+                || def.value
+        };
+        let mut seen: Vec<bool> = self.structs.iter().enumerate().map(own).collect();
+        let mut work: Vec<TypeId> = self.types.any_as();
+        work.extend(self.types.as_any());
+        for (s, def) in self.structs.iter().enumerate() {
+            if seen[s] {
+                work.extend(def.fields.iter().map(|(_, ty, _)| *ty));
+            }
+        }
+        // What stands in each type parameter's place, a generic struct's and
+        // enum's by the types it is written with.
+        let mut put: HashMap<TypeId, Vec<TypeId>> = HashMap::default();
+        for (param, ty) in self.types.put() {
+            put.entry(param).or_default().push(ty);
+        }
+        for ty in self.types.all() {
+            let (params, args) = match ty {
+                Ty::Struct(s, args) => (&self.structs[*s as usize].params, args),
+                Ty::OwnEnum(e, args) => (&self.enums[*e as usize].params, args),
+                _ => continue,
+            };
+            for (&param, &ty) in params.iter().zip(args) {
+                put.entry(param).or_default().push(ty);
+            }
+        }
+        let mut done: HashSet<TypeId> = HashSet::default();
+        while let Some(ty) = work.pop() {
+            if !done.insert(ty) {
+                continue;
+            }
+            self.types.each_in(ty, &mut |at, ty| match ty {
+                Ty::Struct(s, _) if !seen[*s as usize] => {
+                    seen[*s as usize] = true;
+                    let fields = &self.structs[*s as usize].fields;
+                    work.extend(fields.iter().map(|(_, ty, _)| *ty));
+                }
+                Ty::OwnEnum(e, _) => {
+                    let cases = &self.enums[*e as usize].cases;
+                    work.extend(
+                        cases
+                            .iter()
+                            .flat_map(|c| c.fields.iter().map(|(_, ty)| *ty)),
+                    );
+                }
+                Ty::Param(_) => work.extend(put.remove(&at).unwrap_or_default()),
+                _ => {}
+            });
+        }
+        seen
     }
 
     /// `kept` with every struct a kept one holds.

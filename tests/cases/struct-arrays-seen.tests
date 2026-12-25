@@ -1,0 +1,6 @@
+ok    Roblox reads a struct's fields by their names
+ok    Roblox's own table is a struct
+ok    a struct goes through a BindableEvent whole
+ok    generic code gives Roblox a struct
+ok    one of the game's own is an array
+5 tests: 5 passed, 0 failed

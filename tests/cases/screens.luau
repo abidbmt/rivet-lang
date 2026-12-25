@@ -211,7 +211,7 @@ end
 sign.Parent = workspace
 round += 1
 rivet_show(rivet_shows[1])
-local wares: {any} = {{name = "hat", price = 5, stock = 2}, {name = "cap", price = 3, stock = 1}}
+local wares: {any} = {{"hat", 5, 2}, {"cap", 3, 1}}
 local stall = Instance.new("Folder")
 stall.Name = "Stall"
 
@@ -222,34 +222,34 @@ do
 				local _16 = Instance.new("StringValue")
 
 				local function _17(ware: {any})
-					_16.Name = ware.name
+					_16.Name = ware[1]
 				end
 
 				_17(ware)
-				rivet_field(_15, _17, "name")
+				rivet_field(_15, _17, 1)
 
 				local function _18(ware: {any})
-					_16.Value = `{ware.name}: {ware.price}`
+					_16.Value = `{ware[1]}: {ware[2]}`
 				end
 
 				_18(ware)
-				rivet_field(_15, _18, "name")
-				rivet_field(_15, _18, "price")
+				rivet_field(_15, _18, 1)
+				rivet_field(_15, _18, 2)
 				_16.Parent = stall
 				rivet_made(_15, _16)
 			end
 
 			do
-				if ware.stock == 0 then
+				if ware[3] == 0 then
 					do
 						local _19 = Instance.new("BoolValue")
 
 						local function _20(ware: {any})
-							_19.Name = ware.name .. " sold out"
+							_19.Name = ware[1] .. " sold out"
 						end
 
 						_20(ware)
-						rivet_field(_15, _20, "name")
+						rivet_field(_15, _20, 1)
 						_19.Parent = stall
 						rivet_made(_15, _19)
 					end
@@ -262,7 +262,7 @@ do
 		end
 	end
 
-	rivet_rows(stall, _13, true, "flat", { name = true, price = true }, rivet_shows[4])
+	rivet_rows(stall, _13, true, "flat", { [1] = true, [2] = true }, rivet_shows[4])
 end
 
 stall.Parent = workspace
@@ -293,8 +293,8 @@ local function reprice(player, rivet_b)
 
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
-	;(wares[i] or rivet_past_end(wares, i)).price = price
-	rivet_show(rivet_shows[4], wares[i], "price")
+	;(wares[i] or rivet_past_end(wares, i))[2] = price
+	rivet_show(rivet_shows[4], wares[i], 2)
 end
 
 remote_reprice.OnServerEvent:Connect(rivet_thread("remote `reprice`", reprice, true, nil, 1))
@@ -326,7 +326,7 @@ local function restock(player, rivet_b)
 
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
-	;(wares[i] or rivet_past_end(wares, i)).stock = stock
+	;(wares[i] or rivet_past_end(wares, i))[3] = stock
 	rivet_show(rivet_shows[4])
 end
 
@@ -334,7 +334,7 @@ remote_restock.OnServerEvent:Connect(rivet_thread("remote `restock`", restock, t
 rivet_said[2] = {"restock", rivet_unpack.restock, "v", "v"}
 
 local function reload(player)
-	wares = {{name = "hat", price = (wares[1] or rivet_past_end(wares, 1)).price, stock = 2}, {name = "cap", price = 3, stock = 1}}
+	wares = {{"hat", (wares[1] or rivet_past_end(wares, 1))[2], 2}, {"cap", 3, 1}}
 	rivet_show(rivet_shows[4])
 end
 

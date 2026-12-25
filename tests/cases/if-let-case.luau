@@ -3,12 +3,12 @@ local Doing_Walking = table.freeze({"Walking"})
 local Doing2_Rock = table.freeze({"Rock"})
 
 local function told(man: {any})
-	if man.doing == "Down" then
-		local ends = man.doing_1
+	if man[1] == "Down" then
+		local ends = man[2]
 		return `down {ends}`
 	else
-		if man.doing == "Hitting" then
-			local what, next_ = man.doing_1, man.doing_2
+		if man[1] == "Hitting" then
+			local what, next_ = man[2], man[3]
 			return `hits {what[1] == "Tree"} {next_}`
 		end
 	end
@@ -18,17 +18,17 @@ end
 
 local function mate(man: {any})
 	local out: number = 0
-	local man_mate: {any}? = man.mate
+	local man_mate: {any}? = man[5]
 	local it: {any}? = man_mate
 
 	if it ~= nil then
-		if it.doing == "Down" then
-			local ends = it.doing_1
+		if it[1] == "Down" then
+			local ends = it[2]
 			out += ends
 		end
 	end
 
-	local _1 = if man_mate ~= nil then if man_mate.doing == "Walking" then Doing_Walking else {man_mate.doing, man_mate.doing_1, man_mate.doing_2} else nil
+	local _1 = if man_mate ~= nil then if man_mate[1] == "Walking" then Doing_Walking else {man_mate[1], man_mate[2], man_mate[3]} else nil
 
 	if _1 ~= nil and _1[1] == "Down" then
 		local ends = _1[2]
@@ -43,8 +43,8 @@ end
 local function value(man: {any})
 	local _2
 
-	if man.doing == "Down" then
-		local ends = man.doing_1
+	if man[1] == "Down" then
+		local ends = man[2]
 		_2 = ends
 	else
 		_2 = 0
@@ -82,18 +82,18 @@ local function may(n: number)
 end
 
 local function sure(man: {any})
-	local man_mate_: {any}? = man.mate
+	local man_mate_: {any}? = man[5]
 	local mate_: {any}? = man_mate_
 	local it__: {any}? = mate_
 
 	if it__ ~= nil then
-		if it__.doing == "Down" then
-			local ends = it__.doing_1
+		if it__[1] == "Down" then
+			local ends = it__[2]
 			return `{ends}`
 		end
 	end
 
-	local doing: {any}? = if man_mate_ ~= nil then if man_mate_.doing == "Walking" then Doing_Walking else {man_mate_.doing, man_mate_.doing_1, man_mate_.doing_2} else nil
+	local doing: {any}? = if man_mate_ ~= nil then if man_mate_[1] == "Walking" then Doing_Walking else {man_mate_[1], man_mate_[2], man_mate_[3]} else nil
 
 	if doing ~= nil and doing[1] == "Down" then
 		local ends = doing[2]
@@ -103,8 +103,8 @@ local function sure(man: {any})
 	return "no"
 end
 
-local a: {any} = {doing = "Down", doing_1 = 2, doing_2 = false, side = 1, mate = nil}
-local b: {any} = {doing = "Hitting", doing_1 = {"Tree", 2}, doing_2 = 4, side = 0, mate = a}
+local a: {any} = {"Down", 2, false, 1, nil}
+local b: {any} = {"Hitting", {"Tree", 2}, 4, 0, a}
 print(told(a))
 print(told(b))
 print(mate(a))

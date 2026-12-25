@@ -30,7 +30,7 @@ local launched: number = 0
 
 local function launch(car: {any}, at: number)
 	do
-		local _1 = car.id
+		local _1 = car[1]
 		local _2 = #flying.by + 1
 		flying.by[_2] = _1
 		flying.at[_2] = at
@@ -40,7 +40,7 @@ local function launch(car: {any}, at: number)
 end
 
 @native local function fly_on(car: {any}, lap: {any})
-	if not lap.server then
+	if not lap[1] then
 		return
 	end
 
@@ -50,10 +50,13 @@ end
 		local _4 = #flying_by
 
 		for shell = 1, _4 do
-			if flying_at[shell] > car.at - 100 then
+			if flying_at[shell] > car[2] - 100 then
 				_3 += 1
-				flying_by[_3] = flying_by[shell]
-				flying_at[_3] = flying_at[shell]
+
+				if _3 ~= shell then
+					flying_by[_3] = flying_by[shell]
+					flying_at[_3] = flying_at[shell]
+				end
 			end
 		end
 
@@ -66,7 +69,7 @@ end
 
 @native local function hidden(car: {any})
 	local near: number = 0
-	local car_at: number = car.at
+	local car_at: number = car[2]
 
 	do
 		local _6, Mine_at_ = Mine[5], Mine.at
@@ -88,9 +91,9 @@ end
 end
 
 @native local function step(car: {any}, lap: {any})
-	local car_at_: number = car.at + 1
-	car.at = car_at_
-	local lap_server: boolean = lap.server
+	local car_at_: number = car[2] + 1
+	car[2] = car_at_
+	local lap_server: boolean = lap[1]
 	local sure: boolean = lap_server and #flying.by < 9
 
 	if lap_server then
@@ -100,12 +103,12 @@ end
 	if lap_server and car_at_ > 3 then
 		launch(car, -1)
 	elseif car_at_ > 50 then
-		car.at = 0
+		car[2] = 0
 	end
 
-	local load: number = if lap_server then #flying.by else car.fires
+	local load: number = if lap_server then #flying.by else car[3]
 	local mines: number = if not lap_server then 0 else hidden(car)
-	car.fires = load + mines
+	car[3] = load + mines
 	local launched_ = launched
 
 	for i = 1, 3 do
@@ -117,44 +120,37 @@ end
 	end
 
 	launched = launched_
-	local _9 = car.doing
+	local _9 = car[4]
 
 	if _9 == "Crashed" and lap_server then
-		local hard = car.doing_1
+		local hard = car[5]
 		launched += hard
 	elseif _9 == "Crashed" then
-		car.fires = 0
+		car[3] = 0
 	end
 
 	do
 		local _10 = {1}
+		local _11 = 0
 
-		local function _11(_: number)
+		for _12 = 1, #_10 do
+			local _ = _10[_12]
+
 			if sure then
 				rivet_logs:Output("{SECRET == \"\"} {launched}", { ["SECRET == \"\""] = tostring(SECRET == ""), launched = launched })
 			end
 
-			return true
+			_11 += 1
+			_10[_11] = _
 		end
 
-		local _12 = 0
-
-		for _13 = 1, #_10 do
-			local _14 = _10[_13]
-
-			if _11(_14) then
-				_12 += 1
-				_10[_12] = _14
-			end
-		end
-
-		for _13 = #_10, _12 + 1, -1 do
-			_10[_13] = nil
+		for _12 = #_10, _11 + 1, -1 do
+			_10[_12] = nil
 		end
 	end
 
 	fly_on(car, lap)
-	local car_at__: number = car.at
+	local car_at__: number = car[2]
 
 	if car_at__ < 0 or not lap_server then
 		return
@@ -163,11 +159,11 @@ end
 	local _ = rivet_add_Mine(car_at__)
 end
 
-local racing: {any} = {step = step}
-local car: {any} = {id = 2, doing = "Crashed", doing_1 = 100, at = 0, fires = 0}
+local racing: {any} = {step}
+local car: {any} = {2, 0, 0, "Crashed", 100}
 
 for tick = 1, 4 do
-	racing.step(car, {server = true, tick = tick})
+	racing[1](car, {true, tick})
 end
 
-rivet_logs:Output("{car.at} {car.fires} {launched} {flying.len()}", { ["car.at"] = car.at, ["car.fires"] = car.fires, launched = launched, ["flying.len()"] = #flying.by })
+rivet_logs:Output("{car.at} {car.fires} {launched} {flying.len()}", { ["car.at"] = car[2], ["car.fires"] = car[3], launched = launched, ["flying.len()"] = #flying.by })

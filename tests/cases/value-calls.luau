@@ -44,7 +44,7 @@ local function price(unit, rules: {any}, unit_slot)
 		end
 	end
 
-	local rules_worth = rules.worth
+	local rules_worth = rules[1]
 	local first: number = rules_worth(Unit_hp[unit_slot or rivet_slot(Unit, unit)])
 	Unit_hp[unit_slot] += 1
 	return first + rules_worth(Unit_hp[unit_slot]) + Unit_id[unit_slot]
@@ -60,7 +60,7 @@ local function strike(unit, rules: {any}, unit_slot)
 	end
 
 	rivet_logs:Output("{unit.id} is struck", { ["unit.id"] = Unit_id[unit_slot or rivet_slot(Unit, unit)] })
-	rules.struck(unit)
+	rules[2](unit)
 	rivet_logs:Output("{unit.id} stands", { ["unit.id"] = Unit_id[rivet_slot(Unit, unit)] })
 end
 
@@ -93,7 +93,7 @@ local function rest(unit, rules: {any}, unit_slot)
 	end
 
 	rivet_logs:Output("{unit.id} rests", { ["unit.id"] = Unit_id[unit_slot or rivet_slot(Unit, unit)] })
-	rules.after()
+	rules[3]()
 	rivet_logs:Output("{unit.id} is awake", { ["unit.id"] = Unit_id[rivet_slot(Unit, unit)] })
 end
 
@@ -118,7 +118,7 @@ end
 local function _3()
 end
 
-local rules: {any} = {worth = _2, struck = fall, after = _3}
+local rules: {any} = {_2, fall, _3}
 local _4 = {1, 2, 3, 4, 5, 6}
 local _5 = table.create(#_4)
 
@@ -143,7 +143,7 @@ local function ended()
 	return 3
 end
 
-rules.after = ended
+rules[3] = ended
 
 task.spawn(rivet_thread("`spawn` at value-calls.rivet:78", function()
 	rest(units[3] or rivet_past_end(units, 3), rules)

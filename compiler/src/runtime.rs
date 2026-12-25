@@ -4728,7 +4728,7 @@ type RivetSet = {
 @hear local function rivet_set(hears: boolean?): RivetSet
 @hear 	return { list = {}, live = {}, dead = 0, one = nil, hears = hears }
 end
-local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+local function rivet_show_each(set: RivetSet, item: any?, field: any?)
 	local list, live = set.list, set.live
 	for j = 1, #list do
 		local show = list[j]
@@ -4738,7 +4738,7 @@ local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 	end
 end
 -- Small enough that Luau writes it in place at -O2.
-local function rivet_show(set: RivetSet, item: any?, field: string?)
+local function rivet_show(set: RivetSet, item: any?, field: any?)
 	local one = set.one
 	if one ~= nil then
 		one(item, field)
@@ -4747,7 +4747,7 @@ local function rivet_show(set: RivetSet, item: any?, field: string?)
 	end
 end
 -- What follows several of the changes runs once.
-local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+local function rivet_show_sets(item: any?, field: any?, ...: RivetSet)
 	local ran = {}
 	for i = 1, select("#", ...) do
 		local set = select(i, ...)
@@ -5349,7 +5349,7 @@ local function rivet_made(row: any, instance: Instance)
 	end
 end
 @fields-begin
-local function rivet_field(row: any, set: (any) -> (), field: string)
+local function rivet_field(row: any, set: (any) -> (), field: any)
 	local fields = row.fields
 	if fields == nil then
 		row.fields = { [field] = set }
@@ -5412,7 +5412,7 @@ end
 			end
 		end
 	end
-	local function run(item: any?, field: string?)
+	local function run(item: any?, field: any?)
 @fields-begin
 		-- One item's field changed: its row's properties that read it are
 		-- set again, and the row stays. Anything else runs the whole list.
@@ -5672,7 +5672,7 @@ pub fn rows(fields: bool, order: bool, own: bool, of: Screens) -> String {
         params += "own: boolean, ";
     }
     if fields {
-        params += "fields: { [string]: boolean }?, ";
+        params += "fields: { [any]: boolean }?, ";
     }
     if of.costs {
         params += "name: string?, ";

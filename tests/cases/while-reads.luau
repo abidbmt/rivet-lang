@@ -1,29 +1,29 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 @native local function Walk_next(self: {any})
-	if self.row == 0 then
-		local self_shelves: {any} = self.shelves
+	if self[3] == 0 then
+		local self_shelves: {any} = self[1]
 		local self_shelves_len: number = #self_shelves
 
-		while self.row == 0 do
-			local self_at: number = self.at + 1
-			self.at = self_at
+		while self[3] == 0 do
+			local self_at: number = self[2] + 1
+			self[2] = self_at
 
 			if self_at > self_shelves_len then
 				return nil
 			end
 
-			local self_rows: {any} = (self_shelves[self_at] or rivet_past_end(self_shelves, self_at)).items
-			self.rows = self_rows
-			self.row = #self_rows
+			local self_rows: {any} = (self_shelves[self_at] or rivet_past_end(self_shelves, self_at))[1]
+			self[4] = self_rows
+			self[3] = #self_rows
 		end
 	end
 
-	local self_row: number = self.row - 1
-	self.row = self_row
-	return self.rows[self_row + 1] or rivet_past_end(self.rows, self_row + 1)
+	local self_row: number = self[3] - 1
+	self[3] = self_row
+	return self[4][self_row + 1] or rivet_past_end(self[4], self_row + 1)
 end
 
-local walk: {any} = {shelves = {{items = {1, 2}}, {items = {}}, {items = {3}}}, at = 0, row = 0, rows = {}}
+local walk: {any} = {{{{1, 2}}, {{}}, {{3}}}, 0, 0, {}}
 
 while true do
 	local n: number? = Walk_next(walk)

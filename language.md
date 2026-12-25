@@ -2881,6 +2881,8 @@ fn blade_of(kit: Kit, age: number) -> BladeWay {
 ```
 
 Luau code in the place uses a file with its types.
+A game has such code when a script is under its `place/`, or when its `rivet.toml` says `luau = true` under `[place]`.
+In any other game a script that requires a file stops, and the error gives that line.
 Beside `main`, Rivet writes a typed module for each file but `main.rivet`: `Rivet.gems` for `gems.rivet`, `Rivet.shared.look` for `shared/look.rivet`, on the server and on the client.
 It gives the file's `pub` functions, its structs' and enums' functions, and the cases of an enum whose cases hold no values; its `pub` structs and enums are its types.
 Studio, luau-analyze and luau-lsp check each call from Luau as Rivet checks one from Rivet.

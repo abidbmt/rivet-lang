@@ -27,22 +27,22 @@ base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", @native funct
 end, true))
 
 local function grow(t: {any})
-	local before: number = t.size
+	local before: number = t[1]
 	base.Transparency = 0.5
-	print(before + t.size)
+	print(before + t[1])
 end
 
 local function count(t: {any})
-	local t_hits: number = t.hits
+	local t_hits: number = t[2]
 	local before: number = t_hits
 	base.Transparency = 0.25
 	print(before + t_hits)
 end
 
 local function wait_for(t: {any})
-	local before: number = t.hits
+	local before: number = t[2]
 	local found = workspace:WaitForChild("Base", 5)
-	print(before + t.hits)
+	print(before + t[2])
 end
 
 @native local function place()

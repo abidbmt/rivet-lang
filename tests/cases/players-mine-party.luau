@@ -85,7 +85,7 @@ local parties: {any} = {}
 	local _1 = nil
 
 	for _, party: {any} in parties do
-		if table.find(party.members, player) ~= nil then
+		if table.find(party[1], player) ~= nil then
 			_1 = party
 			break
 		end
@@ -95,9 +95,9 @@ local parties: {any} = {}
 end
 
 @native local function show(party: {any})
-	local party_members: {any} = party.members
-	local party_ready: {any} = party.ready
-	local party_pot: {any} = party.pot
+	local party_members: {any} = party[1]
+	local party_ready: {any} = party[2]
+	local party_pot: {any} = party[3]
 
 	for _, member in party_members do
 		local partying: {any} = Partying.of[member]
@@ -179,10 +179,10 @@ local function accept(player)
 	local party: {any}? = party_of(invite_from)
 
 	if party ~= nil then
-		table.insert(party.members, player)
+		table.insert(party[1], player)
 		show(party)
 	else
-		local party: {any} = {members = {invite_from, player}, ready = {}, pot = {}}
+		local party: {any} = {{invite_from, player}, {}, {}}
 		table.insert(parties, party)
 		show(party)
 	end
@@ -229,9 +229,9 @@ local function chip_in(player, rivet_b)
 		return
 	end
 
-	local party_pot_: {any} = party.pot
+	local party_pot_: {any} = party[3]
 	party_pot_[player] = (party_pot_[player] or 0) + math.clamp(coins, 0, 100)
-	party.ready[player] = true
+	party[2][player] = true
 	show(party)
 end
 
@@ -246,7 +246,7 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at players-mine-party.rivet:93
 	end
 
 	do
-		local _2 = party.members
+		local _2 = party[1]
 		local _3 = 0
 
 		for _4 = 1, #_2 do
@@ -263,7 +263,7 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at players-mine-party.rivet:93
 		end
 	end
 
-	party.ready[player] = nil
-	party.pot[player] = nil
+	party[2][player] = nil
+	party[3][player] = nil
 	show(party)
 end, true))

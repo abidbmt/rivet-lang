@@ -65,16 +65,16 @@ task.delay(1, rivet_thread("`after` at kinds-in-order.rivet:29", function()
 end, true))
 
 local function end_(box: {any}, life)
-	local before: number = box.n
+	local before: number = box[1]
 	rivet_life_end(life)
-	local later: number = box.n
+	local later: number = box[1]
 	return `{before}, then {later}`
 end
 
-local box: {any} = {n = 0}
+local box: {any} = {0}
 task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at kinds-in-order.rivet:44", @native function()
 	local _1 = rivet_defer(function()
-		box.n += 1
+		box[1] += 1
 	end)
 
 	while true do
@@ -87,22 +87,22 @@ end)), life))
 rivet_logs:Output("a lifetime ended: {end(box, life)}", { ["end(box, life)"] = end_(box, life) })
 
 local function hear(bell: {any}, life)
-	local before: number = bell.rung
+	local before: number = bell[1]
 
 	life:Connect(rivet_thread("`on` at kinds-in-order.rivet:64", function()
-		bell.rung += 1
+		bell[1] += 1
 	end, true))
 
-	local later: number = bell.rung
+	local later: number = bell[1]
 	return `{before}, then {later}`
 end
 
-rivet_logs:Output("heard at once: {hear(Bell(rung: 0), life)}", { ["hear(Bell(rung: 0), life)"] = hear({rung = 0}, life) })
+rivet_logs:Output("heard at once: {hear(Bell(rung: 0), life)}", { ["hear(Bell(rung: 0), life)"] = hear({0}, life) })
 
 local function turn(guard: {any})
-	local before: number = guard.let_go
+	local before: number = guard[2]
 	local _2
-	local _3 = guard.mode
+	local _3 = guard[1]
 
 	if _3 == 0 then
 		_2 = 1
@@ -111,17 +111,17 @@ local function turn(guard: {any})
 	end
 
 	rivet_go(rivet_goes_Mode, _2, 2, "guard.mode")
-	guard.mode = 1
+	guard[1] = 1
 	rivet_went(guard, "mode")
-	local later: number = guard.let_go
+	local later: number = guard[2]
 	return `{before}, then {later}`
 end
 
-local guard: {any} = {mode = 0, let_go = 0}
+local guard: {any} = {0, 0}
 
 task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at kinds-in-order.rivet:94", @native function()
 	local _4 = rivet_defer(function()
-		guard.let_go += 1
+		guard[2] += 1
 	end)
 
 	while true do

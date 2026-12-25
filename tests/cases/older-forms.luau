@@ -77,7 +77,7 @@ end
 	end
 
 	for _, g: {any} in table.clone(greeters) do
-		local g_stays: {any} = g.stays
+		local g_stays: {any} = g[2]
 		local stay = g_stays[player]
 
 		if stay ~= nil then
@@ -112,13 +112,13 @@ end
 end
 
 @native function greet(g: {any}, player)
-	if not g.live or g.stays[player] ~= nil then
+	if not g[3] or g[2][player] ~= nil then
 		return
 	end
 
 	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-	local run = g.heard
-	g.stays[player] = stay
+	local run = g[1]
+	g[2][player] = stay
 
 	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:119", function()
 		rivet_run(run, player, stay)
@@ -172,16 +172,16 @@ end
 	local top: {any}? = nil
 
 	for _, row: {any} in rows do
-		if top == nil or row.score > (top or error("`top` is nil")).score then
+		if top == nil or row[1] > (top or error("`top` is nil"))[1] then
 			top = row
 		end
 
-		local _8 = row.score
+		local _8 = row[1]
 		local _10
 		local it: {any}? = top
 
 		if it ~= nil then
-			_10 = it.score
+			_10 = it[1]
 		else
 			_10 = nil
 		end
@@ -198,13 +198,13 @@ end
 	end
 
 	if top ~= nil then
-		print((top or error("`top` is nil")).score)
+		print((top or error("`top` is nil"))[1])
 	end
 
 	local t: {any}? = top
 
 	if t ~= nil then
-		print(t.score)
+		print(t[1])
 	end
 
 	return top
@@ -299,10 +299,10 @@ print(crates + shares + scale + list[1])
 print(greeting .. joined .. kind_text .. pick_text(0) .. first_word(1))
 print(rivet_map_len(scores) + local_scores())
 local _15
-local it__: {any}? = top_row({{score = 3}})
+local it__: {any}? = top_row({{3}})
 
 if it__ ~= nil then
-	_15 = it__.score
+	_15 = it__[1]
 else
 	_15 = nil
 end

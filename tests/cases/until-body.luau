@@ -84,7 +84,7 @@ end
 	end
 
 	for _, g: {any} in table.clone(greeters) do
-		local g_stays: {any} = g.stays
+		local g_stays: {any} = g[2]
 		local stay = g_stays[player]
 
 		if stay ~= nil then
@@ -119,13 +119,13 @@ end
 end
 
 @native function greet(g: {any}, player)
-	if not g.live or g.stays[player] ~= nil then
+	if not g[3] or g[2][player] ~= nil then
 		return
 	end
 
 	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-	local run = g.heard
-	g.stays[player] = stay
+	local run = g[1]
+	g[2][player] = stay
 
 	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:119", function()
 		rivet_run(run, player, stay)
@@ -133,11 +133,11 @@ end
 end
 
 @native local function drop_greeter(g: {any})
-	if not g.live then
+	if not g[3] then
 		return
 	end
 
-	g.live = false
+	g[3] = false
 
 	do
 		local _4 = greeters
@@ -157,7 +157,7 @@ end
 		end
 	end
 
-	local g_stays_: {any} = g.stays
+	local g_stays_: {any} = g[2]
 
 	for player, stay in table.clone(g_stays_) do
 		g_stays_[player] = nil
@@ -168,7 +168,7 @@ end
 hear_players()
 
 @native local function Players_entered(self, heard, life)
-	local g: {any} = {heard = heard, stays = {}, live = true}
+	local g: {any} = {heard, {}, true}
 	table.insert(greeters, g)
 
 	for _, player in table.clone(players_in) do
@@ -188,17 +188,17 @@ local spawners: {any} = {}
 local livings: {any} = {}
 
 @native local function life_stops(player, l: {any})
-	local it = l.watch
+	local it = l[4]
 
 	if it ~= nil then
 		rivet_life_end(it)
 	end
 
-	l.watch = nil
-	local life = l.life
-	l.life = nil
-	l.body = nil
-	l.character = nil
+	l[4] = nil
+	local life = l[3]
+	l[3] = nil
+	l[1] = nil
+	l[2] = nil
 	local ended = life
 
 	if ended == nil then
@@ -206,7 +206,7 @@ local livings: {any} = {}
 	end
 
 	for _, s: {any} in table.clone(spawners) do
-		local s_lives: {any} = s.lives
+		local s_lives: {any} = s[2]
 		local own = s_lives[player]
 
 		if own ~= nil then
@@ -225,13 +225,13 @@ end
 		return false
 	end
 
-	local it_ = l.watch
+	local it_ = l[4]
 
 	if it_ ~= nil then
 		rivet_life_end(it_)
 	end
 
-	l.watch = nil
+	l[4] = nil
 	local humanoid = rivet_child_sure(character, "Humanoid")
 
 	if humanoid.Health <= 0 then
@@ -240,27 +240,27 @@ end
 
 	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-	l.body = body
-	l.character = character
-	l.life = life
-	l.watch = watch
+	l[1] = body
+	l[2] = character
+	l[3] = life
+	l[4] = watch
 
 	rivet_tie(humanoid:GetPropertyChangedSignal("Health"):Connect(rivet_thread("`on` at rivet/lives.rivet:86", function()
-		if humanoid.Health <= 0 and l.life == life then
+		if humanoid.Health <= 0 and l[3] == life then
 			life_stops(player, l)
 		end
 	end, true)), watch)
 
 	if RunService:IsRunning() then
 		rivet_tie(humanoid.Died:Connect(rivet_thread("`on` at rivet/lives.rivet:93", function()
-			if l.life == life then
+			if l[3] == life then
 				life_stops(player, l)
 			end
 		end, true)), watch)
 	end
 
 	rivet_tie(body.Destroying:Connect(rivet_thread("`on` at rivet/lives.rivet:100", function()
-		if l.life == life then
+		if l[3] == life then
 			life_stops(player, l)
 		end
 	end, true)), watch)
@@ -285,7 +285,7 @@ local function life_starts(player, l: {any}, body)
 	end
 
 	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-	l.watch = watch
+	l[4] = watch
 
 	rivet_tie(b.ChildAdded:Connect(rivet_thread("`on` at rivet/lives.rivet:126", function()
 		local now = player.Character
@@ -294,7 +294,7 @@ local function life_starts(player, l: {any}, body)
 			now = nil
 		end
 
-		if l.life == nil and now == b then
+		if l[3] == nil and now == b then
 			life_begins(player, l, b)
 		end
 	end, true)), watch)
@@ -307,19 +307,19 @@ end
 		return
 	end
 
-	local character = l.character
+	local character = l[2]
 
 	if character == nil then
 		return
 	end
 
-	if not s.live or l.life == nil or s.lives[player] ~= nil then
+	if not s[3] or l[3] == nil or s[2][player] ~= nil then
 		return
 	end
 
 	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-	local run = s.heard
-	s.lives[player] = life
+	local run = s[1]
+	s[2][player] = life
 
 	task.spawn(rivet_thread("`spawn` at rivet/lives.rivet:148", function()
 		rivet_run(run, player, character, life)
@@ -327,11 +327,11 @@ end
 end
 
 @native local function drop_spawner(s: {any})
-	if not s.live then
+	if not s[3] then
 		return
 	end
 
-	s.live = false
+	s[3] = false
 
 	do
 		local _7 = spawners
@@ -351,7 +351,7 @@ end
 		end
 	end
 
-	local s_lives_: {any} = s.lives
+	local s_lives_: {any} = s[2]
 
 	for player, life in table.clone(s_lives_) do
 		s_lives_[player] = nil
@@ -360,7 +360,7 @@ end
 end
 
 local function lives_come(player, stay)
-	local l: {any} = {body = nil, character = nil, life = nil, watch = nil}
+	local l: {any} = {nil, nil, nil, nil}
 	livings[player] = l
 
 	rivet_tie(player.CharacterAdded:Connect(rivet_thread("`on` at rivet/lives.rivet:172", function(body)
@@ -368,7 +368,7 @@ local function lives_come(player, stay)
 	end, true)), stay)
 
 	rivet_tie(player.CharacterRemoving:Connect(rivet_thread("`on` at rivet/lives.rivet:176", function(body)
-		local l_body = l.body
+		local l_body = l[1]
 
 		if l_body == nil or l_body == body then
 			life_stops(player, l)
@@ -398,7 +398,7 @@ end
 hear_lives()
 
 @native local function Players_spawned(self, heard, life)
-	local s: {any} = {heard = heard, lives = {}, live = true}
+	local s: {any} = {heard, {}, true}
 	table.insert(spawners, s)
 
 	for _, player in Players_playing(Players) do
