@@ -4,7 +4,7 @@ use numbers.{OPEN_NEAR, RAISE_NEAR}
 use rivet.effect.{flinch}
 use rivet.melee.{Fighting}
 use rivet.window.{fit, room}
-use visit.{chest_at, finds, last_found, visit}
+use visit.{at_steps, chest_at, finds, last_found, visit}
 use why.{told_of, why, words}
 
 -- What the player is told: their health and what the shield still takes, the two friends' health, what to do, and
@@ -27,6 +27,9 @@ client var from = Vector2.zero
 client var found = ""
 client var founds = 0
 client var clock = 0.0
+
+-- Whether one waits at the steps for the others.
+client var waits = false
 
 client fn share(near: Near) -> number {
     math.clamp(near.fight.health / kind_of(near).kit.health, 0, 1)
@@ -78,6 +81,7 @@ pub client fn draw_hud() {
     first = if friends.len() > 0 { share(friends[1].near) } else { -1 }
     second = if friends.len() > 1 { share(friends[2].near) } else { -1 }
     prompt = prompt_for(me, friends)
+    waits = at_steps(me)
     let (name, times) = last_found()
 
     if times != founds {
@@ -95,10 +99,15 @@ client fn task() -> string {
         Coming => "Something heard you. Stay together"
         Wave(_) => "{visit.left} enemies are left"
         Lull(_) => "Quiet, for now. {visit.left} enemies are left"
-        Free => "It is over. Go back up the steps"
+        Free => if let left = visit.ends_in {
+            if waits { "The others have {left} seconds to come" } else { "Up the steps within {left} seconds, or the crypt keeps you" }
+        } else {
+            "It is over. Go back up the steps"
+        }
         Over(_) => match finds() {
             Yours => "You got out. What you found is yours"
             Saving => "You got out. Saving what you found"
+            Late => "You got out. What you found is saved as soon as Roblox answers"
             Nothing => "This visit is over. The next one begins in a moment"
             Lost => "The crypt keeps you, and what you found"
         }

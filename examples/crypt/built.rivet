@@ -1,8 +1,9 @@
 use rivet.loading.{breathe}
 use chest.{draw_chests}
 use lamps.{light_up}
-use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before, walls_over}
-use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
+use looks.{PASSAGE}
+use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before, walls_over, widest}
+use masonry.{Piece, Plan, SPRING, TOP, floor_piece, plan_crypt, square_key, wall_pieces}
 use numbers.{METRE}
 use rooms.{Room, Wall}
 
@@ -216,9 +217,26 @@ pub fn blocks_in(walls: [Stretch]) -> [BasePart] {
     blocks
 }
 
--- What closes the picture then, for whoever looks along the wall: dark stone round the space that isn't drawn. Its back,
--- its floor, and its ends, each a place and a size. A wall that ends at a door is open there: one looks into the door.
-fn round(wall: Stretch) -> [(Vector3, Vector3)] {
+enum Kind { Back, Floor, End }
+
+-- One side of the space behind a wall that isn't drawn.
+pub struct Side {
+    wall: Stretch
+    kind: Kind
+
+    -- The way from inside that space to this side.
+    way: Vector3
+    at: Vector3
+    size: Vector3
+
+    fn key(self) -> string {
+        "{self.at} {self.way}"
+    }
+}
+
+-- What closes the picture then, for whoever looks along the wall: stone round the space that isn't drawn. Its back, its
+-- floor, and its ends. A wall that ends at a door is open there: one looks into the door.
+fn round(wall: Stretch) -> [Side] {
     let across = Vector3(math.abs(wall.out.X), 0, math.abs(wall.out.Z))
     let along = Vector3(across.Z, 0, across.X)
     let up = Vector3(0, TOP, 0)
@@ -226,21 +244,96 @@ fn round(wall: Stretch) -> [(Vector3, Vector3)] {
     let middle = wall.at - wall.out * (CELL / 2)
 
     let sides = [
-        (middle - wall.out * (deep / 2) + up / 2, along * wall.half * 2 + across * THIN + up),
-        (middle, along * wall.half * 2 + across * deep + Vector3(0, THIN, 0)),
+        Side(
+            wall: wall,
+            kind: .Back,
+            way: -wall.out,
+            at: middle - wall.out * (deep / 2) + up / 2,
+            size: along * wall.half * 2 + across * THIN + up,
+        ),
+        Side(
+            wall: wall,
+            kind: .Floor,
+            way: -Vector3.yAxis,
+            at: middle - Vector3(0, INSET / 2 + THIN / 2, 0),
+            size: along * wall.half * 2 + across * deep + Vector3(0, THIN, 0),
+        ),
     ]
 
     for side in [-1, 1] {
         let end = middle + along * (side * (wall.half - INSET))
-
         let beyond = end + along * (side * CELL / 2)
 
         if is_stone(square(beyond.X), square(beyond.Z)) {
-            sides.push((end + up / 2, along * THIN + across * deep + up))
+            sides.push(Side(
+                wall: wall,
+                kind: .End,
+                way: along * side,
+                at: end + up / 2,
+                size: along * THIN + across * deep + up,
+            ))
         }
     }
 
     sides
+}
+
+-- The room's own floor and walls on these sides, so that the room only looks a step wider there. Made when first seen.
+client let clad: [string: Folder] = [:]
+client var stands: Set[string] = Set([])
+client var plan: Plan? = nil
+
+client fn dress(side: Side, plan: Plan) -> Folder {
+    let folder = Folder(Name: "Clad")
+    let wall = side.wall
+    let along = Vector3(math.abs(wall.out.Z), 0, math.abs(wall.out.X))
+    let middle = wall.at - wall.out * (CELL / 2)
+    let many = math.round(wall.half * 2 / CELL)
+    var look = PASSAGE
+
+    -- In a corner the square before the last one is stone too.
+    for i in 1..many {
+        let before = middle + wall.out * CELL + along * ((i - (many + 1) / 2) * CELL)
+
+        if not is_stone(square(before.X), square(before.Z)) {
+            look = plan.look_at(square(before.X), square(before.Z))
+        }
+    }
+
+    -- The cut stone stands as far before the dark one as everywhere.
+    let before = THIN / 2 + INSET
+
+    if side.kind == .End {
+        let at = Vector3(side.at.X, 0, side.at.Z) - side.way * before
+
+        for piece in wall_pieces(look, square(at.X), square(at.Z), CFrame.lookAt(at, at + side.way)) {
+            let _ = cut(piece, piece.name, folder)
+        }
+
+        return folder
+    }
+
+    for i in 1..many {
+        let at = middle + along * ((i - (many + 1) / 2) * CELL)
+        let (column, row) = (square(at.X), square(at.Z))
+
+        if side.kind == .Floor {
+            let piece = floor_piece(look, column, row)
+            let _ = cut(piece, piece.name, folder)
+
+            if look.water {
+                water(at, Vector3(CELL, 0, CELL), folder)
+            }
+        } else {
+            let foot = at + side.way * (CELL / 2 - INSET - before)
+
+            for piece in wall_pieces(look, column, row, CFrame.lookAt(foot, foot + side.way)) {
+                let _ = cut(piece, piece.name, folder)
+            }
+        }
+    }
+
+    folder
 }
 
 client let panes: [Part] = []
@@ -248,7 +341,10 @@ client let panes: [Part] = []
 client fn close_round(walls: [Stretch], eye: CFrame, chest: Vector3) {
     let sides = stones_round(walls, eye, chest)
 
-    for i in 1..math.max(sides.len(), panes.len()) {
+    -- Under a floor lies the crypt's own dark block.
+    let dark = sides.filter(|side| side.kind != .Floor)
+
+    for i in 1..math.max(dark.len(), panes.len()) {
         if i > panes.len() {
             let pane = block("Pane", Vector3.zero, Vector3.one, workspace)
             pane.CanCollide = false
@@ -257,14 +353,37 @@ client fn close_round(walls: [Stretch], eye: CFrame, chest: Vector3) {
             panes.push(pane)
         }
 
-        if i <= sides.len() {
-            let (at, size) = sides[i]
-            panes[i].Size = size
-            panes[i].CFrame = CFrame(at)
+        if i <= dark.len() {
+            panes[i].Size = dark[i].size
+            panes[i].CFrame = CFrame(dark[i].at)
         } else {
             panes[i].CFrame = CFrame(0, -500, 0)
         }
     }
+
+    let plan = plan ?? return
+    let now: Set[string] = Set([])
+
+    for side in sides {
+        let key = side.key()
+        now.add(key)
+
+        if not stands.has(key) {
+            let folder = clad[key] ?? dress(side, plan)
+            clad[key] = folder
+            folder.Parent = workspace
+        }
+    }
+
+    for key in stands {
+        if not now.has(key) {
+            if let folder = clad[key] {
+                folder.Parent = nil
+            }
+        }
+    }
+
+    stands = now
 }
 
 -- The player's chest and both arms, as the camera looks at them.
@@ -292,13 +411,13 @@ fn goes_through(from: Vector3, to: Vector3, at: Vector3, size: Vector3) -> bool 
 }
 
 -- All of that stone, but what would stand before the player.
-pub fn stones_round(walls: [Stretch], eye: CFrame, chest: Vector3) -> [(Vector3, Vector3)] {
-    let sides: [(Vector3, Vector3)] = []
+pub fn stones_round(walls: [Stretch], eye: CFrame, chest: Vector3) -> [Side] {
+    let sides: [Side] = []
 
     for wall in walls {
-        for (at, size) in round(wall) {
-            if size.Y < TOP or not body_from(eye, chest).any(|point| goes_through(eye.Position, point, at, size)) {
-                sides.push((at, size))
+        for side in round(wall) {
+            if side.kind == .Floor or not body_from(eye, chest).any(|point| goes_through(eye.Position, point, side.at, side.size)) {
+                sides.push(side)
             }
         }
     }
@@ -311,12 +430,10 @@ pub fn walls_gone(eye: CFrame, chest: Vector3) -> [Stretch] {
     let gone = walls_before(eye.Position, eye.LookVector)
 
     for wall in walls_over(eye.Position, body_from(eye, chest)) {
-        if not gone.any(|one| one.same(wall)) {
-            gone.push(wall)
-        }
+        gone.push(wall)
     }
 
-    gone
+    widest(gone)
 }
 
 -- From inside a wall one looks out of it: nothing on it is drawn. Call it after the camera has moved.
@@ -349,9 +466,9 @@ pub client fn look_out(eye: CFrame, chest: Vector3) {
 }
 
 -- One shape of the kit, where the plan has it.
-client fn set(piece: Piece, name: string, parent: Instance) {
+client fn cut(piece: Piece, name: string, parent: Instance) -> MeshPart? {
     let shape = (Masonry.kit.FindFirstChild(name) as? MeshPart)!
-    let part = shape.Clone() ?? return
+    let part = shape.Clone() ?? return nil
     part.Size = shape.Size * piece.stretch
     part.CFrame = piece.at * CFrame(shape.Position * piece.stretch) * shape.CFrame.Rotation
     part.Color = piece.tint
@@ -368,44 +485,53 @@ client fn set(piece: Piece, name: string, parent: Instance) {
     }
 
     part.Parent = parent
+    part
+}
+
+client fn set(piece: Piece, name: string, parent: Instance) {
+    let part = cut(piece, name, parent) ?? return
     drawn.push(part)
 
     if IN_THE_WAY.contains(name) {
+        -- Else one sees its dark inside as soon as it begins to clear.
+        part.DoubleSided = false
         clear_with(part, parent)
     }
 }
 
--- Water over the floor of a room, as deep as a finger.
+-- Water over a floor, as deep as a finger.
+client fn water(at: Vector3, size: Vector3, parent: Instance) {
+    Part(
+        Name: "Water",
+        Size: size + Vector3(0, 0.1, 0),
+        Position: at,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+        Material: .SmoothPlastic,
+        Color: Color3.fromRGB(16, 30, 28),
+        Transparency: 0.4,
+        Parent: parent,
+    )
+}
+
 client fn flood(rooms: [Room], parent: Instance) {
     for room in rooms {
-        if not room.look.water {
-            continue
+        if room.look.water {
+            let size = Vector3(room.right - room.left + 1, 0, room.bottom - room.top + 1) * CELL
+            water(Vector3(room.left, 0, room.top) * CELL + size / 2, size, parent)
         }
-
-        let size = Vector3(room.right - room.left + 1, 0, room.bottom - room.top + 1) * CELL
-
-        Part(
-            Name: "Water",
-            Size: size + Vector3(0, 0.1, 0),
-            Position: Vector3(room.left, 0, room.top) * CELL + size / 2,
-            Anchored: true,
-            CanCollide: false,
-            CanTouch: false,
-            CanQuery: false,
-            CastShadow: false,
-            Material: .SmoothPlastic,
-            Color: Color3.fromRGB(16, 30, 28),
-            Transparency: 0.4,
-            Parent: parent,
-        )
     }
 }
 
 pub client fn draw_crypt() {
-    let plan = plan_crypt()
+    let made = plan_crypt()
+    plan = made
     let crypt = Folder(Name: "Stone", Parent: workspace)
 
-    for piece in plan.pieces {
+    for piece in made.pieces {
         await breathe()
         set(piece, piece.name, crypt)
 
@@ -416,10 +542,10 @@ pub client fn draw_crypt() {
         }
     }
 
-    flood(plan.rooms, crypt)
-    light_up(plan, crypt)
+    flood(made.rooms, crypt)
+    light_up(made, crypt)
 
-    if let shrine = plan.shrine {
+    if let shrine = made.shrine {
         draw_chests(shrine, crypt)
     }
 }

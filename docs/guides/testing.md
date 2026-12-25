@@ -622,6 +622,15 @@ A refused call or your own `warn` is no fault. After the faults come the lines o
 
 `rivet test --random` plays for a minute; give it a time to play longer, `10m` or `8h`. Each play has a number, and `--play 37` plays that one again, the same way. `--from 1000` starts at another number, so a second night plays other games. `--players 8` is how many are here at once at most, `--ping 150 --loss 2` puts all of them that far away, and `--at-once 2` leaves the rest of your computer free. It ends with an error when it found a fault, as a failed test does.
 
+An hour in one go shows what only an evening of play does. `--minutes 60` makes one play that long, with one player here from its start to its end and others who come and go. It prints a line for each minute: a step's time, the memory, the Instances, what waits, on the server and on that player's side. What still rises after the first quarter of an hour is a fault, with the name of what there is more of:
+
+```text
+$ rivet test --random --minutes 60 --players 6 --ping 200 --loss 5 my-game
+
+fault 1: something grows without end
+  Instances on the server: 1258.5 after 15 minutes, 2458.5 at the end, 1801 more of Part "Mark"
+```
+
 ## What always holds
 
 Some things hold whatever happens: nobody stands in a wall, a tank is never below empty. Say each once, in the game, and every test asks it in every frame:
