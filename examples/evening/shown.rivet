@@ -19,7 +19,7 @@ use soldier.{Soldier}
 use sounds.{CASE, SELECT, SOUNDS, THEIRS, WHINE}
 use told.{say}
 use valley.{field}
-use view.{gun, held, shown}
+use view.{arms_from, free, gun, held, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -40,7 +40,7 @@ pub client fn draw_gun() {
         return
     }
 
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at)
+    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, arms_from, free)
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {

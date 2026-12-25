@@ -272,7 +272,7 @@ fn quiet(evening: Evening, tale: Tale, ways: Ways) -> string? {
 
     tells(evening, tale, gone, [
         (6, "Medics to the wounded. {you(evening)}: fill your pouches at the truck, then lay sandbags, looking east."),
-        (numbers.twenty.quiet, "Everybody to his place. They won't be long now."),
+        (numbers.twenty.quiet + 50 - numbers.twenty.places, "Everybody to his place. They won't be long now."),
     ])
 
     if gone > numbers.twenty.quiet and not tale.came {
