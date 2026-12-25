@@ -592,11 +592,11 @@ fn doubled(figure: Drawn, goals: Goals, down: number, dt: number) {
     }
 
     let side = figure.bends_to
-    goals.chest *= turned(-36 * much, 12 * side * much, 9 * side * much)
+    goals.chest *= turned(-46 * much, 12 * side * much, 9 * side * much)
     goals.head *= turned(-14 * much, 0, 10 * side * much)
     goals.hips *= turned(-16 * much * (1 - down), 0, 0)
     shift_gun(goals, goals.gun * CFrame(0, -0.5 * much, 0.25 * much) * turned(-42 * much, 0, 12 * side * much))
-    goals.shift(Vector3(0, -1.15 * much * (1 - down), 0))
+    goals.shift(Vector3(0, -1.4 * much * (1 - down), 0))
 }
 
 -- What shots and hits do for a moment.
