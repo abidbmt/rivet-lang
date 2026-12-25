@@ -5,7 +5,7 @@ use rivet.person.{Person, Stance}
 use rivet.rifle.{Handling}
 use rivet.steps.{down_at, stride_at}
 use rivet.shapes.{Part, limbs_met}
-use rivet.walk.{Limits, WalkHands, walk}
+use rivet.walk.{Limits, WalkHands, ahead_of, walk}
 
 -- The drawn soldier, walked over a flat field by the same step as the game's: where the hips, knees and feet are.
 
@@ -287,4 +287,28 @@ test("a bullet meets the feet of who walks where the picture shows them") {
         -- 6 centimetres of it are the shin's box, which goes on below the ankle.
         expect(off < 0.17)
     }
+}
+
+test("a hip goes forward with its leg, and is higher on the side of the foot that carries him") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    let hands = WalkHands(there: true, walk: Vector2(0, 1), aim: true)
+    var turns = 0.0
+    var tips = 0.0
+
+    for i in 1..240 {
+        walk(near.body, ground, hands, how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if i > 60 {
+            let across = pose.joints[HIPS].RightVector
+            let apart = pose.joints[RIGHT_FOOT].Position - pose.joints[LEFT_FOOT].Position
+            turns += across.Dot(ahead_of(near.body.yaw)) * apart.Dot(ahead_of(near.body.yaw))
+            tips -= across.Y * apart.Y
+        }
+    }
+
+    expect(turns > 0)
+    expect(tips > 0)
 }
