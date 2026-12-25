@@ -36,7 +36,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [hills.rivet](hills.rivet), [beyond.rivet](beyond.rivet) | The hills round the valley, for the evening's too, and the power line over them |
 | [valley_kit.rivet](valley_kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them. The first evening wears them too, by links to these files |
-| [mesh.rivet](mesh.rivet), [squares.rivet](squares.rivet) | A surface that a player's machine makes for itself, and trees that are pictures from far off, for the evening too |
+| [mesh.rivet](mesh.rivet), [laid.rivet](laid.rivet), [squares.rivet](squares.rivet) | A surface that a player's machine makes for itself, in pieces that Roblox takes, the test that measures them, and trees that are pictures from far off, for the evening too |
 | [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
 | [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
