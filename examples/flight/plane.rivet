@@ -2,6 +2,7 @@ use rivet.act.{Nothing, Rules, Step, Thing}
 use air.{wind_at}
 use flight.{Body, Inside, Stick, fly, PARTS, axes, settle}
 use gun.{Gun, Rounds, hurts, meets, shoot}
+use ground.{pulls_up, saves}
 use sense.{Pilot, bear}
 use units.{studs}
 
@@ -20,6 +21,9 @@ pub struct Near {
 
     -- Whether the key for a new start is still down: one press is one start.
     asked: bool = false
+
+    -- Whether the aircraft pulls up by itself just now.
+    saves: bool = false
 }
 
 pub struct Hands {
@@ -189,6 +193,12 @@ pub fn step(plane: Aircraft, at: Now) {
         near.stick.pitch = -0.4
         near.stick.throttle = 0
         near.gun.falls -= 1
+    }
+
+    near.saves = not falls and saves(near.body, near.saves)
+
+    if near.saves {
+        pulls_up(near.body, near.stick)
     }
 
     fly(near.body, near.inside, near.stick, 1 / 60, PARTS, wind_at(near.body.at))
