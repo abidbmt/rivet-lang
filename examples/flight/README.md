@@ -90,6 +90,8 @@ Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, t
 
 An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step. An empty gun is full again after 6 seconds, until there is a runway to land on for more.
 
+A hit counts for the part it meets: rounds beside the body hurt that wing, rounds from behind the engine, and all others the tank. A wing without its outer half carries 0.15 less of all the lift and rolls the aircraft to that side, the more the harder it pulls; both follow from the wing's shape. A hit engine gives down to a fifth of its push, and a holed tank loses up to 6 kg a second; these two are guesses. The panel names what is hit, and the crew at the runway mends it. With one wing half gone the mouse still flies it, but a turn of 60° takes 5 seconds and not 4.
+
 Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
 
 ## What the pilot hears

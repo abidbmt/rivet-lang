@@ -104,6 +104,19 @@ pub struct Inside {
     @sent(nearest: 1 / 1000)
     wheels: number = 0
 
+    -- How badly each part was hit, 0 to 1: the outer halves of the wings, the engine and the tank.
+    @sent(nearest: 1 / 100)
+    left_wing: number = 0
+
+    @sent(nearest: 1 / 100)
+    right_wing: number = 0
+
+    @sent(nearest: 1 / 100)
+    engine: number = 0
+
+    @sent(nearest: 1 / 100)
+    tank: number = 0
+
     -- For the dials.
     @sent(nearest: 1 / 1000)
     alpha: number = 0           -- degrees
@@ -215,6 +228,17 @@ fn near_ground(over: number, sinks: number) -> (number, number, number) {
     ((0.2 / (1 + feet_a_second) + 0.02) * part, (0.035 - 0.005 * feet_a_second) * part, -0.06 / (1 + feet_a_second) * part)
 }
 
+-- What hits do, worked out and not measured. The outer half of a wing that gets this narrow has a third of that wing's
+-- area, some 0.15 of all the lift with what the body carries, and its middle is 0.36 of the span from the aircraft's: the
+-- lift that is gone there rolls it. Each torn wing drags as much
+-- as half an open air brake, an engine shot through gives a fifth of its push, and a holed tank loses six kilograms a
+-- second.
+let WING_LOSES = 0.15
+let WING_ARM = 0.36
+let TORN = 0.025
+let ENGINE_LOSES = 0.8
+let LEAKS = 6.0
+
 -- An engine that stands still drags too: with this much it glides as far as figure A6-3 says.
 let DEAD_ENGINE = 0.012
 
@@ -287,8 +311,8 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
 
     body.power = spool(body.power, math.clamp(stick.throttle, 0, 1), dt)
     let (thrust, burned) = push(body.power, height, mach, air)
-    inside.fuel = math.max(inside.fuel - burned * dt, 0)
-    let force = if inside.fuel > 0 { thrust } else { -DEAD_ENGINE * 0.5 * air.density * pace * pace * WING }
+    inside.fuel = math.max(inside.fuel - (burned + LEAKS * inside.tank) * dt, 0)
+    let force = if inside.fuel > 0 { thrust * (1 - ENGINE_LOSES * inside.engine) } else { -DEAD_ENGINE * 0.5 * air.density * pace * pace * WING }
     let mass = EMPTY + inside.fuel
 
     -- The whole state in plain numbers, which are 64 bits; a Vector3 holds 32.
@@ -346,6 +370,8 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
     let turned = ground?.turn ?? Vector3.zero
     let (floats, holds_back, dips) = near_ground(ground?.over ?? 1000, -body.speed.Y)
     let carries = flapped + floats
+    let torn = inside.left_wing + inside.right_wing
+    let uneven = inside.right_wing - inside.left_wing
     var alpha = 0.0
     var load = inside.load
 
@@ -456,7 +482,7 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let level = 0.0202
         let steep = ramp(alpha, 15, 25, 0, 1) * braking
         let steeply = STEEP_DRAG * math.clamp(alpha - STEEP_FROM, 0, 16 - STEEP_FROM) * ramp(alpha, 25, 35, 1, 0)
-        let drags = (BRAKE_DRAG * (braking - steep) + holds_back) / speed
+        let drags = (BRAKE_DRAG * (braking - steep) + holds_back + TORN * torn) / speed
         let shape = by_tail(1) + look(16) * up + level
 
         let along = shape * quick.suction - level - quick.drag - steeply - inside.wheels * FLAPS_DRAG + look(19) * steep +
@@ -470,7 +496,8 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
 
         -- Turned from the tunnel's angle to its own, with what goes against the wind or straight up from it.
         let cx = along * LOWER_COS - down * LOWER_SIN + carries * w / speed - drags * u
-        let cz = along * LOWER_SIN + down * LOWER_COS - carries * u / speed - drags * w
+        let whole = along * LOWER_SIN + down * LOWER_COS - carries * u / speed
+        let cz = whole * (1 - WING_LOSES * torn) - drags * w
 
         let cm = (by_tail(11) + look(18) * up) * quick.lift + down * quick.back + look(21) * steep + dips +
             turning * q * (look(26) + look(27) * up)
@@ -480,10 +507,10 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let cy = by_slip(28) + look(37) * bend + look(38) * swing + rolling * (look(43) * r + look(44) * p)
 
         let cl = by_slip(31) + look(39) * bend + look(40) * swing +
-            rolling * (look(45) * r + (look(46) + look(47) * up) * p)
+            rolling * (look(45) * r + (look(46) + look(47) * up) * p) - uneven * WING_LOSES * WING_ARM * whole
 
         let cn = by_slip(34) + look(41) * bend + look(42) * swing +
-            rolling * ((look(48) + look(49) * up) * r + (look(50) + look(51) * up) * p)
+            rolling * ((look(48) + look(49) * up) * r + (look(50) + look(51) * up) * p) + uneven * TORN * WING_ARM
 
         let feels = cy * sideways
         let rudder_to = if spinning { 0.75 * yaw_rate } else { 0.5 * beyond * (damping + 19.32 * feels) + helping }
