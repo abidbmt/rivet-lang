@@ -1278,6 +1278,9 @@ test("the key that brings a death does so within seconds, wherever the fight is"
 }
 
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {
+    -- Few enough that she stands there for a while before one hits her.
+    numbers.fighting.a_side = 4
+
     -- Where everybody's eyes were, by step.
     let eyes: [int: [int: CFrame]] = [:]
 
