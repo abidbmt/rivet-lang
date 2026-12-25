@@ -87,7 +87,8 @@ client fn turn_wheel(hands: Hands) {
         hands.gas = math.clamp(hands.gas + stick.Y, -1, 1)
     }
 
-    hands.gear = lever
+    hands.shifts = lever != nil
+    hands.gear = lever ?? 0
 
     if not drives {
         wheel = 0

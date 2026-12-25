@@ -1,0 +1,68 @@
+use bytes.{read_news, write_news}
+use car.{Car, Hands, put}
+use course.{course}
+use world.{World, add, alike, step}
+
+-- What has to stay true between the server and the screens, and between two cars.
+
+test("a car reaches the other screens as it is on the server") {
+    let track = course()
+    let world = World()
+
+    for seat in 1..2 {
+        let car = Car()
+        add(world, car)
+        put(car, track, 400 * seat, 0, 250)
+    }
+
+    -- One in a slide with its jet and its jacks, one that brakes in third.
+    let hands = [Hands(gas: 0.75, steer: 1, slide: 1, jet: true, jack: true), Hands(gas: -0.5, steer: -0.25, gear: 3)]
+
+    for _ in 1..40 {
+        step(world, hands, track)
+    }
+
+    let (tick, _, cars, held) = read_news(write_news(40, 0, world.cars, hands.map(|it| [it])))
+    expect(tick == 40)
+
+    for seat in 1..2 {
+        assert(alike(world.cars[seat], cars[seat]), "car {seat} is another one on the other screens")
+        let (car, there) = (world.cars[seat], cars[seat])
+        expect(math.abs(car.s - there.s) < 0.1)
+        expect(math.abs(car.steer - there.steer) < 0.01 and math.abs(car.gas - there.gas) < 0.01)
+        expect(math.abs(car.rear - there.rear) < 0.001 and math.abs(car.rims[4] - there.rims[4]) < 0.1)
+        expect(car.line.gear == there.line.gear and math.abs(car.line.revs - there.line.revs) < 1)
+        let (sent, got) = (hands[seat], held[seat][1])
+        expect(got.gas == sent.gas and got.steer == sent.steer and got.slide == sent.slide)
+        expect(got.jet == sent.jet and got.jack == sent.jack and got.gear == sent.gear)
+    }
+}
+
+test("a car that is run into from the side is pushed off, and the other doesn't go through it") {
+    let track = course()
+    let world = World()
+
+    for side in [-6, 6] {
+        let car = Car()
+        add(world, car)
+        put(car, track, 300, side, 200)
+    }
+
+    let (left, right) = (world.cars[1], world.cars[2])
+    let across = (right.at - left.at).Unit
+    let at_first = right.at
+    left.speed += across * 40
+    var nearest = 100.0
+    var hit = false
+
+    for _ in 1..45 {
+        step(world, [Hands(), Hands()], track)
+        nearest = math.min(nearest, (right.at - left.at).Dot(across))
+        hit = hit or world.hits.len() > 0
+    }
+
+    expect(hit)
+    assert(nearest > 2, "they were {nearest} studs apart")
+    let moved = (right.at - at_first).Dot(across)
+    assert(moved > 2, "it was pushed {moved} studs")
+}
