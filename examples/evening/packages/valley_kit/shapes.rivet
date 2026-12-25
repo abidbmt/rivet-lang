@@ -170,6 +170,12 @@ pub client fn shapes(name: string) -> [MeshPart] {
     }
 
     known[name] = found
+
+    -- Else a tree stands without its leaves for the first seconds that one sees it.
+    spawn {
+        await ContentProvider.PreloadAsync(found)
+    }
+
     found
 }
 
@@ -200,7 +206,15 @@ pub client fn copies(name: string, at: CFrame, size: Vector3 = Vector3.one) -> [
     made
 }
 
--- How a thing looks from far off: two pictures of it, crossed. `nil` for what is drawn whole from everywhere.
+-- What is no crown, and stands as it lies from far off too.
+let STILL = ["Hedge", "Wood", "Pylon"]
+
+-- Whether a far shape is a picture that has to face the eye.
+pub fn turns(name: string) -> bool {
+    not STILL.any(|start| string.sub(name, 1, string.len(start)) == start)
+}
+
+-- How a thing looks from far off: a picture of it. `nil` for what is drawn whole from everywhere.
 pub client fn far_shape(name: string) -> MeshPart? {
     Grounds.kit.FindFirstChild("{name}Far") as? MeshPart
 }
