@@ -675,6 +675,94 @@ return function(S, options)
 	-- A font only goes from the game to its text: nothing here is drawn.
 	local Font = I.record_type("Font", { "from" })
 	rawset(Font, "fromEnum", Font.new)
+	-- A mesh the game makes itself: where its corners are and how many faces it has, which is what Roblox refuses one by.
+	-- Its limits, words and numbers were asked of a real server (0.751, 2026-12-25). A corner that no face uses counts for
+	-- how wide it is, and one that is no number doesn't.
+	local WIDEST, CORNERS, TRIANGLES = 2048, 60000, 20000
+	local Content = I.record_type("Content", { "Object" })
+	rawset(Content, "fromObject", Content.new)
+
+	local function shape_in(content)
+		return rawget(content, "shape") or rec[content.Object].shape
+	end
+	local function reach_of(shape): (vector, vector)
+		local x0, y0, z0, x1, y1, z1 = math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge
+		for _, at in shape.corners do
+			if at.x < x0 then x0 = at.x end
+			if at.y < y0 then y0 = at.y end
+			if at.z < z0 then z0 = at.z end
+			if at.x > x1 then x1 = at.x end
+			if at.y > y1 then y1 = at.y end
+			if at.z > z1 then z1 = at.z end
+		end
+		if x0 > x1 or y0 > y1 or z0 > z1 then
+			return vector.zero, vector.zero
+		end
+		return vector.create(x0, y0, z0), vector.create(x1, y1, z1)
+	end
+	-- An id says what it is of, as Roblox's do: a corner's first is 4294967297.
+	local function add_to_mesh(shape, attr, value): number
+		local count = (shape.counts[attr] or 0) + 1
+		local id = (attr.Value + 1) * 2 ^ 32 + count
+		if attr == S.Enum.MeshAttribute.Vertex then
+			if count > CORNERS then
+				I.fail("Vertex count above limit")
+			end
+			shape.corners[id] = value
+		elseif attr == S.Enum.MeshAttribute.Face then
+			if #value ~= 3 and #value ~= 4 then
+				I.fail(`BatchAdd(Enum.MeshAttribute.Face, ...): element {count} must have 3 or 4 vertex ids, got {#value}`)
+			end
+			for _, corner in value do
+				if shape.corners[corner] == nil then
+					I.fail("Unexpected EditableMesh id type. Expected Vertex id, received value that doesn't appear to be an id")
+				end
+			end
+			if shape.triangles + #value - 2 > TRIANGLES then
+				I.fail("Triangle count above limit")
+			end
+			shape.triangles += #value - 2
+		end
+		shape.counts[attr] = count
+		return id
+	end
+	local function adds(attr: string)
+		return function(i, value)
+			return add_to_mesh(rec[i].shape, S.Enum.MeshAttribute[attr], value)
+		end
+	end
+	local function nothing() end
+	local MESH = {
+		AddVertex = adds("Vertex"), AddNormal = adds("Normal"), AddColor = adds("Color"), AddUV = adds("UV"),
+		AddTriangle = function(i, a, b, c)
+			return add_to_mesh(rec[i].shape, S.Enum.MeshAttribute.Face, { a, b, c })
+		end,
+		BatchAdd = function(i, attr, values)
+			local ids = table.create(#values)
+			for n, value in values do
+				ids[n] = add_to_mesh(rec[i].shape, attr, value)
+			end
+			return ids
+		end,
+		GetPosition = function(i, corner)
+			return rec[i].shape.corners[corner]
+		end,
+		SetPosition = function(i, corner, at)
+			rec[i].shape.corners[corner] = at
+		end,
+		GetSize = function(i)
+			local least, most = reach_of(rec[i].shape)
+			return most - least
+		end,
+		GetCenter = function(i)
+			local least, most = reach_of(rec[i].shape)
+			return (least + most) / 2
+		end,
+		-- How it looks, which nobody here sees.
+		BatchSetFaceAttributes = nothing, BatchSetVertexFaceAttributes = nothing, SetFaceColors = nothing,
+		SetFaceNormals = nothing, SetFaceUVs = nothing, SetNormal = nothing, ResetNormal = nothing,
+		SetColor = nothing, SetColorAlpha = nothing, SetUV = nothing,
+	}
 	-- The screen a test player looks at, with Roblox's top bar over it.
 	local SCREEN, BAR = Vector2.new(1280, 720), 58
 
@@ -739,7 +827,6 @@ return function(S, options)
 		end
 	end
 
-	local function nothing() end
 
 	local CLASS_METHODS = {
 		Players = {
@@ -833,16 +920,45 @@ return function(S, options)
 			end,
 		},
 		StarterGui = { SetCoreGuiEnabled = nothing, SetCore = nothing },
-		-- A shape or a picture the game makes itself: `nil`, as on a device whose memory for them is used up, which every
-		-- game has to be ready for. Nothing here would draw it, and a cast can't tell where its corners are.
+		-- A shape or a picture the game makes itself is `nil` on a device whose memory for them is used up, which every
+		-- game has to be ready for. So the first player of a test gets a shape, the second none, the third one, and
+		-- so on. A picture is `nil` for all of them: nothing here would draw it.
 		AssetService = {
-			CreateEditableMesh = function()
-				return nil
+			CreateEditableMesh = function(i)
+				if rec[i].side.number % 2 == 0 then
+					return nil
+				end
+				local mesh = make("EditableMesh", nil, true)
+				rec[mesh].shape = { corners = {}, counts = {}, triangles = 0 }
+				return mesh
 			end,
 			CreateEditableImage = function()
 				return nil
 			end,
+			CreateDataModelContentAsync = function(_, content)
+				local kept = Content.new()
+				rawset(kept, "shape", table.clone(shape_in(content)))
+				kept.shape.corners = table.clone(kept.shape.corners)
+				S.task.wait()
+				return S.Enum.CreateContentResult.Success, kept
+			end,
+			CreateMeshPartAsync = function(_, content)
+				local shape = shape_in(content)
+				if shape.triangles == 0 then
+					I.fail("Invalid mesh. Cannot create a MeshPart from an empty mesh. Mesh has no faces.")
+				end
+				local least, most = reach_of(shape)
+				local size = most - least
+				if math.max(size.x, size.y, size.z) > WIDEST then
+					I.fail(`Mesh extents size too large. Maximum is ({WIDEST}, {WIDEST}, {WIDEST}).`)
+				end
+				S.task.wait()
+				local part = make("MeshPart", nil, true)
+				set(part, rec[part], "Size", vector.max(size, vector.create(0.001, 0.001, 0.001)))
+				return part
+			end,
 		},
+		EditableMesh = MESH,
 		InputAction = {
 			GetState = state_of,
 			Fire = act,
@@ -912,7 +1028,7 @@ return function(S, options)
 				return S.Random.new(seed or math.floor(next_number() * 2147483647))
 			end,
 		}, { __index = S.Random })
-		out.Ray, out.Font = Ray, Font
+		out.Ray, out.Font, out.Content = Ray, Font, Content
 		out._G, out.shared = {}, {}
 		out.rivet_require = options.packages and options.packages(out) or function(name)
 			gap(`can't find the package \`{name}\` for a player's side`)
@@ -1542,10 +1658,7 @@ return function(S, options)
 	-- here, by its place in the list.
 	function sides_api.lacks(asks: { { any } }): { number }
 		local out = {}
-		local ON_SIDES = { Ray = Ray, Font = Font }
-		local MADE = {
-			EditableMesh = true, EditableImage = true, CreateMeshPartAsync = true, CreateDataModelContentAsync = true,
-		}
+		local ON_SIDES = { Ray = Ray, Font = Font, Content = Content }
 		local values = {
 			CFrame = CFrame.identity, Vector2 = Vector2.new(), Color3 = S.Color3.new(), UDim = S.UDim.new(0, 0),
 			UDim2 = S.UDim2.new(0, 0, 0, 0), Random = S.Random.new(1), DateTime = S.DateTime.now(),
@@ -1564,7 +1677,7 @@ return function(S, options)
 		local function lacking(kind: string, of: string, name: string): boolean
 			if kind == "static" then
 				local from = ON_SIDES[of] or S[of]
-				return from ~= nil and not (of == "Content" and name == "fromObject") and gone(from, name)
+				return from ~= nil and gone(from, name)
 			elseif kind == "of" then
 				local v = values[of]
 				if of == "Vector3" then
@@ -1573,8 +1686,8 @@ return function(S, options)
 				return v ~= nil and gone(v, name)
 			end
 			local c = I.class(of)
-			-- What is done with a shape of the game's own is never reached: there is none (`AssetService`, above).
-			if c == nil or MADE[of] or of == "AssetService" and MADE[name] then
+			-- What is done with a picture of the game's own is never reached: there is none (`AssetService`, above).
+			if c == nil or of == "EditableImage" then
 				return false
 			end
 			for _, n in c.chain do
