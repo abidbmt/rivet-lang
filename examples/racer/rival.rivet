@@ -60,30 +60,23 @@ pub struct Seen {
     }
 }
 
--- How fast the first computer driver goes at most when it drives for itself, and how much less each one behind it, so
--- that a player who starts last meets one after the other.
+-- How fast a computer driver goes at most when it drives for itself.
 let PACE = 740
-let EACH = 22
 
--- How much of what the tyres hold the best of them uses, how much less each one behind it, how much more than they hold
--- one asks for that errs, and seconds from one mistake to the next.
-let BEST = 0.66
-let WORSE = 0.025
+-- How much of what the tyres hold the best of them uses. The next is a little worse, and the one behind it by twice
+-- that, and so on: the first are close to each other, the last leave more room, and a player finds somebody at their
+-- own pace. Then how much more than the tyres hold one asks for that errs, and seconds from one mistake to the next.
+let BEST = 0.67
+let WORSE = 0.003
 let LATE = 0.04
 let ERRS = 40
 
 -- How hard the first of them drives off at the line.
 let AWAY = 0.85
 
--- How quickly one that is far ahead of the player slows down to wait: by a tenth for each tenth of these studs.
-let WAITS = 6000
-let WAIT_MOST = 0.15
-
--- How much one hurries that is far behind the player, in studs a second.
-let HURRY = 110
-
-pub fn pace(number: int) -> number {
-    PACE - number * EACH
+-- How much of the tyres' hold the `number`th uses.
+pub fn care_of(number: int) -> number {
+    BEST - WORSE * number * (number - 1) / 2
 }
 
 -- In which lane it goes then: further out they fall off where the road ends in a fast bend.
@@ -110,7 +103,7 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
     }
 
     it.calm = true
-    it.speed = pace(number)
+    it.speed = PACE
 
     -- Each drives as well as it can: the first almost at the tyres' limit, the last with a lot to spare. And all of
     -- them brake too late now and then.
@@ -118,7 +111,7 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
         it.errs = tick + 90
     }
 
-    it.driver.care = BEST - (number - 1) * WORSE + (if tick < it.errs { LATE } else { 0 })
+    it.driver.care = care_of(number) + (if tick < it.errs { LATE } else { 0 })
     it.lane = lane(number)
 
     -- Every other one takes the strips.
@@ -147,13 +140,6 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
         if turn and other.s - line > CALM and math.abs(ahead) < 220 and tick >= it.rests {
             it.calm = false
             it.speed = math.clamp(other.speed.Magnitude, 60, 740) - math.clamp(ahead * 0.35, -140, 120)
-        } else {
-            -- Nobody is ever lost: who is far ahead of the player takes it easier, who is far behind hurries.
-            if ahead > 250 {
-                it.speed *= 1 - math.min((ahead - 250) / WAITS, WAIT_MOST)
-            } else if ahead < -250 {
-                it.speed += math.min((-ahead - 250) / 9, HURRY)
-            }
         }
     }
 

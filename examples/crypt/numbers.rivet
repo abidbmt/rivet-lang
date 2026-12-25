@@ -28,6 +28,14 @@ pub let FENCING = Fencing(
     move_pace: 0.45,
 )
 
+-- The camera. From `CAMERA_NEAR` behind, a fighter who stands is more than half as high as the picture; in a crowd it
+-- goes back to `CAMERA_FAR`, to take in who comes from the sides. A wider lens makes them small, and pulls the walls out
+-- of shape. It turns about the chest, so the head is above the middle of the picture and the feet are in it.
+pub let CAMERA_HIGH = 1.5 * METRE
+pub let CAMERA_NEAR = 2.6 * METRE
+pub let CAMERA_FAR = 3.3 * METRE
+pub let CAMERA_WIDE = 54
+
 -- Raising a friend who has fallen
 pub let RAISED_IN = 2
 pub let RAISE_NEAR = 1.8 * METRE
