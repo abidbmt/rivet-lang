@@ -18,6 +18,17 @@ fn theirs() -> [Car] {
     others(0).filter(|car| car.side == .East and not car.lost)
 }
 
+-- They come when a player sees the valley, and it takes some seconds to make.
+test fn come() {
+    for _ in 1..60 {
+        if theirs().len() > 0 {
+            return
+        }
+
+        await task.wait(0.2)
+    }
+}
+
 -- Drives up to the place that is next, and everybody there is lost. Gives how many they were.
 test fn clear(car: Car) -> int {
     let name = orders.name
@@ -37,7 +48,7 @@ test fn clear(car: Car) -> int {
 
 test("the road is cleared place after place, the truck gets through, and it goes back against more of them") {
     let ana = await join("Ana")
-    await task.wait(1)
+    await come()
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
     expect(orders.name == "the first bend" and orders.left == 1)
     var came = 0
@@ -65,7 +76,7 @@ test("the road is cleared place after place, the truck gets through, and it goes
 
 test("a place is ours when one of our cars is there, and with the next one far away somebody comes to meet us") {
     let ana = await join("Ana")
-    await task.wait(1)
+    await come()
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
 
     -- At the wheel, so that the car stays where it is.

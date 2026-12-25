@@ -143,6 +143,9 @@ client fn says(deed: Deed, vehicle: Vehicle, own: bool = true) -> string {
 
 client var chosen = 0
 
+-- His dials are where the others read what they can do.
+client var drives = false
+
 pub client fn draw_ails() {
     let found: [Line] = []
     helps = ""
@@ -195,7 +198,7 @@ pub client fn draw_ails() {
     }
 
     ails = found
-    let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
+    drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
     Aid.Enabled = not drives or UserInputService.PreferredInput != .Gamepad
 }
 
@@ -266,7 +269,7 @@ client fn ailing() -> ScreenGui {
         Frame(
             Visible: helps != "",
             AnchorPoint: Vector2(0.5, 1),
-            Position: UDim2.fromScale(0.5, if upright { 0.78 } else if small { 0.72 } else { 0.8 }),
+            Position: UDim2.fromScale(0.5, if upright { 0.78 } else if small { 0.72 } else if drives { 0.66 } else { 0.8 }),
             Size: UDim2(0, if small { 280 } else { 420 }, 0, 0),
             AutomaticSize: .Y,
             BackgroundTransparency: 1,
