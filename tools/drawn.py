@@ -16,6 +16,8 @@ is named, the worst first. The game's own file says what is so on purpose, each 
     OFF 0.4 Roof it is made of steps                  it may be so many metres off
     MOST 9 one drives here                            so many square metres of a thing may be off
     GROUND x z y                                      how high the ground is there: a net of places, for a game with hills
+    LAND Haven x y z larger                           the shape Haven, so many times larger, is land one flies into
+    HIGH x z y                                        and there the rules say it is so high
 
 and `-- SECONDS 45` when its world stands only after so long.
 """
@@ -145,6 +147,24 @@ def open_to(part, rules, ground, off, luck):
     return (~rules.held(points[high], off * M)).sum() / count * whole
 
 
+def lands(told, shapes):
+    """Whether the land one sees is as high as the land one hits: gives whether it is not."""
+    drawn = []
+    for name, x, y, z, larger in (w[1:6] for w in told if w[:1] == ["LAND"]):
+        shape = next(s for key, s in shapes.items() if key.split("|")[1] == name)
+        drawn.append((shape.corners * shape.box + shape.middle) * float(larger) + np.array([x, y, z], float))
+    x, z, high = np.array([w[1:4] for w in told if w[:1] == ["HIGH"]], float).T
+    top = 5000 * M
+    far = Scene(np.concatenate(drawn)).far(np.c_[x, np.full(len(x), top), z], np.tile([0.0, -1.0, 0.0], (len(x), 1)), top)
+    seen = np.where(np.isinf(far), 0, top - far)
+    land = (seen > M) | (high > M)
+    off = np.abs(seen - high)[land] / M
+    wrong = (off > 20).mean()
+    print(f"{len(drawn)} islands, {land.sum():,} places on land")
+    print(f"{'FAIL' if wrong > 0.01 else 'ok  '}  Land one sees is land one hits: off by {np.median(off):.1f} m at half the places, by more than 20 m at {wrong:.1%} of them, at most {off.max():.0f} m")
+    return bool(wrong > 0.01)
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game")
@@ -164,9 +184,14 @@ def main():
         os.environ["WATCH_BY"] = "weighed.luau"
         out = watch.play_it(folder, record)
         open(said, "w").write(out)
-        if not os.path.exists(record) or os.path.getsize(record) == 0:
-            sys.exit("the player's side didn't run:\n" + out[-3000:])
     told = [line.split() for line in open(said)]
+    shapes = {}
+    for model, path in watch.models(folder).items():
+        shapes |= weigh.shapes_of(path, model)
+    if any(w[:1] == ["LAND"] for w in told):
+        sys.exit(lands(told, shapes))
+    if not os.path.exists(record) or os.path.getsize(record) == 0:
+        sys.exit("the player's side didn't run:\n" + open(said).read()[-3000:])
     boxes = [Box(w[1:]) for w in told if w[:1] == ["BOX"]]
     passes = {w[1]: " ".join(w[2:]) for w in told if w[:1] == ["PASSES"]}
     offs = {w[2]: float(w[1]) for w in told if w[:1] == ["OFF"]}
@@ -179,9 +204,6 @@ def main():
     if not boxes:
         sys.exit(f"tools/drawn/{name}.rivet printed no box:\n" + open(said).read()[-2000:])
 
-    shapes = {}
-    for model, path in watch.models(folder).items():
-        shapes |= weigh.shapes_of(path, model)
     looks = weigh.read(record, shapes)
     before, last = looks[-2:]
     parts = [p for p in last["parts"].values() if p.hides and (o := before["parts"].get(p.id)) and np.abs(o.at - p.at).max() < 1e-3]

@@ -16,11 +16,11 @@ use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
-use world.{all_of_it, build_world, drawn_at, move_world, place_of, show_air}
+use world.{all_of_it, build_world, drawn_at, move_world, origin, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
-use legs.{Legs, legs, show_legs}
+use legs.{Legs, legs, show_legs, soles}
 
 -- One F-16 to fly, and a grey one to hunt.
 
@@ -981,6 +981,41 @@ test("it runs: a player flies, the other is there") {
     let gone = (plane.near.body.at - from).Magnitude * STUD
     print("flown {math.round(gone)} m in 10 s, {math.round(plane.near.body.at.Y * STUD)} m high, the grey one {math.round((grey.near.body.at - plane.near.body.at).Magnitude * STUD)} m away")
     expect(gone > 1500)
+}
+
+client remote fn soles_of(id: int) -> [number] {
+    if let its = feet[id] { soles(its, origin) } else { [] }
+}
+
+test("the tyres that one sees stand on the runway while it rolls") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(1)
+    let plane = sky.of(ana)[1]
+    let sees = sky.of(bo)[1]
+
+    -- He flies over her, since far off nobody's wheels are drawn.
+    for (it, high) in [(plane, 1.85), (sees, 300)] {
+        it.near.body = Body(
+            at: (RUNWAY + Vector3(-1000, high, 0)) / STUD,
+            speed: Vector3(if it == plane { 40 } else { 150 }, 0, 0),
+            turned: Vector3(0, -math.sin(math.pi / 4), 0),
+            turned_w: math.cos(math.pi / 4),
+        )
+
+        seen_at.remove(it.id)
+    }
+
+    plane.near.inside.wheels = 1
+    plane.near.wheels.down = true
+    await task.wait(3)
+    let over = await soles_of(bo, plane.id)
+    print("{plane.near.body.speed.Magnitude} m/s, {plane.near.body.at.Y * STUD - RUNWAY.Y} m high, rests {plane.near.wheels.rests}, the tyres {over} m over it")
+    expect(plane.near.wheels.rests > 0.8 and over.len() == 3)
+
+    for high in over {
+        expect(math.abs(high) < 0.01)
+    }
 }
 
 test("who joins late starts level, high and near the friend, and flies on without a key") {

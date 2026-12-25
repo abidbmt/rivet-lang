@@ -114,10 +114,11 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 | Each lever does something at every speed, and more of it does more: throttle, air brake, pull, push, roll, rudder, wheels; and more fuel weighs more | [holds.rivet](holds.rivet) |
 | It pulls and rolls at once, and neither takes the other away | holds.rivet |
 | How much each does is what is published | [envelope.rivet](envelope.rivet) |
-| Land one sees is land one can hit | [hills.rivet](hills.rivet), for the rocks; art/land.py writes the heights from the drawn shape |
+| Land one sees is land one can hit | [tools/drawn.py](../../tools/drawn.py), at ten thousand places; art/land.py writes the heights from the drawn shape |
 | It never flies into the sea or a hill by itself | [ground.rivet](ground.rivet) |
 | Nobody is under the ground, jumps, bears ten g, or has less than nothing in a tank | [main.rivet](main.rivet), all the time |
 | Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
+| The wheels one sees stand on the runway | main.rivet |
 
 Not solid yet: trees, houses, the airfield's sheds and its tower, and another aircraft. One flies through them.
 
