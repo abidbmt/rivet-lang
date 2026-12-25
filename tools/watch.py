@@ -137,7 +137,7 @@ def play_it(folder, record):
         f.write(f'#!/bin/sh\nexec {sys.executable} {os.path.abspath(__file__)} --as-luau "$@"\n')
     os.chmod(stand, 0o755)
     env["RIVET_LUAU"] = stand
-    rivet = os.path.join(ROOT, "compiler/target/release/rivet")
+    rivet = os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet")
     if not os.path.exists(rivet):
         subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
     out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", "--only", "watched", folder],
@@ -231,6 +231,8 @@ def tell(name, record, out, said, seconds, heard):
                 stopped.setdefault(why.strip(), t)
         elif line.startswith("!\t"):
             wrong.append("Not drawn: " + line[2:].strip().replace("\t", ", "))
+        elif line.startswith("R\t"):
+            wrong.append(f"\"{line[2:].strip()}\" is made anew all the time, so Roblox may never show it.")
     for why, t in stopped.items():
         wrong.append(f"The player's side stopped at {t} s: {why}")
     lines += wrong or ["Nothing was black, frozen, silent or without a word."]

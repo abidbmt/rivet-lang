@@ -101,7 +101,7 @@ fn nearest_of_ours(evening: Evening, at: Vector3) -> number {
 }
 
 -- So far to the side of a point, in studs, or farther where a wall or a pile of logs stands.
-fn beside(at: Vector3, side: number) -> Vector3 {
+pub fn beside(at: Vector3, side: number) -> Vector3 {
     let man = numbers.man.walking
 
     for i in 0..9 {

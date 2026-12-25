@@ -104,6 +104,19 @@ pub struct Inside {
     @sent(nearest: 1 / 1000)
     wheels: number = 0
 
+    -- How badly each part was hit, 0 to 1: the outer halves of the wings, the engine and the tank.
+    @sent(nearest: 1 / 100)
+    left_wing: number = 0
+
+    @sent(nearest: 1 / 100)
+    right_wing: number = 0
+
+    @sent(nearest: 1 / 100)
+    engine: number = 0
+
+    @sent(nearest: 1 / 100)
+    tank: number = 0
+
     -- For the dials.
     @sent(nearest: 1 / 1000)
     alpha: number = 0           -- degrees
@@ -177,6 +190,9 @@ pub struct Ground {
     force: Vector3 = Vector3.zero
     turn: Vector3 = Vector3.zero
     rests: number = 0
+
+    -- How far the wheels are over it, in metres.
+    over: number = 1000
 }
 
 -- The flaps behind the wing, which come with the wheels, and what both drag. NASA's report has neither: this much lift
@@ -202,6 +218,26 @@ let LOWER_SIN = math.sin(math.rad(LOWER))
 -- right.
 let STEEP_FROM = 11.9
 let STEEP_DRAG = 0.0185
+
+-- Close to the ground the air can't get away under the wing: it carries more, the nose sinks, and it drags a little more.
+-- How much NASA measured in 24 landings of an F-15 (TM-4604, equations 10 to 12), whose wing is as slender as this one's.
+-- It grows the slower it sinks, in feet a second, from 0.7 to 6.5, and is there with 43 percent at 0.3 spans of height.
+fn near_ground(over: number, sinks: number) -> (number, number, number) {
+    let part = math.exp(-2.78 * math.max(over, 0) / SPAN)
+    let feet_a_second = math.clamp(sinks / 0.3048, 0.7, 6.5)
+    ((0.2 / (1 + feet_a_second) + 0.02) * part, (0.035 - 0.005 * feet_a_second) * part, -0.06 / (1 + feet_a_second) * part)
+}
+
+-- What hits do, worked out and not measured. The outer half of a wing that gets this narrow has a third of that wing's
+-- area, some 0.15 of all the lift with what the body carries, and its middle is 0.36 of the span from the aircraft's: the
+-- lift that is gone there rolls it. Each torn wing drags as much
+-- as half an open air brake, an engine shot through gives a fifth of its push, and a holed tank loses six kilograms a
+-- second.
+let WING_LOSES = 0.15
+let WING_ARM = 0.36
+let TORN = 0.025
+let ENGINE_LOSES = 0.8
+let LEAKS = 6.0
 
 -- An engine that stands still drags too: with this much it glides as far as figure A6-3 says.
 let DEAD_ENGINE = 0.012
@@ -275,8 +311,8 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
 
     body.power = spool(body.power, math.clamp(stick.throttle, 0, 1), dt)
     let (thrust, burned) = push(body.power, height, mach, air)
-    inside.fuel = math.max(inside.fuel - burned * dt, 0)
-    let force = if inside.fuel > 0 { thrust } else { -DEAD_ENGINE * 0.5 * air.density * pace * pace * WING }
+    inside.fuel = math.max(inside.fuel - (burned + LEAKS * inside.tank) * dt, 0)
+    let force = if inside.fuel > 0 { thrust * (1 - ENGINE_LOSES * inside.engine) } else { -DEAD_ENGINE * 0.5 * air.density * pace * pace * WING }
     let mass = EMPTY + inside.fuel
 
     -- The whole state in plain numbers, which are 64 bits; a Vector3 holds 32.
@@ -332,6 +368,10 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
     let rests = ground?.rests ?? 0
     let pushed = (ground?.force ?? Vector3.zero) / mass
     let turned = ground?.turn ?? Vector3.zero
+    let (floats, holds_back, dips) = near_ground(ground?.over ?? 1000, -body.speed.Y)
+    let carries = flapped + floats
+    let torn = inside.left_wing + inside.right_wing
+    let uneven = inside.right_wing - inside.left_wing
     var alpha = 0.0
     var load = inside.load
 
@@ -442,7 +482,7 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let level = 0.0202
         let steep = ramp(alpha, 15, 25, 0, 1) * braking
         let steeply = STEEP_DRAG * math.clamp(alpha - STEEP_FROM, 0, 16 - STEEP_FROM) * ramp(alpha, 25, 35, 1, 0)
-        let drags = BRAKE_DRAG * (braking - steep) / speed
+        let drags = (BRAKE_DRAG * (braking - steep) + holds_back + TORN * torn) / speed
         let shape = by_tail(1) + look(16) * up + level
 
         let along = shape * quick.suction - level - quick.drag - steeply - inside.wheels * FLAPS_DRAG + look(19) * steep +
@@ -455,10 +495,11 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
             turning * q * (look(24) + look(25) * up)
 
         -- Turned from the tunnel's angle to its own, with what goes against the wind or straight up from it.
-        let cx = along * LOWER_COS - down * LOWER_SIN + flapped * w / speed - drags * u
-        let cz = along * LOWER_SIN + down * LOWER_COS - flapped * u / speed - drags * w
+        let cx = along * LOWER_COS - down * LOWER_SIN + carries * w / speed - drags * u
+        let whole = along * LOWER_SIN + down * LOWER_COS - carries * u / speed
+        let cz = whole * (1 - WING_LOSES * torn) - drags * w
 
-        let cm = (by_tail(11) + look(18) * up) * quick.lift + down * quick.back + look(21) * steep +
+        let cm = (by_tail(11) + look(18) * up) * quick.lift + down * quick.back + look(21) * steep + dips +
             turning * q * (look(26) + look(27) * up)
 
         let bend = ailerons / 20
@@ -466,10 +507,10 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
         let cy = by_slip(28) + look(37) * bend + look(38) * swing + rolling * (look(43) * r + look(44) * p)
 
         let cl = by_slip(31) + look(39) * bend + look(40) * swing +
-            rolling * (look(45) * r + (look(46) + look(47) * up) * p)
+            rolling * (look(45) * r + (look(46) + look(47) * up) * p) - uneven * WING_LOSES * WING_ARM * whole
 
         let cn = by_slip(34) + look(41) * bend + look(42) * swing +
-            rolling * ((look(48) + look(49) * up) * r + (look(50) + look(51) * up) * p)
+            rolling * ((look(48) + look(49) * up) * r + (look(50) + look(51) * up) * p) + uneven * TORN * WING_ARM
 
         let feels = cy * sideways
         let rudder_to = if spinning { 0.75 * yaw_rate } else { 0.5 * beyond * (damping + 19.32 * feels) + helping }
@@ -562,4 +603,20 @@ pub fn axes(body: Body) -> (Vector3, Vector3, Vector3) {
 pub fn bank(body: Body) -> number {
     let (right, up, _) = axes(body)
     math.atan2(-right.Y, up.Y)
+}
+
+test("near the ground it floats as much as NASA's F-15 did") {
+    -- TM-4604, table 3: how fast it sank, in feet a second, and how much lift the ground gave in the moment it touched.
+    for (sinks, theirs) in [(0.7, 0.15), (1.3, 0.12), (1.6, 0.12), (3.4, 0.065), (5.1, 0.065), (5.9, 0.08)] {
+        let (lifts, _, dips) = near_ground(0, sinks * 0.3048)
+        print("{sinks} feet a second: {string.format("%.3f", lifts)} more lift, theirs {theirs}")
+        expect(math.abs(lifts - theirs) < 0.035)
+        expect(dips < 0)
+    }
+
+    let (low, _, _) = near_ground(0, 1)
+    let (high, _, _) = near_ground(0.3 * SPAN, 1)
+    let (away, _, _) = near_ground(30, 1)
+    expect(math.abs(high / low - 0.43) < 0.02)
+    expect(away < low * 0.001)
 }

@@ -1596,6 +1596,9 @@ local defaults = {
 	["BasePart.Massless"] = false,
 	["BasePart.Locked"] = false,
 	["BasePart.CollisionGroup"] = "Default",
+	["BasePart.PivotOffset"] = function()
+		return CFrame.identity
+	end,
 	["BasePart.Material"] = function()
 		return Enum.Material.Plastic
 	end,
@@ -2722,11 +2725,11 @@ end
 function methods.GetPivot(i)
 	local r = rec[i]
 	if is_a(r.class, "BasePart") then
-		return get(i, r, "CFrame")
+		return get(i, r, "CFrame") * get(i, r, "PivotOffset")
 	end
 	local primary = r.props.PrimaryPart
 	if primary ~= nil and primary ~= NIL then
-		return primary.CFrame
+		return primary.CFrame * primary.PivotOffset
 	end
 	-- Without one it is the middle of its parts, along the world's axes, until something moves the model, and from then
 	-- on where that put it (Roblox 0.751, 2026-12-25: `tests/standin/probe.luau`).
@@ -2735,7 +2738,7 @@ end
 function methods.PivotTo(i, to)
 	local r = rec[i]
 	if is_a(r.class, "BasePart") then
-		set(i, r, "CFrame", to)
+		set(i, r, "CFrame", to * exact_inverse(get(i, r, "PivotOffset")))
 		return
 	end
 	-- Each part keeps its place relative to the pivot, as on Roblox: the

@@ -1,5 +1,5 @@
 use flight.{Body, Inside, axes}
-use gun.{Gun}
+use gun.{Gun, wounds}
 use jet.{enlarged}
 use units.{STUD, air_at, dial, feet, knots}
 
@@ -459,7 +459,7 @@ pub client fn show_news(news: string, warning: string) {
 
 -- The sight: a ring where the nose has to point for the gun to hit. Red when it does: `beside` is by how many metres
 -- it misses. A cross lies on the other aircraft, which is `its` way, for a moment when a round met, `since` seconds ago.
-pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, since: number) {
+pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, inside: Inside, since: number) {
     mark("sight", camera, points)
     mark("hit", camera, if since < 0.15 { its } else { nil })
     let lies = beside < 6
@@ -487,6 +487,11 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
 
     if gun.hurt > 0.05 {
         parts.push("DAMAGE {math.round(gun.hurt * 100)}%")
+        let hit = wounds(inside)
+
+        if hit != "" {
+            parts.push(hit)
+        }
     }
 
     say("gun", parts.join("   "))

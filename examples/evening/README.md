@@ -106,6 +106,8 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 |---|---|
 | Everybody is in the valley, and nobody stands in a wall or on air | [always.rivet](always.rivet), all the time |
 | Everybody of the evening has a body, and nobody two parts at once: a seat is one man's, and whoever is carried is carried by one | always.rivet, all the time |
+| What stops a bullet is where it is drawn, in the camp and at the farm | [tools/drawn.py](../../tools/drawn.py) |
+| Nobody lays sandbags where somebody stands | always.rivet, all the time |
 | Whoever comes for a place begins beside what stands there, not in it | [north.rivet](north.rivet) |
 | Nobody is lost: who leaves, dies or is let go is somebody again, and a death is told once the store has it | [lived.rivet](lived.rivet), [ridden.rivet](ridden.rivet) |
 | A burst is one wound, and a medic, a carrier and the truck do what they say | [cared.rivet](cared.rivet) |
@@ -143,7 +145,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
-| [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [approach.rivet](approach.rivet), [field.rivet](field.rivet) | The camp and five places, the ground before the farm, and the list of boxes they are |
+| [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [farmstead.rivet](farmstead.rivet), [approach.rivet](approach.rivet), [field.rivet](field.rivet) | The camp and five places, the ground before the farm, and the list of boxes they are |
 | [roadside.rivet](roadside.rivet) | What one sees from the truck: hedges that close the view and open it, a barn, trees and telephone poles |
 | [dressed.rivet](dressed.rivet), [houses.rivet](houses.rivet) | What each box looks like: a shape of the farm's or the valley's, or the box itself in stone, wood or cloth under a roof |
 | [under.rivet](under.rivet), [look.rivet](look.rivet) | What lies underfoot, and each player's machine putting it all up: the ground, the shapes, the hills beyond, the grass near the eye |

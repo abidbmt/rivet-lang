@@ -11,6 +11,7 @@ use soil.{ROOFED, lane_at, off_path, off_road, soil_at, track_at}
 -- What a box is shown as.
 pub enum Shown {
     Wall
+    Post
 
     -- The wall around the farm, and the fence on it, which its shape brings along.
     Edge
@@ -54,7 +55,8 @@ pub fn shown_as(box: Box[Stuff]) -> Shown {
     }
 
     match box.stuff {
-        Stone => if near_to(size.Y, 1.15) and near_to(thick, 0.45) { .Wall } else if near_to(size.Y, 1.2) and near_to(thick, 0.5) { .Edge } else if in_barn(at) { .Barn } else { .Grey }
+        Steel => .House
+        Stone => if near_to(size.Y, 1.44) { .Post } else if near_to(size.Y, 1.15) and near_to(thick, 0.45) { .Wall } else if near_to(size.Y, 1.2) and near_to(thick, 0.5) { .Edge } else if in_barn(at) { .Barn } else { .Grey }
         Leaves => if near_to(size.X, 3.4) { .Crown } else { .Hedge }
         Wood => if near_to(size.X, 0.55) and near_to(size.Y, 3.2) { .Trunk } else if in_barn(at) and (near_to(size.X, 1.2) or thick > 3 or at.Y > 5.4) { .Barn } else if thick < 0.31 { .Boards } else { .Grey }
         _ => if near_to(thick, 0.5) { .Fence } else { .Grey }

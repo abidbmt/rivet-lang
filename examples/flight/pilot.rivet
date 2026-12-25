@@ -629,7 +629,9 @@ fn duel(lost: int, miss: number, since: int, helped: bool = true) -> number {
         shoot(near.gun, rounds, near.body, beside < 8, tick)
         near.gun.left = math.max(near.gun.left, 5)
 
-        if hurts(its.gun, meets(rounds, its.body, tick)) {
+        let (met, part) = meets(rounds, its.body, tick)
+
+        if hurts(its.gun, its.inside, met, part) {
             return t
         }
     }

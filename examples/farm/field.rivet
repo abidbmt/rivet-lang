@@ -1,5 +1,6 @@
 use farmstead.{barn, farmhouse}
 use numbers.{METRE}
+use pieces.{near_to}
 use rivet.boxes.{Box, Boxes, Hole, door, window}
 
 -- The farm as a list of boxes, 120 by 120 metres. The parts players see are made from it, and so are the
@@ -55,6 +56,8 @@ pub fn farm() -> Field {
     yard(field)
     lane(field)
     fields(field)
+    gate_posts(field)
+    small_things(field)
     field
 }
 
@@ -135,6 +138,34 @@ fn fields(field: Field) {
         field.wall(-edge, -60.25, -edge, 60.25, low, high, 0.5, stuff)
         field.wall(edge, -60.25, edge, 60.25, low, high, 0.5, stuff)
     }
+}
+
+-- A tall stone where a low wall ends at a gap, higher than the wall.
+fn gate_posts(field: Field) {
+    let walls = field.boxes.filter(|box| box.stuff == .Stone and near_to(box.size.Y / METRE, 1.15) and near_to(math.min(box.size.X, box.size.Z) / METRE, 0.45))
+
+    for wall in walls {
+        let half = if wall.size.X > wall.size.Z { Vector3.xAxis * wall.size.X } else { Vector3.zAxis * wall.size.Z } / 2
+
+        for foot in [wall.at - half, wall.at + half] {
+            if walls.count(|other| other.touches(foot.X, foot.Z, 0.4 * METRE)) < 2 {
+                field.box(foot.X / METRE, 0, foot.Z / METRE, 0.42, 1.44, 0.42, .Stone)
+            }
+        }
+    }
+}
+
+-- What somebody left standing in the way: chairs, churns, a crate, a tub and a chopping block.
+fn small_things(field: Field) {
+    for (x, z, turn) in [(13.1, -6.7, -9), (14.1, -6.7, -11), (13.7, -8.1, 6), (6.1, -4.7, -6), (6.5, -6.1, 14)] {
+        field.box(x, 0, z, 0.43, 0.48, 0.45, .Wood, turn: turn)
+    }
+
+    field.box(14.7, 0, 9.5, 1, 0.7, 0.36, .Steel)
+    field.box(11.95, 0, -9.35, 0.36, 0.7, 0.36, .Steel)
+    field.box(14.76, 0, 1.45, 0.42, 0.34, 0.82, .Wood, turn: -7)
+    field.box(15.72, 0, -1.38, 0.58, 0.35, 0.58, .Steel)
+    field.box(10.4, 0, 1.75, 0.44, 0.45, 0.44, .Wood, turn: 45)
 }
 
 -- The parts bullets meet: what stops one is in `Solid`, what only hides is in `Leaves`. Players see those that `seen` says

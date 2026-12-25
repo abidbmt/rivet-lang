@@ -1,4 +1,5 @@
 use numbers.{METRE}
+use rivet.spring.{eased}
 
 -- The crypt: 90 by 60 metres, all on one floor, a letter for each metre and a half. The parts players see
 -- are made from it, and so are the walls that bodies, blades and looks meet. `*` is a torch, `c` the chest,
@@ -49,6 +50,12 @@ let MAP = """
 
 pub let CELL = 1.5 * METRE
 pub let HIGH = 4 * METRE
+
+-- How deep a camera goes into a wall, and how straight out of it that one looks: the cosines from which on it goes in at
+-- all, and all the way.
+let IN_STONE = 1.3 * METRE
+let ALONG = 0.4
+let STRAIGHT = 0.72
 
 -- What `struck` gives for a line that nothing stops.
 pub let FREE = 2.0
@@ -210,6 +217,92 @@ pub fn struck(from: Vector3, to: Vector3) -> number {
     }
 
     level
+}
+
+-- How far a camera that looks `look` may go: as `struck`, and on into the wall behind its player, for a wall isn't drawn
+-- from behind. Only as deep as it looks straight out of it: along a wall one would see the inside of the stone.
+pub fn let_in(from: Vector3, to: Vector3, look: Vector3) -> number {
+    let share = struck(from, to)
+    let way = to - from
+    let long = Vector3(way.X, 0, way.Z).Magnitude
+
+    if share <= 0 or share > 1 or long < 0.01 {
+        return share
+    }
+
+    -- A little farther ahead it is in the stone, or else the floor or the roof was in the way.
+    let ahead = way / long
+    let at = from + way * share
+    let inside = at + ahead * 0.01
+    let column = square(inside.X)
+    let row = square(inside.Z)
+
+    if not is_stone(column, row) or is_alone(column, row) {
+        return share
+    }
+
+    let across = square(at.X - ahead.X * 0.01) != column
+    let out = if across { Vector3(-math.sign(way.X), 0, 0) } else { Vector3(0, 0, -math.sign(way.Z)) }
+    let straight = Vector3(look.X, 0, look.Z).Unit.Dot(out)
+    let deep = IN_STONE * eased((straight - ALONG) / (STRAIGHT - ALONG))
+
+    if deep <= 0 {
+        return share
+    }
+
+    -- Not out of the stone again, beside a door.
+    let most = deep / math.max(-ahead.Dot(out), 0.2)
+    var goes = 0.0
+
+    while goes < most and is_stone(square(at.X + ahead.X * (goes + 0.3)), square(at.Z + ahead.Z * (goes + 0.3))) {
+        goes += 0.1
+    }
+
+    share + math.min(goes, most) / long
+}
+
+-- A stretch of a wall's face, five metres to each side: its middle, and the way out of the stone. What is farther along is
+-- drawn, and closes the picture at its edge.
+pub struct Stretch {
+    at: Vector3
+    out: Vector3
+
+    -- Whether something is on that face, or lets into it.
+    fn has(self, at: Vector3) -> bool {
+        let off = at - self.at
+        let before = off.Dot(self.out)
+        let beside = Vector3(off.X, 0, off.Z) - self.out * before
+        before < 0.35 * METRE and before > -CELL and beside.Magnitude < 5 * METRE
+    }
+}
+
+-- The wall that a camera inside it looks out of, both walls in the corner between them, and none in the open.
+pub fn walls_before(eye: Vector3, look: Vector3) -> [Stretch] {
+    let column = square(eye.X)
+    let row = square(eye.Z)
+
+    if not is_stone(column, row) {
+        return []
+    }
+
+    let over = if look.X < 0 { -1 } else { 1 }
+    let down = if look.Z < 0 { -1 } else { 1 }
+    let corner = is_stone(column + over, row) and is_stone(column, row + down) and not is_stone(column + over, row + down)
+    let found: [Stretch] = []
+
+    for (x, z) in [(over, 0), (0, down)] {
+        if corner or not is_stone(column + x, row + z) {
+            let out = Vector3(x, 0, z)
+            found.push(Stretch(at: middle(column, row) + out * CELL / 2, out: out))
+        }
+    }
+
+    found
+}
+
+-- Whether a stone square is a pillar.
+fn is_alone(column: int, row: int) -> bool {
+    not is_stone(column - 1, row) and not is_stone(column + 1, row) and not is_stone(column, row - 1) and not is_stone(column, row + 1)
 }
 
 -- Whether one place can be seen from another.
