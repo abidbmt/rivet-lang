@@ -205,6 +205,46 @@ file = "art/place/sky/up.jpg"
 hash = "7697934cd211e8c278185512e9572ce9bdf07dc9f027c182276a152aef460ef2"
 id = 73768186085099
 
+[[asset]]
+file = "music/after.ogg"
+hash = "08ff1333866198162390c83d14a5b7c02414cd8aa5fe01fe55680b2907bb63d3"
+id = 75279681797388
+
+[[asset]]
+file = "music/before.ogg"
+hash = "3b69d7de61ec29eb1e3d04935a6fa2928aa8fc24bbfd8e85e3c4ba5c5ec5ca92"
+id = 114335996559297
+
+[[asset]]
+file = "music/death.ogg"
+hash = "0ffb790748c29db33b358bc4b204b308ac7901cdc89b5f3dceae6e66b305968e"
+id = 81042686697775
+
+[[asset]]
+file = "music/high.ogg"
+hash = "2509c9451ea2788b0d20ed936cea963b8848feb684589af0464038a59d2f64dd"
+id = 126482078342552
+
+[[asset]]
+file = "music/lost.ogg"
+hash = "3b28701f9efbf4d23f71f94ab0d66e6a6c7bcf89bedc031e4389452fc308ab5b"
+id = 123472587837784
+
+[[asset]]
+file = "music/low.ogg"
+hash = "a05284aa831d7782cf5b7ca30cba72397d0c64c4d807b97489d0ecb924ef22d8"
+id = 112410515138867
+
+[[asset]]
+file = "music/middle.ogg"
+hash = "ef70f0ba4133dd4e5647e8d66ead908c0d589278250417e63add96068651573b"
+id = 81026077008855
+
+[[asset]]
+file = "music/won.ogg"
+hash = "a976334028f97de7e0b23070aef1ac10266c9efec18ac8b0d0e04ff5c1d394ad"
+id = 103366565070601
+
 [[mesh]]
 id = 70817619206102
 triangles = 608

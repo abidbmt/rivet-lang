@@ -32,6 +32,7 @@ let CLINGS = 0.05           -- how much less tense than its `from` it has to get
 let GOES_OUT = 0.4          -- and in which one tune goes when another takes its place
 let TOO_LATE = 1.5          -- seconds after which a tune that plays once isn't worth playing: its moment is over
 let EDGE = 0.02             -- seconds before a bar from which a tune that goes on faster is heard: a frame, so its first beat is whole
+let DUCKS = 0.15            -- seconds in which it gets out of the way: at once would be heard as a cut
 let STEP = 0.004            -- how much louder or quieter is worth telling Roblox
 
 -- One recording of a whole tune, with more in it than the one before: the pads, the pads and the bass, all of it. All of a
@@ -61,6 +62,10 @@ pub struct Tune {
     -- Seconds of silence in each file before the first beat. Roblox leaves out the first 24 ms of every sound, and now and
     -- then 50 (measured 2026-12-25), so without some the first beat has no edge: 0.15 is enough.
     starts: number = 0
+
+    -- Whether it gets quieter while something near says much, as a step does. Not needed for a moment in which the player has
+    -- nothing to listen for: after their death, at the end.
+    gives_way: bool = true
 
     -- Seconds in which it comes in, for one that begins with no beat.
     swells: number = 0
@@ -347,7 +352,8 @@ client {
         }
 
         let now = SoundService.GetMixerTime()
-        let share = music_share()
+        let wants = music_share(gives_way: newest()?.now.tune.gives_way ?? true)
+        let share = math.max(wants, through - dt / DUCKS)
 
         if math.abs(share - through) > STEP {
             through = share

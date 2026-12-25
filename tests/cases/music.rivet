@@ -101,6 +101,8 @@ client remote fn gives_way() {
     told("alone again: {share()}")
     set_loud(.Music, 0.5)
     told("half: {share()}")
+    play(STEP, ear + Vector3(4, 0, 0))
+    told("one that gives way to nothing: {rounded(music_share(gives_way: false))}")
     hold_sounds(true)
     told("the game waits: {share()}")
 }
@@ -135,5 +137,7 @@ test("music gives way to a step beside the player, and comes back") {
     }
 
     expect(said[1] == "all: 1" and said[2] == "a step beside me: 0.25" and said[3] == "still near: 0.25")
-    expect(said[4] == "alone again: 1" and said[5] == "half: 0.5" and said[6] == "the game waits: 0")
+
+    expect(said[4] == "alone again: 1" and said[5] == "half: 0.5" and said[6] == "one that gives way to nothing: 0.5"
+            and said[7] == "the game waits: 0")
 }

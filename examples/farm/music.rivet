@@ -36,17 +36,18 @@ asset struct Songs {
     high: Sound
 }
 
-client fn once(file: Sound, bars: int, loud: number) -> Tune {
-    Tune(layers: [Layer(file: file)], bpm: 63, bars: bars, once: true, loud: loud)
+-- One that nobody has to listen through: they are dead, or it is over.
+client fn once(file: Sound, bars: int, loud: number, gives_way: bool = false) -> Tune {
+    Tune(layers: [Layer(file: file)], bpm: 63, bars: bars, once: true, loud: loud, gives_way: gives_way)
 }
 
 -- From the walls to the first shot.
-client let BEFORE = once(Songs.before, 19, 0.4)
+client let BEFORE = once(Songs.before, 19, 0.5, gives_way: true)
 
 -- When it has been quiet for a while after a fight.
-client let AFTER = once(Songs.after, 5, 0.35)
+client let AFTER = once(Songs.after, 5, 0.4, gives_way: true)
 
-client let DEATH = once(Songs.death, 3, 0.6)
+client let DEATH = once(Songs.death, 3, 1)
 client let WON = once(Songs.won, 7, 0.7)
 client let LOST = once(Songs.lost, 6, 0.7)
 
@@ -55,7 +56,7 @@ client let NEARLY = Tune(
     layers: [Layer(file: Songs.low), Layer(file: Songs.middle, from: 0.3), Layer(file: Songs.high, from: 0.65)],
     bpm: 63,
     bars: 4,
-    loud: 0.4,
+    loud: 0.7,
     starts: 0.15,
     swells: 4,
 )

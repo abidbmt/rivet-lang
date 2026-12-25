@@ -129,6 +129,7 @@ A layer is a recording of the whole tune with more in it than the one before: th
 | `once` | it plays once and ends | no |
 | `loud` | how loud | 1 |
 | `starts` | seconds of silence in front of the first beat | 0 |
+| `gives_way` | it gets quieter while something near has to be heard | yes |
 | `swells` | seconds in which it comes in, for one that begins with no beat | 0 |
 
 ## A moment
@@ -169,7 +170,7 @@ client fn last_lap() {
 
 ## It gives way
 
-What says `.Much` or `.Danger`, as a step near the player does with [`warns`](sounds.md), makes the music 12 decibels quieter until two and a half seconds after the last one. It gives way to a shot as every sound does. A game does nothing for it.
+What says `.Much` or `.Danger`, as a step near the player does with [`warns`](sounds.md), makes the music 12 decibels quieter until two and a half seconds after the last one. It gives way to a shot as every sound does. A game does nothing for it. A moment in which the player has nothing to listen for, as after their own death, says `gives_way: false`.
 
 Even so, music hides steps, so think first about where to have none. [The farm](../../examples/farm/music.rivet) has music before the first shot, after a fight, at a death and at the end, and none while they shoot. [The race](../../examples/racer/music.rivet) has it all the time.
 

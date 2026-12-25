@@ -1143,8 +1143,12 @@ client {
 }
 
 -- How loud music is at this moment, from 0 to 1: as the player set it, and less beside a shot, words, and what warns them.
--- It is for `rivet.music`, which plays it.
-pub client fn music_share() -> number {
+-- It is for `rivet.music`, which plays it. Music that gives way to nothing is only as loud as the player set it.
+pub client fn music_share(gives_way: bool = true) -> number {
+    if not gives_way {
+        return wanted_of(.Music)
+    }
+
     let now = SoundService.GetMixerTime()
     let yields = MUSIC_YIELDS * math.exp(-math.max(now - warned_at - MUSIC_WAITS, 0) / 1.5)
     wanted_of(.Music) * 10 ^ (-(still_gives(now) + yields) / 20)
