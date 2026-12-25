@@ -2,6 +2,18 @@ use shape.{Bag, Shape, Skin}
 
 -- Puts a shape or a block into the world.
 
+-- What of the road throws a shadow. It is most of what is drawn twice here, so a weak machine can go without.
+client var road_shades = true
+pub client let shading: [MeshPart] = []
+
+pub client fn shade_road(is_on: bool) {
+    road_shades = is_on
+
+    for part in shading {
+        part.CastShadow = is_on
+    }
+}
+
 -- What shines comes out paler than its color, orange as yellow, so it is given more of its hue.
 client fn shown(color: Color3, shines: bool) -> Color3 {
     if shines { Color3(color.R, color.G ^ 1.4, color.B) } else { color }
@@ -148,7 +160,13 @@ client fn draw(name: string, shape: Shape, skin: Skin, some: [int], into: Instan
     part.CanCollide = false
     part.CanQuery = false
     part.CanTouch = false
-    part.CastShadow = shades and skin != .Neon
+    part.CastShadow = false
+
+    if shades and skin != .Neon {
+        shading.push(part)
+        part.CastShadow = road_shades
+    }
+
     part.Color = Color3(1, 1, 1)
     part.Material = if skin == .Neon { .Neon } else { .SmoothPlastic }
     part.CFrame = CFrame(middle)

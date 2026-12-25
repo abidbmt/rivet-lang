@@ -1,5 +1,10 @@
 use rivet.loading.{loaded, loading_says}
 use rivet.act.{host, screen_of}
+use rivet.keycap.{key_word}
+use rivet.settings.{pausing, settings_open}
+use settings.{mouse_of_hand, stick_of_hand, wide}
+use keys.{Keys, Wheels}
+use rivet.here.{Moments, moment_key}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
@@ -9,7 +14,7 @@ use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
-use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press, turned}
+use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press as press_keys, turned}
 use gun.{REACH, sight}
 use plane.{Aircraft, Near, Said, begin, put, rules, start, too_fast, waits}
 use sense.{Wake, dark, felt, leave, tremble}
@@ -48,7 +53,14 @@ sky.before = |tick| {
     grey.near.inside.fuel = 1500
 }
 
+-- In Studio, U keeps the last 15 seconds for whoever mends the flight.
+Moments(host: sky).keep()
 sky.run()
+
+-- Who flies alone against the grey one can read the settings in peace.
+pausing(|stops| {
+    sky.rests = stops
+})
 
 -- What always holds, whoever flies and whatever a test asks: README.md, "What has to hold".
 
@@ -99,81 +111,23 @@ on Players.entered |player, stay| {
     }
 }
 
-client input struct Keys {
-    -- The keys are those of who plays War Thunder: W pushes, S pulls.
-    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
-    stick: Vector2
-
-    -- Up and down the throttle, sideways the rudder. Left Ctrl is less power too, but with W or S it is a command of
-    -- Studio's: Z is for there.
-    @keys((.LeftShift, .Q, .Z, .E), .Thumbstick2, touch: nil)
-    other: Vector2
-
-    -- The air brake: pressed once it stays out, held it is out for so long.
-    @keys(.H, .ButtonL2, touch: "Brake")
-    brake: bool
-
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
-    fire: bool
-
-    @keys(.F, .ButtonY, touch: "View")
-    view: bool
-
-    @keys(.C, .ButtonL3, touch: nil)
-    around: bool
-
-    @keys(.X, .ButtonX, touch: "Look")
-    look: bool
-
-    @keys(.R, .ButtonR3, touch: nil)
-    lock: bool
-
-    @keys(.V, .ButtonA, touch: nil)
-    next: bool
-
-    @keys(.MouseRightButton, .ButtonL1, touch: nil)
-    zoom: bool
-
-    @keys(.J, .DPadUp, touch: "Again")
-    again: bool
-
-    @keys(.T, .DPadDown, touch: "Friend")
-    meet: bool
-
-    -- These two are for the mouse alone, and do nothing on a controller.
-    @keys(.Two, .ButtonR1, touch: nil)
-    chase: bool
-
-    @keys(.N, .ButtonSelect, touch: nil)
-    way: bool
-
-    @keys(.G, .ButtonB, touch: "Wheels")
-    gear: bool
-
-    @keys(.L, .DPadLeft, touch: "Land")
-    home: bool
-
-    @keys(.K, .DPadRight, touch: "Keys")
-    help: bool
-}
-
--- The brakes of the wheels are never wanted together with the air brake on a controller.
-client input struct Wheels {
-    @keys(.B, .ButtonL2, touch: nil)
-    halts: bool
-}
-
 -- Every key, for who asks. The way to the other player is told only while there is one.
-fn help_text(mouse: bool, grips: bool, friends: int) -> string {
+client fn help_text(mouse: bool, grips: bool, friends: int) -> string {
+    let (gun, brake, view, look) = (key_word(Keys.fire, touch: "Gun"), key_word(Keys.brake, touch: "Brake"), key_word(Keys.view, touch: "View"), key_word(Keys.look, touch: "Look"))
+    let (lock, other, again, home) = (key_word(Keys.lock, touch: ""), key_word(Keys.next, touch: ""), key_word(Keys.again, touch: "Again"), key_word(Keys.home, touch: "Land"))
+    let (gear, zoom, meets) = (key_word(Keys.gear, touch: "Wheels"), key_word(Keys.zoom, touch: ""), key_word(Keys.meet, touch: "Friend"))
+    let meet = if friends > 0 { "   {meets}: to the other player" } else { "" }
+
     if mouse {
-        let less = if RunService.IsStudio() { "Z" } else { "Ctrl" }
-        let meet = if friends > 0 { "   T: to the other player" } else { "" }
-        let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   N: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   N: the mouse is the stick" }
-        return "{moves}   Left mouse button: gun   J: behind the grey one{meet}\nShift and {less} or the wheel: power   H air brake   B wheel brakes   S pulls, W pushes, A/D roll, Q/E rudder   G wheels   L: before the runway, to land\nhold C: look around   R: lock the target   V: the next one   X: look at it   hold right mouse: nearer   F: cockpit or outside"
+        let way = key_word(Keys.way, touch: "")
+        let power = |which: int| key_word(Keys.other, touch: "", which: which)
+        let stick = |which: int| key_word(Keys.stick, touch: "", which: which)
+        let less = if RunService.IsStudio() { power(3) } else { "Ctrl" }
+        let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   {way}: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   {way}: the mouse is the stick" }
+        return "{moves}   {gun}: gun   {again}: behind the grey one{meet}\n{power(1)} and {less} or the wheel: power   {brake} air brake   {key_word(Wheels.halts, touch: "")} wheel brakes   {stick(3)} pulls, {stick(1)} pushes, {stick(2)}/{stick(4)} roll, {power(2)}/{power(4)} rudder   {gear} wheels   {home}: before the runway, to land\nhold {key_word(Keys.around, touch: "")}: look around   {lock}: lock the target   {other}: the next one   {look}: look at it   hold {zoom}: nearer   {view}: cockpit or outside"
     }
 
-    let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
-    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the target   right stick in: lock it   A: the next one   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   D-pad up: behind the grey one   D-pad left: before the runway, to land"
+    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   {gun} gun   {brake} brake{meet}\n{look}: look at the target   {lock}: lock it   {other}: the next one   hold {zoom}: nearer   hold {key_word(Keys.around, touch: "")}: look around with the right one   {view} view   {gear} wheels   {again}: behind the grey one   {home}: before the runway, to land"
 }
 
 -- How far the circle goes from the nose for who sits inside, in radians: as far as the head turns with ease.
@@ -363,7 +317,7 @@ client fn hold(tick: int) {
     }
 
     if not by_mouse {
-        let (pitch, roll) = flown_by(push)
+        let (pitch, roll) = flown_by(stick_of_hand(push))
         hands.pitch = pitch
         hands.roll = roll
         hands.yaw = rudder * 0.6
@@ -403,7 +357,7 @@ client fn hold(tick: int) {
         aim = back * -1
         helper = Helper()
         both.flies = false
-        press(plane.near, pressed, both, stick)
+        press_keys(plane.near, pressed, both, stick)
     } else {
         aim = fly_both(plane.near, aim, pressed, both, stick, helper)
     }
@@ -421,7 +375,7 @@ client fn moved(way: Vector3, by: Vector2, camera: Camera) -> Vector3 {
 }
 
 client fn move_aim(camera: Camera) {
-    let by = UserInputService.GetMouseDelta()
+    let by = mouse_of_hand(UserInputService.GetMouseDelta())
 
     if Keys.around.GetState() {
         glance = moved(glance ?? camera.CFrame.LookVector, by, camera)
@@ -430,7 +384,7 @@ client fn move_aim(camera: Camera) {
         mouse_went += by.Magnitude
 
         if grips {
-            let to = grip + Vector2(by.X / 260, by.Y / 420) * (camera.FieldOfView / 74)
+            let to = grip + stick_of_hand(Vector2(by.X / 260, by.Y / 420)) * (camera.FieldOfView / 74)
             grip = Vector2(math.clamp(to.X, -1, 1), math.clamp(to.Y, -0.6, 1))
         } else {
             aim = moved(aim, by, camera)
@@ -549,7 +503,7 @@ client fn draw(dt: number) {
     let plane = screen.own() ?? return
     let near = plane.near
     by_mouse = UserInputService.PreferredInput != .Gamepad
-    UserInputService.MouseBehavior = .LockCenter
+    UserInputService.MouseBehavior = if settings_open() { .Default } else { .LockCenter }
     camera.CameraType = .Scriptable
 
     -- The step clock skips one now and then to stay ahead of the server: what is drawn doesn't.
@@ -561,7 +515,9 @@ client fn draw(dt: number) {
     ease *= math.exp(-dt / 0.06)
     body.at += ease
 
-    if by_mouse {
+    if settings_open() {
+        -- The mouse is the menu's.
+    } else if by_mouse {
         move_aim(camera)
     } else if Keys.around.GetState() {
         let push = Keys.other.GetState()
@@ -692,7 +648,7 @@ client fn draw(dt: number) {
 
     if inside_view and near.wreck == 0 {
         camera.CFrame = eye * CFrame(0, -math.clamp(load - 1, -2, 8) * 0.012, 0) * lean * trembles
-        camera.FieldOfView = math.lerp(74 + math.clamp(body.speed.Magnitude / 340, 0, 1.5) * 4, 28, nearer)
+        camera.FieldOfView = math.lerp(wide + 4 + math.clamp(body.speed.Magnitude / 340, 0, 1.5) * 4, 28, nearer)
     } else {
         -- With the circle the horizon stays level and the picture goes where the mouse does; the aircraft flies after
         -- it. Who holds the stick sees what the aircraft does.
@@ -701,7 +657,7 @@ client fn draw(dt: number) {
         out = if free { level_to(out, to, dt) } else { at.Rotation * lean }
         behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks and os.clock() - glanced_at > 0.7 { 40 } else { 9 })))
         camera.CFrame = CFrame(at.Position) * behind * CFrame(0, 17, 62) * trembles
-        camera.FieldOfView = math.lerp(70, 28, nearer)
+        camera.FieldOfView = math.lerp(wide, 28, nearer)
     }
 
     show_air(camera.CFrame)
@@ -881,7 +837,7 @@ client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFra
     }
 
     let hint = next(hints, stands, dt)
-    if let hint = hint { "{words(hint, by_mouse)}        {if by_mouse { "K" } else { "D-pad right" }}: all keys" } else { "" }
+    if let hint = hint { "{words(hint)}        {key_word(Keys.help, touch: "Keys")}: all keys" } else { "" }
 }
 
 -- The next in the order they came, and after the last the first.
@@ -897,6 +853,7 @@ client {
     mine = jet(false)
     build_sound()
     UserInputService.MouseIconEnabled = false
+    moment_key(screen)
     screen.read = hold
     screen.drawn = draw
 
@@ -962,7 +919,7 @@ client {
 
     on Keys.lock.Pressed {
         locked = if locked == nil { before_eyes } else { nil }
-        news = if locked == nil { "No target locked: the nearest counts" } else { "Target locked. {if by_mouse { "R" } else { "The right stick" }} lets it go" }
+        news = if locked == nil { "No target locked: the nearest counts" } else { "Target locked. {key_word(Keys.lock, touch: "")} lets it go" }
         news_until = os.clock() + 2
     }
 
@@ -971,12 +928,12 @@ client {
         let now = locked ?? target_id ?? 0
         let others = screen.things().filter(|thing| thing.id != own).map(|thing| thing.id)
         locked = one_after(others, now)
-        news = if locked == nil { "Nobody else is there" } else { "Next target locked. {if by_mouse { "R" } else { "The right stick" }} lets it go" }
+        news = if locked == nil { "Nobody else is there" } else { "Next target locked. {key_word(Keys.lock, touch: "")} lets it go" }
         news_until = os.clock() + 2
     }
 
     on UserInputService.InputChanged |input| {
-        if input.UserInputType == .MouseWheel {
+        if input.UserInputType == .MouseWheel and not settings_open() {
             notches += math.sign(input.Position.Z)
         }
     }
@@ -1015,6 +972,20 @@ test("it runs: a player flies, the other is there") {
     let gone = (plane.near.body.at - from).Magnitude * STUD
     print("flown {math.round(gone)} m in 10 s, {math.round(plane.near.body.at.Y * STUD)} m high, the grey one {math.round((grey.near.body.at - plane.near.body.at).Magnitude * STUD)} m away")
     expect(gone > 1500)
+}
+
+test("the flight waits for who is alone and reads the settings, and goes on from there") {
+    let ana = await join("Ana")
+    await task.wait(5)
+    press(ana, .O)
+    await task.wait(0.5)
+    let tick = sky.at.tick
+    let at = sky.of(ana)[1].near.body.at
+    await task.wait(10)
+    expect(sky.at.tick == tick and sky.of(ana)[1].near.body.at == at)
+    press(ana, .O)
+    await task.wait(2)
+    expect(sky.at.tick - tick > 60 and sky.of(ana)[1].near.body.at != at)
 }
 
 client remote fn soles_of(id: int) -> [number] {

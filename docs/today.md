@@ -2,7 +2,7 @@
 
 Every form of Rivet, each as a few lines of code that run today. Under each is where it is taught. Find one by its name with the page's search, or read down the list to see what the language consists of.
 
-Forms that are planned and don't run yet are in [Every form, under Planned](../language.md#planned). What was changed, and when, is in [What changed](changed/README.md).
+What people look for and don't find, with what to write instead, is in [What Rivet can't do yet](not-yet.md). Forms that are planned and don't run yet are in [Every form, under Planned](../language.md#planned). What was changed, and when, is in [What changed](changed/README.md).
 
 ## Values
 
@@ -344,6 +344,16 @@ Each value once. [Sets](tour/08-collections.md#sets)
 let visited: Set[string] = Set([])
 visited.add("cave")
 print(visited.has("cave"))
+```
+
+### The pieces of a text
+
+Every match of a pattern, and each capture by its name. [The pieces of a text](tour/08-collections.md#the-pieces-of-a-text)
+
+```rivet,new
+for (kind, count) in string.gmatch("goblin x12, ogre x2", "(%a+) x(%d+)") {
+    print("{count} of {kind}")
+}
 ```
 
 ## Structs

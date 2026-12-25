@@ -1,0 +1,59 @@
+-- What a player does in a place made with `rivet place --sliders`, and what is then on their screen: the panel or the
+-- game, and the panel's numbers. Then the lines the place printed.
+fn does(what: string) -> string {
+    let pressed = (ReplicatedStorage.FindFirstChild("Pressed") as? StringValue)!
+    pressed.Value = what
+    await task.wait(3)
+    pressed.Value = "look"
+    await task.wait(3)
+    (ReplicatedStorage.FindFirstChild("Shown") as? StringValue)!.Value
+}
+
+fn printed() -> string {
+    let output = (ServerStorage.FindFirstChild("Output") as? StringValue)!
+    let lines = string.split(output.Value, "\n")
+    output.Value = ""
+
+    lines.filter(|line| string.sub(line, 1, 11) == "RIVET-HERE ").map(|line| {
+        let (text, _) = string.gsub(line, "^RIVET%-HERE %d+%-(%w+) (.*) at=[%d%.]+$", "%1 %2")
+        text
+    }).join("\n")
+}
+
+test("a player turns the few numbers of a place with sliders") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let before = "10 20 10 5 45 20 0.5 11 -0.25"
+    let after = "30 60 30 5 45 20 0.5 11 -0.25"
+    let few = "GUNS[1].damage=45 SPEED=10 Coin.worth=5"
+    expect(await does("look") == "I: sliders: {few}")
+    expect(await does("Y") == "I: sliders: {few}")
+    expect(values() == before)
+    expect(printed() == "")
+    expect(await does("I") == "panel: {few}")
+
+    -- To the slider's right end, with the match going on.
+    expect(await does("drag SPEED") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
+    expect(values() == after)
+
+    expect(printed() == "number1 number 0/0 game=numbers version=none file=main.rivet name=SPEED from=10 to=30 ours=10")
+
+    -- Ours, and theirs again.
+    expect(await does("Y") == "panel: {few}")
+    expect(values() == before)
+    expect(await does("Y") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
+    expect(values() == after)
+
+    let went = printed()
+    expect(string.find(went, "number2 number 0/0 game=numbers version=none plays=ours\n", 1, true) != nil)
+    expect(string.find(went, "number3 number 0/0 game=numbers version=none plays=yours", 1, true) != nil)
+
+    -- The player's own side has them too, and nobody is put right.
+
+    -- Closed, the game's one small line says which are played.
+    expect(await does("I") == "I: sliders   Y: yours: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
+    ask(ana)
+    await task.wait(1)
+    let (theirs, _) = told
+    expect(theirs == after)
+}

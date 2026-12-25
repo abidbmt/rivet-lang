@@ -1,0 +1,8 @@
+log.rivet: only measures, with MEASURE on
+meter.rivet: only measures
+record.rivet: only measures
+rig.rivet: only measures
+learned.rivet: numbers a program wrote
+numbers.rivet STEER_MOST: holds back only a car that hardly rolls: at full gas it turns round in as much time, within a tenth more ground
+net.rivet drive: another way to share a touch, which the game doesn't play with
+net.rivet move: another way to share a touch, which the game doesn't play with

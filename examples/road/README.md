@@ -46,6 +46,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [look_out.rivet](look_out.rivet) | A test on real Roblox that looks out of every seat, and fails when a model stands before the eyes |
 | [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, works on a vehicle, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the road waits meanwhile |
 | [dashboard.rivet](dashboard.rivet), [lever.rivet](lever.rivet) | The driver's dials, with their lamp and what it means, and his hand on the gear lever |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
 | [shots.rivet](shots.rivet) | What is seen of a shot |
@@ -53,6 +54,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [said.rivet](said.rivet) | What the crew says, and when |
 | [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [mended.rivet](mended.rivet), [tally.rivet](tally.rivet), [forty.rivet](forty.rivet) | A car that is hit, comes home and is mended; a thousand hits on each vehicle; what forty that leak and burn cost the server |
 | [front.rivet](front.rivet) | What the game is about: the places on the road, who holds them, how far it is cleared, and the truck |

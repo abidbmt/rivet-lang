@@ -1,3 +1,4 @@
+use rivet.each.{each}
 use arena.{heard, screen}
 use field.{field}
 use known.{heard_as}
@@ -81,10 +82,10 @@ pub client fn forget_steps() {
 }
 
 client fn hear_steps(me: Soldier?) {
-    for man in screen.things() {
+    each(screen.things(), |man| {
         let mine = man.id == me?.id
         hear_step(man.id, if mine { shown.person() } else { stance_of(man).near }, mine, shown.body.at)
-    }
+    })
 
     for (id, _) in paces {
         if screen.at.thing(id) == nil {

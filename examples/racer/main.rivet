@@ -1,4 +1,4 @@
-use rivet.loading.{load}
+use rivet.loading.{load, loaded}
 use course.{course}
 use car.{Car, Hands, put}
 use net.{Client, Server, MIND_AHEAD}
@@ -20,6 +20,9 @@ use eye.{bump, cut, look, sits_in, stand_at}
 use hear.{listen}
 use log.{MEASURE, drew, hear, results, stepped}
 use engine.{MOTOR, TURNS}
+use rivet.keycap.{key_word}
+use rivet.settings.{pausing, settings_open}
+use settings.{waits, wheel_by_mouse, wheel_by_stick}
 use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad, scale}
 
 -- The race: eight seats, each a player's, a computer's or empty. Every side runs `World.step` on the same cars.
@@ -440,8 +443,7 @@ client remote fn news(seat: int, data: string) {
 -- Where the mouse stands, as a steering wheel: all the way round a third of the screen's height from the middle.
 client fn mouse_at() -> number {
     let screen = workspace.CurrentCamera?.ViewportSize ?? return 0
-    let off = (UserInputService.GetMouseLocation().X - screen.X / 2) / (screen.Y / 3)
-    math.clamp(off, -1, 1)
+    wheel_by_mouse((UserInputService.GetMouseLocation().X - screen.X / 2) / (screen.Y / 3))
 }
 
 -- The gear the player has put in, or 0 while the car changes by itself.
@@ -459,7 +461,7 @@ client fn shift(by: int) {
     }
 
     if by_hand == 0 {
-        tell("you change gears now   Z down, X up, G the car does it", 4)
+        tell("you change gears now   {key_word(Keys.down, touch: "")} down, {key_word(Keys.up, touch: "")} up, {key_word(Keys.gears, touch: "")} the car does it", 4)
     }
 
     by_hand = to
@@ -470,6 +472,11 @@ client var opens = false
 
 -- What the player's hands hold at this moment.
 client fn held() -> Hands {
+    -- Who is in the menu lets go of everything.
+    if settings_open() {
+        return Hands()
+    }
+
     let drive = Keys.drive.GetState()
     let pad = UserInputService.PreferredInput == .Gamepad
 
@@ -491,7 +498,7 @@ client fn held() -> Hands {
     let fast = if let client = mine { client.world.cars[client.me].speed.Magnitude } else { 0 }
 
     Hands(
-        steer: if pad { math.sign(drive.X) * math.abs(drive.X) ^ 1.4 } else { key_turns(math.sign(drive.X), fast, slides or not opens) },
+        steer: if pad { wheel_by_stick(drive.X) } else { key_turns(math.sign(drive.X), fast, slides or not opens) },
         slide: if slides { 1 } else { 0 },
         gas: math.clamp((if pad { 0 } else { drive.Y }) + Keys.gas.GetState(), -1, 1),
         jet: Keys.jet.GetState(),
@@ -534,12 +541,17 @@ client fn timed(seconds: number) -> string {
     string.format("%d:%05.2f", seconds // 60, seconds % 60)
 }
 
-client fn key(keyboard: string, pad: string, touch: string) -> string {
-    match UserInputService.PreferredInput {
-        Gamepad => pad
-        Touch => touch
-        _ => keyboard
-    }
+-- The gas, the brake and the two sides, as the hints call them: on a gamepad the triggers and the stick.
+client fn go_key() -> string {
+    if by_pad { key_word(Keys.gas, touch: "", which: 2) } else { key_word(Keys.drive, touch: "the stick") }
+}
+
+client fn brake_key() -> string {
+    if by_pad { key_word(Keys.gas, touch: "") } else { key_word(Keys.drive, touch: "the stick back", which: 3) }
+}
+
+client fn side_key(which: int, side: string) -> string {
+    if by_pad { side } else { key_word(Keys.drive, touch: side, which: which) }
 }
 
 -- A line for a few seconds, instead of the hint.
@@ -608,13 +620,13 @@ client fn tell_screen(client: Client, dt: number) {
     told_for -= dt
 
     let hint = if over {
-        "press {key("R", "Y", "Back on the road")} for the next race"
+        "press {key_word(Keys.back, touch: "Back on the road")} for the next race"
     } else if not built {
         "the road is being built"
     } else if goes_at == 0 {
-        "press {key("W", "R2", "the stick")} to {if ALONE { "drive" } else { "start the race" }}"
+        "press {go_key()} to {if ALONE { "drive" } else { "start the race" }}"
     } else if on_way and not watching {
-        hints.next(car, client.hands, my_track, key("S", "L2", "the stick back"), key("SPACE", "R1", "Slide"), key("SHIFT", "A", "Jet"), key("A", "left", "left"), key("D", "right", "right"), opens and not by_mouse and not by_pad, dt)
+        hints.next(car, client.hands, my_track, brake_key(), string.upper(key_word(Keys.slide, touch: "Slide")), string.upper(key_word(Keys.jet, touch: "Jet")), side_key(2, "left"), side_key(4, "right"), opens and not by_mouse and not by_pad, dt)
     } else {
         hints.hush()
         ""
@@ -641,7 +653,7 @@ client fn tell_screen(client: Client, dt: number) {
 
     if shown_for > 1 {
         shown_for = 0
-        rivals = if watching { "the computer drives your car: P" } else { "" }
+        rivals = if watching { "the computer drives your car: {key_word(Keys.watch, touch: "")}" } else { "" }
         let numbers = "{math.round(early / 60 * 1000)} ms ahead of the server's news, hands {client.lag} steps early, put right {client.moves.len() - fixes} times a second by {string.format("%.1f", if client.moves.len() > fixes { client.moves[client.moves.len()] } else { 0 })} studs"
         network = if MEASURE { numbers } else { "" }
         fixes = client.moves.len()
@@ -662,6 +674,11 @@ client {
 
     on RunService.PreRender |dt| {
         let client = mine ?? return
+
+        if waits {
+            return
+        }
+
         let began = os.clock()
         let before = client.tick
 
@@ -800,7 +817,7 @@ client {
 
     on Keys.leads.Pressed {
         leads = not leads
-        tell(if leads { "the screen says how to take the bends" } else { "no more hints   N brings them back" }, 3)
+        tell(if leads { "the screen says how to take the bends" } else { "no more hints   {key_word(Keys.leads, touch: "")} brings them back" }, 3)
     }
 }
 
@@ -808,7 +825,18 @@ client {
 -- The server's steps
 ------------------------------------------------------------------------
 
+-- Who drives alone can read the settings in peace: then no car moves, here or on the screen.
+var rests = false
+
+pausing(|stops| {
+    rests = stops
+})
+
 on RunService.Heartbeat |dt| {
+    if rests {
+        return
+    }
+
     left = math.min(left + dt * 60, 6)
 
     while left >= 1 {
@@ -879,6 +907,25 @@ test("the ninth player waits, and gets the first car that is free") {
     expect(seat_of(ninth) == freed)
     expect(server.world.cars[freed].there)
     expect(holders.len() == SEATS)
+}
+
+-- For the test below: the keys work once the road is built and the race is seen.
+client remote fn sees_it() -> bool {
+    await loaded()
+    true
+}
+
+test("the race waits for who is alone and reads the settings, and goes on from there") {
+    let ana = await join("Ana")
+    expect(await sees_it(ana))
+    press(ana, .O)
+    await task.wait(0.5)
+    let tick = server.tick
+    await task.wait(5)
+    expect(server.tick == tick)
+    press(ana, .O)
+    await task.wait(2)
+    expect(server.tick - tick > 60)
 }
 
 -- For the test below: how far over the road her own car's tyres are drawn.

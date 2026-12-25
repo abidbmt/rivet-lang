@@ -1,0 +1,4 @@
+ok    a row for each match, which follows the text
+ok    rows made once stand in the order of the text
+ok    a loop waits before its matches and in them
+3 tests: 3 passed, 0 failed

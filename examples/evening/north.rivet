@@ -1,3 +1,4 @@
+use rivet.each.{each}
 use carers.{front_line}
 use numbers.{METRE, numbers}
 use people.{Band, Evening, Owned, SPACING, Squad, Task, Trooper}
@@ -496,9 +497,9 @@ pub fn north_thinks(evening: Evening, plan: Plan, seconds: number, ways: Ways) {
     own(evening)
     evening.bands.retain(|band| men_of(evening, band) > 0)
 
-    for band in evening.bands.copy() {
+    each(evening.bands.copy(), |band| {
         think_band(evening, band, seconds, ways)
-    }
+    })
 
     let war = numbers.war
 

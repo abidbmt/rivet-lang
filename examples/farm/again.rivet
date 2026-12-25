@@ -172,7 +172,7 @@ pub server remote fn again(player: Player) {
 
     let fell = arena.at.tick - man.near.since.steps()
     let death = deaths.find(|death| death.victim == man.id and death.tick >= fell) ?? return
-    man.kept().watches = arena.at.tick + LONGEST * RATE
+    man.kept().watches.lasts(LONGEST)
     send(player, death, 0, 0, 0)
 }
 
@@ -182,7 +182,7 @@ server remote fn enough(player: Player) {
     witness.stop(player)
 
     for man in arena.of(player) {
-        man.kept().watches = 0
+        man.kept().watches.lasts(0)
     }
 }
 
@@ -1097,7 +1097,7 @@ client fn look_as_seen(now: Showing, seen: Seen) {
     if now.held > 0 {
         hand?.put_away()
     } else {
-        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free, seen.work)
+        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free)
         hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)
     }

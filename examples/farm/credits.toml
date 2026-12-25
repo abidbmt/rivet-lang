@@ -8,7 +8,7 @@ taken = "2026-12-24"
 
 [[credit]]
 files = ["art/carbine.rbxm"]
-name = "fps animated carbine, changed"
+name = "The hands of fps animated carbine; the rifle and all the moves are our own"
 maker = "DJMaesen"
 source = "https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87"
 license = "CC BY 4.0"
@@ -387,13 +387,5 @@ files = ["art/place/sky/"]
 name = "kloofendal_38d_partly_cloudy_puresky"
 maker = "Greg Zaal (photo), Jarod Guest (sky edits)"
 source = "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky"
-license = "CC0"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/grain/"]
-name = "withered_grass"
-maker = "Charlotte Baglioni"
-source = "https://polyhaven.com/a/withered_grass"
 license = "CC0"
 taken = "2026-12-24"

@@ -308,6 +308,31 @@ test("nobody who walks into a player moves them, and a blow does, the way it cam
     clear()
 }
 
+test("two players who stand in one spot go apart, and one walks through the other") {
+    clear()
+    let hers = arena.of(await join("Ana"))[1]
+    let ben = await join("Ben")
+    let his = arena.of(ben)[1]
+    await task.wait(1)
+    hers.near.at = middle(34, 14)
+    his.near.at = hers.near.at
+    await task.wait(3)
+    let off = his.near.at - hers.near.at
+    expect(off.Magnitude > 0.5 * METRE)
+
+    -- He walks at her and comes out behind her, and she stays where she is.
+    let from = hers.near.at
+    his.near.at = from + Vector3(0, 0, 1.5 * METRE)
+    his.near.yaw = 0
+    hold(ben, .W)
+    await task.wait(1.5)
+    release(ben, .W)
+    print("he ends {(from - his.near.at) / METRE} m past her")
+    expect((from - his.near.at).Z > METRE)
+    expect((hers.near.at - from).Magnitude < 0.05 * METRE)
+    clear()
+}
+
 -- The furthest that the player's picture and their head went from one frame to the next, in studs.
 var jumped = 100.0
 
@@ -1321,15 +1346,36 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     hold(ana, .W)
     await task.wait(1)
     release(ana, .W)
-    expect((man.near.at - from).Magnitude > 1 * METRE)
+    let on_way = man.near.at - from
+    expect(on_way.Dot(ahead_of(man.near.yaw)) > 1 * METRE)
     await task.wait(0.3)
+
+    -- Her left is where A goes, and D brings her back.
+    let from = man.near.at
+    hold(ana, .A)
+    await task.wait(0.7)
+    release(ana, .A)
+    await task.wait(0.3)
+    let left = man.near.at
+    expect((left - from).Dot(right_of(man.near.yaw)) < -0.5 * METRE)
+    hold(ana, .D)
+    await task.wait(0.7)
+    release(ana, .D)
+    expect((man.near.at - left).Dot(right_of(man.near.yaw)) > 0.5 * METRE)
+    await task.wait(0.3)
+
+    let heavy_from = kind_of(man.near).kit.first_heavy()
     let blows = man.near.fight.moves
     press(ana, .MouseLeftButton)
-    await task.wait(0.5)
+    await task.wait(0.2)
+    expect((man.near.fight.move() ?? heavy_from) < heavy_from)
+    await task.wait(0.3)
     expect(man.near.fight.moves == blows + 1)
     await task.wait(1.5)
     press(ana, .R)
-    await task.wait(0.5)
+    await task.wait(0.2)
+    expect((man.near.fight.move() ?? 0) >= heavy_from)
+    await task.wait(0.3)
     expect(man.near.fight.moves == blows + 2)
     await task.wait(2)
     hold(ana, .MouseRightButton)
@@ -1345,5 +1391,17 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     press(ana, .MouseLeftButton)
     await task.wait(0.5)
     expect(man.near.fight.moves == blows + 2)
+
+    -- E, held, raises a friend who has fallen beside them.
+    press(ana, .C)
+    await task.wait(0.3)
     release(ana, .MouseRightButton)
+    add_companion(man.near.at + Vector3(0, 0, 1 * METRE))
+    let friend = companions[companions.len()].man
+    friend.near.fight.go(.Fallen)
+    await task.wait(1)
+    hold(ana, .E)
+    await task.wait(1)
+    expect(friend.near.raised > 0)
+    release(ana, .E)
 }

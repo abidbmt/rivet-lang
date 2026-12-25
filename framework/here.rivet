@@ -5,7 +5,7 @@
 --     use rivet.act.{screen_of}
 --     use rivet.here.{Moments, moment_key}
 --
---     Moments(host: arena, witness: witness).keep()
+--     Moments(host: arena).keep()
 --
 --     client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 --
@@ -25,7 +25,7 @@
 use rivet.act.{Host, RATE, Rules, Screen}
 use rivet.sending.{Sending}
 use rivet.sound.{HeardSound, heard}
-use rivet.witness.{ScenePiece, Witness}
+use rivet.witness.{ScenePiece, Witness, witness_of}
 
 let MARK = "RIVET-HERE"
 
@@ -53,7 +53,7 @@ fn works() -> bool {
 -- What is kept
 ------------------------------------------------------------------------
 
--- One player's thing: the hands of each step from `from` on, one after the other, each as what differs from the last.
+-- One player's thing, or a vehicle: the hands of each step from `from` on, one after the other, each as what differs from the last.
 pub struct HereTaped {
     id: int
     from: int
@@ -399,7 +399,9 @@ struct HereTape[H] {
 
 pub struct Moments[N, O, K, H, E] {
     host: Host[N, O, K, H, E]
-    witness: Witness[N, O, K, H, E]
+
+    -- The game's own, where it has one. Without it, one that begins in Studio alone.
+    witness: Witness[N, O, K, H, E]? = nil
     seconds: number = 15
     after: number = 2
 
@@ -414,6 +416,7 @@ pub struct Moments[N, O, K, H, E] {
         self.host.after.push(|tick| {
             if tick == 1 and works() {
                 self.keeps = true
+                self.witness = self.witness ?? witness_of(self.host, minutes: 0.5)
             }
 
             if self.keeps {
@@ -436,7 +439,8 @@ pub struct Moments[N, O, K, H, E] {
         let rules = self.host.rules
 
         for thing in self.host.at.all {
-            if thing.player == nil {
+            -- A vehicle's hands are kept too: every screen runs it on by them.
+            if thing.player == nil and not rules.is_vehicle(thing) {
                 continue
             }
 
@@ -451,7 +455,7 @@ pub struct Moments[N, O, K, H, E] {
             let tape = tape!
             tape.hands.push(rules.hands_walks.copy(thing.hands))
 
-            if tick % CHECK == 0 {
+            if thing.player != nil and tick % CHECK == 0 {
                 let near = rules.near_sends.taken(rules.near_sends.write(0, thing.near, nil))
                 let own = rules.own_sends.taken(rules.own_sends.write(0, thing.own(), nil))
                 tape.checks.push(HereCheck(tick: tick, near: buffer.tostring(near), own: buffer.tostring(own), kept: said(thing.kept())))
@@ -476,6 +480,7 @@ pub struct Moments[N, O, K, H, E] {
     }
 
     fn mark(self, player: Player, id: string) {
+        let witness = self.witness ?? return
         let pressed = self.host.at.tick
         let me = self.host.of(player).first()
         let knew: [HereKnew] = []
@@ -488,8 +493,8 @@ pub struct Moments[N, O, K, H, E] {
 
         -- The witness has a step once all things were looked at.
         await task.wait(self.after + 0.2)
-        let till = math.min(pressed + math.floor(self.after * RATE), self.witness.last())
-        let first = math.max(till - self.longest(), self.witness.first())
+        let till = math.min(pressed + math.floor(self.after * RATE), witness.last())
+        let first = math.max(till - self.longest(), witness.first())
         let taped: [HereTaped] = []
 
         for (thing, tape) in self.tapes {
@@ -504,14 +509,17 @@ pub struct Moments[N, O, K, H, E] {
             pressed: pressed,
             me: me?.id ?? 0,
             taped: taped,
-            pieces: self.witness.cut(first, till),
+            pieces: witness.cut(first, till),
             knew: knew,
             wrong: until_now(wrong),
         )
 
         let bytes = self.part_sends.taken(self.part_sends.write(0, part, nil))
         let about = "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} shape={shape_of(self.host.rules)} seconds={short((till - first) / RATE)}"
-        print_part(id, "server", about, buffer.tostring(bytes), came)
+
+        -- A game with several arenas names each in its rules, so each has a part of its own.
+        let name = self.host.rules.name
+        print_part(id, if name == "act" { "server" } else { "server_{name}" }, about, buffer.tostring(bytes), came)
     }
 
     -- One thing's tape from one step to another.
@@ -711,23 +719,28 @@ client fn keep_mine(id: string, seconds: number, after: number) {
     )
 
     let bytes = screen_sends.taken(screen_sends.write(0, part, nil))
-    print_part(id, "screen", "frames={string.len(part.frames) // FRAME}", buffer.tostring(bytes), came_here)
+    print_part(id, "screen", "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} frames={string.len(part.frames) // FRAME}", buffer.tostring(bytes), came_here)
 }
 
+-- So high above the bottom that it lies over nobody's bars there.
 client fn sign() {
     ScreenGui(Name: "RivetHere", Parent: Players.LocalPlayer!.PlayerGui, DisplayOrder: 1000, ResetOnSpawn: false) {
         TextLabel(
             Text: if line == "" { "U: something is wrong here" } else { line },
             AnchorPoint: Vector2(0, 1),
-            Position: UDim2(0, 12, 1, -8),
-            Size: UDim2.fromOffset(420, 18),
-            BackgroundTransparency: 1,
-            TextSize: if line == "" { 12 } else { 16 },
+            Position: UDim2(0, 12, 1, -82),
+            AutomaticSize: .XY,
+            BackgroundColor3: Color3.new(0, 0, 0),
+            BackgroundTransparency: if line == "" { 0.55 } else { 0.35 },
+            Font: .BuilderSansBold,
+            TextSize: if line == "" { 15 } else { 20 },
             TextColor3: Color3.new(1, 1, 1),
-            TextTransparency: if line == "" { 0.55 } else { 0 },
-            TextStrokeTransparency: 0.7,
-            TextXAlignment: .Left,
-        )
+            TextTransparency: if line == "" { 0.1 } else { 0 },
+            TextStrokeTransparency: if line == "" { 0.7 } else { 0.3 },
+        ) {
+            UICorner(CornerRadius: UDim(0, 4))
+            UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8), PaddingTop: UDim(0, 4), PaddingBottom: UDim(0, 4))
+        }
 
         if asks {
             TextBox(
@@ -739,7 +752,7 @@ client fn sign() {
                 BackgroundTransparency: 0.25,
                 Text: "",
                 AnchorPoint: Vector2(0, 1),
-                Position: UDim2(0, 12, 1, -34),
+                Position: UDim2(0, 12, 1, -116),
                 Size: UDim2.fromOffset(420, 30),
                 TextSize: 16,
                 TextXAlignment: .Left,

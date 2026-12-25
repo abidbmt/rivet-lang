@@ -22,6 +22,8 @@ Rivet is a language made for Roblox games that compiles to Luau. All work moves 
 | What a form does exactly | `grep -n 'per_second' language.md`: a sentence on each line, its code below |
 | What the framework has | `rivet doc rivet`, a line for each part, then `rivet doc rivet.crowd` |
 | A name of Roblox's | `rivet doc Part.Touched` says its type, what may be `nil`, and what waits |
+| Why something looks or behaves wrong on Roblox | [What Roblox doesn't tell you](docs/guides/traps.md) |
+| What Rivet can't do | [docs/not-yet.md](docs/not-yet.md), each with what to write instead |
 | A fact about Luau or Roblox | `grep -rn 'StreamingEnabled' platform/ docs/guides/`, then Roblox's own pages: `https://create.roblox.com/docs/api/search?q=...` |
 | What an error means | `rivet explain flow` |
 | A command | `grep -n 'coverage' docs/reference/commands.md compiler/commands.md tools/CLAUDE.md` |
@@ -37,6 +39,7 @@ Rivet is a language made for Roblox games that compiles to Luau. All work moves 
 - **Claude makes the choices,** and work never waits for the owner, except for a step that can't be undone. A choice is judged as a whole, on the same game code. What changes how the owner's code looks, or how a game feels, they see early: before and after, with the reason in one line. When they push back, change it. If the choice really was better, show why once, with both versions, then do what they say.
 - **A choice is written down** only when there were really two ways and later work must follow the one taken: a file in [decisions/](decisions/README.md).
 - **Facts come from sources,** never from memory or reputation, with version and date. What comes from outside is a hint until it was tried here. A result says how it was checked, and what wasn't checked is called a guess. Speed claims come from our own benchmarks.
+- **A trap of Roblox is told once, for every game:** who finds one adds it to [docs/guides/traps.md](docs/guides/traps.md) in the same pull request, with a check that `tools/traps.py` can ask, or makes the build say it.
 - **Only licensed work is used:** code, shapes, sounds. Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description. Code shown to the owner is laid out as `rivet fmt` does, before and after in separate blocks.
 - **One thread at a time holds the compiler's core** and changes the language. The state file names it.

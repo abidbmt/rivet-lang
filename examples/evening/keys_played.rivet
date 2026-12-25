@@ -1,0 +1,164 @@
+use rivet.loading.{loaded}
+use rivet.sound.{heard}
+use rivet.walk.{ahead_of, right_of}
+use arena.{arena}
+use bags.{digging}
+use care.{hurt}
+use evening.{evening, ninety, plan, who_is}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use people.{Trooper}
+use soldier.{Soldier}
+use sounds.{MAG_IN, MAG_OUT, SELECT, SOUNDS}
+
+-- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
+
+let OPEN = Vector3(-560, 0, 30)      -- metres: grass, with nothing in the way
+
+-- Waits until the player sees the game: keys do nothing before.
+client remote fn is_open() -> bool {
+    await loaded()
+    true
+}
+
+test fn alone() -> (Player, Soldier) {
+    ninety()
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    expect(await is_open(ana))
+    let man = arena.of(ana)[1]
+    man.near.body.at = OPEN * METRE
+    await task.wait(0.3)
+    (ana, man)
+}
+
+-- How far the held keys take them in a second, ahead of where they look and to their right, in metres.
+test fn goes(man: Soldier) -> (number, number) {
+    let body = man.near.body
+    await task.wait(0.4)
+    let from = body.at
+    await task.wait(1)
+    let way = (body.at - from) / METRE
+    body.at = OPEN * METRE
+    (way.Dot(ahead_of(body.yaw)), way.Dot(right_of(body.yaw)))
+}
+
+test("the keys walk where they say, run, lean and shoot, and the player hears their gun") {
+    let (ana, man) = await alone()
+    hold(ana, .W)
+    let (ahead, _) = await goes(man)
+    hold(ana, .LeftShift)
+    let (runs, _) = await goes(man)
+    release(ana, .LeftShift)
+    release(ana, .W)
+    hold(ana, .S)
+    let (back, _) = await goes(man)
+    release(ana, .S)
+    hold(ana, .A)
+    let (_, left) = await goes(man)
+    release(ana, .A)
+    hold(ana, .D)
+    let (_, right) = await goes(man)
+    release(ana, .D)
+    print("W {ahead} m ahead, running {runs}, S {back}, A {left} to the right, D {right}")
+    expect(ahead > 1 and back < -0.7 and left < -0.7 and right > 0.7)
+    expect(runs > ahead * 1.4)
+
+    hold(ana, .Q)
+    await task.wait(0.6)
+    expect(man.near.body.lean < -0.5)
+    release(ana, .Q)
+    hold(ana, .E)
+    await task.wait(0.8)
+    expect(man.near.body.lean > 0.5)
+    release(ana, .E)
+    await task.wait(0.5)
+    await shoots(ana, man)
+}
+
+client remote fn hears_guns() -> [string] {
+    heard.map(|it| {
+        if it.recording == SOUNDS.own_shot {
+            "own shot"
+        } else if it.recording == SOUNDS.shot.near {
+            "shot"
+        } else if it.recording == SOUNDS.dry {
+            "dry"
+        } else if it.recording == SELECT {
+            "switch"
+        } else if it.recording == SOUNDS.mag_out or it.recording == MAG_OUT {
+            "magazine out"
+        } else if it.recording == SOUNDS.mag_in or it.recording == MAG_IN {
+            "magazine in"
+        } else {
+            "other"
+        }
+    })
+}
+
+-- One shot, some, none left, and loaded again.
+test fn shoots(ana: Player, man: Soldier) {
+    let rifle = man.own().rifle
+    let full = rifle.rounds
+
+    -- One for each pull, however long.
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.6)
+    release(ana, .MouseLeftButton)
+    expect(rifle.rounds == full - 1)
+    press(ana, .V)
+    await task.wait(0.3)
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.6)
+    release(ana, .MouseLeftButton)
+    await task.wait(0.3)
+    expect(rifle.rounds < full - 3)
+    let first = await hears_guns(ana)
+    expect(first.count(|it| it == "own shot") == full - rifle.rounds and first.contains("switch"))
+
+    rifle.rounds = 0
+    rifle.chambered = false
+    await task.wait(0.3)
+    press(ana, .MouseLeftButton)
+    await task.wait(0.3)
+    expect((await hears_guns(ana)).contains("dry"))
+    press(ana, .R)
+    await task.wait(5)
+    expect(man.own().rifle.rounds >= full - 1)
+    let last = await hears_guns(ana)
+    expect(last.contains("magazine out") and last.contains("magazine in"))
+}
+
+test("the keys that fill sandbags, carry somebody, and get on the truck and off it") {
+    let (ana, man) = await alone()
+    numbers.caring.one_wound = 0
+    let me: Trooper = who_is(ana)!
+    press(ana, .B)
+    await task.wait(0.5)
+    expect(digging(me))
+    press(ana, .B)
+    await task.wait(0.5)
+    expect(not digging(me))
+
+    let mate = evening.of_squad(me.squad).find(|man| man.player == nil and man.role == .Rifleman)!
+    arena.at.thing(mate.id)!.near.body.at = OPEN * METRE + ahead_of(man.near.body.yaw) * METRE
+    await task.wait(0.3)
+    hurt(evening, mate, "a shot", false)
+    hurt(evening, mate, "a shot", false)
+    await task.wait(1)
+    press(ana, .G)
+    await task.wait(0.7)
+    expect(me.carries == mate.id)
+    press(ana, .G)
+    await task.wait(0.7)
+    expect(me.carries == 0)
+
+    man.near.body.at = evening.truck.tail(evening.clock)
+    await task.wait(0.7)
+    press(ana, .F)
+    await task.wait(0.7)
+    expect(me.seat != 0)
+    press(ana, .F)
+    await task.wait(0.7)
+    expect(me.seat == 0)
+}

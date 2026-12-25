@@ -1,6 +1,6 @@
 use kinds.{KINDS}
 use built.{Masonry, blocks_in, stones_round, walls_gone}
-use map.{CELL, DEEP, WIDE, Stretch, is_stone, let_in, middle, square, walls_before}
+use map.{CELL, DEEP, HIGH, WIDE, Stretch, is_stone, let_in, middle, square, walls_before}
 use masonry.{plan_crypt}
 use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
 use view.{behind}
@@ -330,4 +330,30 @@ test("no pillar of any kind lies over the picture like a veil, however near the 
 
     expect(kinds.len() == 2)
     expect(worst < 0.25)
+}
+
+test("a camera that goes on through a wall's corner stays over the floor and under the roof") {
+    let luck = Random.new(7)
+    var (tried, met) = (0, 0)
+
+    for _ in 1..200000 {
+        let from = Vector3(luck.NextNumber(CELL, (WIDE - 1) * CELL), luck.NextNumber(0.3, 2.2) * METRE, luck.NextNumber(CELL, (DEEP - 1) * CELL))
+
+        if is_stone(square(from.X), square(from.Z)) {
+            continue
+        }
+
+        let way = CFrame.fromOrientation(math.rad(luck.NextNumber(-70, 70)), luck.NextNumber(-math.pi, math.pi), 0).LookVector * 5 * METRE
+        let share = math.min(let_in(from, from + way, -way.Unit), 1)
+        let ends = from.Y + way.Y * share
+        tried += 1
+        met += if share < 1 { 1 } else { 0 }
+
+        if ends < -0.001 or ends > HIGH + 0.001 {
+            error("from {from / METRE} by {way / METRE} it ends {ends / METRE} m high")
+        }
+    }
+
+    print("{tried} ways, {met} of them end at something")
+    expect(met > tried / 4)
 }

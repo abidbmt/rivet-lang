@@ -121,6 +121,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [orders.rivet](orders.rivet) | Who tells whom what |
 | [officer.rivet](officer.rivet), [squads.rivet](squads.rivet) | What programs do as the officer, as a leader, and behind one |
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the evening waits meanwhile |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
 | [twenty.rivet](twenty.rivet), [goal_seen.rivet](goal_seen.rivet), [ridden.rivet](ridden.rivet) | The twenty minutes of one squad, what the screen shows of them, and their tests |
 | [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |
@@ -152,6 +153,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [drawn.rivet](drawn.rivet) | Tests: what is drawn is what blocks, and nobody hides in a hedge unseen |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet) | The tests |
 
 **The look comes from two places.** The valley's shapes, materials and hills are the package [kits/valley/](../../kits/valley), which the [road](../road/README.md) wears too. `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, and so are `art/place` and its materials in `place/`. After the farm has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.

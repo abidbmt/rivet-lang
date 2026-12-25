@@ -5,6 +5,9 @@ use ease.{Eased}
 -- The camera behind the car. It looks where the car goes, a little toward its nose, and stands on the road's
 -- own up, so that a loop and a wall look like a floor.
 
+-- So many degrees more than the game's own, or fewer: the player's wish.
+pub client var wider = 0.0
+
 client var up = Vector3(0, 1, 0)
 client var way = Vector3(0, 0, -1)
 client var back = 0.0
@@ -71,7 +74,7 @@ pub client fn look(eased: Eased, over: Vector3, car: Car, track: Track, dt: numb
         seat_up = (seat_up + (eased.up - seat_up) * soft).Unit
         let at = eased.at + over + eased.up * 1.8 + eased.look * 0.45 + kick * 0.3
         camera.CameraType = .Scriptable
-        camera.FieldOfView = 72 + 12 * math.clamp(car.speed.Magnitude / 720, 0, 1)
+        camera.FieldOfView = 72 + wider + 12 * math.clamp(car.speed.Magnitude / 720, 0, 1)
         camera.CFrame = CFrame.lookAt(at, at + seat_way * 40 - seat_up * 2, seat_up)
         return
     }
@@ -99,6 +102,6 @@ pub client fn look(eased: Eased, over: Vector3, car: Car, track: Track, dt: numb
     let at = eased.at - level * far + up * it.high + kick
     let to = eased.at + level * 40 + up * 2
     camera.CameraType = .Scriptable
-    camera.FieldOfView = it.wide + 26 * math.clamp(fast / 720, 0, 1) ^ 1.5
+    camera.FieldOfView = it.wide + wider + 26 * math.clamp(fast / 720, 0, 1) ^ 1.5
     camera.CFrame = CFrame.lookAt(at, to, up)
 }

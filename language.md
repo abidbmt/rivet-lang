@@ -245,6 +245,19 @@ let trimmed: string = string.match(line, "^%s*(.-)%s*$")
 let (first, last) = string.find(line, "%d+") ?? (0, 0)
 ```
 
+A `for` over `string.gmatch` goes over every match in the text, each what `string.match` gives, and never `nil`.
+The pattern is written in the call when it has several captures, and the matches aren't a value to keep.
+
+```rivet
+for word in string.gmatch("rope lamp map", "%a+") {
+    print(word)
+}
+
+for (key, value) in string.gmatch("gold=40 rope=3", "(%w+)=(%w*)") {
+    print("{key}: {value}")
+}
+```
+
 `int.parse(text)` reads a whole number from text, and gives `nil` when the text holds none, or one past 9,007,199,254,740,991 either way, where whole numbers stop being exact.
 `number.parse(text)` reads any number, and gives `nil` for an infinity or NaN.
 Both read what Luau's `tonumber` does: spaces around the number, `0x1F`, `1e3`.
@@ -3204,6 +3217,7 @@ What every game wrote again comes with Rivet, written in Rivet.
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line, a `Rich`, for 4 seconds of having the game before them, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing()`) |
 | `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
+| `rivet.each.{each}` | `each(guards, \|guard\| guard.think())` runs it for each of a list. An error in one ends that one's turn, and the next has theirs, where a `for` would leave everybody after it standing still. `return` ends one's turn, as `continue` does in a `for` |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
 | `rivet.holds.{always, grows}` | What has to hold while a game is tried. `always("the tank is never below empty", \|\| if fuel < 0 { "{fuel} litres" } else { nil })` asks once a frame, in tests, in random play and in Studio, and what is wrong stops the code there; a live game asks nothing. `grows("gas", [0, 0.5, 1], drive, by: 1)`, in a test, stops where an amount doesn't do so much more than the one before it. [The guide](docs/guides/testing.md#what-always-holds) |
 | `rivet.causes.{Causes, Cause, Change, Sum, Answers}` | A number made of named causes. `Causes(all: \|\| [Cause(name: "Glass ring", changes: [Change(of: .Harm, share: 0.3)])])` holds all there are; `total(holds, .Harm, 20)` is the number with those that hold now, a list of their places, and `sum(holds, .Harm, 20).shown()` its text and a line for each cause, which add up to it. `add` comes first, then `share`, `times`, `least` and `most`, so the same causes give the same number to the last digit in any order. `Sum.of("the blow", 30).times("your shield", 0.5)` is one of a moment. `Answers(make:)` remembers what is worked out from such a list. [The guide](docs/guides/causes.md) |

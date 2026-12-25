@@ -1,0 +1,19 @@
+error: each.rivet:11: Bo has no legs
+  at each.rivet:11, in walk
+  in the `spawn` at rivet/each.rivet:28
+Ana 1, Bo 0, Cy 1, Di 1
+error: each.rivet:11: Bo has no legs
+  at each.rivet:11, called in _6
+  in the `spawn` at rivet/each.rivet:28
+Ana 1, Bo 0, Cy 2, Di 2
+error: each.rivet:11: Bo has no legs
+  at each.rivet:11, in walk
+  in the `spawn` at rivet/each.rivet:28
+error: each.rivet:11: Bo has no legs
+  at each.rivet:11, in walk
+  in the `spawn` at rivet/each.rivet:28
+Ana 3, Bo 0, Cy 2, Di 2
+error: each.rivet:11: Bo has no legs
+  at each.rivet:11, in walk
+  in the `spawn` at rivet/each.rivet:28
+Ana 3, Bo 0, Cy 2, Di 2

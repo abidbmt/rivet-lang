@@ -10,7 +10,7 @@ What it looks like is [looks.md](looks.md), what it sounds like [sound.md](sound
 - **Before you write what another game may have,** read `rivet doc rivet`, a line for each part: the framework may have it.
 - **Numbers that tune the feel** stand at the top of a file or in `numbers.rivet`, with their unit in a comment.
 - **Game files hold game code.** Notes go into the game's README, not to the top of a file. A comment says why.
-- **Each rule is a function of plain values** with a test. A test that plays people uses `join`.
+- **Each rule is a function of plain values** with a test. A test that plays people uses `join`: [Testing](../docs/guides/testing.md) has it, with clicks, lag and what the stand-in for Roblox can't do.
 
 ## The loop
 
@@ -24,7 +24,7 @@ python3 ../tools/watch.py farm --play first --seconds 180   # the game filmed he
 $rivet test farm --roblox             # all its tests on a real server, once: five servers for all threads
 ```
 
-`python3 ../tools/drawn.py farm` says whether a wall stops a body where one sees it, `weigh.py` what it gives Roblox to draw, `places.py try farm out.rbxl` makes a place for a film.
+`python3 ../tools/drawn.py farm` says whether a wall stops a body where one sees it, `weigh.py` what it gives Roblox to draw, `broken.py` what its tests wouldn't notice, `places.py try farm out.rbxl` makes a place for a film.
 
 ## What every game owes who plays it
 

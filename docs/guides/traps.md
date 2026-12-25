@@ -1,0 +1,197 @@
+# What Roblox doesn't tell you
+
+<!-- guide 275
+job: what goes wrong on Roblox without an error: a floor that flickers, a ground that ends, a part that is gone
+luau: found by playing, one game after another
+-->
+
+Roblox stops with an error for a wrong name. For what is on this page it says nothing: the game runs, and something looks or behaves wrong. Find what you see. Each entry says when it was last true, and on which Roblox; a check that starts `-- Still true?` is asked of a real server again every week (`python3 tools/traps.py`), and an entry that no longer holds goes.
+
+## The ground ends too early
+
+No part is longer than 2,048 studs: ask for 3,000 and Roblox makes 2,048 ([`BasePart.Size`](https://create.roblox.com/docs/reference/engine/classes/BasePart#Size)). `rivet place` tells you, and names a mesh that is too long, which Roblox refuses whole:
+
+```text
+warning: `Ground` is asked to be 3,000 studs long, and Roblox makes it 2,048 without a word
+  help: put blocks of 2,048 studs or less side by side
+```
+
+```luau
+-- Still true?
+local part = Instance.new("Part")
+part.Size = Vector3.new(3000, 1, 1)
+return part.Size.X == 2048
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## A floor flickers
+
+Two faces are in one place, and the graphics card draws now the one and now the other. `rivet place` tells you of blocks that stand still, where a player can see them:
+
+```text
+warning: `Floor` and `Path` have a face in one place, which flickers: near (0.7, 1.5, -9.5)
+  help: move one 0.05 studs out, or make it end where the other begins
+```
+
+It doesn't look at models from Blender put into each other, nor at a block whose shape isn't a box. There, look yourself.
+
+Seen: a film in Studio is asked for, 2026-12-25
+
+## You see into a shape
+
+Roblox draws a face from its front alone, unless [`MeshPart.DoubleSided`](https://create.roblox.com/docs/reference/engine/classes/MeshPart#DoubleSided) is set. A shape whose faces look inwards is hollow. `rivet place` tells you:
+
+```text
+art/army.glb: warning: `Step`, `Stride` have pieces that are inside out: Roblox draws a face from its front alone, so one looks through them to their far side
+  help: turn their faces outwards where the file is made (in Blender: Mesh, Normals, Recalculate Outside), or give their material both sides
+```
+
+A shape that lacks a side, a wall with no back, isn't told, since most are meant so.
+
+```luau
+-- Still true?
+return Instance.new("MeshPart").DoubleSided == false
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## A part you made is gone
+
+A part is loose unless you say `Anchored`. It falls, and 500 studs below the middle of the world Roblox removes it ([`Workspace.FallenPartsDestroyHeight`](https://create.roblox.com/docs/reference/engine/classes/Workspace#FallenPartsDestroyHeight)). Your variable still holds it.
+
+Wrong:
+
+```rivet,new
+Part(
+    Name: "Lamp",
+    Position: Vector3(0, 14, 0),
+    Material: .Neon,
+    Parent: workspace,
+)
+```
+
+Right:
+
+```rivet,new
+Part(
+    Name: "Lamp",
+    Position: Vector3(0, 14, 0),
+    Material: .Neon,
+    Anchored: true,
+    Parent: workspace,
+)
+```
+
+```luau
+-- Still true?
+return not Instance.new("Part").Anchored and workspace.FallenPartsDestroyHeight == -500
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## Far away, things move in jerks
+
+A place in the world has about seven digits, so far from the middle few are left for small steps. A step of 0.01 studs is 0.0098 at 10,000 studs, 0.0078 at 100,000, and nothing at 1,000,000. Keep what a player looks at closely within some 10,000 studs of the middle.
+
+```luau
+-- Still true?
+local part = Instance.new("Part")
+part.Position = Vector3.new(1e6, 0, 0)
+part.Position += Vector3.new(0.01, 0, 0)
+return part.Position.X == 1e6
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## A thing of many parts is slow to move
+
+Each part you move costs. Weld them to one and move that: the rest follow. Ten parts took 12.5 millionths of a second one by one, and 1.9 when one held the other nine (measured once).
+
+Wrong:
+
+```rivet,new
+fn sail(parts: [Part], step: Vector3) {
+    for part in parts {
+        part.CFrame += step
+    }
+}
+```
+
+Right:
+
+```rivet,new
+fn join_up(hull: Part, parts: [Part]) {
+    hull.Anchored = true
+
+    for part in parts {
+        part.Anchored = false
+        part.Massless = true
+        WeldConstraint(Part0: hull, Part1: part, Parent: part)
+    }
+}
+
+fn sail(hull: Part, step: Vector3) {
+    hull.CFrame += step
+}
+```
+
+```luau
+-- Still true?
+local function moved(parts: { Part }): number
+	local start = os.clock()
+
+	for i = 1, 3000 do
+		for _, part in parts do
+			part.CFrame = CFrame.new(0, i / 100, 0)
+		end
+	end
+
+	return os.clock() - start
+end
+
+local hull = Instance.new("Part")
+hull.Anchored = true
+hull.Parent = workspace
+local apart: { Part } = {}
+
+for _ = 1, 10 do
+	local part = hull:Clone()
+	part.Parent = workspace
+	table.insert(apart, part)
+end
+
+for _ = 1, 9 do
+	local part = Instance.new("Part")
+	part.Massless = true
+	part.Parent = workspace
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hull
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+task.wait()
+return moved({ hull }) * 2 < moved(apart)
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## Glass has hard, torn edges
+
+A picture that is partly see-through is cut out hard, each pixel there or not, while its part's `Transparency` is 0. From 0.02 on its edges are soft ([`SurfaceAppearance.AlphaMode`](https://create.roblox.com/docs/reference/engine/classes/SurfaceAppearance#AlphaMode)).
+
+```rivet,new
+fn glaze(window: MeshPart) {
+    window.Transparency = 0.02
+}
+```
+
+Seen: 2026-12-25, in Studio and on Roblox's page
+
+## Told on other pages
+
+- Models are white, then their pictures pop in: [Loading](loading.md).
+- A key does two things, or nothing, as O does under Roblox's own camera: [Keys Roblox uses too](input.md#keys-roblox-uses-too).
+- A player's screen gets `nil` for a part that is there: [Waiting for what isn't there yet](../tour/11-events.md#waiting-for-what-isnt-there-yet).
+- What Rivet itself can't do: [Not yet](../not-yet.md).
