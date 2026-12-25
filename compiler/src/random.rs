@@ -852,7 +852,7 @@ fn ticking(text: &str) -> String {
             || body == "repeat";
         if head {
             out.push_str(line.trim_end_matches(['\n', '\r']));
-            out.push_str(" rivet_loops();\n");
+            out.push_str(" rivet_random_loop();\n");
         } else {
             out.push_str(&angled(line));
         }
@@ -925,7 +925,7 @@ impl Built {
                 std::fs::read_to_string(dir.join("client.luau")).map_err(|e| e.to_string())?;
             let text = text.replacen(
                 "return function(rivet_s) ",
-                "return function(rivet_s) local rivet_loops = rivet_s.rivet_loops ",
+                "return function(rivet_s) local rivet_random_loop = rivet_s.rivet_random_loop ",
                 1,
             );
             let text = told(
@@ -939,7 +939,7 @@ impl Built {
             write("client.luau", &ticking(&text))?;
         }
         let head = "local rivet_random = require(\"./random\")(rivet_s, {...}, function(name) return require(name) end) \
-                    local math, rivet_loops = rivet_random.math, rivet_random.tick rivet_s.rivet_loops = rivet_loops ";
+                    local math, rivet_random_loop = rivet_random.math, rivet_random.tick rivet_s.rivet_random_loop = rivet_random_loop ";
         let task = crate::standin::task_file_with(module, 0, Some(&sides), head);
         let task = playing(&crate::tests::uninlined(&task))?;
         write("task.luau", &ticking(&task))?;
