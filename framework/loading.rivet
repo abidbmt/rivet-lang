@@ -24,9 +24,12 @@ let LONGEST = 20            -- seconds until it opens without what still hasn't 
 let SHOWN = 1.0             -- seconds each shape is drawn before the eye, at least: Roblox doesn't say when it wears its pictures
 let CALM = 0.5              -- seconds without a long frame or a new picture, before it opens
 let SMOOTH = 0.05           -- seconds, the longest frame that is calm
+let LOOKS = 0.1             -- seconds from one look at the pictures to the next
 let GROWS = 0.5             -- MB more for pictures than before: new ones came
 let LAST = 0.25             -- how much of the bar that wait has
 let RESTLESS = 3.0          -- seconds it waits for that calm at most: a slow device has long frames all the time
+let SETTLES = 2.0           -- seconds after the device finished a new picture, for the next: four at once came 0.6 apart
+let FINISHES = 14           -- seconds it works on one at most: 11.7 for 4,096 pixels, 3 for 2,048 (a strong PC, 2026-12-25)
 let FADES = 0.3             -- seconds the dark takes to go
 
 let DARK_SHARE = 0.012      -- seconds of each frame that `breathe` gives to building while it is dark
@@ -66,11 +69,46 @@ client var frame = 0
 client var building = -1
 client var since = 0.0
 
--- When a frame was last long or a picture came, how much the pictures took then, and since when Roblox draws at all.
+-- When a frame was last long or a picture on its way, and since when Roblox draws at all.
 client var restless_at = 0.0
-client var pictures = 0.0
 client var drawn_at: number? = nil
 client let began = os.clock()
+
+-- The pictures of a new SurfaceAppearance that this device finishes itself: it fetches all four by their ids and works on
+-- them, and the shape is white. Minutes after their first use they come finished, and then their ids are never asked for
+-- (Studio, 2026-12-25).
+pub struct Pictures {
+    -- When one of them was last on its way, and how many had come.
+    asked_at: number? = nil
+    came: int = 0
+
+    -- What all pictures take, in MB, and when that last grew.
+    took: number = 0
+    grew_at: number = -1
+
+    fn look(self, now: number, on_way: int, came: int, takes: number) {
+        if on_way > 0 or came != self.came {
+            self.asked_at = now
+            self.came = came
+        }
+
+        if takes > self.took + GROWS {
+            self.grew_at = now
+            self.took = takes
+        }
+
+        self.took = math.min(self.took, takes)
+    }
+
+    fn there(self, now: number) -> bool {
+        let asked = self.asked_at ?? return true
+        (self.grew_at > asked and now - self.grew_at > SETTLES) or now - asked > FINISHES
+    }
+}
+
+client let pictures = Pictures()
+client let picture_ids: [string] = []
+client var looked_at = 0.0
 
 -- What stands on the dark.
 pub client fn loading_says(words: Rich) {
@@ -104,6 +142,14 @@ pub client fn breathe() {
 pub client fn loaded() {
     while loading {
         await task.wait()
+    }
+}
+
+client fn ask_for(wears: SurfaceAppearance) {
+    for one in [wears.ColorMapContent, wears.NormalMapContent, wears.RoughnessMapContent, wears.MetalnessMapContent] {
+        if let id = one.Uri {
+            picture_ids.push(id)
+        }
     }
 }
 
@@ -187,6 +233,10 @@ client fn show_samples() {
                     known.add(look)
                     await breathe()
                     sample(part)
+
+                    if let wears = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+                        ask_for(wears)
+                    }
                 }
             } else if let wears = one as? SurfaceAppearance {
                 if wears.Parent is not MeshPart {
@@ -205,6 +255,7 @@ client fn show_samples() {
             let its = wears.Clone() ?? continue
             its.Parent = copy
             sample(copy)
+            ask_for(wears)
         }
     }
 
@@ -297,11 +348,14 @@ client fn look_at_frame(took: number) {
         drawn_at = now
     }
 
-    let grown = Stats.GetMemoryUsageMbForTag(.GraphicsTexture)
+    if now - looked_at > LOOKS {
+        looked_at = now
+        let states = picture_ids.map(|id| ContentProvider.GetAssetFetchStatus(id))
+        pictures.look(now, states.count(|one| one == .Loading), states.count(|one| one == .Success), Stats.GetMemoryUsageMbForTag(.GraphicsTexture))
+    }
 
-    if took > SMOOTH or grown > pictures + GROWS {
+    if took > SMOOTH or pictures.grew_at == now or ContentProvider.RequestQueueSize > 0 {
         restless_at = now
-        pictures = grown
     }
 }
 
@@ -335,7 +389,7 @@ client fn open() {
         let calms = if let at = ready_at { (now - at) / RESTLESS } else { 0 }
         share = math.max(share, done * (1 - LAST) + calms * LAST)
 
-        if running == 0 and fetched and stood == 1 {
+        if running == 0 and fetched and stood == 1 and pictures.there(now) {
             ready_at = ready_at ?? now
 
             if now - restless_at > CALM or now - ready_at! > RESTLESS {
@@ -350,6 +404,8 @@ client fn open() {
         missing("{running} of the {given} blocks of `load` weren't done after {LONGEST} seconds")
     } else if not fetched {
         missing("not all shapes and pictures had come after {LONGEST} seconds")
+    } else if not pictures.there(os.clock()) {
+        missing("a new picture wasn't finished after {LONGEST} seconds, so its shape is still white")
     }
 
     share = 1

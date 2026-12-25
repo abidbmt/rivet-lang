@@ -1623,6 +1623,7 @@ local defaults = {
 	end,
 	-- Nothing is drawn here, and what waits for the first picture goes on.
 	["Stats.SceneTriangleCount"] = 1,
+	["ContentProvider.RequestQueueSize"] = 0,
 	["BasePart.MaterialVariant"] = "",
 	["MeshPart.MeshId"] = "",
 	["MeshPart.TextureID"] = "",
