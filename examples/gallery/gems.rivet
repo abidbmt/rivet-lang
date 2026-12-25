@@ -1,13 +1,16 @@
-use rules.{Hold, Kind, START, FENCE, DROPPED_FOR, BACK_IN, kinds}
+use rules.{Hold, Jewel, START, FENCE, DROPPED_FOR, BACK_IN}
 use look.{STONE}
 use thieves.{Heist, Haul, put}
+use sounds.{CHIME, PAID}
+use rivet.effect.{Effect, Flare, show, sparks}
 use rivet.note.{tell}
+use rivet.sound.{play}
 
 let REACH = 7                   -- studs from a gem that a thief can grab it
 
 -- A gem, its stand and where it is now.
 pub struct Gem {
-    kind: Kind
+    jewel: Jewel
     part: Part
     hold: Hold = .Stand
 }
@@ -16,15 +19,36 @@ pub struct Gem {
 pub synced var carried: [string: string] = [:]
 pub synced var on_stands = 6
 
-fn on_stand(kind: Kind) -> CFrame {
-    CFrame(kind.stand + Vector3(0, 5, 0))
+-- What every screen shows and hears where a gem is taken or paid for.
+enum Deal {
+    Took
+    Sold
 }
 
-fn make(kind: Kind) -> Gem {
+client remote fn glinted(at: Vector3, jewel: Jewel, deal: Deal) {
+    let sound = match deal {
+        Took => CHIME
+        Sold => PAID
+    }
+
+    let glint = Effect(
+        bursts: [sparks(12)],
+        flare: Flare(color: jewel.colour(), lasts: 0.2),
+        sound: |spot| play(sound, spot),
+    )
+
+    show(glint, at)
+}
+
+fn on_stand(jewel: Jewel) -> CFrame {
+    CFrame(jewel.stand() + Vector3(0, 5, 0))
+}
+
+fn make(jewel: Jewel) -> Gem {
     Part(
-        Name: "{kind.name} stand",
+        Name: "{jewel} stand",
         Size: Vector3(3, 4, 3),
-        CFrame: CFrame(kind.stand + Vector3(0, 2, 0)),
+        CFrame: CFrame(jewel.stand() + Vector3(0, 2, 0)),
         Color: STONE,
         Material: .Marble,
         Anchored: true,
@@ -32,11 +56,11 @@ fn make(kind: Kind) -> Gem {
     )
 
     let part = Part(
-        Name: kind.name,
+        Name: "{jewel}",
         Shape: .Ball,
         Size: Vector3(1.6, 1.6, 1.6),
-        CFrame: on_stand(kind),
-        Color: kind.colour,
+        CFrame: on_stand(jewel),
+        Color: jewel.colour(),
         Material: .Glass,
         Transparency: 0.15,
         Anchored: true,
@@ -44,13 +68,13 @@ fn make(kind: Kind) -> Gem {
         CanQuery: false,
         Parent: workspace,
     ) {
-        PointLight(Color: kind.colour, Range: 10, Brightness: 2)
+        PointLight(Color: jewel.colour(), Range: 10, Brightness: 2)
     }
 
-    Gem(kind: kind, part: part)
+    Gem(jewel: jewel, part: part)
 }
 
-pub let gems = kinds().map(|kind| make(kind))
+pub let gems = Jewel.cases.map(|jewel| make(jewel))
 
 -- Each screen's count of who carries what, and of the gems on their stands.
 fn tally() {
@@ -60,8 +84,8 @@ fn tally() {
     for gem in gems {
         match gem.hold {
             Stand => standing += 1
-            Carried(by) => held[by.Name] = gem.kind.name
-            Dropped(_) | Sold => {}
+            Carried(by) => held[by.Name] = "{gem.jewel}"
+            Dropped | Sold => {}
         }
     }
 
@@ -71,10 +95,7 @@ fn tally() {
 
 -- The gem a thief carries, if any.
 pub fn carrying(player: Player) -> Gem? {
-    gems.find(|gem| match gem.hold {
-        Carried(by) => by == player
-        _ => false
-    })
+    gems.find(|gem| gem.hold == .Carried(by: player))
 }
 
 -- A thief grabs the nearest gem in reach, on its stand or the floor, when their hands are free. It
@@ -92,10 +113,11 @@ on Heist.grab.Pressed |player| {
         }
 
         match gem.hold {
-            Stand | Dropped(_) => {
+            Stand | Dropped => {
                 gem.hold = .Carried(by: player)
                 gem.part.Transparency = 0.15
-                tell(player, "You took the {gem.kind.name}: bring it to the fence, outside")
+                tell(player, "You took the {gem.jewel}: bring it to the fence, outside")
+                glinted.all(gem.part.Position, gem.jewel, .Took)
                 tally()
 
                 on RunService.Heartbeat until gem.hold {
@@ -111,7 +133,7 @@ on Heist.grab.Pressed |player| {
 
                         after(DROPPED_FOR) until gem.hold {
                             gem.hold = .Stand
-                            gem.part.CFrame = on_stand(gem.kind)
+                            gem.part.CFrame = on_stand(gem.jewel)
                             tally()
                         }
                     }
@@ -119,7 +141,7 @@ on Heist.grab.Pressed |player| {
 
                 return
             }
-            Carried(_) | Sold => {}
+            Carried | Sold => {}
         }
     }
 }
@@ -127,65 +149,54 @@ on Heist.grab.Pressed |player| {
 -- A thief caught drops what they carry where they stand. It goes back to its stand after a while,
 -- unless someone takes it first.
 pub fn drop_from(player: Player) {
-    for gem in gems {
-        match gem.hold {
-            Carried(by) if by == player => {
-                let at = gem.part.Position - Vector3(0, 3, 0)
-                gem.hold = .Dropped(at)
-                gem.part.CFrame = CFrame(at)
-                tell(player, "You dropped the {gem.kind.name}")
-                tally()
+    let gem = carrying(player) ?? return
+    let at = gem.part.Position - Vector3(0, 3, 0)
+    gem.hold = .Dropped(at)
+    gem.part.CFrame = CFrame(at)
+    tell(player, "You dropped the {gem.jewel}")
+    tally()
 
-                after(DROPPED_FOR) until gem.hold {
-                    gem.hold = .Stand
-                    gem.part.CFrame = on_stand(gem.kind)
-                    tally()
-                }
-            }
-            _ => {}
-        }
+    after(DROPPED_FOR) until gem.hold {
+        gem.hold = .Stand
+        gem.part.CFrame = on_stand(gem.jewel)
+        tally()
     }
 }
 
 -- The fence pays for what a thief brings, and the gem comes back to its stand later.
 pub fn sell_at(fence: Part) {
     on fence.entered |player| {
-        for gem in gems {
-            match gem.hold {
-                Carried(by) if by == player => {
-                    gem.hold = .Sold
-                    gem.part.Transparency = 1
-                    gem.part.CFrame = on_stand(gem.kind)
-                    tally()
+        let gem = carrying(player) ?? return
+        gem.hold = .Sold
+        gem.part.Transparency = 1
+        gem.part.CFrame = on_stand(gem.jewel)
+        glinted.all(fence.Position, gem.jewel, .Sold)
+        tally()
 
-                    if let haul = Haul.of(player) {
-                        haul.coins += gem.kind.worth
-                        haul.gems += 1
-                    }
+        if let haul = Haul.of(player) {
+            haul.coins += gem.jewel.worth()
+            haul.gems += 1
+        }
 
-                    tell(player, "The fence paid {gem.kind.worth} coins for the {gem.kind.name}")
+        tell(player, "The fence paid {gem.jewel.worth()} coins for the {gem.jewel}")
 
-                    after(BACK_IN) until gem.hold {
-                        gem.hold = .Stand
-                        gem.part.Transparency = 0.15
-                        tally()
-                    }
-                }
-                _ => {}
-            }
+        after(BACK_IN) until gem.hold {
+            gem.hold = .Stand
+            gem.part.Transparency = 0.15
+            tally()
         }
     }
 }
 
-fn gem_named(name: string) -> Gem {
-    gems.find(|gem| gem.kind.name == name)!
+fn gem_of(jewel: Jewel) -> Gem {
+    gems.find(|gem| gem.jewel == jewel)!
 }
 
 test("a thief grabs a gem and sells it to the fence, and it comes back to its stand later") {
     let ana = await join("Ana", at: START)
     hold(ana, .C)
-    let ruby = gem_named("Ruby")
-    put(ana, ruby.kind.stand + Vector3(3, 3, 0))
+    let ruby = gem_of(.Ruby)
+    put(ana, ruby.jewel.stand() + Vector3(3, 3, 0))
     await task.wait(0.1)
     press(ana, .E)
     expect(carrying(ana) == ruby)
@@ -207,8 +218,8 @@ test("a dropped gem goes back to its stand, unless someone takes it first") {
     let ana = await join("Ana", at: START)
     let bo = await join("Bo", at: START + Vector3(-4, 0, 0))
     hold(ana, .C)
-    let ruby = gem_named("Ruby")
-    put(ana, ruby.kind.stand + Vector3(3, 3, 0))
+    let ruby = gem_of(.Ruby)
+    put(ana, ruby.jewel.stand() + Vector3(3, 3, 0))
     await task.wait(0.1)
     press(ana, "Grab")
     put(ana, START)

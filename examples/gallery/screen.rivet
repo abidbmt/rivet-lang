@@ -1,11 +1,11 @@
 use rules.{Alarm}
-use look.{PANEL, LIGHT, DIM, GOLD, ALERT}
-use thieves.{Heist, Haul}
+use look.{PANEL, LIGHT, GOLD, ALERT}
+use thieves.{Haul}
 use gems.{carried, on_stands}
 use guards.{alarm}
-use rivet.keycap.{keycap}
 use rivet.note.{note}
 use rivet.time.{clock_to}
+use rivet.window.{fit}
 
 client fn alarm_text() -> string {
     match alarm {
@@ -24,34 +24,13 @@ client fn carried_text() -> string {
     }
 }
 
--- A phone shows Rivet's touch buttons, so it needs no hints.
-client fn by_touch() -> bool {
-    UserInputService.PreferredInput == .Touch
-}
-
-client fn hint(action: InputAction, text: string) -> Frame {
-    Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 26), BackgroundTransparency: 1) {
-        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
-        keycap(action, high: 24)
-
-        TextLabel(
-            Text: text,
-            Size: UDim2(0, 0, 1, 0),
-            BackgroundTransparency: 1,
-            TextColor3: DIM,
-            TextScaled: true,
-            TextXAlignment: .Left,
-        ) {
-            UIFlexItem(FlexMode: .Fill)
-        }
-    }
-}
-
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Gallery", ResetOnSpawn: false, Parent: gui) {
+        fit()
+
         TextLabel(
             Text: alarm_text(),
             AnchorPoint: Vector2(0.5, 0),
@@ -96,7 +75,7 @@ client {
         Frame(
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 16, 1, -16),
-            Size: UDim2(0, 300, 0, 100),
+            Size: UDim2(0, 300, 0, 42),
             BackgroundColor3: PANEL,
             BackgroundTransparency: 0.35,
         ) {
@@ -112,9 +91,6 @@ client {
                 TextScaled: true,
                 TextXAlignment: .Left,
             )
-
-            hint(Heist.grab, "Grab a gem in reach")
-            hint(Heist.sneak, "Sneak: guards hear nothing, see you closer")
         }
     }
 }
