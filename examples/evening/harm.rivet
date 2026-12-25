@@ -54,7 +54,7 @@ pub fn limbs_to_hit[G: Ground](body: Stance, ground: G) -> [Limb[Part]]? {
 fn stays_in_the_air(round: Round, by: Soldier, at: Now) -> bool {
     let moment = math.min(at.view, at.tick - 1)
     let near = numbers.man.aiming.passes_within
-    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_to_hit(stood(other, numbers.man, moment, at.near(other).person()), field), |other| shake(other, at), near)
+    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_to_hit(stood(other, numbers.man, moment, at.near(other).person()), field), |other, _| shake(other, at), near)
 
     if met == nil {
         return round.flies_on()
