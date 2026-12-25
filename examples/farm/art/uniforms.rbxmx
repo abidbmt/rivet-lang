@@ -6,7 +6,7 @@
     <Item class="SurfaceAppearance" referent="RBX1">
       <Properties>
         <string name="Name">Grey</string>
-        <Content name="ColorMapContent"><uri>rbxassetid://76799831807625</uri></Content>
+        <Content name="ColorMapContent"><uri>rbxassetid://132144487765904</uri></Content>
         <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
         <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
       </Properties>
@@ -14,7 +14,7 @@
     <Item class="SurfaceAppearance" referent="RBX2">
       <Properties>
         <string name="Name">Brown</string>
-        <Content name="ColorMapContent"><uri>rbxassetid://83299437946180</uri></Content>
+        <Content name="ColorMapContent"><uri>rbxassetid://135574837644769</uri></Content>
         <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
         <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
       </Properties>
