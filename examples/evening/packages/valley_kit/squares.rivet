@@ -7,10 +7,12 @@ struct Square {
     near: Folder
     far: Folder
     whole: bool = false
+    parts: int = 0      -- in both folders
 }
 
 let SQUARE = 40         -- metres
 let NEAR = 150          -- metres to where a tree is a picture of itself
+let AT_ONCE = 60        -- parts put into the world or taken out of it in a frame, and at least a square's
 
 client let squares: [Square] = []
 client let found: [Vector3: Square] = [:]
@@ -43,6 +45,7 @@ pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart) {
     }
 
     picture.Parent = square.far
+    square.parts += whole.len() + 1
 }
 
 -- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that whoever puts
@@ -65,9 +68,9 @@ pub client fn draw_near(camera: Camera) {
             square.whole = whole
             square.near.Parent = if whole { workspace } else { nil }
             square.far.Parent = if whole { nil } else { workspace }
-            changes += 1
+            changes += square.parts
 
-            if changes >= 6 {
+            if changes >= AT_ONCE {
                 return
             }
         }
