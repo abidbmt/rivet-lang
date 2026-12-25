@@ -1188,6 +1188,21 @@ return function(S, options)
 		if not side.started or stopped(side) then
 			return
 		end
+		-- In random play a player's machine stands still now and then, as when a picture loads or its window is
+		-- dragged: up to 5 seconds without a frame, and the next one has all their time.
+		if S.stands_still then
+			side.still = (side.still or 900) - 1
+			if side.still <= 0 then
+				if side.still == 0 then
+					side.stills = (side.stills or 0) + 1
+				end
+				side.untold = (side.untold or 0) + FRAME
+				if side.still <= -({ 30, 90, 300, 18 })[side.stills % 4 + 1] then
+					side.still = 1500
+				end
+				return
+			end
+		end
 		local early = side.early
 		side.early = {}
 		for _, item in early do

@@ -1,0 +1,16 @@
+-- A frame that took seconds, as when a player's machine stands still, for `compiler/tests/random_play.rs`.
+
+let SPEEDS = ["fast", "slow", "slower"]
+
+client let label = TextLabel(Text: "")
+
+client {
+    on RunService.PreRender |dt| {
+        label.Text = SPEEDS[1 + math.floor(dt * 10)]
+    }
+}
+
+test("the label says how fast it goes") {
+    let _ = await join("Ana")
+    await task.wait(1)
+}

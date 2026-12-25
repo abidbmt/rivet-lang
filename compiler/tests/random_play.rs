@@ -122,6 +122,17 @@ fn what_is_earned_after_the_last_save_is_a_fault() {
 }
 
 #[test]
+fn a_machine_that_stands_still_gives_a_long_frame() {
+    let game = "tests/random-play/long-frame.rivet";
+    let (passed, said) = rivet(&["test", game]);
+    assert!(passed, "{said}");
+
+    let (passed, said) = rivet(&["test", "--random", "--play", "1", "--players", "2", game]);
+    assert!(!passed, "{said}");
+    assert!(said.contains("long-frame.rivet:9"), "{said}");
+}
+
+#[test]
 fn an_hour_in_one_go_says_what_never_stops_growing() {
     let hour = |game: &str| {
         rivet(&[

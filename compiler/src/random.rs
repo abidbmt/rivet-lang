@@ -1109,6 +1109,12 @@ fn playing(task: &str) -> Result<String, String> {
                 "local function rivet_dirty(saved: any, record: any?)",
                 "if saved.remote ~= nil then rivet_s.mirrored(saved, record) end",
             ),
+            // The end of a trade, which has written both saves itself.
+            (
+                "local function shown(saved, record)",
+                "local function shown(saved, record)",
+                "rivet_s.traded(record)",
+            ),
             (
                 "local function rivet_sync(",
                 "local s = { get = get, all = all, sent = rivet_sync_copy(get()) }",
