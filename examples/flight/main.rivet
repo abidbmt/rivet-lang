@@ -1,12 +1,13 @@
+use rivet.loading.{loaded, loading_says}
 use rivet.act.{host, screen_of}
+use rivet.here.{Moments, moment_key}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
-use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
-use jet.{Jet, jet, show_jet, sit_in}
-use clouds.{all_clouds}
+use hear.{build_sound, forget, trails_kept, hear_hit, hear_lost, hear_struck, listen, seat_of}
+use jet.{Hangar, Jet, jet, show_jet, sit_in}
 use chase.{Eased, carried, flown_on, level_to}
-use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
+use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press, turned}
@@ -16,11 +17,11 @@ use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
-use world.{all_of_it, build_world, drawn_at, move_world, origin, place_of, show_air}
+use world.{build_world, drawn_at, move_world, origin, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
-use legs.{Legs, legs, show_legs, soles}
+use legs.{Legs, drop_legs, legs, show_legs, soles}
 
 -- One F-16 to fly, and a grey one to hunt.
 
@@ -48,6 +49,8 @@ sky.before = |tick| {
     grey.near.inside.fuel = 1500
 }
 
+-- In Studio, U keeps the last 15 seconds for whoever mends the flight.
+Moments(host: sky).keep()
 sky.run()
 
 -- What always holds, whoever flies and whatever a test asks: README.md, "What has to hold".
@@ -95,6 +98,7 @@ on Players.entered |player, stay| {
 
     on stay.ended {
         sky.remove(mine)
+        seen_at.remove(mine.id)
     }
 }
 
@@ -514,6 +518,24 @@ client fn over_sill(there: Vector3) -> Vector3 {
     level * math.sqrt(1 - lowest * lowest) + Vector3(0, lowest, 0)
 }
 
+-- What was made for those who have left goes with them.
+client fn takes_away(here: Set[int]) {
+    for (id, its) in others {
+        if not here.has(id) {
+            its.model.Destroy()
+            others.remove(id)
+            eases.remove(id)
+            wakes.remove(id)
+            forget(id)
+
+            if let wheels = feet[id] {
+                drop_legs(wheels)
+                feet.remove(id)
+            }
+        }
+    }
+}
+
 client fn stand(id: int, at: CFrame, body: Body, inside: Inside, seen: bool) {
     let its = feet[id] ?? legs()
     feet[id] = its
@@ -620,6 +642,7 @@ client fn draw(dt: number) {
 
     show_gun(plane.id, body, near.gun, drawn_at(body.at), clock, far)
     end_tracers(ids)
+    takes_away(ids)
 
     for said in told {
         hears(said)
@@ -870,12 +893,14 @@ fn one_after(ids: [int], now: int) -> int? {
 }
 
 client {
+    loading_says("The islands are being painted")
     build_world()
     await build_dials()
     office = cockpit()
     mine = jet(false)
     build_sound()
     UserInputService.MouseIconEnabled = false
+    moment_key(screen)
     screen.read = hold
     screen.drawn = draw
 
@@ -981,10 +1006,8 @@ client {
 
     screen.run()
 
-    -- Nobody steers before they see where they are.
-    Keys.Enabled = false
-    await cover_until_loaded([all_of_it(), all_clouds(), office!.model, mine!.model])
-    Keys.Enabled = true
+    -- Whoever moved the mouse in the dark flies straight on.
+    await loaded()
     grip = Vector2.zero
 }
 
@@ -1000,6 +1023,27 @@ test("it runs: a player flies, the other is there") {
 
 client remote fn soles_of(id: int) -> [number] {
     if let its = feet[id] { soles(its, origin) } else { [] }
+}
+
+-- How many jets, wheels and trails of sound a screen holds for the others.
+client remote fn jets_drawn() -> [int] {
+    let models = workspace.GetChildren().count(|it| it.Name == Hangar.jet.Name)
+    [others.len(), eases.len(), wakes.len(), trails_kept(), feet.len(), models]
+}
+
+test("who leaves takes their jet along") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(2)
+    let before = await jets_drawn(ana)
+    bo.Kick()
+    await task.wait(2)
+    let after = await jets_drawn(ana)
+    print("of two others and herself {before}, of the grey one and herself {after}")
+
+    for (i, many) in after.enumerate() {
+        expect(before[i] > 1 and many == before[i] - 1)
+    }
 }
 
 test("the tyres that one sees stand on the runway while it rolls") {

@@ -1,0 +1,16 @@
+waits-stale.rivet:22:9: warning: this sets `till.held` from what it was on line 17, before the wait, so whatever changed it meanwhile is lost
+  22 |         till.held = had - price
+     |         ^^^^^^^^^^^^^^^^^^^^^^^
+    help: change it in one go, `till.held -= ...` or `+= ...`, or read it after the wait
+waits-stale.rivet:27:5: warning: this sets `coins` from what it was on line 25, before the wait, so whatever changed it meanwhile is lost
+  27 |     coins = math.max(now - cost, 0)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: change it in one go, `coins -= ...` or `+= ...`, or read it after the wait
+waits-stale.rivet:30:5: warning: this sets `coins` from what it was on line 29, before the wait, so whatever changed it meanwhile is lost
+  30 |     coins = last + await price_of(1)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: change it in one go, `coins -= ...` or `+= ...`, or read it after the wait
+waits-stale.rivet:34:5: warning: this sets `counts[who]` from what it was on line 32, before the wait, so whatever changed it meanwhile is lost
+  34 |     counts[who] = count + 1
+     |     ^^^^^^^^^^^^^^^^^^^^^^^
+    help: change it in one go, `counts[who] -= ...` or `+= ...`, or read it after the wait

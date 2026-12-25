@@ -29,6 +29,16 @@ pub struct Near {
     bag: [int] = []
     fine: number = 0
     coat: Coat = Coat(tone: "red", worn: 0)
+
+    -- What no other machine has: the rest is right all the same, whatever is in these.
+    @sent(never)
+    bent: [Vector3] = []
+
+    @sent(never)
+    aside: Doing = .Over(way: Vector3.zero, times: 3)
+
+    @sent(never)
+    heard: string? = nil
 }
 
 pub enum Sound {
@@ -138,6 +148,9 @@ fn busy(man: Man, at: Now) {
         near.tall = not near.tall
         near.name = "at {at.tick}"
         near.bag.push(at.tick)
+        near.bent = if near.tall { [] } else { [near.at, near.at] }
+        near.aside = if near.tall { .Up } else { .Over(way: near.at, times: 1) }
+        near.heard = if near.tall { nil } else { "at {at.tick}" }
         near.coat = Coat(tone: if near.tall { "red" } else { "blue" }, worn: at.tick / 700)
         at.tell(.Quiet)
     }

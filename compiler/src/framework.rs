@@ -85,6 +85,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/seen.rivet",
         include_str!("../../framework/seen.rivet"),
     ),
+    // After `seen`, whose clock it holds.
+    (
+        "rivet/loading.rivet",
+        include_str!("../../framework/loading.rivet"),
+    ),
     (
         "rivet/note.rivet",
         include_str!("../../framework/note.rivet"),
@@ -274,6 +279,15 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/witness.rivet",
         include_str!("../../framework/witness.rivet"),
+    ),
+    // Reads what the witness has.
+    (
+        "rivet/here.rivet",
+        include_str!("../../framework/here.rivet"),
+    ),
+    (
+        "rivet/reopened.rivet",
+        include_str!("../../framework/reopened.rivet"),
     ),
     (
         "rivet/worlds.rivet",

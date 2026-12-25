@@ -1,0 +1,7 @@
+ok    each place keeps what changed while the line waited
+ok    a tag struct's field, and a wait in an `if`
+ok    a call on the line changes the same place
+ok    the place is the one the line began with
+ok    the place is worked out before the value
+ok    a name of its own reads as it always did
+6 tests: 6 passed, 0 failed

@@ -29,7 +29,21 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [shape.rivet](shape.rivet), [draw.rivet](draw.rivet) | Shapes made of numbers, and those put on Roblox |
 | [hear.rivet](hear.rivet), [voice.rivet](voice.rivet), [sounds.rivet](sounds.rivet) | What the driver hears, how the motor and the jet sound, and the recordings |
 | [log.rivet](log.rivet), [meter.rivet](meter.rivet), [rig.rivet](rig.rivet), [record.rivet](record.rivet) | The measured version: what each screen drew against what was true |
+| [drawn.rivet](drawn.rivet) | The test that the drawn road is the driven one |
 | [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands, seven computer drivers stay on the road |
 | [art/](art/car2.py) | The car's shape and the evening sky, and the scripts that make them, [car2.py](art/car2.py) and [dusk.py](art/dusk.py) |
+
+## What has to hold
+
+| What | Asked by |
+|---|---|
+| Every car is somewhere a car can be: on the road or falling, no faster than a car goes, never in another one, never under the road | [holds.rivet](holds.rivet), all the time |
+| A little of the gas or the wheel does a little, and more of it more | holds.rivet |
+| The road one sees is the one the wheels roll on, from edge to edge, and nothing one sees stands in a car's way | [drawn.rivet](drawn.rivet), every face |
+| The tyres one sees roll on that road, not in it or over it | [main.rivet](main.rivet), its last test |
+| A newcomer who does what the screen says gets round, and the computer drivers too | [proof.rivet](proof.rivet) |
+| Whoever joins gets a car or the next free one, and nobody gets ahead by being put back | main.rivet, proof.rivet |
+
+Broken on purpose, each is found: a gas pedal that is all or nothing, the drawn road 0.3 studs lower, the wheels 0.2 higher.
 
 **To publish it,** its game needs "Allow Mesh / Image APIs" on (Experience Settings, Security), since each player's machine makes the road itself. Studio needs nothing.

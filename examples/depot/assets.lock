@@ -2,20 +2,40 @@
 
 [[asset]]
 file = "art/army.glb"
-hash = "0208183ad1fc4ae6c1bb507ba6625fe0275177a246932ad98b92bc34c433ade3"
-id = 127298205889712
+hash = "f1eee58ade4191ab7c44d73ee3b3eae1ad0bfd107651cd79cda368ce44b29fa1"
+id = 107848356372376
 
 [[mesh]]
 id = 75932029178119
 triangles = 190
 
 [[mesh]]
+id = 76731154369395
+triangles = 162
+
+[[mesh]]
 id = 78279876541650
 triangles = 206
 
 [[mesh]]
+id = 93260196761111
+triangles = 210
+
+[[mesh]]
 id = 97551884674804
 triangles = 162
+
+[[mesh]]
+id = 98628122689223
+triangles = 190
+
+[[mesh]]
+id = 101311882891314
+triangles = 190
+
+[[mesh]]
+id = 101777384228524
+triangles = 84
 
 [[mesh]]
 id = 106355757029622
@@ -34,12 +54,40 @@ id = 111965048259314
 triangles = 220
 
 [[mesh]]
+id = 116275108480602
+triangles = 220
+
+[[mesh]]
+id = 118578508318292
+triangles = 98
+
+[[mesh]]
+id = 119444788470245
+triangles = 206
+
+[[mesh]]
 id = 119868962440799
 triangles = 174
 
 [[mesh]]
+id = 120806388694492
+triangles = 206
+
+[[mesh]]
 id = 121893372546760
 triangles = 98
+
+[[mesh]]
+id = 122138563180207
+triangles = 468
+
+[[mesh]]
+id = 123462111859319
+triangles = 206
+
+[[mesh]]
+id = 128299967375429
+triangles = 174
 
 [[mesh]]
 id = 132656292631603

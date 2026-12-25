@@ -1,3 +1,4 @@
+use rivet.loading.{breathe}
 use arena.{screen}
 use field.{Field, field}
 use kit.{Shapes, copied, finished, place_of, shape}
@@ -8,8 +9,6 @@ use pieces.{Stood}
 use stands.{stood, tuft_at}
 
 -- The farm as it looks. Each player's own machine puts it up over the boxes, and the server only lays the ground.
-
-let AT_ONCE = 250       -- things put up in a frame, while the screen is still black
 
 -- Tufts stand on squares so wide, as far round the eye as `NEAR`, in metres.
 let SQUARE = 1.1
@@ -106,7 +105,7 @@ fn grows(one: Stood) -> bool {
     ["Grass", "Dock", "Nettles", "Fern", "Dandelion"].any(|start| string.sub(one.name, 1, string.len(start)) == start)
 }
 
--- All that stands. `true` when it is up.
+-- All that stands.
 pub client fn put_up() {
     let world = Folder(Name: "Dressed")
 
@@ -122,10 +121,8 @@ pub client fn put_up() {
 
     world.Parent = workspace
 
-    for (i, one) in stood(field).enumerate() {
-        if i % AT_ONCE == 0 {
-            await task.wait()
-        }
+    for one in stood(field) {
+        await breathe()
 
         if let part = copied(one) {
             part.Parent = world

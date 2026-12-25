@@ -405,11 +405,3 @@ maker = "Greg Zaal (photo), Jarod Guest (sky edits)"
 source = "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky"
 license = "CC0"
 taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/grain/"]
-name = "withered_grass"
-maker = "Charlotte Baglioni"
-source = "https://polyhaven.com/a/withered_grass"
-license = "CC0"
-taken = "2026-12-24"

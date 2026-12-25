@@ -159,34 +159,6 @@ pub client fn build_dials() {
     warning.Parent = over
 }
 
--- Dark until the world and the cockpit have their pictures, six seconds at most: Roblox shows them white before. It says
--- they are there two seconds before one sees them.
-pub client fn cover_until_loaded(things: [Instance]) {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
-    let cover = ScreenGui(Name: "Cover", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 7, Parent: gui)
-    let dark = Frame(Size: UDim2(1, 0, 1, 0), BackgroundColor3: Color3.fromRGB(8, 14, 22), BorderSizePixel: 0, Parent: cover)
-    let says = TextLabel(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2(0.5, 0, 0.5, 0), BackgroundTransparency: 1, TextColor3: GREEN, TextSize: 28, Font: .Code, Text: "The islands are being painted", Parent: dark)
-    var loaded = false
-
-    spawn {
-        await ContentProvider.PreloadAsync(things)
-        loaded = true
-    }
-
-    let since = os.clock()
-
-    while not loaded and os.clock() - since < 6 {
-        await task.wait(0.1)
-    }
-
-    await task.wait(math.clamp(4.5 - (os.clock() - since), 0, 3))
-
-    print("flight: loaded after {string.format("%.1f", os.clock() - since)} s")
-    says.Visible = false
-    TweenService.Create(dark, TweenInfo(0.6), ["BackgroundTransparency": 1])?.Play()
-    Debris.AddItem(cover, 1)
-}
-
 -- The sight that goes: black from each side to the middle, over all else.
 client fn build_dark(gui: PlayerGui) {
     let screen = ScreenGui(Name: "Dark", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 5, Parent: gui)

@@ -1,9 +1,9 @@
+use rivet.loading.{loading}
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use rivet.walk.{climb_from}
 use arena.{arena, screen}
 use field.{field}
 use keys.{Keys}
-use loading.{loading}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen, start}
 use told.{line}

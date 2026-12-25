@@ -1,0 +1,48 @@
+waits-first-errors.rivet:27:19: error[await]: `purse.coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  27 |     purse.coins = purse.coins - await price_of(20)
+     |                   ^^^^^^^^^^^
+    help: `purse.coins -= await price_of(20)` waits first, and then changes it
+waits-first-errors.rivet:28:13: error[await]: `coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  28 |     coins = coins - (await price_of(20))
+     |             ^^^^^
+    help: `coins -= await price_of(20)` waits first, and then changes it
+waits-first-errors.rivet:29:17: error[await]: `till.held` is read here, then the line waits, so whatever changes it meanwhile is lost
+  29 |     till.held = till.held * await price_of(2)
+     |                 ^^^^^^^^^
+    help: `till.held *= await price_of(2)` waits first, and then changes it
+waits-first-errors.rivet:30:26: error[await]: `till.prices[place]` is read here, then the line waits, so whatever changes it meanwhile is lost
+  30 |     till.prices[place] = till.prices[place] + 2 * await price_of(3)
+     |                          ^^^^^^^^^^^^^^^^^^
+    help: `till.prices[place] += 2 * await price_of(3)` waits first, and then changes it
+waits-first-errors.rivet:31:25: error[await]: `till.counts["a"]` is read here, then the line waits, so whatever changes it meanwhile is lost
+  31 |     till.counts["a"] = (till.counts["a"] ?? 0) - await price_of(3)
+     |                         ^^^^^^^^^^^^^^^^
+    help: `till.counts["a"] -= await price_of(3)` waits first, and then changes it
+waits-first-errors.rivet:32:17: error[await]: `rock.hits` is read here, then the line waits, so whatever changes it meanwhile is lost
+  32 |     rock.hits = rock.hits - await price_of(20)
+     |                 ^^^^^^^^^
+    help: `rock.hits -= await price_of(20)` waits first, and then changes it
+waits-first-errors.rivet:33:14: error[await]: `name` is read here, then the line waits, so whatever changes it meanwhile is lost
+  33 |     name = "{name}{await price_of(20)}"
+     |              ^^^^
+    help: wait on the line before: `let got = await price_of(20)`, then `name = "{name}{got}"`
+waits-first-errors.rivet:36:13: error[await]: `coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  36 |     coins = coins - 5 - await price_of(10)
+     |             ^^^^^
+    help: wait on the line before: `let got = await price_of(10)`, then `coins = coins - 5 - got`
+waits-first-errors.rivet:37:25: error[await]: `coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  37 |     coins = math.max(0, coins - await price_of(10))
+     |                         ^^^^^
+    help: wait on the line before: `let got = await price_of(10)`, then `coins = math.max(0, coins - got)`
+waits-first-errors.rivet:38:22: error[await]: `coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  38 |     coins = math.max(coins, (await price_of(10)))
+     |                      ^^^^^
+    help: wait on the line before: `let got = await price_of(10)`, then `coins = math.max(coins, got)`
+waits-first-errors.rivet:39:25: error[await]: `till.counts["a"]` is read here, then the line waits, so whatever changes it meanwhile is lost
+  39 |     till.counts["a"] = (till.counts["a"] ?? 1) * await price_of(3)
+     |                         ^^^^^^^^^^^^^^^^
+    help: wait on the line before: `let got = await price_of(3)`, then `till.counts["a"] = (till.counts["a"] ?? 1) * got`
+waits-first-errors.rivet:40:22: error[await]: `coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  40 |     coins = math.min(coins, if coins > 3 { await price_of(1) } else { 0 })
+     |                      ^^^^^
+    help: wait on a line of its own before this one, and read `coins` after it

@@ -33,7 +33,7 @@ tally[next_key()] += 10
 print(tally)
 print(asked)
 
--- The entry is read before the value, as `x.f += v` reads `x.f` first.
+-- The value is worked out before the entry is read, so what it sets stays.
 fn reset_and_give(n: int) -> int {
     tally["k1"] = 100
     n
@@ -101,7 +101,9 @@ purses[pick()] += Coins(count: 10)
 print(purses[2].count)
 print(picks)
 
--- A place past the end stops, naming the line.
+-- A place past the end stops, naming the line: here the value's, which is
+-- worked out before the place is read.
 let short = [1, 2]
 let past = 3
-short[past] += 1
+let far = 4
+short[past] += short[far]

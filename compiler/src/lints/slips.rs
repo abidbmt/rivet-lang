@@ -397,6 +397,7 @@ impl<'a> Linter<'a> {
     /// Those read from the typed program.
     pub(super) fn slips_run(&mut self) {
         self.skipped();
+        self.stale();
         self.set_twice();
         self.unseen();
         self.untraded();
@@ -486,6 +487,7 @@ impl<'a> Linter<'a> {
                 break;
             }
         }
+        self.taken_under(&takes);
         let mut found: Vec<(Span, String, String)> = Vec::new();
         for b in self.blocks() {
             for s in &b.stmts {
@@ -501,6 +503,78 @@ impl<'a> Linter<'a> {
                 span,
                 format!("{what} takes an item out of `{list}` while this loop walks it, so the loop passes over the next one"),
                 &format!("keep the items that stay with `{list}.retain(|item| ...)`, or walk a copy, `for item in {list}.copy()`"),
+            );
+        }
+    }
+
+    /// `foes.retain(|foe| { foes.pop() ... })`: a function that takes items
+    /// out of the list that `retain`, `sort` or another goes over. The first
+    /// two stop at that, and the others pass over the next item.
+    fn taken_under(&mut self, takes: &[BTreeSet<LocalId>]) {
+        let p = self.p;
+        let mut found = Vec::new();
+        for x in &p.exprs {
+            let (list, f, word) = match x.kind {
+                TExprKind::Retain(list, f) => (list, f, "retain"),
+                TExprKind::Sort(list, f) => (list, f, "sort"),
+                TExprKind::ListFn(which, list, f) => match which {
+                    ListFn::Find => (list, f, "find"),
+                    ListFn::Filter => (list, f, "filter"),
+                    ListFn::Map => (list, f, "map"),
+                    ListFn::Any => (list, f, "any"),
+                    ListFn::All => (list, f, "all"),
+                    ListFn::Count => (list, f, "count"),
+                    ListFn::Least => (list, f, "least"),
+                    ListFn::Last => continue,
+                },
+                _ => continue,
+            };
+            let TExprKind::Closure { body, .. } = &p.expr(f).kind else {
+                continue;
+            };
+            p.walk_block(body, &mut |at| {
+                let At::Expr(e) = at else { return true };
+                let what = match &p.expr(e).kind {
+                    TExprKind::Closure { .. } => return false,
+                    TExprKind::ListRemove(l, _)
+                    | TExprKind::Pop(l)
+                    | TExprKind::Clear(l)
+                    | TExprKind::Retain(l, _)
+                        if self.one_place(*l, list) =>
+                    {
+                        Some("this".to_string())
+                    }
+                    TExprKind::Call(g, _) => match (&p.expr(*g).kind, &p.expr(list).kind) {
+                        (TExprKind::Fn(g), TExprKind::Local(l))
+                            if takes[*g as usize].contains(l) =>
+                        {
+                            Some(format!("`{}`", p.fns[*g as usize].name))
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(what) = what {
+                    let list = self.text(p.expr(list).span).to_string();
+                    found.push((p.expr(e).span, what, list, word));
+                }
+                true
+            });
+        }
+        for (span, what, list, word) in found {
+            let then = match word {
+                "retain" | "sort" => "which stops there",
+                _ => "which then leaves some out",
+            };
+            let help = match word {
+                "retain" => "`retain` takes out each item its function gives `false` for".into(),
+                _ => format!("take them out once `{word}` is done"),
+            };
+            self.warn(
+                Lint::Skipped,
+                span,
+                format!("{what} takes items out of `{list}` while `{word}` goes over it, {then}"),
+                &help,
             );
         }
     }

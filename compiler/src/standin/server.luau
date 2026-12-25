@@ -1378,6 +1378,15 @@ local PhysicalProperties = record_type(
 	"PhysicalProperties",
 	{ "Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight" }
 )
+-- What a part shows: a mesh or a picture made in the game, one by its address, or none (asked of Roblox 0.751, 2026-12-25).
+local Content, CM = record_type("Content", { "Object", "Uri" })
+CM.__index = function(_, k)
+	if k ~= "Object" and k ~= "Uri" then
+		gap(`has no \`Content.{k}\``)
+	end
+	return nil
+end
+rawset(Content, "fromObject", Content.new)
 local User = record_type("User", { "Id" })
 User.fromId = User.new
 local Rect = record_type("Rect", { "Min", "Max" }, function(a, b, c, d)
@@ -1612,7 +1621,14 @@ local defaults = {
 	["Part.Shape"] = function()
 		return Enum.PartType.Block
 	end,
+	-- Nothing is drawn here, and what waits for the first picture goes on.
+	["Stats.SceneTriangleCount"] = 1,
+	["BasePart.MaterialVariant"] = "",
 	["MeshPart.MeshId"] = "",
+	["MeshPart.TextureID"] = "",
+	["MaterialVariant.BaseMaterial"] = function()
+		return Enum.Material.Plastic
+	end,
 	["SpawnLocation.Neutral"] = true,
 	["Humanoid.Health"] = 100,
 	["Humanoid.MaxHealth"] = 100,
@@ -1727,6 +1743,9 @@ for _, class in { "ImageLabel", "ImageButton" } do
 	defaults[class .. ".ImageColor3"] = function()
 		return Color3.new(1, 1, 1)
 	end
+end
+for _, name in { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" } do
+	defaults[`SurfaceAppearance.{name}Content`] = Content.new
 end
 defaults["ScreenGui.Enabled"] = true
 defaults["ScreenGui.ResetOnSpawn"] = true
@@ -2198,6 +2217,15 @@ function get(i, r, key: string)
 		return r.attrs.TimeLength
 	end
 	local v = r.props[key]
+	if v == nil and c.name == "MeshPart" and (key == "MeshId" or key == "TextureID") then
+		-- A model keeps them under their newer names.
+		v = r.props[if key == "MeshId" then "MeshContent" else "TextureContent"]
+		if type(v) ~= "string" then
+			v = nil
+		end
+	elseif type(v) == "string" and string.sub(key, -7) == "Content" then
+		return Content.new(nil, v)
+	end
 	if v == NIL then
 		return nil
 	elseif v ~= nil then
@@ -3328,6 +3356,9 @@ end
 function methods.IsLoaded()
 	return true
 end
+function methods.GetMemoryUsageMbForTag()
+	return 0
+end
 
 -- RunService
 function methods.IsServer(i)
@@ -3405,6 +3436,76 @@ local function fill_template(template: string, context: { [string]: any }?): str
 		end
 	end
 end
+-- Base64 as Roblox writes it, and Zstandard without making anything smaller: its blocks hold the bytes as they are,
+-- which any reader takes, and what is read here is only what was written here.
+local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local BLOCK = 65536
+class_methods.EncodingService = {
+	Base64Encode = function(_, from: buffer): buffer
+		local size = buffer.len(from)
+		local into = buffer.create((size + 2) // 3 * 4)
+		for i = 0, (size + 2) // 3 - 1 do
+			local all = 0
+			for k = 0, 2 do
+				all = all * 256 + if i * 3 + k < size then buffer.readu8(from, i * 3 + k) else 0
+			end
+			for k = 0, 3 do
+				local letter = string.byte(LETTERS, all // 64 ^ (3 - k) % 64 + 1)
+				buffer.writeu8(into, i * 4 + k, if i * 3 + k <= size then letter else 61)
+			end
+		end
+		return into
+	end,
+	Base64Decode = function(_, from: buffer): buffer
+		local text = string.gsub(buffer.tostring(from), "=+$", "")
+		local value = {}
+		for i = 1, 64 do
+			value[string.byte(LETTERS, i)] = i - 1
+		end
+		local into = buffer.create(#text * 3 // 4)
+		local held, bits, at = 0, 0, 0
+		for i = 1, #text do
+			held = held * 64 + (value[string.byte(text, i)] or error("this is no Base64", 0))
+			bits += 6
+			if bits >= 8 then
+				bits -= 8
+				buffer.writeu8(into, at, held // 2 ^ bits)
+				held %= 2 ^ bits
+				at += 1
+			end
+		end
+		return into
+	end,
+	CompressBuffer = function(_, from: buffer): buffer
+		local size = buffer.len(from)
+		local blocks = math.max(1, math.ceil(size / BLOCK))
+		local into = buffer.create(9 + blocks * 3 + size)
+		buffer.writeu32(into, 0, 0xFD2FB528)
+		buffer.writeu8(into, 4, 0xA0)
+		buffer.writeu32(into, 5, size)
+		local at = 9
+		for i = 0, blocks - 1 do
+			local long = math.min(BLOCK, size - i * BLOCK)
+			local head = long * 8 + if i == blocks - 1 then 1 else 0
+			buffer.writeu16(into, at, head % 65536)
+			buffer.writeu8(into, at + 2, head // 65536)
+			buffer.copy(into, at + 3, from, i * BLOCK, long)
+			at += 3 + long
+		end
+		return into
+	end,
+	DecompressBuffer = function(_, from: buffer): buffer
+		local into = buffer.create(buffer.readu32(from, 5))
+		local at, done = 9, 0
+		while at < buffer.len(from) do
+			local long = (buffer.readu16(from, at) + buffer.readu8(from, at + 2) * 65536) // 8
+			buffer.copy(into, done, from, at + 3, long)
+			done += long
+			at += 3 + long
+		end
+		return into
+	end,
+}
 class_methods.LogService = {
 	Output = function(_, template: string, context: { [string]: any }?)
 		say(fill_template(template, context))
@@ -4427,7 +4528,7 @@ S.inside = {
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
-	run_due = run_due, run_deferred = run_deferred, resume_on = resume_on, record_type = record_type,
+	run_due = run_due, run_deferred = run_deferred, resume_on = resume_on, record_type = record_type, Content = Content,
 	print = roblox_print,
 	frame = function()
 		return frame

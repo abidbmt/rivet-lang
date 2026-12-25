@@ -62,7 +62,7 @@ fn snapshot(dir: &Path) -> Snapshot {
 /// errors. Its tests run after it has gone to Studio.
 fn step(dir: &Path, level: Level) -> (String, Result<project::Built, String>) {
     let started = Instant::now();
-    let built = match project::build_for(dir, level, true) {
+    let built = match project::build_for(dir, level, project::For::Studio) {
         Ok(b) => b,
         Err(e) => {
             let mut out = e.clone();

@@ -1,5 +1,5 @@
+use rivet.loading.{loading}
 use arena.{screen}
-use loading.{loading}
 use numbers.{numbers}
 use rivet.window.{fit, room}
 

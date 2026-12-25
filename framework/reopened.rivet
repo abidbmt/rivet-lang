@@ -1,0 +1,612 @@
+-- A moment that `rivet.here` kept, opened again: everybody goes where they went, and the player's own thing is led by the
+-- hands it had, through the rules as they are now. `tools/here.py` writes the few lines that use it.
+-- A game doesn't read it itself.
+
+use rivet.act.{Host, RATE, Screen, Step, Thing}
+use rivet.here.{HereCheck, HereFrame, HereScreen, HereServer, HereTaped, frames_in, said, screen_part, shape_of}
+use rivet.sending.{Sending}
+use rivet.witness.{Scene, scene_of}
+
+fn bytes_in(lines: [string]) -> buffer {
+    EncodingService.Base64Decode(buffer.fromstring(lines.join("")))
+}
+
+------------------------------------------------------------------------
+-- What differs, and clocks
+------------------------------------------------------------------------
+
+-- Each `Since` in a value counts from so many steps later.
+fn later(value: any, by: int) {
+    let fields = value as? [string: any] ?? return
+
+    if value is CFrame or value is Color3 or table.isfrozen(fields) {
+        return
+    }
+
+    if fields["thaws"] != nil and fields["froze"] != nil and fields["began"] != nil {
+        for name in ["began", "froze", "thaws"] {
+            if let tick = fields[name] as? number {
+                if tick >= 0 {
+                    fields[name] = tick + by
+                }
+            }
+        }
+
+        return
+    }
+
+    for (_, item) in fields {
+        later(item, by)
+    }
+}
+
+-- Where two values are apart, each with its path: `body.at (1, 0, 2), and it was (1, 0, 3)`.
+fn apart(now: any, was: any, path: string, into: [string]) {
+    let (a, b) = (now as? [string: any], was as? [string: any])
+    let whole = now is CFrame or a == nil or b == nil
+
+    if not whole {
+        for (key, item) in b! {
+            if key != "clock" {
+                apart(a![key], item, if path == "" { key } else { "{path}.{key}" }, into)
+            }
+        }
+
+        return
+    }
+
+    let same = if let x = now as? number {
+        math.abs(x - (was as? number ?? math.huge)) < 0.02
+    } else if let x = now as? Vector3 {
+        (x - (was as? Vector3 ?? Vector3(1e9, 0, 0))).Magnitude < 0.05
+    } else if let x = now as? CFrame {
+        (x.Position - (was as? CFrame ?? CFrame(1e9, 0, 0)).Position).Magnitude < 0.05
+    } else {
+        now == was
+    }
+
+    if not same {
+        into.push("{path} {said(now)}, and it was {said(was)}")
+    }
+}
+
+-- The hands of each step, one after the other.
+fn hands_of[H](taped: HereTaped, sends: Sending[H]) -> [H] {
+    let b = buffer.fromstring(taped.hands)
+    let all: [H] = []
+    var at = 0
+    var before: H? = nil
+
+    for _ in 1..taped.count {
+        let (hands, next) = sends.read(b, at, before)
+        all.push(hands)
+        before = hands
+        at = next
+    }
+
+    all
+}
+
+-- The step it begins with: the first at which all of the player's thing was written down.
+fn first_of(checks: [HereCheck]?, first: int) -> int {
+    checks?.first()?.tick ?? first
+}
+
+------------------------------------------------------------------------
+-- The server's side
+------------------------------------------------------------------------
+
+pub struct Reopened[N, O, K, H, E] {
+    host: Host[N, O, K, H, E]
+    lines: [string]
+
+    -- Which types the game had then, by `shape_of`. 0 if that wasn't written down.
+    shape: int = 0
+
+    -- For a second arena, such as a game's vehicles: how many steps before the press the first one begins, by its
+    -- `leads()`. Then all of it goes as it went, and nothing is led by the player's hands.
+    beside: int? = nil
+
+    -- The step of this server at which the moment begins: until then everybody stands as they did in its first.
+    starts: int = 12 * RATE
+    part_sends: Sending[HereServer[N, E]]
+    hands_sends: Sending[H]
+    part: HereServer[N, E]? = nil
+
+    -- The hands of each vehicle, by its id: from which step, and one after the other.
+    vehicles: [int: (int, [H])] = [:]
+    first: int = 0
+    scene: Scene[N, O, K, H, E]? = nil
+    checks: [int: HereCheck] = [:]
+    me: Thing[N, O, K, H]? = nil
+
+    -- What the rules as they are now gave another end than the rules of then, by the step.
+    others: [(int, string)] = []
+
+    fn read(self) -> HereServer[N, E] {
+        if let part = self.part {
+            return part
+        }
+
+        let (part, _) = self.part_sends.read(bytes_in(self.lines), 0, nil)
+        let scene = scene_of(self.host.rules)
+
+        for piece in part.pieces {
+            scene.hear(piece)
+        }
+
+        self.part = part
+        self.scene = scene
+        let mine = part.taped.find(|taped| taped.id == part.me)
+        self.first = first_of(mine?.checks, part.first)
+
+        for taped in part.taped {
+            if taped.id != part.me or self.beside != nil {
+                self.vehicles[taped.id] = (taped.from, hands_of(taped, self.hands_sends))
+            }
+        }
+
+        if let beside = self.beside {
+            self.first = part.pressed - beside
+            part.me = 0
+            return part
+        }
+
+        if let mine = mine {
+            for check in mine.checks {
+                self.checks[check.tick] = check
+            }
+        }
+
+        part
+    }
+
+    -- How many steps before the press it begins.
+    fn leads(self) -> int {
+        self.read().pressed - self.first
+    }
+
+    -- All of it, for a player who has just come.
+    fn begin(self, player: Player) {
+        -- After the game's own lines for one who comes.
+        await task.wait()
+        self.play(player)
+
+        if self.beside == nil {
+            self.tell()
+            await task.wait(30)
+            self.tell_others()
+        }
+    }
+
+    -- The step of then that a step of this server shows.
+    fn then(self, tick: int) -> int {
+        self.first + math.max(tick - self.starts, 0)
+    }
+
+    -- In place of the game's own turn, once this player is there.
+    fn play(self, player: Player) {
+        let host = self.host
+        let shape = shape_of(host.rules)
+
+        if self.shape != 0 and shape != self.shape {
+            print("HERE types: they are {shape} here, and were {self.shape} then")
+            return
+        }
+
+        workspace.SetAttribute("Reopened", true)
+        let part = self.read()
+        let real = host.rules.step
+
+        host.rules.step = |thing, at| {
+            if thing.player != nil and at.tick > self.starts {
+                real(thing, at)
+            }
+        }
+
+        for thing in host.at.all.copy() {
+            host.remove(thing)
+        }
+
+        if part.me != 0 {
+            host.next_id = part.me
+            self.me = host.add(player)
+        }
+
+        host.before = |tick| self.turn(tick)
+    }
+
+    fn turn(self, tick: int) {
+        let part = self.read()
+        let host = self.host
+        let scene = self.scene!
+        let then = self.then(tick)
+
+        if then > part.till {
+            return
+        }
+
+        for thing in scene.things(scene.had(then)) {
+            if thing.id == part.me {
+                continue
+            }
+
+            var here = host.at.by_id[thing.id]
+
+            if here == nil {
+                host.next_id = thing.id
+                here = host.add()
+            }
+
+            let near = host.rules.near_walks.copy(thing.near)
+            later(near, tick - then)
+            host.rules.near_walks.wind(near, host.clock, tick)
+            here!.near = near
+
+            if let (from, all) = self.vehicles[thing.id] {
+                if all.len() > 0 {
+                    put_on(here!.hands, all[math.clamp(then - from + 1, 1, all.len())], false)
+                }
+            }
+        }
+
+        for thing in host.at.all.copy() {
+            if thing.id != part.me and scene.thing(thing.id, scene.had(then)) == nil {
+                host.remove(thing)
+            }
+        }
+
+        if tick > self.starts {
+            for event in scene.heard(then - 1, then) {
+                if event.of != part.me {
+                    if let thing = host.at.by_id[event.of] {
+                        host.tell(thing, event.what)
+                    }
+                }
+            }
+        }
+
+        if tick <= self.starts {
+            self.put(self.checks[self.first] ?? return, tick)
+        } else if let check = self.checks[then - 1] {
+            self.compare(check, tick)
+        }
+    }
+
+    -- The player's thing as it was at a check.
+    fn put(self, check: HereCheck, tick: int) {
+        let me = self.me ?? return
+        let rules = self.host.rules
+        let (near, _) = rules.near_sends.read(buffer.fromstring(check.near), 0, nil)
+        let (own, _) = rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
+        later(near, tick - check.tick)
+        later(own, tick - check.tick)
+        rules.near_walks.wind(near, self.host.clock, tick)
+        rules.own_walks.wind(own, self.host.clock, tick)
+
+        -- What is never sent stays as this side has it.
+        me.near = rules.near_sends.filled(near, me.near)
+        me.own_part = rules.own_sends.filled(own, me.own())
+    }
+
+    -- The step before this one has just been played: whether it left the player's thing where it was then.
+    fn compare(self, check: HereCheck, tick: int) {
+        let me = self.me ?? return
+        let rules = self.host.rules
+        let (near, _) = rules.near_sends.read(buffer.fromstring(check.near), 0, nil)
+        later(near, tick - 1 - check.tick)
+        let found: [string] = []
+        apart(rules.near_sends.copy(me.near), near, "", found)
+
+        if found.len() > 0 {
+            self.others.push((check.tick, found.join("; ")))
+            self.put(check, tick - 1)
+        }
+    }
+
+    -- What the server had, for whoever reads it.
+    fn tell(self) {
+        let part = self.read()
+        let scene = self.scene!
+        let ago = |tick: int| string.format("%6.2f", (tick - part.pressed) / RATE)
+        print("HERE pressed at step {part.pressed}, kept {part.first} to {part.till}; the player is thing {part.me}, with {part.taped.filter(|taped| taped.checks.len() > 0).len()} players in it")
+
+        if let place = self.host.rules.place {
+            let had = scene.had(math.min(part.pressed, part.till))
+            let mine = if let me = scene.thing(part.me, had) { place(me)?.Position } else { nil }
+
+            let far = |id: int| {
+                let thing = scene.thing(id, had) ?? return math.huge
+                ((place(thing)?.Position ?? Vector3.zero) - (mine ?? Vector3.zero)).Magnitude
+            }
+
+            part.knew.sort(|a, b| far(a.id) < far(b.id))
+
+            for one in part.knew {
+                print("HERE knew {one.id}{if one.id == part.me { " (the player)" } else { "" }}, {string.format("%.1f", far(one.id))} studs away: {one.text}")
+            }
+        } else {
+            for one in part.knew {
+                print("HERE knew {one.id}: {one.text}")
+            }
+        }
+
+        if let mine = part.taped.find(|taped| taped.id == part.me) {
+            var before = ""
+
+            for check in mine.checks {
+                if check.kept != before {
+                    before = check.kept
+                    print("HERE at {ago(check.tick)} kept {check.kept}")
+                }
+
+                let (near, _) = self.host.rules.near_sends.read(buffer.fromstring(check.near), 0, nil)
+                let (own, _) = self.host.rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
+                print("HERE me {ago(check.tick)} near {said(near)}")
+                print("HERE me {ago(check.tick)} own {said(own)}")
+            }
+        }
+
+        for event in scene.heard(part.first - 1, part.till) {
+            print("HERE at {ago(event.tick)} thing {event.of} told {said(event.what)}")
+        }
+
+        for one in part.wrong {
+            print("HERE at {string.format("%6.2f", (part.till - part.pressed) / RATE - one.ago)} the server said: {one.text}")
+        }
+    }
+
+    -- What the same hands gave under the rules as they are now.
+    fn tell_others(self) {
+        let part = self.read()
+
+        for (tick, text) in self.others {
+            print("HERE again {string.format("%6.2f", (tick - part.pressed) / RATE)}: {string.sub(text, 1, 600)}")
+        }
+
+        print("HERE again: {self.checks.len()} checks, {self.others.len()} of them came out otherwise")
+    }
+}
+
+------------------------------------------------------------------------
+-- The player's side
+------------------------------------------------------------------------
+
+-- What a player's screen had, for whoever reads it. Times are seconds before and after the press.
+fn tell_part(part: HereScreen, frames: [HereFrame]) {
+    let at = |ago: number| string.format("%6.2f", part.pressed_ago - ago)
+    print("HERE the screen was {part.size}, {frames.len()} frames")
+    let seconds: [int: [number]] = [:]
+    var before: HereFrame? = nil
+    var went = 0.0
+
+    for frame in frames {
+        if let last = before {
+            let second = math.floor(part.pressed_ago - frame.ago)
+            seconds[second] = seconds[second] ?? []
+            seconds[second]!.push((last.ago - frame.ago) * 1000)
+
+            if frame.backs > last.backs {
+                print("HERE at {at(frame.ago)} the server put the player right")
+            }
+
+            let moved = (frame.eye.Position - last.eye.Position).Magnitude
+
+            -- One that goes fast all the time doesn't jump.
+            if moved > 3 and moved > went * 3 {
+                print("HERE at {at(frame.ago)} the eye went {string.format("%.1f", moved)} studs from one frame to the next")
+            }
+
+            went = moved
+        }
+
+        before = frame
+    }
+
+    for second in math.floor(part.pressed_ago - (frames.first()?.ago ?? 0))..math.floor(part.pressed_ago) {
+        if let all = seconds[second] {
+            var most = 0.0
+
+            for ms in all {
+                most = math.max(most, ms)
+            }
+
+            print("HERE at {string.format("%6d", second)} {all.len()} frames in the second, the slowest {string.format("%.1f", most)} ms")
+        }
+    }
+
+    for key in part.keys {
+        print("HERE at {at(key.ago)} {key.key} {if key.down { "down" } else { "up" }}")
+    }
+
+    for sound in part.sounds {
+        print("HERE at {at(sound.ago)} heard {sound.file}, {sound.says}, by {sound.by}, loud {string.format("%.2f", sound.loud)}{if let place = sound.at { ", from {said(place)}" } else { "" }}{if sound.played { "" } else { ", left out for others" }}")
+    }
+
+    for one in part.words {
+        print("HERE at {at(one.ago)} the screen says: {one.words.join(" / ")}")
+    }
+
+    for one in part.wrong {
+        print("HERE at {at(one.ago)} the player's side said: {one.text}")
+    }
+}
+
+-- The same of a game that has no arena, from the lines alone.
+pub fn tell_screen(lines: [string]) {
+    let part = screen_part(bytes_in(lines))
+    tell_part(part, frames_in(part.frames))
+}
+
+pub struct ReopenedScreen[N, O, K, H, E] {
+    screen: Screen[N, O, K, H, E]
+    server: [string]
+    lines: [string]
+    starts: int = 12 * RATE
+    part_sends: Sending[HereServer[N, E]]
+    hands_sends: Sending[H]
+    hands: [H] = []
+    first: int = 0
+    from: int = 0
+    pressed: int = 0
+    frames: [HereFrame] = []
+    part: HereScreen? = nil
+
+    -- By the second: how far the camera was from where it was then, in studs and in degrees.
+    off: [int: (number, number)] = [:]
+
+    fn open(self) {
+        let (part, _) = self.part_sends.read(bytes_in(self.server), 0, nil)
+        self.pressed = part.pressed
+        let mine = part.taped.find(|taped| taped.id == part.me)
+        self.first = first_of(mine?.checks, part.first)
+
+        if let mine = mine {
+            self.from = mine.from
+            self.hands = hands_of(mine, self.hands_sends)
+        }
+
+        let part = screen_part(bytes_in(self.lines))
+        self.part = part
+        self.frames = frames_in(part.frames)
+    }
+
+    fn then(self, tick: number) -> number {
+        self.first + math.max(tick - self.starts, 0)
+    }
+
+    -- The hands of this step of then. What was pressed is counted on, as the player's keys do.
+    fn wear(self, hands: H, tick: int) {
+        let then = math.floor(self.then(tick))
+        let begins = tick <= self.starts
+
+        -- Until it begins it only has the presses of the step before, which are none of the moment's own.
+        let i = math.max(if begins { then - self.from } else { then - self.from + 1 }, 1)
+
+        if i <= self.hands.len() {
+            put_on(hands, self.hands[i], begins)
+        }
+    }
+
+    fn frame_at(self, tick: number) -> HereFrame? {
+        if self.frames.len() == 0 {
+            return nil
+        }
+
+        var low = 1
+        var high = self.frames.len()
+
+        while low < high {
+            let middle = (low + high) // 2
+
+            if self.frames[middle].tick < tick {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+
+        -- The nearer of the two.
+        if low > 1 and tick - self.frames[low - 1].tick < self.frames[low].tick - tick { self.frames[low - 1] } else { self.frames[low] }
+    }
+
+    -- After all that the game draws in a frame: its eye is put where it was then, and how far off it was is kept.
+    fn look(self) {
+        let camera = workspace.CurrentCamera ?? return
+        let then = self.then(self.screen.at.tick + self.screen.left)
+        let was = self.frame_at(then) ?? return
+
+        -- Only while there are hands of then: the player's screen went on a moment longer than the server.
+        if self.screen.at.tick > self.starts and then < self.from + self.hands.len() and then - was.tick < 2 {
+            let second = math.floor((then - self.pressed) / RATE)
+            let (far, turned) = self.off[second] ?? (0.0, 0.0)
+            let between = math.deg(math.acos(math.clamp(camera.CFrame.LookVector.Dot(was.eye.LookVector), -1, 1)))
+            self.off[second] = (math.max(far, (camera.CFrame.Position - was.eye.Position).Magnitude), math.max(turned, between))
+        }
+
+        camera.CFrame = was.eye
+        camera.FieldOfView = was.view
+    }
+
+    -- What the player's screen had, for whoever reads it.
+    fn tell(self) {
+        let part = self.part ?? return
+        var had = ""
+
+        for (i, hands) in self.hands.enumerate() {
+            let words = said(hands)
+
+            -- A hand that turns changes in every step.
+            if i % 15 == 1 and words != had {
+                had = words
+                print("HERE me {string.format("%6.2f", (self.from + i - 1 - self.pressed) / RATE)} hands {words}")
+            }
+        }
+
+        tell_part(part, self.frames)
+    }
+
+    -- All of it: the hands of then instead of this player's own, and the eye of then after all that the game draws. A
+    -- game that turns its own eye by whatever plays it calls `wear` there, and says that it `leads`.
+    fn begin(self, leads: bool = false) {
+        self.open()
+        self.tell()
+
+        spawn {
+            -- The game's own come first: its last file may set them, which runs after this one.
+            while self.screen.read == nil or self.screen.drawn == nil {
+                await task.wait()
+            }
+
+            if not leads {
+                self.screen.read = |tick| self.wear(self.screen.hands, tick)
+            }
+
+            let draw = self.screen.drawn!
+
+            self.screen.drawn = |dt| {
+                draw(dt)
+                self.look()
+            }
+
+            while self.screen.at.tick < self.starts + self.hands.len() + RATE // 2 {
+                await task.wait()
+            }
+
+            self.tell_off()
+        }
+    }
+
+    fn tell_off(self) {
+        for second in -60..60 {
+            if let (far, turned) = self.off[second] {
+                if far > 0.1 or turned > 0.5 {
+                    print("HERE again {string.format("%6d", second)}: the camera is up to {string.format("%.2f", far)} studs and {string.format("%.1f", turned)} degrees from where it was then")
+                }
+            }
+        }
+
+        print("HERE again: the camera was compared in {self.off.len()} seconds")
+    }
+}
+
+-- One value's fields into another's of the same type, or only its presses.
+fn put_on(into: any, from: any, only_presses: bool) {
+    let fields = into as? [string: any] ?? return
+    let news = from as? [string: any] ?? return
+
+    if news["keep"] != nil and news["heard"] != nil {
+        fields["count"] = news["heard"]
+        return
+    }
+
+    for (name, item) in news {
+        let inner = item as? [string: any]
+
+        if inner != nil and not (item is CFrame) and not table.isfrozen(inner) {
+            put_on(fields[name], item, only_presses)
+        } else if not only_presses {
+            fields[name] = item
+        }
+    }
+}

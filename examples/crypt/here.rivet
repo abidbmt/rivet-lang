@@ -1,0 +1,10 @@
+use rivet.here.{Moments, moment_key}
+use arena.{arena, screen}
+
+-- In Studio, U keeps the last 15 seconds for whoever mends the crypt.
+
+Moments(host: arena).keep()
+
+client {
+    moment_key(screen)
+}
