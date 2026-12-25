@@ -120,8 +120,21 @@ fn lay_floors(plan: Plan) {
             }
 
             let look = plan.look_at(column, row)
+
+            if look.floor == "Earth" {
+                continue
+            }
+
             let which = if look.floor == "Tiles" { (column + row) % 2 + 1 } else { chance(column, row, look.floors) }
             plan.put("{look.floor}{which}", CFrame(middle(column, row)) * turned(chance(row, column, 4)), look.tint)
+        }
+    }
+
+    -- Earth lies in one piece: laid square by square it shows the squares.
+    for room in plan.rooms {
+        if room.look.floor == "Earth" {
+            let size = Vector3(room.right - room.left + 1, 1, room.bottom - room.top + 1)
+            plan.put("Earth", point(room.left + size.X / 2, room.top + size.Z / 2), room.look.tint, stretch: size)
         }
     }
 }

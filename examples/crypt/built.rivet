@@ -55,8 +55,8 @@ let CLOTH = ["Banner", "Candles", "Beds1Linen", "Beds2Linen", "RingLinen"]
 let IRON = ["Torch", "Ring"]
 
 -- What throws a shadow. The walls, the floor and the roof do it with their dark blocks: did each stone throw its own, the
--- joints would be black.
-let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps", "Banner", "Haunch", "Behind"]
+-- joints would be black. A vault does it itself, or the light of one bay would shine over it into the next.
+let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps", "Banner", "Haunch", "Behind", "Vault", "VaultWide", "Rib", "RibWide"]
 let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring", "MouthFlat", "Behind", "Console"]
 
 let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints

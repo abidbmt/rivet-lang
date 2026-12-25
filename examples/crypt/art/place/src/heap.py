@@ -55,7 +55,7 @@ def stone(
     chip=0.045,
     open_left=False,
     open_right=False,
-    edge=0.62,
+    edge=0.4,
     d=None,
 ):
     """One stone from u=p..q and v=r..s. Its corners are chipped, its edges fall back into the joint. An open side goes on
