@@ -578,10 +578,10 @@ return function(S, sides)
 		local camera = rec[side.camera].props
 		-- A request to the PC may put the camera elsewhere than the game does (`job.py`).
 		local own = camera.CFrame
-		local put = S.eye and try("the request's camera", S.eye, asked_of(side.services.Workspace), S.CFrame, S.Vector3)
+		local put = S.eye and try("the request's camera", S.eye, asked_of(side.services.Workspace), S.CFrame, S.Vector3, now)
 		if put then
 			camera.CFrame, camera.FieldOfView = put, 70
-		elseif S.eye then
+		elseif S.eye and put == nil then
 			say("N")
 		end
 		local size = camera.ViewportSize

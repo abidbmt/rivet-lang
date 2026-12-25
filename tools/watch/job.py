@@ -4,6 +4,7 @@ import concurrent.futures, datetime, glob, hashlib, os, re
 
 TOP = "/mnt/project-files"
 MACHINE = f"{TOP}/rivet/overhaul/trials/play-machine"
+EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../examples")
 THREADS = f"{TOP}/rivet/overhaul/briefs/threads.md"
 
 FORM = '''A request is a file named <task>-<name>-<number>.md. It begins with these lines, and free text may follow them:
@@ -26,7 +27,8 @@ Place    one place. If there is no such file yet, it is built from the game's fo
 Plays    `nobody`, `a program` (the game's folder holds it, or `--play` names it), or `the keys`, with the steps in a
          block of code below: `wait 0.5`, `down W`, `up W`, `press R`, `mouse click left`, `mouse down right`.
 Camera   `the game's`, also when the test's own code moves it; `at 10 5 20 to 0 5 0`, in studs; or `on Truck from 0 6 20`,
-         which goes with the thing of that name: to its right, up, and behind it.
+         which goes with the thing of that name: to its right, up, and behind it. `the six of farm` are the game's fixed
+         pictures (`pictures.txt` in its folder); `watch.py examples/farm --six 1075` writes that request itself.
 From     the words of the output at which second 0 is, for the film and for the keys. Without this line it is when the
          player joins. What a real computer loads takes longer than here, so let the test say when it begins. For a
          game with `rivet.loading`, a file `film.rivet` beside the others is enough:
@@ -58,7 +60,7 @@ KEYS = {"Shift": "LeftShift", "Ctrl": "LeftControl", "Control": "LeftControl", "
 BUTTONS = {"left": "MouseLeftButton", "right": "MouseRightButton", "middle": "MouseMiddleButton"}
 
 # Where the camera of a request stands, here and on the PC: the same lines of Luau. `workspace` is the player's own.
-EYE = """local function eye(workspace, CFrame, Vector3)
+EYE = """local function eye(workspace, CFrame, Vector3, now)
 {}
 end
 """
@@ -74,6 +76,17 @@ GOES = """	local thing = workspace:FindFirstChild("{}", true)
 	end
 	local from = CFrame.lookAt(at.Position, at.Position + ahead) * Vector3.new({}, {}, {})
 	return CFrame.lookAt(from, at.Position)"""
+# Six cameras, one after the other: each stands from halfway between the picture before and its own. `false` leaves the
+# camera to the game.
+SIX = """	local at = 0
+	for i, from in {{ {} }} do
+		if now >= from then
+			at = i
+		end
+	end
+	return if at == 0 then false else ({{
+{}
+	}})[at]()"""
 ON_THE_PC = """
 ## The camera, for the PC
 
@@ -81,7 +94,7 @@ Run on the client once play has begun:
 
 ```lua
 {}game:GetService("RunService"):BindToRenderStep("RivetFilm", 2001, function()
-	local at = eye(workspace, CFrame, Vector3)
+	local at = eye(workspace, CFrame, Vector3, time())
 	if at then
 		workspace.CurrentCamera.CFrame, workspace.CurrentCamera.FieldOfView = at, 70
 	end
@@ -106,6 +119,8 @@ class Job:
         self.starts = self.fields.get("From", "").strip("`").strip('"')
         self.runs = "Run" in self.fields
         self.steps, self.stills, self.eye, self.on = [], [], None, None
+        # The words of each of a game's six pictures, when it asks for those.
+        self.six_of = []
         # How far the camera is from the thing it goes with, in studs.
         self.far = 0.0
         self.since = self.until = 0.0
@@ -115,7 +130,10 @@ class Job:
         lacks = self.wrong.append
         if not re.fullmatch(r"\d+-[\w-]+-\d+", self.name):
             lacks(f"The file is called {self.name}.md, and has to be <task>-<name>-<number>.md.")
-        needs = ["For", "Place", "Plays", "Question"] + (["Run"] if self.runs else ["Camera", "Film", "Stills"])
+        six = self.fields.get("Camera", "").startswith("the six of ")
+        needs = ["For", "Place", "Plays", "Question"] + (["Run"] if self.runs else ["Camera"] if six else ["Camera", "Film", "Stills"])
+        if six and {"Film", "Stills", "From"} & set(self.fields):
+            lacks("The six pictures say themselves when each is taken: no `Film:`, `Stills:` or `From:`.")
         for name in needs:
             if not self.fields.get(name):
                 lacks(f"No `{name}:` line.")
@@ -160,18 +178,56 @@ class Job:
         said = self.fields.get("Camera")
         if not said or said == "the game's":
             return
-        if at := AT.fullmatch(said):
-            if at.group(1, 2, 3) == at.group(4, 5, 6):
-                self.wrong.append("The camera looks at the point where it stands.")
-            self.eye = EYE.format(STANDS.format(*at.groups()))
+        if said.startswith("the six of "):
+            self.read_six(said.removeprefix("the six of "))
+        elif at := AT.fullmatch(said):
+            self.eye = EYE.format(self.stands(at))
         elif on := ON.fullmatch(said):
-            self.on = on[1].strip("`\"")
-            if '"' in self.on or "\\" in self.on or not any(map(float, on.group(2, 3, 4))):
-                self.wrong.append("`Camera: on` takes a name, and a point that isn't the thing itself.")
-            self.far = sum(float(v) ** 2 for v in on.group(2, 3, 4)) ** 0.5
-            self.eye = EYE.format(GOES.format(self.on, *on.group(2, 3, 4)))
+            self.on, self.far = on[1].strip("`\""), sum(float(v) ** 2 for v in on.group(2, 3, 4)) ** 0.5
+            self.eye = EYE.format(self.goes(on))
         else:
-            self.wrong.append("`Camera:` is `the game's`, `at 10 5 20 to 0 5 0` or `on Truck from 0 6 20`.")
+            self.wrong.append("`Camera:` is `the game's`, `at 10 5 20 to 0 5 0`, `on Truck from 0 6 20` or "
+                              "`the six of farm`.")
+
+    def stands(self, at):
+        if at.group(1, 2, 3) == at.group(4, 5, 6):
+            self.wrong.append("The camera looks at the point where it stands.")
+        return STANDS.format(*at.groups())
+
+    def goes(self, on):
+        name = on[1].strip("`\"")
+        if '"' in name or "\\" in name or not any(map(float, on.group(2, 3, 4))):
+            self.wrong.append("`Camera: on` takes a name, and a point that isn't the thing itself.")
+        return GOES.format(name, *on.group(2, 3, 4))
+
+    def read_six(self, game):
+        """`pictures.txt` in a game's folder: a line each with its second, its camera, and what one sees there."""
+        path = os.path.normpath(os.path.join(EXAMPLES, game, "pictures.txt"))
+        if not os.path.exists(path):
+            return self.wrong.append(f"No {path}.")
+        cameras = []
+        for line in open(path, encoding="utf-8"):
+            if line.startswith("#") or not line.strip():
+                continue
+            second, camera, sees = re.split(r"\s{2,}", line.strip(), maxsplit=2)
+            self.stills.append(float(second))
+            self.six_of.append(sees)
+            if at := AT.fullmatch(camera):
+                cameras.append(self.stands(at))
+            elif on := ON.fullmatch(camera):
+                cameras.append(self.goes(on))
+            elif camera == "the game's" and not any(c != "\treturn false" for c in cameras):
+                cameras.append("\treturn false")
+            else:
+                self.wrong.append(f"{path}: `{camera}` is no camera, or a `the game's` that comes after others: "
+                                  "the first ones are the game's, since ours change its field of view.")
+        gaps = [b - a for a, b in zip(self.stills, self.stills[1:])]
+        if len(self.stills) != 6 or min(gaps) < 4:
+            self.wrong.append(f"{path} has {len(self.stills)} pictures. It takes six, in their order, 4 seconds apart or more.")
+        begins = [0, *(b - gap / 2 for b, gap in zip(self.stills[1:], gaps))]
+        ways = "\n".join(f"\t\tfunction()\n{camera}\n\t\tend," for camera in cameras)
+        self.until = self.stills[-1] + 1 if self.stills else 0.0
+        self.eye = EYE.format(SIX.format(", ".join(f"{b:g}" for b in begins), ways))
 
     def read_plays(self):
         said = self.fields.get("Plays")
@@ -326,3 +382,29 @@ def send(job, build, sees):
     with open(to, "w", encoding="utf-8") as f:
         f.write(text[:last] + "\n" + said + text[last:] + "\n" + (ON_THE_PC.format(job.eye) if job.eye else ""))
     return to, None
+
+
+def of_six(game, version):
+    """The request for a build's six pictures, which are the same for every build of the game."""
+    said = Job.__new__(Job)
+    said.stills, said.six_of, said.wrong = [], [], []
+    said.read_six(game)
+    listed = "\n".join(f"{i}. at {at:g} s: {sees}" for i, (at, sees) in enumerate(zip(said.stills, said.six_of), 1))
+    return f"""# 135: the six pictures of {game}-{version}
+
+For: Check every place before play
+Place: {TOP}/rivet/games/{game}-{version}.rbxl
+Plays: nobody
+Camera: the six of {game}
+Question: do the six pictures show what the list says?
+Again: every build gets the same six pictures, to lie beside the last build's.
+
+No film, and no key or mouse. A window at 1920 by 1080, graphics level 21, one player, no delay, nothing saved, nothing
+published. It may run beside others.
+
+Six pictures of the whole view of the game, as sharp as the PC gives them, named `135-{game}-{version}-1.jpg` to `-6.jpg`.
+The seconds count from when the player joined, as `time()` says on the client. Each camera stands from two seconds before
+until two after, so take each picture as near to its second as you can. If the game is still dark at the first, say so.
+
+{listed}
+"""
