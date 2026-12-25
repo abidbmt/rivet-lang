@@ -145,6 +145,13 @@ pub struct HeardSound {
     stopped: bool = false
 }
 
+-- One that goes on, as it reaches the player's ears now: 0 loud when nobody hears it.
+pub struct HeardNow {
+    recording: Recording
+    loud: number
+    speed: number
+}
+
 -- A sound that goes on, such as an engine, until `end`. Without a place it is all round the player, as wind is.
 pub struct SteadySound {
     recording: Recording
@@ -566,6 +573,11 @@ client var carried = 1.0
 -- The last hundred sounds, the newest last: what a test asks for.
 pub client let heard: [HeardSound] = []
 
+-- All that goes on now, such as engines and wind, as loud as it reaches the player's ears: what a test asks for.
+pub client fn heard_now() -> [HeardNow] {
+    going.map(|it| HeardNow(recording: it.kept.recording, loud: it.voice.player.Volume, speed: it.kept.recording.speed * it.kept.speed))
+}
+
 client fn voice(from_a_place: bool) -> RivetVoice {
     if not from_a_place {
         let player = AudioPlayer(Parent: SoundService)
@@ -625,7 +637,8 @@ pub client fn hold_sounds(on_hold: bool) {
     held_back = on_hold
 }
 
-client fn wanted_of(kind: Kind) -> number {
+-- The share of its loudness that a recording of this kind has now, 0 while sounds are held: for a test.
+pub client fn wanted_of(kind: Kind) -> number {
     if held_back { 0 } else { wanted[kind] ?? 1 }
 }
 

@@ -1,10 +1,11 @@
 use rivet.camera.{Above, Views}
 use ground.{CELL}
 use map.{ACROSS}
+use rivet.settings.{settings_open}
 
 -- The camera: above the ground, moved with the keys or the screen's edge, nearer and farther with the wheel.
 
-client input struct Camera {
+pub client input struct Camera {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     pan: Vector2
 }
@@ -16,6 +17,7 @@ client {
     eye.run()
 
     on RunService.PreRender |dt| {
+        eye.rests = settings_open()
         views.draw(dt)
     }
 }

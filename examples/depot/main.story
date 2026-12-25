@@ -132,3 +132,287 @@ a click that can't be walked to
               UICorner
               UIPadding
           TextLabel  text "one after another"  size {0, 0}, {0, 0}
+how one looks over the depot
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        TextButton  text "As the game had it"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "How fast the view moves"  size {1, -256}, {0, 0}
+          TextButton  "How fast the view moves −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "How fast the view moves bar"  text "1.00"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {0.272727, 0}, {0, 5}
+          TextButton  "How fast the view moves +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "The screen's edge moves it"  size {1, -256}, {0, 0}
+          TextButton  "The screen's edge moves it −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "The screen's edge moves it bar"  text "Yes"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 5}  hidden
+          TextButton  "The screen's edge moves it +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+the depot's keys
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        TextButton  text "As the game had it"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextLabel  text "Over the field"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Up"  size {1, 0}, {0, 0}
+          TextButton  "Camera.pan, up"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "W"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Left"  size {1, 0}, {0, 0}
+          TextButton  "Camera.pan, left"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "A"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Down"  size {1, 0}, {0, 0}
+          TextButton  "Camera.pan, down"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "S"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Right"  size {1, 0}, {0, 0}
+          TextButton  "Camera.pan, right"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "D"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Pick a squad"  size {1, 0}, {0, 0}
+          TextButton  "Hand.pick"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              Frame  size {0, 21}, {0, 29}
+                UICorner
+                UIStroke
+                Frame  at {0, 2}, {0, 2}  size {0.5, -4}, {0.42, 0}
+                  UICorner
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Send it"  size {1, 0}, {0, 0}
+          TextButton  "Hand.send"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              Frame  size {0, 21}, {0, 29}
+                UICorner
+                UIStroke
+                Frame  at {0.5, 2}, {0, 2}  size {0.5, -4}, {0.42, 0}
+                  UICorner
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Run there"  size {1, 0}, {0, 0}
+          TextButton  "Hand.run"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "R"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Shell a place"  size {1, 0}, {0, 0}
+          TextButton  "Hand.shell"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "F"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Hold"  size {1, 0}, {0, 0}
+          TextButton  "Hand.hold"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "H"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Stop"  size {1, 0}, {0, 0}
+          TextButton  "Hand.stop"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "X"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Pick all"  size {1, 0}, {0, 0}
+          TextButton  "Hand.all"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "G"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Pick another as well"  size {1, 0}, {0, 0}
+          TextButton  "Hand.also"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Shift"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Look where they call"  size {1, 0}, {0, 0}
+          TextButton  "Call.look"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Space"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+what the depot's picture can do without
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        TextButton  text "As the game had it"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Shadows"  size {1, -256}, {0, 0}
+          TextButton  "Shadows −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Shadows bar"  text "All"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 5}  hidden
+          TextButton  "Shadows +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding

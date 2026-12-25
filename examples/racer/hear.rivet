@@ -18,6 +18,10 @@ use sounds.{
 let OTHERS = 3
 let SHARE = 0.7
 
+-- And how loud the player wants each.
+pub client var own_loud = 1.0
+pub client var others_loud = 1.0
+
 -- Seconds that a car that is heard keeps its place from one that is as near.
 let STAYS = 25
 
@@ -190,8 +194,8 @@ pub client fn listen(client: Client, track: Track, dt: number) {
     let mine = own ?? set_of(client.me, true)
     own = mine
     put(mine, client.drawn[client.me])
-    tell(mine, me, client, track, 1, dt)
-    say(mine, if me.there { 1 } else { 0 }, 1)
+    tell(mine, me, client, track, own_loud, dt)
+    say(mine, if me.there { own_loud } else { 0 }, 1)
 
     let near = nearest(client, ear)
     let heard = near[1..math.min(OTHERS, near.len())]
@@ -225,7 +229,7 @@ pub client fn listen(client: Client, track: Track, dt: number) {
 
         let car = world.cars[set.who]
         put(set, client.drawn[set.who])
-        tell(set, car, client, track, SHARE, dt)
+        tell(set, car, client, track, SHARE * others_loud, dt)
 
         -- Two that lean on each other scrape.
         if touches.rubbing(client.tick, client.me, set.who) {
@@ -233,7 +237,7 @@ pub client fn listen(client: Client, track: Track, dt: number) {
             set.voice.scrape.loud = math.max(set.voice.scrape.loud, math.clamp(0.25 + slides / 60, 0, 0.8))
         }
 
-        say(set, SHARE, shifted(ear, me.speed, client.drawn[set.who].at, car.speed))
+        say(set, SHARE * others_loud, shifted(ear, me.speed, client.drawn[set.who].at, car.speed))
     }
 }
 

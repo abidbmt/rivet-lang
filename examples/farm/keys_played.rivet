@@ -1,0 +1,162 @@
+use rivet.sound.{heard}
+use rivet.walk.{ahead_of, right_of}
+use arena.{arena}
+use numbers.{METRE, numbers}
+use played.{can_play}
+use soldier.{Soldier}
+use sounds.{MAG_IN, MAG_OUT, SELECT, SOUNDS}
+
+-- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
+
+let OPEN = Vector3(-8, 0, 34)      -- metres: grass, with nothing in the way
+
+test fn alone() -> (Player, Soldier) {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await can_play(ana)
+    let man = arena.of(ana)[1]
+    man.near.body.at = OPEN * METRE
+    await task.wait(0.3)
+    (ana, man)
+}
+
+-- How far the held keys take them in a second, ahead of where they look and to their right, in metres.
+test fn goes(man: Soldier) -> (number, number) {
+    let body = man.near.body
+    await task.wait(0.4)
+    let from = body.at
+    await task.wait(1)
+    let way = (body.at - from) / METRE
+    body.at = OPEN * METRE
+    (way.Dot(ahead_of(body.yaw)), way.Dot(right_of(body.yaw)))
+}
+
+test("the keys walk where they say, run, lean, kneel and lie down") {
+    let (ana, man) = await alone()
+    hold(ana, .W)
+    let (ahead, _) = await goes(man)
+    hold(ana, .LeftShift)
+    let (runs, _) = await goes(man)
+    release(ana, .LeftShift)
+    release(ana, .W)
+    hold(ana, .S)
+    let (back, _) = await goes(man)
+    release(ana, .S)
+    hold(ana, .A)
+    let (_, left) = await goes(man)
+    release(ana, .A)
+    hold(ana, .D)
+    let (_, right) = await goes(man)
+    release(ana, .D)
+    print("W {ahead} m ahead, running {runs}, S {back}, A {left} to the right, D {right}")
+    expect(ahead > 1 and back < -0.7 and left < -0.7 and right > 0.7)
+    expect(runs > ahead * 1.4)
+
+    hold(ana, .Q)
+    await task.wait(0.6)
+    expect(man.near.body.lean < -0.5)
+    release(ana, .Q)
+    hold(ana, .E)
+    await task.wait(0.8)
+    expect(man.near.body.lean > 0.5)
+    release(ana, .E)
+    await task.wait(0.5)
+    expect(math.abs(man.near.body.lean) < 0.2)
+
+    press(ana, .C)
+    await task.wait(1)
+    expect(man.near.body.crouch > 0.9 and man.near.body.prone < 0.1)
+    press(ana, .C)
+    await task.wait(1)
+    expect(man.near.body.crouch < 0.1)
+    press(ana, .X)
+    await task.wait(2.5)
+    expect(man.near.body.prone > 0.9)
+}
+
+client remote fn hears() -> [string] {
+    heard.map(|it| {
+        if it.recording == SOUNDS.own_shot {
+            "own shot"
+        } else if it.recording == SOUNDS.shot.near {
+            "shot"
+        } else if it.recording == SOUNDS.dry {
+            "dry"
+        } else if it.recording == SELECT {
+            "switch"
+        } else if it.recording == SOUNDS.mag_out or it.recording == MAG_OUT {
+            "magazine out"
+        } else if it.recording == SOUNDS.mag_in or it.recording == MAG_IN {
+            "magazine in"
+        } else {
+            "other"
+        }
+    })
+}
+
+test("the gun fires, switches, clicks empty and is loaded again, and its player hears each of them") {
+    let (ana, man) = await alone()
+    await task.wait(1)
+    let rifle = man.own().rifle
+    let full = rifle.rounds
+
+    -- One for each pull, however long.
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.6)
+    release(ana, .MouseLeftButton)
+    expect(rifle.rounds == full - 1)
+    press(ana, .V)
+    await task.wait(0.3)
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.6)
+    release(ana, .MouseLeftButton)
+    await task.wait(0.3)
+    expect(rifle.rounds < full - 3)
+    let first = await hears(ana)
+    expect(first.count(|it| it == "own shot") == full - rifle.rounds and first.contains("switch"))
+
+    rifle.rounds = 0
+    rifle.chambered = false
+    await task.wait(0.3)
+    press(ana, .MouseLeftButton)
+    await task.wait(0.3)
+    expect((await hears(ana)).contains("dry"))
+    press(ana, .R)
+    await task.wait(5)
+    expect(man.own().rifle.rounds >= full - 1)
+    let last = await hears(ana)
+    expect(last.contains("magazine out") and last.contains("magazine in"))
+}
+
+-- How many shots and how many steps she was given from within two metres of a place.
+client remote fn from_there(at: Vector3) -> (int, int) {
+    let near = heard.filter(|it| if let from = it.at { ((from - at) * Vector3(1, 0, 1)).Magnitude < 2 * METRE } else { false })
+    let shots = near.count(|it| it.recording == SOUNDS.shot.near)
+    (shots, near.len() - shots)
+}
+
+test("who stands beside somebody hears them walk, shoot and load") {
+    let (ana, _) = await alone()
+    let ben = await join("Ben")
+    await can_play(ben)
+    let man = arena.of(ben)[1]
+    man.near.side = arena.of(ana)[1].near.side
+    man.near.body.at = (OPEN + Vector3(8, 0, 0)) * METRE
+    await task.wait(1)
+    let (_, before) = await from_there(ana, man.near.body.at)
+    hold(ben, .W)
+    await task.wait(1)
+    release(ben, .W)
+    await task.wait(0.5)
+    let (_, steps) = await from_there(ana, man.near.body.at)
+    expect(steps > before)
+
+    press(ben, .MouseLeftButton)
+    await task.wait(0.6)
+    let (shots, _) = await from_there(ana, man.near.body.at)
+    expect(shots > 0)
+
+    press(ben, .R)
+    await task.wait(4)
+    expect((await hears(ana)).contains("magazine in"))
+}
