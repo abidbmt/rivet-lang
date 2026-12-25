@@ -462,6 +462,40 @@ test("a mate tells the player by name where to lie, and then whom to fire at") {
     expect(says_one(said, "{name}, fire at that one"))
 }
 
+test("when the mate beside a player falls, another one calls them at once, and no medic while there is somebody else") {
+    let ana = await join("Ana")
+    await task.wait(8)
+    let me = who_is(ana)!
+    let said = heard(evening)
+    gets_off(evening)
+
+    for man in evening.of_squad(1) {
+        man.seat = 0
+        man.boards = false
+        evening.state_changed(man)
+    }
+
+    -- She stays where she got off, so whoever minds her calls her.
+    for _ in 1..60 {
+        await task.wait(1)
+
+        if says_one(said, "{me.first_name()}, over here!") {
+            break
+        }
+    }
+
+    let minds = || evening.of_squad(1).find(|man| man.minds == me.id and man.on_foot())
+    let mate = minds()!
+    expect(mate.role != .Medic)
+    said.clear()
+    hurt(evening, mate, "a shot in the head", true)
+    await task.wait(6)
+    let next = minds()!
+    print("{mate.name} fell, {next.name} takes over:\n{said.join("\n")}")
+    expect(next.id != mate.id and next.role != .Medic)
+    expect(says_one(said, "{me.first_name()}, "))
+}
+
 test("who holds the farm with a player lies where one sees far to the east") {
     let ana = await join("Ana")
     at_peace(evening, plan)

@@ -3,6 +3,7 @@
 
     python3 tools/senses.py examples/farm                everybody round a player who stands there, and the sound
     python3 tools/senses.py examples/farm --play moves   the player's own hands and eye, move by move
+    python3 tools/senses.py examples/farm --play others  another player: aside, back, standing, crawling, turning round
     python3 tools/senses.py examples/crypt --play first  the same, played by tools/watch/crypt-first.rivet
 
 The game runs on Rivet's stand-in server as `watch.py` plays it, and everything is written down in every frame. Then:
@@ -17,7 +18,10 @@ The game runs on Rivet's stand-in server as `watch.py` plays it, and everything 
 - With `--play moves`, of each move: whether it goes at one even speed from end to end, whether the left hand stands
   still during a reload, and with how much force the gun is thrown about.
 
-Each bound lies between a build the owner called wrong and one they praised or passed, both beside it below. It says
+- With `--play others`, of each move another player does before your eyes: how far his body lies outside of what real people
+  do in it (`sideways.py`). Without it only steps straight ahead are judged.
+
+Each bound of the others lies between a build the owner called wrong and one they praised or passed, both beside it below. It says
 nothing of the look: for that, see `strips.py`. What is wrong comes first, says NO, and fails; `--` wasn't judged.
 
 It is meant for games in which people with bones walk: the farm, the crypt, and the evening once its people have some. A race
@@ -27,7 +31,9 @@ import argparse, os, re, subprocess, sys, time
 
 import numpy as np
 
+import sideways
 import watch
+from sideways import JOINTS
 sys.path.append(watch.HERE)
 from hear import files_of
 
@@ -61,7 +67,6 @@ EVEN = 0.5     # the share of a lean at one speed: wrong in the farm of #588, 0.
 STILL = 0.4    # seconds the left hand stands still in a reload: wrong in #588, 0.63; passed in #707, 0.07
 THROWN = 18.0  # newtons on a gun of 3.6 kg in a reload: wrong in #658, 24; passed in #707, 7
 
-JOINTS = ["Hips", "Neck", "Head", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe"]
 LONG, EVERY = 54, 12  # frames of a stretch that is judged, and how far the next begins after it
 SIGHT = 50  # degrees from the middle of the picture to its side
 
@@ -322,8 +327,8 @@ def moves(eyes, hands):
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game")
-    ask.add_argument("--play", help="`moves`, or another of tools/watch/<game>-<name>.rivet, or a file")
-    ask.add_argument("--seconds", type=int, default=45)
+    ask.add_argument("--play", help="`moves`, `others`, or another of tools/watch/<game>-<name>.rivet, or a file")
+    ask.add_argument("--seconds", type=int, help="45, and 125 for `others`")
     ask.add_argument("--sounds", nargs="*", default=watch.glob.glob(watch.SOUNDS), help="folders with the files of uploaded "
                      "sounds, each with its assets.lock.json: those of the project's trials by default")
     ask = ask.parse_args()
@@ -336,7 +341,7 @@ def main():
     watch.CACHE = os.path.join(watch.CACHE, f"senses-{os.getpid()}")
     os.makedirs(watch.CACHE, exist_ok=True)
     os.environ["WATCH_BY"] = "senses.luau"
-    folder = watch.copy_of(game, play, ask.seconds)
+    folder = watch.copy_of(game, play, ask.seconds or (125 if ask.play == "others" else 45))
     record = folder + ".seen"
     began = time.time()
     said = watch.play_it(folder, record)
@@ -346,10 +351,15 @@ def main():
     eyes, bodies, hands, sounds, wrong = read(record)
     if not eyes:
         sys.exit("nothing was seen: " + "; ".join(wrong[:3]))
-    found = [*moves(eyes, hands)] if ask.play == "moves" else [*walk(bodies), *gun(bodies), *cut(sounds, ask.sounds, max(eyes) * FRAME)]
-    found += bob(eyes)
+    if ask.play == "others":
+        if not bodies:
+            sys.exit("nobody was seen: " + "; ".join(wrong[:3]))
+        found = [*sideways.judged(sideways.one_who_does_them(bodies, eyes))]
+    else:
+        found = [*moves(eyes, hands)] if ask.play == "moves" else [*walk(bodies), *gun(bodies), *cut(sounds, ask.sounds, max(eyes) * FRAME)]
+        found += bob(eyes)
     for bad, what, how, normal in sorted(found, key=lambda one: not one[0]):
-        print(f"  {'--' if bad is None else 'NO' if bad else 'OK':3} {what:9} {how}{f' ({normal})' if normal else ''}")
+        print(f"  {'--' if bad is None else 'NO' if bad else 'OK':3} {what:12} {how}{f' ({normal})' if normal else ''}")
     print(f"  {os.path.basename(game)}, {max(eyes) * FRAME:.0f} s of it, in {time.time() - began:.0f} s")
     sys.exit(any(bad for bad, *_ in found))
 
