@@ -119,17 +119,51 @@ def hood_paint(c):
         c.line([(c.c['a0'], b), (c.c['a1'], b)], 90, .003, False)
 
 
+KEYS = (('1', 'ILS'), ('2', 'ALT'), ('3', 'DLNK'), ('4', 'STPT'), ('5', 'CRUS'), ('6', 'TIME'), ('7', 'MARK'), ('8', 'FIX'), ('9', 'A-CAL'), ('RCL', ''), ('0', 'M-SEL'), ('ENTR', ''))
+PALE, DARK = (188, 190, 182, 255), (26, 27, 28, 255)
+
+
+def key_paint(name, small):
+    def paint(c):
+        c.color[:] = PALE[:3]
+        c.rough[:] = .55
+        c.write(name, .0100 if not small else .0078, .0115, .0075 if len(name) == 1 else .0050, DARK, 90, True)
+        if small:
+            c.write(small, .0162, .0115, .0032, DARK, 90, True)
+    return paint
+
+
+def dial_paint(c, a, b, r, marks, name):
+    """A round dial, its middle `a` down and `b` across. marks: what is written round it, over how many degrees, how many
+    strokes between two. Its hand is the game's (dialed in screens.rivet)."""
+    x, y = c.px(a, b)
+    k = c.k
+    for size, tone in ((r * 1.13, (72, 75, 78, 255)), (r * 1.06, (14, 14, 15, 255)), (r, (24, 25, 26, 255))):
+        c.ink_pen.ellipse((x - size * k, y - size * k, x + size * k, y + size * k), fill=tone)
+    words, over, between = marks
+    for i in range((len(words) - 1) * between + 1):
+        # Round from the top, to the right: down is the sheet's x, across its y.
+        t = math.radians(over * i / ((len(words) - 1) * between))
+        way = np.array([-math.cos(t), math.sin(t)])
+        long = i % between == 0
+        p, q = np.array([x, y]) + way * r * .95 * k, np.array([x, y]) + way * r * (.78 if long else .86) * k
+        c.ink_pen.line((*p, *q), fill=(222, 224, 216, 255), width=max(1, round((.0014 if long else .0007) * k)))
+        if long and words[i // between]:
+            c.write(words[i // between], a - math.cos(t) * r * .60, b + math.sin(t) * r * .60, r * .20, (222, 224, 216, 255), 90, True)
+    c.write(name, a + r * .32, b, r * .13, (170, 172, 166, 255), 90, True)
+
+
 def boxes(c, a0, b0, a1, b1, name, turn=None, flip=True):
     """One panel of switches: black, a thin edge, its name and the words beside what it holds."""
     x0, y0 = c.px(a0, b0); x1, y1 = c.px(a1, b1)
-    c.ink_pen.rounded_rectangle((x0, y0, x1, y1), radius=.004 * c.k, fill=(46, 48, 50, 255), outline=(20, 20, 21, 255), width=max(1, int(.0016 * c.k)))
+    c.ink_pen.rounded_rectangle((x0, y0, x1, y1), radius=.004 * c.k, fill=(46, 48, 50, 255), outline=(84, 88, 90, 255), width=max(1, int(.0012 * c.k)))
     for a in (a0 + .007, a1 - .007):
         for b in (b0 + .007, b1 - .007):
             x, y = c.px(a, b); r = .0028 * c.k
-            c.ink_pen.ellipse((x - r, y - r, x + r, y + r), fill=(66, 68, 70, 255))
+            c.ink_pen.ellipse((x - r, y - r, x + r, y + r), fill=(120, 122, 122, 255))
             c.ink_pen.line((x - r * .7, y, x + r * .7, y), fill=(20, 20, 20, 255), width=max(1, int(.0008 * c.k)))
     if name:
-        c.write(name, a0 + .008, (b0 + b1) / 2, .0050, WORDS, turn or 0, flip)
+        c.write(name, a0 + .008, (b0 + b1) / 2, .0062, WORDS, turn or 0, flip)
 
 
 # ------------------------------------------------------------------ where things are
@@ -148,6 +182,7 @@ def panel_at(x, down):
 
 PANEL_UP = np.array([0, PANEL_LOW[0] - PANEL_TOP[0], PANEL_TOP[1] - PANEL_LOW[1]]) / math.hypot(PANEL_LOW[0] - PANEL_TOP[0], PANEL_TOP[1] - PANEL_LOW[1])
 PANEL_LONG = math.hypot(PANEL_LOW[0] - PANEL_TOP[0], PANEL_TOP[1] - PANEL_LOW[1])
+DIALS, DIAL = [(.200, -.047), (.200, .047)], .038                 # how far down the panel and across, and half as wide
 SCREENS = [(-.214, .146), (.214, .146)]                          # x, how far down the panel
 GLASS = dict(at=(0, .735, 3.73), wide=.250, high=.280, lean=math.radians(27))
 
@@ -186,9 +221,11 @@ def build(pixels):
             for i in range(5):
                 for u, v in ((down - half - .011, x - half + SCREEN * (i + .5) / 5), (down + half + .011, x - half + SCREEN * (i + .5) / 5), (down - half + SCREEN * (i + .5) / 5, x - half - .011), (down - half + SCREEN * (i + .5) / 5, x + half + .011)):
                     p, q = c.px(u - .0055, v - .0075), c.px(u + .0055, v + .0075)
-                    c.ink_pen.rounded_rectangle((*p, *q), radius=.002 * c.k, fill=(84, 87, 90, 255), outline=(18, 18, 19, 255), width=max(1, int(.001 * c.k)))
-        for x0, x1, d0, d1, name in ((-.095, .095, .012, .145, ''), (-.095, .095, .152, .30, 'AIR DATA'), (-.36, -.105, .250, .32, 'WHEELS'), (.105, .36, .250, .32, 'LIQUID OXYGEN'), (-.366, -.318, .05, .242, 'ARMS'), (.318, .366, .05, .242, 'FUEL')):
+                    c.ink_pen.rounded_rectangle((*p, *q), radius=.002 * c.k, fill=PALE, outline=(18, 18, 19, 255), width=max(1, int(.001 * c.k)))
+        for x0, x1, d0, d1, name in ((-.095, .095, .012, .145, ''), (-.095, .095, .152, .30, ''), (-.36, -.105, .250, .32, 'WHEELS'), (.105, .36, .250, .32, 'LIQUID OXYGEN'), (-.366, -.318, .05, .242, 'ARMS'), (.318, .366, .05, .242, 'FUEL')):
             boxes(c, d0, x0, d1, x1, name, 90)
+        dial_paint(c, *DIALS[0], DIAL, (('0', '1', '2', '3', '4', '5', '6', '7', '8'), 320, 2), 'KNOTS')
+        dial_paint(c, *DIALS[1], DIAL, (('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ''), 360, 5), 'FEET')
     r.skin(tub, 'panel', lambda d, x: panel_at(x, max(d, .012 + .085 * abs(x / .37) ** 2.6)), 12, 14, (0, PANEL_LONG), (-.37, .37), 1.5, (0, 0, 0), panel_paint)
     up = PANEL_UP
 
@@ -207,7 +244,7 @@ def build(pixels):
         h = SCREEN / 2
         for (ax, ad, w, d) in ((0, -h - .003, SCREEN + .012, .006), (0, h + .003, SCREEN + .012, .006), (-h - .003, 0, .006, SCREEN), (h + .003, 0, .006, SCREEN)):
             button(x + ax, down + ad, w, d, .008, 'dark')
-    for x, down, size in ((-.342, .09, .012), (-.342, .145, .012), (-.342, .20, .010), (.342, .09, .012), (.342, .145, .010), (.342, .20, .012), (-.31, .287, .013), (-.23, .287, .010), (-.16, .287, .010), (.16, .287, .010), (.23, .287, .013), (.30, .287, .010), (-.05, .19, .012), (.05, .19, .012), (0, .245, .016)):
+    for x, down, size in ((-.342, .09, .012), (-.342, .145, .012), (-.342, .20, .010), (.342, .09, .012), (.342, .145, .010), (.342, .20, .012), (-.31, .287, .013), (-.23, .287, .010), (-.16, .287, .010), (.16, .287, .010), (.23, .287, .013), (.30, .287, .010), (0, .264, .014), (-.07, .272, .009), (.07, .272, .009)):
         r.knob(tub, on_panel(x, down), up, size, .016)
     # The handle for the wheels, at the left.
     r.pipe(tub, [(on_panel(-.268, .302), (.006, .006), ((1, 0, 0), (0, 1, 0))), (on_panel(-.268, .302, .05), (.006, .006), ((1, 0, 0), (0, 1, 0)))], 'steel', 8)
@@ -339,8 +376,9 @@ def build(pixels):
             e1, e2 = np.array([1, 0, 0]), np.array([0, -.985, .10])
             c4 = [q + e1 * a * .0115 + e2 * b * .0100 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             start = len(tub.f)
-            tub.flat([place(*v) for v in c4 + [v + tilt * .006 for v in c4]], [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'key')
+            tub.flat([place(*v) for v in c4 + [v + tilt * .006 for v in c4]], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'key')
             r.out(tub, start)
+            r.skin(tub, f'key{i}{j}', lambda a, b, q=q: tuple(q + e1 * (b - .0115) + e2 * (a - .0100) + tilt * .006), 1, 1, (0, .020), (0, .023), 1.6, (0, 0, 0), key_paint(*KEYS[i * 3 + j]))
     for d, x in ((.062, .040), (.062, .078), (.108, .040), (.108, .078)):
         r.knob(tub, (x, .582 - d * .985, 3.692 + d * .10), tilt, .011, .014)
     r.block(tub, -.088, .088, .582, .592, 3.47, 3.68, 'dark')
@@ -353,6 +391,9 @@ def build(pixels):
         b = np.array([x, gy, gs]) + up_glass * (GLASS['high'] / 2 - .06)
         f = np.array([0, -math.sin(lean), math.cos(lean)])
         r.pipe(tub, [(a, (.004, .016), ((1, 0, 0), f)), (b, (.003, .007), ((1, 0, 0), f))], 'black', 8)
+        # Over the top of the glass, as thin as it can be.
+        r.pipe(tub, [(np.array([x * k, gy, gs]) + up_glass * h, (.0024, .0045), ((1, 0, 0), f)) for k, h in ((1, GLASS['high'] / 2 - .06), (1, GLASS['high'] / 2 - .028), (.90, GLASS['high'] / 2 - .008))], 'black', 8)
+        r.pipe(tub, [(np.array([x * k, gy, gs]) + up_glass * h, (.0024, .0045), (up_glass, f)) for k, h in ((.90, GLASS['high'] / 2 - .008), (.74, GLASS['high'] / 2 + .003), (0, GLASS['high'] / 2 + .005))], 'black', 8)
         r.block(tub, min(side * .078, side * .129), max(side * .078, side * .129), .56, .60, 3.62, 3.70, 'black')
 
     # The glass itself, a hair thick, square to its own lean.

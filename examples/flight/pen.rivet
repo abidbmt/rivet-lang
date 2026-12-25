@@ -75,11 +75,12 @@ pub struct Pen {
         self.said += 1
 
         if self.said > self.words.len() {
-            self.words.push(TextLabel(BackgroundTransparency: 1, FontFace: Font.fromName("RobotoMono", if self.fine < 1 { .Bold } else { .Regular }), TextStrokeTransparency: 0.4, Size: UDim2(0, 600, 0, 80), Parent: self.gui))
+            self.words.push(TextLabel(BackgroundTransparency: 1, Font: .RobotoMono, RichText: true, TextStrokeTransparency: 0.4, Size: UDim2(0, 600, 0, 80), Parent: self.gui))
         }
 
         let word = self.words[self.said]
-        word.Text = text
+        let bold: Rich = "<b>{text}</b>"
+        word.Text = if self.fine < 1 { bold } else { text }
         word.TextSize = high * self.fine
         word.TextColor3 = color ?? self.color
         word.TextXAlignment = side
