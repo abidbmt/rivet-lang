@@ -10,7 +10,7 @@ What it looks like is [looks.md](looks.md), what it sounds like [sound.md](sound
 - **Before you write what another game may have,** read `rivet doc rivet`, a line for each part: the framework may have it.
 - **Numbers that tune the feel** stand at the top of a file or in `numbers.rivet`, with their unit in a comment.
 - **Game files hold game code.** Notes go into the game's README, not to the top of a file. A comment says why.
-- **Each rule is a function of plain values** with a test. A test that plays people uses `join`: [Testing](../docs/guides/testing.md) has it, with clicks, lag and what the stand-in for Roblox can't do.
+- **Each rule is a function of plain values** with a test. A test that plays people uses `join`: [Testing](../docs/guides/testing.md) has it, with clicks, lag and what the stand-in for Roblox can't do. A test of a key also says what the key left alone: two keys swapped passed one that pressed both and looked only for both results.
 
 ## The loop
 
