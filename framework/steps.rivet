@@ -41,7 +41,7 @@ pub fn shuffles(speed: number, crouched: number = 0, size: number = 1) -> number
 
 -- How much a way that is so many radians off the look goes to the side, 0 to 1, more or less straight there.
 pub fn sideways(way: number) -> number {
-    math.clamp((math.abs(math.sin(way)) - 0.75) / 0.2, 0, 1)
+    math.clamp((math.abs(math.sin(way)) - 0.35) / 0.5, 0, 1)
 }
 
 -- Metres of ground for two steps. `sidesteps` is how much they are small ones to the side: `shuffles` by `sideways`.
