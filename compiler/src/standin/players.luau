@@ -551,30 +551,38 @@ return function(S, options)
 			set_parent(i, parent)
 		end
 	end
-	local function drop(side, server_i)
-		local i = side.twin[server_i]
-		if i ~= nil then
-			side.twin[server_i] = nil
-			side.origin[i] = nil
-			for _, k in rec[i].kids do
-				if side.origin[k] ~= nil then
-					drop(side, side.origin[k])
-				end
+	-- The side's copies in one of its copies, and that one itself.
+	local function copies_in(side, i, list)
+		table.insert(list, i)
+		for _, k in rec[i].kids do
+			if side.origin[k] ~= nil then
+				copies_in(side, k, list)
 			end
 		end
-		return i
+		return list
 	end
-	function apply.gone(side, op)
-		local i = side.twin[op.i]
-		if i == nil then
-			return
-		end
-		if op.destroyed then
+	-- Takes a copy away with all in it. They are listed first, as destroying it
+	-- takes them out of it.
+	local function drop(side, i, destroyed: boolean)
+		local copies = copies_in(side, i, {})
+		if destroyed then
 			methods.Destroy(i)
 		elseif not rec[i].locked then
 			set_parent(i, nil)
 		end
-		drop(side, op.i)
+		for _, copy in copies do
+			local server_i = side.origin[copy]
+			if server_i ~= nil then
+				side.twin[server_i] = nil
+				side.origin[copy] = nil
+			end
+		end
+	end
+	function apply.gone(side, op)
+		local i = side.twin[op.i]
+		if i ~= nil then
+			drop(side, i, op.destroyed)
+		end
 	end
 	function apply.remote(side, op)
 		local r = op.r
@@ -622,8 +630,7 @@ return function(S, options)
 		local i = side.twin[op.i]
 		if i ~= nil then
 			fire(side.services.Players, "PlayerRemoving", i)
-			methods.Destroy(i)
-			drop(side, op.i)
+			drop(side, i, true)
 		end
 	end
 

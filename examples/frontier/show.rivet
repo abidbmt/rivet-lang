@@ -51,6 +51,9 @@ client var fog: [Part] = []
 client var fog_state: [int] = []
 client var explored: [bool] = []
 
+-- How many maps this side began to draw. One that isn't the last any more stops.
+client var maps_begun = 0
+
 fn studs(steps: int) -> number {
     steps / 4
 }
@@ -146,6 +149,8 @@ fn draw_water(made: Ground, z: int, into: Folder) {
 
 -- Draws the map from its seed: the same map the server made.
 client fn draw_map(seed: int, sides: int) {
+    maps_begun += 1
+    let mine = maps_begun
     let made = Ground.make(seed, sides)
     ground = made
     let into = folder("Map")
@@ -177,13 +182,17 @@ client fn draw_map(seed: int, sides: int) {
         -- A few rows a frame, so the start doesn't stop the screen.
         if z % 8 == 7 {
             await task.wait()
+
+            if maps_begun != mine {
+                return
+            }
         }
     }
 
-    await draw_fog()
+    await draw_fog(mine)
 }
 
-client fn draw_fog() {
+client fn draw_fog(mine: int) {
     let into = folder("Fog")
     fog.clear()
     fog_state.clear()
@@ -211,6 +220,10 @@ client fn draw_fog() {
 
         if tz % 8 == 7 {
             await task.wait()
+
+            if maps_begun != mine {
+                return
+            }
         }
     }
 }
@@ -503,4 +516,41 @@ test("the water drawn covers the map's water") {
 
     expect(cells > 0)
     expect(drawn == cells * CELL_STUDS * CELL_STUDS)
+}
+
+-- What a side holds of its map: the tiles of fog, how many of them can be seen, and the same of the trees and stones.
+client remote fn map_told() -> (int, int, int, int) {
+    var tiles = 0
+    var parts = 0
+
+    for tile in fog {
+        if tile.IsDescendantOf(workspace) {
+            tiles += 1
+        }
+    }
+
+    for (_, part) in map_parts {
+        if part.IsDescendantOf(workspace) {
+            parts += 1
+        }
+    }
+
+    (fog.len(), tiles, map_parts.len(), parts)
+}
+
+-- Who comes in just as a match begins hears of it twice.
+test("a match that begins twice at once is drawn once") {
+    let ana = await join("Ana")
+
+    for apart in [0.0, 0.1, 0.35] {
+        begin_match(ana, 7, 2)
+        await task.wait(apart)
+        begin_match(ana, 7, 2)
+        await task.wait(2)
+        let (fogs, fogs_seen, parts, parts_seen) = await map_told(ana)
+        expect(fogs == FOG_TILES * FOG_TILES)
+        expect(fogs_seen == fogs)
+        expect(parts > 100)
+        expect(parts_seen == parts)
+    }
 }
