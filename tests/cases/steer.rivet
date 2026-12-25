@@ -1,0 +1,73 @@
+-- W held since before a window opened drives again once it is closed, until it is let go. A held jump doesn't: nobody
+-- pressed it just now.
+
+use rivet.window.{Window}
+
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    drive: Vector2
+
+    @keys((.Q, .E), (.ButtonL2, .ButtonR2), touch: nil)
+    gas: number
+
+    @keys(.Space, .ButtonA, touch: "Jump")
+    jump: bool
+}
+
+client let bag = Window(keys: Keys)
+
+client remote fn open(yes: bool) {
+    if yes { bag.show() } else { bag.hide() }
+}
+
+client remote fn state() -> string {
+    let drive = Keys.drive.GetState()
+    "{drive.X} {drive.Y}, {Keys.gas.GetState()}, {Keys.jump.GetState()}"
+}
+
+test("what steers is still held once a window closes") {
+    let ana = await join("Ana")
+    hold(ana, .W)
+    hold(ana, .Q)
+    hold(ana, .Space)
+    expect(await state(ana) == "0 1, -1, true")
+
+    open(ana, true)
+    await task.wait(0.1)
+    expect(await state(ana) == "0 0, 0, false")
+
+    open(ana, false)
+    await task.wait(0.1)
+    expect(await state(ana) == "0 1, -1, false")
+
+    release(ana, .W)
+    await task.wait(0.1)
+    expect(await state(ana) == "0 0, -1, false")
+
+    release(ana, .Q)
+    await task.wait(0.1)
+    expect(await state(ana) == "0 0, 0, false")
+}
+
+test("what was let go behind the window is no longer held") {
+    let bo = await join("Bo")
+    hold(bo, .D)
+    open(bo, true)
+    await task.wait(0.1)
+    release(bo, .D)
+    open(bo, false)
+    await task.wait(0.1)
+    expect(await state(bo) == "0 0, 0, false")
+}
+
+test("what goes down behind the window steers once it closes") {
+    let cy = await join("Cy")
+    open(cy, true)
+    await task.wait(0.1)
+    hold(cy, .A)
+    expect(await state(cy) == "0 0, 0, false")
+
+    open(cy, false)
+    await task.wait(0.1)
+    expect(await state(cy) == "-1 0, 0, false")
+}

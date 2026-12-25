@@ -18,6 +18,7 @@
 -- It never keeps a player out: after `LONGEST` seconds it opens, whatever is missing, and Studio's output says what.
 
 use rivet.seen.{not_seen}
+use rivet.steer.{turn_on}
 
 let LONGEST = 20            -- seconds until it opens without what still hasn't come
 let SHOWN = 1.0             -- seconds each shape is drawn before the eye, at least: Roblox doesn't say when it wears its pictures
@@ -34,7 +35,6 @@ let SEEN_SHARE = 0.003      -- and once the game is seen
 let ACROSS = 16             -- so many shapes stand beside each other before the eye
 let APART = 2.2             -- studs from one to the next
 let AWAY = 30.0             -- studs from the eye
-let BELOW = -400.0          -- how high they stand once the game is seen
 
 let BLACK = Color3.new(0, 0, 0)
 let WORDS = Color3.fromRGB(235, 235, 230)
@@ -357,13 +357,12 @@ client fn open() {
     not_seen(false)
 
     for keys in held {
-        keys.Enabled = true
+        turn_on(keys)
     }
 
-    -- They stay, far below the ground, so that Roblox throws nothing out again.
-    for thing in samples {
-        thing.PivotTo(CFrame(0, BELOW, 0))
-    }
+    -- Roblox keeps their pictures for two minutes and more after nothing wears them (the farm on a PC, 2026-12-25).
+    shelf.Destroy()
+    samples.clear()
 }
 
 client {

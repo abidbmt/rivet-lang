@@ -878,8 +878,10 @@ return function(S, options)
 				local free = rec[i].props.MouseBehavior == S.Enum.MouseBehavior.Default
 				return if free then Vector2.new(0, 0) else rec[i].side.mouse_went or Vector2.new(0, 0)
 			end,
-			IsKeyDown = function()
-				return false
+			-- Only keys that steer are known: what a test's `hold` did to an action, told by its first binding.
+			IsKeyDown = function(i, key)
+				local down = rec[i].side.keys_down
+				return down ~= nil and down[key] == true
 			end,
 			IsMouseButtonPressed = function()
 				return false
@@ -993,6 +995,12 @@ return function(S, options)
 			end
 		end
 	end
+	-- A `Scriptable` binding says what its action is.
+	CLASS_METHODS.InputBinding = {
+		Fire = function(i, value)
+			act(rec[i].parent, value)
+		end,
+	}
 	CLASS_METHODS.RemoteEvent = { FireServer = fire_server(true) }
 	CLASS_METHODS.UnreliableRemoteEvent = { FireServer = fire_server(false) }
 
@@ -1055,6 +1063,15 @@ return function(S, options)
 			if side.started and side.own_body(i) then
 				side.moved = nil
 				table.insert(notes, `--rivet-side-- moved\t{side.name}`)
+			end
+		end
+		-- Keys that are switched off are let go (create.roblox.com/docs, `InputContext.Enabled`, read 2026-12-25).
+		function side.let_go(context)
+			for _, action in context.kids do
+				if rec[action].class.name == "InputAction" and rec[action].state ~= nil then
+					local state = rec[action].state
+					act(action, if type(state) == "boolean" then false elseif type(state) == "number" then 0 else Vector2.new(0, 0))
+				end
 			end
 		end
 		-- Its own body, which stands where it was put even when the client lets
@@ -1376,6 +1393,22 @@ return function(S, options)
 		return side ~= nil and not stopped(side)
 	end
 
+	-- Which keys a test holds, off or on: Roblox knows them by `IsKeyDown` whatever the actions hear.
+	local function keys_go(side, action, value)
+		side.keys_down = side.keys_down or {}
+		for _, binding in rec[action].kids do
+			local by = rec[binding].props
+			if by.Up ~= nil or by.Right ~= nil then
+				for key, far in { Up = value.Y, Down = -value.Y, Right = value.X, Left = -value.X } do
+					if by[key] ~= nil then
+						side.keys_down[by[key]] = far > 0.5
+					end
+				end
+				return
+			end
+		end
+	end
+
 	-- A key a test presses, for the player's own program: what it does to
 	-- an action, `Keys.reload`, and where a press of an `Aim` aims.
 	function sides_api.input(p, named: string, value, aimed: vector?)
@@ -1387,6 +1420,9 @@ return function(S, options)
 		I.on(side, function()
 			local context = methods.FindFirstChild(side.services.ReplicatedStorage, struct)
 			local action = context and methods.FindFirstChild(context, name)
+			if action ~= nil and rec[action].class.name == "InputAction" and type(value) ~= "boolean" then
+				keys_go(side, action, if type(value) == "number" then Vector2.new(0, value) else value)
+			end
 			if action ~= nil and rec[action].class.name == "InputAction" and rec[context].props.Enabled ~= false then
 				side.pressed, side.aimed = true, aimed
 				act(action, value)

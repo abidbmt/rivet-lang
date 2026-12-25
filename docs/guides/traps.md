@@ -201,6 +201,27 @@ fn glaze(window: MeshPart) {
 
 Seen: 2026-12-25, in Studio and on Roblox's page
 
+## A key that was held does nothing
+
+Keys that are off, with `Keys.Enabled = false`, are let go. Once they are on again, W that was down all the while does nothing until the player lets it go and presses it again: Roblox hears a key when it goes down, and doesn't look afterwards ([by design](https://devforum.roblox.com/t/4019333)).
+
+```rivet,new
+use rivet.steer.{turn_on}
+
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    drive: Vector2
+}
+
+client fn starts() {
+    turn_on(Keys)
+}
+```
+
+`turn_on` gives back what steers, a `Vector2` or a `number`. A shot or a jump waits for a new press. `rivet.loading` and `rivet.window` do it by themselves.
+
+Seen: 2026-12-25, in what Roblox's staff wrote on 2025-11-05; not yet tried in Studio
+
 ## Told on other pages
 
 - Models are white, then their pictures pop in: [Loading](loading.md).
