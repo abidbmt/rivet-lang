@@ -1,3 +1,4 @@
+use rivet.sound.{heard, heard_now}
 use arena.{arena, screen}
 use care.{hurt, lift}
 use evening.{evening, lend_hand, plan, who_is}
@@ -5,6 +6,8 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use places.{view_from}
 use goal_seen.{goal_words}
+use sounds.{ON_GRASS}
+use truck_seen.{ENGINE}
 use twenty.{Part, now}
 use valley.{Place}
 use ways.{ways}
@@ -19,6 +22,15 @@ client remote fn goal_seen() -> string {
 -- How often the player's machine was put right by the server.
 client remote fn put_right() -> int {
     screen.backs
+}
+
+-- Whether she hears the truck's engine now, and has heard one of the others speak, and their steps.
+client remote fn hears_squad() -> (bool, bool, bool) {
+    (
+        heard_now().any(|it| it.recording == ENGINE and it.loud > 0),
+        heard.any(|it| it.recording.kind == .Voice and it.loud > 0),
+        heard.any(|it| it.at != nil and it.loud > 0 and (it.recording == ON_GRASS.walk or it.recording == ON_GRASS.run)),
+    )
 }
 
 -- Puts the player on the truck and rides out.
@@ -62,6 +74,8 @@ test("the truck waits for the player, and leaves when they sit") {
     expect(evening.of_squad(1).all(|man| man.seat == 0))
     await task.wait(1)
     expect(string.find(await goal_seen(ana), "Take the farm. Go with ") != nil)
+    let (engine, words, steps) = await hears_squad(ana)
+    assert(engine and words and steps, "she hears the engine: {engine}, words: {words}, steps: {steps}")
 
     -- Whoever stays by the truck is sent after them.
     var ahead = false

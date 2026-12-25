@@ -9,7 +9,7 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use people.{Trooper}
 use soldier.{Soldier}
-use sounds.{MAG_IN, MAG_OUT, SELECT, SOUNDS}
+use sounds.{BREATH, MAG_IN, MAG_OUT, ON_GRASS, SELECT, SOUNDS}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
@@ -51,6 +51,8 @@ test("the keys walk where they say, run, lean and shoot, and the player hears th
     let (runs, _) = await goes(man)
     release(ana, .LeftShift)
     release(ana, .W)
+    expect((await hears_named(ana)).count(|it| it == "step") >= 5)
+    man.own().tired = 1
     hold(ana, .S)
     let (back, _) = await goes(man)
     release(ana, .S)
@@ -63,6 +65,7 @@ test("the keys walk where they say, run, lean and shoot, and the player hears th
     print("W {ahead} m ahead, running {runs}, S {back}, A {left} to the right, D {right}")
     expect(ahead > 1 and back < -0.7 and left < -0.7 and right > 0.7)
     expect(runs > ahead * 1.4)
+    expect((await hears_named(ana)).contains("breath"))
 
     hold(ana, .Q)
     await task.wait(0.6)
@@ -76,23 +79,29 @@ test("the keys walk where they say, run, lean and shoot, and the player hears th
     await shoots(ana, man)
 }
 
-client remote fn hears_guns() -> [string] {
+-- What the player was given to hear, by name.
+client remote fn hears_named() -> [string] {
+    let names = [
+        (SOUNDS.own_shot, "own shot"),
+        (SOUNDS.dry, "dry"),
+        (SELECT, "switch"),
+        (SOUNDS.mag_out, "magazine out"),
+        (MAG_OUT, "magazine out"),
+        (SOUNDS.mag_in, "magazine in"),
+        (MAG_IN, "magazine in"),
+        (ON_GRASS.walk, "step"),
+        (ON_GRASS.run, "step"),
+        (BREATH, "breath"),
+    ]
+
     heard.map(|it| {
-        if it.recording == SOUNDS.own_shot {
-            "own shot"
-        } else if it.recording == SOUNDS.shot.near {
-            "shot"
-        } else if it.recording == SOUNDS.dry {
-            "dry"
-        } else if it.recording == SELECT {
-            "switch"
-        } else if it.recording == SOUNDS.mag_out or it.recording == MAG_OUT {
-            "magazine out"
-        } else if it.recording == SOUNDS.mag_in or it.recording == MAG_IN {
-            "magazine in"
-        } else {
-            "other"
+        for (recording, name) in names {
+            if it.recording == recording and it.at == nil {
+                return name
+            }
         }
+
+        "other"
     })
 }
 
@@ -113,7 +122,7 @@ test fn shoots(ana: Player, man: Soldier) {
     release(ana, .MouseLeftButton)
     await task.wait(0.3)
     expect(rifle.rounds < full - 3)
-    let first = await hears_guns(ana)
+    let first = await hears_named(ana)
     expect(first.count(|it| it == "own shot") == full - rifle.rounds and first.contains("switch"))
 
     rifle.rounds = 0
@@ -121,11 +130,11 @@ test fn shoots(ana: Player, man: Soldier) {
     await task.wait(0.3)
     press(ana, .MouseLeftButton)
     await task.wait(0.3)
-    expect((await hears_guns(ana)).contains("dry"))
+    expect((await hears_named(ana)).contains("dry"))
     press(ana, .R)
     await task.wait(5)
     expect(man.own().rifle.rounds >= full - 1)
-    let last = await hears_guns(ana)
+    let last = await hears_named(ana)
     expect(last.contains("magazine out") and last.contains("magazine in"))
 }
 
