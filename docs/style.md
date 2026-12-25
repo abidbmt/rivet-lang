@@ -525,7 +525,7 @@ fn split_coins(coins: int, players: int) -> (int, int) {
     (coins // players, coins % players)
 }
 
-let (each, kept) = split_coins(125, 3)
+let (apiece, kept) = split_coins(125, 3)
 
 struct Plot {
     owner: string
@@ -538,7 +538,7 @@ struct Plot {
 }
 
 let plot = Plot(owner: "Ana")
-print("{plot.owner}: {each} each, {kept} kept, full: {plot.full()}")
+print("{plot.owner}: {apiece} each, {kept} kept, full: {plot.full()}")
 ```
 
 When several structs answer the same question, name it in a trait, say so on each struct, and bind a generic function's type parameter by it. Pass a function instead, `|lap| lap.seconds`, when what is read changes from call to call. Things of several kinds in one list are an enum's cases, never a trait.
@@ -2351,31 +2351,31 @@ Whoever thinks, moves or is drawn once a step or a frame goes through `each`, no
 ```rivet
 use rivet.each.{each}
 
-struct Guard {
+struct Patroller {
     post: Vector3
     at: Vector3 = Vector3.zero
 }
 
-let guards = [Guard(post: Vector3(8, 0, 0)), Guard(post: Vector3(0, 0, 8))]
+let patrollers = [Patroller(post: Vector3(8, 0, 0)), Patroller(post: Vector3(0, 0, 8))]
 
 on RunService.Heartbeat |dt| {
-    each(guards, |guard| {
-        guard.at = guard.at.Lerp(guard.post, math.min(dt, 1))
+    each(patrollers, |one| {
+        one.at = one.at.Lerp(one.post, math.min(dt, 1))
     })
 }
 ```
 
 ```rivet,avoid
-struct Guard {
+struct Patroller {
     post: Vector3
     at: Vector3 = Vector3.zero
 }
 
-let guards = [Guard(post: Vector3(8, 0, 0)), Guard(post: Vector3(0, 0, 8))]
+let patrollers = [Patroller(post: Vector3(8, 0, 0)), Patroller(post: Vector3(0, 0, 8))]
 
 on RunService.Heartbeat |dt| {
-    for guard in guards {
-        guard.at = guard.at.Lerp(guard.post, math.min(dt, 1))
+    for one in patrollers {
+        one.at = one.at.Lerp(one.post, math.min(dt, 1))
     }
 }
 ```
