@@ -550,7 +550,7 @@ client fn tell_screen(client: Client, dt: number) {
     } else if goes_at == 0 {
         "press {key("W", "R2", "the stick")} to {if ALONE { "drive" } else { "start the race" }}"
     } else if on_way and not watching {
-        hints.next(car, client.hands, my_track, key("S", "L2", "the stick back"), key("SPACE", "R1", "Slide"), key("SHIFT", "A", "Jet"), key("A", "left", "left"), key("D", "right", "right"), dt)
+        hints.next(car, client.hands, my_track, key("S", "L2", "the stick back"), key("SPACE", "R1", "Slide"), key("SHIFT", "A", "Jet"), key("A", "left", "left"), key("D", "right", "right"), opens and not by_mouse and not by_pad, dt)
     } else {
         ""
     }
