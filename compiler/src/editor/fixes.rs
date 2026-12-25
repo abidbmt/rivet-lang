@@ -32,6 +32,7 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
             }
             Some(vec![(*span, new.clone())])
         }
+        Fix::Several { edits, .. } => Some(edits.clone()),
         Fix::Arms(pats) => arms(text, at, pats),
         Fix::RemoveLine { span, .. } => remove_line(text, span.start),
         Fix::RemoveLines { span, .. } => remove_lines(text, *span),
@@ -95,6 +96,7 @@ pub fn in_parts(file: &SourceFile, at: Span, fix: &Fix) -> Option<Vec<(usize, Sp
         | Fix::RemoveLines { span, .. }
         | Fix::Unname(span)
         | Fix::Is { name: span, .. } => *span,
+        Fix::Several { edits, .. } => edits.first().map_or(at, |e| e.0),
         Fix::Arms(_) | Fix::Use(_) => at,
     };
     let part = file.part_at(anchor.start);
@@ -135,6 +137,10 @@ pub fn moved(fix: &Fix, by: impl Fn(Span) -> Span) -> Fix {
         Fix::RemoveLines { title, span } => Fix::RemoveLines {
             title,
             span: by(span),
+        },
+        Fix::Several { title, edits } => Fix::Several {
+            title,
+            edits: edits.into_iter().map(|(s, t)| (by(s), t)).collect(),
         },
         Fix::Unname(span) => Fix::Unname(by(span)),
         Fix::Is { title, name, what } => Fix::Is {

@@ -35,6 +35,11 @@ pub enum Fix {
         span: Span,
         text: String,
     },
+    /// Write each text in place of its span, first to last in the file.
+    Several {
+        title: String,
+        edits: Vec<(Span, String)>,
+    },
     /// Add an arm for each of these patterns at the end of the `match` the
     /// diagnostic marks, each giving `error("...")` until written.
     Arms(Vec<String>),
@@ -64,6 +69,7 @@ impl Fix {
     pub fn title(&self) -> String {
         match self {
             Fix::Replace { title, .. }
+            | Fix::Several { title, .. }
             | Fix::RemoveLine { title, .. }
             | Fix::RemoveLines { title, .. }
             | Fix::Is { title, .. } => title.clone(),
@@ -150,6 +156,12 @@ impl Diagnostic {
         self.fixes.insert(0, fix);
         self.rewrite = true;
         self
+    }
+
+    /// The fixes of `other`, a part of the same mistake, in place of its own.
+    pub fn take_fix(&mut self, other: &Diagnostic) {
+        self.fixes = other.fixes.clone();
+        self.rewrite = other.rewrite;
     }
 
     /// A warning's fix that is sure: it writes what the code means, with

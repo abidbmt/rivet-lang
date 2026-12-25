@@ -1274,7 +1274,16 @@ fn visit(
                     }
                 }
             };
-            return Err(at(crate::diag::Diagnostic::new(used.span, msg)));
+            let d = crate::diag::Diagnostic::new(used.span, msg);
+            let d = crate::check::always_there(d, &used.path.join("."), used.span);
+            let near = (texts.keys().map(String::as_str)).filter(|f| *f != "main.rivet");
+            let near = crate::check::nearest_name(&file, near)
+                .filter(|_| d.help.is_none())
+                .and_then(|f| Some(f.strip_suffix(".rivet")?.replace('/', ".")));
+            return Err(at(match near {
+                Some(near) => d.did_you_mean(near),
+                None => d,
+            }));
         }
         let used = Use { file, ..used };
         if used.file == "main.rivet" {

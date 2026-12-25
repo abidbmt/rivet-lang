@@ -8,7 +8,7 @@ use super::*;
 const LIST_SAME: &[(&[&str], &str)] = &[
     (&["append", "add", "push_back", "insert"], "push"),
     (&["has", "includes", "include"], "contains"),
-    (&["length", "size"], "len"),
+    (&["length", "size", "Length", "Size"], "len"),
     (&["clone", "duplicate", "to_vec"], "copy"),
     (&["head"], "first"),
     (&["every"], "all"),
@@ -32,7 +32,10 @@ const LIST_HABITS: &[(&[&str], &str)] = &[
     ),
     (&["head"], "`list.first()` gives the first item, or nil"),
     (&["tail"], "`list.last()` gives the last item, or nil"),
-    (&["length", "size"], "`list.len()` is how many it holds"),
+    (
+        &["length", "size", "Length", "Size"],
+        "`list.len()` is how many it holds",
+    ),
     (
         &["is_empty", "isEmpty", "empty"],
         "`list.len() == 0` asks whether it is empty",
@@ -171,6 +174,26 @@ impl Checker<'_> {
         near: Option<String>,
     ) {
         let d = Diagnostic::new(name.span, format!("a list has no method `{}`", name.text));
+        // `xs.iter().map(...).collect()`, where the list does it all.
+        if matches!(
+            name.text.as_str(),
+            "iter" | "into_iter" | "iter_mut" | "collect" | "to_list" | "stream"
+        ) && args.is_empty()
+        {
+            let from = self.tree.expr(obj).span.end;
+            let call = Span {
+                start: from,
+                end: name.span.end + 2,
+            };
+            let d = d
+                .help("a list is walked as it is, and its `map` and `filter` give lists")
+                .old_form(Fix::Several {
+                    title: format!("Take `.{}()` away", name.text),
+                    edits: vec![(call, String::new())],
+                });
+            self.diags.push(d);
+            return;
+        }
         let d = match (habit(LIST_HABITS, &name.text), near) {
             // `xs.insert(1, x)` says where it goes, which `push` can't.
             (Some(_), _) if name.text == "insert" && args.len() == 2 => d.help(format!(
@@ -392,7 +415,9 @@ impl Checker<'_> {
                     text: new,
                 })
             }
-            Ty::List(_) | Ty::Map(..) | Ty::Set(_) if matches!(word, "length" | "len" | "size" | "count") => {
+            Ty::List(_) | Ty::Map(..) | Ty::Set(_)
+                if matches!(word, "length" | "len" | "size" | "count" | "Length" | "Size" | "Count") =>
+            {
                 let text = self.text_of(obj);
                 d.help(format!("`{text}.len()` is how many it holds")).old_form(Fix::Replace {
                     title: "Write `len()`".into(),
@@ -412,6 +437,10 @@ impl Checker<'_> {
                     d.help(format!("a map is read by its key: `{new}`, which may be nil"))
                 }
                 (None, _) => d.help(format!("a map is read by its key, `{}[key]`, which may be nil", self.text_of(obj))),
+            },
+            Ty::Int => match self.places_turned(obj) {
+                Some(help) => d.help(help),
+                None => d,
             },
             _ => d,
         }

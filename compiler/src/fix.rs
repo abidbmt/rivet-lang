@@ -36,7 +36,7 @@ pub struct Report {
 
 /// More rounds than any change of form needs: each round makes every fix
 /// the check found, and an old form inside another shows the next round.
-const ROUNDS: usize = 8;
+const ROUNDS: usize = 30;
 
 /// A fix to make: the part (file) it changes, its edits there, its title,
 /// and whether it mends a warning.

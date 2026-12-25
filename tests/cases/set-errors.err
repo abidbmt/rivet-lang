@@ -11,6 +11,7 @@ set-errors.rivet:3:13: error[needs-type]: a set is made from a list, and this is
 set-errors.rivet:5:7: error[wrong-type]: expected string, and this is int
   5 | d.add(1)
     |       ^
+   help: a string shows it in its `{ }`: `"{1}"`
 set-errors.rivet:6:3: error[no-member]: a set has no method `push`
   6 | d.push("y")
     |   ^^^^

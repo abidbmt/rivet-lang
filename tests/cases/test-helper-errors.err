@@ -29,4 +29,4 @@ test-helper-errors.rivet:22:5: error[test]: `sure` is a `test fn`, which only a 
 test-helper-errors.rivet:32:5: error[planned]: a word before a method's `fn` is planned, not built yet
   32 |     test fn wrong(self) -> bool {
      |     ^^^^
-    help: language.md lists what is built and what is planned
+    help: until then: take it away: a method runs on the side that calls it, and any file that has the struct may call it

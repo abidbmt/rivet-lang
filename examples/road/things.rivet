@@ -45,6 +45,9 @@ pub struct Car {
     burning: bool = false
     lost: bool = false
     dents: [Dent] = []
+
+    -- A program at the wheel drives it home to be mended.
+    homeward: bool = false
 }
 
 -- `car` is the number of the thing that carries him.

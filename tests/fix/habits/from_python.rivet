@@ -1,0 +1,79 @@
+# What a Python writer types by habit. Each function holds one.
+
+def greets(name: str):
+    print(f"Hi {name}")
+
+def grade(score: int) -> str:
+    if score > 90:
+        return "top"
+    elif score > 50:
+        return "middle"
+    else:
+        return "low"
+
+fn counts() {
+    var left = 3
+    while left > 0:
+        left -= 1
+}
+
+fn one_line(score: int) {
+    if score > 90: print("top")
+}
+
+fn picks(score: int) {
+    let word = "top" if score > 90 else "low"
+    print(word)
+}
+
+fn power(n: int) {
+    print(n ** 2)
+}
+
+fn shows(n: int) {
+    print(str(n))
+}
+
+fn none(best: int?) {
+    if best is not None { print(best) }
+    if best is None { print("none") }
+}
+
+fn yes() {
+    let ready = True
+    print(ready)
+}
+
+fn named() {
+    print(area(w=2, h=3))
+}
+
+fn area(w: int, h: int) -> int {
+    w * h
+}
+
+fn formats(n: float) {
+    print("n is %.1f" % n)
+}
+
+fn slices(names: list[str]) {
+    print(names[1:2])
+}
+
+fn is_part(thing: Instance) {
+    if isinstance(thing, Part) { print(thing.Name) }
+}
+
+greets("Ana")
+print(grade(60))
+counts()
+one_line(95)
+picks(60)
+power(2)
+shows(2)
+none(1)
+yes()
+named()
+formats(2)
+slices(["a", "b"])
+is_part(workspace)

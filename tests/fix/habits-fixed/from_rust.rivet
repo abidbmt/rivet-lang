@@ -1,0 +1,66 @@
+-- What a Rust writer types by habit. Each function holds one.
+
+enum Side { East, West }
+
+struct Dog {
+    name: string,
+
+    fn bark(self) {
+        print("{self.name}")
+    }
+}
+
+fn changes() {
+    var count = 0
+    count += 1
+    print("{count}")
+}
+
+fn finds(n: int) -> int? {
+    if n > 0 { n } else { nil }
+}
+
+fn sides(side: Side) -> number {
+    match side {
+        Side.East => 1.5,
+        Side.West => 2.5,
+    }
+}
+
+fn lists(names: [string]) {
+    let ages = [1, 2]
+    print("{names.len()} {ages.len()}")
+}
+
+fn counts() {
+    for i in 0..2 { print(i) }
+    for i in 0..1 { print(i) }
+}
+
+fn first[T](items: [T]) -> T? {
+    items[1]
+}
+
+fn stops(n: int) {
+    if n > 9 { error("too many") }
+}
+
+fn makes() -> Dog {
+    Dog(name: "Rex")
+}
+
+changes()
+print(finds(1))
+print(sides(.East))
+lists([])
+counts()
+print(first([1]))
+stops(1)
+makes().bark()
+
+on Players.PlayerAdded |player| { print(player.Name) }
+
+on Players.PlayerRemoving |player| {
+    let name = player.Name
+    print(name)
+}

@@ -39,7 +39,7 @@ saved-remote-errors.rivet:36:41: error[values]: `coins` takes any number of valu
 saved-remote-errors.rivet:36:56: error[planned]: a default value for a remote's parameter is planned, not built yet
   36 | saved remote fn many[T](person: Person, coins: int..., why: string = "none") {
      |                                                        ^^^
-    help: language.md lists what is built and what is planned
+    help: until then: take it away, and give the value at each call; or let it be nil, `count: int?`, and write `count ?? 1` inside
 saved-remote-errors.rivet:40:1: error[remote]: `@limit` goes before a `server remote fn`
   40 | @limit(per_second: 3)
      | ^^^^^^^^^^^^^^^^^^^^^
@@ -57,6 +57,7 @@ saved-remote-errors.rivet:58:19: error[save]: `strike` takes whose save it is, a
 saved-remote-errors.rivet:59:34: error[wrong-type]: expected string, and this is int
   59 |     let d = await strike(player, 5)
      |                                  ^
+    help: a string shows it in its `{ }`: `"{5}"`
 saved-remote-errors.rivet:60:26: error[wrong-type]: expected Player, and this is string
   60 |     let e = await strike("Ana", "fell")
      |                          ^^^^^

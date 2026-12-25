@@ -52,6 +52,7 @@ print(size)
 main.rivet:2:12: error[flow]: an `if` that gives a value needs an `else`
   2 | let size = if coins > 30 { "big" }
     |            ^^^^^^^^^^^^^^^^^^^^^^^
+   help: `else { ... }` has the value for when it isn't so, or `nil`
 ```
 
 ## Loops

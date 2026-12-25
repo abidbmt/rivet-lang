@@ -138,7 +138,11 @@ pub fn succeed(evening: Evening) {
 
         -- In the twenty minutes a player follows as long as there is somebody to follow.
         let men = if evening.alone and programs.len() > 0 { programs } else { all }
-        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.first() ?? continue
+
+        -- Whoever is near him, and not a recruit on his way from the camp: a fit rifleman before the medic or one who is hurt.
+        let at = leader?.at ?? squad.trail.last() ?? squad.line
+        let last = |man: Trooper| (if man.role == .Rifleman { 0 } else { 60 }) + (if man.fit() { 0 } else { 30 })
+        let next = men.least(|man| (man.at - at).Magnitude / METRE + last(man)) ?? continue
 
         if let down = leader {
             evening.promote(down, .Rifleman)

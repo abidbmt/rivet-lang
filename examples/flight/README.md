@@ -31,6 +31,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [world.rivet](world.rivet) | The sea, nine islands with trees and houses, the light and the haze, kept near the player |
 | [clouds.rivet](clouds.rivet) | Clouds one flies beside and through |
 | [field.rivet](field.rivet) | The airfield on the island Haven |
+| [hills.rivet](hills.rivet) | How high the ground stands at a place, for landing and crashing, read from [heights.rivet](heights.rivet), which art/land.py writes |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
