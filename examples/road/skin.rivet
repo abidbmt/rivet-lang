@@ -51,8 +51,8 @@ pub struct Skin {
 }
 
 let GLASS = Color3.fromRGB(38, 48, 46)
-let BURNT = Color3.fromRGB(92, 77, 66)
-let SOOT = Color3.fromRGB(165, 155, 146)
+let BURNT = Color3.fromRGB(62, 55, 50)
+let SOOT = Color3.fromRGB(128, 122, 116)
 
 pub fn still(part: BasePart, folder: Folder) {
     -- Roblox takes every model in with both its sides drawn, and then a driver looks at the hull's own back.
