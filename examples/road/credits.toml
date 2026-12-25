@@ -63,3 +63,11 @@ maker = "Rivet"
 source = "art/fire/fire.py"
 license = "ours"
 taken = "2026-12-25"
+
+[[credit]]
+files = ["art/vehicles/flat.glb", "art/vehicles/wet.glb"]
+name = "Wheels without air, and what runs out on the ground"
+maker = "Rivet"
+source = "art/vehicles/src/flat.py and wet.py, by photographs"
+license = "ours"
+taken = "2026-12-25"

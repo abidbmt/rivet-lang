@@ -1,0 +1,138 @@
+use ground.{ground}
+use numbers.{METRE}
+use skeleton.{limb}
+use skin.{Skins, still}
+
+-- What runs out of a vehicle, on the ground: a puddle where it stands, and spots behind it where it drives. Both are the
+-- picture of dark ground that shines in its middle, made by art/vehicles/src/wet.py.
+
+let WIDEST = 1.7         -- metres of a full puddle
+let FILLS = 30           -- seconds until it is full, once a vehicle stands
+let SINKS = 45           -- and until it is gone, once nothing more runs into it
+let STANDS = 0.4         -- metres a second
+let EVERY = 2            -- metres from one spot to the next
+let MOST = 30            -- spots of one leak
+let DRIES = 26           -- seconds until one is gone
+let FADES = 6            -- of them, the last, in which it pales
+let OVER = 0.02          -- metres that all this lies over the ground
+
+pub struct Wet {
+    folder: Folder
+    tint: Color3
+
+    -- How full the puddle is, 0 to 1, and where it lies, in metres.
+    full: number = 0
+    lies: Vector3 = Vector3.zero
+    puddle: MeshPart? = nil
+
+    -- The spots, one after the other and round again, when each was left, and where the last one is.
+    spots: [MeshPart] = []
+    left: [number] = []
+    laid: int = 0
+    last: Vector3 = Vector3.zero
+}
+
+-- `dt` seconds of a puddle: it fills where the vehicle stands, and sinks in once nothing more runs into it.
+fn fill(wet: Wet, runs: bool, under: Vector3, dt: number) {
+    let away = (wet.lies - under).Magnitude > WIDEST / 2
+
+    if runs and away {
+        wet.full = 0
+        wet.lies = under
+    }
+
+    wet.full = math.clamp(wet.full + if runs { dt / FILLS } else { -dt / SINKS }, 0, 1)
+}
+
+fn piece(wet: Wet) -> MeshPart {
+    let part = Skins.wet.Puddle.Clone()
+    part.CastShadow = false
+    still(part, wet.folder)
+
+    if let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+        look.AlphaMode = .Transparency
+        look.Color = wet.tint
+    }
+
+    part
+}
+
+-- Flat on the ground, which may be a slope. `n` tells one from the next: how it is turned, and a height of its own, or
+-- they would flicker through each other.
+fn lay(part: MeshPart, at: Vector3, wide: number, n: int) {
+    let high = |x: number, z: number| ground.earth(at.X + x, at.Z + z)
+    let up = Vector3(high(-0.5, 0) - high(0.5, 0), 1, high(0, -0.5) - high(0, 0.5))
+    let place = Vector3(at.X, high(0, 0) + OVER + n % 7 * 0.002, at.Z)
+    part.Size = Vector3(wide * METRE, part.Size.Y, wide * METRE)
+    part.CFrame = limb(place * METRE, up, CFrame.Angles(0, n * 2.4, 0).RightVector)
+}
+
+fn drip(wet: Wet, under: Vector3, now: number) {
+    if (wet.last - under).Magnitude < EVERY {
+        return
+    }
+
+    let n = wet.laid
+    wet.laid += 1
+    wet.last = under
+    let i = n % MOST + 1
+
+    if wet.spots.len() < i {
+        wet.spots.push(piece(wet))
+        wet.left.push(now)
+    }
+
+    wet.left[i] = now
+    lay(wet.spots[i], under + Vector3(math.sin(n * 1.7), 0, math.cos(n * 2.9)) * 0.12, 0.3 + n * 0.618 % 1 * 0.3, n)
+}
+
+-- `dt` seconds of a leak over the place `under`, in metres, of a vehicle that drives `fast` metres a second.
+pub fn wets(wet: Wet, runs: bool, under: Vector3, fast: number, dt: number) {
+    let now = os.clock()
+    let stands = runs and fast < STANDS
+    fill(wet, stands, under, dt)
+
+    if wet.full > 0 {
+        let puddle = wet.puddle ?? piece(wet)
+        wet.puddle = puddle
+        lay(puddle, wet.lies, WIDEST * math.sqrt(wet.full), 0)
+    } else {
+        wet.puddle?.Destroy()
+        wet.puddle = nil
+    }
+
+    if runs and not stands {
+        drip(wet, under, now)
+    }
+
+    for (i, spot) in wet.spots.enumerate() {
+        spot.Transparency = math.clamp((now - wet.left[i] - DRIES + FADES) / FADES, 0, 1)
+    }
+}
+
+test("a puddle grows where the car stands, stays when it drives on, and sinks in") {
+    let wet = Wet(folder: Folder(), tint: Color3.new(1, 1, 1))
+    let here = Vector3(5, 0, 0)
+    fill(wet, true, here, FILLS / 2)
+    expect(wet.lies == here and math.abs(wet.full - 0.5) < 0.01)
+    fill(wet, false, Vector3(40, 0, 0), SINKS / 4)
+    expect(wet.lies == here and math.abs(wet.full - 0.25) < 0.01)
+    fill(wet, true, Vector3(40, 0, 0), 1)
+    expect(wet.lies.X == 40 and wet.full < 0.05)
+}
+
+test("who drives leaves spots on the road, and no more than so many") {
+    let wet = Wet(folder: Folder(), tint: Color3.new(1, 1, 1))
+
+    for i in 0..200 {
+        wets(wet, true, Vector3(0.5 * i, 0, 0), 8, 0.06)
+    }
+
+    expect(wet.laid == 50 and wet.spots.len() == MOST)
+    expect(wet.puddle == nil)
+
+    for spot in wet.spots {
+        let at = spot.Position / METRE
+        expect(math.abs(at.Y - ground.earth(at.X, at.Z)) < 0.05)
+    }
+}

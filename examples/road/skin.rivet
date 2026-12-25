@@ -1,5 +1,6 @@
 use fleet.{Model as Kind}
 use numbers.{METRE}
+use skeleton.{limb}
 use vehicle.{Moves, Vehicle, facing, point}
 
 -- The vehicles' finished models, made by art/vehicles/src from the plates of their tables. Each part of a model has the
@@ -19,6 +20,14 @@ pub asset struct Skins {
     -- What shells leave on them (dents.rivet).
     @file("art/vehicles/marks.glb")
     marks: Model
+
+    -- Their wheels without air: a rim that turns, and a tyre in three turns of its tread (art/vehicles/src/flat.py).
+    @file("art/vehicles/flat.glb")
+    flat: Model
+
+    -- What runs out of them, on the ground (wet.rivet).
+    @file("art/vehicles/wet.glb")
+    wet: Model
 }
 
 -- A part of a vehicle, and what it goes with.
@@ -35,16 +44,29 @@ pub struct Worn {
     flap: bool = false
 }
 
--- A wheel's part, and where it is from the hub.
+-- A wheel's part, how it is turned on its hub so that its outer side is outside, and where it is from there.
 pub struct Round {
     part: BasePart
     wheel: int
+    side: CFrame
     off: CFrame
+}
+
+-- A wheel without air. `low` is how much lower its hub stands than the car already lets it down, in metres.
+pub struct Airless {
+    rim: MeshPart
+    tyres: [MeshPart]
+    bars: int
+    low: number
+    shows: int = 0
 }
 
 pub struct Skin {
     worn: [Worn] = []
     rounds: [Round] = []
+
+    -- By the number of the wheel in whose place it stands.
+    flats: [int: Airless] = [:]
 
     -- A steering wheel that is seen from outside, round its own middle.
     steer: MeshPart? = nil
@@ -126,7 +148,7 @@ fn roll(skin: Skin, from: MeshPart, vehicle: Vehicle, paint: Color3, folder: Fol
 
     for wheel in 1..vehicle.chassis.axles.len() * 2 {
         let part = copy(from, paint, folder)
-        skin.rounds.push(Round(part: part, wheel: wheel, off: if wheel % 2 == 1 { hub } else { left() * hub }))
+        skin.rounds.push(Round(part: part, wheel: wheel, side: if wheel % 2 == 1 { CFrame.identity } else { left() }, off: hub))
     }
 }
 
@@ -147,6 +169,57 @@ fn truck(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     skin
 }
 
+-- In place of a wheel whose air is out. It looks as that one does, burnt or not.
+pub fn airless(kind: Kind, wheel: BasePart, folder: Folder) -> Airless {
+    let model = Skins.flat
+    let look = wheel.FindFirstChildOfClass("SurfaceAppearance")
+
+    let taken = |from: MeshPart| {
+        let part = copy(from, wheel.Color, folder)
+        part.DoubleSided = true
+
+        if let look = look?.Clone() {
+            look.Parent = part
+        }
+
+        part
+    }
+
+    match kind {
+        Heron => Airless(rim: taken(model.HeronRim), tyres: [taken(model.HeronTyre1), taken(model.HeronTyre2), taken(model.HeronTyre3)], bars: 22, low: 0.077)
+        Truck => Airless(rim: taken(model.TruckRim), tyres: [taken(model.TruckTyre1), taken(model.TruckTyre2), taken(model.TruckTyre3)], bars: 24, low: 0.063)
+    }
+}
+
+-- `hub` is where the wheel's hub would be with air in it, its outer side to the right, and `up` is away from the ground.
+-- The rim turns with the hub. The tyre stays pressed flat at the bottom, and shows the turn of its tread that is next.
+pub fn roll_flat(flat: Airless, hub: CFrame, up: Vector3) {
+    let hub = hub + -up * flat.low * METRE
+    let stands = limb(hub.Position, up, hub.RightVector)
+    let top = stands.VectorToObjectSpace(hub.UpVector)
+    let bar = 2 * math.pi / flat.bars
+    let shows = 1 + math.min(math.floor(math.atan2(top.Z, top.Y) % bar / bar * flat.tyres.len()), flat.tyres.len() - 1)
+    flat.rim.CFrame = hub * flat.rim.PivotOffset.Inverse()
+
+    for (i, tyre) in flat.tyres.enumerate() {
+        tyre.CFrame = stands * tyre.PivotOffset.Inverse()
+
+        if shows != flat.shows {
+            tyre.Transparency = if i == shows { 0 } else { 1 }
+        }
+    }
+
+    flat.shows = shows
+}
+
+pub fn take_off(flat: Airless) {
+    flat.rim.Destroy()
+
+    for tyre in flat.tyres {
+        tyre.Destroy()
+    }
+}
+
 -- What isn't drawn for who drives it: his flap is open, and the barrel would swing through his view.
 pub fn hides(worn: Worn) -> bool {
     worn.flap or worn.moves == .Gun
@@ -154,7 +227,7 @@ pub fn hides(worn: Worn) -> bool {
 
 -- Their pictures, before anybody sees them: without theirs they are white.
 pub client fn load_skins() {
-    await ContentProvider.PreloadAsync([Skins.cabin, Skins.heron, Skins.truck, Skins.marks])
+    await ContentProvider.PreloadAsync([Skins.cabin, Skins.heron, Skins.truck, Skins.marks, Skins.flat, Skins.wet])
 }
 
 -- What a fire has left so far, 0 for nothing and 1 for all: black where the paint was, and soot on the rest.
@@ -173,10 +246,20 @@ pub client fn char(skin: Skin, paint: Color3, share: number) {
         }
     }
 
-    for round in skin.rounds {
-        round.part.Color = paint.Lerp(BURNT, share)
+    let wheels = skin.rounds.map(|round| round.part)
 
-        if let look = round.part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+    for (_, flat) in skin.flats {
+        wheels.push(flat.rim)
+
+        for tyre in flat.tyres {
+            wheels.push(tyre)
+        }
+    }
+
+    for part in wheels {
+        part.Color = paint.Lerp(BURNT, share)
+
+        if let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
             look.Color = soot
         }
     }
@@ -215,4 +298,32 @@ test("what is seen is what is hit") {
     print("the skin is at most {most * 1000} mm off the armour; not met: {left}")
     expect(most < 0.02)
     expect(left.len() == 0)
+}
+
+test("a tyre without air stands on the ground, and shows each turn of its tread as it rolls") {
+    for kind in Kind.cases {
+        let folder = Folder()
+        let round = kind.table().chassis.round
+        let model = if kind == .Heron { Skins.heron.Wheel } else { Skins.truck.Wheel }
+        let flat = airless(kind, model, folder)
+        let shown: Set[int] = Set([])
+
+        -- A flat tyre lets its corner of the car down by 0.16 of a wheel's height (framework/car.rivet).
+        let hub = Vector3(0, round * (1 - 0.16), 0) * METRE
+
+        for i in 0..40 {
+            roll_flat(flat, CFrame(hub) * CFrame.Angles(-i * 0.05, 0, 0), Vector3.yAxis)
+            shown.add(flat.shows)
+
+            for tyre in flat.tyres {
+                let lowest = (tyre.Position.Y - tyre.Size.Y / 2) / METRE
+                expect(math.abs(lowest) < 0.01)
+            }
+
+            expect(flat.tyres.count(|tyre| tyre.Transparency == 0) == 1)
+        }
+
+        expect(shown.len() == 3)
+        expect(flat.rim.Position.Y / METRE < round * 0.75)
+    }
 }
