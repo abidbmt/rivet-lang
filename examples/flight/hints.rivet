@@ -9,7 +9,7 @@ pub enum Hint {
     Brake
     Again
     Grip
-    Outside
+    Inside
     Nearer
 }
 
@@ -49,7 +49,7 @@ fn helps(hint: Hint, at: Stands) -> bool {
         Faster => at.faster < 5 and at.range > 900 and at.throttle < 0.9
         Grip => at.mouse and at.flown > 75
         Nearer => at.flown > 100
-        Outside => at.flown > 125
+        Inside => at.flown > 125
     }
 }
 
@@ -73,7 +73,7 @@ pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
         return nil
     }
 
-    for hint in [Hint.Steer, .Again, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Outside] {
+    for hint in [Hint.Steer, .Again, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Inside] {
         if helps(hint, at) and not hints.done.has(hint) and (hints.told[hint] ?? 0) < LONG {
             hints.now = hint
             return hint
@@ -86,14 +86,14 @@ pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
 pub fn words(hint: Hint, mouse: bool) -> string {
     match hint {
         Steer => if mouse { "Move the mouse: the aircraft flies to the white circle" } else { "Left stick: pull back to climb, sideways to roll" }
-        Look => "{if mouse { "C" } else { "X" }}: look at the grey one"
+        Look => "X: look at the grey one"
         Below => "It is below you: roll over, then pull"
-        Slower => "Too fast to turn with it. {if mouse { "Z" } else { "Right stick down" }}: less power"
-        Faster => "It gets away. {if mouse { "Left Shift" } else { "Right stick up" }}: more power"
-        Brake => "{if mouse { "Space" } else { "LT" }}: brake, or you fly past it"
-        Again => "Lost it? {if mouse { "R" } else { "Start" }} puts you behind it again"
-        Grip => "M: the mouse becomes the stick itself, and M again the circle"
-        Outside => "{if mouse { "V" } else { "Y" }}: see it from outside"
+        Slower => "Too fast to turn with it. {if mouse { "Ctrl, in Studio Z" } else { "Right stick down" }}: less power"
+        Faster => "It gets away. {if mouse { "Shift" } else { "Right stick up" }}: more power"
+        Brake => "{if mouse { "H" } else { "LT" }}: air brake, or you fly past it"
+        Again => "Lost it? {if mouse { "J" } else { "Start" }} puts you behind it again"
+        Grip => "N: the mouse becomes the stick itself, and N again the circle"
+        Inside => "{if mouse { "F2" } else { "Y" }}: sit in the cockpit"
         Nearer => "{if mouse { "Hold the right mouse button" } else { "Hold LB" }}: look closer"
     }
 }

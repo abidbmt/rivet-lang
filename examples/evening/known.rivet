@@ -67,6 +67,11 @@ fn around(was: Around?, at: Vector3, far: number) -> Around {
     Around(at: at, head: head, steps: steps)
 }
 
+-- What takes somebody off a screen: walls, floors and roofs. One sees through leaves here and there, and past what is
+-- narrower than this some of a body shows.
+let WIDE = 1.5 * METRE
+let walls = field.only(|box| box.stuff.stops() and math.max(box.size.X, box.size.Z) > WIDE)
+
 -- What stands in a line, first of all what stood in it the last time.
 fn wall(was: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
     if let box = was {
@@ -75,7 +80,7 @@ fn wall(was: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
         }
     }
 
-    let (box, _, _) = field.first(field.hides, from, to, true) ?? return nil
+    let (box, _, _) = walls.first(walls.hides, from, to, true) ?? return nil
     box
 }
 

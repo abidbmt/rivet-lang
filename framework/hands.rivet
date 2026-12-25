@@ -565,7 +565,7 @@ pub struct Hand {
 
     -- A bullet that flew along `way` goes into somebody.
     fn wounds(self, at: Vector3, way: Vector3) {
-        show(self.wounded, at, way)
+        show(self.wounded, at, -way)
     }
 }
 
@@ -648,21 +648,34 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
     show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.25, muzzle.LookVector)
 }
 
--- A bullet that goes into somebody: dust out of the cloth, and blood along its way, gone in half a second. It is all that
--- tells whoever fired that they hit, with the jerk and the fall, so from afar it stays large enough to be seen.
+-- A bullet that goes into somebody: dust out of the cloth, and blood, back the way it came, gone in half a second. It is
+-- all that tells whoever fired that they hit, with the jerk and the fall, so from afar it stays large enough to be seen,
+-- and it stands before the body.
 client let INTO_CLOTH = [
-    puff(1.4, 0.6, Color3.fromRGB(150, 138, 116), 6),
     Burst(
-        count: 5,
+        count: 9,
         picture: SMOKE,
-        color: Color3.fromRGB(46, 7, 5),
-        size: (0.2, 0.65),
-        lasts: (0.2, 0.38),
-        speed: (5, 13),
-        spread: 28,
+        color: Color3.fromRGB(158, 144, 120),
+        size: (0.6, 2),
+        lasts: (0.3, 0.55),
+        speed: (3, 9),
+        spread: 40,
+        slows: 5,
+        clear: 0.4,
+        front: 1.2,
+    ),
+    Burst(
+        count: 6,
+        picture: SMOKE,
+        color: Color3.fromRGB(56, 8, 6),
+        size: (0.25, 0.8),
+        lasts: (0.2, 0.4),
+        speed: (4, 11),
+        spread: 32,
         falls: 18,
         slows: 3,
-        clear: 0.45,
+        clear: 0.3,
+        front: 1.4,
     ),
 ]
 
