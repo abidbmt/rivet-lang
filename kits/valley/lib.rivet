@@ -1,3 +1,4 @@
+use rivet.loading.{breathe}
 use mesh.{Sheet, Side, lay}
 use shapes.{copied, far_shape, turns}
 use squares.{face}
@@ -298,19 +299,14 @@ pub fn trees_beyond(hills: Hills) -> [Grown] {
     grown
 }
 
-let AT_ONCE = 120       -- trees put up in a frame
-
 pub client fn draw_hills(into: Folder, hills: Hills) {
     for from in strips() {
         await lay(into, "Hills", ground_beyond(hills, from), "Turf")
-        await task.wait()
+        await breathe()
     }
 
-    for (i, one) in trees_beyond(hills).enumerate() {
-        if i % AT_ONCE == 0 {
-            await task.wait()
-        }
-
+    for one in trees_beyond(hills) {
+        await breathe()
         let shape = far_shape(one.name) ?? continue
         let part = copied(shape, one.at, Vector3.one * one.size) ?? continue
         part.CastShadow = false

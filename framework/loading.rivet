@@ -51,6 +51,12 @@ client var given = 0
 
 client let samples: [PVInstance] = []
 
+-- What `show_ahead` was given, for `fetch`.
+client let ahead: [Instance] = []
+
+-- The keys that wait until the game is seen.
+client let held: [InputContext] = []
+
 -- The frame that is building now, and when it began to.
 client var frame = 0
 client var building = -1
@@ -141,6 +147,7 @@ pub client fn show_ahead(things: [Instance]) {
 
     for thing in things {
         let copy = thing.Clone() ?? continue
+        ahead.push(copy)
 
         if let whole = copy as? PVInstance {
             stand(whole)
@@ -159,17 +166,37 @@ pub client fn show_ahead(things: [Instance]) {
 
 client fn show_samples() {
     let known: Set[string] = Set([])
+    let loose: [SurfaceAppearance] = []
+    var some: MeshPart? = nil
 
     if let models = ReplicatedStorage.FindFirstChild("Rivet") {
         for one in models.GetDescendants() {
-            let part = one as? MeshPart ?? continue
-            let look = look_of(part)
+            if let part = one as? MeshPart {
+                let look = look_of(part)
+                some = some ?? part
 
-            if not known.has(look) {
-                known.add(look)
-                await breathe()
-                sample(part)
+                if not known.has(look) {
+                    known.add(look)
+                    await breathe()
+                    sample(part)
+                }
+            } else if let wears = one as? SurfaceAppearance {
+                if wears.Parent is not MeshPart {
+                    loose.push(wears)
+                }
             }
+        }
+    }
+
+    -- What a shape puts on only later, a uniform or a kind of ground. Any shape can show it.
+    if let part = some {
+        for wears in loose {
+            await breathe()
+            let copy = part.Clone() ?? continue
+            copy.ClearAllChildren()
+            let its = wears.Clone() ?? continue
+            its.Parent = copy
+            sample(copy)
         }
     }
 
@@ -232,8 +259,26 @@ client fn missing(what: string) {
 -- Loads what Roblox can load by itself, which says in the output what didn't come. It does nothing for the pictures of a
 -- SurfaceAppearance or a material: those come once a shape that wears them stands before the eye.
 client fn fetch() {
-    let models = ReplicatedStorage.FindFirstChild("Rivet") ?? return
-    await ContentProvider.PreloadAsync([models])
+    let all = ahead.map(|thing| thing)
+    all.push(Lighting)
+
+    if let models = ReplicatedStorage.FindFirstChild("Rivet") {
+        all.push(models)
+    }
+
+    await ContentProvider.PreloadAsync(all)
+}
+
+-- Nobody walks or fires behind the dark.
+client fn hold_keys() {
+    for one in ReplicatedStorage.GetChildren() {
+        if let keys = one as? InputContext {
+            if keys.Enabled {
+                keys.Enabled = false
+                held.push(keys)
+            }
+        }
+    }
 }
 
 client fn open() {
@@ -241,6 +286,7 @@ client fn open() {
 
     -- At least a frame, in which the game's files say what they `load`.
     await task.wait()
+    hold_keys()
 
     while not game.IsLoaded() {
         await task.wait()
@@ -278,6 +324,10 @@ client fn open() {
 
     loading = false
     not_seen(false)
+
+    for keys in held {
+        keys.Enabled = true
+    }
 
     -- They stay, far below the ground, so that Roblox throws nothing out again.
     for thing in samples {

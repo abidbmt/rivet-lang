@@ -1,3 +1,4 @@
+use rivet.loading.{show_ahead}
 use clouds.{build_clouds, move_clouds, show_clouds}
 use field.{FIELD, build_field}
 use flight.{Body, axes}
@@ -134,6 +135,15 @@ client fn draw_large(thing: Instance, picture: string, at: Vector3) {
     part.Name = shape.Name
     SpecialMesh(MeshType: .FileMesh, MeshId: shape.MeshId, TextureId: picture, Scale: Vector3.one * LARGER, Parent: part)
     isles.push(Isle(part: part, middle: at / STUD + shape.PivotOffset.Inverse().Position * LARGER))
+
+    -- An island one doesn't look at yet is painted too.
+    let small = part.Clone() ?? return
+
+    if let mesh = small.FindFirstChildOfClass("SpecialMesh") as? SpecialMesh {
+        mesh.Scale = Vector3.one * 2 / math.max(shape.Size.X, shape.Size.Y, shape.Size.Z)
+    }
+
+    show_ahead([small])
 }
 
 client fn build_sea() {
@@ -143,11 +153,6 @@ client fn build_sea() {
     BlockMesh(Scale: Vector3(600, 1, 600), Parent: water)
     sea = water
     build_glint(world)
-}
-
--- What it is made of and painted with, to be loaded before one sees it.
-pub client fn all_of_it() -> Instance {
-    world
 }
 
 pub client fn build_world() {

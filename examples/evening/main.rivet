@@ -1,3 +1,4 @@
+use rivet.loading.{load}
 use arena.{arena, screen}
 use evening.{evening, gather, pass}
 use dressed.{dressed}
@@ -40,5 +41,8 @@ client {
     }
 
     screen.run()
-    await put_up()
+
+    load() {
+        await put_up()
+    }
 }

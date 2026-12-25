@@ -1,3 +1,4 @@
+use rivet.loading.{breathe}
 use chest.{draw_chests}
 use lamps.{light_up}
 use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before, walls_over}
@@ -405,6 +406,7 @@ pub client fn draw_crypt() {
     let crypt = Folder(Name: "Stone", Parent: workspace)
 
     for piece in plan.pieces {
+        await breathe()
         set(piece, piece.name, crypt)
 
         for more in ["Bones", "Linen"] {

@@ -1,3 +1,4 @@
+use rivet.loading.{load}
 use course.{course}
 use car.{Car, Hands, put}
 use net.{Client, Server, MIND_AHEAD}
@@ -651,7 +652,7 @@ client {
     light()
     UserInputService.MouseIconEnabled = false
 
-    spawn {
+    load() {
         await build(my_track)
         lay_strips(my_track, workspace)
         built = true

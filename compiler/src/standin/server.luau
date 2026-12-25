@@ -1612,7 +1612,12 @@ local defaults = {
 	["Part.Shape"] = function()
 		return Enum.PartType.Block
 	end,
+	["BasePart.MaterialVariant"] = "",
 	["MeshPart.MeshId"] = "",
+	["MeshPart.TextureID"] = "",
+	["MaterialVariant.BaseMaterial"] = function()
+		return Enum.Material.Plastic
+	end,
 	["SpawnLocation.Neutral"] = true,
 	["Humanoid.Health"] = 100,
 	["Humanoid.MaxHealth"] = 100,

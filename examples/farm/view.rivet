@@ -1,3 +1,4 @@
+use rivet.loading.{loading}
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
 use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_eye, shoulders_at}
@@ -6,7 +7,7 @@ use arena.{arena, screen}
 use death.{alive_again, darken, dying, lighten}
 use hurt.{ache}
 use keys.{Keys}
-use loading.{begun, loading}
+use loading.{begun}
 use measure.{pressed, put_right}
 use numbers.{METRE, numbers}
 use soldier.{Hands, Near, facing, fallen}
