@@ -1301,7 +1301,7 @@ impl Analysis {
         let struct_fields = |s: u32, out: &mut Vec<_>| {
             for (n, t, _) in &p.structs[s as usize].fields {
                 out.push((
-                    n.clone(),
+                    n.to_string(),
                     Kind::Property,
                     format!("{n}: {}", p.types.name(*t)),
                 ));

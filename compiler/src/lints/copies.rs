@@ -181,7 +181,7 @@ impl Linter<'_> {
                         && let Some((l, mut path)) = self.parts(*o)
                         && l == own.copy
                     {
-                        path.push(f.clone());
+                        path.push(f.to_string());
                         own.parts.push((path, self.copied(*value).is_none()));
                     }
                 }
@@ -249,7 +249,7 @@ impl Linter<'_> {
             TExprKind::Local(l) => Some((*l, Vec::new())),
             TExprKind::Field(o, f) => {
                 let (l, mut path) = self.parts(*o)?;
-                path.push(f.clone());
+                path.push(f.to_string());
                 Some((l, path))
             }
             _ => None,

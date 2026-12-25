@@ -6,10 +6,11 @@
 //! reads as if it followed too, so it warns, unless other code sets that
 //! property as well.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 
 use super::lets::{Named, runs_later};
-use super::{built, closure_body, holds_instance, names, remake_heads, stmt_blocks};
+use super::{built, closure_body, holds_instance, names, remake_heads, stmt_block};
 use crate::diag::Diagnostic;
 use crate::typed::*;
 use crate::types::Ty;
@@ -55,7 +56,7 @@ pub(super) fn warnings(
         named: Named::new(p),
         reads,
         lines: Vec::new(),
-        set: HashMap::new(),
+        set: HashMap::default(),
         calls: Vec::new(),
     };
     for f in &p.fns {
@@ -111,7 +112,7 @@ pub(super) fn warnings(
         );
     }
     let calls = std::mem::take(&mut w.calls);
-    let mut seen: HashSet<LocalId> = HashSet::new();
+    let mut seen: HashSet<LocalId> = HashSet::default();
     while let Some((param, prop)) = given.pop() {
         if !seen.insert(param) {
             continue;
@@ -177,11 +178,11 @@ impl Walk<'_, '_> {
                 && let Ty::Class(c) = self.p.types.get(self.p.expr(*o).ty)
                 && built::shows(*c as usize)
             {
-                *self.set.entry((l, prop.clone())).or_default() += 1;
+                *self.set.entry((l, prop.to_string())).or_default() += 1;
                 if making || self.named.makes(*span) {
                     self.lines.push(Line {
                         of: l,
-                        prop: prop.clone(),
+                        prop: prop.to_string(),
                         value: *value,
                         again: again.clone(),
                     });
@@ -190,7 +191,7 @@ impl Walk<'_, '_> {
             for e in crate::effects::stmt_roots(s) {
                 self.expr(e, making, again);
             }
-            for inner in stmt_blocks(s) {
+            if let Some(inner) = stmt_block(s) {
                 match runs_later(s) {
                     true => self.block(inner, false, &BTreeSet::new()),
                     false => self.block(inner, making, again),

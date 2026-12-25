@@ -10,7 +10,7 @@
 //! the lines it passes: a test runs the same way each time, its clock is the
 //! test's own (`runtime::TESTS`), so the next stop is the step after the last.
 
-use std::collections::HashMap;
+use crate::fast::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -38,7 +38,7 @@ pub struct Stop {
 pub fn scopes(p: &Program) -> HashMap<u32, Vec<LocalId>> {
     let mut s = Scopes {
         p,
-        out: HashMap::new(),
+        out: HashMap::default(),
     };
     s.block(&p.body, &mut Vec::new());
     // A function reached from no statement, such as a struct's method.
@@ -832,7 +832,7 @@ pub fn node(p: &Program, ty: TypeId, v: &Json) -> Node {
                         .iter()
                         .find(|(k, _)| k.str() == Some(f))
                         .map_or(&Json::Null, |(_, x)| *x);
-                    (f.clone(), node(p, *fty, x))
+                    (f.to_string(), node(p, *fty, x))
                 })
                 .collect();
             let text = format!(

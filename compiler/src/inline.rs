@@ -20,7 +20,7 @@
 //!
 //! the test is written in place, and the call stays, behind it.
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 
 use crate::source::Span;
 use crate::typed::*;
@@ -66,7 +66,7 @@ enum Small {
 
 pub fn small_functions(p: &mut Program) {
     // Calls behind their test already.
-    let mut stay: HashSet<TExprId> = HashSet::new();
+    let mut stay: HashSet<TExprId> = HashSet::default();
     for _ in 0..ROUNDS {
         let lines: HashSet<TExprId> = crate::optimize::blocks(p)
             .iter()

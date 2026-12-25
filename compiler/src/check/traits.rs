@@ -115,7 +115,7 @@ impl Checker<'_> {
                 continue;
             }
             let body = f.body.is_some();
-            self.type_params = HashMap::from([("Self".to_string(), me)]);
+            self.type_params = HashMap::from_iter([("Self".to_string(), me)]);
             let mut locals = vec![self.trait_local("self", me, f.params[0].name.span, body)];
             let mut params = Vec::new();
             let mut names = Vec::new();
@@ -466,7 +466,7 @@ impl Checker<'_> {
     fn trait_fn_ty(&mut self, tid: u32, j: u32, me: TypeId) -> TypeId {
         let t = &self.traits[tid as usize];
         let m = &t.methods[j as usize];
-        let map = HashMap::from([(t.me, me)]);
+        let map = HashMap::from_iter([(t.me, me)]);
         let (params, ret) = (m.params.clone(), m.ret);
         let mut ps = vec![me];
         ps.extend(params.iter().map(|&p| self.p.types.subst(p, &map)));
@@ -495,7 +495,7 @@ impl Checker<'_> {
     fn default_wrapper(&mut self, owner: Owner, tid: u32, j: u32, me: TypeId) -> FnId {
         let t = &self.traits[tid as usize];
         let m = &t.methods[j as usize];
-        let map = HashMap::from([(t.me, me)]);
+        let map = HashMap::from_iter([(t.me, me)]);
         let (mname, span, names, params, ret) = (
             m.name.clone(),
             m.span,

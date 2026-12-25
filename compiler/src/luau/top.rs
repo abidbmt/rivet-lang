@@ -19,7 +19,7 @@
 //! local, so what decides is how often each name is read, as far as the text
 //! tells (`runs`).
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 
 use super::limits::{Ex, Limits, Read, St};
 
@@ -219,7 +219,7 @@ pub fn write(text: &str, read: &Read) -> String {
     let ast = &read.ast;
     let place = |l: usize| read.tokens[ast.locals[l].tok as usize].clone();
     // Each its own field: two at the top may have one name.
-    let mut taken: HashSet<String> = HashSet::new();
+    let mut taken: HashSet<String> = HashSet::default();
     let mut names = vec![String::new(); ast.locals.len()];
     let mut n = 0;
     for l in 0..ast.locals.len() {

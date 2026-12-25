@@ -328,7 +328,7 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
                 {
                     Some(a) => match value_json(p, tree, a.value, *fty)? {
                         Json::Null => {}
-                        j => out.push((name.clone(), j)),
+                        j => out.push((name.to_string(), j)),
                     },
                     None if default.is_some() || p.types.is_optional(*fty) => {}
                     None => {

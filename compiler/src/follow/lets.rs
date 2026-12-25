@@ -7,11 +7,13 @@
 //! code changes can't be, or the change would be lost, so it stays the one it
 //! is and is followed into.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 
-use super::{Sent, fresh, held, holds_instance, root, stmt_blocks, type_keys};
+use super::{Sent, fresh, held, holds_instance, root, stmt_block, type_keys};
 use crate::source::Span;
 use crate::typed::*;
+use crate::types::TypeId;
 
 /// Every `let` that holds a struct, list or map.
 pub fn holding(p: &Program) -> HashSet<LocalId> {
@@ -32,7 +34,7 @@ pub fn followed(p: &Program, screens: &HashMap<LocalId, TExprId>) -> HashSet<Loc
     let own = |l: &LocalId| lets.contains(l) && held::makes(p, screens[l]);
     let made: HashSet<LocalId> = screens.keys().copied().filter(own).collect();
     let changed = match made.is_empty() {
-        true => HashSet::new(),
+        true => HashSet::default(),
         false => changed(p, made),
     };
     lets.retain(|l| !screens.contains_key(l) || changed.contains(l));
@@ -46,13 +48,9 @@ fn changed(p: &Program, mut lets: HashSet<LocalId>) -> HashSet<LocalId> {
     for &l in &lets {
         keys.extend(type_keys(p, p.locals[l as usize].ty));
     }
-    let all = Sent {
-        keys,
-        others: HashSet::new(),
-        lets: HashSet::new(),
-    };
+    let all = Sent::by_type(p, keys, HashSet::default());
     let by_fn = fresh::writes(p, &all);
-    let mut out: HashSet<LocalId> = HashSet::new();
+    let mut out: HashSet<LocalId> = HashSet::default();
     for b in blocks(p) {
         for s in &b.stmts {
             if let TStmt::Assign {
@@ -64,6 +62,8 @@ fn changed(p: &Program, mut lets: HashSet<LocalId>) -> HashSet<LocalId> {
             }
         }
     }
+    // What a value of each type holds, by type.
+    let mut holds: HashMap<TypeId, BTreeSet<ShowKey>> = HashMap::default();
     for (e, x) in p.exprs.iter().enumerate() {
         let targets = super::changed(p, e as TExprId);
         out.extend(targets.into_iter().filter_map(|t| root(p, t)));
@@ -71,9 +71,10 @@ fn changed(p: &Program, mut lets: HashSet<LocalId>) -> HashSet<LocalId> {
             && let TExprKind::Fn(g) = p.expr(*f).kind
         {
             for &a in args {
-                if let Some(l) = root(p, a)
-                    && !type_keys(p, p.expr(a).ty).is_disjoint(&by_fn[g as usize].keys)
-                {
+                let Some(l) = root(p, a) else { continue };
+                let ty = p.expr(a).ty;
+                let holds = holds.entry(ty).or_insert_with(|| type_keys(p, ty));
+                if !holds.is_disjoint(&by_fn[g as usize].keys) {
                     out.insert(l);
                 }
             }
@@ -94,8 +95,8 @@ fn holds(p: &Program, l: LocalId) -> bool {
 /// is: a value worked out again (`given`), or a name of a block that is made
 /// again (`bound`), itself or through a parameter that is.
 pub fn params(p: &Program, given: &HashSet<TExprId>, bound: &HashSet<LocalId>) -> HashSet<LocalId> {
-    let mut calls: HashMap<LocalId, Vec<TExprId>> = HashMap::new();
-    let mut called: HashSet<TExprId> = HashSet::new();
+    let mut calls: HashMap<LocalId, Vec<TExprId>> = HashMap::default();
+    let mut called: HashSet<TExprId> = HashSet::default();
     for x in &p.exprs {
         if let TExprKind::Call(f, args) = &x.kind
             && let TExprKind::Fn(g) = p.expr(*f).kind
@@ -108,7 +109,7 @@ pub fn params(p: &Program, given: &HashSet<TExprId>, bound: &HashSet<LocalId>) -
     }
     let all: HashSet<LocalId> = p.fns.iter().flat_map(|f| f.params.clone()).collect();
     // Those of a function Roblox or a function value calls.
-    let mut out: HashSet<LocalId> = HashSet::new();
+    let mut out: HashSet<LocalId> = HashSet::default();
     for f in p.fns.iter().filter(|f| f.remote != Remote::No || f.event) {
         out.extend(&f.params);
     }
@@ -143,7 +144,7 @@ pub fn params(p: &Program, given: &HashSet<TExprId>, bound: &HashSet<LocalId>) -
 /// The names a loop, a handler, a function value, `if let` or a `match` gives to a
 /// struct, list or map: `for foe in foes { tag }`.
 pub fn given_names(p: &Program) -> HashSet<LocalId> {
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     for b in blocks(p) {
         for s in &b.stmts {
             match s {
@@ -177,7 +178,7 @@ pub(super) fn pattern_names(arms: &[Arm]) -> Vec<LocalId> {
 /// The names the heads of these blocks give, `for foe in foes`: such a block
 /// is made again, or its row set again, when what one holds changes.
 pub fn bound(p: &Program, remakes: &mut dyn Iterator<Item = TExprId>) -> HashSet<LocalId> {
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     for e in remakes {
         let TExprKind::Remake { body, .. } = &p.expr(e).kind else {
             continue;
@@ -226,7 +227,7 @@ pub fn blocks(p: &Program) -> Vec<&Block> {
 /// among an Instance's children, and not in what runs later. A `let` anywhere
 /// else keeps the value it was given.
 pub fn of_screens(p: &Program) -> HashMap<LocalId, TExprId> {
-    let mut out = HashMap::new();
+    let mut out = HashMap::default();
     for f in &p.fns {
         if holds_instance(p, f.ret) {
             view_block(p, &f.body, &mut out);
@@ -328,10 +329,10 @@ fn view_block(p: &Program, b: &Block, out: &mut HashMap<LocalId, TExprId>) {
         for e in crate::effects::stmt_roots(s) {
             view_expr(p, e, out);
         }
-        if !runs_later(s) {
-            for inner in stmt_blocks(s) {
-                view_block(p, inner, out);
-            }
+        if !runs_later(s)
+            && let Some(inner) = stmt_block(s)
+        {
+            view_block(p, inner, out);
         }
     }
     if let Some(e) = b.tail {

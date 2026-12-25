@@ -3,17 +3,18 @@
 //! into names, fields, parameters and results. Two names with one of them in
 //! common may be two names for one list.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 
 use super::changed;
 use crate::typed::{Block, EnumId, FnId, ListFn, LocalId, Pattern, Place, Program};
-use crate::typed::{StructId, TExprId, TExprKind, TStmt};
+use crate::typed::{Name, StructId, TExprId, TExprKind, TStmt};
 use crate::types::{Ty, TypeId};
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum Node {
     Local(LocalId),
-    Field(StructId, String),
+    Field(StructId, Name),
     /// What a function gives.
     Gives(FnId),
     /// What an enum's cases hold.
@@ -40,7 +41,7 @@ impl Made {
         for (s, def) in p.structs.iter().enumerate() {
             for (name, _, default) in &def.fields {
                 if let Some(d) = default {
-                    let to = m.node(Node::Field(s as StructId, name.clone()));
+                    let to = m.node(Node::Field(s as StructId, *name));
                     m.goes(p, *d, to);
                     m.expr(p, *d, None);
                 }
@@ -75,7 +76,7 @@ impl Made {
     }
 
     pub fn field(&self, s: StructId, f: &str) -> impl Iterator<Item = TExprId> + '_ {
-        self.of(Node::Field(s, f.to_string()))
+        self.of(Node::Field(s, f.into()))
     }
 
     /// What a change in `target`, the list or map written before it, changes.
@@ -160,7 +161,7 @@ impl Made {
             TExprKind::Local(l) => self.local_goes(*l, to),
             TExprKind::Field(o, f) => {
                 if let Ty::Struct(s, _) | Ty::Entity(s) = p.types.get(p.expr(*o).ty) {
-                    let from = self.node(Node::Field(*s, f.clone()));
+                    let from = self.node(Node::Field(*s, *f));
                     self.to[from].push(to);
                 } else {
                     self.may[to].insert(e);
@@ -239,7 +240,7 @@ impl Made {
             TExprKind::Local(l) => out.push(self.node(Node::Local(*l))),
             TExprKind::Field(o, f) => {
                 if let Ty::Struct(s, _) | Ty::Entity(s) = p.types.get(p.expr(*o).ty) {
-                    out.push(self.node(Node::Field(*s, f.clone())));
+                    out.push(self.node(Node::Field(*s, *f)));
                 }
             }
             TExprKind::Index(o, _) | TExprKind::ListIndex(o, _) => self.holders(p, *o, out),
@@ -292,7 +293,7 @@ impl Made {
                     }
                     Place::Field(o, f) => {
                         if let Ty::Struct(s, _) | Ty::Entity(s) = p.types.get(p.expr(*o).ty) {
-                            let to = self.node(Node::Field(*s, f.clone()));
+                            let to = self.node(Node::Field(*s, *f));
                             self.goes(p, *value, to);
                         }
                     }
@@ -357,13 +358,13 @@ impl Made {
             }
             TExprKind::NewStruct(s, fields) => {
                 for (f, v) in fields {
-                    let to = self.node(Node::Field(*s, f.clone()));
+                    let to = self.node(Node::Field(*s, *f));
                     self.goes(p, *v, to);
                 }
             }
             TExprKind::EntityAdd(s, fields) => {
                 for (i, v) in fields {
-                    let f = p.structs[*s as usize].fields[*i as usize].0.clone();
+                    let f = p.structs[*s as usize].fields[*i as usize].0;
                     let to = self.node(Node::Field(*s, f));
                     self.goes(p, *v, to);
                 }

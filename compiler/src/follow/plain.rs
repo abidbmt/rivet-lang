@@ -7,10 +7,11 @@
 //! `label.Text = "{picked.len()}"` in it is a line like any other: only
 //! making the block again runs it again.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 
 use super::lets::runs_later;
-use super::{Sent, Through, closure_body, each_keys, making, parts, read_keys, stmt_blocks};
+use super::{Sent, Through, closure_body, each_keys, making, parts, read_keys, stmt_block};
 use crate::typed::*;
 
 type Keys = BTreeSet<ShowKey>;
@@ -25,18 +26,10 @@ pub fn own_lines(
     found: &Through,
 ) -> HashMap<TExprId, Keys> {
     if found.remakes.is_empty() {
-        return HashMap::new();
+        return HashMap::default();
     }
-    let all = Sent {
-        keys: mk
-            .keys
-            .iter()
-            .chain(holds.values().flatten())
-            .cloned()
-            .collect(),
-        others: HashSet::new(),
-        lets: mk.lets.clone(),
-    };
+    let keys = mk.keys.iter().chain(holds.values().flatten());
+    let all = Sent::by_type(p, keys.cloned().collect(), mk.lets.clone());
     let plain = Plain::new(p, &all, found);
     let of = |e: &TExprId| (*e, plain.of(*e, parts::compared(p, *e)));
     found.remakes.iter().map(|(e, _)| of(e)).collect()
@@ -91,7 +84,7 @@ impl<'a> Plain<'a> {
             lazy: found.lazy.values().flatten().copied().collect(),
             blocks: found.remakes.iter().map(|(e, k)| (*e, k)).collect(),
             later: making::later(p),
-            by_fn: HashMap::new(),
+            by_fn: HashMap::default(),
         };
         let mut todo: Vec<FnId> = Vec::new();
         let note = |x: TExprId, todo: &mut Vec<FnId>| {
@@ -227,7 +220,7 @@ impl<'a> Plain<'a> {
                 }
             }
             TExprKind::Closure { body, .. } if self.later.contains(&e) => {
-                return self.kept(body, &[], roots, &mut HashSet::new(), out);
+                return self.kept(body, &[], roots, &mut HashSet::default(), out);
             }
             TExprKind::Remake { owner, body, .. } if let Some(keys) = self.blocks.get(&e) => {
                 self.expr(*owner, roots, out);
@@ -315,9 +308,9 @@ impl<'a> Plain<'a> {
                 roots.insert(*v, from);
             }
         }
-        for inner in stmt_blocks(s) {
+        if let Some(inner) = stmt_block(s) {
             match runs_later(s) && !matches!(s, TStmt::Client { .. } | TStmt::Defer { .. }) {
-                true => self.kept(inner, &[], roots, &mut HashSet::new(), out),
+                true => self.kept(inner, &[], roots, &mut HashSet::default(), out),
                 false => self.block(inner, roots, out),
             }
         }

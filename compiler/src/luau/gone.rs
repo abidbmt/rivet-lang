@@ -4,7 +4,7 @@
 //! read for then stays as it was (`runtime`'s `rivet_stay`), rather than
 //! stop the line of the game whose change asked for it.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
@@ -82,7 +82,7 @@ impl Gone {
     /// Whether working `e` out may read an entity's field, with the names it
     /// works out again first.
     pub fn reads(&self, p: &Program, e: TExprId) -> bool {
-        self.through(p, e, &mut HashSet::new())
+        self.through(p, e, &mut HashSet::default())
     }
 
     fn through(&self, p: &Program, e: TExprId, seen: &mut HashSet<LocalId>) -> bool {

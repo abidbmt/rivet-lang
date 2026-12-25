@@ -35,7 +35,7 @@
 //! - Instances, Roblox enums and other Roblox values: nothing in the buffer.
 //!   They go in a table beside it, in order, as Roblox sends them.
 
-use std::collections::HashMap;
+use crate::fast::HashMap;
 
 use super::{Writer, field_access, is_luau_name};
 use crate::ranges::Bounds;
@@ -65,7 +65,7 @@ pub(super) struct Fuse {
     pub parts: HashMap<String, Vec<(String, String)>>,
     /// Names given such a field, `let at = e.at`, by name, with the field:
     /// they are never written, and their parts are its parts' locals.
-    pub aliases: HashMap<LocalId, String>,
+    pub aliases: HashMap<LocalId, crate::name::Name>,
     /// The bytes of each item, when they never vary: the `for` then goes
     /// over where each item starts.
     pub each: Option<u32>,
@@ -82,7 +82,7 @@ impl Fuse {
             TExprKind::Local(l) => self.aliases.get(l)?,
             _ => return None,
         };
-        let parts = self.parts.get(field)?;
+        let parts = self.parts.get(field.as_str())?;
         parts
             .iter()
             .find(|(n, _)| n == part)
@@ -1570,7 +1570,7 @@ impl Shapes<'_> {
                     Some(Sent::Nearest { step, turn }) => shape.rounded(Step(step), turn.map(Step)),
                     _ => shape,
                 };
-                (n.clone(), shape)
+                (n.to_string(), shape)
             })
             .collect()
     }
@@ -1660,7 +1660,7 @@ impl Writer<'_> {
     pub(super) fn sent_shapes(&self) -> Shapes<'_> {
         Shapes {
             p: self.p,
-            bounds: &self.bounds,
+            bounds: &self.facts.bounds,
         }
     }
 
@@ -1686,7 +1686,7 @@ impl Writer<'_> {
             let def = &self.p.structs[s as usize];
             for (name, _, default) in &def.fields {
                 if let Some(d) = default.filter(|_| def.unsent(name)) {
-                    found.push(((s, name.clone()), d));
+                    found.push(((s, *name), d));
                 }
             }
         }
@@ -1705,7 +1705,7 @@ impl Writer<'_> {
         def.fields
             .iter()
             .filter(|(n, _, d)| def.unsent(n) && d.is_some())
-            .map(|(n, _, _)| (n.clone(), self.unsent[&(s, n.clone())].clone()))
+            .map(|(n, _, _)| (n.to_string(), self.unsent[&(s, *n)].clone()))
             .collect()
     }
 
@@ -1767,7 +1767,7 @@ impl Writer<'_> {
         let (mut whole, mut read) = (0, Vec::new());
         p.each_expr_in_block(body, &mut |e| match &p.expr(e).kind {
             TExprKind::Local(x) if *x == item => whole += 1,
-            TExprKind::Field(o, name) if is(*o, item) => read.push(name.clone()),
+            TExprKind::Field(o, name) if is(*o, item) => read.push(name.to_string()),
             _ => {}
         });
         if whole != read.len() {
@@ -1776,10 +1776,10 @@ impl Writer<'_> {
         // A Vector3, Vector2 or Color3 field read only by its parts, as is
         // or through names given it that are never written, is read as its
         // parts.
-        let mut part_of: HashMap<TExprId, Vec<String>> = HashMap::new();
-        let mut local_uses: HashMap<LocalId, usize> = HashMap::new();
+        let mut part_of: HashMap<TExprId, Vec<String>> = HashMap::default();
+        let mut local_uses: HashMap<LocalId, usize> = HashMap::default();
         p.each_expr_in_block(body, &mut |e| match &p.expr(e).kind {
-            TExprKind::Field(o, part) => part_of.entry(*o).or_default().push(part.clone()),
+            TExprKind::Field(o, part) => part_of.entry(*o).or_default().push(part.to_string()),
             TExprKind::Local(l) => *local_uses.entry(*l).or_default() += 1,
             _ => {}
         });
@@ -1798,8 +1798,8 @@ impl Writer<'_> {
             used > 0 && part_of[&e].iter().all(|n| names.contains(&n.as_str()))
         };
         let shapes = self.field_shapes(*t);
-        let mut parts: HashMap<String, Vec<(String, String)>> = HashMap::new();
-        let mut aliases: HashMap<LocalId, String> = HashMap::new();
+        let mut parts: HashMap<String, Vec<(String, String)>> = HashMap::default();
+        let mut aliases: HashMap<LocalId, crate::name::Name> = HashMap::default();
         for (name, shape) in &shapes {
             let names = parts_of(shape);
             if names.is_empty() || !read.contains(name) {
@@ -1839,7 +1839,7 @@ impl Writer<'_> {
             if fits {
                 parts.insert(name.clone(), Vec::new());
                 for a in found {
-                    aliases.insert(a, name.clone());
+                    aliases.insert(a, name.as_str().into());
                 }
             }
         }
@@ -1853,7 +1853,7 @@ impl Writer<'_> {
             taken.push(n.clone());
             n
         };
-        let mut fields: HashMap<String, String> = HashMap::new();
+        let mut fields: HashMap<String, String> = HashMap::default();
         // Each field with its shape, a packed one's digits each by name, and
         // one that is never sent as any that is read whole.
         let unsent = self.left_out(*t);

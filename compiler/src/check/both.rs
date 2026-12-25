@@ -256,7 +256,7 @@ impl Checker<'_> {
     /// Puts each `let` of the top level that a function makes on both sides,
     /// where each side would make the same.
     pub(super) fn made_on_both(&mut self) {
-        let mut tops: HashMap<LocalId, Option<TExprId>> = HashMap::new();
+        let mut tops: HashMap<LocalId, Option<TExprId>> = HashMap::default();
         let mut asked: Vec<(LocalId, TExprId)> = Vec::new();
         for s in &self.p.body.stmts {
             let TStmt::Let { local, value, .. } = s else {
@@ -272,14 +272,14 @@ impl Checker<'_> {
             return;
         }
         let same = SameAgain::new(&self.p, self.parts);
-        let mut both: HashSet<LocalId> = HashSet::new();
+        let mut both: HashSet<LocalId> = HashSet::default();
         for (l, value) in asked {
             let alone = Alone {
                 c: self,
                 tops: &tops,
                 both: &both,
-                fns: HashSet::new(),
-                lets: HashSet::new(),
+                fns: HashSet::default(),
+                lets: HashSet::default(),
                 values: Vec::new(),
                 calls: false,
                 todo: Vec::new(),

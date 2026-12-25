@@ -8,7 +8,7 @@
 //! wants, when the place says one, so `.Neon` knows its enum and `[:]` its
 //! map.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::assets::found::{Found, Holds};
 use crate::assets::model;
@@ -80,8 +80,8 @@ pub fn check_names(
             sent_away: said,
             ..Program::default()
         },
-        scopes: vec![HashMap::new()],
-        top: HashMap::new(),
+        scopes: vec![HashMap::default()],
+        top: HashMap::default(),
         diags: Vec::new(),
         fns: vec![FnCtx {
             ret: None,
@@ -92,32 +92,32 @@ pub fn check_names(
             id: None,
         }],
         owner: None,
-        roblox_kids: HashMap::new(),
+        roblox_kids: HashMap::default(),
         aim: None,
         aim_buttons: Vec::new(),
         parts,
         cur: 0,
-        tops: vec![HashMap::new(); modules],
-        top_scopes: vec![HashMap::new(); modules],
-        declared: vec![HashMap::new(); modules],
-        pkg_uses: vec![HashSet::new(); modules],
-        lines: HashMap::new(),
+        tops: vec![HashMap::default(); modules],
+        top_scopes: vec![HashMap::default(); modules],
+        declared: vec![HashMap::default(); modules],
+        pkg_uses: vec![HashSet::default(); modules],
+        lines: HashMap::default(),
         language: None,
-        game_names: HashMap::new(),
-        brought: HashMap::new(),
+        game_names: HashMap::default(),
+        brought: HashMap::default(),
         in_defaults: false,
-        unmade: HashSet::new(),
-        spread_taken: HashSet::new(),
+        unmade: HashSet::default(),
+        spread_taken: HashSet::default(),
         passing: None,
-        callers_lives: HashSet::new(),
+        callers_lives: HashSet::default(),
         line_reader: None,
-        shown_lines: HashSet::new(),
-        from_tuple: HashMap::new(),
+        shown_lines: HashSet::default(),
+        from_tuple: HashMap::default(),
         const_reads: Vec::new(),
         below: Vec::new(),
         turned_away: Vec::new(),
-        every_case_fns: HashSet::new(),
-        product_names: HashMap::new(),
+        every_case_fns: HashSet::default(),
+        product_names: HashMap::default(),
         in_test: false,
         plays: Vec::new(),
         screen_presses: Vec::new(),
@@ -125,24 +125,24 @@ pub fn check_names(
         escapes: Vec::new(),
         looping: None,
         in_bench: None,
-        pinned: HashMap::new(),
+        pinned: HashMap::default(),
         looped: None,
-        through: HashSet::new(),
+        through: HashSet::default(),
         as_is: None,
-        type_params: HashMap::new(),
+        type_params: HashMap::default(),
         aliases: Vec::new(),
         traits: Vec::new(),
-        bounds: HashMap::new(),
-        witnesses: HashMap::new(),
-        conforms: HashMap::new(),
-        of_alias: HashMap::new(),
-        iterators: HashSet::new(),
-        moves: HashSet::new(),
-        asset_kids: HashMap::new(),
+        bounds: HashMap::default(),
+        witnesses: HashMap::default(),
+        conforms: HashMap::default(),
+        of_alias: HashMap::default(),
+        iterators: HashSet::default(),
+        moves: HashSet::default(),
+        asset_kids: HashMap::default(),
         defaulted: Vec::new(),
-        show_fns: HashMap::new(),
+        show_fns: HashMap::default(),
         show_order: Vec::new(),
-        walk_fns: HashMap::new(),
+        walk_fns: HashMap::default(),
         walked: None,
         walkers: Vec::new(),
         walk_names: 0,
@@ -155,19 +155,19 @@ pub fn check_names(
             at,
             ..Names::default()
         },
-        made_by: HashMap::new(),
-        nil_told: HashSet::new(),
+        made_by: HashMap::default(),
+        nil_told: HashSet::default(),
         may_be_nil: None,
-        use_near: HashSet::new(),
+        use_near: HashSet::default(),
         below_reads: Vec::new(),
-        promised: HashSet::new(),
+        promised: HashSet::default(),
         told: Vec::new(),
         left: None,
         gone: false,
-        too_wide: HashSet::new(),
+        too_wide: HashSet::default(),
         naming: None,
-        top_vars: HashSet::new(),
-        one_side: HashMap::new(),
+        top_vars: HashSet::default(),
+        one_side: HashMap::default(),
         not_same: Vec::new(),
         told_once: Vec::new(),
         across: Vec::new(),
@@ -728,7 +728,7 @@ struct Checker<'a> {
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
     /// The fields whose defaults aren't checked yet (`field_defaults`).
-    unmade: HashSet<(StructId, String)>,
+    unmade: HashSet<(StructId, Name)>,
     /// Each `list...` a call took as the values of a `T...` parameter.
     spread_taken: HashSet<ExprId>,
     /// What a call's line gives it besides its values, `until x` and the
@@ -1551,11 +1551,11 @@ impl<'a> Checker<'a> {
     /// makes a struct, `inner: Inner = Inner()`, holds that one's defaults
     /// too, so those come before it, wherever either struct is written.
     fn field_defaults(&mut self, all: &[FieldDefault]) {
-        let mut of: HashMap<StructId, Vec<usize>> = HashMap::new();
+        let mut of: HashMap<StructId, Vec<usize>> = HashMap::default();
         for (i, f) in all.iter().enumerate() {
             of.entry(f.of).or_default().push(i);
             if f.value.is_some() {
-                self.unmade.insert((f.of, f.name.text.clone()));
+                self.unmade.insert((f.of, f.name.text.as_str().into()));
             }
         }
         let tree = self.tree;
@@ -1615,7 +1615,7 @@ impl<'a> Checker<'a> {
         let d = f.value.map(|d| self.expr_to(d, ty));
         self.in_defaults = false;
         self.p.structs[f.of as usize].fields[f.field].2 = d;
-        self.unmade.remove(&(f.of, f.name.text.clone()));
+        self.unmade.remove(&(f.of, f.name.text.as_str().into()));
         self.sent_attr(f.of, f.attrs, ty, d, f.name);
         self.type_params.clear();
     }
@@ -3246,7 +3246,7 @@ impl<'a> Checker<'a> {
         let (params, args) = match self.p.types.get(owner) {
             Ty::Struct(s, args) => (&self.p.structs[*s as usize].params, args),
             Ty::OwnEnum(e, args) => (&self.p.enums[*e as usize].params, args),
-            _ => return HashMap::new(),
+            _ => return HashMap::default(),
         };
         params.iter().copied().zip(args.iter().copied()).collect()
     }
@@ -3889,7 +3889,7 @@ impl<'a> Checker<'a> {
                     } => {
                         // An asset struct's are read already.
                         if self.p.structs[sid as usize].asset {
-                            let done = self.p.structs[sid as usize].fields[fields.len()].clone();
+                            let done = self.p.structs[sid as usize].fields[fields.len()];
                             fields.push(done);
                             was.push(None);
                             continue;
@@ -3899,14 +3899,14 @@ impl<'a> Checker<'a> {
                         self.names.defs.push((name.span, Sym::Field(sid, fi)));
                         if fields
                             .iter()
-                            .any(|(n, _, _): &(String, _, _)| *n == name.text)
+                            .any(|(n, _, _): &(Name, _, _)| *n == name.text)
                         {
                             self.error(name.span, format!("`{}` is already a field", name.text));
                         }
                         if self.p.structs[sid as usize].input.is_some() {
                             // An `Aim`'s state is whether it is held.
                             let t = self.action(sid, attrs, name, t, *default);
-                            fields.push((name.text.clone(), t, None));
+                            fields.push((name.text.as_str().into(), t, None));
                             was.push(None);
                             continue;
                         }
@@ -3928,14 +3928,16 @@ impl<'a> Checker<'a> {
                             value: *default,
                             module,
                         });
-                        fields.push((name.text.clone(), t, None));
+                        fields.push((name.text.as_str().into(), t, None));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
                         self.again_attr(sid, attrs, t, name);
                         self.private_attr(sid, attrs, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
-                            self.p.structs[sid as usize].life.push(name.text.clone());
+                            self.p.structs[sid as usize]
+                                .life
+                                .push(name.text.as_str().into());
                         }
                         let old = self.was(attrs);
                         if let Some((_, at)) = &old {
@@ -4228,10 +4230,7 @@ impl<'a> Checker<'a> {
         let part = self.p.types.optional(part);
         self.p.structs.push(StructDef {
             name: "Aim".to_string(),
-            fields: vec![
-                ("at".to_string(), at, None),
-                ("part".to_string(), part, None),
-            ],
+            fields: vec![("at".into(), at, None), ("part".into(), part, None)],
             saved: false,
             per_player: false,
             fresh: None,
@@ -4293,7 +4292,7 @@ impl<'a> Checker<'a> {
             } else {
                 t
             };
-            fields.push((name.to_string(), t, None));
+            fields.push((name.into(), t, None));
         }
         self.p.structs[sid as usize].fields = fields;
         self.roblox_kids.insert(which, sid);
@@ -4306,7 +4305,7 @@ impl<'a> Checker<'a> {
     fn kid_fields(&mut self, sid: StructId, kids: &[tree::Child]) {
         let api = api();
         let class = self.p.structs[sid as usize].children.unwrap() as usize;
-        let mut fields: Vec<(String, TypeId, Option<TExprId>)> = Vec::new();
+        let mut fields: Vec<(Name, TypeId, Option<TExprId>)> = Vec::new();
         for (i, kid) in kids.iter().enumerate() {
             self.names
                 .defs
@@ -4353,7 +4352,7 @@ impl<'a> Checker<'a> {
                             )
                             .help("`Controller: AnimationController { Animator: Animator }`"),
                         );
-                        fields.push((kid.name.text.clone(), ERROR, None));
+                        fields.push((kid.name.text.as_str().into(), ERROR, None));
                         continue;
                     };
                     let name = format!("{}.{}", self.p.structs[sid as usize].name, kid.name.text);
@@ -4383,7 +4382,7 @@ impl<'a> Checker<'a> {
                 );
                 self.error(self.tree.ty(kid.ty).span, msg);
             }
-            fields.push((kid.name.text.clone(), ty, None));
+            fields.push((kid.name.text.as_str().into(), ty, None));
         }
         self.p.structs[sid as usize].fields = fields;
     }
@@ -4393,7 +4392,7 @@ impl<'a> Checker<'a> {
     fn saved_fields(
         &mut self,
         sid: StructId,
-        fields: &[(String, TypeId, Option<TExprId>)],
+        fields: &[(Name, TypeId, Option<TExprId>)],
         spans: &[Span],
         span: Span,
     ) {
@@ -4424,7 +4423,7 @@ impl<'a> Checker<'a> {
                 self.diags.push(Diagnostic::new(at, msg).help(help));
             }
             match default {
-                Some(d) => given.push((name.clone(), *d)),
+                Some(d) => given.push((*name, *d)),
                 None => {
                     let msg = if saved {
                         format!("`{name}` needs a default: a new player starts with it")
@@ -4480,7 +4479,7 @@ impl<'a> Checker<'a> {
     fn tag_fields(
         &mut self,
         base: u32,
-        fields: &[(String, TypeId, Option<TExprId>)],
+        fields: &[(Name, TypeId, Option<TExprId>)],
         members: &[tree::Member],
     ) {
         let api = api();
@@ -4720,7 +4719,7 @@ impl<'a> Checker<'a> {
             let t = self.asset_item(sid, attrs, name, t, *default);
             self.p.structs[sid as usize]
                 .fields
-                .push((name.text.clone(), t, None));
+                .push((name.text.as_str().into(), t, None));
         }
     }
 
@@ -5250,7 +5249,7 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let t = self.asset_piece(&format!("{name}.{}", c.name), c, path);
-            fields.push((c.name.clone(), t, None));
+            fields.push((c.name.as_str().into(), t, None));
         }
         self.p.structs[sid as usize].fields = fields;
         self.p.types.add(Ty::Kids(sid))
@@ -5628,7 +5627,7 @@ impl<'a> Checker<'a> {
                 let first = self.p.structs[sid as usize]
                     .fields
                     .first()
-                    .map_or("chop".to_string(), |f| f.0.clone());
+                    .map_or("chop".to_string(), |f| f.0.to_string());
                 format!("`{n}.of(x)` reads one asset: `{n}.of(x).{first}`")
             } else if self.p.structs[sid as usize]
                 .fields
@@ -6528,14 +6527,14 @@ impl<'a> Checker<'a> {
     /// No two saved structs keep their saves in one data store, and no two
     /// tag structs one tag: a renamed one's old name is no other's.
     fn kept_names(&mut self) {
-        let mut seen: HashMap<(bool, String), StructId> = HashMap::new();
+        let mut seen: HashMap<(bool, String), StructId> = HashMap::default();
         for sid in 0..self.p.structs.len() as StructId {
             let def = &self.p.structs[sid as usize];
             if (def.saved || def.tag.is_some()) && def.kept_as.is_none() {
                 seen.insert((def.saved, def.name.clone()), sid);
             }
         }
-        let mut by_old: HashMap<(bool, String), StructId> = HashMap::new();
+        let mut by_old: HashMap<(bool, String), StructId> = HashMap::default();
         for sid in 0..self.p.structs.len() as StructId {
             let def = &self.p.structs[sid as usize];
             let Some((old, at)) = def.kept_as.clone() else {
@@ -6986,7 +6985,7 @@ impl<'a> Checker<'a> {
             }
             let def = &mut self.p.structs[sid as usize];
             let list = if again { &mut def.again } else { &mut def.once };
-            list.push(name.text.clone());
+            list.push(name.text.as_str().into());
         }
     }
 
@@ -8330,7 +8329,7 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|&t| (self.p.types.name(t), t))
             .collect();
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         for &l in &params {
             let name = self.p.locals[l as usize].name.clone();
             self.scopes.last_mut().unwrap().insert(name, l);
@@ -8394,7 +8393,7 @@ impl<'a> Checker<'a> {
     // ---- Blocks and statements ----
 
     fn block(&mut self, b: &tree::Block, want: Want) -> Block {
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let out = self.block_stmts(&b.stmts, want, b.span);
         self.scopes.pop();
         out
@@ -9633,7 +9632,7 @@ impl<'a> Checker<'a> {
             let held = self.p.add(TExprKind::Local(whole), ty, qspan);
             let part = self
                 .p
-                .add(TExprKind::Field(held, field.text.clone()), t, qspan);
+                .add(TExprKind::Field(held, field.text.as_str().into()), t, qspan);
             self.bind_part(sub, part, side, span, out, "a struct's pattern");
         }
     }
@@ -10247,7 +10246,7 @@ impl<'a> Checker<'a> {
                                 );
                             }
                             let ty = self.p.types.from_api(ty);
-                            (Place::Field(o, field.text.clone()), ty)
+                            (Place::Field(o, field.text.as_str().into()), ty)
                         }
                         Some((_, Member::Callback(_))) => {
                             self.callback(field.span, &field.text);
@@ -10297,7 +10296,7 @@ impl<'a> Checker<'a> {
                             }
                             Some(&(_, ty, _)) => {
                                 let ty = self.of_args(oty, ty);
-                                (Place::Field(o, field.text.clone()), ty)
+                                (Place::Field(o, field.text.as_str().into()), ty)
                             }
                             None => {
                                 let near = Self::nearest(
@@ -10328,7 +10327,7 @@ impl<'a> Checker<'a> {
                             .p
                             .types
                             .from_api_in(&api().datatypes[d as usize].fields[&field.text], &env);
-                        (Place::Field(o, field.text.clone()), ty)
+                        (Place::Field(o, field.text.as_str().into()), ty)
                     }
                     Ty::Optional(_) => {
                         if let Some((what, help)) =
@@ -10490,7 +10489,7 @@ impl<'a> Checker<'a> {
             };
             let on = self.p.add(TExprKind::Bool(true), BOOL, span);
             out.stmts.push(TStmt::Assign {
-                place: Place::Field(o, "RichText".to_string()),
+                place: Place::Field(o, "RichText".into()),
                 value: on,
                 span,
             });
@@ -10501,12 +10500,12 @@ impl<'a> Checker<'a> {
                 self.p.expr(o).span,
             );
             out.stmts.push(TStmt::Assign {
-                place: Place::Field(o2, "AutoLocalize".to_string()),
+                place: Place::Field(o2, "AutoLocalize".into()),
                 value: off,
                 span,
             });
             out.stmts.push(TStmt::Assign {
-                place: Place::Field(o, "Text".to_string()),
+                place: Place::Field(o, "Text".into()),
                 value: v,
                 span,
             });
@@ -10527,7 +10526,7 @@ impl<'a> Checker<'a> {
             };
             let current = match &place {
                 Place::Local(l) => self.p.add(TExprKind::Local(*l), ty, tspan),
-                Place::Field(o, f) => self.p.add(TExprKind::Field(*o, f.clone()), ty, tspan),
+                Place::Field(o, f) => self.p.add(TExprKind::Field(*o, *f), ty, tspan),
                 // A count or a sum kept per key: a missing entry is 0.
                 Place::Index(o, k) => {
                     if ty == ERROR {
@@ -10809,7 +10808,7 @@ impl<'a> Checker<'a> {
         };
         let read = match &place {
             Place::Local(l) => self.p.add(TExprKind::Local(*l), ty, span),
-            Place::Field(o, f) => self.p.add(TExprKind::Field(*o, f.clone()), ty, span),
+            Place::Field(o, f) => self.p.add(TExprKind::Field(*o, *f), ty, span),
             Place::ListIndex(o, k) => self.p.add(TExprKind::ListIndex(*o, *k), ty, span),
             Place::Index(..) => unreachable!(),
         };
@@ -10829,7 +10828,7 @@ impl<'a> Checker<'a> {
             Place::Field(o, f) => Some(vec![
                 enum_no,
                 *o,
-                self.p.add(TExprKind::String(f.clone()), STRING, span),
+                self.p.add(TExprKind::String(f.to_string()), STRING, span),
             ]),
             Place::Local(l) if self.top_vars.contains(l) => Some(vec![
                 enum_no,
@@ -11147,7 +11146,7 @@ impl<'a> Checker<'a> {
             return;
         }
         let (once, at) = (ctx.once, self.scopes.len() + 1);
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         self.fns.push(FnCtx {
             ret: None,
             loops: 0,
@@ -11649,7 +11648,7 @@ impl<'a> Checker<'a> {
         fill: impl FnOnce(&mut Self, &mut Block),
     ) {
         let mut body = Block::default();
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         fill(self, &mut body);
         self.scopes.pop();
         self.remade(owner, span, out, body);
@@ -11761,7 +11760,7 @@ impl<'a> Checker<'a> {
         // a top-level `client let`'s on each client.
         let mut rest = Block::default();
         let saved = self.owner.replace(local);
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let body = self.block_stmts(&block.stmts, Want::Nothing, block.span);
         let named = self.scopes.pop().unwrap_or_default();
         self.owner = saved;
@@ -12064,7 +12063,10 @@ impl<'a> Checker<'a> {
                 if matches!(self.p.types.get(self.p.expr(holder).ty),
                     Ty::Struct(sid, _) if !self.p.structs[*sid as usize].value) =>
             {
-                Some(vec![holder, self.p.add(TExprKind::String(f), STRING, span)])
+                Some(vec![
+                    holder,
+                    self.p.add(TExprKind::String(f.into()), STRING, span),
+                ])
             }
             TExprKind::Local(l) if self.top_vars.contains(&l) => Some(vec![
                 self.p.add(TExprKind::Nil, NIL, span),
@@ -12091,7 +12093,7 @@ impl<'a> Checker<'a> {
     /// The body of a handler, which runs later: its own function, where
     /// `return` leaves the handler.
     fn handler(&mut self, params: &[(LocalId, String)], block: &tree::Block, once: bool) -> Block {
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         for (l, name) in params {
             if name != "_" {
                 self.scopes.last_mut().unwrap().insert(name.clone(), *l);
@@ -12263,7 +12265,7 @@ impl<'a> Checker<'a> {
                 return;
             }
         };
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let (kn, ks) = &names[0];
         let key = (kn != "_").then(|| self.new_local(kn, k, false, *ks));
         let (vn, vs) = &names[1];
@@ -12300,7 +12302,7 @@ impl<'a> Checker<'a> {
             return;
         };
         let name = name.clone();
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let key = (name != "_").then(|| self.new_local(&name, t, false, p.span));
         self.fns.last_mut().unwrap().loops += 1;
         let body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
@@ -12517,7 +12519,7 @@ impl<'a> Checker<'a> {
             return;
         };
         let (place_name, place_span) = (place_name.clone(), place.span);
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let key = (place_name != "_").then(|| self.new_local(&place_name, INT, false, place_span));
         let mut pre = Block::default();
         let q = self.tree.pat(parts.1);
@@ -12647,7 +12649,7 @@ impl<'a> Checker<'a> {
                 }
             };
             let p = self.tree.pat(pat);
-            self.scopes.push(HashMap::new());
+            self.scopes.push(HashMap::default());
             let mut pre = Block::default();
             let var = match &p.kind {
                 PatKind::Name(name) => {
@@ -12690,7 +12692,7 @@ impl<'a> Checker<'a> {
             self.planned(p.span, "this pattern after `for`");
             return;
         };
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let var = (name != "_").then(|| self.new_local(name, INT, false, p.span));
         self.fns.last_mut().unwrap().loops += 1;
         let body = self.block_stmts(&body.stmts, Want::Nothing, body.span);
@@ -13208,7 +13210,7 @@ impl<'a> Checker<'a> {
                 let first = self.p.structs[s as usize]
                     .fields
                     .first()
-                    .map_or("chop".to_string(), |f| f.0.clone());
+                    .map_or("chop".to_string(), |f| f.0.to_string());
                 self.error(
                     span,
                     format!("`{name}` is an asset struct: `{name}.of(x).{first}` is its `{first}` loaded on x"),
@@ -13665,7 +13667,7 @@ impl<'a> Checker<'a> {
         let case = &def.cases[ci];
         // A generic enum's types come from where the case is made, or from
         // its values: `let o: Outcome[int] = .Waiting`, `Outcome.Done(5)`.
-        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut found: HashMap<TypeId, TypeId> = HashMap::default();
         if let Some(h) = hint
             && let Ty::OwnEnum(he, hargs) = self.p.types.get(self.p.types.strip_optional(h)).clone()
             && he == e
@@ -13841,7 +13843,7 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> TExprId {
         let def = self.p.enums[e as usize].clone();
-        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut found: HashMap<TypeId, TypeId> = HashMap::default();
         if let Some(h) = hint
             && let Ty::List(item) = self.p.types.get(self.p.types.strip_optional(h)).clone()
             && let Ty::OwnEnum(he, hargs) = self.p.types.get(item).clone()
@@ -14073,7 +14075,7 @@ impl<'a> Checker<'a> {
                     .filter(|(i, (f, _, d))| {
                         d.is_none()
                             && !values.iter().any(|(j, _)| *j == *i as u32)
-                            && !meant.contains(f)
+                            && !meant.iter().any(|m| f == m)
                     })
                     .map(|(_, (f, _, _))| f.as_str())
                     .collect();
@@ -14238,13 +14240,9 @@ impl<'a> Checker<'a> {
         let api = api();
         let def = &self.p.structs[sid as usize];
         let base = def.tag.or(def.children).unwrap() as usize;
-        let names: Vec<String> = def
-            .fields
-            .iter()
-            .map(|(n, _, _)| n.clone())
-            .chain(api.member_names(base).into_iter().map(str::to_string))
-            .collect();
-        let near = Self::nearest(&field.text, names.iter().map(String::as_str));
+        let names = def.fields.iter().map(|(n, _, _)| n.as_str());
+        let names = names.chain(api.member_names(base));
+        let near = Self::nearest(&field.text, names);
         let what = if def.children.is_some() {
             "child"
         } else {
@@ -14635,7 +14633,7 @@ impl<'a> Checker<'a> {
                 let model = self.p.types.optional(model);
                 let f = self
                     .p
-                    .add(TExprKind::Field(o, field.text.clone()), model, span);
+                    .add(TExprKind::Field(o, field.text.as_str().into()), model, span);
                 let sid = self.roblox_kids("Character");
                 let ty = self.p.types.add(Ty::Kids(sid));
                 let ty = self.p.types.optional(ty);
@@ -14662,7 +14660,7 @@ impl<'a> Checker<'a> {
                 Some((_, Member::Prop { ty, .. })) => {
                     let ty = self.p.types.from_api(ty);
                     self.p
-                        .add(TExprKind::Field(o, field.text.clone()), ty, span)
+                        .add(TExprKind::Field(o, field.text.as_str().into()), ty, span)
                 }
                 Some((_, Member::Event(params))) => {
                     let many = params.last().is_some_and(|p| p.name == "...");
@@ -14672,7 +14670,7 @@ impl<'a> Checker<'a> {
                         .collect();
                     let ty = self.p.types.add(Ty::Signal(ps, many));
                     self.p
-                        .add(TExprKind::Field(o, field.text.clone()), ty, span)
+                        .add(TExprKind::Field(o, field.text.as_str().into()), ty, span)
                 }
                 Some((_, Member::Method(_))) => {
                     self.error(
@@ -14698,7 +14696,7 @@ impl<'a> Checker<'a> {
                     let env = data_env(d, &args);
                     let ty = self.p.types.from_api_in(t, &env);
                     self.p
-                        .add(TExprKind::Field(o, field.text.clone()), ty, span)
+                        .add(TExprKind::Field(o, field.text.as_str().into()), ty, span)
                 }
                 None => {
                     let dt = &api.datatypes[d as usize];
@@ -14730,7 +14728,7 @@ impl<'a> Checker<'a> {
                     Some(&(_, ty, _)) => {
                         let ty = self.of_args(oty, ty);
                         self.p
-                            .add(TExprKind::Field(o, field.text.clone()), ty, span)
+                            .add(TExprKind::Field(o, field.text.as_str().into()), ty, span)
                     }
                     None => {
                         let near = Self::nearest(
@@ -14910,7 +14908,7 @@ impl<'a> Checker<'a> {
             // `if let (a, b) = f()`: the tuple in a name of its own,
             // taken apart at the start of the block; a struct's the same.
             _ if self.takes_apart(pat_id) => {
-                self.scopes.push(HashMap::new());
+                self.scopes.push(HashMap::default());
                 let whole = self.parts_local(pat_id, inner);
                 let mut parts = Block {
                     stmts: Vec::new(),
@@ -14932,7 +14930,7 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
         };
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let l = self.new_local(&name, inner, false, pat.span);
         let (b, then_end) = self.one_way(told, |c| c.block(then, want));
         self.scopes.pop();
@@ -15041,7 +15039,7 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
         }
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let outer = std::mem::take(&mut self.prelude);
         let outer_inner = std::mem::take(&mut self.inner);
         let outer_locals = std::mem::take(&mut self.inner_locals);
@@ -16761,7 +16759,7 @@ impl<'a> Checker<'a> {
                     && let Some(sig) = &api.libraries[l].call
                 {
                     let (targs, ret) =
-                        self.sig_args_in(&lib, &[sig], args, &HashMap::new(), hint, span);
+                        self.sig_args_in(&lib, &[sig], args, &HashMap::default(), hint, span);
                     return self.p.add(TExprKind::Static(lib, targs), ret, span);
                 }
                 if let Some(made) = self.global_call(name, c.span, args, span) {
@@ -16829,7 +16827,7 @@ impl<'a> Checker<'a> {
                         };
                         self.luau_texts(&path, args);
                         let (targs, mut ret) =
-                            self.sig_args_in(&path, &forms, args, &HashMap::new(), hint, span);
+                            self.sig_args_in(&path, &forms, args, &HashMap::default(), hint, span);
                         if ret == NUMBER && self.whole_math(&path, &targs) {
                             ret = INT;
                         }
@@ -17619,9 +17617,11 @@ impl<'a> Checker<'a> {
             }
             let fty = self.of_args(oty, fty);
             if let Ty::Fn(params, ret) = self.p.types.get(fty).clone() {
-                let fe = self
-                    .p
-                    .add(TExprKind::Field(o, name.text.clone()), fty, name.span);
+                let fe = self.p.add(
+                    TExprKind::Field(o, name.text.as_str().into()),
+                    fty,
+                    name.span,
+                );
                 let what = format!("`{}`", name.text);
                 return self.call_value(fe, &params, ret, args, &what, span);
             }
@@ -19236,7 +19236,7 @@ impl<'a> Checker<'a> {
         args: &[Arg],
         span: Span,
     ) -> (Vec<TExprId>, TypeId) {
-        self.sig_args_in(path, forms, args, &HashMap::new(), None, span)
+        self.sig_args_in(path, forms, args, &HashMap::default(), None, span)
     }
 
     /// Values against a signature whose types may name type parameters: a
@@ -19361,7 +19361,7 @@ impl<'a> Checker<'a> {
             })
             .collect();
         let ret = self.p.types.from_api_in(&sig.ret, &env);
-        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut found: HashMap<TypeId, TypeId> = HashMap::default();
         let mut values = Vec::new();
         let mut told = vec![false; args.len()];
         for (i, a) in args.iter().enumerate() {
@@ -19542,10 +19542,10 @@ impl<'a> Checker<'a> {
         let api = api();
         let dt = &api.datatypes[d];
         let mut given = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         // A misspelt field is told once, as a misspelling, not again as
         // the field left out.
-        let mut meant = HashSet::new();
+        let mut meant = HashSet::default();
         for a in args {
             let Some(n) = a.name.as_ref() else {
                 self.error(
@@ -20130,7 +20130,7 @@ impl<'a> Checker<'a> {
             self.error(span, msg);
             return self.err_expr(span);
         }
-        let mut props: Vec<(String, TExprId)> = Vec::new();
+        let mut props: Vec<(Name, TExprId)> = Vec::new();
         let me = self.p.types.add(Ty::Class(class as u32));
         // A label's text: rich text where `RichText: true` is written, and a
         // `Rich` given to it turns `RichText` on.
@@ -20198,7 +20198,7 @@ impl<'a> Checker<'a> {
                     } else {
                         self.expr_to(a.value, ty)
                     };
-                    props.push((name.text.clone(), v));
+                    props.push((name.text.as_str().into(), v));
                 }
                 Some((_, Member::Callback(_))) => self.callback(name.span, &name.text),
                 Some(_) => {
@@ -20215,12 +20215,12 @@ impl<'a> Checker<'a> {
                 .position(|(n, _)| n == "Text")
                 .unwrap_or(props.len());
             let on = self.p.add(TExprKind::Bool(true), BOOL, span);
-            props.insert(at, ("RichText".to_string(), on));
+            props.insert(at, ("RichText".into(), on));
             // Roblox's translation would take its tags out: Rivet's lines
             // are translated already.
             if !props.iter().any(|(n, _)| n == "AutoLocalize") {
                 let off = self.p.add(TExprKind::Bool(false), BOOL, span);
-                props.insert(at, ("AutoLocalize".to_string(), off));
+                props.insert(at, ("AutoLocalize".into(), off));
             }
         }
         // A list or grid shows its children as written. Roblox sorts them by
@@ -20232,7 +20232,7 @@ impl<'a> Checker<'a> {
             let ty = self.p.types.from_api(ty);
             let item = TExprKind::EnumItem("SortOrder".to_string(), "LayoutOrder".to_string());
             let item = self.p.add(item, ty, span);
-            props.push(("SortOrder".to_string(), item));
+            props.push(("SortOrder".into(), item));
         }
         let ty = self.p.types.add(Ty::Class(class as u32));
         self.p
@@ -20279,10 +20279,10 @@ impl<'a> Checker<'a> {
                 return self.new_sending(s, of, span);
             }
         }
-        let mut given: Vec<(String, TExprId)> = Vec::new();
+        let mut given: Vec<(Name, TExprId)> = Vec::new();
         // A generic struct's types come from where it is made, or from its
         // values: `let e: Event[int] = Event()`, `Box(value: 5)`.
-        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut found: HashMap<TypeId, TypeId> = HashMap::default();
         if let Some(h) = hint
             && let Ty::Struct(hs, hargs) = self.p.types.get(h).clone()
             && hs == s
@@ -20303,7 +20303,7 @@ impl<'a> Checker<'a> {
             }
             let Some(name) = &a.name else {
                 if !by_place {
-                    let fields: Vec<String> = def.fields.iter().map(|f| f.0.clone()).collect();
+                    let fields: Vec<String> = def.fields.iter().map(|f| f.0.to_string()).collect();
                     let d = self.by_names(&def.name, &fields, args, span);
                     self.diags.push(d);
                 }
@@ -20354,7 +20354,7 @@ impl<'a> Checker<'a> {
             } else {
                 self.expr_to(a.value, known)
             };
-            given.push((name.text.clone(), v));
+            given.push((name.text.as_str().into(), v));
         }
         let mut targs = Vec::new();
         for &t in &def.params {
@@ -20410,15 +20410,13 @@ impl<'a> Checker<'a> {
                     }
                     _ => self.err_expr(span),
                 };
-                given.push((n.clone(), made));
+                given.push((*n, made));
             }
         }
         // Its own default, still being checked, makes this one.
         if !self.unmade.is_empty()
             && let Some((n, t, _)) = def.fields.iter().find(|(n, _, d)| {
-                d.is_none()
-                    && !given.iter().any(|(g, _)| g == n)
-                    && self.unmade.contains(&(s, n.clone()))
+                d.is_none() && !given.iter().any(|(g, _)| g == n) && self.unmade.contains(&(s, *n))
             })
         {
             let msg = format!("making `{}` here makes another, without end", def.name);
@@ -20431,7 +20429,7 @@ impl<'a> Checker<'a> {
             .fields
             .iter()
             .filter(|(n, _, d)| {
-                d.is_none() && !given.iter().any(|(g, _)| g == n) && !meant.contains(n)
+                d.is_none() && !given.iter().any(|(g, _)| g == n) && !meant.iter().any(|m| n == m)
             })
             .map(|(n, _, _)| n.as_str())
             .collect();
@@ -20467,7 +20465,7 @@ impl<'a> Checker<'a> {
             if let Some(d) = d
                 && !given.iter().any(|(g, _)| g == n)
             {
-                given.push((n.clone(), *d));
+                given.push((*n, *d));
             }
         }
         let ty = if told {
@@ -20539,7 +20537,7 @@ impl<'a> Checker<'a> {
                     return no("is no plain struct");
                 }
                 let name = def.name.clone();
-                let fields: Vec<String> = def.fields.iter().map(|f| f.0.clone()).collect();
+                let fields: Vec<String> = def.fields.iter().map(|f| f.0.to_string()).collect();
                 let left: Vec<bool> = fields.iter().map(|f| def.unsent(f)).collect();
                 seen.push(ty);
                 let held = self.p.held(ty);
@@ -20958,7 +20956,7 @@ impl<'a> Checker<'a> {
         // What holds at the end of each arm.
         let mut ways = Vec::new();
         for arm in arms {
-            self.scopes.push(HashMap::new());
+            self.scopes.push(HashMap::default());
             let mut pats = Vec::new();
             let mut tests = Vec::new();
             let outer = std::mem::take(&mut self.prelude);
@@ -21032,7 +21030,7 @@ impl<'a> Checker<'a> {
         }
         // A case is covered too when the arms name every case of the enum in
         // one of its values; otherwise the cases they leave are what it misses.
-        let mut partly: HashMap<u32, (usize, Vec<String>)> = HashMap::new();
+        let mut partly: HashMap<u32, (usize, Vec<String>)> = HashMap::default();
         for &(c, slot, of, _) in &within {
             if covered.contains(&c) {
                 continue;
@@ -22288,7 +22286,7 @@ impl<'a> Checker<'a> {
             );
             self.error(span, msg);
         }
-        self.scopes.push(HashMap::new());
+        self.scopes.push(HashMap::default());
         let mut locals = Vec::new();
         let mut types = Vec::new();
         for (i, p) in params.iter().enumerate() {
@@ -22523,11 +22521,11 @@ impl<'a> Checker<'a> {
     /// doesn't hear would check what no client sends, and is told so.
     fn heard(&mut self) {
         let p = &self.p;
-        let mut hears: HashMap<(StructId, u32), Hears> = HashMap::new();
+        let mut hears: HashMap<(StructId, u32), Hears> = HashMap::default();
         let mut in_tests: Vec<TExprId> = Vec::new();
         // What the game reads of each action, on whichever side.
-        let mut read: HashSet<(StructId, u32)> = HashSet::new();
-        let mut handed: HashSet<StructId> = HashSet::new();
+        let mut read: HashSet<(StructId, u32)> = HashSet::default();
+        let mut handed: HashSet<StructId> = HashSet::default();
         for s in &p.body.stmts {
             let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests());
             p.each_expr_in_stmt(s, &mut |e| {
@@ -22677,7 +22675,7 @@ impl<'a> Checker<'a> {
         let mut errors = Vec::new();
         // Which errors are a name read on the side it does not live on.
         let mut other_side: Vec<(usize, LocalId, Side)> = Vec::new();
-        let mut mine_reads: Vec<(StructId, String, Span)> = Vec::new();
+        let mut mine_reads: Vec<(StructId, Name, Span)> = Vec::new();
         // Where a client reads what the server has, and where that is told
         // with the `if at.server` it goes under.
         let mut knows: Vec<(Span, Span)> = Vec::new();
@@ -22687,7 +22685,7 @@ impl<'a> Checker<'a> {
         let mut work: Vec<(Side, Option<FnId>, &Block)> = Vec::new();
         // The name by which a client first reached each function, and the
         // function that name is in.
-        let mut reached: HashMap<FnId, (TExprId, Option<FnId>)> = HashMap::new();
+        let mut reached: HashMap<FnId, (TExprId, Option<FnId>)> = HashMap::default();
         // A given framework file's `client` block, such as the one that hears
         // joins for `Players.playing()`, runs where a client's code asks the
         // file for something.
@@ -22788,7 +22786,7 @@ impl<'a> Checker<'a> {
                 }
                 continue;
             }
-            let callees: std::collections::HashSet<TExprId> = exprs
+            let callees: crate::fast::HashSet<TExprId> = exprs
                 .iter()
                 .filter_map(|&(side, _, e)| match &runs(side).expr(e).kind {
                     TExprKind::Call(f, _) => Some(*f),
@@ -23030,7 +23028,7 @@ impl<'a> Checker<'a> {
                         if let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty)
                             && p.structs[*s as usize].per_player
                         {
-                            mine_reads.push((*s, name.clone(), x.span));
+                            mine_reads.push((*s, *name, x.span));
                         }
                     }
                     _ => {}
@@ -23073,17 +23071,17 @@ impl<'a> Checker<'a> {
     /// The fields of each player struct its client reads, through `.mine`:
     /// only these are sent, so each must hold what a client's copy can,
     /// which is what a save can, and players.
-    fn mine_fields(&mut self, reads: Vec<(StructId, String, Span)>) {
-        let mut out: Vec<(StructId, Vec<String>)> = Vec::new();
-        let mut told: Vec<(StructId, String)> = Vec::new();
+    fn mine_fields(&mut self, reads: Vec<(StructId, Name, Span)>) {
+        let mut out: Vec<(StructId, Vec<Name>)> = Vec::new();
+        let mut told: Vec<(StructId, Name)> = Vec::new();
         for (s, name, span) in reads {
             let def = &self.p.structs[s as usize];
             let Some(&(_, ty, _)) = def.fields.iter().find(|f| f.0 == name) else {
                 continue;
             };
             if let Some((what, why)) = self.unkept(ty, &mut Vec::new(), Copied::Stays) {
-                if !told.contains(&(s, name.clone())) {
-                    told.push((s, name.clone()));
+                if !told.contains(&(s, name)) {
+                    told.push((s, name));
                     let n = &self.p.structs[s as usize].name;
                     let held = self.p.types.name(ty);
                     let player = matches!(self.p.types.get(what), Ty::Class(c) if is_player(*c));
@@ -23116,10 +23114,10 @@ impl<'a> Checker<'a> {
         }
         // In the struct's own order, so both sides list them alike.
         for (s, fields) in &mut out {
-            let order: Vec<String> = self.p.structs[*s as usize]
+            let order: Vec<Name> = self.p.structs[*s as usize]
                 .fields
                 .iter()
-                .map(|f| f.0.clone())
+                .map(|f| f.0)
                 .collect();
             fields.sort_by_key(|f| order.iter().position(|o| o == f));
         }

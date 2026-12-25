@@ -207,14 +207,49 @@ pub fn find<'a>(
         kits,
         ..Found::default()
     };
+    let mut paths: Vec<String> = Vec::new();
     for (part, text) in files {
-        for path in named(text) {
-            let path = found.key(part, &path);
-            let file = read(&dir.join(&path));
-            found.files.insert(path, file);
-        }
+        paths.extend(named(text).iter().map(|path| found.key(part, path)));
     }
+    paths.sort_unstable();
+    paths.dedup();
+    let files = side_by_side(&paths, |path| read(&dir.join(path)));
+    found.files = paths.into_iter().zip(files).collect();
     Ok(found)
+}
+
+/// `f` of each, worked out on a few threads: a large game names 200 files,
+/// and reading them one after another took a tenth of its check.
+fn side_by_side<T: Sync, U: Send>(all: &[T], f: impl Fn(&T) -> U + Sync) -> Vec<U> {
+    const THREADS: usize = 4;
+    if cfg!(target_arch = "wasm32") || all.len() < THREADS {
+        return all.iter().map(f).collect();
+    }
+    // Each takes the next that nobody has, so that one large file holds up
+    // only its own thread.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(x) = all.get(i) else { return mine };
+            mine.push((i, f(x)));
+        }
+    };
+    let mut done: Vec<(usize, U)> = std::thread::scope(|scope| {
+        // Room for a model's parts, nested as deep as its maker nested them.
+        let thread = || std::thread::Builder::new().stack_size(64 << 20);
+        let threads: Vec<_> = (0..THREADS)
+            .map(|_| thread().spawn_scoped(scope, work).expect("a thread"))
+            .collect();
+        let done = threads.into_iter().flat_map(|t| match t.join() {
+            Ok(mine) => mine,
+            Err(e) => std::panic::resume_unwind(e),
+        });
+        done.collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, u)| u).collect()
 }
 
 type Known = HashMap<PathBuf, ((std::time::SystemTime, u64), Arc<File>)>;
@@ -244,14 +279,15 @@ fn open(path: &Path, bytes: &[u8]) -> File {
     let kind = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase());
-    let mut hash = super::hash(bytes);
+    // A model's is of what is sent of it; the rest are sent as they are.
+    let mut hash = None;
     let mut pictures = Vec::new();
     let holds = match kind.as_deref() {
         Some("glb") => {
             let read = Glb::read(bytes).and_then(|g| Model::of(&g).map(|m| (g, m)));
             match read {
                 Ok((glb, made)) => {
-                    hash = super::hash(&glb.kit(&made.shapes));
+                    hash = Some(super::hash(&glb.kit(&made.shapes)));
                     pictures = glb.pictures.iter().flatten().copied().collect();
                     Holds::Glb(Box::new(glb), made)
                 }
@@ -271,7 +307,7 @@ fn open(path: &Path, bytes: &[u8]) -> File {
         }
     };
     File {
-        hash,
+        hash: hash.unwrap_or_else(|| super::hash(bytes)),
         holds,
         pictures,
     }

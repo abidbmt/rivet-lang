@@ -158,6 +158,7 @@ pub fn about(a: &Analysis, sym: Sym, link: Link) -> Option<String> {
             let def = p.structs.get(s as usize)?;
             if def.per_player || def.saved {
                 let sent = told(p, s);
+                let names: Vec<&str> = sent.iter().map(|f| f.as_str()).collect();
                 out.push(if sent.is_empty() {
                     "It stays on the server: no client code reads its `.mine`.".to_string()
                 } else if sent.len() == def.fields.len() {
@@ -165,7 +166,7 @@ pub fn about(a: &Analysis, sym: Sym, link: Link) -> Option<String> {
                 } else {
                     format!(
                         "The server sends each player's client what its code reads of its own, when it changed: `{}`.",
-                        sent.join("`, `")
+                        names.join("`, `")
                     )
                 });
             }
@@ -192,7 +193,7 @@ pub fn about(a: &Analysis, sym: Sym, link: Link) -> Option<String> {
 }
 
 /// The fields of a saved or player struct its own player's client is sent.
-fn told(p: &Program, s: StructId) -> Vec<String> {
+fn told(p: &Program, s: StructId) -> Vec<crate::name::Name> {
     let read = p
         .exprs
         .iter()
