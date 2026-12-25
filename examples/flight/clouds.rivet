@@ -1,96 +1,170 @@
+use heaps.{Ball, HEAPS}
 use units.{STUD}
 
--- Clouds one flies beside and through: each is a heap of soft pictures that always face the eye. art/puffs.py makes them,
--- lit from above. They come again every 24 km.
+-- Clouds one flies round, under and into. art/clouds.py makes six of them, with the light of the game's sun already in their
+-- picture, so none is ever turned here: only its size and its place differ. They come again every 44 km.
+--
+-- From far away a cloud is one part of some hundred faces. As one comes near, its whole skin comes over that, and
+-- thousands of soft wisps that stand on it, so that no rim is hard.
 
-asset struct Puffs {
-    @file("art/puffs.png")
-    lumps: Image
+asset struct Vapor {
+    @file("art/clouds.glb")
+    heaps: Model
+
+    @file("art/clouds.png")
+    light: Image
+
+    -- A round spot, soft to its edge: a cloud's shadow on the sea.
+    @file("art/glow.png")
+    spot: Image
 }
 
-let CLOUDS = 52
-let AROUND = 24000 / STUD
+let AROUND = 44000 / STUD
 
--- How far one sees them, and how near they are when they begin to open.
-let LAST = 30000 / STUD
-let OPENS = 420 / STUD
-let NEAR = 3500 / STUD
+-- How many of each there are.
+let MANY = [("C", 12), ("A", 26), ("E", 34), ("B", 36), ("F", 36), ("D", 34)]
 
-struct Puff {
-    -- From the cloud's foot.
+-- The file has the skins ten times smaller, since Roblox takes no mesh over 2,048 studs. A wisp's part has its true size,
+-- so a cloud can't be made much larger.
+let LARGER = 10
+
+-- Where the skin and the wisps begin to come, and where they are all there.
+let COMES = 7500 / STUD
+let THERE = 5500 / STUD
+
+-- The farthest come in and go in the haze, before they are set down on the other side.
+let FADES = 18000 / STUD
+let GONE = 21500 / STUD
+
+struct Piece {
+    part: BasePart
     off: Vector3
-    label: ImageLabel
-    size: number
 }
 
 struct Cloud {
-    foot: Part
+    kind: string
     middle: Vector3
-    puffs: [Puff] = []
+    size: number
+    balls: [Ball]
+    far: Piece
 
-    -- Where it is drawn, and how clear all of it is while the eye is far away.
+    -- Its skin and its wisps, made when one first comes near.
+    near: [Piece] = []
+    shadow: Beam
+
+    -- Where it is drawn, how much of the near ones shows, and how clear the far one is.
     drawn: Vector3 = Vector3.zero
-    clear: number = -1
+    shown: number = 0
+    clear: number = 0
 }
 
 client let clouds: [Cloud] = []
-client var leans = 0.0
+client let kinds: [string: [MeshPart]] = [:]
+client var held: Instance? = nil
+client var inside: BasePart? = nil
 
-client fn heap(dice: Random, middle: Vector3, into: Instance) -> Cloud {
-    -- Few are large. A large one is wide first, and then high.
-    let large = dice.NextNumber() ^ 2
-    let wide = math.lerp(600, 2700, large)
-    let turned = dice.NextNumber() * math.pi
-    let along = Vector3(math.cos(turned), 0, math.sin(turned))
-    let across = Vector3(-along.Z, 0, along.X)
+client fn still(part: BasePart, into: Instance?) {
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = false
+    part.Parent = into
+}
 
-    let cloud = Cloud(
-        foot: Part(Name: "Cloud", Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, CastShadow: false, Transparency: 1, Size: Vector3.one, Parent: into),
-        middle: middle,
+-- A skin, which is larger than a MeshPart may be.
+client fn skin(shape: MeshPart, size: number, into: Instance?) -> Piece {
+    let part = Part(Name: shape.Name, Size: Vector3.one, Material: .SmoothPlastic, Color: Color3(1, 1, 1))
+    SpecialMesh(MeshType: .FileMesh, MeshId: shape.MeshId, TextureId: Vapor.light, Scale: Vector3.one * LARGER * size, Parent: part)
+    still(part, into)
+    Piece(part: part, off: shape.PivotOffset.Inverse().Position * LARGER * size)
+}
+
+client fn wisps(shape: MeshPart, size: number, into: Instance?) -> Piece? {
+    let part = shape.Clone() ?? return nil
+    part.Size = shape.Size * size
+    still(part, into)
+    Piece(part: part, off: shape.PivotOffset.Inverse().Position * size)
+}
+
+-- A dark spot on the sea where the cloud stands before the sun.
+client fn shadow_of(foot: BasePart, middle: Vector3, off: Vector3, wide: number, deep: number) -> Beam {
+    let sun = Lighting.GetSunDirection()
+    let falls = middle.Y / math.max(sun.Y, 0.1)
+    let at = Vector3(-sun.X * falls, 4 - middle.Y, -sun.Z * falls) - off
+    let lies = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.zAxis, Vector3.yAxis * -1)
+    let near = Attachment(CFrame: lies + (at - Vector3(wide / 2, 0, 0)), Parent: foot)
+    let away = Attachment(CFrame: lies + (at + Vector3(wide / 2, 0, 0)), Parent: foot)
+
+    Beam(
+        Attachment0: near,
+        Attachment1: away,
+        Width0: deep,
+        Width1: deep,
+        Texture: Vapor.spot,
+        TextureMode: .Stretch,
+        TextureSpeed: 0,
+        TextureLength: 1,
+        LightEmission: 0,
+        LightInfluence: 0,
+        FaceCamera: false,
+        Segments: 1,
+        Color: ColorSequence(Color3.fromRGB(5, 17, 30)),
+        Transparency: NumberSequence(0.55),
+        Parent: foot,
     )
+}
 
-    for k in 0..math.round(math.lerp(2, 11, large)) {
-        let x = (dice.NextNumber() + dice.NextNumber() - 1) * wide * 0.42
-        let z = (dice.NextNumber() + dice.NextNumber() - 1) * wide * 0.3
-        let heaped = 1 - math.min(math.abs(x) / wide * 2, 1)
+client fn build_cloud(kind: string, middle: Vector3, size: number, into: Instance) {
+    let shapes = kinds[kind] ?? return
+    let far = shapes.find(|shape| string.find(shape.Name, "Far") != nil) ?? return
+    let piece = skin(far, size, into)
 
-        -- Two of three lie on the foot, which is flat; the rest are heaped on them. A picture's own foot is a fifth of it
-        -- below its middle.
-        let rises = k % 3 == 2
-        let size = if rises { math.lerp(450, 800, dice.NextNumber()) } else { math.lerp(620, 1000, dice.NextNumber()) * math.lerp(0.8, 1.35, large) }
-        let high = size * 0.21 + (if rises { (0.04 + dice.NextNumber() * 0.12) * heaped * wide } else { dice.NextNumber() * 40 })
-        let held = Attachment(Position: (along * x + across * z + Vector3(0, high, 0)) / STUD, Parent: cloud.foot)
-        let light = math.lerp(0.93, 1, math.min(high / 600, 1))
-        let gui = BillboardGui(Adornee: held, Size: UDim2.fromScale(size / STUD, size / STUD), LightInfluence: 0, Brightness: 1.12, MaxDistance: math.huge, Parent: held)
-
-        let label = ImageLabel(
-            BackgroundTransparency: 1,
-            Size: UDim2.fromScale(1, 1),
-            Image: Puffs.lumps,
-            ImageRectSize: Vector2(512, 512),
-            ImageRectOffset: Vector2(dice.NextInteger(0, 1), dice.NextInteger(0, 1)) * 512,
-            ImageColor3: Color3(light, light, math.lerp(light, 1, 0.4)),
-            Parent: gui,
-        )
-
-        cloud.puffs.push(Puff(off: held.Position, label: label, size: size / STUD))
-    }
-
-    cloud
+    clouds.push(Cloud(
+        kind: kind,
+        middle: middle,
+        size: size,
+        balls: (HEAPS[kind] ?? []).map(|ball| Ball(at: ball.at * size / STUD, wide: ball.wide * size / STUD)),
+        far: piece,
+        shadow: shadow_of(piece.part, middle, piece.off, far.Size.X * LARGER * size * 1.9, far.Size.Z * LARGER * size * 1.9),
+    ))
 }
 
 pub client fn build_clouds(into: Instance) {
+    held = into
+
+    for thing in Vapor.heaps.GetChildren() {
+        let shape = thing as? MeshPart ?? continue
+        let kind = string.match(shape.Name, "^%a+") ?? ""
+
+        if let known = kinds[kind] {
+            known.push(shape)
+        } else {
+            kinds[kind] = [shape]
+        }
+    }
+
+    for shape in kinds["Inside"] ?? [] {
+        let ball = skin(shape, 1, into).part
+        ball.Transparency = 1
+        inside = ball
+    }
+
     let dice = Random.new(23)
     let spots: [Vector3] = []
 
-    -- None too near another, so that there is blue between them.
-    for _ in 1..600 {
-        let spot = Vector3(dice.NextNumber(), 0, dice.NextNumber()) * AROUND
-        let free = spots.all(|other| (other - spot).Magnitude > 2300 / STUD)
+    for (kind, many) in MANY {
+        for _ in 1..many {
+            -- None too near another, so that there is blue between them.
+            for _ in 1..30 {
+                let spot = Vector3(dice.NextNumber(), 0, dice.NextNumber()) * AROUND
 
-        if free and spots.len() < CLOUDS {
-            spots.push(spot)
-            clouds.push(heap(dice, spot + Vector3(0, (1500 + dice.NextNumber() * 350) / STUD, 0), into))
+                if spots.all(|other| (other - spot).Magnitude > 2300 / STUD) {
+                    spots.push(spot)
+                    build_cloud(kind, spot + Vector3(0, (1450 + dice.NextNumber() * 300) / STUD, 0), dice.NextNumber(0.72, 1.04), into)
+                    break
+                }
+            }
         }
     }
 }
@@ -106,10 +180,40 @@ pub client fn move_clouds(at: Vector3, origin: Vector3, parts: [Instance], place
 
         if to != cloud.drawn {
             cloud.drawn = to
-            parts.push(cloud.foot)
-            places.push(CFrame(to))
+            parts.push(cloud.far.part)
+            places.push(CFrame(to + cloud.far.off))
+
+            for piece in cloud.near {
+                parts.push(piece.part)
+                places.push(CFrame(to + piece.off))
+            }
         }
     }
+}
+
+client fn come_near(cloud: Cloud) {
+    for shape in kinds[cloud.kind] ?? [] {
+        if string.find(shape.Name, "Far") == nil {
+            let made = if string.find(shape.Name, "Skin") != nil { skin(shape, cloud.size, held) } else { wisps(shape, cloud.size, held) }
+            let piece = made ?? continue
+            piece.part.Transparency = 1
+            piece.part.CFrame = CFrame(cloud.drawn + piece.off)
+            cloud.near.push(piece)
+        }
+    }
+}
+
+-- How white it is at a place so far from a cloud's foot, 0 to 1. The white closes within 60 m before the skin, which stands
+-- out a little over the balls it was heaped up of.
+fn deep_in(balls: [Ball], place: Vector3) -> number {
+    var deep = 0.0
+
+    for ball in balls {
+        let out = (ball.at - place).Magnitude - ball.wide * 1.15
+        deep = math.max(deep, 1 - out / (60 / STUD))
+    }
+
+    math.min(deep, 1)
 }
 
 -- After the camera has its place. Gives how deep in a cloud the eye is, 0 to 1.
@@ -119,43 +223,55 @@ pub client fn show_clouds(eye: CFrame) -> number {
 
     for cloud in clouds {
         let away = (cloud.drawn - here).Magnitude
+        let clear = math.clamp((away - FADES) / (GONE - FADES), 0, 1)
 
-        if away > NEAR {
-            let clear = 1 - math.clamp((LAST - away) / (LAST * 0.6), 0, 1)
+        if math.abs(clear - cloud.clear) > 0.03 or (clear != cloud.clear and clear % 1 == 0) {
+            cloud.clear = clear
+            cloud.far.part.Transparency = clear
+            cloud.shadow.Transparency = NumberSequence(math.lerp(0.55, 1, clear))
+        }
 
-            if math.abs(clear - cloud.clear) > 0.01 {
-                cloud.clear = clear
+        let shown = math.clamp((COMES - away) / (COMES - THERE), 0, 1)
 
-                for puff in cloud.puffs {
-                    puff.label.ImageTransparency = clear
+        if math.abs(shown - cloud.shown) > 0.04 or (shown != cloud.shown and shown % 1 == 0) {
+            if cloud.near.len() == 0 {
+                come_near(cloud)
+            }
+
+            for piece in cloud.near {
+                if (shown > 0) != (cloud.shown > 0) {
+                    piece.part.Parent = if shown > 0 { held } else { nil }
                 }
+
+                piece.part.Transparency = 1 - shown
             }
 
-            continue
+            cloud.shown = shown
         }
 
-        cloud.clear = -1
-
-        for puff in cloud.puffs {
-            let far = (cloud.drawn + puff.off - here).Magnitude
-            deep = math.max(deep, 1 - far / (puff.size * 0.3))
-
-            -- One that is near is looked through, so that it doesn't end at the glass.
-            puff.label.ImageTransparency = 1 - math.clamp((far - 30) / OPENS, 0, 1)
+        if away < 3000 / STUD {
+            deep = math.max(deep, deep_in(cloud.balls, here - cloud.drawn))
         }
     }
 
-    let leaned = math.deg(math.atan2(eye.RightVector.Y, eye.UpVector.Y))
-
-    if math.abs(leaned - leans) > 0.2 {
-        leans = leaned
-
-        for cloud in clouds {
-            for puff in cloud.puffs {
-                puff.label.Rotation = leaned
-            }
-        }
+    if let ball = inside {
+        ball.CFrame = CFrame(here)
+        ball.Transparency = 1 - deep
     }
 
-    math.min(deep * 1.6, 1)
+    deep
+}
+
+-- What the clouds are made of and painted with, to be loaded before one sees it.
+pub client fn all_clouds() -> Instance {
+    Vapor.heaps
+}
+
+test("it is white in the heart of every cloud, and clear beside it and under it") {
+    for (kind, _) in MANY {
+        let balls = HEAPS[kind]!.map(|ball| Ball(at: ball.at / STUD, wide: ball.wide / STUD))
+        expect(deep_in(balls, balls[1].at) == 1)
+        expect(deep_in(balls, Vector3(0, -300, 0) / STUD) == 0)
+        expect(deep_in(balls, Vector3(3000, 400, 0) / STUD) == 0)
+    }
 }

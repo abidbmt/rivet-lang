@@ -3,7 +3,7 @@ use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
-use clouds.{show_clouds}
+use clouds.{all_clouds, show_clouds}
 use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
@@ -797,7 +797,7 @@ client {
     }
 
     screen.run()
-    await cover_until_loaded([all_of_it(), office!.model, mine!.model])
+    await cover_until_loaded([all_of_it(), all_clouds(), office!.model, mine!.model])
 }
 
 test("it runs: a player flies, the other is there") {

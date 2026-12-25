@@ -3,11 +3,11 @@
     <Properties>
       <string name="Name">Sea</string>
       <token name="BaseMaterial">1296</token>
-      <float name="StudsPerTile">512</float>
+      <float name="StudsPerTile">1024</float>
       <token name="MaterialPattern">0</token>
-      <Content name="ColorMap"><url>rbxassetid://81451170042554</url></Content>
-      <Content name="NormalMap"><url>rbxassetid://73876690288604</url></Content>
-      <Content name="RoughnessMap"><url>rbxassetid://94999200628493</url></Content>
+      <Content name="ColorMap"><url>rbxassetid://72826213453885</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://107843809945350</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://104074556703092</url></Content>
     </Properties>
   </Item>
 </roblox>

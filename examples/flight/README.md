@@ -33,7 +33,8 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [screens.rivet](screens.rivet) | The two screens on the panel, and the lamps over them |
 | [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
 | [world.rivet](world.rivet) | The sea, nine islands with trees and houses, the light and the haze, kept near the player |
-| [clouds.rivet](clouds.rivet) | Clouds one flies beside and through |
+| [clouds.rivet](clouds.rivet) | Clouds one flies round, under and into, and their shadows on the sea |
+| [heaps.rivet](heaps.rivet) | What the clouds grew from, written by art/clouds.py |
 | [field.rivet](field.rivet) | The airfield on the island Haven |
 | [hills.rivet](hills.rivet) | How high the ground stands at a place, for landing and crashing, read from [heights.rivet](heights.rivet), which art/land.py writes |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
@@ -112,6 +113,7 @@ The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit ar
 python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
 python3 examples/flight/art/cockpit.py examples/flight/art/cockpit.glb 2048
 python3 examples/flight/art/land.py examples/flight/art
-python3 examples/flight/art/puffs.py examples/flight/art
+python3 examples/flight/art/clouds.py examples/flight/art
+python3 examples/flight/art/sea.py examples/flight/art
 rivet assets examples/flight 126266032320624
 ```

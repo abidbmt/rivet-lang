@@ -1,0 +1,335 @@
+"""clouds.py <art folder>: heaps of cloud with the sun's light already in them (clouds.glb, clouds.png), and beside the folder
+the balls they grew from (heaps.rivet), by which the game knows how deep in one the eye is.
+
+Each is a cloud in numbers first: how dense it is at every place. Its skin comes from that, and so does the light: how much
+of the sun's and the sky's gets to each place of the skin. Over the skin stand some thousand soft wisps, so that no rim is
+hard. The sun stands still in the game, so none of this is worked out there."""
+import sys, os, io
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates, zoom
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from solid import STUD, write_glb
+
+SUN = np.array([.8387, .4461, .3124]); SUN /= np.linalg.norm(SUN)
+CELL = 9.0
+TONES, WISPS = 16, 4            # the picture's rows and columns
+PIECE = 370.0                   # m: Roblox takes no part larger than 573, and a wisp stands out of its piece
+SMALLER = 10                    # the skins are that much smaller in the file
+SHADES = np.array([[112, 130, 160.], [150, 165, 190.], [203, 211, 224.], [240, 241, 242.], [255, 253, 248.]])
+
+
+def noise(shape, cells, dice, octaves=4, rough=.5):
+    """Smooth noise of about -1 to 1. `cells`: the largest lumps, in cells of the field."""
+    total, much = np.zeros(shape, np.float32), 0
+    for o in range(octaves):
+        c = max(cells / 2 ** o, 2)
+        g = dice.standard_normal([int(n / c) + 4 for n in shape]).astype(np.float32)
+        big = zoom(g, [c] * 3, order=3 if c < 6 else 1, grid_mode=False)
+        if c >= 6:
+            big = gaussian_filter(big, c * .3)
+        total += big[:shape[0], :shape[1], :shape[2]] * rough ** o
+        much += rough ** (2 * o)
+    return total / total.std() * .5
+
+
+def heap(dice, wide, deep, tall):
+    """Balls on balls on balls: (middle, radius) of each, y up from the foot."""
+    balls = []
+    n = max(4, int(wide * deep / 110000))
+    for _ in range(n):
+        a, r = dice.uniform(0, 2 * np.pi), np.sqrt(dice.uniform(0, 1)) * .8
+        x, z = np.cos(a) * r * wide / 2, np.sin(a) * r * deep / 2
+        middle = 1 - r ** 1.5
+        size = min(wide, deep) * dice.uniform(.13, .25) * (.45 + .75 * middle)
+        top = tall * middle * dice.uniform(.2, 1) ** .8
+        y = size * .35
+        # A tower: each ball sits on the last, smaller and a little aside.
+        while True:
+            balls.append((x, y, z, size, 0))
+            y += size * .75
+            if y + size * .6 > top:
+                break
+            x += dice.normal() * size * .28; z += dice.normal() * size * .28
+            size *= dice.uniform(.80, .95)
+    out = list(balls)
+    for level, (many, share) in enumerate([(13, .46), (8, .45)]):
+        grown = []
+        for x, y, z, s, _ in balls:
+            for _ in range(many):
+                u, a = dice.uniform(-.25, 1), dice.uniform(0, 2 * np.pi)
+                c = np.sqrt(1 - u * u)
+                t = s * share * dice.uniform(.7, 1.25)
+                if t > CELL * 1.6:
+                    grown.append((x + np.cos(a) * c * s * .9, y + u * s * .9, z + np.sin(a) * c * s * .9, t, level + 1))
+        out += grown; balls = grown
+    return np.array(out)
+
+
+class Field:
+    def __init__(self, seed, wide, deep, tall):
+        dice = np.random.default_rng(seed)
+        self.balls = balls = heap(dice, wide, deep, tall)
+        far = balls[:, 3].max() * .5 + 90
+        self.low = np.array([(balls[:, k] - balls[:, 3]).min() - far * .6 for k in range(3)]); self.low[1] = -90
+        high = np.array([(balls[:, k] + balls[:, 3]).max() + far * .6 for k in range(3)])
+        shape = tuple(np.ceil((high - self.low) / CELL).astype(int))
+        d = np.full(shape, 120, np.float32)             # metres to the skin, less than none within
+        for x, y, z, s, _ in balls:
+            lo = np.maximum(((np.array([x, y, z]) - s - 60 - self.low) / CELL).astype(int), 0)
+            hi = np.minimum(((np.array([x, y, z]) + s + 60 - self.low) / CELL).astype(int) + 2, shape)
+            g = [np.arange(lo[k], hi[k], dtype=np.float32) * CELL + self.low[k] - (x, y, z)[k] for k in range(3)]
+            r = np.sqrt(g[0][:, None, None] ** 2 + g[1][None, :, None] ** 2 + g[2][None, None, :] ** 2) - s
+            box = d[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
+            np.minimum(box, r, out=box)
+        up = (np.arange(shape[1]) * CELL + self.low[1])[None, :, None]
+        big, fine = noise(shape, 22, dice, 3), noise(shape, 7, dice, 3, .7)
+        d = d + big * 24 + fine * 15
+        # The foot is flat: there the air was cooled to its dew point. It hangs down a little here and there.
+        d = np.maximum(d, (up * -1) + 12 + big * 14 + fine * 7)
+        d[[0, -1]] = 60; d[:, [0, -1]] = 60; d[:, :, [0, -1]] = 60
+        self.d = gaussian_filter(d, .6)
+        self.thick = np.clip(-self.d / 30, 0, 1)
+        self.near, self.wide = (gaussian_filter((self.d < 0).astype(np.float32), s) for s in (2.2, 7))
+        self.dice = dice
+
+    def at(self, what, places, order=1):
+        return map_coordinates(what, ((places - self.low) / CELL).T, order=order, mode='nearest')
+
+    def through(self, places, way, far, steps):
+        """How much cloud lies from each place on, that way, in metres of full thickness."""
+        ends = np.linspace(0, 1, steps + 1) ** 1.6 * far
+        total = np.zeros(len(places), np.float32)
+        for a, b in zip(ends, ends[1:]):
+            total += self.at(self.thick, places + way * (a + b) / 2) * (b - a)
+        return total
+
+    def light(self, places, out):
+        """0 to 1, how light the skin is there. `out`: the way out of the skin."""
+        p = places + out * 12
+        t = self.through(p, SUN, 1100, 34)
+        # Light goes through a cloud by bouncing: most is lost soon, a rest gets far.
+        sun = .60 * np.exp(-t / 28) + .26 * np.exp(-t / 130) + .14 * np.exp(-t / 600)
+        faces = np.clip(out @ SUN * .6 + .4, 0, 1)
+        sky = np.zeros(len(p), np.float32)
+        ways = [(0, 1, 0, 2.), (.8, .6, 0, 1.), (-.8, .6, 0, 1.), (0, .6, .8, 1.), (0, .6, -.8, 1.), (.7, 0, .7, .4), (-.7, 0, .7, .4), (.7, 0, -.7, .4), (-.7, 0, -.7, .4)]
+        for x, y, z, w in ways:
+            s = self.through(p, np.array([x, y, z]), 420, 12)
+            sky += w * (.55 * np.exp(-s / 40) + .45 * np.exp(-s / 220))
+        sky /= sum(w[3] for w in ways)
+        # Its folds are darker than its bulges, on the bright side too.
+        folds = sum(w * (self.at(b, places) - .5) for w, b in ((1.5, self.near), (1.3, self.wide)))
+        return np.clip((.62 * sun * (.35 + .65 * faces) + .36 * sky) * np.clip(1 - folds, .45, 1.12), 0, 1)
+
+
+def skin(d):
+    """The surface where d is 0 (surface nets): corners in cells, and triangles."""
+    inside = d < 0
+    c = [slice(None, -1), slice(1, None)]
+    corner = np.stack([inside[c[i], :, :][:, c[j], :][:, :, c[k]] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
+    n = corner.sum(0); mixed = (n > 0) & (n < 8); del corner
+    cells = np.argwhere(mixed)
+    number = np.full(mixed.shape, -1, np.int32); number[mixed] = np.arange(len(cells))
+    total, much = np.zeros((len(cells), 3), np.float32), np.zeros(len(cells), np.float32)
+    offs = [np.array([i, j, k]) for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+    val = [d[tuple((cells + o).T)] for o in offs]
+    for a in range(8):
+        for axis in range(3):
+            b = a | (4 >> axis)
+            if b == a:
+                continue
+            cross = (val[a] < 0) != (val[b] < 0)
+            t = np.where(cross, val[a] / np.where(cross, val[a] - val[b], 1), 0)
+            p = offs[a] + (offs[b] - offs[a]) * t[:, None]
+            total += p * cross[:, None]; much += cross
+    v = cells + total / much[:, None]
+    tris = []
+    for axis in range(3):
+        e = [slice(None)] * 3; f = [slice(None)] * 3
+        e[axis], f[axis] = slice(None, -1), slice(1, None)
+        cross = inside[tuple(e)] != inside[tuple(f)]
+        at = np.argwhere(cross); u, w = [(1, 2), (2, 0), (0, 1)][axis]
+        ok = (at[:, u] > 0) & (at[:, w] > 0) & (at[:, u] < d.shape[u] - 1) & (at[:, w] < d.shape[w] - 1); at = at[ok]
+        out = inside[tuple(at.T)]
+        q = []
+        for du, dw in ((1, 1), (0, 1), (0, 0), (1, 0)):
+            c2 = at.copy(); c2[:, u] -= du; c2[:, w] -= dw
+            q.append(number[tuple(c2.T)])
+        q = np.stack(q, 1); q[~out] = q[~out][:, ::-1]
+        tris += [q[:, [0, 1, 2]], q[:, [0, 2, 3]]]
+    return v, np.concatenate(tris)
+
+
+def fewer(v, f, share):
+    import bpy
+    mesh = bpy.data.meshes.new('c'); mesh.from_pydata(v.tolist(), [], f.tolist()); mesh.update()
+    one = bpy.data.objects.new('c', mesh); bpy.context.collection.objects.link(one)
+    m = one.modifiers.new('d', 'DECIMATE'); m.ratio = share
+    got = one.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    V = np.array([p.co[:] for p in got.vertices], np.float32)
+    got.calc_loop_triangles()
+    F = np.array([t.vertices[:] for t in got.loop_triangles])
+    bpy.data.objects.remove(one)
+    return V, F
+
+
+class Piece:
+    """What write_glb wants of a part, from arrays."""
+    hinge = np.eye(4)
+
+    def __init__(self, name, kind, v, uv, index):
+        self.name, self.kind, self.v, self.uv, self.index = name, kind, v, uv, index
+
+    def triangles(self):
+        # All look to the sun: the light is in the picture, and Roblox shall not add its own shade to it.
+        return self.v, np.tile(SUN, (len(self.v), 1)), [(None, a, b) for a, b in self.uv], self.index
+
+
+def tint(t):
+    at = np.linspace(0, 1, len(SHADES))
+    return np.stack([np.interp(t, at, SHADES[:, k]) for k in range(3)], -1)
+
+
+def picture(dice, n=1024):
+    """Soft wisps, WISPS shapes across, one tone a row, twice side by side with other shapes; and at the right a strip that
+    goes smoothly through the tones, for the skin."""
+    tile = n // TONES
+    y, x = np.mgrid[-1:1:tile * 4 * 1j, -1:1:tile * 4 * 1j].astype(np.float32)
+    im = np.zeros((n, n, 4), np.float32)
+    rows = tint(np.arange(TONES) / (TONES - 1))
+    im[..., :3] = np.repeat(rows, tile, 0)[:, None]
+    for k in range(WISPS):
+        a = np.zeros_like(x)
+        for _ in range(30):
+            r, t, s = np.sqrt(dice.uniform(0, 1)) * .55, dice.uniform(0, 6.28), dice.uniform(.10, .32)
+            a += np.exp(-((x - r * np.cos(t)) ** 2 + (y - r * np.sin(t)) ** 2) / s ** 2 / .7) * dice.uniform(.3, .8)
+        g = sum(np.asarray(Image.fromarray(dice.standard_normal((c, c)).astype(np.float32)).resize(x.shape[::-1], Image.BICUBIC)) * .62 ** i for i, c in enumerate((6, 12, 24, 48)))
+        a = np.clip(a * .5 - .10 + g * (.15 if k < 2 else .2), 0, 1) * np.clip((1 - np.hypot(x, y)) * 2.2, 0, 1) ** 1.3
+        small = np.asarray(Image.fromarray(np.clip(a, 0, .62) if k < 2 else a * .3).resize((tile, tile), Image.BOX))
+        im[:, k * tile:(k + 1) * tile, 3] = np.tile(small, (TONES, 1))
+    im[..., 3] *= 255
+    # The strip.
+    im[:, -tile * 2:, :3] = tint(np.arange(n) / (n - 1))[:, None]
+    im[:, -tile * 2:, 3] = 255
+    return im.clip(0, 255).astype(np.uint8)
+
+
+def make(seed, wide, deep, tall, faces, cards, size):
+    f = Field(seed, wide, deep, tall)
+    raw, all_tris = skin(f.d)
+    slope = np.gradient(gaussian_filter(f.d, 1.2))
+
+    def told(share):
+        v, tri = fewer(raw, all_tris, min(1, share / len(all_tris)))
+        v = v * CELL + f.low
+        out = np.stack([f.at(s, v) for s in slope], 1)
+        return v, tri, out / (np.linalg.norm(out, axis=1)[:, None] + 1e-6)
+
+    v, tri, out = told(faces)
+    # From far away: a few faces, a little within the skin, so that the skin can come over it.
+    w, few, way = told(max(faces / 11, 500))
+    c = dict(v=v, tri=tri, tone=f.light(v, out), far=(w - way * 14, few, f.light(w, way)), dice=f.dice, balls=f.balls)
+    # Wisps, many a place as it has room.
+    a, b, d = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
+    area = np.linalg.norm(np.cross(b - a, d - a), axis=1)
+    pick = f.dice.choice(len(tri), cards, p=area / area.sum())
+    r, s = np.sqrt(f.dice.uniform(0, 1, cards)), f.dice.uniform(0, 1, cards)
+    w = np.stack([1 - r, r * (1 - s), r * s], 1)
+    p = (v[tri[pick]] * w[..., None]).sum(1); n = (out[tri[pick]] * w[..., None]).sum(1); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-6
+    c.update(p=p, n=n, ptone=f.light(p, n), size=size * f.dice.uniform(.55, 1.45, cards))
+    return c
+
+
+def halves(tri, v, most):
+    """Roblox takes 20,000 faces a mesh."""
+    if len(tri) <= most:
+        return [tri]
+    m = v[tri].mean(1); axis = np.ptp(m, 0).argmax(); left = m[:, axis] < np.median(m[:, axis])
+    return halves(tri[left], v, most) + halves(tri[~left], v, most)
+
+
+def parts(name, c):
+    out = []
+    for kind, v, tri, tone in (('Skin', c['v'], c['tri'], c['tone']), ('Far', *c['far'])):
+        uv = np.stack([np.full(len(v), 1 - 64 / 1024), np.clip(tone, .004, .996)], 1)
+        for t in halves(tri, v, 19000):
+            used, index = np.unique(t, return_inverse=True)
+            out.append(Piece(name, kind, v[used] / SMALLER, uv[used], index.reshape(-1)))
+    p, n, s, dice = c['p'], c['n'], c['size'], c['dice']
+    m = len(p)
+    # One of six is larger and faint: the haze round the rims.
+    faint = dice.uniform(0, 1, m) < .16
+    s = np.minimum(np.where(faint, s * 1.9, s), 150)
+    # A card stands in the skin, turned any way, though more of them up along its way out.
+    lean = n * np.where(faint, .2, .7)[:, None] + dice.standard_normal((m, 3)) * .8; lean /= np.linalg.norm(lean, axis=1)[:, None]
+    side = np.cross(lean, dice.standard_normal((m, 3))); side /= np.linalg.norm(side, axis=1)[:, None]
+    foot = p - n * (s * .06)[:, None]
+    a, b = side * (s / 2)[:, None], lean * (s / 2)[:, None]
+    q = np.stack([foot - a - b, foot + a - b, foot + a + b, foot - a + b], 1)
+    row = np.clip(np.round(c['ptone'] * (TONES - 1) + dice.uniform(-.45, .45, m)), 0, TONES - 1)
+    kind = dice.integers(0, 2, m) + 2 * faint; flip = dice.integers(0, 2, m)
+    e, w = 1.5 / 1024, 1 / TONES
+    u0, u1 = kind * w + e, (kind + 1) * w - e
+    u0, u1 = np.where(flip, u1, u0), np.where(flip, u0, u1)
+    v0, v1 = row * w + e, (row + 1) * w - e
+    quv = np.stack([np.stack([u0, v1], 1), np.stack([u1, v1], 1), np.stack([u1, v0], 1), np.stack([u0, v0], 1)], 1)
+    low = p.min(0); room = np.ptp(p, 0); many = np.maximum(np.ceil(room / PIECE), 1)
+    where = np.minimum(np.floor((p - low) / (room / many)), many - 1).astype(int)
+    for k in np.unique(where, axis=0):
+        at = np.flatnonzero((where == k).all(1))
+        index = ((np.arange(len(at)) * 4)[:, None] + np.array([[0, 1, 2, 0, 2, 3]])).reshape(-1)
+        out.append(Piece(name, 'Wisps', q[at].reshape(-1, 3), quv[at].reshape(-1, 2), index))
+    return out
+
+
+KINDS = [                        # seed, wide, deep, tall, faces of its skin, wisps, how large those are
+    ('A', 3, 1500, 1100, 900, 18000, 4600, 85),
+    ('B', 5, 900, 700, 420, 9000, 2300, 70),
+    ('C', 8, 2300, 1400, 1300, 32000, 7600, 105),
+    ('D', 13, 520, 420, 200, 3500, 900, 55),
+    ('E', 21, 1250, 800, 520, 13000, 3400, 78),
+    ('F', 34, 700, 460, 300, 6000, 1500, 62),
+]
+
+if __name__ == '__main__':
+    import time
+    out = sys.argv[1]
+    im = io.BytesIO(); Image.fromarray(picture(np.random.default_rng(1))).save(im, 'PNG')
+    open(os.path.join(out, 'clouds.png'), 'wb').write(im.getvalue())
+    pieces, lines = [], []
+    for name, *how in KINDS:
+        t = time.time(); c = make(*how); got = parts(name, c)
+        count = {}
+        for one in got:
+            count[one.kind] = count.get(one.kind, 0) + 1
+            one.name = f'{name}_{one.kind}_{count[one.kind]}'
+            if one.kind == 'Wisps':
+                assert np.ptp(one.v, 0).max() < 573, np.ptp(one.v, 0)
+        pieces += got
+        balls = c['balls']; balls = balls[(balls[:, 4] == 0) & (balls[:, 3] > 45)]
+        lines.append((name, balls, np.ptp(c['v'], 0)))
+        print(name, count, len(balls), 'balls', np.ptp(c['v'], 0).round(), np.percentile(c['tone'], [5, 25, 50, 75, 95]).round(2), round(time.time() - t, 1), 's')
+    # A ball seen from within, for the eye that is in a cloud: 150 m round it nothing but white.
+    v, f = [np.array([0, 150., 0]), np.array([0, -150., 0])], []
+    for i in range(1, 12):
+        for j in range(24):
+            a, b = np.pi * i / 12, 2 * np.pi * j / 24
+            v.append(150 * np.array([np.sin(a) * np.cos(b), np.cos(a), np.sin(a) * np.sin(b)]))
+    at = lambda i, j: 0 if i == 0 else 1 if i == 12 else 2 + (i - 1) * 24 + j % 24
+    for i in range(12):
+        for j in range(24):
+            f += [q for q in ((at(i, j), at(i + 1, j), at(i, j + 1)), (at(i, j + 1), at(i + 1, j), at(i + 1, j + 1))) if len(set(q)) == 3]
+    v = np.array(v); f = np.array(f)
+    way = np.einsum('ij,ij->i', np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), v[f].mean(1))
+    f = np.where((way > 0)[:, None], f[:, ::-1], f)
+    up = v[:, 1] / 150
+    pieces.append(Piece('Inside', 'Far', v / SMALLER, np.stack([np.full(len(v), 1 - 64 / 1024), .70 + .12 * up], 1), f.reshape(-1)))
+    for one in pieces:
+        one.kind = 'Skin' if one.kind != 'Wisps' else 'Wisps'
+    write_glb(os.path.join(out, 'clouds.glb'), pieces, None, dict(Skin=dict(color=(1, 1, 1, 1), rough=1.0), Wisps=dict(picture=im.getvalue(), rough=1.0)))
+    with open(os.path.join(out, '..', 'heaps.rivet'), 'w') as f:
+        f.write('-- What the clouds grew from: art/clouds.py writes this, so nobody changes it by hand. Of each cloud the balls it was heaped\n-- up of, in metres from its foot.\n\npub struct Ball {\n    at: Vector3\n    wide: number\n}\n\npub let HEAPS: [string: [Ball]] = [\n')
+        for name, balls, _ in lines:
+            f.write(f'    "{name}": [\n' + ''.join(f'        Ball(at: Vector3({x:.0f}, {y:.0f}, {z:.0f}), wide: {s:.0f}),\n' for x, y, z, s, _ in balls) + '    ],\n')
+        f.write(']\n')
