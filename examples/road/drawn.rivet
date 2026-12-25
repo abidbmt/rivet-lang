@@ -11,6 +11,7 @@ use dents.{Scratch, scratch}
 use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
 use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
+use skeleton.{limb}
 use skin.{Skin, char, dress, hides, still}
 use things.{Man, Mover, Side, car_of, man_of}
 use vehicle.{Vehicle, wheel_of}
@@ -33,12 +34,16 @@ struct Shown {
 
     -- The black hole where the turret sat.
     hole: Part? = nil
+
+    -- Under each wheel without air, by its number.
+    bulges: [int: Part] = [:]
 }
 
 let WEST = Color3.fromRGB(78, 82, 56)
 let EAST = Color3.fromRGB(150, 128, 92)
 
-let FLAT = 0.075         -- metres that a wheel without air stands lower
+let FLAT = 0.1           -- metres that a wheel without air stands lower
+let BULGES = Vector3(0.4, 0.17, 0.62)    -- metres: the tyre pressed out under it, across, up and along
 let BESIDE = 5           -- metres from a vehicle's middle, for who works on it
 let CHEST = 1.15         -- metres over the ground, where somebody's hands are who binds a wound
 let LOWEST = 0.45        -- and between these for a part of a vehicle
@@ -138,14 +143,36 @@ client fn put(shown: Shown, found: Aboard) {
 
         -- `nil` for a wheel that has come off.
         round.part.Transparency = if wheel == nil { 1 } else { 0 }
-        round.part.CFrame = studs(motion.at * (wheel ?? continue)) * round.off
+        let sags = wheel != nil and flat(vehicle, harm, round.wheel)
 
-        if flat(vehicle, harm, round.wheel) {
+        if not sags {
+            shown.bulges[round.wheel]?.Destroy()
+            shown.bulges.remove(round.wheel)
+        }
+
+        let hub = studs(motion.at * (wheel ?? continue))
+        round.part.CFrame = hub * round.off
+
+        if sags {
+            let up = found.at.UpVector
+            let bulge = shown.bulges[round.wheel] ?? pressed(shown.folder)
+            shown.bulges[round.wheel] = bulge
             round.part.CFrame += Vector3(0, -FLAT * METRE, 0)
+            bulge.CFrame = limb(hub.Position - up * (chassis.round - BULGES.Y * 0.3) * METRE, up, hub.RightVector)
         }
     }
 
     shown.drawn = true
+}
+
+-- What a tyre without air looks like where it meets the ground: it is pressed out to both sides.
+client fn pressed(folder: Folder) -> Part {
+    let bulge = Part(Size: BULGES * METRE, Color: Color3.fromRGB(52, 47, 42), Material: .SmoothPlastic) {
+        SpecialMesh(MeshType: .Sphere)
+    }
+
+    still(bulge, folder)
+    bulge
 }
 
 client fn opened(folder: Folder) -> Part {
