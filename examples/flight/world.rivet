@@ -1,6 +1,7 @@
-use clouds.{build_clouds, move_clouds}
+use clouds.{build_clouds, move_clouds, show_clouds}
 use field.{FIELD, build_field}
 use flight.{Body, axes}
+use glint.{build_glint, show_glint}
 use units.{STUD}
 
 -- A sea with nine islands in it, which comes again every 72 km: art/land.py makes their shapes and pictures. All of it
@@ -32,7 +33,7 @@ asset struct Land {
     @file("art/land-3.jpg")
     third: Image
 
-    -- What place/MaterialService/Sea.rbxmx and SeaFar.rbxmx are made of.
+    -- What place/MaterialService/Sea.rbxmx is made of.
     @file("art/sea-color.jpg")
     color: Image
 
@@ -41,20 +42,11 @@ asset struct Land {
 
     @file("art/sea-rough.jpg")
     rough: Image
-
-    @file("art/sea-far.png")
-    far_color: Image
-
-    @file("art/sea-far-rough.png")
-    far_rough: Image
 }
 
 let FAR = 16384
 let CELL = 4096
 let WAVE = 2048
-
--- So many squares of waves each way, 20 km: farther away nobody tells a wave from another.
-let SIDE = 36
 let AROUND = 72000 / STUD
 let SPECKS = 70
 let ROOM = 420
@@ -62,6 +54,7 @@ let ROOM = 420
 -- How far one sees: there the sea is as light as the sky over it.
 pub let SEES = 34000 / STUD
 
+let SEA = Color3.fromRGB(12, 46, 74)
 let HAZE = Color3.fromRGB(190, 212, 218)
 let CLOUD = Color3.fromRGB(226, 232, 238)
 
@@ -76,8 +69,7 @@ struct Isle {
 
 client let world = Folder(Name: "World", Parent: workspace)
 client let isles: [Isle] = []
-client let waves: [Part] = []
-client let wave_at: [Vector3] = []
+client let waves: [Instance] = []
 client var waves_at = Vector3(1e9, 0, 1e9)
 client let specks: [Instance] = []
 client let speck_at: [Vector3] = []
@@ -162,22 +154,24 @@ client fn draw_large(thing: Instance, picture: string, at: Vector3) {
     isles.push(Isle(part: part, middle: at / STUD + shape.PivotOffset.Inverse().Position * LARGER))
 }
 
--- The sun's road on the water is the sun's own light on its waves, so the waves go as far as one can tell them, and beyond
--- them lies a plate as rough and as dark, which gleams as they do.
 client fn build_sea() {
-    let water = plain(Vector3(2000, 1, 2000), Color3(1, 1, 1))
-    water.Material = .Sand
-    water.MaterialVariant = "SeaFar"
+    -- One plate to the end of sight, and near the player waves on it, which end softly, in a circle. glint.rivet puts the
+    -- sun on both: Roblox itself would light only the waves, and only 900 m out.
+    let water = plain(Vector3(2000, 1, 2000), SEA)
+    water.Reflectance = 0.06
     BlockMesh(Scale: Vector3(600, 1, 600), Parent: water)
     sea = water
 
-    for _ in 1..SIDE * SIDE {
+    for k in 0..120 {
         let wave = plain(Vector3(WAVE, 1, WAVE), Color3(1, 1, 1))
         wave.Material = .Sand
         wave.MaterialVariant = "Sea"
+        let out = Vector2(k % 11 - 5, k // 11 - 5).Magnitude
+        wave.Transparency = math.clamp((out - 1) * 0.22, 0, 1)
         waves.push(wave)
-        wave_at.push(Vector3(1e9, 0, 0))
     }
+
+    build_glint(world)
 }
 
 -- What it is made of and painted with, to be loaded before one sees it.
@@ -210,41 +204,25 @@ fn snapped(value: number, by: number) -> number {
     math.floor(value / by + 0.5) * by
 }
 
--- Which square of the sea the wave `k` covers when the player is over the square `under`: of all that are SIDE apart, the
--- nearest.
-fn square(k: int, under: Vector3) -> Vector3 {
-    let x = k % SIDE
-    let z = k // SIDE
-    Vector3(x + snapped(under.X - x, SIDE), 0, z + snapped(under.Z - z, SIDE))
-}
-
--- Each square of waves that lies behind goes to the front; the others stay.
 client fn move_sea(at: Vector3) {
     if let water = sea {
-        water.CFrame = CFrame(Vector3(at.X, -4, at.Z) - origin)
+        water.CFrame = CFrame(Vector3(at.X, -0.5, at.Z) - origin)
     }
 
-    let under = Vector3(math.floor(at.X / WAVE), 0, math.floor(at.Z / WAVE))
+    let under = Vector3(snapped(at.X, WAVE), -0.2, snapped(at.Z, WAVE)) - origin
 
     if under == waves_at {
         return
     }
 
     waves_at = under
-    let parts: [Instance] = []
     let places: [CFrame] = []
 
-    for (k, wave) in waves.enumerate() {
-        let to = square(k, under) * WAVE - Vector3(0, 0.2, 0) - origin
-
-        if to != wave_at[k] {
-            wave_at[k] = to
-            parts.push(wave)
-            places.push(CFrame(to))
-        }
+    for k in 0..120 {
+        places.push(CFrame(under + Vector3(k % 11 - 5, 0, k // 11 - 5) * WAVE))
     }
 
-    workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
+    workspace.BulkMoveTo(waves, places, .FireCFrameChanged)
 }
 
 -- Before anything else of a frame: where the world is around `at`.
@@ -264,7 +242,6 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
         origin = Vector3(snapped(ahead.X, 1024), snapped(ahead.Y, 1024), snapped(ahead.Z, 1024))
         jumped = os.clock()
         here_cell = Vector3(1e9, 0, 1e9)
-        waves_at = here_cell
     }
 
     if cell != here_cell {
@@ -317,29 +294,10 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
     far
 }
 
--- How thick the air is: `misty` 0 is a clear day, 1 the middle of a cloud.
-pub client fn show_air(misty: number) {
+-- After the camera has its place: the clouds, the sun on the sea, and how thick the air is.
+pub client fn show_air(eye: CFrame) {
+    let misty = show_clouds(eye)
+    show_glint(eye.Position + origin, origin, 1 - misty)
     Lighting.FogEnd = math.exp(math.lerp(math.log(SEES), math.log(700), math.min(misty * 1.3, 1)))
     Lighting.FogColor = HAZE.Lerp(CLOUD, misty)
-}
-
-test("the waves lie side by side round the player, and one square on only a row of them moves") {
-    let before: [Vector3: bool] = [:]
-
-    for k in 1..SIDE * SIDE {
-        let at = square(k, Vector3(-7, 0, 40))
-        expect(before[at] == nil)
-        expect(math.abs(at.X + 7) <= SIDE / 2 and math.abs(at.Z - 40) <= SIDE / 2)
-        before[at] = true
-    }
-
-    var moved = 0
-
-    for k in 1..SIDE * SIDE {
-        if before[square(k, Vector3(-6, 0, 40))] == nil {
-            moved += 1
-        }
-    }
-
-    expect(moved == SIDE)
 }

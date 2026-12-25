@@ -14,6 +14,9 @@ asset struct Vapor {
     @file("art/clouds.png")
     light: Image
 
+    @file("art/wisps.png")
+    wisps: Image
+
     -- A round spot, soft to its edge: a cloud's shadow on the sea.
     @file("art/glow.png")
     spot: Image
@@ -24,9 +27,14 @@ let AROUND = 44000 / STUD
 -- How many of each there are.
 let MANY = [("C", 12), ("A", 26), ("E", 34), ("B", 36), ("F", 36), ("D", 34)]
 
--- The file has the skins ten times smaller, since Roblox takes no mesh over 2,048 studs. A wisp's part has its true size,
--- so a cloud can't be made much larger.
+-- The file has them ten times smaller, since Roblox takes no mesh over 2,048 studs.
 let LARGER = 10
+
+-- Roblox cuts a picture hard where it is half clear, unless its part is a little clear itself.
+let SOFT = 0.02
+
+-- Of the sun's light on them, so that their bright side keeps its shape.
+let LIGHT = 0.8
 
 -- Where the skin and the wisps begin to come, and where they are all there.
 let COMES = 7500 / STUD
@@ -39,6 +47,9 @@ let GONE = 21500 / STUD
 struct Piece {
     part: BasePart
     off: Vector3
+
+    -- How clear it is at least.
+    clear: number
 }
 
 struct Cloud {
@@ -63,28 +74,34 @@ client let kinds: [string: [MeshPart]] = [:]
 client var held: Instance? = nil
 client var inside: BasePart? = nil
 
-client fn still(part: BasePart, into: Instance?) {
-    part.Anchored = true
-    part.CanCollide = false
-    part.CanQuery = false
-    part.CanTouch = false
-    part.CastShadow = false
-    part.Parent = into
-}
+-- One part of a cloud: 1 stud large, with a mesh as large as it needs. So Roblox moves it at once, where it takes long over
+-- parts of 2,000 studs.
+client fn shaped(shape: MeshPart, size: number, into: Instance?) -> Piece {
+    let soft = string.find(shape.Name, "Wisps") != nil
 
--- A skin, which is larger than a MeshPart may be.
-client fn skin(shape: MeshPart, size: number, into: Instance?) -> Piece {
-    let part = Part(Name: shape.Name, Size: Vector3.one, Material: .SmoothPlastic, Color: Color3(1, 1, 1))
-    SpecialMesh(MeshType: .FileMesh, MeshId: shape.MeshId, TextureId: Vapor.light, Scale: Vector3.one * LARGER * size, Parent: part)
-    still(part, into)
-    Piece(part: part, off: shape.PivotOffset.Inverse().Position * LARGER * size)
-}
+    let part = Part(
+        Name: shape.Name,
+        Size: Vector3.one,
+        Material: .SmoothPlastic,
+        Color: Color3(1, 1, 1),
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: into,
+    )
 
-client fn wisps(shape: MeshPart, size: number, into: Instance?) -> Piece? {
-    let part = shape.Clone() ?? return nil
-    part.Size = shape.Size * size
-    still(part, into)
-    Piece(part: part, off: shape.PivotOffset.Inverse().Position * size)
+    SpecialMesh(
+        MeshType: .FileMesh,
+        MeshId: shape.MeshId,
+        TextureId: if soft { Vapor.wisps } else { Vapor.light },
+        Scale: Vector3.one * LARGER * size,
+        VertexColor: Vector3.one * LIGHT,
+        Parent: part,
+    )
+
+    Piece(part: part, off: shape.PivotOffset.Inverse().Position * LARGER * size, clear: if soft { SOFT } else { 0 })
 }
 
 -- A dark spot on the sea where the cloud stands before the sun.
@@ -118,7 +135,7 @@ client fn shadow_of(foot: BasePart, middle: Vector3, off: Vector3, wide: number,
 client fn build_cloud(kind: string, middle: Vector3, size: number, into: Instance) {
     let shapes = kinds[kind] ?? return
     let far = shapes.find(|shape| string.find(shape.Name, "Far") != nil) ?? return
-    let piece = skin(far, size, into)
+    let piece = shaped(far, size, into)
 
     clouds.push(Cloud(
         kind: kind,
@@ -145,7 +162,7 @@ pub client fn build_clouds(into: Instance) {
     }
 
     for shape in kinds["Inside"] ?? [] {
-        let ball = skin(shape, 1, into).part
+        let ball = shaped(shape, 1, into).part
         ball.Transparency = 1
         inside = ball
     }
@@ -194,8 +211,7 @@ pub client fn move_clouds(at: Vector3, origin: Vector3, parts: [Instance], place
 client fn come_near(cloud: Cloud) {
     for shape in kinds[cloud.kind] ?? [] {
         if string.find(shape.Name, "Far") == nil {
-            let made = if string.find(shape.Name, "Skin") != nil { skin(shape, cloud.size, held) } else { wisps(shape, cloud.size, held) }
-            let piece = made ?? continue
+            let piece = shaped(shape, cloud.size, held)
             piece.part.Transparency = 1
             piece.part.CFrame = CFrame(cloud.drawn + piece.off)
             cloud.near.push(piece)
@@ -243,7 +259,7 @@ pub client fn show_clouds(eye: CFrame) -> number {
                     piece.part.Parent = if shown > 0 { held } else { nil }
                 }
 
-                piece.part.Transparency = 1 - shown
+                piece.part.Transparency = math.lerp(1, piece.clear, shown)
             }
 
             cloud.shown = shown

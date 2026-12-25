@@ -1,7 +1,8 @@
 """sea.py <out folder>: the sea's waves, what they are painted with and how rough they are (sea-normal.jpg, sea-color.jpg,
-sea-rough.jpg), and the same sea without a wave for where none can be told apart (sea-far.png, sea-far-rough.png).
+sea-rough.jpg).
 
-The sun's road on the water is no picture: it is the light on these waves. One picture lies over 287 m."""
+Roblox lights such waves only some 900 m out, so the sun's road is laid over them (sea-flash.png, sea-gleam.png, and far away sea-flash-far.png, sea-gleam-far.png). One
+picture of waves lies over 287 m."""
 import sys, os
 import numpy as np
 from PIL import Image
@@ -46,13 +47,42 @@ col = np.array(SEA := [13, 48, 76.]) * (1 + np.clip(tall, -2, 2) * .07)[..., Non
 col = col + (np.array([225, 232, 236.]) - col) * (caps * .8)[..., None]
 Image.fromarray(col.clip(0, 255).astype(np.uint8)).save(os.path.join(out, 'sea-color.jpg'), quality=90)
 
-# Puffs of wind roughen it in patches, which breaks the sun's road.
-gusts = gaussian_filter(dice.standard_normal((n, n)).astype(np.float32), (22, 40), mode='wrap'); gusts /= gusts.std()
-ROUGH = float(sys.argv[2]) if len(sys.argv) > 2 else 118
-rough = ROUGH + gusts * 14 + caps * 80
-Image.fromarray(rough.clip(0, 255).astype(np.uint8)).save(os.path.join(out, 'sea-rough.jpg'), quality=85)
+# Rough, so that Roblox puts no gleam of its own on them: it would end in a hard line where Roblox stops lighting them.
+Image.fromarray(np.full((64, 64), 235, np.uint8)).save(os.path.join(out, 'sea-rough.jpg'), quality=95)
+print('sea', col.mean((0, 1)).round())
 
-flat = np.full((64, 64, 3), col.mean((0, 1)).round(), np.uint8)
-Image.fromarray(flat).save(os.path.join(out, 'sea-far.png'))
-Image.fromarray(np.full((64, 64), round(rough.mean()), np.uint8)).save(os.path.join(out, 'sea-far-rough.png'))
-print('sea', col.mean((0, 1)).round(), 'rough', rough.mean().round())
+# The sun's road. Which spots of water throw the sun into an eye is worked out in the game (glint.rivet), for each piece of
+# sea; how it breaks up there is in these two: the few steep faces that flash far off to the side, and the many that gleam
+# together in the middle. Up is towards the sun. Each lies over the half of the next one, so it is soft to both sides.
+def waves(n, seed, fine, count=220):
+    dice = np.random.default_rng(seed)
+    yy, xx = (np.mgrid[0:n, 0:n] / n * 2 * np.pi).astype(np.float32)
+    gx, gy = np.zeros((n, n), np.float32), np.zeros((n, n), np.float32)
+    for _ in range(count):
+        f, a = 2.0 ** (dice.uniform(2.0, 6.3) + fine), dice.normal(np.pi / 2, .8)
+        i, j = int(round(f * np.cos(a))), int(round(f * np.sin(a)))
+        k = np.hypot(i, j)
+        if k >= 1:
+            c = np.cos(i * xx + j * yy + dice.uniform(0, 6.28)) * k ** -.15
+            gx += i / k * c; gy += j / k * c
+    s = np.sqrt((gx ** 2 + gy ** 2).mean() / 2)
+    return gx / s, gy / s
+
+
+n = 512
+hat = 1 - np.abs((np.arange(n) + .5) / n * 2 - 1)[None, :]
+# The far ones lie over 3 km, where an eye sees no single wave any more: theirs are finer, and more even.
+for far, fine in (('', 0), ('-far', 1.4)):
+    gx, gy = waves(n, 7, fine)
+    gusts = gaussian_filter(np.random.default_rng(3).standard_normal((n, n)).astype(np.float32), 26, mode='wrap')
+    gusts /= gusts.std()
+    flash = np.exp(-((gy - 1.5) ** 2 + (gx * .9) ** 2) / .30) * np.clip(1 + gusts * .45, .1, 2)
+    gleam = np.exp(-((gy - .35) ** 2 + (gx * .7) ** 2) / 1.1) * .9 + .12
+    if far:
+        flash = flash * .6 + flash.mean() * np.clip(1 + gusts * .3, 0, 2) * .4
+        gleam = gleam * .5 + gleam.mean() * np.clip(1 + gusts * .12, 0, 2) * .5
+    for name, a in (('flash', flash), ('gleam', gleam)):
+        im = np.full((n, n, 4), 255, np.uint8)
+        im[..., 3] = (np.clip(a, 0, 1) * hat * 255).round()
+        Image.fromarray(im).save(os.path.join(out, f'sea-{name}{far}.png'))
+        print(name + far, 'covers', a.mean().round(3))
