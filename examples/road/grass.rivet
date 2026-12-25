@@ -2,7 +2,7 @@ use fields.{land_at}
 use ground.{Valley, ground}
 use numbers.{METRE, ROAD}
 use stands.{Stood}
-use valley_kit.shapes.{copied, shapes}
+use valley_kit.shapes.{copied, shapes, tint}
 
 -- What grows close to the eye: a patch of grass, stubble or fern for each square of ground, which stands there as long
 -- as the camera is near, and is the same one when it comes back.
@@ -105,6 +105,9 @@ struct Patch {
     }
 }
 
+-- As dark as the ground it stands on, or it looks dusted with flour.
+let GREEN = Color3.fromRGB(212, 220, 190)
+
 client let grown: [Vector3: Patch] = [:]
 client let spare: [string: [Patch]] = [:]
 client let bed = Folder(Name: "Grass")
@@ -127,6 +130,7 @@ client fn plant(square: Vector3) {
         for shape in shapes(one.name) {
             let part = copied(shape, one.at, Vector3.one * one.size) ?? continue
             part.CastShadow = false
+            tint(part, GREEN)
             part.Parent = bed
             parts.push(part)
         }

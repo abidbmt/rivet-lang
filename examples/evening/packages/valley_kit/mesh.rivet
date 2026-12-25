@@ -1,4 +1,5 @@
 use numbers.{METRE}
+use shapes.{dress}
 
 -- A surface that a player's machine makes for itself out of triangles.
 
@@ -74,17 +75,30 @@ pub fn reach(sheet: Sheet) -> (Vector3, Vector3) {
     (least, most)
 }
 
+-- How many metres a material's picture covers. It is laid from a part's middle, so every middle is made to lie on this grid:
+-- else the picture would jump where two sheets meet.
+pub let TILE = 5
+
+-- The box round a sheet, made larger until its middle is on the grid.
+pub fn on_grid(least: Vector3, most: Vector3) -> (Vector3, Vector3) {
+    let wide = |from: number, to: number| {
+        let first = math.floor(from / TILE) * TILE
+        (first, first + math.ceil((to - first) / (TILE * 2)) * TILE * 2)
+    }
+
+    let (west, east) = wide(least.X, most.X)
+    let (north, south) = wide(least.Z, most.Z)
+    (Vector3(west, least.Y, north), Vector3(east, most.Y, south))
+}
+
 -- Puts it up, in what it wears. A piece that Roblox refuses is missing by itself, and the output says why.
-pub client fn lay(into: Folder, name: string, sheet: Sheet, worn: SurfaceAppearance?) {
+pub client fn lay(into: Folder, name: string, sheet: Sheet, skin: string) {
     for piece in cut(sheet) {
         match await part_of(piece) {
             Ok(part) => {
                 part.Name = name
 
-                if let its = worn?.Clone() {
-                    its.Parent = part
-                }
-
+                dress(part, skin)
                 part.Parent = into
             }
             Err(why) => warn("{name}: a piece of the ground is missing: {why}")
@@ -95,7 +109,8 @@ pub client fn lay(into: Folder, name: string, sheet: Sheet, worn: SurfaceAppeara
 client fn part_of(sheet: Sheet) -> Result[MeshPart, string] {
     let options: [string: any] = [:]
     let mesh = try AssetService.CreateEditableMesh(options) ?? return Err("no room for it")
-    let (least, most) = reach(sheet)
+    let (low, high) = reach(sheet)
+    let (least, most) = on_grid(low, high)
     let middle = (least + most) / 2
     let corners = mesh.BatchAdd(.Vertex, sheet.points.map(|at| (at - middle) * METRE)) as? [any] ?? return Err("no corners")
     let ups = mesh.BatchAdd(.Normal, sheet.ups) as? [any] ?? return Err("no corners")
@@ -111,6 +126,14 @@ client fn part_of(sheet: Sheet) -> Result[MeshPart, string] {
         side_ups.push([ups[a], ups[b], ups[c]])
         side_uvs.push([uvs[a], uvs[b], uvs[c]])
         side_colors.push([colors[first], colors[second], colors[third]])
+    }
+
+    -- A grain of sand in two corners of the box, under the ground, makes the mesh as wide as the box.
+    for corner in [least, most] {
+        let inward = (middle - corner).Sign() * 0.01
+        let at = Vector3(corner.X, least.Y, corner.Z)
+        let grain = [at, at + Vector3(inward.X, 0, 0), at + Vector3(0, 0, inward.Z)].map(|at| mesh.AddVertex((at - middle) * METRE))
+        mesh.AddTriangle(grain[1], grain[2], grain[3])
     }
 
     let added = mesh.BatchAdd(.Face, sides)

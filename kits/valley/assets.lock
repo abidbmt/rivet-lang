@@ -66,6 +66,21 @@ hash = "70dac492c773251ca5f8fbef9a25fa81723e01f39cb9ed3301b8a0babcd148f6"
 id = 92717892889543
 
 [[asset]]
+file = "art/grain/litter-color.jpg"
+hash = "433901ff09fd1a6b5213c55481bc182311ac16638d7bc845d8f9dc40fd3e4698"
+id = 74599662147772
+
+[[asset]]
+file = "art/grain/litter-normal.jpg"
+hash = "a8bcb1fc067d2fd20451f847a99239dae0549ce2f07cfe0277ae20c72d34c39b"
+id = 81452873306990
+
+[[asset]]
+file = "art/grain/litter-rough.jpg"
+hash = "c0a6eeb353542e273f432d5c1ac256ec9494240036f216dac5373e40b4c43761"
+id = 104946253037635
+
+[[asset]]
 file = "art/grain/planks-color.jpg"
 hash = "69883c101177010796a2b8dd4b8d8b422eab87184b8636663d20440f766c81ff"
 id = 115225302425908
@@ -109,6 +124,21 @@ id = 89778486159300
 file = "art/grain/slate-rough.jpg"
 hash = "c6fb4ba8d6f613878653c8c627dadf192c2a0cefefb84992fb35a3b6e1e56521"
 id = 88886815349099
+
+[[asset]]
+file = "art/grain/soil-color.jpg"
+hash = "00a2c215c1e5211fd881ec629c5a7a96cdf6969b78c761b2fab41625bbb50981"
+id = 98754782660145
+
+[[asset]]
+file = "art/grain/soil-normal.jpg"
+hash = "6b070d44d0f194968a39e0da7aa91672f4ed35afaf7f23a5e096415789a5fdc7"
+id = 70954165222267
+
+[[asset]]
+file = "art/grain/soil-rough.jpg"
+hash = "0ec665e0b55a711d9a66073a44eb70bc1a2d5866a0b87c40bb40904b5079405b"
+id = 87667579592159
 
 [[asset]]
 file = "art/grain/stubble-color.jpg"
@@ -156,14 +186,29 @@ hash = "77e54434e3dbe7872aa7e5151a38a5ee9e1190f3273da7ce63f86fa4a50f2033"
 id = 122227513620916
 
 [[asset]]
+file = "art/grain/yard-color.jpg"
+hash = "5c2e29f8ee68a3df7d3709274812d55261cb611a9d0d365f0669ad1bd86647b8"
+id = 73855772451322
+
+[[asset]]
+file = "art/grain/yard-normal.jpg"
+hash = "265539a21e700bd987375fed96f1038326629d917f95b488a2b18c4737fa6414"
+id = 137694691834821
+
+[[asset]]
+file = "art/grain/yard-rough.jpg"
+hash = "4a10a2fec7f908eb9593a7315a40565bfb6b9cb634278aca33ea495df0553a7e"
+id = 80437344490636
+
+[[asset]]
 file = "art/ground.glb"
-hash = "5b334c6a54c8077c2c85326e5f07ca60b8406b5ba3a4718bb0dab55b596781ff"
-id = 86437514102112
+hash = "14162ee4b62b237d86045f62b07f7cd21a510fbc073a31a73f51817b57ae7b40"
+id = 115111155569648
 
 [[asset]]
 file = "art/grown.glb"
-hash = "e79a8f8aaedb5efb2645603abe1e0a4a32423fcd679f53906a9984301b284184"
-id = 130452995464175
+hash = "4114dfab1104a84ded809760b55727a040eff0137ec3a69ed46a9b1400c7e68d"
+id = 73559254567177
 
 [[asset]]
 file = "art/props.glb"
@@ -263,6 +308,10 @@ id = 76400248493775
 triangles = 1948
 
 [[mesh]]
+id = 76662276915008
+triangles = 616
+
+[[mesh]]
 id = 76852231815884
 triangles = 8
 
@@ -285,6 +334,10 @@ triangles = 160
 [[mesh]]
 id = 79534461723433
 triangles = 834
+
+[[mesh]]
+id = 79984230665266
+triangles = 8
 
 [[mesh]]
 id = 80682282644803
@@ -323,8 +376,20 @@ id = 84212803354768
 triangles = 208
 
 [[mesh]]
+id = 85173286871820
+triangles = 8
+
+[[mesh]]
 id = 85510097292964
 triangles = 12
+
+[[mesh]]
+id = 86174902145041
+triangles = 616
+
+[[mesh]]
+id = 86260329332041
+triangles = 4
 
 [[mesh]]
 id = 86657492795590
@@ -365,6 +430,10 @@ triangles = 220
 [[mesh]]
 id = 91058173614643
 triangles = 1756
+
+[[mesh]]
+id = 91214071060911
+triangles = 8
 
 [[mesh]]
 id = 92625271972876
@@ -479,6 +548,10 @@ id = 102447092325370
 triangles = 240
 
 [[mesh]]
+id = 103003844251366
+triangles = 8
+
+[[mesh]]
 id = 103289617810037
 triangles = 180
 
@@ -555,6 +628,10 @@ id = 108645696909212
 triangles = 448
 
 [[mesh]]
+id = 108655784413717
+triangles = 4
+
+[[mesh]]
 id = 108716133085187
 triangles = 180
 
@@ -576,6 +653,10 @@ triangles = 152
 
 [[mesh]]
 id = 109467571565946
+triangles = 8
+
+[[mesh]]
+id = 109493294530751
 triangles = 8
 
 [[mesh]]
@@ -607,6 +688,10 @@ id = 112976196875453
 triangles = 8
 
 [[mesh]]
+id = 113122367941132
+triangles = 8
+
+[[mesh]]
 id = 113349439557078
 triangles = 112
 
@@ -631,12 +716,20 @@ id = 113909800595244
 triangles = 4
 
 [[mesh]]
+id = 114086373070436
+triangles = 8
+
+[[mesh]]
 id = 114881736546609
 triangles = 404
 
 [[mesh]]
 id = 115292710256605
 triangles = 36
+
+[[mesh]]
+id = 115567656938160
+triangles = 8
 
 [[mesh]]
 id = 115879063395057
@@ -705,6 +798,10 @@ triangles = 2
 [[mesh]]
 id = 122764040244345
 triangles = 3924
+
+[[mesh]]
+id = 122817092943705
+triangles = 4
 
 [[mesh]]
 id = 123082488207051
@@ -827,6 +924,10 @@ id = 136812539580145
 triangles = 36
 
 [[mesh]]
+id = 137508946943354
+triangles = 8
+
+[[mesh]]
 id = 137776982473455
 triangles = 3784
 
@@ -851,9 +952,17 @@ id = 138468216197777
 triangles = 8
 
 [[mesh]]
+id = 138912723731229
+triangles = 8
+
+[[mesh]]
 id = 139263924005217
 triangles = 4
 
 [[mesh]]
 id = 139519303989776
+triangles = 8
+
+[[mesh]]
+id = 140507977693315
 triangles = 8
