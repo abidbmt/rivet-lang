@@ -1,0 +1,29 @@
+use first.{NAME}
+use rivet.loading.{load, loading}
+
+-- `first.rivet` holds up its `load`, and it is dark until that is done all the same.
+
+client var built = false
+
+client {
+    load() {
+        await task.wait(2)
+        built = true
+    }
+}
+
+client remote fn side() -> (bool, bool) { (loading, built) }
+
+test("what a later file loads is waited for, also when an earlier file waits for the first picture") {
+    expect(NAME == "first")
+    let ana = await join("Ana")
+    await task.wait(3)
+    let (early, half) = await side(ana)
+    expect(early)
+    expect(not half)
+
+    await task.wait(3)
+    let (late, whole) = await side(ana)
+    expect(not late)
+    expect(whole)
+}

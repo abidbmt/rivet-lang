@@ -36,6 +36,7 @@ let GIVES_BACK = 0.2        -- how much of its memory a picture that was only fe
 let KEEPS = 0.15            -- seconds until what grew and gave nothing back is one that the device has finished
 let SETTLES = 1.0           -- seconds after the device finished a new picture, for the next: four at once came 0.6 apart
 let FINISHES = 3.5          -- seconds it waits for that at most: 2,048 pixels took 3 (a strong PC, 2026-12-25), and a sign can be missed
+let STARTS = 0.5            -- seconds the game's last files get to start, once all is ready
 let FADES = 0.3             -- seconds the dark takes to go
 
 let DARK_SHARE = 0.03       -- seconds of each frame that `breathe` gives to building while it is dark: the frame stays under SMOOTH
@@ -66,6 +67,10 @@ client let shelf = Folder(Name: "Loaded")
 
 -- What `show_ahead` was given, for `fetch`.
 client let ahead: [Instance] = []
+
+-- The game's files start one after another in one thread, and a `client` block that waits holds up those after it.
+client let starting = coroutine.running()
+client var lets_go = false
 
 -- The keys that wait until the game is seen.
 client let held: [InputContext] = []
@@ -188,9 +193,12 @@ pub client fn breathe() {
     }
 }
 
--- Waits until the game is seen.
+-- Waits until the game is seen. While the game's files still start it goes on a moment before that, in the dark: a file
+-- after this one may have something to `load`.
 pub client fn loaded() {
-    while loading {
+    let holds_up = coroutine.running() == starting
+
+    while loading and not (holds_up and lets_go) {
         await task.wait()
     }
 }
@@ -434,6 +442,18 @@ client fn look_at_frame(took: number) {
     }
 }
 
+-- Lets go who waits for the first picture while the game starts. Whether nothing more is to be loaded after that.
+client fn all_started() -> bool {
+    lets_go = true
+    let since = os.clock()
+
+    while coroutine.status(starting) != "dead" and os.clock() - since < STARTS {
+        await task.wait()
+    }
+
+    running == 0
+}
+
 client fn open() {
     var fetched = false
 
@@ -470,7 +490,9 @@ client fn open() {
             let smooth = now - restless_at > CALM or since_ready > RESTLESS
 
             if smooth and (pictures.quiet(now) or pictures.sharpens(now, since_ready) or since_ready > FETCHES) {
-                break
+                if lets_go or await all_started() {
+                    break
+                }
             }
         } else {
             -- A picture that is asked for only now is waited for from the start.
