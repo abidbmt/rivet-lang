@@ -2,7 +2,7 @@ use arena.{heard, screen}
 use bodies.{hear_bodies}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
-use field.{Stuff, my_field}
+use field.{Stuff, field}
 use harm.{Hit}
 use measure.{answered, struck}
 use numbers.{METRE, numbers}
@@ -131,7 +131,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
@@ -185,12 +185,12 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
     }
 
     if let gun = gun_of(of) {
-        let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| my_field.sees(from, to))
-    } else if my_field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
+        let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| field.sees(from, to))
+    } else if field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
         flash_far(from)
     }
 
-    let end = my_field.struck(from, from + way * (HEARD * METRE))
+    let end = field.struck(from, from + way * (HEARD * METRE))
     play_shot(SOUNDS.shot, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
 }
 

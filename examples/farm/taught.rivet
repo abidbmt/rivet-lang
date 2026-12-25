@@ -1,7 +1,7 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use rivet.walk.{climb_from}
 use arena.{arena, screen}
-use field.{my_field}
+use field.{field}
 use keys.{Keys}
 use loading.{loading}
 use numbers.{METRE, numbers}
@@ -68,7 +68,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         Climb => Ask(
             text: Taught.Climb,
             key: Keys.climb,
-            needed: || calm(|me| me.near.body.climb == nil and climb_from(me.near.body, my_field, numbers.man.walking) != nil),
+            needed: || calm(|me| me.near.body.climb == nil and climb_from(me.near.body, field, numbers.man.walking) != nil),
             done: || is_so(|me| me.near.body.climb != nil),
             wait: 0.4,
         )

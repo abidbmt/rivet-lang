@@ -1,4 +1,4 @@
-use field.{my_field, trees}
+use field.{field, trees}
 use numbers.{METRE}
 use rivet.sound.{Recording, keep, play}
 use sounds.{BIRD, CREAK, CROW, FLY, LEAVES, WIND}
@@ -73,7 +73,7 @@ client {
         let now = os.clock()
         let blows = 1 + 0.8 * math.noise(now / 7, 0.5) + 0.4 * math.noise(now / 2.3, 7.5)
         let here = ear()
-        let inside = my_field.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
+        let inside = field.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
         wind.set(blows * if inside { 0.4 } else { 1 })
         leaves.set(blows ^ 2)
     }

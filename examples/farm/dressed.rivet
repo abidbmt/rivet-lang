@@ -1,4 +1,4 @@
-use field.{Field, my_field}
+use field.{Field, field}
 use kit.{Shapes, copied, finished, place_of, shape}
 use numbers.{METRE}
 use soil.{Soil, soil_at}
@@ -68,7 +68,7 @@ pub fn lay_ground() {
 
 -- Roblox carries no light round corners by itself, so a little of it falls in at each window and door.
 client fn let_light_in(world: Folder) {
-    for (at, wide, high) in lights(my_field) {
+    for (at, wide, high) in lights(field) {
         Part(
             Name: "Daylight",
             Size: Vector3(wide * METRE, high * METRE, 0.05),
@@ -110,7 +110,7 @@ pub client fn put_up() {
     let_light_in(world)
     world.Parent = workspace
 
-    for (i, one) in stood(my_field).enumerate() {
+    for (i, one) in stood(field).enumerate() {
         if i % AT_ONCE == 0 {
             await task.wait()
         }
@@ -172,7 +172,7 @@ pub client fn draw_tufts() {
             let where = square + Vector3(i, 0, j)
 
             if (where - square).Magnitude <= reach and grown[where] == nil {
-                plant(where, my_field)
+                plant(where, field)
             }
         }
     }
