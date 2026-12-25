@@ -89,6 +89,10 @@ pub struct Kept {
     choice: int = 0
     wants: Deed? = nil
 
+    -- For a program beside its car: whether it has got to the part it works on, and how many moves it has been on its way.
+    there: bool = false
+    walks: int = 0
+
     -- A program that only keeps a seat taken: it goes when a player wants the seat.
     stands_in: bool = false
 

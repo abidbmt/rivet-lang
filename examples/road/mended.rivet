@@ -1,6 +1,7 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use battle.{machine_of, with_crew}
+use beside.{place_by, worked}
 use drive.{placed}
 use ground.{ground}
 use heron.{HERON}
@@ -89,6 +90,42 @@ test("a car with a holed radiator, a flat tyre and a wounded gunner comes home a
     for place in 1..3 {
         expect(man_in(number, place)!.wounds.bleeds == 0)
     }
+}
+
+test("who mends stands at the part he works on") {
+    peace = true
+    let number = holder(.Heron, -300, -180)
+    await task.wait(9)
+    let machine = with_crew(car_now(number))
+    machine.taken[part(machine, .Radiator)] = 1
+    machine.holes[part(machine, .Radiator)] = 0.5
+    machine.taken[part(machine, .Wheel)] = 5
+    var looks = 0
+    var farthest = 0.0
+
+    for _ in 1..150 {
+        await task.wait(0.5)
+        let car = car_now(number)
+        let middle = HERON.chassis.middle
+
+        for mover in arena.at.things() {
+            let man = man_of(mover.near) ?? continue
+            let deed = man.does?.deed ?? continue
+
+            if man.seat != nil {
+                continue
+            }
+
+            let its = worked(HERON, deed) ?? continue
+            let at = car.motion.at.PointToObjectSpace(man.body.at) + middle
+            let to = place_by(HERON, its, at)
+            looks += 1
+            farthest = math.max(farthest, Vector3(at.X - to.X, 0, at.Z - to.Z).Magnitude)
+        }
+    }
+
+    print("{looks} looks at somebody at work, at most {farthest} m from his place")
+    expect(looks > 20 and farthest < 0.6)
 }
 
 test("a car whose engine and gun are both out is left, and with one of them it goes on") {
