@@ -40,8 +40,8 @@ TSV = os.path.join(ROOT, "platform", "roblox-checks.tsv")
 TRACKER = "https://github.com/MaximumADHD/Roblox-Client-Tracker"
 DOCS = "https://github.com/Roblox/creator-docs"
 SUMMARY = re.compile(
-    r"^(\d+) tests?: (\d+) passed, (\d+) failed"
-    r"(?:, (\d+) on Roblox not run)?(?:, (\d+) on Roblox (\S+))?"
+    r"^(\d+) tests?: (\d+ passed(?: \(\d+ checked nothing\))?), (\d+) failed"
+    r"(?:, \d+ in part)?(?:, (\d+) on Roblox not run)?(?:, (\d+) on Roblox (\S+))?"
 )
 
 
@@ -204,7 +204,7 @@ def main():
             # No test reaches Roblox: its checks ran off Roblox alone.
             continue
         ok = ran.returncode == 0
-        result = f"{passed} passed, {fails} failed, {on_roblox} on Roblox"
+        result = f"{passed}, {fails} failed, {on_roblox} on Roblox"
         last = before.get(program, {}).get("last", "")
         if ok:
             last = met
