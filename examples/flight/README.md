@@ -160,6 +160,10 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 
 What one sees is what one hits: trees (their outermost twigs give way), houses, the airfield's sheds and its tower, and another aircraft within 7 m of one's middle, which brings both down.
 
+## On a phone
+
+It can't be flown there yet. Its touch buttons are shown, but the throttle has none, and neither the circle nor the stick follows a finger. `rivet.thumb` for `Keys.stick` isn't enough: the game takes a phone for a mouse (`by_mouse`), so a thumb counts as whole keys, and without a throttle it never leaves the runway. It needs a lever for the throttle, a thumb for the stick by how far it is pushed, and words of its own in the hints.
+
 ## Whose numbers
 
 | What | Ours | Published |
