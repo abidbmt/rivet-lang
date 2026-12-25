@@ -1,8 +1,8 @@
 """The owner's page: whether the published one is behind, and building it.
 
     python3 site/page.py              # what changed since the page was last published; exit 1 when it is behind
-    python3 site/page.py publish      # builds and checks main's newest green commit, and prints the call that publishes it
-    python3 site/page.py published    # after that call: what is published now
+    python3 site/page.py publish      # builds and checks main's newest green commit, and prints the calls that publish it
+    python3 site/page.py published    # after them: what is published now
     python3 site/page.py build        # site/build/ alone, from the files as they are here
 
 What the published page was made from is kept in /mnt/project-files/rivet/page.json, or --state FILE.
@@ -180,12 +180,14 @@ def build(state):
              for p in sorted(OUT.rglob("*")) if p.is_file()}
     was = json.loads(state.read_text("utf-8")) if state.exists() else {"files": {}}
     # A page that somebody has open reads the files of its own version, so those stay until the publish after this one.
-    before = {f: h for f, h in was["files"].items() if f not in files}
+    # What goes has to be read first, and one read takes 32 files, index.html among them: the rest goes another time.
     there = {**was.get("before", {}), **was["files"]}
+    gone = [f for f in was.get("before", {}) if f not in files][:31]
+    before = {f: h for f, h in there.items() if f not in files and f not in gone}
     call = {
         "slug": SLUG, "artifact_title": "Rivet", "shared_live": "public", "mode": "patch",
         "files": [{"as": f, "path": str(OUT / f)} for f, h in files.items() if there.get(f) != h],
-        "remove": [f for f in was.get("before", {}) if f not in files and f not in before],
+        "remove": gone,
     }
     made = {"commit": commit, **sources(), "files": files, "before": before, "call": call}
     MADE.write_text(json.dumps(made, ensure_ascii=False), "utf-8")
@@ -203,7 +205,7 @@ def newest_green():
         runs = [r for r in runs if r["name"].startswith("tests")]
         ended = [r["conclusion"] for r in runs if r["status"] == "completed"]
         if "success" in ended and len(ended) == len(runs) and all(c in land.PASSED for c in ended):
-            later = git("log", "--format=  %h %s", f"{sha}..origin/main", "--", "docs", "language.md", "site")
+            later = git("log", "--format=%h %s", f"{sha}..origin/main", "--", "docs", "language.md", "site")
             if later:
                 print(f"These change the docs too, and main's checks haven't passed on them yet. Once they have, "
                       f"run this again:\n{later}")
@@ -228,13 +230,19 @@ def publish(state):
     finally:
         git("checkout", "-q", back)
     was, made = json.loads(state.read_text("utf-8")), json.loads(MADE.read_text("utf-8"))
+    call = made["call"]
+    read = {"slug": SLUG, "paths": ["index.html", *(f for f in call["remove"] if not f.endswith(".wasm"))]}
     print(f"""
-1. get_artifact with the slug gives the live version, for `base_version`. read_file with `paths: ["index.html"]`
-   gives index.html's sha256: {was["files"]["index.html"]}
-   Another one means that somebody else published. Then stop and find out who.
+1. read_file, since a file is replaced or removed only by who has read it. Nobody needs to look at them:
+
+{json.dumps(read)}
+
+   Its answer has the live version, for `base_version`, and index.html's sha256, which has to be
+   {was["files"]["index.html"]}
+   Another one means that somebody else published in the meantime: run this again.
 2. publish_files, with `base_version` and:
 
-{json.dumps(made["call"])}
+{json.dumps(call)}
 
 3. python3 site/page.py published""")
 
