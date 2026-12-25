@@ -225,7 +225,7 @@ slowDown.OnServerEvent:Connect(function(_player, spinner)
 end)
 ```
 
-Roblox copies at most 64 attributes of an Instance to clients, with names and strings of at most 50 characters, so a tag struct with more fields, or a longer name or default, is a compile error.
+Roblox copies at most 64 attributes of an Instance to clients, with names and strings of at most 50 characters, so a tag struct with more fields, or a longer name or default, is a compile error. All attributes of one Instance together hold at most 1,024 bytes, some 60 numbers or 16 texts of 50 characters. Rivet doesn't count those: past them, setting one stops with "Attribute total payload exceeds 1024 bytes".
 
 ## Where it is in the reference
 

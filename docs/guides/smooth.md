@@ -29,6 +29,20 @@ So measure first. Press Ctrl+F6 in Studio or in the game for Roblox's MicroProfi
 
 Run the same thing twice before you change anything. The farm's middle frame differs by up to 0.6 ms from one run to the next, so a smaller gain proves nothing.
 
+## A count says little
+
+Roblox's own advice names some 800,000 triangles and 600 draw calls as what most devices hold at 60 frames a second. That is meant for games that must run on weak phones. Going past it doesn't make a game badly built, and staying under it doesn't make one fast. On the PC above, standing still:
+
+| | Triangles | Draw calls | The middle frame | The card, for all that is solid or has holes |
+|---|---|---|---|---|
+| The farm, in the barn | 279,000 | 76 | 7.2 ms | not measured |
+| The farm, along the south wall | 1,016,000 | 218 | 7.3 | 1.5 ms |
+| The evening, on the road | 1,310,000 | 504 | 13.7 | 0.7 to 0.8 |
+
+More than three times the triangles make no difference that can be told from chance. The road has more of both than the wall, and the graphics card draws it in half the time, probably because grass and leaves fill the screen at the wall and lie over each other. What a weaker card makes of them isn't measured yet.
+
+So a count can say where to look. Whether something has to go, only the frame's time says, on the machine the game is meant for.
+
 ## Work out what the eye can tell
 
 A wheel moves up and down by three centimetres in a frame. Before the player that is 20 pixels. Half a kilometre off it is a twentieth of one. `rivet.eye` says how many pixels a metre over there is, through a gun's sight too:

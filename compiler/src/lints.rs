@@ -577,7 +577,7 @@ impl<'a> Linter<'a> {
                         crate::tests::thousands(has),
                         crate::tests::thousands(limit)
                     ),
-                    "make it plainer: in Blender, the Decimate modifier takes triangles away; or raise `model_triangles` under `[limits]` in rivet.toml",
+                    "the limit is this game's own, `model_triangles` under `[limits]` in rivet.toml: raise it if the model is worth it, or take triangles away in Blender with the Decimate modifier",
                 );
             }
         }

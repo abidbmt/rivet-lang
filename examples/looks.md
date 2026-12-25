@@ -8,8 +8,8 @@ Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a 
 2. **Pieces meet.** No gap at a joint, and no piece through another where one can see it.
 3. **Nobody stands inside a thing and sees out unseen.** What looks solid stops people and cameras. `tools/drawn.py` compares what is drawn with the rules' boxes.
 4. **No pattern gives the rule away.** Fields, trees, rocks and tiles on a grid look like a grid from the first hill.
-5. **Lamps are for lamps.** Daylight in a room is painted onto its walls. At most four lights near a player, shadows for one or two.
-6. **What is far costs less than what is near,** in triangles, copies and lights. `python3 ../tools/weigh.py farm` counts them.
+5. **Lamps are for lamps.** Daylight in a room is painted onto its walls. A lamp that nobody sees shine is off. How many burn is no rule: measure the frame with them and without.
+6. **What is far costs less than what is near,** in triangles, copies and lights. `python3 ../tools/weigh.py farm` counts them, and names what nobody can see. A count is no fault by itself: detail goes only when the frame's time says so, where the game is meant to be played, and what is unseen goes first.
 7. **It makes sense:** a window somebody could close, a chimney above a hearth, a cupboard with its back to the wall.
 8. **No two faces in one place.** They flicker. `weigh.py` names a shape that stands twice in one place, and `trials/farm-look/flicker/doubled.py *.glb` finds two faces of one shape. What is thinner than a pixel flickers too, and a wire breaks into dots: hang it as a `Beam` that is never drawn thinner than a pixel and a half, and the wider, the more one sees through it ([evening/wires.rivet](evening/wires.rivet)).
 9. **What grows low throws no shadow.** On Roblox a tuft's shadow is a soft black blot beside it. Short grass round its foot keeps it on the ground.
