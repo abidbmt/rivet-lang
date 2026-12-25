@@ -74,7 +74,7 @@ always("it bears what it was built for, and goes no faster than it can", || ever
 
 always("no tank and no drum holds less than nothing", || every_one(|near| near.inside.fuel >= 0 and near.gun.left >= 0))
 
--- Each one's place at the last look, its life, and the step it was seen in.
+-- Each one's place at the last look, its life, and the step it was seen in. A test that puts one elsewhere takes its out.
 let seen_at: [int: (Vector3, int, int)] = [:]
 
 always("nobody jumps", || {
@@ -1053,6 +1053,7 @@ test("the gun brings down who flies before it, who starts anew, whole") {
     let (_, _, back) = axes(hunter.near.body)
     prey.near.body = hunter.near.body.copy()
     prey.near.body.at -= back * studs(250)
+    seen_at.remove(prey.id)
     hunter.hands.fire = true
 
     -- The grey one steers its own way meanwhile, so she is held before its nose until she is down.
@@ -1062,6 +1063,7 @@ test("the gun brings down who flies before it, who starts anew, whole") {
         if hunter.near.gun.downs == 0 {
             let (_, _, behind) = axes(hunter.near.body)
             prey.near.body.at = hunter.near.body.at - behind * studs(250)
+            seen_at.remove(prey.id)
         }
     }
 
