@@ -454,7 +454,7 @@ fn describe(
     }
 }
 
-fn params(params: &[TypeId], args: &[TypeId]) -> std::collections::HashMap<TypeId, TypeId> {
+fn params(params: &[TypeId], args: &[TypeId]) -> crate::fast::HashMap<TypeId, TypeId> {
     params.iter().copied().zip(args.iter().copied()).collect()
 }
 

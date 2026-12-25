@@ -1,0 +1,36 @@
+use rivet.effect.{Effect, Flare, fire, show}
+use rivet.sound.{Recording, play}
+use look.{STAR}
+
+-- The sounds, from Roblox's own library.
+pub asset struct Sounds {
+    @id(9120262423)
+    crash: Sound
+
+    @id(10128760939)
+    chime: Sound
+}
+
+client let CRASH = Recording(file: Sounds.crash, loud: 0.8, carries: 120, says: .Some)
+pub client let GATHERED = Recording(file: Sounds.chime, loud: 0.3, speed: 2, differs: 0.2)
+pub client let POURED = Recording(file: Sounds.chime, loud: 0.7, speed: 0.8, carries: 60)
+
+-- A star lands: a burst of its own size, its light and its crash, in one frame.
+pub client remote fn landed(at: Vector3, size: number) {
+    let burst = Effect(
+        matters: .Much,
+        bursts: [fire(size * 3, STAR)],
+        flare: Flare(color: STAR, bright: 4, reach: 30, lasts: 0.35),
+        sound: |spot| play(CRASH, spot),
+    )
+
+    show(burst, at)
+}
+
+pub client remote fn gathered() {
+    play(GATHERED)
+}
+
+pub client remote fn poured(at: Vector3) {
+    play(POURED, at)
+}

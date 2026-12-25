@@ -15,13 +15,13 @@
 //! another local's that the rest of its statement, its `else` or a later
 //! line of its block reads or sets.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::typed::*;
 
 /// Every such name's local, by the names the Luau gives them all.
 pub(super) fn hides(p: &Program, names: &[String]) -> HashSet<LocalId> {
-    let mut many: HashMap<&str, u32> = HashMap::new();
+    let mut many: HashMap<&str, u32> = HashMap::default();
     for n in names {
         *many.entry(n).or_default() += 1;
     }
@@ -29,8 +29,8 @@ pub(super) fn hides(p: &Program, names: &[String]) -> HashSet<LocalId> {
         p,
         names,
         many,
-        made: HashSet::new(),
-        out: HashSet::new(),
+        made: HashSet::default(),
+        out: HashSet::default(),
     };
     finder.block(&p.body);
     for f in &p.fns {
@@ -84,7 +84,7 @@ impl Finder<'_> {
                 TStmt::On { params, .. } => self.made.extend(params),
                 _ => {}
             }
-            for b in blocks {
+            if let Some(b) = blocks {
                 self.block(b);
             }
         }

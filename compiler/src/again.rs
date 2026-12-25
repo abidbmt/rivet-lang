@@ -25,8 +25,8 @@
 //! ray meets, which is as it was only where the world stands still. For those
 //! `rivet.act` runs each step twice in Studio.
 
+use crate::fast::{HashMap, HashSet};
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod order;
@@ -39,7 +39,7 @@ use crate::types::{Ty, TypeId};
 
 /// The mistakes, and the names from outside that these functions change.
 pub fn check(p: &Program, parts: &[Part]) -> (Vec<Diagnostic>, HashSet<LocalId>) {
-    let mut names = HashSet::new();
+    let mut names = HashSet::default();
     let mut out: Vec<Diagnostic> = Vec::new();
     if p.structs.iter().all(|s| s.again.is_empty()) {
         return (out, names);
@@ -47,7 +47,7 @@ pub fn check(p: &Program, parts: &[Part]) -> (Vec<Diagnostic>, HashSet<LocalId>)
     let known = Known::new(p);
     for (field, value) in marked(p, &known) {
         let mut roots = Vec::new();
-        known.functions(p, value, &mut HashSet::new(), &mut roots);
+        known.functions(p, value, &mut HashSet::default(), &mut roots);
         for root in roots {
             let mut w = Walk::new(p, parts, &known, &field, root);
             let frame = Frame::new(p, root, None, None);
@@ -83,7 +83,7 @@ impl<'a> SameAgain<'a> {
     pub fn ask(&self, value: TExprId) -> Result<(), Option<String>> {
         let mut w = Walk::new(self.p, self.parts, &self.known, "", Code::Value(value));
         let frame = Rc::new(Frame {
-            names: HashMap::new(),
+            names: HashMap::default(),
             given: None,
             around: None,
             depth: 0,
@@ -106,7 +106,7 @@ impl<'a> SameAgain<'a> {
 
 /// Each value given to a marked field, with the field's name: where the
 /// struct is made, where the field is set, and the field's own default.
-fn marked(p: &Program, known: &Known) -> Vec<(String, TExprId)> {
+fn marked(p: &Program, known: &Known) -> Vec<(Name, TExprId)> {
     let is = |s: StructId, f: &str| p.structs[s as usize].again.iter().any(|a| a == f);
     let mut out = Vec::new();
     for e in &p.exprs {
@@ -119,7 +119,7 @@ fn marked(p: &Program, known: &Known) -> Vec<(String, TExprId)> {
             if let Some(d) = default
                 && s.again.contains(f)
             {
-                out.push((f.clone(), *d));
+                out.push((*f, *d));
             }
         }
     }
@@ -127,7 +127,7 @@ fn marked(p: &Program, known: &Known) -> Vec<(String, TExprId)> {
         if let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty)
             && is(*s, f)
         {
-            out.push((f.clone(), *value));
+            out.push((*f, *value));
         }
     }
     out
@@ -172,7 +172,7 @@ struct Known {
     /// The values of each call of a function.
     calls: HashMap<FnId, Vec<Vec<TExprId>>>,
     /// Each field set: the struct, the field and the value.
-    set_fields: Vec<(TExprId, String, TExprId)>,
+    set_fields: Vec<(TExprId, Name, TExprId)>,
     /// The names a `test` declares: a step written in a test may note there
     /// what it saw.
     tests: HashMap<LocalId, Vec<Source>>,
@@ -210,7 +210,7 @@ impl Known {
                     }
                     TStmt::Assign { place, value, .. } => match place {
                         Place::Local(l) => k.values.entry(*l).or_default().push(*value),
-                        Place::Field(o, f) => k.set_fields.push((*o, f.clone(), *value)),
+                        Place::Field(o, f) => k.set_fields.push((*o, *f, *value)),
                         _ => {}
                     },
                     _ => {}
@@ -343,7 +343,7 @@ fn returns(p: &Program, b: &Block) -> Vec<TExprId> {
 /// case's value, or a tuple's part.
 #[derive(Clone, PartialEq, Debug)]
 enum Step {
-    Field(String),
+    Field(Name),
     Item,
     Case(u32, usize),
     Part(u32),
@@ -377,7 +377,7 @@ impl Frame {
         given: Option<(Vec<TExprId>, Rc<Frame>)>,
         around: Option<Rc<Frame>>,
     ) -> Rc<Frame> {
-        let mut names: HashMap<LocalId, Vec<Source>> = HashMap::new();
+        let mut names: HashMap<LocalId, Vec<Source>> = HashMap::default();
         for (i, &l) in code.params(p).iter().enumerate() {
             names.insert(l, vec![Source::Param(i)]);
         }
@@ -556,13 +556,13 @@ impl<'a> Walk<'a> {
             known,
             field,
             root,
-            seen: HashSet::new(),
+            seen: HashSet::default(),
             calls: Vec::new(),
             line: Span::default(),
             fuel: Cell::new(0),
             found: Vec::new(),
             told: None,
-            names: HashSet::new(),
+            names: HashSet::default(),
         }
     }
 
@@ -604,7 +604,7 @@ impl<'a> Walk<'a> {
             },
             // An Instance's property is the engine's: `walk` tells of it.
             TExprKind::Field(o, _) if self.instance(*o).is_some() => None,
-            TExprKind::Field(o, f) => self.from(*o, &into(Step::Field(f.clone())), frame),
+            TExprKind::Field(o, f) => self.from(*o, &into(Step::Field(*f)), frame),
             TExprKind::Index(o, _)
             | TExprKind::ListIndex(o, _)
             | TExprKind::ListRemove(o, _)

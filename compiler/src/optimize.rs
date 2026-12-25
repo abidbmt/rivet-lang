@@ -7,6 +7,7 @@
 //! Each pass is a function from `Program` to `Program` (or edits it in place),
 //! so passes can be added, reordered and tested alone.
 
+use crate::storage::Storage;
 use crate::typed::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,12 +41,15 @@ impl Level {
     }
 }
 
-pub fn optimize(program: Program, level: Level) -> Program {
+/// The program at this level, and where it keeps its values: one list per
+/// field, enum values in their struct's fields. `-O0` keeps a table each, so
+/// the tests compare the two.
+pub fn optimize(program: Program, level: Level) -> (Program, Storage) {
     let mut p = program;
     crate::changes::value_first(&mut p);
     p.name_apart();
     match level {
-        Level::O0 => p,
+        Level::O0 => (p, Storage::default()),
         Level::O1 => {
             if !p.counted {
                 crate::inline::small_functions(&mut p);
@@ -53,8 +57,9 @@ pub fn optimize(program: Program, level: Level) -> Program {
             fold_constants(&mut p);
             remove_unused_lets(&mut p);
             crate::share::share_reads(&mut p);
-            crate::proofs::prove(&mut p);
-            p
+            let effects = crate::proofs::prove(&mut p);
+            let storage = crate::storage::storage(&p, effects);
+            (p, storage)
         }
     }
 }

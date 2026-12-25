@@ -7,8 +7,8 @@ the same lot, the same bid and the same clock. Bid with the buttons (+10, +50, +
 bid). A bid in the last seconds puts the clock back to 5. Old Marrow bids too, up to what the
 curio is worth to him, which nobody sees. When the clock runs out the gavel comes down: the leader
 pays and takes it. Your collection's worth puts you on the board, and names your title. Everyone
-in the hall gets 10 coins every 10 seconds. Coins and the collection are saved. About 830 lines of
-Rivet, in seven files:
+in the hall gets 10 coins every 10 seconds. Coins and the collection are saved. About 1,140 lines of
+Rivet, in eight files:
 
 | File | What it holds |
 |---|---|
@@ -17,7 +17,8 @@ Rivet, in seven files:
 | [collector.rivet](collector.rivet) | The saved `Collector` with its leaderboard columns, `pay`, and the allowance |
 | [auction.rivet](auction.rivet) | The lot, the sales and the board, all `synced var`; `bid`, the clock, the hammer, and six tests |
 | [hall.rivet](hall.rivet) | The hall, the chairs, the plinth and the gavel |
-| [screen.rivet](screen.rivet) | Each player's screen |
+| [screen.rivet](screen.rivet) | Each player's screen, and what a new collector is told |
+| [sounds.rivet](sounds.rivet) | The gavel, a bid, the last three seconds, and what only you hear |
 | [main.rivet](main.rivet) | The start |
 
 ```sh

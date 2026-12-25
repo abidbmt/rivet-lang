@@ -1,3 +1,4 @@
+use rivet.sound.{heard}
 use rivet.car.{CarMotion}
 use rivet.act.{RATE}
 use aboard.{aboard, mine}
@@ -19,6 +20,7 @@ use programs.{holder}
 use rounds.{EXPLOSIVE, SOLID}
 use front.{peace}
 use seats.{get_out, led_by, man_led_by, numbered, sit, take_seat}
+use sounds.{LOST}
 use shells.{fly, laid, speed_at}
 use story.{able, story}
 use things.{Car}
@@ -192,6 +194,11 @@ fn put(number: int, x: number, z: number, yaw: number) {
     mover.near.what = .Car(there)
 }
 
+-- How many cars the player heard blow up.
+client remote fn blew_up() -> int {
+    heard.count(|it| it.recording == LOST)
+}
+
 test("who jumped out of a burning car comes back to its next one, and the driver's key leaves a dead one") {
     peace = true
     let ana = await join("Ana")
@@ -214,7 +221,9 @@ test("who jumped out of a burning car comes back to its next one, and the driver
     }
 
     expect(car_now(number).lost and man_led_by(ana)!.out)
-    await task.wait(6)
+    await task.wait(1)
+    expect(await blew_up(ana) == 1)
+    await task.wait(5)
 
     for (player, place) in [(ana, 1), (ben, 2)] {
         let man = man_led_by(player)!

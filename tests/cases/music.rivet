@@ -1,0 +1,143 @@
+use rivet.music.{Layer, Tune, end_music, music_now, play_music, set_tense}
+use rivet.sound.{Recording, hold_sounds, music_share, play, set_loud}
+
+asset struct Songs {
+    @id(1)
+    pads: Sound
+
+    @id(2)
+    with_drums: Sound
+
+    @id(3)
+    bell: Sound
+}
+
+-- Two beats a second, so a bar is two seconds long.
+client let RACE = Tune(
+    layers: [Layer(file: Songs.pads), Layer(file: Songs.with_drums, from: 0.4), Layer(file: Songs.bell, from: 0.9, loud: 0.5)],
+    bpm: 120,
+    bars: 4,
+)
+
+client let ENDS = Tune(layers: [Layer(file: Songs.bell)], bpm: 120, bars: 2, once: true)
+client let STEP = Recording(file: Songs.bell, says: .Much)
+
+var said: [string] = []
+
+server remote fn told(player: Player, line: string) {
+    said.push(line)
+}
+
+client fn rounded(n: number) -> number {
+    math.round(n * 100) / 100
+}
+
+-- What each layer's player and the one fader are told.
+client fn loud() -> string {
+    let all: [string] = []
+
+    for one in SoundService.GetChildren() {
+        if one.Name == "RivetMusic" {
+            if let player = one as? AudioPlayer {
+                all.push("{rounded(player.Volume)} x{rounded(player.PlaybackSpeed)}")
+            }
+        }
+    }
+
+    all.join(", ")
+}
+
+client fn share() -> number {
+    rounded(music_share())
+}
+
+client remote fn run() {
+    -- It begins at once, and only the first layer is heard.
+    play_music(RACE)
+    await task.wait(1)
+    told("calm: {loud()}")
+
+    -- Tenser: nothing until the next bar, and then the next layer takes its place.
+    set_tense(0.7)
+    await task.wait(0.5)
+    told("still: {loud()}")
+    await task.wait(2.2)
+    told("tense: {loud()}")
+
+    -- The same tune faster goes on in the bar where it was.
+    let first = music_now()!.first_bar!
+    play_music(RACE, speed: 1.25)
+    await task.wait(3)
+    let faster = music_now()!
+    let bars = (SoundService.GetMixerTime() - faster.first_bar!) / (2 / 1.25)
+    let were = (SoundService.GetMixerTime() - first) / 2
+    told("faster: {loud()}, a new one in its place: {bars > 1 and bars < 6}, {math.abs(bars - were) < 2}")
+
+    -- One that plays once ends by itself.
+    play_music(ENDS, comes: .OnBeat)
+    await task.wait(1.5)
+    told("once: {loud()}")
+    await task.wait(4)
+    told("over: {loud()}, {music_now() == nil}")
+
+    play_music(RACE)
+    await task.wait(3)
+    end_music(fades: 1)
+    await task.wait(0.5)
+    told("goes: {loud()}")
+    await task.wait(1)
+    told("gone: {loud()}, {music_now() == nil}")
+}
+
+-- What there is to hear comes first.
+client remote fn gives_way() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    told("all: {share()}")
+    play(STEP, ear + Vector3(4, 0, 0))
+    told("a step beside me: {share()}")
+    await task.wait(2)
+    told("still near: {share()}")
+    await task.wait(9)
+    told("alone again: {share()}")
+    set_loud(.Music, 0.5)
+    told("half: {share()}")
+    play(STEP, ear + Vector3(4, 0, 0))
+    told("one that gives way to nothing: {rounded(music_share(gives_way: false))}")
+    hold_sounds(true)
+    told("the game waits: {share()}")
+}
+
+test("a tune's layers change on the bar, it goes on faster where it was, and ends") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    run(ana)
+    await task.wait(20)
+
+    for line in said {
+        print(line)
+    }
+
+    expect(said[1] == "calm: 1 x1, 0 x1, 0 x1")
+    expect(said[2] == "still: 1 x1, 0 x1, 0 x1")
+    expect(said[3] == "tense: 0 x1, 1 x1, 0 x1")
+    expect(said[4] == "faster: 0 x1.25, 1 x1.25, 0 x1.25, a new one in its place: true, true")
+    expect(said[5] == "once: 1 x1")
+    expect(said[6] == "over: , true")
+    expect(said[8] == "gone: , true")
+}
+
+test("music gives way to a step beside the player, and comes back") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    gives_way(ana)
+    await task.wait(14)
+
+    for line in said {
+        print(line)
+    }
+
+    expect(said[1] == "all: 1" and said[2] == "a step beside me: 0.25" and said[3] == "still near: 0.25")
+
+    expect(said[4] == "alone again: 1" and said[5] == "half: 0.5" and said[6] == "one that gives way to nothing: 0.5"
+            and said[7] == "the game waits: 0")
+}

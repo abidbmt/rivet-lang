@@ -1,5 +1,5 @@
 use look.{FLOOR, WALL, VELVET, OAK, BRASS, GOLD}
-use auction.{PLINTH}
+use rules.{PLINTH}
 
 -- The hall: a wooden floor, panelled walls, rows of velvet chairs facing the plinth, and the
 -- auctioneer's stand with its gavel. Gives the hall's folder and the gavel's head.

@@ -18,25 +18,27 @@
 //! hundreds of times a frame, so nothing is told: what reads it is worked out
 //! once a frame, as what reads the clock is.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use super::made::Made;
 use super::{
     Sent, Through, Touch, changed, closure_body, fresh, jump_out, making, merge, parts,
-    reads_block, reads_expr, type_keys, waits,
+    reads_block, reads_expr, through_calls, type_keys, waits,
 };
-use crate::effects::runs_on;
+use crate::effects::{runs_on, with_reached};
+use crate::fast::{HashMap, HashSet};
 use crate::luau::limits::FRAME_EVENTS;
 use crate::typed::{At, Remote, Side};
 use crate::typed::{Block, Builtin, FnId, ListFn, LocalId, Place, Program};
-use crate::typed::{ShowKey, StructId, TExprId, TExprKind, TStmt};
+use crate::typed::{Name, ShowKey, StructId, TExprId, TExprKind, TStmt};
 use crate::types::Ty;
 
 /// What code changes and a screen reads: a field of any struct of a kind, or
 /// what is in a list, map or set, known by where it was made.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum What {
-    Field(StructId, String),
+    Field(StructId, Name),
     In(TExprId),
 }
 
@@ -62,13 +64,13 @@ pub fn id_of(s: &TStmt) -> Option<TExprId> {
 
 /// The followed `var`s that code changes through another name.
 pub struct Held {
-    made: Made,
+    made: Rc<Made>,
     top: HashSet<LocalId>,
     /// Each, with what the things that follow it read of what it holds.
     pub read: HashMap<LocalId, Whats>,
     /// What each function changes, through what it calls, besides what it
     /// made itself and gave to nobody yet.
-    writes: Vec<Whats>,
+    writes: Vec<Rc<Whats>>,
     /// What is read once a frame of each name: what the code of each frame
     /// changes in a `let` at the top level, and what code that doesn't see
     /// it may change in a function's own.
@@ -95,16 +97,16 @@ impl Held {
         top: &HashSet<LocalId>,
         found: &Through,
         asks: &HashSet<TExprId>,
+        made: Rc<Made>,
     ) -> Held {
-        let made = Made::new(p);
         let (mut read, by) = read(p, holds, found, asks, &made);
-        let nobody = HashMap::new();
-        let all = every(holds);
+        let nobody = HashMap::default();
+        let all = every(p, holds);
         let makers = fresh::makers(p, &all, top, &|l| read.contains_key(&l));
-        let mut own: HashMap<LocalId, Whats> = HashMap::new();
+        let mut own: HashMap<LocalId, Whats> = HashMap::default();
         // Each name declared in a function, with whether it is given to
         // other code, and the function.
-        let mut shared: HashMap<LocalId, (bool, FnId)> = HashMap::new();
+        let mut shared: HashMap<LocalId, (bool, FnId)> = HashMap::default();
         let mut walk = |b: &Block, g: FnId| {
             let mut w = Walk::new(p, &made, top, &nobody, &[]);
             w.block(b, None);
@@ -116,7 +118,7 @@ impl Held {
         };
         let main = p.fns.len() as FnId;
         let fns = (0..).zip(&p.fns);
-        let (mut writes, calls): (Vec<Whats>, Vec<HashSet<FnId>>) =
+        let (writes, calls): (Vec<Whats>, Vec<HashSet<FnId>>) =
             fns.map(|(g, f)| walk(&f.body, g)).unzip();
         // What each changes itself.
         let direct = (0..).zip(writes.iter().cloned());
@@ -133,14 +135,14 @@ impl Held {
             r.retain(|w| written.contains(w) || own.is_some_and(|o| o.contains(w)));
             !r.is_empty()
         });
-        through_calls(&mut writes, &calls);
+        let writes = with_called(writes, &calls);
         let lets = read.iter().filter(|(l, _)| !p.locals[**l as usize].mutable);
         let lets: HashMap<LocalId, Whats> = lets
             .filter(|(l, _)| top.contains(l))
             .map(|(l, r)| (*l, r.clone()))
             .collect();
         // A machine's own code alone changes what a `client let` holds.
-        let mut often: HashMap<LocalId, Whats> = HashMap::new();
+        let mut often: HashMap<LocalId, Whats> = HashMap::default();
         for (side, other) in [(Side::Server, Side::Client), (Side::Client, Side::Server)] {
             let there = lets
                 .iter()
@@ -203,11 +205,11 @@ impl Held {
     }
 
     /// The fields code changes that something here follows.
-    pub fn fields(&self) -> HashSet<(StructId, String)> {
+    pub fn fields(&self) -> HashSet<(StructId, Name)> {
         let whats = self.read.values().flatten();
         whats
             .filter_map(|w| match w {
-                What::Field(s, f) => Some((*s, f.clone())),
+                What::Field(s, f) => Some((*s, *f)),
                 What::In(_) => None,
             })
             .collect()
@@ -216,7 +218,7 @@ impl Held {
     /// After which statement, loop or last line each `var` is told, by
     /// [`id_of`] and by the last line itself.
     pub fn told(&self, p: &Program) -> HashMap<TExprId, BTreeSet<LocalId>> {
-        let mut out = HashMap::new();
+        let mut out = HashMap::default();
         let mut read = self.read.clone();
         read.retain(|l, whats| {
             whats.retain(|w| !self.only_often(*l, w));
@@ -237,23 +239,12 @@ impl Held {
 }
 
 /// Adds to what each function changes what those it calls do.
-fn through_calls(writes: &mut [Whats], calls: &[HashSet<FnId>]) {
-    loop {
-        let mut more = false;
-        for f in 0..writes.len() {
-            for &g in &calls[f] {
-                if g as usize != f {
-                    let theirs = writes[g as usize].clone();
-                    let before = writes[f].len();
-                    writes[f].extend(theirs);
-                    more |= writes[f].len() > before;
-                }
-            }
-        }
-        if !more {
-            return;
-        }
-    }
+fn with_called(writes: Vec<Whats>, calls: &[HashSet<FnId>]) -> Vec<Rc<Whats>> {
+    let calls = calls.iter();
+    let calls: Vec<Vec<usize>> = calls
+        .map(|c| c.iter().map(|&g| g as usize).collect())
+        .collect();
+    with_reached(writes, &calls, |a, b| a.extend(b.iter().cloned()))
 }
 
 /// What each thing that follows a `let` changes itself as it is worked out:
@@ -265,7 +256,7 @@ fn changes_itself(
     top: &HashSet<LocalId>,
     by: &Readers,
 ) -> HashMap<LocalId, Whats> {
-    let mut out: HashMap<LocalId, Whats> = HashMap::new();
+    let mut out: HashMap<LocalId, Whats> = HashMap::default();
     let reads: Vec<(Reader, &(LocalId, Whats))> = by
         .iter()
         .flat_map(|(at, list)| list.iter().map(move |l| (*at, l)))
@@ -275,19 +266,19 @@ fn changes_itself(
         return out;
     }
     let later = making::later(p);
-    let nobody = HashMap::new();
+    let nobody = HashMap::default();
     let walk = |f: &dyn Fn(&mut Walk)| {
         let mut w = Walk::new(p, made, top, &nobody, &[]);
         w.later = Some(&later);
         f(&mut w);
         (w.writes, w.calls)
     };
-    let (mut writes, calls): (Vec<Whats>, Vec<HashSet<FnId>>) = p
+    let (writes, calls): (Vec<Whats>, Vec<HashSet<FnId>>) = p
         .fns
         .iter()
         .map(|f| walk(&|w| w.block(&f.body, None)))
         .unzip();
-    through_calls(&mut writes, &calls);
+    let writes = with_called(writes, &calls);
     for ((e, j), (l, whats)) in reads {
         let value = match (&p.expr(e).kind, j) {
             (TExprKind::NewInstance(_, props), Some(j)) => props[j].1,
@@ -325,14 +316,14 @@ fn each_frame(
         _ => false,
     };
     let blocks = super::lets::blocks(p);
-    let mut called: HashSet<TExprId> = HashSet::new();
+    let mut called: HashSet<TExprId> = HashSet::default();
     for &e in runs {
         if let TExprKind::Call(f, _) = &p.expr(e).kind {
             called.insert(*f);
         }
     }
     // Each function value kept in a `let` that is only called there.
-    let mut named: HashMap<LocalId, TExprId> = HashMap::new();
+    let mut named: HashMap<LocalId, TExprId> = HashMap::default();
     for b in &blocks {
         named.extend(b.stmts.iter().filter_map(|s| match s {
             TStmt::Let { local, value, .. } if !p.locals[*local as usize].mutable => {
@@ -373,10 +364,10 @@ fn each_frame(
             values.push((f.params.len(), &f.body));
         }
     }
-    let mut out: HashMap<LocalId, Whats> = HashMap::new();
-    let mut fns: HashSet<FnId> = HashSet::new();
-    let mut fns_kept: HashSet<TExprId> = HashSet::new();
-    let mut takes: HashSet<usize> = HashSet::new();
+    let mut out: HashMap<LocalId, Whats> = HashMap::default();
+    let mut fns: HashSet<FnId> = HashSet::default();
+    let mut fns_kept: HashSet<TExprId> = HashSet::default();
+    let mut takes: HashSet<usize> = HashSet::default();
     while let Some(b) = todo.pop() {
         let mut w = Walk::new(p, made, top, lets, &[]);
         w.block(b, None);
@@ -411,12 +402,9 @@ fn each_frame(
 }
 
 /// All that these names hold, by type.
-fn every(holds: &HashMap<LocalId, BTreeSet<ShowKey>>) -> Sent {
-    Sent {
-        keys: holds.values().flatten().cloned().collect(),
-        others: HashSet::new(),
-        lets: HashSet::new(),
-    }
+fn every(p: &Program, holds: &HashMap<LocalId, BTreeSet<ShowKey>>) -> Sent {
+    let keys = holds.values().flatten().cloned().collect();
+    Sent::by_type(p, keys, HashSet::default())
 }
 
 /// What the things that follow each `var` read of what it holds, and what
@@ -428,29 +416,14 @@ fn read(
     asks: &HashSet<TExprId>,
     made: &Made,
 ) -> (HashMap<LocalId, Whats>, Readers) {
-    let all = every(holds);
-    let mut by_fn: Vec<Touch> = p
-        .fns
-        .iter()
-        .map(|f| reads_block(p, &all, &f.body))
-        .collect();
-    loop {
-        let mut more = false;
-        for f in 0..by_fn.len() {
-            for g in by_fn[f].calls.clone() {
-                let theirs = by_fn[g as usize].clone();
-                more |= merge(&mut by_fn[f], &theirs);
-            }
-        }
-        if !more {
-            break;
-        }
-    }
+    let all = every(p, holds);
+    let blocks = p.fns.iter().map(|f| &f.body);
+    let by_fn = through_calls(blocks.map(|b| reads_block(p, &all, b)).collect());
     // What one value or block reads, and the `let`s it reads by name.
     let reads = |e: TExprId| -> BTreeSet<ShowKey> {
         let mut out = Touch::default();
         let mut todo = vec![e];
-        let mut seen: HashSet<LocalId> = HashSet::new();
+        let mut seen: HashSet<LocalId> = HashSet::default();
         while let Some(e) = todo.pop() {
             let mut t = Touch::default();
             reads_expr(p, &all, e, &mut t);
@@ -469,8 +442,8 @@ fn read(
         }
         out.keys
     };
-    let mut out: HashMap<LocalId, Whats> = HashMap::new();
-    let mut by: Readers = HashMap::new();
+    let mut out: HashMap<LocalId, Whats> = HashMap::default();
+    let mut by: Readers = HashMap::default();
     let mut note = |at: Reader, keys: &BTreeSet<ShowKey>, read: &dyn Fn() -> BTreeSet<ShowKey>| {
         let vars: Vec<LocalId> = keys
             .iter()
@@ -487,7 +460,7 @@ fn read(
             let mut whats = Whats::new();
             for k in read.intersection(&holds[&l]) {
                 if let ShowKey::Field(s, f) = k {
-                    whats.insert(What::Field(*s, f.clone()));
+                    whats.insert(What::Field(*s, *f));
                     whats.extend(made.field(*s, f).map(What::In));
                 } else {
                     whats.extend(made.local(l).map(What::In));
@@ -544,7 +517,6 @@ pub fn makes(p: &Program, e: TExprId) -> bool {
         TExprKind::Coalesce(a, b) => makes(p, *a) && makes(p, *b),
         TExprKind::If { .. } | TExprKind::Match { .. } => p
             .inner_blocks(e)
-            .iter()
             .all(|b| b.tail.is_some_and(|t| makes(p, t))),
         _ => false,
     }
@@ -557,7 +529,7 @@ struct Walk<'a> {
     top: &'a HashSet<LocalId>,
     /// The `var`s followed, with what is read of each.
     read: &'a HashMap<LocalId, Whats>,
-    by_fn: &'a [Whats],
+    by_fn: &'a [Rc<Whats>],
     /// Those of a function or block, once declared.
     scope: Vec<LocalId>,
     /// What was made here and given to nobody yet: no `var` holds it.
@@ -583,7 +555,7 @@ impl<'a> Walk<'a> {
         made: &'a Made,
         top: &'a HashSet<LocalId>,
         read: &'a HashMap<LocalId, Whats>,
-        by_fn: &'a [Whats],
+        by_fn: &'a [Rc<Whats>],
     ) -> Self {
         Walk {
             p,
@@ -592,14 +564,14 @@ impl<'a> Walk<'a> {
             read,
             by_fn,
             scope: Vec::new(),
-            fresh: HashSet::new(),
-            alone: HashSet::new(),
-            lets: HashSet::new(),
+            fresh: HashSet::default(),
+            alone: HashSet::default(),
+            lets: HashSet::default(),
             writes: Whats::new(),
-            own: HashMap::new(),
-            others: HashMap::new(),
-            calls: HashSet::new(),
-            told: HashMap::new(),
+            own: HashMap::default(),
+            others: HashMap::default(),
+            calls: HashSet::default(),
+            told: HashMap::default(),
             later: None,
         }
     }
@@ -620,7 +592,7 @@ impl<'a> Walk<'a> {
                     ..
                 } => {
                     if let Ty::Struct(s, _) | Ty::Entity(s) = self.p.types.get(self.p.expr(*o).ty) {
-                        let whats = vec![What::Field(*s, f.clone())];
+                        let whats = vec![What::Field(*s, *f)];
                         self.change(whats, *o, here, true);
                     }
                 }

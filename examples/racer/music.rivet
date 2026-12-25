@@ -1,0 +1,159 @@
+use rivet.music.{Layer, Tune, load_music, music_now, play_music, set_tense}
+
+-- The race's music: one tune that has more in it the faster the car goes, and a semitone higher and faster when it counts.
+-- music/README.md says whose it is and how it was put together.
+
+asset struct Songs {
+    @file("music/pads.ogg")
+    pads: Sound
+
+    @file("music/bass.ogg")
+    bass: Sound
+
+    @file("music/drums.ogg")
+    drums: Sound
+
+    @file("music/lead.ogg")
+    lead: Sound
+
+    @file("music/finish.ogg")
+    finish: Sound
+}
+
+client let RACE = Tune(
+    layers: [
+        Layer(file: Songs.pads),
+        Layer(file: Songs.bass, from: 0.25),
+        Layer(file: Songs.drums, from: 0.45),
+        Layer(file: Songs.lead, from: 0.7),
+    ],
+    bpm: 174,
+    bars: 64,
+    loud: 0.45,
+    starts: 0.15,
+)
+
+client let FINISH = Tune(layers: [Layer(file: Songs.finish)], bpm: 174, bars: 10, once: true, loud: 0.7, starts: 0.15)
+
+let LAST = 1.0595           -- a semitone higher, and that much faster
+let FAST = 520              -- studs a second at which nothing is missing
+let FOLLOWS = 2.5           -- seconds until it has followed the speed by two thirds
+let FIRST = 0.12            -- and that much more for who is ahead of others
+let MARKS = 24              -- places of a lap at which its time is held against the best one's
+
+-- A lap against the driver's best one. The last third of a lap that is ahead of it is what a last lap is in a race.
+pub struct Pace {
+    best: [int: number] = [:]
+    now: [int: number] = [:]
+    lap: int = 0
+    ahead: bool = false
+
+    -- In `lap`, `share` of the way round it, after so many seconds of it.
+    fn step(self, lap: int, share: number, seconds: number) {
+        if lap != self.lap {
+            -- A whole lap that was quicker is the one to beat.
+            if self.now.len() == MARKS and self.now[MARKS]! < (self.best[MARKS] ?? math.huge) {
+                self.best = self.now
+            }
+
+            self.now = [:]
+            self.lap = lap
+            self.ahead = false
+        }
+
+        let mark = math.floor(share * MARKS) + 1
+
+        if self.now[mark] == nil and mark == self.now.len() + 1 {
+            self.now[mark] = seconds
+            self.ahead = if let best = self.best[mark] { seconds < best } else { false }
+        }
+    }
+
+    fn counts(self) -> bool {
+        self.ahead and self.now.len() > MARKS * 2 // 3
+    }
+}
+
+-- How much of the tune there is at a speed.
+fn drive_of(speed: number, place: int, of: int) -> number {
+    math.clamp(speed / FAST, 0, 1) + if of > 1 and place == 1 { FIRST } else { 0 }
+}
+
+client var drive = 0.0
+
+-- Each frame: how fast the car goes, its place among how many, whether it is on its way, whether this lap counts most, and
+-- whether the race is over for it.
+pub client fn follow(speed: number, place: int, of: int, on_way: bool, counts: bool, over: bool, dt: number) {
+    if over {
+        if music_now()?.tune == RACE {
+            play_music(FINISH, comes: .OnBeat)
+        }
+
+        return
+    }
+
+    let wants = if on_way { drive_of(speed, place, of) } else { 0 }
+    drive = math.lerp(wants, drive, math.exp(-dt / FOLLOWS))
+    set_tense(drive)
+    play_music(RACE, speed: if counts { LAST } else { 1 })
+}
+
+client {
+    load_music([RACE, FINISH])
+}
+
+client remote fn what_plays() -> (string, number) {
+    let now = music_now() ?? return ("nothing", 1)
+    (if now.tune == RACE { "race, layer {now.layer}" } else { "finish" }, now.speed)
+}
+
+test("at the line only the pads play, and more comes the faster the car goes") {
+    let ana = await join("Ana")
+    hold(ana, .W)
+    await task.wait(3)
+    let (still, _) = await what_plays(ana)
+    expect(still == "race, layer 1")
+
+    -- The road is built first, and then the lights go through.
+    var layers: [string: bool] = [:]
+
+    for _ in 1..240 {
+        await task.wait(0.25)
+        let (plays, speed) = await what_plays(ana)
+        expect(speed == 1)
+        layers[plays] = true
+
+        if plays == "race, layer 3" {
+            break
+        }
+    }
+
+    expect(layers["race, layer 2"] == true and layers["race, layer 3"] == true)
+}
+
+test("nothing is missing at full speed, and who is ahead of others has more") {
+    expect(drive_of(0, 1, 1) == 0 and drive_of(FAST, 1, 1) == 1)
+    expect(drive_of(260, 1, 8) > drive_of(260, 2, 8))
+}
+
+test("a lap counts in its last third, when it is ahead of the best one") {
+    let pace = Pace()
+
+    let drive = |lap: int, takes: number| {
+        for i in 0..999 {
+            pace.step(lap, i / 1000, takes * i / 1000)
+        }
+    }
+
+    -- The first one has none to be ahead of.
+    drive(1, 80)
+    expect(not pace.counts())
+    drive(2, 90)
+    expect(not pace.counts())
+    drive(3, 79)
+    expect(pace.counts())
+    pace.step(4, 0, 0)
+    expect(not pace.counts())
+    drive(4, 79.5)
+    expect(not pace.counts())
+}

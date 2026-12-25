@@ -21,8 +21,8 @@
 //! on an entity, tag or children struct gives only that struct's field a
 //! value; on a value of no known struct, every field of that name.
 
+use crate::fast::{HashMap, HashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 
 use crate::typed::*;
 use crate::types::{INT, Ty};
@@ -66,7 +66,7 @@ pub fn int_fields(p: &Program) -> HashMap<(StructId, usize), Bounds> {
         }
     }
     let kept = p.kept();
-    let mut out = HashMap::new();
+    let mut out = HashMap::default();
     for (s, def) in p.structs.iter().enumerate() {
         let s = s as StructId;
         if kept[s as usize] || def.entity.is_some() || def.tag.is_some() || def.children.is_some() {
@@ -84,7 +84,7 @@ pub fn int_fields(p: &Program) -> HashMap<(StructId, usize), Bounds> {
             let mut found: Option<Bounds> = None;
             let mut known = true;
             for v in all {
-                match v.and_then(|v| w.bounds(v, &mut HashSet::new())) {
+                match v.and_then(|v| w.bounds(v, &mut HashSet::default())) {
                     Some(b) => found = Some(found.map_or(b, |f| f.join(b))),
                     None => {
                         known = false;
@@ -110,7 +110,7 @@ impl<'p> Ranges<'p> {
 
     /// The least and most an int value can be, when known.
     pub fn bounds(&self, e: TExprId) -> Option<Bounds> {
-        self.0.bounds(e, &mut HashSet::new())
+        self.0.bounds(e, &mut HashSet::default())
     }
 }
 
@@ -133,11 +133,11 @@ impl<'p> Walk<'p> {
     fn of(p: &'p Program) -> Walk<'p> {
         let mut w = Walk {
             p,
-            lets: HashMap::new(),
-            sets: HashMap::new(),
-            spans: HashMap::new(),
-            field_values: HashMap::new(),
-            calling: RefCell::new(HashSet::new()),
+            lets: HashMap::default(),
+            sets: HashMap::default(),
+            spans: HashMap::default(),
+            field_values: HashMap::default(),
+            calling: RefCell::new(HashSet::default()),
         };
         let mut roots: Vec<&Block> = vec![&p.body];
         roots.extend(p.fns.iter().map(|f| &f.body));

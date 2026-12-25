@@ -8,7 +8,7 @@
 //! real server (Roblox 0.751.0.7511604, 2026-12-24) a table found only Vector3
 //! again, of all the kinds of values a game can make.
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 
 use super::{Lint, Linter};
 use crate::typed::*;
@@ -67,7 +67,7 @@ impl Linter<'_> {
     }
 
     pub(super) fn lost_keys(&mut self) {
-        let mut told: HashSet<Of> = HashSet::new();
+        let mut told: HashSet<Of> = HashSet::default();
         for b in self.blocks() {
             for s in &b.stmts {
                 match s {
@@ -145,7 +145,7 @@ impl Linter<'_> {
         }
         let of = match &p.expr(m).kind {
             TExprKind::Local(l) => Of::Local(*l),
-            TExprKind::Field(o, f) => Of::Field(p.expr(*o).ty, f.clone()),
+            TExprKind::Field(o, f) => Of::Field(p.expr(*o).ty, f.to_string()),
             _ => Of::Other(p.expr(m).span.start),
         };
         if !told.insert(of) {

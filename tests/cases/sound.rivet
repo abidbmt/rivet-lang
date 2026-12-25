@@ -391,3 +391,25 @@ test("what is carried, and what one walks through, dulls nothing") {
     expect(lines[1] == "walls 0")
     expect(lines[2] == "walls 1")
 }
+
+client remote fn listen_for_its_start() {
+    play(STEP)
+    await task.wait(0.05)
+
+    for made in SoundService.GetChildren() {
+        let player = made as? AudioPlayer ?? continue
+
+        if player.Volume < 0.51 {
+            let region = player.PlaybackRegion
+            told(["{rounded((math.round(region.Min) - region.Min) / player.PlaybackSpeed * 1000)} ms"])
+        }
+    }
+}
+
+test("the silence before a take goes first, since Roblox leaves out a sound's first milliseconds") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_for_its_start(ana)
+    await task.wait(1)
+    expect(lines.join(", ") == "45 ms")
+}

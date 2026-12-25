@@ -19,7 +19,7 @@
 //! it): until then its fields read as set. It is swapped with its group's
 //! last, which the loop has already visited or which came in meanwhile.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use super::{Tail, Val, Writer};
 use crate::typed::*;
@@ -146,7 +146,7 @@ impl EntLoop {
 pub(super) fn groups(p: &Program, s: StructId) -> Vec<(u32, String)> {
     let def = &p.structs[s as usize];
     let keys = def.keys(&p.types);
-    let mut taken = HashSet::new();
+    let mut taken = HashSet::default();
     let mut out = Vec::new();
     for bits in 0..(1u32 << keys.len()) {
         let names: Vec<&str> = keys
@@ -744,7 +744,7 @@ impl Writer<'_> {
         // rest are kept in locals until the turn ends.
         let mut tails: Vec<&Block> = Vec::new();
         crate::entities::tail_blocks(self.p, body, &mut tails);
-        let mut direct_ops: HashSet<TExprId> = HashSet::new();
+        let mut direct_ops: HashSet<TExprId> = HashSet::default();
         if let Some(v) = var {
             for b in std::iter::once(body).chain(tails.iter().copied()) {
                 crate::entities::direct_in(self.p, s, v, b, &mut direct_ops);
@@ -770,14 +770,14 @@ impl Writer<'_> {
         let changes = !all_writes.is_empty() || !removes_at.is_empty();
         let tails: HashSet<*const Block> = tails.iter().map(|b| *b as *const Block).collect();
         // The columns the body reads or sets, a flat field's slots with it.
-        let mut used: HashSet<String> = HashSet::new();
+        let mut used: HashSet<String> = HashSet::default();
         if let Some(v) = var {
             let is_var = |o: TExprId| self.p.expr(o).kind == TExprKind::Local(v);
             self.p.each_expr_in_block(body, &mut |x| {
                 if let TExprKind::Field(o, f) = &self.p.expr(x).kind
                     && is_var(*o)
                 {
-                    used.insert(f.clone());
+                    used.insert(f.to_string());
                 }
             });
             for inner in crate::effects::blocks_within(self.p, body) {
@@ -788,12 +788,12 @@ impl Writer<'_> {
                     } = st
                         && is_var(*o)
                     {
-                        used.insert(f.clone());
+                        used.insert(f.to_string());
                     }
                 }
             }
             for f in used.clone() {
-                if let Some(slots) = self.storage.flat.get(&(s, f)) {
+                if let Some(slots) = self.storage.flat.get(&(s, f.into())) {
                     used.extend(slots.iter().cloned());
                 }
             }
@@ -835,13 +835,16 @@ impl Writer<'_> {
                 .collect();
             self.line("do");
             self.indent += 1;
-            let mut cols = HashMap::new();
+            let mut cols = HashMap::default();
             if !cached.is_empty() {
                 let names: Vec<String> = cached
                     .iter()
                     .map(|k| {
-                        let col =
-                            super::free_name(&format!("{sname}_{k}"), &self.taken, &HashSet::new());
+                        let col = super::free_name(
+                            &format!("{sname}_{k}"),
+                            &self.taken,
+                            &HashSet::default(),
+                        );
                         self.taken.insert(col.clone());
                         col
                     })
@@ -872,7 +875,7 @@ impl Writer<'_> {
                 .map(|(j, &k)| (k, bits & (1 << j) != 0))
                 .collect();
             // The locals that keep set keys until the turn ends.
-            let mut pending = HashMap::new();
+            let mut pending = HashMap::default();
             let mut decls = Vec::new();
             for (j, &k) in keys.iter().enumerate() {
                 let vals: Vec<TExprId> = writes
@@ -885,7 +888,7 @@ impl Writer<'_> {
                 }
                 let has = bits & (1 << j) != 0;
                 let (f, ty, _) = &self.p.structs[s as usize].fields[k as usize];
-                let f = f.clone();
+                let f = *f;
                 let is_bool = matches!(self.p.types.get(*ty), Ty::Bool);
                 let only_nil = vals
                     .iter()
@@ -901,7 +904,7 @@ impl Writer<'_> {
                     }
                 } else {
                     let init = if has {
-                        format!("{}[{name}]", cols[&f])
+                        format!("{}[{name}]", cols[f.as_str()])
                     } else {
                         "nil".into()
                     };
@@ -924,7 +927,7 @@ impl Writer<'_> {
                 cols,
                 table: tables[gi].clone(),
                 pending,
-                dirty: HashSet::new(),
+                dirty: HashSet::default(),
                 gone,
                 stop: stop.clone(),
                 inner: 0,
@@ -965,9 +968,9 @@ impl Writer<'_> {
     /// `Mob.add(field: value)`: the values worked out in the order written,
     /// then the entity put at the end of the group its keys say.
     pub(super) fn ent_add(&mut self, s: StructId, values: &[(u32, TExprId)]) {
-        let fields: Vec<(String, TExprId)> = values
+        let fields: Vec<(Name, TExprId)> = values
             .iter()
-            .map(|(i, v)| (self.p.structs[s as usize].fields[*i as usize].0.clone(), *v))
+            .map(|(i, v)| (self.p.structs[s as usize].fields[*i as usize].0, *v))
             .collect();
         let keys = self.p.structs[s as usize].keys(&self.p.types);
         self.line("do");

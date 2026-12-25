@@ -1,3 +1,4 @@
+use more_keys_played.{is_open, other_keys}
 use rivet.sound.{HeardNow, Recording, heard, heard_now}
 use course.{course}
 use screen.{gear, speed}
@@ -77,8 +78,9 @@ test fn turned(from: Seen, to: Seen) -> number {
 
 test("each key does to the car what it says, and the player sees and hears it") {
     let ana = await join("Ana")
+    expect(await is_open(ana))
     hold(ana, .W)
-    await task.wait(3)
+    await task.wait(0.5)
     let stands = await seen(ana)
 
     -- The road is built, somebody counts to three, and off it goes.
@@ -157,4 +159,7 @@ test("each key does to the car what it says, and the player sees and hears it") 
     await task.wait(0.8)
     let braked = await seen(ana)
     assert(braked.speed < quick.speed - 30, "Down brings the car from {quick.speed} to {braked.speed}")
+    await task.wait(0.5)
+    release(ana, .Down)
+    await other_keys(ana)
 }

@@ -3,7 +3,7 @@ use eye.{wider}
 use hear.{others_loud, own_loud}
 use keys.{Keys, Wheel}
 use rivet.settings.{choice, put_setting, settings, settings_shown, slide, with_gamepad, with_mouse}
-use rivet.sound.{hold_sounds}
+use rivet.sound.{hold_sounds, set_loud}
 
 -- What each player sets for their own hand, ears and machine.
 
@@ -36,6 +36,7 @@ client fn have_settings() {
             ("Sound", [
                 slide("Your car", sets: |at| { own_loud = at }),
                 slide("Other cars", sets: |at| { others_loud = at }),
+                slide("Music", sets: |at| set_loud(.Music, at)),
             ]),
             ("Picture", [
                 choice("Shadows", ["None", "Of the cars", "All"], at: 3, sets: |at| {

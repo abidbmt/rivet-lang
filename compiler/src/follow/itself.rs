@@ -7,10 +7,10 @@
 //! changing the `Hat` that is gone, so it stays only while its item is the
 //! very same too.
 
+use crate::fast::{HashMap, HashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 
-use super::{Through, closure_body, parts, stmt_blocks};
+use super::{Through, closure_body, parts, stmt_block};
 use crate::effects::stmt_roots;
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
@@ -33,9 +33,9 @@ pub fn holds(p: &Program, found: &Through) -> HashMap<TExprId, Hold> {
     let known = Known {
         p,
         follow: found.remakes.iter().map(|(e, _)| *e).collect(),
-        params: RefCell::new(HashMap::new()),
+        params: RefCell::new(HashMap::default()),
     };
-    let mut out = HashMap::new();
+    let mut out = HashMap::default();
     for (e, _) in &found.remakes {
         let TExprKind::Remake { body, .. } = p.expr(*e).kind else {
             continue;
@@ -95,7 +95,7 @@ impl Known<'_> {
         crate::share::declared_in_block(self.p, b, &mut declared);
         let mut w = Walk {
             known: self,
-            named: HashMap::new(),
+            named: HashMap::default(),
             declared,
             later: false,
             again: false,
@@ -443,7 +443,7 @@ impl Walk<'_> {
                 let later = super::lets::runs_later(s);
                 let was = self.later;
                 self.later |= later;
-                for b in stmt_blocks(s) {
+                if let Some(b) = stmt_block(s) {
                     self.block(b);
                 }
                 self.later = was;

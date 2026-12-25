@@ -8,7 +8,7 @@ use rivet.walk.{WalkHands, Walker}
 use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
 use field.{HALF, field}
-use bots.{bots}
+use bots.{Bot, bots}
 use rivet.person.{Stance}
 use told.{line}
 use look_over.{wall_here}
@@ -269,28 +269,34 @@ client input struct Films {
     fall: bool
 }
 
--- A player stands in the open, 25 metres in front of the other side's wall, where a bot begins a new life. Each time it
--- is the next one's turn: one may run on to its next place and look elsewhere.
+-- The places in the open, 18 metres in front of where a bot begins a new life, that it sees from there. Who comes for the
+-- farm minds nobody much farther off.
+fn before(bot: Bot) -> [Vector3] {
+    let kept = bot.man.kept()
+    let head = Vector3(0, 1.6 * METRE, 0)
+    let chest = Vector3(0, 1.3 * METRE, 0)
+
+    [0, 15, -15, 30, -30, 45, -45]
+        .map(|turn| kept.home + CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector * 18 * METRE)
+        .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
+}
+
+-- A player stands there before a bot of the other side. Each time it is the next one's turn: one may run on to its next
+-- place and look elsewhere.
 fn stand_out(player: Player, turn: int) {
     let man = arena.of(player).first() ?? return
-    let enemies = bots.filter(|bot| bot.man.near.side != man.near.side)
+    let enemies = bots.filter(|bot| bot.man.near.side != man.near.side and before(bot).len() > 0)
 
     if enemies.len() == 0 {
         return
     }
 
     let bot = enemies[turn % enemies.len() + 1]
-    let kept = bot.man.kept()
-    let head = Vector3(0, 1.6 * METRE, 0)
-    let chest = Vector3(0, 1.3 * METRE, 0)
 
     -- Nobody else of the other side is near it.
     let alone = |spot: Vector3| not arena.at.all.any(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.body.at - spot).Magnitude < 18 * METRE)
 
-    let spots = [0, 15, -15, 30, -30, 45, -45]
-        .map(|turn| kept.home + CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector * 25 * METRE)
-        .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
-
+    let spots = before(bot)
     let spot = spots.find(alone) ?? spots.first() ?? return
     start(bot.man)
     bot.alive = false
@@ -1195,7 +1201,7 @@ test("two players are on two sides, and who dies is told where the shot came fro
     print(at_first)
 
     -- From the yard into her chest, twice.
-    let from = metres(-2.8, 1.6, 8)
+    let from = metres(6.2, 1.6, 8)
 
     for _ in 1..2 {
         launch(his, shot(from, (hers.near.body.at + metres(0, 1.2, 0) - from).Unit, numbers.man.shooting.cartridge))
@@ -1388,9 +1394,7 @@ test("the key that brings a death does so within seconds, wherever the fight is"
 
     took.sort(|a, b| a < b)
     print("fallen after {took}")
-
-    -- Who fires at her, and whether he hits, is luck: one death in three takes longer than 6 seconds.
-    expect(took[3] < 12 and took[6] < 45)
+    expect(took[3] < 6 and took[6] < 20)
 }
 
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {

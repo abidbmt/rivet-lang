@@ -14,27 +14,46 @@
 //! shorter. A copy the optimizer makes of a top-level name for a loop
 //! (`Made::Copy`) is the same list.
 
-use std::collections::HashMap;
-
-use crate::effects::stmt_roots;
+use crate::effects::{all_blocks, stmt_roots};
+use crate::fast::HashMap;
 use crate::typed::*;
 
-/// Every list that never gets shorter, by its name and the names of its
-/// copies, with the group of lists that always have its length.
-pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
-    let k = kept(p);
+/// What is known of the lengths of a program's lists.
+pub struct Lengths {
+    /// Every list that never gets shorter, by its name and the names of its
+    /// copies, with the group of lists that always have its length.
+    pub steady: HashMap<LocalId, u32>,
+    /// Lists that keep the length they were made with, by name and the names
+    /// of their copies: lists that never get shorter and are never pushed
+    /// onto, as a table of constants is. A place below that length needs no
+    /// test.
+    pub fixed: HashMap<LocalId, usize>,
+}
+
+impl Lengths {
+    pub fn of(p: &Program) -> Lengths {
+        let blocks = all_blocks(p);
+        let kept = kept(p, &blocks);
+        Lengths {
+            fixed: fixed(&kept),
+            steady: steady(p, &blocks, kept),
+        }
+    }
+}
+
+fn steady(p: &Program, blocks: &[&Block], kept: Kept) -> HashMap<LocalId, u32> {
     let Kept {
         made,
         made_in,
         copies,
         steady,
         any_push,
-    } = k;
+    } = kept;
     let root = |l: LocalId| copies.get(&l).copied().unwrap_or(l);
-    let mut out: HashMap<LocalId, u32> = HashMap::new();
+    let mut out: HashMap<LocalId, u32> = HashMap::default();
     // Where each is pushed onto: a block and the statement's place in it.
-    let mut pushes: HashMap<LocalId, Vec<(*const Block, usize, TExprId)>> = HashMap::new();
-    for b in crate::effects::all_blocks(p) {
+    let mut pushes: HashMap<LocalId, Vec<(*const Block, usize, TExprId)>> = HashMap::default();
+    for &b in blocks {
         for (i, st) in b.stmts.iter().enumerate() {
             if let TStmt::Expr { expr, .. } = st
                 && let TExprKind::Push(l, v) = &p.expr(*expr).kind
@@ -49,9 +68,9 @@ pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
     }
     // Lists pushed once each, one after another in the same lines, with
     // values that call nothing, and made the same length.
-    let mut group_of: HashMap<LocalId, u32> = HashMap::new();
+    let mut group_of: HashMap<LocalId, u32> = HashMap::default();
     let mut next = 0u32;
-    let mut runs: HashMap<(*const Block, usize), Vec<LocalId>> = HashMap::new();
+    let mut runs: HashMap<(*const Block, usize), Vec<LocalId>> = HashMap::default();
     for &l in &steady {
         let one = pushes.get(&l).filter(|v| v.len() == 1 && any_push[&l] == 1);
         if let Some(v) = one {
@@ -78,7 +97,7 @@ pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
         }
         // One group per length the lists were made with and the lines that
         // made them, so none is made again while the others grow.
-        let mut by_len: HashMap<(usize, *const Block), u32> = HashMap::new();
+        let mut by_len: HashMap<(usize, *const Block), u32> = HashMap::default();
         for site in &sites[i..=j] {
             for &l in &runs[site] {
                 let g = *by_len.entry((made[&l], made_in[&l])).or_insert_with(|| {
@@ -101,7 +120,7 @@ pub fn steady(p: &Program) -> HashMap<LocalId, u32> {
     out
 }
 
-/// What [`steady`] and [`lengths`] start from.
+/// What [`Lengths`] starts from.
 struct Kept {
     /// The lists named by a `let` with a list written out, and their length.
     made: HashMap<LocalId, usize>,
@@ -114,12 +133,12 @@ struct Kept {
     any_push: HashMap<LocalId, usize>,
 }
 
-fn kept(p: &Program) -> Kept {
+fn kept(p: &Program, blocks: &[&Block]) -> Kept {
     // The lists named by a `let` with a list written out, and their length.
-    let mut made: HashMap<LocalId, usize> = HashMap::new();
-    let mut made_in: HashMap<LocalId, *const Block> = HashMap::new();
-    let mut copies: HashMap<LocalId, LocalId> = HashMap::new();
-    for b in crate::effects::all_blocks(p) {
+    let mut made: HashMap<LocalId, usize> = HashMap::default();
+    let mut made_in: HashMap<LocalId, *const Block> = HashMap::default();
+    let mut copies: HashMap<LocalId, LocalId> = HashMap::default();
+    for &b in blocks {
         for st in &b.stmts {
             if let TStmt::Let { local, value, .. } = st {
                 match &p.expr(*value).kind {
@@ -139,16 +158,7 @@ fn kept(p: &Program) -> Kept {
     // The program's expressions: the optimizer leaves some it replaced in
     // the list, which no code reaches.
     let mut live: Vec<TExprId> = Vec::new();
-    for b in crate::effects::all_blocks(p) {
-        for st in &b.stmts {
-            for e in stmt_roots(st) {
-                p.each_expr(e, &mut |x| live.push(x));
-            }
-        }
-        if let Some(t) = b.tail {
-            p.each_expr(t, &mut |x| live.push(x));
-        }
-    }
+    p.each_expr_of_code(&mut |x| live.push(x));
     for st in &p.structs {
         for (_, _, d) in &st.fields {
             if let Some(d) = d {
@@ -159,7 +169,7 @@ fn kept(p: &Program) -> Kept {
     live.sort_unstable();
     live.dedup();
     // The places a list's name may stand.
-    let mut fine: std::collections::HashSet<TExprId> = std::collections::HashSet::new();
+    let mut fine: crate::fast::HashSet<TExprId> = crate::fast::HashSet::default();
     for x in live.iter().map(|&e| p.expr(e)) {
         match &x.kind {
             TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Push(l, _) => {
@@ -168,7 +178,7 @@ fn kept(p: &Program) -> Kept {
             _ => {}
         }
     }
-    for b in crate::effects::all_blocks(p) {
+    for &b in blocks {
         for st in &b.stmts {
             match st {
                 TStmt::Each { list, .. } => {
@@ -187,7 +197,7 @@ fn kept(p: &Program) -> Kept {
             }
         }
     }
-    let mut bad = std::collections::HashSet::new();
+    let mut bad = crate::fast::HashSet::default();
     for &e in &live {
         if let TExprKind::Local(l) = p.expr(e).kind
             && made.contains_key(&root(l))
@@ -197,7 +207,7 @@ fn kept(p: &Program) -> Kept {
         }
     }
     // Any setting of the name itself, `towers = []`, counts against it too.
-    for b in crate::effects::all_blocks(p) {
+    for &b in blocks {
         for st in &b.stmts {
             if let TStmt::Assign {
                 place: Place::Local(l),
@@ -209,7 +219,7 @@ fn kept(p: &Program) -> Kept {
         }
     }
     let steady: Vec<LocalId> = made.keys().copied().filter(|l| !bad.contains(l)).collect();
-    let mut any_push: HashMap<LocalId, usize> = HashMap::new();
+    let mut any_push: HashMap<LocalId, usize> = HashMap::default();
     for x in live.iter().map(|&e| p.expr(e)) {
         if let TExprKind::Push(l, _) = &x.kind
             && let TExprKind::Local(n) = p.expr(*l).kind
@@ -226,11 +236,7 @@ fn kept(p: &Program) -> Kept {
     }
 }
 
-/// Lists that keep the length they were made with, by name and the names of
-/// their copies: lists that never get shorter and are never pushed onto, as
-/// a table of constants is. A place below that length needs no test.
-pub fn lengths(p: &Program) -> HashMap<LocalId, usize> {
-    let k = kept(p);
+fn fixed(k: &Kept) -> HashMap<LocalId, usize> {
     let mut out: HashMap<LocalId, usize> = k
         .steady
         .iter()

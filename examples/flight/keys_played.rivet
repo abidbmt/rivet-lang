@@ -113,6 +113,13 @@ test("power, the air brake, the gun and a new start do what they say") {
     let ana = await join("Ana")
     await task.wait(4)
     let plain = await seen(ana)
+
+    -- Nothing is before the missile's eye yet, and Space says so.
+    press(ana, .Space)
+    await task.wait(0.2)
+    let answer = (await seen(ana)).says["news"] ?? ""
+    assert(string.find(answer, "No tone") != nil, "Space without a tone says: {answer}")
+
     hold(ana, .LeftShift)
     await task.wait(3)
     release(ana, .LeftShift)

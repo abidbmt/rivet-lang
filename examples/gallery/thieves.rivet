@@ -1,4 +1,29 @@
-use rules.{START, SNEAK_SPEED}
+use rules.{START, SNEAK_SPEED, Jewel}
+use rivet.goals.{Ask, goals, teach}
+
+-- What a new thief is told, when they first need it and never again.
+enum Lesson {
+    Grab
+    Sneak
+}
+
+goals(Lesson.cases, |lesson| "{lesson}")
+
+client fn near(name: string, within: number) -> bool {
+    let root = Players.LocalPlayer?.Character?.HumanoidRootPart ?? return false
+
+    workspace.GetChildren().any(|thing| {
+        let part = thing as? BasePart ?? return false
+        part.Name == name and (part.Position - root.Position).Magnitude <= within
+    })
+}
+
+client {
+    teach(Lesson.cases, |lesson| match lesson {
+        Grab => Ask(text: "Grab the gem", key: Heist.grab, needed: || Jewel.cases.any(|jewel| near("{jewel}", 7)), wait: 1)
+        Sneak => Ask(text: "Sneak past guards", key: Heist.sneak, needed: || near("Guard", 30), wait: 1)
+    })
+}
 
 -- What a thief does, on a computer, a gamepad or a phone.
 pub input struct Heist {

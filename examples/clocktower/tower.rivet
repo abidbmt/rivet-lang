@@ -1,7 +1,9 @@
 use rules.{STEPS, RISE, BASE, BELL_AT, Step, step_kind, step_at}
 use look.{STONE, DARK_STONE, BRASS, GRASS, IRON}
-use assets.{Bells}
+use assets.{TOLL}
 use climbers.{rang}
+use rivet.effect.{Effect, Flare, show, sparks}
+use rivet.sound.{play}
 
 -- The moment the tower's clock was wound: every beat and swing counts from it, on the server
 -- and on every client alike.
@@ -12,7 +14,17 @@ pub tag struct ClockFace: Part {
     size: number = 16
 }
 
-var bell: Part? = nil
+-- What every screen shows and hears when the bell is rung.
+client let TOLLED = Effect(
+    matters: .Much,
+    bursts: [sparks(40)],
+    flare: Flare(reach: 40, lasts: 0.3),
+    sound: |at| play(TOLL, at),
+)
+
+client remote fn tolled() {
+    show(TOLLED, BELL_AT)
+}
 
 -- The tower: a column with a stair winding round it, stone steps the server makes, and the bell
 -- at the top. The beat steps and pistons are each client's own (clockwork.rivet).
@@ -62,7 +74,7 @@ pub fn build_tower() -> Model {
                 Anchored: true,
             )
 
-            let rung = Part(
+            Part(
                 Name: "Bell",
                 Size: Vector3(5, 5, 5),
                 CFrame: CFrame(BELL_AT),
@@ -91,7 +103,6 @@ pub fn build_tower() -> Model {
             )
 
             ClockFace.add(face)
-            bell = rung
         }
     }
 
@@ -116,6 +127,5 @@ pub fn build_tower() -> Model {
 
 -- The bell tolls for everyone near whenever it is rung.
 on rang {
-    let bell = bell ?? return
-    Bells.of(bell).toll.Play()
+    tolled.all()
 }

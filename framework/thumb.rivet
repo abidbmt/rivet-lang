@@ -1,0 +1,116 @@
+-- Walking with the left thumb on a phone, in a game whose players have no character of Roblox's: Roblox shows its own
+-- thumbstick only where there is one to walk. A finger that comes down on the left of the screen is the middle of a
+-- ring, and from there it says which way.
+--
+--     use rivet.thumb.{Thumb}
+--
+--     client input struct Keys {
+--         @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+--         walk: Vector2
+--     }
+--
+--     client let thumb = Thumb()
+--
+--     client {
+--         thumb.run(Keys)
+--
+--         on RunService.PreRender {
+--             let way = thumb.walk(Keys.walk.GetState())
+--             print(way)
+--         }
+--     }
+--
+-- Change first: `far`. The right thumb looks, with `rivet.gaze`.
+
+pub struct Thumb {
+    -- So many points from where the finger came down is as fast as it goes, and less than a tenth of it is none.
+    far: number = 56
+
+    -- Its own from here on: no game sets these.
+    touch: InputObject? = nil
+    from: Vector2 = Vector2.zero
+    way: Vector2 = Vector2.zero
+
+    -- What the keys or the stick say, or the thumb while it is down.
+    fn walk(self, keys: Vector2) -> Vector2 {
+        if self.way == Vector2.zero { keys } else { self.way }
+    }
+
+    -- The finger is there now. Up on the screen is ahead.
+    fn moved(self, to: Vector2) {
+        let off = (to - self.from) / self.far
+        let long = off.Magnitude
+
+        self.way = if long < 0.1 {
+            Vector2.zero
+        } else {
+            Vector2(off.X, -off.Y) / math.max(long, 1)
+        }
+    }
+
+    -- From now on. While `keys` are off, with `Keys.Enabled = false`, it goes nowhere.
+    fn run(self, keys: InputContext) until life {
+        let ring = ring_of(self) until life
+
+        spawn until life {
+            ring.Parent = await Players.LocalPlayer!.PlayerGui
+        }
+
+        on UserInputService.TouchStarted until life |touch, taken| {
+            let at = Vector2(touch.Position.X, touch.Position.Y)
+            let wide = workspace.CurrentCamera?.ViewportSize.X ?? 0
+
+            if not taken and self.touch == nil and keys.Enabled and at.X <= wide * 0.4 {
+                self.from = at
+                self.touch = touch
+            }
+        }
+
+        on UserInputService.TouchMoved until life |touch, _| {
+            if touch == self.touch {
+                self.moved(Vector2(touch.Position.X, touch.Position.Y))
+            }
+        }
+
+        on UserInputService.TouchEnded until life |touch, _| {
+            if touch == self.touch {
+                self.touch = nil
+                self.way = Vector2.zero
+            }
+        }
+
+        on keys.Changed until life {
+            if not keys.Enabled {
+                self.touch = nil
+                self.way = Vector2.zero
+            }
+        }
+    }
+}
+
+-- Where the finger came down, and how far it is from there.
+client fn ring_of(thumb: Thumb) -> ScreenGui {
+    ScreenGui(Name: "Rivet thumb", ResetOnSpawn: false, Enabled: thumb.touch != nil) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromOffset(thumb.from.X, thumb.from.Y),
+            Size: UDim2.fromOffset(thumb.far * 2, thumb.far * 2),
+            BackgroundColor3: Color3.new(1, 1, 1),
+            BackgroundTransparency: 0.85,
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0.5, 0))
+
+            Frame(
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: UDim2.fromScale(0.5 + thumb.way.X / 2, 0.5 - thumb.way.Y / 2),
+                Size: UDim2.fromScale(0.4, 0.4),
+                BackgroundColor3: Color3.new(1, 1, 1),
+                BackgroundTransparency: 0.4,
+                BorderSizePixel: 0,
+            ) {
+                UICorner(CornerRadius: UDim(0.5, 0))
+            }
+        }
+    }
+}

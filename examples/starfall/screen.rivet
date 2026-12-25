@@ -1,14 +1,48 @@
-use rules.{title, short}
+use rules.{title}
 use look.{LIGHT, GOLD, STAR}
 use gatherer.{Gatherer}
+use rivet.goals.{Ask, goals, teach}
 use rivet.note.{note}
+use rivet.text.{short}
+use rivet.window.{fit}
 use sky.{shower}
 
+-- What a new gatherer is told, when they first need it and never again.
+enum Lesson {
+    Gather
+    Pour
+}
+
+goals(Lesson.cases, |lesson| "{lesson}")
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Gather => Ask(
+            text: "Gather fallen stardust",
+            done: || Gatherer.mine.carried > 0 or Gatherer.mine.banked > 0,
+            stays: true,
+            wait: 1,
+        )
+        Pour => Ask(
+            text: "Pour into the well",
+            needed: || Gatherer.mine.carried >= 5,
+            done: || Gatherer.mine.banked > 0,
+            after: .Gather,
+            stays: true,
+            wait: 1,
+        )
+    }
+}
+
 client {
+    teach(Lesson.cases, ask)
+
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Starfall", ResetOnSpawn: false, Parent: gui) {
+        fit()
+
         TextLabel(
             Text: "{Gatherer.mine.carried} dust in hand",
             Position: UDim2(0, 16, 0, 16),
@@ -25,17 +59,6 @@ client {
             Text: "{short(Gatherer.mine.banked)} banked    {title(Gatherer.mine.banked)}",
             Position: UDim2(0, 16, 0, 52),
             Size: UDim2(0, 420, 0, 24),
-            BackgroundTransparency: 1,
-            TextColor3: LIGHT,
-            TextStrokeTransparency: 0.6,
-            TextScaled: true,
-            TextXAlignment: .Left,
-        )
-
-        TextLabel(
-            Text: "Gather the dust of fallen stars and pour it into the glowing well. A star that lands beside you knocks dust from your hands.",
-            Position: UDim2(0, 16, 0, 80),
-            Size: UDim2(0, 560, 0, 20),
             BackgroundTransparency: 1,
             TextColor3: LIGHT,
             TextStrokeTransparency: 0.6,

@@ -50,12 +50,39 @@ pub enum Curio {
             DragonEgg => 1000
         }
     }
+
+    fn rarity(self) -> Rarity {
+        let worth = self.worth()
+        if worth >= 500 { .Legendary } else if worth >= 140 { .Rare } else { .Common }
+    }
+
+    -- Out of 100: how often it comes up for sale.
+    fn weight(self) -> int {
+        match self.rarity() {
+            Common => 14
+            Rare => 7
+            Legendary => 3
+        }
+    }
+
+    -- The first bid on it: a quarter of its worth, in tens.
+    fn opening(self) -> int {
+        self.worth() // 40 * 10
+    }
 }
 
 pub enum Rarity {
     Common
     Rare
     Legendary
+
+    fn colour(self) -> Color3 {
+        match self {
+            Common => Color3.fromRGB(244, 236, 220)
+            Rare => Color3.fromRGB(110, 170, 255)
+            Legendary => Color3.fromRGB(255, 150, 60)
+        }
+    }
 }
 
 pub let LOT_SECONDS = 15    -- how long a lot takes bids
@@ -63,29 +90,12 @@ pub let LAST_CALL = 5       -- a bid with less time left than this puts the cloc
 pub let SOLD_SECONDS = 5    -- how long a sale stays on the screens before the next lot
 pub let INCOME = 10         -- coins each collector gets every 10 seconds in the hall
 pub let MARROW = "Old Marrow"
-
-pub fn rarity(curio: Curio) -> Rarity {
-    let w = curio.worth()
-    if w >= 500 { .Legendary } else if w >= 140 { .Rare } else { .Common }
-}
-
--- Out of 100: how often each curio comes up for sale.
-pub fn weight(curio: Curio) -> int {
-    match rarity(curio) {
-        Common => 14
-        Rare => 7
-        Legendary => 3
-    }
-}
-
--- The first bid on a curio: a quarter of its worth, in tens.
-pub fn opening(curio: Curio) -> int {
-    curio.worth() // 40 * 10
-}
+pub let PLINTH = Vector3(0, 5.5, -24)     -- where the curio stands
+pub let BLOCK = Vector3(10, 6.4, -32)     -- where the gavel comes down
 
 -- What a bid that raises by this much comes to: the opening price first.
 pub fn next_bid(bid: int, curio: Curio, raise: int) -> int {
-    math.max(bid, opening(curio) - 10) + raise
+    math.max(bid, curio.opening() - 10) + raise
 }
 
 -- Old Marrow, the rival: once a second he may raise by ten, never past his limit for the lot,
@@ -120,21 +130,21 @@ test("every roll from 0 to 1 picks a curio, and the weights add up to 100") {
     var total = 0
 
     for curio in Curio.cases {
-        total += weight(curio)
+        total += curio.weight()
     }
 
     expect(total == 100)
-    expect(pick(Curio.cases, weight, 0) == .Teacup)
-    expect(pick(Curio.cases, weight, 0.55) == .Compass)
-    expect(pick(Curio.cases, weight, 0.56) == .MusicBox)
-    expect(pick(Curio.cases, weight, 0.9) == .Lantern)
-    expect(pick(Curio.cases, weight, 0.91) == .Astrolabe)
-    expect(pick(Curio.cases, weight, 0.99) == .DragonEgg)
+    expect(pick(Curio.cases, |curio| curio.weight(), 0) == .Teacup)
+    expect(pick(Curio.cases, |curio| curio.weight(), 0.55) == .Compass)
+    expect(pick(Curio.cases, |curio| curio.weight(), 0.56) == .MusicBox)
+    expect(pick(Curio.cases, |curio| curio.weight(), 0.9) == .Lantern)
+    expect(pick(Curio.cases, |curio| curio.weight(), 0.91) == .Astrolabe)
+    expect(pick(Curio.cases, |curio| curio.weight(), 0.99) == .DragonEgg)
 }
 
 test("the first bid is the opening price, and each raise adds to the last bid") {
-    expect(opening(.Teacup) == 10)
-    expect(opening(.DragonEgg) == 250)
+    expect(Curio.Teacup.opening() == 10)
+    expect(Curio.DragonEgg.opening() == 250)
     expect(next_bid(0, .Globe, 10) == 60)
     expect(next_bid(0, .Globe, 50) == 100)
     expect(next_bid(60, .Globe, 100) == 160)

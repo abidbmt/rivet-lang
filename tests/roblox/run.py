@@ -140,8 +140,9 @@ wired = wire(luau, "wire_pack", "wire_checked") + wire(client, "wire_pack", "wir
 # The `@latest` remotes, whose calls the check numbers as the server does.
 for n in re.findall(r'^local \w+ = Instance\.new\("UnreliableRemoteEvent"\)\n\w+\.Name = "(\w+)"', luau, re.M):
     wired += f"wire_latest.{n} = 0\n"
-start = f"rivet_saved_start({{{saved}}}"
-luau = luau.replace(start, f"expose({saved})\n{start}")
+# A game with goals keeps a saved struct of the framework's beside its own.
+start = r"rivet_saved_start\(\{" + (rf"(?=[^}}]*\b{saved}\b)" if saved else r"(?=\})")
+luau = re.sub(start, lambda found: f"expose({saved})\n{found[0]}", luau)
 harness = open(os.path.join(HERE, f"{name}.luau")).read()
 prelude = open(os.path.join(HERE, "servers.luau")).read()
 # Each part says which authority mode and signal behaviour it ran under.

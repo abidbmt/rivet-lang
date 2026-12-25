@@ -132,7 +132,7 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 
 **Large servers.** Above a few dozen players, soldiers and vehicles are data that Rivet sends itself. Roblox's predicted physics suits a few vehicles near you, with 10 to 20 players in view, and is on or off for a whole place.
 
-**Several cores.** Rivet gets a form for them. On a server with 100 players the part that finds who is told of whom takes 5.5 ms a step, 3.0 written better on one core, and 1.9 with a second core on top.
+**Several cores.** Rivet gets a form for them. A server's step with 100 players takes 25.6 ms, and 16.7 is the budget (25 December, `rivet/overhaul/trials/cores/faster.md` in the project files). First each part gets as fast as it can on one core, then it is spread. The largest are each soldier's own step, 6.9, and packing and sending, 6.2.
 
 **A car runs on our own step** (`.Vehicle`), measured against Roblox's prediction, springs and a pulled body. Its corrections take 1.0 ms at most, Roblox's 2.6. It still has to learn wedges, loose parts and characters, and the owner hasn't driven either.
 

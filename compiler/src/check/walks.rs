@@ -38,8 +38,8 @@ enum Holds {
     /// One value, or a table nothing changes: it stays the same one.
     One,
     /// A struct with a clock, `Since`.
-    Since(Vec<(String, TypeId)>),
-    Struct(Vec<(String, TypeId)>),
+    Since(Vec<(Name, TypeId)>),
+    Struct(Vec<(Name, TypeId)>),
     Enum(EnumId),
     Optional(TypeId),
     List(TypeId),
@@ -116,8 +116,8 @@ impl Checker<'_> {
             return;
         };
         for (i, ty) in self.p.held(ty).into_iter().enumerate() {
-            let field = self.p.structs[s as usize].fields[i].0.clone();
-            let name = under.map_or(field.clone(), |u| format!("{u}.{field}"));
+            let field = self.p.structs[s as usize].fields[i].0;
+            let name = under.map_or(field.to_string(), |u| format!("{u}.{field}"));
             let (inner, maybe) = match self.p.types.get(self.p.types.base(ty)) {
                 Ty::Optional(t) => (self.p.types.base(*t), true),
                 _ => (self.p.types.base(ty), false),
@@ -308,7 +308,7 @@ impl Checker<'_> {
                 if def.saved || def.per_player || def.input.is_some() || def.asset {
                     return Holds::Open;
                 }
-                let names: Vec<String> = def.fields.iter().map(|f| f.0.clone()).collect();
+                let names: Vec<Name> = def.fields.iter().map(|f| f.0).collect();
                 let fields: Vec<_> = names.into_iter().zip(self.p.held(base)).collect();
                 if fields.iter().any(|&(_, t)| self.is_clock(t)) {
                     Holds::Since(fields)
@@ -483,7 +483,7 @@ impl Checker<'_> {
 
     fn field_of(&mut self, of: LocalId, name: &str, ty: TypeId, span: Span) -> TExprId {
         let me = self.read(of, span);
-        self.p.add(TExprKind::Field(me, name.to_string()), ty, span)
+        self.p.add(TExprKind::Field(me, name.into()), ty, span)
     }
 
     /// `if let held = v { some } else { nil }`, or without the `else` where
@@ -621,7 +621,7 @@ impl Checker<'_> {
         }
     }
 
-    fn new_of(&mut self, ty: TypeId, given: Vec<(String, TExprId)>, span: Span) -> TExprId {
+    fn new_of(&mut self, ty: TypeId, given: Vec<(Name, TExprId)>, span: Span) -> TExprId {
         let base = self.p.types.base(ty);
         let &Ty::Struct(s, _) = self.p.types.get(base) else {
             unreachable!("only a struct has fields")
@@ -785,7 +785,7 @@ impl Checker<'_> {
                         .expect("it holds a clock");
                     let (of, clock) = (self.read(me, span), self.read(g.by, span));
                     out.push(TStmt::Assign {
-                        place: Place::Field(of, name.clone()),
+                        place: Place::Field(of, name.as_str().into()),
                         value: clock,
                         span,
                     });
