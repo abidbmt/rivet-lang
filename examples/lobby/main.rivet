@@ -1,5 +1,7 @@
+use rivet.effect.{Effect, puff, show, sparks}
 use rivet.note.{tell, note}
 use rivet.round.{wait_for_players}
+use rivet.sound.{Recording, play as play_sound}
 use rivet.time.{clock_to}
 
 let MIN_PLAYERS = 1         -- one, so a match runs with you alone
@@ -13,6 +15,45 @@ let FALL_AFTER = 0.5        -- seconds between a step on a tile and its fall
 let OUT_BELOW = 50          -- a player under this height is out
 let ARM = 36                -- the sweeper's length
 let PUSH = 70               -- how hard the sweeper knocks a player away
+
+asset struct Sounds {
+    @id(9125407239)
+    creak: Sound
+
+    @id(9116653976)
+    knock: Sound
+
+    @id(10128760939)
+    ding: Sound
+}
+
+client let CREAK = Recording(file: Sounds.creak, loud: 0.7, carries: 40)
+client let KNOCK = Recording(file: Sounds.knock, loud: 0.9, carries: 50)
+client let DING = Recording(file: Sounds.ding, loud: 0.6)
+
+-- A tile that gives way under somebody, and somebody the sweeper meets.
+client let CRACKED = Effect(
+    bursts: [puff(4, 0.8, Color3.fromRGB(230, 70, 60), 8)],
+    sound: |at| play_sound(CREAK, at),
+)
+
+client let SWEPT = Effect(
+    matters: .Much,
+    bursts: [sparks(25)],
+    sound: |at| play_sound(KNOCK, at),
+)
+
+client remote fn cracked(at: Vector3) {
+    show(CRACKED, at)
+}
+
+client remote fn swept(at: Vector3) {
+    show(SWEPT, at)
+}
+
+client remote fn won() {
+    play_sound(DING)
+}
 
 -- The lobby, where everyone waits and comes back to.
 Part(
@@ -100,6 +141,7 @@ fn tile_at(x: int, z: int) -> Part {
     on tile.entered until untouched |_| {
         untouched.end()
         tile.Color = Color3.fromRGB(230, 70, 60)
+        cracked.all(tile.Position)
 
         after(FALL_AFTER) until tile {
             tile.Anchored = false
@@ -166,6 +208,7 @@ fn play(players: [Player]) {
         let across = (root.Position - sweeper.Position).Dot(sweeper.CFrame.LookVector)
         let side = if across > 0 { 1 } else { -1 }
         knocked(player, sweeper.CFrame.LookVector * side * PUSH + Vector3(0, 35, 0))
+        swept.all(root.Position)
     }
 
     tell.all("Go! Don't fall")
@@ -186,17 +229,20 @@ fn play(players: [Player]) {
         if alive.len() == 1 {
             tell.all("You lasted the whole match!")
             add_win(alive[1])
+            won(alive[1])
         } else {
             tell.all("You lasted {math.floor(Moment.now() - start)} s")
         }
     } else if alive.len() == 1 {
         tell.all("{alive[1].Name} wins!")
         add_win(alive[1])
+        won(alive[1])
     } else if alive.len() > 1 {
         tell.all("Time! {alive.len()} players share the win")
 
         for player in alive {
             add_win(player)
+            won(player)
         }
     } else {
         tell.all("Nobody is left standing")

@@ -27,7 +27,7 @@
 //!     ...
 //! ```
 
-use std::collections::HashMap;
+use crate::fast::HashMap;
 
 /// Luau's limits, or lower ones, so the writer keeps some room.
 #[derive(Clone, Copy, Debug)]
@@ -653,7 +653,7 @@ pub(super) struct Ast {
     pub(super) blocks: Vec<Block>,
     pub(super) funcs: Vec<FuncDef>,
     pub(super) locals: Vec<LocalDef>,
-    written_globals: std::collections::HashSet<String>,
+    written_globals: crate::fast::HashSet<String>,
     /// Every use of a local, in the order written.
     pub(super) uses: Vec<Use>,
     /// Of `uses`, those that call the local.
@@ -740,7 +740,7 @@ struct FuncState {
     scopes: Vec<Vec<(String, usize)>>,
     /// Loops open in it.
     loops: u32,
-    constants: std::collections::HashSet<String>,
+    constants: crate::fast::HashSet<String>,
 }
 
 struct Parser {
@@ -754,7 +754,7 @@ struct Parser {
     locals: Vec<LocalDef>,
     /// The functions being read, innermost last: their index and state.
     open: Vec<(usize, FuncState)>,
-    written_globals: std::collections::HashSet<String>,
+    written_globals: crate::fast::HashSet<String>,
     uses: Vec<Use>,
     calls: Vec<Use>,
     /// The statement being read names an event that comes every frame.
@@ -1747,7 +1747,7 @@ impl<'a> Sim<'a> {
             top: 0,
             active: 0,
             stack: Vec::new(),
-            reg: HashMap::new(),
+            reg: HashMap::default(),
             allocated: vec![false; a.locals.len()],
             reused: vec![false; a.locals.len()],
             uses: Vec::new(),

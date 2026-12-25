@@ -14,7 +14,8 @@
 //! can't tell its answer, could be made again every frame: an error, or a
 //! warning where the frame's code is only known by type.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 
 use super::itself::Hold;
 use super::{Through, closure_body, heard, names, remake_heads};
@@ -329,7 +330,7 @@ pub fn split(p: &mut Program, e: TExprId) {
         names,
         gives,
         n: 0,
-        own: HashMap::new(),
+        own: HashMap::default(),
     };
     let top = head.split(p, expr);
     let (names, head) = (head.names, top);
@@ -532,7 +533,7 @@ pub fn wait(p: &Program, found: &mut Through) {
         .collect();
     for (e, asked) in asks {
         let Some(b) = body(p, e) else { continue };
-        let mut inside: HashSet<TExprId> = HashSet::new();
+        let mut inside: HashSet<TExprId> = HashSet::default();
         p.each_expr_in_block(b, &mut |x| {
             inside.insert(x);
         });
@@ -572,7 +573,7 @@ type Given = Vec<(TExprId, BTreeSet<ShowKey>)>;
 
 impl Frames {
     pub fn new(p: &Program, heads: &[(TExprId, FnId, BTreeSet<ShowKey>)]) -> Frames {
-        let mut params: HashMap<(TExprId, FnId), LocalId> = HashMap::new();
+        let mut params: HashMap<(TExprId, FnId), LocalId> = HashMap::default();
         for x in &p.exprs {
             if let TExprKind::Call(f, args) = &x.kind
                 && let TExprKind::Fn(g) = p.expr(*f).kind
@@ -588,7 +589,7 @@ impl Frames {
             heads: heads.iter().filter_map(param).collect(),
             errors: Vec::new(),
             warnings: Vec::new(),
-            often: HashSet::new(),
+            often: HashSet::default(),
         }
     }
 
@@ -611,7 +612,7 @@ impl Frames {
         let bad = |e: &TExprId| !able(p, *e);
         // The parameters such a block's head reads, themselves or through
         // the function they are given on to.
-        let mut to: HashSet<LocalId> = HashSet::new();
+        let mut to: HashSet<LocalId> = HashSet::default();
         for (_, keys) in remakes.iter().filter(|(e, _)| bad(e)) {
             to.extend(params(keys));
         }

@@ -9,7 +9,7 @@ Two sides of eight, each with a wall to wake at: field grey in the south, dark b
 What the bots do, each with its test in battle.rivet:
 
 - **They go together.** They leave the wall in teams of four, over the field all at a run and in the farm two by two while the others look. The fallen come back three at a time, or with a player. Nobody leaves the wall while a player still stands there and reads. Players wake farther from the gap in the wall than the others, so that nobody runs past their eyes to it.
-- **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time, doesn't stop at a sound, and fires from near. Once most of them are there, half of them run into the half that the others hold while the rest fire, and then those.
+- **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time and doesn't stop at a sound. Who sees somebody on the way stops for about a second, fires, and goes on. Once most of them are there, half of them run into the half that the others hold while the rest fire, and then those.
 - **They aim and fire only at whom their own eyes saw,** and for two and a half seconds after at the edge he went behind, while the air to it is clear. A sound tells them where to go and to look, not where to aim. With a wall before the barrel nobody fires.
 - **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
@@ -50,6 +50,7 @@ What the bots do, each with its test in battle.rivet:
 | [others.rivet](others.rivet), [uniforms.rivet](uniforms.rivet) | The other soldiers on the screen, and what each side wears. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
 | [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
 | [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
+| [music.rivet](music.rivet), [music/](music/README.md) | The music before the fight, after it, at a death and at the end; whose it is and how it was made |
 | [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
 | [country.rivet](country.rivet) | The farm when nobody shoots: wind, leaves, birds that stop at the first shot, a gate that creaks |
 | [clips.rivet](clips.rivet) | The hands' clips |

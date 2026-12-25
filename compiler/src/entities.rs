@@ -15,7 +15,7 @@
 //! may have happened since the iteration or call began, or `None` where
 //! code can't be reached, after `continue`, `break` or `return`.
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 
 use crate::effects::Analysis;
 use crate::typed::*;
@@ -54,8 +54,8 @@ pub fn fresh_reads_after(
         a,
         var,
         sid,
-        fresh: HashSet::new(),
-        first: HashSet::new(),
+        fresh: HashSet::default(),
+        first: HashSet::default(),
         record: true,
     };
     w.stmts(
@@ -407,7 +407,7 @@ pub fn grouped(p: &Program) -> HashSet<StructId> {
         return ok;
     }
     let a = Analysis::new(p);
-    let mut allowed: HashSet<TExprId> = HashSet::new();
+    let mut allowed: HashSet<TExprId> = HashSet::default();
     for b in crate::effects::all_blocks(p) {
         for st in &b.stmts {
             if let TStmt::Expr { expr, .. } = st
@@ -618,7 +618,7 @@ fn removes_end_turns(p: &Program, s: StructId, v: LocalId, body: &Block) -> bool
     if all.is_empty() {
         return true;
     }
-    let mut fine = HashSet::new();
+    let mut fine = HashSet::default();
     turn_after(p, s, v, body, true, &mut fine);
     all.iter().all(|x| fine.contains(x))
 }

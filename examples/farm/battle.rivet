@@ -811,6 +811,38 @@ test("a bot that is hit in the open field lies down, fires from there, and gets 
     expect(lay < 12)
 }
 
+test("whoever comes for the farm stops to fire at somebody they see thirty metres off, and goes on") {
+    numbers.fighting.a_side = 1
+    let other = arena.add()
+    other.near.side = .South
+    other.kept().home = Vector3(-16, 0, -14) * METRE
+    start(other)
+    await task.wait(1.5)
+    let bot = bots.find(|bot| bot.man.near.side == .North)!
+    start(bot.man)
+    bot.alive = false
+    bot.man.near.body.at = Vector3(-16, 0, -45) * METRE
+    let shots = bot.man.own().rifle.shots
+    var far = 0
+    var least = math.huge
+
+    for _ in 1..200 {
+        await task.wait(0.1)
+        farm_goes_to(.South)
+        other.kept().health = 100
+        other.near.body.at = other.kept().home
+        let off = (bot.man.near.body.at - other.near.body.at).Magnitude / METRE
+        least = math.min(least, off)
+
+        if off > 21 {
+            far = bot.man.own().rifle.shots - shots
+        }
+    }
+
+    print("{far} rounds from farther than 21 metres, and he came as near as {least}")
+    expect(far >= 2 and least < 21)
+}
+
 test("of two who stand in plain sight neither is left alone") {
     numbers.fighting.a_side = 3
 

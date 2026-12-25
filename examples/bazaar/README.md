@@ -14,7 +14,7 @@ another kind for three of yours.
 | Turn it down | N | L1 | The Decline button |
 | Make a necklace at the bench, barter at the stall | E | X | The Use button |
 
-About 780 lines of Rivet with its tests, in seven files. Every swap is one `Hoard.trade`: both
+About 850 lines of Rivet with its tests, in nine files. Every swap is one `Hoard.trade`: both
 players' saves change together, and wherever the server stops, both saves hold the swap or neither
 does. Try it with two players: Studio's Test tab, Clients and Servers.
 
@@ -26,6 +26,8 @@ does. Try it with two players: Studio's Test tab, Clients and Servers.
 | [market.rivet](market.rivet) | The square, the veins, the bench and the stall, digging and bartering; two tests with players |
 | [trading.rivet](trading.rivet) | Offering, taking and turning down a swap; five tests with players, one stopping the server mid-swap |
 | [screen.rivet](screen.rivet) | Your gems, necklaces and coins, an offer, and who digs what |
+| [sounds.rivet](sounds.rivet) | What is heard and seen: a gem dug, a necklace paid for, an offer, a swap |
+| [lessons.rivet](lessons.rivet) | What a newcomer is told, when they first need it |
 | [main.rivet](main.rivet) | The start |
 
 ```sh

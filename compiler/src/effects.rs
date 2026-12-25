@@ -26,9 +26,9 @@
 //! may change them, and is marked `engine`. Reading a child, an attribute or
 //! a tag fires nothing, and runs no handler.
 
-use std::collections::{HashMap, HashSet};
-use std::hash::{BuildHasherDefault, Hasher};
+use std::rc::Rc;
 
+use crate::fast::{HashMap, HashSet};
 use crate::roblox::{Member, api};
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
@@ -57,62 +57,25 @@ const LOOKS: &[&str] = &[
     "IsDescendantOf",
 ];
 
-/// A set of ids. A large game's functions are gone through many times, and
-/// most of that is putting ids in sets, so these mix an id with one
-/// multiplication instead of Rust's own hash, made for keys a stranger picks.
-type Ids<T> = HashSet<T, BuildHasherDefault<Mix>>;
-
-#[derive(Default)]
-pub struct Mix(u64);
-
-impl Mix {
-    fn mix(&mut self, x: u64) {
-        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-}
-
-impl Hasher for Mix {
-    fn write(&mut self, bytes: &[u8]) {
-        for part in bytes.chunks(8) {
-            let mut x = [0; 8];
-            x[..part.len()].copy_from_slice(part);
-            self.mix(u64::from_le_bytes(x));
-        }
-    }
-
-    fn write_u32(&mut self, x: u32) {
-        self.mix(u64::from(x));
-    }
-
-    fn write_usize(&mut self, x: usize) {
-        self.mix(x as u64);
-    }
-
-    /// The high bits are the well mixed ones, and a set looks at the low ones.
-    fn finish(&self) -> u64 {
-        self.0.rotate_left(26)
-    }
-}
-
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Effects {
     /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
-    pub fields: Ids<(StructId, String)>,
+    pub fields: HashSet<(StructId, Name)>,
     /// Lists whose length or order may change (push, clear, retain,
     /// remove), by the list's type.
-    pub resized: Ids<TypeId>,
+    pub resized: HashSet<TypeId>,
     /// Lists whose places are set, `list[i] = v`, by the list's type.
-    pub items: Ids<TypeId>,
+    pub items: HashSet<TypeId>,
     /// Maps whose entries are set or removed, by the map's type.
-    pub maps: Ids<TypeId>,
+    pub maps: HashSet<TypeId>,
     /// Maps a key is removed from that is a name, by the map's type and the
     /// name: `m.remove(k)` in `for (k, v) in m` takes out the key the loop
     /// is on, which needs no copy of the map (`sets_map_besides`).
-    pub key_removes: Ids<(TypeId, LocalId)>,
+    pub key_removes: HashSet<(TypeId, LocalId)>,
     /// Names set: `x = 1`.
-    pub locals: Ids<LocalId>,
+    pub locals: HashSet<LocalId>,
     /// Rivet functions called.
-    pub calls: Ids<FnId>,
+    pub calls: HashSet<FnId>,
     /// A call into Roblox, which may run the handlers of events it causes.
     pub roblox: bool,
     /// A call that may yield, which lets any handler run.
@@ -121,9 +84,9 @@ pub struct Effects {
     /// then move a child, rename it, or set an attribute or a tag.
     pub engine: bool,
     /// Entity structs some of whose things are removed.
-    pub removed: Ids<StructId>,
+    pub removed: HashSet<StructId>,
     /// Entity structs a loop goes over: `for mote in Mote`.
-    pub looped: Ids<StructId>,
+    pub looped: HashSet<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
     /// A run of a block given after a call, `await turn()`: what one of
@@ -132,7 +95,7 @@ pub struct Effects {
     /// Function values called, by their type: what any of the program's that
     /// may be one of that type (`Types::may_run`) changes may change. And
     /// [`FOLLOWS`], for what follows a change.
-    pub values: Ids<TypeId>,
+    pub values: HashSet<TypeId>,
 }
 
 /// In `Effects::values`, in a type's place: the function values that run
@@ -190,8 +153,8 @@ impl Effects {
         self.all || self.removed.contains(&s)
     }
 
-    pub fn sets_field(&self, s: StructId, f: &str) -> bool {
-        self.all || self.fields.contains(&(s, f.to_string()))
+    pub fn sets_field(&self, s: StructId, f: Name) -> bool {
+        self.all || self.fields.contains(&(s, f))
     }
 
     pub fn resizes(&self, list_ty: TypeId) -> bool {
@@ -385,7 +348,7 @@ pub fn does(p: &Program, e: TExprId) -> Does {
 pub fn may_change(p: &Program, e: TExprId) -> bool {
     let mut found = false;
     p.each_expr(e, &mut |x| {
-        found |= does(p, x).changes || p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
+        found |= does(p, x).changes || p.inner_blocks(x).any(|b| !b.stmts.is_empty());
     });
     found
 }
@@ -395,7 +358,7 @@ pub fn may_change(p: &Program, e: TExprId) -> bool {
 pub fn acts(p: &Program, e: TExprId) -> bool {
     let mut found = false;
     p.each_expr(e, &mut |x| {
-        found |= does(p, x).in_order() || p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
+        found |= does(p, x).in_order() || p.inner_blocks(x).any(|b| !b.stmts.is_empty());
     });
     found
 }
@@ -555,8 +518,45 @@ fn groups(edges: &[Vec<usize>]) -> (Vec<usize>, usize) {
     (group, made)
 }
 
+/// What each node has once it has what those it reaches by the edges have
+/// too, which `add` puts together: each group is done once, after those it
+/// leads to.
+pub fn with_reached<T: Default>(
+    own: Vec<T>,
+    edges: &[Vec<usize>],
+    add: impl Fn(&mut T, &T),
+) -> Vec<Rc<T>> {
+    let (group, made) = groups(edges);
+    let mut inside: Vec<Vec<usize>> = vec![Vec::new(); made];
+    for (n, &g) in group.iter().enumerate() {
+        inside[g].push(n);
+    }
+    let mut own: Vec<Option<T>> = own.into_iter().map(Some).collect();
+    let mut done: Vec<Rc<T>> = Vec::with_capacity(made);
+    for (g, inside) in inside.iter().enumerate() {
+        let mut out = T::default();
+        let mut to: Vec<usize> = Vec::new();
+        for (i, &n) in inside.iter().enumerate() {
+            let its = own[n].take().expect("each node is in one group");
+            if i == 0 {
+                out = its;
+            } else {
+                add(&mut out, &its);
+            }
+            to.extend(edges[n].iter().map(|&m| group[m]).filter(|&m| m != g));
+        }
+        to.sort_unstable();
+        to.dedup();
+        for m in to {
+            add(&mut out, &done[m]);
+        }
+        done.push(Rc::new(out));
+    }
+    group.iter().map(|&g| done[g].clone()).collect()
+}
+
 /// Which nodes reach one that `is` says by the edges, or are one.
-fn reaching(edges: &[Vec<usize>], is: impl Fn(usize) -> bool) -> Vec<bool> {
+pub fn reaching(edges: &[Vec<usize>], is: impl Fn(usize) -> bool) -> Vec<bool> {
     let mut back: Vec<Vec<usize>> = vec![Vec::new(); edges.len()];
     for (n, to) in edges.iter().enumerate() {
         for &m in to {
@@ -577,7 +577,8 @@ impl Analysis {
     pub fn new(p: &Program) -> Analysis {
         let direct: Vec<Effects> = p.fns.iter().map(|f| direct_block(p, &f.body)).collect();
         let mut entries = Vec::new();
-        for b in all_blocks(p) {
+        let blocks = all_blocks(p);
+        for b in &blocks {
             for s in &b.stmts {
                 match s {
                     TStmt::On { signal, body, .. } => entries.push(Entry {
@@ -608,7 +609,7 @@ impl Analysis {
         }
         // What ends a thread, `life.end()`, runs its `defer`s before it is
         // done: they run inside a call, wherever the lines around them do.
-        for b in all_blocks(p) {
+        for b in &blocks {
             for s in &b.stmts {
                 if let TStmt::Defer { body, .. } = s {
                     entries.push(Entry {
@@ -660,7 +661,7 @@ impl Analysis {
             TExprKind::Static(path, _) => path == "coroutine.yield",
             _ => false,
         });
-        let clients = all_blocks(p).into_iter().flat_map(|b| &b.stmts);
+        let clients = blocks.iter().flat_map(|b| &b.stmts);
         let clients = clients.filter_map(|s| match s {
             TStmt::Client { body, .. } => Some(body),
             _ => None,
@@ -691,8 +692,8 @@ impl Analysis {
         // functions it calls: only what else it changes.
         let from_inside = set_from_inside(p);
         let seen_from_outside = |direct: &Effects| Effects {
-            calls: Ids::default(),
-            values: Ids::default(),
+            calls: HashSet::default(),
+            values: HashSet::default(),
             locals: (direct.locals.iter().copied())
                 .filter(|l| from_inside.contains(l))
                 .collect(),
@@ -836,6 +837,21 @@ impl Analysis {
         out
     }
 
+    /// Whether what `direct` changes, or what the calls among it change, is
+    /// something `ends` says: as asking it of [`Analysis::resolve`]'s answer,
+    /// and nothing is put together for it. `ends` must say yes where anything
+    /// may change, and to a sum of changes when it does to one of them.
+    fn any(&self, direct: &Effects, ends: &impl Fn(&Effects) -> bool) -> bool {
+        let seen = |i: usize| ends(&self.seen[i]);
+        ends(direct)
+            || direct.calls.iter().any(|&f| seen(self.fns[f as usize]))
+            || direct.roblox && seen(self.inside_calls)
+            || direct.yields && seen(self.any_handler)
+            || direct.given && seen(self.given)
+            // A type it doesn't know is of a call the passes wrote since.
+            || (direct.values.iter()).any(|t| self.values.get(t).is_none_or(|&v| seen(v)))
+    }
+
     /// What running a block can change.
     pub fn block(&self, p: &Program, b: &Block) -> Effects {
         self.resolve(&direct_block(p, b))
@@ -884,6 +900,21 @@ impl Analysis {
         write(p, place, &mut d);
         self.resolve(&d)
     }
+
+    /// Whether one expression node does itself, without its children, what
+    /// `ends` says ([`Analysis::any`]): the call or the change it makes.
+    pub fn node_does(&self, p: &Program, e: TExprId, ends: impl Fn(&Effects) -> bool) -> bool {
+        let mut d = Effects::default();
+        node(p, e, &mut d);
+        self.any(&d, &ends)
+    }
+
+    /// The same of the write of an assignment, its values aside.
+    pub fn write_does(&self, p: &Program, place: &Place, ends: impl Fn(&Effects) -> bool) -> bool {
+        let mut d = Effects::default();
+        write(p, place, &mut d);
+        self.any(&d, &ends)
+    }
 }
 
 /// What the program's code changes anywhere, each block by itself, calls
@@ -910,8 +941,8 @@ type Written = (TypeId, Effects);
 /// where they are written are no values, and one that runs again after a
 /// change has [`FOLLOWS`] for a type.
 fn function_values(p: &Program) -> (Vec<Written>, Vec<(TypeId, FnId)>) {
-    let mut ran: HashSet<TExprId> = HashSet::new();
-    let mut follow: HashSet<TExprId> = HashSet::new();
+    let mut ran: HashSet<TExprId> = HashSet::default();
+    let mut follow: HashSet<TExprId> = HashSet::default();
     for x in &p.exprs {
         match &x.kind {
             TExprKind::Follow(_, f)
@@ -1091,7 +1122,7 @@ struct Holds<'a> {
 
 impl<'a> Holds<'a> {
     fn new(p: &'a Program, luau: bool, found: &'a mut HashSet<TypeId>) -> Holds<'a> {
-        let seen = HashSet::new();
+        let seen = HashSet::default();
         Holds {
             p,
             found,
@@ -1211,26 +1242,18 @@ pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
 }
 
 /// The expressions a statement holds directly, in the order they run.
-pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
+pub fn stmt_roots(s: &TStmt) -> Kids {
     match s {
-        TStmt::Let { value, .. } => vec![*value],
-        TStmt::Expr { expr, .. } => vec![*expr],
-        TStmt::Assign { place, value, .. } => {
-            let mut v = match place {
-                Place::Local(_) => vec![],
-                Place::Field(o, _) => vec![*o],
-                Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k],
-            };
-            v.push(*value);
-            v
-        }
-        TStmt::While { cond, .. } => vec![*cond],
-        TStmt::Range { from, to, .. } => vec![*from, *to],
-        TStmt::Each { list, .. } => vec![*list],
+        TStmt::Let { value, .. } => Kids::of([*value]),
+        TStmt::Expr { expr, .. } => Kids::of([*expr]),
+        TStmt::Assign { place, value, .. } => Kids::set(place, *value),
+        TStmt::While { cond, .. } => Kids::of([*cond]),
+        TStmt::Range { from, to, .. } => Kids::of([*from, *to]),
+        TStmt::Each { list, .. } => Kids::of([*list]),
         TStmt::On { signal, until, .. } => std::iter::once(*signal).chain(*until).collect(),
         TStmt::After { delay, until, .. } => std::iter::once(*delay).chain(*until).collect(),
         TStmt::Spawn { until, .. } => until.iter().copied().collect(),
-        TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => vec![],
+        TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => Kids::NONE,
     }
 }
 
@@ -1435,7 +1458,7 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
         }
         Place::Field(o, f) => match p.types.get(p.expr(*o).ty) {
             Ty::Struct(s, _) | Ty::Entity(s) => {
-                d.fields.insert((*s, f.clone()));
+                d.fields.insert((*s, *f));
             }
             // Setting a property fires its `Changed`.
             _ => {
@@ -1473,8 +1496,8 @@ pub fn runs_on(p: &Program, side: Side) -> HashSet<TExprId> {
             p.each_expr_in_stmt(s, &mut |e| todo.push(e));
         }
     }
-    let mut out: HashSet<TExprId> = HashSet::new();
-    let mut fns: HashSet<FnId> = HashSet::new();
+    let mut out: HashSet<TExprId> = HashSet::default();
+    let mut fns: HashSet<FnId> = HashSet::default();
     while let Some(e) = todo.pop() {
         out.insert(e);
         if let TExprKind::Fn(g) = p.expr(e).kind
@@ -1790,13 +1813,13 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Every player's struct, each field set again.
         TExprKind::PlayerReset(s) => {
             for (f, _, _) in &p.structs[*s as usize].fields {
-                d.fields.insert((*s, f.clone()));
+                d.fields.insert((*s, *f));
             }
         }
         // One player's `@life` fields, set back as a life ends.
         TExprKind::PlayerLifeReset(s, _) => {
             for f in &p.structs[*s as usize].life {
-                d.fields.insert((*s, f.clone()));
+                d.fields.insert((*s, *f));
             }
         }
         TExprKind::Entities(s) => {

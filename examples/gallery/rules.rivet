@@ -29,17 +29,17 @@ pub enum Watch {
 
     fn speed(self) -> number {
         match self {
-            Patrol(_) | Listen(_) | Search(_) => WALK
-            Chase(_) => RUN
+            Patrol | Listen | Search => WALK
+            Chase => RUN
         }
     }
 
     -- What shows over the guard's head.
     fn mark(self) -> string {
         match self {
-            Patrol(_) => ""
-            Listen(_) | Search(_) => "?"
-            Chase(_) => "!"
+            Patrol => ""
+            Listen | Search => "?"
+            Chase => "!"
         }
     }
 }
@@ -58,23 +58,44 @@ pub enum Alarm {
     Ringing(ends: Moment) -> Ringing | Quiet
 }
 
--- The gems: each one's name, worth, colour and stand.
-pub struct Kind {
-    name: string
-    worth: int
-    colour: Color3
-    stand: Vector3
-}
+-- The gems: what each is worth, its colour and its stand.
+pub enum Jewel {
+    Ruby
+    Sapphire
+    Emerald
+    Topaz
+    Amethyst
+    Diamond
 
-pub fn kinds() -> [Kind] {
-    [
-        Kind(name: "Ruby", worth: 10, colour: Color3.fromRGB(230, 40, 70), stand: Vector3(-52, 0, -30)),
-        Kind(name: "Sapphire", worth: 10, colour: Color3.fromRGB(50, 90, 240), stand: Vector3(0, 0, -32)),
-        Kind(name: "Emerald", worth: 10, colour: Color3.fromRGB(40, 200, 110), stand: Vector3(52, 0, -30)),
-        Kind(name: "Topaz", worth: 6, colour: Color3.fromRGB(255, 170, 40), stand: Vector3(-52, 0, 14)),
-        Kind(name: "Amethyst", worth: 6, colour: Color3.fromRGB(160, 80, 230), stand: Vector3(52, 0, 14)),
-        Kind(name: "Diamond", worth: 25, colour: Color3.fromRGB(220, 245, 255), stand: Vector3(0, 0, -6)),
-    ]
+    fn worth(self) -> int {
+        match self {
+            Ruby | Sapphire | Emerald => 10
+            Topaz | Amethyst => 6
+            Diamond => 25
+        }
+    }
+
+    fn colour(self) -> Color3 {
+        match self {
+            Ruby => Color3.fromRGB(230, 40, 70)
+            Sapphire => Color3.fromRGB(50, 90, 240)
+            Emerald => Color3.fromRGB(40, 200, 110)
+            Topaz => Color3.fromRGB(255, 170, 40)
+            Amethyst => Color3.fromRGB(160, 80, 230)
+            Diamond => Color3.fromRGB(220, 245, 255)
+        }
+    }
+
+    fn stand(self) -> Vector3 {
+        match self {
+            Ruby => Vector3(-52, 0, -30)
+            Sapphire => Vector3(0, 0, -32)
+            Emerald => Vector3(52, 0, -30)
+            Topaz => Vector3(-52, 0, 14)
+            Amethyst => Vector3(52, 0, 14)
+            Diamond => Vector3(0, 0, -6)
+        }
+    }
 }
 
 -- Each guard's round of stops, walked in order, from the first again after the last.
@@ -93,15 +114,8 @@ pub fn next_stop(stop: int, route: [Vector3]) -> int {
 
 -- The stop of a round nearest a point.
 pub fn nearest_stop(route: [Vector3], at: Vector3) -> int {
-    var best = 1
-
-    for (i, stop) in route.enumerate() {
-        if flat(stop - at).Magnitude < flat(route[best] - at).Magnitude {
-            best = i
-        }
-    }
-
-    best
+    let near = route.least(|stop| flat(stop - at).Magnitude) ?? return 1
+    table.find(route, near) ?? 1
 }
 
 -- Whether a point is inside the hall's walls.

@@ -1,10 +1,11 @@
 use rules.{Gem, NECKLACE, BARTER, held}
-use look.{PANEL, LIGHT, DIM, GOLD, gem_colour}
+use look.{PANEL, LIGHT, DIM, GOLD}
 use hoard.{Hoard, Digger, diggers}
 use market.{Hands}
 use trading.{Trader}
 use rivet.keycap.{keycap}
 use rivet.note.{note}
+use rivet.window.{fit}
 
 client fn digger_text(digger: Digger) -> string {
     "{digger.name} digs {digger.gem.name(2)}"
@@ -16,11 +17,6 @@ client fn own_text() -> string {
     } else {
         "Finding you a vein"
     }
-}
-
--- A phone shows Rivet's touch buttons, so it needs no hints.
-client fn by_touch() -> bool {
-    UserInputService.PreferredInput == .Touch
 }
 
 client fn label(text: string, colour: Color3, high: int) -> TextLabel {
@@ -37,7 +33,7 @@ client fn label(text: string, colour: Color3, high: int) -> TextLabel {
 client fn gem_box(gem: Gem) -> Frame {
     Frame(
         Size: UDim2(0, 110, 0, 44),
-        BackgroundColor3: gem_colour(gem),
+        BackgroundColor3: gem.colour(),
         BackgroundTransparency: 0.15,
     ) {
         UICorner(CornerRadius: UDim(0, 8))
@@ -54,21 +50,21 @@ client fn gem_box(gem: Gem) -> Frame {
     }
 }
 
-client fn hint(action: InputAction, text: string) -> Frame {
-    Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 26), BackgroundTransparency: 1) {
+-- Under an offer: how to take it, and how not to.
+client fn answer(action: InputAction, text: string) -> Frame {
+    Frame(Size: UDim2(0, 130, 1, 0), BackgroundTransparency: 1) {
         UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
         keycap(action, high: 24)
 
         TextLabel(
             Text: text,
-            Size: UDim2(0, 0, 1, 0),
+            Size: UDim2(0, 90, 1, 0),
             BackgroundTransparency: 1,
-            TextColor3: DIM,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.4,
             TextScaled: true,
             TextXAlignment: .Left,
-        ) {
-            UIFlexItem(FlexMode: .Fill)
-        }
+        )
     }
 }
 
@@ -77,6 +73,8 @@ client {
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Bazaar", ResetOnSpawn: false, Parent: gui) {
+        fit()
+
         Frame(
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 10),
@@ -118,11 +116,23 @@ client {
             UICorner(CornerRadius: UDim(0, 8))
         }
 
+        Frame(
+            Visible: Trader.mine.offered != "",
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 134),
+            Size: UDim2(0, 280, 0, 28),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(FillDirection: .Horizontal, HorizontalAlignment: .Center, Padding: UDim(0, 16))
+            answer(Hands.accept, "Accept")
+            answer(Hands.decline, "Decline")
+        }
+
         TextLabel(
             Text: note,
             Visible: note != "",
             AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, 0, 0, 138),
+            Position: UDim2(0.5, 0, 0, 166),
             Size: UDim2(0, 420, 0, 30),
             BackgroundColor3: PANEL,
             BackgroundTransparency: 0.3,
@@ -132,21 +142,18 @@ client {
             UICorner(CornerRadius: UDim(0, 8))
         }
 
-        Frame(
+        TextLabel(
+            Text: own_text(),
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 16, 1, -16),
-            Size: UDim2(0, 320, 0, 170),
+            Size: UDim2(0, 320, 0, 52),
             BackgroundColor3: PANEL,
             BackgroundTransparency: 0.35,
+            TextColor3: GOLD,
+            TextScaled: true,
         ) {
             UICorner(CornerRadius: UDim(0, 10))
-            UIPadding(PaddingTop: UDim(0, 8), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
-            UIListLayout(Padding: UDim(0, 4))
-            label(own_text(), GOLD, 36)
-            hint(Hands.swap, "Offer the nearest player a swap")
-            hint(Hands.accept, "Take a swap you're offered")
-            hint(Hands.decline, "Turn it down")
-            hint(Hands.work, "Make a necklace at the bench, barter at the stall")
+            UIPadding(PaddingTop: UDim(0, 6), PaddingBottom: UDim(0, 6), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
         }
 
         Frame(
@@ -162,7 +169,7 @@ client {
             label("Diggers", DIM, 24)
 
             for digger in diggers {
-                label(digger_text(digger), gem_colour(digger.gem), 22)
+                label(digger_text(digger), digger.gem.colour(), 22)
             }
         }
     }

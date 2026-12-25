@@ -51,6 +51,18 @@ story("the same list, which scrolls") {
     }
 }
 
+story("a list that scrolls, of rows that cut what is in them") {
+    ScrollingFrame(Position: UDim2(0, 20, 0, 80), Size: UDim2(0, 200, 1, -100), CanvasSize: UDim2(0, 0, 0, 0), AutomaticCanvasSize: .Y) {
+        UIListLayout()
+
+        for i in 1..12 {
+            Frame(Size: UDim2(1, 0, 0, 90), BackgroundTransparency: 1, ClipsDescendants: true) {
+                words("Row {i}", UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0))
+            }
+        }
+    }
+}
+
 story("under a touch button") {
     words("80 m", UDim2(1, -100, 0.6, -60), UDim2(0, 90, 0, 40))
 }

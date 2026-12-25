@@ -350,3 +350,66 @@ test("sound bends round a corner, and whoever goes behind it gets duller little 
     await task.wait(1)
     expect(lines.join(" ") == "0.77 1 0 0.17")
 }
+
+-- A log on a shoulder and a sheet of glass one walks through, both between, and then a wall.
+client remote fn listen_past_a_log() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    let step = ear + Vector3(0, 0, -15) * METRE
+
+    Part(Size: Vector3(40, 30, 2), Position: ear + Vector3(0, 0, -20), CanCollide: false, Parent: workspace)
+
+    Part(
+        Size: Vector3(40, 30, 2),
+        Position: ear + Vector3(0, 0, -25),
+        Anchored: true,
+        CanCollide: false,
+        Material: .Glass,
+        Parent: workspace,
+    )
+
+    play(STEP, step)
+
+    Part(
+        Size: Vector3(40, 30, 2),
+        Position: ear + Vector3(0, 0, -30),
+        Anchored: true,
+        Material: .Concrete,
+        Parent: workspace,
+    )
+
+    play(STEP, step)
+    told(heard.map(|it| "walls {rounded(it.walls)}"))
+}
+
+test("what is carried, and what one walks through, dulls nothing") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_past_a_log(ana)
+    await task.wait(1)
+
+    expect(lines.len() == 2)
+    expect(lines[1] == "walls 0")
+    expect(lines[2] == "walls 1")
+}
+
+client remote fn listen_for_its_start() {
+    play(STEP)
+    await task.wait(0.05)
+
+    for made in SoundService.GetChildren() {
+        let player = made as? AudioPlayer ?? continue
+
+        if player.Volume < 0.51 {
+            let region = player.PlaybackRegion
+            told(["{rounded((math.round(region.Min) - region.Min) / player.PlaybackSpeed * 1000)} ms"])
+        }
+    }
+}
+
+test("the silence before a take goes first, since Roblox leaves out a sound's first milliseconds") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_for_its_start(ana)
+    await task.wait(1)
+    expect(lines.join(", ") == "45 ms")
+}

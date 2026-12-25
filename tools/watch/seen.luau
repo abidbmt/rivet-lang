@@ -526,6 +526,19 @@ return function(S, sides)
 		return if at then string.format("%.1f %.1f %.1f", at.X, at.Y, at.Z) else "-"
 	end
 
+	-- What the music's own fader leaves of a layer.
+	local function let_through(side, props): number
+		if props.Name ~= "RivetMusic" then
+			return 1
+		end
+		for _, k in rec[side.services.SoundService].kids do
+			if rec[k].class.name == "AudioFader" and rec[k].props.Name == "RivetMusic" then
+				return rec[k].props.Volume or 1
+			end
+		end
+		return 1
+	end
+
 	local function sounds(side)
 		for _, one in S.heard do
 			local i = one.i
@@ -541,7 +554,7 @@ return function(S, sides)
 			local region = one.region
 			local starts = film_time(one.at)
 			playing[i] = { ends = if one.loops then math.huge else starts + (region.Max - region.Min) / one.speed, said = "" }
-			say("S", id_of(i), one.asset, region.Min, region.Max, one.speed, one.volume, if one.loops then 1 else 0, string.format("%.4f", starts), comes_from(i))
+			say("S", id_of(i), one.asset, region.Min, region.Max, one.speed, one.volume, if one.loops then 1 else 0, string.format("%.4f", starts), comes_from(i), math.max(one.from - region.Min, 0), math.max(one.back - region.Min, 0))
 		end
 		table.clear(S.heard)
 		local now = (I.frame() - begun) * I.FRAME
@@ -553,7 +566,7 @@ return function(S, sides)
 				playing[i] = nil
 			else
 				local props = rec[i].props
-				local goes = string.format("%.4f\t%.4f\t%s", props.Volume or 1, props.PlaybackSpeed or 1, comes_from(i))
+				local goes = string.format("%.4f\t%.4f\t%s", (props.Volume or 1) * let_through(side, props), props.PlaybackSpeed or 1, comes_from(i))
 				if goes ~= one.said then
 					one.said = goes
 					say("V", id_of(i), goes)

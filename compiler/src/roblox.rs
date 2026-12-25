@@ -6,7 +6,7 @@
 //!
 //! Read once per run, on first use.
 
-use std::collections::HashMap;
+use crate::fast::HashMap;
 use std::sync::OnceLock;
 
 const API_TEXT: &str = include_str!("../roblox/api.txt");
@@ -117,7 +117,7 @@ pub struct DataType {
     /// value across one, and a method is called with `:`.
     pub package: bool,
     /// Fields a game may set: a package's, which are plain table fields.
-    pub settable: std::collections::HashSet<String>,
+    pub settable: crate::fast::HashSet<String>,
     /// A package's generic type: its type parameters, which its fields and
     /// methods name as `ApiType::Param`. A value of it says the types in
     /// their places: `signal.Signal[number]`.
@@ -236,7 +236,7 @@ pub fn with<R>(packages: Option<&Packages>, f: impl FnOnce() -> R) -> R {
                 return plugin_base();
             }
             let key = format!("{}{}", if p.plugin { "plugin\n" } else { "" }, p.key);
-            let made = MADE.get_or_init(|| Mutex::new(HashMap::new()));
+            let made = MADE.get_or_init(|| Mutex::new(HashMap::default()));
             if let Some(&a) = made.lock().unwrap().get(&key) {
                 return a;
             }
@@ -398,8 +398,8 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
                         superclass: None,
                         creatable: flags.contains(&"creatable"),
                         service: flags.contains(&"service"),
-                        members: HashMap::new(),
-                        forms: HashMap::new(),
+                        members: HashMap::default(),
+                        forms: HashMap::default(),
                     });
                     at = In::Class;
                 }

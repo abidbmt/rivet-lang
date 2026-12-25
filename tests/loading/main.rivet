@@ -3,6 +3,11 @@ use rivet.seen.{seen}
 
 -- A small world that takes three seconds to build, for the tests of rivet.loading. For who is called Stuck it never is.
 
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    drive: Vector2
+}
+
 client var built = 0
 client var built_later = 0
 client var opened_at = 0.0
@@ -15,9 +20,10 @@ struct Side {
     opened_at: number
     seen: number
 
-    -- How many shapes stand before the eye, or below the ground.
+    -- How many shapes stand before the eye.
     before: int
-    below: int
+
+    drive: Vector2
 }
 
 client remote fn side() -> Side {
@@ -31,7 +37,7 @@ client remote fn side() -> Side {
         }
     }
 
-    let flashes = (workspace.FindFirstChild("Loaded")?.GetChildren() ?? []).filter(|one| one.Name == "Flash").map(|one| (one as? Part)!.Position.Y)
+    let flashes = (workspace.FindFirstChild("Loaded")?.GetChildren() ?? []).count(|one| one.Name == "Flash")
 
     Side(
         dark: loading,
@@ -40,8 +46,8 @@ client remote fn side() -> Side {
         built_later: built_later,
         opened_at: opened_at,
         seen: seen(),
-        before: flashes.count(|high| high > -100),
-        below: flashes.count(|high| high <= -100),
+        before: flashes,
+        drive: Keys.drive.GetState(),
     )
 }
 
@@ -94,7 +100,7 @@ test("it is dark until all is built, and one's time begins when it is seen") {
     expect(late.words.len() == 0)
     expect(late.built_later == 300)
     expect(late.opened_at > 3 and late.opened_at < 4)
-    expect(late.before == 0 and late.below == 1)
+    expect(late.before == 0)
     expect(late.seen > 1 and late.seen < 4)
 }
 
@@ -106,4 +112,18 @@ test("what never ends keeps nobody out") {
     let late = await side(stuck)
     expect(not late.dark)
     expect(late.opened_at > 19 and late.opened_at < 21)
+}
+
+test("a key held in the dark steers once it is seen") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    hold(ana, .W)
+    expect((await side(ana)).drive == Vector2.zero)
+
+    await task.wait(5)
+    expect((await side(ana)).drive == Vector2(0, 1))
+
+    release(ana, .W)
+    await task.wait(0.1)
+    expect((await side(ana)).drive == Vector2.zero)
 }

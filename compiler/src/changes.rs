@@ -6,7 +6,7 @@
 //! `x = x - await f()` says the other: `x` as it was before the wait. What
 //! changed it meanwhile is lost, so it is an error ([`read_across`]).
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::effects::{self, Analysis, Effects, may_change, set_from_inside};
 use crate::source::Span;
@@ -50,11 +50,9 @@ pub fn read_across(p: &Program, set: Set, value: TExprId) -> Option<(TExprId, TE
             }
         }
     }
-    let blocks = match kind {
-        TExprKind::Closure { .. } => Vec::new(),
-        _ => p.inner_blocks(value),
-    };
-    let tails = blocks.iter().filter_map(|b| b.tail);
+    let own = !matches!(kind, TExprKind::Closure { .. });
+    let blocks = p.inner_blocks(value).filter(|_| own);
+    let tails = blocks.filter_map(|b| b.tail);
     parts
         .into_iter()
         .chain(tails)
@@ -198,7 +196,7 @@ pub fn value_first(p: &mut Program) {
     }
 
     let mut found: Vec<Change> = Vec::new();
-    let mut seen: HashSet<TExprId> = HashSet::new();
+    let mut seen: HashSet<TExprId> = HashSet::default();
     let analysis = Analysis::new(p);
     let shared = set_from_inside(p);
 
@@ -246,7 +244,7 @@ pub fn value_first(p: &mut Program) {
         }
     }
 
-    let mut lines: HashMap<TExprId, Vec<TStmt>> = HashMap::new();
+    let mut lines: HashMap<TExprId, Vec<TStmt>> = HashMap::default();
 
     for change in found {
         let mut held = Vec::new();
@@ -309,7 +307,7 @@ fn comes_first(p: &Program, does: &Effects, shared: &HashSet<LocalId>, set: Set)
         Set::Attr(..) => engine,
         Set::Place(Place::Local(l)) => does.locals.contains(l) || any && shared.contains(l),
         Set::Place(Place::Field(o, f)) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s, _) => any || does.sets_field(*s, f),
+            Ty::Struct(s, _) => any || does.sets_field(*s, *f),
             // A thing that is gone stops the line.
             Ty::Entity(_) => acts(does),
             _ => engine,

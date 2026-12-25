@@ -79,22 +79,26 @@ fn ask_of(p: &Program, e: TExprId) -> Option<Ask> {
                 .is_some_and(|&l| api.libraries[l].package);
             (!luaus).then(|| Ask::Static(path.clone()))
         }
-        TExprKind::Method(o, name, _) | TExprKind::Field(o, name) => {
-            let ty = p.types.strip_optional(p.expr(*o).ty);
-            if let Ty::Data(d, _) = p.types.get(ty) {
-                // Past Roblox's are what the game's packages and Rivet name.
-                let data = api.datatypes.get(*d as usize)?;
-                return (!data.package).then(|| Ask::Of(data.name.clone(), name.clone()));
-            }
-            let class = p.types.class_of(ty)? as usize;
-            match api.member(class, name)?.1 {
-                Member::Method(_) => {
-                    Some(Ask::Method(api.classes[class].name.clone(), name.clone()))
-                }
-                Member::Event(_) => Some(Ask::Event(api.classes[class].name.clone(), name.clone())),
-                _ => None,
-            }
-        }
+        TExprKind::Method(o, name, _) => ask_member(p, *o, name),
+        TExprKind::Field(o, name) => ask_member(p, *o, name),
+        _ => None,
+    }
+}
+
+/// What a read of `name` of `o`, or a call of it, asks of the stand-in.
+fn ask_member(p: &Program, o: TExprId, name: &str) -> Option<Ask> {
+    let api = api();
+    let ty = p.types.strip_optional(p.expr(o).ty);
+    if let Ty::Data(d, _) = p.types.get(ty) {
+        // Past Roblox's are what the game's packages and Rivet name.
+        let data = api.datatypes.get(*d as usize)?;
+        return (!data.package).then(|| Ask::Of(data.name.clone(), name.to_string()));
+    }
+    let class = p.types.class_of(ty)? as usize;
+    let (of, called) = (api.classes[class].name.clone(), name.to_string());
+    match api.member(class, name)?.1 {
+        Member::Method(_) => Some(Ask::Method(of, called)),
+        Member::Event(_) => Some(Ask::Event(of, called)),
         _ => None,
     }
 }

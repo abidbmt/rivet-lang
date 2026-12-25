@@ -8,7 +8,7 @@
 //! from what the checker says each case's name is. A case not there yet is
 //! `None`: what would take one added now.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use super::analysis::Analysis;
 use super::sent::Link;
@@ -88,7 +88,7 @@ type Spot = (PatId, bool);
 
 impl<'a> Cases<'a> {
     pub fn new(tree: &'a Tree, program: &'a Program, names: &Names, file: &'a SourceFile) -> Self {
-        let mut named = HashMap::new();
+        let mut named = HashMap::default();
         for &(span, recv) in &names.members {
             if let Recv::OwnEnum(e) = recv
                 && let Some(text) = file.text.get(span.start as usize..span.end as usize)
@@ -105,10 +105,10 @@ impl<'a> Cases<'a> {
             program,
             file,
             named,
-            part_of: HashMap::new(),
-            test_of: HashMap::new(),
-            else_of: HashMap::new(),
-            let_of: HashMap::new(),
+            part_of: HashMap::default(),
+            test_of: HashMap::default(),
+            else_of: HashMap::default(),
+            let_of: HashMap::default(),
         };
         for s in &tree.stmts {
             if let StmtKind::While(Cond::Let(pat, value), _) = &s.kind {
@@ -295,7 +295,7 @@ impl<'a> Cases<'a> {
             }
         }
         // The values of each case, value by value.
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         for &(name, at, ..) in &cases {
             if !seen.insert(name) {
                 continue;
@@ -363,7 +363,7 @@ impl<'a> Cases<'a> {
         // The tests of one value within one line of `if`s, or one `and` and
         // `or`: together they say what happens to a case none of them names.
         let mut asked: Vec<((ExprId, String), Vec<Test>)> = Vec::new();
-        let mut at: HashMap<(ExprId, String), usize> = HashMap::new();
+        let mut at: HashMap<(ExprId, String), usize> = HashMap::default();
         let mut ask = |of: String, test: Test| {
             let key = (self.head(test.id), of);
             let i = *at.entry(key.clone()).or_insert_with(|| {
@@ -630,7 +630,7 @@ pub fn tell(
     }
     let cases = Cases::new(tree, program, names, file);
     let known = cases.in_arms();
-    let mut told = HashSet::new();
+    let mut told = HashSet::default();
     for d in diags.iter_mut().filter(|d| missing(d)) {
         let Some((e, missed)) = cases.missed(d.span) else {
             continue;

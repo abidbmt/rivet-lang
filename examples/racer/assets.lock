@@ -40,6 +40,31 @@ file = "art/spot.png"
 hash = "08554590d95d4bd014749e64ec8d515c0c0a9065be084f41f859bd1da6d54510"
 id = 120857943241752
 
+[[asset]]
+file = "music/bass.ogg"
+hash = "58b5b0544bd1834dc72b88980ff271814d78f925293727fedd9419866d79cf76"
+id = 136082062615930
+
+[[asset]]
+file = "music/drums.ogg"
+hash = "bdcb25f61fca8ec171e16ba4f46eb53d13dfaab5455d3e2f52817035002d75e0"
+id = 127253723912370
+
+[[asset]]
+file = "music/finish.ogg"
+hash = "ab55a7d7239e229dba36fe792b405e583eb05805413e714a464507c2e03aa7ef"
+id = 133150948656700
+
+[[asset]]
+file = "music/lead.ogg"
+hash = "0831e6cc910d57a7c6842905e65854bb80bf9a53e47f7e4dcdc148c6181db5b2"
+id = 136394771699003
+
+[[asset]]
+file = "music/pads.ogg"
+hash = "d8f17ad0e9c7cbe01d058e67bd960ea56dcb0a0e1a5340f3e3d8c9ffb5fa843c"
+id = 138283782064829
+
 [[mesh]]
 id = 70662169684737
 triangles = 5246

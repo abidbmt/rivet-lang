@@ -393,7 +393,7 @@ client let marks = beside(
 What a player presses and holds: a struct of `Press`es, bools, numbers, Vector2s and Vector3s, or of structs of these, one deep. All but a `Press` and a struct may be `nil`, for what the player hasn't chosen, `gear: int? = nil`: that costs a byte a step. Anything else is an error where it is written.
 
 - `screen.follow(Keys)`, once: each hand goes as the key of its own name in a `client input struct`. A `Press` is pressed; a bool is the button, a number the two keys, a Vector2 the stick. A key without a hand is the game's own, such as `heal` above.
-- `Keys.Enabled = false` lets go of them all, for a menu or a death, and presses are none until it is true again. The key that closes the menu goes in an `input struct` of its own.
+- `Keys.Enabled = false` lets go of them all, for a menu or a death, and presses are none until `turn_on(Keys)` of `rivet.steer`, which gives back what steers and is still held. The key that closes the menu goes in an `input struct` of its own.
 - The rest, where the player looks for instance, the client sets in `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step, after the keys. What `read` sets counts.
 
 - Where the player looks, with a camera of the game's own, is a `Gaze`: the mouse and the right stick turn it in the same frame, slower through a sight, and not while the keys are off. `gaze.frame()` is for the camera, `gaze.yaw` and `gaze.pitch` for the hands:

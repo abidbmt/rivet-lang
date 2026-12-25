@@ -573,7 +573,7 @@ impl Completer<'_> {
                         let sym = Sym::Field(s, i as u32);
                         if a.member_sym(Recv::Struct(s), &f.0) == Some(sym) {
                             let line = a.describe(&Meaning::Own(sym));
-                            let mut it = Item::new(f.0.clone(), Kind::Property, line);
+                            let mut it = Item::new(f.0, Kind::Property, line);
                             it.doc = a.doc(sym);
                             self.items.push(it);
                         }

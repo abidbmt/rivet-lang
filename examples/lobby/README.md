@@ -4,7 +4,7 @@ A lobby that runs matches, one after another. Everyone waits in the lobby; every
 starts and takes them to an arena of tiles high in the sky. A tile someone steps on turns red and
 falls half a second later, and a sweeper arm turns ever faster and knocks players off. Whoever falls
 goes back to the lobby; the last one standing wins. Alone, you win by lasting the whole 90 seconds.
-Wins are saved and shown on the leaderboard. About 290 lines of Rivet, in [main.rivet](main.rivet).
+Wins are saved and shown on the leaderboard. A tile cracking, the sweeper's knock and a win are each heard. About 360 lines of Rivet, in [main.rivet](main.rivet).
 
 ```sh
 cd compiler

@@ -1,6 +1,7 @@
 use rules.{Gem, REACH, START, held}
 use hoard.{Hoard, add}
 use market.{Hands}
+use sounds.{heard}
 use rivet.hits.{players_near}
 use rivet.note.{tell}
 
@@ -43,6 +44,7 @@ on Hands.swap.Pressed |player| {
     let trader = Trader.of(to) ?? return
     trader.from = player
     trader.offered = "{player.Name} offers {swap_text(give, get)}"
+    heard(to, .Offered)
     tell(player, "You offered {to.Name} {swap_text(give, get)}")
 }
 
@@ -74,6 +76,8 @@ on Hands.accept.Pressed |player| {
     })
 
     if swapped {
+        heard(from, .Swapped)
+        heard(player, .Swapped)
         tell(from, "{player.Name} took your swap")
         tell(player, "Swapped with {from.Name}")
     } else {

@@ -86,6 +86,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/each.rivet"),
     ),
     (
+        "rivet/steer.rivet",
+        include_str!("../../framework/steer.rivet"),
+    ),
+    (
         "rivet/seen.rivet",
         include_str!("../../framework/seen.rivet"),
     ),
@@ -131,10 +135,14 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/sound.rivet",
         include_str!("../../framework/sound.rivet"),
     ),
-    // After `sound`, which it reads.
+    // After `sound`, which both read.
     (
         "rivet/motor.rivet",
         include_str!("../../framework/motor.rivet"),
+    ),
+    (
+        "rivet/music.rivet",
+        include_str!("../../framework/music.rivet"),
     ),
     (
         "rivet/spring.rivet",

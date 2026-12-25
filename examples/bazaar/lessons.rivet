@@ -1,0 +1,53 @@
+use rules.{BARTER, STALL_AT, REACH, held, can_make}
+use hoard.{Hoard, diggers}
+use market.{Hands}
+use rivet.goals.{Ask, goals, teach}
+use rivet.hits.{players_near}
+
+-- What a newcomer is told, when they first need it and never again.
+enum Lesson {
+    Dig
+    Swap
+    Necklace
+    Barter
+}
+
+goals(Lesson.cases, |lesson| "{lesson}")
+
+client fn near(at: Vector3) -> bool {
+    let root = Players.LocalPlayer?.Character?.HumanoidRootPart ?? return false
+    (root.Position - at).Magnitude <= 10
+}
+
+-- Whether you have a gem to give, and somebody in reach digs another.
+client fn can_swap() -> bool {
+    let me = Players.LocalPlayer ?? return false
+    let root = me.Character?.HumanoidRootPart ?? return false
+    let gem = Hoard.mine.gem ?? return false
+
+    if held(Hoard.mine.gems, gem) < 1 {
+        return false
+    }
+
+    players_near(root.Position, REACH, except: [me]).any(|other| diggers.any(|d| d.name == other.Name and d.gem != gem))
+}
+
+client fn can_barter() -> bool {
+    let gem = Hoard.mine.gem ?? return false
+    near(STALL_AT) and held(Hoard.mine.gems, gem) >= BARTER
+}
+
+client {
+    teach(Lesson.cases, |lesson| match lesson {
+        Dig => Ask(text: "Stand in your vein", done: || Hoard.mine.gems.len() > 0, wait: 2)
+        Swap => Ask(text: "Offer a swap", key: Hands.swap, needed: || can_swap(), wait: 1)
+        Necklace => Ask(
+            text: "Use the jeweller's bench",
+            key: Hands.work,
+            needed: || can_make(Hoard.mine.gems),
+            done: || Hoard.mine.necklaces > 0,
+            wait: 1,
+        )
+        Barter => Ask(text: "Barter with the merchant", key: Hands.work, needed: || can_barter(), wait: 1)
+    })
+}

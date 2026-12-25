@@ -56,6 +56,18 @@ return Instance.new("MeshPart").DoubleSided == false
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## A shape close by has too few faces
+
+A helmet of six triangles, a boot that is open, for a while or for good. Roblox loads the coarsest copy of a mesh first and finer ones "over time" where [`Workspace.MeshStreamingAndImprovedLods`](https://create.roblox.com/docs/reference/engine/classes/Workspace#MeshStreamingAndImprovedLods) is `Enabled`, and then [ignores](https://devforum.roblox.com/t/4601232) the `RenderFidelity` of every part, also the `Precise` that Rivet writes. Look in Studio under Workspace, Behavior. `Disabled` is Roblox's way out, for as long as it keeps the switch. No script of a game can read it.
+
+```luau
+-- Still true?
+local switches = game:GetService("PlaceSettings"):GetActiveRollouts()
+return table.find(switches, "MeshStreamingAndImprovedLods") ~= nil
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
 ## A part you made is gone
 
 A part is loose unless you say `Anchored`. It falls, and 500 studs below the middle of the world Roblox removes it ([`Workspace.FallenPartsDestroyHeight`](https://create.roblox.com/docs/reference/engine/classes/Workspace#FallenPartsDestroyHeight)). Your variable still holds it.
@@ -188,6 +200,27 @@ fn glaze(window: MeshPart) {
 ```
 
 Seen: 2026-12-25, in Studio and on Roblox's page
+
+## A key that was held does nothing
+
+Keys that are off, with `Keys.Enabled = false`, are let go. Once they are on again, W that was down all the while does nothing until the player lets it go and presses it again: Roblox hears a key when it goes down, and doesn't look afterwards ([by design](https://devforum.roblox.com/t/4019333)).
+
+```rivet,new
+use rivet.steer.{turn_on}
+
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    drive: Vector2
+}
+
+client fn starts() {
+    turn_on(Keys)
+}
+```
+
+`turn_on` gives back what steers, a `Vector2` or a `number`. A shot or a jump waits for a new press. `rivet.loading` and `rivet.window` do it by themselves.
+
+Seen: 2026-12-25, in what Roblox's staff wrote on 2025-11-05; not yet tried in Studio
 
 ## Told on other pages
 

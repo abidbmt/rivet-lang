@@ -25,6 +25,7 @@ pub mod doc;
 pub mod editor;
 pub mod effects;
 pub mod entities;
+pub mod fast;
 pub mod fix;
 pub mod follow;
 pub mod framework;
@@ -36,6 +37,7 @@ pub mod lints;
 pub mod lists;
 pub mod luau;
 pub mod modules;
+pub mod name;
 pub mod names;
 pub mod native;
 pub mod next;
@@ -181,16 +183,7 @@ fn compile_sides_now(
     let theirs = luau::has_client(&program)
         .then(|| on_client::left_out(&program))
         .flatten();
-    // Where values live: one list per field, enum values in their struct's
-    // fields. `-O0` keeps a table each, so the tests compare the two.
-    let made = |p: typed::Program| {
-        let p = optimize::optimize(p, level);
-        let storage = match level {
-            Level::O0 => storage::Storage::default(),
-            Level::O1 => storage::storage(&p),
-        };
-        (p, storage)
-    };
+    let made = |p: typed::Program| optimize::optimize(p, level);
     let api = file.api();
     // What a client runs where the server alone does more, optimized by
     // itself: no read of the server's is moved out of its block.
@@ -265,11 +258,7 @@ pub fn compile_stories(
                 return Ok(None);
             }
             let program = on_client::left_out(&program).unwrap_or(program);
-            let program = optimize::optimize(program, level);
-            let storage = match level {
-                Level::O0 => storage::Storage::default(),
-                Level::O1 => storage::storage(&program),
-            };
+            let (program, storage) = optimize::optimize(program, level);
             let header = format!(
                 "-- Written by Rivet from {}'s stories at {}. Edit the Rivet file, not this one.",
                 file.name,
@@ -297,15 +286,9 @@ pub fn compile_repl(file: &SourceFile) -> Result<(typed::Program, luau::Luau), V
     deep(|| {
         roblox::with(file.api().as_deref(), || {
             let (program, _) = checked(file)?;
-            let program = optimize::optimize(program, Level::O0);
+            let (program, storage) = optimize::optimize(program, Level::O0);
             let header = "-- Written by Rivet from the REPL. Edit the Rivet, not this.";
-            let mut server = luau::write_side(
-                &program,
-                &storage::Storage::default(),
-                file,
-                header,
-                luau::Side::Server,
-            );
+            let mut server = luau::write_side(&program, &storage, file, header, luau::Side::Server);
             past_limits(std::iter::once(&mut server))?;
             Ok((program, server))
         })
@@ -508,11 +491,7 @@ fn plan_tests_now(
     }
     tests::guard_lines(&mut program);
     program.counted = coverage;
-    let program = optimize::optimize(program, level);
-    let storage = match level {
-        Level::O0 => storage::Storage::default(),
-        Level::O1 => storage::storage(&program),
-    };
+    let (program, storage) = optimize::optimize(program, level);
     let mut reach = tests::reach(&program, file);
     if coverage {
         tests::testable(&program, &mut reach);
@@ -581,7 +560,7 @@ pub fn debug_tests(
         roblox::with(file.api().as_deref(), || {
             let (mut program, _) = checked(file)?;
             tests::guard_lines(&mut program);
-            let program = optimize::optimize(program, Level::O0);
+            let (program, storage) = optimize::optimize(program, Level::O0);
             let mut reach = tests::reach(&program, file);
             reach.debug = true;
             let all = program.fns.iter().filter(|f| f.test.is_some()).count();
@@ -592,7 +571,6 @@ pub fn debug_tests(
                 "-- Written by Rivet from {}'s tests for rivet debug. Edit the Rivet file, not this one.",
                 file.name
             );
-            let storage = storage::Storage::default();
             let mut module = luau::write_tests(&program, &storage, file, &header, &reach);
             // Luau leaves a native function's callers out of `debug.info`.
             module.text = tests::uninlined(&module.text);
