@@ -33,7 +33,7 @@ let DROPPED = 0.024         -- and nearly always, and all that follows comes so 
 let SOONEST = 0.064         -- seconds until what Roblox is given at once is heard
 let AHEAD = 0.1             -- seconds before its time it is given, to start on time
 
-let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6, but speakers have less to give
+let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6 and more, but speakers have less to give
 let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
 
 let WALL_DULLS = 11         -- decibels of its high tones a wall of stone takes
@@ -102,6 +102,9 @@ pub struct Recording {
     -- In metres: as loud as it gets within `near`, and gone at `carries`.
     near: number = 2.5
     carries: number = 60
+
+    -- Decibels it loses each time the distance doubles. A shot falls by more than its echo, so a near one is dry.
+    falls: number = FALLS
 
     says: Says = .Little
     kind: Kind = .Effect
@@ -203,13 +206,13 @@ struct RivetCue {
 }
 
 -- How loud it still is after `far` metres.
-fn after_metres(far: number, near: number, carries: number) -> number {
+fn after_metres(far: number, near: number, carries: number, falls: number = FALLS) -> number {
     if far >= carries {
         return 0
     }
 
     let left = math.clamp((carries - far) / (carries * (1 - EDGE)), 0, 1)
-    10 ^ (-FALLS / 20 * math.log(math.max(far / near, 1), 2)) * left
+    10 ^ (-falls / 20 * math.log(math.max(far / near, 1), 2)) * left
 }
 
 -- Where a bullet faster than sound was when its crack left for the ear, and how near it passes in metres. `nil` when
@@ -696,7 +699,7 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
             says = .Much
         }
 
-        share *= after_metres(far, recording.near, recording.carries * carried)
+        share *= after_metres(far, recording.near, recording.carries * carried, recording.falls)
 
         if share < 0.003 {
             return
@@ -1043,7 +1046,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     -- One that nobody hears costs next to nothing.
     let at = place() ?? return hush(voice)
     let far = (at - ear_place()).Magnitude / STUDS
-    let loud = recording.loud * kept.loud * wanted_of(recording.kind) * after_metres(far, recording.near, recording.carries * carried)
+    let loud = recording.loud * kept.loud * wanted_of(recording.kind) * after_metres(far, recording.near, recording.carries * carried, recording.falls)
 
     if loud <= 0 {
         return hush(voice)
