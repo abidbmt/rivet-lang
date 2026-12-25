@@ -121,6 +121,16 @@ let STAIRS_HELD: [number] = [-15, -5, -3, -3, -3, -3, -4, -7, -10, -15, -28]
 -- Hips that turn faster than this, in radians a second, make quick steps.
 let TURNS = 4
 
+-- Nobody turns the hips faster than this, in radians a second.
+let FASTEST = 5
+
+-- A foot on the ground turns on its ball when the hips are turned so far from it, in radians, and so fast at most.
+let TWIST = 0.75
+let PIVOTS = 9
+
+-- How far beside the foot that stands the other one passes it, at least, in studs.
+let ROOM = 0.45
+
 -- How many more strides the feet make on stairs, for each of the body's.
 let MORE = 0.7
 
@@ -282,7 +292,7 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
     }
 
     let pull = shorter_way(goal - feet.hips) * 100 - feet.turning * 20
-    feet.turning += pull * dt
+    feet.turning = math.clamp(feet.turning + pull * dt, -FASTEST, FASTEST)
     feet.hips += feet.turning * dt
     feet.walks += ((if moves { 1 } else { 0 }) - feet.walks) * (1 - math.exp(-12 * dt))
 
@@ -462,6 +472,10 @@ fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     let was = math.max(foot.step, 0)
     foot.lands = false
 
+    if foot.step < 0 and not feet.kneels {
+        pivot(foot, feet.hips, dt)
+    }
+
     if feet.stops {
         let home = if speed < 0.3 and not feet.kneels and catches(feet, foot.side) { home + feet.thrown } else { home }
         stand_foot(foot, other, now, turn * CFrame.Angles(0, out, 0) + home)
@@ -470,6 +484,30 @@ fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     }
 
     carry_foot(foot, was, speed, dt)
+
+    if foot.step >= 0 and other.step < 0 and not feet.kneels {
+        go_round(foot, other, turn.RightVector, dt)
+    }
+}
+
+-- The hips take a foot on the ground with them when they turn further than the leg does: it turns on its ball.
+fn pivot(foot: Foot, hips: number, dt: number) {
+    let points = foot.print.LookVector
+    let twist = shorter_way(hips - math.atan2(-points.X, -points.Z))
+    let over = math.abs(twist) - TWIST
+
+    if over > 0 {
+        foot.print *= CFrame.Angles(0, math.sign(twist) * math.min(over, PIVOTS * dt), 0)
+    }
+}
+
+-- A foot in the air goes round the one that stands, on its own side, and never through it.
+fn go_round(foot: Foot, other: Foot, right: Vector3, dt: number) {
+    let off = foot.print.Position - other.print.Position
+    let across = off.Dot(right) * foot.side
+    let past = math.abs(off.Dot(right.Cross(Vector3.yAxis)))
+    let push = math.clamp(ROOM - across, 0, 12 * dt) * eased(1.4 - past)
+    foot.print += right * (foot.side * push)
 }
 
 -- A step of one who walks or runs.
