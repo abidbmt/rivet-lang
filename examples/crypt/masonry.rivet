@@ -1,7 +1,7 @@
 use looks.{Look, PASSAGE, STAIR, TREASURY}
-use map.{CELL, DEEP, WIDE, is_stone, marked, middle, square}
+use map.{CELL, DEEP, WIDE, is_pillar, is_stone, marked, middle, square}
 use numbers.{METRE}
-use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, is_pillar, open_around, span, walls}
+use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, open_around, span, walls}
 
 -- Which cut stone goes where, worked out from the map's letters. Nothing here is drawn yet: built.rivet does that.
 
@@ -112,6 +112,22 @@ fn point(column: number, row: number) -> CFrame {
     CFrame(column * CELL, 0, row * CELL)
 }
 
+-- The floor of one square.
+pub fn floor_piece(look: Look, column: int, row: int) -> Piece {
+    if look.floor == "Earth" {
+        return Piece(name: "Earth", at: CFrame(middle(column, row)), tint: look.tint)
+    }
+
+    let which = if look.floor == "Tiles" { (column + row) % 2 + 1 } else { chance(column, row, look.floors) }
+    Piece(name: "{look.floor}{which}", at: CFrame(middle(column, row)) * turned(chance(row, column, 4)), tint: look.tint)
+}
+
+-- A square's width of plain wall, from the floor to the roof.
+pub fn wall_pieces(look: Look, column: int, row: int, at: CFrame) -> [Piece] {
+    let which = chance(column, row, 4)
+    [Piece(name: "{look.wall}{which}", at: at, tint: look.tint), Piece(name: "Upper{which % 2 + 1}", at: at, tint: look.tint)]
+}
+
 fn lay_floors(plan: Plan) {
     for row in 0..DEEP - 1 {
         for column in 0..WIDE - 1 {
@@ -122,12 +138,9 @@ fn lay_floors(plan: Plan) {
 
             let look = plan.look_at(column, row)
 
-            if look.floor == "Earth" {
-                continue
+            if look.floor != "Earth" {
+                plan.pieces.push(floor_piece(look, column, row))
             }
-
-            let which = if look.floor == "Tiles" { (column + row) % 2 + 1 } else { chance(column, row, look.floors) }
-            plan.put("{look.floor}{which}", CFrame(middle(column, row)) * turned(chance(row, column, 4)), look.tint)
         }
     }
 

@@ -675,8 +675,9 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         if path.with_extension("err").exists() {
             return false;
         }
-        // A game's tests are shared one by one, since one game takes longer than all others: its first goes to
-        // the machine after the last game's. All else of a program is one machine's.
+        // A game's tests on the stand-in are shared one by one, since one game takes longer than all others, by
+        // their place in the program, which is the same at every level. Those off Roblox are quick, and run on each
+        // machine: a test may be of the one kind at -O0 and of the other at -O1.
         let place = all.iter().position(|p| p == path).unwrap();
         let ours = |i: usize| (place + i) % of == which;
         if game_of(path).is_none() && !ours(0) {
@@ -729,12 +730,15 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             }
             let off = match &plan.off {
-                Some(module) if ours(0) => rivet::tests::run(module, &luau_binary()).unwrap(),
-                _ => Vec::new(),
+                Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
+                None => Vec::new(),
             };
             let on = plan.roblox.as_ref().map(|(module, names)| {
                 // Each player who joins has the client's program running too.
                 let client = rivet::compile_test_sides(&file, level).ok().unwrap().client;
+                let fns = plan.program.fns.iter();
+                let tests: Vec<&String> = fns.filter_map(|f| f.test.as_ref()).collect();
+                let ours = |i: usize| ours(tests.iter().position(|&t| *t == names[i]).unwrap());
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     patience,
@@ -767,11 +771,12 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                     &format!("test report at {}", level.name()),
                 );
             }
-            // The levels are held to each other by the tests that ended at both.
+            // The levels are held to each other by the tests that ended here at both.
             let said: Vec<Option<String>> = outcomes
                 .iter()
                 .map(|o| {
-                    let ended = o.detail != rivet::standin::UNFINISHED;
+                    let left = [rivet::standin::UNFINISHED, rivet::standin::ELSEWHERE];
+                    let ended = !left.contains(&o.detail.as_str());
                     ended.then(|| rivet::tests::report(std::slice::from_ref(o)))
                 })
                 .collect();

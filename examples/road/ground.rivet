@@ -198,7 +198,7 @@ pub struct Valley: CarGround {
         high * (1 - ease) + self.wild(x, z) * ease - self.ditch[i] * dug
     }
 
-    -- What a wheel stands on whose middle is at `most`: the ground, or a kerb.
+    -- What a wheel stands on whose middle is at `most`: the ground, or what lies on it.
     fn floor(self, x: number, z: number, most: number) -> number {
         var best = self.earth(x, z)
 

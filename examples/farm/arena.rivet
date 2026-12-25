@@ -30,6 +30,10 @@ fn act(man: Soldier, at: Now) {
         return
     }
 
+    if at.server and man.hands.legs.there and man.kept().came == 0 {
+        man.kept().came = at.tick
+    }
+
     if legs(man) {
         man.near.arms.go(.Raising)
         at.tell(.Climb(man.id))

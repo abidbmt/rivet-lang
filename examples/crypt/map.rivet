@@ -60,6 +60,9 @@ let STRAIGHT = 0.72
 -- Through so much of a corner it goes on, to the other side.
 let CUTS = 1.3 * METRE
 
+-- A camera so near a wall that it looks out along has the stones' edges in its picture already, in studs.
+let AT_WALL = 0.9
+
 -- How far to each side a wall isn't drawn while the camera is in it, where it goes on so far.
 let ALONG_WALL = 12 * METRE
 
@@ -78,6 +81,14 @@ pub fn square(at: number) -> int {
 pub fn is_stone(column: int, row: int) -> bool {
     column < 0 or row < 0 or column >= WIDE or row >= DEEP or letter(column, row) == STONE
 }
+
+-- One stone by itself. Its foot fills the square and stops a body, and its shaft is round.
+pub fn is_pillar(column: int, row: int) -> bool {
+    is_stone(column, row) and not (is_stone(column - 1, row) or is_stone(column + 1, row) or is_stone(column, row - 1) or is_stone(column, row + 1))
+}
+
+-- From a pillar's middle to where a blade and a look meet it.
+pub let SHAFT = 0.5 * METRE
 
 -- Each row of the map ends with a line break.
 fn letter(column: int, row: int) -> int {
@@ -155,6 +166,23 @@ pub fn free(at: Vector3, round: number) -> Vector3 {
     Vector3(x, 0, z)
 }
 
+-- How far along a way it meets the pillar of a square, or `FREE`.
+fn shaft(from: Vector3, way: Vector3, column: int, row: int) -> number {
+    let off = (from - middle(column, row)) * Vector3(1, 0, 1)
+    let long = way.X * way.X + way.Z * way.Z
+    let nears = off.X * way.X + off.Z * way.Z
+    let out = off.Dot(off) - SHAFT * SHAFT
+    let root = nears * nears - long * out
+
+    if out <= 0 {
+        0
+    } else if root < 0 or nears >= 0 {
+        FREE
+    } else {
+        (-nears - math.sqrt(root)) / long
+    }
+}
+
 -- How far along the way from one place to another the first stone, the floor or the roof is, from 0 to 1, or
 -- `FREE`.
 pub fn struck(from: Vector3, to: Vector3) -> number {
@@ -179,7 +207,11 @@ pub fn struck(from: Vector3, to: Vector3) -> number {
 
     while share <= 1 {
         if is_stone(column, row) {
-            return math.min(share, level)
+            let share = if is_pillar(column, row) { shaft(from, way, column, row) } else { share }
+
+            if share <= 1 {
+                return math.min(share, level)
+            }
         }
 
         if next_x < next_z {
@@ -255,6 +287,11 @@ pub struct Stretch {
         self.at == other.at and self.out == other.out
     }
 
+    fn within(self, other: Stretch) -> bool {
+        let off = self.at - other.at
+        self.out == other.out and math.abs(off.Dot(self.out)) < 0.1 and off.Magnitude + self.half < other.half + 0.1
+    }
+
     -- Whether something is on that face, let into it, or on the side of the door it ends at.
     fn has(self, at: Vector3) -> bool {
         let off = at - self.at
@@ -295,12 +332,46 @@ fn face(column: int, row: int, x: int, z: int) -> Stretch {
     Stretch(at: middle(column, row) + (out / 2 + aside) * CELL, out: out, half: (far[1] + far[2] + 1) / 2 * CELL)
 }
 
--- The wall that a camera inside it looks out of, both walls in the corner between them, and none in the open.
+-- The wall that a camera inside it or right at it looks out of, both walls in the corner between them, and none in the open.
 pub fn walls_before(eye: Vector3, look: Vector3) -> [Stretch] {
+    let found = walls_at(eye, look)
+
+    for out in [Vector3(math.sign(look.X), 0, 0), Vector3(0, 0, math.sign(look.Z))] {
+        if look.Dot(out) > 0.05 {
+            for wall in walls_at(eye - out * AT_WALL, look) {
+                found.push(wall)
+            }
+        }
+    }
+
+    widest(found)
+}
+
+-- Each of these walls once: none that is a part of another.
+pub fn widest(walls: [Stretch]) -> [Stretch] {
+    let kept: [Stretch] = []
+
+    for wall in walls {
+        if not kept.any(|one| wall.within(one)) {
+            let others = kept.filter(|one| not one.within(wall))
+            kept.clear()
+
+            for one in others {
+                kept.push(one)
+            }
+
+            kept.push(wall)
+        }
+    }
+
+    kept
+}
+
+fn walls_at(eye: Vector3, look: Vector3) -> [Stretch] {
     let column = square(eye.X)
     let row = square(eye.Z)
 
-    if not is_stone(column, row) {
+    if not in_wall(column, row) {
         return []
     }
 
@@ -311,6 +382,16 @@ pub fn walls_before(eye: Vector3, look: Vector3) -> [Stretch] {
 
     for (x, z) in [(over, 0), (0, down)] {
         if corner or not is_stone(column + x, row + z) {
+            found.push(face(column, row, x, z))
+        }
+    }
+
+    -- A quick turn along a wall leaves the camera in it for a moment.
+    for (x, z) in [(-over, 0), (0, -down)] {
+        let out = Vector3(x, 0, z)
+        let before = eye + out * CELL / 2
+
+        if look.Dot(out) > -ALONG and not is_stone(square(before.X), square(before.Z)) {
             found.push(face(column, row, x, z))
         }
     }
@@ -356,7 +437,8 @@ pub fn walls_over(eye: Vector3, body: [Vector3]) -> [Stretch] {
     found
 }
 
-fn in_wall(column: int, row: int) -> bool {
+-- Whether a stone square is a wall's, and no pillar.
+pub fn in_wall(column: int, row: int) -> bool {
     is_stone(column, row) and not is_alone(column, row)
 }
 

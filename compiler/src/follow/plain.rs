@@ -143,7 +143,9 @@ impl<'a> Plain<'a> {
     fn parts(&self, b: &Block, roots: &mut Roots, out: &mut Own) {
         match (b.stmts.as_slice(), b.tail) {
             ([TStmt::Each { var, body, .. } | TStmt::Range { var, body, .. }], None) => {
-                roots.extend(var.iter().map(|&l| (l, None)));
+                // An entity is only which one it is: what is in it changes.
+                let compared = var.iter().filter(|&&l| !parts::is_entity(self.p, l));
+                roots.extend(compared.map(|&l| (l, None)));
                 self.block(body, roots, out);
             }
             ([TStmt::Expr { expr, .. }], None) => self.branches(*expr, roots, out),

@@ -3,10 +3,11 @@ use rivet.walk.{ahead_of}
 use fighter.{Fighter, Noise, fight, kind_of}
 use rivet.moves.{turn_from, yaw_to}
 use kinds.{KINDS}
-use numbers.{METRE, CAMERA_NEAR, RAISE_NEAR, SIGN_NEAR}
+use numbers.{METRE, CAMERA_NEAR, RAISE_NEAR}
 use rivet.melee.{Clash}
 use rivet.moves.{touches}
 use rivet.act.{RATE}
+use signs.{aims_at}
 
 -- A person at the keys, for tests and films: they see only what the screen shows, a fifth to a quarter of a
 -- second late, and their hands miss the moment they meant by a little.
@@ -90,7 +91,6 @@ client fn look(me: Fighter) -> [Glimpse] {
         let at = screen.place(foe)?.Position ?? continue
         let near = foe.near
         let fighting = fight.drawn(screen, foe)
-        let far = (at - me.near.at).Magnitude
 
         if near.side == me.near.side or not fighting.up() {
             continue
@@ -98,8 +98,8 @@ client fn look(me: Fighter) -> [Glimpse] {
 
         let blow = fighting.move() ?? 0
 
-        -- Whoever is out of view shows by the mark at the edge, and only while they strike.
-        if not in_view(me.near.at, screen.hands.fight.yaw, at) and (blow == 0 or far > SIGN_NEAR) {
+        -- Whoever is out of view shows by the arc on their side, and only while they strike at the player.
+        if not in_view(me.near.at, screen.hands.fight.yaw, at) and (blow == 0 or not aims_at(at, near.yaw, kind_of(near).kit.reach(), me.near.at)) {
             continue
         }
 

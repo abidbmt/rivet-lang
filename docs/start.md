@@ -6,7 +6,7 @@ You need Windows, Roblox Studio, and a terminal. VS Code is optional but worth i
 
 ## Install
 
-Rivet is one program, `rivet.exe`. Every change to Rivet builds it again, with Luau and the VS Code extension, on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest).
+Rivet is one program, `rivet.exe`. When Rivet has changed, it is built again once a day, with Luau and the VS Code extension, as the [newest release](https://github.com/abidbmt/rivet-lang/releases/latest).
 
 1. Download `rivet-windows.zip` from that release, and unzip it anywhere.
 2. Open a terminal in the unzipped folder and run:
@@ -177,10 +177,16 @@ Another editor can start the same language server with `rivet lsp`.
 
 ```text
 $ rivet update
-downloaded the build of main at 7a935885bcd3
+downloaded rivet 0.2.417 (this is 0.2.402)
 ```
 
 It installs the newest build as `setup` did: `rivet`, `luau`, the extension and the Studio plugin, even while an old `rivet dev` is running. Reload VS Code after, and restart Studio. `rivet --version` says which build you have.
+
+When `rivet update` fails, this line in PowerShell installs the newest Rivet over the one you have:
+
+```text
+irm https://raw.githubusercontent.com/abidbmt/rivet-lang/main/install.ps1 | iex
+```
 
 Rivet is not stable yet, so a new version can change how a form is written. When one does, the old form is an error that names the new one, and `rivet fix` rewrites it in every file of the game:
 

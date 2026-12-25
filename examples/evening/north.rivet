@@ -4,7 +4,7 @@ use people.{Band, Evening, Owned, SPACING, Squad, Task, Trooper}
 use plans.{ahead_of_side, contact, fall_back, fight, too_few}
 use places.{posts}
 use squads.{follow, march, set_out}
-use valley.{Place, along_road}
+use valley.{Place, along_road, field}
 use ways.{Ways}
 
 -- The other side. It holds the five places, gives one up when it has to, and comes again some minutes later. A group
@@ -100,6 +100,33 @@ fn nearest_of_ours(evening: Evening, at: Vector3) -> number {
     least
 }
 
+-- So far to the side of a point, in studs, or farther where a wall or a pile of logs stands.
+pub fn beside(at: Vector3, side: number) -> Vector3 {
+    let man = numbers.man.walking
+
+    for i in 0..9 {
+        let to = at + Vector3(0, 0, side + math.sign(side) * i * METRE)
+
+        if not field.blocked(to, man.round * METRE, to.Y + man.step_high * METRE, to.Y + man.high * METRE) {
+            return to
+        }
+    }
+
+    at
+}
+
+test("nobody begins in the logs beside the road, but next to them") {
+    let man = numbers.man.walking
+    let logs = Vector3(135.2, 0, -90) * METRE
+    let in_way = |at: Vector3| field.blocked(at, man.round * METRE, man.step_high * METRE, man.high * METRE)
+    expect(in_way(logs + Vector3(0, 0, -3)))
+
+    for side in [3, -3] {
+        let at = beside(logs, side)
+        expect(not in_way(at) and (at - logs).Magnitude < 9 * METRE)
+    }
+}
+
 -- A few at a time, so that no step has to make thirty bodies.
 fn raise(evening: Evening, band: Band, ways: Ways) {
     let squad = band.squad
@@ -115,7 +142,7 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
 
         let at = match task {
             Post(at, _, _) => at
-            _ => band.at + Vector3(n * SPACING * 0.7, 0, if n % 2 == 0 { 3 } else { -3 })
+            _ => beside(band.at + Vector3(n * SPACING * 0.7, 0, 0), if n % 2 == 0 { 3 } else { -3 })
         }
 
         let man = evening.enlist(evening.body(.North), if n == 1 { .Leader } else { .Rifleman }, squad.number, at, side: .North)

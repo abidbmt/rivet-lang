@@ -1,7 +1,7 @@
 use country.{Country}
 use fields.{FAR_NORTH, FAR_SOUTH, Field, Land, VERGE, bent, land_at}
 use ground.{Kind, Valley}
-use numbers.{ROAD, SIDE, WEST}
+use numbers.{SIDE, WEST}
 
 -- What stands in the valley: for each thing the box that stops a car, a man or a shell, and the shape of the kit that
 -- shows it. The server works it out as every screen does, from the same numbers.
@@ -263,7 +263,7 @@ fn pylons(valley: Valley) {
         show(valley, "Pylon", x, z)
 
         for (a, b) in [(-1, -1), (-1, 1), (1, -1), (1, 1)] {
-            valley.stand(x + a * 2.6, z + b * 2.6, 0.3, 6, 0.3, kind: .Iron)
+            valley.stand(x + a * 2.35, z + b * 2.35, 0.4, 5, 0.4, kind: .Iron)
         }
     }
 }
@@ -397,17 +397,28 @@ fn stack(valley: Valley, x: number, z: number, turn: number, chance: Random) {
     valley.put(x, at.Y, z, 1.25, 1.35, 1.35, turn: turn, kind: .Cloth)
 }
 
--- A house of the kit, by its walls: how wide, high and deep they are.
-fn house(valley: Valley, name: string, x: number, off: number, walls: Vector3, turn: number) {
+-- A house of the kit, by its walls: how wide they are, how high up to the eaves, and how deep. The roof up to its ridge
+-- is made of steps.
+fn house(valley: Valley, name: string, x: number, off: number, walls: Vector3, ridge: number, turn: number) {
     let z = valley.on_road(x).Z + off
-    valley.stand(x, z, walls.X, walls.Y, walls.Z, turn: turn)
+    let at = CFrame(x, 0, z) * CFrame.Angles(0, math.rad(turn), 0)
+    part(valley, at, 0, 0, walls)
+    roof(valley, at, 0, walls, ridge)
     show(valley, name, x, z, turn: turn)
+}
+
+let STEPS = 4
+
+fn roof(valley: Valley, at: CFrame, x: number, walls: Vector3, ridge: number) {
+    for i in 1..STEPS {
+        part(valley, at, x, 0, Vector3(walls.X, math.lerp(walls.Y, ridge, i / STEPS), walls.Z * (1 - (i - 0.5) / STEPS)))
+    }
 }
 
 fn houses(valley: Valley, chance: Random) {
     -- The cottage: a yard wall to the road with its gate open, and some bales.
     let home = valley.country.cottage
-    house(valley, "Cottage", home, 20, Vector3(9, 5, 7), 6)
+    house(valley, "Cottage", home, 20, Vector3(9, 3.1, 7), 6, 6)
     stone_wall(valley, beside(valley, home - 21, 11), beside(valley, home - 7, 11), chance)
     stone_wall(valley, beside(valley, home - 1, 11), beside(valley, home + 20, 11), chance)
     stone_wall(valley, beside(valley, home + 20, 11), beside(valley, home + 20, 27), chance)
@@ -419,12 +430,16 @@ fn houses(valley: Valley, chance: Random) {
     tree(valley, "Oak3", old.X, old.Z, 0.95, chance)
 
     -- The chapel, which is seen from far along the road.
-    house(valley, "Chapel", valley.country.chapel, -24, Vector3(14, 6, 6.4), 0)
+    let chapel = valley.on_road(valley.country.chapel) * Vector3(1, 0, 1) - Vector3(0, 0, 24)
+    part(valley, CFrame(chapel), -4.4, 0, Vector3(3.8, 11, 3.8))
+    part(valley, CFrame(chapel), 2.5, 0, Vector3(10, 4.6, 6.4))
+    roof(valley, CFrame(chapel), 2.5, Vector3(10, 4.6, 6.4), 7.9)
+    show(valley, "Chapel", chapel.X, chapel.Z)
 
     -- The farm.
-    house(valley, "Farmhouse", 690, -17, Vector3(14, 6, 9), 6)
-    house(valley, "Barn", 706, 18, Vector3(18, 5, 8), 4)
-    house(valley, "Stable", 728, -14, Vector3(9, 3, 5), 78)
+    house(valley, "Farmhouse", 690, -17, Vector3(14, 5.6, 9), 9.4, 6)
+    house(valley, "Barn", 706, 18, Vector3(18, 4.4, 8), 8.4, 4)
+    house(valley, "Stable", 728, -14, Vector3(9, 2.9, 5), 5, 78)
 
     for (from, to, off) in [(652, 676, 11), (716, 742, 10), (655, 681, -10), (700, 742, -9)] {
         stone_wall(valley, beside(valley, from, off), beside(valley, to, off), chance)
@@ -441,7 +456,12 @@ fn houses(valley: Valley, chance: Random) {
     show(valley, "Gate", cart.X, cart.Z, turn: 62)
 
     let bin = beside(valley, 722, 27)
-    valley.stand(bin.X, bin.Z, 4.2, 9, 4.2, kind: .Iron)
+
+    -- It is round.
+    for (wide, deep) in [(4.1, 1.8), (3.1, 3.1), (1.8, 4.1)] {
+        valley.stand(bin.X, bin.Z, wide, 9, deep, kind: .Iron)
+    }
+
     show(valley, "Silo", bin.X, bin.Z)
 
     field_barn(valley, valley.country.shed)
@@ -449,7 +469,11 @@ fn houses(valley: Valley, chance: Random) {
 
     -- A cross at the sharp bend, where the road turns away before the avenue.
     let cross = beside(valley, valley.country.cross, -9)
-    valley.stand(cross.X, cross.Z, 1.6, 4, 1.6)
+
+    for (wide, high) in [(1.0, 0.7), (0.6, 1.3), (0.25, 4.1)] {
+        valley.stand(cross.X, cross.Z, wide, high, wide)
+    }
+
     show(valley, "Cross", cross.X, cross.Z)
 }
 
@@ -464,7 +488,7 @@ fn part(valley: Valley, at: CFrame, x: number, z: number, size: Vector3, kind: K
 fn field_barn(valley: Valley, x: number) {
     let z = valley.on_road(x).Z - 25
     let at = CFrame(x, 0, z)
-    part(valley, at, 0.4, -2.4, Vector3(16.8, 3.6, 4), kind: .Cloth)
+    part(valley, at, 0, -1.95, Vector3(16.4, 3.9, 2.9), kind: .Cloth)
 
     for i in 0..4 {
         for side in [-5, 5] {
@@ -479,17 +503,33 @@ fn field_barn(valley: Valley, x: number) {
 fn ruin(valley: Valley, x: number) {
     let z = valley.on_road(x).Z + 20
     let at = CFrame(x, 0, z) * CFrame.Angles(0, math.rad(172), 0)
-    part(valley, at, -4.75, 0, Vector3(0.5, 4, 6.8))
-    part(valley, at, -3.6, 3.15, Vector3(2.8, 2.3, 0.5))
-    part(valley, at, -0.5, 3.15, Vector3(3.4, 1.2, 0.5))
-    part(valley, at, 4, 3.15, Vector3(2, 1.1, 0.5))
-    part(valley, at, 0, -3.15, Vector3(10, 2.1, 0.5))
+
+    -- The gable, which still stands, in steps, and then what is left of the walls: from where to where, and how high.
+    for (high, deep) in [(3.2, 6.8), (4.1, 5.2), (4.9, 3.4), (5.8, 1.8)] {
+        part(valley, at, -5.25, 0, Vector3(0.5, high, deep))
+    }
+
+    for (from, to, high) in [(-5.5, -4.8, 3.0), (-4.8, -2.8, 2.3), (-2.8, -0.5, 1.6), (-0.5, 0.5, 1), (3, 5, 1.2)] {
+        part(valley, at, (from + to) / 2, 3.65, Vector3(to - from, high, 0.5))
+    }
+
+    for (from, to, high) in [(-5.5, -3.2, 3.0), (-3.2, 0.2, 2.3), (0.2, 3.7, 1.9), (3.7, 5, 1.6)] {
+        part(valley, at, (from + to) / 2, -3.65, Vector3(to - from, high, 0.5))
+    }
+
     show(valley, "Ruin", x, z, turn: 172)
 }
 
 -- The camp the crews come from.
 fn camp(valley: Valley, chance: Random) {
-    house(valley, "Hut", -735, -15, Vector3(12, 3.4, 6.8), 8)
+    let hut = CFrame(-735, 0, valley.on_road(-735).Z - 15) * CFrame.Angles(0, math.rad(8), 0)
+
+    -- It is round: half a pipe of iron.
+    for (high, deep) in [(1.5, 6.5), (2.3, 5.6), (3, 4.4), (3.5, 2.4)] {
+        part(valley, hut, 0, 0, Vector3(12, high, deep))
+    }
+
+    show(valley, "Hut", hut.X, hut.Z, turn: 8)
 
     for (x, off, turn) in [(-714, 15, 4), (-703, 16, -5), (-725, 16, 2), (-716, -16, 3)] {
         let at = beside(valley, x, off)
@@ -539,13 +579,6 @@ fn heap(valley: Valley, x: number, off: number, names: [string], chance: Random)
 
 -- Stands in the valley from the first step on.
 pub fn stands(valley: Valley) {
-    -- A kerb across the road at each end, 12 centimetres high.
-    for x in [-700, 680] {
-        let there = valley.on_road(x)
-        let way = valley.on_road(x + 1) - there
-        valley.put(x, there.Y - 1, there.Z, 6, 1.12, ROAD * 2, turn: -math.deg(math.atan2(way.Z, way.X)))
-    }
-
     let chance = Random(4)
 
     -- Hedges higher than a man on their banks, all round.
@@ -571,7 +604,9 @@ pub fn stands(valley: Valley) {
 
     -- The mill at the ford, the bridge that was blown up, and what grows on a wet bank.
     let ford = valley.country.ford
-    house(valley, "Mill", ford - 17, -17, Vector3(8, 7, 7), 90)
+    house(valley, "Mill", ford - 17, -17, Vector3(8, 6.3, 7), 9.2, 90)
+    let mill = CFrame(ford - 17, 0, valley.on_road(ford - 17).Z - 17) * CFrame.Angles(0, math.rad(90), 0)
+    part(valley, mill, 5, 0, Vector3(1.1, 3.2, 4.4), kind: .Wood)
     let bridge = beside(valley, ford - 14, 15)
     valley.put(bridge.X - 4, valley.water - 3, bridge.Z, 17, 6, 3.8)
     valley.stood.push(Stood(name: "Bridge", at: CFrame(bridge.X, valley.water - 0.4, bridge.Z)))
