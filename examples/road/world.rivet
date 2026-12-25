@@ -121,6 +121,9 @@ fn stretch_of(x: number, count: int) -> int {
     math.clamp(math.floor((x - WEST) / STRETCH) + 1, 1, count)
 }
 
+-- How many stretches of the ground are laid already, the nearest first.
+pub client var laid = 0
+
 pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
@@ -179,6 +182,7 @@ pub client fn build(land: Valley) {
             await draw(world, made, skin, shades: shades)
         }
 
+        laid += 1
         await plant(world, things[from]!)
     }
 

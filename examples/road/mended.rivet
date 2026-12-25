@@ -1,6 +1,8 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use battle.{machine_of, with_crew}
+use drive.{placed}
+use ground.{ground}
 use heron.{HERON}
 use hit.{Machine, new_machine, state}
 use flying.{launch}
@@ -11,7 +13,7 @@ use seats.{GOES_ON, crew_of, man_led_by, numbered, others, take_seat}
 use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Job}
 use tally.{run}
-use umpire.{AGAIN, begins_at, settle, station}
+use umpire.{AGAIN, begins_at, clear_away, settle, station}
 use wear.{hurt_engine}
 
 -- After a hit: what gets worse, what the crew does about it, and how a car comes home and is whole again.
@@ -268,4 +270,33 @@ test("a player who is down and presses nothing goes on by themselves after a few
     let man = man_led_by(ana)!
     print("on place {man.seat!.place}")
     expect(not man.out and man.seat!.car == number)
+}
+
+test("a driver gets past wrecks on the road, wherever they stand on it") {
+    peace = true
+
+    for offs in [[(-481, -0.5), (-490, -1.8)], [(-470, 0.4)], [(-470, 1.6), (-462, -1.2)]] {
+        let number = holder(.Heron, -540, -400)
+        let car = car_now(number)
+
+        for (x, off) in offs {
+            let wreck = car_now(station(.Heron, x, side: .East, once: true))
+            wreck.motion.at = placed(ground, .Heron, x, ground.on_road(x).Z + off, ground.heading(x) + 0.5).motion.at
+            with_crew(wreck).lost = true
+            settle(wreck)
+        }
+
+        var took: number = 0
+
+        while car.motion.at.X < -440 and took < 40 {
+            await task.wait(0.5)
+            took += 0.5
+        }
+
+        expect(took < 32)
+
+        for one in others(0) {
+            clear_away(one.number)
+        }
+    }
 }
