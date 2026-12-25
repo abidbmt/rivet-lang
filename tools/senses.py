@@ -122,6 +122,8 @@ def between(a, b):
 def whole(kept):
     """A body's stretches without a gap or a leap. One far off gets a new pose in every second or third frame only,
     while its place goes on: the poses between are filled in. One nobody sees gets fewer still, and isn't judged then."""
+    if len(kept) < LONG + 2:
+        return
     frames, joints, before = (np.array(one) for one in zip(*kept))
     pose = (joints - joints[:, :1]).reshape(len(joints), -1)
     new = np.r_[True, np.abs(np.diff(pose, axis=0)).max(axis=1) > 1.5e-3]
@@ -284,7 +286,7 @@ def cut(sounds, folders, long):
 
 def moves(eyes, hands):
     frames = np.array(sorted(set(eyes) & set(hands)))
-    if len(frames) == 0:
+    if len(frames) < 60:
         return
     called = np.array([eyes[f][1] for f in frames])
     eye = np.array([eyes[f][0] for f in frames])
