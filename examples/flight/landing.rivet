@@ -1,6 +1,6 @@
 use flight.{Body, Inside, Stick, axes, fly, settle, PARTS}
 use pilot.{Helper, fly_to}
-use plane.{Near}
+use plane.{Near, before_runway}
 use units.{STUD, from_dial, from_knots, knots, studs}
 use wheels.{Broke, RUNWAY, Wheels, comes_in, handle, holds_back, holds_speed, on_runway, touch}
 
@@ -107,6 +107,31 @@ test("it lands where the circle lies") {
     expect(met)
     expect(on_runway(near.body.at * STUD))
     expect(near.body.speed.Magnitude < 1)
+}
+
+test("who starts before the runway and touches nothing comes down on it") {
+    let near = before_runway(0)
+    let stick = Stick(throttle: near.stick.throttle)
+    let helper = Helper()
+    let aim = near.body.speed.Unit
+    var down: Vector3? = nil
+
+    for _ in 1..60 * 120 {
+        let over = (near.body.at.Y * STUD) - RUNWAY.Y
+        stick.throttle = if over < 5 { 0 } else { holds_speed(near.body, near.inside, stick.throttle) }
+        stick.brake = over > 5 and holds_back(near.body, near.inside)
+        fly_to(near, aim, stick, helper)
+        let broke = goes_on(near, stick)
+
+        if near.wheels.rests > 0 or broke != nil {
+            down = near.body.at * STUD
+            print("down {math.round(near.body.at.X * STUD - RUNWAY.X)} m from the middle, {near.wheels.met} m/s")
+            expect(broke == nil)
+            break
+        }
+    }
+
+    expect(on_runway(down!))
 }
 
 -- How it goes down without the engine at one speed: how far for each metre of height, and its angle of attack.

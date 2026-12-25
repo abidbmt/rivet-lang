@@ -78,7 +78,7 @@ fn quickness(short: number) -> number {
 }
 
 pub fn spool(power: number, throttle: number, dt: number) -> number {
-    let asked = if throttle <= 0.77 { 64.94 * throttle } else { 217.38 * throttle - 117.38 }
+    let asked = if throttle <= 0.77 { math.min(64.94 * throttle, 50) } else { 217.38 * throttle - 117.38 }
     var goal = asked
     var rate = 5.0
 
@@ -93,5 +93,23 @@ pub fn spool(power: number, throttle: number, dt: number) -> number {
         rate = quickness(goal - power)
     }
 
-    math.clamp(power + (goal - power) * rate * dt, 0, 100)
+    let next = math.clamp(power + (goal - power) * rate * dt, 0, 100)
+
+    -- Full power without the burner is there exactly, or its flame would stand for a hair more.
+    if goal == asked and math.abs(goal - next) < 0.05 { goal } else { next }
+}
+
+test("the burner burns only when asked") {
+    for from in [0, 60, 100] {
+        var power: number = from
+
+        for _ in 1..60 * 15 {
+            power = spool(power, 0.77, 1 / 60)
+        }
+
+        print("from {from}: {power}")
+        expect(power == 50)
+    }
+
+    expect(spool(50, 0.8, 1 / 60) > 50)
 }
