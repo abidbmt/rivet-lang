@@ -5,25 +5,14 @@ use numbers.{METRE}
 use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Print, Wants, hand_of, lowered, posed, print_between, print_in}
 use rivet.melee.{Fighting}
 use rivet.spring.{eased}
-use rivet.steps.{rise_at}
+use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at}
 
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
 -- they go. Nothing here is an Instance, so a test can look at it.
 
--- When in a stride each of these is at its most, in degrees after the left foot came down, for a walker and for a runner:
--- the hips turned to the left, the right hip higher, the shoulders turned to the left, the body furthest to the right,
--- and the right hand furthest ahead. The first four are the middle of 14 recorded walks and 10 runs, as in
--- `rivet.figure`; the arms come a little after the shoulders.
-let HIPS_TURN = Vector2(210, 65)
-let HIPS_TIP = Vector2(-75, -160)
-let SHOULDERS = Vector2(10, -35)
-let SWAYS = Vector2(-55, -115)
+-- When in a stride the right hand is furthest ahead, as `rivet.steps` says it of the hips and the shoulders: a little
+-- after the shoulders.
 let ARMS = Vector2(26, -20)
-
--- How far something that comes once in a stride is, -1 to 1. `runs` is how much they run, 0 to 1.
-fn in_step(round: number, most: Vector2, runs: number) -> number {
-    math.cos(round - math.rad(math.lerp(most.X, most.Y, runs)))
-}
 
 -- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
 let LIES_IN = 0.18
