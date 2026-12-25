@@ -57,7 +57,7 @@ Move the mouse, and the aircraft flies to the white circle: the farther it is fr
 | G, V | Wheels, view from outside or the seat | B, Y |
 | Left and right mouse button | Shoot, nearer | RT, LB |
 
-Not theirs: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. R starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys: their F1 opens Studio's help.
+Not theirs: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. R starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys. Theirs is F1, which [Studio is said to open its own help with](https://devforum.roblox.com/t/keyboard-shortcuts-not-working-in-studio/27614).
 
 With a controller the left stick is the aircraft's own: at 450 knots half of it pulls some 3 g within two seconds and all of it over 7, and rolling goes the same way. The right stick is the throttle up and down, faster the farther it is pushed, and the rudder sideways. RT shoots, LT brakes, LB brings nearer, B is the wheels.
 
