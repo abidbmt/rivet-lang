@@ -19,7 +19,7 @@ use measure.{pressed, struck}
 use numbers.{METRE, numbers}
 use rivet.figure.{Drawn, draw_body}
 use rivet.shapes.{shapes}
-use rivet.worn.{left_at}
+use rivet.worn.{left_at, model_of}
 use shown.{hand}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, facing, fallen, go, start}
@@ -1403,6 +1403,21 @@ test("the key that brings a death does so within seconds, wherever the fight is"
     expect(took[3] < 6 and took[6] < 20)
 }
 
+-- How many soldiers are on this screen, and how many whose rifle or magazine is there without them, or they without it.
+client remote fn drawn_now() -> (int, int) {
+    var (whole, torn) = (0, 0)
+
+    for man in screen.things() {
+        let parts = (model_of(man.id) ?? continue).GetDescendants().filter(|part| part is MeshPart)
+        let there = |name: string| parts.count(|part| string.find(part.Name, name) != nil and (part as? MeshPart)!.Transparency < 1)
+        let body = there("MeshBody") > 0
+        whole += if body { 1 } else { 0 }
+        torn += if there("MeshGun") == there("MeshMagazine") and there("MeshGun") == (if body { 1 } else { 0 }) { 0 } else { 1 }
+    }
+
+    (whole, torn)
+}
+
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {
     -- Few enough that she stands there for a while before one hits her.
     numbers.fighting.a_side = 4
@@ -1460,6 +1475,10 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let theirs = await what_shows(ana)
     print("{theirs}, off by {off(theirs, death.shooter)}")
     expect(theirs.title == "As the one who shot you saw it, at half speed" and close(off(theirs, death.shooter)))
+
+    -- With their eyes she sees neither them nor the others of their side, and no rifle of theirs in the air.
+    let (whole, torn) = await drawn_now(ana)
+    expect(whole > 0 and torn == 0)
 
     -- Her reason and theirs don't speak against each other: who looked out from behind cover wasn't in plain sight.
     let had_cover = ends.why.any(|line| string.find(line, "ooked out from behind") != nil)
