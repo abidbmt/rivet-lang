@@ -138,7 +138,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [map.rivet](map.rivet) | The map in a player's hands |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet) | The tests |
 
-**The look comes from two other games.** `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, `mesh`, `squares`, `valley_kit` and `hills` to the [road's](../road/README.md), and so are `art/place`, `art/valley` and the materials in `place/`. After either has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
+**The look comes from two places.** The valley's shapes, materials and hills are the package [kits/valley/](../../kits/valley), which the [road](../road/README.md) wears too. `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, and so are `art/place` and its materials in `place/`. After the farm has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
 
 **The boxes stay the rule.** Move a wall in valley.rivet or farm.rivet, and what is seen moves with it.
 

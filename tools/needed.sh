@@ -17,7 +17,7 @@ beyond() { printf '%s\n' "$changed" | grep -v -q -E "$1"; }
 
 # Messages are compiled in from docs/errors.md.
 pages='^(decisions/|platform/|docs/([^e]|e[^r])|[^/]+\.md$|examples/.*\.md$)'
-games="$pages|^examples/|^tests/(cases|cheat)/"
+games="$pages|^examples/|^kits/|^tests/(cases|cheat)/"
 
 case "$1" in
     # Of the many small tests, only those that read a game or a page.
@@ -32,6 +32,12 @@ case "$1" in
             for game in $games; do
                 games="$games
 $(find examples -type l -lname "*../$game/*" | cut -d/ -f2)"
+            done
+
+            # And several can wear one kit, by their rivet.toml.
+            for kit in $(printf '%s\n' "$changed" | sed -n -E 's#^kits/([^/]+)/.*#\1#p' | sort -u); do
+                games="$games
+$(grep -l "kits/$kit\"" examples/*/rivet.toml | cut -d/ -f2)"
             done
 
             echo "RIVET_GAMES=$(printf '%s\n' "$games" | sed '/^$/d' | sort -u | paste -sd, -)"

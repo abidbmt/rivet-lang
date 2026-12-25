@@ -3,18 +3,21 @@ use dust.{draw_dust}
 use fields.{Land, Skin}
 use grass.{draw_grass}
 use ground.{Valley}
-use hills.{draw_hills}
-use mesh.{Sheet, Side, lay}
+use valley_kit.{draw_hills}
+use valley_kit.mesh.{Sheet, Side, lay}
 use numbers.{METRE, SIDE, WEST}
-use squares.{draw_near, put}
+use valley_kit.squares.{draw_near, put}
 use stands.{Stood}
 use surface.{Face, Surface, patches, surface, under}
-use valley_kit.{copied, copies, far_shape, skin_of}
+use valley_kit.shapes.{copied, copies, far_shape, skin_of}
 
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
 -- How long a stretch of ground is made at a time, in metres.
 pub let STRETCH = 15
+
+-- And of the ground under it.
+pub let BELOW = 150
 
 value struct Shade {
     land: Land
@@ -73,7 +76,7 @@ client fn draw(world: Folder, made: Surface, skin: Skin) {
     await lay(world, "{skin}", sheet_of(made, skin), skin_of("{skin}"))
 }
 
-let AT_ONCE = 120       -- things put up in a frame, so that the picture goes on while the valley is made
+let AT_ONCE = 60        -- things put up in a frame, so that the picture goes on while the valley is made
 
 -- What of the valley follows the eye, each frame.
 pub client fn draw_valley(_: number) {
@@ -129,7 +132,11 @@ pub client fn build(land: Valley) {
         Parent: world,
     )
 
-    await draw(world, under(land), .Turf)
+    for i in 0..WEST * -2 // BELOW - 1 {
+        let from = WEST + i * BELOW
+        await draw(world, under(land, from, from + BELOW), .Turf)
+        await task.wait()
+    }
 
     -- A stretch at a time, or the first second would stand still.
     var x = WEST

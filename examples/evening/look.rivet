@@ -1,13 +1,13 @@
 use dressed.{dressed}
 use field.{LONG, WIDE}
-use hills.{Hills, draw_hills}
+use valley_kit.{Hills, draw_hills}
 use kit.{Shapes, copied as farm_copied, finished, place_of, shape}
 use numbers.{METRE}
 use pieces.{Stood, chance, one_of}
-use squares.{draw_near, put}
+use valley_kit.squares.{draw_near, put}
 use under.{Under, off_road, under}
 use valley.{Place, field, flats}
-use valley_kit.{copied, copies, far_shape, shapes}
+use valley_kit.shapes.{copied, copies, far_shape, shapes}
 
 -- The valley as each player's machine puts it up for itself, over the boxes of field.rivet. The server needs none of it.
 

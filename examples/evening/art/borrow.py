@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""The evening wears the farm's and the road's shapes, which are links to their files. This takes over what those
-two games know of the files, their ids on Roblox and whose they are, so nothing is uploaded twice. Run it after the
-farm's or the road's shapes have changed:
+"""The evening wears the farm's shapes, which are links to its files. This takes over what the farm knows
+of the files, their ids on Roblox and whose they are, so nothing is uploaded twice. Run it after its shapes have changed:
 
     python3 art/borrow.py
 """
@@ -10,7 +9,7 @@ import pathlib
 import re
 
 here = pathlib.Path(__file__).resolve().parent.parent
-FROM = {"farm": "art/place/", "road": "art/valley/"}
+FROM = {"farm": "art/place/"}
 
 
 def entries(file, kind):

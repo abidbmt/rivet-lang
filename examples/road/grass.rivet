@@ -2,13 +2,28 @@ use fields.{land_at}
 use ground.{Valley, ground}
 use numbers.{METRE, ROAD}
 use stands.{Stood}
-use valley_kit.{copied, shapes}
+use valley_kit.shapes.{copied, shapes}
 
 -- What grows close to the eye: a patch of grass, stubble or fern for each square of ground, which stands there as long
 -- as the camera is near, and is the same one when it comes back.
 
 let PATCH = 2.2         -- metres from one to the next
 let REACH = 40          -- metres round the camera
+
+let PLANTS = 80         -- in a frame: a turret that swings round must not stop the picture
+
+-- Through a sight one looks past the grass at one's feet. So it also grows where he looks, in the round of the sight:
+-- so many patches, and no further than this. The stronger the sight, the further.
+let THROUGH = 30        -- degrees of the picture's height: less is a sight
+let SEEN = 900
+let FURTHEST = 380      -- metres
+
+-- From where the grass was last looked at, in squares, and through what.
+value struct View {
+    square: Vector3 = Vector3(1e6, 0, 0)
+    way: Vector3 = Vector3.zero
+    wide: number = 0
+}
 
 -- The same number between 0 and 1 for the same square, whoever asks and whenever.
 fn chance(i: int, j: int, which: int) -> number {
@@ -74,7 +89,10 @@ struct Patch {
 client let grown: [Vector3: Patch] = [:]
 client let spare: [string: [Patch]] = [:]
 client let bed = Folder(Name: "Grass")
-client var stands_at = Vector3(1e6, 0, 0)
+client var stands_at = View()
+
+-- What is still to be planted, the nearest last.
+client var next: [Vector3] = []
 
 client fn plant(square: Vector3) {
     let one = patch_at(ground, math.round(square.X), math.round(square.Z)) ?? return
@@ -103,34 +121,94 @@ client fn plant(square: Vector3) {
     grown[square] = found
 }
 
-pub client fn draw_grass(camera: Camera) {
-    bed.Parent = workspace
-    let at = camera.CFrame.Position / METRE / PATCH
-    let square = Vector3(math.floor(at.X), 0, math.floor(at.Z))
+-- The squares that a sight shows beyond the near ones, the furthest first.
+pub fn through(square: Vector3, way: Vector3, wide: number) -> [Vector3] {
+    let shown: [Vector3] = []
+    let half = math.tan(math.rad(wide / 2))
+    let near = REACH / PATCH
+    let far = math.min(math.sqrt(near * near + SEEN / half), FURTHEST / PATCH)
+    let side = Vector3(-way.Z, 0, way.X)
 
-    if square == stands_at {
-        return
+    -- Closer than a square apart, so that none is left out, whichever way he looks.
+    for step in 0..math.floor((far - near) / 0.7) {
+        let away = far - step * 0.7
+        let across = math.ceil(half * away / 0.7)
+
+        for i in -across..across {
+            let at = square + way * away + side * (i * 0.7)
+            shown.push(Vector3(math.round(at.X), 0, math.round(at.Z)))
+        }
     }
 
-    stands_at = square
+    shown
+}
+
+fn close_by(square: Vector3) -> [Vector3] {
+    let shown: [Vector3] = []
     let reach = math.floor(REACH / PATCH)
 
+    for i in -reach..reach {
+        for j in -reach..reach {
+            if i * i + j * j <= reach * reach {
+                shown.push(square + Vector3(i, 0, j))
+            }
+        }
+    }
+
+    shown
+}
+
+-- What no longer has to stand where it does is planted elsewhere when it is needed. Until then it stays.
+client fn look_from(view: View) {
+    stands_at = view
+    let wanted: [Vector3: bool] = [:]
+    next = if view.wide < THROUGH { through(view.square, view.way, view.wide) } else { [] }
+
+    for where in close_by(view.square) {
+        next.push(where)
+    }
+
+    for where in next {
+        wanted[where] = true
+    }
+
     for (where, patch) in grown {
-        if (where - square).Magnitude > reach + 0.5 {
+        if wanted[where] == nil {
             grown.remove(where)
             let list = spare[patch.name] ?? []
             list.push(patch)
             spare[patch.name] = list
         }
     }
+}
 
-    for i in -reach..reach {
-        for j in -reach..reach {
-            let where = square + Vector3(i, 0, j)
+pub client fn draw_grass(camera: Camera) {
+    bed.Parent = workspace
+    let at = camera.CFrame.Position / METRE / PATCH
+    let look = camera.CFrame.LookVector
+    let sight = camera.FieldOfView < THROUGH
 
-            if (where - square).Magnitude <= reach and grown[where] == nil {
-                plant(where)
-            }
+    -- Half a degree is looked at as the same way.
+    let yaw = if sight { math.round(math.atan2(look.Z, look.X) * 115) / 115 } else { 0 }
+
+    let view = View(
+        square: Vector3(math.floor(at.X), 0, math.floor(at.Z)),
+        way: Vector3(math.cos(yaw), 0, math.sin(yaw)),
+        wide: if sight { math.round(camera.FieldOfView) } else { 70 },
+    )
+
+    if view != stands_at {
+        look_from(view)
+    }
+
+    var planted = 0
+
+    while planted < PLANTS and next.len() > 0 {
+        let where = next.pop()!
+
+        if grown[where] == nil {
+            plant(where)
+            planted += 1
         }
     }
 }
