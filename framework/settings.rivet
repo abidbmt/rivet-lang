@@ -120,26 +120,26 @@ pub client fn with_gamepad() -> bool {
     UserInputService.PreferredInput == .Gamepad
 }
 
--- A `Gaze` isn't turned by a finger, so a phone's menu has none of its rows.
-client fn not_by_finger() -> bool {
-    UserInputService.PreferredInput != .Touch
+client fn with_finger() -> bool {
+    UserInputService.PreferredInput == .Touch
 }
 
--- How fast the player looks round with a `Gaze`: the mouse, the stick, and through a sight where the game has one. The
--- mouse's is a share of what Roblox's own menu says for all games.
+-- How fast the player looks round with a `Gaze`: the mouse, the stick or a finger, and through a sight where the game has
+-- one. The mouse's is a share of what Roblox's own menu says for all games.
 pub client fn look(gaze: Gaze, sight: bool = false) -> [Setting] {
     let times = |at: number| string.format("%.2f", at)
 
     let rows = [
         slide("Mouse", from: 0.1, to: 4, shows: times, sets: |at| { gaze.by_mouse = at }, there: with_mouse),
         slide("Stick", from: 0.1, to: 3, shows: times, sets: |at| { gaze.by_stick = at }, there: with_gamepad),
+        slide("Finger", from: 0.1, to: 3, shows: times, sets: |at| { gaze.by_finger = at }, there: with_finger),
     ]
 
     if sight {
-        rows.push(slide("Through the sight", from: 0.1, to: 2, shows: times, sets: |at| { gaze.by_sight = at }, there: not_by_finger))
+        rows.push(slide("Through the sight", from: 0.1, to: 2, shows: times, sets: |at| { gaze.by_sight = at }))
     }
 
-    rows.push(switch("Up and down turned over", sets: |yes| { gaze.turned_over = yes }, there: not_by_finger))
+    rows.push(switch("Up and down turned over", sets: |yes| { gaze.turned_over = yes }))
     rows
 }
 

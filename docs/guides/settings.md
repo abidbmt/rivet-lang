@@ -84,7 +84,7 @@ O opens it (beside Roblox's own camera, that camera zooms with O too), a gamepad
 | `slide("Effects")` | a number from 0 to 1, shown in percent. `from:`, `to:`, `step:` and `shows:` make it another |
 | `choice("Grass", ["Little", "Some", "All of it"], at: 3)` | one of a few words, by its place among them |
 | `switch("Names over heads", at: true)` | yes or no |
-| `look(gaze)` | the rows for a [`Gaze`](../../framework/gaze.rivet): the mouse, the stick, and up and down turned over. `sight: true` adds one through a sight |
+| `look(gaze)` | the rows for a [`Gaze`](../../framework/gaze.rivet): the mouse, the stick or the finger, whichever is in use, and up and down turned over. `sight: true` adds one through a sight |
 
 Read a row where you need it, `grass.at`, or give it `sets:`, which is called with each change and once with what was saved:
 
