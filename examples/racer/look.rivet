@@ -101,7 +101,7 @@ pub struct Shell {
 }
 
 -- One part of the model, painted.
-client fn piece(model: Racer.car, name: string, seat: int, into: Model) -> BasePart {
+client fn piece(model: Instance, name: string, seat: int, into: Model) -> BasePart {
     let part = (model.FindFirstChild(name)?.Clone() as? BasePart)!
     let (paint, tone) = LOOKS[(seat - 1) % LOOKS.len() + 1]
     part.Size *= SIZE
@@ -148,7 +148,7 @@ client fn sparks_on(at: Instance) -> ParticleEmitter {
     )
 }
 
-client fn wheel(from: Racer.car, seat: int, ground: BasePart, into: Model) -> Wheel {
+client fn wheel(from: Instance, seat: int, ground: BasePart, into: Model) -> Wheel {
     let tyre = ["Tyre", "RimDark", "RimTrim"].map(|name| piece(from, name, seat, into))
     let cover = ["CoverPaint", "CoverTrim", "CoverDark"].map(|name| piece(from, name, seat, into))
     let hub = cover[1]
