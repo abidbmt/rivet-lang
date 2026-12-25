@@ -3,7 +3,7 @@ use field.{Field, Stuff}
 use numbers.{METRE}
 use pieces.{Stood, chance, near_to, one_of}
 use rivet.boxes.{Box}
-use soil.{Area, lane_at, off_path, off_road, soil_at, track_at}
+use soil.{ROOFED, lane_at, off_path, off_road, soil_at, track_at}
 
 -- What stands on the farm for the eye: a shape of the kit for each box of field.rivet, and what grows between them.
 -- The boxes stay the rule: they say what stops a body and a bullet, and a wall that is moved there moves here.
@@ -31,13 +31,6 @@ pub enum Shown {
 let PIECE = 2.4         -- metres of wall or hedge in one shape
 let EDGE_PIECE = 11.0
 let SIDE = 60
-
--- The house, the barn and the shed.
-let ROOFED = [
-    Area(west: 3.8, north: -10.2, east: 16.2, south: -1.8),
-    Area(west: -20.2, north: -27.2, east: -9.8, south: -9.8),
-    Area(west: 16.5, north: -24.1, east: 21.1, south: -19.9),
-]
 
 pub fn shown_as(box: Box[Stuff]) -> Shown {
     let at = box.at / METRE

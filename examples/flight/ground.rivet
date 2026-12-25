@@ -1,0 +1,91 @@
+use flight.{Body, Inside, Stick, axes, fly, PARTS}
+use units.{GRAVITY, STUD, studs}
+
+-- What an F-16 does by itself before it would hit the ground: wings level and five g, at the last moment that is enough,
+-- also with a pilot who has fainted. The real one's computer (Auto GCAS) knows the hills too; this one knows the sea.
+let PULL = 5.0
+
+-- How long until the wings are level, in seconds for each radian, and until the pull is there. How much it leaves.
+let ROLLS = 0.3
+let WAITS = 0.7
+let LEAVES = 45.0
+
+-- How far the wings are from level, in radians, to the side the stick has to go.
+fn leans(body: Body) -> number {
+    let (right, up, back) = axes(body)
+    let high = Vector3.yAxis - back * back.Y
+
+    -- Straight down there is no level: what is above the head will do.
+    if high.Magnitude < 0.15 { 0 } else { math.atan2(high.Dot(right), high.Dot(up)) }
+}
+
+-- How many metres it still goes down if it is caught now.
+fn sinks(body: Body) -> number {
+    let speed = math.max(body.speed.Magnitude, 1)
+    let sink = -body.speed.Y
+    let down = math.asin(math.clamp(sink / speed, 0, 1))
+    let waits = sink * (WAITS + math.abs(leans(body)) * ROLLS)
+    let part = (1 - math.cos(down)) / (PULL - 1)
+
+    -- It gains speed on the way down, and a faster turn is a wider one.
+    let first = speed ^ 2 / GRAVITY * part + waits
+    (speed ^ 2 / GRAVITY + first) * part + waits
+}
+
+-- Whether it holds the stick now. Once it does, until the aircraft climbs.
+pub fn saves(body: Body, was: bool) -> bool {
+    if body.speed.Y > 3 {
+        return false
+    }
+
+    was or (body.speed.Y < -3 and body.at.Y * STUD - sinks(body) < LEAVES)
+}
+
+pub fn pulls_up(body: Body, stick: Stick) {
+    let turn = leans(body)
+    stick.roll = math.clamp(turn * 0.75, -1, 1)
+
+    -- On its back it pulls nothing, or it would pull itself down.
+    stick.pitch = if math.abs(turn) < 1 { (PULL - 1) / 8 } else { -1 / 8 }
+    stick.yaw = 0
+    stick.brake = false
+}
+
+test("it never hits the sea, however one dives, and leaves who flies low alone") {
+    for (steep, speed, bank) in [(12, 250, 0), (30, 300, 60), (60, 300, 180), (85, 250, 90), (45, 420, 120), (20, 180, -90)] {
+        let a = math.rad(-steep)
+        let turned = CFrame.Angles(a, 0, 0) * CFrame.Angles(0, 0, math.rad(bank))
+        let (axis, angle) = turned.ToAxisAngle()
+        let body = Body(at: Vector3(0, studs(steep * 40 + 200), 0), speed: turned.LookVector * speed, power: 70, turned: axis * math.sin(angle / 2), turned_w: math.cos(angle / 2))
+        let inside = Inside(fuel: 1500)
+        let stick = Stick(throttle: 0.7)
+        var holds = false
+        var began = 0.0
+        var lowest = 1e9
+
+        for _ in 1..60 * 60 {
+            stick.pitch = 0
+            stick.roll = 0
+            holds = saves(body, holds)
+
+            if holds {
+                began = if began == 0 { body.at.Y * STUD } else { began }
+                pulls_up(body, stick)
+            }
+
+            fly(body, inside, stick, 1 / 60, PARTS)
+            lowest = math.min(lowest, body.at.Y * STUD)
+
+            if began > 0 and not holds {
+                break
+            }
+        }
+
+        print("{steep} degrees down at {speed} m/s, {bank} of bank: caught at {math.round(began)} m, lowest {math.round(lowest)} m")
+        expect(lowest > 8)
+        expect(lowest < 250)
+    }
+
+    expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), false))
+    expect(not saves(Body(at: Vector3(0, studs(200), 0), speed: Vector3(0, -15, -250)), false))
+}
