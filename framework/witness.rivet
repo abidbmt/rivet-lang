@@ -552,7 +552,7 @@ pub struct RivetSent {
 
 -- What is on its way to a player.
 struct RivetParcel[N, E] {
-    player: Player
+    player: Player? = nil
     scene: int
     from: int
     till: int
@@ -1065,10 +1065,51 @@ pub struct Witness[N, O, K, H, E] {
     -- Sends a player what these things did from one step to another, and gives the scene's number: `scene.hear`
     -- has it on their side. `hides` takes a thing out of a second of it that its player may not see.
     fn play(self, player: Player, ids: [int], from: int, till: int, hides: (fn(int, int) -> bool)? = nil) -> int {
+        let parcel = self.pack_up(ids, from, till, hides)
+        parcel.player = player
+        self.parcels.retain(|other| other.player != player)
+        self.parcels.push(parcel)
+        self.scenes
+    }
+
+    -- The pieces of what everybody did from one step to another, at once and for nobody's screen: for a tool that keeps
+    -- them elsewhere. `scene.hear` takes them, one after the other.
+    fn cut(self, from: int, till: int) -> [ScenePiece[N, E]] {
+        let ids: [int: bool] = [:]
+
+        for block in math.max(from - EVERY * 2, self.first()) // BLOCK..math.min(till, self.last()) // BLOCK {
+            if let bytes = self.blocks[block] {
+                for i in 1..buffer.readu16(bytes, 4) {
+                    ids[row_at(bytes, i).id] = true
+                }
+            }
+        }
+
+        for tape in self.tapes {
+            ids[tape.thing.id] = true
+        }
+
+        let all: [int] = []
+
+        for (id, _) in ids {
+            all.push(id)
+        }
+
+        let parcel = self.pack_up(all, from, till, nil)
+        let pieces: [ScenePiece[N, E]] = []
+
+        while parcel.next <= parcel.blocks.len() {
+            pieces.push(next_piece(parcel, math.huge))
+        }
+
+        pieces
+    }
+
+    fn pack_up(self, ids: [int], from: int, till: int, hides: (fn(int, int) -> bool)?) -> RivetParcel[N, E] {
         self.scenes += 1
         let first = math.max(from, self.first())
         let last = math.min(till, self.last())
-        let parcel: RivetParcel[N, E] = RivetParcel(player: player, scene: self.scenes, from: first, till: last)
+        let parcel: RivetParcel[N, E] = RivetParcel(scene: self.scenes, from: first, till: last)
         let by_number: [int: RivetKind[N]] = [:]
         let by_noise: [int: RivetKind[E]] = [:]
 
@@ -1114,9 +1155,7 @@ pub struct Witness[N, O, K, H, E] {
             parcel.noises.push(sounds)
         }
 
-        self.parcels.retain(|other| other.player != player)
-        self.parcels.push(parcel)
-        self.scenes
+        parcel
     }
 
     -- Nothing more of it goes to a player.
@@ -1134,34 +1173,39 @@ pub struct Witness[N, O, K, H, E] {
                 return false
             }
 
-            let (block, text) = parcel.blocks[parcel.next]
-            let size = string.len(text)
-            let part = string.sub(text, parcel.sent + 1, parcel.sent + most)
-            let piece: ScenePiece[N, E] = ScenePiece(scene: parcel.scene, from: parcel.from, till: parcel.till, block: block, size: size, text: part)
-
-            if parcel.sent == 0 {
-                for kind in parcel.shapes[parcel.next] {
-                    piece.kinds.push(RivetSent(number: kind.number, placed: kind.placed, kinds: kind.kinds, extras: kind.extras))
-                    piece.near.push(kind.one)
-                }
-
-                for kind in parcel.noises[parcel.next] {
-                    piece.sounds.push(kind.number)
-                    piece.heard.push(kind.one)
-                }
-            }
-
-            parcel.sent += string.len(part)
-
-            if parcel.sent >= size {
-                parcel.next += 1
-                parcel.sent = 0
-            }
-
-            show(parcel.player, piece)
+            show(parcel.player!, next_piece(parcel, most))
             parcel.next <= parcel.blocks.len()
         })
     }
+}
+
+-- The next so many bytes of a parcel, which has them behind it then.
+fn next_piece[N, E](parcel: RivetParcel[N, E], most: number) -> ScenePiece[N, E] {
+    let (block, text) = parcel.blocks[parcel.next]
+    let size = string.len(text)
+    let part = string.sub(text, parcel.sent + 1, math.floor(math.min(parcel.sent + most, size)))
+    let piece: ScenePiece[N, E] = ScenePiece(scene: parcel.scene, from: parcel.from, till: parcel.till, block: block, size: size, text: part)
+
+    if parcel.sent == 0 {
+        for kind in parcel.shapes[parcel.next] {
+            piece.kinds.push(RivetSent(number: kind.number, placed: kind.placed, kinds: kind.kinds, extras: kind.extras))
+            piece.near.push(kind.one)
+        }
+
+        for kind in parcel.noises[parcel.next] {
+            piece.sounds.push(kind.number)
+            piece.heard.push(kind.one)
+        }
+    }
+
+    parcel.sent += string.len(part)
+
+    if parcel.sent >= size {
+        parcel.next += 1
+        parcel.sent = 0
+    }
+
+    piece
 }
 
 ------------------------------------------------------------------------

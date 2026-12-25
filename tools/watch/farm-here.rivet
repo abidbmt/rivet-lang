@@ -1,0 +1,45 @@
+use rivet.reopened.{Reopened, ReopenedScreen}
+use arena.{arena, screen}
+use kept_moment.{SCREEN, SERVER}
+use view.{played}
+
+-- A moment that `rivet.here` kept in the farm, opened again: see tools/here.py.
+
+let again = Reopened(host: arena, lines: SERVER)
+
+on Players.entered |player| {
+    task.defer(|| {
+        again.play(player)
+        again.tell()
+    })
+
+    await task.wait(30)
+    again.tell_others()
+}
+
+client {
+    let again = ReopenedScreen(screen: screen, server: SERVER, lines: SCREEN)
+    again.open()
+    again.tell()
+
+    played = |hands, _| {
+        again.wear(hands, screen.at.tick)
+    }
+
+    -- The game's own drawing comes first: its last file sets it, which runs after this one.
+    spawn {
+        while screen.drawn == nil {
+            await task.wait()
+        }
+
+        let draw = screen.drawn!
+
+        screen.drawn = |dt| {
+            draw(dt)
+            again.look()
+        }
+
+        await task.wait(30)
+        again.tell_off()
+    }
+}
