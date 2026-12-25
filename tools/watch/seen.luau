@@ -501,11 +501,48 @@ return function(S, sides)
 		end
 	end
 
+	-- The player's world as the camera of a request asks for it. A loose part, which the stand-in moves for nobody, is
+	-- where the game put it, and a model of such parts is where its first one is.
+	local function asked_of(workspace)
+		local function place(i)
+			local r = rec[i]
+			if is_a(r.class, "BasePart") then
+				return r.props.CFrame
+			end
+			local ok, at = pcall(I.methods.GetPivot, i)
+			if ok then
+				return at
+			end
+			for _, k in r.kids do
+				local its = if is_a(rec[k].class, "PVInstance") then place(k) else nil
+				if its then
+					return its
+				end
+			end
+			return nil
+		end
+		return {
+			FindFirstChild = function(_, name: string)
+				local i = I.methods.FindFirstChild(workspace, name, true)
+				local at = i and place(i)
+				return at and { CFrame = at, IsA = function() return false end } or nil
+			end,
+		}
+	end
+
 	local seen_as = ""
 
 	local function look(side, now: number)
 		table.clear(billboards)
 		local camera = rec[side.camera].props
+		-- A request to the PC may put the camera elsewhere than the game does (`job.py`).
+		local own = camera.CFrame
+		local put = S.eye and try("the request's camera", S.eye, asked_of(side.services.Workspace), S.CFrame, S.Vector3)
+		if put then
+			camera.CFrame, camera.FieldOfView = put, 70
+		elseif S.eye then
+			say("N")
+		end
 		local size = camera.ViewportSize
 		local eye = string.format("%s %.3f %d %d", placed(camera.CFrame), camera.FieldOfView, size.X, size.Y)
 		if eye ~= seen_as then
@@ -518,6 +555,9 @@ return function(S, sides)
 		try("the signs", signs, side, said)
 		look_for_new()
 		try("the sounds", sounds, side)
+		if put then
+			camera.CFrame = own
+		end
 		local all = table.concat(said, " ~~ ")
 		if all ~= last_words then
 			last_words = all

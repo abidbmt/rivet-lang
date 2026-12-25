@@ -19,12 +19,24 @@ player, something right before the lens. `--no-film` says only that, in half the
 It draws the game's parts, the shapes of its own `.glb` files, beams, signs and every screen, under one sun with
 shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
 hand. A model from Roblox (`.rbxm`) has no shape here: a skeleton is drawn as its bones, anything else as a box.
+
+Before a film on the owner's PC:
+
+    python3 tools/watch.py --job                                    # how a request is written
+    python3 tools/watch.py /tmp/my-farm --job 91-farm-things-6.md   # the same camera and keys here, and six stills
+    python3 tools/watch.py /tmp/my-farm --job 91-farm-things-6.md --send "the basket fills the third still"
+
+The folder is the game as the place was built from it. A request that lacks something, that was answered already, or whose
+stills are black or in a wall is refused. `--send` puts one into the PC's row once somebody has looked at its stills, and
+says what they show (`watch/job.py`).
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
 
 from copied import copy_game
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
+
+import job as jobs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
@@ -64,6 +76,24 @@ WALLS = """    await task.wait(5)
 """
 
 
+# In front of all that is printed while a request is played: the record has each line in its moment, and the words of its
+# `From:` line tell the test that second 0 is now.
+SAID = """local function say(line: string)
+	print(`\\1O\\t{(string.gsub(line, "%s+", " "))}`)
+	if S.from ~= nil and string.find(line, S.from, 1, true) ~= nil then
+		S.from = nil
+		S.from_now = true
+	end
+"""
+BEGINS = """			if S.from_now then
+				S.from_now = nil
+				S.workspace:SetAttribute("WatchedFrom", true)
+			end
+"""
+# How long a test may take until it says the words of `From:`.
+PATIENCE = 180
+
+
 def put(path, old, new):
     text = open(path).read()
     if text.count(old) != 1:
@@ -87,6 +117,13 @@ def luau(args):
         shutil.copy(os.path.join(HERE, "walls.luau"), ".")
         put("server.luau", "\t\t\tS.sides.frame()\n",
             f'\t\t\tS.walls = S.walls or require("./walls")(S, S.sides, {WALKS})\n\t\t\tS.walls()\n\t\t\tS.sides.frame()\n')
+    if asked := os.environ.get("WATCH_JOB"):
+        asked = json.loads(asked)
+        put("server.luau", "local function say(line: string)\n", SAID)
+        put("server.luau", "\t\t\tS.sides.frame()\n", BEGINS + "\t\t\tS.sides.frame()\n")
+        with open("job.luau", "w") as f:
+            f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'} }}\n")
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.eye, S.from = require("./job").eye, require("./job").from\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -99,10 +136,28 @@ def luau(args):
 
 
 def without_tests(code):
-    return re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)(\(| fn )[^\n]*\{\n.*?\n\}(?=\n|$)", "\n", code, flags=re.S)
+    # A `test fn` stays: another file may name it.
+    return re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)\([^\n]*\{\n.*?\n\}(?=\n|$)", "\n", code, flags=re.S)
 
 
-def copy_of(game, play, seconds, walls=False):
+def hands(job, skip):
+    """A request's keys, as a test plays them."""
+    lines = []
+    if job.starts:
+        lines += ["var waited = 0.0", f'while workspace.GetAttribute("WatchedFrom") == nil and waited < {PATIENCE} {{',
+                  "    waited += await task.wait()", "}"]
+    left = job.until
+    for verb, value in job.steps:
+        if verb == "wait":
+            left -= value
+            lines.append(f"await task.wait({value})")
+        elif value not in skip:
+            lines.append(f"{verb}(ana, .{value})")
+    lines.append(f"await task.wait({left + 0.3:.2f})")
+    return "".join(f"    {line}\n" for line in lines)
+
+
+def copy_of(game, play, seconds, walls=False, job=None, skip=()):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
     copy_game(game, folder)
@@ -131,6 +186,8 @@ def copy_of(game, play, seconds, walls=False):
         plays = f"    await task.wait({seconds})\n"
         if walls:
             plays = WALLS.format(times=max(1, (seconds - 5) // (WALKS + 5)), walks=WALKS)
+        if job:
+            plays = hands(job, skip)
         f.write(f'test("watched") {{\n    let names = "{screens}"\n    let ana = await join("Ana")\n'
                 f'{plays}    expect(names != "" and ana.Name != "")\n}}\n')
     return folder
@@ -173,6 +230,154 @@ def play_it(folder, record):
     out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", "--only", "watched", folder],
                          capture_output=True, text=True, env=env)
     return out.stdout + out.stderr
+
+
+def moments(record, starts):
+    """When each look was, in which the thing the camera goes with was missing, and at which second 0 of a request is:
+    None if its words never came."""
+    times, missing, zero = [], set(), None if starts else 0.0
+    for line in open(record, errors="replace"):
+        if line.startswith("T\t"):
+            times.append(float(line.split("\t")[1]))
+        elif line.startswith("N"):
+            missing.add(len(times) - 1)
+        elif zero is None and line.startswith("O\t") and starts in line:
+            zero = times[-1] if times else 0.0
+    return times, missing, zero
+
+
+def stills(job, record, folder, out, times, missing, zero):
+    """Draws a request's six moments, and says which of them show nothing: those it asks for, and those between them."""
+    import faults
+
+    asked = [min(range(len(times)), key=lambda i: abs(times[i] - zero - at)) for at in job.six()]
+    with open(folder + ".json", "w") as f:
+        json.dump({"record": record, "models": models(folder), "stills": asked, "zero": zero}, f)
+    subprocess.run(["node", os.path.join(HERE, "draw.js"), folder + ".json"], check=True)
+    shots = [os.path.join(record + ".shots", f"{i:06d}.jpg") for i in asked]
+    lay = "".join(f"[{k}]scale=640:-1[a{k}];" for k in range(len(shots)))
+    lay += "".join(f"[a{k}]" for k in range(len(shots))) + f"xstack=inputs={len(shots)}:fill=black:layout="
+    lay += "|".join(f"{k % 3 * 644}_{k // 3 * 364}" for k in range(len(shots)))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *[a for s in shots for a in ("-i", s)], "-filter_complex", lay,
+                    "-frames:v", "1", "-q:v", "3", out], check=True)
+    zeroed = {i: f"{times[i] - zero:.1f}" for i in asked}
+    wrong, more = [], []
+    if gone := [zeroed[i] for i in asked if i in missing]:
+        wrong.append(f"No `{job.on}` is on the player's side at {', '.join(gone)} s: the camera stays with the game.")
+    seen, boxes = faults.stills(record, models(folder), {times[i] for i in asked}, job.on, job.far)
+    more += [f"`{one}` is drawn as a box, since its shape isn't here: what it hides may be seen on the PC." for one in sorted(boxes)]
+    for look in json.load(open(record + ".light")):
+        said = seen.get(look["t"], [])
+        if look["light"] < 0.02:
+            said = ["it is black."]
+        elif look["spread"] < 0.004:
+            said = ["nothing but one flat colour is before the camera."]
+        # What nobody asked for may be black: a film of a start is, at first.
+        where = wrong if any(abs(look["t"] - zero - at) < 0.06 for at in job.stills) else more
+        where += [f"The still at {zeroed[look['i']]} s: {one}" for one in said]
+    return wrong, more
+
+
+def check(job, game, play, out):
+    """Plays a request here and draws its stills. What is wrong with it, and what whoever sends it should know."""
+    skip, notes = set(), []
+    os.environ["WATCH_JOB"] = json.dumps({"eye": job.eye, "from": job.starts})
+    while True:
+        folder = copy_of(game, play, 0, job=job, skip=skip)
+        record = folder + ".seen"
+        if os.path.exists(record):
+            os.remove(record)
+        said = play_it(folder, record)
+        unbound = set(re.findall(r"no action is bound to `\.(\w+)`", said)) - skip
+        if not unbound:
+            break
+        skip |= unbound
+        code = "".join(open(f).read() for f in glob.glob(os.path.join(folder, "*.rivet")) + glob.glob(os.path.join(ROOT, "framework/*.rivet")) if not f.endswith("/watched.rivet"))
+        for key in sorted(unbound):
+            if not re.search(rf"\.{key}\b", code):
+                return [f"Nothing in the game reads the key {key}."], notes
+            notes.append(f"The key {key} was not pressed here: no `input struct` names it, so the game reads it by hand.")
+    if not os.path.exists(record) or os.path.getsize(record) == 0:
+        return ["The player's side didn't run:\n" + ran_not(said)], notes
+    times, missing, zero = moments(record, job.starts)
+    if zero is None:
+        return [f"The output never says \"{job.starts}\" within {PATIENCE} s."], notes
+    wrong = []
+    for line in open(record, errors="replace"):
+        if line.startswith("T\t") and (why := line.rstrip("\n").split("\t")[2].strip()):
+            notes.append(f"The player's side stopped here, {float(line.split(chr(9))[1]) - zero:.1f} s in: {why}")
+            break
+    for line in open(record, errors="replace"):
+        if line.startswith("!\tthe request's camera"):
+            return ["The camera couldn't be put there: " + line.split("\t")[2].strip()], notes
+    if "FAIL  watched" in said:
+        notes.append("It said here: " + said[said.rfind("FAIL  watched"):].strip()[:600])
+    if times[-1] - zero < job.until - 0.5:
+        wrong.append(f"The game stopped at {times[-1] - zero:.1f} s, before {job.until:g} s:\n" + ran_not(said))
+    elif not job.runs:
+        dark, more = stills(job, record, folder, out, times, missing, zero)
+        wrong += dark
+        notes += more
+    if job.starts:
+        notes.append(f"\"{job.starts}\" came {zero:.1f} s after the player joined.")
+    return wrong, notes
+
+
+def kept_place(place):
+    """Where it is kept what the game was as the check built this place."""
+    return os.path.join(CACHE, "jobs", os.path.basename(place) + ".from")
+
+
+def ask_the_pc(ask, game, play):
+    """`--job`: refuses a request, or shows its stills, or sends it."""
+    job = jobs.Job(ask.job)
+    if job.wrong:
+        sys.exit("Refused:\n" + "".join(f"  {one}\n" for one in job.wrong) + "\n`--job` alone shows how one is written.")
+    out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), job.name + "-check.jpg")
+    kept = os.path.join(CACHE, "jobs", job.name + ".json")
+    os.makedirs(os.path.dirname(kept), exist_ok=True)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    if not os.path.exists(job.place):
+        if ask.send or "/rivet/games/" in job.place:
+            sys.exit(f"Refused: no {job.place}")
+        os.makedirs(os.path.dirname(job.place), exist_ok=True)
+        print(f"No such place yet: built from {game}", flush=True)
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools/places.py"), "try", game, job.place], check=True)
+        with open(kept_place(job.place), "w") as f:
+            f.write(jobs.digest_of(game))
+    build = jobs.digest(job.place)
+    if os.path.exists(kept_place(job.place)) and open(kept_place(job.place)).read() != jobs.digest_of(game):
+        sys.exit("Refused: the game has changed since the place was built from it. Give the place a new name in the request, "
+                 "and it is built again.")
+    if again := jobs.refused(job, build):
+        sys.exit("Refused:\n" + "".join(f"  {one}\n" for one in again))
+    now = {"text": job.text, "place": build}
+    if ask.send:
+        if not os.path.exists(kept) or json.load(open(kept)) != now:
+            sys.exit("Refused: this request with this place wasn't checked. Run it without `--send` and look at its stills.")
+        to, why = jobs.send(job, build, " ".join(ask.send.split()))
+        sys.exit(f"Refused: {why}" if why else print(f"{to}\nTell the coordinator its name: the PC doesn't see new files by itself."))
+    if os.path.exists(kept):
+        os.remove(kept)
+    began = time.time()
+    wrong, notes = check(job, game, play, out)
+    if not os.path.exists(kept_place(job.place)):
+        notes.append("The place wasn't built by this check. Only if it was built from this folder as it is now do the stills say anything of it.")
+    print("".join(f"  {one}\n" for one in notes), end="")
+    if not job.runs and os.path.exists(out) and os.path.getmtime(out) >= began:
+        print(out)
+    if wrong:
+        sys.exit("Refused:\n" + "".join(f"  {one}\n" for one in wrong))
+    with open(kept, "w") as f:
+        json.dump(now, f)
+    print(f"Checked in {time.time() - began:.0f} s. " + ("It ran to its end. To send it: the same command with "
+          "--send \"<what it did here>\"" if job.runs else f"Look at the stills: do they show what it asks?\n  {job.question}\n"
+          "If so: the same command with --send \"<what one sees there>\""))
+
+
+def ran_not(said):
+    """The lines that say why a game didn't run."""
+    return "\n".join(line for line in said.splitlines() if "warning" not in line and not re.match(r" *(\d* *\||help:)", line))[-3000:]
 
 
 def spans(times, bad, least):
@@ -293,14 +498,21 @@ def main():
     if sys.argv[1:2] == ["--as-luau"]:
         luau(sys.argv[2:])
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument("game")
+    ask.add_argument("game", nargs="?")
     ask.add_argument("--play", help="`first`, `walls`, or a file")
     ask.add_argument("--seconds", type=int, default=180)
     ask.add_argument("--no-film", action="store_true", help="only what went wrong, in words")
     ask.add_argument("--out", help="the folder the film goes to: the game's build/ by default")
     ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
+    ask.add_argument("--job", nargs="?", const="", help="a request to the owner's PC: checks it here. Alone: how one is written")
+    ask.add_argument("--send", metavar="WHAT ONE SEES", help="puts the checked request into the PC's row")
+    usage = ask.error
     ask = ask.parse_args()
+    if ask.job == "" and not ask.game:
+        return print(jobs.FORM)
+    if not ask.game or ask.job == "" or ask.send is not None and not (ask.job and ask.send.strip()):
+        usage("a game's folder, and with --send the --job and what its stills show")
     game = os.path.abspath(ask.game)
     name = os.path.basename(game)
     play = ask.play
@@ -311,6 +523,8 @@ def main():
         play = os.path.join(HERE, f"{name}-{ask.play}.rivet")
         if not os.path.exists(play):
             sys.exit(f"no {os.path.relpath(play, ROOT)}: write one, or name a file")
+    if ask.job:
+        return ask_the_pc(ask, game, play)
     out = os.path.abspath(ask.out or os.path.join(game, "build"))
     os.makedirs(CACHE, exist_ok=True)
     os.makedirs(out, exist_ok=True)
@@ -321,8 +535,7 @@ def main():
     began = time.time()
     said = play_it(folder, record)
     if not os.path.exists(record) or os.path.getsize(record) == 0:
-        sys.exit("the player's side didn't run:\n" + "\n".join(
-            line for line in said.splitlines() if "warning" not in line and not re.match(r" *(\d* *\||help:)", line))[-3000:])
+        sys.exit("the player's side didn't run:\n" + ran_not(said))
     print(f"played in {time.time() - began:.0f} s")
     if ask.no_film:
         found = faults_in(record, folder) + ([said[said.rfind("FAIL  watched"):]] if "FAIL  watched" in said else [])
