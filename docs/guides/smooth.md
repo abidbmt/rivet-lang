@@ -37,11 +37,22 @@ Roblox's own advice names some 800,000 triangles and 600 draw calls as what most
 
 | | Triangles | Draw calls | The middle frame | The card, for all that is solid or has holes |
 |---|---|---|---|---|
-| The farm, in the barn | 279,000 | 76 | 7.2 ms | not measured |
-| The farm, along the south wall | 1,016,000 | 218 | 7.3 | 1.5 ms |
+| The farm, in the barn | 247,000 | 81 | 7.6 ms | 0.7 ms |
+| The farm, along the south wall | 989,000 | 271 | 8.5 | 1.3 |
 | The evening, on the road | 1,310,000 | 504 | 13.7 | 0.7 to 0.8 |
 
-More than three times the triangles make no difference that can be told from chance. The road has more of both than the wall, and the graphics card draws it in half the time, probably because grass and leaves fill the screen at the wall and lie over each other. What a weaker card makes of them isn't measured yet.
+Four times the triangles make the frame 0.9 ms longer, an eighth. The road has more of both than the wall, and the graphics card draws it in little more than half the time, probably because grass and leaves fill the screen at the wall and lie over each other. What a weaker card makes of them isn't measured yet.
+
+A lower graphics level doesn't help much either when the processor holds the frame. The farm again, the middle of 13 views:
+
+| Graphics level | The middle frame | The card, for everything | of it light and the sky's glow | Shadows |
+|---|---|---|---|---|
+| 21 | 8.1 ms | 4.3 ms | 2.2 ms | yes |
+| 10 | 7.4 | 2.9 | 1.8 | fewer |
+| 4 | 7.2 | 1.4 | 0.3 | none |
+| 1 | 7.1 | 1.4 | 0.3 | none |
+
+The card is spared two thirds of its work, and the frame gets 1 ms shorter. The triangles stay the same at every level. What a player loses with the shadows is told in [What Roblox doesn't tell you](traps.md).
 
 So a count can say where to look. Whether something has to go, only the frame's time says, on the machine the game is meant for.
 

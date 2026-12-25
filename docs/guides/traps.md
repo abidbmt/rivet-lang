@@ -126,6 +126,12 @@ return not Instance.new("Part").Anchored and workspace.FallenPartsDestroyHeight 
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## After a cut, a wall lacks half its boards
+
+The camera is put elsewhere at once, and for two or three pictures some of what stands there isn't drawn. Roblox leaves out what was hidden, and [asks for it beside the drawing](https://devforum.roblox.com/t/3300953), so the answer is probably that of the place before. No script sees it, and a film does. Let the picture go dark for the cut, and stay dark for a tenth of a second after it. The farm does so where [a death is shown again](https://github.com/abidbmt/rivet-lang/blob/main/examples/farm/death.rivet) with other eyes: look for `dim`.
+
+Seen: 2026-12-25, in a film of the farm
+
 ## Something is gone from one frame to the next
 
 A number that is none, `0 / 0`, got into a property: a frame that took 0 seconds, the way between two places that are one, a share of nothing. Roblox takes it without a word. A part put there is a million studs down, a sound keeps its loudness, a bar on the screen has no size. `rivet test` stops at the line:
@@ -142,6 +148,21 @@ return part.Position.Y < -1000
 ```
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## Whoever turns the graphics down sees into the dark
+
+At the graphics levels 4 and 1 Roblox draws no shadows at all. A cart's shadow on the grass is gone, and a room behind a window is half as bright again as at 21. So a soldier in a dark room stands out more for whoever turned the graphics down: a guess from the brightness, no soldier stood there. On the farm, in the same place:
+
+| Graphics level | The room behind the window, from 0 to 255 | The grass in the cart's shade | The grass in the sun |
+|---|---|---|---|
+| 21 | 103 | 36 | 90 |
+| 10 | 104 | 33 | 83 |
+| 4 | 160 | 67 | 66 |
+| 1 | 160 | 67 | 66 |
+
+Let no rule of the game depend on shade, and look at a game at level 1 before you hide anybody in the dark. The fog of [`rivet.sky`](sky.md) hides alike at every level.
+
+Seen: in Studio, 2026-12-25
 
 ## Far away, things move in jerks
 
@@ -229,6 +250,28 @@ return moved({ hull }) * 2 < moved(apart)
 ```
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## People on bones make single frames long
+
+Roblox packs the meshes that move by bones together by where they stand, and packs them anew whenever one moves. Only a `Model` with a `Humanoid` in it is packed by itself, once ([Roblox says so](https://create.roblox.com/docs/performance-optimization/improve)). In a fight of 35 soldiers the slowest frame in a hundred took 16.1 ms without and 12.8 with, and the usual one 8.2 either way. The Humanoid has nothing to do: no states, no name over the head, no health.
+
+```rivet,new
+fn pack_alone(body: Model) {
+    Humanoid(
+        EvaluateStateMachine: false,
+        DisplayDistanceType: .None,
+        HealthDisplayType: .AlwaysOff,
+        RequiresNeck: false,
+        BreakJointsOnDeath: false,
+        AutomaticScalingEnabled: false,
+        Parent: body,
+    )
+}
+```
+
+[`rivet.others`](soldier.md) does this for its soldiers.
+
+Seen: 2026-12-25, in the same fight on a PC, in and out every twelve seconds
 
 ## Glass has hard, torn edges
 
@@ -350,6 +393,33 @@ Seen: 2026-12-25, in films on a PC
 An attribute whose name has a letter that English doesn't, `sign.SetAttribute("öl", 3)`, ended the test server four times out of four: no error, no line in the log, and minutes later Roblox said "internal error". A name takes the letters A to Z, digits, `_`, `.`, `-` and `/`, at most 50 of them. With a space or another sign the line stops with an error. So what a player or a builder named doesn't go into one. A field of a `tag struct` always fits, and `rivet test` stops at every other name that Roblox doesn't take.
 
 Seen: 2026-12-25, on 0.751.0.7511605; the weekly check leaves it out, since it would end with it
+
+## Two ways are the same, and the angle between them is no number
+
+`a.Unit.Dot(b.Unit)` should be 1 at most. Rounded, it comes out a hair more for about one way in four, and `math.acos` of that is no number. Neither is `(1 + dot) ^ 1.5` when the two point apart, since what is under the power is then below 0. From there it goes into whatever it is multiplied with: a sound's volume, a part's place. Put it between the ends first:
+
+```rivet,new
+fn angle_between(a: Vector3, b: Vector3) -> number {
+    math.acos(math.clamp(a.Unit.Dot(b.Unit), -1, 1))
+}
+
+print("{angle_between(Vector3(1, 2, 3), Vector3(1, 2, 3)) < 0.001}")
+```
+
+`rivet test` stops where such a number is set on a property.
+
+```luau
+-- Still true?
+local random = Random.new(1)
+local over = 0
+for _ = 1, 1000 do
+	local way = Vector3.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1), random:NextNumber(-1, 1)).Unit
+	if way:Dot(way) > 1 then over += 1 end
+end
+return over > 0
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
 
 ## Told on other pages
 

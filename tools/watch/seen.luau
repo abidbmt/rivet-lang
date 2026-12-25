@@ -74,6 +74,47 @@ return function(S, sides)
 		return nil
 	end
 
+	-- A shape the game made itself: its triangles as shares of its size from its middle, each with its colour.
+	local told, shapes = {}, 0
+	local function made(shape): string
+		if told[shape] ~= nil then
+			return told[shape]
+		end
+		shapes += 1
+		told[shape] = `made|{shapes}`
+		local least, most = nil, nil
+		for _, at in shape.corners do
+			least = if least then vector.min(least, at) else at
+			most = if most then vector.max(most, at) else at
+		end
+		local middle, size = (least + most) / 2, vector.max(most - least, vector.one * 0.001)
+		local out = {}
+		for id, face in shape.faces do
+			local tint = ""
+			local list = shape.face_tints and shape.face_tints[id]
+			if list ~= nil then
+				local r, g, b = 0, 0, 0
+				for _, one in list do
+					local color = shape.tints[one]
+					r += color.R / #list
+					g += color.G / #list
+					b += color.B / #list
+				end
+				tint = string.format(" %.2f %.2f %.2f", r, g, b)
+			end
+			for last = 3, #face do
+				local words = {}
+				for _, corner in { face[1], face[last - 1], face[last] } do
+					local at = (shape.corners[corner] - middle) / size
+					table.insert(words, string.format("%.5f %.5f %.5f", at.x, at.y, at.z))
+				end
+				table.insert(out, table.concat(words, " ") .. tint)
+			end
+		end
+		say("M", told[shape], table.concat(out, ","))
+		return told[shape]
+	end
+
 	local function part(i, r, now: number, eye)
 		local props = r.props
 		local at = props.CFrame
@@ -110,7 +151,7 @@ return function(S, sides)
 					shape = mesh.props.MeshType.Name
 				end
 			end
-			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(props.Color or S.Color3.new(0.64, 0.635, 0.647)), string.format("%.2f", clear), shape, tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")))
+			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(props.Color or S.Color3.new(0.64, 0.635, 0.647)), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as) else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")))
 		elseif last.at ~= at then
 			say("@", id, placed(at))
 		end

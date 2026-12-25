@@ -3,7 +3,7 @@ use flight.{Body, axes}
 use plane.{Near}
 use sounds.{WHINE, HUM, PULL, BURN, AIR, HISS, RUSH, SHAKE, TEARS, BRAKE, HORN, NOSE, ROAR, RIP, FAR}
 use sounds.{GUN, GUNS, GUNEND, STRUCK, TICK, LOST, GROWL, SING, MOTOR, THROW}
-use sounds.{LIGHT, OUT, IN, PUFF, STRAIN, PANT, WHOOP, FUEL, BOOM}
+use sounds.{LIGHT, OUT, IN, PUFF, STRAIN, PANT, WHOOP, SAID, FUEL, BOOM}
 use units.{STUD, studs}
 use voice.{Beat, Past, Seat, Tone, Trail, Voice, Was, beats, hear_it, keep_was, sound, sound_past}
 
@@ -104,7 +104,7 @@ client fn outside(it: Passing) {
 }
 
 pub client fn build_sound() {
-    load_sounds([WHINE, GUN, GROWL])
+    load_sounds([WHINE, GUN, GROWL, SAID])
     in_seat(playing, voice.whine, WHINE, BEHIND)
     in_seat(playing, voice.hum, HUM, BEHIND)
     in_seat(playing, voice.pull, PULL, BEHIND)
@@ -155,6 +155,7 @@ pub client fn seat_of(near: Near) -> Seat {
         brake: inside.brake / 60,
         fuel: inside.fuel,
         fires: near.gun.fires,
+        saves: near.saves,
     )
 }
 
@@ -164,6 +165,7 @@ client fn once(beat: Beat) {
         Out => play(OUT, loud: if inside { 0.6 } else { 0.35 })
         Stops => play(GUNEND, loud: 0.6)
         Low => play(WHOOP, loud: 0.55)
+        Pull => play(SAID, loud: 0.8)
         Fuel => play(FUEL, loud: 0.45)
         In(hard) => breathe(IN, 0.1 + 0.35 * hard, 0.95 + 0.45 * hard)
         Puff(hard) => breathe(PUFF, 0.1 + 0.4 * hard, 0.95 + 0.35 * hard)

@@ -2,7 +2,7 @@ use sides.{Side}
 use squads.{Kind}
 use places.{Place}
 use shown.{shown, my_side, step_now, Shown}
-use news.{standing, last_news}
+use news.{standing, last_news, owner_of}
 use marks.{color_of}
 use calls.{last, Call, Shout}
 use wire.{Plight}
@@ -232,7 +232,7 @@ client fn words(text: string, size: int) -> TextLabel {
 }
 
 client fn place_sign(place: Place) -> Frame {
-    Frame(AutomaticSize: .XY, BackgroundColor3: color_of(place).Lerp(Color3(0, 0, 0), 0.2), BorderSizePixel: 0) {
+    Frame(AutomaticSize: .XY, BackgroundColor3: if owner_of(place) == nil { PAPER } else { color_of(place).Lerp(Color3(0, 0, 0), 0.25) }, BorderSizePixel: 0) {
         UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10), PaddingTop: UDim(0, 3), PaddingBottom: UDim(0, 3))
         words(place.name(), 17)
     }

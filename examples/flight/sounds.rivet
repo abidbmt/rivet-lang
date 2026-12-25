@@ -53,6 +53,14 @@ pub client let PANT = Recording(file: Flown.sheet, takes: [(81.28712, 82.29706),
 pub client let WHOOP = Recording(file: Flown.sheet, takes: [(93.8461, 94.6061)], says: .Danger, differs: 0, kind: .Voice)
 pub client let FUEL = Recording(file: Flown.sheet, takes: [(94.8061, 95.4661)], says: .Much, differs: 0, kind: .Voice)
 
+-- "Pull up! Pull up!", said by a free voice: art/spoken_sound.py makes it.
+asset struct Spoken {
+    @file("sounds/spoken.ogg")
+    sheet: Sound
+}
+
+pub client let SAID = Recording(file: Spoken.sheet, takes: [(0.1, 1.23)], says: .Danger, differs: 0, kind: .Voice)
+
 -- One faster than its own sound has gone by.
 pub client let BOOM = Recording(file: Flown.sheet, takes: [(90.6461, 93.6461)], near: 60, carries: 6000, says: .Danger, differs: 0.04)
 

@@ -549,7 +549,7 @@ What to know besides:
 - Roblox lets a client move its own character and sends the server where it is. Here the test moves it, on the server.
 - The first 8 players of a test have a side, and the rest are on the server alone.
 - With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost.
-- `--roblox` runs no player's side, since a server started for a test has no real players.
+- `--roblox` runs no player's side, since a server started for a test has no real players. A test that asks one something runs here alone, and says so. One that only tells it something, such as a `client remote fn` that pulls a trigger, runs there too, and nothing happens. So press the hands on the server when it's the server's work you check.
 
 What a player's side asks of Roblox and the stand-in doesn't have is listed before the tests run, each with the first line that asks for it:
 

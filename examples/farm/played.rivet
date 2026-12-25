@@ -668,19 +668,24 @@ test("a bullet that goes through the barn leaves its mark on both sides of both 
 }
 
 test("whoever stands behind boards is hit through them, and less hard") {
-    let ana = await join("Ana")
-    await task.wait(2)
-    let man = arena.of(ana)[1]
+    let man = dummy(0, 0)
+    man.near.side = .South
+    man.hands.legs.yaw = math.rad(90)
+    man.hands.legs.pitch = -0.05
+    man.hands.legs.aim = true
 
     -- On both sides of the barn's wall, and then on both sides of the yard's.
-    for (from, to, yaw, health) in [(metres(-6, 0, -20), metres(-12, 0, -20), 90, 46), (metres(-17, 0, -4), metres(-23, 0, -4), 90, 100)] {
+    for (from, to, low, health) in [(metres(-6, 0, -20), metres(-12, 0, -20), false, 46), (metres(-17, 0, -4), metres(-23, 0, -4), true, 100)] {
         let bot = dummy(0, 0)
         bot.near.body.at = to
         man.near.body.at = from
-        play(ana, [Cue(at: 0, yaw: math.rad(yaw), pitch: -0.05, aim: true, crouch: health == 100), Cue(at: 1.5, yaw: math.rad(yaw), pitch: -0.05, aim: true, crouch: health == 100, fire: true)])
-        await task.wait(2.2)
+        man.hands.legs.crouch = low
+        await task.wait(1.5)
+        let shots = man.own().rifle.shots
+        man.hands.gun.fire.press()
+        await task.wait(0.5)
         print("{bot.kept().health} of 100 left")
-        expect(bot.kept().health == health)
+        expect(man.own().rifle.shots == shots + 1 and bot.kept().health == health)
         arena.remove(bot)
     }
 }
@@ -1510,8 +1515,22 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     -- On to where her own screen saw her fall, which is after the server's: the word of it was on its way.
     expect(ends.time >= death.tick - 1 and ends.time < death.tick + RATE / 2 and ends.line > 0 and ends.why.len() > 1)
 
-    await task.wait(3)
+    -- The picture is dark as it goes over to their eyes.
+    var over = await what_shows(ana)
+
+    for _ in 1..150 {
+        if over.title != ends.title {
+            break
+        }
+
+        await task.wait(0.02)
+        over = await what_shows(ana)
+    }
+
+    expect(over.title != ends.title and over.dark > 0.5)
+    await task.wait(1)
     let theirs = await what_shows(ana)
+    expect(theirs.dark == 0)
     print("{theirs}, off by {off(theirs, death.shooter)}")
     expect(theirs.title == "As the one who shot you saw it, at half speed" and close(off(theirs, death.shooter)))
 
