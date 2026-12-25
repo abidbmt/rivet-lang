@@ -392,6 +392,11 @@ pub struct Fight[N, O, K, H, E] {
     -- On the server, when somebody falls, and by whom.
     fell: fn(Thing[N, O, K, H], Thing[N, O, K, H]) = |_, _| {}
 
+    -- What a blow does to whoever it hurt and left standing, besides its harm, and by whom: slows them, sets them
+    -- alight. It runs where the harm is done, on the server and for a player on their own machine too, so it changes
+    -- what `near` holds and nothing else. A blow that a shield or a parry stops is none.
+    struck: fn(Thing[N, O, K, H], Thing[N, O, K, H]) = |_, _| {}
+
     -- One step, before the legs'. How fast a blow throws them back, or `nil`. With `able: false` the hands hold
     -- nothing: no move begins, and the shield comes down. `also` are the presses of the game's own hands that begin the
     -- moves of `Kit.also`, in the same order.
@@ -1150,7 +1155,12 @@ pub struct Fight[N, O, K, H, E] {
                 }
 
                 if of.id == me.id or (at.server and self.fighting(of.near).up()) {
+                    let falls = self.fighting(of.near).health <= harm
                     self.hurt(by, of, harm, through, staggers != nil, then, of.id == me.id, blow, at)
+
+                    if not falls {
+                        self.struck(of, by)
+                    }
                 }
 
                 if of.id != me.id {

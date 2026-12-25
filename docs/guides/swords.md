@@ -154,7 +154,7 @@ The parts are plain structs. You hold them in your own, beside your own fields, 
 
 ```rivet
 -- swordsman.rivet
-use rivet.act.{Nothing, Press, Step, Thing}
+use rivet.act.{Nothing, Press, Since, Step, Thing}
 use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding, Paces}
 use rivet.moves.{Kit}
 use rivet.turns.{Habits}
@@ -204,6 +204,20 @@ pub struct Near {
     yaw: number = 0
 
     fight: Fighting = Fighting()
+
+    -- Since a stone last struck them.
+    dazed: Since = Since()
+
+    fn paces(self) -> Paces {
+        let paces = self.kind.paces()
+
+        if self.dazed.age() < 2 {
+            paces.walk /= 2
+            paces.run /= 2
+        }
+
+        paces
+    }
 }
 
 -- What only their own player knows, and what the hands ask.
@@ -229,6 +243,11 @@ pub let fight: Fight[Near, Own, Nothing, Hands, Clash] = Fight(
     faces: |near| near.yaw,
     foes: |near, other| near.kind == .Knight or other.kind == .Knight,
     told: |clash| clash,
+    struck: |man, by| {
+        if by.near.kind == .Slinger {
+            man.near.dazed.start()
+        }
+    },
 )
 
 -- Puts somebody on the field, in metres, well and with a whole shield.
@@ -241,7 +260,7 @@ pub fn stand(man: Swordsman, at: Vector3) {
 
 `Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom. All of these are asked several times a step, so they only look something up. When a kit has to be worked out, for somebody with rings on, give the fight `round: |near| ...` too: how wide a body is, without its kit. Everybody near asks that in each step, and in the crypt it was half of a step's time.
 
-A game with walls gives `free: |from, to| ...` too, how much of a straight way is free, 1 for all of it. Then a wall stops a blade and what is thrown. `fell: |man, by| ...` runs on the server when somebody falls.
+A game with walls gives `free: |from, to| ...` too, how much of a straight way is free, 1 for all of it. Then a wall stops a blade and what is thrown. `fell: |man, by| ...` runs on the server when somebody falls. `struck: |man, by| ...` runs when a blow hurts somebody who still stands: [what a blow does besides](#what-a-blow-does-besides).
 
 ## The step
 
@@ -262,7 +281,7 @@ fn step(man: Swordsman, at: Now) {
 
     if near.fight.up() and not near.fight.since.frozen() {
         near.yaw = fight.faced(near, near.yaw, hands)
-        near.velocity = fight.stride(near, near.velocity, near.yaw, hands, near.kind.paces())
+        near.velocity = fight.stride(near, near.velocity, near.yaw, hands, near.paces())
         near.at = fight.apart(man, near.at + near.velocity / RATE, at)
     }
 }
@@ -292,6 +311,24 @@ pub let arena = host(rules())
 ```
 
 `fight.step` does the hands, the blade and whatever comes at this one. Everything a fighter does goes on in it, so it runs for whoever has fallen too. With `able: false` the hands hold nothing, for somebody who opens a door. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. Nobody moves a player: whoever walks into a foe stops there or slides past, and players walk through their friends. Whom the game leads stands its ground, keeps an arm's length from a player, and a friend goes aside. Only a blow that lands moves a player, the way it came. On a ground with walls, give `apart` what keeps your bodies out of them, `walls: |to| free(to)`: then no wall pushes one body into another.
+
+## What a blow does besides
+
+The stone above slows whoever it strikes. The fight's `struck: |man, by| ...` runs for whoever a blow hurt and left standing, and only notes in their `near` that it happened, and since when. The legs then ask `near.paces()`, which is half as fast for two seconds. Another stone starts the time again.
+
+A blade that burns is the same, with a `burns: Since = Since()` in `Near`, `man.near.burns.start()` in `struck`, and this in the step:
+
+```rivet,piece
+if near.fight.up() and near.burns.age() < 4 {
+    near.fight.health -= 5 / RATE
+
+    if near.fight.health <= 0 {
+        near.fight.go(.Fallen)
+    }
+}
+```
+
+`struck` runs where the harm is done: on the server, and for a player on their own machine too, so they are slowed at once and not when the server's word comes. So it changes what `near` holds, and nothing else. A blow that a shield or a parry stops hurts nobody, and doesn't call it; one that beats the shield aside does. `fell` hears of blows alone, so whoever a fire kills is the step's to tell.
 
 ## Raiders who take turns
 
