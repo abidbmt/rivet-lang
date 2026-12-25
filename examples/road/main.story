@@ -191,9 +191,11 @@ a gunner's sight
       UIListLayout
       TextLabel  text ""  size {1, 0}, {0, 0}  hidden
       TextLabel  text "We have the bend. Now the ford."  size {1, 0}, {0, 0}
+    Frame  at {0.0125, 0}, {0.5, 0}  size {0.3275, 0}, {0, 0}
+      TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
-      TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
       TextLabel  text "turret 34 right     loading: armour piercing, 4 s     38 km/h"  size {1, 0}, {0, 0}
       TextLabel  text "1 Driver: program     2 Gunner: you     3 Loader: Rasmus Zeller     4 Commander: free"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.5, 0}  size {0, 4}, {0, 4}
