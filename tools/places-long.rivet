@@ -1,4 +1,6 @@
 -- Put into a copy of a game by tools/places.py: what each side holds every 20 seconds, with one player who does nothing.
+-- Both sides are one program here, so their scripts' memory is one number. Rivet has no name for it: places.py writes it
+-- into the last line's Luau.
 
 fn held() -> int {
     game.GetDescendants().len()
@@ -12,6 +14,10 @@ client {
 
 every(20) {
     print("HELD server {held()}")
+}
+
+every(20) {
+    print("HELD memory")
 }
 
 test("LONG: near four minutes, the most a test may take") {

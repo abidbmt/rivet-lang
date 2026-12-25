@@ -10,8 +10,8 @@
     python3 tools/places.py keys farm             what each of its keys changes on a new player's screen, pressed
                                                   12 seconds after they came; --at 90 presses later. A key
                                                   that changes nothing says so in the game, or isn't offered
-    python3 tools/places.py long farm             near four minutes of it: whether a side holds ever more
-                                                  Instances. Real frames after ten minutes, and how long
+    python3 tools/places.py long farm             near four minutes of it: whether it holds ever more
+                                                  Instances, or its scripts more memory. Real frames after ten minutes, and how long
                                                   Studio takes to stop, only the PC can say
     python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now,
                                                   under the path they know, and the one before is farm-old
@@ -312,10 +312,23 @@ def long(name):
     folder = os.path.join(CACHE, "long", name)
     bare_copy(name, folder)
     shutil.copyfile(os.path.join(ROOT, "tools/places-long.rivet"), os.path.join(folder, "places_long.rivet"))
-    out = subprocess.Popen(rivet_test("--ping", "100", folder), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    held = {"her": [], "server": []}
+    # The memory of the scripts, once all that was thrown away is let go of: a name of Luau's that Rivet doesn't have.
+    luau = os.path.join(CACHE, "long", f"luau-{name}")
+    with open(luau, "w") as f:
+        f.write(f"""#!/bin/sh
+for one in "$@"; do
+    if [ -f "$one" ]; then
+        sed -i 's|print("HELD memory")|collectgarbage("collect") print("HELD memory " .. collectgarbage("count") // 1024)|' "$(dirname "$one")"/*.luau
+    fi
+done
+exec {shutil.which(os.environ.get("RIVET_LUAU", "luau"))} "$@"
+""")
+    os.chmod(luau, 0o755)
+    out = subprocess.Popen(rivet_test("--ping", "100", folder), env=dict(os.environ, RIVET_LUAU=luau), stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True)
+    held = {"her": [], "server": [], "memory": []}
     for line in out.stdout:
-        if found := re.search(r"HELD (her|server) (\d+)", line):
+        if found := re.search(r"HELD (her|server|memory) (\d+)", line):
             held[found[1]].append(int(found[2]))
         elif " error" in line or "stopped early" in line:
             print(f"{name}: {line.strip()[:200]}")
@@ -348,7 +361,7 @@ def look(names):
 def long_all(names):
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         for name, held in zip(names, pool.map(long, names)):
-            print(f"\n{name}, Instances every 20 seconds")
+            print(f"\n{name}, every 20 seconds: Instances, and the memory of both sides' scripts in MB")
             for side, counts in held.items():
                 grows = len(counts) > 5 and min(counts[-3:]) > max(counts[2:5]) * 1.1
                 print(f"  {side:7} {' '.join(map(str, counts)) or 'did not run'}{'   GROWS' if grows else ''}")
