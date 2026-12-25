@@ -62,7 +62,8 @@ test("shade lies away from the sun, and only by what is high enough to throw it"
     shades.add(Vector3(60, 0, 0), Size(round: 1, high: 0.4))
 
     expect(shades.at(0, 0) == 1)
-    expect(shades.at(9, 0) == 1)
+    expect(shades.at(7, 0) > 0.99)
+    expect(shades.at(14, 0) == 0)
     expect(shades.at(-9, 0) == 0)
     expect(shades.at(0, 9) == 0)
     expect(shades.at(60, 0) == 0)

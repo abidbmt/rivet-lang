@@ -27,7 +27,7 @@ value struct Shade {
 }
 
 let DARKS = 8
-let DARKEST = 0.4      -- how much of its light the ground loses in the shade
+let DARKEST = 0.25     -- how much of its light the ground loses in the shade
 
 fn shaded(shade: Shade) -> Color3 {
     let tint = shade.land.tint()
