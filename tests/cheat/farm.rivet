@@ -2,7 +2,7 @@ use arena.{arena, screen}
 use bots.{bots}
 use field.{field}
 use harm.{hits}
-use known.{heard_as, knows_of}
+use known.{knows_of}
 use numbers.{METRE, numbers}
 use others.{stance_of}
 use rivet.act.{RATE}
@@ -11,6 +11,7 @@ use rivet.shapes.{shapes}
 use rivet.spring.{Spring, settled}
 use soldier.{Soldier, fallen, start}
 use view.{gun, played}
+use war_kit.noises.{heard_as}
 use war_kit.uniforms.{Side}
 
 -- What a player gains in the farm whose machine lies, beside an honest one.
@@ -418,7 +419,7 @@ test("told: what a player's machine knows of enemies that nobody could see or he
                 let eye = eye_at(one)
                 let head = eye_at(other)
                 let feet = other.near.body.feet(numbers.man.walking)
-                let (carries, _) = heard_as(other.near.body)
+                let (carries, _) = heard_as(other.near.body, numbers.man.walking)
                 told += 1
 
                 -- Leaves hide nobody for sure.

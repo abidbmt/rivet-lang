@@ -1,7 +1,8 @@
 -- Every number that tunes how the farm feels, each under its name. They can be changed while the game
 -- runs: the server and every player follow. Lengths are metres, times seconds, turns degrees.
 
-use rivet.rifle.{Handling}
+use rivet.rifle.{Aiming, Handling}
+use rivet.walk.{Walking}
 
 pub let METRE = 1 / 0.28    -- studs
 
@@ -114,4 +115,22 @@ pub struct Numbers {
     looking: Looking = Looking()
 }
 
-pub synced var numbers = Numbers()
+pub synced var numbers = Numbers(
+    -- The library's own numbers, written here because the panel turns only what a game writes (rivet.toml, `[sliders]`).
+    man: Handling(
+        walking: Walking(
+            run_speed: 4.8,
+
+            -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
+            climb_up_in: 1.1,
+            lean_in: 0.36,
+            lean_tilt: 5,
+        ),
+        aiming: Aiming(
+            weight: 1,
+            stride: 1,
+            shaken_by: 0.55,
+            calm_in: 3.5,
+        ),
+    ),
+)
