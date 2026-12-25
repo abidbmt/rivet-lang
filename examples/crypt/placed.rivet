@@ -1,4 +1,5 @@
 use built.{Masonry}
+use lamps.{FLAME, RING}
 use map.{CELL, DEEP, WIDE, is_stone, square}
 use masonry.{Piece, plan_crypt}
 use numbers.{METRE}
@@ -99,4 +100,78 @@ test("the steps and the shrine are seen from afar") {
     let plan = plan_crypt()
     expect(plan.steps != nil)
     expect(plan.shrine != nil)
+}
+
+-- What a lamp's light meets: only what throws a shadow and can be seen.
+fn casting() -> RaycastParams {
+    let walls = workspace.FindFirstChild("Crypt")!.GetChildren().filter(|thing| {
+        let part = thing as? Part ?? return false
+        part.CastShadow and part.Transparency < 1
+    })
+
+    let meets = RaycastParams()
+    meets.FilterType = .Include
+    meets.FilterDescendantsInstances = walls
+    meets
+}
+
+-- Whether a place is inside the wall, and not on its face. A pillar throws a shadow of its own.
+fn well_in(at: Vector3) -> bool {
+    let skin = 0.04 * METRE
+
+    for (x, z) in [(skin, skin), (skin, -skin), (-skin, skin), (-skin, -skin)] {
+        let column = square(at.X + x)
+        let row = square(at.Z + z)
+
+        if not is_stone(column, row) or is_pillar(column, row) {
+            return false
+        }
+    }
+
+    true
+}
+
+-- Where light that goes on through stone would come out into a room again, as far as a lamp reaches.
+fn comes_out(from: Vector3, way: Vector3, far: number) -> number? {
+    var inside = false
+
+    for i in 1..math.floor(far / (0.1 * METRE)) {
+        let at = from + way * i * 0.1 * METRE
+
+        if well_in(at) {
+            inside = true
+        } else if inside and not is_stone(square(at.X), square(at.Z)) {
+            return i * 0.1 * METRE
+        }
+    }
+
+    nil
+}
+
+test("no light goes through a wall") {
+    let plan = plan_crypt()
+    let meets = casting()
+    let leaks: [string] = []
+    let lamps = plan.torches.map(|at| at * FLAME)
+
+    for ring in plan.rings {
+        lamps.push(ring * RING)
+    }
+
+    for lamp in lamps {
+        for down in [0, -0.12, -0.3] {
+            for i in 0..359 {
+                let turn = math.rad(i + 0.5)
+                let way = Vector3(math.cos(turn), 0, math.sin(turn))
+                let out = comes_out(lamp, way, 14 * METRE) ?? continue
+                let line = (way + Vector3(0, down, 0)) * out
+
+                if lamp.Y + line.Y > 0 and workspace.Raycast(lamp, line, meets) == nil {
+                    leaks.push("{math.round(lamp.X / CELL)} {math.round(lamp.Z / CELL)} towards {i}")
+                }
+            }
+        }
+    }
+
+    expect(leaks.join(", ") == "")
 }

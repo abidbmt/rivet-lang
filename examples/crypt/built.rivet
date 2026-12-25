@@ -1,9 +1,9 @@
 use chest.{draw_chests}
 use lamps.{light_up}
-use map.{CELL, DEEP, WIDE, is_stone}
+use map.{CELL, DEEP, WIDE, is_stone, middle}
 use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
-use rooms.{Room}
+use rooms.{Room, Wall}
 
 -- The crypt, made from the map: dark blocks inside the walls on the server, which rays and light stop at, and the
 -- cut stone before them on each screen. The blocks collide, since that is a wall to rivet.sound; fighters go by the map.
@@ -56,7 +56,7 @@ let IRON = ["Torch", "Ring"]
 
 -- What throws a shadow. The walls, the floor and the roof do it with their dark blocks: did each stone throw its own, the
 -- joints would be black.
-let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps"]
+let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps", "Banner"]
 let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring"]
 
 let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints
@@ -91,6 +91,30 @@ fn shows(plan: Plan, column: int, row: int) -> bool {
     not alone and not plan.hollow.has(square_key(column, row))
 }
 
+-- How far a stone square's block stays behind its edge: a little before an open square, where the cut stones are, and not at
+-- all before stone, or light would go through between two blocks.
+fn inset(column: int, row: int) -> number {
+    if is_stone(column, row) { 0 } else { INSET }
+}
+
+-- The blocks of one row that are alike go on in one.
+fn alike(plan: Plan, column: int, other: int, row: int) -> bool {
+    shows(plan, column, row) == shows(plan, other, row) and is_stone(column, row - 1) == is_stone(other, row - 1) and is_stone(column, row + 1) == is_stone(other, row + 1)
+}
+
+-- The wall above and behind a grave: nothing is let in deeper than a metre and a tenth.
+fn close(wall: Wall, crypt: Instance) {
+    let column = wall.column + wall.over
+    let row = wall.row + wall.down
+    let at = middle(column, row)
+    let into = Vector3(wall.over, 0, wall.down)
+    let along = Vector3(math.abs(wall.down), 0, math.abs(wall.over))
+    let through = Vector3(math.abs(wall.over), 0, math.abs(wall.down))
+    let behind = 0.35 * METRE
+    let _ = block("Lintel", at + into * INSET / 2 + Vector3(0, (SPRING + TOP) / 2, 0), along * CELL + through * (CELL - INSET) + Vector3(0, TOP - SPRING, 0), crypt)
+    let _ = block("Back", at + into * (CELL - behind) / 2 + Vector3(0, SPRING / 2, 0), along * CELL + through * behind + Vector3(0, SPRING, 0), crypt)
+}
+
 pub fn build() {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     let plan = plan_crypt()
@@ -106,10 +130,12 @@ pub fn build() {
         for column in 0..WIDE {
             let stone = column < WIDE and is_stone(column, row) and seen(column, row)
 
-            if from >= 0 and (not stone or shows(plan, column, row) != shows(plan, from, row)) {
-                let long = (column - from) * CELL
-                let at = Vector3(from * CELL + long / 2, TOP / 2, (row + 0.5) * CELL)
-                let wall = block("Wall", at, Vector3(long - 2 * INSET, TOP, CELL - 2 * INSET), crypt)
+            if from >= 0 and (not stone or not alike(plan, column, from, row)) {
+                let left = from * CELL + inset(from - 1, row)
+                let right = column * CELL - inset(column, row)
+                let top = row * CELL + inset(from, row - 1)
+                let bottom = (row + 1) * CELL - inset(from, row + 1)
+                let wall = block("Wall", Vector3((left + right) / 2, TOP / 2, (top + bottom) / 2), Vector3(right - left, TOP, bottom - top), crypt)
 
                 if not shows(plan, from, row) {
                     wall.Transparency = 1
@@ -119,15 +145,14 @@ pub fn build() {
                 from = -1
             }
 
-            if stone and plan.closed.has(square_key(column, row)) {
-                let at = Vector3((column + 0.5) * CELL, (SPRING + TOP) / 2, (row + 0.5) * CELL)
-                let _ = block("Lintel", at, Vector3(CELL - 2 * INSET, TOP - SPRING, CELL - 2 * INSET), crypt)
-            }
-
             if stone and from < 0 {
                 from = column
             }
         }
+    }
+
+    for wall in plan.closed {
+        close(wall, crypt)
     }
 }
 
