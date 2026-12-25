@@ -34,7 +34,7 @@ MATERIALS = [
 # No lamp lights the rooms: what falls in at their windows is painted on their walls, and `Ambient` does the rest.
 LIGHT = {
     "Ambient": (0.30, 0.295, 0.285),
-    "OutdoorAmbient": (0.38, 0.41, 0.47),
+    "OutdoorAmbient": (0.46, 0.49, 0.55),
     "ColorShift_Top": (0.07, 0.04, 0),
     "Brightness": 2.9,
     "EnvironmentDiffuseScale": 1.0,

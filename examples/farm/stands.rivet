@@ -145,7 +145,7 @@ fn edge(stood: [Stood], run: Run, middle: Vector3) {
     for i in 1..pieces {
         let at = run.from + run.way() * (each * (i - 0.5))
 
-        for name in ["EdgeWall", "Fence"] {
+        for name in ["EdgeWall", "Fence", "FenceWires"] {
             stood.push(Stood(name: name, at: run.turn() * turned + at, size: Vector3(each / EDGE_PIECE, 1, 1)))
         }
     }
