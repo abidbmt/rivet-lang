@@ -3,9 +3,11 @@ use care.{hurt, lift}
 use evening.{evening, lend_hand, plan, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
+use places.{view_from}
 use goal_seen.{goal_words}
 use twenty.{Part, now}
 use valley.{Place}
+use ways.{ways}
 
 -- The twenty minutes of one squad, with a player who does nothing but get on.
 
@@ -90,6 +92,13 @@ test("the farm is taken and held, they come back for it twice, and then it all b
         at_peace(evening, plan)
         await task.wait(2)
         expect(now.part == .Quiet or wave == 2)
+
+        -- Wherever the attack left them, he who minds her holds a wall from which she sees them come.
+        if wave == 1 {
+            let mate = evening.of_squad(1).find(|man| man.minds == who_is(ana)!.id)!
+            print("{mate.name} at {mate.place() / METRE}")
+            expect(view_from(ways, mate.place(), Vector3.xAxis) >= 3)
+        }
     }
 
     let _ = await reach(.Boards, 60)

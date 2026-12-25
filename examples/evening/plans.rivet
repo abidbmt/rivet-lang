@@ -234,7 +234,7 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
     -- Nobody near enough to hear the other side knows its words.
     if squad.side == .South {
         talk(evening, squad, men, foes)
-        mind_players(evening, ways, squad, foes)
+        mind_players(evening, ways, squad, foes, goal)
     }
 
     -- Those who fire fire at where they were too, while others are in the open. A player who runs is one of them.
