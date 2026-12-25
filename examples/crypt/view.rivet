@@ -3,7 +3,8 @@ use fighter.{Fighter}
 use rivet.spring.{Follower, eased}
 use rivet.moves.{turn_from}
 use keys.{Keys}
-use map.{struck}
+use built.{look_out}
+use map.{let_in, struck}
 use numbers.{METRE, CAMERA_ASIDE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR, CAMERA_WIDE}
 use person.{played, plays}
 use rivet.camera.{View, Views}
@@ -26,6 +27,7 @@ client var mine = 0
 client var low = 0.0
 client let after = Follower(answer: COMES_AFTER)
 client var back = CAMERA_NEAR
+client var looks = Vector3.zAxis
 
 pub fn behind(chest: Vector3, way: CFrame, man: int, back: number = CAMERA_NEAR) -> View {
     View(from: chest, way: way, aside: CAMERA_ASIDE, back: back, climbs: true, wide: CAMERA_WIDE, of: man)
@@ -77,13 +79,16 @@ client fn shoulder(dt: number) -> View? {
     let over = Vector3(0, CAMERA_HIGH - 0.65 * METRE * eased(low), 0)
     let far = math.lerp(CAMERA_NEAR, CAMERA_FAR, math.min(crowd_at(man, at.Position) / CROWD, 1))
     back = math.lerp(far, back, math.exp(-2 * dt))
-    behind(followed(at.Position + over, dt), gaze.frame(), man.id, back)
+    let way = gaze.frame()
+    looks = way.LookVector
+    behind(followed(at.Position + over, dt), way, man.id, back)
 }
 
-client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "SeeThrough")
+client let views = Views(rules: [("shoulder", shoulder)], free: |from, to| let_in(from, to, looks), clears: "SeeThrough")
 
 pub client fn draw_view(dt: number) {
     views.draw(dt, shake: shaken())
+    look_out(views.shown ?? return)
 }
 
 client {

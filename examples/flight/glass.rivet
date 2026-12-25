@@ -1,6 +1,6 @@
 use dials.{Seen}
 use flight.{Body, Inside, axes}
-use gun.{Gun}
+use gun.{Gun, wounds}
 use pen.{Pen, pen}
 use units.{STUD, air_at, dial, feet, knots}
 
@@ -206,7 +206,7 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
     }
 
     if gun.hurt > 0.05 {
-        pen.say("HURT {math.round(gun.hurt * 100)}%", Vector2(24, 820), SMALL, .Left)
+        pen.say("HURT {math.round(gun.hurt * 100)}% {wounds(inside)}", Vector2(24, 820), SMALL, .Left)
     }
 
     -- The way it heads, along the foot.

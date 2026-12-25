@@ -197,7 +197,7 @@ fn strike(plane: Aircraft, at: Now) {
         -- Some have had this step already, and some have not.
         let body = other.near.body.copy()
         body.at += body.speed * studs(at.tick - other.kept().tick) / 60
-        let met = meets(plane.kept(), body, at.tick)
+        let (met, part) = meets(plane.kept(), body, at.tick)
 
         if met < 0.5 {
             continue
@@ -205,7 +205,7 @@ fn strike(plane: Aircraft, at: Now) {
 
         at.tell(.Hits(by: plane.id, of: other.id, tick: at.tick))
 
-        if hurts(its, met) {
+        if hurts(its, other.near.inside, met, part) {
             at.tell(.Down(by: plane.id, of: other.id))
             gun.downs += 1
             gun.left = Gun().left
@@ -239,6 +239,11 @@ fn serve(near: Near) {
     near.inside.fuel = math.max(near.inside.fuel, math.min(near.inside.fuel + 6, HALF))
     near.gun.left = math.min(near.gun.left + 2, Gun().left)
     near.gun.hurt = math.max(near.gun.hurt - 0.01, 0)
+    let inside = near.inside
+    inside.left_wing = math.max(inside.left_wing - 0.01, 0)
+    inside.right_wing = math.max(inside.right_wing - 0.01, 0)
+    inside.engine = math.max(inside.engine - 0.01, 0)
+    inside.tank = math.max(inside.tank - 0.01, 0)
 }
 
 -- Whether it is served, and still wants something.

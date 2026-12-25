@@ -1,6 +1,6 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
-use chipped.{chip_off, through_leaves}
+use chipped.{blow_up, chip_off, through_leaves}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
 use field.{Stuff, field}
@@ -193,6 +193,7 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
 
     if mine {
         hand.fires(number)
+        blow_up(from, way)
 
         -- The case lands to the right, half a second later.
         let lands = from + way.Cross(Vector3.yAxis).Unit * METRE - Vector3.yAxis * (1.4 * METRE)
@@ -206,6 +207,7 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
 
     if let gun = gun_of(of) {
         let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| field.sees(from, to))
+        blow_up(from, way)
     } else if field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
         flash_far(from)
     }

@@ -91,6 +91,9 @@ pub fn handle(wheels: Wheels, inside: Inside, speed: number, height: number, ask
     }
 }
 
+-- How high its middle is over the ground when it stands.
+let STANDS = 1.8
+
 -- What the ground does to it in this step, and whether that breaks it.
 pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Ground?, Broke?) {
     let at = body.at * STUD
@@ -103,9 +106,12 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
 
     let floor = floor_at(at)
 
-    if at.Y - floor > 12 {
+    -- The air under the wing feels the ground from a wing's span up.
+    let over = at.Y - floor - STANDS
+
+    if over > 10 {
         wheels.rests = 0
-        return (nil, nil)
+        return (if over < 25 { Ground(over: over) } else { nil }, nil)
     }
 
     -- The ground under it is a plane, leaning as the hill does.
@@ -126,7 +132,7 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
     }
 
     if floor < 1 {
-        return (nil, if above < 1 { .Sea } else { nil })
+        return (Ground(over: over), if above < 1 { .Sea } else { nil })
     }
 
     for point in NEVER {
@@ -197,7 +203,7 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
     }
 
     wheels.rests = math.clamp(carried / (mass * GRAVITY), 0, 1)
-    (Ground(force: force, turn: Vector3(-turn.Dot(back), turn.Dot(right), -turn.Dot(up)), rests: wheels.rests), nil)
+    (Ground(force: force, turn: Vector3(-turn.Dot(back), turn.Dot(right), -turn.Dot(up)), rests: wheels.rests, over: over), nil)
 }
 
 -- The speed for the last mile, in m/s: 125 knots, and 4 more for each 1,000 pounds of fuel.
