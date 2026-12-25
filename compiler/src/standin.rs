@@ -51,10 +51,16 @@ pub struct Sides<'a> {
     /// How long a test may run, by the wall's clock, before it is given up as
     /// `UNFINISHED`, which is no failure.
     pub patience: Option<Duration>,
+    /// Which tests run, by their place, when machines share a game's tests.
+    /// The others' outcome is `ELSEWHERE`.
+    pub runs: Option<&'a (dyn Fn(usize) -> bool + Sync)>,
 }
 
 /// The detail of a test that ran out of `Sides::patience`.
 pub const UNFINISHED: &str = "not finished";
+
+/// The detail of a test that `Sides::runs` leaves to another machine.
+pub const ELSEWHERE: &str = "runs elsewhere";
 
 /// The most players of one test whose side runs; the report says how many
 /// more played without. Each side is a whole client, and a test that fills a
@@ -742,7 +748,21 @@ fn run_in(
     // Lines are counted into one file, so then one test runs at a time.
     type Hits = std::collections::HashMap<u32, u64>;
     let one = std::sync::Mutex::new((Hits::new(), Hits::new()));
+    // What didn't run to its end here, and why.
+    let left = |i: usize, why: &str| Outcome {
+        name: names[i].clone(),
+        passed: true,
+        detail: why.to_string(),
+        on_roblox: false,
+        skipped: false,
+        unchecked: false,
+        part: false,
+        hides: false,
+    };
     let outcomes = crate::cores::on_each(names.len(), |i| {
+        if sides.and_then(|s| s.runs).is_some_and(|runs| !runs(i)) {
+            return Ok(left(i, ELSEWHERE));
+        }
         let file = dir.join(format!("task{}.luau", i + 1));
         std::fs::write(&file, crate::tests::uninlined(&task_file(module, i, sides)))
             .map_err(|e| e.to_string())?;
@@ -760,16 +780,7 @@ fn run_in(
         };
         let out = out.map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
         let Some(out) = out else {
-            return Ok(Outcome {
-                name: names[i].clone(),
-                passed: true,
-                detail: UNFINISHED.to_string(),
-                on_roblox: false,
-                skipped: false,
-                unchecked: false,
-                part: false,
-                hides: false,
-            });
+            return Ok(left(i, UNFINISHED));
         };
         let mut text = crate::tests::printed(&out);
         if let Some(hits) = &mut hits {
