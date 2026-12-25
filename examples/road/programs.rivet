@@ -20,6 +20,9 @@ let SHAKEN = 12          -- seconds after a hit until its crew gets out to mend 
 -- Metres. The next place that they hold is farther from the last one than that, so a player fights one place at a time.
 let HOLDERS_SEE = 330
 
+-- Metres a second, of a truck that comes to meet us.
+let HURRY = 12
+
 struct Trip {
     number: int
     driver: Driver
@@ -93,6 +96,19 @@ fn calm(number: int) -> bool {
     let fighter = fighters.find(|fighter| fighter.number == number) ?? return true
     let (_, car) = numbered(number) ?? return true
     fighter.sure == 0 or at_home(car)
+}
+
+-- One of the other side leaves its place and comes there, facing `way`.
+pub fn meet(number: int, at: number, way: number) {
+    let trip = trips.find(|trip| trip.number == number)
+    let driver = trip?.driver ?? fighters.find(|one| one.number == number)?.driver ?? return
+    driver.ahead = at
+    driver.home = at - way * 25
+    driver.returns = false
+
+    if trip != nil {
+        trip.fastest = HURRY
+    }
 }
 
 -- Whether a player sits in it.

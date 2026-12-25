@@ -177,14 +177,14 @@ the driver's dials, and an engine that boils
 a gunner's sight
   ScreenGui  "Told"
     UIScale
-    Frame  at {0.5, 0}, {0.5, 0}  size {0.94, 0}, {0.94, 0}
+    Frame  at {0.5, 0}, {0.5, 0}  size {0.88, 0}, {0.88, 0}
       UIAspectRatioConstraint
       UICorner
       UIStroke
     Frame  size {1, 0}, {1, 0}
     Frame  at {0.5, 0}, {0, 20}  size {1, -300}, {0, 0}
       UIListLayout
-      TextLabel  text "Take the ford: 1 left"  size {1, 0}, {0, 0}
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
       TextLabel  text "We have the bend. Now the ford."  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
@@ -193,12 +193,20 @@ a gunner's sight
       TextLabel  text "1 Driver: program     2 Gunner: you     3 Loader: Rasmus Zeller     4 Commander: free"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.5, 0}  size {0, 4}, {0, 4}
     Frame  at {0.5, 0}, {0.52, 0}  size {0, 60}, {0, 1}
+      Frame  size {0, 16}, {1, 0}
+      Frame  at {1, 0}, {0, 0}  size {0, 16}, {1, 0}
     TextLabel  text "400"  at {0.5, -36}, {0.52, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.54, 0}  size {0, 60}, {0, 1}
+      Frame  size {0, 16}, {1, 0}
+      Frame  at {1, 0}, {0, 0}  size {0, 16}, {1, 0}
     TextLabel  text "600"  at {0.5, 36}, {0.54, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.57, 0}  size {0, 60}, {0, 1}
+      Frame  size {0, 16}, {1, 0}
+      Frame  at {1, 0}, {0, 0}  size {0, 16}, {1, 0}
     TextLabel  text "800"  at {0.5, -84}, {0.57, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.61, 0}  size {0, 60}, {0, 1}
+      Frame  size {0, 16}, {1, 0}
+      Frame  at {1, 0}, {0, 0}  size {0, 16}, {1, 0}
     TextLabel  text "1000"  at {0.5, 84}, {0.61, 0}  size {0, 0}, {0, 0}
     TextLabel  text ""  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}  hidden
     TextLabel  text "1200 m ►"  at {0.9, 0}, {0.5, 0}  size {0, 0}, {0, 0}

@@ -28,7 +28,7 @@ let HIGH = 1.62          -- the eye of a man on foot
 let WIDE = 70            -- degrees from the top of the picture to the bottom
 let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = [8.0, 4.0]  -- and in the commander's glasses, for each step of their zoom
-pub let ROUND = 0.94     -- how much of the picture's height the sight's round one takes
+pub let ROUND = 0.88     -- how much of the picture's height the sight's round one takes
 let HOLDS = 0.3          -- seconds: the sight's button held for longer is let go to lower it
 let FAR = 1000           -- metres: where the gun and the picture from behind meet when there is nothing in the way
 
@@ -37,6 +37,7 @@ let INTO = 1 / 0.55 / RATE
 let BACK = 1 / 0.2 / RATE
 
 pub client var behind = false
+client var lost = false
 
 -- As a share of the picture from its middle: where the gunner wants the gun, or from behind, where the gun points. `nil`
 -- when it is there, or for the others.
@@ -98,10 +99,11 @@ client fn from_seat(_: number) -> View? {
     let (found, place, man) = mine() ?? return nil
     let seat = found.car.number * 10 + man.seat!.place
 
-    -- The gunner looks where the gun does, and the picture stays level.
+    -- The gunner looks where the gun does, and the picture stays level. He is at the sight and away from it at once: a
+    -- moment of black costs him the shot.
     if let turret = aimed() {
         let from = if zoom > 0 { found.gun() * (turret.sight * METRE) } else { found.over(turret) }
-        return View(from: from, way: CFrame.fromOrientation(man.body.pitch, man.body.yaw, 0), wide: WIDE, of: seat, inside: true)
+        return View(from: from, way: CFrame.fromOrientation(man.body.pitch, man.body.yaw, 0), wide: WIDE, of: seat, inside: true, comes: 0)
     }
 
     let head = found.at.Rotation.Lerp(level(found.at), STEADY)
@@ -141,11 +143,11 @@ client fn through_sight(dt: number) -> View? {
 
     let view = from_seat(dt) ?? return nil
     view.wide = steps[zoom]
-    view.comes = 0.12
 
     -- Glasses are held steady, or nobody could see through them.
     if aimed() == nil {
         view.rides = level(found.at)
+        view.comes = 0.12
     }
 
     view
@@ -200,10 +202,22 @@ client fn settle(man: Man) {
     sat = man.seat
 }
 
+-- A car that is lost he sees from outside, so that he knows what became of it. In the next one he sits as before.
+client fn see_loss() {
+    let gone = if let (found, _, _) = mine() { found.car.lost } else { false }
+
+    if gone != lost {
+        lost = gone
+        behind = gone
+        zoom = 0
+    }
+}
+
 pub client fn look(dt: number) {
     let my_mover = me() ?? return
     let man = man_of(screen.near(my_mover)) ?? return
     settle(man)
+    see_loss()
     let aims = aimed() != nil
 
     -- From the sight, the gun has to come along before he can look further on.
