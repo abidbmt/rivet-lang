@@ -59,6 +59,7 @@ client var sent = 0.0            -- and an order given
 client var box_from: Vector2? = nil
 client var box_to = Vector2(0, 0)
 client var front_from: Vector3? = nil   -- where the press began that sends them
+pub client var drew_front = false       -- whether this player ever gave a front
 
 -- What a click would do, where the mouse is.
 enum Aim {
@@ -238,6 +239,10 @@ client fn send() {
         }
 
         lead(picked, goals)
+    }
+
+    if end != nil {
+        drew_front = true
     }
 
     show_mark()
