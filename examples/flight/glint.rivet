@@ -1,10 +1,15 @@
 use units.{STUD}
 
--- The sun's road on the sea. For each piece of water it is worked out how many of its waves lean so that they throw the sun
--- into the eye, by how often waves lean how far (Cox and Munk, 1954). So it lies where it does on a real sea, narrow and
--- long under a low eye, wide under a high one, and its flashes stay on the water while the eye goes past them.
+-- The waves of the sea, and the sun's road on them: pictures that lie still on the water, laid in strips round the eye. How
+-- strong the road is, is worked out for each piece of water: how many of its waves lean so that they throw the sun into the
+-- eye, by how often waves lean how far (Cox and Munk, 1954). So it lies where it does on a real sea, narrow and long under a
+-- low eye, wide under a high one, and its flashes stay on the water while the eye goes past them.
 
 asset struct Shine {
+    -- Waves by daylight: their backs are lighter than the sea, their fronts darker, and a few break.
+    @file("art/sea-waves.png")
+    waves: Image
+
     -- The few steep waves that flash by themselves, and the many that gleam together.
     @file("art/sea-flash.png")
     flash: Image
@@ -21,21 +26,29 @@ asset struct Shine {
 }
 
 -- Strips of water that point to the sun, side by side: `wide` metres from one to the next, for all that lies between `from`
--- and `to` metres away. Each is twice as wide and soft to its sides, so that two make one brightness.
+-- and `to` metres away. Each is twice as wide and soft to its sides, so that two make one brightness. They begin `behind`
+-- metres behind the eye.
 struct Net {
     wide: number
     from: number
     to: number
     long: number
+    behind: number = 0
+    many: int = 18
 }
 
-let NETS = [
+let ROAD = [
     Net(wide: 60, from: 0, to: 1000, long: 1440),
     Net(wide: 300, from: 1000, to: 5500, long: 7200),
     Net(wide: 1500, from: 5500, to: 1e9, long: 36000),
 ]
 
-let STRIPS = 18
+-- Waves lie all round the eye.
+let WAVES = [
+    Net(wide: 110, from: 0, to: 950, long: 2640, behind: 1320, many: 24),
+    Net(wide: 480, from: 950, to: 4300, long: 11520, behind: 5760, many: 24),
+]
+
 let KEYS = 20
 
 -- How much waves lean in a wind of 5 m/s: the mean square of their slope.
@@ -47,8 +60,11 @@ struct Strip {
     count: int
     near: Attachment
     away: Attachment
-    gleam: Beam
-    flash: Beam
+
+    -- The waves of this strip, or else the sun on them.
+    waves: Beam? = nil
+    gleam: Beam? = nil
+    flash: Beam? = nil
 }
 
 client let strips: [Strip] = []
@@ -103,23 +119,39 @@ client fn beam(near: Attachment, away: Attachment, net: Net, picture: string, br
 pub client fn build_glint(into: Instance) {
     let bed = Part(Name: "Glint", Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, CastShadow: false, Transparency: 1, Size: Vector3.one, CFrame: CFrame(), Parent: into)
 
-    for (which, net) in NETS.enumerate() {
-        let far = which == NETS.len()
+    for (which, net) in ROAD.enumerate() {
+        let far = which == ROAD.len()
 
-        for k in 1..STRIPS {
+        for k in 1..net.many {
             let near = Attachment(Parent: bed)
             let away = Attachment(Parent: bed)
-
-            strips.push(Strip(
-                net: net,
-                turn: which,
-                count: k,
-                near: near,
-                away: away,
-                gleam: beam(near, away, net, if far { Shine.gleam_far } else { Shine.gleam }, 1, bed),
-                flash: beam(near, away, net, if far { Shine.flash_far } else { Shine.flash }, 3, bed),
-            ))
+            let gleam = beam(near, away, net, if far { Shine.gleam_far } else { Shine.gleam }, if far { 1.6 } else { 1 }, bed)
+            let flash = beam(near, away, net, if far { Shine.flash_far } else { Shine.flash }, 3, bed)
+            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, gleam: gleam, flash: flash))
         }
+    }
+
+    for (which, net) in WAVES.enumerate() {
+        for k in 1..net.many {
+            let near = Attachment(Parent: bed)
+            let away = Attachment(Parent: bed)
+            let waves = beam(near, away, net, Shine.waves, 1, bed)
+            waves.LightEmission = 0
+            waves.Color = ColorSequence(Color3(1, 1, 1))
+            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, waves: waves))
+        }
+    }
+}
+
+-- Where the keys of a strip lie, 0 to 1: closer together near the eye.
+fn key_at(net: Net, k: int) -> number {
+    let t = (k - 1) / (KEYS - 1)
+
+    if net.behind == 0 {
+        t ^ 1.5
+    } else {
+        let off = t * 2 - 1
+        0.5 + math.sign(off) * math.abs(off) ^ 1.5 / 2
     }
 }
 
@@ -132,40 +164,50 @@ client fn show_strip(strip: Strip, eye: Vector3, origin: Vector3, sun: Vector3, 
 
     -- Of all the strips of the sea this one is the nearest that is its own. Strips begin at different places of the picture.
     let place = math.round(eye.Dot(side) / wide)
-    let which = strip.count + math.round((place - strip.count) / STRIPS) * STRIPS
+    let which = strip.count + math.round((place - strip.count) / net.many) * net.many
     let shift = (which * 0.618) % 1 * wide * 2
-    let start = math.floor((eye.Dot(along) - shift) / (wide * 2)) * wide * 2 + shift
+    let start = math.floor((eye.Dot(along) - net.behind / STUD - shift) / (wide * 2)) * wide * 2 + shift
     let foot = along * start + side * (which * wide)
-    let off = math.abs(which * wide - eye.Dot(side)) / (wide * STRIPS / 2)
+    let off = math.abs(which * wide - eye.Dot(side)) / (wide * net.many / 2)
     let edge = 1 - rises(off, 0.75, 1)
-    let gleams: [NumberSequenceKeypoint] = []
-    let flashes: [NumberSequenceKeypoint] = []
+    let first: [NumberSequenceKeypoint] = []
+    let second: [NumberSequenceKeypoint] = []
     var most = 0.0
 
     for k in 1..KEYS {
-        -- Closer together near the eye.
-        let t = ((k - 1) / (KEYS - 1)) ^ 1.5
+        let t = key_at(net, k)
         let spot = foot + along * (t * long)
         let away = (Vector3(spot.X, eye.Y, spot.Z) - eye).Magnitude * STUD
-        let part = share(net, away) * edge * clear * math.exp(-away / 26000)
-        let light = if part > 0.002 { glow(eye, spot, sun) } else { 0 }
-        let gleam = part * (1 - math.exp(-light * 9))
-        let flash = part * (1 - math.exp(-light * 90))
-        most = math.max(most, flash)
-        gleams.push(NumberSequenceKeypoint(t, 1 - gleam))
-        flashes.push(NumberSequenceKeypoint(t, 1 - flash))
+        let part = share(net, away) * edge * clear
+
+        if strip.waves != nil {
+            most = math.max(most, part)
+            first.push(NumberSequenceKeypoint(t, 1 - part))
+        } else {
+            let seen = part * math.exp(-away / 26000)
+            let light = if seen > 0.002 { glow(eye, spot, sun) } else { 0 }
+            let gleam = seen * (1 - math.exp(-light * 9))
+            let flash = seen * (1 - math.exp(-light * 90))
+            most = math.max(most, flash)
+            first.push(NumberSequenceKeypoint(t, 1 - gleam))
+            second.push(NumberSequenceKeypoint(t, 1 - flash))
+        }
     }
 
-    strip.gleam.Enabled = most > 0.01
-    strip.flash.Enabled = most > 0.01
+    for (drawn, keys) in [(strip.waves ?? strip.gleam, first), (strip.flash, second)] {
+        let beam = drawn ?? continue
+        beam.Enabled = most > 0.01
+
+        if most > 0.01 {
+            beam.Transparency = NumberSequence(keys)
+        }
+    }
 
     if most > 0.01 {
         let lies = CFrame.fromMatrix(Vector3.zero, along, side * -1, Vector3.yAxis * -1)
-        let from = foot + Vector3(0, 0.8, 0) - origin
+        let from = foot + Vector3(0, if strip.waves != nil { 0.8 } else { 1.4 }, 0) - origin
         strip.near.CFrame = lies + from
         strip.away.CFrame = lies + (from + along * long)
-        strip.gleam.Transparency = NumberSequence(gleams)
-        strip.flash.Transparency = NumberSequence(flashes)
     }
 }
 
@@ -175,7 +217,7 @@ pub client fn show_glint(eye: Vector3, origin: Vector3, clear: number) {
     let sun = Lighting.GetSunDirection()
     let all = origin != counted_from
     counted_from = origin
-    turn = turn % NETS.len() + 1
+    turn = turn % 3 + 1
 
     for strip in strips {
         if all or strip.turn == turn {
@@ -213,7 +255,7 @@ test("the three nets share the sea between them, and none of it twice") {
     for away in [0, 500, 900, 1200, 3000, 5000, 7000, 20000] {
         var total = 0.0
 
-        for net in NETS {
+        for net in ROAD {
             total += share(net, away)
         }
 

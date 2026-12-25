@@ -32,21 +32,10 @@ asset struct Land {
 
     @file("art/land-3.jpg")
     third: Image
-
-    -- What place/MaterialService/Sea.rbxmx is made of.
-    @file("art/sea-color.jpg")
-    color: Image
-
-    @file("art/sea-normal.jpg")
-    normal: Image
-
-    @file("art/sea-rough.jpg")
-    rough: Image
 }
 
 let FAR = 16384
 let CELL = 4096
-let WAVE = 2048
 let AROUND = 72000 / STUD
 let SPECKS = 70
 let ROOM = 420
@@ -69,8 +58,6 @@ struct Isle {
 
 client let world = Folder(Name: "World", Parent: workspace)
 client let isles: [Isle] = []
-client let waves: [Instance] = []
-client var waves_at = Vector3(1e9, 0, 1e9)
 client let specks: [Instance] = []
 client let speck_at: [Vector3] = []
 client var sea: Part? = nil
@@ -155,22 +142,11 @@ client fn draw_large(thing: Instance, picture: string, at: Vector3) {
 }
 
 client fn build_sea() {
-    -- One plate to the end of sight, and near the player waves on it, which end softly, in a circle. glint.rivet puts the
-    -- sun on both: Roblox itself would light only the waves, and only 900 m out.
+    -- One plate to the end of sight. glint.rivet lays the waves and the sun's road on it.
     let water = plain(Vector3(2000, 1, 2000), SEA)
     water.Reflectance = 0.06
     BlockMesh(Scale: Vector3(600, 1, 600), Parent: water)
     sea = water
-
-    for k in 0..120 {
-        let wave = plain(Vector3(WAVE, 1, WAVE), Color3(1, 1, 1))
-        wave.Material = .Sand
-        wave.MaterialVariant = "Sea"
-        let out = Vector2(k % 11 - 5, k // 11 - 5).Magnitude
-        wave.Transparency = math.clamp((out - 1) * 0.22, 0, 1)
-        waves.push(wave)
-    }
-
     build_glint(world)
 }
 
@@ -194,7 +170,7 @@ pub client fn build_world() {
 
     for _ in 1..SPECKS {
         let speck = plain(Vector3(0.35, 0.35, 0.35), Color3(0.93, 0.95, 0.97))
-        speck.Transparency = 0.55
+        speck.Transparency = 0.85
         specks.push(speck)
         speck_at.push(Vector3(dice.NextNumber(), dice.NextNumber(), dice.NextNumber()) * ROOM)
     }
@@ -202,27 +178,6 @@ pub client fn build_world() {
 
 fn snapped(value: number, by: number) -> number {
     math.floor(value / by + 0.5) * by
-}
-
-client fn move_sea(at: Vector3) {
-    if let water = sea {
-        water.CFrame = CFrame(Vector3(at.X, -0.5, at.Z) - origin)
-    }
-
-    let under = Vector3(snapped(at.X, WAVE), -0.2, snapped(at.Z, WAVE)) - origin
-
-    if under == waves_at {
-        return
-    }
-
-    waves_at = under
-    let places: [CFrame] = []
-
-    for k in 0..120 {
-        places.push(CFrame(under + Vector3(k % 11 - 5, 0, k // 11 - 5) * WAVE))
-    }
-
-    workspace.BulkMoveTo(waves, places, .FireCFrameChanged)
 }
 
 -- Before anything else of a frame: where the world is around `at`.
@@ -266,7 +221,9 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
         workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
     }
 
-    move_sea(at)
+    if let water = sea {
+        water.CFrame = CFrame(Vector3(at.X, -0.5, at.Z) - origin)
+    }
 
     -- The specks stand in the air; one that is left behind comes again in front. Each is drawn as long
     -- as it moves in a frame of a sixtieth, as an eye would see it.

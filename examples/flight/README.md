@@ -34,8 +34,8 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
 | [world.rivet](world.rivet) | The sea, nine islands with trees and houses, the light and the haze, kept near the player |
 | [clouds.rivet](clouds.rivet) | Clouds one flies round, under and into, and their shadows on the sea |
-| [heaps.rivet](heaps.rivet) | What the clouds grew from, written by art/clouds.py |
-| [glint.rivet](glint.rivet) | The sun's road on the sea, worked out for each piece of water from the sun and the eye |
+| [heaps.rivet](heaps.rivet) | The balls that fill each cloud, by which the game knows how deep in it the eye is, written by art/clouds.py |
+| [glint.rivet](glint.rivet) | The waves, and the sun's road on them, worked out for each piece of water from the sun and the eye |
 | [field.rivet](field.rivet) | The airfield on the island Haven |
 | [hills.rivet](hills.rivet) | How high the ground stands at a place, for landing and crashing, read from [heights.rivet](heights.rivet), which art/land.py writes |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
