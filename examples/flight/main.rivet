@@ -49,11 +49,7 @@ sky.before = |tick| {
 
 sky.run()
 
--- Roblox's shift lock would swallow Shift, which is the throttle.
-StarterPlayer.EnableMouseLockOption = false
-
 on Players.entered |player, stay| {
-    player.DevEnableMouseLock = false
     let mine = sky.add(player)
     begin(mine, sky.at.things(), true)
 
@@ -103,8 +99,8 @@ client input struct Keys {
     @keys(.T, .DPadDown, touch: "Friend")
     meet: bool
 
-    -- These two are for the mouse alone: Start and Select are Roblox's own on a controller, and do nothing here.
-    @keys(.Two, .ButtonStart, touch: nil)
+    -- These two are for the mouse alone, and do nothing on a controller.
+    @keys(.Two, .ButtonR1, touch: nil)
     chase: bool
 
     @keys(.N, .ButtonSelect, touch: nil)

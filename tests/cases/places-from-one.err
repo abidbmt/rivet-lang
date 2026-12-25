@@ -1,0 +1,28 @@
+places-from-one.rivet:9:13: error[numbers]: a list's places start at 1, so there is no `[0]`
+  9 | print(names[0])
+    |             ^
+   help: `names[1]` is the first, and `names.first()` is nil when there is none
+places-from-one.rivet:10:13: error[numbers]: a list's places start at 1, so there is no `[-1]`
+  10 | print(names[-1])
+     |             ^^
+    help: `names.last()` is the last, or nil when there is none
+places-from-one.rivet:11:13: error[numbers]: a list's places start at 1, so there is no `[-2]`
+  11 | print(names[-2])
+     |             ^^
+    help: `names[names.len() - 1]` counts from the end
+places-from-one.rivet:12:13: error[numbers]: a list's places start at 1, so there is no `[-1]`
+  12 | print(names[(-1)] ?? "nobody")
+     |             ^^^^
+    help: `names.last()` is the last, or nil when there is none
+places-from-one.rivet:13:17: error[numbers]: a list's places start at 1, so there is no `[0]`
+  13 | print(bag.items[0] ?? "nothing")
+     |                 ^
+    help: `bag.items.first()` is the first, or nil when there is none
+places-from-one.rivet:14:11: error[numbers]: a list's places start at 1, so there is no `[0]`
+  14 | bag.items[0] = "lamp"
+     |           ^
+    help: `bag.items[1]` is the first
+places-from-one.rivet:15:11: error[numbers]: a list's places start at 1, so there is no `[-1]`
+  15 | bag.items[-1] = "lamp"
+     |           ^^
+    help: `bag.items[bag.items.len()]` is the last

@@ -112,6 +112,7 @@ const GLOBALS: &[&str] = &[
     "TweenInfo",
     "PhysicalProperties",
     "Rect",
+    "User",
     "DateTime",
     "InstanceHandle",
     "Random",

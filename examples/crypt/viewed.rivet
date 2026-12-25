@@ -1,5 +1,6 @@
 use kinds.{KINDS}
-use map.{CELL, is_stone, let_in, square, walls_before}
+use built.{blocks_in}
+use map.{CELL, DEEP, WIDE, Stretch, is_stone, let_in, middle, square, walls_before}
 use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
 use view.{behind}
 use rivet.camera.{Views}
@@ -127,4 +128,53 @@ test("with a wall at their back the player stays in the picture, whichever way t
             }
         }
     }
+}
+
+-- The blocks that are drawn, for a camera that looks out of these walls.
+fn drawn_from(walls: [Stretch]) -> RaycastParams {
+    let gone = blocks_in(walls)
+    let all = workspace.FindFirstChild("Crypt")!.GetChildren()
+    let meets = RaycastParams()
+    meets.FilterType = .Include
+    meets.FilterDescendantsInstances = all.filter(|one| (one as? Part)?.Transparency == 0 and not gone.any(|block| block == one))
+    meets
+}
+
+test("no block stands between the camera and the player, at any wall of the crypt") {
+    var spots = 0
+    var bad = 0
+
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            for (over, down) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                if is_stone(column, row) or not is_stone(column + over, row + down) or (column * 5 + row * 3 + over + down * 2) % 9 != 0 {
+                    continue
+                }
+
+                spots += 1
+                let into = Vector3(over, 0, down)
+                let feet = middle(column, row) + into * (CELL / 2 - 0.31 * METRE)
+
+                for turn in 0..11 {
+                    let way = CFrame.Angles(0, math.rad(turn * 30 + spots % 30), 0) * CFrame.Angles(-0.15, 0, 0)
+                    let views = Views(rules: [("shoulder", |_| behind(feet + Vector3(0, CAMERA_HIGH, 0), way, 1))], free: |a, b| let_in(a, b, way.LookVector))
+
+                    for _ in 1..15 {
+                        views.move(1 / 15)
+                    }
+
+                    let eye = views.shown!.Position
+                    let meets = drawn_from(walls_before(eye, way.LookVector))
+
+                    for high in [1.2, 1.7] {
+                        if workspace.Raycast(eye, feet + Vector3(0, high * METRE, 0) - eye, meets) != nil {
+                            bad += 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    expect(spots > 30 and bad == 0)
 }

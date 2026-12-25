@@ -1,3 +1,4 @@
+use learned.{LEARNED}
 use track.{Line, Track, through}
 
 -- Where a part begins and ends, for what stands beside it. "gap" is where the road is open.
@@ -37,7 +38,7 @@ pub fn part(name: string) -> (number, number) {
 -- hairpin as wide as a square, a jump over the road one has just slid through, a wall to rest on at full speed, a hook, a
 -- climb, and a screw of one long slide down, once round and under the road one came by. A program writes this file.
 pub fn course() -> Track {
-    through(Line(
+    let track = through(Line(
         apart: 79.8598,
         points: [
             (0, 95.11, 0, 0, 1, 0),
@@ -343,4 +344,7 @@ pub fn course() -> Track {
         catch_wide: 110,
         catch_curl: 200,
     ))
+
+    track.known = LEARNED
+    track
 }

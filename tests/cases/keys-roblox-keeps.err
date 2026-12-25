@@ -1,0 +1,28 @@
+keys-roblox-keeps.rivet:3:12: error[input]: `.Escape` is Roblox's own: it opens Roblox's menu, whatever a game binds
+  3 |     @keys(.Escape, .ButtonStart, touch: "Menu")
+    |            ^^^^^^
+   help: bind another key, such as `.M`
+keys-roblox-keeps.rivet:3:21: error[input]: `.ButtonStart` is Roblox's own: it opens Roblox's menu, whatever a game binds
+  3 |     @keys(.Escape, .ButtonStart, touch: "Menu")
+    |                     ^^^^^^^^^^^
+   help: bind another button, such as `.ButtonY` or `.DPadUp`
+keys-roblox-keeps.rivet:6:12: error[input]: `.F9` is Roblox's own: it opens Roblox's console, whatever a game binds
+  6 |     @keys(.F9, .ButtonB, vr: .ButtonStart, touch: "Notes")
+    |            ^^
+   help: bind another key, such as `.M`
+keys-roblox-keeps.rivet:6:31: error[input]: `.ButtonStart` is Roblox's own: it opens Roblox's menu, whatever a game binds
+  6 |     @keys(.F9, .ButtonB, vr: .ButtonStart, touch: "Notes")
+    |                               ^^^^^^^^^^^
+   help: bind another button, such as `.ButtonY` or `.DPadUp`
+keys-roblox-keeps.rivet:9:13: error[input]: `.F11` is Roblox's own: it fills the screen, and shows the desktop on a Mac, whatever a game binds
+  9 |     @keys((.F11, .F12), (.ButtonL1, .ButtonR1), touch: nil)
+    |             ^^^
+   help: bind another key, such as `.M`
+keys-roblox-keeps.rivet:9:19: error[input]: `.F12` is Roblox's own: it records a video, whatever a game binds
+  9 |     @keys((.F11, .F12), (.ButtonL1, .ButtonR1), touch: nil)
+    |                   ^^^
+   help: bind another key, such as `.M`
+keys-roblox-keeps.rivet:12:12: error[input]: `.Print` is Roblox's own: it takes a picture of the screen, whatever a game binds
+  12 |     @keys(.Print, .ButtonY, touch: "Picture")
+     |            ^^^^^
+    help: bind another key, such as `.M`

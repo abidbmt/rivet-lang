@@ -1,0 +1,21 @@
+-- Luau stops on a pattern it can't read, and only once a text gets that far.
+let text = "fuel 50% (half)"
+
+print(string.find(text, "50%") != nil)
+print(string.match(text, "[%a") ?? "")
+print(string.match(text, "%b(") ?? "")
+print(string.match(text, "%f%a") ?? "")
+print(string.match(text, "(%a+") ?? "")
+print(string.match(text, "%a+)") ?? "")
+print(string.gsub(text, "fuel", "100% %x"))
+print(string.gsub(text, "(half", "full"))
+
+let words = string.gmatch(text, "%")
+
+-- These are as Luau has them.
+print(string.find(text, "50%", 1, true) != nil)
+print(string.match(text, "%d+%%") ?? "")
+print(string.match(text, "[^]]+") ?? "")
+print(string.match(text, "%b()") ?? "")
+print(string.match(text, "%f[%w]%w+") ?? "")
+print(string.gsub(text, "(%a+)", "%1%%"))

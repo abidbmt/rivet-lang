@@ -65,10 +65,10 @@ pub struct Seen {
 -- How fast a computer driver goes at most when it drives for itself.
 let PACE = 740
 
--- How much of what the tyres hold the best of them uses. The next is a little worse, and the one behind it by twice
+-- How much of what they know the road to hold the best of them uses. The next is a little worse, and the one behind it by twice
 -- that, and so on: the first are close to each other, the last leave more room, and a player finds somebody at their
 -- own pace. Then how much more than the tyres hold one asks for that errs, and seconds from one mistake to the next.
-let BEST = 0.67
+let BEST = 0.97
 let WORSE = 0.0015
 let LATE = 0.04
 let ERRS = 40

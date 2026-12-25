@@ -283,6 +283,36 @@ test("seven computer drivers go round in a pack, and hardly one falls off") {
     assert(first - last < 5000, "the last is {math.round(first - last)} studs behind")
 }
 
+-- A good player's best lap is 55.35 seconds. The computer drivers are no slower than they have to be.
+test("the quickest computer driver is about as quick as a good player") {
+    let track = course()
+    let world = World()
+    let seen = Seen()
+    let car = Car()
+    let it = fighter(1, 77)
+    put(car, track, track.length - 4900, 0, 420)
+    add(world, car)
+
+    let waits: [Hands] = []
+    var tick = 0
+    var over = 0
+
+    while car.s < track.length * 2 and tick < 100 / STEP {
+        tick += 1
+        seen.note(world, track)
+        waits.push(hands_of(it, 1, tick, world, seen, track, nil, 1, 7, early: MIND_AHEAD))
+        step(world, [waits[math.max(waits.len() - MIND_AHEAD, 1)]], track)
+        assert(car.lost < 1.3, "it fell at {math.round(car.s % track.length)}")
+
+        if car.s < track.length {
+            over = tick
+        }
+    }
+
+    let seconds = (tick - over) * STEP
+    assert(seconds < 58, "it took {string.format("%.1f", seconds)} seconds")
+}
+
 test("whatever somebody presses, no car gets stuck, lost for good or thrown about") {
     let track = course()
     let world = World()

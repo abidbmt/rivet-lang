@@ -128,6 +128,20 @@ main.rivet:3:5: error[input]: `swing` has no gamepad button, so a player with a 
 
 A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone.
 
+### Keys Roblox uses too
+
+Roblox listens to some keys itself. Shift is the one that Rivet frees for a game that binds it, with nothing to write for it:
+
+| Key | What Roblox does with it | In a game that binds it |
+|---|---|---|
+| `.LeftShift`, `.RightShift` | locks the mouse, for players whose settings have shift lock on | off: `StarterPlayer.EnableMouseLockOption` is `false`. A game that wants both sets it to `true` in a line of its own |
+| `.ButtonSelect`, `.BackSlash` | picks a button of the screen, if there is one, and the stick then goes from button to button | both happen. A screen that opens over the game is a [`Window`](screens.md#a-bag-with-a-mouse-a-finger-or-a-gamepad), which has a button picked by itself; then `GuiService.AutoSelectGuiEnabled = false` in a `client` block leaves the stick to the player |
+| `.Tab` | shows and hides the list of players | both happen. `StarterGui.SetCoreGuiEnabled(.PlayerList, false)` in a `client` block takes the list away |
+| `.Slash` | opens the chat | both happen |
+| `.Escape`, `.F9`, `.F11`, `.F12`, `.Print`, and a gamepad's `.ButtonStart` | its menu, its console, the whole screen, a video, a picture | an error: no game can have them |
+
+Shift with F1 to F5 shows Roblox's own statistics, so a game whose players run with Shift leaves F1 to F5 alone.
+
 ## On the server
 
 Each client sends the server what the game hears of each action, and no more. An action the server hears only pressed sends each press alone, one call with nothing in it; one it hears only released sends each release. One whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`, sends each change with its state. One the server never names sends nothing. The server checks what arrives: a `bool` that isn't one, a number outside -1 to 1, and more than 60 calls a second are dropped.
