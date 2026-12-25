@@ -52,6 +52,16 @@ pub enum Plan {
     Hide
 }
 
+-- What a bot goes through besides: until when they keep their head down, and until when they mind only their wound.
+struct Nerve {
+    ducks: int = 0
+    hurt: int = 0
+
+    -- What of 100 they had in the last step, and how much their arms shook.
+    health: int = 100
+    shaken: number = 0
+}
+
 pub struct Bot {
     man: Soldier
 
@@ -92,6 +102,7 @@ pub struct Bot {
     -- Until when they stand where they are and fire, before they go anywhere.
     stays: int = 0
     down: bool = false
+    nerve: Nerve = Nerve()
     burst: int = 0
     waits: int = 0
     stuck: int = 0
@@ -129,8 +140,25 @@ var standing: [Side: [Soldier]] = [.South: [], .North: []]
 -- How many fire at each enemy.
 let firing: [int: int] = [:]
 
--- How many rounds each soldier had fired by the last step.
-var shots: [int: int] = [:]
+-- How many rounds each soldier had fired by the last step, and who stood in it.
+let shots: [int: int] = [:]
+let stood: [int: bool] = [:]
+
+-- Who has the farm: they stay in it, and the others come for it.
+var holder: Side? = nil
+
+pub fn farm_goes_to(side: Side?) {
+    holder = side
+}
+
+fn holds(side: Side) -> bool {
+    holder == side
+}
+
+-- Whether the others have it.
+fn storms(side: Side) -> bool {
+    holder == side.other()
+}
 
 pub fn add_bot(side: Side, home: Vector3, facing: number) -> Bot {
     let man = arena.add()
@@ -174,14 +202,16 @@ fn mates(bot: Bot, other: Bot) -> bool {
 }
 
 -- The fallen of a side wait for each other, so that nobody runs over the field alone. They come back when a player does,
--- once there are three of them, or when one has waited long enough. Once a second.
+-- once there are enough of them, or when one has waited long enough: whoever lost the farm comes for it with more. Once a
+-- second.
 pub fn bring_back(tick: int) {
     for side in Side.cases {
         let down = bots.filter(|bot| bot.man.near.side == side and fallen(bot.man.near))
         let ready = down.filter(|bot| bot.man.near.since.age() > numbers.fighting.back_in)
         let player = arena.at.all.any(|man| man.player != nil and man.near.side == side and man.near.doing is .Up and man.near.since.age() < 2)
         let late = ready.any(|bot| bot.man.near.since.age() > numbers.fighting.waits_for_mates)
-        let go = ready.len() >= 3 or late or player
+        let enough = if storms(side) { numbers.fighting.storm } else { 3 }
+        let go = ready.len() >= enough or late or player
 
         if go and ready.len() > 0 {
             teams += 1
@@ -211,7 +241,8 @@ fn target_of(bot: Bot) -> Known? {
     let known = bot.known[bot.target] ?? return nil
     let far = (known.at - bot.man.near.body.at).Magnitude / METRE
     let more = if bot.man.near.arms.shaken > 0.2 { 20 } else if bot.plan != .Advance { 8 } else { 0 }
-    if far < numbers.fighting.fights_within + more { known } else { nil }
+    let within = if storms(bot.man.near.side) { numbers.fighting.storms_within } else { numbers.fighting.fights_within }
+    if far < within + more { known } else { nil }
 }
 
 ------------------------------------------------------------------------
@@ -375,6 +406,9 @@ fn taken(bot: Bot, spot: int) -> bool {
 -- another side than from there, `least` and `most` how far they walk for it, in metres.
 fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number, side: Vector3? = nil) -> int? {
     let me = bot.man.near.body.at
+
+    -- Who comes for the farm gets nearer with every place.
+    let likes = if storms(bot.man.near.side) and bot.nerve.health == 100 { 12 } else { 25 }
     var best: int? = nil
     var cost = math.huge
 
@@ -394,9 +428,9 @@ fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number,
             continue
         }
 
-        -- Not too far to walk, about 25 metres to shoot, in the farm rather than before it, and from there he can be shot at.
+        -- Not too far to walk, not too far to shoot, in the farm rather than before it, and from there he can be shot at.
         -- Whoever goes while others fire may go far for it.
-        var worth = walk * (if side == nil { 0.7 } else { 0.2 }) + math.abs(far - 25) * 0.5 + outside(spot.at) + luck.NextNumber(0, 6)
+        var worth = walk * (if side == nil { 0.7 } else { 0.2 }) + math.abs(far - likes) * 0.5 + outside(spot.at) + luck.NextNumber(0, 6)
 
         if let there = side {
             let angle = off.Unit.Dot((enemy - there).Unit)
@@ -448,7 +482,10 @@ fn aim_of(bot: Bot) -> Vector3 {
         return players[bot.team // 2 % players.len() + 1].near.body.at
     }
 
-    Vector3(LANES[(bot.team + arena.at.tick // (RATE * 60)) % LANES.len() + 1], 0, -6) * METRE
+    -- Who comes for the farm goes for the half of it from which the others came.
+    let side = bot.man.near.side
+    let deep = if not storms(side) { -6 } else if side == .North { 4 } else { -18 }
+    Vector3(LANES[(bot.team + arena.at.tick // (RATE * 60)) % LANES.len() + 1], 0, deep) * METRE
 }
 
 -- Where to look for somebody: at cover about the house, the barn and the yard that looks out to where the others come
@@ -476,7 +513,10 @@ fn next_place(bot: Bot, ways: Ways) -> int {
         let inward = (aim - spot.at).Magnitude / METRE
         let onward = off.Z * toward
         let looks = if bot.man.near.side == .South { spot.north } else { spot.south }
-        var worth = inward * 0.6 - onward * 0.35 - looks * 30 + luck.NextNumber(0, 10)
+
+        -- Who has the farm stays in it and looks out; who hasn't goes on.
+        let goes = if holds(bot.man.near.side) { -outside(spot.at) * 3 } else { onward * 0.35 }
+        var worth = inward * 0.6 - goes - looks * 30 + luck.NextNumber(0, 10)
 
         if let middle = middle {
             worth += math.abs((spot.at - middle).Magnitude / METRE - 5) * 0.8
@@ -520,8 +560,29 @@ fn go_on(bot: Bot, ways: Ways, there: bool, tick: int) {
         if moves and not tired {
             bot.why = "watches while the others move"
         } else {
-            go_to(bot, .Advance, next_place(bot, ways), "on to the next place", 5)
+            go_to(bot, .Advance, next_place(bot, ways), "on to the next place", if holds(bot.man.near.side) { 12 } else { 5 })
         }
+    }
+}
+
+-- Behind the nearest thing, from whoever they have in mind. With nothing near they stay down where they are.
+fn shelter(bot: Bot, ways: Ways, tick: int) {
+    let hurt = tick < bot.nerve.hurt
+    let known = bot.known[bot.target]
+
+    let goal = ways.spots[bot.goal]
+    let near = goal.cover != nil and (goal.at - bot.man.near.body.at).Magnitude < 14 * METRE
+
+    if bot.plan == .Hide or (bot.plan == .Flank and not hurt) or (near and not hurt) {
+        return
+    }
+
+    let enemy = known?.at ?? (bot.man.near.body.at + ahead_of(bot.man.near.body.yaw) * 30 * METRE)
+
+    if let spot = cover_from(bot, ways, enemy, 0, if hurt { 8 } else { 12 }) {
+        go_to(bot, .Hide, spot, if hurt { "hit, gets behind something" } else { "shot at, gets behind something" }, 5)
+    } else {
+        go_to(bot, .Hide, ways.nearest(bot.man.near.body.at), if hurt { "hit, stays down" } else { "shot at, stays down" }, 3)
     }
 }
 
@@ -529,12 +590,27 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
     let own = bot.man.own()
     let there = (ways.spots[bot.goal].at - bot.man.near.body.at).Magnitude < 0.9 * METRE
 
+    -- Who is hit, or nearly, gets behind something first.
+    if tick < math.max(bot.nerve.hurt, bot.nerve.ducks) {
+        shelter(bot, ways, tick)
+        return
+    }
+
     if target_of(bot) == nil {
         go_on(bot, ways, there, tick)
         return
     }
 
     let known = target_of(bot)!
+
+    -- Who comes for the farm isn't stopped by a sound, and goes on when nobody is to be seen from there any more.
+    let ends = bot.plan == .Advance or (bot.plan == .Hold and tick > bot.ends)
+
+    if storms(bot.man.near.side) and not known.seen and ends and bot.man.own().rifle.rounds > 5 {
+        go_on(bot, ways, there, tick)
+        return
+    }
+
     let enemy = known.at
     let knee = bot.man.near.body.at + Vector3(0, 0.9 * METRE, 0)
     bot.low = known.seen and (enemy - knee).Magnitude > 15 * METRE and field.sees(knee, known.mark)
@@ -730,11 +806,11 @@ fn act(bot: Bot, ways: Ways, tick: int) {
 fn find_way(bot: Bot, now: Now, ways: Ways) {
     let body = bot.man.near.body
 
-    if bot.man.near.arms.shaken > 0.5 {
+    if now.tick < bot.nerve.ducks {
         bot.stays = 0
     }
 
-    if now.there or now.tick <= bot.stays or now.looks {
+    if now.there or now.tick <= bot.stays or now.looks or reels(bot, now.tick) {
         return
     }
 
@@ -876,9 +952,11 @@ fn take_cover(bot: Bot, now: Now) -> (bool, bool) {
             bot.turns = now.tick + math.floor((if bot.down { fighting.hide_for } else { fighting.show_for }) * RATE * luck.NextNumber(0.6, 1.5))
         }
 
-        if near.arms.shaken > 0.5 and not bot.down {
+        let low = math.max(bot.nerve.ducks, bot.nerve.hurt)
+
+        if now.tick < low {
             bot.down = true
-            bot.turns = now.tick + math.floor(fighting.hide_for * RATE * luck.NextNumber(0.8, 1.8))
+            bot.turns = low
         }
     } else {
         bot.down = false
@@ -895,7 +973,8 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
 
     -- Nobody stands about: who waits is on the knee, and looks over what is there two times in three.
     let waits = now.there and now.known == nil and (goal.cover == nil or now.tick // (RATE * 3) % 3 == bot.pair % 3)
-    legs.crouch = hidden or waits or (bot.low and now.fights and not covered)
+    let ducks = now.way == Vector3.zero and now.tick < math.max(bot.nerve.ducks, bot.nerve.hurt)
+    legs.crouch = hidden or waits or ducks or (bot.low and now.fights and not covered)
     let ahead = ahead_of(body.yaw)
     let goes = round_others(bot, now.way)
     legs.walk = Vector2(goes.Dot(right_of(body.yaw)), goes.Dot(ahead))
@@ -908,7 +987,7 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
 
     -- Over the open field and to cover they run, and in the farm else only where it is far.
     let hurries = bot.plan != .Advance or outside(body.at) > 0 or (goal.at - body.at).Magnitude > 12 * METRE
-    let runs = now.way != Vector3.zero and not stops and now.way.Dot(ahead) > 0.8 and hurries
+    let runs = now.way != Vector3.zero and not stops and now.way.Dot(ahead) > 0.8 and hurries and bot.nerve.health == 100
 
     -- Nobody changes how the rifle is held several times a second, only for an enemy.
     if runs != legs.run and (now.tick > bot.settles or now.fights) {
@@ -916,7 +995,7 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
         bot.settles = now.tick + math.floor(SETTLES * RATE)
     }
 
-    legs.aim = now.known != nil and now.fresh and not legs.run and not hidden
+    legs.aim = now.known != nil and now.fresh and not legs.run and not hidden and now.tick >= bot.nerve.hurt
 }
 
 -- Another magazine, when nobody looks.
@@ -948,7 +1027,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     let known = now.known ?? return
     let recent = known.seen or (now.tick - known.last < RATE * 3 and known.mark != Vector3.zero)
 
-    if not recent or hidden or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
+    if not recent or hidden or now.tick < bot.nerve.hurt or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
         bot.burst = 0
         return
     }
@@ -986,9 +1065,38 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     }
 }
 
+-- How long whoever is hit does nothing at all, in seconds.
+let REELS = 0.9
+
+fn reels(bot: Bot, tick: int) -> bool {
+    bot.nerve.hurt - tick > (numbers.fighting.wounded_for - REELS) * RATE
+}
+
+-- What a hit does to them, a bullet that passes, and a mate who falls beside them.
+fn feel(bot: Bot, tick: int, fell: [Soldier]) {
+    let nerve = bot.nerve
+    let man = bot.man
+    let health = man.kept().health
+    let shaken = man.near.arms.shaken
+    let beside = fell.any(|other| other.near.side == man.near.side and (other.near.body.at - man.near.body.at).Magnitude < 9 * METRE)
+
+    if health < nerve.health {
+        nerve.hurt = tick + math.floor(numbers.fighting.wounded_for * RATE)
+        bot.thinks = tick
+        bot.burst = 0
+    } else if tick > nerve.ducks and (beside or shaken > nerve.shaken + 0.1) {
+        nerve.ducks = tick + math.floor(numbers.fighting.ducks_for * RATE * luck.NextNumber(0.6, 1.4))
+        bot.thinks = tick + luck.NextInteger(6, 15)
+    }
+
+    nerve.health = health
+    nerve.shaken = shaken
+}
+
 -- What the bots do in this step.
 pub fn think(tick: int) {
     standing = [.South: [], .North: []]
+    let fell = arena.at.all.filter(|man| fallen(man.near) and stood[man.id] == true)
 
     for man in arena.at.all {
         if not fallen(man.near) {
@@ -1000,6 +1108,7 @@ pub fn think(tick: int) {
         }
 
         shots[man.id] = man.own().rifle.shots
+        stood[man.id] = not fallen(man.near)
     }
 
     firing.clear()
@@ -1029,7 +1138,10 @@ pub fn think(tick: int) {
             bot.goal = bot.from
             bot.ends = tick + luck.NextInteger(0, RATE * 2)
             bot.look = Spring(at: Vector3(man.near.body.yaw, 0, 0))
+            bot.nerve = Nerve()
         }
+
+        feel(bot, tick, fell)
 
         if (tick + i) % 6 == 0 {
             look_beside(bot)

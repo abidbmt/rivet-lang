@@ -4,14 +4,16 @@ The first slice of the plan (step 4): a rifle fight around a farmhouse, an old f
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
-Two sides of eight, each with a wall to wake at: blue in the south, sand in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later. The side with more men in the farm holds it, and three minutes of that win.
+Two sides of eight, each with a wall to wake at: field grey in the south, dark brown in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later. The side with more men in the farm holds it, and three minutes of that win.
 
 What the bots do, each with its test in battle.rivet:
 
 - **They go together.** They leave the wall in teams of four, over the field all at a run and in the farm two by two while the others look. The fallen come back three at a time, or with a player. Nobody leaves the wall while a player still stands there and reads.
-- **They go for the farm,** and in it to cover that looks out to where the other side comes from.
+- **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time, doesn't stop at a sound, and fires from near.
 - **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
+- **A near miss, or a mate who falls beside them, puts them down** behind what is there, or on the knee.
+- **Who is hit is out of the fight** for four and a half seconds, gets behind something, and never runs again in that life.
 
 | File | What it holds |
 |---|---|
