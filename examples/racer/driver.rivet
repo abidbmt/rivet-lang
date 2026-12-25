@@ -56,8 +56,21 @@ let REACH = 960
 let LOOKS = 24
 let BRAKES = 170
 
--- The fastest the car may go now so that it can still brake for what comes.
-pub fn limit(track: Track, s: number, care: number) -> number {
+-- Every so many studs a driver knows how much of what the tyres hold it can use there.
+pub let KNOWS_EACH = 200
+
+fn knows(known: [number], s: number) -> number {
+    if known.len() == 0 {
+        return 1
+    }
+
+    let at = s / KNOWS_EACH
+    let i = math.floor(at)
+    math.lerp(known[i % known.len() + 1], known[(i + 1) % known.len() + 1], at - i)
+}
+
+-- The fastest the car may go now so that it can still brake for what comes, for one who knows this much of the road.
+pub fn limit(track: Track, s: number, care: number, known: [number] = []) -> number {
     var best = 760.0
 
     for k in 0..REACH // LOOKS {
@@ -71,7 +84,9 @@ pub fn limit(track: Track, s: number, care: number) -> number {
         -- As fast as one would come there anyway: when that holds, the bend changes nothing.
         let comes = best * best - 2 * BRAKES * ahead
 
-        if comes < 60 * 60 or hold(track, s + ahead, math.sqrt(comes), care) >= 0 {
+        let uses = care * knows(known, (s + ahead) % track.length)
+
+        if comes < 60 * 60 or hold(track, s + ahead, math.sqrt(comes), uses) >= 0 {
             continue
         }
 
@@ -81,7 +96,7 @@ pub fn limit(track: Track, s: number, care: number) -> number {
         for _ in 1..6 {
             let mid = (low + high) / 2
 
-            if hold(track, s + ahead, mid, care) >= 0 {
+            if hold(track, s + ahead, mid, uses) >= 0 {
                 low = mid
             } else {
                 high = mid
@@ -123,12 +138,15 @@ let LEADS = 0.6
 pub let SLIDE_PAYS = 1
 
 -- How hard a driver steers toward its line, and against drifting off it.
-let PULLS = 3.5
+let PULLS = 3
 let SOAKS = 2
 let SOON = 0.25
 
 -- And how many seconds ahead he looks for where on the road to be.
-let RISES = 0.5
+let RISES = 0.8
+
+-- How far he points the nose in at most to change lanes on a straight, in radians: with more the car swings back and forth.
+let CALMLY = 0.45
 
 -- Below this speed a car is steered by where its nose points.
 let CRAWLS = 130
@@ -173,9 +191,14 @@ pub struct Driver {
         -- they carry.
         let (_, _, up) = track.frame(car.s)
         let asks = ahead.Cross(up) * (bend * fast * fast) + up * (track.climb_at(car.s) * fast * fast) + Vector3(0, GRAVITY, 0)
-        let wish = math.clamp(off * PULLS, -140, 140) - drift * SOAKS + asks.Dot(right) - u * round * round
+        let asked = math.clamp(off * PULLS, -140, 140) - drift * SOAKS + asks.Dot(right) - u * round * round
+
+        -- In the air the wheels point where the car flies: with one turned it would land in a slide.
+        let wish = if car.load > 0 { asked } else { 0 }
         let load = math.max(asks.Dot(floor) + pressed(fast), 40)
-        let want = nose_in(math.abs(wish), fast, math.max(load - pressed(fast), 5), 0) * math.sign(wish)
+        let turned = nose_in(math.abs(wish), fast, math.max(load - pressed(fast), 5), 0)
+        let most_in = if math.abs(bend) < STRAIGHT { CALMLY } else { FURTHEST * 0.05 }
+        let want = math.min(turned, most_in) * math.sign(wish)
         let points = car.slide * 1.5
         hands.steer = math.clamp((want + (want - points) * LEADS) / TURN_IN, -1, 1)
 
@@ -187,14 +210,14 @@ pub struct Driver {
 
         hands.slide = 0
         let pays = if self.slides { SLIDE_PAYS } else { 1 }
-        let most = math.min(self.most, limit(track, car.s, self.care * pays))
+        let most = math.min(self.most, limit(track, car.s, self.care * pays, track.known))
 
         let along = car.speed.Dot(ahead)
-        hands.gas = if along > most + 25 { -1 } else { math.clamp((most - along) / 15, -0.3, 1) }
+        hands.gas = if along > most + 25 { -1 } else { math.clamp((most - along) / 15, 0, 1) }
 
         -- A nose that comes round too far goes on round when he brakes.
         if math.abs(points) > math.abs(want) + 0.1 and fast > CRAWLS {
-            hands.gas = 0
+            hands.gas = math.max(hands.gas, 0)
         }
 
         -- The jet pushes along the nose: only where the road goes straight on, and the car too.

@@ -5,6 +5,8 @@ use numbers.{BACK_SPEED}
 use bytes.{read_news, read_words, write_words}
 use fighter.{Fighter}
 use finger.{turned as key_turns}
+use holds.{Watch}
+use rivet.holds.{always}
 use rival.{Seen, fighter, hands_of}
 use race.{LAPS, Laps, goal, grid, lap_of, place_of}
 use hints.{Hints}
@@ -36,6 +38,8 @@ client let my_track = course()
 pub let server = Server(way: .Together, track: track)
 pub let holders: [int: Player] = [:]
 let bots: [int: Fighter] = [:]
+let watch = Watch(world: server.world, track: track)
+always("the cars are where cars can be", || watch.wrong())
 let seen = Seen()
 let FIRST = 7
 var wanted = if MEASURE or ALONE { 0 } else { FIRST }
