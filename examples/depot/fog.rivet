@@ -72,9 +72,10 @@ client fn softened(tiles: [number]) -> [number] {
     soft
 }
 
--- Whether nobody of this side sees a place.
+-- Whether nobody of this side sees a place. The mouse may point past the map's edge, where nobody ever sees.
 pub client fn is_dark(at: Vector3) -> bool {
-    dark[tile_of(at) + 1] > 0.6
+    let most = TILES * TILE
+    at.X < 0 or at.Z < 0 or at.X >= most or at.Z >= most or dark[tile_of(at) + 1] > 0.6
 }
 
 -- Goes a part of the way to what it should be, so that the dark drifts and never jumps.
