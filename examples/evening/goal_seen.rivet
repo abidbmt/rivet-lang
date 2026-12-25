@@ -84,7 +84,7 @@ client fn words(sits: bool) -> (string, string, Vector3?) {
         Boards => ("Get on the truck", "It takes your squad to the farm. {hand_key()} at its back.", (truck_now() * CFrame(0, 0, 3 * METRE)).Position)
         Rides => ("To the farm", "Eight of theirs hold it.", farm)
         Takes => ("Take the farm", if Led.mine.by == 0 { "Go with your squad." } else { "Go with {leader()}, who leads you." }, farm)
-        Quiet => ("Hold the farm", "They come back for it, from the east. Magazines are on the truck.", farm)
+        Quiet => ("Hold the farm", if Led.mine.beside == 0 { "They come back for it, from the east." } else { "They come back for it. Stay with {Led.mine.called}." }, farm)
         Comes => ("Hold the farm", "They are here!", farm)
     }
 }
@@ -151,6 +151,13 @@ pub client fn find_goal() {
         place = me.near.body.at + off
         marks = if called { "{name}  " } else { "" }
         over = 2.6
+    }
+
+    -- Whoever stands in the farm needs no sign to it.
+    let holds = now.part == .Quiet or now.part == .Comes
+
+    if holds and not behind and (Place.Farm.at() - me.near.body.at).Magnitude < Place.Farm.round() {
+        place = nil
     }
 
     if let at = place {

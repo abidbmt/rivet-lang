@@ -70,6 +70,9 @@ let corpses: [Corpse] = []
 -- How far a leader is heard.
 let HEARD = 60 * METRE
 
+-- In the first twenty minutes nobody is lost for a word: whoever leads is heard over the whole farm.
+let SHOUTED = 170 * METRE
+
 -- Who each player was before, by their number.
 let ended: [int: [Lived]] = [:]
 var warned = false
@@ -535,8 +538,10 @@ evening.body = |side| {
 }
 
 evening.says = |who, text| {
+    let far = if now.alone and who.leads() { SHOUTED } else { HEARD }
+
     for man in evening.men {
-        if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < HEARD {
+        if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < far {
             hears(man.player ?? continue, who.id, who.name, text)
         }
     }
