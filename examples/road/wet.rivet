@@ -17,7 +17,8 @@ let FADES = 6            -- of them, the last, in which it pales
 let OVER = 0.02          -- metres that all this lies over the ground
 
 -- With none of its own, Roblox cuts a part's picture out, black and hard. From here on it lets the ground show through.
-let CLEAR = 0.02
+let CLEAR = 0.03
+let THIN = 0.3           -- and a spot, which is only a few drops, more so
 
 pub struct Wet {
     folder: Folder
@@ -122,7 +123,7 @@ pub fn wets(wet: Wet, runs: bool, under: Vector3, fast: number, dt: number) {
     }
 
     for (i, spot) in wet.spots.enumerate() {
-        spot.Transparency = math.clamp((now - wet.left[i] - DRIES + FADES) / FADES, CLEAR, 1)
+        spot.Transparency = math.clamp((now - wet.left[i] - DRIES + FADES) / FADES, THIN, 1)
     }
 }
 
