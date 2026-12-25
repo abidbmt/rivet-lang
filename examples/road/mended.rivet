@@ -192,7 +192,7 @@ test("a wreck stops a player's shells, and after the second the driver takes the
     expect(car.motion.at.X > before + 8)
 }
 
-test("a gun doesn't follow a car that went behind the ground, and waits where it was last seen") {
+test("a gun doesn't follow a car that is behind trees, and waits where it was last seen") {
     peace = true
     let theirs = holder(.Heron, -300, -290)
     let ours = station(.Heron, -180, side: .West, way: -1, once: true)
@@ -218,14 +218,8 @@ test("a gun doesn't follow a car that went behind the ground, and waits where it
     }
 
     let before = off()
-    let at = car_now(ours).motion.at
-
-    -- Into the ground and aside.
-    for step in 1..4 * RATE {
-        car_now(ours).motion.at = at + Vector3(0, -12, math.min(step / RATE * 30, 60))
-        await task.wait(1 / RATE)
-    }
-
+    car_now(ours).motion = placed(ground, .Heron, -260, 60, 0).motion
+    await task.wait(4)
     print("{before} degrees off while he saw it, {off()} after it went")
     expect(holds == 20 and off() > 20)
 }

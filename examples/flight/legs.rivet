@@ -85,3 +85,11 @@ pub client fn show_legs(legs: Legs, at: CFrame, body: Body, inside: Inside, seen
         one.tyre.CFrame = CFrame(hub + Vector3(0, math.clamp(sinks, 0, 0.35 / STUD), 0)) * at.Rotation
     }
 }
+
+-- How high each drawn tyre's sole is over the ground, in metres. `origin` is where the drawn world's middle is.
+pub client fn soles(legs: Legs, origin: Vector3) -> [number] {
+    legs.all.map(|one| {
+        let at = (one.tyre.Position + origin) * STUD
+        at.Y - one.across / 2 - floor_at(at)
+    })
+}

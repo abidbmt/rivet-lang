@@ -23,6 +23,7 @@ What the bots do, each with its test in battle.rivet:
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
 | [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes. They are what stops a body and a bullet, and nobody sees them |
+| [farmstead.rivet](farmstead.rivet) | The farmhouse and the barn among them, which the evening's farm has too |
 | [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead: which shape stands on which box, and what grows between them. A box that moves takes its shape along |
 | [soil.rivet](soil.rivet) | Where the ground is grass, mud or track |
 | [kit.rivet](kit.rivet), [dressed.rivet](dressed.rivet) | The shapes themselves, and each player's machine putting them up |
@@ -69,12 +70,14 @@ Each line names what asks it. The first four are asked in every frame of every t
 | Nobody stands in a wall for longer than a quarter of a second | holds.rivet |
 | Nobody stands on air | holds.rivet |
 | A step gives the same whoever takes it, the server or the player's own machine | [rivet.act](../../framework/act.md) |
-| What stops a bullet is where it is drawn | [stood.rivet](stood.rivet) |
+| What stops a bullet is where it is drawn, and what is drawn solid stops one | [stood.rivet](stood.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |
+| Nobody gets over the fence around the farm | [played.rivet](played.rivet) |
 | Nobody aims or fires at somebody behind a wall, and through a window they do | [battle.rivet](battle.rivet) |
 | A hedge hides nobody from you whom a bullet reaches | battle.rivet |
 | A new life, and a round that begins again, keep nothing of a wound | [hurt.rivet](hurt.rivet) |
 | Nobody vanishes before a player's eyes because another player joins | [sides.rivet](sides.rivet) |
 | A change of magazine that a climb breaks off goes on after it | [played.rivet](played.rivet) |
+| Behind the black of a game that still loads nobody walks or fires, and nobody fires at them | [bots.rivet](bots.rivet) |
 
 ## A new thing in the field
 

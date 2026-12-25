@@ -756,24 +756,28 @@ client fn ghost_parts(count: int) -> [BasePart] {
     ghost
 }
 
--- Where the server had somebody, as a see-through body, when a screen drew them elsewhere.
+-- Where the server had somebody whom a screen drew elsewhere, or nothing.
+client fn had_elsewhere(id: int, tick: number, drawn: Stance?) -> Stance? {
+    let other = drawn ?? return nil
+    let body = body_in(id, scene.had(tick)) ?? return nil
+    if (body.feet - other.feet).Magnitude < 0.15 * METRE or body.near.posture is .Lies { nil } else { body }
+}
+
+-- A see-through body there. Whether there is one.
 client fn draw_ghost(id: int, tick: number, drawn: Stance?) -> bool {
+    if let body = had_elsewhere(id, tick, drawn) {
+        let made = shapes(body, field)
+
+        for (i, part) in ghost_parts(made.len()).enumerate() {
+            part.CFrame = made[i].at
+            part.Size = made[i].size
+        }
+
+        return true
+    }
+
     ghost_parts(0)
-    let body = body_in(id, scene.had(tick)) ?? return false
-    let other = drawn ?? return false
-
-    if (body.feet - other.feet).Magnitude < 0.15 * METRE or body.near.posture is .Lies {
-        return false
-    }
-
-    let made = shapes(body, field)
-
-    for (i, part) in ghost_parts(made.len()).enumerate() {
-        part.CFrame = made[i].at
-        part.Size = made[i].size
-    }
-
-    true
+    false
 }
 
 -- What was heard between two frames in somebody's eyes: their own shots at once, the others' when their word came in.
@@ -1393,7 +1397,7 @@ client {
     }
 
     -- Any key of the game ends a player's own.
-    for key in [Keys.run, Keys.crouch, Keys.climb, Keys.aim, Keys.fire, Keys.reload, Keys.switch] {
+    for key in [Keys.run, Keys.closely, Keys.crouch, Keys.prone, Keys.climb, Keys.aim, Keys.fire, Keys.reload, Keys.switch] {
         on key.Pressed {
             back_to_it()
         }

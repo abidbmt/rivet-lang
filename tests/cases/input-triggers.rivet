@@ -1,0 +1,44 @@
+-- The triggers as a pair are a pedal each: an action hears how far each is pressed, as on Roblox.
+
+client input struct Keys {
+    @keys((.S, .W), (.ButtonL2, .ButtonR2), touch: nil)
+    gas: number
+}
+
+var gas = 0.0
+
+server remote fn drive(_player: Player, to: number) {
+    gas = to
+}
+
+client {
+    on RunService.Heartbeat {
+        drive(Keys.gas.GetState())
+    }
+}
+
+test("a trigger of a pair counts as far as it is pressed") {
+    let ana = await join("Ana")
+    let heard: [number] = []
+
+    for far in [0.25, 1, 0] {
+        tilt(ana, .ButtonR2, far)
+        await task.wait(0.2)
+        heard.push(gas)
+    }
+
+    tilt(ana, .ButtonL2, 0.5)
+    await task.wait(0.2)
+    heard.push(gas)
+
+    -- Both at once, and then the key.
+    tilt(ana, .ButtonR2, 0.75)
+    await task.wait(0.2)
+    heard.push(gas)
+    release(ana, .ButtonL2)
+    release(ana, .ButtonR2)
+    hold(ana, .S)
+    await task.wait(0.2)
+    heard.push(gas)
+    expect("{heard}" == "[0.25, 1, 0, -0.5, 0.25, -1]")
+}

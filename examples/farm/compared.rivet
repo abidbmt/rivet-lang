@@ -1,13 +1,15 @@
 use again.{moment_again}
 use arena.{arena, screen}
+use harm.{launch}
 use rivet.figures.{eye_now}
 use measure.{looks}
 use numbers.{METRE, numbers}
 use rivet.others.{body_seen}
-use played.{fight_on, shot_soon}
+use played.{can_play, fight_on}
 use rivet.act.{RATE}
 use shown.{hand}
-use soldier.{fallen}
+use rivet.bullet.{shot}
+use soldier.{fallen, start}
 use view.{away}
 
 -- Whether a replay shows what a screen showed: every frame of the last seconds before a death, on the screen of
@@ -211,32 +213,55 @@ fn is_exact(off: Off, turned: number) -> bool {
     of_100(off.eye, 95) < 0.03 and of_100(off.eye_turned, 95) < turned and of_100(off.gun, 95) < 0.015 and of_100(off.gun_turned, 95) < turned and of_100(off.others, 95) < 0.085
 }
 
--- How many deaths each test looks at.
-let DEATHS = 2
+-- A new life of so many seconds, which an enemy's two rounds end then. Whether nobody else ended it before.
+test fn falls_after(player: Player, seconds: int) -> bool {
+    let man = arena.of(player)[1]
+    start(man)
 
-test("a replay shows what the screen showed") {
-    let ana = await join("Ana")
-    await task.wait(1.5)
-    var off = Off()
+    for _ in 1..seconds * 10 {
+        await task.wait(0.1)
 
-    -- How long each life was is luck: after short ones, others.
-    for death in 1..DEATHS * 3 {
-        fight_on(ana)
-        await task.wait(8)
-        await shot_soon(ana, lives: 2)
-        await task.wait(1)
-        press(ana, .K)
-        await task.wait(26)
-        off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
-
-        if death >= DEATHS and off.eye.len() > 50 {
-            break
+        if fallen(man.near) {
+            return false
         }
     }
 
-    print(told(off))
-    expect(off.eye.len() > 50 and is_exact(off, 0.1))
+    let enemy = arena.at.all.find(|other| other.near.side != man.near.side and not fallen(other.near))!
+
+    for _ in 1..3 {
+        let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+        launch(enemy, shot(chest + Vector3(0, 0.2, 1) * METRE, -Vector3.zAxis, numbers.man.shooting.cartridge))
+        await task.wait(0.1)
+    }
+
+    fallen(man.near)
 }
+
+test("a replay shows what the screen showed") {
+    let ana = await join("Ana")
+    await can_play(ana)
+
+    -- Longer than a replay goes back. In some of them a bot is faster.
+    for _ in 1..6 {
+        fight_on(ana)
+
+        if await falls_after(ana, 7) {
+            break
+        }
+
+        await task.wait(6)
+    }
+
+    await task.wait(1)
+    press(ana, .K)
+    await task.wait(12)
+    let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
+    print(told(off))
+    expect(off.eye.len() > 400 and is_exact(off, 0.1))
+}
+
+-- How many deaths the next test looks at.
+let DEATHS = 2
 
 -- Two players fight each other, and whoever falls sees the other's eyes too.
 test("the eyes of the one who shot show what their screen showed") {

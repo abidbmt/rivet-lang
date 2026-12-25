@@ -73,7 +73,7 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 | The camera is in the open, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time |
 | Every sound has a loudness | holds.rivet, all the time |
 | Each control does something, and more of it does more | holds.rivet |
-| What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet) |
+| What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |
 | The sword that is drawn is the one that cuts, and a foot that is down doesn't slide | [figured.rivet](figured.rivet) |
 | A shield raised in time on the player's screen counts | [played.rivet](played.rivet) |
 | Nobody is stuck, whatever is pressed | played.rivet |

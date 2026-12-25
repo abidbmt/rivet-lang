@@ -777,6 +777,7 @@ return function(S, args, load_script)
 			end
 			return I.gap(`has no \`InputObject.{k}\``)
 		end })
+		side.mouse_went = S.Vector2.new(x, y)
 		I.on(side, function()
 			s.now(moved, false)
 			I.run_deferred()
