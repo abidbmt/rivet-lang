@@ -6,6 +6,7 @@ use rounds.{SOLID}
 use seats.{man_led_by, numbered, take_seat}
 use sounds.{CASE, CHANGES, COMES_IN, ENGINE, ENGINE_INSIDE, FEED, GLANCES, OWN_SHOT, SHUTS, STICKS}
 use things.{Car}
+use view.{thumb}
 
 -- What each of a player's keys does in the car and on foot, and what they hear of it, for the tests.
 
@@ -36,6 +37,40 @@ client remote fn engines() -> number {
     }
 
     all
+}
+
+-- The left thumb, so many points from where it came down.
+client remote fn push_thumb(to: Vector2) {
+    thumb.moved(thumb.from + to)
+}
+
+test("on a phone the left thumb drives, and walks once she is out") {
+    let ana = await in_seat(1)
+    let number = man_led_by(ana)!.seat!.car
+    let ahead = || car_of_hers(number).motion.speed.Dot(car_of_hers(number).motion.at.LookVector)
+    push_thumb(ana, Vector2(0, -60))
+    await task.wait(3)
+    let went = ahead()
+    let before = car_of_hers(number).motion.at.RightVector
+    push_thumb(ana, Vector2(50, -50))
+    await task.wait(0.9)
+    let turned = car_of_hers(number).motion.at.LookVector.Dot(before)
+    assert(went > 3 and turned > 0.02, "{went} m/s ahead, turned {turned} to the right")
+
+    push_thumb(ana, Vector2.zero)
+    hold(ana, .Space)
+    await task.wait(4)
+    release(ana, .Space)
+    press(ana, .E)
+    await task.wait(0.5)
+    let man = man_led_by(ana)!
+    expect(man.seat == nil)
+    let from = man.body.at
+    push_thumb(ana, Vector2(0, -60))
+    await task.wait(2)
+    push_thumb(ana, Vector2.zero)
+    let walked = (man_led_by(ana)!.body.at - from).Magnitude
+    assert(walked > 1, "walked {walked} m")
 }
 
 test("the driver's keys go, steer, brake, go back and change gear, and the engine is heard") {
