@@ -6,8 +6,11 @@
     python3 tools/see_through.py --whole house.glb --from 6,1.6,-6 ...      also from these places in it, in studs, up is Y
 
 Many lines of sight are drawn, and each has to meet the front of something first. It names each shape whose back is met,
-and by how many of a thousand lines. Leaves and cloth are drawn from both sides, as two faces: they pass. More than `--most`
+and by how many of a thousand lines. Leaves and other see-through things pass. More than `--most`
 of a thousand (default 4) fails.
+
+Two see-through faces in one place, each the back of the other, fail too: where Roblox draws both from both sides, the
+smallest move of the eye changes which one is seen, and the leaf flickers. A hair between them ends it.
 """
 
 import argparse
@@ -50,12 +53,14 @@ def read(path):
         m[:3, 3] = node.get("translation", [0, 0, 0])
         return m
 
-    shapes = []
+    shapes, clear = [], set()
     for mesh in told["meshes"]:
         parts = []
         for one in mesh["primitives"]:
             corners, order = values(one["attributes"]["POSITION"]).astype(float), values(one["indices"]).ravel().astype(int)
             parts.append(corners[order].reshape(-1, 3, 3))
+            if "material" in one and told["materials"][one["material"]].get("alphaMode", "OPAQUE") != "OPAQUE":
+                clear.add(mesh["name"])
         shapes.append(np.concatenate(parts))
     found = []
 
@@ -69,7 +74,20 @@ def read(path):
 
     for i in told["scenes"][told.get("scene", 0)]["nodes"]:
         walk(i, np.eye(4))
-    return [(name, t[:, ::-1] if flipped else t) for name, t, flipped in found]
+    return [(name, t[:, ::-1] if flipped else t) for name, t, flipped in found], clear
+
+
+def doubled(triangles):
+    """How many of the triangles lie in the very place of another one that looks the other way."""
+    at = np.round(triangles, 3) + 0.0
+    ways = np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0])
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True) + 1e-12
+    # Two halves of a card may be cut along either of its corners' lines, so what counts is where its edges lie.
+    known = {}
+    for i, t in enumerate(at):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            known.setdefault(tuple(sorted((tuple(t[a]), tuple(t[b])))), []).append(i)
+    return sum(any((ways[known[tuple(sorted((tuple(t[a]), tuple(t[b]))))]] @ ways[i]).min() < -0.999 for a, b in ((0, 1), (1, 2), (2, 0))) for i, t in enumerate(at))
 
 
 def looks(triangles, eyes, ways, chunk=64):
@@ -142,7 +160,8 @@ def main():
     luck, failed, count = np.random.default_rng(1), 0, 0
     without = tuple(x for x in told.without.split(",") if x)
     for path in told.files:
-        things = [(n, t) for n, t in read(path) if not (without and n.startswith(without))]
+        all_of_it, clear = read(path)
+        things = [(n, t) for n, t in all_of_it if not (without and n.startswith(without))]
         if told.whole:
             triangles, owner = np.concatenate([t for _, t in things]), np.repeat(np.arange(len(things)), [len(t) for _, t in things])
             names = [n for n, _ in things]
@@ -158,6 +177,12 @@ def main():
         shapes = {}
         for name, t in things:
             shapes.setdefault(name, t)
+        for name in sorted(clear & set(shapes)):
+            if twice := doubled(shapes[name]):
+                failed += 1
+                print(f"FAIL  {name}: {twice} of {len(shapes[name])} see-through faces lie in the very place of their back, and flicker")
+            # A leaf has holes, and is a card with two sides.
+            shapes.pop(name)
         for group in told.together.split(","):
             if group and all(n in shapes for n in group.split("+")):
                 shapes[group] = np.concatenate([shapes.pop(n) for n in group.split("+")])
@@ -165,7 +190,7 @@ def main():
             count += 1
             # What stands on the ground is not looked at from below.
             failed += check(name, [name], np.zeros(len(t), int), t, *around(t, told.lines, luck, 0.02), told.most)
-    print(f"{count} checked, {failed} open")
+    print(f"{count} checked, {failed} wrong")
     sys.exit(1 if failed else 0)
 
 

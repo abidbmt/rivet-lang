@@ -103,6 +103,8 @@ pub struct Material {
     pub clear: f64,
     /// Whether its picture has holes, as leaves on a card do.
     pub holes: bool,
+    /// Whether the file wants its faces drawn from behind too.
+    pub both_sides: bool,
     /// The pictures it shows, by their place in the file.
     pub pictures: Vec<usize>,
 }
@@ -339,6 +341,7 @@ impl Glb {
                 },
                 holes: !shown.is_empty()
                     && matches!(m.get_str("alphaMode"), Some("BLEND" | "MASK")),
+                both_sides: matches!(m.get("doubleSided"), Some(Json::Bool(true))),
                 pictures: shown,
             });
         }
