@@ -25,7 +25,7 @@ Only the owner changes it. Written on 13 December 2026; what they changed since 
 
 **Why.** The owner's words, 11 November: "Luau is a pain for experienced developers to write easily write great game code, maintain it, test it." Rivet makes all three easy: writing game code, keeping it working as the game grows, and testing it.
 
-**Who it is for.** The owner, for now. Later it goes public, for every Roblox developer who wants it. It is aimed at people who already program well, not at beginners. It may take some learning, but once they know it, Rivet's own forms should never get in their way day to day.
+**Who it is for.** The owner. It may go public one day, for every Roblox developer who wants it, if the owner decides so, and nothing waits for that. It is aimed at people who already program well, not at beginners. It may take some learning, but once they know it, Rivet's own forms should never get in their way day to day.
 
 **The games.** Rivet is built for the games the owner wants to make. The list, [games.md](games.md), shows what such games need. It is not a set of games to copy, and the owner's may do things no game on it does.
 
@@ -59,6 +59,7 @@ Only the owner changes it. Written on 13 December 2026; what they changed since 
 - **15 December:** limit 3 also counts a full server, its players and what each is sent.
 - **15 December:** limit 2 is "as fast as possible". Hand-written Luau is the floor, and the search for more never ends.
 - **24 December:** the games, quality, real code to judge on, and learning from others are new.
+- **25 December:** Rivet "is not public and might never be public". Before, it said that it goes public later.
 
 ## The order
 
@@ -73,13 +74,15 @@ Only the owner changes it. Written on 13 December 2026; what they changed since 
 
 Commands, editor and docs go on beside steps 3 to 7.
 
+**One game at a time** (the owner, 25 December). The farm is the main game until the owner gives it 5 of 5. The other six stay. They get mends, and now and then one piece that can show Rivet something new, "the same reason why i want to make multiple different games rather than 1 single game". The F-16's first missile is the first such piece.
+
 ## The big game
 
 The owner's words are in [games.md](games.md#the-owners-own-games): realistic infantry, tanks and aircraft in one long war, modern to near future, players and AI on both sides, played by a closed community where a character's death is final.
 
 What the study of 24 December says about it:
 
-- **Infantry first, one arm at a time.** Every game of this kind that lasted began with infantry on one map. Foxhole's aircraft came after nine and a half years, and its next updates mostly gave people on foot an answer to them.
+- **Infantry first, one arm at a time,** and the tools of its staff before its map: throw out, ban, give back. It gets a private repository of its own when it begins. Every game of this kind that lasted began with infantry on one map. Foxhole's aircraft came after nine and a half years, and its next updates mostly gave people on foot an answer to them.
 - **The long war is evenings by appointment,** with a front that is kept between them and an end everyone knows. It keeps one side from winning while the other sleeps.
 - **AI carries the numbers.** Far away, units are only numbers. They become real before anyone can see them.
 - **A death is a story, not an accident:** wounded, carried, treated, captured, and only then dead. The squad keeps the name, and the player is back as a recruit within minutes.
@@ -89,15 +92,15 @@ What the study of 24 December says about it:
 
 ## Ready to play
 
-In grey boxes. By the night of 24 December the owner had played all seven, and new builds follow their words.
+By the morning of 25 December the owner had played all seven, some of them twice, and new builds follow their words.
 
 | What | The owner | What it becomes |
 |---|---|---|
-| The farm | "So far the most impressive one", hands still "stiff/static/linear" | Rifles held as soldiers hold them, a body that runs, leans and vaults as people do, better sound, a replay that is exact |
-| The F-16 | "Pretty good", "going into the right direction" | Its real flight, a stick that answers the hand, its shape and its sound |
+| The farm | "A huge improvement visually", "still huge room for improvement" | Feet that step as people's do, enemies who don't see or shoot through walls, bushes and sound put right, lying down |
+| The F-16 | "A huge improvement", but "it flies like a brick" | Its real flight, felt in the hand, on War Thunder's mouse and keys. Then its first missile |
 | The road | "Pretty decent" | A steadied gun and a zoom (done), hits and an engine with their causes, vehicles, valley and sound |
-| The race | "The right direction", "not quite fun", then "guided through the track" | A car simulated down to its four tyres. It doesn't know where the road goes, and sliding is how one takes a corner |
-| The crypt | Shoved about by enemies who then stood behind them, no sound cues | Movement first, then fighters, place and sound |
+| The race | "It feels awesome", "very impressed" | A car simulated down to its four tyres. It doesn't know where the road goes, and sliding is how one takes a corner. Next: the corkscrew |
+| The crypt | "A big improvement", "many issues still" | Shorter steps, motion that looks natural, a camera nearer to the character |
 | The depot | "Not fun at all": a swarm on too small a map, and guns that beat whoever attacks | Squads instead of single men, several times the room, guns as a choice, several places worth holding |
 | The first evening | "Not fun at all": where to go, what to do, and bots like props | Twenty good minutes with one squad and one goal. Its soldiers get a mind of their own task |
 
@@ -137,8 +140,13 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 | The crypt | Three friends, swords, a rush of 40 enemies, loot that is still there tomorrow |
 | The depot | Command an army of squads over several places worth holding, fed by a factory |
 
+- **Each game has a first page,** and a new one has it before any code: one sentence on why one plays it, which wins when fun and realism pull apart, how much blood it shows, what of today is still there tomorrow, and which of music, playing with friends and watching a friend it has. Settings and a pause menu are in every game.
+- **The owner alone decides** what a game is about, which one comes first, how much blood, how long death lasts, and whether Rivet goes public.
 - **Grey boxes first,** until it feels right. Then one corner is finished completely, and only then the rest.
 - **Somebody watches it played.** Three minutes on film, as one who opens it for the first time, and the five worst things are mended before the owner gets it. The first evening passed a hundred evenings played by programs. In its first two minutes the owner found it no fun, and nobody of us had watched one fight. A program's number shows that something holds, never that it is fun.
+- **Better ears and eyes, not a hired person** (the owner, 25 December). Tools check motion, sound, timing and picture before each build. A tool earns its place by finding, in the old builds, what the owner found in them.
+- **Two versions for the owner to compare** lie in one place, and one key switches between them in the same moment. Where we can't tell them apart, we choose.
+- **An idea is dropped only by the owner.** A thread may stop its way, and writes what is still worth something and when it should come back.
 - **Then numbers,** then an agent that hasn't seen the code, then the owner. The one who builds never judges. Only the owner calls a game done.
 - **Art and sound cost nothing:** free packs whose license allows it, each on a list with maker, source and license. A missing line fails the build.
 
@@ -192,7 +200,7 @@ The rest:
 | Our own far ground (`draw_far`), since Roblox's terrain is heavy and ends early: at 170 m on the lowest graphics level, at 2 km on the highest | tried in `rivet/overhaul/trials/far/`, not built | with the big game, whose map is 8 km wide, or for the first game that needs to see farther than its own parts reach |
 | Bare `use` lines from `rivet convert` | `claude/project-thread-j9gv27` | if converting Luau becomes a goal again |
 
-**The four ports have stopped,** because the five slices take their place. What is on main stays as tests. The rest lies on `claude/miners-haven-players-179736644132752`, `claude/miners-haven-machines-17973655112650`, `claude/vesteria-more-1797362275`, `claude/project-thread-d6hazs`, `wip/zombie-bosses` and `claude/project-thread-mi57io`.
+**The four ports have stopped,** because the five slices take their place. What is on main stays as tests. The owner agreed on 25 December to delete their branches and the other old ones. Every commit of them is kept in the project's folder, `rivet/old-branches/`, with how to bring one back.
 
 ## What is not proven
 
