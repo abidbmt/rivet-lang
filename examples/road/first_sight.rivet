@@ -2,6 +2,12 @@ use rivet.loading.{loaded}
 
 -- Nothing that one sees from the first seat comes after the light, for the tests.
 
+-- Waits until the player sees the road: keys do nothing before.
+pub client remote fn sees_road() -> bool {
+    await loaded()
+    true
+}
+
 -- What stands of the valley when the player first sees it, by name.
 client remote fn stands_at_first() -> [string: int] {
     await loaded()

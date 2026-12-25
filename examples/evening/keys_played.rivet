@@ -27,6 +27,11 @@ client remote fn is_open() -> bool {
     true
 }
 
+client remote fn look_to(yaw: number, pitch: number) {
+    gaze.yaw = yaw
+    gaze.pitch = pitch
+}
+
 test fn alone() -> (Player, Soldier) {
     ninety()
     at_peace(evening, plan)
@@ -105,10 +110,6 @@ test("on a phone the left thumb walks") {
     assert(ahead > 1 and right > 0.8 and math.abs(still) < 0.1, "ahead {ahead}, right {right}, still {still}")
 }
 
-client remote fn look_to(yaw: number) {
-    gaze.yaw = yaw
-}
-
 test("who runs down the farmhouse's stairs doesn't stand on air") {
     let (ana, man) = await alone()
     let farm = Place.Farm.at()
@@ -119,7 +120,7 @@ test("who runs down the farmhouse's stairs doesn't stand on air") {
     })!
 
     let down = foot - top
-    look_to(ana, math.atan2(-down.X, -down.Z))
+    look_to(ana, math.atan2(-down.X, -down.Z), 0)
     man.near.body.at = top
     await task.wait(0.3)
     hold(ana, .W)
@@ -182,6 +183,10 @@ client remote fn hears_named() -> [string] {
 test fn shoots(ana: Player, man: Soldier) {
     let rifle = man.own().rifle
     let full = rifle.rounds
+
+    -- At the ground before them. A shot along it strikes so far off that its sound comes after the test has asked.
+    look_to(ana, man.near.body.yaw, -0.15)
+    await task.wait(0.2)
 
     -- One for each pull, however long.
     hold(ana, .MouseLeftButton)
@@ -267,7 +272,7 @@ test("a low wall stops a player so far before it that they see it") {
         man.near.body.at = from
         man.near.body.velocity = Vector3.zero
 
-        look_to(ana, math.atan2(way.X, way.Z))
+        look_to(ana, math.atan2(way.X, way.Z), 0)
         await task.wait(2)
 
         let off = ((man.near.body.at - foot).Dot(way) - half) / METRE

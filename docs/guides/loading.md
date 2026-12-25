@@ -133,3 +133,5 @@ A shape Roblox doesn't give, or a `load` that never ends, keeps nobody out. Afte
 ```text
 rivet.loading: 1 of the 3 blocks of `load` weren't done after 20 seconds. The game goes on without it
 ```
+
+A device that is only slow gets longer. As long as `breathe` or a finished `load` shows that it still builds, it stays dark for up to 60 seconds: a race without its track is worse than some seconds more. So put `await breathe()` into every loop that builds. Two seconds without a step count as stuck.
