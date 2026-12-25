@@ -1,8 +1,8 @@
-use rules.{MARROW, next_bid, collection_worth, title}
+use rules.{next_bid, collection_worth, title}
 use look.{PANEL, LIGHT, GOLD, GREEN, DIM}
 use collector.{Collector}
 use rivet.note.{note}
-use auction.{Stage, Lot, Lesson, lot, sales, board, bid}
+use auction.{Bidder, Stage, Lot, Lesson, lot, sales, board, bid}
 use rivet.goals.{Ask, teach}
 use rivet.window.{fit}
 use rivet.text.{grouped}
@@ -22,7 +22,7 @@ client fn bid_text() -> string {
     }
 
     let leader = lot.leader ?? return "Opening at {grouped(lot.curio.opening())}"
-    "{grouped(lot.bid)} coins, {leader}"
+    "{grouped(lot.bid)} coins, {leader.name}"
 }
 
 client fn clock_text() -> string {
@@ -38,8 +38,8 @@ client fn clock_text() -> string {
     }
 }
 
-client fn mine(name: string?) -> bool {
-    name == Players.LocalPlayer!.DisplayName
+client fn leads() -> bool {
+    lot.led_by(Players.LocalPlayer!.UserId)
 }
 
 client fn bid_button(raise: int, x: int) -> TextButton {
@@ -48,7 +48,7 @@ client fn bid_button(raise: int, x: int) -> TextButton {
         Visible: lot.stage is .Open,
         Position: UDim2(0.5, x, 0, 152),
         Size: UDim2(0, 120, 0, 40),
-        BackgroundColor3: if Collector.mine.coins >= next_bid(lot.bid, lot.curio, raise) and not mine(lot.leader) { GREEN } else { PANEL },
+        BackgroundColor3: if Collector.mine.coins >= next_bid(lot.bid, lot.curio, raise) and not leads() { GREEN } else { PANEL },
         BackgroundTransparency: 0.1,
         TextColor3: LIGHT,
         TextScaled: true,
@@ -110,7 +110,7 @@ client fn lot_panel() -> Frame {
             Position: UDim2(0, 12, 0, 70),
             Size: UDim2(0.7, -12, 0, 50),
             BackgroundTransparency: 1,
-            TextColor3: if mine(lot.leader) { GREEN } else { GOLD },
+            TextColor3: if leads() { GREEN } else { GOLD },
             TextScaled: true,
             TextXAlignment: .Left,
             Font: .BuilderSansBold,
@@ -134,13 +134,13 @@ client fn purse_text() -> string {
 }
 
 client fn can_bid() -> bool {
-    lot.stage is .Open and not mine(lot.leader) and Collector.mine.coins >= next_bid(lot.bid, lot.curio, 10)
+    lot.stage is .Open and not leads() and Collector.mine.coins >= next_bid(lot.bid, lot.curio, 10)
 }
 
 client {
     teach(Lesson.cases, |lesson| match lesson {
-        Bid => Ask(text: "Press a bid button", needed: || can_bid(), done: || mine(lot.leader), wait: 1)
-        Outbid => Ask(text: "Outbid Old Marrow", needed: || lot.leader == MARROW and can_bid(), after: .Bid, wait: 1)
+        Bid => Ask(text: "Press a bid button", needed: || can_bid(), done: || leads(), wait: 1)
+        Outbid => Ask(text: "Outbid Old Marrow", needed: || lot.led_by(0) and can_bid(), after: .Bid, wait: 1)
     })
 
     let me = Players.LocalPlayer!
@@ -191,7 +191,7 @@ client {
                     LayoutOrder: i,
                     Size: UDim2(1, -12, 0, 22),
                     BackgroundTransparency: 1,
-                    TextColor3: if mine(board[i].name) { GREEN } else { LIGHT },
+                    TextColor3: if board[i].id == Players.LocalPlayer!.UserId { GREEN } else { LIGHT },
                     TextScaled: true,
                     TextXAlignment: .Left,
                 )
@@ -240,7 +240,7 @@ story("a lot with no bids yet") {
 }
 
 story("Ana leads, going twice") {
-    lot = Lot(number: 4, curio: .Teacup, stage: .Open, bid: 120, leader: "Ana", seconds: 2)
+    lot = Lot(number: 4, curio: .Teacup, stage: .Open, bid: 120, leader: Bidder(id: 1, name: "Ana"), seconds: 2)
     lot_panel()
 }
 

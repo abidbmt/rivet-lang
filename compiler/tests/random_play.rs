@@ -110,6 +110,18 @@ fn both_sides_know_the_same_in_a_sound_game() {
 }
 
 #[test]
+fn what_is_earned_after_the_last_save_is_a_fault() {
+    let game = "tests/random-play/late-save.rivet";
+    let (passed, said) = rivet(&["test", game]);
+    assert!(passed, "{said}");
+
+    let (passed, said) = rivet(&["test", "--random", "--play", "1", "--players", "3", game]);
+    assert!(!passed, "{said}");
+    assert!(said.contains("so this change is lost"), "{said}");
+    assert!(said.contains("late-save.rivet:15"), "{said}");
+}
+
+#[test]
 fn an_hour_in_one_go_says_what_never_stops_growing() {
     let hour = |game: &str| {
         rivet(&[

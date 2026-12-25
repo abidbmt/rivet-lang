@@ -261,6 +261,26 @@ client fn starts() {
 
 Seen: 2026-12-25, in Studio with a held W
 
+## Two players are taken for one
+
+`DisplayName` is not one player's alone: two players on a server may show the same ([Roblox](https://create.roblox.com/docs/reference/engine/classes/Player#DisplayName)). Who is found by it is the wrong one now and then. Show it, and tell players apart by the `Player` or its `UserId`.
+
+```rivet,new
+struct Bid {
+    by: int
+    name: string
+    coins: int
+}
+
+synced var highest: Bid? = nil
+
+client fn i_lead() -> bool {
+    highest?.by == Players.LocalPlayer!.UserId
+}
+```
+
+Seen: 2026-12-25, on Roblox's page
+
 ## Told on other pages
 
 - Models are white, then their pictures pop in: [Loading](loading.md).
