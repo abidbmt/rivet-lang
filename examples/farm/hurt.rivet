@@ -3,7 +3,7 @@ use harm.{launch}
 use numbers.{METRE, numbers}
 use rivet.bullet.{shot}
 use rivet.walk.{toward}
-use soldier.{Soldier, fallen}
+use soldier.{Soldier, fallen, start}
 use told.{line, say}
 
 -- What a wound does to a player's own sight: a dark blow at first, and pale colours with dark edges for the rest of
@@ -222,4 +222,29 @@ test("a bullet that misses presses by how near it passes, and many press more") 
     print("one at 0.4 metres {near}, one at 2 metres {far}, four at 0.4 metres {many}")
     expect(near > far * 1.8 and far > 0.05 and many > near * 1.7 and none == 0)
     expect(near_seen > far_seen and many_seen > near_seen and far_seen > 0 and none_seen == 0)
+}
+
+test("a round that begins again finds a wounded player well and on their feet") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    let from = man.near.body.at + Vector3(2, 1.7, 8) * METRE
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+    launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+    press(ana, .C)
+    await task.wait(5)
+    expect(not fallen(man.near) and man.near.body.crouch > 0.9)
+    expect((await sight(ana)).shows > 0.2)
+    start(man)
+    await task.wait(1)
+    expect((await sight(ana)).shows == 0 and man.near.body.crouch == 0)
 }
