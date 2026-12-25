@@ -1,29 +1,4 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
-local Mob = rivet_entity("Mob", {"turn"})
-local Mob_turn = Mob.turn
-
-local function rivet_add_Mob(v1)
-	local free = Mob[3]
-	local s = #free
-
-	if s > 0 then
-		local f = free[s]
-		free[s] = nil
-		s = f
-	else
-		s = Mob[1] + 1
-		Mob[1] = s
-	end
-
-	Mob[2] += 1
-	local n = (Mob[4][s] or 0) + 1
-	Mob[4][s] = n
-	local h = s + n * 16777216
-	Mob[5][s] = h
-	Mob_turn[s] = v1
-	return h
-end
-
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_seen = Instance.new("RemoteEvent")
@@ -49,8 +24,8 @@ do
 end
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at wire-fields.rivet:15", function(player)
-	local mob = rivet_add_Mob(0)
-	local mob_slot = mob % 16777216
-	Mob_turn[mob_slot] = 90000
-	remote_seen:FireClient(player, rivet_pack.seen({{turn = Mob_turn[mob_slot] % 256}}))
+	local mob: {any} = {0}
+	local mob_turn: number = 90000
+	mob[1] = mob_turn
+	remote_seen:FireClient(player, rivet_pack.seen({{turn = mob_turn % 256}}))
 end, true))

@@ -74,7 +74,6 @@ fn told_apart(p: &Program, ty: TypeId) -> bool {
         | Ty::Kids(_)
         | Ty::Data(..)
         | Ty::Enum(_)
-        | Ty::Entity(_)
         | Ty::Unit
         | Ty::Never => false,
         _ => true,

@@ -23,9 +23,7 @@ use crate::tests::Reach;
 use crate::typed::*;
 use crate::types::{NEVER, Ty, TypeId};
 
-mod entities;
 pub mod exports;
-mod gone;
 mod hidden;
 mod hides;
 pub mod limits;
@@ -698,7 +696,7 @@ fn write_with<'a>(
         .structs
         .iter()
         .map(|s| {
-            if !(s.saved || s.per_player || s.entity.is_some()) {
+            if !(s.saved || s.per_player) {
                 return s.name.clone();
             }
             let n = free_name(&game_name(&s.name, &own), &reserved, &HashSet::default());
@@ -846,8 +844,6 @@ fn write_with<'a>(
         order_rows: false,
         own_rows: false,
         listens: false,
-        gone: gone::Gone::default(),
-        stays_here: false,
         hidden: hidden::Hidden::default(),
         costs: false,
         always: false,
@@ -866,11 +862,6 @@ fn write_with<'a>(
         stops: Vec::new(),
         covered: HashSet::default(),
         gives: crate::types::UNIT,
-        fresh: HashSet::default(),
-        rows: HashMap::default(),
-        columns: HashMap::default(),
-        slot_params: HashMap::default(),
-        unchecked: HashSet::default(),
         taken,
         own_shows: HashMap::default(),
         again_names: HashMap::default(),
@@ -892,7 +883,6 @@ fn write_with<'a>(
         fuse: None,
         hears: HashMap::default(),
         hear: None,
-        ent: Vec::new(),
         heard_row: 0,
         fn_text: 0,
         promoted: Vec::new(),
@@ -1233,38 +1223,6 @@ fn write_with<'a>(
     if results {
         w.lines(crate::runtime::RESULT);
     }
-    // The entity structs this side's code uses, each one table of columns.
-    let mut entities: Vec<StructId> = Vec::new();
-    for &e in &used {
-        let x = program.expr(e);
-        let sid = match &x.kind {
-            TExprKind::EntityAdd(s, _)
-            | TExprKind::EntityRemove(s, _)
-            | TExprKind::EntityHas(s, _)
-            | TExprKind::EntityLen(s)
-            | TExprKind::Entities(s) => Some(*s),
-            _ => match program.types.get(x.ty) {
-                Ty::Entity(s) => Some(*s),
-                _ => None,
-            },
-        };
-        if let Some(s) = sid
-            && !entities.contains(&s)
-        {
-            entities.push(s);
-        }
-    }
-    entities.sort();
-    if entities.iter().any(|s| !program.grouped.contains(s)) {
-        w.lines(crate::runtime::ENTITIES);
-    }
-    for &s in &entities {
-        if program.grouped.contains(&s) {
-            w.group_table(s);
-        } else {
-            w.entity_table(s);
-        }
-    }
     let tag_kinds = |e: &TExprId| {
         matches!(
             program.expr(*e).kind,
@@ -1331,7 +1289,6 @@ fn write_with<'a>(
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     let hears = (followed.iter()).any(|&i| matches!(program.shows[i as usize], ShowKey::Heard));
     w.listens = hears;
-    w.gone = gone::Gone::new(program);
     // A story shows its screen whether it is switched on or not, and so
     // nothing in one waits.
     if side == Side::Client && !testing && !story && w.clock_follows {
@@ -1343,23 +1300,10 @@ fn write_with<'a>(
         waits: w.hidden.any(),
         costs: w.costs,
         hears,
-        gone: used.iter().any(|&e| match &program.expr(e).kind {
-            TExprKind::Follow(_, f) | TExprKind::RowField(_, f) => w.gone.reads(program, *f),
-            TExprKind::Remake {
-                shows, body, part, ..
-            } => {
-                !shows.is_empty()
-                    && std::iter::once(body)
-                        .chain(part)
-                        .any(|&f| w.gone.reads(program, f))
-            }
-            _ => false,
-        }),
     };
     w.patch_rows = patch_rows;
     w.order_rows = order_rows;
     w.own_rows = own_rows;
-    w.stays_here = screens.gone;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
     let top: HashSet<LocalId> = program
@@ -1571,9 +1515,6 @@ fn write_with<'a>(
         }
         if !w.tick_order.is_empty() {
             w.lines(&crate::runtime::tick(screens));
-            if w.tick_order.iter().any(|&v| w.gone.reads(program, v)) {
-                w.lines(crate::runtime::TICK_GONE);
-            }
         }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
@@ -3866,7 +3807,6 @@ fn field_columns(
             || def.per_player
             || def.tag.is_some()
             || def.children.is_some()
-            || def.entity.is_some()
             || def.input.is_some()
             || def.asset
         {
@@ -4053,11 +3993,6 @@ struct Writer<'a> {
     own_rows: bool,
     /// A screen on this side listens to Roblox's own Instances (`rivet_see`).
     listens: bool,
-    /// What reads a field of an entity, which may be gone when a change asks
-    /// a screen for it (`rivet_stay`).
-    gone: gone::Gone,
-    /// Whether some screen on this side does.
-    stays_here: bool,
     /// What waits while the `ScreenGui` above it is switched off.
     hidden: hidden::Hidden,
     /// Whether each frame's cost is told (`runtime`'s `hidden::COSTS`), and
@@ -4117,18 +4052,6 @@ struct Writer<'a> {
     /// (`wire::Hear`), by function, and the one being written.
     hears: HashMap<FnId, wire::Hear>,
     hear: Option<wire::Hear>,
-    /// Names of a thing whose field is read or set at the slot in hand, or
-    /// that a call passes on with its slot (`crate::entities`).
-    fresh: HashSet<TExprId>,
-    /// Each thing whose slot is in hand, by its name, in a loop over an
-    /// entity struct or a function given one: the slot as a field read
-    /// writes it, as a call passes it on, and the columns by field.
-    rows: HashMap<LocalId, (String, String, HashMap<String, String>)>,
-    /// Each function's entity parameters whose slots it takes beside them,
-    /// with the slot's Luau name.
-    slot_params: HashMap<FnId, Vec<(LocalId, StructId, String)>>,
-    /// The reads at a function's slot that check it first.
-    unchecked: HashSet<TExprId>,
     /// The length of a row of the last calls the server heard (`runtime::
     /// HEARD`), or 0 on a side that hears no calls.
     heard_row: usize,
@@ -4139,8 +4062,6 @@ struct Writer<'a> {
     promoted: Vec<(LocalId, String, String)>,
     /// Places of steady lists tested already, by the blocks written so far.
     tested: Vec<HashSet<(u32, LocalId)>>,
-    /// Each entity struct's columns, by field: the module's locals.
-    columns: HashMap<(StructId, Name), String>,
     /// Every Luau name the module's Rivet names and columns take.
     taken: HashSet<String>,
     /// The set of what follows a `var` declared in a function or block,
@@ -4161,9 +4082,6 @@ struct Writer<'a> {
     /// Each action's state a property on this side follows, with its set in
     /// `rivet_shows`: its `StateChanged` runs them, once the action is made.
     input_watches: Vec<(StructId, u32, u32)>,
-    /// The loops over entity structs kept in groups being written,
-    /// innermost last (`luau/entities.rs`).
-    ent: Vec<entities::EntLoop>,
     /// The blocks being written, innermost last, with the `defer`s each has
     /// reached so far, and where a function or a loop begins.
     frames: Vec<Frame>,
@@ -5901,28 +5819,6 @@ impl Writer<'_> {
     /// A field of `o`, written `ov`: `ov.key`, or `list_key[ov]` where `o`
     /// is a place in a list kept one list per field.
     fn field_at(&self, o: TExprId, ov: &str, key: &str) -> String {
-        if let Some(read) = self.ent_field(o, ov, key) {
-            return read;
-        }
-        if let Ty::Entity(sid) = self.p.types.get(self.p.expr(o).ty) {
-            if self.fresh.contains(&o)
-                && let TExprKind::Local(l) = self.p.expr(o).kind
-                && let Some((checked, row, cols)) = self.rows.get(&l)
-                && let Some(col) = cols.get(key)
-            {
-                let row = if self.unchecked.contains(&o) {
-                    checked
-                } else {
-                    row
-                };
-                return format!("{col}[{row}]");
-            }
-            let e = &self.struct_names[*sid as usize];
-            return format!(
-                "{}[rivet_slot({e}, {ov})]",
-                self.columns[&(*sid, key.into())]
-            );
-        }
         match self.item_of(o) {
             Some(l) => format!("{}[{ov}]", self.cols[&(l, key.to_string())]),
             None => match self.p.types.get(self.p.expr(o).ty) {
@@ -5949,9 +5845,6 @@ impl Writer<'_> {
     /// Whether `o.field` is a field of a place in a list kept by field whose
     /// column holds `false` for `nil` (`Storage::nil_as_false`).
     fn false_column(&self, o: TExprId, field: &str) -> bool {
-        if let Some(f) = self.ent_false_column(o, field) {
-            return f;
-        }
         self.item_of(o).is_some_and(|l| {
             self.storage
                 .nil_as_false(self.p, self.storage.columns[&l], field)
@@ -6203,124 +6096,6 @@ impl Writer<'_> {
         }
     }
 
-    /// An entity struct's table, `local Mote = rivet_entity(...)`, and the
-    /// function that adds one, its values in the order of the fields.
-    fn entity_table(&mut self, s: StructId) {
-        let def = &self.p.structs[s as usize];
-        let name = def.name.clone();
-        // What a stop says: "this Crate was removed".
-        let written = &self.p.types.struct_names[s as usize];
-        let own = self.struct_names[s as usize].clone();
-        let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.to_string()).collect();
-        let quoted: Vec<String> = keys.iter().map(|k| format!("\"{k}\"")).collect();
-        self.line(&format!(
-            "local {own} = rivet_entity(\"{written}\", {{{}}})",
-            quoted.join(", ")
-        ));
-        let mut cols = Vec::new();
-        let mut reads = Vec::new();
-        for k in &keys {
-            let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::default());
-            self.taken.insert(col.clone());
-            self.columns.insert((s, k.into()), col.clone());
-            cols.push(col);
-            reads.push(format!("{own}{}", field_access(k)));
-        }
-        self.line(&format!("local {} = {}", cols.join(", "), reads.join(", ")));
-        let params: Vec<String> = (1..=keys.len()).map(|i| format!("v{i}")).collect();
-        self.line(&format!(
-            "local function rivet_add_{name}({})",
-            params.join(", ")
-        ));
-        self.indent += 1;
-        self.line(&format!("local free = {own}[3]"));
-        self.line("local s = #free");
-        self.line("if s > 0 then");
-        self.indent += 1;
-        self.line("local f = free[s]");
-        self.line("free[s] = nil");
-        self.line("s = f");
-        self.indent -= 1;
-        self.line("else");
-        self.indent += 1;
-        self.line(&format!("s = {own}[1] + 1"));
-        self.line(&format!("{own}[1] = s"));
-        self.indent -= 1;
-        self.line("end");
-        self.line(&format!("{own}[2] += 1"));
-        self.line(&format!("local n = ({own}[4][s] or 0) + 1"));
-        self.line(&format!("{own}[4][s] = n"));
-        self.line("local h = s + n * 16777216");
-        self.line(&format!("{own}[5][s] = h"));
-        for (col, v) in cols.iter().zip(&params) {
-            self.line(&format!("{col}[s] = {v}"));
-        }
-        self.line("return h");
-        self.indent -= 1;
-        self.line("end");
-    }
-
-    /// A function's entity parameters whose fields it reads or sets, or
-    /// passes on, where nothing since the call began can have removed one.
-    /// Each one's slot comes beside the parameters, from a caller that has
-    /// it in hand, or `nil`.
-    fn slot_params(&mut self, f: FnId) -> Vec<(LocalId, StructId, String)> {
-        if let Some(v) = self.slot_params.get(&f) {
-            return v.clone();
-        }
-        let mut out = Vec::new();
-        if self.storage.entity_rows {
-            let func = &self.p.fns[f as usize];
-            for &l in &func.params {
-                let Ty::Entity(sid) = self.p.types.get(self.p.locals[l as usize].ty) else {
-                    continue;
-                };
-                let sid = *sid;
-                let fresh = crate::entities::fresh_reads(
-                    self.p,
-                    self.analysis(),
-                    l,
-                    sid,
-                    &func.body,
-                    false,
-                );
-                if fresh.0.is_empty() {
-                    continue;
-                }
-                self.fresh.extend(fresh.0);
-                self.unchecked.extend(fresh.1);
-                let n = &self.names[l as usize];
-                let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::default());
-                self.taken.insert(slot.clone());
-                out.push((l, sid, slot));
-            }
-        }
-        self.slot_params.insert(f, out.clone());
-        out
-    }
-
-    /// The slots a call gives beside its values: each one in hand, `nil`
-    /// for the others; the call leaves out the last `nil`s.
-    fn passed_slots(&mut self, f: FnId, args: &[TExprId]) -> Vec<String> {
-        let slots = self.slot_params(f);
-        let params = &self.p.fns[f as usize].params;
-        let out: Vec<String> = slots
-            .iter()
-            .map(|(l, _, _)| {
-                let i = params.iter().position(|p| p == l).unwrap();
-                let a = args[i];
-                match self.p.expr(a).kind {
-                    TExprKind::Local(v) if self.fresh.contains(&a) => self
-                        .rows
-                        .get(&v)
-                        .map_or("nil".to_string(), |(_, pass, _)| pass.clone()),
-                    _ => "nil".to_string(),
-                }
-            })
-            .collect();
-        out
-    }
-
     /// What a call gives beside its values for each parameter a screen in
     /// the function follows: the function that works the value out again
     /// and the sets it follows, or `nil`s where the value follows nothing.
@@ -6346,212 +6121,6 @@ impl Writer<'_> {
         out
     }
 
-    /// At a function's start, the slot of each entity parameter not given
-    /// one: `nil` if it was removed already, so a read stops at its line.
-    fn find_slots(&mut self, slots: &[(LocalId, StructId, String)]) {
-        for (l, sid, slot) in slots {
-            let e = self.struct_names[*sid as usize].clone();
-            let n = self.names[*l as usize].clone();
-            self.line(&format!("if not {slot} then"));
-            self.indent += 1;
-            self.line(&format!("{slot} = {n} % 16777216"));
-            self.line(&format!("if {e}[5][{slot}] ~= {n} then"));
-            self.indent += 1;
-            self.line(&format!("{slot} = nil"));
-            self.indent -= 1;
-            self.line("end");
-            self.indent -= 1;
-            self.line("end");
-            let cols = self.p.structs[*sid as usize]
-                .fields
-                .iter()
-                .map(|(k, _, _)| (k.to_string(), self.columns[&(*sid, *k)].clone()))
-                .collect();
-            self.rows.insert(
-                *l,
-                (
-                    format!("{slot} or rivet_slot({e}, {n})"),
-                    slot.clone(),
-                    cols,
-                ),
-            );
-        }
-    }
-
-    /// A handle named by a loop over a list or map, or by a `let`, whose
-    /// fields what follows reads or sets more than once, or in a loop, or
-    /// which it passes on, where nothing since can have removed one: its
-    /// slot is found once as it is named, `nil` if the thing was removed
-    /// already, so the first read on each way through still stops at its
-    /// line (`crate::entities`). One just added, `made`, is there. Whether it
-    /// was; `rows` then holds it until the caller takes it out.
-    fn handle_slot(
-        &mut self,
-        v: LocalId,
-        stmts: &[TStmt],
-        tail: Option<TExprId>,
-        made: bool,
-    ) -> bool {
-        if !self.storage.entity_rows
-            || self.p.locals[v as usize].mutable
-            || self.spilled.contains(&v)
-            || self.rows.contains_key(&v)
-        {
-            return false;
-        }
-        let Ty::Entity(sid) = self.p.types.get(self.p.locals[v as usize].ty) else {
-            return false;
-        };
-        let sid = *sid;
-        if self.p.grouped.contains(&sid) {
-            return false;
-        }
-        let (fresh, first) =
-            crate::entities::fresh_reads_after(self.p, self.analysis(), v, sid, stmts, tail, made);
-        // One read that runs once is no faster at a slot found first.
-        if fresh.is_empty()
-            || fresh.len() == 1 && !crate::entities::read_in_loop(self.p, stmts, tail, &fresh)
-        {
-            return false;
-        }
-        self.fresh.extend(fresh);
-        self.unchecked.extend(first);
-        let e = self.struct_names[sid as usize].clone();
-        let n = self.names[v as usize].clone();
-        let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::default());
-        self.taken.insert(slot.clone());
-        self.line(&format!("local {slot} = {n} % 16777216"));
-        let checked = if made {
-            slot.clone()
-        } else {
-            self.line(&format!("if {e}[5][{slot}] ~= {n} then"));
-            self.indent += 1;
-            self.line(&format!("{slot} = nil"));
-            self.indent -= 1;
-            self.line("end");
-            format!("{slot} or rivet_slot({e}, {n})")
-        };
-        let cols = self.p.structs[sid as usize]
-            .fields
-            .iter()
-            .map(|(k, _, _)| (k.to_string(), self.columns[&(sid, *k)].clone()))
-            .collect();
-        self.rows.insert(v, (checked, slot, cols));
-        true
-    }
-
-    /// Where a handle's name ends: its slot is no longer in hand, and its
-    /// Luau name is free again.
-    fn drop_handle(&mut self, v: LocalId) {
-        if let Some((_, slot, _)) = self.rows.remove(&v) {
-            self.taken.remove(&slot);
-        }
-    }
-
-    /// `Mote.add(at: p)`: the values worked out in the order written, then
-    /// given to the struct's add function in the order of its fields.
-    fn entity_add(&mut self, s: StructId, values: &[(u32, TExprId)]) -> Val {
-        let sorted = values.windows(2).all(|w| w[0].0 < w[1].0);
-        let es: Vec<TExprId> = values.iter().map(|(_, v)| *v).collect();
-        let force: Vec<bool> = es.iter().map(|&e| !sorted && !self.stable(e)).collect();
-        let vs = self.values_forced(&es, &force);
-        let def = &self.p.structs[s as usize];
-        let mut args = vec!["nil".to_string(); def.fields.len()];
-        for ((i, _), v) in values.iter().zip(vs) {
-            args[*i as usize] = v.text;
-        }
-        while args.last().is_some_and(|a| a == "nil") {
-            args.pop();
-        }
-        Val::atom(format!("rivet_add_{}({})", def.name, args.join(", ")))
-    }
-
-    /// `for mote in Mote`: every slot used when the loop starts, skipping
-    /// those free. A field read nothing could have removed since the
-    /// iteration began uses the slot in hand (`crate::entities`).
-    fn each_entity(&mut self, s: StructId, var: Option<LocalId>, body: &Block) {
-        let own = self.struct_names[s as usize].clone();
-        let fresh = match var {
-            Some(v) if self.storage.entity_rows => {
-                crate::entities::fresh_reads(self.p, self.analysis(), v, s, body, true).0
-            }
-            _ => HashSet::default(),
-        };
-        // The columns read or set at the row, in the order of the fields.
-        let mut used: HashSet<String> = HashSet::default();
-        self.p.each_expr_in_block(body, &mut |e| {
-            if let TExprKind::Field(o, f) = &self.p.expr(e).kind
-                && fresh.contains(o)
-            {
-                used.insert(f.to_string());
-            }
-        });
-        for inner in crate::effects::blocks_within(self.p, body) {
-            for st in &inner.stmts {
-                if let TStmt::Assign {
-                    place: Place::Field(o, f),
-                    ..
-                } = st
-                    && fresh.contains(o)
-                {
-                    used.insert(f.to_string());
-                }
-            }
-        }
-        let mut cols = HashMap::default();
-        let mut locals = Vec::new();
-        let mut reads = Vec::new();
-        let ids = self.temp();
-        locals.push(ids.clone());
-        reads.push(format!("{own}[5]"));
-        for (k, _, _) in &self.p.structs[s as usize].fields {
-            if used.contains(k.as_str()) {
-                let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::default());
-                locals.push(col.clone());
-                self.taken.insert(col.clone());
-                reads.push(format!("{own}{}", field_access(k)));
-                cols.insert(k.to_string(), col);
-            }
-        }
-        let row = self.temp();
-        self.line("do");
-        self.indent += 1;
-        self.line(&format!(
-            "local {} = {}",
-            locals.join(", "),
-            reads.join(", ")
-        ));
-        self.line(&format!("for {row} = 1, {own}[1] do"));
-        self.indent += 1;
-        let item = match var {
-            Some(v) => {
-                let n = self.names[v as usize].clone();
-                self.line(&format!("local {n} = {ids}[{row}]"));
-                n
-            }
-            None => format!("{ids}[{row}]"),
-        };
-        self.line(&format!("if {item} then"));
-        self.indent += 1;
-        if let Some(v) = var {
-            self.fresh.extend(fresh);
-            self.rows.insert(v, (row.clone(), row, cols.clone()));
-        }
-        self.loop_block(body, &Tail::Discard);
-        if let Some(v) = var {
-            self.rows.remove(&v);
-        }
-        for col in cols.values() {
-            self.taken.remove(col);
-        }
-        self.indent -= 1;
-        self.line("end");
-        self.indent -= 1;
-        self.line("end");
-        self.indent -= 1;
-        self.line("end");
-    }
-
     /// `for item in list` over a list kept by field: `item` is the place.
     fn each_columns(
         &mut self,
@@ -6575,9 +6144,7 @@ impl Writer<'_> {
             let typed = self.typed_name(at);
             self.line(&format!("local {typed} = {name}"));
         }
-        self.enter_loop(body);
         self.loop_block(body, &Tail::Discard);
-        self.leave_loop();
         self.indent -= 1;
         self.line("end");
         self.indent -= 1;
@@ -6938,14 +6505,9 @@ impl Writer<'_> {
     }
 
     /// `place = value`: what the place names first, then the value, then the
-    /// place is set. A place that isn't there, past a list's end or on an
-    /// entity removed, stops only then.
+    /// place is set. A place that isn't there, past a list's end, stops only
+    /// then.
     fn assign(&mut self, place: &Place, value: TExprId) {
-        if let Place::Field(o, f) = place
-            && self.ent_key_write(*o, f, value)
-        {
-            return;
-        }
         if let Some((o, k)) = self.index_compound(place, value) {
             self.assign_index_compound(place, o, k, value);
             return;
@@ -6988,10 +6550,7 @@ impl Writer<'_> {
                 return;
             }
             Place::Field(o, f) => {
-                // An entity's slot is found where the line starts, so a
-                // value that may remove it, or stop itself, runs first.
-                let first = self.may_be_gone(*o, f) && crate::effects::acts(self.p, value);
-                let mut vs = self.values_forced(&[*o, value], &[false, first]);
+                let mut vs = self.values(&[*o, value]);
                 let v = vs.pop().unwrap();
                 let mut v = if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Class(_)) {
                     self.to_roblox(value, v)
@@ -7059,30 +6618,16 @@ impl Writer<'_> {
         found
     }
 
-    /// Whether setting `o.field` may find an entity removed, and stop.
-    fn may_be_gone(&self, o: TExprId, field: &str) -> bool {
-        let entity = matches!(self.p.types.get(self.p.expr(o).ty), Ty::Entity(_));
-        let in_hand = || {
-            self.fresh.contains(&o)
-                && !self.unchecked.contains(&o)
-                && matches!(self.p.expr(o).kind, TExprKind::Local(l)
-                    if self.rows.get(&l).is_some_and(|(_, _, cols)| cols.contains_key(field)))
-        };
-        entity && self.ent_at(o).is_none() && !in_hand()
-    }
-
     /// `o.f = value` for a field that keeps its enum's case in the struct's
     /// own fields: the case's name and each of its values, set at once once
     /// all are worked out.
     fn assign_flat(&mut self, o: TExprId, f: &str, slots: &[String], value: TExprId) {
-        // As in `assign`: a value that acts runs before the entity is found.
-        let first = self.may_be_gone(o, f) && crate::effects::acts(self.p, value);
         let (ov, values) = match &self.p.expr(value).kind {
             TExprKind::NewCase(en, c, vals) => {
                 let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
                 let mut es = vec![o];
                 es.extend(vals.iter().copied());
-                let mut force = vec![first; es.len()];
+                let mut force = vec![false; es.len()];
                 force[0] = !self.stable(o);
                 let mut it = self.values_forced(&es, &force).into_iter();
                 let ov = it.next().unwrap().at_atom();
@@ -7097,7 +6642,7 @@ impl Writer<'_> {
                 // when the code runs.
                 let (o2, f2) = (*o2, *f2);
                 let slots2 = self.flat(o2, f2).unwrap();
-                let force = [!self.stable(o), first || !self.rereadable(o2)];
+                let force = [!self.stable(o), !self.rereadable(o2)];
                 let vs = self.values_forced(&[o, o2], &force);
                 let o2v = vs[1].at_atom();
                 let mut values = vec![self.field_at(o2, &o2v, &f2)];
@@ -7286,13 +6831,6 @@ impl Writer<'_> {
             TExprKind::Field(o, f) if self.flat(*o, *f).is_some() => {
                 !self.rereadable(*o) || self.needs_stmts(*o)
             }
-            TExprKind::EntityAdd(_, values) => {
-                let sorted = values.windows(2).all(|w| w[0].0 < w[1].0);
-                values
-                    .iter()
-                    .any(|(_, v)| (!sorted && !self.stable(*v)) || self.needs_stmts(*v))
-                    || self.some_late(&self.p.children(e))
-            }
             TExprKind::NewStruct(..) if self.once_values.contains_key(&e) => false,
             TExprKind::NewStruct(s, fields) => {
                 // A value struct is made with its fields in the order
@@ -7380,14 +6918,7 @@ impl Writer<'_> {
         }
         let same = match (place, &self.p.expr(*current).kind) {
             (Place::Local(l), TExprKind::Local(m)) => l == m && !self.p.has_effects(*rhs),
-            (Place::Field(o, f), TExprKind::Field(p, g)) => {
-                // Luau finds an entity's slot once, before `v`, which may
-                // remove the entity.
-                let removes = matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Entity(s)
-                    if crate::effects::may_change(self.p, *rhs)
-                        && self.analysis().expr(self.p, *rhs).removes(*s));
-                o == p && f == g && !removes
-            }
+            (Place::Field(o, f), TExprKind::Field(p, g)) => o == p && f == g,
             _ => false,
         };
         same.then_some((op, *rhs))
@@ -7623,31 +7154,11 @@ impl Writer<'_> {
     // ---- Blocks and statements ----
 
     fn block(&mut self, b: &Block, tail: &Tail) {
-        let ends_turn = if self.ent.is_empty() {
-            None
-        } else {
-            self.tail_start(b)
-        };
-        // A block that ends in a jump has ended its thing's turn there.
-        let final_expr = match b.tail {
-            Some(t) => Some(t),
-            None => match b.stmts.last() {
-                Some(TStmt::Expr { expr, .. }) => Some(*expr),
-                _ => None,
-            },
-        };
-        let jumps = final_expr.is_some_and(|e| {
-            matches!(
-                self.p.expr(e).kind,
-                TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
-            )
-        });
         let top = std::mem::take(&mut self.at_top);
         self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
         self.tested.push(HashSet::default());
         let mut skip = 0;
-        let mut handles = Vec::new();
         for (i, s) in b.stmts.iter().enumerate() {
             if top {
                 self.tick_loops(i);
@@ -7660,7 +7171,7 @@ impl Writer<'_> {
                 skip = k;
                 continue;
             }
-            let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
+            let last = i + 1 == n && b.tail.is_none();
             self.stop_here(s.span().start);
             if !self.kept.is_empty() && !self.quiet_stmt(s) {
                 self.kept.clear();
@@ -7670,26 +7181,6 @@ impl Writer<'_> {
             }
             self.stmt(s, last);
             self.kid_reads.clear();
-            // A handle named once, at the top level, is read once: its slot
-            // found there would gain nothing.
-            if let TStmt::Let { local, value, .. } = s
-                && self
-                    .frames
-                    .iter()
-                    .any(|f| matches!(f, Frame::Function | Frame::Loop))
-                && !self
-                    .fuse
-                    .as_ref()
-                    .is_some_and(|z| z.aliases.contains_key(local))
-                && self.handle_slot(
-                    *local,
-                    &b.stmts[i + 1..],
-                    b.tail,
-                    matches!(self.p.expr(*value).kind, TExprKind::EntityAdd(..)),
-                )
-            {
-                handles.push(*local);
-            }
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.facts.lengths.steady, s);
             self.tested.last_mut().unwrap().extend(places);
@@ -7753,19 +7244,11 @@ impl Writer<'_> {
             }
         }
         self.tested.pop();
-        for l in handles {
-            self.drop_handle(l);
-        }
-        if let Some(dirty) = ends_turn {
-            self.tail_end(dirty, jumps);
-        }
         self.frames.pop();
     }
 
     /// A function's body: a `return` in it leaves its blocks, and no others.
     fn fn_block(&mut self, b: &Block, tail: &Tail) {
-        // The things in groups being written are out of its reach.
-        let outer = std::mem::take(&mut self.ent);
         let walk = self.walk.take();
         self.frames.push(Frame::Function);
         let k = self.regions.len();
@@ -7780,7 +7263,6 @@ impl Writer<'_> {
         self.regions[k].1 = self.map.lines.len() as u32;
         self.frames.pop();
         self.walk = walk;
-        self.ent = outer;
     }
 
     /// A loop's body: a `break` or `continue` in it leaves its blocks.
@@ -7890,7 +7372,6 @@ impl Writer<'_> {
             TStmt::Expr { expr, .. } => self.expr_stmt(*expr, last),
             TStmt::Assign { place, value, .. } => self.assign(place, *value),
             TStmt::While { cond, body, .. } => {
-                self.enter_loop(body);
                 if self.needs_stmts(*cond) {
                     self.line("while true do");
                     self.indent += 1;
@@ -7904,7 +7385,6 @@ impl Writer<'_> {
                 self.loop_block(body, &Tail::Discard);
                 self.indent -= 1;
                 self.line("end");
-                self.leave_loop();
             }
             TStmt::Range {
                 var,
@@ -7933,9 +7413,7 @@ impl Writer<'_> {
                     self.promote(body, &mut [(*from, &mut from_text), (*to, &mut to_text)]);
                 self.line(&format!("for {name} = {from_text}, {to_text} do"));
                 self.indent += 1;
-                self.enter_loop(body);
                 self.loop_block(body, &Tail::Discard);
-                self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
                 self.unpromote(promoted);
@@ -7959,17 +7437,6 @@ impl Writer<'_> {
                 body,
                 ..
             } if let Some(c) = self.columnar(*list) => self.each_columns(c, *key, *var, body),
-            TStmt::Each {
-                var, list, body, ..
-            } if let TExprKind::Entities(sid) = self.p.expr(*list).kind => {
-                self.enter_loop(body);
-                if self.p.grouped.contains(&sid) {
-                    self.each_entities(sid, *var, body);
-                } else {
-                    self.each_entity(sid, *var, body);
-                }
-                self.leave_loop();
-            }
             // `for ore in Ore.cases`: the case numbers counted, with no list.
             TStmt::Each {
                 key,
@@ -7997,9 +7464,7 @@ impl Writer<'_> {
                         self.indent += 1;
                     }
                 }
-                self.enter_loop(body);
                 self.loop_block(body, &Tail::Discard);
-                self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
                 self.unpromote(promoted);
@@ -8057,13 +7522,7 @@ impl Writer<'_> {
                 let promoted = self.promote(body, &mut [(*list, &mut over)]);
                 self.line(&format!("for {k}, {typed} in {over} do"));
                 self.indent += 1;
-                let slot = var.filter(|&v| self.handle_slot(v, &body.stmts, body.tail, false));
-                self.enter_loop(body);
                 self.loop_block(body, &Tail::Discard);
-                self.leave_loop();
-                if let Some(v) = slot {
-                    self.drop_handle(v);
-                }
                 self.indent -= 1;
                 self.line("end");
                 self.unpromote(promoted);
@@ -8073,11 +7532,9 @@ impl Writer<'_> {
             TStmt::Fn { f, .. } if self.fuses.contains_key(f) => self.fused_fn(*f),
             TStmt::Fn { f, .. } if self.hears.contains_key(f) => self.heard_fn(*f),
             TStmt::Fn { f, .. } => {
-                let slots = self.slot_params(*f);
                 let func = &self.p.fns[*f as usize];
                 let mut params: Vec<String> =
                     func.params.iter().map(|&l| self.typed_name(l)).collect();
-                params.extend(slots.iter().map(|(_, _, n)| n.clone()));
                 // Each parameter a screen follows: what works its value out
                 // again and what that follows, when the call gives them.
                 for l in self.p.lazy.get(f).cloned().unwrap_or_default() {
@@ -8106,7 +7563,6 @@ impl Writer<'_> {
                 self.line(&head);
                 self.fn_text = self.text.len();
                 self.indent += 1;
-                self.find_slots(&slots);
                 let func = &self.p.fns[*f as usize];
                 let tail = if func.ret == crate::types::UNIT {
                     Tail::Discard
@@ -8125,9 +7581,6 @@ impl Writer<'_> {
                 self.gives = outer;
                 for c in &sums {
                     self.covered.remove(c);
-                }
-                for (l, _, _) in slots {
-                    self.drop_handle(l);
                 }
                 self.indent -= 1;
                 self.line("end");
@@ -8491,12 +7944,10 @@ impl Writer<'_> {
             None => self.line("for _ = 1, rivet_n do"),
         }
         self.indent += 1;
-        self.enter_loop(body);
         for l in self.fuse_item(&z) {
             self.line(&l);
         }
         self.loop_block(body, &Tail::Discard);
-        self.leave_loop();
         self.indent -= 1;
         self.line("end");
         self.unpromote(promoted);
@@ -9458,7 +8909,6 @@ impl Writer<'_> {
                 let (shows, f) = (shows.clone(), *f);
                 if let Some(tick) = self.ticks.get(v).cloned()
                     && tick.list <= self.ticks_written
-                    && self.ent.is_empty()
                     && self.fuse.is_none()
                 {
                     self.tick_row(name, &target, &tick, &shows, *v, f);
@@ -9476,7 +8926,6 @@ impl Writer<'_> {
                 });
                 let set = self.temp();
                 self.setter(&set, f, &target, last.as_deref(), clock);
-                let set = self.stays(set, *v, name, prop);
                 self.always = self.hidden.any() && !self.hidden.waits(*v);
                 // What a parameter was given follows only what its call
                 // gave: a value that follows nothing is set once.
@@ -9504,15 +8953,6 @@ impl Writer<'_> {
                 let (fields, f) = (fields.clone(), *f);
                 let set = self.temp();
                 self.setter(&set, f, &target, None, false);
-                let set = match self.gone.reads(self.p, f) {
-                    true => {
-                        let kept = self.temp();
-                        let set = self.stays(set, *v, name, prop);
-                        self.line(&format!("local {kept} = {set}"));
-                        kept
-                    }
-                    false => set,
-                };
                 self.line(&format!("{set}({item})"));
                 let row = match &self.row {
                     Some((r, _)) => r.clone(),
@@ -9538,19 +8978,6 @@ impl Writer<'_> {
             }
         }
         self.at = saved;
-    }
-
-    /// What a property's `set` is given as to what it follows: `set` itself,
-    /// or one that leaves the property as it is where the value `v` reads an
-    /// entity that is gone.
-    fn stays(&self, set: String, v: TExprId, name: &str, prop: &str) -> String {
-        if !self.gone.reads(self.p, v) {
-            set
-        } else if prop == "Text" {
-            format!("rivet_stay({set}, {name})")
-        } else {
-            format!("rivet_stay({set})")
-        }
     }
 
     /// A row's table, when `parent` is the owner of the row being written
@@ -9778,18 +9205,10 @@ impl Writer<'_> {
             let value = body.tail.expect("a following property gives a value");
             let saved = self.at;
             self.at = self.rivet_line(v);
-            // One that reads entities goes on after the row of one that is
-            // gone.
-            let gone = self.gone.reads(self.p, v);
             let list = self.temp();
-            self.line(&match gone {
-                true => format!(
-                    "table.insert(rivet_tick_runs, rivet_tick_over(@native function({list}: {{ {{ any }} }}, from: number)"
-                ),
-                false => format!(
-                    "table.insert(rivet_tick_runs, @native function({list}: {{ {{ any }} }})"
-                ),
-            });
+            self.line(&format!(
+                "table.insert(rivet_tick_runs, @native function({list}: {{ {{ any }} }})"
+            ));
             self.indent += 1;
             let (insts, lasts, i) = (self.temp(), self.temp(), self.temp());
             let columns: Vec<String> = tick.caps.iter().map(|_| self.temp()).collect();
@@ -9805,16 +9224,8 @@ impl Writer<'_> {
                 names.join(", "),
                 reads.join(", ")
             ));
-            let from = if gone {
-                "from".into()
-            } else {
-                format!("#{insts}")
-            };
-            self.line(&format!("for {i} = {from}, 1, -1 do"));
+            self.line(&format!("for {i} = #{insts}, 1, -1 do"));
             self.indent += 1;
-            if gone {
-                self.line(&format!("rivet_tick_at = {i}"));
-            }
             // The names it reads and declares get names of their own here:
             // around it they may live in a table of their function's.
             let mut outer: Vec<(LocalId, String, bool)> = Vec::new();
@@ -9836,7 +9247,6 @@ impl Writer<'_> {
                 }
                 self.tick_fields.insert((*l, field.clone()), own);
             }
-            let ent = std::mem::take(&mut self.ent);
             let row = self.row.take();
             let fuse = self.fuse.take();
             self.frames.push(Frame::Function);
@@ -9845,7 +9255,6 @@ impl Writer<'_> {
             self.bind(&t, value, Some(&t));
             self.tested.pop();
             self.frames.pop();
-            self.ent = ent;
             self.row = row;
             self.fuse = fuse;
             self.tick_fields.clear();
@@ -9864,7 +9273,7 @@ impl Writer<'_> {
             self.indent -= 1;
             self.line("end");
             self.indent -= 1;
-            self.line(if gone { "end))" } else { "end)" });
+            self.line("end)");
             self.at = saved;
         }
     }
@@ -9901,21 +9310,8 @@ impl Writer<'_> {
         if others.is_empty() {
             let value = body.tail.expect("a following property gives a value");
             let t = self.temp();
-            if self.gone.reads(self.p, v) {
-                self.line(&format!("local {t}"));
-                let set = self.temp();
-                self.line(&format!("local function {set}()"));
-                self.indent += 1;
-                self.fn_block(body, &Tail::Assign(t.clone()));
-                self.line(&format!("{target} = {t}"));
-                self.indent -= 1;
-                self.line("end");
-                let set = self.stays(set, v, name, &tick.prop);
-                self.line(&format!("{set}()"));
-            } else {
-                self.bind(&t, value, Some(&t));
-                self.line(&format!("{target} = {t}"));
-            }
+            self.bind(&t, value, Some(&t));
+            self.line(&format!("{target} = {t}"));
             let mut args = vec![format!("rivet_ticks[{}]", tick.list), name.to_string(), t];
             args.extend(caps);
             let row = format!("rivet_tick({})", args.join(", "));
@@ -9957,7 +9353,6 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
-        let set = self.stays(set, v, name, &tick.prop);
         self.line(&format!(
             "rivet_follow({name}, {set}, {})",
             others.join(", ")
@@ -10045,9 +9440,7 @@ impl Writer<'_> {
         if let Some(held) = held {
             self.line(&held);
         }
-        self.enter_loop(body);
         self.loop_block(body, &Tail::Discard);
-        self.leave_loop();
         self.indent -= 1;
         self.line("end");
         self.unpromote(promoted);
@@ -10129,7 +9522,6 @@ impl Writer<'_> {
             | Ty::Class(_)
             | Ty::Tag(_)
             | Ty::Kids(_)
-            | Ty::Entity(_)
             | Ty::Data(..)
             | Ty::Enum(_) => true,
             Ty::Optional(t) => self.holds_no_table(*t),
@@ -10332,7 +9724,6 @@ impl Writer<'_> {
                 part,
                 keyed,
                 itself,
-                anew,
                 fields,
                 order,
             } => {
@@ -10451,7 +9842,6 @@ impl Writer<'_> {
                             f.text,
                             listed.is_some(),
                             match flat {
-                                _ if *anew => "anew",
                                 true => "flat",
                                 false => "deep",
                             },
@@ -10475,13 +9865,8 @@ impl Writer<'_> {
                             sets.join(", ")
                         ));
                     } else {
-                        // Where a screen reads an entity, whether this does.
-                        let keeps = match self.stays_here {
-                            true => format!("{}, ", self.gone.reads(self.p, body)),
-                            false => String::new(),
-                        };
                         self.line(&format!(
-                            "rivet_remake({}, {}, {keeps}{place}{})",
+                            "rivet_remake({}, {}, {place}{})",
                             o.text,
                             f.text,
                             sets.join(", ")
@@ -10597,20 +9982,11 @@ impl Writer<'_> {
             | TExprKind::SetAttr(..)
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
-            | TExprKind::EntityAdd(..)
-            | TExprKind::EntityRemove(..)
             | TExprKind::ListRemove(..)
             | TExprKind::AssetOf(..)
             | TExprKind::Animate(..)
             | TExprKind::EventWait(..)
             | TExprKind::Play(..) => match &x.kind {
-                TExprKind::EntityAdd(s, values) if self.p.grouped.contains(s) => {
-                    let values = values.clone();
-                    self.ent_add(*s, &values);
-                }
-                TExprKind::EntityRemove(s, o) if self.p.grouped.contains(s) => {
-                    self.ent_remove(e, *o)
-                }
                 // Its sum is tested even when nothing reads it.
                 TExprKind::Call(..)
                     if !self.covered.contains(&e)
@@ -10991,16 +10367,11 @@ impl Writer<'_> {
         let kind = self.p.expr(e).kind.clone();
         let to_loop = matches!(kind, TExprKind::Break(_) | TExprKind::Continue);
         let done = self.leaving(to_loop);
-        // The turns of the things in groups it leaves end first.
-        let ends = self.ent_jump_lines(&kind);
         let mut before = Vec::new();
         let text = match &kind {
             TExprKind::Return(None) => "return".to_string(),
-            // A value given back is worked out before what is deferred runs
-            // and before the things' turns end.
-            TExprKind::Return(Some(v))
-                if (done.is_some() || !ends.is_empty()) && !self.constant(*v) =>
-            {
+            // A value given back is worked out before what is deferred runs.
+            TExprKind::Return(Some(v)) if done.is_some() && !self.constant(*v) => {
                 let v = *v;
                 let x = self.value(v);
                 let r = self.temp();
@@ -11036,7 +10407,6 @@ impl Writer<'_> {
         if let Some(d) = done {
             before.push(format!("rivet_done({d})"));
         }
-        before.extend(ends);
         if before.is_empty() {
             if last {
                 self.line(&text);
@@ -11104,9 +10474,6 @@ impl Writer<'_> {
         els: Option<&Block>,
         tail: &Tail,
     ) {
-        if self.known_if(cond, bind, then, els, tail) {
-            return;
-        }
         if let Some(l) = bind
             && !self.hides.contains(&l)
             && let Some(skip) = self.parts_if(l, cond, then)
@@ -11276,7 +10643,6 @@ impl Writer<'_> {
                         els: els2,
                     } = &self.p.expr(t).kind
                     && !self.needs_stmts(*cond)
-                    && self.known(*cond).is_none()
                 {
                     let c = self.value(*cond);
                     self.line(&format!("elseif {} then", c.text));
@@ -11682,7 +11048,6 @@ impl Writer<'_> {
                 let item = self.own_item(param, &body);
                 self.line(&format!("local {item} = {l}[{i}]"));
                 if pushes {
-                    let slot = self.handle_slot(param, &[], body.tail, false);
                     let k = self.temp();
                     self.written_there(body.tail.unwrap(), |c| format!("local {k} = {c}"));
                     self.line(&whole);
@@ -11692,9 +11057,6 @@ impl Writer<'_> {
                     self.line(&format!("{l}[{n}] = {item}"));
                     self.indent -= 1;
                     self.line("end");
-                    if slot {
-                        self.drop_handle(param);
-                    }
                 } else {
                     let walk = ListWalk {
                         which: ListFn::Filter,
@@ -11773,7 +11135,6 @@ impl Writer<'_> {
             let typed = self.typed_name(param);
             self.line(&format!("local {typed} = {}", walk.item));
         }
-        let slot = self.handle_slot(param, &body.stmts, body.tail, false);
         let long = !body.stmts.is_empty() || body.tail.is_some_and(|t| self.needs_stmts(t));
         if long {
             // What was worked out before the loop may change in it.
@@ -11787,9 +11148,6 @@ impl Writer<'_> {
             _ => self.loop_block(body, &Tail::Item),
         }
         self.walk = outer;
-        if slot {
-            self.drop_handle(param);
-        }
         if long {
             self.kept.clear();
         }
@@ -12929,26 +12287,20 @@ impl Writer<'_> {
                     TExprKind::Fn(fid) => Some(fid),
                     _ => None,
                 };
-                let slots = match fid {
-                    Some(fid) => self.passed_slots(fid, args),
-                    None => Vec::new(),
-                };
                 let mut all = vec![*f];
                 all.extend(args);
                 let vs = self.values(&all);
-                let given = match fid {
+                let mut given = match fid {
                     Some(fid) => self.passed_given(fid, args),
                     None => Vec::new(),
                 };
                 let mut it = vs.into_iter();
                 let f = it.next().unwrap().at_atom();
                 let mut args: Vec<String> = it.map(|v| v.text).collect();
-                let mut extra = slots;
-                extra.extend(given);
-                while extra.last().is_some_and(|a| a == "nil") {
-                    extra.pop();
+                while given.last().is_some_and(|a| a == "nil") {
+                    given.pop();
                 }
-                args.extend(extra);
+                args.extend(given);
                 Val::atom(format!("{f}({})", args.join(", ")))
             }
             TExprKind::Method(o, name, args) => {
@@ -13104,9 +12456,6 @@ impl Writer<'_> {
                     };
                     let o = self.value(*o).text;
                     return Val::atom(format!("vector.{call}({o})"));
-                }
-                if let Some(v) = self.ent_key_read(*o, f) {
-                    return v;
                 }
                 if let Some(slots) = self.flat(*o, *f) {
                     return self.whole_case(*o, f, &slots);
@@ -13919,28 +13268,6 @@ impl Writer<'_> {
                 }
                 Val::atom(format!("rivet_tag({})", args.join(", ")))
             }
-            TExprKind::EntityAdd(s, _) | TExprKind::EntityRemove(s, _)
-                if self.p.grouped.contains(s) =>
-            {
-                self.expr_stmt(e, false);
-                Val::atom("nil".into())
-            }
-            TExprKind::EntityLen(s) if self.p.grouped.contains(s) => self.ent_len(*s),
-            TExprKind::EntityAdd(s, values) => self.entity_add(*s, values),
-            TExprKind::EntityRemove(s, o) => {
-                let o = self.value(*o);
-                let e = &self.struct_names[*s as usize];
-                Val::atom(format!("rivet_remove({e}, {})", o.text))
-            }
-            TExprKind::EntityHas(s, o) => {
-                let o = self.value(*o);
-                let e = &self.struct_names[*s as usize];
-                Val::atom(format!("rivet_has({e}, {})", o.text))
-            }
-            TExprKind::EntityLen(s) => {
-                Val::atom(format!("{}[2]", self.struct_names[*s as usize]))
-            }
-            TExprKind::Entities(_) => unreachable!("only a `for` goes over an entity struct"),
             TExprKind::TagRemove(s, o) => {
                 let o = self.value(*o);
                 let (tag, _) = self.tag_names(*s);

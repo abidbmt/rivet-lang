@@ -693,9 +693,6 @@ impl Walk<'_> {
                     span,
                 );
             }
-            TExprKind::Entities(s) | TExprKind::EntityLen(s) | TExprKind::EntityHas(s, _) => {
-                self.reads.entities(self.p, *s);
-            }
             TExprKind::Local(l) => self.local(*l, span),
             TExprKind::Fn(g) => self.call(*g),
             _ => {}

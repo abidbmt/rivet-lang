@@ -305,9 +305,6 @@ pub struct StructDef {
     /// saves and the Instances tagged before the rename are still its own;
     /// and where the `@was` is written.
     pub kept_as: Option<(String, crate::source::Span)>,
-    /// For an `entity struct`, the side its things live on: `Ty::Entity`
-    /// is a handle, and the fields are columns of one table.
-    pub entity: Option<Side>,
     /// A generic struct's type parameters, `T` in `struct Signal[T]`, each a
     /// `Ty::Param`: its fields' and methods' types name them, and a use,
     /// `Signal[int]`, puts a type in each one's place.
@@ -545,20 +542,6 @@ impl StructDef {
     /// struct's tag. Its own name, or the old name `@was` gives.
     pub fn kept_name(&self) -> &str {
         self.kept_as.as_ref().map_or(&self.name, |(n, _)| n)
-    }
-
-    /// An entity struct's fields that sort its things into groups, when it
-    /// is kept in groups (`Program::grouped`): its `bool` fields, and its
-    /// optional fields, by whether they hold a value, the first three in the
-    /// order written.
-    pub fn keys(&self, types: &Types) -> Vec<u32> {
-        self.fields
-            .iter()
-            .enumerate()
-            .filter(|(_, (_, t, _))| matches!(types.get(*t), Ty::Bool | Ty::Optional(_)))
-            .map(|(i, _)| i as u32)
-            .take(3)
-            .collect()
     }
 
     /// The index of a field.
@@ -966,8 +949,6 @@ macro_rules! gives_kinds {
             | TExprKind::PlayerAdded(_)
             | TExprKind::PlayerLife(_)
             | TExprKind::TagSignal(..)
-            | TExprKind::EntityHas(..)
-            | TExprKind::EntityLen(_)
             | TExprKind::InputContext(_)
             | TExprKind::InputAction(..)
             | TExprKind::InputSignal(..)
@@ -1213,18 +1194,6 @@ pub enum TExprKind {
     /// Every Instance with the tag and of the class, as a list: `for rock in
     /// Rock`.
     Tagged(StructId),
-    /// `Mote.add(at: p)`: a new thing of an entity struct, with the values
-    /// given in the order written; gives its handle.
-    EntityAdd(StructId, Vec<(u32, TExprId)>),
-    /// `Mote.remove(mote)`: the thing is gone; its fields can't be read.
-    EntityRemove(StructId, TExprId),
-    /// `Mote.has(mote)`: whether the thing is still there.
-    EntityHas(StructId, TExprId),
-    /// `Mote.len()`: how many there are.
-    EntityLen(StructId),
-    /// `for mote in Mote`: every one there is when the loop starts. Only the
-    /// head of a `for`.
-    Entities(StructId),
     /// `await call`: the call may wait, and other code run meanwhile. Only a
     /// mark; the call is the value.
     Await(TExprId),
@@ -1280,9 +1249,6 @@ pub enum TExprKind {
         /// from is the very same, as a handler in it changes that or asks
         /// for it (`crate::follow`'s `itself`).
         itself: bool,
-        /// Kept rows whose own lines read fields of their entity that code
-        /// changes: each is made again at each change.
-        anew: bool,
         /// The fields of a kept row's item that it reads only in `RowField`s.
         fields: Vec<Name>,
         /// Kept rows a list lays out: the number before the first row's, to
@@ -1483,9 +1449,6 @@ pub struct Program {
     /// Each `x += v`, by the value it sets, `x + v`, with its `v`, which is
     /// worked out before `x` is read (`crate::changes`).
     pub changes: HashMap<TExprId, TExprId>,
-    /// The entity structs kept in groups by their key fields, whose handles
-    /// never leave a loop over them (`crate::entities::grouped`).
-    pub grouped: HashSet<StructId>,
     /// The checks the optimizer proved never fire, which the writer leaves
     /// out (`crate::proofs`); empty at `-O0`.
     pub proven: Proven,
@@ -1744,17 +1707,6 @@ impl Program {
         matches!(&self.expr(list).kind, TExprKind::Static(path, _) if path == "string.gmatch")
     }
 
-    /// Whether a field of an entity struct kept in groups sorts its things
-    /// into them (`StructDef::keys`): a loop's group knows it, and setting
-    /// it moves the thing to another group.
-    pub fn is_entity_key(&self, s: StructId, field: &str) -> bool {
-        let def = &self.structs[s as usize];
-        self.grouped.contains(&s)
-            && def
-                .field_index(field)
-                .is_some_and(|i| def.keys(&self.types).contains(&i))
-    }
-
     /// The events of `saved remote fn`s, `on strike`.
     pub fn dones(&self) -> impl Iterator<Item = FnId> + '_ {
         self.fns.iter().filter_map(|f| f.ruling).map(|r| r.done)
@@ -1896,7 +1848,6 @@ impl Program {
                 || def.per_player
                 || def.tag.is_some()
                 || def.children.is_some()
-                || def.entity.is_some()
                 || def.input.is_some()
                 || def.asset
                 || def.value
@@ -2227,8 +2178,6 @@ impl Program {
             | TExprKind::Synced(_)
             | TExprKind::TagSignal(..)
             | TExprKind::Tagged(_)
-            | TExprKind::EntityLen(_)
-            | TExprKind::Entities(_)
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
@@ -2303,8 +2252,6 @@ impl Program {
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => Kids::of([*a]),
             TExprKind::SetAttr(o, _, _, v) => Kids::of([*o, *v]),
-            TExprKind::EntityRemove(_, a) | TExprKind::EntityHas(_, a) => Kids::of([*a]),
-            TExprKind::EntityAdd(_, values) => values.iter().map(|(_, v)| *v).collect(),
             TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
                 .chain(values.iter().map(|(_, v)| *v))
                 .collect(),

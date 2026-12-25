@@ -28,9 +28,11 @@ struct Lap {
     gates: [int] = []
 }
 
-entity struct Skid {
+struct Skid {
     at: Vector3 = Vector3.zero
 }
+
+let skids: [Skid] = []
 
 event fn crashed(id: int)
 
@@ -88,7 +90,7 @@ fn look(car: Car) {
     if car.speed > 100 {
         crashed(car.id)
         flash.all(car.id)
-        let _ = Skid.add(at: car.at)
+        skids.push(Skid(at: car.at))
     }
 
     after(1) {

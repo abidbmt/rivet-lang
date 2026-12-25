@@ -383,7 +383,7 @@ wrong.luau(6,10): TypeError: Expected this to be 'number', but got 'string'
 wrong.luau(9,7): TypeError: Argument count mismatch. Function expects 2 arguments, but only 1 is specified
 ```
 
-A struct is a table of its fields by name, an enum whose cases hold no values is a number from 0, and a case with values is a table, its name first: `{ "Shield", 20 }`. A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag, entity and generic structs. The game runs once, whichever requires it first.
+A struct is a table of its fields by name, an enum whose cases hold no values is a number from 0, and a case with values is a table, its name first: `{ "Shield", 20 }`. A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag and generic structs. The game runs once, whichever requires it first.
 
 ## Where it is in the reference
 

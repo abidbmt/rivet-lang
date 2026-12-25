@@ -39,7 +39,7 @@ const INSTEAD: &[(&str, &str)] = &[
         "take it away: a method runs on the side that calls it, and any file that has the struct may call it",
     ),
     (
-        "a method of a tag or entity struct",
+        "a method of a tag struct",
         "write it outside, with what it is for as its first value: `fn dim(lamp: Lamp) { ... }`",
     ),
     (

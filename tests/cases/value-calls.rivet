@@ -1,6 +1,6 @@
 -- What a call of a function value changes is what those of the program that may be the one called change: a
--- unit's slot is kept through a call when none of them removes a unit, and asked for again when one may.
-entity struct Unit {
+-- unit's `hp` is kept through a call when none of them sets one, and read again when one may.
+struct Unit {
     id: int
     hp: int
 }
@@ -17,93 +17,77 @@ fn each[T](items: [T], run: fn(T)) {
     }
 }
 
-fn fall(unit: Unit) {
-    Unit.remove(unit)
+fn hurt(unit: Unit) {
+    unit.hp -= 1
 }
 
--- None that takes an int and gives one removes a unit.
+-- None that takes an int and gives one hurts a unit.
 fn price(unit: Unit, rules: Rules) -> int {
     let first = rules.worth(unit.hp)
-    unit.hp += 1
-    first + rules.worth(unit.hp) + unit.id
+    first + unit.hp + rules.worth(unit.hp) + unit.hp
 }
 
--- `fall` may be the one called.
+-- `hurt` may be the one called.
 fn strike(unit: Unit, rules: Rules) {
-    print("{unit.id} is struck")
+    print("{unit.id} has {unit.hp}")
     rules.struck(unit)
-    print("{unit.id} stands")
+    print("{unit.id} is struck: {unit.hp}")
 }
 
 -- One given for a type parameter.
-fn clear(unit: Unit, all: [Unit]) {
-    print("{unit.id} is cleared")
-    each(all, |one| Unit.remove(one))
-    print("{unit.id} is left")
+fn burn(unit: Unit, all: [Unit]) {
+    print("{unit.id} has {unit.hp}")
+    each(all, |one| hurt(one))
+    print("{unit.id} is burnt: {unit.hp}")
 }
 
 -- One that gives back a value where none is wanted.
 fn rest(unit: Unit, rules: Rules) {
-    print("{unit.id} rests")
+    print("{unit.id} has {unit.hp}")
     rules.after()
-    print("{unit.id} is awake")
+    print("{unit.id} is awake: {unit.hp}")
 }
 
 -- One that takes any number, given an int.
 fn count(unit: Unit, by: fn(int)) {
-    print("{unit.id} counts")
+    print("{unit.id} has {unit.hp}")
     by(unit.hp)
-    print("{unit.id} has counted")
+    print("{unit.id} has counted: {unit.hp}")
 }
 
-let rules = Rules(worth: |n| n * 2, struck: fall, after: || {})
-let units = [1, 2, 3, 4, 5, 6].map(|i| Unit.add(id: i, hp: 3))
+let rules = Rules(worth: |n| n * 2, struck: hurt, after: || {})
+let units = [1, 2, 3, 4, 5].map(|i| Unit(id: i, hp: 3))
 print(price(units[1], rules))
-
-spawn {
-    strike(units[1], rules)
-}
-
-spawn {
-    clear(units[2], [units[2]])
-}
+strike(units[1], rules)
+burn(units[2], [units[2]])
 
 let ended: fn() -> int = || {
-    Unit.remove(units[3])
+    hurt(units[3])
     3
 }
 
 rules.after = ended
-
-spawn {
-    rest(units[3], rules)
-}
+rest(units[3], rules)
 
 let any_number: fn(number) = |n| {
     if n > 2.5 {
-        Unit.remove(units[4])
+        hurt(units[4])
     }
 }
 
-spawn {
-    count(units[4], any_number)
-}
+count(units[4], any_number)
 
 -- One out of an `any`.
 let hidden: any = |unit: Unit, n: int| {
     for _ in 1..n {
-        Unit.remove(unit)
+        hurt(unit)
     }
 }
 
 fn told(unit: Unit, run: fn(Unit, int)) {
-    print("{unit.id} is told")
+    print("{unit.id} has {unit.hp}")
     run(unit, 1)
-    print("{unit.id} heard")
+    print("{unit.id} heard: {unit.hp}")
 }
 
-spawn {
-    told(units[5], hidden)
-}
-
-print(Unit.len())
+told(units[5], hidden)

@@ -21,7 +21,6 @@ use crate::types::{Ty, TypeId};
 pub struct Line<'a> {
     pub stmt: &'a TStmt,
     changes: Effects,
-    adds: HashSet<StructId>,
 }
 
 /// Each top line that may change something, in the order written. A `client`
@@ -39,7 +38,6 @@ fn line<'a>(p: &'a Program, stmt: &'a TStmt) -> Line<'a> {
     let mut out = Line {
         stmt,
         changes: Effects::default(),
-        adds: HashSet::new(),
     };
     let own = Block {
         stmts: vec![stmt.clone()],
@@ -94,9 +92,6 @@ fn started(p: &Program, b: &Block, out: &mut Line, fns: &mut Vec<FnId>) {
 fn begun(p: &Program, e: TExprId, out: &mut Line, fns: &mut Vec<FnId>) {
     let x = p.expr(e);
     match &x.kind {
-        TExprKind::EntityAdd(s, _) => {
-            out.adds.insert(*s);
-        }
         TExprKind::Closure { body, .. } if p.blocks.contains_key(&e) => {
             started(p, body, out, fns);
         }
@@ -131,14 +126,12 @@ fn each_frame(p: &Program, signal: TExprId) -> bool {
     run.is_some() && p.types.class_of(p.expr(*o).ty).map(|c| c as usize) == run
 }
 
-/// What a test reads of the game's: top-level names, what they hold, and the
-/// things of entity structs.
+/// What a test reads of the game's: top-level names and what they hold.
 #[derive(Default)]
 pub struct Reads {
     locals: HashSet<LocalId>,
     types: HashSet<TypeId>,
     structs: HashSet<StructId>,
-    entities: HashSet<StructId>,
 }
 
 impl Reads {
@@ -146,12 +139,6 @@ impl Reads {
         if self.locals.insert(l) && p.locals[l as usize].side != Side::Both {
             // One on both sides is a plain value no code changes.
             self.holds(p, p.locals[l as usize].ty);
-        }
-    }
-
-    pub fn entities(&mut self, p: &Program, s: StructId) {
-        if self.entities.insert(s) {
-            self.fields(p, s);
         }
     }
 
@@ -188,7 +175,6 @@ impl Reads {
                     c.fields.iter().for_each(|(_, t)| self.holds(p, *t));
                 }
             }
-            Ty::Entity(s) => self.entities(p, s),
             _ => {}
         }
     }
@@ -200,12 +186,10 @@ impl Line<'_> {
         let c = &self.changes;
         let types = c.resized.iter().chain(&c.items).chain(&c.maps);
         let removes = c.key_removes.iter().map(|(t, _)| t);
-        c.all && !(r.locals.is_empty() && r.entities.is_empty())
+        c.all && !r.locals.is_empty()
             || c.locals.iter().any(|l| r.locals.contains(l))
             || types.chain(removes).any(|t| r.types.contains(t))
             || c.fields.iter().any(|(s, _)| r.structs.contains(s))
-            || self.adds.iter().any(|s| r.entities.contains(s))
-            || c.removed.iter().any(|s| r.entities.contains(s))
     }
 }
 

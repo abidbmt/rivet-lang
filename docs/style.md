@@ -1610,11 +1610,11 @@ fn zap(player: Player) {
 }
 ```
 
-A shot that flies, a pebble, an arrow or a rocket, is an `entity struct` stepped each frame with `ray` from where it was to where it is, falling under `workspace.Gravity`.
+A shot that flies, a pebble, an arrow or a rocket, is a struct in a list, stepped each frame with `ray` from where it was to where it is, falling under `workspace.Gravity`.
 It meets what a ray meets, and it ends when it lands or has flown its reach.
 
 ```rivet
-entity struct Pebble {
+struct Pebble {
     at: Vector3
     speed: Vector3
     left: number = 300
@@ -1622,22 +1622,24 @@ entity struct Pebble {
     body: Model
 }
 
+let pebbles: [Pebble] = []
+
 fn sling(player: Player) {
     let body = player.Character ?? return
     let root = body.HumanoidRootPart
 
-    Pebble.add(
+    pebbles.push(Pebble(
         at: root.Position,
         speed: root.CFrame.LookVector * 100,
         thrower: player,
         body: body,
-    )
+    ))
 }
 
 on RunService.Heartbeat |dt| {
     let fall = Vector3(0, -workspace.Gravity, 0)
 
-    for pebble in Pebble {
+    pebbles.retain(|pebble| {
         let step = pebble.speed * dt + fall * (dt * dt / 2)
 
         if let hit = ray(pebble.at, pebble.at + step, except: [pebble.body]) {
@@ -1645,18 +1647,14 @@ on RunService.Heartbeat |dt| {
                 print("{pebble.thrower.Name} hit {other.Name}")
             }
 
-            Pebble.remove(pebble)
-            continue
+            return false
         }
 
         pebble.at += step
         pebble.speed += fall * dt
         pebble.left -= step.Magnitude
-
-        if pebble.left <= 0 {
-            Pebble.remove(pebble)
-        }
-    }
+        pebble.left > 0
+    })
 }
 ```
 
@@ -2049,31 +2047,28 @@ for pad in CollectionService.GetTagged("Pad") {
 
 ## Thousands of things
 
-Things a game makes and throws away by the thousand and that nobody else keeps, such as bullets, sparks or motes, are an `entity struct`: a column per field, nothing for the collector to sweep.
-What a squad, a target or a driver keeps by name, such as soldiers, enemies and cars, is a plain `struct` in a list, also by the thousand.
+Bullets, sparks, enemies and cars are a plain `struct` in a list, by the thousand too: Rivet writes the fast Luau for it.
+One `retain` steps them all: its function changes each on the way, and gives `false` for one that is done.
 
 ```rivet
-entity struct Mote {
+struct Mote {
     at: Vector3
     drift: Vector3 = Vector3(0, 2, 0)
     age: number = 0
 }
 
+let motes: [Mote] = []
+
 on RunService.Heartbeat |dt| {
-    for mote in Mote {
+    motes.retain(|mote| {
         mote.age += dt
-
-        if mote.age > 4 {
-            Mote.remove(mote)
-            continue
-        }
-
         mote.at += mote.drift * dt
-    }
+        mote.age < 4
+    })
 }
 ```
 
-A list of structs is right for tens of things; `retain` takes out the ones that are done.
+Where a squad, a target or a driver keeps one by name, it gets a field that says it is out, `fallen: bool = false`, set before its `return false`.
 
 ## Controls
 
@@ -2662,7 +2657,7 @@ on RunService.Heartbeat |dt| {
 ## Speed
 
 Write the plain form first.
-Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, writes a plain struct as an array, and keeps an `entity struct`'s fields in columns.
+Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, writes a struct as an array, and a list whose items nobody else holds as one list per field.
 `rivet profile` names the lines that are slow, in Rivet's names.
 
 ## Studio plugins

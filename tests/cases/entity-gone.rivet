@@ -1,0 +1,31 @@
+-- `entity struct` went on 25 December 2026: each says the plain way, once, and nothing more is said of its uses.
+entity struct Mote {
+    at: Vector3
+    age: number = 0
+}
+
+client entity struct GlowWorm {
+    life: number = 1
+}
+
+pub entity struct Crate {
+    size: int
+}
+
+Mote.add(at: Vector3.zero)
+
+for mote in Mote {
+    mote.age += 1
+
+    if mote.age > 3 {
+        Mote.remove(mote)
+    }
+}
+
+fn grown(crate: Crate) -> bool {
+    Crate.has(crate) and crate.size > 3
+}
+
+client {
+    print(GlowWorm.len())
+}

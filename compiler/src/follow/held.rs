@@ -626,7 +626,7 @@ impl<'a, 'p> Walk<'a, 'p> {
                     place: Place::Field(o, f),
                     ..
                 } => {
-                    if let Ty::Struct(s, _) | Ty::Entity(s) = self.p.types.get(self.p.expr(*o).ty) {
+                    if let Ty::Struct(s, _) = self.p.types.get(self.p.expr(*o).ty) {
                         let whats = vec![What::Field(*s, *f)];
                         self.change(whats, *o, here, true);
                     }

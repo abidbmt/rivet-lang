@@ -54,7 +54,7 @@ attr: AT NAME opt_nl
     ;
 opt_nl: %empty | NEWLINE ;
 
-/* Words before a declaration, such as `pub`, `server` or `entity`. */
+/* Words before a declaration, such as `pub`, `server` or `saved`. */
 decl: core_decl | mods core_decl | text_decl ;
 mods: NAME | mods NAME ;
 

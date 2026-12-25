@@ -1,7 +1,7 @@
--- A field packs in the bytes its bounds need when a function gives its value, and an entity's
+-- A field packs in the bytes its bounds need when a function gives its value, and another struct's
 -- field of the same name doesn't change that.
 
-entity struct Walker {
+struct Walker {
     x: int
     act: int
 }
@@ -40,7 +40,7 @@ client remote fn moved(moves: [Move]) {
 }
 
 on Players.PlayerAdded |player| {
-    let walker = Walker.add(x: 900, act: 2)
+    let walker = Walker(x: 900, act: 2)
     walker.act = 5
     walker.x += 1
     moved(player, [Move(x: quarter(walker.x), act: walker.act % 8, health: health_of(30, 60), far: far(7))])

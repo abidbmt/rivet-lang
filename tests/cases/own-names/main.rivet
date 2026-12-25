@@ -42,9 +42,11 @@ trait Shown {
     fn told(self) -> string
 }
 
-entity struct Crate {
+struct Crate {
     lid: bool
 }
+
+let crates: [Crate] = []
 
 type Chest = Model {
     Lid: Part
@@ -97,9 +99,9 @@ test("this file's") {
     expect(Box(held: ["a"]).held.len() == 1)
     expect(Coin(worth: 5).worth == 5)
 
-    Crate.add(lid: true)
+    crates.push(Crate(lid: true))
 
-    for crate in Crate {
+    for crate in crates {
         expect(crate.lid)
     }
 }

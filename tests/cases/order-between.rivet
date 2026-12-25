@@ -15,12 +15,6 @@ value struct Spot {
     z: int
 }
 
-entity struct Spark {
-    a: int
-    b: int
-    c: int
-}
-
 fn raise() -> int {
     top += 1
     top
@@ -44,9 +38,6 @@ print("a struct: {Foe(born: raise(), hp: top, at: raise())}")
 print("in another order: {Foe(at: raise(), born: top, hp: raise())}")
 print("a value struct: {Spot(x: raise(), y: top, z: raise())}")
 print("a sum: {raise() * 10000 + top * 100 + raise()}")
-
-let spark = Spark.add(a: raise(), b: top, c: raise())
-print("an entity: {spark.a} {spark.b} {spark.c}")
 
 fn local() {
     var x = 0

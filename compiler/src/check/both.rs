@@ -313,11 +313,7 @@ impl Checker<'_> {
             | Ty::Set(_) => true,
             Ty::Struct(s, _) => {
                 let def = &self.p.structs[*s as usize];
-                !def.saved
-                    && !def.per_player
-                    && def.tag.is_none()
-                    && def.children.is_none()
-                    && def.entity.is_none()
+                !def.saved && !def.per_player && def.tag.is_none() && def.children.is_none()
             }
             _ => false,
         }

@@ -58,10 +58,6 @@ pub struct Storage {
     /// Names that stand for a place in such a list: a `for`'s name, the value
     /// of `retain`'s function, by the list.
     pub items: HashMap<LocalId, LocalId>,
-    /// In a loop over an entity struct, or a function given one, a field
-    /// read nothing could have removed since uses the slot in hand
-    /// (`crate::entities`).
-    pub entity_rows: bool,
     /// A value struct made of constants alone, inside a function or a loop,
     /// is made once at the top and read from its local there
     /// (`luau::made_once`).
@@ -338,7 +334,6 @@ pub fn storage(p: &Program, effects: Analysis) -> Storage {
             out.arrays.insert(s, keys);
         }
     }
-    out.entity_rows = true;
     out.made_once = true;
     out.effects = Some(effects);
     out
@@ -360,9 +355,9 @@ fn flat_fields(p: &Program, out: &mut Storage) {
     let kept = p.kept();
     let sent = p.sent();
     for (s, def) in p.structs.iter().enumerate() {
-        // An entity's fields are columns already, a value each; a remote
-        // reads and writes a struct it carries as a table, its cases too.
-        if kept[s] || sent[s] || def.entity.is_some() {
+        // A remote reads and writes a struct it carries as a table, its cases
+        // too.
+        if kept[s] || sent[s] {
             continue;
         }
         let mut taken: HashSet<String> = def.fields.iter().map(|(n, _, _)| n.to_string()).collect();

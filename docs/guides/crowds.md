@@ -98,11 +98,12 @@ Alone, that puts a hundred enemies on one spot. A `Crowd` keeps them apart. In e
 let SPEED = 14      -- studs a second
 let RADIUS = 1.5
 
-entity struct Enemy {
+struct Enemy {
     at: Vector3
     body: Part
 }
 
+let enemies: [Enemy] = []
 let crowd: Crowd[Enemy] = Crowd()
 
 for i in 0..99 {
@@ -114,13 +115,13 @@ for i in 0..99 {
         Color: Color3.fromRGB(90, 140, 70),
     )
 
-    Enemy.add(at: Vector3(8 + i % 10 * 3, 0, 8 + i // 10 * 4.5), body: body)
+    enemies.push(Enemy(at: Vector3(8 + i % 10 * 3, 0, 8 + i // 10 * 4.5), body: body))
 }
 
 fn step(dt: number, goals: [Vector3]) {
     crowd.clear()
 
-    for enemy in Enemy {
+    for enemy in enemies {
         let goal = nearest_of(goals, enemy.at) ?? break
         let way = ways.heading(enemy.at, goal) ?? Vector3.zero
         crowd.put(enemy, enemy.at + way * SPEED * dt, radius: RADIUS, was: enemy.at)

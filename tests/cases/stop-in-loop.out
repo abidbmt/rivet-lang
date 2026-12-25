@@ -1,5 +1,5 @@
-error: stop-in-loop.rivet:14: this Spark was removed
-  at stop-in-loop.rivet:14, in add_up
-  at stop-in-loop.rivet:23
-  in the `spawn` at stop-in-loop.rivet:22
+error: stop-in-loop.rivet:11: no place 2 in a list of 1
+  at stop-in-loop.rivet:11, in add_up
+  at stop-in-loop.rivet:17
+  in the `spawn` at stop-in-loop.rivet:16
 3

@@ -145,7 +145,7 @@ fn shared_name(line: &str) -> Option<&str> {
     let declares = words[..kind].iter().all(|w| {
         matches!(
             *w,
-            "saved" | "player" | "tag" | "entity" | "client" | "server" | "input" | "asset"
+            "saved" | "player" | "tag" | "client" | "server" | "input" | "asset"
         )
     });
     (declares && !name.is_empty()).then_some(*name)

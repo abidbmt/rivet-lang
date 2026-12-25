@@ -125,9 +125,7 @@ impl Read {
 fn place_of(p: &Program, e: TExprId) -> Option<Read> {
     Some(match &p.expr(e).kind {
         TExprKind::Local(l) => Read::Place(Place::Local(*l)),
-        TExprKind::Field(o, f)
-            if matches!(p.types.get(p.expr(*o).ty), Ty::Struct(..) | Ty::Entity(_)) =>
-        {
+        TExprKind::Field(o, f) if matches!(p.types.get(p.expr(*o).ty), Ty::Struct(..)) => {
             Read::Place(Place::Field(*o, *f))
         }
         TExprKind::Index(o, k) => Read::Place(Place::Index(*o, *k)),

@@ -45,10 +45,9 @@ To cover a new form of Rivet, add a line for it to the list of its type in `Make
 What it can't write yet, so nothing here has looked for a bug in it:
 
 - `impl`, more than two files, and files that use each other in a circle
-- a screen, input, a tween, an area or a sound: on a player's side it writes only values, lists, structs, entities, waits and remotes
+- a screen, input, a tween, an area or a sound: on a player's side it writes only values, lists, structs, waits and remotes
 - `number`s with a fraction but in one name, and `Vector3` and `CFrame` but for one line
 - `every`, a generic function or struct but those every program has, and a trait but `Scored`
-- a loop over entities that depends on their order, since they have none, or that adds some without passing them by
 - a save that fails, moves to another server or is read by a newer version of its struct
 
 What it can't see: a mistake that both levels and the twin share, such as a wrong function in the runtime, since nothing here knows the right answer by itself. It never runs on real Roblox.

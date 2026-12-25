@@ -8,7 +8,6 @@ const SYNCED: &str = include_str!("../../../docs/guides/synced.md");
 const PLAYERS: &str = include_str!("../../../docs/guides/players.md");
 const SAVING: &str = include_str!("../../../docs/guides/saving.md");
 const TAGS: &str = include_str!("../../../docs/guides/tags.md");
-const ENTITIES: &str = include_str!("../../../docs/guides/entities.md");
 const INPUT: &str = include_str!("../../../docs/guides/input.md");
 const ASSETS: &str = include_str!("../../../docs/guides/assets.md");
 const FLOW: &str = include_str!("../../../docs/tour/04-control-flow.md");
@@ -133,13 +132,6 @@ const FORMS: &[Form] = &[
         "guides/tags.md",
         TAGS,
         "Tags and attributes",
-    ),
-    (
-        "entity",
-        "struct",
-        "guides/entities.md",
-        ENTITIES,
-        "Many things at once",
     ),
     ("input", "struct", "guides/input.md", INPUT, "Input"),
     (

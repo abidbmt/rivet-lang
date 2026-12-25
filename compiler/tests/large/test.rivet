@@ -26,6 +26,6 @@ test("part MY uses the parts before it") {
     expect(BasketMY.of(ana)!.seen == 7)
     expect(tally_MY.best == "Ana" and tally_MY.by_name["Ana"] == 7)
     await task.wait(1)
-    expect(MoteMY.len() == 1 and turns_MY > 3)
+    expect(motes_MY.len() == 1 and turns_MY > 3)
 SAVED     expect(PurseMY.of(ana)!.coins == MY + 1)
 }

@@ -328,7 +328,7 @@ fn result(p: &Program, names: &Names, ty: TypeId) -> String {
 fn luau_type(p: &Program, names: &Names, ty: TypeId) -> String {
     let api = crate::roblox::api();
     match p.types.get(ty) {
-        Ty::Int | Ty::Number | Ty::Moment | Ty::Entity(_) => "number".into(),
+        Ty::Int | Ty::Number | Ty::Moment => "number".into(),
         Ty::Bool => "boolean".into(),
         Ty::String | Ty::Rich => "string".into(),
         Ty::Buffer => "buffer".into(),
@@ -373,14 +373,13 @@ fn luau_type(p: &Program, names: &Names, ty: TypeId) -> String {
 }
 
 /// A struct whose values are tables of its fields by name: no saved,
-/// player, tag, entity or generic one.
+/// player, tag or generic one.
 fn plain(p: &Program, s: StructId) -> bool {
     let def = &p.structs[s as usize];
     !def.saved
         && !def.per_player
         && def.tag.is_none()
         && def.children.is_none()
-        && def.entity.is_none()
         && def.params.is_empty()
 }
 

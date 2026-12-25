@@ -311,7 +311,7 @@ fn follow_into(
     let parted = |p: &Program, e: TExprId| {
         parts::is_rows(p, e)
             || parts::splits(p, e)
-            || asks.contains(&e) && parts::names_entities(p, e)
+            || asks.contains(&e) && parts::names_read(p, e).is_empty()
     };
     let mut frames = parts::Frames::new(p, &found.heads);
     frames.check(p, &mut remakes, &mut found.given, &parted);
@@ -589,8 +589,7 @@ fn follow_into(
     // A `for x in list` whose rows read nothing that changes, besides `x`
     // and what follows by itself, keeps each row while its item stays.
     let mut keyed: HashSet<TExprId> = HashSet::default();
-    let mut anew: HashSet<TExprId> = HashSet::default();
-    for (e, keys) in &remakes {
+    for (e, _) in &remakes {
         let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
             continue;
         };
@@ -641,16 +640,11 @@ fn follow_into(
         };
         if !own.get(e).into_iter().flatten().any(again) && holding.get(e) != Some(&Hold::Inside) {
             keyed.insert(*e);
-            // A row's own lines read what is in its entity, which changes.
-            let told = |k: &ShowKey| parts::told(&holds, keys, k);
-            if parts::rows_of_entities(p, *e) && own.get(e).into_iter().flatten().any(told) {
-                anew.insert(*e);
-            }
         }
     }
     // Rows that would all be made again every frame.
     let kept = |p: &Program, e: TExprId| {
-        !parts::is_rows(p, e) || keyed.contains(&e) && !anew.contains(&e) && !parts::loops(p, e)
+        !parts::is_rows(p, e) || keyed.contains(&e) && !parts::loops(p, e)
     };
     frames.check(p, &mut remakes, &mut found.given, &kept);
     remakes.retain(|(_, keys)| !keys.is_empty());
@@ -777,7 +771,6 @@ fn follow_into(
             shows: s,
             keyed: k,
             itself: i,
-            anew: a,
             fields: f,
             ..
         } = &mut p.exprs[e as usize].kind
@@ -785,7 +778,6 @@ fn follow_into(
             *s = shows;
             *k = keyed.contains(&e);
             *i = holding.get(&e) == Some(&Hold::Itself);
-            *a = anew.contains(&e);
             *f = fields;
         }
     }
@@ -1027,8 +1019,8 @@ fn mirror_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
 fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
     fn ty_keys(p: &Program, ty: TypeId, seen: &mut Vec<TypeId>, out: &mut BTreeSet<ShowKey>) {
         match p.types.get(ty) {
-            Ty::Struct(..) | Ty::Entity(_) | Ty::OwnEnum(..) if seen.contains(&ty) => {}
-            Ty::Struct(s, _) | Ty::Entity(s) => {
+            Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => {}
+            Ty::Struct(s, _) => {
                 seen.push(ty);
                 for (name, t, _) in &p.structs[*s as usize].fields {
                     out.insert(ShowKey::Field(*s, *name));
@@ -1233,7 +1225,7 @@ fn read_keys(p: &Program, mk: &Sent, e: TExprId) -> Vec<ShowKey> {
             return key.into_iter().collect();
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, *f),
+            Ty::Struct(s, _) => ShowKey::Field(*s, *f),
             _ => match &p.expr(*o).kind {
                 TExprKind::Service(service) if !holds_instance(p, p.expr(e).ty) => {
                     return vec![ShowKey::Prop(service.into(), *f)];
@@ -1404,7 +1396,7 @@ fn place_keys(p: &Program, mk: &Sent, place: &Place) -> (Vec<ShowKey>, Option<TE
         }
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s, _) | Ty::Entity(s) => known(p, mk, ShowKey::Field(*s, *f)),
+                Ty::Struct(s, _) => known(p, mk, ShowKey::Field(*s, *f)),
                 // An Instance tells itself.
                 _ if p.types.class_of(p.expr(*o).ty).is_some() => return (Vec::new(), None),
                 _ => Vec::new(),
@@ -1519,7 +1511,6 @@ fn writes_here(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
         | TExprKind::Binary(..)
         | TExprKind::Neg(_)
         | TExprKind::ListIndex(..)
-        | TExprKind::Entities(_)
         | TExprKind::Return(_)
         | TExprKind::Break(_)
         | TExprKind::Continue
@@ -1535,8 +1526,6 @@ fn writes_here(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
         | TExprKind::Static(..)
         | TExprKind::Builtin(..)
         | TExprKind::NewInstance(..)
-        | TExprKind::EntityAdd(..)
-        | TExprKind::EntityRemove(..)
         | TExprKind::AssetOf(..)
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
@@ -2417,7 +2406,7 @@ fn through(
             && !(func.until && last)
             && !matches!(
                 p.types.get(p.locals[l as usize].ty),
-                Ty::Fn(..) | Ty::Block(_) | Ty::Entity(_)
+                Ty::Fn(..) | Ty::Block(_)
             )
     };
     // A `Moment` is a moment kept: `let opened = Moment.now()` stays when
@@ -2500,20 +2489,6 @@ fn through(
         }
         s
     };
-    // An entity that a block's head names is the one it named while the block
-    // stays, and what is in it changes: what reads it follows the head.
-    let mut ones: HashSet<LocalId> = HashSet::default();
-    for (i, x) in p.exprs.iter().enumerate() {
-        let id = i as TExprId;
-        if let TExprKind::Remake { body, .. } = x.kind {
-            for l in parts::entities(p, id) {
-                let s = see_heads(id, body);
-                let_seen.insert(l, s);
-                able.insert(l, true);
-                ones.insert(l);
-            }
-        }
-    }
 
     // Each place a screen works a value out again, with what it reads.
     let mut spots: Vec<(Spot, Seen)> = Vec::new();
@@ -2724,9 +2699,7 @@ fn through(
     let mut needed: Vec<LocalId> = Vec::new();
     let mut want = |s: &Seen, memo: &mut HashMap<LocalId, BTreeSet<ShowKey>>| {
         for &(l, _) in &s.names {
-            if able.get(&l) == Some(&true)
-                && !ones.contains(&l)
-                && !let_full(l, &lazy, &let_seen, &able, memo).is_empty()
+            if able.get(&l) == Some(&true) && !let_full(l, &lazy, &let_seen, &able, memo).is_empty()
             {
                 needed.push(l);
             }
@@ -2822,21 +2795,6 @@ fn through(
                 out.given.push((a, keys));
                 continue;
             }
-            // The block that names the entity it reads is made again then.
-            let mut others = able.clone();
-            others.retain(|l, _| !ones.contains(l));
-            if !ones.is_empty()
-                && full(
-                    &arg_seen(a),
-                    &lazy,
-                    &let_seen,
-                    &others,
-                    &mut HashMap::default(),
-                )
-                .is_empty()
-            {
-                continue;
-            }
             let param = &p.locals[y as usize].name;
             let last = p.fns[*g as usize].params.last() == Some(&y);
             let (why, help) = if !pure_arg(a) {
@@ -2906,7 +2864,6 @@ fn through(
             .insert(l, let_full(l, &lazy, &let_seen, &able, &mut memo));
         for &(inner, _) in &let_seen[&l].names {
             if able.get(&inner) == Some(&true)
-                && !ones.contains(&inner)
                 && !let_full(inner, &lazy, &let_seen, &able, &mut memo).is_empty()
             {
                 needed.push(inner);

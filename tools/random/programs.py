@@ -98,13 +98,14 @@ struct Box[T] {
         old
     }
 }
-entity struct Spark {
+struct Spark {
     at: int
     n: int = 1
     lit: bool = false
     mark: int? = nil
     k: K = .Mid
 }
+let sparks: [Spark] = []
 enum Goal {
     Idle
     Hunt(foe: int, since: int)
@@ -239,16 +240,16 @@ fn slow(n: int) -> int {
     before + n
 }
 fn spark(n: int) -> Spark {
-    if Spark.len() > 60 {
-        for one in Spark {
-            Spark.remove(one)
-        }
+    if sparks.len() > 60 {
+        sparks.clear()
     }
-    Spark.add(at: n)
+    let made = Spark(at: n)
+    sparks.push(made)
+    made
 }
 fn douse(s: Spark) -> int {
-    Spark.remove(s)
-    Spark.len()
+    sparks.retain(|one| one != s)
+    sparks.len()
 }
 fn check(n: int) -> Result[int, string] {
     if n % 4 == 0 { return Err("bad {n}") }
@@ -546,7 +547,6 @@ class Maker:
         self.off = set(off)
         self.count = 0
         self.fns = []
-        self.heat = "heat" if "entity-field-n" in self.off else "n"
         self.head = 0 if "call-in-loop-head" in self.off else 1  # how deep a loop's first line goes
         self.made = {}
         self.weights = {}
@@ -724,9 +724,9 @@ class Maker:
             ("apply", 2, lambda: c("apply(", v("int"), ", ", self.fn_value(s, d), ")")),
             ("same", 1, lambda: c("same(", v("int"), ")")),
             ("pick", 1, lambda: c("pick(", v("int"), ", ", v("int"), ", ", v("bool"), ")")),
-            ("spark-field", 4, lambda: c(v("Spark"), self.rng.choice([".at", f".{self.heat}"]))),
+            ("spark-field", 4, lambda: c(v("Spark"), self.rng.choice([".at", ".n"]))),
             ("spark-mark", 1, lambda: self.lazy("int", "(", v("Spark"), ".mark ?? ", v("int"), ")")),
-            ("spark-len", 2, lambda: c("Spark.len()")),
+            ("spark-len", 2, lambda: c("sparks.len()")),
             ("douse", 1, lambda: c("douse(", v("Spark"), ")")),
             ("hook", 1, lambda: c("hook()")),
             ("tried", 2, lambda: self.lazy("int", "(check_two(", v("int"), ", ", v("int"), ") ?? ", v("int"), ")")),
@@ -946,7 +946,7 @@ class Maker:
             ("empty", 1, lambda: c("(", v("[int]"), ".len() == 0)")),
             ("seen", 2, lambda: c("seen.has(", v("int"), ")")),
             ("door-is", 1, lambda: c("(hall.door is .Shut)")),
-            ("spark-has", 2, lambda: c("Spark.has(", v("Spark"), ")")),
+            ("spark-has", 2, lambda: c("sparks.contains(", self.spark(s, 0), ")")),
             ("spark-lit", 1, lambda: c(v("Spark"), ".lit")),
             ("if", 1, lambda: self.ask("bool", s, d)),
         ] + ([("found-both", 5, lambda: self.found_both(s, d))] if self.maybes(s) else []))
@@ -1068,7 +1068,7 @@ class Maker:
             return self.leaf("Spark", s, make)
         return self.pick([
             ("leaf", 6, lambda: self.leaf("Spark", s, make)),
-            ("spark-add", 2, lambda: c("Spark.add(at: ", v("int"), f", {self.heat}: ", v("int"), ")")),
+            ("spark-new", 2, lambda: c("Spark(at: ", v("int"), ", n: ", v("int"), ")")),
             ("spark-fn", 2, lambda: c("spark(", v("int"), ")")),
         ])
 
@@ -1126,7 +1126,6 @@ class Maker:
         r = self.rng
         v = lambda t, d=2: self.value(t, s, d)
         n = lambda kind, *parts, **info: [Node(kind, parts, **info)]
-        gone = 0 if "set-spark-by-call" in self.off else 1  # how deep a value goes that might remove the Spark
         out = [
             ("var", 5, lambda: self.let(s, "m", "int", True, self.small(s))),
             ("let", 6, lambda: self.let(s, "v", "int", value=self.small(s))),
@@ -1161,8 +1160,8 @@ class Maker:
             ("turn", 2, lambda: n("do", v("P", 1), ".turn()")),
             ("call", 3, lambda: n("do", "let _ = ", v("int"))),
             ("set-spark", 4, lambda: self.move(s)),
-            ("light-spark", 1, lambda: n("set", v("Spark", 1), ".lit = ", v("bool", gone))),
-            ("mark-spark", 1, lambda: n("set", v("Spark", 1), ".mark = ", v("int?", gone))),
+            ("light-spark", 1, lambda: n("set", v("Spark", 1), ".lit = ", v("bool", 1))),
+            ("mark-spark", 1, lambda: n("set", v("Spark", 1), ".mark = ", v("int?", 1))),
             ("set-mate", 2, lambda: n("set", self.base(s, 1), ".mate = ", r.choice(["nil", "gb"]))),
             ("new-mate", 1, lambda: n("set", self.base(s, 1), ".mate = Box(item: ", v("int"), ")")),
             ("push-foe", 2, lambda: n("raw", "if foes.len() < 30 ", block(n("do", "foes.push(Foe(x: ", v("int"), ", hp: ", v("int", 0 if "call-in-pushed-foe" in self.off else 2), "))")))),
@@ -1200,7 +1199,7 @@ class Maker:
             ("take", 2, lambda: self.take(s)),
             ("bell", 3, lambda: n("do", "bell(", v("int"), ")")),
             ("print-number", 1, lambda: n("print", "print(half(", v("int", 0 if "learned-in-math" in self.off else 2), " * 0.5))")),
-            ("remove-spark", 1, lambda: n("do", "Spark.remove(", v("Spark", 1), ")")),
+            ("remove-spark", 1, lambda: n("do", "douse(", v("Spark", 1), ")")),
         ]
         for type in ("int", "V", "E", "K", "int?", "string"):
             if names := s.of(type, True):
@@ -1307,8 +1306,8 @@ class Maker:
 
     def move(self, s):
         one = self.spark(s, 1)
-        value = self.small(s, 0 if "set-spark-by-call" in self.off else 2)
-        return [Node("set", [one, self.rng.choice([".at", f".{self.heat}"]), self.change(one, " += "), value])]
+        value = self.small(s, 2)
+        return [Node("set", [one, self.rng.choice([".at", ".n"]), self.change(one, " += "), value])]
 
     def set_lamp(self, s):
         lamp = self.lamp(s, 1)
@@ -1528,7 +1527,7 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
         return out + [Node("while", ["while ", test, " ", body])]
 
     def sparks(self, s):
-        """Entities come in no set order, so each turn changes only its own, and a count."""
+        """One step of every spark, that changes each and takes some out of the list."""
         n, total = self.fresh("d"), self.fresh("m")
         s.names[total] = ("int", True)
         r = self.rng
@@ -1538,36 +1537,41 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
         less.count = self.count + 500
         tries = [
             lambda: [f"{n}.at = (", less.int(own, 2), " % 997)"],
-            lambda: [f"{n}.{self.heat} += (", less.int(own, 1), " % 97)"],
+            lambda: [f"{n}.n += (", less.int(own, 1), " % 97)"],
             lambda: [f"{n}.lit = ", less.bool(own, 1)],
             lambda: [f"{n}.mark = if ", less.bool(own, 1), " { ", less.int(own, 1), " } else { nil }"],
-            lambda: ["if ", less.bool(own, 2), " ", block([Node("raw", [f"Spark.remove({n})"]), Node("leave", ["continue"])])],
+            lambda: ["if ", less.bool(own, 2), " ", block([Node("raw", ["return false"])])],
             lambda: [f"{total} += (", less.int(own, 1), " % 97)"],
         ]
         body = [Node("raw", r.choice(tries)()) for _ in range(r.randint(1, 4))]
         self.count = max(self.count, less.count)
         out = [Node("let", [f"var {total}: int = ", lit("int")], name=total, of="int", mutable=True)]
-        return out + [Node("raw", [f"for {n} in Spark ", block(body)])]
+        return out + [Node("raw", [f"sparks.retain(|{n}| ", block([*body, Node("raw", ["true"])]), ")"])]
 
     def newborns(self, s):
-        """Entities made in the step over them, and removed there: a loop may meet a new one or not, so it passes it by."""
+        """Sparks made in the step over them: `retain` keeps those and asks about none, a loop meets them."""
         d, one, total = self.fresh("d"), self.fresh("d"), self.fresh("m")
         s.names[total] = ("int", True)
         r = self.rng
-        born = lambda n: Node("raw", [f"if {n}.mark == -7 ", block([Node("leave", ["continue"])])])
-        body = [
-            born(d),
-            Node("raw", [f"let {one} = Spark.add(at: {d}.at + {r.randint(0, 3)}, k: {d}.k, mark: -7)"]),
-            Node("raw", [f"{total} += {one}.at % 97 + {one}.{self.heat}"]),
+        made = [
+            Node("raw", [f"let {one} = Spark(at: {d}.at + {r.randint(0, 3)}, k: {d}.k, mark: -7)"]),
+            Node("raw", [f"{total} += {one}.at % 97 + {one}.n"]),
         ]
-        body += r.sample([
-            Node("raw", [f"if {d}.at % 2 == 0 ", block([Node("raw", [f"Spark.remove({one})"])])]),
-            Node("raw", [f"if {d}.at % 3 == 0 ", block([Node("raw", [f"Spark.remove({d})"]), Node("leave", ["continue"])])]),
-            Node("raw", [f"if Spark.has({one}) ", block([Node("raw", [f"{total} += {one}.at"])])]),
-            Node("raw", [f"{d}.{self.heat} += 1"]),
-        ], r.randint(1, 4))
-        after = Node("raw", [f"for {d} in Spark ", block([Node("raw", [f"if {d}.mark == -7 ", block([Node("raw", [f"{d}.mark = nil"])])])])])
-        loop = Node("raw", ["if Spark.len() < 40 ", block([Node("raw", [f"for {d} in Spark ", block(body)]), after])])
+        more = r.sample([
+            Node("raw", [f"if {d}.at % 2 == 0 ", block([Node("raw", [f"{one}.n += 1"])])]),
+            Node("raw", [f"{total} += {one}.at"]),
+            Node("raw", [f"{d}.n += 1"]),
+        ], r.randint(1, 3))
+        push = Node("raw", [f"sparks.push({one})"])
+        if r.random() < 0.5:
+            out = Node("raw", [f"if {d}.at % 3 == 0 ", block([Node("raw", ["return false"])])])
+            body = [*made, push, *more, out, Node("raw", ["true"])]
+            step = Node("raw", [f"sparks.retain(|{d}| ", block(body), ")"])
+        else:
+            born = Node("raw", [f"if {d}.mark == -7 ", block([Node("leave", ["continue"])])])
+            step = Node("raw", [f"for {d} in sparks ", block([born, *made, push, *more])])
+        after = Node("raw", [f"for {d} in sparks ", block([Node("raw", [f"if {d}.mark == -7 ", block([Node("raw", [f"{d}.mark = nil"])])])])])
+        loop = Node("raw", ["if sparks.len() < 40 ", block([step, after])])
         return [Node("let", [f"var {total}: int = ", lit("int")], name=total, of="int", mutable=True), loop]
 
     def ticks(self, s):
@@ -1741,8 +1745,7 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
         return Node("fn", [head, block(lines)], name=f, params=params, result="int", short=short)
 
     def program(self):
-        common = COMMON.replace("    n: int = 1\n    lit", f"    {self.heat}: int = 1\n    lit")
-        lines = from_text(common + (WORLD if self.world else ""))
+        lines = from_text(COMMON + (WORLD if self.world else ""))
         for _ in range(self.rng.randint(2, 8)):
             f = self.function(self.rng.random() < 0.3)
             lines.append(f)
@@ -1820,7 +1823,7 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
 
     def shown(self, more=()):
         """Lines that print what every top-level name holds."""
-        names = ("gl", "gp", "g0", "Spark.len()", "gb", "hall", "kit", "ups", "downs", "tiles", "seen", "team", "gm", "grid", "kept", "bag", "string.len(buffer.tostring(bytes))", "share", *more)
+        names = ("gl", "gp", "g0", "sparks.map(|one| one.at)", "sparks.map(|one| one.n)", "gb", "hall", "kit", "ups", "downs", "tiles", "seen", "team", "gm", "grid", "kept", "bag", "string.len(buffer.tostring(bytes))", "share", *more)
         return [Node("raw", [f"print({n})"]) for n in names] + from_text(END)
 
     def on_server(self):
@@ -1839,7 +1842,7 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
 
 # Code that changes something, left out where the order of turns isn't set.
 QUIET = {
-    "bump", "grow", "shrink", "poke", "yes", "maybe", "pop", "box", "douse", "mark", "with", "spark-add", "spark-fn",
+    "bump", "grow", "shrink", "poke", "yes", "maybe", "pop", "box", "douse", "mark", "with", "spark-new", "spark-fn",
     "own-fn", "closure", "hook", "steps", "await", "index", "field", "deep-field", "best", "score", "size", "len", "at", "divide", "sure", "stop",
     "index-name", "divide-name", "lines-in-lambda",
     "total", "map-read", "map-len", "box-read", "apply", "spark-len", "value-field", "contains", "is-value", "empty",
@@ -1857,10 +1860,11 @@ client let cm: [int: int] = [2: 7]
 client let cp = P(a: 1, b: 2)
 client let ce: E = .B(3)
 client var cv = V(x: 1, y: 2)
-client entity struct Mote {
+struct Mote {
     at: int
     n: int = 1
 }
+client let motes: [Mote] = []
 """
 CLIENTS = {
     "side": ("int", True),
@@ -1898,17 +1902,17 @@ class Side(Maker):
         return super().lines(s, n) + (self.motes(s) if self.rng.random() < 0.15 else [])
 
     def motes(self, s):
-        """The client's own entities, added, changed and removed."""
+        """The client's own motes, added, changed and taken out."""
         m, total = self.fresh("d"), self.fresh("m")
         out = from_text(f"""var {total} = 0""")
-        out.append(Node("raw", ["if Mote.len() < 30 ", block([Node("raw", ["Mote.add(at: ", self.small(s), ", n: ", self.small(s), ")"])])]))
-        gone = Node("raw", [f"if {m}.n % 3 == 0 ", block([Node("raw", [f"Mote.remove({m})"]), Node("leave", ["continue"])])])
+        out.append(Node("raw", ["if motes.len() < 30 ", block([Node("raw", ["motes.push(Mote(at: ", self.small(s), ", n: ", self.small(s), "))"])])]))
+        gone = Node("raw", [f"if {m}.n % 3 == 0 ", block([Node("raw", ["return false"])])])
         body = [Node("raw", [f"{m}.at += {self.rng.randint(1, 9)}"]), gone, Node("raw", [f"{total} += {m}.at % 97"])]
         self.rng.shuffle(body)
         if body[-1] is not gone:
             body.append(Node("raw", [f"{m}.n += 1"]))
-        out.append(Node("raw", [f"for {m} in Mote ", block(body)]))
-        return out + from_text(f'print("motes {{{total}}} {{Mote.len()}}")')
+        out.append(Node("raw", [f"motes.retain(|{m}| ", block([*body, Node("raw", ["true"])]), ")"]))
+        return out + from_text(f'print("own {{{total}}} {{motes.len()}}")')
 
 
 def known():

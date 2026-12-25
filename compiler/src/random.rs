@@ -669,7 +669,7 @@ fn with_text(file: &SourceFile, more: &HashMap<usize, String>) -> SourceFile {
 }
 
 /// A test for each file that says how much each of its top-level lists, maps
-/// and sets holds, and each entity struct: what grows by its name.
+/// and sets holds.
 fn sizes(p: &Program, file: &SourceFile) -> HashMap<usize, String> {
     let mut out: HashMap<usize, String> = HashMap::new();
     let mut add = |at: u32, name: &str| {

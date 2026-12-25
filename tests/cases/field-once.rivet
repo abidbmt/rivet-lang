@@ -5,12 +5,12 @@ struct Kind {
 
 let kind = Kind(valeu: 3)
 
-entity struct Mote {
+struct Mote {
     at: Vector3
     speed: number
 }
 
-Mote.add(at: Vector3(0, 0, 0), sped: 2)
+let _ = Mote(at: Vector3(0, 0, 0), sped: 2)
 
 type Chest = Model {
     Base: BasePart {

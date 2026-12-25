@@ -205,19 +205,21 @@ main.rivet:6:5: error[test]: `check` is a `test fn`, which only a test calls, an
 A game often fills its world at the top of a file. A test of twenty men then finds the game's own 600 there. With `empty: true` none of the game's lines has run: names have their values, and nothing is made, no timer goes on, and no `on` hears.
 
 ```rivet,new
-entity struct Man {
+struct Man {
     at: number
     goal: number
 }
 
+let men: [Man] = []
+
 fn step() {
-    for man in Man {
+    for man in men {
         man.at += math.sign(man.goal - man.at)
     }
 }
 
 for i in 1..600 {
-    Man.add(at: i, goal: 0)
+    men.push(Man(at: i, goal: 0))
 }
 
 every(0.1) {
@@ -225,18 +227,19 @@ every(0.1) {
 }
 
 test("the game begins with 600") {
-    expect(Man.len() == 600)
+    expect(men.len() == 600)
 }
 
 test("a man stops where he was sent", empty: true) {
-    let man = Man.add(at: 0, goal: 5)
+    let man = Man(at: 0, goal: 5)
+    men.push(man)
 
     for _ in 1..20 {
         step()
     }
 
     expect(man.at == 5)
-    expect(Man.len() == 1)
+    expect(men.len() == 1)
 }
 ```
 

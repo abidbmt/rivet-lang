@@ -23,7 +23,7 @@ struct Money {
     }
 }
 
-entity struct Foe {
+struct Foe {
     health: int = 100
 }
 
@@ -41,7 +41,7 @@ test("each place keeps what changed while the line waited") {
     let ana = await join("Ana")
     let saved = Purse.of(ana)!
     let round = Round.of(ana)!
-    let foe = Foe.add()
+    let foe = Foe()
     let part = Part(Transparency: 0, Parent: workspace)
     let kept = till
 

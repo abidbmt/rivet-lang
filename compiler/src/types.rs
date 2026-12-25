@@ -71,9 +71,6 @@ pub enum Ty {
     /// A `type` with children: an Instance of its class that holds the
     /// children it names. It fits wherever its class does.
     Kids(StructId),
-    /// An `entity struct`: a handle to one of its things, whose fields live
-    /// in one column each. In Luau it is a whole number, never reused.
-    Entity(StructId),
     /// A Roblox data type such as `Vector3`, by its index in the API.
     Data(u32, Vec<TypeId>),
     /// A Roblox enum such as `Enum.PartType`, by its index in the API.
@@ -397,7 +394,6 @@ impl Types {
             (Ty::Struct(s, _), Ty::Struct(t, _)) => s == t,
             (Ty::OwnEnum(s, _), Ty::OwnEnum(t, _)) => s == t,
             (Ty::Data(s, _), Ty::Data(t, _)) => s == t,
-            (Ty::Entity(s), Ty::Entity(t)) => s == t,
             (Ty::Enum(s), Ty::Enum(t)) => s == t,
             (Ty::Fn(a, _), Ty::Fn(b, _)) => a.len() == b.len(),
             (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
@@ -564,9 +560,7 @@ impl Types {
                 called,
             ),
             Ty::Class(c) => theirs(&api.classes[*c as usize].name),
-            Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => {
-                of(Named::Struct(*s), &self.struct_names[*s as usize])
-            }
+            Ty::Tag(s) | Ty::Kids(s) => of(Named::Struct(*s), &self.struct_names[*s as usize]),
             Ty::Data(d, args) => {
                 self.with_args(&theirs(&api.datatypes[*d as usize].name), args, called)
             }

@@ -1,6 +1,8 @@
-entity struct Man {
+struct Man {
     at: number
 }
+
+let men: [Man] = []
 
 let wanted = 20
 let map = Folder(Name: "Map", Parent: workspace)
@@ -9,7 +11,7 @@ var begun = 0
 
 fn muster(count: int) {
     for i in 1..count {
-        Man.add(at: i)
+        men.push(Man(at: i))
     }
 }
 
@@ -32,23 +34,23 @@ on Players.entered |player| {
 }
 
 test("a test begins with the game as it is") {
-    expect(Man.len() == 20)
+    expect(men.len() == 20)
     await task.wait(5.5)
     expect(steps == 5)
 }
 
 test("an empty one, off Roblox", empty: true) {
-    expect(Man.len() == 0)
+    expect(men.len() == 0)
     muster(3)
     await task.wait(5)
-    expect(Man.len() == 3 and wanted == 20)
+    expect(men.len() == 3 and wanted == 20)
     expect(steps == 0 and begun == 0)
 }
 
 test("the game on Roblox") {
     expect(workspace.FindFirstChild("Floor")?.FindFirstChild("PointLight") != nil)
     expect(workspace.FindFirstChild("Wall") != nil)
-    expect(Man.len() == 20 and begun == 1)
+    expect(men.len() == 20 and begun == 1)
     await join("Ana")
     await task.wait(5.5)
     expect(steps >= 5)
@@ -58,15 +60,15 @@ test("an empty one on Roblox: names keep what they name", empty: true) {
     expect(workspace.FindFirstChild("Floor") == nil and workspace.FindFirstChild("Wall") == nil)
     expect(workspace.FindFirstChild("Map") == map)
     await task.wait(5)
-    expect(Man.len() == 0 and steps == 0 and begun == 0)
+    expect(men.len() == 0 and steps == 0 and begun == 0)
 }
 
 bench("nobody", empty: true) {
-    var men = 0
+    var seen = 0
 
     measure {
-        men += Man.len()
+        seen += men.len()
     }
 
-    expect(men == 0)
+    expect(seen == 0)
 }

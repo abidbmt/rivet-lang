@@ -1,21 +1,20 @@
-synced-errors.rivet:9:1: error[synced]: a synced name is the server's, sent to every client each time it changes, so it is a `var`
-  9 | synced let a = 1
+synced-errors.rivet:5:1: error[synced]: a synced name is the server's, sent to every client each time it changes, so it is a `var`
+  5 | synced let a = 1
     | ^^^^^^
-synced-errors.rivet:10:12: error[synced]: a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `mote` is Mote
-  10 | synced var mote = Mote.add()
-     |            ^^^^
-    help: an entity's handle means nothing on the other side: sync what it holds
-synced-errors.rivet:11:22: error[synced]: every client starts with `gravity` as it is declared, until the server first sends it, so its value can use only what both sides have
-  11 | synced var gravity = workspace.Gravity
-     |                      ^^^^^^^^^^^^^^^^^
-    help: start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server
-synced-errors.rivet:12:12: error[synced]: a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `things` is Set[string]
-  12 | synced var things: Set[string] = Set([])
-     |            ^^^^^^
-synced-errors.rivet:15:5: error[synced]: `synced` goes at the top level of the file
-  15 |     synced var d = 1
+synced-errors.rivet:6:12: error[synced]: a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `life` is Lifetime
+  6 | synced var life = Lifetime()
+    |            ^^^^
+synced-errors.rivet:7:22: error[synced]: every client starts with `gravity` as it is declared, until the server first sends it, so its value can use only what both sides have
+  7 | synced var gravity = workspace.Gravity
+    |                      ^^^^^^^^^^^^^^^^^
+   help: start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server
+synced-errors.rivet:8:12: error[synced]: a synced name holds what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `things` is Set[string]
+  8 | synced var things: Set[string] = Set([])
+    |            ^^^^^^
+synced-errors.rivet:11:5: error[synced]: `synced` goes at the top level of the file
+  11 |     synced var d = 1
      |     ^^^^^^
-synced-errors.rivet:18:29: error[synced]: every client starts with `start` as it is declared, until the server first sends it, so its value can use only what both sides have
-  18 | synced var start = Thing(n: math.random(1, 6))
+synced-errors.rivet:14:29: error[synced]: every client starts with `start` as it is declared, until the server first sends it, so its value can use only what both sides have
+  14 | synced var start = Thing(n: math.random(1, 6))
      |                             ^^^^^^^^^^^^^^^^^
     help: start it with numbers, strings, enums, structs, lists and maps written here, and set it on the server

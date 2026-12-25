@@ -12,7 +12,7 @@ enum News {
     Lost(offer: Offer)
 }
 
-entity struct Foe {
+struct Foe {
     name: string
     health: int = 100
 }
@@ -127,12 +127,12 @@ test("`if let` stays while its value holds the same") {
     expect(text("Offer") == "none")
 }
 
-test("an entity is itself, and what its label reads follows") {
-    let bo = Foe.add(name: "Bo")
-    let cy = Foe.add(name: "Cy")
+test("a foe that is hurt is another") {
+    let bo = Foe(name: "Bo")
+    let cy = Foe(name: "Cy")
     expect(makes(|| { target = bo }) == 1)
     expect(makes(|| { target = bo }) == 0)
-    expect(makes(|| { bo.health -= 30 }) == 0)
+    expect(makes(|| { bo.health -= 30 }) == 1)
     expect(text("Foe") == "Bo 70")
     expect(makes(|| { target = cy }) == 1)
     expect(text("Foe") == "Cy 100")

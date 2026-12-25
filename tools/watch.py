@@ -176,7 +176,7 @@ def copy_of(game, play, seconds, walls=False, job=None, skip=()):
                 text = open(path).read()
                 for name in re.findall(r"\w+", names):
                     text = re.sub(rf"^((?:(?:client|server|remote|async|unreliable|asset|input|synced|saved) )*"
-                                  rf"(?:fn|let|var|enum|struct|entity) {name}\b)", r"pub \1", text, flags=re.M)
+                                  rf"(?:fn|let|var|enum|struct) {name}\b)", r"pub \1", text, flags=re.M)
                 open(path, "w").write(text)
     # Naming what a screen is laid out from is what puts it in the stand-in's data.
     rust = open(os.path.join(ROOT, "compiler/src/standin.rs")).read()

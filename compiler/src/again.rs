@@ -614,7 +614,7 @@ impl<'a> Walk<'a> {
                 self.from(*o, &into(Step::Item), frame)
             }
             TExprKind::TupleGet(o, i) => self.from(*o, &into(Step::Part(*i)), frame),
-            TExprKind::Entities(s) | TExprKind::Tagged(s) => {
+            TExprKind::Tagged(s) => {
                 (path.first() == Some(&Step::Item)).then_some(Outside::Struct(*s))
             }
             TExprKind::SavedOf(s, _) | TExprKind::PlayerOf(s, _) | TExprKind::SavedMine(s) => {
@@ -908,16 +908,6 @@ impl<'a> Walk<'a> {
             | TExprKind::Pop(o)
             | TExprKind::Remove(o, _)
             | TExprKind::SetAdd(o, _) => self.change(*o, span, frame),
-            TExprKind::EntityAdd(s, _) => {
-                let what = format!("{} is added each time", a(&p.structs[*s as usize].name));
-                let help = self.keep_it(frame);
-                self.tell(span, Kind::Undone, &what, help);
-            }
-            TExprKind::EntityRemove(s, o) => {
-                if self.outside_of(*o, frame).is_some() {
-                    self.changes(Outside::Struct(*s), span, frame);
-                }
-            }
             TExprKind::PlayerReset(s)
             | TExprKind::PlayerLifeReset(s, _)
             | TExprKind::SavedTrade(s, ..) => self.changes(Outside::Struct(*s), span, frame),
@@ -1054,9 +1044,6 @@ impl<'a> Walk<'a> {
             | TExprKind::AsKidsWait(..)
             | TExprKind::EventWait(_)
             | TExprKind::TagSignal(..)
-            | TExprKind::EntityHas(..)
-            | TExprKind::EntityLen(_)
-            | TExprKind::Entities(_)
             | TExprKind::Await(_)
             | TExprKind::Tuple(_)
             | TExprKind::TupleGet(..)

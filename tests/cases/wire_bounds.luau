@@ -1,30 +1,4 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
-local Walker = rivet_entity("Walker", {"x", "act"})
-local Walker_x, Walker_act = Walker.x, Walker.act
-
-local function rivet_add_Walker(v1, v2)
-	local free = Walker[3]
-	local s = #free
-
-	if s > 0 then
-		local f = free[s]
-		free[s] = nil
-		s = f
-	else
-		s = Walker[1] + 1
-		Walker[1] = s
-	end
-
-	Walker[2] += 1
-	local n = (Walker[4][s] or 0) + 1
-	Walker[4][s] = n
-	local h = s + n * 16777216
-	Walker[5][s] = h
-	Walker_x[s] = v1
-	Walker_act[s] = v2
-	return h
-end
-
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_moved = Instance.new("RemoteEvent")
@@ -78,9 +52,10 @@ local function far(n: number)
 end
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at wire_bounds.rivet:42", function(player)
-	local walker = rivet_add_Walker(900, 2)
-	local walker_slot = walker % 16777216
-	Walker_act[walker_slot] = 5
-	Walker_x[walker_slot] += 1
-	remote_moved:FireClient(player, rivet_pack.moved({{x = quarter(Walker_x[walker_slot]), act = Walker_act[walker_slot] % 8, health = health_of(30, 60), far = far(7)}}))
+	local walker: {any} = {900, 2}
+	local walker_act: number = 5
+	walker[2] = walker_act
+	local walker_x: number = walker[1] + 1
+	walker[1] = walker_x
+	remote_moved:FireClient(player, rivet_pack.moved({{x = quarter(walker_x), act = walker_act % 8, health = health_of(30, 60), far = far(7)}}))
 end, true))

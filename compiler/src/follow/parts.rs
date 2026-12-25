@@ -10,8 +10,7 @@
 //! What a head reads may be the clock, a property Roblox changes without
 //! telling, or what the code of each frame changes: then it is asked every
 //! frame. The rows of a `for` are kept while their items are the same. A
-//! block that names what it read then, unless that is an entity, or that
-//! can't tell its answer, could be made again every frame: an error, or a
+//! block that names what it read then, or that can't tell its answer, could be made again every frame: an error, or a
 //! warning where the frame's code is only known by type.
 
 use crate::fast::{HashMap, HashSet};
@@ -145,8 +144,7 @@ pub fn names_read(p: &Program, e: TExprId) -> Vec<LocalId> {
 }
 
 /// How two values of a type are told apart: by what they hold, `true`, or as
-/// they are; `None` when neither will do, as for a list of entities, whose
-/// copy would copy each of them.
+/// they are; `None` when neither will do, as for a function value.
 fn by_what_it_holds(p: &Program, ty: TypeId) -> Option<bool> {
     fn copies(p: &Program, t: TypeId, on: &mut Vec<TypeId>) -> bool {
         if on.contains(&t) {
@@ -188,36 +186,10 @@ fn by_what_it_holds(p: &Program, ty: TypeId) -> Option<bool> {
         )
     }
     let of = p.types.strip_optional(ty);
-    if one(p, of) || matches!(p.types.get(of), Ty::Entity(_)) {
+    if one(p, of) {
         return Some(false);
     }
     copies(p, of, &mut Vec::new()).then_some(true)
-}
-
-pub fn is_entity(p: &Program, l: LocalId) -> bool {
-    let of = p.types.strip_optional(p.locals[l as usize].ty);
-    matches!(p.types.get(of), Ty::Entity(_))
-}
-
-/// The entities among the names an `if` or `match` gives its parts, or a
-/// `for` its rows.
-pub fn entities(p: &Program, e: TExprId) -> Vec<LocalId> {
-    let mut out = names_read(p, e);
-    if let Some(TStmt::Each { key, var, .. }) = body(p, e).and_then(|b| b.stmts.first()) {
-        out.extend(key.iter().chain(var));
-    }
-    out.retain(|&l| is_entity(p, l));
-    out
-}
-
-/// Whether a block makes a row for each of some entities.
-pub fn rows_of_entities(p: &Program, e: TExprId) -> bool {
-    is_rows(p, e) && !entities(p, e).is_empty()
-}
-
-/// Whether each name its head gives is an entity.
-pub fn names_entities(p: &Program, e: TExprId) -> bool {
-    names_read(p, e).into_iter().all(|l| is_entity(p, l))
 }
 
 /// The names a block's head gives that hold no more than what is compared:
@@ -227,7 +199,7 @@ pub fn compared(p: &Program, e: TExprId) -> Vec<LocalId> {
     out.retain(|&l| {
         let ty = p.locals[l as usize].ty;
         let class = p.types.class_of(p.types.strip_optional(ty)).is_some();
-        !class && !is_entity(p, l) && by_what_it_holds(p, ty).is_some()
+        !class && by_what_it_holds(p, ty).is_some()
     });
     out
 }
@@ -258,13 +230,10 @@ pub fn asks(
         let one = body(p, e).is_some_and(
             |b| matches!(b.stmts.as_slice(), [TStmt::Expr { .. }] if b.tail.is_none()),
         );
-        let how: Option<Vec<bool>> = names_read(p, e)
+        let told_apart = names_read(p, e)
             .into_iter()
-            .map(|l| by_what_it_holds(p, p.locals[l as usize].ty))
-            .collect();
-        // An entity is the very one, and a struct beside it what it holds.
-        let how = how.is_some_and(|how| !how.contains(&true) || entities(p, e).is_empty());
-        one && how
+            .all(|l| by_what_it_holds(p, p.locals[l as usize].ty).is_some());
+        one && told_apart
             && held.get(&e) != Some(&Hold::Inside)
             && !own
                 .get(&e)

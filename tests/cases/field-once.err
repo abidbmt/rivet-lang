@@ -2,9 +2,9 @@ field-once.rivet:6:17: error[no-member]: `Kind` has no field `valeu`
   6 | let kind = Kind(valeu: 3)
     |                 ^^^^^
    help: did you mean `value`?
-field-once.rivet:13:32: error[no-member]: `Mote` has no field `sped`
-  13 | Mote.add(at: Vector3(0, 0, 0), sped: 2)
-     |                                ^^^^
+field-once.rivet:13:36: error[no-member]: `Mote` has no field `sped`
+  13 | let _ = Mote(at: Vector3(0, 0, 0), sped: 2)
+     |                                    ^^^^
     help: did you mean `speed`?
 field-once.rivet:22:16: error[no-member]: `Chest.Base` has no child `Light`, and BasePart has no `Light`
   22 |     chest.Base.Light.Brightness = 3

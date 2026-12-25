@@ -111,7 +111,7 @@ let most: int = math.max(coins, 10)
 Values are worked out in the order written, from the left, each one whole before the next begins: a call's values, a list's items, a struct's fields as they are written, both sides of an operator.
 So a name keeps the value it had when it was read, even when a call after it sets the name.
 `and`, `or`, `??` and `if` work out only the side they take.
-A place is set last: `prices[next()] = cost()` works out `prices`, then `next()`, then `cost()`, and only then sets it, so a place past the list's end, an entity removed or a move a state machine refuses stops after `cost()` has run.
+A place is set last: `prices[next()] = cost()` works out `prices`, then `next()`, then `cost()`, and only then sets it, so a place past the list's end or a move a state machine refuses stops after `cost()` has run.
 `x.f += v` works out `x` once, then `v`, and only then reads `x.f` and sets it, in one go: what changes `x.f` while `v` is worked out stays, a call's own change and what other code does while the line waits.
 
 ```rivet
@@ -838,6 +838,7 @@ for n in Countdown(left: 3) {
 A list cannot hold `nil`.
 `list[i] += x` changes a place in place, as `x += 1` does a name, with each of `-= *= /= //= %= ^=`: `list` and `i` are worked out once, and the place stops past either end as `list[i]` does.
 `retain` keeps the items its function says yes to; what that function pushes into the list stays, after them and without being asked about, and one that takes items out of the list stops with an error, as `sort`'s does.
+Things that come and go by the thousand, sparks, bullets and enemies, are a list of structs that one `retain` steps: its function changes each on the way, and gives `false` for one that is done.
 `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does.
 `pop()` takes the last item out and gives it, or `nil` when there is none.
 `join(sep)` makes one string of a list of strings.
@@ -903,6 +904,23 @@ let all_but_last = names[1..names.len() - 1]
 
 for (place, name) in names.enumerate() {
     print("{place}. {name}")
+}
+
+struct Spark {
+    at: Vector3
+    speed: Vector3 = Vector3(0, 10, 0)
+    age: number = 0
+}
+
+let sparks: [Spark] = []
+sparks.push(Spark(at: Vector3(0, 5, 0)))
+
+on RunService.Heartbeat |dt| {
+    sparks.retain(|spark| {
+        spark.age += dt
+        spark.at += spark.speed * dt
+        spark.age < 3
+    })
 }
 ```
 
@@ -1656,7 +1674,7 @@ authority = "server"
 A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values.
 A number must be a real one, not NaN or an infinity, as must each number of a `Vector3`, `Vector2`, `CFrame` or `Color3`, and a vector's length, which `Vector3(1e30, 0, 0)` doesn't have in Roblox's 32 bits; a string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items.
 A call that fails a check is dropped, and in Studio and in a test the server says so, the first time for each remote: `the server dropped Ana's call of the remote "say": it holds a text of more than 200 characters`.
-A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a generic struct or enum goes when what it holds there does, `Row[Spot]`; a client can't send a saved struct or an entity.
+A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a generic struct or enum goes when what it holds there does, `Row[Spot]`; a client can't send a saved struct.
 A client remote's function runs once the player has every Instance its types say it is given, so `chest: Model` is never `nil`: one made in the same moment, or too far away to be streamed in, is waited for, 10 seconds, and then the call is left out, with a warning for the first of each remote.
 The calls after it don't wait.
 `chest: Model?` runs at once, with `nil` for one the player doesn't have.
@@ -2329,52 +2347,6 @@ fn shove(player: Player) {
 }
 ```
 
-### Entities
-
-An `entity struct` is for things a game makes by the thousand and throws away: motes, bullets, enemies.
-Each field is one column, so a hundred thousand of them are a few tables, and a thing keeps its place while it lives: the collector has nothing new to sweep each frame.
-`Spark.add(...)` gives a handle, a whole number never reused, with the fields given and the defaults; `Spark.remove(x)` takes one out, and does nothing for one already out.
-`Spark.has(x)` asks whether it is still there, and `Spark.len()` counts them.
-`for x in Spark` goes over every one, in no set order: one removed is skipped, and one added during the loop may take a removed one's place and be visited.
-Reading or setting a field of one removed stops, naming the line; a screen that shows one keeps its last words instead (below).
-A loop over them can't wait.
-They live on the server, or on each client with `client entity struct`, and can't be saved or sent: send what they hold.
-
-```rivet
-entity struct Spark {
-    at: Vector3
-    speed: Vector3 = Vector3(0, 10, 0)
-    age: number = 0
-}
-
-client entity struct Glow {
-    life: number = 1
-}
-
-let spark = Spark.add(at: Vector3(0, 5, 0))
-spark.age += 1
-
-on RunService.Heartbeat |dt| {
-    for one in Spark {
-        one.age += dt
-
-        if one.age > 3 {
-            Spark.remove(one)
-            continue
-        }
-
-        one.at += one.speed * dt
-    }
-}
-
-print("{Spark.len()} sparks, the first still here: {Spark.has(spark)}")
-
-client {
-    let glow = Glow.add()
-    glow.life -= 0.5
-}
-```
-
 ### Screens
 
 An Instance's children go in a block after it.
@@ -2391,10 +2363,8 @@ A property follows what its value reads, through the functions it calls: when a 
 The name it reads that struct, list or map by may be any: a `var`, a `let`, a loop's name, or a parameter, so `tag(foe)` shows its own foe's health.
 What the game's code of each frame changes, `on RunService.Heartbeat`, is read once a frame instead, and set where it differs; so is what a loop's name or a parameter holds.
 An `if` or `match` in the block is made again when its answer changes: what `if picked.len() > 0 { ... }` made stays while more are picked.
-One that names what it found, `if let deal = offer`, is made again when that holds something else, or is another entity.
+One that names what it found, `if let deal = offer`, is made again when that holds something else.
 A `for x in list` keeps each row whose item is the same as before, a `for (i, x) in list.enumerate()` each row whose item is the same at the same place, and a `for i in a..b` each row whose `i` is still in the range.
-An entity that is removed while a screen shows it stops nothing: after `Foe.remove(target)` the label keeps its last words, and so do the blocks and rows about that foe, until `target` is set or the list no longer holds it.
-A block or a row made new for one that is gone already is left out, with a warning.
 Where a line of the block or row that is no property reads what changes, `label.Text = "{coins}"`, all of it is made again after each change; where a handler in it changes its item, `item.count += 1`, also when the item is another one that holds the same.
 While it is made the block can't change what it is made from; a handler in it runs later, so a row's own button may take the row out of the list: `on button.Activated { things.retain(|x| x != name) }`.
 A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them.
@@ -2410,7 +2380,7 @@ So is a property of any Instance it reads: `"{humanoid.Health}"` is set again wh
 The few that Roblox changes without telling, such as a Part's `Position`, a sound's `TimePosition` and `mouse.X`, are read again every frame, as the clock is.
 A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second.
 An `if` or `match` whose head reads the clock, or what Roblox changes without telling, asks every frame, and is made again only when its answer changes: `if Moment.now() < ends { ... }`.
-An `if let` or a `match` that names what it read, and a `for` that skips some rows, could be made again every frame, so they are errors there, unless what they name is an entity.
+An `if let` or a `match` that names what it read, and a `for` that skips some rows, could be made again every frame, so they are errors there.
 What is read once a frame waits while the `ScreenGui` it is in has `Enabled` false, and is worked out before the picture that shows it, or before a line reads it from there.
 A `Sound`, the `ScreenGui`'s own properties, a block whose lines do more than show, and what is in no `ScreenGui` don't wait ([a window that is switched off](docs/guides/screens.md#a-window-that-is-switched-off)).
 A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
@@ -2887,7 +2857,7 @@ In any other game a script that requires a file stops, and the error gives that 
 Beside `main`, Rivet writes a typed module for each file but `main.rivet`: `Rivet.gems` for `gems.rivet`, `Rivet.shared.look` for `shared/look.rivet`, on the server and on the client.
 It gives the file's `pub` functions, its structs' and enums' functions, and the cases of an enum whose cases hold no values; its `pub` structs and enums are its types.
 Studio, luau-analyze and luau-lsp check each call from Luau as Rivet checks one from Rivet.
-A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag, entity and generic structs.
+A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag and generic structs.
 The game runs once, whichever requires it first.
 
 ```luau
@@ -3477,17 +3447,19 @@ The game is built without it, so calling one from the game is an error.
 Only the server's side begins so, and nobody can `join` it.
 
 ```rivet
-entity struct Walker {
+struct Walker {
     at: number
     goal: number
 }
 
+let walkers: [Walker] = []
+
 for i in 1..600 {
-    Walker.add(at: i, goal: 0)
+    walkers.push(Walker(at: i, goal: 0))
 }
 
 fn step_walkers() {
-    for walker in Walker {
+    for walker in walkers {
         walker.at += math.sign(walker.goal - walker.at)
     }
 }
@@ -3497,16 +3469,16 @@ test fn all_there(steps: int) {
         step_walkers()
     }
 
-    for walker in Walker {
+    for walker in walkers {
         expect(walker.at == walker.goal)
     }
 }
 
 test("two walk to their places", empty: true) {
-    Walker.add(at: 0, goal: 9)
-    Walker.add(at: 5, goal: -3)
+    walkers.push(Walker(at: 0, goal: 9))
+    walkers.push(Walker(at: 5, goal: -3))
     all_there(9)
-    expect(Walker.len() == 2)
+    expect(walkers.len() == 2)
 }
 ```
 

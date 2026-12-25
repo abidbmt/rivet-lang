@@ -13,5 +13,5 @@ ok    a method that changes its struct, and a function of another file
 ok    lists in a struct, in a map and in a list
 ok    what a screen doesn't read is not told: a block it made stays
 ok    a handler and a function value change it by another name
-ok    an entity a `var` holds, alone, in a list and in a struct
+ok    one foe that a `var` holds, alone, in a list and in a struct
 16 tests: 16 passed, 0 failed

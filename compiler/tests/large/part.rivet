@@ -1,7 +1,7 @@
 -- One part of the generated game `tests/large.rs` builds: MY is its own number, BY the part before
 -- it, FAR one long before. A line after SAVED is in the parts that have a saved struct.
 
-use part_BY.{GradeBY, GoodBY, BasketBY, MoteBY, sold_BY, stock_BY, show_BY, worth_BY, spend_BY}
+use part_BY.{GradeBY, GoodBY, BasketBY, motes_BY, sold_BY, stock_BY, show_BY, worth_BY, spend_BY}
 use part_FAR.{NoteFAR, GoodFAR, total_FAR, goods_FAR, stock_FAR, label_FAR}
 
 pub enum GradeMY {
@@ -68,12 +68,14 @@ SAVED on PurseMY.added |_, purse| {
 SAVED     purse.coins += 1
 SAVED }
 
-pub entity struct MoteMY {
+pub struct MoteMY {
     at: Vector3
     age: number = 0
     kind: int = MY
     lit: bool = false
 }
+
+pub let motes_MY: [MoteMY] = []
 
 pub event fn sold_MY(player: Player, count: int)
 
@@ -140,19 +142,19 @@ fn fill_MY(count: int) {
 }
 
 fn drift_MY(dt: number) {
-    for mote in MoteMY {
+    motes_MY.retain(|mote| {
         mote.age += dt
 
         if mote.age > 2 {
-            MoteMY.remove(mote)
-            continue
+            return false
         }
 
         mote.at += ROOM_MY * dt
         mote.lit = not mote.lit
-    }
+        true
+    })
 
-    for mote in MoteBY {
+    for mote in motes_BY {
         turns_MY += mote.kind
     }
 
@@ -174,7 +176,7 @@ on BasketMY.added |player, basket| {
 }
 
 fill_MY(3)
-MoteMY.add(at: ROOM_MY)
+motes_MY.push(MoteMY(at: ROOM_MY))
 
 every(1) {
     drift_MY(1)

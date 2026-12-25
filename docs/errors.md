@@ -33,7 +33,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`product`](#product-a-robux-purchase-product) | a Robux purchase, `@product` |
 | [`instance`](#instance-an-instances-block-and-its-children) | an Instance's block and its children |
 | [`tag`](#tag-tag-structs-and-attributes) | tag structs and attributes |
-| [`entity`](#entity-entity-structs) | entity structs |
+| [`entity`](#entity-entity-struct-which-is-a-plain-struct-now) | `entity struct`, which is a plain struct now |
 | [`input`](#input-input-structs-and-their-keys) | input structs and their keys |
 | [`asset`](#asset-asset-structs-and-the-files-they-name) | asset structs, and the files they name |
 | [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
@@ -1596,23 +1596,52 @@ main.rivet:2:5: error[tag]: `damage` needs a default: an Instance tagged in Stud
 
 A tag struct's fields are the tagged Instance's attributes, and a part tagged by hand in Studio may have none set. Give a default, or make it `int?` and handle the `nil` ([tags](guides/tags.md)).
 
-## `entity`: entity structs
+## `entity`: `entity struct`, which is a plain struct now
 
 ```rivet,fails
 entity struct Mote {
-    speed: number
+    age: number = 0
 }
 
-let mote = Mote(speed: 4)
+let mote = Mote.add()
+
+on RunService.Heartbeat |dt| {
+    for mote in Mote {
+        mote.age += dt
+
+        if mote.age > 4 {
+            Mote.remove(mote)
+        }
+    }
+}
 ```
 
 ```text
-main.rivet:5:12: error[entity]: a `Mote` is an entity: make one with `Mote.add(field: value)`
-  5 | let mote = Mote(speed: 4)
-    |            ^^^^^^^^^^^^^^
+main.rivet:1:1: error[entity]: `entity struct` is gone: what comes by the thousand is a plain struct in a list
+  1 | entity struct Mote {
+    | ^^^^^^
+   help: write `struct Mote` and `let motes: [Mote] = []`: `motes.push(Mote(...))` adds one, and `motes.retain(|mote| ...)` goes over them and keeps those it gives `true` for
 ```
 
-An entity struct keeps every one of its things together, for speed, so a thing is added to them with `Mote.add(speed: 4)` and taken out with `remove` ([many things at once](guides/entities.md)).
+`entity struct` is gone (25 December 2026): a plain struct is an array in the Luau now, and steps 50,000 things in 2 ms. The list is yours to name, and one `retain` does what the loop and `remove` did:
+
+```rivet,new
+struct Mote {
+    age: number = 0
+}
+
+let motes: [Mote] = []
+motes.push(Mote())
+
+on RunService.Heartbeat |dt| {
+    motes.retain(|mote| {
+        mote.age += dt
+        mote.age < 4
+    })
+}
+```
+
+`Mote.len()` is `motes.len()`. Where another thing keeps one, it can't ask `Mote.has(mote)`: give the struct a `gone: bool = false`, and set it as the mote is taken out ([many things at once](guides/entities.md)).
 
 ## `input`: input structs and their keys
 
@@ -1774,7 +1803,7 @@ client fn bag() -> Frame {
 }
 ```
 
-A plain `if` or `match` that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, asks every frame and is made again only when its answer changes. An `if let` or a `match` that names what it read could be made again every frame, and so could a `for` that skips some of its rows, so they are errors. One that names an entity, `if let foe = nearest()`, is none: it is made again only when it is another foe. Ask it in a plain `if`, or read it in a property: `Visible: part.Position.Y < 0`.
+A plain `if` or `match` that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, asks every frame and is made again only when its answer changes. An `if let` or a `match` that names what it read could be made again every frame, and so could a `for` that skips some of its rows, so they are errors. Ask it in a plain `if`, or read it in a property: `Visible: part.Position.Y < 0`.
 
 ## `rich`: rich text's tags, and a `Rich` where a string goes
 
@@ -2059,7 +2088,6 @@ Some mistakes can only show while the game runs. Rivet stops at the line, naming
 | `` `x` is nil `` | `x!` where `x` is `nil` |
 | `no place 3 in a list of 2` | `list[i]` with `i` below 1 or past the last item; a list never gives `nil`. A written `list[0]` is an error before the game runs |
 | an int `//` by 0 | an int `//` or `%` by 0, which has no answer |
-| a field of an entity removed | reading or setting a field of an `entity struct` thing after `remove`; a screen that already shows it keeps its last words and stops nothing |
 | a child that is gone | a `type`'s child, not marked `?`, read after it was removed |
 | `` `guard.watch` can't go from Chase to Listen `` | a state machine's place set to a case its case doesn't go to, where Rivet couldn't tell the case before the game ran ([`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to)) |
 | `error("...")` | your own |

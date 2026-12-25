@@ -149,8 +149,8 @@ struct Completer<'a> {
 /// Keywords by where they fit.
 const TOP: &[&str] = &[
     "pub", "fn", "let", "var", "struct", "enum", "client", "server", "use", "test", "on", "type",
-    "trait", "impl", "entity", "saved", "player", "synced", "remote", "input", "asset", "event",
-    "tag", "bench", "story", "spawn", "for", "if", "text",
+    "trait", "impl", "saved", "player", "synced", "remote", "input", "asset", "event", "tag",
+    "bench", "story", "spawn", "for", "if", "text",
 ];
 const LINE: &[&str] = &[
     "let", "if", "for", "match", "return", "var", "while", "loop", "break", "continue", "on",
@@ -161,8 +161,8 @@ const VALUE: &[&str] = &[
 ];
 const NEXT: &[&str] = &["and", "or", "is", "until", "else", "as", "in"];
 const MODS: &[&str] = &[
-    "fn", "let", "var", "struct", "enum", "type", "trait", "client", "server", "remote", "entity",
-    "saved", "synced", "event", "tag", "input", "asset", "player", "test",
+    "fn", "let", "var", "struct", "enum", "type", "trait", "client", "server", "remote", "saved",
+    "synced", "event", "tag", "input", "asset", "player", "test",
 ];
 
 /// Each `@` word, and what it does.

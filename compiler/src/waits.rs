@@ -37,7 +37,6 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
         diags: Vec::new(),
         children: false,
         defer: false,
-        entities: None,
     };
     c.block(&p.body, false);
     for (i, f) in p.fns.iter().enumerate() {
@@ -225,7 +224,6 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         | TExprKind::Binary(..)
         | TExprKind::Neg(_)
         | TExprKind::ListIndex(..)
-        | TExprKind::Entities(_)
         | TExprKind::Return(_)
         | TExprKind::Break(_)
         | TExprKind::Continue
@@ -245,8 +243,6 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         | TExprKind::SetAttr(..)
         | TExprKind::TagAdd(..)
         | TExprKind::TagRemove(..)
-        | TExprKind::EntityAdd(..)
-        | TExprKind::EntityRemove(..)
         | TExprKind::AssetOf(..)
         | TExprKind::Animate(..)
         | TExprKind::PlayerReset(_)
@@ -371,8 +367,6 @@ struct Check<'a> {
     children: bool,
     /// In a `defer`'s block, which may run as `until` ends its thread.
     defer: bool,
-    /// Inside a `for x in Mote` over an entity struct, which can't wait.
-    entities: Option<StructId>,
 }
 
 impl Check<'_> {
@@ -395,23 +389,15 @@ impl Check<'_> {
             let was = (
                 std::mem::replace(&mut self.children, false),
                 std::mem::replace(&mut self.defer, false),
-                self.entities.take(),
             );
             self.block(body, false);
-            (self.children, self.defer, self.entities) = was;
+            (self.children, self.defer) = was;
             return;
         }
         for e in stmt_roots(s) {
             self.expr(e, false, in_closure);
         }
         match s {
-            TStmt::Each { list, body, .. }
-                if let TExprKind::Entities(sid) = self.p.expr(*list).kind =>
-            {
-                let was = self.entities.replace(sid);
-                self.block(body, in_closure);
-                self.entities = was;
-            }
             TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
                 self.block(body, in_closure)
             }
@@ -427,11 +413,9 @@ impl Check<'_> {
             | TStmt::Client { body, .. } => {
                 let was = std::mem::replace(&mut self.children, false);
                 let in_defer = std::mem::replace(&mut self.defer, false);
-                let in_loop = self.entities.take();
                 self.block(body, false);
                 self.children = was;
                 self.defer = in_defer;
-                self.entities = in_loop;
             }
             // Checked once, from the program's list of functions.
             TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
@@ -488,19 +472,6 @@ impl Check<'_> {
             } else if self.defer {
                 self.diags
                     .push(Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP));
-            } else if let Some(sid) = self.entities {
-                let name = &p.structs[sid as usize].name;
-                self.diags.push(
-                    Diagnostic::new(
-                        x.span,
-                        format!(
-                            "a loop over `{name}`s can't wait: other code may remove them meanwhile"
-                        ),
-                    )
-                    .help(
-                        "keep what to wait for in a list, and wait after the loop, or in a `spawn`",
-                    ),
-                );
             } else if let TExprKind::Attr(_, s, i) = p.expr(*inner).kind {
                 let name = &p.structs[s as usize].fields[i as usize].0;
                 let d = Diagnostic::new(
@@ -559,13 +530,11 @@ impl Check<'_> {
         if closure && matches!(p.types.get(x.ty), crate::types::Ty::Block(_)) {
             let was = std::mem::replace(&mut self.children, false);
             let in_defer = std::mem::replace(&mut self.defer, false);
-            let in_loop = self.entities.take();
             for b in p.inner_blocks(e) {
                 self.block(b, false);
             }
             self.children = was;
             self.defer = in_defer;
-            self.entities = in_loop;
             return;
         }
         for b in p.inner_blocks(e) {
