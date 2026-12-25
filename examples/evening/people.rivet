@@ -269,6 +269,9 @@ pub struct Trooper {
     told: number = -1000
     ran: number = -1000
 
+    -- Of a program who holds a place at a player's side: since when they hold it, once he has chosen their wall.
+    posted: number = -1000
+
     fn leads(self) -> bool {
         self.role == .Leader
     }

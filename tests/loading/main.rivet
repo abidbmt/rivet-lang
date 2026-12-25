@@ -68,7 +68,9 @@ client {
     opened_at = os.clock() - began
 
     -- Once the dark has gone, what is built goes on as fast.
-    await task.wait(1)
+    await task.wait(0.5)
+    await breathe()
+    await task.wait(0.5)
 
     for _ in 1..300 {
         await breathe()

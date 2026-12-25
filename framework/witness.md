@@ -122,6 +122,7 @@ The farm shows a death with both pairs of eyes, the bullet's line and the reason
 | `witness.play(player, ids, from, till)` | sends what these things did from one step to another, and gives the scene's number. A new scene takes the place of the player's old one |
 | `hides: \|id, tick\| ...` | given to `play`, it leaves a thing out of a second of it: whom that player may not see |
 | `witness.stop(player)` | nothing more of it is sent |
+| `witness.cut(from, till)` | the same pieces at once, for whoever keeps them: [`rivet.here`](here.rivet) prints them |
 | `witness.first()`, `last()` | the steps that can be shown |
 
 What isn't sent can't be found on a player's machine. A game that tells a player only of who is near (`reach`) hides the others with `hides`, and one where a place is worth knowing ends the scene at the death.

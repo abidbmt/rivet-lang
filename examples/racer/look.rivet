@@ -318,6 +318,15 @@ client fn lift(track: Track, eased: Eased, here: number, ahead: Vector3, above: 
     most
 }
 
+-- How far over the road each of its tyres is drawn: 0 stands on it.
+pub client fn treads(shell: Shell, track: Track, guess: number) -> [number] {
+    shell.wheels.map(|wheel| {
+        let hub = (wheel.tyre.CFrame * (shell.middles[wheel.tyre] ?? CFrame.identity).Inverse()).Position
+        let (high, _, _) = track.above(hub, track.along(hub, guess))
+        high - WHEEL
+    })
+}
+
 -- Puts a car's parts where it is drawn. `hands` are what its driver holds now: its own driver's hands move the wheels
 -- in the same frame. `sat_in` is for the car one looks out of: its driver's helmet isn't drawn.
 pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Track, dt: number, seen: bool, sat_in: bool) {

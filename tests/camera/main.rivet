@@ -338,7 +338,8 @@ test("a pillar between the camera and the player turns see-through, and solid ag
         views.see_past(views.at.Position, 1 / 60)
     }
 
-    near(pillar.LocalTransparencyModifier, 0.8)
+    -- Its side is four studs from the camera, where a little of it would lie over half of the picture.
+    near(pillar.LocalTransparencyModifier, 1)
     pillar.Position += Vector3(8, 0, 0)
 
     for _ in 1..60 {
@@ -369,7 +370,7 @@ test("a pillar between the camera and the player turns see-through, and solid ag
         views.see_past(views.at.Position, 1 / 60)
     }
 
-    near(pillar.LocalTransparencyModifier, 0.8)
+    expect(pillar.LocalTransparencyModifier > 0.9)
     near(behind.LocalTransparencyModifier, 0)
     behind.Destroy()
     pillar.Destroy()

@@ -93,7 +93,11 @@ fn straight(track: Track, a: number, b: number) -> bool {
         return false
     }
 
-    for u in [-31, -16, 0, 16, 31] {
+    -- Out to the edges, which lie three times as far apart in a bowl as on a straight.
+    let left = track.edge((a + b) / 2, -1)
+    let right = track.edge((a + b) / 2, 1)
+
+    for u in [-left, -left / 2, 0, right / 2, right] {
         let (p, _, _) = track.place(a, u)
         let (q, _, _) = track.place(b, u)
 

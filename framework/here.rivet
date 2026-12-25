@@ -1,0 +1,866 @@
+-- One key that says "here, this is wrong": in Studio, U keeps the last 15 seconds of a game and the next 2, for whoever
+-- mends it. What everybody did, the player's own hands, the camera of each frame, the sounds, the words on the screen
+-- and what the rules knew. How to use it: docs/guides/finding-a-bug.md.
+--
+--     use rivet.act.{screen_of}
+--     use rivet.here.{Moments, moment_key}
+--
+--     Moments(host: arena, witness: witness).keep()
+--
+--     client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+--
+--     client {
+--         moment_key(screen)
+--         screen.run()
+--     }
+--
+-- It works in Studio alone: in a game that players join it keeps nothing and shows nothing. What it keeps goes nowhere
+-- by itself. It is printed, as lines that begin with RIVET-HERE, and what a game prints in Studio stands in Studio's own
+-- log on that computer: `python3 tools/here.py <log>` finds them there. No name of a player is in them.
+--
+-- Change first: `seconds`, how far back it goes.
+--
+-- It goes on from the lines at the top of `rivet.witness`.
+
+use rivet.act.{Host, RATE, Screen}
+use rivet.sending.{Sending}
+use rivet.sound.{HeardSound, heard}
+use rivet.witness.{ScenePiece, Witness}
+
+let MARK = "RIVET-HERE"
+
+-- How long the sign says that it was kept, and how soon a second press is one for a word.
+let SAYS = 3
+let TWICE = 1
+
+-- So many letters in a printed line.
+let LINE = 700
+
+-- A thing that a player leads is written down whole each quarter of a second, to begin again from.
+let CHECK = 15
+
+------------------------------------------------------------------------
+-- When it works
+------------------------------------------------------------------------
+
+-- In Studio, and where the server says so before anybody comes, as a test does:
+-- `workspace.SetAttribute("KeepsMoments", true)`.
+fn works() -> bool {
+    RunService.IsStudio() or workspace.GetAttribute("KeepsMoments") == true
+}
+
+------------------------------------------------------------------------
+-- What is kept
+------------------------------------------------------------------------
+
+-- One player's thing: the hands of each step from `from` on, one after the other, each as what differs from the last.
+pub struct HereTaped {
+    id: int
+    from: int
+    count: int
+    hands: string
+    checks: [HereCheck]
+}
+
+-- All of it at a step: its `near` and `own` as bytes, and what only the server knows as words.
+pub struct HereCheck {
+    tick: int
+    near: string
+    own: string
+    kept: string
+}
+
+-- What the rules knew of one thing when the key was pressed.
+pub struct HereKnew {
+    id: int
+    text: string
+}
+
+-- An error or a warning, so many seconds before the end.
+pub struct HereWrong {
+    ago: number
+    text: string
+}
+
+pub struct HereServer[N, E] {
+    first: int
+    till: int
+    pressed: int
+
+    -- The thing of whoever pressed, 0 for none.
+    me: int
+    taped: [HereTaped]
+    pieces: [ScenePiece[N, E]]
+    knew: [HereKnew]
+    wrong: [HereWrong]
+}
+
+-- One sound this player was given, or that gave way to others.
+pub struct HereSound {
+    ago: number
+    file: string
+    at: Vector3?
+    loud: number
+    says: string
+    by: int
+    played: bool
+}
+
+pub struct HereWords {
+    ago: number
+    words: [string]
+}
+
+pub struct HereKey {
+    ago: number
+    key: string
+    down: bool
+}
+
+-- `frames` is a row of `FRAME` bytes for each frame: see `HereFrame`.
+pub struct HereScreen {
+    pressed_ago: number
+    frames: string
+    sounds: [HereSound]
+    words: [HereWords]
+    keys: [HereKey]
+    wrong: [HereWrong]
+    size: Vector2
+}
+
+-- What a frame was: when, in seconds before the end, how the player's eye stood, which step of their own it drew, and
+-- which step of the server the others were drawn at.
+pub struct HereFrame {
+    ago: number
+    eye: CFrame
+    view: number
+    tick: number
+    shown: number
+
+    -- How often the server had put this player right by then.
+    backs: int
+}
+
+let FRAME = 48
+
+pub fn frame_of(rows: string, i: int, ends: number) -> HereFrame {
+    let b = buffer.fromstring(string.sub(rows, (i - 1) * FRAME + 1, i * FRAME))
+    let at = Vector3(buffer.readf32(b, 8), buffer.readf32(b, 12), buffer.readf32(b, 16))
+    let turned = CFrame.fromOrientation(buffer.readf32(b, 20), buffer.readf32(b, 24), buffer.readf32(b, 28))
+
+    HereFrame(
+        ago: ends - buffer.readf64(b, 0),
+        eye: CFrame(at) * turned,
+        view: buffer.readf32(b, 32),
+        tick: buffer.readf32(b, 36),
+        shown: buffer.readf32(b, 40),
+        backs: buffer.readu32(b, 44),
+    )
+}
+
+pub fn frames_in(rows: string) -> [HereFrame] {
+    let many = string.len(rows) // FRAME
+
+    if many == 0 {
+        return []
+    }
+
+    let ends = buffer.readf64(buffer.fromstring(string.sub(rows, (many - 1) * FRAME + 1)), 0)
+    let frames: [HereFrame] = []
+
+    for i in 1..many {
+        frames.push(frame_of(rows, i, ends))
+    }
+
+    frames
+}
+
+------------------------------------------------------------------------
+-- What a value holds, as words
+------------------------------------------------------------------------
+
+fn short(value: number) -> string {
+    if value % 1 == 0 { string.format("%d", value) } else { string.format("%.3f", value) }
+}
+
+-- `{ health: 60, knew: { 12: 300 } }`. Another thing is its number, and a player is nobody by name.
+pub fn said(value: any, deep: int = 0) -> string {
+    if let n = value as? number {
+        return if math.abs(n) < 1e9 { short(n) } else { "{n}" }
+    } else if let text = value as? string {
+        return "\"{text}\""
+    } else if let v = value as? Vector3 {
+        return "({short(v.X)}, {short(v.Y)}, {short(v.Z)})"
+    } else if let v = value as? Vector2 {
+        return "({short(v.X)}, {short(v.Y)})"
+    } else if let frame = value as? CFrame {
+        let look = frame.LookVector
+        return "{said(frame.Position)} looking {said(look)}"
+    } else if value as? Player != nil {
+        return "a player"
+    }
+
+    let fields = value as? [string: any] ?? return "{value}"
+
+    if fields["track"] != nil and fields["presses"] != nil {
+        return "thing {fields["id"]}"
+    } else if deep >= 4 {
+        return "..."
+    }
+
+    let list = (value as? [any])!
+    let words: [string] = []
+
+    if list.len() > 0 {
+        for item in list {
+            if words.len() == 24 {
+                words.push("...")
+                break
+            }
+
+            words.push(said(item, deep + 1))
+        }
+
+        return "[{words.join(", ")}]"
+    }
+
+    for (key, item) in fields {
+        if key != "clock" {
+            words.push("{key}: {said(item, deep + 1)}")
+        }
+    }
+
+    words.sort(|a, b| a < b)
+
+    if words.len() > 24 {
+        let more = words.len() - 24
+
+        while words.len() > 24 {
+            let _ = words.pop()
+        }
+
+        words.push("{more} more")
+    }
+
+    "\{ {words.join(", ")} }"
+}
+
+------------------------------------------------------------------------
+-- Out of the game, as lines
+------------------------------------------------------------------------
+
+-- The players each side knows of, those who have left too: a name stays on the screen of the last seconds.
+let came: [Player] = []
+client let came_here: [Player] = []
+
+on Players.entered |player| {
+    if works() {
+        came.push(player)
+    }
+}
+
+client {
+    if works() {
+        on Players.entered |player| {
+            came_here.push(player)
+        }
+    }
+}
+
+-- The same bytes, each player's name in them gone over, as long as it was.
+fn without_names(bytes: string, players: [Player]) -> string {
+    var clean = bytes
+
+    for (place, player) in players.enumerate() {
+        for name in [player.DisplayName, player.Name, "{player.UserId}"] {
+            let size = string.len(name)
+
+            if size < 3 {
+                continue
+            }
+
+            let (pattern, _) = string.gsub(name, "%p", "%%%0")
+            let other = string.sub("player{place}" + string.rep("-", size), 1, size)
+            let (without, _) = string.gsub(clean, pattern, other)
+            clean = without
+        }
+    }
+
+    clean
+}
+
+-- What gets out of Studio, and how: a printed line stands in Studio's log, and `tools/here.py` finds it there by its first
+-- word. A line is
+--
+--     RIVET-HERE <id> <kind> <i>/<n> <text>
+--
+-- `<id>` is the time in seconds, a dash, and a count with letters before it or none: `1797283439-1`. The parts of one
+-- moment have the same. Line 0 of a part says in plain words what it is, and lines 1 to n are its bytes, zstd and then
+-- Base64, cut every `LINE` letters. What is short is line 0 of 0, all of it plain, as `field=value`: see `print_short`.
+-- The kinds are `server`, `screen` and `word` here, and any other a part of Rivet's own adds. No line names a player.
+fn print_part(id: string, side: string, about: string, bytes: string, players: [Player]) {
+    let small: buffer = EncodingService.CompressBuffer(buffer.fromstring(without_names(bytes, players)), .Zstd, 9)
+    let letters = buffer.tostring(EncodingService.Base64Encode(small))
+    let many = math.ceil(string.len(letters) / LINE)
+    print("{MARK} {id} {side} 0/{many} {without_names(about, players)}")
+
+    for i in 1..many {
+        print("{MARK} {id} {side} {i}/{many} {string.sub(letters, (i - 1) * LINE + 1, i * LINE)}")
+    }
+}
+
+client var shorts = 0
+
+-- One plain line of a kind of its own, in Studio alone: `print_short("number", "name=suppression from=1 to=1.2")`.
+pub client fn print_short(kind: string, text: string) {
+    if works() {
+        shorts += 1
+        print("{MARK} {math.floor(os.time())}-{kind}{shorts} {kind} 0/0 {without_names(text, came_here)}")
+    }
+}
+
+------------------------------------------------------------------------
+-- The server
+------------------------------------------------------------------------
+
+-- The errors and warnings of each side. Until they are kept, `ago` is the moment itself.
+let wrong: [HereWrong] = []
+client let wrong_here: [HereWrong] = []
+
+fn went_wrong(list: [HereWrong], text: string, kind: Enum.MessageType) {
+    if kind == .MessageError or kind == .MessageWarning {
+        list.push(HereWrong(ago: os.clock(), text: string.sub(text, 1, 400)))
+
+        if list.len() > 20 {
+            list.remove(1)
+        }
+    }
+}
+
+fn until_now(list: [HereWrong]) -> [HereWrong] {
+    list.map(|one| HereWrong(ago: os.clock() - one.ago, text: one.text))
+}
+
+if RunService.IsStudio() {
+    on LogService.MessageOut |text, kind| {
+        went_wrong(wrong, text, kind)
+    }
+}
+
+-- What keeps an arena's part when somebody presses the key: a player, and the mark's name.
+let keepers: [fn(Player, string)] = []
+
+struct HereTape[H] {
+    from: int
+    hands: [H] = []
+    checks: [HereCheck] = []
+}
+
+pub struct Moments[N, O, K, H, E] {
+    host: Host[N, O, K, H, E]
+    witness: Witness[N, O, K, H, E]
+    seconds: number = 15
+    after: number = 2
+
+    -- How they are written down, which Rivet fills in by their types.
+    hands_sends: Sending[H]
+    part_sends: Sending[HereServer[N, E]]
+    tapes: [int: HereTape[H]] = [:]
+    keeps: bool = false
+
+    -- Keeps the arena's last seconds from now on, in Studio.
+    fn keep(self) {
+        self.host.after.push(|tick| {
+            if tick == 1 and works() {
+                self.keeps = true
+            }
+
+            if self.keeps {
+                self.step(tick)
+            }
+        })
+
+        keepers.push(|player, id| {
+            if self.keeps {
+                spawn { await self.mark(player, id) }
+            }
+        })
+    }
+
+    fn longest(self) -> int {
+        math.ceil((self.seconds + self.after) * RATE)
+    }
+
+    fn step(self, tick: int) {
+        let rules = self.host.rules
+
+        for thing in self.host.at.all {
+            if thing.player == nil {
+                continue
+            }
+
+            var tape = self.tapes[thing.id]
+
+            if tape == nil or tape!.from + tape!.hands.len() != tick {
+                let made: HereTape[H] = HereTape(from: tick)
+                tape = made
+                self.tapes[thing.id] = made
+            }
+
+            let tape = tape!
+            tape.hands.push(rules.hands_walks.copy(thing.hands))
+
+            if tick % CHECK == 0 {
+                let near = rules.near_sends.taken(rules.near_sends.write(0, thing.near, nil))
+                let own = rules.own_sends.taken(rules.own_sends.write(0, thing.own(), nil))
+                tape.checks.push(HereCheck(tick: tick, near: buffer.tostring(near), own: buffer.tostring(own), kept: said(thing.kept())))
+            }
+
+            -- Twice as much as is asked for, and then the older half goes at once.
+            if tape.hands.len() > self.longest() * 2 {
+                let goes = tape.hands.len() - self.longest()
+                tape.hands = tape.hands[goes + 1..tape.hands.len()]
+                tape.from += goes
+                tape.checks.retain(|check| check.tick >= tape.from)
+            }
+        }
+
+        if tick % RATE == 0 {
+            for (id, tape) in self.tapes {
+                if tick - tape.from - tape.hands.len() > self.longest() {
+                    self.tapes.remove(id)
+                }
+            }
+        }
+    }
+
+    fn mark(self, player: Player, id: string) {
+        let pressed = self.host.at.tick
+        let me = self.host.of(player).first()
+        let knew: [HereKnew] = []
+
+        for thing in self.host.at.all {
+            let own = if thing.player != nil { "own {said(thing.own())} " } else { "" }
+            let text = "near {said(thing.near)} {own}kept {said(thing.kept())} hands {said(thing.hands)}"
+            knew.push(HereKnew(id: thing.id, text: string.sub(text, 1, 4000)))
+        }
+
+        -- The witness has a step once all things were looked at.
+        await task.wait(self.after + 0.2)
+        let till = math.min(pressed + math.floor(self.after * RATE), self.witness.last())
+        let first = math.max(till - self.longest(), self.witness.first())
+        let taped: [HereTaped] = []
+
+        for (thing, tape) in self.tapes {
+            if let kept = self.taped(thing, tape, first, till) {
+                taped.push(kept)
+            }
+        }
+
+        let part: HereServer[N, E] = HereServer(
+            first: first,
+            till: till,
+            pressed: pressed,
+            me: me?.id ?? 0,
+            taped: taped,
+            pieces: self.witness.cut(first, till),
+            knew: knew,
+            wrong: until_now(wrong),
+        )
+
+        let bytes = self.part_sends.taken(self.part_sends.write(0, part, nil))
+        let about = "game={self.host.rules.name} version={workspace.GetAttribute("Version") ?? "none"} seconds={short((till - first) / RATE)}"
+        print_part(id, "server", about, buffer.tostring(bytes), came)
+    }
+
+    -- One thing's tape from one step to another.
+    fn taped(self, id: int, tape: HereTape[H], first: int, till: int) -> HereTaped? {
+        let from = math.max(first, tape.from)
+        let last = math.min(till, tape.from + tape.hands.len() - 1)
+
+        if last < from {
+            return nil
+        }
+
+        var at = 0
+        var before: H? = nil
+
+        for tick in from..last {
+            let hands = tape.hands[tick - tape.from + 1]
+            at = self.hands_sends.write(at, hands, before)
+            before = hands
+        }
+
+        HereTaped(
+            id: id,
+            from: from,
+            count: last - from + 1,
+            hands: buffer.tostring(self.hands_sends.taken(at)),
+            checks: tape.checks.filter(|check| check.tick >= from and check.tick <= last),
+        )
+    }
+}
+
+@limit(per_second: 2)
+server remote fn mark(player: Player, id: string) {
+    if string.match(id, "^%d+%-%d+$") != nil {
+        for keep in keepers {
+            keep(player, id)
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- The player's side
+------------------------------------------------------------------------
+
+let screen_sends: Sending[HereScreen] = Sending()
+
+-- As `HereScreen` was written.
+pub fn screen_part(bytes: buffer) -> HereScreen {
+    let (part, _) = screen_sends.read(bytes, 0, nil)
+    part
+}
+
+-- What this side has of the last seconds, in rings: the oldest is written over.
+client let ROWS = 6000
+client let rows = buffer.create(ROWS * FRAME)
+client var row = 0
+
+struct HereRang {
+    at: number
+    sound: HeardSound
+}
+
+-- Until they are kept, `ago` is the moment itself.
+client let sounds: [HereRang] = []
+client let words: [HereWords] = []
+client let pressed: [HereKey] = []
+client var last_heard: any = nil
+
+client var line: Rich = ""
+client var asks = false
+client var lines = 0
+client var kept_so_far = 0
+
+client fn hear_new(now: number) {
+    let place = sounds.len() + 1
+
+    for i in 1..heard.len() {
+        let one = heard[heard.len() + 1 - i]
+
+        if one == last_heard {
+            break
+        }
+
+        table.insert(sounds, place, HereRang(at: now, sound: one))
+    }
+
+    last_heard = heard.last()
+}
+
+fn kept_sound(ago: number, one: HeardSound) -> HereSound {
+    let from = if let (at, _) = one.recording.takes.first() { ", at {short(at)} s" } else { "" }
+
+    HereSound(
+        ago: ago,
+        file: "{one.recording.file.Name} {one.recording.file.SoundId}{from}",
+        at: one.at,
+        loud: one.loud,
+        says: "{one.says}",
+        by: one.by,
+        played: one.played,
+    )
+}
+
+-- Whether it shows, with all it lies in.
+client fn shows(label: GuiObject) -> bool {
+    var up: Instance? = label
+
+    while up != nil {
+        if let object = up as? GuiObject {
+            if not object.Visible {
+                return false
+            }
+        } else if let gui = up as? LayerCollector {
+            return gui.Enabled and gui.Name != "RivetHere"
+        }
+
+        up = up!.Parent
+    }
+
+    false
+}
+
+fn plain(text: string) -> string {
+    let (words, _) = string.gsub(text, "<[^>]*>", "")
+    words
+}
+
+client fn read_words(now: number) {
+    let gui = Players.LocalPlayer!.FindFirstChildOfClass("PlayerGui") ?? return
+    let all: [string] = []
+
+    for one in gui.GetDescendants() {
+        if let label = one as? TextLabel {
+            if label.TextTransparency < 0.9 and label.Text != "" and shows(label) {
+                all.push(plain(label.Text))
+            }
+        } else if let button = one as? TextButton {
+            if button.TextTransparency < 0.9 and button.Text != "" and shows(button) {
+                all.push("[{plain(button.Text)}]")
+            }
+        }
+    }
+
+    if words.last()?.words?.join("\n") != all.join("\n") {
+        words.push(HereWords(ago: now, words: all))
+    }
+}
+
+client fn look(tick: number, shown: number, backs: int, now: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let at = row % ROWS * FRAME
+    let eye = camera.CFrame
+    let (x, y, z) = eye.ToOrientation()
+    buffer.writef64(rows, at, now)
+    buffer.writef32(rows, at + 8, eye.X)
+    buffer.writef32(rows, at + 12, eye.Y)
+    buffer.writef32(rows, at + 16, eye.Z)
+    buffer.writef32(rows, at + 20, x)
+    buffer.writef32(rows, at + 24, y)
+    buffer.writef32(rows, at + 28, z)
+    buffer.writef32(rows, at + 32, camera.FieldOfView)
+    buffer.writef32(rows, at + 36, tick)
+    buffer.writef32(rows, at + 40, shown)
+    buffer.writeu32(rows, at + 44, backs)
+    row += 1
+}
+
+client fn last_rows(since: number) -> string {
+    let parts: [string] = []
+    let bytes = buffer.create(FRAME)
+
+    for i in math.max(row - ROWS, 0)..row - 1 {
+        let at = i % ROWS * FRAME
+
+        if buffer.readf64(rows, at) >= since {
+            buffer.copy(bytes, 0, rows, at, FRAME)
+            parts.push(buffer.tostring(bytes))
+        }
+    }
+
+    parts.join("")
+}
+
+client fn keep_mine(id: string, seconds: number, after: number) {
+    let press = os.clock()
+    await task.wait(after)
+    let now = os.clock()
+    let since = now - seconds - after
+
+    let part = HereScreen(
+        pressed_ago: now - press,
+        frames: last_rows(since),
+        sounds: sounds.map(|one| kept_sound(now - one.at, one.sound)),
+        words: words.map(|one| HereWords(ago: now - one.ago, words: one.words)),
+        keys: pressed.map(|one| HereKey(ago: now - one.ago, key: one.key, down: one.down)),
+        wrong: until_now(wrong_here),
+        size: workspace.CurrentCamera?.ViewportSize ?? Vector2.zero,
+    )
+
+    let bytes = screen_sends.taken(screen_sends.write(0, part, nil))
+    print_part(id, "screen", "frames={string.len(part.frames) // FRAME}", buffer.tostring(bytes), came_here)
+}
+
+client fn sign() {
+    ScreenGui(Name: "RivetHere", Parent: Players.LocalPlayer!.PlayerGui, DisplayOrder: 1000, ResetOnSpawn: false) {
+        TextLabel(
+            Text: if line == "" { "U: something is wrong here" } else { line },
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 12, 1, -8),
+            Size: UDim2.fromOffset(420, 18),
+            BackgroundTransparency: 1,
+            TextSize: if line == "" { 12 } else { 16 },
+            TextColor3: Color3.new(1, 1, 1),
+            TextTransparency: if line == "" { 0.55 } else { 0 },
+            TextStrokeTransparency: 0.7,
+            TextXAlignment: .Left,
+        )
+
+        if asks {
+            TextBox(
+                Name: "Word",
+                PlaceholderText: "What was wrong? Then Enter.",
+                Text: "",
+                AnchorPoint: Vector2(0, 1),
+                Position: UDim2(0, 12, 1, -34),
+                Size: UDim2.fromOffset(420, 30),
+                TextSize: 16,
+                TextXAlignment: .Left,
+                ClearTextOnFocus: false,
+            )
+        }
+    }
+}
+
+-- A word for what was just kept, from a line that has the keyboard until Enter or Escape.
+client fn ask_word(id: string, keys: InputContext?) {
+    let were_on = keys?.Enabled ?? false
+    asks = true
+
+    if let keys = keys {
+        keys.Enabled = false
+    }
+
+    defer {
+        asks = false
+
+        if let keys = keys {
+            keys.Enabled = were_on
+        }
+    }
+
+    await task.wait()
+    let gui = Players.LocalPlayer!.PlayerGui?.FindFirstChild("RivetHere")
+    let box = gui?.FindFirstChild("Word", true) as? TextBox ?? return
+    box.CaptureFocus()
+
+    -- The U that opened it is no letter of the word.
+    await task.wait()
+    box.Text = ""
+
+    while box.IsFocused() {
+        await task.wait()
+    }
+
+    -- Escape leaves it as Enter does, so what was typed is kept either way.
+    if box.Text != "" {
+        print_part(id, "word", "", string.sub(box.Text, 1, 500), came_here)
+        line = "Kept, with your words."
+        lines += 1
+        await task.wait(SAYS)
+        line = ""
+    }
+}
+
+client fn key_of(input: InputObject) -> string {
+    let key = "{input.KeyCode}"
+    let (name, _) = string.gsub(if key == "Enum.KeyCode.Unknown" { "{input.UserInputType}" } else { key }, "^Enum%.%a+%.", "")
+    name
+}
+
+-- What `moment_key` was given. `ticks` says the player's own step, the step that others are shown at, and how often the
+-- server put them right.
+client var ticks: (fn() -> (number, number, int))? = nil
+client var game_keys: InputContext? = nil
+client var goes_back = 15.0
+client var goes_on = 2.0
+
+client var last_id = ""
+client var last_press = -math.huge
+
+-- As the key does it: a game may give it to a button too.
+pub client fn keep_moment() {
+    if asks {
+        return
+    }
+
+    if os.clock() - last_press < TWICE {
+        last_press = -math.huge
+        await ask_word(last_id, game_keys)
+        return
+    }
+
+    kept_so_far += 1
+    last_press = os.clock()
+    last_id = "{math.floor(os.time())}-{kept_so_far}"
+    mark(last_id)
+    spawn { await keep_mine(last_id, goes_back, goes_on) }
+    line = "Kept, {kept_so_far} so far. U again: say what was wrong."
+    lines += 1
+    let this = lines
+    await task.wait(SAYS)
+
+    if lines == this and not asks {
+        line = ""
+    }
+}
+
+client {
+    if works() {
+        if RunService.IsStudio() {
+            on LogService.MessageOut |text, kind| {
+                went_wrong(wrong_here, text, kind)
+            }
+        }
+
+        on RunService.PreRender |_| {
+            if let says = ticks {
+                let now = os.clock()
+                let (tick, shown, backs) = says()
+                hear_new(now)
+
+                -- After all that the game draws in this frame.
+                task.defer(|| look(tick, shown, backs, now))
+            }
+        }
+
+        every(0.5) {
+            if ticks != nil {
+                let now = os.clock()
+                let old = now - goes_back - goes_on
+                read_words(now)
+
+                sounds.retain(|one| one.at >= old)
+
+                pressed.retain(|one| one.ago >= old)
+
+                -- The newest that is older still says what the screen said then.
+                while words.len() > 1 and words[2].ago < old {
+                    words.remove(1)
+                }
+            }
+        }
+
+        -- Never what somebody types.
+        on UserInputService.InputBegan |input, _| {
+            if ticks != nil and UserInputService.GetFocusedTextBox() == nil {
+                pressed.push(HereKey(ago: os.clock(), key: key_of(input), down: true))
+
+                if input.KeyCode == .U {
+                    await keep_moment()
+                }
+            }
+        }
+
+        on UserInputService.InputEnded |input, _| {
+            if ticks != nil and UserInputService.GetFocusedTextBox() == nil {
+                pressed.push(HereKey(ago: os.clock(), key: key_of(input), down: false))
+            }
+        }
+    }
+}
+
+client fn begin(says: fn() -> (number, number, int), keys: InputContext?, seconds: number, after: number) {
+    if works() {
+        if ticks == nil {
+            sign()
+        }
+
+        ticks = says
+        game_keys = keys
+        goes_back = seconds
+        goes_on = after
+    }
+}
+
+-- The key, for a game whose things are in `rivet.act`.
+pub client fn moment_key[N, O, K, H, E](screen: Screen[N, O, K, H, E], seconds: number = 15, after: number = 2) {
+    begin(|| (screen.at.tick + screen.left, screen.shown, screen.backs), screen.keys, seconds, after)
+}
+
+-- The key, for any other game: the camera, the frames, the keys, the sounds and the words.
+pub client fn moment_key_alone(keys: InputContext? = nil, seconds: number = 15, after: number = 2) {
+    begin(|| (0.0, 0.0, 0), keys, seconds, after)
+}
