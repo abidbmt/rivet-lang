@@ -633,7 +633,7 @@ pub fn run_with(
     sides: Option<&Sides>,
     names: &[String],
     luau: &Path,
-) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
+) -> Result<(Vec<Outcome>, Counted), String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-standin-{}-{}",
         std::process::id(),
@@ -721,17 +721,26 @@ pub fn write_files(
     Ok(())
 }
 
+/// The Rivet lines the tests on the stand-in ran, with `Sides::coverage`: of
+/// the game's own server, and of the players' sides.
+#[derive(Default)]
+pub struct Counted {
+    pub server: Option<crate::tests::Coverage>,
+    pub client: Option<crate::tests::Coverage>,
+}
+
 fn run_in(
     module: &crate::luau::Luau,
     sides: Option<&Sides>,
     names: &[String],
     luau: &Path,
     dir: &Path,
-) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
+) -> Result<(Vec<Outcome>, Counted), String> {
     write_files(module, sides, dir)?;
-    let counting = sides.filter(|s| s.coverage).and_then(|s| s.client);
+    let counting = sides.is_some_and(|s| s.coverage);
     // Lines are counted into one file, so then one test runs at a time.
-    let one = std::sync::Mutex::new(std::collections::HashMap::new());
+    type Hits = std::collections::HashMap<u32, u64>;
+    let one = std::sync::Mutex::new((Hits::new(), Hits::new()));
     let outcomes = crate::cores::on_each(names.len(), |i| {
         let file = dir.join(format!("task{}.luau", i + 1));
         std::fs::write(&file, crate::tests::uninlined(&task_file(module, i, sides)))
@@ -739,7 +748,7 @@ fn run_in(
         // By its bare name from its own folder, as `tests::run` does.
         let bare = format!("./task{}.luau", i + 1);
         let mut command = Command::new(crate::tests::absolute(luau));
-        let mut hits = counting.map(|_| one.lock().unwrap());
+        let mut hits = counting.then(|| one.lock().unwrap());
         if hits.is_some() {
             command.arg("--coverage");
         }
@@ -758,11 +767,15 @@ fn run_in(
                 skipped: false,
                 unchecked: false,
                 part: false,
+                hides: false,
             });
         };
         let mut text = crate::tests::printed(&out);
         if let Some(hits) = &mut hits {
-            text = crate::tests::count_lines(&text, dir, Some("client"), hits)?;
+            let (server, client) = &mut **hits;
+            text = crate::tests::count_lines(&text, dir, Some("client"), client)?;
+            let task = format!("task{}", i + 1);
+            text = crate::tests::count_lines(&text, dir, Some(&task), server)?;
         }
         drop(hits);
         let mut text = module.map.translate(&text, &bare);
@@ -783,11 +796,15 @@ fn run_in(
         Ok(outcome)
     });
     let outcomes = outcomes.into_iter().collect::<Result<_, String>>()?;
-    let hits = one.into_inner().unwrap();
-    Ok((
-        outcomes,
-        counting.map(|client| crate::tests::covered(client, &hits)),
-    ))
+    let (server, client) = one.into_inner().unwrap();
+    let counted = Counted {
+        server: counting.then(|| crate::tests::covered(module, &server)),
+        client: sides
+            .filter(|_| counting)
+            .and_then(|s| s.client)
+            .map(|c| crate::tests::covered(c, &client)),
+    };
+    Ok((outcomes, counted))
 }
 
 /// What a command says, or nothing when it has not ended after `patience`.
@@ -997,6 +1014,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
             skipped: true,
             unchecked: false,
             part: false,
+            hides: false,
         };
     }
     // A Roblox method of a vector, which a Luau vector has none of; any other
@@ -1015,6 +1033,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
                 skipped: true,
                 unchecked: false,
                 part: false,
+                hides: false,
             };
         }
     }
@@ -1025,9 +1044,9 @@ fn outcome(name: &str, text: &str) -> Outcome {
     let (passed, unchecked, why) = crate::tests::went(&result);
     let mut detail = why;
     let printed: Vec<&str> = printed.lines().filter(|l| !l.trim().is_empty()).collect();
-    if (!passed || crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed))
-        && !printed.is_empty()
-    {
+    let shows = !passed || crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed);
+    let hides = !shows && !printed.is_empty();
+    if shows && !printed.is_empty() {
         detail.push_str(if detail.is_empty() {
             "it printed:\n"
         } else {
@@ -1043,6 +1062,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         skipped: false,
         unchecked,
         part: false,
+        hides,
     }
 }
 

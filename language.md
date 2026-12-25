@@ -2820,7 +2820,7 @@ fn shown_name(id: User) -> string {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test starts once the game's top lines have run, as on a server: `for i in 1..4 { bots.push(Bot()) }` at the top of a file gives each test four bots, and `every(1) { clock += 1 }` counts while a test waits. Those that change nothing the test reads are left out. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, itself or through one of those lines, runs on a Roblox server instead (below).
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides, and for `expect(a and b)` it names the one that isn't so. A test starts once the game's top lines have run, as on a server: `for i in 1..4 { bots.push(Bot()) }` at the top of a file gives each test four bots, and `every(1) { clock += 1 }` counts while a test waits. Those that change nothing the test reads are left out. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, itself or through one of those lines, runs on a Roblox server instead (below).
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
@@ -2977,14 +2977,14 @@ FAIL  every crate bought opens
 1 test: 0 passed, 1 failed
 ```
 
-`--coverage` adds the lines no test ran, among every function a test could call, and then those of the players' sides:
+`--coverage` adds the game's lines no test ran, and then those of the players' sides:
 
 ```text
 $ rivet test examples/beacons --coverage
 ...
-coverage: 103 of 163 lines ran
-  rules.rivet:57-59     match side {
-  rules.rivet:64-68     match weapon {
+coverage: 322 of 726 lines ran
+  rules.rivet:31-35      match self {
+  rules.rivet:42-44      Scatter => 60
 ```
 
 `--random` lets the game play itself: players join, act and leave at random, send every remote with good and bad values and press every key, for a minute or as long as it says (`10m`, `8h`). It prints each fault with the shortest test that shows it, and `--play 12` plays number 12 again ([the guide](docs/guides/testing.md)):

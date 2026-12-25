@@ -1113,6 +1113,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                             skipped: false,
                             unchecked: false,
                             part: false,
+                            hides: false,
                         })
                         .collect()
                 }
@@ -1150,7 +1151,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         if path.is_dir() {
             plan.keep(path)?;
         }
-        let (off, lines) = match &plan.off {
+        let (off, mut lines) = match &plan.off {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),
         };
@@ -1188,7 +1189,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                 };
                 let (stand_in, counted) =
                     rivet::standin::run_with(module, Some(&sides), names, &luau_binary())?;
-                side_lines = counted.zip(client.map(|c| c.map));
+                side_lines = counted.client.zip(client.map(|c| c.map));
+                // Lines are the program's in both, so they are one count.
+                lines = match (lines, counted.server) {
+                    (Some(a), Some(b)) => Some(a.with(b)),
+                    (a, b) => a.or(b),
+                };
                 if roblox {
                     let dir = if path.is_dir() {
                         path
@@ -1259,7 +1265,9 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             "{}",
             rivet::tests::report_on(&outcomes, server.as_ref(), turned_on, run.verbose)
         );
-        if let (Some(lines), Some(module)) = (lines, &plan.off) {
+        print!("{}", rivet::tests::hidden(&outcomes));
+        let on = plan.roblox.as_ref().map(|(module, _)| module);
+        if let (Some(lines), Some(module)) = (lines, plan.off.as_ref().or(on)) {
             print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
         }
         if let Some((lines, map)) = side_lines {

@@ -358,6 +358,7 @@ test("a swing counts on a gamepad and on a phone") {
 $ rivet test my-game
 ok    a swing counts on a gamepad and on a phone
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 A test reads what the game reads. A game that hears `swing` pressed and nothing more keeps no state for it, since no client sends one, so its tests can't read `Controls.of(ana).swing` either:
@@ -584,6 +585,7 @@ test("a throw lands where Ana aims") {
 $ rivet test my-game
 ok    a throw lands where Ana aims
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them. Don't aim with a mouse's `Hit` or `Target` either: on a gamepad it is where a mouse last was, and on touch the last tap.

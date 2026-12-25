@@ -37,8 +37,8 @@ pub struct Luau {
     pub map: LineMap,
     /// It uses Roblox, so it runs only there, not on Luau's command line.
     pub roblox: bool,
-    /// In the tests' module, each test's first and last line, as the line map
-    /// counts them, so coverage leaves the tests' own lines out.
+    /// Each test's first and last line, as the line map counts them, so
+    /// coverage leaves the tests' own lines out.
     pub tests: Vec<(u32, u32)>,
     /// The Luau line each Rivet function, handler, timer, `spawn` block and
     /// remote starts on, with its Rivet name, so a profile names them.
@@ -1895,19 +1895,12 @@ fn write_with(
         w.indent -= 1;
         w.line("}");
         w.lines(crate::runtime::TEST_RUNNER);
-        let tests = program
-            .fns
-            .iter()
-            .filter(|f| f.tests())
-            .map(|f| f.helper.unwrap_or(f.span))
-            .map(|s| (file.text_line(s.start), file.text_line(s.end)))
-            .collect();
         w.space_apart();
         return Luau {
             text: w.text,
             map: w.map,
             roblox: false,
-            tests,
+            tests: test_lines(program, file),
             functions: w.functions,
             beside: Vec::new(),
             modules: Vec::new(),
@@ -2060,7 +2053,7 @@ fn write_with(
         text,
         map: w.map,
         roblox: uses_roblox(program) || side == Side::Client || !program.runs.is_empty(),
-        tests: Vec::new(),
+        tests: test_lines(program, file),
         functions: w.functions,
         beside: Vec::new(),
         modules,
@@ -2415,10 +2408,39 @@ fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
     (!checks.is_empty()).then_some(checks)
 }
 
+/// Each test's first and last line, for `Luau::tests`.
+fn test_lines(p: &Program, file: &SourceFile) -> Vec<(u32, u32)> {
+    p.fns
+        .iter()
+        .filter(|f| f.tests())
+        .map(|f| f.helper.unwrap_or(f.span))
+        .map(|s| (file.text_line(s.start), file.text_line(s.end)))
+        .collect()
+}
+
+/// Whether the parenthesis this text starts with is closed by its last letter.
+fn around(text: &str) -> bool {
+    let mut open = 0;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' => open += 1,
+            ')' => open -= 1,
+            _ => {}
+        }
+        if open == 0 {
+            return i > 0 && i + 1 == text.len();
+        }
+    }
+    false
+}
+
 fn is_check(p: &Program, e: TExprId) -> bool {
     matches!(
         p.expr(e).kind,
-        TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
+        TExprKind::Builtin(
+            Builtin::Expect | Builtin::ExpectCmp(_) | Builtin::ExpectAll,
+            _
+        )
     )
 }
 
@@ -9944,9 +9966,14 @@ impl Writer<'_> {
                 let vs = self.values(&[*m, *k]);
                 self.line(&format!("{}[{}] = true", vs[0].at_atom(), vs[1].text));
             }
+            TExprKind::Builtin(Builtin::ExpectAll, args) => {
+                for each in args.clone() {
+                    self.expr_stmt(each, false);
+                }
+            }
             TExprKind::Builtin(Builtin::Expect, args) => {
                 let at = self.place_of(x.span);
-                let what = self.source_of(x.span);
+                let what = self.expected(x.span);
                 let v = self.value(args[0]);
                 if self.marked.contains(&e) {
                     self.line("rivet_checked[1] = true");
@@ -9972,7 +9999,7 @@ impl Writer<'_> {
             TExprKind::Builtin(Builtin::ExpectCmp(op), args) => {
                 let (op, args) = (*op, args.clone());
                 let at = self.place_of(x.span);
-                let what = self.source_of(x.span);
+                let what = self.expected(x.span);
                 let shows: Vec<String> = args
                     .iter()
                     .map(|&a| self.shows_as(self.p.expr(a).ty))
@@ -10066,6 +10093,23 @@ impl Writer<'_> {
         let one: Vec<&str> = text.split_whitespace().collect();
         let mut out = String::new();
         string(&mut out, &one.join(" "));
+        out
+    }
+
+    /// What a failure names: the `expect` as it is written, or of one side of
+    /// `expect(a and b)`, that side, as `expect(b)`.
+    fn expected(&self, span: crate::source::Span) -> String {
+        let text = &self.file.text[span.start as usize..span.end as usize];
+        if text.starts_with("expect(") {
+            return self.source_of(span);
+        }
+        let one: Vec<&str> = text.split_whitespace().collect();
+        let mut side = one.join(" ");
+        if !around(&side) {
+            side = format!("({side})");
+        }
+        let mut out = String::new();
+        string(&mut out, &format!("expect{side}"));
         out
     }
 
