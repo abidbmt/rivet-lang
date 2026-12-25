@@ -192,6 +192,11 @@ pub struct Driver {
         let along = car.speed.Dot(ahead)
         hands.gas = if along > most + 25 { -1 } else { math.clamp((most - along) / 15, -0.3, 1) }
 
+        -- A nose that comes round too far goes on round when he brakes.
+        if math.abs(points) > math.abs(want) + 0.1 and fast > CRAWLS {
+            hands.gas = 0
+        }
+
         -- The jet pushes along the nose: only where the road goes straight on, and the car too.
         let level = car.load > 20 and math.abs(car.slide) < 0.2 and math.abs(bend) < 0.001 and math.abs(track.turn_at(car.s)) < 0.001 and math.abs(track.turn_at(car.s + fast * 0.6)) < 0.001
         hands.jet = (hands.slide == 1 and self.jets and car.heat < 0.9 and math.abs(car.slide) > 0.1) or (level and ((most - along > 40 and car.heat < 0.6) or (hands.jet and car.heat < 0.8 and most - along > -15)))
