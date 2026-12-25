@@ -1,2 +1,15 @@
-ok    a game goes on without its mesh
-1 test: 1 passed, 0 failed
+ok    a game goes on with its mesh, and without
+FAIL  a mesh wider than 2048 studs
+      stopped with an error: on Ana's side: no-mesh.rivet:17: Mesh extents size too large. Maximum is (2048, 2048, 2048).
+      it printed:
+      [warning] Ana: no-mesh.rivet:17: Mesh extents size too large. Maximum is (2048, 2048, 2048).
+        at no-mesh.rivet:17, in draw
+        at no-mesh.rivet:33, in draw_too_wide
+        in the remote `draw_too_wide`
+FAIL  a mesh without a face
+      stopped with an error: on Ana's side: no-mesh.rivet:40: Invalid mesh. Cannot create a MeshPart from an empty mesh. Mesh has no faces.
+      it printed:
+      [warning] Ana: no-mesh.rivet:40: Invalid mesh. Cannot create a MeshPart from an empty mesh. Mesh has no faces.
+        at no-mesh.rivet:40, in draw_nothing
+        in the remote `draw_nothing`
+3 tests: 1 passed, 2 failed
