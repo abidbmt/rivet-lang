@@ -22,6 +22,9 @@ pub client var of = 1
 pub client var helps = false
 pub client var by_pad = false
 
+-- How large it all is: 1 in a window about 900 pixels high.
+pub client var scale = 1.0
+
 -- Who has finished, once the player has.
 pub struct Row {
     place: int
@@ -92,7 +95,7 @@ let KEYBOARD = [
     "R   back on the road, or the next race",
     "C   how many computer drivers",
     "P   the computer drives your car",
-    "V   from behind, or from the car",
+    "V   three views from behind, and one from the car",
     "M   how you steer: keys, less far at speed or not, or the mouse",
     "F   the forces as arrows",
     "N   the hints on the screen, or none",
@@ -107,7 +110,7 @@ let PAD = [
     "L1   hold and let go: jump",
     "X B   change gears yourself, L3   the car does it",
     "Y   back on the road, or the next race",
-    "R3   from behind, or from the car",
+    "R3   three views from behind, and one from the car",
     "D-pad up   how many computer drivers",
     "D-pad down   the computer drives your car",
     "D-pad left   the forces as arrows",
@@ -120,6 +123,8 @@ client {
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Race", ResetOnSpawn: false, Parent: gui) {
+        UIScale(Scale: scale)
+
         plate(UDim2(1, -28, 1, -28), Vector2(1, 1), UDim2(0, 310, 0, 184), true) {
             line("{speed}", 78, UDim2(1, -82, 0, 4), Vector2(1, 0), .Right)
             line("km/h", 22, UDim2(1, -18, 0, 46), Vector2(1, 0), .Right)
