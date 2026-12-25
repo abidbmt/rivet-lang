@@ -176,6 +176,9 @@ client fn press(what: Act) {
 
 client {
     let me = Players.LocalPlayer!
+
+    -- Tab shows this game's own board, and would open and close Roblox's list of players with it.
+    StarterGui.SetCoreGuiEnabled(.PlayerList, false)
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Fray", ResetOnSpawn: false, IgnoreGuiInset: false, Parent: gui) {

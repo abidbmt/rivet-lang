@@ -312,7 +312,7 @@ The tests take real seconds there, while the stand-in server plays its own: one 
 
 ```text
 waiting for Roblox's limit: 33 s so far, 15 minutes at most (This place already has 5 active game servers (limit 5). Delete a game server or wait for one to shut down.)
-4 of 22 tests on Roblox are in, after 57 s
+4 of 22 tests on Roblox are in, after 57 s, on 3 servers
 ```
 
 `$RIVET_PATIENCE` sets how many seconds it waits. When that is over, the results that are in stay, and each test that had no turn is `skip`, `not run`, which fails the run.

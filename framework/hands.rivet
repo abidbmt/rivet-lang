@@ -639,11 +639,26 @@ client let BY_DAY = flash_of(1, 0.25, 60)
 -- Its light is dim and ends near the man, or nobody could say whose gun it was.
 client let BY_NIGHT = flash_of(1, 1, 35, Flare(color: Color3.fromRGB(255, 212, 168), bright: 0.4, reach: 10 * METRE, lasts: 0.045))
 
--- What hangs at the muzzle for a second after the flash, or nobody could say where a shot came from.
+-- What drifts off the muzzle after the flash, or nobody could say where a shot came from. It is blown along the barrel in
+-- thin shreds: round and thick, a burst's would hang there as one white ball and hide the man behind it.
 client let BREATH = Effect(
     matters: .Some,
-    bursts: [puff(0.9 * METRE, 1.2, Color3.fromRGB(176, 172, 164), 3)],
-    no_smaller: 45 * METRE,
+    bursts: [
+        Burst(
+            count: 2,
+            picture: SMOKE,
+            color: Color3.fromRGB(134, 131, 124),
+            size: (0.5, 2.2),
+            long: 1,
+            lasts: (0.35, 0.8),
+            speed: (5, 16),
+            spread: 16,
+            falls: -1.5,
+            slows: 4,
+            clear: 0.8,
+        ),
+    ],
+    no_smaller: 60 * METRE,
 )
 
 -- Somebody else's gun fires, with its muzzle at `muzzle`. `sees` is the game's own rule, from the eye to there: nothing

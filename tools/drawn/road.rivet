@@ -1,0 +1,45 @@
+-- For tools/drawn.py: the road's boxes, how high its ground is, and what is drawn without a box on purpose.
+-- SECONDS 45
+
+use ground.{ground}
+use numbers.{METRE, SIDE, WEST}
+
+let NET = 4     -- metres
+
+for i in 0..math.floor(-WEST * 2 / NET) {
+    for j in 0..math.floor(SIDE * 2 / NET) {
+        let (x, z) = (WEST + i * NET, j * NET - SIDE)
+        print("GROUND {x * METRE} {z * METRE} {ground.earth(x, z) * METRE}")
+    }
+}
+
+-- Hedges and trees are drawn as pictures from afar, and only those near the player in their true shape.
+let EYE = Vector3(-610, 0, 0)
+let NEAR = 85
+
+for box in ground.boxes {
+    let (at, size) = (box.at * METRE, box.size * METRE)
+    let far = (box.at - EYE) * Vector3(1, 0, 1)
+
+    let what = if (box.kind == .Earth or box.kind == .Trunk) and far.Magnitude > NEAR {
+        "Distant"
+    } else if box.size == Vector3(17, 6, 3.8) {
+        "Bridge"
+    } else {
+        "{box.kind}"
+    }
+
+    print("BOX {at.X} {at.Y} {at.Z} {size.X} {size.Y} {size.Z} {math.atan2(box.sin, box.cos)} {what}")
+}
+
+print("MOST 9 one drives here, and shoots from a hundred metres")
+print("OFF 0.6 Stone a roof is made of steps")
+print("OFF 0.6 .*Roof|.*Trim|RuinWall|ChapelDark|SiloDark so are the roofs, their edges and what is left of a gable")
+print("OFF 0.3 Iron|HutIron|SiloIron|TentCloth what is round is made of boxes")
+print("OFF 2 Cloth|ShedStraw a tent slopes, and straw lies in heaps")
+print("OFF 1 Wood the mill's wheel has spokes, and what lies in a heap has air between")
+print("PASSES Hedge leaves, which a car goes through")
+print("PASSES Distant they are drawn as pictures from here")
+print("PASSES Bridge.* it has arches, and a car stops at them as at a wall")
+print("PASSES Pylon.*|Shed(Iron|Dark) iron one drives and shoots through, on posts that stop a car")
+print("PASSES Ruin(Wood|Trim)|GateWood|Sign.*|PoleWires.*|TentWood burnt rafters and window frames, wires, a tent's ropes, and an open gate and a sign of thin boards")

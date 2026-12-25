@@ -156,7 +156,20 @@ pub fn left_to_dig(evening: Evening, man: Trooper) -> int {
 }
 
 fn before(man: Trooper) -> Vector3? {
-    room_for(man.at, arena.at.thing(man.id)?.near?.body?.yaw ?? return nil)
+    let yaw = arena.at.thing(man.id)?.near?.body?.yaw ?? return nil
+    let there = room_for(man.at, yaw) ?? return nil
+
+    -- Nor where somebody is, who would then stand in it.
+    let turned = CFrame(there) * CFrame.Angles(0, yaw, 0)
+    let round = numbers.man.walking.round * METRE
+    let half = Vector2(numbers.bags.wide / 2 * METRE + round, numbers.bags.deep / 2 * METRE + round)
+
+    let taken = arena.at.all.any(|other| {
+        let off = turned.PointToObjectSpace(other.near.body.at)
+        other.id != man.id and math.abs(off.X) < half.X and math.abs(off.Z) < half.Y
+    })
+
+    if taken { nil } else { there }
 }
 
 -- Whether somebody has their hands full of it.

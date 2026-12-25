@@ -1,0 +1,90 @@
+use rivet.holds.{always}
+use arena.{arena}
+use evening.{evening}
+use field.{LONG, WIDE}
+use numbers.{METRE, numbers}
+use soldier.{Soldier}
+use valley.{field}
+
+-- What always holds in the evening, whoever plays and whatever a test asks: README.md, "What has to hold".
+
+fn who(man: Soldier) -> string {
+    let at = man.near.body.at / METRE
+    let name = evening.man(man.id)?.name ?? "nobody"
+    string.format("%s, %d, at (%.2f, %.2f, %.2f), %s", name, man.id, at.X, at.Y, at.Z, "{man.near.doing}")
+}
+
+-- For how many frames in a row something is wrong with each who is on their own feet: a test may put one down anywhere,
+-- and the next step takes them out of a wall.
+struct Long {
+    frames: [int: int] = [:]
+
+    fn first(self, most: int, wrong: fn(Soldier) -> bool) -> string? {
+        var worst: string? = nil
+
+        for man in arena.at.all {
+            let frames = if man.near.doing is .Up and man.near.body.climb == nil and wrong(man) { (self.frames[man.id] ?? 0) + 1 } else { 0 }
+            self.frames[man.id] = frames
+
+            if frames > most {
+                worst = worst ?? who(man)
+            }
+        }
+
+        worst
+    }
+}
+
+always("every place is a number, and in the valley", || {
+    let lost = arena.at.all.find(|man| {
+        let at = man.near.body.at
+        not (math.abs(at.X) <= LONG and math.abs(at.Z) <= WIDE and at.Y >= -0.01 * METRE)
+    })
+
+    if let man = lost { who(man) } else { nil }
+})
+
+let stuck = Long()
+
+always("nobody stands in a wall", || stuck.first(15, |man| {
+    let body = man.near.body
+    let how = numbers.man.walking
+    let high = math.lerp(how.high - how.crouch_down * body.crouch, how.high_prone, body.prone)
+    field.blocked(body.at, 0.2 * METRE, body.at.Y + how.step_high * METRE + 0.01, body.at.Y + high * METRE - 0.01)
+}))
+
+let floating = Long()
+
+always("nobody stands on air", || floating.first(45, |man| {
+    let body = man.near.body
+    let floor = field.floor(body.at, numbers.man.walking.round * METRE * 0.5, body.at.Y + 0.1)
+    body.velocity.Y == 0 and body.at.Y - floor > 0.05 * METRE
+}))
+
+always("everybody of the evening has a body, and nobody two parts at once", || {
+    for man in evening.men {
+        let what = "{man.name}, {man.id}, {man.state}"
+
+        if man.state != .Dead and arena.at.thing(man.id) == nil {
+            return "{what}: no body"
+        }
+
+        if man.seat != 0 and evening.truck.seats[man.seat] != man.id {
+            return "{what}: seat {man.seat} is {evening.truck.seats[man.seat]}'s"
+        }
+
+        if man.carries != 0 and evening.man(man.carries)?.carried_by != man.id {
+            return "{what}: carries {man.carries}, who isn't carried by them"
+        }
+
+        if man.carried_by != 0 and evening.man(man.carried_by)?.carries != man.id {
+            return "{what}: carried by {man.carried_by}, who doesn't carry them"
+        }
+
+        if man.seat != 0 and man.carried_by != 0 {
+            return "{what}: on the truck and on somebody's shoulders"
+        }
+    }
+
+    nil
+})

@@ -14,7 +14,7 @@
     <Item class="SurfaceAppearance" referent="RBX2">
       <Properties>
         <string name="Name">Brown</string>
-        <Content name="ColorMapContent"><uri>rbxassetid://135574837644769</uri></Content>
+        <Content name="ColorMapContent"><uri>rbxassetid://112888785600096</uri></Content>
         <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
         <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
       </Properties>

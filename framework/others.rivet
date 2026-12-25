@@ -38,7 +38,7 @@ use rivet.figures.{Body, Eye, draw_far, drawn_all, goes_along, shares}
 use rivet.person.{Seen, Stance, glanced}
 use rivet.rifle.{Handling}
 use rivet.walk.{Ground, Walls}
-use rivet.worn.{all_shown, has_room, show, take_away, wear, wears}
+use rivet.worn.{all_shown, has_room, leave, show, take_away, tend_left, wear, wears}
 
 client var bodies: [int: Body] = [:]
 
@@ -58,13 +58,20 @@ pub struct Drawing[G, N] {
     nearer: int
     dt: number
     eye: Eye
+
+    -- Whether the fallen go on lying where they fell once they stand elsewhere. Not in a look back at a moment.
+    stay: bool = false
 }
 
-client fn body_of(id: int, feet: Vector3) -> Body {
+client fn body_of(id: int, feet: Vector3, stays: bool) -> Body {
     -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
     if let last = bodies[id] {
         if (feet - last.at.Position).Magnitude < JUMP {
             return last
+        }
+
+        if stays and last.drawn.fall != nil {
+            leave(id)
         }
     }
 
@@ -86,7 +93,7 @@ client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G
     }
 
     let glance = glanced(man, now.how, now.moment, now.nearer) ?? return false
-    let body = body_of(man.id, glance.feet)
+    let body = body_of(man.id, glance.feet, now.stay)
     let size = now.eye.size(glance.feet)
     let seen = now.eye.sees(glance.feet)
 
@@ -114,7 +121,7 @@ pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, 
     }
 
     let stance = stance()
-    let body = body_of(man.id, stance.feet)
+    let body = body_of(man.id, stance.feet, now.stay)
     let size = now.eye.size(stance.feet)
     let seen = now.eye.sees(stance.feet)
     draw_far(body, stance, now.ground, now.dt, size, seen)
@@ -122,13 +129,22 @@ pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, 
     body.late = 0
 }
 
--- After everybody is drawn: whoever isn't among these is no longer.
-pub client fn draw_only(how: Handling, there: fn(int) -> bool) {
-    for (id, _) in bodies {
+-- After everybody is drawn: whoever isn't among these is no longer. With `stay`, who fell goes on lying there.
+pub client fn draw_only(how: Handling, there: fn(int) -> bool, stay: Eye? = nil) {
+    for (id, body) in bodies {
         if not there(id) {
             bodies.remove(id)
-            take_away(id)
+
+            if stay != nil and body.drawn.fall != nil {
+                leave(id)
+            } else {
+                take_away(id)
+            }
         }
+    }
+
+    if let eye = stay {
+        tend_left(eye)
     }
 
     all_shown()

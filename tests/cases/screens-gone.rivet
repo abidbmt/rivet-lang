@@ -1,0 +1,241 @@
+-- A screen that shows an entity keeps its last words after the entity is
+-- removed, and the line whose change asked it to look again goes on.
+
+struct Item {
+    name: string
+}
+
+entity struct Foe {
+    name: string
+    health: int = 100
+    bag: [Item] = []
+}
+
+var shown: Foe? = nil
+var target: Foe? = nil
+var party: [Foe] = []
+var coins = 0
+
+fn words(foe: Foe) -> string {
+    "{foe.name} has {foe.health}"
+}
+
+fn caption(text: string) -> TextLabel {
+    TextLabel(Name: "Caption", Text: text)
+}
+
+fn screen(holder: Instance) -> ScreenGui {
+    ScreenGui(Name: "Screen", Parent: holder) {
+        TextLabel(Name: "Coins", Text: "{coins} coins")
+        TextLabel(Name: "Property", Text: if let foe = shown { words(foe) } else { "nobody" })
+
+        if let foe = target {
+            TextLabel(Name: "Block", Text: "{foe.name} {foe.health}")
+            caption("{foe.name}: {foe.health}")
+
+            if foe.health < 50 {
+                TextLabel(Name: "Weak", Text: "{foe.name} is weak")
+            }
+
+            for item in foe.bag {
+                TextLabel(Name: "Item", Text: item.name)
+            }
+
+            if coins > 5 {
+                TextLabel(Name: "Rich", Text: "{foe.health} for {coins}")
+            }
+
+            if coins > 7 {
+                let label = TextLabel(Name: "Named")
+                label.Text = foe.name
+            }
+        }
+
+        for foe in party {
+            TextLabel(Name: foe.name, Text: "{foe.name} {foe.health}")
+        }
+
+        -- Lines of a block's own, run again at each change.
+        if let foe = target {
+            let label = TextLabel(Name: "Own")
+            label.Text = "{foe.name} {foe.health}"
+        }
+
+        for foe in party {
+            let label = TextLabel(Name: "Own{foe.name}")
+            label.Text = "{foe.name} {foe.health}"
+        }
+
+        for (place, foe) in party.enumerate() {
+            let label = TextLabel(Name: "Place")
+            label.Text = "{place}. {foe.name}"
+        }
+    }
+}
+
+-- Read once a frame, since a foe a function is given may be any.
+fn bar(foe: Foe) -> ScreenGui {
+    ScreenGui(Name: "Bar", Parent: workspace) {
+        TextLabel(Name: "Health", Text: "{foe.name} {foe.health}")
+
+        if foe.health < 50 {
+            TextLabel(Name: "Weak", Text: "{foe.name} is weak")
+        }
+    }
+}
+
+let whole = screen(workspace)
+
+fn read(gui: ScreenGui, name: string) -> string {
+    let label = gui.FindFirstChild(name, true) as? TextLabel ?? return "none"
+    label.Text
+}
+
+fn text(name: string) -> string {
+    read(whole, name)
+}
+
+fn count(name: string) -> int {
+    whole.GetDescendants().count(|thing| thing.Name == name)
+}
+
+fn texts(name: string) -> string {
+    let named = whole.GetDescendants().filter(|thing| thing.Name == name)
+    named.map(|thing| if let label = thing as? TextLabel { label.Text } else { "" }).join(", ")
+}
+
+test("a property") {
+    let wolf = Foe.add(name: "Wolf")
+    let bear = Foe.add(name: "Bear")
+    shown = wolf
+    wolf.health -= 1
+    expect(text("Property") == "Wolf has 99")
+
+    Foe.remove(wolf)
+    bear.health -= 10
+    expect(bear.health == 90)
+    expect(text("Property") == "Wolf has 99")
+
+    shown = bear
+    expect(text("Property") == "Bear has 90")
+    bear.health -= 10
+    expect(text("Property") == "Bear has 80")
+    Foe.remove(bear)
+    shown = nil
+    expect(text("Property") == "nobody")
+}
+
+test("an `if let`, and all in it") {
+    let wolf = Foe.add(name: "Wolf", bag: [Item(name: "Fang"), Item(name: "Fur")])
+    let bear = Foe.add(name: "Bear")
+    target = wolf
+    wolf.health = 40
+    expect(text("Block") == "Wolf 40")
+    expect(text("Own") == "Wolf 40")
+
+    Foe.remove(wolf)
+    bear.health -= 10
+    expect(bear.health == 90)
+    expect(text("Block") == "Wolf 40")
+    expect(text("Own") == "Wolf 40")
+    expect(text("Caption") == "Wolf: 40")
+    expect(text("Weak") == "Wolf is weak")
+    expect(count("Item") == 2)
+
+    target = bear
+    expect(text("Block") == "Bear 90")
+    expect(text("Own") == "Bear 90")
+    expect(text("Caption") == "Bear: 90")
+    expect(text("Weak") == "none")
+    expect(count("Item") == 0)
+
+    Foe.remove(bear)
+    target = nil
+    expect(text("Block") == "none")
+    expect(text("Own") == "none")
+}
+
+test("a row") {
+    let wolf = Foe.add(name: "Wolf")
+    let bear = Foe.add(name: "Bear")
+    party = [wolf, bear]
+    wolf.health -= 1
+    expect(text("Wolf") == "Wolf 99")
+    expect(text("OwnWolf") == "Wolf 99")
+
+    Foe.remove(wolf)
+    bear.health -= 10
+    expect(bear.health == 90)
+    expect(text("Wolf") == "Wolf 99")
+    expect(text("OwnWolf") == "Wolf 99")
+    expect(text("Bear") == "Bear 90")
+    expect(text("OwnBear") == "Bear 90")
+
+    party = [bear]
+    expect(text("Wolf") == "none")
+    expect(text("OwnWolf") == "none")
+    expect(texts("Place") == "1. Bear")
+}
+
+test("a row that moves") {
+    let foes = ["Wolf", "Bear", "Lynx"].map(|name| Foe.add(name: name))
+    party = foes
+    Foe.remove(foes[2])
+    party = [foes[2], foes[3]]
+    expect(texts("Place") == "2. Bear, 2. Lynx")
+    party = [foes[3]]
+    expect(texts("Place") == "1. Lynx")
+}
+
+test("what opens once the foe is gone") {
+    let wolf = Foe.add(name: "Wolf")
+    let bear = Foe.add(name: "Bear")
+    target = wolf
+    Foe.remove(wolf)
+
+    coins = 6
+    expect(text("Coins") == "6 coins")
+    expect(text("Rich") == "")
+    expect(text("Block") == "Wolf 100")
+
+    coins = 8
+    expect(text("Coins") == "8 coins")
+    expect(text("Named") == "none")
+
+    target = bear
+    expect(text("Rich") == "100 for 8")
+    expect(text("Named") == "Bear")
+}
+
+test("a foe that is gone already") {
+    let wolf = Foe.add(name: "Wolf")
+    let bear = Foe.add(name: "Bear")
+    Foe.remove(wolf)
+    target = wolf
+    party = [wolf, bear]
+    expect(text("Bear") == "Bear 100")
+    expect(text("OwnBear") == "Bear 100")
+    expect(text("OwnWolf") == "none")
+    target = bear
+    expect(text("Block") == "Bear 100")
+}
+
+test("bars read once a frame") {
+    let foes = ["Ant", "Bee", "Cat"].map(|name| Foe.add(name: name))
+    let bars = foes.map(|foe| bar(foe))
+    foes[2].health = 40
+    await task.wait(0.1)
+    expect(read(bars[2], "Health") == "Bee 40")
+    expect(read(bars[2], "Weak") == "Bee is weak")
+
+    Foe.remove(foes[2])
+    foes[1].health = 30
+    foes[3].health = 20
+    await task.wait(0.1)
+    expect(read(bars[2], "Health") == "Bee 40")
+    expect(read(bars[2], "Weak") == "Bee is weak")
+    expect(read(bars[1], "Health") == "Ant 30")
+    expect(read(bars[3], "Health") == "Cat 20")
+    expect(read(bars[1], "Weak") == "Ant is weak")
+    expect(read(bars[3], "Weak") == "Cat is weak")
+}

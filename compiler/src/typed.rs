@@ -1279,6 +1279,9 @@ pub enum TExprKind {
         /// from is the very same, as a handler in it changes that or asks
         /// for it (`crate::follow`'s `itself`).
         itself: bool,
+        /// Kept rows whose own lines read fields of their entity that code
+        /// changes: each is made again at each change.
+        anew: bool,
         /// The fields of a kept row's item that it reads only in `RowField`s.
         fields: Vec<String>,
         /// Kept rows a list lays out: the number before the first row's, to

@@ -292,11 +292,11 @@ local function clean(): string?
 end
 
 -- A server may ask its data stores only so often: on Roblox 0.751, 580
--- gets in its first seconds, and after them 180, which come back 3 a second.
--- A test begins once they are back, which takes a minute after one that used
--- them up. One that then asks for more than there is runs again at the end,
--- first on a new server.
-local full = nil :: { [EnumItem]: number }?
+-- gets in its first seconds, and after them 180, which come back one to three
+-- a second. So a test begins once there is twice what the hungriest test here
+-- took, not once all are back, which takes a minute. One that then asks for
+-- more than there is runs again at the end, first on a new server.
+local took = 20
 local function budgets(): { [EnumItem]: number }
 	local out = {}
 	for _, t in STORE_ASKS do
@@ -307,14 +307,13 @@ local function budgets(): { [EnumItem]: number }
 	end
 	return out
 end
--- Waits until they come back no further.
 local function await_budgets()
 	local began_to_wait = os.clock()
 	while os.clock() - began_to_wait < 90 do
 		local before = budgets()
-		local enough = full ~= nil
-		for t, n in full or {} do
-			enough = enough and before[t] >= n
+		local enough = true
+		for _, n in before do
+			enough = enough and n >= 2 * took
 		end
 		if enough then
 			return
@@ -325,10 +324,9 @@ local function await_budgets()
 			rising = rising or n > before[t]
 		end
 		if not rising then
-			break
+			return
 		end
 	end
-	full = budgets()
 end
 
 local model = script:WaitForChild("RivetTest")
@@ -354,6 +352,7 @@ while true do
 	end
 	running_since = os.clock()
 	asked_too_much = false
+	local was, takes = budgets(), 0
 	local s = model:Clone()
 	s:SetAttribute("rivet_pick", pick)
 	-- It starts in a thread of its own: one that never waits is stopped with
@@ -379,6 +378,13 @@ while true do
 		if i > 1 and s:GetAttribute("rivet_stop") == nil and asked_too_much then
 			s:SetAttribute("rivet_stop", true)
 		end
+		-- A fall by hundreds at once is Roblox's, as its first seconds end.
+		local now, fell = budgets(), 0
+		for t, n in now do
+			fell = math.max(fell, was[t] - n)
+		end
+		was, takes = now, takes + (if fell < 100 then fell else 0)
+		took = math.clamp(takes, took, 90)
 		task.wait()
 	end
 	-- What it said last, its result, comes in some frames after it was said.
