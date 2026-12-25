@@ -40,7 +40,7 @@ Rivet is a language made for Roblox games that compiles to Luau. All work moves 
 - **A choice is written down** only when there were really two ways and later work must follow the one taken: a file in [decisions/](decisions/README.md).
 - **Facts come from sources,** never from memory or reputation, with version and date. What comes from outside is a hint until it was tried here. A result says how it was checked, and what wasn't checked is called a guess. Speed claims come from our own benchmarks.
 - **A trap of Roblox is told once, for every game:** who finds one adds it to [docs/guides/traps.md](docs/guides/traps.md) in the same pull request, with a check that `tools/traps.py` can ask, or makes the build say it.
-- **Only licensed work is used:** code, shapes, sounds. Code without a license is only counted.
+- **Only licensed work is used:** code, shapes, sounds, and the numbers and tables in them. Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description. Code shown to the owner is laid out as `rivet fmt` does, before and after in separate blocks.
 - **One thread at a time holds the compiler's core** and changes the language. The state file names it.
 - A new rule has to earn its place here.

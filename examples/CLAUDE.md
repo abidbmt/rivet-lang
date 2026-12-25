@@ -48,7 +48,7 @@ The large games lie in one invented country, today or in the near future: no rea
 2. Write down its five worst things in the owner's words: stupid, boring, silent, broken, where do I go? Mend them and film again.
 3. Measure in the same film: frames a second, the loudest moment, and how long until there is something to decide.
 4. Somebody who hasn't seen the code looks at it. Who builds never judges.
-5. Choose between versions yourself. Ask the owner only between two that lie far apart.
+5. Choose between versions yourself, by measuring. Ask the owner only between two that lie far apart, and never about what hands learn, such as driving: they get one build and say what feels wrong. A small difference worth showing is a film: both side by side, the same moment, the numbers written in.
 
 Light, materials, sound, frames and feel show only on the owner's PC, one film for each new build: `trials/play-machine/how-to.md` beside the games' folders says how to ask. Speed is measured once a game, on three real servers, with a fixed sum timed in the same run: a step of it against careful Luau written by hand and, for a large game, a full server's step and what each player is sent.
 
