@@ -1214,7 +1214,7 @@ test("two players are on two sides, and who dies is told where the shot came fro
     await task.wait(2)
     let (read, looks) = await reads(ana)
     print("{read}; she looks {looks}")
-    expect(string.find(read, "the yard, 33 metres") != nil)
+    expect(string.find(read, "the yard, 36 metres") != nil)
     expect(looks.Dot((from - hers.near.body.at).Unit) > 0.99)
     await task.wait(3)
 
