@@ -497,7 +497,7 @@ fn take_shelter(scout: Scout) {
 
 ## Functions
 
-Give a parameter a default instead of writing a second function, and let it read the `pub let` another file keeps instead of writing the number again, and name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method. A field that goes wrong when another file sets it, such as a clock's or a count that two fields share, says `@private`, not a comment that asks for care.
+Give a parameter a default instead of writing a second function. A default can read another file's `pub let`, so the number isn't written again. Name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method. A field that goes wrong when another file sets it, such as a clock's or a count that two fields share, says `@private`, not a comment that asks for care.
 
 ```rivet
 fn burst(at: Vector3, color: Color3, size: number = 4, seconds: number = 0.15) {

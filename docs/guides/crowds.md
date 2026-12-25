@@ -229,6 +229,6 @@ ok    a closed door is walked round
 
 ## What it costs
 
-In [an earlier depot](https://github.com/abidbmt/rivet-lang/tree/a83eed0f/examples/depot) 1,200 soldiers walked against each other, each by himself. On Roblox's test servers their walking took 3.3 ms of a step, with ten steps a second. [The depot of today](../../examples/depot) walks 64 squads instead, and every screen works out the men: 0.4 ms.
+1,200 soldiers who each walk by themselves took 3.3 ms of a step on Roblox's test servers, with ten steps a second, in [an earlier depot](https://github.com/abidbmt/rivet-lang/tree/a83eed0f/examples/depot). [Today's depot](../../examples/depot) has the server walk 64 squads, and each screen works out where the men stand: 0.4 ms.
 
 The same question gets the same answer on the server and on a player's screen, so `heading` may stand in the `step` of [`rivet.act`](at-once.md).
