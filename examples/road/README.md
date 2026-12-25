@@ -29,8 +29,10 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
 | [country.rivet](country.rivet) | What makes this valley another than the next: its land, its road's line, its ford, where people settled. `home()` is the game's, `found(7)` another whole one |
 | [fields.rivet](fields.rivet), [stands.rivet](stands.rivet) | Whose land is what, and what stands on it: the box that stops something, and the shape that shows it |
-| [surface.rivet](surface.rivet), [beyond.rivet](beyond.rivet) | The ground as one surface of triangles, from the numbers the wheels use, and the hills round the valley |
-| [kit.rivet](kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them |
+| [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
+| [hills.rivet](hills.rivet), [beyond.rivet](beyond.rivet) | The hills round the valley, for the evening's too, and the power line over them |
+| [valley_kit.rivet](valley_kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them. The first evening wears them too, by links to these files |
+| [mesh.rivet](mesh.rivet), [squares.rivet](squares.rivet) | A surface that a player's machine makes for itself, and trees that are pictures from far off, for the evening too |
 | [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
 | [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |

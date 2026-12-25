@@ -1,0 +1,222 @@
+use mesh.{Sheet, Side, lay}
+use valley_kit.{copied, far_shape, skin_of}
+
+-- The country round a valley, which nobody gets to: hills with meadows, dry grass and woods on them, as far as one sees.
+-- Fields are of all sizes and lie as they come, and rows of trees follow the slopes: nothing stands on a grid.
+
+pub struct Hills {
+    -- The valley ends so far from its middle, in metres: to the west and the east, and to the north and the south.
+    half: Vector3
+    seed: int
+
+    -- How high the ground is at the valley's edge.
+    edge: fn(number, number) -> number
+
+    -- How light the grass is, beside the kit's own.
+    light: number = 1
+}
+
+-- What stands out there: a picture of the kit, and where, in metres.
+pub struct Grown {
+    name: string
+    at: CFrame
+    size: number
+}
+
+let CELL = 40
+let WIDE = 50           -- cells from the middle to the west and the east
+let DEEP = 40           -- and to the north and the south
+let TILE = 5.2          -- metres of ground in one picture of it
+let FIELD = 190         -- metres from one field's middle to the next, more or less
+
+-- What the grass is laid over with. They are close to each other, as fields are from far off.
+let TINTS = [
+    Color3.fromRGB(240, 252, 224), Color3.fromRGB(250, 244, 208), Color3.fromRGB(232, 246, 214), Color3.fromRGB(252, 240, 200),
+    Color3.fromRGB(226, 240, 208), Color3.fromRGB(246, 248, 216),
+]
+
+-- How far a place lies outside the valley, in metres.
+fn outside(hills: Hills, x: number, z: number) -> number {
+    Vector2(math.max(math.abs(x) - hills.half.X, 0), math.max(math.abs(z) - hills.half.Z, 0)).Magnitude
+}
+
+pub fn hill(hills: Hills, x: number, z: number) -> number {
+    let edge = hills.edge(math.clamp(x, -hills.half.X, hills.half.X), math.clamp(z, -hills.half.Z, hills.half.Z))
+    let grown = 1 - math.exp(-outside(hills, x, z) / 420)
+    let rolls = math.noise(x / 520, z / 520, hills.seed + 0.3) * 75 + math.noise(x / 170, z / 170, hills.seed + 0.7) * 16
+    edge - 0.5 + (38 + rolls) * grown
+}
+
+-- The same number between 0 and 1 for the same field.
+pub fn of_field(i: int, j: int, which: int) -> number {
+    let mixed = math.sin(i * 127.1 + j * 311.7 + which * 74.7) * 43758.5453
+    mixed - math.floor(mixed)
+}
+
+-- Which field a place lies in, by two numbers: that with the nearest middle, its edges bent as slopes bend them.
+pub fn field_of(x: number, z: number) -> (int, int) {
+    let bent_x = x + math.noise(x / 130, z / 130, 1.5) * 90
+    let bent_z = z + math.noise(x / 130, z / 130, 8.5) * 90
+    let (i, j) = (math.floor(bent_x / FIELD), math.floor(bent_z / FIELD))
+    var best = (i, j)
+    var least = math.huge
+
+    for a in i - 1..i + 1 {
+        for b in j - 1..j + 1 {
+            let off_x = (a + 0.1 + of_field(a, b, 1) * 0.8) * FIELD - bent_x
+            let off_z = (b + 0.1 + of_field(a, b, 2) * 0.8) * FIELD - bent_z
+            let far = off_x * off_x + off_z * off_z
+
+            if far < least {
+                least = far
+                best = (a, b)
+            }
+        }
+    }
+
+    best
+}
+
+-- The colour of a field, with patches in it as large as a house.
+fn tint(x: number, z: number) -> int {
+    let (i, j) = field_of(x, z)
+    math.floor(of_field(i, j, 3) * TINTS.len() * 0.999) + 1
+}
+
+fn steep(hills: Hills, x: number, z: number) -> Vector3 {
+    let here = hill(hills, x, z)
+    Vector3(here - hill(hills, x + 8, z), 8, here - hill(hills, x, z + 8))
+}
+
+-- The ground out there. Each corner has its own colour, so that one field goes over into the next.
+pub fn ground_beyond(hills: Hills) -> Sheet {
+    let sheet = Sheet()
+    let row = DEEP * 2 + 1
+    let tints: [int] = []
+
+    for color in TINTS {
+        for light in 0..4 {
+            let share = (0.86 + light * 0.035) * hills.light
+            sheet.colors.push(Color3.new(color.R * share, color.G * share, color.B * share))
+        }
+    }
+
+    for i in -WIDE..WIDE {
+        for j in -DEEP..DEEP {
+            let (x, z) = (i * CELL, j * CELL)
+            let light = math.round(math.clamp(math.noise(x / 90, z / 90, 5) * 5 + 2, 0, 4))
+            sheet.points.push(Vector3(x, hill(hills, x, z), z))
+            sheet.ups.push(steep(hills, x, z).Unit)
+            sheet.uvs.push(Vector2(x / TILE, z / TILE))
+            tints.push((tint(x, z) - 1) * 5 + light + 1)
+        }
+    }
+
+    for i in -WIDE..WIDE - 1 {
+        for j in -DEEP..DEEP - 1 {
+            if outside(hills, (i + 0.5) * CELL, (j + 0.5) * CELL) == 0 {
+                continue
+            }
+
+            let a = (i + WIDE) * row + j + DEEP + 1
+            let (b, c, d) = (a + 1, a + row + 1, a + row)
+            sheet.sides.push(Side(a: a, b: b, c: c, colors: (tints[a], tints[b], tints[c])))
+            sheet.sides.push(Side(a: a, b: c, c: d, colors: (tints[a], tints[c], tints[d])))
+        }
+    }
+
+    sheet
+}
+
+fn oak(grown: [Grown], hills: Hills, x: number, z: number, size: number, luck: Random) {
+    let at = CFrame(x, hill(hills, x, z) - 0.4, z) * CFrame.Angles(0, luck.NextNumber(0, 6), 0)
+    grown.push(Grown(name: "Oak{luck.NextInteger(1, 3)}", at: at, size: size))
+}
+
+-- A place out there, so far from the valley.
+fn place(hills: Hills, luck: Random, from: number, to: number) -> (number, number) {
+    let reach = hills.half + Vector3(to, 0, to)
+    var x = 0.0
+    var z = 0.0
+
+    loop {
+        x = luck.NextNumber(-reach.X, reach.X)
+        z = luck.NextNumber(-reach.Z, reach.Z)
+        let away = outside(hills, x, z)
+
+        if away > from and away < to {
+            break
+        }
+    }
+
+    (x, z)
+}
+
+-- Trees out there: rows that follow a slope, woods, and some that stand alone.
+pub fn trees_beyond(hills: Hills) -> [Grown] {
+    let grown: [Grown] = []
+    let luck = Random(hills.seed)
+
+    for _ in 1..170 {
+        let (first_x, first_z) = place(hills, luck, 20, 1000)
+        var x = first_x
+        var z = first_z
+        let size = luck.NextNumber(0.5, 0.95)
+
+        for _ in 1..luck.NextInteger(1, 5) {
+            -- Along the slope, never up it.
+            let fall = steep(hills, x, z)
+            let way = Vector3(-fall.Z, 0, fall.X + 1e-4).Unit
+            let (to_x, to_z) = (x + way.X * 40 * size, z + way.Z * 40 * size)
+
+            if outside(hills, to_x, to_z) < 15 {
+                break
+            }
+
+            let from = Vector3(x, hill(hills, x, z) - 0.6, z)
+            let to = Vector3(to_x, hill(hills, to_x, to_z) - 0.6, to_z)
+            grown.push(Grown(name: "Wood", at: CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0), size: size))
+            x = to_x
+            z = to_z
+        }
+    }
+
+    for _ in 1..26 {
+        let (x, z) = place(hills, luck, 90, 800)
+        let round = luck.NextNumber(35, 85)
+
+        for _ in 1..math.round(round * round / 95) {
+            let angle = luck.NextNumber(0, 2 * math.pi)
+            let far = round * math.sqrt(luck.NextNumber())
+            let (tree_x, tree_z) = (x + math.cos(angle) * far * 1.5, z + math.sin(angle) * far)
+
+            if outside(hills, tree_x, tree_z) > 12 {
+                oak(grown, hills, tree_x, tree_z, luck.NextNumber(0.9, 1.4), luck)
+            }
+        }
+    }
+
+    for _ in 1..260 {
+        let (x, z) = place(hills, luck, 12, 700)
+        oak(grown, hills, x, z, luck.NextNumber(0.6, 1.2), luck)
+    }
+
+    grown
+}
+
+let AT_ONCE = 360       -- trees put up in a frame
+
+pub client fn draw_hills(into: Folder, hills: Hills) {
+    await lay(into, "Hills", ground_beyond(hills), skin_of("Turf"))
+
+    for (i, one) in trees_beyond(hills).enumerate() {
+        if i % AT_ONCE == 0 {
+            await task.wait()
+        }
+
+        let shape = far_shape(one.name) ?? continue
+        let part = copied(shape, one.at, Vector3.one * one.size) ?? continue
+        part.CastShadow = false
+        part.Parent = into
+    }
+}
