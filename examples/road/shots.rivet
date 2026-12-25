@@ -2,7 +2,7 @@ use rivet.sound.{play}
 use aboard.{aboard, mine}
 use arena.{screen}
 use dents.{out_of}
-use ground.{my_ground}
+use ground.{ground}
 use hear.{hear_shot, hear_strike, hear_struck}
 use hit.{hit, new_machine}
 use numbers.{METRE}
@@ -197,7 +197,7 @@ client fn stopped(tracer: Tracer, to: Vector3) -> bool {
 client fn flies_on(tracer: Tracer) -> bool {
     let (to, velocity) = fly(tracer.shell, tracer.at, tracer.velocity)
 
-    if let far = meets(my_ground, tracer.at, to) {
+    if let far = meets(ground, tracer.at, to) {
         show(if tracer.shell.bursts > 0 { BURST_OPEN } else { STRUCK_EARTH }, (tracer.at + (to - tracer.at).Unit * far) * METRE)
         return false
     } else if stopped(tracer, to) {

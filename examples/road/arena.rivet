@@ -3,7 +3,7 @@ use rivet.car.{CarOther}
 use rivet.skyline.{Skyline}
 use crew.{crew}
 use drive.{met, placed, roll}
-use ground.{Valley, ground, my_ground}
+use ground.{ground}
 use numbers.{METRE, SIDE, WEST, studs}
 use things.{Car, Hands, Kept, Mover, Near, Now, Sight, What, car_of, kind_of, man_of}
 
@@ -16,7 +16,7 @@ let NEAR = 9             -- metres between two middles
 
 -- Back onto the middle of the road, on its wheels, some seconds after the driver asked for it: at once, it would be a way
 -- to dodge a shell. Only the server does it. When the car rolls off meanwhile, that is the end of it.
-fn put_back(land: Valley, mover: Mover, car: Car, tick: int) {
+fn put_back(mover: Mover, car: Car, tick: int) {
     let kept = mover.kept()
     let asked = mover.hands.back.take()
 
@@ -27,7 +27,7 @@ fn put_back(land: Valley, mover: Mover, car: Car, tick: int) {
     } else if kept.put_back > 0 and tick >= kept.put_back {
         let x = math.clamp(car.motion.at.X, WEST + 20, -WEST - 20)
         let east = if car.motion.at.LookVector.X < 0 { math.pi } else { 0 }
-        car.motion.at = placed(land, car.model, x, land.on_road(x).Z, land.heading(x) + east).motion.at
+        car.motion.at = placed(ground, car.model, x, ground.on_road(x).Z, ground.heading(x) + east).motion.at
         car.motion.speed = Vector3.zero
         car.motion.spin = Vector3.zero
         car.motion.still = 0
@@ -36,16 +36,16 @@ fn put_back(land: Valley, mover: Mover, car: Car, tick: int) {
 }
 
 -- `me` is the player whose machine this is, `nil` on the server.
-fn step(land: Valley, me: Player?, mover: Mover, at: Now) {
+fn step(me: Player?, mover: Mover, at: Now) {
     match mover.near.what {
         Car(car) => {
             if at.server {
-                put_back(land, mover, car, at.tick)
+                put_back(mover, car, at.tick)
             }
 
-            roll(land, car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] }, tick: at.tick)
+            roll(ground, car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] }, tick: at.tick)
         }
-        Man(man) => crew(land, mover, man, at)
+        Man(man) => crew(mover, man, at)
     }
 }
 
@@ -93,25 +93,25 @@ fn sees(player: Player, from: Vector3, mover: Mover) -> bool {
         or skyline.knows(player.UserId, from + Vector3(0, HATCH, 0) * METRE, mover.id, at, tall: 9, wide: 18)
 }
 
-pub fn rules(land: Valley, me: Player? = nil, sees: (fn(Player, Vector3, Mover) -> bool)? = nil) -> Rules[Near, Nothing, Kept, Hands, Sight] {
+pub fn rules(me: Player? = nil) -> Rules[Near, Nothing, Kept, Hands, Sight] {
     Rules(
         near: Near(),
         own: Nothing(),
         kept: Kept(),
         hands: Hands(),
-        step: |mover, at| step(land, me, mover, at),
+        step: |mover, at| step(me, mover, at),
         place: place,
         kind: kind_of,
 
         -- Who has driven behind something is safe three tenths of a second later.
         oldest: 18,
-        sees: sees,
     )
 }
 
-pub client let screen = screen_of(rules(my_ground, me: Players.LocalPlayer), Players.LocalPlayer!, |_| {})
+pub client let screen = screen_of(rules(me: Players.LocalPlayer), Players.LocalPlayer!, |_| {})
 
-pub let arena = host(rules(ground, sees: sees))
+pub let arena = host(rules())
+arena.rules.sees = sees
 
 -- The player's own man.
 pub client fn me() -> Mover? {
