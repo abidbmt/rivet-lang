@@ -2,7 +2,7 @@
 -- runs: the server and every player follow. Lengths are metres, times seconds, turns degrees.
 
 use rivet.bullet.{Cartridge}
-use rivet.rifle.{Aiming, Handling, Shooting}
+use rivet.rifle.{Aiming, Gun, Handling, Shooting}
 use rivet.walk.{Walking}
 
 pub let METRE = 1 / 0.28    -- studs
@@ -250,6 +250,9 @@ pub synced var numbers = Numbers(
             -- The gun arrives after the view does.
             lag: 1,
             stride: 1,
+
+            -- The gun hangs behind the hands and settles after them.
+            weight: 1,
             on_sight: 0.3,
 
             -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
@@ -286,6 +289,13 @@ pub synced var numbers = Numbers(
             -- The kick of the gun in the hands, at the hip and on the sight.
             kick_hip: 96,
             kick_sight: 52,
+        ),
+
+        -- In a run and over a wall the rifle is across the chest, and one hand is free.
+        gun: Gun(
+            low_turn: Vector3(22, 48, -14),
+            low_move: Vector3(1.15, -1.15, -0.95),
+            one_handed: 1,
         ),
     ),
 )
