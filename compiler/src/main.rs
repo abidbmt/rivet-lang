@@ -1184,6 +1184,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     client: client.as_ref(),
                     network: run.network,
                     coverage,
+                    ..Default::default()
                 };
                 let (stand_in, counted) =
                     rivet::standin::run_with(module, Some(&sides), names, &luau_binary())?;

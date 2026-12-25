@@ -351,34 +351,11 @@ pub fn tuft_at(field: Field, x: number, z: number) -> Stood? {
 
     let soil = soil_at(x, z, 1)
 
-    if off_road(x, z) < 1.2 or off_path(x, z) < 0.8 or (soil != .Grass and soil != .Dry) and roll > 0.03 {
+    if off_road(x, z) < 1.2 or off_path(x, z) < 0.8 or ((soil != .Grass and soil != .Dry) and roll > 0.03) {
         return nil
     }
 
     let name = one_of(["GrassA", "GrassB", "GrassA", "GrassB", "GrassLow", "GrassLow", "Dandelion", "Dock"], chance(x, z, 25))
     let turned = CFrame.Angles(0, chance(x, z, 26) * 2 * math.pi, 0)
     Stood(name: name, at: turned + Vector3(x, 0, z), size: Vector3.one * (0.6 + chance(x, z, 27) * 0.45))
-}
-
--- Each window and door of the house, seen from inside: where its middle is, how wide it is and how high. The box over
--- the opening says where one is.
-pub fn lights(field: Field) -> [(CFrame, number, number)] {
-    let found: [(CFrame, number, number)] = []
-
-    for box in field.boxes {
-        let size = box.size / METRE
-
-        if shown_as(box) != .House or box.stuff != .Stone or not near_to(math.min(size.X, size.Z), 0.4) or size.Y > 0.9 {
-            continue
-        }
-
-        let at = box.at / METRE
-        let window = near_to(size.Y, 0.75)
-        let high = if window { 1.2 } else { 2.1 }
-        let middle = Vector3(at.X, box.bottom / METRE - high / 2, at.Z)
-        let inward = if size.X > size.Z { Vector3(0, 0, -6 - at.Z) } else { Vector3(10 - at.X, 0, 0) }
-        found.push((CFrame.lookAlong(middle + inward.Unit * 0.52, inward), math.max(size.X, size.Z), high))
-    }
-
-    found
 }

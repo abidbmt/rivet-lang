@@ -220,7 +220,7 @@ pub fn run_programs(tick: int) {
         }
 
         -- Out of the fight first, and then one of them sees to it.
-        if calm(trip.number) and needs_hands(car) or car.burning {
+        if (calm(trip.number) and needs_hands(car)) or car.burning {
             stand(trip.driver, mover.hands)
         } else {
             trip.driver.arrives(car, 6)
