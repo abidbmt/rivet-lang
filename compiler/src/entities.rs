@@ -692,7 +692,7 @@ fn turn_after(
                     && q
                     && arms
                         .iter()
-                        .all(|a| a.guard.is_none_or(&quiet) && quiet_block(p, s, v, &a.body))
+                        .all(|a| a.guard.is_none_or(quiet) && quiet_block(p, s, v, &a.body))
             }
             _ if jump(e) => quiet(e),
             _ => quiet(e) && q,
