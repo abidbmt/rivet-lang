@@ -205,6 +205,11 @@ file = "art/place/sky/up.jpg"
 hash = "78245be9c7e9e6a7f8ebc6c9c2eb553697ef49b85b260ed4df2329f92f4ade73"
 id = 131016991892781
 
+[[asset]]
+file = "art/truck.glb"
+hash = "e21572a221135a53bf40dcacd7eaceb5936470e37a111e38e721847b22435ea6"
+id = 104100586918307
+
 [[mesh]]
 id = 70817619206102
 triangles = 608

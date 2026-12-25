@@ -14,9 +14,9 @@ pub let TRUCK = Chassis(
     hull: Vector3(2.1, 1, 6.4),
     middle: Vector3(0, 1, 0),
     axles: [
-        Axle(at: Vector3(0.95, 0.27, -2.2), steers: true),
-        Axle(at: Vector3(0.95, 0.27, 1)),
-        Axle(at: Vector3(0.95, 0.27, 2.2)),
+        Axle(at: Vector3(0.85, 0.25, -2.2), steers: true),
+        Axle(at: Vector3(0.85, 0.25, 1.2)),
+        Axle(at: Vector3(0.85, 0.25, 2.2)),
     ],
     round: 0.45,
     motor: .Straight(pull: 16000, power: 68000),
