@@ -13,8 +13,8 @@
     </Item>
     <Item class="SurfaceAppearance" referent="RBX2">
       <Properties>
-        <string name="Name">Sand</string>
-        <Content name="ColorMapContent"><uri>rbxassetid://112626111793344</uri></Content>
+        <string name="Name">Brown</string>
+        <Content name="ColorMapContent"><uri>rbxassetid://83299437946180</uri></Content>
         <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
         <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
       </Properties>
