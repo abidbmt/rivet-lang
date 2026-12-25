@@ -172,6 +172,7 @@ test("a leader drives supply out, builds a base, and the army spawns there") {
     field(ana, main_at(.North) + Vector3(0, 0, 10))
     Soldier.of(bo)!.side = .North
     create_squad(ana, "Ash")
+    await task.wait(0.1)
     join_squad(bo, Soldier.of(ana)!.squad)
     expect(Soldier.of(ana)!.role == .Leader)
     let truck = trucks.find(|t| t.side == .North)!

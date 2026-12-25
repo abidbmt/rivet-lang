@@ -5,6 +5,7 @@ use map.{in_main}
 use bases.{radios_of}
 use look.{side_color}
 use rivet.note.{tell}
+use rivet.typed.{filtered}
 
 -- A squad: up to eight of one army, under the one who made it. Its rally is its own spawn.
 pub struct Squad {
@@ -164,11 +165,16 @@ pub fn leave_squad(player: Player) {
 
 @limit(per_second: 1, name: 24)
 pub server remote fn create_squad(player: Player, name: string) {
+    let shown = if name == "" { nil } else { await filtered(player, name) }
+
+    if player.Parent == nil {
+        return
+    }
+
     let soldier = Soldier.of(player) ?? return
     leave_squad(player)
     next_squad += 1
-    let named = if string.len(name) == 0 { "Squad {next_squad}" } else { name }
-    squads.push(Squad(id: next_squad, side: soldier.side, name: named, leader: player, members: [player]))
+    squads.push(Squad(id: next_squad, side: soldier.side, name: shown ?? "Squad {next_squad}", leader: player, members: [player]))
     soldier.squad = next_squad
     soldier.role = .Leader
     send_squads(soldier.side)
