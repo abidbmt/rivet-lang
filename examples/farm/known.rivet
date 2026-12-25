@@ -46,11 +46,11 @@ pub fn heard_as(body: Walker) -> (number, number) {
 
 -- Where somebody may be by then: about this place, and so far to each side, in studs. From standing they get a
 -- step away. Who is about to wake is as good as home again.
-fn soon(man: Soldier, time: number, tick: int) -> (Vector3, number) {
+fn soon(man: Soldier, time: number) -> (Vector3, number) {
     let near = man.near
     let aside = time * 2 * METRE
 
-    if fallen(near) and near.since.age() > numbers.fighting.back_in - WAKES and man.kept().watches < tick + WAKES * RATE {
+    if fallen(near) and near.since.age() > numbers.fighting.back_in - WAKES and man.kept().watches.left() < WAKES {
         return (man.kept().home, aside)
     }
 
@@ -87,9 +87,9 @@ fn lies(man: Soldier) -> bool {
 }
 
 -- Whether one could see any of the other by then, wherever both go.
-fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
-    let (from, my_way) = soon(me, OWN_WAY, tick)
-    let (at, their_way) = soon(other, THEIR_WAY, tick)
+fn may_see(me: Soldier, other: Soldier) -> bool {
+    let (from, my_way) = soon(me, OWN_WAY)
+    let (at, their_way) = soon(other, THEIR_WAY)
     let off = Vector3(at.X - from.X, 0, at.Z - from.Z)
 
     if off.Magnitude > sees_from(from) + AHEAD * METRE {
@@ -145,7 +145,7 @@ pub fn knows_of(me: Soldier, other: Soldier, tick: int) -> bool {
     let (carries, _) = heard_as(other.near.body)
     let far = (other.near.body.at - me.near.body.at).Magnitude / METRE
 
-    if far < carries or may_see(me, other, tick) {
+    if far < carries or may_see(me, other) {
         kept.knew[other.id] = tick
         return true
     }
