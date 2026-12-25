@@ -149,6 +149,21 @@ return part.Position.Y < -1000
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## Whoever turns the graphics down sees into the dark
+
+At the graphics levels 4 and 1 Roblox draws no shadows at all. A cart's shadow on the grass is gone, and a room behind a window is half as bright again as at 21. So a soldier in a dark room stands out more for whoever turned the graphics down: a guess from the brightness, no soldier stood there. On the farm, in the same place:
+
+| Graphics level | The room behind the window, from 0 to 255 | The grass in the cart's shade | The grass in the sun |
+|---|---|---|---|
+| 21 | 103 | 36 | 90 |
+| 10 | 104 | 33 | 83 |
+| 4 | 160 | 67 | 66 |
+| 1 | 160 | 67 | 66 |
+
+Let no rule of the game depend on shade, and look at a game at level 1 before you hide anybody in the dark. The fog of [`rivet.sky`](sky.md) hides alike at every level.
+
+Seen: in Studio, 2026-12-25
+
 ## Far away, things move in jerks
 
 A place in the world has about seven digits, so far from the middle few are left for small steps. A step of 0.01 studs is 0.0098 at 10,000 studs, 0.0078 at 100,000, and nothing at 1,000,000. Keep what a player looks at closely within some 10,000 studs of the middle.
