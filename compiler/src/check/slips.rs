@@ -401,6 +401,68 @@ impl Checker<'_> {
         Some(self.p.types.strip_optional(ty))
     }
 
+    /// `xs[0]` and `xs[-1]`, which always stop: a list's places start at 1,
+    /// as Luau's do. Whether it was told.
+    pub(super) fn before_first(&mut self, list: ExprId, place: ExprId, sets: bool) -> bool {
+        let written = self.text_of(place).parse::<i64>().ok();
+        let Some(n) = written.filter(|&n| n < 1) else {
+            return false;
+        };
+        let at = self.tree.expr(place).span;
+        let whole = Span {
+            start: self.tree.expr(list).span.start,
+            end: at.end + 1,
+        };
+        // `xs[0] ?? 0` asks for one that may be missing, as `first()` gives.
+        let asked = self.tree.exprs.iter().any(|e| {
+            matches!(e.kind, ExprKind::Binary(tree::BinOp::Coalesce, a, _) if self.tree.expr(a).span == whole)
+        });
+        let list = self.text_of(list);
+        let named = list.len() <= 40 && !list.contains('\n');
+        let list = if named { list } else { "list".into() };
+        let (now, help) = match n {
+            0 if asked => {
+                let now = format!("{list}.first()");
+                let help = format!("`{now}` is the first, or nil when there is none");
+                (now, help)
+            }
+            0 if sets => (format!("{list}[1]"), format!("`{list}[1]` is the first")),
+            0 => (
+                format!("{list}[1]"),
+                format!("`{list}[1]` is the first, and `{list}.first()` is nil when there is none"),
+            ),
+            -1 if sets => {
+                let now = format!("{list}[{list}.len()]");
+                let help = format!("`{now}` is the last");
+                (now, help)
+            }
+            -1 => {
+                let now = format!("{list}.last()");
+                let help = format!("`{now}` is the last, or nil when there is none");
+                (now, help)
+            }
+            _ => {
+                let now = format!("{list}[{list}.len() - {}]", -(n + 1));
+                let help = format!("`{now}` counts from the end");
+                (now, help)
+            }
+        };
+        let mut d = Diagnostic::new(
+            at,
+            format!("a list's places start at 1, so there is no `[{n}]`"),
+        )
+        .help(help);
+        if named {
+            d = d.fix(Fix::Replace {
+                title: format!("Write `{now}`"),
+                span: whole,
+                text: now,
+            });
+        }
+        self.diags.push(d);
+        true
+    }
+
     /// `body.Humanoid ?? return`, `x!` and `x?.y` where `x` is never nil:
     /// `op` goes, and what is left is `text`, in place of `span`.
     pub(super) fn never_nil(

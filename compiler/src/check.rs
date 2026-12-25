@@ -30,6 +30,7 @@ mod both;
 mod copies;
 mod habits;
 mod lines;
+mod luau_text;
 mod owners;
 mod planned;
 mod rich;
@@ -2429,6 +2430,8 @@ impl<'a> Checker<'a> {
     /// case for a string that names one.
     fn fit_help(&self, e: TExprId, from: ExprId, want: TypeId) -> Option<String> {
         let ty = self.p.expr(e).ty;
+        // What fits `User` fits a `User?`.
+        let want = self.p.types.strip_optional(want);
         let text = self.text_of(from);
         match (self.p.types.get(ty), self.p.types.get(want)) {
             (Ty::Number, Ty::Int) => Some(match &self.tree.expr(from).kind {
@@ -6221,6 +6224,22 @@ impl<'a> Checker<'a> {
                     .help("a pointer, a wheel, a pinch or a sensor as a key is planned"),
                 );
                 return None;
+            }
+            if let Some(does) = roblox_keeps(&k.text) {
+                c.diags.push(
+                    Diagnostic::new(
+                        k.span,
+                        format!(
+                            "`.{}` is Roblox's own: it {does}, whatever a game binds",
+                            k.text
+                        ),
+                    )
+                    .help(if device(&k.text) == Device::Gamepad {
+                        "bind another button, such as `.ButtonY` or `.DPadUp`"
+                    } else {
+                        "bind another key, such as `.M`"
+                    }),
+                );
             }
             Some(k.text.clone())
         };
@@ -10347,6 +10366,9 @@ impl<'a> Checker<'a> {
                             );
                             return;
                         }
+                        if self.before_first(*obj, keys[0], true) {
+                            return;
+                        }
                         (Place::ListIndex(o, key), v)
                     }
                     Ty::Error => return,
@@ -12915,6 +12937,9 @@ impl<'a> Checker<'a> {
                     }
                     Ty::List(v) if keys.len() == 1 => {
                         let key = self.expr_to(keys[0], INT);
+                        if self.before_first(*obj, keys[0], false) {
+                            return self.err_expr(span);
+                        }
                         self.p.add(TExprKind::ListIndex(o, key), v, span)
                     }
                     Ty::Error => self.err_expr(span),
@@ -16642,6 +16667,7 @@ impl<'a> Checker<'a> {
                             }
                             _ => None,
                         };
+                        self.luau_texts(&path, args);
                         let (targs, mut ret) =
                             self.sig_args_in(&path, &forms, args, &HashMap::new(), hint, span);
                         if ret == NUMBER && self.whole_math(&path, &targs) {
@@ -23079,6 +23105,19 @@ pub fn device(key: &str) -> Device {
         1000..=1025 | 1051..=1056 => Device::Gamepad,
         _ => Device::Other,
     }
+}
+
+/// What Roblox does on the keys no game can take ("the reserved inputs cannot
+/// be overridden", create.roblox.com/docs/input, read 2026-12-25).
+fn roblox_keeps(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "Escape" | "ButtonStart" => "opens Roblox's menu",
+        "F9" => "opens Roblox's console",
+        "F11" => "fills the screen, and shows the desktop on a Mac",
+        "F12" => "records a video",
+        "Print" => "takes a picture of the screen",
+        _ => return None,
+    })
 }
 
 /// `"swing"` as a button's text: `"Swing"`.

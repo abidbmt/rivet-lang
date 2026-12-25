@@ -1,0 +1,18 @@
+-- A list's places start at 1, and nothing stands at 0 or before it.
+struct Bag {
+    items: [string] = []
+}
+
+let names = ["Ana", "Bo", "Cy"]
+let bag = Bag(items: ["rope"])
+
+print(names[0])
+print(names[-1])
+print(names[-2])
+print(bag.items[0] ?? "nothing")
+bag.items[0] = "lamp"
+bag.items[-1] = "lamp"
+
+-- A map's keys may be any int.
+let heights = [0: 4, -1: 2]
+print("{heights[0] ?? 0} {heights[-1] ?? 0}")
