@@ -55,3 +55,11 @@ maker = "Rivet"
 source = "art/sight/glass.py"
 license = "ours"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/fire/flames.png", "art/fire/smoke.png"]
+name = "The flames and the smoke"
+maker = "Rivet"
+source = "art/fire/fire.py"
+license = "ours"
+taken = "2026-12-25"
