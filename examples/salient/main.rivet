@@ -93,6 +93,9 @@ client {
     let me = Players.LocalPlayer!
     me.CameraMode = .LockFirstPerson
     StarterGui.SetCoreGuiEnabled(.Health, false)
+
+    -- Tab shows the squads, and would open and close Roblox's list of players with them.
+    StarterGui.SetCoreGuiEnabled(.PlayerList, false)
     let gui = await me.PlayerGui ?? return
     show_screens(gui)
 

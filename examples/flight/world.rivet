@@ -7,7 +7,7 @@ use units.{STUD}
 -- A sea with nine islands in it, which comes again every 72 km: art/land.py makes their shapes and pictures. All of it
 -- stays near the player: Roblox keeps places in 32 bits, which is too rough for a cockpit 10 km from the middle, so what
 -- is drawn counts from `origin`.
-client var origin = Vector3.zero
+pub client var origin = Vector3.zero
 client var here_cell = Vector3(1e9, 0, 1e9)
 
 -- When the middle last moved, for the output.

@@ -15,7 +15,7 @@ use foes.{foe, foe_at, hunter, minds}
 use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
 use numbers.{FENCING, METRE}
 use strain.{feel, strain_of}
-use visit.{Luck, chest_at, end, visit}
+use visit.{Luck, at_steps, chest_at, end, go_on, visit}
 use why.{told_of, why, words}
 use person.{Seen, seen}
 
@@ -39,6 +39,15 @@ test("walls keep a body out and stop a look, and a doorway lets both through") {
     expect(math.abs(struck(middle(8, 11), middle(8, 1)) - 0.45) < 0.001)
     expect(struck(eye, Vector3(0, -1.6 * METRE, 0)) == 0)
     expect(math.abs(struck(middle(8, 12) + eye, middle(8, 12) - eye) - 0.5) < 0.001)
+
+    -- A pillar's shaft is round, half a metre from its middle: a blade and a look go past it, and not through it.
+    let past = |aside: number| {
+        let from = middle(28, 16) + eye + Vector3(-3, 0, aside) * METRE
+        struck(from, from + Vector3(6 * METRE, 0, 0))
+    }
+
+    expect(past(0.55) > 1 and past(-0.55) > 1)
+    expect(math.abs(past(0) - 2.5 / 6) < 0.001 and math.abs(past(0.4) - 2.7 / 6) < 0.001)
 }
 
 test("a part stands wherever the map has a wall") {
@@ -1071,6 +1080,51 @@ test("what the screen says is yours is there when the server stops that moment")
     let again = await join("Ana")
     await task.wait(40)
     expect(owned(again) == "1 Red ring")
+}
+
+test("one who stands still in the hall keeps the others for a minute and a half, not for good") {
+    clear()
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let (hers, his) = (arena.of(ana)[1], arena.of(ben)[1])
+    find(ana, "Red ring")
+    find(ben, "Quick ring")
+    let steps = hers.near.at
+    his.near.at = chest_at() + Vector3(0, 0, 2.5) * METRE
+    visit.stage = .Free
+    arena.before = |_| go_on()
+    await task.wait(1)
+    expect(at_steps(hers) and not at_steps(his))
+    print("{(steps - his.near.at).Magnitude / METRE} m from the chest to the steps; {visit}")
+    expect((visit.ends_in ?? 0) > 80)
+
+    -- Nobody waits any more once she has gone back in, and then it counts anew.
+    hers.near.at = his.near.at + Vector3(2, 0, 0) * METRE
+    await task.wait(1)
+    expect(visit.ends_in == nil and visit.stage is .Free)
+    hers.near.at = steps
+    await task.wait(80)
+    expect(visit.stage is .Free)
+    await task.wait(12)
+    expect(visit.stage is .Over)
+    expect(owned(ana) == "1 Red ring" and owned(ben) == "")
+    clear()
+}
+
+test("what isn't saved yet says so, and is saved once Roblox answers") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    start(arena.of(ana)[1])
+    find(ana, "Red ring")
+    outage(seconds: 60)
+    end(true)
+    expect(Luck.of(ana)?.finds == .Saving)
+    await task.wait(10)
+    expect(Luck.of(ana)?.finds == .Late)
+    await task.wait(65)
+    expect(Luck.of(ana)?.finds == .Yours)
 }
 
 test("whoever leaves the game loses what they found once the visit is over, and a stopped server takes nothing") {

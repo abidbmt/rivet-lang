@@ -1,0 +1,39 @@
+-- For tools/drawn.py: the crypt's stone and its chest as boxes, and what is drawn without one on purpose.
+
+use map.{BEFORE_CHEST, BESIDE_CHEST, CELL, DEEP, HIGH, SHAFT, WIDE, is_open, is_pillar, is_stone, middle}
+
+-- As high as a blade goes: over that the vault begins.
+let REACHED = HIGH * 0.7
+
+fn print_box(at: Vector3, size: Vector3, what: string) {
+    print("BOX {at.X} {at.Y} {at.Z} {size.X} {size.Y} {size.Z} 0 {what}")
+}
+
+for column in 0..WIDE - 1 {
+    for row in 0..DEEP - 1 {
+        if is_open(column, row) {
+            continue
+        }
+
+        let at = middle(column, row)
+
+        if is_pillar(column, row) {
+            print_box(at + Vector3.yAxis * (REACHED / 2), Vector3(SHAFT * 2, REACHED, SHAFT * 2), "Pillar")
+        } else if is_stone(column, row) {
+            let seen = [-1, 0, 1].any(|x| [-1, 0, 1].any(|z| is_open(column + x, row + z)))
+            print_box(at + Vector3.yAxis * (REACHED / 2), Vector3(CELL, REACHED, CELL), if column == 1 and (row == 32 or row == 33) { "Entry" } else if seen { "Stone" } else { "Within" })
+        } else {
+            let size = Vector3(CELL - BEFORE_CHEST, HIGH / 4, CELL - BESIDE_CHEST * 2)
+            print_box(at + Vector3(BEFORE_CHEST / 2, size.Y / 2, 0), size, "Chest")
+        }
+    }
+}
+
+print("OFF 0.25 Pillar it is round")
+print("OFF 0.6 Stone a grave lies in a niche of the wall, and nobody goes in")
+print("PASSES Within stone behind stone")
+print("PASSES Entry the stairs one came down: nobody goes back")
+print("PASSES Chest it stands off the wall, and nobody fits behind it")
+print("PASSES Drum|Pillar the shaft is looked at by its box, and the foot and the head stand out from it")
+print("PASSES Vault.*|Haunch|Upper\\d|Groin.*|Rib.*|Barrel\\d|Mouth.*|Behind|Corbel|Ring what hangs or arches over everybody's head")
+print("PASSES Steps|Block.of.(Slate|Neon) the stairs one comes down, behind the wall, and the dark over the walls")

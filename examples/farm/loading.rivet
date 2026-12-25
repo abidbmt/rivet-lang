@@ -1,4 +1,5 @@
 use dressed.{put_up}
+use keys.{Keys}
 use kit.{Shapes, finished}
 use uniforms.{both_dressed}
 
@@ -13,6 +14,9 @@ pub client var begun = false
 
 -- For so many seconds: nothing in Roblox tells when the pictures are on.
 client let SEEN_FOR = 7
+
+-- After so many the black goes, whatever is still missing: a farm half dressed can be played, and black can't.
+client let AT_MOST = 45
 
 client var bodies: [Model] = []
 
@@ -36,6 +40,27 @@ client fn show_samples() {
     }
 }
 
+client fn lift(shade: ScreenGui) {
+    if not loading {
+        return
+    }
+
+    loading = false
+    Keys.Enabled = true
+    shade.Destroy()
+
+    for part in samples {
+        part.Destroy()
+    }
+
+    samples.clear()
+
+    -- They stay, far below the ground, so that nothing is thrown out again.
+    for body in bodies {
+        body.PivotTo(CFrame(0, -300, 0))
+    }
+}
+
 client {
     on RunService.RenderStepped {
         let eye = workspace.CurrentCamera?.CFrame ?? return
@@ -51,6 +76,8 @@ client {
         }
     }
 
+    -- Nobody walks or fires behind the black.
+    Keys.Enabled = false
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     let shade = ScreenGui(Name: "Loading", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 10, Parent: gui) {
@@ -75,18 +102,11 @@ client {
             await task.wait()
         }
 
-        loading = false
-        shade.Destroy()
+        lift(shade)
+    }
 
-        for part in samples {
-            part.Destroy()
-        }
-
-        samples.clear()
-
-        -- They stay, far below the ground, so that nothing is thrown out again.
-        for body in bodies {
-            body.PivotTo(CFrame(0, -300, 0))
-        }
+    spawn {
+        await task.wait(AT_MOST)
+        lift(shade)
     }
 }

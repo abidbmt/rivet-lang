@@ -66,7 +66,7 @@ pub let MANNERS = Manners(
     lies_for: 12,
 )
 
-pub let SIGN_NEAR = 7 * METRE        -- a mark shows who winds up unseen within this
+pub let SIGN_NEAR = 7 * METRE        -- the lessons go by whoever strikes within this
 
 -- The friends the game plays for whoever is missing
 pub let GROUP = 3

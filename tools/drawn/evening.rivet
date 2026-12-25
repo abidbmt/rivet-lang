@@ -1,0 +1,40 @@
+-- For tools/drawn.py: the evening's boxes, how far one may be off, and what is drawn without one on purpose.
+
+use field.{Stuff}
+use numbers.{METRE}
+use rivet.boxes.{Box}
+use valley.{Place, field}
+
+fn near_to(place: Place, box: Box[Stuff], metres: number) -> bool {
+    let off = (box.at - place.at()) / METRE
+    math.max(math.abs(off.X), math.abs(off.Z)) < metres
+}
+
+for box in field.boxes {
+    let high = box.bottom / METRE
+    let camp = near_to(.Camp, box, 45)
+
+    let what = if not camp and not near_to(.Farm, box, 44) {
+        "Elsewhere"
+    } else if camp and box.stuff == .Wood and high > 2 and box.size.Y < 0.2 * METRE {
+        "Tent"
+    } else if high > 5.2 and box.stuff != .Leaves {
+        "Roof"
+    } else {
+        "{box.stuff}"
+    }
+
+    print("BOX {box.at.X} {box.at.Y} {box.at.Z} {box.size.X} {box.size.Y} {box.size.Z} {box.turn} {what}")
+}
+
+print("OFF 0.4 Roof it is made of steps, and nobody sees a mark up there from near")
+print("OFF 0.4 Ground a hedge's bank slopes")
+print("OFF 0.25 Stone sandbags are round")
+print("PASSES Leaves they hide and stop nothing")
+print("PASSES Elsewhere what stands there is drawn for who is near it: only the camp and the farm are looked at")
+print("PASSES Tent|Block.of.Fabric.* the cloth of a tent stops nothing, and its flat top is the rules' alone")
+print("PASSES Block.of.(Slate|Cobblestone) the roofs and chimneys of the other houses, which are steps to a bullet")
+print("PASSES Truss|Ceiling.*|TreeWood|Barn.* beams and branches over everybody's head")
+print("PASSES Chair|Churn|Crate|Tyre one walks through what is small: in a room nobody should be caught by a chair")
+print("PASSES Trailer|Pillar the shafts of the cart lie at one's shins, and the gate's pillar stands a hand above its wall")
+print("PASSES Door|Gate leaves that stand open, flat before a wall")

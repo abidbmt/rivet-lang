@@ -1,5 +1,5 @@
 use looks.{BONES, CHAPEL, HALL, Look, PASSAGE, STAIR, TREASURY}
-use map.{CELL, DEEP, WIDE, is_stone, marked, middle, square}
+use map.{CELL, DEEP, WIDE, is_pillar, is_stone, marked, middle, square}
 
 -- What the map's letters make: rooms and passages, their walls, and where their vaults meet. All of it in squares.
 
@@ -49,11 +49,6 @@ let BESIDE = 4 * CELL       -- what is so near is beside it
 -- How many of the four squares around are open.
 pub fn open_around(column: int, row: int) -> int {
     AROUND.count(|way| not is_stone(column + way.over, row + way.down))
-}
-
--- One stone by itself.
-pub fn is_pillar(column: int, row: int) -> bool {
-    is_stone(column, row) and open_around(column, row) == 4
 }
 
 -- A square with one way out: a niche in a passage, no width of it.

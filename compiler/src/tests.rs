@@ -1722,6 +1722,8 @@ struct Pool {
     /// How many tests there are, and how many results are in.
     all: usize,
     done: std::sync::atomic::AtomicUsize,
+    /// Whether it was said that the place has no server free to help.
+    told: AtomicBool,
 }
 
 impl Pool {
@@ -1731,6 +1733,7 @@ impl Pool {
             left: std::sync::Mutex::new(order.into()),
             servers: 1.into(),
             done: 0.into(),
+            told: false.into(),
         }
     }
 
@@ -1974,10 +1977,15 @@ impl<'a> Together<'a> {
             }
             if wait == 20 && !self.helps {
                 eprintln!(
-                    "{} of {} tests on Roblox are in, after {} s",
+                    "{} of {} tests on Roblox are in, after {} s{}",
                     self.pool.done.load(std::sync::atomic::Ordering::Relaxed),
                     self.pool.all,
-                    began.elapsed().as_secs()
+                    began.elapsed().as_secs(),
+                    if servers > 1 {
+                        format!(", on {servers} servers")
+                    } else {
+                        String::new()
+                    }
                 );
             }
             wait = if careful { 5 } else { (wait * 2).min(20) };
@@ -1995,24 +2003,34 @@ impl<'a> Together<'a> {
     /// and some are left. What it doesn't get to goes back.
     fn help(mut self, over: &std::sync::atomic::AtomicBool) -> Self {
         use std::sync::atomic::Ordering::Relaxed;
-        let began = std::time::Instant::now();
-        while began.elapsed() < ALONE_FOR {
-            if over.load(Relaxed) || self.pool.len() == 0 {
-                return self;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(200));
-        }
         (self.fresh, self.helps) = (false, true);
-        self.pool.servers.fetch_add(1, Relaxed);
-        if let Err(why) = self.go()
-            && self.servers > 0
-        {
-            eprintln!("a server that helped stopped: {}", why.text());
+        loop {
+            // The place may have no server free now, and one a little later.
+            let began = std::time::Instant::now();
+            while began.elapsed() < ALONE_FOR {
+                if over.load(Relaxed) || self.pool.len() == 0 {
+                    return self;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            self.pool.servers.fetch_add(1, Relaxed);
+            let went = self.go();
+            self.pool.servers.fetch_sub(1, Relaxed);
+            self.left.append(&mut self.again);
+            self.pool.give_back(&mut self.left);
+            match went {
+                Err(crate::cloud::Fail::Busy(why)) => {
+                    if !self.pool.told.swap(true, Relaxed) {
+                        eprintln!("no more servers yet to share the tests: {why}");
+                    }
+                }
+                Err(why) => {
+                    eprintln!("a server that helped stopped: {}", why.text());
+                    return self;
+                }
+                Ok(()) => return self,
+            }
         }
-        self.pool.servers.fetch_sub(1, Relaxed);
-        self.left.append(&mut self.again);
-        self.pool.give_back(&mut self.left);
-        self
     }
 
     /// Reads what a server says of itself before its first test.

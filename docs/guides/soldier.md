@@ -595,6 +595,7 @@ client fn draw(dt: number) {
 ```
 
 - `nearer` is the same number as in your `Rules`, which has none here, so 0: how many steps newer the place is than the look.
+- With `now.stay = true`, and `draw_only(numbers, there, stay: now.eye)`, whoever fell goes on lying there once they stand elsewhere: ten at most, for a minute and a half, and they go while nobody looks.
 - `show_shot` and `show_hit` make a gun jump and throw whoever is hit. Call them where the game hears of it.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
 

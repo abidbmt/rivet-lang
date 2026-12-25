@@ -151,6 +151,27 @@ jobs:
             printf '%s\n' "$bodies" | xargs -P 4 -n 1 "$RUNNER_TEMP/python/bin/python" tools/see_through.py --poses 12
           fi
 
+      # What is drawn against the rules' boxes, for the games a pull request changes, and for every one on main: a file of
+      # one game may be a link to another's.
+      - name: A wall stops a body and a bullet where it is drawn
+        if: env.SKIP == '' && matrix.part == 'games'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          RIVET: ${{ github.workspace }}/compiler/target/debug/rivet
+        run: |
+          games=
+          for file in tools/drawn/*.rivet; do
+            game=examples/$(basename "$file" .rivet)
+            links=$(find "$game" -type l -exec realpath --relative-to . {} +)
+            if [ -z "$PR" ] || [ -n "$(git diff --name-only HEAD^1 HEAD -- "$game" $links tools/drawn tools/drawn.py tools/weigh.py tools/watch.py)" ]; then
+              games="$games $game"
+            fi
+          done
+          if [ -n "$games" ]; then
+            python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install -q numpy embreex
+            printf '%s\n' $games | xargs -P 4 -n 1 "$RUNNER_TEMP/python/bin/python" tools/drawn.py
+          fi
+
       - name: The case tests, and the cheaters in the games
         if: env.SKIP == '' && matrix.part == 'cases'
         working-directory: compiler

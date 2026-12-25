@@ -193,16 +193,25 @@ fn by_what_it_holds(p: &Program, ty: TypeId) -> Option<bool> {
     copies(p, of, &mut Vec::new()).then_some(true)
 }
 
-fn is_entity(p: &Program, l: LocalId) -> bool {
+pub fn is_entity(p: &Program, l: LocalId) -> bool {
     let of = p.types.strip_optional(p.locals[l as usize].ty);
     matches!(p.types.get(of), Ty::Entity(_))
 }
 
-/// The entities among the names an `if` or `match` gives its parts.
+/// The entities among the names an `if` or `match` gives its parts, or a
+/// `for` its rows.
 pub fn entities(p: &Program, e: TExprId) -> Vec<LocalId> {
     let mut out = names_read(p, e);
+    if let Some(TStmt::Each { key, var, .. }) = body(p, e).and_then(|b| b.stmts.first()) {
+        out.extend(key.iter().chain(var));
+    }
     out.retain(|&l| is_entity(p, l));
     out
+}
+
+/// Whether a block makes a row for each of some entities.
+pub fn rows_of_entities(p: &Program, e: TExprId) -> bool {
+    is_rows(p, e) && !entities(p, e).is_empty()
 }
 
 /// Whether each name its head gives is an entity.
@@ -220,6 +229,18 @@ pub fn compared(p: &Program, e: TExprId) -> Vec<LocalId> {
         !class && !is_entity(p, l) && by_what_it_holds(p, ty).is_some()
     });
     out
+}
+
+/// Whether what follows `keys` is told of a change to `k`: one of them, or
+/// what one of their names holds.
+pub fn told(
+    holds: &HashMap<LocalId, BTreeSet<ShowKey>>,
+    keys: &BTreeSet<ShowKey>,
+    k: &ShowKey,
+) -> bool {
+    let within =
+        |n: &ShowKey| matches!(n, ShowKey::Local(l) if holds.get(l).is_some_and(|h| h.contains(k)));
+    keys.contains(k) || keys.iter().any(within)
 }
 
 /// The blocks that ask their head first, and are made again only when it
@@ -242,13 +263,13 @@ pub fn asks(
             .collect();
         // An entity is the very one, and a struct beside it what it holds.
         let how = how.is_some_and(|how| !how.contains(&true) || entities(p, e).is_empty());
-        let told = |k: &ShowKey| {
-            let within = |n: &ShowKey| matches!(n, ShowKey::Local(l) if holds.get(l).is_some_and(|h| h.contains(k)));
-            keys.contains(k) || keys.iter().any(within)
-        };
         one && how
             && held.get(&e) != Some(&Hold::Inside)
-            && !own.get(&e).into_iter().flatten().any(told)
+            && !own
+                .get(&e)
+                .into_iter()
+                .flatten()
+                .any(|k| told(holds, keys, k))
     };
     let blocks = found.remakes.iter().filter(|(e, _)| !is_rows(p, *e));
     blocks
