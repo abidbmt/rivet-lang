@@ -7,17 +7,19 @@ use world.{drawn_at}
 -- The missiles and the flares as one sees them: the body, its fire for five seconds, and the smoke that stays behind.
 
 -- Smoke along a way: a puff every so many studs, each from a place of its own, since something as fast as a missile is 60
--- studs farther in the next frame.
+-- studs farther in the next frame. Puffs less than two thirds of their width apart run together, wider apart they show as beads.
 struct Smoke {
     mouths: [ParticleEmitter]
     next: int = 1
     each: number
     last: Vector3? = nil
 
-    fn along(self, to: Vector3) {
+    -- `off` studs from the eye. Far off, where a bead is too small to see, as few as two in five do.
+    fn along(self, to: Vector3, off: number) {
         let from = self.last ?? to
         let way = to - from
-        let many = math.min(math.floor(way.Magnitude / self.each), self.mouths.len())
+        let each = self.each * math.clamp(off / 250, 1, 2.5)
+        let many = math.min(math.floor(way.Magnitude / each), self.mouths.len())
 
         if self.last != nil and many < 1 {
             return
@@ -208,7 +210,7 @@ pub client fn show_missile(id: int, missile: Missile, clock: number, eye: Vector
     }
 
     if burns {
-        its.smoke.along(at - way * (its.body.Size.Z / 2 + 2))
+        its.smoke.along(at - way * (its.body.Size.Z / 2 + 2), (at - eye).Magnitude)
     }
 }
 
@@ -228,7 +230,7 @@ client fn new_one(missile: Missile) -> Seen {
             fire(mouth, Color3.fromRGB(255, 236, 200), 1.5, 0.5, 0.1, 0.05, 70, 120),
         ],
         light: PointLight(Color: Color3.fromRGB(255, 200, 120), Brightness: 4, Range: 30, Parent: mouth),
-        smoke: smoke(12, 9, 2.2, 17, 0.45, 6),
+        smoke: smoke(20, 3.5, 5, 17, 0.6, 6),
         size: body.Size,
         was: missile.copy(),
     )
@@ -257,7 +259,7 @@ pub client fn light_flare(flare: Flare) {
                 fire(part, Color3.fromRGB(255, 246, 225), 3.4, 2.2, 0.05, 0.07, 0, 50),
             ],
             light: PointLight(Color: Color3.fromRGB(255, 220, 170), Brightness: 6, Range: 40, Parent: part),
-            smoke: smoke(8, 7, 1.6, 10, 0.5, 3),
+            smoke: smoke(12, 2.5, 3.5, 10, 0.6, 3),
         ),
     )
 }
@@ -291,7 +293,7 @@ pub client fn show_flares(clock: number, eye: Vector3, moved: bool) {
         }
 
         if bright > 0 {
-            it.smoke.along(at)
+            it.smoke.along(at, (at - eye).Magnitude)
         }
     }
 }

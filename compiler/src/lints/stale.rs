@@ -40,7 +40,7 @@ impl Linter<'_> {
         let waits: OnceCell<Waits> = OnceCell::new();
         let mut found = Vec::new();
 
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for (i, s) in b.stmts.iter().enumerate() {
                 let TStmt::Let { local, value, .. } = s else {
                     continue;

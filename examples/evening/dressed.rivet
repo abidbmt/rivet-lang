@@ -149,20 +149,14 @@ fn wood(box: Box[Stuff]) -> Face {
     }
 }
 
--- The telephone, from pole to pole.
-fn wires(dressed: Dressed) {
+-- The telephone's poles. wires.rivet hangs the wires.
+fn telephone(dressed: Dressed) {
     let all = poles(road())
-    let high = Vector3.yAxis * 7.27
 
     for (i, at) in all.enumerate() {
         let next = if i < all.len() { all[i + 1] } else { at * 2 - all[i - 1] }
         let way = CFrame.lookAlong(Vector3.zero, next - at)
         dressed.country.push(Stood(name: "Pole", at: way * CFrame.Angles(0, math.pi / 2, 0) + at))
-
-        if i < all.len() {
-            let turned = way * CFrame.Angles(0, math.pi / 2, 0)
-            dressed.country.push(Stood(name: "PoleWires", at: turned + (at + next) / 2 + high, size: Vector3((next - at).Magnitude / 42, 1, 1)))
-        }
     }
 }
 
@@ -245,7 +239,7 @@ pub fn dress(field: Field) -> Dressed {
         }
     }
 
-    wires(dressed)
+    telephone(dressed)
     ruts(dressed)
     dressed
 }

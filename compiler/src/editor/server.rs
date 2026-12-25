@@ -12,9 +12,7 @@
 //! says, a moment later.
 
 use std::cell::RefCell;
-use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
-use std::hash::{Hash, Hasher};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -26,7 +24,7 @@ use super::{cases, complete, fixes, forms, library, outline, sent, sides, signat
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
 use crate::names::Sym;
-use crate::project::Use;
+use crate::project::Uses;
 use crate::source::{SourceFile, Span};
 use crate::typed::Side;
 
@@ -168,9 +166,8 @@ struct Server {
     marks: bool,
     /// The open files that have marks.
     marked: HashSet<String>,
-    /// Each file's `use`s, by a hash of its text, so a check reads again
-    /// only the files that changed.
-    uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
+    /// Each file's `use`s, so a check reads again only the files that changed.
+    uses: RefCell<Uses>,
 }
 
 impl Default for Server {
@@ -430,22 +427,11 @@ impl Server {
                 {
                     given.insert(name, t.to_string());
                 }
-                let mut cache = self.uses.borrow_mut();
-                if cache.len() > 4096 {
-                    cache.clear();
-                }
-                let mut uses = |text: &str| {
-                    let mut h = DefaultHasher::new();
-                    text.hash(&mut h);
-                    cache
-                        .entry(h.finish())
-                        .or_insert_with(|| crate::project::uses_of(text))
-                        .clone()
-                };
+                let mut uses = self.uses.borrow_mut();
                 let (loaded, repairs) = crate::project::load_repaired(given, &mut |given| {
                     crate::project::load_using(dir, given, &mut uses)
                 });
-                drop(cache);
+                drop(uses);
                 match loaded {
                     Ok(file) => {
                         let uris = file
@@ -604,10 +590,19 @@ impl Server {
             let Ok(Loaded { file, .. }) = self.load(&key, None) else {
                 continue;
             };
-            let turn = self.units.get(&key).map_or(0, |u| u.turn);
+            let unit = self.units.get_mut(&key);
+            let turn = unit.as_ref().map_or(0, |u| u.turn);
+            let checked = unit
+                .and_then(|u| u.now.as_mut())
+                .filter(|a| a.file.text == file.text)
+                .and_then(|a| a.checked.take());
             let to = to.clone();
             std::thread::spawn(move || {
-                if let Err(diags) = crate::compile_sides(&file, crate::optimize::Level::O1) {
+                let written = match checked {
+                    Some(program) => crate::past_checks(program, &file),
+                    None => crate::compile_sides(&file, crate::optimize::Level::O1).map(drop),
+                };
+                if let Err(diags) = written {
                     let _ = to.send(Said::Written(key, turn, diags));
                 }
             });

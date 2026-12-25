@@ -335,7 +335,7 @@ impl<'a> Linter<'a> {
         for f in &p.fns {
             runs.push((&f.body, !crate::follow::holds_instance(p, f.ret)));
         }
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 if let TStmt::On { body, .. }
                 | TStmt::After { body, .. }

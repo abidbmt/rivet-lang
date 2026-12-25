@@ -20,7 +20,7 @@ use programs.{holder}
 use rounds.{EXPLOSIVE, SOLID}
 use front.{peace}
 use seats.{get_out, led_by, man_led_by, numbered, sit, take_seat}
-use sounds.{LOST}
+use sounds.{LOST, POPS}
 use shells.{fly, laid, speed_at}
 use story.{able, story}
 use things.{Car}
@@ -194,9 +194,9 @@ fn put(number: int, x: number, z: number, yaw: number) {
     mover.near.what = .Car(there)
 }
 
--- How many cars the player heard blow up.
-client remote fn blew_up() -> int {
-    heard.count(|it| it.recording == LOST)
+-- How many cars the player heard blow up, and how many rounds go off in them after that.
+client remote fn blew_up() -> (int, int) {
+    (heard.count(|it| it.recording == LOST), heard.count(|it| it.recording == POPS))
 }
 
 test("who jumped out of a burning car comes back to its next one, and the driver's key leaves a dead one") {
@@ -222,8 +222,12 @@ test("who jumped out of a burning car comes back to its next one, and the driver
 
     expect(car_now(number).lost and man_led_by(ana)!.out)
     await task.wait(1)
-    expect(await blew_up(ana) == 1)
-    await task.wait(5)
+    let (cars, rounds) = await blew_up(ana)
+    expect(cars == 1 and rounds == 0)
+    await task.wait(3)
+    let (_, rounds) = await blew_up(ana)
+    expect(rounds > 0)
+    await task.wait(2)
 
     for (player, place) in [(ana, 1), (ben, 2)] {
         let man = man_led_by(player)!
