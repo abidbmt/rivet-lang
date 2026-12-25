@@ -8,7 +8,7 @@ use mates.{lend_hands, mind_crew, needs_hands}
 use miss.{stopped_before}
 use pilot.{Driver, drive_to, stand}
 use pointing.{asked}
-use seats.{crew_of, numbered, sit, sits_in}
+use seats.{crew_of, man_led_by, numbered, sit, sits_in}
 use things.{Mover, Side}
 use umpire.{hits, station}
 
@@ -21,9 +21,8 @@ let SHAKEN = 12          -- seconds after a hit until its crew gets out to mend 
 -- Metres. The next place that they hold is farther from the last one than that, so a player fights one place at a time.
 let HOLDERS_SEE = 330
 
--- Metres a second, of a truck that comes to meet us.
-let BEGINS = 3           -- seconds a player's new car stands before it drives off
-let HURRY = 12
+let BEGINS = 9           -- seconds a player's new car stands at most, until they see the valley
+let HURRY = 12           -- metres a second, of a truck that comes to meet us
 
 struct Trip {
     number: int
@@ -78,6 +77,21 @@ pub fn friend(x: number, way: number) -> int {
     fighters.push(fighter)
     friends.push(fighter)
     number
+}
+
+-- Whether a players' car still waits until they see something.
+pub fn waits(number: int) -> bool {
+    now < (friends.find(|friend| friend.number == number)?.begins ?? 0)
+}
+
+-- The valley is there for him, so his car drives off.
+@limit(per_second: 1)
+pub server remote fn sees_valley(player: Player) {
+    let number = (man_led_by(player)?.seat ?? return).car
+
+    if let friend = friends.find(|friend| friend.number == number) {
+        friend.begins = math.min(friend.begins, now + RATE)
+    }
 }
 
 -- The program at that wheel drives there, and up and down between there and `back`. Whoever watches at the end of his last

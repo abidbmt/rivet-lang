@@ -10,9 +10,9 @@ use harm.{harm_of}
 use hit.{Machine, State, state}
 use miss.{tell_misses, tell_wreck}
 use picture.{Picture, picture_of, show_picture}
-use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
+use seats.{crew_of, free, fresh, man_led_by, numbered, others, park, sit}
 use story.{able, hopeless, story, useless}
-use things.{Car, Mark, Mover, Side, car_of, man_of}
+use things.{Car, Gun, Mark, Mover, Side, car_of, man_of}
 use vehicle.{wheel_of}
 use wear.{hurt_engine, wear}
 use wounds.{Wounds}
@@ -21,8 +21,12 @@ use wounds.{Wounds}
 -- leaves, and a new one for its crew.
 
 let LEAVES = 5           -- seconds until a crew leaves a car that can neither drive nor fire
-let AGAIN = 8            -- seconds until a crew has a new vehicle
+pub let AGAIN = 5        -- seconds until a crew has a new vehicle
 let APART = 7            -- metres between two vehicles that begin
+let PAST = 18            -- and between one and a wreck, so that he can steer round it
+let QUIET = 150          -- metres from a new car to the nearest of the other side
+let BACK = 25            -- metres at a time that it begins further back for that
+let END = 700            -- metres, as far as a car begins
 let EVERY = 12           -- steps from one look at what wears on to the next
 let WRECKS = 6           -- that stay; the oldest goes for a new one
 
@@ -240,7 +244,7 @@ fn begin_again(post: Post, mover: Mover) {
     leave_wreck(mover)
     mend(post.number)
     restock(post.number)
-    mover.near.what = .Car(fresh(post.model, post.number, free_from(post.x, post.way, but: post.number), post.side, post.way))
+    mover.near.what = .Car(fresh(post.model, post.number, free_from(quiet_from(post), post.way, but: post.number), post.side, post.way))
 
     let back = post.crew.filter(|one| {
         let (man, _) = one
@@ -249,8 +253,12 @@ fn begin_again(post: Post, mover: Mover) {
     })
 
     for (man, _) in back {
-        man_of(man.near)!.wounds = Wounds()
-        man_of(man.near)!.out = false
+        let it = man_of(man.near)!
+        it.wounds = Wounds()
+        it.out = false
+
+        -- Whoever had begun to load in the lost one has a shell in this.
+        it.gun = Gun()
     }
 
     -- Players first: the programs make room for them.
@@ -283,6 +291,19 @@ fn leave_wreck(mover: Mover) {
     }
 }
 
+-- Where a new one begins, so far back that none of the other side is near.
+fn quiet_from(post: Post) -> number {
+    var x = post.x
+
+    while math.abs(x) < END and others(post.number).any(|car| {
+        not car.lost and car.side != post.side and math.abs(car.motion.at.X - x) < QUIET
+    }) {
+        x -= post.way * BACK
+    }
+
+    math.clamp(x, -END, END)
+}
+
 -- Where nothing else stands on the road, from a place back.
 fn free_from(from: number, way: number, but: int = 0) -> number {
     var x = from
@@ -292,7 +313,7 @@ fn free_from(from: number, way: number, but: int = 0) -> number {
 
         if not arena.at.things().any(|mover| {
             let car = car_of(mover.near) ?? return false
-            car.number != but and (car.motion.at.Position - at).Magnitude < APART
+            car.number != but and (car.motion.at.Position - at).Magnitude < if car.lost { PAST } else { APART }
         }) {
             return x
         }
