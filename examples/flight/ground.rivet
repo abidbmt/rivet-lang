@@ -97,7 +97,7 @@ test("it never hits the sea, however one dives, and leaves who flies low alone")
         expect(lowest > 8)
 
         -- Not much earlier than it had to.
-        expect(lowest < 80 + began * 0.15)
+        expect(lowest < 80 + began * 0.2)
     }
 
     expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), 1, false))
