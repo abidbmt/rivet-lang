@@ -240,17 +240,25 @@ pub struct Trooper {
     -- When he last saw anybody of theirs himself.
     saw: number = -1000
 
-    -- Until when a bullet that passed keeps them down, when they last fired, when a bullet last hit them, and when they
-    -- last looked for a place to fire from.
+    -- Until when a bullet that passed keeps them down, when they last fired, when a bullet last hit them, when they were
+    -- last given a place, and when they last looked for another in vain.
     scared: number = -1000
     fired: number = -1000
     struck: number = -1000
     shots: int = 0
     placed: number = -1000
+    sought: number = -1000
 
     -- Who hit them last, and what their mates last knew of how they are.
     hit_by: int = 0
     known_as: State = .Fit
+
+    -- Which side he watches of a place that they hold, or `nil` for whoever looks ahead.
+    watches: Vector3? = nil
+
+    -- Of a program, which player he takes along, and of a player, when a mate last told them what to do.
+    minds: int = 0
+    told: number = -1000
 
     fn leads(self) -> bool {
         self.role == .Leader
@@ -297,6 +305,10 @@ pub struct Trooper {
             Along(way) => way.len() > 0 and (way[way.len()].at - self.at).Magnitude > 1.5 * METRE
             _ => false
         }
+    }
+
+    fn first_name(self) -> string {
+        string.split(self.name, " ")[1]
     }
 
     fn last_name(self) -> string {
@@ -393,6 +405,10 @@ pub struct Squad {
 
     -- How many of theirs have fallen since the first was seen, as far as they know.
     felled: int = 0
+
+    -- While it holds a place: when it saw them come, and whether nobody fires until its leader says so.
+    came: number? = nil
+    quiet: bool = false
 
     -- Where it falls back to, when too few of it are left.
     falls_back_to: Vector3? = nil

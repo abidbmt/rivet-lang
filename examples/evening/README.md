@@ -52,6 +52,8 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 
 - **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
 - **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. [plans.rivet](plans.rivet) holds it.
+- **A player has a part in it.** Whoever is nearest calls them by name to the wall, shows them whom to fire at, and takes them along when they go in ([beside.rivet](beside.rivet)).
+- **A place that is taken is held.** The leader says who watches which side, and nobody fires before those who come are near or fire themselves ([holds.rivet](holds.rivet)). They come straight on or from one side, and an attack that gets nowhere goes back after four minutes.
 - **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires.
 - **The way round is looked for**, not drawn: the one they see least of, to a place from which one sees into theirs. In the farm's fields they see about a fifth of it.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
@@ -118,6 +120,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [plans.rivet](plans.rivet), [calls.rivet](calls.rivet) | How a squad fights: its leader's plan, each man's part in it, and what they say aloud |
+| [beside.rivet](beside.rivet), [holds.rivet](holds.rivet) | What a squad tells the player in it, and how it holds a place |
 | [places.rivet](places.rivet), [scouts.rivet](scouts.rivet) | What a place is worth to somebody who fights, and the way round that is seen least |
 | [eyes.rivet](eyes.rivet), [aimers.rivet](aimers.rivet) | What a program sees, and what its hands do with the gun |
 | [weather.rivet](weather.rivet) | The hour, the haze and how far one sees by them, from [rivet.sky](../../framework/sky.rivet) |
