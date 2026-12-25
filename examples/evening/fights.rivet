@@ -294,7 +294,20 @@ fn seen_over(evening: Evening, her: Trooper, him: Trooper, crouch: number) -> in
     seen
 }
 
-test("who crouches behind a wall isn't seen over it, and who is shot at in the open lies down") {
+-- How far he crouches and lies after two seconds under fire in the open.
+fn gets_down(evening: Evening, man: Trooper) -> (number, number) {
+    let body = arena.at.thing(man.id)!.near.body
+
+    for _ in 1..2 * RATE {
+        man.scared = evening.clock + 1
+        man.task = .Post(body.at, -Vector3.zAxis, false)
+        await task.wait(1 / RATE)
+    }
+
+    (body.crouch, body.prone)
+}
+
+test("who crouches behind a wall isn't seen over it, and who is shot at in the open gets down") {
     at_peace(evening, plan)
     let ana = await join("Ana")
     await task.wait(1)
@@ -312,14 +325,11 @@ test("who crouches behind a wall isn't seen over it, and who is shot at in the o
     print("he sees her in {low} of 6 seconds behind the wall, and in {up} once she stands")
     expect(low == 0 and up >= 3)
 
-    -- Bullets pass him, with nothing to go behind.
-    let his = arena.at.thing(him.id)!.near.body
+    -- Bullets pass him, with nothing to go behind. Theirs go on the knee, ours lie down.
+    let (kneels, flat) = await gets_down(evening, him)
+    expect(kneels == 1 and flat == 0)
 
-    for _ in 1..2 * RATE {
-        him.scared = evening.clock + 1
-        him.task = .Post(his.at, -Vector3.zAxis, false)
-        await task.wait(1 / RATE)
-    }
-
-    expect(his.prone == 1)
+    let mate = evening.men.find(|man| man.side == .South and man.player == nil)!
+    let (_, lies) = await gets_down(evening, mate)
+    expect(lies == 1)
 }
