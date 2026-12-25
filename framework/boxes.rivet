@@ -175,8 +175,14 @@ pub struct Boxes[S]: Ground + Walls {
     ground: S
     stops: fn(S) -> bool
 
+    -- What of the rest stops a body all the same, as a thick hedge does: a bullet goes through, and nobody hides inside.
+    bars: fn(S) -> bool = |_| false
+
     boxes: [Box[S]] = []
     cells: [int: [Box[S]]] = [:]
+
+    -- What stops a body.
+    bodies: [int: [Box[S]]] = [:]
 
     -- The same with what only hides among them, for who sees whom.
     hides: [int: [Box[S]]] = [:]
@@ -212,9 +218,14 @@ pub struct Boxes[S]: Ground + Walls {
         self.boxes.push(made)
         self.place(made, self.hides)
         let stops = self.stops
+        let bars = self.bars
 
         if stops(stuff) {
             self.place(made, self.cells)
+        }
+
+        if stops(stuff) or bars(stuff) {
+            self.place(made, self.bodies)
         }
     }
 
@@ -240,7 +251,7 @@ pub struct Boxes[S]: Ground + Walls {
 
     -- What may touch somebody who stands here.
     fn near(self, x: number, z: number) -> [Box[S]] {
-        self.cells[math.floor(x / CELL) * 1000 + math.floor(z / CELL)] ?? self.none
+        self.bodies[math.floor(x / CELL) * 1000 + math.floor(z / CELL)] ?? self.none
     }
 
     -- Whether anything stands in a round column from `low` to `high`.
