@@ -192,30 +192,31 @@ def build(state):
     print(f"{OUT}: {len(files)} files, {sum((OUT / f).stat().st_size for f in files) / 1e6:.1f} MB, from {commit}")
 
 
-def newest_green():
-    """The newest commit of main whose checks pass, once those that run now have ended."""
+def green():
+    """The newest of main's commits whose checks have passed, or None."""
     import land
 
-    def tests(sha):
+    for sha in git("log", "-20", "--format=%H", "origin/main").split("\n"):
         runs = land.get(f"repos/{land.REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
-        return [r for r in runs if r["name"].startswith("tests")]
-
-    def newest():
-        return git("log", "-20", "--format=%H", "origin/main").split("\n")
-
-    # Main's newest merge is checked, and those that a newer one overtook are not.
-    for sha in newest():
-        runs = tests(sha)
-        if not runs or any(r["status"] != "completed" for r in runs):
-            land.wait_for_checks(sha, f"main's checks on {sha[:10]}")
-        break
-    for sha in newest():
-        ended = [r["conclusion"] for r in tests(sha) if r["status"] == "completed"]
-        if "success" in ended and all(c in land.PASSED for c in ended) and len(ended) == len(tests(sha)):
-            return sha
+        runs = [r for r in runs if r["name"].startswith("tests")]
+        ended = [r["conclusion"] for r in runs if r["status"] == "completed"]
         if any(c not in land.PASSED for c in ended):
             print(f"main's checks fail on {sha[:10]}, so an older commit is published: see to it")
-    sys.exit("none of main's last 20 commits has passed its checks")
+        elif "success" in ended and len(ended) == len(runs):
+            return sha
+    return None
+
+
+def newest_green():
+    """The commit to publish. It waits for checks that run only when main's newest commit says something that the
+    newest green one doesn't: main gets a merge every few minutes, and most change nothing here."""
+    import land
+
+    sha, newest = green(), git("rev-parse", "origin/main")
+    if sha is None or git("diff", "--name-only", sha, newest, "--", "docs", "language.md", "site"):
+        land.wait_for_checks(newest, f"main's checks on {newest[:10]}")
+        sha = green()
+    return sha or sys.exit("none of main's last 20 commits has passed its checks")
 
 
 def publish(state):

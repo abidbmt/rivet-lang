@@ -13,7 +13,7 @@ python3 site/page.py publish      # builds and checks main's newest green commit
 python3 site/page.py published    # after that call: writes down what is published now
 ```
 
-`publish` needs a checkout with nothing uncommitted, and comes back to its branch by itself. It waits for the checks that run on main, so don't wait for them first. Then make the call it prints: `publish_files` is a tool of the session's, which no script can call.
+`publish` needs a checkout with nothing uncommitted, and comes back to its branch by itself. It waits for main's checks when what they check has newer docs, so don't wait for them first. Then make the call it prints: `publish_files` is a tool of the session's, which no script can call.
 
 To see a change of your own before it lands:
 
