@@ -1,0 +1,205 @@
+-- What the upper body of somebody with a rifle does by itself: the head and the back on the way over a wall, the head and
+-- the gun while the magazine is changed or looked at, and the free hand on the wall and in a run. Each is where it wants to
+-- be at a moment, and the springs of rivet.rifle and rivet.hands go after it, so nothing starts or stops at once.
+--
+--     use rivet.upper.{over_wall}
+--
+--     let (bow, head) = over_wall(0.4)
+--     print("so far down and ahead: {bow}, the head turned by {head}")
+
+use rivet.spring.{eased}
+
+-- A number that goes through its keys, (seconds, number), without stopping at them: only where it turns round, and at
+-- its ends, does it stand still for a moment.
+struct Way {
+    keys: [(number, number)]
+
+    fn at(self, seconds: number) -> number {
+        let keys = self.keys
+
+        for i in 2..keys.len() {
+            let (till, value) = keys[i]
+
+            if seconds < till {
+                let (from, last) = keys[i - 1]
+                let takes = till - from
+                let t = math.clamp((seconds - from) / takes, 0, 1)
+                let back = 1 - t
+                let goes = t * t * (3 - 2 * t)
+                return math.lerp(last, value, goes) + (self.slope(i - 1) * back - self.slope(i) * t) * t * back * takes
+            }
+        }
+
+        let (_, value) = keys[keys.len()]
+        value
+    }
+
+    -- How fast it goes through a key.
+    fn slope(self, i: int) -> number {
+        if i == 1 or i == self.keys.len() {
+            return 0
+        }
+
+        let ((before, a), (at, b), (after, c)) = (self.keys[i - 1], self.keys[i], self.keys[i + 1])
+        let (comes, goes) = ((b - a) / (at - before), (c - b) / (after - at))
+        if comes * goes > 0 { 2 * comes * goes / (comes + goes) } else { 0 }
+    }
+}
+
+-- Three of them as one: a place, or a turn.
+struct Path {
+    x: Way
+    y: Way
+    z: Way
+
+    fn at(self, seconds: number) -> Vector3 {
+        Vector3(self.x.at(seconds), self.y.at(seconds), self.z.at(seconds))
+    }
+}
+
+-- Over a wall, by the share of the whole way: down to spring, low over the edge on a stiff arm, and down again to land.
+-- The place is (right, up, back) in studs, the turn (up, left, roll left) in degrees.
+let OVER_BOW = Path(
+    x: Way(keys: [(0, 0), (0.3, 0.12), (0.6, 0.3), (0.85, 0.05), (1, 0)]),
+    y: Way(keys: [(0, 0), (0.1, -0.45), (0.3, 0), (0.58, -0.75), (0.82, -0.3), (1, -0.6)]),
+    z: Way(keys: [(0, 0), (0.12, -0.25), (0.5, 0.1), (1, 0)]),
+)
+
+let OVER_HEAD = Path(
+    x: Way(keys: [(0, 0), (0.1, -9), (0.32, -13), (0.6, -5), (0.82, -12), (1, 0)]),
+    y: Way(keys: [(0, 0), (0.25, 4), (0.6, -3), (1, 0)]),
+    z: Way(keys: [(0, 0), (0.16, 2.5), (0.52, -8), (0.8, -3), (1, 0)]),
+)
+
+pub fn over_wall(share: number) -> (Vector3, Vector3) {
+    (OVER_BOW.at(share), OVER_HEAD.at(share))
+}
+
+-- How firmly the free hand is on the wall, from 0 to 1.
+let ON_WALL = Way(keys: [(0.02, 0), (0.17, 1), (0.56, 1), (0.76, 0)])
+
+pub fn on_wall(share: number) -> number {
+    ON_WALL.at(share)
+}
+
+-- What the head does while the hands change the magazine: down to the well, aside to the pouch, back to the well.
+let CHANGE_HEAD = Path(
+    x: Way(keys: [(0, 0), (0.25, -2.6), (0.6, -1.4), (1.05, -2.2), (1.7, -3.4), (2.1, -0.6), (2.4, 0)]),
+    y: Way(keys: [(0, 0), (0.3, -0.8), (0.95, 2.6), (1.5, 0.6), (1.8, -0.8), (2.3, 0)]),
+    z: Way(keys: [(0, 0), (0.3, -1.4), (0.9, 1.2), (1.7, -1.6), (2.2, 0)]),
+)
+
+-- And while a magazine is looked at: to the hand, and back to the gun.
+let LOOK_HEAD = Path(
+    x: Way(keys: [(0, -1.5), (0.4, -2.6), (0.8, -1.8), (1.2, -3), (1.6, 0)]),
+    y: Way(keys: [(0, 0), (0.45, 3.4), (1, 2.8), (1.35, -0.6), (1.7, 0)]),
+    z: Way(keys: [(0, 0), (0.5, -2.2), (0.95, 0.6), (1.4, -1), (1.7, 0)]),
+)
+
+-- The change with an empty gun has its moments later: at which moment of the other one it is.
+let AS_FULL = Way(keys: [(0, 0), (0.46, 0.33), (1.95, 1.8), (2.32, 2.15), (3.02, 2.85)])
+
+fn as_full(age: number, empty: bool) -> number {
+    if empty { AS_FULL.at(age) } else { age }
+}
+
+pub fn head_at_change(age: number, empty: bool) -> Vector3 {
+    CHANGE_HEAD.at(as_full(age, empty))
+}
+
+pub fn head_at_look(age: number) -> Vector3 {
+    LOOK_HEAD.at(age)
+}
+
+-- What a run does to the head: it rolls over the foot that bears, and nods as each comes down.
+pub fn head_in_run(phase: number) -> Vector3 {
+    Vector3(0.55 * math.cos(2 * phase), 0.5 * math.sin(phase + 0.4), 1.1 * math.sin(phase))
+}
+
+-- How hard the ground is felt, from 0 to 1, twice in each stride: a short blow, and a longer way up.
+pub fn footfall(phase: number) -> number {
+    let up = 0.5 + 0.5 * math.cos(2 * phase)
+    up * math.sqrt(up)
+}
+
+-- The gun in the change: where it goes against the place it has at the shoulder, and how it turns. It tips over to show
+-- its well, goes down with the hand that pulls, comes up lighter, sinks while the other is at the pouch, and is pushed up.
+let CHANGE_MOVE = Path(
+    x: Way(keys: [(0, 0), (0.22, -0.12), (0.4, -0.05), (0.62, -0.17), (1.1, -0.1), (1.6, -0.17), (1.95, -0.08), (2.25, 0)]),
+    y: Way(keys: [(0, 0), (0.24, 0.42), (0.4, 0.27), (0.62, 0.45), (1.1, 0.31), (1.6, 0.46), (1.8, 0.4), (1.88, 0.56), (2.25, 0)]),
+    z: Way(keys: [(0, 0), (0.3, -0.1), (0.42, 0), (0.7, -0.13), (1.1, -0.02), (1.65, -0.16), (2.25, 0)]),
+)
+
+let CHANGE_TURN = Path(
+    x: Way(keys: [(0, 0), (0.22, 13), (0.4, 7), (0.62, 15), (1.1, 8), (1.6, 17), (1.79, 14), (1.88, 21), (2.12, 3), (2.18, 6), (2.4, 0)]),
+    y: Way(keys: [(0, 0), (0.3, -7), (0.62, -2), (1.1, -8), (1.65, -4), (2.2, 0)]),
+    z: Way(keys: [(0, 0), (0.28, -24), (0.6, -14), (1.1, -17), (1.65, -27), (1.9, -18), (2.13, -6), (2.4, 0)]),
+)
+
+let LOOK_MOVE = Path(
+    x: Way(keys: [(0, -0.12), (0.5, -0.02), (0.95, -0.08), (1.3, -0.15), (1.7, 0)]),
+    y: Way(keys: [(0, 0.4), (0.45, 0.2), (0.9, 0.27), (1.28, 0.43), (1.38, 0.52), (1.7, 0)]),
+    z: Way(keys: [(0, -0.1), (0.5, 0.06), (1.2, -0.12), (1.7, 0)]),
+)
+
+let LOOK_TURN = Path(
+    x: Way(keys: [(0, 12), (0.45, 4), (0.9, 7), (1.28, 15), (1.38, 19), (1.62, 3), (1.75, 0)]),
+    y: Way(keys: [(0, -5), (0.5, -11), (0.95, -8), (1.35, -4), (1.7, 0)]),
+    z: Way(keys: [(0, -20), (0.5, -9), (0.95, -13), (1.3, -24), (1.7, 0)]),
+)
+
+pub fn gun_at_change(age: number, empty: bool) -> (Vector3, Vector3) {
+    let age = as_full(age, empty)
+    (CHANGE_MOVE.at(age), CHANGE_TURN.at(age))
+}
+
+-- From 0 to 1: how much the hand with the magazine goes by the body, not by the gun.
+let APART = Way(keys: [(0.4, 0), (0.62, 1), (1.45, 1), (1.7, 0)])
+
+pub fn apart(age: number, empty: bool) -> number {
+    APART.at(as_full(age, empty))
+}
+
+let APART_LOOKING = Way(keys: [(0, 0), (0.3, 1), (0.95, 1), (1.22, 0)])
+
+pub fn apart_looking(age: number) -> number {
+    APART_LOOKING.at(age)
+}
+
+-- A magazine in the hand that looks at it, against the place the clip has it at: up to the eye, tipped to show the
+-- rounds, turned to its side, weighed once, and back.
+let WEIGHED_MOVE = Path(
+    x: Way(keys: [(0, 0), (0.3, -0.5), (0.55, -0.38), (0.95, -0.5), (1.22, 0)]),
+    y: Way(keys: [(0, 0), (0.3, 0.72), (0.5, 0.6), (0.68, 0.66), (0.76, 0.5), (0.88, 0.68), (1.22, 0)]),
+    z: Way(keys: [(0, 0), (0.34, -0.2), (0.7, -0.05), (1.22, 0)]),
+)
+
+let WEIGHED_TURN = Path(
+    x: Way(keys: [(0, 0), (0.32, 24), (0.55, 13), (0.7, 17), (0.78, 7), (0.9, 14), (1.2, 0)]),
+    y: Way(keys: [(0, 0), (0.36, -10), (0.7, 24), (0.95, 16), (1.2, 0)]),
+    z: Way(keys: [(0, 0), (0.26, 8), (0.62, -20), (0.92, -9), (1.2, 0)]),
+)
+
+pub fn weighed(age: number) -> (Vector3, Vector3) {
+    (WEIGHED_MOVE.at(age), WEIGHED_TURN.at(age))
+}
+
+pub fn gun_at_look(age: number) -> (Vector3, Vector3) {
+    (LOOK_MOVE.at(age), LOOK_TURN.at(age))
+}
+
+-- A hand by where it points: its place, its fingers and its palm. Its own space has the thumb to the right, the
+-- fingers down and the palm behind.
+pub fn hand_at(place: Vector3, fingers: Vector3, palm: Vector3) -> CFrame {
+    let along = fingers.Unit
+    let faces = (palm - along * palm.Dot(along)).Unit
+    CFrame.fromMatrix(place, (-along).Cross(faces), -along, faces)
+}
+
+-- The free hand in a run, from the eye: up before the chest and back beside the hip, once in each stride.
+pub fn pumped(phase: number) -> CFrame {
+    let up = eased(0.5 + 0.5 * math.sin(phase - 0.5))
+    let place = Vector3(-0.95 + 0.4 * up, -1.65 + 1.05 * up, -0.5 - 1.05 * up)
+    let fingers = Vector3(0.15 + 0.2 * up, -0.35 + 1.15 * up, -1 + 0.35 * up)
+    hand_at(place, fingers, Vector3(1, 0.1, 0.35))
+}

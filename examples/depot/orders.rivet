@@ -9,7 +9,7 @@ use squads.{Squad, Kind, Field, Order, Task, right_of, width}
 let GAP = 16            -- studs between two lines of a row
 let ABREAST = 6         -- squads in a row at most, when nobody says how wide
 let WIDE = 1.5          -- how much wider than deep a crowd of squads stands
-let ALONG = 21          -- studs a second: a car among men
+let ALONG = 25          -- studs a second: a car among men
 let WAITING = 20        -- orders one after another that a squad remembers: more are left out
 
 -- One of those an order is for, as the server and a player's own screen both know it.

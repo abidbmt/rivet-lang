@@ -24,6 +24,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
+| [holding.rivet](holding.rivet) | What the fight is for: the side that holds the farm for three minutes wins |
 | [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player sees and is told when they die, and what each part of the farm is called |
 | [again.rivet](again.rivet) | A death again: K after it shows its last seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
 | [remember.rivet](remember.rivet), [aimed.rivet](aimed.rivet) | What a death is shown from: each frame your own screen drew, and each step of how whoever shot looked and held the gun |

@@ -5,7 +5,7 @@ use keys.{hand_key, map_key, reading}
 use numbers.{METRE, numbers}
 use people.{Role}
 use rivet.window.{fit, room}
-use told.{middle, width}
+use told.{large, middle, width}
 use twenty.{now}
 
 -- The first words of a life: who one is, what the evening is about, and what comes next. They stay until they were
@@ -122,7 +122,7 @@ client fn first() -> ScreenGui {
                     TextColor3: Color3.fromRGB(235, 235, 230),
                     TextStrokeTransparency: 0.2,
                     TextWrapped: true,
-                    TextSize: if room().Y < 500 or room().X < 600 { 18 } else { 28 },
+                    TextSize: if room().Y < 500 or room().X < 600 { 18 } else { large(24) },
                     Font: .BuilderSansBold,
                 )
             }

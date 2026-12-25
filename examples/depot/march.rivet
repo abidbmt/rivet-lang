@@ -43,9 +43,8 @@ fn wish(field: Field, squad: Squad) -> Vector3 {
 
 fn pace_of(squad: Squad) -> number {
     let kit = squad.kit
-    let most = math.min(kit.pace, squad.task?.pace ?? math.huge)
-    let spread = if squad.shape == .Line and kit.men > 1 { SPREAD_OUT } else { 1 }
-    most * spread * (1 - squad.pinned * 0.6)
+    let pace = if squad.shape == .Column { kit.in_column() } else if kit.men > 1 { kit.pace * SPREAD_OUT } else { kit.pace }
+    math.min(pace, squad.task?.pace ?? math.huge) * (1 - squad.pinned * 0.6)
 }
 
 -- Turns `from` towards `to`, by so many radians at most.
@@ -146,7 +145,7 @@ fn settle(squad: Squad) {
         return
     }
 
-    let pace = squad.kit.pace
+    let pace = squad.kit.in_column()
     squad.speed = if moved.Magnitude > pace { moved.Unit * pace } else { moved }
     let place = squad.task?.place ?? squad.at
     let far = (place - squad.at).Magnitude

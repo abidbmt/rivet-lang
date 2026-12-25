@@ -1,0 +1,165 @@
+use flight.{Body}
+use gun.{Gun, Shot, leaves, round_at}
+use units.{studs}
+use world.{drawn_at, place_of}
+
+-- What one sees of a gun: the rounds as they fly, the flash, and the smoke of an aircraft that was hit.
+
+struct Trailing {
+    seat: Part
+    smoke: ParticleEmitter
+    fire: ParticleEmitter
+    flash: Part
+
+    -- Its rounds, and the last step that sent one.
+    shots: [Shot] = []
+    last: int = 0
+}
+
+client let rounds: [Part] = []
+client let trailing: [int: Trailing] = [:]
+client var used = 0
+
+client fn glows(size: Vector3, color: Color3) -> Part {
+    Part(
+        Size: size,
+        Color: color,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: workspace,
+    )
+}
+
+client fn puffs(parent: Part, color: Color3, small: number, large: number, seconds: number) -> ParticleEmitter {
+    ParticleEmitter(
+        Color: ColorSequence(color),
+        Size: NumberSequence(small, large),
+        Transparency: NumberSequence(0.2, 1),
+        Lifetime: NumberRange(seconds * 0.7, seconds),
+        Rate: 70,
+        Speed: NumberRange(0, 4),
+        SpreadAngle: Vector2(180, 180),
+        Rotation: NumberRange(0, 360),
+        Enabled: false,
+        Parent: parent,
+    )
+}
+
+client fn trail_of(id: int) -> Trailing {
+    if let old = trailing[id] {
+        return old
+    }
+
+    let seat = glows(Vector3(1, 1, 1), Color3.new(0, 0, 0))
+    seat.Transparency = 1
+    let flash = glows(Vector3(1.2, 1.2, 4), Color3.fromRGB(255, 220, 140))
+    flash.Transparency = 1
+
+    let new = Trailing(
+        seat: seat,
+        smoke: puffs(seat, Color3.fromRGB(40, 40, 44), 5, 26, 3),
+        fire: puffs(seat, Color3.fromRGB(255, 150, 50), 9, 3, 0.4),
+        flash: flash,
+    )
+
+    new.fire.LightEmission = 1
+    trailing[id] = new
+    new
+}
+
+-- Before the first aircraft of a frame.
+pub client fn begin_tracers() {
+    used = 0
+}
+
+-- An aircraft's rounds and what is wrong with it. `now` is the step that is drawn, with its fraction.
+pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number, moved: bool) {
+    let its = trail_of(id)
+    let at = place_of(body)
+    its.seat.CFrame = at * CFrame(0, 0, studs(6))
+    its.smoke.Enabled = gun.hurt > 0.25 or gun.falls > 0
+    its.smoke.Rate = 25 + gun.hurt * 60
+    its.fire.Enabled = gun.falls > 0
+    its.flash.CFrame = at * CFrame(-studs(0.9), studs(0.4), -studs(4))
+    its.flash.Transparency = if gun.fires and math.floor(now) % 2 == 0 { 0.2 } else { 1 }
+
+    if moved {
+        its.smoke.Clear()
+        its.fire.Clear()
+    }
+
+    -- The steps since the last frame. After a pause the old ones are left out.
+    let step = math.floor(now)
+
+    if gun.fires {
+        for tick in math.max(its.last + 1, step - 6)..step {
+            if let shot = leaves(body, tick) {
+                its.shots.push(shot)
+            }
+        }
+    }
+
+    its.last = step
+
+    while its.shots.len() > 0 and now - its.shots[1].tick > 108 {
+        its.shots.remove(1)
+    }
+
+    for shot in its.shots {
+        let age = (now - shot.tick) / 60
+
+        if age <= 0 or age > 1.8 {
+            continue
+        }
+
+        used += 1
+
+        if rounds.len() < used {
+            rounds.push(glows(Vector3(0.3, 0.3, 24), Color3.fromRGB(255, 200, 90)))
+        }
+
+        let part = rounds[used]
+        let front = drawn_at(round_at(shot, age))
+        let behind = drawn_at(round_at(shot, math.max(age - 0.012, 0)))
+
+        -- Farther off it is drawn thicker, or no screen would show it.
+        let wide = math.max((front - eye).Magnitude * 0.0016, 0.25)
+        part.Size = Vector3(wide, wide, math.max((front - behind).Magnitude, 1))
+        part.CFrame = CFrame.lookAt((front + behind) / 2, front)
+        part.Transparency = math.clamp((age - 1.2) / 0.6, 0, 1)
+    }
+}
+
+-- After the last one: rounds that flew before and don't now go away, and so does the smoke of who has left.
+pub client fn end_tracers(here: Set[int]) {
+    for i in used + 1..rounds.len() {
+        rounds[i].CFrame = CFrame(0, -30000, 0)
+    }
+
+    for (id, its) in trailing {
+        if not here.has(id) {
+            its.seat.Destroy()
+            its.flash.Destroy()
+            trailing.remove(id)
+        }
+    }
+}
+
+-- A cloud where one was brought down.
+pub client fn bursts(at: Vector3) {
+    let seat = glows(Vector3(1, 1, 1), Color3.new(0, 0, 0))
+    seat.Transparency = 1
+    seat.CFrame = CFrame(drawn_at(at))
+    let fire = puffs(seat, Color3.fromRGB(255, 170, 70), 30, 60, 0.7)
+    let smoke = puffs(seat, Color3.fromRGB(50, 50, 54), 30, 90, 4)
+    fire.LightEmission = 1
+    fire.Speed = NumberRange(20, 60)
+    smoke.Speed = NumberRange(10, 30)
+    fire.Emit(24)
+    smoke.Emit(30)
+    Debris.AddItem(seat, 5)
+}

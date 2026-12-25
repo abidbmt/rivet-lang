@@ -1,0 +1,48 @@
+use country.{found}
+use ground.{valley}
+use numbers.{ROAD, WEST}
+
+-- Other valleys than the game's, each built from its number alone. What a crew needs of a valley holds in every one.
+
+test("three other valleys can be driven, and people could live there") {
+    for seed in [1, 4, 6] {
+        print("valley {seed}")
+        let made = valley(found(seed))
+        let country = made.country
+        var steepest = 0.0
+        var blocked = 0
+
+        for x in WEST + 60..-WEST - 60 {
+            let at = made.on_road(x)
+            steepest = math.max(steepest, math.abs(made.on_road(x + 5).Y - at.Y) / (made.length_to(x + 5) - made.length_to(x)))
+
+            for off in [-ROAD + 0.4, 0, ROAD - 0.4] {
+                let z = at.Z + off / made.slant_at(x)
+                let high = made.earth(x, z)
+
+                for box in made.near(x, z) {
+                    if box.covers(x, z) and box.top() > high + 0.3 and box.bottom() < high + 3.5 {
+                        print("{box.kind} {box.size} at {x}, {off}, from the road's middle")
+                        blocked += 1
+                    }
+                }
+            }
+        }
+
+        let deep = made.deep(country.ford, made.earth(country.ford, made.on_road(country.ford).Z))
+        print("ford {country.ford}, {math.round(deep * 100)} cm deep; cottage {country.cottage}, chapel {country.chapel}, cross {country.cross}")
+        print("steepest {math.round(steepest * 100)} %, {made.stood.len()} things, {made.boxes.len()} boxes, {blocked} in the way")
+        expect(blocked == 0)
+        expect(steepest < 0.3)
+        expect(deep > 0.3 and deep < 1)
+
+        -- A house stands on ground that a cellar evens out.
+        for (x, off) in [(country.cottage, 20), (country.chapel, -24)] {
+            let z = made.on_road(x).Z + off
+            let corners = [made.earth(x - 5, z - 4), made.earth(x + 5, z - 4), made.earth(x - 5, z + 4), made.earth(x + 5, z + 4)]
+            let falls = (corners.least(|high| -high) ?? 0) - (corners.least(|high| high) ?? 0)
+            print("ground falls {math.round(falls * 10) / 10} m under the house at {x}")
+            expect(falls < 3)
+        }
+    }
+}
