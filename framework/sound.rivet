@@ -351,6 +351,13 @@ client fn head_of(listener: AudioListener) -> AudioChannelMixer {
 -- How many walls are round the player's own head.
 client var shut = 0.0
 
+-- A wall is what one can't walk through, so a ray passes what is carried, what falls away and leaves.
+client let solid = RaycastParams()
+
+client {
+    solid.RespectCanCollide = true
+}
+
 -- What stands between: 1 for a wall of stone, 0.6 for one of wood. What moves, what is smaller than a person and a hedge
 -- let sound through or round.
 client fn walls_on(from: Vector3, to: Vector3) -> number {
@@ -367,12 +374,12 @@ client fn walls_on(from: Vector3, to: Vector3) -> number {
     var walls = 0.0
 
     for _ in 1..8 {
-        let hit = workspace.Raycast(at, to - at) ?? break
+        let hit = workspace.Raycast(at, to - at, solid) ?? break
         let part = hit.Instance
         let size = part.Size
         let big = math.max(size.X, size.Y, size.Z) > WALL and size.X + size.Y + size.Z - math.max(size.X, size.Y, size.Z) - math.min(size.X, size.Y, size.Z) > WALL
 
-        if part.Anchored and part.CanCollide and big {
+        if part.Anchored and big {
             walls += match hit.Material {
                 Wood | WoodPlanks | Glass | Plaster | Fabric => 0.6
                 LeafyGrass => 0
@@ -450,7 +457,7 @@ client fn walls_to(from: Vector3, by: int, now: number) -> number {
 
 -- How many metres to the first thing that way, when it is one that stands still.
 client fn still_part(from: Vector3, way: Vector3) -> number? {
-    let hit = workspace.Raycast(from, way) ?? return nil
+    let hit = workspace.Raycast(from, way, solid) ?? return nil
     if hit.Instance.Anchored { hit.Distance / STUDS } else { nil }
 }
 
