@@ -192,7 +192,7 @@ pub fn posts(ways: Ways, at: Vector3, ahead: Vector3, count: int, taken: [Vector
     for spot in ways.covers(at, SPREAD) {
         if (spot.cover ?? Vector3.zero).Dot(ahead) > 0.5 {
             let off = spot.at - at
-            views.push(View(spot: spot, worth: view_from(ways, spot, ahead) * 9 * METRE + off.Dot(ahead) * 0.4 - off.Magnitude))
+            views.push(View(spot: spot, worth: view_from(ways, spot.at, ahead) * 9 * METRE + off.Dot(ahead) * 0.4 - off.Magnitude))
         }
     }
 
@@ -225,12 +225,12 @@ struct View {
 }
 
 -- In how many of five directions somebody who stands there sees a man a hundred metres off.
-fn view_from(ways: Ways, spot: Spot, ahead: Vector3) -> int {
+pub fn view_from(ways: Ways, at: Vector3, ahead: Vector3) -> int {
     let across = ahead.Cross(Vector3.yAxis)
-    let eye = spot.at + Vector3(0, 1.6 * METRE, 0)
+    let eye = at + Vector3(0, 1.6 * METRE, 0)
 
     [-0.8, -0.4, 0, 0.4, 0.8].count(|turn| {
-        let there = spot.at + (ahead + across * turn).Unit * 100 * METRE
+        let there = at + (ahead + across * turn).Unit * 100 * METRE
         ways.field.sees(eye, Vector3(there.X, 1.3 * METRE, there.Z))
     })
 }
