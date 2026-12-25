@@ -74,6 +74,22 @@ test("nobody stands unseen inside a hedge") {
     expect(open.len() == 0)
 }
 
+test("the hedge round the valley stops people and trucks, and no bullet") {
+    let edges = field.boxes.filter(|box| box.stuff == .Edge)
+    expect(edges.len() == 4)
+    let solid = workspace.FindFirstChild("Valley")!.FindFirstChild("Solid")!
+    expect(solid.GetChildren().count(|part| part.Name == "Edge") == 4)
+
+    for box in edges {
+        let out = if box.size.X > box.size.Z { Vector3.zAxis } else { Vector3.xAxis } * METRE
+        let chest = Vector3(box.at.X, 1.3 * METRE, box.at.Z)
+        expect(field.struck(chest - out * 3, chest + out * 3) == nil)
+        expect(field.struck(chest + out * 3, chest - out * 3) == nil)
+        expect(not field.sees(chest - out * 3, chest + out * 3))
+        expect(field.blocked(box.at, 0.3 * METRE, 0.5 * METRE, 1.8 * METRE))
+    }
+}
+
 test("Roblox takes every piece of the hills") {
     for from in strips() {
         for piece in cut(ground_beyond(HILLS, from)) {

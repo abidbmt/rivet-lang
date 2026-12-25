@@ -12,12 +12,20 @@ pub enum Stuff {
     Steel
     Leaves
 
+    -- The thick hedge round the valley: a bullet goes through, a body and a truck don't.
+    Edge
+
     -- Only seen, underfoot.
     Road
     Water
 
-    -- A bullet and a body pass what only hides.
+    -- What stops a bullet, and with it a body.
     fn stops(self) -> bool {
+        self != .Leaves and self != .Edge
+    }
+
+    -- What stops a body.
+    fn bars(self) -> bool {
         self != .Leaves
     }
 
@@ -27,7 +35,7 @@ pub enum Stuff {
             Stone => Color3.fromRGB(150, 150, 150)
             Wood => Color3.fromRGB(128, 124, 119)
             Steel => Color3.fromRGB(186, 190, 196)
-            Leaves => Color3.fromRGB(92, 100, 91)
+            Leaves | Edge => Color3.fromRGB(92, 100, 91)
             Road => Color3.fromRGB(134, 132, 126)
             Water => Color3.fromRGB(92, 104, 114)
         }
@@ -63,7 +71,7 @@ pub fn strip(x: number, z: number, to_x: number, to_z: number, wide: number, stu
     )
 }
 
--- The parts that bullets and wheels meet: what stops a bullet is in `Solid`, what only hides is in `Leaves`. Players see
+-- The parts that wheels meet: what stops a body is in `Solid`, what only hides is in `Leaves`. Players see
 -- those that have a face, and of the others the shapes that stand over them (look.rivet).
 pub fn build(field: Field, faces: [int: Face]) -> Folder {
     workspace.FindFirstChild("Baseplate")?.Destroy()
@@ -94,7 +102,7 @@ pub fn build(field: Field, faces: [int: Face]) -> Folder {
             Anchored: true,
             Transparency: 1,
             CastShadow: false,
-            Parent: if box.stuff.stops() { solid } else { leaves },
+            Parent: if box.stuff.bars() { solid } else { leaves },
         )
 
         if let face = faces[i] {

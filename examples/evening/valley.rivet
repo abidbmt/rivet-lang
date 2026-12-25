@@ -119,7 +119,7 @@ pub fn flats() -> [Flat] {
 }
 
 pub fn valley() -> Field {
-    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops())
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| stuff.bars())
     at(field, .Camp)
     camp(field)
     at(field, .Ford)
@@ -417,10 +417,10 @@ fn country(field: Field) {
     -- The edge nobody walks past.
     let long = LONG / METRE
     let wide = WIDE / METRE
-    field.wall(-long, -wide, long, -wide, 0, 2.6, 1, .Stone)
-    field.wall(-long, wide, long, wide, 0, 2.6, 1, .Stone)
-    field.wall(-long, -wide, -long, wide, 0, 2.6, 1, .Stone)
-    field.wall(long, -wide, long, wide, 0, 2.6, 1, .Stone)
+    field.wall(-long, -wide, long, -wide, 0, 2.6, 1, .Edge)
+    field.wall(-long, wide, long, wide, 0, 2.6, 1, .Edge)
+    field.wall(-long, -wide, -long, wide, 0, 2.6, 1, .Edge)
+    field.wall(long, -wide, long, wide, 0, 2.6, 1, .Edge)
 }
 
 -- The place, worked out on each side from the same list.
