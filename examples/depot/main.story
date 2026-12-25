@@ -1,13 +1,27 @@
-a place that is being taken
+FAIL  a place that is being taken
   ScreenGui  "Story"
-    Frame  size {1, 0}, {0, 0}
+    Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+      UIStroke
+      UIPadding
       UIListLayout
-      TextLabel  text "Ore field"  size {1, 0}, {0, 0}
-      TextLabel  text "ore for cars"  size {1, 0}, {0, 0}
+      TextLabel  text "Ore field"  size {0, 0}, {0, 0}
+      TextLabel  text "ore for cars"  size {0, 0}, {0, 0}
       Frame  size {0, 90}, {0, 6}
         Frame  size {0.6, 0}, {1, 0}
 
+  wrong  phone upright: "Ore field" is under the touch button "Shell" (1 more like it)
   small  TV: "Ore field" is 24 high, too small to read there (1 more like it)
+
+FAIL  their base from high up
+  ScreenGui  "Story"
+    Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+      UIStroke
+      UIPadding
+      UIListLayout
+      TextLabel  text "Their base"  size {0, 0}, {0, 0}
+
+  wrong  phone upright: "Their base" is under the touch button "Shell"
+  small  TV: "Their base" is 24 high, too small to read there
 
 the war from above
   ScreenGui  "War"
