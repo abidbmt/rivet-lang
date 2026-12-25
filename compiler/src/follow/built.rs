@@ -9,9 +9,10 @@
 //! name, a client's own save, a tag's field, a service's property and the
 //! clock. What shows on a screen follows all it reads.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 
-use super::{Sent, Touch, merge, reads_in, reads_of, resolve, writes_block};
+use super::{ByFn, Sent, Touch, reads_in, reads_of, resolve, through_calls, writes_block};
 use crate::roblox::api;
 use crate::typed::*;
 use crate::types::Ty;
@@ -37,7 +38,7 @@ pub(super) struct Built<'a> {
     kept: HashSet<TExprId>,
     /// Each `var` a handler sets.
     handled: HashSet<LocalId>,
-    fn_reads: Vec<Touch>,
+    fn_reads: ByFn,
 }
 
 impl<'a> Built<'a> {
@@ -46,9 +47,9 @@ impl<'a> Built<'a> {
             p,
             mk,
             top,
-            spots: HashSet::new(),
-            kept: HashSet::new(),
-            handled: HashSet::new(),
+            spots: HashSet::default(),
+            kept: HashSet::default(),
+            handled: HashSet::default(),
             fn_reads: Vec::new(),
         };
         built.find();
@@ -61,19 +62,7 @@ impl<'a> Built<'a> {
             reads_in(p, mk, &|k, at| built.seen(k, at), &f.body, &mut t);
             reads.push(t);
         }
-        loop {
-            let mut more = false;
-            for f in 0..reads.len() {
-                for g in reads[f].calls.clone() {
-                    let t = reads[g as usize].clone();
-                    more |= merge(&mut reads[f], &t);
-                }
-            }
-            if !more {
-                break;
-            }
-        }
-        built.fn_reads = reads;
+        built.fn_reads = through_calls(reads);
         built
     }
 
@@ -141,8 +130,8 @@ impl<'a> Built<'a> {
         let p = self.p;
         // The Instance each name was given as it was made, and what a line
         // puts it in.
-        let mut made: HashMap<LocalId, TExprId> = HashMap::new();
-        let mut put: HashMap<LocalId, TExprId> = HashMap::new();
+        let mut made: HashMap<LocalId, TExprId> = HashMap::default();
+        let mut put: HashMap<LocalId, TExprId> = HashMap::default();
         let mut all: Vec<TExprId> = Vec::new();
         for body in p.fns.iter().map(|f| &f.body).chain([&p.body]) {
             p.each_expr_in_block(body, &mut |e| {

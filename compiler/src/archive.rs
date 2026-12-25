@@ -681,6 +681,8 @@ const CHUNK_START: u32 = 1;
 const CHUNK_END: u32 = 2;
 const PARENT: u32 = 4;
 const ROOT: u32 = 8;
+/// The order each round takes a block's words in, from the round before.
+const PERMUTE: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
 
 fn blake3_compress(
     cv: &[u32; 8],
@@ -689,7 +691,6 @@ fn blake3_compress(
     len: u32,
     flags: u32,
 ) -> [u32; 16] {
-    const PERMUTE: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
     fn g(s: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize, x: u32, y: u32) {
         s[a] = s[a].wrapping_add(s[b]).wrapping_add(x);
         s[d] = (s[d] ^ s[a]).rotate_right(16);
@@ -741,6 +742,79 @@ fn blake3_compress(
 
 fn first8(w: [u32; 16]) -> [u32; 8] {
     w[..8].try_into().unwrap()
+}
+
+/// How many chunks are hashed side by side.
+const LANES: usize = 8;
+
+/// A word of each of the chunks hashed side by side: plain loops over these
+/// become the processor's own instructions on several numbers at once.
+type Lanes = [u32; LANES];
+
+/// The chaining values of `LANES` whole chunks, the first the file's
+/// `counter`th: what `Node::chunk(..).chaining_value()` gives for each, in a
+/// quarter of the time.
+fn chunks_at_once(data: &[u8], counter: u64) -> [[u32; 8]; LANES] {
+    #[inline(always)]
+    fn add(a: Lanes, b: Lanes) -> Lanes {
+        std::array::from_fn(|i| a[i].wrapping_add(b[i]))
+    }
+    #[inline(always)]
+    fn turned(a: Lanes, b: Lanes, by: u32) -> Lanes {
+        std::array::from_fn(|i| (a[i] ^ b[i]).rotate_right(by))
+    }
+    #[inline(always)]
+    fn g(s: &mut [Lanes; 16], [a, b, c, d]: [usize; 4], x: Lanes, y: Lanes) {
+        s[a] = add(add(s[a], s[b]), x);
+        s[d] = turned(s[d], s[a], 16);
+        s[c] = add(s[c], s[d]);
+        s[b] = turned(s[b], s[c], 12);
+        s[a] = add(add(s[a], s[b]), y);
+        s[d] = turned(s[d], s[a], 8);
+        s[c] = add(s[c], s[d]);
+        s[b] = turned(s[b], s[c], 7);
+    }
+    let mut cv: [Lanes; 8] = SHA256_IV.map(|w| [w; LANES]);
+    let counters: [u64; LANES] = std::array::from_fn(|i| counter + i as u64);
+    for block in 0..16 {
+        let m: [Lanes; 16] = std::array::from_fn(|word| {
+            std::array::from_fn(|lane| {
+                let at = lane * 1024 + block * 64 + word * 4;
+                u32::from_le_bytes(data[at..at + 4].try_into().unwrap())
+            })
+        });
+        let flags = match block {
+            0 => CHUNK_START,
+            15 => CHUNK_END,
+            _ => 0,
+        };
+        let mut s: [Lanes; 16] = [[0; LANES]; 16];
+        s[..8].copy_from_slice(&cv);
+        for i in 0..4 {
+            s[8 + i] = [SHA256_IV[i]; LANES];
+        }
+        s[12] = counters.map(|c| c as u32);
+        s[13] = counters.map(|c| (c >> 32) as u32);
+        s[14] = [64; LANES];
+        s[15] = [flags; LANES];
+        let mut order: [usize; 16] = std::array::from_fn(|i| i);
+        for _ in 0..7 {
+            let at = |i: usize| m[order[i]];
+            g(&mut s, [0, 4, 8, 12], at(0), at(1));
+            g(&mut s, [1, 5, 9, 13], at(2), at(3));
+            g(&mut s, [2, 6, 10, 14], at(4), at(5));
+            g(&mut s, [3, 7, 11, 15], at(6), at(7));
+            g(&mut s, [0, 5, 10, 15], at(8), at(9));
+            g(&mut s, [1, 6, 11, 12], at(10), at(11));
+            g(&mut s, [2, 7, 8, 13], at(12), at(13));
+            g(&mut s, [3, 4, 9, 14], at(14), at(15));
+            order = PERMUTE.map(|i| order[i]);
+        }
+        for i in 0..8 {
+            cv[i] = turned(s[i], s[i + 8], 0);
+        }
+    }
+    std::array::from_fn(|lane| std::array::from_fn(|word| cv[word][lane]))
 }
 
 fn words(bytes: &[u8]) -> [u32; 16] {
@@ -808,24 +882,33 @@ impl Node {
 
 /// BLAKE3's 32-byte hash.
 pub fn blake3(data: &[u8]) -> [u8; 32] {
-    let chunks: Vec<&[u8]> = if data.is_empty() {
-        vec![data]
-    } else {
-        data.chunks(1024).collect()
-    };
-    let last = chunks.len() - 1;
+    // Every chunk but the last, which the hash ends with.
+    let last = data.len().saturating_sub(1) / 1024;
     // Each finished chunk joins the stack, merging pairs as the chunk count's low bits say.
     let mut stack: Vec<[u32; 8]> = Vec::new();
-    for (i, chunk) in chunks[..last].iter().enumerate() {
-        let mut cv = Node::chunk(chunk, i as u64).chaining_value();
-        let mut total = i as u64 + 1;
+    let mut join = |i: usize, mut cv: [u32; 8]| {
+        let mut total = i + 1;
         while total & 1 == 0 {
             cv = Node::parent(stack.pop().unwrap(), cv).chaining_value();
             total >>= 1;
         }
         stack.push(cv);
+    };
+    let mut i = 0;
+    while i + LANES <= last {
+        for (n, cv) in chunks_at_once(&data[i * 1024..], i as u64)
+            .into_iter()
+            .enumerate()
+        {
+            join(i + n, cv);
+        }
+        i += LANES;
     }
-    let mut node = Node::chunk(chunks[last], last as u64);
+    for i in i..last {
+        let chunk = &data[i * 1024..(i + 1) * 1024];
+        join(i, Node::chunk(chunk, i as u64).chaining_value());
+    }
+    let mut node = Node::chunk(&data[last * 1024..], last as u64);
     while let Some(left) = stack.pop() {
         node = Node::parent(left, node.chaining_value());
     }

@@ -11,7 +11,7 @@
 //! `not`, `and`, `or`, and a `let` of these. A bool given to another function
 //! is any bool there.
 
-use std::collections::HashMap;
+use crate::fast::HashMap;
 
 use crate::diag::Diagnostic;
 use crate::source::Span;
@@ -43,7 +43,7 @@ pub struct Known<'a> {
 
 impl Known<'_> {
     fn new(p: &Program) -> Known<'_> {
-        let mut lets = HashMap::new();
+        let mut lets = HashMap::default();
         for b in crate::follow::blocks(p) {
             for s in &b.stmts {
                 if let TStmt::Let { local, value, .. } = s {
@@ -101,7 +101,7 @@ impl Known<'_> {
     }
 
     /// A struct a client makes with a marked bool that isn't `false`.
-    pub fn made_there(&self, s: StructId, fields: &[(String, TExprId)]) -> Option<Diagnostic> {
+    pub fn made_there(&self, s: StructId, fields: &[(Name, TExprId)]) -> Option<Diagnostic> {
         let once = &self.p.structs[s as usize].once;
         let (f, v) = fields
             .iter()
@@ -225,7 +225,7 @@ pub fn left_out(p: &Program) -> Option<Program> {
     }
     let mut out = Without {
         there: &there,
-        same: HashMap::new(),
+        same: HashMap::default(),
         p: p.clone(),
     };
     // First what each expression is there, then the lines around them.

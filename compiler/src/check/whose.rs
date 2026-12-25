@@ -37,7 +37,7 @@ impl Checker<'_> {
         let mut types = types.to_vec();
         types.sort_by_key(|&(_, _, whole, m)| (self.rivets(m), !whole));
         let mut taken: HashSet<String> = types.iter().map(|t| t.0.to_string()).collect();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         for (name, sym, _, m) in types {
             if seen.insert(name) {
                 continue;
@@ -59,7 +59,7 @@ impl Checker<'_> {
     /// The framework's remotes a game has one of the same name of: Roblox
     /// knows the game's by its name, and the framework's by its file's too.
     pub(super) fn remotes_apart(&mut self) {
-        let mut games: HashSet<&str> = HashSet::new();
+        let mut games: HashSet<&str> = HashSet::default();
         let mut rivets: Vec<(FnId, usize)> = Vec::new();
         for (f, def) in self.p.fns.iter().enumerate() {
             if def.remote == Remote::No {
@@ -185,7 +185,7 @@ impl Checker<'_> {
     /// say which is meant there, once every `use` is read.
     pub(super) fn call_types(&mut self, types: &[NamedType]) {
         let files = self.parts.len();
-        let mut called: Vec<HashMap<Named, String>> = vec![HashMap::new(); files.max(1)];
+        let mut called: Vec<HashMap<Named, String>> = vec![HashMap::default(); files.max(1)];
         let api = api();
         // One of Roblox's, or of Rivet's own, behind a file's own name.
         let theirs = |name: &str| -> Option<&'static str> {
@@ -206,7 +206,7 @@ impl Checker<'_> {
             }
         }
         if files > 1 {
-            let mut count: HashMap<&str, usize> = HashMap::new();
+            let mut count: HashMap<&str, usize> = HashMap::default();
             for t in types {
                 *count.entry(t.0).or_default() += 1;
             }

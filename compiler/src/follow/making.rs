@@ -2,9 +2,10 @@
 //! run, and not what a handler in it does later, `on button.Activated`, nor a
 //! function that only such handlers call, `button("Sell", || sell(item))`.
 
-use std::collections::{BTreeSet, HashSet};
+use crate::fast::HashSet;
+use std::collections::BTreeSet;
 
-use super::{Sent, Touch, place_keys, stmt_blocks, writes_here};
+use super::{Sent, Touch, place_keys, stmt_block, writes_here};
 use crate::effects::{only_listens, stmt_roots};
 use crate::roblox::api;
 use crate::typed::*;
@@ -24,8 +25,8 @@ pub fn changes(p: &Program, mk: &Sent, b: &Block) -> BTreeSet<ShowKey> {
     let mut m = Making {
         p,
         mk,
-        read: HashSet::new(),
-        calls: HashSet::new(),
+        read: HashSet::default(),
+        calls: HashSet::default(),
         touch: Touch::default(),
     };
     // Each round may find that a function given a name earlier is called.
@@ -56,7 +57,7 @@ impl Making<'_> {
                     self.touch.keys.extend(place_keys(self.p, self.mk, place).0);
                 }
                 _ => {
-                    for inner in stmt_blocks(s) {
+                    if let Some(inner) = stmt_block(s) {
                         self.block(inner);
                     }
                 }
@@ -146,7 +147,7 @@ pub fn runs(at: At, later: &HashSet<TExprId>) -> bool {
 /// The function values that run later: each given to a function that names
 /// that parameter only in handlers.
 pub fn later(p: &Program) -> HashSet<TExprId> {
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     for x in &p.exprs {
         let TExprKind::Call(f, args) = &x.kind else {
             continue;
@@ -162,7 +163,7 @@ pub fn later(p: &Program) -> HashSet<TExprId> {
             let mut now = false;
             p.walk_block(&func.body, &mut |at| {
                 now |= matches!(at, At::Expr(e) if p.expr(e).kind == TExprKind::Local(param));
-                runs(at, &HashSet::new())
+                runs(at, &HashSet::default())
             });
             if !now {
                 out.insert(a);

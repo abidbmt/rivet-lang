@@ -11,7 +11,8 @@
 //! word, when the block is full. So the writer counts what it wrote (`sizes`),
 //! and leaves out from the end of that order until there is room (`Native::trim`).
 
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use crate::fast::{HashMap, HashSet};
+use std::collections::{BTreeSet, VecDeque};
 
 use crate::luau::has_loop;
 use crate::typed::{
@@ -62,12 +63,8 @@ impl Native {
         Native { order, kept }
     }
 
-    pub fn runs(&self, f: FnId) -> bool {
-        self.kept.contains(&Code::Fn(f))
-    }
-
-    pub fn value(&self, e: TExprId) -> bool {
-        self.kept.contains(&Code::Value(e))
+    pub fn keeps(&self, c: Code) -> bool {
+        self.kept.contains(&c)
     }
 
     pub fn fns(&self) -> impl Iterator<Item = FnId> + '_ {
@@ -102,7 +99,7 @@ pub fn sizes(
     text: &str,
     functions: &[crate::luau::limits::Function],
 ) -> (HashMap<String, usize>, usize) {
-    let mut starts: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut starts: HashMap<usize, Vec<usize>> = HashMap::default();
     for (i, f) in functions.iter().enumerate().skip(1) {
         starts.entry(f.line as usize).or_default().push(i);
     }
@@ -124,7 +121,7 @@ pub fn sizes(
             words[i] += words_in(line);
         }
     }
-    let mut each = HashMap::new();
+    let mut each = HashMap::default();
     let mut all = 0;
     for (i, f) in functions.iter().enumerate() {
         if native[i] {
@@ -301,7 +298,7 @@ impl<'a> Here<'a> {
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum Spot {
     Local(LocalId),
-    Field(StructId, String),
+    Field(StructId, crate::name::Name),
     Gives(FnId),
 }
 
@@ -315,7 +312,7 @@ impl<'a> Values<'a> {
     fn of(p: &'a Program) -> Values<'a> {
         let mut values = Values {
             p,
-            held: HashMap::new(),
+            held: HashMap::default(),
         };
         let mut into: Vec<(Spot, TExprId)> = Vec::new();
         // Calls of a function value that are given function values.
@@ -325,7 +322,7 @@ impl<'a> Values<'a> {
                 if let Some(e) = default
                     && values.holds_fn(*ty)
                 {
-                    into.push((Spot::Field(s as StructId, name.clone()), *e));
+                    into.push((Spot::Field(s as StructId, *name), *e));
                 }
             }
         }
@@ -359,7 +356,7 @@ impl<'a> Values<'a> {
                 },
                 TExprKind::NewStruct(s, fields) => {
                     let fields = fields.iter();
-                    into.extend(fields.map(|(n, v)| (Spot::Field(*s, n.clone()), *v)));
+                    into.extend(fields.map(|(n, v)| (Spot::Field(*s, *n), *v)));
                 }
                 TExprKind::Push(list, v) => into.extend(values.spot(*list).map(|s| (s, *v))),
                 TExprKind::If {
@@ -416,7 +413,7 @@ impl<'a> Values<'a> {
     fn field(&self, o: TExprId, name: &str) -> Option<Spot> {
         let ty = self.p.types.strip_optional(self.p.expr(o).ty);
         match self.p.types.get(ty) {
-            Ty::Struct(s, _) => Some(Spot::Field(*s, name.to_string())),
+            Ty::Struct(s, _) => Some(Spot::Field(*s, name.into())),
             _ => None,
         }
     }
@@ -473,7 +470,7 @@ impl<'a> Values<'a> {
                 }
             }
             TExprKind::If { .. } | TExprKind::Match { .. } => {
-                for tail in p.inner_blocks(e).into_iter().filter_map(|b| b.tail) {
+                for tail in p.inner_blocks(e).filter_map(|b| b.tail) {
                     self.collect(tail, out);
                 }
             }
@@ -540,7 +537,7 @@ impl<'a> Values<'a> {
     /// what the most loops are around on its way there, and of those the nearest.
     fn reached(&self, here: &Here, roots: &[Root<'a>]) -> Vec<Code> {
         let mut order = Vec::new();
-        let mut loops: HashMap<Code, u32> = HashMap::new();
+        let mut loops: HashMap<Code, u32> = HashMap::default();
         let mut next: VecDeque<Code> = VecDeque::new();
         let mut called = Vec::new();
         for r in roots {

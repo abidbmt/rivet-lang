@@ -22,7 +22,7 @@
 //! What only the lines that run once at the start read stays as it was until
 //! the match starts again. `When` says so for each number.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::source::{SourceFile, Span};
 use crate::typed::*;
@@ -149,7 +149,7 @@ fn own(file: &SourceFile, span: Span) -> bool {
 /// What reads a value the top level keeps: a struct's field, or a name.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Reader {
-    Field(StructId, String),
+    Field(StructId, Name),
     Local(LocalId),
 }
 
@@ -164,7 +164,7 @@ fn open(p: &mut Program, file: &SourceFile) {
     let mut o = Opening {
         file,
         found: Vec::new(),
-        by_place: HashMap::new(),
+        by_place: HashMap::default(),
     };
     // The numbers, in the order they are written.
     let mut roots: Vec<(Span, String, TExprId)> = Vec::new();
@@ -445,7 +445,7 @@ fn inline(p: &mut Program) {
         })
         .collect();
     // Where each name is read. A value made here reads none.
-    let mut reads: HashMap<LocalId, Vec<TExprId>> = HashMap::new();
+    let mut reads: HashMap<LocalId, Vec<TExprId>> = HashMap::default();
     for (e, x) in p.exprs.iter().enumerate() {
         if let TExprKind::Local(l) = x.kind {
             reads.entry(l).or_default().push(e as TExprId);
@@ -563,7 +563,7 @@ impl Keep {
                         continue;
                     };
                     let ty = self.inner(p, ty, v);
-                    let place = p.add(TExprKind::Field(at, f.clone()), ty, span);
+                    let place = p.add(TExprKind::Field(at, f), ty, span);
                     self.value(p, place, v, tests, Reader::Field(s, f), reached);
                 }
             }
@@ -631,7 +631,7 @@ impl Keep {
 /// field it sets. With 0, 1 or -1 such a number is a count or a mark at rest,
 /// which nobody tunes; `health: number = 100` is one somebody does.
 fn starts(p: &Program) -> HashSet<u32> {
-    let mut set: HashSet<Reader> = HashSet::new();
+    let mut set: HashSet<Reader> = HashSet::default();
     for b in crate::effects::all_blocks(p) {
         for s in &b.stmts {
             match s {
@@ -642,7 +642,7 @@ fn starts(p: &Program) -> HashSet<u32> {
                     if let Ty::Struct(s, _) | Ty::Entity(s) =
                         p.types.get(p.types.strip_optional(p.expr(*o).ty))
                     {
-                        set.insert(Reader::Field(*s, f.clone()));
+                        set.insert(Reader::Field(*s, *f));
                     }
                 }
                 TStmt::Assign {
@@ -655,7 +655,7 @@ fn starts(p: &Program) -> HashSet<u32> {
             }
         }
     }
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     let mut note = |e: TExprId| {
         if let TExprKind::Tuned(n, _) = p.expr(e).kind {
             out.insert(n);
@@ -664,7 +664,7 @@ fn starts(p: &Program) -> HashSet<u32> {
     for (s, def) in p.structs.iter().enumerate() {
         for (f, _, default) in &def.fields {
             if let Some(d) = default
-                && set.contains(&Reader::Field(s as StructId, f.clone()))
+                && set.contains(&Reader::Field(s as StructId, *f))
             {
                 note(*d);
             }
@@ -673,7 +673,7 @@ fn starts(p: &Program) -> HashSet<u32> {
     for x in &p.exprs {
         if let TExprKind::NewStruct(s, given) = &x.kind {
             for (f, v) in given {
-                if set.contains(&Reader::Field(*s, f.clone())) {
+                if set.contains(&Reader::Field(*s, *f)) {
                     note(*v);
                 }
             }
@@ -716,7 +716,7 @@ fn numbers_under(p: &Program, e: TExprId) -> Vec<u32> {
 /// keeps, each right after the `let` that makes it, on each side that has
 /// one.
 fn write_again(p: &mut Program, kept: Vec<Kept>) {
-    let mut by_local: HashMap<LocalId, Vec<Kept>> = HashMap::new();
+    let mut by_local: HashMap<LocalId, Vec<Kept>> = HashMap::default();
     for k in kept {
         if k.place.is_some() {
             by_local.entry(k.local).or_default().push(k);
@@ -893,7 +893,7 @@ impl Uses {
             p,
             uses: Uses::default(),
             todo: Vec::new(),
-            seen: HashSet::new(),
+            seen: HashSet::default(),
         };
         for s in &p.body.stmts {
             match s {
@@ -1027,7 +1027,7 @@ impl Walk<'_> {
                 if let Ty::Struct(s, _) | Ty::Entity(s) =
                     p.types.get(p.types.strip_optional(p.expr(*o).ty))
                 {
-                    self.read(Reader::Field(*s, f.clone()), later);
+                    self.read(Reader::Field(*s, *f), later);
                 }
             }
             TExprKind::NewStruct(s, given) => {

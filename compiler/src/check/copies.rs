@@ -15,14 +15,14 @@ use super::*;
 use crate::effects::runs_on;
 
 /// The field of what a name holds that is changed, or none for all it holds.
-type Part = Option<String>;
+type Part = Option<Name>;
 
 /// The name a chain of fields and items starts at, and its first field.
 fn place(p: &Program, mut e: TExprId) -> Option<(LocalId, Part)> {
     let mut part = None;
     loop {
         match &p.expr(e).kind {
-            TExprKind::Field(o, f) => (e, part) = (*o, Some(f.clone())),
+            TExprKind::Field(o, f) => (e, part) = (*o, Some(*f)),
             TExprKind::ListIndex(o, _) | TExprKind::Index(o, _) => e = *o,
             TExprKind::Local(l) => return Some((*l, part)),
             _ => return None,
@@ -56,7 +56,7 @@ impl Changes {
         };
         // What is only read or changed where it stands, or is followed by its
         // other name.
-        let mut seen: HashSet<TExprId> = HashSet::new();
+        let mut seen: HashSet<TExprId> = HashSet::default();
         let mut hand = |e: TExprId, l: LocalId, f: Option<FnId>| {
             if table(p.locals[l as usize].ty) {
                 out.hands.push((e, l, f));
@@ -94,7 +94,7 @@ impl Changes {
                     }
                     TStmt::Assign { place: at, .. } => {
                         let (o, field) = match at {
-                            Place::Field(o, f) => (*o, Some(f.clone())),
+                            Place::Field(o, f) => (*o, Some(*f)),
                             Place::Index(o, _) | Place::ListIndex(o, _) => (*o, None),
                             _ => continue,
                         };
@@ -182,9 +182,9 @@ impl Changes {
         p: &Program,
         by_name: &[(TExprId, LocalId, Part)],
     ) -> HashMap<LocalId, BTreeSet<Part>> {
-        let mut all: HashMap<LocalId, BTreeSet<Part>> = HashMap::new();
+        let mut all: HashMap<LocalId, BTreeSet<Part>> = HashMap::default();
         for (_, l, part) in by_name {
-            all.entry(*l).or_default().insert(part.clone());
+            all.entry(*l).or_default().insert(*part);
         }
         loop {
             let mut more = false;
@@ -257,10 +257,10 @@ impl Checker<'_> {
         // What the code of a side reads of each.
         let reads = |side: Side| {
             let runs = runs(side);
-            let mut out: HashMap<LocalId, BTreeSet<Part>> = HashMap::new();
+            let mut out: HashMap<LocalId, BTreeSet<Part>> = HashMap::default();
             for (e, l, part) in &changes.reads {
                 if runs.contains(e) {
-                    out.entry(*l).or_default().insert(part.clone());
+                    out.entry(*l).or_default().insert(*part);
                 }
             }
             for (e, to, _) in &changes.hands {
@@ -275,7 +275,7 @@ impl Checker<'_> {
         // What the code of a side changes of each, and where first.
         let on = |side: Side| {
             let runs = runs(side);
-            let mut out: HashMap<LocalId, BTreeMap<Part, String>> = HashMap::new();
+            let mut out: HashMap<LocalId, BTreeMap<Part, String>> = HashMap::default();
             for (e, to, f) in &changes.hands {
                 if !runs.contains(e) {
                     continue;

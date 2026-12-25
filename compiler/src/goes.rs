@@ -16,7 +16,7 @@
 //! apart by type, as effects are: a change of one guard's `watch` ends what
 //! is known of every guard's but the one changed.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::diag::Diagnostic;
 use crate::effects::{Analysis, Effects};
@@ -27,7 +27,7 @@ use crate::types::Ty;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct Path {
     base: LocalId,
-    steps: Vec<(StructId, String)>,
+    steps: Vec<(StructId, Name)>,
 }
 
 /// The cases a place may hold, one bit each.
@@ -47,12 +47,12 @@ pub fn check(p: &mut Program) -> Vec<Diagnostic> {
         p,
         an: Analysis::new(p),
         diags: Vec::new(),
-        proven: HashSet::new(),
-        failed: HashSet::new(),
+        proven: HashSet::default(),
+        failed: HashSet::default(),
     };
-    g.block(&p.body, Know::new());
+    g.block(&p.body, Know::default());
     for f in &p.fns {
-        g.block(&f.body, Know::new());
+        g.block(&f.body, Know::default());
     }
     let (diags, proven) = (g.diags, g.proven);
     p.goes_proven = proven;
@@ -98,7 +98,7 @@ impl Goes<'_> {
                     _ => return None,
                 };
                 let mut path = self.path_of(*o)?;
-                path.steps.push((sid, f.clone()));
+                path.steps.push((sid, *f));
                 Some(path)
             }
             _ => None,
@@ -117,7 +117,7 @@ impl Goes<'_> {
                     _ => return None,
                 };
                 let mut path = self.path_of(*o)?;
-                path.steps.push((sid, f.clone()));
+                path.steps.push((sid, *f));
                 Some(path)
             }
             _ => None,
@@ -170,7 +170,7 @@ impl Goes<'_> {
                 }
                 // Lines past a `return`: walked for their own checks.
                 None => {
-                    let mut lost = Know::new();
+                    let mut lost = Know::default();
                     self.stmt(s, &mut lost);
                 }
             }
@@ -183,7 +183,7 @@ impl Goes<'_> {
                     }
                 }
                 None => {
-                    self.expr(t, &mut Know::new());
+                    self.expr(t, &mut Know::default());
                 }
             }
         }
@@ -303,7 +303,7 @@ impl Goes<'_> {
                 false
             }
             TStmt::Client { body, .. } | TStmt::Defer { body, .. } => {
-                self.block(body, Know::new());
+                self.block(body, Know::default());
                 false
             }
         }
@@ -313,13 +313,13 @@ impl Goes<'_> {
     /// state's case runs only while the place holds it.
     fn tied(&mut self, until: Option<TExprId>, k: &mut Know) -> Know {
         let Some(u) = until else {
-            return Know::new();
+            return Know::default();
         };
         if self.expr(u, k) {
-            return Know::new();
+            return Know::default();
         }
         let TExprKind::Builtin(Builtin::StateLife, args) = &self.p.expr(u).kind else {
-            return Know::new();
+            return Know::default();
         };
         let path = match (&self.p.expr(args[0]).kind, args.get(1)) {
             (TExprKind::Nil, Some(&n)) => match self.p.expr(n).kind {
@@ -335,8 +335,9 @@ impl Goes<'_> {
             ) {
                 (TExprKind::String(f), Ty::Struct(sid, _)) => {
                     let sid = *sid;
+                    let f = Name::of(f);
                     self.path_of(args[0]).map(|mut p| {
-                        p.steps.push((sid, f.clone()));
+                        p.steps.push((sid, f));
                         p
                     })
                 }
@@ -344,7 +345,7 @@ impl Goes<'_> {
             },
             _ => None,
         };
-        let mut out = Know::new();
+        let mut out = Know::default();
         if let Some(path) = path
             && let Some(fact) = k.get(&path)
         {
@@ -445,7 +446,7 @@ impl Goes<'_> {
                 }
             }
             TExprKind::Closure { body, .. } => {
-                self.block(body, Know::new());
+                self.block(body, Know::default());
                 false
             }
             TExprKind::Await(a) => {
@@ -482,7 +483,7 @@ impl Goes<'_> {
                     }
                 }
                 if let Some(body) = self.p.in_place_fn(e) {
-                    self.block(body, Know::new());
+                    self.block(body, Know::default());
                 }
                 let eff = self.an.node(self.p, e);
                 kill(k, &eff);
@@ -674,6 +675,6 @@ fn kill(k: &mut Know, eff: &Effects) {
         return;
     }
     k.retain(|path, _| {
-        !eff.sets_local(path.base) && !path.steps.iter().any(|(s, f)| eff.sets_field(*s, f))
+        !eff.sets_local(path.base) && !path.steps.iter().any(|(s, f)| eff.sets_field(*s, *f))
     });
 }

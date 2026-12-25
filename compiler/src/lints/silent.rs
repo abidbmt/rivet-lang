@@ -258,7 +258,7 @@ impl Run<'_> {
                             *v,
                             shows,
                             format!("each `{class}` made here"),
-                            name.clone(),
+                            name.to_string(),
                             &mut s,
                         ),
                         _ => s = self.expr(*v, s),

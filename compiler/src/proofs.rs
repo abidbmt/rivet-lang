@@ -30,7 +30,7 @@
 //! be a number, and `%` gives a known range only for a value within 2^53,
 //! where Luau's `a - floor(a / b) * b` is exact.
 
-use std::collections::HashMap;
+use crate::fast::HashMap;
 
 use crate::effects::{Analysis, Effects};
 use crate::share::{Key, key};
@@ -262,8 +262,9 @@ struct Walk<'a> {
     returned: Vec<Known>,
 }
 
-/// Finds the checks that never fire, into `p.proven`.
-pub fn prove(p: &mut Program) {
+/// Finds the checks that never fire, into `p.proven`. Gives what the code
+/// changes, which that took.
+pub fn prove(p: &mut Program) -> Analysis {
     let a = Analysis::new(p);
     let prog: &Program = p;
     // What each function gives back: known once every function it calls is,
@@ -309,6 +310,7 @@ pub fn prove(p: &mut Program) {
     }
     let proven = w.proven;
     p.proven = proven;
+    a
 }
 
 impl Walk<'_> {

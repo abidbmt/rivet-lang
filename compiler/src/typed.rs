@@ -6,11 +6,12 @@
 //! functions are numbered; names matter only for messages and for the Luau
 //! writer's choice of names.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::source::Span;
 use crate::types::{Ty, TypeId, Types};
 
+pub use crate::name::Name;
 pub use crate::types::{EnumId, StructId};
 
 pub type LocalId = u32;
@@ -267,7 +268,7 @@ impl StructDef {
 pub struct StructDef {
     pub name: String,
     /// Each field's name, type and default value.
-    pub fields: Vec<(String, TypeId, Option<TExprId>)>,
+    pub fields: Vec<(Name, TypeId, Option<TExprId>)>,
     /// `saved struct`: one for each player, loaded when they join.
     pub saved: bool,
     /// `player struct`: one for each player while they are in the game,
@@ -287,13 +288,13 @@ pub struct StructDef {
     pub was: Vec<Option<String>>,
     /// For a player struct, the fields marked `@life`: each goes back to its
     /// default when one of the player's lives ends.
-    pub life: Vec<String>,
+    pub life: Vec<Name>,
     /// The fields marked `@again`: each holds a function that runs again
     /// after going back, so `crate::again` checks what is given to it.
-    pub again: Vec<String>,
+    pub again: Vec<Name>,
     /// The bool fields marked `@once`: where one is true, the function an
     /// `@again` field holds never runs again.
-    pub once: Vec<String>,
+    pub once: Vec<Name>,
     /// The fields marked `@private`, and where each is written: only that
     /// file, or that library, reads and sets them.
     pub private: Vec<(String, crate::source::Span)>,
@@ -799,7 +800,7 @@ pub struct Block {
 pub enum Place {
     Local(LocalId),
     /// A property, a struct's field.
-    Field(TExprId, String),
+    Field(TExprId, Name),
     /// A map's entry.
     Index(TExprId, TExprId),
     /// A list's place, which must already hold a value.
@@ -1019,15 +1020,15 @@ pub enum TExprKind {
     Static(String, Vec<TExprId>),
     Builtin(Builtin, Vec<TExprId>),
     /// `object.Name`: a property, a field, a data type's field.
-    Field(TExprId, String),
+    Field(TExprId, Name),
     /// `map[key]`.
     Index(TExprId, TExprId),
     /// `map.remove(key)`.
     Remove(TExprId, TExprId),
     /// `Part(Name: "x", Parent: workspace)`: `Parent` is always set last.
-    NewInstance(String, Vec<(String, TExprId)>),
+    NewInstance(String, Vec<(Name, TExprId)>),
     /// A struct, with its fields in the order written.
-    NewStruct(StructId, Vec<(String, TExprId)>),
+    NewStruct(StructId, Vec<(Name, TExprId)>),
     /// A map, `["Ana": 9]`, or an empty one, `[:]`.
     NewMap(Vec<(TExprId, TExprId)>),
     /// `[a, b, c]`.
@@ -1251,13 +1252,13 @@ pub enum TExprKind {
     /// whose value reads the row's item only through these fields: the value
     /// is a function of the item, worked out now and again when one item's
     /// field changes. Made by `crate::follow`.
-    RowField(Vec<String>, TExprId),
+    RowField(Vec<Name>, TExprId),
     /// After a change some property or block follows: everything that
     /// follows it runs again. Made by `crate::follow`.
     Show(Vec<u32>),
     /// After `list[i].field = v`: as `Show`, but kept rows of the list set
     /// again only what reads that field of that item.
-    ShowItem(Vec<u32>, TExprId, TExprId, String),
+    ShowItem(Vec<u32>, TExprId, TExprId, Name),
     /// A `for`, `if` or `match` among an Instance's children: `body`, a
     /// function value with no parameters, runs now; with `shows`, after each
     /// change to what its head reads, the children it made are destroyed and
@@ -1283,7 +1284,7 @@ pub enum TExprKind {
         /// changes: each is made again at each change.
         anew: bool,
         /// The fields of a kept row's item that it reads only in `RowField`s.
-        fields: Vec<String>,
+        fields: Vec<Name>,
         /// Kept rows a list lays out: the number before the first row's, to
         /// which each adds its place as its `LayoutOrder` (`crate::order`).
         order: Option<TExprId>,
@@ -1404,7 +1405,7 @@ pub enum ShowKey {
     /// A `var`.
     Local(LocalId),
     /// A struct's field.
-    Field(StructId, String),
+    Field(StructId, Name),
     /// The items of lists of this type.
     List(TypeId),
     /// The entries of maps of this type.
@@ -1516,10 +1517,10 @@ pub struct Program {
     pub follow_warnings: Vec<crate::diag::Diagnostic>,
     /// The fields code changes in what a screen follows through a name that
     /// holds it, `foe.health`: a row of a frame's loop reads them again.
-    pub changing: HashSet<(StructId, String)>,
+    pub changing: HashSet<(StructId, Name)>,
     /// For each player struct a client reads with `.mine`, the fields its
     /// code there reads, in the struct's order: only these are sent.
-    pub mine_fields: Vec<(StructId, Vec<String>)>,
+    pub mine_fields: Vec<(StructId, Vec<Name>)>,
     pub locals: Vec<Local>,
     /// Each `fn` written inside a block, by the local that holds it: it may
     /// wait, as a top-level `fn` may, when it is only ever called.
@@ -1605,6 +1606,94 @@ pub struct Export {
     /// The methods of those structs and enums, by the type's name:
     /// `shop.Bag.spend(bag, 5)` in Luau.
     pub methods: Vec<(String, Vec<(String, FnId)>)>,
+}
+
+/// The expressions a node or a statement reads directly. Nearly all read a
+/// few, and every pass asks this of every node, so those few are kept in
+/// place, and only a longer list is one of its own.
+#[derive(Debug, Clone)]
+pub enum Kids {
+    Few([TExprId; 6], u8),
+    Many(Vec<TExprId>),
+}
+
+impl Kids {
+    pub const NONE: Kids = Kids::Few([0; 6], 0);
+
+    pub(crate) fn of(items: impl IntoIterator<Item = TExprId>) -> Kids {
+        let mut few = [0; 6];
+        let mut n = 0;
+        let mut items = items.into_iter();
+        while let Some(e) = items.next() {
+            if n == few.len() {
+                let mut all = Vec::with_capacity(n + 1 + items.size_hint().0);
+                all.extend(few);
+                all.push(e);
+                all.extend(items);
+                return Kids::Many(all);
+            }
+            few[n] = e;
+            n += 1;
+        }
+        Kids::Few(few, n as u8)
+    }
+
+    /// What `place = value` reads: what the place is in, then the value.
+    pub(crate) fn set(place: &Place, value: TExprId) -> Kids {
+        match place {
+            Place::Local(_) => Kids::of([value]),
+            Place::Field(o, _) => Kids::of([*o, value]),
+            Place::Index(o, k) | Place::ListIndex(o, k) => Kids::of([*o, *k, value]),
+        }
+    }
+}
+
+impl FromIterator<TExprId> for Kids {
+    fn from_iter<I: IntoIterator<Item = TExprId>>(items: I) -> Kids {
+        Kids::of(items)
+    }
+}
+
+impl std::ops::Deref for Kids {
+    type Target = [TExprId];
+
+    fn deref(&self) -> &[TExprId] {
+        match self {
+            Kids::Few(few, n) => &few[..*n as usize],
+            Kids::Many(all) => all,
+        }
+    }
+}
+
+impl IntoIterator for Kids {
+    type Item = TExprId;
+    type IntoIter = KidsIter;
+
+    fn into_iter(self) -> KidsIter {
+        KidsIter { kids: self, at: 0 }
+    }
+}
+
+/// [`Kids`], one after another.
+#[derive(Debug, Clone)]
+pub struct KidsIter {
+    kids: Kids,
+    at: usize,
+}
+
+impl Iterator for KidsIter {
+    type Item = TExprId;
+
+    fn next(&mut self) -> Option<TExprId> {
+        let e = self.kids.get(self.at).copied();
+        self.at += 1;
+        e
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let n = self.kids.len().saturating_sub(self.at);
+        (n, Some(n))
+    }
 }
 
 impl Program {
@@ -1728,7 +1817,7 @@ impl Program {
 
     /// The fields a client's `.mine` of this struct holds: every field of a
     /// saved struct, and those client code reads of a player struct.
-    pub fn mirror_fields(&self, s: StructId) -> Vec<String> {
+    pub fn mirror_fields(&self, s: StructId) -> Vec<Name> {
         let def = &self.structs[s as usize];
         if def.per_player {
             return self
@@ -1738,7 +1827,7 @@ impl Program {
                 .map(|(_, f)| f.clone())
                 .unwrap_or_default();
         }
-        def.fields.iter().map(|f| f.0.clone()).collect()
+        def.fields.iter().map(|f| f.0).collect()
     }
 
     /// The structs a remote carries, read and written field by field, those
@@ -1748,7 +1837,7 @@ impl Program {
         let mut sent = vec![false; self.structs.len()];
         // What Luau code gives a file's function, and takes from it, is a
         // table of each struct's fields by name too (`luau::exports`).
-        let luau: std::collections::HashSet<FnId> = self
+        let luau: crate::fast::HashSet<FnId> = self
             .exports
             .iter()
             .flat_map(|e| {
@@ -2034,7 +2123,7 @@ impl Program {
     }
 
     /// The expressions `id` reads directly, in the order they run.
-    pub fn children(&self, id: TExprId) -> Vec<TExprId> {
+    pub fn children(&self, id: TExprId) -> Kids {
         match &self.expr(id).kind {
             TExprKind::Number(_)
             | TExprKind::Tuned(..)
@@ -2066,7 +2155,7 @@ impl Program {
             | TExprKind::EnumItem(..)
             | TExprKind::Break(_)
             | TExprKind::Continue
-            | TExprKind::Error => Vec::new(),
+            | TExprKind::Error => Kids::NONE,
             TExprKind::Binary(_, a, b)
             | TExprKind::Index(a, b)
             | TExprKind::Remove(a, b)
@@ -2078,9 +2167,7 @@ impl Program {
             | TExprKind::ListRemove(a, b)
             | TExprKind::Join(a, b)
             | TExprKind::ListFn(_, a, b)
-            | TExprKind::Contains(a, b) => {
-                vec![*a, *b]
-            }
+            | TExprKind::Contains(a, b) => Kids::of([*a, *b]),
             TExprKind::ListLen(a)
             | TExprKind::Pop(a)
             | TExprKind::MapLen(a)
@@ -2092,18 +2179,18 @@ impl Program {
             | TExprKind::PlayerOf(_, a)
             | TExprKind::InputOf(_, _, a)
             | TExprKind::AssetOf(_, _, a)
-            | TExprKind::Animates(_, a) => vec![*a],
+            | TExprKind::Animates(_, a) => Kids::of([*a]),
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
-            TExprKind::SavedHold(_, a, b) => vec![*a, *b],
+            TExprKind::SavedHold(_, a, b) => Kids::of([*a, *b]),
             TExprKind::SavedAsk(_, user, values) => std::iter::once(*user)
                 .chain(values.iter().copied())
                 .collect(),
-            TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
+            TExprKind::SavedTrade(_, a, b, f) => Kids::of([*a, *b, *f]),
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
             | TExprKind::FireAll(_, items)
-            | TExprKind::Play(_, items) => items.clone(),
+            | TExprKind::Play(_, items) => Kids::of(items.iter().copied()),
             TExprKind::Interp(pieces) => pieces
                 .iter()
                 .filter_map(|p| match p {
@@ -2114,18 +2201,18 @@ impl Program {
             TExprKind::IsCase(x, _, values) => {
                 std::iter::once(*x).chain(values.iter().copied()).collect()
             }
-            TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
-            TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
+            TExprKind::Match { scrutinee, .. } => Kids::of([*scrutinee]),
+            TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => Kids::of([*a, *b]),
             TExprKind::MakeOk(a) => a.iter().copied().collect(),
             TExprKind::MakeErr(a)
             | TExprKind::Try(a)
             | TExprKind::TryCall(a)
-            | TExprKind::Catch(a) => vec![*a],
-            TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => vec![*a],
+            | TExprKind::Catch(a) => Kids::of([*a]),
+            TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => Kids::of([*a]),
             TExprKind::AsClass(a, _) | TExprKind::Await(a) | TExprKind::TupleGet(a, _) => {
-                vec![*a]
+                Kids::of([*a])
             }
-            TExprKind::Tuple(items) => items.clone(),
+            TExprKind::Tuple(items) => Kids::of(items.iter().copied()),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
             | TExprKind::AsKidsSure(a, _, _, _)
@@ -2135,9 +2222,9 @@ impl Program {
             | TExprKind::EventWait(a)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
-            | TExprKind::TagRemove(_, a) => vec![*a],
-            TExprKind::SetAttr(o, _, _, v) => vec![*o, *v],
-            TExprKind::EntityRemove(_, a) | TExprKind::EntityHas(_, a) => vec![*a],
+            | TExprKind::TagRemove(_, a) => Kids::of([*a]),
+            TExprKind::SetAttr(o, _, _, v) => Kids::of([*o, *v]),
+            TExprKind::EntityRemove(_, a) | TExprKind::EntityHas(_, a) => Kids::of([*a]),
             TExprKind::EntityAdd(_, values) => values.iter().map(|(_, v)| *v).collect(),
             TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
                 .chain(values.iter().map(|(_, v)| *v))
@@ -2147,16 +2234,18 @@ impl Program {
             TExprKind::Method(o, _, args) => {
                 std::iter::once(*o).chain(args.iter().copied()).collect()
             }
-            TExprKind::Static(_, args) | TExprKind::Builtin(_, args) => args.clone(),
+            TExprKind::Static(_, args) | TExprKind::Builtin(_, args) => {
+                Kids::of(args.iter().copied())
+            }
             TExprKind::NewInstance(_, props) | TExprKind::NewStruct(_, props) => {
                 props.iter().map(|(_, v)| *v).collect()
             }
-            TExprKind::If { cond, .. } => vec![*cond],
+            TExprKind::If { cond, .. } => Kids::of([*cond]),
             TExprKind::Follow(_, v)
             | TExprKind::RowField(_, v)
             | TExprKind::Given(_, v)
-            | TExprKind::Again(v) => vec![*v],
-            TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
+            | TExprKind::Again(v) => Kids::of([*v]),
+            TExprKind::ShowItem(_, l, i, _) => Kids::of([*l, *i]),
             TExprKind::Remake {
                 owner,
                 body,
@@ -2168,7 +2257,7 @@ impl Program {
                 [*owner, *body].into_iter().chain(more).collect()
             }
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
-            TExprKind::PlayerLifeReset(_, r) => vec![*r],
+            TExprKind::PlayerLifeReset(_, r) => Kids::of([*r]),
         }
     }
 
@@ -2249,7 +2338,7 @@ impl Program {
         for e in exprs {
             self.walk_expr(e, f);
         }
-        for b in blocks {
+        if let Some(b) = blocks {
             self.walk_block(b, f);
         }
     }
@@ -2271,13 +2360,16 @@ impl Program {
 
     /// The blocks an expression holds: an `if`'s branches, a `match`'s arms,
     /// a function value's body.
-    pub fn inner_blocks(&self, e: TExprId) -> Vec<&Block> {
-        match &self.expr(e).kind {
-            TExprKind::If { then, els, .. } => std::iter::once(then).chain(els.as_ref()).collect(),
-            TExprKind::Match { arms, .. } => arms.iter().map(|a| &a.body).collect(),
-            TExprKind::Closure { body, .. } => vec![body],
-            _ => Vec::new(),
-        }
+    pub fn inner_blocks(&self, e: TExprId) -> impl Iterator<Item = &Block> + Clone {
+        let (one, two, arms): (_, _, &[Arm]) = match &self.expr(e).kind {
+            TExprKind::If { then, els, .. } => (Some(then), els.as_ref(), &[]),
+            TExprKind::Match { arms, .. } => (None, None, arms),
+            TExprKind::Closure { body, .. } => (Some(body), None, &[]),
+            _ => (None, None, &[]),
+        };
+        one.into_iter()
+            .chain(two)
+            .chain(arms.iter().map(|a| &a.body))
     }
 
     pub fn each_expr_in_block(&self, b: &Block, f: &mut dyn FnMut(TExprId)) {
@@ -2286,6 +2378,20 @@ impl Program {
                 f(x);
             }
             true
+        });
+    }
+
+    /// Calls `f` on every expression that some code reaches, but for the
+    /// values of structs' fields.
+    pub fn each_expr_of_code(&self, f: &mut dyn FnMut(TExprId)) {
+        for func in &self.fns {
+            self.each_expr_in_block(&func.body, f);
+        }
+        self.walk_block(&self.body, &mut |at| {
+            if let At::Expr(x) = at {
+                f(x);
+            }
+            !matches!(at, At::Stmt(TStmt::Fn { .. }))
         });
     }
 
@@ -2302,34 +2408,26 @@ impl Program {
 
     /// A statement's own expressions, and its blocks: for a declared
     /// function, its body.
-    pub fn held_by<'a>(&'a self, s: &'a TStmt) -> (Vec<TExprId>, Vec<&'a Block>) {
+    pub fn held_by<'a>(&'a self, s: &'a TStmt) -> (Kids, Option<&'a Block>) {
         match s {
-            TStmt::Let { value, .. } => (vec![*value], vec![]),
-            TStmt::Expr { expr, .. } => (vec![*expr], vec![]),
-            TStmt::Assign { place, value, .. } => {
-                let mut v = match place {
-                    Place::Local(_) => vec![],
-                    Place::Field(o, _) => vec![*o],
-                    Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k],
-                };
-                v.push(*value);
-                (v, vec![])
-            }
-            TStmt::While { cond, body, .. } => (vec![*cond], vec![body]),
-            TStmt::Range { from, to, body, .. } => (vec![*from, *to], vec![body]),
-            TStmt::Each { list, body, .. } => (vec![*list], vec![body]),
+            TStmt::Let { value, .. } => (Kids::of([*value]), None),
+            TStmt::Expr { expr, .. } => (Kids::of([*expr]), None),
+            TStmt::Assign { place, value, .. } => (Kids::set(place, *value), None),
+            TStmt::While { cond, body, .. } => (Kids::of([*cond]), Some(body)),
+            TStmt::Range { from, to, body, .. } => (Kids::of([*from, *to]), Some(body)),
+            TStmt::Each { list, body, .. } => (Kids::of([*list]), Some(body)),
             TStmt::On {
                 signal,
                 until,
                 body,
                 ..
-            } => (std::iter::once(*signal).chain(*until).collect(), vec![body]),
+            } => (std::iter::once(*signal).chain(*until).collect(), Some(body)),
             TStmt::After {
                 delay, until, body, ..
-            } => (std::iter::once(*delay).chain(*until).collect(), vec![body]),
-            TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), vec![body]),
-            TStmt::Client { body, .. } | TStmt::Defer { body, .. } => (vec![], vec![body]),
-            TStmt::Fn { f: id, .. } => (vec![], vec![&self.fns[*id as usize].body]),
+            } => (std::iter::once(*delay).chain(*until).collect(), Some(body)),
+            TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), Some(body)),
+            TStmt::Client { body, .. } | TStmt::Defer { body, .. } => (Kids::NONE, Some(body)),
+            TStmt::Fn { f: id, .. } => (Kids::NONE, Some(&self.fns[*id as usize].body)),
         }
     }
 

@@ -11,11 +11,12 @@
 //! line works out before it, and that the statements could change, is put in
 //! a local first, so everything still runs in the order written.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use crate::linemap::LineMap;
-use crate::native::Native;
+use crate::native::{Code, Native};
 use crate::source::SourceFile;
 use crate::storage::Storage;
 use crate::tests::Reach;
@@ -70,10 +71,55 @@ pub struct Luau {
     /// Luau name.
     regions: Vec<(u32, u32)>,
     lets: Vec<(u32, u32, LocalId, String)>,
+    /// Each line that begins with `@native ` because `Native` keeps what it
+    /// begins, with that: where native code has no room for all of them, the
+    /// word goes, and nothing else of the text (`left_out`).
+    natives: Vec<(u32, Kept)>,
     /// Values that took lines of their own where `needs_stmts` had said they
     /// don't, so what was written before them may be in the wrong order: the
     /// module is written again, knowing.
     surprises: HashSet<TExprId>,
+}
+
+/// What `Native` keeps, or leaves out for want of room.
+enum Kept {
+    Code(Code),
+    /// The function that makes a struct's values, native while one of these
+    /// makes one where code runs often (`hot_exprs`).
+    Pool(Vec<TExprId>),
+}
+
+/// The word that has Roblox run a function as native code.
+const NATIVE: &str = "@native ";
+
+/// The lines of `natives` whose word goes, as `native` leaves out what they
+/// begin.
+fn left_out(p: &Program, native: &Native, natives: &[(u32, Kept)]) -> HashSet<u32> {
+    let pools = natives.iter().any(|(_, k)| matches!(k, Kept::Pool(_)));
+    let hot = if pools {
+        hot_exprs(p, native)
+    } else {
+        Default::default()
+    };
+    let goes = natives.iter().filter(|(_, kept)| match kept {
+        Kept::Code(c) => !native.keeps(*c),
+        Kept::Pool(made) => !made.iter().any(|e| hot.contains(e)),
+    });
+    goes.map(|(line, _)| *line).collect()
+}
+
+/// `text` without `NATIVE` at the start of these lines.
+fn without_native(text: &str, lines: &HashSet<u32>) -> String {
+    let mut out = String::with_capacity(text.len());
+    for (n, line) in (1..).zip(text.split_inclusive('\n')) {
+        let (indent, code) = line.split_at(line.len() - line.trim_start_matches('\t').len());
+        out.push_str(indent);
+        out.push_str(match code.strip_prefix(NATIVE) {
+            Some(rest) if lines.contains(&n) => rest,
+            _ => code,
+        });
+    }
+    out
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -302,10 +348,13 @@ fn write_module(
         ..Spill::default()
     };
     let mut native = Native::of(program, |s| belongs(program, s, side, tests));
+    let facts = Facts::of(program, file);
     let mut sure = false;
     let mut round = 0;
     loop {
-        let mut out = write_with(program, storage, file, header, side, &spill, &native, tests);
+        let mut out = write_with(
+            program, &facts, storage, file, header, side, &spill, &native, tests,
+        );
         if !out.surprises.is_empty() {
             // What was written before such a value may run after it, so it
             // is written again, knowing.
@@ -328,14 +377,26 @@ fn write_module(
             }
             out.past = past_limits(&out, &read.report(limits::LUAU), file);
         }
-        let (sizes, all) = crate::native::sizes(&out.text, &report.functions);
-        if all > crate::native::MOST
-            && native.trim(&sizes, &out.fn_names, all - crate::native::MOST)
-        {
-            continue;
+        // What native code has no room for loses the word alone, so the
+        // module is not written again for it.
+        let mut lines = HashSet::default();
+        let mut trimmed: Option<String> = None;
+        loop {
+            let text = trimmed.as_ref().unwrap_or(&out.text);
+            let (sizes, all) = crate::native::sizes(text, &report.functions);
+            if all <= crate::native::MOST
+                || !native.trim(&sizes, &out.fn_names, all - crate::native::MOST)
+            {
+                break;
+            }
+            lines = left_out(program, &native, &out.natives);
+            trimmed = Some(without_native(&out.text, &lines));
         }
         if spill.top {
-            out.text = top::write(&out.text, &read);
+            // `read` holds the places of the names in the whole text.
+            out.text = without_native(&top::write(&out.text, &read), &lines);
+        } else if let Some(text) = trimmed {
+            out.text = text;
         }
         return out;
     }
@@ -540,15 +601,57 @@ impl Spill {
     }
 }
 
+/// What the writer asks of the whole program: it stays as it is however many
+/// times the module is written, so each is worked out once.
+struct Facts<'a> {
+    /// Which functions can wait, so a thread that can't is timed.
+    waiting: crate::waits::Waits,
+    /// Names set from inside a function or a handler (`read_late`).
+    set_from_inside: HashSet<LocalId>,
+    /// The bounds of each struct's int field whose every value the program
+    /// bounds (`ranges::int_fields`): a remote packs it in the bytes they
+    /// need, alone or with the fields beside it.
+    bounds: HashMap<(StructId, usize), crate::ranges::Bounds>,
+    /// Functions that give their sums back untested: [`WholeFn`].
+    whole_fns: HashMap<FnId, WholeFn>,
+    /// The ints whose `-0` is made `0` ([`one_zero`]).
+    one_zero: HashSet<TExprId>,
+    /// Lists that never get shorter, or never change their length.
+    lengths: crate::lists::Lengths,
+    /// The bounds of int values, for an index that stays within a list.
+    ranges: crate::ranges::Ranges<'a>,
+    /// What code changes; made when first needed.
+    analysis: std::cell::OnceCell<crate::effects::Analysis>,
+}
+
+impl<'a> Facts<'a> {
+    fn of(p: &'a Program, file: &SourceFile) -> Facts<'a> {
+        Facts {
+            waiting: crate::waits::waiting_fns(p),
+            set_from_inside: crate::effects::set_from_inside(p),
+            bounds: match &p.bounds {
+                Some(whole) => whole.clone(),
+                None => crate::ranges::int_fields(p),
+            },
+            whole_fns: whole_fns(p, file),
+            one_zero: one_zero(p),
+            lengths: crate::lists::Lengths::of(p),
+            ranges: crate::ranges::Ranges::of(p),
+            analysis: std::cell::OnceCell::new(),
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
-fn write_with(
-    program: &Program,
-    storage: &Storage,
-    file: &SourceFile,
+fn write_with<'a>(
+    program: &'a Program,
+    facts: &'a Facts<'a>,
+    storage: &'a Storage,
+    file: &'a SourceFile,
     header: &str,
     side: Side,
-    spill: &Spill,
-    native: &Native,
+    spill: &'a Spill,
+    native: &'a Native,
     tests: Option<&Reach>,
 ) -> Luau {
     let testing = tests.is_some_and(|r| !r.on_roblox && !r.stories);
@@ -570,7 +673,7 @@ fn write_with(
         remote_names[f as usize] = Some(format!("remote_{}", program.fns[f as usize].name));
     }
     let own = own_names(program);
-    let mut case_consts = HashMap::new();
+    let mut case_consts = HashMap::default();
     for e in &program.exprs {
         if let TExprKind::NewCase(en, c, vs) = &e.kind
             && vs.is_empty()
@@ -579,7 +682,7 @@ fn write_with(
         {
             let def = &program.enums[*en as usize];
             let n = format!("{}_{}", def.name, def.cases[*c as usize].name);
-            let n = free_name(&game_name(&n, &own), &reserved, &HashSet::new());
+            let n = free_name(&game_name(&n, &own), &reserved, &HashSet::default());
             reserved.insert(n.clone());
             case_consts.insert((*en, *c), n);
         }
@@ -597,7 +700,7 @@ fn write_with(
             if !(s.saved || s.per_player || s.entity.is_some()) {
                 return s.name.clone();
             }
-            let n = free_name(&game_name(&s.name, &own), &reserved, &HashSet::new());
+            let n = free_name(&game_name(&s.name, &own), &reserved, &HashSet::default());
             reserved.insert(n.clone());
             n
         })
@@ -636,7 +739,7 @@ fn write_with(
             };
             let done = f.ruling.is_none() && dones.contains(&(i as FnId));
             let name = if done { format!("{name}_done") } else { name };
-            let n = free_name(&game_name(&name, &own), &fn_taken, &HashSet::new());
+            let n = free_name(&game_name(&name, &own), &fn_taken, &HashSet::default());
             fn_taken.insert(n.clone());
             (i, n)
         })
@@ -650,7 +753,7 @@ fn write_with(
     let mut names = local_names(program, &for_locals, &|l: &Local| framework(l.span));
     // Each block's table takes a name no other takes, and each of its
     // locals a field of its own: two locals of one name may both be there.
-    let mut tables = HashMap::new();
+    let mut tables = HashMap::default();
     if !spill.inner.is_empty() {
         let mut taken: HashSet<String> = for_locals.clone();
         taken.extend(names.iter().cloned());
@@ -658,7 +761,7 @@ fn write_with(
         let mut regions: Vec<(&usize, &String)> = spill.tables.iter().collect();
         regions.sort();
         for (&k, base) in regions {
-            let n = free_name(base, &taken, &HashSet::new());
+            let n = free_name(base, &taken, &HashSet::default());
             taken.insert(n.clone());
             reserved.insert(n.clone());
             for_locals.insert(n.clone());
@@ -666,10 +769,10 @@ fn write_with(
         }
         let mut inner: Vec<(&LocalId, &usize)> = spill.inner.iter().collect();
         inner.sort();
-        let mut fields: HashMap<usize, HashSet<String>> = HashMap::new();
+        let mut fields: HashMap<usize, HashSet<String>> = HashMap::default();
         for (&l, k) in inner {
             let used = fields.entry(*k).or_default();
-            let field = free_name(&names[l as usize], used, &HashSet::new());
+            let field = free_name(&names[l as usize], used, &HashSet::default());
             used.insert(field.clone());
             names[l as usize] = format!("{}.{field}", tables[k]);
         }
@@ -679,7 +782,7 @@ fn write_with(
     let mut taken: HashSet<String> = for_locals.clone();
     taken.extend(names.iter().cloned());
     taken.extend(program.locals.iter().map(|l| l.name.clone()));
-    let mut cols = HashMap::new();
+    let mut cols = HashMap::default();
     let mut lists: Vec<(&LocalId, &StructId)> = storage.columns.iter().collect();
     lists.sort();
     for (&l, &s) in lists {
@@ -687,7 +790,7 @@ fn write_with(
             let n = free_name(
                 &format!("{}_{key}", names[l as usize]),
                 &taken,
-                &HashSet::new(),
+                &HashSet::default(),
             );
             taken.insert(n.clone());
             cols.insert((l, key), n);
@@ -705,11 +808,12 @@ fn write_with(
     };
     let mut w = Writer {
         p: program,
+        facts,
         logs: uses_roblox(program) || side == Side::Client,
         hides: hides::hides(program, &names),
         names,
         fn_names,
-        early: HashSet::new(),
+        early: HashSet::default(),
         file,
         text: String::new(),
         map: LineMap::for_file(file),
@@ -719,23 +823,22 @@ fn write_with(
         side,
         remote_names,
         case_consts,
-        declared_cases: HashMap::new(),
-        once_values: HashMap::new(),
+        declared_cases: HashMap::default(),
+        once_values: HashMap::default(),
         walk: None,
-        kept: HashMap::new(),
+        kept: HashMap::default(),
         checks: Vec::new(),
         kid_reads: Vec::new(),
         struct_names,
         storage,
         cols,
-        followed: HashSet::new(),
+        followed: HashSet::default(),
         clock_follows: false,
-        ticks: HashMap::new(),
+        ticks: HashMap::default(),
         tick_order: Vec::new(),
-        tick_fields: HashMap::new(),
+        tick_fields: HashMap::default(),
         ticks_written: 0,
         at_top: false,
-        waiting: crate::waits::waiting_fns(program),
         row_each: None,
         row: None,
         patch_rows: false,
@@ -749,7 +852,7 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
-        marked: HashSet::new(),
+        marked: HashSet::default(),
         voices: false,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
@@ -757,48 +860,38 @@ fn write_with(
             .filter(|r| r.debug)
             .map(|_| crate::debug::scopes(program)),
         stops: Vec::new(),
-        covered: HashSet::new(),
+        covered: HashSet::default(),
         gives: crate::types::UNIT,
-        analysis: std::cell::OnceCell::new(),
-        fresh: HashSet::new(),
-        rows: HashMap::new(),
-        columns: HashMap::new(),
-        slot_params: HashMap::new(),
-        unchecked: HashSet::new(),
+        fresh: HashSet::default(),
+        rows: HashMap::default(),
+        columns: HashMap::default(),
+        slot_params: HashMap::default(),
+        unchecked: HashSet::default(),
         taken,
-        own_shows: HashMap::new(),
-        again_names: HashMap::new(),
-        again_unread: HashSet::new(),
-        given_fns: HashMap::new(),
+        own_shows: HashMap::default(),
+        again_names: HashMap::default(),
+        again_unread: HashSet::default(),
+        given_fns: HashMap::default(),
         input_watches: Vec::new(),
         frames: Vec::new(),
-        given: HashMap::new(),
+        given: HashMap::default(),
         lines: 0,
         takes_lines: &spill.takes_lines,
-        surprises: HashSet::new(),
-        set_from_inside: crate::effects::set_from_inside(program),
+        surprises: HashSet::default(),
         functions: Vec::new(),
         native,
-        bounds: match &program.bounds {
-            Some(whole) => whole.clone(),
-            None => crate::ranges::int_fields(program),
-        },
-        unsent: HashMap::new(),
+        natives: Vec::new(),
+        unsent: HashMap::default(),
         sends: false,
-        fuses: HashMap::new(),
+        fuses: HashMap::default(),
         fuse: None,
-        hears: HashMap::new(),
+        hears: HashMap::default(),
         hear: None,
         ent: Vec::new(),
-        whole_fns: whole_fns(program, file),
-        one_zero: one_zero(program),
         heard_row: 0,
         fn_text: 0,
         promoted: Vec::new(),
-        steady: crate::lists::steady(program),
-        tested: vec![HashSet::new()],
-        lengths: crate::lists::lengths(program),
-        ranges: crate::ranges::Ranges::of(program),
+        tested: vec![HashSet::default()],
     };
     // Studio checks and lints every script with no `--!` line; Rivet has
     // checked this one already. Luau's level 2 inlines local functions. Live
@@ -854,7 +947,7 @@ fn write_with(
     }
     // The tests that can end without checking anything: what each says of
     // it, after its function in the tests' list.
-    let mut unsure: HashMap<&str, String> = HashMap::new();
+    let mut unsure: HashMap<&str, String> = HashMap::default();
     if testing || w.play {
         for s in &body.stmts {
             if let TStmt::Fn { f, .. } = s
@@ -1092,13 +1185,18 @@ fn write_with(
         w.lines(crate::runtime::VALUE_POOL);
         for &s in &made {
             // Made where code runs often: native, as the code there is.
-            let native = reads.contains(&s)
-                || used.iter().any(|&e| {
-                    matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
-                        && hot.contains(&e)
-                        && !made_once.contains(&e)
-                });
-            w.lines(&value_pool(program, s, native));
+            let made = used.iter().copied().filter(|&e| {
+                matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
+                    && !made_once.contains(&e)
+            });
+            let made: Vec<TExprId> = made.filter(|e| hot.contains(e)).collect();
+            let read = reads.contains(&s);
+            if !read && !made.is_empty() {
+                // The line after the pool's own.
+                let line = w.map.lines.len() as u32 + 2;
+                w.natives.push((line, Kept::Pool(made.clone())));
+            }
+            w.lines(&value_pool(program, s, read || !made.is_empty()));
         }
         for (name, es) in once {
             let text = w.value(es[0]).text;
@@ -1175,7 +1273,7 @@ fn write_with(
     let tags = !testing && used.iter().any(tag_kinds);
     // What this side's properties and blocks follow, and the saved structs a
     // client reads as `.mine`.
-    let mut followed: HashSet<u32> = HashSet::new();
+    let mut followed: HashSet<u32> = HashSet::default();
     let mut mirrored: Vec<StructId> = Vec::new();
     let mut keyed_rows = false;
     let mut patch_rows = false;
@@ -1261,7 +1359,7 @@ fn write_with(
         let n = free_name(
             &format!("{}_shows", w.names[l as usize]),
             &w.taken,
-            &HashSet::new(),
+            &HashSet::default(),
         );
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
@@ -1279,10 +1377,10 @@ fn write_with(
     again.sort();
     for (l, given) in again {
         let base = program.locals[l as usize].name.clone();
-        let get = free_name(&format!("{base}_get"), &w.taken, &HashSet::new());
+        let get = free_name(&format!("{base}_get"), &w.taken, &HashSet::default());
         w.taken.insert(get.clone());
         let sets = if given {
-            let n = free_name(&format!("{base}_sets"), &w.taken, &HashSet::new());
+            let n = free_name(&format!("{base}_sets"), &w.taken, &HashSet::default());
             w.taken.insert(n.clone());
             n
         } else {
@@ -1291,7 +1389,7 @@ fn write_with(
         w.again_names.insert(l, (get, sets));
     }
     // A `let` read only inside what works it out again needs no local.
-    let mut inside: HashMap<LocalId, HashSet<TExprId>> = HashMap::new();
+    let mut inside: HashMap<LocalId, HashSet<TExprId>> = HashMap::default();
     for (&f, ls) in &program.rebinds {
         let mut ids = Vec::new();
         program.each_expr(f, &mut |x| ids.push(x));
@@ -1660,7 +1758,7 @@ fn write_with(
     }
     w.checks = checks;
     // The cases this side writes, and the defaults of the structs it makes.
-    let mut wanted = HashSet::new();
+    let mut wanted = HashSet::default();
     let mut note = |e: TExprId| {
         if let TExprKind::NewCase(en, c, vs) = &program.expr(e).kind
             && vs.is_empty()
@@ -1905,6 +2003,7 @@ fn write_with(
             regions: w.regions,
             surprises: w.surprises,
             lets: w.lets,
+            natives: w.natives,
         };
     }
     if testing {
@@ -1956,6 +2055,7 @@ fn write_with(
             regions: w.regions,
             surprises: w.surprises,
             lets: w.lets,
+            natives: w.natives,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -2109,6 +2209,7 @@ fn write_with(
         regions: w.regions,
         surprises: w.surprises,
         lets: w.lets,
+        natives: w.natives,
     }
 }
 
@@ -2538,8 +2639,8 @@ fn surely_checks(p: &Program, body: &Block, within: &mut Vec<FnId>) -> bool {
 /// event, a Roblox global, data type or enum.
 /// The top-level functions that some code above their own declaration names.
 fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
-    let mut declared = HashSet::new();
-    let mut early = HashSet::new();
+    let mut declared = HashSet::default();
+    let mut early = HashSet::default();
     for s in &body.stmts {
         let own = match s {
             TStmt::Fn { f, .. } => Some(*f),
@@ -2845,7 +2946,7 @@ fn own_parents(p: &Program, b: &Block, owner: LocalId) -> usize {
 /// no function value. The functions it names go in `fns`.
 fn parents_made_here(p: &Program, b: &Block, owner: Option<LocalId>, fns: &mut Vec<FnId>) -> bool {
     let blocks = crate::effects::blocks_within(p, b);
-    let mut made: HashSet<LocalId> = HashSet::new();
+    let mut made: HashSet<LocalId> = HashSet::default();
     for b in &blocks {
         for s in &b.stmts {
             if let TStmt::Let { local, value, .. } = s
@@ -2948,7 +3049,7 @@ fn whole_call(p: &Program, e: TExprId) -> bool {
 fn one_zero(p: &Program) -> HashSet<TExprId> {
     let int = |e: TExprId| p.types.base(p.expr(e).ty) == crate::types::INT;
     let written = |e: TExprId| matches!(p.expr(e).kind, TExprKind::Number(n) if n != 0.0);
-    let mut same = HashSet::new();
+    let mut same = HashSet::default();
     for x in &p.exprs {
         match &x.kind {
             TExprKind::Binary(op, a, b) => {
@@ -3169,14 +3270,14 @@ fn settle(
     let mut fns: HashMap<FnId, WholeFn> = candidates.iter().map(|&g| (g, blank.clone())).collect();
     loop {
         let mut lines: HashMap<FnId, Option<u32>> = fns.keys().map(|&g| (g, None)).collect();
-        let mut out: HashSet<FnId> = HashSet::new();
+        let mut out: HashSet<FnId> = HashSet::default();
         loop {
             let mut changed = false;
             for &g in fns.keys() {
                 if out.contains(&g) {
                     continue;
                 }
-                let mut seen: HashSet<u32> = HashSet::new();
+                let mut seen: HashSet<u32> = HashSet::default();
                 for &v in &rets[&g] {
                     let mut chain = Vec::new();
                     whole_chain(p, &fns, v, &mut chain);
@@ -3222,13 +3323,13 @@ fn settle(
 
 /// The program's [`WholeFn`]s.
 fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
-    let mut callee = HashSet::new();
+    let mut callee = HashSet::default();
     for x in &p.exprs {
         if let TExprKind::Call(c, _) = &x.kind {
             callee.insert(*c);
         }
     }
-    let mut as_value = HashSet::new();
+    let mut as_value = HashSet::default();
     for (i, x) in p.exprs.iter().enumerate() {
         if let TExprKind::Fn(g) = x.kind
             && !callee.contains(&(i as TExprId))
@@ -3236,7 +3337,7 @@ fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
             as_value.insert(g);
         }
     }
-    let mut rets: HashMap<FnId, Vec<TExprId>> = HashMap::new();
+    let mut rets: HashMap<FnId, Vec<TExprId>> = HashMap::default();
     for (g, f) in p.fns.iter().enumerate() {
         let g = g as FnId;
         if f.ret != crate::types::INT
@@ -3254,7 +3355,7 @@ fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
         rets.insert(g, out);
     }
     // Where a call pays: inside a larger sum or as a list's index.
-    let mut part = HashSet::new();
+    let mut part = HashSet::default();
     for x in &p.exprs {
         match &x.kind {
             TExprKind::Binary(
@@ -3280,7 +3381,7 @@ fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
         // A function stays only where it pays: called inside a larger sum
         // or as an index, or given back by one that pays. Elsewhere the test
         // would only move to each caller.
-        let mut pays: HashSet<FnId> = HashSet::new();
+        let mut pays: HashSet<FnId> = HashSet::default();
         loop {
             let before = pays.len();
             for i in 0..p.exprs.len() {
@@ -3315,11 +3416,11 @@ fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
             w.sums.extend(chain);
         }
     }
-    let mut paths: HashMap<FnId, Vec<String>> = HashMap::new();
+    let mut paths: HashMap<FnId, Vec<String>> = HashMap::default();
     for &g in fns.keys() {
         let mut found: Vec<String> = Vec::new();
         let mut todo = vec![g];
-        let mut done = HashSet::new();
+        let mut done = HashSet::default();
         while let Some(h) = todo.pop() {
             if !done.insert(h) {
                 continue;
@@ -3551,13 +3652,13 @@ fn local_names(
         match l.made {
             Made::No => {}
             Made::Read => {
-                let n = free_name(&game_name(&l.name, &own), &taken, &HashSet::new());
+                let n = free_name(&game_name(&l.name, &own), &taken, &HashSet::default());
                 taken.insert(n.clone());
                 names[i] = n;
             }
             Made::Copy(src) => names[i] = names[src as usize].clone(),
             Made::Parts => {
-                let n = free_name(&game_name(&l.name, &own), &taken, &HashSet::new());
+                let n = free_name(&game_name(&l.name, &own), &taken, &HashSet::default());
                 taken.insert(n.clone());
                 names[i] = n;
             }
@@ -3673,17 +3774,17 @@ fn field_columns(
             return true;
         }
         let mut uses = 0;
-        let mut reads: Vec<(String, TExprId)> = Vec::new();
+        let mut reads: Vec<(Name, TExprId)> = Vec::new();
         p.each_expr(f, &mut |e| match &p.expr(e).kind {
             TExprKind::Local(x) if *x == l => uses += 1,
             TExprKind::Field(o, name) if matches!(p.expr(*o).kind, TExprKind::Local(x) if x == l) =>
             {
-                reads.push((name.clone(), e));
+                reads.push((*name, e));
             }
             _ => {}
         });
         let followed = |name: &str| {
-            p.changing.contains(&(s, name.to_string()))
+            p.changing.contains(&(s, name.into()))
                 || follows.iter().any(|&i| {
                     matches!(&p.shows[i as usize], ShowKey::Field(t, n) if *t == s && n == name)
                 })
@@ -3701,7 +3802,7 @@ fn field_columns(
                 .iter()
                 .any(|x: &(LocalId, String, TExprId)| x.0 == l && x.1 == name)
             {
-                fields.push((l, name, e));
+                fields.push((l, name.to_string(), e));
             }
         }
         false
@@ -3768,6 +3869,7 @@ impl Val {
 
 struct Writer<'a> {
     p: &'a Program,
+    facts: &'a Facts<'a>,
     /// The module runs on Roblox, where a `print` or `warn` of a string
     /// with values is a structured line (`log_line`).
     logs: bool,
@@ -3834,8 +3936,6 @@ struct Writer<'a> {
     /// The next block written is the module's top level, before whose
     /// statements the ticks' loops go.
     at_top: bool,
-    /// Which functions can wait, so a thread that can't is timed.
-    waiting: crate::waits::Waits,
     /// The next `for` written is a keyed remake's: each row made by one
     /// function, `rivet_row(item, make)`; with the owner when its rows name
     /// what they put in it themselves (`rivet_made`).
@@ -3896,13 +3996,10 @@ struct Writer<'a> {
     gives: crate::types::TypeId,
     /// The functions written `@native`.
     native: &'a Native,
-    /// The bounds of each struct's int field whose every value the program
-    /// bounds (`ranges::int_fields`): a remote packs it in the bytes they
-    /// need, alone or with the fields beside it.
-    bounds: HashMap<(StructId, usize), crate::ranges::Bounds>,
+    natives: Vec<(u32, Kept)>,
     /// What each field that no remote sends holds on the other side: its
     /// default, by its struct and its name.
-    unsent: HashMap<(StructId, String), String>,
+    unsent: HashMap<(StructId, Name), String>,
     /// Whether this side's code reads a `Sending`.
     sends: bool,
     /// The client remotes whose own function reads the buffer
@@ -3914,9 +4011,6 @@ struct Writer<'a> {
     /// (`wire::Hear`), by function, and the one being written.
     hears: HashMap<FnId, wire::Hear>,
     hear: Option<wire::Hear>,
-    /// What code changes, for loops over entity structs; made when first
-    /// needed.
-    analysis: std::cell::OnceCell<crate::effects::Analysis>,
     /// Names of a thing whose field is read or set at the slot in hand, or
     /// that a call passes on with its slot (`crate::entities`).
     fresh: HashSet<TExprId>,
@@ -3929,10 +4023,6 @@ struct Writer<'a> {
     slot_params: HashMap<FnId, Vec<(LocalId, StructId, String)>>,
     /// The reads at a function's slot that check it first.
     unchecked: HashSet<TExprId>,
-    /// Functions that give their sums back untested: [`WholeFn`].
-    whole_fns: HashMap<FnId, WholeFn>,
-    /// The ints whose `-0` is made `0` ([`one_zero`]).
-    one_zero: HashSet<TExprId>,
     /// The length of a row of the last calls the server heard (`runtime::
     /// HEARD`), or 0 on a side that hears no calls.
     heard_row: usize,
@@ -3941,16 +4031,10 @@ struct Writer<'a> {
     /// The module's `var`s, each with its Luau name, that the loop being
     /// written keeps in locals, and the local of each it sets (`promote`).
     promoted: Vec<(LocalId, String, String)>,
-    /// Lists that never get shorter, by group ([`crate::lists`]).
-    steady: HashMap<LocalId, u32>,
-    /// Places of them tested already, by the blocks written so far.
+    /// Places of steady lists tested already, by the blocks written so far.
     tested: Vec<HashSet<(u32, LocalId)>>,
-    /// Lists that keep the length they were made with ([`crate::lists`]).
-    lengths: HashMap<LocalId, usize>,
-    /// The bounds of int values, for an index that stays within a list.
-    ranges: crate::ranges::Ranges<'a>,
     /// Each entity struct's columns, by field: the module's locals.
-    columns: HashMap<(StructId, String), String>,
+    columns: HashMap<(StructId, Name), String>,
     /// Every Luau name the module's Rivet names and columns take.
     taken: HashSet<String>,
     /// The set of what follows a `var` declared in a function or block,
@@ -3988,8 +4072,6 @@ struct Writer<'a> {
     /// writing (`Luau::surprises`).
     takes_lines: &'a HashSet<TExprId>,
     surprises: HashSet<TExprId>,
-    /// Names set from inside a function or a handler (`read_late`).
-    set_from_inside: HashSet<LocalId>,
 }
 
 /// A value to work out in its turn (`Writer::in_turn`).
@@ -4255,7 +4337,7 @@ impl Writer<'_> {
     /// set on each track or sound (`runtime::ASSETS`), and `animate`'s
     /// runtime where a side gives a character moves.
     fn assets(&mut self, used: &[TExprId]) {
-        let mut wanted = HashSet::new();
+        let mut wanted = HashSet::default();
         for &e in used {
             match self.p.expr(e).kind {
                 // An image is its id, written where it is read.
@@ -4728,7 +4810,7 @@ impl Writer<'_> {
             .life
             .iter()
             .flat_map(|f| {
-                let mut ks = vec![f.clone()];
+                let mut ks = vec![f.to_string()];
                 ks.extend(self.storage.flat_slots(s, f));
                 ks
             })
@@ -4837,7 +4919,7 @@ impl Writer<'_> {
     /// on the server), and `rivet_await_Rock_target` waits for it to come.
     fn attr_reader(&mut self, s: StructId, i: u32, wait: bool) {
         let def = &self.p.structs[s as usize];
-        let (name, ty, default) = def.fields[i as usize].clone();
+        let (name, ty, default) = def.fields[i as usize];
         let was = def.was.get(i as usize).cloned().flatten();
         let reader = if wait {
             format!("rivet_await_{}_{name}", def.name)
@@ -4983,7 +5065,7 @@ impl Writer<'_> {
             .into_iter()
             .map(|i| {
                 let (name, ty, _) = &def.fields[i as usize];
-                (name.clone(), *ty)
+                (name.to_string(), *ty)
             })
             .collect();
         let none = vec!["nil"; kids.len() + 1].join(", ");
@@ -5098,7 +5180,7 @@ impl Writer<'_> {
         &mut self,
         s: StructId,
         defaults: bool,
-        only: Option<&[String]>,
+        only: Option<&[Name]>,
     ) -> Vec<String> {
         let fields = self.p.structs[s as usize].fields.clone();
         let was = self.p.structs[s as usize].was.clone();
@@ -5593,7 +5675,7 @@ impl Writer<'_> {
     /// Whether a thread's block can wait: one that can't is timed, and a
     /// run past 4 ms is reported as slow.
     fn can_wait(&self, body: &Block) -> bool {
-        crate::waits::block_waits(self.p, &self.waiting, body)
+        crate::waits::block_waits(self.p, &self.facts.waiting, body)
     }
 
     /// The end of a handler's, timer's or thread's function: one that can't
@@ -5663,6 +5745,9 @@ impl Writer<'_> {
             to(first);
             to(last);
         }
+        for (line, _) in &mut self.natives {
+            to(line);
+        }
         self.text = text;
         moved
     }
@@ -5725,7 +5810,7 @@ impl Writer<'_> {
             let e = &self.struct_names[*sid as usize];
             return format!(
                 "{}[rivet_slot({e}, {ov})]",
-                self.columns[&(*sid, key.to_string())]
+                self.columns[&(*sid, key.into())]
             );
         }
         match self.item_of(o) {
@@ -5762,7 +5847,7 @@ impl Writer<'_> {
         }
     }
 
-    fn flat(&self, o: TExprId, field: &str) -> Option<Vec<String>> {
+    fn flat(&self, o: TExprId, field: Name) -> Option<Vec<String>> {
         self.storage.slots(self.p, o, field).cloned()
     }
 
@@ -5772,13 +5857,13 @@ impl Writer<'_> {
             let TExprKind::Field(o, f) = &self.p.expr(x).kind else {
                 return None;
             };
-            self.flat(*o, f)?;
+            self.flat(*o, *f)?;
             let TExprKind::NewCase(en, c, vs) = &self.p.expr(y).kind else {
                 return None;
             };
             vs.is_empty().then(|| {
                 let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
-                (*o, f.clone(), name)
+                (*o, f.to_string(), name)
             })
         };
         one(a, b).or_else(|| one(b, a))
@@ -5819,9 +5904,9 @@ impl Writer<'_> {
         // What says which case it is, where each value is read, and whether
         // the value may be nil.
         let (tag, slots, maybe) = if let TExprKind::Field(o, f) = &self.p.expr(x).kind
-            && let Some(slots) = self.flat(*o, f)
+            && let Some(slots) = self.flat(*o, *f)
         {
-            let (o, f) = (*o, f.clone());
+            let (o, f) = (*o, *f);
             let v = self.value(o);
             let ov = if holds.is_empty() || self.rereadable(o) {
                 v.at_atom()
@@ -5923,13 +6008,13 @@ impl Writer<'_> {
     /// The columns of a list kept by field that `item` reads or sets in a
     /// block, in the struct's order.
     fn item_keys(&self, item: LocalId, b: &Block) -> Vec<String> {
-        let mut used = HashSet::new();
+        let mut used = HashSet::default();
         let is_item = |o: TExprId| self.p.expr(o).kind == TExprKind::Local(item);
         self.p.each_expr_in_block(b, &mut |e| {
             if let TExprKind::Field(o, f) = &self.p.expr(e).kind
                 && is_item(*o)
             {
-                used.insert(f.clone());
+                used.insert(f.to_string());
             }
         });
         for inner in crate::effects::blocks_within(self.p, b) {
@@ -5940,7 +6025,7 @@ impl Writer<'_> {
                 } = st
                     && is_item(*o)
                 {
-                    used.insert(f.clone());
+                    used.insert(f.to_string());
                 }
             }
         }
@@ -5948,9 +6033,9 @@ impl Writer<'_> {
         let s = self.storage.columns[&l];
         let mut out = Vec::new();
         for (name, _, _) in &self.p.structs[s as usize].fields {
-            if used.contains(name) {
-                out.push(name.clone());
-                if let Some(slots) = self.storage.flat.get(&(s, name.clone())) {
+            if used.contains(name.as_str()) {
+                out.push(name.to_string());
+                if let Some(slots) = self.storage.flat.get(&(s, *name)) {
                     out.extend(slots.iter().cloned());
                 }
             }
@@ -6001,7 +6086,7 @@ impl Writer<'_> {
         // What a stop says: "this Crate was removed".
         let written = &self.p.types.struct_names[s as usize];
         let own = self.struct_names[s as usize].clone();
-        let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
+        let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.to_string()).collect();
         let quoted: Vec<String> = keys.iter().map(|k| format!("\"{k}\"")).collect();
         self.line(&format!(
             "local {own} = rivet_entity(\"{written}\", {{{}}})",
@@ -6010,9 +6095,9 @@ impl Writer<'_> {
         let mut cols = Vec::new();
         let mut reads = Vec::new();
         for k in &keys {
-            let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::new());
+            let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::default());
             self.taken.insert(col.clone());
-            self.columns.insert((s, k.clone()), col.clone());
+            self.columns.insert((s, k.into()), col.clone());
             cols.push(col);
             reads.push(format!("{own}{}", field_access(k)));
         }
@@ -6080,7 +6165,7 @@ impl Writer<'_> {
                 self.fresh.extend(fresh.0);
                 self.unchecked.extend(fresh.1);
                 let n = &self.names[l as usize];
-                let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::new());
+                let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::default());
                 self.taken.insert(slot.clone());
                 out.push((l, sid, slot));
             }
@@ -6155,7 +6240,7 @@ impl Writer<'_> {
             let cols = self.p.structs[*sid as usize]
                 .fields
                 .iter()
-                .map(|(k, _, _)| (k.clone(), self.columns[&(*sid, k.clone())].clone()))
+                .map(|(k, _, _)| (k.to_string(), self.columns[&(*sid, *k)].clone()))
                 .collect();
             self.rows.insert(
                 *l,
@@ -6208,7 +6293,7 @@ impl Writer<'_> {
         self.unchecked.extend(first);
         let e = self.struct_names[sid as usize].clone();
         let n = self.names[v as usize].clone();
-        let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::new());
+        let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::default());
         self.taken.insert(slot.clone());
         self.line(&format!("local {slot} = {n} % 16777216"));
         let checked = if made {
@@ -6224,7 +6309,7 @@ impl Writer<'_> {
         let cols = self.p.structs[sid as usize]
             .fields
             .iter()
-            .map(|(k, _, _)| (k.clone(), self.columns[&(sid, k.clone())].clone()))
+            .map(|(k, _, _)| (k.to_string(), self.columns[&(sid, *k)].clone()))
             .collect();
         self.rows.insert(v, (checked, slot, cols));
         true
@@ -6265,15 +6350,15 @@ impl Writer<'_> {
             Some(v) if self.storage.entity_rows => {
                 crate::entities::fresh_reads(self.p, self.analysis(), v, s, body, true).0
             }
-            _ => HashSet::new(),
+            _ => HashSet::default(),
         };
         // The columns read or set at the row, in the order of the fields.
-        let mut used: HashSet<String> = HashSet::new();
+        let mut used: HashSet<String> = HashSet::default();
         self.p.each_expr_in_block(body, &mut |e| {
             if let TExprKind::Field(o, f) = &self.p.expr(e).kind
                 && fresh.contains(o)
             {
-                used.insert(f.clone());
+                used.insert(f.to_string());
             }
         });
         for inner in crate::effects::blocks_within(self.p, body) {
@@ -6284,23 +6369,23 @@ impl Writer<'_> {
                 } = st
                     && fresh.contains(o)
                 {
-                    used.insert(f.clone());
+                    used.insert(f.to_string());
                 }
             }
         }
-        let mut cols = HashMap::new();
+        let mut cols = HashMap::default();
         let mut locals = Vec::new();
         let mut reads = Vec::new();
         let ids = self.temp();
         locals.push(ids.clone());
         reads.push(format!("{own}[5]"));
         for (k, _, _) in &self.p.structs[s as usize].fields {
-            if used.contains(k) {
-                let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::new());
+            if used.contains(k.as_str()) {
+                let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::default());
                 locals.push(col.clone());
                 self.taken.insert(col.clone());
                 reads.push(format!("{own}{}", field_access(k)));
-                cols.insert(k.clone(), col);
+                cols.insert(k.to_string(), col);
             }
         }
         let row = self.temp();
@@ -6515,7 +6600,7 @@ impl Writer<'_> {
     /// The Luau of each column of a struct made in place, by key, its values
     /// worked out in the order written. A value that takes statements, or
     /// one read more than once, is put in a local first.
-    fn struct_parts(&mut self, s: StructId, fields: &[(String, TExprId)]) -> Vec<(String, String)> {
+    fn struct_parts(&mut self, s: StructId, fields: &[(Name, TExprId)]) -> Vec<(String, String)> {
         enum Part {
             Plain(String),
             Case(String, Vec<String>, String, usize),
@@ -6525,24 +6610,24 @@ impl Writer<'_> {
         let mut parts = Vec::new();
         let mut turns = Vec::new();
         for (n, v) in fields {
-            match self.storage.flat.get(&(s, n.clone())).cloned() {
+            match self.storage.flat.get(&(s, *n)).cloned() {
                 None => {
-                    parts.push(Part::Plain(n.clone()));
+                    parts.push(Part::Plain(n.to_string()));
                     turns.push(Turn::Value(*v));
                 }
                 Some(slots) => match &self.p.expr(*v).kind {
                     TExprKind::NewCase(en, c, vals) => {
                         let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
-                        parts.push(Part::Case(n.clone(), slots, name, vals.len()));
+                        parts.push(Part::Case(n.to_string(), slots, name, vals.len()));
                         turns.extend(vals.iter().map(|&x| Turn::Value(x)));
                     }
-                    TExprKind::Field(o2, f2) if self.flat(*o2, f2).is_some() => {
-                        let slots2 = self.flat(*o2, f2).unwrap();
-                        parts.push(Part::Copy(n.clone(), slots));
-                        turns.push(Turn::Slots(*o2, f2.clone(), slots2));
+                    TExprKind::Field(o2, f2) if self.flat(*o2, *f2).is_some() => {
+                        let slots2 = self.flat(*o2, *f2).unwrap();
+                        parts.push(Part::Copy(n.to_string(), slots));
+                        turns.push(Turn::Slots(*o2, f2.to_string(), slots2));
                     }
                     _ => {
-                        parts.push(Part::Whole(n.clone(), slots));
+                        parts.push(Part::Whole(n.to_string(), slots));
                         turns.push(Turn::Held(*v));
                     }
                 },
@@ -6656,7 +6741,7 @@ impl Writer<'_> {
             return false;
         };
         !self.given.contains_key(&e)
-            && self.set_from_inside.contains(&l)
+            && self.facts.set_from_inside.contains(&l)
             && later.iter().any(|&x| {
                 crate::effects::may_change(self.p, x)
                     && self.analysis().expr(self.p, x).sets_local(l)
@@ -6670,8 +6755,11 @@ impl Writer<'_> {
 
     /// What code changes, worked out when it is first asked for.
     fn analysis(&self) -> &crate::effects::Analysis {
-        self.analysis
-            .get_or_init(|| crate::effects::Analysis::new(self.p))
+        let made = || crate::effects::Analysis::new(self.p);
+        match &self.storage.effects {
+            Some(effects) => effects,
+            None => self.facts.analysis.get_or_init(made),
+        }
     }
 
     /// `place = value`: what the place names first, then the value, then the
@@ -6720,7 +6808,7 @@ impl Writer<'_> {
         let mut made = None;
         let (target, v) = match place {
             Place::Local(l) => (self.names[*l as usize].clone(), self.value(value)),
-            Place::Field(o, f) if let Some(slots) = self.flat(*o, f) => {
+            Place::Field(o, f) if let Some(slots) = self.flat(*o, *f) => {
                 self.assign_flat(*o, f, &slots, value);
                 return;
             }
@@ -6829,11 +6917,11 @@ impl Writer<'_> {
                 values.resize(slots.len() + 1, "false".to_string());
                 (ov, values)
             }
-            TExprKind::Field(o2, f2) if self.flat(*o2, f2).is_some() => {
+            TExprKind::Field(o2, f2) if self.flat(*o2, *f2).is_some() => {
                 // Every slot is copied: which the case uses is known only
                 // when the code runs.
-                let (o2, f2) = (*o2, f2.clone());
-                let slots2 = self.flat(o2, &f2).unwrap();
+                let (o2, f2) = (*o2, *f2);
+                let slots2 = self.flat(o2, f2).unwrap();
                 let force = [!self.stable(o), first || !self.rereadable(o2)];
                 let vs = self.values_forced(&[o, o2], &force);
                 let o2v = vs[1].at_atom();
@@ -6861,7 +6949,7 @@ impl Writer<'_> {
     /// An int sum over `math.floor` calls not inside another such sum.
     fn whole_root(&self, e: TExprId) -> bool {
         let mut chain = Vec::new();
-        whole_chain(self.p, &self.whole_fns, e, &mut chain);
+        whole_chain(self.p, &self.facts.whole_fns, e, &mut chain);
         !chain.is_empty()
     }
 
@@ -6871,7 +6959,7 @@ impl Writer<'_> {
         let mut paths: Vec<String> = Vec::new();
         // The line the parts are on, when they are all on one and one of
         // them is a call: the stop names the line in the function.
-        let mut lines: HashSet<u32> = HashSet::new();
+        let mut lines: HashSet<u32> = HashSet::default();
         let mut calls = false;
         for &c in &chain {
             let mut add = |path: &str| {
@@ -6885,8 +6973,8 @@ impl Writer<'_> {
                     lines.insert(self.rivet_line(c));
                 }
                 TExprKind::Call(..) => {
-                    if let Some(g) = whole_fn_call(self.p, &self.whole_fns, c) {
-                        let w = &self.whole_fns[&g];
+                    if let Some(g) = whole_fn_call(self.p, &self.facts.whole_fns, c) {
+                        let w = &self.facts.whole_fns[&g];
                         for path in &w.paths {
                             add(path);
                         }
@@ -6969,7 +7057,7 @@ impl Writer<'_> {
             TExprKind::Static(..) if whole_call(self.p, e) && !self.covered.contains(&e) => true,
             TExprKind::Call(..)
                 if !self.covered.contains(&e)
-                    && whole_fn_call(self.p, &self.whole_fns, e).is_some() =>
+                    && whole_fn_call(self.p, &self.facts.whole_fns, e).is_some() =>
             {
                 true
             }
@@ -7006,7 +7094,7 @@ impl Writer<'_> {
             }
             TExprKind::IsCase(x, _, holds) => {
                 let place = match &self.p.expr(*x).kind {
-                    TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
+                    TExprKind::Field(o, f) if self.flat(*o, *f).is_some() => {
                         self.needs_stmts(*o) || !holds.is_empty() && !self.rereadable(*o)
                     }
                     _ => {
@@ -7020,7 +7108,7 @@ impl Writer<'_> {
                         .iter()
                         .any(|&h| !self.asked_late(h) || self.needs_stmts(h))
             }
-            TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
+            TExprKind::Field(o, f) if self.flat(*o, *f).is_some() => {
                 !self.rereadable(*o) || self.needs_stmts(*o)
             }
             TExprKind::EntityAdd(_, values) => {
@@ -7042,12 +7130,12 @@ impl Writer<'_> {
                         .map(|(n, _, _)| n)
                         .eq(fields.iter().map(|(n, _)| n));
                 fields.iter().any(|(n, v)| {
-                    let flat = self.storage.flat.contains_key(&(*s, n.clone()));
+                    let flat = self.storage.flat.contains_key(&(*s, *n));
                     let takes = match &self.p.expr(*v).kind {
                         TExprKind::NewCase(_, _, vs) if flat => {
                             return vs.iter().any(|&x| self.needs_stmts(x) || !sorted);
                         }
-                        TExprKind::Field(o, f) if flat && self.flat(*o, f).is_some() => {
+                        TExprKind::Field(o, f) if flat && self.flat(*o, *f).is_some() => {
                             !self.rereadable(*o)
                         }
                         _ => flat && !self.stable(*v),
@@ -7382,7 +7470,7 @@ impl Writer<'_> {
         let top = std::mem::take(&mut self.at_top);
         self.frames.push(Frame::Block(Vec::new()));
         let n = b.stmts.len();
-        self.tested.push(HashSet::new());
+        self.tested.push(HashSet::default());
         let mut skip = 0;
         let mut handles = Vec::new();
         for (i, s) in b.stmts.iter().enumerate() {
@@ -7428,7 +7516,7 @@ impl Writer<'_> {
                 handles.push(*local);
             }
             // A place it tested stays there for the rest of the block.
-            let places = crate::lists::tested_by(self.p, &self.steady, s);
+            let places = crate::lists::tested_by(self.p, &self.facts.lengths.steady, s);
             self.tested.last_mut().unwrap().extend(places);
         }
         let first = match self.frames.last() {
@@ -7829,7 +7917,7 @@ impl Writer<'_> {
                 }
                 let head = format!(
                     "{}{}function {}({})",
-                    if self.native.runs(*f) { "@native " } else { "" },
+                    self.native_word(Code::Fn(*f)),
                     if self.early.contains(f) || self.fn_names[*f as usize].contains('.') {
                         ""
                     } else {
@@ -7851,6 +7939,7 @@ impl Writer<'_> {
                     Tail::Return
                 };
                 let sums = self
+                    .facts
                     .whole_fns
                     .get(f)
                     .map(|w| w.sums.clone())
@@ -8099,7 +8188,7 @@ impl Writer<'_> {
         let func = &self.p.fns[f as usize];
         let head = format!(
             "{}{}function {}(rivet_b: buffer, rivet_x)",
-            if self.native.runs(f) { "@native " } else { "" },
+            self.native_word(Code::Fn(f)),
             if self.early.contains(&f) || self.fn_names[f as usize].contains('.') {
                 ""
             } else {
@@ -8114,6 +8203,7 @@ impl Writer<'_> {
             self.line(&l);
         }
         let sums = self
+            .facts
             .whole_fns
             .get(&f)
             .map(|w| w.sums.clone())
@@ -8143,7 +8233,7 @@ impl Writer<'_> {
         };
         let head = format!(
             "{}{}function {}({player}, {raw})",
-            if self.native.runs(f) { "@native " } else { "" },
+            self.native_word(Code::Fn(f)),
             if self.early.contains(&f) || self.fn_names[f as usize].contains('.') {
                 ""
             } else {
@@ -8172,6 +8262,7 @@ impl Writer<'_> {
         self.heard_row_line(f, &player, &raw);
         self.fn_text = self.text.len();
         let sums = self
+            .facts
             .whole_fns
             .get(&f)
             .map(|w| w.sums.clone())
@@ -8381,7 +8472,7 @@ impl Writer<'_> {
 
     /// The module's top-level names.
     fn top_vars(&self) -> HashSet<LocalId> {
-        let mut top = HashSet::new();
+        let mut top = HashSet::default();
         fn add(b: &Block, top: &mut HashSet<LocalId>) {
             for st in &b.stmts {
                 match st {
@@ -8991,7 +9082,7 @@ impl Writer<'_> {
             _ => false,
         };
         ok && self.p.children(e).iter().all(|&c| self.quiet(c))
-            && self.p.inner_blocks(e).iter().all(|b| self.quiet_block(b))
+            && self.p.inner_blocks(e).all(|b| self.quiet_block(b))
     }
 
     /// Whether `e` reads or sets a local other than `own` whose Luau name is
@@ -9055,7 +9146,7 @@ impl Writer<'_> {
             return;
         }
         let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
-        let native = if self.native.value(e) { "@native " } else { "" };
+        let native = self.native_word(Code::Value(e));
         self.line(&format!("{native}local function {name}({})", ps.join(", ")));
         self.indent += 1;
         self.rebind(e);
@@ -9161,7 +9252,7 @@ impl Writer<'_> {
     }
 
     /// `Instance.new`, then each property in the order written, `Parent` last.
-    fn new_instance(&mut self, decl: &str, name: &str, class: &str, props: &[(String, TExprId)]) {
+    fn new_instance(&mut self, decl: &str, name: &str, class: &str, props: &[(Name, TExprId)]) {
         self.line(&format!("{decl} = Instance.new(\"{class}\")"));
         let saved = self.at;
         let mut parent = None;
@@ -9377,8 +9468,8 @@ impl Writer<'_> {
             return;
         }
         let early = named_early(p, body);
-        let mut top_locals: HashMap<LocalId, usize> = HashMap::new();
-        let mut top_fns: HashMap<FnId, usize> = HashMap::new();
+        let mut top_locals: HashMap<LocalId, usize> = HashMap::default();
+        let mut top_fns: HashMap<FnId, usize> = HashMap::default();
         for (i, s) in body.stmts.iter().enumerate() {
             match s {
                 TStmt::Let { local, .. } => {
@@ -9398,7 +9489,7 @@ impl Writer<'_> {
                         if let TExprKind::Follow(shows, _) = &p.expr(*v).kind
                             && shows.contains(&(clock as u32))
                         {
-                            sites.push((i, *v, prop.clone()));
+                            sites.push((i, *v, prop.to_string()));
                         }
                     }
                 }
@@ -9562,7 +9653,7 @@ impl Writer<'_> {
             let row = self.row.take();
             let fuse = self.fuse.take();
             self.frames.push(Frame::Function);
-            self.tested.push(HashSet::new());
+            self.tested.push(HashSet::default());
             let t = self.temp();
             self.bind(&t, value, Some(&t));
             self.tested.pop();
@@ -9781,7 +9872,7 @@ impl Writer<'_> {
         if uses != own_parents(p, row, owner) || !parents_made_here(p, row, Some(owner), &mut fns) {
             return false;
         }
-        let mut seen: HashSet<FnId> = HashSet::new();
+        let mut seen: HashSet<FnId> = HashSet::default();
         while let Some(f) = fns.pop() {
             if seen.insert(f) && !parents_made_here(p, &p.fns[f as usize].body, None, &mut fns) {
                 return false;
@@ -9856,7 +9947,7 @@ impl Writer<'_> {
             return true;
         };
         match self.p.types.get(*item) {
-            Ty::Struct(s, _) => self.storage.flat.contains_key(&(*s, field.to_string())),
+            Ty::Struct(s, _) => self.storage.flat.contains_key(&(*s, field.into())),
             _ => true,
         }
     }
@@ -9984,7 +10075,7 @@ impl Writer<'_> {
                     && self.columnar(*list).is_none()
                     && !self.flat_item_field(*list, field)
                 {
-                    let (field, list, index) = (field.clone(), *list, *index);
+                    let (field, list, index) = (*field, *list, *index);
                     let l = self.value(list);
                     let i = self.value(index);
                     let item = format!("{}[{}]", l.at_atom(), i.text);
@@ -10097,7 +10188,7 @@ impl Writer<'_> {
                             [TStmt::Each { list, .. }] => fields
                                 .iter()
                                 .filter(|f| !self.flat_item_field(*list, f))
-                                .cloned()
+                                .map(|f| f.to_string())
                                 .collect(),
                             _ => Vec::new(),
                         };
@@ -10285,7 +10376,7 @@ impl Writer<'_> {
                 // Its sum is tested even when nothing reads it.
                 TExprKind::Call(..)
                     if !self.covered.contains(&e)
-                        && whole_fn_call(self.p, &self.whole_fns, e).is_some() =>
+                        && whole_fn_call(self.p, &self.facts.whole_fns, e).is_some() =>
                 {
                     self.value(e);
                 }
@@ -10440,6 +10531,17 @@ impl Writer<'_> {
             .iter()
             .find(|(m, _)| *m == method)
             .map(|(_, f)| *f)
+    }
+
+    /// `@native ` before a function that `Native` keeps, else nothing. The
+    /// next line written begins with it.
+    fn native_word(&mut self, code: Code) -> &'static str {
+        if !self.native.keeps(code) {
+            return "";
+        }
+        let line = self.map.lines.len() as u32 + 1;
+        self.natives.push((line, Kept::Code(code)));
+        NATIVE
     }
 
     /// `@native ` before a handler's, timer's or thread's function that has a
@@ -10823,7 +10925,7 @@ impl Writer<'_> {
     /// that never gets shorter, or one of a group that grows together, at
     /// an index that never changes ([`crate::lists`]).
     fn tested_place(&self, l: TExprId, i: TExprId) -> bool {
-        crate::lists::place(self.p, &self.steady, l, i)
+        crate::lists::place(self.p, &self.facts.lengths.steady, l, i)
             .is_some_and(|k| self.tested.iter().any(|f| f.contains(&k)))
             || self.within(l, i)
     }
@@ -10834,10 +10936,11 @@ impl Writer<'_> {
         let TExprKind::Local(l) = self.p.expr(l).kind else {
             return false;
         };
-        let Some(&n) = self.lengths.get(&l) else {
+        let Some(&n) = self.facts.lengths.fixed.get(&l) else {
             return false;
         };
-        self.ranges
+        self.facts
+            .ranges
             .bounds(i)
             .is_some_and(|b| b.lo >= 1.0 && b.hi <= n as f64)
     }
@@ -10956,7 +11059,7 @@ impl Writer<'_> {
         // a guard could change the field.
         let flat = match &self.p.expr(scrutinee).kind {
             TExprKind::Field(o, f) if crate::storage::matched_in_parts(self.p, arms) => {
-                self.flat(*o, f).map(|slots| (*o, f.clone(), slots))
+                self.flat(*o, *f).map(|slots| (*o, *f, slots))
             }
             _ => None,
         };
@@ -12200,7 +12303,7 @@ impl Writer<'_> {
         ) && !self.covered.contains(&e)
         {
             let mut chain = Vec::new();
-            whole_chain(self.p, &self.whole_fns, e, &mut chain);
+            whole_chain(self.p, &self.facts.whole_fns, e, &mut chain);
             if !chain.is_empty() {
                 return self.whole_sum(e, chain);
             }
@@ -12420,7 +12523,7 @@ impl Writer<'_> {
                     prec: P_UNARY,
                 }
             }
-            TExprKind::Neg(a) if self.one_zero.contains(&e) => Val {
+            TExprKind::Neg(a) if self.facts.one_zero.contains(&e) => Val {
                 text: format!("0 - {}", self.value(*a).at(P_MUL)),
                 prec: P_ADD,
             },
@@ -12643,7 +12746,7 @@ impl Writer<'_> {
                 let own = crate::runtime::LERPS.iter().find(|(p, ..)| p == path);
                 let name = own.map_or(path.as_str(), |(_, name, _)| name);
                 let text = format!("{name}({})", args.join(", "));
-                if self.one_zero.contains(&e) {
+                if self.facts.one_zero.contains(&e) {
                     Val {
                         text: format!("{text} + 0"),
                         prec: P_ADD,
@@ -12680,11 +12783,11 @@ impl Writer<'_> {
             {
                 // An item of a list read straight from the buffer: its
                 // field's local (`wire::Fuse`).
-                Val::atom(z.fields[f].clone())
+                Val::atom(z.fields[f.as_str()].clone())
             }
             TExprKind::Field(o, f) => {
                 if let TExprKind::Local(l) = self.p.expr(*o).kind
-                    && let Some(own) = self.tick_fields.get(&(l, f.clone()))
+                    && let Some(own) = self.tick_fields.get(&(l, f.to_string()))
                 {
                     return Val::atom(own.clone());
                 }
@@ -12705,7 +12808,7 @@ impl Writer<'_> {
                 if let Some(v) = self.ent_key_read(*o, f) {
                     return v;
                 }
-                if let Some(slots) = self.flat(*o, f) {
+                if let Some(slots) = self.flat(*o, *f) {
                     return self.whole_case(*o, f, &slots);
                 }
                 let o2 = *o;
@@ -12791,7 +12894,7 @@ impl Writer<'_> {
                 // no test of its own.
                 let mut chain = Vec::new();
                 if !sure && !self.covered.contains(i) {
-                    whole_chain(self.p, &self.whole_fns, *i, &mut chain);
+                    whole_chain(self.p, &self.facts.whole_fns, *i, &mut chain);
                 }
                 self.covered.extend(chain.iter().copied());
                 let vs = self.values(&[*l, *i]);
@@ -13257,11 +13360,11 @@ impl Writer<'_> {
                 let order: Vec<String> = self.p.structs[s as usize]
                     .fields
                     .iter()
-                    .map(|(n, _, _)| n.clone())
+                    .map(|(n, _, _)| n.to_string())
                     .collect();
                 let written: Vec<&String> = parts.iter().map(|(n, _)| n).collect();
                 let in_order = written.iter().zip(&order).all(|(a, b)| *a == b);
-                let mut held = HashMap::new();
+                let mut held = HashMap::default();
                 for (n, text) in parts {
                     if in_order || is_plain_text(&text) {
                         held.insert(n, text);
@@ -13495,7 +13598,7 @@ impl Writer<'_> {
                     .collect();
                 let names: Vec<String> = values
                     .iter()
-                    .map(|(i, _)| self.p.structs[s as usize].fields[*i as usize].0.clone())
+                    .map(|(i, _)| self.p.structs[s as usize].fields[*i as usize].0.to_string())
                     .collect();
                 let vs = self.values(&ids);
                 let (tag, _) = self.tag_names(s);
@@ -13803,7 +13906,7 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
          \tend\n\
          \treturn made\n\
          end",
-        if native { "@native " } else { "" },
+        if native { NATIVE } else { "" },
         typed.join(", "),
         fields.join(", "),
         found.join(", ")
@@ -13813,7 +13916,7 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
 /// The expressions that run often: those of a function written `@native`,
 /// and those inside a loop, a loop's test or a list's function anywhere.
 fn hot_exprs(p: &Program, native: &Native) -> HashSet<TExprId> {
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     for f in native.fns() {
         p.each_expr_in_block(&p.fns[f as usize].body, &mut |e| {
             out.insert(e);
@@ -13874,7 +13977,7 @@ const MADE_ONCE: usize = 32;
 fn made_once(p: &Program, reserved: &mut HashSet<String>) -> Vec<(String, Vec<TExprId>)> {
     // What the top level's own statements work out, outside any loop,
     // handler or function.
-    let mut straight = HashSet::new();
+    let mut straight = HashSet::default();
     for s in &p.body.stmts {
         let mut todo = match s {
             TStmt::Let { value, .. } => vec![*value],
@@ -13892,7 +13995,7 @@ fn made_once(p: &Program, reserved: &mut HashSet<String>) -> Vec<(String, Vec<TE
         }
     }
     let mut order = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::default();
     let mut visit = |e: TExprId| {
         if seen.insert(e) {
             order.push(e);
@@ -13903,7 +14006,7 @@ fn made_once(p: &Program, reserved: &mut HashSet<String>) -> Vec<(String, Vec<TE
         p.each_expr_in_block(&f.body, &mut visit);
     }
     let mut out: Vec<(String, Vec<TExprId>)> = Vec::new();
-    let mut by_key: HashMap<String, usize> = HashMap::new();
+    let mut by_key: HashMap<String, usize> = HashMap::default();
     for e in order {
         if !straight.contains(&e) {
             once_value(p, e, reserved, &mut out, &mut by_key);

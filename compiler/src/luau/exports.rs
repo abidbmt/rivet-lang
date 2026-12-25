@@ -26,7 +26,7 @@
 //! file's `declare`), so the types travel in a module of their own, which
 //! costs one table read when it is required and nothing after.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::typed::{EnumId, Export, FnId, Program, Side, StructId};
 use crate::types::{Ty, TypeId};
@@ -131,10 +131,10 @@ struct Names {
 
 fn names(p: &Program, e: &Export, structs: &[StructId], enums: &[EnumId]) -> Names {
     let mut out = Names {
-        structs: HashMap::new(),
-        enums: HashMap::new(),
+        structs: HashMap::default(),
+        enums: HashMap::default(),
     };
-    let mut taken: HashSet<String> = HashSet::new();
+    let mut taken: HashSet<String> = HashSet::default();
     for &s in &e.structs {
         let name = p.types.struct_names[s as usize].clone();
         taken.insert(name.clone());
@@ -363,7 +363,7 @@ fn plain(p: &Program, s: StructId) -> bool {
 
 /// The plain structs and enums a type names, in the order met.
 fn named(p: &Program, ty: TypeId, structs: &mut Vec<StructId>, enums: &mut Vec<EnumId>) {
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::default();
     walk(p, ty, structs, enums, &mut seen);
 }
 
