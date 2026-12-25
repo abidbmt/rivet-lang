@@ -10,7 +10,7 @@ use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Both, Grey, Helper, fly_both, grey_pilot, press, turned}
 use gun.{REACH, sight}
-use plane.{Near, Said, begin, put, rules, start, waits}
+use plane.{Near, Said, begin, put, rules, start, too_fast, waits}
 use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
@@ -680,7 +680,7 @@ client fn draw(dt: number) {
 
     -- Until somebody's first hit: what the ring is.
     let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
-    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
+    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if too_fast(body) > 0 { "TOO FAST: above 800 knots the engine breaks" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
     show_news(if os.clock() < news_until and not near.wheels.down { news } else { ring_says }, warning)
 
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
