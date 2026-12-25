@@ -275,3 +275,56 @@ test("nobody aims or fires at somebody behind a wall, a hedge or a corner, thoug
     print("through a window: {through} shots, {frame} into the wall")
     expect(through > 3 and frame * 4 <= through)
 }
+
+-- She is behind the yard's south wall, so low, and he twelve metres before it. For how many of six seconds he sees her,
+-- once he has had one to look again.
+fn seen_over(evening: Evening, her: Trooper, him: Trooper, crouch: number) -> int {
+    let hers = arena.at.thing(her.id)!.near.body
+    let his = arena.at.thing(him.id)!.near.body
+    var seen = 0
+
+    for step in 1..7 * RATE {
+        her.struck = evening.clock + 1000
+        him.scared = -1000
+        him.struck = -1000
+        him.task = .Post(at_farm(Vector3(0, 0, 21)), -Vector3.zAxis, false)
+        his.at = at_farm(Vector3(0, 0, 21))
+        hers.at = at_farm(Vector3(0, 0, 8.9))
+        hers.crouch = crouch
+        await task.wait(1 / RATE)
+        seen += if step % RATE == 0 and step > RATE and him.foe_seen { 1 } else { 0 }
+    }
+
+    seen
+}
+
+test("who crouches behind a wall isn't seen over it, and who is shot at in the open lies down") {
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(1)
+    let _ = add_band(evening, .Farm, at_farm(Vector3(0, 0, 10)), 1)
+
+    for _ in 1..30 {
+        arena.of(ana)[1].near.body.at = at_farm(Vector3(-6, 0, 30))
+        await task.wait(0.1)
+    }
+
+    let him = evening.men.find(|man| man.side == .North)!
+    let her = evening.men.find(|man| man.player == ana)!
+    let low = await seen_over(evening, her, him, 1)
+    let up = await seen_over(evening, her, him, 0)
+    print("he sees her in {low} of 6 seconds behind the wall, and in {up} once she stands")
+    expect(low == 0 and up >= 3)
+
+    -- Bullets pass him, with nothing to go behind.
+    let his = arena.at.thing(him.id)!.near.body
+
+    for _ in 1..2 * RATE {
+        him.scared = evening.clock + 1
+        him.task = .Post(his.at, -Vector3.zAxis, false)
+        await task.wait(1 / RATE)
+    }
+
+    expect(his.prone == 1)
+}

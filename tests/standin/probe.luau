@@ -252,14 +252,8 @@ snd:Pause()
 say("Sound paused", `{snd.Playing} {snd.IsPlaying}`)
 snd:Resume()
 say("Sound resumed", `{snd.Playing} {snd.IsPlaying}`)
-local ended = 0
-snd.Ended:Connect(function()
-	ended += 1
-end)
+-- How one goes on and ends, a running server says: no sound moves in a task (tests/cases/sound-ends.rivet).
 snd:Play()
-snd.TimePosition = 5
-task.wait(0.2)
-say("Sound past its end", `{snd.IsPlaying} {ended}`)
 local sc = snd:Clone()
 say("Sound clone", `{sc.Playing} {sc.SoundId}`)
 snd:Destroy()

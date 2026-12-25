@@ -1,0 +1,7 @@
+ok    a sound plays to its end, and Ended says so
+ok    a sound twice as fast is over in half the time
+ok    a paused sound stays where it is, and goes on from there
+ok    a looped sound goes round until it is stopped
+ok    a sound plays from where the game set it, and a copy goes on by itself
+ok    nothing moves outside the world, or without a file
+6 tests: 6 passed, 0 failed

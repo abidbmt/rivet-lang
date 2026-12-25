@@ -147,11 +147,12 @@ pub client fn show_shot(of: int, way: Vector3) {
     }
 }
 
--- Somebody was hit, by a bullet from there: it throws them, and they bend over the wound.
-pub client fn show_hit(of: int, from: Vector3, number: int) {
+-- Somebody was hit, by a bullet from there: it throws them, and they bend over the wound. For a picture that begins
+-- later, `ago` is how many seconds before it that was.
+pub client fn show_hit(of: int, from: Vector3, number: int, ago: number = 0) {
     if let body = bodies[of] {
         let (_, yaw, _) = body.at.ToOrientation()
         body.goes_alone(yaw)
-        struck_by(body.drawn, body.chest() - from, number)
+        struck_by(body.drawn, body.chest() - from, number, ago)
     }
 }

@@ -1,5 +1,6 @@
-use rivet.hands.{Load, load_of}
+use rivet.hands.{Load, Work, load_of}
 use rivet.rifle.{FreeHand, at_scope}
+use rivet.others.{show_hit}
 use arena.{heard, screen}
 use numbers.{METRE}
 use shown.{hand}
@@ -22,6 +23,7 @@ pub struct Seen {
     gun: CFrame
     shoulders: CFrame
     free: FreeHand
+    work: Work
     near: Near
     load: Load
     pulled: bool
@@ -65,6 +67,15 @@ pub client fn heard_then(from: number, till: number) -> [Noise] {
     noises.filter(|one| one.clock > from and one.clock <= till).map(|one| one.noise)
 }
 
+-- Who had been hit shortly before a moment, and how many seconds before it: they are still bent over it then.
+pub client fn hurt_before(moment: number) {
+    for one in noises.filter(|one| one.clock <= moment and one.clock > moment - 2.5) {
+        if let Struck(of, _, number, from, _, _) = one.noise {
+            show_hit(of, from, number, math.max(moment - one.clock, 0.001))
+        }
+    }
+}
+
 -- Once a frame, when all of it is drawn.
 pub client fn remember() {
     let me = screen.own() ?? return
@@ -99,6 +110,7 @@ pub client fn remember() {
         gun: gun,
         shoulders: shoulders,
         free: free,
+        work: hand.work(),
         near: shown,
         load: load_of(me.own().rifle),
         pulled: screen.hands.gun.trigger,
@@ -151,6 +163,7 @@ pub client fn seen_at(all: [Seen], clock: number) -> Seen {
         gun: was.gun.Lerp(next.gun, share),
         shoulders: was.shoulders.Lerp(next.shoulders, share),
         free: FreeHand(at: was.free.at.Lerp(next.free.at, share), by: math.lerp(was.free.by, next.free.by, share), open: was.free.open),
+        work: Work(moved: was.work.moved.Lerp(next.work.moved, share), turned: was.work.turned.Lerp(next.work.turned, share)),
         near: was.near,
         load: was.load,
         pulled: was.pulled,

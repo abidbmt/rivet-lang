@@ -119,6 +119,9 @@ pub struct Bot {
 
     -- Whoever stands close enough to walk into.
     beside: [Soldier] = []
+
+    -- The way they go now, as a share of a full pace.
+    goes: Vector3 = Vector3.zero
     was: Vector3 = Vector3.zero
     alive: bool = false
 }
@@ -141,6 +144,10 @@ let STOPS = 0.2
 -- How long who began to run runs on, or who stopped doesn't run again, in seconds, unless there is somebody.
 let SETTLES = 0.8
 
+-- How much of a full pace the way they go changes by in a second, and how fast a look goes round, in radians a second.
+let WAY_TURNS = 4
+let LOOKS_ROUND = math.rad(220)
+
 -- So near nobody comes at all: a bot stops there as at a wall.
 let BODY = 0.6 * METRE
 
@@ -156,6 +163,7 @@ let stood: [int: bool] = [:]
 
 -- Why somebody fires who has just gone in.
 let IN = "is in, fires"
+let FETCHES = "has no round left, gets a magazine from a mate"
 
 -- Who has the farm: they stay in it, and the others come for it.
 var holder: Side? = nil
@@ -379,26 +387,46 @@ fn look_round(bot: Bot, tick: int) {
     }
 }
 
+-- He heard somebody: about where that was, `off` metres wrong for each metre, and no more than once a second.
+fn hears(bot: Bot, of: Soldier, off: number, tick: int) {
+    let far = (of.near.body.at - bot.man.near.body.at).Magnitude
+    let known = bot.known[of.id] ?? Known(id: of.id, first: tick)
+
+    if tick - known.placed > RATE {
+        known.placed = tick
+        known.at = of.near.body.at + Vector3(luck.NextNumber(-1, 1), 0, luck.NextNumber(-1, 1)) * (far * off)
+        known.moves = Vector3.zero
+    }
+
+    known.last = tick
+    known.sure = math.max(known.sure, 0.5)
+    bot.known[of.id] = known
+}
+
 -- A shot is heard over the whole farm, and says about where it came from. Mates are told of what one sees.
 fn hear_shot(of: Soldier, tick: int) {
     for bot in bots {
-        if bot.man.near.side == of.near.side or not bot.alive or bot.known[of.id]?.seen == true {
-            continue
+        if bot.man.near.side != of.near.side and bot.alive and bot.known[of.id]?.seen != true {
+            hears(bot, of, 0.12, tick)
         }
+    }
+}
 
-        let far = (of.near.body.at - bot.man.near.body.at).Magnitude
-        let about = Vector3(luck.NextNumber(-1, 1), 0, luck.NextNumber(-1, 1)) * (far * 0.12)
-        let known = bot.known[of.id] ?? Known(id: of.id, first: tick)
+-- Steps behind him: of one who runs from far off, of one who walks from near, and none of one who goes low. While he
+-- fires he hears nobody.
+fn hear_steps(bot: Bot, tick: int) {
+    if bot.burst > 0 {
+        return
+    }
 
-        if tick - known.placed > RATE {
-            known.placed = tick
-            known.at = of.near.body.at + about
-            known.moves = Vector3.zero
+    for of in standing[bot.man.near.side.other()]! {
+        let body = of.near.body
+        let fast = body.velocity.Magnitude / METRE
+        let far = if fast > 2.6 { numbers.fighting.hears_running } else if fast > 0.6 and body.crouch < 0.5 { numbers.fighting.hears_walking } else { 0 }
+
+        if (body.at - bot.man.near.body.at).Magnitude < far * METRE and bot.known[of.id]?.seen != true {
+            hears(bot, of, 0.15, tick)
         }
-
-        known.last = tick
-        known.sure = math.max(known.sure, 0.5)
-        bot.known[of.id] = known
     }
 }
 
@@ -698,6 +726,21 @@ fn storm_place(bot: Bot, ways: Ways) -> int {
     best
 }
 
+-- A mate who has more than one spare magazine gives him one, once he is there. Gives whether there is such a mate.
+fn fetches(bot: Bot, ways: Ways, tick: int) -> bool {
+    let at = bot.man.near.body.at
+    let mates = bots.filter(|mate| mate != bot and mate.alive and mate.man.near.side == bot.man.near.side and mate.man.own().rifle.spare.len() > 1)
+    let mate = mates.least(|mate| (mate.man.near.body.at - at).Magnitude) ?? return false
+
+    if (mate.man.near.body.at - at).Magnitude < 2.5 * METRE {
+        bot.man.own().rifle.spare.push(mate.man.own().rifle.spare.pop()!)
+    } else if bot.why != FETCHES or tick > bot.ends {
+        go_to(bot, .Hide, ways.nearest(mate.man.near.body.at), FETCHES, 4)
+    }
+
+    true
+}
+
 fn decide(bot: Bot, ways: Ways, tick: int) {
     let own = bot.man.own()
     let there = (ways.spots[bot.goal].at - bot.man.near.body.at).Magnitude < 0.9 * METRE
@@ -705,6 +748,10 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
     -- Who is hit, or nearly, gets behind something first.
     if tick < math.max(bot.nerve.hurt, bot.nerve.ducks) {
         shelter(bot, ways, tick)
+        return
+    }
+
+    if own.rifle.rounds == 0 and own.rifle.spare.len() == 0 and fetches(bot, ways, tick) {
         return
     }
 
@@ -1067,6 +1114,15 @@ fn turn_to(bot: Bot, now: Now, off: Vector3) -> (number, number) {
     let was = bot.look.at
     let to = Vector3(was.X + ((yaw - was.X + math.pi) % TAU - math.pi), pitch, 0)
     bot.look = settled(bot.look, fighting.follow, 0.9, to, 1 / RATE)
+
+    -- With nobody in sight a head turns no faster than this.
+    let most = LOOKS_ROUND / RATE
+    let turned = bot.look.at - was
+
+    if not now.fights and math.abs(turned.X) > most {
+        bot.look = Spring(at: was + turned * (most / math.abs(turned.X)), speed: Vector3(math.sign(turned.X) * LOOKS_ROUND, 0, 0))
+    }
+
     bot.man.hands.legs.yaw = bot.look.at.X
     bot.man.hands.legs.pitch = bot.look.at.Y
     ((to - bot.look.at).Magnitude, miss)
@@ -1109,7 +1165,12 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     let ducks = now.way == Vector3.zero and now.tick < math.max(bot.nerve.ducks, bot.nerve.hurt)
     legs.crouch = hidden or waits or ducks or (bot.low and now.fights and not covered)
     let ahead = ahead_of(body.yaw)
-    let goes = round_others(bot, now.way)
+
+    -- From standing to a run takes a person a third of a second, and to turn round twice that.
+    let asked = round_others(bot, now.way)
+    let more = asked - bot.goes
+    bot.goes = if more.Magnitude > WAY_TURNS / RATE { bot.goes + more.Unit * WAY_TURNS / RATE } else { asked }
+    let goes = bot.goes
     legs.walk = Vector2(goes.Dot(right_of(body.yaw)), goes.Dot(ahead))
 
     let stops = stops(bot, now)
@@ -1309,6 +1370,7 @@ pub fn think(tick: int) {
             bot.ends = tick + luck.NextInteger(0, RATE * 2)
             bot.look = Spring(at: Vector3(man.near.body.yaw, 0, 0))
             bot.nerve = Nerve()
+            bot.goes = Vector3.zero
         }
 
         feel(bot, tick, fell)
@@ -1319,6 +1381,7 @@ pub fn think(tick: int) {
 
         if (tick + i) % LOOK_EVERY == 0 {
             look_round(bot, tick)
+            hear_steps(bot, tick)
             choose(bot, tick)
         }
 

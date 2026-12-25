@@ -1,5 +1,6 @@
 use rivet.act.{RATE}
 use rivet.rifle.{Rifle}
+use rivet.spring.{Spring}
 use rivet.walk.{ahead_of}
 use arena.{arena}
 use field.{field, outside}
@@ -8,7 +9,7 @@ use bots.{Bot, bots, farm_goes_to, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
-use soldier.{Side, Soldier, fallen, go, start}
+use soldier.{Side, Soldier, facing, fallen, go, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 
@@ -623,4 +624,69 @@ test("nobody aims or fires at somebody behind a wall, a hedge or a corner, howev
     let (through, _, frame) = await faces(bot, other, Vector3(6, 0, 4), Vector3(6, 0, -7), 8)
     print("through a window: {through} shots, {frame} into the wall")
     expect(through > 3 and frame * 4 <= through)
+}
+
+-- An enemy comes up behind a bot at so many metres a second, from 14 metres to 5; from four he would feel him. Gives
+-- whether the bot heard him before he saw him, and how far he has turned by then, in degrees.
+test fn turns(bot: Bot, other: Soldier, fast: number, crouch: number) -> (bool, number) {
+    let at = bot.man.near.body.at
+    let away = facing(.North)
+    let from = Vector3(math.sin(away), 0, math.cos(away))
+    let steps = math.floor(9 / fast * RATE)
+    var heard = false
+    bot.known = [:]
+    bot.target = 0
+    bot.man.hands.legs.yaw = away
+    bot.look = Spring(at: Vector3(away, 0, 0))
+
+    for step in 0..steps {
+        other.kept().health = 10000
+        bot.man.kept().health = 100
+        bot.man.near.body.at = at
+        bot.plan = .Hold
+        bot.ends = arena.at.tick + RATE
+
+        -- The rules move him, and so these are the numbers of one who runs, walks or goes low.
+        other.near.body.at = at + from * (14 - 9 * step / steps) * METRE
+        other.near.body.velocity = from * -fast * METRE
+        other.near.body.crouch = crouch
+        await task.wait(1 / RATE)
+
+        if let known = bot.known[other.id] {
+            heard = heard or (known.last > 0 and known.eyes < 0)
+        }
+    }
+
+    (heard, math.abs(math.deg((bot.man.near.body.yaw - away + math.pi) % (2 * math.pi) - math.pi)))
+}
+
+test("a bot hears somebody who runs or walks up behind him, and not one who goes low") {
+    let (bot, other) = await one_fights()
+    let at = ways_of(field).nearest(Vector3(-2, 0, 30) * METRE)
+    bot.man.near.body.at = ways_of(field).spots[at].at
+    bot.goal = at
+    let (runs, by) = await turns(bot, other, 4, 0)
+    let (walks, for_steps) = await turns(bot, other, 1.5, 0)
+    let (low, _) = await turns(bot, other, 1, 1)
+    print("he turns by {by} degrees for one who runs, by {for_steps} for one who walks, and hears one who goes low: {low}")
+    expect(runs and by > 90 and walks and for_steps > 90 and not low)
+}
+
+test("a bot without a round gets a magazine from a mate, and fires again") {
+    await task.wait(4)
+    let bot = bots.find(|bot| bot.alive)!
+    let rifle = bot.man.own().rifle
+    rifle.rounds = 0
+    rifle.chambered = false
+    rifle.spare = []
+    var took = 0
+
+    while rifle.rounds == 0 and took < 200 {
+        bot.man.kept().health = 100
+        await task.wait(0.1)
+        took += 1
+    }
+
+    print("after {took / 10} seconds he has {rifle.rounds} rounds")
+    expect(took < 200)
 }

@@ -136,8 +136,12 @@ fn tour() -> [Cue] {
 }
 
 -- Where a scripted player walks from their wall to the farm, in metres.
-client let SOUTH_WAY: [(number, number)] = [(-5, 40), (-5, 35), (-8.6, 25), (-8, 13), (-6.5, 7), (0, 6), (9.9, 0), (10, -3.5)]
-client let NORTH_WAY: [(number, number)] = [(5, -50), (5, -45), (4, -37), (4.2, -28), (3.8, -18), (0, -9), (-1, -2), (-6, 0)]
+-- The first six lead to the farm, and the last two are where they stand in its yard, toward the enemy's side.
+client let SOUTH_WAY: [(number, number)] = [(-5, 40), (-5, 35), (-8.6, 25), (-8, 13), (-6.5, 7), (-7, -1), (-5, -14), (1, -17)]
+client let NORTH_WAY: [(number, number)] = [(5, -50), (5, -45), (4, -37), (4.2, -28), (3.8, -18), (0, -9), (-1, 5), (6, 5)]
+client let STANDS = 7
+client let STAYS = 12         -- seconds at each of them
+client let LISTENS = 2.5      -- and how long they look to where a shot came from
 
 -- The nearest enemy this screen shows with nothing in the way, and the middle of their chest.
 client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
@@ -162,12 +166,28 @@ client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
 }
 
 -- Fights as a player would, for a film or a test: to the farm along a way, and whoever shows up is aimed at
--- with a hand's speed and shot at, one round at a time.
+-- with a hand's speed and shot at, one round at a time. In the yard they look toward the enemy's side, and to where shots
+-- come from.
 client fn fight() {
     var next = 1
-    var goes = 1
     var wait = 0.0
     var seen_for = 0.0
+    var stood = 0.0
+    var shot_from = Vector3.zero
+    var shot_at = -100.0
+
+    heard.push(|sound| {
+        if let Shot(of, _, from, _) = sound {
+            let me = screen.own() ?? return
+            let theirs = screen.at.thing(of)?.near.side != me.near.side
+
+            -- A shot in the next field, not one of three at once: one is looked at before the next.
+            if theirs and os.clock() - shot_at > LISTENS and (from - me.near.body.at).Magnitude < 90 * METRE {
+                shot_from = from
+                shot_at = os.clock()
+            }
+        }
+    })
 
     played = |hands, dt| {
         let me = screen.own() ?? return
@@ -176,7 +196,6 @@ client fn fight() {
 
         if fallen(me.near) {
             next = 1
-            goes = 1
             return
         }
 
@@ -188,18 +207,29 @@ client fn fight() {
         let there = metres(x, 0, z)
         let off = Vector3(there.X - me.near.body.at.X, 0, there.Z - me.near.body.at.Z)
 
-        if off.Magnitude < 0.6 * METRE {
-            next += goes
+        let stands = next >= STANDS and off.Magnitude < 0.6 * METRE
+        stood = if stands { stood + dt } else { 0 }
 
-            -- From one end of the way back to the other, but not to the wall they woke at.
-            if next == way.len() {
-                goes = -1
-            } else if next == 2 {
-                goes = 1
-            }
+        if stands and stood > STAYS {
+            next = if next == STANDS { STANDS + 1 } else { STANDS }
+        } else if off.Magnitude < 0.6 * METRE and next < STANDS {
+            next += 1
         }
 
-        let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * numbers.man.gun.muzzle }
+        -- A person needs a moment to turn to a shot.
+        let since = os.clock() - shot_at
+        let hears = next >= STANDS and since > 0.4 and since < LISTENS
+        let idle = facing(me.near.side) + math.sin(os.clock() * 0.8) * 0.7
+
+        let looks = if hears {
+            Vector3(shot_from.X - eye.X, 0, shot_from.Z - eye.Z)
+        } else if stands {
+            Vector3(-math.sin(idle), 0, -math.cos(idle)) * METRE
+        } else {
+            off
+        }
+
+        let to = (enemy ?? (eye + looks)) - if enemy == nil { eye } else { gun * numbers.man.gun.muzzle }
 
         -- A gun held up at a wall points elsewhere than its soldier looks.
         let look = if enemy == nil { looking().LookVector } else { gun.LookVector }
@@ -210,7 +240,7 @@ client fn fight() {
         hands.legs.yaw += math.clamp(left * 0.16, -fast, fast)
         hands.legs.pitch += math.clamp(up * 0.16, -fast, fast)
         hands.legs.aim = enemy != nil
-        hands.legs.walk = Vector2(0, if enemy == nil and off.Magnitude > 0.5 * METRE and math.abs(left) < 0.5 { 1 } else { 0 })
+        hands.legs.walk = Vector2(0, if enemy == nil and not hears and off.Magnitude > 0.5 * METRE and math.abs(left) < 0.5 { 1 } else { 0 })
         hands.legs.run = enemy == nil and next < 5
         wait -= dt
 

@@ -30,7 +30,7 @@ pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
     nil
 }
 
--- The same as long as neither has moved: the walls don't.
+-- The same as long as neither has moved or got up: the walls don't.
 fn view_of(field: Field, man: Trooper, eye: Vector3, other: Trooper) -> number? {
     if let view = man.views[other.id] {
         if view.from == eye and view.to == other.at and view.tall == other.tall {
@@ -122,6 +122,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
     near.sort(|a, b| a.far < b.far)
     var looked = 0
 
+    -- The first they see is whom they mind. The others they only tell their squad of.
     for seen in near {
         let other = seen.man
         let far = (other.at - man.at).Magnitude / METRE
@@ -135,28 +136,28 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         looked += 1
 
         if let up = view_of(field, man, eye, other) {
-            if other.id != was or clock - man.foe_last > 4 {
-                man.foe_since = clock
-                aimed[other.id] += 1
-            }
-
-            man.foe = other.id
-            man.foe_at = other.at
-            man.foe_up = up
-            man.foe_seen = true
-            man.foe_last = clock
-            man.saw = clock
-
             if squad != nil {
                 let known = squad.known[other.id]
                 squad.known[other.id] = Known(id: other.id, at: other.at, first: known?.first ?? other.at, up: up, seen: clock, fired: other.fired, called: known?.called ?? false)
             }
 
-            if other.id != was {
-                shout(evening, man)
-            }
+            if not man.foe_seen {
+                if other.id != was or clock - man.foe_last > 4 {
+                    man.foe_since = clock
+                    aimed[other.id] += 1
+                }
 
-            return
+                man.foe = other.id
+                man.foe_at = other.at
+                man.foe_up = up
+                man.foe_seen = true
+                man.foe_last = clock
+                man.saw = clock
+
+                if other.id != was {
+                    shout(evening, man)
+                }
+            }
         }
 
         if looked >= LOOKS {
@@ -164,7 +165,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         }
     }
 
-    if man.foe != 0 and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.on_foot() ?? false)) {
+    if man.foe != 0 and not man.foe_seen and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.on_foot() ?? false)) {
         man.foe = 0
     }
 }

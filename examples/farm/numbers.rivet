@@ -82,6 +82,10 @@ pub struct Fighting {
 
     -- How long they fire at the place where somebody just got out of sight, while the air to it is clear.
     keeps_down_for: number = 2.5
+
+    -- From how far they hear somebody run, and walk upright, in metres.
+    hears_running: number = 15
+    hears_walking: number = 6
 }
 
 pub struct Numbers {
