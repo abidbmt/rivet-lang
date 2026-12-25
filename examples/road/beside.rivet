@@ -1,0 +1,83 @@
+use deeds.{Deed}
+use fleet.{Model as Kind}
+use vehicle.{Part, Vehicle}
+
+-- Where a man stands to work on a part of a vehicle, and how he gets there round the hull. All places are in metres from
+-- the point on the ground under the vehicle's middle, with its front at -Z.
+
+let SIDE = 0.45          -- metres from the hull to who works at its side
+let END = 0.65           -- and at its front or back, which lean out
+let PAST = 0.15          -- how near to a corner is past it
+
+-- What somebody beside it works on, `nil` when that is a man.
+pub fn worked(vehicle: Vehicle, deed: Deed) -> Part? {
+    match deed.task {
+        Fill => vehicle.parts.find(|part| part.job == .Radiator)
+        Plug | Wheel | Mend => vehicle.parts[deed.of]
+        PutOut | Bandage | Glass | Care => nil
+    }
+}
+
+-- A radiator is reached from its end of the vehicle, a wheel from its side, and the rest from the side he is on.
+pub fn place_by(vehicle: Vehicle, part: Part, from: Vector3) -> Vector3 {
+    let chassis = vehicle.chassis
+
+    if part.job == .Radiator {
+        let end = math.sign(part.at.Z)
+        return Vector3(part.at.X, 0, chassis.hull_at.Z + end * (chassis.hull.Z / 2 + END))
+    }
+
+    let side = if part.job == .Wheel or from.X == 0 { if part.at.X < 0 { -1 } else { 1 } } else { math.sign(from.X) }
+    Vector3(side * (chassis.hull.X / 2 + SIDE), 0, part.at.Z)
+}
+
+-- Where he walks next on his way to `to`: there, or to the corner that is between.
+pub fn way_round(vehicle: Vehicle, from: Vector3, to: Vector3) -> Vector3 {
+    let hull = vehicle.chassis.hull
+    let middle = vehicle.chassis.hull_at.Z
+    let wide = hull.X / 2
+    let corner = |side: number, end: number| Vector3(side * (wide + SIDE), 0, middle + end * (hull.Z / 2 + END))
+    let side = if from.X < 0 { -1 } else { 1 }
+    let to_side = if to.X < 0 { -1 } else { 1 }
+    let end = if from.Z < middle { -1 } else { 1 }
+    let to_end = if to.Z < middle { -1 } else { 1 }
+    let at_side = math.abs(to.X) > wide
+
+    -- Before it or behind it.
+    if math.abs(from.X) < wide + SIDE / 2 {
+        return if at_side { corner(to_side, end) } else if end == to_end { to } else { corner(side, end) }
+    }
+
+    if at_side and side == to_side {
+        return to
+    }
+
+    -- Past the end that he goes round by, or not yet.
+    let past = (from.Z - corner(side, to_end).Z) * to_end > -PAST
+    if not past { corner(side, to_end) } else if at_side { corner(to_side, to_end) } else { to }
+}
+
+test("he gets from everywhere beside a car to each of its parts, and never through the hull") {
+    for model in Kind.cases {
+        let vehicle = model.table()
+        let chassis = vehicle.chassis
+        let half = chassis.hull / 2
+
+        for part in vehicle.parts {
+            for (x, z) in [(-1.7, -1), (1.7, -1), (-1.7, 2), (1.7, 2), (0.3, -4), (-0.3, 4)] {
+                var at = Vector3(x, 0, z)
+                var steps = 0
+
+                while steps < 400 and (at - place_by(vehicle, part, at)).Magnitude > 0.1 {
+                    let way = way_round(vehicle, at, place_by(vehicle, part, at)) - at
+                    at += way.Unit * math.min(0.05, way.Magnitude)
+                    steps += 1
+                    let in_it = at - Vector3(chassis.hull_at.X, 0, chassis.hull_at.Z)
+                    expect(math.abs(in_it.X) > half.X + 0.2 or math.abs(in_it.Z) > half.Z + 0.2)
+                }
+
+                expect(steps < 400)
+            }
+        }
+    }
+}

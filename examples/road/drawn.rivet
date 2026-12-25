@@ -1,6 +1,7 @@
 use rivet.car.{stand_on}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
 use aboard.{Aboard, aboard, mine, near}
+use beside.{worked}
 use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
@@ -38,6 +39,10 @@ let WEST = Color3.fromRGB(78, 82, 56)
 let EAST = Color3.fromRGB(150, 128, 92)
 
 let FLAT = 0.075         -- metres that a wheel without air stands lower
+let BESIDE = 5           -- metres from a vehicle's middle, for who works on it
+let CHEST = 1.15         -- metres over the ground, where somebody's hands are who binds a wound
+let LOWEST = 0.45        -- and between these for a part of a vehicle
+let HIGHEST = 1.35
 
 client let BLEW = Effect(
     matters: .Much,
@@ -175,14 +180,33 @@ client fn thrown_off(shown: Shown, found: Aboard) -> CFrame? {
     studs(thrown(os.clock() - at, found.vehicle.pivot))
 }
 
+-- How high what he works on is over the ground, in metres. For a wound it is before his chest.
+client fn height_of(man: Man) -> number {
+    let deed = man.does?.deed ?? return CHEST
+
+    for mover in screen.things() {
+        let car = car_of(near(mover)) ?? continue
+
+        if (car.motion.at.Position - man.body.at).Magnitude < BESIDE {
+            let part = worked(car.model.table(), deed) ?? return CHEST
+            return math.clamp(part.at.Y, LOWEST, HIGHEST)
+        }
+    }
+
+    CHEST
+}
+
 -- Where a man is drawn, and what he does there. `nil` for one that nobody sees from outside.
 client fn seen(mover: Mover, man: Man) -> Seen? {
     let seat = man.seat
 
     if seat == nil {
         let at = screen.place(mover) ?? return nil
-        let does: Does = if man.out { .Lies } else { .Stands }
-        return Seen(does: does, at: at, high: 1.62, speed: man.body.velocity / METRE, look: Vector2(0, man.body.pitch))
+
+        -- Who plays sees the part he works on, and not his own back bent before it.
+        let works = man.does != nil and mover.id != me()?.id
+        let does: Does = if man.out { .Lies } else if works { .Works } else { .Stands }
+        return Seen(does: does, at: at, high: 1.62, speed: man.body.velocity / METRE, look: Vector2(0, man.body.pitch), work: height_of(man))
     }
 
     let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
