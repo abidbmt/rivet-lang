@@ -137,8 +137,8 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
     let got = points(log.size)
     row.score += got
     row.logs += 1
-    heard_at.all(.Saw, MILL_AT + Vector3(0, 2, 0))
     log.Destroy()
+    heard_at.all(.Saw, MILL_AT + Vector3(0, 2, 0))
     ding(player)
     tell(player, "Sawn: {count(got, "point")}")
 }
@@ -244,6 +244,7 @@ test("three swings fell a small tree, each a chop, a swish and a thunk") {
 
 test("a log on the shoulder is held, walked under slowly, and sawn at the mill") {
     let bo = await join("Bo", at: Vector3(-300, 3, 0))
+    let eve = await join("Eve", at: MILL_AT + Vector3(8, 3, 0))
     let body = bo.Character!
     let log = a_log(Vector3(-302, 1, 0), 2)
     press(bo, .E)
@@ -258,7 +259,7 @@ test("a log on the shoulder is held, walked under slowly, and sawn at the mill")
     await task.wait(0.1)
     expect(log.Parent == nil)
     expect(score_of("Bo") == 4)
-    expect((await times(bo, .Saw)) == 1)
+    expect((await times(eve, .Saw)) == 1)
     expect((await times(bo, .Ding)) == 1)
     expect(not Heavy.animates(body))
     expect(not Load.of(body).hold.IsPlaying)
