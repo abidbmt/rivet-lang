@@ -112,7 +112,7 @@ jobs:
 
       - name: Tests
         working-directory: compiler
-        run: cargo test --no-fail-fast  # one run names all that fails on a system
+        run: cargo test
 
       - name: rivet, numbered, without debug info
         working-directory: compiler

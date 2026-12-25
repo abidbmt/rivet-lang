@@ -713,3 +713,14 @@ fn agree(bin: &Path, programs: &[Program], next: &AtomicUsize) -> (Vec<String>, 
     }
     (wrong, total)
 }
+
+/// Windows' editors and git end a line with `\r\n`. A string over several lines holds the same text all the same: a map
+/// drawn in one had a `\r` at the end of each row, and a game its walls in the wrong place.
+#[test]
+fn a_file_from_windows_reads_the_same() {
+    let text = "let map = \"\"\"\n    ##.\n\n    #{1 + 1}#\n    ...\n    \"\"\"\n\nprint(map)\n";
+    let toks = |text: &str| -> Vec<Tok> { lex(text).unwrap().into_iter().map(|t| t.tok).collect() };
+    let read = toks(text);
+    assert!(read.contains(&Tok::StrStart("##.\n\n#".into())));
+    assert_eq!(read, toks(&text.replace('\n', "\r\n")));
+}
