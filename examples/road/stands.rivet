@@ -223,8 +223,8 @@ fn roadside(valley: Valley, chance: Random) {
     pylons(valley)
 }
 
--- From one pole to the next, and from one pylon to the next, in metres: as long as the kit's wires are.
-let SPAN = 42
+-- From one pole to the next, and from one pylon to the next, in metres.
+pub let SPAN = 42
 pub let FAR_SPAN = 130
 
 -- The telephone, from the camp to the farm.

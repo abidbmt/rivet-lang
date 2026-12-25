@@ -1,0 +1,31 @@
+use stands.{FAR_SPAN, SPAN, Stood}
+use valley_kit.wires.{hang}
+
+-- The telephone's wires along the road, and the power line's across the valley.
+
+let POLE = [-0.85, -0.4, 0.4, 0.85]             -- metres along a pole's arm
+let PYLON = [(17.0, 5.2), (20.2, 6.4), (23.4, 4.6)] -- how high each arm of a pylon is, and how long
+let HANGS = 1.7                                 -- metres from an arm down to its wires
+let TOP = 27
+
+-- The wires of one span, round the place that it stands for.
+pub client fn hang_wires(one: Stood) {
+    if one.name == "PoleWires" {
+        for off in POLE {
+            hang(one.at * Vector3(-SPAN / 2, 0, off), one.at * Vector3(SPAN / 2, 0, off), 0.55)
+        }
+
+        return
+    }
+
+    let half = FAR_SPAN / 2 * one.size
+    let over = |x: number, y: number, z: number| one.at * Vector3(x, y - 19, z)
+
+    for (high, long) in PYLON {
+        for x in [-long, long] {
+            hang(over(x, high - HANGS, -half), over(x, high - HANGS, half), 4.2, thick: 0.06)
+        }
+    }
+
+    hang(over(0, TOP, -half), over(0, TOP, half), 3.4, thick: 0.045)
+}

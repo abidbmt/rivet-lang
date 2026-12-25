@@ -62,6 +62,26 @@ pub fn cut(sheet: Sheet) -> [Sheet] {
     pieces
 }
 
+-- Lays a second sheet's triangles into the first: one sheet is drawn at the price of one, however long it is.
+pub fn join(into: Sheet, other: Sheet) {
+    let (corners, colors) = (into.points.len(), into.colors.len())
+
+    for (i, at) in other.points.enumerate() {
+        into.points.push(at)
+        into.ups.push(other.ups[i])
+        into.uvs.push(other.uvs[i])
+    }
+
+    for color in other.colors {
+        into.colors.push(color)
+    }
+
+    for Side(a, b, c, colors: (first, second, third)) in other.sides {
+        let its = (first + colors, second + colors, third + colors)
+        into.sides.push(Side(a: a + corners, b: b + corners, c: c + corners, colors: its))
+    }
+}
+
 -- From its lowest corner to its highest one, in metres.
 pub fn reach(sheet: Sheet) -> (Vector3, Vector3) {
     var least = sheet.points.first() ?? Vector3.zero

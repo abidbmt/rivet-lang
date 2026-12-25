@@ -1,10 +1,11 @@
 use rivet.metre.{METRE}
-use shapes.{turns}
+use shapes.{far_from, turns}
 
 -- Trees by the square of ground they stand on: whole near the eye, and as a picture of themselves from far off.
 
 struct Square {
     middle: Vector3
+    share: number       -- of the metres to where a tree is a picture of itself
     near: Folder
     far: Folder
     whole: bool = false
@@ -13,11 +14,12 @@ struct Square {
 
 let SQUARE = 40         -- metres
 let TURNED = 40         -- pictures looked at in a frame, whether they still face the eye
+let LOOKED = 90         -- squares looked at in a frame, whether they are still whole
 let AT_ONCE = 60        -- parts put into the world or taken out of it in a frame, and at least a square's
 
 -- Metres to where a tree is a picture of itself. Whole trees are most of what the valley costs to draw, so a player with a
 -- weak machine brings it nearer: every tree still stands where it did.
-pub client var whole_within = 150
+pub client var whole_within = 110
 
 client let squares: [Square] = []
 client let found: [Vector3: Square] = [:]
@@ -63,42 +65,40 @@ client fn turn_some(eye: Vector3) {
     }
 }
 
-client fn square_at(at: Vector3) -> Square {
+client fn square_at(at: Vector3, share: number) -> Square {
     let corner = Vector3(math.floor(at.X / SQUARE), 0, math.floor(at.Z / SQUARE)) * SQUARE
+    let key = corner + Vector3(0, share, 0)
 
-    if let known = found[corner] {
+    if let known = found[key] {
         return known
     }
 
     let square = Square(
         middle: corner + Vector3(SQUARE / 2, at.Y, SQUARE / 2),
+        share: share,
         near: Folder(Name: "Near"),
         far: Folder(Name: "Far", Parent: workspace),
     )
 
     squares.push(square)
-    found[corner] = square
+    found[key] = square
     square
 }
 
--- What stands at a place, in metres: its shapes, and its picture if it is seen from far off.
-pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart? = nil) {
-    let square = square_at(at)
+-- What stands at a place, in metres: its shapes, and its picture.
+pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart) {
+    let square = square_at(at, far_from(picture.Name))
 
     for part in whole {
         part.Parent = square.near
     }
 
-    square.parts += whole.len()
-
-    if let picture = picture {
-        if turns(picture.Name) {
-            face(picture)
-        }
-
-        picture.Parent = square.far
-        square.parts += 1
+    if turns(picture.Name) {
+        face(picture)
     }
+
+    picture.Parent = square.far
+    square.parts += whole.len() + 1
 }
 
 -- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that whoever puts
@@ -110,13 +110,13 @@ pub client fn draw_near(camera: Camera) {
     let closer = 70 / camera.FieldOfView
     var changes = 0
 
-    for _ in 1..squares.len() {
+    for _ in 1..math.min(LOOKED, squares.len()) {
         turn = turn % squares.len() + 1
         let square = squares[turn]
         let toward = square.middle - eye
         let far = Vector3(toward.X, 0, toward.Z).Magnitude
         let ahead = toward.Dot(way) > far * 0.9
-        let whole = far < whole_within * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
+        let whole = far < whole_within * square.share * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
 
         if whole != square.whole {
             square.whole = whole

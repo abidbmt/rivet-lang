@@ -38,9 +38,7 @@ for k in (1, 2, 3):
 add('Fence', B.fence())
 add('Gate', B.gate())
 add('Pole', B.pole())
-add('PoleWires', B.pole_wires())
 add('Pylon', B.pylon())
-add('PylonWires', B.pylon_wires())
 for n in (1, 2):
     add(f'Bale{n}', B.bale(40 + n))
 add('Shed', B.shed())

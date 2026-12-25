@@ -206,7 +206,7 @@ taken = "2026-12-24"
 
 The credits a player reads write themselves from it, `use rivet.credits.{credits}`: a list of a `Credit` each, with its `name`, `maker`, `source` and `license`.
 
-A game has no limit unless it sets one. `[limits]` in `rivet.toml` is for a game that has to run on a weak phone, or for a kit whose pieces must stay small. The numbers are yours, and these only show the form:
+`[limits]` in `rivet.toml` is for a game that has to run on phones: it says what the game may cost one. It is off until you set it, and these numbers are an example. A game that has more isn't a worse one, it may simply show more detail: what counts there is how long a frame takes on the machines it is made for ([A count says little](smooth.md#a-count-says-little)).
 
 ```toml
 [limits]
@@ -228,8 +228,6 @@ the fullest view, of the place: 212,480 triangles, of 300,000
   12 `Roof`: 61,080
   88 `Fence`: 21,120
 ```
-
-A count doesn't say that a game is slow. One with more triangles than another may only show more. Before you make a shape plainer, measure the frame where the game is meant to be played, and first take out what costs time and nobody sees: [A smooth picture](smooth.md#a-count-says-little).
 
 A view is what a player standing in the place sees at once, a phone's screen wide, looking whichever way holds the most. It counts what is behind walls too, and what `place/` keeps and each model of its own, not what the game makes as it runs.
 
