@@ -125,6 +125,8 @@ pub struct Types {
     /// The types given where an `any` is wanted: Roblox, or Luau code, may
     /// read what is inside one (`Program::seen`).
     as_any: Noted,
+    /// The types put in each type parameter's place, by the parameter.
+    put: HashSet<(TypeId, TypeId)>,
 }
 
 /// Types noted while others only read `Types`.
@@ -177,6 +179,7 @@ impl Default for Types {
             called: Vec::new(),
             any_as: Noted::default(),
             as_any: Noted::default(),
+            put: HashSet::default(),
         };
         for ty in [
             Ty::Error,
@@ -419,6 +422,26 @@ impl Types {
     /// The types given where an `any` is wanted.
     pub fn as_any(&self) -> Vec<TypeId> {
         self.as_any.0.lock().unwrap().iter().copied().collect()
+    }
+
+    /// The types put in the place of a type parameter: by a call of a
+    /// generic function, and as a generic struct's or enum's arguments.
+    pub fn put(&self) -> impl Iterator<Item = (TypeId, TypeId)> + '_ {
+        self.put.iter().copied()
+    }
+
+    /// Every type there is.
+    pub fn all(&self) -> impl Iterator<Item = &Ty> + '_ {
+        self.list.iter()
+    }
+
+    /// Calls `f` with a type and each it is made of.
+    pub fn each_in(&self, id: TypeId, f: &mut dyn FnMut(TypeId, &Ty)) {
+        let f = std::cell::RefCell::new(f);
+        self.has(id, &|t| {
+            f.borrow_mut()(t, self.get(t));
+            false
+        });
     }
 
     /// The type both branches of an `if` or a `??` fit, if there is one.
@@ -705,7 +728,11 @@ impl Types {
             return id;
         }
         match self.get(id).clone() {
-            Ty::Param(_) => found.get(&id).copied().unwrap_or(id),
+            Ty::Param(_) => {
+                let to = found.get(&id).copied().unwrap_or(id);
+                self.put.insert((id, to));
+                to
+            }
             Ty::Optional(t) => {
                 let t = self.subst(t, found);
                 self.optional(t)
@@ -778,6 +805,7 @@ impl Types {
             (Ty::Param(_), _) => match found.get(&want).copied() {
                 None => {
                     found.insert(want, have);
+                    self.put.insert((want, have));
                     Ok(())
                 }
                 Some(before) => match self.join(before, have) {

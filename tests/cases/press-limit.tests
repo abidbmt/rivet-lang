@@ -1,10 +1,4 @@
-FAIL  a cast past two a second is dropped, and heard again once a second has passed
-      press-limit.rivet:39: expect(casts.len() == 2)
-        left:  0
-        right: 2
+ok    a cast past two a second is dropped, and heard again once a second has passed
 ok    a press past the limit is dropped with its release, so the reel stays out
-FAIL  each player has a limit of their own, and an action without one shares only the struct's
-      press-limit.rivet:65: expect(casts.len() == 3)
-        left:  0
-        right: 3
-3 tests: 1 passed, 2 failed
+ok    each player has a limit of their own, and an action without one shares only the struct's
+3 tests: 3 passed, 0 failed

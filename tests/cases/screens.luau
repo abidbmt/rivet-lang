@@ -226,15 +226,15 @@ do
 				end
 
 				_17(ware)
-				rivet_field(_15, _17, "name")
+				rivet_field(_15, _17, 1)
 
 				local function _18(ware: {any})
 					_16.Value = `{ware[1]}: {ware[2]}`
 				end
 
 				_18(ware)
-				rivet_field(_15, _18, "name")
-				rivet_field(_15, _18, "price")
+				rivet_field(_15, _18, 1)
+				rivet_field(_15, _18, 2)
 				_16.Parent = stall
 				rivet_made(_15, _16)
 			end
@@ -249,7 +249,7 @@ do
 						end
 
 						_20(ware)
-						rivet_field(_15, _20, "name")
+						rivet_field(_15, _20, 1)
 						_19.Parent = stall
 						rivet_made(_15, _19)
 					end
@@ -294,7 +294,7 @@ local function reprice(player, rivet_b)
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	;(wares[i] or rivet_past_end(wares, i))[2] = price
-	rivet_show(rivet_shows[4], wares[i], "price")
+	rivet_show(rivet_shows[4], wares[i], 2)
 end
 
 remote_reprice.OnServerEvent:Connect(rivet_thread("remote `reprice`", reprice, true, nil, 1))

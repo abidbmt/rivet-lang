@@ -2,12 +2,5 @@ ok    a press the client alone hears
 ok    a key held while another is pressed
 ok    a stick and keys the client reads each frame
 ok    one key for the client and the server
-FAIL  a shot goes where the test aims it
-      input-client.rivet:134: expect(said == "Ana: hits nothing 5 studs out. ")
-        left:  ""
-        right: "Ana: hits nothing 5 studs out. "
-      it printed:
-      [warning] Ana: input-client.rivet:71: attempt to index nil with 'X'
-        at input-client.rivet:71
-        in the `on` at input-client.rivet:69
-5 tests: 4 passed, 1 failed
+ok    a shot goes where the test aims it
+5 tests: 5 passed, 0 failed

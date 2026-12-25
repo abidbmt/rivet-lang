@@ -1,5 +1,2 @@
-FAIL  a row stays while its item stays at its place
-      main.rivet:38: expect(shown("Bo") == "2. Bo 1")
-        left:  "2. Bo 0"
-        right: "2. Bo 1"
-1 test: 0 passed, 1 failed
+ok    a row stays while its item stays at its place
+1 test: 1 passed, 0 failed

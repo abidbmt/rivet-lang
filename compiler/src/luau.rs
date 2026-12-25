@@ -9493,6 +9493,7 @@ impl Writer<'_> {
                     unreachable!("a row's field property is a function value")
                 };
                 let item = self.names[params[0] as usize].clone();
+                let of = self.p.locals[params[0] as usize].ty;
                 let (fields, f) = (fields.clone(), *f);
                 let set = self.temp();
                 self.setter(&set, f, &target, None, false);
@@ -9511,7 +9512,8 @@ impl Writer<'_> {
                     None => unreachable!("a row's field property is made in its row"),
                 };
                 for field in fields {
-                    self.line(&format!("rivet_field({row}, {set}, \"{field}\")"));
+                    let key = self.item_key(of, &field);
+                    self.line(&format!("rivet_field({row}, {set}, {key})"));
                 }
                 continue;
             }
@@ -9555,16 +9557,16 @@ impl Writer<'_> {
 
     /// What follows the sets of a change runs: one set's by `rivet_show`,
     /// several by `rivet_show_sets`, which runs each function once. With an
-    /// item and a field, one item's field changed, so kept rows that read it
+    /// item and a field's key, one item's field changed, so kept rows that read it
     /// only in their properties set those again.
     fn show(&mut self, sets: &[String], item: Option<(&str, &str)>) {
         let line = match (sets, item) {
             ([], _) => return,
             ([one], None) => format!("rivet_show({one})"),
-            ([one], Some((item, field))) => format!("rivet_show({one}, {item}, \"{field}\")"),
+            ([one], Some((item, key))) => format!("rivet_show({one}, {item}, {key})"),
             (_, None) => format!("rivet_show_sets(nil, nil, {})", sets.join(", ")),
-            (_, Some((item, field))) => {
-                format!("rivet_show_sets({item}, \"{field}\", {})", sets.join(", "))
+            (_, Some((item, key))) => {
+                format!("rivet_show_sets({item}, {key}, {})", sets.join(", "))
             }
         };
         self.line(&line);
@@ -10129,28 +10131,33 @@ impl Writer<'_> {
         }
     }
 
+    /// The type of a list's items.
+    fn list_item(&self, list: TExprId) -> Option<crate::types::TypeId> {
+        match self.p.types.get(self.p.expr(list).ty) {
+            Ty::List(item) => Some(*item),
+            _ => None,
+        }
+    }
+
     /// Whether a field of a list's items is kept in several slots.
     fn flat_item_field(&self, list: TExprId, field: &str) -> bool {
-        let Ty::List(item) = self.p.types.get(self.p.expr(list).ty) else {
+        let Some(item) = self.list_item(list) else {
             return true;
         };
-        match self.p.types.get(*item) {
+        match self.p.types.get(item) {
             Ty::Struct(s, _) => self.storage.flat.contains_key(&(*s, field.into())),
             _ => true,
         }
     }
 
-    /// A field of a list's items as a key in a table: `name`, or `[2]` where
-    /// they are arrays.
-    fn item_key(&self, list: TExprId, field: &str) -> String {
-        let place = match self.p.types.get(self.p.expr(list).ty) {
-            Ty::List(item) => match self.p.types.get(*item) {
-                Ty::Struct(s, _) => self.storage.place(*s, field),
-                _ => None,
-            },
+    /// The key a list's item of this type keeps a field under, as a value of
+    /// Luau's: `"name"`, or `2` where it is an array.
+    fn item_key(&self, item: crate::types::TypeId, field: &str) -> String {
+        let place = match self.p.types.get(item) {
+            Ty::Struct(s, _) => self.storage.place(*s, field),
             _ => None,
         };
-        place.map_or_else(|| field_key(field), |i| format!("[{i}]"))
+        place.map_or_else(|| format!("\"{field}\""), |i| i.to_string())
     }
 
     /// Whether a type is `Player` or `Player?`.
@@ -10280,7 +10287,11 @@ impl Writer<'_> {
                     let l = self.value(list);
                     let i = self.value(index);
                     let item = format!("{}[{}]", l.at_atom(), i.text);
-                    self.show(&here, Some((&item, &field)));
+                    let key = match self.list_item(list) {
+                        Some(of) => self.item_key(of, &field),
+                        None => format!("\"{field}\""),
+                    };
+                    self.show(&here, Some((&item, &key)));
                 } else {
                     self.show(&here, None);
                 }
@@ -10404,7 +10415,13 @@ impl Writer<'_> {
                             [TStmt::Each { list, .. }] => fields
                                 .iter()
                                 .filter(|f| !self.flat_item_field(*list, f))
-                                .map(|f| self.item_key(*list, f))
+                                .map(|f| {
+                                    let of = self.list_item(*list);
+                                    match of.map(|of| self.item_key(of, f)) {
+                                        Some(k) if !k.starts_with('"') => format!("[{k}]"),
+                                        _ => field_key(f),
+                                    }
+                                })
                                 .collect(),
                             _ => Vec::new(),
                         };
