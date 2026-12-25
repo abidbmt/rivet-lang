@@ -10,6 +10,9 @@
     python3 tools/places.py keys farm             what each of its keys changes on a new player's screen, pressed
                                                   12 seconds after they came; --at 90 presses later. A key
                                                   that changes nothing says so in the game, or isn't offered
+    python3 tools/places.py senses farm           whether its people walk like people, hold still what a person
+                                                  would, and let their sounds ring out: a line each, OK or NO,
+                                                  in about a minute. For the farm, the evening and the crypt
     python3 tools/places.py long farm             near four minutes of it: whether it holds ever more
                                                   Instances, or its scripts more memory. Real frames after ten minutes, and how long
                                                   Studio takes to stop, only the PC can say
@@ -74,6 +77,13 @@ KNOWN = {
     "depot": "overhaul/trials/depot/depot.rbxl",
     "racer": "overhaul/trials/racer/places/race.rbxl",
     "flight": "overhaul/trials/flight/places/fly.rbxl",
+}
+
+# The games in which people walk, and for `senses` how each is played, for how many seconds.
+WALKS = {
+    "farm": {"first": "45", "moves": "26"},
+    "evening": {"first": "20"},
+    "crypt": {"first": "45"},
 }
 
 # Files of a game that only its tests need.
@@ -316,6 +326,23 @@ def keys(name, at):
         print(f"  {key:18} {offered[key]:10} {', '.join(changed) or 'NOTHING changes'}")
 
 
+def senses(names):
+    """`senses.py` on each game with people, played by whom tools/watch/ has for it."""
+    if wrong := [name for name in names if name not in WALKS]:
+        sys.exit(f"senses.py measures people who walk, and there are none in {', '.join(wrong)}: only in {', '.join(WALKS)}")
+    env = dict(os.environ, RIVET=os.path.join(MAIN, "compiler/target/release/rivet"))
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        jobs = [(name, play, pool.submit(subprocess.run, [sys.executable, os.path.join(ROOT, "tools/senses.py"),
+                                                          os.path.join(MAIN, GAMES[name]), "--play", play, "--seconds", seconds],
+                                         capture_output=True, text=True, env=env, timeout=600))
+                for name in names or WALKS for play, seconds in WALKS[name].items()]
+        for name, play, job in jobs:
+            out = job.result()
+            print(f"\n{name}, {play}\n{out.stdout or out.stderr[-1500:]}", end="")
+    if any(job.result().returncode for *_, job in jobs):
+        sys.exit(1)
+
+
 def long(name):
     """Near four minutes of a game, the most a test may take: what each side holds every 20 seconds."""
     folder = os.path.join(CACHE, "long", name)
@@ -436,7 +463,7 @@ def passed(names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["build", "news", "look", "keys", "long", "pass", "list", "try"])
+    parser.add_argument("what", choices=["build", "news", "look", "keys", "senses", "long", "pass", "list", "try"])
     parser.add_argument("names", nargs="*", metavar="place")
     parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
     parser.add_argument("--baseplate", action="store_true", help="try: keep the template's baseplate")
@@ -458,6 +485,8 @@ def main():
     elif args.what == "keys":
         for name in args.names or GAMES:
             keys(name, args.at)
+    elif args.what == "senses":
+        senses(args.names)
     elif args.what == "long":
         long_all(args.names or list(GAMES))
     elif args.what == "pass":

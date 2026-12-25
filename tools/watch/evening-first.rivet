@@ -1,0 +1,12 @@
+use view.{played}
+
+-- Somebody who goes with the others: ahead at a run, after a look about.
+client var time = 0.0
+
+client {
+    played = |hands, dt| {
+        time += dt
+        hands.legs.walk = Vector2(0, 1)
+        hands.legs.run = time % 12 < 8
+    }
+}
