@@ -1,3 +1,4 @@
+use rivet.act.{RATE}
 use arena.{arena}
 use battle.{machine_of, with_crew}
 use heron.{HERON}
@@ -7,10 +8,10 @@ use front.{peace}
 use programs.{holder, shot_at}
 use rounds.{SOLID}
 use seats.{GOES_ON, crew_of, man_led_by, numbered, take_seat}
-use things.{Car, Man, car_of, man_of}
+use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Job}
 use tally.{run}
-use umpire.{settle, station}
+use umpire.{AGAIN, begins_at, settle, station}
 use wear.{hurt_engine}
 
 -- After a hit: what gets worse, what the crew does about it, and how a car comes home and is whole again.
@@ -131,7 +132,9 @@ test("a crew of programs leaves a car that won't drive again at the next hit, an
 test("a wreck stops a player's shells, and after the second the driver takes the gun past it") {
     peace = true
     let ana = await join("Ana")
-    await task.wait(4)
+
+    -- He sees the valley after four, and then the driver begins.
+    await task.wait(6)
     let ours = man_led_by(ana)!.seat!.car
     let car = car_now(ours)
     let wreck = car_now(station(.Heron, car.motion.at.X + 60, side: .East, once: true))
@@ -148,6 +151,23 @@ test("a wreck stops a player's shells, and after the second the driver takes the
     await task.wait(4)
     print("from {before} to {car.motion.at.X}")
     expect(car.motion.at.X > before + 8)
+}
+
+test("a new car stands loaded, far from whoever took the last one") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(1)
+    let ours = man_led_by(ana)!.seat!.car
+    begins_at(ours, -500, 1)
+    let theirs = car_now(station(.Heron, -490, side: .East, once: true))
+    man_led_by(ana)!.gun = Gun(shell: 2, wait: 14 * RATE)
+    with_crew(car_now(ours)).lost = true
+    settle(car_now(ours))
+    await task.wait(AGAIN + 0.5)
+    let car = car_now(ours)
+    print("{car.motion.at.X} and {theirs.motion.at.X}")
+    expect(not car.lost and theirs.motion.at.X - car.motion.at.X > 140)
+    expect(man_led_by(ana)!.gun.wait == 0)
 }
 
 test("a small fire is put out in time, and nobody puts out burning powder: they jump, and the wreck stays") {

@@ -1,0 +1,408 @@
+use track.{Track}
+use car.{Car, Hands}
+use ease.{Eased}
+use numbers.{AXLE, TRACK}
+
+-- A car: its body, four wheels that turn all the way round under covers that point where they do, its jet, and what it
+-- leaves behind. The model is art/car2.glb, which art/car2.py makes.
+
+asset struct Racer {
+    @file("art/car2.glb")
+    car: Model
+
+    @file("art/spot.png")
+    spot: Image
+
+    @id("rbxasset://textures/particles/smoke_main.dds")
+    smoke: Image
+}
+
+-- The model is drawn at this size: every length below that is a stud of the model is multiplied by it.
+let SIZE = 0.75
+let WHEEL = 1.25 * SIZE
+
+-- Paint and its second tone, a pair for each seat.
+client let LOOKS = [
+    (Color3.fromRGB(0, 122, 136), Color3.fromRGB(244, 166, 66)),
+    (Color3.fromRGB(226, 78, 22), Color3.fromRGB(240, 236, 224)),
+    (Color3.fromRGB(16, 148, 96), Color3.fromRGB(240, 236, 224)),
+    (Color3.fromRGB(122, 50, 208), Color3.fromRGB(240, 236, 224)),
+    (Color3.fromRGB(250, 186, 20), Color3.fromRGB(28, 30, 38)),
+    (Color3.fromRGB(226, 78, 22), Color3.fromRGB(28, 30, 38)),
+    (Color3.fromRGB(16, 148, 96), Color3.fromRGB(28, 30, 38)),
+    (Color3.fromRGB(122, 50, 208), Color3.fromRGB(28, 30, 38)),
+]
+
+-- The lowest places of the body, and how far above the road they stay.
+client let LOWEST = [
+    Vector3(0.9, -1.0, -7.3),
+    Vector3(-0.9, -1.0, -7.3),
+    Vector3(2.4, -1.04, -6.1),
+    Vector3(-2.4, -1.04, -6.1),
+    Vector3(2.36, -1.16, -1.7),
+    Vector3(-2.36, -1.16, -1.7),
+    Vector3(2.36, -1.16, 2.4),
+    Vector3(-2.36, -1.16, 2.4),
+    Vector3(0, -0.8, 6),
+]
+
+let ROOM = 0.12
+
+let COOL = Color3.fromRGB(110, 190, 255)
+let HOT = Color3.fromRGB(255, 92, 30)
+
+-- The slide at which the tyres begin to mark the road, and at which they stop: apart, so that one slide is one mark.
+let MARKS = 0.14
+let MARKS_END = 0.06
+
+-- How far above the road a mark lies: over all that is painted there.
+let MARK_HIGH = 0.16
+
+-- How dark it is right under a car, and how far above the road that lies.
+let SPOT_DARK = 0.62
+let SPOT_HIGH = 0.1
+
+pub struct Wheel {
+    tyre: [BasePart] = []
+    cover: [BasePart] = []
+    arm: BasePart
+    left: Attachment
+    right: Attachment
+    trail: Trail
+    smoke: ParticleEmitter
+}
+
+pub struct Shell {
+    body: [BasePart] = []
+    helmet: [BasePart] = []
+    wheels: [Wheel] = []
+    heart: BasePart
+    veil: BasePart
+    core: BasePart
+    glow: PointLight
+    sparks: ParticleEmitter
+    grinds: ParticleEmitter
+    side: Attachment
+    name: TextLabel
+    board: BillboardGui
+    spot: BasePart
+    dark: Decal
+
+    -- Where the wheels point, as an angle from the nose, how far they have rolled, and how hot the jet looks.
+    turned: number = 0
+    rear: number = 0
+    rolled: number = 0
+    burns: number = 0
+    marks: bool = false
+
+    -- How far it is drawn above its place.
+    lifted: number = 0
+    over: Vector3 = Vector3(0, 0, 0)
+}
+
+-- One part of the model, painted.
+client fn piece(model: Instance, name: string, seat: int, into: Model) -> BasePart {
+    let part = (model.FindFirstChild(name)?.Clone() as? BasePart)!
+    let (paint, tone) = LOOKS[(seat - 1) % LOOKS.len() + 1]
+    part.Size *= SIZE
+    part.PivotOffset = part.PivotOffset.Rotation + part.PivotOffset.Position * SIZE
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.Material = .SmoothPlastic
+
+    if string.match(name, "Paint$") != nil {
+        part.Color = paint
+        part.Reflectance = 0.08
+    } else if string.match(name, "Trim$") != nil {
+        part.Color = tone
+    } else if string.match(name, "Glass$") != nil {
+        part.Reflectance = 0.3
+    } else if string.match(name, "Metal$") != nil {
+        part.Material = .Metal
+    } else if name == "Lamps" or name == "Veil" or name == "Core" or name == "Heat" {
+        part.Material = .Neon
+        part.CastShadow = false
+    }
+
+    part.Parent = into
+    part
+}
+
+client fn sparks_on(at: Instance) -> ParticleEmitter {
+    ParticleEmitter(
+        Enabled: false,
+        Color: ColorSequence(Color3.fromRGB(255, 236, 190), Color3.fromRGB(255, 130, 40)),
+        LightEmission: 1,
+        LightInfluence: 0,
+        Orientation: .VelocityParallel,
+        Size: NumberSequence(0.9, 0),
+        Squash: NumberSequence(2),
+        Lifetime: NumberRange(0.15, 0.5),
+        Speed: NumberRange(40, 130),
+        Acceleration: Vector3(0, -90, 0),
+        SpreadAngle: Vector2(60, 60),
+        Rate: 160,
+        Parent: at,
+    )
+}
+
+client fn wheel(from: Instance, seat: int, ground: BasePart, into: Model) -> Wheel {
+    let tyre = ["Tyre", "RimDark", "RimTrim"].map(|name| piece(from, name, seat, into))
+    let cover = ["CoverPaint", "CoverTrim", "CoverDark"].map(|name| piece(from, name, seat, into))
+    let hub = cover[1]
+    let left = Attachment(Parent: ground)
+    let right = Attachment(Parent: ground)
+    let puffs = Attachment(CFrame: hub.PivotOffset * CFrame(0, -WHEEL + 0.9 * SIZE, 0.6 * SIZE), Parent: hub)
+
+    Wheel(
+        tyre: tyre,
+        cover: cover,
+        arm: piece(from, "ArmDark", seat, into),
+        left: left,
+        right: right,
+        trail: Trail(
+            Attachment0: left,
+            Attachment1: right,
+            Color: ColorSequence(Color3.fromRGB(18, 18, 22)),
+            Transparency: NumberSequence(0.55, 1),
+            LightInfluence: 1,
+            Lifetime: 2.4,
+            MinLength: 1,
+            FaceCamera: false,
+            Enabled: false,
+            Parent: ground,
+        ),
+        smoke: ParticleEmitter(
+            Enabled: false,
+            Texture: Racer.smoke,
+            Color: ColorSequence(Color3.fromRGB(226, 226, 230)),
+            LightInfluence: 1,
+            Size: NumberSequence(1.4, 9),
+            Transparency: NumberSequence(0.72, 1),
+            Lifetime: NumberRange(0.5, 0.9),
+            Speed: NumberRange(6, 16),
+            Rotation: NumberRange(0, 360),
+            RotSpeed: NumberRange(-60, 60),
+            SpreadAngle: Vector2(35, 35),
+            Rate: 110,
+            Parent: puffs,
+        ),
+    )
+}
+
+pub client fn shell(seat: int) -> Shell {
+    let from = Racer.car
+    let model = Model(Name: "Car {seat}", Parent: workspace)
+    let (paint, _) = LOOKS[(seat - 1) % LOOKS.len() + 1]
+    let body = ["BodyPaint", "BodyTrim", "BodyDark", "BodyGlass", "BodyMetal", "Lamps"].map(|name| piece(from, name, seat, model))
+    let veil = piece(from, "Veil", seat, model)
+    let heart = piece(from, "Heat", seat, model)
+    let side = Attachment(Parent: body[1])
+
+    let board = BillboardGui(
+        Size: UDim2(0, 160, 0, 22),
+        StudsOffsetWorldSpace: Vector3(0, 7, 0),
+        AlwaysOnTop: true,
+        MaxDistance: 3000,
+        Parent: body[1],
+    )
+
+    let name = TextLabel(
+        Size: UDim2(1, 0, 1, 0),
+        BackgroundTransparency: 1,
+        TextColor3: paint.Lerp(Color3(1, 1, 1), 0.45),
+        TextStrokeTransparency: 0.5,
+        TextSize: 15,
+        Font: .BuilderSansBold,
+        Text: "",
+        Parent: board,
+    )
+
+    -- The dark under a car: where a wall shades the road, no other shadow says that the car stands there.
+    let spot = Part(
+        Name: "Spot",
+        Size: Vector3(9 * SIZE, 0.05, 17 * SIZE),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: model,
+    )
+
+    let made = Shell(
+        spot: spot,
+        dark: Decal(Texture: Racer.spot, Face: .Top, Transparency: 1, Parent: spot),
+        body: body,
+        helmet: ["HelmetPaint", "HelmetTrim", "HelmetGlass"].map(|name| piece(from, name, seat, model)),
+        heart: heart,
+        veil: veil,
+        core: piece(from, "Core", seat, model),
+        glow: PointLight(Color: COOL, Range: 22, Brightness: 0, Parent: heart),
+        sparks: sparks_on(body[1]),
+        grinds: sparks_on(side),
+        side: side,
+        name: name,
+        board: board,
+    )
+
+    -- A part that never moves, for the marks on the road.
+    let ground = Part(Name: "Marks", Size: Vector3.one, Transparency: 1, Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, Parent: model)
+
+    for _ in 1..4 {
+        made.wheels.push(wheel(from, seat, ground, model))
+    }
+
+    made
+}
+
+-- How far a car is drawn above where it is, so that its body never dips into the road: when it lands, or a loop presses
+-- it down, its springs give way by more than there is room for.
+client fn lift(track: Track, eased: Eased, here: number, ahead: Vector3, above: number, upright: number) -> number {
+    if above > 4 or above < -1 or upright < 0.5 {
+        return 0
+    }
+
+    let right = eased.look.Cross(eased.up)
+    var most = 0.0
+
+    for low in LOWEST {
+        let off = (right * low.X + eased.up * low.Y - eased.look * low.Z) * SIZE
+        let (high, _, _) = track.above(eased.at + off, here + off.Dot(ahead))
+        most = math.max(most, ROOM - high)
+    }
+
+    most
+}
+
+-- Puts a car's parts where it is drawn. `hands` are what its driver holds now: its own driver's hands move the wheels
+-- in the same frame. `sat_in` is for the car one looks out of: its driver's helmet isn't drawn.
+pub client fn show(shell: Shell, eased: Eased, car: Car, hands: Hands, track: Track, dt: number, seen: bool, sat_in: bool) {
+    let parts: [Instance] = []
+    let places: [CFrame] = []
+
+    -- Where the drawn car is, which is a little off the counted one.
+    let here = track.along(eased.at, car.s)
+    let (_, ahead, _) = track.frame(here)
+    let (above, floor, u) = track.above(eased.at, here)
+
+    -- Up at once and down slowly: a body that scrapes along doesn't tremble.
+    let wish = lift(track, eased, here, ahead, above, eased.up.Dot(floor))
+    shell.lifted = math.lerp(shell.lifted, wish, (1 - math.exp(-(if wish > shell.lifted { 40 } else { 4 }) * dt)))
+    shell.over = floor * shell.lifted
+    let place = eased.at + shell.over
+    let at = if seen { CFrame.fromMatrix(place, eased.look.Cross(eased.up), eased.up, -eased.look) } else { CFrame(0, -5000, 0) }
+
+    -- A part's own place in the model is its pivot.
+    let put = |part: BasePart, here: CFrame| {
+        parts.push(part)
+        places.push(here * part.PivotOffset.Inverse())
+    }
+
+    for part in shell.body {
+        put(part, at)
+    }
+
+    for part in shell.helmet {
+        put(part, if sat_in { CFrame(0, -5000, 0) } else { at })
+    }
+
+    let v = car.speed - floor * car.speed.Dot(floor)
+    let fast = v.Magnitude
+    let right = eased.look.Cross(eased.up)
+
+    -- The wheels as the car's computer has turned them,
+    -- the short way round, since in a slide they turn all the way.
+    let quick = 1 - math.exp(-30 * dt)
+    shell.turned += ((-car.front - shell.turned + math.pi) % (2 * math.pi) - math.pi) * quick
+    shell.rear += ((-car.rear - shell.rear + math.pi) % (2 * math.pi) - math.pi) * quick
+
+    -- No faster than the spokes can be seen to turn the right way round.
+    shell.rolled = (shell.rolled + math.min(fast / WHEEL, 24) * dt) % (2 * math.pi)
+    let down = seen and above < 6 and above > -3
+    let slides = math.abs(car.slide)
+    shell.marks = down and fast > 60 and slides > (if shell.marks { MARKS_END } else { MARKS })
+
+    for (i, wheel) in shell.wheels.enumerate() {
+        let x = if i <= 2 { -TRACK } else { TRACK }
+        let z = if i % 2 == 1 { -AXLE } else { AXLE }
+        var low = -1.8 * SIZE
+
+        if down {
+            let foot = place + right * x - eased.look * z
+            let (high, stands, _) = track.above(foot, here + (foot - place).Dot(ahead))
+            low = math.clamp(WHEEL - high, -1.9 * SIZE, 0.45 * SIZE)
+
+            -- The mark lies on the road itself, however the body leans, and across the way the car goes.
+            if shell.marks and high < 6 {
+                let across = v.Unit.Cross(stands) * 0.48 * SIZE
+                let ground = foot + stands * (MARK_HIGH - high)
+                wheel.left.WorldPosition = ground - across
+                wheel.right.WorldPosition = ground + across
+            }
+        }
+
+        let hub = at * CFrame(x, low, z)
+        let turned = hub * CFrame.Angles(0, if z > 0 { shell.rear } else { shell.turned }, 0)
+        let rolled = turned * CFrame.Angles(-shell.rolled, 0, 0)
+
+        for part in wheel.cover {
+            put(part, turned)
+        }
+
+        for part in wheel.tyre {
+            put(part, rolled)
+        }
+
+        -- The arm reaches from the body to the top of what holds the wheel.
+        let from = Vector3(math.sign(x) * 0.9 * SIZE, -0.3 * SIZE, z * 0.8)
+        let to = Vector3(x, low + 1.35 * SIZE, z)
+        let long = (to - from).Magnitude
+        wheel.arm.Size = Vector3(long, wheel.arm.Size.Y, wheel.arm.Size.Z)
+        parts.push(wheel.arm)
+        places.push(at * CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0))
+
+        wheel.trail.Enabled = shell.marks
+        wheel.smoke.Enabled = shell.marks and i % 2 == 0 and slides > 0.25
+    }
+
+    let near = if seen and eased.up.Dot(floor) > 0.5 { math.clamp(1 - (above - 2.3) / 7, 0, 1) } else { 0 }
+    let under = CFrame.fromMatrix(eased.at - floor * (above - SPOT_HIGH), eased.look.Cross(floor).Unit, floor)
+
+    shell.dark.Transparency = 1 - SPOT_DARK * near
+    parts.push(shell.spot)
+    places.push(if near > 0 { under } else { CFrame(0, -5000, 0) })
+
+    put(shell.heart, at)
+    jet(shell, at, hands, car, dt)
+
+    -- A rail or the road rubs the side that is turned to it.
+    let to_right = if right.Dot(car.look.Cross(floor)) * u > 0 { 1 } else { -1 }
+    shell.side.WorldCFrame = at * CFrame(to_right * 3 * SIZE, -0.4 * SIZE, 0)
+    shell.grinds.Enabled = seen and car.scrapes > 0
+    shell.board.Enabled = seen
+    workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
+}
+
+-- The flame is as long as the jet pushes hard, and turns from blue to orange as it gets hot.
+client fn jet(shell: Shell, at: CFrame, hands: Hands, car: Car, dt: number) {
+    let wish = if hands.jet { math.clamp(1 - (car.heat - 0.6) * 2, 0.15, 1) } else { 0 }
+    shell.burns = math.lerp(shell.burns, wish, 1 - math.exp(-25 * dt))
+    let color = COOL.Lerp(HOT, car.heat)
+    let flicker = 0.9 + 0.1 * math.sin(os.clock() * 97) * math.sin(os.clock() * 61)
+
+    for (part, long, wide, clear) in [(shell.veil, 12.0 * SIZE, 2.6 * SIZE, 0.5), (shell.core, 7.5 * SIZE, 1.5 * SIZE, 0.05)] {
+        let size = math.max(long * shell.burns * flicker, 0.1)
+        part.Size = Vector3(wide, wide, size)
+        part.Transparency = if shell.burns > 0.03 { clear } else { 1 }
+        part.Color = if part == shell.core { color.Lerp(Color3(1, 1, 1), 0.7) } else { color }
+        part.CFrame = at * CFrame(0, 0.08 * SIZE, 5.5 * SIZE + size / 2)
+    }
+
+    shell.heart.Color = Color3.fromRGB(40, 20, 16).Lerp(color, math.max(shell.burns, car.heat * 0.7))
+    shell.glow.Color = color
+    shell.glow.Brightness = shell.burns * 1.2
+}

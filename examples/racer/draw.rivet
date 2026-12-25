@@ -1,0 +1,157 @@
+use shape.{Bag, Shape, Skin}
+
+-- Puts a shape or a block into the world.
+
+-- What shines comes out paler than its color, orange as yellow, so it is given more of its hue.
+client fn shown(color: Color3, shines: bool) -> Color3 {
+    if shines { Color3(color.R, color.G ^ 1.4, color.B) } else { color }
+}
+
+pub client fn slab(name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material, into: Instance) -> Part {
+    Part(
+        Name: name,
+        Size: size,
+        CFrame: at,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Color: shown(color, material == .Neon),
+        Material: material,
+        TopSurface: .Smooth,
+        BottomSurface: .Smooth,
+        Parent: into,
+    )
+}
+
+-- How many faces one part takes: Roblox allows 20,000 triangles. And how large the squares are that a wide shape is cut
+-- into: a part may be 2,048 studs long.
+let MOST = 9500
+let SQUARE = 800
+
+-- Every shape of a bag, each in its skin.
+pub client fn dressed(name: string, bag: Bag, into: Instance, shades: bool = false) {
+    for (skin, shape) in bag.shapes {
+        var least = shape.points.first() ?? continue
+        var most = least
+
+        for at in shape.points {
+            least = least.Min(at)
+            most = most.Max(at)
+        }
+
+        let size = most - least
+        let wide = math.max(size.X, size.Z) > 2000
+        let squares: [string: [int]] = [:]
+        let order: [string] = []
+
+        for (i, face) in shape.faces.enumerate() {
+            let at = shape.points[face[1]]
+            let square = if wide { "{at.X // SQUARE} {at.Z // SQUARE}" } else { "" }
+            let list = squares[square]
+
+            if list == nil {
+                squares[square] = [i]
+                order.push(square)
+            } else if list.len() >= MOST {
+                await draw(name, shape, skin, list, into, shades)
+                squares[square] = [i]
+            } else {
+                list.push(i)
+            }
+        }
+
+        for square in order {
+            await draw(name, shape, skin, squares[square]!, into, shades)
+        }
+    }
+}
+
+-- Some faces of a shape as one part. Its corners keep their own ways up, so it is shaded as the smooth thing it is.
+client fn draw(name: string, shape: Shape, skin: Skin, some: [int], into: Instance, shades: bool) {
+    -- Only the corners these faces use.
+    let place: [int: int] = [:]
+    let points: [Vector3] = []
+    let ups: [Vector3] = []
+    let spots: [Vector2] = []
+    let tints: [Color3] = []
+    var least = shape.points[shape.faces[some[1]][1]]
+    var most = least
+
+    for i in some {
+        for corner in shape.faces[i] {
+            if place[corner] == nil {
+                let at = shape.points[corner]
+                points.push(at)
+                ups.push(shape.ups[corner])
+                spots.push(shape.spots[corner])
+                tints.push(shown(shape.tints[corner], skin == .Neon))
+                place[corner] = points.len()
+                least = least.Min(at)
+                most = most.Max(at)
+            }
+        }
+    }
+
+    let middle = (least + most) / 2
+    let options: [string: any] = [:]
+    let mesh = AssetService.CreateEditableMesh(options) ?? return
+    let corners = mesh.BatchAdd(.Vertex, points.map(|at| at - middle)) as? [any] ?? return
+    let normals = mesh.BatchAdd(.Normal, ups) as? [any] ?? return
+    let pictures = mesh.BatchAdd(.UV, spots) as? [any] ?? return
+    let colors: [int: any] = [:]
+    let faces: [[any]] = []
+    let face_ups: [[any]] = []
+    let face_spots: [[any]] = []
+    let face_colors: [[any]] = []
+
+    let color_of = |k: int| {
+        let tint = tints[k]
+        let key = math.round(tint.R * 255) * 65536 + math.round(tint.G * 255) * 256 + math.round(tint.B * 255)
+        let known = colors[key]
+
+        if known == nil {
+            let made = mesh.AddColor(tint, 1)
+            colors[key] = made
+            made
+        } else {
+            known
+        }
+    }
+
+    for i in some {
+        let face = shape.faces[i]
+        let (a, b, c, d) = (place[face[1]]!, place[face[2]]!, place[face[3]]!, place[face[4]]!)
+
+        for (x, y, z) in [(a, b, c), (a, c, d)] {
+            faces.push([corners[x], corners[y], corners[z]])
+            face_ups.push([normals[x], normals[y], normals[z]])
+            face_spots.push([pictures[x], pictures[y], pictures[z]])
+            face_colors.push([color_of(x), color_of(y), color_of(z)])
+        }
+    }
+
+    let made = mesh.BatchAdd(.Face, faces)
+    mesh.BatchSetFaceAttributes(made, face_ups)
+    mesh.BatchSetFaceAttributes(made, face_spots)
+    mesh.BatchSetFaceAttributes(made, face_colors)
+
+    -- It never changes again, so the copy that can be changed is let go: it costs a phone much.
+    let (_, kept) = await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
+    let content = kept ?? return
+    let fidelity: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
+    let part = await AssetService.CreateMeshPartAsync(content, fidelity) ?? return
+    mesh.Destroy()
+    part.Name = "{name} {skin}"
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = shades and skin != .Neon
+    part.Color = Color3(1, 1, 1)
+    part.Material = if skin == .Neon { .Neon } else { .SmoothPlastic }
+    part.CFrame = CFrame(middle)
+
+    part.Parent = into
+}

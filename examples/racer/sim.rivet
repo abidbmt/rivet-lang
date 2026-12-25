@@ -1,0 +1,429 @@
+use car.{Car, Hands, Push}
+use tune.{Tune}
+use engine.{Turned}
+
+use numbers.{
+    STEP, HEAVY_YAW, HEAVY_PITCH, HEAVY_ROLL, AXLE, TRACK, LEG, DROOP, HARDER, GRAVITY, PRESS, PRESS_LOW,
+    PRESS_HIGH, PRESS_BACK, GRIP, GRIP_FRONT, GRIP_FADES, PULL_BEST, RIM_HEAVY, LETS, EASES, BRAKE, BRAKE_FRONT,
+    DRAG, BROAD, ASKEW_LOSES, FLANK, CALMS, CALM_REAR, STEER_MOST, REAR_FAST, REAR_BACK, HOLD_SPIN, TURN_IN, TURN_FAR, NOSE_QUICK, ALL_AT, TURBINE, TURBINE_LOW, TURBINE_FROM, TURBINE_ALL, GAS_TIME,
+    SLIDE_MOST, JET, JET_HEATS, JET_COOLS, CHARGE_TIME, JUMP_LEAST, JUMP_MORE, JUMP_STEP, WHEEL_LIFT, AIR_SOAK, VANE, HULL_STIFF,
+    HULL_SOAK, HULL_RUB,
+}
+
+-- The car as a machine: four springs, four tyres, the air, the jet and its own weight. It feels what is under its wheels
+-- and against its body, and nothing here knows where a road goes. Its computer turns wheels and shares out power, as a
+-- real one does; it never pushes the car.
+
+-- All the car can know of the world: how high a place is above the ground, and which way the ground faces there.
+-- `math.huge` where there is none.
+pub trait Ground {
+    fn under(self, at: Vector3) -> (number, Vector3)
+}
+
+-- How much the air presses a car down at a speed, all of it together.
+pub fn pressed(speed: number) -> number {
+    PRESS * speed / 200
+}
+
+-- What a tyre holds of the weight on it: less for each stud of weight, the more there is.
+pub fn holds(weight: number, grip: number = GRIP) -> number {
+    grip * (math.max(weight, 5) / 35) ^ -GRIP_FADES
+}
+
+-- A wheel's rim after a step in which a motor or a brake turned it with `asks` and the ground held it, and how hard the
+-- ground pulled. `weighs` is how hard it is to turn, with what hangs on it. It is weighed at the step's end, so that a light wheel never swings to and fro.
+fn turned(rim: number, along: number, asks: number, stops: number, weighs: number, most: number, askew: number, tune: Tune) -> (number, number) {
+    let by = PULL_BEST * math.max(math.abs(along), 20)
+    let heavy = weighs / STEP
+    var low = math.min(rim, along) - by * 6 - math.abs(asks) / heavy
+    var high = math.max(rim, along) + by * 6 + math.abs(asks) / heavy
+
+    -- The brake turns no wheel backward: it holds a standing one.
+    let still = heavy * rim
+    let held = pulls(-along / by, most, askew, tune)
+
+    if stops > 0 and math.abs(still - held) <= stops {
+        return (0, held)
+    }
+
+    let sign = if still - held > 0 { 1 } else { -1 }
+    let turns = asks - stops * sign
+    var now = math.clamp(rim, low, high)
+
+    for _ in 1..5 {
+        let pull = pulls((now - along) / by, most, askew, tune)
+        let off = heavy * (now - rim) - turns + pull
+
+        if off > 0 {
+            high = now
+        } else {
+            low = now
+        }
+
+        if math.abs(off) < 0.05 {
+            break
+        }
+
+        let steep = math.max(slope((now - along) / by, most, askew, tune) / by, 0) + heavy
+        let next = now - off / steep
+        now = if next > low and next < high { next } else { (low + high) / 2 }
+    }
+
+    (now, pulls((now - along) / by, most, askew, tune))
+}
+
+-- A wheel in the air: its motor turns it a little faster than the car goes, and the brake stops it.
+fn hangs(rim: number, rolls: number, gas: number) -> number {
+    let wish = if gas < 0 { 0 } else { math.abs(rolls) * (1 + gas * 0.2) + gas * 20 }
+    toward(rim, wish, 25)
+}
+
+-- What a tyre gives of what it holds when it slips so many times its best, whichever way.
+fn share(slips: number, tune: Tune) -> number {
+    math.sin(tune.falls * math.atan(tune.steep * slips))
+}
+
+-- The part of it along the wheel, when it runs askew as well: both ways share one tyre.
+fn pulls(slips: number, most: number, askew: number, tune: Tune) -> number {
+    let all = math.sqrt(slips * slips + askew * askew)
+    if all < 0.0001 { 0 } else { most * share(all, tune) * slips / all }
+}
+
+fn slope(slips: number, most: number, askew: number, tune: Tune) -> number {
+    (pulls(slips + 0.01, most, askew, tune) - pulls(slips - 0.01, most, askew, tune)) / 0.02
+}
+
+-- The jet's push when it is so hot.
+pub fn jet_push(heat: number) -> number {
+    JET * math.clamp(1 - (heat - 0.6) * 2, 0.15, 1)
+}
+
+-- A turning force, as what it does to the spin.
+pub fn swung(car: Car, right: Vector3, force: Vector3) -> Vector3 {
+    let level = car.up * (force.Dot(car.up) / HEAVY_YAW) + right * (force.Dot(right) / HEAVY_PITCH)
+    (level + car.look * (force.Dot(car.look) / HEAVY_ROLL)) / car.tune.heavy
+}
+
+fn toward(now: number, wish: number, most: number) -> number {
+    now + math.clamp(wish - now, -most, most)
+}
+
+-- HULL: the body's corners, from its middle: to the right, up and ahead.
+fn hull() -> [(number, number, number)] {
+    [
+        (2.4, -0.45, 4.8),
+        (-2.4, -0.45, 4.8),
+        (2.4, -0.45, -4.5),
+        (-2.4, -0.45, -4.5),
+        (1.05, 1.4, 1.1),
+        (-1.05, 1.4, 1.1),
+        (2.4, 1.65, -4.2),
+        (-2.4, 1.65, -4.2),
+    ]
+}
+
+let engine = Turned()
+
+-- What the engine gives, and how much of it at most.
+let POWER = 19000
+let POWER_MOST = 120
+
+-- What the ground, the tyres, the air and the jet do to a car in one step. Everything is for one unit of its weight.
+pub fn sim[G: Ground](car: Car, hands: Hands, ground: G, out: Push) {
+    let tune = car.tune
+    let steer_to = math.clamp(hands.steer, -1, 1)
+    let slides = hands.slide > 0.5
+    car.gas = toward(car.gas, math.clamp(hands.gas, -1, 1), STEP / GAS_TIME)
+    let gas = car.gas
+
+    -- A driver's arms: the wheel turns in no faster than hands do, and comes back quicker.
+    let turns_in = steer_to * car.steer >= 0 and math.abs(steer_to) > math.abs(car.steer)
+    car.steer = toward(car.steer, steer_to, STEP / (if turns_in { tune.round_in } else { tune.back_in }))
+    let look = car.look
+    let up = car.up
+    let right = look.Cross(up)
+    let v = car.speed
+    let spin = car.spin
+    let (high, floor) = ground.under(car.at)
+    let rolls = v.Dot(look)
+    let fast = v.Magnitude
+    var push = Vector3(0, -GRAVITY, 0)
+    var force = Vector3(0, 0, 0)
+    var load = 0.0
+    let arrows = out.arrows
+
+    if arrows != nil {
+        arrows.clear()
+        arrows.push((car.at, Vector3(0, -GRAVITY, 0), .Weight))
+    }
+
+    -- The car's computer sets how far the wheels turn. The front ones trail into the way the car goes, as any caster
+    -- does, and the driver turns them on from there: a full turn is where a tyre holds the most. When it hardly rolls
+    -- that takes more.
+    let moves = math.clamp(rolls / 40, 0, 1)
+    let nose_goes = v + spin.Cross(look * AXLE)
+    let tail_goes = v - spin.Cross(look * AXLE)
+    let nose_off = math.atan2(nose_goes.Dot(right), math.max(nose_goes.Dot(look), 12)) * moves
+
+    let full = tune.best * math.clamp(60 / math.max(math.abs(rolls), 1), 1, 5)
+    let turning = -spin.Dot(up)
+    var front = nose_off + car.steer * full * tune.lock
+    var rear_to = 0.0
+
+    let drifts = fast > 40
+
+    if drifts {
+        -- The steering turns the body, and the computer the four wheels. They follow the way the car goes, whichever way
+        -- the body points, and stand a little askew to it, to where the nose points: the further it points in, the harder
+        -- they push the car round, until the tyres give all they have. The driver sets how far in. When he lets go the
+        -- nose comes back to the way the car goes.
+        let off = math.atan2(-v.Dot(right), rolls)
+        let into = if slides { math.clamp(off / ALL_AT + car.steer, -1, 1) } else { math.clamp(off / ALL_AT, -1, 1) }
+
+        -- The springs tell how much the wheels carry: in a dish a lot more than the car weighs.
+        let press = math.clamp(LEG - high, 0, 2.2)
+        let stop = math.max(press - 0.8, 0)
+        let weighs = math.max(tune.spring * tune.spring * (press + stop * stop * HARDER), GRAVITY + pressed(fast) * 0.5)
+        let most = holds(weighs, tune.grip) * weighs
+        let goes_round = share(into, tune) * most / fast
+        let aim = car.steer * (if slides { TURN_FAR } else { TURN_IN })
+        let wish = goes_round + (aim - off) * NOSE_QUICK
+
+        -- As much as takes away a part of what is missing in one step. More would swing the nose to and fro.
+        let swings = most * AXLE / (HEAVY_YAW * tune.heavy) * STEP * tune.falls * tune.steep
+        let turns = math.clamp((wish - turning) * HOLD_SPIN / swings, -1, 1)
+
+        front = math.atan2(nose_goes.Dot(right), nose_goes.Dot(look)) + math.clamp(into + turns, -1, 1) * full
+        rear_to = math.atan2(tail_goes.Dot(right), tail_goes.Dot(look)) + math.clamp(into - turns, -1, 1) * full
+    } else {
+        -- When all four tyres are at their limit nothing stops the nose from swinging to and fro. The computer sees by its
+        -- spin that it turns more or less than the way does, and turns front and rear wheels a little against that.
+        let weighs = GRAVITY + pressed(fast)
+        let most = holds(weighs, tune.grip) * weighs
+        let way = most * share(car.steer * tune.lock, tune) * GRIP_FRONT / math.max(fast, 60)
+        let against = (turning - way) * moves * CALMS * tune.calms * full / most
+        front = math.clamp(front - math.clamp(against, -0.7, 0.7) * full, -STEER_MOST, STEER_MOST)
+        rear_to = math.clamp(against * full, -CALM_REAR, CALM_REAR)
+    }
+
+    car.front = front
+
+    -- The rear ones take their time, and straighten slowly after a slide, so that the tail doesn't whip.
+    let round = (rear_to - car.rear + math.pi) % (2 * math.pi) - math.pi
+    let quick = STEP * (if drifts { REAR_FAST } else if math.abs(car.rear) < CALM_REAR * 1.1 { 3 } else { REAR_BACK + math.abs(car.rear) * 1.5 })
+    car.rear = (car.rear + math.clamp(if drifts { round } else { rear_to - car.rear }, -quick, quick) + math.pi) % (2 * math.pi) - math.pi
+    let front_way = look * math.cos(front) + right * math.sin(front)
+    let rear_way = look * math.cos(car.rear) + right * math.sin(car.rear)
+
+    let brakes = gas < 0 and (rolls > 4 or drifts)
+
+    -- The engine and its gears turn the wheels. Backwards only from a stand.
+    let backs = gas < 0 and not brakes
+
+    -- Wheels that stand still in the air or go askew say nothing of the speed: the car keeps its gear until they roll again.
+    let rolling = (car.rims[1] + car.rims[2] + car.rims[3] + car.rims[4]) / 4
+    let keeps = fast > 60 and rolling < fast * 0.8
+    engine.step(car.line, if backs { -gas * 0.4 } else { math.max(gas, 0) }, if backs { -1 } else if hands.gear > 0 { hands.gear } else if keeps { math.max(car.line.gear, 1) } else { nil }, car.rims)
+    var slip_most = 0.0
+
+    for i in 1..4 {
+        car.slips[i] = 0
+        car.weights[i] = 0
+    }
+
+    var feet = 0
+
+    if high < LEG + 6 and up.Dot(floor) > 0.2 {
+        for z in [AXLE, -AXLE] {
+            for x in [-TRACK, TRACK] {
+                let wheel = (if z > 0 { 1 } else { 3 }) + (if x > 0 { 1 } else { 0 })
+                let arm = look * z + right * x
+                let (above, n) = ground.under(car.at + arm)
+                let press = math.min(LEG - above, 2.2)
+
+                if press <= 0 {
+                    car.rims[wheel] = hangs(car.rims[wheel], rolls, gas)
+                    continue
+                }
+
+                -- The spring, harder the further it is pressed, and its damper, which comes in with the first of the way.
+                let goes = v + spin.Cross(arm)
+                let stop = math.clamp(press - 0.8, 0, 2.2)
+                let soak = 2 * tune.damp * tune.spring * math.min(press / DROOP, 1)
+                let weight = (tune.spring * tune.spring * (press + stop * stop * HARDER) - soak * goes.Dot(n)) / 4
+
+                if weight <= 0 {
+                    car.rims[wheel] = hangs(car.rims[wheel], rolls, gas)
+                    continue
+                }
+
+                feet += 1
+                load += weight
+                let leg = n * weight
+                push += leg
+                force += arm.Cross(leg)
+
+                -- The tyre: which way it rolls, and how far askew to that it goes over the ground.
+                let is_front = z > 0
+                let points = if is_front { front_way } else { rear_way }
+                let roll = (points - n * points.Dot(n)).Unit
+                let side = roll.Cross(n)
+                let along = goes.Dot(roll)
+                let aside = goes.Dot(side)
+                let most = weight * holds(weight * 4, tune.grip) * (if is_front { GRIP_FRONT } else { 1 })
+                let slip = math.atan2(aside, math.max(math.abs(along), 20))
+                let askew = math.abs(slip) / tune.best
+                let rim = car.rims[wheel]
+
+                -- The computer eases the engine, and the brake, before the wheel slips too far past its best.
+                var turns = 0.0
+                var stops = 0.0
+
+                if gas > 0 {
+                    turns = gas * math.min(POWER / math.max(math.abs(rim), 1), POWER_MOST) / 4
+                } else if gas < 0 and not brakes {
+                    turns = gas * 10 * math.max(0, 1 + rim / 60)
+                } else if gas == 0 {
+                    stops = 10
+                }
+
+                if brakes {
+                    let part = if is_front { BRAKE_FRONT / 2 } else { (1 - BRAKE_FRONT) / 2 }
+                    stops = -gas * (BRAKE + pressed(fast)) * part
+                }
+
+                let slack = (LETS - math.min(askew, 1) * EASES) * PULL_BEST * math.max(math.abs(along), 20)
+                var (now, pull) = turned(rim, along, turns, stops, RIM_HEAVY, most, askew, tune)
+                let held = math.clamp(now, math.min(along - slack, rim * 0.85), math.max(along + slack, rim * 0.85))
+
+                if held != now {
+                    now = held
+                    pull = pulls((now - along) / (PULL_BEST * math.max(math.abs(along), 20)), most, askew, tune)
+                }
+
+                car.rims[wheel] = now
+                let spins = (now - along) / (PULL_BEST * math.max(math.abs(along), 20))
+                let all = math.sqrt(spins * spins + askew * askew)
+                let across = if all > 0.0001 { most * share(all, tune) * askew / all * math.sign(slip) } else { 0 }
+                slip_most = math.max(slip_most, all)
+                car.slips[wheel] = slip
+                car.weights[wheel] = weight
+                let tyre = roll * pull - side * across
+                push += tyre
+
+                -- It pulls at the ground, below the middle of the weight, so the car leans and dives. The springs' arms
+                -- take a part of that.
+                force += (arm - n * (LEG * tune.leans)).Cross(tyre)
+
+                if arrows != nil {
+                    let foot = car.at + arm - n * above
+                    arrows.push((foot, leg, .Spring))
+                    arrows.push((foot, tyre, .Tyre))
+                }
+            }
+        }
+    }
+
+    -- The jet pushes along the nose.
+    let jet = if hands.jet { look * jet_push(car.heat) } else { Vector3(0, 0, 0) }
+    car.heat = math.clamp(car.heat + (if hands.jet { STEP / JET_HEATS } else { -STEP / JET_COOLS }), 0, 1)
+    push += jet
+
+    -- The turbine pushes along the nose too, with the gas: a little of it straight on, all of it when the car goes askew.
+    let askew_now = math.abs(math.atan2(-v.Dot(right), rolls))
+    let comes = math.clamp((askew_now - TURBINE_FROM) / (TURBINE_ALL - TURBINE_FROM), 0, 1)
+    push += look * (math.max(gas, 0) * TURBINE * math.lerp(TURBINE_LOW, 1, comes) * (if feet > 0 { 1 } else { 0.5 }))
+
+    -- The air. It holds the car back, more of it broadside. It presses the floor down along the car's own down while the
+    -- floor is near the ground and the car goes nose first. Its flank is a wing: air from one side pushes to where the
+    -- nose points. And it draws the tail behind.
+    if fast > 1 {
+        let goes = v / fast
+        let straight = look.Dot(goes)
+        let drag = v * (-DRAG * fast * (1 + BROAD * (1 - straight * straight)))
+        let wing = right * (-goes.Dot(right) * straight * FLANK * fast * fast)
+        let seals = math.clamp((PRESS_HIGH - high) / (PRESS_HIGH - PRESS_LOW), 0, 1) * math.max(up.Dot(floor), 0)
+        let down = up * (-pressed(fast) * (1 - ASKEW_LOSES * (1 - math.abs(straight))) * seals * (if car.free > 0 { 0 } else { 1 }))
+        push += drag + wing + down
+        force += (look * (-AXLE * (PRESS_BACK * 2 - 1))).Cross(down)
+        out.turn = look.Cross(goes) * (VANE * (fast / 500) ^ 2)
+
+        if arrows != nil {
+            arrows.push((car.at, drag + wing, .Air))
+            arrows.push((car.at - look * (AXLE * (PRESS_BACK * 2 - 1)), down, .Air))
+        }
+    } else {
+        out.turn = Vector3(0, 0, 0)
+    }
+
+    if feet == 0 {
+        if high >= LEG + 6 or up.Dot(floor) <= 0.2 {
+            for i in 1..4 {
+                car.rims[i] = hangs(car.rims[i], rolls, gas)
+            }
+        }
+
+        let now = (car.rims[1] + car.rims[2] + car.rims[3] + car.rims[4]) / 4
+
+        -- In the air only the wheels' own weight turns it: while they speed up the nose lifts, while they stop it drops.
+        out.turn += right * ((now - rolling) / STEP * WHEEL_LIFT) - spin * AIR_SOAK
+    }
+
+    car.free = math.max(car.free - STEP, 0)
+    car.load = load
+    car.scrapes = 0
+
+    -- For the eye and the ear: how far the nose points away from where the car goes, and how much is asked of the tyres.
+    car.slide = if fast > 30 { math.clamp(math.atan2(-v.Dot(right), rolls) / SLIDE_MOST, -1, 1) } else { 0 }
+    let over = math.min(slip_most, 8)
+    car.used = (if over < 1 { over * 0.9 } else { 0.9 + (over - 1) * 0.05 }) * math.clamp(fast / 60 - 0.3, 0, 1)
+
+    -- Its body on the ground: eight corners that push back and rub, so that it tumbles and slides as it falls.
+    if high < 8 and (up.Dot(floor) < 0.9 or high < 1.6) {
+        for (x, y, z) in hull() {
+            let arm = right * x + up * y + look * z
+            let (above, n) = ground.under(car.at + arm)
+
+            if above >= 0 or above < -5 {
+                continue
+            }
+
+            let going = v + spin.Cross(arm)
+            let sinks = going.Dot(n)
+            let hold = math.max(HULL_STIFF * math.min(-above, 2) - HULL_SOAK * math.min(sinks, 40), 0)
+            let rubs = going - n * sinks
+            let hit = n * hold - rubs * (HULL_RUB * hold / (rubs.Magnitude + 10))
+            push += hit
+            force += arm.Cross(hit)
+            car.scrapes += hold * math.min(rubs.Magnitude / 100, 1)
+
+            if arrows != nil {
+                arrows.push((car.at + arm, hit, .Body))
+            }
+        }
+    }
+
+    -- The jacks: hold to charge, let go to jump. On its roof they throw the car over.
+    if hands.jack {
+        car.charge = math.min(car.charge + STEP / CHARGE_TIME, 1)
+    } else if car.charge > 0 {
+        if feet > 0 {
+            car.leap = JUMP_LEAST + JUMP_MORE * car.charge
+            car.free = 0.3 + 0.4 * car.charge
+        } else if high < 5 and up.Dot(floor) < 0.3 {
+            car.speed += floor * 35
+            car.spin = look * (if right.Dot(floor) > 0 { 3.4 } else { -3.4 })
+        }
+
+        car.charge = 0
+    }
+
+    if car.leap > 0 {
+        let by = math.min(car.leap, JUMP_STEP)
+        car.leap -= by
+        car.speed += floor * by
+    }
+
+    out.push = push
+    out.turn += swung(car, right, force)
+}

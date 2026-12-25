@@ -1,0 +1,41 @@
+use car.{Push, Pusher}
+use draw.{slab}
+
+-- Every push on the player's car as an arrow, from where it acts: as long as it is hard. F shows and hides them.
+
+let LONG = 0.05
+
+client let COLORS: [Pusher: Color3] = [
+    .Weight: Color3.fromRGB(235, 235, 240),
+    .Spring: Color3.fromRGB(90, 220, 110),
+    .Tyre: Color3.fromRGB(255, 190, 40),
+    .Air: Color3.fromRGB(80, 170, 255),
+    .Body: Color3.fromRGB(255, 70, 70),
+]
+
+client let bars: [Part] = []
+
+pub client fn point_at(push: Push?, moved: Vector3) {
+    let list = push?.arrows ?? []
+
+    for (i, (at, by, whose)) in list.enumerate() {
+        if i > bars.len() {
+            let bar = slab("Arrow", Vector3(0.3, 0.3, 1), CFrame(), Color3(1, 1, 1), .Neon, workspace)
+            bar.Transparency = 0.15
+            bars.push(bar)
+        }
+
+        let bar = bars[i]
+        let long = math.clamp(by.Magnitude * LONG, 0.05, 40)
+        let from = at + moved
+        bar.Color = COLORS[whose]!
+        bar.Size = Vector3(0.35, 0.35, long)
+        bar.CFrame = if by.Magnitude > 0.5 { CFrame.lookAt(from + by.Unit * (long / 2), from + by.Unit * long, if math.abs(by.Unit.Y) > 0.95 { Vector3.xAxis } else { Vector3.yAxis }) } else { CFrame(0, -5000, 0) }
+    }
+
+    for (i, bar) in bars.enumerate() {
+        if i > list.len() {
+            bar.CFrame = CFrame(0, -5000, 0)
+        }
+    }
+}

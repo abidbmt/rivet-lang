@@ -24,7 +24,7 @@ client remote fn words_of() -> string {
 }
 
 -- The player's hands walk, or run, straight ahead for so many seconds.
-client remote fn go_ahead(yaw: number, run: bool, seconds: number) {
+pub client remote fn go_ahead(yaw: number, run: bool, seconds: number) {
     played = |hands, _| {
         hands.legs.yaw = yaw
         hands.legs.walk = Vector2(0, 1)

@@ -13,6 +13,9 @@ use ways.{Leg, ways}
 
 let TAU = 2 * math.pi
 
+-- Metres a second: so fast a player runs, and mates fire for them.
+let RUNS = 3.5
+
 pub struct Program {
     who: Trooper
     man: Soldier
@@ -106,6 +109,10 @@ pub fn look_where(evening: Evening) {
                 who.at = arena.at.thing(who.carried_by)?.near?.body?.at ?? who.at
             } else {
                 who.at = man.near.body.at
+
+                if who.player != nil and man.near.body.velocity.Magnitude > RUNS * METRE {
+                    who.ran = evening.clock
+                }
             }
 
             let shots = man.own().rifle.shots
@@ -163,8 +170,9 @@ fn look_beside(evening: Evening, body: Program) {
     body.beside = nil
 
     for man in evening.men {
-        -- Of two programs the one who came later makes room.
-        let counts = man.player != nil or (man.id < body.man.id and (man.at - body.who.at).Magnitude < 2 * METRE)
+        -- Of two programs whoever walks makes room for one who stands, and of two who walk the one who came later.
+        let yields = if body.who.moves() == man.moves() { man.id < body.man.id } else { body.who.moves() }
+        let counts = man.player != nil or (yields and (man.at - body.who.at).Magnitude < 5 * METRE)
 
         if counts and man.id != body.man.id and not man.down() {
             let other = arena.at.thing(man.id) ?? continue
@@ -197,11 +205,13 @@ fn make_room(body: Program) {
         }
     }
 
-    if off.Magnitude < 0.01 or off.Magnitude > CLEAR * 1.5 {
+    let hands = body.man.hands.legs
+
+    -- Who runs turns aside sooner.
+    if off.Magnitude < 0.01 or off.Magnitude > CLEAR * if hands.run { 2.5 } else { 1.5 } {
         return
     }
 
-    let hands = body.man.hands.legs
     let (ahead, right) = (ahead_of(hands.yaw), right_of(hands.yaw))
     let way = ahead * hands.walk.Y + right * hands.walk.X
     let to = off.Unit

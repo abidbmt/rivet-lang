@@ -257,8 +257,10 @@ pub struct Trooper {
     watches: Vector3? = nil
 
     -- Of a program, which player he takes along, and of a player, when a mate last told them what to do.
+    -- And when a player last ran.
     minds: int = 0
     told: number = -1000
+    ran: number = -1000
 
     fn leads(self) -> bool {
         self.role == .Leader
@@ -393,6 +395,10 @@ pub struct Squad {
     scheme: Scheme = .March
     since: number = 0
     line: Vector3 = Vector3.zero
+
+    -- Metres about it in which they lie, and the line after that one, which they go on to while others go round.
+    spread: number = 22
+    nearer: Vector3? = nil
     known: [int: Known] = [:]
 
     -- Who looks for a way round them, from the moment there is somebody to go round.
@@ -477,6 +483,9 @@ pub struct Band {
 
     -- Of the last who stay while the others go: until when.
     ends: number? = nil
+
+    -- Whether they stand before the place, and go back to it once somebody comes.
+    before: bool = false
 }
 
 pub struct Owned {

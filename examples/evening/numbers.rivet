@@ -84,6 +84,12 @@ pub struct Fighting {
     reckons: number = 40
     looks: number = 12
 
+    -- Seconds they fire at those who stand before a place before anything else, at most.
+    drives_off: number = 25
+
+    -- Seconds after some have gone round until the others go on to the next line.
+    goes_nearer: number = 6
+
     -- So long nobody has fired: then they run the rest of the way together.
     hush: number = 8
     waits: number = 10
@@ -134,6 +140,9 @@ pub struct Wars {
     -- Seconds the last two hold the house once the others go, at most.
     last_for: number = 100
 
+    -- Seconds those before a place fight there until they run back to it.
+    before_for: number = 14
+
     -- Seconds they go back from cover to cover before they run.
     backs_for: number = 40
 
@@ -151,9 +160,10 @@ pub struct Wars {
 
 -- The twenty minutes of one squad.
 pub struct Twenties {
-    -- How many the squad is, how many of theirs hold the farm, and how many come back for it each time.
+    -- How many the squad is, how many of theirs hold the farm and stand before it, and how many come back for it.
     squad: int = 8
-    holds: int = 8
+    holds: int = 5
+    before: int = 3
     comes: [int] = [8, 11]
 
     -- Seconds until the leader calls again whoever still stands about, and how long he waits for the others once the first

@@ -24,9 +24,22 @@ client entity struct Tracer {
     shell: Shell
     at: Vector3
     velocity: Vector3
-    part: Part
+    from: Vector3
+    glow: Glow
     since: number = 0
 }
+
+-- What burns in the shell's tail, and the streak behind it.
+struct Glow {
+    ball: Part
+    head: Attachment
+    tail: Attachment
+    streak: Beam
+}
+
+let CALIBRE = 0.04       -- metres: as large as the shell itself, close by,
+let SPOT = 5             -- and never less in the picture than so many pixels, or nobody sees it half a kilometre off
+let STREAK = 7           -- metres
 
 client let STRUCK_EARTH = Effect(
     bursts: [smoke(1.8 * METRE, 1.6, Color3.fromRGB(94, 77, 55))],
@@ -148,6 +161,50 @@ client fn plate_out(at: Vector3) -> Vector3? {
     nil
 }
 
+client fn glow() -> Glow {
+    let ball = Part(
+        Shape: .Ball,
+        Color: Color3.fromRGB(255, 96, 34),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+    )
+
+    let head = Attachment(Parent: ball)
+    let tail = Attachment(Parent: ball)
+
+    let streak = Beam(
+        Attachment0: head,
+        Attachment1: tail,
+        FaceCamera: true,
+        Color: ColorSequence(Color3.fromRGB(255, 150, 70), Color3.fromRGB(255, 70, 20)),
+        Transparency: NumberSequence(0.1, 1),
+        LightEmission: 0.8,
+        LightInfluence: 0,
+        Segments: 1,
+        Parent: ball,
+    )
+
+    Glow(ball: ball, head: head, tail: tail, streak: streak)
+}
+
+-- `at` in metres, `flown` so far.
+client fn put(glow: Glow, at: Vector3, way: Vector3, flown: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let off = (camera.CFrame.Position / METRE - at).Magnitude
+    let pixel = 2 * math.tan(math.rad(camera.FieldOfView / 2)) / camera.ViewportSize.Y
+    let wide = math.max(CALIBRE, SPOT * pixel * off) * METRE
+    glow.ball.Size = Vector3.one * wide
+    glow.ball.CFrame = CFrame.lookAlong(at * METRE, way)
+    glow.tail.Position = Vector3(0, 0, math.min(STREAK, flown) * METRE)
+    glow.streak.Width0 = wide * 0.7
+    glow.streak.Width1 = wide * 0.2
+    glow.ball.Parent = workspace
+}
+
 pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
@@ -167,18 +224,7 @@ pub client fn see(sight: Sight) {
             let mover = screen.at.thing(number) ?? return
             let kind = car_of(mover.near)?.model.table().turret?.shells[shell] ?? return
 
-            let part = Part(
-                Size: Vector3(0.09, 0.09, 5) * METRE,
-                Color: Color3.fromRGB(255, 220, 140),
-                Material: .Neon,
-                Anchored: true,
-                CanCollide: false,
-                CanTouch: false,
-                CanQuery: false,
-                CastShadow: false,
-            )
-
-            Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
+            Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, from: at, glow: glow())
         }
         Struck(at, how) => {
             let effect = match how {
@@ -265,14 +311,13 @@ pub client fn draw_shots(dt: number) {
                 ended_at = os.clock()
             }
 
-            tracer.part.Destroy()
+            tracer.glow.ball.Destroy()
             Tracer.remove(tracer)
 
             continue
         }
 
         let at = tracer.at + tracer.velocity * tracer.since
-        tracer.part.CFrame = CFrame.lookAt(at * METRE, (at + tracer.velocity) * METRE)
-        tracer.part.Parent = workspace
+        put(tracer.glow, at, tracer.velocity, (at - tracer.from).Magnitude)
     }
 }

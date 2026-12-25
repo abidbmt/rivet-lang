@@ -1,3 +1,4 @@
+use approach.{before_the_farm}
 use rivet.act.{RATE}
 use rivet.shapes.{Part}
 use arena.{arena}
@@ -10,7 +11,7 @@ use evening_clock.{HOME, seconds}
 use harm.{own_hit, strikes}
 use kept.{News, carried_off, enlist, let_go, kept_deed, kept_passes, rescue, told}
 use life.{Life, Person, State}
-use north.{Plan, add_band, deploy, north_thinks}
+use north.{Plan, add_band, deploy, north_thinks, post_before}
 use numbers.{Caring, Driving, METRE, Wars, numbers}
 use officer.{officer_thinks}
 use over.{Lived, ends_soon, how_it_ended, it_begins, it_ends_soon, it_is_over}
@@ -194,6 +195,7 @@ pub fn gather() {
     }
 
     let _ = add_band(evening, .Farm, Place.Farm.at(), numbers.twenty.holds)
+    post_before(evening, .Farm, before_the_farm(), numbers.twenty.before)
     evening.squads.push(Squad(number: 1))
     let _ = add(.Leader, 1)
     let _ = add(.Medic, 1)

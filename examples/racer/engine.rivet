@@ -1,0 +1,69 @@
+use rivet.driveline.{Driveline, DrivelineNow, Locks, Shafts}
+use rivet.engine.{Engine}
+
+use numbers.{STEP}
+
+-- What drives the car: an engine, six gears and three differentials. The numbers are of a car of a tonne, in metres and
+-- newton metres; the rest of the game counts in studs, and for one unit of the car's weight.
+
+-- Metres to a stud, how far a wheel's rim is from its middle, how heavy the car is, and how hard a wheel is to turn.
+let METRE = 0.28
+let ROUND = 0.35
+let WEIGHT = 1000
+let WHEEL = 1.5
+
+-- The most turns a minute.
+pub let TURNS = 12000
+
+-- How strong the engine is, 1 for some 3,450 hp.
+pub let STRONG = 1.9
+
+pub let MOTOR = Driveline(
+    engine: Engine(
+        curve: [(3000, 700 * STRONG), (6000, 1300 * STRONG), (9000, 2050 * STRONG), (11500, 2230 * STRONG), (TURNS, 2050 * STRONG)],
+        idle: 2500,
+        heft: 0.12,
+        answers: 0.04,
+        drags: 0.15,
+        cylinders: 12,
+    ),
+    gears: [5, 4.1, 3.4, 2.85, 2.45, 2.05],
+    changes: 0.05,
+    front: 0.4,
+    middle: Locks(always: 50, gas: 0.3, coast: 0.2),
+    rear_axle: Locks(always: 50, gas: 0.4, coast: 0.3),
+)
+
+-- The lowest gear that doesn't turn the engine too fast at a speed.
+pub fn gear_at(speed: number) -> int {
+    for (gear, ratio) in MOTOR.gears.enumerate() {
+        if speed * METRE / ROUND * ratio * 30 / math.pi < TURNS * 0.9 {
+            return gear
+        }
+    }
+
+    MOTOR.gears.len()
+}
+
+-- What a step of the engine says of each wheel, as the tyres in sim.rivet count: how hard it is turned, and how much
+-- heavier the engine makes it. One will do for all cars, since each step writes it anew.
+pub struct Turned {
+    asks: [number] = [0, 0, 0, 0]
+    heavier: [number] = [0, 0, 0, 0]
+    spins: [number] = [0, 0, 0, 0]
+    shafts: Shafts = Shafts()
+
+    -- The left wheel of each pair comes first here; the library doesn't mind.
+    fn step(self, now: DrivelineNow, gas: number, gear: int?, rims: [number]) {
+        for i in 1..4 {
+            self.spins[i] = rims[i] * METRE / ROUND
+        }
+
+        MOTOR.step(now, gas, gear, self.spins, heavy: WHEEL, dt: STEP, shafts: self.shafts)
+
+        for i in 1..4 {
+            self.asks[i] = self.shafts.turned[i] / (ROUND * WEIGHT * METRE)
+            self.heavier[i] = self.shafts.heavier[i] / (ROUND * ROUND * WEIGHT)
+        }
+    }
+}

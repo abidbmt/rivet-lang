@@ -28,7 +28,7 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
         let near = stay.find(|man| man.minds == player.id) ?? stay.least(|man| (man.place() - player.at).Magnitude) ?? continue
         let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
-        for man in mates {
+        for man in evening.of_squad(squad.number) {
             if man.minds == player.id {
                 man.minds = 0
             }

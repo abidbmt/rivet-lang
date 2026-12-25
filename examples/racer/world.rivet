@@ -1,0 +1,109 @@
+use track.{Track}
+use car.{Car, Hands, Push, move}
+use rules.{drive}
+use touch.{touch}
+use numbers.{STEP}
+
+-- Everything that moves by one step: the same on both sides, and nothing else is needed to run it again.
+pub struct World {
+    cars: [Car] = []
+    pushes: [Push] = []
+
+    -- How hard each pair pushed in this step, for the sound, the sparks and the meter.
+    hits: [(int, int, number)] = []
+}
+
+pub fn add(world: World, car: Car) {
+    world.cars.push(car)
+    world.pushes.push(Push())
+}
+
+pub fn copied(car: Car) -> Car {
+    Car(
+        at: car.at,
+        speed: car.speed,
+        look: car.look,
+        up: car.up,
+        spin: car.spin,
+        s: car.s,
+        steer: car.steer,
+        slide: car.slide,
+        front: car.front,
+        rear: car.rear,
+        gas: car.gas,
+        rims: car.rims.copy(),
+        line: car.line.copy(),
+        leap: car.leap,
+        pushed: car.pushed,
+        swayed: car.swayed,
+        heat: car.heat,
+        charge: car.charge,
+        free: car.free,
+        lost: car.lost,
+        shoved: car.shoved,
+        used: car.used,
+        load: car.load,
+        scrapes: car.scrapes,
+        tune: car.tune,
+        there: car.there,
+    )
+}
+
+pub fn step(world: World, hands: [Hands], track: Track, touches: bool = true) {
+    let cars = world.cars
+    let pushes = world.pushes
+
+    for (i, car) in cars.enumerate() {
+        if car.there {
+            drive(car, hands[i], track, pushes[i])
+        }
+    }
+
+    world.hits = []
+
+    if touches {
+        for i in 1..cars.len() - 1 {
+            if not cars[i].there {
+                continue
+            }
+
+            for j in i + 1..cars.len() {
+                if not cars[j].there {
+                    continue
+                }
+
+                let before = pushes[i].push
+                let hard = touch(cars[i], cars[j], pushes[i], pushes[j])
+
+                if hard > 0 {
+                    let by = (pushes[i].push - before) * STEP
+                    cars[i].shoved += by
+                    cars[j].shoved -= by
+                    world.hits.push((i, j, hard))
+                }
+            }
+        }
+    }
+
+    for (i, car) in cars.enumerate() {
+        if car.there {
+            move(car, pushes[i])
+        }
+    }
+}
+
+-- Near enough that nobody sees the difference.
+pub fn alike(a: Car, b: Car) -> bool {
+    a.there == b.there
+        and (a.at - b.at).Magnitude < 0.03
+        and (a.speed - b.speed).Magnitude < 0.3
+        and (a.spin - b.spin).Magnitude < 0.05
+        and (a.look - b.look).Magnitude < 0.01
+        and (a.up - b.up).Magnitude < 0.01
+        and math.abs(a.charge - b.charge) < 0.02
+        and math.abs(a.heat - b.heat) < 0.02
+}
+
+pub fn same(a: Hands, b: Hands) -> bool {
+    a.steer == b.steer and a.slide == b.slide and a.gas == b.gas and a.jet == b.jet and a.jack == b.jack and a.gear == b.gear
+}

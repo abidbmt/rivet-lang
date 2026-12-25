@@ -1,0 +1,110 @@
+use track.{GAP, Track}
+
+-- Where the drawn road is cut into faces, from the numbers the wheels use, so that what one sees is what one drives on.
+
+-- How long about four rows of faces are, and into how many rows that is cut.
+let TILE = 50
+let CUTS = 4
+
+-- How far a drawn face may lie off the driven road over its length, in studs.
+let OFF = 0.02
+
+-- One stretch between two places, which holds no gap: where its rows of faces begin and end.
+pub struct Part {
+    rows: [number]
+}
+
+-- Where faces begin and end along the road: every 12 studs or so and at the gap's edges, and closer where the
+-- road bends more.
+pub fn cut(track: Track, long: int = 9) -> [Part] {
+    let tiles = math.round(track.length / TILE / 2) * 2
+    let road: [Part] = []
+    let row = track.length / tiles / CUTS
+    let edges: [number] = []
+
+    for i in 1..track.count {
+        if track.open[i] != track.open[(i - 2) % track.count + 1] {
+            edges.push((i - 1) * GAP)
+        }
+    }
+
+    var part = Part(rows: [])
+
+    for k in 0..tiles * CUTS - 1 {
+        let a = k * row
+        let b = a + row
+
+        if k % (CUTS * long) == 0 {
+            keep(road, part)
+            part = Part(rows: [a])
+        }
+
+        var at = a
+
+        for edge in edges {
+            if edge > a and edge < b {
+                if not hollow(track, at) {
+                    part.rows.push(edge)
+                }
+
+                keep(road, part)
+                part = Part(rows: [edge])
+                at = edge
+            }
+        }
+
+        if hollow(track, at) {
+            part = Part(rows: [b])
+            continue
+        }
+
+        if not straight(track, at, b) {
+            let middle = (at + b) / 2
+
+            if not straight(track, at, middle) or not straight(track, middle, b) {
+                part.rows.push((at + middle) / 2)
+                part.rows.push(middle)
+                part.rows.push((middle + b) / 2)
+            } else {
+                part.rows.push(middle)
+            }
+        }
+
+        part.rows.push(b)
+    }
+
+    keep(road, part)
+    road
+}
+
+fn keep(road: [Part], part: Part) {
+    if part.rows.len() > 1 {
+        road.push(part)
+    }
+}
+
+fn hollow(track: Track, s: number) -> bool {
+    track.open[math.floor((s + 0.01) / GAP) % track.count + 1]
+}
+
+fn straight(track: Track, a: number, b: number) -> bool {
+    -- A face on a road that leans over isn't flat.
+    if math.abs(track.twist_at((a + b) / 2)) * (b - a) > OFF {
+        return false
+    }
+
+    for u in [-31, -16, 0, 16, 31] {
+        let (p, _, _) = track.place(a, u)
+        let (q, _, _) = track.place(b, u)
+
+        for f in [0.25, 0.5, 0.75] {
+            let (at, up, _) = track.place(math.lerp(a, b, f), u)
+
+            if math.abs((at - p.Lerp(q, f)).Dot(up)) > OFF {
+                return false
+            }
+        }
+    }
+
+    true
+}

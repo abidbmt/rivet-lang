@@ -116,6 +116,11 @@ client fn show(world: Folder, parts: [MeshPart]) {
     }
 }
 
+-- Which of the stretches a place lies in, from the west.
+fn stretch_of(x: number, count: int) -> int {
+    math.clamp(math.floor((x - WEST) / STRETCH) + 1, 1, count)
+}
+
 pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
@@ -149,21 +154,33 @@ pub client fn build(land: Valley) {
         shades.add(one.at.Position, size_of(one.name), times: one.size)
     }
 
-    -- A stretch at a time, or the first second would stand still.
+    let left: [int] = []
+    let things: [int: [Stood]] = [:]
     var x = WEST
 
     while x < -WEST {
-        let made = surface(land, x, x + STRETCH)
+        left.push(x)
+        things[x] = []
+        x += STRETCH
+    }
+
+    for one in land.stood {
+        things[left[stretch_of(one.at.X, left.len())]]!.push(one)
+    }
+
+    -- A stretch at a time, or the first second would stand still, and always the one nearest to the eye.
+    while left.len() > 0 {
+        let eye = (workspace.CurrentCamera?.CFrame.X ?? 0) / METRE
+        let from = left.least(|x| math.abs(x + STRETCH / 2 - eye))!
+        left.retain(|x| x != from)
+        let made = surface(land, from, from + STRETCH)
 
         for skin in Skin.cases {
             await draw(world, made, skin, shades: shades)
         }
 
-        x += STRETCH
-        await task.wait()
+        await plant(world, things[from]!)
     }
-
-    await plant(world, land.stood)
 
     for one in line_beyond(land) {
         show(world, copies(one.name, one.at, Vector3.one * one.size))

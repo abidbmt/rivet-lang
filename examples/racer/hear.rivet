@@ -1,0 +1,255 @@
+use rivet.sound.{Recording, SteadySound, keep, load_sounds, play, sound_out}
+use track.{Track}
+use net.{Client}
+use car.{Car}
+use ease.{Eased}
+use numbers.{AXLE}
+use voice.{Beat, Before, Tone, Touches, Voice, beats, shifted, sound}
+
+use sounds.{
+    ON1, ON2, ON3, ON4, OFF1, OFF2, OFF3, JET, GASP, BUFFET, AIR, ROLL, SING, HOWL, TEAR, SCRAPE, FILL, PUMP, WHISTLE, LIGHT, OUT,
+    LEAP, LAND, DROP, SLAM, TAP, KNOCK, CRASH,
+}
+
+-- What a player hears of the race: their own car from where it is before them, the air from both sides, and the nearest
+-- of the others from where they are.
+
+-- So many others are heard at once, and how loud each is beside one's own.
+let OTHERS = 3
+let SHARE = 0.7
+
+-- Seconds that a car that is heard keeps its place from one that is as near.
+let STAYS = 25
+
+struct Kept {
+    tone: Tone
+    plays: SteadySound
+}
+
+-- The sounds of one car that go on. `who` is the car they follow, 0 for none.
+struct Set {
+    who: int
+    voice: Voice
+    before: Before = Before()
+    kept: [Kept] = []
+    at: Vector3? = nil
+    tail: Vector3? = nil
+}
+
+client var own: Set? = nil
+client let others: [Set] = []
+client let touches = Touches()
+client var ticked = 0
+client var shoved = Vector3.zero
+client var struck = 0.0
+client var left_ear = Vector3.zero
+client var right_ear = Vector3.zero
+
+client fn add(set: Set, recording: Recording, tone: Tone, place: fn() -> Vector3?) {
+    set.kept.push(Kept(tone: tone, plays: keep(recording, place, loud: 0)))
+}
+
+client fn set_of(who: int, mine: bool) -> Set {
+    let voice = Voice()
+    let set = Set(who: who, voice: voice)
+    let body = || set.at
+    let tail = || set.tail
+
+    for (i, recording) in [ON1, ON2, ON3, ON4].enumerate() {
+        add(set, recording, voice.pulls[i], body)
+    }
+
+    for (i, recording) in [OFF1, OFF2, OFF3].enumerate() {
+        add(set, recording, voice.coasts[i], body)
+    }
+
+    add(set, JET, voice.jet, tail)
+    add(set, HOWL, voice.howl, tail)
+    add(set, TEAR, voice.tear, tail)
+    add(set, SCRAPE, voice.scrape, body)
+
+    if mine {
+        add(set, GASP, voice.gasp, tail)
+        add(set, SING, voice.sing, tail)
+        add(set, ROLL, voice.roll, body)
+        add(set, FILL, voice.fill, body)
+        add(set, PUMP, voice.pump, body)
+        add(set, WHISTLE, voice.whistle, body)
+
+        for side in [|| left_ear, || right_ear] {
+            add(set, AIR, voice.air, side)
+            add(set, BUFFET, voice.buffet, side)
+        }
+    }
+
+    set
+}
+
+-- How loud and how fast all of a car's sounds go now.
+client fn say(set: Set, loud: number, pitch: number) {
+    for (i, kept) in set.kept.enumerate() {
+        -- The air at both sides is one recording: one side a little slower, or it would come from the middle.
+        let apart = if i > 19 { 0.93 } else { 1 }
+        kept.plays.set(kept.tone.loud * loud, speed: math.clamp(kept.tone.speed * pitch * apart, 0.1, 4))
+    }
+}
+
+client fn put(set: Set, drawn: Eased) {
+    set.at = drawn.at
+    set.tail = drawn.at - drawn.look * AXLE
+}
+
+-- A blow by how fast it came: the recording and how loud it goes.
+fn strength(fast: number, soft: number, hard: number) -> (int, number) {
+    if fast < soft {
+        (1, math.clamp(0.35 + 0.65 * fast / soft, 0, 1))
+    } else if fast < hard {
+        (2, 0.5 + 0.5 * (fast - soft) / (hard - soft))
+    } else {
+        (3, math.clamp(0.7 + 0.3 * (fast - hard) / hard, 0, 1))
+    }
+}
+
+client fn once(set: Set, beat: Beat, loud: number) {
+    let from = || set.at
+
+    match beat {
+        Light(push) => play(LIGHT, follow: || set.tail, loud: loud * (0.4 + 0.6 * push), speed: 0.8 + 0.25 * push)
+        Out => play(OUT, follow: || set.tail, loud: loud * 0.7)
+        Leap(charge) => play(LEAP, follow: from, loud: loud * (0.5 + 0.5 * charge), speed: 1.12 - 0.2 * charge)
+        Land(fast) => {
+            let (which, share) = strength(fast, 16, 48)
+            play([LAND, DROP, SLAM][which], follow: from, loud: loud * share)
+            set.voice.hush = math.max(set.voice.hush, (which - 1) / 2)
+        }
+    }
+}
+
+client fn blow(client: Client, a: int, b: int, fast: number) {
+    let (which, share) = strength(fast, 9, 30)
+    let from = || (client.drawn[a].at + client.drawn[b].at) / 2
+    play([TAP, KNOCK, CRASH][which], follow: from, loud: share)
+
+    if a == client.me or b == client.me {
+        struck = os.clock()
+
+        if let set = own {
+            set.voice.hush = math.max(set.voice.hush, 0.3 + 0.35 * (which - 1))
+        }
+    }
+}
+
+struct Near {
+    who: int
+    far: number
+}
+
+-- The cars near enough to be heard, the nearest first. One that is heard already counts as nearer than it is.
+client fn nearest(client: Client, ear: Vector3) -> [int] {
+    let list: [Near] = []
+
+    for (i, car) in client.world.cars.enumerate() {
+        if car.there and i != client.me {
+            let keeps = if others.any(|set| set.who == i) { STAYS } else { 0 }
+            list.push(Near(who: i, far: (client.drawn[i].at - ear).Magnitude - keeps))
+        }
+    }
+
+    list.sort(|a, b| a.far < b.far)
+    list.map(|near| near.who)
+}
+
+-- After each frame, with the cars where they are drawn.
+pub client fn listen(client: Client, track: Track, dt: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let world = client.world
+    let me = world.cars[client.me]
+    let ear = camera.CFrame.Position
+    left_ear = ear - camera.CFrame.RightVector * 6
+    right_ear = ear + camera.CFrame.RightVector * 6
+
+    -- Two that touch, in the very step in which every screen has them touch.
+    if client.tick > ticked {
+        ticked = client.tick
+
+        for hit in touches.step(client.tick, world.cars, world.hits) {
+            blow(client, hit.a, hit.b, hit.fast)
+        }
+    }
+
+    -- One this screen only heard of afterwards.
+    let more = (me.shoved - shoved).Magnitude
+    shoved = me.shoved
+
+    if more > 9 and more < 200 and os.clock() - struck > 0.35 {
+        if let i = nearest(client, client.drawn[client.me].at).first() {
+            blow(client, client.me, i, more)
+        }
+    }
+
+    let mine = own ?? set_of(client.me, true)
+    own = mine
+    put(mine, client.drawn[client.me])
+    tell(mine, me, client, track, 1, dt)
+    say(mine, if me.there { 1 } else { 0 }, 1)
+
+    let near = nearest(client, ear)
+    let heard = near[1..math.min(OTHERS, near.len())]
+
+    while others.len() < heard.len() {
+        others.push(set_of(0, false))
+    }
+
+    -- Whoever is no longer among the nearest gives its sounds to one that is.
+    for set in others {
+        if not heard.contains(set.who) {
+            set.who = 0
+        }
+    }
+
+    for who in heard {
+        if not others.any(|set| set.who == who) {
+            if let set = others.find(|set| set.who == 0) {
+                set.who = who
+                set.before = Before(at: world.cars[who].at)
+            }
+        }
+    }
+
+    for set in others {
+        if set.who == 0 {
+            set.at = nil
+            set.tail = nil
+            continue
+        }
+
+        let car = world.cars[set.who]
+        put(set, client.drawn[set.who])
+        tell(set, car, client, track, SHARE, dt)
+
+        -- Two that lean on each other scrape.
+        if touches.rubbing(client.tick, client.me, set.who) {
+            let slides = (car.speed - me.speed).Magnitude
+            set.voice.scrape.loud = math.max(set.voice.scrape.loud, math.clamp(0.25 + slides / 60, 0, 0.8))
+        }
+
+        say(set, SHARE, shifted(ear, me.speed, client.drawn[set.who].at, car.speed))
+    }
+}
+
+client fn tell(set: Set, car: Car, client: Client, track: Track, loud: number, dt: number) {
+    let hands = if set.who == client.me { client.hands } else { client.last[set.who] }
+    let (high, floor, _) = track.above(car.at, car.s)
+    let under = if high < 200 { floor } else { nil }
+
+    for beat in beats(set.before, car, hands, under, dt) {
+        once(set, beat, loud)
+    }
+
+    sound(set.voice, car, hands, dt)
+}
+
+client {
+    load_sounds([LIGHT])
+    sound_out.Volume = 0.8
+}

@@ -169,7 +169,7 @@ client fn plays(dt: number) {
 
 client {
     spawn {
-        await task.wait(1)
+        await task.wait(5)
         began = os.clock()
 
         played = |hands| {

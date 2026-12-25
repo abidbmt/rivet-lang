@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="Workspace" referent="RBX0">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="StreamingEnabled">false</bool>
+      <float name="FallenPartsDestroyHeight">-50000</float>
+    </Properties>
+  </Item>
+</roblox>

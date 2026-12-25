@@ -1,0 +1,56 @@
+use track.{Track, STRIP_LONG, STRIP_WIDE}
+use draw.{slab}
+
+-- The strips that push a car on: a dark bed with a light along each side, and arrows on it that light up one after the
+-- other the way a car goes.
+let LIGHT = Color3.fromRGB(160, 255, 40)
+let DIM = Color3.fromRGB(44, 74, 20)
+let BED = Color3.fromRGB(20, 24, 30)
+let ARROWS = 5
+
+pub client fn lay_strips(track: Track, into: Instance) {
+    -- The arrows of all strips, by their place in the row.
+    let rows: [[Part]] = []
+
+    for _ in 1..ARROWS {
+        rows.push([])
+    }
+
+    for i in 1..track.count {
+        let u = track.strips[i] ?? continue
+
+        if track.strips[(i - 2) % track.count + 1] != nil {
+            continue
+        }
+
+        let long = STRIP_LONG / ARROWS
+
+        for k in 1..ARROWS {
+            let (at, up, ahead) = track.place((i - 1) * 10 + (k - 0.5) * long, u)
+            let right = ahead.Cross(up)
+            let level = CFrame.fromMatrix(at, right, up, -ahead)
+            slab("Bed", Vector3(STRIP_WIDE, 0.1, long + 0.1), level * CFrame(0, 0.1, 0), BED, .SmoothPlastic, into)
+
+            for side in [-1, 1] {
+                slab("Strip", Vector3(0.7, 0.3, long + 0.1), level * CFrame(side * (STRIP_WIDE / 2 - 0.35), 0.15, 0), LIGHT, .Neon, into)
+                let half = CFrame(side * STRIP_WIDE * 0.19, 0.19, 0) * CFrame.Angles(0, -side * math.rad(38), 0)
+                rows[k].push(slab("Strip", Vector3(STRIP_WIDE * 0.5, 0.1, 2.6), level * half, DIM, .Neon, into))
+            }
+        }
+    }
+
+    var shines = 0
+
+    every(0.09) until into {
+        let before = shines
+        shines = shines % ARROWS + 1
+
+        for (k, color) in [(before, DIM), (shines, LIGHT)] {
+            if k > 0 {
+                for part in rows[k] {
+                    part.Color = color
+                }
+            }
+        }
+    }
+}

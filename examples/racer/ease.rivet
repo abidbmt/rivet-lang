@@ -1,0 +1,81 @@
+use car.{Car}
+use numbers.{STEP}
+
+-- How a drawn car comes over to where it belongs: a spring's smooth time, in seconds.
+pub let FADE = 0.16
+
+-- One wrong by more is put right at once, in studs.
+pub let FAR = 60
+
+fn faded(off: Vector3, speed: Vector3, dt: number) -> (Vector3, Vector3) {
+    let y = 2 / FADE
+    let j = speed + off * y
+    let e = math.exp(-y * dt)
+    ((off + j * dt) * e, (speed - j * (y * dt)) * e)
+}
+
+-- The turn from one way of standing to another, as an axis times its angle, for small ones.
+fn between(from: Car, to: Car) -> Vector3 {
+    let r0 = from.look.Cross(from.up)
+    let r1 = to.look.Cross(to.up)
+    (from.look.Cross(to.look) + from.up.Cross(to.up) + r0.Cross(r1)) * 0.5
+}
+
+fn turned(v: Vector3, by: Vector3) -> Vector3 {
+    let angle = by.Magnitude
+
+    if angle < 1e-6 {
+        return v
+    }
+
+    let axis = by / angle
+    let c = math.cos(angle)
+    v * c + axis.Cross(v) * math.sin(angle) + axis * (axis.Dot(v) * (1 - c))
+}
+
+-- A car as it is drawn. When the car it follows is put right, it goes on from where it was and at the speed
+-- it had, and eases over.
+pub struct Eased {
+    off: Vector3 = Vector3(0, 0, 0)
+    going: Vector3 = Vector3(0, 0, 0)
+    turn: Vector3 = Vector3(0, 0, 0)
+    turning: Vector3 = Vector3(0, 0, 0)
+    at: Vector3 = Vector3(0, 0, 0)
+    look: Vector3 = Vector3(0, 0, -1)
+    up: Vector3 = Vector3(0, 1, 0)
+
+    fn moved(self, before: Car, after: Car) {
+        self.off += before.at - after.at
+        self.going += before.speed - after.speed
+        self.turn += between(after, before)
+        self.turning += before.spin - after.spin
+
+        if self.off.Magnitude > FAR {
+            self.off = Vector3(0, 0, 0)
+            self.going = Vector3(0, 0, 0)
+            self.turn = Vector3(0, 0, 0)
+            self.turning = Vector3(0, 0, 0)
+        }
+    }
+
+    -- `part` is how long after its last step the car is drawn.
+    fn frame(self, car: Car, part: number, dt: number) {
+        let (off, going) = faded(self.off, self.going, dt)
+        let (turn, turning) = faded(self.turn, self.turning, dt)
+        self.off = off
+        self.going = going
+        self.turn = turn
+        self.turning = turning
+
+        -- On from the last step as if the next one pushed as hard: with its speed alone it would step sideways
+        -- sixty times a second in a bend.
+        let more = part * (part + STEP) / 2
+        self.at = car.at + car.speed * part + car.pushed * more + off
+
+        -- How it stands is drawn a step late, on the way to the last step: a spring that strikes would throw it further
+        -- than it goes, and the nose would tremble.
+        let by = turn + car.spin * (part - STEP)
+        self.look = turned(car.look, by)
+        self.up = turned(car.up, by)
+    }
+}

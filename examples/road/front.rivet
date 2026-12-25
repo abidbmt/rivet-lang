@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
-use programs.{friend, holder, meet, send, supplies}
+use programs.{friend, holder, meet, send, supplies, waits}
 use rays.{meets}
 use seats.{numbered, others}
 use things.{Car}
@@ -54,6 +54,9 @@ pub struct Orders {
 
     -- Nobody is left there, and none of ours is there yet.
     open: bool = false
+
+    -- But somebody comes from the place after it.
+    met: bool = false
     word: string = ""
 }
 
@@ -236,9 +239,13 @@ fn left() -> int {
     }
 }
 
+fn met() -> bool {
+    coming?.any(holds) ?? false
+}
+
 fn say(word: string) {
     let next = if ahead.len() > 0 { ahead[1] } else { goal() }
-    orders = Orders(name: next.name, at: next.at, left: left(), open: ahead.len() > 0 and left() == 0, word: word)
+    orders = Orders(name: next.name, at: next.at, left: left(), open: ahead.len() > 0 and left() == 0, met: met(), word: word)
 }
 
 -- Our cars go for the next place.
@@ -318,14 +325,14 @@ pub fn run_front(tick: int) {
     if ahead.len() > 0 {
         let place = ahead[1]
 
-        if held == nil and ours.len() > 0 {
+        if held == nil and ours.any(|number| not waits(number)) {
             held = occupy(place)
         } else if left() == 0 and place.at * way - (foremost() ?? -math.huge) < THERE {
             taken()
         } else if left() == 0 and coming == nil and ahead.len() > 1 and held != nil {
             coming = occupy(ahead[2])
             say("Somebody comes from {ahead[2].name}.")
-        } else if left() != orders.left {
+        } else if left() != orders.left or met() != orders.met {
             say(orders.word)
         }
 
