@@ -1,6 +1,6 @@
 # The first evening
 
-**Twenty minutes of one squad**, in grey boxes: eight people of one community ride out, take a farm and hold it. Programs fill every seat a player doesn't take. This is what one plays now ([twenty.rivet](twenty.rivet)).
+**Twenty minutes of one squad**, people among grey boxes: eight people of one community ride out, take a farm and hold it. Programs fill every seat a player doesn't take. This is what one plays now ([twenty.rivet](twenty.rivet)).
 
 | Minute | What a rifleman lives |
 |---|---|

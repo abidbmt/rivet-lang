@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
+use rivet.shapes.{Part}
 use arena.{arena}
 use bags.{bags_pass, dig, digging, left_to_dig, why_not}
-use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
 use care.{care_passes, gone, help, hurt, lift, load, lower, settle, sit, take_wheel, get_off, succeed}
 use carers.{carers_think, truck_thinks}
@@ -572,7 +572,7 @@ strikes = |id, part, _| {
     let where = match part {
         Head => "a shot in the head"
         Body => "a shot in the chest"
-        Leg | Gun => "a shot in the leg"
+        Leg => "a shot in the leg"
     }
 
     hurt(evening, man, where, part == .Head)

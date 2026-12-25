@@ -1,23 +1,17 @@
-use arena.{screen}
+use arena.{NEARER, heard, screen}
+use field.{Field}
 use numbers.{METRE, numbers}
-use body.{Piece, Stance, limbs, stood}
+use rivet.figures.{Body, eye_now}
+use rivet.others.{Drawing, body_seen, draw_man, draw_only, show_hit, show_shot}
+use rivet.person.{Stance, stood}
+use rivet.worn.{model_of}
 use soldier.{Near, Soldier}
 use truck.{seat_at}
 use truck_seen.{truck_now}
+use uniforms.{dressed}
+use valley.{my_field}
 
--- The other soldiers, as grey boxes.
-
-struct Figure {
-    parts: [Part]
-    limbs: [Piece]
-
-    -- As they were when they were drawn last.
-    near: Near
-    hidden: bool = false
-
-    -- The red band round a medic's white helmet.
-    band: Part? = nil
-}
+-- The other soldiers on the screen.
 
 -- Nobody is drawn whose head the player's own eye is as near to as this, in metres.
 client let INSIDE = 0.55
@@ -26,43 +20,18 @@ client let INSIDE = 0.55
 pub client var shoulders = Vector3.zero
 pub client var shoulders_yaw = 0.0
 
-client var figures: [int: Figure] = [:]
-
-client fn grey_box(name: string, size: Vector3, color: Color3) -> Part {
-    Part(
-        Name: name,
-        Size: size,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Color: color,
-        Material: .SmoothPlastic,
-        Parent: workspace,
-    )
+-- What goes along with somebody's head: the part a name or a voice hangs on, and a medic's helmet.
+struct Worn {
+    head: Part? = nil
+    helmet: [Part] = []
+    hidden: bool = false
 }
 
-client let HELMET = Color3.fromRGB(128, 126, 118)
-
-client fn figure(limbs: [Piece], near: Near) -> Figure {
-    let parts = limbs.map(|limb| grey_box("{limb.part}", limb.size, match limb.part {
-        Head => HELMET
-        Body => if near.side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
-        Leg => Color3.fromRGB(70, 73, 70)
-        Gun => Color3.fromRGB(48, 48, 50)
-    }))
-
-    -- Moving shadows are dear, and a gun's or an arm's is lost in the body's.
-    for (i, limb) in limbs.enumerate() {
-        parts[i].CastShadow = limb.part != .Gun
-    }
-
-    Figure(parts: parts, limbs: limbs, near: near)
-}
+client var heads: [int: Worn] = [:]
 
 -- How this screen shows a soldier in this frame.
 pub client fn stance_of(man: Soldier) -> Stance {
-    let stance = stood(man, screen.shown)
+    let stance = stood(man, numbers.man, screen.shown, screen.near(man).person())
 
     match man.near.doing {
         Riding(seat) => {
@@ -83,118 +52,146 @@ pub client fn stance_of(man: Soldier) -> Stance {
     stance
 }
 
--- Whoever is far away, or not in the picture, is drawn anew only every so many frames: the first number of metres is
--- one frame, twice as far two. Through a sight they are as near as they look.
-client let EVERY = 70
-client let SELDOM = 4
-client let UNSEEN = 10
-
-client var frame = 0
-
-client fn due(man: Soldier, camera: Camera) -> bool {
-    let off = man.near.body.at - camera.CFrame.Position
-    let far = off.Magnitude / METRE
-
-    if far < 4 {
-        return true
-    }
-
-    -- A bit more than the picture, so that nobody comes into it late.
-    let wide = math.rad(camera.FieldOfView) * math.max(camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1), 1) / 2 + 0.25
-    let seen = camera.CFrame.LookVector.Dot(off.Unit) > math.cos(math.min(wide, math.pi))
-    let looks = far * camera.FieldOfView / numbers.man.sight.view
-    let every = if seen { math.clamp(math.ceil(looks / EVERY), 1, SELDOM) } else { UNSEEN }
-    (frame + man.id) % every == 0
+client fn drawing(dt: number) -> Drawing[Field, Near] {
+    Drawing(
+        ground: my_field,
+        how: numbers.man,
+        dress: |near| dressed(near.side),
+        moment: screen.shown,
+        nearer: NEARER,
+        dt: dt,
+        eye: eye_now(),
+    )
 }
 
-pub client fn draw_others() {
-    let camera = workspace.CurrentCamera ?? return
-    let eye = camera.CFrame.Position
+pub client fn draw_others(dt: number) {
     let me = screen.own()
-    let parts: [Instance] = []
-    let places: [CFrame] = []
-    frame += 1
+    let now = drawing(dt)
 
     for man in screen.things() {
-        if man.id == me?.id or figures[man.id] != nil and not due(man, camera) {
+        if man.id == me?.id {
             continue
         }
 
-        let now = stance_of(man)
-        let limbs = limbs(now)
-        let shown = figures[man.id] ?? figure(limbs, now.near)
-        figures[man.id] = shown
-        shown.limbs = limbs
-        shown.near = now.near
+        draw_man(man, now, || stance_of(man))
 
-        for (i, limb) in limbs.enumerate() {
-            let part = shown.parts[i]
-            parts.push(part)
-            places.push(limb.at)
-
-            -- A new size is dear, and no eye sees a centimetre.
-            if (part.Size - limb.size).Magnitude > 0.04 * METRE {
-                part.Size = limb.size
-            }
-        }
-
-        let head = limbs[1]
-
-        if man.near.medic != (shown.band != nil) {
-            shown.band?.Destroy()
-            shown.band = if man.near.medic { grey_box("Band", head.size * Vector3(1.08, 0.24, 1.08), Color3.fromRGB(176, 30, 28)) } else { nil }
-
-            -- A medic is known by a white helmet with a red band.
-            shown.parts[1].Color = if man.near.medic { Color3.fromRGB(205, 205, 200) } else { HELMET }
-        }
-
-        if let band = shown.band {
-            parts.push(band)
-            places.push(head.at * CFrame(0, head.size.Y * 0.16, 0))
-        }
-
-        let hidden = (head.at.Position - eye).Magnitude < INSIDE * METRE
-
-        if hidden != shown.hidden {
-            shown.hidden = hidden
-
-            for part in shown.parts {
-                part.Transparency = if hidden { 1 } else { 0 }
-            }
-
-            if let band = shown.band {
-                band.Transparency = if hidden { 1 } else { 0 }
-            }
+        if let body = body_seen(man.id) {
+            draw_head(man, body, now.eye.from)
         }
     }
 
-    workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
+    draw_only(numbers.man, |id| id != me?.id and screen.at.thing(id) != nil)
 
-    for (id, gone) in figures {
-        if screen.at.thing(id) == nil {
-            for part in gone.parts {
+    for (id, worn) in heads {
+        if body_seen(id) == nil {
+            worn.head?.Destroy()
+
+            for part in worn.helmet {
                 part.Destroy()
             }
 
-            gone.band?.Destroy()
-            figures.remove(id)
+            heads.remove(id)
         }
     }
 }
 
--- Another soldier as they were drawn last, or `nil` for one who isn't there.
-pub client fn drawn_near(id: int) -> Near? {
-    figures[id]?.near
+-- A medic is known by a white helmet with a red band. Where its two parts sit, against the middle of the head.
+client let HELMET = [CFrame(0, 0.2, 0.06), CFrame(0, 0.18, 0.06) * CFrame.Angles(0, 0, math.rad(90))]
+
+client fn draw_head(man: Soldier, body: Body, eye: Vector3) {
+    let head = body.head()
+    let hides = (head.Position - eye).Magnitude < INSIDE * METRE
+    let worn = heads[man.id] ?? if hides or man.near.medic { Worn() } else { return }
+    heads[man.id] = worn
+
+    if let part = worn.head {
+        part.CFrame = head
+    }
+
+    if man.near.medic != (worn.helmet.len() > 0) {
+        for part in worn.helmet {
+            part.Destroy()
+        }
+
+        worn.helmet = if man.near.medic { white_helmet() } else { [] }
+    }
+
+    for (i, part) in worn.helmet.enumerate() {
+        part.CFrame = head * HELMET[i]
+    }
+
+    if hides != worn.hidden {
+        worn.hidden = hides
+
+        for part in model_of(man.id)?.GetDescendants() ?? [] {
+            if let part = part as? BasePart {
+                part.LocalTransparencyModifier = if hides { 1 } else { 0 }
+            }
+        }
+
+        for part in worn.helmet {
+            part.LocalTransparencyModifier = if hides { 1 } else { 0 }
+        }
+    }
 }
 
--- Another soldier's head, as drawn, or `nil` for one who isn't there.
+client fn white_helmet() -> [Part] {
+    let dome = part_of("Helmet", Vector3(0.94, 0.8, 1.1), Color3.fromRGB(205, 205, 200)) {
+        SpecialMesh(MeshType: .Sphere)
+    }
+
+    let band = part_of("Band", Vector3(0.11, 0.96, 1.12), Color3.fromRGB(176, 30, 28)) {
+        SpecialMesh(MeshType: .Cylinder)
+    }
+
+    [dome, band]
+}
+
+client fn part_of(name: string, size: Vector3, color: Color3) -> Part {
+    Part(
+        Name: name,
+        Size: size,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Color: color,
+        Material: .SmoothPlastic,
+        Parent: workspace,
+    )
+}
+
+-- Another soldier as this screen shows them, or `nil` for one who isn't there.
+pub client fn drawn_near(id: int) -> Near? {
+    let man = screen.at.thing(id) ?? return nil
+    screen.near(man)
+}
+
+-- What hangs on another soldier's head, a name or a voice, or `nil` for one who isn't there.
 pub client fn head_of(id: int) -> Part? {
-    let figure = figures[id] ?? return nil
-    figure.parts[1]
+    let body = body_seen(id) ?? return nil
+    let worn = heads[id] ?? Worn()
+    heads[id] = worn
+
+    let head = worn.head ?? part_of("Head", Vector3.one * 0.5, Color3.new())
+    head.Transparency = 1
+    head.CFrame = body.head()
+    worn.head = head
+    head
 }
 
 -- The gun another soldier holds, as drawn, or `nil` for one who isn't there.
 pub client fn gun_of(id: int) -> CFrame? {
-    let figure = figures[id] ?? return nil
-    figure.limbs.find(|limb| limb.part == .Gun and limb.size.Z > limb.size.Y)?.at
+    body_seen(id)?.gun()
+}
+
+client {
+    heard.push(|sound| {
+        match sound {
+            Shot(of, _, _, way) => show_shot(of, way)
+            Struck(of, _, number, from, _) => show_hit(of, from, number)
+            _ => {}
+        }
+    })
 }

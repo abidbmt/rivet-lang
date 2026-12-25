@@ -13,7 +13,7 @@ use valley.{field, my_field}
 
 -- Steps by which others are shown nearer to now than what was told of them. Whoever reaches cover is safe that
 -- much sooner; a body this heavy leaves the way it had by two centimetres before the next word comes.
-let NEARER = 6
+pub let NEARER = 6
 
 let REACH = (SEEN + 20) * METRE
 

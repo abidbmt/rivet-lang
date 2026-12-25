@@ -1,9 +1,8 @@
 use arena.{heard, screen}
-use body.{limbs_met}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
 use field.{Stuff}
-use harm.{Hit}
+use harm.{Hit, limbs_to_hit}
 use measure.{answered, struck}
 use noises.{hear_bodies}
 use numbers.{METRE, numbers}
@@ -95,7 +94,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
+            if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_to_hit(stance_of(man), my_field)) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
