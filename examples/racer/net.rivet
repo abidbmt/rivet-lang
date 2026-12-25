@@ -263,6 +263,9 @@ pub struct Client {
     waiting: News? = nil
     heard: int = -1
 
+    -- Up to which step what was told is thrown away.
+    cleared: int = 0
+
     -- Until its first news this side knows nothing: what it draws then goes straight to where it belongs.
     fresh: bool = true
     base: News? = nil
@@ -576,12 +579,15 @@ pub struct Client {
                 self.run_others(news)
             }
 
-            for (i, told) in self.told.enumerate() {
-                told.remove(news.tick - 30)
-                told.remove(news.tick - 31)
-                self.used[i].remove(news.tick - 30)
-                self.used[i].remove(news.tick - 31)
+            -- News that got lost leaves nothing behind either.
+            for tick in math.max(self.cleared + 1, news.tick - 600)..news.tick - 30 {
+                for (i, told) in self.told.enumerate() {
+                    told.remove(tick)
+                    self.used[i].remove(tick)
+                }
             }
+
+            self.cleared = math.max(self.cleared, news.tick - 30)
         }
 
         self.left += dt * 60

@@ -94,7 +94,7 @@ let QUICK = 22
 
 -- How many places on the way aside are tried, and how many studs it stays from a wall there with `climbs`.
 let ASIDES = 6
-let SHUNS = 3.6
+let SHUNS = 3
 
 -- Over the head it goes up at most so much of how far behind it is: so the head stays in the picture.
 let LOOKS_DOWN = 0.5
@@ -108,8 +108,9 @@ let OPENS = 14
 let SHOULDERS = 1.5
 let EDGE = 7
 
--- But never so steep that whoever stands farther off leaves the picture above: flat against a wall one's own head may.
-let STEEPEST = 38
+-- But never so steep that whoever stands farther off leaves the picture above: as high as the camera, they stay so many
+-- degrees under its upper edge. Flat against a wall one's own head may leave it.
+let SKY = 5
 
 type Free = fn(Vector3, Vector3) -> number
 
@@ -678,7 +679,8 @@ pub struct Views {
         self.climbed = math.clamp((head.Y - beside.Y) / (view.back * CLIMBS), 0, 1)
         let ahead = Vector3(way.LookVector.X, 0, way.LookVector.Z)
         let me = math.atan2(at.Y - from.Y + SHOULDERS, math.max((from - at).Dot(ahead.Unit), 0))
-        let lowest = math.min(me - math.rad(self.lens(view) / 2 - EDGE), math.rad(STEEPEST))
+        let half = math.rad(self.lens(view) / 2)
+        let lowest = math.min(me - half + math.rad(EDGE), half - math.rad(SKY))
         let down = math.max(lowest - math.asin(math.clamp(-way.LookVector.Y, -1, 1)), 0)
         way * CFrame.Angles(-down, 0, 0) + at
     }
