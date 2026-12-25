@@ -856,6 +856,20 @@ impl Analysis {
         self.resolve(&d)
     }
 
+    /// What a function given as a value, `names.retain(f)`'s, can change each
+    /// time it runs.
+    pub fn given(&self, p: &Program, f: TExprId) -> Effects {
+        let mut d = Effects::default();
+        match &p.expr(f).kind {
+            TExprKind::Closure { body, .. } => return self.block(p, body),
+            TExprKind::Fn(g) => {
+                d.calls.insert(*g);
+            }
+            _ => runs_value(p, f, &mut d),
+        }
+        self.resolve(&d)
+    }
+
     /// What one expression node does itself, without its children: the call
     /// or the change it makes.
     pub fn node(&self, p: &Program, e: TExprId) -> Effects {

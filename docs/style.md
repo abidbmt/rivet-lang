@@ -1070,6 +1070,8 @@ spawn {
 
 A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
 
+Change an amount in one go, with `+=` or `-=`: `purse.coins -= await price_of(item)` waits first and loses nothing. Not `let had = purse.coins` before the wait and `purse.coins = had - price` after it, which loses what came in meanwhile and warns.
+
 A function that runs lines its caller gives takes them last, as a `block`, and the call writes them after it, as `every` does; one that starts something that outlasts its call says `until life` after its values, and the caller says what it lasts until. Not a function value and a `Lifetime` passed in: a function value can't wait, and nothing checks that the caller ends what the function started.
 
 ```rivet

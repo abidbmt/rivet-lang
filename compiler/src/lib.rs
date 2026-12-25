@@ -11,6 +11,7 @@ pub mod again;
 pub mod archive;
 pub mod assets;
 pub mod board;
+pub mod changes;
 pub mod check;
 pub mod cloud;
 pub mod codes;

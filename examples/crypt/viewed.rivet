@@ -1,6 +1,7 @@
 use kinds.{KINDS}
-use built.{blocks_in, stones_round, walls_gone}
+use built.{Masonry, blocks_in, stones_round, walls_gone}
 use map.{CELL, DEEP, WIDE, Stretch, is_stone, let_in, middle, square, walls_before}
+use masonry.{plan_crypt}
 use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
 use view.{behind}
 use rivet.camera.{Views}
@@ -277,4 +278,56 @@ test("the stones of a wall beside the camera are out of its way before it gets t
     }
 
     expect(walls_before(corner + Vector3(-4 * CELL, 0, 1.2), Vector3(-0.6, 0, 0.8)).len() == 0)
+}
+
+test("no pillar of any kind lies over the picture like a veil, however near the camera is") {
+    let kinds: Set[string] = Set([])
+    var worst = 0.0
+
+    for piece in plan_crypt().pieces {
+        if (piece.name != "Pillar" and piece.name != "Drum") or kinds.has(piece.name) {
+            continue
+        }
+
+        kinds.add(piece.name)
+        let shape = (Masonry.kit.FindFirstChild(piece.name) as? MeshPart)!
+        let box = Part(Size: shape.Size, CFrame: piece.at * CFrame(shape.Position), Anchored: true, Parent: workspace)
+        box.AddTag("Veils")
+        let meets = RaycastParams()
+        meets.FilterType = .Include
+        meets.FilterDescendantsInstances = [box]
+
+        -- Once round in ten seconds, with the pillar at the player's back, at their side and two steps away.
+        for off in [Vector3(1, 0, 0), Vector3(1.3, 0, 0.5), Vector3(0, 0, 2.4)] {
+            let chest = piece.at.Position + off * METRE * 1.2 + Vector3(0, CAMERA_HIGH, 0)
+            var way = CFrame.identity
+            let views = Views(rules: [("shoulder", |_| behind(chest, way, 1, CAMERA_NEAR))], free: |a, b| let_in(a, b, way.LookVector), clears: "Veils")
+            var veiled = 0.0
+
+            for i in -60..600 {
+                way = CFrame.Angles(0, math.rad(math.max(i, 0) * 0.6), 0) * CFrame.Angles(-0.15, 0, 0)
+                views.move(1 / 60)
+                let eye = views.shown!
+                views.see_past(eye.Position, 1 / 60)
+                let left = 1 - (views.cleared[box] ?? 0)
+                var covered = 0.0
+
+                for aside in -10..10 {
+                    if workspace.Raycast(eye.Position, (eye.LookVector + eye.RightVector * (aside * 0.09)) * 60, meets) != nil {
+                        covered += 1 / 21
+                    }
+                }
+
+                -- A solid pillar is a pillar, and one that is nearly gone isn't seen: what lies between is a veil.
+                let veil = if left < 0.9 { covered * left } else { 0 }
+                veiled = if veil > 0.07 and i >= 0 { veiled + 1 / 60 } else { 0 }
+                worst = math.max(worst, veiled)
+            }
+        }
+
+        box.Destroy()
+    }
+
+    expect(kinds.len() == 2)
+    expect(worst < 0.25)
 }

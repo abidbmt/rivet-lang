@@ -1,0 +1,58 @@
+-- A line that sets a place from what it read there before it waited: what
+-- changed the place meanwhile would be lost.
+saved struct Purse {
+    coins: int = 100
+}
+
+struct Till {
+    held: int = 100
+    prices: [int] = [100]
+    counts: [string: int] = ["a": 100]
+}
+
+tag struct Rock: Part {
+    hits: int = 100
+}
+
+let till = Till()
+var coins = 100
+var name = "a"
+
+fn price_of(id: int) -> int {
+    await task.wait(3)
+    id
+}
+
+fn buy(purse: Purse, rock: Rock, place: int) {
+    purse.coins = purse.coins - await price_of(20)
+    coins = coins - (await price_of(20))
+    till.held = till.held * await price_of(2)
+    till.prices[place] = till.prices[place] + 2 * await price_of(3)
+    till.counts["a"] = (till.counts["a"] ?? 0) - await price_of(3)
+    rock.hits = rock.hits - await price_of(20)
+    name = "{name}{await price_of(20)}"
+
+    -- No short form says these.
+    coins = coins - 5 - await price_of(10)
+    coins = math.max(0, coins - await price_of(10))
+    coins = math.max(coins, (await price_of(10)))
+    till.counts["a"] = (till.counts["a"] ?? 1) * await price_of(3)
+    coins = math.min(coins, if coins > 3 { await price_of(1) } else { 0 })
+
+    -- These read it after the wait, give it to the call that waits, or wait
+    -- only where nothing is there.
+    coins = (await price_of(3)) + coins
+    coins = await price_of(coins)
+    till.counts["b"] = till.counts["b"] ?? await price_of(3)
+
+    -- A name only these lines set.
+    var mine = 0
+    mine = math.max(mine, await price_of(3))
+    print("{mine}")
+}
+
+on Rock.added |rock| {
+    for player in Players.playing() {
+        await buy(Purse.of(player) ?? continue, rock, 1)
+    }
+}
