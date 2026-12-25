@@ -30,6 +30,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 
+sys.path.insert(0, str(REPO / "tools"))
+from copied import copy_game  # noqa: E402
+
 # The Luau that tools/build-luau.sh built, unless $RIVET_LUAU names another.
 LUAU = {
     "RIVET_LUAU": str(
@@ -67,7 +70,7 @@ TALLY = re.compile(r"^\s*\+ (.+): (.+)$", re.M)
 def play(game, only, more, run):
     with tempfile.TemporaryDirectory() as made:
         folder = Path(made) / game
-        shutil.copytree(REPO / "examples" / game, folder, ignore=shutil.ignore_patterns("build"))
+        copy_game(REPO / "examples" / game, folder)
         for path in folder.rglob("*.rivet"):
             path.write_text(TEST.sub("", path.read_text()))
         for name, line, other in LIES.get(game, []):

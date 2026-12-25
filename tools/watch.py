@@ -17,6 +17,8 @@ shadows. A model from Roblox (`.rbxm`) has no shape here: a skeleton is drawn as
 """
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
 
+from copied import copy_game
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
@@ -61,7 +63,7 @@ def without_tests(code):
 def copy_of(game, play, seconds):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
-    shutil.copytree(game, folder, ignore=shutil.ignore_patterns("build"))
+    copy_game(game, folder)
     for name in os.listdir(folder):
         if name.endswith(".rivet"):
             path = os.path.join(folder, name)

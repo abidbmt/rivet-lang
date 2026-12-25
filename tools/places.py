@@ -42,6 +42,8 @@ import shutil
 import subprocess
 import sys
 
+from copied import copy_game
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.expanduser("~/.cache/rivet-places")
 MAIN = os.path.join(CACHE, "main")
@@ -162,7 +164,7 @@ def copy_of(name):
     """The game's code in a folder of its own, ready to build."""
     folder = os.path.join(CACHE, "games", name)
     shutil.rmtree(folder, ignore_errors=True)
-    shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build", "*.luau.map"))
+    copy_game(source(name), folder, leaves=("build", "*.luau.map"))
     for file in LEFT_OUT.get(name, []):
         if os.path.exists(os.path.join(folder, file)):
             os.remove(os.path.join(folder, file))
@@ -237,7 +239,7 @@ def build(names, commit):
 def bare_copy(name, folder):
     """The game without its tests, with a mouse that stays where it is: the stand-in has none."""
     shutil.rmtree(folder, ignore_errors=True)
-    shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build"))
+    copy_game(source(name), folder)
     for file in os.listdir(folder):
         if file.endswith(".rivet"):
             path = os.path.join(folder, file)
@@ -350,7 +352,7 @@ def try_out(folder, out, baseplate):
     subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
     copy = os.path.join(CACHE, "try", os.path.basename(os.path.abspath(folder)))
     shutil.rmtree(copy, ignore_errors=True)
-    shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("build"))
+    copy_game(folder, copy)
     if not baseplate:
         with open(os.path.join(copy, "no_baseplate.rivet"), "w") as f:
             f.write(NO_BASEPLATE)
