@@ -322,8 +322,14 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
         turn: CFrame.Angles(0, feet.hips, 0),
     )
 
-    one_foot(feet.left, feet.right, now)
-    one_foot(feet.right, feet.left, now)
+    -- Who turns round goes first with the foot on that side, or it would step across the other.
+    if feet.turning < -0.3 and not feet.kneels {
+        one_foot(feet.right, feet.left, now)
+        one_foot(feet.left, feet.right, now)
+    } else {
+        one_foot(feet.left, feet.right, now)
+        one_foot(feet.right, feet.left, now)
+    }
 
     feet.crouched = near.body.crouch
     feet.speed = speed
@@ -347,12 +353,12 @@ fn keep_ahead(feet: Feet, stride: number, speed: number) {
     }
 }
 
--- One who sets off goes first with the foot on that side, or, forwards and backwards, with the one left behind.
+-- One who sets off goes first with the foot on that side, or, straight ahead and back, with the one left behind.
 fn set_off(feet: Feet, body: Walker) {
     let way = feet.way.Unit
     let aside = CFrame.Angles(0, body.yaw, 0).RightVector.Dot(way)
     let ahead = (feet.right.print.Position - feet.left.print.Position).Dot(way)
-    let right = if math.abs(aside) > 0.8 { aside > 0 } else { ahead < 0 }
+    let right = if math.abs(aside) > 0.35 { aside > 0 } else { ahead < 0 }
     let speed = feet.way.Magnitude / METRE
     let off = down_at(speed, body.aside()) + 0.02 + (if right { 0.5 } else { 0 }) - body.stride - feet.ahead
     feet.ahead += off - math.round(off)
