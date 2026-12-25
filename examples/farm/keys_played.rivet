@@ -173,7 +173,8 @@ test("who stands beside somebody hears them walk, shoot, load and cry out") {
 
     press(ben, .R)
     await task.wait(4)
-    expect((await hears(ana)).contains("magazine in there"))
+    let loads = await hears(ana)
+    expect(loads.contains("magazine out there") and loads.contains("magazine in there"))
 
     -- He is hit: he hears himself cry out, and she hears it from where he stands.
     let enemy = arena.add()
