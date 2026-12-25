@@ -6500,6 +6500,12 @@ function rivet_play.input(p, verb, moves, value)
 		if not own then
 			kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
 		end
+		-- A key is pressed or not, and a trigger anything between, also as one
+		-- of a pair.
+		local function far(k): number
+			local v = held[k]
+			return if v == true then 1 elseif type(v) == "number" then v else 0
+		end
 		local function state()
 			if kind == "Bool" or kind == "Aim" then
 				for k, v in held do
@@ -6509,20 +6515,12 @@ function rivet_play.input(p, verb, moves, value)
 				end
 				return false
 			elseif kind == "Direction1D" then
-				if held[""] == true then
-					return 1
-				elseif type(held[""]) == "number" and held[""] ~= 0 then
-					return held[""]
-				end
-				return (if held["+"] then 1 else 0) - (if held["-"] then 1 else 0)
+				return if far("") ~= 0 then far("") else far("+") - far("-")
 			end
 			if typeof(held[""]) == "Vector2" and held[""] ~= Vector2.zero then
 				return held[""]
 			end
-			return Vector2.new(
-				(if held.right then 1 else 0) - (if held.left then 1 else 0),
-				(if held.up then 1 else 0) - (if held.down then 1 else 0)
-			)
+			return Vector2.new(far("right") - far("left"), far("up") - far("down"))
 		end
 		local function send()
 			local now = state()
