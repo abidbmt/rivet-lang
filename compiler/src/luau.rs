@@ -1687,15 +1687,23 @@ fn write_with(
     let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
     let players_mine = mine.iter().any(|&s| program.structs[s as usize].per_player);
     let codec = side == Side::Server && !testing && (!saved.is_empty() || players_mine);
-    // A game that saves no set leaves a set's Luau out.
+    // A game that saves no set leaves a set's Luau out, and one whose
+    // clients' copies hold no player a player's.
     let kept = program.kept();
     let cases = program.kept_enums(&kept);
-    let sets = saves_set(program, &kept, &cases);
+    let sets = keeps(program, &kept, &cases, &|ty| matches!(ty, Ty::Set(_)));
+    let players = keeps(
+        program,
+        &kept,
+        &cases,
+        &|ty| matches!(ty, Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player"),
+    );
     if codec {
         w.lines(&crate::runtime::codec(
             sets,
             !cases.is_empty(),
             !saved.is_empty(),
+            players,
         ));
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
@@ -1752,7 +1760,12 @@ fn write_with(
         w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
-        w.lines(&crate::runtime::codec(sets, !cases.is_empty(), false));
+        w.lines(&crate::runtime::codec(
+            sets,
+            !cases.is_empty(),
+            false,
+            players,
+        ));
         if story {
             w.lines(crate::runtime::MINE_STORY);
         } else {
@@ -2342,18 +2355,26 @@ fn heard_done(p: &Program, done: FnId) -> bool {
         .any(|e| matches!(e.kind, TExprKind::Fn(f) if f == done))
 }
 
-/// Whether a data store keeps a set, or `.mine` sends one: a field of a kept
-/// struct, or a player struct's field a client reads, holds one, inside an
-/// optional, a list or a map; or a `saved remote fn` is given or gives one.
-fn saves_set(p: &Program, kept: &[bool], cases: &[EnumId]) -> bool {
-    fn has(p: &Program, ty: crate::types::TypeId) -> bool {
-        match p.types.get(ty) {
-            Ty::Set(_) => true,
-            Ty::Optional(t) | Ty::List(t) => has(p, *t),
-            Ty::Map(_, v) => has(p, *v),
-            _ => false,
+/// Whether a data store keeps such a type, or `.mine` sends one: a field of a
+/// kept struct, or a player struct's field a client reads, holds one, inside
+/// an optional, a list, a map or a set; or a `saved remote fn` is given or
+/// gives one.
+fn keeps(p: &Program, kept: &[bool], cases: &[EnumId], such: &dyn Fn(&Ty) -> bool) -> bool {
+    let has = |p: &Program, ty: crate::types::TypeId| {
+        let mut todo = vec![ty];
+        while let Some(t) = todo.pop() {
+            let ty = p.types.get(t);
+            if such(ty) {
+                return true;
+            }
+            match ty {
+                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => todo.push(*t),
+                Ty::Map(k, v) => todo.extend([*k, *v]),
+                _ => {}
+            }
         }
-    }
+        false
+    };
     let mine = p.mine_fields.iter().any(|(s, names)| {
         p.structs[*s as usize]
             .fields
@@ -5087,6 +5108,8 @@ impl Writer<'_> {
             // Kept as the map it is in Luau, each value a key to `true`.
             Ty::Set(t) => format!("{{key = {}, set = true}}", self.shape(*t)),
             Ty::Struct(s, _) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
+            // Only in a client's `.mine`.
+            Ty::Class(_) if self.is_player(ty) => "\"Player\"".into(),
             _ => "\"bool\"".into(),
         }
     }

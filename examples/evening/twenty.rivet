@@ -49,6 +49,9 @@ pub struct Tale {
     said: int = 0
     from: number = 0
     came: bool = false
+
+    -- Since when too few of the squad are left.
+    few: number? = nil
 }
 
 fn first_name(man: Trooper) -> string {
@@ -94,6 +97,10 @@ fn you(evening: Evening) -> string {
 
 -- Gives how it ended, once it has.
 pub fn goes_on(evening: Evening, tale: Tale, ways: Ways) -> string? {
+    if now.part != .Boards and now.part != .Rides and beaten(evening, tale) {
+        return "Too few of us are left. The farm {if now.part == .Takes { "stays" } else { "is" }} theirs."
+    }
+
     match now.part {
         Boards => boards(evening, tale)
         Rides => rides(evening, tale)
@@ -103,6 +110,19 @@ pub fn goes_on(evening: Evening, tale: Tale, ways: Ways) -> string? {
     }
 
     nil
+}
+
+-- A squad of which nearly nobody is fit any more takes nothing and holds nothing, and a player who died would find nobody
+-- to go on as. A medic has a moment to change that.
+fn beaten(evening: Evening, tale: Tale) -> bool {
+    if evening.of_squad(SQUAD).count(|man| man.fit()) >= numbers.twenty.least {
+        tale.few = nil
+        return false
+    }
+
+    let since = tale.few ?? evening.clock
+    tale.few = since
+    evening.clock - since > numbers.twenty.gives_up_in
 }
 
 ------------------------------------------------------------------------
