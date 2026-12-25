@@ -77,7 +77,7 @@ let TURNS = 5
 let LEADS = 0.06 * METRE
 
 -- How far beside the foot that stands the other one passes it.
-let PASSES = 0.13 * METRE
+let PASSES = 0.18 * METRE
 
 -- A foot is never further from under the body.
 let LUNGE = 0.58 * METRE
@@ -172,14 +172,14 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     let one = METRE * goes.size
     let left = (1 - phase) * seconds
     let middle = goes.place.Position + goes.velocity * (left + down * seconds * lands_ahead(feet.running))
-    let beside = foot.side * math.lerp(0.09, 0.05, feet.running) * one + foot.side * 0.07 * aside * one
+    let beside = foot.side * math.lerp(0.12, 0.1, feet.running) * one + foot.side * 0.07 * aside * one
     let across = way.Dot(hips.RightVector)
     let leads = way * (foot.side * math.sign(across) * LEADS * shuffles(speed) * sideways(math.asin(math.clamp(across, -1, 1))) * goes.size)
     var to = middle + hips.RightVector * beside + leads
 
     -- Never across the other foot.
     let apart = (to - other.at).Dot(hips.RightVector) * foot.side
-    let least = math.lerp(0.11, 0.05, feet.running) * one
+    let least = math.lerp(0.17, 0.14, feet.running) * one
 
     if apart < least {
         to += hips.RightVector * (foot.side * (least - apart))
