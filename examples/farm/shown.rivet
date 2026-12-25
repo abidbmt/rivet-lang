@@ -114,7 +114,7 @@ pub client fn dust_again(from: number, till: number) {
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
-    hand?.wounds(at)
+    hand?.wounds(at, at - round.came)
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))

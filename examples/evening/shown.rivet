@@ -78,7 +78,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
-    hand?.wounds(at)
+    hand?.wounds(at, at - round.came)
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))

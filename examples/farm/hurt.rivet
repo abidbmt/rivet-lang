@@ -40,16 +40,33 @@ pub client fn ache(dt: number, away: bool) {
     felt = if away { 0 } else { math.max(0, felt - dt / FELT) }
 
     if felt > 0 {
-        let looks = workspace.CurrentCamera?.CFrame ?? return
-        let there = looks.PointToObjectSpace(came)
-        let flat = Vector2(there.X, -there.Z)
-        way = if flat.Magnitude > 0.1 { flat.Unit } else { Vector2.zero }
+        way = way_to(came)
+    }
+}
+
+-- The way to a place as the player looks now: to the right and ahead.
+client fn way_to(place: Vector3) -> Vector2 {
+    let looks = workspace.CurrentCamera?.CFrame ?? return Vector2.zero
+    let there = looks.PointToObjectSpace(place)
+    let flat = Vector2(there.X, -there.Z)
+    if flat.Magnitude > 0.1 { flat.Unit } else { Vector2.zero }
+}
+
+client fn side_called(way: Vector2) -> string {
+    if way.Y < -0.7 {
+        "behind"
+    } else if way.Y > 0.7 {
+        "the front"
+    } else if way.X < 0 {
+        "the left"
+    } else {
+        "the right"
     }
 }
 
 -- A dark edge that thins out toward the middle. The one toward the shot stays red a little longer: `to` is its way.
 client fn edge(size: UDim2, at: UDim2, turned: number, to: Vector2) -> Frame {
-    let hit = felt * math.max(0, way.Dot(to))
+    let hit = math.min(felt * 2, 1) * math.max(0, way.Dot(to))
 
     Frame(
         Size: size,
@@ -101,7 +118,7 @@ client {
             blow = 1
             came = from
             felt = 1
-            say("You are hit in the {part.called()}. Wounds don't heal in this life", 3)
+            say("You are hit in the {part.called()}, from {side_called(way_to(from))}. Wounds don't heal in this life", 3)
         }
     })
 }
@@ -138,7 +155,7 @@ test("who is hit sees it for the rest of that life, and reads where") {
     await task.wait(0.5)
     expect(not fallen(man.near))
     let first = await sight(ana)
-    expect(first.shows > 0.5 and string.find(first.line, "You are hit in the") != nil)
+    expect(first.shows > 0.5 and string.find(first.line, "from behind") != nil)
     expect(first.way.Y < -0.8)
     await task.wait(8)
     let later = await sight(ana)
