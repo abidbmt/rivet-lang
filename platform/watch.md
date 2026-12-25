@@ -6,7 +6,7 @@ Roblox and Luau ship every week, the community's tools every few weeks, and Rust
 2. **The daily watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, sorts each item by what it changes for Rivet, and turns what breaks, opens or speeds up something into work, as this file says.
 3. **The start-of-session line**: `tools/platform-age.py` prints today's date and the log's age when a session starts, and says so loudly when the log is more than two days old, when the tests run on an older Luau than the log knows, or when the compiler is built with an older Rust.
 
-A Luau or Roblox fact used in a decision comes from the log, these notes or the live source, with its version and date (CLAUDE.md, rule 10).
+A Luau or Roblox fact used in a decision comes from the log, these notes or the live source, with its version and date (CLAUDE.md, "For every change").
 
 ## Sources
 

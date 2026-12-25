@@ -40,8 +40,23 @@ def sections(text):
         lines.append(line)
     flush()
     for s in out:
-        s["markdown"] = linked(s["markdown"])
+        s["markdown"] = linked(joined(s["markdown"]))
     return out
+
+
+def joined(markdown):
+    """Each paragraph and list item on one line, as the doc holds it. In the file a sentence has a
+    line of its own (tools/lines.py)."""
+    out, fence = [], False
+    for line in markdown.split("\n"):
+        block = not line.strip() or re.match(r"\s*([-*+>] |\d+[.)] |[|#<]|```)", line)
+        if not fence and not block and out and out[-1].strip() and not re.match(r"[|#<]|```", out[-1]):
+            out[-1] += " " + line.strip()
+        else:
+            out.append(line)
+        if line.startswith("```"):
+            fence = not fence
+    return "\n".join(out)
 
 
 def linked(markdown):

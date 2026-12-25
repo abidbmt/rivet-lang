@@ -23,6 +23,7 @@ The [documentation](README.md) teaches Rivet to people; [agents.md](agents.md) i
 
   `python3 tools/lists.py docs/guides` prints the list, and `docs/changed` what changed; the site shows both. The line of a README that ends with `<!-- list -->` gives its place to the list.
 - ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
+- [language.md](../language.md) and [style.md](style.md) are searched more than they are read, so each sentence stands on a line of its own: `python3 tools/lines.py` puts it there, and `cargo test --test format` says when one is missing. A page shows the same either way.
 - Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
 - The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
 

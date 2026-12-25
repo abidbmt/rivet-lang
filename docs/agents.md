@@ -1,6 +1,6 @@
 # Rivet for coding agents
 
-This page is for an AI coding agent asked to write or change a Rivet game. It is short on purpose: read it whole, then [language.md](../language.md), which shows every form as code, and [style.md](style.md), which says which form to write for each job. The rest of the docs explain, for people.
+This page is for an AI coding agent asked to write or change a Rivet game. It is short on purpose: read it whole, then [What Rivet has today](today.md), which shows every form in a few lines of code. Look the rest up when you need it: [style.md](style.md) says which form to write for each job, and [language.md](../language.md) has every form's exact rules, a sentence on each line, so search them for a word instead of reading them. The rest of the docs explain, for people.
 
 You know Luau. Rivet compiles to Luau, runs on Roblox, and uses Roblox's API under the same names, but it is a different language: do not write Luau in it, and do not guess. `rivet` answers every question below faster than a guess, and it is the judge of whether the code is right.
 
