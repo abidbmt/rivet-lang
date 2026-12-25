@@ -285,6 +285,12 @@ client fn carry(joints: [CFrame], by: CFrame) {
     }
 }
 
+-- Where the hands' work had the gun when it was drawn, for a replay that draws it there again: `hand.work()`.
+pub struct Work {
+    moved: Vector3 = Vector3.zero
+    turned: Vector3 = Vector3.zero
+}
+
 -- Where the hands' work has the gun, against its place at the shoulder, and how it turns it.
 client fn worked(arms: Arms) -> (Vector3, Vector3) {
     let age = arms.since.age()
@@ -402,9 +408,15 @@ pub struct Hand {
         now
     }
 
+    -- Where the hands' work has the gun in this frame, to draw it there again later.
+    fn work(self) -> Work {
+        Work(moved: self.moved.at, turned: self.turns.at)
+    }
+
     -- The gun as these arms hold it at `gun`, in this frame: with the trigger pulled or not, and so many seconds
-    -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun.
-    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil, free: FreeHand = FreeHand()) {
+    -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun. A replay
+    -- says with `work` where the gun was drawn then.
+    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil, free: FreeHand = FreeHand(), work: Work? = nil) {
         let joints = self.posed(arms)
         let back = bolt_back(since, load == .Empty)
         joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
@@ -424,8 +436,8 @@ pub struct Hand {
         let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
         self.drawn = os.clock()
         let (move, turn) = worked(arms)
-        self.moved = settled(self.moved, 16, 0.9, move, dt)
-        self.turns = settled(self.turns, 15, 0.88, turn, dt)
+        self.moved = if let work = work { Spring(at: work.moved) } else { settled(self.moved, 16, 0.9, move, dt) }
+        self.turns = if let work = work { Spring(at: work.turned) } else { settled(self.turns, 15, 0.88, turn, dt) }
         let held = gun
         let gun = held * CFrame(self.moved.at) * turned(self.turns.at)
         self.root.CFrame = gun
