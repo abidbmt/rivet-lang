@@ -1,0 +1,163 @@
+# A smooth picture
+
+<!-- guide 285
+job: what a frame goes into, and what to take out of it that nobody sees
+luau: everything on a screen written anew in every `PreRender`
+-->
+
+At 60 pictures a second a frame has 16.7 ms, for the game's own code, for Roblox and for the graphics card. When one takes longer, the picture stands for a moment. This guide shows what a frame goes into, and how to make it shorter while the game looks, sounds and feels the same. Fewer trees and a shorter view are easy, and everybody sees them. Try them last.
+
+What the server's step costs is in [Speed](speed.md).
+
+## What a frame goes into
+
+Three games, on one PC (Ryzen 5 3600X, RTX 5060, highest graphics level, 25 December 2026):
+
+| | The middle frame | 99 of 100 under |
+|---|---|---|
+| [The farm](../../examples/farm): 20 riflemen in a fight | 8.1 ms | 14.2 ms |
+| [The first evening](../../examples/evening): a valley with 17,800 shapes | 13 to 15 | 18 to 24 |
+| [The road](../../examples/road): forty trucks before the player | 26.2 | 44.2 |
+
+None of them is slow for the reason one would guess:
+
+- **Leaving out things on the farm won nothing.** Hedges, trees, walls or hills, each all gone: 0.1 ms of the graphics card's time. All shadows: 0.5.
+- **A map that was folded away took 2.9 ms of every frame** in the evening. It looked at 2,753 boxes to see whether one had moved.
+- **The trucks are small on the screen,** and yet each of their wheels felt for the ground beneath it in every frame.
+
+So measure first. Press Ctrl+F6 in Studio or in the game for Roblox's MicroProfiler, and Ctrl+P to hold it. A long bar on the main thread is work for the processor: your own handlers and timers stand in it by their Rivet file and line. When the processor waits instead, it is the graphics card.
+
+Run the same thing twice before you change anything. The farm's middle frame differs by up to 0.6 ms from one run to the next, so a smaller gain proves nothing.
+
+## Work out what the eye can tell
+
+A wheel moves up and down by three centimetres in a frame. Before the player that is 20 pixels. Half a kilometre off it is a twentieth of one. `rivet.eye` says how many pixels a metre over there is, through a gun's sight too:
+
+```rivet
+use rivet.eye.{Eye, eye_now}
+
+struct Wheel {
+    part: BasePart
+
+    -- Where it hangs on its truck, and how far down the ground is from there.
+    hangs: Vector3
+    sinks: number = 0
+}
+
+struct Truck {
+    at: CFrame
+    wheels: [Wheel]
+}
+
+-- In metres, what a wheel goes up or down in a frame, and in pixels, how far off it may be.
+let BUMPS = 0.03
+let OFF = 0.5
+
+-- In every frame beside the player, and in every eighth far off.
+fn frames_between(eye: Eye, at: Vector3) -> int {
+    math.clamp(math.floor(OFF / (BUMPS * eye.size(at))), 1, 8)
+}
+
+client fn feel_ground(trucks: [Truck], frame: int) {
+    let eye = eye_now()
+
+    for (i, truck) in trucks.enumerate() {
+        if (frame + i) % frames_between(eye, truck.at.Position) != 0 {
+            continue
+        }
+
+        for wheel in truck.wheels {
+            let from = truck.at * wheel.hangs
+            wheel.sinks = workspace.Raycast(from, Vector3(0, -8, 0))?.Distance ?? wheel.sinks
+        }
+    }
+}
+```
+
+Only the feeling for the ground waits. The wheel itself still goes along with its truck in every frame, or it would be left behind. `(frame + i)` spreads the trucks, so that they don't all feel in the same frame.
+
+On the road this and the next two steps took a third off the work of drawing forty trucks (off Roblox, 25 December 2026). No part of a truck is more than a fifth of a pixel from where it would be.
+
+## Write only what changes
+
+Each value that a script gives an Instance costs something, also when it is there already. For 400 parts, on a real Roblox server (0.751, 25 December 2026):
+
+| | |
+|---|---|
+| Each part moved by itself | 0.60 ms |
+| All moved in one call, `BulkMoveTo` | 0.31 |
+| Each put where it stands already | 0.11 |
+| `Transparency = 0` on each that has it already | 0.04 |
+
+So leave out what stands, and move the rest together:
+
+```rivet
+client let moving: [Instance] = []
+client let places: [CFrame] = []
+
+client fn move(part: BasePart, to: CFrame) {
+    moving.push(part)
+    places.push(to)
+}
+
+client fn draw_wheels(trucks: [Truck]) {
+    for truck in trucks {
+        for wheel in truck.wheels {
+            move(wheel.part, truck.at * CFrame(wheel.hangs - Vector3(0, wheel.sinks, 0)))
+        }
+    }
+
+    workspace.BulkMoveTo(moving, places, .FireCFrameChanged)
+    moving.clear()
+    places.clear()
+}
+```
+
+On a screen Rivet does this by itself: a property is set again only when what it reads has changed. But it has to look, once a frame, at whatever a frame's code changes. A list on a screen should therefore hold what the screen shows, and not a whole field of which it picks a few: [Lists and choices](screens.md#lists-and-choices-for-if-and-match-in-the-tree).
+
+## Make a few in each frame
+
+Forty trucks that came into sight at once stopped the road for 124 ms, because all their parts were copied in one frame. Now the near ones are made at once, and of the far ones one in each frame:
+
+```rivet
+-- Pixels for a metre: whoever is larger than that comes at once.
+let LARGE = 20
+
+client let drawn: [int: Model] = [:]
+
+client fn make_some(trucks: [int: Vector3], model: Model) {
+    let eye = eye_now()
+    var made = 0
+
+    for (id, at) in trucks {
+        if drawn[id] != nil or (made > 0 and eye.size(at) < LARGE) {
+            continue
+        }
+
+        made += 1
+        let truck = model.Clone()!
+        truck.Parent = workspace
+        drawn[id] = truck
+    }
+}
+```
+
+What is there from the start is made while it is still dark: [Loading](loading.md).
+
+## What can't be won back
+
+Roblox keeps a grid of light round the player, and works it out anew in every frame in which anything moves within some hundred metres. That costs the graphics card 1.6 ms and the frame 0.5. One small part is enough, seen or unseen, with a shadow or without. So a game with people in it pays that, and leaving out one of the things that move wins nothing: only a scene in which everything stands is without it.
+
+## Show that nothing got worse
+
+A shorter frame is half of the proof. The other half is that nobody can tell.
+
+- **What moves:** let a test ask how far a part is from where it should be, in pixels: `(part.Position - right).Magnitude / METRE * eye.size(right)`. The road's [convoy.rivet](../../examples/road/convoy.rivet) does it for every truck in every frame.
+- **What stands:** take pictures of the same views before and after, shuffle them, and ask somebody which are which.
+- **What is left out while nobody looks:** turn the camera round fast, and look through a sight.
+
+## Where to go next
+
+- [Speed](speed.md): the server's step, the profile and what is sent.
+- [Loading](loading.md): the first picture.
+- [Others that move](others-move.md): people and cars drawn evenly, however late the messages.
