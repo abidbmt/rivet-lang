@@ -1,7 +1,9 @@
-use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, weight, next_bid, marrow_bids, collection_worth}
-use look.{rarity_color, curio_look}
+use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, PLINTH, next_bid, marrow_bids, collection_worth}
+use look.{curio_look}
 use collector.{Collector, pay}
+use sounds.{heard, bid_rang, going, struck}
 use rivet.note.{tell}
+use rivet.goals.{goals}
 use rivet.random.{pick}
 use rivet.round.{wait_for_players}
 
@@ -37,17 +39,28 @@ pub struct Row {
     count: int
 }
 
+-- What a new collector is told, when they first need it and never again.
+pub enum Lesson {
+    Bid
+    Outbid
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
 pub synced var lot = Lot()
 pub synced var sales: [Sale] = []
 pub synced var board: [Row] = []
-
-pub let PLINTH = Vector3(0, 5.5, -24)
 
 var leading: Player? = nil     -- who pays at the hammer; nil while Old Marrow leads
 var marrow_limit = 0           -- the most Old Marrow will pay for this lot, never shown
 
 -- A bid at this price, by this name: the clock goes back to the last call if it was nearly out.
 fn place(name: string, price: int) {
+    if let who = leading {
+        heard(who, .Outbid)
+    }
+
+    bid_rang.all()
     lot.bid = price
     lot.leader = name
 
@@ -84,8 +97,16 @@ pub server remote fn bid(player: Player, raise: int) {
 
     let collector = Collector.of(player) ?? return
 
+    let over_marrow = lot.leader == MARROW
+
     match take_bid(player.DisplayName, collector.coins, raise) {
-        Ok(_) => leading = player
+        Ok(_) => {
+            leading = player
+
+            if over_marrow {
+                lessons.finish(player, .Outbid)
+            }
+        }
         Err(why) => tell(player, why)
     }
 }
@@ -102,6 +123,10 @@ fn tick() {
     }
 
     lot.seconds -= 1
+
+    if lot.seconds > 0 and lot.seconds <= 3 {
+        going.all()
+    }
 }
 
 -- The board: everyone in the hall, the most valuable collection first.
@@ -156,6 +181,7 @@ pub fn hammer() {
     } else if let who = leading {
         if pay(who, lot.curio, lot.bid) {
             to = who.DisplayName
+            heard(who, .Won)
         }
     }
 
@@ -165,6 +191,7 @@ pub fn hammer() {
         lot.stage = .Unsold
     }
 
+    struck.all(to != nil)
     sales.push(Sale(number: lot.number, curio: lot.curio, to: to, price: lot.bid))
 
     if sales.len() > 6 {
@@ -201,7 +228,7 @@ fn show_curio(curio: Curio, hall: Folder) -> Part {
                 Text: curio.name(),
                 Size: UDim2(1, 0, 1, 0),
                 BackgroundTransparency: 1,
-                TextColor3: rarity_color(curio),
+                TextColor3: curio.rarity().colour(),
                 TextStrokeTransparency: 0.3,
                 TextScaled: true,
                 Font: .Fantasy,
@@ -240,7 +267,7 @@ pub fn run_auction(hall: Folder, gavel: Part) {
                 await wait_for_players(1)
             }
 
-            let curio = pick(Curio.cases, weight, math.random()) ?? .Teacup
+            let curio = pick(Curio.cases, |curio| curio.weight(), math.random()) ?? .Teacup
             open_lot(curio)
             let shown = show_curio(curio, hall)
 

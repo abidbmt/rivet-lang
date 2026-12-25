@@ -51,7 +51,8 @@ local function client_part(expose_client)
 			if name == "Players" then
 				return { LocalPlayer = me }
 			elseif name == "ReplicatedStorage" then
-				return { WaitForChild = function() return folder end }
+				-- The client keeps its actions here too.
+				return { root = RealInstance.new("Folder"), WaitForChild = function() return folder end }
 			end
 			return real:GetService(name)
 		end,
@@ -120,7 +121,8 @@ local screen = gui:FindFirstChild("Gavel")
 check("Ava's screen is made", screen ~= nil)
 local function find(pattern)
 	for _, d in screen:GetDescendants() do
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and string.find(d.Text, pattern) then
+		-- The screen writes 4500 as 4,500.
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and string.find((string.gsub(d.Text, "(%d),(%d)", "%1%2")), pattern) then
 			return d
 		end
 	end
