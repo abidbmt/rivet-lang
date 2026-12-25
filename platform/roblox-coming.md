@@ -37,6 +37,26 @@ Chosen from the 72 new items and the RDC post for touching how code is written, 
 
 Other RDC items (web play from Chrome, Wallet and Card, scene and texture generation, NPC behaviour from prompts, avatars, terrain, rendering, primitives, 2D cameras and UI, publishing and moderation rules) were read and are left out as not bearing on how code is written or run. They are in the two posts. Pre-roll ads were on this list until they shipped on 2026-12-14 with `Player.Presence`, which bears on when a game starts a joining player ([roblox.md](roblox.md), log 2026-12-15).
 
+## What a game could look, sound or run better with
+
+Until 25 December 2026 the watch asked only what the language can do with an item, and passed these over. Found in the release notes 700 to 751, `https://create.roblox.com/docs/release-notes/release-notes-<number>`. "Pending" is Roblox's word for what players may not have yet. The last column was asked of a real server on 25 December 2026, 0.751.0.7511605, over Open Cloud: that something can be set there doesn't say that players see it.
+
+| What | Notes | Status on 2026-12-25 | On the server |
+|---|---|---|---|
+| A color table for the whole picture: `ColorCorrectionEffect.ColorLutContent`, 1024 x 32, also from an `EditableImage`, and `ColorLutIntensity` | 748, 750 | Pending | can be set |
+| Lamps that fade as real ones do: `Lighting.LightAttenuationMode = Realistic` | 748 | Pending | can be set, `Legacy` unless said |
+| `Lighting.AmbientOcclusionIntensity`, 0 to turn it off | 750 | Pending | stays at 1 |
+| Decals that glow by a mask: `Decal.EmissiveMaskContent`, `EmissiveStrength`, `EmissiveTint` | 736 | Pending | can be set |
+| Few particles are no longer thinned out at low graphics levels | 729 | Pending | |
+| Tweens of colors go through linear light, so a color halfway looks different | 746 | Pending | |
+| Steadier frames while dense places stream in | 743 | Pending | |
+| `AudioReverb` and its like 15 to 40% faster | 736 | Pending | |
+| `AudioFader.Volume` up to 10, before 3 | 745 | Live | can be set |
+| What is drawn, by kind (opaque, see-through, terrain, grass, particles): `Stats.RenderBreakdown` | 714 | Live | there, 13 kinds |
+| Beams and trails behind a wall aren't drawn | 737 | Live | |
+| Soldiers and beasts of bones cost less | 702, 733 | Live | |
+| `AudioEmitter` and `AudioListener` mixed 15 to 30% faster | 727 | Live | |
+
 ## Shipped from the roadmap before RDC 2026
 
 From the Fall post's list of 47 shipped items, the ones that bear on code: Studio Luau file sync; Android native code generation ("near-native execution speeds for local scripts on Android"); Server Authority; structured logging; game server logs; the Studio device simulator API; Assistant skills and docs; Creator Store asset sandboxing; updated Data Stores limits; `OrderedDataStore` `BatchGet`; server lifecycle events (restart notifications); MessagingService insights. Each is described in [roblox.md](roblox.md) where it was read.

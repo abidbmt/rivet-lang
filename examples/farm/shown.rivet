@@ -300,14 +300,18 @@ test("a bullet knocks off what is seen there") {
 
 test("dust is dark in the barn, and a hole lies flat on the board that a bullet came out of") {
     let metres = |x: number, y: number, z: number| Vector3(x, y, z) * METRE
-    let high = Vector3(0.3, 0.8, 0.5).Unit
-    let low = Vector3(-0.98, 0.2, 0).Unit
-    let night = Vector3(0, -1, 0)
-    expect(light_in(field, metres(-15, 1.5, -18), high) == 0.25)
-    expect(light_in(field, metres(-15, 1.5, -18), night) == 0.25)
-    expect(light_in(field, metres(-9, 1.5, -20), low) == 0.55)
-    expect(light_in(field, metres(-3, 1.5, 3), high) == 1)
-    expect(light_in(field, metres(-3, 1.5, 3), night) == 1)
+    let light = |at: Vector3, sun: Vector3| light_in(field, at, sun)
+    let sun = Vector3(0, 1, 1).Unit
+    expect(light(metres(4, 0.1, 32), sun) == 1)
+    expect(light(metres(-15, 1.5, -18), sun) == 0.25)
+
+    -- The south wall's far side, and its near one.
+    expect(light(metres(0, 0.5, 37.6), sun) == 0.55)
+    expect(light(metres(0, 0.5, 38.4), sun) == 1)
+
+    -- At night nothing throws a shadow, and it is still darker under a roof.
+    expect(light(metres(0, 0.5, 37.6), -sun) == 1)
+    expect(light(metres(-15, 1.5, -18), -sun) == 0.25)
 
     let way = Vector3(-0.8, 0, 0.6)
     let board = field.struck(metres(-8, 1.5, -21), metres(-8, 1.5, -21) + way * 5 * METRE)!

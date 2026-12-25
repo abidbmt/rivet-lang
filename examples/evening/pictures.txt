@@ -1,0 +1,8 @@
+# Six pictures of each build, always the same, to lie beside the last build's: python3 tools/watch.py examples/evening --six
+# The second at which each is taken, its camera, and what one sees. Change none without a reason: the last build's was taken here.
+24  the game's  what a new player sees first
+29  at -2492.3 5.8 115.3 to -2455.4 3.3 130.7  the truck in the camp
+34  at -853.2 5.8 68.5 to -813.2 5.9 70.1  the first wall, with the tree
+39  at -669.0 5.8 92.1 to -633.6 5.9 110.6  the field before the farm
+44  at -568.2 5.8 173.2 to -532.5 6.3 191.1  the lane between the hedges, to the house
+49  at -2478 7 106 to -2470 5 122  the squad on the truck, from close by

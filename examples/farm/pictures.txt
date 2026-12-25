@@ -1,0 +1,8 @@
+# Six pictures of each build, always the same, to lie beside the last build's: python3 tools/watch.py examples/farm --six
+# The second at which each is taken, its camera, and what one sees. Change none without a reason: the last build's was taken here.
+24  the game's  what a new player sees first
+29  on soldier from 5 4 -8  a soldier from close by, from the front
+34  at -30.8 5.8 80.8 to -2.0 5.6 53.0  the barn and the house, from the lane
+39  at 34 7 40 to 36 9 -6  the front of the house, with the yard
+44  at -20.0 5.8 137.4 to -12.7 5.9 98.1  the farm over the grass, from the way in
+49  at 14 4.5 74 to 4 2.7 87.5  a hedge from close by

@@ -374,6 +374,14 @@ return RunService.Heartbeat:Wait() > 0.45
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## Dust and splinters shine in a dark barn
+
+Particles lie in no shadow. The sun lights them behind a wall and under a roof as in the open field, also with a `LightInfluence` of 1, so pale splinters look like sparks there: about four times as bright as the wall they came off. A lower `Brightness` changes nothing, for it counts only at a `LightInfluence` of 0. Make their `Color` darker.
+
+[`rivet.effect`](hits.md#in-a-dark-room) does it for everything it shows, once the game says how much light a place gets.
+
+Seen: 2026-12-25, in a film of shots through the boards of a barn
+
 ## Smoke behind something fast falls into balls
 
 A `ParticleEmitter` gives so many puffs a second (`Rate`), however fast its part flies. At 890 studs a second, 85 of them lie 10 studs apart. Seen from behind it looks whole, and a few seconds later there is a row of balls. More `Rate` helps only up to one speed.
@@ -388,19 +396,35 @@ Give a puff each so many studs instead, with `Rate` 0 and `Emit(1)`: put an `Att
 
 Seen: 2026-12-25, in films on a PC
 
-## Dust glows in a dark room
-
-Particles with `LightInfluence` 1 are lit by the light of their place, but not by the same light as the wall behind them. In a barn of boards 30 cm thick, splinters and dust off a dark wall were four times as bright as the wall's own color in that light, and looked like sparks. So Roblox seems to light them by a coarse grid, in which the day comes through the wall. `Brightness` doesn't help: it counts only at `LightInfluence` 0.
-
-Make their `Color` darker in a room. [`rivet.effect`](hits.md#in-a-dark-room) does it for everything it shows, once the game says how much light a place gets.
-
-Seen: 2026-12-25, in a film on a PC
-
 ## The server ends, and says nothing
 
 An attribute whose name has a letter that English doesn't, `sign.SetAttribute("öl", 3)`, ended the test server four times out of four: no error, no line in the log, and minutes later Roblox said "internal error". A name takes the letters A to Z, digits, `_`, `.`, `-` and `/`, at most 50 of them. With a space or another sign the line stops with an error. So what a player or a builder named doesn't go into one. A field of a `tag struct` always fits, and `rivet test` stops at every other name that Roblox doesn't take.
 
 Seen: 2026-12-25, on 0.751.0.7511605; the weekly check leaves it out, since it would end with it
+
+## The last saves of a full server are refused
+
+A server takes 60 requests a minute to its data stores, and 40 more for each player on it. Once its players are gone it takes what an empty one takes, from the next second on, and forgets what it had saved up. When a full server closes, the saves of everybody who was on it may come just after that. Some wait, and beyond 30 of them Roblox refuses the rest: `StandardWrite request was throttled by game server limits`.
+
+A `saved struct` asks for more room when the server starts, so its last saves fit. A game that uses `DataStoreService` itself does the same, once for each kind:
+
+```rivet
+DataStoreService.SetRateLimitForRequestType(.StandardWrite, 1000, 40)
+```
+
+```luau
+-- Still true?
+local stores = game:GetService("DataStoreService")
+local kind = Enum.DataStoreRequestType.OrderedWrite
+stores:SetRateLimitForRequestType(kind, 6000, 0)
+task.wait(2.5)
+local before = stores:GetRequestBudgetForRequestType(kind)
+stores:SetRateLimitForRequestType(kind, 10, 0)
+task.wait(1.5)
+return before > 100 and stores:GetRequestBudgetForRequestType(kind) <= 30
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
 
 ## Two ways are the same, and the angle between them is no number
 

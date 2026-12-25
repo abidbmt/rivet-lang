@@ -157,7 +157,7 @@ Make it as large as it has to be seen. A bullet's real hole is a dark dot of a f
 
 ## In a dark room
 
-Roblox lights dust and smoke [as if thin walls let the day through](traps.md#dust-glows-in-a-dark-room). Say how much light your rooms get, once for the whole game, and everything that `show` lets fly there is as dark as its wall. What is `bright`, sparks and fire, stays as it is:
+Roblox lights dust and smoke [in a room as in the open field](traps.md#dust-and-splinters-shine-in-a-dark-barn). Say how much light your rooms get, once for the whole game, and everything that `show` lets fly there is as dark as its wall. What is `bright`, sparks and fire, stays as it is:
 
 ```rivet,piece
 client {

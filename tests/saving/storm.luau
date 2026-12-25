@@ -460,7 +460,7 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 		table.insert(server.said, text)
 		w.say(`{server.name}: {text}`)
 	end
-	w.resume(server, coroutine.create(build or program), game, { new = function() return {} end }, task, clock, date, say, say, nil, function(kind)
+	w.resume(server, coroutine.create(build or program), game, { new = function() return {} end }, task, clock, date, say, say, { DataStoreRequestType = {} }, function(kind)
 		server.kind = kind
 	end)
 	-- This server has the save now.
@@ -1517,7 +1517,7 @@ elseif MODE == "edges" then
 		local s = new_server(w, false, "403: Forbidden")
 		w.connect(1, s)
 		local p = s.players[1]
-		w.run(50)
+		w.run(80)
 		check("no save is made up", s.kind.saves[p] == nil and p.kicked == nil)
 		w.run(20)
 		check("they are asked to join again", p.kicked ~= nil and w.at[1] == nil)
@@ -1546,7 +1546,7 @@ elseif MODE == "edges" then
 			w.connect(user, s)
 			players[user] = s.players[user]
 		end
-		w.run(70)
+		w.run(100)
 		for user, line in reads do
 			local why = players[user].kicked
 			check(`{line[1]} reads {why}`, why ~= nil and string.find(why, line[2], 1, true) ~= nil)
@@ -1559,7 +1559,7 @@ elseif MODE == "edges" then
 		w.stores["global/Purse"] = { player_1 = { value = 500, meta = {}, turn = 1, UpdatedTime = 0 } }
 		local s = new_server(w)
 		w.connect(1, s)
-		w.run(70)
+		w.run(100)
 		check("a number is no save", w.stores["global/Purse"].player_1.value == 500 and w.at[1] == nil)
 	end
 

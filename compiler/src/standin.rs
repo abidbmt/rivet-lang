@@ -19,6 +19,7 @@ pub const SERVER: &str = include_str!("standin/server.luau");
 /// More of what a game calls: tweens, parts in a box, groups, stores.
 const CALLS: &str = include_str!("standin/calls.luau");
 const NEAR: &str = include_str!("standin/near.luau");
+const LIMITS: &str = include_str!("standin/limits.luau");
 const TRIG: &str = include_str!("standin/trig.luau");
 
 /// Each player's side of a test, and the network to it.
@@ -258,8 +259,15 @@ pub fn task_file_with(
     } else {
         "local rivet_kept = require(\"./kept\") "
     };
+    // Each test's chance starts from the same number, and the test in the
+    // same frame of the game, so a run is the same each time. On Roblox both
+    // are others each time, as `$RIVET_LUCK` makes them here.
+    let luck = match std::env::var("RIVET_LUCK").map(|l| l.trim().parse::<u32>()) {
+        Ok(Ok(n)) => format!("rivet_s.luck, rivet_s.late = {n}, {} ", n % 60 * 37 % 60),
+        _ => String::new(),
+    };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{luck}{head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
         with_methods(&starting(&crate::tests::task_script(module, i, false)))
     )
@@ -275,7 +283,7 @@ fn starting(task: &str) -> String {
     )
     .replacen(
         "\nif not rivet_ok then",
-        "\nrivet_s.starting = false if not rivet_ok then",
+        "\nrivet_s.starting = false rivet_s.begin() if not rivet_ok then",
         1,
     )
 }
@@ -677,6 +685,7 @@ fn kind(ty: &ApiType) -> char {
 fn write_server(dir: &Path) -> std::io::Result<()> {
     std::fs::write(dir.join("server.luau"), SERVER)?;
     std::fs::write(dir.join("near.luau"), NEAR)?;
+    std::fs::write(dir.join("limits.luau"), LIMITS)?;
     std::fs::write(dir.join("trig.luau"), TRIG)?;
     std::fs::write(dir.join("calls.luau"), CALLS)
 }

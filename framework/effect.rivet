@@ -145,9 +145,9 @@ pub client let budget = if UserInputService.TouchEnabled and not UserInputServic
     Budget()
 }
 
--- How much light a place gets: 1 is under the open sky, 0.25 a quarter of that. Roblox lights particles as if a roof and a
--- thin wall let the day through, so in a dark barn the dust was four times as bright as the wall it came off (filmed on a
--- PC, 2026-12-25). A game with rooms says here what its own walls keep out. What is `bright` stays as it is.
+-- How much light a place gets: 1 is under the open sky, 0.25 a quarter of that. Particles lie in no shadow on Roblox, so in
+-- a dark barn the dust was four times as bright as the wall it came off (filmed on a PC, 2026-12-25). A game with rooms
+-- says here what its own walls keep out. What is `bright` stays as it is.
 pub client var light_at: fn(Vector3) -> number = |_| 1
 
 struct RivetJet {
@@ -328,8 +328,8 @@ client fn by_the_light(burst: Burst) -> bool {
 -- Its colors in so much light. An eye takes a quarter of the light for half as bright, and a color counts as an eye does.
 client fn colors(burst: Burst, light: number) -> ColorSequence {
     let own: [ColorSequenceKeypoint] = (burst.like?.Color ?? ColorSequence.new(burst.color)).Keypoints
-    let dimmed: any = own.map(|key| ColorSequenceKeypoint.new(key.Time, Color3(0, 0, 0).Lerp(key.Value, light ^ 0.45)))
-    ColorSequence.new(dimmed)
+    let shaded: any = own.map(|key| ColorSequenceKeypoint.new(key.Time, Color3(0, 0, 0).Lerp(key.Value, light ^ 0.45)))
+    ColorSequence.new(shaded)
 }
 
 client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {

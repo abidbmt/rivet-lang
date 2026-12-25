@@ -2,6 +2,7 @@ use rivet.sound.{Recording, heard}
 use battle.{with_crew}
 use front.{peace}
 use hit.{Machine}
+use programs.{shot_at}
 use seats.{man_led_by, numbered, take_seat}
 use sounds.{SAYS_DRIVER_HIT, SAYS_GET_OUT, SAYS_GUNNER_HIT, SAYS_HOT, SAYS_JAMMED, SAYS_WATER}
 use vehicle.{Job}
@@ -60,6 +61,9 @@ test("a driver is told that the turret is stuck, and not of the water he sees hi
 
 test("a gunner is told once that the engine is hot, and once that water runs out") {
     let (ana, machine) = await crewed("Ana", 2)
+
+    -- Under fire nobody gets out to mend it.
+    shot_at(man_led_by(ana)!.seat!.car)
     hurt(machine, .TurretRing, 1000)
     machine.engine.heat = 118
     await task.wait(2)
