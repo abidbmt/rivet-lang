@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
 SOUNDS = "/mnt/project-files/rivet/overhaul/trials/*/sound"
-CACHE = os.path.expanduser("~/.cache/rivet-watch")
+CACHE = os.path.expanduser(os.environ.get("WATCH_CACHE", "~/.cache/rivet-watch"))
 FIRST_LINE = ("Not Roblox: its light, materials, effects, frame rate and feel are not here. Skeletons are drawn as bones, "
               "Roblox's own meshes as boxes. What stands where, what moves and what the screen says is the game's own.")
 
@@ -47,6 +47,19 @@ class_methods.AudioPlayer = {
 """
 
 
+# `--play walls`: so many seconds backwards, and then once round.
+WALKS = 3
+WALLS = """    await task.wait(5)
+
+    for _ in 1..{times} {{
+        hold(ana, .S)
+        await task.wait({walks})
+        release(ana, .S)
+        await task.wait(5)
+    }}
+"""
+
+
 def put(path, old, new):
     text = open(path).read()
     if text.count(old) != 1:
@@ -63,9 +76,19 @@ def luau(args):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
     shutil.copy(os.path.join(HERE, os.environ.get("WATCH_BY", "seen.luau")), "seen.luau")
     put("players.luau", "local sides_api = {}\n", "local sides_api = { all = sides }\n")
+    put("server.luau", "\t\trun_due(server)\n\t\tS.tween(server)\n",
+        "\t\tlocal began = S.real_clock()\n\t\trun_due(server)\n\t\tS.tween(server)\n")
+    # The game's own `os.clock` counts frames.
+    put("server.luau", "local os = table.clone(os)\n", "S.real_clock = os.clock\nlocal os = table.clone(os)\n")
     put("server.luau", "\t\t\tS.sides.frame()\n",
-        '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
+        '\t\t\tlocal stepped_at = S.real_clock()\n\t\t\tS.sides.frame()\n'
+        '\t\t\tS.took = { stepped_at - began, S.real_clock() - stepped_at }\n'
+        '\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
+    if os.environ.get("WATCH_WALLS"):
+        shutil.copy(os.path.join(HERE, "walls.luau"), ".")
+        put("server.luau", "\t\t\tS.sides.frame()\n",
+            f'\t\t\tS.walls = S.walls or require("./walls")(S, S.sides, {WALKS})\n\t\t\tS.walls()\n\t\t\tS.sides.frame()\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -81,7 +104,7 @@ def without_tests(code):
     return re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)(\(| fn )[^\n]*\{\n.*?\n\}(?=\n|$)", "\n", code, flags=re.S)
 
 
-def copy_of(game, play, seconds):
+def copy_of(game, play, seconds, walls=False):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
     copy_game(game, folder)
@@ -105,10 +128,13 @@ def copy_of(game, play, seconds):
     # Naming what a screen is laid out from is what puts it in the stand-in's data.
     rust = open(os.path.join(ROOT, "compiler/src/standin.rs")).read()
     screens = re.search(r'const ON_A_SCREEN: &str = "(.*?)";', rust, re.S)[1].replace("\\\n", " ")
-    screens = re.sub(r"\s+", " ", screens)
+    screens = re.sub(r"\s+", " ", screens) + " Enum.UserInputType Enum.UserInputState"
     with open(os.path.join(folder, "watched.rivet"), "w") as f:
-        f.write(f'test("watched") {{\n    let names = "{screens}"\n    let _ = await join("Ana")\n'
-                f'    await task.wait({seconds})\n    expect(names != "")\n}}\n')
+        plays = f"    await task.wait({seconds})\n"
+        if walls:
+            plays = WALLS.format(times=max(1, (seconds - 5) // (WALKS + 5)), walks=WALKS)
+        f.write(f'test("watched") {{\n    let names = "{screens}"\n    let ana = await join("Ana")\n'
+                f'{plays}    expect(names != "" and ana.Name != "")\n}}\n')
     return folder
 
 
@@ -266,6 +292,7 @@ def main():
     ask.add_argument("game")
     ask.add_argument("--play", help="`first`, or a file")
     ask.add_argument("--seconds", type=int, default=180)
+    ask.add_argument("--no-film", action="store_true")
     ask.add_argument("--out", help="the folder the film goes to: the game's build/ by default")
     ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
@@ -273,6 +300,9 @@ def main():
     game = os.path.abspath(ask.game)
     name = os.path.basename(game)
     play = ask.play
+    walls = play == "walls"
+    if walls:
+        play, os.environ["WATCH_WALLS"] = None, "1"
     if play and not os.path.exists(play):
         play = os.path.join(HERE, f"{name}-{ask.play}.rivet")
         if not os.path.exists(play):
@@ -280,7 +310,7 @@ def main():
     out = os.path.abspath(ask.out or os.path.join(game, "build"))
     os.makedirs(CACHE, exist_ok=True)
     os.makedirs(out, exist_ok=True)
-    folder = copy_of(game, play, ask.seconds)
+    folder = copy_of(game, play, ask.seconds, walls)
     record = folder + ".seen"
     if os.path.exists(record):
         os.remove(record)
@@ -288,8 +318,11 @@ def main():
     said = play_it(folder, record)
     if not os.path.exists(record) or os.path.getsize(record) == 0:
         sys.exit("the player's side didn't run:\n" + "\n".join(
-            line for line in said.splitlines() if "warning" not in line)[-3000:])
+            line for line in said.splitlines() if "warning" not in line and not re.match(r" *(\d* *\||help:)", line))[-3000:])
     print(f"played in {time.time() - began:.0f} s")
+    if ask.no_film:
+        print(said[said.rfind("FAIL  watched"):] if "FAIL  watched" in said else "")
+        return
     began = time.time()
     with open(folder + ".json", "w") as f:
         json.dump({"record": record, "models": models(folder), "out": os.path.join(out, name)}, f)

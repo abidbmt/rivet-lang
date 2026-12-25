@@ -2442,6 +2442,17 @@ instance_meta.__index = function(i, key)
 	fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
 end
 instance_meta.__newindex = function(i, key, v)
+	-- Roblox takes `0 / 0` without a word, and then draws or plays nothing there for good. A test says it, at the line.
+	local sum = v
+	if type(v) == "table" and getmetatable(v) == CF then
+		sum = 0
+		for k = 1, 12 do
+			sum += v[k]
+		end
+	end
+	if sum ~= sum then
+		fail(`{key} of {full_name(i)} is set to 0 / 0, which is no number. Roblox takes it without a word, and from then on nothing is seen or heard there. A frame can take 0 seconds, and two places can be one: ask before you divide`)
+	end
 	local r = rec[i]
 	if r.side ~= current then
 		error(`the stand-in let {current.name} set {full_name(i)} of {r.side.name}`)
