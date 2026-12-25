@@ -122,7 +122,6 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 | Nobody is under the ground, jumps, bears ten g, or has less than nothing in a tank | [main.rivet](main.rivet), all the time |
 | Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
 | The wheels one sees stand on the runway | main.rivet |
-| Whoever leaves takes their aircraft along | [left.rivet](left.rivet) |
 
 What one sees is what one hits: trees (their outermost twigs give way), houses, the airfield's sheds and its tower, and another aircraft within 7 m of one's middle, which brings both down.
 
