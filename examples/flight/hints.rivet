@@ -8,7 +8,6 @@ pub enum Hint {
     Faster
     Brake
     Again
-    Empty
     Grip
     Outside
     Nearer
@@ -25,7 +24,6 @@ pub struct Stands {
     unseen: number = 0
     below: bool = false
     throttle: number = 0.77
-    rounds: int = 511
     flown: number = 0
 }
 
@@ -43,7 +41,6 @@ pub struct Hints {
 fn helps(hint: Hint, at: Stands) -> bool {
     match hint {
         Steer => not at.steers
-        Empty => at.rounds == 0
         Again => at.range > 2600
         Below => at.below and at.range < 2600
         Look => at.unseen > 1.5 and at.range < 2600
@@ -64,7 +61,7 @@ pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
         let told = (hints.told[now] ?? 0) + dt
         hints.told[now] = told
 
-        if helps(now, at) and not hints.done.has(now) and (told < LONG or now == .Steer or now == .Empty) {
+        if helps(now, at) and not hints.done.has(now) and (told < LONG or now == .Steer) {
             return now
         }
 
@@ -76,7 +73,7 @@ pub fn next(hints: Hints, at: Stands, dt: number) -> Hint? {
         return nil
     }
 
-    for hint in [Hint.Steer, .Empty, .Again, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Outside] {
+    for hint in [Hint.Steer, .Again, .Below, .Look, .Slower, .Brake, .Faster, .Grip, .Nearer, .Outside] {
         if helps(hint, at) and not hints.done.has(hint) and (hints.told[hint] ?? 0) < LONG {
             hints.now = hint
             return hint
@@ -95,7 +92,6 @@ pub fn words(hint: Hint, mouse: bool) -> string {
         Faster => "It gets away. {if mouse { "Left Shift" } else { "RB" }}: more power"
         Brake => "{if mouse { "Space" } else { "B" }}: brake, or you fly past it"
         Again => "Lost it? {if mouse { "R" } else { "Start" }} puts you behind it again"
-        Empty => "No rounds left. {if mouse { "R" } else { "Start" }} starts anew"
         Grip => "M: the mouse becomes the stick itself, and M again the circle"
         Outside => "{if mouse { "V" } else { "Y" }}: see it from outside"
         Nearer => "{if mouse { "Hold the right mouse button" } else { "Press the left stick" }}: look closer"
@@ -130,7 +126,7 @@ test("one hint at a time, each until it was done, and none for who knows") {
     -- Out of sight: told for nine seconds, and then no more.
     fly(Stands(steers: true, range: 600, unseen: 3), 60)
     expect(said.len() == 3)
-    fly(Stands(steers: true, range: 600, rounds: 0), 5)
+    fly(Stands(steers: true, range: 3000), 5)
     print(said.join("\n"))
     expect(said.len() == 4)
 }

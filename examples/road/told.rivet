@@ -4,7 +4,7 @@ use arena.{SLOW, me, screen}
 use crew.{muzzle}
 use dashboard.{why}
 use front.{orders}
-use ground.{my_ground}
+use ground.{ground}
 use miss.{why_missed}
 use numbers.{METRE}
 use picture.{wide}
@@ -147,7 +147,7 @@ client fn falls_short(found: Aboard, man: Man) -> bool {
 
     let (rise, _) = laid(turret.shells[man.gun.shell], far)
     let to = from + way * far - Vector3(0, math.tan(rise) * far, 0)
-    (meets(my_ground, from, to, fine: 1.5) ?? far) < far - 6
+    (meets(ground, from, to, fine: 1.5) ?? far) < far - 6
 }
 
 -- The explosive shell bursts on armour and does it nothing: whoever has it in the gun and an armoured car before it is told.
@@ -262,7 +262,7 @@ client fn show_orders(camera: Camera) {
     place_at = nil
 
     -- Near it, and through the sight, he looks at them and not at a mark.
-    let at = my_ground.on_road(orders.at) + Vector3(0, 7, 0)
+    let at = ground.on_road(orders.at) + Vector3(0, 7, 0)
 
     if (orders.left > 0 or orders.open) and zoom == 0 and (at - camera.CFrame.Position / METRE).Magnitude > 60 {
         let (there, far) = shown(camera, at)

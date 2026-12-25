@@ -4,7 +4,7 @@ use dashboard.{read_dials}
 use drawn.{draw_all}
 use front.{new_car, run_front}
 use fumes.{draw_fumes}
-use ground.{my_ground}
+use ground.{ground}
 use hear.{hear}
 use measure.{note}
 use picture.{draw_picture}
@@ -87,5 +87,5 @@ client {
     show_sky()
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
-    await build(my_ground)
+    await build(ground)
 }

@@ -1,6 +1,6 @@
 use aboard.{Aboard, aboard}
 use arena.{screen}
-use ground.{Cover, my_ground}
+use ground.{Cover, ground}
 use numbers.{METRE}
 use rivet.sky.{sky}
 
@@ -79,7 +79,7 @@ fn dusty(cover: Cover) -> number {
 client fn raised(found: Aboard) -> number {
     let at = found.at.Position / METRE
     let fast = (found.car.motion.speed.Magnitude - SLOWEST) / (FULL - SLOWEST)
-    math.clamp(fast, 0, 1.4) * dusty(my_ground.cover(at.X, at.Z)) * (1 - sky.air().wet)
+    math.clamp(fast, 0, 1.4) * dusty(ground.cover(at.X, at.Z)) * (1 - sky.air().wet)
 }
 
 pub client fn draw_dust() {
