@@ -133,7 +133,7 @@ fn a_kept_moment_plays_again() {
             "--game",
             "tests/here",
         ])
-        .args(["--by", "tests/here/opens.txt", "--out"])
+        .arg("--out")
         .arg(&folder)
         .current_dir(repo())
         .env("RIVET", env!("CARGO_BIN_EXE_rivet"))

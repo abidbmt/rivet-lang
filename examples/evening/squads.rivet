@@ -18,6 +18,7 @@ let FEW = 4             -- so many left in a fight fall back
 let ENOUGH = 7          -- and so many go on again
 let SAME = 40 * METRE     -- two orders to places this near are the same
 let NEAR = 120 * METRE  -- who is farther than this from the leader is in no fight of his
+let RUNS_TO = 110 * METRE  -- attackers run until they are this near to the place they come for
 let LAGS = 30 * METRE   -- and a player who is this far behind is waited for,
 let WAITS = 20          -- so many seconds,
 let WAITS_AGAIN = 70    -- and not again before so many
@@ -234,7 +235,9 @@ pub fn march(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     }
 
     if (goal - leader.at).Magnitude > THERE {
-        leader.task = .Go(squad.way[squad.leg], false)
+        -- Those who come for a place run until they are in reach of who holds it.
+        let runs = squad.side == .North and (goal - leader.at).Magnitude > RUNS_TO
+        leader.task = .Go(squad.way[squad.leg], runs)
         return
     }
 
@@ -291,6 +294,8 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         return
     }
 
+    let runs = if let Go(_, run) = leader.task { run } else { false }
+
     for (i, man) in others.enumerate() {
         let steps = trail.len() - math.floor(i * SPACING / TRAIL_STEP)
 
@@ -313,7 +318,7 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         let side = if way.Magnitude > 0.1 { way.Unit.Cross(Vector3.yAxis) * (if i % 2 == 0 { 1.6 } else { -1.6 }) * METRE } else { Vector3.zero }
         let to = if ways.field.blocked(behind + side, METRE / 2, 1, 5) { behind } else { behind + side }
         let far = (to - man.at).Magnitude
-        man.task = if far < 1.5 * METRE { .Rest } else { .Go(to, far > 14 * METRE) }
+        man.task = if far < 1.5 * METRE { .Rest } else { .Go(to, runs or far > 14 * METRE) }
     }
 }
 

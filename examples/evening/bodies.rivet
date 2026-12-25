@@ -334,10 +334,14 @@ pub fn move_bodies(evening: Evening, tick: int) {
                     hands.crouch = false
                     hands.aim = false
                 } else if not aim_at(evening, field, body.who, man, body.aim, if behind { look } else { nil }, tick) {
-                    -- One in three looks over what is there, the others wait on the knee. They look another way now and
-                    -- then, and not without end: whoever turns has to be told to everybody near.
+                    -- One in three looks over what is there, the others wait on the knee. Before anybody comes two of
+                    -- three stand and watch and change places seldom, and all are down at the first bullet. They look another
+                    -- way now and then, and not without end: whoever turns has to be told to everybody near.
                     let eased = evening.squad_of(body.who)?.eased == true and not behind
-                    hands.crouch = not eased and tick // (RATE * 4) % 3 != body.who.id % 3
+                    let watches = body.who.foe == 0
+                    let turn_of = tick // (RATE * if watches { 15 } else { 4 }) % 3 == body.who.id % 3
+                    let ducks = watches and body.who.scared > evening.clock
+                    hands.crouch = not eased and (ducks or turn_of == watches)
 
                     if body.who.foe != 0 {
                         -- Where a mate says somebody is, or he himself saw him go behind something.
@@ -372,11 +376,13 @@ fn change_way(body: Program) {
 }
 
 -- Whoever is shot at in the open lies down for some seconds, and fires from there if they see somebody. On the way they do
--- so only when they are hit, with far to go. Gives whether that is all they do in this step.
+-- so only when they are hit, with far to go. Theirs go on the knee instead, and get up to run: who lies in the high crop
+-- is seen by no player who fires at them. Gives whether that is all they do in this step.
 fn lies_down(evening: Evening, body: Program, tick: int) -> bool {
     let who = body.who
     let hands = body.man.hands.legs
     let hit = hit_now(who, evening.clock)
+    let theirs = who.side == .North
 
     let open = match who.task {
         Post(at, _, behind) => not behind and not far_from(body, at, METRE) and (hit or who.scared > evening.clock)
@@ -385,7 +391,7 @@ fn lies_down(evening: Evening, body: Program, tick: int) -> bool {
         _ => false
     }
 
-    if body.man.near.body.climb != nil {
+    if body.man.near.body.climb != nil or (theirs and who.moves()) {
         return false
     }
 
@@ -397,7 +403,7 @@ fn lies_down(evening: Evening, body: Program, tick: int) -> bool {
         return false
     }
 
-    hands.prone = true
+    hands.prone = not theirs
     hands.crouch = true
 
     if not aim_at(evening, field, who, body.man, body.aim, nil, tick) and who.foe != 0 {

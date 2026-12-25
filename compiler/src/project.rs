@@ -1321,13 +1321,24 @@ pub fn place_parts(dir: &Path) -> Result<PlaceParts, String> {
 /// Compiles a project into its build folder. On a mistake, the errors as the
 /// `rivet` command prints them, and the build folder as it was.
 pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
-    build_for(dir, level, false)
+    build_for(dir, level, For::Players)
 }
 
-/// `build`, and with `studio`, the build `rivet dev` sends to Studio alone:
-/// each `@file` not in `assets.lock` is its copy in Studio's content folder,
-/// which `Built::in_studio` lists for `rivet dev` to make.
-pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String> {
+/// Who a build is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum For {
+    Players,
+    /// `rivet dev`'s, which goes to Studio alone: each `@file` not in
+    /// `assets.lock` is its copy in Studio's content folder, which
+    /// `Built::in_studio` lists for `rivet dev` to make.
+    Studio,
+    /// Whoever tries the game in Studio, with a slider for each named number
+    /// (`tune::sliders`).
+    Trying,
+}
+
+pub fn build_for(dir: &Path, level: Level, who: For) -> Result<Built, String> {
+    let studio = who == For::Studio;
     let dir = dir
         .canonicalize()
         .map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -1357,6 +1368,7 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
         }
         file.in_studio = Some(folder);
     }
+    file.sliders = who == For::Trying;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
     let (place, mut kept) = place_parts(&dir)?;
@@ -1446,12 +1458,18 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
             }
         }
     }
+    if who == For::Trying {
+        let (server, client) =
+            crate::tune::sliders::scripts(&dir, &name, &file, &sides.numbers, &sides.code)?;
+        scripts.extend(server);
+        client_scripts.extend(client);
+    }
     let layout = file
         .packages
         .as_ref()
         .map(|p| p.layout.clone())
         .unwrap_or_default();
-    let client_packages = if client_scripts.is_empty() {
+    let client_packages = if sides.client.is_none() {
         None
     } else {
         layout.client.clone()
@@ -2024,7 +2042,23 @@ pub fn place(
     template: Option<&Path>,
     archive: bool,
 ) -> Result<Outputs, String> {
-    let built = build(dir, level)?;
+    place_for(dir, level, template, archive, For::Players)
+}
+
+/// `place`, for whoever it is built for.
+pub fn place_for(
+    dir: &Path,
+    level: Level,
+    template: Option<&Path>,
+    archive: bool,
+    who: For,
+) -> Result<Outputs, String> {
+    if who == For::Trying && is_plugin(dir)? {
+        return Err(
+            "a Studio plugin has no match to turn numbers in: `--sliders` is for a game".into(),
+        );
+    }
+    let built = build_for(dir, level, who)?;
     if is_plugin(dir)? {
         if template.is_some() || archive {
             return Err(

@@ -1,0 +1,12 @@
+use rivet.here.{Moments, moment_key}
+use arena.{arena, screen}
+use wheels.{trucks}
+
+-- In Studio, U keeps the last 15 seconds for whoever mends the evening: the soldiers, and the truck beside them.
+
+Moments(host: arena).keep()
+Moments(host: trucks).keep()
+
+client {
+    moment_key(screen)
+}

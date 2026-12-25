@@ -1,0 +1,11 @@
+# What a player finds first on the panel of a build made with `rivet place --sliders`. The computer drivers learned the
+# lap with the numbers in numbers.rivet, so with others they fall more often.
+[sliders]
+"STANDS[1].far" = "How far the camera stands behind the car"
+"STANDS[1].high" = "How high it stands"
+"STANDS[1].wide" = "How wide it sees, 40 to 110"
+"STANDS[1].quick" = "How quickly it comes round, 1 to 40"
+TURN_IN = "How far the tail comes out with A and D, 0.2 to 1.5"
+NOSE_QUICK = "How quickly the nose comes round, 0.5 to 10"
+TURBINE = "How hard the turbine pushes, 5 to 80"
+PRESS = "How hard the air presses the car down, 5 to 100"

@@ -70,6 +70,23 @@ fn apart(now: any, was: any, path: string, into: [string]) {
     }
 }
 
+-- The hands of each step, one after the other.
+fn hands_of[H](taped: HereTaped, sends: Sending[H]) -> [H] {
+    let b = buffer.fromstring(taped.hands)
+    let all: [H] = []
+    var at = 0
+    var before: H? = nil
+
+    for _ in 1..taped.count {
+        let (hands, next) = sends.read(b, at, before)
+        all.push(hands)
+        before = hands
+        at = next
+    }
+
+    all
+}
+
 -- The step it begins with: the first at which all of the player's thing was written down.
 fn first_of(checks: [HereCheck]?, first: int) -> int {
     checks?.first()?.tick ?? first
@@ -86,10 +103,18 @@ pub struct Reopened[N, O, K, H, E] {
     -- Which types the game had then, by `shape_of`. 0 if that wasn't written down.
     shape: int = 0
 
+    -- For a second arena, such as a game's vehicles: how many steps before the press the first one begins, by its
+    -- `leads()`. Then all of it goes as it went, and nothing is led by the player's hands.
+    beside: int? = nil
+
     -- The step of this server at which the moment begins: until then everybody stands as they did in its first.
     starts: int = 12 * RATE
     part_sends: Sending[HereServer[N, E]]
+    hands_sends: Sending[H]
     part: HereServer[N, E]? = nil
+
+    -- The hands of each vehicle, by its id: from which step, and one after the other.
+    vehicles: [int: (int, [H])] = [:]
     first: int = 0
     scene: Scene[N, O, K, H, E]? = nil
     checks: [int: HereCheck] = [:]
@@ -115,6 +140,18 @@ pub struct Reopened[N, O, K, H, E] {
         let mine = part.taped.find(|taped| taped.id == part.me)
         self.first = first_of(mine?.checks, part.first)
 
+        for taped in part.taped {
+            if taped.id != part.me or self.beside != nil {
+                self.vehicles[taped.id] = (taped.from, hands_of(taped, self.hands_sends))
+            }
+        }
+
+        if let beside = self.beside {
+            self.first = part.pressed - beside
+            part.me = 0
+            return part
+        }
+
         if let mine = mine {
             for check in mine.checks {
                 self.checks[check.tick] = check
@@ -122,6 +159,24 @@ pub struct Reopened[N, O, K, H, E] {
         }
 
         part
+    }
+
+    -- How many steps before the press it begins.
+    fn leads(self) -> int {
+        self.read().pressed - self.first
+    }
+
+    -- All of it, for a player who has just come.
+    fn begin(self, player: Player) {
+        -- After the game's own lines for one who comes.
+        await task.wait()
+        self.play(player)
+
+        if self.beside == nil {
+            self.tell()
+            await task.wait(30)
+            self.tell_others()
+        }
     }
 
     -- The step of then that a step of this server shows.
@@ -139,6 +194,7 @@ pub struct Reopened[N, O, K, H, E] {
             return
         }
 
+        workspace.SetAttribute("Reopened", true)
         let part = self.read()
         let real = host.rules.step
 
@@ -186,6 +242,12 @@ pub struct Reopened[N, O, K, H, E] {
             later(near, tick - then)
             host.rules.near_walks.wind(near, host.clock, tick)
             here!.near = near
+
+            if let (from, all) = self.vehicles[thing.id] {
+                if all.len() > 0 {
+                    put_on(here!.hands, all[math.clamp(then - from + 1, 1, all.len())], false)
+                }
+            }
         }
 
         for thing in host.at.all.copy() {
@@ -247,7 +309,7 @@ pub struct Reopened[N, O, K, H, E] {
         let part = self.read()
         let scene = self.scene!
         let ago = |tick: int| string.format("%6.2f", (tick - part.pressed) / RATE)
-        print("HERE pressed at step {part.pressed}, kept {part.first} to {part.till}; the player is thing {part.me}, with {part.taped.len()} players in it")
+        print("HERE pressed at step {part.pressed}, kept {part.first} to {part.till}; the player is thing {part.me}, with {part.taped.filter(|taped| taped.checks.len() > 0).len()} players in it")
 
         if let place = self.host.rules.place {
             let had = scene.had(math.min(part.pressed, part.till))
@@ -310,6 +372,72 @@ pub struct Reopened[N, O, K, H, E] {
 -- The player's side
 ------------------------------------------------------------------------
 
+-- What a player's screen had, for whoever reads it. Times are seconds before and after the press.
+fn tell_part(part: HereScreen, frames: [HereFrame]) {
+    let at = |ago: number| string.format("%6.2f", part.pressed_ago - ago)
+    print("HERE the screen was {part.size}, {frames.len()} frames")
+    let seconds: [int: [number]] = [:]
+    var before: HereFrame? = nil
+    var went = 0.0
+
+    for frame in frames {
+        if let last = before {
+            let second = math.floor(part.pressed_ago - frame.ago)
+            seconds[second] = seconds[second] ?? []
+            seconds[second]!.push((last.ago - frame.ago) * 1000)
+
+            if frame.backs > last.backs {
+                print("HERE at {at(frame.ago)} the server put the player right")
+            }
+
+            let moved = (frame.eye.Position - last.eye.Position).Magnitude
+
+            -- One that goes fast all the time doesn't jump.
+            if moved > 3 and moved > went * 3 {
+                print("HERE at {at(frame.ago)} the eye went {string.format("%.1f", moved)} studs from one frame to the next")
+            }
+
+            went = moved
+        }
+
+        before = frame
+    }
+
+    for second in math.floor(part.pressed_ago - (frames.first()?.ago ?? 0))..math.floor(part.pressed_ago) {
+        if let all = seconds[second] {
+            var most = 0.0
+
+            for ms in all {
+                most = math.max(most, ms)
+            }
+
+            print("HERE at {string.format("%6d", second)} {all.len()} frames in the second, the slowest {string.format("%.1f", most)} ms")
+        }
+    }
+
+    for key in part.keys {
+        print("HERE at {at(key.ago)} {key.key} {if key.down { "down" } else { "up" }}")
+    }
+
+    for sound in part.sounds {
+        print("HERE at {at(sound.ago)} heard {sound.file}, {sound.says}, by {sound.by}, loud {string.format("%.2f", sound.loud)}{if let place = sound.at { ", from {said(place)}" } else { "" }}{if sound.played { "" } else { ", left out for others" }}")
+    }
+
+    for one in part.words {
+        print("HERE at {at(one.ago)} the screen says: {one.words.join(" / ")}")
+    }
+
+    for one in part.wrong {
+        print("HERE at {at(one.ago)} the player's side said: {one.text}")
+    }
+}
+
+-- The same of a game that has no arena, from the lines alone.
+pub fn tell_screen(lines: [string]) {
+    let part = screen_part(bytes_in(lines))
+    tell_part(part, frames_in(part.frames))
+}
+
 pub struct ReopenedScreen[N, O, K, H, E] {
     screen: Screen[N, O, K, H, E]
     server: [string]
@@ -334,17 +462,8 @@ pub struct ReopenedScreen[N, O, K, H, E] {
         self.first = first_of(mine?.checks, part.first)
 
         if let mine = mine {
-            let b = buffer.fromstring(mine.hands)
             self.from = mine.from
-            var at = 0
-            var before: H? = nil
-
-            for _ in 1..mine.count {
-                let (hands, next) = self.hands_sends.read(b, at, before)
-                self.hands.push(hands)
-                before = hands
-                at = next
-            }
+            self.hands = hands_of(mine, self.hands_sends)
         }
 
         let part = screen_part(bytes_in(self.lines))
@@ -409,10 +528,9 @@ pub struct ReopenedScreen[N, O, K, H, E] {
         camera.FieldOfView = was.view
     }
 
-    -- What the player's screen had, for whoever reads it. Times are seconds before and after the press.
+    -- What the player's screen had, for whoever reads it.
     fn tell(self) {
         let part = self.part ?? return
-        let at = |ago: number| string.format("%6.2f", part.pressed_ago - ago)
         var had = ""
 
         for (i, hands) in self.hands.enumerate() {
@@ -425,56 +543,37 @@ pub struct ReopenedScreen[N, O, K, H, E] {
             }
         }
 
-        print("HERE the screen was {part.size}, {self.frames.len()} frames")
-        let seconds: [int: [number]] = [:]
-        var before: HereFrame? = nil
+        tell_part(part, self.frames)
+    }
 
-        for frame in self.frames {
-            if let last = before {
-                let second = math.floor(part.pressed_ago - frame.ago)
-                seconds[second] = seconds[second] ?? []
-                seconds[second]!.push((last.ago - frame.ago) * 1000)
+    -- All of it: the hands of then instead of this player's own, and the eye of then after all that the game draws. A
+    -- game that turns its own eye by whatever plays it calls `wear` there, and says that it `leads`.
+    fn begin(self, leads: bool = false) {
+        self.open()
+        self.tell()
 
-                if frame.backs > last.backs {
-                    print("HERE at {at(frame.ago)} the server put the player right")
-                }
-
-                let moved = (frame.eye.Position - last.eye.Position).Magnitude
-
-                if moved > 3 {
-                    print("HERE at {at(frame.ago)} the eye went {string.format("%.1f", moved)} studs from one frame to the next")
-                }
+        spawn {
+            -- The game's own come first: its last file may set them, which runs after this one.
+            while self.screen.read == nil or self.screen.drawn == nil {
+                await task.wait()
             }
 
-            before = frame
-        }
-
-        for second in math.floor(part.pressed_ago - (self.frames.first()?.ago ?? 0))..math.floor(part.pressed_ago) {
-            if let all = seconds[second] {
-                var most = 0.0
-
-                for ms in all {
-                    most = math.max(most, ms)
-                }
-
-                print("HERE at {string.format("%6d", second)} {all.len()} frames in the second, the slowest {string.format("%.1f", most)} ms")
+            if not leads {
+                self.screen.read = |tick| self.wear(self.screen.hands, tick)
             }
-        }
 
-        for key in part.keys {
-            print("HERE at {at(key.ago)} {key.key} {if key.down { "down" } else { "up" }}")
-        }
+            let draw = self.screen.drawn!
 
-        for sound in part.sounds {
-            print("HERE at {at(sound.ago)} heard {sound.file}, {sound.says}, by {sound.by}, loud {string.format("%.2f", sound.loud)}{if let place = sound.at { ", from {said(place)}" } else { "" }}{if sound.played { "" } else { ", left out for others" }}")
-        }
+            self.screen.drawn = |dt| {
+                draw(dt)
+                self.look()
+            }
 
-        for one in part.words {
-            print("HERE at {at(one.ago)} the screen says: {one.words.join(" / ")}")
-        }
+            while self.screen.at.tick < self.starts + self.hands.len() + RATE // 2 {
+                await task.wait()
+            }
 
-        for one in part.wrong {
-            print("HERE at {at(one.ago)} the player's side said: {one.text}")
+            self.tell_off()
         }
     }
 
