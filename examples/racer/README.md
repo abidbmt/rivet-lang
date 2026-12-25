@@ -27,7 +27,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [shape.rivet](shape.rivet), [draw.rivet](draw.rivet) | Shapes made of numbers, and those put on Roblox |
 | [hear.rivet](hear.rivet), [voice.rivet](voice.rivet), [sounds.rivet](sounds.rivet) | What the driver hears, how the motor and the jet sound, and the recordings |
 | [log.rivet](log.rivet), [meter.rivet](meter.rivet), [rig.rivet](rig.rivet), [record.rivet](record.rivet) | The measured version: what each screen drew against what was true |
-| [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands |
+| [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands, seven computer drivers stay on the road |
 | [art/](art/car2.py) | The car's shape and the evening sky, and the scripts that make them, [car2.py](art/car2.py) and [dusk.py](art/dusk.py) |
 
 **To publish it,** its game needs "Allow Mesh / Image APIs" on (Experience Settings, Security), since each player's machine makes the road itself. Studio needs nothing.
