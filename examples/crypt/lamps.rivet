@@ -24,6 +24,9 @@ let MOON = Color3.fromRGB(150, 186, 255)
 -- From the foot of a torch's wall to its flame.
 pub let FLAME = Vector3(0, 2.62, 0.26) * METRE
 
+-- Its light stands further from the wall than its flame does, or the wall beside it would stay dark.
+pub let LIGHT = Vector3(0, 2.7, 0.6) * METRE
+
 -- From the floor to the candles of a ring.
 pub let RING = Vector3(0, 3.6, 0) * METRE
 
@@ -56,7 +59,7 @@ client var eyes: PointLight? = nil
 
 client fn burn(at: CFrame, parent: Instance, number: int) {
     let place = spot(at * CFrame(FLAME), parent)
-    let light = PointLight(Range: 12 * METRE, Brightness: 1.5, Color: FIRE, Shadows: true, Parent: place)
+    let light = PointLight(Range: 12 * METRE, Brightness: 1.5, Color: FIRE, Shadows: true, Parent: spot(at * CFrame(LIGHT), parent))
     fires.push(Fire(light: light, bright: 1.5, beat: number * 7.3))
 
     ParticleEmitter(

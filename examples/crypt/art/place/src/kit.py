@@ -188,6 +188,12 @@ def vault(seed=60, half=3.0, rise=3.0, n=11, far=0.75):
                     if side < 0:
                         f = [x[::-1] for x in f]
                     h.add(Q, f, [c * rng.uniform(0.9, 1.04) for _ in range(5)] + [c * 0.25] * 4)
+        # the mortar behind the stones closes the joints and holds the light
+        for side in (1, -1):
+            for x0, x1 in zip(cut, cut[1:]):
+                V = [(side * x, SPRING + arch(x, half, rise) + 0.035, z) for x, z in ((x0, x0), (x0, half), (x1, half), (x1, x1))]
+                f = [(0, 1, 2), (0, 2, 3)]
+                h.add(np.array(V, float) @ R.T, f if side > 0 else [x[::-1] for x in f], STONE * 0.4)
     # it is seen from below
     P = np.array(h.v)
     G = []
@@ -469,7 +475,7 @@ for k in range(2):
 
 def earth(seed):
     h, rng = Heap('CryptEarth'), np.random.default_rng(seed)
-    n = 7
+    n = 15
     g = np.linspace(-H, H, n)
     bump = np.zeros((n, n))
     bump[1:-1, 1:-1] = rng.uniform(-0.012, 0.0, (n - 2, n - 2))
@@ -480,5 +486,4 @@ def earth(seed):
     return h
 
 
-for k in range(2):
-    kit[f'Earth{k + 1}'] = earth(97 + k)
+kit['Earth'] = earth(97)  # stretched over a whole room, so that no square shows

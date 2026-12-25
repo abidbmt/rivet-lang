@@ -1,5 +1,5 @@
 use built.{Masonry}
-use lamps.{FLAME, RING}
+use lamps.{LIGHT, RING}
 use map.{CELL, DEEP, WIDE, is_stone, square}
 use masonry.{Piece, plan_crypt}
 use numbers.{METRE}
@@ -58,7 +58,13 @@ test("every wall of the map has its stone, and every open square its floor") {
 
     for piece in plan.pieces {
         if is_one(piece, ["Flags", "Earth", "Tiles"]) {
-            floors[square(piece.at.X) + square(piece.at.Z) * WIDE] += 1
+            let half = piece.stretch / 2 - Vector3(0.5, 0, 0.5)
+
+            for column in square(piece.at.X - half.X * CELL)..square(piece.at.X + half.X * CELL) {
+                for row in square(piece.at.Z - half.Z * CELL)..square(piece.at.Z + half.Z * CELL) {
+                    floors[column + row * WIDE] += 1
+                }
+            }
         }
     }
 
@@ -183,7 +189,7 @@ test("no light goes through a wall") {
     let plan = plan_crypt()
     let meets = casting()
     let leaks: [string] = []
-    let lamps = plan.torches.map(|at| at * FLAME)
+    let lamps = plan.torches.map(|at| at * LIGHT)
 
     for ring in plan.rings {
         lamps.push(ring * RING)
