@@ -281,6 +281,23 @@ client fn i_lead() -> bool {
 
 Seen: 2026-12-25, on Roblox's page
 
+## Roblox takes your game down for a name
+
+What a player types for others to see, as a boat's name or a wish on a sign, has to go through Roblox's filter first. A game that leaves it out [is removed until it does](https://create.roblox.com/docs/ui/text-filtering), and nothing says so while you build it. Roblox's own chat asks by itself; everything else asks here:
+
+```rivet,new
+use rivet.typed.{filtered}
+
+synced var sign = "Welcome"
+
+@limit(per_second: 1, words: 40)
+server remote fn write(player: Player, words: string) {
+    sign = await filtered(player, words) ?? return
+}
+```
+
+Seen: 2026-12-25, on Roblox's page
+
 ## Told on other pages
 
 - Models are white, then their pictures pop in: [Loading](loading.md).

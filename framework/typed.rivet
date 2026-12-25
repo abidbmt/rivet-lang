@@ -1,0 +1,27 @@
+-- What a player typed, as others may see it: Roblox's filter puts `#` for what it doesn't allow. Roblox takes a game down
+-- that shows a name or a wish without asking it. It waits for Roblox. How to use it: docs/guides/text.md.
+--
+--     use rivet.typed.{filtered}
+--
+--     synced var sign = "Welcome"
+--
+--     server remote fn write(player: Player, words: string) {
+--         sign = await filtered(player, words) ?? return
+--     }
+
+fn asked(player: Player, text: string) -> Result[string, string] {
+    let result = try await TextService.FilterStringAsync(text, player.UserId) ?? return Err("no answer")
+    Ok(try await result.GetNonChatStringForBroadcastAsync())
+}
+
+-- `nil` when Roblox can't be asked, as in a test, whose players have no account, or when the player has left: then nobody
+-- but them may see it.
+pub fn filtered(player: Player, text: string) -> string? {
+    match await asked(player, text) {
+        Ok(shown) => shown
+        Err(problem) => {
+            print("Roblox's filter didn't answer, so what a player typed isn't shown: {problem}")
+            nil
+        }
+    }
+}

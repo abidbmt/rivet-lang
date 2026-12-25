@@ -158,6 +158,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/text.rivet"),
     ),
     (
+        "rivet/typed.rivet",
+        include_str!("../../framework/typed.rivet"),
+    ),
+    (
         "rivet/time.rivet",
         include_str!("../../framework/time.rivet"),
     ),
