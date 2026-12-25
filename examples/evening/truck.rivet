@@ -116,12 +116,12 @@ let FRONT_FIRST = [2, 1, 4, 3, 6, 5, 8, 7]
 -- The feet of whoever sits there, measured from the truck: two benches, four on each, and the wheel.
 pub fn seat_at(seat: int) -> CFrame {
     if seat == WHEEL {
-        return CFrame(Vector3(-0.5, 0.75, -2) * METRE)
+        return CFrame(Vector3(-0.45, 0.7, -0.78) * METRE)
     }
 
     let left = seat % 2 == 1
     let row = (seat - 1) // 2
-    CFrame(Vector3(if left { -0.65 } else { 0.65 }, 0.75, -0.6 + row * 0.95) * METRE) * CFrame.Angles(0, if left { -math.pi / 2 } else { math.pi / 2 }, 0)
+    CFrame(Vector3(if left { -0.68 } else { 0.68 }, 1.04, 0.98 + row * 0.54) * METRE) * CFrame.Angles(0, if left { -math.pi / 2 } else { math.pi / 2 }, 0)
 }
 
 pub struct Truck {
@@ -182,7 +182,7 @@ pub struct Truck {
 
     -- Where one climbs into the cab.
     fn door(self, clock: number) -> Vector3 {
-        (self.place(clock) * CFrame(-2 * METRE, 0, -2 * METRE)).Position
+        (self.place(clock) * CFrame(-2 * METRE, 0, -1 * METRE)).Position
     }
 
     -- Beside its bed, where whoever sees the others on stands.

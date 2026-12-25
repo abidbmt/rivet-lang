@@ -1,14 +1,40 @@
 use rivet.window.{fit, room}
 
--- The one line of words on the screen. Everything else a player has to see or hear for themselves.
+-- The words on the screen: what is said now, and above it what was said just before, while nobody can have read it
+-- yet. Everything else a player has to see or hear for themselves.
 
 pub client var line = ""
+client var before = ""
+
+-- Which line this is, and when it came.
+client var number = 0
+client var came = 0.0
+
+-- Seconds to look at a line, and for each of its letters.
+client let LOOKS = 1.5
+client let LETTER = 0.045
 
 pub client fn say(text: string, seconds: number) {
+    let left = came + LOOKS + LETTER * string.len(line) - time()
+
+    if line != "" and line != text and left > 0 {
+        let kept = line
+        before = kept
+
+        after(left) {
+            if before == kept {
+                before = ""
+            }
+        }
+    }
+
+    number += 1
+    let mine = number
     line = text
+    came = time()
 
     after(seconds) {
-        if line == text {
+        if number == mine {
             line = ""
         }
     }
@@ -16,6 +42,12 @@ pub client fn say(text: string, seconds: number) {
 
 pub client fn silent() {
     line = ""
+    before = ""
+}
+
+-- All that stands there, for the screen and for a test.
+pub client fn words() -> string {
+    if before == "" or line == "" { "{before}{line}" } else { "{before}\n{line}" }
 }
 
 -- The words' middle and width: left of the touch buttons, except on a phone held upright, which has no room there.
@@ -37,8 +69,8 @@ client fn told() -> ScreenGui {
         fit()
 
         TextLabel(
-            Text: line,
-            Visible: line != "",
+            Text: words(),
+            Visible: words() != "",
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, middle(), if room().X < 600 { 0.08 } else { 0.13 }, 0),
             Size: width(),
@@ -64,4 +96,23 @@ client {
 story("told who you are") {
     line = "You are Rasmus Zeller, squad leader of Third Squad. All you know is that."
     told()
+}
+
+client remote fn two_at_once() -> string {
+    say("To the wall ahead, go!", 5)
+    await task.wait(0.4)
+    say("Over here!", 5)
+    words()
+}
+
+client remote fn words_now() -> string {
+    words()
+}
+
+test("an order stays until it can be read, though somebody speaks over it") {
+    let ana = await join("Ana")
+    await task.wait(12)
+    expect(await two_at_once(ana) == "To the wall ahead, go!\nOver here!")
+    await task.wait(3)
+    expect(string.find(await words_now(ana), "To the wall") == nil)
 }

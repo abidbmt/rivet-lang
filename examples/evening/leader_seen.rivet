@@ -1,6 +1,7 @@
 use numbers.{METRE}
 use others.{head_of}
 use taught.{Led}
+use told.{large}
 
 -- The name over the head of whoever leads this player, so that they know whom to go with. No other name is shown.
 
@@ -23,7 +24,7 @@ client fn over_head() -> BillboardGui {
         ResetOnSpawn: false,
         Adornee: head,
         Enabled: head != nil,
-        Size: UDim2(0, 220, 0, 24),
+        Size: UDim2(0, 260, 0, large(26)),
         StudsOffsetWorldSpace: Vector3(0, 0.45 * METRE, 0),
         MaxDistance: AS_FAR * METRE,
         LightInfluence: 0,
@@ -34,7 +35,7 @@ client fn over_head() -> BillboardGui {
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(235, 235, 230),
             TextStrokeTransparency: 0.3,
-            TextSize: 18,
+            TextSize: large(19),
             Font: .BuilderSansBold,
         )
     }
