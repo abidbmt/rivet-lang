@@ -222,12 +222,16 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     let spent = band.want == .Hold and band.place != .Depot and fought > 60 * numbers.war.holds_for
     let many = band.strength * numbers.war.gives_up
     let few = if band.ends != nil { up.len() < LAST } else { fights and too_few(evening, up, .North, band.at, many) }
-    let beaten = band.want != .Back and band.place != .Depot and few
+    let beaten = band.want != .Back and not band.before and band.place != .Depot and few
 
     -- The last in the house go when the others are away.
     let late = evening.clock > (band.ends ?? math.huge)
 
-    if beaten and band.want == .Hold and band.ends == nil {
+    if band.before {
+        if fights and (fought > numbers.war.before_for or up.len() < band.strength) {
+            to_the_others(evening, band, up, ways)
+        }
+    } else if beaten and band.want == .Hold and band.ends == nil {
         leave_two(evening, band, up, ways)
     }
 
@@ -263,6 +267,23 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
                 settle_in(evening, band)
             }
         }
+    }
+}
+
+-- So many stand before a place, where they are seen first, and run back to it once somebody comes.
+pub fn post_before(evening: Evening, place: Place, at: Vector3, count: int) {
+    add_band(evening, place, at, count).before = true
+}
+
+-- Back over the open to those who hold the place, all of them at a run.
+fn to_the_others(evening: Evening, band: Band, up: [Trooper], ways: Ways) {
+    band.before = false
+    band.want = .Back
+    band.since = evening.clock - numbers.war.backs_for
+    set_out(band.squad, [ways.spots[ways.nearest(band.place.at())].at], band.at, ways, false)
+
+    for man in up {
+        man.task = .Rest
     }
 }
 

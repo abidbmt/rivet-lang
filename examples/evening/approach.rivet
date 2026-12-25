@@ -2,13 +2,19 @@ use field.{Field}
 use numbers.{METRE}
 use rivet.boxes.{Hole}
 
--- The ground before the farm, for whoever comes to it from the ford: a wall by the road to fire from, a hedge on each
--- side to go round behind, and the open between them.
+-- The ground before the farm, for whoever comes to it from the ford: a wall by the road to fire from, another one half
+-- the way on, a hedge on each side to go round behind, and the open between them.
 
 pub fn approach(field: Field) {
+    -- The last hedge, where the truck stops: nobody at the farm sees who gets off.
+    hedge(field, -254, -14, -254, 3, nil)
+
     -- By the road, about ninety metres from the yard.
     field.wall(-236, 4, -236, 30, 0, 1.15, 0.45, .Stone, [Hole(along: 12, wide: 2, to: 1.15)])
     field.wall(-221, 40, -221, 58, 0, 1.15, 0.45, .Stone, [Hole(along: 9, wide: 2, to: 1.15)])
+
+    -- Half the way on. Whoever stands here is seen from the first one, and sees into the yard.
+    field.wall(-190, 4, -190, 44, 0, 1.15, 0.45, .Stone, [Hole(along: 11, wide: 2, to: 1.15), Hole(along: 28, wide: 2, to: 1.15)])
 
     -- Round by the north, unseen from the wall to the barn's back.
     hedge(field, -236, -14, -236, 3, nil)
@@ -20,12 +26,16 @@ pub fn approach(field: Field) {
     hedge(field, -220, 68, -184, 68, 14)
 
     -- What a man on his way over the open can drop behind.
-    field.wall(-211, 14, -211, 26, 0, 1.15, 0.45, .Stone)
     field.wall(-205, 34, -193, 34, 0, 1.15, 0.45, .Stone)
 
     for (x, z, turn) in [(-222, 8, 20), (-200, 4, 65), (-203, 45, 10), (-184, 28, 40), (-176, 36, 75), (-194, 58, 30), (-178, 62, 15)] {
         field.box(x, 0, z, 1.6, 1.15, 1.1, .Wood, turn: turn)
     }
+}
+
+-- Where those of theirs stand who are to see first who comes.
+pub fn before_the_farm() -> Vector3 {
+    Vector3(-188, 0, 24) * METRE
 }
 
 -- Where nothing else may stand, since it would hide the farm from the wall by the road.
