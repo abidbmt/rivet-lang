@@ -375,7 +375,7 @@ SurfaceGui(Parent: lift) {
 }
 ```
 
-One that gives what it read a name would be made again every frame, so it is an error, and so is a `for` that skips some of its rows:
+One that gives what it read a name could be made again every frame, so it is an error, and so is a `for` that skips some of its rows:
 
 ```rivet,fails
 let lift = Part(Name: "Lift", Anchored: true, Parent: workspace)
@@ -397,6 +397,8 @@ main.rivet:8:5: error[screen]: this block reads `Part.Position`, which Roblox ch
     |     ^^^^^^^^^^^^^^^^^^^^^^^^
    help: ask it in a plain `if`, which is made again only when its answer changes: `if part.Position.Y < 0 { ... }`
 ```
+
+One that names an entity is no error: `if let foe = nearest() { ... }` is made again only when it is another foe.
 
 Roblox says of no property which of the two it is, so all of them were tried on a real server: 1,552 told, and [the others are listed](../../compiler/roblox/tells.txt).
 
@@ -506,7 +508,7 @@ A `UIListLayout` or `UIGridLayout` lays the children out in the order written. I
 
 The order holds when a list changes too: a row that moves up in `names` moves up on the screen, and a row an `if` makes again comes back to its line. Rivet gives the children their `LayoutOrder` for that. Give one of them a `LayoutOrder` yourself, `TextLabel(Text: name, LayoutOrder: -score)` say, and the order of that list is yours.
 
-A `for`, `if` or `match` in the tree is made again when what its head reads changes:
+A `for` in the tree makes a row for each item, and an `if` or `match` is made again when its answer changes:
 
 ```rivet
 client var names: [string] = []
@@ -605,7 +607,28 @@ showNames.OnClientEvent:Connect(function(names: { string })
 end)
 ```
 
-A `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, so a list where one name is added makes one row, not all of them. A `for (i, x) in list.enumerate()` keeps each row whose item is the same at the same place: a name added at the end makes one row, and one taken out makes again only the rows after it, whose places moved. A `for i in a..b` keeps each row whose `i` is still in the range.
+A `for x in list` keeps each row whose item is the same as before, so a list where one name is added makes one row, not all of them. A `for (i, x) in list.enumerate()` keeps each row whose item is the same at the same place: a name added at the end makes one row, and one taken out makes again only the rows after it, whose places moved. A `for i in a..b` keeps each row whose `i` is still in the range.
+
+An `if` stays while its answer does, however often what it reads is set. This label is made once, when the first squad is picked, and its text is set again with each one more:
+
+```rivet
+client var picked: [int] = []
+
+client fn keys() -> Frame {
+    Frame() {
+        if picked.len() > 0 {
+            TextLabel(Text: "{picked.len()} picked")
+        }
+    }
+}
+```
+
+`if let deal = offer` stays while `offer` holds the same, or is the same entity, and a `match` stays while its case and what that holds are the same.
+
+Two things make a row or a block again more often:
+
+- A line of its own that reads what changes and is no property, `label.Text = "{picked.len()} picked"`. Only making the block again runs it again, so that happens at each change.
+- A handler that changes the item or asks for it, `thing.count += 1`. Then an item that holds the same but is another one makes the row again, so the button never changes one that is gone.
 
 ## Parts of a screen as functions
 

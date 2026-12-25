@@ -739,6 +739,7 @@ fn write_with(
         row: None,
         patch_rows: false,
         order_rows: false,
+        own_rows: false,
         listens: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
@@ -1170,11 +1171,13 @@ fn write_with(
     let mut keyed_rows = false;
     let mut patch_rows = false;
     let mut order_rows = false;
+    let mut own_rows = false;
     for &e in &used {
         match &program.expr(e).kind {
             TExprKind::Remake {
                 shows,
                 keyed: true,
+                itself,
                 fields,
                 order,
                 ..
@@ -1182,6 +1185,7 @@ fn write_with(
                 keyed_rows = true;
                 patch_rows |= !fields.is_empty();
                 order_rows |= order.is_some();
+                own_rows |= itself;
                 followed.extend(shows.iter().copied())
             }
             TExprKind::Follow(shows, _)
@@ -1207,6 +1211,7 @@ fn write_with(
     w.listens = hears;
     w.patch_rows = patch_rows;
     w.order_rows = order_rows;
+    w.own_rows = own_rows;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
     let top: HashSet<LocalId> = program
@@ -1339,7 +1344,9 @@ fn write_with(
         && program.structs.iter().any(|s| s.saved || s.per_player);
     let syncs = side == Side::Server && !testing && !program.synced.is_empty();
     let saves = side == Side::Server && !testing && program.structs.iter().any(|s| s.saved);
-    if keyed_rows || mine_sent || syncs || saves {
+    // An `if` or `match` whose head gives names too.
+    let named = used.iter().any(|&e| w.head_gives(e).is_some());
+    if keyed_rows || named || mine_sent || syncs || saves {
         w.lines(crate::runtime::SAME);
     }
     if syncs {
@@ -1362,11 +1369,19 @@ fn write_with(
                 TExprKind::Remake { part: Some(_), .. }
             )
         };
-        if used.iter().any(|&e| part(e)) {
+        if used.iter().any(|&e| part(e) && w.head_gives(e).is_none()) {
             w.lines(crate::runtime::PART);
         }
+        if keyed_rows || named {
+            w.lines(crate::runtime::COPY);
+        }
+        if named {
+            w.lines(crate::runtime::PART_NAMED);
+        }
         if keyed_rows {
-            w.lines(&crate::runtime::rows(patch_rows, order_rows, hears));
+            w.lines(&crate::runtime::rows(
+                patch_rows, order_rows, own_rows, hears,
+            ));
         }
         w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
@@ -3805,6 +3820,9 @@ struct Writer<'a> {
     /// Some kept rows on this side are laid out by a list, which shows them
     /// by `LayoutOrder`.
     order_rows: bool,
+    /// Whether some kept row holds on to its item itself (`Remake`'s
+    /// `itself`), so `rivet_rows` compares that too.
+    own_rows: bool,
     /// A screen on this side listens to Roblox's own Instances (`rivet_see`).
     listens: bool,
     /// Locals kept in a table of their function's, which are
@@ -9609,6 +9627,28 @@ impl Writer<'_> {
         true
     }
 
+    /// Whether the head of a block made again only when it gives another
+    /// answer gives names besides the number of the part, and then whether
+    /// one is a table, compared by what it holds.
+    fn head_gives(&self, e: TExprId) -> Option<bool> {
+        let TExprKind::Remake {
+            part: Some(again), ..
+        } = self.p.expr(e).kind
+        else {
+            return None;
+        };
+        let TExprKind::Again(head) = self.p.expr(again).kind else {
+            return None;
+        };
+        let Ty::Fn(_, gives) = self.p.types.get(self.p.expr(head).ty) else {
+            return None;
+        };
+        match self.p.types.get(*gives) {
+            Ty::Tuple(parts) => Some(!parts.iter().all(|&t| self.holds_no_table(t))),
+            _ => None,
+        }
+    }
+
     /// Whether a kept row's item holds no tables, so one `table.clone`
     /// copies it (`"flat"`); else each table in it is copied (`"deep"`).
     fn flat_row_item(&self, item: TypeId) -> bool {
@@ -9814,6 +9854,7 @@ impl Writer<'_> {
                 body,
                 part,
                 keyed,
+                itself,
                 fields,
                 order,
             } => {
@@ -9903,8 +9944,12 @@ impl Writer<'_> {
                                 .collect();
                             format!("{{ {} }}, ", named.join(", "))
                         };
+                        let own = match self.own_rows {
+                            true => format!("{itself}, "),
+                            false => String::new(),
+                        };
                         self.line(&format!(
-                            "rivet_rows({}, {}, {}, \"{}\", {order}{fields}{})",
+                            "rivet_rows({}, {}, {}, \"{}\", {order}{own}{fields}{})",
                             o.text,
                             f.text,
                             listed.is_some(),
@@ -9915,8 +9960,14 @@ impl Writer<'_> {
                         && let TExprKind::Again(head) = self.p.expr(*again).kind
                     {
                         let head = self.value(head);
+                        let (part, how) = match self.head_gives(e) {
+                            Some(true) if *itself => ("rivet_part_named", "\"both\", "),
+                            Some(true) => ("rivet_part_named", "\"holds\", "),
+                            Some(false) => ("rivet_part_named", "\"is\", "),
+                            None => ("rivet_part", ""),
+                        };
                         self.line(&format!(
-                            "rivet_part({}, {}, {}, {})",
+                            "{part}({}, {}, {}, {how}{})",
                             o.text,
                             head.text,
                             f.text,

@@ -6,11 +6,11 @@ screens-follow-errors.rivet:16:62: error[screen]: `Text` follows `names`, so it 
   16 |         TextLabel(Text: if names.len() > 3 { "many" } else { return })
      |                                                              ^^^^^^
     help: give the property a value here, or leave with `return`, `break` or `continue` before the Instance is made
-screens-follow-errors.rivet:20:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+screens-follow-errors.rivet:20:17: error[screen]: this block is made again when `names` changes, so nothing in it can leave the lines around it
   20 |                 return
      |                 ^^^^^^
     help: leave with `return`, `break` or `continue` outside the Instance's block
-screens-follow-errors.rivet:24:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+screens-follow-errors.rivet:24:9: error[screen]: this block is made again when `names` changes, and it changes that itself
   24 |         if names.len() > 3 {
      |         ^^^^^^^^^^^^^^^^^^^^
 screens-follow-errors.rivet:31:5: error[side]: `Progress` is the server's, sent to this client: a change here would be lost

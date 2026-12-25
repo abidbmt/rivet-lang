@@ -1408,7 +1408,8 @@ pub fn assets_head(ids: &[u64]) -> String {
 /// Runs `assets_head` alone on a server, for a program none of whose tests
 /// runs on Roblox: the server it met, with the answers.
 pub fn ask_assets(ids: &[u64], place: (u64, u64)) -> Result<Option<Server>, String> {
-    let mut run = Together::new(None, Vec::new(), place, None, ids);
+    let pool = Pool::new(Vec::new());
+    let mut run = Together::new(None, &pool, place, None, ids);
     run.go().map_err(crate::cloud::Fail::text)?;
     Ok(run.server)
 }
@@ -1570,19 +1571,26 @@ driver.Parent = game:GetService("ServerStorage")
 return true
 "#;
 
+/// The tests as the driver reads them: their numbers, from 1.
+fn pick_list(order: &[usize]) -> String {
+    let picks: Vec<String> = order.iter().map(|i| (i + 1).to_string()).collect();
+    picks.join(" ")
+}
+
 /// The Luau that puts the driver on a server: the driver's Script, with the
 /// tests' Script in it, and in that the game's packages and what it keeps of
 /// its place, sent as models in base64, whose Scripts may be of any length.
 fn install_script(
     module: Option<&crate::luau::Luau>,
     order: &[usize],
+    last: bool,
     careful: bool,
     assets: &[u64],
 ) -> Result<String, String> {
     use crate::place::{Dom, Instance, Value};
-    let picks: Vec<String> = order.iter().map(|i| (i + 1).to_string()).collect();
     let driver = include_str!("driver.luau")
-        .replace("RIVET_PICKS", &format!("{{ {} }}", picks.join(", ")))
+        .replace("RIVET_PICKS", &pick_list(order))
+        .replace("RIVET_LAST", if last { "true" } else { "false" })
         .replace("RIVET_CAREFUL", if careful { "true" } else { "false" })
         .replace("RIVET_PROPERTIES", &service_properties())
         .replace("-- RIVET_ASSETS", &assets_head(assets))
@@ -1677,9 +1685,9 @@ fn service_properties() -> String {
     out
 }
 
-/// The task that waits for the driver: until it is done, for some seconds, or
-/// when eager until one more result is in. It says how many Rivet has, and
-/// gives how the driver ended, empty while it runs, then each result past
+/// The task that waits for the driver: until it is done or out of tests, for
+/// some seconds, or when eager until one more result is in. It says how many
+/// Rivet has and which tests the server has to run, and gives how the driver ended, empty while it runs, then each result past
 /// those.
 const ASK: &str = r#"local driver = game:GetService("ServerStorage"):FindFirstChild("RivetDriver")
 local over = driver and driver:WaitForChild("Over", 10)
@@ -1687,8 +1695,14 @@ if over == nil then
 	error("Rivet's driver did not start", 0)
 end
 driver:SetAttribute("have", RIVET_HAVE)
+if driver.Picks.Value ~= "RIVET_PICKS" then
+	driver.Picks.Value = "RIVET_PICKS"
+	driver:SetAttribute("idle", false)
+end
+driver:SetAttribute("last", RIVET_LAST)
 local asked = os.clock()
 while over.Value == "" and os.clock() - asked < RIVET_WAIT
+	and (RIVET_LAST or not driver:GetAttribute("idle"))
 	and not (RIVET_EAGER and driver:GetAttribute("results") > RIVET_HAVE) do
 	task.wait()
 end
@@ -1699,13 +1713,73 @@ end
 return table.unpack(out)
 "#;
 
+/// The tests no server has yet, which each server takes some of as it goes:
+/// a long game's tests run on several at once.
+struct Pool {
+    left: std::sync::Mutex<std::collections::VecDeque<usize>>,
+    /// How many servers take from it.
+    servers: std::sync::atomic::AtomicUsize,
+    /// How many tests there are, and how many results are in.
+    all: usize,
+    done: std::sync::atomic::AtomicUsize,
+}
+
+impl Pool {
+    fn new(order: Vec<usize>) -> Self {
+        Pool {
+            all: order.len(),
+            left: std::sync::Mutex::new(order.into()),
+            servers: 1.into(),
+            done: 0.into(),
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.left.lock().unwrap().len()
+    }
+
+    /// The next tests for one server: half its share of those left, so that
+    /// the servers end near one another whatever each test lasts. A few
+    /// tests go to the first whole.
+    fn take(&self) -> Vec<usize> {
+        let servers = self.servers.load(std::sync::atomic::Ordering::Relaxed);
+        let mut left = self.left.lock().unwrap();
+        let n = if self.all <= FEW {
+            left.len()
+        } else {
+            left.len().div_ceil(2 * servers.max(1))
+        };
+        left.drain(..n).collect()
+    }
+
+    fn give_back(&self, tests: &mut Vec<usize>) {
+        let mut left = self.left.lock().unwrap();
+        for test in tests.drain(..).rev() {
+            left.push_front(test);
+        }
+    }
+}
+
+/// How many more servers than one a game's tests may run on: a place holds
+/// five, for every run at once.
+const HELPERS: usize = 2;
+
+/// So many tests run on one server, however long they take.
+const FEW: usize = 4;
+
+/// How long a game's tests run on one server before others help it.
+const ALONE_FOR: std::time::Duration = std::time::Duration::from_secs(45);
+
 /// Tests run one after another on a running server of the test place
 /// (`servers.rs`, `driver.luau`), with another server only where one died, or
 /// where a test left what can't be put back.
 struct Together<'a> {
     module: Option<&'a crate::luau::Luau>,
-    /// The tests left to run, in order.
+    pool: &'a Pool,
+    /// The tests this server took and has yet to run, in order.
     left: Vec<usize>,
+    /// Those that need a new server's data stores.
+    again: Vec<usize>,
     alone: bool,
     place: (u64, u64),
     version: Option<u64>,
@@ -1713,6 +1787,9 @@ struct Together<'a> {
     assets: &'a [u64],
     /// Whether a server has yet to say what it is.
     fresh: bool,
+    /// Whether it only helps the first: it doesn't wait for a server when
+    /// the place has none free.
+    helps: bool,
     server: Option<Server>,
     /// What each test that ran said, by its number.
     said: HashMap<usize, String>,
@@ -1733,19 +1810,22 @@ enum Part {
 impl<'a> Together<'a> {
     fn new(
         module: Option<&'a crate::luau::Luau>,
-        left: Vec<usize>,
+        pool: &'a Pool,
         place: (u64, u64),
         version: Option<u64>,
         assets: &'a [u64],
     ) -> Self {
         Together {
             module,
-            left,
+            pool,
+            left: Vec::new(),
+            again: Vec::new(),
             alone: false,
             place,
             version,
             assets,
             fresh: true,
+            helps: false,
             server: None,
             said: HashMap::new(),
             lasted: Vec::new(),
@@ -1757,7 +1837,16 @@ impl<'a> Together<'a> {
     fn go(&mut self) -> Result<(), crate::cloud::Fail> {
         let mut careful = false;
         let mut deaths = 0;
-        while self.fresh || !self.left.is_empty() {
+        loop {
+            if self.left.is_empty() {
+                self.left = self.pool.take();
+            }
+            if self.left.is_empty() {
+                self.left = std::mem::take(&mut self.again);
+            }
+            if self.left.is_empty() && !self.fresh {
+                break;
+            }
             let n = if self.alone { 1 } else { self.left.len() };
             let part: Vec<usize> = self.left.iter().take(n).copied().collect();
             match self.on_one_server(&part, careful)? {
@@ -1771,7 +1860,7 @@ impl<'a> Together<'a> {
                 Part::Died(got) => {
                     if careful && got > 0 {
                         let test = self.left.remove(0);
-                        self.said.insert(
+                        self.is_in(
                             test,
                             "--rivet--\nerror\nRoblox's server stopped while this test ran, \
                              as one does that runs out of memory"
@@ -1794,8 +1883,11 @@ impl<'a> Together<'a> {
 
     fn on_one_server(&mut self, part: &[usize], careful: bool) -> Result<Part, crate::cloud::Fail> {
         use crate::servers::{Done, GameServer};
-        let script = install_script(self.module, part, careful, self.assets)?;
-        let server = GameServer::start(self.place, self.version)?;
+        // What the server has to run, which grows as it takes more.
+        let mut given = part.to_vec();
+        let mut last = careful || self.alone || self.pool.len() == 0;
+        let script = install_script(self.module, part, last, careful, self.assets)?;
+        let server = GameServer::start(self.place, self.version, !self.helps)?;
         self.servers += 1;
         match server.run(&script, 1, 30)? {
             Done::Gave(_) => {}
@@ -1813,6 +1905,8 @@ impl<'a> Together<'a> {
         loop {
             let ask = ASK
                 .replace("RIVET_HAVE", &have.to_string())
+                .replace("RIVET_PICKS", &pick_list(&given))
+                .replace("RIVET_LAST", if last { "true" } else { "false" })
                 .replace("RIVET_WAIT", &wait.to_string())
                 .replace("RIVET_EAGER", if careful { "true" } else { "false" });
             let gave = match server.run(&ask, if careful { 2 } else { wait + 1 }, wait)? {
@@ -1846,7 +1940,7 @@ impl<'a> Together<'a> {
                     // others need no server but this one.
                     Ok(n) if text.trim() == "--rivet-again--" => {
                         self.left.retain(|&i| i != n - 1);
-                        self.left.push(n - 1);
+                        self.again.push(n - 1);
                         eprintln!(
                             "one test runs again on a new server: it asks the data stores for \
                              more than one that ran others may"
@@ -1854,7 +1948,7 @@ impl<'a> Together<'a> {
                     }
                     Ok(n) => {
                         self.left.retain(|&i| i != n - 1);
-                        self.said.insert(n - 1, text.to_string());
+                        self.is_in(n - 1, text.to_string());
                         self.lasted.push((n - 1, lasted.to_string()));
                     }
                     Err(_) => return Err(format!("Rivet's driver gave {n:?}").into()),
@@ -1865,16 +1959,60 @@ impl<'a> Together<'a> {
             } else if !how.is_empty() {
                 return Ok(Part::Done);
             }
-            if wait == 20 {
+            // With one test to go, the next are at hand before it ends; near
+            // the end a server takes them only once it has none, so that none
+            // waits behind a long one while another server is free.
+            let servers = self.pool.servers.load(std::sync::atomic::Ordering::Relaxed);
+            let early = usize::from(self.pool.len() > 2 * servers);
+            if !last && self.left.len() <= early {
+                let more = self.pool.take();
+                last = more.is_empty();
+                given.extend(&more);
+                self.left.extend(more);
+                wait = 2;
+                continue;
+            }
+            if wait == 20 && !self.helps {
                 eprintln!(
                     "{} of {} tests on Roblox are in, after {} s",
-                    self.said.len(),
-                    self.said.len() + self.left.len(),
+                    self.pool.done.load(std::sync::atomic::Ordering::Relaxed),
+                    self.pool.all,
                     began.elapsed().as_secs()
                 );
             }
             wait = if careful { 5 } else { (wait * 2).min(20) };
         }
+    }
+
+    fn is_in(&mut self, test: usize, said: String) {
+        self.said.insert(test, said);
+        self.pool
+            .done
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Runs tests on one more server, once the first has gone on for a while
+    /// and some are left. What it doesn't get to goes back.
+    fn help(mut self, over: &std::sync::atomic::AtomicBool) -> Self {
+        use std::sync::atomic::Ordering::Relaxed;
+        let began = std::time::Instant::now();
+        while began.elapsed() < ALONE_FOR {
+            if over.load(Relaxed) || self.pool.len() == 0 {
+                return self;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        (self.fresh, self.helps) = (false, true);
+        self.pool.servers.fetch_add(1, Relaxed);
+        if let Err(why) = self.go()
+            && self.servers > 0
+        {
+            eprintln!("a server that helped stopped: {}", why.text());
+        }
+        self.pool.servers.fetch_sub(1, Relaxed);
+        self.left.append(&mut self.again);
+        self.pool.give_back(&mut self.left);
+        self
     }
 
     /// Reads what a server says of itself before its first test.
@@ -1913,9 +2051,29 @@ pub fn run_picked(
         return Ok((Vec::new(), None));
     }
     let (order, alone) = ordered(picks);
-    let mut run = Together::new(Some(module), order, place, version, assets);
+    let pool = Pool::new(order);
+    let mut run = Together::new(Some(module), &pool, place, version, assets);
     run.alone = alone;
-    let stopped = match run.go() {
+    let over = AtomicBool::new(false);
+    let went = std::thread::scope(|s| {
+        let helpers: Vec<_> = (0..if alone { 0 } else { HELPERS })
+            .map(|_| {
+                let helper = Together::new(Some(module), &pool, place, version, &[]);
+                s.spawn(|| helper.help(&over))
+            })
+            .collect();
+        let went = run.go();
+        over.store(true, std::sync::atomic::Ordering::Relaxed);
+        for h in helpers {
+            let h = h.join().expect("a server's thread doesn't panic");
+            run.said.extend(h.said);
+            run.lasted.extend(h.lasted);
+            run.servers += h.servers;
+        }
+        // What a helper could not get to.
+        went.and_then(|()| run.go())
+    });
+    let stopped = match went {
         Ok(()) => String::new(),
         Err(crate::cloud::Fail::Other(why)) if run.said.is_empty() => return Err(why),
         Err(why) => why.text(),
@@ -2012,6 +2170,14 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         crate::runtime::WHERE,
         play.as_deref()
             .unwrap_or(crate::runtime::PLAY)
+            .replace(
+                "RIVET_STORES",
+                if on_roblox {
+                    crate::runtime::OWN_STORES
+                } else {
+                    "nil"
+                }
+            )
             .replace("RIVET_PICK", &pick)
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
             .replace(
@@ -2342,4 +2508,31 @@ pub fn bench_report(timings: &[Timing]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod pool {
+    use super::*;
+
+    #[test]
+    fn servers_share_a_long_game_s_tests() {
+        let pool = Pool::new((0..20).collect());
+        assert_eq!(pool.take(), (0..10).collect::<Vec<_>>());
+        pool.servers.store(3, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(pool.take(), [10, 11]);
+        // What a server didn't get to is next.
+        pool.give_back(&mut vec![4, 5]);
+        assert_eq!(pool.take(), [4, 5]);
+        let mut rest = Vec::new();
+        while pool.len() > 0 {
+            rest.extend(pool.take());
+        }
+        assert_eq!(rest, (12..20).collect::<Vec<_>>());
+        assert!(pool.take().is_empty());
+    }
+
+    #[test]
+    fn a_few_tests_stay_on_one_server() {
+        assert_eq!(Pool::new(vec![2, 0, 1]).take(), [2, 0, 1]);
+    }
 }

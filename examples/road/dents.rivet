@@ -97,6 +97,9 @@ pub client fn scratch(vehicle: Vehicle, dent: Dent, folder: Folder) -> Scratch? 
 
     if let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
         look.AlphaMode = .Transparency
+
+        -- On a part that isn't clear at all Roblox draws each pixel whole or not, and soot would end in a hard edge.
+        part.Transparency = 0.02
     }
 
     Scratch(part: part, moves: if dent.turret { .Turret } else { .Hull }, off: studs(at) * from.PivotOffset.Inverse())

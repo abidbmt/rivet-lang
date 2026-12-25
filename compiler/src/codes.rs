@@ -547,7 +547,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "this block reads *, so it would be made again*",
             "this reads *, so the block would be made again*",
             "* follows *, so it is worked out again*",
-            "this block is made again each time*",
+            "this block is made again when *",
             "* follows `*`, so it is worked out again*",
         ],
     ),

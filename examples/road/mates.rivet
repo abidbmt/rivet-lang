@@ -12,6 +12,7 @@ use wounds.{Wounds}
 -- What programs do after a hit: they put fires out, bandage, take the seat of one who is down, mend what they can where the
 -- car stands, and jump out of one that is about to blow. A player's own hands are on the keys H and G.
 
+let JUMPS = 5            -- metres a second
 let HANDS = 12           -- steps from one move of a program's hands to the next
 let CLOSE = 14           -- metres from a burning car that are too near
 let STILL = 0.4          -- metres a second
@@ -51,7 +52,8 @@ pub fn mind_crew(number: int, tick: int, calm: bool) {
         return
     }
 
-    if car.harm.powder > 0 or car.harm.fire > 0.6 {
+    -- Off a car that drives they jump only when it is about to blow.
+    if (car.harm.powder > 0 or car.harm.fire > 0.6) and (car.motion.speed.Magnitude < JUMPS or car.harm.powder > 0.5) {
         jump_out(number)
         return
     }

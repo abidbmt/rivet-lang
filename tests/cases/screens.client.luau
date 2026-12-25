@@ -187,8 +187,8 @@ do
 
 			rivet_rows(frame_, _9, true, "flat", 0, rivet_shows[6])
 
-			local function _13()
-				if #board == 0 then
+			local function _13(part_: number)
+				if part_ == 1 then
 					do
 						local _14 = Instance.new("TextLabel")
 						_14.Text = "Nobody yet"
@@ -198,7 +198,11 @@ do
 				end
 			end
 
-			rivet_remake(frame_, _13, rivet_shows[6])
+			local function _15()
+				return if #board == 0 then 1 else 0
+			end
+
+			rivet_part(frame_, _15, _13, rivet_shows[6])
 		end
 
 		frame_.Parent = screengui
