@@ -41,6 +41,9 @@ pub struct Fighter {
     -- Until which step it makes a mistake: it brakes too late.
     errs: int = 0
 
+    -- How far its car slid a step ago.
+    slid: number = 0
+
     -- `then` is where it saw the others a moment ago, how far along and across the road; `ago` in seconds.
     fn hold(self, tick: int, me: int, car: Car, track: Track, then: [(number, number)], ago: number) -> Hands {
         let held = Hands()
