@@ -17,7 +17,7 @@ Three games, on one PC (Ryzen 5 3600X, RTX 5060, highest graphics level, 25 Dece
 |---|---|---|
 | [The farm](../../examples/farm): 20 riflemen in a fight | 8.1 ms | 14.2 ms |
 | [The first evening](../../examples/evening): a valley with 17,800 shapes | 13 to 15 | 18 to 24 |
-| [The road](../../examples/road): forty trucks before the player | 26.2 | 44.2 |
+| [The road](../../examples/road): forty trucks before the player | 23.4 | 38 |
 
 None of them is slow for the reason one would guess:
 
@@ -78,7 +78,7 @@ client fn feel_ground(trucks: [Truck], frame: int) {
 
 Only the feeling for the ground waits. The wheel itself still goes along with its truck in every frame, or it would be left behind. `(frame + i)` spreads the trucks, so that they don't all feel in the same frame.
 
-On the road this and the next two steps took a third off the work of drawing forty trucks (off Roblox, 25 December 2026). No part of a truck is more than a fifth of a pixel from where it would be.
+On the road this and the next two steps make the middle frame 19.6 ms instead of 23.4, and 99 of 100 are under 33 instead of 38 (three runs each on that PC, which all say the same). No part of a truck is more than a fifth of a pixel from where it would be.
 
 ## Write only what changes
 
@@ -119,7 +119,7 @@ On a screen Rivet does this by itself: a property is set again only when what it
 
 ## Make a few in each frame
 
-Forty trucks that came into sight at once stopped the road for 124 ms, because all their parts were copied in one frame. Now the near ones are made at once, and of the far ones one in each frame:
+Forty trucks that came into sight at once stopped the road for 163 ms, because all their parts were copied in one frame. Now the near ones are made at once, and of the far ones one in each frame, and the longest frame has 35 ms:
 
 ```rivet
 -- Pixels for a metre: whoever is larger than that comes at once.
