@@ -18,6 +18,7 @@ use strain.{feel, strain_of}
 use visit.{Luck, at_steps, chest_at, end, go_on, stopping, visit}
 use why.{told_of, why, words}
 use person.{Seen, seen}
+use view.{thumb}
 
 -- The crypt played by a script, for its tests.
 
@@ -1366,6 +1367,35 @@ fn sees(player: Player, name: string) -> bool {
     ask_screens(player)
     await task.wait(1)
     on_screen.contains(name)
+}
+
+-- The left thumb, so many points from where it came down.
+client remote fn push_thumb(to: Vector2) {
+    thumb.moved(thumb.from + to)
+}
+
+test("on a phone the left thumb walks") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    man.kept().home = middle(8, 16)
+    start(man)
+    await task.wait(0.5)
+    let from = man.near.at
+    push_thumb(ana, Vector2(0, -60))
+    await task.wait(1)
+    push_thumb(ana, Vector2(60, 0))
+    let turns = man.near.at
+    let ahead = (turns - from).Dot(ahead_of(man.near.yaw))
+    await task.wait(1)
+    push_thumb(ana, Vector2.zero)
+    let right = (man.near.at - turns).Dot(right_of(man.near.yaw))
+    await task.wait(0.5)
+    let stops = man.near.at
+    await task.wait(0.5)
+    let still = (man.near.at - stops).Magnitude
+    assert(ahead > METRE and right > 0.5 * METRE and still < 0.1 * METRE, "ahead {ahead}, right {right}, still {still}")
 }
 
 test("a player's own keys walk, cut, raise the shield and open what they own") {

@@ -13,6 +13,9 @@ pub struct Spot {
     -- The way to what one crouches behind here and fires over, or `nil` in the open.
     cover: Vector3? = nil
 
+    -- That is of boards: it hides, and a bullet goes through.
+    boards: bool = false
+
     -- How much of each field somebody sees who stands up there, 0 to 1: that is where the others come from.
     south: number = 0
     north: number = 0
@@ -134,26 +137,26 @@ pub fn ways_of(field: Field) -> Ways {
     let ways = Ways()
     let spots = ways.spots
 
-    let add = |at: Vector3, cover: Vector3?, apart: number| {
-        let taken = spots.find(|spot| (spot.at - at).Magnitude < apart * METRE and (cover == nil or spot.cover != nil))
+    let add = |made: Spot, apart: number| {
+        let taken = spots.find(|spot| (spot.at - made.at).Magnitude < apart * METRE and (made.cover == nil or spot.cover != nil))
 
-        if taken != nil or not free(field, at, 0.3) {
+        if taken != nil or not free(field, made.at, 0.3) {
             return
         }
 
-        spots.push(Spot(at: at, cover: cover))
+        spots.push(made)
     }
 
     for door in field.doors {
         let (a, b) = door
-        add(a, nil, 0.5)
-        add(b, nil, 0.5)
+        add(Spot(at: a), 0.5)
+        add(Spot(at: b), 0.5)
     }
 
     for flight in field.flights {
         let (foot, top) = flight
-        add(foot, nil, 0.1)
-        add(top, nil, 0.1)
+        add(Spot(at: foot), 0.1)
+        add(Spot(at: top), 0.1)
     }
 
     -- Behind everything that is as high as a chest: walls, carts, bales, and below windows.
@@ -177,7 +180,7 @@ pub fn ways_of(field: Field) -> Ways {
             for i in 1..count {
                 let place = along * (long * ((i - 0.5) / count - 0.5)) + side * (math.abs(side.Dot(half)) + 0.42 * METRE)
                 let at = box.at + box.outward(place)
-                add(Vector3(at.X, box.bottom, at.Z), box.outward(-side), 1.2)
+                add(Spot(at: Vector3(at.X, box.bottom, at.Z), cover: box.outward(-side), boards: box.wood > 0), 1.2)
             }
         }
     }
@@ -186,7 +189,7 @@ pub fn ways_of(field: Field) -> Ways {
 
     for i in -count..count {
         for j in -count..count {
-            add(Vector3(i, 0, j) * APART, nil, 2.5)
+            add(Spot(at: Vector3(i, 0, j) * APART), 2.5)
         }
     }
 
@@ -196,7 +199,7 @@ pub fn ways_of(field: Field) -> Ways {
 
         for i in -8..8 {
             for j in -8..8 {
-                add(top + Vector3(i * 1.2, 0, j * 1.2) * METRE, nil, 0.9)
+                add(Spot(at: top + Vector3(i * 1.2, 0, j * 1.2) * METRE), 0.9)
             }
         }
     }

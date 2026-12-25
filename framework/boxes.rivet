@@ -15,7 +15,7 @@
 --         print("a bullet stops at {hit.at}")
 --     }
 --
--- Change first: `stops` says what a bullet doesn't pass, and `hides` what nobody sees through.
+-- Change first: `stops` says what a bullet doesn't pass, and `wood` what of that it goes through and slows down in.
 --
 -- It is built in metres and asked in studs. `S` is what a box is made of, an enum of the game's.
 
@@ -40,6 +40,9 @@ pub struct Box[S] {
     cos: number = 1
     sin: number = 0
     stuff: S
+
+    -- What a bullet has to go through from its one side to the other, in metres of wood, and 0 where it stops.
+    wood: number = 0
 
     -- How a circle must move to come free of it, seen from above, or `nil` where they don't touch.
     fn push(self, x: number, z: number, round: number) -> Vector3? {
@@ -157,12 +160,29 @@ pub fn meets(start: Vector3, way: Vector3, half: Vector3) -> (number, Vector3)? 
     (first, side)
 }
 
+-- Where a line that comes into such a box goes out of it, as a share of the line.
+fn comes_out(start: Vector3, way: Vector3, half: Vector3) -> number {
+    var last = math.huge
+
+    for (from, goes, wide) in [(start.X, way.X, half.X), (start.Y, way.Y, half.Y), (start.Z, way.Z, half.Z)] {
+        if math.abs(goes) > 1e-9 {
+            last = math.min(last, (wide * math.sign(goes) - from) / goes)
+        }
+    }
+
+    last
+}
+
 -- What a line struck, the way out of it, and how far along, 0 to 1.
 pub struct Struck[S] {
     stuff: S
     at: Vector3
     side: Vector3
     share: number
+
+    -- What a bullet goes through: how many metres of wood on this way, and where it comes out. 0 for what stops it.
+    wood: number = 0
+    out: Vector3 = Vector3.zero
 }
 
 -- A door or a window in a wall: how far along its middle is, how wide, and from what height to what.
@@ -180,6 +200,10 @@ pub struct Boxes[S]: Ground + Walls {
 
     -- What of the rest stops a body all the same, as a thick hedge does: a bullet goes through, and nobody hides inside.
     bars: fn(S) -> bool = |_| false
+
+    -- What of all that stops a body a bullet goes through all the same, and slows down in, as a wall of boards: how much
+    -- wood that is from one side to the other, in metres, and 0 for what stops it.
+    wood: fn(Box[S]) -> number = |_| 0
 
     boxes: [Box[S]] = []
     cells: [int: [Box[S]]] = [:]
@@ -222,6 +246,8 @@ pub struct Boxes[S]: Ground + Walls {
     }
 
     fn put(self, box: Box[S]) {
+        let wood = self.wood
+        box.wood = wood(box)
         self.boxes.push(box)
         self.place(box, self.hides)
         let stops = self.stops
@@ -238,7 +264,7 @@ pub struct Boxes[S]: Ground + Walls {
 
     -- Some of these boxes by themselves, such as those that nobody can see through or past.
     fn only(self, keeps: fn(Box[S]) -> bool) -> Boxes[S] {
-        let some: Boxes[S] = Boxes(ground: self.ground, stops: self.stops, bars: self.bars)
+        let some: Boxes[S] = Boxes(ground: self.ground, stops: self.stops, bars: self.bars, wood: self.wood)
 
         for box in self.boxes {
             if keeps(box) {
@@ -323,8 +349,8 @@ pub struct Boxes[S]: Ground + Walls {
     }
 
     -- The first box in the cells on a straight way that it meets, how far along and by which side, or `nil`.
-    -- With `any`, one of those it meets, and not always the first.
-    fn first(self, cells: [int: [Box[S]]], from: Vector3, to: Vector3, any: bool) -> (Box[S], number, Vector3)? {
+    -- With `any`, one of those it meets, and not always the first. With `hard`, only what a bullet stops at.
+    fn first(self, cells: [int: [Box[S]]], from: Vector3, to: Vector3, any: bool, hard: bool = false) -> (Box[S], number, Vector3)? {
         let way = to - from
         let low = math.min(from.Y, to.Y)
         let high = math.max(from.Y, to.Y)
@@ -348,7 +374,7 @@ pub struct Boxes[S]: Ground + Walls {
             -- Most cells are empty, and a line passes a hundred of them.
             if let here = cells[cell] {
                 for box in here {
-                    if box.top < low or box.bottom > high {
+                    if box.top < low or box.bottom > high or (hard and box.wood > 0) {
                         continue
                     }
 
@@ -389,14 +415,26 @@ pub struct Boxes[S]: Ground + Walls {
         if let box = best { (box, least, side) } else { nil }
     }
 
-    -- The first thing a bullet meets on a straight way, or `nil`.
-    fn struck(self, from: Vector3, to: Vector3) -> Struck[S]? {
+    -- The first thing a bullet meets on a straight way, or `nil`. It goes on from `out` where that has
+    -- `wood`; with `hard`, such things are left out.
+    fn struck(self, from: Vector3, to: Vector3, hard: bool = false) -> Struck[S]? {
         let way = to - from
         let ground = if from.Y > 0 and to.Y <= 0 { from.Y / (from.Y - to.Y) } else { 2 }
 
-        if let (box, share, side) = self.first(self.cells, from, to, false) {
+        if let (box, share, side) = self.first(self.cells, from, to, false, hard: hard) {
             if share < ground {
-                return Struck(stuff: box.stuff, at: from + way * share, side: box.outward(side), share: share)
+                let hit = Struck(stuff: box.stuff, at: from + way * share, side: box.outward(side), share: share)
+
+                if box.wood > 0 {
+                    let end = comes_out(box.inward(from - box.at), box.inward(way), box.size / 2)
+                    let thick = math.min(box.size.X, box.size.Y, box.size.Z)
+
+                    -- Whoever only grazes a corner goes through as well.
+                    hit.wood = math.max(box.wood * (end - share) * way.Magnitude / thick, 1e-6)
+                    hit.out = from + way * end
+                }
+
+                return hit
             }
         }
 
@@ -406,6 +444,11 @@ pub struct Boxes[S]: Ground + Walls {
     -- How much of a straight way is free of what stops a bullet, the ground left out: 1 for all of it.
     fn free(self, from: Vector3, to: Vector3) -> number {
         if let (_, share, _) = self.first(self.cells, from, to, false) { share } else { 1 }
+    }
+
+    -- Whether something between two places keeps bullets out. Boards don't, though nobody sees through them.
+    fn shields(self, from: Vector3, to: Vector3) -> bool {
+        self.first(self.cells, from, to, true, hard: true) != nil
     }
 
     -- Whether somebody at one place can see another: neither walls nor leaves between them.

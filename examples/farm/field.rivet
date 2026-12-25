@@ -1,5 +1,6 @@
 use numbers.{METRE}
 use rivet.boxes.{Box, Boxes, Hole, door, window}
+use war_kit.boards.{wood_in}
 use war_kit.farmstead.{barn, farmhouse}
 use war_kit.pieces.{near_to}
 use war_kit.{Field, Stuff}
@@ -22,7 +23,7 @@ pub fn outside(at: Vector3) -> number {
 }
 
 pub fn farm() -> Field {
-    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| not stuff.stops())
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| not stuff.stops(), wood: wood_in)
     farmhouse(field, .Stone, .Wood)
     barn(field, .Stone, .Wood)
     yard(field)

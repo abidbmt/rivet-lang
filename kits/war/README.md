@@ -13,6 +13,7 @@ let grey = dressed(.South)
 |---|---|
 | [lib.rivet](lib.rivet) | What a place is built of, what each stuff does to a body and a bullet, and `Field`, a place as one list of boxes |
 | [farmstead.rivet](farmstead.rivet) | The farmhouse and the barn as boxes |
+| [boards.rivet](boards.rivet) | Which boxes a bullet goes through, and how much wood they hold |
 | [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead of a box: which shape stands on which, and what grows between them |
 | [soil.rivet](soil.rivet) | Where the farm's ground is grass, mud or track |
 | [shapes.rivet](shapes.rivet) | The shapes themselves, and a copy of one where it stands |

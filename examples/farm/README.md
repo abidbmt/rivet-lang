@@ -10,7 +10,8 @@ What the bots do, each with its test in battle.rivet:
 
 - **They go together.** They leave the wall in teams of four, over the field all at a run and in the farm two by two while the others look. The fallen come back three at a time, or with a player. Nobody leaves the wall while a player still stands there and reads. Players wake farther from the gap in the wall than the others, so that nobody runs past their eyes to it, and their first look has the farm, the gap and the two who go with them in the picture.
 - **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time and doesn't stop at a sound. Who sees somebody on the way stops for about a second, fires, and goes on. Once most of them are there, half of them run into the half that the others hold while the rest fire, and then those.
-- **They aim and fire only at whom their own eyes saw,** and for two and a half seconds after at the edge he went behind, while the air to it is clear. A sound tells them where to go and to look, not where to aim. With a wall before the barrel nobody fires. Past the very edge of a hedge nobody fires either, since the other sees only leaves there.
+- **They aim and fire only at whom their own eyes saw,** and for two and a half seconds after at the edge he went behind, while the air to it is clear. A sound tells them where to go and to look, not where to aim. With a wall before the barrel nobody fires. Past the very edge of a hedge nobody fires either, since the other sees only leaves there. Who runs behind boards before their eyes, within 25 metres, is fired at through them for a second and a half.
+- **They know what boards are worth.** A bullet goes through the walls of the barn, the shed and the rooms, and through floors, so who is fired at there gets behind a stone wall, a bale or the cart.
 - **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
 - **They go round a wall rather than over it:** a climb counts as much as 16 metres of way, and nobody goes back to the place they just left.
@@ -23,7 +24,7 @@ What the bots do, each with its test in battle.rivet:
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
 | [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes. They are what stops a body and a bullet, and nobody sees them |
-| [kits/war/](../../kits/war) | What the farm shares with the [evening](../evening/README.md): the farmhouse and the barn as boxes, the shapes that are seen instead, which of them stands on which box, where the ground is mud or track, the uniforms, the hands' clips, and where each sound lies in the one uploaded file |
+| [kits/war/](../../kits/war) | What the farm shares with the [evening](../evening/README.md): the farmhouse and the barn as boxes, the shapes that are seen instead, which of them stands on which box, which boxes a bullet goes through, where the ground is mud or track, the uniforms, the hands' clips, and where each sound lies in the one uploaded file |
 | [dressed.rivet](dressed.rivet) | Each player's machine putting the shapes up. A box that moves takes its shape along |
 | [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
 | [stood.rivet](stood.rivet) | Tests that what is drawn stands where its box is |
@@ -70,6 +71,7 @@ Each line names what asks it. The first four are asked in every frame of every t
 | Nobody stands in a wall for longer than a quarter of a second | holds.rivet |
 | Nobody stands on air | holds.rivet |
 | A step gives the same whoever takes it, the server or the player's own machine | [rivet.act](../../framework/act.md) |
+| A bullet goes through boards, marks both sides and hurts less behind them | played.rivet, and [the library's own](../../tests/boxes/main.rivet) |
 | What stops a bullet is where it is drawn, and what is drawn solid stops one | [stood.rivet](stood.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |
 | Nobody gets over the fence around the farm | [played.rivet](played.rivet) |
 | Nobody aims or fires at somebody behind a wall, and through a window they do | [battle.rivet](battle.rivet) |

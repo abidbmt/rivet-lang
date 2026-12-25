@@ -20,7 +20,7 @@ use numbers.{METRE, numbers}
 use rivet.figure.{Drawn, draw_body}
 use rivet.shapes.{shapes}
 use rivet.worn.{left_at, model_of}
-use shown.{hand}
+use shown.{dust, hand}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, facing, fallen, go, start}
 use view.{looking, gun, held, played, shown}
@@ -643,6 +643,45 @@ test("a bullet flies in the step it is fired in, on the server as on the screen"
 
     for (i, tick) in shot_at.enumerate() {
         expect(struck_at[i] == tick)
+    }
+}
+
+client remote fn marks() -> [Vector3] {
+    dust.map(|one| one.at / METRE)
+}
+
+test("a bullet that goes through the barn leaves its mark on both sides of both walls") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    man.near.body.at = metres(-6, 0, -16.6)
+    play(ana, [Cue(at: 0, yaw: math.rad(90), aim: true), Cue(at: 1.5, yaw: math.rad(90), aim: true, fire: true)])
+    await task.wait(1.7)
+    play(ana, [Cue(at: 0, yaw: math.rad(90), aim: true)])
+    await task.wait(0.5)
+    let all = await marks(ana)
+    print(all)
+
+    for x in [-9.85, -10.15, -19.85, -20.15] {
+        expect(all.any(|mark| math.abs(mark.X - x) < 0.01))
+    }
+}
+
+test("whoever stands behind boards is hit through them, and less hard") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+
+    -- On both sides of the barn's wall, and then on both sides of the yard's.
+    for (from, to, yaw, health) in [(metres(-6, 0, -20), metres(-12, 0, -20), 90, 46), (metres(-17, 0, -4), metres(-23, 0, -4), 90, 100)] {
+        let bot = dummy(0, 0)
+        bot.near.body.at = to
+        man.near.body.at = from
+        play(ana, [Cue(at: 0, yaw: math.rad(yaw), pitch: -0.05, aim: true, crouch: health == 100), Cue(at: 1.5, yaw: math.rad(yaw), pitch: -0.05, aim: true, crouch: health == 100, fire: true)])
+        await task.wait(2.2)
+        print("{bot.kept().health} of 100 left")
+        expect(bot.kept().health == health)
+        arena.remove(bot)
     }
 }
 
