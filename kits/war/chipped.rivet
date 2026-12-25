@@ -1,13 +1,23 @@
-use field.{field}
-use numbers.{METRE}
+use built.{fit_of}
+use lib.{Field, Stuff}
+use pieces.{near_to}
+use rivet.boxes.{Box}
 use rivet.effect.{Burst, Effect, puff, show}
-use war_kit.built.{fit_of}
-use war_kit.shapes.{Bits}
-use war_kit.soil.{Area, Soil, soil_at}
-use war_kit.{Field, Stuff}
+use rivet.metre.{METRE}
+use shapes.{Bits}
+use soil.{Area, Soil}
 
--- What a bullet knocks off what the farm is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
--- The mark and the sound come from the gun's own kit (shown.rivet).
+-- What a bullet knocks off what a place is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
+-- The mark and the sound come from the gun's own kit.
+
+-- A game's place, for a bullet that strikes it.
+pub struct Site {
+    field: Field
+
+    -- What the ground is made of there, and where the farm has its middle: its house has plaster and floors of boards.
+    soil: fn(Vector3) -> Soil
+    farm: Vector3 = Vector3.zero
+}
 
 pub enum Made {
     Boards
@@ -21,17 +31,22 @@ pub enum Made {
 -- The rooms of the house, between the inner faces of its walls: what is struck from in there is plaster.
 let ROOMS = Area(west: 4.15, north: -9.85, east: 15.85, south: -2.15)
 
+-- A bale in the country is longer than the farm's.
+fn bale(box: Box[Stuff]) -> bool {
+    let size = box.size / METRE
+    (fit_of(box)?.names.contains("Bale") ?? false) or (near_to(size.X, 1.6) and near_to(size.Y, 1.15) and near_to(size.Z, 1.1))
+}
+
 -- What was struck, by the box that is there.
-pub fn made_of(farm: Field, stuff: Stuff, at: Vector3) -> Made? {
-    let place = at / METRE
+pub fn made_of(site: Site, stuff: Stuff, at: Vector3) -> Made? {
+    let place = (at - site.farm) / METRE
 
     match stuff {
         Steel | Wire => nil
         Leaves => .Leaf
         Ground => if ROOMS.has(place.X, place.Z, 0) { .Boards } else { .Earth }
         Wood => {
-            let bale = farm.near(at.X, at.Z).any(|box| box.touches(at.X, at.Z, 0.1) and (fit_of(box)?.names.contains("Bale") ?? false))
-            if bale { .Straw } else { .Boards }
+            if site.field.near(at.X, at.Z).any(|box| box.touches(at.X, at.Z, 0.1) and bale(box)) { .Straw } else { .Boards }
         }
         _ => if ROOMS.has(place.X, place.Z, 0) { .Plaster } else { .Stones }
     }
@@ -89,8 +104,8 @@ client let OFF: [Made: Effect] = [
     ]),
 ]
 
-pub client fn chip_off(stuff: Stuff, at: Vector3, side: Vector3) {
-    let made = made_of(field, stuff, at) ?? return
+pub client fn chip_off(site: Site, stuff: Stuff, at: Vector3, side: Vector3) {
+    let made = made_of(site, stuff, at) ?? return
     show(OFF[made]!, at, side)
 }
 
@@ -98,7 +113,7 @@ let SEEN = 90       -- metres from which falling leaves are seen
 let FLIES = 800     -- metres a second, a bullet
 
 -- A bullet on its way shakes leaves out of the first hedge or tree it goes through.
-pub client fn through_leaves(from: Vector3, way: Vector3) {
+pub client fn through_leaves(field: Field, from: Vector3, way: Vector3) {
     let (box, share, _) = field.first(field.hides, from, from + way * (SEEN * METRE), true) ?? return
 
     if box.stuff == .Leaves {
@@ -164,41 +179,22 @@ client var blew = -math.huge
 client var blew_at = Vector3.zero
 
 -- Where the blast of a muzzle meets bare ground, or `nil` when the gun is too high or something else is under it.
-fn blast_at(farm: Field, muzzle: Vector3, way: Vector3) -> Vector3? {
+pub fn blast_at(site: Site, muzzle: Vector3, way: Vector3) -> Vector3? {
     let before = muzzle + way * (0.3 * METRE)
-    let met = farm.struck(before, before - Vector3.yAxis * (BLOWS * METRE)) ?? return nil
+    let met = site.field.struck(before, before - Vector3.yAxis * (BLOWS * METRE)) ?? return nil
 
-    if met.stuff == .Ground and made_of(farm, .Ground, met.at) == .Earth { met.at } else { nil }
+    if met.stuff == .Ground and made_of(site, .Ground, met.at) == .Earth { met.at } else { nil }
 }
 
 -- A gun fired close over the ground, as by somebody who lies, throws up what is there.
-pub client fn blow_up(muzzle: Vector3, way: Vector3) {
-    let at = blast_at(field, muzzle, way) ?? return
+pub client fn blow_up(site: Site, muzzle: Vector3, way: Vector3) {
+    let at = blast_at(site, muzzle, way) ?? return
     let flat = Vector3(way.X, 0, way.Z).Unit
     let now = os.clock()
+    let soil = site.soil
     let goes_on = now - blew < ANEW and (at - blew_at).Magnitude < BESIDE * METRE
     blew = now
     blew_at = at
     let blast = if goes_on { WISP } else { BLAST }
-    show(blast[soil_at(at.X / METRE, at.Z / METRE, 1)]!, at + Vector3.yAxis * 0.15, flat + Vector3.yAxis * 0.45)
-}
-
-test("a muzzle close over the earth throws it up, and one higher or over boards does not") {
-    let metres = |x: number, y: number, z: number| Vector3(x, y, z) * METRE
-    let ahead = -Vector3.zAxis
-    expect(blast_at(field, metres(4, 0.3, 23), ahead) != nil)
-    expect(blast_at(field, metres(4, 0.9, 23), ahead) == nil)
-    expect(blast_at(field, metres(6, 0.3, -4), ahead) == nil)
-}
-
-test("a bullet knocks off what is seen there") {
-    let metres = |x: number, y: number, z: number| Vector3(x, y, z) * METRE
-    expect(made_of(field, .Stone, metres(4.2, 1.5, -4)) == .Plaster)
-    expect(made_of(field, .Stone, metres(3.8, 1.5, -4)) == .Stones)
-    expect(made_of(field, .Stone, metres(0, 0.8, 9.77)) == .Stones)
-    expect(made_of(field, .Wood, metres(-10, 0.6, 30.4)) == .Straw)
-    expect(made_of(field, .Wood, metres(-9.85, 1, -25)) == .Boards)
-    expect(made_of(field, .Wood, metres(-14.6, 0.5, 5)) == .Boards)
-    expect(made_of(field, .Ground, metres(0, 0, 0)) == .Earth)
-    expect(made_of(field, .Steel, metres(-3.4, 1.5, 26)) == nil)
+    show(blast[soil(at)]!, at + Vector3.yAxis * 0.15, flat + Vector3.yAxis * 0.45)
 }

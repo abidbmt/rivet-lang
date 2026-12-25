@@ -3,22 +3,38 @@ use harm.{limbs_to_hit}
 use noises.{hear_bodies}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
+use rivet.boxes.{Struck}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
-use rivet.effect.{Moments}
+use rivet.effect.{Moments, show}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sky.{sky}
 use rivet.sound.{play, play_shot}
 use sounds.{SOUNDS, THEIRS}
 use told.{say}
-use valley.{field}
+use under.{under}
+use valley.{Place, field}
 use view.{arms_from, free, gun, held, shown}
+use war_kit.chipped.{Site, blow_up, chip_off, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
+use war_kit.soil.{Soil}
 use war_kit.country.{startle}
 use war_kit.measure.{answered}
 use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
+
+-- What a muzzle close over the ground blows up there.
+fn soil(at: Vector3) -> Soil {
+    match under(at.X / METRE, at.Z / METRE) {
+        Dry | Stubble => .Dry
+        Mud | Litter | Bed => .Mud
+        Track | Soil => .Track
+        _ => .Grass
+    }
+}
+
+let site = Site(field: field, soil: soil, farm: Place.Farm.at())
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -62,7 +78,10 @@ client let moments: Moments[Vector3] = Moments()
 -- Of the bullets that hit something hard, those that glance off it.
 client let GLANCES = 0.2
 
-client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
+-- `out` is where a bullet comes out of boards again: one hears it only where it goes in.
+client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
+    let hand = hand ?? return
+
     let kind = match stuff {
         Steel => "steel"
         Wood => "wood"
@@ -70,11 +89,29 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
         _ => "earth"
     }
 
-    hand?.strikes(kind, at, side)
+    if out {
+        let blow = hand.struck[kind]!.copy()
+        blow.sound = nil
+        show(blow, at, side)
+    } else {
+        hand.strikes(kind, at, side)
+    }
+
+    chip_off(site, stuff, at, side)
 
     if (kind == "stone" or kind == "steel") and math.random() < GLANCES {
         play(WHINE, at)
     }
+}
+
+-- Splinters on both sides, and most of them where it comes out.
+client fn go_through(board: Struck[Stuff], way: Vector3) {
+    if board.side != Vector3.zero {
+        strike(board.stuff, board.at, board.side)
+    }
+
+    strike(board.stuff, board.out, way, out: true)
+    chip_off(site, board.stuff, board.out, way)
 }
 
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
@@ -86,7 +123,9 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_to_hit(stance_of(man), field)) {
+            let pierces = |board: Struck[Stuff]| moments.show(round.came, || go_through(board, round.flight.velocity.Unit))
+
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_to_hit(stance_of(man), field), pierces: pierces) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
@@ -118,6 +157,7 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
         if of == screen.own()?.id {
             hand.fires(number)
             answered()
+            blow_up(site, from, way)
 
             -- The case lands to the right, half a second later.
             let lands = shown.body.at + gun.RightVector * METRE
@@ -128,11 +168,13 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
         } else {
             if let gun = gun_of(of) {
                 let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| field.sees(from, to), night: sky.air().sun < 0)
+                blow_up(site, from, way)
             } else if field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
                 flash_far(from)
             }
 
-            let end = field.struck(from, from + way * (HEARD * METRE))
+            through_leaves(field, from, way)
+            let end = field.struck(from, from + way * (HEARD * METRE), hard: true)
             let ours = screen.at.thing(of)?.near.side == .South
             play_shot(if ours { SOUNDS.shot } else { THEIRS }, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
         }

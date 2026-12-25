@@ -54,7 +54,7 @@ pub fn limbs_to_hit[G: Ground](body: Stance, ground: G) -> [Limb[Part]]? {
 fn stays_in_the_air(round: Round, by: Soldier, at: Now) -> bool {
     let moment = math.min(at.view, at.tick - 1)
     let near = numbers.man.aiming.passes_within
-    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_to_hit(stood(other, numbers.man, moment, at.near(other).person()), field), |other, _| shake(other, at), near)
+    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_to_hit(stood(other, numbers.man, moment, at.near(other).person()), field), |other, gap| shake(other, numbers.man.aiming.felt(gap), at), near)
 
     if met == nil {
         return round.flies_on()
@@ -89,11 +89,11 @@ fn hurt(by: Soldier, man: Soldier, part: Part, round: Round, at: Now) {
     kept.way = round.flight.velocity.Unit
     at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part))
 
-    shake(man, at)
+    shake(man, 1, at)
     strikes(man.id, part, round.came)
 }
 
 -- A bullet that hit or passed shakes the arms, as soon as their player can know of it.
-fn shake(man: Soldier, at: Now) {
-    man.own().rifle.blows.add(1, at.reach(man))
+fn shake(man: Soldier, how_hard: number, at: Now) {
+    man.own().rifle.blows.add(how_hard, at.reach(man))
 }

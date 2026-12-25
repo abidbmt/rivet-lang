@@ -5,12 +5,13 @@ use rivet.walk.{ahead_of}
 use arena.{arena}
 use field.{field, outside}
 use ways.{ways_of}
-use bots.{Bot, bothers, bots, farm_goes_to, hear_shot, past_leaves, remove_bot}
+use bots.{Bot, bothers, bots, farm_goes_to, hear_shot, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, facing, fallen, go, start}
 use view.{gaze}
+use war_kit.between.{past_leaves}
 use war_kit.uniforms.{Side}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
@@ -718,12 +719,12 @@ test("nobody fires past the very edge of a hedge, where the other sees only leav
         let past = Vector3(3 + beside, 0, -36.45) - north
         let to = north + past * (34 / past.Z)
         expect(field.sees((north + eye) * METRE, (to + eye) * METRE))
-        expect(past_leaves((north + eye) * METRE, (to + eye) * METRE) == only_leaves)
+        expect(past_leaves(field, (north + eye) * METRE, (to + eye) * METRE) == only_leaves)
     }
 
     -- Past a corner of the barn, which is as wide as it counts.
     let (from, to) = (Vector3(-6, 0, 4), Vector3(-8, 0, -12))
-    expect(not past_leaves((from + eye) * METRE, (to + eye) * METRE))
+    expect(not past_leaves(field, (from + eye) * METRE, (to + eye) * METRE))
 }
 
 -- An enemy comes up behind a bot at so many metres a second, from 14 metres to 5; from four he would feel him. Gives

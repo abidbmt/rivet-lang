@@ -1,4 +1,5 @@
 use arena.{arena}
+use rivet.act.{RATE}
 use evening.{evening, ninety, plan, who_is}
 use first.{first_words}
 use harm.{launch}
@@ -8,8 +9,9 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use rivet.bullet.{shot}
 use soldier.{Soldier}
-use valley.{Place}
+use valley.{Place, field}
 use view.{played}
+use war_kit.{Stuff}
 
 -- The first minute of a player, played by a script for its tests.
 
@@ -89,6 +91,30 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
         let from = me.near.body.at + Vector3(0, 1.2 * METRE, 0)
         launch(me, shot(from, (mate.near.body.at - me.near.body.at).Unit, numbers.man.shooting.cartridge))
         await task.wait(0.5)
+        expect(evening.man(mate.id)!.state == state)
+    }
+}
+
+test("whoever stands behind boards is hit through them, and not through stone") {
+    ninety()
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    await task.wait(1)
+    let at_farm = |x: number, z: number| Place.Farm.at() + metres(x, z)
+
+    -- The yard's wall, and the barn's front beside its gate.
+    for (from, to, stuff, state) in [(at_farm(0, 13), at_farm(0, 7), Stuff.Stone, State.Fit), (at_farm(-10.8, -6), at_farm(-10.8, -12.5), .Wood, .Wounded)] {
+        let mate = face(ana, to)
+        let up = Vector3(0, 0.8 * METRE, 0)
+
+        for _ in 1..RATE // 2 {
+            mate.near.body.at = to
+            await task.wait(1 / RATE)
+        }
+
+        expect(field.struck(from + up, to + up)?.stuff == stuff)
+        launch(arena.of(ana)[1], shot(from + up, (to - from).Unit, numbers.man.shooting.cartridge))
+        await task.wait(0.3)
         expect(evening.man(mate.id)!.state == state)
     }
 }

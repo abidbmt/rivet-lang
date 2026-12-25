@@ -4,6 +4,7 @@ use field.{Flat, LONG, WIDE, strip}
 use numbers.{METRE}
 use rivet.boxes.{Boxes, Hole, door, window}
 use roadside.{roadside}
+use war_kit.boards.{wood_in}
 use war_kit.{Field, Stuff}
 
 -- The valley: the camp in the west and five places along one road, about 280 metres from one to the next.
@@ -120,7 +121,7 @@ pub fn flats() -> [Flat] {
 }
 
 pub fn valley() -> Field {
-    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| stuff.bars())
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| stuff.bars(), wood: wood_in)
     at(field, .Camp)
     camp(field)
     at(field, .Ford)
