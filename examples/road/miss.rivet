@@ -6,6 +6,7 @@ use things.{Car}
 
 let MEANT = 0.06         -- radians between the shot and a vehicle, for it to be meant
 let CLOSE = 1.5          -- metres to a side that still hit something as wide as a vehicle
+let SHORT = 12           -- metres before it: the ground was in the way, not the hand
 let SHOWS = 4            -- seconds
 
 client var text = ""
@@ -61,12 +62,26 @@ pub fn reason(fall: Fall) -> string? {
     }
 }
 
+-- Whom a shell was meant for that the ground stopped on its way.
+pub fn stopped_before(fall: Fall) -> Car? {
+    let car = meant(fall) ?? return nil
+    let far = flat(car.motion.at.Position - fall.first).Magnitude - flat(fall.at - fall.first).Magnitude
+    if far > SHORT { car } else { nil }
+}
+
+fn tell_crew(number: int, why: string) {
+    for (man, _) in crew_of(number) {
+        hear_miss(man.player ?? continue, why)
+    }
+}
+
 pub fn tell_misses(falls: [Fall]) {
     for fall in falls {
-        let why = reason(fall) ?? continue
-
-        for (man, _) in crew_of(fall.from) {
-            hear_miss(man.player ?? continue, why)
-        }
+        tell_crew(fall.from, reason(fall) ?? continue)
     }
+}
+
+-- A wreck looks much like the car behind it.
+pub fn tell_wreck(from: int) {
+    tell_crew(from, "The wreck stopped it. Aim past it, or have the car moved.")
 }

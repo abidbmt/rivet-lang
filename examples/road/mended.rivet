@@ -10,6 +10,7 @@ use seats.{GOES_ON, crew_of, man_led_by, numbered, take_seat}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
 use tally.{run}
+use umpire.{settle, station}
 use wear.{hurt_engine}
 
 -- After a hit: what gets worse, what the crew does about it, and how a car comes home and is whole again.
@@ -125,6 +126,28 @@ test("a crew of programs leaves a car that won't drive again at the next hit, an
     await task.wait(0.5)
     expect(car_now(theirs).lost)
     expect(not car_now(ours).lost and car_now(ours).able.drive == 0)
+}
+
+test("a wreck stops a player's shells, and after the second the driver takes the gun past it") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(4)
+    let ours = man_led_by(ana)!.seat!.car
+    let car = car_now(ours)
+    let wreck = car_now(station(.Heron, car.motion.at.X + 60, side: .East, once: true))
+    with_crew(wreck).lost = true
+    settle(wreck)
+    let before = car.motion.at.X
+
+    for _ in 1..2 {
+        let from: Vector3 = car.motion.at * Vector3(0, 1.4, -5)
+        launch(0, ours, SOLID, from, (wreck.motion.at.Position + Vector3(0, 0.3, 0) - from).Unit * 700)
+        await task.wait(0.5)
+    }
+
+    await task.wait(4)
+    print("from {before} to {car.motion.at.X}")
+    expect(car.motion.at.X > before + 8)
 }
 
 test("a small fire is put out in time, and nobody puts out burning powder: they jump, and the wreck stays") {
