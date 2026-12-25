@@ -139,7 +139,7 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 - **The air** by its force on the aircraft: loud when fast and low, nearly gone high up.
 - **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
-- **Warnings:** a steady horn for too slow, a rising whoop for too low, two beeps for little fuel.
+- **Warnings:** a steady horn for too slow, a rising whoop for too low, a voice that says "pull up" while the aircraft does so by itself, two beeps for little fuel.
 - **The gun** buzzes for as long as it fires, 100 rounds a second. One's own hits tick, a round that strikes one's own aircraft knocks, and one that is lost goes off as far away as it is.
 - **The missile's eye** growls when something warm is near it, and sings when it holds that. The motor of one that leaves roars for its five seconds, and a flare pops.
 - **From outside** the breath is gone, and the air, the wing and the gun stay.
@@ -198,7 +198,7 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 ## Whose work is in it
 
-The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn, the two other warnings and the missile's sounds are made by scripts.
+The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn, the two other warnings and the missile's sounds are made by scripts. The words are said by a free voice of Piper's, which learned from recordings in the public domain.
 
 The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. The islands are worked out from noise and running water, after no real place. Made again with Python, NumPy, SciPy, Pillow and Blender's `bpy`, then uploaded:
 

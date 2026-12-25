@@ -37,3 +37,11 @@ maker = "Claude, for this game, by art/missile_sound.py"
 source = "worked out from waves and noise, and no recording"
 license = "the game's own"
 taken = "2026-12-25"
+
+[[credit]]
+files = ["sounds/spoken.ogg"]
+name = "\"Pull up\", said by the aircraft"
+maker = "Claude, for this game, by art/spoken_sound.py, with the voice en_US-ljspeech-high by Bryce Beattie"
+source = "https://huggingface.co/rhasspy/piper-voices, learned from the LJ Speech recordings, in the public domain"
+license = "public domain"
+taken = "2026-12-25"
