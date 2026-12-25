@@ -1,8 +1,8 @@
 use fields.{land_at}
 use ground.{Valley, my_ground}
-use kit.{copied, shapes}
 use numbers.{METRE, ROAD}
 use stands.{Stood}
+use valley_kit.{copied, shapes}
 
 -- What grows close to the eye: a patch of grass, stubble or fern for each square of ground, which stands there as long
 -- as the camera is near, and is the same one when it comes back.
@@ -84,7 +84,7 @@ client fn plant(square: Vector3) {
         let parts: [MeshPart] = []
 
         for shape in shapes(one.name) {
-            let part = copied(shape, one.at, one.size) ?? continue
+            let part = copied(shape, one.at, Vector3.one * one.size) ?? continue
             part.CastShadow = false
             part.Parent = bed
             parts.push(part)

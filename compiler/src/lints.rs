@@ -312,7 +312,16 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
     l.typed_lints();
     let mut out = l.out;
     out.extend(p.follow_warnings.iter().cloned());
-    out.retain(|d| l_in_game(file, d.span));
+    // How a package is written is its own matter; whether its files may be in
+    // the game, and are on Roblox, is the game's.
+    let of_files = |d: &Diagnostic| {
+        use Lint::{ChangedSince, NoCredit, NotUploaded, OverLimit};
+        matches!(
+            d.lint,
+            Some(ChangedSince | NoCredit | NotUploaded | OverLimit)
+        )
+    };
+    out.retain(|d| of_files(d) || l_in_game(file, d.span));
     out.sort_by_key(|d| (d.span.start, d.span.end));
     out.dedup_by(|a, b| a.span == b.span && a.message == b.message);
     out
@@ -499,12 +508,10 @@ impl<'a> Linter<'a> {
             seen.push(path);
             match found.uncredited(path) {
                 Some(Uncredited::Nowhere) => nobodys.push((path, item.at)),
-                Some(Uncredited::Wrong(line, why)) => self.warn(
+                Some(Uncredited::Wrong(at, why)) => self.warn(
                     Lint::NoCredit,
                     item.at,
-                    format!(
-                        "`{path}` can't be in the game: its credit, credits.toml:{line}, {why}"
-                    ),
+                    format!("`{path}` can't be in the game: its credit, {at}, {why}"),
                     "find out and write it there, or use another file",
                 ),
                 None => {}
@@ -546,7 +553,7 @@ impl<'a> Linter<'a> {
                 Lint::NoCredit,
                 *at,
                 format!("nobody says whose {are}"),
-                &crate::assets::credit_help(&paths),
+                &crate::assets::credit_help(&found, &paths),
             );
         }
         let sum: u64 = pictures.iter().map(|p| p.0).sum();

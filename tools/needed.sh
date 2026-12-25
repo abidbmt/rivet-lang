@@ -20,7 +20,8 @@ pages='^(decisions/|platform/|docs/([^e]|e[^r])|[^/]+\.md$|examples/.*\.md$)'
 games="$pages|^examples/|^tests/(cases|cheat)/"
 
 case "$1" in
-    others) ;;
+    # Of the many small tests, only those that read a game or a page.
+    others) beyond "$games" || echo "ONLY_READERS=1" ;;
     cases | games)
         if ! beyond "$pages"; then
             echo "SKIP=1"

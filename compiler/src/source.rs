@@ -21,6 +21,10 @@ impl Span {
             end: self.end.max(other.end),
         }
     }
+
+    pub fn holds(self, other: Span) -> bool {
+        self.start <= other.start && other.end <= self.end
+    }
 }
 
 pub struct SourceFile {
@@ -135,6 +139,12 @@ impl SourceFile {
         self.api
             .get_or_init(|| crate::modules::api_of(self))
             .clone()
+    }
+
+    /// The text of the file at `i` of `parts`.
+    pub fn text_of(&self, i: usize) -> &str {
+        let end = self.parts.get(i + 1).map(|p| p.start as usize);
+        &self.text[self.parts[i].start as usize..end.unwrap_or(self.text.len())]
     }
 
     pub fn new(name: impl Into<String>, text: impl Into<String>) -> SourceFile {

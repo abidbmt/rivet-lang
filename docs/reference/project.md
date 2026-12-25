@@ -68,7 +68,7 @@ Whose each file an asset struct names is: `[[credit]]` tables, each with its `fi
 
 ## assets.lock
 
-`rivet assets` and `rivet publish` write it: each file's hash and its id on Roblox, and the triangles of each mesh. Every build reads it. Keep it in version control, and the `.glb.rbxm` beside each model with it.
+`rivet assets` and `rivet publish` write it: each file's hash and its id on Roblox, and the triangles of each mesh. Every build reads it. Keep it in version control, and the `.glb.rbxm` beside each model with it. A Rivet package in a folder of its own has its own `assets.lock`, `credits.toml` and `place/MaterialService/`, which every game that uses it reads ([its models, pictures and sounds](../guides/packages.md#its-models-pictures-and-sounds)).
 
 ## products.lock
 

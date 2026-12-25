@@ -1,6 +1,4 @@
-use fields.{Skin}
 use numbers.{METRE}
-use stands.{Stood}
 
 -- The shapes that the valley is put together from, and the pictures its ground wears.
 
@@ -148,8 +146,8 @@ pub client fn shapes(name: string) -> [MeshPart] {
     found
 }
 
--- A copy of one shape, where it stands.
-pub client fn copied(shape: MeshPart, at: CFrame, size: number = 1) -> MeshPart? {
+-- A copy of one shape, where it stands, in metres.
+pub client fn copied(shape: MeshPart, at: CFrame, size: Vector3 = Vector3.one) -> MeshPart? {
     let part = shape.Clone() ?? return nil
     let place = at.Rotation + at.Position * METRE
     part.Size = shape.Size * size
@@ -162,12 +160,17 @@ pub client fn copied(shape: MeshPart, at: CFrame, size: number = 1) -> MeshPart?
     part
 }
 
-pub client fn copies(one: Stood, into: Instance) {
-    for shape in shapes(one.name) {
-        if let part = copied(shape, one.at, one.size) {
-            part.Parent = into
+-- Copies of all the shapes that a thing is made of.
+pub client fn copies(name: string, at: CFrame, size: Vector3 = Vector3.one) -> [MeshPart] {
+    let made: [MeshPart] = []
+
+    for shape in shapes(name) {
+        if let part = copied(shape, at, size) {
+            made.push(part)
         }
     }
+
+    made
 }
 
 -- How a thing looks from far off: two pictures of it, crossed. `nil` for what is drawn whole from everywhere.
@@ -175,6 +178,7 @@ pub client fn far_shape(name: string) -> MeshPart? {
     Grounds.kit.FindFirstChild("{name}Far") as? MeshPart
 }
 
-pub client fn skin_of(skin: Skin) -> SurfaceAppearance? {
+-- What the ground wears: `Turf`, `Gravel`.
+pub client fn skin_of(skin: string) -> SurfaceAppearance? {
     Grounds.kit.FindFirstChild("Skin{skin}")?.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance
 }

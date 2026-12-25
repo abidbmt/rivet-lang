@@ -45,8 +45,8 @@ pub enum Land {
             Verge => Color3.fromRGB(255, 255, 255)
             Meadow => Color3.fromRGB(238, 255, 226)
             Pasture => Color3.fromRGB(255, 240, 190)
-            Stubble => Color3.fromRGB(255, 246, 226)
-            Plough => Color3.fromRGB(226, 208, 190)
+            Stubble => Color3.fromRGB(255, 240, 206)
+            Plough => Color3.fromRGB(236, 208, 176)
             Orchard => Color3.fromRGB(226, 246, 214)
             Wood => Color3.fromRGB(200, 196, 184)
             Yard => Color3.fromRGB(255, 240, 216)
@@ -119,15 +119,32 @@ pub fn laid_out(country: Country) -> [[Field]] {
     [row(known, -1, false, chance), row(known, -1, true, chance), row(known, 1, false, chance), row(known, 1, true, chance)]
 }
 
+-- No field's edge is a straight line. How far one is moved at a place: not at all beside the road, at the ford and at the
+-- valley's ends.
+fn moved(valley: Valley, x: number, z: number) -> Vector3 {
+    let share = |far: number, over: number| math.clamp(far / over, 0, 1)
+    let still = share(math.abs(valley.off(x, z)) - VERGE, 40) * share(SIDE - math.abs(z), 30) * share(-WEST - math.abs(x), 40) * share(math.abs(x - valley.country.ford) - 26, 40)
+    Vector3(math.noise(z / 75, x / 300, 2.5) * 30, 0, math.noise(x / 95, z / 300, 6.5) * 38) * still
+}
+
+-- Where a place of the fields' plan lies in the valley.
+pub fn bent(valley: Valley, at: Vector3) -> Vector3 {
+    at + moved(valley, at.X, at.Z)
+}
+
 pub fn field_at(valley: Valley, x: number, z: number) -> Field? {
     if math.abs(x) >= -WEST or math.abs(z) > SIDE {
         return nil
     }
 
-    let south = valley.off(x, z) > 0
-    let far = z < FAR_NORTH or z > FAR_SOUTH
+    -- Its place in the plan, and once more from there, which is close enough.
+    let here = Vector3(x, 0, z)
+    let first = here - moved(valley, x, z)
+    let plan = here - moved(valley, first.X, first.Z)
+    let south = valley.off(plan.X, plan.Z) > 0
+    let far = plan.Z < FAR_NORTH or plan.Z > FAR_SOUTH
     let row = valley.fields[(if south { 3 } else { 1 }) + (if far { 1 } else { 0 })]
-    row.find(|one| x < one.to)
+    row.find(|one| plan.X < one.to)
 }
 
 pub fn land_at(valley: Valley, x: number, z: number) -> Land {
