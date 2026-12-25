@@ -84,7 +84,7 @@ struct Seat {
     mind: (fn(int) -> Hands)? = nil
 }
 
-let MIND_AHEAD = 8
+pub let MIND_AHEAD = 8
 
 pub struct Server {
     way: Way

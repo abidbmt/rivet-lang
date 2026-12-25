@@ -1,6 +1,6 @@
 use course.{course}
 use car.{Car, Hands, put}
-use net.{Client, Server}
+use net.{Client, Server, MIND_AHEAD}
 use numbers.{BACK_SPEED}
 use bytes.{read_news, read_words, write_words}
 use fighter.{Fighter}
@@ -215,7 +215,7 @@ fn bot(seat: int) {
             near = math.min(near ?? other, other)
         }
 
-        hands_of(it, seat, tick, server.world, seen, track, near, number_of(seat), bots.len(), track.length)
+        hands_of(it, seat, tick, server.world, seen, track, near, number_of(seat), bots.len(), track.length, MIND_AHEAD)
     })
 
     place_in(seat)
@@ -402,7 +402,7 @@ client fn shift(by: int) {
 }
 
 -- Whether A and D turn the wheel less far round the faster the car goes. M changes that.
-client var opens = true
+client var opens = false
 
 -- What the player's hands hold at this moment.
 client fn held() -> Hands {
@@ -695,7 +695,7 @@ client {
         stand_at(view)
     }
 
-    -- By turns: A and D that turn less far at speed, A and D that don't, and the mouse, with its buttons as gas and brake.
+    -- By turns: A and D that turn all the way, A and D that turn less far at speed, and the mouse, with its buttons as gas and brake.
     on Wheel.steers.Pressed {
         if by_pad {
             return
@@ -703,12 +703,12 @@ client {
 
         if by_mouse {
             by_mouse = false
+            tell("A and D steer: all the way round at any speed", 3)
+        } else if not opens {
             opens = true
             tell("A and D steer: less far round the faster you go", 3)
-        } else if opens {
-            opens = false
-            tell("A and D steer: all the way round at any speed", 3)
         } else {
+            opens = false
             by_mouse = true
             tell("the mouse steers   left button gas, right button brake", 3)
         }

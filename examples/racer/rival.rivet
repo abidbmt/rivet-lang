@@ -1,8 +1,9 @@
 use track.{Track}
-use car.{Hands}
+use car.{Car, Hands}
 use world.{World}
 use driver.{Driver}
 use fighter.{Fighter}
+use numbers.{STEP}
 
 -- A computer driver. It drives its own race, and now and then leans on a player who is beside it.
 pub fn fighter(seat: int, seed: int) -> Fighter {
@@ -19,6 +20,23 @@ pub let SEEN = 12
 
 -- So far, in studs, a player drives before the computer drivers lean on them: past the first bends.
 let CALM = 5800
+
+-- Where a car will be in `steps` steps, as far as a driver needs it whose hands count only then: it goes on as it moves
+-- now, is pushed as it is now, and swings half as fast.
+fn ahead_of(car: Car, slid: number, steps: int, track: Track) -> Car {
+    let t = steps * STEP
+    let (_, along, _) = track.frame(car.s)
+    let speed = car.speed + car.pushed * t
+
+    Car(
+        at: car.at + (car.speed + speed) * (t / 2),
+        speed: speed,
+        s: car.s + car.speed.Dot(along) * t,
+        slide: math.clamp(car.slide + (car.slide - slid) * steps / 2, -1, 1),
+        load: car.load,
+        heat: car.heat,
+    )
+}
 
 -- What a screen or the server had 0.2 s ago: how far along and across each car was.
 pub struct Seen {
@@ -78,8 +96,8 @@ fn lane(number: int) -> number {
 let TURN = 720
 
 -- The hands of the car in this seat, the `number`th computer driver of `of`. `near` is the player it looks at, if any,
--- and `line` where the race began.
-pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, track: Track, near: int?, number: int = 1, of: int = 1, line: number = 0) -> Hands {
+-- and `line` where the race began. They count `early` steps later.
+pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, track: Track, near: int?, number: int = 1, of: int = 1, line: number = 0, early: int = 0) -> Hands {
     let car = world.cars[seat]
     let then: [(number, number)] = []
 
@@ -139,7 +157,9 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
         }
     }
 
-    let hands = it.hold(tick, 1, car, track, then, SEEN / 60)
+    let sees = if early > 0 { ahead_of(car, it.slid, early, track) } else { car }
+    it.slid = car.slide
+    let hands = it.hold(tick, 1, sees, track, then, SEEN / 60)
 
     -- None gets away from the line as if it knew the moment.
     if car.speed.Magnitude < 250 {
