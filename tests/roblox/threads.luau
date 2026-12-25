@@ -89,6 +89,7 @@ check("a stop in a change's handler names the change", string.find(tipped, "\n  
 check("which isn't among the last calls", string.find(tipped, "Hands.clap.Pressed(), 0.0 s before", 1, true) ~= nil and string.find(tipped, "StateChanged(0.75), ", 1, true) == nil)
 A.fire_raw("crunch", ava, packed(10))
 A.fire_raw("crunch", ava, packed(3000000))
+A.fire_raw("crunch", ava, packed(12000000))
 task.wait(3)
 listening:Disconnect()
 for _, m in seen do
@@ -104,14 +105,14 @@ check("so the part it made outside its owner is gone", workspace:FindFirstChild(
 check("a `defer` that stops is shown on its own, after the rest ran", stopped ~= nil and gone ~= nil and gone < stopped)
 check("and the thread never went on", found("never: the arena goes first") == nil)
 check("a remote that runs past 4 ms is reported as slow, naming it", found("slow: the remote `crunch` ran ", " ms in one go (a frame has 16.7 ms)") ~= nil)
-check("a quick one is not, and a slow one is reported once", (function()
+check("a quick one is not, and a slow one is reported again when it runs far longer", (function()
 	local n = 0
 	for _, m in seen do
 		if string.find(m, "slow:", 1, true) then
 			n += 1
 		end
 	end
-	return n == 1
+	return n == 2
 end)())
 check("a stop in an `after` timer names its line and where it started", found("threads.rivet:42: the timer stopped", "in the `after` at threads.rivet:41") ~= nil)
 check("and its error, which the Error Report counts by, is its first line alone", (function()
