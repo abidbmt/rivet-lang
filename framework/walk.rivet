@@ -96,7 +96,7 @@ pub struct Walking {
     -- Metres of ground for two steps: these, and so many more for each metre a second. No walk is slower than
     -- `pace_from`. Crouched they are shorter by a share, and so they are sideways and backwards.
     pace_least: number = 0.75
-    pace_more: number = 0.5
+    pace_more: number = 0.6
     pace_from: number = 0.6
     pace_crouched: number = 0.2
     pace_aside: number = 0.2
