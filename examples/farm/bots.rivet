@@ -526,7 +526,7 @@ fn by_player(bot: Bot, spot: int) -> bool {
 }
 
 -- What a way there costs, in metres, because it goes close through the picture of a player who stands and looks out.
-fn bothers(bot: Bot, goal: int) -> number {
+pub fn bothers(bot: Bot, goal: int) -> number {
     let me = bot.man.near.body.at
     let players = looking_out(bot).filter(|man| (man.near.body.at - me).Magnitude < 15 * METRE)
 
