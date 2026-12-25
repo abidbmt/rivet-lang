@@ -9,7 +9,7 @@ From a game on your machine to a live one: building into your own place, publish
 
 ## Building into your own place
 
-`rivet place my-game` makes `build/place.rbxl`, a whole place with a baseplate. A real game has a map, lighting and settings made in Studio. Build into that place instead, and Rivet puts its two folders into it and changes nothing else:
+`rivet place my-game` makes `build/place.rbxl`, a whole place with a baseplate, a sun and a sky. A real game has a map, lighting and settings made in Studio. Build into that place instead, and Rivet puts its two folders into it and changes nothing else:
 
 ```text
 $ rivet place my-game --template my-place.rbxl

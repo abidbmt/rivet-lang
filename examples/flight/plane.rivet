@@ -195,10 +195,10 @@ pub fn step(plane: Aircraft, at: Now) {
         near.gun.falls -= 1
     }
 
-    near.saves = not falls and saves(near.body, near.saves)
+    near.saves = not falls and saves(near.body, near.inside.load, near.saves)
 
     if near.saves {
-        pulls_up(near.body, near.stick)
+        pulls_up(near.body, near.inside.load, near.stick)
     }
 
     fly(near.body, near.inside, near.stick, 1 / 60, PARTS, wind_at(near.body.at))

@@ -59,6 +59,10 @@ pub player struct Led {
     -- Whether they are on the way, and whether they are too far away to walk after.
     goes: bool = false
     far: bool = false
+
+    -- The mate who minds them in a fight and calls them to lie beside him, or 0.
+    beside: int = 0
+    called: string = ""
 }
 
 fn in_camp(at: Vector3) -> bool {
@@ -69,6 +73,7 @@ every(1) {
     for man in evening.men {
         let led = Led.of(man.player ?? continue) ?? continue
         led.by = 0
+        led.beside = 0
         let leader = evening.leader(man.squad) ?? continue
 
         if leader == man or not leader.on_foot() {
@@ -79,6 +84,15 @@ every(1) {
         led.name = leader.name
         led.goes = not in_camp(leader.at) or (arena.at.thing(leader.id)?.near.body.flat_speed() ?? 0) > METRE
         led.far = (leader.at - man.at).Magnitude > FAR * METRE
+
+        let squad = evening.squad_of(man) ?? continue
+        let walks = squad.scheme is .March or squad.scheme is .Look
+        let mate = evening.of_squad(man.squad).find(|mate| mate.minds == man.id and mate.on_foot()) ?? continue
+
+        if not walks {
+            led.beside = mate.id
+            led.called = mate.name
+        }
     }
 }
 

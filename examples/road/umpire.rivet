@@ -125,12 +125,11 @@ fn judge(report: Report) {
         return
     }
 
+    let could = car.able
     settle(car)
-    let text = story(machine, report.shell, report.far, report.stages)
-    let picture = picture_of(report, machine, car.model, text)
 
-    for (number, first) in [(car.number, "We were hit."), (report.from, "A hit.")] {
-        picture.text = "{first} {text}"
+    for (number, own) in [(car.number, true), (report.from, false)] {
+        let picture = picture_of(report, machine, car.model, story(machine, report.shell, report.far, report.stages, own: own, could: could))
 
         for (man, _) in crew_of(number) {
             hear_picture(man.player ?? continue, picture)

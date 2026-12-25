@@ -64,7 +64,7 @@ def drawn(name, wide):
         off = np.abs(y + 0.003 * rag) / half
         inside = step(off, 1.15, 0.9) * (np.abs(x) < 0.15)
         high = 0.006 * np.exp(-((off - 1.25) / 0.3) ** 2) * (np.abs(x) < 0.15) - 0.004 * inside
-        bare, edge = inside, step(np.hypot(x / 1.6, y) + 0.012 * rag + 0.02 * coarse, 0.092, 0.075) * step(np.abs(y), 0.055, 0.03)
+        bare, edge = inside, step(np.hypot(x / 1.6, y) + 0.012 * rag + 0.02 * coarse, 0.092, 0.075) * step(np.abs(y + 0.03 * (coarse - 0.5) + 0.006 * rag), 0.055, 0.03)
         black = np.zeros_like(r)
         smoke = 0.3 * step(np.hypot(x / 1.8, y), 0.11, 0.03)
         bare = np.clip(bare * (0.75 + 0.25 * np.sin(y * 1800)), 0, 1)
@@ -85,6 +85,9 @@ def drawn(name, wide):
     whole = 1 - (1 - covered) * (1 - smoke)
     color = (color * (covered * (1 - 0.55 * smoke))[..., None] + soot * (whole - covered * (1 - 0.55 * smoke))[..., None]) / np.maximum(whole, 1e-3)[..., None]
     color = color * (1 - black[..., None]) + 0.003 * black[..., None]
+    # Roblox keeps few steps of how much is covered, and a soft rim would show each as a line: so it is grain.
+    grain = 0.6 * noise(21, 128) + 0.4 * np.random.default_rng(22).random((SIZE, SIZE))
+    whole = np.clip(whole + 1.5 * (grain - grain.mean()) * np.sqrt(whole * (1 - whole)) * 2, 0, 1)
     whole = np.maximum(whole, black) * step(np.maximum(np.abs(x), np.abs(y)), wide, wide * 0.93)
     metal = bare * (1 - black) * 0.9
     rough = 0.8 - 0.4 * bare * (1 - black)

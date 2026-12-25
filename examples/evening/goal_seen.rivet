@@ -18,6 +18,12 @@ use view.{held}
 client let OVER = 9
 client let NAMED = 45
 
+-- Metres to whoever leads, or to the mate who calls: further off than the first the sign is over them, until one is
+-- nearer than the second.
+client let LEFT_BEHIND = 25
+client let CALLED = 10
+client let WITH_THEM = 6
+
 -- So near to the middle of the picture is looked at, as a cosine.
 client let LOOKED_AT = math.cos(math.rad(3.5))
 
@@ -41,10 +47,14 @@ every(2) {
 client var what = ""
 client var how = ""
 client var far = 0
+client var marks = ""
 client var place: Vector3? = nil
 
 client var aims = false
 client var mate: Part? = nil
+
+-- Whether whoever leads or calls is so far off that one has to go to them first.
+client var behind = false
 client var name = ""
 
 -- Where the sign stands on the screen, in pixels, and whether the place is out of the picture: then it is at its edge.
@@ -58,6 +68,13 @@ client fn leader() -> string {
     if Led.mine.by == 0 { "your squad" } else { Led.mine.name }
 }
 
+-- From the player to the mate who calls them, or else to whoever leads them, once the squad is off the truck.
+client fn to_mate(me: Vector3) -> Vector3? {
+    let leads = screen.at.thing(if Led.mine.beside != 0 { Led.mine.beside } else { Led.mine.by }) ?? return nil
+    let on_foot = now.part == .Takes or now.part == .Quiet or now.part == .Comes
+    if on_foot { leads.near.body.at - me } else { nil }
+}
+
 -- What there is to do now, in a few words, how one does it, and where.
 client fn words(sits: bool) -> (string, string, Vector3?) {
     let farm = Place.Farm.at()
@@ -66,7 +83,7 @@ client fn words(sits: bool) -> (string, string, Vector3?) {
         Boards if sits => ("To the farm", if now.waits > 0 { "The truck leaves as soon as everybody sits." } else { "The truck leaves now." }, nil)
         Boards => ("Get on the truck", "It takes your squad to the farm. {hand_key()} at its back.", (truck_now() * CFrame(0, 0, 3 * METRE)).Position)
         Rides => ("To the farm", "Eight of theirs hold it.", farm)
-        Takes => ("Take the farm", "Go with {leader()}, who leads you.", farm)
+        Takes => ("Take the farm", if Led.mine.by == 0 { "Go with your squad." } else { "Go with {leader()}, who leads you." }, farm)
         Quiet => ("Hold the farm", "They come back for it, from the east. Magazines are on the truck.", farm)
         Comes => ("Hold the farm", "They are here!", farm)
     }
@@ -119,9 +136,25 @@ pub client fn find_goal() {
     what = new_what
     how = new_how
     place = at
+    marks = ""
+    var over: number = if now.part == .Boards { 3 } else { OVER }
 
-    if let at = at {
-        put_sign(at + Vector3(0, if now.part == .Boards { 3 } else { OVER }, 0) * METRE)
+    -- First to them: they know the way, and the wall to lie behind.
+    let off = to_mate(me.near.body.at)
+    let called = Led.mine.beside != 0
+    let most = if behind { WITH_THEM } else if called { CALLED } else { LEFT_BEHIND }
+    behind = off != nil and off.Magnitude > most * METRE
+
+    if behind and off != nil {
+        let name = if called { Led.mine.called } else { leader() }
+        how = if called { "{name} calls you. Go to them." } else { "{name} went ahead. Go to them." }
+        place = me.near.body.at + off
+        marks = if called { "{name}  " } else { "" }
+        over = 2.6
+    }
+
+    if let at = place {
+        put_sign(at + Vector3(0, over, 0) * METRE)
         far = math.round((at - me.near.body.at).Magnitude / METRE / 5) * 5
     }
 
@@ -180,15 +213,16 @@ client fn sign() -> ScreenGui {
         )
 
         TextLabel(
-            Text: if beyond { if sign_at.X < 100 { "<  {far} m" } else { "{far} m  >" } } else { "{far} m" },
-            AnchorPoint: Vector2(0.5, 0),
+            Text: if beyond { if sign_at.X < 100 { "<  {marks}{far} m" } else { "{marks}{far} m  >" } } else { "{marks}{far} m" },
+            AnchorPoint: Vector2(if not beyond { 0.5 } else if sign_at.X < 100 { 0 } else { 1 }, 0),
             Position: UDim2(0, sign_at.X, 0, sign_at.Y + large(12)),
-            Size: UDim2(0, 120, 0, large(18)),
+            Size: UDim2(0, 320, 0, large(22)),
+            TextXAlignment: if not beyond { .Center } else if sign_at.X < 100 { .Left } else { .Right },
             BackgroundTransparency: 1,
-            TextColor3: Color3.fromRGB(240, 220, 160),
-            TextStrokeTransparency: if aims { 0.9 } else { 0.4 },
+            TextColor3: Color3.fromRGB(255, 232, 170),
+            TextStrokeTransparency: if aims { 0.9 } else { 0.15 },
             TextTransparency: if aims { 0.75 } else { 0 },
-            TextSize: large(16),
+            TextSize: large(19),
             Font: .BuilderSansBold,
         )
     }
@@ -200,11 +234,11 @@ client fn mate_name() -> BillboardGui {
         ResetOnSpawn: false,
         Adornee: mate,
         Enabled: mate != nil,
-        Size: UDim2(0, 200, 0, 20),
+        Size: UDim2(0, 260, 0, large(24)),
         StudsOffsetWorldSpace: Vector3(0, 0.42 * METRE, 0),
         LightInfluence: 0,
     ) {
-        text(name, 15, UDim2.fromScale(1, 1))
+        text(name, large(18), UDim2.fromScale(1, 1))
     }
 }
 

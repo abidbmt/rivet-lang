@@ -8,7 +8,7 @@ use wheels.{TRUCK, truck_here}
 -- The truck as every screen draws it.
 
 struct Piece {
-    part: Part
+    part: BasePart
     at: CFrame
 }
 
@@ -22,8 +22,9 @@ struct Lamp {
 let DUSK = 0.8
 
 client let pieces: [Piece] = []
-client let round: [Part] = []
+client let round: [Piece] = []
 client let lamps: [Lamp] = []
+client var steer: Piece? = nil
 client var now = CFrame()
 client var speed = 0.0
 
@@ -32,6 +33,22 @@ asset struct Recorded {
     @id(108317469160243, looped: true)
     engine: Sound
 }
+
+-- The road's truck: its body with the cab and the bed, a wheel round its hub, the wheel in the driver's hands, its glass.
+asset struct Marten {
+    @file("art/truck.glb")
+    truck: Model
+}
+
+let PAINT = Color3.fromRGB(78, 82, 56)
+let WINDOWS = Color3.fromRGB(38, 48, 46)
+
+-- The wheel in the driver's hands, on its column, and how far it goes round for all the front wheels turn.
+let STEERING = CFrame.lookAt(Vector3(-0.45, 1.36, -1.24) * METRE, Vector3(-0.45, 0.572, -1.856) * METRE)
+let GEARED = 14
+
+-- A wheel shows its outer side on the left too.
+client let LEFT = CFrame.Angles(0, math.pi, 0)
 
 client var engine: MotorSound? = nil
 client var was = 0.0
@@ -67,23 +84,31 @@ pub client fn truck_stands() -> bool {
     speed < 0.3
 }
 
-client fn part(size: Vector3, color: Color3, shape: Enum.PartType = .Block) -> Part {
-    Part(
-        Name: "Truck",
-        Shape: shape,
-        Size: size * METRE,
-        Color: color,
-        Material: .SmoothPlastic,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Parent: workspace,
-    )
+client fn still(part: BasePart) {
+    part.Name = "Truck"
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.Parent = workspace
+}
+
+-- A part of the model, in the truck's paint where its pictures are clear.
+client fn copy(from: MeshPart) -> MeshPart {
+    let part = from.Clone()!
+    part.Color = PAINT
+
+    if let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+        look.AlphaMode = .Overlay
+    }
+
+    still(part)
+    part
 }
 
 client fn piece(at: Vector3, size: Vector3, color: Color3) -> Part {
-    let made = part(size, color)
+    let made = Part(Size: size * METRE, Color: color, Material: .SmoothPlastic)
+    still(made)
     pieces.push(Piece(part: made, at: CFrame(at * METRE)))
     made
 }
@@ -91,9 +116,9 @@ client fn piece(at: Vector3, size: Vector3, color: Color3) -> Part {
 -- A lamp in its front, or at its tail, where whoever looks for it in the dark finds it.
 client fn lamp(x: number, front: bool) {
     let glass = if front {
-        piece(Vector3(x, 1, -3.2), Vector3(0.24, 0.24, 0.06), Color3.fromRGB(255, 236, 200))
+        piece(Vector3(x, 1.16, -2.73), Vector3(0.14, 0.14, 0.03), Color3.fromRGB(255, 236, 200))
     } else {
-        piece(Vector3(x, 0.75, 3.22), Vector3(0.16, 0.1, 0.06), Color3.fromRGB(190, 40, 30))
+        piece(Vector3(x, 0.86, 3.03), Vector3(0.12, 0.08, 0.04), Color3.fromRGB(190, 40, 30))
     }
 
     let light = SpotLight(
@@ -114,23 +139,32 @@ pub client fn lamps_burn() -> bool {
 }
 
 client {
-    let green = Color3.fromRGB(96, 104, 92)
-    let dark = Color3.fromRGB(52, 54, 52)
-    piece(Vector3(0, 0.62, 0), Vector3(2.1, 0.2, 6.4), dark)
+    let model = Marten.truck
+    pieces.push(Piece(part: copy(model.Hull), at: model.Hull.PivotOffset.Inverse()))
 
-    -- An open cab, low enough for whoever sits behind it to see the road.
-    piece(Vector3(0, 1.15, -2.4), Vector3(2.1, 0.9, 1.5), green)
-    piece(Vector3(-1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
-    piece(Vector3(1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
-    piece(Vector3(0, 1.1, -1.25), Vector3(2.1, 0.8, 0.08), green)
+    let glass = copy(model.Glass)
+    glass.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
+    glass.Color = WINDOWS
+    glass.Transparency = 0.7
+    glass.Reflectance = 0.15
+    glass.CastShadow = false
+    pieces.push(Piece(part: glass, at: model.Glass.PivotOffset.Inverse()))
+    steer = Piece(part: copy(model.Steer), at: model.Steer.PivotOffset.Inverse())
 
-    for x in [-0.75, 0.75] {
+    -- The benches, folded down.
+    for x in [-0.86, 0.86] {
+        piece(Vector3(x, 1.44, 1.8), Vector3(0.34, 0.03, 2.4), Color3.fromRGB(104, 84, 60)).Material = .WoodPlanks
+    }
+
+    for x in [-0.74, 0.74] {
         lamp(x, front: true)
         lamp(x, front: false)
     }
 
-    for _ in 1..TRUCK.axles.len() * 2 {
-        round.push(part(Vector3(0.3, 0.9, 0.9), dark, shape: .Cylinder))
+    let hub = model.Wheel.PivotOffset.Inverse()
+
+    for i in 1..TRUCK.axles.len() * 2 {
+        round.push(Piece(part: copy(model.Wheel), at: if i % 2 == 1 { hub } else { LEFT * hub }))
     }
 
     let recorded = Recording(file: Recorded.engine, near: 4, carries: 250)
@@ -161,8 +195,12 @@ pub client fn draw_truck(dt: number) {
         piece.part.CFrame = now * piece.at
     }
 
+    if let steer = steer {
+        steer.part.CFrame = now * STEERING * CFrame.Angles(0, 0, -motion.steer * GEARED) * steer.at
+    }
+
     for (i, wheel) in round.enumerate() {
         let at = motion.wheel(TRUCK, i) ?? continue
-        wheel.CFrame = motion.at * (at.Rotation + at.Position * METRE)
+        wheel.part.CFrame = motion.at * (at.Rotation + at.Position * METRE) * wheel.at
     }
 }

@@ -129,6 +129,11 @@ pub fn reason(man: Trooper, need: Need, foes: [Known], clock: number) -> Why? {
 
     let been = clock - math.max(man.placed, man.sought)
 
+    -- Nobody stays in the open for longer than it takes to look about.
+    if not behind and been > 2 and not man.moves() {
+        return .Open
+    }
+
     if been < 5 or man.moves() {
         return nil
     }
@@ -137,10 +142,6 @@ pub fn reason(man: Trooper, need: Need, foes: [Known], clock: number) -> Why? {
 
     if behind and foes.any(from_side) {
         return .Flanked
-    }
-
-    if not behind and been > 8 {
-        return .Open
     }
 
     if foes.len() > 0 and clock - foes[1].seen < numbers.fighting.waits and clock - math.max(man.saw, man.placed) > numbers.fighting.blind {

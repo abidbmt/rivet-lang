@@ -93,7 +93,7 @@ inside = (
     + item("Atmosphere", "Atmosphere", [value(*x) for x in AIR.items()])
     + item("BloomEffect", "Bloom", [value(*x) for x in BLOOM.items()])
     + item("ColorCorrectionEffect", "Color", [value(*x) for x in COLOR.items()])
-    + item("SunRaysEffect", "Rays", [value(*x) for x in RAYS.items()])
+    + item("SunRaysEffect", "SunRays", [value(*x) for x in RAYS.items()])
 )
 lines = [value(*x) for x in LIGHT.items()] + ['<string name="TimeOfDay">15:00:00</string>', '<token name="Technology">4</token>']
 write("Lighting.rbxmx", item("Lighting", "Lighting", lines, inside))

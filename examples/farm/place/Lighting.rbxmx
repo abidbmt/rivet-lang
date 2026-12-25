@@ -58,7 +58,7 @@
   </Item>
   <Item class="SunRaysEffect" referent="RBX19">
     <Properties>
-      <string name="Name">Rays</string>
+      <string name="Name">SunRays</string>
       <float name="Intensity">0.03</float>
       <float name="Spread">0.6</float>
     </Properties>
