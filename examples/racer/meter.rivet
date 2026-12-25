@@ -1,0 +1,330 @@
+use track.{Track}
+use car.{Car}
+use rig.{Frame, Race, View}
+use net.{READY}
+
+-- One time two cars touched: from its first step, with less than 0.3 s between any two pushes.
+let SHOW = 1e9
+
+struct Touch {
+    a: int
+    b: int
+    from: int
+    till: int
+}
+
+pub struct Sums {
+    -- How many frames a second the screens drew.
+    fps: number = 60
+    touches: int = 0
+
+    -- At the moment of touching, how far the other stood from where it was for the server, seen from the own
+    -- car: in all, and across the road.
+    off: [number] = []
+    across: [number] = []
+
+    -- How far a drawn car went in one frame beside the way its speed gives, before or after the news, in studs.
+    own_pop: [number] = []
+    other_pop: [number] = []
+
+    -- How much a car's way changed from one frame to the next, drawn and true: what the eye takes for a jump.
+    own_kink: [number] = []
+    other_kink: [number] = []
+    true_kink: [number] = []
+
+    -- How far a drawn car was from the true one at its moment.
+    own_off: [number] = []
+    other_off: [number] = []
+
+    -- Of the pushes, how many a screen showed the same way as the server had them.
+    agreed: int = 0
+    alike: int = 0
+    pushes: int = 0
+
+    -- Touches a screen showed that the server never had, and steps until it showed those it had.
+    ghosts: int = 0
+    felt: int = 0
+    unseen: int = 0
+    late: [number] = []
+    moves: [number] = []
+
+    -- How fast the two came at each other, and how much the pushes changed their speeds.
+    closing: [number] = []
+    shoves: [number] = []
+    seconds: number = 0
+    put_back: int = 0
+    again: int = 0
+    frames: int = 0
+}
+
+-- Whether a car was put back onto the road within a quarter of a second of this step.
+fn put_back(race: Race, who: int, tick: int) -> bool {
+    for t in tick - 15..tick + 15 {
+        let a = car_at(race, who, t) ?? continue
+        let b = car_at(race, who, t + 1) ?? continue
+
+        if (b.at - a.at).Magnitude > 40 {
+            return true
+        }
+    }
+
+    false
+}
+
+fn touches_of(race: Race) -> [Touch] {
+    let list: [Touch] = []
+
+    for (pair, ticks) in race.hits {
+        let a = pair // 10
+        let b = pair % 10
+        var from = ticks[1]
+        var till = ticks[1]
+
+        for tick in ticks {
+            if tick > till + 18 {
+                list.push(Touch(a: a, b: b, from: from, till: till))
+                from = tick
+            }
+
+            till = tick
+        }
+
+        list.push(Touch(a: a, b: b, from: from, till: till))
+    }
+
+    list
+}
+
+fn car_at(race: Race, who: int, tick: int) -> Car? {
+    let cars = race.truth[tick] ?? return nil
+    cars[who]
+}
+
+fn true_at(race: Race, who: int, tick: number) -> Vector3? {
+    let whole = math.floor(tick)
+    let a = car_at(race, who, whole) ?? return nil
+    let part = tick - whole
+
+    if part < 1e-6 {
+        return a.at
+    }
+
+    let b = car_at(race, who, whole + 1) ?? return nil
+
+    -- On from the step before, as a screen draws it.
+    a.at + (b.at - a.at) * part
+}
+
+-- The drawn cars at a step of the driver's own.
+fn frame_at(screen: View, tick: number) -> Frame? {
+    screen.frames.find(|frame| frame.tick >= tick)
+}
+
+pub fn measure(race: Race, track: Track, sums: Sums) {
+    let touches = touches_of(race)
+    let last = race.server.tick - 40
+
+    for screen in race.screens {
+        let me = screen.client.me
+
+        for far in screen.client.moves {
+            sums.moves.push(far)
+        }
+
+        sums.again += screen.client.again
+        sums.seconds += race.seconds
+
+        for who in 1..race.server.world.cars.len() {
+            if not race.server.world.cars[who].there {
+                continue
+            }
+
+            var last: Frame? = nil
+            var way1: Vector3? = nil
+            var true1: Vector3? = nil
+
+            for frame in screen.frames {
+                if frame.tick < READY + 30 {
+                    continue
+                }
+
+                let there = true_at(race, who, if who == me { frame.tick } else { frame.shown }) ?? break
+                let e = frame.at[who] - there
+
+                if let before = last {
+                    let went = frame.at[who] - before.at[who]
+                    let steps = (frame.shown - before.shown) / 60
+
+                    -- A step added to the clock or left out is no jump of the car.
+                    if steps > 0 and steps < 1.5 / sums.fps {
+                        let v0 = before.speed[who] * steps
+                        let way = frame.speed[who] * steps - v0
+                        let part = math.clamp((went - v0).Dot(way) / math.max(way.Dot(way), 1e-9), 0, 1)
+                        let pop = (went - v0 - way * part).Magnitude
+
+                        -- Put back onto the road on the server too: no jump of the screen's making.
+                        if pop > 60 and put_back(race, who, math.floor(frame.tick)) {
+                            sums.put_back += 1
+                            way1 = nil
+                            true1 = nil
+                            last = frame
+                            continue
+                        }
+
+                        let true_way = there - (true_at(race, who, if who == me { before.tick } else { before.shown }) ?? break)
+
+                        if let way0 = way1 {
+                            let kink = (went / steps - way0).Magnitude / sums.fps
+                            if who == me { sums.own_kink.push(kink) } else { sums.other_kink.push(kink) }
+                        }
+
+                        if let true0 = true1 {
+                            sums.true_kink.push((true_way / steps - true0).Magnitude / sums.fps)
+                        }
+
+                        way1 = went / steps
+                        true1 = true_way / steps
+
+                        if pop > SHOW {
+                            print("POP {pop} screen {me} car {who} at {frame.tick} went {went.Magnitude} speed {before.speed[who].Magnitude} -> {frame.speed[who].Magnitude} steps {steps * 60} off {e.Magnitude}")
+                        }
+
+                        if who == me { sums.own_pop.push(pop) } else { sums.other_pop.push(pop) }
+                    }
+                }
+
+                if who == me { sums.own_off.push(e.Magnitude) } else { sums.other_off.push(e.Magnitude) }
+                last = frame
+            }
+        }
+
+        -- A push its own car got on this screen that the server never had: any the screen took back.
+        for (pair, ticks) in screen.saw {
+            if pair // 10 != me and pair % 10 != me {
+                continue
+            }
+
+            var till = -100
+
+            for tick in ticks {
+                if tick > till + 18 and tick < last {
+                    let hits = race.hits[pair] ?? []
+
+                    if not hits.any(|hit| math.abs(hit - tick) <= 18) {
+                        let before = frame_at(screen, tick - 2)
+                        let after = frame_at(screen, tick + 3)
+                        sums.ghosts += 1
+
+                        if before != nil and after != nil and (after.shoved[me] - before.shoved[me]).Magnitude > 4 {
+                            sums.felt += 1
+                        }
+                    }
+                }
+
+                till = tick
+            }
+        }
+    }
+
+    for touch in touches {
+        if touch.from > last or touch.from < READY + 12 {
+            continue
+        }
+
+        sums.touches += 1
+        let Touch(a, b, from: t0, till) = touch
+        let cars = race.truth[t0]!
+        let apart = cars[a].at - cars[b].at
+        let (_, ahead, up) = track.frame(cars[a].s)
+        let right = ahead.Cross(up)
+        let out = (apart - ahead * apart.Dot(ahead)).Unit
+
+        sums.closing.push(-(cars[a].speed - cars[b].speed).Dot(out))
+
+        for (me, other) in [(a, b), (b, a)] {
+            -- A computer driver has no screen, and one may have been told of too late.
+            let screen = race.screens.find(|screen| screen.client.me == me) ?? continue
+
+            if screen.frames.len() == 0 or screen.frames[1].tick > t0 - 12 or screen.frames[screen.frames.len()].tick < t0 + 20 {
+                continue
+            }
+
+            if let frame = frame_at(screen, t0) {
+                let mine = true_at(race, me, frame.tick)
+                let theirs = true_at(race, other, frame.tick)
+
+                if mine != nil and theirs != nil {
+                    let off = (frame.at[other] - frame.at[me]) - (theirs - mine)
+                    sums.off.push(off.Magnitude)
+                    sums.across.push(math.abs(off.Dot(right)))
+                }
+            }
+
+            let saw = screen.saw[math.min(a, b) * 10 + math.max(a, b)] ?? []
+
+            if let first = saw.find(|tick| tick >= t0 - 18 and tick <= till + 18) {
+                sums.late.push(first - t0)
+            } else {
+                sums.unseen += 1
+            }
+
+            -- What the touch did to both in its first 0.3 s, on this screen and on the server.
+            let first = frame_at(screen, t0 - 12) ?? continue
+            let then = frame_at(screen, t0 + 18) ?? continue
+
+            for who in [a, b] {
+                let push = car_at(race, who, t0 + 18)!.shoved - car_at(race, who, t0 - 12)!.shoved
+                let shown = then.shoved[who] - first.shoved[who]
+
+                if me == a and who == a {
+                    sums.shoves.push(push.Magnitude)
+                }
+
+                if push.Magnitude < 3 {
+                    continue
+                }
+
+                sums.pushes += 1
+                let size = shown.Magnitude / push.Magnitude
+
+                if shown.Dot(push) > 0.5 * shown.Magnitude * push.Magnitude {
+                    sums.agreed += 1
+
+                    if size > 0.5 and size < 2 {
+                        sums.alike += 1
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn part(list: [number], up: number) -> number {
+    if list.len() == 0 {
+        return -1
+    }
+
+    list.sort(|a, b| a < b)
+    list[math.max(1, math.ceil(list.len() * up))]
+}
+
+fn two(value: number) -> string {
+    string.format("%.2f", value)
+}
+
+fn one(value: number) -> string {
+    string.format("%.1f", value)
+}
+
+fn row(list: [number]) -> string {
+    "{one(part(list, 0.5))}/{one(part(list, 0.95))}/{one(part(list, 1))}"
+}
+
+-- One line: the middle, 95 of 100 and the most of each.
+pub fn report(name: string, sums: Sums) -> string {
+    let near = sums.off.count(|off| off <= 3.25) / math.max(sums.off.len(), 1) * 100
+    let agreed = sums.agreed / math.max(sums.pushes, 1) * 100
+    let text = "|{name}|{sums.touches} touches, closing {row(sums.closing)}, shoved {row(sums.shoves)}|off at touch {row(sums.off)}, within half a car {one(near)}%|pop own {two(part(sums.own_pop, 0.999))} {two(part(sums.own_pop, 1))} other {two(part(sums.other_pop, 0.999))} {two(part(sums.other_pop, 1))}|kink own {two(part(sums.own_kink, 0.999))} {two(part(sums.own_kink, 1))} other {two(part(sums.other_kink, 0.999))} {two(part(sums.other_kink, 1))} true {two(part(sums.true_kink, 0.999))} {two(part(sums.true_kink, 1))}|off own {row(sums.own_off)} other {row(sums.other_off)}|same way {one(agreed)}%, and as hard {one(sums.alike / math.max(sums.pushes, 1) * 100)}% of {sums.pushes}, ghosts {sums.ghosts} ({sums.felt} felt), unseen {sums.unseen}, late {part(sums.late, 0.95)}|own put right {one(sums.moves.len() / math.max(sums.seconds, 1))} a second by {row(sums.moves)}|"
+    print(text)
+    text
+}

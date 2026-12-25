@@ -1,0 +1,187 @@
+# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+
+[[asset]]
+file = "art/car2.glb"
+hash = "87a9cd5fb2831499e6ba8a930f7cb4d4bb9f4acc2a66bcb2ee8f35c7943d0d87"
+id = 79697852484024
+
+[[asset]]
+file = "art/spot.png"
+hash = "08554590d95d4bd014749e64ec8d515c0c0a9065be084f41f859bd1da6d54510"
+id = 120857943241752
+
+[[mesh]]
+id = 70662169684737
+triangles = 5246
+
+[[mesh]]
+id = 71862040137338
+triangles = 216
+
+[[mesh]]
+id = 72118646409980
+triangles = 904
+
+[[mesh]]
+id = 72347518709238
+triangles = 904
+
+[[mesh]]
+id = 73556852890770
+triangles = 216
+
+[[mesh]]
+id = 74152895660157
+triangles = 402
+
+[[mesh]]
+id = 75304130592983
+triangles = 112
+
+[[mesh]]
+id = 80074184818796
+triangles = 2558
+
+[[mesh]]
+id = 82071731474934
+triangles = 216
+
+[[mesh]]
+id = 83592056285636
+triangles = 4274
+
+[[mesh]]
+id = 83726463954792
+triangles = 850
+
+[[mesh]]
+id = 85082478857227
+triangles = 50
+
+[[mesh]]
+id = 87936259275949
+triangles = 12
+
+[[mesh]]
+id = 88186235295062
+triangles = 144
+
+[[mesh]]
+id = 89345151659127
+triangles = 88
+
+[[mesh]]
+id = 89681326417010
+triangles = 144
+
+[[mesh]]
+id = 89792953591688
+triangles = 392
+
+[[mesh]]
+id = 92861749462566
+triangles = 52
+
+[[mesh]]
+id = 95326479227476
+triangles = 88
+
+[[mesh]]
+id = 95816990282927
+triangles = 12
+
+[[mesh]]
+id = 97031121165258
+triangles = 392
+
+[[mesh]]
+id = 98407520103279
+triangles = 978
+
+[[mesh]]
+id = 105458049593788
+triangles = 468
+
+[[mesh]]
+id = 105827420484155
+triangles = 852
+
+[[mesh]]
+id = 114056322864776
+triangles = 1874
+
+[[mesh]]
+id = 116285846241679
+triangles = 96
+
+[[mesh]]
+id = 116624773329474
+triangles = 1874
+
+[[mesh]]
+id = 120625691851948
+triangles = 2558
+
+[[mesh]]
+id = 121189103798483
+triangles = 216
+
+[[mesh]]
+id = 122105836137366
+triangles = 850
+
+[[mesh]]
+id = 122597042471482
+triangles = 288
+
+[[mesh]]
+id = 124063451519870
+triangles = 96
+
+[[mesh]]
+id = 125727859134233
+triangles = 978
+
+[[mesh]]
+id = 129322738269063
+triangles = 52
+
+[[mesh]]
+id = 130316522916632
+triangles = 1204
+
+[[mesh]]
+id = 131355900234381
+triangles = 468
+
+[[mesh]]
+id = 132418119151252
+triangles = 112
+
+[[mesh]]
+id = 133844933571468
+triangles = 288
+
+[[mesh]]
+id = 134863133445240
+triangles = 48
+
+[[mesh]]
+id = 136290789277297
+triangles = 28
+
+[[mesh]]
+id = 137037482409501
+triangles = 246
+
+[[mesh]]
+id = 138897555988025
+triangles = 96
+
+[[mesh]]
+id = 139582491413837
+triangles = 80
+
+[[mesh]]
+id = 140384353684103
+triangles = 1098

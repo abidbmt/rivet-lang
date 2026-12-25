@@ -1,0 +1,62 @@
+use track.{Track}
+use shape.{Bag}
+use stretch.{cut}
+use draw.{dressed, slab}
+use road.{legs, paved, started}
+use coast.{bay, edges}
+
+-- Our own lap in its bay, late in the afternoon: what each player's machine draws of it.
+
+pub client fn build(track: Track) {
+    let world = Folder(Name: "Track", Parent: workspace)
+    let road = cut(track)
+    let count = road.len()
+
+    for x in -4..4 {
+        for z in -4..4 {
+            let sea = slab("Sea", Vector3(2000, 4, 2000), CFrame(1300 + x * 2000, -2, -100 + z * 2000), Color3.fromRGB(22, 128, 148), .SmoothPlastic, world)
+            sea.Reflectance = 0.18
+        }
+    }
+
+    let start = Bag()
+    started(track, start.of(.Steel))
+    await dressed("Line", start, world)
+
+    -- The road where the cars start first, then the rest of the lap, then the bay.
+    for k in 0..count - 1 {
+        let part = road[(count - 2 + k) % count + 1]
+        let bag = paved(track, part)
+        await dressed("Road", bag, world, true)
+        let rest = Bag()
+        legs(track, rest, part.rows[1], part.rows[part.rows.len()])
+        edges(track, rest, part.rows[1], part.rows[part.rows.len()])
+        await dressed("Beside", rest, world, true)
+        await task.wait()
+    }
+
+    for bag in bay(track) {
+        await dressed("Bay", bag, world, true)
+        await task.wait()
+    }
+}
+
+pub client fn light() {
+    for one in Lighting.GetChildren() {
+        if one is Sky or one is Atmosphere or one is BloomEffect or one is SunRaysEffect or one is ColorCorrectionEffect {
+            one.Destroy()
+        }
+    }
+
+    Lighting.GeographicLatitude = 38
+    Lighting.ClockTime = 16.5
+    Lighting.Brightness = 2.2
+    Lighting.Ambient = Color3.fromRGB(78, 84, 100)
+    Lighting.OutdoorAmbient = Color3.fromRGB(96, 104, 122)
+    Lighting.EnvironmentDiffuseScale = 0.4
+    Lighting.EnvironmentSpecularScale = 0.5
+    Lighting.GlobalShadows = true
+    Atmosphere(Density: 0.22, Offset: 0.1, Haze: 1.4, Glare: 0.4, Color: Color3.fromRGB(232, 214, 192), Decay: Color3.fromRGB(150, 150, 176), Parent: Lighting)
+    BloomEffect(Intensity: 0.3, Size: 24, Threshold: 2, Parent: Lighting)
+    ColorCorrectionEffect(Contrast: 0.08, Saturation: 0, TintColor: Color3.fromRGB(255, 246, 234), Parent: Lighting)
+}

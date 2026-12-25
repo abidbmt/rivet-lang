@@ -1,0 +1,24 @@
+-- A key held down as a hand turns a wheel: all the way round to bring the nose in, and then back to where it holds the
+-- slide. It knows nothing of the road. Let go and press again, and it turns all the way once more.
+
+-- So many seconds all the way round, so many to come back, and how much it holds then.
+pub let BITES = 0.25
+pub let OPENS = 0.5
+pub let HOLDS = 0.55
+
+pub struct Finger {
+    way: number = 0
+    long: number = 0
+
+    -- What a key of -1, 0 or 1 asks of the wheel now. `all` keeps it all the way round.
+    fn turns(self, key: number, all: bool, dt: number) -> number {
+        self.long = if key == self.way { self.long + dt } else { 0 }
+        self.way = key
+
+        if all {
+            self.long = math.min(self.long, BITES)
+        }
+
+        key * math.lerp(1, HOLDS, math.clamp((self.long - BITES) / OPENS, 0, 1))
+    }
+}

@@ -1,0 +1,167 @@
+use track.{Track}
+use car.{Car, Hands}
+use driver.{SLIDE_PAYS, limit}
+
+-- What the screen says to somebody who doesn't know the keys yet: each at the moment it is needed, until they have
+-- done it.
+
+-- A bend that turns less, a stud, is none.
+let SHARP = 0.001
+
+-- How much of what a slide can hold somebody new gets out of it.
+pub let GETS = 0.85
+
+-- How upright the road is at most where it goes over its own top.
+let OVER = 0.2
+
+-- Seconds before a bend that a slide begins, and how hard it asks the wheels to push before the screen speaks of it.
+let LEAD = 0.5
+
+-- Seconds before that when the screen says that one comes.
+let READY = 1
+
+-- How much of what a slide holds one may be up to, or the screen says to let go of the gas as well.
+let LIFTS = 0.8
+let ASKS = 280
+
+fn turns_over(track: Track, s: number) -> bool {
+    let (_, _, up) = track.frame(s)
+    up.Y < OVER
+}
+
+-- Which way the first bend goes that asks for more than a little steering: 1 to the right, -1 to the left, 0 for none.
+pub fn too_fast(track: Track, s: number, speed: number, seconds: number) -> int {
+    for k in 1..10 {
+        let at = s + speed * seconds * k / 10
+        let turn = track.turn_at(at)
+
+        if math.abs(turn) > SHARP and math.abs(turn) * speed * speed > ASKS {
+            return if turn > 0 { 1 } else { -1 }
+        }
+    }
+
+    0
+}
+
+-- Seconds of sliding, of the jet, and of braking, after which the hint for it stays away.
+let SLID = 3
+let JETTED = 2
+let BRAKED = 4
+
+-- The same beside the holes in the road.
+let PASSED = 3
+
+-- Seconds that one stays at least, seconds without any after it, and how often each comes in a race.
+let SHOWN = 1.6
+let STILL = 5
+let TIMES = 3
+
+pub struct Hints {
+    slid: number = 0
+    jetted: number = 0
+    braked: number = 0
+    passed: number = 0
+    round: number = 0
+    quiet: number = 0
+    fell: bool = false
+    now: string = ""
+    said: [string: int] = [:]
+    left: number = 0
+
+    -- What to say, a step of `dt` seconds on.
+    fn next(self, car: Car, hands: Hands, track: Track, brake: string, slide: string, jet: string, left: string, right: string, dt: number) -> string {
+        if math.abs(car.slide) > 0.2 {
+            self.slid += dt
+        }
+
+        if hands.jet {
+            self.jetted += dt
+        }
+
+        if hands.gas < 0 {
+            self.braked += dt
+        }
+
+        if track.clear(car.s, 0, 0) != 0 {
+            self.passed += dt
+        }
+
+        -- Who falls off didn't brake: that hint comes again.
+        if car.lost > 0.8 and not self.fell {
+            self.braked = math.min(self.braked, BRAKED - 1.5)
+            self.slid = math.min(self.slid, SLID - 1)
+        }
+
+        self.fell = car.lost > 0.8
+
+        -- And who has turned too far round in a slide hears how to get out of it.
+        self.round = if hands.slide > 0.5 and math.abs(car.slide) > 0.75 { self.round + dt } else { 0 }
+
+        let fast = car.speed.Magnitude
+        let here = track.turn_at(car.s + fast * 0.3)
+        let way = too_fast(track, car.s, fast, LEAD)
+        let next = if way == 0 { too_fast(track, car.s, fast, LEAD + READY) } else { 0 }
+
+        var soon = self.round > 0.4
+
+        let wish = if self.round > 0.4 {
+            "let go of {slide}   the car straightens"
+        } else if car.lost > 0 {
+            -- Somebody off the road reads nothing about the next bend.
+            soon = self.now != ""
+            ""
+        } else if track.leap > 0 and track.gap(car.s, 900) < 900 {
+            -- Only to a car that is on its way there, not to one that still comes out of the bend.
+            soon = math.abs(here) < 0.002 and math.abs(car.slide) < 0.3 and car.lost == 0
+
+            if not soon { "" } else if string.find(self.now, "a jump") != nil { self.now } else if hands.jet or fast > track.leap + 100 { "a jump   let go of the jet" } else { "a jump   full gas, no jet" }
+        } else if self.passed < PASSED and track.clear(car.s, 0, fast * 1.6) != 0 {
+            soon = true
+            "a hole in the middle   keep to the side"
+        } else if turns_over(track, car.s + fast) and not turns_over(track, car.s) {
+            soon = true
+            "a corkscrew   stay in the middle"
+        } else if fast < 200 {
+            ""
+        } else if self.braked < BRAKED and fast > limit(track, car.s, 0.95 * GETS * SLIDE_PAYS) + 15 {
+            "{brake}   brake before the bend"
+        } else if way != 0 {
+            soon = true
+            if self.slid < SLID { "now {if way > 0 { right } else { left }}   hold it round the bend" } else { "" }
+        } else if next != 0 and self.slid < SLID {
+            soon = true
+            let to = "soon a bend to the {if next > 0 { "right" } else { "left" }}"
+            let much = hands.jet or fast > limit(track, car.s, LIFTS * GETS * SLIDE_PAYS)
+
+            -- It says so until the bend, also when the car has become slow enough.
+            if much or self.now == "{to}   let go of the gas" { "{to}   let go of the gas" } else { to }
+        } else if self.jetted < JETTED and car.heat < 0.3 and fast > 450 {
+            "hold {jet}   jet"
+        } else {
+            ""
+        }
+
+        self.left -= dt
+        self.quiet = if wish == "" { self.quiet + dt } else { 0 }
+
+        -- What it says of a bend is over with the bend.
+        if string.find(self.now, "bend to the") != nil or string.find(self.now, "round the bend") != nil {
+            self.left = if self.quiet > 0.4 { 0 } else { 0.1 }
+        }
+
+        -- One stays long enough to be read, and after it the screen is still for a while. What gets a car out of a
+        -- slide, over a jump or past a hole comes at once.
+        if wish != self.now and ((self.left <= 0 and (wish == "" or self.left < -STILL)) or (soon and (wish != "" or car.lost > 0))) {
+            if wish != "" {
+                self.said[wish] += 1
+            }
+
+            if wish == "" or (self.said[wish] ?? 0) <= (if string.find(wish, "bend") != nil or string.find(wish, "slide") != nil { 4 } else { TIMES }) {
+                self.now = wish
+                self.left = if wish == "" { 0 } else { SHOWN }
+            }
+        }
+
+        self.now
+    }
+}
