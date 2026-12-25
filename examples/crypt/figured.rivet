@@ -5,6 +5,8 @@ use kinds.{KINDS}
 use map.{middle}
 use numbers.{METRE}
 use rivet.act.{Host, RATE, host}
+use rivet.moves.{blade_at, way_in}
+use streak.{arc_of}
 
 -- Tests of the figures: what is drawn is what the fight judges by, and feet stand where they stand.
 
@@ -44,6 +46,43 @@ test("the sword that is drawn is the one that cuts, within a hand's width") {
                     looked += 1
                     expect((sword.Position - judge.hand).Magnitude < 0.1 * METRE)
                     expect((tip - judge.tip).Magnitude < 0.1 * METRE)
+                }
+            }
+
+            expect(looked > 5)
+        }
+    }
+}
+
+test("the streak behind a cut lies on the way that the tip came") {
+    for (kind, one) in KINDS.enumerate() {
+        for place in 1..one.kit.count() {
+            let move = one.kit.move(place)
+            let (server, man) = alone(kind)
+            man.near.fight.moves += 1
+            man.near.fight.go(.Move(place: place))
+
+            let tips: [Vector3] = []
+
+            for i in 0..200 {
+                let way = way_in(one.kit, place, move.winds + move.cuts * i / 200, fight.how.poses.rest)
+                tips.push(blade_at(one.kit, way, Vector3.zero, 0).tip)
+            }
+
+            var looked = 0
+
+            for _ in 1..2 * RATE {
+                server.turn()
+                let arc = arc_of(one.kit, man.near.fight) ?? continue
+                looked += 1
+
+                for i in 0..10 {
+                    let t = i / 10
+                    let late = 1 - t
+                    let start = arc.head * late ^ 3 + arc.after_head * (3 * t * late ^ 2)
+                    let seen = start + arc.before_tail * (3 * t ^ 2 * late) + arc.tail * t ^ 3
+                    let off = |tip: Vector3| (tip - seen).Magnitude
+                    expect(off(tips.least(off)!) < 0.08 * METRE)
                 }
             }
 
