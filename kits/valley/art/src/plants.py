@@ -24,11 +24,16 @@ def crown(rng, h, middle, size, count, card, cells, tint=1.0, hang=False):
         y = 1 - 2 * (i + 0.5) / count
         a = i * 2.39996 + rng.uniform(-0.3, 0.3)
         way = np.array([np.cos(a) * np.sqrt(1 - y * y), y, np.sin(a) * np.sqrt(1 - y * y)])
+        # Every second one stands on the skin with its tip outward, any way round, so that from every side some are seen
+        # whole at the crown's edge. The rest fill it from within: lying on the skin they would be blades at its edge.
         deep = 1 - 0.55 * rng.random() ** 2.2
+        if not i % 2:
+            deep *= 0.72
         at = middle + way * size * deep
         k = card * rng.uniform(0.8, 1.2)
-        # It looks outward, but never lies quite flat.
         out = unit(way * [1, 0.55, 1] + rng.normal(0, 0.35, 3))
+        if i % 2:
+            out = unit(np.cross([0, 1, 0] if hang else way, rng.normal(0, 1, 3)) + way * rng.normal(0, 0.3))
         right = unit(np.cross([0, 1, 0], out) + rng.normal(0, 0.12, 3))
         up = np.cross(out, right)
         shade = tint * (0.62 + 0.38 * deep) * (0.8 + 0.2 * np.clip((at[1] - middle[1]) / size[1] * 0.7 + 0.6, 0, 1))
