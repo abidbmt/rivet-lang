@@ -2699,6 +2699,16 @@ end
 local function handle_of(i, find: any)
 	return setmetatable({ instance = i, find = find }, handle_meta)
 end
+-- What a value takes of the bytes an Instance's attributes hold, as
+-- `attributes.rs` has it: beside it, its name and 6 more.
+S.ATTRIBUTE = {
+	boolean = 1, number = 8, Vector2 = 8, UDim = 8, Vector3 = 12, Color3 = 12, UDim2 = 16, CFrame = 49,
+	EnumItem = 4, BrickColor = 2, InstanceHandle = 5,
+}
+function S.attribute_bytes(name: string, v: any): number
+	local t = roblox_typeof(v)
+	return #name + 6 + (if t == "string" then 4 + #v else S.ATTRIBUTE[t] or 0)
+end
 function methods.SetAttribute(i, name: string, v: any)
 	local t = roblox_typeof(v)
 	if t == "table" or t == "function" or t == "thread" then
@@ -2707,14 +2717,42 @@ function methods.SetAttribute(i, name: string, v: any)
 	if t == "Instance" then
 		v = handle_of(v)
 	end
+	if name == "" then
+		fail(`Attribute name cannot be empty ("")`)
+	end
+	-- At a letter that is none of English a real server ends without a word.
+	local wrong = string.match(name, "[^%w_./-]")
+	if wrong ~= nil then
+		fail(`Attribute name contains illegal character '{wrong}' ("{name}")`)
+	end
 	-- Where `Workspace.NextGenerationReplication` is on, as in a place Rivet
 	-- builds (asked of 0.752, 2026-12-24).
-	if t == "string" and (utf8.len(v) or #v) > 50 then
+	-- It says characters and counts bytes.
+	if #name > 50 then
+		fail(`Attribute name exceeds 50 character limit ("{name}")`)
+	end
+	if t == "string" and #v > 50 then
 		fail(`Attribute string value exceeds 50 character limit ("{name}")`)
 	end
 	local r = rec[i]
-	if r.attrs[name] == v then
+	local had = r.attrs[name]
+	if had == v then
 		return
+	end
+	-- Asked of a server only.
+	if v ~= nil and r.side == server and (t == "string" or roblox_typeof(had) ~= t) then
+		local count, bytes = 1, S.attribute_bytes(name, v)
+		for other, value in r.attrs do
+			if other ~= name then
+				count += 1
+				bytes += S.attribute_bytes(other, value)
+			end
+		end
+		if count > 64 then
+			fail("Attribute count exceeds 64 attributes")
+		elseif bytes > 1024 then
+			fail("Attribute total payload exceeds 1024 bytes")
+		end
 	end
 	r.attrs[name] = v
 	if touched ~= nil and r.side == server then

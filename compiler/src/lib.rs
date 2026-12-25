@@ -10,6 +10,7 @@
 pub mod again;
 pub mod archive;
 pub mod assets;
+pub mod attributes;
 pub mod board;
 pub mod changes;
 pub mod check;

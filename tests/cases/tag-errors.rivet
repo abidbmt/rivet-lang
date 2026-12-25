@@ -43,6 +43,35 @@ tag struct Sign: BasePart {
     words: string = "A sign that says far too much for an attribute to carry"
 }
 
+-- Every field set, a `Bench` takes more than an Instance's attributes hold.
+tag struct Bench: BasePart {
+    leg_1: CFrame?
+    leg_2: CFrame?
+    leg_3: CFrame?
+    leg_4: CFrame?
+    leg_5: CFrame?
+    leg_6: CFrame?
+    leg_7: CFrame?
+    leg_8: CFrame?
+    leg_9: CFrame?
+    leg_10: CFrame?
+    leg_11: CFrame?
+    leg_12: CFrame?
+    leg_13: CFrame?
+    leg_14: CFrame?
+    leg_15: CFrame?
+    leg_16: CFrame?
+    leg_17: CFrame?
+    seats: int = 2
+}
+
+fn speak(part: BasePart) {
+    let sign = Sign.add(part, words: "Whoever reads this sign has read more than it can hold.")
+    sign.words = "Whoever reads this sign has read more than it can hold."
+    -- Roblox counts bytes, and each of these letters is two.
+    sign.words = "Çok güzel, öğlen dörtte görüşürüz şöförüm."
+}
+
 tag struct Crowded: BasePart {
     f1: int = 0
     f2: int = 0

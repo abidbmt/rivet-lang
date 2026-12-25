@@ -225,7 +225,25 @@ slowDown.OnServerEvent:Connect(function(_player, spinner)
 end)
 ```
 
-Roblox copies at most 64 attributes of an Instance to clients, with names and strings of at most 50 characters, so a tag struct with more fields, or a longer name or default, is a compile error. All attributes of one Instance together hold at most 1,024 bytes, some 60 numbers or 16 texts of 50 characters. Rivet doesn't count those: past them, setting one stops with "Attribute total payload exceeds 1024 bytes".
+## How much fits
+
+An Instance has at most 64 attributes, with names and strings of at most 50 bytes, and all of them together hold 1,024. A letter of English is one byte, `é` two, a letter of Japanese three. A field takes its name's letters, 6 bytes more, and its value:
+
+| A field that holds | Bytes |
+|---|---|
+| a bool | 1 |
+| an int or a number, a `Vector2`, a `UDim` | 8 |
+| a `Vector3`, a `Color3` | 12 |
+| a `UDim2` | 16 |
+| a `CFrame` | 49 |
+| an Instance | 5 |
+| a string, an enum's case | its bytes and 4 |
+
+So 17 fields such as `corner_1: CFrame?` are too many, and so are 50 numbers whose names have 7 letters. Rivet counts as if every field is set, and the first with no room is a compile error.
+
+How long a string is shows only as the game runs. Sixteen of 50 letters have no room once their names have 5, so the line that sets one with no room stops there, in `rivet test` as on Roblox, and says which field of which Instance it was.
+
+Lines a player reads, or a long list, go in a `synced var`. What no client needs stays in a struct on the server.
 
 ## Where it is in the reference
 

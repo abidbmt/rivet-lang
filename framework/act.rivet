@@ -1580,6 +1580,12 @@ fn with_room(bytes: buffer, size: int, more: int) -> buffer {
 -- The hosts that run, by name: their hands and beats go by it.
 let running: [string: bool] = [:]
 
+-- The attribute that tells every screen the host rests. Roblox takes letters, digits and `_` in its name, no space.
+fn rests_of(name: string) -> string {
+    let (letters, _) = string.gsub(name, "%W", "_")
+    "Rests_of_{letters}"
+}
+
 -- Runs it for each. An error in one ends that `spawn`, and another goes on with those after it: who has a `place` or
 -- a step that stops is left out, and nobody else. Each is named once.
 fn each[T](stopped: [int: bool], all: [T], id: fn(T) -> int, run: fn(T)) {
@@ -2607,12 +2613,13 @@ pub struct Host[N, O, K, H, E] {
         }
 
         let frames = RivetFrames()
+        let rests = rests_of(name)
 
         on RunService.Heartbeat until life |told| {
             let dt = frames.length(told, os.clock())
 
-            if self.rests != (ReplicatedStorage.GetAttribute("Rests of {name}") == true) {
-                ReplicatedStorage.SetAttribute("Rests of {name}", self.rests)
+            if self.rests != (ReplicatedStorage.GetAttribute(rests) == true) {
+                ReplicatedStorage.SetAttribute(rests, self.rests)
             }
 
             if not self.rests {
@@ -3169,6 +3176,7 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         let frames = RivetFrames()
+        let rests = rests_of(name)
 
         on RunService.PreRender until life |told| {
             if let camera = workspace.CurrentCamera {
@@ -3179,7 +3187,7 @@ pub struct Screen[N, O, K, H, E] {
             let dt = frames.length(told, os.clock())
 
             -- The host rests, and so does this side: both go on from the same step.
-            if ReplicatedStorage.GetAttribute("Rests of {name}") != true {
+            if ReplicatedStorage.GetAttribute(rests) != true {
                 self.frame(dt)
             }
         }

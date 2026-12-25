@@ -56,12 +56,25 @@ tag-errors.rivet:36:8: error[event]: this event never ends, and these lines can 
   36 |     on Door.added |d| {
      |        ^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-tag-errors.rivet:42:5: error[tag]: Roblox copies an attribute to clients only when its name has at most 50 characters, and `the_words_written_on_this_sign_for_everyone_to_read_here` has 56
+tag-errors.rivet:42:5: error[tag]: an attribute's name has at most 50 letters, and `the_words_written_on_this_sign_for_everyone_to_read_here` has 56
   42 |     the_words_written_on_this_sign_for_everyone_to_read_here: string = ""
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-tag-errors.rivet:43:21: error[tag]: Roblox copies a string attribute to clients only when it has at most 50 characters, and this has 55
+tag-errors.rivet:43:21: error[tag]: a string attribute holds at most 50 bytes, and this has 55
   43 |     words: string = "A sign that says far too much for an attribute to carry"
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-tag-errors.rivet:111:5: error[tag]: Roblox copies at most 64 attributes of an Instance to clients, and this is the 65th field
-  111 |     f65: int = 0
+tag-errors.rivet:64:5: error[tag]: an Instance's attributes hold 1,024 bytes, and every field of `Bench` takes 1,047: `leg_17` is the first with no room
+  64 |     leg_17: CFrame?
+     |     ^^^^^^
+    help: a field takes its name's letters, 6 bytes more, and its value: a CFrame 49, a Vector3 12, a number 8, a string its letters and 4
+tag-errors.rivet:69:38: error[tag]: a string attribute holds at most 50 bytes, and this has 55
+  69 |     let sign = Sign.add(part, words: "Whoever reads this sign has read more than it can hold.")
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tag-errors.rivet:70:18: error[tag]: a string attribute holds at most 50 bytes, and this has 55
+  70 |     sign.words = "Whoever reads this sign has read more than it can hold."
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tag-errors.rivet:72:18: error[tag]: a string attribute holds at most 50 bytes, and this has 56 in its 42 letters
+  72 |     sign.words = "Çok güzel, öğlen dörtte görüşürüz şöförüm."
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tag-errors.rivet:140:5: error[tag]: an Instance has at most 64 attributes, and this is the 65th field
+  140 |     f65: int = 0
       |     ^^^
