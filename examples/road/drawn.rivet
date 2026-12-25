@@ -10,7 +10,7 @@ use dents.{Scratch, scratch}
 use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
 use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
-use skin.{Skin, char, dress, still}
+use skin.{Skin, char, dress, hides, still}
 use things.{Man, Mover, Side, car_of, man_of}
 use vehicle.{Vehicle, wheel_of}
 use wreck.{thrown}
@@ -97,8 +97,7 @@ client fn put(shown: Shown, found: Aboard) {
 
         worn.part.CFrame = on_it * worn.off
 
-        -- The barrel would swing through the driver's view.
-        worn.part.LocalTransparencyModifier = if drives and (worn.flap or worn.moves == .Gun) { 1 } else { 0 }
+        worn.part.LocalTransparencyModifier = if drives and hides(worn) { 1 } else { 0 }
     }
 
     if let wheel = shown.skin.steer {
