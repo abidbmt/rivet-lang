@@ -79,9 +79,9 @@ pub fn fly_missiles(all: [Aircraft], tick: int, tell: fn(Aircraft, Said)) {
 let SEES_FIRE = 6000.0
 let SEES_SMOKE = 1500.0
 
--- The nearest missile that somebody at `body` sees, if they look round as a pilot does: not what comes from right behind or
--- from under the floor.
-pub fn sees_missile(id: int, body: Body) -> Missile? {
+-- The nearest missile that somebody at `body` sees, if they look round as a pilot does: not what comes from under the floor,
+-- and from right behind only while one of them `looks` over the shoulder.
+pub fn sees_missile(id: int, body: Body, looks: bool = false) -> Missile? {
     var nearest: Missile? = nil
     var least = 1e9
     let (_, up, back) = axes(body)
@@ -90,7 +90,7 @@ pub fn sees_missile(id: int, body: Body) -> Missile? {
         let off = (missile.near.at - body.at) * STUD
         let far = off.Magnitude
         let to = off.Unit
-        let hidden = to.Dot(back) > 0.94 or (to.Dot(up) < -0.6)
+        let hidden = (to.Dot(back) > 0.94 and not looks) or to.Dot(up) < -0.6
         let comes = missile.near.speed.Dot(off) < 0
 
         if missile.near.by != id and comes and not hidden and far < least and far < (if burns_still(missile.near) { SEES_FIRE } else { SEES_SMOKE }) {

@@ -17,7 +17,8 @@ use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
-use pilot.{Both, Grey, Helper, flees, fly_both, grey_pilot, press as press_keys, turned}
+use missile.{Missile}
+use pilot.{Both, Grey, Helper, flees, fly_both, grey_pilot, looks_back, press as press_keys, turned}
 use gun.{REACH, sight}
 use plane.{Aircraft, Near, Said, begin, put, rules, start, too_fast, waits}
 use plumes.{flares_seen}
@@ -51,7 +52,8 @@ sky.before = |tick| {
     fly_missiles(sky.at.things(), tick, |plane, said| sky.tell(plane, said))
     let stick = Stick()
     grey_pilot(mood, grey.near, tick, stick, sky.at.things().filter(|thing| thing.player != nil))
-    grey.hands.flare = flees(mood, grey.near, tick, sees_missile(grey.id, grey.near.body), stick)
+    let comes = sees_missile(grey.id, grey.near.body, looks: looks_back(mood, grey.near, tick))
+    grey.hands.flare = flees(mood, grey.near, tick, comes, stick)
     grey.hands.pitch = stick.pitch
     grey.hands.roll = stick.roll
     grey.hands.yaw = stick.yaw
@@ -1320,6 +1322,36 @@ test("a missile leaves, both see it in one place, and the server says whom it hi
     let (left, _) = await arms_seen(bo)
     print("hit {hit}, downs {plane.near.gun.downs}")
     expect(left.len() == 0)
+}
+
+-- For how many of eight seconds one who was brought down so often sees a missile that comes from 1 km off, so many degrees
+-- beside its tail.
+fn sees_for(lost: int, aspect: number) -> number {
+    let near = grey.near.copy()
+    near.gun.lost = lost
+    let (_, _, back) = axes(near.body)
+    let to = CFrame.Angles(0, math.rad(aspect), 0) * (back * Vector3(1, 0, 1)).Unit
+    let missile = in_air.add()
+    missile.near = Missile(at: near.body.at + to * studs(1000), speed: to * -600, by: 99)
+    let new = Grey()
+    var seen = 0
+
+    for tick in 1..480 {
+        if sees_missile(grey.id, near.body, looks: looks_back(new, near, tick)) != nil {
+            seen += 1
+        }
+    }
+
+    in_air.remove(missile)
+    seen / 60
+}
+
+test("from right behind the first one sees no missile come, and later ones do while they look back") {
+    let shares = [0, 1, 3, 9].map(|lost| sees_for(lost, 5))
+    print("seen for {shares.map(|it| string.format("%.1f", it)).join(", ")} of 8 s")
+    expect(shares[1] == 0)
+    expect(math.abs(shares[2] - 1) < 0.1 and math.abs(shares[3] - 2) < 0.1 and math.abs(shares[4] - 4) < 0.1)
+    expect(sees_for(0, 60) == 8)
 }
 
 test("the grey one sees a missile come from the side, turns and throws flares") {
