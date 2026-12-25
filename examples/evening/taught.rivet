@@ -85,7 +85,7 @@ fn corner(from: Vector3, to: Vector3) -> Vector3? {
     }
 
     -- One that they stand on already shows them nothing.
-    if i > 0 and i < legs.len() and (legs[i].at - from).Magnitude < 2 * METRE {
+    if i > 0 and i < legs.len() and (legs[i].at - from).Magnitude < METRE {
         i += 1
     }
 

@@ -13,6 +13,9 @@ pub struct Need {
     -- On his way somewhere: how much nearer it has to bring him, in metres.
     goal: Vector3? = nil
     gains: number = 0
+
+    -- And how far it has to be from where he is.
+    away: number = 0
 }
 
 pub struct Choice {
@@ -45,6 +48,11 @@ pub fn toward(from: Vector3, to: Vector3) -> Vector3 {
 -- Before the look: how far it is, whether it brings him on, and against how many it covers him. `nil` where it won't do.
 fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
     let walk = (spot.at - man.at).Magnitude / METRE
+
+    if walk < need.away {
+        return nil
+    }
+
     var worth = -0.5 * walk - 0.2 * (spot.at - need.about).Magnitude / METRE
 
     if let goal = need.goal {
