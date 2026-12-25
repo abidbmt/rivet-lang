@@ -10,6 +10,7 @@ let BESIDE = 7      -- metres from a mate who lies behind something: near enough
 let LEFT = 25       -- whoever is farther from him has gone with others
 let AGAIN = 11      -- seconds until they are spoken to again
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
+let CALLED_IN = 45  -- seconds in which a player is called to their post in a place just taken
 let WAITS = 15      -- metres a player may be behind the mate who takes them along
 let WAITS_FOR = 8   -- and the seconds he waits for them
 
@@ -25,6 +26,10 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
         let goes = |man: Trooper| squad.scheme is .Round and man.job == .Round
         let along = mates.find(|man| goes(man) and (man.at - player.at).Magnitude < BESIDE * METRE)
         let stay = mates.filter(|man| not goes(man))
+
+        -- In a place they hold it is one who looks where they come from: a player who watches a side sees nobody.
+        let looks = if squad.scheme is .Hold { stay.filter(|man| man.watches == nil) } else { stay }
+        let stay = if looks.len() > 0 { looks } else { stay }
         let near = stay.find(|man| man.minds == player.id) ?? stay.least(|man| (man.place() - player.at).Magnitude) ?? continue
         let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
@@ -53,7 +58,7 @@ fn word_for(evening: Evening, ways: Ways, squad: Squad, player: Trooper, mate: T
 
     match squad.scheme {
         March | Look => return nil
-        Hold if far > BESIDE and evening.clock - squad.since < 25 => return "{name}, over here! You watch the {direction(mate.watches ?? Vector3.xAxis)} with me."
+        Hold if far > BESIDE and evening.clock - squad.since < CALLED_IN => return "{name}, over here! You watch the {direction(mate.watches ?? Vector3.xAxis)} with me."
         Hold if squad.quiet => return nil
         Cover | Round(_) if far > BESIDE => return "{name}, over here! Down, beside me!"
         In if far > WAITS => return "{name}, with me! We go in!"

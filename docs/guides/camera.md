@@ -144,14 +144,9 @@ client fn under_the_mouse() -> Vector3? {
 
 Give `view` what the keys say, as `Pan.move.GetState()`, and call `above.run()` once.
 
-## Good to know
+## 6. Only for a moment
 
-- **Where a shot goes is never the camera's to say.** The picture may still be on its way, or shake. Aim along `views.at`, the eye the rule asked for, or better along what your step says.
-- **Whose view.** With `of: man.id`, another body is another view, though the rule is the same: after a new start the picture doesn't fly across the map.
-- **Your own ground.** Walls are Roblox's parts that collide and aren't seen through; characters never are. `except: [folder]` leaves out more. A game with its own ground gives `free: |from, to| ...`, how much of the way is free, from 0 to 1.
-- **A shake** goes on top: `views.draw(dt, shake: shaken())`, with [`rivet.effect`](hits.md).
-- **Roblox's camera** is off from the first frame that a rule wants. When no rule wants one, the last picture stays.
-- **Only for a moment.** A game that plays with Roblox's own camera says `borrows: true`. A rule takes the picture, here for two seconds to show who caught you, and Roblox's camera has it again as soon as no rule wants it:
+A game that plays with Roblox's own camera can borrow the picture. Say `borrows: true`, and Roblox's camera has it again as soon as no rule wants it. Here it shows who caught you, for two seconds:
 
 ```rivet
 use rivet.camera.{View, Views}
@@ -177,6 +172,14 @@ client {
     }
 }
 ```
+
+## Good to know
+
+- **Where a shot goes is never the camera's to say.** The picture may still be on its way, or shake. Aim along `views.at`, the eye the rule asked for, or better along what your step says.
+- **Whose view.** With `of: man.id`, another body is another view, though the rule is the same: after a new start the picture doesn't fly across the map.
+- **Your own ground.** Walls are Roblox's parts that collide and aren't seen through; characters never are. `except: [folder]` leaves out more. A game with its own ground gives `free: |from, to| ...`, how much of the way is free, from 0 to 1.
+- **A shake** goes on top: `views.draw(dt, shake: shaken())`, with [`rivet.effect`](hits.md).
+- **Roblox's camera** is off from the first frame that a rule wants. When no rule wants one, the last picture stays, unless the game [borrows it](#6-only-for-a-moment).
 - **Pillars, trees and lamps** turn see-through while they stand between the camera and the player, or right before the camera: give those parts a tag, and name it, `Views(rules: [...], clears: "Pillar")`.
 - **With a wall at the shoulder** there is no room beside the head, so the camera looks over it instead. For a fight, `climbs: true` in the `View` lets it climb also with a wall close behind, take in a little more, and look down only as far as the player's shoulders need: so they stay in the picture, and so do those before them. Flat against a wall it stops before the far end of the room leaves the picture above. In a narrow passage it keeps to the middle. Leave it out where the player aims, since it tilts the look.
 - **Bodies in the way.** `in_the_way(at, eye, of)` says how much of a body to see through, from 0 to 1: one right before the camera, or one between it and the player. Set it as each part's `LocalTransparencyModifier`, the player's own body among them:

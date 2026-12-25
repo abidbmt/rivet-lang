@@ -1,7 +1,9 @@
 use rivet.bullet.{Cartridge, reach}
+use rivet.boxes.{Boxes}
 use rivet.hands.{flash}
+use rivet.walk.{Limits, WalkHands, Walker, walk}
 use arena.{arena, screen}
-use field.{METRE, field}
+use field.{Field, METRE, field}
 use soldier.{Hands, numbers, stand}
 use view.{gaze}
 
@@ -113,4 +115,125 @@ test("the bullet falls as the Army's manual draws it") {
     expect(math.abs(near - 0.069) < 0.006)
     expect(math.abs(far - 0.302) < 0.02)
     expect(math.abs(time - 0.12) < 0.004)
+}
+
+-- Lies down with the hands, or gets up again, as `play` does for the rest.
+client remote fn lies(prone: bool, walk: Vector2, yaw: number, fires: bool) {
+    gaze.yaw = yaw
+
+    screen.read = |_| {
+        let hands: Hands = screen.hands
+        hands.legs.there = true
+        hands.legs.walk = walk
+        hands.legs.prone = prone
+        hands.legs.aim = true
+        hands.legs.yaw = yaw
+    }
+
+    if fires {
+        screen.hands.gun.fire.press()
+    }
+}
+
+test("a player lies down in a second and a half, crawls, can't fire on the way, and gets up") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let man = arena.of(ana)[1]
+    let body = man.near.body
+    let how = numbers.walking
+    let eye = || (body.eye(body.at, 0, how).Y - body.at.Y) / METRE
+    stand(man, Vector3(-20, 0, 0))
+    lies(ana, true, Vector2.zero, 0, false)
+    await task.wait(1)
+    expect(body.crouch > 0.9 and body.prone > 0.2 and body.prone < 1)
+    lies(ana, true, Vector2.zero, 0, true)
+    await task.wait(0.9)
+    expect(body.prone == 1 and body.crouch == 1)
+    expect(math.abs(eye() - 0.32) < 0.001)
+    expect(man.own().rifle.rounds == 31)
+
+    -- 0.75 metres a second, with the gun across the arms.
+    lies(ana, true, Vector2(0, 1), 0, false)
+    await task.wait(0.5)
+    let from = body.at
+    lies(ana, true, Vector2(0, 1), 0, true)
+    await task.wait(2)
+    expect(math.abs((body.at - from).Magnitude / METRE - 1.5) < 0.1)
+    expect(man.near.arms.low and man.own().rifle.rounds == 31)
+
+    -- Still again, the gun comes up and fires.
+    lies(ana, true, Vector2.zero, 0, false)
+    await task.wait(0.8)
+    lies(ana, true, Vector2.zero, 0, true)
+    await task.wait(0.4)
+    expect(man.own().rifle.rounds == 30)
+
+    lies(ana, false, Vector2.zero, 0, false)
+    await task.wait(2)
+    expect(body.prone == 0 and body.crouch == 0)
+}
+
+test("who lies turns the look first and the body after it") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let man = arena.of(ana)[1]
+    let body = man.near.body
+    stand(man, Vector3(-20, 0, 0))
+    lies(ana, true, Vector2.zero, 0, false)
+    await task.wait(2)
+    lies(ana, true, Vector2.zero, 2, false)
+    await task.wait(0.4)
+    expect(body.yaw > 0.8 and body.yaw < 1.5)
+    await task.wait(2.5)
+    expect(math.abs(body.yaw - 2) < 0.01 and math.abs(body.along - 1.7) < 0.02)
+}
+
+test("the legs of who lies need room: with a wall behind they go ahead, and between two walls nobody lies down") {
+    let how = numbers.walking
+    let down = WalkHands(there: true, prone: true)
+
+    -- The wall to lean on is at z -12, 0.3 thick: just in front of it, with the back to it.
+    let body = Walker(at: Vector3(6, 0, -11.5) * METRE, yaw: math.pi)
+
+    for _ in 1..120 {
+        walk(body, field, WalkHands(there: true, prone: true, yaw: math.pi), how, Limits())
+    }
+
+    expect(body.prone == 1)
+    expect(body.at.Z / METRE > -10.45 and body.at.Z / METRE < -9.9)
+
+    -- And in the way of the ones ahead: a box a metre in front too.
+    let narrow: Field = Boxes(ground: .Grass, stops: |_| true)
+    narrow.box(0, 0, -0.8, wide: 9, high: 2, deep: 0.4, stuff: .Wall)
+    narrow.box(0, 0, 0.8, wide: 9, high: 2, deep: 0.4, stuff: .Wall)
+    let body = Walker()
+
+    for _ in 1..120 {
+        walk(body, narrow, down, how, Limits())
+    }
+
+    expect(body.prone == 0 and body.crouch == 1)
+
+    -- Under a low roof nobody gets up.
+    let roof: Field = Boxes(ground: .Grass, stops: |_| true)
+    roof.box(0, 0.7, -3, wide: 4, high: 0.2, deep: 3, stuff: .Wall)
+    let body = Walker()
+
+    for _ in 1..120 {
+        walk(body, roof, down, how, Limits())
+    }
+
+    let crawls = WalkHands(there: true, prone: true, walk: Vector2(0, 1))
+
+    for _ in 1..240 {
+        walk(body, roof, crawls, how, Limits())
+    }
+
+    expect(math.abs(body.at.Z / METRE + 3) < 0.2)
+
+    for _ in 1..120 {
+        walk(body, roof, WalkHands(there: true), how, Limits())
+    }
+
+    expect(body.prone == 1)
 }
