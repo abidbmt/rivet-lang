@@ -8571,7 +8571,12 @@ impl<'a> Checker<'a> {
                 until,
                 params,
                 block,
-            } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
+            } => {
+                if params.is_none() && self.names_inside(*signal, block) {
+                    return;
+                }
+                self.on(*signal, until.as_ref(), params.as_deref(), block, span, out)
+            }
             StmtKind::Lasts(call, u) => {
                 if let ExprKind::Call(callee, args) = &self.tree.expr(*call).kind
                     && let ExprKind::Field(obj, method) = &self.tree.expr(*callee).kind

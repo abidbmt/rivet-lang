@@ -64,6 +64,8 @@ habits/from_rust.rivet:57:15: Write `..1`
 habits/from_rust.rivet:60:9: Write `[T]`
 habits/from_rust.rivet:65:16: Write `error("too many")`
 habits/from_rust.rivet:69:5: Write `Dog(name: "Rex")`
+habits/from_rust.rivet:81:24: Write it as Rivet does
+habits/from_rust.rivet:83:27: Write `|player| {`
 habits/from_typescript.rivet:21:1: Write `--`
 habits/from_typescript.rivet:23:1: Write `--` on each line
 habits/from_typescript.rivet:27:1: Write `use steps.{Step}`
@@ -133,4 +135,4 @@ habits/from_rust.rivet:16:5: Write `print`
 habits/from_typescript.rivet:41:9: Write `print`
 habits/from_typescript.rivet:110:5: Write `expect(1 + 1 == 2)`
 habits/from_typescript.rivet:111:5: Write `expect(1 + 1 != 3)`
-rewrote 135 old forms in 4 files
+rewrote 137 old forms in 4 files

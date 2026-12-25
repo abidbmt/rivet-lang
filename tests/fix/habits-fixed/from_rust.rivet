@@ -57,3 +57,10 @@ counts()
 print(first([1]))
 stops(1)
 makes().bark()
+
+on Players.PlayerAdded |player| { print(player.Name) }
+
+on Players.PlayerRemoving |player| {
+    let name = player.Name
+    print(name)
+}

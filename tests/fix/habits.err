@@ -249,6 +249,14 @@ from_rust.rivet:69:9: error[syntax]: a struct is made with `( )` in Rivet: `Dog(
   69 |     Dog { name: "Rex" }
      |         ^
     help: `Dog(name: "Rex")`
+from_rust.rivet:81:24: error[event]: what an event gives is named before its block in Rivet
+  81 | on Players.PlayerAdded { |player| print(player.Name) }
+     |                        ^
+    help: `on Players.PlayerAdded |player| { ... }`
+from_rust.rivet:83:27: error[event]: what an event gives is named before its block in Rivet
+  83 | on Players.PlayerRemoving { |player|
+     |                           ^
+    help: `on Players.PlayerRemoving |player| { ... }`
 from_typescript.rivet:21:1: error[syntax]: a comment starts with `--` in Rivet
   21 | // What a TypeScript writer types by habit. Each function holds one.
      | ^^

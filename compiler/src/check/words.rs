@@ -178,12 +178,9 @@ impl<'a> Checker<'a> {
             let was = if bang.is_some() { "!" } else { "" };
             return Some(self.is_in_rivet(bang.unwrap_or(span), &format!("{name}{was}"), now));
         }
-        if name == "vec" {
+        if let Some(bang) = bang.filter(|_| name == "vec") {
             let d = Diagnostic::new(span, "a list is `[1, 2]` in Rivet, with nothing before it");
-            return Some(match bang {
-                Some(bang) => self.instead(d, bang, String::new()),
-                None => d,
-            });
+            return Some(self.instead(d, bang, String::new()));
         }
         if name == "console" {
             let field = self.tree.exprs.iter().find(
@@ -953,6 +950,57 @@ impl<'a> Checker<'a> {
             title: format!("Write the block after `{name}`"),
             edits,
         })
+    }
+
+    /// `on hit { |damage| hurt(damage) }`, whose names go before the `{`.
+    /// They read as a function's, with the block's first line in it.
+    pub(super) fn names_inside(&mut self, signal: ExprId, block: &tree::Block) -> bool {
+        let Some((first, rest)) = block.stmts.split_first() else {
+            return false;
+        };
+        let StmtKind::Expr(e) = self.tree.stmt(*first).kind else {
+            return false;
+        };
+        let ExprKind::Closure { params, body, .. } = &self.tree.expr(e).kind else {
+            return false;
+        };
+        let names: Vec<&str> = params.iter().map(|p| p.name.text.as_str()).collect();
+        let names = format!("|{}|", names.join(", "));
+        let span = |start: u32, end: u32| Span { start, end };
+        let start = block.span.start;
+        let edits = match body {
+            ClosureBody::Expr(e) => {
+                // The line after the names, or the same.
+                let line = self.tree.expr(*e).span.start;
+                let gap = ((line - start) as usize).saturating_sub("{ ".len() + names.len());
+                let gap = match gap {
+                    0 | 1 => " ".to_string(),
+                    n => format!("\n{}", " ".repeat(n - 1)),
+                };
+                vec![(span(start, line), format!("{names} {{{gap}"))]
+            }
+            ClosureBody::Block(b) => vec![
+                (span(start, b.span.start), format!("{names} ")),
+                (span(b.span.end, block.span.end), String::new()),
+            ],
+        };
+        let d = Diagnostic::new(
+            span(start, start + 1),
+            "what an event gives is named before its block in Rivet",
+        )
+        .coded("event")
+        .help(format!("`on {} {names} {{ ... }}`", self.text_of(signal)));
+        let plain = params.iter().all(|p| p.ty.is_none());
+        let whole = rest.is_empty() || matches!(body, ClosureBody::Expr(_));
+        self.diags.push(if plain && whole {
+            d.old_form(Fix::Several {
+                title: "Write it as Rivet does".to_string(),
+                edits,
+            })
+        } else {
+            d
+        });
+        true
     }
 
     /// `use Lighting`: Roblox's own are in every file.

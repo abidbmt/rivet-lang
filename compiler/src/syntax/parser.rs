@@ -1537,22 +1537,23 @@ impl Parser<'_> {
         Some(self.write(d, whole, new, true))
     }
 
-    /// `on hit { |damage| ... }`, whose names go before the `{`.
-    fn names_inside(&self, signal: ExprId) -> Diagnostic {
-        let open = self.span();
-        let names = &self.text[open.end as usize..];
-        let from = names.len() - names.trim_start().len();
+    /// `on hit { |damage| ... }`, whose names go before the `{`. Where they
+    /// read as a function's, the checker says it.
+    fn names_inside(&self, signal: ExprId, open: Span, stop: Span) -> Diagnostic {
         let d = Diagnostic::new(
-            open,
+            self.mark(open, stop),
             "what an event gives is named before its block in Rivet",
-        );
-        let Some(len) = names[from + 1..].find('|').map(|n| n + 2) else {
+        )
+        .coded("event");
+        let names = self.text.get(open.end as usize..).unwrap_or_default();
+        let from = names.len() - names.trim_start().len();
+        let last = |rest: &str| rest.find('|').map(|n| n + 2);
+        let Some(len) = names.get(from + 1..).and_then(last) else {
             return d;
         };
         let names = &names[from..from + len];
         let end = open.end as usize + from + len;
-        let event = self.tree.expr(signal).span;
-        let event = &self.text[event.start as usize..event.end as usize];
+        let event = self.quote(self.tree.expr(signal).span);
         let d = d.help(format!("`on {event} {names} {{ ... }}`"));
         self.write(
             d,
@@ -1571,10 +1572,12 @@ impl Parser<'_> {
                 self.bump();
                 let signal = self.postfix()?;
                 let until = self.until()?;
-                if self.at(&Tok::LBrace) && *self.peek2() == Tok::Pipe {
-                    return Err(self.names_inside(signal));
-                }
-                let (params, block) = self.passed()?;
+                let open = self.span();
+                let inside = self.at(&Tok::LBrace) && *self.peek2() == Tok::Pipe;
+                let (params, block) = match self.passed() {
+                    Err(d) if inside => return Err(self.names_inside(signal, open, d.span)),
+                    passed => passed?,
+                };
                 StmtKind::On {
                     signal,
                     until,
