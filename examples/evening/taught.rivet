@@ -385,37 +385,38 @@ test fn learn(player: Player, lesson: Lesson) {
     await task.wait(1.2)
 }
 
-test("a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice") {
+test fn learns_all(order_of: int) {
     ninety()
     at_peace(evening, plan)
     numbers.evening.gathers = 60
-    let luck = Random.new(3)
+    let player = await join("Ana")
+    await task.wait(2)
 
-    for name in ["Ana", "Bo"] {
-        let player = await join(name)
-        await task.wait(2)
-
-        -- On Roblox a test's player has no screen.
-        if not arena.of(player)[1].hands.legs.there {
-            return
-        }
-
-        if who_is(player)!.role != .Rifleman {
-            choose(player, .Rifleman)
-        }
-
-        await reads(player)
-
-        let order = Lesson.cases.copy()
-        luck.Shuffle(order)
-
-        for lesson in order {
-            await learn(player, lesson)
-            expect(lessons.knows(player, lesson))
-        }
-
-        await leave(player)
+    -- On Roblox a test's player has no screen.
+    if not arena.of(player)[1].hands.legs.there {
+        return
     }
+
+    if who_is(player)!.role != .Rifleman {
+        choose(player, .Rifleman)
+    }
+
+    await reads(player)
+    let order = Lesson.cases.copy()
+    Random.new(order_of).Shuffle(order)
+
+    for lesson in order {
+        await learn(player, lesson)
+        expect(lessons.knows(player, lesson))
+    }
+}
+
+test("a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice") {
+    await learns_all(3)
+}
+
+test("a recruit learns them in another order") {
+    await learns_all(4)
 }
 
 test("the sign leads round what stands in the way, from every side of the farm") {

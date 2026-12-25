@@ -111,6 +111,48 @@ fn the_last_minutes_play_again() {
     assert!(passed, "{said}");
 }
 
+/// `tests/here`, the key that keeps a moment: what the game prints is opened by `tools/here.py`, which plays the same
+/// moment again. It ends where it did, the eye stands where it stood, and no player's name is in it.
+#[test]
+fn a_kept_moment_plays_again() {
+    let (passed, said) = play_at(&["--verbose", "--ping", "100"], "tests/here");
+    assert!(passed, "{said}");
+
+    let folder = std::env::temp_dir().join(format!("rivet-here-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let log = folder.join("log.txt");
+    std::fs::write(&log, said).unwrap();
+    let out = Command::new("python3")
+        .arg(repo().join("tools/here.py"))
+        .arg(&log)
+        .args(["--open", "last", "--no-film", "--game", "tests/here"])
+        .args(["--by", "tests/here/opens.txt", "--out"])
+        .arg(&folder)
+        .current_dir(repo())
+        .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
+        .env("RIVET_LUAU", luau_binary())
+        .output()
+        .expect("python3 runs it");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.status.success(), "{said}");
+    let told = std::fs::read_to_string(folder.join("told.txt")).unwrap();
+    for part in [
+        "told [\"Hopped\", 1]",
+        "runs beside you",
+        "0 of them came out otherwise",
+        "the camera was compared in 18 seconds",
+    ] {
+        assert!(told.contains(part), "no `{part}` in:\n{told}");
+    }
+    assert!(!told.contains("the camera is up to"), "{told}");
+    assert!(!told.contains("Ana") && !told.contains("Ben"), "{told}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// `tests/act-attack/short`: the faults that were found by attacking it.
 #[test]
 fn faults_it_once_had() {

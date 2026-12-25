@@ -2,8 +2,8 @@ use rivet.act.{host, screen_of}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
-use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
-use jet.{Jet, jet, show_jet, sit_in}
+use hear.{build_sound, forget, trails_kept, hear_hit, hear_lost, hear_struck, listen, seat_of}
+use jet.{Hangar, Jet, jet, show_jet, sit_in}
 use clouds.{all_clouds}
 use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
@@ -20,7 +20,7 @@ use world.{all_of_it, build_world, drawn_at, move_world, origin, place_of, show_
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
-use legs.{Legs, legs, show_legs, soles}
+use legs.{Legs, drop_legs, legs, show_legs, soles}
 
 -- One F-16 to fly, and a grey one to hunt.
 
@@ -95,6 +95,7 @@ on Players.entered |player, stay| {
 
     on stay.ended {
         sky.remove(mine)
+        seen_at.remove(mine.id)
     }
 }
 
@@ -514,6 +515,24 @@ client fn over_sill(there: Vector3) -> Vector3 {
     level * math.sqrt(1 - lowest * lowest) + Vector3(0, lowest, 0)
 }
 
+-- What was made for those who have left goes with them.
+client fn takes_away(here: Set[int]) {
+    for (id, its) in others {
+        if not here.has(id) {
+            its.model.Destroy()
+            others.remove(id)
+            eases.remove(id)
+            wakes.remove(id)
+            forget(id)
+
+            if let wheels = feet[id] {
+                drop_legs(wheels)
+                feet.remove(id)
+            }
+        }
+    }
+}
+
 client fn stand(id: int, at: CFrame, body: Body, inside: Inside, seen: bool) {
     let its = feet[id] ?? legs()
     feet[id] = its
@@ -620,6 +639,7 @@ client fn draw(dt: number) {
 
     show_gun(plane.id, body, near.gun, drawn_at(body.at), clock, far)
     end_tracers(ids)
+    takes_away(ids)
 
     for said in told {
         hears(said)
@@ -1000,6 +1020,27 @@ test("it runs: a player flies, the other is there") {
 
 client remote fn soles_of(id: int) -> [number] {
     if let its = feet[id] { soles(its, origin) } else { [] }
+}
+
+-- How many jets, wheels and trails of sound a screen holds for the others.
+client remote fn jets_drawn() -> [int] {
+    let models = workspace.GetChildren().count(|it| it.Name == Hangar.jet.Name)
+    [others.len(), eases.len(), wakes.len(), trails_kept(), feet.len(), models]
+}
+
+test("who leaves takes their jet along") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(2)
+    let before = await jets_drawn(ana)
+    bo.Kick()
+    await task.wait(2)
+    let after = await jets_drawn(ana)
+    print("of two others and herself {before}, of the grey one and herself {after}")
+
+    for (i, many) in after.enumerate() {
+        expect(before[i] > 1 and many == before[i] - 1)
+    }
 }
 
 test("the tyres that one sees stand on the runway while it rolls") {
