@@ -53,7 +53,7 @@ pub fn mind_crew(number: int, tick: int, calm: bool) {
         return
     }
 
-    take_seats(mover, car)
+    take_seats(mover, car, calm)
     share_out(mover, car, calm)
     renew(number, car, tick)
 }
@@ -66,12 +66,13 @@ fn jump_out(number: int) {
     }
 }
 
--- Somebody at the wheel comes first, then at the gun.
-fn take_seats(mover: Mover, car: Car) {
+-- Somebody at the wheel comes first, then at the gun. From a truck's bed one has to walk round to the cab, and nobody does that
+-- under fire: it stands meanwhile.
+fn take_seats(mover: Mover, car: Car, calm: bool) {
     let vehicle = car.model.table()
     let driver = vehicle.place_for(.Driver) ?? return
     let gunner = vehicle.place_for(.Gunner)
-    let spare = program(mover, vehicle.place_for(.Commander)) ?? rider(mover, car)
+    let spare = program(mover, vehicle.place_for(.Commander)) ?? if calm { rider(mover, car) } else { nil }
 
     -- He is out there, and comes back.
     if sits_in(mover, driver) == nil and outside(car.number) > 0 {
