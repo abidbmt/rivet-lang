@@ -4,6 +4,7 @@ use crew.{AFOOT, Afoot, in_turret, in_valley}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
+use miss.{tell}
 use things.{Car, Gun, Kept, Man, Mover, Seat, Side, car_in, car_of, man_of}
 use vehicle.{Job, Vehicle}
 
@@ -12,6 +13,8 @@ use vehicle.{Job, Vehicle}
 pub let GOES_ON = 5      -- seconds that a player whose man is down has to choose who he goes on as
 let LOOKS_EVERY = 15     -- steps
 let REACH = 5            -- metres to the middle of a vehicle
+let BESIDE = 0.6         -- metres from the hull to the middle of who got out
+let ROUGH = 0.002        -- kilojoules his legs take, times the square of the car's speed: 0.1 at 25 km/h, a grave wound at 50
 
 -- A vehicle on the road, at a place, looking east with `way` 1 and west with -1: at the other side, when nobody says.
 pub fn park(model: Model, x: number, side: Side = .West, way: number? = nil) -> Mover {
@@ -185,18 +188,22 @@ fn blocked(at: Vector3) -> bool {
     Afoot(land: ground, at: arena.at).blocked(at, AFOOT.round, at.Y + AFOOT.step_high, at.Y + AFOOT.high)
 }
 
--- Out, beside the vehicle, on the side of his seat, or on the other where something is in the way.
+-- Out, beside the vehicle, on the side of his seat, or on the other where something is in the way, or behind it. Whoever
+-- jumps off a car that drives lands as hard as it is fast.
 pub fn get_out(who: Mover) {
     let man = man_of(who.near) ?? return
     let seat = man.seat ?? return
     let car = car_in(seat, arena.at) ?? return
     let vehicle = car.model.table()
     let place = vehicle.places[seat.place]
-    let side = if place.at.X < 0 { -1 } else { 1 }
-    let beside = |side: number| car.motion.at * (Vector3(side * (vehicle.chassis.hull.X / 2 + 0.6), 0, place.at.Z) - vehicle.chassis.middle)
-    let to = if blocked(beside(side)) { beside(-side) } else { beside(side) }
+    let chassis = vehicle.chassis
+    let aside = (chassis.hull.X / 2 + BESIDE) * if place.at.X < 0 { -1 } else { 1 }
+    let behind = chassis.hull_at.Z + chassis.hull.Z / 2 + BESIDE
+    let ways = [Vector3(aside, 0, place.at.Z), Vector3(-aside, 0, place.at.Z), Vector3(0, 0, behind)]
+    let to = ways.map(|at| car.motion.at * (at - chassis.middle)).find(|at| not blocked(at))
 
-    if blocked(to) {
+    if to == nil {
+        tell(who.player ?? return, "No room to get out here.")
         return
     }
 
@@ -204,8 +211,9 @@ pub fn get_out(who: Mover) {
     who.kept().got_out_of = seat.car
     rise(who)
     man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
-    man.body.velocity = Vector3.zero
+    man.body.velocity = Vector3(car.motion.speed.X, 0, car.motion.speed.Z)
     man.body.yaw = math.atan2(-look.X, -look.Z)
+    man.wounds.take(.Legs, ROUGH * man.body.velocity.Magnitude ^ 2)
 }
 
 -- A place in a vehicle that somebody can take.
