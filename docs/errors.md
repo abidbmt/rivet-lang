@@ -799,6 +799,57 @@ main.rivet:6:5: error[await]: `rest` can wait, and other code runs meanwhile: wr
 
 While a call waits, other code runs, and the world may have changed when it returns: the player may have left, the part may be gone. So every call that can wait says `await`, and so does every call of a function whose lines wait. Read each `await` as "check your assumptions after this line".
 
+### a line that reads, waits, and then sets
+
+```rivet,fails
+saved struct Purse {
+    coins: int = 100
+}
+
+fn price_of(item: int) -> int {
+    await task.wait(1)
+    item * 10
+}
+
+fn buy(purse: Purse, item: int) {
+    purse.coins = purse.coins - await price_of(item)
+}
+
+on Purse.added |player, purse| {
+    await buy(purse, 2)
+}
+```
+
+```text
+main.rivet:11:19: error[await]: `purse.coins` is read here, then the line waits, so whatever changes it meanwhile is lost
+  11 |     purse.coins = purse.coins - await price_of(item)
+     |                   ^^^^^^^^^^^
+    help: `purse.coins -= await price_of(item)` waits first, and then changes it
+```
+
+The line reads 100 coins, waits for the price, and sets what is left of those 100. If 500 coins came in meanwhile, they are gone. `purse.coins -= await price_of(item)` waits first, and then takes the price from what is there, and `rivet fix` writes it. Where no short form says the line, wait on the line before:
+
+```rivet,new
+var best = 0
+
+fn score_of(round: int) -> int {
+    await task.wait(1)
+    round * 100
+}
+
+fn play(round: int) {
+    let score = await score_of(round)
+    best = math.max(best, score)
+}
+
+spawn {
+    await play(1)
+    print(best)
+}
+```
+
+A name that only its own function sets can't change while the line waits, so it gets no error.
+
 ## `flow`: `if`, loops, `break` and `return`
 
 ```rivet,fails
@@ -1902,6 +1953,8 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a `loop` that waits and never ends, straight in a file | no line after it runs, and the game's tests never begin | `every(5) { ... }`, or `spawn { loop { ... } }` |
 | `if n >= 1 { } else if n >= 5 { }` | the first test takes all of the second's numbers, so that branch never runs | put the narrower test first |
 | `list.remove(i)` in a `for` over the same list, itself or in a function it calls | the rest move down a place, so the loop passes over the next one | `list.retain(\|item\| ...)`, or walk a copy, `for item in list.copy()` |
+| `list.pop()` in the function of `list.retain`, `list.sort`, `list.filter` or another that goes over the same list | `retain` and `sort` stop there with an error, and the others leave items out | give `false` in `retain` for each item to take out; else take them out once it is done |
+| `let had = purse.coins`, a line that waits, then `purse.coins = had - price` | the coins are set from what they were before the wait, so what came in meanwhile is lost | `purse.coins -= price`, or read them after the wait |
 | `spare.paint.shine = 1`, where `let spare = gold.copy()` | `copy()` copies one level, so the paint is still the one `gold` holds, and both change | `spare.paint = spare.paint.copy()` on the line before; where both are meant to change, `gold.paint.shine = 1` |
 | `part.Color = red` then `part.Color = orange`; `Part(Position: p, CFrame: c)` | the first is lost | remove it, or set what it was meant for |
 | a function's `ScreenGui(Parent: gui)` made as a line of another Instance's block | the block puts it in that Instance, so its own `Parent` is lost | make it on a line of its own, before the block |

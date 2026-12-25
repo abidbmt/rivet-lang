@@ -30,6 +30,7 @@ mod lists;
 mod older;
 mod silent;
 mod slips;
+mod stale;
 mod studio;
 
 /// Every lint, each with its own name, which the editor shows beside the
@@ -195,6 +196,9 @@ pub enum Lint {
     /// `list.remove(i)` inside `for x in list`, which then passes over the
     /// next item.
     Skipped,
+    /// `let had = purse.coins`, a wait, then `purse.coins = had - price`: what
+    /// changed it while the lines waited is lost (`stale.rs`).
+    Stale,
     /// `next.body.lean = 2` after `let next = near.copy()`, whose body is
     /// still `near`'s.
     CopyShares,
@@ -274,6 +278,7 @@ impl Lint {
             Lint::ParentLost => "parent_lost",
             Lint::Covered => "covered",
             Lint::Skipped => "skipped",
+            Lint::Stale => "stale",
             Lint::CopyShares => "copy_shares",
             Lint::Untraded => "untraded",
             Lint::Unseen => "unseen",

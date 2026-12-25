@@ -188,6 +188,43 @@ main.rivet:6:5: error[await]: `rest` can wait, and other code runs meanwhile: wr
     |     ^^^^^^
 ```
 
+### A change that waits loses nothing
+
+A shop asks what a thing costs, and the answer takes a second. Meanwhile the player digs up a chest of 500 coins. `+=`, `-=` and the rest wait first, and then read and set the coins in one go, so the 500 stay:
+
+```rivet
+struct Wallet {
+    coins: int = 100
+}
+
+fn price_of(item: int) -> int {
+    await task.wait(1)
+    item * 10
+}
+
+fn buy(wallet: Wallet, item: int) {
+    wallet.coins -= await price_of(item)
+}
+```
+
+```luau,beside
+type Wallet = { coins: number }
+
+local function priceOf(item: number): number
+	task.wait(1)
+	return item * 10
+end
+
+local function buy(wallet: Wallet, item: number)
+	-- `wallet.coins -= priceOf(item)` reads the coins, waits, and sets them
+	-- from what they were: the 500 are lost, and nothing says so.
+	local price = priceOf(item)
+	wallet.coins -= price
+end
+```
+
+Written out, `wallet.coins = wallet.coins - await price_of(item)` reads the coins before it waits. That is an error, and `rivet fix` writes the line above.
+
 ## spawn
 
 `spawn` runs its block on a thread of its own, at once, so the lines after it go on while it waits:

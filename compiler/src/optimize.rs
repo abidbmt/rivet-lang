@@ -42,6 +42,7 @@ impl Level {
 
 pub fn optimize(program: Program, level: Level) -> Program {
     let mut p = program;
+    crate::changes::value_first(&mut p);
     p.name_apart();
     match level {
         Level::O0 => p,
