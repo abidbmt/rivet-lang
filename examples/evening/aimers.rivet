@@ -112,6 +112,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     -- Up and down.
     let covered = cover != nil and (feet - body.at).Unit.Dot(cover) > 0.4
     let changes = not ready
+    let since = clock - who.struck
+    let hit = since >= 0 and since < fighting.shocked_for
     let scared = near.arms.shaken > 0.45 or who.scared > clock
 
     -- The careful one is up for less long, the bold one for longer.
@@ -122,7 +124,9 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     if covered {
-        if scared and aim.cowers < fighting.cowers_for / dares * RATE {
+        if hit {
+            aim.down = true
+        } else if scared and aim.cowers < fighting.cowers_for / dares * RATE {
             -- Down while they pass, but not without end: then he fires back all the same.
             aim.cowers += 1
             aim.down = true
@@ -149,7 +153,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
 
     let hidden = covered and (aim.down or gathers or changes or rifle.rounds == 0)
     hands.legs.crouch = hidden or not covered
-    hands.legs.aim = not hidden and not hands.legs.run
+    hands.legs.aim = not hidden and not hit and not hands.legs.run
 
     let settles = 1 / (fighting.settles_in * RATE)
     let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
@@ -192,7 +196,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     -- Whoever keeps them down fires at where they were too.
     let recent = who.foe_seen or clock - who.foe_last < if who.keeps { fighting.remember_for } else { 3 }
 
-    if hidden or quiet or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
+    if hidden or hit or quiet or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
         aim.burst = 0
         return true
     }

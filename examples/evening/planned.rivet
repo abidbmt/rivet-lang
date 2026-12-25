@@ -5,7 +5,7 @@ use bodies.{bodies}
 use care.{hurt}
 use evening.{evening, plan, who_is}
 use north.{add_band, at_peace, go}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use people.{Evening, Order, Trooper}
 use places.{posts}
 use plans.{line_before}
@@ -274,6 +274,33 @@ test("the nearest man leads when the leader falls, and the plan goes on") {
     let next = evening.leader(1)!
     expect(next != recruit and (next.at - at).Magnitude < 130 * METRE)
     expect(goes_on() and next.paper.orders.len() > 0)
+}
+
+test("whoever is hit keeps down and doesn't fire for some seconds, and a mate who falls puts those beside him down") {
+    gets_off(evening)
+    let shot = || evening.of_squad(1).filter(|man| evening.clock - man.fired < 1 and man.on_foot())
+
+    while shot().len() < 3 {
+        await task.wait(0.2)
+    }
+
+    let man = shot()[1]
+    man.struck = 0
+    hurt(evening, man, "a shot in the leg", false)
+    await task.wait(0.5)
+    let shots = man.shots
+    await task.wait(numbers.fighting.shocked_for - 1)
+    expect(man.shots == shots and arena.at.thing(man.id)!.near.body.crouch > 0.8)
+
+    while shot().len() < 3 {
+        await task.wait(0.2)
+    }
+
+    let falls = shot()[1]
+    let beside = evening.of_squad(1).filter(|mate| mate != falls and mate.on_foot() and (mate.at - falls.at).Magnitude < numbers.fighting.falls_beside * METRE)
+    falls.struck = 0
+    hurt(evening, falls, "a shot in the head", true)
+    expect(beside.len() > 0 and beside.all(|mate| mate.scared > evening.clock + 1))
 }
 
 test("when they give the farm up, two of them hold the house until the others are away") {

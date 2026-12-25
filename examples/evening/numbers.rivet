@@ -72,6 +72,10 @@ pub struct Fighting {
     show_for: number = 3.4
     down_for: number = 3
     cowers_for: number = 4
+
+    -- Seconds whoever is hit keeps down and neither aims nor fires, and how near a mate has to fall to put one down.
+    shocked_for: number = 4.5
+    falls_beside: number = 9
     remember_for: number = 10
 
     -- Metres one runs over the open at a time, some five seconds, and the seconds he waits for a lull before he goes in
