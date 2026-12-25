@@ -1,3 +1,4 @@
+use first_sight.{sees_road}
 use front.{peace}
 use grass.{CLEAR}
 use numbers.{METRE}
@@ -24,7 +25,8 @@ test("no grass stands right before the sight, and it is back when he looks up") 
     peace = true
     let ana = await join("Ana")
     take_seat(ana, 2)
-    await task.wait(3)
+    expect(await sees_road(ana))
+    await task.wait(1)
     expect(await blades(ana) > 5)
     hold(ana, .MouseRightButton)
     await task.wait(1)

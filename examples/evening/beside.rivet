@@ -35,7 +35,10 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known], g
         }
 
         let came = evening.of_squad(squad.number).any(|man| man.minds == player.id and (man.place() - player.at).Magnitude < BESIDE * METRE)
-        let pause = if squad.scheme is .In { 2 * AGAIN } else if came and squad.quiet { THERE } else { AGAIN }
+
+        -- Whoever was with them fell or was called away: the next one doesn't let them wait.
+        let alone = not evening.of_squad(squad.number).any(|man| man.minds == player.id and not man.busy())
+        let pause = if alone { THERE } else if squad.scheme is .In { 2 * AGAIN } else if came and squad.quiet { THERE } else { AGAIN }
 
         if evening.clock - player.told < pause {
             continue
@@ -68,8 +71,10 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known], g
     }
 }
 
+-- A medic only when there is nobody else: he runs off as soon as somebody is hit.
 fn nearest(mates: [Trooper], player: Trooper) -> Trooper? {
-    mates.least(|man| (man.place() - player.at).Magnitude)
+    let others = mates.filter(|man| man.role != .Medic)
+    (if others.len() > 0 { others } else { mates }).least(|man| (man.place() - player.at).Magnitude)
 }
 
 -- In a place they hold: one who goes to the wall from which one sees those who come from the east, and takes the player

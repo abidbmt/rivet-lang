@@ -15,18 +15,22 @@
 -- Change first: `loading_says("The islands are being painted")` is what stands on the dark, "Loading" unless you say.
 -- `show_ahead([flash, smoke])` is for what wears a picture of its own and is first seen in a fight.
 --
--- It never keeps a player out: after `LONGEST` seconds it opens, whatever is missing, and Studio's output says what.
+-- It never keeps a player out: after `LONGEST` seconds it opens, whatever is missing, and Studio's output says what. Only
+-- while `breathe` or a finished `load` shows that a slow device still builds, it goes on for up to `BUILDS`.
 
 use rivet.seen.{not_seen}
 use rivet.steer.{turn_on}
 
 let LONGEST = 20            -- seconds until it opens without what still hasn't come
+let BUILDS = 60             -- and for a slow device that is still building, step by step
+let STUCK = 2.0             -- seconds without a step, after which building doesn't go on
 let SHOWN = 1.0             -- seconds each shape is drawn before the eye, at least: Roblox doesn't say when it wears its pictures
 let CALM = 0.5              -- seconds without a long frame, and without a new picture, before it opens
 let SMOOTH = 0.05           -- seconds, the longest frame that is calm
 let LOOKS = 0.1             -- seconds from one look at the pictures to the next
 let GROWS = 0.1             -- MB more for pictures than before: new ones came. One of 256 pixels takes 0.17
 let LAST = 0.25             -- how much of the bar that wait has
+let FILLS = 6.0             -- seconds in which the bar goes most of its way by itself, while nothing says how far it is
 let RESTLESS = 3.0          -- seconds it waits for long frames to end at most: a slow device has them all the time
 let PAUSES = 0.3            -- seconds without fetching, before it opens: a finished picture on its way paused 0.13 at most
 let FETCHES = 10            -- seconds it waits at most while Roblox fetches much
@@ -61,6 +65,9 @@ client var fades = 0.0
 -- The blocks of `load` that still run, and how many there were.
 client var running = 0
 client var given = 0
+
+-- When building last went on.
+client var step_at = 0.0
 
 client let samples: [PVInstance] = []
 client let shelf = Folder(Name: "Loaded")
@@ -175,9 +182,14 @@ pub client fn load(work: block) {
     running += 1
     given += 1
 
+    -- Also when it ends in an error: the output says which, and the player isn't kept in the dark for it.
     spawn {
+        defer {
+            running -= 1
+            step_at = os.clock()
+        }
+
         await work()
-        running -= 1
     }
 }
 
@@ -186,6 +198,7 @@ pub client fn breathe() {
     if building != frame {
         building = frame
         since = os.clock()
+        step_at = since
     }
 
     if os.clock() - since > (if loading { DARK_SHARE } else { SEEN_SHARE }) {
@@ -454,6 +467,20 @@ client fn all_started() -> bool {
     running == 0
 }
 
+-- Whether it opens without what hasn't come. A game without its track is worse than some seconds more of the dark, and what
+-- hangs would keep a player out for ever.
+pub client fn gives_up(waited: number, since_step: number, builds: bool) -> bool {
+    waited > (if builds and since_step < STUCK { BUILDS } else { LONGEST })
+}
+
+-- How far the bar is `passed` seconds later. A game may be one long block, which says nothing until it ends, and a bar that
+-- stands for six seconds looks broken. So it also goes on by itself, ever slower and never to the end.
+pub client fn filled(share: number, done: number, ready: bool, passed: number) -> number {
+    let (goal, takes) = if ready { (1, FILLS / 3) } else { (1 - LAST, FILLS) }
+    let by_itself = share + (goal - share) * math.min(passed / takes, 1)
+    math.max(share, by_itself, done * (1 - LAST))
+}
+
 client fn open() {
     var fetched = false
 
@@ -473,16 +500,15 @@ client fn open() {
     await show_samples()
     let shown = os.clock()
     var ready_at: number? = nil
+    var passed = 0.0
 
     -- Dark until all is done, and then until whatever went to the graphics card is there.
-    while os.clock() - began < LONGEST {
+    while not gives_up(os.clock() - began, os.clock() - step_at, running > 0) {
         let now = os.clock()
         let stood = math.clamp((now - math.max(shown, drawn_at ?? now)) / SHOWN, 0, 1)
         let done = (given - running + (if fetched { 1 } else { 0 }) + stood) / (given + 2)
 
-        -- Never full while it still waits: that looks stuck.
-        let calms = if let at = ready_at { math.min((now - at) / FETCHES, 0.9) } else { 0 }
-        share = math.max(share, done * (1 - LAST) + calms * LAST)
+        share = filled(share, done, ready_at != nil, passed)
 
         if running == 0 and fetched and stood == 1 and pictures.there(now) {
             let since_ready = now - (ready_at ?? now)
@@ -499,11 +525,11 @@ client fn open() {
             ready_at = nil
         }
 
-        await task.wait()
+        passed = await task.wait()
     }
 
     if running > 0 {
-        missing("{running} of the {given} blocks of `load` weren't done after {LONGEST} seconds")
+        missing("{running} of the {given} blocks of `load` weren't done after {math.round(os.clock() - began)} seconds")
     } else if not fetched {
         missing("not all shapes and pictures had come after {LONGEST} seconds")
     } else if not pictures.there(os.clock()) {

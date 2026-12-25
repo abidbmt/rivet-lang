@@ -60,6 +60,7 @@ gui:Destroy()
 ```
 
 - `load` runs its lines at once and keeps the game dark until they are done. A game may have as many as it likes, each in the file that builds something.
+- Give it everything one sees from where one starts, the hills behind the last hedge too. What is built outside of `load` comes after the light, while the player watches: the road's hills came 3 seconds late that way. A test can hold you to it: `await loaded()` on the player's side, and count what stands.
 - `await breathe()` goes on at once while this frame has time left, and else in the next frame. So a loop builds as fast as the player's device can, and never stops the picture. It works after the start too, with a smaller share of each frame.
 
 Using anything of `rivet.loading` is enough for the dark: it waits for your `asset struct`s without being asked.
@@ -132,3 +133,5 @@ A shape Roblox doesn't give, or a `load` that never ends, keeps nobody out. Afte
 ```text
 rivet.loading: 1 of the 3 blocks of `load` weren't done after 20 seconds. The game goes on without it
 ```
+
+A device that is only slow gets longer. As long as `breathe` or a finished `load` shows that it still builds, it stays dark for up to 60 seconds: a race without its track is worse than some seconds more. So put `await breathe()` into every loop that builds. Two seconds without a step count as stuck.
