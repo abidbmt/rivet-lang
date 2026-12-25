@@ -68,12 +68,84 @@ fn island(shape: Shape, at: Vector3, wide: number, high: number, bare: bool = fa
             }
         }
 
+        -- Trees in loose groves, and rocks, from above the sand to below the top.
+        if i >= 2 and i < rings {
+            for k in 1..round {
+                let lot = cloud(k / 3 + at.X, i / 2 + at.Z)
+                let here = shape.points[now[k]].Lerp(shape.points[now[k % round + 1]], chance(k, i + at.X))
+
+                if here.Y < 9 {
+                    continue
+                }
+
+                if lot > (if bare { 0.74 } else { 0.5 }) {
+                    grove(shape, here, wide, k + i * 40)
+                } else if lot < 0.2 {
+                    rock(shape, here, 5 + wide * 0.02 * (1 + chance(i, k)), k)
+                }
+            }
+        }
+
         before = now
     }
 }
 
+-- A few dark, narrow trees close together. On a far, large island they are larger, so that one still sees them.
+fn grove(shape: Shape, at: Vector3, wide: number, lot: int) {
+    let tall = 15 + wide * 0.045
+
+    for k in 0..2 {
+        let angle = lot + k * 2.2
+        let foot = at + Vector3(math.cos(angle), 0, math.sin(angle)) * (tall * 0.42 * k) - Vector3(0, tall * 0.16, 0)
+        let high = tall * (0.75 + 0.5 * chance(lot, k))
+        let tint = times(rgb(64, 96, 62), 0.8 + 0.4 * chance(k, lot))
+        shape.tube([foot, foot + Vector3(0, high * 0.3, 0), foot + Vector3(0, high, 0)], [high * 0.12, high * 0.19, 0.3], 4, tint)
+    }
+}
+
+fn rock(shape: Shape, at: Vector3, size: number, lot: int) {
+    let turned = CFrame(at - Vector3(0, size * 0.3, 0)) * CFrame.Angles(chance(lot, 1) * 0.6 - 0.3, lot * 1.0, chance(lot, 2) * 0.6 - 0.3)
+    shape.block(turned, Vector3(size * 1.5, size, size), times(ROCK, 0.75 + 0.3 * chance(lot, 3)))
+}
+
+-- A heap of salt as it falls from the spout: ridges down its sides, a wall of planks round its foot, and the gantry
+-- that fills it.
 fn heap(shape: Shape, at: Vector3, wide: number, high: number) {
-    shape.tube([at, at + Vector3(0, high * 0.55, 0), at + Vector3(0, high, 0)], [wide, wide * 0.42, 0.5], 10, SALT)
+    let round = 20
+    var before: [int] = []
+
+    for i in 0..5 {
+        let f = i / 5
+        let now: [int] = []
+
+        for k in 0..round - 1 {
+            let angle = k * 2 * math.pi / round
+            let out = Vector3(math.cos(angle), 0, math.sin(angle))
+            let ridge = 1 + (0.11 * chance(k, at.X) - 0.05) * (1 - f)
+            let tint = times(SALT, 0.8 + 0.2 * f - 0.1 * chance(k, i + at.Z))
+            now.push(shape.corner(at + out * (wide * (1 - f) ^ 1.15 * ridge) + Vector3(0, high * f, 0), (out * high + Vector3(0, wide, 0)).Unit, tint))
+        }
+
+        if before.len() > 0 {
+            for k in 1..round {
+                shape.face(before[k], before[k % round + 1], now[k % round + 1], now[k])
+            }
+        }
+
+        before = now
+    }
+
+    for k in 0..11 {
+        let place = |i: int| at + Vector3(math.cos(i * math.pi / 6), 0, math.sin(i * math.pi / 6)) * (wide * 1.04)
+        shape.bar(place(k) + Vector3(0, 6, 0), place(k + 1) + Vector3(0, 6, 0), 1.6, 12, times(WOOD, 0.8 + 0.3 * chance(k, at.Z)))
+        shape.bar(place(k), place(k) + Vector3(0, 15, 0), 2.6, 2.6, times(WOOD, 0.7))
+    }
+
+    let top = at + Vector3(0, high + 9, 0)
+    let foot = at + Vector3(wide * 1.5, 0, 0)
+    shape.bar(foot + Vector3(0, high * 0.3, 0), top, 4, 2.4, CORAL)
+    shape.bar(top, top - Vector3(0, 7, 0), 3, 3, NAVY)
+    shape.bar(foot, foot + Vector3(0, high * 0.34, 0), 3, 3, WOOD)
 }
 
 -- The lighthouse inside the screw: the road goes round it in one long slide.

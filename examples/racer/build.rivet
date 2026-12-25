@@ -5,6 +5,26 @@ use draw.{dressed, slab}
 use road.{legs, paved, started}
 use coast.{bay, edges}
 
+asset struct Dusk {
+    @file("art/dusk/front.png")
+    front: Image
+
+    @file("art/dusk/back.png")
+    back: Image
+
+    @file("art/dusk/left.png")
+    left: Image
+
+    @file("art/dusk/right.png")
+    right: Image
+
+    @file("art/dusk/top.png")
+    top: Image
+
+    @file("art/dusk/bottom.png")
+    bottom: Image
+}
+
 -- Our own lap in its bay, late in the afternoon: what each player's machine draws of it.
 
 pub client fn build(track: Track) {
@@ -35,6 +55,15 @@ pub client fn build(track: Track) {
         await task.wait()
     }
 
+    -- Rough stone: painted steel throws the low sun back as a hard white band.
+    for one in world.GetChildren() {
+        if let piece = one as? BasePart {
+            if piece.Name == "Road Steel" or piece.Name == "Line Steel" {
+                piece.Material = .Concrete
+            }
+        }
+    }
+
     for bag in bay(track) {
         await dressed("Bay", bag, world, true)
         await task.wait()
@@ -49,14 +78,28 @@ pub client fn light() {
     }
 
     Lighting.GeographicLatitude = 38
-    Lighting.ClockTime = 16.5
-    Lighting.Brightness = 2.2
-    Lighting.Ambient = Color3.fromRGB(78, 84, 100)
-    Lighting.OutdoorAmbient = Color3.fromRGB(96, 104, 122)
-    Lighting.EnvironmentDiffuseScale = 0.4
-    Lighting.EnvironmentSpecularScale = 0.5
+    Lighting.ClockTime = 17
+    Lighting.Brightness = 2.4
+    Lighting.Ambient = Color3.fromRGB(100, 92, 112)
+    Lighting.OutdoorAmbient = Color3.fromRGB(136, 126, 146)
+    Lighting.ColorShift_Top = Color3.fromRGB(70, 28, 0)
+    Lighting.EnvironmentDiffuseScale = 0.35
+    Lighting.EnvironmentSpecularScale = 0.25
     Lighting.GlobalShadows = true
-    Atmosphere(Density: 0.22, Offset: 0.1, Haze: 1.4, Glare: 0.4, Color: Color3.fromRGB(232, 214, 192), Decay: Color3.fromRGB(150, 150, 176), Parent: Lighting)
-    BloomEffect(Intensity: 0.3, Size: 24, Threshold: 2, Parent: Lighting)
-    ColorCorrectionEffect(Contrast: 0.08, Saturation: 0, TintColor: Color3.fromRGB(255, 246, 234), Parent: Lighting)
+
+    Sky(
+        SkyboxFt: Dusk.front,
+        SkyboxBk: Dusk.back,
+        SkyboxLf: Dusk.left,
+        SkyboxRt: Dusk.right,
+        SkyboxUp: Dusk.top,
+        SkyboxDn: Dusk.bottom,
+        SunAngularSize: 9,
+        StarCount: 0,
+        Parent: Lighting,
+    )
+
+    Atmosphere(Density: 0.2, Offset: 0.1, Haze: 1, Glare: 0.3, Color: Color3.fromRGB(246, 204, 168), Decay: Color3.fromRGB(206, 130, 110), Parent: Lighting)
+    BloomEffect(Intensity: 0.25, Size: 20, Threshold: 2.2, Parent: Lighting)
+    ColorCorrectionEffect(Contrast: 0.06, Saturation: 0, TintColor: Color3.fromRGB(255, 240, 222), Parent: Lighting)
 }

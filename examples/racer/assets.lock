@@ -6,6 +6,36 @@ hash = "87a9cd5fb2831499e6ba8a930f7cb4d4bb9f4acc2a66bcb2ee8f35c7943d0d87"
 id = 79697852484024
 
 [[asset]]
+file = "art/dusk/back.png"
+hash = "a45b22da93fb400715b05b3cbbdd2a1e897786faa278c73f159546bd7455bc4d"
+id = 123675858882314
+
+[[asset]]
+file = "art/dusk/bottom.png"
+hash = "e69dc99ea5140db0cf216400da49a99eb327a65340fa2d51f2ddbc72b7372e77"
+id = 128176612214237
+
+[[asset]]
+file = "art/dusk/front.png"
+hash = "72ab065c233749b406d3300801ed55c82f5110e3c8d6c9285a1bfc0a6f19541d"
+id = 90879416568769
+
+[[asset]]
+file = "art/dusk/left.png"
+hash = "e0dce6a255c946d7deb15230f4b15c13de3ecbf87297dcd1bb1ba57e5a688907"
+id = 71817651778020
+
+[[asset]]
+file = "art/dusk/right.png"
+hash = "e8759e4666a959517213a4955152ea3bfe7761bac72c09c859d08a03f8f99e14"
+id = 106418684047663
+
+[[asset]]
+file = "art/dusk/top.png"
+hash = "118d95ec05bc52f0509157b0018edf619b6291e9987ea49850542f2f2ddb749c"
+id = 140643004004500
+
+[[asset]]
 file = "art/spot.png"
 hash = "08554590d95d4bd014749e64ec8d515c0c0a9065be084f41f859bd1da6d54510"
 id = 120857943241752

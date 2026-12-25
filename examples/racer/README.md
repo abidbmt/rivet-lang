@@ -2,7 +2,7 @@
 
 A racing simulator with jet cars that slide. The steering turns the body, and four wheels hold the slide, so a bend is taken nose in. Nothing guides the car: whoever steers wrong falls off the road.
 
-One player drives against the clock on a lap of 6 km round a bay. C puts computer drivers on the road, up to seven.
+One player drives against the clock on a lap of 6 km round a bay in the evening. C puts computer drivers on the road, up to seven.
 
 A car isn't on Roblox's physics. One step moves it, 60 times a second, on the server and at once on the driver's own machine. The gears, the clutch and the motor are [rivet.driveline](../../docs/guides/cars.md)'s.
 
@@ -28,6 +28,6 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [hear.rivet](hear.rivet), [voice.rivet](voice.rivet), [sounds.rivet](sounds.rivet) | What the driver hears, how the motor and the jet sound, and the recordings |
 | [log.rivet](log.rivet), [meter.rivet](meter.rivet), [rig.rivet](rig.rivet), [record.rivet](record.rivet) | The measured version: what each screen drew against what was true |
 | [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands, seven computer drivers stay on the road |
-| [art/](art/car2.py) | The car's shape and the script that makes it |
+| [art/](art/car2.py) | The car's shape and the evening sky, and the scripts that make them, [car2.py](art/car2.py) and [dusk.py](art/dusk.py) |
 
 **To publish it,** its game needs "Allow Mesh / Image APIs" on (Experience Settings, Security), since each player's machine makes the road itself. Studio needs nothing.
