@@ -1,5 +1,5 @@
-use rivet.sound.{Recording, heard_now}
-use sounds.{BRAKE, BURN, GUN, HUM}
+use rivet.sound.{Recording, heard, heard_now}
+use sounds.{BRAKE, BURN, GUN, GUNEND, HUM, IN, LIGHT, OUT, WHOOP}
 
 -- The F-16's keys, for the tests: what each one does, as the player sees and hears it.
 
@@ -62,6 +62,20 @@ client remote fn seen() -> Seen {
     Seen(eye: camera.CFrame, wide: camera.FieldOfView, says: says, engine: loud(HUM), burner: loud(BURN), brake: loud(BRAKE), gun: loud(GUN))
 }
 
+-- What the player heard once and not for as long as it lasts, by its name.
+client remote fn heard_once() -> [string] {
+    let names = [(LIGHT, "burner on"), (OUT, "burner off"), (GUNEND, "gun's end"), (WHOOP, "pull up"), (IN, "breath")]
+    let found: [string] = []
+
+    for (recording, name) in names {
+        if heard.any(|it| it.recording == recording and it.loud > 0) {
+            found.push(name)
+        }
+    }
+
+    found
+}
+
 test("the keys climb, dive and roll, as the player sees it") {
     let ana = await join("Ana")
     await task.wait(4)
@@ -89,6 +103,19 @@ test("the keys climb, dive and roll, as the player sees it") {
     let sits = await seen(ana)
     expect(dives.engine == 0 and sits.engine > 0.05)
 
+    -- The rudder: the nose goes to one side and to the other, before the wings lean much.
+    hold(ana, .E)
+    await task.wait(0.7)
+    let nose_right = sits.eye.RightVector.Dot((await seen(ana)).eye.LookVector)
+    release(ana, .E)
+    hold(ana, .Q)
+    await task.wait(1.4)
+    let nose_left = sits.eye.RightVector.Dot((await seen(ana)).eye.LookVector)
+    release(ana, .Q)
+    assert(nose_right > 0.03 and nose_left < -0.03, "E takes the nose {nose_right} to the right, and Q {nose_left}")
+    await task.wait(2)
+    let sits = await seen(ana)
+
     hold(ana, .D)
     await task.wait(0.5)
     release(ana, .D)
@@ -107,6 +134,14 @@ test("the keys climb, dive and roll, as the player sees it") {
     await task.wait(2)
     let burns = await seen(ana)
     assert(sits.burner == 0 and burns.burner > 0.1, "the burner is heard at {burns.burner}")
+    release(ana, .LeftShift)
+    hold(ana, .Z)
+    await task.wait(1)
+    let once = await heard_once(ana)
+
+    for name in ["breath", "burner on", "burner off"] {
+        assert(once.contains(name), "no {name} is heard, only {once}")
+    }
 }
 
 test("power, the air brake, the gun and a new start do what they say") {
@@ -158,6 +193,23 @@ test("power, the air brake, the gun and a new start do what they say") {
     await task.wait(1)
     let lands = await seen(ana)
     expect(lands.number("height") < 2500)
+
+    -- Down at the ground it says so in time.
+    expect(not (await heard_once(ana)).contains("pull up"))
+    hold(ana, .W)
+    var once: [string] = []
+
+    for _ in 1..24 {
+        await task.wait(0.5)
+        once = await heard_once(ana)
+
+        if once.contains("pull up") {
+            break
+        }
+    }
+
+    release(ana, .W)
+    expect(once.contains("pull up") and once.contains("gun's end"))
 
     hold(ana, .J)
     await task.wait(0.2)

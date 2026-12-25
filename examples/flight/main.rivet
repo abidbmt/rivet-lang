@@ -1,3 +1,4 @@
+use rivet.sound.{heard}
 use rivet.loading.{loaded, loading_says}
 use rivet.act.{host, screen_of}
 use rivet.keycap.{key_word}
@@ -9,6 +10,7 @@ use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
 use arsenal.{fly_missiles, in_air, sees_missile}
+use sounds.{LOST, STRUCK}
 use hear.{build_sound, forget, trails_kept, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Hangar, Jet, jet, show_jet, show_tips, sit_in}
 use chase.{Eased, carried, flown_on, level_to}
@@ -1180,6 +1182,11 @@ test("the grey one waits before who doesn't steer, whenever they come") {
     }
 }
 
+-- Whether the player heard rounds strike their own aircraft, and an aircraft break up.
+client remote fn heard_the_end() -> (bool, bool) {
+    (heard.any(|it| it.recording == STRUCK and it.loud > 0), heard.any(|it| it.recording == LOST and it.loud > 0))
+}
+
 test("the gun brings down who flies before it, who starts anew, whole") {
     let ana = await join("Ana")
     await task.wait(1)
@@ -1210,6 +1217,8 @@ test("the gun brings down who flies before it, who starts anew, whole") {
     expect(hunter.near.gun.downs == 1)
     expect(prey.near.gun.lost == 1)
     expect(prey.near.gun.falls > 0)
+    let (struck, lost) = await heard_the_end(ana)
+    assert(struck and lost, "she hears the rounds strike: {struck}, and her aircraft break up: {lost}")
 
     await task.wait(5)
     expect(prey.near.gun.falls == 0)
