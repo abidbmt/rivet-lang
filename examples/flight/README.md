@@ -23,6 +23,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [hints.rivet](hints.rivet) | What a newcomer is told, one line at a time, when it is of use |
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
+| [sticks.rivet](sticks.rivet) | A controller's two sticks, by how far they are pushed |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
 | [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |
 | [mist.rivet](mist.rivet) | How wet the air is, and when a turn makes a cloud of it |
@@ -41,6 +42,8 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
 Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, the left mouse button shoots, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+
+With a controller the left stick is the aircraft's own: at 450 knots half of it pulls some 3 g within two seconds and all of it over 7, and rolling goes the same way. The right stick is the throttle up and down, faster the farther it is pushed, and the rudder sideways. RT shoots, LT brakes, LB brings nearer, B is the wheels.
 
 The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. The first two also wait for who hunts them, some 450 m ahead. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. With the white circle in the ring, within 3.5 degrees of its middle, the pilot holds the nose on it; who holds the stick itself does that alone. From outside, the picture goes where the mouse does with a level horizon, and the aircraft flies after it: over the top it rolls back gently; with M it turns with the aircraft. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
 

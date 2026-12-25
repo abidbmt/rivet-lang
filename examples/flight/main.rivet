@@ -13,6 +13,7 @@ use gun.{REACH, sight}
 use plane.{Near, Said, begin, put, rules, start, waits}
 use sense.{Wake, dark, eased, felt, leave, tremble}
 use screens.{show_screens}
+use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
 use world.{all_of_it, build_world, drawn_at, move_world, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
@@ -61,17 +62,14 @@ client input struct Keys {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     stick: Vector2
 
-    @keys((.Q, .E), (.ButtonL2, .ButtonR2), touch: nil)
-    rudder: number
+    -- Up and down the throttle, sideways the rudder. Not Ctrl for less: with A, S or W it is a command of Studio's.
+    @keys((.LeftShift, .Q, .Z, .E), .Thumbstick2, touch: nil)
+    other: Vector2
 
-    -- Not Ctrl: with A, S or W it is a command of Studio's.
-    @keys((.Z, .LeftShift), (.ButtonL1, .ButtonR1), touch: nil)
-    power: number
-
-    @keys(.Space, .ButtonB, touch: "Brake")
+    @keys(.Space, .ButtonL2, touch: "Brake")
     brake: bool
 
-    @keys(.MouseLeftButton, .ButtonA, touch: "Gun")
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
     fire: bool
 
     @keys(.V, .ButtonY, touch: "View")
@@ -80,7 +78,7 @@ client input struct Keys {
     @keys(.C, .ButtonX, touch: "Look")
     look: bool
 
-    @keys(.MouseRightButton, .ButtonL3, touch: nil)
+    @keys(.MouseRightButton, .ButtonL1, touch: nil)
     zoom: bool
 
     @keys(.R, .ButtonStart, touch: "Again")
@@ -95,7 +93,7 @@ client input struct Keys {
     @keys(.M, .DPadLeft, touch: nil)
     way: bool
 
-    @keys(.G, .ButtonR3, touch: "Wheels")
+    @keys(.G, .ButtonB, touch: "Wheels")
     gear: bool
 
     @keys(.L, .ButtonSelect, touch: "Land")
@@ -114,7 +112,7 @@ fn help_text(mouse: bool, grips: bool, friends: int) -> string {
     }
 
     let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
-    "Left stick flies: pull back to climb   A: gun   Start: behind the grey one{meet}\nLT/RT rudder   LB/RB power   B brake   right stick pressed: wheels   Select: before the runway, to land   X: look at the other   press the left stick: nearer   Y view"
+    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the other   hold LB: nearer   Y view   B wheels   Start: behind the grey one   Select: before the runway, to land"
 }
 
 -- How far the circle goes from the nose, in radians.
@@ -152,6 +150,7 @@ client let wakes: [int: Wake] = [:]
 client var inside_view = true
 client var chasing = false
 client var keys = Vector2.zero
+client var pedals = 0.0
 client var clock = 0.0
 client var ease = Vector3.zero
 client var lean = CFrame()
@@ -210,17 +209,18 @@ client fn tell_back(now: Near, before: Near) {
     }
 }
 
-client fn bend(value: number) -> number {
-    value * (0.45 + 0.55 * value * value)
+-- What the feet and the throttle's hand do: -1 to 1 each.
+client fn feet_and_hand() -> (number, number) {
+    feet_and_power(Keys.other.GetState(), by_mouse)
 }
 
 -- With the wheels out the throttle and the air brake hold the speed for the last mile by themselves, until one touches the
 -- throttle. Just over the ground it goes to idle.
-client fn comes_down(near: Near) {
+client fn comes_down(near: Near, power: number) {
     let hands = screen.hands
     let ready = near.wheels.down and near.wheels.rests == 0
 
-    if not near.wheels.down or Keys.power.GetState() != 0 {
+    if not near.wheels.down or power != 0 {
         self_power = false
     } else if ready and not was_down {
         self_power = true
@@ -251,7 +251,8 @@ client fn hold(tick: int) {
     let dt = 1 / 60
     let push = Keys.stick.GetState()
     let hands = screen.hands
-    throttle = math.clamp(throttle + Keys.power.GetState() * dt * 0.5, 0, 1)
+    let (rudder, power) = feet_and_hand()
+    throttle = math.clamp(throttle + power * dt * 0.5, 0, 1)
     hands.throttle = throttle
     hands.brake = Keys.brake.GetState()
     hands.fire = Keys.fire.GetState()
@@ -259,7 +260,7 @@ client fn hold(tick: int) {
     hands.meet = Keys.meet.GetState()
     hands.gear = Keys.gear.GetState()
     hands.home = Keys.home.GetState()
-    comes_down(plane.near)
+    comes_down(plane.near, power)
     steers = steers or push.Magnitude > 0.2 or mouse_went > 150 or chasing
     hands.steers = steers
 
@@ -271,14 +272,16 @@ client fn hold(tick: int) {
     }
 
     if not by_mouse {
-        hands.pitch = bend(-push.Y)
-        hands.roll = bend(push.X)
-        hands.yaw = bend(Keys.rudder.GetState()) * 0.6
+        let (pitch, roll) = flown_by(push)
+        hands.pitch = pitch
+        hands.roll = roll
+        hands.yaw = rudder * 0.6
         return
     }
 
     -- A key is all or nothing: a hand would take a fifth of a second.
     keys += (push - keys) * 0.16
+    pedals = math.lerp(pedals, rudder, 0.16)
     let stick = Stick()
     let (_, _, back) = axes(plane.near.body)
 
@@ -319,7 +322,7 @@ client fn hold(tick: int) {
 
     hands.pitch = stick.pitch
     hands.roll = stick.roll
-    hands.yaw = math.clamp(stick.yaw + Keys.rudder.GetState() * 0.6, -1, 1)
+    hands.yaw = math.clamp(stick.yaw + pedals * 0.6, -1, 1)
 }
 
 client fn move_aim(camera: Camera) {
@@ -665,25 +668,25 @@ client fn landing_says(near: Near) -> string {
 
     if near.wheels.rests == 0 {
         if near.inside.wheels < 0.1 and speed > 160 {
-            return "The wheels come out below 300 knots: Z for less power, Space to brake"
+            return "The wheels come out below 300 knots: {if by_mouse { "Z for less power, Space to brake" } else { "right stick down for less power, LT to brake" }}"
         }
 
         if self_power {
-            return if far > 700 { "Lay the white circle on the runway's near end. The throttle holds the speed by itself" } else { "Over the runway move the circle slowly to its far end" }
+            return if by_mouse and far > 700 { "Lay the white circle on the runway's near end. The throttle holds the speed by itself" } else if by_mouse { "Over the runway move the circle slowly to its far end" } else if far > 700 { "Fly the small ring on the glass to the runway's near end. The throttle holds the speed by itself" } else { "Over the runway pull a little, until it hardly sinks" }
         }
 
-        return "G: wheels in"
+        return "{if by_mouse { "G" } else { "B" }}: wheels in"
     }
 
     if speed > 1.5 and throttle < 0.5 {
-        return "Hold Space to brake. A, D or the circle steer"
+        return if by_mouse { "Hold Space to brake. A, D or the circle steer" } else { "Hold LT to brake. Either stick steers" }
     }
 
     if waits(near) and speed < 1.5 {
         return "They bring fuel and rounds"
     }
 
-    "To take off: hold Shift for full power. At 140 knots lift the circle over the horizon, then G"
+    if by_mouse { "To take off: hold Shift for full power. At 140 knots lift the circle over the horizon, then G" } else { "To take off: right stick up for full power. At 140 knots pull a little, then B" }
 }
 
 -- The line for a newcomer, if one is of use now. What they have done is told no more.
@@ -696,7 +699,7 @@ client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFra
         return landing_says(near)
     }
 
-    let push = Keys.power.GetState()
+    let (_, push) = feet_and_hand()
     let their = target ?? body
     let way = their.at - body.at
 
