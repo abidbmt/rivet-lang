@@ -67,7 +67,9 @@ pub struct Shades {
         }
 
         let level = Vector3(self.sun.X, 0, self.sun.Z)
-        let long = high * level.Magnitude / math.max(self.sun.Y, 0.3)
+
+        -- To the middle of the crown's shade, which is round: its far end lies as much further.
+        let long = math.max(high - round, high / 2) * level.Magnitude / math.max(self.sun.Y, 0.3)
         let way = if level.Magnitude < 0.01 { Vector3.zero } else { level.Unit * -math.min(long, 25) / 2 }
         let spot = Spot(at: at, way: way, round: round)
         let reach = round + SOFT + way.Magnitude

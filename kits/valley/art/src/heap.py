@@ -71,10 +71,10 @@ class Heap:
 
     def turned(s, normal, out):
         """The normal of a card's side that looks `out`. Lit as the crown is, the back of a leaf on the sunny side would
-        be white for whoever looks against the sun; and blades that all look up mirror it."""
+        be white for whoever looks against the sun; and what looks straight up mirrors it from the side."""
         if s.look == 'leaves':
-            return unit(normal + out * (0.15 + 1.6 * max(0, -np.dot(normal, out))))
-        return unit(normal + out * 0.35) if s.look in ('weeds', 'corn') else normal
+            return unit(normal + out * (0.45 + 1.3 * max(0, -np.dot(normal, out))))
+        return unit(normal + out * 0.5) if s.look in ('weeds', 'corn') else normal
 
     def card(s, middle, right, up, cell, normal, color=1.0, both=True):
         """A flat picture round `middle`; `cell` is its left, top, right and bottom in the whole picture, 0 to 1."""
