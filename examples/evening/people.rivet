@@ -560,7 +560,7 @@ pub struct Evening {
             let last = LAST[self.luck.NextInteger(1, LAST.len())]
             let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {last}"
 
-            if not self.men.any(|man| man.name == name or man.squad == squad and man.last_name() == last) {
+            if not self.men.any(|man| man.name == name or (man.squad == squad and man.last_name() == last)) {
                 return name
             }
         }

@@ -400,7 +400,7 @@ client fn step_man(squad: Shown, man: Man, spot: Vector3, dt: number) {
     }
 
     man.aims = turned(man.aims, angle_of(to_foe), share * 0.6)
-    let lies = not wheels and not walks and (squad.pinned >= 1 or squad.foe != 0 and man.number % 3 != 0)
+    let lies = not wheels and not walks and (squad.pinned >= 1 or (squad.foe != 0 and man.number % 3 != 0))
     man.low = math.lerp(man.low, if lies { 1 } else { 0 }, math.min(dt * 5, 1))
 }
 

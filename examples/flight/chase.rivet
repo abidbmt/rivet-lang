@@ -80,3 +80,34 @@ pub struct Eased {
         to
     }
 }
+
+-- The camera of who watches from outside, turned to `to`. It rolls back to a level horizon at 115 degrees a second at most, and
+-- near straight up or down not at all: so one can fly over the top, and the picture never whirls.
+pub fn level_to(was: CFrame, to: Vector3, dt: number) -> CFrame {
+    let up = if math.abs(was.UpVector.Dot(to)) > 0.99 { was.LookVector } else { was.UpVector }
+    let kept = CFrame.lookAt(Vector3.zero, to, up)
+    let level = Vector3.yAxis - to * to.Y
+    let free = math.clamp((0.95 - math.abs(to.Y)) / 0.2, 0, 1)
+    let off = math.atan2(level.Dot(kept.RightVector), level.Dot(kept.UpVector))
+    let rolls = math.clamp(off * (1 - math.exp(-dt * 3)), -2 * dt, 2 * dt)
+    kept * CFrame.Angles(0, 0, -rolls * free)
+}
+
+test("the picture from outside rolls gently over the top, and is level after it") {
+    var view = CFrame()
+    var most = 0.0
+
+    -- A loop in eight seconds, a little aside of straight up, then four seconds level.
+    for i in 1..720 {
+        let around = math.min(i / 480, 1) * 2 * math.pi
+        let to = Vector3(0.05, math.sin(around), -math.cos(around)).Unit
+        let before = view
+        view = level_to(view, to, 1 / 60)
+        let moved = math.max(before.UpVector.Angle(view.UpVector), before.LookVector.Angle(view.LookVector))
+        most = math.max(most, math.deg(moved) * 60)
+    }
+
+    print("fastest {math.round(most)} degrees a second, the circle itself 45; at the end {string.format("%.1f", math.deg(view.UpVector.Angle(Vector3.yAxis)))} degrees off level")
+    expect(most < 200)
+    expect(view.UpVector.Y > 0.999)
+}

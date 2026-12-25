@@ -152,7 +152,7 @@ fn rests_at[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, i: int, mom
     let speed = flat_speed(near)
     let stops = k > 1 and (flat_speed(before) - speed) * RATE / (track.ticks[k] - track.ticks[k - 1]) > STOPS
 
-    if near.body.climb != nil or speed > 0.3 and not stops {
+    if near.body.climb != nil or (speed > 0.3 and not stops) {
         return nil
     }
 

@@ -91,7 +91,7 @@ fn elbow_room(squad: Squad) -> Vector3 {
         let need = (width(squad.kind) + width(other.kind)) / 2 * CROWDED
 
         if math.abs(beside) < need and math.abs(dot(off, squad.front)) < DEPTH {
-            by += if beside > 0 or beside == 0 and squad.id > other.id { 1 } else { -1 }
+            by += if beside > 0 or (beside == 0 and squad.id > other.id) { 1 } else { -1 }
         }
     }
 
