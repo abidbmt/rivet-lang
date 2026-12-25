@@ -1,0 +1,97 @@
+use rivet.holds.{grows}
+use flight.{Body, Inside, Stick, axes, fly}
+use units.{GRAVITY, STUD, from_knots, studs}
+
+-- Each lever of the aircraft does something, and more of it does more, at every speed it flies: README.md, "What has to
+-- hold". envelope.rivet asks how much.
+
+let HALF = 1581.0
+
+struct Did {
+    -- What it gains of speed, in m/s each second, with the height it wins or loses counted as speed.
+    gains: number
+    load: number
+    rolls: number
+    slips: number
+}
+
+-- From straight and level at so many knots and metres, some seconds with the stick held so.
+fn flown(dial: int, height: int, stick: Stick, seconds: number, fuel: number = HALF, wheels: number = 0) -> Did {
+    let speed = Vector3(0, 0, -from_knots(dial))
+    let at = Vector3(0, studs(height), 0)
+    let body = Body(at: at, speed: speed, power: 20)
+    let inside = Inside(fuel: fuel, wheels: wheels)
+    let calm = Stick(throttle: 0.3)
+
+    -- First it finds its angle to the air.
+    for _ in 1..240 {
+        fly(body, inside, calm, 1 / 60, 4)
+        inside.fuel = fuel
+        body.speed = speed
+        body.at = at
+    }
+
+    let steps = math.round(seconds * 60)
+    var most = Did(gains: 0, load: 0, rolls: 0, slips: 0)
+    var before = 0.0
+
+    for i in 1..steps {
+        if i == steps // 2 {
+            before = body.speed.Magnitude ^ 2 / 2 + GRAVITY * body.at.Y * STUD
+        }
+
+        fly(body, inside, stick, 1 / 60, 4)
+        inside.fuel = fuel
+        let (right, _, _) = axes(body)
+        let rolls = math.deg(body.spin.X)
+        let slips = -math.deg(math.asin(body.speed.Unit.Dot(right)))
+        most.rolls = if math.abs(rolls) > math.abs(most.rolls) { rolls } else { most.rolls }
+        most.slips = if math.abs(slips) > math.abs(most.slips) { slips } else { most.slips }
+    }
+
+    let after = body.speed.Magnitude ^ 2 / 2 + GRAVITY * body.at.Y * STUD
+    most.gains = (after - before) / ((steps - steps // 2) / 60) / body.speed.Magnitude
+    most.load = inside.load
+    most
+}
+
+-- Knots and metres: slow and low, at a fight's speeds, as fast as it goes low, and in thin air.
+let PLACES = [(200, 500), (250, 1500), (350, 1500), (450, 1500), (600, 1500), (300, 8000), (450, 8000)]
+
+fn everywhere(lever: string, amounts: [number], by: number, does: fn(int, int, number) -> number) {
+    for (knots, height) in PLACES {
+        let did = grows("{lever} at {knots} knots and {height} m", amounts, |amount| does(knots, height, amount), by: by)
+        print("{lever}, {knots} knots, {height} m: {did.map(|x| string.format("%.2f", x)).join(" ")}")
+    }
+}
+
+test("the air brake slows it at every speed") {
+    everywhere("the brake", [0, 1], 0.5, |knots, height, brake| -flown(knots, height, Stick(brake: brake == 1), 8).gains)
+}
+
+test("more throttle is more push at every speed") {
+    everywhere("the throttle", [0, 0.25, 0.5, 0.77, 0.9, 1], 0.3, |knots, height, throttle| flown(knots, height, Stick(throttle: throttle), 14).gains)
+}
+
+test("the stick pulls and pushes, and rolls, by how far it is moved") {
+    everywhere("the stick", [-1, -0.5, 0, 0.25, 0.5], 0.25, |knots, height, pull| flown(knots, height, Stick(throttle: 0.6, pitch: pull), 2.5).load)
+    everywhere("the stick to the side", [-1, -0.5, 0, 0.5, 1], 30, |knots, height, roll| flown(knots, height, Stick(throttle: 0.6, roll: roll), 1.5).rolls)
+}
+
+test("the rudder turns the nose by how far it is moved") {
+    everywhere("the rudder", [-1, -0.5, 0, 0.5, 1], 2, |knots, height, yaw| flown(knots, height, Stick(throttle: 0.6, yaw: yaw), 3).slips)
+}
+
+test("it pulls and rolls at once") {
+    for (knots, height) in PLACES {
+        let alone = flown(knots, height, Stick(throttle: 0.6, roll: 0.5), 1.5).rolls
+        let both = flown(knots, height, Stick(throttle: 0.6, pitch: 0.5, roll: 0.5), 1.5)
+        print("{knots} knots, {height} m: rolls {alone} degrees a second, and {both.rolls} in a pull of {both.load} g")
+        expect(both.rolls > alone * 0.6 and both.load > 1.8)
+    }
+}
+
+test("the wheels drag, and fuel weighs") {
+    everywhere("the wheels", [0, 1], 0.3, |knots, height, wheels| -flown(knots, height, Stick(throttle: 0.3), 8, wheels: wheels).gains)
+    everywhere("fuel", [300, 1600, 3100], 0.3, |knots, height, fuel| -flown(knots, height, Stick(throttle: 1), 10, fuel: fuel).gains)
+}

@@ -40,6 +40,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
 | [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
+| [holds.rivet](holds.rivet) | Each lever moved by nothing, half and full |
 
 Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and lie over the mouse: each takes its own axis for as long as it is held, the circle stays where it is, and let go, the aircraft flies there again.
 
@@ -101,6 +102,19 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 - **The gun** buzzes for as long as it fires, 100 rounds a second. One's own hits tick, a round that strikes one's own aircraft knocks, and one that is lost goes off as far away as it is.
 - **From outside** the breath is gone, and the air, the wing and the gun stay.
 - **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
+
+## What has to hold
+
+| What | Asked by |
+|---|---|
+| Each lever does something at every speed, and more of it does more: throttle, air brake, pull, push, roll, rudder, wheels; and more fuel weighs more | [holds.rivet](holds.rivet) |
+| It pulls and rolls at once, and neither takes the other away | holds.rivet |
+| How much each does is what is published | [envelope.rivet](envelope.rivet) |
+| Land one sees is land one can hit | [hills.rivet](hills.rivet), for the rocks; art/land.py writes the heights from the drawn shape |
+| It never flies into the sea or a hill by itself | [ground.rivet](ground.rivet) |
+| Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
+
+Not solid yet: trees, houses, the airfield's sheds and its tower, and another aircraft. One flies through them.
 
 ## Whose numbers
 

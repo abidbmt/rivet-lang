@@ -96,7 +96,7 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
     let at = body.at * STUD
 
     -- Nothing here is higher than this.
-    if at.Y > 1200 {
+    if at.Y > 1250 {
         wheels.rests = 0
         return (nil, nil)
     }
