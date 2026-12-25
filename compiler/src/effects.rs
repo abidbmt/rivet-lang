@@ -26,7 +26,7 @@
 //! may change them, and is marked `engine`. Reading a child, an attribute or
 //! a tag fires nothing, and runs no handler.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::fast::{HashMap, HashSet};
 use crate::roblox::{Member, api};
@@ -525,14 +525,14 @@ pub fn with_reached<T: Default>(
     own: Vec<T>,
     edges: &[Vec<usize>],
     add: impl Fn(&mut T, &T),
-) -> Vec<Rc<T>> {
+) -> Vec<Arc<T>> {
     let (group, made) = groups(edges);
     let mut inside: Vec<Vec<usize>> = vec![Vec::new(); made];
     for (n, &g) in group.iter().enumerate() {
         inside[g].push(n);
     }
     let mut own: Vec<Option<T>> = own.into_iter().map(Some).collect();
-    let mut done: Vec<Rc<T>> = Vec::with_capacity(made);
+    let mut done: Vec<Arc<T>> = Vec::with_capacity(made);
     for (g, inside) in inside.iter().enumerate() {
         let mut out = T::default();
         let mut to: Vec<usize> = Vec::new();
@@ -550,7 +550,7 @@ pub fn with_reached<T: Default>(
         for m in to {
             add(&mut out, &done[m]);
         }
-        done.push(Rc::new(out));
+        done.push(Arc::new(out));
     }
     group.iter().map(|&g| done[g].clone()).collect()
 }

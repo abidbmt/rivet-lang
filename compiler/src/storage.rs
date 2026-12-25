@@ -159,10 +159,50 @@ enum Parent {
 
 /// Every reference to an expression node, by node; a node shared by two
 /// places is listed twice.
-fn parents(p: &Program, blocks: &[&Block], storage: &Storage) -> HashMap<TExprId, Vec<Parent>> {
-    let mut out: HashMap<TExprId, Vec<Parent>> = HashMap::default();
-    fn visit(p: &Program, e: TExprId, parent: Parent, out: &mut HashMap<TExprId, Vec<Parent>>) {
-        out.entry(e).or_default().push(parent);
+struct Parents {
+    all: Vec<Parent>,
+    /// Where those of each node end in `all`; they start where the ones of the
+    /// node before end.
+    ends: Vec<u32>,
+}
+
+impl Parents {
+    /// Of each reference, in the order found, those of each node together.
+    fn new(p: &Program, found: &[(TExprId, Parent)]) -> Parents {
+        let mut ends = vec![0; p.exprs.len()];
+        for (e, _) in found {
+            ends[*e as usize] += 1;
+        }
+        let mut before = 0;
+        for end in &mut ends {
+            before += std::mem::replace(end, before);
+        }
+        let mut all = vec![Parent::Stmt; found.len()];
+        for (e, parent) in found {
+            let at = &mut ends[*e as usize];
+            all[*at as usize] = *parent;
+            *at += 1;
+        }
+        Parents { all, ends }
+    }
+
+    fn of(&self, e: TExprId) -> &[Parent] {
+        let e = e as usize;
+        let from = if e == 0 { 0 } else { self.ends[e - 1] };
+        &self.all[from as usize..self.ends[e] as usize]
+    }
+
+    /// Each node something refers to, with where from.
+    fn each(&self) -> impl Iterator<Item = (TExprId, &[Parent])> {
+        let all = (0..self.ends.len() as TExprId).map(|e| (e, self.of(e)));
+        all.filter(|(_, of)| !of.is_empty())
+    }
+}
+
+fn parents(p: &Program, blocks: &[&Block], storage: &Storage) -> Parents {
+    let mut out: Vec<(TExprId, Parent)> = Vec::with_capacity(p.exprs.len());
+    fn visit(p: &Program, e: TExprId, parent: Parent, out: &mut Vec<(TExprId, Parent)>) {
+        out.push((e, parent));
         for c in p.children(e) {
             visit(p, c, Parent::Expr(e), out);
         }
@@ -210,7 +250,7 @@ fn parents(p: &Program, blocks: &[&Block], storage: &Storage) -> HashMap<TExprId
             visit(p, t, Parent::Stmt, &mut out);
         }
     }
-    out
+    Parents::new(p, &out)
 }
 
 /// Calls `f` on every reference to an expression node in a block, with
@@ -330,8 +370,8 @@ fn flat_fields(p: &Program, out: &mut Storage) {
 /// The enums whose value is read whole out of a flat field somewhere: not as
 /// a `match`'s value, an `==` with a case, or a value put straight into
 /// another flat field.
-fn whole_reads(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Storage) {
-    for (&e, ps) in parents {
+fn whole_reads(p: &Program, parents: &Parents, out: &mut Storage) {
+    for (e, ps) in parents.each() {
         let TExprKind::Field(o, f) = &p.expr(e).kind else {
             continue;
         };
@@ -350,8 +390,8 @@ fn whole_reads(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut S
 }
 
 /// The cases made straight into a flat field, or compared with one.
-fn cases_in_parts(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mut Storage) {
-    for (&e, ps) in parents {
+fn cases_in_parts(p: &Program, parents: &Parents, out: &mut Storage) {
+    for (e, ps) in parents.each() {
         let TExprKind::NewCase(en, _, _) = &p.expr(e).kind else {
             continue;
         };
@@ -418,13 +458,13 @@ fn columns(
     p: &Program,
     blocks: &[&Block],
     effects: &Analysis,
-    parents: &HashMap<TExprId, Vec<Parent>>,
+    parents: &Parents,
     out: &mut Storage,
 ) {
     let kept = p.kept();
     // Every reference to each local, by local.
     let mut refs: HashMap<LocalId, Vec<TExprId>> = HashMap::default();
-    for (&e, ps) in parents {
+    for (e, ps) in parents.each() {
         if let TExprKind::Local(l) = p.expr(e).kind {
             for _ in ps {
                 refs.entry(l).or_default().push(e);
@@ -434,7 +474,7 @@ fn columns(
     let count = |l: LocalId| refs.get(&l).map_or(0, Vec::len);
     // A reference that only reads or sets one of the struct's fields.
     let field_base = |e: TExprId| -> bool {
-        parents[&e].iter().all(|parent| match parent {
+        parents.of(e).iter().all(|parent| match parent {
             Parent::PlaceField => true,
             Parent::Expr(x) => matches!(&p.expr(*x).kind, TExprKind::Field(o, _) if *o == e),
             _ => false,
@@ -478,7 +518,7 @@ fn columns(
         let mut allowed = 0;
         let mut items = Vec::new();
         'uses: for &e in refs.get(&l).map_or(&[][..], |v| &v[..]) {
-            for parent in &parents[&e] {
+            for parent in parents.of(e) {
                 let fits = match parent {
                     Parent::Each => {
                         // Its `for`: the name only reads and sets fields, and

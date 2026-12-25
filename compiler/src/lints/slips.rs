@@ -232,14 +232,10 @@ impl<'a> Linter<'a> {
             return None;
         };
         let at = self.tree.expr(*callee).span;
-        self.p
-            .exprs
-            .iter()
-            .find(|x| x.span == at)
-            .and_then(|x| match x.kind {
-                TExprKind::Fn(f) => Some(f),
-                _ => None,
-            })
+        self.exprs_at(at).next().and_then(|x| match x.kind {
+            TExprKind::Fn(f) => Some(f),
+            _ => None,
+        })
     }
 
     /// The Instance a block's line makes among the children, if it makes one.
@@ -490,7 +486,7 @@ impl<'a> Linter<'a> {
         }
         self.taken_under(&takes);
         let mut found: Vec<(Span, String, String)> = Vec::new();
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 let TStmt::Each { list, body, .. } = s else {
                     continue;
@@ -639,7 +635,7 @@ impl<'a> Linter<'a> {
     fn set_twice(&mut self) {
         let p = self.p;
         let mut found = Vec::new();
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for w in b.stmts.windows(2) {
                 let [
                     TStmt::Assign {
@@ -716,7 +712,7 @@ impl<'a> Linter<'a> {
                 trades.extend(params);
             }
         }
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             let mut moves: Vec<(LocalId, &str, StructId, bool, Span)> = Vec::new();
             for s in &b.stmts {
                 let TStmt::Assign {
@@ -770,7 +766,7 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let mut at = None;
         let mut seen = false;
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 if let TStmt::Assign {
                     place: Place::Field(_, f),

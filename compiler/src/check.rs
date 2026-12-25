@@ -12,6 +12,7 @@ use crate::fast::{HashMap, HashSet};
 
 use crate::assets::found::{Found, Holds};
 use crate::assets::model;
+use crate::both;
 use crate::changes::Set;
 use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Recv, Sym, Want as Wanted};
@@ -171,6 +172,7 @@ pub fn check_names(
         not_same: Vec::new(),
         told_once: Vec::new(),
         across: Vec::new(),
+        less: None,
     };
     c.diags.extend(text_diags);
     c.declared_names();
@@ -208,12 +210,24 @@ pub fn check_names(
     if c.diags.is_empty() {
         c.top_level_order();
     }
-    if c.diags.is_empty() {
+    let sided = c.diags.is_empty();
+    if sided {
         c.sides();
-        // A step that keeps something outside what it is given: the mistake
-        // to tell where the name's side is wrong too, since `client let`
-        // would not mend it.
-        let (mut again, names) = crate::again::check(&c.p, parts);
+    }
+    // Each of these only reads the program.
+    let p = &c.p;
+    let ((again, stops, mut waits), (goes, proven)) = both(
+        || {
+            let again = sided.then(|| crate::again::check(p, parts));
+            (again, crate::opening::check(p), crate::waits::check(p))
+        },
+        || crate::goes::check(p),
+    );
+    c.p.goes_proven = proven;
+    // A step that keeps something outside what it is given: the mistake
+    // to tell where the name's side is wrong too, since `client let`
+    // would not mend it.
+    if let Some((mut again, names)) = again {
         c.diags.retain(|d| {
             !names.iter().any(|&l| {
                 let name = &c.p.locals[l as usize].name;
@@ -230,10 +244,8 @@ pub fn check_names(
         c.diags.extend(again);
     }
     // A call its function's first lines surely stop, `every(0)`.
-    let stops = crate::opening::check(&c.p);
     c.diags.extend(stops);
     // Waits are checked on what checked well, so one run shows every mistake.
-    let mut waits = crate::waits::check(&c.p);
     if !c.diags.is_empty() {
         waits.retain(|d| !d.message.contains("this one never does") || !c.wait_unsure(d));
     }
@@ -249,7 +261,6 @@ pub fn check_names(
         c.diags.extend(lost);
     }
     // Where a state machine's place goes, proven before it runs.
-    let goes = crate::goes::check(&mut c.p);
     c.diags.extend(goes);
     c.top_level_waits();
     if c.diags.is_empty() {
@@ -898,6 +909,9 @@ struct Checker<'a> {
     /// Each line that sets a place from what it read there before it waited,
     /// and the name it sets, which only counts when other code sets it too.
     across: Vec<(Option<LocalId>, Diagnostic)>,
+    /// What a client runs (`on_client::left_out`), once worked out. The sides
+    /// its names live on are those of before `changed_on_one`.
+    less: Option<Option<Program>>,
 }
 
 /// What a value is copied for: which types it may hold.
@@ -22666,7 +22680,8 @@ impl<'a> Checker<'a> {
     /// side that calls it.
     fn sides(&mut self) {
         // What a client runs, without what stands under `if at.server`.
-        let less = crate::on_client::left_out(&self.p);
+        let less = self.less.take();
+        let less = less.unwrap_or_else(|| crate::on_client::left_out(&self.p));
         let p = &self.p;
         let on_client = less.as_ref().unwrap_or(p);
         let marked = crate::on_client::Known::marked(on_client);
