@@ -16,6 +16,7 @@ let COVER_ROUND = 34    -- metres one runs for something to get behind
 let BASE_ROUND = 22     -- and about its line in which the base lies
 let NEAR_ROUND = 14     -- nearer to it once they went on to the next one
 let PLACE_ROUND = 26    -- and about the place they go for
+let THROUGH = 12        -- and about a point so far beyond its middle once it is quiet there
 let TRIES = 2           -- so often they go round, and then they only fire until it is worth going in
 let LINE = 105          -- metres from the place to the line they first fire from,
 let NEAR_LINE = 60      -- and to the one they go on to while others go round
@@ -204,9 +205,10 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
             see_round(evening, squad, leader, men, foes, way[way.len()].at)
         }
         In => {
-            let near = (leader.at - goal).Magnitude < 24 * METRE
+            let near = have_it(leader, men, goal)
 
-            let about = foes.any(|foe| (foe.at - goal).Magnitude < 60 * METRE and evening.clock - foe.seen < 15)
+            -- One who runs away from there is seen for a minute yet, and keeps nobody from having it.
+            let about = foes.any(|foe| (foe.at - goal).Magnitude < 32 * METRE and evening.clock - foe.seen < 15)
 
             if (near and not about) or (foes.len() == 0 and evening.clock - squad.called > numbers.fighting.waits) {
                 go_on(evening, squad, leader, men, goal)
@@ -298,9 +300,15 @@ fn point_out(evening: Evening, ways: Ways, man: Trooper, foes: [Known]) {
     man.foe_last = clock
 }
 
+-- Whether they are in the place they came for: the leader, or half of them, if he is still behind.
+fn have_it(leader: Trooper, men: [Trooper], goal: Vector3) -> bool {
+    let there = |man: Trooper| (man.at - goal).Magnitude < 24 * METRE
+    there(leader) or men.count(there) * 2 >= men.len()
+}
+
 -- Nobody of theirs is left that they know of.
 fn go_on(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], goal: Vector3) {
-    let near = (leader.at - goal).Magnitude < 24 * METRE
+    let near = have_it(leader, men, goal)
     turn_to(evening, squad, if near { .Hold } else { .March })
 
     -- Straight there, and not first to the line they came from.
@@ -444,7 +452,10 @@ fn go_in(evening: Evening, ways: Ways, man: Trooper, foes: [Known], goal: Vector
     let hush = going * 2 < all and foes.all(|foe| clock - foe.fired > numbers.fighting.hush)
 
     if man.state == .Wounded or left < 14 or hush {
-        settle(evening, ways, man, if man.state == .Wounded { here } else { Need(about: goal, within: PLACE_ROUND) }, foes)
+        -- Who is there goes through it to the far side, and doesn't wait at the near one for somebody to show up.
+        let through = goal + ahead_of_side(man.side) * THROUGH * METRE
+        let need = if man.state == .Wounded { here } else if hush { Need(about: through, within: THROUGH) } else { Need(about: goal, within: PLACE_ROUND) }
+        settle(evening, ways, man, need, foes)
         return
     }
 

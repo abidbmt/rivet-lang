@@ -339,7 +339,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
                     -- look another way now and then, and not without end: whoever turns has to be told to everybody near.
                     let eased = evening.squad_of(body.who)?.eased == true and not behind
                     let watches = body.who.foe == 0 or (body.who.foe_at - at).Magnitude > numbers.fighting.fires * METRE
-                    let turn_of = tick // (RATE * if watches { 15 } else { 4 }) % 3 == body.who.id % 3
+                    let turn_of = tick // (RATE * if watches { 15 } else { 10 }) % 3 == body.who.id % 3
                     let ducks = watches and body.who.scared > evening.clock
                     hands.crouch = not eased and (ducks or turn_of == watches)
 
