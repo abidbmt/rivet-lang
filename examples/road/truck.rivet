@@ -82,6 +82,7 @@ pub let TRUCK = Vehicle(
     parts: [
         Part(name: "driver", job: .Driver, at: Vector3(-0.45, 1.4, -0.8), size: Vector3(0.5, 1.2, 0.6)),
         Part(name: "engine", job: .Engine, at: Vector3(0, 1.05, -2.3), size: Vector3(0.6, 0.75, 1)),
+        Part(name: "radiator", job: .Radiator, at: Vector3(0, 1.05, -2.85), size: Vector3(0.6, 0.7, 0.06)),
         Part(name: "gearbox", job: .Gearbox, at: Vector3(0, 0.8, -1.2), size: Vector3(0.35, 0.3, 0.6)),
         Part(name: "fuel tank", job: .Fuel, at: Vector3(0.8, 0.75, 0.3), size: Vector3(0.3, 0.4, 0.8), outside: true),
         Part(name: "ammunition", job: .Ammunition, at: Vector3(0, 1.35, 0.5), size: Vector3(1.2, 0.6, 0.9)),

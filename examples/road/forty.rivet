@@ -1,0 +1,101 @@
+use rivet.act.{RATE}
+use battle.{machine_of}
+use fleet.{Model}
+use mates.{lend_hands, mind_crew}
+use arena.{arena}
+use seats.{numbered, sit}
+use umpire.{station, umpire}
+
+-- What it costs the server when much of the valley leaks and burns.
+
+test fn forty() -> [int] {
+    let numbers: [int] = []
+
+    for i in 1..40 {
+        let number = station(if i % 2 == 0 { Model.Heron } else { Model.Truck }, -700 + i * 34)
+        numbers.push(number)
+
+        for place in 1..3 {
+            sit(arena.add(), number, place)
+        }
+    }
+
+    numbers
+}
+
+-- All of them leak water, oil and fuel, one in two burns, and a man in each bleeds. It never ends: what they lose is
+-- there again each second.
+test fn hurt(numbers: [int]) {
+    for (n, number) in numbers.enumerate() {
+        let (_, car) = numbered(number)!
+        let machine = machine_of(car)
+
+        for (i, part) in machine.vehicle.parts.enumerate() {
+            if part.job.holds() {
+                machine.holes[i] = 1
+                machine.taken[i] = 5
+            }
+        }
+
+        machine.fire = if n % 2 == 0 { 0.3 } else { 0 }
+        machine.engine.state = .Runs
+        machine.engine.water = 0.8
+        machine.engine.oil = 0.8
+        machine.engine.fuel = 0.8
+
+        for (_, man) in machine.men {
+            man.arms = 0.5
+            man.bleeds = 1 / 200
+            man.blood = 1
+        }
+    }
+}
+
+-- A sum that is always the same, to tell a slow server from a slow step: milliseconds.
+test fn sum_takes() -> number {
+    let began = os.clock()
+    var sum = 0.0
+
+    for i in 1..100000 {
+        sum += math.sqrt(i)
+    }
+
+    expect(sum > 0)
+    (os.clock() - began) * 1000
+}
+
+test("forty vehicles that leak and burn, and their crews that see to it, on the server") {
+    let numbers = forty()
+    let takes: [number] = []
+
+    for tick in 1..1200 {
+        if tick % RATE == 1 {
+            hurt(numbers)
+        }
+
+        let began = os.clock()
+        umpire(tick)
+
+        for number in numbers {
+            if (tick + number) % 15 == 0 {
+                mind_crew(number, tick, true)
+            }
+        }
+
+        lend_hands(tick, |_| true)
+        takes.push((os.clock() - began) * 1000)
+
+        if tick % 300 == 0 {
+            await task.wait()
+        }
+    }
+
+    var sum = 0.0
+
+    for one in takes {
+        sum += one
+    }
+
+    takes.sort(|a, b| a < b)
+    print("a step: {sum / takes.len()} ms, the middle one {takes[600]}, 99 of 100 under {takes[1188]}, the slowest {takes[1200]}; the sum {sum_takes()}")
+}

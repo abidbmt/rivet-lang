@@ -8,7 +8,7 @@ use soldier.{Soldier}
 use rivet.spring.{Spring, settled}
 
 -- What the hands of a program do with an enemy: up over the wall and down behind it, the gun on him, and bursts. Whom
--- they mind is the rules' to say (eyes.rivet), where they stand too (fighters.rivet).
+-- they mind is the rules' to say (eyes.rivet), where they stand too (plans.rivet).
 
 let TAU = 2 * math.pi
 
@@ -36,6 +36,7 @@ pub fn new_aim() -> Aim {
     Aim(sway: luck.NextNumber(0, 100))
 }
 
+-- Whether a mate is in the line from the gun, or so near it that a step or a shake of the hand brings him into it.
 fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> bool {
     let way = to - from
     let long = way.Dot(way)
@@ -45,8 +46,13 @@ fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> boo
             let middle = other.at + Vector3(0, 1.1 * METRE, 0)
             let along = (middle - from).Dot(way) / long
 
-            if along > 0 and along < 1 and (from + way * along - middle).Magnitude < 0.8 * METRE {
-                return true
+            if along > 0 and along < 1 {
+                let point = from + way * along
+                let room = METRE + 0.05 * (point - from).Magnitude
+
+                if (point - middle).Magnitude < math.min(room, 3 * METRE) {
+                    return true
+                }
             }
         }
     }
@@ -107,6 +113,13 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let changes = not ready
     let scared = near.arms.shaken > 0.45 or who.scared > clock
 
+    -- The careful one is up for less long, the bold one for longer.
+    let dares = match who.nature {
+        Careful => 0.75
+        Bold => 1.35
+        _ => 1
+    }
+
     if covered {
         if scared {
             -- Down, and down for as long as they go on passing.
@@ -114,7 +127,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
             aim.turns = math.max(aim.turns, tick + math.floor(fighting.hide_for * RATE * 0.5))
         } else if tick > aim.turns {
             aim.down = not aim.down
-            aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for }) * RATE * luck.NextNumber(0.6, 1.5))
+            aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for * dares }) * RATE * luck.NextNumber(0.6, 1.5))
         }
     } else {
         -- In the open they are on the knee.
@@ -127,11 +140,13 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
 
     let settles = 1 / (fighting.settles_in * RATE)
     let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
-    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.arms.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles, 1) }
+
+    -- Where somebody went down his head comes up again, so the gun stays there.
+    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.arms.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles / 4, 1) }
 
     -- Nobody holds still on a point: the aim goes about it, less with every moment they look.
     let t = tick / RATE + aim.sway * 7
-    let miss = math.rad(fighting.first_off * aim.off)
+    let miss = math.rad(fighting.first_off * aim.off) * if who.side == .North { fighting.theirs_off } else { 1 }
     let wild = Vector3(math.sin(t * 1.7) + 0.6 * math.sin(t * 3.1 + 1), math.sin(t * 1.3 + 2) + 0.6 * math.sin(t * 2.7), 0) * miss
     let way = mark.Unit
     let now = aim.look.at
@@ -157,7 +172,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         return true
     }
 
-    let recent = who.foe_seen or clock - who.foe_last < 3
+    -- Whoever keeps them down fires at where they were too.
+    let recent = who.foe_seen or clock - who.foe_last < if who.keeps { fighting.remember_for } else { 3 }
 
     if hidden or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
         aim.burst = 0
@@ -194,7 +210,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.burst -= 1
 
         if aim.burst == 0 {
-            aim.waits = math.floor(RATE * luck.NextNumber(0.5, 1.2) * if far > 60 { 1.7 } else { 1 })
+            -- Whoever keeps them down fires twice as often.
+            aim.waits = math.floor(RATE * luck.NextNumber(0.5, 1.2) * if who.keeps { 0.8 } else if far > 60 { 1.7 } else { 1 })
         }
     }
 

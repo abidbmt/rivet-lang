@@ -1,0 +1,75 @@
+-- `?? return` in the middle of a list's function answers for that item, and leaves nothing else.
+
+struct Man {
+    name: string
+    tag: int? = nil
+    away: bool = false
+}
+
+-- Kept by field at -O1.
+struct Lamp {
+    tag: int?
+    lit: bool
+}
+
+let men = [Man(name: "Ana"), Man(name: "Bo", tag: 2), Man(name: "Cy", tag: 2, away: true), Man(name: "Di", tag: 5)]
+let lamps: [Lamp] = []
+
+fn picked(tags: Set[int]) -> string {
+    let here = men.filter(|man| not man.away and tags.has(man.tag ?? return false))
+    let none = men.filter(|man| tags.has(man.tag ?? return true))
+    "{here.map(|man| man.name)} {none.map(|man| man.name)}"
+}
+
+fn asked(tags: Set[int]) -> string {
+    let one = men.any(|man| man.away and tags.has(man.tag ?? return false))
+    let all = men.all(|man| man.name != "" and tags.has(man.tag ?? return true))
+    let count = men.count(|man| not man.away and tags.has(man.tag ?? return false))
+    let found = men.find(|man| man.name != "" and tags.has(man.tag ?? return false))
+    "{one} {all} {count} {found?.name ?? "nobody"}"
+}
+
+fn worked_out() -> string {
+    let twice = men.map(|man| (man.tag ?? return -1) * 2)
+    let least = men.least(|man| -(man.tag ?? return 0))
+
+    let said = men.map(|man| {
+        let name = string.upper(man.name)
+        "{name}{man.tag ?? return name}"
+    })
+
+    let given = men.filter(|man| {
+        let far = man.name != "Di"
+        return far and (man.tag ?? return man.name == "Ana") < 3
+    })
+
+    "{twice} {least?.name ?? "nobody"} {said} {given.len()}"
+}
+
+fn kept(tags: Set[int]) -> string {
+    let some = men.copy()
+    some.retain(|man| not man.away and tags.has(man.tag ?? return true))
+
+    let order = men.copy()
+    order.sort(|a, b| (a.tag ?? return false) > (b.tag ?? return true))
+    lamps.retain(|lamp| lamp.lit and tags.has(lamp.tag ?? return false))
+    "{some.map(|man| man.name)} {order.map(|man| man.name)} {lamps.len()}"
+}
+
+-- One list's function within another's: each `return` is its own item's.
+fn within(tags: Set[int]) -> int {
+    let both = men.filter(|man| {
+        men.any(|other| other.name != man.name and other.tag == (man.tag ?? return false)) and tags.has(man.tag ?? return false)
+    })
+
+    both.len() * 10
+}
+
+lamps.push(Lamp(tag: nil, lit: true))
+lamps.push(Lamp(tag: 2, lit: true))
+lamps.push(Lamp(tag: 2, lit: false))
+print(picked(Set([2])))
+print(asked(Set([2])))
+print(worked_out())
+print(kept(Set([2])))
+print(within(Set([2])))

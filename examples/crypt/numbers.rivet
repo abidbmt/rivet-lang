@@ -63,6 +63,7 @@ pub let SIGN_NEAR = 7 * METRE        -- a mark shows who winds up unseen within 
 pub let GROUP = 3
 pub let KEEPS_BY = 3 * METRE        -- they walk so near to a player
 pub let FRIEND_SEES = 7 * METRE
+pub let THEIRS = 2.2 * METRE        -- an enemy so near to a player is the player's to fight
 
 -- How hard it is for a player, from 0 to 1
 pub let STRAIN_HARM = 0.8           -- for all of their health

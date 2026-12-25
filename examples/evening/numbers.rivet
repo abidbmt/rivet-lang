@@ -46,19 +46,19 @@ pub struct Driving {
 -- How a program fights.
 pub struct Fighting {
     -- Metres: how far they make somebody out at all, and how far they fire.
-    sees: number = 320
-    fires: number = 230
+    sees: number = 240
+    fires: number = 140
 
-    -- And how near an enemy has to be before a squad on the march goes from cover to cover.
-    stops: number = 200
+    -- And how near an enemy has to be before a squad on the march stops for him.
+    stops: number = 130
 
     -- How far off the first shot is meant, in degrees, how far the later ones, and how many seconds that takes.
-    first_off: number = 2.8
-    later_off: number = 0.75
-    settles_in: number = 3.5
+    first_off: number = 2.2
+    later_off: number = 0.32
+    settles_in: number = 3
 
     -- Never closer than this at somebody who runs.
-    running_off: number = 1.8
+    running_off: number = 1
 
     -- How fast the hands follow the eyes, in radians a second for a spring.
     follow: number = 9
@@ -73,12 +73,36 @@ pub struct Fighting {
     down_for: number = 3
     remember_for: number = 10
 
-    -- Seconds from one half of a squad's bound to the other's, and how far one goes, in metres.
-    bound_every: number = 11
-    bound: number = 32
+    -- Metres one runs over the open at a time, some five seconds, and the seconds he waits for a lull before he goes in
+    -- spite of the fire.
+    rush: number = 28
+    patience: number = 12
 
-    -- So many seconds they lie still under fire before they go on in spite of it.
-    patience: number = 45
+    -- Seconds a squad reckons with an enemy it no longer sees, how long it looks at a place before it goes there, how
+    -- long it waits once it knows of nobody, and after how long somebody who sees nobody looks for a better place.
+    reckons: number = 40
+    looks: number = 12
+
+    -- So long nobody has fired: then they run the rest of the way together.
+    hush: number = 8
+    waits: number = 10
+    blind: number = 14
+
+    -- Seconds from the first enemy until the leader says what they do.
+    decides: number = 3.5
+
+    -- The share of a way round them that they may see, the seconds it may take, and how long those who went round fire
+    -- from the side before all go in, at least, and at most while more than a few of theirs are left.
+    shows: number = 0.5
+    round_in: number = 120
+    shakes: number = 10
+    shakes_most: number = 45
+
+    -- A man on the move stops for an enemy this near, in metres.
+    meets: number = 14
+
+    -- The other side aims so much worse.
+    theirs_off: number = 1.8
 }
 
 -- The other side.
@@ -87,7 +111,7 @@ pub struct Wars {
     scale: number = 2.5
 
     -- A group that is down to this share of its men gives its place up.
-    gives_up: number = 0.55
+    gives_up: number = 0.65
 
     -- Minutes until they come again for a place they lost, at least and at most, and how many come.
     again_least: number = 6
@@ -102,6 +126,9 @@ pub struct Wars {
 
     -- And after which a group under fire without a pause gives its place up.
     holds_for: number = 13
+
+    -- Seconds they go back from cover to cover before they run.
+    backs_for: number = 40
 
     -- Minutes from one truck of theirs to the next, and how many it brings.
     truck_every: number = 9
@@ -223,7 +250,7 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: 2.2 at a walk and 3.5 at a run, about three steps a second.
+            -- Metres of ground for two steps: 2.4 at a walk and 4 at a run, about 2.7 steps a second.
             pace_least: 0.75,
             pace_more: 0.6,
             pace_crouched: 0.2,

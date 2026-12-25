@@ -20,7 +20,7 @@ pub fn step(man: Fighter, at: Now) {
             let kind = kind_of(near)
             near.yaw = fight.faced(near, near.yaw, hands)
             near.velocity = fight.stride(near, near.velocity, near.yaw, hands, kind.paces)
-            near.at = free(fight.apart(man, near.at + near.velocity * DT, at), kind.kit.round)
+            near.at = fight.apart(man, near.at + near.velocity * DT, at, walls: |to| free(to, kind.kit.round))
         }
     } else if at.server {
         near.velocity = Vector3.zero

@@ -1,5 +1,5 @@
 use arena.{NEARER, heard, screen}
-use field.{Field, my_field}
+use field.{Field, field}
 use numbers.{numbers}
 use rivet.figures.{eye_now}
 use rivet.others.{Drawing, body_seen, draw_man, draw_only, show_hit, show_shot}
@@ -18,7 +18,7 @@ pub client fn stance_of(man: Soldier) -> Stance {
 -- What a frame draws the soldiers by, who are shown as they were at a moment.
 pub client fn drawing(moment: number, dt: number) -> Drawing[Field, Near] {
     Drawing(
-        ground: my_field,
+        ground: field,
         how: numbers.man,
         dress: |near| dressed(near.side),
         moment: moment,

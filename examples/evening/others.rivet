@@ -9,7 +9,7 @@ use soldier.{Near, Soldier}
 use truck.{seat_at}
 use truck_seen.{truck_now}
 use uniforms.{dressed}
-use valley.{my_field}
+use valley.{field}
 
 -- The other soldiers on the screen.
 
@@ -54,7 +54,7 @@ pub client fn stance_of(man: Soldier) -> Stance {
 
 client fn drawing(dt: number) -> Drawing[Field, Near] {
     Drawing(
-        ground: my_field,
+        ground: field,
         how: numbers.man,
         dress: |near| dressed(near.side),
         moment: screen.shown,

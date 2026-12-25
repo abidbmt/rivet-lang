@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use aimers.{Aim, aim_at, new_aim}
 use arena.{arena}
 use valley.{field}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use people.{Evening, Task, Trooper}
 use rivet.walk.{ahead_of, right_of}
 use soldier.{Doing, Soldier, go, start}
@@ -28,7 +28,7 @@ pub struct Program {
     was: Vector3 = Vector3.zero
     stuck: int = 0
 
-    -- A player who stands near enough to walk into.
+    -- Who stands near enough to walk into: a player, or one of the programs.
     beside: Soldier? = nil
 }
 
@@ -137,8 +137,9 @@ fn carry_on(evening: Evening) {
     }
 }
 
--- How many walks are worked out in one step.
+-- How many walks are worked out in one step. One to somewhere far is a step's work by itself.
 let WALKS = 3
+let FAR_WALK = 60 * METRE
 
 -- How near a program comes to a player, and from how far off it steps out of the way of one who walks at it.
 let CLEAR = 1 * METRE
@@ -155,7 +156,10 @@ fn look_beside(evening: Evening, body: Program) {
     body.beside = nil
 
     for man in evening.men {
-        if man.player != nil and man.id != body.man.id and not man.down() {
+        -- Of two programs the one who came later makes room.
+        let counts = man.player != nil or man.id < body.man.id and (man.at - body.who.at).Magnitude < 2 * METRE
+
+        if counts and man.id != body.man.id and not man.down() {
             let other = arena.at.thing(man.id) ?? continue
             let far = (between(body.man, other) ?? continue).Magnitude
 
@@ -167,7 +171,7 @@ fn look_beside(evening: Evening, body: Program) {
     }
 }
 
--- Round a player, and back from one who comes too near: nobody walks through somebody's eyes.
+-- Round somebody, and back from one who comes too near: nobody walks through somebody's eyes.
 fn make_room(body: Program) {
     let other = body.beside ?? return
     let off = between(body.man, other) ?? return
@@ -195,7 +199,12 @@ fn make_room(body: Program) {
     let way = ahead * hands.walk.Y + right * hands.walk.X
     let to = off.Unit
     let into = math.max(way.Dot(to), 0)
-    let asked = way + (to.Cross(Vector3.yAxis) - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
+
+    -- Past him on the side where there is room.
+    let left = to.Cross(Vector3.yAxis)
+    let at = body.man.near.body.at
+    let round = if field.blocked(at + left * 0.7 * METRE, 0.27 * METRE, at.Y + 0.4 * METRE, at.Y + 1.6 * METRE) { -left } else { left }
+    let asked = way + (round - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
     let goes = if asked.Magnitude > 1 { asked.Unit } else { asked }
     hands.walk = Vector2(goes.Dot(right), goes.Dot(ahead))
 }
@@ -237,19 +246,38 @@ pub fn move_bodies(evening: Evening, tick: int) {
                 hands.aim = false
 
                 if walks < WALKS and head_for(body, to) {
-                    walks += 1
+                    walks += if far_from(body, to, FAR_WALK) { WALKS } else { 1 }
                 }
 
-                let _ = walk_on(body, run, tick)
+                if not meets(evening, body, tick) {
+                    let _ = walk_on(body, run, tick)
+                }
+            }
+            Along(way) => {
+                hands.crouch = false
+                hands.aim = false
+                let end = way[way.len()].at
+
+                if ((body.goal ?? Vector3.zero) - end).Magnitude > METRE {
+                    body.goal = end
+                    body.legs = way
+                    body.leg = next_leg(way, man.near.body.at)
+                }
+
+                if evening.clock >= body.who.starts and not meets(evening, body, tick) {
+                    let _ = walk_on(body, true, tick)
+                }
             }
             Post(at, look, behind) => {
                 if walks < WALKS and head_for(body, at) {
-                    walks += 1
+                    walks += if far_from(body, at, FAR_WALK) { WALKS } else { 1 }
                 }
 
                 let fights = body.who.fights(evening.clock)
 
-                if not walk_on(body, fights, tick) {
+                if far_from(body, at, 3 * METRE) and meets(evening, body, tick) {
+                    -- He goes on once that one is down.
+                } else if not walk_on(body, fights, tick) {
                     hands.crouch = false
                     hands.aim = false
                 } else if not aim_at(evening, field, body.who, man, body.aim, if behind { look } else { nil }, tick) {
@@ -270,6 +298,40 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
         make_room(body)
     }
+}
+
+fn far_from(body: Program, at: Vector3, far: number) -> bool {
+    (at - body.man.near.body.at).Magnitude > far
+}
+
+-- Whoever runs into an enemy stops and fires, standing.
+fn meets(evening: Evening, body: Program, tick: int) -> bool {
+    let who = body.who
+
+    -- Nobody fires with one leg over a wall.
+    if body.man.near.body.climb != nil or not who.foe_seen or (who.foe_at - who.at).Magnitude > numbers.fighting.meets * METRE or not aim_at(evening, field, who, body.man, body.aim, nil, tick) {
+        return false
+    }
+
+    body.man.hands.legs.crouch = false
+    true
+}
+
+-- The point of a way that he goes to next: the one after the nearest, unless that is still far.
+fn next_leg(way: [Leg], at: Vector3) -> int {
+    var best = 1
+    var least = math.huge
+
+    for (i, leg) in way.enumerate() {
+        let far = (leg.at - at).Magnitude
+
+        if far < least {
+            best = i
+            least = far
+        }
+    }
+
+    if least < 2 * METRE { math.min(best + 1, way.len()) } else { best }
 }
 
 -- Works out the walk to a point, if it isn't the one they are on. Gives whether it did.

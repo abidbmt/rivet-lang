@@ -6,7 +6,7 @@ use rivet.spring.{eased}
 use rivet.walk.{WalkHands, Walker}
 use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
-use field.{field, my_field}
+use field.{field}
 use bots.{bots}
 use rivet.person.{Stance}
 use told.{line}
@@ -147,10 +147,10 @@ client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
             continue
         }
 
-        let chest = shapes(stance_of(other), my_field)[2].at.Position + metres(0, 0.12, 0)
+        let chest = shapes(stance_of(other), field)[2].at.Position + metres(0, 0.12, 0)
         let far = (chest - eye).Magnitude
 
-        if far < least and my_field.sees(eye, chest) {
+        if far < least and field.sees(eye, chest) {
             found = chest
             least = far
         }
@@ -376,8 +376,8 @@ test("a walk is the same on the server and on the player's screen") {
 
 -- Where the server has a soldier after each step, for a player whose screen draws so many frames a second.
 test fn path(player: Player, frames: int) -> [Vector3] {
-    let server = host(rules(field))
-    let screen = screen_of(rules(field), player, |_| {})
+    let server = host(rules)
+    let screen = screen_of(rules, player, |_| {})
     server.show = |_, packet| screen.hear(packet)
     server.newest = |_, packet| screen.hear_newest(packet)
     screen.send = |text| server.hear(player, text)
@@ -516,7 +516,7 @@ client remote fn shoot_at(id: int, count: int, aim: bool) {
 
     played = |hands, dt| {
         let target = screen.at.thing(id) ?? return
-        let chest = shapes(stance_of(target), my_field)[2].at.Position
+        let chest = shapes(stance_of(target), field)[2].at.Position
         let way = (chest - gun * numbers.man.gun.muzzle).Unit
         let look = gun.LookVector
         let left = math.atan2(-way.X, -way.Z) - math.atan2(-look.X, -look.Z)

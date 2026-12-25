@@ -1,0 +1,84 @@
+struct Task {
+    watch: bool = false
+    hits: int = 0
+}
+
+enum Side {
+    East
+    West
+}
+
+struct Unit {
+    side: Side
+    task: Task? = nil
+    speed: number? = nil
+    alone: bool? = nil
+}
+
+struct Man {
+    bandages: int = 0
+}
+
+let reads: [string: string] = ["Ana": "fuel 0%"]
+let bags = (3, 4)
+
+fn watched(unit: Unit) -> bool {
+    unit.side == .East and unit.task?.watch ?? false
+}
+
+fn idle(unit: Unit) -> bool {
+    not unit.task?.watch ?? false
+}
+
+fn worth(unit: Unit) -> int {
+    2 * unit.task?.hits ?? 1
+}
+
+fn split(n: int) -> (int, string)? {
+    if n > 0 { (n, "a") } else { nil }
+}
+
+fn carry(man: Man) {
+    man.bandages = bags.1
+}
+
+print(split(3)!.1)
+
+fn alone(unit: Unit) -> bool {
+    unit.alone
+}
+
+fn hits(unit: Unit) -> int {
+    unit.task?.hits
+}
+
+fn faster(unit: Unit) -> number {
+    (1 + 2) * unit.speed
+}
+
+fn ready(unit: Unit) {
+    if unit.task {
+        print("ready")
+    }
+
+    if not unit.task {
+        print("not ready")
+    }
+
+    if unit.alone {
+        print("alone")
+    }
+
+    print("{unit.speed} {unit.alone}")
+}
+
+test("reads") {
+    let unit = Unit(side: .West)
+    expect(reads["Ana"]!.find("fuel 0%") != nil)
+    expect(unit.alone)
+    expect(not unit.task?.watch)
+
+    let hits = reads["Bo"]
+    expect(hits != nil)
+    expect(string.len(hits) == 1)
+}

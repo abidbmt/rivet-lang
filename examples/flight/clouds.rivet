@@ -61,7 +61,7 @@ client fn heap(dice: Random, middle: Vector3, into: Instance) -> Cloud {
         let high = size * 0.21 + (if rises { (0.1 + dice.NextNumber() * 0.22) * heaped * wide } else { dice.NextNumber() * 40 })
         let held = Attachment(Position: (along * x + across * z + Vector3(0, high, 0)) / STUD, Parent: cloud.foot)
         let light = math.lerp(0.93, 1, math.min(high / 600, 1))
-        let gui = BillboardGui(Adornee: held, Size: UDim2.fromScale(size / STUD, size / STUD), LightInfluence: 0, MaxDistance: math.huge, Parent: held)
+        let gui = BillboardGui(Adornee: held, Size: UDim2.fromScale(size / STUD, size / STUD), LightInfluence: 0, Brightness: 1.12, MaxDistance: math.huge, Parent: held)
 
         let label = ImageLabel(
             BackgroundTransparency: 1,
@@ -99,10 +99,16 @@ fn nearest(value: number, to: number) -> number {
     value + math.floor((to - value) / AROUND + 0.5) * AROUND
 }
 
-pub client fn move_clouds(at: Vector3, origin: Vector3) {
+-- Adds the clouds that have a new place to what is moved.
+pub client fn move_clouds(at: Vector3, origin: Vector3, parts: [Instance], places: [CFrame]) {
     for cloud in clouds {
-        cloud.drawn = Vector3(nearest(cloud.middle.X, at.X), cloud.middle.Y, nearest(cloud.middle.Z, at.Z)) - origin
-        cloud.foot.CFrame = CFrame(cloud.drawn)
+        let to = Vector3(nearest(cloud.middle.X, at.X), cloud.middle.Y, nearest(cloud.middle.Z, at.Z)) - origin
+
+        if to != cloud.drawn {
+            cloud.drawn = to
+            parts.push(cloud.foot)
+            places.push(CFrame(to))
+        }
     }
 }
 
@@ -115,7 +121,7 @@ pub client fn show_clouds(eye: CFrame) -> number {
         let away = (cloud.drawn - here).Magnitude
 
         if away > NEAR {
-            let clear = 1 - math.clamp((LAST - away) / (LAST * 0.25), 0, 1)
+            let clear = 1 - math.clamp((LAST - away) / (LAST * 0.6), 0, 1)
 
             if math.abs(clear - cloud.clear) > 0.01 {
                 cloud.clear = clear

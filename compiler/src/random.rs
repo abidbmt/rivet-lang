@@ -639,11 +639,7 @@ fn helpers(text: &str, prefix: &str) -> String {
 fn with_text(file: &SourceFile, more: &HashMap<usize, String>) -> SourceFile {
     let mut files = Vec::new();
     for (i, part) in file.parts.iter().enumerate() {
-        let end = file
-            .parts
-            .get(i + 1)
-            .map_or(file.text.len(), |p| p.start as usize);
-        let mut text = file.text[part.start as usize..end].to_string();
+        let mut text = file.text_of(i).to_string();
         if let Some(more) = more.get(&i) {
             text.push_str(more);
         }

@@ -7,8 +7,8 @@ id = 75208719076400
 
 [[asset]]
 file = "art/glitter.png"
-hash = "f065a9543934b04a4590fecc0c1e093e8721b5947d759d45b593c1eb17137cea"
-id = 126620696793183
+hash = "07686c0bfb5ef0c7579e8110bd5e89747eb803ccd9907e284e9ff53f59500ca8"
+id = 109506513743972
 
 [[asset]]
 file = "art/glow.png"
@@ -32,18 +32,18 @@ id = 121149337323369
 
 [[asset]]
 file = "art/land-1.jpg"
-hash = "323ddad86109947fb6bd4b7381efca08f693bafb27cd1849081e6f4c1b433d9c"
-id = 140521081106814
+hash = "9ad8e08dabe07177a6594498e94ed0e439a24894f1dba71b34255ae74c37ec16"
+id = 94972739569501
 
 [[asset]]
 file = "art/land-2.jpg"
-hash = "b81a61a275634c9395f0c52b08b1e8b1e5122a1ae1b48d2705bf1daa328d969a"
-id = 133287010881144
+hash = "0b6935283391d473fed051e5b1e47fc23c561f924acb31bce1f4f1d5ef4b5426"
+id = 124488715346624
 
 [[asset]]
 file = "art/land-3.jpg"
-hash = "fb555c6fa50f3482f81247b4b27b58735abd44fcb1bd8079d32822c120c9ba9b"
-id = 100177763632272
+hash = "60b2bf6895a449bb3effb917bbe717ebeeb28833fb738a9800a9fb68acc1838d"
+id = 101981804060458
 
 [[asset]]
 file = "art/land.glb"
@@ -52,23 +52,23 @@ id = 119405639092450
 
 [[asset]]
 file = "art/puffs.png"
-hash = "eedfbd901e9e72bf75611e228e87af4bb88153ef615f4e9c55e013ff9ae175f4"
-id = 116224228733994
+hash = "6cdbb5d1c6c60e30ade583d7714e81bf5406414c7e00169bfaf1a4f2c6cbbb39"
+id = 82346354922797
 
 [[asset]]
 file = "art/sea-color.jpg"
-hash = "6da493bb156874baa36c28629ef46efba8616242d98b1ee63b364c890ae174e1"
-id = 127170617923260
+hash = "eb622de61bda2608b671bd910ff0ebd65b603429e6605c4bf86af781986acda2"
+id = 81451170042554
 
 [[asset]]
 file = "art/sea-normal.jpg"
-hash = "0ea6d93291ecf0f9ea82b75ebc8370eccb406c171dcde0d33c5759441d08bcbd"
-id = 121503435603291
+hash = "30d3e062cc5dd50bea708cdb9587fbaff23318e2320dd0765e5e30a2b31d72f0"
+id = 73876690288604
 
 [[asset]]
 file = "art/sea-rough.jpg"
-hash = "8e7429b465ecd5ce0b5df7508d177416bfd0bcd79fa0d8b088a082017ec7e562"
-id = 137927685671351
+hash = "92ba28ccc6b963c4a84ed82d534a6bb3b82dad797baf5e0377aac4356245b572"
+id = 94999200628493
 
 [[mesh]]
 id = 70494471146509

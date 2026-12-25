@@ -1,0 +1,122 @@
+use arena.{arena}
+use evening.{evening}
+use numbers.{METRE}
+use people.{Evening, Trooper}
+use places.{posts}
+use plans.{line_before}
+use scouts.{new_scout, seen_of}
+use truck.{Run, the_road, truck_place}
+use twenty.{DROP, now}
+use valley.{Place}
+use ways.{ways}
+
+-- How a squad fights for the farm: what somebody beside it would see, and what would look stupid.
+
+fn metres(x: number, z: number) -> Vector3 {
+    Vector3(x, 0, z) * METRE
+}
+
+-- The squad has just got off, on the road before the farm, and theirs hold it.
+fn gets_off(evening: Evening) {
+    now.part = .Takes
+    evening.truck.run = Run(from: DROP, to: DROP, began: -1000)
+    let truck = truck_place(the_road, evening.truck.run, evening.clock)
+
+    for (i, man) in evening.of_squad(1).enumerate() {
+        let at = (truck * CFrame(Vector3(if i % 2 == 0 { 1 } else { -1 }, 0, 4 + i * 0.5) * METRE)).Position
+        arena.at.thing(man.id)!.near.body.at = Vector3(at.X, 0, at.Z)
+        man.at = arena.at.thing(man.id)!.near.body.at
+    }
+}
+
+fn lies_open(man: Trooper) -> bool {
+    match man.task {
+        Post(_, _, behind) => not behind
+        _ => false
+    }
+}
+
+test("before the farm there is a line to fire from, and a way round it that they hardly see") {
+    let goal = Place.Farm.at()
+    let line = line_before(ways, metres(-300, -29), goal)!
+    let far = (line - goal).Magnitude / METRE
+    expect(far > 80 and far < 130)
+
+    -- From wherever theirs look out.
+    for theirs in [[metres(-149, 36), metres(-149, 45), metres(-126, 46)], [metres(-149, 55)], [metres(-126, 46), metres(-141, 67)]] {
+        let eyes = posts(ways, goal, -Vector3.xAxis, 2).map(|task| if let Post(at, _, _) = task { at } else { goal })
+        let scout = new_scout(ways, line, goal, theirs, eyes)
+        var steps = 0
+
+        while not scout.done {
+            scout.look(25)
+            steps += 1
+        }
+
+        let way = scout.found!
+        let seen = seen_of(ways, line, way, scout.eyes)
+        print("found after {steps} steps, {math.round(seen * 100)} in 100 of it seen")
+        expect(seen < 0.35 and steps < 240)
+    }
+}
+
+test("a squad has a plan within five seconds, and nobody climbs, stands in a mate or lies in the open without a reason") {
+    gets_off(evening)
+    let squad = evening.squads[1]
+    let said: [string] = []
+    let says = evening.says
+
+    evening.says = |who, text| {
+        said.push(text)
+        says(who, text)
+    }
+
+    var met: number? = nil
+    var decided: number? = nil
+    var climbs = 0
+    var inside = 0
+    var open = 0
+    let on_wall: [int: bool] = [:]
+
+    for _ in 1..900 {
+        await task.wait(0.1)
+
+        if squad.scheme is .Cover {
+            met = met ?? evening.clock
+        } else if squad.scheme is .Round and decided == nil {
+            decided = evening.clock
+        }
+
+        let men = evening.of_squad(1).filter(|man| man.on_foot())
+
+        for (i, man) in men.enumerate() {
+            let climbing = arena.at.thing(man.id)!.near.body.climb != nil
+
+            -- Whoever goes round or in may have a wall in the way.
+            if climbing and on_wall[man.id] != true and man.job == .Base and not (squad.scheme is .In) {
+                climbs += 1
+                print("{man.name} climbs at {man.at / METRE}: {squad.scheme}, {man.why ?? .Order}")
+            }
+
+            on_wall[man.id] = climbing
+
+            if decided != nil and lies_open(man) and man.fights(evening.clock) {
+                open += 1
+            }
+
+            for j in 1..i - 1 {
+                if (men[j].at - man.at).Magnitude < 0.5 * METRE {
+                    inside += 1
+                }
+            }
+        }
+    }
+
+    print("a plan after {decided! - met!} seconds, {climbs} climbs, {inside / 10} s in a mate, {open / 10} s in the open")
+    print(said.join("\n"))
+    expect(decided! - met! < 5)
+    expect(said.any(|text| string.find(text, "round them by the") != nil))
+    expect(climbs == 0)
+    expect(inside < 20)
+    expect(open < 50)
+}

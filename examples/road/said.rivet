@@ -142,7 +142,7 @@ client fn watch(found: Aboard) {
 
     if now.wheels > before.wheels {
         say(.Driver, SAYS_WHEEL_LOST, later: 0.8)
-    } else if before.drives and not now.drives and not out.contains(.Driver) {
+    } else if before.drives and not now.drives and car.able.steers {
         say(.Driver, SAYS_ENGINE_GONE, later: 0.8)
     }
 }

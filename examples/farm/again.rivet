@@ -10,7 +10,7 @@ use arena.{arena, screen}
 use bodies.{cry_out, forget_steps, hear_step}
 use rivet.person.{Stance, stood}
 use rivet.others.{draw_man, draw_only}
-use field.{my_field}
+use field.{field}
 use keys.{Keys}
 use numbers.{METRE, numbers}
 use others.{act_out, drawing}
@@ -329,11 +329,11 @@ client fn head_of(body: Stance) -> Vector3 {
 }
 
 client fn chest_of(body: Stance) -> Vector3 {
-    shapes(body, my_field)[2].at.Position
+    shapes(body, field)[2].at.Position
 }
 
 client fn struck_of(body: Stance, part: string) -> Vector3 {
-    let limb = shapes(body, my_field).find(|limb| limb.part.called() == part)
+    let limb = shapes(body, field).find(|limb| limb.part.called() == part)
     limb?.at.Position ?? chest_of(body)
 }
 
@@ -371,11 +371,11 @@ enum Sight {
 client fn sight(eye: Vector3, body: Stance) -> Sight {
     let head = head_of(body)
     let chest = chest_of(body)
-    let free = |to: Vector3| my_field.struck(eye, to) == nil
+    let free = |to: Vector3| field.struck(eye, to) == nil
 
-    if my_field.sees(eye, chest) {
+    if field.sees(eye, chest) {
         .Plain
-    } else if my_field.sees(eye, head) {
+    } else if field.sees(eye, head) {
         .Head
     } else if free(head) or free(chest) {
         .Leaves
@@ -390,7 +390,7 @@ client fn seen(sight: Sight) -> bool {
 
 -- Whether something stands before their legs.
 client fn covered(eye: Vector3, body: Stance) -> bool {
-    my_field.struck(eye, body.feet + Vector3(0, 0.35 * METRE, 0)) != nil
+    field.struck(eye, body.feet + Vector3(0, 0.35 * METRE, 0)) != nil
 }
 
 -- How one of the two had the other on their screen in a step: in the picture or not, what of them, and where.
@@ -758,7 +758,7 @@ client fn draw_ghost(id: int, tick: number, drawn: Stance?) -> bool {
         return false
     }
 
-    let made = shapes(body, my_field)
+    let made = shapes(body, field)
 
     for (i, part) in ghost_parts(made.len()).enumerate() {
         part.CFrame = made[i].at
@@ -983,12 +983,12 @@ client fn hold_of(now: Showing, id: int, tick: number) -> Hold? {
             }
         }
 
-        let _ = handle(rifle, my_field, near.body, near.arms, hands_of(near, aim, rifle.hold.carry.at.X), hands, numbers.man, limits(near, aim.tired), id, now.ran)
+        let _ = handle(rifle, field, near.body, near.arms, hands_of(near, aim, rifle.hold.carry.at.X), hands, numbers.man, limits(near, aim.tired), id, now.ran)
         lay(rifle.hold, aim)
     }
 
     let (near, aim) = aimed_at(now, id, tick) ?? return nil
-    let hold = carried(my_field, near.body, near.arms, rifle.hold, hands_of(near, aim, rifle.hold.carry.at.X), numbers.man, limits(near, aim.tired), (tick - whole) / RATE)
+    let hold = carried(field, near.body, near.arms, rifle.hold, hands_of(near, aim, rifle.hold.carry.at.X), numbers.man, limits(near, aim.tired), (tick - whole) / RATE)
     lay(hold, aim)
     hold
 }

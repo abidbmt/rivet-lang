@@ -1,3 +1,4 @@
+use approach.{approach, before_farm}
 use farm.{farm, roof}
 use field.{Field, Flat, LONG, Stuff, WIDE, strip}
 use numbers.{METRE}
@@ -124,6 +125,8 @@ pub fn valley() -> Field {
     ford(field)
     at(field, .Farm)
     farm(field)
+    field.from(0, 0)
+    approach(field)
     at(field, .Sawmill)
     sawmill(field)
     at(field, .Hamlet)
@@ -348,6 +351,11 @@ fn country(field: Field) {
             }
 
             let gap = Hole(along: half + luck.NextNumber(-6, 6), wide: 2, to: 1.8)
+
+            if before_farm(x, z) {
+                continue
+            }
+
             let high = if stone { 1.15 } else { 1.45 }
             let thick = if stone { 0.45 } else { 1.1 }
             let stuff: Stuff = if stone { .Stone } else { .Leaves }
@@ -400,4 +408,3 @@ fn country(field: Field) {
 
 -- The place, worked out on each side from the same list.
 pub let field = valley()
-pub client let my_field = valley()

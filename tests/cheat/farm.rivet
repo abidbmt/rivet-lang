@@ -1,6 +1,6 @@
 use arena.{arena, screen}
 use bots.{bots}
-use field.{field, my_field}
+use field.{field}
 use harm.{hits}
 use known.{heard_as, knows_of}
 use numbers.{METRE, numbers}
@@ -68,7 +68,7 @@ client fn play(who: Who, id: int) {
         hands.legs.there = true
         hands.legs.aim = true
         steps += 1
-        let body = shapes(stance_of(target), my_field)
+        let body = shapes(stance_of(target), field)
 
         if steps == 1 {
             look.at = Vector3(me.near.body.yaw, me.near.body.pitch, 0)

@@ -112,7 +112,8 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
     for shot in its.shots {
         let age = (now - shot.tick) / 60
 
-        if age <= 0 or age > 1.8 {
+        -- The first of its way is left out: from the seat it would lie across the whole picture.
+        if age < 0.025 or age > 1.8 {
             continue
         }
 
@@ -127,7 +128,7 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
         let behind = drawn_at(round_at(shot, math.max(age - 0.012, 0)))
 
         -- Farther off it is drawn thicker, or no screen would show it.
-        let wide = math.max((front - eye).Magnitude * 0.0016, 0.25)
+        let wide = math.max((front - eye).Magnitude * 0.0012, 0.1)
         part.Size = Vector3(wide, wide, math.max((front - behind).Magnitude, 1))
         part.CFrame = CFrame.lookAt((front + behind) / 2, front)
         part.Transparency = math.clamp((age - 1.2) / 0.6, 0, 1)

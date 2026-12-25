@@ -1,13 +1,13 @@
-use field.{Field, SEEN}
+use field.{SEEN}
 use harm.{fly_on, launch}
 use known.{may_see}
 use numbers.{METRE, numbers}
 use rivet.act.{host, screen_of, Rules}
-use rivet.bullet.{Flight, shot}
+use rivet.bullet.{shot}
 use rivet.rifle.{handle, handle_plainly}
 use rivet.walk.{lie, walk}
 use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits}
-use valley.{field, my_field}
+use valley.{field}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -17,24 +17,20 @@ pub let NEARER = 6
 
 let REACH = (SEEN + 20) * METRE
 
--- What only the server does in a step: a bullet that leaves a gun, and those in the air.
-pub struct Work {
-    launch: fn(Soldier, Flight) = |_, _| {}
-    fly: fn(Soldier, Now) = |_, _| {}
-}
-
-fn step(field: Field, man: Soldier, at: Now, work: Work) {
-    work.fly(man, at)
+fn step(man: Soldier, at: Now) {
+    if at.server {
+        fly_on(man, at)
+    }
 
     if man.player != nil {
-        if legs(field, man) {
+        if legs(man) {
             at.tell(.Climb(man.id))
         }
     } else if still(man) {
         let own = man.own()
         own.tired = numbers.man.walking.tired(own.tired, false)
     } else {
-        let _ = legs(field, man)
+        let _ = legs(man)
     }
 
     let near = man.near
@@ -52,7 +48,10 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
     match did {
         Fired(from, way) => {
             at.tell(.Shot(man.id, rifle.shots, from, way))
-            work.launch(man, shot(from, way, numbers.man.shooting.cartridge))
+
+            if at.server {
+                launch(man, shot(from, way, numbers.man.shooting.cartridge))
+            }
         }
         Dry => at.tell(.Dry(man.id))
         Switched => at.tell(.Switch(man.id))
@@ -61,7 +60,7 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
 }
 
 -- One step of the legs, whatever they are on. Whether a climb began.
-fn legs(field: Field, man: Soldier) -> bool {
+fn legs(man: Soldier) -> bool {
     let near = man.near
     let hands = man.hands
     let own = man.own()
@@ -100,35 +99,35 @@ fn still(man: Soldier) -> bool {
         and body.crouch == if hands.crouch { 1 } else { 0 }
 }
 
-pub fn rules(field: Field, work: Work = Work(), sees: (fn(Player, Vector3, Soldier) -> bool)? = nil) -> Rules[Near, Own, Kept, Hands, Noise] {
-    Rules(
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: |man, at| step(field, man, at, work),
-        nearer: NEARER,
+let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    nearer: NEARER,
 
-        -- Who has reached cover is safe three tenths of a second later.
-        oldest: 18,
+    -- Who has reached cover is safe three tenths of a second later.
+    oldest: 18,
 
-        -- Nobody is told of who stands past the haze, nor of an enemy behind a house.
-        place: |man| CFrame(man.near.body.at),
-        reach: REACH,
-        sees: sees,
-    )
-}
+    -- Nobody is told of who stands past the haze.
+    place: |man| CFrame(man.near.body.at),
+    reach: REACH,
+)
 
 -- What a soldier's doings sound like, one function for each file that plays some.
 pub client let heard: [fn(Noise)] = []
 
-pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     for play in heard {
         play(sound)
     }
 })
 
-pub let arena = host(rules(field, Work(launch: launch, fly: fly_on), may_see))
+pub let arena = host(rules)
+
+-- Nor of an enemy behind a house.
+arena.rules.sees = may_see
 
 -- A shot is heard, and its bullet seen, also from somebody whom this player's machine isn't told of.
 client remote fn far_shot(shot: Noise) {
