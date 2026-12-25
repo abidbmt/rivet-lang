@@ -1,6 +1,7 @@
 use controls.{picked}
 use squads.{Order}
 use play.{Seat}
+use shown.{Man, shown}
 use squads.{squads_of}
 
 -- Whether the line of keys that a player sees stays, or is made anew all the time: then Roblox never shows it.
@@ -48,6 +49,32 @@ client remote fn camera_at() -> Vector3 {
     workspace.CurrentCamera!.CFrame.Position
 }
 
+-- How many steps a second those take on her screen who walk.
+client remote fn steps_a_second() -> number {
+    let began: [(Man, number)] = []
+
+    for (_, squad) in shown {
+        for man in squad.men {
+            if man.walks {
+                began.push((man, man.stride))
+            }
+        }
+    }
+
+    await task.wait(1)
+    var steps = 0.0
+    var walked = 0
+
+    for (man, before) in began {
+        if man.walks and man.stride > before {
+            steps += (man.stride - before) / math.pi
+            walked += 1
+        }
+    }
+
+    steps / math.max(walked, 1)
+}
+
 test("each key and mouse button gives its order, and the camera's keys go their way") {
     let ana = await join("Ana")
     await task.wait(3)
@@ -93,6 +120,13 @@ test("each key and mouse button gives its order, and the camera's keys go their 
     press(ana, .MouseLeftButton)
     await task.wait(0.4)
     expect(told(|order| order is .Shell) == guns)
+
+    -- And off they march.
+    press(ana, .G)
+    press(ana, .MouseRightButton)
+    await task.wait(1.5)
+    let steps = await steps_a_second(ana)
+    assert(steps > 1 and steps < 8, "a man takes {steps} steps a second")
 
     -- North is up on the screen.
     for (key, way) in [(|| hold(ana, .W), Vector3(0, 0, -1)), (|| hold(ana, .A), Vector3(-1, 0, 0)), (|| hold(ana, .S), Vector3(0, 0, 1)), (|| hold(ana, .D), Vector3(1, 0, 0))] {
