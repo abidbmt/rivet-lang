@@ -1,10 +1,10 @@
 use rivet.hands.{Load, load_of}
-use rivet.rifle.{at_scope}
+use rivet.rifle.{FreeHand, at_scope}
 use arena.{heard, screen}
 use numbers.{METRE}
 use shown.{hand}
 use soldier.{Near, Noise, fallen}
-use view.{away, gun, held, shoulders, shown}
+use view.{away, free, gun, held, shoulders, shown}
 
 -- What this player's screen drew in the last seconds of a life, frame by frame. Whoever falls sees it again from
 -- here, so the gun jumps where it jumped and the eye is where it was.
@@ -21,6 +21,7 @@ pub struct Seen {
     view: number
     gun: CFrame
     shoulders: CFrame
+    free: FreeHand
     near: Near
     load: Load
     pulled: bool
@@ -97,6 +98,7 @@ pub client fn remember() {
         view: camera.FieldOfView,
         gun: gun,
         shoulders: shoulders,
+        free: free,
         near: shown,
         load: load_of(me.own().rifle),
         pulled: screen.hands.gun.trigger,
@@ -148,6 +150,7 @@ pub client fn seen_at(all: [Seen], clock: number) -> Seen {
         view: math.lerp(was.view, next.view, share),
         gun: was.gun.Lerp(next.gun, share),
         shoulders: was.shoulders.Lerp(next.shoulders, share),
+        free: FreeHand(at: was.free.at.Lerp(next.free.at, share), by: math.lerp(was.free.by, next.free.by, share), open: was.free.open),
         near: was.near,
         load: was.load,
         pulled: was.pulled,
