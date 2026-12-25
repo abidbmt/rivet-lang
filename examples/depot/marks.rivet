@@ -5,12 +5,15 @@ use camp.{AT_BASE}
 use news.{standing, owner_of, Taking}
 use shown.{my_side}
 use look.{drawn, side_color, STENCIL, PAPER}
+use view.{eye}
 
 -- What there is to fight for, seen on the ground itself: a ring as wide as the place, in its owner's color, a flag,
 -- and over it the name, what it is good for, and how far somebody is with taking it.
 
 pub let NOBODY = Color3.fromRGB(190, 190, 180)
 let POLE = 34               -- studs
+let OVER = 4                -- studs from the top of the flag to its sign
+let FAR = 340               -- studs up from where a sign says the name alone
 
 -- How high the words of a sign are: the name, and what the place is good for.
 client let by_touch = UserInputService.PreferredInput == .Touch
@@ -54,13 +57,9 @@ client fn paint(mark: Mark, color: Color3) {
 client fn words(text: string, size: int) -> TextLabel {
     TextLabel(
         Text: text,
-        Size: UDim2(1, 0, 0, 0),
-        AutomaticSize: .Y,
-        TextWrapped: true,
+        AutomaticSize: .XY,
         BackgroundTransparency: 1,
         TextColor3: STENCIL,
-        TextStrokeTransparency: 0.4,
-        TextStrokeColor3: PAPER,
         TextSize: size,
         Font: .Sarpanch,
     )
@@ -72,41 +71,65 @@ client fn bar(taking: Taking) -> Frame {
     }
 }
 
-client fn board(cloth: Part) -> BillboardGui {
-    BillboardGui(
-        Enabled: true,
-        Adornee: cloth,
-        Size: UDim2(0, if by_touch { 220 } else { 320 }, 0, 60),
-        StudsOffset: Vector3(0, 12, 0),
-        AlwaysOnTop: true,
-        MaxDistance: 900,
-        ResetOnSpawn: false,
-    ) {
-        UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: .Bottom, Padding: UDim(0, 2))
+-- From high up the signs lie close to each other, and the ground says what is where.
+client var is_far = false
+
+-- The name, what it is good for, and how far somebody is with taking it: on a dark plate, since the ground is as pale as
+-- the words, with its owner's color round it.
+client fn plate(name: string, use_of_it: string, color: Color3, taking: Taking?) -> Frame {
+    Frame(AutomaticSize: .XY, AnchorPoint: Vector2(0.5, 1), Position: UDim2.fromScale(0.5, 0.25), BackgroundColor3: PAPER, BackgroundTransparency: 0.2, BorderSizePixel: 0) {
+        UIStroke(Thickness: 2, Color: color)
+        UIPadding(PaddingLeft: UDim(0, 9), PaddingRight: UDim(0, 9), PaddingTop: UDim(0, 2), PaddingBottom: UDim(0, 4))
+        UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
+        words(name, NAME)
+
+        if not is_far {
+            words(use_of_it, USE)
+        }
+
+        if let now = taking {
+            bar(now)
+        }
     }
 }
 
 client fn of_place(place: Place) -> Frame {
-    Frame(AutomaticSize: .Y, Size: UDim2(1, 0, 0, 0), BackgroundTransparency: 1) {
-        UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
-        words(place.name(), NAME)
-        words(use_of(place), USE)
-
-        if let now = standing.taken[place] {
-            bar(now)
-        }
-    }
+    plate(place.name(), use_of(place), color_of(place), standing.taken[place])
 }
 
 client fn of_base(side: Side) -> Frame {
-    Frame(AutomaticSize: .Y, Size: UDim2(1, 0, 0, 0), BackgroundTransparency: 1) {
-        UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
-        words(if side == my_side { "Our base" } else { "Their base" }, NAME)
-        words(if side == my_side { "don't lose it" } else { "outnumber them in it, and you win" }, USE)
+    let is_ours = side == my_side
+    plate(if is_ours { "Our base" } else { "Their base" }, if is_ours { "don't lose it" } else { "outnumber them in it, and you win" }, side_color(side), standing.falling[side])
+}
 
-        if let now = standing.falling[side] {
-            bar(now)
+-- Under the signs of the squads, by which one fights. Only our base lies over them: nobody fights there at first, and
+-- so many stand there that nobody would see it.
+client let under = ScreenGui(Name: "Signs over places", IgnoreGuiInset: true, ResetOnSpawn: false, DisplayOrder: -3)
+client let over = ScreenGui(Name: "Sign over our base", IgnoreGuiInset: true, ResetOnSpawn: false, DisplayOrder: -1)
+
+struct Board {
+    at: Vector3
+    plate: Frame
+    base_of: Side? = nil
+}
+
+client let boards: [Board] = []
+
+-- Each sign, where it hangs on the screen now.
+pub client fn draw_boards() {
+    let camera = workspace.CurrentCamera ?? return
+    is_far = eye.height > FAR
+
+    for board in boards {
+        let gui = if board.base_of == my_side { over } else { under }
+
+        if board.plate.Parent != gui {
+            board.plate.Parent = gui
         }
+
+        let (at, _) = camera.WorldToViewportPoint(board.at + Vector3(0, POLE + OVER, 0))
+        board.plate.Visible = at.Z > 0
+        board.plate.Position = UDim2.fromOffset(at.X, at.Y)
     }
 }
 
@@ -114,18 +137,17 @@ client {
     let gui = await Players.LocalPlayer!.PlayerGui
     let marks = Place.cases.map(|place| mark_at(place.at(), ROUND))
 
-    for (i, place) in Place.cases.enumerate() {
-        let sign = board(marks[i].cloth)
-        of_place(place).Parent = sign
-        sign.Parent = gui
+    under.Parent = gui
+    over.Parent = gui
+
+    for place in Place.cases {
+        boards.push(Board(at: place.at(), plate: of_place(place)))
     }
 
     for side in Side.cases {
         let mark = mark_at(base_of(side), AT_BASE)
         paint(mark, side_color(side))
-        let sign = board(mark.cloth)
-        of_base(side).Parent = sign
-        sign.Parent = gui
+        boards.push(Board(at: base_of(side), plate: of_base(side), base_of: side))
     }
 
     every(0.5) {
@@ -138,4 +160,9 @@ client {
 story("a place that is being taken") {
     standing.taken[.OreField] = Taking(by: .East, share: 60)
     of_place(.OreField)
+}
+
+story("their base from high up") {
+    is_far = true
+    of_base(.East)
 }
