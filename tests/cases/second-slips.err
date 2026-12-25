@@ -61,7 +61,7 @@ second-slips.rivet:107:20: error[no-member]: whether an Instance is a `BasePart`
 second-slips.rivet:113:10: error[no-member]: string has no method `contains`
   113 |     line.contains("on the ground")
       |          ^^^^^^^^
-     help: `string.find(text, "word") != nil` asks whether a word is in it
+     help: Luau's functions take the string first: `string.find(line, "on the ground") != nil`
 second-slips.rivet:119:13: error[await]: a function value can't wait: it may run where nothing can
   119 |             await task.wait(1)
       |             ^^^^^^^^^^^^^^^^^^

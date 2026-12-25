@@ -74,11 +74,11 @@ first-slips.rivet:80:13: error[event]: an event is heard with `on` in Rivet
 first-slips.rivet:84:49: error[wrong-type]: expected Model, and this is Instance
   84 |     let player = Players.GetPlayerFromCharacter(body) ?? return
      |                                                 ^^^^
-    help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `body as? Model ?? return`
+    help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `let model = body as? Model ?? return`
 first-slips.rivet:85:12: error[no-member]: Player has no `LoadCharacter`
   85 |     player.LoadCharacter()
      |            ^^^^^^^^^^^^^
-    help: did you mean `LoadCharacterAsync`?
+    help: it is `await player.LoadCharacterAsync(...)` now, which waits
 first-slips.rivet:88:12: error[no-name]: an Instance is made by its class's name in Rivet: `Part(...)`, not `Instance.new("Part")`
   88 | let made = Instance.new("Part")
      |            ^^^^^^^^

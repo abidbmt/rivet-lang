@@ -13,8 +13,8 @@ use people.{Evening, Trooper}
 client let CARRIES = 60
 client let CLOSE = 2
 
--- Who speaks into a radio, by their player's number.
-let on_air: [int: bool] = [:]
+-- Who speaks into a radio.
+let on_air: Set[Player] = Set([])
 
 pub fn has_radio(man: Trooper) -> bool {
     (man.role == .Officer or man.leads()) and man.on_foot()
@@ -22,17 +22,23 @@ pub fn has_radio(man: Trooper) -> bool {
 
 @limit(per_second: 8)
 pub server remote fn speak(player: Player, speaks: bool) {
-    on_air[player.UserId] = speaks
+    if speaks {
+        on_air.add(player)
+    } else {
+        on_air.remove(player)
+    }
+
     share_radio(evening)
 }
 
 -- Whom each hears on their radio now.
 fn share_radio(evening: Evening) {
-    let speaking = evening.men.filter(|man| has_radio(man) and on_air[man.player?.UserId ?? 0] == true)
+    let speaking = evening.men.filter(|man| has_radio(man) and on_air.has(man.player ?? return false)).map(|man| man.player!)
 
     for man in evening.men {
-        let mine = Mine.of(man.player ?? continue) ?? continue
-        mine.on_air = speaking.filter(|other| other != man and has_radio(man)).map(|other| other.player!.UserId)
+        let player = man.player ?? continue
+        let mine = Mine.of(player) ?? continue
+        mine.on_air = if has_radio(man) { speaking.filter(|other| other != player) } else { [] }
     }
 }
 
@@ -47,7 +53,7 @@ on Players.entered |player, stay| {
     }
 
     on stay.ended {
-        on_air.remove(player.UserId)
+        on_air.remove(player)
     }
 }
 
@@ -94,17 +100,17 @@ client fn tune() {
         if let wire = wire as? Wire {
             let player = wire.SourceInstance?.Parent as? Player
 
-            if not speaking.contains(player?.UserId ?? 0) {
+            if not speaking.any(|one| one == player) {
                 wire.Destroy()
             }
         }
     }
 
-    for id in speaking {
-        let voice = Players.playing().find(|player| player.UserId == id)?.FindFirstChildOfClass("AudioDeviceInput") ?? continue
+    for player in speaking {
+        let voice = player.FindFirstChildOfClass("AudioDeviceInput") ?? continue
 
-        if speaker.FindFirstChild("{id}") == nil {
-            Wire(Name: "{id}", SourceInstance: voice, TargetInstance: speaker, Parent: speaker)
+        if speaker.FindFirstChild(player.Name) == nil {
+            Wire(Name: player.Name, SourceInstance: voice, TargetInstance: speaker, Parent: speaker)
         }
     }
 }

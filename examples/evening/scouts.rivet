@@ -1,0 +1,248 @@
+use numbers.{METRE, numbers}
+use ways.{Heap, Leg, Ways}
+
+-- Looks for a way round somebody: to a place from which they can be hit from the side, on which few of them see
+-- anybody. Hundreds of spots and thousands of looks, so a little of it in each step.
+
+-- A metre that all of them see is as long as so many more that none sees.
+let DREADS = 5
+
+-- A shot at one of them from the side is worth so many metres of a longer way, and so is a look at the ground about the
+-- goal, for a piece of it.
+let HITS = 25 * METRE
+let LOOKS = 14 * METRE
+
+-- That far about the goal, in metres, and in so many pieces.
+let ABOUT = 16
+let PIECES = 8
+
+-- Nobody goes nearer than this to them on the way, nor farther round than that.
+let KEEPS_OFF = 24 * METRE
+let ROUND = 130 * METRE
+
+-- A leg longer than this is looked at in its middle too, once for each square of the ground.
+let LONG_LEG = 9 * METRE
+let CELL = 4 * METRE
+
+pub struct Scout {
+    ways: Ways
+    from: Vector3
+    goal: Vector3
+
+    -- From where they look, and the middle of them.
+    eyes: [Vector3]
+    middle: Vector3
+    open: Heap = Heap()
+    long: [int: number] = [:]
+    before: [int: int] = [:]
+    shows: [int: number] = [:]
+    between: [int: number] = [:]
+    done: bool = false
+    found: [Leg]? = nil
+
+    -- The places it may end in, the one with the shortest way last, and the best so far.
+    ends: [int]? = nil
+    best: int = 0
+    least: number = math.huge
+
+    -- On by so many spots. In the end it knows the best way to each of them, and then it looks at the ends, a few at a time.
+    fn look(self, spots: int) {
+        if let ends = self.ends {
+            self.weigh(ends, spots // 8)
+            return
+        }
+
+        for _ in 1..spots {
+            let next = self.open.pop()
+
+            if next == nil {
+                self.ends = self.beside(flat(self.middle - self.from))
+                return
+            }
+
+            let here = next
+            let so_far = self.long[here]!
+            let shown = self.shown(here)
+            let from = self.ways.spots[here].at
+
+            for way in self.ways.spots[here].next {
+                let at = self.ways.spots[way.to].at
+
+                if (at - self.middle).Magnitude > ROUND {
+                    continue
+                }
+
+                var share = (shown + self.shown(way.to)) / 2
+
+                if way.far > LONG_LEG {
+                    share = (share + self.shown_between(from, at)) / 2
+                }
+
+                let long = so_far + way.far * (1 + DREADS * share)
+
+                if long < (self.long[way.to] ?? math.huge) - 0.01 {
+                    self.long[way.to] = long
+                    self.before[way.to] = here
+                    self.open.push(way.to, long)
+                }
+            }
+        }
+    }
+
+    -- What share of them see a man who runs past a spot, and in the middle of a long leg.
+    fn shown(self, spot: int) -> number {
+        let known = self.shows[spot] ?? self.seen(self.ways.spots[spot].at)
+        self.shows[spot] = known
+        known
+    }
+
+    fn shown_between(self, a: Vector3, b: Vector3) -> number {
+        let at = (a + b) / 2
+        let cell = math.floor(at.X / CELL) * 10000 + math.floor(at.Z / CELL)
+        let known = self.between[cell] ?? self.seen(at)
+        self.between[cell] = known
+        known
+    }
+
+    -- Right before their feet it is as if all did, twice.
+    fn seen(self, foot: Vector3) -> number {
+        let at = foot + Vector3(0, 1.4 * METRE, 0)
+        let near = if self.eyes.any(|eye| (eye - at).Magnitude < KEEPS_OFF) { 2 } else { 0 }
+        near + self.eyes.count(|eye| self.ways.field.sees(eye, at)) / self.eyes.len()
+    }
+
+    -- Which place beside them is worth its way.
+    fn weigh(self, ends: [int], count: int) {
+        for _ in 1..count {
+            let i = ends.pop()
+
+            -- The next are all so far that nothing one sees from there makes up for it.
+            if i == nil or self.long[i]! - self.eyes.len() * HITS - PIECES * LOOKS > self.least {
+                self.end()
+                return
+            }
+
+            let eye = self.ways.spots[i].at + Vector3(0, 1.6 * METRE, 0)
+            let hits = self.eyes.count(|foe| self.ways.field.sees(eye, foe))
+            var looks = 0
+
+            for piece in 1..PIECES {
+                let turn = piece / PIECES * 2 * math.pi
+
+                if self.ways.field.sees(eye, self.goal + Vector3(math.cos(turn) * ABOUT, 1.2, math.sin(turn) * ABOUT) * METRE) {
+                    looks += 1
+                }
+            }
+
+            let worth = self.long[i]! - hits * HITS - looks * LOOKS
+
+            if hits + looks > 2 and worth < self.least {
+                self.least = worth
+                self.best = i
+            }
+        }
+    }
+
+    -- The way there, back from its end.
+    fn end(self) {
+        self.done = true
+
+        if self.best == 0 {
+            return
+        }
+
+        let back: [Leg] = []
+        var spot = self.best
+
+        while spot != 0 {
+            let before = self.before[spot] ?? 0
+            let climb = before != 0 and self.ways.climbs(before, spot)
+            back.push(Leg(at: self.ways.spots[spot].at, climb: climb))
+            spot = before
+        }
+
+        let way: [Leg] = []
+
+        while let leg = back.pop() {
+            way.push(leg)
+        }
+
+        if seen_of(self.ways, self.from, way, self.eyes) < numbers.fighting.shows {
+            self.found = way
+        }
+    }
+
+    -- Something to fire from behind, to their side and near enough, the easiest to get to last.
+    fn beside(self, ahead: Vector3) -> [int] {
+        let found: [int] = []
+
+        for i in self.ways.near(self.middle, 8) {
+            let spot = self.ways.spots[i]
+            let off = spot.at - self.middle
+            let cover = spot.cover ?? continue
+
+            if self.long[i] != nil and off.Magnitude > KEEPS_OFF and off.Magnitude < 75 * METRE
+                and math.abs(flat(off).Dot(ahead)) < 0.75 and flat(-off).Dot(cover) > 0.5 {
+                    found.push(i)
+                }
+        }
+
+        found.sort(|a, b| self.long[a]! > self.long[b]!)
+        found
+    }
+}
+
+fn flat(way: Vector3) -> Vector3 {
+    let off = Vector3(way.X, 0, way.Z)
+    if off.Magnitude > 0.1 { off.Unit } else { Vector3.xAxis }
+}
+
+-- From where they stand to a side of those at `foes`, who hold a place about `goal`. Those one knows of are never all, so
+-- he reckons with some at `posts` too, where he would put his own.
+pub fn new_scout(ways: Ways, from: Vector3, goal: Vector3, foes: [Vector3], posts: [Vector3]) -> Scout {
+    let eye = Vector3(0, 1.6 * METRE, 0)
+    let eyes: [Vector3] = []
+    var middle = goal
+
+    for i in 1..math.min(foes.len(), 3) {
+        eyes.push(foes[i] + eye)
+        middle += foes[i]
+    }
+
+    middle /= eyes.len() + 1
+
+    for post in posts {
+        eyes.push(post + eye)
+    }
+
+    let scout = Scout(ways: ways, from: from, goal: goal, eyes: eyes, middle: middle)
+    let start = ways.nearest(from)
+    scout.long[start] = 0
+    scout.open.push(start, 0)
+    scout
+}
+
+-- What share of a way they see, looked at every four metres.
+pub fn seen_of(ways: Ways, from: Vector3, way: [Leg], eyes: [Vector3]) -> number {
+    var looks = 0
+    var seen = 0
+    var here = from
+
+    for leg in way {
+        let off = leg.at - here
+        let steps = math.max(math.ceil(off.Magnitude / (4 * METRE)), 1)
+
+        for i in 1..steps {
+            let at = here + off * i / steps + Vector3(0, 1.4 * METRE, 0)
+            looks += 1
+
+            if eyes.any(|eye| ways.field.sees(eye, at)) {
+                seen += 1
+            }
+        }
+
+        here = leg.at
+    }
+
+    seen / math.max(looks, 1)
+}

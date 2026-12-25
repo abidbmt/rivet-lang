@@ -6,7 +6,7 @@ use keys.{Keys, chart, reading}
 use numbers.{METRE}
 use people.{Mark, Order, Paper, Report, Role, Sign, Verb, Word, squad_name}
 use rivet.window.{finger, room, window}
-use valley.{Place, flats, my_field, words_for}
+use valley.{Place, field, flats, words_for}
 
 -- The map in a player's hands. It holds what their character knows: the officer draws orders on it, a leader finds his
 -- own order there, and whatever anybody else marks on theirs stays with them.
@@ -177,7 +177,7 @@ client fn ground() -> Frame {
             )
         }
 
-        for box in my_field.boxes {
+        for box in field.boxes {
             if math.max(box.size.X, box.size.Z) > 3 * METRE {
                 Frame(
                     AnchorPoint: Vector2(0.5, 0.5),

@@ -11,7 +11,7 @@ from solid import write_glb
 STUD = .28
 PICTURE = 4096
 # The sea's colour, as world.rivet has it: the shallows end in it.
-SEA = np.array([22, 58, 82.])
+SEA = np.array([12, 46, 74.])
 
 
 def noise(shape, cells, dice, octaves=5, rough=.5, ridged=False):
@@ -125,7 +125,7 @@ def paint(isle, h, n):
     mid = noise((n, n), isle.wide / 700, dice, 5, .55) - .5
     big = noise((n, n), isle.wide / 2600, dice, 4) - .5
     c3 = lambda *v: np.array(v, np.float32)
-    grass, dry, wood, rock, sand, snow = c3(92, 108, 58), c3(142, 134, 86), c3(38, 58, 34), c3(112, 106, 98), c3(206, 190, 150), c3(236, 240, 244)
+    grass, dry, wood, rock, sand, snow = c3(74, 92, 46), c3(116, 108, 66), c3(38, 58, 34), c3(88, 82, 75), c3(184, 168, 130), c3(206, 212, 220)
     dryness = np.clip(.45 - .45 * isle.green + H / 1500 + big * 1.2 + .25, 0, 1)[..., None]
     col = grass * (1 - dryness) + dry * dryness
     # Woods: in patches, on slopes not too steep, thinner higher up. Their edge is ragged, and each crown a dot.
@@ -142,7 +142,7 @@ def paint(isle, h, n):
         a, b = (xx * math.cos(t) + yy * math.sin(t)) / cell + big * 2.2, (yy * math.cos(t) - xx * math.sin(t)) / (cell * .62) + mid * .5
         ia, ib = np.floor(a), np.floor(b)
         tone = np.modf(np.abs(np.sin(ia * 127.1 + ib * 311.7) * 43758.5))[0]
-        kinds = np.array([[118, 126, 62], [168, 152, 88], [86, 104, 50], [146, 120, 80], [186, 170, 104], [104, 118, 66]], np.float32)
+        kinds = np.array([[96, 106, 50], [142, 126, 70], [70, 88, 40], [120, 98, 64], [156, 140, 82], [84, 98, 52]], np.float32)
         f = kinds[(tone * 5.99).astype(int)]
         edge = np.minimum(np.minimum(a - ia, 1 - a + ia) * cell, np.minimum(b - ib, 1 - b + ib) * cell * .62)
         f = f * (1 - .5 * (1 - smooth(edge, .6, 2.6)))[..., None] * (1 + .10 * np.sin((b * 14 if True else a) * math.tau))[..., None]
@@ -174,7 +174,7 @@ def paint(isle, h, n):
         a = np.asarray(im, np.float32)[..., None] / 255
         col = col * (1 - a) + np.asarray(roofs, np.float32) * a
     k = smooth(S + fine * .5, .62, .95)[..., None]
-    col = col * (1 - k) + rock * (1 + (fine * .9 + mid * .4)[..., None]) * k
+    col = col * (1 - k) + rock * (1 + (fine * .6 + mid * .4)[..., None]) * k
     k = (smooth(H + mid * 260 + fine * 90, 830, 960) * (1 - smooth(S, .9, 1.3)))[..., None]
     col = col * (1 - k) + snow * k
     beach = (1 - smooth(H + fine * 5, 2.2, 5.5)) * (1 - smooth(S, .30, .55))
@@ -183,13 +183,13 @@ def paint(isle, h, n):
     # What the mesh is too coarse for: small slopes, lit from the south-west and shaded in the gullies.
     small = H - up(gaussian_filter(h, 5)) + fine * 5
     sz, sx = np.gradient(small, isle.wide / n)
-    col = col * np.clip(1 + (-sx * .5 + sz * .7) * .9 + np.clip(small, -30, 20) / 130, .45, 1.4)[..., None]
+    col = col * np.clip(1 + (-sx * .5 + sz * .7) * .55 + np.clip(small, -30, 20) / 180, .62, 1.18)[..., None]
     if isle.field:
         col = airfield(isle, col, n)
     # Under water: sand that shows through, greener and then as dark as the sea.
     deep = np.clip(-H, 0, None)
     clear = c3(96, 176, 168)
-    a, b = np.exp(-deep / 2.2)[..., None], np.exp(-(deep / 11) ** 1.5)[..., None]
+    a, b = np.exp(-deep / 2.2)[..., None], np.exp(-(deep / 6) ** 1.6)[..., None]
     water = SEA * (1 - b) + (clear * (1 - a) + sand * .95 * a) * b * (1 + mid[..., None] * .3 * b)
     foam = np.exp(-((H + .5 + fine * 3.0) / .55) ** 2) * .75
     water = water * (1 - foam[..., None]) + 236 * foam[..., None]

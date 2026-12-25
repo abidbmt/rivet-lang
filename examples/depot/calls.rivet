@@ -102,6 +102,17 @@ client fn listen(squad: Shown, at: Vector3) {
     }
 }
 
+-- With nobody calling: where one of ours fights, or nowhere.
+client fn hottest() -> Vector3? {
+    for (_, squad) in shown {
+        if squad.side == my_side and squad.foe != 0 {
+            return squad.drawn_at(step_now())
+        }
+    }
+
+    nil
+}
+
 client {
     every(0.25) {
         let now = step_now()
@@ -120,8 +131,6 @@ client {
     }
 
     on Call.look.Pressed {
-        if let one = last {
-            eye.focus = one.at
-        }
+        eye.focus = last?.at ?? hottest() ?? base_of(my_side)
     }
 }

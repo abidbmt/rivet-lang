@@ -1,0 +1,111 @@
+string-words.rivet:3:12: error[no-member]: string has no method `upper`
+  3 | print(text.upper())
+    |            ^^^^^
+   help: Luau's functions take the string first: `string.upper(text)`
+string-words.rivet:4:12: error[no-member]: string has no method `len`
+  4 | print(text.len())
+    |            ^^^
+   help: Luau's functions take the string first: `string.len(text)`
+string-words.rivet:5:12: error[no-member]: string has no field `length`
+  5 | print(text.length)
+    |            ^^^^^^
+   help: `string.len(text)` is how long it is
+string-words.rivet:6:12: error[no-member]: string has no method `split`
+  6 | print(text.split(","))
+    |            ^^^^^
+   help: Luau's functions take the string first: `string.split(text, ",")`
+string-words.rivet:7:12: error[no-member]: string has no method `find`
+  7 | print(text.find("a%"))
+    |            ^^^^
+   help: Luau's functions take the string first: `string.find(text, "a%", 1, true)`
+string-words.rivet:8:12: error[no-member]: string has no method `contains`
+  8 | print(text.contains("An"))
+    |            ^^^^^^^^
+   help: Luau's functions take the string first: `string.find(text, "An") != nil`
+string-words.rivet:9:12: error[no-member]: string has no method `includes`
+  9 | print(text.includes("A.a"))
+    |            ^^^^^^^^
+   help: Luau's functions take the string first: `string.find(text, "A.a", 1, true) != nil`
+string-words.rivet:10:12: error[no-member]: string has no method `startsWith`
+  10 | print(text.startsWith("An"))
+     |            ^^^^^^^^^^
+    help: Luau's functions take the string first: `string.sub(text, 1, 2) == "An"`
+string-words.rivet:11:12: error[no-member]: string has no method `ends_with`
+  11 | print(text.ends_with("Bo"))
+     |            ^^^^^^^^^
+    help: Luau's functions take the string first: `string.sub(text, -2) == "Bo"`
+string-words.rivet:12:12: error[no-member]: string has no method `trim`
+  12 | print(text.trim())
+     |            ^^^^
+    help: Luau's functions take the string first: `string.match(text, "^%s*(.-)%s*$")`
+string-words.rivet:13:12: error[no-member]: string has no method `replace`
+  13 | print(text.replace("a", "b"))
+     |            ^^^^^^^
+    help: `let (new, count) = string.gsub(text, "a", "b")` gives the new text, and how many it changed
+string-words.rivet:14:12: error[no-member]: string has no method `substring`
+  14 | print(text.substring(0, 2))
+     |            ^^^^^^^^^
+    help: `string.sub(text, 1, 3)` gives its first three letters: places count from 1, and the last is in it
+string-words.rivet:15:12: error[no-member]: string has no method `isEmpty`
+  15 | print(text.isEmpty())
+     |            ^^^^^^^
+    help: `text == ""` asks whether it is empty
+string-words.rivet:16:12: error[no-member]: string has no method `toString`
+  16 | print(text.toString())
+     |            ^^^^^^^^
+    help: it is a string already
+string-words.rivet:17:14: error[no-member]: string has no method `format`
+  17 | print("%02d".format(7))
+     |              ^^^^^^
+    help: Luau's functions take the string first: `string.format("%02d", 7)`
+string-words.rivet:18:12: error[no-member]: string has no method `wobble`
+  18 | print(text.wobble())
+     |            ^^^^^^
+    help: Luau's functions take a string first: `string.upper(text)`, `string.find(text, "word")`
+string-words.rivet:21:7: error[no-member]: a list has no method `append`
+  21 | names.append("Bo")
+     |       ^^^^^^
+    help: `list.push(item)` puts an item at the end
+string-words.rivet:22:7: error[no-member]: a list has no method `insert`
+  22 | names.insert(1, "Cai")
+     |       ^^^^^^
+    help: `table.insert(names, 1, "Cai")` puts it at a place, counted from 1
+string-words.rivet:23:13: error[no-member]: [string] has no field `length`
+  23 | print(names.length)
+     |             ^^^^^^
+    help: `names.len()` is how many it holds
+string-words.rivet:24:13: error[no-member]: a list has no method `size`
+  24 | print(names.size())
+     |             ^^^^
+    help: `list.len()` is how many it holds
+string-words.rivet:25:13: error[no-member]: `first` is a method of a list: call it, `first(...)`
+  25 | print(names.first)
+     |             ^^^^^
+string-words.rivet:26:13: error[no-member]: [string] has no field `wobble`
+  26 | print(names.wobble)
+     |             ^^^^^^
+    help: it is a list: read one of its items, `for item in names { ... }`, or `[1]` for the first
+string-words.rivet:27:13: error[no-member]: a list has no method `includes`
+  27 | print(names.includes("Ana"))
+     |             ^^^^^^^^
+    help: `list.contains(item)` asks for one item, and `list.any(|item| ...)` for one that fits
+string-words.rivet:30:14: error[no-member]: [string: int] has no field `rope`
+  30 | print(prices.rope)
+     |              ^^^^
+    help: a map is read by its key: `prices["rope"]`, which may be nil
+string-words.rivet:31:14: error[no-member]: [string: int] has no field `size`
+  31 | print(prices.size)
+     |              ^^^^
+    help: `prices.len()` is how many it holds
+string-words.rivet:32:8: error[no-member]: a map has no method `delete`
+  32 | prices.delete("rope")
+     |        ^^^^^^
+    help: `map.remove(key)` takes one out
+string-words.rivet:35:13: error[no-member]: int has no method `to_string`
+  35 | print(price.to_string())
+     |             ^^^^^^^^^
+    help: a value goes into a string as it is: `"{price}"`
+string-words.rivet:36:13: error[no-member]: int has no method `floor`
+  36 | print(price.floor())
+     |             ^^^^^
+    help: numbers are worked on by Luau's functions: `math.floor(price)`

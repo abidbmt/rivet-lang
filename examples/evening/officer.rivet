@@ -3,7 +3,7 @@ use numbers.{METRE, numbers}
 use orders.{send}
 use people.{Evening, Squad, Trooper}
 use valley.{Place}
-use squads.{posts}
+use places.{posts}
 use ways.{Ways}
 
 let REST = 4 * 60

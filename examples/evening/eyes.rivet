@@ -1,6 +1,6 @@
 use field.{Field, SEEN}
 use numbers.{METRE, numbers}
-use people.{Evening, Trooper, View}
+use people.{Evening, Known, Trooper, View}
 use weather.{daylight}
 
 -- What programs make out of the other side, each once a second and a few of them in each step: whom they see, whom they
@@ -45,16 +45,19 @@ fn view_of(field: Field, man: Trooper, eye: Vector3, other: Trooper) -> number? 
 
 -- How surely somebody `off` metres away is made out in one look, in the open. In the dusk a man is made out as one by day
 -- is from as much farther off, but the flash of his gun is seen as ever.
-fn notices(off: number, other: Trooper, clock: number, light: number) -> number {
+fn notices(off: number, other: Trooper, clock: number, light: number, told: bool) -> number {
     let as_by_day = off / light
 
     let moves = match other.task {
-        Go(_, _) => true
+        Go(_, _) | Along(_) => true
         _ => other.player != nil
     }
 
     if clock - other.fired < 2 {
         if off < 150 { 0.7 } else { 0.35 }
+    } else if told {
+        -- He knows where to look.
+        math.clamp(1 - as_by_day / 200, 0.1, 1)
     } else if moves {
         math.clamp(1.25 - as_by_day / 130, 0.04, 1)
     } else {
@@ -108,6 +111,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
     }
 
     let was = man.foe
+    let squad = evening.squad_of(man)
     let eye = man.at + Vector3(0, EYE, 0)
     man.foe_seen = false
     near.sort(|a, b| a.far < b.far)
@@ -117,7 +121,9 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         let other = seen.man
         let far = (other.at - man.at).Magnitude / METRE
 
-        if other.id != was and evening.luck.NextNumber() > notices(far, other, clock, light) {
+        let told = squad != nil and squad.known[other.id] != nil
+
+        if other.id != was and evening.luck.NextNumber() > notices(far, other, clock, light, told) {
             continue
         }
 
@@ -134,6 +140,12 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
             man.foe_up = up
             man.foe_seen = true
             man.foe_last = clock
+            man.saw = clock
+
+            if squad != nil {
+                let called = squad.known[other.id]?.called ?? false
+                squad.known[other.id] = Known(id: other.id, at: other.at, up: up, seen: clock, fired: other.fired, called: called)
+            }
 
             if other.id != was {
                 shout(evening, man)

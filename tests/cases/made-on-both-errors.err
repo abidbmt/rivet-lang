@@ -33,4 +33,4 @@ made-on-both-errors.rivet:73:11: error[side]: `changed` lives on the server, and
 made-on-both-errors.rivet:74:11: error[side]: `names` lives on the server, and this runs on the client
   74 |     print(names.len())
      |           ^^^^^
-    help: give the client its own with `client let`, or send it in a client remote
+    help: a `synced var` is sent to every client each time it changes: `synced var names = ["ann": 1]`

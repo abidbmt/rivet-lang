@@ -15,148 +15,8 @@ const BLOCK_WORDS: &[(&str, &str)] = &[
     ("story", "story(\"what it shows\") { ... }"),
 ];
 
-/// What a list is asked for in other languages, and Rivet's form for it.
-const LIST_HABITS: &[(&[&str], &str)] = &[
-    (
-        &["clone", "duplicate", "to_vec"],
-        "`list.copy()` makes a new list of the same items",
-    ),
-    (
-        &["get", "at", "nth"],
-        "`list[i]` gives the item at `i`, from 1, and stops past the end",
-    ),
-    (&["head"], "`list.first()` gives the first item, or nil"),
-    (&["tail"], "`list.last()` gives the last item, or nil"),
-    (&["length", "size"], "`list.len()` is how many it holds"),
-    (
-        &["is_empty", "isEmpty", "empty"],
-        "`list.len() == 0` asks whether it is empty",
-    ),
-    (
-        &["add", "append", "insert", "push_back", "push_front"],
-        "`list.push(item)` puts an item at the end",
-    ),
-    (
-        &["has", "includes", "include", "some", "exists"],
-        "`list.contains(item)` asks for one item, and `list.any(|item| ...)` for one that fits",
-    ),
-    (&["every"], "`list.all(|item| ...)` asks whether each fits"),
-    (
-        &[
-            "min", "min_by", "minBy", "smallest", "lowest", "nearest", "closest",
-        ],
-        "`list.least(|item| number)` gives the item with the least number",
-    ),
-    (
-        &[
-            "max", "max_by", "maxBy", "most", "largest", "biggest", "highest", "greatest",
-            "furthest",
-        ],
-        "`list.least(|item| -number)` gives the item with the greatest number: the least, with the number turned round",
-    ),
-    (
-        &["find_index", "findIndex", "index_of", "indexOf", "position"],
-        "`list.find(|item| ...)` gives the item; for its place, walk them with `for (i, item) in list.enumerate()`",
-    ),
-    (
-        &["take", "slice", "sub", "first_n", "truncate"],
-        "`list[1..math.min(5, list.len())]` is a new list of at most the first 5",
-    ),
-    (
-        &["skip", "drop"],
-        "`list[3..list.len()]` is a new list from the third on",
-    ),
-    (
-        &["for_each", "forEach", "each"],
-        "`for item in list { ... }` runs lines on each",
-    ),
-    (
-        &["reduce", "fold", "sum"],
-        "add them up in a `var`: `for item in list { total += item }`",
-    ),
-    (
-        &["sort_by", "sortBy", "sorted", "sort_by_key"],
-        "`list.sort(|a, b| a.score > b.score)` sorts the list itself",
-    ),
-    (
-        &["shift", "remove_at", "pop_front", "dequeue"],
-        "`list.remove(1)` takes the first item out and gives it",
-    ),
-    (
-        &["random", "choose", "sample", "pick"],
-        "one at random is `list[math.random(1, list.len())]`",
-    ),
-    (
-        &["concat", "extend", "push_all"],
-        "`for item in more { list.push(item) }` puts another list's items at the end",
-    ),
-];
-
-/// The same for a map.
-const MAP_HABITS: &[(&[&str], &str)] = &[
-    (
-        &["has", "contains", "contains_key", "containsKey", "exists"],
-        "`map[key] != nil` asks whether a key is there",
-    ),
-    (
-        &["get", "get_or"],
-        "`map[key] ?? other` gives its value, or `other` without one",
-    ),
-    (
-        &["set", "insert", "add", "put"],
-        "`map[key] = value` puts one in",
-    ),
-    (
-        &["keys", "values", "entries", "items"],
-        "`for (key, value) in map { ... }` goes over them",
-    ),
-    (
-        &["delete", "erase", "pop"],
-        "`map.remove(key)` takes one out",
-    ),
-    (
-        &["size", "length", "count"],
-        "`map.len()` is how many it holds",
-    ),
-    (
-        &["clone"],
-        "`map.copy()` makes a new map of the same entries",
-    ),
-];
-
-/// The same for a string, whose methods are Luau's functions.
-const STRING_HABITS: &[(&[&str], &str)] = &[
-    (
-        &["contains", "includes", "has"],
-        "`string.find(text, \"word\") != nil` asks whether a word is in it",
-    ),
-    (
-        &["starts_with", "startsWith"],
-        "`string.sub(text, 1, 3) == \"abc\"` asks what it begins with",
-    ),
-    (
-        &["length", "size", "count"],
-        "`string.len(text)` is how long it is",
-    ),
-    (
-        &["to_upper", "uppercase", "toUpperCase"],
-        "`string.upper(text)`",
-    ),
-    (
-        &["to_lower", "lowercase", "toLowerCase"],
-        "`string.lower(text)`",
-    ),
-    (&["replace"], "`string.gsub(text, \"old\", \"new\")`"),
-];
-
-fn habit(all: &[(&[&str], &'static str)], name: &str) -> Option<&'static str> {
-    all.iter()
-        .find(|(names, _)| names.contains(&name))
-        .map(|(_, help)| *help)
-}
-
 /// `TextLabel` as a name: `text_label`.
-fn snake(class: &str) -> String {
+pub(super) fn snake(class: &str) -> String {
     let mut out = String::new();
     for c in class.chars() {
         if c.is_uppercase() && !out.is_empty() {
@@ -347,6 +207,73 @@ impl Checker<'_> {
         ))
     }
 
+    /// `ready and unit.task?.watch ?? false`: `??` takes all before it, whose
+    /// last value alone may be nil, so it is told to have brackets. Gives
+    /// that value's type without its nil. `before` is how many errors and
+    /// expressions there were before `from` was checked.
+    pub(super) fn nil_at_the_end(
+        &mut self,
+        from: ExprId,
+        b: ExprId,
+        before: (usize, usize),
+        span: Span,
+    ) -> Option<TypeId> {
+        let loose = |e: ExprId| self.tree.unbracketed.contains(&e);
+        let mut last = from;
+        while loose(last) {
+            last = match self.tree.expr(last).kind {
+                ExprKind::Binary(op, _, right) if op != tree::BinOp::Coalesce => right,
+                ExprKind::Prefix(PrefixOp::Not | PrefixOp::Neg, x) => x,
+                _ => return None,
+            };
+        }
+        if last == from {
+            return None;
+        }
+        let at = self.tree.expr(last).span;
+        let ty = self.p.exprs[before.1..]
+            .iter()
+            .find(|x| x.span == at && self.p.types.is_optional(x.ty))?
+            .ty;
+        // What was said of its nil, or of the operator that met it.
+        let mut n = 0;
+        self.diags.retain(|d| {
+            n += 1;
+            n <= before.0 || !(d.span.start <= at.start && at.end <= d.span.end)
+        });
+        let wrapped = |e: ExprId| {
+            let two = matches!(
+                self.tree.expr(e).kind,
+                ExprKind::Binary(..) | ExprKind::Is(..) | ExprKind::IsCase(..)
+            );
+            let text = self.text_of(e);
+            if two { format!("({text})") } else { text }
+        };
+        let new = format!("({} ?? {})", wrapped(last), wrapped(b));
+        let text = self.text_of(from);
+        let whole = text
+            .strip_suffix(&wrapped(last))
+            .map(|first| format!("{first}{new}"))
+            .filter(|line| line.len() <= 100 && !line.contains('\n'));
+        let d = Diagnostic::new(
+            span,
+            format!("`??` takes all that stands before it, so write its brackets: `{new}`"),
+        );
+        let d = match whole {
+            Some(line) => d.help(format!("`{line}`")),
+            None => d,
+        };
+        self.diags.push(d.old_form(Fix::Replace {
+            title: format!("Write `{new}`"),
+            span: Span {
+                start: at.start,
+                end: span.end,
+            },
+            text: new,
+        }));
+        Some(self.p.types.strip_optional(ty))
+    }
+
     /// `body.Humanoid ?? return`, `x!` and `x?.y` where `x` is never nil:
     /// `op` goes, and what is left is `text`, in place of `span`.
     pub(super) fn never_nil(
@@ -461,8 +388,12 @@ impl Checker<'_> {
         }
         let side = |x: (ExprId, TypeId)| {
             let text = self.text_of(x.0);
+            let bracketed = matches!(self.tree.expr(x.0).kind, ExprKind::Binary(..))
+                && !self.tree.unbracketed.contains(&x.0);
             if maybe(x) {
                 format!("({text} ?? 0)")
+            } else if bracketed {
+                format!("({text})")
             } else {
                 text
             }
@@ -516,54 +447,6 @@ impl Checker<'_> {
             )
             .help(format!("write {whole}")),
         )
-    }
-
-    /// What does the job of a method that a string or a function hasn't.
-    pub(super) fn no_such_method(
-        &self,
-        d: Diagnostic,
-        obj: ExprId,
-        ty: TypeId,
-        name: &tree::Name,
-        args: &[Arg],
-    ) -> Diagnostic {
-        match self.p.types.get(ty) {
-            Ty::String => match habit(STRING_HABITS, &name.text) {
-                Some(help) => d.help(help),
-                None => d,
-            },
-            // `buy.as(ana)` in a test, where the player goes in first.
-            Ty::Fn(takes, _) if self.in_test && !takes.is_empty() && !args.is_empty() => {
-                let given: Vec<String> = args.iter().map(|a| self.text_of(a.value)).collect();
-                d.help(format!(
-                    "a function is called by its name alone, the player who asks first: `{}({})`",
-                    self.text_of(obj),
-                    given.join(", ")
-                ))
-            }
-            _ => d,
-        }
-    }
-
-    /// A list has no method `name`: what does the job.
-    pub(super) fn no_list_method(&mut self, name: &tree::Name, near: Option<String>) {
-        let d = Diagnostic::new(name.span, format!("a list has no method `{}`", name.text));
-        let d = match (habit(LIST_HABITS, &name.text), near) {
-            (Some(help), _) => d.help(help),
-            (None, Some(near)) => d.did_you_mean(near),
-            (None, None) => d.help(
-                "it has `len`, `push`, `pop`, `remove`, `clear`, `first`, `last`, `contains`, `find`, `any`, `all`, `count`, `least`, `filter`, `map`, `sort`, `retain`, `join` and `copy`",
-            ),
-        };
-        self.diags.push(d);
-    }
-
-    /// The same for a map.
-    pub(super) fn no_map_method(&mut self, name: &tree::Name) {
-        let d = Diagnostic::new(name.span, format!("a map has no method `{}`", name.text));
-        self.diags.push(d.help(
-            habit(MAP_HABITS, &name.text).unwrap_or("it has `len`, `remove`, `clear` and `copy`"),
-        ));
     }
 
     /// An Instance of a class with no `name`, where classes under it have
@@ -641,22 +524,126 @@ impl Checker<'_> {
         }
     }
 
-    /// `value`, which may be nil, with the way out of its nil: `!` in a
-    /// test, which a nil must fail, and which a `return` would end with
-    /// nothing checked.
-    pub(super) fn sure_of(&self, value: &str) -> String {
-        match self.leave_here() {
-            Leave::Stop if value.contains(' ') => format!("({value})!"),
-            Leave::Stop => format!("{value}!"),
-            Leave::Or(how) => format!("{value} ?? {how}"),
-            Leave::IfLet => format!("{value} ?? return"),
+    /// The line that names `value`, which may be nil, with the way out of its
+    /// nil: `!` in a test, which a nil must fail, and which a `return` would
+    /// end with nothing checked.
+    pub(super) fn sure_line(&self, name: &str, value: &str) -> String {
+        Self::handled(name, value, !value.contains(' '), self.leave_here())
+    }
+
+    /// What to say of a value that may be nil where a plain one is wanted,
+    /// when one of its kind stands for a nil: `false` for a bool, and `0` for
+    /// what a function gives back. A Luau writer asks `if door` of anything.
+    pub(super) fn for_a_nil(
+        &mut self,
+        e: TExprId,
+        from: Option<ExprId>,
+        want: TypeId,
+    ) -> Option<String> {
+        let ty = self.p.expr(e).ty;
+        if !self.p.types.is_optional(ty) {
+            return None;
         }
+        let inner = self.p.types.strip_optional(ty);
+        let tree = from.or_else(|| self.written_at(self.p.expr(e).span))?;
+        let text = self.text_of(tree);
+        if text.len() > 60 || text.contains('\n') {
+            return None;
+        }
+        if want == BOOL && inner != BOOL {
+            let denied = self
+                .tree
+                .exprs
+                .iter()
+                .any(|x| matches!(x.kind, ExprKind::Prefix(PrefixOp::Not, a) if a == tree));
+            if denied {
+                return Some(format!(
+                    "ask whether there is none: `{text} == nil`, with no `not`"
+                ));
+            }
+            return (!matches!(self.p.types.get(inner), Ty::Error)).then(|| {
+                let name = self.name_for(tree);
+                format!("ask whether it is there: `{text} != nil`, or `if let {name} = {text} {{ ... }}`")
+            });
+        }
+        if !self.p.types.fits(inner, want) || self.was_asked(&text) {
+            return None;
+        }
+        let other = match self.p.types.get(self.p.types.base(inner)) {
+            Ty::Bool => "false",
+            // A number that a call wants has no such answer.
+            Ty::Int | Ty::Number if from.is_none() => "0",
+            Ty::String if from.is_none() => "\"\"",
+            _ if from.is_none() => "other",
+            _ => return None,
+        };
+        let new = format!("{text} ?? {other}");
+        let new = if self.beside_operator(tree) {
+            format!("({new})")
+        } else {
+            new
+        };
+        Some(format!("say what it is for a nil: `{new}`"))
+    }
+
+    /// `label.Text` of an `Instance?`: the line that asks for one that has it.
+    pub(super) fn asked_for(
+        &self,
+        o: TExprId,
+        tree_o: Option<ExprId>,
+        member: &str,
+    ) -> Option<String> {
+        let inner = self.p.types.strip_optional(self.p.expr(o).ty);
+        let class = self.p.types.class_of(inner)? as usize;
+        let member = member.trim_end_matches("(...)");
+        if api().member_names(class).contains(&member) {
+            return None;
+        }
+        self.narrower(class, member, tree_o)
+    }
+
+    /// Whether a test says `expect(name != nil)` between the `let` that gave
+    /// the name `made` and `here`.
+    pub(super) fn expected_there(&self, name: &str, made: ExprId, here: Span) -> bool {
+        let made = self.tree.expr(made).span;
+        let named = |e: ExprId| matches!(&self.tree.expr(e).kind, ExprKind::Name(n) if n == name);
+        self.in_test
+            && self.tree.exprs.iter().any(|x| {
+                if x.span.start < made.end || here.start < x.span.end {
+                    return false;
+                }
+                let ExprKind::Call(f, args) = &x.kind else {
+                    return false;
+                };
+                let expect = matches!(&self.tree.expr(*f).kind, ExprKind::Name(n) if n == "expect");
+                let [asked] = args.as_slice() else {
+                    return false;
+                };
+                expect
+                    && matches!(&self.tree.expr(asked.value).kind, ExprKind::Binary(tree::BinOp::Ne, a, b)
+                        if named(*a) && matches!(self.tree.expr(*b).kind, ExprKind::Nil))
+            })
+    }
+
+    /// The code whose text `span` is, when only its checked form is at hand.
+    pub(super) fn written_at(&self, span: Span) -> Option<ExprId> {
+        let found = self.tree.exprs.iter().rposition(|e| e.span == span)?;
+        Some(found as ExprId)
+    }
+
+    /// Whether `e` is a side of an operator, where a `??` needs brackets.
+    fn beside_operator(&self, e: ExprId) -> bool {
+        self.tree.exprs.iter().any(|x| match &x.kind {
+            ExprKind::Binary(_, a, b) => *a == e || *b == e,
+            ExprKind::Prefix(_, a) => *a == e,
+            _ => false,
+        })
     }
 
     /// The line that makes `value` a `kind`: where its `let` is, or itself.
     fn asked_as(&self, value: Option<ExprId>, kind: &str) -> String {
         let Some(value) = value else {
-            return self.sure_of(&format!("x as? {kind}"));
+            return self.sure_line(&snake(kind), &format!("x as? {kind}"));
         };
         let short = |line: &String| line.len() <= 90 && !line.contains('\n');
         if let ExprKind::Name(n) = &self.tree.expr(value).kind {
@@ -667,7 +654,7 @@ impl Checker<'_> {
                 return if item {
                     format!("let {n} = {again} ?? continue")
                 } else {
-                    format!("let {n} = {}", self.sure_of(&again))
+                    self.sure_line(n, &again)
                 };
             };
             let line = match &self.tree.expr(made).kind {
@@ -677,31 +664,29 @@ impl Checker<'_> {
                 }
                 ExprKind::Unwrap(e) => {
                     let value = format!("{} as? {kind}", self.text_of(*e));
-                    format!("let {n} = {}", self.sure_of(&value))
+                    self.sure_line(n, &value)
                 }
                 _ if self.postfix(made) => {
                     let value = format!("{} as? {kind}", self.text_of(made));
-                    format!("let {n} = {}", self.sure_of(&value))
+                    self.sure_line(n, &value)
                 }
-                _ => format!("let {n} = {}", self.sure_of(&again)),
+                _ => self.sure_line(n, &again),
             };
             return if short(&line) {
                 line
             } else {
-                format!("let {n} = {}", self.sure_of(&again))
+                self.sure_line(n, &again)
             };
         }
         let text = match &self.tree.expr(value).kind {
             ExprKind::Unwrap(e) => self.text_of(*e),
             _ => self.text_of(value),
         };
-        let line = self.sure_of(&format!("{text} as? {kind}"));
-        if !short(&line) {
-            self.sure_of(&format!("x as? {kind}"))
-        } else if self.in_test {
+        let line = self.sure_line(&snake(kind), &format!("{text} as? {kind}"));
+        if short(&line) {
             line
         } else {
-            format!("let {} = {line}", snake(kind))
+            self.sure_line(&snake(kind), &format!("x as? {kind}"))
         }
     }
 
