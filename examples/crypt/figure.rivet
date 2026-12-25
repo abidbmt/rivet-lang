@@ -77,7 +77,7 @@ pub struct Figure {
         } else if kind.kit.shield > 0 {
             strap(shield)
         } else {
-            Hold(at: hand_of(build, row, 10, self.carriage.lies), way: Vector3.yAxis)
+            Hold(at: hand_of(build, self.carriage.balanced(row, fighting, dt), 10, self.carriage.lies), way: Vector3.yAxis)
         }
 
         var left = print_of(self.feet.left, place)
