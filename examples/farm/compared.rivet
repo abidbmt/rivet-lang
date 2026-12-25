@@ -221,7 +221,7 @@ test("a replay shows what the screen showed") {
     for _ in 1..DEATHS {
         fight_on(ana)
         await task.wait(8)
-        await shot_soon(ana)
+        await shot_soon(ana, lives: 2)
         await task.wait(1)
         press(ana, .K)
         await task.wait(26)
