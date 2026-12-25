@@ -77,6 +77,7 @@ fn the_fight_on_a_bad_network() {
 fn the_library_and_the_game_on_its_page() {
     passes(PERFECT, "edges");
     passes(PERFECT, "since");
+    passes(PERFECT, "hands");
     passes(PERFECT, "kept");
     passes(PERFECT, "dash");
     passes(LATE, "dash");
@@ -244,6 +245,7 @@ fn the_network_is_one_file() {
     for game in [
         "act-at-once/car",
         "act-at-once/edges",
+        "act-at-once/hands",
         "act-at-once/since",
         "act-at-once/kept",
         "act-attack/short",

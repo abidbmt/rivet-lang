@@ -1,0 +1,44 @@
+use rivet.act.{Nothing, Press, Rules, screen_of}
+
+enum Stance { Up, Low }
+
+struct Reach {
+    far: number = 0
+}
+
+struct Legs {
+    walk: Vector2 = Vector2.zero
+    lean: number? = nil
+    reach: Reach = Reach()
+}
+
+struct Hands {
+    fire: Press = Press()
+    legs: Legs = Legs()
+    aim: Vector3 = Vector3.zero
+
+    -- `nil` until the player chooses one, so it was never sent.
+    gear: int? = nil
+    place: Vector3? = nil
+    throw: Press? = nil
+    stance: Stance = .Up
+    bag: [int] = []
+}
+
+struct Near {
+    gear: int = 0
+}
+
+let rules: Rules[Near, Nothing, Nothing, Hands, Nothing] = Rules(
+    near: Near(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Hands(),
+    step: |thing, at| {
+        thing.near.gear = thing.hands.gear ?? 0
+    },
+)
+
+client {
+    screen_of(rules, Players.LocalPlayer!, |_| {})
+}

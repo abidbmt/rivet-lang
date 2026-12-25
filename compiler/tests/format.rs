@@ -86,6 +86,28 @@ fn language_md_is_in_the_layout() {
     }
 }
 
+/// Both pages are searched more than they are read, and a search gives back
+/// whole lines: no line of prose holds a paragraph.
+#[test]
+fn a_searched_page_has_a_sentence_on_each_line() {
+    let mut long = Vec::new();
+    for page in ["language.md", "docs/style.md"] {
+        let text = std::fs::read_to_string(root().join(page)).unwrap();
+        let mut code = false;
+        for (n, line) in text.lines().enumerate() {
+            code ^= line.trim_start().starts_with("```");
+            if !code && !line.starts_with('|') && line.chars().count() > 400 {
+                long.push(format!("{page}:{}", n + 1));
+            }
+        }
+    }
+    assert!(
+        long.is_empty(),
+        "a line over 400 characters: `python3 tools/lines.py` puts each sentence on its own, \
+         and what is still too long is several sentences or a list: {long:?}"
+    );
+}
+
 #[test]
 fn a_file_in_a_mess_comes_out_in_the_layout() {
     let messy = r#"let   coins=40   -- start

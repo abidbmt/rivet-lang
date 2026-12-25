@@ -10,8 +10,8 @@ names. It is one step of `lint`, so a page goes stale in no pull request.
 
 In the folder it asks the same, and what only time makes wrong: a pull request
 said to wait that has landed, a date that has passed, a task under "Start now"
-that runs, a build that has a newer one, a request to the PC that is done or
-has a later one, and a copy that isn't the repository's. Each finding is one
+that runs, a build that has a newer one, a request to the PC that is done, has
+a later one or waits for days, and a copy that isn't the repository's. Each finding is one
 line. The daily run mends them (overhaul/said/README.md in the folder).
 
 A page that tells what was true on its day is left out: docs/changed/,
@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # What was true on its day, and says so.
@@ -124,6 +125,8 @@ class Folder:
         self.overhaul = f"{self.rivet}/overhaul"
         self.trials = f"{self.overhaul}/trials"
         self.here = Files()
+        # What main has is asked anew: a page that is right about the newest merge would look wrong.
+        git("fetch", "--quiet", "origin", "main")
         self.landed = {int(n) for n in re.findall(r"\(#(\d+)\)$", git("log", "--format=%s", "origin/main"), re.M)}
         # Each thread's id, whether it has ended, and its title: the daily run writes them down.
         self.threads = {}
@@ -183,7 +186,7 @@ class Folder:
         for m in re.finditer(r"(?:#|[Pp]ull requests? )(\d{2,4})\b", line):
             near = line[max(0, m.start() - 70):m.end() + 70]
             if int(m[1]) in self.landed and re.search(
-                    r"\bdraft\b|\bit merges\b|\bnot (yet )?merged\b|\b(still|is) open\b|\bonce #|\bwhen #|\buntil #|\bwaits? for #", near):
+                    r"\bdraft\b|\bit merges\b|\bnot (yet )?merged\b|\b(still|is) open\b|\bwhen #|\buntil #|\bwaits? for #", near):
                 self.say(page, n, f"#{m[1]} is on main, and this says it isn't: …{near.strip()}…")
 
     def dates(self, page, n, line):
@@ -229,7 +232,7 @@ class Folder:
                 part = line[3:]
             if part.startswith("Start now"):
                 # "110 sliders in the owner's builds": a task by its number.
-                for m in re.finditer(r"(?<![\d#.:])\b(\d{2,3}) (?=[a-z])", line):
+                for m in re.finditer(r"(?<![\d#.:])(?<!for )(?<!after )(?<!and )\b(\d{2,3}) (?=[a-z])", line):
                     known = self.thread(int(m[1]))
                     if known:
                         what = "runs" if known[0] == "open" else "has ended"
@@ -242,22 +245,31 @@ class Folder:
 
     def builds(self):
         """A build the owner is sent to, and the newest that is theirs."""
-        newest = {}
+        newest, made, file = {}, {}, {}
         with open(f"{self.rivet}/games/places.json", encoding="utf-8") as places:
             for game, of in json.load(places).items():
                 newest[game] = int(re.match(r"\d+", str(of["owner"]["version"]))[0])
+                file[game] = os.path.basename(of["owner"]["file"])
+                made[game] = max(int(re.match(r"\d+", str(build["version"]))[0]) for build in of.values())
         for page in (f"{self.rivet}/state.md", f"{self.trials}/whole/play.md"):
+            told_of = 0
             for n, line in lines(page):
+                # "Not in it yet: the new clouds (#857)", under a build made after it.
+                if m := re.match(r"## .*-(\d{3,4})\.rbxl", line):
+                    told_of = int(m[1])
+                for brings in re.findall(r"#(\d{2,4})\b", line) if re.search(r"\byet\b", line) else []:
+                    if int(brings) in self.landed and int(brings) <= told_of:
+                        self.say(page, n, f"#{brings} is in build {told_of}, and this says it isn't yet")
                 said = [(g, int(v)) for g, v in re.findall(r"\b([a-z]+)-(\d{3,4})(?:\.rbxl|`)", line) if g in newest]
                 for game, version in sorted(set(said)):
                     if version < newest[game] and (game, newest[game]) not in said:
                         self.say(page, n, f"{game}-{version}, and the newest is {game}-{newest[game]}")
-                    elif version > newest[game]:
-                        self.say(page, n, f"{game}-{version}, and places.json has {game}-{newest[game]} as the newest")
-            told = open(page, encoding="utf-8").read()
-            for game, version in newest.items():
-                if version > 500 and f"{game}-{version}" not in told:
-                    self.say(page, 0, f"it doesn't name {game}-{version}, the newest")
+                    elif version > made[game]:
+                        self.say(page, n, f"{game}-{version}, and places.json has only {game}-{made[game]}")
+        told = open(page, encoding="utf-8").read()
+        for game, version in newest.items():
+            if version > 500 and file[game] not in told:
+                self.say(page, 0, f"it doesn't name {file[game]}, the newest {game}")
 
     def queue(self):
         """What waits for the PC though it is done, or a later request of the same thread asks again."""
@@ -278,6 +290,8 @@ class Folder:
             known = self.thread(int(q.split("-")[0]))
             if m and int(m[2]) < last[m[1]]:
                 self.say(f"{folder}/queue/{q}.md", 0, f"waits, and {m[1]}-{last[m[1]]} came after it")
+            elif (days := (time.time() - os.path.getmtime(f"{folder}/queue/{q}.md")) / 86400) > 1:
+                self.say(f"{folder}/queue/{q}.md", 0, f"waits for {days:.0f} days: is it still needed?")
             elif known and known[0] == "resolved":
                 self.say(f"{folder}/queue/{q}.md", 0, f"waits, and its thread \"{known[1]}\" has ended")
             for n, line in lines(f"{folder}/queue/{q}.md"):
@@ -289,7 +303,7 @@ class Folder:
         for copy, of in (("plan.md", "plan.md"), ("games.md", "games.md"), ("pains.md", "pains.md"), ("language-mirror.md", "language.md")):
             with open(f"{self.rivet}/{copy}", encoding="utf-8") as mine:
                 if mine.read() != git("show", f"origin/main:{of}"):
-                    self.say(f"{self.rivet}/{copy}", 0, f"isn't main's {of}")
+                    self.say(f"{self.rivet}/{copy}", 0, f"isn't main's: git show origin/main:{of} > {self.rivet}/{copy}")
 
     def check(self):
         self.pages()
