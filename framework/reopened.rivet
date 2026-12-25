@@ -3,7 +3,7 @@
 -- A game doesn't read it itself.
 
 use rivet.act.{Host, RATE, Screen, Step, Thing}
-use rivet.here.{HereCheck, HereFrame, HereScreen, HereServer, HereTaped, frames_in, said, screen_part}
+use rivet.here.{HereCheck, HereFrame, HereScreen, HereServer, HereTaped, frames_in, said, screen_part, shape_of}
 use rivet.sending.{Sending}
 use rivet.witness.{Scene, scene_of}
 
@@ -83,6 +83,9 @@ pub struct Reopened[N, O, K, H, E] {
     host: Host[N, O, K, H, E]
     lines: [string]
 
+    -- Which types the game had then, by `shape_of`. 0 if that wasn't written down.
+    shape: int = 0
+
     -- The step of this server at which the moment begins: until then everybody stands as they did in its first.
     starts: int = 12 * RATE
     part_sends: Sending[HereServer[N, E]]
@@ -128,8 +131,15 @@ pub struct Reopened[N, O, K, H, E] {
 
     -- In place of the game's own turn, once this player is there.
     fn play(self, player: Player) {
-        let part = self.read()
         let host = self.host
+        let shape = shape_of(host.rules)
+
+        if self.shape != 0 and shape != self.shape {
+            print("HERE types: they are {shape} here, and were {self.shape} then")
+            return
+        }
+
+        let part = self.read()
         let real = host.rules.step
 
         host.rules.step = |thing, at| {
@@ -267,6 +277,11 @@ pub struct Reopened[N, O, K, H, E] {
                     before = check.kept
                     print("HERE at {ago(check.tick)} kept {check.kept}")
                 }
+
+                let (near, _) = self.host.rules.near_sends.read(buffer.fromstring(check.near), 0, nil)
+                let (own, _) = self.host.rules.own_sends.read(buffer.fromstring(check.own), 0, nil)
+                print("HERE me {ago(check.tick)} near {said(near)}")
+                print("HERE me {ago(check.tick)} own {said(own)}")
             }
         }
 
@@ -398,6 +413,18 @@ pub struct ReopenedScreen[N, O, K, H, E] {
     fn tell(self) {
         let part = self.part ?? return
         let at = |ago: number| string.format("%6.2f", part.pressed_ago - ago)
+        var had = ""
+
+        for (i, hands) in self.hands.enumerate() {
+            let words = said(hands)
+
+            -- A hand that turns changes in every step.
+            if i % 15 == 1 and words != had {
+                had = words
+                print("HERE me {string.format("%6.2f", (self.from + i - 1 - self.pressed) / RATE)} hands {words}")
+            }
+        }
+
         print("HERE the screen was {part.size}, {self.frames.len()} frames")
         let seconds: [int: [number]] = [:]
         var before: HereFrame? = nil
