@@ -77,7 +77,7 @@ def strip(film, second, columns, out):
 def taken(build, number):
     """One of a build's six pictures, as the PC brought it, moved away or not."""
     name = f"135-{build}-{number}"
-    there = [path for where in (TOP, f"{TOP}/rivet/overhaul/trials/play-machine/done/*") for path in glob.glob(f"{where}/{name}[.-]*")
+    there = [path for where in (TOP, f"{TOP}/rivet/overhaul/trials/play-machine/done/135-{build}") for path in glob.glob(f"{where}/{name}[.-]*")
              if path.endswith((".jpg", ".png"))]
     if there:
         return max(there, key=os.path.getmtime)
