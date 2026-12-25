@@ -194,16 +194,17 @@ jobs:
           fi
 
       # `servers` mostly waits, so it runs beside the rest.
-      - name: The framework's tests, and those of a run on Roblox's servers
+      - name: The framework's long tests, and those of a run on Roblox's servers
         if: env.SKIP == '' && matrix.part == 'framework'
         working-directory: compiler
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$PR" ]; then export RIVET_LONG=1; fi
-          cargo test --no-run --test act_at_once --test random --test sector --test servers --test ways
+          tests="--test act_at_once --test car --test random --test saving --test sector --test ways --test worlds"
+          cargo test --no-run --test servers $tests
           cargo test --test servers &
-          cargo test --test act_at_once --test random --test sector --test ways
+          cargo test $tests
           wait $!
 
       - name: Every other test
@@ -218,7 +219,7 @@ jobs:
           if [ -n "$ONLY_READERS" ]; then
             files=$(grep -l -E 'examples|docs|\.md|site/|ports|tests/cases' tests/*.rs)
           fi
-          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
+          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|car|random|saving|sector|servers|ways|worlds' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 
