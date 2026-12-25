@@ -2,7 +2,7 @@ use flight.{Body, Inside, Stick, axes, fly, settle, PARTS}
 use pilot.{Helper, fly_to}
 use plane.{Near}
 use units.{STUD, from_dial, from_knots, knots, studs}
-use wheels.{Broke, RUNWAY, Wheels, handle, holds_back, holds_speed, last_mile, on_runway, touch}
+use wheels.{Broke, RUNWAY, Wheels, comes_in, handle, holds_back, holds_speed, on_runway, touch}
 
 -- Off the runway and onto it again, by the white circle.
 
@@ -87,7 +87,7 @@ test("it lands where the circle lies") {
         let broke = goes_on(near, stick)
 
         if i % (if at.X > RUNWAY.X - 1500 and at.X < RUNWAY.X { 60 } else { 300 }) == 0 or broke != nil {
-            print("{i / 60} s: {string.format("%.0f m to go, %.1f knots (%.1f), %.1f m, nose %.1f, alpha %.1f, rests %.2f, throttle %.2f, side %.1f", RUNWAY.X - at.X, knots(near.body.speed.Magnitude), knots(last_mile(near.inside.fuel)), at.Y - RUNWAY.Y, nose_up(near.body), near.inside.alpha, near.wheels.rests, stick.throttle, at.Z - RUNWAY.Z)}")
+            print("{i / 60} s: {string.format("%.0f m to go, %.1f knots (%.1f), %.1f m, nose %.1f, alpha %.1f, rests %.2f, throttle %.2f, side %.1f", RUNWAY.X - at.X, knots(near.body.speed.Magnitude), knots(comes_in(near.inside.fuel)), at.Y - RUNWAY.Y, nose_up(near.body), near.inside.alpha, near.wheels.rests, stick.throttle, at.Z - RUNWAY.Z)}")
         }
 
         expect(broke == nil)
@@ -143,7 +143,9 @@ test("it glides as far as the flight manual says, and comes in as slowly") {
     for fuel in [500, 1500, 3000] {
         let dialled = 125 + 4 * fuel / 453.6
         let (_, alpha, spare) = glides(dialled, 1, fuel, 3)
-        print("{fuel} kg of fuel, {math.round(dialled)} knots, 3 degrees down: {string.format("%.1f degrees to the air, %.0f N of push", alpha, -spare * (7717 + fuel))}")
+        let (_, flatter, _) = glides(dialled + 8, 1, fuel, 3)
+        print("{fuel} kg of fuel, {math.round(dialled)} knots, 3 degrees down: {string.format("%.1f degrees to the air, %.1f with 8 knots more, %.0f N of push", alpha, flatter, -spare * (7717 + fuel))}")
         expect(math.abs(alpha - 13) < 1.2)
+        expect(math.abs(flatter - 11) < 1.2)
     }
 }

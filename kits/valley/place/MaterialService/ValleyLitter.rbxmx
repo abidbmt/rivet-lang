@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX0">
+    <Properties>
+      <string name="Name">ValleyLitter</string>
+      <token name="BaseMaterial">1284</token>
+      <float name="StudsPerTile">17.857</float>
+      <token name="MaterialPattern">0</token>
+      <Content name="ColorMap"><url>rbxassetid://74599662147772</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://81452873306990</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://104946253037635</url></Content>
+    </Properties>
+  </Item>
+</roblox>

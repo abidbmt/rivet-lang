@@ -21,6 +21,10 @@ MATERIALS = [
 
     # The same for terrain: on `Grass` Roblox grows blades of its own, as high as a knee.
     ("ValleyTurf", "turf", LEAFY, 5),
+    ("ValleyStubble", "stubble", LEAFY, 5),
+    ("ValleySoil", "soil", LEAFY, 5),
+    ("ValleyLitter", "litter", LEAFY, 5),
+    ("ValleyYard", "yard", LEAFY, 5),
     ("ValleyIron", "iron", IRON, 1.6),
     ("ValleyCloth", "cloth", CLOTH, 0.6),
 

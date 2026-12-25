@@ -8,9 +8,9 @@ use valley_kit.mesh.{Sheet, Side, lay}
 use numbers.{METRE, SIDE, WEST}
 use valley_kit.squares.{draw_near, put}
 use stands.{Stood}
-use surface.{Face, Surface, patches, surface, under}
+use surface.{Face, STRIP, Surface, patches, surface, under}
 use valley_kit.shade.{Shades, size_of}
-use valley_kit.shapes.{copied, copies, far_shape, skin_of}
+use valley_kit.shapes.{copied, copies, far_shape}
 
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
@@ -27,7 +27,7 @@ value struct Shade {
 }
 
 let DARKS = 8
-let DARKEST = 0.45      -- how much of its light the ground loses in the shade
+let DARKEST = 0.4      -- how much of its light the ground loses in the shade
 
 fn shaded(shade: Shade) -> Color3 {
     let tint = shade.land.tint()
@@ -57,7 +57,12 @@ pub fn sheet_of(made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.
     -- Each corner of a side has its own shade.
     let color_at = |corner: int, land: Land| {
         let at = made.points[corner]
-        let shade = Shade(land: land, light: patches(at.X, at.Z), dark: math.round(shades.at(at.X, at.Z) * DARKS))
+
+        -- At the road's edge it is as light as the road's picture, which has no shades of its own.
+        let near = 1 - math.clamp((math.abs(made.offs[corner]) - STRIP / 2) / 5, 0, 1)
+        let light = math.lerp(patches(at.X, at.Z), 4, near)
+        let dark = shades.at(at.X, at.Z) * DARKS * (1 - near)
+        let shade = Shade(land: land, light: math.round(light), dark: math.round(dark))
 
         if known[shade] == nil {
             sheet.colors.push(shaded(shade))
@@ -78,7 +83,7 @@ pub fn sheet_of(made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.
 }
 
 client fn draw(world: Folder, made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.yAxis)) {
-    await lay(world, "{skin}", sheet_of(made, skin, shades), skin_of("{skin}"))
+    await lay(world, "{skin}", sheet_of(made, skin, shades), "{skin}")
 }
 
 let AT_ONCE = 60        -- things put up in a frame, so that the picture goes on while the valley is made

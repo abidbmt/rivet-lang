@@ -18,7 +18,7 @@ use voice.{too_low, too_slow}
 use world.{all_of_it, build_world, drawn_at, move_world, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
-use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed}
+use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
 use legs.{Legs, legs, show_legs}
 
 -- One F-16 to fly, and a grey one to hunt.
@@ -414,10 +414,10 @@ client fn over_sill(there: Vector3) -> Vector3 {
     level * math.sqrt(1 - lowest * lowest) + Vector3(0, lowest, 0)
 }
 
-client fn stand(id: int, at: CFrame, inside: Inside, seen: bool) {
+client fn stand(id: int, at: CFrame, body: Body, inside: Inside, seen: bool) {
     let its = feet[id] ?? legs()
     feet[id] = its
-    show_legs(its, at, inside, seen)
+    show_legs(its, at, body, inside, seen)
 }
 
 client fn wave(at: number) -> number {
@@ -474,7 +474,7 @@ client fn draw(dt: number) {
         let metres = (shown.at - body.at).Magnitude * STUD
         heard.push((thing.id, shown, thing.track.near.gun.fires))
         show_jet(its, place_of(shown), shown, thing.track.near.inside, metres, far, dt)
-        stand(thing.id, place_of(shown), thing.track.near.inside, metres < 2000)
+        stand(thing.id, place_of(shown), shown, thing.track.near.inside, metres < 2000)
 
         let wake = wakes[thing.id] ?? Wake()
         wakes[thing.id] = wake
@@ -563,7 +563,7 @@ client fn draw(dt: number) {
     if let own = mine {
         sit_in(own, inside_view and near.wreck == 0)
         show_jet(own, at, body, near.inside, 0, far, dt)
-        stand(plane.id, at, near.inside, not inside_view or near.wreck > 0)
+        stand(plane.id, at, body, near.inside, not inside_view or near.wreck > 0)
     }
 
     let felt_now = Near(body: body, inside: near.inside, stick: near.stick, pilot: near.pilot, gun: near.gun)
@@ -609,14 +609,18 @@ client fn draw(dt: number) {
     let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
     ring = points
     let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
-    show_news(if os.clock() < news_until { news } else { ring_says }, warning)
+    show_news(if os.clock() < news_until and not near.wheels.down { news } else { ring_says }, warning)
 
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
     let through = camera.CFrame.LookVector.Angle(at.LookVector) < math.rad(26)
     let shown_on = if not inside_view { Shown.Outside } else if through { Shown.Glass } else { Shown.Helmet }
     show_sight(shown_on, camera, points, its, beside, near.gun, os.clock() - hit_at)
+
+    -- Haven's mark is for who comes from afar: before the runway it would lie on it, and over it jump behind.
     let runway = (RUNWAY + Vector3(-1150, 0, 0)) / STUD - body.at
-    let shows_home = near.wheels.rests == 0 and (near.wheels.down or near.inside.fuel < 500)
+    let near_it = runway.Magnitude * STUD < 2500 and (runway.Unit.Dot(at.LookVector) > 0.8 or on_runway(body.at * STUD))
+    let comes_home = (near.wheels.down and throttle < 0.77) or near.inside.fuel < 500
+    let shows_home = near.wheels.rests == 0 and comes_home and not near_it
     let marked = seen.copy()
 
     if shows_home {
@@ -671,11 +675,13 @@ client fn landing_says(near: Near) -> string {
             return "The wheels come out below 300 knots: {if by_mouse { "Z for less power, Space to brake" } else { "right stick down for less power, LT to brake" }}"
         }
 
-        if self_power {
+        if self_power or not was_down {
             return if by_mouse and far > 700 { "Lay the white circle on the runway's near end. The throttle holds the speed by itself" } else if by_mouse { "Over the runway move the circle slowly to its far end" } else if far > 700 { "Fly the small ring on the glass to the runway's near end. The throttle holds the speed by itself" } else { "Over the runway pull a little, until it hardly sinks" }
         }
 
-        return "{if by_mouse { "G" } else { "B" }}: wheels in"
+        -- Who takes off to the east has Haven's mountain before the nose, and flat land to the right of it.
+        let mountain = near.body.speed.X > 0 and math.abs(near.body.at.Z * STUD - RUNWAY.Z) < 1500
+        return "{if by_mouse { "G" } else { "B" }}: wheels in{if mountain { ". Then to the right, past the mountain" } else { "" }}"
     }
 
     if speed > 1.5 and throttle < 0.5 {
