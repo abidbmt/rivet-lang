@@ -44,7 +44,7 @@ The large games lie in one invented country, today or in the near future: no rea
 
 ## Before the owner gets it
 
-1. Film three minutes as somebody who opens it for the first time and reads nothing but the screen. Watch all of it.
+1. Film three minutes as somebody who opens it for the first time and reads nothing but the screen. Watch all of it. Its first picture shows where to go, and who goes with them.
 2. Write down its five worst things in the owner's words: stupid, boring, silent, broken, where do I go? Mend them and film again.
 3. Measure in the same film: frames a second, the loudest moment, and how long until there is something to decide.
 4. Somebody who hasn't seen the code looks at it. Who builds never judges.

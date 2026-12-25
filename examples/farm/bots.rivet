@@ -1679,6 +1679,6 @@ test("behind the black of a game that still loads nobody walks or fires, and nob
     }
 
     hold(ana, .W)
-    await task.wait(3)
+    await task.wait(1.2)
     expect((hers.near.body.at - from).Magnitude > METRE and hers.kept().came > 0 and reads(hers))
 }

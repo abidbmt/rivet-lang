@@ -10,7 +10,7 @@ use sounds.{BREATH, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, SOUNDS}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
-let OPEN = Vector3(-8, 0, 34)      -- metres: grass, with nothing in the way
+let OPEN = Vector3(0, 0, 34)      -- metres: grass, with nothing in the way
 
 test fn alone() -> (Player, Soldier) {
     numbers.fighting.a_side = 0
