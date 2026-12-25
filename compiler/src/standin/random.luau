@@ -1189,6 +1189,11 @@ return function(S, args, load_script)
 		for _, r in remotes do
 			table.clear(r.sent)
 		end
+		for side in mines do
+			if side.gone then
+				mines[side] = nil
+			end
+		end
 		for i, r in rec do
 			if r.side.gone then
 				rec[i] = nil
@@ -1320,7 +1325,11 @@ return function(S, args, load_script)
 			minutes[n - 1].kinds, minutes[n - 1].her_kinds, minutes[n - 1].waits = nil, nil, nil
 		end
 		minutes[n] = got
+		-- At once, and not with all the rest at the end: a pipe gives on what is
+		-- printed 4,096 bytes at a time.
 		say("minute", n, #list, got.step, got.memory, got.instances, got.waiting, got.listening, got.hers, got.her_waiting, got.heard)
+		print(table.remove(lines))
+		print(string.rep(" ", 4096))
 		own += real_clock() - t
 	end
 	-- What still rises after the first quarter of an hour: the middle of each
@@ -1339,19 +1348,19 @@ return function(S, args, load_script)
 			table.sort(all)
 			return (all[5] + all[6]) / 2
 		end
-		local function rises(of: (any) -> number, least: number): (number?, number?)
-			local was, first = -math.huge, nil
+		local function rises(of: (any) -> number, least: number): string?
+			local was, first, last = -math.huge, nil, 0
 			for from = 16, n - 9, 10 do
 				local now = middle(from, of)
 				if now <= was then
 					return nil
 				end
-				was, first = now, first or now
+				was, first, last = now, first or now, from
 			end
 			if was - first < math.max(first * 0.1, least) then
 				return nil
 			end
-			return first, was
+			return `{math.round(first * 10) / 10} in minutes 16 to 25, {math.round(was * 10) / 10} in minutes {last} to {last + 9}`
 		end
 		local function most(kinds, from): string
 			local kind, by = "nothing by name", 0
@@ -1373,20 +1382,20 @@ return function(S, args, load_script)
 			{ "memory, in MB", "memory", 5 },
 			{ "a step of the server, in ms", "step", 0.2 },
 		} do
-			local from, to = rises(function(m)
+			local rose = rises(function(m)
 				return m[one[2]]
 			end, one[3])
-			if from then
+			if rose then
 				local what = if one[5] then `, {most(one[5], one[4])}` else ""
-				fault("grows", `{one[1]}: {math.round(from * 10) / 10} after 15 minutes, {math.round(to * 10) / 10} at the end{what}`)
+				fault("grows", `{one[1]}: {rose}{what}`)
 			end
 		end
 		for name in at_last.sizes do
-			local from, to = rises(function(m)
+			local rose = rises(function(m)
 				return m.sizes[name] or 0
 			end, 10)
-			if from then
-				fault("grows", string.format("%s: %d after 15 minutes, %d at the end", name, from, to))
+			if rose then
+				fault("grows", `{name}: {rose}`)
 			end
 		end
 	end
