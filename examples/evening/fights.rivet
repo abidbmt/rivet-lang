@@ -272,6 +272,63 @@ test("nobody aims or fires at somebody behind a wall, a hedge or a corner, thoug
     expect(through > 3 and frame * 4 <= through)
 }
 
+-- She runs from one place to another before him and stands there. How many shots he fires while she runs and in the three
+-- seconds after, how many of those go through boards, and how many he fires in the five seconds after that.
+fn loses(evening: Evening, ana: Player, him: Trooper, from: Vector3, seen: Vector3, to: Vector3) -> (int, int, int) {
+    let _ = await faces(evening, ana, him, from, seen, 4)
+    let her = evening.men.find(|man| man.player == ana)!
+    let body = arena.of(ana)[1].near.body
+    let his = arena.at.thing(him.id)!
+    let boards: [bool] = []
+
+    arena.overheard.push(|_, sound| {
+        if let Shot(of, _, muzzle, way) = sound {
+            if of == him.id {
+                boards.push((field.struck(muzzle, muzzle + way * (body.at - muzzle).Magnitude)?.wood ?? 0) > 0)
+            }
+        }
+    })
+
+    let way = (to - seen).Unit * 5
+    let runs = math.floor((to - seen).Magnitude / 5 * RATE)
+
+    for step in 1..runs {
+        her.struck = evening.clock + 1000
+        him.struck = -1000
+        him.task = .Post(at_farm(from), (to - from).Unit, false)
+        his.near.body.at = at_farm(from)
+        body.at = at_farm(seen + way * (step / RATE))
+        body.velocity = way * METRE
+        await task.wait(1 / RATE)
+    }
+
+    let _ = await faces(evening, ana, him, from, to, 3)
+    let _ = arena.overheard.pop()
+    let (later, _, _) = await faces(evening, ana, him, from, to, 5)
+    (boards.len(), boards.count(|one| one), later)
+}
+
+test("one of theirs fires a moment longer through the boards behind which somebody ran, and not through stone") {
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    await task.wait(1)
+    let _ = add_band(evening, .Farm, at_farm(Vector3(0, 0, 10)), 1)
+
+    for _ in 1..30 {
+        arena.of(ana)[1].near.body.at = at_farm(Vector3(-6, 0, 30))
+        await task.wait(0.1)
+    }
+
+    let him = evening.men.find(|man| man.side == .North)!
+
+    -- Past the barn's corner, and past the house's.
+    for (from, seen, to, wood) in [(Vector3(-14, 0, 2), Vector3(-8.5, 0, -12), Vector3(-8.5, 0, -20), true), (Vector3(18, 0, 8), Vector3(18, 0, -9), Vector3(10, 0, -12), false)] {
+        let (after, boards, later) = await loses(evening, ana, him, from, seen, to)
+        print("{after} shots after she ran, {boards} of them through boards, and {later} later")
+        expect((boards > 0) == wood and boards <= 6 and later == 0)
+    }
+}
+
 -- She is behind the yard's south wall, so low, and he twelve metres before it. For how many of six seconds he sees her,
 -- once he has had one to look again.
 fn seen_over(evening: Evening, her: Trooper, him: Trooper, crouch: number) -> int {

@@ -72,7 +72,9 @@ fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
             return nil
         }
 
-        worth += (if toward(spot.at, foe.at).Dot(spot.cover ?? Vector3.zero) > 0.5 { 10 } else { -14 }) / foes.len()
+        -- Boards hide him, and stop nothing.
+        let covers = toward(spot.at, foe.at).Dot(spot.cover ?? Vector3.zero) > 0.5
+        worth += (if not covers { -14 } else if spot.boards { -4 } else { 10 }) / foes.len()
     }
 
     worth

@@ -6,6 +6,7 @@ use people.{Evening, Trooper}
 use soldier.{Soldier}
 use rivet.spring.{Spring, settled}
 use rivet.walk.{Walker}
+use war_kit.between.{THROUGH, past_leaves, ran_behind, walled}
 use war_kit.{Field}
 
 -- What the hands of a program do with an enemy: up over the wall and down behind it, the gun on him, and bursts. Whom
@@ -39,6 +40,10 @@ pub struct Aim {
     open: bool = false
     feet: Vector3 = Vector3.zero
     sees: bool = false
+
+    -- How the other went when last seen, and the step at which he ran behind boards before his eyes.
+    goes: Vector3 = Vector3.zero
+    behind: int = -100000
 
     -- Whether a gun on the knee gets there too.
     knee: bool = true
@@ -90,39 +95,29 @@ fn looks_along(body: Walker) -> Vector3 {
     CFrame.fromOrientation(body.pitch, body.yaw, 0).LookVector
 }
 
-let BESIDE = 0.1 * METRE
-
--- Whether a wall takes the bullet well before it is there. The muzzle is lower than the eye, and before it.
-fn walled(field: Field, eye: Vector3, way: Vector3, far: number) -> bool {
-    let muzzle = eye + way * 0.8 * METRE - Vector3(0, 0.12 * METRE, 0)
-
-    -- Close to a wall the bullet comes from the eye: the gun is drawn in.
-    if field.free(eye, eye + way * METRE) < 1 or field.free(muzzle, muzzle + way * far * 0.9) < 1 {
-        return true
-    }
-
-    -- He sways and steps before the round is off, so the first metres are a hand wider on both sides.
-    let aside = way.Cross(Vector3.yAxis).Unit * BESIDE
-
-    [aside, -aside].any(|off| field.free(muzzle + off, muzzle + off + way * math.min(far * 0.9, 4 * METRE)) < 1)
-}
-
 -- Whether he sees the place he would aim at. Between two looks of the eyes the other one may have gone behind something:
 -- then the place is the edge where that was.
-fn look_along(who: Trooper, field: Field, aim: Aim, at: Vector3) {
+fn look_along(who: Trooper, field: Field, aim: Aim, at: Vector3, tick: int) {
     let eye = at + Vector3(0, numbers.man.walking.eye_high * METRE, 0)
     let up = Vector3(0, who.foe_up * METRE, 0)
     let body = if who.foe_seen { arena.at.thing(who.foe)?.near.body } else { nil }
+    let saw = aim.sees and aim.foe == who.foe
     aim.sees = body != nil and field.sees(eye, body.at + up)
 
     if aim.sees {
         aim.feet = body!.at
-    } else if aim.foe != who.foe or (aim.feet - who.foe_at).Magnitude > 3 * METRE {
+        aim.goes = body!.velocity
+        aim.behind = -100000
+    } else if let there = if saw { ran_behind(field, eye, aim.feet + up, aim.goes) } else { nil } {
+        aim.feet = there - up
+        aim.behind = tick
+    } else if aim.foe != who.foe or (tick - aim.behind > THROUGH * RATE and (aim.feet - who.foe_at).Magnitude > 3 * METRE) {
         aim.feet = who.foe_at
+        aim.behind = -100000
     }
 
     let mark = aim.feet + up
-    aim.open = aim.sees or field.sees(eye, mark)
+    aim.open = aim.sees or field.sees(eye, mark) or tick - aim.behind < THROUGH * RATE
 
     let low = eye - Vector3(0, numbers.man.walking.crouch_down * METRE, 0)
     aim.knee = aim.open and not walled(field, low, (mark - low).Unit, (mark - low).Magnitude)
@@ -161,7 +156,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let changed = aim.foe != who.foe
 
     if changed or (tick + who.id) % LOOKS_EVERY == 0 {
-        look_along(who, field, aim, body.at)
+        look_along(who, field, aim, body.at, tick)
     }
 
     -- He may know where the other one is, by a mate or from before, but with a wall between them his rifle stays down.
@@ -290,10 +285,11 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     let wide = math.atan(0.3 / far) + miss
+    let through = tick - aim.behind < THROUGH * RATE
 
     if aim.burst == 0 {
         -- Nothing between the gun and near him: along a wall the wall's own edge is in the way, not only right before it.
-        if turned > wide or walled(field, from, way, mark.Magnitude) or mate_ahead(evening, who, from, from + mark) {
+        if turned > wide or walled(field, from, way, mark.Magnitude, through) or past_leaves(field, from, from + mark) or mate_ahead(evening, who, from, from + mark) {
             return true
         }
 
@@ -308,7 +304,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     if rifle.next <= 0 and turned < wide * 2 {
-        if walled(field, from, looks_along(body), mark.Magnitude) or mate_ahead(evening, who, from, from + mark) {
+        if walled(field, from, looks_along(body), mark.Magnitude, through) or mate_ahead(evening, who, from, from + mark) {
             aim.burst = 0
             return true
         }

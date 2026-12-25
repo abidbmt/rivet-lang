@@ -26,7 +26,6 @@ What the bots do, each with its test in battle.rivet:
 | [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes. They are what stops a body and a bullet, and nobody sees them |
 | [kits/war/](../../kits/war) | What the farm shares with the [evening](../evening/README.md): the farmhouse and the barn as boxes, the shapes that are seen instead, which of them stands on which box, which boxes a bullet goes through, where the ground is mud or track, the uniforms, the hands' clips, and where each sound lies in the one uploaded file |
 | [dressed.rivet](dressed.rivet) | Each player's machine putting the shapes up. A box that moves takes its shape along |
-| [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
 | [stood.rivet](stood.rivet) | Tests that what is drawn stands where its box is |
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
 | [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |

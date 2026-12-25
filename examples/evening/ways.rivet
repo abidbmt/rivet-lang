@@ -13,6 +13,9 @@ pub struct Spot {
 
     -- The way to what one crouches behind here and fires over, or `nil` in the open.
     cover: Vector3? = nil
+
+    -- Whether that is only boards: they hide him, and a bullet goes through.
+    boards: bool = false
     place: Place? = nil
 }
 
@@ -114,7 +117,7 @@ pub struct Ways {
     far: [number] = []
     before: [int] = []
 
-    fn add(self, at: Vector3, cover: Vector3?, apart: number, place: Place?) {
+    fn add(self, at: Vector3, cover: Vector3?, apart: number, place: Place?, boards: bool = false) {
         for i in self.near(at, 1) {
             let spot = self.spots[i]
 
@@ -127,7 +130,7 @@ pub struct Ways {
             return
         }
 
-        self.spots.push(Spot(at: at, cover: cover, place: place))
+        self.spots.push(Spot(at: at, cover: cover, boards: boards, place: place))
         self.came.push(0)
         self.far.push(0)
         self.before.push(0)
@@ -367,7 +370,7 @@ fn add_covers(ways: Ways) {
             for i in 1..count {
                 let off = along * (long * ((i - 0.5) / count - 0.5)) + side * (math.abs(side.Dot(half)) + 0.42 * METRE)
                 let at = box.at + box.outward(off)
-                ways.add(Vector3(at.X, box.bottom, at.Z), box.outward(-side), 1.2, place)
+                ways.add(Vector3(at.X, box.bottom, at.Z), box.outward(-side), 1.2, place, boards: box.wood > 0)
             }
         }
     }
