@@ -28,6 +28,7 @@ let LOOKS = 0.1             -- seconds from one look at the pictures to the next
 let GROWS = 0.1             -- MB more for pictures than before: new ones came. One of 256 pixels takes 0.17
 let LAST = 0.25             -- how much of the bar that wait has
 let RESTLESS = 3.0          -- seconds it waits for long frames to end at most: a slow device has them all the time
+let PAUSES = 0.3            -- seconds without fetching, before it opens: a finished picture on its way paused 0.13 at most
 let FETCHES = 10            -- seconds it waits at most while Roblox fetches: a finished picture of 4,096 pixels took 7
 let GIVES_BACK = 0.2        -- how much of its memory a picture that was only fetched gives back at once: a quarter, in the next frame
 let KEEPS = 0.15            -- seconds until what grew and gave nothing back is one that the device has finished
@@ -140,7 +141,7 @@ pub struct Pictures {
 
     -- Whether nothing comes any more. What Roblox has finished before says so in no other way.
     fn quiet(self, now: number) -> bool {
-        now - math.max(self.busy_at, self.grew_at) > CALM
+        now - self.busy_at > PAUSES and now - self.grew_at > CALM
     }
 }
 
