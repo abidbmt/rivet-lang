@@ -1,0 +1,39 @@
+use track.{Track}
+use car.{Car}
+
+-- The race's rules: where everybody starts, how far it goes, and who is ahead.
+pub let LAPS = 3
+
+-- Where the car that starts in this place stands: behind the line, two in a row, the first in front.
+pub fn grid(track: Track, place: int) -> (number, number) {
+    let row = (place - 1) // 2
+    (track.length - 70 - row * 55, if place % 2 == 1 { -22 } else { 22 })
+}
+
+-- They start behind the line, so the first lap begins one length on.
+pub fn goal(track: Track) -> number {
+    track.length * (LAPS + 1)
+}
+
+pub fn lap_of(track: Track, car: Car, laps: int = LAPS) -> int {
+    math.clamp(math.floor(car.s / track.length), 1, laps)
+}
+
+-- Which place a car is in. Who has finished is ahead of all who haven't.
+pub fn place_of(cars: [Car], done: [int], me: int) -> int {
+    for (at, seat) in done.enumerate() {
+        if seat == me {
+            return at
+        }
+    }
+
+    var place = 1
+
+    for (i, car) in cars.enumerate() {
+        if i != me and car.there and (car.s > cars[me].s or done.any(|seat| seat == i)) {
+            place += 1
+        }
+    }
+
+    place
+}

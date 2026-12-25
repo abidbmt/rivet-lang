@@ -1,0 +1,28 @@
+use numbers.{STEER_TIME, STEER_BACK, GRIP, SLIP_BEST, SPRING, DAMP, LEANS}
+
+-- What makes one car drive another way than the next: a car with other numbers is another `Tune`.
+
+pub struct Tune {
+    -- Seconds until the wheel is all the way round, and back.
+    round_in: number = STEER_TIME
+    back_in: number = STEER_BACK
+
+    -- How far a full turn goes, 1 for where a tyre holds the most.
+    lock: number = 1
+
+    -- What the tyres hold of the weight on them, how far askew they hold the most, and how much of it is lost when they
+    -- slip further.
+    grip: number = GRIP
+    best: number = SLIP_BEST
+    falls: number = 1.5
+    steep: number = 1.7320508
+
+    -- How hard the body is to turn, 1 for as it is, its springs, their dampers, and how much it leans and dives.
+    heavy: number = 1
+    spring: number = SPRING
+    damp: number = DAMP
+    leans: number = LEANS
+
+    -- How hard the computer may turn the wheels against a swing: less for a light car on stiff tyres.
+    calms: number = 1
+}

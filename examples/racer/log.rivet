@@ -1,0 +1,239 @@
+use world.{copied}
+use net.{Client, Server}
+use rig.{Frame, Race, View}
+use meter.{Sums, measure, report, part}
+
+-- The measured version of the game: each player's machine tells the server every second what it drew, and
+-- the server holds it against what was true, as the test off Roblox does.
+pub let MEASURE = false
+
+-- How long one measured part is, in seconds.
+let LONG = 20
+
+struct Told {
+    frames: [Frame] = []
+    costs: [number] = []
+    slow: int = 0
+}
+
+client let saw: [(int, int)] = []
+client var rows: [Frame] = []
+client var costs: [number] = []
+client var masks: [int] = []
+client var since = 0.0
+client var moved_to = 0
+
+fn put(b: buffer, at: int, v: Vector3) {
+    buffer.writef32(b, at, v.X)
+    buffer.writef32(b, at + 4, v.Y)
+    buffer.writef32(b, at + 8, v.Z)
+}
+
+fn get(b: buffer, at: int) -> Vector3 {
+    Vector3(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
+}
+
+-- After each frame. `cost` is how long the game's own work for it took, in seconds.
+pub client fn drew(client: Client, stepped: bool, dt: number, cost: number) {
+    if not MEASURE {
+        return
+    }
+
+    if stepped {
+        for (i, j, _) in client.world.hits {
+            saw.push((client.tick, i * 10 + j))
+        }
+    }
+
+    rows.push(Frame(
+        tick: client.tick + client.left,
+        shown: dt,
+        at: client.drawn.map(|eased| eased.at),
+        shoved: client.world.cars.map(|car| car.shoved),
+        speed: client.world.cars.map(|car| car.speed),
+    ))
+
+    costs.push(cost)
+    var mask: int = 0
+
+    for (i, car) in client.world.cars.enumerate() {
+        if car.there {
+            mask += bit32.lshift(1, i - 1)
+        }
+    }
+
+    masks.push(mask)
+    since += dt
+
+    if since > 0.5 {
+        since = 0
+        send(client)
+    }
+}
+
+client fn send(client: Client) {
+    let wire = ReplicatedStorage.FindFirstChild("Log") as? RemoteEvent ?? return
+    let b = buffer.create(rows.len() * 330 + saw.len() * 5 + client.moves.len() * 4 + 20)
+    buffer.writeu16(b, 0, rows.len())
+    buffer.writeu16(b, 2, saw.len())
+    let moves = client.moves.len() - moved_to
+    buffer.writeu16(b, 4, moves)
+    var at = 6
+
+    for (k, row) in rows.enumerate() {
+        buffer.writef64(b, at, row.tick)
+        buffer.writef32(b, at + 8, row.shown)
+        buffer.writef32(b, at + 12, costs[k])
+        buffer.writeu8(b, at + 16, masks[k])
+        at += 17
+
+        for (i, place) in row.at.enumerate() {
+            if bit32.btest(masks[k], bit32.lshift(1, i - 1)) {
+                put(b, at, place)
+                put(b, at + 12, row.shoved[i])
+                put(b, at + 24, row.speed[i])
+                at += 36
+            }
+        }
+    }
+
+    for (tick, pair) in saw {
+        buffer.writeu32(b, at, tick)
+        buffer.writeu8(b, at + 4, pair)
+        at += 5
+    }
+
+    for k in 1..moves {
+        buffer.writef32(b, at, client.moves[moved_to + k])
+        at += 4
+    }
+
+    moved_to = client.moves.len()
+    rows = []
+    costs = []
+    masks = []
+    saw.clear()
+    wire.FireServer(buffer.readstring(b, 0, at))
+}
+
+var race: Race? = nil
+let told: [int: Told] = [:]
+
+fn fresh(server: Server) -> Race {
+    Race(server: server, seconds: LONG)
+}
+
+-- After each step of the server.
+pub fn stepped(server: Server) {
+    if not MEASURE {
+        return
+    }
+
+    let now = race ?? fresh(server)
+    race = now
+    now.truth[server.tick] = server.world.cars.map(|car| copied(car))
+
+    for (i, j, _) in server.world.hits {
+        let pair = i * 10 + j
+
+        if now.hits[pair] == nil {
+            now.hits[pair] = []
+        }
+
+        now.hits[pair]!.push(server.tick)
+    }
+}
+
+pub fn hear(server: Server, who: int, count: int, data: string) {
+    let now = race ?? return
+    let b = buffer.fromstring(data)
+    let it = told[who] ?? Told()
+    told[who] = it
+
+    if not now.screens.any(|view| view.client.me == who) {
+        now.screens.push(View(client: Client(way: .Together, track: server.track, me: who, lag: 0)))
+    }
+
+    let view = now.screens.find(|view| view.client.me == who)!
+    var at = 6
+
+    for _ in 1..buffer.readu16(b, 0) {
+        let tick = buffer.readf64(b, at)
+        let dt = buffer.readf32(b, at + 8)
+        it.costs.push(buffer.readf32(b, at + 12))
+
+        if dt > 0.025 {
+            it.slow += 1
+        }
+
+        let mask = buffer.readu8(b, at + 16)
+        let frame = Frame(tick: tick, shown: tick, at: [], shoved: [], speed: [])
+        at += 17
+
+        for i in 1..count {
+            if bit32.btest(mask, bit32.lshift(1, i - 1)) {
+                frame.at.push(get(b, at))
+                frame.shoved.push(get(b, at + 12))
+                frame.speed.push(get(b, at + 24))
+                at += 36
+            } else {
+                frame.at.push(Vector3.zero)
+                frame.shoved.push(Vector3.zero)
+                frame.speed.push(Vector3.zero)
+            }
+        }
+
+        -- Only where the truth is known.
+        if now.truth[math.floor(tick) - 1] != nil or view.frames.len() > 0 {
+            view.frames.push(frame)
+        }
+    }
+
+    for _ in 1..buffer.readu16(b, 2) {
+        let pair = buffer.readu8(b, at + 4)
+
+        if view.saw[pair] == nil {
+            view.saw[pair] = []
+        }
+
+        view.saw[pair]!.push(buffer.readu32(b, at))
+        at += 5
+    }
+
+    for _ in 1..buffer.readu16(b, 4) {
+        view.client.moves.push(buffer.readf32(b, at))
+        at += 4
+    }
+}
+
+-- The part so far as lines, then a new part. `nil` when nobody told anything.
+pub fn results(server: Server, name: string) -> string? {
+    let now = race ?? return nil
+
+    if now.screens.len() == 0 {
+        race = nil
+        return nil
+    }
+
+    let lines: [string] = []
+
+    let drawn = now.screens[1].frames.len() / LONG
+    let sums = Sums(fps: math.max(drawn, 10))
+    measure(now, server.track, sums)
+    lines.push(report("{name}, {one(drawn)} frames a second", sums))
+
+    for (who, it) in told {
+        lines.push("seat {who}: frames over 25 ms {it.slow} of {it.costs.len()}; the game's own work in a frame {one(part(it.costs, 0.5) * 1000)} ms, {one(part(it.costs, 0.99) * 1000)} at 99%, {one(part(it.costs, 1) * 1000)} at most")
+    }
+
+    for (who, _) in told.copy() {
+        told.remove(who)
+    }
+
+    race = nil
+    lines.join("\n")
+}
+
+fn one(value: number) -> string {
+    string.format("%.1f", value)
+}

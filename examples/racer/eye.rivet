@@ -1,0 +1,104 @@
+use track.{Track}
+use car.{Car}
+use ease.{Eased}
+
+-- The camera behind the car. It looks where the car goes, a little toward its nose, and stands on the road's
+-- own up, so that a loop and a wall look like a floor.
+
+client var up = Vector3(0, 1, 0)
+client var way = Vector3(0, 0, -1)
+client var back = 0.0
+
+-- The seat's own way and up: the driver's neck takes the finest shaking out.
+client var seat_way = Vector3(0, 0, -1)
+client var seat_up = Vector3(0, 1, 0)
+client var kick = Vector3(0, 0, 0)
+client var before = 0.0
+client var inside = false
+
+-- How it stands behind the car: how far, how high, how much it looks along the nose rather than along the way, how
+-- quickly it comes round, and how far it sees to the sides.
+struct Stand {
+    far: number
+    high: number
+    nose: number
+    quick: number
+    wide: number
+}
+
+let STANDS = [
+    Stand(far: 12.5, high: 4.1, nose: 0.2, quick: 12, wide: 66),
+    Stand(far: 14, high: 4.2, nose: 0.85, quick: 9, wide: 66),
+    Stand(far: 25, high: 9.5, nose: 0.1, quick: 7, wide: 62),
+]
+
+client var stand = 1
+
+-- One of three places behind the car, or 4 for the car itself.
+pub client fn stand_at(choice: int) {
+    inside = choice == 4
+    stand = if inside { 1 } else { choice }
+}
+
+-- A touch or a hard landing moves the view.
+pub client fn bump(by: Vector3) {
+    kick += by
+}
+
+-- Whether one looks out of the seat.
+pub client fn sits_in() -> bool {
+    inside
+}
+
+-- A new car, or one put back on the road: straight there.
+pub client fn cut(car: Car, track: Track) {
+    let (_, _, road) = track.frame(car.s)
+    up = road
+    way = car.look
+    seat_way = car.look
+    seat_up = car.up
+}
+
+-- `over` is how far above its place the car is drawn.
+pub client fn look(eased: Eased, over: Vector3, car: Car, track: Track, dt: number) {
+    let camera = workspace.CurrentCamera ?? return
+
+    if inside {
+        -- Bolted to the car: every bump, dive and lean is seen.
+        kick *= math.exp(-10 * dt)
+        let soft = 1 - math.exp(-22 * dt)
+        seat_way = (seat_way + (eased.look - seat_way) * soft).Unit
+        seat_up = (seat_up + (eased.up - seat_up) * soft).Unit
+        let at = eased.at + over + eased.up * 1.8 + eased.look * 0.45 + kick * 0.3
+        camera.CameraType = .Scriptable
+        camera.FieldOfView = 72 + 12 * math.clamp(car.speed.Magnitude / 720, 0, 1)
+        camera.CFrame = CFrame.lookAt(at, at + seat_way * 40 - seat_up * 2, seat_up)
+        return
+    }
+
+    let it = STANDS[stand]
+    let (_, floor, _) = track.above(eased.at, car.s)
+    let fast = car.speed.Magnitude
+    let sure = math.clamp((fast - 15) / 60, 0, 1)
+    let goes = if fast > 5 { car.speed.Unit } else { eased.look }
+
+    -- Where a car tumbles, the view goes on with it and doesn't turn over.
+    let stands = math.clamp((eased.up.Dot(floor) - 0.4) * 3, 0, 1)
+    let nose = 1 - sure * (1 - it.nose * stands)
+    let wish = (eased.look * nose + goes * (1 - nose)).Unit
+
+    -- As quick as the road turns under it: a slow camera swims in a loop.
+    up = (up + (floor - up) * (1 - math.exp(-9 * dt))).Unit
+    way = (way + (wish - way) * (1 - math.exp(-it.quick * dt))).Unit
+    let level = (way - up * way.Dot(up)).Unit
+    let pushed = if dt > 0 { (fast - before) / dt } else { 0 }
+    before = fast
+    back = math.lerp(back, math.clamp(pushed * 0.02, -2.5, 3), (1 - math.exp(-5 * dt)))
+    kick *= math.exp(-10 * dt)
+    let far = it.far + back + fast * 0.004
+    let at = eased.at - level * far + up * it.high + kick
+    let to = eased.at + level * 40 + up * 2
+    camera.CameraType = .Scriptable
+    camera.FieldOfView = it.wide + 26 * math.clamp(fast / 720, 0, 1) ^ 1.5
+    camera.CFrame = CFrame.lookAt(at, to, up)
+}

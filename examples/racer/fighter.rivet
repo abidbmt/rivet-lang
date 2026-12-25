@@ -1,0 +1,120 @@
+use track.{Track}
+use car.{Car, Hands}
+use driver.{Driver}
+
+-- How often, a step, it turns the wheel over or brakes hard right beside another: what is hardest to draw.
+pub let FEINT = 0
+pub let BRAKES = 0
+
+fn quantised(steer: number, keys: bool) -> number {
+    if not keys {
+        return math.round(steer * 120) / 120
+    }
+
+    if steer > 0.15 { 1 } else if steer < -0.15 { -1 } else { 0 }
+}
+
+-- One that races and leans on whoever is nearest: into them, beside them, away, over them. `keys` steers as a
+-- keyboard does, all or nothing. `wild` slides and jumps too.
+pub struct Fighter {
+    random: Random
+    speed: number
+    keys: bool
+    wild: bool
+    driver: Driver
+    until_tick: int = 0
+    aim: number = 0
+    hop: int = 0
+    skid: number = 0
+    flip: int = 0
+    flip_to: number = 0
+    stop: int = 0
+
+    -- While this is on it drives in its own lane and leaves the others alone.
+    calm: bool = false
+    lane: number = 0
+
+    -- For how many steps it has pushed somebody, and until which step it leaves them alone after that.
+    pushed: int = 0
+    rests: int = 0
+
+    -- Until which step it makes a mistake: it brakes too late.
+    errs: int = 0
+
+    -- `then` is where it saw the others a moment ago, how far along and across the road; `ago` in seconds.
+    fn hold(self, tick: int, me: int, car: Car, track: Track, then: [(number, number)], ago: number) -> Hands {
+        let held = Hands()
+        let (_, _, my_u) = track.above(car.at, car.s)
+        let my_s = car.s
+        let random = self.random
+        var best = 1e9
+        var other_s = my_s
+        var other_u = my_u
+        var middle = 0.0
+
+        for (j, (o_s, o_u)) in then.enumerate() {
+            let ran = o_s + self.speed * ago
+            middle += ran / then.len()
+
+            if j != me and math.abs(ran - my_s) + math.abs(o_u - my_u) < best {
+                best = math.abs(ran - my_s) + math.abs(o_u - my_u)
+                other_s = ran
+                other_u = o_u
+            }
+        }
+
+        if tick >= self.until_tick {
+            self.until_tick = tick + random.NextInteger(12, 80)
+            let dice = random.NextNumber()
+            self.aim = if dice < 0.5 { random.NextNumber(-20, 2) } else if dice < 0.75 { random.NextNumber(14, 26) } else { 9 }
+            self.skid = if self.wild and random.NextNumber() < 0.3 { random.NextNumber(-1, 1) } else { 0 }
+
+            if self.wild and random.NextNumber() < 0.12 {
+                self.hop = random.NextInteger(4, 40)
+            }
+        }
+
+        let side = if my_u >= other_u { 1 } else { -1 }
+        let wide = track.wide(car.s) - 12
+        self.driver.u = math.clamp(other_u + side * self.aim, -wide, wide)
+        self.driver.most = self.speed + math.clamp((other_s - my_s) * 1.5 + (middle - my_s) * 0.5, -60, 60)
+
+        if self.calm {
+            self.driver.u = math.clamp(self.lane, -wide, wide)
+            self.driver.most = self.speed
+        }
+
+        self.driver.hold(car, track, held)
+
+        if self.skid != 0 {
+            held.slide = 1
+            held.steer = self.skid
+        }
+
+        let du = math.abs(other_u - my_u)
+        let ds = math.abs(other_s - my_s)
+
+        if self.flip > 0 {
+            self.flip -= 1
+            held.steer = self.flip_to
+        } else if FEINT > 0 and du < 15 and ds < 16 and random.NextNumber() < FEINT {
+            self.flip = random.NextInteger(8, 25)
+            self.flip_to = if random.NextNumber() < 0.5 { 1 } else { -1 }
+        }
+
+        if self.stop > 0 {
+            self.stop -= 1
+            held.gas = -1
+            held.jet = false
+        } else if BRAKES > 0 and du < 12 and ds < 45 and random.NextNumber() < BRAKES {
+            self.stop = random.NextInteger(10, 40)
+        }
+
+        held.steer = quantised(held.steer, self.keys)
+        held.slide = math.round(held.slide * 120) / 120
+        held.gas = math.round(held.gas * 120) / 120
+        held.jack = self.hop > 0
+        self.hop = math.max(self.hop - 1, 0)
+        held
+    }
+}

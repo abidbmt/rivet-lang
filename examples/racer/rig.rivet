@@ -1,0 +1,284 @@
+use numbers.{LAG}
+use track.{Track}
+use car.{Car, Hands}
+use world.{copied}
+use net.{Client, READY, Server, Way, Word}
+use record.{Drive}
+
+-- One way over a network: each message takes half the ping and up to `jitter` more, and so many of a
+-- hundred are lost.
+pub struct Network {
+    ping: number = 0.1
+    jitter: number = 0.02
+    loss: number = 2
+    seed: int = 1
+}
+
+-- Every so many seconds all that is sent for so long is lost, or held back and comes at once.
+let BURST_EVERY = 0
+let BURST_LONG = 0.1
+let SPIKE_EVERY = 0
+let SPIKE_LONG = 0.1
+
+-- The ping grows by so much after half the time.
+let PING_STEP = 0
+
+-- Every so many seconds a screen stands still for so long.
+let HITCH_EVERY = 0
+let HITCH_LONG = 0.1
+
+-- How uneven the frames are, as a part of one.
+let UNEVEN = 0
+
+-- How much faster the screens' clocks run.
+let DRIFT = 0
+
+-- The first player tells all others lies about the next steps, and puts them right when they come.
+let LIES = false
+
+struct Late {
+    at: number
+    run: fn()
+}
+
+pub struct Frame {
+    tick: number
+    shown: number
+    at: [Vector3]
+    shoved: [Vector3]
+    speed: [Vector3]
+}
+
+pub struct View {
+    client: Client
+    frames: [Frame] = []
+
+    -- Steps at which it saw a pair touch, as it ran them first.
+    saw: [int: [int]] = [:]
+    cost: number = 0
+}
+
+pub struct Race {
+    server: Server
+    screens: [View] = []
+    truth: [int: [Car]] = [:]
+
+    -- The steps at which a pair touched on the server, and how hard.
+    hits: [int: [int]] = [:]
+    seconds: number
+    bytes: int = 0
+}
+
+-- Plays recorded hands over a network, `fps` frames a second on every screen.
+pub fn play(track: Track, drive: Drive, way: Way, net: Network, fps: number, seconds: number) -> Race {
+    let random = Random.new(net.seed)
+    let server = Server(way: way, track: track)
+    let count = drive.start.len()
+    let race = Race(server: server, seconds: seconds)
+    let ahead = math.ceil((net.ping / 2 + net.jitter) * 60) + 3
+    var line: [Late] = []
+
+    for car in drive.start {
+        server.join(copied(car))
+    }
+
+    for me in 1..count {
+        let client = Client(way: way, track: track, me: me, lag: LAG)
+        client.start(drive.start, 0, ahead)
+
+        let screen = View(client: client)
+        race.screens.push(screen)
+
+        client.read = |tick| {
+            if tick <= READY {
+                client.hands = Hands()
+            } else if drive.hands.len() > 0 {
+                client.hands = drive.hands[math.min(tick - READY, drive.hands.len())][me]
+            } else {
+                -- It acts on what its own screen drew 0.2 s ago.
+                let then: [(number, number)] = []
+                let frame = screen.frames[math.max(1, screen.frames.len() - math.floor(fps * 0.2))]
+
+                for (who, at) in frame.at.enumerate() {
+                    let s = track.along(at, client.world.cars[who].s)
+                    let (_, _, u) = track.above(at, s)
+                    then.push((s, u))
+                }
+
+                client.hands = drive.fighters[me].hold(tick, me, client.world.cars[me], track, then, 0.2)
+            }
+        }
+    }
+
+    let chance = Random.new(net.seed + 999)
+    let bursts: [number] = []
+    let spikes: [number] = []
+
+    for _ in 1..count * 2 {
+        bursts.push(1.5 + chance.NextNumber() * BURST_EVERY)
+        spikes.push(1.5 + chance.NextNumber() * SPIKE_EVERY)
+    }
+
+    -- Each way of each player is a lane of its own.
+    let post = |lane: int, now: number, run: fn()| {
+        if BURST_EVERY > 0 {
+            if now > bursts[lane] + BURST_LONG {
+                bursts[lane] = now + chance.NextNumber() * 2 * BURST_EVERY
+            }
+
+            if now >= bursts[lane] {
+                return
+            }
+        }
+
+        var held = 0.0
+
+        if SPIKE_EVERY > 0 {
+            if now > spikes[lane] + SPIKE_LONG {
+                spikes[lane] = now + chance.NextNumber() * 2 * SPIKE_EVERY
+            }
+
+            if now >= spikes[lane] {
+                held = spikes[lane] + SPIKE_LONG - now
+            }
+        }
+
+        let more = if now > (seconds + 1) / 2 { PING_STEP / 2 } else { 0 }
+
+        if random.NextNumber() * 100 >= net.loss {
+            line.push(Late(at: now + held + more + net.ping / 2 + random.NextNumber() * net.jitter, run: run))
+        }
+
+        return
+    }
+
+    let deliver = |now: number| {
+        let left: [Late] = []
+        let due: [Late] = []
+
+        for item in line {
+            if item.at <= now { due.push(item) } else { left.push(item) }
+        }
+
+        line = left
+        due.sort(|a, b| a.at < b.at)
+
+        for item in due {
+            item.run()
+        }
+    }
+
+    var steps = 0
+    let next = race.screens.map(|_| 0)
+    let due = race.screens.map(|_| 0.0)
+    let was = race.screens.map(|_| 0.0)
+    let stalls = race.screens.map(|_| 1.5 + chance.NextNumber() * HITCH_EVERY)
+
+    for i in 1..count {
+        due[i] = (0.13 + i * 0.29) / fps
+        was[i] = due[i] - 1 / fps
+    }
+
+    let ends = math.floor((seconds + READY / 60) * 60)
+
+    while steps < ends {
+        -- What comes first: a step of the server, or a frame of a screen.
+        var when = (steps + 1) / 60
+        var who = 0
+
+        for (i, at) in due.enumerate() {
+            if at < when {
+                when = at
+                who = i
+            }
+        }
+
+        deliver(when)
+
+        if who == 0 {
+            steps += 1
+            server.turn()
+            race.truth[server.tick] = server.world.cars.map(|car| copied(car))
+
+            for (i, j, _) in server.world.hits {
+                let pair = i * 10 + j
+
+                if race.hits[pair] == nil {
+                    race.hits[pair] = []
+                }
+
+                race.hits[pair]!.push(server.tick)
+            }
+
+            if server.tick % 2 == 0 {
+                for (i, screen) in race.screens.enumerate() {
+                    if way == .Together {
+                        let news = server.news_bytes(i)
+                        race.bytes += string.len(news)
+                        post(i, when, || screen.client.hear_bytes(news))
+                    } else {
+                        let news = server.news(i)
+                        post(i, when, || screen.client.hear(news))
+                    }
+                }
+            }
+        } else {
+            next[who] += 1
+            let screen = race.screens[who]
+            let client = screen.client
+            let before = client.tick
+            let took = when - was[who]
+            was[who] = when
+            due[who] = when + (1 + (chance.NextNumber() - 0.5) * UNEVEN) / fps
+
+            if HITCH_EVERY > 0 and when > stalls[who] {
+                stalls[who] = when + (0.5 + chance.NextNumber()) * HITCH_EVERY
+                due[who] = when + HITCH_LONG
+            }
+
+            let words = client.frame(took * (1 + DRIFT))
+
+            if let words = words {
+                let tick = client.held_to
+                let mine: [Word] = words
+
+                post(count + who, when, || {
+                    if LIES and who == 1 {
+                        let lies: [Word] = []
+
+                        for k in 1..12 {
+                            let flips = if (tick // 30) % 2 == 0 { 1 } else { -1 }
+                            lies.push(Word(hands: Hands(steer: flips, gas: -1, jack: k > 6)))
+                        }
+
+                        server.hear(who, tick + 12, lies)
+                    }
+
+                    server.hear(who, tick, mine)
+                })
+
+                if client.tick > before {
+                    for (i, j, _) in client.world.hits {
+                        let pair = i * 10 + j
+
+                        if screen.saw[pair] == nil {
+                            screen.saw[pair] = []
+                        }
+
+                        screen.saw[pair]!.push(client.tick)
+                    }
+                }
+            }
+
+            screen.frames.push(Frame(
+                tick: client.tick + client.left,
+                shown: if way == .Present { math.floor(client.now) + client.left } else { client.tick + client.left },
+                at: client.drawn.map(|eased| eased.at),
+                shoved: client.world.cars.map(|car| car.shoved),
+                speed: (if way == .Present { client.others } else { client.world }).cars.map(|car| car.speed),
+            ))
+        }
+    }
+
+    race
+}

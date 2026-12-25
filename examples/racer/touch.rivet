@@ -1,0 +1,79 @@
+use car.{Car, Push}
+use sim.{swung}
+use numbers.{STEP, ROUND, CORE, FLAT, STIFF, SOAK, RUB, HARD}
+
+-- The points of two cars' middles, a line each from nose to tail, that lie nearest to each other, as how far
+-- before the middle each lies.
+fn nearest(a: Car, b: Car) -> (number, number) {
+    let r = a.at - b.at
+    let along = a.look.Dot(b.look)
+    let c = a.look.Dot(r)
+    let f = b.look.Dot(r)
+    let apart = 1 - along * along
+
+    -- Side by side the nearest are many: the middle of those, and it moves over evenly as they turn.
+    let soft = 0.03
+    let s = math.clamp((along * f - c) * apart / (apart * apart + soft) - c * 0.5 * soft / (apart * apart + soft), -CORE, CORE)
+    let t = math.clamp(along * s + f, -CORE, CORE)
+    (math.clamp(along * t - c, -CORE, CORE) * 0.5 + s * 0.5, t)
+}
+
+-- How two cars push each other: how deep, which way for `a`, and where on each.
+pub struct Meeting {
+    deep: number
+    way: Vector3
+    on_a: number
+    on_b: number
+}
+
+pub fn meeting(a: Car, b: Car) -> Meeting? {
+    let off = a.at - b.at
+
+    if off.Dot(off) > (2 * (CORE + ROUND) + 2) ^ 2 {
+        return nil
+    }
+
+    let (s, t) = nearest(a, b)
+    let d = off + a.look * s - b.look * t
+    let up = (a.up + b.up).Unit
+    let high = d.Dot(up)
+    let flat = d - up * high
+
+    -- Flatter than they are wide: height counts for more.
+    let far = math.sqrt(flat.Dot(flat) + (FLAT * high) ^ 2)
+    let deep = 2 * ROUND - far
+
+    if deep <= 0 {
+        return nil
+    }
+
+    let way = flat + up * (high * FLAT * FLAT)
+    let long = way.Magnitude
+    Meeting(deep: deep, way: if long > 0.01 { way / long } else { a.look.Cross(a.up) }, on_a: s, on_b: t)
+}
+
+-- Pushes both apart. Gives how hard, 0 when they don't touch.
+pub fn touch(a: Car, b: Car, to_a: Push, to_b: Push) -> number {
+    let met = meeting(a, b) ?? return 0
+    let way = met.way
+    let arm_a = a.look * met.on_a - way * ROUND
+    let arm_b = b.look * met.on_b + way * ROUND
+    let moving = a.speed + a.spin.Cross(arm_a) - b.speed - b.spin.Cross(arm_b)
+    let apart = moving.Dot(way)
+
+    let hold = if HARD {
+        -- As two boxes of steel: all of the closing speed gone in one step.
+        math.max(-apart * 1.2 * 0.5 / STEP + met.deep * 200, 0)
+    } else {
+        math.max(STIFF * met.deep * (1 + met.deep * 0.5) - SOAK * apart, 0)
+    }
+
+    let slides = moving - way * apart
+    let rub = slides * (-RUB * hold / (slides.Magnitude + 10))
+    let push = way * hold + rub
+    to_a.push += push
+    to_b.push -= push
+    to_a.turn += swung(a, a.look.Cross(a.up), arm_a.Cross(push))
+    to_b.turn -= swung(b, b.look.Cross(b.up), arm_b.Cross(push))
+    hold
+}
