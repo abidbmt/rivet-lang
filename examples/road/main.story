@@ -177,7 +177,7 @@ the driver's dials, and an engine that boils
 a gunner's sight
   ScreenGui  "Told"
     UIScale
-    Frame  at {0.5, 0}, {0.5, 0}  size {0.88, 0}, {0.88, 0}
+    Frame  at {0.5, 0}, {0.5, 0}  size {0.84, 0}, {0.84, 0}
       UIAspectRatioConstraint
       UICorner
       UIStroke
