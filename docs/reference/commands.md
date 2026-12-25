@@ -14,7 +14,7 @@ Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet
 
 ### `rivet update`
 
-Downloads the newest build of `rivet`, made by CI from main once a day and kept on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. It needs no sign-in; with `$GITHUB_TOKEN`, `$GH_TOKEN` or the GitHub CLI's login it asks GitHub as you, which GitHub limits less. When you already have the newest, it says so and changes nothing. When the new build changes how a form is written, `rivet fix` rewrites your game.
+Downloads the newest build of `rivet`, made by CI from main once a day as a [numbered release](https://github.com/abidbmt/rivet-lang/releases/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. It needs no sign-in; with `$GITHUB_TOKEN`, `$GH_TOKEN` or the GitHub CLI's login it asks GitHub as you, which GitHub limits less, and asks again without the login when GitHub refuses it. When it fails, it says the line that installs the newest Rivet without it. When you already have the newest, it says so and changes nothing. When the new build changes how a form is written, `rivet fix` rewrites your game.
 
 ### `rivet --version`
 

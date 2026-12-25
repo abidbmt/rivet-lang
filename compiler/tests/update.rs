@@ -86,6 +86,7 @@ fn stand_in(tag: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
             let path = line.split(' ').nth(1).unwrap_or("").to_string();
             log.lock().unwrap().push(format!("{path} {auth}"));
             let (status, extra, body): (&str, String, Vec<u8>) = match path.as_str() {
+                _ if auth == "Bearer blind" => ("404 Not Found", String::new(), Vec::new()),
                 "/repos/abidbmt/rivet-lang/releases/latest" => (
                     "200 OK",
                     String::new(),
@@ -165,4 +166,44 @@ fn update_without_a_login_downloads_with_none() {
         ],
         "{heard:?}"
     );
+}
+
+#[test]
+fn a_login_that_cannot_see_rivet_is_left_out() {
+    let (base, heard) = stand_in("v999.0.9");
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("update")
+        .env("RIVET_GITHUB", &base)
+        .env("GITHUB_TOKEN", "blind")
+        .output()
+        .unwrap();
+    let said =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{said}");
+    assert!(said.contains("new rivet ran: setup"), "{said}");
+    let heard = heard.lock().unwrap();
+    assert_eq!(
+        heard[..3],
+        [
+            "/repos/abidbmt/rivet-lang/releases/latest Bearer blind".to_string(),
+            "/repos/abidbmt/rivet-lang/releases/latest ".to_string(),
+            "/repos/abidbmt/rivet-lang/releases/assets/9 ".to_string(),
+        ],
+        "{heard:?}"
+    );
+}
+
+#[test]
+fn an_update_that_fails_says_the_line_that_installs() {
+    let (base, _) = stand_in("v999.0.10");
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("update")
+        .env("RIVET_GITHUB", format!("{base}/nowhere"))
+        .env("GITHUB_TOKEN", "t0ken")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("GitHub gave 404"), "{said}");
+    assert!(said.contains("main/install.sh | sh"), "{said}");
 }
