@@ -36,7 +36,7 @@ test("a player turns the few numbers of a place with sliders") {
     expect(await does("drag SPEED") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
     expect(values() == after)
 
-    expect(printed() == "number1 number 0/0 game=numbers version=none file=main.rivet name=SPEED from=10 to=30 ours=10")
+    expect(printed() == "number1 number 0/0 game=numbers version=code-RIVET_CODE file=main.rivet name=SPEED from=10 to=30 ours=10")
 
     -- Ours, and theirs again.
     expect(await does("Y") == "panel: {few}")
@@ -45,8 +45,8 @@ test("a player turns the few numbers of a place with sliders") {
     expect(values() == after)
 
     let went = printed()
-    expect(string.find(went, "number2 number 0/0 game=numbers version=none plays=ours\n", 1, true) != nil)
-    expect(string.find(went, "number3 number 0/0 game=numbers version=none plays=yours", 1, true) != nil)
+    expect(string.find(went, "number2 number 0/0 game=numbers version=code-RIVET_CODE plays=ours\n", 1, true) != nil)
+    expect(string.find(went, "number3 number 0/0 game=numbers version=code-RIVET_CODE plays=yours", 1, true) != nil)
 
     -- The player's own side has them too, and nobody is put right.
 

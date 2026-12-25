@@ -32,8 +32,8 @@ id = 73363657825853
 
 [[asset]]
 file = "art/jet.glb"
-hash = "a66c79deaa90779e520bbaf5279913ee273a33cda8929223a314ecc698d79cbd"
-id = 101271358438219
+hash = "057e7b4f35da78633727494eed426b293095b27aadbc5059c67383f9dfcbec31"
+id = 101385652809294
 
 [[asset]]
 file = "art/land-1.jpg"
@@ -85,6 +85,11 @@ file = "art/wisps.png"
 hash = "ddd2d428ec27739fe4bcd629490d011b3715d8b7eee09f139d65fdfbf9984ac8"
 id = 114797085189048
 
+[[asset]]
+file = "sounds/missile.ogg"
+hash = "01129141e7ff6711e66f3f581aa30dac5f2e43031337fb0b6ff394fb7edbb699"
+id = 92434214569229
+
 [[mesh]]
 id = 70494471146509
 triangles = 684
@@ -96,6 +101,10 @@ triangles = 500
 [[mesh]]
 id = 70572727311292
 triangles = 332
+
+[[mesh]]
+id = 70760385119028
+triangles = 864
 
 [[mesh]]
 id = 70791765287278
@@ -776,6 +785,10 @@ triangles = 602
 [[mesh]]
 id = 94974693182836
 triangles = 14000
+
+[[mesh]]
+id = 95260297341982
+triangles = 864
 
 [[mesh]]
 id = 95411675375866

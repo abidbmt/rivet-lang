@@ -9,11 +9,11 @@ use rivet.spring.{eased}
 -- a screen that comes late shows the right moment.
 
 -- Where the left hand's wrist is on the gun.
-pub let FRONT = CFrame.fromMatrix(Vector3(-0.28, 0.3, -0.6), Vector3(-0.32919, -0.1489, -0.93245), Vector3(-0.71968, -0.59973, 0.34984))
+pub let FRONT = CFrame.fromMatrix(Vector3(-0.1, 0.28, -0.559), Vector3(-0.29963, -0.09988, -0.94881), Vector3(-0.73442, -0.61065, 0.2962))
 
 -- Where the hand is at the magazine and at the catch beside it, on the gun; and at the pouches, on the chest.
-let MAGAZINE = CFrame.fromMatrix(Vector3(-0.1, -0.42, -0.36), Vector3(0.11348, -0.38733, -0.91493), Vector3(-0.25063, -0.90226, 0.35088))
-let CATCH = CFrame(-0.36, 0.40, 0.10) * MAGAZINE.Rotation * CFrame.Angles(0.35, 0, 0)
+let MAGAZINE = CFrame.fromMatrix(Vector3(-0.229, 0.007, -0.257), Vector3(0, 0.94354, 0.33124), Vector3(-0.44951, -0.29589, 0.84285))
+let CATCH = CFrame(-0.41, 0.364, -0.066) * MAGAZINE.Rotation
 let POUCH = CFrame.fromMatrix(Vector3(-0.8, 0.02, -0.8), Vector3(0.37861, 0.9173, 0.12331), Vector3(-0.62096, 0.35054, -0.70109))
 
 pub struct Reload {

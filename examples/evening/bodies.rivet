@@ -334,11 +334,11 @@ pub fn move_bodies(evening: Evening, tick: int) {
                     hands.crouch = false
                     hands.aim = false
                 } else if not aim_at(evening, field, body.who, man, body.aim, if behind { look } else { nil }, tick) {
-                    -- One in three looks over what is there, the others wait on the knee. Before anybody comes two of
-                    -- three stand and watch and change places seldom, and all are down at the first bullet. They look another
-                    -- way now and then, and not without end: whoever turns has to be told to everybody near.
+                    -- One in three looks over what is there, the others wait on the knee. Before anybody is in reach
+                    -- two of three stand and watch and change places seldom, and all are down at the first bullet. They
+                    -- look another way now and then, and not without end: whoever turns has to be told to everybody near.
                     let eased = evening.squad_of(body.who)?.eased == true and not behind
-                    let watches = body.who.foe == 0
+                    let watches = body.who.foe == 0 or (body.who.foe_at - at).Magnitude > numbers.fighting.fires * METRE
                     let turn_of = tick // (RATE * if watches { 15 } else { 4 }) % 3 == body.who.id % 3
                     let ducks = watches and body.who.scared > evening.clock
                     hands.crouch = not eased and (ducks or turn_of == watches)

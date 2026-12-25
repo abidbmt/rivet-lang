@@ -1,6 +1,7 @@
 use rivet.gaze.{Gaze}
 use rivet.keycap.{key_word}
 use rivet.settings.{RivetSettings, choice, choose_key, keep_settings, look, pausing, put_setting, settings, settings_shown, slide}
+use rivet.window.{Window, window}
 
 -- A small game with settings, for the tests of rivet.settings.
 
@@ -44,6 +45,15 @@ client fn have_settings() {
 
 client {
     have_settings()
+}
+
+-- A shop that opens as one walks into it.
+client var shop = Window(keys: Keys)
+
+client {
+    window("Shop", shop) {
+        TextLabel(Text: "Apples")
+    }
 }
 
 var stopped = false
@@ -178,6 +188,59 @@ test("the game's keys are off while the menu is open, and on after it") {
     press(ana, "×")
     await task.wait(0.1)
     expect(await works(ana))
+}
+
+client remote fn walks_in(open: bool) {
+    if open { shop.show() } else { shop.hide() }
+}
+
+-- As a game does it for one who dies, and stands up again.
+client remote fn lies(down: bool) {
+    let keys: InputContext = Keys
+    keys.Enabled = not down
+}
+
+test("a shop that opens over the menu, or under it, keeps the keys off until both are shut") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    press(ana, .O)
+    await task.wait(0.5)
+    walks_in(ana, true)
+    await task.wait(0.5)
+    expect(not await works(ana))
+    press(ana, .O)
+    await task.wait(0.5)
+    expect(not await works(ana))
+    press(ana, .O)
+    await task.wait(0.5)
+    expect(await works(ana))
+}
+
+test("keys that the game turns on while the menu is open are off until it shuts") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    lies(ana, true)
+    await task.wait(0.5)
+    press(ana, .O)
+    await task.wait(0.5)
+    lies(ana, false)
+    await task.wait(0.5)
+    expect(not await works(ana))
+    press(ana, .O)
+    await task.wait(0.5)
+    expect(await works(ana))
+}
+
+test("keys that the game had off stay off after the menu") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    lies(ana, true)
+    await task.wait(0.5)
+    press(ana, .O)
+    await task.wait(0.5)
+    press(ana, .O)
+    await task.wait(0.5)
+    expect(not await works(ana))
 }
 
 test("an action gets a new key, two on one key are said, and the keys are there in the next visit") {

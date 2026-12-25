@@ -15,6 +15,12 @@ pub client input struct Keys {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
     fire: bool
 
+    @keys(.Space, .ButtonR1, touch: "Missile")
+    launch: bool
+
+    @keys(.One, .ButtonSelect, touch: "Flares")
+    flare: bool
+
     @keys(.F, .ButtonY, touch: "View")
     view: bool
 
@@ -39,13 +45,6 @@ pub client input struct Keys {
     @keys(.T, .DPadDown, touch: "Friend")
     meet: bool
 
-    -- These two are for the mouse alone, and do nothing on a controller.
-    @keys(.Two, .ButtonR1, touch: nil)
-    chase: bool
-
-    @keys(.N, .ButtonSelect, touch: nil)
-    way: bool
-
     @keys(.G, .ButtonB, touch: "Wheels")
     gear: bool
 
@@ -60,4 +59,13 @@ pub client input struct Keys {
 pub client input struct Wheels {
     @keys(.B, .ButtonL2, touch: nil)
     halts: bool
+}
+
+-- For the mouse alone: on a controller they do nothing.
+pub client input struct Mouse {
+    @keys(.Two, .ButtonR1, touch: nil)
+    chase: bool
+
+    @keys(.N, .ButtonSelect, touch: nil)
+    way: bool
 }

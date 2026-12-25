@@ -4,11 +4,19 @@
 # the daily run check everything.
 #
 #     sh tools/needed.sh lint >> "$GITHUB_ENV"
+#     sh tools/needed.sh games 2/6 >> "$GITHUB_ENV"
+#
+# The games' tests are shared among six machines on main (RIVET_PART in compiler/tests/cases.rs). A pull request takes
+# four of them when it changes a game with many tests, which it plays whole, and else two: GitHub gives forty machines
+# at a time, and every one that a pull request takes keeps main's checks waiting.
 #
 # The checkout is the pull request merged with main, whose first parent is main.
 set -eu
 
-[ -n "${PR:-}" ] || exit 0
+if [ -z "${PR:-}" ]; then
+    [ -z "${2:-}" ] || echo "RIVET_PART=$2"
+    exit 0
+fi
 
 changed=$(git diff --name-only HEAD^1 HEAD)
 
@@ -46,3 +54,13 @@ $(grep -l "kits/$kit\"" examples/*/rivet.toml | cut -d/ -f2)"
     framework | lint | editor | neovim) beyond "$games" || echo "SKIP=1" ;;
     *) echo "needed.sh: no part is called $1" >&2; exit 2 ;;
 esac
+
+if [ -n "${2:-}" ]; then
+    of=2
+    for game in $(printf '%s\n' "$changed" | sed -n -E 's#^examples/([^/]+)/.*#\1#p' | sort -u); do
+        [ -d "examples/$game" ] || continue
+        # As many as MANY in compiler/tests/cases.rs.
+        [ "$(find "examples/$game" -name '*.rivet' -exec cat {} + | grep -c '^test(')" -lt 50 ] || of=4
+    done
+    if [ "${2%/*}" -le "$of" ]; then echo "RIVET_PART=${2%/*}/$of"; else echo "SKIP=1"; fi
+fi

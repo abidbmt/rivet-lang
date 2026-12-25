@@ -76,7 +76,13 @@ Commands, editor and docs go on beside steps 3 to 7.
 
 **One game at a time** (the owner, 25 December). The farm is the main game until the owner gives it 5 of 5. The other six stay. They get mends, and now and then one piece that can show Rivet something new, "the same reason why i want to make multiple different games rather than 1 single game". The F-16's first missile is the first such piece.
 
+**The next new game,** after the farm, is a fighting game like The Strongest Battlegrounds, where fun wins over realism. All seven are realistic so far, "which is a gap ive noticed now". The owner sees one page and a drawing before any code.
+
+**The games stay private,** "or atleast only tested with close friends", unless the owner changes their mind. So nothing is built for strangers yet.
+
 ## The big game
+
+**One long war in which you are one person among hundreds, on foot, in a tank or in a jet, and what happened yesterday still counts today.** (The owner said yes to this sentence on 25 December.)
 
 The owner's words are in [games.md](games.md#the-owners-own-games): realistic infantry, tanks and aircraft in one long war, modern to near future, players and AI on both sides, played by a closed community where a character's death is final.
 
@@ -126,6 +132,8 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 
 **Large servers.** Above a few dozen players, soldiers and vehicles are data that Rivet sends itself. Roblox's predicted physics suits a few vehicles near you, with 10 to 20 players in view, and is on or off for a whole place.
 
+**Several cores.** Rivet gets a form for them. On a server with 100 players the part that finds who is told of whom takes 5.5 ms a step, 3.0 written better on one core, and 1.9 with a second core on top.
+
 **A car runs on our own step** (`.Vehicle`), measured against Roblox's prediction, springs and a pulled body. Its corrections take 1.0 ms at most, Roblox's 2.6. It still has to learn wedges, loose parts and characters, and the owner hasn't driven either.
 
 ## How games are made
@@ -145,7 +153,8 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 - **Grey boxes first,** until it feels right. Then one corner is finished completely, and only then the rest.
 - **Somebody watches it played.** Three minutes on film, as one who opens it for the first time, and the five worst things are mended before the owner gets it. The first evening passed a hundred evenings played by programs. In its first two minutes the owner found it no fun, and nobody of us had watched one fight. A program's number shows that something holds, never that it is fun.
 - **Better ears and eyes, not a hired person** (the owner, 25 December). Tools check motion, sound, timing and picture before each build. A tool earns its place by finding, in the old builds, what the owner found in them.
-- **Two versions for the owner to compare** lie in one place, and one key switches between them in the same moment. Where we can't tell them apart, we choose.
+- **Two versions for the owner to see or hear** lie in one place, and one key switches between them in the same moment. Where we can't tell them apart, we choose. What the hands learn, driving and flying, isn't compared at all, neither by a key nor in two builds, which is "just the same thing" (the owner). We choose between small differences by measuring, they get one build and say what feels wrong, and the last build is kept only so we can go back. A small difference is shown in a film, both side by side at the same moment, as with the F-16's flight models: films "show you the difference between small things better".
+- **Nothing stale, nothing forgotten** (the owner, 25 December: "a general rule for everything"). A fact stands in one place, with its date or a check that proves it. A change says what was learned and where it is written. What the owner writes is on the list of their points the same day. Programs watch over all three, since a rule alone is forgotten too.
 - **An idea is dropped only by the owner.** A thread may stop its way, and writes what is still worth something and when it should come back.
 - **Then numbers,** then an agent that hasn't seen the code, then the owner. The one who builds never judges. Only the owner calls a game done.
 - **Art and sound cost nothing:** free packs whose license allows it, each on a list with maker, source and license. A missing line fails the build.

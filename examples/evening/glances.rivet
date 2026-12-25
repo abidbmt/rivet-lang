@@ -1,0 +1,121 @@
+use arena.{arena}
+use evening.{evening, plan}
+use field.{Stuff}
+use known.{CHEST, EYE_STEPS, MAN_STEPS, NEAR, TALL, WAYS, may_see, walls}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use rivet.boxes.{Box, meets}
+use soldier.{Soldier}
+use valley.{Place, field}
+
+-- What `may_see` answers, held against the slow and simple way to ask it: all lines at once, and every wall for each.
+
+let ROUNDS = 15
+let MEN = 120
+let ROUND = 250 * METRE     -- nobody of a round is farther than this from any wall between them
+
+-- What a round's walls are, and what of it stops anybody.
+var hiding: [Box[Stuff]] = []
+var stopping: [Box[Stuff]] = []
+
+fn open(from: Vector3, to: Vector3) -> bool {
+    hiding.all(|box| meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) == nil)
+}
+
+-- So far off a wall lets him get, each way.
+fn steps(head: Vector3, far: number) -> [Vector3] {
+    let steps: [Vector3] = []
+
+    for i in 1..WAYS {
+        let turn = i * 2 * math.pi / WAYS
+        let way = Vector3(math.sin(turn), 0, math.cos(turn)) * far
+        var least = 1.0
+
+        for box in stopping {
+            if let (share, _) = meets(box.inward(head - box.at), box.inward(way), box.size / 2) {
+                least = math.min(least, share)
+            }
+        }
+
+        steps.push(head + way * math.max(least - 0.1, 0))
+    }
+
+    steps
+}
+
+fn slowly(from: Vector3, man: Soldier) -> bool {
+    let body = man.near.body
+    let how = numbers.man.walking
+    let eye = from + Vector3(0, TALL, 0)
+
+    if (body.at - from).Magnitude > NEAR {
+        let feet = body.feet(how)
+        let head = body.eye(feet, body.lean, how)
+        return open(eye, head) or open(eye, feet.Lerp(head, CHEST))
+    }
+
+    let head = body.at + Vector3(0, TALL, 0)
+
+    if open(eye, head) {
+        return true
+    }
+
+    -- The way that leads most to the right of the line, of those each can take, and the one across from it.
+    let right = (head - eye).Cross(Vector3.yAxis).Unit
+    var best = 1
+
+    for i in 2..WAYS {
+        let toward = |i: int| Vector3(math.sin(i * 2 * math.pi / WAYS), 0, math.cos(i * 2 * math.pi / WAYS)).Dot(right)
+
+        if toward(i) > toward(best) {
+            best = i
+        }
+    }
+
+    let across = (best + WAYS // 2 - 1) % WAYS + 1
+    let mine = steps(eye, EYE_STEPS)
+    let his = steps(head, MAN_STEPS)
+    open(mine[best], his[best]) or open(mine[across], his[across]) or open(mine[best], his[across]) or open(mine[across], his[best])
+}
+
+test("who is told of whom is what it is when every wall is asked about every line") {
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    let dice = Random.new(7)
+    let men: [Soldier] = []
+    let places = [Place.Ford, .Farm, .Sawmill, .Hamlet, .Depot]
+    var seen = 0
+
+    for _ in 1..MEN {
+        men.push(arena.add())
+    }
+
+    -- Nobody else asks meanwhile.
+    arena.rules.sees = |_, _, _| false
+
+    for round in 1..ROUNDS {
+        -- What was seen is known for a second.
+        await task.wait(1.3)
+
+        let place = places[round % places.len() + 1].at()
+        hiding = walls.boxes.filter(|box| (box.at - place).Magnitude < ROUND)
+        stopping = field.boxes.filter(|box| box.stuff.stops() and (box.at - place).Magnitude < ROUND)
+        let near = |far: number| place + Vector3(dice.NextNumber(-far, far), 0, dice.NextNumber(-far, far)) * METRE
+        let from = near(35)
+
+        for (i, man) in men.enumerate() {
+            man.near.side = .North
+            man.near.body.at = near(if i % 3 == 0 { 100 } else { 35 })
+            man.near.body.crouch = i % 2
+            let said = may_see(ana, from, man)
+            expect(said == slowly(from, man))
+
+            if said {
+                seen += 1
+            }
+        }
+    }
+
+    expect(seen > ROUNDS * MEN // 5)
+    expect(seen < ROUNDS * MEN * 9 // 10)
+}

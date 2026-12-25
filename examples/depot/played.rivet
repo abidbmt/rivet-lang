@@ -1,5 +1,6 @@
-use map.{FIELD, base_of}
-use ground.{middle}
+use fog.{is_dark}
+use map.{ACROSS, FIELD, base_of}
+use ground.{CELL, middle}
 use squads.{Squad, everyone, squads_of, walks}
 use play.{command, Seat}
 
@@ -85,4 +86,24 @@ test("a click on the very edge of the map is an order like any other") {
 
     expect(mine.count(|id| everyone[id]!.going) > 20)
     expect(FIELD.ways.open_at(everyone[mine[1]]!.at))
+}
+
+-- Whether it is dark there on her screen, and whether a squad could walk there.
+client remote fn there(at: Vector3) -> (bool, bool) {
+    let ways = FIELD.ways
+    (is_dark(at), ways.leads(ways.nearest_open(base_of(.West)), at))
+}
+
+test("the mouse past the edge of the map points at a place nobody sees and nobody can go to") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let far = ACROSS * CELL
+
+    for at in [Vector3(300, 0, -1), Vector3(350, 0, far), Vector3(-1, 0, 512), Vector3(far, 0, 512), Vector3(-900, 0, -900), Vector3(far * 2, 0, far * 2)] {
+        let (dark, leads) = await there(ana, at)
+        expect(dark and not leads)
+    }
+
+    let (dark, leads) = await there(ana, base_of(.West))
+    expect(not dark and leads)
 }

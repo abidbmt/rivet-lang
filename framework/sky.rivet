@@ -301,11 +301,15 @@ pub synced var sky = RivetSky()
 var known = sky.air()
 var known_at = -math.huge
 
+-- In studs, where no flare is.
+var known_far = 0.0
+
 server fn air_now() -> SkyAir {
     let now = os.clock()
 
     if now - known_at > KEPT {
         known = sky.air()
+        known_far = known.sees() * METRE
         known_at = now
     }
 
@@ -314,7 +318,8 @@ server fn air_now() -> SkyAir {
 
 -- How many studs one sees from an eye: in fog, in the dark, and by a flare.
 pub server fn sees_from(eye: Vector3) -> number {
-    air_now().sees(sky.lit(eye)) * METRE
+    let air = air_now()
+    if sky.flares.len() == 0 { known_far } else { air.sees(sky.lit(eye)) * METRE }
 }
 
 -- Whether anything of what is at a place can be made out from an eye, as far as air and light go. What stands between

@@ -40,6 +40,21 @@ $ rivet publish my-game 126266032320624
 
 It needs an Open Cloud API key for the place's game, in `$ROBLOX_API_KEY`.
 
+## Sending somebody away
+
+When others play your game, you want to be able to throw out who spoils it, from inside the game. One line on the server:
+
+```rivet
+-- main.rivet
+use rivet.wardens.{wardens}
+
+wardens()
+```
+
+Whoever made the game is a warden then. Name others by the number in the address of their Roblox profile: `wardens([66818151])`. A warden has a button at the top of the screen for the first minute, on a phone all the time, and **F7**, or up on a gamepad's cross. The menu lists who is here, and sends one away for three minutes or for the evening, which is until that server ends. "Let everybody back in" takes it all back.
+
+Nobody else has the menu, and a call from a changed machine does nothing, since the server asks each time who called. No warden can send another away, and nothing is saved. For a ban that lasts, on every server, use Roblox's own: on the Creator Hub, under your game's Moderation, or `Players.BanAsync`.
+
 ## Live errors, by Rivet line
 
 ```text

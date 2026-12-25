@@ -1,4 +1,5 @@
 use arena.{arena}
+use evening_clock.{clock_rests, seconds}
 use keys.{Keys, Low}
 use look.{keep_short_grass}
 use rivet.settings.{choice, look, pausing, put_setting, settings, settings_shown, slide}
@@ -56,6 +57,7 @@ client {
 pausing(|stops| {
     arena.rests = stops
     trucks.rests = stops
+    clock_rests(stops)
 })
 
 ------------------------------------------------------------------------
@@ -150,12 +152,13 @@ test("the evening waits for who is alone and reads the settings, and goes on fro
     press(ana, .O)
     await task.wait(0.5)
     expect(await mouse_is_free(ana))
-    let (men, wheels) = (arena.at.tick, trucks.at.tick)
+    let (men, wheels, clock) = (arena.at.tick, trucks.at.tick, seconds())
     await task.wait(10)
-    expect(arena.at.tick == men and trucks.at.tick == wheels)
+    expect(arena.at.tick == men and trucks.at.tick == wheels and seconds() == clock)
     press(ana, .O)
     await task.wait(2)
     expect(arena.at.tick - men > 60 and trucks.at.tick - wheels > 60)
+    expect(seconds() > clock + 1 and seconds() < clock + 3)
     expect(not await mouse_is_free(ana))
 }
 

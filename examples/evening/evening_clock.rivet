@@ -6,9 +6,22 @@ use valley.{Place}
 
 pub synced var began = Moment.now()
 
+-- When the clock stopped, while the evening waits for its only player.
+synced var stopped: Moment? = nil
+
 -- Seconds since the evening began, the same on every side.
 pub fn seconds() -> number {
-    Moment.now() - began
+    (stopped ?? Moment.now()) - began
+}
+
+-- The clock stops, or goes on from the same second.
+pub fn clock_rests(stops: bool) {
+    if stops {
+        stopped = stopped ?? Moment.now()
+    } else if let since = stopped {
+        began += Moment.now() - since
+        stopped = nil
+    }
 }
 
 pub let HOME = the_road.along(Place.Camp.at())

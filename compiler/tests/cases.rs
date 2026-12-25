@@ -43,7 +43,7 @@
 //! RIVET_GAMES=farm,crypt no other game runs at all, as in a pull request
 //! that changes only those (tools/needed.sh). RIVET_PART=2/4 is the second of
 //! four machines that share the tests written in Rivet: each plays every
-//! fourth test of each game, at every level, and every fourth case.
+//! fourth case and game, and every fourth test of a game with many (`MANY`).
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -250,6 +250,12 @@ fn runs_at(path: &Path, level: Level) -> Option<Option<Duration>> {
     Some((!whole).then_some(PATIENCE))
 }
 
+/// A game with this many tests is shared test by test when machines share the
+/// games, since the longest take one machine a quarter of an hour. Any other
+/// is played whole by one of them, so that only that one compiles it.
+/// tools/needed.sh counts the same way.
+const MANY: usize = 50;
+
 /// Which of how many machines this is, counted from 0: RIVET_PART=2/4 is
 /// (1, 4), and without it one machine does all.
 fn part() -> (usize, usize) {
@@ -262,6 +268,12 @@ fn part() -> (usize, usize) {
     let read: Option<(usize, usize)> = read.filter(|&(which, of)| 1 <= which && which <= of);
     let (which, of) = read.unwrap_or_else(|| panic!("RIVET_PART is like 2/4, not {part}"));
     (which - 1, of)
+}
+
+/// Whether the game in `path` has `MANY` tests.
+fn has_many(path: &Path) -> bool {
+    let tests = |text: &str| text.lines().filter(|l| l.starts_with("test(")).count();
+    loaded(path).is_ok_and(|file| tests(&file.text) >= MANY)
 }
 
 /// What one file did at one level.
@@ -675,12 +687,13 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         if path.with_extension("err").exists() {
             return false;
         }
-        // A game's tests on the stand-in are shared one by one, since one game takes longer than all others, by
-        // their place in the program, which is the same at every level. Those off Roblox are quick, and run on each
-        // machine: a test may be of the one kind at -O0 and of the other at -O1.
+        // A long game's tests on the stand-in are shared one by one, by their place in the program, which is the same
+        // at every level. Those off Roblox are quick, and run on each machine: a test may be of the one kind at -O0
+        // and of the other at -O1.
         let place = all.iter().position(|p| p == path).unwrap();
         let ours = |i: usize| (place + i) % of == which;
-        if game_of(path).is_none() && !ours(0) {
+        let shared = of > 1 && game_of(path).is_some() && has_many(path);
+        if !shared && !ours(0) {
             return false;
         }
         let mut first: Option<(String, Vec<Option<String>>)> = None;
@@ -742,7 +755,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     patience,
-                    runs: (of > 1 && game_of(path).is_some()).then_some(&ours),
+                    runs: shared.then_some(&ours),
                     ..Default::default()
                 };
                 let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());

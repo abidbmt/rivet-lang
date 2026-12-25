@@ -1,0 +1,118 @@
+use flight.{Body, axes}
+use units.{STUD, air_at}
+
+-- What a missile's eye sees: how hot each aircraft and each flare is from where it looks, and which way it turns to that.
+
+-- The eye of an AIM-9L: 3.5 degrees wide, follows 24 degrees a second, and looks up to 40 degrees beside the nose
+-- (Intercept Procedures Textbook, CNATRA P-825, page 98).
+let WIDE = math.rad(3.5) / 2
+let FOLLOWS = math.rad(24)
+pub let ASIDE = math.rad(40)
+
+-- The faintest it sees, in W/m² between 3 and 5 µm, and how far that light gets in clear air before two thirds are gone, in
+-- metres. Ours: they let it see an F-16 without its burner from 11 km behind and 4 km before it.
+let FAINT = 0.0000048
+let CLEAR = 15000.0
+
+-- Something hot: where, in metres, and how much it sends this way, in watts for each unit of solid angle.
+pub struct Hot {
+    at: Vector3
+    heat: number
+}
+
+-- An F-16's heat to who looks at it from `from`, in metres. Worked out from what a hot body sends between 3 and 5 µm: the
+-- engine's mouth, 0.45 m² at 650 K idle and 900 K at full power without the burner, with it a flame of 1,900 K; the gas
+-- behind it, seen from every side; and the skin, which the air heats.
+pub fn heat_of(body: Body, from: Vector3) -> number {
+    let (_, _, back) = axes(body)
+    let at = body.at * STUD
+    let to = (from - at).Unit
+    let mouth = math.max(to.Dot(back), 0)
+    let dry = math.clamp(body.power / 50, 0, 1)
+    let burns = math.clamp((body.power - 50) / 50, 0, 1)
+    let mach = body.speed.Magnitude / air_at(at.Y).sound
+    let beside = 1 - math.abs(to.Dot(back))
+    let gas = 15 + 85 * dry * dry + 2900 * burns
+    let skin = (20 + 80 * beside) * (1 + 0.18 * mach * mach) ^ 8 / 1.9
+    mouth * (350 + 1550 * dry * dry + 12000 * burns) + gas * (0.4 + 0.6 * beside) + skin
+}
+
+-- What reaches the eye, in W/m².
+fn light(hot: Hot, from: Vector3) -> number {
+    let far = math.max((hot.at - from).Magnitude, 1)
+    hot.heat / (far * far) * math.exp(-far / CLEAR)
+}
+
+-- Whether the eye would see it, if it looked there.
+pub fn bright_enough(hot: Hot, from: Vector3) -> bool {
+    light(hot, from) >= FAINT
+}
+
+-- The way to what the eye sees when it looks along `eye`, and how strong that is: 1 is just enough. Of several hot things it
+-- sees one spot between them, nearest to the brightest: that is why flares work.
+pub fn seen_heat(eye: Vector3, from: Vector3, all: [Hot]) -> (Vector3?, number) {
+    var sum = 0.0
+    var way = Vector3.zero
+
+    for hot in all {
+        let to = (hot.at - from).Unit
+
+        if to.Dot(eye) > math.cos(WIDE) {
+            let much = light(hot, from)
+            sum += much
+            way += to * much
+        }
+    }
+
+    if sum < FAINT { (nil, sum / FAINT) } else { (way.Unit, sum / FAINT) }
+}
+
+-- The eye turned towards `to` for `dt` seconds.
+pub fn follow(eye: Vector3, to: Vector3, dt: number) -> Vector3 {
+    let angle = math.acos(math.clamp(eye.Dot(to), -1, 1))
+    let most = FOLLOWS * dt
+
+    if angle <= most { to } else { CFrame.fromAxisAngle(eye.Cross(to).Unit, most) * eye }
+}
+
+test("it sees a jet from far behind and from less far before it, and a flare is brighter than both") {
+    let jet = Body(at: Vector3(0, 3000, 0) / STUD, speed: Vector3(0, 0, -250), power: 50)
+
+    fn farthest(way: Vector3) -> number {
+        var far = 0.0
+
+        for k in 1..400 {
+            let from = Vector3(0, 3000, 0) + way * (k * 100)
+            let (it, _) = seen_heat(way * -1, from, [Hot(at: Vector3(0, 3000, 0), heat: heat_of(jet, from))])
+
+            if it != nil {
+                far = k * 100
+            }
+        }
+
+        far
+    }
+
+    let behind = farthest(Vector3(0, 0, 1))
+    let before = farthest(Vector3(0, 0, -1))
+    let beside = farthest(Vector3(1, 0, 0))
+    jet.power = 100
+    let burning = farthest(Vector3(0, 0, 1))
+    let burning_before = farthest(Vector3(0, 0, -1))
+    print("seen from {behind} m behind, {beside} m beside, {before} m before; with the burner {burning} and {burning_before} m")
+    expect(behind > 9000 and behind < 14000)
+    expect(before > 3000 and before < 6000)
+    expect(beside > before and beside < behind)
+    expect(burning > behind * 1.3 and burning_before > before * 1.5)
+}
+
+test("two hot things are one spot between them, and what is beside the eye isn't seen") {
+    let eye = Vector3(0, 0, -1)
+    let left = Hot(at: Vector3(-10, 0, -1000), heat: 1000)
+    let right = Hot(at: Vector3(10, 0, -1000), heat: 3000)
+    let (way, _) = seen_heat(eye, Vector3.zero, [left, right])
+    expect(math.abs(way!.X - 0.005) < 0.0001)
+    let (none, _) = seen_heat(eye, Vector3.zero, [Hot(at: Vector3(100, 0, -1000), heat: 1000000)])
+    expect(none == nil)
+    expect(math.abs(math.deg(eye.Angle(follow(eye, Vector3(1, 0, 0), 0.5))) - 12) < 0.3)
+}
