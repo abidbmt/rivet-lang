@@ -1,95 +1,257 @@
 use arena.{screen}
-use fighter.{fight, kind_of}
+use fighter.{Fighter, fight, kind_of}
+use numbers.{METRE}
 use rivet.moves.{turn_from, yaw_to}
-use numbers.{SIGN_NEAR}
 
--- For each enemy who winds up where the player can't see them, an arc round the middle of the screen, on the side they
--- come from: thin and amber as the blow begins, thick and red as it lands.
+-- For each blow at the player by somebody they can't see, an arc round the middle of the screen, on the side it comes
+-- from. It closes in and thickens as the wind-up goes on.
 
-let MOST = 4
+-- A blow by somebody within their reach and so much more, who faces the player, is a blow at the player.
+let NEAR = 1.3 * METRE
+let FACES = math.rad(70)
+let VIEW = math.rad(46)
 
--- How wide the ring is that the arcs are cut from, against the height of the screen.
-let RING = 0.56
+-- A mark that comes stays so many seconds, or nobody notices it, and none comes when the blow lands sooner.
+let LASTS = 0.45
+let SOON = 0.3
+let COMES = 0.07
+let GOES = 0.15
 
-let WARNS = Color3.fromRGB(240, 180, 90)
-let LANDS = Color3.fromRGB(225, 40, 24)
+-- A blow at the player from out of their view. `turn` is where it comes from, in radians to the left of their look, and
+-- `wound` how far its wind-up is, 0 to 1.
+pub struct Threat {
+    id: int
+    blow: int
+    turn: number
+    wound: number
+    lands_in: number
+}
+
+-- What one arc shows: a blow from its first moment to its last, and then the next.
+pub struct Sign {
+    id: int = 0
+    blow: int = 0
+    turn: number = 0
+    wound: number = 0
+    age: number = 0
+
+    -- How much it is seen, 0 to 1.
+    shown: number = 0
+    free: bool = true
+
+    fn shows(self, threat: Threat) -> bool {
+        not self.free and self.id == threat.id and self.blow == threat.blow
+    }
+
+    fn goes_by(self, threat: Threat) {
+        self.turn = threat.turn
+        self.wound = threat.wound
+    }
+}
+
+-- Whether a blow by whoever stands at `from` and looks to `yaw` is meant for whoever is at `to`.
+pub fn aims_at(from: Vector3, yaw: number, reach: number, to: Vector3) -> bool {
+    let way = to - from
+    way.Magnitude < reach + NEAR and math.abs(turn_from(yaw, yaw_to(way))) < FACES
+}
+
+pub fn out_of_view(look: number, way: Vector3) -> bool {
+    math.abs(turn_from(look, yaw_to(way))) > VIEW
+}
+
+-- The signs a moment later. A blow that nobody could answer any more gets none.
+pub fn go_on(signs: [Sign], threats: [Threat], dt: number) {
+    for sign in signs {
+        if sign.free {
+            continue
+        }
+
+        sign.age += dt
+        let threat = threats.find(|one| sign.shows(one))
+
+        if let threat = threat {
+            sign.goes_by(threat)
+        }
+
+        let going = threat == nil and sign.age > LASTS
+        sign.shown = math.clamp(sign.shown + if going { -dt / GOES } else { dt / COMES }, 0, 1)
+        sign.free = going and sign.shown == 0
+    }
+
+    for threat in threats {
+        if threat.lands_in < SOON or signs.any(|sign| sign.shows(threat)) {
+            continue
+        }
+
+        if let sign = signs.find(|sign| sign.free) {
+            sign.free = false
+            sign.id = threat.id
+            sign.blow = threat.blow
+            sign.age = 0
+            sign.goes_by(threat)
+        }
+    }
+}
+
+test("a blow from behind is warned of by one arc, which stays long enough to be seen") {
+    let signs = [Sign(), Sign()]
+    let step = 1 / 60
+    let threat = |lands_in: number| Threat(id: 7, blow: 3, turn: 2, wound: 0.5, lands_in: lands_in)
+
+    -- One that lands too soon gets none.
+    go_on(signs, [threat(0.1)], step)
+    expect(signs.all(|sign| sign.free))
+
+    -- It points the right way before it is seen at all.
+    go_on(signs, [threat(0.5)], step)
+    expect(signs[1].turn == 2 and signs[1].shown == 0 and signs[2].free)
+
+    -- He is seen or struck in the next frame: the arc doesn't flash.
+    var seen = 0
+
+    for _ in 1..60 {
+        go_on(signs, [], step)
+        seen += if signs[1].shown > 0.5 { 1 } else { 0 }
+    }
+
+    expect(seen * step > 0.4)
+    expect(signs[1].free)
+}
+
+test("only a blow at the player is one to warn of") {
+    let here = Vector3.zero
+    let foe = Vector3(0, 0, 2 * METRE)
+    let at_me = yaw_to(here - foe)
+
+    expect(aims_at(foe, at_me, 2 * METRE, here))
+    expect(not aims_at(foe, at_me + math.pi, 2 * METRE, here))
+    expect(not aims_at(foe * 3, at_me, 2 * METRE, here))
+    expect(out_of_view(yaw_to(-foe), foe))
+    expect(not out_of_view(yaw_to(foe), foe))
+}
+
+------------------------------------------------------------------------
+-- As they are drawn
+------------------------------------------------------------------------
+
+-- How wide the ring is that an arc is cut from, as the wind-up begins and as the blow lands, and how thick the arc is,
+-- all against the height of the screen.
+let RING = Vector2(0.72, 0.54)
+let THICK = Vector2(0.011, 0.024)
+let EDGE = 0.005
+
+let RED = Color3.fromRGB(255, 58, 36)
+let DARK = Color3.fromRGB(14, 8, 6)
 
 struct Mark {
     ring: Frame
+    dark: UIStroke
+    inner: Frame
     line: UIStroke
 }
 
 -- A ring of which only the top is seen, so that it is turned to where the blow comes from.
-client fn mark() -> Mark {
-    let line = UIStroke(Color: WARNS, Thickness: 4) {
+client fn ring(color: Color3) -> (Frame, UIStroke) {
+    let line = UIStroke(Color: color, Transparency: 1) {
         UIGradient(
             Rotation: 90,
             Transparency: NumberSequence.new([
                 NumberSequenceKeypoint.new(0, 0),
-                NumberSequenceKeypoint.new(0.07, 0.1),
-                NumberSequenceKeypoint.new(0.17, 1),
+                NumberSequenceKeypoint.new(0.1, 0),
+                NumberSequenceKeypoint.new(0.16, 1),
                 NumberSequenceKeypoint.new(1, 1),
             ]),
         )
     }
 
     let ring = Frame(
-        Size: UDim2(RING, 0, RING, 0),
-        SizeConstraint: .RelativeYY,
         AnchorPoint: Vector2(0.5, 0.5),
         Position: UDim2(0.5, 0, 0.5, 0),
         BackgroundTransparency: 1,
-        Visible: false,
     ) {
         UICorner(CornerRadius: UDim(0.5, 0))
     }
 
     line.Parent = ring
-    Mark(ring: ring, line: line)
+    (ring, line)
+}
+
+-- Red on a dark edge: the crypt's stone is yellow, and its floors are red.
+client fn mark() -> Mark {
+    let (outer, dark) = ring(DARK)
+    let (inner, line) = ring(RED)
+    inner.Parent = outer
+    Mark(ring: outer, dark: dark, inner: inner, line: line)
 }
 
 client let marks = [mark(), mark(), mark(), mark()]
+client let signs = [Sign(), Sign(), Sign(), Sign()]
 
-pub client fn draw_signs() {
-    let me = screen.own() ?? return
-    let camera = workspace.CurrentCamera ?? return
-    let look = yaw_to(camera.CFrame.LookVector)
-    var used = 0
+client fn threat_of(foe: Fighter, me: Fighter, look: number, eye: Vector3, mine: Vector3) -> Threat? {
+    let near = foe.near
+    let fighting = fight.drawn(screen, foe)
+    let kit = kind_of(near).kit
+    let move = kit.move(fighting.move() ?? return nil)
+    let place = screen.place(foe) ?? return nil
+    let age = fighting.since.age()
 
-    for foe in screen.things() {
-        let at = screen.place(foe)?.Position ?? continue
-        let near = foe.near
-        let fighting = fight.drawn(screen, foe)
-        let move = kind_of(near).kit.move(fighting.move() ?? continue)
-        let age = fighting.since.age()
-
-        if used == MOST or near.side == me.near.side or age > move.winds + move.cuts or (at - me.near.at).Magnitude > SIGN_NEAR {
-            continue
-        }
-
-        if math.abs(turn_from(look, yaw_to(at - camera.CFrame.Position))) < math.rad(46) {
-            continue
-        }
-
-        used += 1
-        let mark = marks[used]
-        let near_it = math.min(age / move.winds, 1)
-        mark.ring.Visible = true
-        mark.ring.Rotation = -math.deg(turn_from(look, yaw_to(at - me.near.at)))
-        mark.line.Thickness = math.lerp(4, 14, near_it)
-        mark.line.Color = WARNS.Lerp(LANDS, near_it)
+    if near.side == me.near.side or not me.near.fight.up() or age > move.winds + move.cuts {
+        return nil
     }
 
-    for i in used + 1..MOST {
-        marks[i].ring.Visible = false
+    if not out_of_view(look, place.Position - eye) or not aims_at(place.Position, near.yaw, kit.reach(), mine) {
+        return nil
+    }
+
+    Threat(
+        id: foe.id,
+        blow: fighting.moves,
+        turn: turn_from(look, yaw_to(place.Position - mine)),
+        wound: math.clamp(age / move.winds, 0, 1),
+        lands_in: move.winds - age,
+    )
+}
+
+-- An arc is never made invisible, only clear: in a film, one that had just become visible stood for a frame as it was
+-- turned before.
+client fn draw(mark: Mark, sign: Sign, high: number) {
+    mark.dark.Transparency = 1 - 0.8 * sign.shown
+    mark.line.Transparency = 1 - sign.shown
+    let thick = math.lerp(THICK.X, THICK.Y, sign.wound) * high
+    let edge = EDGE * high
+    let wide = math.lerp(RING.X, RING.Y, sign.wound) * high
+    mark.ring.Size = UDim2(0, wide, 0, wide)
+    mark.ring.Rotation = -math.deg(sign.turn)
+    mark.dark.Thickness = thick + 2 * edge
+    mark.inner.Size = UDim2(1, 2 * edge, 1, 2 * edge)
+    mark.line.Thickness = thick
+}
+
+pub client fn draw_signs(dt: number) {
+    let me = screen.own() ?? return
+    let mine = screen.place(me)?.Position ?? return
+    let camera = workspace.CurrentCamera ?? return
+    let look = yaw_to(camera.CFrame.LookVector)
+    let threats: [Threat] = []
+
+    for foe in screen.things() {
+        if let threat = threat_of(foe, me, look, camera.CFrame.Position, mine) {
+            threats.push(threat)
+        }
+    }
+
+    go_on(signs, threats, dt)
+
+    for (i, mark) in marks.enumerate() {
+        draw(mark, signs[i], camera.ViewportSize.Y)
     }
 }
 
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
-    let signs = ScreenGui(Name: "Signs", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui)
+    let shown = ScreenGui(Name: "Signs", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui)
 
     for mark in marks {
-        mark.ring.Parent = signs
+        mark.ring.Parent = shown
     }
 }

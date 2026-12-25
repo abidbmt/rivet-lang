@@ -1,6 +1,6 @@
 //! `rivet update`: the newest build of rivet, luau and the VS Code extension,
-//! from the release "latest" that CI makes on every merge to main, installed
-//! by that build's own `rivet setup`.
+//! from the newest numbered release, installed by that build's own
+//! `rivet setup`.
 
 use std::path::Path;
 use std::process::Command;
@@ -41,30 +41,51 @@ fn token() -> Option<String> {
     (out.status.success() && !t.is_empty()).then_some(t)
 }
 
+/// The line that installs the newest Rivet over any other, as the README
+/// gives it.
+const INSTALL: &str = if cfg!(windows) {
+    "irm https://raw.githubusercontent.com/abidbmt/rivet-lang/main/install.ps1 | iex"
+} else {
+    "curl -fsSL https://raw.githubusercontent.com/abidbmt/rivet-lang/main/install.sh | sh"
+};
+
+/// The headers of a request to GitHub, with the login when there is one.
+fn headers<'a>(accept: &'a str, auth: Option<&'a str>) -> Vec<(&'a str, &'a str)> {
+    let mut h = vec![("Accept", accept), ("User-Agent", "rivet")];
+    h.extend(auth.map(|a| ("Authorization", a)));
+    h
+}
+
 /// `rivet update`: says so and does nothing when this rivet is the newest.
+/// When it can't, it says the line that installs Rivet without it.
 pub fn update() -> Result<String, String> {
-    let auth = token().map(|t| format!("Bearer {t}"));
-    let with_auth = |accept: &'static str| {
-        let mut h = vec![("Accept", accept), ("User-Agent", "rivet")];
-        if let Some(a) = &auth {
-            h.push(("Authorization", a.as_str()));
-        }
-        h
-    };
-    let headers = with_auth("application/vnd.github+json");
+    newest().map_err(|e| format!("{e}\nThis line installs the newest Rivet too:\n  {INSTALL}"))
+}
+
+fn newest() -> Result<String, String> {
+    let mut auth = token().map(|t| format!("Bearer {t}"));
     // The newest numbered release, as GitHub marks it.
     let url = format!("{}/repos/{REPO}/releases/latest", base());
-    let answer = cloud::send_with("GET", &url, &headers, &cloud::Body::None, None)?;
+    let ask = |auth: Option<&str>| {
+        let headers = headers("application/vnd.github+json", auth);
+        cloud::send_with("GET", &url, &headers, &cloud::Body::None, None)
+    };
+    let mut answer = ask(auth.as_deref())?;
+    // A login that ran out, or can't see Rivet, is worse than none.
+    if auth.is_some() && matches!(answer.status, 401 | 403 | 404) {
+        auth = None;
+        answer = ask(None)?;
+    }
     match answer.status {
         200 => {}
-        401 | 403 | 404 => {
+        403 | 429 => {
             return Err(format!(
-                "GitHub gave {} for the release \"latest\": too many requests this hour \
-                 without a login (set GITHUB_TOKEN), or there is no release yet",
+                "GitHub gave {} for Rivet's newest release: too many requests from here this \
+                 hour, so try again later",
                 answer.status
             ));
         }
-        n => return Err(format!("GitHub gave {n} for the release \"latest\"")),
+        n => return Err(format!("GitHub gave {n} for Rivet's newest release")),
     }
     let release = crate::json::parse(&answer.text())?;
     let tag = release.get_str("tag_name").unwrap_or("");
@@ -99,7 +120,11 @@ pub fn update() -> Result<String, String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let zip = dir.join(&name);
     let file_url = format!("{}/repos/{REPO}/releases/assets/{id}", base());
-    let got = cloud::get_following_with(&file_url, &with_auth("application/octet-stream"), &zip)?;
+    let got = cloud::get_following_with(
+        &file_url,
+        &headers("application/octet-stream", auth.as_deref()),
+        &zip,
+    )?;
     if got.status != 200 {
         return Err(format!("GitHub gave {} for {name}", got.status));
     }
