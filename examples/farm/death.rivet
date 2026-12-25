@@ -47,13 +47,15 @@ pub client fn darken(near: Near) {
     dark = math.clamp((near.since.age() - numbers.fighting.back_in) / DARK_IN + 1, 0, 1)
 }
 
+-- Also who stands when a round begins again has a new life, and nothing to read of it.
 pub client fn alive_again(at: Vector3) {
+    unhurt()
+
     if death == nil {
         return
     }
 
     death = nil
-    unhurt()
     silent()
     lives += 1
 

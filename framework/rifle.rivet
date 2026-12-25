@@ -332,6 +332,9 @@ pub struct Rifle {
     chambered: bool = true
     spare: [int] = []
 
+    -- The magazine is out of the gun: what breaks a change off, such as a climb, leaves it so.
+    out: bool = false
+
     -- One round for each pull of the trigger, or as long as it is held.
     single: bool = true
 
@@ -356,6 +359,14 @@ pub struct Rifle {
         }
 
         Rifle(rounds: shooting.rounds + 1, spare: spare)
+    }
+
+    -- The same one for a new life: full again, with its switch and its scope as they were left.
+    fn again(self, shooting: Shooting) -> Rifle {
+        let rifle = Rifle.full(shooting)
+        rifle.single = self.single
+        rifle.scope = self.scope
+        rifle
     }
 
     fn change(self, arms: Arms, hands: RifleHands, gun: Gun, empty: bool) {
@@ -384,10 +395,12 @@ pub struct Rifle {
             }
 
             self.rounds = chamber
+            self.out = true
             self.jar(Vector3(-3, 1.5, 3) * 5)
         } else if part == 3 {
             -- The fullest one goes in.
             self.rounds += self.spare.pop() ?? 0
+            self.out = false
             self.jar(Vector3(7, -1.5, -4) * 5)
         } else if part == 4 and empty {
             self.chambered = true
@@ -483,8 +496,9 @@ pub fn handle[G: Walls](
                 did = .Switched
             }
 
-            -- With a round in the chamber the magazine can always come out, if only to see what it holds.
-            if hands.reload.take() and (rifle.chambered or rifle.spare.len() > 0) and free {
+            -- With a round in the chamber the magazine can always come out, if only to see what it holds. A change that was
+            -- broken off goes on by itself.
+            if (hands.reload.take() or rifle.out) and (rifle.chambered or rifle.spare.len() > 0) and free {
                 arms.go(.Reloading(empty: not rifle.chambered))
             } else if rifle.rounds == 0 {
                 if hands.fire.take() {
