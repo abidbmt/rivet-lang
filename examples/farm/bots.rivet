@@ -201,16 +201,43 @@ pub fn begin_all() {
     teams += 4
 }
 
-pub fn remove_bot(side: Side) -> bool {
-    for (i, bot) in bots.enumerate() {
-        if bot.man.near.side == side {
-            arena.remove(bot.man)
-            let _ = bots.remove(i)
-            return true
+-- How much players would see of it if a bot were gone: nothing while it lies there or stands behind something, and else
+-- the less the farther away.
+fn missed(bot: Bot, players: [Soldier]) -> number {
+    var most = 0.0
+
+    if not fallen(bot.man.near) {
+        for man in players {
+            if mark_on(eye(man), bot.man) != nil {
+                most = math.max(most, 1 / (1 + (man.near.body.at - bot.man.near.body.at).Magnitude))
+            }
         }
     }
 
-    false
+    most
+}
+
+-- The one who is missed least.
+pub fn remove_bot(side: Side) -> bool {
+    let players = arena.at.all.filter(|man| man.player != nil)
+    var gone = 0
+    var least = math.huge
+
+    for (i, bot) in bots.enumerate() {
+        let much = if bot.man.near.side == side { missed(bot, players) } else { math.huge }
+
+        if much < least {
+            gone = i
+            least = much
+        }
+    }
+
+    if gone == 0 {
+        return false
+    }
+
+    arena.remove(bots.remove(gone).man)
+    true
 }
 
 fn mates(bot: Bot, other: Bot) -> bool {

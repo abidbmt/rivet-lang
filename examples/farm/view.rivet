@@ -25,10 +25,10 @@ pub client var played: (fn(Hands, number))? = nil
 -- neither seen nor heard.
 pub client var away = false
 
--- The soldier the view belongs to now.
+-- The soldier the view belongs to now, and which of their lives.
 client var mine = 0
+client var life = 0
 
-client var down = false
 client let settle = Settle()
 client let focus = Focus()
 
@@ -93,15 +93,16 @@ pub client fn looking() -> CFrame {
 pub client fn draw(dt: number) {
     let man = screen.now(screen.own() ?? return)
 
-    if man.id != mine or (down and not fallen(man.near)) {
+    if man.id != mine or man.own().life != life {
         mine = man.id
+        life = man.own().life
         alive_again(man.near.body.at)
         gaze.yaw = facing(man.near.side)
         gaze.pitch = 0
         crouched = false
     }
 
-    down = fallen(man.near)
+    let down = fallen(man.near)
     let how = numbers.man
     shown = man.near
     held = man.own().rifle.hold
