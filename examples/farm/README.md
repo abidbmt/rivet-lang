@@ -14,7 +14,9 @@ What the bots do, each with its test in battle.rivet:
 - **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
 - **They go round a wall rather than over it:** a climb counts as much as 16 metres of way, and nobody goes back to the place they just left.
-- **A near miss, or a mate who falls beside them, puts them down** behind what is there, or on the knee.
+- **A near miss, or a mate who falls beside them, puts them down** behind what is there. In the open they lie down for about five seconds.
+- **Two go with each player,** a little ahead to the left and right and never right before the rifle, and fight beside them.
+- **They share out whom they fire at,** so nobody stands in plain sight and is left alone.
 - **Who is hit is out of the fight** for four and a half seconds, gets behind something, and never runs again in that life.
 
 | File | What it holds |
