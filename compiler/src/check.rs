@@ -1873,7 +1873,16 @@ impl<'a> Checker<'a> {
                 }
                 m
             }
-            _ => format!("{}{}", self.parts[self.cur].root, module.join(".")),
+            // The framework is every package's as it is the game's, and a
+            // package's `lib.rivet` goes by the package's name.
+            _ if module[0] == crate::framework::NAME => module.join("."),
+            _ => {
+                let root = &self.parts[self.cur].root;
+                match (root.strip_suffix('.'), module.as_slice()) {
+                    (Some(package), ["lib"]) => package.to_string(),
+                    _ => format!("{root}{}", module.join(".")),
+                }
+            }
         };
         let tree::UseKind::Names(names) = kind else {
             if stage == Stage::Values {

@@ -3,7 +3,7 @@ use tune.{Tune}
 use rivet.driveline.{DrivelineNow}
 use engine.{gear_at}
 
-use numbers.{STEP, FASTEST, LEG}
+use numbers.{STEP, FASTEST, TUMBLES, LEG}
 
 -- What a driver holds.
 pub struct Hands {
@@ -135,6 +135,11 @@ pub fn move(car: Car, push: Push) {
     }
 
     car.spin += push.turn * STEP
+
+    if car.spin.Magnitude > TUMBLES {
+        car.spin = car.spin.Unit * TUMBLES
+    }
+
     car.at += car.speed * STEP
     let spin = car.spin
     let angle = spin.Magnitude * STEP

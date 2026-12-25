@@ -120,7 +120,7 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 }
 ```
 
-`near` is the gun beside you, `mid` at some 50 metres, `far` at some 300, and `rings` what rings after it. Only `near` is needed; the others make a far gun sound far, which a quiet near one doesn't. `flies: 80` says how many metres the bullet went before something stopped it. `by` is whose gun it is, by any number of the game's own: its next shot cuts the ring of its last, so a burst stays clear.
+`near` is the gun beside you, `mid` at some 50 metres, `far` at some 300, and `rings` what rings after it. Only `near` is needed; the others make a far gun sound far, which a quiet near one doesn't. `flies: 80` says how many metres the bullet went before something stopped it. `by` is whose gun it is, by any number of the game's own: the ring of its last shot fades under its next, so a burst stays clear.
 
 A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
 
@@ -283,9 +283,9 @@ client fn struck(wolf: int) {
 
 - **As late as it is far.** Sound goes 340 metres a second: a gun at 200 metres is heard 0.6 seconds after its flash.
 - **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. Recorded on real Roblox, a computed listener with a person's limits pointed within 15 degrees at 35 of 40 shots and 15 of 20 people walking; with Roblox's own sound, at 8 and 1.
-- **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none.
-- **Rooms.** A closed room rings, by its size. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
-- **What matters plays.** At most 24 sounds from a place play at once, and 6 in the player's own head. A new one takes the place of the one that says least. `says` counts first, and then how loud it is.
+- **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none. Sound bends round an edge, so whoever steps behind a corner gets duller little by little. For that, give their sounds the same `by`.
+- **Rooms.** A closed room rings, by its size, and through a door the ring changes little by little. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
+- **What matters plays.** At most 24 sounds from a place play at once, and 8 in the player's own head. A new one takes the place of the one that says least, which fades in a quarter of a second: an echo that stops at once is heard to stop. `says` counts first, and then how loud it is.
 
 `sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
 

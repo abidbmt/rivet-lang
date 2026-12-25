@@ -2552,7 +2552,7 @@ note src/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.lua:13: `current
 by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 ```
 
-A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
+A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files, `lib` among them, and the framework's, `use rivet.metre.{METRE}`.
 
 ```rivet
 -- packages/shapes/lib.rivet

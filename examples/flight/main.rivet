@@ -49,7 +49,11 @@ sky.before = |tick| {
 
 sky.run()
 
+-- Roblox's shift lock would swallow Shift, which is the throttle.
+StarterPlayer.EnableMouseLockOption = false
+
 on Players.entered |player, stay| {
+    player.DevEnableMouseLock = false
     let mine = sky.add(player)
     begin(mine, sky.at.things(), true)
 
@@ -75,7 +79,7 @@ client input struct Keys {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
     fire: bool
 
-    @keys(.F2, .ButtonY, touch: "View")
+    @keys(.F, .ButtonY, touch: "View")
     view: bool
 
     @keys(.C, .ButtonL3, touch: nil)
@@ -93,22 +97,23 @@ client input struct Keys {
     @keys(.MouseRightButton, .ButtonL1, touch: nil)
     zoom: bool
 
-    @keys(.J, .ButtonStart, touch: "Again")
+    @keys(.J, .DPadUp, touch: "Again")
     again: bool
 
     @keys(.T, .DPadDown, touch: "Friend")
     meet: bool
 
-    @keys(.Two, .DPadUp, touch: nil)
+    -- These two are for the mouse alone: Start and Select are Roblox's own on a controller, and do nothing here.
+    @keys(.Two, .ButtonStart, touch: nil)
     chase: bool
 
-    @keys(.N, .DPadLeft, touch: nil)
+    @keys(.N, .ButtonSelect, touch: nil)
     way: bool
 
     @keys(.G, .ButtonB, touch: "Wheels")
     gear: bool
 
-    @keys(.L, .ButtonSelect, touch: "Land")
+    @keys(.L, .DPadLeft, touch: "Land")
     home: bool
 
     @keys(.K, .DPadRight, touch: "Keys")
@@ -127,11 +132,11 @@ fn help_text(mouse: bool, grips: bool, friends: int) -> string {
         let less = if RunService.IsStudio() { "Z" } else { "Ctrl" }
         let meet = if friends > 0 { "   T: to the other player" } else { "" }
         let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   N: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   N: the mouse is the stick" }
-        return "{moves}   Left mouse button: gun   J: behind the grey one{meet}\nShift and {less} or the wheel: power   H air brake   B wheel brakes   S pulls, W pushes, A/D roll, Q/E rudder   G wheels   L: before the runway, to land\nhold C: look around   R: lock the target   V: the next one   X: look at it   hold right mouse: nearer   F2 cockpit, F3 outside"
+        return "{moves}   Left mouse button: gun   J: behind the grey one{meet}\nShift and {less} or the wheel: power   H air brake   B wheel brakes   S pulls, W pushes, A/D roll, Q/E rudder   G wheels   L: before the runway, to land\nhold C: look around   R: lock the target   V: the next one   X: look at it   hold right mouse: nearer   F: cockpit or outside"
     }
 
     let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
-    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the target   right stick in: lock it   A: the next one   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   Start: behind the grey one   Select: before the runway, to land"
+    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   RT gun   LT brake{meet}\nX: look at the target   right stick in: lock it   A: the next one   hold LB: nearer   hold the left stick in: look around with the right one   Y view   B wheels   D-pad up: behind the grey one   D-pad left: before the runway, to land"
 }
 
 -- How far the circle goes from the nose for who sits inside, in radians: as far as the head turns with ease.
@@ -491,10 +496,6 @@ client fn draw(dt: number) {
     let body = carried(near.body, (clock - screen.at.tick) / 60)
     ease *= math.exp(-dt / 0.06)
     body.at += ease
-
-    if UserInputService.IsKeyDown(.F3) {
-        inside_view = false
-    }
 
     if by_mouse {
         move_aim(camera)
@@ -908,6 +909,10 @@ client {
 
     -- The other way to hold the mouse: from the circle to the stick, or back.
     on Keys.way.Pressed {
+        if not by_mouse {
+            return
+        }
+
         grips = not grips
         grip = Vector2.zero
         helper = Helper()
@@ -918,7 +923,7 @@ client {
     }
 
     on Keys.chase.Pressed {
-        chasing = not chasing
+        chasing = by_mouse and not chasing
     }
 
     screen.run()
