@@ -1,0 +1,223 @@
+use rivet.goals.{asking}
+use again.{again}
+use arena.{screen}
+use loading.{loading}
+use numbers.{METRE}
+use played.{fight}
+use soldier.{Hands, facing, fallen}
+use taught.{Lesson}
+use view.{away, played}
+
+-- Somebody who opens the farm for the first time, and does only what the screen says.
+
+client let opened = os.clock()
+client var time = 0.0
+client var asked = 0
+client var asked_for = 0.0
+client var doing: Lesson? = nil
+client var done_at = 0.0
+client var dead_for = 0.0
+client var deaths = 0
+client var calm_for = 0.0
+
+client fn obey(hands: Hands, dt: number, ahead: number) {
+    if asking != asked {
+        asked = asking
+        asked_for = 0
+    }
+
+    asked_for += dt
+    var first = false
+
+    -- It takes a person a moment to read, and a while to do.
+    if asked != 0 and asked_for >= 1.4 and asked_for - dt < 1.4 {
+        doing = Lesson.cases[asked]
+        done_at = time + 1.8
+        first = true
+    }
+
+    if time > done_at {
+        doing = nil
+    }
+
+    match doing ?? return {
+        Climb => {
+            hands.legs.yaw = ahead
+            hands.legs.walk = Vector2(0, 1)
+
+            if first {
+                hands.legs.climb.press()
+            }
+        }
+        Breath => {
+            hands.legs.run = true
+        }
+        Lean => {
+            hands.legs.walk = Vector2.zero
+            hands.legs.lean = 1
+        }
+        Magazine => {
+            hands.gun.look = true
+
+            if first {
+                hands.gun.reload.press()
+            }
+        }
+        Automatic => {
+            if first {
+                hands.gun.switch.press()
+            }
+        }
+    }
+}
+
+client fn plays() {
+    fight()
+    let fights = played ?? return
+
+    played = |hands, dt| {
+        let me = screen.own() ?? return
+        time += dt
+        hands.legs.there = true
+        hands.legs.lean = 0
+        hands.legs.crouch = false
+        hands.gun.look = false
+
+        if fallen(me.near) or away {
+            hands.legs.walk = Vector2.zero
+            hands.legs.aim = false
+            hands.legs.run = false
+
+            if not away {
+                if dead_for == 0 {
+                    deaths += 1
+                }
+
+                dead_for += dt
+
+                -- They read "K: see it again", and press it the first two times.
+                if deaths <= 2 and dead_for > 2.6 and dead_for - dt <= 2.6 {
+                    spawn { again() }
+                }
+
+                fights(hands, dt)
+            }
+
+            return
+        }
+
+        dead_for = 0
+        let ahead = facing(me.near.side)
+
+        -- They read, look about, and walk straight on.
+        if time < 7 {
+            hands.legs.walk = Vector2.zero
+            hands.legs.yaw = ahead + math.sin(math.max(0, time - 2) * 1.2) * 0.5
+            hands.legs.pitch = 0
+        } else if time < 24 and deaths == 0 {
+            if (me.near.body.at.Z / METRE) * (if me.near.side == .South { 1 } else { -1 }) > 36 {
+                hands.legs.yaw = ahead
+                hands.legs.walk = Vector2(0, 1)
+            } else {
+                fights(hands, dt)
+            }
+        } else {
+            fights(hands, dt)
+        }
+
+        -- With nobody about for a while, they crouch and look.
+        calm_for = if hands.legs.aim { 0 } else { calm_for + dt }
+
+        if calm_for > 14 {
+            hands.legs.crouch = true
+            hands.legs.walk = Vector2.zero
+            hands.legs.run = false
+
+            if calm_for > 22 {
+                calm_for = 0
+            }
+        }
+
+        obey(hands, dt, ahead)
+
+        -- Nobody plays three minutes unhurt the first time.
+        if time > 70 and deaths == 0 {
+            hands.legs.walk = Vector2.zero
+            hands.legs.aim = false
+            hands.legs.crouch = false
+            let _ = hands.gun.fire.take()
+        }
+    }
+}
+
+client fn on_the_screen() -> string {
+    let all: [string] = []
+    let gui = Players.LocalPlayer!.FindFirstChild("PlayerGui") ?? return ""
+
+    for part in gui.GetDescendants() {
+        if let label = part as? TextLabel {
+            var shows = label.Text != ""
+            var up: Instance? = label
+
+            while let at = up {
+                if let one = at as? GuiObject {
+                    shows = shows and one.Visible
+                } else if let one = at as? ScreenGui {
+                    shows = shows and one.Enabled
+                }
+
+                up = at.Parent
+            }
+
+            if shows {
+                all.push(label.Text)
+            }
+        }
+    }
+
+    all.join(" / ")
+}
+
+client let frames: [number] = []
+
+client {
+    var last = ""
+
+    every(0.1) {
+        let at = if let me = screen.own() { "{math.round(me.near.body.at.X / METRE)}, {math.round(me.near.body.at.Z / METRE)}" } else { "" }
+        let state = if away { "replay" } else if fallen(screen.own()?.near ?? return) { "dead" } else { "alive" }
+        let now = "{state} | {on_the_screen()}"
+
+        if now != last {
+            last = now
+            print("FIRST {math.round((os.clock() - opened) * 10) / 10} s | {at} | {now}")
+        }
+    }
+
+    on RunService.RenderStepped |dt| {
+        frames.push(dt * 1000)
+    }
+
+    after(180) {
+        frames.sort(|a, b| a < b)
+        print("FIRST frames: {frames.len()}, middle {frames[frames.len() // 2]} ms, 99 of 100 under {frames[frames.len() * 99 // 100]} ms, slowest {frames[frames.len()]} ms, deaths {deaths}")
+    }
+
+    -- The game's own files begin meanwhile.
+    spawn {
+        while loading or screen.own() == nil {
+            await task.wait(0.1)
+        }
+
+        await task.wait(1)
+        plays()
+    }
+}
+
+test("somebody who opens the farm for the first time") {
+    await join("Ana")
+
+    for _ in 1..37 {
+        await task.wait(5)
+    }
+}

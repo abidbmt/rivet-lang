@@ -1,0 +1,249 @@
+use rivet.sound.{Recording, play}
+
+-- What the soldiers say, in recorded words. Roblox's own voices refuse some of the evening's sentences (`FilteredAudio`,
+-- 25 December 2026) and make only a few a minute. A sentence is put together from the pieces below, the longest first, and
+-- a word without a recording is left out: it is on the screen. A new line for a leader wants its piece here, and the last
+-- test says which one lacks it. How they are made: overhaul/trials/evening/sound/tools of the project's files.
+
+asset struct Spoken {
+    @id(107727138641503)
+    words: Sound
+}
+
+-- Where each lies in the file, in the one voice and in the other.
+let PIECES = [
+    "all of you": ((0.25, 0.896), (184.51, 185.272)),
+    "we take the farm six hundred metres down the road you're with me get on": ((0.996, 5.148), (185.372, 188.972)),
+    "get on the truck we leave when you sit": ((5.248, 7.19), (189.072, 190.893)),
+    "listen eight of theirs hold the farm by dark it has to be ours": ((7.29, 10.949), (190.993, 194.221)),
+    "we get off behind the last hedge half of us keep them down the other half goes round": ((11.049, 15.733), (194.321, 198.535)),
+    "stay near me shoot at what shoots": ((15.833, 17.7), (198.635, 200.332)),
+    "there it is ahead get ready": ((17.8, 19.544), (200.432, 202.096)),
+    "off all of you into cover": ((19.644, 21.247), (202.196, 203.659)),
+    "the farm is ours they will come back for it from the east": ((21.347, 24.384), (203.759, 206.5)),
+    "medics to the wounded": ((24.484, 25.626), (206.6, 207.886)),
+    "fill your pouches at the truck then lay sandbags looking east": ((25.726, 28.951), (207.986, 211.024)),
+    "everybody to his place they won't be long now": ((29.051, 31.554), (211.124, 213.439)),
+    "there they come from the east let them come near then fire": ((31.654, 34.859), (213.539, 216.511)),
+    "they run but that wasn't all of them": ((34.959, 36.768), (216.611, 218.277)),
+    "contact": ((36.868, 37.533), (218.377, 219.184)),
+    "to the wall ahead go": ((37.633, 38.924), (219.284, 220.709)),
+    "into cover": ((39.024, 39.76), (220.809, 221.672)),
+    "there": ((39.86, 40.27), (221.772, 222.351)),
+    "fire": ((40.37, 40.85), (222.451, 223.093)),
+    "nobody to be seen on behind me": ((40.95, 43.243), (223.193, 225.222)),
+    "they have had enough on": ((43.343, 44.629), (225.322, 226.631)),
+    "clear take your places": ((44.729, 45.925), (226.731, 228.145)),
+    "they are gone on behind me": ((46.025, 47.855), (228.245, 229.945)),
+    "round them by the right": ((47.955, 49.169), (230.045, 231.33)),
+    "round them by the left": ((49.269, 50.444), (231.43, 232.65)),
+    "the rest of you keep them down": ((50.544, 52.137), (232.75, 234.376)),
+    "behind me and keep low we go by the right": ((52.237, 54.808), (234.476, 236.796)),
+    "behind me and keep low we go by the left": ((54.908, 57.474), (236.896, 239.235)),
+    "there is no way round from cover to cover a few at a time": ((57.574, 60.977), (239.335, 242.456)),
+    "we are in place we have them from the side": ((61.077, 63.343), (242.556, 244.648)),
+    "they don't get through we go in from here": ((63.443, 65.493), (244.748, 246.66)),
+    "now in a few at a time": ((65.593, 67.214), (246.76, 248.24)),
+    "we don't wait any longer in": ((67.314, 68.937), (248.34, 249.895)),
+    "we take and hold": ((69.037, 70.075), (249.995, 251.128)),
+    "we go to": ((70.175, 70.881), (251.228, 252.042)),
+    "the camp": ((70.981, 71.572), (252.142, 252.831)),
+    "the ford": ((71.672, 72.295), (252.931, 253.703)),
+    "the farm": ((72.395, 72.989), (253.803, 254.564)),
+    "the sawmill": ((73.089, 73.715), (254.664, 255.44)),
+    "the hamlet": ((73.815, 74.512), (255.54, 256.31)),
+    "the depot": ((74.612, 75.207), (256.41, 257.112)),
+    "behind me": ((75.307, 76.025), (257.212, 258.123)),
+    "there are enough of us again on we go": ((76.125, 78.088), (258.223, 260.128)),
+    "we are too few back to": ((78.188, 79.601), (260.228, 261.556)),
+    "we stay here everybody find cover and look east": ((79.701, 82.638), (261.656, 264.294)),
+    "hold on": ((82.738, 83.351), (264.394, 265.191)),
+    "over here": ((83.451, 84.154), (265.291, 266.128)),
+    "down along here": ((84.255, 85.283), (266.228, 267.449)),
+    "is": ((85.383, 85.72), (267.549, 268.013)),
+    "who sees anybody": ((85.82, 86.983), (268.113, 269.443)),
+    "east": ((87.083, 87.586), (269.543, 270.149)),
+    "west": ((87.686, 88.192), (270.249, 270.872)),
+    "north": ((88.292, 88.776), (270.972, 271.59)),
+    "south": ((88.876, 89.335), (271.69, 272.274)),
+    "of": ((89.435, 89.737), (272.374, 272.775)),
+    "in the house": ((89.837, 90.603), (272.875, 273.65)),
+    "at the barn": ((90.703, 91.359), (273.75, 274.451)),
+    "at the gate": ((91.459, 92.183), (274.551, 275.345)),
+    "in the yard": ((92.283, 92.994), (275.445, 276.363)),
+    "in the lane": ((93.094, 93.757), (276.463, 277.3)),
+    "at the south wall": ((93.857, 94.766), (277.4, 278.545)),
+    "at the north wall": ((94.866, 95.791), (278.645, 279.746)),
+    "and": ((95.891, 96.253), (279.846, 280.345)),
+    "going": ((96.353, 96.845), (280.445, 281.146)),
+    "on on": ((96.945, 97.609), (281.246, 282.097)),
+    "cover me": ((97.709, 98.326), (282.197, 282.942)),
+    "keep them down i am going": ((98.426, 99.987), (283.042, 284.691)),
+    "i am going fire fire fire": ((100.087, 101.93), (284.791, 286.623)),
+    "moving don't shoot me": ((102.03, 103.207), (286.723, 288.021)),
+    "moving": ((103.307, 103.833), (288.121, 288.824)),
+    "going cover me": ((103.933, 104.886), (288.924, 290.068)),
+    "i am hit": ((104.986, 105.718), (290.168, 291.042)),
+    "is down medic": ((105.818, 106.878), (291.142, 292.343)),
+    "is hit": ((106.978, 107.531), (292.443, 293.159)),
+    "got him did you see that": ((107.631, 108.881), (293.259, 294.587)),
+    "he is down": ((108.981, 109.713), (294.687, 295.61)),
+    "good shot": ((109.813, 110.418), (295.71, 296.472)),
+    "10 metres": ((110.518, 111.369), (296.572, 297.547)),
+    "20 metres": ((111.469, 112.357), (297.647, 298.67)),
+    "30 metres": ((112.457, 113.363), (298.77, 299.827)),
+    "40 metres": ((113.463, 114.299), (299.927, 300.985)),
+    "50 metres": ((114.399, 115.307), (301.085, 302.188)),
+    "60 metres": ((115.407, 116.314), (302.288, 303.362)),
+    "70 metres": ((116.414, 117.389), (303.462, 304.64)),
+    "80 metres": ((117.489, 118.352), (304.74, 305.781)),
+    "90 metres": ((118.452, 119.379), (305.881, 307.023)),
+    "100 metres": ((119.479, 120.591), (307.123, 308.294)),
+    "110 metres": ((120.691, 122.314), (308.394, 309.901)),
+    "120 metres": ((122.414, 124.065), (310.001, 311.558)),
+    "130 metres": ((124.165, 125.927), (311.658, 313.352)),
+    "140 metres": ((126.027, 127.711), (313.452, 315.096)),
+    "150 metres": ((127.811, 129.543), (315.196, 316.822)),
+    "160 metres": ((129.643, 131.338), (316.922, 318.541)),
+    "170 metres": ((131.438, 133.211), (318.641, 320.284)),
+    "180 metres": ((133.311, 135.022), (320.384, 321.984)),
+    "190 metres": ((135.122, 136.758), (322.084, 323.658)),
+    "200 metres": ((136.858, 138.072), (323.758, 325.02)),
+    "210 metres": ((138.172, 139.839), (325.12, 326.737)),
+    "220 metres": ((139.939, 141.61), (326.837, 328.482)),
+    "230 metres": ((141.71, 143.571), (328.582, 330.315)),
+    "240 metres": ((143.671, 145.537), (330.415, 332.199)),
+    "250 metres": ((145.637, 147.473), (332.299, 334.04)),
+    "300 metres": ((147.573, 148.897), (334.14, 335.453)),
+    "350 metres": ((148.997, 150.935), (335.553, 337.296)),
+    "400 metres": ((151.035, 152.302), (337.396, 338.736)),
+    "500 metres": ((152.402, 153.756), (338.836, 340.225)),
+    "aren": ((153.856, 154.37), (340.325, 340.993)),
+    "bela": ((154.47, 154.941), (341.093, 341.746)),
+    "corin": ((155.041, 155.536), (341.846, 342.508)),
+    "dova": ((155.636, 156.202), (342.608, 343.316)),
+    "edda": ((156.302, 156.749), (343.416, 343.989)),
+    "falk": ((156.849, 157.372), (344.089, 344.764)),
+    "gerrit": ((157.472, 157.988), (344.864, 345.554)),
+    "hanno": ((158.088, 158.608), (345.654, 346.375)),
+    "ilse": ((158.708, 159.209), (346.475, 347.085)),
+    "joren": ((159.309, 159.853), (347.185, 347.897)),
+    "kaja": ((159.953, 160.558), (347.997, 348.777)),
+    "lene": ((160.658, 161.169), (348.877, 349.591)),
+    "mattis": ((161.269, 161.889), (349.691, 350.502)),
+    "nadia": ((161.989, 162.597), (350.602, 351.388)),
+    "oskar": ((162.697, 163.273), (351.488, 352.195)),
+    "petra": ((163.373, 163.893), (352.295, 352.937)),
+    "rasmus": ((163.993, 164.663), (353.037, 353.852)),
+    "sanna": ((164.763, 165.278), (353.952, 354.605)),
+    "tomas": ((165.378, 166.054), (354.705, 355.533)),
+    "ulla": ((166.154, 166.604), (355.633, 356.205)),
+    "viktor": ((166.704, 167.275), (356.305, 357.055)),
+    "wanda": ((167.375, 167.908), (357.155, 357.856)),
+    "yrsa": ((168.008, 168.551), (357.956, 358.621)),
+    "zeno": ((168.651, 169.163), (358.721, 359.431)),
+    "aldan": ((169.263, 169.858), (359.531, 360.281)),
+    "brenner": ((169.958, 170.468), (360.381, 361.076)),
+    "cassel": ((170.568, 171.121), (361.176, 361.915)),
+    "dorn": ((171.221, 171.728), (362.015, 362.691)),
+    "eskil": ((171.828, 172.404), (362.791, 363.518)),
+    "faber": ((172.504, 173.02), (363.618, 364.303)),
+    "grell": ((173.12, 173.624), (364.403, 365.094)),
+    "holt": ((173.724, 174.221), (365.194, 365.846)),
+    "ivers": ((174.321, 174.932), (365.946, 366.692)),
+    "janke": ((175.032, 175.565), (366.792, 367.471)),
+    "korba": ((175.665, 176.164), (367.571, 368.27)),
+    "lund": ((176.264, 176.769), (368.37, 369.056)),
+    "marek": ((176.869, 177.372), (369.156, 369.846)),
+    "novak": ((177.472, 178.093), (369.946, 370.719)),
+    "orlen": ((178.193, 178.701), (370.819, 371.507)),
+    "pask": ((178.801, 179.334), (371.607, 372.187)),
+    "rehn": ((179.434, 179.928), (372.287, 372.94)),
+    "sorge": ((180.028, 180.597), (373.04, 373.78)),
+    "tarn": ((180.697, 181.21), (373.88, 374.539)),
+    "ulven": ((181.31, 181.857), (374.639, 375.335)),
+    "varga": ((181.957, 182.493), (375.435, 376.142)),
+    "weiss": ((182.593, 183.111), (376.242, 376.9)),
+    "ystad": ((183.211, 183.819), (377, 377.769)),
+    "zeller": ((183.919, 184.41), (377.869, 378.544)),
+]
+
+let LONGEST = 18            -- words of a piece
+let BETWEEN = 0.05          -- seconds
+
+-- The nearest distance that somebody has said.
+fn said_distance(word: string) -> string {
+    let metres = int.parse(word) ?? return word
+    let step = if metres > 400 { 100 } else if metres > 250 { 50 } else { 10 }
+    "{math.clamp(math.round(metres / step) * step, 10, 500)}"
+}
+
+fn words_of(text: string) -> [string] {
+    let (plain, _) = string.gsub(string.lower(text), "[^%w' ]", "")
+    string.split(plain, " ").filter(|word| word != "").map(said_distance)
+}
+
+-- The pieces a sentence is said in.
+pub fn pieces(text: string) -> [string] {
+    let words = words_of(text)
+    let said: [string] = []
+    var from = 1
+
+    while from <= words.len() {
+        var next = from + 1
+
+        for less in 0..math.min(LONGEST, words.len() - from) {
+            let to = math.min(from + LONGEST, words.len()) - less
+            let piece = table.concat(words, " ", from, to)
+
+            if PIECES[piece] != nil {
+                said.push(piece)
+                next = to + 1
+                break
+            }
+        }
+
+        from = next
+    }
+
+    said
+}
+
+client let recordings: [string: Recording] = [:]
+
+client fn recording_of(piece: string, voice: int) -> Recording {
+    let name = "{piece}{voice}"
+
+    if let made = recordings[name] {
+        return made
+    }
+
+    let (one, other) = PIECES[piece]!
+    let made = Recording(file: Spoken.words, takes: [if voice == 1 { one } else { other }], loud: 0.8, near: 5, carries: 120, says: .Much, differs: 0, hushes: 8)
+    recordings[name] = made
+    made
+}
+
+-- Says a sentence from where `place` says a mouth is, in the voice of whoever has this number.
+pub client fn say(text: string, who: int, place: fn() -> Vector3?) {
+    let speed = 0.95 + (who * 7 % 11) * 0.01
+    var starts = 0.0
+
+    for piece in pieces(text) {
+        let recording = recording_of(piece, who % 2 + 1)
+        let (from, to) = recording.takes[1]
+
+        after(starts) {
+            play(recording, follow: place, speed: speed, by: who)
+        }
+
+        starts += (to - from) / speed + BETWEEN
+    }
+}
+
+test("a sentence is said in the longest pieces there are, and a player's own name is left out") {
+    expect(pieces("Contact, east, 120 metres, at the barn! Into cover!").join("|") == "contact|east|120 metres|at the barn|into cover")
+    expect(pieces("Xx_Bob_xX, get on the truck! We leave when you sit.").join("|") == "get on the truck we leave when you sit")
+    expect(pieces("Holt, Faber and Lund: round them by the right! The rest of you, keep them down!").join("|") == "holt|faber|and|lund|round them by the right|the rest of you keep them down")
+    expect(pieces("Down, along here! 340 metres east of the farm is 330 metres west.").join("|") == "down along here|350 metres|east|of|the farm|is|350 metres|west")
+}

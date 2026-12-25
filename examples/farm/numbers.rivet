@@ -78,7 +78,7 @@ pub synced var numbers = Numbers(
     man: Handling(
         walking: Walking(
             walk_speed: 2.8,
-            run_speed: 5.4,
+            run_speed: 4.8,
             crouch_speed: 1.4,
             aim_speed: 1.7,
 
@@ -87,7 +87,7 @@ pub synced var numbers = Numbers(
             side_share: 0.85,
 
             full_speed_in: 0.28,
-            full_run_in: 0.7,
+            full_run_in: 1,
             stop_in: 0.2,
 
             crouch_in: 0.35,

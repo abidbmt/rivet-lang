@@ -45,3 +45,11 @@ maker = "Carnegie Mellon University"
 source = "http://mocap.cs.cmu.edu"
 license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["said.rivet"]
+name = "The soldiers' words, said by Kokoro-82M with its stock voices: a program's, and no real person's"
+maker = "hexgrad"
+source = "https://huggingface.co/hexgrad/Kokoro-82M"
+license = "Apache 2.0"
+taken = "2026-12-25"

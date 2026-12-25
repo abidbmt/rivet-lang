@@ -71,7 +71,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 
 The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun is down by twenty to eight, and at the end it is night: one sees 450 metres at first and some 80 at last, players and programs alike. An enemy the dark hides isn't told to a player's machine, but his shot is heard and its flash seen. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
 
-- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres. One of Roblox's voices says it from his mouth, and every other sound gives way until it is said.
+- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres. A recorded voice says it from his mouth ([said.rivet](said.rivet)), and every other sound gives way until it is said.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
 - **The first words** say who one is and what comes next, with the seconds until the squad leaves. They stay until the picture is smooth, the squad has left and the player has walked.
 - **In the camp** a shot at one of ours does no harm, and whoever fired it is told so. Out in the valley it does.
