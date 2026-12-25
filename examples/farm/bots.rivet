@@ -115,6 +115,9 @@ pub struct Bot {
     -- Until when they stand where they are and fire, before they go anywhere, and until when they lie.
     stays: Until = Until()
     lies: Until = Until()
+
+    -- Until when who is on the way doesn't stop again to fire.
+    halts: Until = Until()
     down: bool = false
     nerve: Nerve = Nerve()
     burst: int = 0
@@ -305,6 +308,31 @@ fn target_of(bot: Bot) -> Known? {
     let more = if bot.man.near.arms.shaken > 0.2 { 20 } else if bot.plan != .Advance { 8 } else { 0 }
     let within = if storms(bot.man.near.side) { numbers.fighting.storms_within } else { numbers.fighting.fights_within }
     if far < within + more { known } else { nil }
+}
+
+-- Whom they aim at: whom they fight, and while they stop on the way also who is farther off.
+fn aims_at(bot: Bot) -> Known? {
+    let known = target_of(bot)
+    if known == nil and bot.stays.runs() { bot.known[bot.target] } else { known }
+}
+
+-- Whoever is on the way and sees somebody stops now and then for about a second and fires, and then goes on.
+fn halt(bot: Bot) {
+    let known = bot.known[bot.target] ?? return
+    let body = bot.man.near.body
+    let far = (known.at - body.at).Magnitude / METRE
+    let holds = bot.plan == .Hide or (bot.plan == .Hold and target_of(bot) != nil)
+    let from = eye(bot.man)
+
+    if holds or not known.seen or far > numbers.fighting.fights_within or bot.halts.runs() or others_firing(bot) >= numbers.fighting.at_once or body.climb != nil or walled(from, (known.mark - from).Unit, far * METRE) {
+        return
+    }
+
+    let knee = body.at + Vector3(0, 0.9 * METRE, 0)
+    let fires = numbers.fighting.halts_for * luck.NextNumber(0.7, 1.4)
+    bot.low = far > 15 and field.sees(knee, known.mark)
+    bot.stays.lasts(fires)
+    bot.halts.lasts(fires + numbers.fighting.halts_every * luck.NextNumber(0.7, 1.4))
 }
 
 ------------------------------------------------------------------------
@@ -956,6 +984,8 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
         return
     }
 
+    halt(bot)
+
     if goes_in(bot, tick) and bot.plan != .Storm and bot.why != IN {
         go_to(bot, .Storm, storm_place(bot, ways), "goes in with the others", 14)
         return
@@ -1176,7 +1206,7 @@ struct Now {
 
 fn act(bot: Bot, ways: Ways, tick: int) {
     let goal = ways.spots[bot.goal]
-    let known = target_of(bot)
+    let known = aims_at(bot)
 
     let now = Now(
         tick: tick,
@@ -1461,9 +1491,10 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
         return
     }
 
-    let known = now.known ?? return
+    -- Who has lost his enemy is done firing, and hears steps again.
+    let known = now.known
 
-    if not now.aims or hidden or bot.nerve.hurt.runs() or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
+    if known == nil or not now.aims or hidden or bot.nerve.hurt.runs() or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
         bot.burst = 0
         return
     }
