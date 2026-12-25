@@ -6,6 +6,9 @@ use units.{GRAVITY, STUD, air_at, studs}
 let LEAVES = 1050.0
 let ROUNDS = 511
 
+-- A full second of fire is a fifth of all. Until one can land for more, new rounds come by themselves.
+let LOADS = 360
+
 -- Every third step five rounds go as one: that is 100 a second.
 pub let EACH = 3
 let TOGETHER = 5
@@ -37,6 +40,10 @@ pub struct Rounds {
 
 pub struct Gun {
     left: int = ROUNDS
+
+    -- Empty, the steps until it is full again.
+    loads: int = 0
+
     fires: bool = false
 
     -- From 0, whole, to 1, and then the steps it still falls.
@@ -80,10 +87,22 @@ pub fn leaves(body: Body, tick: int) -> Shot? {
 
 -- A step of the gun, once its aircraft has moved. The server gives the rounds it keeps.
 pub fn shoot(gun: Gun, rounds: Rounds?, body: Body, wants: bool, tick: int) {
+    if gun.loads > 0 {
+        gun.loads -= 1
+
+        if gun.loads == 0 {
+            gun.left = ROUNDS
+        }
+    }
+
     gun.fires = wants and gun.left > 0
 
     if gun.fires and tick % EACH == 0 {
         gun.left = math.max(gun.left - TOGETHER, 0)
+
+        if gun.left == 0 {
+            gun.loads = LOADS
+        }
     }
 
     let kept = rounds ?? return

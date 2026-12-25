@@ -124,10 +124,10 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
 
         let part = rounds[used]
         let front = drawn_at(round_at(shot, age))
-        let behind = drawn_at(round_at(shot, math.max(age - 0.012, 0)))
+        let behind = drawn_at(round_at(shot, math.max(age - 0.03, 0)))
 
         -- Farther off it is drawn thicker, or no screen would show it.
-        let wide = math.max((front - eye).Magnitude * 0.0016, 0.25)
+        let wide = math.max((front - eye).Magnitude * 0.0028, 0.35)
         part.Size = Vector3(wide, wide, math.max((front - behind).Magnitude, 1))
         part.CFrame = CFrame.lookAt((front + behind) / 2, front)
         part.Transparency = math.clamp((age - 1.2) / 0.6, 0, 1)
