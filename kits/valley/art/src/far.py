@@ -9,14 +9,17 @@ from heap import Heap, unit
 SIZE = 1024
 DARK = 0.86
 # Name: left, top, wide, high in the picture; and what it shows in metres, from the middle out and from the ground up.
+# Above a tree the picture stays empty: from far off Roblox takes a small copy, in which the trunks of the row above would
+# hang over the crown as a row of dashes. Above the top row comes the lowest one.
 CELLS = {
-    'Oak1': (0, 0, 256, 256), 'Oak2': (256, 0, 256, 256), 'Oak3': (512, 0, 256, 256), 'Willow1': (768, 0, 256, 256),
-    'Poplar1': (0, 256, 128, 512), 'Poplar2': (128, 256, 128, 512), 'Apple1': (256, 256, 256, 192), 'Apple2': (512, 256, 256, 192), 'Willow2': (768, 256, 256, 256),
-    'Bush1': (256, 448, 256, 160), 'Bush2': (512, 448, 256, 160), 'Hedge1': (256, 608, 213, 160), 'Hedge2': (480, 608, 213, 160),
+    'Oak1': (0, 16, 256, 240), 'Oak2': (256, 16, 256, 240), 'Oak3': (512, 16, 256, 240), 'Willow1': (768, 16, 256, 240),
+    'Poplar1': (0, 272, 128, 496), 'Poplar2': (128, 272, 128, 496), 'Apple1': (256, 264, 256, 184), 'Apple2': (512, 264, 256, 184), 'Willow2': (768, 272, 256, 240),
+    'Bush1': (256, 464, 256, 144), 'Bush2': (512, 464, 256, 144), 'Hedge1': (256, 608, 213, 160), 'Hedge2': (480, 608, 213, 160),
     'Low1': (768, 512, 213, 92), 'Low2': (768, 608, 213, 92),
 }
 WIDE = {'Oak1': 10.4, 'Oak2': 9, 'Oak3': 11.4, 'Willow1': 9, 'Willow2': 9, 'Poplar1': 3.9, 'Poplar2': 3.6, 'Apple1': 6.0, 'Apple2': 6.0, 'Bush1': 4.2, 'Bush2': 5.0, 'Hedge1': 4.0, 'Hedge2': 4.0, 'Low1': 4.0, 'Low2': 4.0}
-WOOD = (0, 768, 1024, 256)      # a wood's edge, 44 metres of it
+WOOD = (0, 784, 1024, 240)      # a wood's edge, 44 metres of it
+WOOD_HIGH = 44 * WOOD[3] / WOOD[2]
 
 
 def box(name):
@@ -74,7 +77,7 @@ def shapes():
             crown(h, high, wide, cell(CELLS[name]))
         out[name + 'Far'] = h
     h = Heap('far')
-    stand(h, (0, 5.5 - 0.3, 0), np.array([1.0, 0, 0]), 44, 11, cell(WOOD))
+    stand(h, (0, WOOD_HIGH / 2 - 0.3, 0), np.array([1.0, 0, 0]), 44, WOOD_HIGH, cell(WOOD))
     out['WoodFar'] = h
     out['PylonFar'] = pylon()
     for k in (1, 2):
@@ -157,7 +160,7 @@ def draw(glb, out):
             c.scale = (k, k, k)
             copies.append(c)
     shapes += copies
-    sheet.paste(shoot(copies, 44, 11, (1024, 256)), (0, 768))
+    sheet.paste(shoot(copies, 44, WOOD_HIGH, WOOD[2:]), WOOD[:2])
     a = np.asarray(bleed(sheet)).astype(np.float32) * np.float32([DARK, DARK, DARK, 1])
     Image.fromarray(a.astype(np.uint8), 'RGBA').save(f'{out}/far.png')
 
