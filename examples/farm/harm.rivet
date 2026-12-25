@@ -66,10 +66,11 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
         return
     }
 
+    -- Behind boards it hurts less, but no head bears it.
     kept.health -= match part {
         Head => harm.head
-        Body => harm.body
-        Leg => harm.leg
+        Body => math.round(harm.body * round.force)
+        Leg => math.round(harm.leg * round.force)
     }
 
     let dead = kept.health <= 0

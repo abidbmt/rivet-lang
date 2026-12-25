@@ -8,6 +8,7 @@ use harm.{Hit}
 use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
+use rivet.boxes.{Struck}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, show}
@@ -79,7 +80,7 @@ client let moments: Moments[Vector3] = Moments()
 client let GLANCES = 0.2
 
 -- Where bullets struck in the last seconds, for a death that is shown again.
-struct Dust {
+pub struct Dust {
     clock: number
     kind: string
     stuff: Stuff
@@ -88,9 +89,10 @@ struct Dust {
     glances: bool
 }
 
-client let dust: [Dust] = []
+pub client let dust: [Dust] = []
 
-client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
+-- `out` is where a bullet comes out of boards again: one hears it only where it goes in.
+client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
     let kind = match stuff {
         Steel => "steel"
         Wood => "wood"
@@ -98,7 +100,16 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
         _ => "earth"
     }
 
-    hand?.strikes(kind, at, side)
+    let hand = hand ?? return
+
+    if out {
+        let blow = hand.struck[kind]!.copy()
+        blow.sound = nil
+        show(blow, at, side)
+    } else {
+        hand.strikes(kind, at, side)
+    }
+
     chip_off(stuff, at, side)
     let glances = (kind == "stone" or kind == "steel") and math.random() < GLANCES
 
@@ -137,6 +148,16 @@ client fn strike_man(round: Round, man: Soldier, at: Vector3) {
     }
 }
 
+-- Splinters on both sides, and most of them where it comes out.
+client fn go_through(board: Struck[Stuff], way: Vector3) {
+    if board.side != Vector3.zero {
+        strike(board.stuff, board.at, board.side)
+    }
+
+    strike(board.stuff, board.out, way, out: true)
+    chip_off(board.stuff, board.out, way)
+}
+
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
 pub client fn draw_shots(dt: number) {
     if away {
@@ -151,7 +172,9 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man), field)) {
+            let pierces = |board: Struck[Stuff]| moments.show(round.came, || go_through(board, round.flight.velocity.Unit))
+
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man), field), pierces: pierces) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
@@ -212,7 +235,7 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
         flash_far(from)
     }
 
-    let end = field.struck(from, from + way * (HEARD * METRE))
+    let end = field.struck(from, from + way * (HEARD * METRE), hard: true)
     play_shot(SOUNDS.shot, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
 }
 

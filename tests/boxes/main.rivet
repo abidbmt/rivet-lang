@@ -1,4 +1,6 @@
-use rivet.boxes.{Box, Boxes, meets}
+use rivet.act.{Thing}
+use rivet.boxes.{Box, Boxes, Struck, meets}
+use rivet.bullet.{Cartridge, Limb, Met, Round, flies, shot}
 use rivet.metre.{METRE}
 
 -- What `rivet.boxes` says of a line, held against the slow and simple way to say it: every box is asked.
@@ -10,14 +12,21 @@ let ACROSS = 60             -- metres each way from the middle
 enum Stuff {
     Grass
     Wall
+    Boards
     Leaves
 }
 
 type Field = Boxes[Stuff]
 
+let WOOD = 0.04             -- metres of it in a wall of boards
+
+fn bare() -> Field {
+    Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves, wood: |box| if box.stuff == .Boards { WOOD } else { 0 })
+}
+
 -- Some boxes in every quarter, so that cells below 0 are asked too, and every third one turned.
 fn strewn(dice: Random, boxes: int) -> Field {
-    let field: Field = Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves)
+    let field = bare()
 
     for i in 1..boxes {
         field.box(
@@ -27,7 +36,7 @@ fn strewn(dice: Random, boxes: int) -> Field {
             wide: dice.NextNumber(0.2, 9),
             high: dice.NextNumber(0.5, 4),
             deep: dice.NextNumber(0.2, 9),
-            stuff: if i % 4 == 0 { .Leaves } else { .Wall },
+            stuff: if i % 4 == 0 { .Leaves } else if i % 4 == 1 { .Boards } else { .Wall },
             turn: if i % 3 == 0 { dice.NextNumber(0, 360) } else { 0 },
         )
     }
@@ -68,7 +77,10 @@ test fn check(field: Field, from: Vector3, to: Vector3) -> bool {
         let hit = field.struck(from, to)
         expect(hit?.share == if box == nil { nil } else { share })
         expect(hit?.stuff == box?.stuff)
+        expect(((hit?.wood ?? 0) > 0) == (box?.stuff == .Boards))
     }
+
+    expect(field.shields(from, to) == field.boxes.any(|box| box.stuff == .Wall and meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil))
 
     let (hides, _) = slowly(field, from, to, true)
     expect(field.sees(from, to) == (hides == nil))
@@ -107,4 +119,60 @@ test("a line along the axes, or straight up, meets the box that it meets when ev
             let _ = check(field, from, Vector3(from.X, to.Y, from.Z))
         }
     }
+}
+
+struct Nothing {}
+
+-- Fires along Z and says what stopped the bullet, or `nil`, the boards it went through, and the round.
+fn fired(field: Field, speed: number = 880) -> (Struck[Stuff]?, [Struck[Stuff]], Round) {
+    let round = Round(of: 0, number: 1, flight: shot(Vector3(0, 1.5, 0) * METRE, -Vector3.zAxis, Cartridge(speed: speed)), came: Vector3.zero)
+    let through: [Struck[Stuff]] = []
+    let things: [Thing[Nothing, Nothing, Nothing, Nothing]] = []
+
+    while round.flies_on() {
+        let met = flies(round, field, things, |_| Vector3.zero, |_| -> [Limb[int]]? { nil }, pierces: |board| through.push(board))
+
+        if let Wall(struck) = met {
+            return (struck, through, round)
+        }
+    }
+
+    (nil, through, round)
+}
+
+test("a bullet goes through boards, comes out behind them and is slower, and a wall stops it") {
+    let field = bare()
+    field.box(0, 0, -3, wide: 4, high: 3, deep: 0.3, stuff: .Boards)
+    field.box(0, 0, -5, wide: 4, high: 3, deep: 0.3, stuff: .Boards, turn: 60)
+    field.box(0, 0, -40, wide: 4, high: 3, deep: 0.4, stuff: .Wall)
+    let (stopped, through, round) = fired(field)
+    expect(through.len() == 2)
+    expect(math.abs(through[1].at.Z / METRE + 2.85) < 0.001 and math.abs(through[1].out.Z / METRE + 3.15) < 0.001)
+    expect(math.abs(through[1].wood - 0.04) < 0.001)
+
+    -- Aslant there is twice as much wood on the way.
+    expect(math.abs(through[2].wood - 0.08) < 0.001)
+    expect(math.abs(round.force - 0.5) < 0.02)
+    expect(stopped?.stuff == .Wall)
+}
+
+test("behind 25 centimetres of softwood a rifle's bullet has the speed that was measured, and twice as much stops it") {
+    let field = bare()
+
+    for i in 1..6 {
+        field.box(0, 0, -2 - i, wide: 4, high: 3, deep: 0.3, stuff: .Boards)
+    }
+
+    -- 420, 195 and 185 metres a second were left of 930 to 940.
+    let (_, _, round) = fired(field, speed: 935)
+    let left = round.force * 935 * 935
+    expect(math.sqrt(left) > 185 and math.sqrt(left) < 420)
+
+    for i in 1..6 {
+        field.box(0, 0, -20 - i, wide: 4, high: 3, deep: 0.3, stuff: .Boards)
+    }
+
+    let (stopped, through, _) = fired(field, speed: 935)
+    expect(stopped?.stuff == .Boards)
+    expect(through.len() >= 6 and through.len() < 9)
 }
