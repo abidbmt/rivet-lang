@@ -1549,6 +1549,23 @@ fn each[T](stopped: [int: bool], all: [T], id: fn(T) -> int, run: fn(T)) {
     }
 }
 
+-- A player's own things, and where each stands, or what carries it.
+struct RivetOwned {
+    ids: [int: bool] = [:]
+    from: [Vector3] = []
+}
+
+-- What the players who look round in one step share. `under` says of what is carried which thing is at the bottom, or
+-- `NOWHERE`. `newest` is what came since the last step, and all that one thing carries together with it.
+struct RivetOutlook[N, O, K, H] {
+    tick: int
+    things: [Thing[N, O, K, H]] = []
+    newest: [Thing[N, O, K, H]] = []
+    carried: bool = false
+    under: [int: int] = [:]
+    owned: [Player: RivetOwned] = [:]
+}
+
 pub struct Host[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
 
@@ -1580,6 +1597,10 @@ pub struct Host[N, O, K, H, E] {
     -- Who knows each thing, by its id: `knows` the other way round.
     told: [int: [RivetViewer[N, O, E]]] = [:]
     by_player: [Player: RivetViewer[N, O, E]] = [:]
+    outlook: RivetOutlook[N, O, K, H]? = nil
+
+    -- The things that came since everybody looked round last.
+    added: [Thing[N, O, K, H]] = []
     time: number = 0
     next_id: int = 1
 
@@ -1629,8 +1650,11 @@ pub struct Host[N, O, K, H, E] {
         self.at.all.push(thing)
         self.at.by_id[thing.id] = thing
         self.told[thing.id] = []
+        self.outlook = nil
+        self.added.push(thing)
 
-        for viewer in self.viewers {
+        -- From where it stands its player sees others. Everybody else looks only for it.
+        if let viewer = self.viewer_of(player) {
             viewer.fresh = true
         }
 
@@ -1658,6 +1682,7 @@ pub struct Host[N, O, K, H, E] {
         }
 
         thing.player = player
+        self.outlook = nil
 
         -- Given on twice in one step, it is told by this that it was.
         thing.led = math.max(self.at.tick, thing.led + 1)
@@ -1688,6 +1713,7 @@ pub struct Host[N, O, K, H, E] {
         }
 
         thing.gone = true
+        self.outlook = nil
         self.at.by_id.remove(thing.id)
         self.at.all = self.at.all.filter(|other| other.id != thing.id)
 
@@ -1719,10 +1745,12 @@ pub struct Host[N, O, K, H, E] {
             overheard(thing.id, what)
         }
 
+        let new = self.added.any(|one| one.id == thing.id)
+
         for viewer in self.viewers {
             if viewer.knows[thing.id] != nil {
                 viewer.said.push(RivetSaid(from: thing.id, what: what))
-            } else if viewer.fresh {
+            } else if viewer.fresh or new {
                 viewer.maybe.push((thing.id, what))
             }
         }
@@ -1859,9 +1887,15 @@ pub struct Host[N, O, K, H, E] {
             spawn { after(at.tick) }
         }
 
+        let new = self.added.len()
+
         for viewer in self.viewers {
             self.look_round(viewer)
             self.send(viewer)
+        }
+
+        for _ in 1..new {
+            let _ = self.added.remove(1)
         }
     }
 
@@ -2121,59 +2155,116 @@ pub struct Host[N, O, K, H, E] {
         let reach = self.rules.reach
         let far = if known { reach * 1.1 } else { reach }
 
-        if reach > 0 and not is_near(there, from, far) {
+        if from.len() == 0 {
+            return true
+        } else if reach > 0 and not is_near(there, from, far) {
             return false
         }
 
         let sees = self.rules.sees ?? return true
-        from.len() == 0 or from.any(|eye| eye == there or sees(viewer.player, eye, thing))
+
+        for eye in from {
+            if eye == there or sees(viewer.player, eye, thing) {
+                return true
+            }
+        }
+
+        false
     }
 
-    -- Which things a player is told of. A few players look round at each step.
+    -- What all who look round in this step go by, made for the first of them. A thing that comes, goes or gets
+    -- another player makes it anew.
+    fn outlook_now(self) -> RivetOutlook[N, O, K, H] {
+        if let made = self.outlook {
+            if made.tick == self.at.tick {
+                return made
+            }
+        }
+
+        let outlook: RivetOutlook[N, O, K, H] = RivetOutlook(tick: self.at.tick)
+
+        each(self.stopped, self.at.all, |thing| thing.id, |thing| {
+            let under = self.lowest(thing)
+
+            if under?.id != thing.id {
+                outlook.carried = true
+                outlook.under[thing.id] = under?.id ?? NOWHERE
+            }
+
+            if let player = thing.player {
+                let own = outlook.owned[player] ?? RivetOwned()
+                outlook.owned[player] = own
+                own.ids[thing.id] = true
+
+                -- Each of their things sees what is near it.
+                if let at = under?.track?.last {
+                    own.from.push(at)
+                }
+            }
+
+            outlook.things.push(thing)
+        })
+
+        if self.added.len() > 0 {
+            let bottoms: [int: bool] = [:]
+
+            for thing in self.added {
+                bottoms[outlook.under[thing.id] ?? thing.id] = true
+            }
+
+            outlook.newest = outlook.things.filter(|thing| bottoms[outlook.under[thing.id] ?? thing.id] != nil)
+        }
+
+        self.outlook = outlook
+        outlook
+    }
+
+    -- Which things a player is told of. A few players look round at each step, and everybody at what is new.
     fn look_round(self, viewer: RivetViewer[N, O, E]) {
         let asks = self.rules.reach > 0 or self.rules.sees != nil
         let turn = (asks or self.stopped.len() > 0) and (self.at.tick + viewer.player.UserId) % 15 == 0
 
-        if not viewer.fresh and not turn {
+        let whole = viewer.fresh or turn
+
+        if not whole and self.added.len() == 0 {
             return
         }
 
         viewer.fresh = false
+        let outlook = self.outlook_now()
+        let things = if whole { outlook.things } else { outlook.newest }
+        let own = outlook.owned[viewer.player] ?? RivetOwned()
+        let knows = viewer.knows
 
-        -- Each of their things sees what is near it. With none, they go on from where they were last.
-        let from: [Vector3] = []
-
-        each(self.stopped, self.at.all, |thing| thing.id, |thing| {
-            if thing.player == viewer.player {
-                if let at = self.lowest(thing)?.track?.last {
-                    from.push(at)
-                }
-            }
-        })
-
-        if from.len() > 0 {
-            viewer.from_where = from
+        -- With nothing of theirs, they go on from where they were last.
+        if own.from.len() > 0 {
+            viewer.from_where = own.from
         }
 
         -- Who gets into a car that wasn't near enough yet brings it along.
         let stays: [int: bool] = [:]
 
-        each(self.stopped, self.at.all, |thing| thing.id, |thing| {
-            if asks and viewer.knows[thing.id] != nil {
-                stays[self.lowest(thing)?.id ?? 0] = true
+        if asks and outlook.carried {
+            for thing in things {
+                if knows[thing.id] != nil {
+                    stays[outlook.under[thing.id] ?? thing.id] = true
+                }
             }
-        })
+        }
 
         -- Asked once for what carries many.
         let told: [int: bool] = [:]
 
-        each(self.stopped, self.at.all, |thing| thing.id, |thing| {
-            let theirs = thing.player == viewer.player
-            let known = viewer.knows[thing.id] != nil
+        each(self.stopped, things, |thing| thing.id, |thing| {
+            let id = thing.id
+            let known = knows[id] != nil
+            let theirs = own.ids[id] != nil
             var near = true
 
             if asks and not theirs {
-                if let under = self.lowest(thing) {
+                if not outlook.carried {
+                    near = self.is_told(viewer, thing, known)
+                } else if let under = self.at.by_id[outlook.under[id] ?? id] {
                     near = told[under.id] ?? self.is_told(viewer, under, stays[under.id] != nil)
                     told[under.id] = near
                 }
@@ -2189,21 +2280,21 @@ pub struct Host[N, O, K, H, E] {
                     self.say_moves(row, thing, thing.track.steady)
                 }
 
-                viewer.knows[thing.id] = self.at.tick
+                knows[id] = self.at.tick
                 viewer.changed = self.at.tick
-                self.told[thing.id]?.push(viewer)
+                self.told[id]?.push(viewer)
                 viewer.news.push(RivetNews(row: row, track: thing.track))
             } else if known and not near {
-                viewer.knows.remove(thing.id)
+                knows.remove(id)
                 viewer.changed = self.at.tick
-                viewer.gone.push(thing.id)
-                self.told[thing.id] = (self.told[thing.id] ?? []).filter(|other| other != viewer)
+                viewer.gone.push(id)
+                self.told[id] = (self.told[id] ?? []).filter(|other| other != viewer)
             }
         })
 
         -- Told of a thing before this player was told that it is there.
         for (id, what) in viewer.maybe {
-            if viewer.knows[id] != nil {
+            if knows[id] != nil {
                 viewer.said.push(RivetSaid(from: id, what: what))
             }
         }

@@ -536,6 +536,81 @@ test("a game says who is in sight: a car behind a hill is told to nobody, nor wh
     expect(hers.near.x == 0)
 }
 
+test("what comes is told at once together with its car, and nobody looks at all the rest for it") {
+    let ana = await join("Ana")
+    let asked: [int: int] = [:]
+
+    -- `acts` is the car that one sits in. Nobody sees past 100 studs.
+    let make = || {
+        let made = rules(|_, _| {})
+        made.kind = |one| if one.near.acts > 0 { .Rider(one.near.acts) } else { .Together }
+        made.place = |one| if one.near.acts > 0 { CFrame(0, 2, 0) } else { CFrame(one.near.x, 0, 0) }
+
+        made.sees = |_, _, one| {
+            asked[one.id] += 1
+            one.near.x < 100
+        }
+
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let tree = r.server.add()
+    let far = r.server.add()
+    let car = r.server.add()
+    far.near.x = 200
+    car.near.x = 200
+    r.run(45)
+    expect(r.screen.at.thing(tree.id) != nil and r.screen.at.thing(far.id) == nil and r.screen.at.thing(car.id) == nil)
+
+    -- The car is back in sight, and somebody gets in at each step.
+    asked.clear()
+    car.near.x = 20
+    let crew: [int] = []
+
+    for _ in 1..14 {
+        let man = r.server.add()
+        man.near.acts = car.id
+        crew.push(man.id)
+        r.server.turn()
+        let viewer = r.server.viewers[1]
+        expect(viewer.knows[man.id] != nil and viewer.knows[car.id] != nil)
+    }
+
+    expect((asked[tree.id] ?? 0) <= 1 and (asked[far.id] ?? 0) <= 1 and asked[car.id] == 14)
+    r.run(45)
+    expect(crew.all(|id| r.screen.at.thing(id) != nil) and r.screen.at.thing(car.id) != nil and r.screen.at.thing(far.id) == nil)
+}
+
+test("who gets a thing of their own is told at once of all that is near it") {
+    let ana = await join("Ana")
+
+    let make = || {
+        let made = rules(|_, _| {})
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.reach = 100
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let foe = r.server.add()
+    foe.near.x = 500
+    r.run(45)
+    let viewer = r.server.viewers[1]
+    expect(viewer.knows[foe.id] == nil)
+
+    -- Her turn comes only in many steps.
+    while (r.server.at.tick + ana.UserId) % 15 != 3 {
+        r.server.turn()
+    }
+
+    r.server.add(ana).near.x = 500
+    r.server.turn()
+    expect(viewer.knows[foe.id] != nil)
+}
+
 test("what stood at no number for a while is drawn where it is again") {
     let ana = await join("Ana")
     let wrong: [string] = []
