@@ -162,8 +162,8 @@ id = 136223100847388
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "331e416522607ef212987eee9514e189a657d2c36a679207c62c5ae107786464"
-id = 136504522833324
+hash = "1fb94da87966483bd0cf0484261890d8dbdea7cc5c3c5dff38ba9af01e78dc40"
+id = 93330105764928
 
 [[asset]]
 file = "art/place/land.glb"
@@ -1104,6 +1104,10 @@ triangles = 391
 [[mesh]]
 id = 124814227199461
 triangles = 1454
+
+[[mesh]]
+id = 125068187695874
+triangles = 443
 
 [[mesh]]
 id = 125137202444582
