@@ -176,7 +176,7 @@ pub fn between(a: Way, b: Way, t: number) -> Way {
 
 -- How far a cut is after a share of its time: it sets out slowly, is fastest past its middle, and is still quick at its end.
 fn cut_by(share: number) -> number {
-    share * (0.35 + share * (1.4 - 0.75 * share))
+    share * (1 - (1 - share) * (0.65 - 0.75 * share))
 }
 
 -- For how many seconds a blade runs on after its cut: nobody stops one dead.
@@ -195,7 +195,7 @@ pub fn way_in(kit: Kit, place: int, age: number, rest: Way) -> Way {
     } else if age < move.winds + move.cuts {
         between(move.from, move.to, cut_by((age - move.winds) / move.cuts))
     } else {
-        let since = age - move.winds - move.cuts
+        let since = math.max(age - move.winds - move.cuts, 0)
         let past = between(move.from, move.to, 1 + 0.9 * since / move.cuts * math.exp(-since / RUNS_ON))
         between(past, rest, eased(since / move.recovers * 1.4 - 0.4))
     }
