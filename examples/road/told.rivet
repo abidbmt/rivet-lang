@@ -7,9 +7,11 @@ use front.{orders}
 use ground.{ground}
 use miss.{why_missed}
 use numbers.{METRE}
+use picture.{wide}
 use pointing.{pointed, points_until}
 use rays.{meets}
 use rivet.window.{fit, room}
+use seats.{GOES_ON}
 use shells.{laid}
 use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Place, Turret}
@@ -51,6 +53,9 @@ client var broken = ""
 client var short = false
 
 client let began = os.clock()
+
+-- Since when he is down.
+client var down_at = 0.0
 
 client fn degrees(turn: number) -> string {
     let whole = math.round(math.deg(turn))
@@ -253,17 +258,23 @@ client fn show_orders(camera: Camera) {
     }
 
     word = if os.clock() < word_until { orders.word } else { "" }
-    goal = if orders.left > 0 { "Take {orders.name}: {orders.left} left" } else { "" }
+    goal = if orders.left > 0 { "Take {orders.name}: {orders.left} left" } else if orders.open { "Nobody holds {orders.name}: drive there" } else { "" }
     place_at = nil
 
     -- Near it, and through the sight, he looks at them and not at a mark.
     let at = ground.on_road(orders.at) + Vector3(0, 7, 0)
 
-    if orders.left > 0 and zoom == 0 and (at - camera.CFrame.Position / METRE).Magnitude > 60 {
+    if (orders.left > 0 or orders.open) and zoom == 0 and (at - camera.CFrame.Position / METRE).Magnitude > 60 {
         let (there, far) = shown(camera, at)
         place_at = there
         place_far = "{orders.name}\n{far}"
     }
+}
+
+-- What a man who is down reads.
+client fn goes_on() -> string {
+    let left = math.max(math.ceil(GOES_ON - os.clock() + down_at), 0)
+    "You are down. You go on as another of the crew in {left} s     1, 2, 3: now"
 }
 
 pub client fn tell() {
@@ -273,18 +284,22 @@ pub client fn tell() {
     dark = if os.clock() - began < 1.5 { 1 } else { 0 }
     broken = ""
     tube = if zoom > 0 { camera.ViewportSize.Magnitude / 2 } else { 0 }
+
+    -- Beside a round sight the hit's picture has the black to itself: he fights on through the glass.
+    wide = if zoom > 0 and not low() { math.min(0.49 - ROUND / 2 * room().Y / room().X, 0.34) } else { 0.34 }
     show_point(camera)
 
     if let (found, place, man) = mine() {
         short = place.job == .Gunner and not man.out and falls_short(found, man)
         broken = state(found, aims: place.job == .Gunner)
-        dark = if man.out { math.max(dark, 0.6) } else { dark }
+        dark = if man.out and not found.car.lost { math.max(dark, 0.6) } else { dark }
 
         if place.job == .Gunner and zoom > 0 {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
-        line = if found.car.lost { "" } else if man.out { "You are down.     1, 2, 3: go on as another of the crew" } else { reads(found, place) }
+        down_at = if man.out { down_at } else { os.clock() }
+        line = if found.car.lost { "" } else if man.out { goes_on() } else { reads(found, place) }
         crew = seats(found, place)
     } else {
         line = near_by()

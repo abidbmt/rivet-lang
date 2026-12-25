@@ -80,6 +80,11 @@ pub client fn figure(side: Side) -> Figure {
         size.CanCollide = false
         size.CanTouch = false
         size.CanQuery = false
+
+        if let mesh = size as? MeshPart {
+            mesh.DoubleSided = false
+        }
+
         size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
         let uniform = if side == .West { Kit.uniforms.Green } else { Kit.uniforms.Sand }
         let look = uniform.Clone() ?? continue

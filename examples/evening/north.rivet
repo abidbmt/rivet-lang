@@ -16,6 +16,10 @@ let SHARES = [(Place.Ford, 12), (Place.Farm, 16), (Place.Sawmill, 16), (Place.Ha
 -- Metres a second on the march.
 let PACE = 1.35
 
+-- An attack leaves the road so far before a place, and comes from so far left or right of straight on.
+let OFF_ROAD = 170 * METRE
+let ASIDE = 90 * METRE
+
 -- When the next group comes again, and the next truck of theirs.
 pub struct Plan {
     again: number? = nil
@@ -157,10 +161,16 @@ pub fn go(evening: Evening, band: Band, place: Place, back: bool, ways: Ways) {
     band.want = if back { .Back } else { .Attack }
     band.place = place
     let way: [Vector3] = []
+    let ahead = ahead_of_side(band.squad.side)
 
-    -- By the road, and off it for the last hundred metres.
-    for point in along_road(from, place.at() - ahead_of_side(band.squad.side) * if back { 0 } else { 90 * METRE }) {
+    -- By the road, and off it for the last hundred metres: straight on, or from one side or the other, as it comes.
+    for point in along_road(from, place.at() - ahead * if back { 0 } else { OFF_ROAD }) {
         way.push(point)
+    }
+
+    if not back {
+        let aside = ahead.Cross(Vector3.yAxis) * ASIDE * evening.luck.NextInteger(-1, 1)
+        way.push(ways.spots[ways.nearest(place.at() - ahead * 90 * METRE + aside)].at)
     }
 
     way.push(ways.spots[ways.nearest(place.at())].at)
