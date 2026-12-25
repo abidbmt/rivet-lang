@@ -1,3 +1,8 @@
+use controls.{picked}
+use squads.{Order}
+use play.{Seat}
+use squads.{squads_of}
+
 -- Whether the line of keys that a player sees stays, or is made anew all the time: then Roblox never shows it.
 var stays = false
 
@@ -33,4 +38,74 @@ test("the keys for those who are picked stay on the screen") {
     ask_stays(ana)
     await task.wait(0.6)
     expect(stays)
+}
+
+client remote fn how_many_picked() -> int {
+    picked.len()
+}
+
+client remote fn camera_at() -> Vector3 {
+    workspace.CurrentCamera!.CFrame.Position
+}
+
+test("each key and mouse button gives its order, and the camera's keys go their way") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let ours = squads_of(Seat.of(ana)!.side!)
+
+    -- How many do this now.
+    let told = |right: fn(Order) -> bool| ours.count(|squad| if let task = squad.task { right(task.order) } else { false })
+
+    -- All of them, sent to the middle of the screen, where a test's mouse rests.
+    press(ana, .G)
+    await task.wait(0.2)
+    expect(await how_many_picked(ana) == ours.len())
+    press(ana, .MouseRightButton)
+    await task.wait(0.4)
+    expect(told(|order| order is .Fight) == ours.len())
+    press(ana, .R)
+    press(ana, .MouseLeftButton)
+    await task.wait(0.4)
+    expect(told(|order| order is .Walk) == ours.len())
+
+    -- With Shift the next order waits for the one before.
+    hold(ana, .LeftShift)
+    press(ana, .MouseRightButton)
+    release(ana, .LeftShift)
+    await task.wait(0.4)
+    expect(told(|order| order is .Walk) == ours.len() and ours.all(|squad| squad.later.len() == 1))
+
+    press(ana, .H)
+    await task.wait(0.4)
+    expect(told(|order| order is .Hold) == ours.len())
+    press(ana, .X)
+    await task.wait(0.4)
+    expect(told(|order| order is .Hold) == 0 and await how_many_picked(ana) == ours.len())
+
+    -- A click where nobody stands lets go of all. F takes the guns, and the next click is where they fire.
+    press(ana, .MouseLeftButton)
+    await task.wait(0.2)
+    expect(await how_many_picked(ana) == 0)
+    press(ana, .F)
+    await task.wait(0.2)
+    let guns = ours.count(|squad| squad.kind == .Gun)
+    expect(await how_many_picked(ana) == guns)
+    press(ana, .MouseLeftButton)
+    await task.wait(0.4)
+    expect(told(|order| order is .Shell) == guns)
+
+    -- North is up on the screen.
+    for (key, way) in [(|| hold(ana, .W), Vector3(0, 0, -1)), (|| hold(ana, .A), Vector3(-1, 0, 0)), (|| hold(ana, .S), Vector3(0, 0, 1)), (|| hold(ana, .D), Vector3(1, 0, 0))] {
+        let from = await camera_at(ana)
+        key()
+        await task.wait(0.4)
+
+        for held in [|| release(ana, .W), || release(ana, .A), || release(ana, .S), || release(ana, .D)] {
+            held()
+        }
+
+        let went = await camera_at(ana) - from
+        assert(went.Dot(way) > 20, "it went {went}, not {way}")
+        await task.wait(0.6)
+    }
 }
