@@ -1,7 +1,7 @@
 use looks.{Look, PASSAGE, STAIR, TREASURY}
 use map.{CELL, DEEP, WIDE, is_stone, marked, middle, square}
 use numbers.{METRE}
-use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, is_pillar, span, walls}
+use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, is_pillar, open_around, span, walls}
 
 -- Which cut stone goes where, worked out from the map's letters. Nothing here is drawn yet: built.rivet does that.
 
@@ -24,8 +24,8 @@ pub struct Plan {
     -- The stone squares that something is let into.
     hollow: Set[string] = Set([])
 
-    -- Of those, the ones that are stone again above what is let in.
-    closed: Set[string] = Set([])
+    -- The walls of those that are stone again above and behind what is let in.
+    closed: [Wall] = []
 
     -- The foot of the steps and of the shrine, from the middle of the two walls they take.
     steps: CFrame? = nil
@@ -54,12 +54,11 @@ pub struct Plan {
             self.taken.add(key(wall))
 
             for i in 1..deep {
-                let square = square_key(wall.column + wall.over * i, wall.row + wall.down * i)
-                self.hollow.add(square)
+                self.hollow.add(square_key(wall.column + wall.over * i, wall.row + wall.down * i))
+            }
 
-                if deep == 1 {
-                    self.closed.add(square)
-                }
+            if deep == 1 {
+                self.closed.push(wall)
             }
         }
 
@@ -70,11 +69,13 @@ pub struct Plan {
         self.rooms.find(|room| room.has(column, row))?.look ?? PASSAGE
     }
 
-    -- Whether something may be let into a wall: no torch hangs there, and the stone is thick enough.
+    -- Whether something may be let into a wall: no torch hangs there, the stone is thick enough, and no
+    -- other side of it is open: light would come in there.
     fn soft(self, wall: Wall) -> bool {
         self.free(wall)
             and not self.lit.has(key(wall))
             and is_stone(wall.column + wall.over, wall.row + wall.down)
+            and open_around(wall.column + wall.over, wall.row + wall.down) == 1
             and is_stone(wall.column + 2 * wall.over, wall.row + 2 * wall.down)
             and not self.hollow.has(square_key(wall.column + wall.over, wall.row + wall.down))
     }
