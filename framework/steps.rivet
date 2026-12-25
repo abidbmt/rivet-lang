@@ -66,6 +66,20 @@ pub fn rise_at(strides: number, speed: number, aside: number = 0, size: number =
     math.lerp(walks, runs, run_share(speed, size) * (1 - aside)) * size
 }
 
+-- When in a stride each of these is at its most, in degrees after the left foot came down, for a walker and for a runner:
+-- the hips turned to the left, the right hip higher, the shoulders turned to the left, the body furthest to the right.
+-- The middle of 14 recorded walks and 10 runs (the Open Motion Project, ACCAD, and UFSC's Locomotion Dataset): the hip
+-- goes forward with its leg, and the body goes over the foot that carries it.
+pub let HIPS_TURN = Vector2(210, 65)
+pub let HIPS_TIP = Vector2(-75, -160)
+pub let SHOULDERS = Vector2(10, -35)
+pub let SWAYS = Vector2(-55, -115)
+
+-- How far something that comes once in a stride is, -1 to 1. `gait` is how much he runs, 0 to 1.
+pub fn in_step(phase: number, most: Vector2, gait: number) -> number {
+    math.cos(phase - math.rad(math.lerp(most.X, most.Y, gait)))
+}
+
 -- How far the hips turn from the look for who goes a `way` against it, in radians to the left: towards it, forwards or
 -- backwards, as far as the back lets them. `shuffles` is how much they go in small steps instead, 0 to 1, with the hips
 -- nearly where the look is and no foot past the other.

@@ -14,6 +14,7 @@ let how = Handling()
 
 let HIPS = 1
 let HEAD = 5
+let LEFT_KNEE = 15
 let LEFT_FOOT = 16
 let KNEE = 19
 let RIGHT_FOOT = 20
@@ -311,4 +312,46 @@ test("a hip goes forward with its leg, and is higher on the side of the foot tha
 
     expect(turns > 0)
     expect(tips > 0)
+}
+
+-- The feet of somebody who does `first` for so many frames and then `then`, in each frame after: from the left ankle to
+-- the right one along the hips and ahead of them, in metres, and the degrees between the thighs.
+fn changes(first: WalkHands, then: WalkHands, frames: int, frame: fn(number, number, number)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+
+    for i in 1..frames + 120 {
+        walk(near.body, ground, if i <= frames { first } else { then }, how.walking, Limits())
+        let joints = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60).joints
+
+        if i > frames {
+            let across = Vector3(joints[HIPS].RightVector.X, 0, joints[HIPS].RightVector.Z).Unit
+            let apart = (joints[RIGHT_FOOT].Position - joints[LEFT_FOOT].Position) / METRE
+            let left = joints[LEFT_KNEE].Position - joints[LEFT_FOOT - 2].Position
+            let right = joints[KNEE].Position - joints[RIGHT_FOOT - 2].Position
+            frame(apart.Dot(across), apart.Dot(Vector3.yAxis.Cross(across)), math.deg(left.Angle(right)))
+        }
+    }
+}
+
+test("from a run down on the knee, the legs don't do the splits") {
+    for i in 0..11 {
+        let run = WalkHands(there: true, walk: Vector2(0, 1), run: true)
+
+        changes(run, WalkHands(there: true, crouch: true), 90 + i * 3, |_, _, thighs| {
+            expect(thighs < 110)
+        })
+    }
+}
+
+test("with the sight at the eye no foot crosses the other, whichever way they go") {
+    for i in 0..31 {
+        let way = i * math.pi / 16
+        let goes = WalkHands(there: true, aim: true, walk: Vector2(math.sin(way), math.cos(way)))
+
+        changes(WalkHands(there: true), goes, 60, |side, ahead, _| {
+            expect(math.abs(ahead) > 0.45 or side > -0.08)
+        })
+    }
 }
