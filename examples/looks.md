@@ -13,6 +13,8 @@ Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a 
 7. **It makes sense:** a window somebody could close, a chimney above a hearth, a cupboard with its back to the wall.
 8. **No two faces in one place.** They flicker. `weigh.py` names a shape that stands twice in one place, and `trials/farm-look/flicker/doubled.py *.glb` finds two faces of one shape. What is thinner than a pixel flickers too, and a wire breaks into dots: hang it as a `Beam` that is never drawn thinner than a pixel and a half, and the wider, the more one sees through it ([evening/wires.rivet](evening/wires.rivet)).
 9. **What grows low throws no shadow.** On Roblox a tuft's shadow is a soft black blot beside it. Short grass round its foot keeps it on the ground.
+10. **A tuft is single blades with room between them,** as bright as the ground. A card full of dark leaves, cut off straight by the ground, made the farm's short grass a net of black lines in every film (#977).
+11. **A trail of smoke is puffs that never part.** Less than half their width apart, wider apart they are beads. Hardly farther apart far off, since who shot flies past there two seconds later. They drift slowly and live equally long, or some are left alone. What is left over of a frame's way goes to the next frame ([flight/plumes.rivet](flight/plumes.rivet), mended twice).
 
 ## The country
 

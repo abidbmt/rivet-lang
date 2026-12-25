@@ -28,7 +28,7 @@ $rivet test farm --roblox             # all its tests on a real server, once: fi
 
 ## What every game owes who plays it
 
-1. **Nothing happens to a player without a word.** Whatever takes the game out of their hands says so at once, in one short line on the screen: what it was, from where, and the next key. "Shot from the barn, 80 metres. R: back at the camp." A wait shows how long it lasts and has a way out.
+1. **Nothing happens to a player without a word.** Whatever takes the game out of their hands says so at once, in one short line on the screen: what it was, from where, and the next key. "Shot from the barn, 80 metres. R: back at the camp." A wait shows how long it lasts and has a way out. The first words stay 8 seconds, also for who walks at once.
 2. **The first thing that can kill them** comes after they have seen it, or heard it with time to take cover.
 3. **What one sees is what the rules know.** A wall hides, stops a bullet and dulls a sound where one sees it, and nobody shoots through it.
 4. **Every control does something.** Hold each one at nothing, half and full, and write down what changes, as a number beside the real thing's.
