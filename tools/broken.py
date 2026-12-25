@@ -256,22 +256,29 @@ def main():
         print("\n".join(f"{one.kind:7}{one}" for one in order))
         return 0
 
-    with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor(said.at_once) as pool:
+    with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor(said.at_once) as pool, concurrent.futures.ThreadPoolExecutor(1) as aside:
         luau = short_luau(at, said.each)
         began = time.time()
-        failed, out = run_tests(str(game), 1800, luau, "--coverage")
+        # Coverage runs one test after another, so the breaks don't wait for it: a line that no test runs is only tried
+        # for nothing until it is known.
+        enough = Path(at) / "enough"
+        covered = aside.submit(run_tests, str(game), 1800, luau, "--coverage", until=enough)
+        failed, out = run_tests(str(game), 1800, luau)
         if failed is None or failed:
             print("\n".join(failed) if failed else out[-3000:])
             print(f"{game.name}'s tests fail as it is, so they can't tell what is broken")
+            enough.touch()
             return 1
         whole = time.time() - began
         given_up = out.count(GIVEN_UP)
         print(f"{game.name}: its tests take {whole:.0f} s{f', {given_up} of them longer than {said.each} s each and given up' if given_up else ''}", flush=True)
-        unrun = never_run(game, out)
+        unrun = set()
         noticed, missed, refused = 0, [], 0
         waits, left = {}, iter(order)
 
         def more():
+            if covered.done() and covered.result()[0] == []:
+                unrun.update(never_run(game, covered.result()[1]))
             while len(waits) < said.at_once and noticed + len(missed) + len(waits) < said.breaks and not (said.seconds and time.time() - began > said.seconds):
                 one = next(left, None)
                 if one is None:
@@ -296,6 +303,7 @@ def main():
                     missed.append(one)
                     print(f"MISSED   {one}", flush=True)
             more()
+        enough.touch()
 
     print(f"\n{game.name}: {noticed} of {noticed + len(missed)} breaks noticed, {time.time() - began:.0f} s ({refused} more no longer compiled)")
     for one in sorted(missed, key=lambda one: (KINDS.index(one.kind), one.file, one.line)):

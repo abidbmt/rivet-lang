@@ -85,7 +85,7 @@ pub test fn other_keys(ana: Player) {
     press(ana, .V)
     await task.wait(1.5)
     let further = await screen_now(ana)
-    expect(math.abs(further.behind - plain.behind) > 0.5)
+    expect(math.abs(further.behind - plain.behind) > 0.5 and further.arrows == 0)
 
     press(ana, .F)
     await task.wait(0.3)
