@@ -13,3 +13,13 @@ One theme of eight bars in D minor, 63 beats a minute, written for this game. Ea
 While they shoot there is none. Before that nothing in it sounds like a step: it is bowed, blown, or a soft piano.
 
 `python3 get.py <folder>` fetches the recorded notes, and `VSCO=<folder> python3 farm.py <out>` writes the files. The notes are from [Versilian Studios Chamber Orchestra 2, Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0.
+
+How far off a step is heard, in metres, worked out from the energy in bands of a third of an octave, not by ear:
+
+| | walk on grass | run on grass | walk on stone | run on stone |
+|---|---|---|---|---|
+| wind alone | 48 | 48 | 44 | 48 |
+| before.ogg | 48 | 48 | 42 | 40 |
+| before.ogg, a step near | 48 | 48 | 44 | 45 |
+| high.ogg | 47 | 47 | 37 | 36 |
+| high.ogg, a step near | 48 | 48 | 42 | 43 |

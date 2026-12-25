@@ -56,7 +56,7 @@ client let NEARLY = Tune(
     layers: [Layer(file: Songs.low), Layer(file: Songs.middle, from: 0.3), Layer(file: Songs.high, from: 0.65)],
     bpm: 63,
     bars: 4,
-    loud: 0.7,
+    loud: 0.5,
     starts: 0.15,
     swells: 4,
 )
