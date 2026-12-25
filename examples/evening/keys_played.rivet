@@ -1,3 +1,4 @@
+use rivet.loading.{loaded}
 use rivet.sound.{heard}
 use rivet.walk.{ahead_of, right_of}
 use arena.{arena}
@@ -14,11 +15,17 @@ use sounds.{MAG_IN, MAG_OUT, SELECT, SOUNDS}
 
 let OPEN = Vector3(-560, 0, 30)      -- metres: grass, with nothing in the way
 
+-- Waits until the player sees the game: keys do nothing before.
+client remote fn is_open() -> bool {
+    await loaded()
+    true
+}
+
 test fn alone() -> (Player, Soldier) {
     ninety()
     at_peace(evening, plan)
     let ana = await join("Ana")
-    await task.wait(1)
+    expect(await is_open(ana))
     let man = arena.of(ana)[1]
     man.near.body.at = OPEN * METRE
     await task.wait(0.3)

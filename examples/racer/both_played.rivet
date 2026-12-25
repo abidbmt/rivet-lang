@@ -1,4 +1,5 @@
 use rivet.sound.{heard, heard_now}
+use more_keys_played.{is_open}
 use sounds.{CRASH, JET, KNOCK, TAP}
 
 -- Two players on one road, for the tests: what each one's screen shows of the other, and what they hear.
@@ -22,7 +23,7 @@ client remote fn hears_a_jet() -> bool {
 test("two players see each other drive, and both hear it when one drives into the other") {
     let ana = await join("Ana")
     let ben = await join("Ben")
-    await task.wait(1)
+    expect(await is_open(ana) and await is_open(ben))
     let at_first = await other_car(ana)
     hold(ana, .W)
     hold(ben, .W)

@@ -5,6 +5,7 @@
     python3 tools/broken.py examples/racer --breaks 60 --seed 7
     python3 tools/broken.py examples/racer --only JUMP     all breaks of a line or a file with this in it
     python3 tools/broken.py examples/racer --list          what it could break, and breaks nothing
+    python3 tools/broken.py examples/farm --each 60        a test that works longer than this is given up: 20 without it
 
 In a copy of the game it swaps two keys, leaves out a sound or a call, or sets a number to nothing or tenfold, one
 such break at a time. It runs the game's tests on each, and lists those that no test noticed. A line that no test

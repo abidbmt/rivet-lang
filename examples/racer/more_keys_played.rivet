@@ -1,3 +1,5 @@
+use rivet.loading.{loaded}
+
 -- The keys beside the wheel and the pedals, for the tests: what each one changes on the player's screen, before the start.
 
 struct Screen {
@@ -47,13 +49,20 @@ client remote fn screen_now() -> Screen {
     )
 }
 
+-- Waits until the player sees the game: keys do nothing before.
+pub client remote fn is_open() -> bool {
+    await loaded()
+    true
+}
+
 test fn says(screen: Screen, words: string) {
     assert(screen.words.any(|text| string.find(text, words, 1, true) != nil), "the screen says nothing of {words}")
 }
 
 test("each of the other keys changes what the player sees") {
     let ana = await join("Ana")
-    await task.wait(1)
+    expect(await is_open(ana))
+    await task.wait(0.5)
     let plain = await screen_now(ana)
     says(plain, "km/h")
     expect(plain.cars == 1 and plain.arrows == 0)
