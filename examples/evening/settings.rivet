@@ -12,7 +12,7 @@ use wheels.{trucks}
 -- What each player sets for their own hand, ears and machine.
 
 -- Metres to where a tree is a picture of itself, by the steps of its row.
-let TREES = [60, 100, 150]
+let TREES = [50, 80, 110]
 
 -- And of short grass round the eye.
 let GRASS = [0, 15, 36]

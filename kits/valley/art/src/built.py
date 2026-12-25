@@ -345,19 +345,6 @@ def gate(long=3.4):
     return m
 
 
-SPAN = 42           # metres of wire between two poles, and between two pylons
-FAR_SPAN = 130
-
-
-def sagging(h, a, b, sag, thick, color, parts):
-    """A wire from one place to another. Three-sided: nobody gets near it."""
-    a, b = np.array(a, float), np.array(b, float)
-    t = np.linspace(0, 1, parts + 1)
-    line = a + (b - a) * t[:, None]
-    line[:, 1] -= sag * 4 * t * (1 - t)
-    h.tube(line, thick, 3, color)
-
-
 def pole():
     m = Made(22)
     m.wood.tube([(0, -0.6, 0), (0, 4, 0), (0.03, 7.6, 0)], [0.14, 0.12, 0.09], 7, [OAK * 0.45, OAK * 0.7, OAK * 0.8], cap=True)
@@ -365,14 +352,6 @@ def pole():
     for z in (-0.85, -0.4, 0.4, 0.85):
         m.dark.tube([(0, 7.12, z), (0, 7.28, z)], [0.045, 0.03], 5, [0.75, 0.78, 0.76], cap=True)
     return m
-
-
-def pole_wires():
-    """From one pole's top to the next one's, along x round its middle."""
-    h = Heap('Plain')
-    for z in (-0.85, -0.4, 0.4, 0.85):
-        sagging(h, (-SPAN / 2, 0, z), (SPAN / 2, 0, z), 0.55, 0.014, [0.10, 0.10, 0.11], 8)
-    return {'Dark': h}
 
 
 def pylon(high=27.0):
@@ -401,33 +380,23 @@ def pylon(high=27.0):
     return {'Iron': h}
 
 
-def pylon_wires():
-    """From one pylon to the next, along z round its middle, 19 metres up."""
-    h = Heap('Plain')
-    half = FAR_SPAN / 2
-    for y, long in ((17.0, 5.2), (20.2, 6.4), (23.4, 4.6)):
-        for s in (-1, 1):
-            sagging(h, (s * long, y - 20.7, -half), (s * long, y - 20.7, half), 4.2, 0.03, [0.13, 0.13, 0.14], 14)
-    sagging(h, (0, 8, -half), (0, 8, half), 3.4, 0.022, [0.13, 0.13, 0.14], 14)
-    return {'Dark': h}
-
-
-def bale(seed, r=0.72, long=1.25, n=16):
-    """A round bale as the baler dropped it, its net shining a little."""
+def bale(seed, r=0.72, long=1.25, n=16, far=False):
+    """A round bale as the baler dropped it, its net shining a little. From far off it is a drum."""
     h = Heap('ValleyStraw', smooth=True)
     rng = np.random.default_rng(seed)
     straw = np.array([0.80, 0.75, 0.62])
     P, C = [], []
-    for x, k in ((-0.5, 0.93), (-0.44, 1.0), (0, 1.015), (0.44, 1.0), (0.5, 0.93)):
+    rings = ((-0.5, 0.97), (0.5, 0.97)) if far else ((-0.5, 0.93), (-0.44, 1.0), (0, 1.015), (0.44, 1.0), (0.5, 0.93))
+    for x, k in rings:
         for i in range(n):
             a = 2 * np.pi * i / n
             y = max(np.sin(a), -0.9) * r * k * (1.0 if np.sin(a) < 0 else 0.97)
             P.append((x * long, y + r * 0.9, np.cos(a) * r * k))
             C.append(straw * (0.62 + 0.38 * (np.sin(a) + 1) / 2) * rng.uniform(0.93, 1.05))
-    h.add(P, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1] for j in range(4) for i in range(n)], C)
+    h.add(P, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1] for j in range(len(rings) - 1) for i in range(n)], C)
     end = Heap('ValleyStraw')
     for s in (-1, 1):               # the wound ends, darker toward their middle
-        for a, b, k in ((0.93, 0.55, 0.86), (0.55, 0.12, 0.7), (0.12, 0.0, 0.5)):
+        for a, b, k in ((0.97, 0.0, 0.76),) if far else ((0.93, 0.55, 0.86), (0.55, 0.12, 0.7), (0.12, 0.0, 0.5)):
             Q = [(s * long / 2, np.sin(t) * r * q * (1 if np.sin(t) > 0 else 0.95) + r * 0.9, np.cos(t) * r * q) for q in (a, b) for t in np.linspace(0, 2 * np.pi, n, endpoint=False)]
             F = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
             end.add(Q, F if s < 0 else [f[::-1] for f in F], straw * k)

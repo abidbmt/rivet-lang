@@ -202,7 +202,15 @@ pub client fn copies(name: string, at: CFrame, size: Vector3 = Vector3.one) -> [
 }
 
 -- What is no crown, and stands as it lies from far off too.
-let STILL = ["Hedge", "Wood", "Pylon"]
+let STILL = ["Hedge", "Low", "Wood", "Pylon", "Bale"]
+
+-- What is lower than a tree, and so as small as one from closer by.
+let LOW = ["Hedge", "Low", "Bale"]
+
+-- From how far a thing is its far shape, against a tree.
+pub fn far_from(name: string) -> number {
+    if LOW.any(|start| string.sub(name, 1, string.len(start)) == start) { 0.8 } else { 1 }
+}
 
 -- Whether a far shape is a picture that has to face the eye.
 pub fn turns(name: string) -> bool {
