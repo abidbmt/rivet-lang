@@ -658,7 +658,12 @@ client fn draw(dt: number) {
         heard.push((thing.id, shown, thing.track.near.gun.fires))
         show_jet(its, place_of(shown), shown, thing.track.near.inside, metres, far, dt)
         show_tips(its, thing.track.near.missiles)
-        warm.push(shown)
+
+        -- One that falls is out of the fight, for the missile's eye too.
+        if thing.track.near.gun.falls == 0 and thing.track.near.wreck == 0 {
+            warm.push(shown)
+        }
+
         stand(thing.id, place_of(shown), shown, thing.track.near.inside, metres < 2000)
 
         let wake = wakes[thing.id] ?? Wake()
@@ -1297,15 +1302,17 @@ test("the next target goes round all of them") {
     expect(one_after([], 4) == nil)
 }
 
--- Somebody so many metres off the grey one, nose on it, as many degrees beside its tail as one says.
+-- Somebody so many metres off the grey one, nose where it is half a second later, as many degrees
+-- beside its tail as one says.
 fn faces_grey(ana: Player, far: number, aspect: number) -> Aircraft {
     let plane = sky.of(ana)[1]
     let (_, _, back) = axes(grey.near.body)
     let to = CFrame.Angles(0, math.rad(aspect), 0) * (back * Vector3(1, 0, 1)).Unit
-    let (axis, angle) = CFrame.lookAt(Vector3.zero, to * -1).ToAxisAngle()
+    let way = (to * -far + grey.near.body.speed * 0.6).Unit
+    let (axis, angle) = CFrame.lookAt(Vector3.zero, way).ToAxisAngle()
     let body = plane.near.body
     body.at = grey.near.body.at + to * studs(far)
-    body.speed = to * -250
+    body.speed = way * 250
     body.turned = axis * math.sin(angle / 2)
     body.turned_w = math.cos(angle / 2)
     seen_at.remove(plane.id)
