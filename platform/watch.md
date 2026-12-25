@@ -62,9 +62,10 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 5. **Write the entry at the top of the log** and move the bookmarks.
 6. **Correct the reference.** An item that makes a line in `luau.md`, `luau-coming.md`, `roblox.md` or `roblox-coming.md` wrong gets that line corrected in the same commit, citing the entry's date. The reference describes the platform and decides nothing.
 7. **Start now.** Every Breaks, Opens or Faster item becomes work: a three-line brief under "Start now" in `/mnt/project-files/rivet/state.md` (what is wrong or missing, what done looks like, how to prove it), with its link and date; a Breaks item names its deadline. The coordinator starts a thread for each. First check that no running thread already has it (the state file's "What is running", and the project's threads); if one does, the log line names that thread instead. Read the state file again just before writing it. The watch never changes a decision itself, and never messages the owner.
-8. **Run the games on today's server**, as "Today's server" below says: `api.txt` moved to the server's build when it is newer, then every game's checks on Roblox and the stand-in's probe, their lines in the entry.
-9. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say.
-10. **Open a pull request and merge it when the tests pass**, then update the state file.
+8. **What only Studio has**: `python3 tools/studio-only.py --new` says of each beta in [studio-only.txt](../compiler/roblox/studio-only.txt) whether it may be over, and names the betas the list lacks. Read the post of each it names. A full release takes its lines out of the list, so that Rivet stops warning; a new "[Studio Beta]" post with a class or a property goes in, only if the post says that players don't have it; and the table in [roblox.md](roblox.md#what-only-studio-has) follows. A wrong warning is worse than none.
+9. **Run the games on today's server**, as "Today's server" below says: `api.txt` moved to the server's build when it is newer, then every game's checks on Roblox and the stand-in's probe, their lines in the entry.
+10. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say.
+11. **Open a pull request and merge it when the tests pass**, then update the state file.
 
 ## Today's server
 

@@ -9,6 +9,7 @@ use guns.{in_reach}
 use play.{command, Command}
 use panel.{sign_at, draw_signs, over_map}
 use fog.{is_dark}
+use rivet.keycap.{keycap}
 use rivet.window.{fit, larger, room}
 
 -- Picking squads and telling them what to do. The mouse says beforehand what a click would do, a drag draws the
@@ -476,7 +477,7 @@ client fn words(text: string, size: int) -> TextLabel {
 client fn hint(key: InputAction, does: string) -> Frame {
     Frame(AutomaticSize: .XY, BackgroundTransparency: 1) {
         UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
-        InputActionLabel(InputAction: key, Size: UDim2(0, 26, 0, 26), TextColor3: PICKED)
+        keycap(key, high: 24)
         words(does, 18)
     }
 }

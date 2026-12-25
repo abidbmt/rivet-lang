@@ -25,7 +25,11 @@ an evening's flock
       TextLabel  text "Basket <b>50</b>, warmth <b>200</b>"  size {1, 0}, {0, 0}
       Frame  size {1, 0}, {0, 0}
         UIListLayout
-        InputActionLabel  size {0, 26}, {0, 26}
+        Frame  size {0, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "E"  size {0, 24}, {0, 24}
+            UICorner
+            UIPadding
         TextLabel  text "Hatch, or buy, where you stand"  size {1, -32}, {0, 0}
     Frame  at {1, -12}, {0, 6}  size {0, 320}, {0, 0}
       UICorner

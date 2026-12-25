@@ -156,14 +156,22 @@ local scale = screen and screen:FindFirstChildOfClass("UIScale")
 local size = real:GetService("GuiService").ViewportDisplaySize
 local want = if size == Enum.DisplaySize.Small then 0.8 elseif size == Enum.DisplaySize.Large then 1.6 else 1
 check(`its scale fits a {size.Name} display`, scale ~= nil and math.abs(scale.Scale - want) < 1e-6)
-local labels = {}
+-- Each hint: its words, and beside them the key, drawn for the device in hand.
+local hints = {}
 for _, d in screen:GetDescendants() do
-	if d:IsA("InputActionLabel") then
-		labels[d.InputAction] = d
+	if d:IsA("TextLabel") and (d.Text == "Swing the net" or d.Text == "Next jar" or d.Text == "Scores") then
+		hints[d.Text] = d.Parent
 	end
 end
-check("a hint for each action, drawn by Roblox for the device", labels[swing] ~= nil and labels[jar] ~= nil and labels[scores] ~= nil)
-check("hints show unless she plays by touch", labels[swing].Parent.Parent.Visible == not by_touch)
+local function has_key(row)
+	local key = row and row:FindFirstChildOfClass("Frame")
+	return key ~= nil and (key:FindFirstChildWhichIsA("GuiObject") ~= nil) == not by_touch
+end
+check(
+	"a key for each hint, unless she plays by touch",
+	has_key(hints["Swing the net"]) and has_key(hints["Next jar"]) and has_key(hints["Scores"])
+)
+check("hints show unless she plays by touch", hints["Swing the net"].Parent.Visible == not by_touch)
 -- Whether a label shows: it and every frame it is in are Visible.
 local function shown(d)
 	while d ~= screen do
