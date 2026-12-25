@@ -751,6 +751,8 @@ fn on_stairs(figure: Drawn, feet: Vector3, dt: number) -> Vector3 {
         figure.height = feet.Y
         figure.rises = 0
     } else {
+        -- What a longer frame would do to it: too far, and back again.
+        let dt = math.min(dt, 1 / 15)
         figure.rises += off * 64 * dt
         figure.height += (figure.rises + off * 13) * dt
     }
