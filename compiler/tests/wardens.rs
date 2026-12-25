@@ -1,5 +1,4 @@
-//! What a game needs once others play it, `rivet.wardens`, `rivet.counted` and `rivet.live`: `tests/invited/`
-//! bans, counts and changes a number, near the server and far from it.
+//! Who may send somebody away, `rivet.wardens`: `tests/wardens/` near the server and far from it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -26,7 +25,7 @@ fn luau_binary() -> PathBuf {
 
 fn passes(flags: &[&str]) {
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
-        .args(["test", "tests/invited"])
+        .args(["test", "tests/wardens"])
         .args(flags)
         .current_dir(repo())
         .env("RIVET_LUAU", luau_binary())
@@ -41,7 +40,7 @@ fn passes(flags: &[&str]) {
 }
 
 #[test]
-fn wardens_counts_and_live_numbers() {
+fn near_the_server() {
     passes(&[]);
 }
 

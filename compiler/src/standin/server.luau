@@ -3523,42 +3523,6 @@ class_methods.AnalyticsService = {
 	LogProgressionEvent = function() end,
 }
 
--- A game's configs, of which this server has none until a test sets one with `SetTestingValue`. As on Roblox, a snapshot
--- knows of a change once it is refreshed.
-do -- a scope of its own: this file is near Luau's 200 locals
-	local now = {}
-	local snapshots = {}
-	local Snapshot = typed("ConfigSnapshot")
-	Snapshot.__index = Snapshot
-	function Snapshot.GetValue(s, key: string): any
-		return s.values[key]
-	end
-	function Snapshot.Refresh(s)
-		s.values = table.clone(now)
-	end
-	local function changed()
-		for _, s in snapshots do
-			s.UpdateAvailable.fire()
-		end
-	end
-	class_methods.ConfigService = {
-		GetConfigAsync = function()
-			task.wait()
-			local s = setmetatable({ values = table.clone(now), UpdateAvailable = signal("UpdateAvailable") }, Snapshot)
-			table.insert(snapshots, s)
-			return s
-		end,
-		SetTestingValue = function(_, key: string, value: any)
-			now[key] = value
-			changed()
-		end,
-		ClearTestingValue = function(_, key: string)
-			now[key] = nil
-			changed()
-		end,
-	}
-end
-
 class_methods.UserInputService = {
 	-- The space bar's name is a blank, as a player's Roblox showed it.
 	GetStringForKeyCode = function(_, code)

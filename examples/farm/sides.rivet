@@ -58,3 +58,18 @@ test("when a player joins, the bot who makes room is not the one before another 
     expect(left.len() == mates.len() - 1)
     expect(left.any(|bot| bot.man.id == near.id))
 }
+
+test("twenty who come at once play ten against ten, each in a place of their own, and no bot is left") {
+    for i in 1..20 {
+        let _ = await join("Player{i}")
+    }
+
+    await task.wait(3)
+    expect(arena.at.all.len() == 20 and of_side(.South).len() == 10 and bots.len() == 0)
+
+    for (i, man) in arena.at.all.enumerate() {
+        for (k, other) in arena.at.all.enumerate() {
+            expect(i == k or (man.near.body.at - other.near.body.at).Magnitude > METRE)
+        }
+    }
+}

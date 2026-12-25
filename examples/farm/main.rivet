@@ -1,9 +1,9 @@
 use rivet.act.{RATE}
+use rivet.wardens.{wardens}
 use again.{draw_again}
 use arena.{arena, screen}
 use field.{build, field}
 use holding.{begin_anew, hold_farm}
-use invited.{have_invited}
 use measure.{drawn}
 use bots.{bring_back, think}
 use dressed.{draw_tufts, lay_ground}
@@ -18,7 +18,7 @@ use view.{draw}
 let _ = build(field, |box| shown_as(box) == .Grey)
 lay_ground()
 arena.run()
-have_invited()
+wardens()
 
 -- Before each step: the bots think, and once a second the sides are filled.
 arena.before = |tick| {
