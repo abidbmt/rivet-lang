@@ -11,7 +11,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use crate::roblox::{ApiType, Member, api};
-use crate::tests::Outcome;
+use crate::tests::{Outcome, stand_in_requires};
 
 /// The stand-in server.
 pub const SERVER: &str = include_str!("standin/server.luau");
@@ -202,9 +202,9 @@ const ENUMS: &[&str] = &[
 ];
 
 /// The task file for the `i`th test: its first line brings in the stand-in
-/// and starts the task in it, so every line after keeps its number. Luau's
-/// own `require` stays as `rivet_require`, for the game's packages: the
-/// stand-in's `require` is a gap, for a script's require of a ModuleScript.
+/// and starts the task in it, so every line after keeps its number.
+/// `rivet_require` finds the game's packages: the stand-in's `require` is a
+/// gap, for a script's require of a ModuleScript.
 pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) -> String {
     task_file_with(module, i, sides, "")
 }
@@ -244,12 +244,22 @@ pub fn task_file_with(
             if module.beside.is_empty() {
                 "nil"
             } else {
-                "require(\"./side_packages\")"
+                "rivet_packages"
             },
         ),
     };
+    let packages = if module.beside.is_empty() {
+        ""
+    } else {
+        FIND_PACKAGES
+    };
+    let kept = if module.kept.is_empty() {
+        ""
+    } else {
+        "local rivet_kept = require(\"./kept\") "
+    };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
         with_methods(&starting(&crate::tests::task_script(module, i, false)))
     )
@@ -346,22 +356,28 @@ fn client_file(client: &crate::luau::Luau) -> String {
         "return function(rivet_s) local rivet_require = rivet_s.rivet_require local {} = {} return (function() {}\nend)() end\n",
         all.join(", "),
         values.join(", "),
-        with_methods(&crate::tests::stand_in_requires(&client.text)),
+        with_methods(&stand_in_requires(&client.text)),
     )
 }
 
-/// The game's Luau packages for the players' sides: each file a function of
-/// its `require`, and `side_packages.luau`, which gives a side its own copy of
-/// each module it asks for, since Luau's own `require` gives everyone one.
+/// The game's Luau packages for the stand-in: each file a function of its
+/// `require` and of what it sees in place of Roblox's globals, and
+/// `side_packages.luau`, which gives the server, a story and each player's side
+/// its own copy of each module it asks for, since Luau's own `require` gives
+/// everyone one.
 fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut list = String::new();
-    for (n, (rel, text)) in beside.iter().enumerate() {
+    for (rel, text) in beside {
         let Some(path) = rel.strip_suffix(".luau").or(rel.strip_suffix(".lua")) else {
             continue;
         };
         // A folder's own module goes by the folder's name.
         let path = path.strip_suffix("/init").unwrap_or(path);
+        // What the tests off Roblox put before a package's first line.
+        let text = text
+            .strip_prefix(crate::packages::STAND_INS)
+            .unwrap_or(text);
         // A type can be exported only from a file, and here it is none's.
         let text: String = text
             .split_inclusive('\n')
@@ -371,10 +387,13 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
             })
             .collect();
         out.push((
-            format!("side/{n}.luau"),
-            format!("return function(require) {text}\nend\n"),
+            format!("side/{rel}"),
+            format!(
+                "return function(require, rivet_g) {}{text}\nend\n",
+                globals_of(&text)
+            ),
         ));
-        list.push_str(&format!("\t[\"{path}\"] = \"./side/{n}\",\n"));
+        list.push_str(&format!("\t[\"{path}\"] = \"./side/{path}\",\n"));
     }
     out.push((
         // Not `packages.luau`: on Windows and macOS that is the folder
@@ -385,7 +404,39 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
     out
 }
 
-/// How a side finds a package's module, by the path Luau's `require` takes:
+/// The line that takes, from `rivet_g`, each of Roblox's globals that a
+/// package's file names: only those, since Luau gives a file 200 locals.
+fn globals_of(text: &str) -> String {
+    let words: BTreeSet<&str> = text
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .collect();
+    let mut names = Vec::new();
+    let mut values = Vec::new();
+    for g in GLOBALS {
+        if *g != "require" && words.contains(g) {
+            names.push(*g);
+            values.push(format!("rivet_g.{g}"));
+        }
+    }
+    for g in SIDE_GLOBALS {
+        if words.contains(g) {
+            names.push(*g);
+            // The server has Luau's own.
+            values.push(format!("rivet_g.{g} or {g}"));
+        }
+    }
+    if names.is_empty() {
+        return String::new();
+    }
+    format!("local {} = {}; ", names.join(", "), values.join(", "))
+}
+
+/// What the task's first line needs to find the game's packages, once
+/// `rivet_s` is there: `rivet_packages`, which gives whoever asks a `require`.
+const FIND_PACKAGES: &str =
+    "local rivet_packages = require(\"./side_packages\") rivet_require = rivet_packages(rivet_s) ";
+
+/// How a package's module is found, by the path Luau's `require` takes:
 /// from the module that asks, `./` beside it, `../` above, `@self/` in it.
 const SIDE_REQUIRE: &str = r#"local rivet_require = require
 return function(globals)
@@ -396,9 +447,6 @@ return function(globals)
 			local parts = string.split(at, "/")
 			if string.sub(name, 1, 6) == "@self/" then
 				name = string.sub(name, 7)
-			elseif string.sub(name, 1, 1) == "@" then
-				-- The one alias there is, `@rivet_roblox`, is their folder.
-				parts, name = { "Packages" }, string.gsub(name, "^@[^/]+/", "")
 			else
 				table.remove(parts)
 			end
@@ -419,13 +467,8 @@ return function(globals)
 			if file == nil then
 				error(`no package module {path}`, 0)
 			end
-			m = { rivet_require(file)(from(path)) }
+			m = { rivet_require(file)(from(path), globals) }
 			made[path] = m
-			if path == "Packages/rivet_roblox" then
-				for k in m[1] do
-					m[1][k] = globals[k]
-				end
-			end
 		end
 		return m[1]
 	end
@@ -584,7 +627,7 @@ fn run_file_using(
     text: &str,
     head: &str,
     uses: &str,
-    beside: &[(&str, &str)],
+    beside: &[(String, String)],
     luau: &Path,
 ) -> Result<String, String> {
     let dir = std::env::temp_dir().join(format!(
@@ -603,9 +646,11 @@ fn run_file_using(
     let result = write_server(&dir)
         .and_then(|()| std::fs::write(dir.join("data.luau"), data(&format!("{text}{uses}"))))
         .and_then(|()| {
-            beside
-                .iter()
-                .try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
+            beside.iter().try_for_each(|(name, text)| {
+                let path = dir.join(name);
+                std::fs::create_dir_all(path.parent().unwrap())?;
+                std::fs::write(path, text)
+            })
         })
         .and_then(|()| std::fs::write(dir.join("task.luau"), task))
         .map_err(|e| e.to_string())
@@ -712,21 +757,17 @@ pub fn write_files(
                 &crate::tests::uninlined(&client_file(client)),
             )?;
         }
-        if !module.beside.is_empty() {
-            std::fs::create_dir_all(dir.join("side")).map_err(|e| e.to_string())?;
-            for (rel, text) in side_packages(&module.beside) {
-                write(&rel, &text)?;
-            }
+    }
+    if !module.beside.is_empty() {
+        for (rel, text) in side_packages(&module.beside) {
+            let path = dir.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::write(&path, &text).map_err(|e| e.to_string())?;
+            uses.push('\n');
+            uses.push_str(&text);
         }
     }
-    write("data.luau", &data(&format!("{}{uses}", module.text)))?;
-    // The game's packages, as the tests off Roblox have them.
-    for (rel, text) in &module.beside {
-        let path = dir.join(rel);
-        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    write("data.luau", &data(&format!("{}{uses}", module.text)))
 }
 
 /// The Rivet lines the tests on the stand-in ran, with `Sides::coverage`: of
@@ -1157,30 +1198,36 @@ pub fn stories(
     luau: &Path,
     pictures: bool,
 ) -> Result<Vec<Shown>, String> {
+    let mut beside = vec![
+        ("screen.luau".to_string(), SCREEN.to_string()),
+        ("letters.luau".to_string(), LETTERS.to_string()),
+        ("shown.luau".to_string(), SHOWN.to_string()),
+    ];
+    let mut uses = format!("{ON_A_SIDE}{ON_A_SCREEN}");
+    let mut find = "";
+    if !module.beside.is_empty() {
+        find = FIND_PACKAGES;
+        for (rel, text) in side_packages(&module.beside) {
+            uses.push('\n');
+            uses.push_str(&text);
+            beside.push((rel, text));
+        }
+    }
+    let story = stand_in_requires(&module.text);
     let runs = crate::cores::on_each(names.len() * DEVICES.len(), |n| {
         let (device, _) = DEVICES[n % DEVICES.len()];
         // A stop is said, on the first line, so the line map holds.
         let text = format!(
             "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
-            module.text.replacen(
+            story.replacen(
                 "local rivet_pick = tonumber((...))",
                 &format!("local rivet_pick = {}", n / DEVICES.len() + 1),
                 1
             )
         );
-        let head = format!("rivet_s.device = \"{device}\" rivet_s.pictures = {pictures} ");
-        run_file_using(
-            &text,
-            &head,
-            &format!("{ON_A_SIDE}{ON_A_SCREEN}"),
-            &[
-                ("screen.luau", SCREEN),
-                ("letters.luau", LETTERS),
-                ("shown.luau", SHOWN),
-            ],
-            luau,
-        )
-        .map(|printed| module.map.translate(&printed, "./task.luau"))
+        let head = format!("{find}rivet_s.device = \"{device}\" rivet_s.pictures = {pictures} ");
+        run_file_using(&text, &head, &uses, &beside, luau)
+            .map(|printed| module.map.translate(&printed, "./task.luau"))
     });
     let runs = runs.into_iter().collect::<Result<Vec<_>, _>>()?;
     Ok(names

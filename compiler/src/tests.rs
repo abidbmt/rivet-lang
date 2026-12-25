@@ -2130,8 +2130,7 @@ pub fn run_picked(
 /// its line numbers stay, then the stand-in server and the runner.
 /// On Roblox it is a Script that is told which test by its attribute
 /// `rivet_pick` (`driver.luau`), and holds the game's packages; on the
-/// stand-in server, they are the tests' copy beside the task, which is handed
-/// its stand-ins for Roblox's globals.
+/// stand-in server, they are the tests' copy beside the task (`standin.rs`).
 /// Set by `rivet test --verbose`: each test that reaches Roblox weighs what
 /// the server sent each player, and every test's printed lines are shown.
 pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -2148,17 +2147,14 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
             "local rivet_input = script:WaitForChild(\"Rivet\"); local rivet_packages = rivet_input:FindFirstChild(\"Packages\"); ".to_string(),
             body.replace("script.Parent.Packages", "rivet_packages"),
         ),
-        Some(_) if !on_roblox => (
-            "do local r = rivet_require(\"./Packages/rivet_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ".to_string(),
-            stand_in_requires(body),
-        ),
+        Some(_) if !on_roblox => (String::new(), stand_in_requires(body)),
         _ => (String::new(), body.to_string()),
     };
     if kept {
         let from = if on_roblox {
             "rivet_input.Kept"
         } else {
-            "rivet_require(\"./kept\")(rivet_s)"
+            "rivet_kept(rivet_s)"
         };
         head.push_str(&PUT_KEPT.replace("KEPT", from));
         if on_roblox {
