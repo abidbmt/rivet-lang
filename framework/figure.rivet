@@ -740,13 +740,20 @@ pub fn shot_by(figure: Drawn, way: Vector3) {
     figure.shot = way.Unit
 }
 
--- A bullet that flew along `way` struck this one.
-pub fn struck_by(figure: Drawn, way: Vector3, number: int) {
+-- A bullet that flew along `way` struck this one, `ago` seconds before now.
+pub fn struck_by(figure: Drawn, way: Vector3, number: int, ago: number = 0) {
     let by = figure.goals.chest.Rotation.Inverse() * way.Unit
     let side = if number % 2 == 0 { 1 } else { -1 }
-    throw_feet(figure.feet, way)
-    figure.hurts_for = HURTS
+    figure.hurts_for = math.max(HURTS - ago, 0)
     figure.bends_to = side
+
+    -- What threw them is over: they are down over the wound already, or on the way up again.
+    if ago > 0 {
+        figure.bends = Spring(at: Vector3(math.clamp(1 - (ago - HURTS), 0, 1), 0, 0))
+        return
+    }
+
+    throw_feet(figure.feet, way)
     figure.hit.speed += Vector3(-by.Z * -540 - 80, 270 * side, -by.X * 460 + 120 * side)
 }
 
