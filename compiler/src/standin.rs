@@ -179,6 +179,8 @@ const ALWAYS: &[&str] = &[
 /// Enums the stand-in's own defaults use, and its test players
 /// (`PlayerPresence`, `Loading` until they can play).
 const ENUMS: &[&str] = &[
+    "CreateContentResult",
+    "MeshAttribute",
     "EasingDirection",
     "EasingStyle",
     "Material",
@@ -451,8 +453,14 @@ pub fn data(module: &str) -> String {
         }
     }
     // What a call makes that no script names: an Animator's `LoadAnimation`
-    // an `AnimationTrack`, and TweenService's `Create` a `Tween`.
-    for (of, made) in [("Animator", "AnimationTrack"), ("TweenService", "Tween")] {
+    // an `AnimationTrack`, TweenService's `Create` a `Tween`, and AssetService
+    // a mesh and the part that wears it.
+    for (of, made) in [
+        ("Animator", "AnimationTrack"),
+        ("TweenService", "Tween"),
+        ("AssetService", "EditableMesh"),
+        ("AssetService", "MeshPart"),
+    ] {
         if api.class_index.get(of).is_some_and(|c| wanted.contains(c)) {
             add(made, &mut wanted);
         }

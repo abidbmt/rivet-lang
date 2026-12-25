@@ -122,7 +122,7 @@ pub client fn build_dials() {
     ring("aim", 34, true, Color3.fromRGB(255, 255, 255)).Parent = screen
 
     -- The gun's sight, what it says of itself, and what is written large.
-    let sight = ring("sight", 44, true, RED)
+    let sight = ring("sight", 84, true, RED)
     let dot = bar(UDim2(0, 5, 0, 5), RED)
     dot.Position = UDim2(0.5, 0, 0.5, 0)
     dot.Parent = sight
@@ -445,8 +445,8 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
     -- On the glass the rounds stand beside the other numbers.
     let parts: [string] = []
 
-    if on_what != .Glass {
-        parts.push(if gun.left == 0 { "EMPTY: R" } else { "GUN {gun.left}" })
+    if on_what != .Glass or gun.left == 0 {
+        parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
     }
 
     if gun.downs > 0 {

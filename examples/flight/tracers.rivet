@@ -84,7 +84,7 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
     its.smoke.Enabled = gun.hurt > 0.25 or gun.falls > 0
     its.smoke.Rate = 25 + gun.hurt * 60
     its.fire.Enabled = gun.falls > 0
-    its.flash.CFrame = at * CFrame(-studs(0.9), studs(0.4), -studs(4))
+    its.flash.CFrame = at * CFrame(-studs(0.905), studs(0.35), -studs(5.1))
     its.flash.Transparency = if gun.fires and math.floor(now) % 2 == 0 { 0.2 } else { 1 }
 
     if moved {
