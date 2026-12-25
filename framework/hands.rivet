@@ -694,7 +694,7 @@ client let INTO_CLOTH = [
     Burst(
         count: 6,
         picture: SMOKE,
-        color: Color3.fromRGB(56, 8, 6),
+        color: Color3.fromRGB(92, 14, 10),
         size: (0.25, 0.8),
         lasts: (0.2, 0.4),
         speed: (4, 11),
