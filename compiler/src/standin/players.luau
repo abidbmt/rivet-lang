@@ -1707,7 +1707,7 @@ return function(S, options)
 			if kind == "method" then
 				return methods[name] == nil
 			end
-			return not (I.driven[name] or DRIVEN[name] or name == "Ended" and I.ends[of])
+			return not (I.driven[name] or DRIVEN[name] or of == "Sound" and I.sounds.events[name])
 		end
 		for n, ask in asks do
 			if lacking(ask[1], ask[2], ask[3]) then

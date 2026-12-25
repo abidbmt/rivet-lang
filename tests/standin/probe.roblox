@@ -143,7 +143,6 @@ Sound stopped = false false
 Sound Playing = true = true true
 Sound paused = false false
 Sound resumed = true true
-Sound past its end = true 0
 Sound clone = true rbxasset://sounds/swordslash.wav
 Humanoid has an Animator = false
 AnimationTrack.ClassName = AnimationTrack

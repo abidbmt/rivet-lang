@@ -1,0 +1,26 @@
+-- Roblox locks the mouse on Shift: in a game that binds it, it doesn't.
+input struct Keys {
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.M, .DPadUp, touch: "Map")
+    map: bool
+}
+
+var maps = 0
+
+on Keys.map.Pressed |player| {
+    maps += 1
+    print("{player.Name} runs: {Keys.of(player).run}")
+}
+
+test("Shift runs and doesn't lock the mouse") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    expect(not StarterPlayer.EnableMouseLockOption)
+
+    hold(ana, .LeftShift)
+    press(ana, .DPadUp)
+    await task.wait(1)
+    expect(maps == 1)
+}

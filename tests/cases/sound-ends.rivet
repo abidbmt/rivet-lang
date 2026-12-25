@@ -1,0 +1,132 @@
+asset struct Heard {
+    @id(9120972444)
+    lid: Sound
+}
+
+let world = Part(Anchored: true, Parent: workspace)
+
+-- Off Roblox a file's length isn't known: it is a second, or what the attribute says. On Roblox it is the file's own.
+fn lid(name: string, said: [string]) -> Sound {
+    let sound = Heard.lid.Clone()!
+    sound.SetAttribute("TimeLength", 0.65)
+
+    on sound.Played {
+        said.push("{name} played")
+    }
+
+    on sound.Paused {
+        said.push("{name} paused")
+    }
+
+    on sound.Resumed {
+        said.push("{name} resumed")
+    }
+
+    on sound.Stopped {
+        said.push("{name} stopped")
+    }
+
+    on sound.Ended {
+        said.push("{name} ended")
+    }
+
+    on sound.DidLoop |_, turn| {
+        said.push("{name} went round {turn}")
+    }
+
+    sound
+}
+
+test("a sound plays to its end, and Ended says so") {
+    let said: [string] = []
+    let sound = lid("it", said)
+    sound.Parent = world
+    sound.Play()
+    expect(sound.IsPlaying and sound.TimePosition == 0)
+    await task.wait(0.3)
+    expect(sound.IsPlaying and sound.TimePosition > 0.2 and sound.TimePosition < 0.5)
+    await task.wait(0.7)
+    expect(not sound.IsPlaying and not sound.Playing and sound.TimePosition == 0)
+
+    -- What is over isn't stopped.
+    sound.Stop()
+    await task.wait(0.1)
+    expect(said.join(", ") == "it played, it ended")
+}
+
+test("a sound twice as fast is over in half the time") {
+    let said: [string] = []
+    let sound = lid("it", said)
+    sound.PlaybackSpeed = 2
+    sound.Parent = world
+    sound.Play()
+    await task.wait(0.2)
+    expect(sound.IsPlaying)
+    await task.wait(0.3)
+    expect(not sound.IsPlaying)
+}
+
+test("a paused sound stays where it is, and goes on from there") {
+    let said: [string] = []
+    let sound = lid("it", said)
+    sound.Parent = world
+    sound.Play()
+    await task.wait(0.3)
+    sound.Pause()
+    let at = sound.TimePosition
+    await task.wait(1)
+    expect(not sound.IsPlaying and sound.TimePosition == at)
+    sound.Resume()
+    await task.wait(0.1)
+    expect(sound.IsPlaying and sound.TimePosition > at)
+    sound.Stop()
+    await task.wait(1)
+    expect(sound.TimePosition == 0)
+    expect(said.join(", ") == "it played, it paused, it resumed, it stopped")
+}
+
+test("a looped sound goes round until it is stopped") {
+    let said: [string] = []
+    let sound = lid("it", said)
+    sound.Looped = true
+    sound.Parent = world
+    sound.Play()
+    await task.wait(1.6)
+    expect(sound.IsPlaying)
+    sound.Stop()
+    await task.wait(0.1)
+    expect(said.join(", ") == "it played, it went round 1, it went round 2, it stopped")
+}
+
+test("a sound plays from where the game set it, and a copy goes on by itself") {
+    let said: [string] = []
+    let sound = lid("it", said)
+    sound.Parent = world
+    sound.TimePosition = 0.3
+    sound.Play()
+    await task.wait(0.1)
+    expect(sound.TimePosition > 0.35)
+    let copy = sound.Clone()!
+    copy.Parent = world
+    expect(copy.IsPlaying)
+    await task.wait(0.6)
+    expect(not sound.IsPlaying and not copy.IsPlaying)
+}
+
+test("nothing moves outside the world, or without a file") {
+    let said: [string] = []
+    let sound = lid("it", said)
+    sound.Play()
+    let empty = Sound(Parent: world)
+    empty.Play()
+    expect(empty.SoundId == "")
+    await task.wait(1.2)
+    expect(sound.IsPlaying and sound.TimePosition == 0)
+    expect(empty.IsPlaying and empty.TimePosition == 0)
+
+    -- In the world, it goes on.
+    sound.Parent = world
+    await task.wait(1)
+    expect(not sound.IsPlaying)
+    expect(said.join(", ") == "it ended")
+}

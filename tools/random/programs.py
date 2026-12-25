@@ -699,7 +699,7 @@ class Maker:
             ("value-field", 2, lambda: c(v("V"), self.rng.choice([".x", ".y"]), pure=True)),
             ("len", 4, lambda: c(v("[int]"), ".len()", pure=True)),
             ("at", 4, lambda: c("at(", v("[int]"), ", ", v("int"), ")")),
-            ("index", 1, lambda: c(v("[int]"), "[", v("int"), "]")),
+            ("index", 1, lambda: c(v("[int]"), "[", self.place(v("int")), "]")),
             ("index-name", 2, lambda: self.at_name(s)),
             ("divide-name", 2, lambda: self.by_name(s, d)),
             ("divide", 1, lambda: c("(", v("int"), self.rng.choice([" // ", " % "]), v("int"), ")")),
@@ -734,7 +734,7 @@ class Maker:
             ("foes-len", 1, lambda: c("foes.len()")),
             ("rise", 2, lambda: c("rise(", v("int"), ", ", v("int"), ")")),
             ("grown", 3, lambda: c(self.rng.choice(["ups[", "downs["]), self.rng.choice(["(g0 % ups.len()) + 1", "1", "ups.len()", "downs.len()"]), "]")),
-            ("grown-at", 1, lambda: c(self.rng.choice(["ups[", "downs["]), v("int"), "]")),
+            ("grown-at", 1, lambda: c(self.rng.choice(["ups[", "downs["]), self.place(v("int")), "]")),
             ("tile", 2, lambda: self.lazy("int", "(tiles[", v("V"), "] ?? ", v("int"), ")")),
             ("mate", 2, lambda: self.lazy("int", "(", self.base(s, d - 1), self.rng.choice([".mate?.item", ".mate?.count", ".mate?.swap(5)"]), " ?? ", v("int"), ")")),
             ("rooms", 1, lambda: c("hall.rooms")),
@@ -794,7 +794,13 @@ class Maker:
         """A list's place by a name, which the compiler may know the list has."""
         i = self.leaf("int", s, self.number)
         near = self.rng.choice(["", "", "", " + 1", " - 1"]) if i.kind == "var" else ""
-        return self.call("int", self.list(s, 0), "[", i, near + "]")
+        return self.call("int", self.list(s, 0), "[", self.place(i), near + "]")
+
+    def place(self, at):
+        """A list's place. One written out below 1 is an error, so it is worked out instead."""
+        if at.kind == "lit" and int(at.parts[0].strip("()")) < 1:
+            return self.call("int", "(", at, " + 0)", pure=True)
+        return at
 
     def by_name(self, s, d):
         """A division by a name, which the compiler may know is never 0."""
@@ -1049,7 +1055,7 @@ class Maker:
             ("make-more", 1, lambda: c("P(xs: ", v("[int]"), ", k: ", v("K"), ", e: ", v("E"), ", a: ", v("int"), ")")),
             ("copy-struct", 1, lambda: c(v("P"), ".copy()")),
             ("member", 3, lambda: c("member(", v("int"), ")")),
-            ("team", 2, lambda: c("team[", v("int"), "]")),
+            ("team", 2, lambda: c("team[", self.place(v("int")), "]")),
             ("mark", 2, lambda: c("mark(", v("P"), ", ", v("int"), ")")),
             ("with", 1, lambda: c(v("P"), ".with(", v("int"), ")")),
         ])

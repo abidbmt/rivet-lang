@@ -57,6 +57,9 @@ let IN_STONE = 1.3 * METRE
 let ALONG = 0.4
 let STRAIGHT = 0.72
 
+-- How far to each side a wall isn't drawn while the camera is in it.
+pub let ALONG_WALL = 12 * METRE
+
 -- What `struck` gives for a line that nothing stops.
 pub let FREE = 2.0
 
@@ -261,18 +264,27 @@ pub fn let_in(from: Vector3, to: Vector3, look: Vector3) -> number {
     share + math.min(goes, most) / long
 }
 
--- A stretch of a wall's face, five metres to each side: its middle, and the way out of the stone. What is farther along is
+-- A stretch of a wall's face, so far to each side: its middle, and the way out of the stone. What is farther along is
 -- drawn, and closes the picture at its edge.
 pub struct Stretch {
     at: Vector3
     out: Vector3
 
-    -- Whether something is on that face, or lets into it.
+    -- Whether something is on that face, or let into it.
     fn has(self, at: Vector3) -> bool {
         let off = at - self.at
         let before = off.Dot(self.out)
         let beside = Vector3(off.X, 0, off.Z) - self.out * before
-        before < 0.35 * METRE and before > -CELL and beside.Magnitude < 5 * METRE
+        before < 0.35 * METRE and before > -CELL and beside.Magnitude < ALONG_WALL
+    }
+
+    -- Whether a block reaches into the stone behind that face.
+    fn meets(self, at: Vector3, size: Vector3) -> bool {
+        let off = at - (self.at - self.out * CELL / 2)
+        let deep = Vector3(math.abs(self.out.X), 0, math.abs(self.out.Z)) * CELL / 2
+        let along = Vector3(math.abs(self.out.Z), 0, math.abs(self.out.X)) * ALONG_WALL
+        let reach = deep + along + size / 2 - Vector3.one * 0.1
+        math.abs(off.X) < reach.X and math.abs(off.Z) < reach.Z
     }
 }
 

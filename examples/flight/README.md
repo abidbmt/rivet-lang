@@ -33,7 +33,9 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [screens.rivet](screens.rivet) | The two screens on the panel, and the lamps over them |
 | [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
 | [world.rivet](world.rivet) | The sea, nine islands with trees and houses, the light and the haze, kept near the player |
-| [clouds.rivet](clouds.rivet) | Clouds one flies beside and through |
+| [clouds.rivet](clouds.rivet) | Clouds one flies round, under and into, and their shadows on the sea |
+| [heaps.rivet](heaps.rivet) | The balls that fill each cloud, by which the game knows how deep in it the eye is, written by art/clouds.py |
+| [glint.rivet](glint.rivet) | The waves, and the sun's road on them, worked out for each piece of water from the sun and the eye |
 | [field.rivet](field.rivet) | The airfield on the island Haven |
 | [hills.rivet](hills.rivet) | How high the ground stands at a place, for landing and crashing, read from [heights.rivet](heights.rivet), which art/land.py writes |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
@@ -42,7 +44,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 | [holds.rivet](holds.rivet) | Each lever moved by nothing, half and full |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and lie over the mouse: each takes its own axis for as long as it is held, the circle stays where it is, and let go, the aircraft flies there again.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and go before the mouse: from W, S, A or D on the keys fly, the circle goes along with the nose, and let go, the aircraft stays as they left it. The mouse has it again from there as soon as it moves. Moved while a key is held, it steers what the key doesn't: A rolls, and the mouse pulls.
 
 | Key | What it does | With a controller |
 |---|---|---|
@@ -64,7 +66,7 @@ Ours: N makes the mouse the stick itself, where back pulls and stays pulled and 
 
 With a controller the left stick is the aircraft's own: at 450 knots half of it pulls some 3 g within two seconds and all of it over 7, and rolling goes the same way. The right stick is the throttle up and down, faster the farther it is pushed, and the rudder sideways. RT shoots, LT brakes, LB brings nearer, B is the wheels.
 
-The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. The first two also wait for who hunts them, some 450 m ahead. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. With the white circle in the ring, within 3.5 degrees of its middle, the pilot holds the nose on it; who holds the stick itself does that alone. From outside, the picture goes where the mouse does with a level horizon, and the aircraft flies after it: over the top it rolls back gently; with M it turns with the aircraft. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
+The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. The first two also wait for who hunts them, some 450 m ahead. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. Nothing helps to hold the nose on it, for no way of steering. From outside, the picture goes where the mouse does with a level horizon, and the aircraft flies after it: over the top it rolls back gently; with N it turns with the aircraft. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
 
 K shows every key. Until then one line at a time says what is of use just now, and never again once it was done.
 
@@ -74,7 +76,7 @@ K shows every key. Until then one line at a time says what is of use just now, a
 |---|---|---|
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
-| The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by M or a gamepad, is only warned | ours |
+| The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by N or a gamepad, is only warned | ours |
 | The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea and the islands' hills |
 | Wheels 7 ft 9 in and 13 ft 2 in apart, out below 300 knots, the nose wheel turns 32° | the same | [T.O. 1F-16A-1](https://archive.org/details/f-16ab-flight-manual), 1-2, 1-46, 2-14 |
 | The last mile: 13° to the air at 125 knots, and 4 more for each 1,000 lb of fuel | 12.0° to 12.7° | T.O. 1F-16A-1, figure 2-3 |
@@ -160,6 +162,7 @@ The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit ar
 python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
 python3 examples/flight/art/cockpit.py examples/flight/art/cockpit.glb 2048
 python3 examples/flight/art/land.py examples/flight/art
-python3 examples/flight/art/puffs.py examples/flight/art
+python3 examples/flight/art/clouds.py examples/flight/art
+python3 examples/flight/art/sea.py examples/flight/art
 rivet assets examples/flight 126266032320624
 ```

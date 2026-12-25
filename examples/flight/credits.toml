@@ -23,9 +23,9 @@ license = "the game's own"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["art/land.glb", "art/growth.glb", "art/growth.png", "art/land-1.jpg", "art/land-2.jpg", "art/land-3.jpg", "art/puffs.png", "art/glitter.png", "art/sea-color.jpg", "art/sea-normal.jpg", "art/sea-rough.jpg"]
+files = ["art/land.glb", "art/growth.glb", "art/growth.png", "art/land-1.jpg", "art/land-2.jpg", "art/land-3.jpg", "art/clouds.glb", "art/clouds.png", "art/wisps.png", "art/sea-waves.png", "art/sea-flash.png", "art/sea-gleam.png", "art/sea-flash-far.png", "art/sea-gleam-far.png"]
 name = "The sea, nine islands with their trees and houses, and the clouds"
-maker = "Claude, for this game, by art/land.py and art/puffs.py"
+maker = "Claude, for this game, by art/land.py, art/clouds.py and art/sea.py"
 source = "worked out from noise and running water, after no real place"
 license = "the game's own"
 taken = "2026-12-24"
