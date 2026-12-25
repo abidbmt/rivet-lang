@@ -468,12 +468,7 @@ client fn hears(said: Said) {
             }
         }
         Down(by, of) => {
-            if let its = screen.at.thing(of) {
-                let there = (if of == own { its.near } else { its.track.near }).body.at
-                bursts(there)
-                let me = screen.own()?.near.body.at ?? there
-                hear_lost(if of == own { nil } else { there - me })
-            }
+            blows_up(of, own)
 
             if by == own {
                 news = "Down! The next one turns harder"
@@ -483,7 +478,25 @@ client fn hears(said: Said) {
                 news_until = os.clock() + 4
             }
         }
+        Rams(one, other) => {
+            blows_up(one, own)
+            blows_up(other, own)
+
+            if one == own or other == own {
+                news = "You flew into each other"
+                news_until = os.clock() + 4
+            }
+        }
+        Breaks(of) => blows_up(of, own)
     }
+}
+
+client fn blows_up(id: int, own: int) {
+    let its = screen.at.thing(id) ?? return
+    let there = (if id == own { its.near } else { its.track.near }).body.at
+    bursts(there)
+    let me = screen.own()?.near.body.at ?? there
+    hear_lost(if id == own { nil } else { there - me })
 }
 
 -- The way to look for one who is `there`, both seen from the seat: no lower than the canopy's sill, or one would see
@@ -720,7 +733,7 @@ client fn draw(dt: number) {
 
     -- Until somebody's first hit: what the ring is.
     let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
-    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "SHOT DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if too_fast(body) > 0 { "TOO FAST: above 800 knots the engine breaks" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
+    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "GOING DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if too_fast(body) > 0 { "TOO FAST: above 800 knots the engine breaks" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
     show_news(if os.clock() < news_until and not near.wheels.down { news } else { ring_says }, warning)
 
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
@@ -774,6 +787,8 @@ fn broke_says(broke: Broke) -> string {
         Hill => "YOU HIT THE GROUND"
         Hard => "TOO HARD: lift the circle earlier"
         Scraped => "YOU SCRAPED THE RUNWAY: wheels out, wings level"
+        Tree => "YOU HIT A TREE"
+        House => "YOU HIT A BUILDING"
     }
 }
 
@@ -1117,6 +1132,44 @@ test("the gun brings down who flies before it, who starts anew, whole") {
     expect(prey.near.gun.falls == 0)
     expect(prey.near.gun.hurt == 0)
     expect(hunter.near.gun.hurt == 0)
+}
+
+test("who flies into the other brings both down, and who flies into a shed breaks there") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let plane = sky.of(ana)[1]
+    let (_, _, back) = axes(grey.near.body)
+    plane.near.body = grey.near.body.copy()
+    plane.near.body.at += back * studs(30)
+    plane.near.body.speed = grey.near.body.speed * 1.4
+    seen_at.remove(plane.id)
+    await task.wait(0.8)
+    print("both fall: {plane.near.gun.falls}, {grey.near.gun.falls}")
+    expect(plane.near.gun.falls > 0 and grey.near.gun.falls > 0)
+    expect(plane.near.gun.lost == 1 and grey.near.gun.lost == 1 and grey.near.gun.downs == 0)
+
+    -- Both start anew, whole, and not in each other.
+    await task.wait(5)
+    expect(plane.near.gun.falls == 0 and grey.near.gun.falls == 0)
+    expect((plane.near.body.at - grey.near.body.at).Magnitude * STUD > 100)
+
+    -- Along the sheds' row, 8 m high.
+    plane.near.body = Body(
+        at: (RUNWAY + Vector3(-600, 8, 285)) / STUD,
+        speed: Vector3(200, 0, 0),
+        turned: Vector3(0, -math.sin(math.pi / 4), 0),
+        turned_w: math.cos(math.pi / 4),
+    )
+
+    seen_at.remove(plane.id)
+    await task.wait(2)
+    let there = plane.near.body.at * STUD - RUNWAY
+    print("it lies {math.round(there.X)} m along the runway, {string.format("%.1f", there.Y)} m high")
+    expect(plane.near.broke == .House)
+    expect(math.abs(there.X + 340) < 6 and there.Y < 8)
+
+    await task.wait(3)
+    expect(plane.near.broke == nil)
 }
 
 test("the next target goes round all of them") {

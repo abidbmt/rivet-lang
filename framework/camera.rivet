@@ -299,8 +299,17 @@ params.RespectCanCollide = true
 let posts = RaycastParams.new()
 let close = OverlapParams.new()
 let CLEAR = 0.8
+let TOUCHES = 1          -- so near the camera nothing of it is left, in studs
+let APART = 4            -- and from here on it is only as clear as `CLEAR`
 let NEAR = 5.5           -- studs around a place so many studs before the camera
 let BEFORE = 3
+
+-- How far a place is from a part's box: 0 inside it.
+fn apart(part: BasePart, at: Vector3) -> number {
+    let off = part.CFrame.PointToObjectSpace(at)
+    let over = Vector3(math.abs(off.X), math.abs(off.Y), math.abs(off.Z)) - part.Size / 2
+    over.Max(Vector3.zero).Magnitude
+}
 
 -- How much of a way is free of Roblox's parts. What one sees through is no wall.
 fn free_of_parts(from: Vector3, to: Vector3) -> number {
@@ -535,7 +544,7 @@ pub struct Views {
         }
 
         for (part, clear) in self.cleared {
-            let to = if before.has(part) { CLEAR } else { 0 }
+            let to = if before.has(part) { math.lerp(1, CLEAR, math.clamp((apart(part, eye) - TOUCHES) / (APART - TOUCHES), 0, 1)) } else { 0 }
             let next = math.lerp(to, clear, math.exp(-10 * dt))
             let done = to == 0 and next < 0.01
             part.LocalTransparencyModifier = if done { 0 } else { next }

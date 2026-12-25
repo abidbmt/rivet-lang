@@ -356,7 +356,8 @@ test("a pillar between the camera and the player turns see-through, and solid ag
         views.see_past(views.at.Position, 1 / 60)
     }
 
-    near(lamp.LocalTransparencyModifier, 0.8)
+    -- So near, even a little of it would lie over the picture like a veil.
+    expect(lamp.LocalTransparencyModifier > 0.95)
     lamp.Destroy()
 
     -- And a pillar beside its way, as wide as a third of the picture. One behind the camera stays.
