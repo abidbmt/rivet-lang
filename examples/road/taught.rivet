@@ -1,3 +1,4 @@
+use first_sight.{sees_road}
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use aboard.{Aboard, mine}
 use arena.{arena, screen}
@@ -194,7 +195,8 @@ test("whoever comes to the road learns each thing when it is needed, in any orde
 
     for name in ["Ana", "Bo", "Cy"] {
         let player = await join(name)
-        await task.wait(3)
+        expect(await sees_road(player))
+        await task.wait(1)
         let order = Lesson.cases.copy()
         luck.Shuffle(order)
 
