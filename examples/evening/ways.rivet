@@ -1,7 +1,8 @@
-use field.{Field, LONG, WIDE}
+use field.{LONG, WIDE}
 use numbers.{METRE, numbers}
 use rivet.walk.{Walker, climb_from}
 use valley.{Place, field}
+use war_kit.{Field}
 
 -- Where somebody can stand and walk: spots five metres apart in the places and twenty in the country between, joined
 -- where a man can walk straight from one to the other, and which of them have something to hide behind.

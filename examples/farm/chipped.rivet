@@ -1,9 +1,10 @@
-use built.{fit_of}
-use field.{Field, Stuff, field}
-use kit.{Bits}
+use field.{field}
 use numbers.{METRE}
 use rivet.effect.{Burst, Effect, puff, show}
-use soil.{Area, Soil, soil_at}
+use war_kit.built.{fit_of}
+use war_kit.shapes.{Bits}
+use war_kit.soil.{Area, Soil, soil_at}
+use war_kit.{Field, Stuff}
 
 -- What a bullet knocks off what the farm is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
 -- The mark and the sound come from the gun's own kit (shown.rivet).

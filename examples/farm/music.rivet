@@ -5,7 +5,8 @@ use arena.{arena, heard, screen}
 use harm.{launch}
 use holding.{Farm, farm}
 use numbers.{METRE, numbers}
-use soldier.{Side, fallen, start}
+use soldier.{fallen, start}
+use war_kit.uniforms.{Side}
 
 -- The farm's music: one theme, and what each moment has of it. While they shoot there is none, and nothing in it is struck
 -- like a step as long as somebody may walk near. music/README.md says how it is made.

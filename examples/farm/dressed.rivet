@@ -1,14 +1,15 @@
 use rivet.loading.{breathe}
 use arena.{arena, screen}
 use death.{is_dark}
-use field.{Field, field}
-use kit.{Shapes, copied, finished, place_of, shape}
+use field.{field}
 use numbers.{METRE, numbers}
 use rivet.walk.{ahead_of}
-use soil.{Soil, soil_at}
 use soldier.{fallen, go}
-use pieces.{Stood}
-use stands.{stood, tuft_at}
+use war_kit.pieces.{Stood}
+use war_kit.shapes.{Shapes, copied, finished, place_of, shape}
+use war_kit.soil.{Soil, soil_at}
+use war_kit.stands.{stood, tuft_at}
+use war_kit.{Field}
 
 -- The farm as it looks. Each player's own machine puts it up over the boxes, and the server only lays the ground.
 

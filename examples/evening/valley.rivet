@@ -1,9 +1,10 @@
 use approach.{approach, before_farm}
 use farm.{farm, roof}
-use field.{Field, Flat, LONG, Stuff, WIDE, strip}
+use field.{Flat, LONG, WIDE, strip}
 use numbers.{METRE}
 use rivet.boxes.{Boxes, Hole, door, window}
 use roadside.{roadside}
+use war_kit.{Field, Stuff}
 
 -- The valley: the camp in the west and five places along one road, about 280 metres from one to the next.
 

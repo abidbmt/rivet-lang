@@ -6,8 +6,9 @@ use rivet.walk.{Walker, ahead_of, right_of}
 use arena.{arena}
 use field.{field, outside}
 use numbers.{METRE, numbers}
-use soldier.{Near, Soldier, Side, fallen, start}
+use soldier.{Near, Soldier, fallen, start}
 use ways.{Spot, Ways, ways_of}
+use war_kit.uniforms.{Side}
 
 -- The bots: what they see and hear, what they make of it, and what their hands do. They move and shoot through
 -- the same hands as a player, with the same body and the same gun.

@@ -1,13 +1,14 @@
 use rivet.each.{each}
 use arena.{NEARER, heard, screen}
-use field.{Field, field}
+use field.{field}
 use numbers.{numbers}
 use rivet.eye.{eye_now}
 use rivet.others.{Ahead, Drawing, body_seen, draw_man, draw_only, show_hit, show_shot}
 use rivet.person.{Stance, stood}
 use soldier.{Near, Noise, Soldier}
-use uniforms.{dressed}
 use view.{away}
+use war_kit.{Field}
+use war_kit.uniforms.{dressed}
 
 -- The other soldiers on the screen.
 

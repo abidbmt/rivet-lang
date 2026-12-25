@@ -1,0 +1,133 @@
+-- What the ground is made of at each place, in metres: grass, and where people and carts go, earth.
+
+pub enum Soil {
+    Grass
+    Dry
+    Mud
+    Track
+}
+
+-- Where the men of the farm have walked for a hundred years.
+let WORN = [
+    (Vector3(10, 0, -1.4), Vector3(11.4, 0, 4.2)),
+    (Vector3(11.4, 0, 4.2), Vector3(13, 0, 10.6)),
+    (Vector3(13, 0, 10.6), Vector3(15, 0, 13)),
+    (Vector3(11, 0, 4), Vector3(22, 0, -5.8)),
+    (Vector3(11, 0, 4), Vector3(-8, 0, 10)),
+    (Vector3(11, 0, 4), Vector3(-6, 0, 3)),
+    (Vector3(-6, 0, 3), Vector3(-20, 0, 0)),
+    (Vector3(-6, 0, 3), Vector3(-15, 0, -9)),
+    (Vector3(-15, 0, -28), Vector3(-15, 0, -9)),
+    (Vector3(-8, 0, -17.5), Vector3(2, 0, -12)),
+    (Vector3(2, 0, -12), Vector3(11.4, 0, -10.6)),
+    (Vector3(4.2, 0, -26), Vector3(2, 0, -12)),
+    (Vector3(18, 0, -19), Vector3(11.4, 0, -10.6)),
+]
+
+-- A piece of the farm seen from above, in metres.
+pub struct Area {
+    west: number
+    north: number
+    east: number
+    south: number
+
+    -- Whether a place is in it, or within `more` metres of it.
+    fn has(self, x: number, z: number, more: number = 0) -> bool {
+        x > self.west - more and x < self.east + more and z > self.north - more and z < self.south + more
+    }
+}
+
+-- The house, the barn and the shed.
+pub let ROOFED = [
+    Area(west: 3.8, north: -10.2, east: 16.2, south: -1.8),
+    Area(west: -20.2, north: -27.2, east: -9.8, south: -9.8),
+    Area(west: 16.5, north: -24.1, east: 21.1, south: -19.9),
+]
+
+-- The ground inside the yard's walls.
+let YARD = [Area(west: -20, north: -10, east: 22, south: 10), Area(west: -10, north: -26, east: 22, south: -10)]
+
+-- From 0 to 1, as large as `size` metres.
+fn patchy(x: number, z: number, size: number, which: number) -> number {
+    math.clamp(math.noise(x / size, z / size, which) * 0.9 + 0.5, 0, 1)
+}
+
+-- How far a place is from a straight way.
+fn off_way(at: Vector3, from: Vector3, to: Vector3) -> number {
+    let way = to - from
+    let share = math.clamp((at - from).Dot(way) / way.Dot(way), 0, 1)
+    (at - from - way * share).Magnitude
+}
+
+-- How far it is to where people walk.
+pub fn off_path(x: number, z: number) -> number {
+    let at = Vector3(x, 0, z)
+    var near = 100.0
+
+    for (from, to) in WORN {
+        near = math.min(near, off_way(at, from, to))
+    }
+
+    near
+}
+
+-- The middle of the track that goes by south of the yard, and of the lane that comes in from the west.
+pub fn track_at(x: number) -> number {
+    13.3 + 1.2 * math.sin(x * 0.06) - 0.5 * math.sin(x * 0.13)
+}
+
+pub fn lane_at(x: number) -> number {
+    0.25 * math.sin(x * 0.21)
+}
+
+-- How far a place is from the middle between the wheels of the nearer of the two.
+pub fn off_road(x: number, z: number) -> number {
+    let track = math.abs(z - track_at(x))
+    if x < -19 { math.min(track, math.abs(z - lane_at(x))) } else { track }
+}
+
+pub fn in_yard(x: number, z: number) -> bool {
+    YARD.any(|area| area.has(x, z))
+}
+
+-- `foot` is how far the nearest wall is: there nobody walks, and grass stays.
+pub fn soil_at(x: number, z: number, foot: number) -> Soil {
+    let rough = patchy(x, z, 3.2, 1) * 0.65 + patchy(x, z, 1.1, 2) * 0.35
+    let path = off_path(x, z)
+    let road = off_road(x, z)
+
+    -- Trodden earth under a roof, where nothing grows.
+    if ROOFED.any(|area| area.has(x, z)) {
+        return if rough < 0.4 { .Mud } else { .Track }
+    }
+
+    if road < 0.35 + rough * 0.35 {
+        return .Dry
+    }
+
+    if road < 1.45 {
+        return if rough < 0.42 { .Mud } else if rough > 0.62 { .Track } else { .Grass }
+    }
+
+    if in_yard(x, z) {
+        return if foot < 0.75 + rough * 0.6 and path > 0.9 {
+            .Grass
+        } else if path < 1 + rough * 1.5 {
+            if rough > 0.4 { .Mud } else { .Track }
+        } else if rough > 0.6 and path > 2 {
+            .Grass
+        } else if rough < 0.28 {
+            .Mud
+        } else {
+            .Track
+        }
+    }
+
+    if path < 0.9 {
+        .Track
+    } else if patchy(x, z, 9, 3) * 0.6 + rough * 0.4 > 0.56 {
+        .Dry
+    } else {
+        .Grass
+    }
+}

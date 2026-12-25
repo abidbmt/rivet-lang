@@ -9,8 +9,9 @@ use bots.{Bot, bothers, bots, farm_goes_to, hear_shot, past_leaves, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
-use soldier.{Side, Soldier, facing, fallen, go, start}
+use soldier.{Soldier, facing, fallen, go, start}
 use view.{gaze}
+use war_kit.uniforms.{Side}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 

@@ -1,7 +1,7 @@
-use field.{Stuff}
 use numbers.{METRE}
-use pieces.{chance, near_to}
 use rivet.boxes.{Box}
+use war_kit.pieces.{chance, near_to}
+use war_kit.{Stuff}
 
 -- The valley's houses, sheds and tents: their walls are the boxes themselves in stone, wood or cloth, and here is what
 -- stands on them: a pitched roof over its flat slabs, gables, a chimney, sills and shutters.

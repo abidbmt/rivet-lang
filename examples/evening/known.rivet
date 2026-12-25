@@ -1,9 +1,9 @@
-use field.{Stuff}
 use numbers.{METRE, numbers}
 use rivet.boxes.{Box, meets}
 use rivet.sky.{sees_from}
 use soldier.{Soldier}
 use valley.{field}
+use war_kit.{Stuff}
 
 -- Which enemies a player's machine is told of, asked on the server four times a second. A machine that lies can show
 -- all that it is told, so of an enemy behind a house it is told nothing. Whoever could step out before word of him gets

@@ -1,7 +1,8 @@
 use arena.{arena}
 use bots.{add_bot, bots, remove_bot}
 use numbers.{METRE, numbers}
-use soldier.{Side, Soldier, facing, wakes_to}
+use soldier.{Soldier, facing, wakes_to}
+use war_kit.uniforms.{Side}
 
 -- Two sides, each with its own wall to wake at. A player joins the smaller one, and bots fill what is left.
 

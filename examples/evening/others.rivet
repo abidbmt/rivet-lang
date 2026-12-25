@@ -1,6 +1,5 @@
 use rivet.each.{each}
 use arena.{NEARER, heard, screen}
-use field.{Field}
 use numbers.{METRE, numbers}
 use rivet.eye.{eye_now}
 use rivet.figures.{Body}
@@ -10,8 +9,9 @@ use rivet.worn.{model_of}
 use soldier.{Near, Soldier}
 use truck.{seat_at}
 use truck_seen.{truck_now}
-use uniforms.{dressed}
 use valley.{field}
+use war_kit.{Field}
+use war_kit.uniforms.{dressed}
 
 -- The other soldiers on the screen.
 

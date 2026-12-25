@@ -1,8 +1,8 @@
-use field.{Field, Stuff}
 use numbers.{METRE, numbers}
 use rivet.act.{RATE}
 use rivet.boxes.{Box}
 use rivet.walk.{Walker}
+use war_kit.{Field, Stuff}
 
 -- A wall to look over stays in sight. With the body against it, it would be below the picture, and a player who
 -- can't go on would see nothing in their way.

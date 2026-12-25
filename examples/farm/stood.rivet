@@ -1,8 +1,9 @@
-use field.{Stuff, farm, field}
-use kit.{Shapes}
+use field.{farm, field}
 use numbers.{METRE}
 use rivet.boxes.{Box}
-use stands.{Shown, shown_as, stood}
+use war_kit.shapes.{Shapes}
+use war_kit.stands.{Shown, shown_as, stood}
+use war_kit.{Stuff}
 
 -- What is drawn is held against the boxes, which stop a body and a bullet.
 

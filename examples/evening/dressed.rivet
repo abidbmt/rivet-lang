@@ -1,12 +1,12 @@
 use farm.{farm}
-use field.{Field, Stuff}
 use houses.{Face, IRON, LOGS, OLIVE, PLANKS, STONES, Slab, house, roofed, stone_of}
 use numbers.{METRE}
-use pieces.{Stood, chance, near_to, one_of}
 use rivet.boxes.{Box, Boxes}
 use roadside.{BARN, POLE, poles}
-use stands.{shown_as, stood}
 use valley.{Place, field, road}
+use war_kit.pieces.{Stood, chance, near_to, one_of}
+use war_kit.stands.{shown_as, stood}
+use war_kit.{Field, Stuff}
 
 -- What the valley looks like: for each box of its ground plan a shape of a kit, or the box itself in stone or wood. The
 -- boxes stay the rule. The farm wears what examples/farm made for it, all else what the road's valley is made of.

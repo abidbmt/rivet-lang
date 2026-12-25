@@ -1,8 +1,8 @@
 use rivet.loading.{loading}
 use arena.{screen}
 use numbers.{numbers}
-use soldier.{Side}
 use rivet.window.{fit, room}
+use war_kit.uniforms.{Side}
 
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
 

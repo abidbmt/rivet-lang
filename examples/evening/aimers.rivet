@@ -1,12 +1,12 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use evening_clock.{seconds}
-use field.{Field}
 use numbers.{METRE, numbers}
 use people.{Evening, Trooper}
 use soldier.{Soldier}
 use rivet.spring.{Spring, settled}
 use rivet.walk.{Walker}
+use war_kit.{Field}
 
 -- What the hands of a program do with an enemy: up over the wall and down behind it, the gun on him, and bursts. Whom
 -- they mind is the rules' to say (eyes.rivet), where they stand too (plans.rivet).

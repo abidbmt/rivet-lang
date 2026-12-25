@@ -1,0 +1,100 @@
+use rivet.boxes.{Boxes, Hole, door, window}
+
+-- The farmhouse and the barn as boxes, for the farm and for the evening's farm: what stops a body and a bullet is where
+-- `art/place/house.glb` draws it.
+
+let FLOOR = 2.9     -- metres, from one floor to the next
+let SLAB = 0.25
+
+-- 12 by 8 metres. Below: the hall with the stairs, the kitchen and the living room. Above: two bedrooms.
+pub fn farmhouse[S](field: Boxes[S], stone: S, wood: S) {
+    let west = 4.0
+    let east = 16.0
+    let north = -10.0
+    let south = -2.0
+    let thick = 0.4
+
+    for level in 0..1 {
+        let y = level * FLOOR
+        let below = level == 0
+        let front = if below { [window(2.2), door(6.2), window(10.2)] } else { [window(2.2), window(6.2), window(10.2)] }
+        let back = if below { [window(2.4), window(6.1, wide: 0.8), door(10.2)] } else { [window(2.4), window(10)] }
+
+        -- These two reach round the corners, and the other two stand between them.
+        field.wall(west - 0.2, south, east + 0.2, south, y, FLOOR, thick, stone, front)
+        field.wall(west - 0.2, north, east + 0.2, north, y, FLOOR, thick, stone, back)
+        field.wall(west, north + 0.2, west, south - 0.2, y, FLOOR, thick, stone, [window(2), window(5.6)])
+        field.wall(east, north + 0.2, east, south - 0.2, y, FLOOR, thick, stone, [window(2), window(5.6)])
+    }
+
+    -- The hall runs from front to back between the kitchen, in the west, and the living room.
+    field.wall(8.6, north + 0.2, 8.6, south - 0.2, 0, FLOOR - SLAB, 0.15, wood, [door(5.6)])
+    field.wall(11.4, north + 0.2, 11.4, south - 0.2, 0, FLOOR - SLAB, 0.15, wood, [door(5.9)])
+    field.stairs(9.25, -4.6, 0, 1.15, -4.4, FLOOR, 15, wood)
+    field.wall(8.68, -9.06, 9.82, -9.06, 0, 2.6, 0.06, wood)
+
+    -- The floor above, open over the stairs.
+    field.box(6.3, FLOOR - SLAB, -6, 4.6, SLAB, 8, wood)
+    field.box(12.9, FLOOR - SLAB, -6, 6.1, SLAB, 8, wood)
+    field.box(9.25, FLOOR - SLAB, -3.3, 1.3, SLAB, 2.6, wood)
+    field.box(9.25, FLOOR - SLAB, -9.45, 1.3, SLAB, 1.1, wood)
+
+    -- Above, the landing has a bedroom on each side.
+    field.wall(8.5, north + 0.2, 8.5, south - 0.2, FLOOR, FLOOR - SLAB, 0.15, wood, [door(0.75), door(6.2)])
+    field.wall(11.4, north + 0.2, 11.4, south - 0.2, FLOOR, FLOOR - SLAB, 0.15, wood, [door(2)])
+    field.wall(9.95, -8.7, 9.95, -4.8, FLOOR, 0.95, 0.1, wood)
+    field.box(10, FLOOR * 2, -6, 12.7, 0.25, 8.4, wood)
+
+    -- Its roof, in steps of 40 centimetres: the ridge runs from west to east.
+    for i in 0..5 {
+        field.box(10, 5.87 + i * 0.395, -6, 12.7, 0.395, 8.8 * (1 - (i + 0.5) / 6), stone)
+    }
+
+    -- Something to stand behind in each room.
+    field.box(5.6, 0, -8.9, 2.2, 0.92, 0.7, wood)
+    field.box(6.3, 0, -5.4, 1.6, 0.76, 0.9, wood)
+    field.box(13.6, 0, -7.4, 2.1, 0.8, 0.9, wood)
+    field.box(15.4, 0, -3.8, 0.5, 1.9, 1.2, wood)
+    field.box(5.4, FLOOR, -7.2, 1.6, 0.6, 2.1, wood)
+    field.box(14.6, FLOOR, -4.4, 2.1, 0.6, 1.6, wood)
+    field.box(12.1, FLOOR, -9.2, 1.2, 1.9, 0.6, wood)
+}
+
+-- 10 by 17 metres, north-west of the house: doors at both ends, a loft over half of it, bales below.
+pub fn barn[S](field: Boxes[S], stone: S, wood: S) {
+    let west = -20.0
+    let east = -10.0
+    let north = -27.0
+    let south = -10.0
+    let big = Hole(along: 5, wide: 3.4, to: 3.3)
+
+    field.wall(west, south, east, south, 0, 5.4, 0.3, wood, [big])
+    field.wall(west, north, east, north, 0, 5.4, 0.3, wood, [big])
+    field.wall(west, north + 0.15, west, south - 0.15, 0, 5.4, 0.3, wood, [window(4), window(13)])
+    field.wall(east, north + 0.15, east, south - 0.15, 0, 5.4, 0.3, wood, [window(4), door(9.5), window(14)])
+
+    -- Its roof is open from below: strips on both sides of the ridge, each higher than the last, and the gables' boards.
+    for side in [-1, 1] {
+        for i in 0..4 {
+            field.box(-15 + side * (4.95 - i * 1.1), 5.27 + i * 0.373, -18.5, 1.1, 0.42, 17.8, stone)
+        }
+
+        for i in 0..3 {
+            field.box(-15, 5.4 + i * 0.46, -18.5 + side * 8.5, 10.8 * (1 - (i + 0.5) / 4), 0.46, 0.3, wood)
+        }
+    }
+
+    -- The loft, with its stairs against the west wall and an opening to shoot from in the south.
+    field.box(-15, 2.75, -23.4, 9.7, 0.25, 6.6, wood)
+    field.stairs(-19.2, -15.1, 0, 1.2, -5, 3, 16, wood)
+    field.wall(-19.8, -20.16, -18.6, -20.16, 0, 2.6, 0.06, wood)
+    field.wall(-18.4, -20.1, -10.2, -20.1, 3, 0.9, 0.12, wood)
+
+    for (i, bale) in [(-12.2, -13.2), (-12.2, -14.5), (-17.4, -12.4), (-14.6, -18.2), (-13.3, -18.2), (-17.6, -22.8), (-11.6, -24.6)].enumerate() {
+        let (x, z) = bale
+        field.box(x, 0, z, 1.25, if i % 3 == 0 { 1.7 } else { 0.85 }, 1.25, wood)
+    }
+
+    field.box(-12.5, 3, -22.4, 1.25, 0.85, 1.25, wood)
+    field.box(-16.2, 3, -21.2, 1.25, 0.85, 1.25, wood)
+}

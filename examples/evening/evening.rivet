@@ -18,7 +18,7 @@ use over.{Lived, ends_soon, how_it_ended, it_begins, it_ends_soon, it_is_over}
 use orders.{mark, report, rub_out, send, understood}
 use plans.{scouts_look}
 use people.{Due, Evening, Owned, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_name}
-use soldier.{Side, Soldier, go}
+use soldier.{Soldier, go}
 use squads.{squads_think}
 use told.{say}
 use truck.{Run, Truck, WHEEL}
@@ -26,6 +26,7 @@ use twenty.{DROP, Tale, goes_on, now}
 use valley.{Place, field, place_at, words_for}
 use ways.{ways}
 use wheels.{on_road}
+use war_kit.uniforms.{Side}
 
 -- The evening as it is played: who is there, and what a player may ask of it.
 

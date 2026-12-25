@@ -1,9 +1,8 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
 use chipped.{blow_up, chip_off, through_leaves}
-use clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
-use field.{Stuff, field}
+use field.{field}
 use harm.{Hit}
 use measure.{answered, struck}
 use numbers.{METRE, numbers}
@@ -19,6 +18,8 @@ use soldier.{Noise, Soldier}
 use sounds.{CASE, SELECT, SOUNDS, WHINE}
 use told.{say}
 use view.{away, free, gun, held, shoulders, shown}
+use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
+use war_kit.{Stuff}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
