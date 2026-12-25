@@ -168,7 +168,8 @@ def hidden(looks, me):
 
 
 def jumps(looks, eyes, me):
-    ways = np.diff(eyes, axis=0)
+    # The last frame is cut short by the test's end, and what moves leaps there.
+    ways = np.diff(eyes[:-1], axis=0)
     turn = np.linalg.norm(np.diff(ways, axis=0), axis=1)
     near = [me in look.bodies and np.linalg.norm(look.bodies[me][0] - look.eye[:3]) < BEHIND for look in looks]
     out = []
