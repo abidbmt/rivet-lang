@@ -1,0 +1,103 @@
+use rivet.loading.{loaded}
+
+-- The keys beside the wheel and the pedals, for the tests: what each one changes on the player's screen, before the start.
+
+struct Screen {
+    words: [string]
+
+    -- How far behind the car the player sees it from, and how many cars and arrows there are.
+    behind: number
+    cars: int
+    arrows: int
+}
+
+client fn is_shown(thing: Instance) -> bool {
+    var at: Instance? = thing
+
+    while let here = at {
+        if let one = here as? GuiObject {
+            if not one.Visible {
+                return false
+            }
+        }
+
+        at = here.Parent
+    }
+
+    true
+}
+
+client remote fn screen_now() -> Screen {
+    let words: [string] = []
+
+    for thing in Players.LocalPlayer!.PlayerGui!.GetDescendants() {
+        if let label = thing as? TextLabel {
+            if label.Text != "" and is_shown(label) {
+                words.push(label.Text)
+            }
+        }
+    }
+
+    let car = (workspace.FindFirstChild("Car 1")!.FindFirstChildWhichIsA("BasePart") as? BasePart)!.GetPivot()
+    let there = workspace.GetChildren()
+
+    Screen(
+        words: words,
+        behind: (workspace.CurrentCamera!.CFrame.Position - car.Position).Magnitude,
+        cars: there.count(|thing| string.find(thing.Name, "^Car ") != nil),
+        arrows: there.count(|thing| thing.Name == "Arrow"),
+    )
+}
+
+-- Waits until the player sees the game: keys do nothing before.
+pub client remote fn is_open() -> bool {
+    await loaded()
+    true
+}
+
+test fn says(screen: Screen, words: string) {
+    assert(screen.words.any(|text| string.find(text, words, 1, true) != nil), "the screen says nothing of {words}")
+}
+
+test("each of the other keys changes what the player sees") {
+    let ana = await join("Ana")
+    expect(await is_open(ana))
+    await task.wait(0.5)
+    let plain = await screen_now(ana)
+    says(plain, "km/h")
+    expect(plain.cars == 1 and plain.arrows == 0)
+
+    press(ana, .H)
+    await task.wait(0.3)
+    expect((await screen_now(ana)).words.len() > plain.words.len() + 8)
+    press(ana, .H)
+    await task.wait(0.3)
+    expect((await screen_now(ana)).words.len() == plain.words.len())
+
+    press(ana, .N)
+    await task.wait(0.3)
+    says(await screen_now(ana), "hints")
+    press(ana, .M)
+    await task.wait(0.3)
+    says(await screen_now(ana), "steer")
+    press(ana, .G)
+    await task.wait(0.3)
+    says(await screen_now(ana), "gears")
+
+    press(ana, .V)
+    await task.wait(1.5)
+    let further = await screen_now(ana)
+    expect(math.abs(further.behind - plain.behind) > 0.5)
+
+    press(ana, .F)
+    await task.wait(0.3)
+    expect((await screen_now(ana)).arrows > 0)
+
+    press(ana, .C)
+    await task.wait(0.5)
+    expect((await screen_now(ana)).cars == 2)
+
+    press(ana, .P)
+    await task.wait(1.2)
+    says(await screen_now(ana), "computer drives")
+}
