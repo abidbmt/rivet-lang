@@ -10,7 +10,7 @@ use race.{LAPS, goal, grid, lap_of, place_of}
 use hints.{Hints}
 use arrows.{point_at}
 use strips.{lay_strips}
-use keys.{Keys}
+use keys.{Keys, Wheel}
 use build.{build, light}
 use look.{Shell, shell, show}
 use eye.{bump, cut, look, sits_in, stand_at}
@@ -354,6 +354,9 @@ client var lap_from = 0
 client var laps = 0
 client var fastest = math.huge
 client let hints = Hints()
+
+-- Whether the screen shows them. N changes that.
+client var leads = true
 client var tells = ""
 client var told_for = 0.0
 client var asked = 0.0
@@ -555,7 +558,8 @@ client fn tell_screen(client: Client, dt: number) {
         ""
     }
 
-    said = if told_for > 0 { tells } else { hint }
+    -- What helps in a bend comes before a lap's time.
+    said = if not leads and not over and on_way { if told_for > 0 { tells } else { "" } } else if told_for > 0 and not hints.of_bend() { tells } else { hint }
 
     if over {
         let list: [Row] = []
@@ -692,7 +696,7 @@ client {
     }
 
     -- By turns: A and D that turn less far at speed, A and D that don't, and the mouse, with its buttons as gas and brake.
-    on Keys.steers.Pressed {
+    on Wheel.steers.Pressed {
         if by_pad {
             return
         }
@@ -725,6 +729,11 @@ client {
 
     on Keys.help.Pressed {
         helps = not helps
+    }
+
+    on Keys.leads.Pressed {
+        leads = not leads
+        tell(if leads { "the screen says how to take the bends" } else { "no more hints   N brings them back" }, 3)
     }
 }
 
