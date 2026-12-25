@@ -15,7 +15,7 @@
 --
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 
-use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
+use rivet.effect.{Burst, Effect, Flare, Happening, SMOKE, Scar, puff, show}
 use rivet.metre.{METRE}
 use rivet.rifle.{Arms, FreeHand, Grip, Gun, Rifle, Shooting, turned}
 use rivet.scope.{Scope}
@@ -560,9 +560,9 @@ pub struct Hand {
         show(self.struck[kind]!, at, side)
     }
 
-    -- A bullet goes into somebody.
-    fn wounds(self, at: Vector3) {
-        show(self.wounded, at)
+    -- A bullet that flew along `way` goes into somebody.
+    fn wounds(self, at: Vector3, way: Vector3) {
+        show(self.wounded, at, way)
     }
 }
 
@@ -588,7 +588,7 @@ client fn blow_on(carbine: Carbine, kind: string, sound: Recording) -> Effect {
 client fn flame(count: int, color: Color3, wide: number, long: number, spread: number, bright: number) -> Burst {
     Burst(
         count: count,
-        picture: "rbxasset://textures/particles/smoke_main.dds",
+        picture: SMOKE,
         color: color,
         size: (wide, wide * 0.6),
         long: long,
@@ -637,6 +637,24 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
     show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.25, muzzle.LookVector)
 }
 
+-- A bullet that goes into somebody: dust out of the cloth, and blood along its way, gone in half a second. It is all that
+-- tells whoever fired that they hit, with the jerk and the fall, so from afar it stays large enough to be seen.
+client let INTO_CLOTH = [
+    puff(1.5, 0.6, Color3.fromRGB(150, 138, 116), 7),
+    Burst(
+        count: 7,
+        picture: SMOKE,
+        color: Color3.fromRGB(104, 14, 10),
+        size: (0.35, 0.95),
+        lasts: (0.2, 0.38),
+        speed: (5, 13),
+        spread: 28,
+        falls: 18,
+        slows: 3,
+        clear: 0.2,
+    ),
+]
+
 -- Takes the model up, with what its hands do and how it sounds.
 pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand? {
     let root = carbine.Hands.RootPart
@@ -662,7 +680,7 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
             "wood": blow_on(carbine, "wood", sounds.wood),
             "steel": blow_on(carbine, "steel", sounds.steel),
         ],
-        wounded: Effect(sound: |at| play(sounds.wound, at)),
+        wounded: Effect(matters: .Much, bursts: INTO_CLOTH, sound: |at| play(sounds.wound, at), no_smaller: 30 * METRE),
     )
 
     carbine.Hands.Parent = workspace

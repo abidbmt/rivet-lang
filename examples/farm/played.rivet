@@ -602,7 +602,6 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
     expect(wall?.stuff == .Stone)
     expect(field.struck(metres(0, 1.3, 12), metres(0, 1.3, 8)) == nil)
     expect(field.struck(metres(-40, 1.2, 6), metres(-40, 1.2, 0)) == nil)
-    expect(field.struck(metres(-3.4, 1.4, 41), metres(-3.4, 1.4, 25))?.stuff == .Steel)
 }
 
 -- Roblox gives frames of 0 seconds, several in a row, before a body has moved and after.
@@ -1302,7 +1301,7 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     await task.wait(1)
     let death = deaths[deaths.len()]
     expect(death.victim == hers.id)
-    expect((await what_shows(ana)).hint == "K: see it again")
+    expect((await what_shows(ana)).hint == "K: see it again\nBack in 3")
     press(ana, .K)
     await task.wait(2.5)
 

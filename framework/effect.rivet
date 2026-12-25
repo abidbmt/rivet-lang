@@ -25,7 +25,7 @@ pub enum Matters {
 }
 
 let SPARK = "rbxasset://textures/particles/sparkles_main.dds"
-let SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+pub let SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 -- Particles that all start at once, along the way that `show` is given. Sizes and speeds are in studs, and two numbers
 -- are the first and the last, or the least and the most.
@@ -77,6 +77,14 @@ pub fn smoke(wide: number, lasts: number = 1.2, color: Color3 = Color3.fromRGB(1
         slows: 4,
         clear: 0.1,
     )
+}
+
+-- Dust that a bullet knocks off: thin, so that one sees through it. As thick as smoke, in the sun, it would be a white
+-- ball before a dark wall.
+pub fn puff(wide: number, lasts: number, color: Color3, count: int) -> Burst {
+    let burst = smoke(wide, lasts, color, count)
+    burst.clear = 0.62
+    burst
 }
 
 -- A flash about so many studs wide: of fire, or white where steel met steel. It is seen by day too, when a light isn't.

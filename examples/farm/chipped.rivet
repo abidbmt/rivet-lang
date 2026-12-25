@@ -2,7 +2,7 @@ use built.{fit_of}
 use field.{Field, Stuff, field}
 use kit.{Bits}
 use numbers.{METRE}
-use rivet.effect.{Burst, Effect, show, smoke}
+use rivet.effect.{Burst, Effect, puff, show}
 use soil.{Area}
 
 -- What a bullet knocks off what the farm is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
@@ -55,23 +55,23 @@ client let OFF: [Made: Effect] = [
     .Boards: Effect(bursts: [
         chips(9, Color3.fromRGB(205, 172, 122), 0.22, long: 3),
         chips(5, Color3.fromRGB(92, 78, 62), 0.16, long: 2),
-        smoke(1.3, 0.7, Color3.fromRGB(158, 138, 110), 5),
+        puff(1.3, 0.7, Color3.fromRGB(158, 138, 110), 5),
     ]),
     .Straw: Effect(bursts: [
         chips(16, Color3.fromRGB(214, 190, 122), 0.2, long: 3, falls: 14),
-        smoke(1.8, 1.4, Color3.fromRGB(196, 178, 132), 7),
+        puff(1.8, 1.4, Color3.fromRGB(196, 178, 132), 7),
     ]),
     .Plaster: Effect(bursts: [
         chips(8, Color3.fromRGB(222, 214, 196), 0.16),
-        smoke(2.6, 1.9, Color3.fromRGB(214, 206, 190), 12),
+        puff(2.6, 1.9, Color3.fromRGB(214, 206, 190), 12),
     ]),
     .Stones: Effect(bursts: [
         chips(7, Color3.fromRGB(164, 158, 146), 0.14),
-        smoke(1.7, 1.1, Color3.fromRGB(150, 145, 134), 8),
+        puff(1.7, 1.1, Color3.fromRGB(150, 145, 134), 8),
     ]),
     .Earth: Effect(bursts: [
         chips(10, Color3.fromRGB(62, 50, 36), 0.2),
-        smoke(1.8, 1.1, Color3.fromRGB(104, 90, 70), 7),
+        puff(1.8, 1.1, Color3.fromRGB(104, 90, 70), 7),
     ]),
     .Leaf: Effect(bursts: [
         Burst(

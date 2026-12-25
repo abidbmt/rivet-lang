@@ -466,7 +466,7 @@ client fn covers(mine: Stance?, theirs: Stance?) -> string {
     } else if i_was {
         "You stood up behind your cover"
     } else {
-        "You both stood in the open"
+        "Nothing between you could stop a bullet"
     }
 }
 
@@ -796,10 +796,11 @@ client fn show_noise(now: Showing, noise: Noise, me: int) {
 
     play_noise(noise, me)
 
-    if let Struck(of, _, _, _, _, dead) = noise {
+    if let Struck(of, _, _, from, _, dead) = noise {
         if let man = scene.thing(of, now.view ?? return) {
             cry_out(of, dead, of == me, man.near.body.at)
-            hand?.wounds(man.near.body.at + Vector3.yAxis * (1.2 * METRE))
+            let chest = man.near.body.at + Vector3.yAxis * (1.2 * METRE)
+            hand?.wounds(chest, chest - from)
         }
     }
 }
@@ -1276,7 +1277,8 @@ pub client fn draw_again(dt: number) -> bool {
 
     if showing == nil {
         offered = offered or not fallen(near)
-        hint = if offered and fallen(near) and near.since.age() > 0.7 { again_key() } else { "" }
+        let age = near.since.age()
+        hint = if offered and fallen(near) and age > 0.7 { "{again_key()}\nBack in {math.max(math.ceil(numbers.fighting.back_in - age), 1)}" } else { "" }
     }
 
     let now = showing ?? return false
