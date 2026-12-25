@@ -68,7 +68,15 @@ client fn bar(taking: Taking) -> Frame {
 }
 
 client fn board(cloth: Part) -> BillboardGui {
-    BillboardGui(Enabled: true, Adornee: cloth, Size: UDim2(0, 220, 0, 60), StudsOffset: Vector3(0, 12, 0), AlwaysOnTop: true, MaxDistance: 900) {
+    BillboardGui(
+        Enabled: true,
+        Adornee: cloth,
+        Size: UDim2(0, 220, 0, 60),
+        StudsOffset: Vector3(0, 12, 0),
+        AlwaysOnTop: true,
+        MaxDistance: 900,
+        ResetOnSpawn: false,
+    ) {
         UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: .Bottom, Padding: UDim(0, 2))
     }
 }
