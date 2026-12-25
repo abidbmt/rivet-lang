@@ -1,10 +1,12 @@
 use rivet.sound.{heard}
 use rivet.walk.{ahead_of, right_of}
+use rivet.bullet.{shot}
 use arena.{arena}
+use harm.{launch}
 use numbers.{METRE, numbers}
 use played.{can_play}
 use soldier.{Soldier}
-use sounds.{MAG_IN, MAG_OUT, SELECT, SOUNDS}
+use sounds.{BREATH, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, SOUNDS}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
@@ -39,6 +41,10 @@ test("the keys walk where they say, run, lean, kneel and lie down") {
     let (runs, _) = await goes(man)
     release(ana, .LeftShift)
     release(ana, .W)
+    let steps = (await hears(ana)).count(|it| it == "step")
+    expect(steps >= 5)
+    expect(not (await hears(ana)).contains("breath"))
+    man.own().tired = 1
     hold(ana, .S)
     let (back, _) = await goes(man)
     release(ana, .S)
@@ -51,6 +57,7 @@ test("the keys walk where they say, run, lean, kneel and lie down") {
     print("W {ahead} m ahead, running {runs}, S {back}, A {left} to the right, D {right}")
     expect(ahead > 1 and back < -0.7 and left < -0.7 and right > 0.7)
     expect(runs > ahead * 1.4)
+    expect((await hears(ana)).contains("breath"))
 
     hold(ana, .Q)
     await task.wait(0.6)
@@ -74,23 +81,31 @@ test("the keys walk where they say, run, lean, kneel and lie down") {
     expect(man.near.body.prone > 0.9)
 }
 
+-- What she was given to hear, by name, and "there" beside it when it came from a place.
 client remote fn hears() -> [string] {
+    let names = [
+        (SOUNDS.own_shot, "own shot"),
+        (SOUNDS.shot.near, "shot"),
+        (SOUNDS.dry, "dry"),
+        (SELECT, "switch"),
+        (SOUNDS.mag_out, "magazine out"),
+        (MAG_OUT, "magazine out"),
+        (SOUNDS.mag_in, "magazine in"),
+        (MAG_IN, "magazine in"),
+        (ON_GRASS.walk, "step"),
+        (ON_GRASS.run, "step"),
+        (BREATH, "breath"),
+        (PAIN, "cry"),
+    ]
+
     heard.map(|it| {
-        if it.recording == SOUNDS.own_shot {
-            "own shot"
-        } else if it.recording == SOUNDS.shot.near {
-            "shot"
-        } else if it.recording == SOUNDS.dry {
-            "dry"
-        } else if it.recording == SELECT {
-            "switch"
-        } else if it.recording == SOUNDS.mag_out or it.recording == MAG_OUT {
-            "magazine out"
-        } else if it.recording == SOUNDS.mag_in or it.recording == MAG_IN {
-            "magazine in"
-        } else {
-            "other"
+        for (recording, name) in names {
+            if it.recording == recording {
+                return if it.at == nil { name } else { "{name} there" }
+            }
         }
+
+        "other"
     })
 }
 
@@ -135,7 +150,7 @@ client remote fn from_there(at: Vector3) -> (int, int) {
     (shots, near.len() - shots)
 }
 
-test("who stands beside somebody hears them walk, shoot and load") {
+test("who stands beside somebody hears them walk, shoot, load and cry out") {
     let (ana, _) = await alone()
     let ben = await join("Ben")
     await can_play(ben)
@@ -158,5 +173,15 @@ test("who stands beside somebody hears them walk, shoot and load") {
 
     press(ben, .R)
     await task.wait(4)
-    expect((await hears(ana)).contains("magazine in"))
+    expect((await hears(ana)).contains("magazine in there"))
+
+    -- He is hit: he hears himself cry out, and she hears it from where he stands.
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    let from = man.near.body.at + Vector3(0, 1.7, 8) * METRE
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+    launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+    await task.wait(1)
+    expect((await hears(ben)).contains("cry"))
+    expect((await hears(ana)).contains("cry there"))
 }
