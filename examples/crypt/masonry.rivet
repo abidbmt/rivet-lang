@@ -126,7 +126,21 @@ fn lay_floors(plan: Plan) {
     }
 }
 
--- Where a passage opens, seen from a room: its cut arch and the wall over it.
+-- Where the pillars' arches come down between these squares, if they do.
+fn landing(room: Room, first: int, wide: int, across: bool) -> number? {
+    for bay in room.bays {
+        let at = if across { bay.top } else { bay.left }
+
+        if at > first and at < first + wide and at != (if across { room.top } else { room.left }) {
+            return at
+        }
+    }
+
+    nil
+}
+
+-- Where a passage opens, seen from a room: its cut arch and the wall over it. A vault that comes down there gets a flat
+-- arch to stand on.
 fn open_mouths(plan: Plan, room: Room) {
     let look = room.look
 
@@ -140,8 +154,18 @@ fn open_mouths(plan: Plan, room: Room) {
                 let (first, wide) = span(column + over, row + down, math.abs(down), math.abs(over))
 
                 if first == if over != 0 { row } else { column } {
-                    let along = Vector3(math.abs(down), 0, math.abs(over)) * (wide - 1) / 2 * CELL
-                    plan.put("Mouth", foot(Wall(column: column, row: row, over: over, down: down)) + along, look.tint, stretch: Vector3(wide / 2, 1, 1))
+                    let along = Vector3(math.abs(down), 0, math.abs(over)) * CELL
+                    let one = foot(Wall(column: column, row: row, over: over, down: down))
+                    let at = one + along * (wide - 1) / 2
+                    let stretch = Vector3(wide / 2, 1, 1)
+
+                    if let land = landing(room, first, wide, over != 0) {
+                        plan.put("MouthFlat", at, look.tint, stretch: stretch)
+                        plan.put("Behind", at, look.tint, stretch: stretch)
+                        plan.put("Console", one + along * (land - first - 0.5), look.tint)
+                    } else {
+                        plan.put("Mouth", at, look.tint, stretch: stretch)
+                    }
                 }
             }
         }
@@ -256,6 +280,7 @@ fn dig_passages(plan: Plan) {
                 if wide <= deep and left == column {
                     let at = point(left + wide / 2, row + 0.5)
                     plan.put("Barrel{row % 2 + 1}", at, tint, stretch: Vector3(wide / 2, 1, 1))
+                    plan.put("Haunch", at, tint, stretch: Vector3(wide / 2, 1, 1))
 
                     if row % 3 == 0 {
                         plan.put("RibLow", at, tint, stretch: Vector3(wide / 2, 1, 1))
@@ -263,6 +288,7 @@ fn dig_passages(plan: Plan) {
                 } else if deep < wide and top == row {
                     let at = point(column + 0.5, top + deep / 2) * turned(1)
                     plan.put("Barrel{column % 2 + 1}", at, tint, stretch: Vector3(deep / 2, 1, 1))
+                    plan.put("Haunch", at, tint, stretch: Vector3(deep / 2, 1, 1))
 
                     if column % 3 == 0 {
                         plan.put("RibLow", at, tint, stretch: Vector3(deep / 2, 1, 1))
