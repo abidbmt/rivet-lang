@@ -17,14 +17,8 @@ fn stopped(at: Vector3, look: Vector3, up: number) -> bool {
 }
 
 -- What a player's own machine says of a shot there.
-client remote fn ask_shot(from: Vector3, to: Vector3) {
-    say_shot(field.struck(from, to) != nil)
-}
-
-var hers = false
-
-server remote fn say_shot(_player: Player, stopped: bool) {
-    hers = stopped
+client remote fn stops_there(from: Vector3, to: Vector3) -> bool {
+    field.struck(from, to) != nil
 }
 
 test("a row of sandbags stops a bullet, and lies there the next evening") {
@@ -45,15 +39,26 @@ test("a row of sandbags stops a bullet, and lies there the next evening") {
     expect(row.by == man.name)
     expect(stopped(man.at, look, 0.6))
     expect(not stopped(man.at, look, 1.5))
-    let low = man.at + Vector3(0, 0.6 * METRE, 0)
-    ask_shot(ana, low + look * 10 * METRE, low)
-    await task.wait(1)
-    expect(hers)
     expect(ways.spots.any(|spot| spot.cover != nil and (spot.at - row.at).Magnitude < METRE))
 
     await ground.reopen()
     expect(rows.len() == 1 and (rows.all()[1].now.at - row.at).Magnitude < 0.01)
     expect(laid.len() == 1)
+}
+
+test("a player's own machine knows of a row of sandbags") {
+    ninety()
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    await ground.loaded()
+    await task.wait(3)
+    let man = who_is(ana)!
+    expect(dig(evening, man))
+    await task.wait(numbers.bags.takes + 2)
+
+    let low = man.at + Vector3(0, 0.6 * METRE, 0)
+    let from = low + ahead_of(rows.all()[1].now.yaw) * 10 * METRE
+    expect(await stops_there(ana, from, low))
 }
 
 test("whoever steps away has filled nothing") {
@@ -69,6 +74,10 @@ test("whoever steps away has filled nothing") {
     expect(not digging(man) and rows.len() == 0)
 }
 
+fn rows_near(goal: Vector3) -> int {
+    rows.all().count(|row| (row.now.at - goal).Magnitude < 60 * METRE)
+}
+
 test("a squad of programs digs in where it stops, and lays no more than its rows") {
     ninety()
     at_peace(evening, plan)
@@ -79,8 +88,14 @@ test("a squad of programs digs in where it stops, and lays no more than its rows
     -- Open ground: behind the bank of a hedge there is no room for a row, and no need of one.
     let goal = Vector3(-650, 0, -10) * METRE
     expect(send(evening, evening.officer()!, 1, .Hold, [Vector3(-664, 0, 40) * METRE, goal], 900))
-    await task.wait(230)
-    let near = rows.all().filter(|row| (row.now.at - goal).Magnitude < 60 * METRE)
-    print("{near.len()} rows, {math.round(ground.behind())} seconds behind")
-    expect(near.len() >= 3 and near.len() <= numbers.bags.a_squad)
+    let clock = evening.clock
+
+    while rows_near(goal) < 3 and evening.clock - clock < 200 {
+        await task.wait(1)
+    }
+
+    print("{rows_near(goal)} rows after {math.round(evening.clock - clock)} seconds")
+    await task.wait(2 * numbers.bags.takes)
+    print("{rows_near(goal)} rows, {math.round(ground.behind())} seconds behind")
+    expect(rows_near(goal) >= 3 and rows_near(goal) <= numbers.bags.a_squad)
 }

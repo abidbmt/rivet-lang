@@ -7,7 +7,6 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
 use valley.{field}
-use voice.{real_players}
 
 -- What a player gains in the evening whose machine lies, beside an honest one.
 
@@ -52,7 +51,6 @@ fn head_shots(ana: Player, line: Line, times: int) -> int {
     numbers.caring.one_wound = 0
     numbers.caring.recruit_in = 1
     at_peace(evening, plan)
-    real_players = false
     await task.wait(2)
     var died = 0
     var spared = 0
@@ -119,7 +117,6 @@ test("life: a player whose line is lost is shot in the head") {
 test("choose: how far a player gets by trading places") {
     ninety()
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(2)
     var far = 0.0
@@ -150,7 +147,6 @@ test("asks: help, lift and order from where she can't") {
     ninety()
     at_peace(evening, plan)
     numbers.caring.one_wound = 0
-    real_players = false
     let ana = await join("Ana")
     await task.wait(2)
     choose(ana, .Medic)
@@ -183,7 +179,6 @@ test("asks: help, lift and order from where she can't") {
 test("asks: an order to the end of the world") {
     ninety()
     at_peace(evening, plan)
-    real_players = false
     let ana = await join("Ana")
     await task.wait(2)
     choose(ana, .Officer)
@@ -219,7 +214,6 @@ fn eye_at(man: Soldier) -> Vector3 {
 
 test("told: what a player's machine knows of enemies that nobody could see") {
     ninety()
-    real_players = false
     let ana = await join("Ana")
     await task.wait(60)
     var all = 0
