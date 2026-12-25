@@ -4,7 +4,7 @@ use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, own_e
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
-use keys.{Keys, Low, reading}
+use keys.{Keys, Low, reading, wanted_way}
 use measure.{pressed, put_right}
 use numbers.{numbers}
 use others.{shoulders, shoulders_yaw, stance_of}
@@ -24,6 +24,11 @@ pub client var wide: number? = nil
 
 client var crouched = false
 client var lies = false
+
+-- One thumb looks and presses the buttons, so by touch one press of "Aim" or "Run" holds it: the next lets go, and so
+-- does standing still for a run.
+client var aims = false
+client var runs = false
 
 -- Whether somebody lies in reach: then a pad's button for lying down carries them.
 pub client var carries = false
@@ -58,6 +63,14 @@ client fn ask() {
         gaze.yaw = hands.legs.yaw
         gaze.pitch = hands.legs.pitch
         return
+    }
+
+    hands.legs.walk = wanted_way()
+
+    if UserInputService.PreferredInput == .Touch {
+        runs = runs and hands.legs.walk.Y > 0.5
+        hands.legs.aim = aims
+        hands.legs.run = runs
     }
 
     if hands.legs.run and hands.legs.walk.Y > 0.5 {
@@ -171,6 +184,14 @@ client {
         if not reading() and not (carries and UserInputService.PreferredInput == .Gamepad) {
             lies = not lies
         }
+    }
+
+    on Keys.aim.Pressed {
+        aims = not aims
+    }
+
+    on Keys.run.Pressed {
+        runs = not runs
     }
 
     on Keys.closely.Pressed {
