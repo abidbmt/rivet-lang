@@ -18,9 +18,11 @@ use view.{held}
 client let OVER = 9
 client let NAMED = 45
 
--- Metres to whoever leads: further off than the first the sign is over them, until one is nearer than the second.
+-- Metres to whoever leads, or to the mate who calls: further off than the first the sign is over them, until one is
+-- nearer than the second.
 client let LEFT_BEHIND = 25
-client let WITH_THEM = 10
+client let CALLED = 10
+client let WITH_THEM = 6
 
 -- So near to the middle of the picture is looked at, as a cosine.
 client let LOOKED_AT = math.cos(math.rad(3.5))
@@ -51,7 +53,7 @@ client var place: Vector3? = nil
 client var aims = false
 client var mate: Part? = nil
 
--- Whether whoever leads is so far off that one has to go after them first.
+-- Whether whoever leads or calls is so far off that one has to go to them first.
 client var behind = false
 client var name = ""
 
@@ -66,9 +68,9 @@ client fn leader() -> string {
     if Led.mine.by == 0 { "your squad" } else { Led.mine.name }
 }
 
--- From the player to whoever leads them, once the squad is off the truck.
-client fn to_leader(me: Vector3) -> Vector3? {
-    let leads = screen.at.thing(Led.mine.by) ?? return nil
+-- From the player to the mate who calls them, or else to whoever leads them, once the squad is off the truck.
+client fn to_mate(me: Vector3) -> Vector3? {
+    let leads = screen.at.thing(if Led.mine.beside != 0 { Led.mine.beside } else { Led.mine.by }) ?? return nil
     let on_foot = now.part == .Takes or now.part == .Quiet or now.part == .Comes
     if on_foot { leads.near.body.at - me } else { nil }
 }
@@ -137,14 +139,17 @@ pub client fn find_goal() {
     marks = ""
     var over: number = if now.part == .Boards { 3 } else { OVER }
 
-    -- First after whoever leads: they know the way, and the wall to lie behind.
-    let off = to_leader(me.near.body.at)
-    behind = off != nil and off.Magnitude > (if behind { WITH_THEM } else { LEFT_BEHIND }) * METRE
+    -- First to them: they know the way, and the wall to lie behind.
+    let off = to_mate(me.near.body.at)
+    let called = Led.mine.beside != 0
+    let most = if behind { WITH_THEM } else if called { CALLED } else { LEFT_BEHIND }
+    behind = off != nil and off.Magnitude > most * METRE
 
     if behind and off != nil {
-        how = "{leader()} went ahead. Go to them."
+        let name = if called { Led.mine.called } else { leader() }
+        how = if called { "{name} calls you. Go to them." } else { "{name} went ahead. Go to them." }
         place = me.near.body.at + off
-        marks = "{leader()}  "
+        marks = "{name}  "
         over = 2.6
     }
 

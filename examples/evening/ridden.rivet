@@ -72,7 +72,7 @@ test("the truck waits for the player, and leaves when they sit") {
 
     for _ in 1..40 {
         await task.wait(1)
-        ahead = ahead or string.find(await goal_seen(ana), " went ahead. Go to them.") != nil
+        ahead = ahead or string.find(await goal_seen(ana), ". Go to them.") != nil
     }
 
     expect(ahead)
