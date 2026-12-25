@@ -349,7 +349,9 @@ pub fn sound_past(past: Past, power: number, ahead: number, metres: number, pitc
     let dry = math.clamp(power / DRY, 0, 1)
     let more = math.clamp((power - DRY) / (100 - DRY), 0, 1)
     let burns = if more > 0.02 { 0.55 + 0.45 * more } else { 0 }
-    let front = (1 + ahead) / 2
+
+    -- `ahead` may be a hair past 1, and below 0 the `^` under here gives no number.
+    let front = math.clamp((1 + ahead) / 2, 0, 1)
     let behind = 1 - front
 
     -- 4.5 dB less for each doubling of the way: a real one loses 6, but speakers have less to give.
@@ -544,6 +546,17 @@ fn heard_in(seconds: number, seat: Seat) -> [Beat] {
     }
 
     list
+}
+
+test("dead ahead and dead behind it are heard, also a hair past either") {
+    for ahead in [-1.0000001, -1, 1, 1.0000001] {
+        let past = Past()
+        sound_past(past, 100, ahead, 100, 1, false)
+
+        for tone in [past.nose, past.roar, past.rip, past.far] {
+            expect(tone.loud >= 0 and tone.loud < 5)
+        }
+    }
 }
 
 test("the gun sounds as long as it fires, and ends once") {

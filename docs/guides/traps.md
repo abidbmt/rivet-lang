@@ -357,6 +357,33 @@ An attribute whose name has a letter that English doesn't, `sign.SetAttribute("Ã
 
 Seen: 2026-12-25, on 0.751.0.7511605; the weekly check leaves it out, since it would end with it
 
+## Two ways are the same, and the angle between them is no number
+
+`a.Unit.Dot(b.Unit)` should be 1 at most. Rounded, it comes out a hair more for about one way in four, and `math.acos` of that is no number. Neither is `(1 + dot) ^ 1.5` when the two point apart, since what is under the power is then below 0. From there it goes into whatever it is multiplied with: a sound's volume, a part's place. Put it between the ends first:
+
+```rivet,new
+fn angle_between(a: Vector3, b: Vector3) -> number {
+    math.acos(math.clamp(a.Unit.Dot(b.Unit), -1, 1))
+}
+
+print("{angle_between(Vector3(1, 2, 3), Vector3(1, 2, 3)) < 0.001}")
+```
+
+`rivet test` stops where such a number is set on a property.
+
+```luau
+-- Still true?
+local random = Random.new(1)
+local over = 0
+for _ = 1, 1000 do
+	local way = Vector3.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1), random:NextNumber(-1, 1)).Unit
+	if way:Dot(way) > 1 then over += 1 end
+end
+return over > 0
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
 ## Told on other pages
 
 - Setting an attribute stops the code: [How much fits](tags.md#how-much-fits).
