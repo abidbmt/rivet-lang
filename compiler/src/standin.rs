@@ -187,6 +187,7 @@ const ALWAYS: &[&str] = &[
 /// (`PlayerPresence`, `Loading` until they can play).
 const ENUMS: &[&str] = &[
     "CreateContentResult",
+    "CreatorType",
     "MeshAttribute",
     "EasingDirection",
     "EasingStyle",

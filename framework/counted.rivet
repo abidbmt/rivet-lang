@@ -1,0 +1,301 @@
+-- What people do in a game, in numbers without names: how long they stay, what stops them, how smoothly it runs on their
+-- machine. How to use it: docs/guides/invited.md.
+--
+--     use rivet.counted.{count, count_first}
+--
+--     fn falls(player: Player, by: string, place: string) {
+--         count(player, "Died", of: [by, place])
+--         count_first(player, "First fight")
+--     }
+--
+-- Each is one line of a table: `python3 tools/counted.py <game> <place>` prints today's, how often and how much, also
+-- while people play. The same goes to Roblox's own charts, which show it a day later. Nothing says who it was: only sums
+-- are kept, a day each, for ninety days.
+--
+-- By themselves come `Stayed`, the minutes from joining to leaving, by what the player did last (`leaves_as`), and
+-- `Frames`, frames a second in each minute, by the kind of device.
+--
+-- Change first: `leaves_as`, what your game says of somebody who leaves.
+
+use rivet.seen.{seen}
+use rivet.stored.{RivetStore, at_close, packed, unpacked}
+
+-- How often the sums go to the data store, in seconds, and how many days they are kept.
+let EVERY = 60
+let DAYS = 90
+
+-- So many different lines a day. What comes after is counted as "more".
+let LINES = 400
+
+-- Neighbouring steps of the spread are this far apart, so that a middle one is right to a tenth.
+let APART = 1.2
+
+-- One line of the table: how many, their sum, the least and the most, and how they spread, by the power of `APART`.
+pub struct Sum {
+    n: int = 0
+    sum: number = 0
+    least: number = math.huge
+    most: number = -math.huge
+    spread: [string: int] = [:]
+
+    fn add(self, value: number) {
+        self.n += 1
+        self.sum += value
+        self.least = math.min(self.least, value)
+        self.most = math.max(self.most, value)
+        let step = if value <= 0 { "0" } else { "{math.round(math.log(value) / math.log(APART)) + 1000}" }
+        self.spread[step] += 1
+    }
+
+    fn take(self, other: Sum) {
+        self.n += other.n
+        self.sum += other.sum
+        self.least = math.min(self.least, other.least)
+        self.most = math.max(self.most, other.most)
+
+        for (step, n) in other.spread {
+            self.spread[step] += n
+        }
+    }
+}
+
+let store = RivetStore(name: "RivetCounted", called: "what people did")
+
+-- What isn't in the store yet, by its line: "Died | rifle | the barn".
+var sums: [string: Sum] = [:]
+
+-- What each player here has had counted once already, and when they came.
+player struct Visit {
+    came: number = os.clock()
+    device: string = "unknown"
+    firsts: Set[string] = Set([])
+}
+
+-- Whether this server counts: a playtest in Studio doesn't, but where a test says so.
+fn counts() -> bool {
+    not RunService.IsStudio() or workspace.GetAttribute("CountsInStudio") == true
+}
+
+-- One more of it. `of` are up to three words that part it, such as with what and where: few different ones, and never a
+-- name or anything a player typed.
+pub fn count(player: Player, name: string, value: number = 1, of: [string] = []) {
+    if not counts() or value != value or math.abs(value) == math.huge {
+        return
+    }
+
+    let line = "{name}{of.map(|word| " | {word}").join("")}"
+
+    if let sum = sums[line] {
+        sum.add(value)
+    } else {
+        let sum = Sum()
+        sum.add(value)
+        sums[line] = sum
+    }
+
+    let fields: [string: string] = [:]
+
+    for (i, word) in of.enumerate() {
+        if i <= 3 {
+            fields["CustomField0{i}"] = word
+        }
+    }
+
+    AnalyticsService.LogCustomEvent(player, name, value, fields)
+}
+
+-- The seconds from joining until it happened to them first, once a visit.
+pub fn count_first(player: Player, name: string, of: [string] = []) {
+    let visit = Visit.of(player) ?? return
+
+    if visit.firsts.has(name) {
+        return
+    }
+
+    visit.firsts.add(name)
+    count(player, name, os.clock() - visit.came, of)
+}
+
+var last_did: fn(Player) -> string = |_| "played"
+
+-- What somebody did when they left, in a word or two: "dead", "loading". Called once for each who leaves.
+pub fn leaves_as(says: fn(Player) -> string) {
+    last_did = says
+}
+
+------------------------------------------------------------------------
+-- Into the store
+------------------------------------------------------------------------
+
+fn sum_of(kept: any) -> Sum {
+    let row = kept as? [string: any] ?? return Sum()
+    let spread: [string: int] = [:]
+
+    for (step, n) in row["spread"] as? [string: any] ?? [:] {
+        spread[step] = n as? int ?? 0
+    }
+
+    Sum(
+        n: row["n"] as? int ?? 0,
+        sum: row["sum"] as? number ?? 0,
+        least: row["least"] as? number ?? math.huge,
+        most: row["most"] as? number ?? -math.huge,
+        spread: spread,
+    )
+}
+
+fn day(ago: int = 0) -> string {
+    os.date("!%Y-%m-%d", os.time() - ago * 86400) as? string ?? "none"
+}
+
+-- What was counted since the last time. What can't be written goes with the next.
+fn write_sums() {
+    if sums.len() == 0 {
+        return
+    }
+
+    let mine = sums
+    sums = [:]
+
+    let wrong = await store.update(day(), |old| {
+        let kept: [string: Sum] = [:]
+        var lines = 0
+
+        for (line, row) in unpacked(old) as? [string: any] ?? [:] {
+            kept[line] = sum_of(row)
+            lines += 1
+        }
+
+        for (line, sum) in mine {
+            if kept[line] == nil {
+                lines += 1
+            }
+
+            let line = if kept[line] == nil and lines > LINES { "more" } else { line }
+            let into = kept[line] ?? Sum()
+            into.take(sum)
+            kept[line] = into
+        }
+
+        packed(kept, "what people did")
+    })
+
+    if wrong != "" {
+        warn("What people did isn't written yet: {wrong}")
+
+        for (line, sum) in mine {
+            let into = sums[line] ?? Sum()
+            into.take(sum)
+            sums[line] = into
+        }
+    }
+}
+
+-- Today's table, with what isn't in the store yet: for a test, or a page of the game's own.
+pub fn sums_now() -> [string: Sum] {
+    await write_sums()
+    let now: [string: Sum] = [:]
+
+    if let Ok(kept) = await store.get(day()) {
+        for (line, row) in unpacked(kept) as? [string: any] ?? [:] {
+            now[line] = sum_of(row)
+        }
+    }
+
+    now
+}
+
+-- The day that is too old now. A day that no server ran on has none, and nothing to forget.
+fn forget() {
+    let gone = catch await DataStoreService.GetDataStore("RivetCounted")!.RemoveAsync(day(DAYS))
+
+    if let Err(message) = gone {
+        warn("An old day of what people did isn't deleted yet: {message}")
+    }
+}
+
+if counts() {
+    every(EVERY) {
+        await write_sums()
+    }
+
+    if not RunService.IsStudio() {
+        spawn { await forget() }
+    }
+
+    at_close() {
+        await write_sums()
+    }
+}
+
+on Players.entered |player, stay| {
+    on stay.ended {
+        if let visit = Visit.of(player) {
+            count(player, "Stayed", (os.clock() - visit.came) / 60, of: [last_did(player), visit.device])
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- How smoothly it runs
+------------------------------------------------------------------------
+
+let DEVICES = ["computer", "phone", "tablet", "console", "VR"]
+
+-- The frames of one minute. A client can only lie about itself, within what a screen can do.
+@limit(per_second: 1)
+pub server remote fn frames_were(player: Player, device: int, a_second: number, worst: number) {
+    let visit = Visit.of(player) ?? return
+
+    if not (device >= 1 and device <= DEVICES.len() and a_second >= 0 and a_second <= 500 and worst >= 0 and worst <= 10000) {
+        return
+    }
+
+    let kind = DEVICES[device]
+    visit.device = kind
+    count(player, "Frames", a_second, of: [kind])
+    count(player, "Slowest frame", worst, of: [kind])
+}
+
+client fn device() -> int {
+    if VRService.VREnabled {
+        return 5
+    }
+
+    if GuiService.ViewportDisplaySize == .Large {
+        return 4
+    }
+
+    if not UserInputService.TouchEnabled or UserInputService.MouseEnabled {
+        return 1
+    }
+
+    if GuiService.ViewportDisplaySize == .Small { 2 } else { 3 }
+}
+
+client {
+    var frames = 0
+    var since = os.clock()
+    var worst = 0.0
+
+    -- A frame longer than a second is a window that nobody looks at.
+    on RunService.PreRender |dt| {
+        if seen() == 0 or dt > 1 {
+            frames = 0
+            since = os.clock()
+            worst = 0
+            return
+        }
+
+        frames += 1
+        worst = math.max(worst, dt)
+        let long = os.clock() - since
+
+        if long >= 60 {
+            frames_were(device(), frames / long, worst * 1000)
+            frames = 0
+            since = os.clock()
+            worst = 0
+        }
+    }
+}

@@ -6188,7 +6188,12 @@ local rivet_stand = {
 function rivet_stand.GetPlayers()
 	return table.clone(rivet_list)
 end
+-- Roblox takes a `User` or its number.
+local function rivet_id(id)
+	return if typeof(id) == "User" then id.Id else id
+end
 function rivet_stand.GetPlayerByUserId(_, id)
+	id = rivet_id(id)
 	for _, p in rivet_list do
 		if p.UserId == id then
 			return p
@@ -6206,6 +6211,7 @@ function rivet_stand.GetPlayerFromCharacter(_, body)
 end
 -- A test player's id is no account of Roblox's, so its name is said here.
 function rivet_stand.GetNameFromUserIdAsync(_, id)
+	id = rivet_id(id)
 	task.wait()
 	for name, one in rivet_ids do
 		if one == id then
@@ -6213,6 +6219,19 @@ function rivet_stand.GetNameFromUserIdAsync(_, id)
 		end
 	end
 	return rivet_players_real:GetNameFromUserIdAsync(id)
+end
+-- A test's bans never reach Roblox: whoever is here leaves, as there.
+function rivet_stand.BanAsync(_, config)
+	task.wait()
+	for _, id in config.UserIds do
+		local p = rivet_stand:GetPlayerByUserId(id)
+		if p ~= nil then
+			p:Kick(config.DisplayReason)
+		end
+	end
+end
+function rivet_stand.UnbanAsync()
+	task.wait()
 end
 setmetatable(rivet_stand, {
 	__index = function(_, k)

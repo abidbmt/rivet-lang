@@ -22,6 +22,9 @@ pub struct Hit {
 -- Every bullet that struck somebody, for the tests.
 pub var hits: [Hit] = []
 
+-- A bullet struck somebody who still lived: whom, whose it was, and from how far.
+pub event fn wounded(man: Soldier, by: int, part: Part, far: number, dead: bool)
+
 pub fn launch(man: Soldier, flight: Flight) {
     let round = Round(of: man.id, number: man.own().rifle.shots, flight: flight, came: flight.at)
 
@@ -80,6 +83,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     let dead = kept.health <= 0
     hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: dead, far: far))
     at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part, dead: dead))
+    wounded(man, round.of, part, far, dead)
 
     if dead {
         -- The body goes over the way the bullet went, unless it was on its way elsewhere.

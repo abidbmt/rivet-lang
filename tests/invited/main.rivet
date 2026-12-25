@@ -1,0 +1,223 @@
+use rivet.counted.{count, count_first, frames_were, leaves_as, sums_now}
+use rivet.live.{live, live_numbers}
+use rivet.wardens.{Deed, is_warden, warden_does, warden_page, wardens, wardens_shown}
+use rivet.wardens.{RivetDoes, RivetDone, RivetHere, RivetNumber, RivetWardenPage}
+
+-- A small game that strangers play, for the tests of rivet.live, rivet.wardens and rivet.counted.
+
+pub synced var body_hit = 65.0
+
+live("body_hit", at: body_hit, from: 20, to: 100, step: 5, sets: |at| { body_hit = at })
+
+player struct Purse { coins: int = 0 }
+
+leaves_as(|_| "at the gate")
+workspace.SetAttribute("CountsInStudio", true)
+
+------------------------------------------------------------------------
+-- What the tests ask
+------------------------------------------------------------------------
+
+-- All that a player's side shows of the menu, and "" while there is none or it is shut.
+client remote fn says() -> string {
+    let screen = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Wardens") as? ScreenGui ?? return "none"
+
+    if not screen.Enabled {
+        return ""
+    }
+
+    let words: [string] = []
+
+    for part in screen.GetDescendants() {
+        if let label = part as? TextLabel {
+            words.push(label.Text)
+        } else if let button = part as? TextButton {
+            words.push(button.Text)
+        }
+    }
+
+    words.join(" | ")
+}
+
+test fn has(text: string, part: string) {
+    if string.find(text, part, 1, true) == nil {
+        print("`{part}` isn't in: {text}")
+    }
+
+    expect(string.find(text, part, 1, true) != nil)
+}
+
+-- Ana is a warden, and Bo and Cy play.
+test fn three() -> (Player, Player, Player) {
+    let (ana, bo, cy) = (await join("Ana"), await join("Bo"), await join("Cy"))
+    wardens([ana.UserId], deeds: [Deed(name: "Give 10 coins back", does: |player| { Purse.of(player)!.coins += 10 })])
+    await task.wait(0.5)
+    (ana, bo, cy)
+}
+
+test fn there(player: Player) -> bool {
+    Players.playing().contains(player)
+}
+
+test("only a warden has the menu, and nobody else's call does anything") {
+    let (ana, bo, cy) = await three()
+    expect(is_warden(ana) and not is_warden(bo))
+    expect(await says(ana) == "")
+    expect(await says(bo) == "none")
+    let id = cy.UserId
+    expect(await warden_does(bo, .Ban(to: id, reason: 1, length: 3)) == "")
+    expect(await warden_does(bo, .Number(which: 1, at: 100)) == "")
+    let page = await warden_page(bo)
+    expect(page.here.len() == 0 and page.record.len() == 0)
+    expect(there(cy) and body_hit == 65)
+}
+
+test("a warden bans with two presses, reads it in the record, and lets them back") {
+    let (ana, bo, _) = await three()
+    press(ana, .F7)
+    await task.wait(0.5)
+    has(await says(ana), "(@Ana), a warden")
+    press(ana, "Bo (@Bo)")
+    await task.wait(0.1)
+    press(ana, "Ban for a day")
+    await task.wait(0.5)
+    expect(there(bo))
+    press(ana, "Press again: Ban for a day")
+    await task.wait(0.5)
+    expect(not there(bo))
+    has(await says(ana), "Banned for a day.")
+
+    press(ana, "Banned")
+    await task.wait(0.2)
+    has(await says(ana), "Bo, until ")
+    press(ana, "Record")
+    await task.wait(0.2)
+    has(await says(ana), "Ana: banned for a day · Bo · Cheating")
+
+    press(ana, "Banned")
+    await task.wait(0.2)
+    let id = (await warden_page(ana)).banned[1].id
+    press(ana, "Let back {id}")
+    await task.wait(0.2)
+    press(ana, "Press again: Let back {id}")
+    await task.wait(0.5)
+    has(await says(ana), "Nobody is banned from here.")
+}
+
+test("who is sent away stays out for three minutes, and can then come back") {
+    let (ana, bo, _) = await three()
+    let _ = await warden_does(ana, .SendAway(to: bo.UserId, reason: 2))
+    await task.wait(0.5)
+    expect(not there(bo))
+    let again = await join("Bo")
+    await task.wait(0.5)
+    expect(not there(again))
+    await task.wait(181)
+    let later = await join("Bo")
+    await task.wait(0.5)
+    expect(there(later))
+}
+
+test("nobody sends a warden away, and a warden sends nobody who isn't there") {
+    let (ana, bo, _) = await three()
+    wardens([bo.UserId])
+    expect(await warden_does(ana, .Ban(to: bo.UserId, reason: 1, length: 1)) == "They aren't here any more.")
+    expect(await warden_does(ana, .SendAway(to: 77, reason: 1)) == "They aren't here any more.")
+    expect(await warden_does(ana, .SendAway(to: 77, reason: 9)) == "")
+    expect(there(bo))
+}
+
+test("what the game's own deed does is done and written down") {
+    let (ana, bo, _) = await three()
+    let _ = await warden_does(ana, .Deed(to: bo.UserId, which: 1))
+    expect(Purse.of(bo)!.coins == 10)
+    has((await warden_page(ana)).record[1].line, "Ana: Give 10 coins back · Bo")
+}
+
+test("a number changes for everybody, by a config and by a warden, and a wrong config changes nothing") {
+    let (ana, _, _) = await three()
+    ConfigService.SetTestingValue("body_hit", 50)
+    await task.wait(0.5)
+    expect(body_hit == 50)
+
+    -- Out of its range, and no number.
+    ConfigService.SetTestingValue("body_hit", 5000)
+    await task.wait(0.5)
+    ConfigService.SetTestingValue("body_hit", "much")
+    await task.wait(0.5)
+    expect(body_hit == 50)
+
+    -- A warden's holds until the config changes.
+    let _ = await warden_does(ana, .Number(which: 1, at: 70))
+    expect(body_hit == 70)
+    ConfigService.SetTestingValue("another", 1)
+    await task.wait(0.5)
+    expect(body_hit == 70)
+    let _ = await warden_does(ana, .Number(which: 1, at: 101))
+    expect(body_hit == 70)
+    ConfigService.SetTestingValue("body_hit", 40)
+    await task.wait(0.5)
+    expect(body_hit == 40)
+
+    -- Without a config it is the game's own again.
+    ConfigService.ClearTestingValue("body_hit")
+    await task.wait(0.5)
+    expect(body_hit == 65 and live_numbers()[1].at == 65)
+}
+
+test("what people do is counted in sums that name nobody, over two evenings of a day") {
+    let (ana, bo, _) = await three()
+    count(ana, "Died", of: ["rifle", "the barn"])
+    count(bo, "Died", of: ["rifle", "the barn"])
+    await task.wait(30)
+    count_first(bo, "First fight")
+    count_first(bo, "First fight")
+    frames_were(bo, 2, 30, 90)
+    frames_were(bo, 9, 30, 90)
+    await task.wait(0.5)
+    await leave(bo)
+    await task.wait(61)
+    count(ana, "Died", of: ["rifle", "the barn"])
+    await task.wait(61)
+
+    let sums = await sums_now()
+    expect(sums["Died | rifle | the barn"]!.n == 3)
+    let first = sums["First fight"]!
+    expect(first.n == 1 and first.sum > 30 and first.sum < 32)
+    expect(sums["Frames | phone"]!.n == 1 and sums["Frames | phone"]!.most == 30)
+    let stayed = sums["Stayed | at the gate | phone"]!
+    expect(stayed.n == 1 and stayed.sum > 0.5 and stayed.sum < 0.6)
+
+    for (line, _) in sums {
+        for name in ["Ana", "Bo", "{ana.UserId}"] {
+            expect(string.find(line, name, 1, true) == nil)
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- How it looks
+------------------------------------------------------------------------
+
+let PAGE = RivetWardenPage(
+    here: [RivetHere(id: 1, name: "Ana (@Ana)", warden: true), RivetHere(id: 2, name: "Bo (@Bo_the_builder_2016)", warden: false)],
+    banned: [RivetDone(id: 3, line: "Cy, until 26 Dec 20:00 UTC: Cheating")],
+    record: [RivetDone(id: 3, line: "25 Dec 20:00 · Ana: banned for a day · Cy · Cheating")],
+    numbers: [RivetNumber(name: "body_hit", at: 65, from: 20, to: 100, step: 5)],
+)
+
+story("a warden picks somebody") {
+    wardens_shown(PAGE, "Players", pick: 2)
+}
+
+story("who is banned") {
+    wardens_shown(PAGE, "Banned")
+}
+
+story("the numbers a warden changes") {
+    wardens_shown(PAGE, "Numbers")
+}
+
+story("what the wardens did") {
+    wardens_shown(PAGE, "Record")
+}

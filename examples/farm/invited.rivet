@@ -1,0 +1,153 @@
+use arena.{arena, screen}
+use harm.{launch, wounded}
+use bots.{bots}
+use numbers.{METRE, numbers}
+use places.{place_name}
+use rivet.bullet.{shot}
+use rivet.counted.{count, count_first, leaves_as, sums_now}
+use rivet.live.{live}
+use rivet.wardens.{wardens}
+use soldier.{Soldier, fallen}
+
+-- For an evening with invited players: what can change while they play, what is counted of how it goes for them, and who
+-- may send somebody away. Whoever made the game is a warden, with F7 or the button at the top.
+
+pub fn have_invited() {
+    wardens()
+
+    live("hit_body", at: numbers.harm.body, from: 20, to: 100, step: 5, sets: |at| { numbers.harm.body = math.round(at) })
+    live("hit_leg", at: numbers.harm.leg, from: 10, to: 100, step: 5, sets: |at| { numbers.harm.leg = math.round(at) })
+    live("bots_fill_a_side_to", at: numbers.fighting.a_side, from: 0, to: 10, sets: |at| { numbers.fighting.a_side = math.round(at) })
+    live("new_life_after_seconds", at: numbers.fighting.back_in, from: 1, to: 30, sets: |at| { numbers.fighting.back_in = at })
+    live("hold_the_farm_for_seconds", at: numbers.fighting.holds_for, from: 30, to: 900, step: 30, sets: |at| { numbers.fighting.holds_for = math.round(at) })
+    live("rifle_climbs", at: numbers.man.shooting.climb, from: 0, to: 60, step: 0.1, sets: |at| { numbers.man.shooting.climb = at })
+}
+
+------------------------------------------------------------------------
+-- What is counted
+------------------------------------------------------------------------
+
+fn who_is(other: Soldier?, man: Soldier) -> string {
+    if other == nil {
+        "somebody gone"
+    } else if other.near.side == man.near.side {
+        "own side"
+    } else if other.player != nil {
+        "a player"
+    } else {
+        "a bot"
+    }
+}
+
+on wounded |man, by, part, far, dead| {
+    let other = arena.at.thing(by)
+
+    if let player = man.player {
+        count_first(player, "First fight")
+
+        if dead {
+            count(player, "Died", far / METRE, of: [who_is(other, man), place_name(man.near.body.at), "in the {part.called()}"])
+        }
+    }
+
+    if let player = other?.player {
+        if other!.near.side != man.near.side {
+            count(player, "Hit", far / METRE, of: [if dead { "killed" } else { "wounded" }, if man.player != nil { "a player" } else { "a bot" }])
+        }
+    }
+}
+
+-- Whoever fires has their first fight too, also when they hit nobody.
+every(1) {
+    for man in arena.at.all {
+        if let player = man.player {
+            if man.own().rifle.shots > 0 {
+                count_first(player, "First fight")
+            }
+        }
+    }
+}
+
+leaves_as(|player| {
+    let man = arena.of(player).first() ?? return "loading"
+
+    if man.kept().came == 0 {
+        "loading"
+    } else if fallen(man.near) {
+        "dead"
+    } else {
+        "alive"
+    }
+})
+
+------------------------------------------------------------------------
+-- An evening
+------------------------------------------------------------------------
+
+-- An enemy's bullet into somebody's chest, from 30 metres.
+test fn hit(man: Soldier, enemy: Soldier) {
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+    let from = chest + Vector3(0, 0.4, if chest.Z > 0 { -30 } else { 30 }) * METRE
+    launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+    await task.wait(0.2)
+}
+
+test("a config makes the rifle deadlier while they play, and what happens is counted without a name") {
+    numbers.fighting.a_side = 0
+    workspace.SetAttribute("CountsInStudio", true)
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    await hit(man, enemy)
+    expect(man.kept().health == 35)
+    man.kept().health = 100
+
+    ConfigService.SetTestingValue("hit_body", 100)
+    await task.wait(0.5)
+    expect(numbers.harm.body == 100)
+    await hit(man, enemy)
+    expect(fallen(man.near))
+    await leave(ana)
+    await task.wait(0.5)
+
+    let sums = await sums_now()
+    expect(sums["Died | a bot | the south wall | in the chest"]!.n == 1)
+    expect(sums["First fight"]!.n == 1)
+    expect(sums["Stayed | dead | unknown"]!.n == 1)
+}
+
+client remote fn put_right() -> int {
+    screen.backs
+}
+
+test("a number that changes while somebody runs puts nobody elsewhere") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    hold(ana, .W)
+    await task.wait(1)
+    let before = await put_right(ana)
+    ConfigService.SetTestingValue("rifle_climbs", 20)
+    ConfigService.SetTestingValue("hit_leg", 60)
+    await task.wait(2)
+    expect(numbers.man.shooting.climb == 20 and numbers.harm.leg == 60)
+    expect(await put_right(ana) == before)
+}
+
+test("twenty who come at once play ten against ten, each in a place of their own, and no bot is left") {
+    for i in 1..20 {
+        let _ = await join("Player{i}")
+    }
+
+    await task.wait(3)
+    let south = arena.at.all.filter(|man| man.near.side == .South)
+    expect(arena.at.all.len() == 20 and south.len() == 10 and bots.len() == 0)
+
+    for (i, man) in arena.at.all.enumerate() {
+        for (k, other) in arena.at.all.enumerate() {
+            expect(i == k or (man.near.body.at - other.near.body.at).Magnitude > METRE)
+        }
+    }
+}

@@ -1,0 +1,723 @@
+-- Who may send somebody away, ban them and take a ban back, in one menu inside the game, with a record of who did what.
+-- How to use it: docs/guides/invited.md.
+--
+--     use rivet.wardens.{wardens}
+--
+--     wardens([66818151, 1])
+--
+-- The numbers are the wardens' user ids, as they stand in the address of a profile on Roblox. Whoever made the game is
+-- one without being named. Only a warden has the button at the top of the screen, and F7, which open the menu.
+--
+-- A ban is Roblox's own: it holds on every server, and for what Roblox takes for other accounts of the same person.
+-- Whoever is sent away can come back to this server a few minutes later. Nobody can do anything to a warden here.
+--
+-- Change first: `deeds`, what else a warden of your game can do for a player, such as to give back what a fault took.
+
+use rivet.live.{live_numbers}
+use rivet.seen.{seen}
+use rivet.stored.{RivetStore, packed, unpacked}
+use rivet.window.{Window, finger, fit, room, window}
+
+-- Something else a warden can do for a player, by the words on its button.
+pub struct Deed {
+    name: string
+    does: fn(Player)
+}
+
+-- So long somebody who was sent away stays out of this server, in minutes.
+let STAYS_OUT = 3
+
+-- The record forgets what is older, in days, but no ban that still holds, and keeps so many of the newest.
+let REMEMBERS = 90
+let MOST = 300
+
+let DAY = 86400
+
+-- What a warden can say it was for, which the player reads. Nobody types anything.
+let REASONS = ["Cheating", "Spoiling the game for others", "Insulting others"]
+
+-- For how long a ban holds, in days. 0 is for good.
+struct Length {
+    called: string
+    days: int
+}
+
+let LENGTHS = [Length(called: "a day", days: 1), Length(called: "a week", days: 7), Length(called: "good", days: 0)]
+
+------------------------------------------------------------------------
+-- What is kept
+------------------------------------------------------------------------
+
+-- What a warden did, by the ids of both and no name.
+struct Entry {
+    at: int
+    by: int
+    did: string
+
+    -- To whom: 0 for nobody.
+    to: int = 0
+    why: string = ""
+
+    -- When a ban ends: -1 for never, and 0 for what is no ban, or is taken back.
+    till: int = 0
+}
+
+fn holds(entry: Entry) -> bool {
+    entry.till == -1 or entry.till > os.time()
+}
+
+let store = RivetStore(name: "RivetWardens", called: "the wardens' record")
+
+fn read(kept: any) -> [Entry] {
+    let entries: [Entry] = []
+
+    for one in unpacked(kept) as? [any] ?? [] {
+        let row = one as? [string: any] ?? continue
+
+        entries.push(Entry(
+            at: row["at"] as? int ?? 0,
+            by: row["by"] as? int ?? 0,
+            did: row["did"] as? string ?? "",
+            to: row["to"] as? int ?? 0,
+            why: row["why"] as? string ?? "",
+            till: row["till"] as? int ?? 0,
+        ))
+    }
+
+    entries
+}
+
+-- Writes it down, the newest last. `lifts` ends the bans of whom it is about.
+fn write_down(entry: Entry, lifts: bool = false) {
+    let wrong = await store.update("record", |old| {
+        let entries = read(old)
+
+        if lifts {
+            for one in entries {
+                if one.to == entry.to {
+                    one.till = 0
+                }
+            }
+        }
+
+        entries.push(entry)
+        let from = entries.len() - MOST
+        var i = 0
+
+        entries.retain(|one| {
+            i += 1
+            holds(one) or (i > from and one.at > os.time() - REMEMBERS * DAY)
+        })
+
+        packed(entries, "the wardens' record")
+    })
+
+    if wrong != "" {
+        warn("The wardens' record lacks a line: {wrong}")
+    }
+}
+
+------------------------------------------------------------------------
+-- Who is one, and what they can do
+------------------------------------------------------------------------
+
+let named: Set[int] = Set([])
+let more: [Deed] = []
+
+pub fn is_warden(player: Player) -> bool {
+    let id = player.UserId
+    named.has(id) or (game.CreatorType == .User and game.CreatorId == id)
+}
+
+-- Once, on the server.
+pub fn wardens(ids: [int] = [], deeds: [Deed] = []) {
+    for id in ids {
+        named.add(id)
+    }
+
+    for deed in deeds {
+        more.push(deed)
+    }
+
+    for player in Players.GetPlayers() {
+        greet(player)
+    }
+}
+
+-- Until when somebody stays out of this server, by their id.
+let out: [int: number] = [:]
+
+fn greet(player: Player) {
+    if is_warden(player) {
+        wardens_menu(player, more.map(|deed| deed.name))
+    }
+}
+
+fn keep_out(player: Player, why: string) {
+    out[player.UserId] = os.clock() + STAYS_OUT * 60
+    player.Kick("You were sent away: {why}. You can come back in {STAYS_OUT} minutes.")
+}
+
+-- Somebody of this server whom a warden can do something to.
+fn under(warden: Player, id: int) -> Player? {
+    if not is_warden(warden) {
+        return nil
+    }
+
+    let player = Players.GetPlayerByUserId(User.fromId(id)) ?? return nil
+    if is_warden(player) { nil } else { player }
+}
+
+pub enum RivetDoes {
+    SendAway(to: int, reason: int)
+    Ban(to: int, reason: int, length: int)
+    LetBack(to: int)
+    Deed(to: int, which: int)
+    Number(which: int, at: number)
+}
+
+fn reason_of(reason: int) -> string? {
+    if reason >= 1 and reason <= REASONS.len() { REASONS[reason] } else { nil }
+}
+
+let NOT_THERE = "They aren't here any more."
+
+-- Does it, and says to the warden how it went.
+@limit(per_second: 5)
+pub server remote fn warden_does(player: Player, what: RivetDoes) -> string {
+    if not is_warden(player) {
+        return ""
+    }
+
+    let by = player.UserId
+    let now = math.floor(os.time())
+
+    match what {
+        SendAway(to, reason) => {
+            let why = reason_of(reason) ?? return ""
+            let other = under(player, to) ?? return NOT_THERE
+            keep_out(other, why)
+            await write_down(Entry(at: now, by: by, did: "sent away", to: to, why: why))
+            "Sent away, for {STAYS_OUT} minutes."
+        }
+        Ban(to, reason, length) => {
+            let why = reason_of(reason) ?? return ""
+
+            if length < 1 or length > LENGTHS.len() {
+                return ""
+            }
+
+            let long = LENGTHS[length]
+            let other = under(player, to) ?? return NOT_THERE
+            let seconds = if long.days == 0 { -1 } else { long.days * DAY }
+
+            let ban: [string: any] = [
+                "UserIds": [to],
+                "Duration": seconds,
+                "DisplayReason": why,
+                "PrivateReason": "by {by} in the game",
+                "ApplyToUniverse": true,
+                "ExcludeAltAccounts": false,
+            ]
+
+            if let Err(message) = catch await Players.BanAsync(ban) {
+                keep_out(other, why)
+                await write_down(Entry(at: now, by: by, did: "sent away, since a ban failed", to: to, why: why))
+                return "Roblox took no ban, so they are only sent away for {STAYS_OUT} minutes: {message}"
+            }
+
+            await write_down(Entry(
+                at: now,
+                by: by,
+                did: "banned for {long.called}",
+                to: to,
+                why: why,
+                till: if seconds == -1 { -1 } else { now + seconds },
+            ))
+
+            "Banned for {long.called}."
+        }
+        LetBack(to) => {
+            let whom: [string: any] = ["UserIds": [to], "ApplyToUniverse": true]
+
+            if let Err(message) = catch await Players.UnbanAsync(whom) {
+                return "Roblox didn't take the ban back: {message}"
+            }
+
+            out.remove(to)
+            await write_down(Entry(at: now, by: by, did: "let back", to: to), lifts: true)
+            "They can come back."
+        }
+        Deed(to, which) => {
+            if which < 1 or which > more.len() {
+                return ""
+            }
+
+            let deed = more[which]
+            let other = Players.GetPlayerByUserId(User.fromId(to)) ?? return NOT_THERE
+            deed.does(other)
+            await write_down(Entry(at: now, by: by, did: deed.name, to: to))
+            "Done: {deed.name}."
+        }
+        Number(which, at) => {
+            if which < 1 or which > live_numbers().len() {
+                return ""
+            }
+
+            let one = live_numbers()[which]
+
+            if not (at >= one.from and at <= one.to) {
+                return ""
+            }
+
+            let was = one.at
+            one.put(at)
+            await write_down(Entry(at: now, by: by, did: "{one.name} from {was} to {one.at}"))
+            "{one.name} is {one.at} on this server."
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- What the menu shows
+------------------------------------------------------------------------
+
+pub struct RivetHere {
+    id: int
+    name: string
+    warden: bool
+}
+
+pub struct RivetDone {
+    id: int
+    line: string
+}
+
+pub struct RivetNumber {
+    name: string
+    at: number
+    from: number
+    to: number
+    step: number
+}
+
+pub struct RivetWardenPage {
+    here: [RivetHere] = []
+    banned: [RivetDone] = []
+    record: [RivetDone] = []
+    numbers: [RivetNumber] = []
+}
+
+-- The name an id has today, asked once.
+let names: [int: string] = [:]
+
+fn name_of(id: int) -> string {
+    if let player = Players.GetPlayerByUserId(User.fromId(id)) {
+        return player.Name
+    }
+
+    if let name = names[id] {
+        return name
+    }
+
+    let name = catch await Players.GetNameFromUserIdAsync(User.fromId(id)) ?? return "{id}"
+    names[id] = name
+    name
+}
+
+-- So many lines of the record are shown.
+let SHOWN = 30
+
+@limit(per_second: 3)
+pub server remote fn warden_page(player: Player) -> RivetWardenPage {
+    let page = RivetWardenPage()
+
+    if not is_warden(player) {
+        return page
+    }
+
+    for one in Players.GetPlayers() {
+        page.here.push(RivetHere(id: one.UserId, name: "{one.DisplayName} (@{one.Name})", warden: is_warden(one)))
+    }
+
+    for one in live_numbers() {
+        page.numbers.push(RivetNumber(name: one.name, at: one.at, from: one.from, to: one.to, step: one.step))
+    }
+
+    let entries = match await store.get("record") {
+        Ok(kept) => read(kept)
+        Err(message) => {
+            page.record.push(RivetDone(id: 0, line: "The record can't be read now: {message}"))
+            return page
+        }
+    }
+
+    for entry in entries {
+        if holds(entry) {
+            let till = if entry.till == -1 { "for good" } else { "until {os.date("!%d %b %H:%M", entry.till)} UTC" }
+            page.banned.push(RivetDone(id: entry.to, line: "{await name_of(entry.to)}, {till}: {entry.why}"))
+        }
+    }
+
+    for i in math.max(1, entries.len() - SHOWN + 1)..entries.len() {
+        let entry = entries[i]
+        let whom = if entry.to == 0 { "" } else { " · {await name_of(entry.to)}" }
+        let why = if entry.why == "" { "" } else { " · {entry.why}" }
+        let when = os.date("!%d %b %H:%M", entry.at)
+        table.insert(page.record, 1, RivetDone(id: entry.to, line: "{when} · {await name_of(entry.by)}: {entry.did}{whom}{why}"))
+    }
+
+    page
+}
+
+------------------------------------------------------------------------
+-- The menu
+------------------------------------------------------------------------
+
+client input struct RivetWardenKeys {
+    @keys(.F7, .DPadUp, touch: nil)
+    open: bool
+}
+
+enum Tab {
+    Here
+    Banned
+    Numbers
+    Record
+
+    fn title(self) -> string {
+        match self {
+            Here => "Players"
+            Banned => "Banned"
+            Numbers => "Numbers"
+            Record => "Record"
+        }
+    }
+}
+
+let DARK = Color3.fromRGB(16, 16, 18)
+let PLATE = Color3.fromRGB(40, 40, 44)
+let LIGHT = Color3.fromRGB(235, 235, 230)
+let QUIET = Color3.fromRGB(170, 170, 166)
+let WARNS = Color3.fromRGB(255, 190, 90)
+
+client var menu = Window()
+client var tab = Tab.Here
+client var page = RivetWardenPage()
+client var deeds: [string] = []
+
+-- Whom the warden picked, for which reason, and what the last press did.
+client var picked = 0
+client var reason = 1
+client var answer = ""
+
+-- The button that was pressed once and asks for a second press.
+client var sure = ""
+client var made = false
+
+client fn refresh() {
+    page = await warden_page()
+}
+
+client fn does(what: RivetDoes) {
+    sure = ""
+    answer = "One moment …"
+
+    spawn {
+        answer = await warden_does(what)
+        await refresh()
+    }
+}
+
+-- What can't be undone by itself asks for a second press.
+client fn twice(name: string, what: RivetDoes) {
+    if sure != name {
+        sure = name
+        return
+    }
+
+    picked = 0
+    does(what)
+}
+
+client fn words(text: string, color: Color3? = nil) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+        TextWrapped: true,
+        TextXAlignment: .Left,
+        TextColor3: color ?? LIGHT,
+        TextSize: 18,
+        Font: .BuilderSansBold,
+    )
+}
+
+client fn button(text: string, lit: bool = false, wide: UDim = UDim(1, 0), press: fn()) -> TextButton {
+    let made = TextButton(
+        Text: text,
+        Size: UDim2(wide.Scale, wide.Offset, 0, finger()),
+        AutomaticSize: .Y,
+        BackgroundColor3: if lit { LIGHT } else { PLATE },
+        BorderSizePixel: 0,
+        TextWrapped: true,
+        TextColor3: if lit { DARK } else { LIGHT },
+        TextSize: 18,
+        Font: .BuilderSansBold,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+        UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8))
+    }
+
+    on made.Activated {
+        press()
+    }
+
+    made
+}
+
+client fn asked(name: string) -> string {
+    if sure == name { "Press again: {name}" } else { name }
+}
+
+client fn players_page() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6))
+
+        for one in page.here {
+            button(if one.warden { "{one.name}, a warden" } else { one.name }, lit: picked == one.id, press: || {
+                sure = ""
+                picked = if picked == one.id { 0 } else { one.id }
+            })
+
+            if picked == one.id {
+                for (i, name) in deeds.enumerate() {
+                    button(name, press: || {
+                        does(.Deed(to: one.id, which: i))
+                    })
+                }
+            }
+
+            if picked == one.id and not one.warden {
+                words("What for? They read it.", QUIET)
+
+                for (i, why) in REASONS.enumerate() {
+                    button(why, lit: reason == i, press: || {
+                        sure = ""
+                        reason = i
+                    })
+                }
+
+                words("And then", QUIET)
+
+                button(asked("Send away for {STAYS_OUT} minutes"), press: || {
+                    twice("Send away for {STAYS_OUT} minutes", .SendAway(to: one.id, reason: reason))
+                })
+
+                for (i, long) in LENGTHS.enumerate() {
+                    button(asked("Ban for {long.called}"), press: || {
+                        twice("Ban for {long.called}", .Ban(to: one.id, reason: reason, length: i))
+                    })
+                }
+            }
+        }
+    }
+}
+
+client fn banned_page() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6))
+
+        if page.banned.len() == 0 {
+            words("Nobody is banned from here.", QUIET)
+        }
+
+        for one in page.banned {
+            words(one.line)
+
+            button(asked("Let back {one.id}"), press: || {
+                twice("Let back {one.id}", .LetBack(to: one.id))
+            })
+        }
+    }
+}
+
+client fn numbers_page() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6))
+
+        words(if page.numbers.len() == 0 {
+            "This game has no numbers that change while it runs."
+        } else {
+            "They change on this server alone, until it ends. For every server, change them on the Creator Hub under Configs."
+        }, QUIET)
+
+        for (i, one) in page.numbers.enumerate() {
+            words("{one.name}: {one.at}, from {one.from} to {one.to}")
+
+            Frame(Size: UDim2(1, 0, 0, finger()), BackgroundTransparency: 1) {
+                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6))
+
+                button("−", wide: UDim(0.5, -3), press: || {
+                    does(.Number(which: i, at: math.max(one.at - one.step, one.from)))
+                })
+
+                button("+", wide: UDim(0.5, -3), press: || {
+                    does(.Number(which: i, at: math.min(one.at + one.step, one.to)))
+                })
+            }
+        }
+    }
+}
+
+client fn record_page() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6))
+
+        if page.record.len() == 0 {
+            words("No warden has done anything yet.", QUIET)
+        }
+
+        for one in page.record {
+            words(one.line)
+        }
+    }
+}
+
+client fn screen() -> ScreenGui {
+    window("Wardens", menu) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2(1, -24, 1, -24),
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.06,
+            BorderSizePixel: 0,
+        ) {
+            UISizeConstraint(MaxSize: Vector2(620, 620))
+            UICorner(CornerRadius: UDim(0, 8))
+            UIPadding(PaddingLeft: UDim(0, 14), PaddingRight: UDim(0, 14), PaddingTop: UDim(0, 10), PaddingBottom: UDim(0, 12))
+
+            UIListLayout(Padding: UDim(0, 10))
+
+            Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+                UIGridLayout(
+                    CellSize: if room().X < 600 { UDim2(0.5, -3, 0, finger()) } else { UDim2(1 / 3, -4, 0, finger()) },
+                    CellPadding: UDim2(0, 6, 0, 6),
+                )
+
+                for one in Tab.cases {
+                    button(one.title(), lit: tab == one, press: || {
+                        sure = ""
+                        tab = one
+                    })
+                }
+
+                button("Close", press: || {
+                    menu.hide()
+                })
+            }
+
+            ScrollingFrame(
+                Size: UDim2(1, 0, 0, 0),
+                BackgroundTransparency: 1,
+                BorderSizePixel: 0,
+                CanvasSize: UDim2(0, 0, 0, 0),
+                AutomaticCanvasSize: .Y,
+                ScrollingDirection: .Y,
+                ScrollBarThickness: 6,
+                ScrollBarImageColor3: QUIET,
+                Selectable: false,
+            ) {
+                UIFlexItem(FlexMode: .Fill)
+                UIListLayout(Padding: UDim(0, 8))
+                UIPadding(PaddingRight: UDim(0, 12))
+                words(answer, WARNS)
+
+                match tab {
+                    Here => players_page()
+                    Banned => banned_page()
+                    Numbers => numbers_page()
+                    Record => record_page()
+                }
+            }
+        }
+    }
+}
+
+-- Beside the settings' button, at the top.
+client fn way_in() -> ScreenGui {
+    ScreenGui(Name: "Wardens button", ResetOnSpawn: false, ScreenInsets: .TopbarSafeInsets) {
+        let press = TextButton(
+            Text: "Wardens",
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -110, 0, 2),
+            Size: UDim2(0, 0, 1, -4),
+            AutomaticSize: .X,
+            BackgroundColor3: DARK,
+            BackgroundTransparency: 0.35,
+            BorderSizePixel: 0,
+            TextColor3: LIGHT,
+            TextSize: 18,
+            Font: .BuilderSansBold,
+            Selectable: false,
+            Visible: not menu.open and (UserInputService.PreferredInput == .Touch or seen() < 60),
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+            UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+        }
+
+        on press.Activated {
+            await open()
+        }
+    }
+}
+
+client fn open() {
+    menu.toggle()
+
+    if menu.open {
+        answer = ""
+        sure = ""
+        await refresh()
+    }
+}
+
+-- The server says that this player is a warden, and what the game's own deeds are called. Nobody else has the menu.
+pub client remote fn wardens_menu(names: [string]) {
+    deeds = names
+
+    if made {
+        return
+    }
+
+    made = true
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    screen().Parent = gui
+    way_in().Parent = gui
+
+    on RivetWardenKeys.open.Pressed {
+        await open()
+    }
+}
+
+on Players.entered |player| {
+    let till = out[player.UserId] ?? 0
+
+    if till > os.clock() and not is_warden(player) {
+        player.Kick("You were sent away. You can come back in {math.ceil((till - os.clock()) / 60)} minutes.")
+        return
+    }
+
+    greet(player)
+}
+
+-- For a story and for a test: the menu open, on what the game says.
+pub client fn wardens_shown(shown: RivetWardenPage, on_tab: string, pick: int = 0) -> ScreenGui {
+    page = shown
+    picked = pick
+    tab = Tab.cases.find(|one| one.title() == on_tab) ?? .Here
+    menu.open = true
+    screen()
+}
