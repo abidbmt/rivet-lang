@@ -1,0 +1,6 @@
+# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+
+[[asset]]
+file = "art/truck.glb"
+hash = "e21572a221135a53bf40dcacd7eaceb5936470e37a111e38e721847b22435ea6"
+id = 104100586918307

@@ -33,6 +33,8 @@ pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> 
             CFrame(feet + Vector3(0, math.lerp(1.5, 0.32, down) * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(12 * down))
         }
         Carried(_) => CFrame(feet + Vector3(0, 1.5 * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(24))
+        -- Behind the cab one stands, and sees the road over its roof.
+        Riding(seat) if seat <= 2 => CFrame(feet + Vector3(0, 1.62 * METRE, 0)) * look
         _ => CFrame(feet + Vector3(0, 1.15 * METRE, 0)) * look
     }
 }

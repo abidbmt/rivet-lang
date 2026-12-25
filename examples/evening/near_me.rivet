@@ -115,7 +115,7 @@ pub client fn look_near() {
         return
     }
 
-    if not now.alone and at_truck(me, -2, -2, 1.9) {
+    if not now.alone and at_truck(me, -2, -1, 1.9) {
         hint = "{hand_key()}  drive"
     } else if at_tail(me) {
         -- It takes nobody to the camp who has no reason to go there.
