@@ -1,4 +1,20 @@
 [[credit]]
+files = ["walked.rivet"]
+name = "Open Motion Project: some of its walks, runs and turns, changed"
+maker = "ACCAD, The Ohio State University"
+source = "https://accad.osu.edu/research/motion-lab/mocap-system-and-data"
+license = "CC BY 3.0"
+taken = "2026-12-26"
+
+[[credit]]
+files = ["walked.rivet"]
+name = "The 100STYLE Dataset: some of its walks, runs and turns, changed"
+maker = "Ian Mason"
+source = "https://ianxmason.github.io/100style"
+license = "CC BY 4.0"
+taken = "2026-12-26"
+
+[[credit]]
 files = ["sounds.rivet"]
 name = "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2026"
 maker = "344 Audio, BluezoneCorp, Bottle Rocket Fx, Coll Anderson, Conor Bradley, Double Trouble Audio, Eiravaein Works, Epic Stock Media, Game Audio Factory, Gamemaster Audio, Glitchedtones, Hzandbits, InMotionAudio, InspectorJ, Jake Fielding, Joshua Reinhardt, Justsoundeffects, L.A. Sounds, Levan Nadashvili, Matt Script, Olivier Girardot, Phase 4 Libraries, Pole Position Production, RDGSFX002, Red Libraries, Robert Cordova, Rock The Speakerbox, Shapeforms, ShapingWaves, SmartSoundFX, SoundBits, SoundFxwizard, Soundopolis, Soundrangers, Sounds Great, Studio 23, The AudioVille, The Chris Alan, The Sound Keeper, TheLibrarybyEmptySea, Timothy McHugh, Tovusound, Wav Junction Sound Effects"

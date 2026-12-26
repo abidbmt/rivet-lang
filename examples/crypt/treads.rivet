@@ -1,0 +1,681 @@
+use numbers.{METRE}
+use pose.{Row}
+use rivet.spring.{eased}
+use walked.{PIECES, ROWS}
+
+-- Steps as recorded people made them. Ten times a second the next one is looked for among all of them: the picture whose
+-- feet are where these are, and whose way ahead is the way that this body goes. From there the recording plays on. What
+-- lies between two of them fades out like a spring, in place and in speed, and a foot that is down stays where it is.
+--
+-- Where a body is, the step of `rivet.act` says. What is drawn comes after it as a weight does, at most by `BEHIND`.
+
+-- How many pictures there are in a second, and how many numbers in each: the hips' place and turn, the chest's turn, for
+-- each foot its place, way and heel, then four turns, for the upper arm and the forearm on the left and on the right, how
+-- fast the body goes and turns, halved, and which feet are down. Lengths are metres and turns radians, a thousandth fine.
+let RATE = 30
+let WIDE = 35
+let FEET = 10
+let ARMS = 20
+let GOES = 32
+let DOWN = 35
+
+-- What a picture is chosen by: how fast the body goes, where it is and how it has turned after so many more, and where
+-- its feet are and how fast they go.
+let ASKS = 23
+let AHEAD = [5, 9, 15]
+
+-- Half of a step, in pictures.
+let STEP = 8
+
+-- How much each of them counts.
+let COUNTS_GOES = 0.25
+let COUNTS_AHEAD = [1.41, 1.14, 0.84]
+let COUNTS_FOOT = 1.48
+let COUNTS_SWING = 0.12
+
+-- A body changes its recording only for one that fits by so much better, and not again so soon.
+let BETTER = 0.65
+let LOOKS_EVERY = 0.1
+let STAYS = 0.23
+
+-- How fast what lies between two recordings fades out.
+let FADES = 14
+let FOOT_FADES = 16
+
+-- How far the body that is drawn may be behind its place, in metres, and how hard it goes after it.
+let BEHIND = 0.15
+let FALLS_BEHIND = 0.5
+let AFTER = 20
+let PUSHES = 15
+
+-- A foot that is held goes no further than this from where the recording has it, in metres.
+let HELD = 0.32
+let HOLDS_IN = 0.035
+
+-- No step is made longer than so many metres ahead of the body, or behind it.
+let LONG = 0.46
+
+-- Nor is it held further than this behind the body, in metres.
+let REACHES = 0.54
+
+-- No foot is held that goes faster than so many metres a second, or is higher than so many metres.
+let LANDS = 2
+let LANDS_FROM = 0.06
+
+-- After so many seconds it is, however fast it goes.
+let LANDS_IN = 0.04
+
+-- A body that goes another way than its recording leaves a foot that is held behind: so a foot in the air lands so many
+-- seconds of that further on, at most so far, in metres.
+let LEADS = 0.13
+let LEADS_MOST = 0.08
+
+-- Up to this speed somebody walks, in metres a second.
+let RUNS = 3.6
+
+pub struct Tread {
+    at: Vector3
+    yaw: number
+    heel: number
+    lift: number
+    down: bool
+}
+
+-- One frame of it: the trunk, as the first nine numbers of a row, how the arms are turned as the chest sees them, and
+-- the two feet in the world.
+pub struct Trodden {
+    row: Row
+    arms: [CFrame]
+    left: Tread
+    right: Tread
+
+    -- Where the body points, as a turn from north.
+    yaw: number
+}
+
+struct Held {
+    at: Vector3? = nil
+    seconds: number = 0
+
+    -- How long its recording has it down already.
+    waits: number = 0
+
+    -- Let go, until its recording has it down anew.
+    left: bool = false
+
+    -- Where the foot was in the frame before, and how far it is off its recording.
+    was: Vector3 = Vector3.zero
+    off: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+}
+
+-- All pictures, then all of them again as in a mirror.
+struct Library {
+    count: int
+    rows: buffer
+    asks: buffer
+
+    -- The pictures that one may begin with, and of each whether it walks, goes ahead or to a side.
+    begins: [int]
+    walking: [int]
+    may_begin: [bool]
+    walks: [bool]
+    ways: [string]
+
+    fn begins_at(self, picture: int) -> bool {
+        self.may_begin[picture + 1]
+    }
+
+    fn at(self, picture: int, number: int) -> number {
+        buffer.readf32(self.rows, (picture * WIDE + number - 1) * 4)
+    }
+
+    -- Between two pictures: on a curve through them and their neighbours, since a foot that changed its speed at every
+    -- picture would shake. Returns how fast it goes there too, for each picture.
+    fn between(self, picture: int, number: int, share: number) -> (number, number) {
+        let a = self.at(picture - 1, number)
+        let b = self.at(picture, number)
+        let c = self.at(picture + 1, number)
+        let d = self.at(picture + 2, number)
+        let (p, q, r, t) = curve(share)
+        let goes = (c - a) / 2 + share * (2 * a - 5 * b + 4 * c - d + share * 1.5 * (3 * (b - c) + d - a))
+        (a * p + b * q + c * r + d * t, goes)
+    }
+
+    fn ask(self, picture: int, number: int) -> number {
+        buffer.readf32(self.asks, (picture * ASKS + number - 1) * 4)
+    }
+}
+
+-- How much each of four pictures in a row counts, a share of the way from the second one to the third.
+fn curve(share: number) -> (number, number, number, number) {
+    let u = share
+    (u * (u * (2 - u) - 1) / 2, (u * u * (3 * u - 5) + 2) / 2, u * (u * (4 - 3 * u) + 1) / 2, u * u * (u - 1) / 2)
+}
+
+fn wrapped(turn: number) -> number {
+    (turn + math.pi) % (2 * math.pi) - math.pi
+}
+
+fn round(way: Vector3, turn: number) -> Vector3 {
+    let c = math.cos(turn)
+    let s = math.sin(turn)
+    Vector3(way.X * c + way.Z * s, way.Y, way.Z * c - way.X * s)
+}
+
+fn flat(way: Vector3) -> Vector3 {
+    Vector3(way.X, 0, way.Z)
+}
+
+-- The number of the other side, and whether a mirror turns it over.
+fn mirrored(number: int) -> (int, number) {
+    if number <= 9 {
+        let turns = if number <= 3 { number == 1 } else { number % 3 != 1 }
+        (number, if turns { -1 } else { 1 })
+    } else if number < ARMS {
+        let of = (number - FEET) % 5
+        (if number < FEET + 5 { number + 5 } else { number - 5 }, if of == 0 or of == 3 { -1 } else { 1 })
+    } else if number < GOES {
+        (if number < ARMS + 6 { number + 6 } else { number - 6 }, if (number - ARMS) % 3 == 0 { 1 } else { -1 })
+    } else {
+        (number, if number == GOES or number == GOES + 2 { -1 } else { 1 })
+    }
+}
+
+fn read() -> Library {
+    let count = ROWS.len()
+    let rows = buffer.create(2 * count * WIDE * 4)
+    let asks = buffer.create(2 * count * ASKS * 4)
+    let library = Library(count: count, rows: rows, asks: asks, begins: [], walking: [], may_begin: [], walks: [], ways: [])
+
+    for (i, text) in ROWS.enumerate() {
+        for number in 1..WIDE {
+            let high = digit(string.byte(text, 2 * number - 1))
+            let low = digit(string.byte(text, 2 * number))
+            buffer.writef32(rows, ((i - 1) * WIDE + number - 1) * 4, (high * 90 + low - 4050) / 1000)
+        }
+    }
+
+    for i in 0..count - 1 {
+        for number in 1..WIDE {
+            let (from, sign) = mirrored(number)
+            let value = library.at(i, from) * sign
+            let down = [0, 2, 1, 3]
+            buffer.writef32(rows, ((count + i) * WIDE + number - 1) * 4, if number == DOWN { down[math.floor(value + 1.5)] } else { value })
+        }
+    }
+
+    for half in [0, count] {
+        var first = half
+
+        for piece in PIECES {
+            let path = path_of(library, first, first + piece.long - 1)
+
+            for i in first..first + piece.long - 1 {
+                asked(library, path, i, first, first + piece.long - 1)
+                library.walks.push(piece.walks)
+                library.ways.push(piece.way)
+
+                let may = i > first and i + AHEAD[3] < first + piece.long
+                library.may_begin.push(may)
+
+                if may {
+                    library.begins.push(i)
+
+                    if piece.walks {
+                        library.walking.push(i)
+                    }
+                }
+            }
+
+            first += piece.long
+        }
+    }
+
+    library
+}
+
+fn digit(byte: number) -> number {
+    -- Two characters are left out: a backslash and an opening brace.
+    let past = if byte > 123 { 2 } else if byte > 92 { 1 } else { 0 }
+    byte - 35 - past
+}
+
+fn place_of(library: Library, picture: int, foot: int) -> Vector3 {
+    let first = FEET + foot * 5
+    Vector3(library.at(picture, first), library.at(picture, first + 1), library.at(picture, first + 2))
+}
+
+-- Where a piece goes, picture by picture, and how it turns.
+struct Path {
+    at: [Vector3] = []
+    yaw: [number] = []
+}
+
+-- How fast a recorded body goes, over one step. Within a step it goes faster and slower, and whoever chose by that would
+-- jump back to the faster half of a step for ever, and never come to the next.
+fn evenly(library: Library, i: int, first: int, last: int) -> Vector3 {
+    let from = math.max(i - STEP, first)
+    let to = math.min(i + STEP, last)
+    var sum = Vector3.zero
+
+    for k in from..to {
+        sum += Vector3(library.at(k, GOES), 0, library.at(k, GOES + 1)) * 2
+    }
+
+    sum / (to - from + 1)
+}
+
+fn path_of(library: Library, first: int, last: int) -> Path {
+    let path = Path()
+    var at = Vector3.zero
+    var yaw = 0.0
+
+    for i in first..last {
+        path.at.push(at)
+        path.yaw.push(yaw)
+        at += round(evenly(library, i, first, last), yaw) / RATE
+        yaw += library.at(i, GOES + 2) * 2 / RATE
+    }
+
+    path
+}
+
+-- What picture `i` is chosen by, of a piece from `first` to `last`.
+fn asked(library: Library, path: Path, i: int, first: int, last: int) {
+    let to = i * ASKS * 4
+    let write = |number: int, value: number| buffer.writef32(library.asks, to + (number - 1) * 4, value)
+    let goes = evenly(library, i, first, last)
+    write(1, goes.X * COUNTS_GOES)
+    write(2, goes.Z * COUNTS_GOES)
+
+    for (n, ahead) in AHEAD.enumerate() {
+        let to = math.min(i + ahead, last)
+        let way = round(path.at[to - first + 1] - path.at[i - first + 1], -path.yaw[i - first + 1])
+        write(1 + 2 * n, way.X * COUNTS_AHEAD[n])
+        write(2 + 2 * n, way.Z * COUNTS_AHEAD[n])
+        write(20 + n, path.yaw[to - first + 1] - path.yaw[i - first + 1])
+    }
+
+    for foot in 0..1 {
+        let here = place_of(library, i, foot)
+        let before = math.max(i - 1, first)
+        let after = math.min(i + 1, last)
+        let speed = (place_of(library, after, foot) - place_of(library, before, foot)) * (RATE / math.max(after - before, 1))
+        feet_asked(write, foot, here, speed)
+    }
+}
+
+fn feet_asked(write: fn(int, number), foot: int, at: Vector3, speed: Vector3) {
+    let first = 9 + foot * 6
+    write(first, at.X * COUNTS_FOOT)
+    write(first + 1, at.Y * COUNTS_FOOT)
+    write(first + 2, at.Z * COUNTS_FOOT)
+    write(first + 3, speed.X * COUNTS_SWING)
+    write(first + 4, speed.Y * COUNTS_SWING)
+    write(first + 5, speed.Z * COUNTS_SWING)
+}
+
+-- Read once, when the first body steps.
+struct Shelf {
+    library: Library? = nil
+
+    fn read(self) -> Library {
+        let library = self.library ?? read()
+        self.library = library
+        library
+    }
+}
+
+let SHELF = Shelf()
+
+pub struct Treads {
+    -- The picture that plays, or -1, and how long it has.
+    along: number = -1
+    seconds: number = 0
+    looked: number = 0
+
+    -- Where the body is drawn, how fast it goes there, and where it points.
+    at: Vector3 = Vector3.zero
+    behind: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+    yaw: number = 0
+    longer: number = 1
+    rate: number = 1
+
+    -- The body as it was shown last, and how far it had turned from the look as it began anew.
+    last: [number] = []
+    turned: number = 0
+
+    -- What still lies between the recording before and this one, number by number, and how fast that goes.
+    off: [number] = []
+    off_speed: [number] = []
+    left: Held = Held()
+    right: Held = Held()
+
+    -- Begins anew the next time, from where the feet are then.
+    fn stop(self) {
+        self.along = -1
+    }
+
+    -- One frame. `gains` is how much faster the body gets, `feet` where the two are and `hips` how far
+    -- the hips are turned from the look, if it only sets out now. It is `fresh` when nothing of the last steps is seen any more.
+    fn go(self, place: CFrame, velocity: Vector3, gains: Vector3, size: number, feet: [Tread], hips: number, fresh: bool, dt: number) -> Trodden {
+        let library = SHELF.read()
+        let one = METRE * size
+        let look = math.atan2(-place.LookVector.X, -place.LookVector.Z)
+        let speed = flat(velocity) / one
+        let begins = self.along < 0
+
+        if begins {
+            -- Who only just stopped goes on from there.
+            if fresh {
+                self.behind = Vector3.zero
+                self.speed = speed
+                self.last = table.create(WIDE, 0)
+            }
+
+            self.turned = if fresh { 0 } else { wrapped(self.yaw - look - hips) }
+            self.yaw = look + hips
+            self.off = table.create(WIDE, 0)
+            self.off_speed = table.create(WIDE, 0)
+            self.left = Held(was: flat(feet[1].at) / one + Vector3(0, feet[1].lift / one, 0))
+            self.right = Held(was: flat(feet[2].at) / one + Vector3(0, feet[2].lift / one, 0))
+        }
+
+        self.come_after(place.Position, speed, one, dt)
+        self.seconds += dt
+        self.looked += dt
+
+        if begins or self.looked >= LOOKS_EVERY or not self.goes_on(library) {
+            self.looked = 0
+            self.choose(library, speed, flat(gains) / one, look, size, begins, feet, place.Position)
+        }
+
+        -- A recording plays a little faster or slower, and its steps get a little longer, for whoever goes at a speed of
+        -- their own.
+        let picture = math.floor(self.along)
+        let mine = speed.Magnitude
+        let theirs = Vector3(library.at(picture, GOES), 0, library.at(picture, GOES + 1)).Magnitude * 2
+        let walks = mine < RUNS
+        let goal = if theirs > 0.3 { math.clamp((mine / theirs) ^ 0.6, 0.75, if walks { 1.55 } else { 1.35 }) } else { 1 }
+        let longer = if theirs > 0.3 { math.clamp(mine / math.max(theirs * goal, 0.3), 0.8, 1.32) } else { 1 }
+        self.rate = math.lerp(goal, self.rate, if begins { 0 } else { math.exp(-13 * dt) })
+        let rate = self.rate
+        self.longer = math.lerp(longer, self.longer, if begins { 0 } else { math.exp(-13 * dt) })
+        let turned = wrapped(look - self.yaw)
+        self.yaw += library.at(picture, GOES + 2) * 2 * rate * dt + math.sign(turned) * math.max(math.abs(turned) - 1, 0) * (1 - math.exp(-7.7 * dt)) + turned * 0.36 * dt
+
+        let row = self.shown(library, dt)
+        let down = library.at(picture, DOWN)
+        self.along += rate * RATE * dt
+
+        -- As the fighter's own place sees it.
+        let turn = wrapped(self.yaw - look)
+        let behind = place.VectorToObjectSpace(self.at - place.Position) / one
+        let hips = round(Vector3(row[1], row[2], row[3]), turn) + behind
+        let twist = turn + math.clamp(-turn, -1.2, 1.2) * 0.9
+        let (hx, hy, hz) = turned_by(turn, row, 4)
+        let (cx, cy, cz) = turned_by(twist, row, 7)
+        let way = if mine > 0.3 { round(speed / mine, -self.yaw) } else { Vector3.zero }
+
+        let past = (speed - round(Vector3(library.at(picture, GOES), 0, library.at(picture, GOES + 1)) * (2 * rate * self.longer), self.yaw)) * LEADS
+        let leads = if past.Magnitude > LEADS_MOST { past.Unit * LEADS_MOST } else { past }
+
+        Trodden(
+            row: [hips.X * 100, hips.Y * 100, hips.Z * 100, hx * 100, hy * 100, hz * 100, cx * 100, cy * 100, cz * 100],
+            arms: [arm_of(row, 0), arm_of(row, 1), arm_of(row, 2), arm_of(row, 3)],
+            left: self.tread(self.left, row, 0, down % 2 >= 1, way, leads, one, place.Position.Y, dt),
+            right: self.tread(self.right, row, 1, down >= 2, way, leads, one, place.Position.Y, dt),
+            yaw: self.yaw,
+        )
+    }
+
+    fn goes_on(self, library: Library) -> bool {
+        let here = math.floor(self.along)
+        here + 3 < 2 * library.count and library.begins_at(here)
+    }
+
+    -- The drawn body goes after its true place, as something heavy does that never swings over.
+    fn come_after(self, place: Vector3, speed: Vector3, one: number, dt: number) {
+        let off = self.behind * -1
+        let push = (speed + off * 5 - self.speed) * AFTER
+        self.speed += (if push.Magnitude > PUSHES { push.Unit * PUSHES } else { push }) * dt
+        let behind = off * -1 + self.speed * dt - speed * dt
+        self.behind = if behind.Magnitude > FALLS_BEHIND { behind.Unit * FALLS_BEHIND } else { behind }
+
+        -- The further behind, the less it shows, so that it never stops hard at its limit.
+        let far = self.behind.Magnitude
+        self.at = place + if far > 0.001 { self.behind.Unit * (BEHIND * one * math.tanh(far / BEHIND)) } else { Vector3.zero }
+    }
+
+    fn choose(self, library: Library, speed: Vector3, gains: Vector3, look: number, size: number, begins: bool, feet: [Tread], place: Vector3) {
+        let ask = table.create(ASKS, 0.0)
+        let here = math.floor(self.along)
+        let walks = speed.Magnitude < RUNS
+        let now = round(speed, -self.yaw)
+        let soon = round(speed + gains * 0.1, -self.yaw)
+        ask[1] = now.X * COUNTS_GOES
+        ask[2] = now.Z * COUNTS_GOES
+
+        for (n, ahead) in AHEAD.enumerate() {
+            ask[1 + 2 * n] = soon.X * ahead / RATE * COUNTS_AHEAD[n]
+            ask[2 + 2 * n] = soon.Z * ahead / RATE * COUNTS_AHEAD[n]
+        }
+
+        if begins {
+            for (n, foot) in feet.enumerate() {
+                let at = round(foot.at - place, -self.yaw) / (METRE * size)
+                feet_asked(|number, value| { ask[number] = value }, n - 1, Vector3(at.X, foot.lift / (METRE * size), at.Z), Vector3.zero)
+            }
+        } else {
+            for number in 9..20 {
+                ask[number] = library.ask(here, number)
+            }
+        }
+
+        let turn = wrapped(look - self.yaw)
+        let off = math.abs(wrapped(math.atan2(-speed.X, -speed.Z) - look))
+        let stays = if not begins and library.begins_at(here) { fits(library, here, ask, turn, off, walks, math.huge) } else { math.huge }
+
+        if self.seconds < STAYS and stays < math.huge and not begins {
+            return
+        }
+
+        var best = here
+        var least = if stays < math.huge { stays * BETTER - 0.004 } else { math.huge }
+
+        -- Whoever sets off to a side goes with the foot on that side: the other one stands, 1 the left one and 2 the right.
+        let across = soon.X / math.max(soon.Magnitude, 0.01)
+        let stands = if across < -0.35 { 2 } else if across > 0.35 { 1 } else { 0 }
+
+        let asks = library.asks
+        let far_x = ask[7]
+        let far_z = ask[8]
+
+        for i in if walks { library.walking } else { library.begins } {
+            -- Most of them go another way, and are not looked at any further.
+            let x = buffer.readf32(asks, (i * ASKS + 6) * 4) - far_x
+            let z = buffer.readf32(asks, (i * ASKS + 7) * 4) - far_z
+
+            if x * x + z * z < least and if begins { stands == 0 or library.at(i, DOWN) == stands } else { math.abs(i - here) > 5 } {
+                let cost = fits(library, i, ask, turn, off, walks, least)
+
+                if cost < least {
+                    least = cost
+                    best = i
+                }
+            }
+        }
+
+        if best != here {
+            self.change(library, best, begins, feet, place, METRE * size)
+        }
+    }
+
+    -- What the body was doing goes on: the gap in place and in speed fades out, instead of the body jumping over it.
+    fn change(self, library: Library, to: int, begins: bool, feet: [Tread], place: Vector3, one: number) {
+        let from = math.floor(self.along)
+        let share = self.along - from
+
+        for number in 1..GOES - 1 {
+            if begins {
+                self.off[number] = if number < FEET or number >= ARMS { self.last[number] - library.at(to, number) } else { 0 }
+                self.off_speed[number] = 0
+            } else {
+                let (was, went) = library.between(from, number, share)
+                let (now, goes) = library.between(to, number, 0)
+                self.off[number] += was - now
+                self.off_speed[number] += (went * self.rate - goes) * RATE
+            }
+        }
+
+        if begins {
+            self.off[5] += self.turned
+
+            for (n, foot) in feet.enumerate() {
+                let first = FEET + (n - 1) * 5
+                let at = round(foot.at - place, -self.yaw) / one
+                self.off[first] = at.X - library.at(to, first)
+                self.off[first + 1] = foot.lift / one - library.at(to, first + 1)
+                self.off[first + 2] = at.Z - library.at(to, first + 2)
+                self.off[first + 3] = wrapped(foot.yaw - self.yaw - library.at(to, first + 3))
+                self.off[first + 4] = foot.heel - library.at(to, first + 4)
+            }
+        }
+
+        self.along = to
+        self.seconds = 0
+    }
+
+    -- The picture now, with what is left of the ones before.
+    fn shown(self, library: Library, dt: number) -> [number] {
+        let picture = math.floor(self.along)
+        let share = self.along - picture
+        let row = table.create(WIDE, 0.0)
+        let fades = math.exp(-FADES * dt)
+        let rows = library.rows
+        let (a, b, c, d) = curve(share)
+
+        for number in 1..GOES - 1 {
+            let off = self.off[number]
+            let speed = self.off_speed[number]
+            let push = speed + FADES * off
+            let first = ((picture - 1) * WIDE + number - 1) * 4
+            let second = first + WIDE * 4
+            let third = second + WIDE * 4
+            let now = buffer.readf32(rows, first) * a + buffer.readf32(rows, second) * b + buffer.readf32(rows, third) * c + buffer.readf32(rows, third + WIDE * 4) * d
+            row[number] = now + off
+            self.off[number] = (off + push * dt) * fades
+            self.off_speed[number] = (speed - push * FADES * dt) * fades
+        }
+
+        self.last = row
+        row
+    }
+
+    -- A foot in the world, held where it came down.
+    fn tread(self, held: Held, row: [number], foot: int, down: bool, way: Vector3, leads: Vector3, one: number, ground: number, dt: number) -> Tread {
+        let first = FEET + foot * 5
+        var at = Vector3(row[first], math.max(row[first + 1], 0), row[first + 2])
+        let along = at.Dot(way)
+        at += way * (math.sign(along) * math.clamp(math.abs(along) * (self.longer - 1), -HELD, math.max(LONG - math.abs(along), 0)))
+        let shown = round(at, self.yaw) + flat(self.at) / one
+        let was = held.off
+        let stands = shown + was
+        held.waits = if down { held.waits + dt } else { 0 }
+        held.left = held.left and down
+        let quick = (stands - held.was).Magnitude / dt
+
+        -- The next recording may have a foot down that is still on its way: that one lands first.
+        if down and not held.left and (held.at != nil or ((quick < LANDS or held.waits > LANDS_IN) and stands.Y < LANDS_FROM)) {
+            let to = if let stands = held.at { stands } else { flat(shown + held.off) }
+            held.seconds = if held.at == nil { dt } else { held.seconds + dt }
+            held.at = to
+            let want = to - shown
+            let under = flat(to - flat(self.at) / one)
+
+            if flat(want).Magnitude > HELD or (under.Magnitude > REACHES and under.Dot(self.speed) < 0) {
+                held.at = nil
+                held.left = true
+            } else {
+                let t = eased(math.min(held.seconds / HOLDS_IN, 1))
+                let share = 1 - (1 - t) ^ (60 * dt)
+                held.off += held.speed * (dt * (1 - share))
+                held.off += (want - held.off) * share
+                held.speed = (held.off - was) / dt
+            }
+        } else {
+            held.at = nil
+        }
+
+        if held.at == nil {
+            let off = held.off - leads
+            let push = held.speed + off * FOOT_FADES
+            let fades = math.exp(-FOOT_FADES * dt)
+            held.speed = (held.speed - push * (FOOT_FADES * dt)) * fades
+            held.off = leads + (off + push * dt) * fades
+        }
+
+        let stands = shown + held.off
+        held.was = stands
+
+        Tread(
+            at: Vector3(stands.X * one, ground, stands.Z * one),
+            yaw: self.yaw + row[first + 3],
+            heel: row[first + 4],
+            lift: math.max(stands.Y, 0) * one,
+            down: held.at != nil,
+        )
+    }
+}
+
+fn arm_of(row: [number], n: int) -> CFrame {
+    let first = ARMS + n * 3
+    let x = row[first]
+    let y = row[first + 1]
+    let z = row[first + 2]
+    CFrame(0, 0, 0, x, y, z, math.sqrt(math.max(1 - x * x - y * y - z * z, 0)))
+}
+
+-- Three numbers of a turn, turned further about the way up.
+fn turned_by(turn: number, row: [number], first: int) -> (number, number, number) {
+    let at = Vector3(row[first], row[first + 1], row[first + 2])
+    let own = if at.Magnitude < 1e-4 { CFrame() } else { CFrame.fromAxisAngle(at.Unit, at.Magnitude) }
+    let (axis, angle) = (CFrame.fromOrientation(0, turn, 0) * own).ToAxisAngle()
+    let way = axis * angle
+    (way.X, way.Y, way.Z)
+}
+
+-- How badly a picture fits, or anything above `least` as soon as it is worse than that.
+fn fits(library: Library, picture: int, ask: [number], turn: number, off: number, walks: bool, least: number) -> number {
+    if walks and not library.walks[picture + 1] {
+        return math.huge
+    }
+
+    let asks = library.asks
+    let first = picture * ASKS * 4
+    var cost = 0.0
+
+    for number in 1..ASKS - 3 {
+        let gap = buffer.readf32(asks, first + number * 4 - 4) - ask[number]
+        cost += gap * gap
+    }
+
+    if cost >= least {
+        return cost
+    }
+
+    for number in ASKS - 2..ASKS {
+        let gap = wrapped(turn - library.ask(picture, number))
+        let far = math.max(math.abs(gap) - 0.75, 0)
+        cost += 0.75 * far * far + 0.02 * gap * gap
+    }
+
+    if walks {
+        let way = library.ways[picture + 1]
+        cost += if way == "side" and (off < 0.9 or off > 2.3) { 0.6 } else if way == "ahead" and off > 1.75 { 0.5 } else { 0 }
+    }
+
+    cost
+}

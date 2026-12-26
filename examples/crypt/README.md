@@ -47,6 +47,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [strokes.rivet](strokes.rivet) | How a body goes in each blow, in a fall and in coming up, as numbers measured from recordings of people |
 | [reel.rivet](reel.rivet), [recorded.rivet](recorded.rivet) | A blow as a recorded person made it, and how it fills the time of a move. The recordings themselves are only in a built place: they may be used and not handed on |
 | [carriage.rivet](carriage.rivet), [feet.rivet](feet.rivet) | How a fighter carries their body, from what they do; where their feet stand, which never slide |
+| [treads.rivet](treads.rivet), [walked.rivet](walked.rivet) | The knight's steps, chosen ten times a second from a minute and a half of recorded people |
 | [pose.rivet](pose.rivet), [builds.rivet](builds.rivet), [figure.rivet](figure.rivet) | Every bone worked out from that, how long each body's bones are, and all of it from frame to frame, with its tests in [figured.rivet](figured.rivet) |
 | [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet) | The fighters on the screen, and what each end of a blow looks like |
 | [sounds.rivet](sounds.rivet) | Every sound, how loud it is and how far it carries, and what each kind of fighter sounds of |

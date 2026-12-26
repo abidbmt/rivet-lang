@@ -3,6 +3,7 @@ use rivet.spring.{eased}
 use rivet.steps.{hips_to, hips_turned, run_share, shuffles, sideways, stride_at}
 use numbers.{METRE}
 use pose.{Print, Row}
+use treads.{Tread, Treads, Trodden}
 
 -- Where the feet of a fighter stand. A foot that is down stays where it is until its step comes, so it never slides:
 -- walking, a step goes to where the body will be; in a blow, to where the blow wants the foot.
@@ -22,6 +23,9 @@ struct Foot {
     from: Vector3 = Vector3.zero
     step: number = -1
     lift: number = 0
+
+    -- Seconds since it came down.
+    landed: number = 1
 }
 
 pub struct Feet {
@@ -45,6 +49,11 @@ pub struct Feet {
 
     -- Which foot came down in this frame, or 0.
     lands: number = 0
+
+    -- For whom recorded steps are chosen: those steps, the body in them now, and how much of it is shown, 0 to 1.
+    treads: Treads? = nil
+    trodden: Trodden? = nil
+    treading: number = 0
 }
 
 -- Where the fighter is, how they go, and what their feet should do.
@@ -52,6 +61,9 @@ pub struct Goes {
     place: CFrame
     velocity: Vector3
     size: number
+
+    -- How much faster they get, or slower.
+    gains: Vector3 = Vector3.zero
 
     -- The stance they should stand in: a row of strokes.rivet.
     stance: Row
@@ -73,6 +85,9 @@ let FIGHTS = 0.75
 -- How much of its way in the air the first foot has behind it at once.
 let FIRST = 0.3
 
+-- Nobody turns their hips further from the look, in radians.
+let HIPS = 1.1
+
 -- Nobody turns their hips faster, in radians a second.
 let TURNS = 5
 
@@ -92,6 +107,9 @@ let FAST = 9
 -- In a run it goes over the ground two and a half times as fast as the body, as a runner's does.
 let SWINGS = 2.5
 let LIFTS = 3
+
+-- The same foot isn't heard again so soon: one recording may have it down just before the next one does.
+let LANDS_AGAIN = 0.2
 
 -- No heel goes up or down faster, in radians a second.
 let ROLLS = 13
@@ -203,6 +221,34 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     roll(foot, -pitch * toward, dt)
 }
 
+fn tread_of(foot: Foot) -> Tread {
+    Tread(at: foot.at, yaw: foot.yaw, heel: foot.heel, lift: foot.lift, down: foot.step < 0)
+}
+
+-- One frame of recorded steps.
+fn tread(feet: Feet, treads: Treads, goes: Goes, yaw: number, fresh: bool, dt: number) {
+    let trodden = treads.go(goes.place, goes.velocity, goes.gains, goes.size, [tread_of(feet.left), tread_of(feet.right)], feet.hips, fresh, dt)
+
+    for (foot, now) in [(feet.left, trodden.left), (feet.right, trodden.right)] {
+        foot.landed += dt
+
+        if now.down and foot.step >= 0 and foot.landed > LANDS_AGAIN {
+            feet.lands = foot.side
+            foot.landed = 0
+        }
+
+        foot.at = now.at
+        foot.yaw = now.yaw
+        foot.heel = now.heel
+        foot.lift = now.lift
+        foot.from = now.at
+        foot.step = if now.down { -1 } else { 0.2 }
+    }
+
+    feet.hips = math.clamp(turn_from(yaw, trodden.yaw), -HIPS, HIPS)
+    feet.trodden = trodden
+}
+
 -- Whether who sets off goes with the left foot first: to a side the foot on that side, or else the one further behind.
 fn left_first(feet: Feet, way: Vector3, yaw: number) -> bool {
     let across = way.Unit.Dot(CFrame.fromOrientation(0, yaw, 0).RightVector)
@@ -243,6 +289,7 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
             }
         } else {
             foot.heel *= math.exp(-18 * dt)
+            foot.lift = math.max(foot.lift - LIFTS * METRE * dt, 0)
 
             -- In a long lunge the toes behind are drawn after. A foot ahead stands where the body still goes to.
             let here = flat(foot.at - goes.place.Position)
@@ -305,7 +352,14 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
     feet.walking = math.lerp(if walks { 1 } else { 0 }, feet.walking, math.exp(-9 * dt))
     feet.running = run_share(goes.velocity.Magnitude / METRE, goes.size)
 
-    if walks {
+    let fresh = feet.treading < 0.02
+    feet.treading = math.lerp(if walks and feet.treads != nil { 1 } else { 0 }, feet.treading, math.exp(-9 * dt))
+
+    let recorded = if walks { feet.treads } else { nil }
+
+    if let treads = recorded {
+        tread(feet, treads, goes, yaw, fresh, dt)
+    } else if walks {
         let points = yaw + feet.hips
         let across = goes.velocity.Unit.Dot(CFrame.fromOrientation(0, points, 0).RightVector)
         let aside = if feet.backwards { 1 } else { math.abs(across) }
@@ -333,6 +387,10 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
         walk(feet, feet.left, feet.right, goes, points, dt, seconds)
         walk(feet, feet.right, feet.left, goes, points, dt, seconds)
     } else {
+        if let treads = feet.treads {
+            treads.stop()
+        }
+
         stand(feet, goes, yaw, dt)
     }
 
@@ -341,7 +399,7 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
     for foot in [feet.left, feet.right] {
         foot.at = Vector3(foot.at.X, goes.place.Position.Y, foot.at.Z)
 
-        if foot.step < 0 {
+        if foot.step < 0 and feet.treads == nil {
             foot.lift = math.max(foot.lift - LIFTS * METRE * dt, 0)
         }
     }

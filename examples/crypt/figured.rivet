@@ -11,6 +11,9 @@ use streak.{Trace, arc_of}
 
 -- Tests of the figures: what is drawn is what the fight judges by, and feet stand where they stand.
 
+-- Recorded people who walk as fast as the knight have their feet so far apart, in metres.
+let RECORDED_APART = 1.15
+
 fn alone(kind: int) -> (Host[Near, Own, Kept, Hands, Noise], Fighter) {
     let server = host(rules)
     let man = server.add()
@@ -173,7 +176,8 @@ test("who sets off to a side goes with the foot on that side, and nobody does th
                 server.turn()
                 let _ = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
                 first = if first == 0 { body.feet.lands } else { first }
-                expect((body.feet.left.at - body.feet.right.at).Magnitude < METRE * body.build.size * 1.02)
+                let apart = if body.feet.treads == nil { 1.02 } else { RECORDED_APART }
+                expect((body.feet.left.at - body.feet.right.at).Magnitude < METRE * body.build.size * apart)
             }
 
             if way.X != 0 {
@@ -326,4 +330,39 @@ test("a recorded blow is laid over the time that a move has") {
     expect(math.abs(math.deg(turned) - 60) < 0.01)
     expect(arms.hand == CFrame())
     expect(arms_hold(move, move.winds) == 1 and arms_hold(move, move.winds + move.cuts + move.recovers) == 0)
+}
+
+-- Recorded people who turn on their heel move a foot with up to 220 metres a second squared, and these with twice that.
+let JOLTS = 450 * METRE
+
+test("the knight's steps never jump, whichever way he turns, and his body stays at its place") {
+    let (server, man) = alone(1)
+    let body = figure(KINDS[1], man.near.at)
+    let was = [Vector3.zero, Vector3.zero]
+    let went = [Vector3.zero, Vector3.zero]
+
+    for frame in 1..8 * RATE {
+        let way = frame // 45 * 2.4
+        man.hands.fight.there = true
+        man.hands.fight.run = frame // 90 % 2 == 1
+        man.hands.fight.walk = if frame // 45 % 5 == 4 { Vector2.zero } else { Vector2(math.sin(way), math.cos(way)) }
+        server.turn()
+        let _ = body.frame(KINDS[1], man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+
+        for (i, foot) in [body.feet.left, body.feet.right].enumerate() {
+            let at = foot.at + Vector3(0, foot.lift, 0)
+            let goes = (at - was[i]) * RATE
+
+            if frame > 3 {
+                expect((goes - went[i]).Magnitude * RATE < JOLTS)
+            }
+
+            was[i] = at
+            went[i] = goes
+        }
+
+        if let treads = body.feet.treads {
+            expect(treads.along < 0 or (treads.at - man.near.at).Magnitude < 0.16 * METRE)
+        }
+    }
 }
