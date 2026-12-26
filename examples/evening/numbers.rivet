@@ -117,9 +117,12 @@ pub struct Fighting {
     -- The share of a way round them that they may see, the seconds it may take, and how long those who went round fire
     -- from the side before all go in, at least, and at most while more than a few of theirs are left.
     shows: number = 0.5
-    round_in: number = 120
+    round_in: number = 65
     shakes: number = 10
-    shakes_most: number = 25
+    shakes_most: number = 15
+
+    -- And after how many seconds without a word they say that they are still on their way.
+    reports: number = 10
 
     -- A man on the move stops for an enemy this near, in metres.
     meets: number = 14

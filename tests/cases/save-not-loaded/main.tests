@@ -1,4 +1,4 @@
 ok    a save that doesn't load is no new player's
-ok    a player whose save hasn't loaded in a minute is asked to join again
+ok    a player whose save hasn't loaded in a minute and a half is asked to join again
 ok    in an outage players who are here play on, and what they do is saved after it
 3 tests: 3 passed, 0 failed

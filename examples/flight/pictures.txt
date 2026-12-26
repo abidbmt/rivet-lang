@@ -1,0 +1,8 @@
+# Six pictures of each build, always the same, to lie beside the last build's: python3 tools/watch.py examples/flight --six
+# The second at which each is taken, its camera, and what one sees. Change none without a reason: the last build's was taken here.
+24  the game's  what a new player sees first
+29  on Body from 40 8 10  the F-16 from its right side
+34  on Body from 22 8 -40  the F-16 from ahead
+39  on Body from 12 6 45  the engine and the tail
+44  on Body from 0 60 5  the F-16 from above, with the ground below
+49  on Body from -9 3 -22  the cockpit and the pilot

@@ -6,6 +6,16 @@ hash = "e07fa2c5dec3a49836e54c2da2f06ff8caf224e5cc01caa7988ed6a6c9b9f97e"
 id = 119692415295415
 
 [[asset]]
+file = "art/place/chipped.png"
+hash = "6231e09cc22226af26476872212410d154e9184fe650bd9878899a274fb44283"
+id = 90378282279732
+
+[[asset]]
+file = "art/place/crater.png"
+hash = "38154b9c9da2eb87647b43d9089cae5882ee173111ceded3cae73c9421edbe97"
+id = 87596265886642
+
+[[asset]]
 file = "art/place/grain/bark-color.jpg"
 hash = "5b88ab5e40f2a5a0777e883bc13bb2fb1371622b349fa3781c896bcc3c0cd120"
 id = 72613435823232
@@ -156,6 +166,11 @@ hash = "de00c40a5b0937dbdbb6d5ac9a858ccf37c5df7269135bd39fafd27383a2ed86"
 id = 113160648742146
 
 [[asset]]
+file = "art/place/hole.png"
+hash = "c47d018087a871abe87e8373c1c3d377445b258aa1852e939bddeb526daea57f"
+id = 97160076649591
+
+[[asset]]
 file = "art/place/house.glb"
 hash = "0b58fc3ecbf3ac5da6be2184bac73fda14850fb336ebb6693324f71beb9c4fc4"
 id = 129559875360191
@@ -204,6 +219,11 @@ id = 80193866611033
 file = "art/place/sky/up.jpg"
 hash = "7697934cd211e8c278185512e9572ce9bdf07dc9f027c182276a152aef460ef2"
 id = 73768186085099
+
+[[asset]]
+file = "art/place/torn.png"
+hash = "d630ce5a2427923b2639a0e3ce8875eef4615b89f594bc21996ce169441ca2e1"
+id = 84231866066603
 
 [[mesh]]
 id = 70817619206102

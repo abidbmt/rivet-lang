@@ -216,16 +216,13 @@ pub fn get_out(who: Mover) {
     man.wounds.take(.Legs, ROUGH * man.body.velocity.Magnitude ^ 2)
 }
 
--- A place in a vehicle that somebody can take.
+-- The first place in a vehicle that somebody can take: an empty one, or one that a program keeps taken. Programs come one a
+-- second, so which of the two it is just now says nothing.
 pub fn free(mover: Mover, vehicle: Vehicle) -> int? {
     for place in 1..vehicle.places.len() {
-        if sits_in(mover, place) == nil {
-            return place
-        }
-    }
+        let there = sits_in(mover, place) ?? return place
 
-    for place in 1..vehicle.places.len() {
-        if makes_room(sits_in(mover, place)!) {
+        if makes_room(there) {
             return place
         }
     }

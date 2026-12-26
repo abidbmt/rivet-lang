@@ -466,7 +466,7 @@ fn go_in(evening: Evening, ways: Ways, man: Trooper, foes: [Known], goal: Vector
     }
 
     -- Those who are near go first. The others keep them down until hardly anybody fires.
-    let patience = numbers.fighting.patience * nature * if left < 60 { 1 } else { 2.5 }
+    let patience = numbers.fighting.patience * nature * if left < NEAR_LINE + 15 { 1 } else { 2.5 }
     let been = clock - man.placed
 
     if going * 3 >= all or been < 3 or clock - man.sought < 3 or waits_for(evening, man) or (not hardly_fire(evening, foes) and been < patience) {
@@ -575,6 +575,11 @@ fn see_round(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], fo
         squad.told_there = true
         squad.there_at = evening.clock
         order(evening, squad, team[1], "We are in place! We have them from the side!")
+    }
+
+    -- The others lie and fire meanwhile. They hear that it goes on.
+    if team.len() > 1 and not squad.told_there and evening.clock - squad.said > numbers.fighting.reports {
+        order(evening, squad, team[1], "We aren't there yet. Keep them down!")
     }
 
     if team.len() < 2 and lasts < 20 {

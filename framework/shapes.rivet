@@ -18,7 +18,7 @@ use rivet.bullet.{Limb}
 use rivet.spring.{eased}
 use rivet.person.{Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
-use rivet.feet.{Feet, HIPS, forth, lands_ahead, lifted, rolled, standing, stands_for, way_of}
+use rivet.feet.{Feet, HIPS, forth, goes_back, lands_ahead, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
 use rivet.figure.{Goals, follow, hung, lower, smooth, under, upper}
@@ -145,17 +145,18 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
             let aside = near.body.aside()
             let runs = run_share(speed) * (1 - aside)
             let share = stands_for(speed, aside)
+            let backs = goes_back(flat.Unit, turn.LookVector)
             let stride = body.how.walking.stride(near.body) * METRE
-            let lands = lands_ahead(runs) * share
+            let lands = lands_ahead(runs, backs) * share
             let swings = phase > share
             let t = if swings { (phase - share) / (1 - share) } else { phase / share }
 
             -- A foot in the air goes a whole stride, and the body goes on under it meanwhile.
-            let ahead = if swings { lands - share + forth(t, speed) - t * (1 - share) } else { lands - phase }
-            let (pitch, lift) = if swings { lifted(t, speed, runs, down) } else { (rolled(t, runs), 0) }
+            let ahead = if swings { lands - share + forth(t, speed, backs) - t * (1 - share) } else { lands - phase }
+            let (pitch, lift) = if swings { lifted(t, speed, runs, down, backs) } else { (rolled(t, runs, backs), 0) }
             let under = Vector3(hips.X - body.feet.X, 0, hips.Z - body.feet.Z) * (1 - 0.45 * down)
             let print = body.feet + under + flat.Unit * (ahead * stride) + turn * Vector3(side * 0.42, lift, 0)
-            ankle = (turn * CFrame.Angles(pitch * (1 - aside), 0, 0) + print) * mirrored(ANKLE_AT, side)
+            ankle = (turn * CFrame.Angles(pitch * math.lerp(1 - aside, 1, backs), 0, 0) + print) * mirrored(ANKLE_AT, side)
         }
 
         if near.body.prone > 0 {

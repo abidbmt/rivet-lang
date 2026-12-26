@@ -214,22 +214,35 @@ test("a leader drives supply out, builds a base, and the army spawns there") {
     expect((chest(bo) - built!.Position).Magnitude < 15)
 }
 
--- A full server: 100 a side, fighting at every point, a shot every frame from each side.
--- `rivet test --verbose` prints the bytes each player is sent. On Roblox, whose clock is
--- real, it also prints the server's work a frame: one second of main.rivet's frames and
--- timers, called in a row.
+-- Where the soldier `i` of a full server stands: 100 a side, some at every point.
+fn post(i: int) -> Vector3 {
+    let ahead = if i % 2 == 0 { -40 } else { 40 }
+    point_at(i % POINTS + 1) + Vector3((i // 10 % 10) * 6 - 27, 0, ahead + (i // 100) * 6)
+}
+
+-- A full server, whose players all come at once: 100 a side, fighting at every point, a shot
+-- every frame from each side. `rivet test --verbose` prints the bytes each player is sent.
+-- On Roblox, whose clock is real, it also prints the server's work a frame: one second of
+-- main.rivet's frames and timers, called in a row.
 test("a full server of 200 fights over every point") {
     start_match()
     let crowd: [Player] = []
+    let opened = os.clock()
 
     for i in 1..200 {
-        let side: Side = if i % 2 == 0 { .North } else { .South }
-        let point = point_at(i % POINTS + 1)
-        let ahead = if side == .North { -40 } else { 40 }
-        let at = point + Vector3((i // 10 % 10) * 6 - 27, 0, ahead + (i // 100) * 6)
-        let player = await join("Soldier {i}", at: at + Vector3(0, 3, 0))
-        field(player, at, side: side)
-        crowd.push(player)
+        spawn {
+            crowd.push(await join("Soldier {i}", at: post(i) + Vector3(0, 3, 0)))
+        }
+    }
+
+    while crowd.len() < 200 and os.clock() - opened < 10 {
+        await task.wait()
+    }
+
+    expect(crowd.len() == 200)
+
+    for (i, player) in crowd.enumerate() {
+        field(player, post(i), side: if i % 2 == 0 { .North } else { .South })
     }
 
     for i in 1..200 {

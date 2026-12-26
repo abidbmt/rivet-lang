@@ -265,6 +265,11 @@ fn lead_truck() {
     var to = if ahead.len() > 0 { front } else { goal().at }
 
     if ahead.len() > 0 {
+        -- As long as there is no car of ours, it leaves the front to the next one.
+        if cars().len() == 0 {
+            to -= way * FOLLOWS
+        }
+
         for car in cars() {
             let x = car.motion.at.X - way * FOLLOWS
             to = if x * way < to * way { x } else { to }

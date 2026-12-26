@@ -542,7 +542,7 @@ pub struct Hand {
 }
 
 -- What a bullet does to stone, wood or steel: a mark, the dust and the chips that come off, and the sound.
-client fn blow_on(carbine: Carbine, kind: string, sound: Recording) -> Effect {
+client fn blow_on(carbine: Carbine, kind: string, sound: Recording, wide: number) -> Effect {
     let off: [Burst] = []
 
     for child in carbine.FindFirstChild("Hit-{kind}")!.GetDescendants() {
@@ -551,9 +551,12 @@ client fn blow_on(carbine: Carbine, kind: string, sound: Recording) -> Effect {
         }
     }
 
+    let mark = (carbine.FindFirstChild("Hole-{kind}") as? BasePart)!.Clone()!
+    mark.Size = Vector3(wide, wide, mark.Size.Z)
+
     Effect(
         bursts: off,
-        scar: Scar(like: (carbine.FindFirstChild("Hole-{kind}") as? BasePart)!),
+        scar: Scar(like: mark),
         sound: |at| play(sound, at),
     )
 }
@@ -686,11 +689,14 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         reload_empty: read(clips.reload_empty),
         look: read(clips.look),
         rest: pose(idle, 0)[GUN].Inverse(),
+
+        -- So many studs wide are the marks. The hole in the middle is a quarter of that, 2.5 cm in wood: at a real one's size
+        -- a mark on a wall across the room was four pixels.
         struck: [
-            "earth": blow_on(carbine, "stone", sounds.earth ?? sounds.stone),
-            "stone": blow_on(carbine, "stone", sounds.stone),
-            "wood": blow_on(carbine, "wood", sounds.wood),
-            "steel": blow_on(carbine, "steel", sounds.steel),
+            "earth": blow_on(carbine, "stone", sounds.earth ?? sounds.stone, 0.24),
+            "stone": blow_on(carbine, "stone", sounds.stone, 0.5),
+            "wood": blow_on(carbine, "wood", sounds.wood, 0.36),
+            "steel": blow_on(carbine, "steel", sounds.steel, 0.24),
         ],
         wounded: Effect(matters: .Much, bursts: INTO_CLOTH, sound: |at| play(sounds.wound, at), no_smaller: 30 * METRE),
     )
