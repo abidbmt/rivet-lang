@@ -16,6 +16,9 @@ pub struct Aim {
     carry: Vector3
     carry_speed: Vector3
 
+    -- How far the muzzle is up from the ready, 0 to 1.
+    level: number
+
     -- How steps, bullets that hit or passed, and the switch still jar it, in degrees.
     jar: Vector3
 
@@ -27,7 +30,7 @@ pub struct Aim {
 
 -- Steps kept of everybody, and the bytes of one.
 let STEPS = 5 * RATE + 10
-let SIZE = 32
+let SIZE = 36
 
 -- What one is in each number.
 let TURN = 32767 / math.pi
@@ -69,6 +72,7 @@ arena.after.push(|tick| {
         buffer.writei16(ring, at + 26, whole(body.velocity.X * SPEED))
         buffer.writei16(ring, at + 28, whole(body.velocity.Z * SPEED))
         buffer.writei16(ring, at + 30, whole(body.stride % 1 * 32767))
+        buffer.writei16(ring, at + 32, whole(hold.level.at.X * SHARE))
     }
 })
 
@@ -95,6 +99,7 @@ pub fn aim_at(aims: buffer, till: int, tick: number) -> Aim {
         stride: (was.stride + (next.stride - was.stride) % 1 * share) % 1,
         carry: was.carry.Lerp(next.carry, share),
         carry_speed: (next.carry - aim_of(aims, math.max(first - 1, 0)).carry) * (RATE / 2),
+        level: math.lerp(was.level, next.level, share),
         jar: was.jar.Lerp(next.jar, share),
         breath: was.breath + short(next.breath - was.breath) * share,
         drift: math.lerp(was.drift, next.drift, share),
@@ -112,6 +117,7 @@ fn aim_of(aims: buffer, i: int) -> Aim {
         stride: read(15) / 32767,
         carry_speed: Vector3.zero,
         carry: Vector3(read(2) / SHARE, read(3) / SHARE, read(4) / DEGREE),
+        level: read(16) / SHARE,
         jar: Vector3(read(10), read(11), read(12)) / DEGREE,
         breath: read(5) / TURN,
         drift: buffer.readf32(aims, i * SIZE + 12),

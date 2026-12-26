@@ -34,7 +34,7 @@ use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
 use rivet.metre.{METRE}
 use rivet.spring.{Spring, eased, settled}
-use rivet.upper.{crawling, footfall, gun_crawls, gun_down, hand_at, hand_crawls, head_at_change, head_at_look, head_in_run, on_ground, on_wall, over_wall, pumped, to_ground, uneven}
+use rivet.upper.{across_hands, crawling, footfall, gun_crawls, gun_down, hand_at, hand_crawls, head_at_change, head_at_look, head_in_run, on_ground, on_wall, over_wall, pumped, to_ground, uneven}
 use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
 let DT = 1 / RATE
@@ -142,6 +142,10 @@ pub struct Gun {
     one_move: Vector3 = Vector3(1.19, -1.275, -0.8075)
     one_handed: number = 0
 
+    -- While nothing is aimed at, the muzzle is down, the stock still at the shoulder: both added to `hip`.
+    ready_turn: Vector3 = Vector3.zero
+    ready_move: Vector3 = Vector3.zero
+
     -- In the right hand over the ground, of somebody who crawls or is on the way down: against their own place there, as
     -- (right, up, back). It lies on its side across the forearm, its muzzle off the ground.
     crawl_turn: Vector3 = Vector3(6, 48, 62)
@@ -193,7 +197,26 @@ pub struct Handling {
     shooting: Shooting = Shooting()
     gun: Gun = Gun()
     sight: Sight = Sight()
+
+    -- A trial until it is whole: the player's own body is the one that others see, and both hold the rifle in the same way.
+    one_body: bool = false
+
+    -- With all that the trial changes.
+    fn as_one(self) -> Handling {
+        let how = self.copy()
+        how.one_body = true
+        how.gun = self.gun.copy()
+        how.gun.hip = Vector3(-0.425, 1.122, 0.612)
+        how.gun.ready_turn = Vector3(-15, 0, 0)
+        how.gun.ready_move = Vector3(0, 0.1, -0.17)
+        how.walking = self.walking.copy()
+        how.walking.crawl_pace = 0.6
+        how
+    }
 }
+
+-- The gun's own middle, from the one a soldier's hands go by.
+pub let MIDDLE = CFrame(0, 0.08775, 0.08)
 
 -- What the hands do with the gun.
 pub enum Grip {
@@ -250,7 +273,7 @@ pub struct Hold {
     @sent(never)
     hang: Spring = Spring()
 
-    -- How far down the knees were in the last step.
+    -- How far down the knees were in the last step. In `seen_hold`, how far down to the ground the body was.
     @sent(never)
     knelt: number = 0
 
@@ -269,6 +292,13 @@ pub struct Hold {
     -- From 0 to 1: how much the gun is in the right hand alone (X).
     @sent(never)
     single: Spring = Spring()
+
+    -- From 0 to 1: how far the muzzle is up from the ready (X), and for how many seconds more it stays there.
+    @sent(never)
+    level: Spring = Spring()
+
+    @sent(never)
+    stays_level: number = 0
 
     @sent(never)
     head: Spring = Spring()
@@ -426,6 +456,11 @@ pub struct Rifle {
     }
 }
 
+-- Whoever pulls the trigger with the muzzle down has it up in four steps, and the round leaves then. For so many seconds it
+-- stays up.
+let LEVEL_FOR = 1.6
+let LEVEL = 0.9
+
 -- One step, after the body's own. `seed` is the thing's id, and `tick` the step's.
 pub fn handle[G: Walls](
     rifle: Rifle,
@@ -450,6 +485,10 @@ pub fn handle[G: Walls](
         let side = if rifle.hold.drift % 2 < 1 { 1 } else { -1 }
         arms.shaken = math.min(arms.shaken + aiming.shaken_by * blow, 1)
         rifle.jar(Vector3(1, 0.6 * side, side) * (aiming.flinch * blow))
+    }
+
+    if arms.grip is .Ready and may == .All and (hands.trigger or hands.fire.waits()) {
+        rifle.hold.stays_level = LEVEL_FOR
     }
 
     rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT, step: true)
@@ -508,7 +547,7 @@ pub fn handle[G: Walls](
                 if hands.fire.take() {
                     did = .Dry
                 }
-            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
+            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All and (not how.one_body or rifle.hold.level.at.X > LEVEL) {
                 let _ = hands.fire.take()
                 rifle.next += 60 / how.shooting.per_minute
                 let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)
@@ -738,6 +777,7 @@ pub fn carried[G: Walls](
     let rises = body.prone < 0.35 and not hands.prone
     let single = if climbing or (crawls and not rises) { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
     hold.single = settled(was.single, if climbing { 45 } else { 11 }, 0.75, Vector3(single * aiming.weight, 0, 0), dt)
+    levels(hold, arms, dt)
     hold.head = settled(was.head, 10, 0.9, head, dt)
     hold.kick = settled(was.kick, math.lerp(40, 60, aim), math.lerp(0.55, 0.72, aim), Vector3.zero, dt)
     hold.climb = settled(hold.climb, shooting.climb_back, 1, Vector3.zero, dt)
@@ -763,22 +803,92 @@ pub fn carried[G: Walls](
     hold
 }
 
+-- The muzzle comes up at once for a shot, with the gun on the way to the eye, and for the most part while the hands work.
+fn levels(hold: Hold, arms: Arms, dt: number) {
+    let shoots = hold.stays_level > 0
+    let to = if shoots { 1 } else { math.max(hold.raise.at.X, if arms.grip is .Ready { 0 } else { 0.85 }) }
+    hold.stays_level = math.max(hold.stays_level - dt, 0)
+    hold.level = settled(hold.level, if shoots { 65 } else if to > hold.level.at.X { 9 } else { 5 }, 1, Vector3(to, 0, 0), dt)
+}
+
+-- The hold of somebody else, from what everybody is told of them: how they carry the gun, and what the body does with it.
+-- `up` is how far a wall pushes the muzzle up, in degrees.
+pub fn seen_hold(hold: Hold, body: Walker, arms: Arms, up: number, shoots: bool, how: Handling, dt: number) {
+    let climbs = body.climb != nil
+    let crawls = body.prone > 0 and (body.prone < 1 or arms.low)
+    let low = climbs or crawls or arms.low
+
+    -- Getting up, the other hand is back on the gun before the knee is.
+    let rises = body.prone < 0.35 and body.prone < hold.knelt
+    hold.knelt = body.prone
+    hold.stays_level = if shoots { LEVEL_FOR } else { hold.stays_level }
+    hold.raise = settled(hold.raise, 45, 1, Vector3(if arms.aims { 1 } else { 0 }, if low { 1 } else { 0 }, up), dt)
+    hold.carry = settled(hold.carry, how.aiming.raise + 2 * body.crouch, 0.94, hold.raise.at, dt)
+    levels(hold, arms, dt)
+
+    let walks = body.velocity / (how.walking.walk_speed * METRE)
+    hold.lean = settled(hold.lean, 10, 0.7, Vector3(walks.Dot(right_of(body.yaw)), walks.Dot(ahead_of(body.yaw)), 0), dt)
+    hold.tip = settled(hold.tip, 12, 0.95, Vector3(body.lean, 0, 0), dt)
+    hold.bow = settled(hold.bow, 11, 0.9, bows(body, arms, how), dt)
+    let runs = eased((hold.lean.at.Magnitude - 1.05) / 0.5) * how.gun.one_handed
+    let single = if climbs or (crawls and not rises) { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
+    hold.single = settled(hold.single, if climbs { 45 } else { 11 }, 0.75, Vector3(single, 0, 0), dt)
+    hold.breath = (hold.breath + dt * 1.5) % (TAU * 100)
+    hold.drift += dt
+}
+
+-- What somebody bows by, without the way there.
+pub fn bows(body: Walker, arms: Arms, how: Handling) -> Vector3 {
+    let crawls = body.prone > 0 and (body.prone < 1 or arms.low)
+    if let (bow, _) = bends(body, crawls, true, how) { bow } else { Vector3.zero }
+}
+
+-- From 0 to 1: how far the muzzle is down, for who stands or kneels, looks for nobody and has no wall before them.
+fn at_ready(body: Walker, hold: Hold) -> number {
+    let carry = hold.carry.at
+    let holds = (1 - math.clamp(carry.X, 0, 1)) * (1 - math.clamp(carry.Y, 0, 1)) * (1 - math.clamp(carry.Z / 90, 0, 1))
+    holds * (1 - math.clamp(hold.level.at.X, 0, 1)) * (1 - eased(math.min(body.prone * 3, 1)))
+}
+
+-- Who looks down at their feet doesn't point the rifle at them: past so many radians it goes only a fifth of the way along.
+let LOOKS_DOWN = 0.45
+
+fn before(eye: CFrame, rests: number) -> CFrame {
+    let (looks, _, _) = eye.ToOrientation()
+    eye * CFrame.Angles(math.max(-looks - LOOKS_DOWN, 0) * 0.8 * rests, 0, 0)
+}
+
 -- From 0 to 1: how much somebody who lies is on their way. The body sets off and stops at once, the arms don't.
 fn crawled(body: Walker, hold: Hold) -> number {
     eased(hold.lean.at.Magnitude / 0.2) * eased(body.prone * 5 - 4)
+}
+
+-- On the elbows the eye is so much higher than behind the sight, in studs.
+let ON_ELBOWS = Vector3(0, 0.35, 0)
+
+-- The same on the way over a wall, down to the ground or up, and in a crawl.
+fn bends(body: Walker, crawls: bool, down: bool, how: Handling) -> (Vector3, Vector3)? {
+    if let climb = body.climb {
+        return over_wall(climb.share(how.walking))
+    }
+
+    if not crawls {
+        return nil
+    }
+
+    if body.prone < 1 {
+        return to_ground(body.prone, down)
+    }
+
+    let (bow, head) = crawling(body.stride * TAU)
+    (if how.one_body { bow + ON_ELBOWS } else { bow }, head)
 }
 
 -- What the body wants to bow by, and the head to turn by.
 fn moved_by(hold: Hold, body: Walker, arms: Arms, how: Handling, hands: WalkHands) -> (Vector3, Vector3) {
     let weight = how.aiming.weight
 
-    if let climb = body.climb {
-        let (bow, head) = over_wall(climb.share(how.walking))
-        return (bow * weight, head * weight)
-    }
-
-    if body.crawls(hands) {
-        let (bow, head) = if body.prone < 1 { to_ground(body.prone, hands.prone) } else { crawling(body.stride * TAU) }
+    if let (bow, head) = bends(body, body.crawls(hands), hands.prone, how) {
         return (bow * weight, head * weight)
     }
 
@@ -814,15 +924,16 @@ pub struct FreeHand {
 }
 
 -- Beside the chest in a run, and on the wall while its owner climbs. For an eye there; `Hand.hold_up` takes it.
-pub fn free_hand(eye: CFrame, body: Walker, hold: Hold, how: Handling) -> FreeHand {
+pub fn free_hand(eye: CFrame, body: Walker, hold: Hold, how: Handling, feet: Vector3? = nil) -> FreeHand {
     -- It lets go as the gun goes down, and comes back with it.
     let by = eased((math.min(hold.single.at.X, hold.carry.at.Y) - 0.15) / 0.7)
     let side = eye * pumped(body.stride * TAU)
 
     if body.prone > 0 {
         -- By turns with the other one in a crawl, and still on the ground on the way down or up.
-        let goes = by * crawled(body, hold)
-        let there = CFrame(body.at) * CFrame.Angles(0, body.yaw, 0) * hand_crawls(body.stride * TAU, crawled(body, hold))
+        let goes = if how.one_body { 0 } else { by * crawled(body, hold) }
+        let nearer = ahead_of(body.yaw) * if how.one_body { -1.1 } else { 0 }
+        let there = CFrame((feet ?? body.at) + nearer) * CFrame.Angles(0, body.yaw, 0) * hand_crawls(body.stride * TAU, crawled(body, hold))
         let bears = math.max(goes, on_ground(body.prone)) * how.aiming.weight
         return FreeHand(at: there, by: bears, open: bears)
     }
@@ -883,8 +994,8 @@ pub fn own_eye(body: Walker, hold: Hold, at: Vector3, yaw: number, pitch: number
     eye_frame(body, hold, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -STEEP, STEEP), walking)
 }
 
--- The gun, for an eye there.
-pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, how: Handling) -> CFrame {
+-- The gun, for an eye there. `feet` is where the body is drawn.
+pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, how: Handling, feet: Vector3? = nil) -> CFrame {
     let Handling(aiming, gun) = how
     let aim = math.clamp(hold.carry.at.X, 0, 1.02)
     let calm = math.min(aim, 1)
@@ -915,6 +1026,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     -- The weight turns the gun at the hip. On the sight it may only move aside and roll about the line of sight.
     let hang = hold.hang.at * aiming.weight
     let loose = 1 - calm
+    let rests = if how.one_body { at_ready(body, hold) } else { 0 }
     let moves_by = math.lerp(0.85, 0.255, calm)
     let comes = hold.carry.speed * aiming.weight
     let runs = low * amount * aiming.weight * uneven(body.stride)
@@ -932,6 +1044,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         hold.jar.at +
         Vector3(-1, 0, 5.5) * arc +
         gun.up_turn * up +
+        gun.ready_turn * rests +
         gun.low_turn.Lerp(gun.one_turn, single) * low +
         Vector3(hang.Y * 14, -hang.X * 16, 0) * loose +
         Vector3(-comes.X * 0.3 * loose, 0, comes.X * 0.5 - comes.Y * 0.7) +
@@ -945,6 +1058,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         Vector3(0, hold.jar.at.X * 0.0085, hold.kick.at.X * 0.0935) +
         Vector3(0.0085, -0.03825, 0.0255) * arc +
         gun.up_move * up +
+        gun.ready_move * rests +
         gun.lying_move * eased(body.prone) * loose +
         gun.low_move.Lerp(gun.one_move, single) * low +
         Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(0.85, 0.425, calm)) +
@@ -954,11 +1068,18 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     let sight = CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens))
     let roll = CFrame(gun.lens) * turned(Vector3(0, 0, -hang.X * 40)) * CFrame(-gun.lens)
-    let held = eye * CFrame(move) * hip.Lerp(sight, aim) * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder) * roll
+    let held = before(eye, rests) * CFrame(move) * hip.Lerp(sight, aim) * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder) * roll
     let on_arm = math.clamp(single, 0, 1) * gun_down(body.prone) * aiming.weight
 
     if on_arm < 0.001 {
         return held
+    }
+
+    if how.one_body {
+        -- On the elbows it lies across the hands, and on the way there it goes round the knee.
+        let ground = CFrame(feet ?? body.at) * CFrame.Angles(0, body.yaw, 0)
+        let there = ground * across_hands(phase, crawled(body, hold)) * MIDDLE
+        return held.Lerp(there, on_arm) + ground.VectorToWorldSpace(Vector3(0.1, -0.25, -0.13)) * math.sin(on_arm * math.pi)
     }
 
     -- Over the ground it goes with the arm that bears, however the head turns.
@@ -969,9 +1090,12 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
 
 -- Where the gun would lie, for an eye there, if nothing moved it but the way to the sight and back. The shoulders stay
 -- with it, and the arms give between them and the gun: `Hand.hold_up` takes it.
-pub fn shoulders_at(eye: CFrame, hold: Hold, gun: Gun) -> CFrame {
+pub fn shoulders_at(eye: CFrame, body: Walker, hold: Hold, how: Handling) -> CFrame {
+    let gun = how.gun
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
-    eye * hip.Lerp(CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens)), math.clamp(hold.carry.at.X, 0, 1))
+    let lies = hip.Lerp(CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens)), math.clamp(hold.carry.at.X, 0, 1))
+    let rests = if how.one_body { at_ready(body, hold) } else { 0 }
+    before(eye, rests) * CFrame(gun.ready_move * rests) * lies * CFrame(gun.shoulder) * turned(gun.ready_turn * rests) * CFrame(-gun.shoulder)
 }
 
 -- From 0 to 1: how far the eye is behind the scope, if one is folded in. It is there as the gun comes to rest.

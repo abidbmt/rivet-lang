@@ -19,9 +19,9 @@
 -- figure of your own, one frame after another.
 
 use rivet.metre.{METRE}
-use rivet.rifle.{Gun, Handling, pushed_up}
+use rivet.rifle.{Gun, Handling, Hold, MIDDLE, free_hand, gun_at, pushed_up, seen_hold}
 use rivet.spring.{Spring, eased, settled}
-use rivet.upper.{Way, gun_down, on_wall, over_wall}
+use rivet.upper.{Way, elbow_down, gun_down, on_wall, over_elbows, over_wall}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at, run_share}
 use rivet.walk.{Climbing, Ground, Walls, ahead_of}
 use rivet.reload.{FRONT, gives, reloading}
@@ -48,6 +48,9 @@ pub struct Goals {
     -- How much one who crouches walks, 0 to 1: then the back is lower and the hips are up, off the heels.
     creeps: number = 0
 
+    -- How much one who lies goes on the elbows, 0 to 1.
+    crawls: number = 0
+
     head: CFrame = CFrame()
     chest: CFrame = CFrame()
     hips: CFrame = CFrame()
@@ -58,6 +61,9 @@ pub struct Goals {
     -- How much the right shoulder comes up to the stock, 0 to 1.
     shrugs: number = 0
 
+    -- Of who crawls on both elbows: the left one's, and the right one's.
+    elbows: (Planted, Planted)? = nil
+
     -- The head and the arms, as the trunk under them goes.
     fn shift(self, by: Vector3) {
         self.head += by
@@ -67,10 +73,31 @@ pub struct Goals {
     }
 }
 
+-- An elbow that bears: where it stands, how much it is off the ground, how far its shoulder is ahead of where it would
+-- be, and from 0 to 1 how much the arm goes by it.
+struct Planted {
+    at: Vector3
+    high: number
+    ahead: Vector3
+    goes: number
+}
+
+-- What is known of the player's own body alone, in this frame: their camera's eye, the gun in front of it, and where the
+-- wrists of the hands are that they see.
+pub struct Own {
+    eye: CFrame
+    gun: CFrame
+    left: CFrame
+    right: CFrame
+}
+
 let TAU = 2 * math.pi
 
 -- How fast a thigh or a shin turns at most while its foot is in the air, in radians a second.
 let TURNS = 15
+
+-- And how fast a knee goes round the line from hip to ankle.
+let KNEE_GOES = 10
 
 -- How much shorter a leg is that swings behind the hips, since its knee is bent, as runners' are by 40 degrees and more
 -- there; and how far ahead of them a foot goes at most, in studs.
@@ -157,6 +184,71 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
     goals.shrugs = aims
 }
 
+-- Who looks down at themselves bends the neck, and not the back: the head goes ahead of the chest by so many studs.
+let NECK_BENDS = 0.35
+
+-- The upper body hangs from the eye, and the gun lies before it where `gun_at` has it for the player who holds it: nobody
+-- sees another body than its owner. `eye` is the camera's for the own player.
+pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number) {
+    let near = body.near
+    let down = eased(near.body.crouch)
+    let speed = flat_speed(near)
+    let moves = math.min(speed / body.how.walking.walk_speed, 1.4)
+    let runs = smooth(3.3, 4.6, speed)
+    let phase = (near.body.stride + body.ahead) * TAU
+    let twist = in_step(phase, SHOULDERS, run_share(speed) * (1 - near.body.aside()))
+    let stands = 1 - math.min(near.body.prone * 3, 1)
+    let yaw = CFrame.Angles(0, near.body.yaw, 0)
+
+    -- The eye stays where it is when its owner looks down, so the neck does too: only the head turns.
+    let (looks, _, tips) = eye.ToOrientation()
+    let below = math.max(-near.body.pitch, 0)
+    let neck_bends = math.clamp(-looks - 0.6, 0, 0.8) / 0.8 * stands
+    let place = eye.Position - yaw * CFrame.fromOrientation(looks * 0.12, 0, tips) * EYE_AT + yaw * Vector3(0, 0, NECK_BENDS * neck_bends)
+    goals.head = eye.Rotation * CFrame.fromOrientation(below * 0.45, 0, 0) * turned(-5 * aims, 0, -14 * aims) + place
+
+    -- The shoulders lie behind the stock: turned a little to the right, and more with the sight at the eye.
+    let pitch = math.deg(near.body.pitch)
+    let bend = 10 + (35 + 24 * goals.creeps) * down + 14 * runs + 4 * math.min(moves, 1)
+    let nods = pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) + 6 * (1 - down) * math.min(below, 1)
+    goals.chest = yaw * turned(0, 0, near.body.lean * -24) * turned(nods - bend, math.lerp(math.lerp(-8, -17, down), -24, aims) + 11 * runs + 5 * twist * moves, math.lerp(-1, 10, aims))
+    goals.shrugs = math.lerp(0.65, 0.95, aims) * stands
+}
+
+-- The eye of somebody else, for `from_eye`: `leans` from -1 to 1, and what they bow by.
+pub fn eye_of(body: Stance, leans: number, bow: Vector3) -> CFrame {
+    let near = body.near
+    let speed = flat_speed(near)
+    let lower = RUNS_LOW * smooth(1.5, 4, speed) * (1 - eased(near.body.crouch))
+    let bob = Vector3(0, (rise_at(near.body.stride + body.ahead, speed, near.body.aside()) - lower) * METRE, 0)
+    let at = near.body.eye(body.feet, leans, body.how.walking) + bob + CFrame.Angles(0, near.body.yaw, 0) * bow
+    CFrame(at) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(-leans * body.how.walking.lean_tilt))
+}
+
+-- Only once they lie: on the way down the body goes ahead too.
+pub fn crawls_by(near: Person) -> number {
+    if near.body.prone < 1 { 0 } else { eased(flat_speed(near) / 0.7) }
+}
+
+-- Where the elbows of who crawls are planted, and what the back does over them.
+pub fn on_elbows(near: Person, feet: Vector3, goals: Goals) {
+    let goes = goals.crawls
+    let phase = near.body.stride * TAU
+    let along = CFrame.Angles(0, near.body.along, 0)
+
+    let plant = |right: bool| {
+        let (at, high) = elbow_down(phase, goes, right)
+        let (_, ahead) = over_elbows(phase, right)
+        Planted(at: CFrame(feet) * along * (at * METRE), high: high, ahead: ahead_of(near.body.along) * (ahead * goes), goes: goes)
+    }
+
+    let (yaws, _) = over_elbows(phase, false)
+    let sways = 0.12 * math.sin(phase)
+    goals.chest = CFrame.Angles(0, (yaws - sways) * goes, 0) * goals.chest
+    goals.hips = CFrame.Angles(0, (sways - 1.6 * yaws) * goes, 0) * goals.hips
+    goals.elbows = (plant(false), plant(true))
+}
+
 -- The shoulders go a part of the way with the hips, turned `hips` from the look: a back only twists so far.
 pub fn follow(goals: Goals, hips: number) {
     goals.chest = CFrame.Angles(0, (hips - HIPS) * if hips > HIPS { 0.4 } else { 0.15 }, 0) * goals.chest
@@ -221,8 +313,9 @@ fn solve[G: Ground](body: Stance, ground: G, goals: Goals, feet: Feet, pose: Pos
 
     pose.joints = [hips, belly, chest, neck, head]
     let rests = if body.near.body.prone > 0.2 { body.feet.Y + 0.22 } else { nil }
-    pose.twist_left = arm(pose.joints, chest, goals.left, -1, 0, rests, pose.twist_left, dt)
-    pose.twist_right = arm(pose.joints, chest, goals.right, 1, goals.shrugs, rests, pose.twist_right, dt)
+    let gives = if body.how.one_body { 0.62 } else { 0.35 }
+    pose.twist_left = arm(pose.joints, chest, goals.left, -1, 0, rests, pose.twist_left, dt, if let (left, _) = goals.elbows { left } else { nil }, gives)
+    pose.twist_right = arm(pose.joints, chest, goals.right, 1, goals.shrugs, rests, pose.twist_right, dt, if let (_, right) = goals.elbows { right } else { nil }, gives)
 
     for foot in [feet.left, feet.right] {
         let prone = body.near.body.prone
@@ -233,7 +326,7 @@ fn solve[G: Ground](body: Stance, ground: G, goals: Goals, feet: Feet, pose: Pos
         }
 
         if prone > 0 {
-            let down = leg_on_ground(body, ground, hips, foot)
+            let down = leg_on_ground(body, ground, hips, foot, goals.crawls, dt)
             let share = eased(prone / OFF_KNEE)
 
             for (i, joint) in down.enumerate() {
@@ -249,14 +342,14 @@ fn solve[G: Ground](body: Stance, ground: G, goals: Goals, feet: Feet, pose: Pos
     pose.gun = goals.gun
 }
 
-fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: number, rests: number?, twist: number, dt: number) -> number {
+fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: number, rests: number?, twist: number, dt: number, planted: Planted? = nil, gives: number = 0.35) -> number {
     let collar_at = chest * mirrored(COLLAR_AT, side)
     let rest = chest * mirrored(COLLAR_AT + ARM_AT, side)
 
     -- The shoulder goes along with a hand that reaches far, and up with the stock.
     let reach = hand.Position - rest
     let far = math.max(reach.Magnitude - (UPPER_ARM + FOREARM) * 0.86, 0)
-    let shoulder = rest + reach.Unit * math.min(far, 0.35) + chest.VectorToWorldSpace(Vector3(-0.1, 0.22, -0.12) * shrugs) + chest.UpVector * 0.10
+    let shoulder = rest + reach.Unit * math.min(far * if gives > 0.35 { 1.25 } else { 1 }, gives) + (planted?.ahead ?? Vector3.zero) + chest.VectorToWorldSpace(Vector3(-0.1, 0.22, -0.12) * shrugs) + chest.UpVector * 0.10
     let collar = limb(collar_at, chest.UpVector, shoulder * side - collar_at * side)
 
     -- The elbow hangs, as nearly behind the hand as it can.
@@ -268,6 +361,17 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
         let (bears, end) = bent(shoulder, hand.Position, UPPER_ARM, FOREARM, chest.RightVector * (0.75 * side) - Vector3.yAxis)
         elbow = over_ground(bears, shoulder, end, low)
         wrist = end
+
+        if let plant = planted {
+            -- It stands where it was put, and lets go as soon as the hand is too far from there.
+            let there = Vector3(plant.at.X, low + 0.2 * plant.high, plant.at.Z)
+            let (rises, end) = bent(shoulder, hand.Position, UPPER_ARM, FOREARM, there - (shoulder + hand.Position) / 2)
+            let stands = there.Lerp(over_ground(rises, shoulder, end, low), plant.high)
+            let misses = math.abs((hand.Position - stands).Magnitude - FOREARM)
+            let goes = plant.goes * eased(1 - math.clamp((misses - 0.09) / 0.2, 0, 1))
+            elbow = elbow.Lerp(stands, goes)
+            wrist = wrist.Lerp(stands + (hand.Position - stands).Unit * FOREARM, goes)
+        }
     }
 
     let up = (shoulder - wrist).Unit
@@ -310,15 +414,34 @@ fn over_ground(knee: Vector3, hip: Vector3, end: Vector3, low: number) -> Vector
 }
 
 -- The four joints of the leg of who lies or is on the way there.
-fn leg_on_ground[G: Ground](body: Stance, ground: G, hips: CFrame, foot: Foot) -> [CFrame] {
+fn leg_on_ground[G: Ground](body: Stance, ground: G, hips: CFrame, foot: Foot, crawls: number, dt: number) -> [CFrame] {
     let hip = hips * mirrored(THIGH_AT, foot.side)
-    let down = leg_down(body, ground, hip, foot.side, ankle_of(foot, foot.pitch))
-    let hinge = (down.knee - (hip + down.ankle) / 2).Cross(hip - down.ankle)
-    let across = if hinge.Magnitude > 0.05 { hinge } else { hips.RightVector }
+    let down = leg_down(body, ground, hip, foot.side, ankle_of(foot, foot.pitch), crawls)
+
+    -- The knee goes round the line from hip to ankle no faster than a leg can, here too.
+    let along = CFrame.Angles(0, body.near.body.along, 0)
+    let line = (down.ankle - hip).Unit
+    let middle = hip + line * (down.knee - hip).Dot(line)
+    let bends = down.knee - middle
 
     if body.near.body.prone >= OFF_KNEE {
         foot.thigh = Vector3.zero
+        let was = along * foot.lain
+        let from = was - line * was.Dot(line)
+
+        if from.Magnitude > 0.1 and bends.Magnitude > 0.05 {
+            let turn = math.atan2(from.Cross(bends).Dot(line), from.Dot(bends))
+            let knee = middle + CFrame.fromAxisAngle(line, math.clamp(turn, -KNEE_GOES * dt, KNEE_GOES * dt) - turn) * bends
+            down.knee = Vector3(knee.X, math.max(knee.Y, math.min(down.knee.Y, body.feet.Y + 0.24)), knee.Z)
+        }
     }
+
+    if bends.Magnitude > 1e-3 {
+        foot.lain = along.VectorToObjectSpace((down.knee - middle).Unit)
+    }
+
+    let hinge = (down.knee - (hip + down.ankle) / 2).Cross(hip - down.ankle)
+    let across = if hinge.Magnitude > 0.05 { hinge } else { hips.RightVector }
 
     [
         limb(hip, hip - down.knee, across),
@@ -426,7 +549,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
 
     if from.Magnitude > 0.1 and to.Magnitude > 1e-3 {
         let turn = math.atan2(from.Cross(to).Dot(along), from.Dot(to))
-        pole = CFrame.fromAxisAngle(along, math.clamp(turn, -10 * dt, 10 * dt)) * from
+        pole = CFrame.fromAxisAngle(along, math.clamp(turn, -KNEE_GOES * dt, KNEE_GOES * dt)) * from
     }
 
     var (knee, end) = bent(hip, there.Position, THIGH, SHIN, pole)
@@ -489,6 +612,9 @@ let BEFORE = [0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 1, 14, 15, 16, 1, 18, 19
 -- Seconds from the knee to a walk down low, and back.
 let CREEPS_IN = 0.3
 
+-- And from the way down to a crawl.
+let CRAWLS_IN = 0.35
+
 -- Seconds to get up from the ground, and to sit down or be taken up.
 let RISES = 1.1
 let SETTLES = 0.4
@@ -527,6 +653,10 @@ pub struct Drawn {
 
     -- How the gun is carried: Y low for a run, 0 to 1; Z the degrees a wall ahead pushes it up.
     carry: Spring = Spring()
+
+    -- The same as its owner has it, for `one_body`; and what only the player's own body knows, `nil` for everybody else.
+    hold: Hold = Hold()
+    own: Own? = nil
 
     -- A shot: the gun turns onto the bullet's own line, and is pushed back.
     shot: Vector3? = nil
@@ -1012,7 +1142,9 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     let carry = Vector3(if near.arms.aims { 1 } else { 0 }, if near.arms.low { 1 } else { 0 }, wall)
     figure.carry = if figure.known { settled(figure.carry, body.how.aiming.raise, 0.94, carry, dt) } else { Spring(at: carry) }
 
-    if let climb = near.body.climb {
+    if body.how.one_body {
+        hold_as_one(figure, body, field, dt)
+    } else if let climb = near.body.climb {
         if not feet.known {
             walk_feet(feet, body, field, dt)
         }
@@ -1063,7 +1195,11 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     }
 
     let was = figure.pose.joints
-    shaken(figure, goals, near.body.crouch, dt)
+
+    if figure.own == nil {
+        shaken(figure, goals, near.body.crouch, dt)
+    }
+
     let magazine = figure.pose.magazine
     figure.points = if was.len() > 0 { points(was) } else { [] }
     solve(body, field, goals, feet, figure.pose, figure.does == "climbs", dt)
@@ -1071,6 +1207,70 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     figure.known = true
     let under = figure.pose.joints[1].Position - body.feet
     feet.under = if near.body.prone > 0.3 { Vector3.zero } else { Vector3(under.X, 0, under.Z) }
+}
+
+-- How somebody stands, kneels, climbs or lies with the rifle where its owner sees it.
+fn hold_as_one[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
+    let near = body.near
+    let goals = figure.goals
+    let feet = figure.feet
+    let climb = near.body.climb
+    let over = Stance(feet: if climb == nil { on_stairs(figure, body.feet, dt) } else { body.feet }, near: near, how: body.how, ahead: feet.ahead)
+
+    if climb == nil or not feet.known {
+        walk_feet(feet, body, field, dt)
+        over.ahead = feet.ahead
+    }
+
+    if let climb = climb {
+        climb_feet(feet, body, field, climb, dt)
+    }
+
+    let creeps = if climb == nil { smooth(0.1, 0.6, flat_speed(near) / body.how.walking.walk_speed) } else { 0 }
+    goals.creeps = if figure.known { goals.creeps + math.clamp(creeps - goals.creeps, -dt / CREEPS_IN, dt / CREEPS_IN) } else { creeps }
+    let crawls = crawls_by(near)
+    goals.crawls = if figure.known { goals.crawls + math.clamp(crawls - goals.crawls, -dt / CRAWLS_IN, dt / CRAWLS_IN) } else { crawls }
+
+    let hold = figure.hold
+    let wall = if climb == nil { pushed_up(field, near.body, body.how) } else { 0 }
+    seen_hold(hold, near.body, near.arms, wall, figure.shot != nil, body.how, if figure.known { dt } else { 9 })
+    let aims = math.clamp(hold.carry.at.X, 0, 1)
+    let eye = if let own = figure.own { own.eye } else { eye_of(over, hold.tip.at.X, hold.bow.at) }
+    from_eye(over, goals, eye, aims)
+    goals.gun = if let own = figure.own { own.gun } else { gun_at(eye, near.body, near.arms, hold, 0, body.how, over.feet) * MIDDLE.Inverse() }
+    goals.elbows = nil
+
+    if let climb = climb {
+        -- Over the edge the chest goes down towards the hand on it, and that lifts the hips.
+        let share = climb.share(body.how.walking)
+        goals.chest *= turned(BOWS.at(share), 0, 8 * on_wall(share))
+        lower(over, goals, feet)
+    } else {
+        follow(goals, feet.hips - near.body.yaw)
+        lean_into(figure, goals, feet.gains, dt)
+        lower(over, goals, feet)
+        goals.hips = tip(figure.leans) * goals.hips
+    }
+
+    if near.body.prone > 0 {
+        let (chest, hips) = trunk(body, field, goals.head, goals.chest, goals.hips)
+        goals.chest = chest
+        goals.hips = hips
+
+        on_elbows(near, body.feet, goals)
+    }
+
+    if let own = figure.own {
+        goals.left = own.left
+        goals.right = own.right
+        figure.pose.magazine = CFrame()
+        figure.does = does(near)
+    } else {
+        figure.pose.magazine = handle(body.how.gun, near, goals)
+        let free = free_hand(eye, near.body, hold, body.how, over.feet)
+        goals.left = goals.left.Lerp(free.at, free.by)
+        ease(figure, goals, does(near), dt)
+    }
 }
 
 -- Shot down: from the pose that is there to where the server says the body lies.

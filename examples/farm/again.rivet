@@ -1108,6 +1108,7 @@ client fn hold_of(now: Showing, take: Take, id: int, tick: number) -> Hold? {
 -- What was kept of a hold, laid over what was worked out.
 client fn lay(hold: Hold, aim: Aim) {
     hold.carry = Spring(at: aim.carry, speed: aim.carry_speed)
+    hold.level = Spring(at: Vector3(aim.level, 0, 0))
     hold.jar.at = aim.jar
     hold.breath = aim.breath
     hold.drift = aim.drift
@@ -1155,7 +1156,7 @@ client fn look_through(now: Showing, take: Take, id: int, body: Stance) -> Eye {
         let lower = eye * low * eye.Inverse()
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + take.held
-        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, hold, numbers.man.gun), free_hand(eye, near.body, hold, numbers.man))
+        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, near.body, hold, numbers.man), free_hand(eye, near.body, hold, numbers.man))
         hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)
     }

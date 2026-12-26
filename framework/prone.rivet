@@ -78,7 +78,8 @@ pub struct Lain {
     foot: CFrame
 }
 
-pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, from: CFrame) -> Lain {
+-- `on_elbows`, from 0 to 1, for who crawls with both hands on the gun: the knees are nearer to each other.
+pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, from: CFrame, on_elbows: number = 0) -> Lain {
     let near = body.near
     let along = near.body.along
     let (ahead, out) = (ahead_of(along), right_of(along) * side)
@@ -87,9 +88,10 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
     -- it is while the body goes on.
     let (far, high) = crawls(near.body.stride * TAU, side < 0)
     let crawls = goes(near)
-    let up = far * 0.45 * METRE * crawls
+    let up = far * (if body.how.one_body { 0.3 } else { 0.45 }) * METRE * crawls
+    let wide = 0.42 + 0.18 * far * crawls - (0.3 - 0.18 * far) * on_elbows
     let straight = (THIGH + SHIN) * 0.985
-    let lies = hip - ahead * (straight * 0.975 - up) + out * (0.42 + 0.18 * far * crawls)
+    let lies = hip - ahead * (straight * 0.975 - up) + out * wide
     let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * crawls, lies.Z)
 
     -- One after the other they go back, each out to its side and a little over the ground: right under the hip there is no

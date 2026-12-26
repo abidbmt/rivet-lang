@@ -47,6 +47,9 @@ pub struct Foot {
     -- Which way its knee points, as the hips see it.
     knee: Vector3 = Vector3.zero
 
+    -- The same for a leg on the ground, against the way the body lies.
+    lain: Vector3 = Vector3(0, 0, -1)
+
     -- Which way the thigh, the shin and the knee's hinge went, and where the ankle was from the hip, when last drawn.
     thigh: Vector3 = Vector3.zero
     shin: Vector3 = Vector3.zero

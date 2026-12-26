@@ -141,7 +141,7 @@ pub client fn draw(dt: number) {
     let at = settle.place(body, dt)
     let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
-    shoulders = shoulders_at(eye, held, how.gun)
+    shoulders = shoulders_at(eye, body, held, how)
     free = free_hand(eye, body, held, how)
 
     let kick = math.rad(held.rest.Y)
