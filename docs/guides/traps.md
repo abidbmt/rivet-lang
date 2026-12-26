@@ -476,6 +476,12 @@ It takes ears to check, or a recording laid over the file.
 
 Seen: 2026-12-26, Roblox Studio on Windows
 
+## A dark line where two pictures of the ground meet
+
+Large ground wears several pictures side by side, each painted to its very edge. From afar Roblox takes a small copy of a picture, and there the last points mix with those of the opposite edge. A dotted dark line runs along the seam. Paint each picture a little past the edge of its shape, 20 points of 2,048, and let the shape wear the part inside.
+
+Seen: 2026-12-26, in pictures that Roblox drew of the farm's hills
+
 ## Told on other pages
 
 - Setting an attribute stops the code: [How much fits](tags.md#how-much-fits).

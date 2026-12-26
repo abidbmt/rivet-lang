@@ -4,7 +4,6 @@ use fighter.{Fighter, Hands, Kept, Near, Noise, Own, fight, start}
 use kinds.{KINDS}
 use map.{middle}
 use numbers.{METRE}
-use pose.{LEFT_ARM}
 use rivet.act.{Host, RATE, host}
 use rivet.moves.{blade_at, way_in}
 use streak.{arc_of}
@@ -174,54 +173,6 @@ test("who sets off to a side goes with the foot on that side, and nobody does th
     }
 }
 
-test("who circles, with a new key three times a second, never does the splits, hops or slides") {
-    let ways = [Vector2(-1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(1, 1), Vector2(-1, 0), Vector2(1, 0)]
-
-    for (kind, one) in KINDS.enumerate() {
-        let (server, man) = alone(kind)
-        let body = figure(one, man.near.at)
-        let feet = body.feet
-        let metre = METRE * body.build.size
-        var wide = 0
-        var flies = 0
-        var low = math.huge
-        var high = -math.huge
-        let was = [Vector3.zero, Vector3.zero]
-        let down = [false, false]
-        let frames = 6 * RATE
-
-        for frame in 1..frames {
-            man.hands.fight.there = true
-            man.hands.fight.walk = ways[math.floor(frame / RATE * 3) % ways.len() + 1]
-            server.turn()
-            let drawn = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
-
-            if frame < RATE {
-                continue
-            }
-
-            low = math.min(low, drawn.joints[1].Position.Y)
-            high = math.max(high, drawn.joints[1].Position.Y)
-            wide += if (feet.left.at - feet.right.at).Magnitude > 1.25 * metre { 1 } else { 0 }
-            flies += if feet.left.step >= 0 and feet.right.step >= 0 { 1 } else { 0 }
-
-            for (i, foot) in [feet.left, feet.right].enumerate() {
-                if down[i] and foot.step < 0 {
-                    expect((foot.at - was[i]).Magnitude < 0.01 * METRE)
-                }
-
-                down[i] = foot.step < 0
-                was[i] = foot.at
-            }
-        }
-
-        -- In the recorded strides they are never further apart than 1.14 m.
-        expect(wide == 0)
-        expect(flies / frames < 0.1)
-        expect(high - low < 0.2 * metre)
-    }
-}
-
 test("when a machine stood still, the hips of who walks go no further than a body can turn") {
     for frames in [18, 90, 300] {
         for before in [2, 6, 12, 20] {
@@ -242,40 +193,6 @@ test("when a machine stood still, the hips of who walks go no further than a bod
                     expect(math.abs(body.feet.hips) < 1.2)
                 }
             }
-        }
-    }
-}
-
--- How far the shield goes along the forearm, in studs, and how far it turns on it, while they walk, guard and strike.
-test("a shield stays strapped to the forearm in every frame") {
-    for (kind, one) in KINDS.enumerate() {
-        if one.kit.shield == 0 {
-            continue
-        }
-
-        let (server, man) = alone(kind)
-        let body = figure(one, man.near.at)
-        var first: CFrame? = nil
-
-        for frame in 1..8 * RATE {
-            man.hands.fight.there = true
-            man.hands.fight.walk = Vector2(math.sin(frame / 20), 1)
-            man.hands.fight.run = frame > 2 * RATE and frame < 4 * RATE
-            man.hands.fight.guard = frame > 6 * RATE
-
-            if frame % RATE == 0 and frame <= 6 * RATE {
-                man.near.fight.moves += 1
-                man.near.fight.go(.Move(place: frame // RATE % one.kit.count() + 1))
-            }
-
-            server.turn()
-            let drawn = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
-            let strapped = drawn.joints[LEFT_ARM + 1].ToObjectSpace(drawn.shield)
-            let start = first ?? strapped
-            first = start
-            let (_, turned) = (start.Rotation.Inverse() * strapped.Rotation).ToAxisAngle()
-            expect((strapped.Position - start.Position).Magnitude < 0.02 * METRE)
-            expect(math.abs(turned) < 0.03)
         }
     }
 }

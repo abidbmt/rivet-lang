@@ -1,0 +1,83 @@
+-- A shape that the game works out itself, a track or a hillside, as a part on the player's screen. `mesh_part` gives your
+-- lines an empty mesh to fill and gives back the part. How to use it: docs/guides/loading.md.
+--
+--     use rivet.mesh.{mesh_part}
+--
+--     client {
+--         let made = await mesh_part(|mesh| {
+--             let corners = [Vector3.zero, Vector3(0, 0, 8), Vector3(8, 0, 0)].map(|at| mesh.AddVertex(at))
+--             mesh.AddTriangle(corners[1], corners[2], corners[3])
+--         })
+--
+--         match made {
+--             Ok(part) => part.Parent = workspace
+--             Err(why) => warn("The hillside is missing: {why}")
+--         }
+--     }
+--
+-- Change first: nothing. Ask for as many as you like, each in its own `load`: a few are made at a time.
+--
+-- Roblox gives each device room for few meshes that can be changed, 8 in Studio on a PC, and refuses one more with `nil`.
+-- Pieces of a race track were missing that way (both 2026-12-25), so what is refused here waits for its turn.
+
+use rivet.loading.{breathe, loading}
+
+-- How many are made at a time while it is dark. 32 shapes of 5,000 triangles took 788 ms one by one, 449 two at a time, 291
+-- four and 406 eight (one run in Studio on a PC, 2026-12-25). Each more makes the longest frame longer: 56 ms with four of
+-- 17,672 triangles, 25 with two. So once the game is seen it is one by one.
+let AT_ONCE = 3
+
+client var room = AT_ONCE       -- fewer once the device had no room for so many
+client var held = 0
+
+client fn empty(options: [string: any]) -> EditableMesh? {
+    var mesh: EditableMesh? = nil
+
+    while mesh == nil {
+        if held < (if loading { room } else { 1 }) {
+            mesh = AssetService.CreateEditableMesh(options)
+
+            if mesh != nil {
+                break
+            }
+
+            -- Not even one: this device can't.
+            if held == 0 {
+                return nil
+            }
+
+            room = held
+        }
+
+        await task.wait()
+    }
+
+    held += 1
+    mesh
+}
+
+-- The part is fixed in place, touches nothing and is hit by nothing: change that, its material and its color as you need.
+pub client fn mesh_part(fill: fn(EditableMesh)) -> Result[MeshPart, string] {
+    let options: [string: any] = [:]
+    await breathe()
+    let mesh = await empty(options) ?? return Err("this device has no room for a mesh")
+
+    defer {
+        mesh.Destroy()
+        held -= 1
+    }
+
+    fill(mesh)
+
+    -- It never changes again, so the part gets a copy that can't be changed: that costs a device far less.
+    let (_, kept) = try await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
+    let exact: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
+    let made = try await AssetService.CreateMeshPartAsync(kept ?? return Err("no room for its copy"), exact)
+    let part = made ?? return Err("Roblox made no part of it")
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanTouch = false
+    part.CanQuery = false
+    part.CastShadow = false
+    Ok(part)
+}

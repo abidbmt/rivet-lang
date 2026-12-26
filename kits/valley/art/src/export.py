@@ -13,7 +13,7 @@ STUD = 1 / 0.28
 OUT, GRAIN = sys.argv[1:3]
 # How bright each grain is on the whole, which a point's colour is lifted by.
 MEAN = dict(ValleyWall=0.42, ValleyLime=0.74, ValleyRubble=0.42, ValleySlate=0.4, ValleyPlanks=0.42, ValleyBark=0.4, ValleyStraw=0.42, ValleyEarth=0.3, ValleyIron=0.42, ValleyCloth=0.45)
-CUT = ('leaves', 'weeds', 'corn', 'far')
+CUT = ('leaves', 'weeds', 'corn', 'far', 'sward')
 
 
 def lift(c, mean):
@@ -100,10 +100,10 @@ def write(file, shapes):
 
 
 def skins():
-    """A small plate for each road: the game takes its picture for the road it makes itself."""
+    """A small plate for each road and for the far fields' grass: the game takes its picture for what it makes itself."""
     out = {}
-    for name in ('gravel', 'mud', 'paved'):
-        h = Heap('skin ' + name)
+    for name in ('gravel', 'mud', 'paved', 'sward'):
+        h = Heap(name if name in CUT else 'skin ' + name)
         h.add([(0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)], [(0, 1, 2, 3)], (1, 1, 1), [(0, 0), (0, 1), (1, 1), (1, 0)], (0, 1, 0))
         out['Skin' + name.capitalize()] = h
     return out

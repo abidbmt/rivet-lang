@@ -1,0 +1,68 @@
+use rivet.mesh.{mesh_part}
+use rivet.loading.{load}
+
+client {
+    let made = await mesh_part(|mesh| {
+        let corners = [Vector3.zero, Vector3(0, 0, 8), Vector3(8, 0, 0)].map(|at| mesh.AddVertex(at))
+        mesh.AddTriangle(corners[1], corners[2], corners[3])
+    })
+
+    match made {
+        Ok(part) => part.Parent = workspace
+        Err(why) => warn("The hillside is missing: {why}")
+    }
+}
+
+-- More at once than any device has room for.
+let MANY = 40
+
+client var made = 0
+client var missing: [string] = []
+
+client fn fill(mesh: EditableMesh, wide: int) {
+    let corners = [Vector3.zero, Vector3(0, 0, wide), Vector3(wide, 0, 0)].map(|at| mesh.AddVertex(at))
+    mesh.AddTriangle(corners[1], corners[2], corners[3])
+}
+
+client {
+    for i in 1..MANY {
+        load() {
+            match await mesh_part(|mesh| fill(mesh, i)) {
+                Ok(part) => {
+                    made += 1
+                    part.Name = "Piece"
+                    part.Parent = workspace
+                }
+                Err(why) => missing.push(why)
+            }
+        }
+    }
+
+    -- One without a face, as Roblox refuses it.
+    load() {
+        match await mesh_part(|_| {}) {
+            Ok(_) => made += 1
+            Err(why) => missing.push(why)
+        }
+    }
+}
+
+client remote fn count() -> (int, [string]) {
+    (made, missing)
+}
+
+test("every piece is made, and what Roblox refuses is said") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let (hers, why) = await count(ana)
+    expect(hers == MANY)
+    expect(why.len() == 1)
+}
+
+test("a device without room for one gives up at once") {
+    let _ = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(3)
+    let (his, why) = await count(ben)
+    expect(his == 0 and why.len() == MANY + 1)
+}

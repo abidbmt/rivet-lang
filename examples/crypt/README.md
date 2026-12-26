@@ -45,7 +45,6 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [behind.rivet](behind.rivet) | How far behind the player the camera is where walls are near |
 | [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the crypt waits meanwhile |
 | [strokes.rivet](strokes.rivet) | How a body goes in each blow, in a fall and in coming up, as numbers measured from recordings of people |
-| [gaits.rivet](gaits.rivet), [gait.rivet](gait.rivet) | Whole strides of people who were recorded, and how one goes over into the next whichever way somebody goes |
 | [carriage.rivet](carriage.rivet), [feet.rivet](feet.rivet) | How a fighter carries their body, from what they do; where their feet stand, which never slide |
 | [pose.rivet](pose.rivet), [builds.rivet](builds.rivet), [figure.rivet](figure.rivet) | Every bone worked out from that, how long each body's bones are, and all of it from frame to frame, with its tests in [figured.rivet](figured.rivet) |
 | [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet) | The fighters on the screen, and what each end of a blow looks like |
