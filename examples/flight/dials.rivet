@@ -2,6 +2,7 @@ use flight.{Body, Inside, axes}
 use gun.{wounds}
 use jet.{enlarged}
 use plane.{Near}
+use settings.{guarded}
 use units.{STUD, air_at, dial, feet, knots}
 
 -- What the glass in front shows, in green lines that lie on the world: where the nose points, where it
@@ -421,8 +422,13 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
     -- In the seat it stands at the top, where only sky is: the screens are at the bottom.
     if let label = dials.words["help"] {
         label.Visible = help != ""
-        label.Size = UDim2(0, 0, 0, if string.find(help, "\n") != nil { 60 } else { 34 })
-        label.Position = if outside { UDim2(0.5, 0, 1, -40) } else { UDim2(0.5, 0, 0, 40) }
+
+        let lines = string.split(help, "\n")
+        let high = letters(help, if lines.len() > 1 { 22 } else { 26 })
+        label.TextSize = high
+        label.Size = UDim2(0, 0, 0, (lines.len() * high * 1.2 + 10) // 1)
+        label.AnchorPoint = Vector2(0.5, if outside { 1 } else { 0 })
+        label.Position = if outside { UDim2(0.5, 0, 1, -22) } else { UDim2(0.5, 0, 0, 22) }
     }
 
     for name in ["speed", "left", "height", "right", "power"] {
@@ -432,12 +438,26 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
     }
 }
 
+-- How high the letters of a text can be, `most` at most, so that its longest line fits the screen. They are half as wide as
+-- high, or a little more.
+client fn letters(text: string, most: int) -> int {
+    var longest = 1
+
+    for line in string.split(text, "\n") {
+        longest = math.max(longest, string.len(line))
+    }
+
+    let wide = workspace.CurrentCamera?.ViewportSize.X ?? 1280
+    math.floor(math.clamp(wide * 0.94 / (longest * 0.56), 10, most))
+}
+
 -- What is written large above the middle, and what has to change at once, in red.
 pub client fn show_news(news: string, warning: string) {
-    for (name, text) in [("news", news), ("warning", warning)] {
+    for (name, text, most) in [("news", news, 34), ("warning", warning, 40)] {
         say(name, text)
 
         if let label = dials.words[name] {
+            label.TextSize = letters(text, most)
             label.Visible = text != ""
         }
     }
@@ -475,12 +495,16 @@ pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: 
     let parts: [string] = []
 
     if on_what == .Glass {
-        say("gun", "")
+        say("gun", if guarded { "" } else { "GUARD OFF" })
         return
     }
 
     parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
     parts.push(stores(near))
+
+    if not guarded {
+        parts.push("GUARD OFF")
+    }
 
     if gun.downs > 0 {
         parts.push("DOWN {gun.downs}")

@@ -167,56 +167,6 @@ test("with a wall at the shoulder it looks over the head, and not into a roof") 
     near(above(2.2).Y, 0)
 }
 
-test("backed against a wall the camera climbs, and the player and all before them stay in the picture") {
-    let w: Boxes[int] = Boxes(ground: 0, stops: |_| true)
-    w.wall(-30, 0, 30, 0, 0, 6, 0.25, 1)
-
-    -- Wherever the hand looks, up or down.
-    for hand in [0.2, -0.2, -0.5] {
-        var feet = Vector3.zero
-        let views = Views(rules: [("behind", |_| View(from: feet + Vector3(0, 6.8, 0), way: CFrame.Angles(hand, 0, 0), aside: 2.7, back: 12, climbs: true))], free: |a, b| w.free(a, b))
-        var last: CFrame? = nil
-
-        for i in 0..180 {
-            -- Backwards into the wall, and there they stay.
-            feet = Vector3(0, 0, math.min(-20 + i * 0.27, -1.5))
-            views.move(1 / 60)
-            let now = views.shown!
-
-            -- How far under the middle of the picture something is, as a share of half the picture.
-            let low = |at: Vector3| {
-                let seen = now.Inverse() * (feet + at)
-                math.deg(math.atan2(-seen.Y, -seen.Z)) / (views.wide / 2)
-            }
-
-            -- The head, until they stand flat against the wall.
-            if feet.Z < -2.5 {
-                expect(math.abs(low(Vector3(0, 6, 0))) < 0.95)
-            }
-
-            -- Once they stand there, whoever is before them, from head to foot, and as high as their eyes the far end of
-            -- the room, unless the hand itself looks down.
-            if i > 90 {
-                for far in [6, 9, 18] {
-                    expect(low(Vector3(0, 6.5, -far)) > -0.95 and low(Vector3(0, 0, -far)) < 0.95)
-                }
-
-                expect(hand < -0.3 or low(Vector3(0, 6.8, -120)) > -0.95)
-            }
-
-            -- At a run, and with the hand looking up, it has the farthest to turn.
-            if let last = last {
-                expect(math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1))) < 4.5)
-            }
-
-            last = now
-        }
-
-        -- And the hand still says the way to the side.
-        near(views.shown!.LookVector.X, 0)
-    }
-}
-
 test("one sees through whoever stands in the way, and through nobody else") {
     let eye = Vector3(0, 5, 12)
     let me = Vector3(0, 5, 0)

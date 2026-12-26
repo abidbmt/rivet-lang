@@ -1,5 +1,5 @@
 use rivet.music.{Layer, Tune, end_music, music_now, play_music, set_tense}
-use rivet.sound.{Recording, hold_sounds, music_share, play, set_loud}
+use rivet.sound.{Recording, hold_sounds, play, set_loud}
 
 asset struct Songs {
     @id(1)
@@ -47,8 +47,17 @@ client fn loud() -> string {
     all.join(", ")
 }
 
+-- What the one fader leaves of all music.
 client fn share() -> number {
-    rounded(music_share())
+    for one in SoundService.GetChildren() {
+        if one.Name == "RivetMusic" {
+            if let fader = one as? AudioFader {
+                return rounded(fader.Volume)
+            }
+        }
+    }
+
+    -1
 }
 
 client remote fn run() {
@@ -89,21 +98,31 @@ client remote fn run() {
     told("gone: {loud()}, {music_now() == nil}")
 }
 
--- What there is to hear comes first.
+-- What there is to hear comes first, and nobody hears the music go or come.
 client remote fn gives_way() {
     let ear = workspace.CurrentCamera!.CFrame.Position
+    play_music(RACE)
+    await task.wait(1)
     told("all: {share()}")
+
+    -- Somebody walks by: it goes little by little, once, and stays.
     play(STEP, ear + Vector3(4, 0, 0))
-    told("a step beside me: {share()}")
-    await task.wait(2)
-    told("still near: {share()}")
+    await task.wait(0.5)
+    told("a step: {share()}")
+    await task.wait(2.6)
+    told("gone: {share()}")
+    play(STEP, ear + Vector3(4, 0, 0))
     await task.wait(9)
-    told("alone again: {share()}")
+    told("still: {share()}")
+    await task.wait(9)
+    told("comes: {share()}")
+    await task.wait(10)
+    told("back: {share()}")
     set_loud(.Music, 0.5)
+    await task.wait(0.1)
     told("half: {share()}")
-    play(STEP, ear + Vector3(4, 0, 0))
-    told("one that gives way to nothing: {rounded(music_share(gives_way: false))}")
     hold_sounds(true)
+    await task.wait(0.1)
     told("the game waits: {share()}")
 }
 
@@ -126,18 +145,17 @@ test("a tune's layers change on the bar, it goes on faster where it was, and end
     expect(said[8] == "gone: , true")
 }
 
-test("music gives way to a step beside the player, and comes back") {
+test("music gives way to a step beside the player so slowly that nobody hears it") {
     let ana = await join("Ana")
     await task.wait(1)
     gives_way(ana)
-    await task.wait(14)
+    await task.wait(34)
 
     for line in said {
         print(line)
     }
 
-    expect(said[1] == "all: 1" and said[2] == "a step beside me: 0.25" and said[3] == "still near: 0.25")
-
-    expect(said[4] == "alone again: 1" and said[5] == "half: 0.5" and said[6] == "one that gives way to nothing: 0.5"
-            and said[7] == "the game waits: 0")
+    expect(said[1] == "all: 1" and said[2] == "a step: 0.79" and said[3] == "gone: 0.26")
+    expect(said[4] == "still: 0.26" and said[5] == "comes: 0.5" and said[6] == "back: 1")
+    expect(said[7] == "half: 0.5" and said[8] == "the game waits: 0")
 }

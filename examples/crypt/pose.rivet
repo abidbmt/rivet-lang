@@ -45,6 +45,13 @@ pub struct Hold {
     way: Vector3
 }
 
+-- How an arm lies in the straps on the back of its shield, as the shield sees it: where the fist holds the first one, and
+-- which way that is from the elbow.
+pub struct Strapped {
+    fist: Vector3
+    way: Vector3
+}
+
 pub struct Print {
     -- The ball of the foot on the ground, which way it points, and how far the heel is up.
     at: Vector3 = Vector3.zero
@@ -65,8 +72,10 @@ pub struct Wants {
     row: Row
     sword: Hold
 
-    -- The shield's strap and which way the board is up, or the other hand's own.
+    -- What the other hand holds, or the shield on that arm, where it would be, and how the arm lies in it.
     other: Hold
+    shield: CFrame = CFrame()
+    straps: Strapped? = nil
     left: Print
     right: Print
 
@@ -85,6 +94,7 @@ pub struct Wants {
 
 pub struct Pose {
     joints: [CFrame]
+    shield: CFrame
 }
 
 -- The bones, in the order of `Pose.joints`.
@@ -239,6 +249,38 @@ fn ankle_of(build: Build, print: Print, side: number, heel: number) -> Vector3 {
     print.at + Vector3(0, build.ball, 0) + (CFrame.fromOrientation(0, print.yaw, 0) * CFrame.fromOrientation(-heel, 0, 0)).VectorToWorldSpace(sided(build.ankle, side))
 }
 
+-- Which way the hinge of the elbow points on the back of the board: the arm hangs there from above and behind.
+let ELBOW_OUT = Vector3(0, -0.65, 0.76)
+
+-- The left arm in the straps of its shield. The board turns as it should and goes where the arm can have it, so it lies
+-- on the forearm in every frame. Returns where it is.
+fn strapped(to: [CFrame], build: Build, chest: CFrame, straps: Strapped, shield: CFrame) -> CFrame {
+    let collar = chest * sided(build.collar, -1)
+    let rest = chest * (sided(build.collar, -1) + sided(build.arm, -1))
+    let along = shield.VectorToWorldSpace(straps.way)
+    let long = build.fore + build.fist
+    let off = shield * straps.fist - along * long - rest
+    let shoulder = rest + off.Unit * math.clamp(off.Magnitude - build.upper, -SHRUG * build.size, SHRUG * build.size)
+    let elbow = shoulder + off.Unit * build.upper
+    let wrist = elbow + along * build.fore
+    let fist = elbow + along * long
+    let hinge = along.Cross(shoulder - elbow)
+    let right = if hinge.Magnitude > 0.01 { hinge.Unit } else { chest.RightVector }
+    to.push(limb(collar, chest.UpVector, collar - shoulder))
+    to.push(limb(shoulder, shoulder - elbow, right))
+
+    -- The forearm doesn't turn in its straps: the arm turns above the elbow.
+    to.push(limb(elbow, elbow - wrist, shield.VectorToWorldSpace(ELBOW_OUT)))
+
+    -- The strap goes through the fist across the arm.
+    let up = shield.UpVector
+    let way = (up - along * up.Dot(along)).Unit
+    let hand = CFrame.fromMatrix(wrist, way, along * -1, way.Cross(along * -1))
+    to.push(hand)
+    to.push(hand - wrist + fist)
+    shield + fist - shield * straps.fist
+}
+
 -- How much of a leg's length one stands on: people with a sword keep their knees bent by 20 degrees and more.
 let KEEPS = 0.98
 
@@ -335,9 +377,16 @@ pub fn posed(build: Build, wants: Wants) -> Pose {
     let looks = turn.Lerp(CFrame(), 0.75 * (1 - wants.lies))
     let neck = turn.Lerp(looks, 0.5) + chest * build.neck
     let joints = [hips, belly, chest, neck, looks + neck * build.head]
-    arm(joints, build, chest, -1, wants.other, wants.elbows)
+    var shield = wants.shield
+
+    if let straps = wants.straps {
+        shield = strapped(joints, build, chest, straps, wants.shield)
+    } else {
+        arm(joints, build, chest, -1, wants.other, wants.elbows)
+    }
+
     arm(joints, build, chest, 1, wants.sword, wants.elbows)
     leg(joints, build, hips, -1, wants.left)
     leg(joints, build, hips, 1, wants.right)
-    Pose(joints: joints)
+    Pose(joints: joints, shield: shield)
 }

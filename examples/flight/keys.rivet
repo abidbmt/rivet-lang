@@ -68,4 +68,7 @@ pub client input struct Mouse {
 
     @keys(.N, .ButtonSelect, touch: nil)
     way: bool
+
+    @keys(.P, .ButtonY, touch: nil)
+    guard: bool
 }

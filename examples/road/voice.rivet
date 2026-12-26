@@ -28,7 +28,7 @@ pub fn motor_loud(turns: number) -> number {
 
 -- How loud a fire is. A small one is heard already, and burning powder is a jet.
 pub fn fire_loud(harm: Harm) -> number {
-    math.max(math.sqrt(harm.fire), if harm.powder > 0 { 0.6 + 0.4 * harm.powder } else { 0 })
+    math.max(math.sqrt(harm.fire), if harm.jet() > 0 { 0.6 + 0.4 * harm.jet() } else { 0 })
 }
 
 -- Water that runs out onto the hot engine hisses, and more so what boils.

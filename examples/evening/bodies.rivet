@@ -480,9 +480,12 @@ fn walk_on(body: Program, run: bool, tick: int) -> bool {
     let leg = body.legs[body.leg]
     let off = Vector3(leg.at.X - near.at.X, 0, leg.at.Z - near.at.Z)
 
-    -- Where somebody stands on the way it is enough to be near, if one can go straight on from there.
+    -- Where somebody stands on the way it is enough to be near, if one can go straight on from there. Who passes one that
+    -- stands on the very point, at the end of a wall, comes no nearer than this: he went round and round him.
     let next = if body.leg < body.legs.len() { body.legs[body.leg + 1] } else { leg }
-    let near_it = body.beside != nil and next != leg and off.Magnitude < 1.4 * METRE and clear(field, near.at, next.at)
+    let beside = body.beside
+    let on_it = beside != nil and (beside.near.body.at - leg.at).Magnitude < CLEAR
+    let near_it = beside != nil and next != leg and off.Magnitude < (if on_it { 2.4 } else { 1.4 }) * METRE and clear(field, near.at, next.at)
 
     if off.Magnitude < 0.45 * METRE or near_it {
         -- In a climb the body stands where it began, and may be told to go right there: it goes on once it is down.

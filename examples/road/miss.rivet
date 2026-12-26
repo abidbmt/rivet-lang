@@ -74,7 +74,8 @@ pub fn tell(player: Player, why: string) {
     hear_miss(player, why)
 }
 
-fn tell_crew(number: int, why: string) {
+-- And for all the players of a crew.
+pub fn tell_crew(number: int, why: string) {
     for (man, _) in crew_of(number) {
         hear_miss(man.player ?? continue, why)
     }

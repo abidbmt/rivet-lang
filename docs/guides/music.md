@@ -130,7 +130,7 @@ A layer is a recording of the whole tune with more in it than the one before: th
 | `loud` | how loud | 1 |
 | `starts` | seconds of silence in front of the first beat | 0 |
 | `gives_way` | it gets quieter while something near has to be heard | yes |
-| `swells` | seconds in which it comes in, for one that begins with no beat | 0 |
+| `swells` | seconds in which it comes in, for one that begins with no beat or after a quiet one | 0 |
 
 ## A moment
 
@@ -170,7 +170,14 @@ client fn last_lap() {
 
 ## It gives way
 
-What says `.Much` or `.Danger`, as a step near the player does with [`warns`](sounds.md), makes the music 12 decibels quieter until two and a half seconds after the last one. It gives way to a shot as every sound does. A game does nothing for it. A moment in which the player has nothing to listen for, as after their own death, says `gives_way: false`.
+What says `.Much` or `.Danger`, as a step near the player does with [`warns`](sounds.md), or a voice from `say_aloud`, makes the music 12 decibels quieter. It goes in three seconds, stays away until nothing has been near for ten, and takes 16 more to come back, so ten steps turn it down once. A tune that begins beside somebody begins quiet. A game does nothing for it.
+
+**Music that goes and comes with each step is worse than none.** Our farm had it back within two seconds, and its first player wrote "the music often goes quiet and suddenly loud". Two things to look at:
+
+- A moment in which the player has nothing to listen for, as after their own death, says `gives_way: false`.
+- So does one in which somebody is near all the time, such as the last seconds of a round, and then its `loud` is as low as a step needs it.
+
+A tune that follows a quiet one is not much louder than it: `swells: 2` lets it come in over two seconds.
 
 Even so, music hides steps, so think first about where to have none. [The farm](../../examples/farm/music.rivet) has music before the first shot, after a fight, at a death and at the end, and none while they shoot. [The race](../../examples/racer/music.rivet) has it all the time.
 
