@@ -1,5 +1,8 @@
 use rivet.act.{RATE}
+use arena.{PUTS_BACK}
+use detour.{Detour, detour}
 use ground.{Valley, ground}
+use miss.{tell_crew}
 use seats.{others}
 use things.{Car, Hands}
 use vehicle.{Vehicle}
@@ -13,10 +16,22 @@ pub struct Driver {
     ahead: number
     returns: bool = false
 
-    -- For how many steps he has been stuck, and for how many more he goes back from what holds him, how often already.
+    -- The way past what stands on the road, `nil` while it is free, and in how many steps he looks again.
+    detour: Detour? = nil
+    looks: int = 0
+
+    -- Where he began to go back for room to get round it.
+    backs_from: number? = nil
+
+    -- For how many steps he has been stuck, and for how many more he goes back from what holds him, how often already, and
+    -- where that began.
     stuck: int = 0
     frees: int = 0
     freed: int = 0
+    held_at: number = 0
+
+    -- For how many more steps he stands, since there is no way or he waits to be put back on the road.
+    rests: int = 0
 
     fn goal(self) -> number {
         if self.returns { self.home } else { self.ahead }
@@ -30,13 +45,17 @@ pub struct Driver {
     }
 }
 
--- `to` is where they are going, as metres east. With `backs` they go there backwards when it is behind them.
-pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: number, fastest: number = 22, backs: bool = false, others: [Car] = []) {
+let SWINGS = 5           -- metres a second round what stands there, and beside the road
+
+-- `to` is where they are going, as metres east. With `backs` they go there backwards when it is behind them, and `round` is
+-- their way when something stands on the road.
+pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: number, fastest: number = 22, backs: bool = false, others: [Car] = [], round: Detour? = nil) {
     let at = car.motion.at.Position
     let speed = car.motion.speed.Magnitude
     let way = math.sign(to - at.X)
-    let ahead = at.X + way * (5 + speed * 0.7) * ground.slant_at(at.X)
-    let there: Vector3 = car.motion.at.PointToObjectSpace(ground.on_road(ahead) + Vector3(0, 1, past(ground, car, others, way)))
+    let ahead = at.X + way * (if round == nil { 5 + speed * 0.7 } else { 4 + speed * 0.5 }) * ground.slant_at(at.X)
+    let aside = if let round = round { round.off(ahead) / ground.slant_at(ahead) } else { past(ground, car, others, way) }
+    let there: Vector3 = car.motion.at.PointToObjectSpace(ground.on_road(ahead) + Vector3(0, 1, aside))
 
     -- The bend that takes the car through that place, and the wheel that bends so.
     let bend = 2 * there.X / math.max(there.X * there.X + there.Z * there.Z, 1)
@@ -66,123 +85,169 @@ pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: numbe
         safe = math.min(safe, math.sqrt(slow * slow + 2 * 1.8 * math.max(far - 3, 0)))
     }
 
+    if let round = round {
+        if round.swings(at.X, 16) or math.abs(round.off(at.X)) > 4 {
+            safe = math.min(safe, SWINGS)
+        }
+    }
+
     let behind = backs and (to - at.X) * car.motion.at.LookVector.X < 0
     hands.gas = math.clamp((safe - speed) * 0.7, -1, 1) * if behind { -1 } else { 1 }
     hands.brake = false
 }
 
-let CLEARS = 3.9         -- metres between his middle and that of one that stands, slanted as wrecks do
-let ALONG = 6            -- metres past its middle until he turns in again
-let AT_A_TIME = 18       -- metres of road he finds one way through
-let ASIDE = 5.5          -- metres from the road's middle
-
--- How far south of the road's middle he drives: past whoever is in his way. Two who meet both keep to their right.
+-- How far south of the road's middle he drives when somebody moves on it: two who meet both keep to their right.
 fn past(ground: Valley, car: Car, others: [Car], way: number) -> number {
     var nearest = 40.0
     var right = 0.0
-    let stand: [(number, number)] = []
 
     for other in others {
         let at = other.motion.at.Position
         let ahead = (at.X - car.motion.at.X) * way
         let off = (at.Z - ground.on_road(at.X).Z) * way
 
-        if ahead < -ALONG or ahead > 40 or math.abs(off) > ASIDE + CLEARS {
-            continue
-        }
-
-        if other.motion.speed.Magnitude < 1 {
-            stand.push((ahead, off))
-        } else if ahead > 0 and ahead < nearest and math.abs(off) < 5 {
+        if not stands(other) and ahead > 0 and ahead < nearest and math.abs(off) < 5 {
             nearest = ahead
             let meets = other.motion.speed.X * way < -1 or off < 0.5
             right = math.clamp(if meets { math.max(off + 3.5, 1.8) } else { off - 3.5 }, -5, 5)
         }
     }
 
-    (free_way(stand, right) ?? right) * way
+    right * way
 }
 
--- The place across the road nearest to `right` where none of those who stand next is in the way.
-fn free_way(stand: [(number, number)], right: number) -> number? {
-    let (first, _) = stand.least(|one| {
-        let (ahead, _) = one
-        ahead
-    }) ?? return nil
-
-    let next = stand.filter(|one| {
-        let (ahead, _) = one
-        ahead < first + AT_A_TIME
-    })
-
-    var best: number? = nil
-    var room = 0.0
-
-    for i in 0..math.floor(ASIDE * 4) {
-        for side in [1, -1] {
-            let to = right + side * i * 0.5
-
-            if math.abs(to) > ASIDE {
-                continue
-            }
-
-            var least = CLEARS
-
-            for (_, off) in next {
-                least = math.min(least, math.abs(to - off))
-            }
-
-            if least > room {
-                room = least
-                best = to
-            }
-        }
-    }
-
-    best
+-- A wreck that he has pushed stands too.
+fn stands(car: Car) -> bool {
+    car.lost or car.motion.speed.Magnitude < 1
 }
 
+let LOOKS = 20           -- steps from one look at the way to the next
+let SEES = 50            -- metres along the road that he looks at what stands there
+let TURNS_IN = 14        -- metres that he needs before him to get round something
+let MAKES_ROOM = 5       -- metres he goes back for that, at least
+let GOES_BACK = 16       -- and at most
+let RESTS = 20           -- seconds he waits where there is no way, until he looks again
 let HELD = 1.2           -- seconds until he sees that he is stuck
 let FREES = 3.5          -- seconds he goes back then
 let TRIES = 2            -- times he does that, before he asks to be put back on the road
+let GETS_ON = 8          -- metres past where he was stuck, and it is forgotten
 
--- One more step to `to`. When something holds him he goes back a few metres, with the wheel the other way, and tries again.
+-- Whoever stands on the road before him or beside him, or nobody while it is free and he is on it.
+fn in_the_way(car: Car, others: [Car], way: number) -> [Car]? {
+    let at = car.motion.at
+
+    let near = others.filter(|other| {
+        let ahead = (other.motion.at.X - at.X) * way
+        stands(other) and ahead > -8 and ahead < SEES
+    })
+
+    let shut = near.any(|other| math.abs(ground.off(other.motion.at.X, other.motion.at.Z)) < 6)
+    if shut or math.abs(ground.off(at.X, at.Z)) > 4 { near } else { nil }
+}
+
+fn look_ahead(driver: Driver, car: Car, others: [Car], to: number) {
+    let x = car.motion.at.X
+    let way = if to < x { -1 } else { 1 }
+
+    -- At its very end a car's length is left, for one who stands there.
+    driver.detour = if let near = in_the_way(car, others, way) {
+        detour(ground, car, near, way, math.abs(to - x) - 3)
+    } else {
+        nil
+    }
+}
+
+fn rest(driver: Driver, hands: Hands, seconds: number) {
+    stand(driver, hands)
+    driver.rests = math.floor(seconds * RATE)
+}
+
+-- One more step to `to`, past what stands on the way. Too near to get round it, or held by something, he goes back first.
 pub fn drive_to(driver: Driver, car: Car, hands: Hands, to: number, fastest: number, backs: bool = false) {
-    pilot(ground, car.model.table(), car, hands, to, fastest: fastest, backs: backs, others: others(car.number))
-
-    if driver.frees > 0 {
-        driver.frees -= 1
-        hands.gas = -math.sign(hands.gas) * 0.8
-        hands.steer = -hands.steer
+    if driver.rests > 0 {
+        driver.rests -= 1
+        hands.gas = 0
+        hands.brake = true
         return
     }
 
-    if car.motion.speed.Magnitude > 2 {
+    let others = others(car.number)
+    let x = car.motion.at.X
+    let way = if to < x { -1 } else { 1 }
+    driver.looks -= 1
+
+    if driver.looks <= 0 or driver.detour?.way == -way {
+        driver.looks = LOOKS
+        look_ahead(driver, car, others, to)
+    }
+
+    pilot(ground, car.model.table(), car, hands, to, fastest: fastest, backs: backs, others: others, round: driver.detour)
+
+    if (x - driver.held_at) * way > GETS_ON {
         driver.freed = 0
     }
 
+    if driver.frees > 0 {
+        driver.frees -= 1
+        go_back(hands)
+        return
+    }
+
+    let round = driver.detour
+
+    let gets_by = round?.whole ?? true
+    let shut = not gets_by and (round!.offs.len() - 1) * round!.step < TURNS_IN
+    let goes_back = driver.backs_from != nil and (not gets_by or math.abs(x - driver.backs_from!) < MAKES_ROOM)
+
+    if shut or goes_back {
+        let from = driver.backs_from ?? x
+        driver.backs_from = from
+        driver.stuck += if car.motion.speed.Magnitude < 0.4 { 1 } else { 0 }
+
+        if math.abs(x - from) < GOES_BACK and driver.stuck < HELD * 2 * RATE {
+            go_back(hands)
+        } else {
+            tell_crew(car.number, "Your driver finds no way past this.")
+            rest(driver, hands, RESTS)
+        }
+
+        return
+    }
+
+    driver.backs_from = nil
+
     if math.abs(hands.gas) < 0.2 or car.motion.speed.Magnitude > 0.4 or car.able.drive == 0 or not car.able.steers {
         driver.stuck = 0
-    } else {
-        driver.stuck += 1
+        return
+    }
 
-        if driver.stuck > HELD * RATE {
-            driver.stuck = 0
-            driver.freed += 1
+    driver.stuck += 1
 
-            if driver.freed > TRIES {
-                hands.back.press()
-                driver.freed = 0
-            } else {
-                driver.frees = math.floor(FREES * RATE)
-            }
+    if driver.stuck > HELD * RATE {
+        driver.stuck = 0
+        driver.held_at = if driver.freed == 0 { x } else { driver.held_at }
+        driver.freed += 1
+
+        if driver.freed <= TRIES {
+            driver.frees = math.floor(FREES * RATE)
+        } else {
+            driver.freed = 0
+            hands.back.press()
+            rest(driver, hands, PUTS_BACK + 1)
         }
     }
+}
+
+-- The other way with the wheel over, which turns the car's nose to where he wants to go.
+fn go_back(hands: Hands) {
+    hands.gas = -math.sign(hands.gas) * 0.8
+    hands.steer = -hands.steer
 }
 
 pub fn stand(driver: Driver, hands: Hands) {
     driver.stuck = 0
     driver.frees = 0
+    driver.backs_from = nil
     hands.gas = 0
     hands.steer = 0
     hands.brake = true

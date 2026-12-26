@@ -1,0 +1,190 @@
+use ground.{Box, Valley}
+use things.{Car}
+
+-- The way past what stands on the road: wrecks, walls, trees. The land before a car is laid out in rows across the road,
+-- and of all the ways from row to row he takes the cheapest: near the road, on level ground, and well clear of the rest.
+
+let STEP = 2.5           -- metres from one row to the next
+let ROWS = 18
+let WIDE = 20            -- places a metre apart to each side of the road's middle
+let LEANS = 2            -- places to the side from one row to the next, at most
+
+let ROOM = 2.1           -- metres from the middle of his car to what he goes past
+let EASY = 3.5           -- and with that much he doesn't mind it
+let NEAR = 8             -- metres between two middles, and farther off nobody is in his way
+let STEEP = 0.8          -- metres up in a metre: no car gets over that
+let DEEP = 0.7           -- metres of water
+
+-- What a way costs in each row: a metre beside the road, and going through a hedge.
+let STRAYS = 0.4
+let HEDGE = 8
+
+pub struct Detour {
+    from: number
+    way: number
+
+    -- How far south of the road's middle he is in each row, the first where he stands, and metres east between two rows.
+    offs: [number]
+    step: number
+
+    -- Whether it gets through, and not only as far as it could.
+    whole: bool
+
+    fn row(self, x: number) -> number {
+        math.clamp((x - self.from) * self.way / self.step, 0, self.offs.len() - 1)
+    }
+
+    fn off(self, x: number) -> number {
+        let row = self.row(x)
+        let i = math.min(math.floor(row) + 1, self.offs.len())
+        math.lerp(self.offs[i], self.offs[math.min(i + 1, self.offs.len())], row - i + 1)
+    }
+
+    -- Whether it swings out within so many metres.
+    fn swings(self, x: number, far: number) -> bool {
+        let here = self.off(x)
+        [1, 2, 3, 4].any(|i| math.abs(self.off(x + self.way * far * i / 4) - here) > 1.2)
+    }
+}
+
+-- How far a place is from a rectangle that it is seen from as `x` and `z`, 0 in it.
+fn beside(x: number, z: number, size: Vector3) -> number {
+    let far_x = math.max(math.abs(x) - size.X / 2, 0)
+    let far_z = math.max(math.abs(z) - size.Z / 2, 0)
+    math.sqrt(far_x * far_x + far_z * far_z)
+}
+
+fn from_car(car: Car, at: Vector3) -> number {
+    let chassis = car.model.table().chassis
+    let there: Vector3 = car.motion.at.PointToObjectSpace(Vector3(at.X, car.motion.at.Y, at.Z)) - (chassis.hull_at - chassis.middle)
+    beside(there.X, there.Z, chassis.hull)
+}
+
+fn from_box(box: Box, at: Vector3) -> number {
+    let x = at.X - box.at.X
+    let z = at.Z - box.at.Z
+    beside(x * box.cos - z * box.sin, x * box.sin + z * box.cos, box.size)
+}
+
+-- What it costs to be there, or `nil` when a car can't be.
+fn costs(ground: Valley, stand: [Car], x: number, off: number) -> number? {
+    let z = ground.on_road(x).Z + off / ground.slant_at(x)
+    let high = ground.earth(x, z)
+    let at = Vector3(x, high, z)
+    var nearest: number = EASY
+    var cost = math.abs(off) * STRAYS
+
+    for car in stand {
+        if math.abs(car.motion.at.X - x) < NEAR {
+            nearest = math.min(nearest, from_car(car, at))
+        }
+    }
+
+    for box in ground.near(x, z) {
+        if box.top() < high + 0.4 or box.bottom() > high + 2 {
+            continue
+        }
+
+        if box.kind.stops_cars() {
+            nearest = math.min(nearest, from_box(box, at))
+        } else if from_box(box, at) < 1 {
+            cost += HEDGE
+        }
+    }
+
+    let deep = ground.deep(x, high)
+
+    if nearest < ROOM or deep > DEEP {
+        return nil
+    }
+
+    if math.abs(off) > 4 {
+        let along = ground.earth(x + 1, z) - high
+        let across = ground.earth(x, z + 1) - high
+        let steep = math.sqrt(along * along + across * across)
+
+        if steep > STEEP {
+            return nil
+        }
+
+        cost += steep * steep * 40 + deep * 10
+    }
+
+    cost + (EASY - nearest) * 4
+}
+
+-- How far a car that goes on as it stands gets to the south in a metre of road.
+fn drifts(ground: Valley, at: CFrame, way: number) -> number {
+    let looks = at.LookVector * if at.LookVector.X * way < 0 { -1 } else { 1 }
+    let along = math.max(math.abs(looks.X) / ground.slant_at(at.X), 0.3)
+    math.clamp((ground.off(at.X + looks.X, at.Z + looks.Z) - ground.off(at.X, at.Z)) / along, -1, 1)
+}
+
+-- The way for a car along the road, east with `way` 1, between those who stand, and no farther than `far` metres.
+pub fn detour(ground: Valley, car: Car, stand: [Car], way: number, far: number) -> Detour {
+    let at = car.motion.at
+    let begins = ground.off(at.X, at.Z)
+    let step = STEP * ground.slant_at(at.X)
+    let rows = math.clamp(math.ceil(far / STEP), 1, ROWS)
+    let drift = drifts(ground, at, way) * STEP
+
+    -- The least that each place of a row costs from the start, and from which place of the row before.
+    var least: [int: number] = [math.clamp(math.round(begins), -WIDE, WIDE): 0]
+    let before: [[int: int]] = []
+
+    for i in 1..rows {
+        let next: [int: number] = [:]
+        let came: [int: int] = [:]
+        let x = at.X + way * step * i
+        let turned = if i == 1 { drift } else { 0 }
+
+        for place in -WIDE..WIDE {
+            var best = math.huge
+            var from = 0
+
+            for one in place - LEANS - 1..place + LEANS + 1 {
+                let had = least[one] ?? continue
+                let leans = math.abs(place - one - turned)
+
+                if leans <= (if i == 1 { 1.3 } else { LEANS }) and had + leans * leans < best {
+                    best = had + leans * leans
+                    from = one
+                }
+            }
+
+            if best < math.huge {
+                if let cost = costs(ground, stand, x, place) {
+                    next[place] = best + cost
+                    came[place] = from
+                }
+            }
+        }
+
+        if next.len() == 0 {
+            break
+        }
+
+        least = next
+        before.push(came)
+    }
+
+    var ends = 0
+    var best = math.huge
+
+    for place in -WIDE..WIDE {
+        if (least[place] ?? math.huge) < best {
+            best = least[place]!
+            ends = place
+        }
+    }
+
+    let offs: [number] = [ends]
+
+    for i in 1..before.len() {
+        ends = before[before.len() - i + 1][ends]!
+        table.insert(offs, 1, ends)
+    }
+
+    offs[1] = begins
+    Detour(from: at.X, way: way, offs: offs, step: step, whole: before.len() == rows)
+}
