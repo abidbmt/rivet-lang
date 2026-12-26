@@ -1,0 +1,205 @@
+use battle.{with_crew}
+use drive.{placed}
+use fleet.{Model}
+use truck.{TRUCK}
+use harm.{harm_of}
+use hit.{new_machine}
+use voice.{fire_loud}
+use wear.{wear}
+use front.{peace}
+use ground.{ground}
+use miss.{why_missed}
+use programs.{holder, send}
+use seats.{man_led_by, numbered, others, park}
+use things.{Car}
+use umpire.{clear_away, settle}
+
+-- What stands on the road, and a program that has to get past it.
+
+fn car_now(number: int) -> Car {
+    let (_, car) = numbered(number)!
+    car
+}
+
+-- A wreck at a place: metres east, metres south of the road's middle, and how far it is turned from the road, in degrees.
+struct Wreck {
+    x: number
+    off: number
+    turn: number = 20
+    model: Model = .Heron
+}
+
+struct Scene {
+    name: string
+    from: number
+    off: number = 0
+    to: number
+    wrecks: [Wreck]
+    model: Model = .Heron
+}
+
+test fn wreck(one: Wreck) -> int {
+    -- Not one of the road's own, which clears wrecks away when there are many.
+    let number = park(one.model, one.x, side: .East).id
+    let car = car_now(number)
+    let z = ground.on_road(one.x).Z + one.off / ground.slant_at(one.x)
+    car.motion.at = placed(ground, one.model, one.x, z, ground.heading(one.x) + math.rad(one.turn)).motion.at
+    with_crew(car).lost = true
+    settle(car)
+    number
+}
+
+test fn alone(but: int = 0) {
+    for one in others(but) {
+        clear_away(one.number)
+    }
+}
+
+-- Plays the scenes, which are far from each other, at once. Gives how many seconds each took, `math.huge` for never.
+test fn play(scenes: [Scene], most: number) -> [number] {
+    peace = true
+    alone()
+    let cars: [Car] = []
+    let took: [number] = []
+
+    for scene in scenes {
+        for one in scene.wrecks {
+            let _ = wreck(one)
+        }
+
+        let car = car_now(holder(scene.model, scene.from, scene.to))
+        let west = if scene.to < scene.from { math.pi } else { 0 }
+        car.motion.at = placed(ground, scene.model, scene.from, ground.on_road(scene.from).Z + scene.off, ground.heading(scene.from) + west).motion.at
+        cars.push(car)
+        took.push(math.huge)
+    }
+
+    var time = 0.0
+
+    while time < most and took.any(|one| one == math.huge) {
+        await task.wait(0.5)
+        time += 0.5
+
+        for (i, scene) in scenes.enumerate() {
+            let at = cars[i].motion.at.Position
+            let left = math.abs(scene.to - at.X)
+
+            if took[i] == math.huge {
+                print("{scene.name} {time} x {math.round(at.X * 10) / 10} off {math.round(ground.off(at.X, at.Z) * 10) / 10} v {math.round(cars[i].motion.speed.Magnitude * 10) / 10}")
+            }
+
+            if left < 15 and took[i] == math.huge {
+                took[i] = time
+            }
+        }
+    }
+
+    for (i, scene) in scenes.enumerate() {
+        print("TOOK {scene.name}: {took[i]} s")
+    }
+
+    took
+}
+
+test("a driver gets past wrecks, over the field where they shut the road") {
+    let took = await play([
+        -- As the owner met them, on 26 December.
+        Scene(name: "three across", from: -347.9, off: -1.5, to: -290, wrecks: [
+            Wreck(x: -342, off: 0.2, turn: 0, model: .Truck),
+            Wreck(x: -345.1, off: -4.5),
+            Wreck(x: -333.7, off: 3.8),
+            Wreck(x: -375.4, off: -3.8),
+        ]),
+        Scene(name: "bend", from: -540, to: -440, wrecks: [Wreck(x: -481, off: -0.5), Wreck(x: -480, off: 4)]),
+        Scene(name: "ford", from: -245, to: -165, wrecks: [Wreck(x: -205, off: -1.5), Wreck(x: -203, off: 2.5)]),
+        Scene(name: "one", from: 220, to: 290, wrecks: [Wreck(x: 250, off: 0)]),
+        Scene(name: "west", from: 170, to: 90, model: .Truck, wrecks: [Wreck(x: 125, off: 1.5, turn: 90), Wreck(x: 124, off: -4)]),
+        Scene(name: "ruts", from: 460, to: 530, wrecks: [Wreck(x: 490, off: -2, model: .Truck), Wreck(x: 492, off: 2.5)]),
+    ], 45)
+
+    expect(took.all(|one| one < 30))
+}
+
+test("a driver gets past a row of wrecks, past walls, and past one that stands right before him") {
+    let took = await play([
+        Scene(name: "wall", from: -110, to: -30, wrecks: [Wreck(x: -70, off: 0), Wreck(x: -69, off: 4.5)]),
+        Scene(name: "bend west", from: -300, to: -400, wrecks: [Wreck(x: -345, off: 1), Wreck(x: -346, off: -3.5)]),
+        Scene(name: "nose to nose", from: 200, to: 260, wrecks: [Wreck(x: 205.5, off: 0), Wreck(x: 206, off: 4), Wreck(x: 206, off: -4)]),
+        Scene(name: "mud", from: 290, to: 365, model: .Truck, wrecks: [Wreck(x: 320, off: 0), Wreck(x: 322, off: 4.5), Wreck(x: 322, off: -4.5)]),
+        Scene(name: "one after another", from: 480, to: 570, wrecks: [Wreck(x: 510, off: 1), Wreck(x: 522, off: -1), Wreck(x: 534, off: 1.5)]),
+        Scene(name: "farm", from: 690, to: 610, wrecks: [Wreck(x: 650, off: -1), Wreck(x: 651, off: 3)]),
+    ], 45)
+
+    expect(took.all(|one| one < 35))
+}
+
+client remote fn why() -> string {
+    why_missed()
+}
+
+test("a driver who finds no way stands and says so, and goes on once there is one") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(10.5)
+    let number = man_led_by(ana)!.seat!.car
+    alone(but: number)
+    let car = car_now(number)
+    let from = car.motion.at.X
+    let row: [int] = []
+
+    for i in -6..6 {
+        row.push(wreck(Wreck(x: from + 30, off: i * 4, turn: 0)))
+    }
+
+    send(number, from + 90, from)
+    await task.wait(13)
+    let said = await why(ana)
+    let stood = car.motion.at.X
+    await task.wait(5)
+    print("{said} at {car.motion.at.X - from}, {car.motion.at.X - stood} later")
+    expect(string.find(said, "no way") != nil and math.abs(car.motion.at.X - stood) < 0.5)
+
+    for one in row[7..13] {
+        clear_away(one)
+    }
+
+    await task.wait(45)
+    print("then at {car.motion.at.X - from}")
+    expect(car.motion.at.X > from + 45)
+}
+
+test("a driver gets past one that was hit as it drove before him") {
+    peace = true
+    alone()
+    let first = car_now(holder(.Heron, 215, 330))
+    await task.wait(4)
+    let next = car_now(holder(.Heron, 190, 330))
+    await task.wait(2)
+    first.motion.spin = Vector3(0, 1.5, 0)
+    with_crew(first).lost = true
+    settle(first)
+    await task.wait(18)
+    print("hit at {first.motion.at.X}, the next is at {next.motion.at.X}")
+    expect(next.motion.at.X > first.motion.at.X + 15)
+}
+
+test("what blows up burns, and its fire, its light and its noise end together") {
+    for powder in [0.02, 0.25] {
+        let machine = new_machine(TRUCK)
+        machine.powder = powder
+        machine.lost = powder == 0.25
+        var seconds = 0.0
+
+        while (machine.powder < 1 or machine.fire > 0) and seconds < 600 {
+            wear(machine, 0.25, Random(1))
+            seconds += 0.25
+            let harm = harm_of(machine)
+
+            -- Nothing is heard, or lit, where nothing burns.
+            expect((fire_loud(harm) > 0) == (harm.fire > 0 or harm.jet() > 0))
+        }
+
+        print("from {powder} of its powder: out after {seconds} s")
+        expect(machine.lost and seconds > 120 and seconds < 400 and harm_of(machine).jet() == 0)
+    }
+}

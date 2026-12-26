@@ -17,6 +17,7 @@ let BURNS = 0.4          -- and powder by so much
 let REACHES = 0.7        -- a fire this large has reached the powder
 let SCORCHES = 0.4       -- and one this large the men
 let DROPS = 0.0015       -- how often fuel that runs out meets the hot pipe, each second
+let BLOWN = 0.9          -- how much burns once the powder has gone
 let DIES = 1 / 240       -- how fast a wreck burns out
 
 -- Litres a second through a hole of so many square centimetres.
@@ -100,6 +101,12 @@ pub fn renew_engine(engine: EngineNow) {
 pub fn wear(machine: Machine, dt: number, luck: Random) {
     if machine.lost {
         machine.fire = math.max(machine.fire - DIES * dt, 0)
+
+        -- What smouldered when the crew left it still blows.
+        if machine.powder > 0 and machine.powder < 1 {
+            flare(machine, dt)
+        }
+
         return
     }
 
@@ -113,6 +120,15 @@ pub fn wear(machine: Machine, dt: number, luck: Random) {
     burn(machine, dt)
 }
 
+-- Where the powder went, all of it is on fire.
+fn flare(machine: Machine, dt: number) {
+    machine.powder = math.min(machine.powder * (1 + BURNS * dt), 1)
+
+    if machine.powder == 1 {
+        machine.fire = math.max(machine.fire, BLOWN)
+    }
+}
+
 fn burn(machine: Machine, dt: number) {
     if machine.fire > 0 {
         machine.fire = math.min(machine.fire * (1 + SPREADS * dt), 1)
@@ -123,7 +139,7 @@ fn burn(machine: Machine, dt: number) {
     }
 
     if machine.powder > 0 {
-        machine.powder = math.min(machine.powder * (1 + BURNS * dt), 1)
+        flare(machine, dt)
     }
 
     let scorches = math.max(machine.fire - SCORCHES, 0) * 0.15 + machine.powder * 0.4

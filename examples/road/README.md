@@ -52,10 +52,11 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [shots.rivet](shots.rivet) | What is seen of a shot |
 | [sounds.rivet](sounds.rivet), [voice.rivet](voice.rivet), [hear.rivet](hear.rivet) | Every sound and its place in the file; how loud each is at a moment, in numbers; and what plays them |
 | [said.rivet](said.rivet) | What the crew says, and when |
-| [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
+| [pilot.rivet](pilot.rivet), [detour.rivet](detour.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, its way round what stands there, one that sees, aims and misses as a man does, and the vehicles they crew |
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
+| [wrecked.rivet](wrecked.rivet) | Wrecks that shut the road, in a dozen places, and a program that has to get past them |
 | [mended.rivet](mended.rivet), [tally.rivet](tally.rivet), [forty.rivet](forty.rivet) | A car that is hit, comes home and is mended; a thousand hits on each vehicle; what forty that leak and burn cost the server |
 | [front.rivet](front.rivet) | What the game is about: the places on the road, who holds them, how far it is cleared, and the truck |
 | [cleared.rivet](cleared.rivet) | The whole road cleared, and the way back |

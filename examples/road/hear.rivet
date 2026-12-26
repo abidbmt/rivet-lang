@@ -179,7 +179,7 @@ client fn run(one: Runner, found: Aboard) {
     let loud = if engine == .Runs { motor_loud(motion.revs) * one.part } else { 0 }
     one.motor.set(motion.revs, motion.engine.load, loud: loud, misses: misses(car, found.vehicle), knocks: knocks(car, found.vehicle))
     one.rolls.set(one.part * 0.5 * math.clamp(motion.speed.Magnitude / 14, 0, 1), 0.85)
-    one.burns.set(one.part * fire_loud(car.harm), 1 + 0.4 * car.harm.powder)
+    one.burns.set(one.part * fire_loud(car.harm), 1 + 0.4 * car.harm.jet())
 }
 
 client fn switched(car: Car, was: EngineState, now: EngineState) {
@@ -322,8 +322,8 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
     cabin.rim.set(rim_loud(motion) * shaken.rolls, 0.6 + 0.6 * shaken.rolls)
     cabin.crank.set(if place.job == .Driver { 0.2 } else { 0.4 } * shaken.cranks * hidden, 0.75 + 0.35 * shaken.cranks)
     cabin.hiss.set(hiss_loud(motion.engine))
-    cabin.fire.set(0.8 * fire_loud(car.harm) * cabin.shut, 1 + 0.4 * car.harm.powder)
-    cabin.blaze.set(fire_loud(car.harm), 1 + 0.4 * car.harm.powder)
+    cabin.fire.set(0.8 * fire_loud(car.harm) * cabin.shut, 1 + 0.4 * car.harm.jet())
+    cabin.blaze.set(fire_loud(car.harm), 1 + 0.4 * car.harm.jet())
     cabin.air.set(0.5 * (1 - cabin.shut) * shaken.rolls ^ 1.5, 0.8 + 0.3 * shaken.rolls)
     hear_loading(cabin, found)
 }
