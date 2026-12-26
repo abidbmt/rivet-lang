@@ -6,14 +6,9 @@ use numbers.{METRE}
 use rivet.effect.{Burst, Effect, Flare, SMOKE, puff, show, sparks}
 
 -- What each end of a blow looks like, and how far it throws the player's picture.
---
--- What flies out of a wound along the blade's way, and lies on the floor after it. It is dust and splinters, never blood.
-struct Wound {
-    flies: Effect
-    lies: Effect
-}
 
-client fn wound(color: Color3) -> Wound {
+-- What flies out of a wound along the blade's way: dust and splinters, never blood.
+client fn wound(color: Color3) -> Effect {
     -- Little and thin: a thick cloud hides what the blow did to him.
     let dust = puff(1.5, 0.45, color, 4)
     dust.speed = (6, 16)
@@ -36,18 +31,7 @@ client fn wound(color: Color3) -> Wound {
         front: 1,
     )
 
-    let lying = Burst(
-        count: 9,
-        picture: SMOKE,
-        color: color,
-        size: (0.34, 0.26),
-        lasts: (6, 10),
-        speed: (3, 14),
-        spread: 40,
-        slows: 6,
-    )
-
-    Wound(flies: Effect(matters: .Much, bursts: [dust, splinters]), lies: Effect(matters: .Little, bursts: [lying]))
+    Effect(matters: .Much, bursts: [dust, splinters])
 }
 
 client let BONE = wound(Color3.fromRGB(226, 212, 180))
@@ -79,14 +63,11 @@ client {
                     struck_from(place_of(by) ?? place_of(of) ?? return)
                 }
 
-                let floor = place_of(of) ?? return
-                let flat = way * Vector3(1, 0, 1)
-                show(wound.lies, floor + flat * (0.5 * METRE) + Vector3.yAxis * 0.1, way: flat)
-
                 -- As high as the blade is: a cut on an ogre goes into his thigh.
                 let chest = chest_of(of) ?? return
+                let floor = place_of(of) ?? return
                 let high = math.clamp((sword_of(by) ?? chest).Y, floor.Y + 0.3 * METRE, chest.Y + 0.3 * METRE)
-                show(wound.flies, Vector3(chest.X, high, chest.Z), way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
+                show(wound, Vector3(chest.X, high, chest.Z), way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
                 meet(of, aside: false)
