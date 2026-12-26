@@ -1,7 +1,9 @@
 use rivet.bullet.{Cartridge, reach}
 use rivet.boxes.{Boxes}
 use rivet.act.{RATE}
+use rivet.gaits.{make_steps, pace_of, step_of}
 use rivet.hands.{flash}
+use rivet.person.{Person}
 use rivet.rifle.{Aiming, Arms, FreeHand, Handling, Hold, carried, free_hand}
 use rivet.walk.{Limits, WalkHands, Walker, walk}
 use arena.{arena, screen}
@@ -151,6 +153,44 @@ test("the flash of another's gun is seen from afar, by night with a light, and n
     guns_fire(ana, [Vector3(-2, 1.4, -400), Vector3(9, 1.4, -18), Vector3(0, 1.2, -25)])
     await task.wait(0.5)
     expect("{flashes}" == "[\"10\", \"0\", \"0\", \"10 and a light\", \"0\", \"0\"]")
+}
+
+-- How many frames until the steps of a pace are there that many soldiers go, while one soldier goes each of seven others that
+-- were asked for before it.
+client remote fn frames_until_shared() -> int {
+    let going = |way: int| {
+        let turn = way * math.pi / 4
+        let one = Person()
+        one.arms.aims = true
+        one.body.velocity = Vector3(-math.sin(turn), 0, -math.cos(turn)) * (numbers.walking.walk_speed * METRE)
+        pace_of(one, 1, numbers)!
+    }
+
+    let rare = [1, 2, 3, 4, 5, 6, 7].map(going)
+    let common = going(0)
+
+    for frames in 1..500 {
+        for pace in rare {
+            let _ = step_of(pace, 0, 1)
+        }
+
+        for _ in 1..20 {
+            if step_of(common, 0, 1) != nil {
+                return frames
+            }
+        }
+
+        make_steps(6, numbers)
+    }
+
+    500
+}
+
+test("the steps that most soldiers far away go are made first") {
+    let ana = await join("Ana")
+    let frames = await frames_until_shared(ana)
+    print("there after {frames} frames")
+    expect(frames < 20)
 }
 
 test("the bullet falls as the Army's manual draws it") {
