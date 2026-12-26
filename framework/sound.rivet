@@ -26,7 +26,7 @@ let OWN = 8                 -- and in the player's own head
 let LEAVING = 12            -- and that many more, in which a sound that gives its place up fades
 let FADES = 0.25            -- seconds in which it does: cut off, an echo is heard to stop
 let BLOWS = 0.12            -- and a blow under the next of the same gun
-let BREAKS = 0.04           -- seconds in which a sound ends that the game stops
+let BREAKS = 0.15           -- seconds in which a sound ends that the game stops: any faster, it is heard as cut off
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
 let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
 let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
@@ -57,8 +57,6 @@ let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is ba
 let ECHOES = 0.5            -- of the decibels by which the rest gives way, what rings after a shot does
 let MOUTH = 4               -- metres within which words are as loud as they get
 let SHOUT = 120             -- and at which they are gone
-let MUSIC_YIELDS = 12       -- decibels by which music gives way to what warns the player, such as a step behind them
-let MUSIC_WAITS = 2.5       -- seconds after the last such sound until the music comes back
 let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
@@ -115,6 +113,10 @@ pub struct Recording {
     -- By how many decibels all that hushes nothing gives way to it for a moment, for whoever hears it from close by.
     -- So a shot is a shot beside a step, and no louder than speakers can be.
     hushes: number = 0
+
+    -- As a `.Danger`, all others hush for it, and it is louder the more of them there are. Not for one that comes every
+    -- second and is heard among them anyway, as a growl before a blow: they would hardly be heard at all.
+    hush_others: bool = true
 
     -- What plays instead between walls under the sky, and in a room. A shot rings another way in each.
     between_walls: Recording? = nil
@@ -894,7 +896,7 @@ client fn start(next: RivetWaiting, now: number) {
     }
 
     -- Alone it is as loud as any shot. In a full fight it has to be louder to be the one that is heard.
-    if given.says == .Danger {
+    if given.says == .Danger and given.recording.hush_others {
         cue.lift = 1 + LIFT * math.min(voices.count(|voice| now < voice.slot.ends) / most, 1)
     }
 
@@ -952,7 +954,10 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
     let recording = given.recording
 
     if given.says == .Danger {
-        hushed_until = math.max(hushed_until, due + HUSH_FOR)
+        if recording.hush_others {
+            hushed_until = math.max(hushed_until, due + HUSH_FOR)
+        }
+
         dry_until = math.max(dry_until, math.min(ends, due + DRY_FOR))
     }
 
@@ -1160,14 +1165,8 @@ client {
     }
 }
 
--- How loud music is at this moment, from 0 to 1: as the player set it, and less beside a shot, words, and what warns them.
--- It is for `rivet.music`, which plays it. Music that gives way to nothing is only as loud as the player set it.
-pub client fn music_share(gives_way: bool = true) -> number {
-    if not gives_way {
-        return wanted_of(.Music)
-    }
-
-    let now = SoundService.GetMixerTime()
-    let yields = MUSIC_YIELDS * math.exp(-math.max(now - warned_at - MUSIC_WAITS, 0) / 1.5)
-    wanted_of(.Music) * 10 ^ (-(still_gives(now) + yields) / 20)
+-- How many seconds ago something near last said much, as a step behind the player does, or somebody last spoke: 0 while they
+-- do. It is for `rivet.music`, which stays quiet meanwhile.
+pub client fn since_warned() -> number {
+    math.max(SoundService.GetMixerTime() - math.max(warned_at, speaks_until), 0)
 }

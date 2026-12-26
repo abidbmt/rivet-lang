@@ -1,0 +1,151 @@
+use gaits.{AHEAD, ASIDE, BACK, Loop, RUN}
+use pose.{Row}
+
+-- How somebody goes whichever way: whole recorded strides (gaits.rivet), one going over into the next while both keep
+-- the same place in the stride. So a new way changes where the next foot goes, and never makes the body jump.
+
+-- How much of each stride there is in how they go, all in all 1.
+pub struct Mix {
+    ahead: number = 1
+    back: number = 0
+    left: number = 0
+    right: number = 0
+    run: number = 0
+}
+
+pub struct Gait {
+    mix: Mix = Mix()
+
+    -- The rows of all of them, mixed, at the place in the stride where they are.
+    row: Row = []
+
+    -- Metres of ground for a stride, and seconds it takes.
+    long: number = 1
+    seconds: number = 1
+
+    -- For what share of it the left foot is down, and the right one.
+    left: number = 0.5
+    right: number = 0.5
+
+    -- How much longer the steps are than those that were recorded.
+    longer: number = 1
+}
+
+-- How quickly one stride goes over into another, a second.
+let TURNS_OVER = 14
+
+-- Who goes faster than the people who were recorded takes quicker steps and longer ones: this much of it is quicker.
+let QUICKER = 0.9
+
+-- The mix for a `way` to the left of where the hips point, in radians, and how much they run.
+fn mix_for(way: number, runs: number) -> Mix {
+    let ahead = math.cos(way)
+    let aside = math.sin(way)
+    let goes = math.max(ahead, 0) ^ 2
+
+    Mix(
+        ahead: goes * (1 - runs),
+        run: goes * runs,
+        back: math.max(-ahead, 0) ^ 2,
+        left: math.max(aside, 0) ^ 2,
+        right: math.max(-aside, 0) ^ 2,
+    )
+}
+
+fn mixed(from: Mix, to: Mix, share: number) -> Mix {
+    Mix(
+        ahead: math.lerp(from.ahead, to.ahead, share),
+        back: math.lerp(from.back, to.back, share),
+        left: math.lerp(from.left, to.left, share),
+        right: math.lerp(from.right, to.right, share),
+        run: math.lerp(from.run, to.run, share),
+    )
+}
+
+-- Adds `share` of a loop's row to `row`, `cycle` strides after the left foot came down. It goes through the rows on a
+-- curve: on straight lines hips and head get a knock at each of them.
+fn add(row: Row, stride: Loop, cycle: number, share: number) {
+    let along = cycle % 1 * 24
+    let i = math.floor(along)
+    let u = along - i
+    let rows = stride.rows
+    let before = (i + 23) % 24 * 25
+    let here = i * 25
+    let next = (i + 1) % 24 * 25
+    let after = (i + 2) % 24 * 25
+
+    -- How much of each of the four rows round here, by Catmull and Rom.
+    let a = share * u * (u * (2 - u) - 1) / 2
+    let b = share * (u * u * (3 * u - 5) + 2) / 2
+    let c = share * u * (u * (4 - 3 * u) + 1) / 2
+    let d = share * u * u * (u - 1) / 2
+
+    for k in 1..25 {
+        row[k] += rows[before + k] * a + rows[here + k] * b + rows[next + k] * c + rows[after + k] * d
+    }
+}
+
+-- Which number of a row is seen where in a mirror, and which way round.
+let MIRROR = [
+    (1, 1, -1), (2, 2, 1), (3, 3, 1), (4, 4, 1), (5, 5, -1), (6, 6, -1), (7, 7, 1), (8, 8, -1), (9, 9, -1), (10, 13, -1),
+    (11, 14, 1), (12, 15, 1), (13, 10, -1), (14, 11, 1), (15, 12, 1), (16, 21, -1), (17, 22, 1), (18, 23, 1), (19, 24, -1),
+    (20, 25, 1), (21, 16, -1), (22, 17, 1), (23, 18, 1), (24, 19, -1), (25, 20, 1),
+]
+
+-- The same seen in a mirror: the right side does what the left one did half a stride before.
+fn add_mirrored(row: Row, stride: Loop, cycle: number, share: number) {
+    let seen: Row = []
+
+    for _ in 1..25 {
+        seen.push(0)
+    }
+
+    add(seen, stride, cycle + 0.5, share)
+
+    for (k, from, way) in MIRROR {
+        row[k] += seen[from] * way
+    }
+}
+
+-- One frame of how somebody goes: `way` to the left of their hips, at `speed` metres a second, `cycle` strides after the
+-- left foot came down. `fresh` is whether they set out in this frame.
+pub fn go(gait: Gait, way: number, speed: number, runs: number, size: number, cycle: number, fresh: bool, dt: number) {
+    let to = mix_for(way, runs)
+    gait.mix = mixed(gait.mix, to, if fresh { 1 } else { 1 - math.exp(-TURNS_OVER * dt) })
+    let row: Row = []
+
+    for _ in 1..25 {
+        row.push(0)
+    }
+
+    let mix = gait.mix
+    var fast = 0.0
+    var seconds = 0.0
+    gait.left = 0
+    gait.right = 0
+
+    for (stride, share, mirrored) in [(AHEAD, mix.ahead, false), (RUN, mix.run, false), (BACK, mix.back, false), (ASIDE, mix.left, false), (ASIDE, mix.right, true)] {
+        if share < 0.01 {
+            continue
+        }
+
+        if mirrored {
+            add_mirrored(row, stride, cycle, share)
+        } else {
+            add(row, stride, cycle, share)
+        }
+
+        fast += stride.speed * share
+        seconds += stride.seconds * share
+        gait.left += share * if mirrored { stride.right } else { stride.left }
+        gait.right += share * if mirrored { stride.left } else { stride.right }
+    }
+
+    -- A small body goes at its own speed as a big one goes at a higher.
+    let most = math.sqrt(size)
+    let ratio = math.clamp(speed / (fast * most), 0.3, 2.6)
+    gait.row = row
+    gait.longer = ratio ^ (1 - QUICKER)
+    gait.seconds = seconds * most / ratio ^ QUICKER
+    gait.long = speed * gait.seconds
+}

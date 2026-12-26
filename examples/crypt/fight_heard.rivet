@@ -9,7 +9,9 @@ use sounds.{BLOCK, BLOCK_WEAK, BROKEN, CLANK, HEAVE, MY_EFFORT, MY_HURT, ON_ME, 
 
 let CHEST = Vector3(0, 1.25 * METRE, 0)
 let WEAK = 0.35         -- of the shield: from here on a block sounds of wood that gives way
-let OTHERS = 0.5        -- how loud a blow between two others is, against the player's own
+let OTHERS = 0.7        -- how loud a blow between two others is
+let MY_HIT = 1.4        -- and one by the player
+let MY_SWING = 0.6      -- against somebody else's: a miss is far quieter than a hit
 let CRIES = 0.6         -- how often somebody struck cries out
 
 client let luck = Random.new()
@@ -38,7 +40,7 @@ client fn sounds(clash: Clash) {
         Swings(of, place) => {
             let man = screen.at.thing(of) ?? return
             let heavy = place >= kind_of(man.near).kit.first_heavy()
-            from_chest(if heavy { HEAVE } else { SWISH }, of, loud: if of == me { 0.8 } else { 1 })
+            from_chest(if heavy { HEAVE } else { SWISH }, of, loud: if of == me { MY_SWING } else { 1 })
 
             if of == me and not heavy and luck.NextNumber() < 0.4 {
                 play(MY_EFFORT)
@@ -56,11 +58,10 @@ client fn sounds(clash: Clash) {
             }
 
             let voice = voice_of((screen.at.thing(of) ?? return).near)
-            let share = if by == me { 1 } else { OTHERS }
-            from_chest(voice.met, of, loud: share)
+            from_chest(voice.met, of, loud: if by == me { MY_HIT } else { OTHERS })
 
             if luck.NextNumber() < CRIES {
-                from_chest(voice.hurt, of, loud: share)
+                from_chest(voice.hurt, of, loud: if by == me { 1 } else { OTHERS })
             }
         }
         Blocks(of, by) => {
