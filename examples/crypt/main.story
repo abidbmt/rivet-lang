@@ -374,8 +374,8 @@ the bag of someone who has everything
         UIListLayout
         UIPadding
         TextLabel  text "Whetted edge"  size {1, 0}, {0, 0}
-        TextLabel  text "First blow: 20.0 → 24.0 harm"  size {1, 0}, {0, 0}
-        TextLabel  text "      20.0 yours"  size {1, 0}, {0, 0}
+        TextLabel  text "First blow: 28.0 → 32.0 harm"  size {1, 0}, {0, 0}
+        TextLabel  text "      28.0 yours"  size {1, 0}, {0, 0}
         TextLabel  text "      +4.0 Whetted edge"  size {1, 0}, {0, 0}
         TextButton  text "Wear it"  size {1, 0}, {0, 34}
           UIPadding
