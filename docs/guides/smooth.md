@@ -39,20 +39,20 @@ Roblox's own advice names some 800,000 triangles and 600 draw calls as what most
 |---|---|---|---|---|
 | The farm, in the barn | 247,000 | 81 | 7.6 ms | 0.7 ms |
 | The farm, along the south wall | 989,000 | 271 | 8.5 | 1.3 |
-| The evening, on the road | 1,310,000 | 504 | 13.7 | 0.7 to 0.8 |
+| The evening, on the road | 1,006,000 | 498 | 9.8 | 0.7 |
 
-Four times the triangles make the frame 0.9 ms longer, an eighth. The road has more of both than the wall, and the graphics card draws it in little more than half the time, probably because grass and leaves fill the screen at the wall and lie over each other. What a weaker card makes of them isn't measured yet.
+Four times the triangles make the frame 0.9 ms longer, an eighth. The road has as many as the wall in twice the draw calls, and the graphics card draws it in little more than half the time, probably because grass and leaves fill the screen at the wall and lie over each other. What a weaker card makes of them isn't measured yet.
 
-A lower graphics level doesn't help much either when the processor holds the frame. The farm again, the middle of 13 views:
+What a lower graphics level saves depends on the game. The middle of 13 views of the farm and 7 of the evening:
 
-| Graphics level | The middle frame | The card, for everything | of it light and the sky's glow | Shadows |
-|---|---|---|---|---|
-| 21 | 8.1 ms | 4.3 ms | 2.2 ms | yes |
-| 10 | 7.4 | 2.9 | 1.8 | fewer |
-| 4 | 7.2 | 1.4 | 0.3 | none |
-| 1 | 7.1 | 1.4 | 0.3 | none |
+| Graphics level | The farm: the frame | The card | Draw calls | The evening: the frame | The card | Draw calls |
+|---|---|---|---|---|---|---|
+| 21 | 8.1 ms | 4.3 ms | 268 | 9.0 ms | 3.1 ms | 498 |
+| 10 | 7.4 | 2.9 | 270 | 7.6 | 2.6 | 364 |
+| 4 | 7.2 | 1.4 | 231 | 7.3 | 1.4 | 316 |
+| 1 | 7.1 | 1.4 | 225 | 6.5 | 1.0 | 190 |
 
-The card is spared two thirds of its work, and the frame gets 1 ms shorter. The triangles stay the same at every level. What a player loses with the shadows is told in [What Roblox doesn't tell you](traps.md).
+On both the card is spared two thirds of its work. The farm's frame gets only 1 ms shorter, because the processor holds it and has nearly the same to do. The evening's gets 2.5 ms shorter: Roblox draws [less far](seeing.md#how-far-a-machine-draws) at a low level, and a wide valley then has fewer things for the processor to hand on. Its player no longer sees the house at the end of the road at level 1. What goes with the shadows is told in [What Roblox doesn't tell you](traps.md).
 
 So a count can say where to look. Whether something has to go, only the frame's time says, on the machine the game is meant for.
 
