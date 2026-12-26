@@ -35,7 +35,7 @@ client fn wound(color: Color3) -> Effect {
 }
 
 client let BONE = wound(Color3.fromRGB(226, 212, 180))
-client let HIDE = wound(Color3.fromRGB(150, 116, 84))
+client let HIDE = wound(Color3.fromRGB(186, 150, 112))
 client let BLOCKED = Effect(bursts: [sparks(10)])
 
 client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(color: Color3.fromRGB(255, 244, 230), bright: 2, reach: 11, lasts: 0.12))
@@ -54,7 +54,9 @@ client {
             Hits(of, by, harm, _) => {
                 let way = throw(of, by) ?? Vector3.yAxis
 
-                let wound = match kind_of(screen.at.thing(of)?.near ?? return).name {
+                let kind = kind_of(screen.at.thing(of)?.near ?? return)
+
+                let wound = match kind.name {
                     "Skeleton" | "Shield-bearer" => BONE
                     _ => HIDE
                 }
@@ -63,11 +65,14 @@ client {
                     struck_from(place_of(by) ?? place_of(of) ?? return)
                 }
 
-                -- As high as the blade is: a cut on an ogre goes into his thigh.
+                -- As high as the blade is, for a cut on an ogre goes into his thigh, and on the side it came from: inside a
+                -- body as broad as his, nothing of it would be seen.
                 let chest = chest_of(of) ?? return
                 let floor = place_of(of) ?? return
                 let high = math.clamp((sword_of(by) ?? chest).Y, floor.Y + 0.3 * METRE, chest.Y + 0.3 * METRE)
-                show(wound, Vector3(chest.X, high, chest.Z), way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
+                let off = ((place_of(by) ?? floor) - floor) * Vector3(1, 0, 1)
+                let skin = if off.Magnitude > 0.1 { off.Unit * kind.kit.round } else { Vector3.zero }
+                show(wound, Vector3(chest.X, high, chest.Z) + skin, way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
                 meet(of, aside: false)
