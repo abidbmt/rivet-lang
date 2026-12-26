@@ -53,6 +53,18 @@ how one flies
             UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
+          TextLabel  text "Ground guard"  size {1, -256}, {0, 0}
+          TextButton  "Ground guard −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Ground guard bar"  text "Yes"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 5}  hidden
+          TextButton  "Ground guard +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
           TextLabel  text "Field of view"  size {1, -256}, {0, 0}
           TextButton  "Field of view −"  text "−"  size {0, 34}, {0, 34}
             UICorner
@@ -401,6 +413,18 @@ the flight's keys
           UIListLayout
           Frame  size {1, -156}, {0, 0}
             UIListLayout
+            TextLabel  text "Ground guard on or off"  size {1, 0}, {0, 0}
+          TextButton  "Mouse.guard"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "P"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
             TextLabel  text "Wheel brakes"  size {1, 0}, {0, 0}
           TextButton  "Wheels.halts"  text ""  size {0, 150}, {0, 42}
             UICorner
@@ -438,6 +462,18 @@ what the flight's picture can do without
         TextButton  text "As the game had it"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Shake"  size {1, -256}, {0, 0}
+          TextButton  "Shake −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Shake bar"  text "100%"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {0.5, 0}, {0, 5}
+          TextButton  "Shake +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Sea"  size {1, -256}, {0, 0}
