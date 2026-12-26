@@ -31,9 +31,10 @@ client let RACE = Tune(
     bars: 64,
     loud: 0.45,
     starts: 0.15,
+    gives_way: false,
 )
 
-client let FINISH = Tune(layers: [Layer(file: Songs.finish)], bpm: 174, bars: 10, once: true, loud: 0.7, starts: 0.15)
+client let FINISH = Tune(layers: [Layer(file: Songs.finish)], bpm: 174, bars: 10, once: true, loud: 0.7, starts: 0.15, gives_way: false)
 
 let LAST = 1.0595           -- a semitone higher, and that much faster
 let FAST = 520              -- studs a second at which nothing is missing

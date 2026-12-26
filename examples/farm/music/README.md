@@ -19,7 +19,7 @@ How far off a step is heard, in metres, worked out from the energy in bands of a
 | | walk on grass | run on grass | walk on stone | run on stone |
 |---|---|---|---|---|
 | wind alone | 48 | 48 | 44 | 48 |
-| before.ogg | 48 | 48 | 42 | 40 |
-| before.ogg, a step near | 48 | 48 | 44 | 45 |
-| high.ogg | 47 | 47 | 37 | 36 |
-| high.ogg, a step near | 48 | 48 | 42 | 43 |
+| before.ogg | 48 | 48 | 42 | 42 |
+| high.ogg | 48 | 48 | 41 | 42 |
+
+Both play while somebody is always near, so they are as quiet as that all the time, and don't go and come.

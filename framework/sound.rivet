@@ -29,9 +29,11 @@ let BLOWS = 0.12            -- and a blow under the next of the same gun
 let BREAKS = 0.15           -- seconds in which a sound ends that the game stops: any faster, it is heard as cut off
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
 let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
+let DRIFTS = 0.0002         -- seconds in a second that two clocks drift apart at most
 let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
 let SOONEST = 0.064         -- seconds until what Roblox is given at once is heard
-let AHEAD = 0.1             -- seconds before its time it is given, to start on time
+let TOLD = 0.085            -- seconds before it is to start: told later, the shots of a burst come up to 40 ms too late or early
+let AHEAD = 0.13            -- seconds before its time a sound is given, so that it is told so early
 
 let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6 and more, but speakers have less to give
 let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
@@ -57,8 +59,6 @@ let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is ba
 let ECHOES = 0.5            -- of the decibels by which the rest gives way, what rings after a shot does
 let MOUTH = 4               -- metres within which words are as loud as they get
 let SHOUT = 120             -- and at which they are gone
-let MUSIC_YIELDS = 12       -- decibels by which music gives way to what warns the player, such as a step behind them
-let MUSIC_WAITS = 2.5       -- seconds after the last such sound until the music comes back
 let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
@@ -623,6 +623,8 @@ client fn voice(from_a_place: bool) -> RivetVoice {
     RivetVoice(slot: RivetSlot(), player: player, wall: wall, place: place)
 }
 
+client var first_file: string? = nil
+
 client fn load(file: Sound) -> AudioPlayer {
     let id = file.SoundId
 
@@ -632,6 +634,7 @@ client fn load(file: Sound) -> AudioPlayer {
 
     let made = AudioPlayer(Asset: id, Parent: SoundService)
     loading[id] = made
+    first_file = first_file ?? id
     made
 }
 
@@ -673,6 +676,56 @@ pub client fn load_sounds(recordings: [Recording]) {
     }
 }
 
+-- Roblox's mixer counts in steps of 21 ms, and some take two. How far it is ahead of the computer's clock is the most it
+-- was lately, so this goes on evenly.
+client var clock_ahead = -math.huge
+
+client fn mixer_time() -> number {
+    os.clock() + clock_ahead
+}
+
+client fn set_clock(dt: number) {
+    let ahead = SoundService.GetMixerTime() - os.clock()
+
+    -- Two clocks drift apart, and a mixer that stood still is far behind.
+    clock_ahead = if clock_ahead - ahead > 0.1 { ahead } else { math.max(clock_ahead - DRIFTS * dt, ahead) }
+}
+
+-- The voices that have never played.
+client let cold: [RivetVoice] = []
+
+-- The first sound of a player begins at a wrong place in its file, and may lose all of its start. So each plays a moment
+-- unheard before it is needed, one in a frame, in the first file that is loaded.
+client fn warm_up() {
+    let file = first_file ?? return
+
+    if cold.len() == 0 {
+        return
+    }
+
+    let voice = cold[1]
+
+    if voice.slot.cue != nil {
+        cold.remove(1)
+        return
+    }
+
+    let player = voice.player
+
+    if player.Asset != file {
+        player.Asset = file
+        return
+    }
+
+    if player.IsReady {
+        cold.remove(1)
+        player.Volume = 0
+        voice.volume = 0
+        player.PlaybackRegion = NumberRange(0, 0.1)
+        player.Play(nil)
+    }
+}
+
 client var ears: (fn() -> CFrame?)? = nil
 
 -- Where the player's ears are, instead of at the camera. A camera behind the player's back hears whoever comes up
@@ -709,11 +762,11 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
             return
         }
 
-        walls = walls_to(from, by, SoundService.GetMixerTime()) + shut_from(recording)
+        walls = walls_to(from, by, mixer_time()) + shut_from(recording)
         share *= 10 ^ (-WALL_TAKES * walls / 20)
 
         if says.weight() >= Says.Much.weight() {
-            warned_at = SoundService.GetMixerTime()
+            warned_at = mixer_time()
         }
     }
 
@@ -724,7 +777,15 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
         heard.remove(1)
     }
 
-    waiting.push(RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: SoundService.GetMixerTime() + late))
+    let now = mixer_time()
+    let next = RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: now + late)
+
+    -- What is due now is told now: a frame later the shots of a burst were as uneven as frames are.
+    if late == 0 and load(recording.file).IsReady {
+        start(next, now)
+    } else {
+        waiting.push(next)
+    }
 }
 
 -- Plays a sound: from `at`, or in the player's own head without it. `follow` says where it is while it plays, such as
@@ -815,10 +876,10 @@ pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)
     spawn {
         if await speech.LoadAsync() == .Success {
             speech.Play()
-            let ends = SoundService.GetMixerTime() + speech.TimeLength / speed
+            let ends = mixer_time() + speech.TimeLength / speed
             speaks_until = math.max(speaks_until, ends)
 
-            while SoundService.GetMixerTime() < ends {
+            while mixer_time() < ends {
                 if let place = place {
                     mouth.WorldPosition = place() ?? break
                     speech.Volume = loud * wanted_of(.Voice) * after_metres((mouth.WorldPosition - ear_place()).Magnitude / STUDS, MOUTH, SHOUT)
@@ -834,7 +895,7 @@ pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)
 
 -- Ends what plays of a recording for one `by`: a growl breaks off when its owner is struck.
 pub client fn stop(recording: Recording, by: int) {
-    let now = SoundService.GetMixerTime()
+    let now = mixer_time()
     let kinds = [recording, recording.between_walls ?? recording, recording.in_room ?? recording]
     let is_it = |it: HeardSound| it.by == by and kinds.contains(it.recording)
 
@@ -927,7 +988,7 @@ client fn start(next: RivetWaiting, now: number) {
     }
 
     let first = early / speed - DROPPED
-    let starts = math.max(next.due, now + SOONEST + first)
+    let starts = math.max(next.due, now + TOLD + first)
     player.Play(starts - first)
     voice.cut_at = nil
     voice.begun = false
@@ -1105,6 +1166,16 @@ client {
         in_head.push(voice(false))
     }
 
+    set_clock(0)
+
+    for voice in in_head {
+        cold.push(voice)
+    }
+
+    for voice in placed {
+        cold.push(voice)
+    }
+
     -- How closed the place round the player is and how far its walls stand, and how it rings by now: it goes through a door
     -- little by little.
     var there = (0.0, 14.0)
@@ -1118,7 +1189,9 @@ client {
             ear_at.WorldCFrame = place
         }
 
-        let now = SoundService.GetMixerTime()
+        set_clock(dt)
+        warm_up()
+        let now = mixer_time()
 
         waiting.retain(|next| {
             if next.due > now + AHEAD {
@@ -1167,14 +1240,8 @@ client {
     }
 }
 
--- How loud music is at this moment, from 0 to 1: as the player set it, and less beside a shot, words, and what warns them.
--- It is for `rivet.music`, which plays it. Music that gives way to nothing is only as loud as the player set it.
-pub client fn music_share(gives_way: bool = true) -> number {
-    if not gives_way {
-        return wanted_of(.Music)
-    }
-
-    let now = SoundService.GetMixerTime()
-    let yields = MUSIC_YIELDS * math.exp(-math.max(now - warned_at - MUSIC_WAITS, 0) / 1.5)
-    wanted_of(.Music) * 10 ^ (-(still_gives(now) + yields) / 20)
+-- How many seconds ago something near last said much, as a step behind the player does, or somebody last spoke: 0 while they
+-- do. It is for `rivet.music`, which stays quiet meanwhile.
+pub client fn since_warned() -> number {
+    math.max(mixer_time() - math.max(warned_at, speaks_until), 0)
 }

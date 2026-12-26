@@ -53,7 +53,7 @@ fn a_struct_as_it_was_written() {
     // What only a struct itself uses is counted, and there with `--source`.
     let (said, _) = doc(&dir, &["Views"]);
     assert!(
-        said.contains("clears: string") && !said.contains("climbed: number"),
+        said.contains("clears: string") && !said.contains("lent: Lent?"),
         "{said}"
     );
     assert!(said.contains(" fields that only it uses"), "{said}");
@@ -64,7 +64,7 @@ fn a_struct_as_it_was_written() {
     );
     assert!(said.contains(" functions that only it uses"), "{said}");
     let (said, _) = doc(&dir, &["--source", "Views"]);
-    assert!(said.contains("climbed: number = 0"), "{said}");
+    assert!(said.contains("lent: Lent? = nil"), "{said}");
     let (said, _) = doc(&dir, &["--source", "Fight.step"]);
     assert!(
         said.contains("let mine = self.fighting(man.near)"),

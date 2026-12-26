@@ -62,6 +62,9 @@ pub struct Hands {
     eye: Vector3 = Vector3(0, 0, -1)
     flare: bool = false
 
+    -- Whether it may pull up by itself before the ground.
+    guard: bool = true
+
     -- To 400 m behind the hunted one, or behind another player.
     again: bool = false
     meet: bool = false
@@ -442,7 +445,7 @@ pub fn step(plane: Aircraft, at: Now) {
     handle(near.wheels, near.inside, body.speed.Magnitude, body.at.Y * STUD, hands.gear and holds == 1)
 
     -- With the wheels out one means to come down.
-    near.saves = not falls and near.inside.wheels == 0 and saves(near.body, near.inside.load, near.saves)
+    near.saves = plane.hands.guard and not falls and near.inside.wheels == 0 and saves(near.body, near.inside.load, near.saves)
 
     if near.saves {
         pulls_up(near.body, near.inside.load, near.stick)
