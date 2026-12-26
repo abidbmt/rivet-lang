@@ -1,0 +1,131 @@
+use rivet.act.{RATE}
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Did, Handling, Hold, MIDDLE, Rifle, RifleHands, gun_at, handle, own_eye}
+use rivet.upper.{crawls}
+use rivet.walk.{Limits, WalkHands, walk}
+
+-- A soldier with `one_body`: what their owner holds, and what everybody else sees of them.
+
+let ground = Boxes(ground: "grass", stops: |_| true)
+let how = Handling().as_one()
+
+let LEFT_ELBOW = 8
+let RIGHT_ELBOW = 12
+
+struct Glimpse {
+    seconds: number
+    near: Person
+    hold: Hold
+    did: Did
+
+    -- The rifle as its owner has it before them, and the body that others see.
+    gun: CFrame
+    seen: Pose
+}
+
+fn lived(seconds: number, legs: fn(number) -> WalkHands, hands: fn(number, RifleHands), each: fn(Glimpse)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(how.shooting)
+    let holds = RifleHands()
+    let figure = Drawn()
+
+    for tick in 1..math.floor(seconds * RATE) {
+        let now = tick / RATE
+        let asks = legs(now)
+        asks.there = true
+        hands(now, holds)
+        walk(near.body, ground, asks, how.walking, Limits())
+        let did = handle(rifle, ground, near.body, near.arms, asks, holds, how, Limits(), 1, tick)
+        let eye = own_eye(near.body, rifle.hold, near.body.at, near.body.yaw, near.body.pitch, how.walking)
+        let gun = gun_at(eye, near.body, near.arms, rifle.hold, 0, how)
+        let seen = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / RATE)
+        each(Glimpse(seconds: now, near: near, hold: rifle.hold, did: did, gun: gun, seen: seen))
+    }
+}
+
+-- Stands, looks round, aims, walks, kneels, lies down, crawls and gets up again.
+fn much(now: number) -> WalkHands {
+    WalkHands(
+        aim: (now > 2 and now < 3.5) or (now > 11 and now < 12),
+        pitch: if now > 3.5 and now < 4.5 { -1.2 } else { 0 },
+        yaw: if now > 4.5 { 1 } else { 0 },
+        walk: if (now > 5 and now < 7) or (now > 12.5 and now < 15) { Vector2(0, 1) } else { Vector2.zero },
+        crouch: now > 7 and now < 9,
+        prone: now > 9 and now < 16,
+    )
+}
+
+test("others see the rifle where its owner has it") {
+    var most = 0.0
+    var turned = 0.0
+
+    lived(18, much, |_, _| {}, |now| {
+        if now.seconds > 1 {
+            let theirs = now.seen.gun * MIDDLE
+            let far = (theirs.Position - now.gun.Position).Magnitude / METRE
+            let turn = math.deg(theirs.LookVector.Angle(now.gun.LookVector))
+            most = math.max(most, far)
+            turned = math.max(turned, turn)
+        }
+    })
+
+    print("at most {most} metres and {turned} degrees apart")
+    expect(most < 0.11)
+    expect(turned < 3)
+}
+
+test("with the muzzle down a round leaves within 5 steps of the trigger, and level") {
+    var asked = 0.0
+    var fired = 0.0
+
+    lived(3, |_| WalkHands(), |now, hands| {
+        if now > 2 and asked == 0 {
+            asked = now
+            hands.fire.at = math.round(now * RATE)
+        }
+    }, |now| {
+        if now.seconds > 1 and asked == 0 {
+            expect(now.gun.LookVector.Y < -0.2)
+        }
+
+        if let Fired(_, way) = now.did {
+            fired = now.seconds
+            print("after {(fired - asked) * RATE} steps, {math.deg(math.asin(way.Y))} degrees up")
+            expect(math.abs(math.deg(math.asin(way.Y))) < 3)
+        }
+    })
+
+    expect(fired > 0 and fired - asked < 5.5 / RATE)
+}
+
+test("who crawls stands on an elbow that stays where it is") {
+    var was: Pose? = nil
+    var steps = 0
+    var stands = 0
+
+    lived(9, |now| WalkHands(prone: true, walk: if now > 3 { Vector2(0, 1) } else { Vector2.zero }), |_, _| {}, |now| {
+        let joints = now.seen.joints.copy()
+
+        if let last = was {
+            if now.seconds > 4 {
+                let (_, high) = crawls(now.near.body.stride * 2 * math.pi, false)
+                let low = if high == 0 { LEFT_ELBOW } else { RIGHT_ELBOW }
+                let gone = joints[low].Position - last.joints[low].Position
+                let speed = Vector3(gone.X, 0, gone.Z).Magnitude / METRE * RATE
+                steps += 1
+                stands += if speed < 0.15 { 1 } else { 0 }
+            }
+        }
+
+        was = Pose(joints: joints)
+    })
+
+    print("an elbow stands for {stands / steps} of the time")
+
+    -- For the rest of it one elbow comes down as the other lets go.
+    expect(stands / steps > 0.75)
+}

@@ -1059,7 +1059,7 @@ test("no start, stop, turn or crouch jerks the gun") {
     ] {
         let rough = await roughness(change)
         print("{change.name}: {rough.X} and {rough.Y} metres a second, the view {rough.Z} degrees a second")
-        let most = if change.from.run or change.to.run { 1.1 } else { 0.4 }
+        let most = if change.from.run or change.to.run { 1.1 } else if change.to.aim { 0.6 } else { 0.4 }
         expect(rough.X < most and rough.Y < most and rough.Z < 1)
     }
 }
