@@ -187,9 +187,12 @@ client remote fn listen_beside_a_gun() {
     await task.wait(0.2)
     var least = 1.0
 
-    for _ in 1..10 {
-        play(OWN_SHOT)
-        await task.wait(0.05)
+    for i in 1..30 {
+        if i % 3 == 1 {
+            play(OWN_SHOT)
+        }
+
+        await task.wait()
         least = math.min(least, player.Volume)
     }
 
@@ -492,7 +495,7 @@ test("the silence before a take goes first, since Roblox leaves out a sound's fi
     await task.wait(1)
     listen_for_its_start(ana)
     await task.wait(1)
-    expect(lines.join(", ") == "45 ms")
+    expect(lines.join(", ") == "45.6 ms")
 }
 
 -- How many players for the player's own head have a file and aren't heard.
