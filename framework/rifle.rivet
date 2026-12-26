@@ -206,9 +206,9 @@ pub struct Handling {
         let how = self.copy()
         how.one_body = true
         how.gun = self.gun.copy()
-        how.gun.hip = Vector3(-0.425, 1.122, 0.612)
+        how.gun.hip = Vector3(-0.425, 0.935, 0.612)
         how.gun.ready_turn = Vector3(-15, 0, 0)
-        how.gun.ready_move = Vector3(0, 0.1, -0.17)
+        how.gun.ready_move = Vector3(0, -0.087, -0.17)
         how.walking = self.walking.copy()
         how.walking.crawl_pace = 0.6
         how
@@ -547,7 +547,7 @@ pub fn handle[G: Walls](
                 if hands.fire.take() {
                     did = .Dry
                 }
-            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All and (not how.one_body or rifle.hold.level.at.X > LEVEL) {
+            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All and (not how.one_body or at_ready(body, rifle.hold) < 1 - LEVEL) {
                 let _ = hands.fire.take()
                 rifle.next += 60 / how.shooting.per_minute
                 let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)
@@ -666,6 +666,8 @@ fn fire[G: Walls](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handli
     rifle.chambered = rifle.rounds > 0
     rifle.shots += 1
 
+    -- The last degree up to level is in the shot's own jerk: the bullet goes where the player looks.
+    rifle.hold.level = Spring(at: Vector3.xAxis)
     let eye = eye_frame(body, rifle.hold, body.feet(how.walking), body.yaw, body.pitch, how.walking)
     let gun = gun_at(eye, body, arms, rifle.hold, tired, how)
     let muzzle = gun * how.gun.muzzle

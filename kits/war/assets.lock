@@ -2,13 +2,13 @@
 
 [[asset]]
 file = "art/men/hands.glb"
-hash = "96b7ec5fd908d0cc702a0a775263c00cea4631c8db5a9b647e222a3e94d98e74"
-id = 72288394318143
+hash = "6a68a2cb47e2c51a7022028237a52626a0495bc81b4ed54364290ba3be167faf"
+id = 127220079137162
 
 [[asset]]
 file = "art/men/soldier.glb"
-hash = "5d98be3be0fc62282c8e083c6df0acc3270971853648c878c76238a79528920e"
-id = 91547907633697
+hash = "60e37a30ca5f89d810933c526b3cd2daadd313212448b5288e68f810f95d02de"
+id = 79993180767484
 
 [[asset]]
 file = "art/place/chip.png"
@@ -416,6 +416,10 @@ id = 74470168112428
 triangles = 952
 
 [[mesh]]
+id = 74479966874135
+triangles = 942
+
+[[mesh]]
 id = 74524525432982
 triangles = 539
 
@@ -534,6 +538,10 @@ triangles = 1740
 [[mesh]]
 id = 77599589678998
 triangles = 58
+
+[[mesh]]
+id = 77616387512767
+triangles = 2734
 
 [[mesh]]
 id = 77700987912529
@@ -972,20 +980,12 @@ id = 88451872669375
 triangles = 799
 
 [[mesh]]
-id = 88520648248061
-triangles = 8448
-
-[[mesh]]
 id = 88756180993461
 triangles = 88
 
 [[mesh]]
 id = 88917090753877
 triangles = 380
-
-[[mesh]]
-id = 88986114075701
-triangles = 2683
 
 [[mesh]]
 id = 89039198404514
@@ -1220,10 +1220,6 @@ id = 95440985987321
 triangles = 58
 
 [[mesh]]
-id = 95520781292938
-triangles = 8282
-
-[[mesh]]
 id = 95712406092045
 triangles = 608
 
@@ -1234,10 +1230,6 @@ triangles = 1223
 [[mesh]]
 id = 95897790861043
 triangles = 314
-
-[[mesh]]
-id = 95959740269608
-triangles = 805
 
 [[mesh]]
 id = 96268307300082
@@ -1328,10 +1320,6 @@ id = 97713386281254
 triangles = 1688
 
 [[mesh]]
-id = 97939090714341
-triangles = 400
-
-[[mesh]]
 id = 97997056823140
 triangles = 32
 
@@ -1386,6 +1374,10 @@ triangles = 36
 [[mesh]]
 id = 98746322504271
 triangles = 462
+
+[[mesh]]
+id = 98830357621552
+triangles = 8542
 
 [[mesh]]
 id = 99027809548546
@@ -2060,6 +2052,10 @@ id = 114712551703454
 triangles = 13758
 
 [[mesh]]
+id = 114941097871163
+triangles = 8360
+
+[[mesh]]
 id = 114948149167546
 triangles = 8784
 
@@ -2542,6 +2538,10 @@ triangles = 200
 [[mesh]]
 id = 127173368745662
 triangles = 58
+
+[[mesh]]
+id = 127181168103428
+triangles = 463
 
 [[mesh]]
 id = 127345813999010
