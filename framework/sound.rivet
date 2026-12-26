@@ -30,7 +30,6 @@ let BREAKS = 0.15           -- seconds in which a sound ends that the game stops
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
 let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
 let DRIFTS = 0.0002         -- seconds in a second that two clocks drift apart at most
-let RESTS = 0.1             -- seconds a voice rests after its sound
 let CHANGES = 12            -- voices more, for sounds from a place: with these, one in seventy has to change its file in a full fight
 let SPARE = 3               -- voices without work that wait for each file at least, if there are enough
 let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
@@ -554,8 +553,7 @@ struct RivetVoice {
     -- Its sound has begun, and all else gives way to it.
     begun: bool = true
 
-    -- The file it has played since it got it, and from when on another sound may have it: one that is told while the last
-    -- ends may never be heard.
+    -- The file it has played since it got it, and when the moment it played unheard is over.
     file: string? = nil
     rests: number = -math.huge
 
@@ -730,11 +728,10 @@ client fn quiet_by_file(voices: [RivetVoice], now: number) -> [string: int] {
     counts
 }
 
--- The free voice for a sound of `file`: the one that has played it and is quiet longest, else one that
--- has and has faded halfway. Else a quiet one that has played none, or one of the file that has the most to spare.
+-- The free voice for a sound of `file`: the first quiet one that has played it, since one that played lately loses less of
+-- the start than one that waited. Else one that has played it and has faded halfway. Else a quiet one that has played
+-- none, or one of the file that has the most to spare.
 client fn free_voice(voices: [RivetVoice], file: string, now: number) -> int? {
-    var same: int? = nil
-    var longest = math.huge
     var fading: int? = nil
     var soonest = math.huge
     var other: int? = nil
@@ -743,9 +740,8 @@ client fn free_voice(voices: [RivetVoice], file: string, now: number) -> int? {
 
     for (i, voice) in voices.enumerate() {
         if voice.is_quiet(now) {
-            if voice.file == file and voice.rests < longest {
-                longest = voice.rests
-                same = i
+            if voice.file == file {
+                return i
             }
 
             let spare = if let had = voice.file { counts[had] ?? 0 } else { math.huge }
@@ -760,7 +756,7 @@ client fn free_voice(voices: [RivetVoice], file: string, now: number) -> int? {
         }
     }
 
-    same ?? fading ?? other
+    fading ?? other
 }
 
 -- The voice that is about to play unheard, once its file is there.
@@ -1187,7 +1183,6 @@ client fn go_on(voice: RivetVoice, now: number) {
 
         voice.cut_at = nil
         voice.slot = RivetSlot()
-        voice.rests = now + RESTS
         return
     }
 
