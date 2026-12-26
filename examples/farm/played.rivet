@@ -630,7 +630,7 @@ test("a bullet flies in the step it is fired in, on the server as on the screen"
     arena.overheard.push(|_, what| {
         match what {
             Shot(of, _, _, _) if of == man.id => shot_at.push(arena.at.tick)
-            Struck => struck_at.push(arena.at.tick)
+            Struck(_, by, _, _, _, _) if by == man.id => struck_at.push(arena.at.tick)
             _ => {}
         }
     })

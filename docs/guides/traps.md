@@ -484,6 +484,14 @@ Large ground wears several pictures side by side, each painted to its very edge.
 
 Seen: 2026-12-26, in pictures that Roblox drew of the farm's hills
 
+## Your own head is in the way, or your shadow has none
+
+A camera in a body's head sees straps, teeth and the inside of a helmet. Hide the head, with `Transparency = 1` or `LocalTransparencyModifier = 1`, and the shadow on the ground loses it too; at 0.97 as well. Put a closed shell in its place, 160 triangles whose faces look outwards: Roblox draws no face from behind, so an eye inside sees nothing of it, and it throws its shadow. `rivet.own_body` has it as `MeshShell`. What is nearer to the camera than 0.1 studs, [`Camera.NearPlaneZ`](https://create.roblox.com/docs/reference/engine/classes/Camera#NearPlaneZ), isn't drawn at all.
+
+It takes eyes to check: six heads side by side, from inside and from outside.
+
+Seen: 2026-12-26, Roblox Studio on Windows
+
 ## Told on other pages
 
 - Setting an attribute stops the code: [How much fits](tags.md#how-much-fits).

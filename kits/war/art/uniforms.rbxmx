@@ -19,5 +19,14 @@
         <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
       </Properties>
     </Item>
+    <Item class="SurfaceAppearance" referent="RBX3">
+      <Properties>
+        <string name="Name">Rifle</string>
+        <Content name="ColorMapContent"><uri>rbxassetid://140379070525268</uri></Content>
+        <Content name="MetalnessMapContent"><uri>rbxassetid://139544231813397</uri></Content>
+        <Content name="NormalMapContent"><uri>rbxassetid://107440394032395</uri></Content>
+        <Content name="RoughnessMapContent"><uri>rbxassetid://77606357089498</uri></Content>
+      </Properties>
+    </Item>
   </Item>
 </roblox>

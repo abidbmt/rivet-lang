@@ -2,7 +2,7 @@
 -- A game doesn't read it itself.
 
 use rivet.person.{Person}
-use rivet.rifle.{Gun}
+use rivet.rifle.{Arms, Gun}
 use rivet.spring.{eased}
 
 -- What the left hand does while the gun is reloaded, and where the magazine is: from the time since it began alone, so
@@ -21,6 +21,19 @@ pub struct Reload {
     hand: CFrame = CFrame()
     magazine: CFrame = CFrame()
 }
+
+-- The gun and the wrists on it while the hands do something, in the world, and the magazine against the gun.
+pub struct Grasp {
+    gun: CFrame
+    left: CFrame
+    right: CFrame
+    magazine: CFrame
+}
+
+-- For a soldier whose own eye sees the same body as everybody else's: what the hands' clips make of a gun held at one
+-- place, by shoulders at another, so that all see the very same. `take_up` of `rivet.hands` gives it. Where nobody has
+-- taken a rifle up, as on the server, it is nil, and the hands go by the keys below.
+pub var grasp_of: fn(Arms, CFrame, CFrame) -> Grasp? = |_, _, _| nil
 
 struct Key {
     at: number

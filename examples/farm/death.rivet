@@ -4,6 +4,7 @@ use hurt.{unhurt}
 use rivet.bullet.{shot}
 use numbers.{METRE, numbers}
 use places.{place_name}
+use rivet.skeleton.{EYE_AT}
 use rivet.spring.{eased}
 use soldier.{Near, fallen}
 use told.{line, say, silent}
@@ -28,6 +29,20 @@ pub client fn dying(eye: CFrame) -> (CFrame, number) {
     let there = CFrame.lookAt(at, death.from) * CFrame.Angles(0, 0, math.rad(16))
     let falls = eye.Rotation * CFrame.Angles(math.rad(-14 * down), 0, math.rad(16 * down)) + at
     (falls.Lerp(there, turned), turned)
+}
+
+-- How low that eye comes at most, in metres over the ground: lower, the grass would hide who shot.
+let LOWEST = 0.45
+
+-- The same for who falls with a body: in a moment the eye is in its head, and stays there.
+pub client fn dying_in(eye: CFrame, head: CFrame, ground: number) -> CFrame {
+    let death = death ?? return eye
+    let (falls, turned) = dying(eye)
+    let at = head * EYE_AT
+    let goes = Vector3(at.X, math.max(at.Y, ground + LOWEST * METRE), at.Z)
+    let place = eye.Position.Lerp(goes, eased((os.clock() - death.at) / 0.25))
+    let turns = CFrame.lookAt(place, death.from) * CFrame.Angles(0, 0, math.rad(16))
+    (falls.Rotation + place).Lerp(turns, turned)
 }
 
 -- Seconds the picture takes to go dark, and to come back.
