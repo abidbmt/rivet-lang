@@ -4,7 +4,7 @@ https://sketchfab.com/3d-models/a9e99a47d2a24957ab6c08c9e57ad48c. A thing's midd
 import os; WORK=os.environ.get('WORK','work')
 import sys;  from isl import *; from rig import *; from PIL import Image
 def smooth(m,deg=40): m['n']=normals(m['v'],m['t'],deg); return m
-def sword(blade=1.0,wide=.05,steel=(.12,.06,.3,.16),leather=(.62,.02,.72,.1),grip=.105,guard=.2,ragged=0,seed=1):
+def sword(blade=1.0,wide=.05,steel=(.12,.06,.3,.16),leather=(.62,.02,.72,.1),grip=.105,guard=.18,ragged=0,seed=1):
     """The grip about 0, the point at -blade on Z. `steel` and `leather` are places in the picture."""
     V,T,U=[],[],[]; rng=np.random.default_rng(seed)
     def add(v,t,uv): b=len(V); V.extend(v); T.extend([[b+i for i in q] for q in t]); U.extend(uv)
@@ -16,15 +16,16 @@ def sword(blade=1.0,wide=.05,steel=(.12,.06,.3,.16),leather=(.62,.02,.72,.1),gri
                 for i,j in((-1,-1),(1,-1),(1,1),(-1,1)):
                     p=c.copy(); p[ax]+=s*h[ax]; p[a]+=i*h[a]; p[b]+=j*h[b]; q.append(p)
                 n=np.cross(q[1]-q[0],q[2]-q[0])[ax]*s; t=[(0,1,2),(0,2,3)] if n>0 else [(0,2,1),(0,3,2)]; u0,v0,u1,v1=uv; add([x.tolist() for x in q],t,[(u0,v0),(u1,v0),(u1,v1),(u0,v1)])
-    def turned(rs,zs,n,uv,sy=1.0):
+    def turned(rs,zs,n,uv,flat=1.0):
         v=[];uvs=[];t=[];u0,v0,u1,v1=uv
         for i,(r,z) in enumerate(zip(rs,zs)):
-            for k in range(n+1): a=2*np.pi*k/n; v.append((r*np.cos(a),r*np.sin(a)*sy,z)); uvs.append((u0+(u1-u0)*k/n,v0+(v1-v0)*i/(len(rs)-1)))
+            for k in range(n+1): a=2*np.pi*k/n; v.append((r*np.cos(a)*flat,r*np.sin(a),z)); uvs.append((u0+(u1-u0)*k/n,v0+(v1-v0)*i/(len(rs)-1)))
         for i in range(len(rs)-1):
             for k in range(n): p=i*(n+1)+k; q=p+n+1; t+=[(p,p+1,q),(p+1,q+1,q)] if zs[-1]>zs[0] else [(p,q,p+1),(p+1,q,q+1)]
         add(v,t,uvs)
-    g=grip/2; turned([.0135,.016,.0155,.0145,.013],[-g,-g*.4,0,g*.6,g],8,leather); turned([.012,.026,.028,.02,.004],[g,g+.012,g+.026,g+.042,g+.047],10,steel); box((-guard/2,-.008,-g-.02),(guard/2,.008,-g),steel)
-    # The blade: a flat diamond with a hollow down its middle; its edges lie on X... a cut goes edge first, so the edge is on Y.
+    # The guard lies along the edges, or the hand seems to lead with the flat; grip and pommel are flat the same way.
+    g=grip/2; turned([.0135,.016,.0155,.0145,.013],[-g,-g*.4,0,g*.6,g],8,leather,flat=.65); turned([.0135,.024,.026,.019,.004],[g,g+.012,g+.026,g+.042,g+.047],10,steel,flat=.65); box((-.009,-guard/2,-g-.017),(.009,guard/2,-g),steel)
+    # The blade: a flat diamond with a hollow down its middle; its edges are on Y.
     a=-g-.018; n=9; rows=[]; u0,v0,u1,v1=steel
     for i in range(n+1):
         s=i/n; z=a+(-blade-a)*s; w=wide/2*(1-.38*s)*(1 if s<.86 else max((1-s)/.14,0)**.6); d=.0045*(1-.45*s)*(1 if s<.93 else max((1-s)/.07,0)); f=.55 if s<.7 else 1; e=1-ragged*rng.random()*(0<i<n); e2=1-ragged*rng.random()*(0<i<n); rows.append((z,w,d,f,e,e2))

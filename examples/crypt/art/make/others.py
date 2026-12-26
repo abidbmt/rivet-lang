@@ -98,7 +98,7 @@ def bearer():
     r=np.hypot(board['v'][:,0],board['v'][:,1]); mid=board['v'][r<.08][:,2]; rim=board['v'][r>.35][:,2]
     if mid.mean()>rim.mean() if abs(mid).max()==mid.max() else False: board['v']=board['v']*[-1,1,-1]
     board['v'][:,2]-=np.percentile(board['v'][:,2],97)
-    F=rests(J,hands); sw=arms.sword(1.0,.058,steel((1024,1024),1024,2048,(.1,.03,.4,.2)),steel((1024,1024),1024,2048,(.66,.485,.72,.505)),guard=.24); save('bearer',m,F,look,dict(Sword=sw,Shield=board),(1,.5,.15)); return J
+    F=rests(J,hands); sw=arms.sword(1.0,.058,steel((1024,1024),1024,2048,(.1,.03,.4,.2)),steel((1024,1024),1024,2048,(.66,.485,.72,.505)),guard=.2); save('bearer',m,F,look,dict(Sword=sw,Shield=board),(1,.5,.15)); return J
 def brute():
     g=GLB(WORK+'/obja/glb/bceb1cb4.glb'); B=bind(g); k=2.6/381; at=lambda n:next(B[x][:3,3] for x in B if x.startswith('cave_troll_'+n) or x==n)*k*FLIP
     def to(n):
