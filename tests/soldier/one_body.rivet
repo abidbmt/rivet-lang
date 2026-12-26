@@ -12,10 +12,13 @@ use rivet.walk.{Limits, WalkHands, walk}
 let ground = Boxes(ground: "grass", stops: |_| true)
 let how = Handling()
 
+let HIPS = 1
+let HEAD = 5
 let LEFT_ELBOW = 8
 let RIGHT_ELBOW = 12
 let LEFT_HAND = 9
 let RIGHT_HAND = 13
+let LEFT_FOOT = 16
 
 struct Glimpse {
     seconds: number
@@ -145,6 +148,33 @@ test("with no enemy near the rifle slants to the left hip, and is at the eye as 
 
     print("at the eye in {up_in[1]} s, from the hip in {up_in[2]} s")
     expect(up_in[2] - up_in[1] < 0.05)
+}
+
+-- Of real people who stand, the head goes 4 to 25 millimetres a second, and the hips 2 to 13.
+test("nobody stands quite still, and their feet do") {
+    let gone = [0.0, 0.0, 0.0]
+    var was: Pose? = nil
+    var steps = 0
+
+    lived(12, |_| WalkHands(), |_, _| {}, |now| {
+        let seen = Pose(joints: now.seen.joints.copy())
+
+        if now.seconds > 2 {
+            steps += 1
+
+            for (i, joint) in [HEAD, HIPS, LEFT_FOOT].enumerate() {
+                gone[i] += (seen.joints[joint].Position - was!.joints[joint].Position).Magnitude / METRE * 1000 * RATE
+            }
+        }
+
+        was = seen
+    })
+
+    let (head, hips, foot) = (gone[1] / steps, gone[2] / steps, gone[3] / steps)
+    print("the head goes {head} mm a second, the hips {hips}, a foot {foot}")
+    expect(head > 4 and head < 25)
+    expect(hips > 2 and hips < 13)
+    expect(foot < 1)
 }
 
 test("with the muzzle down a round leaves within 5 steps of the trigger, and level") {
