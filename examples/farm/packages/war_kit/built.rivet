@@ -1,7 +1,7 @@
 use pieces.{Stood, chance, near_to, one_of}
 use rivet.boxes.{Box}
 use rivet.metre.{METRE}
-use lib.{Stuff}
+use lib.{Field, Stuff}
 
 -- What people made: walls of boards, the barn, and each thing that fills a box of its own.
 
@@ -16,19 +16,27 @@ struct Fit {
     -- How far above the shapes' foot the box begins.
     up: number = 0
 
-    -- So many on top of each other.
     layers: int = 1
 
-    -- And so many beside each other.
-    across: int = 1
+    -- Whether it is made of small bales, so many layers of them, or is a part of a round one.
+    straw: bool = false
 }
 
-let BALE = Vector3(1.3, 1.2, 1.3)
+-- A small bale, and a round one, which lies on its side along Z.
+let SMALL = Vector3(1.05, 0.383, 0.42)
+let ROUND = Vector3(1.25, 1.25, 1.2)
+
+-- What stops a body and a bullet of a round one: three boxes, none of them more than a hand off its rim.
+let ROUND_BELLY = Vector3(1.25, 0.6, 1.2)
+let ROUND_MIDDLE = Vector3(1.02, 1.12, 1.2)
+let ROUND_BACK = Vector3(0.62, 0.36, 1.2)
 
 let FITS = [
-    Fit(box: BALE, names: ["Bale"], own: BALE),
-    Fit(box: Vector3(1.25, 0.85, 1.25), names: ["Bale"], own: BALE),
-    Fit(box: Vector3(1.25, 1.7, 1.25), names: ["Bale"], own: BALE, layers: 2),
+    Fit(box: ROUND_MIDDLE, names: ["BaleRound"], own: ROUND_MIDDLE, straw: true),
+    Fit(box: ROUND_BELLY, names: [], own: ROUND_BELLY, straw: true),
+    Fit(box: ROUND_BACK, names: [], own: ROUND_BACK, straw: true),
+    Fit(box: Vector3(1.25, 0.85, 1.25), names: ["BaleSmall"], own: SMALL, layers: 2, straw: true),
+    Fit(box: Vector3(1.25, 1.7, 1.25), names: ["BaleSmall"], own: SMALL, layers: 4, straw: true),
     Fit(box: Vector3(3.6, 0.75, 1.7), names: ["Trailer", "Muck"], own: Vector3(3.6, 0.75, 1.7), up: 0.55),
     Fit(box: Vector3(1.2, 0.55, 0.2), names: ["Wheels"], own: Vector3(1.2, 0.55, 0.2)),
     Fit(box: Vector3(2.6, 0.7, 0.8), names: ["Trough"], own: Vector3(2.6, 0.7, 0.8)),
@@ -36,7 +44,7 @@ let FITS = [
     Fit(box: Vector3(1.3, 0.85, 1.3), names: ["Pallet", "Sacks"], own: Vector3(1.3, 0.85, 1.3)),
     Fit(box: Vector3(2.4, 0.9, 1.1), names: ["Stones"], own: Vector3(2.4, 0.9, 1.1)),
     Fit(box: Vector3(1.9, 1.05, 0.9), names: ["Stones"], own: Vector3(2.4, 0.9, 1.1)),
-    Fit(box: Vector3(4.2, 2.3, 1.2), names: ["Bale"], own: BALE, layers: 2, across: 3),
+    Fit(box: Vector3(4.2, 2.3, 1.2), names: ["BaleSmall"], own: SMALL, layers: 6, straw: true),
     Fit(box: Vector3(1.7, 0.95, 0.9), names: ["StackEnds", "StackBark", "StackCaps"], own: Vector3(3.3, 1.38, 1)),
     Fit(box: Vector3(5.3, 0.15, 4.9), names: ["ShedRoof"], own: Vector3(5.3, 0.15, 4.9)),
 
@@ -49,35 +57,63 @@ pub fn fit_of(box: Box[Stuff]) -> Fit? {
     FITS.find(|fit| near_to(fit.box.X, size.X) and near_to(fit.box.Y, size.Y) and near_to(fit.box.Z, size.Z))
 }
 
+-- Whether a box is straw: a stack of small bales, or a part of a round one.
+pub fn is_straw(box: Box[Stuff]) -> bool {
+    fit_of(box)?.straw ?? false
+}
+
 -- A shape of boards lies along X, as its grain does. This stands it up, its face looking `out`.
 fn upright(foot: Vector3, out: Vector3) -> CFrame {
     CFrame.fromMatrix(foot, Vector3.yAxis, out)
+}
+
+-- A round bale on its side, by the middle under it.
+pub fn round_bale(field: Field, x: number, z: number, turn: number) {
+    for (part, up) in [(ROUND_MIDDLE, 0.0), (ROUND_BELLY, 0.325), (ROUND_BACK, ROUND.Y - ROUND_BACK.Y)] {
+        field.box(x, up, z, part.X, part.Y, part.Z, .Wood, turn: turn)
+    }
+}
+
+-- Small bales as people stack them, each layer across the one below it, and only those that somebody sees.
+fn stacked(all: [Stood], fit: Fit, foot: Vector3, turned: CFrame) {
+    let high = fit.box.Y / fit.layers
+
+    for layer in 1..fit.layers {
+        let along = layer % 2 == 1
+        let long = if along { fit.box.X } else { fit.box.Z }
+        let deep = if along { fit.box.Z } else { fit.box.X }
+        let many = math.max(math.round(long / SMALL.X), 1)
+        let rows = math.max(math.round(deep / SMALL.Z), 1)
+        let size = Vector3(long / many, high, deep / rows) / SMALL
+
+        for i in 1..many {
+            for row in 1..rows {
+                if layer < fit.layers and i > 1 and i < many and row > 1 and row < rows {
+                    continue
+                }
+
+                let off = Vector3(long / many * (i - 0.5) - long / 2, 0, deep / rows * (row - 0.5) - deep / 2)
+                let way = turned * CFrame.Angles(0, if along { 0 } else { math.pi / 2 }, 0)
+                let at = foot + way * off + Vector3.yAxis * (high * (layer - 1))
+
+                -- Nobody lays them quite straight, nor all the same way round.
+                let lies = CFrame.Angles(0, (chance(at.X + at.Y, at.Z, 32) - 0.5) * 0.05 + if chance(at.X, at.Z + at.Y, 33) < 0.5 { 0 } else { math.pi }, 0)
+                all.push(Stood(name: one_of(["BaleSmall0", "BaleSmall1", "BaleSmall2"], chance(at.X + at.Y, at.Z, 31)), at: way * lies + at, size: size))
+            }
+        }
+    }
 }
 
 pub fn fitted(all: [Stood], box: Box[Stuff]) {
     let fit = fit_of(box) ?? return
     let foot = Vector3(box.at.X, box.bottom, box.at.Z) / METRE - Vector3.yAxis * fit.up
     let turned = CFrame.Angles(0, box.turn, 0)
-    let size = fit.box / fit.own / Vector3(fit.across, fit.layers, 1)
-    let wide = fit.box.X / fit.across
 
     for name in fit.names {
-        for layer in 1..fit.layers {
-            for i in 1..fit.across {
-                let at = foot + turned.RightVector * (wide * (i - 0.5) - fit.box.X / 2) + Vector3.yAxis * (fit.box.Y / fit.layers * (layer - 1))
-
-                let one = match name {
-                    -- No two bales beside each other are the same side up.
-                    "Bale" => {
-                        let roll = chance(at.X, at.Z, 30 + layer)
-                        let way = CFrame.Angles(0, math.pi / 2 * math.floor(roll * 4), 0)
-                        Stood(name: one_of(["Bale0", "Bale1"], chance(at.X, at.Z, 40 + layer)), at: turned * way + at, size: size)
-                    }
-                    _ => Stood(name: name, at: turned + at, size: size)
-                }
-
-                all.push(one)
-            }
+        match name {
+            "BaleSmall" => stacked(all, fit, foot, turned)
+            "BaleRound" => all.push(Stood(name: one_of(["BaleRound0", "BaleRound1"], chance(foot.X, foot.Z, 30)), at: turned + foot))
+            _ => all.push(Stood(name: name, at: turned + foot, size: fit.box / fit.own))
         }
     }
 }

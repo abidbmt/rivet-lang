@@ -5,6 +5,7 @@ use numbers.{METRE}
 use rivet.boxes.{Boxes, Hole, door, window}
 use roadside.{roadside}
 use war_kit.boards.{wood_in}
+use war_kit.built.{round_bale}
 use war_kit.{Field, Stuff}
 
 -- The valley: the camp in the west and five places along one road, about 280 metres from one to the next.
@@ -324,7 +325,7 @@ fn scatter(field: Field, place: Place, seed: int, round: number, count: int) {
             let turn = luck.NextNumber(0, 180)
 
             if clear {
-                field.box(x, 0, z, 1.6, 1.15, 1.1, .Wood, turn: turn)
+                round_bale(field, x, z, turn)
             }
         }
     }

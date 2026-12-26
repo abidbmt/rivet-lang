@@ -4,6 +4,7 @@ use numbers.{METRE}
 use rivet.boxes.{Box, Boxes}
 use roadside.{BARN, POLE, poles}
 use valley.{Place, field, road}
+use war_kit.built.{fitted, is_straw}
 use war_kit.pieces.{Stood, chance, near_to, one_of}
 use war_kit.stands.{shown_as, stood}
 use war_kit.{Field, Stuff}
@@ -105,7 +106,6 @@ let BANKS = ["Hedge1Bank", "Hedge2Bank"]
 let BANK = Vector3(3.9, 0.87, 2.3)
 let BAGS = Vector3(3.33, 0.95, 0.87)
 let BUSH = Vector3(3.3, 2.27, 3)
-let BALE = Vector3(1.3, 1.2, 1.3)
 
 fn stone(dressed: Dressed, i: int, box: Box[Stuff], roofs: [Box[Stuff]]) {
     let size = box.size / METRE
@@ -223,9 +223,14 @@ pub fn dress(field: Field) -> Dressed {
                 if near_to(size.X, 0.55) and near_to(size.Y, 3.2) {
                     -- A trunk, which its crown's tree has.
                     dressed.shaped.add(i)
-                } else if near_to(size.X, 1.6) and near_to(size.Y, 1.15) {
-                    let at = Vector3(box.at.X, 0, box.at.Z) / METRE
-                    dressed.farm.push(Stood(name: "Bale0", at: CFrame.Angles(0, box.turn, 0) + (at - Place.Farm.at() / METRE), size: size / BALE))
+                } else if is_straw(box) {
+                    let bales: [Stood] = []
+                    fitted(bales, box)
+
+                    for bale in bales {
+                        dressed.farm.push(Stood(name: bale.name, at: bale.at - Place.Farm.at() / METRE, size: bale.size))
+                    }
+
                     dressed.shaped.add(i)
                 } else if near_to(size.X, BARN.X) and near_to(size.Z, BARN.Z) {
                     let at = Vector3(box.at.X, 0, box.at.Z) / METRE
