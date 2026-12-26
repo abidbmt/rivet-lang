@@ -152,7 +152,9 @@ pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number, easy: num
     -- The eye stays where it is when its owner looks down, so the neck does too: only the head turns.
     let (looks, _, tips) = eye.ToOrientation()
     let below = math.max(-near.body.pitch, 0)
-    let neck_bends = math.clamp(-looks - 0.6, 0, 0.8) / 0.8 * stands
+
+    -- Who crawls would have their own shoulder before the eye much sooner.
+    let neck_bends = math.clamp(-looks - 0.6, 0, 0.8) / 0.8 * stands + math.clamp(-looks - 0.05, 0, 0.3) / 0.3 * eased(near.body.prone)
     let place = eye.Position - yaw * CFrame.fromOrientation(looks * 0.12, 0, tips + math.rad(ON_STOCK) * aims) * EYE_AT + yaw * Vector3(0, UPRIGHT * easy, NECK_BENDS * neck_bends)
     goals.head = eye.Rotation * CFrame.fromOrientation(below * 0.45, 0, 0) * turned(-5 * aims, 0, ON_STOCK * aims) + place
 
