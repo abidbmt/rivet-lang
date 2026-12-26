@@ -6,6 +6,7 @@ use pose.{Arms, Build, CHEST, Elbows, Hold, LEFT_ARM, RIGHT_ARM, LEFT_GRIP, RIGH
 use reel.{GOES_OVER}
 use rivet.melee.{Fighting}
 use rivet.spring.{eased}
+use treads.{Treads}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at}
 
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
@@ -14,6 +15,10 @@ use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at}
 -- When in a stride the right hand is furthest ahead, as `rivet.steps` says it of the hips and the shoulders: a little
 -- after the shoulders.
 let ARMS = Vector2(26, -20)
+
+-- How fast the hips go down for a foot, and how much of it a heel saves them in recorded steps, in metres.
+let LOWERS = 24
+let GIVES = 0.02
 
 -- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
 let LIES_IN = 0.18
@@ -28,6 +33,9 @@ struct Swings {
     mixed: number = 1
     share_was: number = 0
     share: number = 0
+
+    -- How much the arms of whoever walks are the recording's.
+    loose: number = 0.3
 }
 
 pub struct Figure {
@@ -42,6 +50,7 @@ pub struct Figure {
 
     -- How far the hips are down for the feet to reach the ground.
     low: number = 0
+    lowers: number = 0
     elbows: Elbows = Elbows()
 
     -- The arms as they were drawn last, once a recording had them.
@@ -76,6 +85,7 @@ pub struct Figure {
                 place: place,
                 velocity: self.speed,
                 size: build.size,
+                gains: self.gains,
                 stance: footing.stance,
                 carried: place.LookVector * footing.carried,
                 hurry: footing.hurry,
@@ -86,10 +96,11 @@ pub struct Figure {
         -- Whoever goes leans that way, and more as they set out, or back as they stop.
         let pushes = self.gains / METRE * 0.018
         let leans = self.speed / METRE * 0.022 + if pushes.Magnitude > 0.2 { pushes.Unit * 0.2 } else { pushes }
-        let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(leans))
+        let treading = self.feet.treading
+        let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(leans) * (1 - treading))
         let row = self.carriage.row.copy()
         let sword = self.carriage.sword.copy()
-        let moved = self.sway(row, sword, loose_of(kind) * if self.carriage.faces > 0.5 { 0.5 } else { 1 })
+        let moved = self.sway(row, sword, loose_of(kind) * if self.carriage.faces > 0.5 { 0.5 } else { 1 }) + self.trodden(row, sword)
         let shield = moved * self.carriage.shield_at(build)
 
         let other = if build.haft > 0 {
@@ -119,7 +130,12 @@ pub struct Figure {
             self.feet.there = false
         }
 
-        self.low = math.lerp(lowered(build, row, left, right), self.low, math.exp(-16 * dt))
+        -- Like a spring that doesn't swing over: hips weigh, and never drop at once.
+        let off = self.low - math.max(lowered(build, row, left, right) - GIVES * METRE * self.feet.treading, 0)
+        let push = self.lowers + LOWERS * off
+        let fades = math.exp(-LOWERS * dt)
+        self.low += (off + push * dt) * fades - off
+        self.lowers = (self.lowers - push * LOWERS * dt) * fades
 
         let pose = posed(
             build,
@@ -144,6 +160,21 @@ pub struct Figure {
         self.swung(Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield), dt)
     }
 
+    -- The trunk of the recorded steps, and what the hands hold goes with it. Returns how far that is.
+    fn trodden(self, row: Row, sword: Hold) -> Vector3 {
+        let was = Vector3(row[1], row[2], row[3])
+
+        if let trodden = self.feet.trodden {
+            for (k, value) in trodden.row.enumerate() {
+                row[k] = math.lerp(row[k], value, self.feet.treading)
+            }
+        }
+
+        let moved = (Vector3(row[1], row[2], row[3]) - was) * (METRE / 100 * self.build.size)
+        sword.at += moved
+        moved
+    }
+
     -- The same with the arms of a recorded blow, and gone over into them and out of them.
     fn swung(self, drawn: Drawn, dt: number) -> Drawn {
         let swings = self.swings
@@ -152,12 +183,25 @@ pub struct Figure {
         swings.doing = self.carriage.doing
 
         -- Most bodies have nothing recorded about them, and only keep how they were drawn.
-        if share == 0 and swings.share == 0 {
+        let runs = math.clamp(self.speed.Magnitude / METRE / self.build.size - 3.2, 0, 1)
+        swings.loose = math.lerp(math.lerp(0.3, 0.5, runs), swings.loose, math.exp(-5 * dt))
+        let swinging = self.feet.treading * swings.loose
+
+        if share == 0 and swings.share == 0 and swinging < 0.01 {
             swings.last = drawn
             return drawn
         }
 
         let own = arms_in(drawn.joints, drawn.sword, drawn.shield)
+
+        -- Walking, the arms swing as in the recording, and what they hold with them.
+        if let trodden = self.feet.trodden {
+            own.left = [own.left[1].Lerp(trodden.arms[1], swinging), own.left[2].Lerp(trodden.arms[2], swinging)]
+            let fore = own.right[2]
+            own.right = [own.right[1].Lerp(trodden.arms[3], swinging), own.right[2].Lerp(trodden.arms[4], swinging)]
+            own.hand = CFrame().Lerp(own.right[2] * fore.Inverse(), 0.5) * own.hand
+        }
+
         let to = if let arms = self.carriage.arms { own.between(arms, share) } else { own }
 
         if begins {
@@ -170,9 +214,10 @@ pub struct Figure {
         let mixed = eased(swings.mixed)
         let arms = if let off = swings.off { to.laid(off, 1 - mixed) } else { to }
         swings.share = math.lerp(swings.share_was, share, mixed)
-        swing(drawn.joints, self.build, arms, swings.share)
+        let shown_share = math.max(swings.share, self.feet.treading)
+        swing(drawn.joints, self.build, arms, shown_share)
         let sword = drawn.joints[CHEST].Rotation * arms.hand + drawn.joints[RIGHT_GRIP].Position
-        let board = drawn.joints[LEFT_ARM + 1].Rotation * arms.board + drawn.shield.Position.Lerp(drawn.joints[LEFT_GRIP].Position, swings.share)
+        let board = drawn.joints[LEFT_ARM + 1].Rotation * arms.board + drawn.shield.Position.Lerp(drawn.joints[LEFT_GRIP].Position, shown_share)
         let shown = Drawn(joints: drawn.joints, sword: sword, shield: board)
         swings.last = shown
         shown
@@ -186,7 +231,7 @@ pub struct Figure {
     -- Returns how the shield goes with it, which hangs on the shoulders.
     fn sway(self, row: Row, sword: Hold, loose: number) -> CFrame {
         let breath = math.sin(self.clock * 1.9)
-        let walks = self.feet.walking
+        let walks = self.feet.walking * (1 - self.feet.treading)
         row[7] += 1.6 * breath
         row[1] += 1.6 * math.sin(self.clock * 0.55) * (1 - walks)
         row[9] += 1.5 * math.sin(self.clock * 0.55 + 0.7) * (1 - walks)
@@ -252,5 +297,6 @@ fn loose_of(kind: Kind) -> number {
 -- `own` is any number of the fighter's own, by which they stand and breathe unlike the others.
 pub fn figure(kind: Kind, at: Vector3, own: int = 1) -> Figure {
     let build = build_of(kind)
-    Figure(build: build, carriage: standing(build, kind, own), at: at, clock: own * 1.7)
+    let feet = Feet(treads: if kind.name == "Friend" { Treads() } else { nil })
+    Figure(build: build, carriage: standing(build, kind, own), feet: feet, at: at, clock: own * 1.7)
 }
