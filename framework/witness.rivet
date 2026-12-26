@@ -596,6 +596,12 @@ struct RivetParcel[N, E] {
     scene: int
     from: int
     till: int
+
+    -- The things in it, the next second to take, and which kinds weren't told yet.
+    ids: [int]
+    block: int
+    by_number: [int: RivetKind[N]] = [:]
+    by_noise: [int: RivetKind[E]] = [:]
     blocks: [(int, string)] = []
     shapes: [[RivetKind[N]]] = []
     noises: [[RivetKind[E]]] = []
@@ -1113,9 +1119,22 @@ pub struct Witness[N, O, K, H, E] {
         self.scenes
     }
 
-    -- The pieces of what everybody did from one step to another, at once and for nobody's screen: for a tool that keeps
-    -- them elsewhere. `scene.hear` takes them, one after the other.
+    -- The pieces of what everybody did from one step to another, for nobody's screen: for a tool that keeps them
+    -- elsewhere. `scene.hear` takes them, one after the other.
     fn cut(self, from: int, till: int) -> [ScenePiece[N, E]] {
+        let cutting = self.cutting(from, till)
+        let pieces: [ScenePiece[N, E]] = []
+
+        while let piece = self.cut_next(cutting) {
+            pieces.push(piece)
+        }
+
+        pieces
+    }
+
+    -- The same a second at a time, for whoever has little time in a frame: `cut_next` gives the next piece, and `nil`
+    -- after the last.
+    fn cutting(self, from: int, till: int) -> RivetParcel[N, E] {
         let ids: [int: bool] = [:]
 
         for block in math.max(from - EVERY * 2, self.first()) // BLOCK..math.min(till, self.last()) // BLOCK {
@@ -1136,67 +1155,87 @@ pub struct Witness[N, O, K, H, E] {
             all.push(id)
         }
 
-        let parcel = self.pack_up(all, from, till, nil)
-        let pieces: [ScenePiece[N, E]] = []
+        self.open_parcel(all, from, till)
+    }
 
-        while parcel.next <= parcel.blocks.len() {
-            pieces.push(next_piece(parcel, math.huge))
+    fn cut_next(self, parcel: RivetParcel[N, E]) -> ScenePiece[N, E]? {
+        while parcel.next > parcel.blocks.len() {
+            if not self.pack_block(parcel, nil) {
+                return nil
+            }
         }
 
-        pieces
+        next_piece(parcel, math.huge)
     }
 
     fn pack_up(self, ids: [int], from: int, till: int, hides: (fn(int, int) -> bool)?) -> RivetParcel[N, E] {
+        let parcel = self.open_parcel(ids, from, till)
+
+        while self.pack_block(parcel, hides) {}
+
+        parcel
+    }
+
+    fn open_parcel(self, ids: [int], from: int, till: int) -> RivetParcel[N, E] {
         self.scenes += 1
         let first = math.max(from, self.first())
         let last = math.min(till, self.last())
-        let parcel: RivetParcel[N, E] = RivetParcel(scene: self.scenes, from: first, till: last)
-        let by_number: [int: RivetKind[N]] = [:]
-        let by_noise: [int: RivetKind[E]] = [:]
+
+        -- What a block begins with is what was told before it: a moment earlier there are two to draw between.
+        let block = math.max(first - EVERY * 2, self.first()) // BLOCK
+        let parcel: RivetParcel[N, E] = RivetParcel(scene: self.scenes, from: first, till: last, ids: ids, block: block)
 
         for (_, kind) in self.kinds {
-            by_number[kind.number] = kind
+            parcel.by_number[kind.number] = kind
         }
 
         for (_, kind) in self.noises {
-            by_noise[kind.number] = kind
-        }
-
-        -- What a block begins with is what was told before it: a moment earlier there are two to draw between.
-        for block in math.max(first - EVERY * 2, self.first()) // BLOCK..last // BLOCK {
-            let seen: [int: bool] = [:]
-
-            for id in ids {
-                if hides == nil or not hides(id, block * BLOCK) {
-                    seen[id] = true
-                }
-            }
-
-            let bytes = self.cut_block(block, seen, math.min(last - block * BLOCK, BLOCK)) ?? continue
-            let (kinds, noises) = numbers_in(bytes)
-            let shapes: [RivetKind[N]] = []
-            let sounds: [RivetKind[E]] = []
-
-            for number in kinds {
-                if let kind = by_number[number] {
-                    by_number.remove(number)
-                    shapes.push(kind)
-                }
-            }
-
-            for number in noises {
-                if let kind = by_noise[number] {
-                    by_noise.remove(number)
-                    sounds.push(kind)
-                }
-            }
-
-            parcel.blocks.push((block, buffer.tostring(bytes)))
-            parcel.shapes.push(shapes)
-            parcel.noises.push(sounds)
+            parcel.by_noise[kind.number] = kind
         }
 
         parcel
+    }
+
+    -- The next second into a parcel, and whether there was one.
+    fn pack_block(self, parcel: RivetParcel[N, E], hides: (fn(int, int) -> bool)?) -> bool {
+        let block = parcel.block
+
+        if block > parcel.till // BLOCK {
+            return false
+        }
+
+        parcel.block += 1
+        let seen: [int: bool] = [:]
+
+        for id in parcel.ids {
+            if hides == nil or not hides(id, block * BLOCK) {
+                seen[id] = true
+            }
+        }
+
+        let bytes = self.cut_block(block, seen, math.min(parcel.till - block * BLOCK, BLOCK)) ?? return true
+        let (kinds, noises) = numbers_in(bytes)
+        let shapes: [RivetKind[N]] = []
+        let sounds: [RivetKind[E]] = []
+
+        for number in kinds {
+            if let kind = parcel.by_number[number] {
+                parcel.by_number.remove(number)
+                shapes.push(kind)
+            }
+        }
+
+        for number in noises {
+            if let kind = parcel.by_noise[number] {
+                parcel.by_noise.remove(number)
+                sounds.push(kind)
+            }
+        }
+
+        parcel.blocks.push((block, buffer.tostring(bytes)))
+        parcel.shapes.push(shapes)
+        parcel.noises.push(sounds)
+        true
     }
 
     -- Nothing more of it goes to a player.

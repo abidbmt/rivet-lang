@@ -102,9 +102,10 @@ def runs(files, starts):
             last = int(number[1])
             part = found[-1].setdefault(name, {})
             if side == "screen" and now is not None and zero is not None:
-                # It is written once the second after is over, and then says so.
-                took = re.search(r"took=([\d.]+)ms", text)
-                part["asked"] = (now - float(took[1] if took else 0) / 1000 - PART_AFTER - zero) % 86400
+                # It says how long ago it was asked for. The first builds say how long it took, after the second it waits.
+                ago, took = re.search(r"\bago=([\d.]+)", text), re.search(r"took=([\d.]+)ms", text)
+                since = float(ago[1]) if ago else float(took[1] if took else 0) / 1000 + PART_AFTER
+                part["asked"] = (now - since - zero) % 86400
             elif side == "server" and (step := re.search(r"step=(\d+)", text)):
                 part["step"] = int(step[1])
     for run in found:
@@ -215,14 +216,20 @@ def code_at(commit):
     commit = subprocess.run(git + ["rev-parse", "--verify", commit + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
     folder = os.path.expanduser(f"~/.cache/rivet-here/{commit[:12]}")
     if not os.path.exists(folder):
-        half = folder + ".half"
-        shutil.rmtree(half, ignore_errors=True)
-        os.makedirs(half)
+        os.makedirs(os.path.dirname(folder), exist_ok=True)
+        # Two may open the same build at once: each unpacks its own, and the first to be done is taken.
+        half = tempfile.mkdtemp(prefix=os.path.basename(folder) + ".", dir=os.path.dirname(folder))
         packed = subprocess.Popen(git + ["archive", commit, "examples", "kits", "framework", "tools/watch"], stdout=subprocess.PIPE)
         subprocess.run(["tar", "x", "-C", half], stdin=packed.stdout, check=True)
         if packed.wait():
+            shutil.rmtree(half)
             sys.exit(f"git gave no files of {commit}")
-        os.rename(half, folder)
+        try:
+            os.rename(half, folder)
+        except OSError:
+            shutil.rmtree(half)
+            if not os.path.exists(folder):
+                raise
     return folder
 
 
@@ -342,6 +349,20 @@ def in_seconds_of(told, asked):
     return [re.sub(r"^(at|me|again) +(-?\d+(?:\.\d+)?)(?=[: ])", moved, line) for line in told]
 
 
+def earlier_presses(told):
+    """A line for each time U was pressed before this moment was, since what it kept was written down two seconds later:
+    in builds before 26 December 2026 the game stood still for it."""
+    said, last = [], None
+    for line in told:
+        hit = re.match(r"at +(-[\d.]+) U down$", line)
+        # The second press within a second is one for a word, and keeps nothing.
+        if hit and float(hit[1]) < -0.05 and (last is None or float(hit[1]) - last >= 1):
+            last = float(hit[1])
+            said.append(f"at {last + 2:6.2f} what an earlier U kept, at {last:.2f}, is written down from here on: a long frame "
+                        "right here is the key's, and no fault of the game")
+    return said
+
+
 def write_down(out, name, said, rules, asked=None, as_it_went=False):
     """What the replay printed, sorted into files. `rules` is None where there was nothing to play again. `asked` is the
     second of a whole run at which this part was asked for. Gives back how long before that it begins."""
@@ -354,6 +375,8 @@ def write_down(out, name, said, rules, asked=None, as_it_went=False):
                  "commit the build was made from>")
     begins = next((-float(line.split()[1]) for line in told if line.startswith("begins ")), PART)
     told = only_new([line for line in told if not line.startswith("begins ")])
+    if asked is None:
+        told += earlier_presses(told)
     if asked is not None:
         told = in_seconds_of(told, asked)
     # What is about a moment stands in the order it happened.

@@ -3,7 +3,7 @@
 -- A game doesn't read it itself.
 
 use rivet.act.{Host, RATE, Screen, Step, Thing}
-use rivet.here.{HereCheck, HereFrame, HereScreen, HereServer, HereTaped, frames_in, said, screen_part, shape_of}
+use rivet.here.{HereCheck, HereFrame, HereScreen, HereServer, HereTaped, frames_in, said, screen_part, server_part, shape_of}
 use rivet.sending.{Sending}
 use rivet.witness.{Scene, scene_of}
 
@@ -132,7 +132,7 @@ pub struct Reopened[N, O, K, H, E] {
             return part
         }
 
-        let (part, _) = self.part_sends.read(bytes_in(self.lines), 0, nil)
+        let part = server_part(self.part_sends, bytes_in(self.lines))
         let scene = scene_of(self.host.rules)
 
         for piece in part.pieces {
@@ -496,7 +496,7 @@ pub struct ReopenedScreen[N, O, K, H, E] {
     off: [int: (number, number)] = [:]
 
     fn open(self) {
-        let (part, _) = self.part_sends.read(bytes_in(self.server), 0, nil)
+        let part = server_part(self.part_sends, bytes_in(self.server))
         self.pressed = part.pressed
         let mine = part.taped.find(|taped| taped.id == part.me)
         self.first = first_of(mine?.checks, part.first)

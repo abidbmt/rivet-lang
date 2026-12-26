@@ -37,8 +37,18 @@ let MARK = "RIVET-HERE"
 let SAYS = 3
 let TWICE = 1
 
--- So many letters in a printed line.
-let LINE = 700
+-- So many bytes in a printed line, which are 700 letters.
+let LINE = 525
+
+-- What is kept is written down over many frames, since the game goes on meanwhile: so many seconds of work in one, so
+-- many bytes packed at a time, so many steps of one thing's hands, and one line a frame, because Studio lays each out in
+-- its Output window.
+let SHARE = 0.001
+let SLICE = 16384
+let HANDS = 100
+
+-- No name of a player is longer, in bytes.
+let NAME = 128
 
 -- A whole run is kept in parts of so many seconds, each with one more of the part before.
 let PART = 10
@@ -342,25 +352,64 @@ fn without_names(bytes: string, players: [Player]) -> string {
     clean
 }
 
+-- Work that goes on over frames.
+struct HereWork {
+    began: number = os.clock()
+
+    -- The most it took of one frame, in seconds.
+    most: number = 0
+
+    fn next_frame(self) {
+        self.most = math.max(self.most, os.clock() - self.began)
+        await task.wait()
+        self.began = os.clock()
+    }
+
+    -- Goes on in the next frame, if this one has given its share.
+    fn share(self) {
+        if os.clock() - self.began > SHARE {
+            await self.next_frame()
+        }
+    }
+}
+
 -- What gets out of Studio, and how: a printed line stands in Studio's log, and `tools/here.py` finds it there by its first
 -- word. A line is
 --
 --     RIVET-HERE <id> <kind> <i>/<n> <text>
 --
 -- `<id>` is the time in seconds, a dash, and a count with letters before it or none: `1797283439-1`, and
--- `1797283439-run7` for the seventh part of a whole run. The parts of one moment have the same. Line 0 of a part says in plain words what it is, and lines 1 to n are its bytes, zstd and then
--- Base64, cut every `LINE` letters. What is short is line 0 of 0, all of it plain, as `field=value`: see `print_short`.
+-- `1797283439-run7` for the seventh part of a whole run. The parts of one moment have the same. Line 0 of a part says in
+-- plain words what it is, and lines 1 to n are its bytes, zstd and then Base64, cut every 700 letters. The bytes are packed
+-- a slice at a time, so several zstd frames stand one after the other. What is short is line 0 of 0, all of it plain, as
+-- `field=value`: see `print_short`.
 -- The kinds are `server`, `screen` and `word` here, and any other a part of Rivet's own adds. No line names a player.
--- `began` is when its writing began: `took` says how long this side stood still for it.
-fn print_part(id: string, side: string, about: string, bytes: string, players: [Player], began: number? = nil) {
-    let small: buffer = EncodingService.CompressBuffer(buffer.fromstring(without_names(bytes, players)), .Zstd, 9)
-    let letters = buffer.tostring(EncodingService.Base64Encode(small))
-    let many = math.ceil(string.len(letters) / LINE)
-    let took = if let began = began { " took={string.format("%.1f", (os.clock() - began) * 1000)}ms" } else { "" }
-    print("{MARK} {id} {side} 0/{many} {without_names(about, players)}{took}")
+-- `asked` is when the moment was asked for. Line 0 says how long ago that is, `ago`, and `most` how long this side stood
+-- still for it in one frame until then.
+fn print_part(work: HereWork, id: string, side: string, about: string, bytes: string, players: [Player], asked: number) {
+    let packed: [string] = []
+    let size = string.len(bytes)
+
+    for i in 0..math.max(size - 1, 0) // SLICE {
+        -- A name may lie across the edge of a slice.
+        let from = i * SLICE
+        let before = math.min(from, NAME)
+        let clean = without_names(string.sub(bytes, from - before + 1, from + SLICE + NAME), players)
+        let slice = string.sub(clean, before + 1, before + math.min(SLICE, size - from))
+        let small: buffer = EncodingService.CompressBuffer(buffer.fromstring(slice), .Zstd, 9)
+        packed.push(buffer.tostring(small))
+        await work.next_frame()
+    }
+
+    let all = packed.join("")
+    let many = math.ceil(string.len(all) / LINE)
+    let times = "ago={string.format("%.3f", os.clock() - asked)} most={string.format("%.1f", work.most * 1000)}ms"
+    print("{MARK} {id} {side} 0/{many} {without_names(about, players)} {times}")
 
     for i in 1..many {
-        print("{MARK} {id} {side} {i}/{many} {string.sub(letters, (i - 1) * LINE + 1, i * LINE)}")
+        await work.next_frame()
+        let letters = EncodingService.Base64Encode(buffer.fromstring(string.sub(all, (i - 1) * LINE + 1, i * LINE)))
+        print("{MARK} {id} {side} {i}/{many} {buffer.tostring(letters)}")
     }
 }
 
@@ -495,53 +544,83 @@ pub struct Moments[N, O, K, H, E] {
 
     fn mark(self, player: Player, id: string) {
         let witness = self.witness ?? return
+        let asked = os.clock()
         let run = string.find(id, "run") != nil
         let after = if run { PART_AFTER } else { self.after }
         let long = if run { (PART + PART_AFTER) * RATE } else { self.longest() }
         let pressed = self.host.at.tick
         let me = self.host.of(player).first()
         let knew: [HereKnew] = []
+        let work = HereWork()
+        let things = self.host.at.all.copy()
 
-        for thing in self.host.at.all {
+        -- The player's own first, since the others may be a step or two further by their turn.
+        things.sort(|a, b| a == me and b != me)
+
+        for thing in things {
             let own = if thing.player != nil { "own {said(thing.own())} " } else { "" }
             let text = "near {said(thing.near)} {own}kept {said(thing.kept())} hands {said(thing.hands)}"
             knew.push(HereKnew(id: thing.id, text: string.sub(text, 1, 4000)))
+            await work.share()
         }
 
         -- The witness has a step once all things were looked at.
-        await task.wait(after + 0.2)
-        let began = os.clock()
+        await task.wait(math.max(asked + after + 0.2 - os.clock(), 0))
+        work.began = os.clock()
         let till = math.min(pressed + math.floor(after * RATE), witness.last())
         let first = math.max(till - long, witness.first())
-        let taped: [HereTaped] = []
+
+        -- As it is now: the game goes on while this is written.
+        let tapes: [(int, HereTape[H])] = []
 
         for (thing, tape) in self.tapes {
-            if let kept = self.taped(thing, tape, first, till) {
-                taped.push(kept)
+            let checks = tape.checks.filter(|check| check.tick >= first and check.tick <= till)
+            tapes.push((thing, HereTape(from: tape.from, hands: tape.hands, checks: checks)))
+        }
+
+        let cutting = witness.cutting(first, till)
+
+        -- Several values, one after the other, which are one again once they are read: `server_part`.
+        let bytes: [string] = []
+
+        let write = |taped: [HereTaped], pieces: [ScenePiece[N, E]], knew: [HereKnew], wrong: [HereWrong]| {
+            let part: HereServer[N, E] = HereServer(
+                first: first,
+                till: till,
+                pressed: pressed,
+                me: me?.id ?? 0,
+                taped: taped,
+                pieces: pieces,
+                knew: knew,
+                wrong: wrong,
+            )
+
+            bytes.push(buffer.tostring(self.part_sends.taken(self.part_sends.write(0, part, nil))))
+        }
+
+        write([], [], knew, until_now(wrong))
+
+        for (thing, tape) in tapes {
+            if let kept = await self.taped(work, thing, tape, first, till) {
+                write([kept], [], [], [])
+                await work.share()
             }
         }
 
-        let part: HereServer[N, E] = HereServer(
-            first: first,
-            till: till,
-            pressed: pressed,
-            me: me?.id ?? 0,
-            taped: taped,
-            pieces: witness.cut(first, till),
-            knew: knew,
-            wrong: until_now(wrong),
-        )
+        while let piece = witness.cut_next(cutting) {
+            write([], [piece], [], [])
+            await work.share()
+        }
 
-        let bytes = self.part_sends.taken(self.part_sends.write(0, part, nil))
         let about = "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} shape={shape_of(self.host.rules)} seconds={short((till - first) / RATE)} step={pressed}"
 
         -- A game with several arenas names each in its rules, so each has a part of its own.
         let name = self.host.rules.name
-        print_part(id, if name == "act" { "server" } else { "server_{name}" }, about, buffer.tostring(bytes), came, began)
+        await print_part(work, id, if name == "act" { "server" } else { "server_{name}" }, about, bytes.join(""), came, asked)
     }
 
     -- One thing's tape from one step to another.
-    fn taped(self, id: int, tape: HereTape[H], first: int, till: int) -> HereTaped? {
+    fn taped(self, work: HereWork, id: int, tape: HereTape[H], first: int, till: int) -> HereTaped? {
         let from = math.max(first, tape.from)
         let last = math.min(till, tape.from + tape.hands.len() - 1)
 
@@ -549,23 +628,52 @@ pub struct Moments[N, O, K, H, E] {
             return nil
         }
 
-        var at = 0
+        let parts: [string] = []
         var before: H? = nil
 
-        for tick in from..last {
-            let hands = tape.hands[tick - tape.from + 1]
-            at = self.hands_sends.write(at, hands, before)
-            before = hands
+        for part in 0.. (last - from) // HANDS {
+            let since = from + part * HANDS
+            var at = 0
+
+            for tick in since..math.min(since + HANDS - 1, last) {
+                let hands = tape.hands[tick - tape.from + 1]
+                at = self.hands_sends.write(at, hands, before)
+                before = hands
+            }
+
+            parts.push(buffer.tostring(self.hands_sends.taken(at)))
+            await work.share()
         }
 
         HereTaped(
             id: id,
             from: from,
             count: last - from + 1,
-            hands: buffer.tostring(self.hands_sends.taken(at)),
+            hands: parts.join(""),
             checks: tape.checks.filter(|check| check.tick >= from and check.tick <= last),
         )
     }
+}
+
+fn add_all[T](to: [T], more: [T]) {
+    for one in more {
+        to.push(one)
+    }
+}
+
+-- What `Moments.mark` wrote: one value or several, one after the other.
+pub fn server_part[N, E](sends: Sending[HereServer[N, E]], bytes: buffer) -> HereServer[N, E] {
+    let (all, first) = sends.read(bytes, 0, nil)
+    var at = first
+
+    while at < buffer.len(bytes) {
+        let (more, next) = sends.read(bytes, at, nil)
+        add_all(all.taped, more.taped)
+        add_all(all.pieces, more.pieces)
+        at = next
+    }
+
+    all
 }
 
 @limit(per_second: 2)
@@ -585,8 +693,17 @@ let screen_sends: Sending[HereScreen] = Sending()
 
 -- As `HereScreen` was written.
 pub fn screen_part(bytes: buffer) -> HereScreen {
-    let (part, _) = screen_sends.read(bytes, 0, nil)
-    part
+    let (all, first) = screen_sends.read(bytes, 0, nil)
+    var at = first
+
+    while at < buffer.len(bytes) {
+        let (more, next) = screen_sends.read(bytes, at, nil)
+        add_all(all.sounds, more.sounds)
+        add_all(all.words, more.words)
+        at = next
+    }
+
+    all
 }
 
 -- What this side has of the last seconds, in rings: the oldest is written over.
@@ -704,42 +821,82 @@ client fn look(tick: number, shown: number, backs: int, now: number) {
     row += 1
 }
 
+-- The rows from a moment on, the oldest first. They lie in a ring, so they are two stretches of it at the most.
 client fn last_rows(since: number) -> string {
-    let parts: [string] = []
-    let bytes = buffer.create(FRAME)
+    var first = row
 
-    for i in math.max(row - ROWS, 0)..row - 1 {
-        let at = i % ROWS * FRAME
-
-        if buffer.readf64(rows, at) >= since {
-            buffer.copy(bytes, 0, rows, at, FRAME)
-            parts.push(buffer.tostring(bytes))
-        }
+    while first > math.max(row - ROWS, 0) and buffer.readf64(rows, (first - 1) % ROWS * FRAME) >= since {
+        first -= 1
     }
 
-    parts.join("")
+    let bytes = buffer.create((row - first) * FRAME)
+    var done = 0
+
+    while first + done < row {
+        let at = (first + done) % ROWS
+        let many = math.min(row - first - done, ROWS - at)
+        buffer.copy(bytes, done * FRAME, rows, at * FRAME, many * FRAME)
+        done += many
+    }
+
+    buffer.tostring(bytes)
 }
 
 client fn keep_mine(id: string, seconds: number, after: number) {
-    let press = os.clock()
+    let asked = os.clock()
     await task.wait(after)
+    let work = HereWork()
     let now = os.clock()
-    let since = now - seconds - after
 
-    let began = os.clock()
+    -- As they are now: the game goes on while this is written.
+    let (heard_then, words_then) = (sounds.copy(), words.copy())
 
     let part = HereScreen(
-        pressed_ago: now - press,
-        frames: last_rows(since),
-        sounds: sounds.map(|one| kept_sound(now - one.at, one.sound)),
-        words: words.map(|one| HereWords(ago: now - one.ago, words: one.words)),
+        pressed_ago: now - asked,
+        frames: last_rows(now - seconds - after),
+        sounds: [],
+        words: [],
         keys: pressed.map(|one| HereKey(ago: now - one.ago, key: one.key, down: one.down)),
         wrong: until_now(wrong_here),
         size: workspace.CurrentCamera?.ViewportSize ?? Vector2.zero,
     )
 
-    let bytes = screen_sends.taken(screen_sends.write(0, part, nil))
-    print_part(id, "screen", "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} frames={string.len(part.frames) // FRAME}", buffer.tostring(bytes), came_here, began)
+    -- Several values, one after the other, which are one again once they are read: `screen_part`.
+    let bytes: [string] = []
+
+    let write = || {
+        bytes.push(buffer.tostring(screen_sends.taken(screen_sends.write(0, part, nil))))
+        part.sounds = []
+        part.words = []
+    }
+
+    write()
+    let frames = string.len(part.frames) // FRAME
+    part.frames = ""
+    part.keys = []
+    part.wrong = []
+    await work.share()
+
+    for (i, one) in heard_then.enumerate() {
+        part.sounds.push(kept_sound(now - one.at, one.sound))
+
+        if i % 25 == 0 or i == heard_then.len() {
+            write()
+            await work.share()
+        }
+    }
+
+    for (i, one) in words_then.enumerate() {
+        part.words.push(HereWords(ago: now - one.ago, words: one.words))
+
+        if i % 5 == 0 or i == words_then.len() {
+            write()
+            await work.share()
+        }
+    }
+
+    let about = "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} frames={frames}"
+    await print_part(work, id, "screen", about, bytes.join(""), came_here, asked)
 }
 
 -- So high above the bottom that it lies over nobody's bars there.
@@ -816,7 +973,7 @@ client fn ask_word(id: string, keys: InputContext?) {
 
     -- Escape leaves it as Enter does, so what was typed is kept either way.
     if box.Text != "" {
-        print_part(id, "word", "", string.sub(box.Text, 1, 500), came_here)
+        await print_part(HereWork(), id, "word", "", string.sub(box.Text, 1, 500), came_here, os.clock())
         line = "Kept, with your words."
         lines += 1
         await task.wait(SAYS)
@@ -856,14 +1013,20 @@ pub client fn keep_moment() {
     last_press = os.clock()
     last_id = "{math.floor(os.time())}-{kept_so_far}"
     mark(last_id)
-    spawn { await keep_mine(last_id, goes_back, goes_on) }
-    line = "Kept, {kept_so_far} so far. U again: say what was wrong."
+    line = "Keeping this. U again: say what was wrong."
     lines += 1
     let this = lines
-    await task.wait(SAYS)
+    let count = kept_so_far
+    await keep_mine(last_id, goes_back, goes_on)
 
+    -- Only now is it all written down.
     if lines == this and not asks {
-        line = ""
+        line = "Kept, {count} so far."
+        await task.wait(SAYS)
+
+        if lines == this and not asks {
+            line = ""
+        }
     }
 }
 
