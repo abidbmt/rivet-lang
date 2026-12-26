@@ -1,6 +1,7 @@
 ok    a tune begins on the next bar, on the next beat or at once
 ok    the same tune goes on in the bar where it was
 ok    the layer that is heard is the last one it is tense enough for, and it clings a little
+ok    many steps turn it down once, slowly, and it comes back slower still
 ok    a tune's layers change on the bar, it goes on faster where it was, and ends
-ok    music gives way to a step beside the player, and comes back
-5 tests: 5 passed, 0 failed
+ok    music gives way to a step beside the player so slowly that nobody hears it
+6 tests: 6 passed, 0 failed

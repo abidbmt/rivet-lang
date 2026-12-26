@@ -218,7 +218,12 @@ fn running(engine: EngineNow) -> [bool] {
 
 fn any(car: Car) -> bool {
     let engine = car.motion.engine
-    car.harm.fire > 0 or car.harm.powder > 0 or engine.heat > BOILS or engine.water_leak + engine.oil_leak + engine.fuel_leak > 0
+    car.harm.fire > 0 or car.harm.jet() > 0 or engine.heat > BOILS or engine.water_leak + engine.oil_leak + engine.fuel_leak > 0
+}
+
+-- A fire's first flames and its last grow and shrink, and its light with them.
+fn catches(fire: number) -> number {
+    math.min(fire / 0.05, 1)
 }
 
 -- How high its flames stand: they join when the whole fire is so large, and grow with it.
@@ -226,7 +231,7 @@ client fn burn(bed: Bed, fire: number) {
     bed.flames.Enabled = fire > bed.joins
 
     if fire > bed.joins {
-        let high = FLAMES * (0.35 + 0.65 * (fire - bed.joins) / (1 - bed.joins))
+        let high = FLAMES * (0.35 * catches(fire) + 0.65 * (fire - bed.joins) / (1 - bed.joins))
         bed.flames.Rate = 3 + 2 * fire
         bed.flames.Size = NumberSequence(0.85 * high * METRE, high * METRE)
 
@@ -250,11 +255,14 @@ client fn put(fumes: Fumes, found: Aboard, dt: number) {
     let engine = found.car.motion.engine
     fumes.base.CFrame = found.world(CFrame(-found.vehicle.chassis.middle))
 
+    let jet = harm.jet()
+
+    -- Flames, smoke and light go by the same two numbers, so that none of them stays when the others end.
     for bed in fumes.beds {
         burn(bed, harm.fire)
     }
 
-    fumes.smoke.Enabled = harm.fire > 0.03
+    fumes.smoke.Enabled = harm.fire > 0
     fumes.smoke.Rate = 4 + 8 * harm.fire
     fumes.smoke.Acceleration = workspace.GlobalWind * 0.25
 
@@ -264,11 +272,11 @@ client fn put(fumes: Fumes, found: Aboard, dt: number) {
         NumberSequenceKeypoint(1, (4 + 6 * harm.fire) * METRE),
     ])
 
-    fumes.glow.Enabled = harm.fire > 0 or harm.powder > 0
-    fumes.glow.Brightness = (0.2 + 0.5 * math.max(harm.fire, harm.powder)) * (1 + 0.7 * math.noise(os.clock() * 7, fumes.beat))
+    fumes.glow.Enabled = harm.fire > 0 or jet > 0
+    fumes.glow.Brightness = (0.2 * catches(math.max(harm.fire, jet)) + 0.5 * math.max(harm.fire, jet)) * (1 + 0.7 * math.noise(os.clock() * 7, fumes.beat))
 
-    fumes.jet.Enabled = harm.powder > 0 and not found.car.lost
-    fumes.jet.Rate = 10 + 120 * harm.powder
+    fumes.jet.Enabled = jet > 0
+    fumes.jet.Rate = 10 + 120 * jet
 
     let steams = steam_of(engine)
     fumes.steam.Enabled = steams > 0 and harm.fire == 0 and not found.car.lost

@@ -11,6 +11,10 @@ client var mouse_share = 1.0
 client var turned_over = false
 pub client var wide = 70.0
 
+-- Whether the aircraft pulls up by itself before the ground, and how much of its shaking the picture shows.
+pub client var guarded = true
+pub client var shakes = 1.0
+
 -- What the mouse did and what the stick asks for, as this hand means it.
 pub client fn mouse_of_hand(by: Vector2) -> Vector2 {
     by * mouse_share
@@ -26,6 +30,7 @@ client fn have_settings() {
             ("Flying", [
                 slide("Mouse", from: 0.1, to: 4, shows: |at| string.format("%.2f", at), sets: |at| { mouse_share = at }, there: with_mouse),
                 switch("Push to climb", sets: |yes| { turned_over = yes }),
+                switch("Ground guard", at: true, sets: |yes| { guarded = yes }),
                 slide("Field of view", at: 70, from: 60, to: 90, step: 1, shows: |at| "{at}°", sets: |at| { wide = at }),
             ]),
             ("Sound", [
@@ -33,6 +38,7 @@ client fn have_settings() {
                 slide("Breath and warnings", sets: |at| set_loud(.Voice, at)),
             ]),
             ("Picture", [
+                slide("Shake", from: 0, to: 2, sets: |at| { shakes = at }),
                 choice("Sea", ["Flat", "Waves", "Waves and sun"], at: 3, sets: |at| { sea = Sea.cases[math.round(at)] }),
                 choice("Shadows", ["None", "All"], at: 2, sets: |at| { Lighting.GlobalShadows = at == 2 }),
             ]),
@@ -55,6 +61,7 @@ client fn have_settings() {
             Keys.meet: ["To the other player"],
             Mouse.chase: ["Fly after the grey one"],
             Mouse.way: ["Circle, or the mouse as stick"],
+            Mouse.guard: ["Ground guard on or off"],
             Keys.gear: ["Wheels up or down"],
             Keys.home: ["Before the runway"],
             Keys.help: ["All keys on the screen"],
@@ -62,6 +69,11 @@ client fn have_settings() {
         ],
         waits: hold_sounds,
     )
+}
+
+-- The key for it is the same switch, so it is kept too.
+pub client fn turn_guard() {
+    put_setting("Ground guard", if guarded { 1 } else { 2 })
 }
 
 client {
@@ -74,6 +86,8 @@ client {
 
 -- What a player's eyes and ears have of it, one thing for each row.
 struct Felt {
+    guarded: bool
+    shakes: number
     view: number
     mouse: Vector2
     stick: Vector2
@@ -93,6 +107,8 @@ client remote fn felt() -> Felt {
     }
 
     Felt(
+        guarded: guarded,
+        shakes: shakes,
         view: workspace.CurrentCamera!.FieldOfView,
         mouse: mouse_of_hand(Vector2(10, 10)),
         stick: stick_of_hand(Vector2(0.5, 1)),
@@ -112,10 +128,13 @@ test("each row of the settings changes the flight") {
     await task.wait(5)
     let was = await felt(ana)
     expect(was.mouse == Vector2(10, 10) and was.stick == Vector2(0.5, 1))
+    expect(was.guarded and was.shakes == 1)
     expect(was.gun == 1 and was.whoop == 1 and was.waves > 0 and was.shadows)
 
     put(ana, "Mouse", 2)
     put(ana, "Push to climb", 2)
+    put(ana, "Ground guard", 1)
+    put(ana, "Shake", 0.5)
     put(ana, "Field of view", 85)
     put(ana, "Effects", 0.5)
     put(ana, "Breath and warnings", 0)
@@ -124,6 +143,7 @@ test("each row of the settings changes the flight") {
     await task.wait(0.5)
     let now = await felt(ana)
     expect(now.mouse == Vector2(20, 20) and now.stick == Vector2(0.5, -1))
+    expect(not now.guarded and now.shakes == 0.5)
     expect(math.abs(now.view - was.view - 15) < 2)
     expect(now.gun == 0.5 and now.whoop == 0)
     expect(now.waves > 0 and now.waves < was.waves and not now.shadows)

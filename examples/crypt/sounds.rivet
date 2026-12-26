@@ -3,7 +3,7 @@ use fighter.{Near, body_of}
 use takes.{TAKES}
 
 -- Every sound of the crypt. They lie in one file, all as loud as each other there, so that `loud` alone says how loud
--- each is here. A blow at the player is loudest, then their own; a fight of others is half as loud, and the room a tenth.
+-- each is here. The player's own hits and what comes at them are loudest; a fight of others is quieter, and the room a tenth.
 
 asset struct Sounds {
     @id(73258720273140)
@@ -43,7 +43,7 @@ client fn warning(takes: [(number, number)]) -> Warning {
     }
 
     Warning(
-        at_me: Recording(file: Sounds.sheet, takes: takes, differs: 0.03, near: 4, carries: 30, says: .Danger),
+        at_me: Recording(file: Sounds.sheet, takes: takes, differs: 0.03, near: 4, carries: 30, says: .Danger, hush_others: false),
         at_another: Recording(file: Sounds.sheet, takes: takes, loud: 0.3, carries: 22, says: .Some),
         long: long,
     )
@@ -54,7 +54,7 @@ client fn cry(takes: [(number, number)], loud: number, carries: number = 30, kin
 }
 
 client fn step(takes: [(number, number)], loud: number, carries: number) -> Recording {
-    Recording(file: Sounds.sheet, takes: takes, loud: loud, differs: 0.08, near: 1.5, carries: carries, warns: 4)
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, differs: 0.08, near: 1.5, carries: carries)
 }
 
 -- What only this player hears of themselves, in their own head.

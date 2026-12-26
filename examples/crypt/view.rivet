@@ -3,9 +3,8 @@ use fighter.{Fighter, body_of}
 use rivet.spring.{Follower, eased}
 use rivet.moves.{turn_from}
 use keys.{Keys}
-use built.{look_out}
-use map.{let_in, struck}
-use numbers.{METRE, CAMERA_ASIDE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR, CAMERA_WIDE}
+use behind.{Behind, share_of}
+use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR, CAMERA_WIDE}
 use person.{played, plays}
 use rivet.camera.{View, Views}
 use rivet.effect.{shaken}
@@ -34,11 +33,7 @@ client var mine = 0
 client var low = 0.0
 client let after = Follower(answer: COMES_AFTER)
 client var back = CAMERA_NEAR
-client var looks = Vector3.zAxis
-
-pub fn behind(chest: Vector3, way: CFrame, man: int, back: number = CAMERA_NEAR) -> View {
-    View(from: chest, way: way, aside: CAMERA_ASIDE, back: back, climbs: true, wide: CAMERA_WIDE, of: man)
-}
+client let behind = Behind()
 
 client fn crowd_at(man: Fighter, at: Vector3) -> int {
     var count = 0
@@ -78,17 +73,16 @@ client fn faced(aside: Vector3) -> [Vector3] {
     places
 }
 
--- What the camera stays behind: a little after the body, and never through a wall.
-client fn followed(chest: Vector3, dt: number) -> Vector3 {
-    let at = after.frame(Vector3(chest.X, 0, chest.Z), dt)
-    let late = Vector3(at.X, chest.Y, at.Z)
+-- What the camera stays behind: a little after the body, and never at a wall.
+client fn followed(at: Vector3, way: CFrame, dt: number) -> Vector3 {
+    let late = after.frame(at, dt)
 
-    if (late - chest).Magnitude > METRE {
-        after.put(Vector3(chest.X, 0, chest.Z))
-        return chest
+    if (late - at).Magnitude > METRE {
+        after.put(at)
+        return at
     }
 
-    chest.Lerp(late, math.clamp(struck(chest, late) - 0.1, 0, 1))
+    at.Lerp(late, share_of(at, late, way))
 }
 
 client fn shoulder(dt: number) -> View? {
@@ -99,6 +93,7 @@ client fn shoulder(dt: number) -> View? {
         mine = man.id
         gaze.yaw = man.near.yaw
         after.at = nil
+        behind.back = nil
     }
 
     if plays() {
@@ -107,22 +102,21 @@ client fn shoulder(dt: number) -> View? {
     }
 
     low = math.clamp(low + if man.near.fight.up() { -dt } else { dt } / 0.6, 0, 1)
-    let over = Vector3(0, CAMERA_HIGH - 0.65 * METRE * eased(low), 0)
     let far = math.lerp(CAMERA_NEAR, CAMERA_FAR, math.min(crowd_at(man, at.Position) / CROWD, 1))
     back = math.lerp(far, back, math.exp(-2 * dt))
     let way = gaze.frame()
-    looks = way.LookVector
-    let view = behind(followed(at.Position + over, dt), way, man.id, back)
-    view.wide = wide
-    view
+    let high = CAMERA_HIGH - 0.65 * METRE * eased(low)
+    let (from, aside, out) = behind.frame(followed(at.Position * Vector3(1, 0, 1), way, dt), way, back, dt, high)
+
+    -- It has seen to the walls itself.
+    View(from: from, way: way, aside: aside, back: out, wide: wide, of: man.id, through: true)
 }
 
-client let views = Views(rules: [("shoulder", shoulder)], free: |from, to| let_in(from, to, looks), clears: "SeeThrough")
+client let views = Views(rules: [("shoulder", shoulder)], clears: "SeeThrough")
 
 pub client fn draw_view(dt: number) {
     views.sees = faced(views.at.RightVector)
     views.draw(dt, shake: shaken())
-    look_out(views.shown ?? return, views.view!.from)
 }
 
 client {
