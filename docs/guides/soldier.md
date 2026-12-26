@@ -172,7 +172,7 @@ pub fn stand(man: Soldier, at: Vector3) {
 }
 ```
 
-- **`Near`** is what everybody is told. `Walker` is the body, `Arms` is what the hands do: whether the gun is low for a run or at the eye, and whether a magazine is being changed.
+- **`Near`** is what everybody is told. `Walker` is the body, `Arms` is what the hands do: whether the gun is low for a run or at the eye, and whether a magazine is being changed. For whoever a program plays, `arms.easy = true` says that no enemy is near: they walk upright, the rifle slanting to the left hip, and it is at the eye as fast as ever.
 - **`Own`** is what only their player knows: how tired they are, and the rounds in the rifle.
 - **`Doing`** is yours. The library knows nothing of falling, sitting or being carried. It asks one thing: how much a soldier can do now. That is `limits`.
 
@@ -603,11 +603,11 @@ client fn draw(dt: number) {
 - A body goes on from its frame before, so the first half second of a new moment is worked out unseen, a few bodies in each frame, while the old one is still on the screen: `Drawing(..., ahead: ahead)`, with an `Ahead()` of your own. All of it at once was a pause of 30 ms on the farm. [Its replay](../../examples/farm/again.rivet) does it in `get_going`. `start_over()` cuts to nothing worked out: everybody stands on new feet.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
 
-The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. The library puts a Humanoid into it that does nothing: [without one](traps.md#people-on-bones-make-single-frames-long) a fight has longer frames. [The farm's](../../kits/war/art/soldier.rbxm) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../kits/war/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.rbxm` in [the kit's credits.toml](../../kits/war/credits.toml), and of `others.rivet` in [the farm's](../../examples/farm/credits.toml).
+The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. The library puts a Humanoid into it that does nothing: [without one](traps.md#people-on-bones-make-single-frames-long) a fight has longer frames. [The farm's](../../kits/war/art/men/soldier.glb) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../kits/war/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.glb` in [the kit's credits.toml](../../kits/war/credits.toml), and of `others.rivet` in [the farm's](../../examples/farm/credits.toml).
 
 ## Your own body
 
-Look down, and there you are: `rivet.own_body` draws the player the very body that others see of them, with their own rifle and gloves on it. It isn't on yet in our games: `Handling.one_body` turns it on, and `as_one()` gives the numbers that belong to it.
+Look down, and there you are: `rivet.own_body` draws the player the very body that others see of them, with their own rifle and gloves on it. The farm and the evening do it in their `shown.rivet`.
 
 ```rivet,piece
 use rivet.own_body.{draw_own, own_body}

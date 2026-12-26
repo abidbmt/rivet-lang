@@ -2,12 +2,13 @@ use arena.{arena}
 use rivet.act.{RATE}
 use evening.{evening, ninety, plan, who_is}
 use first.{first_words}
-use harm.{launch}
+use harm.{launch, limbs_to_hit}
 use leader_seen.{leader_named}
 use life.{State}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use rivet.bullet.{shot}
+use rivet.person.{stood}
 use soldier.{Soldier}
 use valley.{Place, field}
 use view.{played}
@@ -88,8 +89,9 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
         let mate = face(ana, at)
         await task.wait(0.5)
         let me = arena.of(ana)[1]
-        let from = me.near.body.at + Vector3(0, 1.2 * METRE, 0)
-        launch(me, shot(from, (mate.near.body.at - me.near.body.at).Unit, numbers.man.shooting.cartridge))
+        let chest = limbs_to_hit(stood(mate, numbers.man, arena.at.tick, mate.near.person()), field)![2].at.Position
+        let from = Vector3(me.near.body.at.X, chest.Y, chest.Z)
+        launch(me, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
         await task.wait(0.5)
         expect(evening.man(mate.id)!.state == state)
     }
@@ -124,7 +126,7 @@ test("the men in the camp carry their guns low") {
     let _ = await join("Ana")
     await task.wait(4)
 
-    let high = evening.men.filter(|man| man.side == .South and man.player == nil and (arena.at.thing(man.id)?.near.ease ?? 0) < 1)
+    let high = evening.men.filter(|man| man.side == .South and man.player == nil and arena.at.thing(man.id)?.near.arms.easy != true)
     expect(high.len() == 0)
 }
 

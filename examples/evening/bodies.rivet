@@ -356,8 +356,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
         if (tick + body.who.id) % 6 == 0 {
             look_beside(evening, body)
-            let to = if body.who.in_fight(evening.clock) { 0 } else { 1 }
-            man.near.ease = math.clamp(to, man.near.ease - 0.5, man.near.ease + 0.25)
+            man.near.arms.easy = not body.who.in_fight(evening.clock) and not hands.crouch and not hands.run and not man.near.burden
         }
 
         make_room(body)

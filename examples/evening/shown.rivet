@@ -26,7 +26,6 @@ use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{Soil}
 use war_kit.country.{startle}
 use war_kit.measure.{answered}
-use war_kit.slips.{SLIPS, along, slipped}
 use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.uniforms.{bare_hands, own_body_of, undress}
 use war_kit.{Stuff}
@@ -56,9 +55,6 @@ asset struct Weapon {
 }
 
 pub client var hand: Hand? = nil
-
--- For how long the rifle has slipped out of the hands of a player who is shot down.
-client var slips = 0.0
 
 -- Of a body's joints.
 let HEAD = 5
@@ -94,27 +90,7 @@ pub client fn draw_gun(dt: number) {
     let hand = hand ?? return
     let rifle = screen.own()?.own()?.rifle ?? return
 
-    if numbers.man.one_body {
-        draw_me(hand, rifle, dt)
-        hear_hands(hand, rifle)
-        return
-    }
-
-    match shown.doing {
-        Up => slips = 0
-        Down(_) | Fallen(_) => slips += dt
-        Carried(_) | Riding(_) => slips = math.huge
-    }
-
-    if slips > SLIPS {
-        hand.put_away()
-        return
-    }
-
-    let sinks = slipped(gun, slips)
-    hand.hold_up(shown.arms, sinks * gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, sinks * arms_from, along(free, sinks))
-    hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
-
+    draw_me(hand, rifle, dt)
     hear_hands(hand, rifle)
 }
 
@@ -261,11 +237,7 @@ client {
 
     spawn {
         let carbine = Weapon.carbine.Clone() as? Carbine ?? return
-
-        if numbers.man.one_body {
-            bare_hands(carbine)
-        }
-
+        bare_hands(carbine)
         hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY, look: LOOK), SOUNDS)
     }
 }
@@ -289,7 +261,6 @@ client remote fn own_body_now() -> Me {
 }
 
 test("a player sees their own body standing and on the ground, and none of it on a mate's shoulders") {
-    numbers.man = numbers.man.as_one()
     numbers.caring.one_wound = 0
     let ana = await join("Ana")
     await task.wait(5)

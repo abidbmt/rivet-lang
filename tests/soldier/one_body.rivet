@@ -1,18 +1,21 @@
 use rivet.act.{RATE}
 use rivet.boxes.{Boxes}
-use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.figure.{Drawn, GRIP, Pose, draw_body}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
+use rivet.reload.{FRONT}
 use rivet.rifle.{Did, Handling, Hold, MIDDLE, Rifle, RifleHands, gun_at, handle, own_eye}
 use rivet.walk.{Limits, WalkHands, walk}
 
--- A soldier with `one_body`: what their owner holds, and what everybody else sees of them.
+-- A soldier: what their owner holds, and what everybody else sees of them.
 
 let ground = Boxes(ground: "grass", stops: |_| true)
-let how = Handling().as_one()
+let how = Handling()
 
 let LEFT_ELBOW = 8
 let RIGHT_ELBOW = 12
+let LEFT_HAND = 9
+let RIGHT_HAND = 13
 
 struct Glimpse {
     seconds: number
@@ -80,6 +83,68 @@ test("others see the rifle where its owner has it") {
     print("at most {most} metres and {turned} degrees apart")
     expect(most < 0.11)
     expect(turned < 3)
+}
+
+-- An arm too short for the rifle leaves the hand in the air beside it.
+test("both hands are on the rifle wherever it is held, but for who lies") {
+    var most = 0.0
+
+    lived(9, much, |_, _| {}, |now| {
+        if now.seconds > 1 and now.near.body.prone == 0 {
+            for (hand, place) in [(LEFT_HAND, FRONT), (RIGHT_HAND, GRIP)] {
+                let off = (now.seen.gun * place).Position - now.seen.joints[hand].Position
+                most = math.max(most, off.Magnitude / METRE)
+            }
+        }
+    })
+
+    print("at most {most} metres off")
+    expect(most < 0.01)
+}
+
+-- Five real ones, filmed on the walk, have the muzzle 45 to 60 degrees down and the back nearly upright.
+test("with no enemy near the rifle slants to the left hip, and is at the eye as fast as ever") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(how.shooting)
+    let figure = Drawn()
+    let up_in: [number] = []
+
+    for easy in [false, true] {
+        var up: number? = nil
+
+        for tick in 1..5 * RATE {
+            let now = tick / RATE
+            near.arms.easy = easy and now < 4
+            let asks = WalkHands(there: true, walk: if now < 4 { Vector2(0, 1) } else { Vector2.zero }, aim: now >= 4)
+            walk(near.body, ground, asks, how.walking, Limits())
+            let _ = handle(rifle, ground, near.body, near.arms, asks, RifleHands(), how, Limits(), 1, tick)
+            let seen = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / RATE)
+
+            if easy and now > 3 and now < 4 {
+                let ahead = seen.gun.LookVector
+                let down = math.deg(-math.asin(ahead.Y))
+                let left = math.deg(math.atan2(-ahead.X, -ahead.Z))
+                expect(down > 45 and down < 60 and left > 30)
+
+                let back = seen.joints[4].Position - seen.joints[1].Position
+                expect(math.deg(math.atan2(-back.Z, back.Y)) < 6)
+
+                for (hand, place) in [(LEFT_HAND, FRONT), (RIGHT_HAND, GRIP)] {
+                    expect(((seen.gun * place).Position - seen.joints[hand].Position).Magnitude < 0.01 * METRE)
+                }
+            }
+
+            if up == nil and now > 4 and rifle.hold.carry.at.X > 0.95 and seen.gun.LookVector.Y > -0.03 {
+                up = now - 4
+            }
+        }
+
+        up_in.push(up!)
+    }
+
+    print("at the eye in {up_in[1]} s, from the hip in {up_in[2]} s")
+    expect(up_in[2] - up_in[1] < 0.05)
 }
 
 test("with the muzzle down a round leaves within 5 steps of the trigger, and level") {

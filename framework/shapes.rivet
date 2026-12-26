@@ -21,7 +21,7 @@ use rivet.prone.{leg_down, trunk}
 use rivet.feet.{Feet, HIPS, forth, goes_back, lands_ahead, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
-use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, hung, lower, on_elbows, smooth, under, upper}
+use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, hung, lower, on_elbows, smooth, under}
 use rivet.rifle.{bows}
 use rivet.walk.{Ground}
 use rivet.skeleton.{ANKLE_AT, BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
@@ -113,28 +113,17 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
 
     let aims = if near.arms.aims { 1 } else { 0 }
 
-    if body.how.one_body {
-        from_eye(body, goals, eye_of(body, near.body.lean, bows(near.body, near.arms, body.how)), aims)
-    } else {
-        upper(body, goals, if near.arms.low { 1 } else { 0 }, aims)
-    }
-
+    from_eye(body, goals, eye_of(body, near.body.lean, bows(near.body, near.arms, body.how)), aims, if near.arms.easy { 1 } else { 0 })
     follow(goals, yaw - near.body.yaw)
     lower(body, goals, Feet(hips: yaw))
-
-    if body.how.one_body {
-        goals.crawls = crawls_by(near)
-        goals.crawl = near.body.crawl()
-    }
+    goals.crawls = crawls_by(near)
+    goals.crawl = near.body.crawl()
 
     if near.body.prone > 0 {
-        let (chest, hips) = trunk(body, ground, goals.head, goals.chest, goals.hips, if body.how.one_body { goals.crawl } else { nil }, goals.crawls)
+        let (chest, hips) = trunk(body, ground, goals.head, goals.chest, goals.hips, goals.crawl, goals.crawls)
         goals.chest = chest
         goals.hips = hips
-
-        if body.how.one_body {
-            on_elbows(near, body.feet, goals)
-        }
+        on_elbows(near, body.feet, goals)
     }
 
     let (neck, chest) = under(goals)
@@ -177,7 +166,7 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
         }
 
         if near.body.prone > 0 {
-            let down = leg_down(body, ground, hip, side, turn + ankle, goals.crawls, if body.how.one_body { goals.crawl } else { nil })
+            let down = leg_down(body, ground, hip, side, turn + ankle, goals.crawls, goals.crawl)
             made.push(block(.Leg, hip, down.knee, hips.RightVector, 0.17, 0.17, 0))
             made.push(block(.Leg, down.knee, down.ankle, hips.RightVector, 0.13, 0.13, 0.12))
             continue

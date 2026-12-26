@@ -2,13 +2,13 @@
 
 [[asset]]
 file = "art/men/hands.glb"
-hash = "6a68a2cb47e2c51a7022028237a52626a0495bc81b4ed54364290ba3be167faf"
-id = 127220079137162
+hash = "fa401f720f29c49927f43da133e3e6fbf561d94e6c7294cc12e7b1bb9fd2fd92"
+id = 118356158746354
 
 [[asset]]
 file = "art/men/soldier.glb"
-hash = "60e37a30ca5f89d810933c526b3cd2daadd313212448b5288e68f810f95d02de"
-id = 79993180767484
+hash = "1eab9da9814a42bf4f6ec840ac0942327177b1a40dbc159f668325ecedcb284f"
+id = 90327326596729
 
 [[asset]]
 file = "art/place/chip.png"
@@ -250,6 +250,10 @@ triangles = 608
 [[mesh]]
 id = 70954992398312
 triangles = 176
+
+[[mesh]]
+id = 71120042103330
+triangles = 11023
 
 [[mesh]]
 id = 71143529757134
@@ -628,8 +632,16 @@ id = 79641715313685
 triangles = 11468
 
 [[mesh]]
+id = 79665379553017
+triangles = 8321
+
+[[mesh]]
 id = 79672674968533
 triangles = 777
+
+[[mesh]]
+id = 79954425581816
+triangles = 15887
 
 [[mesh]]
 id = 79971473251251
@@ -2716,6 +2728,10 @@ id = 130822607381354
 triangles = 58
 
 [[mesh]]
+id = 130906383676759
+triangles = 8360
+
+[[mesh]]
 id = 130950357278371
 triangles = 3744
 
@@ -2978,6 +2994,10 @@ triangles = 352
 [[mesh]]
 id = 137225038287141
 triangles = 6
+
+[[mesh]]
+id = 137240083682936
+triangles = 2734
 
 [[mesh]]
 id = 137269211008690
