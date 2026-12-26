@@ -15,6 +15,9 @@ use visit.{visit}
 client let reached: [string] = []
 client let moves: [int: int] = [:]
 
+-- Whether anything was ever turned down for a warning.
+client var hushed = false
+
 -- How a warning goes that was given of somebody last.
 client fn warned_of(id: int) -> string {
     let voice = voice_of((screen.at.thing(id) ?? return "gone").near)
@@ -39,6 +42,10 @@ client fn warned_of(id: int) -> string {
 }
 
 client {
+    every(0.5) {
+        hushed = hushed or heard.any(|it| it.hushed)
+    }
+
     on RunService.PreRender {
         for man in screen.things() {
             moves[man.id] = fight.drawn(screen, man).move() ?? continue
@@ -75,6 +82,10 @@ server remote fn tell_heard(player: Player, lines: [string]) {
 }
 
 client remote fn ask_reached() {
+    if hushed {
+        reached.push("hushed")
+    }
+
     tell_heard(reached)
 }
 
@@ -102,6 +113,8 @@ client remote fn ask_heard() {
             } else {
                 "warning"
             }
+        } else if not it.played {
+            "other, left out"
         } else {
             "other"
         }
@@ -151,6 +164,8 @@ test("every blow that reaches the player was heard to come, a light one as light
         return
     }
 
+    -- With a warning every second, all else would be turned down nearly all the time.
+    expect(not told.contains("hushed"))
     expect(told.contains("light, warned light") and told.contains("heavy, warned heavy"))
 
     for line in told {
@@ -161,6 +176,7 @@ test("every blow that reaches the player was heard to come, a light one as light
     await task.wait(0.5)
     expect(told.contains("warning") and not told.contains("left out") and not told.contains("far too loud"))
     expect(told.contains("struck") and told.contains("hurt"))
+    expect(not told.contains("other, left out"))
 }
 
 test("a warning breaks off when whoever gives it is struck") {
