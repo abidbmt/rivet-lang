@@ -14,8 +14,9 @@ pub struct Need {
     goal: Vector3? = nil
     gains: number = 0
 
-    -- And how far it has to be from where he is.
+    -- How far it has to be from where he is, and how far it may be on his way somewhere.
     away: number = 0
+    leap: number = 35
 }
 
 pub struct Choice {
@@ -58,12 +59,14 @@ fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
     if let goal = need.goal {
         let gain = ((man.at - goal).Magnitude - (spot.at - goal).Magnitude) / METRE
 
-        if gain < need.gains or walk > numbers.fighting.rush * 1.4 {
+        if gain < need.gains or walk > need.leap {
             return nil
         }
 
         worth += gain
     }
+
+    var shields = 0
 
     for foe in foes {
         let far = (foe.at - spot.at).Magnitude / METRE
@@ -74,7 +77,13 @@ fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
 
         -- Boards hide him, and stop nothing.
         let covers = toward(spot.at, foe.at).Dot(spot.cover ?? Vector3.zero) > 0.5
+        shields += if covers { 1 } else { 0 }
         worth += (if not covers { -14 } else if spot.boards { -4 } else { 10 }) / foes.len()
+    }
+
+    -- The other side of his wall is nearer to them, and no place to go to.
+    if need.goal != nil and need.gains > 0 and shields * 2 < foes.len() {
+        return nil
     }
 
     worth
