@@ -35,7 +35,7 @@ $rivet test farm --roblox             # all its tests on a real server, once: fi
 5. **What is steered by degrees takes a stick and triggers** by how far they are pushed. A held key eases to what the machine can carry.
 6. **The game never plays for the player.** Let go of all keys for twenty seconds, then press only one: what still goes well is too much help.
 7. **What moves has weight.** Draw its speed over time: an even line, a corner or a dead stop is what looks stiff.
-8. **Realistic means the real thing,** people and machines on film or in a study, not another game, which shows moves bigger and faster than they are. If what you measure against can be read (a mod, an open simulator), read how it works before you tune: its license first, then its three largest differences to ours. Copy nothing.
+8. **Realistic means the real thing,** people and machines on film or in a study, not another game, which shows moves bigger and faster than they are. Gather many real examples of it done in earnest before you build it, infer what they share and how far they vary, and lay ours among them from two sides: `../tools/among.py`. Never copy one. If what you measure against can be read (a mod, an open simulator), read how it works before you tune: its license first, then its three largest differences to ours. Copy nothing.
 9. **A program that plays finds what is broken.** It never says that something is fun and never tunes how a game feels. Feel starts from the last build the owner liked, one change at a time.
 10. **A weak device never makes a good machine's game plainer.** It draws less.
 11. **One fault is the start of a search.** Look for its like in the whole game. What belongs to another thread goes to it at once, with how to see it.
