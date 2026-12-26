@@ -12,8 +12,8 @@ pub enum Side {
 }
 
 asset struct Kit {
-    -- Four sizes of one body, the finest first. `MeshMine` is his body as he sees
-    -- it himself, without a head and hands, and `MeshShell` a head for its shadow: `rivet.own_body`.
+    -- Four sizes of one body, the finest first. `MeshMine` is his body as he sees it himself, without a head and hands,
+    -- and `MeshShell` a head for its shadow: `rivet.own_body`.
     @file("art/men/soldier.glb")
     man: Model
 
