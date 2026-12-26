@@ -146,6 +146,28 @@ test("the others hush for a shot at the player, and no longer") {
     expect(lines[lines.len()] == "step: played true, hushed false")
 }
 
+client let GROWL = Recording(file: Recorded.sheet, takes: [(3, 3.4)], says: .Danger, hush_others: false)
+
+client remote fn listen_beside_a_growl() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    play(GROWL, ear + Vector3(3, 0, 0) * METRE)
+    await task.wait(0.15)
+    play(STEP, ear + Vector3(5, 0, 0) * METRE)
+    await task.wait(0.2)
+    told(heard.map(|it| "{it.says}: played {it.played}, hushed {it.hushed}"))
+}
+
+test("a growl that comes every second hushes nobody") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_beside_a_growl(ana)
+    await task.wait(2)
+
+    expect(lines.len() == 2)
+    expect(lines[1] == "Danger: played true, hushed false")
+    expect(lines[2] == "Much: played true, hushed false")
+}
+
 client let BANG = Recording(file: Recorded.sheet, takes: [(8, 8.4)], hushes: 12)
 client let OPEN = Recording(file: Recorded.sheet, takes: [(9, 9.4)])
 client let YARD = Recording(file: Recorded.sheet, takes: [(10, 10.4)])
