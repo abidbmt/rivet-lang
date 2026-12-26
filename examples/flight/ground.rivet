@@ -1,20 +1,32 @@
 use flight.{Body, Inside, Stick, axes, fly, PARTS}
 use hills.{ground_at}
-use units.{GRAVITY, STUD, studs}
+use units.{GRAVITY, STUD, air_at, studs}
 
--- What an F-16 does by itself before it would hit the ground: wings level and five g, at the last moment that is enough,
--- also with a pilot who has fainted. The real one's computer (Auto GCAS) knows the hills too; this one knows the sea.
-let PULL = 5.0
+-- What an F-16 does by itself before it would hit the ground: wings level and a hard pull, at the last moment that is enough,
+-- also with a pilot who has fainted. The real one's computer (Auto GCAS) is built to be no nuisance: it waits until a
+-- pilot has some 0.25 to 0.8 seconds left to do it themselves, and gives the aircraft back as soon as it is out of it (Air
+-- & Space Forces Magazine, "The Science of Avoidance"). It pulls 5 g. Ours pulls as hard as who flies to the circle
+-- can, or it would take the stick from somebody who still makes it by themselves.
+let PULL = 7.5
 
--- How long until the wings are level, in seconds for each radian, and until the pull is there.
-let ROLLS = 0.2
-let WAITS = 0.75
+-- How long until the wings are level, in seconds for each radian, how long until the pull begins, and how fast it comes.
+let ROLLS = 0.3
+let WAITS = 0.3
+let COMES = 0.6
 
 -- How many metres it leaves over the sea and over a hill, where trees are 20 m high. Who flies lower than that by their own
 -- hand may: then it leaves a good half of what they have.
-let LEAVES = 60.0
+let LEAVES = 30.0
 let LEAVES_HILL = 26.0
 let PART = 0.6
+
+-- Off a hill it lets go once a pull that begins so many seconds later would still do.
+let SPARE = 1.0
+
+-- What the wing gives at this speed, in g: more than that nobody pulls.
+fn gives(body: Body, speed: number) -> number {
+    math.clamp(6.5 * (speed / 200) ^ 2 * air_at(body.at.Y * STUD).density / 1.225, 2, PULL)
+}
 
 -- How far the wings are from level, in radians, to the side the stick has to go.
 fn leans(body: Body) -> number {
@@ -25,23 +37,38 @@ fn leans(body: Body) -> number {
     if high.Magnitude < 0.15 { 0 } else { math.atan2(high.Dot(right), high.Dot(up)) }
 }
 
--- How many metres it still goes down if it is caught now.
+-- How many metres it still goes down if it is caught now: the way out of it in steps of a tenth of a second. Nose down it
+-- gains speed, and a faster turn is a wider one.
 fn sinks(body: Body, load: number) -> number {
-    let speed = math.max(body.speed.Magnitude, 1)
-    let sink = -body.speed.Y
-    let down = math.asin(math.clamp(sink / speed, 0, 1))
+    let dt = 0.1
+    let lean = math.abs(leans(body))
+    var speed = math.max(body.speed.Magnitude, 1)
+    var down = math.asin(math.clamp(-body.speed.Y / speed, 0, 1))
+    var pull = load
+    var way = 0.0
+    var t = 0.0
 
-    -- Who was just pushing down needs longer until it pulls.
-    let waits = sink * (WAITS + math.abs(leans(body)) * ROLLS + math.max(1 - load, 0) * 0.35)
-    let part = (1 - math.cos(down)) / (PULL - 1)
+    while down > 0 and t < 20 {
+        t += dt
 
-    -- It gains speed on the way down, and a faster turn is a wider one.
-    let first = speed ^ 2 / GRAVITY * part + waits
-    (speed ^ 2 / GRAVITY + first) * part + waits
+        -- The pull waits until the wings are half level.
+        if t > WAITS + lean * ROLLS / 2 {
+            pull = math.lerp(gives(body, speed), pull, math.exp(-dt / COMES))
+        }
+
+        -- Until the wings are level the lift points to the side.
+        let up = pull * math.cos(lean * math.clamp(1 - t / math.max(lean * ROLLS, 0.01), 0, 1))
+        speed += GRAVITY * math.sin(down) * dt
+        down -= (up - math.cos(down)) * GRAVITY / speed * dt
+        way += speed * math.sin(math.max(down, 0)) * dt
+    }
+
+    way
 }
 
--- Whether it would hit a hill in the next seconds: straight on, or, with `pulls`, though it pulled up now.
-fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
+-- Whether it would hit a hill in the next seconds though it pulled up, now or so many seconds later: straight on first, and
+-- then round a part of a circle.
+fn meets_hill(body: Body, load: number, later: number) -> bool {
     let at = body.at * STUD
 
     -- No hill is higher.
@@ -49,14 +76,19 @@ fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
         return false
     }
 
-    let waits = WAITS + math.abs(leans(body)) * ROLLS + math.max(1 - load, 0) * 0.35
+    let speed = math.max(body.speed.Magnitude, 1)
+    let climbs = math.asin(math.clamp(body.speed.Y / speed, -1, 1))
+    let flat = Vector3(body.speed.X, 0, body.speed.Z)
+    let ahead = if flat.Magnitude > 1 { flat.Unit } else { Vector3.zero }
+    let waits = later + WAITS + COMES + math.abs(leans(body)) * ROLLS + math.max(1 - load, 0) * 0.35
+    let round = speed ^ 2 / ((gives(body, speed) - 0.8) * GRAVITY)
     let leaves = math.min(LEAVES_HILL, math.max(at.Y - ground_at(at), 0) * PART)
 
     -- Haven's mountains take eight seconds of climbing.
-    for k in 1..if pulls { 22 } else { 16 } {
+    for k in 1..22 {
         let t = if k <= 8 { k * 0.25 } else { k * 0.5 - 2 }
-        let rises = if pulls { (PULL - 1) * GRAVITY / 2 * math.max(t - waits, 0) ^ 2 } else { 0 }
-        let there = at + body.speed * t + Vector3(0, rises, 0)
+        let to = math.min(climbs + math.max(t - waits, 0) * speed / round, math.rad(80))
+        let there = at + body.speed * math.min(t, waits) + ahead * (round * (math.sin(to) - math.sin(climbs))) + Vector3(0, round * (math.cos(climbs) - math.cos(to)), 0)
         let hill = ground_at(there)
 
         if hill > 1 and there.Y - hill < leaves {
@@ -67,18 +99,22 @@ fn meets_hill(body: Body, load: number, pulls: bool) -> bool {
     false
 }
 
--- Whether it holds the stick now. Once it does, until the aircraft climbs.
+-- Whether it holds the stick now. Once it does, until the aircraft no longer sinks, and a pull that began a little later
+-- would still clear each hill.
 pub fn saves(body: Body, load: number, was: bool) -> bool {
-    if meets_hill(body, load, not was) {
+    if meets_hill(body, load, if was { SPARE } else { 0 }) {
         return true
     }
 
-    if body.speed.Y > 3 {
+    let height = body.at.Y * STUD
+    let sink = -body.speed.Y
+
+    -- High up there is nothing to work out: half a circle at its widest is lower than this.
+    if sink < (if was { 0 } else { 3 }) or height > sink * (sink / 25 + 5) + 100 {
         return false
     }
 
-    let height = body.at.Y * STUD
-    was or (body.speed.Y < -3 and height - sinks(body, load) < math.min(LEAVES, height * PART))
+    was or height - sinks(body, load) < math.min(LEAVES, height * PART)
 }
 
 pub fn pulls_up(body: Body, load: number, stick: Stick) {
@@ -89,7 +125,9 @@ pub fn pulls_up(body: Body, load: number, stick: Stick) {
     let down = math.asin(math.clamp(-body.speed.Y / speed, 0, 1))
     let room = math.max(body.at.Y * STUD - LEAVES * 0.6 + body.speed.Y * 0.3, 20)
     let takes = speed ^ 2 / GRAVITY * (1 - math.cos(down)) / room + 1
-    let pull = math.clamp(takes, PULL, 8)
+
+    -- One that doesn't sink has a hill before it: all there is.
+    let pull = if body.speed.Y > 0 { PULL } else { math.clamp(takes, 5, 8.5) }
     let asks = pull + math.clamp(pull - load, 0, 3)
     stick.roll = math.clamp(turn * 0.75, -1, 1)
 
@@ -134,8 +172,8 @@ test("it never hits the sea, however one dives, and leaves who flies low alone")
         print("{steep} degrees down at {speed} m/s, {bank} of bank{if pushes < 0 { ", pushing" } else { "" }}: caught at {math.round(began)} m, lowest {math.round(lowest)} m, {string.format("%.1f", most)} g")
         expect(lowest > 8)
 
-        -- Not much earlier than it had to.
-        expect(lowest < 80 + began * 0.2)
+        -- And no earlier than it had to.
+        expect(lowest < 75)
     }
 
     expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), 1, false))
