@@ -8,6 +8,7 @@ use valley_kit.{draw_hills}
 use valley_kit.mesh.{Sheet, Side, join, lay}
 use numbers.{METRE, SIDE, WEST}
 use valley_kit.squares.{draw_near, put}
+use meadows.{green}
 use wires.{hang_wires}
 use stands.{Stood}
 use surface.{Face, STRIP, Surface, patches, surface, under}
@@ -107,6 +108,21 @@ client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: S
     }
 }
 
+-- And the grass on it: a sheet north of the middle and one south, so that Roblox leaves out what lies behind the eye.
+client fn draw_meadows(world: Folder, land: Valley, from: int, to: int) {
+    for north in [-SIDE, 0] {
+        let sheet = Sheet()
+
+        for i in 0.. (to - from) // STRETCH - 1 {
+            green(sheet, land, from + i * STRETCH, from + (i + 1) * STRETCH, north, north + SIDE)
+            await breathe()
+        }
+
+        await lay(world, "Sward", sheet, "Sward")
+        await breathe()
+    }
+}
+
 -- What of the valley follows the eye, each frame.
 pub client fn draw_valley(_: number) {
     let camera = workspace.CurrentCamera ?? return
@@ -202,6 +218,7 @@ pub client fn build(land: Valley) {
         let from = left.least(|x| math.abs(x + long / 2 - eye))!
         left.retain(|x| x != from)
         await draw_ground(world, land, from, math.min(from + long, -WEST), shades)
+        await draw_meadows(world, land, from, math.min(from + long, -WEST))
         await plant(world, things[from]!)
     }
 

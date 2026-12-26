@@ -1,0 +1,57 @@
+use valley_kit.mesh.{Sheet}
+use valley_kit.sward.{Sward, sow}
+use fields.{land_at}
+use ground.{Valley}
+use numbers.{ROAD, SIDE}
+
+-- The grass of all fields, near and far. It always stands, whoever looks and through whatever: only within a stone's throw
+-- does grass.rivet plant tufts between its rows.
+
+let APART = 2.5         -- metres from one row to the next: a man's eye finds little ground between them from 40 metres on
+let LONG = 3.6          -- metres
+
+fn sward_at(valley: Valley, x: number, z: number) -> Sward? {
+    match land_at(valley, x, z) {
+        Verge => .Verge
+        Meadow => .Meadow
+        Orchard => .Meadow
+        Pasture => .Rough
+        Stubble => .Stubble
+        Plough => nil
+        Wood => nil
+        Yard => nil
+    }
+}
+
+-- Whether grass grows there: on neither the road nor the stream's bed.
+fn is_green(valley: Valley, foot: Vector3) -> bool {
+    math.abs(valley.off(foot.X, foot.Z)) > ROAD + 1.4 and valley.deep(foot.X, foot.Y) == 0
+}
+
+-- What grows from one place to another, metres from the west, and between two others, from the north, is laid into a sheet.
+pub fn green(sheet: Sheet, valley: Valley, west: number, east: number, north: number = -SIDE, south: number = SIDE) {
+    let chance = Random(math.round(west * 7 + north))
+    let within = |from: number, to: number| from + chance.NextNumber() * (to - from)
+
+    for _ in 1..math.round((east - west) * (south - north) / (APART * APART)) {
+        let x = within(west, east)
+        let z = within(north, south)
+        let turn = within(0, math.pi * 2)
+        let bend = within(-0.5, 0.5)
+        let (size, starts) = (within(0.75, 1.1), within(0, 4))
+        let sward = sward_at(valley, x, z) ?? continue
+        let way = Vector3(math.cos(turn), 0, math.sin(turn))
+        let side = Vector3(-way.Z, 0, way.X)
+
+        let feet = [-1, 0, 1].map(|end| {
+            let at = Vector3(x, 0, z) + way * (end * LONG / 2) + side * (if end == 0 { bend } else { 0 })
+            Vector3(at.X, valley.earth(at.X, at.Z), at.Z)
+        })
+
+        if feet.all(|foot| is_green(valley, foot)) {
+            let high = feet[2].Y
+            let up = Vector3(high - valley.earth(x + 1, z), 1, high - valley.earth(x, z + 1)).Unit
+            sow(sheet, sward, feet, up, size, lean: side * within(-0.12, 0.12), starts: starts)
+        }
+    }
+}

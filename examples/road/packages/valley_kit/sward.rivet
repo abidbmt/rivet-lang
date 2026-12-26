@@ -1,0 +1,64 @@
+use mesh.{Sheet, Side}
+
+-- A field's grass from a stone's throw on, where nobody can plant every tuft: rows of it, each some metres long, that hide
+-- the ground behind them when one looks along it. art/src/sward.py draws what they show.
+
+pub enum Sward {
+    Meadow
+    Rough
+    Verge
+    Stubble
+
+    -- Which row of the picture it is, from the top.
+    fn row(self) -> int {
+        match self {
+            Meadow => 0
+            Rough => 1
+            Verge => 2
+            Stubble => 3
+        }
+    }
+}
+
+-- What the whole picture covers, in metres, and how many rows lie in it.
+let WIDE = 4
+let HIGH = 2
+let ROWS = 4
+
+-- As high as the longest blade, in metres: above it the picture is empty.
+pub let BLADES = 0.44
+
+-- So deep a row stands in the ground, which is not quite flat under it.
+let SUNK = 0.05
+
+-- One row more in the sheet, seen from one side alone. `feet` are places on the ground along it, `up` is the ground's own
+-- way up, so that both are equally light. `lean` is how far its tips stand from above its feet, and `starts` where in the
+-- picture it begins, in metres.
+pub fn sow(sheet: Sheet, sward: Sward, feet: [Vector3], up: Vector3, size: number, lean: Vector3, starts: number) {
+    if sheet.colors.len() == 0 {
+        sheet.colors.push(Color3.new(1, 1, 1))
+    }
+
+    let bottom = (sward.row() + 1) / ROWS - 0.002
+    var along = starts
+
+    for (i, foot) in feet.enumerate() {
+        if i > 1 {
+            along += (foot - feet[i - 1]).Magnitude / size
+        }
+
+        sheet.points.push(foot - Vector3(0, SUNK, 0))
+        sheet.uvs.push(Vector2(along / WIDE, bottom))
+        sheet.points.push(foot + Vector3(0, BLADES * size, 0) + lean)
+        sheet.uvs.push(Vector2(along / WIDE, bottom - (BLADES + SUNK / size) / HIGH))
+        sheet.ups.push(up)
+        sheet.ups.push(up)
+
+        if i > 1 {
+            let last = sheet.points.len()
+            let white = (1, 1, 1)
+            sheet.sides.push(Side(a: last - 3, b: last - 1, c: last, colors: white))
+            sheet.sides.push(Side(a: last - 3, b: last, c: last - 2, colors: white))
+        }
+    }
+}
