@@ -816,6 +816,18 @@ test("who fell goes on lying there on a player's screen after he got up elsewher
     expect((left[1] - there).Magnitude < 2 * METRE)
 }
 
+test("who fell doesn't stand up out of his own body when his new life begins where he fell") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    arena.of(ana)[1].near.body.at = metres(-6, 0, 32)
+    let bot = dummy(-6, 20)
+    await task.wait(1)
+    bot.kept().home = bot.near.body.at + Vector3(0.5, 0, 0) * METRE
+    go(bot, .Fallen(Vector3.zAxis * -1))
+    await task.wait(5)
+    expect(not fallen(bot.near) and (await bodies_left(ana)).len() == 1)
+}
+
 test("two shots to the chest kill, and he is back at his place four seconds later") {
     let bot = dummy(-9, 14)
     await task.wait(1)
