@@ -210,7 +210,8 @@ pub struct Handling {
         how.gun.ready_turn = Vector3(-15, 0, 0)
         how.gun.ready_move = Vector3(0, -0.087, -0.17)
         how.walking = self.walking.copy()
-        how.walking.crawl_pace = 0.6
+        how.walking.crawl_speed = 0.62
+        how.walking.crawl_pace = 0.72
         how
     }
 }
@@ -834,7 +835,7 @@ pub fn seen_hold(hold: Hold, body: Walker, arms: Arms, up: number, shoots: bool,
     let walks = body.velocity / (how.walking.walk_speed * METRE)
     hold.lean = settled(hold.lean, 10, 0.7, Vector3(walks.Dot(right_of(body.yaw)), walks.Dot(ahead_of(body.yaw)), 0), dt)
     hold.tip = settled(hold.tip, 12, 0.95, Vector3(body.lean, 0, 0), dt)
-    hold.bow = settled(hold.bow, 11, 0.9, bows(body, arms, how), dt)
+    hold.bow = settled(hold.bow, 11, 0.9, bows(body, arms, how, hold.lean.at), dt)
     let runs = eased((hold.lean.at.Magnitude - 1.05) / 0.5) * how.gun.one_handed
     let single = if climbs or (crawls and not rises) { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
     hold.single = settled(hold.single, if climbs { 45 } else { 11 }, 0.75, Vector3(single, 0, 0), dt)
@@ -843,9 +844,9 @@ pub fn seen_hold(hold: Hold, body: Walker, arms: Arms, up: number, shoots: bool,
 }
 
 -- What somebody bows by, without the way there.
-pub fn bows(body: Walker, arms: Arms, how: Handling) -> Vector3 {
+pub fn bows(body: Walker, arms: Arms, how: Handling, way: Vector3? = nil) -> Vector3 {
     let crawls = body.prone > 0 and (body.prone < 1 or arms.low)
-    if let (bow, _) = bends(body, crawls, true, how) { bow } else { Vector3.zero }
+    if let (bow, _) = bends(body, crawls, true, how, way) { bow } else { Vector3.zero }
 }
 
 -- From 0 to 1: how far the muzzle is down, for who stands or kneels, looks for nobody and has no wall before them.
@@ -863,6 +864,21 @@ fn before(eye: CFrame, rests: number) -> CFrame {
     eye * CFrame.Angles(math.max(-looks - LOOKS_DOWN, 0) * 0.8 * rests, 0, 0)
 }
 
+-- The corners of a rifle that come to the ground first, in its own frame, in studs: the magazine's, the stock's and the
+-- muzzle's. And how much is left under them.
+let LOWEST = [Vector3(0, -0.24, -0.34), Vector3(0, 0.12, 1.03), Vector3(0, 0.4, -2)]
+let OVER_GROUND = 0.06
+
+fn over_ground(gun: CFrame, ground: number) -> CFrame {
+    var up = 0.0
+
+    for corner in LOWEST {
+        up = math.max(up, ground + OVER_GROUND - (gun * corner).Y)
+    }
+
+    gun + Vector3(0, up, 0)
+}
+
 -- From 0 to 1: how much somebody who lies is on their way. The body sets off and stops at once, the arms don't.
 fn crawled(body: Walker, hold: Hold) -> number {
     eased(hold.lean.at.Magnitude / 0.2) * eased(body.prone * 5 - 4)
@@ -872,7 +888,7 @@ fn crawled(body: Walker, hold: Hold) -> number {
 let ON_ELBOWS = Vector3(0, 0.35, 0)
 
 -- The same on the way over a wall, down to the ground or up, and in a crawl.
-fn bends(body: Walker, crawls: bool, down: bool, how: Handling) -> (Vector3, Vector3)? {
+fn bends(body: Walker, crawls: bool, down: bool, how: Handling, way: Vector3?) -> (Vector3, Vector3)? {
     if let climb = body.climb {
         return over_wall(climb.share(how.walking))
     }
@@ -885,7 +901,7 @@ fn bends(body: Walker, crawls: bool, down: bool, how: Handling) -> (Vector3, Vec
         return to_ground(body.prone, down)
     }
 
-    let (bow, head) = crawling(body.stride * TAU)
+    let (bow, head) = crawling(if how.one_body { body.crawl(way).phase } else { body.stride * TAU })
     (if how.one_body { bow + ON_ELBOWS } else { bow }, head)
 }
 
@@ -893,7 +909,7 @@ fn bends(body: Walker, crawls: bool, down: bool, how: Handling) -> (Vector3, Vec
 fn moved_by(hold: Hold, body: Walker, arms: Arms, how: Handling, hands: WalkHands) -> (Vector3, Vector3) {
     let weight = how.aiming.weight
 
-    if let (bow, head) = bends(body, body.crawls(hands), hands.prone, how) {
+    if let (bow, head) = bends(body, body.crawls(hands), hands.prone, how, hold.lean.at) {
         return (bow * weight, head * weight)
     }
 
@@ -1083,8 +1099,9 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     if how.one_body {
         -- On the elbows it lies across the hands, and on the way there it goes round the knee.
         let ground = CFrame(feet ?? body.at) * CFrame.Angles(0, body.yaw, 0)
-        let there = ground * across_hands(phase, crawled(body, hold)) * MIDDLE
-        return held.Lerp(there, on_arm) + ground.VectorToWorldSpace(Vector3(0.1, -0.25, -0.13)) * math.sin(on_arm * math.pi)
+        let there = ground * across_hands(body.crawl(hold.lean.at), crawled(body, hold)) * MIDDLE
+        let goes = held.Lerp(there, on_arm) + ground.VectorToWorldSpace(Vector3(0.1, -0.25, -0.13)) * math.sin(on_arm * math.pi)
+        return over_ground(goes, ground.Y)
     }
 
     -- Over the ground it goes with the arm that bears, however the head turns.

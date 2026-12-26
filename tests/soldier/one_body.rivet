@@ -4,7 +4,6 @@ use rivet.figure.{Drawn, Pose, draw_body}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
 use rivet.rifle.{Did, Handling, Hold, MIDDLE, Rifle, RifleHands, gun_at, handle, own_eye}
-use rivet.upper.{crawls}
 use rivet.walk.{Limits, WalkHands, walk}
 
 -- A soldier with `one_body`: what their owner holds, and what everybody else sees of them.
@@ -70,6 +69,11 @@ test("others see the rifle where its owner has it") {
             let turn = math.deg(theirs.LookVector.Angle(now.gun.LookVector))
             most = math.max(most, far)
             turned = math.max(turned, turn)
+
+            -- Its magazine and its stock lie on the ground, and never in it.
+            for low in [Vector3(0, -0.24, -0.34), Vector3(0, 0.12, 1.03)] {
+                expect((now.gun * low).Y > 0)
+            }
         }
     })
 
@@ -102,32 +106,35 @@ test("with the muzzle down a round leaves within 5 steps of the trigger, and lev
     expect(fired > 0 and fired - asked < 5.5 / RATE)
 }
 
-test("who crawls stands on an elbow that stays where it is") {
-    var was: Pose? = nil
-    var steps = 0
-    var stands = 0
+test("who crawls stands on an elbow that stays where it is, ahead and back") {
+    for (way, least) in [(Vector2(0, 1), 0.75), (Vector2(0, -1), 0.6)] {
+        var was: Pose? = nil
+        var steps = 0
+        var stands = 0
 
-    lived(9, |now| WalkHands(prone: true, walk: if now > 3 { Vector2(0, 1) } else { Vector2.zero }), |_, _| {}, |now| {
-        let joints = now.seen.joints.copy()
+        lived(9, |now| WalkHands(prone: true, walk: if now > 3 { way } else { Vector2.zero }), |_, _| {}, |now| {
+            let joints = now.seen.joints.copy()
 
-        if let last = was {
-            if now.seconds > 4 {
-                let (_, high) = crawls(now.near.body.stride * 2 * math.pi, false)
-                let low = if high == 0 { LEFT_ELBOW } else { RIGHT_ELBOW }
-                let gone = joints[low].Position - last.joints[low].Position
-                let speed = Vector3(gone.X, 0, gone.Z).Magnitude / METRE * RATE
-                steps += 1
-                stands += if speed < 0.15 { 1 } else { 0 }
+            if let last = was {
+                if now.seconds > 4 {
+                    let speed = |elbow: int| {
+                        let gone = joints[elbow].Position - last.joints[elbow].Position
+                        Vector3(gone.X, 0, gone.Z).Magnitude / METRE * RATE
+                    }
+
+                    steps += 1
+                    stands += if math.min(speed(LEFT_ELBOW), speed(RIGHT_ELBOW)) < 0.15 { 1 } else { 0 }
+                }
             }
-        }
 
-        was = Pose(joints: joints)
-    })
+            was = Pose(joints: joints)
+        })
 
-    print("an elbow stands for {stands / steps} of the time")
+        print("going {way}, an elbow stands for {stands / steps} of the time")
 
-    -- For the rest of it one elbow comes down as the other lets go.
-    expect(stands / steps > 0.75)
+        -- For the rest of it one elbow comes down as the other lets go.
+        expect(stands / steps > least)
+    }
 }
 
 -- Where a round leaves from the hip, one second after its owner stands there, and which way.

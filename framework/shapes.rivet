@@ -122,13 +122,17 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     follow(goals, yaw - near.body.yaw)
     lower(body, goals, Feet(hips: yaw))
 
+    if body.how.one_body {
+        goals.crawls = crawls_by(near)
+        goals.crawl = near.body.crawl()
+    }
+
     if near.body.prone > 0 {
-        let (chest, hips) = trunk(body, ground, goals.head, goals.chest, goals.hips)
+        let (chest, hips) = trunk(body, ground, goals.head, goals.chest, goals.hips, if body.how.one_body { goals.crawl } else { nil }, goals.crawls)
         goals.chest = chest
         goals.hips = hips
 
         if body.how.one_body {
-            goals.crawls = crawls_by(near)
             on_elbows(near, body.feet, goals)
         }
     }
@@ -173,7 +177,7 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
         }
 
         if near.body.prone > 0 {
-            let down = leg_down(body, ground, hip, side, turn + ankle, goals.crawls)
+            let down = leg_down(body, ground, hip, side, turn + ankle, goals.crawls, if body.how.one_body { goals.crawl } else { nil })
             made.push(block(.Leg, hip, down.knee, hips.RightVector, 0.17, 0.17, 0))
             made.push(block(.Leg, down.knee, down.ankle, hips.RightVector, 0.13, 0.13, 0.12))
             continue
