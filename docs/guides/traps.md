@@ -82,7 +82,7 @@ Seen: 2026-12-25, Roblox 0.751.0.7511605
 
 ## A shape close by has too few faces
 
-A helmet of six triangles, a boot that is open, for a while or for good. Roblox loads the coarsest copy of a mesh first and finer ones "over time" where [`Workspace.MeshStreamingAndImprovedLods`](https://create.roblox.com/docs/reference/engine/classes/Workspace#MeshStreamingAndImprovedLods) is `Enabled`, and then [ignores](https://devforum.roblox.com/t/4601232) the `RenderFidelity` of every part, also the `Precise` that Rivet writes. Look in Studio under Workspace, Behavior. `Disabled` is Roblox's way out, for as long as it keeps the switch. No script of a game can read it.
+A helmet of six triangles, a boot that is open, for a while or for good. Roblox loads the coarsest copy of a mesh first and finer ones "over time" where [`Workspace.MeshStreamingAndImprovedLods`](https://create.roblox.com/docs/reference/engine/classes/Workspace#MeshStreamingAndImprovedLods) is `Enabled`, and then [ignores](https://devforum.roblox.com/t/4601232) the `RenderFidelity` of every part, also the `Precise` that Rivet writes. `Disabled` is Roblox's way out, for as long as it keeps the switch, and `rivet place` writes it into every place. In a place you made otherwise, look in Studio under Workspace, Behavior: no script of a game can read it. On the farm `Disabled` took 5 MB more for shapes and no longer frames (one run each, the owner's PC, 26 December).
 
 ```luau
 -- Still true?
