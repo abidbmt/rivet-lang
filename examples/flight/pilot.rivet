@@ -1,4 +1,6 @@
-use flight.{Body, Inside, Stick, axes, bank, fly, PARTS}
+use flight.{Body, Inside, Stick, axes, bank, fly, PARTS, settle}
+use ground.{pulls_up, saves}
+use hills.{ground_at}
 use gun.{REACH, Rounds, hurts, meets, shoot, sight}
 use missile.{Missile}
 use plane.{Aircraft, Near, ahead_of, put}
@@ -14,6 +16,15 @@ use wheels.{floor_at}
 -- of rolling over, and how much rudder it adds.
 let QUICK = 2.0
 let STOP = 1.6
+
+-- So many seconds of its way over the ground, it is low.
+let LOW = 0.6
+
+-- A circle under the ground takes it down to so many metres, with so many seconds of its sinking left before them, and it
+-- corrects that so fast.
+let SKIMS = 8
+let COMES_DOWN = 2.0
+let EVENLY = 1.5
 
 -- It looks so many seconds ahead of the nose: so it can turn hard, and still stops at the circle.
 let LEAD = 0.1
@@ -256,12 +267,19 @@ pub fn fly_to(near: Near, to_where: Vector3, stick: Stick, helper: Helper? = nil
     let push = asked + Vector3.yAxis
     let small = math.clamp(2 - off / NEAR_DOWN, 0, 1) * level
     let x = push.Dot(wide)
-    let y = math.max(push.Dot(high), -PUSH - 20 * (1 - small))
+
+    -- Near the ground nobody rolls over to pull down: there it pushes, however far down the circle is.
+    -- And it comes down the slower the lower it is, unless the wheels are out to land.
+    let over = body.at.Y * STUD - math.max(ground_at(body.at * STUD), 0)
+    let low = math.clamp(2 - over / pace / LOW, 0, 1) * level
+    let may = if near.wheels.down { -20 } else { 1 - (math.max(over - SKIMS, 0) / COMES_DOWN + body.speed.Y) * EVENLY / GRAVITY }
+    let y = math.max(push.Dot(high), -PUSH - 20 * (1 - math.max(small, low)), if low > 0 { math.min(may, 3) } else { -20 })
 
     -- Where the lift is rolled to: there, or for a miss of the hand nearly up.
     let long = math.abs((helper?.long ?? asked).Dot(wide))
     let calm = math.max(1 - math.max(math.abs(x) / TURN_NOW, long / TURN_LONG), 0) * small
-    let lift = wide * x + high * math.lerp(y, math.max(y, 1) + CARRY, calm)
+    let rises = math.lerp(y, math.max(y, 1) + CARRY, calm)
+    let lift = wide * x + high * math.lerp(rises, math.max(rises, 1), low)
     let turn = math.atan2(lift.Dot(right), lift.Dot(up))
     let sure = math.clamp((lift.Magnitude - 0.15) / 0.5, 0, 1) * math.abs(turn) / (math.abs(turn) + ROLL_FROM)
     let most = if let hand = helper { rolls_to(hand, math.deg(off)) } else { 1 }
@@ -512,6 +530,11 @@ test("the mouse's helper") {
             var most = 0.0
 
             for tick in 1..1200 {
+                -- Low over the sea it no longer goes to a circle under it.
+                if near.body.at.Y * STUD < 300 {
+                    break
+                }
+
                 fly_to(near, aim, stick)
                 fly(near.body, near.inside, stick, 1 / 60, PARTS)
                 let (_, _, back) = axes(near.body)
@@ -668,6 +691,43 @@ test("a small move to the side leans the wings a little") {
     print("4 degrees to the side: {one(small)} of bank, 8: {one(leans(8))}, 20: {one(leans(20))}")
     expect(small < 42)
     expect(leans(20) > 75)
+}
+
+test("a hand that goes on pointing at the sea doesn't get there") {
+    -- How steep and how far aside the circle stays, and how high and how fast it begins.
+    for (down, aside, height, speed) in [(35, 25, 2600, 312), (60, 0, 2600, 312), (85, 0, 3000, 250), (20, 90, 900, 300), (10, 15, 400, 250), (45, -120, 1500, 200), (30, 10, 1200, 400), (3, 5, 60, 250), (6, 60, 60, 300)] {
+        let near = Near(body: Body(at: Vector3(0, height / STUD, 0), speed: Vector3(0, 0, -speed), power: 60))
+        let stick = Stick(throttle: 0.77)
+        let helper = Helper()
+        let both = Both()
+        let aim = aim_at(aside, -down)
+        var lowest = 1e9
+        var takes = 0
+        var held = 0
+
+        for _ in 1..60 * 40 {
+            fly_both(near, aim, Vector2.zero, both, stick, helper)
+            let was = near.saves
+            near.saves = saves(near.body, near.inside.load, was)
+
+            if near.saves {
+                pulls_up(near.body, near.inside.load, stick)
+                takes += if was { 0 } else { 1 }
+                held += 1
+            }
+
+            fly(near.body, near.inside, stick, 1 / 60, PARTS)
+            settle(near.body, near.inside)
+            bear(near.pilot, near.inside.load, 1 / 60)
+            lowest = math.min(lowest, near.body.at.Y * STUD)
+        }
+
+        print("{down} down, {aside} aside, from {height} m at {speed} m/s: lowest {math.round(lowest)} m, {takes} times, {one(held / 60)} of 40 s")
+        expect(lowest > 6)
+
+        -- Near the sea it skims over it, and isn't saved again and again.
+        expect(takes < 9)
+    }
 }
 
 test("a hand that swings to and fro doesn't throw the wings about") {
