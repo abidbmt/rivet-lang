@@ -114,7 +114,7 @@ test("a blade meets every body on its way once") {
     turns(server, 1.4)
 
     for foe in row {
-        expect(foe.near.fight.health == 80)
+        expect(foe.near.fight.health == 100 - KINDS[1].kit.row[1].harm)
     }
 
     expect(behind.near.fight.health == 100)
@@ -146,7 +146,7 @@ test("a wall stops a blade, and a shield does from the front alone") {
     -- A heavy one beats the shield aside.
     open.hands.fight.heavy.press()
     turns(server, 0.8)
-    expect(math.abs(shield.near.fight.health - 100 + 55 / 3) < 0.01)
+    expect(math.abs(shield.near.fight.health - 100 + KINDS[1].kit.heavy[1].harm / 3) < 0.01)
     expect("{shield.near.fight.doing}" == "Stagger(seconds: 1.1, open: true)")
 
     -- From behind there is no shield.
@@ -155,7 +155,7 @@ test("a wall stops a blade, and a shield does from the front alone") {
     let before = shield.near.fight.health
     open.hands.fight.cut.press()
     turns(server, 0.55)
-    expect(shield.near.fight.health == before - 20)
+    expect(shield.near.fight.health == before - KINDS[1].kit.row[1].harm)
 }
 
 -- Four who press everything at random, so many steps. Now and then they let go; who is stuck then, or in a
@@ -886,9 +886,9 @@ test("every part of a tooltip adds up, and a ring that comes off leaves nothing 
     near.wears = []
     expect("{kind_of(near)}" == "{KINDS[friend]}")
     let harm = explain(3, [11], near)[1]
-    expect(harm.before == "26.0" and harm.after == "31.2 harm")
-    expect(harm.parts.join(", ") == "20.0 yours, +4.0 Whetted edge, +7.2 Glass ring")
-    expect(math.abs(DRESSED.find([3, 11], friend).kit.row[1].harm - 31.2) < 1e-9)
+    expect(harm.before == "36.4" and harm.after == "41.6 harm")
+    expect(harm.parts.join(", ") == "28.0 yours, +4.0 Whetted edge, +9.6 Glass ring")
+    expect(math.abs(DRESSED.find([3, 11], friend).kit.row[1].harm - 41.6) < 1e-9)
 }
 
 test("a blow says what each cause did to it, in the words of its kind") {
@@ -898,7 +898,7 @@ test("a blow says what each cause did to it, in the words of its kind") {
     expect(told_of(why(brute, 60 / 3, true)!) == "20: 60 the Brute's heavy blow, -40 your shield, beaten aside")
 
     let friend = Near(kind: kind_named("Friend"), fight: Fighting(doing: .Move(1)), wears: [3])
-    expect(told_of(why(friend, 36, false)!) == "36: 20 the Friend's cut, +4 Whetted edge, +12 you stood open")
+    expect(told_of(why(friend, (28 + 4) * FENCING.open_more, false)!) == "48: 28 the Friend's cut, +4 Whetted edge, +16 you stood open")
 }
 
 var read = ""

@@ -40,11 +40,11 @@ pub let KINDS = [
             gains: 45,
             parry: 0.2,
             row: [
-                Move(name: "cut", winds: 0.42, cuts: 0.18, recovers: 0.48, from: Way(left: -110, up: 45), to: Way(left: 70, up: -30), harm: 20, carries: 0.5 * METRE, force: 25, staggers: 0.45),
-                Move(name: "back cut", winds: 0.27, cuts: 0.18, recovers: 0.44, from: Way(left: 115, up: -45), to: Way(left: -60, up: 20), harm: 22, carries: 0.5 * METRE, force: 25, staggers: 0.45),
-                Move(name: "downward cut", winds: 0.45, cuts: 0.19, recovers: 0.6, from: Way(left: -60, up: 30), to: Way(left: 110, up: -40), harm: 34, carries: 0.8 * METRE, force: 40, staggers: 0.7),
+                Move(name: "cut", winds: 0.42, cuts: 0.18, recovers: 0.48, from: Way(left: -110, up: 45), to: Way(left: 70, up: -30), harm: 28, carries: 0.5 * METRE, force: 25, staggers: 0.45),
+                Move(name: "back cut", winds: 0.27, cuts: 0.18, recovers: 0.44, from: Way(left: 115, up: -45), to: Way(left: -60, up: 20), harm: 32, carries: 0.5 * METRE, force: 25, staggers: 0.45),
+                Move(name: "downward cut", winds: 0.45, cuts: 0.19, recovers: 0.6, from: Way(left: -60, up: 30), to: Way(left: 110, up: -40), harm: 38, carries: 0.8 * METRE, force: 40, staggers: 0.7),
             ],
-            heavy: [Move(name: "heavy blow", winds: 0.56, cuts: 0.14, recovers: 0.85, from: Way(left: -35, up: 80), to: Way(left: 5, up: -50), harm: 55, carries: 0.9 * METRE, force: 60, breaks: true, staggers: 0.9)],
+            heavy: [Move(name: "heavy blow", winds: 0.56, cuts: 0.14, recovers: 0.85, from: Way(left: -35, up: 80), to: Way(left: 5, up: -50), harm: 62, carries: 0.9 * METRE, force: 60, breaks: true, staggers: 0.9)],
         ),
     ),
     Kind(
