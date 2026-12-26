@@ -81,8 +81,8 @@ let AHEAD_MOST = 1.75
 let RUNNER_BEHIND = 0.66
 
 -- How much lower a runner's head and hips are, in metres. With the hips as high as when he stands, his leaning trunk
--- lifts them until the knees lock straight.
-let RUNS_LOW = 0.06
+-- lifts them until the knees lock straight. Lower still, the thighs open too far when he stops.
+let RUNS_LOW = 0.04
 
 -- The share of the way to the ground on which the legs are still those of who kneels.
 let OFF_KNEE = 0.25
@@ -163,7 +163,7 @@ pub fn follow(goals: Goals, hips: number) {
 }
 
 -- How far the trunk leans for each stud a second that he gains in a second, and at most, in radians; and how far he
--- sinks then, in metres.
+-- sinks in a turn, in metres.
 let LEANS = 0.006
 let MOST_LEAN = 0.17
 let SINKS = 0.05
@@ -175,8 +175,10 @@ fn lean_into(figure: Drawn, goals: Goals, gains: Vector3, dt: number) {
     figure.leans = figure.leans.Lerp(goal, 1 - math.exp(-12 * dt))
     goals.chest = tip(figure.leans) * goals.chest
 
-    -- The harder he turns, stops or sets off, the lower he goes.
-    goals.shift(Vector3(0, -SINKS * METRE * figure.leans.Magnitude / MOST_LEAN, 0))
+    -- The harder he turns, the lower he goes. Not when he stops: that would open his thighs too far.
+    let way = figure.feet.way
+    let aside = if way.Magnitude > 1 { math.abs(figure.leans.Cross(way.Unit).Y) } else { 0 }
+    goals.shift(Vector3(0, -SINKS * METRE * aside / MOST_LEAN, 0))
 }
 
 -- A turn that takes what is up over towards a way, by its length in radians.

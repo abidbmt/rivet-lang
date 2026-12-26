@@ -502,7 +502,8 @@ test("a runner's knees are bent, and no leg trails straight behind them, also wh
 
     -- What 16 runs and 25 changes of real people have (the Open Motion Project): the straighter knee is bent by 30 to 45
     -- degrees, a straight leg is far behind in 1 of 100 frames, and the thighs open to 97 at most. Ours, who stop
-    -- in half the time, get this near.
+    -- in half the time, get this near. Lower hips bend the knees more, and open the thighs too far when they stop. Which
+    -- stop is the worst turns on where in his step he is, so one is tried from each frame of two steps.
     let changes = [
         ("runs on", run, 0.0),
         ("turns", run, math.pi / 2),
@@ -517,8 +518,8 @@ test("a runner's knees are bent, and no leg trails straight behind them, also wh
         var widest = 0.0
         let bent: [number] = []
 
-        for k in 0..7 {
-            runs_on(then, turn, 90 + k * 5, |left, right, thighs| {
+        for k in 0..39 {
+            runs_on(then, turn, 90 + k, |left, right, thighs| {
                 all += 1
                 widest = math.max(widest, thighs)
                 bent.push(math.min(left.X, right.X))
@@ -531,9 +532,9 @@ test("a runner's knees are bent, and no leg trails straight behind them, also wh
 
         bent.sort(|a, b| a < b)
         print("who {what}: knee {bent[bent.len() // 2]}, straight behind in {trails} of {all}, thighs {widest}")
-        expect(bent[bent.len() // 2] > 25)
+        expect(bent[bent.len() // 2] > 20)
         expect(trails < all * 0.05)
-        expect(widest < 125)
+        expect(widest < 115)
     }
 }
 
