@@ -350,7 +350,8 @@ fn sync_and_place_agree(game: &Path) {
 
 /// A template keeps everything it holds, its authority mode too unless the
 /// game's rivet.toml asks for Server Authority, which comes with the five
-/// settings it needs; Rivet's folders replace any earlier ones.
+/// settings it needs, and but the switch that draws shapes coarse first, which
+/// is off in every place; Rivet's folders replace any earlier ones.
 #[test]
 fn a_template_keeps_its_place() {
     let tmp = std::env::temp_dir().join(format!("rivet-template-{}", std::process::id()));
@@ -362,6 +363,7 @@ fn a_template_keeps_its_place() {
     template.instances[ws].set("AuthorityMode", Value::Enum(1));
     template.instances[ws].set("SignalBehavior2", Value::Enum(1));
     template.instances[ws].set("Gravity", Value::Float32(50.));
+    template.instances[ws].set("MeshStreamingAndImprovedLods", Value::Enum(2));
     let mut tower = Instance::new("Part", "Tower");
     tower.set("size", Value::Vector3([4., 40., 4.]));
     let tower = template.add(tower, Some(ws));
@@ -384,6 +386,7 @@ fn a_template_keeps_its_place() {
     assert_eq!(w.get("AuthorityMode"), Some(&Value::Enum(1)));
     assert_eq!(w.get("SignalBehavior2"), Some(&Value::Enum(1)));
     assert_eq!(w.get("StreamingEnabled"), None);
+    assert_eq!(w.get("MeshStreamingAndImprovedLods"), Some(&Value::Enum(1)));
     let tower = place.child(Some(ws), "Tower").unwrap();
     let points = place.child(Some(ws), "Points").unwrap();
     assert_eq!(

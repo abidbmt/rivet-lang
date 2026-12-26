@@ -1981,6 +1981,15 @@ pub fn server_authority(dom: &mut Dom) {
     w.set("UseFixedSimulation", Value::Enum(ENABLED));
 }
 
+/// Every shape whole from its first picture. Rivet asks for `Precise` on each
+/// mesh, and Roblox ignores that while this switch is on: it loads the coarsest
+/// copy first (docs/guides/traps.md, "A shape close by has too few faces").
+fn whole_shapes(dom: &mut Dom) {
+    const DISABLED: u32 = 1; // Enum.RolloutState.Disabled
+    let workspace = dom.service("Workspace");
+    dom.instances[workspace].set("MeshStreamingAndImprovedLods", Value::Enum(DISABLED));
+}
+
 /// Puts Rivet's folders into a place: any `Rivet` folder already in
 /// `ServerScriptService` or `StarterPlayer.StarterPlayerScripts` goes first,
 /// so a place saved from an earlier build works too; everything else in the
@@ -2143,9 +2152,9 @@ pub fn script_source(dom: &Dom, path: &[&str]) -> Option<String> {
 /// Builds a project, then its place file and the model of its scripts. With a
 /// template, the place is the template with Rivet's folders put in, so every
 /// setting saved in it stays, but Server Authority when the game's
-/// `rivet.toml` asks for it (`place_settings`); without one, a plain
-/// baseplate. The template may
-/// be a place file or a Roblox Archive; with an archive, or with `archive`
+/// `rivet.toml` asks for it (`place_settings`), and the switch that draws
+/// shapes coarse first, which is off (`whole_shapes`); without one, a plain
+/// baseplate. The template may be a place file or a Roblox Archive; with an archive, or with `archive`
 /// asked for, the place is written as `build/place.rbx`, an archive holding
 /// everything the template's archive held, and the place inside it holds
 /// every script's source as text (`inline_sources`).
@@ -2219,6 +2228,7 @@ pub fn place_for(
         None => baseplate(),
     };
     put_folders(&mut place, &built.layout);
+    whole_shapes(&mut place);
     if place_settings(dir)? {
         server_authority(&mut place);
     }
