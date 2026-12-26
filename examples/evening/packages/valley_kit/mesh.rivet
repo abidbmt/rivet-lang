@@ -1,3 +1,4 @@
+use rivet.mesh.{mesh_part}
 use rivet.metre.{METRE}
 use shapes.{dress}
 
@@ -127,54 +128,43 @@ pub client fn lay(into: Folder, name: string, sheet: Sheet, skin: string) {
 }
 
 client fn part_of(sheet: Sheet) -> Result[MeshPart, string] {
-    let options: [string: any] = [:]
-    let mesh = try AssetService.CreateEditableMesh(options) ?? return Err("no room for it")
     let (low, high) = reach(sheet)
     let (least, most) = on_grid(low, high)
     let middle = (least + most) / 2
-    let corners = mesh.BatchAdd(.Vertex, sheet.points.map(|at| (at - middle) * METRE)) as? [any] ?? return Err("no corners")
-    let ups = mesh.BatchAdd(.Normal, sheet.ups) as? [any] ?? return Err("no corners")
-    let uvs = mesh.BatchAdd(.UV, sheet.uvs) as? [any] ?? return Err("no corners")
-    let colors = sheet.colors.map(|color| mesh.AddColor(color, 1))
-    let sides: [[any]] = []
-    let side_ups: [[any]] = []
-    let side_uvs: [[any]] = []
-    let side_colors: [[any]] = []
 
-    for Side(a, b, c, colors: (first, second, third)) in sheet.sides {
-        sides.push([corners[a], corners[b], corners[c]])
-        side_ups.push([ups[a], ups[b], ups[c]])
-        side_uvs.push([uvs[a], uvs[b], uvs[c]])
-        side_colors.push([colors[first], colors[second], colors[third]])
-    }
+    let part = try await mesh_part(|mesh| {
+        let corners = mesh.BatchAdd(.Vertex, sheet.points.map(|at| (at - middle) * METRE)) as? [any] ?? return
+        let ups = mesh.BatchAdd(.Normal, sheet.ups) as? [any] ?? return
+        let uvs = mesh.BatchAdd(.UV, sheet.uvs) as? [any] ?? return
+        let colors = sheet.colors.map(|color| mesh.AddColor(color, 1))
+        let sides: [[any]] = []
+        let side_ups: [[any]] = []
+        let side_uvs: [[any]] = []
+        let side_colors: [[any]] = []
 
-    -- A grain of sand in two corners of the box, under the ground, makes the mesh as wide as the box.
-    for corner in [least, most] {
-        let inward = (middle - corner).Sign() * 0.01
-        let at = Vector3(corner.X, least.Y, corner.Z)
-        let grain = [at, at + Vector3(inward.X, 0, 0), at + Vector3(0, 0, inward.Z)].map(|at| mesh.AddVertex((at - middle) * METRE))
-        mesh.AddTriangle(grain[1], grain[2], grain[3])
-    }
+        for Side(a, b, c, colors: (first, second, third)) in sheet.sides {
+            sides.push([corners[a], corners[b], corners[c]])
+            side_ups.push([ups[a], ups[b], ups[c]])
+            side_uvs.push([uvs[a], uvs[b], uvs[c]])
+            side_colors.push([colors[first], colors[second], colors[third]])
+        }
 
-    let added = mesh.BatchAdd(.Face, sides)
-    mesh.BatchSetFaceAttributes(added, side_ups)
-    mesh.BatchSetFaceAttributes(added, side_uvs)
-    mesh.BatchSetFaceAttributes(added, side_colors)
+        -- A grain of sand in two corners of the box, under the ground, makes the mesh as wide as the box.
+        for corner in [least, most] {
+            let inward = (middle - corner).Sign() * 0.01
+            let at = Vector3(corner.X, least.Y, corner.Z)
+            let grain = [at, at + Vector3(inward.X, 0, 0), at + Vector3(0, 0, inward.Z)].map(|at| mesh.AddVertex((at - middle) * METRE))
+            mesh.AddTriangle(grain[1], grain[2], grain[3])
+        }
 
-    -- It never changes again, so the copy that can be changed is let go: a phone has room for few.
-    let (_, kept) = try await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
-    let exact: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
-    let made = catch await AssetService.CreateMeshPartAsync(kept ?? return Err("no room for it"), exact)
-    mesh.Destroy()
-    let part = try made ?? return Err("no part of it")
+        let added = mesh.BatchAdd(.Face, sides)
+        mesh.BatchSetFaceAttributes(added, side_ups)
+        mesh.BatchSetFaceAttributes(added, side_uvs)
+        mesh.BatchSetFaceAttributes(added, side_colors)
+    })
 
     -- A hair wider than its corners, or the sky shows as single dots where two sheets meet.
     part.Size += Vector3(0.04, 0, 0.04)
-    part.Anchored = true
-    part.CanCollide = false
-    part.CanTouch = false
-    part.CanQuery = false
-    part.CastShadow = false
     part.Color = Color3.new(1, 1, 1)
     part.CFrame = CFrame(middle * METRE)
     Ok(part)
