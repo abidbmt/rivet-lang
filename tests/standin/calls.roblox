@@ -194,3 +194,5 @@ limit 10001 0 = stops: SetRateLimitForRequestType: proposed base limit 10001 for
 limit -1 0 = stops: SetRateLimitForRequestType: proposed base limit -1 for DataStoreRequestType.StandardRead is out of range [0, 10000].
 limit 0 201 = stops: SetRateLimitForRequestType: proposed per-player limit 201 for DataStoreRequestType.StandardRead is out of range [0, 200].
 limit 0 -1 = stops: SetRateLimitForRequestType: proposed per-player limit -1 for DataStoreRequestType.StandardRead is out of range [0, 200].
+a model scaled = 1 0.5 1, 2, 3 1.5, 2, 3 0.5, 0, 0 0.5, 0.5, 0.5 3.5, 2, 3 0.5, 1, 1.5 0, 0.5, 0 0, 1, 0 0.5, 0, 0 -0.5, 0, 0 2, 2, 3
+a model scaled without a primary part = -4, 0, 0 12, 0, 0 4, 4, 4 4, 0, 0

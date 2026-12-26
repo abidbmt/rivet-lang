@@ -1,0 +1,31 @@
+use rivet.rifle.{Aiming, Arms, Handling, Hold, barrel, gun_at, own_eye}
+use rivet.walk.{Walker}
+
+-- Whatever is changed about the rifle or the arms, who aims looks straight through the sight.
+test("with the rifle at the eye the glass lies on the line of the look, and a bullet crosses that line") {
+    -- Without a breath and a tremble, which move the glass and the dot together.
+    let how = Handling(aiming: Aiming(breath: 0, arms: 0))
+
+    for prone in [0, 1] {
+        for pitch in [-0.9, -0.2, 0, 0.6] {
+            let hold = Hold()
+            hold.carry.at = Vector3(1, 0, 0)
+            let body = Walker(prone: prone, yaw: 0.7)
+            let eye = own_eye(body, hold, body.at, body.yaw, pitch, how.walking)
+            let gun = gun_at(eye, body, Arms(), hold, 0, how)
+
+            let lens = eye.PointToObjectSpace(gun * how.gun.lens)
+            assert(Vector3(lens.X, lens.Y, 0).Magnitude < 0.001, "the glass is off the look's line by {lens}")
+            assert(eye.LookVector.Angle(gun.LookVector) < 0.0001, "the sight looks aside")
+
+            -- The barrel lies under the sight, so it looks up by a little: 0.05 to 0.2 degrees.
+            var up = 0.0
+
+            for shot in 1..200 {
+                up += math.deg(math.asin(eye.VectorToObjectSpace(barrel(gun, 1, shot, how)).Y)) / 200
+            }
+
+            assert(up > 0.03 and up < 0.3, "the barrel looks up by {up} degrees")
+        }
+    }
+}
