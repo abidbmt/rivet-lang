@@ -108,6 +108,17 @@ client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: S
     }
 }
 
+-- How many sheets Roblox is making of what is worked out. It takes a few frames for each, whatever else is done, but a phone
+-- has room for few at a time.
+client var laying = 0
+let AT_ONCE = 4
+
+client fn laid(most: int) {
+    while laying > most {
+        await task.wait()
+    }
+}
+
 -- And the grass on it: a sheet north of the middle and one south, so that Roblox leaves out what lies behind the eye.
 client fn draw_meadows(world: Folder, land: Valley, from: int, to: int) {
     for north in [-SIDE, 0] {
@@ -118,7 +129,14 @@ client fn draw_meadows(world: Folder, land: Valley, from: int, to: int) {
             await breathe()
         }
 
-        await lay(world, "Sward", sheet, "Sward")
+        await laid(AT_ONCE - 1)
+        laying += 1
+
+        spawn {
+            await lay(world, "Sward", sheet, "Sward")
+            laying -= 1
+        }
+
         await breathe()
     }
 }
@@ -224,4 +242,5 @@ pub client fn build(land: Valley) {
 
     await plant(world, line_beyond(land))
     await draw_hills(world, hills_of(land.country))
+    await laid(0)
 }
