@@ -35,6 +35,10 @@ pub struct Aim {
     -- Until which step they lie, once they were shot at with nothing to go behind.
     lies: int = 0
 
+    -- Whom he ran into last, and at which step.
+    met: int = 0
+    met_at: int = 0
+
     -- Whether nothing stands between his eye, upright, and the place he aims at, and the feet of the other when he last
     -- saw them so.
     open: bool = false

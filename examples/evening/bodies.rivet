@@ -417,9 +417,22 @@ fn far_from(body: Program, at: Vector3, far: number) -> bool {
     (at - body.man.near.body.at).Magnitude > far
 }
 
--- Whoever runs into an enemy stops and fires, standing.
+-- Seconds he stands there without a shot.
+let MEETS_FOR = 2.5
+
+-- Whoever runs into an enemy stops and fires, standing. When no shot comes of it, for a wall or a mate between them, he
+-- goes on where he was going: nobody stands in the open and only aims.
 fn meets(evening: Evening, body: Program, tick: int) -> bool {
     let who = body.who
+
+    if who.foe != body.aim.met {
+        body.aim.met = who.foe
+        body.aim.met_at = tick
+    }
+
+    if tick - body.aim.met_at > MEETS_FOR * RATE and evening.clock - who.fired > MEETS_FOR {
+        return false
+    }
 
     -- Nobody fires with one leg over a wall.
     if body.man.near.body.climb != nil or not who.foe_seen or (who.foe_at - who.at).Magnitude > numbers.fighting.meets * METRE or not aim_at(evening, field, who, body.man, body.aim, nil, tick) {
