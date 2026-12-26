@@ -6,7 +6,8 @@ use north.{at_peace}
 use numbers.{METRE, numbers}
 use places.{view_from}
 use goal_seen.{goal_words}
-use truck_seen.{ENGINE}
+use truck.{seat_at}
+use truck_seen.{ENGINE, truck_now}
 use view.{gaze}
 use twenty.{Part, now}
 use valley.{Place}
@@ -40,12 +41,28 @@ client remote fn hears_squad() -> (bool, bool, bool) {
     )
 }
 
--- Puts the player on the truck and rides out.
-test fn ride_out(ana: Player) -> int {
+-- The hand turns the view there and lets go.
+client remote fn leave_view(yaw: number, pitch: number) {
+    gaze.yaw = yaw
+    gaze.pitch = pitch
+}
+
+-- Which way the view looks, and how many metres the eye is above the feet of whoever sits there.
+client remote fn sees_from(seat: int) -> (number, number, number) {
+    (gaze.yaw, gaze.pitch, (workspace.CurrentCamera!.CFrame.Position.Y - (truck_now() * seat_at(seat)).Position.Y) / METRE)
+}
+
+-- Puts the player on the truck.
+test fn get_on(ana: Player) {
     let man = who_is(ana)!
     arena.at.thing(man.id)!.near.body.at = evening.truck.tail(evening.clock)
     await task.wait(0.5)
     lend_hand(ana, 0)
+}
+
+-- Puts the player on the truck and rides out.
+test fn ride_out(ana: Player) -> int {
+    await get_on(ana)
     await reach(.Takes, 140)
 }
 
@@ -100,6 +117,24 @@ test("the truck waits for the player, and leaves when they sit") {
     }
 
     expect(ahead)
+}
+
+test("whoever rides sees from a seated man's eyes, and looks where they looked") {
+    let ana = await join("Ana")
+    await task.wait(5)
+    await get_on(ana)
+    let seat = who_is(ana)!.seat
+    expect(seat != 0)
+    await reach(.Rides, 60)
+    leave_view(ana, 1, -0.4)
+    let backs = await put_right(ana)
+    await task.wait(15)
+
+    -- The server moved her up to the truck meanwhile.
+    expect(await put_right(ana) - backs > 2)
+    let (yaw, pitch, high) = await sees_from(ana, seat)
+    assert(math.abs(yaw - 1) < 0.01 and math.abs(pitch + 0.4) < 0.01, "she looks to {yaw}, {pitch}")
+    assert(high > 1 and high < 1.25, "her eye is {high} metres above her feet")
 }
 
 test("the farm is taken and held, they come back for it twice, and then it all begins again") {

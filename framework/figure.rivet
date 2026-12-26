@@ -454,8 +454,8 @@ let SETTLES = 0.4
 -- The share of that rise in which they come to crouch.
 let KNEELS = 0.6
 
--- How far one who sits is down, as a crouch.
-let SITS = 0.64
+-- How far one who sits is down, as a crouch. A player's own eye belongs there too.
+pub let SITS = 0.64
 
 -- A soldier's body on one screen.
 pub struct Drawn {
