@@ -1,0 +1,368 @@
+use keys.{SLIDE_CAR, SLIDE_EYE, SLIDE_TINT, SLIDE_WIDE, LEAP_CAR, LEAP_EYE, LEAP_TINT, LEAP_WIDE}
+
+-- The night bend and the green car, on the film's own path: to see what of the film's look Roblox keeps, and what a frame
+-- costs.
+
+asset struct Night {
+    @file("art/bend.glb")
+    bend: Model
+
+    @file("art/car.glb")
+    car: Model
+
+    @file("art/sky-front.png")
+    front: Image
+
+    @file("art/sky-back.png")
+    back: Image
+
+    @file("art/sky-left.png")
+    left: Image
+
+    @file("art/sky-right.png")
+    right: Image
+
+    @file("art/sky-top.png")
+    top: Image
+
+    @file("art/sky-bottom.png")
+    bottom: Image
+
+    @file("art/spot.png")
+    spot: Image
+}
+
+-- Pictures of the film for each second, and how long it stays dark between its two shots.
+let RATE = 24
+let CUT = 0.12
+let ROUNDS = 4
+
+struct Stuff {
+    color: Color3
+    material: Enum.Material = .SmoothPlastic
+    shine: number = 0
+    clear: number = 0
+}
+
+-- What the skins in place/ReplicatedStorage/Skins.rbxmx are made of; skins.py writes their ids there.
+asset struct Paper {
+    @file("art/body.png")
+    body: Image
+
+    @file("art/body-rough.png")
+    body_rough: Image
+
+    @file("art/body-metal.png")
+    body_metal: Image
+
+    @file("art/body-glow.png")
+    body_glow: Image
+
+    @file("art/road.png")
+    road: Image
+
+    @file("art/road-normal.png")
+    road_normal: Image
+
+    @file("art/road-rough.png")
+    road_rough: Image
+
+    @file("art/people.png")
+    people: Image
+
+    @file("art/signs.png")
+    signs: Image
+
+    @file("art/white.png")
+    white: Image
+
+    @file("art/metal.png")
+    metal: Image
+}
+
+client let STUFF: [string: Stuff] = [
+    "Carbon": Stuff(color: Color3.fromRGB(14, 14, 16)),
+    "Leather": Stuff(color: Color3.fromRGB(60, 34, 20)),
+    "Helmet": Stuff(color: Color3.fromRGB(12, 12, 14), shine: 0.2),
+    "Copper": Stuff(color: Color3.fromRGB(238, 150, 104), material: .Metal, shine: 0.15),
+    "Visor": Stuff(color: Color3.fromRGB(6, 6, 8), shine: 0.3),
+    "Skin": Stuff(color: Color3.fromRGB(170, 120, 95)),
+    "Suit": Stuff(color: Color3.fromRGB(24, 22, 24)),
+    "Black": Stuff(color: Color3.fromRGB(10, 10, 11)),
+    "Shield": Stuff(color: Color3.fromRGB(4, 7, 9), shine: 0.3),
+    "Jet": Stuff(color: Color3.fromRGB(176, 128, 86), material: .Neon),
+    "Smoke": Stuff(color: Color3.fromRGB(26, 26, 30), material: .Metal, shine: 0.1),
+    "Tyre": Stuff(color: Color3.fromRGB(13, 13, 14)),
+    "Ring": Stuff(color: Color3.fromRGB(178, 98, 34), material: .Neon),
+    "Chrome": Stuff(color: Color3.fromRGB(200, 204, 210), material: .Metal, shine: 0.4),
+    "FireA": Stuff(color: Color3.fromRGB(190, 158, 122), material: .Neon, clear: 0.1),
+    "FireB": Stuff(color: Color3.fromRGB(180, 124, 76), material: .Neon, clear: 0.55),
+    "FireC": Stuff(color: Color3.fromRGB(170, 88, 40), material: .Neon, clear: 0.74),
+    "FireD": Stuff(color: Color3.fromRGB(160, 60, 20), material: .Neon, clear: 0.87),
+    "SparkA": Stuff(color: Color3.fromRGB(190, 128, 50), material: .Neon),
+    "SparkB": Stuff(color: Color3.fromRGB(190, 128, 50), material: .Neon),
+    "SparkC": Stuff(color: Color3.fromRGB(190, 128, 50), material: .Neon),
+    "SparkD": Stuff(color: Color3.fromRGB(190, 128, 50), material: .Neon),
+    "Metal": Stuff(color: Color3.fromRGB(30, 30, 38), material: .Metal),
+]
+
+client fn wear(part: BasePart, skin: string, skins: Instance) {
+    let copy = skins.FindFirstChild(skin)!.Clone() ?? return
+    copy.Parent = part
+}
+
+client fn dress(model: Model, skins: Instance) {
+    for part in model.GetDescendants() {
+        let part = part as? BasePart ?? continue
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+
+        let (kind, red, green, blue) = string.match(part.Name, "^(%a+)_(%d+)_(%d+)_(%d+)") ?? (part.Name, "", "", "")
+        let name = string.match(kind, "^%a+") ?? kind
+
+        if name == "Glow" {
+            part.Material = .Neon
+            part.Color = Color3.fromRGB(int.parse(red) ?? 255, int.parse(green) ?? 255, int.parse(blue) ?? 255)
+            part.CastShadow = false
+        } else if string.find(name, "^Body") != nil {
+            wear(part, "Body", skins)
+        } else if name == "Road" or name == "People" or name == "Signs" {
+            wear(part, name, skins)
+            part.CastShadow = false
+        } else {
+            let stuff = STUFF[name] ?? continue
+            part.Color = stuff.color
+            part.Material = stuff.material
+            part.Reflectance = stuff.shine
+            part.Transparency = stuff.clear
+            part.CastShadow = stuff.material != .Neon and name != "Metal"
+        }
+    }
+}
+
+client fn light_up() {
+    for old in Lighting.GetChildren() {
+        old.Destroy()
+    }
+
+    Lighting.ClockTime = 14.6
+    Lighting.GeographicLatitude = 24
+    Lighting.Brightness = 0.7
+    Lighting.ColorShift_Top = Color3.fromRGB(70, 40, 10)
+    Lighting.Ambient = Color3.fromRGB(22, 15, 14)
+    Lighting.OutdoorAmbient = Color3.fromRGB(34, 22, 18)
+    Lighting.EnvironmentDiffuseScale = 0.35
+    Lighting.EnvironmentSpecularScale = 1
+    Lighting.ExposureCompensation = 0.1
+    Lighting.GlobalShadows = true
+    Lighting.ShadowSoftness = 0.25
+
+    Sky(
+        SkyboxFt: Night.front,
+        SkyboxBk: Night.back,
+        SkyboxLf: Night.left,
+        SkyboxRt: Night.right,
+        SkyboxUp: Night.top,
+        SkyboxDn: Night.bottom,
+        CelestialBodiesShown: false,
+        StarCount: 0,
+        Parent: Lighting,
+    )
+
+    BloomEffect(Intensity: 0.45, Size: 18, Threshold: 1.1, Parent: Lighting)
+    ColorCorrectionEffect(Contrast: 0.12, Saturation: 0.06, Parent: Lighting)
+}
+
+-- Each round of the film tries another light, so that one film answers for five: as it is, brighter strips, more
+-- exposure, more bloom, and all three.
+client fn try_light(round: int, strips: [BasePart: Color3]) {
+    let bright = if round == 1 or round == 4 { 1.35 } else { 1 }
+    let bloom = Lighting.FindFirstChildOfClass("BloomEffect") as? BloomEffect ?? return
+
+    for (part, color) in strips {
+        part.Color = Color3(math.min(color.R * bright, 1), math.min(color.G * bright, 1), math.min(color.B * bright, 1))
+    }
+
+    Lighting.ExposureCompensation = if round == 2 or round == 4 { 0.6 } else { 0.1 }
+    bloom.Intensity = if round == 3 or round == 4 { 1 } else { 0.45 }
+}
+
+struct Lit {
+    model: Model
+    sparks: [BasePart]
+    near: [PointLight]
+    spot: BasePart
+    dark: Decal
+}
+
+-- The car brings its own light along: warm from above on its left, blue from behind on its right, as in the film.
+client fn car(skins: Instance) -> Lit {
+    let model = Night.car.Clone()
+    dress(model, skins)
+    model.WorldPivot = CFrame()
+
+    let heart = Part(
+        Name: "Heart",
+        Size: Vector3(1, 1, 1),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        CFrame: CFrame(),
+        Parent: model,
+    )
+
+    fn at(place: Vector3) -> Attachment {
+        Attachment(Position: place, Parent: heart)
+    }
+
+    -- The color of the wall's light, on the road and on the body, from both sides.
+    let near = [Vector3(-9, 4, -3), Vector3(9, 3, 4)].map(|place| PointLight(Brightness: 5, Range: 30, Parent: at(place)))
+    PointLight(Color: Color3.fromRGB(255, 130, 50), Brightness: 3, Range: 18, Parent: at(Vector3(0, 0.6, 9.5)))
+    SpotLight(Color: Color3.fromRGB(210, 230, 255), Brightness: 6, Range: 60, Angle: 50, Face: .Front, Parent: heart)
+
+    let sparks = ["SparkA", "SparkB", "SparkC", "SparkD"].map(|name| (model.FindFirstChild(name, true) as? BasePart)!)
+
+    let spot = Part(
+        Name: "Spot",
+        Size: Vector3(10, 0.05, 19),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: workspace,
+    )
+    let dark = Decal(Texture: Night.spot, Face: .Top, Parent: spot)
+
+    model.Parent = workspace
+    Lit(model: model, sparks: sparks, near: near, spot: spot, dark: dark)
+}
+
+client fn between(keys: [CFrame], at: number) -> CFrame {
+    let i = math.clamp(math.floor(at), 0, keys.len() - 2)
+    keys[i + 1].Lerp(keys[i + 2], math.clamp(at - i, 0, 1))
+}
+
+struct Times {
+    all: [number] = []
+}
+
+client fn say(name: string, times: Times) {
+    let sorted = times.all
+    sorted.sort(|a, b| a < b)
+    let count = sorted.len()
+
+    if count == 0 {
+        return
+    }
+
+    var sum = 0.0
+
+    for one in sorted {
+        sum += one
+    }
+
+    let ms = |x: number| string.format("%.2f", x * 1000)
+    print("BEND {name}: {count} frames, {ms(sum / count)} ms on average, 99 of 100 under {ms(sorted[math.ceil(count * 0.99)])}, longest {ms(sorted[count])}")
+}
+
+client {
+    let skins = await ReplicatedStorage.WaitForChild("Skins")
+    let bend = Night.bend.Clone()
+    dress(bend, skins)
+    bend.Parent = workspace
+    light_up()
+
+    let shown = car(skins)
+    let camera = workspace.CurrentCamera!
+    camera.CameraType = .Scriptable
+    StarterGui.SetCoreGuiEnabled(.All, false)
+
+    let dark = Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3(0, 0, 0), BorderSizePixel: 0)
+    let screen = ScreenGui(IgnoreGuiInset: true, Parent: await Players.LocalPlayer!.WaitForChild("PlayerGui"))
+    dark.Parent = screen
+
+    let slide = (SLIDE_CAR.len() - 1) / RATE
+    let leap = (LEAP_CAR.len() - 1) / RATE
+
+    fn pose(leaps: bool, at: number) {
+        shown.model.PivotTo(between(if leaps { LEAP_CAR } else { SLIDE_CAR }, at * RATE))
+        camera.CFrame = between(if leaps { LEAP_EYE } else { SLIDE_EYE }, at * RATE)
+        camera.FieldOfView = if leaps { LEAP_WIDE } else { SLIDE_WIDE }
+        camera.Focus = shown.model.GetPivot()
+
+
+        let tints = if leaps { LEAP_TINT } else { SLIDE_TINT }
+        let tint = tints[math.clamp(math.floor(at * RATE) + 1, 1, tints.len())]
+
+        for one in shown.near {
+            one.Color = tint
+        }
+
+        -- How high the car flies in the film: the dark under it stays on the road.
+        let way = (at * RATE - 27) / 19
+        let high = if leaps { 5 * math.max(0, 1 - way * way) } else { 0 }
+        shown.spot.CFrame = shown.model.GetPivot() * CFrame(0, -1.55 - high, 0)
+        shown.dark.Transparency = 0.08 + 0.12 * high
+
+        let grinds = not leaps or at < 0.25 or at > leap - 0.3
+        let turn = math.floor(at * RATE) % 4
+
+        for (i, one) in shown.sparks.enumerate() {
+            one.Transparency = if grinds and i - 1 == turn { 0 } else { 1 }
+        }
+    }
+
+    let strips: [BasePart: Color3] = [:]
+
+    for part in bend.GetDescendants() {
+        let part = part as? BasePart ?? continue
+
+        if part.Material == .Neon {
+            strips[part] = part.Color
+        }
+    }
+
+    pose(false, 0)
+    await ContentProvider.PreloadAsync([bend, shown.model])
+    await task.wait(4)
+    print("SEEN")
+
+    let began = os.clock()
+    let slides = Times()
+    let leaps = Times()
+    var told = false
+    var tried = 0
+
+    on RunService.PreRender |dt| {
+        let run = (os.clock() - began) % (slide + leap)
+        let round = math.floor((os.clock() - began) / (slide + leap))
+        let is_leap = run >= slide
+
+        if round != tried and round <= ROUNDS {
+            tried = round
+            try_light(round, strips)
+        }
+
+        let at = if is_leap { run - slide } else { run }
+        pose(is_leap, at)
+        dark.BackgroundTransparency = math.clamp((at - CUT) * 12, 0, 1)
+
+        if round >= 1 and round <= ROUNDS and at > 0.3 {
+            let times = if is_leap { leaps } else { slides }
+            times.all.push(dt)
+        }
+
+        if round > ROUNDS and not told {
+            told = true
+            say("slide", slides)
+            say("leap", leaps)
+        }
+    }
+}

@@ -1,0 +1,7 @@
+[[credit]]
+files = ["art/"]
+name = "The night bend and the green car"
+maker = "Claude, for this game, by export_bend.py, export_car.py and pics.py"
+source = "https://github.com/abidbmt/rivet-lang"
+license = "the game's own"
+taken = "2026-12-26"
