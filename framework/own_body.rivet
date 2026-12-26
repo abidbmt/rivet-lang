@@ -30,6 +30,9 @@ let MINE = 1
 -- Further than anybody goes between two frames, in studs.
 let JUMP = 3 * METRE
 
+-- How far a glove may be off its sleeve before one sees it, in studs.
+let CUFF = 0.07
+
 -- The joints of the forearms and the hands.
 let LEFT_FORE = 8
 let LEFT_HAND = 9
@@ -59,6 +62,12 @@ pub client fn own_body(model: Model) -> OwnBody {
     OwnBody(man: dress(model, ["MeshMine"], ["MeshShell"]))
 }
 
+-- No arm is longer than it is: a hand that would leave its sleeve by more than the cuff hides comes along with it.
+fn sleeved(hand: CFrame, arm: CFrame) -> CFrame {
+    let off = arm.Position - hand.Position
+    hand + off * math.max(1 - CUFF / math.max(off.Magnitude, CUFF), 0)
+}
+
 -- The body in this frame. `eye` is where the camera is before it is shaken, and `hand` has held the gun up already, and
 -- hasn't looked through a scope yet.
 -- Who falls takes the gun and the gloves along.
@@ -76,7 +85,7 @@ pub client fn draw_own[G: Ground + Walls](me: OwnBody, stance: Stance, ground: G
     let joints = pose.joints
 
     -- Living, the hands stay on the gun where it is held; fallen, each goes with its own arm.
-    let wrists = if stands { (left, right) } else { (joints[LEFT_HAND], joints[RIGHT_HAND]) }
+    let wrists = if stands { (sleeved(left, joints[LEFT_HAND]), sleeved(right, joints[RIGHT_HAND])) } else { (joints[LEFT_HAND], joints[RIGHT_HAND]) }
     hand.follow(if stands { gun } else { pose.gun }, (joints[LEFT_FORE].Position, joints[RIGHT_FORE].Position), wrists, stance.how.gun)
 
     let place = CFrame(stance.feet) * CFrame.Angles(0, stance.near.body.yaw, 0)

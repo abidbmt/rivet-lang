@@ -190,18 +190,18 @@ pub fn across_hands(crawl: Crawl, goes: number) -> CFrame {
     let (c, s) = (math.cos(phase) * much, math.sin(phase) * much)
     let (cc, ss) = (math.cos(2 * phase) * much, math.sin(2 * phase) * much)
 
-    let at = Vector3(0.283, 0.537, -0.693) +
-        Vector3(0.25, 0.024, 0.023) * c +
-        Vector3(-0.03, -0.003, -0.003) * s +
-        Vector3(0.01, -0.061, 0.095) * cc +
-        Vector3(-0.002, 0.013, 0.017) * ss +
+    let at = Vector3(0.261, 0.41, -0.574) +
+        Vector3(0.306, -0.013, 0.018) * c +
+        Vector3(-0.01, -0.023, -0.001) * s +
+        Vector3(0.034, 0, 0.124) * cc +
+        Vector3(0.005, -0.004, 0) * ss +
         Vector3(0.05, -0.2, -0.35) * (1 - goes)
 
-    let turn = Vector3(14.7, 58.4, 40.4) +
-        Vector3(4.5, -9.3, 2.5) * c +
-        Vector3(-2.9, 0.5, 2.2) * s +
-        Vector3(0.5, 1.6, 1.2) * cc +
-        Vector3(0.3, -0.4, -0.5) * ss
+    let turn = Vector3(15.5, 35.8, 41.7) +
+        Vector3(-1, -8.4, 1.3) * c +
+        Vector3(-1.5, -1.8, 5.7) * s +
+        Vector3(0.6, 1.3, 0.9) * cc +
+        Vector3(-0.5, -1.2, 0) * ss
 
     CFrame(at) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 }
@@ -210,7 +210,7 @@ pub fn across_hands(crawl: Crawl, goes: number) -> CFrame {
 -- ahead, in studs.
 pub fn over_elbows(crawl: Crawl, right: bool) -> (number, number) {
     let (c, s) = (math.cos(crawl.phase) * crawl.ahead, math.sin(crawl.phase) * crawl.ahead)
-    (-0.299 * c - 0.154 * s, 0.4 + (0.3 * c + 0.205 * s) * if right { -1 } else { 1 })
+    (-0.265 * c - 0.16 * s, 0.4 + (0.273 * c + 0.256 * s) * if right { -1 } else { 1 })
 }
 
 -- How far the body goes over a planted elbow, in metres.
@@ -221,7 +221,7 @@ let PULL = 0.36
 pub fn elbow_down(crawl: Crawl, goes: number, right: bool) -> (Vector3, number) {
     let (far, high) = crawls(crawl.phase, right)
     let off = PULL * crawl.long() * (far - 0.5) * goes
-    let place = if right { Vector3(0.324, 0, 0.004) } else { Vector3(-0.222, 0, -0.073) }
+    let place = if right { Vector3(0.293, 0, 0.07) } else { Vector3(-0.219, 0, -0.073) }
     (place + Vector3(crawl.aside * off, 0, -crawl.ahead * off), high * goes)
 }
 

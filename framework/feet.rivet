@@ -274,8 +274,13 @@ pub fn standing(side: number, down: number, hips: number) -> (Vector3, number) {
 }
 
 -- How far the body goes in some seconds, when it slows down or gathers speed as it does now. One who `turns_back` slows
--- down only to go the other way.
+-- down only to go the other way. Below 0 is how far it has come since.
 fn goes_on(feet: Feet, seconds: number, turns_back: bool) -> Vector3 {
+    -- Before now it went as many strides as were counted, whatever its speed was.
+    if seconds < 0 {
+        return feet.way * seconds
+    }
+
     if turns_back {
         let time = math.min(seconds, 0.35)
         return feet.way * time + feet.gains * (time * time / 2)
@@ -285,7 +290,7 @@ fn goes_on(feet: Feet, seconds: number, turns_back: bool) -> Vector3 {
 
     -- Who gathers speed, or turns back, is further on by then than this speed alone would take him.
     if against <= 0 or math.abs(feet.turning) > ROUND {
-        return feet.way * seconds + feet.gains * (math.clamp(seconds, 0, 0.25) ^ 2 / 2)
+        return feet.way * seconds + feet.gains * (math.min(seconds, 0.25) ^ 2 / 2)
     }
 
     -- Only what slows it down counts: `against` is that, times the speed.
