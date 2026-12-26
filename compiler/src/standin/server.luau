@@ -1617,6 +1617,12 @@ local defaults = {
 	["BasePart.Color"] = function()
 		return Color3.fromRGB(163, 162, 165)
 	end,
+	["JointInstance.C0"] = function()
+		return CFrame.identity
+	end,
+	["JointInstance.C1"] = function()
+		return CFrame.identity
+	end,
 	["Part.Size"] = vector.create(4, 1.2, 2),
 	["Part.Shape"] = function()
 		return Enum.PartType.Block

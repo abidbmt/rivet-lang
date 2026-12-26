@@ -172,15 +172,6 @@ pub fn hand_crawls(phase: number, goes: number) -> CFrame {
     hand_at(place, Vector3(0.45, 0, -1), Vector3(0, -1, 0))
 }
 
-pub fn gun_crawls(phase: number, goes: number, at: Vector3, turn: Vector3) -> CFrame {
-    let (far, high) = crawls(phase, true)
-    let far = math.lerp(0.8, far, goes)
-    let high = high * goes
-    let place = at + Vector3(0, 0.1 * high, 0.5 - far) * (0.45 * METRE)
-    let turn = turn + Vector3(3 * high, -5 * far, 4 * high)
-    CFrame(place) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
-}
-
 -- On the elbows, both hands on the gun: it lies across them before the chest, and goes from side to side with the elbow that
 -- is ahead. Each number of it is one wave a stride and one of half its length, worked out so that neither elbow slips on the
 -- ground and no wrist bends too far. For somebody at (0, 0, 0) who looks along -Z, `goes` from 0 at rest to 1.

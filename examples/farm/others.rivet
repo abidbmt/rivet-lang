@@ -22,7 +22,7 @@ pub client fn drawing(moment: number, dt: number) -> Drawing[Field, Near] {
     Drawing(
         ground: field,
         how: numbers.man,
-        dress: |near| dressed(near.side, numbers.man.one_body),
+        dress: |near| dressed(near.side),
         moment: moment,
         nearer: NEARER,
         dt: dt,

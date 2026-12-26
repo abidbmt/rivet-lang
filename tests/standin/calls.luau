@@ -257,4 +257,8 @@ ask("a model scaled without a primary part", function()
 	m:ScaleTo(2)
 	return a.Position, b.Position, a.Size, m:GetPivot().Position
 end)
+ask("a joint that nobody has set", function()
+	local joint = Instance.new("Motor6D")
+	return joint.C0 == CFrame.identity, joint.C1 == CFrame.identity
+end)
 print(table.concat(out, "\n"))

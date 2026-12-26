@@ -289,23 +289,15 @@ client remote fn gun_below() -> number {
     (workspace.CurrentCamera!.CFrame.Position.Y - (hand?.root.Position.Y ?? 0)) / METRE
 }
 
-test("the rifle slips from the hands of who is shot down, and is gone soon after") {
+test("the rifle falls with who is shot down, and lies beside them") {
     let (ana, _) = await alone()
     numbers.caring.one_wound = 0
     let held = await gun_below(ana)
     let me: Trooper = who_is(ana)!
     hurt(evening, me, "a shot", false)
     hurt(evening, me, "a shot", false)
-    var sinks = 0
-    var before = held
-
-    for _ in 1..30 {
-        await task.wait(1 / 30)
-        let below = await gun_below(ana)
-        sinks += if below > before + 0.005 and below < 5 { 1 } else { 0 }
-        before = below
-    }
-
-    print("held {held} metres below the eyes, then {sinks} times lower than before, and {before} at the end")
-    expect(held < 1 and sinks > 5 and before > 50)
+    await task.wait(2.5)
+    let lies = await gun_below(ana)
+    print("held {held} metres below the eyes, and {lies} once they lie")
+    expect(held < 1 and lies > 0.2 and lies < 0.8)
 }
