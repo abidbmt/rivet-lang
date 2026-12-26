@@ -16,6 +16,11 @@ pub struct Harm {
     @sent(nearest: 1 / 50)
     powder: number = 0
 
+    -- How much of its powder burns now: none once it has all gone.
+    fn jet(self) -> number {
+        if self.powder < 1 { self.powder } else { 0 }
+    }
+
     fn part(self, index: int) -> State {
         if index <= self.parts.len() { self.parts[index] } else { .Whole }
     }

@@ -166,7 +166,7 @@ pub fn settle(car: Car) {
     hurt_engine(machine)
     car.able = able(machine)
     car.harm = harm_of(machine)
-    car.burning = machine.fire > 0 or machine.powder > 0
+    car.burning = machine.fire > 0 or car.harm.jet() > 0
     car.lost = machine.lost
 
     for (i, part) in machine.vehicle.parts.enumerate() {
