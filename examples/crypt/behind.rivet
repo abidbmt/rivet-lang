@@ -1,0 +1,278 @@
+use map.{CELL, free, in_wall, square}
+use numbers.{METRE, CAMERA_ASIDE, CAMERA_HIGH, OFF_WALLS}
+use rivet.spring.{eased}
+
+-- Where the camera is behind a player, in a room with walls. What the hand turns stays as it is: nothing here tilts the
+-- picture or makes it wider. Only how far it is behind gives way, at once when a wall comes and slowly back out, and the
+-- side and the height go with it. It is never in a wall. A pillar is none: rivet.camera clears what is before the player.
+
+-- What the camera keeps from a wall, in studs. Roblox draws nothing nearer than half a stud, and what comes into that is
+-- seen through: so neither may the corners of the picture be in a wall there, `NEAR` before the camera, and half as wide
+-- and half as high as this.
+let KEEPS = 0.2
+let NEAR = 0.5
+let NEAR_WIDE = 0.55
+let NEAR_HIGH = 0.28
+
+-- And from the floor and the vaults.
+let OVER_FLOOR = 0.25 * METRE
+let UNDER_ROOF = 3 * METRE
+
+-- So many studs nearer for each radian that a wall's edge is off the way back: it comes in before the edge is there.
+let COMES_IN = 2.6 * METRE
+let AHEAD = [-70, -58, -46, -35, -25, -16, -8, 8, 16, 25, 35, 46, 58, 70]
+
+-- How fast it comes in and goes back out, as shares of what is missing for each second, and so many seconds ahead it looks.
+let COMES = 14
+let GOES_OUT = 1
+let FASTEST = 9 * METRE
+let SOON = [0.12, 0.25, 0.4]
+let HAND_SOON = 0.12
+let STAYS = 0.75 * METRE
+let FARTHEST = 2.5 * METRE
+
+-- Close behind him it is so far to the side for each stud behind, or he would leave the picture, and so much higher, or his
+-- shoulder would fill it.
+let BESIDE = 0.7
+let LEAST_ASIDE = 0.2
+let CLOSE = 1.2 * METRE
+let HIGHER = 0.2 * METRE
+let OVER_HEAD = 0.3 * METRE
+
+-- Between two walls it goes no further back than so much of the way from one to the other, but at least so far, and changes
+-- that so fast. It looks so far for walls.
+let NARROW = 0.62
+let NARROWEST = 1.9 * METRE
+let GOES_OVER = 2.5
+let LOOKS = 6 * METRE
+
+let FLAT = Vector3(1, 0, 1)
+
+-- One stone of a wall, as wide as the camera must stay away from it.
+struct Stone {
+    least: Vector3
+    most: Vector3
+}
+
+-- What the camera keeps from a wall whose face looks to `out`, when the picture is turned like `way`.
+fn keeps(way: CFrame, out: Vector3) -> number {
+    let corner = math.abs(way.RightVector.Dot(out)) * NEAR_WIDE + math.abs(way.UpVector.Dot(out)) * NEAR_HIGH
+    KEEPS + math.max(corner - way.LookVector.Dot(out) * NEAR, 0)
+}
+
+-- The stones of walls so far around a place, for a camera turned like that.
+fn stones_near(at: Vector3, far: number, way: CFrame) -> [Stone] {
+    let stones: [Stone] = []
+    let (right, left) = (keeps(way, Vector3.xAxis), keeps(way, -Vector3.xAxis))
+    let (down, up) = (keeps(way, Vector3.zAxis), keeps(way, -Vector3.zAxis))
+
+    for row in square(at.Z - far)..square(at.Z + far) {
+        for column in square(at.X - far)..square(at.X + far) {
+            if in_wall(column, row) {
+                stones.push(Stone(
+                    least: Vector3(column * CELL - left, 0, row * CELL - up),
+                    most: Vector3((column + 1) * CELL + right, 0, (row + 1) * CELL + down),
+                ))
+            }
+        }
+    }
+
+    stones
+}
+
+-- How far it is from a place along a level way to the first of these stones, at most `far`.
+fn meets(stones: [Stone], from: Vector3, way: Vector3, far: number) -> number {
+    var nearest = far
+
+    for stone in stones {
+        let (low, high) = (stone.least - from, stone.most - from)
+        var (first, last) = (0.0, nearest)
+
+        if math.abs(way.X) > 1e-6 {
+            let (one, other) = (low.X / way.X, high.X / way.X)
+            first = math.max(first, math.min(one, other))
+            last = math.min(last, math.max(one, other))
+        } else if low.X >= 0 or high.X <= 0 {
+            continue
+        }
+
+        if math.abs(way.Z) > 1e-6 {
+            let (one, other) = (low.Z / way.Z, high.Z / way.Z)
+            first = math.max(first, math.min(one, other))
+            last = math.min(last, math.max(one, other))
+        } else if low.Z >= 0 or high.Z <= 0 {
+            continue
+        }
+
+        if first < last {
+            nearest = first
+        }
+    }
+
+    nearest
+}
+
+-- The same, and less when a wall's edge is near that way: so it changes little by little as the hand turns.
+fn room(stones: [Stone], from: Vector3, way: Vector3, far: number) -> number {
+    var most = meets(stones, from, way, far)
+
+    for degrees in AHEAD {
+        let turned = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(degrees)) * way
+        most = math.min(most, meets(stones, from, turned, far) + math.rad(math.abs(degrees)) * COMES_IN)
+    }
+
+    for stone in stones {
+        for corner in [stone.least, stone.most, Vector3(stone.least.X, 0, stone.most.Z), Vector3(stone.most.X, 0, stone.least.Z)] {
+            let off = (corner - from) * FLAT
+            let long = off.Magnitude
+
+            if long < most {
+                let turn = math.acos(math.clamp(off.Dot(way) / math.max(long, 0.001), -1, 1))
+                most = math.min(most, long + turn * COMES_IN)
+            }
+        }
+    }
+
+    most
+}
+
+-- How wide it is there between two walls, the narrowest way.
+fn wide_at(from: Vector3) -> number {
+    let stones = stones_near(from, LOOKS, CFrame.identity)
+    var least = LOOKS * 2
+
+    for i in 0..7 {
+        let way = CFrame.fromAxisAngle(Vector3.yAxis, math.pi / 8 * i).LookVector
+        least = math.min(least, meets(stones, from, way, LOOKS) + meets(stones, from, -way, LOOKS))
+    }
+
+    least
+}
+
+-- How much of a level way the camera's own middle may go, from none to all: it stays as far from a wall as the camera.
+pub fn share_of(from: Vector3, to: Vector3, turned: CFrame) -> number {
+    let way = (to - from) * FLAT
+    let long = way.Magnitude
+    if long < 0.001 { 1 } else { meets(stones_near(from, long, turned), from, way / long, long) / long }
+}
+
+-- How far back there is room on a way that leads first back and to the side at once, up to `aside`, so that the player
+-- stays at the same place in the picture, and then straight back.
+fn reach(stones: [Stone], from: Vector3, right: Vector3, back: Vector3, aside: number, far: number) -> number {
+    let turns = math.min(aside / BESIDE, far)
+
+    if turns < 0.01 {
+        return room(stones, from, back, far)
+    }
+
+    let slant = right * BESIDE + back
+    let long = slant.Magnitude
+    let first = room(stones, from, slant / long, turns * long) / long
+    if first < turns - 0.001 { first } else { math.min(turns + room(stones, from + slant * turns, back, far), far) }
+}
+
+-- How far beside the player the camera has room, at most `aside`, and how far behind them.
+fn room_behind(from: Vector3, way: CFrame, far: number, aside: number, high: number) -> (number, number) {
+    let look = way.LookVector
+    let flat = look * FLAT
+    let level = math.max(flat.Magnitude, 0.05)
+    let back = -flat / level
+    let right = way.RightVector
+    let stones = stones_near(from, far + CAMERA_ASIDE, way)
+    let aside = math.min(room(stones, from, right, CAMERA_ASIDE), aside)
+
+    -- Neither under the floor nor in the vaults.
+    var most = far * level
+
+    if look.Y > 0.001 {
+        most = math.min(most, (high - OVER_FLOOR) / look.Y * level)
+    } else if look.Y < -0.001 {
+        most = math.min(most, (UNDER_ROOF - high) / -look.Y * level)
+    }
+
+    -- Beside a wall that comes nearer it gives up the side before the way back, or it would come onto his neck there.
+    let straight = reach(stones, from, right, back, 0, most)
+    let slanted = reach(stones, from, right, back, aside, most)
+    let aside = aside * math.lerp(LEAST_ASIDE, 1, eased((slanted / math.max(straight, 0.01) - 0.3) / 0.5))
+    most = reach(stones, from, right, back, aside, most)
+
+    -- Nor may a wall's edge come between them, on the straight line from one to the other.
+    let blocked = |back_at: number| {
+        let line = right * math.min(aside, back_at * BESIDE) + back * back_at
+        let long = line.Magnitude
+        long > 0.01 and meets(stones, from, line / long, long) < long - 0.01
+    }
+
+    if blocked(most) {
+        var clear = 0.0
+
+        for _ in 1..7 {
+            let middle = (clear + most) / 2
+
+            if blocked(middle) {
+                most = middle
+            } else {
+                clear = middle
+            }
+        }
+
+        most = clear
+    }
+
+    (aside, most / level)
+}
+
+pub struct Behind {
+    -- How far behind and beside the player it is now, in studs.
+    back: number? = nil
+    aside: number = 0
+
+    -- How far behind it goes at most, between two walls.
+    narrow: number? = nil
+
+    -- Where the player was and looked the frame before.
+    from: Vector3 = Vector3.zero
+    way: CFrame = CFrame.identity
+
+    -- The place that the camera is beside and behind now, and how far. `from` is the player's middle on the floor, `way` is
+    -- where the hand looks, `far` how far behind it would be with nothing in the way, and `high` how high.
+    fn frame(self, from: Vector3, way: CFrame, far: number, dt: number, high: number = CAMERA_HIGH) -> (Vector3, number, number) {
+        let narrow = math.clamp(wide_at(from) * NARROW, NARROWEST, far)
+        let far = math.lerp(narrow, math.min(self.narrow ?? narrow, far), math.exp(-GOES_OVER * dt))
+        self.narrow = far
+
+        var (beside, most) = room_behind(from, way, far, if self.back == nil { CAMERA_ASIDE } else { math.lerp(self.aside, CAMERA_ASIDE, 1 - math.exp(-GOES_OUT * dt)) }, high)
+        var now = most
+
+        if let was = self.back {
+            -- Where the hand and the legs will have it in a moment there may be less room: it sets out for there now.
+            var to = most
+            var side = beside
+
+            for soon in SOON {
+                let goes = (from - self.from) * (soon / math.max(dt, 0.001))
+                let turns = math.min(soon, HAND_SOON) / math.max(dt, 0.001)
+                let there = free(from + goes * math.min(FARTHEST / math.max(goes.Magnitude, FARTHEST), 1), OFF_WALLS)
+                let (aside, back) = room_behind(there, way * CFrame.identity.Lerp(self.way.Inverse() * way, turns), far, beside, high)
+                to = math.min(to, math.max(back, STAYS))
+                side = math.min(side, math.max(aside, beside / 2))
+            }
+
+            now = math.min(most, math.max(math.lerp(to, was, math.exp(-if to < was { COMES } else { GOES_OUT } * dt)), was - FASTEST * dt))
+            beside = math.min(beside, math.max(math.lerp(side, self.aside, math.exp(-COMES * dt)), self.aside - FASTEST * dt))
+        }
+
+        self.from = from
+        self.way = way
+        self.aside = beside
+        self.back = now
+        let look = way.LookVector * FLAT
+        let aside = math.min(beside, now * look.Magnitude * BESIDE)
+
+        -- With no room beside him it looks over his head.
+        let near = 1 - eased(now / CLOSE)
+        let over = 1 - aside / math.max(math.min(now * look.Magnitude * BESIDE, CAMERA_ASIDE), 0.01)
+        let up = high + (HIGHER + OVER_HEAD * over) * near
+        (from * FLAT + Vector3(0, up, 0), aside, now)
+    }
+}
