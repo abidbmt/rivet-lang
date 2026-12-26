@@ -458,7 +458,10 @@ pub fn rolled(t: number, runs: number, backs: number = 0) -> number {
 -- much he crouches.
 pub fn lifted(t: number, speed: number, runs: number, down: number, backs: number = 0) -> (number, number) {
     let pitch = math.lerp(curve(WALK_UP, t), curve(RUN_UP, t), runs) * math.clamp(speed / 3.5, 1, 1.25)
-    let lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * math.clamp(speed / 3, 0.55, 1.6)
+
+    -- The faster a runner, the higher his heel comes up behind him. Ahead of him the foot goes no higher.
+    let heel = math.lerp(math.clamp((speed / 3) ^ 1.5, 0.55, 2.2), 1, eased((t - 0.4) / 0.25))
+    let lift = math.lerp(curve(WALK_LIFT, t) * math.clamp(speed / 3, 0.55, 1.6), curve(RUN_LIFT, t) * heel, runs)
     let back_pitch = math.lerp(curve(BACK_WALK_UP, t), curve(BACK_RUN_UP, t), runs)
     let back_lift = math.lerp(curve(BACK_WALK_LIFT, t), curve(BACK_RUN_LIFT, t), runs)
     (math.rad(math.lerp(pitch, back_pitch, backs)), math.lerp(lift, back_lift, backs) * (1 - 0.5 * down) * METRE)
@@ -622,7 +625,10 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
     let across = (foot.print.Position - other.print.Position).Dot(turn.RightVector) * foot.side < -0.1
     let crossed = round and across and (phase + 0.5) % 1 < 0.5 + share
 
-    if foot.step < 0 and not alone and ((phase >= share and left > 0.1) or crossed or foot.far or foot.print.Y > body.feet.Y + 1) {
+    -- A runner's foot that came down late stays until he is past it: lifted ahead of him, it would throw his knee up.
+    let past = runs < 0.5 or (foot.print.Position - body.feet - feet.under).Dot(way) < 0
+
+    if foot.step < 0 and not alone and ((phase >= share and left > 0.1 and past) or crossed or foot.far or foot.print.Y > body.feet.Y + 1) {
         foot.step = 0
         foot.remains = 1
         foot.from = foot.print
@@ -692,6 +698,10 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
         let t = foot.step
 
         var (pitch, lift) = lifted(t, speed, runs, down, foot.backs)
+
+        -- A short step is a low one.
+        let far = Vector3(foot.to.X - foot.from.X, 0, foot.to.Z - foot.from.Z).Magnitude
+        lift *= math.clamp(far / each, 0.4, 1)
 
         if foot.stairs > 0 {
             let swing = stairs_of(foot)
