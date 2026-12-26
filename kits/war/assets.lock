@@ -6,9 +6,14 @@ hash = "e07fa2c5dec3a49836e54c2da2f06ff8caf224e5cc01caa7988ed6a6c9b9f97e"
 id = 119692415295415
 
 [[asset]]
+file = "art/place/chipped.png"
+hash = "6231e09cc22226af26476872212410d154e9184fe650bd9878899a274fb44283"
+id = 90378282279732
+
+[[asset]]
 file = "art/place/crater.png"
-hash = "9af74477fa43f22577ac89f7d57214d243562b0ec9a01d9774a9563d7e68446b"
-id = 81184118148096
+hash = "38154b9c9da2eb87647b43d9089cae5882ee173111ceded3cae73c9421edbe97"
+id = 87596265886642
 
 [[asset]]
 file = "art/place/grain/bark-color.jpg"
@@ -162,8 +167,8 @@ id = 113160648742146
 
 [[asset]]
 file = "art/place/hole.png"
-hash = "39e620fca98322e3c7979e350bd2f0c52c58d25b30af956f7186b0988868a547"
-id = 105411549079333
+hash = "c47d018087a871abe87e8373c1c3d377445b258aa1852e939bddeb526daea57f"
+id = 97160076649591
 
 [[asset]]
 file = "art/place/house.glb"

@@ -43,7 +43,7 @@ def saved(name, color, clear):
     Image.fromarray(np.clip(small + 0.5, 0, 255).astype(np.uint8), "RGBA").save(f"{sys.argv[1]}/{name}.png")
 
 
-def board(name, seed, hole, wide, long, splinters):
+def board(name, seed, hole, wide, long, splinters, pale):
     """Fibres torn up and down along the grain, pale because the weather never reached them, with dark gaps between."""
     rng = np.random.default_rng(seed)
     color, clear = np.zeros((N, N, 3)) + (150, 126, 96), np.zeros((N, N))
@@ -59,7 +59,7 @@ def board(name, seed, hole, wide, long, splinters):
         inside = eased((thin - np.abs(off)) / 0.012 + 0.5) * (along < 1)
         gap = one % 5 == 4 and abs(beside) < wide * 0.6
         shade = rng.uniform(0.26, 0.4) if gap else rng.uniform(0.7, 1.08) * (0.94 - 0.14 * off / thick)[..., None]
-        fibre = np.array([200, 174, 138]) * shade
+        fibre = np.array(pale) * shade
         color = color * (1 - inside[..., None]) + fibre * inside[..., None]
         clear = np.maximum(clear, inside)
 
@@ -71,21 +71,29 @@ def board(name, seed, hole, wide, long, splinters):
     saved(name, color, np.maximum(clear, black))
 
 
-def crater(name, seed):
-    """A bowl with a broken edge whose upper lip shades it, and crumbs gone round it, pale where the paint is off."""
+def crater(name, seed, color, wide, corners, deep):
+    """A bowl with a broken edge whose upper lip shades it: a little paler than its wall, or it looks like a washer. Of
+    stone a flat chip with `corners` flies off, and the bullet stays out: `deep` says how dark its middle is."""
     rng = np.random.default_rng(seed)
     rough = grains(rng, 26, 26) * 0.5 + grains(rng, 11, 11) * 0.35 + grains(rng, 5, 5) * 0.2
-    edge = 0.62 * ragged(rng, 5, 0.07) + 0.13 * rough
-    inner = 0.17 * ragged(rng, 4, 0.08) + 0.035 * rough
+    edge = wide * ragged(rng, 5, 0.09) + 0.11 * rough
+
+    if corners:
+        turns = np.sort(rng.uniform(0, 2 * np.pi, corners))
+        far = rng.uniform(0.75, 1.15, corners) * wide
+        sides = [far[i] / np.maximum(np.cos(ROUND - turns[i]), 0.05) for i in range(corners)]
+        edge = np.minimum(np.min(sides, axis=0), wide * 1.35) + 0.06 * rough
+
+    inner = 0.15 * ragged(rng, 4, 0.1) + 0.035 * rough
     bowl = eased((FAR - inner) / (edge - inner))
-    lit = 0.62 + 0.38 * bowl + 0.16 * (Y / np.maximum(FAR, 0.05)) * (1 - bowl) + 0.07 * rough
-    color = np.array([204, 195, 178]) * lit[..., None]
-    clear = 1 - eased((FAR - edge) / 0.05)
-    black = 1 - eased((FAR - inner * 0.6) / (inner * 0.8))
-    color = color * (1 - 0.85 * black[..., None])
-    saved(name, color, clear)
+    lit = 0.62 + 0.38 * bowl + 0.2 * (Y / np.maximum(FAR, 0.05)) * (1 - bowl * 0.6) + 0.09 * rough
+    whole = np.array(color) * lit[..., None]
+    clear = 1 - eased((FAR - edge * 0.8) / (edge * 0.22))
+    black = 1 - eased((FAR - inner * 0.6) / (inner * 0.9))
+    saved(name, whole * (1 - deep * black[..., None]), clear)
 
 
-board("hole", 5, 0.17, 0.42, 0.86, 90)
-board("torn", 11, 0.21, 0.6, 0.97, 130)
-crater("crater", 3)
+board("hole", 5, 0.15, 0.48, 0.92, 100, (232, 204, 164))
+board("torn", 11, 0.21, 0.6, 0.97, 130, (200, 174, 138))
+crater("crater", 3, (164, 153, 130), 0.6, 0, 0.85)
+crater("chipped", 8, (164, 157, 137), 0.62, 6, 0.5)

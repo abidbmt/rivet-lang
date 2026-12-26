@@ -130,7 +130,7 @@ asset struct Pictures {
 }
 
 -- What flies off when a bullet strikes: a chip, which drawn out is a splinter or a straw, and a leaf. And what stays: a
--- hole in boards, the wider one where it comes out of them, and a crater in plaster and stone.
+-- hole in boards, the wider one where it comes out of them, a crater in plaster, and where a stone is chipped.
 pub asset struct Bits {
     @file("art/place/chip.png")
     chip: Image
@@ -146,6 +146,9 @@ pub asset struct Bits {
 
     @file("art/place/crater.png")
     crater: Image
+
+    @file("art/place/chipped.png")
+    chipped: Image
 }
 
 -- What throws no shadow: what grows low, whose shadow is only a black blot in the grass, and what lies far off.

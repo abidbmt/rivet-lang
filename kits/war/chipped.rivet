@@ -78,12 +78,12 @@ client let OFF: [Made: Effect] = [
         puff(1.8, 1.4, Color3.fromRGB(196, 178, 132), 7),
     ]),
     .Plaster: Effect(bursts: [
-        chips(8, Color3.fromRGB(222, 214, 196), 0.16),
-        puff(2.6, 1.9, Color3.fromRGB(214, 206, 190), 12),
+        chips(8, Color3.fromRGB(176, 166, 146), 0.16),
+        puff(2.6, 1.9, Color3.fromRGB(170, 161, 142), 12),
     ]),
     .Stones: Effect(bursts: [
-        chips(7, Color3.fromRGB(164, 158, 146), 0.14),
-        puff(1.7, 1.1, Color3.fromRGB(150, 145, 134), 8),
+        chips(7, Color3.fromRGB(128, 122, 110), 0.14),
+        puff(1.7, 1.1, Color3.fromRGB(130, 125, 113), 8),
     ]),
     .Earth: Effect(bursts: [
         chips(10, Color3.fromRGB(62, 50, 36), 0.2),
@@ -111,9 +111,9 @@ client fn hole(picture: string, high: number, turned: bool = false) -> Scar {
 }
 
 client let HOLES: [Made: Scar] = [
-    .Boards: hole(Bits.hole, 0.11),
-    .Plaster: hole(Bits.crater, 0.15, turned: true),
-    .Stones: hole(Bits.crater, 0.12, turned: true),
+    .Boards: hole(Bits.hole, 0.13),
+    .Plaster: hole(Bits.crater, 0.13, turned: true),
+    .Stones: hole(Bits.chipped, 0.13, turned: true),
 ]
 
 client let TORN = hole(Bits.torn, 0.17)
@@ -137,7 +137,8 @@ pub client fn strike(site: Site, blow: Effect, stuff: Stuff, at: Vector3, side: 
         shown.sound = nil
     }
 
-    if again {
+    -- The top of a wall is rough stones, and a mark laid flat over them is a white sliver in the air.
+    if again or made == .Stones and side.Y > 0.7 {
         shown.scar = nil
     }
 
@@ -160,13 +161,13 @@ pub fn face_of(site: Site, out: Vector3, way: Vector3) -> Vector3 {
 let ROOF = 12       -- metres over a place within which a roof keeps the day out
 let SUN = 40        -- metres towards the sun within which a wall throws its shade
 
--- How much of the light of the open a place gets with the `sun` over there: in a room a quarter, and in the shade of a
+-- How much of the light of the open a place gets with the `sun` over there: in a room an eighth, and in the shade of a
 -- wall a little over half.
 pub fn light_in(field: Field, at: Vector3, sun: Vector3) -> number {
     if sun.Y > 0 and field.free(at, at + sun * (SUN * METRE)) == 1 {
         1
     } else if field.free(at, at + Vector3.yAxis * (ROOF * METRE)) < 1 {
-        0.25
+        0.12
     } else if sun.Y > 0 {
         0.55
     } else {
