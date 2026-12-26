@@ -21,9 +21,7 @@ fn what_is_private_is_empty_here() {
         let text = std::fs::read_to_string(repo().join(file)).unwrap();
         let code: Vec<&str> = text
             .lines()
-            .filter(|line| {
-                !line.is_empty() && !line.starts_with("--") && !line.starts_with("use ")
-            })
+            .filter(|line| !line.is_empty() && !line.starts_with("--") && !line.starts_with("use "))
             .collect();
         assert_eq!(
             code,
