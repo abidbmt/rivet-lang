@@ -1,0 +1,542 @@
+use arena.{arena, screen}
+use death.{is_dark}
+use field.{field}
+use numbers.{METRE, numbers}
+use rivet.walk.{ahead_of}
+use soldier.{fallen, go}
+use war_kit.country.{blows}
+use war_kit.pieces.{Stood, chance}
+use war_kit.shapes.{copied, place_of, shape}
+use war_kit.stands.{tuft_at}
+use war_kit.{Field}
+
+-- What grows on the farm: tufts that go along with the eye, plants at the feet of the walls. All of it that is high
+-- enough leans in the wind, a gust after the other, and lies down where somebody treads or lies.
+
+-- Tufts stand on squares so wide, as far round the eye as `NEAR`, in metres.
+let SQUARE = 1.1
+let NEAR = 20
+
+-- What a player with a weak machine takes away: short grass past so many metres. What hides somebody who lies in it
+-- always stands.
+client var short_within: number = NEAR
+
+struct Tuft {
+    one: Stood
+    part: MeshPart
+
+    -- Where its foot is, in studs, and its part against that while it stands upright.
+    foot: Vector3
+    rest: CFrame
+
+    -- When it swings, against the others.
+    swings: number
+
+    -- How far somebody has trodden it down, 0 to 1, and which way it lies.
+    down: number = 0
+    lies: Vector3 = Vector3.zero
+
+    -- How flat somebody who lies has pressed it, 0 to 1: what only bends over still holds its leaves up on one side.
+    flat: number = 0
+
+    -- Whether it is among the trodden.
+    trod: bool = false
+}
+
+client fn tuft(one: Stood, part: MeshPart) -> Tuft {
+    let foot = one.at.Position * METRE
+    Tuft(one: one, part: part, foot: foot, rest: part.CFrame - foot, swings: chance(one.at.X, one.at.Z, 60) * 2 * math.pi)
+}
+
+-- What grows at the foot of the walls and hedges, by its square. It stays, and gives way only to somebody who lies there.
+client let rooted: [Vector3: [Tuft]] = [:]
+
+fn square_of(at: Vector3) -> Vector3 {
+    Vector3(math.round(at.X / SQUARE), 0, math.round(at.Z / SQUARE))
+}
+
+pub fn grows(one: Stood) -> bool {
+    ["Grass", "Dock", "Nettles", "Fern", "Dandelion"].any(|start| string.sub(one.name, 1, string.len(start)) == start)
+}
+
+-- One that dressed.rivet put up for good.
+pub client fn root(one: Stood, part: MeshPart) {
+    let square = square_of(one.at.Position)
+    let there: [Tuft] = rooted[square] ?? []
+    there.push(tuft(one, part))
+    rooted[square] = there
+}
+
+client let bed = Folder(Name: "Tufts")
+client let grown: [Vector3: Tuft] = [:]
+client let spare: [string: [Tuft]] = [:]
+client let NOWHERE = Vector3(1e6, 0, 0)
+client var stands_at = NOWHERE
+
+-- Short grass lies too low to be trodden down.
+fn is_short(one: Stood) -> bool {
+    string.sub(one.name, 1, 5) == "Sward"
+}
+
+client fn plant(square: Vector3, far: number, field: Field) {
+    let one = tuft_at(field, square.X * SQUARE, square.Z * SQUARE) ?? return
+
+    if is_short(one) and far * SQUARE > short_within {
+        return
+    }
+
+    if let old = spare[one.name]?.pop() {
+        let from = shape(one.name) ?? return
+        old.part.Size = from.Size * one.size
+        old.part.CFrame = place_of(from, one)
+        old.part.Parent = bed
+        grown[square] = tuft(one, old.part)
+    } else if let part = copied(one) {
+        part.Parent = bed
+        grown[square] = tuft(one, part)
+    }
+}
+
+-- So many squares are planted in one frame while the picture is dark, before a new life elsewhere: a thousand at once
+-- stop the game for a moment.
+let PLANTED = 80
+
+-- The squares round the eye where nothing was planted yet, the furthest first.
+client let bare: [Vector3] = []
+
+client fn plant_some() {
+    for _ in 1..if is_dark() { math.min(PLANTED, bare.len()) } else { bare.len() } {
+        let where = bare.pop()!
+        plant(where, (where - stands_at).Magnitude, field)
+    }
+
+    if bare.len() == 0 {
+        find_tall()
+    }
+}
+
+-- The tufts go along with the eye: those left behind come up again before it.
+client fn move_tufts() {
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? return
+    let square = Vector3(math.floor(eye.X / METRE / SQUARE), 0, math.floor(eye.Z / METRE / SQUARE))
+
+    if square == stands_at {
+        if bare.len() > 0 {
+            plant_some()
+        }
+
+        return
+    }
+
+    -- What was in reach already has what grows there, unless it still waits or is only planted from nearer.
+    let before = if bare.len() > 0 or short_within < NEAR { NOWHERE } else { stands_at }
+    stands_at = square
+    bed.Parent = workspace
+    let reach = math.floor(NEAR / SQUARE)
+
+    for (where, tuft) in grown {
+        if (where - square).Magnitude > reach + 1.5 {
+            grown.remove(where)
+            tuft.trod = false
+            let list = spare[tuft.one.name] ?? []
+            list.push(tuft)
+            spare[tuft.one.name] = list
+        }
+    }
+
+    bare.clear()
+
+    for i in -reach..reach {
+        for j in -reach..reach {
+            let where = square + Vector3(i, 0, j)
+
+            if (where - square).Magnitude <= reach and (where - before).Magnitude > reach and grown[where] == nil {
+                bare.push(where)
+            }
+        }
+    }
+
+    bare.sort(|a, b| (a - square).Magnitude > (b - square).Magnitude)
+    plant_some()
+}
+
+-- Short grass from now on only so many metres round the eye.
+pub client fn keep_short_grass(within: number) {
+    short_within = within
+    stands_at = NOWHERE
+
+    for (where, tuft) in grown {
+        if is_short(tuft.one) {
+            grown.remove(where)
+            let list = spare[tuft.one.name] ?? []
+            list.push(tuft)
+            spare[tuft.one.name] = list
+        }
+    }
+
+    for (_, tufts) in spare {
+        for tuft in tufts {
+            tuft.part.Parent = nil
+        }
+    }
+}
+
+-- What moves in the wind: all that is high enough, as far as `NEAR`.
+client let tall: [Tuft] = []
+
+client fn find_tall() {
+    let reach = math.floor(NEAR / SQUARE)
+    tall.clear()
+
+    for (_, tuft) in grown {
+        if not is_short(tuft.one) {
+            tall.push(tuft)
+        }
+    }
+
+    for i in -reach..reach {
+        for j in -reach..reach {
+            for tuft in rooted[stands_at + Vector3(i, 0, j)] ?? [] {
+                tall.push(tuft)
+            }
+        }
+    }
+}
+
+let TREAD = 0.45        -- metres round somebody's feet in which the grass gives way
+let LYING = 1.2         -- and round somebody who lies
+let FALLS_IN = 0.15     -- seconds until it is down
+let TILT = 0.24         -- radians that a trodden one leans: more lifts its other side off the ground
+let LOW = 0.35          -- of its height that is left under a foot
+let SINKS = 0.06        -- metres that its foot goes down then
+let THIN = 0.12         -- of its height that is left where somebody lies
+
+-- Of its way in a second, once they are gone: half way up it springs, and then it takes its time, so that one sees where
+-- somebody went.
+let SPRINGS = 0.6
+let RISES = 0.04
+let STAYS = 0.5
+
+-- What lies down now.
+client let trodden: [Tuft] = []
+
+-- How far a tuft goes down, and which way, under somebody whose body is over the ground from one place to another.
+fn pressed(tuft: Vector3, from: Vector3, to: Vector3, wide: number) -> (number, Vector3) {
+    let long = to - from
+    let share = if long.Magnitude > 0.01 { math.clamp((tuft - from).Dot(long) / long.Dot(long), 0, 1) } else { 0 }
+    let off = tuft - from - long * share
+    let way = if off.Magnitude > 0.05 { off.Unit } else if long.Magnitude > 0.01 { long.Unit } else { Vector3.xAxis }
+    (math.clamp(1.4 * (1 - off.Magnitude / wide), 0, 1), way)
+}
+
+-- How flat it is there by how far down it is: all flat as far as the elbows reach.
+fn flattened(down: number, prone: number) -> number {
+    prone * math.clamp(down * 1.7, 0, 1)
+}
+
+-- One tuft under a body that is over the ground from one place to another.
+client fn press(tuft: Tuft, from: Vector3, to: Vector3, wide: number, prone: number, dt: number) {
+    let (down, way) = pressed(tuft.one.at.Position * Vector3(1, 0, 1), from, to, wide)
+
+    if down > tuft.down {
+        -- Who goes past turns it over their way, and never at once.
+        tuft.lies = if tuft.down < 0.1 { way } else { (tuft.lies + way * (dt / FALLS_IN)).Unit }
+        tuft.down = math.min(down, tuft.down + dt / FALLS_IN)
+
+        if not tuft.trod {
+            tuft.trod = true
+            trodden.push(tuft)
+        }
+    }
+
+    tuft.flat = math.max(tuft.flat, math.min(flattened(down, prone), tuft.flat + dt / FALLS_IN))
+}
+
+client fn tread(from: Vector3, to: Vector3, wide: number, prone: number, dt: number) {
+    let from = Vector3(from.X, 0, from.Z) / METRE
+    let to = Vector3(to.X, 0, to.Z) / METRE
+    let least = square_of(from.Min(to) - Vector3.one * wide)
+    let most = square_of(from.Max(to) + Vector3.one * wide)
+
+    for i in math.floor(least.X)..math.floor(most.X) {
+        for j in math.floor(least.Z)..math.floor(most.Z) {
+            let where = Vector3(i, 0, j)
+
+            if let tuft = grown[where] {
+                if not is_short(tuft.one) {
+                    press(tuft, from, to, wide, prone, dt)
+                }
+            }
+
+            if prone > 0 {
+                for tuft in rooted[where] ?? [] {
+                    press(tuft, from, to, wide, prone, dt)
+                }
+            }
+        }
+    }
+}
+
+-- Whoever lies has the legs so far behind the head, and the elbows and the rifle so far before it, in metres.
+let LEGS = 1.4
+let ELBOWS = 0.8
+
+-- Grass lies down under whoever goes, kneels or lies in it, and gets up slowly. The rest of the time it is the wind's.
+pub client fn draw_grass(dt: number) {
+    move_tufts()
+
+    for man in screen.things() {
+        let body = man.near.body
+        let wide = math.lerp(TREAD * (1 + 0.4 * body.crouch), LYING, body.prone)
+        tread(body.at, body.at - ahead_of(body.along) * (LEGS * body.prone * METRE), wide, body.prone, dt)
+        tread(body.at, body.at + ahead_of(body.yaw) * (ELBOWS * body.prone * METRE), wide, body.prone, dt)
+    }
+
+    trodden.retain(|tuft| tuft.trod and rises(tuft, dt))
+    blow()
+}
+
+-- How a trodden one stands: lower, a little over to one side, and its foot in the ground.
+client fn shrunk(tuft: Tuft) -> number {
+    math.lerp(math.lerp(1, LOW, tuft.down), THIN, tuft.flat)
+}
+
+-- One that was trodden gets up a little. `false` when it stands again.
+client fn rises(tuft: Tuft, dt: number) -> bool {
+    let one = tuft.one
+    let from = shape(one.name) ?? return false
+    let size = one.size * Vector3(1, shrunk(tuft), 1)
+    tuft.part.Size = from.Size * size
+    tuft.rest = place_of(from, Stood(name: one.name, at: one.at, size: size)) - tuft.foot
+    tuft.part.CFrame = leaning(tuft, Vector3.zero)
+    tuft.trod = tuft.down > 0
+    tuft.down = math.max(tuft.down - (if tuft.down > STAYS { SPRINGS } else { RISES }) * dt, 0)
+    tuft.flat = math.max(tuft.flat - SPRINGS * dt, 0)
+    tuft.trod
+}
+
+-- Its part while the wind leans it so many radians that way.
+fn leaning(tuft: Tuft, wind: Vector3) -> CFrame {
+    let lean = wind * (1 - 0.7 * tuft.down) + tuft.lies * (TILT * tuft.down * (1 - tuft.flat))
+    let far = lean.Magnitude
+
+    if far < 0.001 {
+        return tuft.rest + tuft.foot
+    }
+
+    CFrame.fromAxisAngle(Vector3.yAxis.Cross(lean), far) * tuft.rest + (tuft.foot - Vector3.yAxis * (SINKS * tuft.down * METRE))
+}
+
+-- The wind goes where the clouds go (morning.rivet), and a gust runs over the field at so many metres a second.
+let WIND = Vector3(1.5, 0, 0.5).Unit
+let GUST = 5
+
+-- How far the wind leans grass, in radians, and how much of that it swings: people who measured fields of barley found
+-- half a swing a second, and grass is shorter and stiffer.
+let LEANS = 0.035
+let SWINGS = 0.5
+let SWINGS_A_SECOND = 1.1
+
+-- What is farther than so many metres moves in every other frame.
+let CLOSE = 8
+
+client var turn = 0
+client let parts: [Instance] = []
+client let frames: [CFrame] = []
+
+-- How grass leans at a place, for an eye that hears the wind's gusts as they pass it.
+fn wind_at(foot: Vector3, eye: Vector3, swings: number, now: number) -> Vector3 {
+    let later = (foot - eye).Dot(WIND) / (GUST * METRE)
+    let force = math.max(blows(now - later), 0.1) ^ 2
+    let swing = math.sin(now * SWINGS_A_SECOND * 2 * math.pi - later * 2 + swings * 0.35) + 0.4 * math.sin(now * SWINGS_A_SECOND * 4.6 + swings)
+    WIND * (LEANS * force * (1 + SWINGS * swing)) + WIND.Cross(Vector3.yAxis) * (LEANS * force * 0.25 * math.sin(now * 5.1 + swings))
+}
+
+client fn blow() {
+    if GuiService.ReducedMotionEnabled {
+        return
+    }
+
+    let view = workspace.CurrentCamera?.CFrame ?? return
+    let now = os.clock()
+    let reach = (if short_within < NEAR { CLOSE } else { NEAR }) * METRE
+    turn += 1
+    parts.clear()
+    frames.clear()
+
+    for (i, tuft) in tall.enumerate() {
+        let off = tuft.foot - view.Position
+        let far = off.Magnitude
+
+        if far > reach or off.Dot(view.LookVector) < -METRE or (far > CLOSE * METRE and (i + turn) % 2 == 0) {
+            continue
+        }
+
+        parts.push(tuft.part)
+        frames.push(leaning(tuft, wind_at(tuft.foot, view.Position, tuft.swings, now)))
+    }
+
+    workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
+}
+
+test("grass lies flat beside the elbows of somebody who lies in it, and away from their eyes") {
+    let elbows = Vector3(0, 0, -ELBOWS)
+
+    for tuft in [Vector3(-0.3, 0, -0.5), Vector3(0.3, 0, -0.5), Vector3(-0.4, 0, -0.9)] {
+        let (down, way) = pressed(tuft, Vector3.zero, elbows, LYING)
+        expect(down > 0.75 and way.X * tuft.X > 0 and way.Z <= 0)
+        expect(flattened(down, 1) == 1 and flattened(down, 0) == 0)
+    }
+
+    let (down, _) = pressed(Vector3(-1.3, 0, -0.5), Vector3.zero, elbows, LYING)
+    expect(down == 0)
+}
+
+test("a foot treads down only what is under it") {
+    let (under, _) = pressed(Vector3(0.1, 0, 0), Vector3.zero, Vector3.zero, TREAD)
+    let (beside, _) = pressed(Vector3(0.5, 0, 0), Vector3.zero, Vector3.zero, TREAD)
+    expect(under == 1 and beside == 0)
+}
+
+test("a gust comes to the farther grass later, leans it with the wind, and never lays it down") {
+    let eye = Vector3.zero
+    var most = 0.0
+
+    -- Where a gust is strongest at the eye, and ten metres on.
+    let strongest = |foot: Vector3| {
+        var best = 0
+        var force = 0.0
+
+        for i in 60..460 {
+            let lean = blows(i / 20 - (foot - eye).Dot(WIND) / (GUST * METRE))
+
+            if lean > force {
+                force = lean
+                best = i
+            }
+        }
+
+        best / 20
+    }
+
+    expect(math.abs(strongest(WIND * 10 * METRE) - strongest(eye) - 10 / GUST) < 0.1)
+
+    for i in 0..2000 {
+        let lean = wind_at(eye, eye, 1, i / 30)
+        most = math.max(most, lean.Magnitude)
+        expect(lean.Dot(WIND) > -0.02)
+    }
+
+    print("at most {math.deg(most)} degrees")
+    expect(most > math.rad(5) and most < math.rad(20))
+}
+
+-- How high the first plant at a wall's foot is, of its own height, while somebody lies on it, three
+-- seconds after they are gone, and after fifteen.
+client remote fn lain_on() -> (number, number, number) {
+    let all: [Tuft] = []
+
+    for (_, there) in rooted {
+        all.push(there[1])
+    }
+
+    let tuft = all[1]
+    let high = tuft.part.Size.Y
+    let at = tuft.one.at.Position * METRE
+
+    for _ in 1..30 {
+        tread(at, at, LYING, 1, 1 / 60)
+        await task.wait()
+    }
+
+    let flat = tuft.part.Size.Y
+    await task.wait(3)
+    let bent = tuft.part.Size.Y
+    await task.wait(12)
+    (flat / high, bent / high, tuft.part.Size.Y / high)
+}
+
+-- Squares round the eye that have their tuft, and those that lack it.
+client remote fn planted() -> (int, int) {
+    let reach = math.floor(NEAR / SQUARE)
+    var there = 0
+    var lack = 0
+
+    for i in -reach..reach {
+        for j in -reach..reach {
+            let where = stands_at + Vector3(i, 0, j)
+
+            if (where - stands_at).Magnitude > reach or tuft_at(field, where.X * SQUARE, where.Z * SQUARE) == nil {
+                continue
+            }
+
+            if grown[where] == nil {
+                lack += 1
+            } else {
+                there += 1
+            }
+        }
+    }
+
+    (there, lack)
+}
+
+test("the grass round the eye is all there after a walk, a jump and a new life") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    let (before, lacks) = await planted(ana)
+    expect(before > 300 and lacks == 0)
+
+    -- Seven metres a second over the field, and then elsewhere at once.
+    for i in 0..60 {
+        man.near.body.at = Vector3(-20 + i * 0.7, 0, 30) * METRE
+        await task.wait(0.1)
+    }
+
+    let (walked, walk_lacks) = await planted(ana)
+    expect(walked > 300 and walk_lacks == 0)
+    man.near.body.at = Vector3(-26, 0, -24) * METRE
+    await task.wait(0.5)
+    let (_, jump_lacks) = await planted(ana)
+    expect(jump_lacks == 0)
+
+    -- Back at the wall in the dark, where it is planted over some frames, the nearest first.
+    go(man, .Fallen(Vector3.zAxis))
+    await task.wait(numbers.fighting.back_in + 0.5)
+    expect(not fallen(man.near))
+    let (again, life_lacks) = await planted(ana)
+    expect(again > 300 and life_lacks == 0)
+}
+
+test("what grows at the foot of a wall is flat under somebody who lies there, stays bent a while, and stands again") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let (flat, bent, stands) = await lain_on(ana)
+    expect(flat < 0.2 and bent > 0.55 and bent < 0.95)
+    expect(math.abs(stands - 1) < 0.001)
+}
+
+-- How many tufts lie half down or more now, and how many are down at all.
+client remote fn lying() -> (int, int) {
+    (trodden.count(|tuft| tuft.down >= STAYS - 0.05), trodden.len())
+}
+
+test("who walks through the grass leaves a track of it bent, and it is gone after a while") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+
+    for i in 0..60 {
+        man.near.body.at = Vector3(-12 + i * 0.5, 0, 33) * METRE
+        await task.wait(0.05)
+    }
+
+    let (bent, _) = await lying(ana)
+    expect(bent > 2)
+    man.near.body.at = Vector3(-26, 0, -24) * METRE
+    await task.wait(16)
+    let (still, _) = await lying(ana)
+    expect(still <= 2)
+}

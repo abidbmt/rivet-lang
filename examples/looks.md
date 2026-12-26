@@ -21,14 +21,6 @@ Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a 
 
 The farm, the evening, the road and the depot lie in one valley: hills with dry stone walls, grey stone houses, hedges, woods, fields. It is today: round bales, a power line, a tarred road beside the ruts. Vehicles and weapons are of today too, and old buildings stay old. It has no real country's name, flag or place. Shapes that several games wear are in `../kits/valley`.
 
-## How a body moves
-
-1. **Judge it on a player's own path,** from `tools/here.py`, never on bots that walk straight on. A player presses a new way three times a second, and there it breaks.
-2. **Recorded steps go over into each other at the same place in the step.** Cutting to the clip that fits best makes feet slide and hips jump at every new key. Whole strides as loops, all with the left foot down at 0, and the standing foot held: `examples/crypt/gait.rivet`.
-3. **Keep tenths of a centimetre, and go through the rows on a curve.** Whole centimetres, or straight lines between rows, shake the head.
-4. **What is strapped on goes with its bone:** the joint is worked out from the thing, or the thing from the joint, never each on its own.
-5. **Stills say nothing about weight or rhythm.** A judge who saw only stills praised blows that the owner called horrible.
-
 ## Judging it
 
 - **On film, never on stills.** Stand still with your own breathing eye and compare frames that follow each other: `trials/farm-look/flicker/flick.py film.mp4`.

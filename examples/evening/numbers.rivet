@@ -82,9 +82,12 @@ pub struct Fighting {
     falls_beside: number = 9
     remember_for: number = 10
 
-    -- Metres one runs over the open at a time, some five seconds, and the seconds he waits for a lull before he goes in
-    -- spite of the fire.
-    rush: number = 25
+    -- Seconds they all fire from their line before the first goes in from there.
+    softens: number = 20
+
+    -- Metres one runs over the open at a time, at most, where there is something to run to, and the seconds he waits for
+    -- a lull before he goes in spite of the fire.
+    leap: number = 70
     patience: number = 12
 
     -- Seconds a squad reckons with an enemy it no longer sees, how long it looks at a place before it goes there, how
@@ -103,8 +106,9 @@ pub struct Fighting {
     waits: number = 10
     blind: number = 14
 
-    -- Seconds from the first enemy until the leader says what they do.
+    -- Seconds from the first enemy until the leader says what they do, and how long he is on the way to their line at most.
     decides: number = 3.5
+    comes_up: number = 30
 
     -- Seconds they hold their fire at most when nobody has seen them come, and seconds a player among them has to look
     -- and to fire first once all of them are there.

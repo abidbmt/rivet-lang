@@ -24,6 +24,12 @@ return function(rec, kept)
 				if r.class.name == "MeshPart" then
 					seen[own] = (seen[own] or 0) + 1
 					r.props.MeshId = if boned then "skin" else `{model}|{string.sub(own, 2)}|{seen[own]}`
+					-- And its picture, which a shape that the game makes itself may wear a copy of.
+					for _, worn in r.kids do
+						if rec[worn].class.name == "SurfaceAppearance" then
+							rec[worn].props.WatchedAs = r.props.MeshId
+						end
+					end
 				end
 				walk(k, own)
 			end

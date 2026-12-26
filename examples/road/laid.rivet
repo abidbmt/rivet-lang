@@ -1,9 +1,10 @@
 use beyond.{hills_of}
 use fields.{Skin}
 use ground.{ground}
+use meadows.{green}
 use valley_kit.{ground_beyond, strips}
 use valley_kit.mesh.{Sheet, TILE, cut, join, on_grid, reach}
-use numbers.{METRE, WEST}
+use numbers.{METRE, SIDE, WEST}
 use surface.{surface, under}
 use valley_kit.shade.{Shades, Size}
 use world.{BELOW, JOINED, STRETCH, sheet_of}
@@ -53,6 +54,12 @@ test("Roblox takes every piece of the ground") {
                 join(sheet, sheet_of(surface(ground, x + i * STRETCH, x + (i + 1) * STRETCH), skin))
             }
 
+            fits(sheet)
+        }
+
+        for north in [-SIDE, 0] {
+            let sheet = Sheet()
+            green(sheet, ground, x, x + STRETCH * JOINED, north, north + SIDE)
             fits(sheet)
         }
 

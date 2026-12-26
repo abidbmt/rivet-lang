@@ -35,6 +35,8 @@ Each feature starts from a problem game code has, and takes the best answer from
 Rust and Alloy are strong sources of ideas, beside other languages and Roblox's own libraries.
 Neither is the base, and no answer is taken from either without being weighed against its rivals on game code.
 The syntax is designed for the whole language at once, so no form blocks a later one.
+The owner plans to overhaul it later (26 December: "i plan to make overhaul the syntax in the future anyway").
+Until they begin, a new form only has to be good enough to write games with, and nobody rewrites old ones for their looks.
 It compiles to Luau that is as fast as it gets.
 
 **Why.**
@@ -248,7 +250,7 @@ Five slices share one valley, one style and one set of models and sounds:
 | The first evening | First twenty minutes with one squad: ride out, take one place, hold it. When those are good, 20 to 40 players of one community against AI, one named character each, medics, capture and rescue, an officer with a map, and a front that is kept until the next evening |
 | The road | Crew an armoured car, hit a target at 1,200 m, watch what killed you |
 | The crypt | Three friends, swords, a rush of 40 enemies, loot that is still there tomorrow |
-| The depot | Lead an army of regiments, and fly down among the men at any moment, like Total War (the owner, 26 December) |
+| The depot | In the time of muskets, cannon and horses, lead an army of regiments, and fly down among the men at any moment, like Total War (the owner, 26 December) |
 
 - **Each game has a first page,** and a new one has it before any code: one sentence on why one plays it, which wins when fun and realism pull apart, how much blood it shows, what of today is still there tomorrow, and which of music, playing with friends and watching a friend it has.
   Settings and a pause menu are in every game.

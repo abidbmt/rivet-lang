@@ -6,7 +6,7 @@ use fighter.{Fighter, body_of, kind_of, start}
 use foes.{minds}
 use items.{ITEMS}
 use kinds.{kind_named}
-use map.{HIGH, free, in_wall, is_stone, middle, square, walls_before}
+use map.{HIGH, free, in_wall, is_stone, middle, square}
 use numbers.{MANNERS, METRE}
 use pack.{Pack, item_named}
 
@@ -199,12 +199,11 @@ test("each control does something, and more of it does more") {
 }
 
 client {
-    always("the camera is in the open, in a pillar or in the wall it looks out of, between the floor and the roof", || {
+    always("the camera is in no wall, and between the floor and the roof", || {
         let me = screen.own() ?? return nil
         let _ = screen.place(me) ?? return nil
-        let eye = workspace.CurrentCamera!.CFrame
-        let at = eye.Position
-        if at.Y > 0 and at.Y < HIGH and (not in_wall(square(at.X), square(at.Z)) or walls_before(at, eye.LookVector).len() > 0) { nil } else { "{at / METRE}, behind {who(me)}" }
+        let at = workspace.CurrentCamera!.CFrame.Position
+        if at.Y > 0 and at.Y < HIGH and not in_wall(square(at.X), square(at.Z)) { nil } else { "{at / METRE}, behind {who(me)}" }
     })
 
     always("every sound is as loud as a number says", || {

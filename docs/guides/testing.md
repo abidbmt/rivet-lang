@@ -541,7 +541,7 @@ Where the stand-in can't say what Roblox does, such as where a loose part falls,
 A test's side has what goes wrong on some players' machines:
 
 - **Frames of 0 seconds,** as Roblox may give: the first three, and three more half a second on. The next frame has their time. So a speed that divides by `dt` without asking whether it is 0 fails its test.
-- **No memory left** for a mesh the game makes itself: `AssetService.CreateEditableMesh` gives one to a test's first player and `nil` to the second, and so on in turn. A picture, `CreateEditableImage`, is always `nil`.
+- **No memory left** for a mesh the game makes itself: `AssetService.CreateEditableMesh` gives one to a test's first player and `nil` to the second, and so on in turn. The first has room for 8 that aren't destroyed yet, and gets `nil` for a ninth, as in Studio on a PC: [`mesh_part`](loading.md#a-shape-the-game-works-out-itself) waits its turn. A picture, `CreateEditableImage`, is always `nil`.
 - **A mesh too large for Roblox.** `CreateMeshPartAsync` refuses one wider than 2,048 studs, with more than 60,000 corners or 20,000 triangles, or without a face, in Roblox's words. `rivet place` names one from a file: [What Roblox doesn't tell you](traps.md#the-ground-ends-too-early).
 
 What to know besides:

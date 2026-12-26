@@ -1,4 +1,4 @@
-use rivet.loading.{breathe}
+use rivet.loading.{breathe, load}
 use mesh.{Sheet, Side, lay}
 use shapes.{copied, far_shape, turns}
 use squares.{face}
@@ -314,7 +314,12 @@ pub fn trees_beyond(hills: Hills) -> [Grown] {
 
 pub client fn draw_hills(into: Folder, hills: Hills) {
     for from in strips() {
-        await lay(into, "Hills", ground_beyond(hills, from), "Turf")
+        let ground = ground_beyond(hills, from)
+
+        load() {
+            await lay(into, "Hills", ground, "Turf")
+        }
+
         await breathe()
     }
 

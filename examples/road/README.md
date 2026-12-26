@@ -39,7 +39,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [holds.rivet](holds.rivet) | What always holds on the road, asked while it is tested and played |
 | [laid.rivet](laid.rivet) | The test that measures every piece of the ground before Roblox does |
 | [sighted.rivet](sighted.rivet) | The test that no grass stands right before a gunner's sight |
-| [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
+| [world.rivet](world.rivet), [meadows.rivet](meadows.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, the grass of all its fields, what grows close to the eye besides, and the dust behind a car |
 | [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
 | [wreck.rivet](wreck.rivet) | Where the turret flies when the shells in a vehicle blow up, and how it lies across the hull |

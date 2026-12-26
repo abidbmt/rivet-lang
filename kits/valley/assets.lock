@@ -202,8 +202,8 @@ id = 80437344490636
 
 [[asset]]
 file = "art/ground.glb"
-hash = "2a128b361e1c5436e1686e96e3925162c63fc24a9ea4f09657ef3621e105c6aa"
-id = 87095963151427
+hash = "b97d7e0e9529adba1e7363011d203f69063aa25fd87e3a2c0549e83f6f7b5399"
+id = 124678246738178
 
 [[asset]]
 file = "art/grown.glb"

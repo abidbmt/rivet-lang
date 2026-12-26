@@ -1,20 +1,18 @@
-use carriage.{Carriage, build_of, standing, straps_of}
+use carriage.{Carriage, build_of, standing, strap}
 use feet.{Feet, Goes, print_of, step}
 use kinds.{Kind}
 use numbers.{METRE}
 use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Print, Wants, hand_of, lowered, posed, print_between, print_in}
 use rivet.melee.{Fighting}
 use rivet.spring.{eased}
-use rivet.steps.{hips_turned}
+use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at}
 
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
 -- they go. Nothing here is an Instance, so a test can look at it.
 
--- Where the right hand of somebody who walks is in the middle of its swing, off the shoulders, in hundredths of a metre,
--- and how much of that swing is left with a sword in it, and with a board on the arm.
-let HANGS = Vector3(26, -42, 8)
-let SWORD = 0.45
-let BOARD = 0.75
+-- When in a stride the right hand is furthest ahead, as `rivet.steps` says it of the hips and the shoulders: a little
+-- after the shoulders.
+let ARMS = Vector2(26, -20)
 
 -- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
 let LIES_IN = 0.18
@@ -31,7 +29,6 @@ pub struct Figure {
 
     -- How far the hips are down for the feet to reach the ground.
     low: number = 0
-    sinking: number = 0
     elbows: Elbows = Elbows()
 
     -- How much the feet are those of somebody who lies, 0 to 1, and where those were last.
@@ -72,7 +69,7 @@ pub struct Figure {
 
         -- Whoever goes leans that way, and more as they set out, or back as they stop.
         let pushes = self.gains / METRE * 0.018
-        let leans = if pushes.Magnitude > 0.2 { pushes.Unit * 0.2 } else { pushes }
+        let leans = self.speed / METRE * 0.022 + if pushes.Magnitude > 0.2 { pushes.Unit * 0.2 } else { pushes }
         let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(leans))
         let row = self.carriage.row.copy()
         let sword = self.carriage.sword.copy()
@@ -81,6 +78,8 @@ pub struct Figure {
 
         let other = if build.haft > 0 {
             Hold(at: sword.at - sword.way * build.haft, way: sword.way)
+        } else if kind.kit.shield > 0 {
+            strap(shield)
         } else {
             Hold(at: hand_of(build, self.carriage.balanced(row, fighting, dt), 10, self.carriage.lies), way: Vector3.yAxis)
         }
@@ -104,10 +103,7 @@ pub struct Figure {
             self.feet.there = false
         }
 
-        -- As a weight on bent knees goes down and up again, never with a jolt.
-        let (sinks, speed) = hips_turned(lowered(build, row, left, right) - self.low, self.sinking, 22, math.huge, dt)
-        self.low += sinks
-        self.sinking = speed
+        self.low = math.lerp(lowered(build, row, left, right), self.low, math.exp(-16 * dt))
 
         let pose = posed(
             build,
@@ -115,8 +111,6 @@ pub struct Figure {
                 row: row,
                 sword: sword,
                 other: other,
-                shield: shield,
-                straps: straps_of(kind),
                 left: left,
                 right: right,
                 jolt: lean,
@@ -131,7 +125,7 @@ pub struct Figure {
         self.elbows.right = pose.joints[RIGHT_ARM].UpVector * -1
         self.elbows.stays = math.exp(-28 * dt)
         let fist = pose.joints[RIGHT_GRIP]
-        Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: pose.shield)
+        Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield)
     }
 
     -- The chest breathes and the weight goes from foot to foot. Walking, the hips go where the feet go, over the foot that
@@ -157,24 +151,34 @@ pub struct Figure {
             return CFrame(0, 0.005 * breath * metre, 0)
         }
 
-        -- The body goes as that of the one who was recorded, on top of how this one carries himself.
-        let goes = self.feet.gait.row
+        let runs = self.feet.running
+        let round = self.feet.cycle * 2 * math.pi
+        let high = rise_at(self.feet.cycle, self.speed.Magnitude / METRE) * 100 * walks
+        row[1] += math.lerp(2.6, 1.2, runs) * in_step(round, SWAYS, runs) * walks
+        row[2] += high - math.lerp(1, 3, runs) * walks
+        row[5] += math.lerp(8, 12, runs) * in_step(round, HIPS_TURN, runs) * walks
+        row[6] += math.lerp(6, 5, runs) * in_step(round, HIPS_TIP, runs) * walks
+        row[7] -= math.lerp(1.5, 3, runs) * math.cos(2 * round - 0.5) * walks
+        row[9] -= math.lerp(3, 2, runs) * in_step(round, HIPS_TIP, runs) * walks
 
-        for k in 1..9 {
-            row[k] += goes[k] * walks
-        }
+        let shoulders = math.lerp(8, 20, runs) * in_step(round, SHOULDERS, runs) * walks
+        row[8] += shoulders
 
-        -- His hands were empty: what ours hold swings less.
-        let swings = loose * walks * metre / 100
-        let right = Vector3(goes[13] - HANGS.X, goes[14] - HANGS.Y, goes[15] - HANGS.Z) * swings
-        let left = Vector3(goes[10] + HANGS.X, goes[11] - HANGS.Y, goes[12] - HANGS.Z) * swings
-        let rides = Vector3(goes[1], goes[2], goes[3]) * (walks * metre / 100)
-        sword.at += rides + right * SWORD
-        sword.way = (sword.way + Vector3(0, right.Y, right.Z) * (0.4 / metre)).Unit
-        row[10] += left.X / metre * 60
-        row[11] += left.Y / metre * 60
-        row[12] += left.Z / metre * 60
-        CFrame.fromOrientation(0, goes[8] / 100 * walks, 0) + rides + left * BOARD
+        -- Slow steps move the arms less.
+        let pumps = loose * math.min(self.speed.Magnitude / metre / 2, 1)
+        let late = in_step(round, ARMS, runs) * walks * pumps
+        let bounce = math.cos(2 * round - 2 * math.pi * self.feet.down - 1.1) * walks * pumps
+        let high = Vector3(0, 0.01 * high, 0)
+        let up = math.lerp(0.055, 0.11, runs)
+        let ahead = math.lerp(0.07, 0.14, runs)
+        sword.at += (high + Vector3(-math.lerp(0.02, 0.055, runs) * late, up * late - 0.014 * bounce, -ahead * late)) * metre
+        sword.way = (sword.way + Vector3(-0.08 * late, 0.05 * late - 0.03 * bounce, 0.14 * late)).Unit
+
+        -- A free hand swings further than one with a board on its arm.
+        row[11] -= 6 * late
+        row[12] += 9 * late
+        let carried = (high + Vector3(-0.01 * late, -0.5 * up * late - 0.012 * bounce, 0.36 * ahead * late)) * metre
+        CFrame.fromOrientation(0.04 * late, shoulders / 100, 0.05 * late) + carried
     }
 }
 
