@@ -27,7 +27,7 @@ fn hand(yaw: number, pitch: number = -10) -> CFrame {
 -- What a camera did while somebody walked and turned.
 struct Watched {
     mine: Behind = Behind()
-    far: number = CAMERA_NEAR
+    far: number
     last: Vector3? = nil
 
     -- Seconds in a wall, or with one between it and the player, and seconds without them in the picture.
@@ -121,7 +121,7 @@ test("who turns to and fro in a passage has a camera that rests, in no wall, and
     -- As somebody did who then wrote that the camera is unstable: from one wall of a passage to the other and along it, with
     -- half turns between, in 16 seconds.
     for (pitch, mirrored) in [(-10, 1), (-20, -1), (5, 1)] {
-        let watched = Watched()
+        let watched = Watched(far: CAMERA_NEAR)
         var feet = at(17.7, 33.3)
 
         for i in 0..16 * 60 {
@@ -188,7 +188,7 @@ test("on a run through the doors and passages the camera is in no stone, and goe
                     let start = if back { to } else { from } + side * off
                     let goes = if back { -ahead } else { ahead }
                     let straight = math.deg(math.atan2(-goes.X, -goes.Z))
-                    let watched = Watched()
+                    let watched = Watched(far: CAMERA_NEAR)
 
                     for i in 0..math.floor((to - from).Magnitude / paces.run * 60) {
                         let feet = free(start + goes * (paces.run * i / 60), OFF_WALLS)
