@@ -1,6 +1,7 @@
 -- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.
--- Roblox 0.751.0.7511598 (version-f4c79f07a7ec40d0): Roblox's API dump of that build,
--- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.
+-- Roblox 0.751.0.7511605: Roblox's API dump of that build, from the Roblox-Client-Tracker,
+-- and Roblox Creator Documentation (github.com/Roblox/creator-docs) of Studio 0.751.0.7511598,
+-- CC BY 4.0, Roblox Corporation.
 
 class Accessory Accoutrement creatable
   prop AccessoryType: Enum.AccessoryType

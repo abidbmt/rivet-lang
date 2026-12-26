@@ -474,6 +474,8 @@ client fn ready_for(player: AudioPlayer, file: string) {
 }
 ```
 
+In a fight a sound loses its start for a second reason. Roblox's sound engine takes its orders one after another, and each sound that begins deep in a long file holds it up. With 60 sounds a second at the beginning of a file, a shot beside them lost up to 61 ms, and with 60 a second at 200 seconds into it up to 278. So keep files short, and put what is heard most often at the front.
+
 It takes ears to check, or a recording laid over the file.
 
 Seen: 2026-12-26, Roblox Studio on Windows

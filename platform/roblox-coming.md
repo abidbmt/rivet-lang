@@ -45,7 +45,8 @@ Until 25 December 2026 the watch asked only what the language can do with an ite
 |---|---|---|---|
 | A color table for the whole picture: `ColorCorrectionEffect.ColorLutContent`, 1024 x 32, also from an `EditableImage`, and `ColorLutIntensity` | 748, 750 | Pending | can be set |
 | Lamps that fade as real ones do: `Lighting.LightAttenuationMode = Realistic` | 748 | Pending | can be set, `Legacy` unless said |
-| `Lighting.AmbientOcclusionIntensity`, 0 to turn it off | 750 | Pending | stays at 1 |
+| `Lighting.AmbientOcclusionIntensity`, 0 to turn it off | 750 | Pending | can be set (asked again on 2026-12-26; the day before it was written here as staying at 1) |
+| A clear, glossy coat over a paint, as on a car or a glazed pot: `SurfaceAppearance.CoatWeight`, `CoatRoughness`, `CoatColor`, `CoatDarkening`. And one set of pictures for several finishes: `RoughnessScale`, `MetalnessScale`, `SpecularWeight`. And darker seams: `OcclusionMapContent`, `MicroOcclusionStrength` | [t/5027583](https://devforum.roblox.com/t/5027583) | Early access since 2026-12-11, by application, in Studio alone; a place edited there can't be opened by others | not there (2026-12-26) |
 | Decals that glow by a mask: `Decal.EmissiveMaskContent`, `EmissiveStrength`, `EmissiveTint` | 736 | Pending | can be set |
 | Few particles are no longer thinned out at low graphics levels | 729 | Pending | |
 | Tweens of colors go through linear light, so a color halfway looks different | 746 | Pending | |

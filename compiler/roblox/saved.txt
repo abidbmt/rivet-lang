@@ -1,4 +1,4 @@
--- Roblox 0.751.0.7511598: each property a place file holds, as `Class Property type`, the type
+-- Roblox 0.751.0.7511605: each property a place file holds, as `Class Property type`, the type
 -- it is saved as. Written by tools/roblox-api.py; do not edit.
 Accessory AccessoryType Enum.AccessoryType
 AccessoryDescription AccessoryType Enum.AccessoryType
