@@ -16,8 +16,10 @@
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 49 joints.
 
 use rivet.effect.{Burst, Effect, Flare, Happening, SMOKE, Scar, puff, show}
+use rivet.figure.{GRIP}
 use rivet.metre.{METRE}
-use rivet.rifle.{Arms, FreeHand, Grip, Gun, Rifle, Shooting}
+use rivet.reload.{FRONT}
+use rivet.rifle.{Arms, FreeHand, Grip, Gun, MIDDLE, Rifle, Shooting}
 use rivet.scope.{Scope}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
 use rivet.spring.{Spring, settled}
@@ -254,6 +256,28 @@ client fn reach(joints: [CFrame], arm: int, shoulder: Vector3, slack: Vector3) {
     joints[arm + 2] = below.Inverse() * hand
 }
 
+-- Where an arm of the hands' model has its wrist.
+client fn wrist(joints: [CFrame], arm: int) -> CFrame {
+    joints[arm] * joints[arm + 1] * joints[arm + 2]
+}
+
+-- An arm whose wrist is `there`, and whose forearm comes from another body's elbow.
+client fn put_arm(joints: [CFrame], arm: int, there: CFrame, elbow: Vector3) {
+    let was = joints[arm] * joints[arm + 1]
+    let hand = was * joints[arm + 2]
+    let goes = there * hand.Inverse() * was
+    let from = goes.Position - there.Position
+    let to = elbow - there.Position
+    let below = CFrame(there.Position + to.Unit * from.Magnitude) * swung(from, to) * goes.Rotation
+    joints[arm + 1] = joints[arm].Inverse() * below
+    joints[arm + 2] = below.Inverse() * there
+}
+
+-- The part of a turn that goes about the forearm.
+client fn about_forearm(turn: CFrame) -> CFrame {
+    CFrame.Angles(0, 2 * math.atan2(-turn.LookVector.X - turn.RightVector.Z, 1 + turn.RightVector.X + turn.UpVector.Y - turn.LookVector.Z), 0)
+}
+
 client fn name_of(grip: Grip) -> string {
     match grip {
         Ready => "Ready"
@@ -335,6 +359,49 @@ pub struct Hand {
     lies: CFrame = CFrame()
     looked: number = os.clock()
 
+    -- The joints as shown, and how a soldier's wrists lie against the hands' own: turned about the forearm.
+    shows: [CFrame] = []
+    turns: (CFrame, CFrame) = (CFrame(), CFrame())
+
+    -- The gun as `rivet.figure` has it, and a soldier's wrists on it, for a body whose hands these are.
+    fn on_gun(self) -> (CFrame, CFrame, CFrame) {
+        let at = self.root.CFrame
+        let (left, right) = self.turns
+        (self.lies * MIDDLE.Inverse(), at * wrist(self.shows, LEFT_ARM) * left, at * wrist(self.shows, RIGHT_ARM) * right)
+    }
+
+    -- After `hold_up`: the gun and the gloves where a body has them, as `rivet.figure` tells the gun, the elbows and the
+    -- wrists.
+    fn follow(self, gun: CFrame, elbows: (Vector3, Vector3), wrists: (CFrame, CFrame), how: Gun) {
+        let joints = self.shows.copy()
+        let root = gun * MIDDLE * (joints[GUN] * self.rest).Inverse()
+        let (turn_left, turn_right) = self.turns
+        let (elbow_left, elbow_right) = elbows
+        let (left, right) = wrists
+        put_arm(joints, LEFT_ARM, root.ToObjectSpace(left * turn_left.Inverse()), root.PointToObjectSpace(elbow_left))
+        put_arm(joints, RIGHT_ARM, root.ToObjectSpace(right * turn_right.Inverse()), root.PointToObjectSpace(elbow_right))
+        let _ = self.lay_at(root, joints, how)
+    }
+
+    -- The model at a gun of its own frame, with these joints, and the sight on it. Where the gun lies.
+    fn lay_at(self, gun: CFrame, joints: [CFrame], how: Gun) -> CFrame {
+        self.root.CFrame = gun
+
+        for (i, bone) in self.bones.enumerate() {
+            bone.Transform = self.off[i] * joints[i]
+        }
+
+        -- A red dot shows where the gun points, wherever the eye is: it is seen along the gun's own line.
+        let there = gun * joints[GUN] * self.rest
+        self.lies = there
+        let eye = workspace.CurrentCamera!.CFrame.Position
+        let seen: Vector3 = (there * CFrame(how.lens)).PointToObjectSpace(eye)
+        let lit = Vector3(seen.X, seen.Y, 0).Magnitude < GLASS
+        self.dot.CFrame = if lit { there * CFrame(how.lens + Vector3(seen.X, seen.Y, 0.0102)) } else { CFrame(0, -500, 0) }
+        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.1105))
+        there
+    }
+
     fn clip_pose(self, arms: Arms) -> [CFrame] {
         let age = arms.since.age()
 
@@ -404,7 +471,6 @@ pub struct Hand {
 
         let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
         self.drawn = os.clock()
-        self.root.CFrame = gun
 
         if let body = shoulders {
             -- The hand with the magazine hangs on the body, and the gun works against it.
@@ -420,18 +486,9 @@ pub struct Hand {
             self.give(joints, gun, body, free, dt)
         }
 
-        for (i, bone) in self.bones.enumerate() {
-            bone.Transform = self.off[i] * joints[i]
-        }
+        self.shows = joints
 
-        -- A red dot shows where the gun points, wherever the eye is: it is seen along the gun's own line.
-        let there = gun * joints[GUN] * self.rest
-        self.lies = there
-        let eye = workspace.CurrentCamera!.CFrame.Position
-        let seen: Vector3 = (there * CFrame(how.lens)).PointToObjectSpace(eye)
-        let lit = Vector3(seen.X, seen.Y, 0).Magnitude < GLASS
-        self.dot.CFrame = if lit { there * CFrame(how.lens + Vector3(seen.X, seen.Y, 0.0102)) } else { CFrame(0, -500, 0) }
-        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.1105))
+        let there = self.lay_at(gun, joints, how)
 
         -- The flash lives 45 ms.
         let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }
@@ -682,6 +739,7 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
     let base = root.root
     let flash = carbine.Flash.Clone() as? Flash ?? return nil
     let idle = read(clips.idle)
+    let holds = pose(idle, 0)
 
     let made = Hand(
         carbine: carbine,
@@ -695,7 +753,12 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         reload: read(clips.reload),
         reload_empty: read(clips.reload_empty),
         look: read(clips.look),
-        rest: pose(idle, 0)[GUN].Inverse(),
+        rest: holds[GUN].Inverse(),
+        shows: holds,
+        turns: (
+            about_forearm(wrist(holds, LEFT_ARM).Rotation.Inverse() * (MIDDLE.Inverse() * FRONT).Rotation),
+            about_forearm(wrist(holds, RIGHT_ARM).Rotation.Inverse() * (MIDDLE.Inverse() * GRIP).Rotation),
+        ),
 
         -- So many studs wide are the marks. The hole in the middle is a quarter of that, 2.5 cm in wood: at a real one's size
         -- a mark on a wall across the room was four pixels.

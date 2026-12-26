@@ -13,19 +13,96 @@ asset struct Kit {
     @file("art/soldier.rbxm")
     soldier: Model
 
+    -- The same soldier without goggles, his stock pushed in as on the player's rifle. `MeshMine` is his body as he sees
+    -- it himself, without a head and hands, and `MeshShell` a head for its shadow: `rivet.own_body`.
+    @file("art/men/soldier.glb")
+    man: Model
+
+    -- The player's rifle, and the hands on it without sleeves.
+    @file("art/men/hands.glb")
+    hands: Model
+
     @file("art/uniforms.rbxmx")
     uniforms: Folder
 }
 
-pub client fn dressed(side: Side) -> Model {
-    let uniform = if side == .South { Kit.uniforms.Grey } else { Kit.uniforms.Brown }
-    let body = Kit.soldier.Clone()
+-- Meshes that are only looked at.
+client fn only_seen(model: Model) {
+    for part in model.GetDescendants() {
+        let part = part as? BasePart ?? continue
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.Massless = true
+    }
+}
 
-    for size in [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4] {
-        size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
-        let skin = uniform.Clone() ?? continue
-        skin.Parent = size
+client fn skin(part: Instance, like: Instance) {
+    part.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
+    let skin = like.Clone() ?? return
+    skin.Parent = part
+}
+
+client fn uniform(side: Side) -> Instance {
+    if side == .South { Kit.uniforms.Grey } else { Kit.uniforms.Brown }
+}
+
+-- What others see of a soldier. `one_body` is `Handling`'s: with it he looks as his owner sees himself.
+pub client fn dressed(side: Side, one_body: bool = false) -> Model {
+    let body = if one_body { of_one(["MeshMine", "MeshShell"]) } else { Kit.soldier.Clone() }
+
+    for size in ["MeshBody1", "MeshBody2", "MeshBody3", "MeshBody4"] {
+        skin(body.FindFirstChild(size) ?? continue, uniform(side))
+    }
+
+    if one_body {
+        for part in ["MeshGun", "MeshMagazine"] {
+            skin(body.FindFirstChild(part) ?? continue, Kit.uniforms.Rifle)
+        }
     }
 
     body
+}
+
+-- The one soldier, without some of his meshes.
+client fn of_one(without: [string]) -> Model {
+    let body = Kit.man.Clone()
+
+    for part in without {
+        body.FindFirstChild(part)?.Destroy()
+    }
+
+    only_seen(body)
+    body
+}
+
+-- The player's own body, for `rivet.own_body`.
+pub client fn own_dress(side: Side) -> Model {
+    let body = of_one(["MeshBody1", "MeshBody2", "MeshBody3", "MeshBody4", "MeshGun", "MeshMagazine"])
+    skin(body.FindFirstChild("MeshMine") ?? body, uniform(side))
+    body
+}
+
+-- The hands of a carbine lose their sleeves: `rivet.own_body` has them. Before `take_up`.
+pub client fn bare_hands(carbine: Instance) {
+    let hands = Kit.hands.Clone()
+    let sleeved = carbine.FindFirstChild("Hands") ?? return
+
+    for part in [hands.MeshArms, hands.MeshLens, hands.MeshGun] {
+        let was = (sleeved.FindFirstChild(part.Name) as? BasePart) ?? continue
+        part.Material = was.Material
+        part.Transparency = was.Transparency
+        part.Reflectance = was.Reflectance
+        part.Color = was.Color
+        part.CastShadow = part.Name != "MeshLens"
+
+        if let look = was.FindFirstChildOfClass("SurfaceAppearance") {
+            skin(part, look)
+        }
+    }
+
+    only_seen(hands)
+    hands.Name = "Hands"
+    sleeved.Destroy()
+    hands.Parent = carbine
 }

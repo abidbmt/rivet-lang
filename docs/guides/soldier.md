@@ -605,6 +605,27 @@ client fn draw(dt: number) {
 
 The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. The library puts a Humanoid into it that does nothing: [without one](traps.md#people-on-bones-make-single-frames-long) a fight has longer frames. [The farm's](../../kits/war/art/soldier.rbxm) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../kits/war/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.rbxm` in [the kit's credits.toml](../../kits/war/credits.toml), and of `others.rivet` in [the farm's](../../examples/farm/credits.toml).
 
+## Your own body
+
+Look down, and there you are: `rivet.own_body` draws the player the very body that others see of them, with their own rifle and gloves on it. It isn't on yet in our games: `Handling.one_body` turns it on, and `as_one()` gives the numbers that belong to it.
+
+```rivet,piece
+use rivet.own_body.{draw_own, own_body}
+use rivet.person.{Stance}
+
+client let me = own_body(Bodies.own.Clone()!)
+
+-- In every frame, once `hand.hold_up` has put the rifle where the eye wants it.
+client fn draw_me(near: Near, eye: CFrame, feet: Vector3, dt: number) {
+    let stance = Stance(feet: feet, near: near.person(), how: numbers)
+    let _ = draw_own(me, stance, field, eye, hand, dt)
+}
+```
+
+- The model is the same soldier with two meshes: `MeshMine`, without head and hands, and `MeshShell`, a closed head that only the shadow shows ([why](traps.md#your-own-head-is-in-the-way-or-your-shadow-has-none)).
+- The gun stays where the hand holds it, for the shots leave there. The arms reach for it, and the chest hangs from the eye.
+- Who falls takes the rifle along. `draw_own` gives the pose, and its fifth joint is the head, for a camera that falls too.
+
 ## A ground of your own
 
 Hills, or a truck that drives by, are no boxes in a list. `walk` takes any struct that is a `Ground`: it says whether something is in the way, how high the floor is, and where a body comes free. `out_of` does the last for one box that is tilted or moves:

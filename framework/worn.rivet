@@ -62,8 +62,10 @@ pub struct Worn {
 
     -- Shows the mesh that so many pixels a metre need.
     fn size_for(self, pixels: number) {
-        let size = size_of(pixels)
+        self.show_size(size_of(pixels))
+    }
 
+    fn show_size(self, size: int) {
         if size != self.size {
             if self.size > 0 {
                 self.sizes[self.size].Transparency = 1
@@ -94,6 +96,8 @@ pub struct Worn {
 -- Seconds in which the limbs go over from one way of going to another, far away.
 let MIX = 0.15
 
+client let SIZES = ["MeshBody1", "MeshBody2", "MeshBody3", "MeshBody4"]
+client let HOLDS = ["MeshGun", "MeshMagazine"]
 client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "RCollar", "RArm", "RFore", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe", "Gun", "Magazine"]
 client var worn: [int: Worn] = [:]
 
@@ -139,12 +143,11 @@ client fn pack_alone(body: Model) {
     }
 }
 
-client fn dress(body: Model) -> Worn {
+pub client fn dress(body: Model, sizes: [string], holds: [string]) -> Worn {
     let root = (body.FindFirstChild("RootPart") as? BasePart)!
-    let sizes = [1, 2, 3, 4].map(|size| (body.FindFirstChild("MeshBody{size}") as? BasePart)!)
-    let made = Worn(model: body, root: root, sizes: sizes, holds: [])
+    let made = Worn(model: body, root: root, sizes: sizes.map(|name| (body.FindFirstChild(name) as? BasePart)!), holds: [])
 
-    for name in ["MeshGun", "MeshMagazine"] {
+    for name in holds {
         made.holds.push(body.FindFirstChild(name) as? BasePart ?? continue)
     }
 
@@ -178,7 +181,7 @@ pub client fn is_shown(id: int) -> bool {
 -- `MeshBody4`, the finest first. A `MeshGun` and a `MeshMagazine` in it are seen when the body is.
 pub client fn wear(id: int, body: Model) {
     dressed += 1
-    worn[id] = dress(body)
+    worn[id] = dress(body, SIZES, HOLDS)
 }
 
 -- One soldier as worked out for this frame, at so many pixels a metre.
@@ -271,7 +274,7 @@ fn between(from: [CFrame], to: [CFrame], share: number) -> [CFrame] {
 }
 
 -- What the bones are set to for a pose, against a place that `back` takes off.
-fn bones_of(man: Worn, pose: Pose, back: CFrame) -> [CFrame] {
+pub fn bones_of(man: Worn, pose: Pose, back: CFrame) -> [CFrame] {
     let bones: [CFrame] = []
 
     for (i, joint) in pose.joints.enumerate() {
