@@ -91,7 +91,7 @@ end
 | `falls` | decibels it loses each time the distance doubles | 3.6 |
 | `says` | how much it matters: `.Little`, `.Some`, `.Much` or `.Danger` | `.Little` |
 | `warns` | metres: nearer than this it says `.Much`, as a step behind you does | 0 |
-| `hushes` | by how many decibels all else gives way to it for a moment, as to a shot | 0 |
+| `hushes` | by how many decibels all else gives way to it for a moment, as to a shot: at most 10 | 0 |
 | `hush_others` | as a `.Danger`: the others hush for it, and it is louder the more of them there are | `true` |
 | `between_walls`, `in_room` | the recording that plays instead between walls under the sky, and in a room | |
 
@@ -126,13 +126,13 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 A real shot is nearly dry beside the gun, and far off its echo is much of what is left. So let the shot fall by more than its echo: `falls: 5` on `near`, `mid` and `far`, and `falls: 2` on a quiet `rings`. [What a game sounds like](../../examples/sound.md) has the numbers of real ones.
 
-A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
+A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is. [Who gives way](#who-gives-way) says how far and how often.
 
-That is right for what comes now and then. A growl before each enemy's blow comes every second in a crowd, and the others would be hushed nearly all the time: give it `hush_others: false`. It still always plays.
+That is right for what comes now and then. A growl before each enemy's blow comes every second in a crowd: give it `hush_others: false`. It still always plays, and nothing gives way to it.
 
 ## The player's own shot
 
-It is the loudest thing they hear, and speakers can go no louder. So all else gives way to it: with `hushes: 14` the steps, the wind and the engine are 14 decibels quieter as it begins, and are back within a second. The farther off a shot is, the less gives way to it.
+It is the loudest thing they hear, and speakers can go no louder. So all else gives way to it: with `hushes: 10` a far step, the wind and the engine are 10 decibels quieter as it begins, and are back within a third of a second. The farther off a shot is, the less gives way to it.
 
 What rings after a shot is the place's, not the gun's. A tail names the recording for each:
 
@@ -292,11 +292,28 @@ client fn struck(wolf: int) {
 - **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. Recorded on real Roblox, a computed listener with a person's limits pointed within 15 degrees at 35 of 40 shots and 15 of 20 people walking; with Roblox's own sound, at 8 and 1.
 - **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none. Sound bends round an edge, so whoever steps behind a corner gets duller little by little. For that, give their sounds the same `by`.
 - **Rooms.** A closed room rings, by its size, and through a door the ring changes little by little. What one can walk through is neither its wall nor its roof. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
-- **What matters plays.** At most 24 sounds from a place play at once, and 8 in the player's own head. A new one takes the place of the one that says least, which fades in a quarter of a second: an echo that stops at once is heard to stop. `says` counts first, and then how loud it is.
+- **What matters plays.** At most 24 sounds from a place play at once, and 16 in the player's own head. A new one takes the place of the one that says least, which fades in a quarter of a second: an echo that stops at once is heard to stop. `says` counts first, and then how loud it is.
 
 `sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
 
 `sound_out` is the fader all of it comes out of. A volume of one kind is `set_loud(.Voice, 0.5)`: a recording is an `.Effect` until its `kind` is `.Voice` or `.Music`. [Settings](settings.md) gives both to the player. Music that follows the game is [a guide of its own](music.md).
+
+## Who gives way
+
+One sound may turn others down only so far, or in a fight nothing else is heard:
+
+| | |
+|---|---|
+| who turns others down | a `.Danger`, such as a bullet that passes the player, and what `hushes` |
+| how far | a `.Danger` by 8 decibels; no sound by more than 10, which is half as loud to an ear; two at once don't add up |
+| who gives way | what says `.Little` gives way in full, `.Some` by 0.6 of it, `.Much` not at all, nor does what `hushes` itself |
+| how long | from the moment it is heard, a tenth of a second, and two thirds of the way back 0.12 seconds later |
+| how often | for a `.Danger`, every half second at most: the next bullet plays as loud as ever, and turns nothing down |
+| how loud | a `.Danger` is up to 2.8 times itself among many sounds, but never over 0.9: past 1 the limiter at the end would turn everything down for it |
+
+Before, a `.Danger` turned the rest down to a quarter for 0.2 seconds, each time, and it took a second to come back. In 17 seconds under fire, 23 of 100 sounds then began at under half their loudness, now 3 of 100. While the player shot too, it was 56 of 100, now 15. That was counted by these rules from what a player's game had asked for. What it cost: a computed listener told left from right for 90 of 100 shots at the player, where it was 97.
+
+What other games do: [Battlefield](https://www.ea.com/frostbite/news/how-hdr-audio-makes-battlefield-bad-company-go-boom) lets the loudest sound decide which quiet ones play at all. [Wwise](https://www.gamedeveloper.com/audio/hdr-audio-in-wwise-best-practices-so-far-) lets only the first 3 to 6 decibels of a loud sound turn others down, never its tail, so that nothing pumps. [Overwatch](https://pcgamer.com/how-overwatch-uses-sound-to-pinpoint-threats-you-cant-see) sorts by who threatens you, and dims the rest. None of them says by how many decibels: these numbers were tried here.
 
 ## In a test
 
