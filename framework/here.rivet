@@ -29,6 +29,7 @@ use rivet.act.{Host, RATE, Rules, Screen}
 use rivet.sending.{Sending}
 use rivet.sound.{HeardSound, heard}
 use rivet.steer.{turn_on}
+use rivet.stored.{at_close}
 use rivet.witness.{ScenePiece, Witness, witness_of}
 
 let MARK = "RIVET-HERE"
@@ -359,7 +360,14 @@ struct HereWork {
     -- The most it took of one frame, in seconds.
     most: number = 0
 
+    -- The game closes: the rest goes in one frame.
+    hurries: bool = false
+
     fn next_frame(self) {
+        if self.hurries {
+            return
+        }
+
         self.most = math.max(self.most, os.clock() - self.began)
         await task.wait()
         self.began = os.clock()
@@ -448,6 +456,23 @@ fn until_now(list: [HereWrong]) -> [HereWrong] {
 if RunService.IsStudio() {
     on LogService.MessageOut |text, kind| {
         went_wrong(wrong, text, kind)
+    }
+}
+
+-- What is being written down. Who stops the game right after a press loses nothing of the server's.
+let writing: [HereWork] = []
+
+if works() {
+    at_close() {
+        for work in writing {
+            work.hurries = true
+        }
+
+        let since = os.clock()
+
+        while writing.len() > 0 and os.clock() - since < 5 {
+            await task.wait()
+        }
     }
 }
 
@@ -567,6 +592,7 @@ pub struct Moments[N, O, K, H, E] {
         -- The witness has a step once all things were looked at.
         await task.wait(math.max(asked + after + 0.2 - os.clock(), 0))
         work.began = os.clock()
+        writing.push(work)
         let till = math.min(pressed + math.floor(after * RATE), witness.last())
         let first = math.max(till - long, witness.first())
 
@@ -617,6 +643,7 @@ pub struct Moments[N, O, K, H, E] {
         -- A game with several arenas names each in its rules, so each has a part of its own.
         let name = self.host.rules.name
         await print_part(work, id, if name == "act" { "server" } else { "server_{name}" }, about, bytes.join(""), came, asked)
+        writing.retain(|one| one != work)
     }
 
     -- One thing's tape from one step to another.
@@ -726,6 +753,9 @@ client var line: Rich = ""
 client var asks = false
 client var lines = 0
 client var kept_so_far = 0
+
+-- How many moments are still being written down here.
+client var keeping = 0
 
 client fn hear_new(now: number) {
     let place = sounds.len() + 1
@@ -843,6 +873,7 @@ client fn last_rows(since: number) -> string {
 }
 
 client fn keep_mine(id: string, seconds: number, after: number) {
+    keeping += 1
     let asked = os.clock()
     await task.wait(after)
     let work = HereWork()
@@ -897,6 +928,7 @@ client fn keep_mine(id: string, seconds: number, after: number) {
 
     let about = "place={game.Name} version={workspace.GetAttribute("Version") ?? "none"} frames={frames}"
     await print_part(work, id, "screen", about, bytes.join(""), came_here, asked)
+    keeping -= 1
 }
 
 -- So high above the bottom that it lies over nobody's bars there.
@@ -974,6 +1006,12 @@ client fn ask_word(id: string, keys: InputContext?) {
     -- Escape leaves it as Enter does, so what was typed is kept either way.
     if box.Text != "" {
         await print_part(HereWork(), id, "word", "", string.sub(box.Text, 1, 500), came_here, os.clock())
+
+        -- The sign says "kept" once the moment is too, since the game may be stopped then.
+        while keeping > 0 {
+            await task.wait()
+        }
+
         line = "Kept, with your words."
         lines += 1
         await task.wait(SAYS)
