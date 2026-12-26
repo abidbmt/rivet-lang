@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use rivet.eye.{Eye, eye_at, eye_now}
 use rivet.bullet.{Round, fly, shot}
-use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, free_hand, gun_at, handle, head_of as moves_head, shoulders_at}
+use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, free_hand, gun_at, handle, head_of as moves_head, laid_on, shoulders_at}
 use rivet.spring.{Spring, eased}
 use rivet.walk.{WalkHands, Walker}
 use rivet.window.{fit, room}
@@ -1158,7 +1158,7 @@ client fn look_through(now: Showing, take: Take, id: int, side: Side, body: Stan
         let lower = eye * low * eye.Inverse()
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + take.held
-        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, near.body, hold, numbers.man), free_hand(eye, near.body, hold, numbers.man))
+        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, near.body, hold, numbers.man), laid_on(free_hand(eye, near.body, hold, numbers.man), field, near.body))
         let _ = wear(side, body, eye, dt)
         hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)

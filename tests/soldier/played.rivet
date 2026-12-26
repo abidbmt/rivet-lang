@@ -4,7 +4,7 @@ use rivet.act.{RATE}
 use rivet.gaits.{make_steps, pace_of, step_of}
 use rivet.hands.{flash}
 use rivet.person.{Person}
-use rivet.rifle.{Aiming, Arms, FreeHand, Handling, Hold, carried, free_hand}
+use rivet.rifle.{Aiming, Arms, FreeHand, Handling, Hold, carried, free_hand, laid_on}
 use rivet.walk.{Limits, WalkHands, Walker, walk}
 use arena.{arena, screen}
 use field.{Field, METRE, field}
@@ -349,6 +349,15 @@ test("the left hand bears on the way down and up, and is on the gun in a crawl, 
 
         last = free
     }
+
+    -- On a stone it is as high as the stone, and over a hole no deeper than an arm reaches.
+    body.prone = 0.5
+    let flat = free_hand(CFrame(body.eye(body.at, 0, how.walking)), body, hold, how)
+    let place = flat.at.Position / METRE
+    let stony: Field = Boxes(ground: .Grass, stops: |_| true)
+    stony.box(place.X, 0, place.Z, wide: 0.3, high: 0.15, deep: 0.3, stuff: .Wall)
+    expect(math.abs(laid_on(flat, ground, body).at.Y - flat.at.Y) < 0.001)
+    expect(math.abs(laid_on(flat, stony, body).at.Y - flat.at.Y - 0.15 * METRE) < 0.001)
 
     print("the hand bears {bore}, and comes and goes by {jumps} a step")
     expect(bore > 0.9 and jumps < 0.2)

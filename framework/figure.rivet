@@ -19,7 +19,7 @@
 -- figure of your own, one frame after another.
 
 use rivet.metre.{METRE}
-use rivet.rifle.{Gun, Hold, MIDDLE, free_hand, gun_at, pushed_up, seen_hold, shoulders_at}
+use rivet.rifle.{Gun, Hold, MIDDLE, free_hand, gun_at, laid_on, pushed_up, seen_hold, shoulders_at}
 use rivet.spring.{Spring, eased, settled}
 use rivet.upper.{OFF_KNEE, Crawl, Way, elbow_down, on_wall, over_elbows}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, in_step, rise_at, run_share}
@@ -1182,7 +1182,7 @@ fn hold_up[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number)
             figure.pose.magazine = handle(body.how.gun, near, goals)
         }
 
-        let free = free_hand(eye, near.body, hold, body.how, over.feet)
+        let free = laid_on(free_hand(eye, near.body, hold, body.how, over.feet), field, near.body, over.feet)
         goals.left = goals.left.Lerp(free.at, free.by)
         ease(figure, goals, does(near, grasp != nil), dt)
     }
