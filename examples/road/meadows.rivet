@@ -1,14 +1,18 @@
 use valley_kit.mesh.{Sheet}
-use valley_kit.sward.{Sward, sow}
+use valley_kit.sward.{LONG, Sward, sow}
 use fields.{land_at}
 use ground.{Valley}
 use numbers.{ROAD, SIDE}
 
 -- The grass of all fields, near and far. It always stands, whoever looks and through whatever: only within a stone's throw
--- does grass.rivet plant tufts between its rows.
+-- does grass.rivet plant more between it.
 
-let APART = 2.5         -- metres from one row to the next: a man's eye finds little ground between them from 40 metres on
-let LONG = 3.6          -- metres
+-- It grows in short bent rows, this many metres from one to the next. A man's eye, which looks along the ground, finds
+-- little bare ground between them from 25 metres on.
+let APART = 2.7
+
+-- Metres from the road's middle, to where its ditch and its shoulder reach.
+let BESIDE = 13
 
 fn sward_at(valley: Valley, x: number, z: number) -> Sward? {
     match land_at(valley, x, z) {
@@ -23,11 +27,6 @@ fn sward_at(valley: Valley, x: number, z: number) -> Sward? {
     }
 }
 
--- Whether grass grows there: on neither the road nor the stream's bed.
-fn is_green(valley: Valley, foot: Vector3) -> bool {
-    math.abs(valley.off(foot.X, foot.Z)) > ROAD + 1.4 and valley.deep(foot.X, foot.Y) == 0
-}
-
 -- What grows from one place to another, metres from the west, and between two others, from the north, is laid into a sheet.
 pub fn green(sheet: Sheet, valley: Valley, west: number, east: number, north: number = -SIDE, south: number = SIDE) {
     let chance = Random(math.round(west * 7 + north))
@@ -36,22 +35,42 @@ pub fn green(sheet: Sheet, valley: Valley, west: number, east: number, north: nu
     for _ in 1..math.round((east - west) * (south - north) / (APART * APART)) {
         let x = within(west, east)
         let z = within(north, south)
+        let off = math.abs(valley.off(x, z))
+
+        if off < ROAD + 1.2 {
+            continue
+        }
+
+        let high = valley.earth(x, z)
+
+        if valley.deep(x, high) > 0 {
+            continue
+        }
+
+        let sward = sward_at(valley, x, z) ?? continue
+        let slope = Vector3(valley.earth(x + 1, z) - high, 0, valley.earth(x, z + 1) - high)
+        let up = Vector3(-slope.X, 1, -slope.Z).Unit
+
         let turn = within(0, math.pi * 2)
         let bend = within(-0.5, 0.5)
-        let (size, starts) = (within(0.75, 1.1), within(0, 4))
-        let sward = sward_at(valley, x, z) ?? continue
-        let way = Vector3(math.cos(turn), 0, math.sin(turn))
-        let side = Vector3(-way.Z, 0, way.X)
+        let size = within(0.65, 1.1)
 
-        let feet = [-1, 0, 1].map(|end| {
-            let at = Vector3(x, 0, z) + way * (end * LONG / 2) + side * (if end == 0 { bend } else { 0 })
-            Vector3(at.X, valley.earth(at.X, at.Z), at.Z)
-        })
-
-        if feet.all(|foot| is_green(valley, foot)) {
-            let high = feet[2].Y
-            let up = Vector3(high - valley.earth(x + 1, z), 1, high - valley.earth(x, z + 1)).Unit
-            sow(sheet, sward, feet, up, size, lean: side * within(-0.12, 0.12), starts: starts)
+        -- Beside the road the ground is a ditch and no slope.
+        let ground = |to: Vector3| -> Vector3 {
+            let at = Vector3(x, high + slope.Dot(to), z) + to
+            if off < BESIDE { Vector3(at.X, valley.earth(at.X, at.Z), at.Z) } else { at }
         }
+
+        let half = LONG * size / 2
+        let back = Vector3(math.cos(turn + bend), 0, math.sin(turn + bend)) * -half
+        let ahead = Vector3(math.cos(turn - bend), 0, math.sin(turn - bend)) * half
+        let through = [ground(back), ground(Vector3.zero), ground(ahead)]
+
+        if through.any(|at| math.abs(valley.off(at.X, at.Z)) < ROAD + 1.2) {
+            continue
+        }
+
+        let lean = Vector3(within(-0.12, 0.12), 0, within(-0.12, 0.12))
+        sow(sheet, sward, through, up, size, lean)
     }
 }

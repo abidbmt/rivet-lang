@@ -27,7 +27,7 @@ class Drawn:
     """A part as the record says it: where, how large, which shape, and how much one sees through it."""
 
     def __init__(self, words, shapes):
-        _, _, at, size, _, clear, self.kind, mesh, stuff, self.name = words
+        _, _, at, size, _, clear, self.kind, mesh, stuff, self.name, *_ = words
         self.size = np.maximum(np.array(size.split(), float), 1e-4)
         self.far = np.linalg.norm(self.size) / 2
         self.clear, self.shape = float(clear), shapes.get(mesh)
@@ -126,8 +126,10 @@ def read(record, shapes, only=None, far=0):
             f = line.rstrip("\n").split("\t")
             parts[f[1]] = Drawn(f, shapes)
         elif kind == "M\t":
-            _, one, said = line.rstrip("\n").split("\t")
-            corners = np.array([side.split(" ")[:9] for side in said.split(",")], float).reshape(-1, 3, 3)
+            _, one, said, wears = line.rstrip("\n").split("\t")
+            # What wears a picture has 8 numbers a corner, and else each side has 9 and its colour.
+            sides = [side.split(" ") for side in said.split(",")]
+            corners = np.array([side[0:3] + side[8:11] + side[16:19] if wears else side[:9] for side in sides], float).reshape(-1, 3, 3)
             shapes[one] = Made(corners)
         elif kind == "-\t":
             parts.pop(line[2:].strip(), None)
