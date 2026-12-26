@@ -5,7 +5,8 @@ use arena.{arena, screen}
 use field.{build, field}
 use holding.{begin_anew, hold_farm}
 use bots.{bring_back, think}
-use dressed.{draw_tufts, lay_ground}
+use dressed.{lay_ground}
+use grass.{draw_grass}
 use sides.{enlist, fill}
 use soldier.{start}
 use others.{draw_others}
@@ -50,7 +51,7 @@ on Players.entered |player, stay| {
 client {
     screen.drawn = |dt| {
         draw(dt)
-        draw_tufts(dt)
+        draw_grass(dt)
 
         if not draw_again(dt) {
             draw_others(dt)

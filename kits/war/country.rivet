@@ -62,18 +62,22 @@ pub client fn hear_country(field: Field) {
     crowns = field.boxes.filter(|box| box.stuff == .Leaves and box.size.Y > TALL * METRE).map(|box| box.at)
 }
 
+-- The wind comes and goes: how hard it blows at a moment, about 1. What moves in it follows the same gusts one hears.
+pub fn blows(now: number) -> number {
+    1 + 0.8 * math.noise(now / 7, 0.5) + 0.4 * math.noise(now / 2.3, 7.5)
+}
+
 client {
     let wind = keep(WIND)
     let leaves = keep(LEAVES, || nearest)
 
-    -- The wind comes and goes, and hardly gets under a roof.
+    -- It hardly gets under a roof.
     every(0.1) {
-        let now = os.clock()
-        let blows = 1 + 0.8 * math.noise(now / 7, 0.5) + 0.4 * math.noise(now / 2.3, 7.5)
+        let force = blows(os.clock())
         let here = ear()
         let inside = place?.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
-        wind.set(blows * if inside { 0.4 } else { 1 })
-        leaves.set(blows ^ 2)
+        wind.set(force * if inside { 0.4 } else { 1 })
+        leaves.set(force ^ 2)
     }
 
     every(1) {
