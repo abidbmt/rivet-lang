@@ -204,6 +204,34 @@ test("on a run through the doors and passages the camera is in no stone, and goe
     }
 }
 
+test("beside a wall one turns away from, the camera looks over the other shoulder, and stays there") {
+    -- In a crowd in the hall somebody fought along its wall and turned from one enemy to the next. Over the right shoulder,
+    -- the wall's side, it came up to their neck, went away and came again.
+    for far in [CAMERA_NEAR, CAMERA_FAR] {
+        let watched = Watched(far: far)
+        var nearest = math.huge
+        var changes = 0
+        var left = false
+
+        for i in 0..10 * 60 {
+            let t = i / 60
+            let feet = free(at(35.3, 28.1) + Vector3(math.sin(t * 1.3), 0, math.max(math.sin(t * 0.9), 0) * 0.5) * METRE, OFF_WALLS)
+            let _ = watched.frame(feet, hand(85 - 40 * math.cos(t * 1.6)))
+            nearest = math.min(nearest, watched.mine.back!)
+
+            if watched.mine.left != left {
+                left = watched.mine.left
+                changes += 1
+            }
+        }
+
+        expect(watched.in_wall == 0 and watched.lost == 0)
+        expect(watched.step < 0.25 * METRE)
+        expect(nearest > 1.3 * METRE)
+        expect(changes <= 2)
+    }
+}
+
 test("a camera anywhere is over the floor and under the vaults") {
     let luck = Random.new(7)
 
