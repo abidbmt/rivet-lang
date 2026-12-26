@@ -27,7 +27,7 @@
 use rivet.act.{Press, RATE, Since}
 use rivet.spring.{eased}
 use rivet.steps.{shuffles, sideways, stride_at}
-use rivet.upper.{Crawl, crawl_of}
+use rivet.upper.{OFF_KNEE, Crawl, crawl_of}
 
 let DT = 1 / RATE
 let FALL = 9.81
@@ -524,9 +524,6 @@ fn way_to_lie[G: Ground](body: Walker, ground: G, how: Walking) -> number? {
 fn leaned(lean: number, to: number, dt: number, how: Walking) -> number {
     toward(lean, to, dt / how.lean_in * (0.45 + 1.6 * math.abs(to - lean)))
 }
-
--- The share of the way to the ground on which the legs are still those of who kneels.
-pub let OFF_KNEE = 0.25
 
 -- Over the ground, for `dt` seconds.
 pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) {

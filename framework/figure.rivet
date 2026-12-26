@@ -21,9 +21,9 @@
 use rivet.metre.{METRE}
 use rivet.rifle.{Gun, Handling, Hold, MIDDLE, free_hand, gun_at, pushed_up, seen_hold, shoulders_at}
 use rivet.spring.{Spring, eased, settled}
-use rivet.upper.{Crawl, Way, elbow_down, gun_down, on_wall, over_elbows, over_wall}
+use rivet.upper.{OFF_KNEE, Crawl, Way, elbow_down, gun_down, on_wall, over_elbows, over_wall}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at, run_share}
-use rivet.walk.{OFF_KNEE, Climbing, Ground, Walls, ahead_of}
+use rivet.walk.{Climbing, Ground, Walls, ahead_of}
 use rivet.reload.{FRONT, gives, grasp_of, reloading}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
 use rivet.prone.{gun_on_arm, hand_bears, hand_down, leg_down, trunk}

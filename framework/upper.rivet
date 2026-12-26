@@ -119,6 +119,9 @@ pub fn gun_down(share: number) -> number {
     GUN_DOWN.at(share)
 }
 
+-- The share of the way to the ground on which the legs are still those of who kneels.
+pub let OFF_KNEE = 0.25
+
 -- How much shorter the ground for one pull of each arm is sideways, where an elbow has little room.
 let SIDEWAYS = 0.55
 
