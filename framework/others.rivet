@@ -36,7 +36,7 @@ use rivet.act.{Thing}
 use rivet.figure.{shot_by, struck_by}
 use rivet.eye.{Eye}
 use rivet.figures.{Body, draw_far, drawn_all, goes_along, shares}
-use rivet.person.{Seen, Stance, glanced}
+use rivet.person.{Person, Seen, Stance, glanced}
 use rivet.rifle.{Handling}
 use rivet.walk.{Ground, Walls}
 use rivet.worn.{all_shown, has_room, hide, is_shown, keep_only, leave, move_anew, show, tend_left, wear, wears}
@@ -69,16 +69,20 @@ pub struct Drawing[G, N] {
     -- What it is worked out for, unseen, or `nil` for what goes on the screen: see `cut_to`.
     ahead: Ahead? = nil
 
-    -- Whether the fallen go on lying where they fell once they stand elsewhere. Not in a look back at a moment.
+    -- Whether the fallen go on lying where they fell once they live again. Not in a look back at a moment.
     stay: bool = false
 }
 
-client fn body_of[G, N](id: int, feet: Vector3, now: Drawing[G, N]) -> Body {
+client fn body_of[G, N](id: int, feet: Vector3, near: Person, now: Drawing[G, N]) -> Body {
     let all = now.ahead?.bodies ?? bodies
 
-    -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
+    -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down. So does whoever
+    -- lives again, also where they fell: the dead don't get up. One who lay wounded does.
     if let last = all[id] {
-        if (feet - last.at.Position).Magnitude < JUMP {
+        let died = last.drawn.fall != nil and last.drawn.posture != "lies"
+        let again = died and near.posture is not .Lies
+
+        if not again and (feet - last.at.Position).Magnitude < JUMP {
             return last
         }
 
@@ -107,7 +111,7 @@ client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G
     }
 
     let glance = glanced(man, now.how, now.moment, now.nearer) ?? return false
-    let body = body_of(man.id, glance.feet, now)
+    let body = body_of(man.id, glance.feet, glance.near, now)
     let size = now.eye.size(glance.feet)
     let seen = now.eye.sees(glance.feet)
 
@@ -140,7 +144,7 @@ pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, 
     }
 
     let stance = stance()
-    let body = body_of(man.id, stance.feet, now)
+    let body = body_of(man.id, stance.feet, stance.near, now)
     let size = now.eye.size(stance.feet)
     let seen = now.eye.sees(stance.feet)
     draw_far(body, stance, now.ground, now.dt, size, seen)
