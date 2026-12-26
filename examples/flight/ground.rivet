@@ -37,18 +37,24 @@ fn leans(body: Body) -> number {
     if high.Magnitude < 0.15 { 0 } else { math.atan2(high.Dot(right), high.Dot(up)) }
 }
 
+-- A roll that has begun goes on for so many seconds, and the one back needs so many to begin.
+let STILL_ROLLS = 0.25
+let BEGINS = 0.3
+
 -- How many metres it still goes down if it is caught now: the way out of it in steps of a tenth of a second. Nose down it
--- gains speed, and a faster turn is a wider one.
+-- gains speed, and a faster turn is a wider one. One on its back that doesn't sink yet will: its lift points at the sea.
 fn sinks(body: Body, load: number) -> number {
     let dt = 0.1
-    let lean = math.abs(leans(body))
+    let lean = math.min(math.abs(leans(body) - body.spin.X * STILL_ROLLS), math.pi)
+    let levels = WAITS + BEGINS + lean * ROLLS
     var speed = math.max(body.speed.Magnitude, 1)
-    var down = math.asin(math.clamp(-body.speed.Y / speed, 0, 1))
+    var down = math.asin(math.clamp(-body.speed.Y / speed, -1, 1))
     var pull = load
     var way = 0.0
+    var most = 0.0
     var t = 0.0
 
-    while down > 0 and t < 20 {
+    while (down > 0 or t < levels) and t < 20 {
         t += dt
 
         -- The pull waits until the wings are half level.
@@ -57,13 +63,14 @@ fn sinks(body: Body, load: number) -> number {
         }
 
         -- Until the wings are level the lift points to the side.
-        let up = pull * math.cos(lean * math.clamp(1 - t / math.max(lean * ROLLS, 0.01), 0, 1))
+        let up = pull * math.cos(lean * math.clamp(1 - (t - BEGINS) / math.max(lean * ROLLS, 0.01), 0, 1))
         speed += GRAVITY * math.sin(down) * dt
         down -= (up - math.cos(down)) * GRAVITY / speed * dt
-        way += speed * math.sin(math.max(down, 0)) * dt
+        way += speed * math.sin(down) * dt
+        most = math.max(most, way)
     }
 
-    way
+    most
 }
 
 -- Whether it would hit a hill in the next seconds though it pulled up, now or so many seconds later: straight on first, and
@@ -110,11 +117,11 @@ pub fn saves(body: Body, load: number, was: bool) -> bool {
     let sink = -body.speed.Y
 
     -- High up there is nothing to work out: half a circle at its widest is lower than this.
-    if sink < (if was { 0 } else { 3 }) or height > sink * (sink / 25 + 5) + 100 {
+    if height > math.max(sink, 0) * (sink / 25 + 5) + 300 {
         return false
     }
 
-    was or height - sinks(body, load) < math.min(LEAVES, height * PART)
+    (was and sink > 0) or height - sinks(body, load) < math.min(LEAVES, height * PART)
 }
 
 pub fn pulls_up(body: Body, load: number, stick: Stick) {
@@ -138,7 +145,7 @@ pub fn pulls_up(body: Body, load: number, stick: Stick) {
 }
 
 test("it never hits the sea, however one dives, and leaves who flies low alone") {
-    for (steep, speed, bank, pushes) in [(12, 250, 0, 0.0), (30, 300, 60, 0.0), (60, 300, 180, 0.0), (85, 250, 90, 0.0), (45, 420, 120, 0.0), (20, 180, -90, 0.0), (50, 300, 0, -0.4), (25, 330, 0, -0.4)] {
+    for (steep, speed, bank, pushes) in [(12, 250, 0, 0.0), (30, 300, 60, 0.0), (60, 300, 180, 0.0), (85, 250, 90, 0.0), (45, 420, 120, 0.0), (20, 180, -90, 0.0), (50, 300, 0, -0.4), (25, 330, 0, -0.4), (2, 300, 180, 1.0), (10, 250, 130, 1.0)] {
         let a = math.rad(-steep)
         let turned = CFrame.Angles(a, 0, 0) * CFrame.Angles(0, 0, math.rad(bank))
         let (axis, angle) = turned.ToAxisAngle()
@@ -169,7 +176,7 @@ test("it never hits the sea, however one dives, and leaves who flies low alone")
             }
         }
 
-        print("{steep} degrees down at {speed} m/s, {bank} of bank{if pushes < 0 { ", pushing" } else { "" }}: caught at {math.round(began)} m, lowest {math.round(lowest)} m, {string.format("%.1f", most)} g")
+        print("{steep} degrees down at {speed} m/s, {bank} of bank{if pushes < 0 { ", pushing" } else if pushes > 0 { ", pulling" } else { "" }}: caught at {math.round(began)} m, lowest {math.round(lowest)} m, {string.format("%.1f", most)} g")
         expect(lowest > 8)
 
         -- And no earlier than it had to.
