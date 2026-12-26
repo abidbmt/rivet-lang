@@ -37,10 +37,6 @@ pub struct Near: Seen {
     burden: bool = false
     medic: bool = false
 
-    -- 0 to 1: how low a program carries the gun while nobody is there to shoot at.
-    @sent(nearest: 0.25)
-    ease: number = 0
-
     doing: Doing = .Up
     since: Since = Since()
 

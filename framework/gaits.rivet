@@ -23,7 +23,7 @@ pub struct Stride {
     bones: [CFrame] = []
 }
 
--- Which way of going it is: the speed, the way against the look, the height of the look, crouched, the gun low.
+-- Which way of going it is: the speed, the way against the look, the height of the look, crouched, the gun low or at the hip.
 -- Soldiers with the same pace share their poses.
 pub value struct Going {
     speed: number
@@ -32,6 +32,7 @@ pub value struct Going {
     crouch: number
     low: bool
     aims: bool
+    easy: bool
 }
 
 -- The one who walks a pace to make its poses, and how far that is.
@@ -113,6 +114,7 @@ pub fn pace_of(near: Person, raised: number, how: Handling) -> Going? {
         crouch: if near.body.crouch > 0.5 { 1 } else { 0 },
         low: near.arms.low,
         aims: near.arms.aims,
+        easy: near.arms.easy,
     )
 }
 
@@ -186,10 +188,12 @@ fn make(gait: Gait, how: Handling) {
     near.body.pitch = pace.pitch
     near.arms.low = pace.low
     near.arms.aims = pace.aims
+    near.arms.easy = pace.easy
     near.arms.grip = .Ready
 
     -- Coming into it, the legs may turn as fast as it takes.
     if gait.made < POSES {
+        gait.figure.hold.easy.at = Vector3(if pace.easy { 1 } else { 0 }, 0, 0)
         gait.figure.feet.left.thigh = Vector3.zero
         gait.figure.feet.right.thigh = Vector3.zero
     }
