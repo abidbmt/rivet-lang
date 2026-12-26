@@ -1,21 +1,14 @@
 use rivet.sound.{Gunshot}
-use war_kit.sounds.{crack, far_shot, gun_sounds, rings, shot}
-use war_kit.takes.{DISTANT_AT, FIFTY_AT, NEAR_AT}
+use war_kit.sounds.{crack, gun_sounds, rings, shot}
+use war_kit.takes.{FAR_AT, MID_AT, NEAR_AT}
 
 -- How loud a shot is on the farm, where nobody is farther than a field away. All else is the kit's.
---
--- Real rifles, measured: close by, a shot is nearly dry, and its echo is what is left of one far off. So the shot falls
--- by more than its echo. A bullet that passes is louder than the gun it came from, the more so the farther that is.
-let FALLS = 5           -- decibels each time the distance doubles: real ones lose 8 to 12, and would be gone in the wind
-let ECHO_FALLS = 2
-
 pub client let SOUNDS = gun_sounds(
     Gunshot(
-        near: shot(NEAR_AT, 0.6, hushes: 7, falls: FALLS),
-        mid: far_shot(FIFTY_AT, 1.5, hushes: 6, falls: FALLS),
-        far: far_shot(DISTANT_AT, 1.5, hushes: 3, falls: FALLS),
-        rings: rings(0.09, falls: ECHO_FALLS),
-        crack: crack(0.75),
+        near: shot(NEAR_AT, 0.6, hushes: 7),
+        mid: shot(MID_AT, 1.3, hushes: 6),
+        far: shot(FAR_AT, 1.5, hushes: 3),
+        rings: rings(0.9),
+        crack: crack(0.45),
     ),
-    echo: 0.3,
 )

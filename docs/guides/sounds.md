@@ -124,7 +124,7 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 `near` is the gun beside you, `mid` at some 50 metres, `far` at some 300, and `rings` what rings after it. Only `near` is needed; the others make a far gun sound far, which a quiet near one doesn't. `flies: 80` says how many metres the bullet went before something stopped it. `by` is whose gun it is, by any number of the game's own: the ring of its last shot fades under its next, so a burst stays clear.
 
-A real shot is nearly dry beside the gun, and far off its echo is much of what is left. So let the shot fall by more than its echo: `falls: 5` on `near`, `mid` and `far`, and `falls: 2` on a quiet `rings`. [What a game sounds like](../../examples/sound.md) has the numbers of real ones.
+`falls` is for each part of a shot too: with `falls: 5` on `near`, `mid` and `far` and `falls: 2` on `rings`, more of a far shot is its echo.
 
 A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is. [Who gives way](#who-gives-way) says how far and how often.
 

@@ -21,16 +21,14 @@ Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) ha
 
 Measured on 25 December 2026: 37 recordings of rifles and machine guns, and the levels of an army rifle, an SA80, from 50 to 300 metres in front ([Paddan and Lower, 2016](https://eprints.soton.ac.uk/390601)). `/mnt/project-files/rivet/overhaul/trials/shots/` has the table and the tools.
 
-| | Real | The farm until then | The farm now |
-|---|---|---|---|
-| Echo beside the gun, 0.4 to 0.8 s after, against the shot | -44 dB, -30 a few metres farther | -15 | -33 |
-| Middle of the shot's tones at 50 m, at 300 m | 120 to 1,000 Hz, 220 to 540 | 150, 105 | 670, 570 |
-| Bullet that passes 5 m off, against its gun at 200 m | 24 dB louder | 4 dB quieter | 3 dB louder |
-| The gun from 50 to 300 m | 31 dB quieter | 11 | 13 |
+| | Real | The farm |
+|---|---|---|
+| Echo beside the gun, 0.4 to 0.8 s after, against the shot | -44 dB, -30 a few metres farther | -15 |
+| Middle of the shot's tones at 50 m, at 300 m | 120 to 1,000 Hz, 220 to 540 | 150, 105 |
+| Bullet that passes 5 m off, against its gun at 200 m | 24 dB louder | 4 dB quieter |
+| The gun from 50 to 300 m | 31 dB quieter | 11 |
 
-- **Near is dry, far is echo.** One loud echo at every distance sounds like a hall.
-- **Far isn't dull.** 300 metres of air take 1 dB at 1,000 Hz and 8 at 4,000. A far gun loses its sharpness, not its middle.
-- **The last two rows stay short of the real thing on purpose:** a gun 31 dB quieter is gone in the wind, and the player has to hear where the fight is.
+**These numbers are no goal.** On 26 December the farm and the evening had shots much closer to the real ones: a dry near shot, a brighter far one, a louder bullet. The owner found the old ones better, and they are back. So nobody changes how a shot sounds from numbers alone: gather many examples from many sources first, work out what they share, and let the owner hear the change beside them, as loud as they are.
 
 ## Judging it
 

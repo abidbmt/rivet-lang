@@ -1,23 +1,26 @@
-use rivet.sound.{Gunshot, Recording}
-use war_kit.sounds.{crack, far_shot, gun_sounds, rings, shot}
-use war_kit.takes.{DISTANT_AT, FIFTY_AT, NEAR_AT, OWN_AT}
+use rivet.sound.{Gunshot}
+use war_kit.sounds.{crack, gun_sounds, rings, shot}
+use war_kit.takes.{FAR_AT, MID_AT, MID_SHARP_AT, NEAR_AT, OWN_AT}
 
 -- A fight in the valley is 60 to 200 metres off, so a far gun is louder here than on the farm: one hears where the
 -- fight is. Theirs is a deeper gun than ours, so one hears whose. All else is the kit's.
-let FALLS = 5           -- decibels each time the distance doubles, and its echo, as on the farm
-let ECHO_FALLS = 2
+client let RINGS = rings(1.2)
+client let CRACK = crack(0.7)
 
-client let RINGS = rings(0.2, falls: ECHO_FALLS)
-client let CRACK = crack(0.75)
+pub client let THEIRS = Gunshot(
+    near: shot(NEAR_AT, 0.8, hushes: 7, speed: 0.9),
+    mid: shot(MID_SHARP_AT, 1.7, hushes: 6, speed: 0.9),
+    far: shot(FAR_AT, 3, hushes: 3, speed: 0.88),
+    rings: RINGS,
+    crack: CRACK,
+)
 
--- What is heard of a gun from 50 metres on.
-client fn from_afar(near: Recording, speed: number) -> Gunshot {
-    let mid = far_shot(FIFTY_AT, 3.5, hushes: 6, falls: FALLS)
-    let far = far_shot(DISTANT_AT, 4.5, hushes: 3, falls: FALLS)
-    mid.speed = speed
-    far.speed = speed
-    Gunshot(near: near, mid: mid, far: far, rings: RINGS, crack: CRACK)
-}
-
-pub client let THEIRS = from_afar(shot(NEAR_AT, 0.8, hushes: 7, speed: 0.9, falls: FALLS), speed: 0.88)
-pub client let SOUNDS = gun_sounds(from_afar(shot(OWN_AT, 0.5, hushes: 7, falls: FALLS), speed: 1.08), echo: 0.3)
+pub client let SOUNDS = gun_sounds(
+    Gunshot(
+        near: shot(OWN_AT, 0.5, hushes: 7),
+        mid: shot(MID_AT, 1.8, hushes: 6, speed: 1.05),
+        far: shot(FAR_AT, 3, hushes: 3, speed: 1.08),
+        rings: RINGS,
+        crack: CRACK,
+    ),
+)
