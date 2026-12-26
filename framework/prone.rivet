@@ -1,26 +1,26 @@
--- The trunk, the legs and the free hand of a soldier on the ground, and on the way there from the knee: hands first,
+-- The trunk and the legs of a soldier on the ground, and on the way there from the knee: hands first,
 -- then the legs go back. `rivet.figure` draws them and `rivet.shapes` gives them to a bullet. A game doesn't read it
 -- itself.
 --
 --     use rivet.boxes.{Boxes}
 --     use rivet.person.{Person, Stance}
---     use rivet.prone.{hand_down}
+--     use rivet.prone.{leg_down}
 --     use rivet.rifle.{Handling}
+--     use rivet.upper.{Crawl}
 --     use rivet.walk.{Walker}
 --
 --     let ground = Boxes(ground: "grass", stops: |_| true)
 --     let flat = Person(body: Walker(crouch: 1, prone: 1))
 --     let stance = Stance(feet: Vector3.zero, near: flat, how: Handling())
---     print("the left hand is at {hand_down(stance, ground).Position}")
+--     let leg = leg_down(stance, ground, Vector3(0.3, 0.5, 9), 1, CFrame.identity, 0, Crawl())
+--     print("the right knee is at {leg.knee}")
 
 use rivet.metre.{METRE}
-use rivet.person.{Person, Stance, flat_speed}
+use rivet.person.{Stance}
 use rivet.skeleton.{BELLY_AT, CHEST_AT, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, bent}
 use rivet.spring.{eased}
-use rivet.upper.{Crawl, Way, crawls, gun_crawls, hand_crawls, on_ground}
+use rivet.upper.{Crawl, Way, crawls}
 use rivet.walk.{Ground, ahead_of, right_of}
-
-let TAU = 2 * math.pi
 
 -- How high the joints are over the ground they lie on, in studs.
 let HIPS_LIE = 0.46
@@ -49,28 +49,21 @@ fn under[G: Ground](ground: G, at: Vector3, feet: Vector3) -> number {
     math.max(ground.floor(at, 0.1, feet.Y + 1.2), feet.Y - 1.2)
 }
 
--- From 0 to 1: how much a body that lies is on its way.
-fn goes(near: Person) -> number {
-    eased(flat_speed(near) / 0.7) * eased(near.body.prone * 5 - 4)
-}
-
 -- How the chest and the hips of who lies are turned, from how they were on the knee. `head` is where the head is.
-pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hips: CFrame, crawl: Crawl? = nil, on_elbows: number = 0) -> (CFrame, CFrame) {
+pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hips: CFrame, crawl: Crawl, on_elbows: number) -> (CFrame, CFrame) {
     let near = body.near
-    let phase = crawl?.phase ?? (near.body.stride * TAU)
-    let crawls = if crawl == nil { goes(near) } else { on_elbows }
+    let phase = crawl.phase
     let back = ahead_of(near.body.along) * -BACK
-    let one = if body.how.one_body { crawls } else { 0 }
 
     -- Each time that a knee is drawn up it lifts the hips on its own side.
-    let lifts = HIPS_UP * METRE * (0.6 + 0.4 * math.cos(2 * phase - 0.6)) * one
+    let lifts = HIPS_UP * METRE * (0.6 + 0.4 * math.cos(2 * phase - 0.6)) * on_elbows
     let low = under(ground, body.feet + back, body.feet) + HIPS_AT.at(near.body.prone) + lifts
     let neck = head * -HEAD_AT
     let tilt = math.asin(math.clamp((neck.Y - low) / BACK, -0.75, 0.75))
 
     -- The shoulders go half of the way after the look, and the hips a little. In a crawl both roll over what bears.
     let off = near.body.yaw - near.body.along
-    let rolls = math.sin(phase) * crawls
+    let rolls = math.sin(phase) * on_elbows
 
     let flat = |turn: number, more: number, roll: number| {
         CFrame.Angles(0, near.body.along + turn, 0) * CFrame.Angles(tilt + more - math.pi / 2, 0, 0) * CFrame.Angles(0, roll, 0)
@@ -78,7 +71,7 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
 
     let over = BACK_OVER.at(near.body.prone)
     let sways = 0.12 * rolls
-    let hips_roll = math.lerp(-0.14 * rolls, 0.24 * math.cos(phase - 0.3), one)
+    let hips_roll = math.lerp(-0.14 * rolls, 0.24 * math.cos(phase - 0.3), on_elbows)
     (chest.Rotation.Lerp(flat(off * 0.5 + sways, 0.05, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.05, hips_roll), over))
 }
 
@@ -90,24 +83,22 @@ pub struct Lain {
 }
 
 -- `on_elbows`, from 0 to 1, for who crawls with both hands on the gun: the knees are nearer to each other.
-pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, from: CFrame, on_elbows: number = 0, crawl: Crawl? = nil) -> Lain {
+pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, from: CFrame, on_elbows: number, crawl: Crawl) -> Lain {
     let near = body.near
     let along = near.body.along
     let (ahead, out) = (ahead_of(along), right_of(along) * side)
 
     -- In a crawl each leg pushes with the arm of the other side: drawn up beside the hip, and then the foot stays where
     -- it is while the body goes on.
-    let much = if crawl == nil { goes(near) } else { on_elbows }
-    let crawl = crawl ?? Crawl(phase: near.body.stride * TAU)
     let (far, high) = crawls(crawl.phase, side < 0)
-    let pull = 0.5 * body.how.walking.crawl_pace * METRE * much
+    let pull = 0.5 * body.how.walking.crawl_pace * METRE * on_elbows
     let goes = (far - 0.5) * crawl.long() * pull
     let up = 0.5 * pull + crawl.ahead * goes
-    let wide = 0.42 + 0.18 * far * much - (0.3 - 0.18 * far) * on_elbows
+    let wide = 0.42 + (0.36 * far - 0.3) * on_elbows
     let straight = (THIGH + SHIN) * 0.985
     let hip_at = hip.Lerp(body.feet - ahead * HIPS_BEHIND + out * THIGH_AT.X, on_elbows)
     let lies = hip_at - ahead * (straight * 0.975 - up) + out * wide + right_of(along) * (crawl.aside * goes)
-    let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * much, lies.Z)
+    let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * on_elbows, lies.Z)
 
     -- One after the other they go back, each out to its side and a little over the ground: right under the hip there is no
     -- room for a leg.
@@ -134,24 +125,4 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
         ankle: end,
         foot: from.Rotation.Lerp(lain.Rotation, gone) + end,
     )
-}
-
--- The left hand on the ground: ahead of the shoulder, and by turns with the other in a crawl.
-pub fn hand_down[G: Ground](body: Stance, ground: G) -> CFrame {
-    let near = body.near
-    let there = CFrame(body.feet) * CFrame.Angles(0, near.body.yaw, 0) * hand_crawls(near.body.stride * TAU, goes(near))
-    there + Vector3(0, under(ground, there.Position, body.feet) - body.feet.Y, 0)
-}
-
--- From 0 to 1: how much that hand is off the gun, for who carries it low.
-pub fn hand_bears(near: Person) -> number {
-    math.max(on_ground(near.body.prone), goes(near))
-}
-
--- The gun of who crawls or is on the way: in the right hand, on its side across the forearm, over the ground.
-pub fn gun_on_arm[G: Ground](body: Stance, ground: G) -> CFrame {
-    let near = body.near
-    let gun = body.how.gun
-    let at = Vector3(body.feet.X, under(ground, body.feet, body.feet), body.feet.Z)
-    CFrame(at) * CFrame.Angles(0, near.body.yaw, 0) * gun_crawls(near.body.stride * TAU, goes(near), gun.crawl_at, gun.crawl_turn)
 }

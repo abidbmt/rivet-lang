@@ -21,7 +21,6 @@ let grey = dressed(.South)
 | [soil.rivet](soil.rivet) | Where the farm's ground is grass, mud or track |
 | [shapes.rivet](shapes.rivet) | The shapes themselves, and a copy of one where it stands |
 | [uniforms.rivet](uniforms.rivet) | The two sides, and what their soldiers wear |
-| [slips.rivet](slips.rivet) | The rifle that slips from the hands of who is shot down |
 | [clips.rivet](clips.rivet) | What the hands do with the rifle |
 | [takes.rivet](takes.rivet) | Where each sound lies in the one uploaded file |
 | [sounds.rivet](sounds.rivet) | Every sound both games play, how loud it is and what gives way to it |

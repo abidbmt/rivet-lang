@@ -6,10 +6,10 @@ use rivet.person.{Person, Stance}
 use rivet.rifle.{Did, Handling, Hold, MIDDLE, Rifle, RifleHands, gun_at, handle, own_eye}
 use rivet.walk.{Limits, WalkHands, walk}
 
--- A soldier with `one_body`: what their owner holds, and what everybody else sees of them.
+-- A soldier: what their owner holds, and what everybody else sees of them.
 
 let ground = Boxes(ground: "grass", stops: |_| true)
-let how = Handling().as_one()
+let how = Handling()
 
 let LEFT_ELBOW = 8
 let RIGHT_ELBOW = 12

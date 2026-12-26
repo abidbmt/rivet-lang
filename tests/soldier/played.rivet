@@ -3,7 +3,6 @@ use rivet.boxes.{Boxes}
 use rivet.act.{RATE}
 use rivet.hands.{flash}
 use rivet.rifle.{Aiming, Arms, FreeHand, Handling, Hold, carried, free_hand}
-use rivet.upper.{crawls}
 use rivet.walk.{Limits, WalkHands, Walker, walk}
 use arena.{arena, screen}
 use field.{Field, METRE, field}
@@ -198,13 +197,13 @@ test("a player lies down in a second and a half, crawls, can't fire on the way, 
     expect(math.abs(eye() - 0.32) < 0.001)
     expect(man.own().rifle.rounds == 31)
 
-    -- 0.75 metres a second, with the gun across the arms.
+    -- 0.62 metres a second, with the gun across the arms.
     lies(ana, true, Vector2(0, 1), 0, false)
     await task.wait(0.5)
     let from = body.at
     lies(ana, true, Vector2(0, 1), 0, true)
     await task.wait(2)
-    expect(math.abs((body.at - from).Magnitude / METRE - 1.5) < 0.1)
+    expect(math.abs((body.at - from).Magnitude / METRE - 1.24) < 0.1)
     expect(man.near.arms.low and man.own().rifle.rounds == 31)
 
     -- Still again, the gun comes up and fires.
@@ -271,7 +270,7 @@ test("the legs of who lies need room: with a wall behind they go ahead, and betw
 
     let crawls = WalkHands(there: true, prone: true, walk: Vector2(0, 1))
 
-    for _ in 1..240 {
+    for _ in 1..300 {
         walk(body, roof, crawls, how, Limits())
     }
 
@@ -284,15 +283,14 @@ test("the legs of who lies need room: with a wall behind they go ahead, and betw
     expect(body.prone == 1)
 }
 
-test("a hand that bears a crawl stays where it is on the ground, and none jumps on the way down or up") {
+test("the left hand bears on the way down and up, and is on the gun in a crawl, and it never jumps") {
     let how = Handling(walking: numbers.walking, aiming: Aiming(weight: 1))
     let body = Walker(at: Vector3(-20, 0, 0) * METRE)
     let arms = Arms(grip: .Ready)
     let ground: Field = Boxes(ground: .Grass, stops: |_| true)
     var hold = Hold()
     var last = FreeHand()
-    var bore = false
-    var slides = 0.0
+    var bore = 0.0
     var jumps = 0.0
 
     for tick in 1..10 * RATE {
@@ -303,24 +301,16 @@ test("a hand that bears a crawl stays where it is on the ground, and none jumps 
         hold = carried(ground, body, arms, hold, hands, how, Limits(), 1 / RATE, step: true)
         let free = free_hand(CFrame(body.eye(body.at, 0, how.walking)), body, hold, how)
         jumps = math.max(jumps, math.abs(free.by - last.by))
-        let (_, high) = crawls(body.stride * math.pi * 2, false)
-        let bears = now > 3.5 and goes and high == 0
+        bore = math.max(bore, free.by)
 
-        if bears and bore {
-            slides = math.max(slides, (free.at.Position - last.at.Position).Magnitude)
-            expect(free.by > 0.99)
-        }
-
-        if now > 7.2 and now < 7.5 {
+        if now > 2.5 and now < 7.5 {
             expect(free.by < 0.01)
         }
 
-        bore = bears
         last = free
     }
 
-    print("slides {slides} studs a step, comes and goes by {jumps} a step")
-    expect(slides < 0.003)
-    expect(jumps < 0.2)
+    print("the hand bears {bore}, and comes and goes by {jumps} a step")
+    expect(bore > 0.9 and jumps < 0.2)
     expect(last.by < 0.01)
 }
