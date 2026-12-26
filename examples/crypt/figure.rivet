@@ -2,7 +2,8 @@ use carriage.{Carriage, build_of, standing, strap}
 use feet.{Feet, Goes, print_of, step}
 use kinds.{Kind}
 use numbers.{METRE}
-use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Print, Wants, hand_of, lowered, posed, print_between, print_in}
+use pose.{Arms, Build, CHEST, Elbows, Hold, LEFT_ARM, RIGHT_ARM, LEFT_GRIP, RIGHT_GRIP, Row, Print, Wants, arms_in, hand_of, lowered, posed, print_between, print_in, swing}
+use reel.{GOES_OVER}
 use rivet.melee.{Fighting}
 use rivet.spring.{eased}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at}
@@ -17,6 +18,18 @@ let ARMS = Vector2(26, -20)
 -- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
 let LIES_IN = 0.18
 
+-- The arms of a recorded blow: how they were drawn last, how far off they were from what they do now as that began, how
+-- much of that is gone, and how much of them was a recording's then and is now, 0 to 1. A blow that goes on where the
+-- last one ended is off by nothing, so it never stops between the two.
+struct Swings {
+    doing: int = 0
+    last: Drawn? = nil
+    off: Arms? = nil
+    mixed: number = 1
+    share_was: number = 0
+    share: number = 0
+}
+
 pub struct Figure {
     build: Build
     carriage: Carriage
@@ -30,6 +43,9 @@ pub struct Figure {
     -- How far the hips are down for the feet to reach the ground.
     low: number = 0
     elbows: Elbows = Elbows()
+
+    -- The arms as they were drawn last, once a recording had them.
+    swings: Swings = Swings()
 
     -- How much the feet are those of somebody who lies, 0 to 1, and where those were last.
     laid: number = 0
@@ -125,7 +141,41 @@ pub struct Figure {
         self.elbows.right = pose.joints[RIGHT_ARM].UpVector * -1
         self.elbows.stays = math.exp(-28 * dt)
         let fist = pose.joints[RIGHT_GRIP]
-        Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield)
+        self.swung(Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield), dt)
+    }
+
+    -- The same with the arms of a recorded blow, and gone over into them and out of them.
+    fn swung(self, drawn: Drawn, dt: number) -> Drawn {
+        let swings = self.swings
+        let share = self.carriage.arms_recorded
+        let begins = self.carriage.doing != swings.doing
+        swings.doing = self.carriage.doing
+
+        -- Most bodies have nothing recorded about them, and only keep how they were drawn.
+        if share == 0 and swings.share == 0 {
+            swings.last = drawn
+            return drawn
+        }
+
+        let own = arms_in(drawn.joints, drawn.sword, drawn.shield)
+        let to = if let arms = self.carriage.arms { own.between(arms, share) } else { own }
+
+        if begins {
+            swings.off = if let last = swings.last { to.off(arms_in(last.joints, last.sword, last.shield)) } else { nil }
+            swings.share_was = swings.share
+            swings.mixed = 0
+        }
+
+        swings.mixed = math.min(swings.mixed + dt / GOES_OVER, 1)
+        let mixed = eased(swings.mixed)
+        let arms = if let off = swings.off { to.laid(off, 1 - mixed) } else { to }
+        swings.share = math.lerp(swings.share_was, share, mixed)
+        swing(drawn.joints, self.build, arms, swings.share)
+        let sword = drawn.joints[CHEST].Rotation * arms.hand + drawn.joints[RIGHT_GRIP].Position
+        let board = drawn.joints[LEFT_ARM + 1].Rotation * arms.board + drawn.shield.Position.Lerp(drawn.joints[LEFT_GRIP].Position, swings.share)
+        let shown = Drawn(joints: drawn.joints, sword: sword, shield: board)
+        swings.last = shown
+        shown
     }
 
     -- The chest breathes and the weight goes from foot to foot. Walking, the hips go where the feet go, over the foot that

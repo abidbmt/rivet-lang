@@ -205,10 +205,10 @@ def hands(job, skip):
     return "".join(f"    {line}\n" for line in lines)
 
 
-def copy_of(game, play, seconds, walls=False, job=None, skip=()):
+def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
-    copy_game(game, folder)
+    copy_game(game, folder, private=private)
     for name in os.listdir(folder):
         if name.endswith(".rivet"):
             path = os.path.join(folder, name)

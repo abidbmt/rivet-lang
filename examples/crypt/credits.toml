@@ -117,3 +117,11 @@ maker = "Carnegie Mellon University"
 source = "http://mocap.cs.cmu.edu"
 license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["recorded.rivet"]
+name = "Pro Sword And Shield Pack, blows changed for the knight; only in a built place, this repository has none of it"
+maker = "Adobe, Mixamo"
+source = "https://www.mixamo.com"
+license = "Mixamo, free in games, not to be handed on as files"
+taken = "2026-12-26"

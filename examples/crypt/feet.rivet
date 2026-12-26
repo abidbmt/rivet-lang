@@ -244,8 +244,10 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
         } else {
             foot.heel *= math.exp(-18 * dt)
 
-            -- In a long lunge the toes behind are drawn after.
-            let off_place = flat(foot.at - goes.place.Position)
+            -- In a long lunge the toes behind are drawn after. A foot ahead stands where the body still goes to.
+            let here = flat(foot.at - goes.place.Position)
+            let there = here - goes.carried
+            let off_place = if there.Magnitude < here.Magnitude { there } else { here }
             let far = LUNGE * goes.size
 
             if off_place.Magnitude > far {

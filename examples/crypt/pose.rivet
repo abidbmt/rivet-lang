@@ -83,6 +83,38 @@ pub struct Wants {
     elbows: Elbows = Elbows()
 }
 
+-- How two arms and what they hold are turned: the upper arm and the forearm of each and the hand that holds the sword
+-- along its -Z, as the chest sees them, and the board of the shield, as the forearm in its straps does.
+pub struct Arms {
+    left: [CFrame]
+    right: [CFrame]
+    hand: CFrame
+    board: CFrame
+
+    -- Each of the six turns of these arms with the one of others.
+    fn with(self, others: Arms, how: fn(CFrame, CFrame) -> CFrame) -> Arms {
+        Arms(
+            left: [how(self.left[1], others.left[1]), how(self.left[2], others.left[2])],
+            right: [how(self.right[1], others.right[1]), how(self.right[2], others.right[2])],
+            hand: how(self.hand, others.hand),
+            board: how(self.board, others.board),
+        )
+    }
+
+    fn between(self, to: Arms, share: number) -> Arms {
+        self.with(to, |a, b| a.Lerp(b, share))
+    }
+
+    -- What has to be laid on these arms so that they are the others, and these with a share of it laid on.
+    fn off(self, others: Arms) -> Arms {
+        self.with(others, |a, b| a.ToObjectSpace(b))
+    }
+
+    fn laid(self, off: Arms, share: number) -> Arms {
+        self.with(off, |a, b| a * CFrame().Lerp(b, share))
+    }
+}
+
 pub struct Pose {
     joints: [CFrame]
 }
@@ -96,6 +128,7 @@ pub let BONES = [
 pub let CHEST = 3
 pub let HEAD = 5
 pub let LEFT_ARM = 7
+pub let LEFT_GRIP = 10
 pub let RIGHT_ARM = 12
 pub let RIGHT_GRIP = 15
 
@@ -154,6 +187,17 @@ pub fn print_in(build: Build, row: Row, side: number) -> Print {
         heel: row[first + 4] / 100,
         flies: true,
     )
+}
+
+-- How far a row is off another, number by number.
+pub fn row_off(row: Row, from: Row) -> Row {
+    let off: Row = []
+
+    for (k, value) in row.enumerate() {
+        off.push(value - from[k])
+    }
+
+    off
 }
 
 pub fn row_between(from: Row, to: Row, share: number) -> Row {
@@ -233,6 +277,54 @@ fn arm(to: [CFrame], build: Build, chest: CFrame, side: number, hold: Hold, elbo
     let hand = CFrame.fromMatrix(wrist, way, up, way.Cross(up))
     to.push(hand)
     to.push(hand - wrist + hold.at)
+}
+
+-- How far a shoulder goes up with an arm that is lifted over it, in metres.
+let LIFTS = 0.055 * METRE
+
+-- How the arms of a pose are turned, with a sword that points a way and a board, for whoever has one.
+pub fn arms_in(joints: [CFrame], sword: CFrame, board: CFrame) -> Arms {
+    let turn = |to: CFrame| joints[CHEST].ToObjectSpace(to).Rotation
+
+    Arms(
+        left: [turn(joints[LEFT_ARM]), turn(joints[LEFT_ARM + 1])],
+        right: [turn(joints[RIGHT_ARM]), turn(joints[RIGHT_ARM + 1])],
+        hand: turn(sword),
+        board: joints[LEFT_ARM + 1].ToObjectSpace(board).Rotation,
+    )
+}
+
+-- The ten bones of both arms as they are turned, not as their fists ask. `share` is how much the shoulders and the hands
+-- are a recorded person's.
+pub fn swing(joints: [CFrame], build: Build, arms: Arms, share: number) {
+    for side in [-1, 1] {
+        let first = if side < 0 { LEFT_ARM } else { RIGHT_ARM }
+        let turns = if side < 0 { arms.left } else { arms.right }
+        let chest = joints[CHEST]
+        let turn = chest.Rotation
+        let upper = turn * turns[1]
+        let fore = turn * turns[2]
+        let up = math.asin(math.clamp(turns[1].UpVector.Y * -1, -1, 1))
+        let lifted = math.clamp((up + 0.5) / 1.8, 0, 1) * LIFTS * build.size
+        let raised = chest * (sided(build.collar + build.arm, side) + Vector3(-0.25 * side * lifted, lifted, 0))
+        let shoulder = joints[first].Position.Lerp(raised, share)
+        let elbow = shoulder - upper.UpVector * build.upper
+        let wrist = elbow - fore.UpVector * build.fore
+
+        -- What a hand holds goes along its X, and that of a board goes along the board.
+        let holds = if side < 0 { fore * arms.board } else { turn * arms.hand }
+        let way = if side < 0 { holds.UpVector } else { holds.LookVector }
+        let along = if side < 0 { fore.UpVector } else { holds.UpVector }
+        let square = (along - way * along.Dot(way)).Unit
+        let held = CFrame.fromMatrix(Vector3.zero, way, square, way.Cross(square))
+        let hand = joints[first + 2].Rotation.Lerp(held, share)
+        let collar = joints[first - 1].Position
+        joints[first - 1] = limb(collar, chest.UpVector, (shoulder - collar) * side)
+        joints[first] = upper + shoulder
+        joints[first + 1] = fore + elbow
+        joints[first + 2] = hand + wrist
+        joints[first + 3] = hand + wrist - hand.UpVector * build.fist
+    }
 }
 
 fn ankle_of(build: Build, print: Print, side: number, heel: number) -> Vector3 {

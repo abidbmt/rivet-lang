@@ -196,9 +196,13 @@ def sent_code(request):
     return root, game
 
 
+# How a build of main is named: the pull request, and which private files lay over its code (copied.py).
+BUILT = r"-(\d+)(?:-p([0-9a-f]{8}))?$"
+
+
 def built_from(version):
     """The commit a build was made from, by the pull request in its name, or None."""
-    number = re.search(r"-(\d+)$", version)
+    number = re.search(BUILT, version)
     if not number:
         return None
     git = ["git", "-C", watch.ROOT]
@@ -489,13 +493,16 @@ def main():
     atexit.register(shutil.rmtree, watch.CACHE, ignore_errors=True)
     os.makedirs(watch.CACHE)
     # A build of main says in its name which code it is; any other place was sent with its own.
-    ours = not re.search(r"-\d+$", version)
+    built = re.search(BUILT, version)
+    ours = not built
     sent = sent_code(request) if request and ours and not ask.today and not ask.code else None
     commit = None if ask.today or sent else ask.code or built_from(version)
     root = sent[0] if sent else code_at(commit) if commit else watch.ROOT
     if commit or sent:
         os.environ["RIVET_FRAMEWORK"] = os.path.join(root, "framework")
     called = re.match(r"\w+", version)[0]
+    # A build has the private files of then, or none; this checkout has today's.
+    private = (built[2] or "") if built and commit else "" if sent else None
     kind = called if os.path.isdir(os.path.join(root, "examples", called)) else "farm"
     game = os.path.abspath(ask.game or (sent[1] if sent else os.path.join(root, "examples", kind)))
     rules = f"the rules of {commit if ask.code else version}" if commit or sent else "this checkout's rules"
@@ -503,14 +510,14 @@ def main():
     seconds = STARTS + 19
 
     if ask.test:
-        copy_game(game, ask.test)
+        copy_game(game, ask.test, private=private)
         put_in(ask.test, parts, root)
         with open(os.path.join(ask.test, "the_moment.rivet"), "w") as f:
             f.write(TEST.replace("SECONDS", str(seconds)))
         print(f'{ask.test}: rivet test --ping 100 --only "the moment" {ask.test}')
         return
 
-    folder = watch.copy_of(game, None, seconds)
+    folder = watch.copy_of(game, None, seconds, private=private)
     # A look back shows what happened. Only another code is asked where it ends otherwise.
     as_it_went = asked is not None and not ask.today and not ask.code
     put_in(folder, parts, root, as_it_went)

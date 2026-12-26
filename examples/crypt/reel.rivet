@@ -1,0 +1,87 @@
+use pose.{Arms, Row}
+use rivet.moves.{Move}
+use rivet.spring.{eased}
+
+-- A blow as a recorded person made it, picture by picture, and how it is laid over the time that the game gives a move.
+
+-- How many pictures there are in a second, and how many numbers in each: the hips' place and turn, the chest's turn,
+-- the two feet, then six turns, for the left upper arm and forearm, the right ones, the right hand and the board, as
+-- `Arms` has them. Lengths are in millimetres of a body of 1.8 m and turns in thousandths.
+let RATE = 60
+let WIDE = 37
+
+-- The place in it of the first of the six turns.
+let TURNS = 20
+
+-- Seconds in which a body goes over from what it did to a recording, and from there to what it does next.
+pub let GOES_OVER = 0.28
+
+pub struct Reel {
+    -- When the cut begins and ends, and how long all of it is, in seconds.
+    cuts: number
+    ends: number
+    long: number
+    rows: [number]
+
+    -- Where the recording is, `age` seconds into the move: wind-up on wind-up, cut on cut, recovery on recovery.
+    fn at(self, move: Move, age: number) -> number {
+        let cut = age - move.winds
+        let since = cut - move.cuts
+
+        if cut < 0 {
+            self.cuts * age / move.winds
+        } else if since < 0 {
+            math.lerp(self.cuts, self.ends, cut / move.cuts)
+        } else {
+            math.min(math.lerp(self.ends, self.long, since / move.recovers), self.long)
+        }
+    }
+
+    -- The body at a moment of it: a row as strokes.rivet has them, but for the hands, which are in `arms`.
+    fn row(self, seconds: number) -> Row {
+        let (first, share) = self.picture(seconds)
+        let row: Row = []
+
+        for k in 1..25 {
+            -- The ten of the feet come after the nine of the trunk here, and after the six of the hands in a row.
+            let from = if k > 15 { k - 6 } else { k }
+            row.push(if k > 9 and k < 16 { 0 } else { math.lerp(self.rows[first + from], self.rows[first + from + WIDE], share) / 10 })
+        }
+
+        row
+    }
+
+    fn arms(self, seconds: number) -> Arms {
+        let (first, share) = self.picture(seconds)
+        let turn = |n: int| self.turn(first + TURNS + n * 3).Lerp(self.turn(first + WIDE + TURNS + n * 3), share)
+        Arms(left: [turn(0), turn(1)], right: [turn(2), turn(3)], hand: turn(4), board: turn(5))
+    }
+
+    -- What comes before the first number of the picture at that moment, and how far it is on the way to the next.
+    fn picture(self, seconds: number) -> (int, number) {
+        let along = math.clamp(seconds * RATE, 0, self.rows.len() / WIDE - 1.001)
+        (math.floor(along) * WIDE, along % 1)
+    }
+
+    fn turn(self, first: int) -> CFrame {
+        let x = self.rows[first] / 1000
+        let y = self.rows[first + 1] / 1000
+        let z = self.rows[first + 2] / 1000
+        CFrame(0, 0, 0, x, y, z, math.sqrt(math.max(1 - x * x - y * y - z * z, 0)))
+    }
+}
+
+-- How much of a body is the recording's: all of it until a share of the recovery is over, then less and less.
+fn holds_to(move: Move, age: number, share: number) -> number {
+    1 - eased(((age - move.winds - move.cuts) / move.recovers - share) / (1 - share))
+}
+
+-- The trunk goes over early to how they stand ready. A recording ends with the arms in their guard, on a way that keeps
+-- the blade clear of the shield, so they stay on it.
+pub fn trunk_holds(move: Move, age: number) -> number {
+    holds_to(move, age, 0.4)
+}
+
+pub fn arms_hold(move: Move, age: number) -> number {
+    holds_to(move, age, 0.85)
+}
