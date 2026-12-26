@@ -3,6 +3,9 @@ use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, load_sounds, play, 
 asset struct Recorded {
     @id(1)
     sheet: Sound
+
+    @id(2)
+    other: Sound
 }
 
 let METRE = 1 / 0.28
@@ -455,6 +458,35 @@ test("each player plays once unheard, since its first sound begins at a wrong pl
     count_the_warm(ana)
     await task.wait(3)
     expect(lines.join(", ") == "20")
+}
+
+client let BELL = Recording(file: Recorded.other, takes: [(1, 1.2)])
+
+-- How many players changed their file while forty sounds of two files played by turns, some of them at the same time.
+client remote fn count_the_changes() {
+    load_sounds([LID, BELL])
+    await task.wait(3)
+    var changes = 0
+
+    for made in SoundService.GetChildren() {
+        let player = made as? AudioPlayer ?? continue
+        on player.GetPropertyChangedSignal("Asset") { changes += 1 }
+    }
+
+    for i in 1..40 {
+        play(if i % 2 == 0 { LID } else { BELL })
+        await task.wait(if i % 4 == 0 { 0.2 } else { 0 })
+    }
+
+    told(["{heard.count(|it| it.played)} played, {changes} changed"])
+}
+
+test("a sound goes to a player that has played its file, since the next one after a change begins at a wrong place") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    count_the_changes(ana)
+    await task.wait(8)
+    expect(lines.join(", ") == "40 played, 0 changed")
 }
 
 -- Two metres off a recording is as loud as it gets, and eight are twice twice that.
