@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-25
+checked: 2026-12-26
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-25
+announcements_through: 2026-12-26
 rfcs: "ca29938, 2026-12-07"
 rust: "1.101.0"
-docs_through: 2026-12-25
+docs_through: 2026-12-26
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-25
+community: 2026-12-26
 ---
 # Platform log
 
@@ -18,6 +18,40 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-26: daily run, two class proposals, and a post on materials the watch had missed
+
+One day since the run of 2026-12-25. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens or speeds up anything.** One brief from today's server is under "Start now": three of the crypt's tests fail there, and the tests are at fault, not Roblox. No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751 and the compiler on Rust 1.101.0. `api.txt` moves to `0.751.0.7511605`. Reference lines corrected: `roblox-coming.md` (`AmbientOcclusionIntensity`, and a new row on coats).
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 301 pull requests have a head ref and 106 a merge ref, one more each than on 2026-12-25: PR 301 is new and PR 293 has a new commit, rows below. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live counts unchanged: 747 10 of 31, 748 4 of 41, 749 3 of 28, 750 3 of 58, 751 2 of 28. | The release notes category; each page's `__NEXT_DATA__` JSON. |
+| Announcements | No new topic. Seven earlier ones have replies of 2026-12-25 or later. Staff wrote in three, and two first posts were edited on 2026-12-25; rows below. No title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic and no new reply. | The Luau category, `t/<id>.json`. |
+| Roblox API changes | The newest is still `0.751.0.7511605`: "No changes". | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players still `0.751.0.7511605`, and the tracker now has it (`5537d49`): no API change, four new flags, one of them a row below. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. | `git diff b044d34 5537d49`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| What only Studio has | All eight betas of the list are still betas, by their posts and their flags. | `tools/studio-only.py --new`. |
+| Roblox's traps | Not due: asked last on 2026-12-25, next on 2027-01-01. | `tools/traps.py --due --write`. |
+| Today's server | Roblox **0.751.0.7511605**, as on 2026-12-25. `api.txt` moves to it from `0.751.0.7511598`: only its header changes, and every example still compiles. 36 programs ran their tests there: 35 pass whole, among them the evening (98), Salient (32) and Timber (8), which failed on 2026-12-25. The crypt passes 78 of 81, and the three that fail did so again when each ran alone. "On a phone the left thumb walks" and "whoever is struck stands still as long as the blade does" act through a `client remote` that gives nothing back (`push_thumb`, `ask_heads`). A test server has no client to hear it. Rivet keeps a test off Roblox when it awaits an answer from such a remote, as with `felt`, but not these. "Wherever the server stops, no thing is lost" was cut off after 240 s, the longest a test may take there: its own waits for held saves come to about that much. The stand-in's probe: 0 answers differ. | `tools/roblox-watch.py --api`, its games two at a time; [roblox-checks.tsv](roblox-checks.tsv). |
+| Open Cloud and Creator Hub | creator-docs still at `83b1fed`. No page yet for the week of 2026-12-21 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | `git ls-remote`; each page with `.md`. |
+| Roblox's index for AI tools | Still of 2026-12-15, with the same 17 features and statuses. | `best-practices.json`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4`, luau-lsp `1.71.0`, Alloy `v0.2.1` and `v0.3.0-rc.2` (`3e4db56`), roblox-ts `3.0.0` (npm; `HEAD` still `d850993`), `@flamework/core` `1.3.2` (npm). pesde and luau-lsp have unreleased commits, rows below. | `git ls-remote --tags --refs`; the npm registry. |
+| Libraries in the benchmarks | 40 repositories, 0 unreadable. Only NevermoreEngine is past its commit in `commits.json`, still at `0a4956c`, read on 2026-12-22. | `git ls-remote HEAD` against `bench/targets/repos/commits.json`. |
+| Rust | **1.101.0** is still the newest, in `channel-rust-stable.toml` dated 2026-12-24; the compiler is on it. | The channel file. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-11, found today | [[Early Access] Build Richer, More Believable Materials](https://devforum.roblox.com/t/5027583) | `SurfaceAppearance` gets a clear coat (`CoatWeight`, `CoatRoughness`, `CoatColor`, `CoatDarkening`, `CoatFlattenNormal`), numbers for roughness, metal and shine without a new picture, and an occlusion map. The log never had it. Today staff repeated that scripts can change all of it while a game runs. By application, in Studio alone, and a place edited there can't be published. | Shows, not yet: car paint, wet stone and glazed pots, for the race and the farm. A real server says each is "not a valid member of SurfaceAppearance". A row in `roblox-coming.md`; read again at the public beta. |
+| 2026-12-25 | `DFFlagPlacePublishWarnMissingTexturePacks` in the [client tracker `5537d49`](https://github.com/MaximumADHD/Roblox-Client-Tracker/commit/5537d49), a community mirror | A new flag, True in the public feed for Studio and absent from the four others. By its name, Studio warns when a place is published whose `SurfaceAppearance`s have no `TexturePack`. No post or note says so. | Nothing to build, but a sign for a brief that waits: "Do players of a published game get a new picture whole?" under "Start now" now names it. Our built places have no `TexturePack`. |
+| 2026-12-25 | [Studio Updates](https://devforum.roblox.com/t/5035671), updated in place | An agent can publish a Team Create place it has open over MCP: `AssetService:SavePlaceAsync({SaveWithoutPublish = false})`, run in the Edit DataModel. | Nothing for Rivet: `rivet publish` sends the place file through Open Cloud and needs no Studio. |
+| 2026-12-25 | [[Early Access Program] Headless Roblox Studio MCP](https://devforum.roblox.com/t/5038555), updated in place | The same line on publishing. Staff: more creators are let in regularly, and more news comes after the holidays. | Nothing for Rivet yet: still by application, as `roblox-coming.md` says. |
+| 2026-12-26 | [RFC PR 301](https://github.com/luau-lang/rfcs/pull/301), new | LucasInDisguise adds `objectof<T>` to the classes proposal: the type of a class's instances, from the type of the class. | Nothing for Rivet: Rivet has its own types and writes no Luau classes, which are still behind debug flags. |
+| 2026-12-25 | [RFC PR 293](https://github.com/luau-lang/rfcs/pull/293), updated | `class.of(o)` raises an error when `o` is no object, where it gave `nil`. | Nothing for Rivet: as above. |
+| 2026-12-25 | [pesde `8e968a4`, not released](https://github.com/pesde-pkg/pesde/commit/8e968a4) | Eleven commits since `e6d3361`: publishing can be tried without the network, a registry refuses a package whose exports aren't in it, and a package in the same workspace is linked with only the files it would publish. | A rival moved (pain 34): beside `rivet add`; read again at its release. |
+| 2026-12-25 | [luau-lsp `e908806`, not released](https://github.com/JohnnyMorganz/luau-lsp/commit/11cd168) | About 100 properties that hold an Instance are now typed as maybe `nil`, such as `WeldConstraint.Part0` and `AudioDeviceInput.Player` (#1722). | A rival moved (pains 1, 32): it catches up. Compared by script: Rivet's `api.txt` types every one of them as maybe `nil` already. |
 
 ### 2026-12-25: daily run, Rust 1.101.0, and what kept a release from building
 
