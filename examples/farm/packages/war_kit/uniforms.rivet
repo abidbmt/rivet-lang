@@ -1,3 +1,5 @@
+use rivet.own_body.{OwnBody, own_body}
+
 -- The two sides, and what their soldiers wear: one body in four sizes, and a uniform for each side.
 
 pub enum Side {
@@ -76,11 +78,30 @@ client fn of_one(without: [string]) -> Model {
     body
 }
 
--- The player's own body, for `rivet.own_body`.
-pub client fn own_dress(side: Side) -> Model {
+client fn own_dress(side: Side) -> Model {
     let body = of_one(["MeshBody1", "MeshBody2", "MeshBody3", "MeshBody4", "MeshGun", "MeshMagazine"])
     skin(body.FindFirstChild("MeshMine") ?? body, uniform(side))
     body
+}
+
+-- The body that the eye looks out of, one in the uniform of each side.
+client let worn: [Side: OwnBody] = [:]
+
+pub client fn own_body_of(side: Side) -> OwnBody {
+    if let body = worn[side] {
+        return body
+    }
+
+    let body = own_body(own_dress(side))
+    worn[side] = body
+    body
+}
+
+-- None of them is seen until the next is drawn.
+pub client fn undress() {
+    for (_, body) in worn {
+        body.put_away()
+    }
 }
 
 -- The hands of a carbine lose their sleeves: `rivet.own_body` has them. Before `take_up`.
