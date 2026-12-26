@@ -357,6 +357,7 @@ pub struct Views {
     dark: number = 0
 
     -- Its own from here on: no game sets these.
+
     lent: Lent? = nil
 
     -- How far off the view before was, and how much of that is left, from 1 to 0: the place, the heading, what else it was
