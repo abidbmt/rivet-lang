@@ -22,7 +22,7 @@ let GOES = 340.3            -- metres a second, in air
 let BULLET = 880            -- metres a second, unless the shot says
 
 let PLACED = 24             -- sounds from a place that play at once: more, and none can be told from another
-let OWN = 8                 -- and in the player's own head
+let OWN = 16                -- and in the player's own head
 let LEAVING = 12            -- and that many more, in which a sound that gives its place up fades
 let FADES = 0.25            -- seconds in which it does: cut off, an echo is heard to stop
 let BLOWS = 0.12            -- and a blow under the next of the same gun
@@ -49,13 +49,18 @@ let BENT = 0.3              -- as so much wall it is then
 
 let CLOSE_BY = 4            -- metres: a bullet that passes so near was meant for this player
 let CRACKS = 40             -- metres from its way that its crack is heard
-let HUSH = 0.25             -- of themselves, for the others while a shot at the player sounds
-let HUSH_FOR = 0.2
+let HUSH = 8                -- decibels by which others give way while a shot at the player begins
+let HUSH_FOR = 0.1          -- seconds: by its first sound an ear knows where it is
+let HUSHES = 0.5            -- seconds until another may do it: in a fight one comes every tenth, and nothing else would be heard
+let MOST = 10               -- decibels by which one sound turns others down at most: half as loud, and still there
+let TURNS = 0.015           -- seconds until a changed loudness is heard: any earlier, a hole of silence comes before a shot
+let BACK = 0.12             -- seconds until they are back by two thirds
 let DRY = 0.15              -- of itself, for the ring of the room meanwhile, and no longer than `DRY_FOR`: an ear finds a place by
 let DRY_FOR = 0.6           -- what comes to it straight, and a ring comes from everywhere
 let OPEN_RINGS = -20        -- decibels below itself that a sound rings under the sky
 let LIFT = 1.8              -- and that much more than itself such a shot is, when all the other places are taken
-let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is back by two thirds
+let LOUDEST = 0.9           -- though no louder than this, or the limiter at the end turns everything down for it
+let COMES_BACK = 0.3        -- seconds until the ring of the room, and what gave way to words, is back by two thirds
 let ECHOES = 0.5            -- of the decibels by which the rest gives way, what rings after a shot does
 let MOUTH = 4               -- metres within which words are as loud as they get
 let SHOUT = 120             -- and at which they are gone
@@ -75,6 +80,16 @@ pub enum Says {
             Some => 30
             Much => 70
             Danger => 200
+        }
+    }
+
+    -- How much of the decibels by which others give way to a loud sound it gives way itself.
+    fn yields(self) -> number {
+        match self {
+            Little => 1
+            Some => 0.6
+            Much => 0
+            Danger => 0
         }
     }
 }
@@ -112,8 +127,8 @@ pub struct Recording {
     -- Within this many metres it says `Much`, as a step behind you does.
     warns: number = 0
 
-    -- By how many decibels all that hushes nothing gives way to it for a moment, for whoever hears it from close by.
-    -- So a shot is a shot beside a step, and no louder than speakers can be.
+    -- By how many decibels all that hushes nothing gives way to it for a moment, for whoever hears it from close by. By 10
+    -- at most. So a shot is a shot beside a step, and no louder than speakers can be.
     hushes: number = 0
 
     -- As a `.Danger`, all others hush for it, and it is louder the more of them there are. Not for one that comes every
@@ -577,7 +592,7 @@ client let loading: [string: AudioPlayer] = [:]
 client let luck = Random.new()
 
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
-client var hushed_until = -math.huge
+client var hushed_at = -math.huge
 
 -- How many decibels quieter all else is for a loud sound, and since when it comes back.
 client var gives_way = 0.0
@@ -960,7 +975,8 @@ client fn start(next: RivetWaiting, now: number) {
 
     -- Alone it is as loud as any shot. In a full fight it has to be louder to be the one that is heard.
     if given.says == .Danger and given.recording.hush_others {
-        cue.lift = 1 + LIFT * math.min(voices.count(|voice| now < voice.slot.ends) / most, 1)
+        let busy = math.min(voices.count(|voice| now < voice.slot.ends) / most, 1)
+        cue.lift = math.max(math.min(1 + LIFT * busy, LOUDEST / given.loud), 1)
     }
 
     let recording = given.recording
@@ -978,7 +994,6 @@ client fn start(next: RivetWaiting, now: number) {
     player.PlaybackRegion = NumberRange(from - early, to)
     player.PlaybackSpeed = speed
     player.TimePosition = from - early
-    given.hushed = hushes(given, now)
     voice.volume = volume_of(cue, now)
     player.Volume = voice.volume
 
@@ -996,7 +1011,7 @@ client fn start(next: RivetWaiting, now: number) {
 }
 
 client fn hushes(given: HeardSound, now: number) -> bool {
-    given.says != .Danger and given.at != nil and now < hushed_until
+    given.at != nil and given.says.yields() > 0 and now < hushed_at + HUSH_FOR
 }
 
 -- `share` until a moment, and then all of it, little by little.
@@ -1007,9 +1022,18 @@ client fn comes_back(share: number, since: number, now: number) -> number {
 
 client fn volume_of(cue: RivetCue, now: number) -> number {
     let given = cue.heard
-    let hushed = if given.says == .Danger or given.at == nil { 1 } else { comes_back(HUSH, hushed_until, now) }
-    let gives = left_of(given.recording, now) * hushed
-    given.loud * wanted_of(given.recording.kind) * cue.lift * if cue.rings() { gives ^ ECHOES } else { gives }
+    var gives = gives_of(given.recording, given.says, now)
+
+    if given.at != nil {
+        let hush = HUSH * math.exp(-math.max(now - hushed_at - HUSH_FOR, 0) / BACK)
+        gives = math.max(gives, hush * given.says.yields())
+    }
+
+    if cue.rings() {
+        gives *= ECHOES
+    }
+
+    given.loud * wanted_of(given.recording.kind) * cue.lift * left_of(gives)
 }
 
 -- A sound begins, and all else gives way to a loud one, by less the farther off it is.
@@ -1017,8 +1041,8 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
     let recording = given.recording
 
     if given.says == .Danger {
-        if recording.hush_others {
-            hushed_until = math.max(hushed_until, due + HUSH_FOR)
+        if recording.hush_others and due >= hushed_at + HUSHES {
+            hushed_at = due
         }
 
         dry_until = math.max(dry_until, math.min(ends, due + DRY_FOR))
@@ -1026,7 +1050,7 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
 
     if recording.hushes > 0 {
         let less = 20 * math.log10(math.max(given.loud / recording.loud, 0.0001))
-        let now = math.max(recording.hushes + less, 0)
+        let now = math.clamp(recording.hushes + less, 0, MOST)
 
         if now >= still_gives(due) {
             gives_way = now
@@ -1035,24 +1059,35 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
     }
 }
 
--- By how many decibels all else gives way at this moment.
+-- By how many decibels all else gives way to a loud sound at this moment, and to words.
 client fn still_gives(now: number) -> number {
-    let words = WORDS * math.exp(-math.max(now - speaks_until, 0) / COMES_BACK)
-    math.max(gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK), words)
+    gives_way * math.exp(-math.max(now - gave_way_at, 0) / BACK)
 }
 
--- What is left of a sound beside a louder one. What hushes others gives way to none.
-client fn left_of(recording: Recording, now: number) -> number {
-    let gives = still_gives(now)
-    if recording.hushes > 0 or gives < 0.2 { 1 } else { 10 ^ (-gives / 20) }
+client fn gives_to_words(now: number) -> number {
+    WORDS * math.exp(-math.max(now - speaks_until, 0) / COMES_BACK)
+}
+
+-- By how many a sound does that says so much. What hushes others gives way to none.
+client fn gives_of(recording: Recording, says: Says, now: number) -> number {
+    if recording.hushes > 0 {
+        return 0
+    }
+
+    math.max(still_gives(now) * says.yields(), gives_to_words(now))
+}
+
+fn left_of(gives: number) -> number {
+    if gives < 0.2 { 1 } else { 10 ^ (-gives / 20) }
 }
 
 client fn go_on(voice: RivetVoice, now: number) {
     let cue = voice.slot.cue ?? return
     var left = 1.0
 
-    if not voice.begun and now >= voice.slot.starts - SOONEST {
+    if not voice.begun and now >= voice.slot.starts - TURNS {
         voice.begun = true
+        cue.heard.hushed = hushes(cue.heard, now)
         make_way(cue.heard, voice.slot.starts, voice.slot.ends)
     }
 
@@ -1107,7 +1142,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
 
     if place == nil {
         voice.player.PlaybackSpeed = recording.speed * kept.speed
-        voice.player.Volume = recording.loud * kept.loud * wanted_of(recording.kind) * left_of(recording, now) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
+        voice.player.Volume = recording.loud * kept.loud * wanted_of(recording.kind) * left_of(gives_of(recording, recording.says, now)) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
         return true
     }
 
@@ -1137,7 +1172,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     voice.wall!.Gain = -WALL_DULLS * walls
     voice.place!.WorldPosition = at
     voice.player.PlaybackSpeed = recording.speed * kept.speed
-    voice.player.Volume = loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * walls / 20)
+    voice.player.Volume = loud * left_of(gives_of(recording, recording.says, now)) * 10 ^ (-WALL_TAKES * walls / 20)
     true
 }
 
