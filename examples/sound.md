@@ -12,7 +12,7 @@ Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) ha
 
 ## Making it
 
-- **Cut many sounds into one file** and play stretches of it: Roblox counts uploads of sound. `trials/flight/sound/tools/cut.py` does it.
+- **Cut sounds that belong together into one short file** and play stretches of it: Roblox counts uploads of sound. `trials/flight/sound/tools/cut.py` does it. What is heard most often comes first: a sound deep in a long file [holds up every other](../docs/guides/traps.md#a-sound-has-lost-its-start), and the war kit's one file of 262 seconds costs shots their crack.
 - **Uploads** go to `scratch` in `tools/roblox-test-place.json`, never to the owner's test place.
 - **Free recordings only,** each with its line in `credits.toml`: maker, source, license, date.
 - **Nothing clips.** Keep the limiter out of the mix: a blow that pushes into it gets quieter, not louder. It begins at -1 dB. Add up what starts together, a shot and its echo in the open, in a yard and in a room, each take times its `loud`: the sum's peak stays at -2.5 dB or below in the open. On the farm two sounds that each stayed below it came to +1.2 dB in a room.
