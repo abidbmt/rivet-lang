@@ -110,7 +110,7 @@ client var dressed = 0
 client let moved: [Instance] = []
 client let places: [CFrame] = []
 
--- One who lies where they fell, while the soldier they were stands elsewhere by now.
+-- One who lies where they fell, while the soldier they were lives again.
 struct Left {
     id: int
     man: Worn
@@ -314,7 +314,7 @@ pub client fn keep_only(there: fn(int) -> bool) {
     }
 }
 
--- Somebody who fell gets up again elsewhere: their body stays, and they wear a new one.
+-- Somebody who fell lives again: their body stays, and they wear a new one.
 pub client fn leave(id: int) {
     let man = worn[id] ?? return
     worn.remove(id)
