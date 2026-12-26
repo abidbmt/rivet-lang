@@ -2,7 +2,7 @@ use builds.{BEARER, BRUTE, KNIGHT, SKELETON}
 use fighter.{fight}
 use kinds.{Kind}
 use numbers.{METRE}
-use pose.{Build, Hold, Row, hand_of, hold_between, row_at, row_between, row_on, turned}
+use pose.{Build, Hold, Row, Strapped, hand_of, hold_between, row_at, row_between, row_on, turned}
 use rivet.melee.{Fighting}
 use rivet.moves.{Move}
 use rivet.spring.{eased}
@@ -419,9 +419,13 @@ pub fn standing(build: Build, kind: Kind, own: int) -> Carriage {
     Carriage(ready: row, row: row.copy(), sword: rest, was_row: row, speeds: still(), was_sword: rest)
 }
 
--- What the other hand holds: the strap of a shield.
-pub fn strap(shield: CFrame) -> Hold {
-    Hold(at: shield.Position, way: shield.UpVector)
+-- How the arm lies in the straps that each model's shield has on its back: a kite's go up a little towards the hand, and
+-- those of a round one along the bar across it.
+let KITE = Strapped(fist: Vector3(0.55, 0.47, -0.04), way: Vector3(0.89, 0.22, 0).Unit)
+let ROUND = Strapped(fist: Vector3(0.6, 0, 0.05), way: Vector3(1, 0.02, 0).Unit)
+
+pub fn straps_of(kind: Kind) -> Strapped? {
+    if kind.kit.shield == 0 { nil } else if kind.name == "Shield-bearer" { ROUND } else { KITE }
 }
 
 pub fn build_of(kind: Kind) -> Build {
