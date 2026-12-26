@@ -129,12 +129,16 @@ pub fn smooth(from: number, to: number, value: number) -> number {
 -- Who looks down at themselves bends the neck, and not the back: the head goes ahead of the chest by so many studs.
 let NECK_BENDS = 0.35
 
+-- How much taller somebody walks who has no enemy near, in studs.
+let UPRIGHT = 0.12
+
 -- How far the head lies over on the stock, in degrees.
 let ON_STOCK = -18
 
 -- The upper body hangs from the eye, and the gun lies before it where `gun_at` has it for the player who holds it: nobody
--- sees another body than its owner. `eye` is the camera's for the own player.
-pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number) {
+-- sees another body than its owner. `eye` is the camera's for the own player. `easy`, from 0 to 1, is who has no enemy near
+-- and walks upright.
+pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number, easy: number) {
     let near = body.near
     let down = eased(near.body.crouch)
     let speed = flat_speed(near)
@@ -149,12 +153,12 @@ pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number) {
     let (looks, _, tips) = eye.ToOrientation()
     let below = math.max(-near.body.pitch, 0)
     let neck_bends = math.clamp(-looks - 0.6, 0, 0.8) / 0.8 * stands
-    let place = eye.Position - yaw * CFrame.fromOrientation(looks * 0.12, 0, tips + math.rad(ON_STOCK) * aims) * EYE_AT + yaw * Vector3(0, 0, NECK_BENDS * neck_bends)
+    let place = eye.Position - yaw * CFrame.fromOrientation(looks * 0.12, 0, tips + math.rad(ON_STOCK) * aims) * EYE_AT + yaw * Vector3(0, UPRIGHT * easy, NECK_BENDS * neck_bends)
     goals.head = eye.Rotation * CFrame.fromOrientation(below * 0.45, 0, 0) * turned(-5 * aims, 0, ON_STOCK * aims) + place
 
     -- The shoulders lie behind the stock: turned a little to the right, and more with the sight at the eye.
     let pitch = math.deg(near.body.pitch)
-    let bend = 10 + (35 + 24 * goals.creeps) * down + 14 * runs + 4 * math.min(moves, 1)
+    let bend = (10 + 4 * math.min(moves, 1)) * (1 - 0.85 * easy) + (35 + 24 * goals.creeps) * down + 14 * runs
     let nods = pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) + 6 * (1 - down) * math.min(below, 1)
     goals.chest = yaw * turned(0, 0, near.body.lean * -24) * turned(nods - bend, math.lerp(math.lerp(-8, -17, down), -24, aims) + 11 * runs + 5 * twist * moves, math.lerp(-1, 10, aims))
     goals.shrugs = math.lerp(0.65, 0.95, aims) * stands
@@ -1119,7 +1123,7 @@ fn hold_up[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number)
     let aims = math.clamp(hold.carry.at.X, 0, 1)
     goals.crawl = near.body.crawl(hold.lean.at)
     let eye = if let own = figure.own { own.eye } else { eye_of(over, hold.tip.at.X, hold.bow.at) }
-    from_eye(over, goals, eye, aims)
+    from_eye(over, goals, eye, aims, math.clamp(hold.easy.at.X, 0, 1))
     goals.gun = if let own = figure.own { own.gun } else { gun_at(eye, near.body, near.arms, hold, 0, body.how, over.feet) * MIDDLE.Inverse() }
     goals.elbows = nil
 

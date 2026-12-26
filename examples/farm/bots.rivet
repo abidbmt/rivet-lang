@@ -101,6 +101,9 @@ pub struct Bot {
     glimpse: Vector3 = Vector3.zero
     glimpsed: int = -1000
 
+    -- When they last knew of an enemy, or had one's bullet near.
+    warned: int = -1000
+
     -- Where the hands look, (yaw, pitch) in radians, and how far off, as a share of the first shot's miss.
     look: Spring = Spring()
     off: number = 1
@@ -1429,6 +1432,9 @@ fn take_cover(bot: Bot, now: Now) -> (bool, bool) {
     (covered, hidden)
 }
 
+-- Seconds without an enemy until the rifle goes down to the hip.
+let EASY_AFTER = 4
+
 fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     let body = bot.man.near.body
     let legs = bot.man.hands.legs
@@ -1465,6 +1471,13 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     }
 
     legs.aim = now.aims and not legs.run and not hidden and bot.nerve.hurt.over()
+
+    -- With nobody about for a while the rifle goes down to the hip.
+    if now.known != nil or now.looks or ducks or bot.nerve.health < 100 {
+        bot.warned = now.tick
+    }
+
+    bot.man.near.arms.easy = now.tick - bot.warned > EASY_AFTER * RATE and not legs.crouch and not legs.run
 }
 
 -- Another magazine, when nobody looks.

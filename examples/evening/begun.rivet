@@ -126,7 +126,7 @@ test("the men in the camp carry their guns low") {
     let _ = await join("Ana")
     await task.wait(4)
 
-    let high = evening.men.filter(|man| man.side == .South and man.player == nil and (arena.at.thing(man.id)?.near.ease ?? 0) < 1)
+    let high = evening.men.filter(|man| man.side == .South and man.player == nil and arena.at.thing(man.id)?.near.arms.easy != true)
     expect(high.len() == 0)
 }
 

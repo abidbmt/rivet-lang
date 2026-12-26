@@ -172,7 +172,7 @@ pub fn stand(man: Soldier, at: Vector3) {
 }
 ```
 
-- **`Near`** is what everybody is told. `Walker` is the body, `Arms` is what the hands do: whether the gun is low for a run or at the eye, and whether a magazine is being changed.
+- **`Near`** is what everybody is told. `Walker` is the body, `Arms` is what the hands do: whether the gun is low for a run or at the eye, and whether a magazine is being changed. For whoever a program plays, `arms.easy = true` says that no enemy is near: they walk upright, the rifle slanting to the left hip, and it is at the eye as fast as ever.
 - **`Own`** is what only their player knows: how tired they are, and the rounds in the rifle.
 - **`Doing`** is yours. The library knows nothing of falling, sitting or being carried. It asks one thing: how much a soldier can do now. That is `limits`.
 

@@ -146,6 +146,10 @@ pub struct Gun {
     ready_turn: Vector3 = Vector3(-15, 0, 0)
     ready_move: Vector3 = Vector3(0, -0.087, -0.17)
 
+    -- The same with no enemy near: close before the chest, slanting to the left hip.
+    easy_turn: Vector3 = Vector3(-52, 42, 14)
+    easy_move: Vector3 = Vector3(0.12, -0.4, -0.36)
+
     -- Higher against the eye while its owner lies, so that its magazine stands on the ground.
     lying_move: Vector3 = Vector3(0.017, 0.17, -0.255)
 
@@ -218,6 +222,10 @@ pub struct Arms {
     -- The gun is at the eye, on the sight.
     aims: bool = false
 
+    -- No enemy is near, so the rifle slants to the left hip. The game says it, for whoever is played by a program: a player
+    -- would see nothing of their own rifle.
+    easy: bool = false
+
     -- 0 to 1: how shaken they are, by a hit or a bullet that passed.
     @sent(nearest: 0.01)
     shaken: number = 0
@@ -278,6 +286,10 @@ pub struct Hold {
 
     @sent(never)
     stays_level: number = 0
+
+    -- From 0 to 1: how far the rifle is down at the hip (X), of who is `easy`.
+    @sent(never)
+    easy: Spring = Spring()
 
     @sent(never)
     head: Spring = Spring()
@@ -793,6 +805,7 @@ fn levels(hold: Hold, arms: Arms, dt: number) {
     let to = if shoots { 1 } else { math.max(hold.raise.at.X, if arms.grip is .Ready { 0 } else { 0.85 }) }
     hold.stays_level = math.max(hold.stays_level - dt, 0)
     hold.level = settled(hold.level, if shoots { 65 } else if to > hold.level.at.X { 9 } else { 5 }, 1, Vector3(to, 0, 0), dt)
+    hold.easy = settled(hold.easy, if arms.easy { 4 } else { 9 }, 1, Vector3(if arms.easy and not shoots { 1 } else { 0 }, 0, 0), dt)
 }
 
 -- The hold of somebody else, from what everybody is told of them: how they carry the gun, and what the body does with it.
@@ -832,6 +845,12 @@ fn at_ready(body: Walker, hold: Hold) -> number {
     let carry = hold.carry.at
     let holds = (1 - math.clamp(carry.X, 0, 1)) * (1 - math.clamp(carry.Y, 0, 1)) * (1 - math.clamp(carry.Z / 15, 0, 1))
     holds * (1 - math.clamp(hold.level.at.X, 0, 1)) * (1 - eased(math.min(body.prone * 3, 1)))
+}
+
+-- How the muzzle is down, as (turn, move), for somebody `rests` from 0 to 1.
+fn rested(gun: Gun, hold: Hold, rests: number) -> (Vector3, Vector3) {
+    let easy = math.clamp(hold.easy.at.X, 0, 1)
+    (gun.ready_turn.Lerp(gun.easy_turn, easy) * rests, gun.ready_move.Lerp(gun.easy_move, easy) * rests)
 }
 
 -- Who looks down at their feet doesn't point the rifle at them: past so many radians it goes only a fifth of the way along.
@@ -1024,6 +1043,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     let hang = hold.hang.at * aiming.weight
     let loose = 1 - calm
     let rests = at_ready(body, hold)
+    let (rest_turn, rest_move) = rested(gun, hold, rests)
     let moves_by = math.lerp(0.85, 0.255, calm)
     let comes = hold.carry.speed * aiming.weight
     let runs = low * amount * aiming.weight * uneven(body.stride)
@@ -1041,7 +1061,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         hold.jar.at +
         Vector3(-1, 0, 5.5) * arc +
         gun.up_turn * up +
-        gun.ready_turn * rests +
+        rest_turn +
         gun.low_turn.Lerp(gun.one_turn, single) * low +
         Vector3(hang.Y * 14, -hang.X * 16, 0) * loose +
         Vector3(-comes.X * 0.3 * loose, 0, comes.X * 0.5 - comes.Y * 0.7) +
@@ -1055,7 +1075,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         Vector3(0, hold.jar.at.X * 0.0085, hold.kick.at.X * 0.0935) +
         Vector3(0.0085, -0.03825, 0.0255) * arc +
         gun.up_move * up +
-        gun.ready_move * rests +
+        rest_move +
         gun.lying_move * eased(body.prone) * loose +
         gun.low_move.Lerp(gun.one_move, single) * low +
         Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(0.85, 0.425, calm)) +
@@ -1086,7 +1106,8 @@ pub fn shoulders_at(eye: CFrame, body: Walker, hold: Hold, how: Handling) -> CFr
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     let lies = hip.Lerp(CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens)), math.clamp(hold.carry.at.X, 0, 1))
     let rests = at_ready(body, hold)
-    before(eye, rests) * CFrame(gun.ready_move * rests) * lies * CFrame(gun.shoulder) * turned(gun.ready_turn * rests) * CFrame(-gun.shoulder)
+    let (turn, move) = rested(gun, hold, rests)
+    before(eye, rests) * CFrame(move) * lies * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder)
 }
 
 -- From 0 to 1: how far the eye is behind the scope, if one is folded in. It is there as the gun comes to rest.
