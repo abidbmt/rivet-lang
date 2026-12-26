@@ -2,7 +2,8 @@ use arena.{heard, screen}
 use evening.{begin_as, end_as, tell_why}
 use evening_clock.{o_clock}
 use first.{begin}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
+use rivet.figure.{SITS}
 use rivet.spring.{eased}
 use rivet.window.{fit, room}
 use soldier.{Near}
@@ -33,9 +34,13 @@ pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> 
             CFrame(feet + Vector3(0, math.lerp(1.5, 0.32, down) * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(12 * down))
         }
         Carried(_) => CFrame(feet + Vector3(0, 1.5 * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(24))
-        -- Behind the cab one stands on the crates, and sees the road over its roof.
-        Riding(seat) if seat <= 2 => CFrame(feet + Vector3(0, 1.95 * METRE, 0)) * look
-        _ => CFrame(feet + Vector3(0, 1.15 * METRE, 0)) * look
+        -- As high as the eyes of the men who sit opposite.
+        _ => {
+            let sits = near.body.copy()
+            sits.crouch = SITS
+            sits.prone = 0
+            CFrame(sits.eye(feet, 0, numbers.man.walking)) * look
+        }
     }
 }
 

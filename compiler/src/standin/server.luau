@@ -2859,6 +2859,36 @@ function methods.PivotTo(i, to)
 		set(i, r, "WorldPivot", to)
 	end
 end
+-- A model made larger or smaller about its pivot: its parts, what hangs on them, and the joints between them
+-- (Roblox 0.751, 2026-12-26: `tests/standin/calls.luau`).
+function methods.GetScale(i): number
+	return rec[i].props.Scale or 1
+end
+function methods.ScaleTo(i, to: number)
+	local r = rec[i]
+	local by, at = to / methods.GetScale(i), methods.GetPivot(i)
+	local function nearer(d, dr, name: string, from: any)
+		local cf = get(d, dr, name)
+		set(d, dr, name, cf.Rotation + from + (cf.Position - from) * by)
+	end
+	each_below(i, function(d)
+		local dr = rec[d]
+		if is_a(dr.class, "BasePart") then
+			nearer(d, dr, "CFrame", at.Position)
+			nearer(d, dr, "PivotOffset", vector.zero)
+			set(d, dr, "Size", get(d, dr, "Size") * by)
+		elseif is_a(dr.class, "Attachment") then
+			nearer(d, dr, "CFrame", vector.zero)
+		elseif is_a(dr.class, "JointInstance") then
+			nearer(d, dr, "C0", vector.zero)
+			nearer(d, dr, "C1", vector.zero)
+		end
+	end)
+	r.props.Scale = to
+	if r.props.PrimaryPart == nil or r.props.PrimaryPart == NIL then
+		set(i, r, "WorldPivot", at)
+	end
+end
 methods.SetPrimaryPartCFrame = methods.PivotTo
 function methods.GetPrimaryPartCFrame(i)
 	return methods.GetPivot(i)

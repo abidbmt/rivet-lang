@@ -465,6 +465,79 @@ test("from a run down on the knee, the legs don't do the splits") {
     }
 }
 
+-- Somebody who runs for `frames` and then does `then`, turned by so much of a circle within a quarter of a second: of both
+-- legs in each frame from the second second on, how bent the knee is and how far behind the hip the ankle is, in degrees,
+-- and the degrees between the thighs.
+fn runs_on(then: WalkHands, turn: number, frames: int, frame: fn(Vector2, Vector2, number)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+
+    for i in 1..frames + 75 {
+        let hands = if i <= frames { WalkHands(there: true, walk: Vector2(0, 1), run: true) } else { then }
+        let yaw = turn * math.clamp((i - frames) / 15, 0, 1)
+        walk(near.body, ground, WalkHands(there: true, walk: hands.walk, run: hands.run, yaw: yaw), how.walking, Limits())
+        near.arms.low = hands.run
+        let joints = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60).joints
+        let way = near.body.velocity
+
+        let leg = |thigh: int| {
+            let hip = joints[thigh].Position
+            let knee = joints[thigh + 1].Position
+            let ankle = joints[thigh + 2].Position
+            let behind = if way.Magnitude > 1 { (hip - ankle).Dot(way.Unit) } else { 0 }
+            Vector2(math.deg((knee - hip).Angle(ankle - knee)), math.deg(math.atan2(behind, hip.Y - ankle.Y)))
+        }
+
+        if i > 60 {
+            let left = joints[LEFT_KNEE].Position - joints[LEFT_THIGH].Position
+            let right = joints[KNEE].Position - joints[RIGHT_THIGH].Position
+            frame(leg(LEFT_THIGH), leg(RIGHT_THIGH), math.deg(left.Angle(right)))
+        }
+    }
+}
+
+test("a runner's knees are bent, and no leg trails straight behind them, also when they turn, slow down or stop") {
+    let run = WalkHands(there: true, walk: Vector2(0, 1), run: true)
+
+    -- What 16 runs and 25 changes of real people have (the Open Motion Project): the straighter knee is bent by 30 to 45
+    -- degrees, a straight leg is far behind in 1 of 100 frames, and the thighs open to 97 at most. Ours, who stop
+    -- in half the time, get this near. Lower hips bend the knees more, and open the thighs too far when they stop. Which
+    -- stop is the worst turns on where in his step he is, so one is tried from each frame of two steps.
+    let changes = [
+        ("runs on", run, 0.0),
+        ("turns", run, math.pi / 2),
+        ("turns round", run, math.pi * 0.99),
+        ("walks", WalkHands(there: true, walk: Vector2(0, 1)), 0.0),
+        ("stops", WalkHands(there: true), 0.0),
+    ]
+
+    for (what, then, turn) in changes {
+        var all = 0
+        var trails = 0
+        var widest = 0.0
+        let bent: [number] = []
+
+        for k in 0..39 {
+            runs_on(then, turn, 90 + k, |left, right, thighs| {
+                all += 1
+                widest = math.max(widest, thighs)
+                bent.push(math.min(left.X, right.X))
+
+                if (left.Y > 45 and left.X < 25) or (right.Y > 45 and right.X < 25) {
+                    trails += 1
+                }
+            })
+        }
+
+        bent.sort(|a, b| a < b)
+        print("who {what}: knee {bent[bent.len() // 2]}, straight behind in {trails} of {all}, thighs {widest}")
+        expect(bent[bent.len() // 2] > 20)
+        expect(trails < all * 0.05)
+        expect(widest < 115)
+    }
+}
+
 test("with the sight at the eye no foot crosses the other, whichever way they go") {
     for i in 0..31 {
         let way = i * math.pi / 16

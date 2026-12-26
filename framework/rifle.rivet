@@ -124,35 +124,35 @@ pub struct Shooting {
 -- seconds its hands take. These are the carbine's.
 pub struct Gun {
     -- The glass of the sight, where the bullets leave, and the shoulder it turns about.
-    lens: Vector3 = Vector3(0, 0.825, -0.271)
-    muzzle: Vector3 = Vector3(0, 0.546, -2.402)
-    shoulder: Vector3 = Vector3(0, 0.45, 1.15)
+    lens: Vector3 = Vector3(0, 0.70125, -0.23035)
+    muzzle: Vector3 = Vector3(0, 0.4641, -2.0417)
+    shoulder: Vector3 = Vector3(0, 0.3825, 0.9775)
 
     -- Where the eye is at the hip, and how far behind the glass on the sight.
-    hip: Vector3 = Vector3(-0.4, 1.1, 0.52)
+    hip: Vector3 = Vector3(-0.34, 0.935, 0.442)
     hip_turn: Vector3 = Vector3(-0.5, 0.8, 0)
-    behind_lens: number = 0.62
+    behind_lens: number = 0.527
 
     -- Lowered, to run and to climb: across the chest, below where one looks for people.
     low_turn: Vector3 = Vector3(22, 48, -14)
-    low_move: Vector3 = Vector3(1.15, -1.15, -0.95)
+    low_move: Vector3 = Vector3(0.9775, -0.9775, -0.8075)
 
     -- In the right hand alone, over a wall, and by how much in a run, from 0 to 1.
     one_turn: Vector3 = Vector3(36, 10, 2)
-    one_move: Vector3 = Vector3(1.4, -1.5, -0.95)
+    one_move: Vector3 = Vector3(1.19, -1.275, -0.8075)
     one_handed: number = 0
 
     -- In the right hand over the ground, of somebody who crawls or is on the way down: against their own place there, as
     -- (right, up, back). It lies on its side across the forearm, its muzzle off the ground.
     crawl_turn: Vector3 = Vector3(6, 48, 62)
-    crawl_at: Vector3 = Vector3(0.95, 0.52, -1.35)
+    crawl_at: Vector3 = Vector3(0.8075, 0.6137, -1.1475)
 
     -- Higher against the eye while its owner lies, so that its magazine stands on the ground.
-    lying_move: Vector3 = Vector3(0.02, 0.2, -0.3)
+    lying_move: Vector3 = Vector3(0.017, 0.17, -0.255)
 
     -- Held up across the chest, where a wall leaves no room for it.
     up_turn: Vector3 = Vector3(90, 35, 0)
-    up_move: Vector3 = Vector3(0.3, -1.6, -0.7)
+    up_move: Vector3 = Vector3(0.255, -1.36, -0.595)
 
     -- How far ahead of the eye the muzzle is at the hip, and how long the gun is from a shoulder that gives way.
     reaches: number = 3.4
@@ -915,7 +915,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     -- The weight turns the gun at the hip. On the sight it may only move aside and roll about the line of sight.
     let hang = hold.hang.at * aiming.weight
     let loose = 1 - calm
-    let moves_by = math.lerp(1, 0.3, calm)
+    let moves_by = math.lerp(0.85, 0.255, calm)
     let comes = hold.carry.speed * aiming.weight
     let runs = low * amount * aiming.weight * uneven(body.stride)
     let tip = hold.tip.at.X * aiming.weight
@@ -938,18 +938,18 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         Vector3(0, tips * 0.3, tips * 0.7 - tip * 2) * loose +
         Vector3(1 - 2.4 * down, 2.4 * math.sin(phase + 0.3), 2.2 * math.sin(phase + 0.8)) * runs
 
-    let move = Vector3(lag.Y * 0.012, lag.X * 0.01, 0) +
-        Vector3(0.045 * swing, -0.028 * math.cos(2 * phase) - 0.012, 0.02 * math.sin(2 * phase + 0.6)) * amount +
-        Vector3(0, 0.012 * math.sin(b), 0) * (chest * math.lerp(1, 0.3, calm)) +
-        Vector3(-0.02 * lean.X, -0.02 * math.abs(lean.X), 0) * quiet +
-        Vector3(0, hold.jar.at.X * 0.01, hold.kick.at.X * 0.11) +
-        Vector3(0.01, -0.045, 0.03) * arc +
+    let move = Vector3(lag.Y * 0.0102, lag.X * 0.0085, 0) +
+        Vector3(0.03825 * swing, -0.0238 * math.cos(2 * phase) - 0.0102, 0.017 * math.sin(2 * phase + 0.6)) * amount +
+        Vector3(0, 0.0102 * math.sin(b), 0) * (chest * math.lerp(1, 0.3, calm)) +
+        Vector3(-0.017 * lean.X, -0.017 * math.abs(lean.X), 0) * quiet +
+        Vector3(0, hold.jar.at.X * 0.0085, hold.kick.at.X * 0.0935) +
+        Vector3(0.0085, -0.03825, 0.0255) * arc +
         gun.up_move * up +
         gun.lying_move * eased(body.prone) * loose +
         gun.low_move.Lerp(gun.one_move, single) * low +
-        Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(1, 0.5, calm)) +
-        Vector3(tip * 0.06, -0.03 * math.abs(tip), 0) * loose +
-        Vector3(0.05 * math.sin(phase), 0.025 - 0.075 * down, 0.04 * math.sin(phase - 0.5)) * runs
+        Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(0.85, 0.425, calm)) +
+        Vector3(tip * 0.051, -0.0255 * math.abs(tip), 0) * loose +
+        Vector3(0.0425 * math.sin(phase), 0.02125 - 0.06375 * down, 0.034 * math.sin(phase - 0.5)) * runs
 
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     let sight = CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens))

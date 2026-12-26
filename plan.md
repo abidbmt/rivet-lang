@@ -35,6 +35,8 @@ Each feature starts from a problem game code has, and takes the best answer from
 Rust and Alloy are strong sources of ideas, beside other languages and Roblox's own libraries.
 Neither is the base, and no answer is taken from either without being weighed against its rivals on game code.
 The syntax is designed for the whole language at once, so no form blocks a later one.
+The owner plans to overhaul it later (26 December: "i plan to make overhaul the syntax in the future anyway").
+Until they begin, a new form only has to be good enough to write games with, and nobody rewrites old ones for their looks.
 It compiles to Luau that is as fast as it gets.
 
 **Why.**
@@ -142,7 +144,8 @@ First how the real thing works and how the best games do it, from sources.
 Then the bar, before any code.
 It reaches the owner whole, with its look, its sound, its feel in the hand and two players on a bad line, and somebody who didn't build it has judged it.
 It has no date.
-The first ones: the F-16's radar and the missile it guides, a ghost of your best lap, a battle of the depot that goes on tomorrow, the farm's hand grenade, the road's steel cable, the evening's radio, and friends in the crypt.
+The first ones: the F-16's radar and the missile it guides, the race in the manner of the film Speed Racer, a battle of regiments in the depot's place, the farm's own body that is the same from inside and from outside, the road's steel cable, the evening's radio, and friends in the crypt.
+Behind them: a ghost of your best lap, a battle that goes on tomorrow, and the farm's hand grenade.
 
 **The next new game,** after the farm, is a fighting game like The Strongest Battlegrounds, where fun wins over realism.
 All seven are realistic so far, "which is a gap ive noticed now".
@@ -187,9 +190,9 @@ By the morning of 25 December the owner had played all seven, some of them twice
 | The farm | "A huge improvement visually", "still huge room for improvement" | Feet that step as people's do, enemies who don't see or shoot through walls, bushes and sound put right, lying down |
 | The F-16 | "A huge improvement", but "it flies like a brick" | Its real flight, felt in the hand, on War Thunder's mouse and keys. Then its first missile |
 | The road | "Pretty decent" | A steadied gun and a zoom (done), hits and an engine with their causes, vehicles, valley and sound |
-| The race | "It feels awesome", "very impressed" | A car simulated down to its four tyres. It doesn't know where the road goes, and sliding is how one takes a corner. Next: the corkscrew |
-| The crypt | "A big improvement", "many issues still" | Shorter steps, motion that looks natural, a camera nearer to the character |
-| The depot | "Not fun at all": a swarm on too small a map, and guns that beat whoever attacks | Squads instead of single men, several times the room, guns as a choice, several places worth holding |
+| The race | "It feels awesome", but "very bland and boring" to look at and to hear | A car simulated down to its four tyres, and a track, cars and music in the manner of the film |
+| The crypt | "A big improvement", "leg movement is still horrible", blows like with a rapier | Whole recorded steps, a sword that weighs what it should, a camera that stays out of the walls |
+| The depot | "Not fun at all", and with squads "weird to play" | Regiments one can stand among, on a real piece of land |
 | The first evening | "Not fun at all": where to go, what to do, and bots like props | Twenty good minutes with one squad and one goal. Its soldiers get a mind of their own task |
 
 ## The language
@@ -247,7 +250,7 @@ Five slices share one valley, one style and one set of models and sounds:
 | The first evening | First twenty minutes with one squad: ride out, take one place, hold it. When those are good, 20 to 40 players of one community against AI, one named character each, medics, capture and rescue, an officer with a map, and a front that is kept until the next evening |
 | The road | Crew an armoured car, hit a target at 1,200 m, watch what killed you |
 | The crypt | Three friends, swords, a rush of 40 enemies, loot that is still there tomorrow |
-| The depot | Command an army of squads over several places worth holding, fed by a factory |
+| The depot | In the time of muskets, cannon and horses, lead an army of regiments, and fly down among the men at any moment, like Total War (the owner, 26 December) |
 
 - **Each game has a first page,** and a new one has it before any code: one sentence on why one plays it, which wins when fun and realism pull apart, how much blood it shows, what of today is still there tomorrow, and which of music, playing with friends and watching a friend it has.
   Settings and a pause menu are in every game.

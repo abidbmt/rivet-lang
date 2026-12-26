@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use fighter.{Fighter, Now, fight, kind_of, rise}
 use map.{free}
-use numbers.{RAISED_IN, RAISED_WITH, RAISE_NEAR}
+use numbers.{OFF_WALLS, RAISED_IN, RAISED_WITH, RAISE_NEAR}
 
 let DT = 1 / RATE
 
@@ -20,7 +20,8 @@ pub fn step(man: Fighter, at: Now) {
             let kind = kind_of(near)
             near.yaw = fight.faced(near, near.yaw, hands)
             near.velocity = fight.stride(near, near.velocity, near.yaw, hands, kind.paces)
-            near.at = fight.apart(man, near.at + near.velocity * DT, at, walls: |to| free(to, kind.kit.round))
+            let round = if near.side == 1 { OFF_WALLS } else { kind.kit.round }
+            near.at = fight.apart(man, near.at + near.velocity * DT, at, walls: |to| free(to, round))
         }
     } else if at.server {
         near.velocity = Vector3.zero

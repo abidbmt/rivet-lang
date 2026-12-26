@@ -3,7 +3,7 @@ use rivet.loading.{loaded, loading_says}
 use rivet.act.{host, screen_of}
 use rivet.keycap.{key_word}
 use rivet.settings.{pausing, settings_open}
-use settings.{mouse_of_hand, stick_of_hand, wide}
+use settings.{guarded, mouse_of_hand, shakes, stick_of_hand, turn_guard, wide}
 use keys.{Keys, Mouse, Wheels}
 use rivet.here.{Moments, moment_key}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
@@ -18,15 +18,15 @@ use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sigh
 use flight.{Body, Inside, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use missile.{Missile}
-use pilot.{Both, Grey, Helper, flees, fly_both, grey_pilot, looks_back, press as press_keys, turned}
+use pilot.{Both, Grey, Helper, flees, fly_both, grey_pilot, looks_back, press as press_keys}
 use gun.{REACH, sight}
 use plane.{Aircraft, Near, Said, begin, put, rules, start, too_fast, waits}
 use plumes.{flares_seen}
 use shoots.{aim_missile, bursts_there, eye_holds, eye_way, leaves_there, missiles, show_weapons, stays_because, throws_there}
-use sense.{Wake, dark, felt, leave, tremble}
+use sense.{Wake, dark, faints_in, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
-use voice.{too_low, too_slow}
+use voice.{Seat, too_low, too_slow}
 use world.{build_world, drawn_at, move_world, origin, place_of, show_air}
 use tracers.{begin_tracers, end_tracers, show_gun}
 use blast.{breaks_apart, crashes}
@@ -124,21 +124,44 @@ on Players.entered |player, stay| {
 
 -- Every key, for who asks. The way to the other player is told only while there is one.
 client fn help_text(mouse: bool, grips: bool, friends: int) -> string {
-    let (gun, brake, view, look) = (key_word(Keys.fire, touch: "Gun"), key_word(Keys.brake, touch: "Brake"), key_word(Keys.view, touch: "View"), key_word(Keys.look, touch: "Look"))
-    let (lock, other, again, home) = (key_word(Keys.lock, touch: ""), key_word(Keys.next, touch: ""), key_word(Keys.again, touch: "Again"), key_word(Keys.home, touch: "Land"))
-    let (gear, zoom, meets) = (key_word(Keys.gear, touch: "Wheels"), key_word(Keys.zoom, touch: ""), key_word(Keys.meet, touch: "Friend"))
+    let (gun, missile, flares) = (key_word(Keys.fire, touch: "Gun"), key_word(Keys.launch, touch: "Missile"), key_word(Keys.flare, touch: "Flares"))
+    let (brake, gear, zoom) = (key_word(Keys.brake, touch: "Brake"), key_word(Keys.gear, touch: "Wheels"), key_word(Keys.zoom, touch: ""))
+    let (lock, other, look) = (key_word(Keys.lock, touch: ""), key_word(Keys.next, touch: ""), key_word(Keys.look, touch: "Look"))
+    let (view, around) = (key_word(Keys.view, touch: "View"), key_word(Keys.around, touch: ""))
+    let (again, home, meets) = (key_word(Keys.again, touch: "Again"), key_word(Keys.home, touch: "Land"), key_word(Keys.meet, touch: "Friend"))
     let meet = if friends > 0 { "   {meets}: to the other player" } else { "" }
 
-    if mouse {
-        let way = key_word(Mouse.way, touch: "")
+    let shoots = "{gun}: gun   {missile}: missile, when it sings   {flares}: flares"
+    let targets = "{lock}: lock the target   {other}: the next one   {look}: look at it"
+    let starts = "Anew: {again}: behind the grey one   {home}: before the runway, to land{meet}"
+
+    let lines = if mouse {
         let power = |which: int| key_word(Keys.other, touch: "", which: which)
         let stick = |which: int| key_word(Keys.stick, touch: "", which: which)
         let less = if RunService.IsStudio() { power(3) } else { "Ctrl" }
-        let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   {way}: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   {way}: the mouse is the stick" }
-        return "{moves}   {gun}: gun   {key_word(Keys.launch, touch: "")}: missile, when it sings   {key_word(Keys.flare, touch: "")}: flares   {again}: behind the grey one{meet}\n{power(1)} and {less} or the wheel: power   {brake} air brake   {key_word(Wheels.halts, touch: "")} wheel brakes   {stick(3)} pulls, {stick(1)} pushes, {stick(2)}/{stick(4)} roll, {power(2)}/{power(4)} rudder   {gear} wheels   {home}: before the runway, to land\nhold {key_word(Keys.around, touch: "")}: look around   {lock}: lock the target   {other}: the next one   {look}: look at it   hold {zoom}: nearer   {view}: cockpit or outside"
+        let way = key_word(Mouse.way, touch: "")
+
+        [
+            if grips { "The mouse is the stick: back pulls, sideways rolls   {way}: fly to a circle" } else { "The aircraft flies to the white circle   {way}: the mouse is the stick" },
+            "{stick(3)} pulls   {stick(1)} pushes   {stick(2)}, {stick(4)}: roll   {power(2)}, {power(4)}: rudder",
+            "{power(1)}, {less} or the wheel: power   {brake}: air brake   {gear}: wheels   {key_word(Wheels.halts, touch: "")}: wheel brakes",
+            shoots,
+            targets,
+            "{view}: cockpit or outside   hold {around}: look around   hold {zoom}: nearer",
+            "{key_word(Mouse.guard, touch: "")}: ground guard {if guarded { "off" } else { "on" }}   {starts}",
+        ]
+    } else {
+        [
+            "Left stick flies: pull back to climb",
+            "Right stick: up and down power, sideways rudder   {brake}: brake   {gear}: wheels",
+            shoots,
+            targets,
+            "{view}: cockpit or outside   hold {around}: look around   hold {zoom}: nearer",
+            starts,
+        ]
     }
 
-    "Left stick flies: pull back to climb   Right stick: up and down power, sideways rudder   {gun} gun   {key_word(Keys.launch, touch: "")}: missile, when it sings   {key_word(Keys.flare, touch: "")}: flares   {brake} brake{meet}\n{look}: look at the target   {lock}: lock it   {other}: the next one   hold {zoom}: nearer   hold {key_word(Keys.around, touch: "")}: look around with the right one   {view} view   {gear} wheels   {again}: behind the grey one   {home}: before the runway, to land"
+    lines.join("\n")
 }
 
 -- How far the circle goes from the nose for who sits inside, in radians: as far as the head turns with ease.
@@ -321,6 +344,7 @@ client fn hold(tick: int) {
     hands.meet = Keys.meet.GetState()
     hands.gear = Keys.gear.GetState()
     hands.home = Keys.home.GetState()
+    hands.guard = guarded
     comes_down(plane.near, power + notches)
     notches = 0
     steers = steers or push.Magnitude > 0.2 or mouse_went > 150 or chasing
@@ -374,10 +398,9 @@ client fn hold(tick: int) {
         stick.pitch = if math.abs(grip.Y) < 0.04 { 0 } else { bend(grip.Y) }
         aim = back * -1
         helper = Helper()
-        both.flies = false
         press_keys(plane.near, pressed, both, stick)
     } else {
-        aim = fly_both(plane.near, aim, pressed, both, stick, helper)
+        fly_both(plane.near, aim, pressed, both, stick, helper)
     }
 
     hands.pitch = stick.pitch
@@ -676,14 +699,14 @@ client fn draw(dt: number) {
 
     -- The head: it leans to where the mouse aims, sinks under load, and trembles with the air.
     let load = near.inside.load
-    let shaken = tremble(body, near.inside, stirred) + (if near.gun.fires { 0.003 } else { 0.0 }) + math.max(0.3 - (os.clock() - struck_at), 0) * 0.06
+    let shaken = tremble(body, near.inside, stirred) + (if near.gun.fires { 0.0015 } else { 0.0 }) + math.max(0.3 - (os.clock() - struck_at), 0) * 0.03
     shake = math.lerp(shake, shaken, 1 - math.exp(-dt * 12))
     let t = os.clock() * 11
-    let trembles = CFrame.Angles(wave(t) * shake, wave(t + 40) * shake, wave(t + 80) * shake)
-    var want = CFrame()
 
-    -- While the keys fly, the circle goes with the nose as it is drawn.
-    let circle: Vector3 = turned(both, body, near.inside) * aim
+    -- From behind the aircraft one isn't shaken with it: a little of it, to be told.
+    let much = shake * shakes * (if inside_view { 1 } else { 0.4 })
+    let trembles = CFrame.Angles(wave(t) * much, wave(t + 40) * much, wave(t + 80) * much)
+    var want = CFrame()
 
     -- It turns to the other as far as a neck does, 140 degrees. Longer behind the seat than a second, it lets go.
     if let to = other {
@@ -710,7 +733,7 @@ client fn draw(dt: number) {
     if let to = glance {
         want = CFrame.lookAt(Vector3.zero, over_sill(at.VectorToObjectSpace(to)), Vector3.yAxis)
     } else if not looks and by_mouse {
-        want = if grips { CFrame.Angles(math.max(grip.Y, 0) * 0.12, 0, 0) } else { CFrame.lookAt(Vector3.zero, over_sill(at.VectorToObjectSpace(circle)), Vector3.yAxis) }
+        want = if grips { CFrame.Angles(math.max(grip.Y, 0) * 0.12, 0, 0) } else { CFrame.lookAt(Vector3.zero, over_sill(at.VectorToObjectSpace(aim)), Vector3.yAxis) }
     }
 
     nearer = math.lerp(nearer, if Keys.zoom.GetState() { 1 } else { 0 }, 1 - math.exp(-dt * 12))
@@ -724,7 +747,7 @@ client fn draw(dt: number) {
     } else {
         -- With the circle the horizon stays level and the picture goes where the mouse does; the aircraft flies after
         -- it. Who holds the stick sees what the aircraft does.
-        let to = glance ?? (if looks { other ?? circle } else { circle })
+        let to = glance ?? (if looks { other ?? aim } else { aim })
         let free = by_mouse and not grips
         out = if free { level_to(out, to, dt) } else { at.Rotation * lean }
         behind = behind.Lerp(out, 1 - math.exp(-dt * (if free and not looks and os.clock() - glanced_at > 0.7 { 40 } else { 9 })))
@@ -784,7 +807,7 @@ client fn draw(dt: number) {
 
     -- Until somebody's first hit: what the ring is.
     let ring_says = if points == nil or hit_at > 0 { "" } else if by_mouse and not grips { "Keep the white circle in the yellow ring. When it turns red, shoot" } else { "Point the nose into the yellow ring. When it turns red, shoot" }
-    let warning = if let broke = near.broke { broke_says(broke) } else if near.gun.falls > 0 { "GOING DOWN" } else if near.saves { "TOO LOW: the F-16 pulls up by itself" } else if too_fast(body) > 0 { "TOO FAST: above 800 knots the engine breaks" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
+    let warning = warns(near, body, seat_of(felt_now))
     show_news(if os.clock() < news_until and not near.wheels.down { news } else { ring_says }, warning)
 
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
@@ -804,7 +827,7 @@ client fn draw(dt: number) {
     }
 
     let help = if all_keys { help_text(by_mouse, grips, friends) } else { hint_of(near, body, target, range, at, dt) }
-    show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { circle } else { nil }, if by_mouse and grips { grip } else { nil }, marked, help, dt)
+    show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, marked, help, dt)
 
     drawn_tick = screen.at.tick
 
@@ -841,6 +864,48 @@ fn broke_says(broke: Broke) -> string {
         Tree => "YOU HIT A TREE"
         House => "YOU HIT A BUILDING"
     }
+}
+
+-- What is wrong just now, in one line: what to do, and what happens otherwise or next.
+client fn warns(near: Near, body: Body, seat: Seat) -> string {
+    if let broke = near.broke {
+        return broke_says(broke)
+    }
+
+    if near.gun.falls > 0 {
+        return "GOING DOWN: a new aircraft in {math.ceil(near.gun.falls / 60)}"
+    }
+
+    if near.pilot.out > 0 {
+        return "YOU FAINTED: too hard a pull for too long. Awake in {math.ceil(near.pilot.out / 60)}"
+    }
+
+    if near.saves {
+        return "TOO LOW: the F-16 pulls up by itself, then it is yours again"
+    }
+
+    let flies = near.wheels.rests == 0 and not near.wheels.down
+
+    if flies and too_low(seat) {
+        return "PULL UP: the ground is near"
+    }
+
+    if too_fast(body) > 0 {
+        let less = if not by_mouse { "right stick down" } else if RunService.IsStudio() { "hold Z" } else { "hold Ctrl" }
+        return "SLOW DOWN: {less} for less power. Over 800 knots the engine breaks: {math.round((1 - near.inside.engine) * 100)}% left"
+    }
+
+    if flies and too_slow(seat) {
+        return "TOO SLOW: nose down and full power, or it falls"
+    }
+
+    if near.pilot.tired > 0.4 {
+        if let seconds = faints_in(near.pilot, near.inside.load) {
+            return "PULL LESS: at {math.round(near.inside.load)} g you faint in {math.ceil(seconds)} s"
+        }
+    }
+
+    ""
 }
 
 -- The way down, one line at a time.
@@ -1030,6 +1095,14 @@ client {
         grips = not grips
         grip = Vector2.zero
         helper = Helper()
+    }
+
+    on Mouse.guard.Pressed {
+        if by_mouse {
+            turn_guard()
+            news = if guarded { "Ground guard on: it pulls up at the last moment" } else { "Ground guard off: nothing pulls you up" }
+            news_until = os.clock() + 4
+        }
     }
 
     on Keys.help.Pressed {

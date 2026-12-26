@@ -581,7 +581,9 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, win
     inside.yaw_lead = yaw_lead
     inside.yaw_slow = yaw_slow
     inside.flap_lag = flap_lag
-    inside.alpha = alpha
+
+    -- What hardly moves has no angle to the air: it would be the direction of a crawl.
+    inside.alpha = alpha * math.clamp((body.speed.Magnitude - 10) / 20, 0, 1)
     inside.load = load
 }
 

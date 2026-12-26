@@ -22,16 +22,20 @@ let GOES = 340.3            -- metres a second, in air
 let BULLET = 880            -- metres a second, unless the shot says
 
 let PLACED = 24             -- sounds from a place that play at once: more, and none can be told from another
-let OWN = 8                 -- and in the player's own head
+let OWN = 16                -- and in the player's own head
 let LEAVING = 12            -- and that many more, in which a sound that gives its place up fades
 let FADES = 0.25            -- seconds in which it does: cut off, an echo is heard to stop
 let BLOWS = 0.12            -- and a blow under the next of the same gun
 let BREAKS = 0.15           -- seconds in which a sound ends that the game stops: any faster, it is heard as cut off
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
 let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
+let DRIFTS = 0.0002         -- seconds in a second that two clocks drift apart at most
+let CHANGES = 12            -- voices more, for sounds from a place: with these, one in seventy has to change its file in a full fight
+let SPARE = 3               -- voices without work that wait for each file at least, if there are enough
 let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
 let SOONEST = 0.064         -- seconds until what Roblox is given at once is heard
-let AHEAD = 0.1             -- seconds before its time it is given, to start on time
+let TOLD = 0.085            -- seconds before it is to start: told later, the shots of a burst come up to 40 ms too late or early
+let AHEAD = 0.13            -- seconds before its time a sound is given, so that it is told so early
 
 let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6 and more, but speakers have less to give
 let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
@@ -47,18 +51,21 @@ let BENT = 0.3              -- as so much wall it is then
 
 let CLOSE_BY = 4            -- metres: a bullet that passes so near was meant for this player
 let CRACKS = 40             -- metres from its way that its crack is heard
-let HUSH = 0.25             -- of themselves, for the others while a shot at the player sounds
-let HUSH_FOR = 0.2
+let HUSH = 8                -- decibels by which others give way while a shot at the player begins
+let HUSH_FOR = 0.1          -- seconds: by its first sound an ear knows where it is
+let HUSHES = 0.5            -- seconds until another may do it: in a fight one comes every tenth, and nothing else would be heard
+let MOST = 10               -- decibels by which one sound turns others down at most: half as loud, and still there
+let TURNS = 0.015           -- seconds until a changed loudness is heard: any earlier, a hole of silence comes before a shot
+let BACK = 0.12             -- seconds until they are back by two thirds
 let DRY = 0.15              -- of itself, for the ring of the room meanwhile, and no longer than `DRY_FOR`: an ear finds a place by
 let DRY_FOR = 0.6           -- what comes to it straight, and a ring comes from everywhere
 let OPEN_RINGS = -20        -- decibels below itself that a sound rings under the sky
 let LIFT = 1.8              -- and that much more than itself such a shot is, when all the other places are taken
-let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is back by two thirds
+let LOUDEST = 0.9           -- though no louder than this, or the limiter at the end turns everything down for it
+let COMES_BACK = 0.3        -- seconds until the ring of the room, and what gave way to words, is back by two thirds
 let ECHOES = 0.5            -- of the decibels by which the rest gives way, what rings after a shot does
 let MOUTH = 4               -- metres within which words are as loud as they get
 let SHOUT = 120             -- and at which they are gone
-let MUSIC_YIELDS = 12       -- decibels by which music gives way to what warns the player, such as a step behind them
-let MUSIC_WAITS = 2.5       -- seconds after the last such sound until the music comes back
 let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
@@ -75,6 +82,16 @@ pub enum Says {
             Some => 30
             Much => 70
             Danger => 200
+        }
+    }
+
+    -- How much of the decibels by which others give way to a loud sound it gives way itself.
+    fn yields(self) -> number {
+        match self {
+            Little => 1
+            Some => 0.6
+            Much => 0
+            Danger => 0
         }
     }
 }
@@ -112,8 +129,8 @@ pub struct Recording {
     -- Within this many metres it says `Much`, as a step behind you does.
     warns: number = 0
 
-    -- By how many decibels all that hushes nothing gives way to it for a moment, for whoever hears it from close by.
-    -- So a shot is a shot beside a step, and no louder than speakers can be.
+    -- By how many decibels all that hushes nothing gives way to it for a moment, for whoever hears it from close by. By 10
+    -- at most. So a shot is a shot beside a step, and no louder than speakers can be.
     hushes: number = 0
 
     -- As a `.Danger`, all others hush for it, and it is louder the more of them there are. Not for one that comes every
@@ -536,6 +553,14 @@ struct RivetVoice {
     -- Its sound has begun, and all else gives way to it.
     begun: bool = true
 
+    -- The file it has played since it got it, and when the moment it played unheard is over.
+    file: string? = nil
+    rests: number = -math.huge
+
+    fn is_quiet(self, now: number) -> bool {
+        now >= self.slot.ends and now >= self.rests
+    }
+
     -- Its sound fades from `at` on, and another can have its place.
     fn leave(self, at: number, fades: number) {
         self.cut_at = at
@@ -577,7 +602,7 @@ client let loading: [string: AudioPlayer] = [:]
 client let luck = Random.new()
 
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
-client var hushed_until = -math.huge
+client var hushed_at = -math.huge
 
 -- How many decibels quieter all else is for a loud sound, and since when it comes back.
 client var gives_way = 0.0
@@ -673,6 +698,122 @@ pub client fn load_sounds(recordings: [Recording]) {
     }
 }
 
+-- Roblox's mixer counts in steps of 21 ms, and some take two. How far it is ahead of the computer's clock is the most it
+-- was lately, so this goes on evenly.
+client var clock_ahead = -math.huge
+
+client fn mixer_time() -> number {
+    os.clock() + clock_ahead
+}
+
+client fn set_clock(dt: number) {
+    let ahead = SoundService.GetMixerTime() - os.clock()
+
+    -- Two clocks drift apart, and a mixer that stood still is far behind.
+    clock_ahead = if clock_ahead - ahead > 0.1 { ahead } else { math.max(clock_ahead - DRIFTS * dt, ahead) }
+}
+
+-- How many of these voices are quiet and have played each file.
+client fn quiet_by_file(voices: [RivetVoice], now: number) -> [string: int] {
+    let counts: [string: int] = [:]
+
+    for voice in voices {
+        let file = voice.file ?? continue
+
+        if voice.is_quiet(now) {
+            counts[file] = (counts[file] ?? 0) + 1
+        }
+    }
+
+    counts
+}
+
+-- The free voice for a sound of `file`: the first quiet one that has played it, since one that played lately loses less of
+-- the start than one that waited. Else one that has played it and has faded halfway. Else a quiet one that has played
+-- none, or one of the file that has the most to spare.
+client fn free_voice(voices: [RivetVoice], file: string, now: number) -> int? {
+    var fading: int? = nil
+    var soonest = math.huge
+    var other: int? = nil
+    var most = -1.0
+    let counts = quiet_by_file(voices, now)
+
+    for (i, voice) in voices.enumerate() {
+        if voice.is_quiet(now) {
+            if voice.file == file {
+                return i
+            }
+
+            let spare = if let had = voice.file { counts[had] ?? 0 } else { math.huge }
+
+            if spare > most {
+                most = spare
+                other = i
+            }
+        } else if voice.slot.leaving and voice.file == file and voice.slot.ends < math.min(soonest, now + voice.fades / 2) {
+            soonest = voice.slot.ends
+            fading = i
+        }
+    }
+
+    fading ?? other
+}
+
+-- The voice that is about to play unheard, once its file is there.
+client var warming: RivetVoice? = nil
+
+-- The first sound of a player after its file changed begins at a wrong place in it, and may lose its first 110 ms. Only
+-- having played in that file helps. So voices without work play a moment unheard in the files that have too few.
+client fn warm_up(voices: [RivetVoice], now: number) {
+    let counts = quiet_by_file(voices, now)
+    var needs: string? = nil
+    var fewest = math.huge
+
+    for (file, loaded) in loading {
+        let count = counts[file] ?? 0
+
+        if count < fewest and loaded.IsReady {
+            needs = file
+            fewest = count
+        }
+    }
+
+    let file = needs ?? return
+    let voice = voices[free_voice(voices, "", now) ?? return]
+
+    if let had = voice.file {
+        if fewest >= SPARE or (counts[had] ?? 0) < fewest + 2 {
+            return
+        }
+    }
+
+    voice.file = nil
+    voice.rests = math.huge
+    voice.player.Asset = file
+    warming = voice
+}
+
+client fn go_on_warming(now: number) {
+    let voice = warming ?? return
+
+    if voice.slot.cue != nil {
+        warming = nil
+        return
+    }
+
+    let player = voice.player
+
+    if player.IsReady {
+        player.Volume = 0
+        voice.volume = 0
+        player.PlaybackRegion = NumberRange(0, 0.1)
+        player.Play(nil)
+        voice.file = player.Asset
+        voice.rests = now + 0.2
+        warming = nil
+    }
+}
+
 client var ears: (fn() -> CFrame?)? = nil
 
 -- Where the player's ears are, instead of at the camera. A camera behind the player's back hears whoever comes up
@@ -709,11 +850,11 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
             return
         }
 
-        walls = walls_to(from, by, SoundService.GetMixerTime()) + shut_from(recording)
+        walls = walls_to(from, by, mixer_time()) + shut_from(recording)
         share *= 10 ^ (-WALL_TAKES * walls / 20)
 
         if says.weight() >= Says.Much.weight() {
-            warned_at = SoundService.GetMixerTime()
+            warned_at = mixer_time()
         }
     }
 
@@ -724,7 +865,15 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
         heard.remove(1)
     }
 
-    waiting.push(RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: SoundService.GetMixerTime() + late))
+    let now = mixer_time()
+    let next = RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: now + late)
+
+    -- What is due now is told now: a frame later the shots of a burst were as uneven as frames are.
+    if late == 0 and load(recording.file).IsReady {
+        start(next, now)
+    } else {
+        waiting.push(next)
+    }
 }
 
 -- Plays a sound: from `at`, or in the player's own head without it. `follow` says where it is while it plays, such as
@@ -815,10 +964,10 @@ pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)
     spawn {
         if await speech.LoadAsync() == .Success {
             speech.Play()
-            let ends = SoundService.GetMixerTime() + speech.TimeLength / speed
+            let ends = mixer_time() + speech.TimeLength / speed
             speaks_until = math.max(speaks_until, ends)
 
-            while SoundService.GetMixerTime() < ends {
+            while mixer_time() < ends {
                 if let place = place {
                     mouth.WorldPosition = place() ?? break
                     speech.Volume = loud * wanted_of(.Voice) * after_metres((mouth.WorldPosition - ear_place()).Magnitude / STUDS, MOUTH, SHOUT)
@@ -834,7 +983,7 @@ pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)
 
 -- Ends what plays of a recording for one `by`: a growl breaks off when its owner is struck.
 pub client fn stop(recording: Recording, by: int) {
-    let now = SoundService.GetMixerTime()
+    let now = mixer_time()
     let kinds = [recording, recording.between_walls ?? recording, recording.in_room ?? recording]
     let is_it = |it: HeardSound| it.by == by and kinds.contains(it.recording)
 
@@ -879,27 +1028,33 @@ client fn start(next: RivetWaiting, now: number) {
     let given = cue.heard
     let voices = if given.at == nil { in_head } else { placed }
 
+    -- What is told now is heard a little later, and only then does what was before it give way.
+    let begins = math.max(next.due, now + TOLD)
+
     if cue.cuts {
         for voice in voices {
             let old = voice.slot.cue ?? continue
 
-            if old.heard.by == given.by and old.cuts and voice.cut_at == nil and voice.slot.starts < next.due - 0.01 {
-                voice.leave(next.due, if old.rings() { FADES } else { BLOWS })
+            if old.heard.by == given.by and old.cuts and voice.cut_at == nil and voice.slot.starts < begins - 0.01 {
+                voice.leave(begins, if old.rings() { FADES } else { BLOWS })
             }
         }
     }
 
     let most = if given.at == nil { OWN } else { PLACED }
-    let (i, gives) = slot_for(voices.map(|voice| voice.slot), most, cue, now) ?? return
+    let (slot, gives) = slot_for(voices.map(|voice| voice.slot), most, cue, now) ?? return
+    let file = given.recording.file.SoundId
+    let i = free_voice(voices, file, now) ?? slot
     given.played = true
 
     if let gives = gives {
-        voices[gives].leave(next.due, FADES)
+        voices[gives].leave(begins, FADES)
     }
 
     -- Alone it is as loud as any shot. In a full fight it has to be louder to be the one that is heard.
     if given.says == .Danger and given.recording.hush_others {
-        cue.lift = 1 + LIFT * math.min(voices.count(|voice| now < voice.slot.ends) / most, 1)
+        let busy = math.min(voices.count(|voice| now < voice.slot.ends) / most, 1)
+        cue.lift = math.max(math.min(1 + LIFT * busy, LOUDEST / given.loud), 1)
     }
 
     let recording = given.recording
@@ -907,9 +1062,12 @@ client fn start(next: RivetWaiting, now: number) {
     let player = voice.player
     player.Stop(nil)
 
-    if player.Asset != recording.file.SoundId {
-        player.Asset = recording.file.SoundId
+    if player.Asset != file {
+        player.Asset = file
     }
+
+    voice.file = file
+    voice.rests = -math.huge
 
     let (from, to) = take_of(recording, load(recording.file).TimeLength)
     let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
@@ -917,7 +1075,6 @@ client fn start(next: RivetWaiting, now: number) {
     player.PlaybackRegion = NumberRange(from - early, to)
     player.PlaybackSpeed = speed
     player.TimePosition = from - early
-    given.hushed = hushes(given, now)
     voice.volume = volume_of(cue, now)
     player.Volume = voice.volume
 
@@ -927,7 +1084,7 @@ client fn start(next: RivetWaiting, now: number) {
     }
 
     let first = early / speed - DROPPED
-    let starts = math.max(next.due, now + SOONEST + first)
+    let starts = math.max(next.due, now + TOLD + first)
     player.Play(starts - first)
     voice.cut_at = nil
     voice.begun = false
@@ -935,7 +1092,7 @@ client fn start(next: RivetWaiting, now: number) {
 }
 
 client fn hushes(given: HeardSound, now: number) -> bool {
-    given.says != .Danger and given.at != nil and now < hushed_until
+    given.at != nil and given.says.yields() > 0 and now < hushed_at + HUSH_FOR
 }
 
 -- `share` until a moment, and then all of it, little by little.
@@ -946,9 +1103,18 @@ client fn comes_back(share: number, since: number, now: number) -> number {
 
 client fn volume_of(cue: RivetCue, now: number) -> number {
     let given = cue.heard
-    let hushed = if given.says == .Danger or given.at == nil { 1 } else { comes_back(HUSH, hushed_until, now) }
-    let gives = left_of(given.recording, now) * hushed
-    given.loud * wanted_of(given.recording.kind) * cue.lift * if cue.rings() { gives ^ ECHOES } else { gives }
+    var gives = gives_of(given.recording, given.says, now)
+
+    if given.at != nil {
+        let hush = HUSH * math.exp(-math.max(now - hushed_at - HUSH_FOR, 0) / BACK)
+        gives = math.max(gives, hush * given.says.yields())
+    }
+
+    if cue.rings() {
+        gives *= ECHOES
+    }
+
+    given.loud * wanted_of(given.recording.kind) * cue.lift * left_of(gives)
 }
 
 -- A sound begins, and all else gives way to a loud one, by less the farther off it is.
@@ -956,8 +1122,8 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
     let recording = given.recording
 
     if given.says == .Danger {
-        if recording.hush_others {
-            hushed_until = math.max(hushed_until, due + HUSH_FOR)
+        if recording.hush_others and due >= hushed_at + HUSHES {
+            hushed_at = due
         }
 
         dry_until = math.max(dry_until, math.min(ends, due + DRY_FOR))
@@ -965,7 +1131,7 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
 
     if recording.hushes > 0 {
         let less = 20 * math.log10(math.max(given.loud / recording.loud, 0.0001))
-        let now = math.max(recording.hushes + less, 0)
+        let now = math.clamp(recording.hushes + less, 0, MOST)
 
         if now >= still_gives(due) {
             gives_way = now
@@ -974,24 +1140,35 @@ client fn make_way(given: HeardSound, due: number, ends: number) {
     }
 }
 
--- By how many decibels all else gives way at this moment.
+-- By how many decibels all else gives way to a loud sound at this moment, and to words.
 client fn still_gives(now: number) -> number {
-    let words = WORDS * math.exp(-math.max(now - speaks_until, 0) / COMES_BACK)
-    math.max(gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK), words)
+    gives_way * math.exp(-math.max(now - gave_way_at, 0) / BACK)
 }
 
--- What is left of a sound beside a louder one. What hushes others gives way to none.
-client fn left_of(recording: Recording, now: number) -> number {
-    let gives = still_gives(now)
-    if recording.hushes > 0 or gives < 0.2 { 1 } else { 10 ^ (-gives / 20) }
+client fn gives_to_words(now: number) -> number {
+    WORDS * math.exp(-math.max(now - speaks_until, 0) / COMES_BACK)
+}
+
+-- By how many a sound does that says so much. What hushes others gives way to none.
+client fn gives_of(recording: Recording, says: Says, now: number) -> number {
+    if recording.hushes > 0 {
+        return 0
+    }
+
+    math.max(still_gives(now) * says.yields(), gives_to_words(now))
+}
+
+fn left_of(gives: number) -> number {
+    if gives < 0.2 { 1 } else { 10 ^ (-gives / 20) }
 }
 
 client fn go_on(voice: RivetVoice, now: number) {
     let cue = voice.slot.cue ?? return
     var left = 1.0
 
-    if not voice.begun and now >= voice.slot.starts - SOONEST {
+    if not voice.begun and now >= voice.slot.starts - TURNS {
         voice.begun = true
+        cue.heard.hushed = hushes(cue.heard, now)
         make_way(cue.heard, voice.slot.starts, voice.slot.ends)
     }
 
@@ -1046,7 +1223,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
 
     if place == nil {
         voice.player.PlaybackSpeed = recording.speed * kept.speed
-        voice.player.Volume = recording.loud * kept.loud * wanted_of(recording.kind) * left_of(recording, now) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
+        voice.player.Volume = recording.loud * kept.loud * wanted_of(recording.kind) * left_of(gives_of(recording, recording.says, now)) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
         return true
     }
 
@@ -1076,7 +1253,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     voice.wall!.Gain = -WALL_DULLS * walls
     voice.place!.WorldPosition = at
     voice.player.PlaybackSpeed = recording.speed * kept.speed
-    voice.player.Volume = loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * walls / 20)
+    voice.player.Volume = loud * left_of(gives_of(recording, recording.says, now)) * 10 ^ (-WALL_TAKES * walls / 20)
     true
 }
 
@@ -1097,13 +1274,16 @@ client {
     wire(sound_out, out)
     wire(out, speakers)
 
-    for _ in 1..PLACED + LEAVING {
+    for _ in 1..PLACED + LEAVING + CHANGES {
         placed.push(voice(true))
     }
 
     for _ in 1..OWN + LEAVING {
         in_head.push(voice(false))
     }
+
+    set_clock(0)
+    var heads_turn = false
 
     -- How closed the place round the player is and how far its walls stand, and how it rings by now: it goes through a door
     -- little by little.
@@ -1118,7 +1298,15 @@ client {
             ear_at.WorldCFrame = place
         }
 
-        let now = SoundService.GetMixerTime()
+        set_clock(dt)
+        let now = mixer_time()
+
+        if warming == nil {
+            heads_turn = not heads_turn
+            warm_up(if heads_turn { in_head } else { placed }, now)
+        } else {
+            go_on_warming(now)
+        }
 
         waiting.retain(|next| {
             if next.due > now + AHEAD {
@@ -1167,14 +1355,8 @@ client {
     }
 }
 
--- How loud music is at this moment, from 0 to 1: as the player set it, and less beside a shot, words, and what warns them.
--- It is for `rivet.music`, which plays it. Music that gives way to nothing is only as loud as the player set it.
-pub client fn music_share(gives_way: bool = true) -> number {
-    if not gives_way {
-        return wanted_of(.Music)
-    }
-
-    let now = SoundService.GetMixerTime()
-    let yields = MUSIC_YIELDS * math.exp(-math.max(now - warned_at - MUSIC_WAITS, 0) / 1.5)
-    wanted_of(.Music) * 10 ^ (-(still_gives(now) + yields) / 20)
+-- How many seconds ago something near last said much, as a step behind the player does, or somebody last spoke: 0 while they
+-- do. It is for `rivet.music`, which stays quiet meanwhile.
+pub client fn since_warned() -> number {
+    math.max(mixer_time() - math.max(warned_at, speaks_until), 0)
 }

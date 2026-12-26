@@ -1,7 +1,5 @@
-use built.{fit_of}
+use built.{is_straw}
 use lib.{Field, Stuff}
-use pieces.{near_to}
-use rivet.boxes.{Box}
 use rivet.effect.{Burst, Effect, Scar, puff, show}
 use rivet.metre.{METRE}
 use shapes.{Bits}
@@ -31,12 +29,6 @@ pub enum Made {
 -- The rooms of the house, between the inner faces of its walls: what is struck from in there is plaster.
 let ROOMS = Area(west: 4.15, north: -9.85, east: 15.85, south: -2.15)
 
--- A bale in the country is longer than the farm's.
-fn bale(box: Box[Stuff]) -> bool {
-    let size = box.size / METRE
-    (fit_of(box)?.names.contains("Bale") ?? false) or (near_to(size.X, 1.6) and near_to(size.Y, 1.15) and near_to(size.Z, 1.1))
-}
-
 -- What was struck, by the box that is there.
 pub fn made_of(site: Site, stuff: Stuff, at: Vector3) -> Made? {
     let place = (at - site.farm) / METRE
@@ -46,7 +38,7 @@ pub fn made_of(site: Site, stuff: Stuff, at: Vector3) -> Made? {
         Leaves => .Leaf
         Ground => if ROOMS.has(place.X, place.Z, 0) { .Boards } else { .Earth }
         Wood => {
-            if site.field.near(at.X, at.Z).any(|box| box.touches(at.X, at.Z, 0.1) and bale(box)) { .Straw } else { .Boards }
+            if site.field.near(at.X, at.Z).any(|box| box.touches(at.X, at.Z, 0.1) and is_straw(box)) { .Straw } else { .Boards }
         }
         _ => if ROOMS.has(place.X, place.Z, 0) { .Plaster } else { .Stones }
     }

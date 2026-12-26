@@ -16,10 +16,10 @@ use rivet.rifle.{Gun}
 use rivet.spring.{Spring, settled}
 
 -- Its middle behind the glass of the sight, its size, and the hinge on the rail that it folds about, in studs.
-client let BEHIND = 0.265
-client let LONG = 0.25
-client let THICK = 0.124
-client let HINGE = Vector3(0.062, -0.1, 0)
+client let BEHIND = 0.22525
+client let LONG = 0.2125
+client let THICK = 0.1054
+client let HINGE = Vector3(0.0527, -0.085, 0)
 
 -- How much of the picture's height the round takes.
 client let ROUND = 0.92
@@ -112,7 +112,7 @@ pub struct Scope {
         let out = CFrame(HINGE) * CFrame.Angles(0, 0, math.rad(-100) * (1 - self.fold.at.X)) * CFrame(-HINGE)
 
         -- Folded out it goes down beside the gun and away: it would stand in the picture as large as the sight.
-        let away = Vector3(0.25, -0.7, 0.2) * (1 - math.clamp(self.fold.at.X * 1.6, 0, 1))
+        let away = Vector3(0.21, -0.6, 0.17) * (1 - math.clamp(self.fold.at.X * 1.6, 0, 1))
         let lies = there * CFrame(gun.lens + Vector3(0, 0, BEHIND) + away) * out
 
         for (part, at) in self.parts {
@@ -126,7 +126,7 @@ pub struct Scope {
             let off = (there * CFrame(gun.lens)).PointToObjectSpace(camera.CFrame.Position)
             let size = camera.ViewportSize
             points = Vector2(dot.X, dot.Y) / size
-            middle = points + Vector2(-off.X * size.Y / size.X, off.Y)
+            middle = points + Vector2(-off.X * size.Y / size.X, off.Y) / 0.85
         }
 
         through >= 1
@@ -144,9 +144,9 @@ pub struct Scope {
         let along = CFrame.Angles(0, math.rad(90), 0)
         let dark = Color3.fromRGB(24, 24, 27)
         self.parts.push((piece(.Cylinder, Vector3(LONG, THICK, THICK), dark), along))
-        self.parts.push((piece(.Cylinder, Vector3(0.05, THICK + 0.018, THICK + 0.018), dark), CFrame(0, 0, LONG / 2 - 0.02) * along))
-        self.parts.push((piece(.Cylinder, Vector3(0.004, THICK - 0.02, THICK - 0.02), Color3.fromRGB(38, 46, 62)), CFrame(0, 0, LONG / 2 + 0.006) * along))
-        self.parts.push((piece(.Block, Vector3(0.07, 0.07, 0.12), dark), CFrame(0, -0.08, 0)))
+        self.parts.push((piece(.Cylinder, Vector3(0.0425, THICK + 0.015, THICK + 0.015), dark), CFrame(0, 0, LONG / 2 - 0.017) * along))
+        self.parts.push((piece(.Cylinder, Vector3(0.0034, THICK - 0.017, THICK - 0.017), Color3.fromRGB(38, 46, 62)), CFrame(0, 0, LONG / 2 + 0.005) * along))
+        self.parts.push((piece(.Block, Vector3(0.0595, 0.0595, 0.102), dark), CFrame(0, -0.068, 0)))
     }
 }
 

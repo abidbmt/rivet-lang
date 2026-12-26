@@ -1,8 +1,11 @@
-use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, play, play_shot, say_aloud, shut_in, stop}
+use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, load_sounds, play, play_shot, say_aloud, shut_in, stop}
 
 asset struct Recorded {
     @id(1)
     sheet: Sound
+
+    @id(2)
+    other: Sound
 }
 
 let METRE = 1 / 0.28
@@ -120,13 +123,15 @@ test("what reaches a player, how late and how loud") {
 
 client remote fn listen_for_the_hush() {
     let ear = workspace.CurrentCamera!.CFrame.Position
-    let step = ear + Vector3(5, 0, 0) * METRE
+    let step = ear + Vector3(15, 0, 0) * METRE
+    let near = ear + Vector3(5, 0, 0) * METRE
     play(STEP, step)
     await task.wait(1)
 
     play_shot(RIFLE, ear + Vector3(20, 0, 1) * METRE, Vector3(-1, 0, 0), by: 1)
     await task.wait(0.1)
     play(STEP, step)
+    play(STEP, near)
     await task.wait(1)
 
     play(STEP, step)
@@ -142,8 +147,62 @@ test("the others hush for a shot at the player, and no longer") {
 
     expect(lines[1] == "step: played true, hushed false")
     expect(lines[2] == "crack: played true, hushed false")
-    expect(lines[lines.len() - 1] == "step: played true, hushed true")
+
+    -- The one close by says much itself, so it gives way to nothing.
+    expect(lines[lines.len() - 2] == "step: played true, hushed true")
+    expect(lines[lines.len() - 1] == "step: played true, hushed false")
     expect(lines[lines.len()] == "step: played true, hushed false")
+}
+
+client remote fn listen_under_fire() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    heard.clear()
+
+    for i in 1..30 {
+        play_shot(RIFLE, ear + Vector3(60, 0, 1) * METRE, Vector3(-1, 0, 0), by: i)
+        play(STEP, ear + Vector3(15, 0, 0) * METRE)
+        await task.wait(0.1)
+    }
+
+    await task.wait(0.5)
+    let steps = heard.filter(|it| it.recording == STEP)
+    told(["{steps.len()}", "{steps.count(|it| it.played)}", "{steps.count(|it| it.hushed) <= 12}"])
+}
+
+test("under fire that doesn't end, most other sounds are as loud as ever") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_under_fire(ana)
+    await task.wait(6)
+    expect(lines.join(", ") == "30, 30, true")
+}
+
+client let OPEN = Recording(file: Recorded.sheet, takes: [(9, 9.4)])
+client let OWN_SHOT = Recording(file: Recorded.sheet, takes: [(8, 8.4)], hushes: 20)
+
+client remote fn listen_beside_a_gun() {
+    let wind = keep(OPEN)
+    let made = SoundService.GetChildren()
+    let player = (made[made.len()] as? AudioPlayer)!
+    await task.wait(0.2)
+    var least = 1.0
+
+    for _ in 1..10 {
+        play(OWN_SHOT)
+        await task.wait(0.05)
+        least = math.min(least, player.Volume)
+    }
+
+    wind.end()
+    told(["{rounded(least)}"])
+}
+
+test("no sound turns others down by more than 10 decibels") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_beside_a_gun(ana)
+    await task.wait(2)
+    expect(lines[1] == "0.32")
 }
 
 client let GROWL = Recording(file: Recorded.sheet, takes: [(3, 3.4)], says: .Danger, hush_others: false)
@@ -151,8 +210,8 @@ client let GROWL = Recording(file: Recorded.sheet, takes: [(3, 3.4)], says: .Dan
 client remote fn listen_beside_a_growl() {
     let ear = workspace.CurrentCamera!.CFrame.Position
     play(GROWL, ear + Vector3(3, 0, 0) * METRE)
-    await task.wait(0.15)
-    play(STEP, ear + Vector3(5, 0, 0) * METRE)
+    await task.wait(0.1)
+    play(STEP, ear + Vector3(15, 0, 0) * METRE)
     await task.wait(0.2)
     told(heard.map(|it| "{it.says}: played {it.played}, hushed {it.hushed}"))
 }
@@ -165,11 +224,10 @@ test("a growl that comes every second hushes nobody") {
 
     expect(lines.len() == 2)
     expect(lines[1] == "Danger: played true, hushed false")
-    expect(lines[2] == "Much: played true, hushed false")
+    expect(lines[2] == "Little: played true, hushed false")
 }
 
 client let BANG = Recording(file: Recorded.sheet, takes: [(8, 8.4)], hushes: 12)
-client let OPEN = Recording(file: Recorded.sheet, takes: [(9, 9.4)])
 client let YARD = Recording(file: Recorded.sheet, takes: [(10, 10.4)])
 client let INSIDE = Recording(file: Recorded.sheet, takes: [(11, 11.4)])
 client let TAIL = Recording(file: Recorded.sheet, takes: [(9, 9.4)], between_walls: YARD, in_room: INSIDE)
@@ -223,12 +281,16 @@ client remote fn listen_for_what_gives_way() {
     await task.wait(0.2)
     let before = player.Volume
     play(BANG)
-    await task.wait(0.1)
+
+    -- Not before the sound itself is heard: that would be a hole of silence.
+    await task.wait(0.04)
+    let ahead = player.Volume
+    await task.wait(0.06)
     let during = player.Volume
     await task.wait(2)
     let later = player.Volume
     wind.end()
-    told(["{before}", "{during < 0.5}", "{later > 0.95}"])
+    told(["{before}", "{ahead}", "{during < 0.5}", "{later > 0.95}"])
 }
 
 test("all else gives way to a loud sound and comes back") {
@@ -236,10 +298,7 @@ test("all else gives way to a loud sound and comes back") {
     await task.wait(1)
     listen_for_what_gives_way(ana)
     await task.wait(4)
-    expect(lines.len() == 3)
-    expect(lines[1] == "1")
-    expect(lines[2] == "true")
-    expect(lines[3] == "true")
+    expect(lines.join(", ") == "1, 1, true, true")
 }
 
 client remote fn listen_from_a_head() {
@@ -322,7 +381,7 @@ client fn echoes() -> string {
     for made in SoundService.GetChildren() {
         let player = made as? AudioPlayer ?? continue
 
-        if player.Volume < 0.51 {
+        if player.Volume > 0 and player.Volume < 0.51 {
             louds.push(if player.Volume > 0.49 { "whole" } else if player.Volume > 0.05 { "fading" } else { "gone" })
         }
     }
@@ -335,7 +394,7 @@ client remote fn listen_to_more_than_can_play() {
     await task.wait(0.5)
     let before = echoes()
 
-    for _ in 1..8 {
+    for _ in 1..16 {
         play(LOUDER)
     }
 
@@ -421,7 +480,7 @@ client remote fn listen_for_its_start() {
     for made in SoundService.GetChildren() {
         let player = made as? AudioPlayer ?? continue
 
-        if player.Volume < 0.51 {
+        if player.Volume > 0 and player.Volume < 0.51 {
             let region = player.PlaybackRegion
             told(["{rounded((math.round(region.Min) - region.Min) / player.PlaybackSpeed * 1000)} ms"])
         }
@@ -434,6 +493,56 @@ test("the silence before a take goes first, since Roblox leaves out a sound's fi
     listen_for_its_start(ana)
     await task.wait(1)
     expect(lines.join(", ") == "45 ms")
+}
+
+-- How many players for the player's own head have a file and aren't heard.
+client remote fn count_the_warm() {
+    load_sounds([STEP])
+    await task.wait(2)
+
+    let warm = SoundService.GetChildren().count(|it| {
+        let player = it as? AudioPlayer ?? return false
+        player.Volume == 0 and player.Asset != ""
+    })
+
+    told(["{warm}"])
+}
+
+test("each player plays once unheard, since its first sound begins at a wrong place") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    count_the_warm(ana)
+    await task.wait(3)
+    expect(lines.join(", ") == "28")
+}
+
+client let BELL = Recording(file: Recorded.other, takes: [(1, 1.2)])
+
+-- How many players changed their file while forty sounds of two files played by turns, some of them at the same time.
+client remote fn count_the_changes() {
+    load_sounds([LID, BELL])
+    await task.wait(3)
+    var changes = 0
+
+    for made in SoundService.GetChildren() {
+        let player = made as? AudioPlayer ?? continue
+        on player.GetPropertyChangedSignal("Asset") { changes += 1 }
+    }
+
+    for i in 1..40 {
+        play(if i % 2 == 0 { LID } else { BELL })
+        await task.wait(if i % 4 == 0 { 0.2 } else { 0 })
+    }
+
+    told(["{heard.count(|it| it.played)} played, {changes} changed"])
+}
+
+test("a sound goes to a player that has played its file, since the next one after a change begins at a wrong place") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    count_the_changes(ana)
+    await task.wait(8)
+    expect(lines.join(", ") == "40 played, 0 changed")
 }
 
 -- Two metres off a recording is as loud as it gets, and eight are twice twice that.

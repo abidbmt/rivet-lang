@@ -1,5 +1,6 @@
 use numbers.{METRE}
 use rivet.boxes.{Box, Boxes, Hole, door, window}
+use war_kit.built.{round_bale}
 use war_kit.boards.{wood_in}
 use war_kit.farmstead.{barn, farmhouse}
 use war_kit.pieces.{near_to}
@@ -102,7 +103,7 @@ fn fields(field: Field) {
 
     for bale in [(-10, 31, 20), (24, 32, 70), (-34, 34, 40), (6, 17, 10), (-12, 17, 80), (30, -20, 35), (-24, -36, 15), (10, -32, 60), (42, -24, 5), (-42, -4, 45), (28, 2, 25), (-2, -42, 30)] {
         let (x, z, turn) = bale
-        field.box(x, 0, z, 1.3, 1.2, 1.3, .Wood, turn: turn)
+        round_bale(field, x, z, turn)
     }
 
     -- A low wall with a wire fence on it. A bullet goes over the wall.

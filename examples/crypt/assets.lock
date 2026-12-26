@@ -2,8 +2,8 @@
 
 [[asset]]
 file = "art/bearer.glb"
-hash = "a084c0e2eafc479a4551ec16c04ec7bf41e9bdf56d5e5110c67526452f56260e"
-id = 102919331025148
+hash = "b5f9d56ba91279c17e3a58399e19744d6ff09fce0e3dee873759185b428cfa4f"
+id = 128548259152142
 
 [[asset]]
 file = "art/brute.glb"
@@ -12,8 +12,8 @@ id = 99930058198507
 
 [[asset]]
 file = "art/knight.glb"
-hash = "2a988a0ebd8cc943b6e8aa8b969c12a2cca773a4fb57186b55b54e652567e6aa"
-id = 72544781956506
+hash = "0510fb22ce6d64ced6679f345b5b0785ab43f334ceae89582cdfd2d0cf89a473"
+id = 110297544543413
 
 [[asset]]
 file = "art/place/grain/bone-color.jpg"
@@ -82,8 +82,8 @@ id = 137032351589670
 
 [[asset]]
 file = "art/skeleton.glb"
-hash = "17039e10f37ee34e2e6a7a87f2b5781a86b8c88085f4748d20672e216a4e1497"
-id = 76608754229090
+hash = "33d0a02d0d1b243b9773d8bcddf4f9a3f6c4a79d229a19c4c181439cd8973328"
+id = 135649566286598
 
 [[mesh]]
 id = 70781684391199
@@ -196,6 +196,10 @@ triangles = 2728
 [[mesh]]
 id = 79609787345727
 triangles = 742
+
+[[mesh]]
+id = 80072699001205
+triangles = 292
 
 [[mesh]]
 id = 81409123643665
@@ -454,6 +458,10 @@ id = 105704921287601
 triangles = 1180
 
 [[mesh]]
+id = 105870026401300
+triangles = 292
+
+[[mesh]]
 id = 106126796275691
 triangles = 1156
 
@@ -616,6 +624,10 @@ triangles = 4784
 [[mesh]]
 id = 121795819138703
 triangles = 580
+
+[[mesh]]
+id = 122189392971793
+triangles = 292
 
 [[mesh]]
 id = 122755467407374

@@ -120,7 +120,7 @@ pub client let OWN_SHOT = Recording(
     near: 6,
     carries: 40,
     says: .Much,
-    hushes: 12,
+    hushes: 10,
     aboard: true,
 )
 
@@ -141,7 +141,7 @@ pub struct Strike {
 client fn strike(outside: [(number, number)], inside: [(number, number)], loud: number = 1) -> Strike {
     Strike(
         outside: Recording(file: Recorded.sheet, takes: outside, near: 12, carries: 900, says: .Some),
-        inside: Recording(file: Recorded.sheet, takes: inside, loud: loud, near: 6, carries: 40, says: .Danger, hushes: 12, aboard: true),
+        inside: Recording(file: Recorded.sheet, takes: inside, loud: loud, near: 6, carries: 40, says: .Danger, hushes: 10, aboard: true),
     )
 }
 

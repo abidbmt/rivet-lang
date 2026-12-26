@@ -25,10 +25,17 @@ struct Seen {
         string.len(self.says[name] ?? "")
     }
 
-    -- How many degrees they look up, and how far their right side is down.
-    fn up(self) -> number {
-        math.deg(math.asin(self.eye.LookVector.Y))
+    -- How fast it climbs, in feet a minute. The picture stays with the circle while a key flies.
+    fn climbs(self) -> number {
+        number.parse(string.match(self.says["right"] ?? "", "(%-?%d+) ft") ?? "") ?? error("nothing says how it climbs")
     }
+
+    -- Where the nose points, in degrees from north.
+    fn heading(self) -> number {
+        number.parse(string.match(self.says["right"] ?? "", "(%d+)°") ?? "") ?? error("nothing says where it points")
+    }
+
+    -- How far their right side is down, in degrees.
 
     fn rolled(self) -> number {
         -math.deg(math.asin(self.eye.RightVector.Y))
@@ -84,37 +91,41 @@ test("the keys climb, dive and roll, as the player sees it") {
     await task.wait(1.5)
     release(ana, .S)
     let climbs = await seen(ana)
-    assert(climbs.up() > level.up() + 8, "S lifts the nose by {climbs.up() - level.up()} degrees")
+    assert(climbs.climbs() > level.climbs() + 5000, "with S it climbs {climbs.climbs()} feet a minute, before it {level.climbs()}")
 
+    -- Let go, it flies back to the circle. Then the other way.
+    await task.wait(6)
+    let back = await seen(ana)
+    assert(math.abs(back.climbs()) < 4000, "let go it still climbs {back.climbs()} feet a minute")
     hold(ana, .W)
     await task.wait(2)
     release(ana, .W)
     let dives = await seen(ana)
-    assert(dives.up() < climbs.up() - 3, "W lowers the nose by {climbs.up() - dives.up()} degrees")
+    assert(dives.climbs() < back.climbs() - 5000, "with W it climbs {dives.climbs()} feet a minute, before it {back.climbs()}")
 
     hold(ana, .MouseRightButton)
     await task.wait(1)
     expect((await seen(ana)).wide < dives.wide - 20)
     release(ana, .MouseRightButton)
 
-    -- From the seat the picture leans with the aircraft.
-    press(ana, .F)
-    await task.wait(1)
-    let sits = await seen(ana)
-    expect(dives.engine == 0 and sits.engine > 0.05)
-
     -- The rudder: the nose goes to one side and to the other, before the wings lean much.
+    let turned = |from: Seen, to: Seen| (to.heading() - from.heading() + 540) % 360 - 180
+    let ahead = await seen(ana)
     hold(ana, .E)
     await task.wait(0.7)
-    let nose_right = sits.eye.RightVector.Dot((await seen(ana)).eye.LookVector)
+    let nose_right = turned(ahead, await seen(ana))
     release(ana, .E)
     hold(ana, .Q)
     await task.wait(1.4)
-    let nose_left = sits.eye.RightVector.Dot((await seen(ana)).eye.LookVector)
+    let nose_left = turned(ahead, await seen(ana))
     release(ana, .Q)
-    assert(nose_right > 0.03 and nose_left < -0.03, "E takes the nose {nose_right} to the right, and Q {nose_left}")
-    await task.wait(2)
+    assert(nose_right > 1 and nose_left < -1, "E takes the nose {nose_right} degrees to the right, and Q {nose_left}")
+
+    -- From the seat the picture leans with the aircraft.
+    press(ana, .F)
+    await task.wait(3)
     let sits = await seen(ana)
+    expect(dives.engine == 0 and sits.engine > 0.05)
 
     hold(ana, .D)
     await task.wait(0.5)
@@ -184,7 +195,22 @@ test("power, the air brake, the gun and a new start do what they say") {
 
     press(ana, .K)
     await task.wait(0.3)
-    expect((await seen(ana)).length("help") > plain.length("help") + 100)
+    let keys = await seen(ana)
+    expect(keys.length("help") > plain.length("help") + 100)
+
+    -- Each of its lines fits the screen.
+    for line in string.split(keys.says["help"] ?? "", "\n") {
+        print("{string.len(line)}: {line}")
+        expect(string.len(line) < 115)
+    }
+
+    -- The ground guard goes off and on again by its key.
+    press(ana, .P)
+    await task.wait(0.3)
+    expect(string.find((await seen(ana)).says["gun"] ?? "", "GUARD OFF") != nil)
+    press(ana, .P)
+    await task.wait(0.3)
+    expect(string.find((await seen(ana)).says["gun"] ?? "", "GUARD OFF") == nil)
 
     -- A new start: before the runway, and behind the grey one.
     hold(ana, .L)
@@ -216,4 +242,18 @@ test("power, the air brake, the gun and a new start do what they say") {
     release(ana, .J)
     await task.wait(1)
     expect((await seen(ana)).number("height") > 4000)
+
+    -- Without the guard nothing pulls it up.
+    press(ana, .P)
+    hold(ana, .W)
+    var warned = ""
+
+    for _ in 1..50 {
+        await task.wait(0.4)
+        warned = "{warned} {(await seen(ana)).says["warning"] ?? ""}"
+    }
+
+    release(ana, .W)
+    expect(string.find(warned, "by itself") == nil)
+    expect(string.find(warned, "INTO THE SEA") != nil or string.find(warned, "HIT THE GROUND") != nil)
 }

@@ -66,7 +66,7 @@ pub client fn gun_sounds(shot: Gunshot, echo: number = 0.8) -> GunSounds {
     GunSounds(
         shot: shot,
         -- With its echo it stays under the limiter, which would squeeze it, but for a hair in a room.
-        own_shot: some(OWN_AT, 0.75, says: .Some, hushes: 14),
+        own_shot: some(OWN_AT, 0.75, says: .Some, hushes: 10),
         tail: answers(some(TAIL_OPEN_AT, echo, hushes: 1), TAIL_YARD_AT, TAIL_ROOM_AT),
         bolt: own(EJECT_AT, 0.4),
         bolt_home: own(BOLT_HOME_AT, 0.5),

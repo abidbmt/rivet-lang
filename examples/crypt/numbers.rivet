@@ -37,6 +37,9 @@ pub let CAMERA_FAR = 3.3 * METRE
 pub let CAMERA_WIDE = 54
 pub let CAMERA_ASIDE = 0.75 * METRE
 
+-- So far from a wall a player and their friends stay: an arm and a shield have room there, and so has the camera.
+pub let OFF_WALLS = 0.6 * METRE
+
 -- Raising a friend who has fallen
 pub let RAISED_IN = 2
 pub let RAISE_NEAR = 1.8 * METRE

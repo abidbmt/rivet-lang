@@ -245,17 +245,19 @@ function draw(P, W, shapes) {
   const sr = unit(cross([0, 0, 1], day.way)), su = cross(day.way, sr), deep = wide * 2 + 300;
   const step = wide * 2 / P.SHADE, snap = v => Math.round(v / step) * step, mid = sr.map((v, i) => v * snap(dot(middle, sr)) + su[i] * snap(dot(middle, su)) + day.way[i] * dot(middle, day.way));
   const sun = times([1 / wide, 0, 0, 0, 0, 1 / wide, 0, 0, 0, 0, -1 / deep, 0, 0, 0, 0, 1], seen_from(sr, su, day.way, mid));
-  const solid = new Map(), glass = [];
+  const solid = new Map(), dark = new Map(), glass = [];
   for (const q of W.drawn()) {
     const o = [q.p[0] - p[0], q.p[1] - p[1], q.p[2] - p[2]], size = Math.hypot(...q.s) / 2, z = -dot(o, b);
     const hidden = z < -size || Math.abs(dot(o, r)) - size > (z + size) * ratio / f * 1.15 || Math.abs(dot(o, u)) - size > (z + size) / f * 1.15;
-    const shades = q.clear < .5 && !q.neon && Math.hypot(...minus(q.p, middle)) < wide * 1.5 + size;
+    const shades = q.casts !== false && q.clear < .5 && !q.neon && Math.hypot(...minus(q.p, middle)) < wide * 1.5 + size;
     if (hidden && !shades) continue;
     const z3 = cross(q.r, q.u), row = [...q.r.map(v => v * q.s[0]), ...q.u.map(v => v * q.s[1]), ...z3.map(v => v * q.s[2]), ...q.p, ...q.c, q.neon ? -(1 - q.clear) : 1 - q.clear];
     if (q.clear > .02) { if (!hidden) glass.push([z, q.shape, row]); continue; }
-    if (!solid.has(q.shape)) solid.set(q.shape, []);
-    const list = solid.get(q.shape);
-    for (const v of row) list.push(v);
+    for (const [list, wanted] of [[solid, !hidden], [dark, shades]]) if (wanted) {
+      if (!list.has(q.shape)) list.set(q.shape, []);
+      const rows = list.get(q.shape);
+      for (const v of row) rows.push(v);
+    }
   }
   const put = (name, rows) => {
     const s = shape_of(P, name, shapes);
@@ -272,7 +274,7 @@ function draw(P, W, shapes) {
   g.viewport(0, 0, P.SHADE, P.SHADE);
   g.clear(g.DEPTH_BUFFER_BIT);
   g.uniformMatrix4fv(P.shade.at.view, false, sun);
-  for (const [name, rows] of solid) { const s = put(name, rows); g.drawArraysInstanced(g.TRIANGLES, 0, s.count, rows.length / 16); }
+  for (const [name, rows] of dark) { const s = put(name, rows); g.drawArraysInstanced(g.TRIANGLES, 0, s.count, rows.length / 16); }
   g.bindFramebuffer(g.FRAMEBUFFER, null);
   g.viewport(0, 0, P.canvas.width, P.canvas.height);
   g.clearColor(...day.sky, 1);
@@ -305,8 +307,8 @@ function draw(P, W, shapes) {
 const USUAL = {Block: 'box', Brick: 'box', Ball: 'ball', Sphere: 'ball', Head: 'ball', Cylinder: 'cylinder', Wedge: 'wedge', WedgePart: 'wedge', CornerWedge: 'corner', CornerWedgePart: 'corner'};
 
 // A shape the game made itself, as the record tells it: a triangle's three corners, and its colour, for which it gets a
-// spot on a picture of all its colours.
-function made_shape(said) {
+// spot on a picture of all its colours. What wears the picture of a file's shape comes as that is kept: 8 numbers a corner.
+function made_shape(said, wears) {
   const out = [], spots = new Map(), across = 32, picture = document.createElement('canvas'), h = picture.getContext('2d');
   picture.width = picture.height = across * 4;
   const spot_of = color => {
@@ -320,6 +322,10 @@ function made_shape(said) {
     return [(n % across + .5) / across, (Math.floor(n / across) + .5) / across];
   };
   let plain = true;
+  if (wears) {
+    for (const one of said.split(',')) for (const v of one.split(' ')) out.push(+v);
+    return {corners: new Float32Array(out), picture: wears.picture, cut: wears.cut, two: wears.two};
+  }
   for (const one of said.split(',')) {
     const v = one.split(' ').map(Number), corners = [v.slice(0, 3), v.slice(3, 6), v.slice(6, 9)];
     if (v.length > 9) plain = false;
@@ -344,7 +350,7 @@ function world(shapes, pictures) {
       case 'C': W.camera = f[1].split(' ').map(Number); break;
       case 'D': W.clock = +f[1].split(' ')[0]; break;
       case '+': {
-        const q = {s: f[3].split(' ').map(v => Math.max(+v, .001)), c: f[4].split(' ').map(Number), clear: +f[5], neon: f[8] === 'Neon' || f[8] === 'ForceField', name: f[9]};
+        const q = {s: f[3].split(' ').map(v => Math.max(+v, .001)), c: f[4].split(' ').map(Number), clear: +f[5], neon: f[8] === 'Neon' || f[8] === 'ForceField', name: f[9], casts: f[10] !== '0'};
         nine(q, f[2].split(' ').map(Number));
         q.shape = f[7] && shapes[f[7]] ? f[7] : USUAL[f[6]] || 'box';
         // On Roblox a material lies under these colours, and is about so dark.
@@ -353,7 +359,7 @@ function world(shapes, pictures) {
         break;
       }
       case 'M': {
-        const s = shapes[f[1]] = made_shape(f[2]);
+        const s = shapes[f[1]] = made_shape(f[2], f[3] && shapes[f[3]]);
         if (s.image) pictures[s.picture = f[1]] = s.image;
         break;
       }

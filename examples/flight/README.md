@@ -55,7 +55,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 | [holds.rivet](holds.rivet) | Each lever moved by nothing, half and full |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 37 of bank. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and go before the mouse: from W, S, A or D on the keys fly, the circle goes along with the nose, and let go, the aircraft stays as they left it. The mouse has it again from there as soon as it moves. Moved while a key is held, it steers what the key doesn't: with A held it pulls each time it comes upright, up to 5 g, and the nose reaches the circle once A is let go.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 6 degrees that is nearly all it has. It lets go as firmly, and stops there. To the side a little only leans it: 4 degrees give some 30 of bank. While the circle stays near the nose the wings roll softly, so a hand that goes to and fro doesn't throw them about; one that stays far off gets all of the roll. The picture goes where the mouse does, from behind the aircraft or, with F, from the seat. The keys are those of a War Thunder player, and go before the mouse, each for its own axis: with W or S held the wings stay, and with A or D the pull still goes to the circle, up to 5 g each time it comes upright. The circle stays where the mouse put it, and once the key is let go the aircraft flies back to it.
 
 | Key | What it does | With a controller |
 |---|---|---|
@@ -75,7 +75,7 @@ Move the mouse, and the aircraft flies to the white circle: the farther it is fr
 | Space | A missile, once its tone sings | RB |
 | 1, held | Flares, four a second | Select |
 
-Ours: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. J starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys. Roblox's shift lock is off, since Shift is the throttle.
+Ours: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. J starts anew behind the grey one, L before the runway, T beside another player, P switches the ground guard off and on, which is kept, and K shows all keys. Roblox's shift lock is off, since Shift is the throttle.
 
 With a controller the left stick is the aircraft's own: at 450 knots half of it pulls some 3 g within two seconds and all of it over 7, and rolling goes the same way. The right stick is the throttle up and down, faster the farther it is pushed, and the rudder sideways. RT shoots, LT brakes, LB brings nearer, B is the wheels.
 
@@ -90,7 +90,7 @@ K shows every key. Until then one line at a time says what is of use just now, a
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
 | The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by N or a gamepad, is only warned | ours |
-| The aircraft pulls up by itself, wings level and 5 g | at the last moment that is enough, also when the pilot has fainted | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf). Ours knows the sea and the islands' hills, but no tree or house. Who flies lower than 26 m over land by their own hand may (that number is ours) |
+| The aircraft pulls up by itself, wings level and 5 g or more | at the last moment that is enough, so 26 to 63 m over the sea, and it gives back at once; also when the pilot has fainted; never with P | the F-16's Auto GCAS: [DTIC ADA618503](https://apps.dtic.mil/sti/tr/pdf/ADA618503.pdf), and [it may not disturb](https://www.airandspaceforces.com/article/the-science-of-avoidance/): it acts with 0.25 to 0.8 s left. Ours knows the sea and the islands' hills, but no tree or house. Who flies lower than 26 m over land by their own hand may (that number is ours) |
 | Wheels 7 ft 9 in and 13 ft 2 in apart, out below 300 knots, the nose wheel turns 32° | the same | [T.O. 1F-16A-1](https://archive.org/details/f-16ab-flight-manual), 1-2, 1-46, 2-14 |
 | The last mile: 13° to the air at 125 knots, and 4 more for each 1,000 lb of fuel | 12.0° to 12.7° | T.O. 1F-16A-1, figure 2-3 |
 | It comes in 8 knots faster, at 11°, to see the runway over the nose, and touches at 13° | 10.7° to 11.1°, down at 13° | T.O. 1F-16A-1, "Landing configuration" |
@@ -99,7 +99,7 @@ K shows every key. Until then one line at a time says what is of use just now, a
 | The air moves | always a little, and on a tenth of the way ten times as much | [NASA TM-4511](https://ntrs.nasa.gov/citations/19940010351), table 2-79b, light and moderate |
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |
 
-Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, the sight comes back in 8, and how far the picture shakes for each g. The wake shakes the head but doesn't roll the aircraft yet.
+Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, the sight comes back in 8, and how far the picture shakes for each g (a row in the settings makes it more or less, and from outside it is 0.4 of that). The wake shakes the head but doesn't roll the aircraft yet.
 
 ## The gun
 
@@ -137,7 +137,7 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 
 - **The engine** goes up and down with its real power, seconds after the throttle. The burner lights with a blow, from power 50 on.
 - **An engine that is hit,** or flown too fast, rattles, its pitch sways and it pushes less. From a third broken on it bangs too, the more often the more power one asks of it.
-- **The air** by its force on the aircraft: loud when fast and low, nearly gone high up.
+- **The air** by its force on the aircraft: loud when fast and low, nearly gone high up. Bright and near from outside. Under the canopy and the helmet it is a dull rush, an octave deeper and a quarter as loud, below the engine, and it still grows with the speed. How much of it is left there is ours: a real cockpit is louder.
 - **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
 - **The tyres** squeal and thump when they touch, the harder the faster it came down, and rumble with the speed until it stands.

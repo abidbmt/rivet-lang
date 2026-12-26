@@ -97,6 +97,10 @@ client let JOINTS = [
     "button", "selector",
 ]
 
+-- The model and its clips are made for longer arms than a soldier's: this much of their size is right, and from the eye
+-- nobody can tell, for everything comes nearer by the same share.
+pub let SIZE = 0.85
+
 -- Frames a second, and numbers a joint has in each: its place, in 4096ths of a stud, and its turn.
 client let FRAMES = 30
 client let EACH = 7
@@ -133,7 +137,7 @@ client fn read(from: ClipData) -> Clip {
 
 client fn at(clip: Clip, frame: int, joint: int) -> CFrame {
     let from = (frame * JOINTS.len() + joint - 1) * EACH * 2
-    let place = |i: int| buffer.readi16(clip.numbers, from + i * 2) / 4096
+    let place = |i: int| buffer.readi16(clip.numbers, from + i * 2) * (SIZE / 4096)
     let turn = |i: int| buffer.readi16(clip.numbers, from + i * 2) / 32767
     CFrame(place(0), place(1), place(2), turn(3), turn(4), turn(5), turn(6))
 }
@@ -162,7 +166,7 @@ client let RIGHT_ARM = 29
 client let FINGER = 35
 
 -- How far the bolt goes back, in studs.
-client let BOLT_GOES = 0.4009
+client let BOLT_GOES = 0.341
 
 -- When the clip has the new magazine in place of the one that fell, after the last round, in seconds.
 client let FRESH = 0.75
@@ -173,10 +177,10 @@ client let OPEN = 0.25
 -- The red dot: this many studs in the glass, and one point of the screen more. A real one is 1 to 2 minutes of angle,
 -- less than a screen of 1080 lines can show, so it is as small as that screen shows it: two points, a hand's width at
 -- 45 metres. A part this small isn't drawn at all, so a picture stands in its place, with a shine twice as wide.
-client let DOT = 0.00068
+client let DOT = 0.00058
 
 -- How far from the middle of the glass the eye may be and still see the dot, in studs.
-client let GLASS = 0.058
+client let GLASS = 0.0493
 
 -- What a gun looks like by the rounds in it: a magazine shot empty shows none, and the bolt stays back after
 -- the last.
@@ -388,7 +392,7 @@ pub struct Hand {
         }
 
         if spent {
-            joints[BULLET] = joints[BOLT] * CFrame(0, -1.2, 0)
+            joints[BULLET] = joints[BOLT] * CFrame(0, -1, 0)
         }
 
         let pulls = if pulled and arms.grip is .Ready { 1 } else { 0 }
@@ -426,15 +430,15 @@ pub struct Hand {
         let eye = workspace.CurrentCamera!.CFrame.Position
         let seen: Vector3 = (there * CFrame(how.lens)).PointToObjectSpace(eye)
         let lit = Vector3(seen.X, seen.Y, 0).Magnitude < GLASS
-        self.dot.CFrame = if lit { there * CFrame(how.lens + Vector3(seen.X, seen.Y, 0.012)) } else { CFrame(0, -500, 0) }
-        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.13))
+        self.dot.CFrame = if lit { there * CFrame(how.lens + Vector3(seen.X, seen.Y, 0.0102)) } else { CFrame(0, -500, 0) }
+        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.1105))
 
         -- The flash lives 45 ms.
         let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }
-        self.flash.CFrame = there * CFrame(how.muzzle + Vector3(0, 0, -0.1))
+        self.flash.CFrame = there * CFrame(how.muzzle + Vector3(0, 0, -0.085))
         let loads = os.clock() - self.taken < 3
         self.flash.Face.Enabled = bright > 0.05 or loads
-        self.flash.Face.Size = UDim2.fromScale(1.3 * self.bright, 1.3 * self.bright)
+        self.flash.Face.Size = UDim2.fromScale(1.1 * self.bright, 1.1 * self.bright)
         self.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
         self.flash.Light.Enabled = bright > 0.05
         self.flash.Light.Brightness = 2.2 * bright * self.bright
@@ -459,7 +463,7 @@ pub struct Hand {
         let goes = (lies - (self.lay ?? lies)) / dt
         self.lay = lies
         let behind = goes * -0.03
-        self.slack = settled(self.slack, 13, 0.5, if behind.Magnitude > 0.35 { behind.Unit * 0.35 } else { behind }, dt)
+        self.slack = settled(self.slack, 13, 0.5, if behind.Magnitude > 0.3 { behind.Unit * 0.3 } else { behind }, dt)
         let slack = gun.VectorToObjectSpace(body.VectorToWorldSpace(self.slack.at + Vector3(0, lies.Y * 0.3, 0)))
 
         let shoulder = gun.PointToObjectSpace(body * joints[LEFT_ARM].Position)
@@ -473,7 +477,7 @@ pub struct Hand {
 
             -- Its elbow hangs below and outside.
             let elbow = (joints[LEFT_ARM] * joints[LEFT_ARM + 1]).Position
-            let hint = (shoulder + there.Position) / 2 + gun.VectorToObjectSpace(body.VectorToWorldSpace(Vector3(-0.6, -1, 0.35).Lerp(Vector3(-1, 0.5, 0.6), free.open)))
+            let hint = (shoulder + there.Position) / 2 + gun.VectorToObjectSpace(body.VectorToWorldSpace(Vector3(-0.51, -0.85, 0.3).Lerp(Vector3(-0.85, 0.42, 0.51), free.open)))
             hangs = slack.Lerp(hint - elbow, free.by)
             let flat = pose(self.reload, OPEN)
 
@@ -671,6 +675,9 @@ client let INTO_CLOTH = [
 
 -- Takes the model up, with what its hands do and how it sounds.
 pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand? {
+    carbine.Hands.ScaleTo(SIZE)
+    carbine.Dot.Size *= SIZE
+    carbine.Tube.Size *= SIZE
     let root = carbine.Hands.RootPart
     let base = root.root
     let flash = carbine.Flash.Clone() as? Flash ?? return nil

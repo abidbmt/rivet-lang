@@ -8,7 +8,7 @@ use rivet.boxes.{Struck}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, light_at}
-use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
+use rivet.hands.{Carbine, Clips, Hand, SIZE, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sound.{play, play_shot}
 use rivet.shapes.{limbs_met}
@@ -284,6 +284,15 @@ test("a muzzle close over the earth throws it up, and one higher or over boards 
     expect(blast_at(site, metres(4, 0.3, 23), ahead) != nil)
     expect(blast_at(site, metres(4, 0.9, 23), ahead) == nil)
     expect(blast_at(site, metres(6, 0.3, -4), ahead) == nil)
+}
+
+test("the glass of the rifle that is drawn is where the eye looks through") {
+    let model = Weapon.carbine.Hands.Clone()
+    let glass = model.MeshLens
+    model.ScaleTo(SIZE)
+    let at = model.GetPivot().PointToObjectSpace(glass.Position)
+    let lens = numbers.man.gun.lens
+    assert(math.abs(at.X - lens.X) < 0.001 and math.abs(at.Y - lens.Y) < 0.001, "the glass is at {at}, and the eye looks through {lens}")
 }
 
 test("a bullet knocks off what is seen there") {
