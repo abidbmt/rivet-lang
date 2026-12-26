@@ -366,3 +366,36 @@ test("the knight's steps never jump, whichever way he turns, and his body stays 
         }
     }
 }
+
+test("a foot that steps in a blow goes on smoothly as the next blow sends it elsewhere") {
+    let (server, man) = alone(1)
+    let body = figure(KINDS[1], man.near.at)
+    let was = [Vector3.zero, Vector3.zero]
+    let went = [Vector3.zero, Vector3.zero]
+
+    for frame in 1..6 * RATE {
+        let into = frame % 120
+        man.hands.fight.there = true
+
+        for (when, which) in [(10, 1), (44, 2), (71, 3)] {
+            if into == when {
+                man.near.fight.moves += 1
+                man.near.fight.go(.Move(place: which))
+            }
+        }
+
+        server.turn()
+        let _ = body.frame(KINDS[1], man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+
+        for (i, foot) in [body.feet.left, body.feet.right].enumerate() {
+            let goes = (foot.at - was[i]) * RATE
+
+            if frame > 3 {
+                expect((goes - went[i]).Magnitude * RATE < JOLTS)
+            }
+
+            was[i] = foot.at
+            went[i] = goes
+        }
+    }
+}
