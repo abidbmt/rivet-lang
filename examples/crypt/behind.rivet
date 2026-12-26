@@ -37,6 +37,11 @@ let FARTHEST = 2.5 * METRE
 let BESIDE = 0.7
 let LEAST_ASIDE = 0.2
 
+-- With a wall right behind him, so near that he is seen through, he is nearer to the middle: at the side a step takes him
+-- out of the picture.
+let BESIDE_NEAR = 0.3
+let NEAREST = 0.5 * METRE
+
 -- With less room than `TIGHT` behind the right shoulder the camera goes over to the left one, if that gives `GAINS` more,
 -- and `CHANGES` times the rest of the way in a second. It stays `STAYS_FOR` seconds at least, and `RESTS` where both have
 -- room. Between two walls no further apart than `OPEN` it never does, for there it would go to and fro.
@@ -281,6 +286,37 @@ fn room_behind(from: Vector3, way: CFrame, far: number, aside: number, high: num
     (aside, most / level)
 }
 
+-- How much of the way from one place at the side to another it can be so far behind him, from none to all, with no wall
+-- there or on the way. At the first there is room for sure.
+fn clear_share(from: Vector3, way: CFrame, aside: number, wanted: number, level: number) -> number {
+    let back = -(way.LookVector * FLAT).Unit * level
+    let stones = stones_near(from, level + CAMERA_ASIDE, way)
+
+    let clear = |share: number| {
+        let line = back + way.RightVector * math.lerp(aside, wanted, share)
+        let long = line.Magnitude
+        long < 0.01 or meets(stones, from, line / long, long) >= long - 0.01
+    }
+
+    if clear(1) {
+        return 1
+    }
+
+    var (sure, most) = (0.0, 1.0)
+
+    for _ in 1..6 {
+        let middle = (sure + most) / 2
+
+        if clear(middle) {
+            sure = middle
+        } else {
+            most = middle
+        }
+    }
+
+    sure
+}
+
 pub struct Behind {
     -- How far behind and beside the player it is now, in studs.
     back: number? = nil
@@ -289,6 +325,9 @@ pub struct Behind {
     -- Whether it looks over the left shoulder.
     left: bool = false
     over: number? = nil
+
+    -- How much nearer to the middle it is than it could be, from none to all of what it wants.
+    middle: number = 0
     stayed: number = STAYS_FOR
 
     -- How far behind it goes at most, between two walls.
@@ -355,14 +394,20 @@ pub struct Behind {
         self.way = way
         self.aside = beside
         self.back = now
-        let look = way.LookVector * FLAT
-        let aside = clamp_to(beside, now * look.Magnitude * BESIDE)
+        let level = now * (way.LookVector * FLAT).Magnitude
+        let aside = clamp_to(beside, level * BESIDE)
 
         -- With no room beside him it looks over his head.
         let near = 1 - eased(now / CLOSE)
-        let lacks = 1 - math.abs(aside) / math.max(math.min(now * look.Magnitude * BESIDE, CAMERA_ASIDE), 0.01)
+        let lacks = 1 - math.abs(aside) / math.max(math.min(level * BESIDE, CAMERA_ASIDE), 0.01)
         self.over = math.lerp(lacks, self.over ?? lacks, math.exp(-RISES * dt))
         let up = high + (HIGHER + OVER_HEAD * self.over!) * near
+
+        -- So near it is nearer to the middle, as far as no wall is there.
+        let wanted = clamp_to(aside, level * math.lerp(BESIDE, BESIDE_NEAR, 1 - eased((level - NEAREST) / (CLOSE - NEAREST))))
+        let share = if wanted == aside { 0 } else { clear_share(from, way, aside, wanted, level) }
+        self.middle = math.min(math.lerp(share, self.middle, math.exp(-CHANGES * dt)), share)
+        let aside = math.lerp(aside, wanted, self.middle)
         (from * FLAT + Vector3(0, up, 0), aside, now)
     }
 }
