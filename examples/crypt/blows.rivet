@@ -3,7 +3,7 @@ use bodies.{chest_of, meet, place_of, shield_of, sword_of, throw}
 use fighter.{Noise, kind_of}
 use hud.{struck_from}
 use numbers.{METRE}
-use rivet.effect.{Burst, Effect, Flare, SMOKE, Scar, puff, show, sparks}
+use rivet.effect.{Burst, Effect, Flare, SMOKE, puff, show, sparks}
 
 -- What each end of a blow looks like, and how far it throws the player's picture.
 --
@@ -14,18 +14,19 @@ struct Wound {
 }
 
 client fn wound(color: Color3) -> Wound {
-    let dust = puff(2.6, 0.5, color, 9)
-    dust.speed = (5, 15)
-    dust.spread = 24
-    dust.slows = 6
-    dust.clear = 0.35
-    dust.front = 1
+    -- Little and thin: a thick cloud hides what the blow did to him.
+    let dust = puff(1.5, 0.45, color, 4)
+    dust.speed = (6, 16)
+    dust.spread = 18
+    dust.slows = 5
+    dust.clear = 0.6
+    dust.front = 0.4
 
     let splinters = Burst(
-        count: 16,
+        count: 22,
         picture: SMOKE,
         color: color,
-        size: (0.32, 0.2),
+        size: (0.42, 0.26),
         long: 1,
         lasts: (0.35, 0.7),
         speed: (12, 30),
@@ -35,13 +36,22 @@ client fn wound(color: Color3) -> Wound {
         front: 1,
     )
 
-    let mark = Part(Size: Vector3(3.2, 3.2, 0.05), Transparency: 1, Anchored: true, CanCollide: false, CanTouch: false, CanQuery: false, CastShadow: false)
-    Decal(Texture: SMOKE, Color3: color, Transparency: 0.25, Face: .Front, Parent: mark)
-    Wound(flies: Effect(matters: .Much, bursts: [dust, splinters]), lies: Effect(scar: Scar(like: mark, lasts: 40)))
+    let lying = Burst(
+        count: 9,
+        picture: SMOKE,
+        color: color,
+        size: (0.34, 0.26),
+        lasts: (6, 10),
+        speed: (3, 14),
+        spread: 40,
+        slows: 6,
+    )
+
+    Wound(flies: Effect(matters: .Much, bursts: [dust, splinters]), lies: Effect(matters: .Little, bursts: [lying]))
 }
 
 client let BONE = wound(Color3.fromRGB(226, 212, 180))
-client let HIDE = wound(Color3.fromRGB(96, 70, 52))
+client let HIDE = wound(Color3.fromRGB(150, 116, 84))
 client let BLOCKED = Effect(bursts: [sparks(10)])
 
 client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(color: Color3.fromRGB(255, 244, 230), bright: 2, reach: 11, lasts: 0.12))
@@ -69,8 +79,14 @@ client {
                     struck_from(place_of(by) ?? place_of(of) ?? return)
                 }
 
-                show(wound.lies, (place_of(of) ?? return) + way * Vector3(1, 0, 1) * (0.8 * METRE))
-                show(wound.flies, chest_of(of) ?? return, way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
+                let floor = place_of(of) ?? return
+                let flat = way * Vector3(1, 0, 1)
+                show(wound.lies, floor + flat * (0.5 * METRE) + Vector3.yAxis * 0.1, way: flat)
+
+                -- As high as the blade is: a cut on an ogre goes into his thigh.
+                let chest = chest_of(of) ?? return
+                let high = math.clamp((sword_of(by) ?? chest).Y, floor.Y + 0.3 * METRE, chest.Y + 0.3 * METRE)
+                show(wound.flies, Vector3(chest.X, high, chest.Z), way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
                 meet(of, aside: false)
