@@ -9,5 +9,6 @@ ok    a sound that gives its place up fades, and is not cut off
 ok    sound bends round a corner, and whoever goes behind it gets duller little by little
 ok    what is carried, and what one walks through, dulls nothing
 ok    the silence before a take goes first, since Roblox leaves out a sound's first milliseconds
+ok    each player plays once unheard, since its first sound begins at a wrong place
 ok    a recording says how many decibels it loses each time the distance doubles
-12 tests: 12 passed, 0 failed
+13 tests: 13 passed, 0 failed
