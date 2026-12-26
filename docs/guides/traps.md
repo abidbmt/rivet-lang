@@ -60,6 +60,8 @@ art/kit.glb: warning: `HedgeA`, `TreeLeaves` have faces that are lit from behind
 
 It is the same with a flat picture of a tree, for far away, whose normals look up. Roblox mirrors the sun on it at a low angle even where its roughness is 1, so it is white-grey toward the sun, beside dark ones. Turn its normals to the side that one sees.
 
+And with flat ground far off, toward the sun: a dark green field turned white. Its normals look to the farm now where one looks toward the sun, and its picture is as much brighter there as it lost in sunlight (`kits/war`, the hills).
+
 Seen: 2026-12-25, in films on a PC
 
 ## You see into a shape
