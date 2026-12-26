@@ -290,8 +290,8 @@ fn solve[G: Ground](body: Stance, ground: G, goals: Goals, feet: Feet, pose: Pos
 -- How far a shoulder goes along with a hand that reaches far, in studs.
 let SHOULDER_GIVES = 0.62
 
--- How far a shoulder gives over an elbow on the ground, in studs.
-let SHOULDER_GIVES = 0.16
+-- How far an elbow on the ground lifts its shoulder or lets it sink, in studs.
+let ELBOW_LIFTS = 0.16
 
 fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: number, rests: number?, twist: number, dt: number, planted: Planted? = nil) -> number {
     let collar_at = chest * mirrored(COLLAR_AT, side)
@@ -306,7 +306,7 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
     if let plant = planted {
         let bears = Vector3(plant.at.X, (rests ?? plant.at.Y) + 0.2 * plant.high, plant.at.Z)
         let up = shoulder - bears
-        shoulder += up.Unit * (math.clamp(UPPER_ARM - up.Magnitude, -SHOULDER_GIVES, SHOULDER_GIVES) * plant.goes)
+        shoulder += up.Unit * (math.clamp(UPPER_ARM - up.Magnitude, -ELBOW_LIFTS, ELBOW_LIFTS) * plant.goes)
     }
 
     let collar = limb(collar_at, chest.UpVector, shoulder * side - collar_at * side)
@@ -758,14 +758,14 @@ fn shift_gun(goals: Goals, to: CFrame) {
 
 -- Seconds that a wounded one stays bent over it, and how fast they go down and come up again.
 let HURTS = 1.5
-let BENDS = 9
+let DOUBLES = 9
 let RISES_UP = 3.2
 
 -- Bent over a wound, with the knees giving and the gun hanging low. Who fires is over it.
 fn doubled(figure: Drawn, goals: Goals, down: number, dt: number) {
     figure.hurts_for = if figure.shot == nil { math.max(figure.hurts_for - dt, 0) } else { 0 }
     let hurts = figure.hurts_for > 0
-    figure.bends = settled(figure.bends, if hurts { BENDS } else { RISES_UP }, 0.9, Vector3(if hurts { 1 } else { 0 }, 0, 0), dt)
+    figure.bends = settled(figure.bends, if hurts { DOUBLES } else { RISES_UP }, 0.9, Vector3(if hurts { 1 } else { 0 }, 0, 0), dt)
     let much = figure.bends.at.X
 
     if much < 0.01 {

@@ -1,8 +1,9 @@
 use rivet.act.{RATE}
 use rivet.boxes.{Boxes}
-use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.figure.{Drawn, GRIP, Pose, draw_body}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
+use rivet.reload.{FRONT}
 use rivet.rifle.{Did, Handling, Hold, MIDDLE, Rifle, RifleHands, gun_at, handle, own_eye}
 use rivet.walk.{Limits, WalkHands, walk}
 
@@ -13,6 +14,8 @@ let how = Handling()
 
 let LEFT_ELBOW = 8
 let RIGHT_ELBOW = 12
+let LEFT_HAND = 9
+let RIGHT_HAND = 13
 
 struct Glimpse {
     seconds: number
@@ -80,6 +83,23 @@ test("others see the rifle where its owner has it") {
     print("at most {most} metres and {turned} degrees apart")
     expect(most < 0.11)
     expect(turned < 3)
+}
+
+-- An arm too short for the rifle leaves the hand in the air beside it.
+test("both hands are on the rifle wherever it is held, but for who lies") {
+    var most = 0.0
+
+    lived(9, much, |_, _| {}, |now| {
+        if now.seconds > 1 and now.near.body.prone == 0 {
+            for (hand, place) in [(LEFT_HAND, FRONT), (RIGHT_HAND, GRIP)] {
+                let off = (now.seen.gun * place).Position - now.seen.joints[hand].Position
+                most = math.max(most, off.Magnitude / METRE)
+            }
+        }
+    })
+
+    print("at most {most} metres off")
+    expect(most < 0.01)
 }
 
 test("with the muzzle down a round leaves within 5 steps of the trigger, and level") {
