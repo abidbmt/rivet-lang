@@ -27,6 +27,7 @@
 use rivet.act.{Press, RATE, Since}
 use rivet.spring.{eased}
 use rivet.steps.{shuffles, sideways, stride_at}
+use rivet.upper.{OFF_KNEE, Crawl, crawl_of}
 
 let DT = 1 / RATE
 let FALL = 9.81
@@ -124,7 +125,7 @@ pub struct Walking {
     -- Metres of ground for two steps, or two pulls of the arms, as this body goes now.
     fn stride(self, body: Walker) -> number {
         if body.prone > 0.5 {
-            return self.crawl_pace
+            return self.crawl_pace * body.crawl().long()
         }
 
         let speed = body.flat_speed() / self.metre
@@ -300,6 +301,11 @@ pub struct Walker {
     -- Whether they are on the way down or up, or crawl: then the arms carry them, and the gun can't fire.
     fn crawls(self, hands: WalkHands) -> bool {
         self.prone > 0 and (self.prone < 1 or not hands.prone or hands.walk.Magnitude > 0.1)
+    }
+
+    -- How a crawl goes at this moment. `way` is how much to the right and ahead of the look, or it is taken from the speed.
+    fn crawl(self, way: Vector3? = nil) -> Crawl {
+        crawl_of(self.stride, way ?? Vector3(self.velocity.Dot(right_of(self.yaw)), self.velocity.Dot(ahead_of(self.yaw)), 0), self.yaw - self.along)
     }
 
     -- Whether the hands ask for a run and the body can.
@@ -533,8 +539,11 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         wish = wish.Unit
     }
 
+    -- Up from the ground the first step comes off the knee.
+    let steps_off = body.prone > 0 and body.prone < OFF_KNEE and not hands.prone
+
     -- On the way down or up nobody goes anywhere, but for the legs' room.
-    if body.prone > 0 and body.prone < 1 {
+    if body.prone > 0 and body.prone < 1 and not steps_off {
         let far = if hands.prone { room_to_lie(body, ground, body.along, how) ?? 0 } else { 0 }
         wish = if far > 0 { ahead_of(body.along) } else { Vector3.zero }
     } else if body.prone == 1 {
@@ -550,7 +559,13 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     }
 
     if body.prone > 0 {
-        speed = if body.prone < 1 { how.long / how.prone_in } else { how.crawl_speed }
+        speed = if steps_off {
+            how.crouch_speed * (1 - body.prone / OFF_KNEE)
+        } else if body.prone < 1 {
+            how.long / how.prone_in
+        } else {
+            how.crawl_speed
+        }
     }
 
     wish *= math.min(speed, limits.limp ?? speed) * metre

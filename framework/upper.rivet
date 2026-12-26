@@ -119,6 +119,39 @@ pub fn gun_down(share: number) -> number {
     GUN_DOWN.at(share)
 }
 
+-- The share of the way to the ground on which the legs are still those of who kneels.
+pub let OFF_KNEE = 0.25
+
+-- How much shorter the ground for one pull of each arm is sideways, where an elbow has little room.
+let SIDEWAYS = 0.55
+
+-- A crawl at a moment, and which way it goes: a part of it ahead, and a part to the right. Backwards everything goes the
+-- other way round, so what bears still stays where it is.
+pub struct Crawl {
+    phase: number = 0
+    ahead: number = 1
+    aside: number = 0
+
+    -- How long a pull is, against one ahead.
+    fn long(self) -> number {
+        1 - SIDEWAYS * self.aside * self.aside
+    }
+}
+
+-- `way` is how much they go to the right and ahead of their look, and `off` how far that is turned from the body.
+pub fn crawl_of(stride: number, way: Vector3, off: number = 0) -> Crawl {
+    let phase = stride * 2 * math.pi
+
+    if way.Magnitude < 1e-3 {
+        return Crawl(phase: phase)
+    }
+
+    let (right, ahead) = (way.X / way.Magnitude, way.Y / way.Magnitude)
+    let (c, s) = (math.cos(off), math.sin(off))
+    let (right, ahead) = (right * c - ahead * s, ahead * c + right * s)
+    if ahead < -0.35 { Crawl(phase: -phase, ahead: -ahead, aside: -right) } else { Crawl(phase: phase, ahead: ahead, aside: right) }
+}
+
 -- An arm that crawls: how far ahead its hand is, 0 to 1, and how high, 0 to 1. For half of the stride it stays where it is
 -- on the ground and the body is drawn up to it; for the other half it goes ahead. The left arm bears first.
 pub fn crawls(phase: number, right: bool) -> (number, number) {
@@ -151,39 +184,45 @@ pub fn gun_crawls(phase: number, goes: number, at: Vector3, turn: Vector3) -> CF
 -- On the elbows, both hands on the gun: it lies across them before the chest, and goes from side to side with the elbow that
 -- is ahead. Each number of it is one wave a stride and one of half its length, worked out so that neither elbow slips on the
 -- ground and no wrist bends too far. For somebody at (0, 0, 0) who looks along -Z, `goes` from 0 at rest to 1.
-pub fn across_hands(phase: number, goes: number) -> CFrame {
-    let (c, s) = (math.cos(phase) * goes, math.sin(phase) * goes)
-    let (cc, ss) = (math.cos(2 * phase) * goes, math.sin(2 * phase) * goes)
+pub fn across_hands(crawl: Crawl, goes: number) -> CFrame {
+    let phase = crawl.phase
+    let much = goes * crawl.ahead
+    let (c, s) = (math.cos(phase) * much, math.sin(phase) * much)
+    let (cc, ss) = (math.cos(2 * phase) * much, math.sin(2 * phase) * much)
 
-    let at = Vector3(0.124, 0.52, -0.805) +
-        Vector3(0.426, -0.011, -0.016) * c +
-        Vector3(-0.085, -0.009, 0.005) * s +
-        Vector3(0.021, -0.036, 0.113) * cc +
-        Vector3(-0.006, 0.027, 0.004) * ss +
+    let at = Vector3(0.283, 0.537, -0.693) +
+        Vector3(0.25, 0.024, 0.023) * c +
+        Vector3(-0.03, -0.003, -0.003) * s +
+        Vector3(0.01, -0.061, 0.095) * cc +
+        Vector3(-0.002, 0.013, 0.017) * ss +
         Vector3(0.05, -0.2, -0.35) * (1 - goes)
 
-    let turn = Vector3(3.2, 54, 43.7) +
-        Vector3(4.2, -10.1, -1.9) * c +
-        Vector3(-1.1, 1.3, 0.7) * s +
-        Vector3(0.7, 0.1, 1.4) * cc +
-        Vector3(-0.2, 0, -0.7) * ss
+    let turn = Vector3(14.7, 58.4, 40.4) +
+        Vector3(4.5, -9.3, 2.5) * c +
+        Vector3(-2.9, 0.5, 2.2) * s +
+        Vector3(0.5, 1.6, 1.2) * cc +
+        Vector3(0.3, -0.4, -0.5) * ss
 
     CFrame(at) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 }
 
 -- And the body over them, by the same wave: how far the chest turns to the left, in radians, and how far each shoulder is
 -- ahead, in studs.
-pub fn over_elbows(phase: number, right: bool) -> (number, number) {
-    let wave = math.cos(phase) + math.sin(phase)
-    (-0.2 * math.cos(phase) - 0.078 * math.sin(phase), 0.3 - 0.2 * wave * if right { 1 } else { -1 })
+pub fn over_elbows(crawl: Crawl, right: bool) -> (number, number) {
+    let (c, s) = (math.cos(crawl.phase) * crawl.ahead, math.sin(crawl.phase) * crawl.ahead)
+    (-0.299 * c - 0.154 * s, 0.4 + (0.3 * c + 0.205 * s) * if right { -1 } else { 1 })
 }
+
+-- How far the body goes over a planted elbow, in metres.
+let PULL = 0.36
 
 -- Where an elbow is planted, against the body's place, as (right, up, back) in metres, and from 0 to 1 how much it is off
 -- the ground.
-pub fn elbow_down(phase: number, goes: number, right: bool) -> (Vector3, number) {
-    let (far, high) = crawls(phase, right)
-    let far = math.lerp(0.5, far, goes)
-    (Vector3(if right { 0.252 } else { -0.252 }, 0, (if right { 0.142 } else { 0.119 }) - 0.3 * far), high * goes)
+pub fn elbow_down(crawl: Crawl, goes: number, right: bool) -> (Vector3, number) {
+    let (far, high) = crawls(crawl.phase, right)
+    let off = PULL * crawl.long() * (far - 0.5) * goes
+    let place = if right { Vector3(0.324, 0, 0.004) } else { Vector3(-0.222, 0, -0.073) }
+    (place + Vector3(crawl.aside * off, 0, -crawl.ahead * off), high * goes)
 }
 
 -- The chest rolls over the arm that bears, and comes ahead by fits.

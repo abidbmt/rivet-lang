@@ -182,6 +182,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/bullet.rivet",
         include_str!("../../framework/bullet.rivet"),
     ),
+    // Before `figure` and `walk`, which read its numbers.
+    (
+        "rivet/upper.rivet",
+        include_str!("../../framework/upper.rivet"),
+    ),
     (
         "rivet/rifle.rivet",
         include_str!("../../framework/rifle.rivet"),
@@ -247,10 +252,6 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/others.rivet",
         include_str!("../../framework/others.rivet"),
-    ),
-    (
-        "rivet/upper.rivet",
-        include_str!("../../framework/upper.rivet"),
     ),
     (
         "rivet/walk.rivet",
