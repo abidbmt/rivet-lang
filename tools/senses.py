@@ -108,7 +108,13 @@ def read(record):
             one["end"] = frame * FRAME if one["end"] is None else one["end"]
         elif kind == "!":
             wrong.append(rest[0])
-    return eyes, bodies, hands, sounds, wrong
+    return eyes, {who: kept for who, kept in bodies.items() if not own(kept, eyes)}, hands, sounds, wrong
+
+
+def own(kept, eyes):
+    """Whether it is the player's own body, which hangs from their eye: nobody else sees it as it is there."""
+    away = [np.linalg.norm(joints[JOINTS.index("Head")] - eyes[frame][0][:3] * STUD) for frame, joints, _ in kept]
+    return np.median(away) < 0.4
 
 
 def smooth(x, wide):

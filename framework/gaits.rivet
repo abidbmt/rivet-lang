@@ -43,6 +43,9 @@ struct Gait {
     made: int = 0
     steps: [Stride] = []
 
+    -- How many soldiers went without it so far, frame by frame.
+    missed: int = 0
+
     -- When somebody last took a step of it.
     used: number = 0
 }
@@ -114,7 +117,8 @@ pub fn pace_of(near: Person, raised: number, how: Handling) -> Going? {
         crouch: if near.body.crouch > 0.5 { 1 } else { 0 },
         low: near.arms.low,
         aims: near.arms.aims,
-        easy: near.arms.easy,
+        -- Down at the hip only for who walks upright: each row more is one that everybody waits for.
+        easy: near.arms.easy and near.body.crouch <= 0.5 and not near.arms.low and not near.arms.aims and speed < walking.run_speed,
     )
 }
 
@@ -212,16 +216,27 @@ fn make(gait: Gait, how: Handling) {
 pub client fn make_steps(most: int, how: Handling) {
     var left = most
 
-    for (_, gait) in gaits {
-        while gait.steps.len() < POSES {
-            if left == 0 {
-                return
-            }
+    while left > 0 {
+        let gait = most_wanted() ?? return
 
+        while left > 0 and gait.steps.len() < POSES {
             make(gait, how)
             left -= 1
         }
     }
+}
+
+-- The row that most soldiers had to do without so far: until it is there, each of them is worked out by themselves.
+client fn most_wanted() -> Gait? {
+    var wanted: Gait? = nil
+
+    for (_, gait) in gaits {
+        if gait.steps.len() < POSES and gait.missed > (wanted?.missed ?? -1) {
+            wanted = gait
+        }
+    }
+
+    wanted
 }
 
 -- The moment of a gait at a stride, or `nil` while it is being made. `fine` 1 takes every one
@@ -230,6 +245,7 @@ pub client fn step_of(pace: Going, stride: number, fine: int) -> Stride? {
     let gait = gait_for(pace)
 
     if gait.steps.len() < POSES {
+        gait.missed += 1
         return nil
     }
 
