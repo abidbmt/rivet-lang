@@ -14,6 +14,7 @@ let how = Handling()
 
 let HIPS = 1
 let HEAD = 5
+let LEFT_SHOULDER = 7
 let LEFT_ELBOW = 8
 let RIGHT_ELBOW = 12
 let LEFT_HAND = 9
@@ -26,7 +27,8 @@ struct Glimpse {
     hold: Hold
     did: Did
 
-    -- The rifle as its owner has it before them, and the body that others see.
+    -- The eye and the rifle as their owner has them, and the body that others see.
+    eye: CFrame
     gun: CFrame
     seen: Pose
 }
@@ -48,7 +50,7 @@ fn lived(seconds: number, legs: fn(number) -> WalkHands, hands: fn(number, Rifle
         let eye = own_eye(near.body, rifle.hold, near.body.at, near.body.yaw, near.body.pitch, how.walking)
         let gun = gun_at(eye, near.body, near.arms, rifle.hold, 0, how)
         let seen = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / RATE)
-        each(Glimpse(seconds: now, near: near, hold: rifle.hold, did: did, gun: gun, seen: seen))
+        each(Glimpse(seconds: now, near: near, hold: rifle.hold, did: did, eye: eye, gun: gun, seen: seen))
     }
 }
 
@@ -148,6 +150,25 @@ test("with no enemy near the rifle slants to the left hip, and is at the eye as 
 
     print("at the eye in {up_in[1]} s, from the hip in {up_in[2]} s")
     expect(up_in[2] - up_in[1] < 0.05)
+}
+
+-- From so near a shoulder is a dark lump with corners.
+test("who crawls and looks down has the forearm before them, and not the shoulder") {
+    var least = 180.0
+
+    for way in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)] {
+        lived(8, |now| WalkHands(prone: true, pitch: -0.45, yaw: -0.4, walk: if now > 2 { way } else { Vector2.zero }), |_, _| {}, |now| {
+            if now.seconds > 1.5 {
+                let to = now.eye.PointToObjectSpace(now.seen.joints[LEFT_SHOULDER].Position)
+                least = math.min(least, math.deg(math.atan2(-to.Y, -to.Z)))
+            }
+        })
+    }
+
+    print("at least {least} degrees under the middle of the picture")
+
+    -- The picture's lower edge is at 35, and its left one is nearer than the shoulder.
+    expect(least > 30)
 }
 
 -- Of real people who stand, the head goes 4 to 25 millimetres a second, and the hips 2 to 13.

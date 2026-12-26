@@ -92,6 +92,14 @@ pub client fn own_body_of(side: Side) -> OwnBody {
     body
 }
 
+-- Makes them before anybody needs one: a replay that comes to the other side's eyes would stand still for it.
+pub client fn make_own_bodies() {
+    for side in Side.cases {
+        await task.wait()
+        let _ = own_body_of(side)
+    }
+}
+
 -- None of them is seen until the next is drawn.
 pub client fn undress() {
     for (_, body) in worn {

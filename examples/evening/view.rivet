@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, own_eye, shoulders_at}
+use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, laid_on, own_eye, shoulders_at}
 use rivet.skeleton.{EYE_AT}
 use rivet.spring.{eased}
 use rivet.walk.{Settle}
@@ -13,7 +13,7 @@ use soldier.{Hands, Near, facing}
 use truck.{seat_at}
 use truck_seen.{truck_now}
 use twenty.{now}
-use valley.{Place}
+use valley.{Place, field}
 use war_kit.measure.{pressed, put_right}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
@@ -136,7 +136,7 @@ pub client fn draw(dt: number) {
     eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
     arms_from = shoulders_at(eye, body, held, how)
-    free = free_hand(eye, body, held, how)
+    free = laid_on(free_hand(eye, body, held, how), field, body)
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if reading() { 0 } else { numbers.looking.mouse }

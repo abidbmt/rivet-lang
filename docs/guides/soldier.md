@@ -656,7 +656,7 @@ For the rifle it says one thing more, as a `Walls`: how much of a straight way i
 - **Another body.** `rivet.others` draws soldiers with a rifle. For anybody else, `limbs` is all that a bullet and the screen know of them, so a body of your own starts there.
 - **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`.
 - **Its weight.** With `weight: 1` in `Aiming` the gun hangs behind the hands and settles after them. For arms that give with it, pass `Hand.hold_up` the shoulders: `shoulders_at` says where they are.
-- **The left hand.** `free_hand` says where it is while it is off the gun: on a wall its owner climbs over, or beside the chest in a run, for a `Gun` with `one_handed: 1`.
+- **The left hand.** `free_hand` says where it is while it is off the gun: on a wall its owner climbs over, or beside the chest in a run, for a `Gun` with `one_handed: 1`. `laid_on(free, ground, body)` lays it on the ground as it is there, for who gets up.
 - **The head.** `camera.CFrame = eye * head_of(hold)` lets it tip over a wall and glance at the magazine. No bullet goes elsewhere by it.
 - **Looking closely.** `Focus().view(numbers.sight, arms, hold, closely, dt)` is the camera's `FieldOfView`: wide over the gun, narrower on the sight, and `closer` times as near while a key is held.
 - **A scope.** A press of `scope` in the rifle's hands folds it in behind the red dot. `Focus` then narrows the view by `scope`, and `Hand.look_through`, right after `hold_up`, draws the round picture.

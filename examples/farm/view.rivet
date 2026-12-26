@@ -2,10 +2,11 @@ use rivet.loading.{loading}
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
 use rivet.thumb.{Thumb}
-use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_eye, shoulders_at}
+use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, laid_on, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{arena, screen}
 use death.{alive_again, darken, dying, dying_in, lighten}
+use field.{field}
 use hurt.{ache}
 use keys.{Keys}
 use loading.{begun}
@@ -147,7 +148,7 @@ pub client fn draw(dt: number) {
     eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
     shoulders = shoulders_at(eye, body, held, how)
-    free = free_hand(eye, body, held, how)
+    free = laid_on(free_hand(eye, body, held, how), field, body)
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if away { 0 } else { numbers.looking.mouse }

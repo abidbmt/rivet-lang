@@ -27,7 +27,7 @@ use war_kit.soil.{Soil}
 use war_kit.country.{startle}
 use war_kit.measure.{answered}
 use war_kit.sounds.{CASE, SELECT, WHINE}
-use war_kit.uniforms.{bare_hands, own_body_of, undress}
+use war_kit.uniforms.{bare_hands, make_own_bodies, own_body_of, undress}
 use war_kit.{Stuff}
 
 -- What a muzzle close over the ground blows up there.
@@ -239,6 +239,7 @@ client {
         let carbine = Weapon.carbine.Clone() as? Carbine ?? return
         bare_hands(carbine)
         hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY, look: LOOK), SOUNDS)
+        await make_own_bodies()
     }
 }
 

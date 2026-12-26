@@ -35,7 +35,7 @@ use rivet.bullet.{Cartridge, reach}
 use rivet.metre.{METRE}
 use rivet.spring.{Spring, eased, settled}
 use rivet.upper.{across_hands, crawling, footfall, gun_down, hand_at, hand_crawls, head_at_change, head_at_look, head_in_run, on_ground, on_wall, over_wall, pumped, to_ground, uneven}
-use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
+use rivet.walk.{Ground, Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
 let DT = 1 / RATE
 let TAU = 2 * math.pi
@@ -932,6 +932,9 @@ pub fn head_of(hold: Hold) -> CFrame {
     neck * turned(hold.head.at * (1 - math.clamp(hold.carry.at.X, 0, 1))) * neck.Inverse()
 }
 
+-- So many metres higher or lower than the feet the hand on the ground may be.
+let REACHES = 0.25
+
 -- The hand that lets go of the gun: where it goes, and from 0 to 1 how much it is there.
 pub struct FreeHand {
     at: CFrame = CFrame()
@@ -960,6 +963,19 @@ pub fn free_hand(eye: CFrame, body: Walker, hold: Hold, how: Handling, feet: Vec
     let edge = climb.over - ahead * 0.2 - right_of(body.yaw) * 1.05 + Vector3(0, 0.07, 0)
     let on_edge = hand_at(edge, ahead + right_of(body.yaw) * 0.35, Vector3(0, -1, 0))
     FreeHand(at: side.Lerp(on_edge, holds), by: math.max(by, holds), open: holds)
+}
+
+-- The free hand of who gets up or lies down, on the ground as it is there: beside the feet it may be higher or lower than
+-- under them, but no further than an arm reaches.
+pub fn laid_on[G: Ground](free: FreeHand, ground: G, body: Walker, feet: Vector3? = nil) -> FreeHand {
+    if body.prone == 0 {
+        return free
+    }
+
+    let stands = (feet ?? body.at).Y
+    let far = REACHES * METRE
+    let off = math.clamp(ground.floor(free.at.Position, 0.1, stands + far) - stands, -far, far)
+    FreeHand(at: free.at + Vector3(0, off, 0), by: free.by, open: free.open)
 }
 
 -- Where the gun's weight wants to be: behind what the hands do in a turn, a start, a step, a landing and on the way
