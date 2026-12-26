@@ -1,5 +1,4 @@
 use rivet.feet.{forth, lands_ahead, lifted, rolled, stands_for}
-use rivet.spring.{eased}
 use rivet.steps.{hips_to, hips_turned, run_share, shuffles, sideways, stride_at}
 use numbers.{METRE}
 use pose.{Print, Row}
@@ -23,6 +22,9 @@ struct Foot {
     from: Vector3 = Vector3.zero
     step: number = -1
     lift: number = 0
+
+    -- How fast it went over the ground in the last frame.
+    speed: Vector3 = Vector3.zero
 
     -- Seconds since it came down.
     landed: number = 1
@@ -108,6 +110,11 @@ let FAST = 9
 let SWINGS = 2.5
 let LIFTS = 3
 
+-- Stepping after a stance, a foot sent somewhere else on its way has the time to get there at this pace, and goes up and
+-- down no faster than this, in metres a second.
+let CATCHES_UP = 4
+let RISES = 1.8
+
 -- The same foot isn't heard again so soon: one recording may have it down just before the next one does.
 let LANDS_AGAIN = 0.2
 
@@ -150,6 +157,17 @@ fn swing(foot: Foot, to: Vector3, yaw: number, t: number, done: number, gone: nu
     let lifts = LIFTS * METRE * dt
     foot.lift = math.clamp(high, foot.lift - lifts, foot.lift + lifts)
     foot.step = t
+}
+
+-- A foot that steps after its stance: on as it goes, and at rest where it lands, however often that place changes. It is
+-- there after `left` seconds.
+fn follow(foot: Foot, to: Vector3, yaw: number, left: number, high: number, dt: number) {
+    let s = math.min(dt / math.max(left, 1e-3), 1)
+    let near = s * s * (3 - 2 * s)
+    foot.at += foot.speed * (left * s * (1 - s) * (1 - s)) + (to - foot.at) * near
+    foot.yaw += turn_from(foot.yaw, yaw) * near
+    let rises = RISES * METRE * dt
+    foot.lift = math.clamp(high, foot.lift - rises, foot.lift + rises)
 }
 
 -- The heel towards `to`.
@@ -275,12 +293,12 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
             let long = flat(to - foot.from).Magnitude
 
             -- Sent further on at the last moment, it takes a little longer.
-            if foot.step > 0.5 and flat(to - foot.at).Magnitude > 0.35 * METRE * goes.size {
-                foot.step = 0.5
-            }
+            let needs = flat(to - foot.at).Magnitude / (CATCHES_UP * METRE * goes.size)
+            foot.step = math.min(foot.step, math.max(1 - needs / takes, 0))
 
             let t = math.min(foot.step + dt / takes, 1)
-            swing(foot, to, to_yaw, t, eased(foot.step), eased(t), math.sin(math.pi * t) * math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size, FAST * METRE, dt)
+            follow(foot, to, to_yaw, (1 - foot.step) * takes, math.sin(math.pi * t) * math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size, dt)
+            foot.step = t
             roll(foot, math.sin(math.pi * math.min(t * 1.1, 1)) * 0.3, dt)
 
             if t >= 1 {
@@ -347,6 +365,7 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
         }
     }
 
+    let was = [feet.left.at, feet.right.at]
     let walks = goes.hurry == 0 and goes.velocity.Magnitude > WALKS * if feet.walks { 0.7 } else { 1 }
     turn_hips(feet, goes, walks, dt)
     feet.walking = math.lerp(if walks { 1 } else { 0 }, feet.walking, math.exp(-9 * dt))
@@ -398,6 +417,7 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
 
     for foot in [feet.left, feet.right] {
         foot.at = Vector3(foot.at.X, goes.place.Position.Y, foot.at.Z)
+        foot.speed = flat(foot.at - was[if foot.side < 0 { 1 } else { 2 }]) / math.max(dt, 1e-3)
 
         if foot.step < 0 and feet.treads == nil {
             foot.lift = math.max(foot.lift - LIFTS * METRE * dt, 0)
