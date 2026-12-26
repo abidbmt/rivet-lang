@@ -1,0 +1,7 @@
+use reel.{Reel}
+
+-- The blows of a recorded person, by the names that kinds.rivet gives the moves. None is here: this repository is public,
+-- and the recordings may be used in a game but not handed on. tools/copied.py lays the file that has them over this one
+-- as a place is built. Without them a body goes by strokes.rivet.
+
+pub let REELS: [string: Reel] = [:]

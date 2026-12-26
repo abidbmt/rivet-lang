@@ -31,7 +31,7 @@ has no sky. The template's own baseplate would lie over a crypt's floor and befo
 it out.
 
 `build` takes main's newest commit whose checks passed. A place is named by the newest pull request in it, farm-489.rbxl, and says so in play too:
-workspace:GetAttribute("Version"). A new one is nobody's until `pass`. The owner's settings come fresh from the test place each time.
+workspace:GetAttribute("Version"), with the version of its private files behind it if it has any (`copied.py`): crypt-1120-p3fa2b1c4. A new one is nobody's until `pass`. The owner's settings come fresh from the test place each time.
 
 What is new is the titles of the pull requests that touched the game or a library it uses. For each,
 words.json holds the owner's words, by pull request and game: {"474": {"crypt": "..."}}; "" is
@@ -49,7 +49,7 @@ import shutil
 import subprocess
 import sys
 
-from copied import copy_game
+from copied import copy_game, keep
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.expanduser("~/.cache/rivet-places")
@@ -167,10 +167,10 @@ def libraries(folder):
 
 
 def copy_of(name):
-    """The game's code in a folder of its own, ready to build."""
+    """The game's code in a folder of its own, ready to build, and which version of its private files is in it."""
     folder = os.path.join(CACHE, "games", name)
     shutil.rmtree(folder, ignore_errors=True)
-    copy_game(os.path.join(MAIN, GAMES[name]), folder, leaves=("build", "*.luau.map"))
+    private = copy_game(os.path.join(MAIN, GAMES[name]), folder, leaves=("build", "*.luau.map"))
     for file in LEFT_OUT.get(name, []):
         if os.path.exists(os.path.join(folder, file)):
             os.remove(os.path.join(folder, file))
@@ -182,7 +182,7 @@ def copy_of(name):
             raise RuntimeError(f"{file} of {name} has no line {line.strip()!r} any more: see OTHERWISE")
         with open(path, "w") as f:
             f.write(code.replace(line, instead))
-    return folder
+    return folder, private
 
 
 def sliders(folder):
@@ -213,13 +213,14 @@ def digest(folder):
 
 def build_one(name, version, template, known, wanted, plain):
     rivet = os.path.join(MAIN, "compiler/target/release/rivet")
-    folder = copy_of(name)
+    folder, private = copy_of(name)
     run(rivet, "build", folder)
     luau = digest(folder)
     if not wanted and any(one["luau"] == luau for one in known.get(name, {}).values()):
         return None
     with open(os.path.join(folder, "version.rivet"), "w") as f:
-        f.write(f'{NO_BASEPLATE}workspace.SetAttribute("Version", "{name}-{version}")\n')
+        f.write(f'{NO_BASEPLATE}workspace.SetAttribute("Version", "{name}-{version}{"-p" + private if private else ""}")\n')
+    keep(name, private)
     place(rivet, folder, template, plain)
     file = f"{name}-{version}.rbxl"
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), os.path.join(PLACES, file))

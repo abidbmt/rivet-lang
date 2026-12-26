@@ -2,7 +2,9 @@ use builds.{BEARER, BRUTE, KNIGHT, SKELETON}
 use fighter.{fight}
 use kinds.{Kind}
 use numbers.{METRE}
-use pose.{Build, Hold, Row, hand_of, hold_between, row_at, row_between, row_on, turned}
+use pose.{Arms, Build, Hold, Row, hand_of, hold_between, row_at, row_between, row_off, row_on, turned}
+use recorded.{REELS}
+use reel.{GOES_OVER, Reel, arms_hold, trunk_holds}
 use rivet.melee.{Fighting}
 use rivet.moves.{Move}
 use rivet.spring.{eased}
@@ -70,6 +72,11 @@ fn ready(kind: Kind, own: int) -> Row {
     }
 
     row
+}
+
+-- The recording of a blow, for whoever holds their weapon in one hand.
+fn reel_of(build: Build, move: Move) -> Reel? {
+    if build.haft > 0 { nil } else { REELS[move.name] }
 }
 
 -- What the feet should do in a blow: the stance they go to, how far the cut carries the body yet, and how fast a foot is.
@@ -205,6 +212,9 @@ pub struct Carriage {
     -- What it goes over from, and how far that is, 0 to 1.
     was_row: Row
 
+    -- How far the trunk was off a recording as that began, or nothing yet.
+    off: Row? = nil
+
     -- How fast each number of the row changes.
     speeds: Row
     was_sword: Hold
@@ -230,6 +240,11 @@ pub struct Carriage {
     shown: number = 0
     drawn: bool = false
 
+    -- How much of the trunk that is shown is a recorded person's, 0 to 1, how much of the arms, and how they have those.
+    recorded: number = 0
+    arms_recorded: number = 0
+    arms: Arms? = nil
+
     -- One frame of it. `age` is how long they have done what they do.
     fn carry(self, build: Build, kind: Kind, fighting: Fighting, raised: number, dt: number) -> Footing {
         let kit = kind.kit
@@ -243,6 +258,7 @@ pub struct Carriage {
             self.was_sword = self.sword
             self.was_faces = self.faces
             self.mixed = 0
+            self.off = nil
             self.doing = doing
             self.shown = if self.drawn { 0 } else { age }
         }
@@ -262,6 +278,8 @@ pub struct Carriage {
         var lies = 0.0
         var hurried = 1.0
         var blow: Move? = nil
+        self.recorded = 0
+        self.arms_recorded = 0
 
         match fighting.doing {
             Ready => {
@@ -296,6 +314,20 @@ pub struct Carriage {
                     footing.stance = row_at(stroke, 2)
                     footing.carried = move.carries * (1 - done)
                     footing.hurry = if quick { math.clamp(move.winds + move.cuts * 0.4, 0.16, 0.32) } else { 0.16 }
+                }
+
+                if let reel = reel_of(build, move) {
+                    let now = reel.at(move, age)
+                    self.recorded = trunk_holds(move, age)
+                    self.arms_recorded = arms_hold(move, age)
+                    self.arms = reel.arms(now)
+                    row = row_between(self.ready, reel.row(now), self.recorded)
+
+                    if age < sets_out {
+                        footing.stance = reel.row(reel.cuts * 0.6)
+                    } else if footing.hurry > 0 {
+                        footing.stance = reel.row(reel.ends)
+                    }
                 }
             }
             Guard(_) => {
@@ -335,6 +367,12 @@ pub struct Carriage {
             self.speeds = still()
         } else {
             for part in [HIPS, CHEST, OTHER] {
+                -- A recorded trunk is where it was, not where a spring would have it.
+                if self.recorded > 0 and part.first < 10 {
+                    self.take(row, part, age, dt)
+                    continue
+                }
+
                 let leads = part.leads * math.sqrt(build.size)
                 let to = if let blow = blow { wound(blow, age, leads) } else { row }
                 self.follow(to, part, part.quick * hurried / math.sqrt(build.size), dt)
@@ -356,6 +394,20 @@ pub struct Carriage {
             let pull = (self.speeds[k] + quick * off) * dt
             self.row[k] = to[k] + (off + pull) * left
             self.speeds[k] = (self.speeds[k] - quick * pull) * left
+        }
+    }
+
+    -- A part of the body is where a recording has it, once it has gone over to it, and `follow` goes on from there at the
+    -- speed it had.
+    fn take(self, to: Row, part: Part, age: number, dt: number) {
+        let off = self.off ?? row_off(self.was_row, to)
+        self.off = off
+        let left = 1 - eased(age / GOES_OVER)
+
+        for k in part.first..part.last {
+            let now = to[k] + off[k] * left
+            self.speeds[k] = if dt > 0 { math.clamp((now - self.row[k]) / dt, -400, 400) } else { 0 }
+            self.row[k] = now
         }
     }
 

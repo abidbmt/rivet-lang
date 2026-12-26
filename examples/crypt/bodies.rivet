@@ -257,7 +257,8 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     body.chest = place * shown.joints[CHEST].Position + up * (0.2 * one)
     body.board = place * shown.shield.Position
     show_skin(body, (at - eye.Position).Magnitude / one)
-    body.streak.draw(kind.kit, fighting)
+    let recorded = body.figure.carriage.arms_recorded > 0
+    body.streak.draw(kind.kit, fighting, if recorded { shown.sword * Vector3(0, 0, -kind.kit.blade) } else { nil })
 
     -- You yourself go red for a moment when you are struck. On anybody else the wound shows it. Pale while they stand open.
     let red = if own { flinch(man.id, 10) } else { 0 }

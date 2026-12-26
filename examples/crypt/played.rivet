@@ -111,7 +111,7 @@ test("a blade meets every body on its way once") {
     let behind = put(server, "Shield-bearer", 2, from + Vector3(0, 0, 1.5 * METRE))
     server.turn()
     man.hands.fight.cut.press()
-    turns(server, 1)
+    turns(server, 1.4)
 
     for foe in row {
         expect(foe.near.fight.health == 80)
@@ -129,7 +129,7 @@ test("a wall stops a blade, and a shield does from the front alone") {
     let foe = put(server, "Shield-bearer", 2, man.near.at + Vector3(0, 0, 1.3 * METRE), 0)
     server.turn()
     man.hands.fight.cut.press()
-    turns(server, 0.4)
+    turns(server, 0.55)
     expect("{man.near.fight.doing}" == "Stagger(seconds: 0.45, open: false)")
     expect(foe.near.fight.health == 100)
 
@@ -138,14 +138,14 @@ test("a wall stops a blade, and a shield does from the front alone") {
     shield.hands.fight.guard = true
     turns(server, 0.5)
     open.hands.fight.cut.press()
-    turns(server, 0.4)
+    turns(server, 0.55)
     expect(shield.near.fight.health == 100 and shield.own().guard.shield == 55)
     expect("{open.near.fight.doing}" == "Stagger(seconds: 0.45, open: false)")
     turns(server, 1)
 
     -- A heavy one beats the shield aside.
     open.hands.fight.heavy.press()
-    turns(server, 0.7)
+    turns(server, 0.8)
     expect(math.abs(shield.near.fight.health - 100 + 55 / 3) < 0.01)
     expect("{shield.near.fight.doing}" == "Stagger(seconds: 1.1, open: true)")
 
@@ -154,7 +154,7 @@ test("a wall stops a blade, and a shield does from the front alone") {
     shield.near.yaw = 0
     let before = shield.near.fight.health
     open.hands.fight.cut.press()
-    turns(server, 0.4)
+    turns(server, 0.55)
     expect(shield.near.fight.health == before - 20)
 }
 

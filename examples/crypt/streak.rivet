@@ -16,8 +16,45 @@ pub struct Arc {
     tail: Vector3
 }
 
--- The arc now, seen from where they stand and face. `nil` while nothing cuts.
-pub fn arc_of(kit: Kit, fighting: Fighting) -> Arc? {
+-- Where a tip was drawn lately, by how old the blow was then. A recorded blow has a way of its own, near the one that the
+-- fight judges by, and its streak lies on what is seen.
+pub struct Trace {
+    marks: [(number, Vector3)] = []
+
+    fn mark(self, age: number, tip: Vector3) {
+        if let (last, _) = self.marks.last() {
+            if age < last {
+                self.marks.clear()
+            } else if age == last {
+                return
+            }
+        }
+
+        self.marks.push((age, tip))
+
+        if self.marks.len() > 12 {
+            self.marks.remove(1)
+        }
+    }
+
+    fn at(self, age: number) -> Vector3 {
+        var (was, from) = self.marks[1]
+
+        for (now, to) in self.marks {
+            if now >= age and now > was {
+                return from.Lerp(to, math.clamp((age - was) / (now - was), 0, 1))
+            }
+
+            was = now
+            from = to
+        }
+
+        from
+    }
+}
+
+-- The arc now, seen from where they stand and face. `nil` while nothing cuts. With a trace it lies on that.
+pub fn arc_of(kit: Kit, fighting: Fighting, trace: Trace? = nil) -> Arc? {
     let place = fighting.move() ?? return nil
     let move = kit.move(place)
 
@@ -27,19 +64,31 @@ pub fn arc_of(kit: Kit, fighting: Fighting) -> Arc? {
 
     let age = fighting.since.age()
     let head = math.min(age, move.winds + move.cuts)
-    let tail = math.max(age - LASTS, move.winds)
+    var tail = math.max(age - LASTS, move.winds)
+
+    if let trace = trace {
+        let (first, _) = trace.marks.first() ?? return nil
+        tail = math.max(tail, first)
+    }
 
     if head - tail < 0.004 {
         return nil
     }
 
-    let tip = |age: number| blade_at(kit, way_in(kit, place, age, fight.how.poses.rest), Vector3.zero, 0).tip
+    let tip = |age: number| {
+        if let trace = trace { trace.at(age) } else { blade_at(kit, way_in(kit, place, age, fight.how.poses.rest), Vector3.zero, 0).tip }
+    }
 
     -- How far the tip goes at each end in a third of the arc's time: with that the curve leaves and comes as the tip does.
     let third = (head - tail) / 3
     let bit = third / 100
     let last = (tip(head) - tip(head - bit)) * 100
     let first = (tip(tail + bit) - tip(tail)) * 100
+
+    -- A body far from the camera isn't drawn anew in each frame, and its blade stands still in between.
+    if last.Magnitude < 0.01 or first.Magnitude < 0.01 {
+        return nil
+    }
 
     Arc(head: tip(head), after_head: tip(head) - last, before_tail: tip(tail) + first, tail: tip(tail))
 }
@@ -48,9 +97,15 @@ pub struct Streak {
     beam: Beam
     head: Attachment
     tail: Attachment
+    trace: Trace = Trace()
 
-    fn draw(self, kit: Kit, fighting: Fighting) {
-        let arc = arc_of(kit, fighting)
+    -- `tip` is where a recorded blow has the tip of the blade, from where they stand and face.
+    fn draw(self, kit: Kit, fighting: Fighting, tip: Vector3?) {
+        if let tip = tip {
+            self.trace.mark(fighting.since.age(), tip)
+        }
+
+        let arc = arc_of(kit, fighting, if tip != nil { self.trace } else { nil })
         self.beam.Enabled = arc != nil
 
         if let arc = arc {
