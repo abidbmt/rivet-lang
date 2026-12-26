@@ -5,7 +5,7 @@ use rivet.thumb.{Thumb}
 use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{arena, screen}
-use death.{alive_again, darken, dying, lighten}
+use death.{alive_again, darken, dying, dying_in, lighten}
 use hurt.{ache}
 use keys.{Keys}
 use loading.{begun}
@@ -47,6 +47,10 @@ pub client var wide: number? = nil
 -- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
 pub client var held = Hold()
+
+-- Where their eye is, and where they stand on this screen.
+pub client var eye = CFrame()
+pub client var stands_at = Vector3.zero
 
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
@@ -139,7 +143,8 @@ pub client fn draw(dt: number) {
     let body = shown.body
 
     let at = settle.place(body, dt)
-    let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
+    stands_at = body.feet(how.walking) + at - body.at
+    eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
     shoulders = shoulders_at(eye, body, held, how)
     free = free_hand(eye, body, held, how)
@@ -176,6 +181,12 @@ pub client fn draw(dt: number) {
             lighten(dt)
         }
     }
+}
+
+-- Who dies looks out of their own falling head, once their body is drawn in this frame.
+pub client fn fall_with(head: CFrame) {
+    let camera = workspace.CurrentCamera ?? return
+    camera.CFrame = dying_in(eye, head, stands_at.Y)
 }
 
 client {

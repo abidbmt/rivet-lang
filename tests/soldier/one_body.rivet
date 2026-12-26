@@ -129,3 +129,38 @@ test("who crawls stands on an elbow that stays where it is") {
     -- For the rest of it one elbow comes down as the other lets go.
     expect(stands / steps > 0.75)
 }
+
+-- Where a round leaves from the hip, one second after its owner stands there, and which way.
+fn from_hip(how: Handling, crouch: bool) -> (Vector3, Vector3)? {
+    let near = Person()
+    near.arms.grip = .Ready
+    near.body.crouch = if crouch { 1 } else { 0 }
+    let rifle = Rifle.full(how.shooting)
+    let holds = RifleHands()
+
+    for tick in 1..80 {
+        let asks = WalkHands(there: true, crouch: crouch)
+        walk(near.body, ground, asks, how.walking, Limits())
+
+        if tick == RATE {
+            holds.fire.at = tick
+        }
+
+        if let Fired(from, way) = handle(rifle, ground, near.body, near.arms, asks, holds, how, Limits(), 1, tick) {
+            return (from, way)
+        }
+    }
+
+    nil
+}
+
+-- Lower, it would strike the wall that its owner looks over.
+test("from the hip a round leaves as high as ever, and along the look") {
+    for crouch in [false, true] {
+        let (was, along) = from_hip(Handling(), crouch)!
+        let (now, way) = from_hip(how, crouch)!
+        let off = math.deg(math.acos(math.min(along.Dot(way), 1)))
+        print("the muzzle is {(now.Y - was.Y) / METRE} m higher, and the round goes {off} degrees beside")
+        expect(now.Y - was.Y > -0.01 * METRE and off < 0.15)
+    }
+}

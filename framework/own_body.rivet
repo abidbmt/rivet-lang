@@ -1,0 +1,91 @@
+-- The player's own body, as their own eye sees it: the very one that others see of them, without a head before the eye.
+-- The gun and the gloves are `rivet.hands`'s. How to use it: docs/guides/soldier.md.
+--
+--     use rivet.boxes.{Boxes}
+--     use rivet.hands.{Hand}
+--     use rivet.own_body.{OwnBody, draw_own}
+--     use rivet.person.{Stance}
+--
+--     let ground = Boxes(ground: "grass", stops: |_| true)
+--
+--     -- In every frame, after `hand.hold_up`.
+--     pub client fn draw_me(me: OwnBody, stance: Stance, eye: CFrame, hand: Hand, dt: number) {
+--         let _ = draw_own(me, stance, ground, eye, hand, dt)
+--     }
+--
+-- The model is a soldier's, as `rivet.worn` has them, with two more meshes: `MeshMine` is the body without its head and
+-- its hands, and `MeshShell` a closed shell where the head is. Roblox draws a shape from its outside alone, so the eye
+-- looks out of the shell as if nothing were there, and the shadow on the ground has a head.
+
+use rivet.figure.{Drawn, Own, Pose, draw_body}
+use rivet.hands.{Hand}
+use rivet.metre.{METRE}
+use rivet.person.{Stance}
+use rivet.walk.{Ground, Walls}
+use rivet.worn.{Worn, bones_of, dress}
+
+-- Its only size.
+let MINE = 1
+
+-- Further than anybody goes between two frames, in studs.
+let JUMP = 3 * METRE
+
+-- The joints of the forearms and the hands.
+let LEFT_FORE = 8
+let LEFT_HAND = 9
+let RIGHT_FORE = 12
+let RIGHT_HAND = 13
+
+pub struct OwnBody {
+    man: Worn
+    drawn: Drawn = Drawn()
+    stood: Vector3 = Vector3.zero
+
+    -- For good, as when it is to wear something else.
+    fn leave(self) {
+        self.man.model.Destroy()
+    }
+
+    fn put_away(self) {
+        if self.man.size > 0 {
+            self.man.unseen()
+            self.drawn = Drawn()
+        }
+    }
+}
+
+-- The body of a model that the game has cloned for it.
+pub client fn own_body(model: Model) -> OwnBody {
+    OwnBody(man: dress(model, ["MeshMine"], ["MeshShell"]))
+}
+
+-- The body in this frame. `eye` is where the camera is before it is shaken, and `hand` has held the gun up already, and
+-- hasn't looked through a scope yet.
+-- Who falls takes the gun and the gloves along.
+pub client fn draw_own[G: Ground + Walls](me: OwnBody, stance: Stance, ground: G, eye: CFrame, hand: Hand, dt: number) -> Pose {
+    if (stance.feet - me.stood).Magnitude > JUMP {
+        me.drawn = Drawn()
+    }
+
+    me.stood = stance.feet
+    let drawn = me.drawn
+    let stands = stance.near.posture is .Stands
+    let (gun, left, right) = hand.on_gun()
+    drawn.own = if stands { Own(eye: eye, gun: gun, left: left, right: right) } else { nil }
+    let pose = draw_body(drawn, stance, ground, dt)
+    let joints = pose.joints
+
+    -- Living, the hands stay on the gun where it is held; fallen, each goes with its own arm.
+    let wrists = if stands { (left, right) } else { (joints[LEFT_HAND], joints[RIGHT_HAND]) }
+    hand.follow(if stands { gun } else { pose.gun }, (joints[LEFT_FORE].Position, joints[RIGHT_FORE].Position), wrists, stance.how.gun)
+
+    let place = CFrame(stance.feet) * CFrame.Angles(0, stance.near.body.yaw, 0)
+    me.man.root.CFrame = place
+
+    for (i, at) in bones_of(me.man, pose, place.Inverse()).enumerate() {
+        me.man.bones[i].Transform = at
+    }
+
+    me.man.show_size(MINE)
+    pose
+}
