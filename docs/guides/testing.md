@@ -322,6 +322,10 @@ waiting for Roblox's limit: 33 s so far, 15 minutes at most (This place already 
 
 To check that no test needs another one, run them in another order: `RIVET_ORDER=7` shuffles them, each number its own way, and `RIVET_ORDER=alone` gives each a server of its own.
 
+Off Roblox a test runs the same way each time: `Random()` begins with the same seed, and the test in the server's first frame. `RIVET_LUCK=2 rivet test` begins with another seed and up to a second later, each number its own way. A test that passes with some numbers and fails with others would fail now and then on Roblox: it looks a moment too early, or the game does something else when its player comes a moment later.
+
+The stand-in takes as many requests to data stores as Roblox does from a server with the test's players, and no more. Those that find no room wait or fail, with Roblox's words. On Roblox the test's server takes the most there can be, since its players aren't Roblox's.
+
 The server is also asked about every asset id the game names, and one more line says whether each is there and of its field's kind ([animations and sounds](assets.md#each-id-checked-on-roblox)).
 
 With `--verbose`, the place's switches follow, one a line: how the place sets each change Roblox is rolling out, as the server read it.

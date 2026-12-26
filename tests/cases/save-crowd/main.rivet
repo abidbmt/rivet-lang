@@ -1,0 +1,47 @@
+-- A full server whose players all come at once, and all leave at once: Roblox takes so many requests from it, and fewer
+-- as soon as its players are gone.
+
+saved struct Purse {
+    coins: int = 0
+}
+
+saved struct Goals {
+    done: int = 0
+}
+
+saved struct Ways {
+    loud: number = 1
+}
+
+let FULL = 200
+
+test("two hundred join at once and leave at once, and nobody waits or loses anything") {
+    let here: [Player] = []
+    await task.wait(20)
+
+    for i in 1..FULL {
+        spawn {
+            here.push(await join("P{i}"))
+        }
+    }
+
+    await task.wait(1)
+    expect(here.len() == FULL)
+    await task.wait(70)
+    var kept = 0
+
+    for player in here {
+        Purse.of(player)!.coins = 7
+    }
+
+    for player in here {
+        spawn {
+            await leave(player)
+            kept += 1
+        }
+    }
+
+    await task.wait(1)
+    expect(kept == FULL)
+    expect(Purse.of(await join("P200"))!.coins == 7)
+}

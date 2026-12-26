@@ -218,4 +218,20 @@ for _, font in {
 end
 ask("font by a wrong name", function() return Font.fromName("No such font!") end)
 ask("font by Unknown", function() return Font.fromEnum(Enum.Font.Unknown) end)
+-- How many requests to its data stores a server takes: three minutes' worth at most, from the next second on
+local DSS = game:GetService("DataStoreService")
+for n, kind in { "StandardRead", "StandardWrite", "StandardList", "StandardRemove", "OrderedRead", "OrderedWrite", "OrderedList", "OrderedRemove" } do
+	DSS:SetRateLimitForRequestType((Enum.DataStoreRequestType :: any)[kind], 10 + n, 0)
+end
+task.wait(2.5)
+for _, kind in { "StandardRead", "StandardWrite", "StandardList", "StandardRemove", "OrderedRead", "OrderedWrite", "OrderedList", "OrderedRemove" } do
+	ask(`budget {kind}`, function()
+		return DSS:GetRequestBudgetForRequestType((Enum.DataStoreRequestType :: any)[kind])
+	end)
+end
+for _, limit in { { 10001, 0 }, { -1, 0 }, { 0, 201 }, { 0, -1 } } do
+	ask(`limit {limit[1]} {limit[2]}`, function()
+		DSS:SetRateLimitForRequestType(Enum.DataStoreRequestType.StandardRead, limit[1], limit[2])
+	end)
+end
 print(table.concat(out, "\n"))

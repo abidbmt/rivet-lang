@@ -37,28 +37,30 @@ asset struct Songs {
     high: Sound
 }
 
--- One that nobody has to listen through: they are dead, or it is over.
-client fn once(file: Sound, bars: int, loud: number, gives_way: bool = false) -> Tune {
-    Tune(layers: [Layer(file: file)], bpm: 63, bars: bars, once: true, loud: loud, gives_way: gives_way)
+-- One that stays as loud as it is, unless it gives way to what is near.
+client fn once(file: Sound, bars: int, loud: number, gives_way: bool = false, swells: number = 0) -> Tune {
+    Tune(layers: [Layer(file: file)], bpm: 63, bars: bars, once: true, loud: loud, gives_way: gives_way, swells: swells)
 }
 
--- From the walls to the first shot.
-client let BEFORE = once(Songs.before, 19, 0.5, gives_way: true)
+-- From the walls to the first shot. Your own side walks beside you all the while, so it doesn't go and come with their steps.
+client let BEFORE = once(Songs.before, 19, 0.3)
 
 -- When it has been quiet for a while after a fight.
 client let AFTER = once(Songs.after, 5, 0.4, gives_way: true)
 
-client let DEATH = once(Songs.death, 3, 1)
-client let WON = once(Songs.won, 7, 0.7)
-client let LOST = once(Songs.lost, 6, 0.7)
+client let DEATH = once(Songs.death, 3, 0.6)
+client let WON = once(Songs.won, 7, 0.45, swells: 2)
+client let LOST = once(Songs.lost, 6, 0.6, swells: 2)
 
--- While a side is about to win: more of it, the nearer that comes.
+-- While a side is about to win: more of it, the nearer that comes. Somebody is always near then, so it is as quiet as a step
+-- needs it all the while.
 client let NEARLY = Tune(
     layers: [Layer(file: Songs.low), Layer(file: Songs.middle, from: 0.3), Layer(file: Songs.high, from: 0.65)],
     bpm: 63,
     bars: 4,
-    loud: 0.5,
+    loud: 0.16,
     starts: 0.15,
+    gives_way: false,
     swells: 4,
 )
 

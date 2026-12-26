@@ -286,7 +286,7 @@ main.rivet:7:11: error[flow]: this value is not used
 
 ## When a save doesn't load
 
-Data stores fail now and then, sometimes for minutes. A player who joins then has a save, and the game can't read it. Rivet never gives them a new player's save in its place: `Soldier.of(player)` stays `nil`, `on Soldier.added` waits, and Rivet keeps asking the store. After a minute without an answer the player is let go, with this message in [their language](#what-a-player-reads-when-they-are-sent-away):
+Data stores fail now and then, sometimes for minutes. A player who joins then has a save, and the game can't read it. Rivet never gives them a new player's save in its place: `Soldier.of(player)` stays `nil`, `on Soldier.added` waits, and Rivet keeps asking the store. After a minute and a half without an answer the player is let go, with this message in [their language](#what-a-player-reads-when-they-are-sent-away):
 
 ```text
 Your progress is safe, but it can't be loaded right now. Please join again in a few minutes.

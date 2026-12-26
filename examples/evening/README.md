@@ -54,7 +54,7 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 - **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. Those at the side stay down until all three are there. When they are thrown back, everybody stays down and fires before anybody goes again, and when the leader falls, the man nearest to him leads and the plan goes on. [plans.rivet](plans.rivet) holds it.
 - **The enemy is seen.** Three of theirs stand about in the open, 40 metres before the first wall, and reckon with nobody ([approach.rivet](approach.rivet)). The squad comes to the wall unseen and holds its fire until all of them are there and a player has had seven seconds to look, or fires first. Then those three run for cover, fire back, and run home over the open. The next wall looks into the yard from 35 metres, and one at a time those who hold the farm change places there. Whoever minds a player goes first and takes them along.
 - **A player has a part in it.** Whoever is nearest calls them by name to the wall, shows them whom to fire at, and takes them along when they go in ([beside.rivet](beside.rivet)). While a player runs, those who lie still keep firing.
-- **A place that is taken is held.** The leader says who watches which side, and nobody fires before those who come are near or fire themselves ([holds.rivet](holds.rivet)). They come straight on or from one side, and an attack that gets nowhere goes back after four minutes.
+- **A place that is taken is held.** The leader says who watches which side, and nobody fires before those who come are near or fire themselves ([holds.rivet](holds.rivet)). Those who come go up to a wall in reach of it, all of them, also when they are fired at far out. From there they fire for 20 seconds, and then some go round, or a third of them at a time goes on. An attack that gets nowhere goes back after four minutes.
 - **A place is given up in order.** Two of theirs stay in the house and fire until the others are away, for up to 100 seconds, and go when one of them is hit.
 - **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires. Who has had nobody to fire at for a while looks over it for long, and doesn't bob.
 - **The way round is looked for**, not drawn: the one they see least of, to a place from which one sees into theirs. In the farm's fields they see about a fifth of it.
@@ -62,11 +62,11 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
 
-| Measured on three Roblox servers, 148 men in one fight about the farm, 25 December 2026 | |
+| Measured on two Roblox servers, 148 men in one fight about the farm, 26 December 2026 | |
 |---|---|
-| A step, in the middle | 2.3 ms |
-| 95 of 100 steps under | 3.7 ms |
-| The longest of 600, when a squad looks for its places | 12 ms |
+| A step, in the middle | 2.9 ms |
+| 95 of 100 steps under | 4.5 ms |
+| The longest of 600, when a squad looks for its places | 8 ms |
 
 A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox a player in a fight of 62 men is sent about 10 KB a second.
 

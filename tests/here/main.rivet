@@ -1,7 +1,8 @@
 use game.{arena, presses, run_and_hop, say}
 
 -- compiler/tests/act_at_once.rs reads what this prints as if it were Studio's log, and opens the moment again.
-workspace.SetAttribute("KeepsMoments", true)
+-- All of it is kept too, part after part, as a test on the owner's PC is.
+workspace.SetAttribute("KeepsRun", true)
 
 test("a moment is kept") {
     let ana = await join("Ana")

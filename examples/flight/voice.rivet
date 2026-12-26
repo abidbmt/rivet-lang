@@ -30,6 +30,10 @@ let ROLLS_FAST = 80
 let SQUEALS = 20
 let HOPS = 0.4
 
+-- An engine that has taken this much bangs, and one that runs slower than this, in power, no longer does.
+let BANGS = 0.3
+let RUNS = 8
+
 -- How loud a recording goes, and how fast.
 pub struct Tone {
     loud: number = 0
@@ -58,6 +62,9 @@ pub struct Seat {
     -- How loud another's jet goes by, from 0 to 1.
     passes: number = 0
 
+    -- Whether one looks at it from outside, where no canopy and no helmet are before the ear.
+    outside: bool = false
+
     fires: bool = false
 
     -- The aircraft pulls up by itself.
@@ -66,6 +73,9 @@ pub struct Seat {
     -- How much of the weight the wheels carry, from 0 to 1, and how fast it came down when they met the ground.
     rests: number = 0
     met: number = 0
+
+    -- What its engine has taken, from 0, whole, to 1, shot through.
+    broken: number = 0
 }
 
 pub struct Voice {
@@ -90,6 +100,9 @@ pub struct Voice {
     -- The tyres on the ground.
     rolls: Tone = Tone()
 
+    -- What is loose in an engine that was hit.
+    rough: Tone = Tone()
+
     -- What the ear has followed so far.
     trembles: number = 0
     lost: number = 0
@@ -103,6 +116,13 @@ pub struct Voice {
 
     -- Seconds since the wheels last carried it. At first it stands.
     flown: number = 0
+
+    -- How far a broken engine's turns have come, in seconds, and how long until its next bang.
+    turns: number = 0
+    bangs: number = 1
+
+    -- How much of its breath the last bang still takes, from 0 to 1.
+    chokes: number = 0
 }
 
 -- `now` on its way to `wish`, there in some `time` seconds.
@@ -133,7 +153,7 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
 
     -- The wing says most, so the rest gives way to it. It needs air to shake in.
     let past = seat.alpha - shakes_from(seat.height)
-    let hard = math.clamp(press / 0.35, 0.2, 1.3) ^ 0.5
+    let hard = math.clamp(press / 0.35, 0, 1.3) ^ 0.5
     voice.trembles = follow(voice.trembles, math.max(part(past, -1, 5) * hard, seat.wake), 0.06, dt)
     voice.lost = follow(voice.lost, part(past, LETS_GO - 5, LETS_GO + 1) * hard, 0.08, dt)
     voice.gun.loud = follow(voice.gun.loud, if seat.fires { 1.2 } else { 0 }, if seat.fires { 0.01 } else { 0.03 }, dt)
@@ -153,13 +173,36 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
     voice.burn.loud = 0.8 * voice.burns * yields
     voice.burn.speed = 0.86 + 0.16 * voice.burns
 
-    voice.air.loud = 0.58 * math.min(press, 2.4) ^ 0.9 * yields
-    voice.air.speed = 0.72 + 0.34 * math.min(blows, 1.6)
-    voice.hiss.loud = 0.28 * math.min(press, 2.4) ^ 1.1 * yields
+    -- One that is hit rattles, its pitch goes up and down, and it pushes less.
+    let broken = math.clamp(seat.broken, 0, 1)
+    let runs = math.clamp(seat.power / 30, 0, 1)
+    voice.turns = (voice.turns + dt) % 60
+    voice.chokes = follow(voice.chokes, 0, 0.2, dt)
+    let pushes = 1 - 0.7 * voice.chokes
+    let sways = -0.12 * voice.chokes + broken * (0.05 * math.sin(voice.turns * math.pi * 2.6) + 0.03 * math.sin(voice.turns * math.pi * 6.2))
+    voice.whine.speed *= 1 + sways
+    voice.hum.speed *= 1 + sways
+    voice.pull.loud *= (1 - 0.6 * broken) * pushes
+    voice.burn.loud *= (1 - 0.5 * broken) * pushes
+    voice.rough.loud = follow(voice.rough.loud, 0.8 * broken ^ 0.7 * runs * (0.6 + 0.4 * dry) * warns, 0.1, dt)
+    voice.rough.speed = (0.65 + 0.4 * dry) * (1 + sways * 1.5)
+
+    -- The canopy and the helmet take the high of the air, and most of the rest: inside it is a dull rush, an octave deeper,
+    -- under the engine. It still grows with the speed.
+    if seat.outside {
+        voice.air.loud = 0.58 * math.min(press, 2.4) ^ 0.9 * yields
+        voice.air.speed = 0.72 + 0.34 * math.min(blows, 1.6)
+        voice.hiss.loud = 0.42 * math.min(press, 2.4) ^ 1.1 * yields
+    } else {
+        voice.air.loud = 0.17 * math.min(press, 2.4) ^ 0.7 * yields
+        voice.air.speed = 0.4 + 0.16 * math.min(blows, 1.6)
+        voice.hiss.loud = 0.02 * math.min(press, 2.4) * yields
+    }
+
     voice.hiss.speed = 0.7 + 0.34 * math.min(blows, 1.6)
 
     -- The vortex: the harder the wing lifts. Past its most it bursts, and the blows take over.
-    voice.rush.loud = 2.2 * lifts ^ 1.3 * (1 - 0.5 * voice.lost) * warns
+    voice.rush.loud = (if seat.outside { 2.2 } else { 1.1 }) * lifts ^ 1.3 * (1 - 0.5 * voice.lost) * warns
     voice.rush.speed = 0.72 + 0.24 * math.min(blows, 1.6) + 0.2 * part(seat.alpha, 2, 20)
 
     voice.shake.loud = 1.15 * voice.trembles * (1 - 0.55 * voice.lost) * warns
@@ -186,6 +229,9 @@ pub enum Beat {
 
     -- The gun's last round.
     Stops
+
+    -- The air in a broken engine turns round, with a bang.
+    Bang(hard: number)
 
     -- The wheels touch down. How hard, from 0 to 1.
     Touch(hard: number)
@@ -356,6 +402,18 @@ pub fn beats(voice: Voice, seat: Seat, dt: number) -> [Beat] {
     }
 
     voice.warned.fired = seat.fires
+
+    if seat.broken > BANGS and seat.power > RUNS {
+        voice.bangs -= dt
+
+        -- The more power is asked of it the sooner, and never evenly.
+        if voice.bangs <= 0 {
+            let hard = math.clamp(seat.broken * (0.5 + seat.power / DRY / 2), 0, 1)
+            voice.bangs = math.max(3.2 + 2.6 * math.noise(voice.turns * 7.3, 0.5), 1) / (0.4 + hard)
+            voice.chokes = hard
+            list.push(.Bang(hard: hard))
+        }
+    }
 
     if seat.rests > 0 {
         if voice.flown > HOPS and seat.speed > SQUEALS {
@@ -701,6 +759,67 @@ test("the wheels squeal once when they touch, and roll until it stands") {
     expect(touches == 1)
     expect(fast > 0.45)
     expect(voice.rolls.loud < 0.01)
+}
+
+test("an engine that is hit rattles and bangs, the more it has taken, and a whole one never") {
+    let after = |broken: number, power: number| -> (int, number, number) {
+        let voice = Voice()
+        let seat = Seat(height: 3000, speed: 220, power: power, broken: broken)
+        var bangs = 0
+        var push = 0.0
+
+        for _ in 1..60 * 60 {
+            bangs += beats(voice, seat, STEP).count(|beat| beat is .Bang)
+            sound(voice, seat, STEP)
+            push += voice.pull.loud / 3600
+        }
+
+        (bangs, voice.rough.loud, push)
+    }
+
+    let (never, calm, pushes) = after(0, 50)
+    expect(never == 0 and calm == 0)
+    let (_, faint, _) = after(0.1, 50)
+    let (some, more, _) = after(0.5, 50)
+    let (many, most, weak) = after(1, 50)
+    expect(faint > 0.08 and faint < more and more < most)
+    expect(some > 8 and many > some and many < 50)
+    expect(weak < pushes * 0.5)
+
+    -- One that stands still is quiet.
+    let (none, quiet, _) = after(1, 0)
+    expect(none == 0 and quiet < 0.01)
+}
+
+test("one that stands is not in a stall, whichever way it creeps") {
+    let voice = Voice()
+
+    for _ in 1..120 {
+        sound(voice, Seat(alpha: 38, speed: 0.3), 1 / 60)
+    }
+
+    expect(voice.shake.loud < 0.01 and voice.tears.loud < 0.01)
+}
+
+test("under the canopy the air is a quarter as loud as outside, and duller, and still tells how fast it goes") {
+    let hears = |speed: number, outside: bool| -> Voice {
+        let voice = Voice()
+
+        for _ in 1..60 {
+            sound(voice, Seat(height: 500, speed: speed, power: 50, alpha: 1, outside: outside), STEP)
+        }
+
+        voice
+    }
+
+    let (within, without) = (hears(330, false), hears(330, true))
+    let engine = within.hum.loud + within.pull.loud
+    let line = string.format("%.2f and %.2f, the engine %.2f", within.air.loud, without.air.loud, engine)
+    print("the air at 640 knots, inside and outside: {line}")
+    expect(within.air.loud < without.air.loud / 3 and within.hiss.loud < without.hiss.loud / 10)
+    expect(within.air.speed < without.air.speed * 0.6)
+    expect(within.air.loud < engine / 2)
+    expect(within.air.loud > hears(150, false).air.loud * 1.8)
 }
 
 test("the wing shakes before it lets go, and sooner high up") {

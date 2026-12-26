@@ -3,7 +3,7 @@ use flight.{Body, axes}
 use plane.{Near}
 use sounds.{WHINE, HUM, PULL, BURN, AIR, HISS, RUSH, SHAKE, TEARS, BRAKE, HORN, NOSE, ROAR, RIP, FAR}
 use sounds.{GUN, GUNS, GUNEND, STRUCK, TICK, LOST, GROWL, SING, MOTOR, THROW}
-use sounds.{ROLLS, TOUCH}
+use sounds.{ROLLS, TOUCH, ROUGH, BANG}
 use sounds.{LIGHT, OUT, IN, PUFF, STRAIN, PANT, WHOOP, SAID, FUEL, BOOM}
 use units.{STUD, studs}
 use voice.{Beat, Past, Seat, Tone, Trail, Voice, Was, beats, hear_it, keep_was, sound, sound_past}
@@ -67,7 +67,7 @@ client let warning: [Played] = []
 client var growls: SteadySound? = nil
 client var sings: SteadySound? = nil
 
--- The air, the wing, the gun and the tyres, which stay when one looks from outside.
+-- The air, the wing, the gun, the tyres and what is broken, which stay when one looks from outside.
 client let stays: [Played] = []
 client let passing: [Passing] = []
 client let trails: [int: Trail] = [:]
@@ -118,6 +118,7 @@ pub client fn build_sound() {
     in_seat(stays, voice.brake, BRAKE, BEHIND)
     in_seat(stays, voice.gun, GUN, BELOW)
     in_seat(stays, voice.rolls, ROLLS, BELOW)
+    in_seat(stays, voice.rough, ROUGH, BEHIND)
     warning.push(Played(of: voice.horn, left: round_head(HORN, AHEAD)))
     growls = round_head(GROWL, AHEAD)
     sings = round_head(SING, AHEAD)
@@ -160,6 +161,7 @@ pub client fn seat_of(near: Near) -> Seat {
         saves: near.saves,
         rests: near.wheels.rests,
         met: near.wheels.met,
+        broken: inside.engine,
     )
 }
 
@@ -168,6 +170,7 @@ client fn once(beat: Beat) {
         Light => play(LIGHT, loud: if inside { 0.65 } else { 0.4 })
         Out => play(OUT, loud: if inside { 0.6 } else { 0.35 })
         Stops => play(GUNEND, loud: 0.6)
+        Bang(hard) => play(BANG, loud: (0.3 + 0.6 * hard) * if inside { 1 } else { OUTSIDE })
         Touch(hard) => play(TOUCH, loud: (0.4 + 0.5 * hard) * if inside { 1 } else { OUTSIDE })
         Low => play(WHOOP, loud: 0.55)
         Pull => play(SAID, loud: 0.8)
@@ -253,6 +256,7 @@ pub client fn listen(near: Near, at: CFrame, others: [(int, Body, bool)], from_i
     inside = from_inside
     turned = at.Rotation
     let seat = seat_of(near)
+    seat.outside = not from_inside
 
     for beat in beats(voice, seat, dt) {
         once(beat)

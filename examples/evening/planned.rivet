@@ -5,7 +5,7 @@ use bodies.{bodies}
 use care.{hurt}
 use eyes.{seen_from}
 use evening.{evening, plan, who_is}
-use north.{add_band, at_peace, go, owner}
+use north.{add_band, at_peace, beside, go, owner}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Order, Trooper}
 use places.{posts, view_from}
@@ -462,6 +462,40 @@ test("a mate tells the player by name where to lie, and then whom to fire at") {
     expect(says_one(said, "{name}, fire at that one"))
 }
 
+test("when the mate beside a player falls, another one calls them at once, and no medic while there is somebody else") {
+    let ana = await join("Ana")
+    await task.wait(8)
+    let me = who_is(ana)!
+    let said = heard(evening)
+    gets_off(evening)
+
+    for man in evening.of_squad(1) {
+        man.seat = 0
+        man.boards = false
+        evening.state_changed(man)
+    }
+
+    -- She stays where she got off, so whoever minds her calls her.
+    for _ in 1..60 {
+        await task.wait(1)
+
+        if says_one(said, "{me.first_name()}, over here!") {
+            break
+        }
+    }
+
+    let minds = || evening.of_squad(1).find(|man| man.minds == me.id and man.on_foot())
+    let mate = minds()!
+    expect(mate.role != .Medic)
+    said.clear()
+    hurt(evening, mate, "a shot in the head", true)
+    await task.wait(6)
+    let next = minds()!
+    print("{mate.name} fell, {next.name} takes over:\n{said.join("\n")}")
+    expect(next.id != mate.id and next.role != .Medic)
+    expect(says_one(said, "{me.first_name()}, "))
+}
+
 test("who holds the farm with a player lies where one sees far to the east") {
     let ana = await join("Ana")
     at_peace(evening, plan)
@@ -546,4 +580,34 @@ test("whoever holds a place watches each side of it, and lets them come near bef
     men[8].ran = evening.clock + 2
     await task.wait(1)
     expect(still().len() > 2 and still().all(|man| man.keeps))
+}
+
+test("those who are fired at far from the farm go up to a wall in reach of it, their leader too, and don't stop in the field") {
+    at_peace(evening, plan)
+
+    for (i, man) in evening.of_squad(1).enumerate() {
+        puts(man, beside(Place.Farm.at() + metres(-8 + i * 2, 0), if i % 2 == 0 { 5 } else { -5 }))
+    }
+
+    let theirs = add_band(evening, .Farm, Place.Farm.at() + metres(178, -10), 8)
+    go(evening, theirs, .Farm, false, ways)
+    let squad = theirs.squad
+    await task.wait(3)
+
+    -- One of them sees somebody at the farm, and a bullet passes.
+    let foe = evening.of_squad(1)[1]
+    squad.known[foe.id] = Known(id: foe.id, at: foe.at, first: foe.at, up: 1.4, seen: evening.clock, fired: evening.clock)
+
+    for man in evening.of_squad(squad.number) {
+        man.scared = evening.clock + 2
+    }
+
+    await task.wait(2)
+    let far = |at: Vector3| math.round((at - Place.Farm.at()).Magnitude / METRE)
+    print("to a line {far(squad.line)} metres from it")
+    expect(not (squad.scheme is .March) and far(squad.line) < 115)
+    await task.wait(25)
+    let up = evening.of_squad(squad.number).filter(|man| man.on_foot())
+    print("they go to {up.map(|man| "{far(man.place())}").join(", ")} metres from it")
+    expect(up.len() > 0 and up.all(|man| far(man.place()) < 135))
 }

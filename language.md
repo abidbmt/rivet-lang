@@ -1869,7 +1869,7 @@ It keeps trying while the store fails, and gives `false` only when this server d
 An answer nobody reads is an error.
 A save is written up to five times in a row, then once every 6 seconds; everyone who asks meanwhile shares the next write.
 
-A save that can't be loaded is never a new player's: `Garden.of(player)` stays `nil` while the server keeps asking, and after a minute the player is let go with a message that asks them to join again.
+A save that can't be loaded is never a new player's: `Garden.of(player)` stays `nil` while the server keeps asking, and after a minute and a half the player is let go with a message that asks them to join again.
 `on Garden.not_loaded |player, why|` runs once, when the first tries have failed; a game that hears it keeps the player and tells them itself.
 
 A player let go over a save reads why in the language of their Roblox account: Rivet has the words in 18 languages, and English is for the rest.

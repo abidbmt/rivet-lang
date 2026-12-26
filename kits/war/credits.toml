@@ -349,3 +349,11 @@ maker = "Greg Zaal (photo), Jarod Guest (sky edits)"
 source = "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky"
 license = "CC0"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["sounds.rivet", "takes.rivet"]
+name = "The Free Firearm Sound Effects Library: an AR-15, the far shots cut from it"
+maker = "Still North Media"
+source = "https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media"
+license = "CC0"
+taken = "2026-12-25"

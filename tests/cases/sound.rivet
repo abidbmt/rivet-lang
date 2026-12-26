@@ -146,6 +146,28 @@ test("the others hush for a shot at the player, and no longer") {
     expect(lines[lines.len()] == "step: played true, hushed false")
 }
 
+client let GROWL = Recording(file: Recorded.sheet, takes: [(3, 3.4)], says: .Danger, hush_others: false)
+
+client remote fn listen_beside_a_growl() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    play(GROWL, ear + Vector3(3, 0, 0) * METRE)
+    await task.wait(0.15)
+    play(STEP, ear + Vector3(5, 0, 0) * METRE)
+    await task.wait(0.2)
+    told(heard.map(|it| "{it.says}: played {it.played}, hushed {it.hushed}"))
+}
+
+test("a growl that comes every second hushes nobody") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_beside_a_growl(ana)
+    await task.wait(2)
+
+    expect(lines.len() == 2)
+    expect(lines[1] == "Danger: played true, hushed false")
+    expect(lines[2] == "Much: played true, hushed false")
+}
+
 client let BANG = Recording(file: Recorded.sheet, takes: [(8, 8.4)], hushes: 12)
 client let OPEN = Recording(file: Recorded.sheet, takes: [(9, 9.4)])
 client let YARD = Recording(file: Recorded.sheet, takes: [(10, 10.4)])
@@ -412,4 +434,25 @@ test("the silence before a take goes first, since Roblox leaves out a sound's fi
     listen_for_its_start(ana)
     await task.wait(1)
     expect(lines.join(", ") == "45 ms")
+}
+
+-- Two metres off a recording is as loud as it gets, and eight are twice twice that.
+client let FALLS_AS_IT_IS = Recording(file: Recorded.sheet, takes: [(1, 1.2)], near: 2, carries: 900)
+client let FALLS_FASTER = Recording(file: Recorded.sheet, takes: [(1, 1.2)], near: 2, carries: 900, falls: 6)
+
+client remote fn listen_to_two_that_fall() {
+    let at = workspace.CurrentCamera!.CFrame.Position + Vector3(8, 0, 0) * METRE
+    play(FALLS_AS_IT_IS, at)
+    play(FALLS_FASTER, at)
+    told(heard.map(|it| "{math.round(20 * math.log10(it.loud) * 10) / 10} dB"))
+}
+
+test("a recording says how many decibels it loses each time the distance doubles") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_to_two_that_fall(ana)
+    await task.wait(1)
+    expect(lines.len() == 2)
+    expect(lines[1] == "-7.2 dB")
+    expect(lines[2] == "-12 dB")
 }

@@ -1,0 +1,110 @@
+use arena.{arena, screen, shows}
+use bodies.{head_of}
+use fighter.{fight}
+use foes.{foe_at, minds}
+use friends.{companions}
+use kinds.{kind_named}
+use map.{middle}
+use numbers.{METRE}
+use view.{gaze}
+
+-- What a blow does to the picture of whom it meets.
+
+client var watched = 0
+
+-- Where the struck one's head was in each frame since the blow met them, and whether the blade stood still then.
+client let heads: [(Vector3, bool)] = []
+
+client {
+    shows.push(|noise| {
+        let clash = match noise {
+            Fight(clash) => clash
+            _ => return
+        }
+
+        if let Hits(of, _, _, _) = clash {
+            if of == watched {
+                heads.push((head_of(of) ?? return, true))
+            }
+        }
+    })
+
+    on RunService.Heartbeat {
+        if heads.len() > 0 {
+            heads.push((head_of(watched) ?? return, fight.drawn(screen, screen.own() ?? return).since.frozen()))
+        }
+    }
+}
+
+client remote fn strike(id: int, hard: bool) {
+    watched = id
+    heads.clear()
+    gaze.yaw = 0
+
+    if hard {
+        screen.hands.fight.heavy.press()
+    } else {
+        screen.hands.fight.cut.press()
+    }
+}
+
+-- How far their head went while the blade stood still, and how far after it, in metres.
+client remote fn ask_heads() {
+    var held: number = 0
+    var went: number = 0
+
+    if heads.len() > 0 {
+        let (first, _) = heads[1]
+
+        for (head, still) in heads {
+            let off = (head - first).Magnitude / METRE
+
+            if still {
+                held = math.max(held, off)
+            } else {
+                went = math.max(went, off)
+            }
+        }
+    }
+
+    tell_heads(held, went)
+}
+
+var told: (number, number)? = nil
+
+server remote fn tell_heads(_player: Player, held: number, went: number) {
+    told = (held, went)
+}
+
+test("whoever is struck stands still as long as the blade does, and then goes back as a whole") {
+    let player = await join("Ana")
+    await task.wait(1)
+    arena.before = |_| {}
+
+    for foe in minds.all.copy() {
+        minds.remove(foe)
+    }
+
+    while companions.len() > 0 {
+        arena.remove(companions.pop()!.man)
+    }
+
+    let man = arena.of(player)[1]
+
+    for hard in [false, true] {
+        man.near.at = middle(34, 14)
+        man.near.yaw = 0
+        let mind = foe_at(kind_named("Skeleton"), man.near.at + Vector3(0, 0, -1.35 * METRE), math.pi, hunts: false)
+        await task.wait(0.6)
+        strike(player, mind.man.id, hard)
+        await task.wait(1.3)
+        told = nil
+        ask_heads(player)
+        await task.wait(0.3)
+        let (held, went) = told!
+        expect(held < 0.1)
+        expect(went > 0.4)
+        minds.remove(mind)
+        await task.wait(0.3)
+    }
+}

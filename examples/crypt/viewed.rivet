@@ -1,20 +1,175 @@
+use behind.{Behind}
+use built.{Masonry}
 use kinds.{KINDS}
-use built.{Masonry, blocks_in, stones_round, walls_gone}
-use map.{CELL, DEEP, HIGH, WIDE, Stretch, is_stone, let_in, middle, square, walls_before}
+use map.{CELL, DEEP, HIGH, WIDE, free, in_wall, is_stone, middle, square}
 use masonry.{plan_crypt}
-use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
-use view.{behind}
-use rivet.camera.{Views}
+use numbers.{METRE, CAMERA_FAR, CAMERA_NEAR, CAMERA_WIDE, OFF_WALLS}
+use rivet.camera.{View, Views}
 
--- The camera on a run through every passage of the crypt.
+-- The camera in the rooms and passages of the crypt. It is counted in seconds, as whoever plays sees it: how often it comes
+-- and goes, how long it is in a wall and how long the player is out of the picture. Once a test here only looked from one
+-- frame to the next, and called it right that the camera went into a wall and the wall away; to who played it was a camera
+-- that goes through walls and never rests.
+
+let FRAME = 1 / 60
+
+-- What counts as coming or going, and half a metre less than a passage's own width lets it do.
+let SWINGS = 1 * METRE
 
 fn at(column: number, row: number) -> Vector3 {
     Vector3(column, 0, row) * CELL
 }
 
-test("out of no door the picture lurches, and no stone comes near it for nothing") {
+fn hand(yaw: number, pitch: number = -10) -> CFrame {
+    CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), 0)
+}
+
+-- What a camera did while somebody walked and turned.
+struct Watched {
+    mine: Behind = Behind()
+    far: number
+    last: Vector3? = nil
+
+    -- Seconds in a wall, or with one between it and the player, and seconds without them in the picture.
+    in_wall: number = 0
+    lost: number = 0
+
+    -- The farthest it went in a frame, beside what the player and their hand did.
+    step: number = 0
+
+    -- How often it came nearer or went away by more than so much, from one turning point to the next.
+    swings: int = 0
+    turned_at: number? = nil
+    goes: int = 0
+
+    fn frame(self, feet: Vector3, way: CFrame, dt: number = FRAME) -> Vector3 {
+        let (from, aside, back) = self.mine.frame(feet, way, self.far, dt)
+        let off = way.RightVector * aside - way.LookVector * back
+        let eye = from + off
+        self.in_wall += if clear(feet, eye) and picture_is_clear(eye, way) { 0 } else { dt }
+        self.lost += if seen(feet, CFrame(eye) * way) { 0 } else { dt }
+
+        let now = way.PointToObjectSpace(eye - feet)
+        self.step = math.max(self.step, (now - (self.last ?? now)).Magnitude)
+        self.last = now
+        self.swing(back)
+        eye
+    }
+
+    fn swing(self, back: number) {
+        let from = self.turned_at ?? back
+        self.turned_at = from
+
+        if math.abs(back - from) > SWINGS and math.sign(back - from) != self.goes {
+            self.swings += 1
+            self.goes = math.sign(back - from)
+            self.turned_at = back
+        } else if (back - from) * self.goes > 0 {
+            self.turned_at = back
+        }
+    }
+}
+
+-- Whether no wall is between the player's middle and the camera, nor round it.
+fn clear(feet: Vector3, eye: Vector3) -> bool {
+    for i in 0..40 {
+        let between = feet.Lerp(eye, i / 40)
+
+        if in_wall(square(between.X), square(between.Z)) {
+            return false
+        }
+    }
+
+    eye.Y > 0.2 * METRE and eye.Y < 3.2 * METRE
+}
+
+-- Roblox draws nothing nearer than half a stud, and a wall that comes into that is seen through: no corner of the picture
+-- there is in one.
+fn picture_is_clear(eye: Vector3, way: CFrame) -> bool {
+    let high = math.tan(math.rad(CAMERA_WIDE / 2)) * 0.5
+
+    for (x, y) in [(-1, -1), (-1, 1), (1, -1), (1, 1)] {
+        let corner = eye + way.LookVector * 0.5 + way.RightVector * (x * high * 16 / 9) + way.UpVector * (y * high)
+
+        if in_wall(square(corner.X), square(corner.Z)) {
+            return false
+        }
+    }
+
+    true
+}
+
+-- Whether two at least of the head, the neck, the shoulders and the elbows are in the picture.
+fn seen(feet: Vector3, eye: CFrame) -> bool {
+    let half = math.tan(math.rad(CAMERA_WIDE / 2))
+    let body = feet * Vector3(1, 0, 1)
+    let ahead = (eye.LookVector * Vector3(1, 0, 1)).Unit
+    var many = 0
+
+    for (right, up, before) in [(0.0, 1.72, 0.0), (0, 1.5, 0), (0.2, 1.45, 0), (-0.2, 1.45, 0), (0.36, 1.3, 0.2), (-0.36, 1.3, 0.2)] {
+        let there = eye.Inverse() * (body + (eye.RightVector * right + ahead * before + Vector3(0, up, 0)) * METRE)
+
+        if there.Z < -0.5 and math.abs(there.X) < -there.Z * half * 16 / 9 and math.abs(there.Y) < -there.Z * half {
+            many += 1
+        }
+    }
+
+    many >= 2
+}
+
+test("who turns to and fro in a passage has a camera that rests, in no wall, and sees himself") {
+    -- As somebody did who then wrote that the camera is unstable: from one wall of a passage to the other and along it, with
+    -- half turns between, in 16 seconds.
+    for (pitch, mirrored) in [(-10, 1), (-20, -1), (5, 1)] {
+        let watched = Watched(far: CAMERA_NEAR)
+        var feet = at(17.7, 33.3)
+
+        for i in 0..16 * 60 {
+            let t = i / 60
+            let yaw = mirrored * (-105 + 75 * math.sin(t * 1.7) + 12 * math.sin(t * 5))
+            let goes = Vector3(math.sin(t * 0.9), 0, 1.4 * math.sin(t * 1.9)) * 2.2 * METRE
+            feet = free(feet + goes * FRAME, OFF_WALLS)
+            let _ = watched.frame(feet, hand(yaw, pitch))
+        }
+
+        expect(watched.in_wall == 0)
+        expect(watched.lost == 0)
+        expect(watched.swings <= 4)
+        expect(watched.step < 0.25 * METRE)
+    }
+}
+
+test("at no wall of the crypt is the camera in stone or the player out of the picture, whichever way they turn") {
+    var spots = 0
+
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            for (over, down) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                if is_stone(column, row) or not is_stone(column + over, row + down) or (column * 5 + row * 3 + over + down * 2) % 5 != 0 {
+                    continue
+                }
+
+                spots += 1
+                let feet = free(middle(column, row) + Vector3(over, 0, down) * CELL * 0.45, OFF_WALLS)
+                let watched = Watched(far: if spots % 2 == 0 { CAMERA_NEAR } else { CAMERA_FAR })
+
+                -- Once round in three seconds.
+                for i in 0..180 {
+                    let _ = watched.frame(feet, hand(i * 2 + spots * 17, -25 + spots % 5 * 10))
+                }
+
+                if watched.in_wall > 0 or watched.lost > 0 or watched.step > 0.25 * METRE {
+                    error("at {feet / METRE}: {watched.in_wall} s in stone, {watched.lost} s out of the picture, {watched.step / METRE} m in one frame")
+                }
+            }
+        }
+    }
+
+    expect(spots > 60)
+}
+
+test("on a run through the doors and passages the camera is in no stone, and goes no farther in a frame than one can follow") {
     let paces = KINDS[1].paces
-    let eyes = Vector3(0, CAMERA_HIGH, 0)
 
     for (name, from, to) in [
         ("into the hall", at(9, 12), at(27, 12)),
@@ -26,32 +181,22 @@ test("out of no door the picture lurches, and no stone comes near it for nothing
         let ahead = (to - from).Unit
         let side = ahead.Cross(Vector3.yAxis) * CELL
 
-        -- In the middle and along both walls, there and back, and looking straight on or a little to a side.
-        for off in [-0.8, 0, 0.8] {
+        -- In the middle and along both walls, there and back, and looking straight on or aside.
+        for off in [-0.6, 0, 0.6] {
             for back in [false, true] {
-                for turned in [-15, 0, 15] {
-                    let start = if back { to } else { from } + side * off + eyes
+                for turned in [-90, -30, 0, 30, 90] {
+                    let start = if back { to } else { from } + side * off
                     let goes = if back { -ahead } else { ahead }
-                    let way = CFrame.lookAt(Vector3.zero, goes) * CFrame.Angles(0, math.rad(turned), 0) * CFrame.Angles(-0.2, 0, 0)
-                    var head = start
-                    let views = Views(rules: [("shoulder", |_| behind(head, way, 1))], free: |a, b| let_in(a, b, way.LookVector))
-                    var last: CFrame? = nil
+                    let straight = math.deg(math.atan2(-goes.X, -goes.Z))
+                    let watched = Watched(far: CAMERA_NEAR)
 
                     for i in 0..math.floor((to - from).Magnitude / paces.run * 60) {
-                        head = start + goes * (paces.run * i / 60)
-                        views.move(1 / 60)
-                        let now = views.shown! - head
+                        let feet = free(start + goes * (paces.run * i / 60), OFF_WALLS)
+                        let _ = watched.frame(feet, hand(straight + turned))
+                    }
 
-                        if let last = last {
-                            let step = (now.Position - last.Position).Magnitude
-                            let turn = math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1)))
-
-                            if step > 1.3 or turn > 5 {
-                                error("{name}, {off} aside, {turned} turned, frame {i}: {step} studs and {turn} degrees in one frame")
-                            }
-                        }
-
-                        last = now
+                    if watched.in_wall > 0 or watched.lost > 0 or watched.step > 0.25 * METRE {
+                        error("{name}, {off} aside, {turned} turned: {watched.in_wall} s in stone, {watched.lost} s out of the picture, {watched.step / METRE} m in one frame")
                     }
                 }
             }
@@ -59,23 +204,42 @@ test("out of no door the picture lurches, and no stone comes near it for nothing
     }
 }
 
-test("the player fills half of the picture, and in a crowd not much less") {
-    let feet = at(20, 13)
+test("a camera anywhere is over the floor and under the vaults") {
+    let luck = Random.new(7)
 
-    for (back, least, most) in [(CAMERA_NEAR, 0.5, 0.7), (CAMERA_FAR, 0.42, 0.6)] {
-        let way = CFrame.Angles(-0.15, 0, 0)
-        let views = Views(rules: [("shoulder", |_| behind(feet + Vector3(0, CAMERA_HIGH, 0), way, 1, back))], free: |_, _| 1)
+    for _ in 1..3000 {
+        let there = Vector3(luck.NextNumber(CELL, (WIDE - 1) * CELL), 0, luck.NextNumber(CELL, (DEEP - 1) * CELL))
 
-        for _ in 1..120 {
-            views.move(1 / 60)
+        if is_stone(square(there.X), square(there.Z)) {
+            continue
         }
 
-        let eye = views.shown!
+        let feet = free(there, OFF_WALLS)
+        let watched = Watched(far: CAMERA_FAR)
+        let eye = watched.frame(feet, hand(luck.NextNumber(-180, 180), luck.NextNumber(-68, 40)))
+
+        if watched.in_wall > 0 or eye.Y < 0 or eye.Y > HIGH {
+            error("behind {feet / METRE} it is at {eye / METRE}")
+        }
+    }
+}
+
+test("the player fills half of the picture, and in a crowd not much less") {
+    let feet = at(26, 13)
+
+    for (far, least, most) in [(CAMERA_NEAR, 0.5, 0.7), (CAMERA_FAR, 0.42, 0.6)] {
+        let way = hand(0)
+        let watched = Watched(far: far)
+        var place = Vector3.zero
+
+        for _ in 1..120 {
+            place = watched.frame(feet, way)
+        }
 
         -- How far under the middle of the picture, as a share of half of it.
         let low = |high: number| {
-            let seen = eye.Inverse() * (feet + Vector3(0, high, 0))
-            seen.Y / seen.Z / math.tan(math.rad(views.wide / 2))
+            let seen = (CFrame(place) * way).Inverse() * (feet + Vector3(0, high, 0))
+            seen.Y / seen.Z / math.tan(math.rad(CAMERA_WIDE / 2))
         }
 
         let share = (low(0) - low(1.8 * METRE)) / 2
@@ -84,200 +248,21 @@ test("the player fills half of the picture, and in a crowd not much less") {
     }
 }
 
-test("with a wall at their back the player stays in the picture, whichever way they turn") {
-    -- Below, above, left and right of the hall, a little away from the pillars and the doors.
-    for (spot, out) in [(at(31.5, 24), -Vector3.zAxis), (at(31.5, 7), Vector3.zAxis), (at(23, 20.5), Vector3.xAxis), (at(45, 19.5), -Vector3.xAxis)] {
-        for off in [0.31, 0.6, 1.5] {
-            let feet = spot + out * off * METRE
-            expect(not is_stone(square(feet.X), square(feet.Z)))
-            var way = CFrame.identity
-            let views = Views(rules: [("shoulder", |_| behind(feet + Vector3(0, CAMERA_HIGH, 0), way, 1))], free: |a, b| let_in(a, b, way.LookVector))
-            var last: CFrame? = nil
+test("beside a pillar and in a door the camera doesn't jump when one turns") {
+    for (spot, off) in [(middle(23, 13), Vector3(-0.2, 0, 0)), (middle(21, 12), Vector3(0, 0, 0.2)), (middle(34, 10), Vector3(-0.2, 0, 0.4))] {
+        for far in [CAMERA_NEAR, CAMERA_FAR] {
+            let feet = free(spot + off * METRE, OFF_WALLS)
+            let watched = Watched(far: far)
 
-            -- Once round in four seconds.
-            for i in -60..240 {
-                way = CFrame.Angles(0, math.rad(math.max(i, 0) * 1.5), 0) * CFrame.Angles(-0.15, 0, 0)
-                views.move(1 / 60)
-                let now = views.shown!
-                let half = math.tan(math.rad(views.wide / 2))
-                let what = "{off} m off {spot / CELL}, turned {math.max(i, 0) * 1.5}"
-
-                -- From 4:3 on, the head and the shoulders.
-                for high in [1.2, 1.7] {
-                    let seen = now.Inverse() * (feet + Vector3(0, high * METRE, 0))
-                    let (x, y) = (seen.X / -seen.Z / half, seen.Y / -seen.Z / half)
-
-                    if i >= 0 and (seen.Z > -1 or math.abs(x) > 1.2 or math.abs(y) > 1) {
-                        error("{what}: {high} m up is at {x}, {y}")
-                    }
-                }
-
-                if let last = last {
-                    let step = (now.Position - last.Position).Magnitude
-
-                    if i > 0 and step > 1.3 {
-                        error("{what}: {step} studs in one frame")
-                    }
-                }
-
-                -- In the stone it always knows which wall it looks out of.
-                if is_stone(square(now.Position.X), square(now.Position.Z)) {
-                    expect(walls_before(now.Position, now.LookVector).any(|wall| wall.out == out))
-                }
-
-                last = now
+            -- Once round in five seconds.
+            for i in 0..300 {
+                let _ = watched.frame(feet, hand(i * 1.2))
             }
+
+            expect(watched.in_wall == 0 and watched.lost == 0)
+            expect(watched.step < 0.25 * METRE)
         }
     }
-}
-
--- The blocks that are drawn, for a camera that looks out of these walls.
-fn drawn_from(walls: [Stretch], eye: CFrame, chest: Vector3, panes: Instance) -> RaycastParams {
-    let gone = blocks_in(walls)
-    let all = workspace.FindFirstChild("Crypt")!.GetChildren()
-    let drawn = all.filter(|one| (one as? Part)?.Transparency == 0 and not gone.any(|block| block == one))
-
-    for side in stones_round(walls, eye, chest) {
-        drawn.push(Part(Name: "Pane", Size: side.size, CFrame: CFrame(side.at), Anchored: true, Parent: panes))
-    }
-
-    let meets = RaycastParams()
-    meets.FilterType = .Include
-    meets.FilterDescendantsInstances = drawn
-    meets
-}
-
--- Whether that line leaves the stone by another face than these, with nothing drawn before: into another room.
-fn strays(eye: Vector3, way: Vector3, walls: [Stretch], meets: RaycastParams) -> bool {
-    var inside = false
-
-    for i in 0..200 {
-        let at = eye + way * (i * 0.1)
-
-        if is_stone(square(at.X), square(at.Z)) {
-            inside = true
-        } else if inside {
-            return not walls.any(|wall| wall.has(at)) and workspace.Raycast(eye, way * (i * 0.1), meets) == nil
-        }
-    }
-
-    false
-}
-
-test("no stone stands between the camera and the player, and no other room is seen, at any wall of the crypt") {
-    var spots = 0
-    var bad = 0
-    var other = 0
-
-    for row in 0..DEEP - 1 {
-        for column in 0..WIDE - 1 {
-            for (over, down) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                if is_stone(column, row) or not is_stone(column + over, row + down) or (column * 5 + row * 3 + over + down * 2) % 9 != 0 {
-                    continue
-                }
-
-                spots += 1
-                let into = Vector3(over, 0, down)
-                let feet = middle(column, row) + into * (CELL / 2 - 0.31 * METRE)
-
-                for turn in 0..11 {
-                    let way = CFrame.Angles(0, math.rad(turn * 30 + spots % 30), 0) * CFrame.Angles(-0.15, 0, 0)
-                    let views = Views(rules: [("shoulder", |_| behind(feet + Vector3(0, CAMERA_HIGH, 0), way, 1))], free: |a, b| let_in(a, b, way.LookVector))
-
-                    for _ in 1..15 {
-                        views.move(1 / 15)
-                    }
-
-                    let eye = views.shown!.Position
-                    let walls = walls_gone(views.shown!, feet + Vector3(0, CAMERA_HIGH, 0))
-                    let panes = Folder(Parent: workspace)
-                    let meets = drawn_from(walls, views.shown!, feet + Vector3(0, CAMERA_HIGH, 0), panes)
-
-                    for high in [1.2, 1.7] {
-                        if workspace.Raycast(eye, feet + Vector3(0, high * METRE, 0) - eye, meets) != nil {
-                            bad += 1
-                        }
-                    }
-
-                    for aside in [-40, -30, -20, 20, 30, 40] {
-                        if walls.len() > 0 and strays(eye, (way * CFrame.Angles(0, math.rad(aside), 0)).LookVector, walls, meets) {
-                            other += 1
-                        }
-                    }
-
-                    panes.Destroy()
-                }
-            }
-        }
-    }
-
-    expect(spots > 30 and bad == 0 and other == 0)
-}
-
-test("beside a door and at a pillar the camera neither comes onto the neck nor jumps, and nothing hides the player") {
-    -- Beside a door of the hall, in that door, and at a pillar: once round in ten seconds.
-    for (spot, off) in [(middle(23, 13), Vector3(-0.44, 0, 0)), (middle(21, 12), Vector3(0, 0, 0.44)), (middle(34, 10), Vector3(-0.2, 0, 0.4))] {
-        for back in [CAMERA_NEAR, CAMERA_FAR] {
-            let chest = spot + off * METRE + Vector3(0, CAMERA_HIGH, 0)
-            var way = CFrame.identity
-            let views = Views(rules: [("shoulder", |_| behind(chest, way, 1, back))], free: |a, b| let_in(a, b, way.LookVector))
-            var last: Vector3? = nil
-
-            for i in -60..600 {
-                let turn = math.max(i, 0) * 0.6
-                way = CFrame.Angles(0, math.rad(turn), 0) * CFrame.Angles(-0.15, 0, 0)
-                views.move(1 / 60)
-                let eye = views.shown!
-                let what = "{spot / CELL}, {back / METRE} m back, turned {turn}"
-
-                if i < 0 {
-                    continue
-                }
-
-                if (eye.Position - chest).Magnitude < 0.8 * METRE {
-                    error("{what}: {(eye.Position - chest).Magnitude / METRE} m from the neck")
-                }
-
-                if let last = last {
-                    if (eye.Position - last).Magnitude > 0.2 * METRE {
-                        error("{what}: {(eye.Position - last).Magnitude / METRE} m in one frame")
-                    }
-                }
-
-                last = eye.Position
-
-                if i % 12 == 0 {
-                    let panes = Folder(Parent: workspace)
-                    let meets = drawn_from(walls_gone(eye, chest), eye, chest, panes)
-
-                    for aside in [-0.2, 0, 0.2] {
-                        if let hit = workspace.Raycast(eye.Position, chest + eye.RightVector * aside * METRE - eye.Position, meets) {
-                            error("{what}: {hit.Instance.Name} hides {aside} m aside")
-                        }
-                    }
-
-                    panes.Destroy()
-                }
-            }
-        }
-    }
-}
-
-test("the stones of a wall beside the camera are out of its way before it gets there") {
-    -- Along the upper wall of the room at the bottom right, and into its corner.
-    let corner = middle(40, 27) + Vector3(-0.5, 0, 0.5) * CELL
-
-    for near in [0.8, 0.4, 0.01, -0.01, -0.4] {
-        let out = Vector3(-0.6, 0, 0.8)
-        let gone = walls_before(corner + Vector3(-4 * CELL, 0, near), out)
-        expect(gone.len() == 1 and gone[1].out == Vector3.zAxis)
-
-        -- Both walls of the corner, each once, and to the end of the stone.
-        let both = walls_before(corner + Vector3(near, 0, -0.5), out)
-        expect(both.len() == 2 and both.all(|wall| both.count(|one| wall.within(one)) == 1))
-    }
-
-    expect(walls_before(corner + Vector3(-4 * CELL, 0, 1.2), Vector3(-0.6, 0, 0.8)).len() == 0)
 }
 
 test("no pillar of any kind lies over the picture like a veil, however near the camera is") {
@@ -299,9 +284,15 @@ test("no pillar of any kind lies over the picture like a veil, however near the 
 
         -- Once round in ten seconds, with the pillar at the player's back, at their side and two steps away.
         for off in [Vector3(1, 0, 0), Vector3(1.3, 0, 0.5), Vector3(0, 0, 2.4)] {
-            let chest = piece.at.Position + off * METRE * 1.2 + Vector3(0, CAMERA_HIGH, 0)
+            let feet = (piece.at.Position + off * METRE * 1.2) * Vector3(1, 0, 1)
+            let mine = Behind()
             var way = CFrame.identity
-            let views = Views(rules: [("shoulder", |_| behind(chest, way, 1, CAMERA_NEAR))], free: |a, b| let_in(a, b, way.LookVector), clears: "Veils")
+
+            let views = Views(rules: [("shoulder", |dt| {
+                let (from, aside, back) = mine.frame(feet, way, CAMERA_NEAR, dt)
+                View(from: from, way: way, aside: aside, back: back, wide: CAMERA_WIDE, through: true)
+            })], clears: "Veils")
+
             var veiled = 0.0
 
             for i in -60..600 {
@@ -330,30 +321,4 @@ test("no pillar of any kind lies over the picture like a veil, however near the 
 
     expect(kinds.len() == 2)
     expect(worst < 0.25)
-}
-
-test("a camera that goes on through a wall's corner stays over the floor and under the roof") {
-    let luck = Random.new(7)
-    var (tried, met) = (0, 0)
-
-    for _ in 1..200000 {
-        let from = Vector3(luck.NextNumber(CELL, (WIDE - 1) * CELL), luck.NextNumber(0.3, 2.2) * METRE, luck.NextNumber(CELL, (DEEP - 1) * CELL))
-
-        if is_stone(square(from.X), square(from.Z)) {
-            continue
-        }
-
-        let way = CFrame.fromOrientation(math.rad(luck.NextNumber(-70, 70)), luck.NextNumber(-math.pi, math.pi), 0).LookVector * 5 * METRE
-        let share = math.min(let_in(from, from + way, -way.Unit), 1)
-        let ends = from.Y + way.Y * share
-        tried += 1
-        met += if share < 1 { 1 } else { 0 }
-
-        if ends < -0.001 or ends > HIGH + 0.001 {
-            error("from {from / METRE} by {way / METRE} it ends {ends / METRE} m high")
-        }
-    }
-
-    print("{tried} ways, {met} of them end at something")
-    expect(met > tried / 4)
 }

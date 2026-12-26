@@ -578,10 +578,10 @@ return function(S, sides)
 		local camera = rec[side.camera].props
 		-- A request to the PC may put the camera elsewhere than the game does (`job.py`).
 		local own = camera.CFrame
-		local put = S.eye and try("the request's camera", S.eye, asked_of(side.services.Workspace), S.CFrame, S.Vector3)
+		local put = S.eye and try("the request's camera", S.eye, asked_of(side.services.Workspace), S.CFrame, S.Vector3, now)
 		if put then
 			camera.CFrame, camera.FieldOfView = put, 70
-		elseif S.eye then
+		elseif S.eye and put == nil then
 			say("N")
 		end
 		local size = camera.ViewportSize
@@ -592,7 +592,8 @@ return function(S, sides)
 		end
 		try("the sun", sun, side)
 		try("the world", world, side.services.Workspace, now, camera.CFrame.Position)
-		local said = screen(side)
+		-- Whoever looks from elsewhere looks at the world, and not through what lies over the player's eyes.
+		local said = if S.bare then {} else screen(side)
 		try("the signs", signs, side, said)
 		look_for_new()
 		try("the sounds", sounds, side)

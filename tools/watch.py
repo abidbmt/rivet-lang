@@ -30,7 +30,7 @@ The folder is the game as the place was built from it. A request that lacks some
 stills are black or in a wall is refused. `--send` puts one into the PC's row once somebody has looked at its stills, and
 says what they show (`watch/job.py`).
 """
-import argparse, atexit, glob, json, os, re, shutil, subprocess, sys, time
+import argparse, atexit, glob, json, os, re, shutil, subprocess, sys, tarfile, tempfile, time
 
 from copied import copy_game
 
@@ -158,8 +158,8 @@ def luau(args):
         put("server.luau", "local function say(line: string)\n", SAID)
         put("server.luau", "\t\t\tS.sides.frame()\n", BEGINS + "\t\t\tS.sides.frame()\n")
         with open("job.luau", "w") as f:
-            f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'} }}\n")
-        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.eye, S.from = require("./job").eye, require("./job").from\n')
+            f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'}, bare = {str(bool(asked.get('bare'))).lower()} }}\n")
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.eye, S.from, S.bare = require("./job").eye, require("./job").from, require("./job").bare\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -218,8 +218,11 @@ def copy_of(game, play, seconds, walls=False, job=None, skip=()):
     rust = open(os.path.join(ROOT, "compiler/src/standin.rs")).read()
     screens = re.search(r'const ON_A_SCREEN: &str = "(.*?)";', rust, re.S)[1].replace("\\\n", " ")
     screens = re.sub(r"\s+", " ", screens) + " Enum.UserInputType Enum.UserInputState"
+    # Whoever plays before the first one's eyes: a play names them after `joins:`.
+    others = re.findall(r"^-- .*\bjoins: (.+)", code, re.M) if play else []
+    others = "".join(f'    let _ = await join("{name}")\n' for line in others for name in line.split(", "))
     with open(os.path.join(folder, "watched.rivet"), "w") as f:
-        plays = f"    await task.wait({seconds})\n"
+        plays = f"{others}    await task.wait({seconds})\n"
         if walls:
             plays = WALLS.format(times=max(1, (seconds - 5) // (WALKS + 5)), walks=WALKS)
         if job:
@@ -364,6 +367,58 @@ def kept_place(place):
     return os.path.join(KEPT, os.path.basename(place) + ".from")
 
 
+def keep_code(game, request):
+    """What a request's place was built from, beside the request: `here.py` opens its run with it when this branch is
+    long gone. Main's commit, and what is other than there."""
+    git = lambda *args: subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True, check=True).stdout  # noqa: E731
+    main = git("merge-base", "HEAD", "origin/main").strip()
+    called = os.path.basename(game)
+    there = {}
+    for line in git("ls-tree", "-r", main, "--", f"examples/{called}").splitlines():
+        about, path = line.split("\t", 1)
+        there[os.path.relpath(path, f"examples/{called}")] = about.split()[2]
+    files = [os.path.relpath(os.path.join(where, file), game) for where, _, names in os.walk(game) for file in names]
+    files = sorted(file for file in files if file.split(os.sep)[0] != "build")
+    now = dict(zip(files, git("hash-object", "--", *(os.path.join(game, file) for file in files)).split()))
+    others = git("diff", "--name-only", "--diff-filter=d", main, "--", "framework", "kits").splitlines()
+    others += git("ls-files", "-o", "--exclude-standard", "framework", "kits").splitlines()
+    os.makedirs(f"{jobs.MACHINE}/code", exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        said = os.path.join(folder, "said.json")
+        with open(said, "w") as f:
+            json.dump({"main": main, "game": called, "root": ROOT, "files": files, "main_has": sorted(there)}, f)
+        packed = os.path.join(folder, "code.tar.gz")
+        with tarfile.open(packed, "w:gz") as into:
+            into.add(said, "said.json")
+            for file in files:
+                if there.get(file) != now[file]:
+                    into.add(os.path.join(game, file), f"examples/{called}/{file}")
+            for path in others:
+                into.add(os.path.join(ROOT, path), path)
+        shutil.copyfile(packed, f"{jobs.MACHINE}/code/{request}.tar.gz")
+
+
+def six(ask, game):
+    """`--six`: the game's six pictures drawn here, and with a version the request for them, checked and sent."""
+    name = os.path.basename(game)
+    ask.job = os.path.join(KEPT, f"135-{name}-{ask.six or 0}.md")
+    os.makedirs(KEPT, exist_ok=True)
+    with open(ask.job, "w") as f:
+        f.write(jobs.of_six(name, ask.six or 0))
+    if ask.six:
+        ask_the_pc(ask, game, None)
+        ask.send = f"the six of examples/{name}/pictures.txt"
+        return ask_the_pc(ask, game, None)
+    job = jobs.Job(ask.job)
+    if job.wrong:
+        sys.exit("\n".join(job.wrong))
+    out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), "six.jpg")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    wrong, notes = check(job, game, None, out)
+    print("".join(f"  {one}\n" for one in notes), end="")
+    sys.exit("\n".join(wrong)) if wrong else print(out)
+
+
 def ask_the_pc(ask, game, play):
     """`--job`: refuses a request, or shows its stills, or sends it."""
     job = jobs.Job(ask.job)
@@ -391,7 +446,11 @@ def ask_the_pc(ask, game, play):
     if ask.send:
         if not os.path.exists(kept) or json.load(open(kept)) != now:
             sys.exit("Refused: this request with this place wasn't checked. Run it without `--send` and look at its stills.")
-        to, why = jobs.send(job, build, " ".join(ask.send.split()))
+        # A time that is measured while the run keeps itself is no time of the game's.
+        keeps = not job.runs and any(re.search(r"^ *moment_key(_alone)?\(", open(f).read(), re.M) for f in glob.glob(f"{game}/*.rivet"))
+        to, why = jobs.send(job, build, " ".join(ask.send.split()), keeps)
+        if to:
+            keep_code(game, job.name)
         sys.exit(f"Refused: {why}" if why else print(f"{to}\nTell the coordinator its name: the PC doesn't see new files by itself."))
     if os.path.exists(kept):
         os.remove(kept)
@@ -542,6 +601,8 @@ def main():
     ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
     ask.add_argument("--job", nargs="?", const="", help="a request to the owner's PC: checks it here. Alone: how one is written")
+    ask.add_argument("--six", nargs="?", const="", metavar="VERSION", help="the game's six fixed pictures (its pictures.txt), "
+                     "drawn here; with a build's version they are asked of the owner's PC")
     ask.add_argument("--send", metavar="WHAT ONE SEES", help="puts the checked request into the PC's row")
     usage = ask.error
     ask = ask.parse_args()
@@ -564,6 +625,8 @@ def main():
     CACHE = os.path.join(CACHE, f"run-{os.getpid()}")
     atexit.register(shutil.rmtree, CACHE, ignore_errors=True)
     os.makedirs(CACHE)
+    if ask.six is not None:
+        return six(ask, game)
     if ask.job:
         return ask_the_pc(ask, game, play)
     out = os.path.abspath(ask.out or os.path.join(game, "build"))

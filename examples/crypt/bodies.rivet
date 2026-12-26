@@ -64,9 +64,13 @@ struct Body {
     chest: Vector3
     board: Vector3
 
-    -- How the last blow turns them, about an axis, and when one met their shield last: above 0 it gave way, below it
-    -- beat the blade aside.
+    -- How the last blow turns them, about an axis, and when that starts: until then they stand still with the blade in
+    -- them. And when one met their shield last: above 0 it gave way, below it beat the blade aside.
     jolt: Vector3 = Vector3.zero
+    goes: Moment = Moment.now()
+
+    -- How far they are drawn from where they are, since they stood still while the fight went on.
+    lags: Vector3 = Vector3.zero
     met: Moment = Moment.now()
     gives: number = 0
 
@@ -209,16 +213,22 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     bodies[man.id] = body
     let kind = kind_of(near)
     let one = METRE * body.figure.build.size
+    let still = Moment.now() < body.goes
+    let own = man.id == screen.own()?.id
+
+    -- The camera goes with the player themselves, so they are drawn where they are.
+    body.lags = if own { Vector3.zero } else if still { body.at - place.Position } else { body.lags * math.exp(-18 * dt) }
+    let place = place + body.lags
     let at = place.Position
     let up = Vector3.yAxis
     body.at = at
-    body.owed += dt
+    body.owed += if still { 0 } else { dt }
     body.frames += 1
     var drawn = body.drawn
 
-    if drawn == nil or body.frames % waits_for(at, eye) == 0 {
+    if drawn == nil or (not still and body.frames % waits_for(at, eye) == 0) {
         body.figure.carriage.gives = body.gives * math.exp(-11 * (Moment.now() - body.met))
-        let now = body.figure.frame(kind, fighting, place, body.jolt * flinch(man.id, 7), near.raised / 100, body.owed)
+        let now = body.figure.frame(kind, fighting, place, body.jolt * jolted(Moment.now() - body.goes), near.raised / 100, body.owed)
 
         for (i, joint) in now.joints.enumerate() {
             body.bones[i].Transform = body.off[i] * joint
@@ -249,13 +259,11 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     show_skin(body, (at - eye.Position).Magnitude / one)
     body.streak.draw(kind.kit, fighting)
 
-    -- For a moment white where a blow went in. You yourself go red; a friend in red would look like an enemy. Pale
-    -- while they stand open.
-    let own = man.id == screen.own()?.id
-    let white = flinch(man.id, 10)
-    let glows = math.max(white * 0.7, if fighting.open() { 0.3 } else { 0 })
+    -- You yourself go red for a moment when you are struck. On anybody else the wound shows it. Pale while they stand open.
+    let red = if own { flinch(man.id, 10) } else { 0 }
+    let glows = math.max(red * 0.7, if fighting.open() { 0.3 } else { 0 })
     body.glow.Enabled = glows > 0.04
-    body.glow.FillColor = if own and white > 0.1 { Color3.fromRGB(190, 25, 15) } else { Color3.new(1, 1, 1) }
+    body.glow.FillColor = if red > 0.1 { Color3.fromRGB(190, 25, 15) } else { Color3.new(1, 1, 1) }
     body.glow.FillTransparency = 1 - glows
 
     -- The light hangs behind the shoulder, since inside the chest it would never reach their own back, and never in a
@@ -356,21 +364,29 @@ pub client fn draw_bodies(dt: number) {
     }
 }
 
--- Somebody was struck by somebody else, who may not be seen: thrown back and to the side the blade went, or bent down
--- by one from above, and the more, the harder it was.
-pub client fn throw(id: int, by: int) {
-    let body = bodies[id] ?? return
-    let striker = bodies[by] ?? return
+-- How much of a blow's turn is in a body so many seconds after it lets go: there within three frames, then less and less.
+fn jolted(since: number) -> number {
+    math.clamp(since / 0.05, 0, 1) * math.exp(-7 * math.max(since, 0))
+}
+
+-- Somebody was struck by somebody else, who may not be seen. They stand still as long as the blade does, and are then
+-- thrown back and to the side it went, or bent down by one from above, and the more, the harder it was. Returns the way
+-- the blade went.
+pub client fn throw(id: int, by: int) -> Vector3? {
+    let body = bodies[id] ?? return nil
+    let striker = bodies[by] ?? return nil
     let off = body.at - striker.at
     let away = if off.Magnitude > 0.1 { off.Unit } else { Vector3.zero }
-    let near = screen.at.thing(by)?.near ?? return
+    let near = screen.at.thing(by)?.near ?? return nil
     let kit = kind_of(near).kit
     let move = kit.move(near.fight.move() ?? 1)
     let hard = math.clamp(move.harm / 34, 0.6, 1.6)
     let across = math.clamp((move.to.left - move.from.left) / 200, -1, 1)
     let left = Vector3.yAxis.Cross(away)
     let back = if move.from.up > 60 { -0.5 } else { 0.4 }
-    body.jolt = (Vector3.yAxis.Cross(away * back + left * (across * 0.45)) + Vector3.yAxis * (across * 0.5)) * hard
+    body.jolt = (Vector3.yAxis.Cross(away * back + left * (across * 0.45)) + Vector3.yAxis * (across * 0.8)) * hard
+    body.goes = Moment.now() + fight.stops(move)
+    away * 0.5 + left * across + Vector3.yAxis * if back < 0 { -0.6 } else { 0.25 }
 }
 
 -- A blow met somebody's shield: it gives way, or beats the blade aside.

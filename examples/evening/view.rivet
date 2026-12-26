@@ -169,9 +169,11 @@ client {
     screen.moved = |man, was| {
         if let far = settle.moved(was.body, man.near.body, numbers.man.walking) {
             put_right(far)
-        } else {
+        } else if man.near.doing is .Up {
             gaze.pitch = 0
         }
+
+        -- Whoever rides is moved up to the truck every 25 metres, and still looks where they looked.
     }
 
     -- From the ground up to the knee.

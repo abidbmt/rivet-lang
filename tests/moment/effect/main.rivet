@@ -1,4 +1,4 @@
-use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, flinch, shaken, show}
+use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, flinch, light_at, shaken, show}
 
 -- A hit shows all of itself in one frame, it can be taken back whole, and what matters least goes first.
 
@@ -219,4 +219,53 @@ test("what a player has to see from afar looks no smaller there") {
     puff_at(ana, 120)
     await task.wait(0.5)
     expect(math.abs(told[1].flinch - 3) < 0.05)
+}
+
+client let PALE = Color3(0.8, 0.6, 0.4)
+
+client let DUST = Effect(bursts: [
+    Burst(color: PALE),
+    Burst(color: PALE, bright: 1),
+    Burst(like: ParticleEmitter(Name: "Made", Color: ColorSequence(PALE), LightInfluence: 1, Lifetime: NumberRange(0.2, 0.5))),
+])
+
+-- How red the dust is in the last place, what glows by itself, and the dust made in Studio, in hundredths.
+client fn reds() -> [int] {
+    let found = [0, 0, 0]
+
+    for it in workspace.FindFirstChild("Effects")!.GetDescendants() {
+        if let jet = it as? ParticleEmitter {
+            let colors: [ColorSequenceKeypoint] = jet.Color.Keypoints
+            let place = if jet.Name == "Made" { 3 } else if jet.LightEmission > 0 { 2 } else { 1 }
+            found[place] = math.round(colors[1].Value.R * 100)
+        }
+    }
+
+    found
+}
+
+-- Under the sky, in a dark room, and under the sky again, each after the last has gone.
+client remote fn dust_in_the_dark() {
+    let given: [int] = []
+
+    for light in [1, 0.25, 1] {
+        light_at = |_| light
+        show(DUST, ahead(8))
+
+        for red in reds() {
+            given.push(red)
+        }
+
+        await task.wait(6)
+    }
+
+    tell_room(given)
+}
+
+test("dust is as dark as the room it rises in, and what glows is not") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    dust_in_the_dark(ana)
+    await task.wait(20)
+    expect("{room}" == "[80, 80, 80, 43, 80, 43, 80, 80, 80]")
 }
