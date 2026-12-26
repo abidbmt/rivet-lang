@@ -27,6 +27,7 @@
 use rivet.act.{Press, RATE, Since}
 use rivet.spring.{eased}
 use rivet.steps.{shuffles, sideways, stride_at}
+use rivet.upper.{OFF_KNEE, Crawl, crawl_of}
 
 let DT = 1 / RATE
 let FALL = 9.81
@@ -114,17 +115,18 @@ pub struct Walking {
     long: number = 1.65
 
     -- On the elbows: how fast, the ground for one pull of each arm, how fast the body turns in a second, and how far off
-    -- it the look may go.
+    -- it the look may go. And how much higher the eye is on the way than of one who lies still.
     crawl_speed: number = 0.75
     crawl_pace: number = 0.9
     crawls_in: number = 0.4
+    crawl_rises: number = 0
     prone_turn: number = 60
     prone_looks: number = 50
 
     -- Metres of ground for two steps, or two pulls of the arms, as this body goes now.
     fn stride(self, body: Walker) -> number {
         if body.prone > 0.5 {
-            return self.crawl_pace
+            return self.crawl_pace * body.crawl().long()
         }
 
         let speed = body.flat_speed() / self.metre
@@ -302,6 +304,11 @@ pub struct Walker {
         self.prone > 0 and (self.prone < 1 or not hands.prone or hands.walk.Magnitude > 0.1)
     }
 
+    -- How a crawl goes at this moment. `way` is how much to the right and ahead of the look, or it is taken from the speed.
+    fn crawl(self, way: Vector3? = nil) -> Crawl {
+        crawl_of(self.stride, way ?? Vector3(self.velocity.Dot(right_of(self.yaw)), self.velocity.Dot(ahead_of(self.yaw)), 0), self.yaw - self.along)
+    }
+
     -- Whether the hands ask for a run and the body can.
     fn runs(self, hands: WalkHands, limits: Limits) -> bool {
         limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and not hands.prone and self.crouch < 0.5
@@ -328,7 +335,8 @@ pub struct Walker {
     fn eye(self, feet: Vector3, lean: number, how: Walking) -> Vector3 {
         let rises = how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed) * (1 - math.min(self.prone * 3, 1))
         let kneels = how.eye_high - (how.crouch_down - rises) * eased(self.crouch) - 0.07 * lean * lean
-        let high = math.lerp(kneels, how.eye_prone, sunk(self.prone))
+        let crawls = how.crawl_rises * eased(self.flat_speed() / how.metre / how.crawl_speed) * math.max(self.prone * 5 - 4, 0)
+        let high = math.lerp(kneels, how.eye_prone + crawls, sunk(self.prone))
         feet + Vector3(0, high * how.metre, 0) + right_of(self.yaw) * (lean * how.lean_far * how.metre)
     }
 
@@ -533,8 +541,11 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         wish = wish.Unit
     }
 
+    -- Up from the ground the first step comes off the knee.
+    let steps_off = body.prone > 0 and body.prone < OFF_KNEE and not hands.prone
+
     -- On the way down or up nobody goes anywhere, but for the legs' room.
-    if body.prone > 0 and body.prone < 1 {
+    if body.prone > 0 and body.prone < 1 and not steps_off {
         let far = if hands.prone { room_to_lie(body, ground, body.along, how) ?? 0 } else { 0 }
         wish = if far > 0 { ahead_of(body.along) } else { Vector3.zero }
     } else if body.prone == 1 {
@@ -550,7 +561,13 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     }
 
     if body.prone > 0 {
-        speed = if body.prone < 1 { how.long / how.prone_in } else { how.crawl_speed }
+        speed = if steps_off {
+            how.crouch_speed * (1 - body.prone / OFF_KNEE)
+        } else if body.prone < 1 {
+            how.long / how.prone_in
+        } else {
+            how.crawl_speed
+        }
     }
 
     wish *= math.min(speed, limits.limp ?? speed) * metre

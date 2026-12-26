@@ -47,19 +47,24 @@ def recorded(game, play, seconds):
 
 
 def moved(record, move):
-    """The joints of the one who was seen longest, in every frame of the first time he does the move."""
-    names, called, bodies, frame = {}, {}, {}, 0
+    """The joints of the one who was seen longest, in every frame of the first time he does the move. Who looks on may see
+    their own body too: its head is where their eye is, so it isn't meant."""
+    names, called, bodies, eyes, frame = {}, {}, {}, {}, 0
     for line in open(record, errors="replace"):
         kind, *rest = line.rstrip("\n").split("\t")
         if kind == "T":
             frame = int(rest[0])
         elif kind == "E":
             called[frame] = rest[3]
+            eyes[frame] = np.array(rest[0].split(), float) * STUD
         elif kind == "N":
             names[rest[0]] = rest[1].split(" ")
         elif kind == "J" and "LFoot" in names[rest[0]]:
             has, at = names[rest[0]], np.array(rest[1].split(), float).reshape(-1, 3) * STUD
             bodies.setdefault(rest[0], []).append((frame, at[[has.index(name) for name in HAS]]))
+    for who, seen in list(bodies.items()):
+        if np.median([np.linalg.norm(joints[AT["Head"]] - eyes[frame]) for frame, joints in seen if frame in eyes] or [9]) < 0.6:
+            del bodies[who]
     if not bodies:
         sys.exit("nobody was seen")
     his = max(bodies.values(), key=len)

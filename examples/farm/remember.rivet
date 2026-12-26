@@ -5,7 +5,7 @@ use arena.{heard, screen}
 use numbers.{METRE}
 use shown.{hand}
 use soldier.{Near, Noise, fallen}
-use view.{away, free, gun, held, shoulders, shown}
+use view.{away, eye, free, gun, held, shoulders, shown, stands_at}
 
 -- What this player's screen drew in the last seconds of a life, frame by frame. Whoever falls sees it again from
 -- here, so the gun jumps where it jumped and the eye is where it was.
@@ -20,6 +20,10 @@ pub struct Seen {
     known: number
     eye: CFrame
     view: number
+
+    -- Where their body was: the eye before the head moved, and the feet.
+    from: CFrame
+    stands: Vector3
     gun: CFrame
     shoulders: CFrame
     free: FreeHand
@@ -106,6 +110,8 @@ pub client fn remember() {
         known: known,
         eye: camera.CFrame,
         view: camera.FieldOfView,
+        from: eye,
+        stands: stands_at,
         gun: gun,
         shoulders: shoulders,
         free: free,
@@ -158,6 +164,8 @@ pub client fn seen_at(all: [Seen], clock: number) -> Seen {
         known: was.known,
         eye: was.eye.Lerp(next.eye, share),
         view: math.lerp(was.view, next.view, share),
+        from: was.from.Lerp(next.from, share),
+        stands: was.stands.Lerp(next.stands, share),
         gun: was.gun.Lerp(next.gun, share),
         shoulders: was.shoulders.Lerp(next.shoulders, share),
         free: FreeHand(at: was.free.at.Lerp(next.free.at, share), by: math.lerp(was.free.by, next.free.by, share), open: was.free.open),

@@ -15,9 +15,9 @@
 
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance, flat_speed}
-use rivet.skeleton.{BELLY_AT, CHEST_AT, HEAD_AT, NECK_AT, SHIN, THIGH, bent}
+use rivet.skeleton.{BELLY_AT, CHEST_AT, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, bent}
 use rivet.spring.{eased}
-use rivet.upper.{Way, crawls, gun_crawls, hand_crawls, on_ground}
+use rivet.upper.{Crawl, Way, crawls, gun_crawls, hand_crawls, on_ground}
 use rivet.walk.{Ground, ahead_of, right_of}
 
 let TAU = 2 * math.pi
@@ -26,6 +26,12 @@ let TAU = 2 * math.pi
 let HIPS_LIE = 0.46
 let KNEE_LIES = 0.27
 let ANKLE_LIES = 0.3
+
+-- How far the hips come off the ground at most as who crawls on the elbows draws a knee up, in metres.
+let HIPS_UP = 0.07
+
+-- How far the hips are behind the body's place then, in studs, for feet that stay where they push, however the hips sway.
+let HIPS_BEHIND = 2.67
 
 -- From the neck to the hips.
 let BACK = NECK_AT.Y + CHEST_AT.Y + BELLY_AT.Y
@@ -49,12 +55,16 @@ fn goes(near: Person) -> number {
 }
 
 -- How the chest and the hips of who lies are turned, from how they were on the knee. `head` is where the head is.
-pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hips: CFrame) -> (CFrame, CFrame) {
+pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hips: CFrame, crawl: Crawl? = nil, on_elbows: number = 0) -> (CFrame, CFrame) {
     let near = body.near
-    let phase = near.body.stride * TAU
-    let crawls = goes(near)
+    let phase = crawl?.phase ?? (near.body.stride * TAU)
+    let crawls = if crawl == nil { goes(near) } else { on_elbows }
     let back = ahead_of(near.body.along) * -BACK
-    let low = under(ground, body.feet + back, body.feet) + HIPS_AT.at(near.body.prone)
+    let one = if body.how.one_body { crawls } else { 0 }
+
+    -- Each time that a knee is drawn up it lifts the hips on its own side.
+    let lifts = HIPS_UP * METRE * (0.6 + 0.4 * math.cos(2 * phase - 0.6)) * one
+    let low = under(ground, body.feet + back, body.feet) + HIPS_AT.at(near.body.prone) + lifts
     let neck = head * -HEAD_AT
     let tilt = math.asin(math.clamp((neck.Y - low) / BACK, -0.75, 0.75))
 
@@ -68,7 +78,8 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
 
     let over = BACK_OVER.at(near.body.prone)
     let sways = 0.12 * rolls
-    (chest.Rotation.Lerp(flat(off * 0.5 + sways, 0.05, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.05, -0.14 * rolls), over))
+    let hips_roll = math.lerp(-0.14 * rolls, 0.24 * math.cos(phase - 0.3), one)
+    (chest.Rotation.Lerp(flat(off * 0.5 + sways, 0.05, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.05, hips_roll), over))
 }
 
 -- A leg on the ground: the knee, the ankle and the foot. `from` is the foot's ankle on the knee.
@@ -79,20 +90,24 @@ pub struct Lain {
 }
 
 -- `on_elbows`, from 0 to 1, for who crawls with both hands on the gun: the knees are nearer to each other.
-pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, from: CFrame, on_elbows: number = 0) -> Lain {
+pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, from: CFrame, on_elbows: number = 0, crawl: Crawl? = nil) -> Lain {
     let near = body.near
     let along = near.body.along
     let (ahead, out) = (ahead_of(along), right_of(along) * side)
 
     -- In a crawl each leg pushes with the arm of the other side: drawn up beside the hip, and then the foot stays where
     -- it is while the body goes on.
-    let (far, high) = crawls(near.body.stride * TAU, side < 0)
-    let crawls = goes(near)
-    let up = far * (if body.how.one_body { 0.3 } else { 0.45 }) * METRE * crawls
-    let wide = 0.42 + 0.18 * far * crawls - (0.3 - 0.18 * far) * on_elbows
+    let much = if crawl == nil { goes(near) } else { on_elbows }
+    let crawl = crawl ?? Crawl(phase: near.body.stride * TAU)
+    let (far, high) = crawls(crawl.phase, side < 0)
+    let pull = 0.5 * body.how.walking.crawl_pace * METRE * much
+    let goes = (far - 0.5) * crawl.long() * pull
+    let up = 0.5 * pull + crawl.ahead * goes
+    let wide = 0.42 + 0.18 * far * much - (0.3 - 0.18 * far) * on_elbows
     let straight = (THIGH + SHIN) * 0.985
-    let lies = hip - ahead * (straight * 0.975 - up) + out * wide
-    let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * crawls, lies.Z)
+    let hip_at = hip.Lerp(body.feet - ahead * HIPS_BEHIND + out * THIGH_AT.X, on_elbows)
+    let lies = hip_at - ahead * (straight * 0.975 - up) + out * wide + right_of(along) * (crawl.aside * goes)
+    let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * much, lies.Z)
 
     -- One after the other they go back, each out to its side and a little over the ground: right under the hip there is no
     -- room for a leg.

@@ -58,7 +58,7 @@ client fn drawing(dt: number) -> Drawing[Field, Near] {
     Drawing(
         ground: field,
         how: numbers.man,
-        dress: |near| dressed(near.side),
+        dress: |near| dressed(near.side, numbers.man.one_body),
         moment: screen.shown,
         nearer: NEARER,
         dt: dt,

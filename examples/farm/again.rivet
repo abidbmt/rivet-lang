@@ -17,14 +17,14 @@ use numbers.{METRE, numbers}
 use others.{act_out, draw_others, drawing}
 use rivet.shapes.{shapes}
 use remember.{Seen, heard_then, hurt_before, last_seconds, seen_at}
-use shown.{dust_again, hand, play_noise}
+use shown.{dust_again, hand, play_noise, wear}
 use soldier.{Near, Noise, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
 use rivet.worn.{hide_left, model_of}
 use war_kit.noises.{cry_out, forget_steps, hear_step}
 use war_kit.{Field}
-use war_kit.uniforms.{Side}
+use war_kit.uniforms.{Side, undress}
 
 -- A death again: its last seconds as whoever fell saw them, then as whoever shot did, at half speed, with the
 -- bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
@@ -341,6 +341,7 @@ client fn close() {
     }
 
     away = false
+    undress()
 
     -- A new life that is due begins in the dark.
     if let near = screen.own()?.near {
@@ -967,6 +968,7 @@ client fn cut(now: Showing, take: Take) {
 
     if now.take == nil {
         away = true
+        undress()
         hide_left(20)
         line_parts(0)
     }
@@ -1127,7 +1129,7 @@ client fn put_eye(take: Take, at: CFrame, view: number) -> Eye {
 }
 
 -- The camera in somebody's eye, and their gun in their hands.
-client fn look_through(now: Showing, take: Take, id: int, body: Stance) -> Eye {
+client fn look_through(now: Showing, take: Take, id: int, side: Side, body: Stance, dt: number) -> Eye {
     let near = body.near
     let tick = take.time
     let hold = if near.posture is .Lies { nil } else { hold_of(now, take, id, tick) }
@@ -1157,6 +1159,7 @@ client fn look_through(now: Showing, take: Take, id: int, body: Stance) -> Eye {
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + take.held
         hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, near.body, hold, numbers.man), free_hand(eye, near.body, hold, numbers.man))
+        let _ = wear(side, body, eye, dt)
         hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)
     }
@@ -1167,15 +1170,17 @@ client fn look_through(now: Showing, take: Take, id: int, body: Stance) -> Eye {
 client fn put_away(take: Take) {
     if take.ahead == nil {
         hand?.put_away()
+        undress()
     }
 }
 
 -- The camera and the gun as the player's own screen drew them.
-client fn look_as_seen(take: Take, seen: Seen) -> Eye {
+client fn look_as_seen(take: Take, seen: Seen, dt: number) -> Eye {
     if take.held > 0 {
         put_away(take)
     } else if take.ahead == nil {
         hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free)
+        let _ = wear(seen.near.side, Stance(feet: seen.stands, near: seen.near.person(), how: numbers.man), seen.from, dt)
         hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)
     }
@@ -1306,12 +1311,12 @@ client fn go_on(now: Showing, take: Take, dt: number) -> Picture {
     var walks: Person? = nil
 
     if let seen = seen {
-        eye = look_as_seen(take, seen)
+        eye = look_as_seen(take, seen, dt * now.speed)
         walks = seen.near.person()
     } else if take.eyes == .Above {
         eye = from_above(now, take)
     } else if let body = body_in(me, view) {
-        eye = look_through(now, take, me, body)
+        eye = look_through(now, take, me, scene.thing(me, view)!.near.side, body, dt * now.speed)
         walks = body.near
     }
 

@@ -402,3 +402,37 @@ test("who crouches behind a wall isn't seen over it, and who is shot at in the o
     let (_, lies) = await gets_down(evening, mate)
     expect(lies == 1)
 }
+
+test("whoever runs into somebody behind a wall fires at what his rifle reaches, or goes on, and doesn't only stand there") {
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    await task.wait(1)
+    let _ = add_band(evening, .Farm, at_farm(Vector3(40, 0, -40)), 1)
+
+    for _ in 1..30 {
+        arena.of(ana)[1].near.body.at = at_farm(Vector3(21.1, 0, -18.1))
+        await task.wait(0.1)
+    }
+
+    let him = evening.men.find(|man| man.side == .North)!
+
+    -- Outside the yard's wall, eight metres before her, on his way along it. She stands behind it.
+    let from = at_farm(Vector3(24.3, 0, -25.9))
+    evening.bands.clear()
+    let body = || arena.at.thing(him.id)!.near.body
+    body().at = from
+    him.at = from
+    let before = him.fired
+    var stood = 0
+
+    for _ in 1..80 {
+        arena.of(ana)[1].near.body.at = at_farm(Vector3(21.1, 0, -18.1))
+        him.task = .Post(at_farm(Vector3(24.3, 0, 10)), -Vector3.xAxis, true)
+        let was = body().at
+        await task.wait(0.1)
+        stood += if (body().at - was).Magnitude < 0.05 and him.fired == before { 1 } else { 0 }
+    }
+
+    print("he stood {stood / 10} seconds without a shot, and is {math.round((him.at - from).Magnitude / METRE)} metres on, fired {him.fired > before}")
+    expect(stood < 30)
+}

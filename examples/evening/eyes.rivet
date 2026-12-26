@@ -2,6 +2,7 @@ use field.{SEEN}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Trooper, View}
 use weather.{daylight}
+use war_kit.between.{walled}
 use war_kit.{Field}
 
 -- What programs make out of the other side, each once a second and a few of them in each step: whom they see, whom they
@@ -18,17 +19,20 @@ struct Seen {
     far: number
 }
 
--- What of somebody can be seen from a place, as metres above their feet, or `nil`.
+-- What of somebody can be seen from a place, as metres above their feet, or `nil`: the chest where the rifle reaches it
+-- too, which is lower than the eye, or else the head.
 pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
-    for up in [math.max(to.tall - CHEST, LEAST), to.tall] {
-        let there = to.at + Vector3(0, up * METRE, 0)
+    let chest = math.max(to.tall - CHEST, LEAST)
+    let breast = to.at + Vector3(0, chest * METRE, 0)
+    let sees = field.sees(from, breast)
 
-        if field.sees(from, there) {
-            return up
-        }
+    let way = breast - from
+
+    if sees and not walled(field, from, way.Unit, way.Magnitude) {
+        return chest
     }
 
-    nil
+    if field.sees(from, to.at + Vector3(0, to.tall * METRE, 0)) { to.tall } else if sees { chest } else { nil }
 }
 
 -- The same as long as neither has moved or got up: the walls don't.

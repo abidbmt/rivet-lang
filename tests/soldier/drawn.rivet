@@ -594,3 +594,22 @@ test("a long frame on a stair takes a body no higher than the stair") {
         }
     }
 }
+
+test("who stops has both feet on the ground soon, wherever in a step they were") {
+    for k in 0..39 {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        let run = WalkHands(there: true, walk: Vector2(0, 1), run: true)
+
+        for i in 1..175 + k {
+            let joints = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60).joints
+            walk(near.body, ground, if i <= 110 + k { run } else { WalkHands(there: true) }, how.walking, Limits())
+
+            if i > 165 + k {
+                expect(joints[LEFT_FOOT].Y < 0.2 * METRE)
+                expect(joints[RIGHT_FOOT].Y < 0.2 * METRE)
+            }
+        }
+    }
+}

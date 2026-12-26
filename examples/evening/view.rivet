@@ -1,11 +1,13 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
 use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, own_eye, shoulders_at}
+use rivet.skeleton.{EYE_AT}
+use rivet.spring.{eased}
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
 use keys.{Keys, Low, reading, wanted_way}
-use numbers.{numbers}
+use numbers.{METRE, numbers}
 use others.{shoulders, shoulders_yaw, stance_of}
 use soldier.{Hands, Near, facing}
 use truck.{seat_at}
@@ -45,6 +47,10 @@ client let focus = Focus()
 -- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
 pub client var held = Hold()
+
+-- Where their eye is before the head moves, and where they are on this screen.
+pub client var eye = CFrame()
+pub client var place = CFrame()
 
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
@@ -127,7 +133,7 @@ pub client fn draw(dt: number) {
     gaze.yaw = body.held(gaze.yaw, how.walking)
 
     let at = settle.place(body, dt)
-    let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
+    eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
     arms_from = shoulders_at(eye, body, held, how)
     free = free_hand(eye, body, held, how)
@@ -148,17 +154,36 @@ pub client fn draw(dt: number) {
     camera.CFrame = eye * head_of(held)
     shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
+    place = CFrame(shoulders) * CFrame.Angles(0, body.yaw, 0)
 
     if man.near.doing is not .Up {
-        let at = match man.near.doing {
-            Riding(seat) => (truck_now() * seat_at(seat)).Position
-            Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { shoulders }
-            _ => shoulders
+        match man.near.doing {
+            Riding(seat) => place = truck_now() * seat_at(seat)
+            Carried(by) => {
+                if let who = screen.at.thing(by) {
+                    place = CFrame(stance_of(who).feet)
+                }
+            }
+            _ => {}
         }
 
-        camera.CFrame = low_eye(man.near, at, gaze.yaw, gaze.pitch)
+        camera.CFrame = low_eye(man.near, place.Position, gaze.yaw, gaze.pitch)
         camera.FieldOfView = sight.view
     }
+}
+
+-- How low the eye of who lies there comes at most, in metres over the ground: lower, the grass would hide all.
+client let LOWEST = 0.45
+
+-- Who falls or sits looks out of their own head, once their body is drawn in this frame. The neck turns with
+-- the look, so nobody ever looks into their own collar.
+pub client fn look_from(head: CFrame) {
+    let camera = workspace.CurrentCamera ?? return
+    let at = head.Position + camera.CFrame.Rotation * EYE_AT
+    let lies = shown.doing is .Down or shown.doing is .Fallen
+    let goes = if lies { Vector3(at.X, math.max(at.Y, place.Y + LOWEST * METRE), at.Z) } else { at }
+    let share = if lies { eased(shown.since.age() / 0.25) } else { 1 }
+    camera.CFrame = camera.CFrame.Rotation + eye.Position.Lerp(goes, share)
 }
 
 client {

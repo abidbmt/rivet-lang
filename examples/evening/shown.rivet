@@ -1,4 +1,7 @@
-use arena.{heard, screen}
+use care.{hurt, lift}
+use evening.{evening, plan, who_is}
+use north.{at_peace}
+use arena.{arena, heard, screen}
 use harm.{limbs_to_hit}
 use noises.{hear_bodies}
 use numbers.{METRE, numbers}
@@ -8,14 +11,16 @@ use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, light_at}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
-use rivet.rifle.{at_scope}
+use rivet.own_body.{draw_own}
+use rivet.person.{Stance}
+use rivet.rifle.{Rifle, at_scope}
 use rivet.sky.{sky}
 use rivet.sound.{play, play_shot}
 use sounds.{SOUNDS, THEIRS}
 use told.{say}
 use under.{under}
 use valley.{Place, field}
-use view.{arms_from, free, gun, held, shown}
+use view.{arms_from, eye, free, gun, held, look_from, place, shown}
 use war_kit.chipped.{Site, blow_up, face_of, light_in, strike, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{Soil}
@@ -23,6 +28,7 @@ use war_kit.country.{startle}
 use war_kit.measure.{answered}
 use war_kit.slips.{SLIPS, along, slipped}
 use war_kit.sounds.{CASE, SELECT, WHINE}
+use war_kit.uniforms.{bare_hands, own_body_of, undress}
 use war_kit.{Stuff}
 
 -- What a muzzle close over the ground blows up there.
@@ -54,9 +60,45 @@ pub client var hand: Hand? = nil
 -- For how long the rifle has slipped out of the hands of a player who is shot down.
 client var slips = 0.0
 
+-- Of a body's joints.
+let HEAD = 5
+
+-- The gun and the body that holds it, also of who lies there or rides. Whose head hangs down a mate's back sees nothing of
+-- themselves.
+client fn draw_me(hand: Hand, rifle: Rifle, dt: number) {
+    if shown.doing is .Carried {
+        undress()
+        hand.put_away()
+        return
+    }
+
+    let near = shown.person()
+    let (_, yaw, _) = place.ToOrientation()
+
+    if shown.doing is not .Up {
+        near.body = near.body.copy()
+        near.body.yaw = yaw
+    }
+
+    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, arms_from, free)
+    let pose = draw_own(own_body_of(shown.side), Stance(feet: place.Position, near: near, how: numbers.man), field, eye, hand, dt)
+
+    if shown.doing is not .Up {
+        look_from(pose.joints[HEAD])
+    }
+
+    hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
+}
+
 pub client fn draw_gun(dt: number) {
     let hand = hand ?? return
     let rifle = screen.own()?.own()?.rifle ?? return
+
+    if numbers.man.one_body {
+        draw_me(hand, rifle, dt)
+        hear_hands(hand, rifle)
+        return
+    }
 
     match shown.doing {
         Up => slips = 0
@@ -73,6 +115,10 @@ pub client fn draw_gun(dt: number) {
     hand.hold_up(shown.arms, sinks * gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, sinks * arms_from, along(free, sinks))
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
+    hear_hands(hand, rifle)
+}
+
+client fn hear_hands(hand: Hand, rifle: Rifle) {
     if hand.sounds(shown.arms) {
         after(0.4) {
             say("The magazine: {by_feel(rifle, numbers.man.shooting)}", 2.4)
@@ -215,6 +261,56 @@ client {
 
     spawn {
         let carbine = Weapon.carbine.Clone() as? Carbine ?? return
+
+        if numbers.man.one_body {
+            bare_hands(carbine)
+        }
+
         hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY, look: LOOK), SOUNDS)
     }
+}
+
+struct Me {
+    seen: bool
+
+    -- How high the eye and the rifle are over the player's place, in metres.
+    eye: number
+    rifle: number
+}
+
+client remote fn own_body_now() -> Me {
+    let high = |at: Vector3| (at.Y - place.Y) / METRE
+
+    Me(
+        seen: own_body_of(shown.side).man.size > 0,
+        eye: high(workspace.CurrentCamera!.CFrame.Position),
+        rifle: high(hand?.root?.Position ?? Vector3.zero),
+    )
+}
+
+test("a player sees their own body standing and on the ground, and none of it on a mate's shoulders") {
+    numbers.man = numbers.man.as_one()
+    numbers.caring.one_wound = 0
+    let ana = await join("Ana")
+    await task.wait(5)
+    at_peace(evening, plan)
+    let man = who_is(ana)!
+    let stands = await own_body_now(ana)
+    print(stands)
+    expect(stands.seen and stands.eye > 1.5 and stands.rifle > 1)
+
+    hurt(evening, man, "a shot", false)
+    hurt(evening, man, "a shot", false)
+    await task.wait(3)
+    let lies = await own_body_now(ana)
+    print(lies)
+    expect(lies.seen and lies.eye > 0.4 and lies.eye < 0.7 and lies.rifle < 0.3)
+
+    let mate = evening.of_squad(1).find(|other| other.id != man.id)!
+    mate.at = man.at
+    arena.at.thing(mate.id)!.near.body.at = man.at
+    expect(lift(evening, mate, man))
+    await task.wait(1)
+    let hangs = await own_body_now(ana)
+    expect(not hangs.seen and hangs.eye > 1)
 }
