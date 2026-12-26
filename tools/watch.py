@@ -86,6 +86,12 @@ MADE = [
 		elseif attr == S.Enum.MeshAttribute.Color then
 			shape.tints = shape.tints or {}
 			shape.tints[id] = value
+		elseif attr == S.Enum.MeshAttribute.UV then
+			shape.uvs = shape.uvs or {}
+			shape.uvs[id] = value
+		elseif attr == S.Enum.MeshAttribute.Normal then
+			shape.ups = shape.ups or {}
+			shape.ups[id] = value
 		end
 		return id
 """),
@@ -102,6 +108,12 @@ MADE = [
 		if shape.tints ~= nil and shape.tints[list[1]] ~= nil then
 			shape.face_tints = shape.face_tints or {}
 			shape.face_tints[face] = list
+		elseif shape.uvs ~= nil and shape.uvs[list[1]] ~= nil then
+			shape.face_uvs = shape.face_uvs or {}
+			shape.face_uvs[face] = list
+		elseif shape.ups ~= nil and shape.ups[list[1]] ~= nil then
+			shape.face_ups = shape.face_ups or {}
+			shape.face_ups[face] = list
 		end
 	end
 	local MESH = {

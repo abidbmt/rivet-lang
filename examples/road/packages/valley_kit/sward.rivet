@@ -1,0 +1,64 @@
+use mesh.{Sheet, Side}
+
+-- A field's grass from a stone's throw on, where nobody can plant every blade: short bent rows of it, many in one sheet.
+-- art/src/sward.py draws what they show.
+
+pub enum Sward {
+    Meadow
+    Rough
+    Verge
+    Stubble
+
+    -- Which row of the picture it is in, from the top.
+    fn row(self) -> int {
+        match self {
+            Meadow => 0
+            Rough => 1
+            Verge => 2
+            Stubble => 3
+        }
+    }
+}
+
+-- So many kinds lie below each other in the picture.
+let KINDS = 4
+
+-- A row's length and how high it stands, in metres: with the empty rim that is above it in the picture.
+pub let LONG = 4.4
+let HIGH = 0.55
+
+-- So deep it stands in the ground, which is not quite flat under it.
+let SUNK = 0.05
+
+-- One row more in the sheet, through three places on the ground. It is seen from both sides, and `up` is the ground's own
+-- way up, so that it is as light as the ground. `lean` is how far its tips stand from above its foot.
+pub fn sow(sheet: Sheet, sward: Sward, through: [Vector3], up: Vector3, size: number, lean: Vector3) {
+    if sheet.colors.len() == 0 {
+        sheet.colors.push(Color3.new(1, 1, 1))
+    }
+
+    let (top, bottom) = (sward.row() / KINDS, (sward.row() + 1) / KINDS - 0.002)
+    let first = sheet.points.len()
+
+    for (i, foot) in through.enumerate() {
+        let along = (i - 1) / (through.len() - 1)
+        let low = foot - Vector3(0, SUNK, 0)
+        sheet.points.push(low)
+        sheet.points.push(low + Vector3(0, HIGH * size, 0) + lean)
+        sheet.uvs.push(Vector2(along, bottom))
+        sheet.uvs.push(Vector2(along, top))
+        sheet.ups.push(up)
+        sheet.ups.push(up)
+    }
+
+    let white = (1, 1, 1)
+
+    for i in 1..through.len() - 1 {
+        let low = first + i * 2 - 1
+        let (high, next, last) = (low + 1, low + 2, low + 3)
+        sheet.sides.push(Side(a: low, b: next, c: last, colors: white))
+        sheet.sides.push(Side(a: low, b: last, c: high, colors: white))
+        sheet.sides.push(Side(a: low, b: last, c: next, colors: white))
+        sheet.sides.push(Side(a: low, b: high, c: last, colors: white))
+    }
+}

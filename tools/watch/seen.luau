@@ -62,7 +62,7 @@ return function(S, sides)
 		return ids[i]
 	end
 
-	local LOOKS = { "Size", "Color", "Transparency", "LocalTransparencyModifier", "Shape", "MeshId", "Material", "TextureID" }
+	local LOOKS = { "Size", "Color", "Transparency", "LocalTransparencyModifier", "Shape", "MeshId", "Material", "TextureID", "CastShadow" }
 
 	local function mesh_under(r)
 		for _, k in r.kids do
@@ -74,9 +74,10 @@ return function(S, sides)
 		return nil
 	end
 
-	-- A shape the game made itself: its triangles as shares of its size from its middle, each with its colour.
+	-- A shape the game made itself: its triangles as shares of its size from its middle, each with its colour. What wears a
+	-- picture has each corner's place on it instead, and the way it faces.
 	local told, shapes = {}, 0
-	local function made(shape): string
+	local function made(shape, wears: string?): string
 		if told[shape] ~= nil then
 			return told[shape]
 		end
@@ -90,6 +91,20 @@ return function(S, sides)
 		local middle, size = (least + most) / 2, vector.max(most - least, vector.one * 0.001)
 		local out = {}
 		for id, face in shape.faces do
+			local uvs, ups = shape.face_uvs and shape.face_uvs[id], shape.face_ups and shape.face_ups[id]
+			if wears ~= nil then
+				if uvs ~= nil and ups ~= nil then
+					local words = {}
+					for n, corner in face do
+						local at, uv, up = (shape.corners[corner] - middle) / size, shape.uvs[uvs[n]], shape.ups[ups[n]] * size
+						words[n] = string.format("%.5f %.5f %.5f %.2f %.2f %.2f %.4f %.4f", at.x, at.y, at.z, up.x, up.y, up.z, uv.X, uv.Y)
+					end
+					for last = 3, #face do
+						table.insert(out, `{words[1]} {words[last - 1]} {words[last]}`)
+					end
+				end
+				continue
+			end
 			local tint = ""
 			local list = shape.face_tints and shape.face_tints[id]
 			if list ~= nil then
@@ -111,8 +126,18 @@ return function(S, sides)
 				table.insert(out, table.concat(words, " ") .. tint)
 			end
 		end
-		say("M", told[shape], table.concat(out, ","))
+		say("M", told[shape], table.concat(out, ","), wears or "")
 		return told[shape]
+	end
+
+	-- The shape of a file whose picture it wears.
+	local function worn_by(r): string?
+		for _, k in r.kids do
+			if rec[k].props.WatchedAs ~= nil then
+				return rec[k].props.WatchedAs
+			end
+		end
+		return nil
 	end
 
 	local function part(i, r, now: number, eye)
@@ -151,7 +176,7 @@ return function(S, sides)
 					shape = mesh.props.MeshType.Name
 				end
 			end
-			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(props.Color or S.Color3.new(0.64, 0.635, 0.647)), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as) else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")))
+			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(props.Color or S.Color3.new(0.64, 0.635, 0.647)), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1")
 		elseif last.at ~= at then
 			say("@", id, placed(at))
 		end
