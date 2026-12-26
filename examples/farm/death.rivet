@@ -38,11 +38,13 @@ let LOWEST = 0.45
 pub client fn dying_in(eye: CFrame, head: CFrame, ground: number) -> CFrame {
     let death = death ?? return eye
     let (falls, turned) = dying(eye)
-    let at = head * EYE_AT
+    let to = CFrame.lookAt(head.Position, death.from) * CFrame.Angles(0, 0, math.rad(16))
+    let turns = falls.Rotation.Lerp(to.Rotation, turned)
+
+    -- The neck turns with the look, so nobody looks into their own collar.
+    let at = head.Position + turns * EYE_AT
     let goes = Vector3(at.X, math.max(at.Y, ground + LOWEST * METRE), at.Z)
-    let place = eye.Position.Lerp(goes, eased((os.clock() - death.at) / 0.25))
-    let turns = CFrame.lookAt(place, death.from) * CFrame.Angles(0, 0, math.rad(16))
-    (falls.Rotation + place).Lerp(turns, turned)
+    turns + eye.Position.Lerp(goes, eased((os.clock() - death.at) / 0.25))
 }
 
 -- Seconds the picture takes to go dark, and to come back.

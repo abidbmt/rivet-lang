@@ -9,7 +9,8 @@ use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, light_at}
 use rivet.hands.{Carbine, Clips, Hand, SIZE, by_feel, flash, load_of, take_up}
-use rivet.own_body.{OwnBody, draw_own, own_body}
+use rivet.own_body.{draw_own}
+use rivet.figure.{Pose}
 use rivet.person.{Stance}
 use rivet.rifle.{Rifle, at_scope}
 use rivet.sound.{play, play_shot}
@@ -25,7 +26,7 @@ use war_kit.country.{startle}
 use war_kit.measure.{answered}
 use war_kit.slips.{SLIPS, along, slipped}
 use war_kit.sounds.{CASE, SELECT, WHINE}
-use war_kit.uniforms.{Side, bare_hands, own_dress}
+use war_kit.uniforms.{Side, bare_hands, own_body_of}
 use war_kit.{Stuff}
 
 let site = Site(field: field, soil: |at| soil_at(at.X / METRE, at.Z / METRE, 1))
@@ -47,9 +48,6 @@ pub client var hand: Hand? = nil
 -- For how long the rifle has slipped out of the hands of a player who is shot down, and for how long that is seen.
 client var slips = 0.0
 
--- And their body, by the side whose uniform it wears.
-client var worn: (Side, OwnBody)? = nil
-
 -- Of a body's joints.
 let HEAD = 5
 let LEFT_HAND = 9
@@ -58,41 +56,39 @@ let RIGHT_HAND = 13
 -- The most that a glove was off its sleeve so far, in metres, for the test.
 client var torn = 0.0
 
-client fn body_of(side: Side) -> OwnBody {
-    if let (wears, body) = worn {
-        if wears == side {
-            return body
-        }
-
-        body.leave()
+-- The body of whoever's eyes one looks through, around the gun that `hand` holds up, or nothing where only the hands show.
+pub client fn wear(side: Side, stance: Stance, eye: CFrame, dt: number) -> Pose? {
+    if not numbers.man.one_body {
+        return nil
     }
 
-    let body = own_body(own_dress(side))
-    worn = (side, body)
-    body
+    let hand = hand ?? return nil
+    let pose = draw_own(own_body_of(side), stance, field, eye, hand, dt)
+
+    if stance.near.posture is .Stands {
+        let (_, left, right) = hand.on_gun()
+        let off = |wrist: CFrame, joint: int| (wrist.Position - pose.joints[joint].Position).Magnitude / METRE
+        torn = math.max(torn, off(left, LEFT_HAND), off(right, RIGHT_HAND))
+    }
+
+    pose
 }
 
 -- The gun and the body that holds it.
 client fn draw_me(hand: Hand, dt: number) {
     let man = screen.now(screen.own() ?? return)
-    let body = body_of(man.near.side)
 
     if away {
-        body.put_away()
         hand.put_away()
         return
     }
 
     let rifle = man.own().rifle
     hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free)
-    let pose = draw_own(body, Stance(feet: stands_at, near: shown.person(), how: numbers.man), field, eye, hand, dt)
+    let pose = wear(man.near.side, Stance(feet: stands_at, near: shown.person(), how: numbers.man), eye, dt) ?? return
 
     if fallen(man.near) {
         fall_with(pose.joints[HEAD])
-    } else {
-        let (_, left, right) = hand.on_gun()
-        let off = |wrist: CFrame, joint: int| (wrist.Position - pose.joints[joint].Position).Magnitude / METRE
-        torn = math.max(torn, off(left, LEFT_HAND), off(right, RIGHT_HAND))
     }
 
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
@@ -397,6 +393,7 @@ test("dust is dark in the barn, and a hole lies flat on the board that a bullet 
 }
 
 struct Me {
+    seen: bool
     torn: number
     rifle: Vector3
     eye: Vector3
@@ -404,7 +401,7 @@ struct Me {
 
 client remote fn own_body_now() -> Me {
     let at = hand?.root?.Position ?? Vector3.zero
-    let me = Me(torn: torn, rifle: at / METRE, eye: workspace.CurrentCamera!.CFrame.Position / METRE)
+    let me = Me(seen: own_body_of(screen.own()!.near.side).man.size > 0, torn: torn, rifle: at / METRE, eye: workspace.CurrentCamera!.CFrame.Position / METRE)
     torn = 0
     me
 }
@@ -445,4 +442,14 @@ test("a player's own hands stay on the rifle and in their sleeves, and all of it
     assert(lies.rifle.Y < 0.4 and lies.rifle.Y > -0.1, "the rifle is {lies.rifle.Y} m up")
     expect((lies.rifle - stands.rifle).Magnitude < 3)
     expect(lies.eye.Y > 0.4 and lies.eye.Y < 0.7)
+
+    -- Shown again, it stands there as it stood, around the same rifle.
+    press(ana, .K)
+    await task.wait(1.5)
+    let _ = await own_body_now(ana)
+    await task.wait(1)
+    let again = await own_body_now(ana)
+    print(again)
+    expect(again.seen and again.torn < 0.03)
+    expect((again.rifle - stands.rifle).Magnitude < 0.1)
 }
