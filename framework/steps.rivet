@@ -12,7 +12,7 @@
 -- Lengths are metres and speeds metres a second. `aside` is how much somebody goes sideways or backwards, 0 to 1, and
 -- `size` is how tall they are against a grown person of 1.78 metres. The numbers are of people who were measured: 115
 -- runners from 2.5 to 3.6 metres a second (Patoz and others 2022, PMC9760857), and walkers at 1.3 and 1.8 (PMC1628350,
--- PMC7388584).
+-- PMC7388584). Above 3.6 the steps grow more slowly, as those of 16 runs of three people do (the Open Motion Project).
 
 let TAU = 2 * math.pi
 
@@ -47,7 +47,7 @@ pub fn sideways(way: number) -> number {
 -- Metres of ground for two steps. `sidesteps` is how much they are small ones to the side: `shuffles` by `sideways`.
 pub fn stride_at(speed: number, aside: number = 0, size: number = 1, sidesteps: number = 0) -> number {
     let fast = sized(speed, size)
-    let long = math.lerp(0.67 + 0.52 * math.max(fast, SLOWEST), 0.32 + 0.615 * fast, run_share(fast))
+    let long = math.lerp(0.67 + 0.52 * math.max(fast, SLOWEST), 0.32 + 0.615 * fast - 0.195 * math.max(fast - 3.6, 0), run_share(fast))
     long * math.lerp(1 - ASIDE * aside, 1 - TO_THE_SIDE, sidesteps) * size
 }
 
