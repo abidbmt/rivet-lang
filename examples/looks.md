@@ -7,7 +7,7 @@ Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a 
 1. **Solid things are closed.** No open edge, no missing back, a core behind stones and leaves. `python3 ../tools/see_through.py shape.glb` finds missing backs. In Blender, leaves need `use_backface_culling`.
 2. **Pieces meet.** No gap at a joint, and no piece through another where one can see it.
 3. **Nobody stands inside a thing and sees out unseen.** What looks solid stops people and cameras. `tools/drawn.py` compares what is drawn with the rules' boxes.
-4. **No pattern gives the rule away.** Fields, trees, rocks and tiles on a grid look like a grid from the first hill.
+4. **No pattern gives the rule away.** Fields, trees, rocks and tiles on a grid look like a grid from the first hill. **Bare hills are no answer to that:** the farm's got fields halved again and again at uneven places, so that no line goes on past its neighbour, and what stands up shows more than what is painted, since one sees a slope flat.
 5. **Lamps are for lamps.** Daylight in a room is painted onto its walls. A lamp that nobody sees shine is off. How many burn is no rule: measure the frame with them and without.
 6. **What is far costs less than what is near,** in triangles, copies and lights. `python3 ../tools/weigh.py farm` counts them, and names what nobody can see. A count is no fault by itself: detail goes only when the frame's time says so, where the game is meant to be played, and what is unseen goes first.
 7. **It makes sense:** a window somebody could close, a chimney above a hearth, a cupboard with its back to the wall.
@@ -27,6 +27,7 @@ The farm, the evening, the road and the depot lie in one valley: hills with dry 
 - **In ten pictures nobody chose:** above, behind, inside the roof, each room, into the sun and with it, from the edge back. Beside each, what a frame costs.
 - **Beside its model,** in the same views, if it is made after something one can see. Words about a thing are not the thing.
 - **On the owner's PC.** Films made here have no light and no materials.
+- **Without the PC, one view of a model:** Roblox draws the picture of an uploaded model through a camera in it named `ThumbnailCamera`. It shows shapes, pictures and leaves as they are, under a light of its own, without sky or haze: `trials/corner/src/shot.py`.
 
 ## Files
 
