@@ -117,19 +117,3 @@ maker = "Carnegie Mellon University"
 source = "http://mocap.cs.cmu.edu"
 license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
 taken = "2026-12-24"
-
-[[credit]]
-files = ["gaits.rivet"]
-name = "100STYLE, a dataset of people who walk and run in a hundred styles: three of them, in a hurry, measured from it, changed"
-maker = "Ian Mason, Sebastian Starke and Taku Komura"
-source = "https://zenodo.org/records/8127870"
-license = "CC BY 4.0"
-taken = "2026-12-26"
-
-[[credit]]
-files = ["gaits.rivet"]
-name = "Open Motion Project: a run measured from it, changed"
-maker = "Advanced Computing Center for the Arts and Design, The Ohio State University"
-source = "https://accad.osu.edu/research/motion-lab/mocap-system-and-data"
-license = "CC BY 3.0"
-taken = "2026-12-24"
