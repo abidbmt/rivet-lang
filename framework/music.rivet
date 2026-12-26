@@ -24,7 +24,7 @@
 --
 -- Change first: `from` of each layer, which says how tense it has to be for that one, and `loud` of the tune.
 
-use rivet.sound.{Recording, load_sounds, music_share, sound_out}
+use rivet.sound.{Recording, load_sounds, since_warned, sound_out, wanted_of}
 
 let AHEAD = 0.08            -- seconds before its time a tune is given to Roblox, which starts it to the sample
 let CROSSES = 0.12          -- seconds in which one layer takes another's place, all of it before the bar
@@ -32,7 +32,14 @@ let CLINGS = 0.05           -- how much less tense than its `from` it has to get
 let GOES_OUT = 0.4          -- and in which one tune goes when another takes its place
 let TOO_LATE = 1.5          -- seconds after which a tune that plays once isn't worth playing: its moment is over
 let EDGE = 0.02             -- seconds before a bar from which a tune that goes on faster is heard: a frame, so its first beat is whole
-let DUCKS = 0.15            -- seconds in which it gets out of the way: at once would be heard as a cut
+
+-- How it gets out of the way: so slowly that nobody hears it go or come, and once for many steps, never for each.
+let LESS = 12               -- decibels quieter while there is something to listen for
+let STAYS = 10              -- seconds it stays so after the last such sound
+let GOES = 4                -- decibels a second
+let COMES = 0.75            -- and back, 16 seconds in all
+let RISES = 4               -- decibels a second for a tune that gives way to nothing, after one that did
+
 let STEP = 0.004            -- how much louder or quieter is worth telling Roblox
 
 -- One recording of a whole tune, with more in it than the one before: the pads, the pads and the bass, all of it. All of a
@@ -67,7 +74,7 @@ pub struct Tune {
     -- nothing to listen for: after their death, at the end.
     gives_way: bool = true
 
-    -- Seconds in which it comes in, for one that begins with no beat.
+    -- Seconds in which it comes in, for one that begins with no beat or after a quiet one.
     swells: number = 0
 
     fn beat(self) -> number {
@@ -138,6 +145,19 @@ fn heard_at(tense: number, froms: [number], was: int) -> int {
     found
 }
 
+-- By how many decibels it is out of the way a frame later. A tune that begins in silence begins as quiet as it has to be.
+fn nearer(less: number, gives_way: bool, warned: number, silent: bool, dt: number) -> number {
+    let wants = if gives_way and warned < STAYS { LESS } else { 0 }
+
+    if silent {
+        wants
+    } else if wants > less {
+        math.min(less + GOES * dt, wants)
+    } else {
+        math.max(less - if gives_way { COMES } else { RISES } * dt, wants)
+    }
+}
+
 ------------------------------------------------------------------------
 -- What plays
 ------------------------------------------------------------------------
@@ -180,6 +200,10 @@ struct RivetTune {
 -- All music comes through it, so that what is louder is told to Roblox once, not for each layer.
 client let music_out = AudioFader(Name: "RivetMusic", Volume: 1)
 client var through = 1.0
+
+-- By how many decibels it is out of the way, and whether nothing played before.
+client var less = 0.0
+client var silent = true
 
 client let going: [RivetTune] = []
 client var tense = 0.0
@@ -348,12 +372,15 @@ client {
 
     on RunService.PreRender |dt| {
         if going.len() == 0 {
+            silent = true
             return
         }
 
         let now = SoundService.GetMixerTime()
-        let wants = music_share(gives_way: newest()?.now.tune.gives_way ?? true)
-        let share = math.max(wants, through - dt / DUCKS)
+        let gives_way = newest()?.now.tune.gives_way ?? true
+        less = nearer(less, gives_way, since_warned(), silent, dt)
+        silent = false
+        let share = wanted_of(.Music) * 10 ^ (-less / 20)
 
         if math.abs(share - through) > STEP {
             through = share
@@ -404,4 +431,33 @@ test("the layer that is heard is the last one it is tense enough for, and it cli
     let froms = [0, 0.4, 0.6]
     expect(heard_at(0, froms, 0) == 1 and heard_at(0.4, froms, 1) == 2 and heard_at(1, froms, 1) == 3)
     expect(heard_at(0.57, froms, 3) == 3 and heard_at(0.57, froms, 2) == 2 and heard_at(0.5, froms, 3) == 2)
+}
+
+test("many steps turn it down once, slowly, and it comes back slower still") {
+    var less = nearer(0, true, 60, true, 0.1)
+    expect(less == 0)
+    var turns = 0
+    var fastest = 0.0
+    var down = false
+
+    -- Steps each half second for twenty seconds with a gap of eight in between, and then nobody.
+    for i in 1..700 {
+        let t = i / 10
+        let warned = if t < 10 { t % 0.5 } else if t < 18 { t - 10 } else if t < 28 { t % 0.5 } else { t - 28 }
+        let next = nearer(less, true, warned, false, 0.1)
+
+        if next != less and (next > less) != down {
+            down = not down
+            turns += 1
+        }
+
+        fastest = math.max(fastest, math.abs(next - less) / 0.1)
+        less = next
+    }
+
+    expect(turns == 2 and less == 0)
+    expect(fastest < GOES + 0.01)
+
+    -- One that begins beside somebody begins quiet.
+    expect(nearer(0, true, 0, true, 0.1) == LESS)
 }
