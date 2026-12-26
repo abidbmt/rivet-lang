@@ -94,6 +94,7 @@ client fn shoulder(dt: number) -> View? {
         gaze.yaw = man.near.yaw
         after.at = nil
         behind.back = nil
+        behind.left = false
     }
 
     if plays() {
