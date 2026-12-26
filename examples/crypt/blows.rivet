@@ -1,12 +1,41 @@
 use arena.{screen, shows}
 use bodies.{chest_of, meet, place_of, shield_of, sword_of, throw}
-use fighter.{Noise}
+use fighter.{Noise, kind_of}
 use hud.{struck_from}
-use rivet.effect.{Burst, Effect, Flare, show, sparks}
+use numbers.{METRE}
+use rivet.effect.{Burst, Effect, Flare, SMOKE, puff, show, sparks}
 
 -- What each end of a blow looks like, and how far it throws the player's picture.
 
-client let CUT = Effect(matters: .Much, bursts: [Burst(count: 14, size: (0.7, 0), lasts: (0.12, 0.3), speed: (6, 16), falls: 40, bright: 0.6, front: 1.5)])
+-- What flies out of a wound along the blade's way: dust and splinters, never blood.
+client fn wound(color: Color3) -> Effect {
+    -- Little and thin: a thick cloud hides what the blow did to him.
+    let dust = puff(1.5, 0.45, color, 4)
+    dust.speed = (6, 16)
+    dust.spread = 18
+    dust.slows = 5
+    dust.clear = 0.6
+    dust.front = 0.4
+
+    let splinters = Burst(
+        count: 22,
+        picture: SMOKE,
+        color: color,
+        size: (0.42, 0.26),
+        long: 1,
+        lasts: (0.35, 0.7),
+        speed: (12, 30),
+        spread: 30,
+        falls: 70,
+        bright: 0.15,
+        front: 1,
+    )
+
+    Effect(matters: .Much, bursts: [dust, splinters])
+}
+
+client let BONE = wound(Color3.fromRGB(226, 212, 180))
+client let HIDE = wound(Color3.fromRGB(186, 150, 112))
 client let BLOCKED = Effect(bursts: [sparks(10)])
 
 client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(color: Color3.fromRGB(255, 244, 230), bright: 2, reach: 11, lasts: 0.12))
@@ -23,13 +52,27 @@ client {
 
         match clash {
             Hits(of, by, harm, _) => {
-                throw(of, by)
+                let way = throw(of, by) ?? Vector3.yAxis
+
+                let kind = kind_of(screen.at.thing(of)?.near ?? return)
+
+                let wound = match kind.name {
+                    "Skeleton" | "Shield-bearer" => BONE
+                    _ => HIDE
+                }
 
                 if of == me {
                     struck_from(place_of(by) ?? place_of(of) ?? return)
                 }
 
-                show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
+                -- As high as the blade is, for a cut on an ogre goes into his thigh, and on the side it came from: inside a
+                -- body as broad as his, nothing of it would be seen.
+                let chest = chest_of(of) ?? return
+                let floor = place_of(of) ?? return
+                let high = math.clamp((sword_of(by) ?? chest).Y, floor.Y + 0.3 * METRE, chest.Y + 0.3 * METRE)
+                let off = ((place_of(by) ?? floor) - floor) * Vector3(1, 0, 1)
+                let skin = if off.Magnitude > 0.1 { off.Unit * kind.kit.round } else { Vector3.zero }
+                show(wound, Vector3(chest.X, high, chest.Z) + skin, way: way, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
                 meet(of, aside: false)

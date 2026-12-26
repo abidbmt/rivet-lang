@@ -168,6 +168,12 @@ client {
 
 `walls` are the game's own [boxes](soldier.md). The farm asks for the sun too: `light_in` in [its kit](../../kits/war/chipped.rivet).
 
+## When a blade meets a body
+
+- **Both stand still, for about a tenth of a second.** When only the blade stops, the struck one leans away from a sword that isn't moving yet. Hold their pose, then let the whole body go: `throw` in [the crypt's bodies](../../examples/crypt/bodies.rivet) does it.
+- **Something flies along the cut,** from the skin on the side the blow came from. Out of the middle of a broad body nobody sees it.
+- **Little dust, many splinters.** Nine puffs of smoke hid a whole skeleton; four thin ones don't. Puffs that are left lying on the floor look as if they float.
+
 ## When there is too much
 
 Sixty rifles start more than a thousand bursts a second. Each effect says how much it matters, and what matters least goes first:
