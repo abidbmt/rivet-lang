@@ -35,6 +35,11 @@ return function(S, sides)
 					local at = on * (bone.props.CFrame or S.CFrame.identity) * (bone.props.Transform or S.CFrame.identity)
 					table.insert(names, bone.props.Name)
 					table.insert(places, three(at.Position))
+					-- Which way a soldier's rifle points: one stud ahead of the bone that carries it.
+					if bone.props.Name == "Gun" then
+						table.insert(names, "Muzzle")
+						table.insert(places, three(at * S.Vector3.new(0, 0, -1)))
+					end
 					walk(bone.kids, at)
 				end
 			end
