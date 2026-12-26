@@ -232,6 +232,29 @@ test("beside a wall one turns away from, the camera looks over the other shoulde
     }
 }
 
+test("with a wall at one's back the head stays well inside the picture") {
+    -- As in a fight in a passage three metres wide, with the back at its wall and the enemies on the other side. The camera
+    -- had half a metre there, and it stood so far aside that a step took the player to the edge of the picture.
+    let half = math.tan(math.rad(CAMERA_WIDE / 2)) * 16 / 9
+    let watched = Watched(far: CAMERA_FAR)
+    var aside = 0.0
+
+    for i in 0..10 * 60 {
+        let t = i / 60
+        let feet = free(at(33.9, 27.4) + Vector3(-0.1 - 0.1 * math.sin(t * 2.1), 0, math.sin(t * 0.9)) * METRE, OFF_WALLS)
+        let way = hand(82 + 45 * math.sin(t * 1.4))
+        let eye = watched.frame(feet, way)
+        let head = (CFrame(eye) * way).Inverse() * (feet + Vector3(0, 1.7 * METRE, 0))
+
+        -- So many seconds it is farther to the side than halfway to the edge.
+        aside += if math.abs(head.X / head.Z) / half > 0.5 { FRAME } else { 0 }
+    }
+
+    expect(watched.in_wall == 0 and watched.lost == 0)
+    expect(watched.step < 0.25 * METRE)
+    expect(aside < 2.5)
+}
+
 test("a camera anywhere is over the floor and under the vaults") {
     let luck = Random.new(7)
 
