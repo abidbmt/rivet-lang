@@ -212,6 +212,7 @@ pub struct Handling {
         how.walking = self.walking.copy()
         how.walking.crawl_speed = 0.62
         how.walking.crawl_pace = 0.72
+        how.walking.crawl_rises = 0.07
         how
     }
 }

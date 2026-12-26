@@ -115,10 +115,11 @@ pub struct Walking {
     long: number = 1.65
 
     -- On the elbows: how fast, the ground for one pull of each arm, how fast the body turns in a second, and how far off
-    -- it the look may go.
+    -- it the look may go. And how much higher the eye is on the way than of one who lies still.
     crawl_speed: number = 0.75
     crawl_pace: number = 0.9
     crawls_in: number = 0.4
+    crawl_rises: number = 0
     prone_turn: number = 60
     prone_looks: number = 50
 
@@ -334,7 +335,8 @@ pub struct Walker {
     fn eye(self, feet: Vector3, lean: number, how: Walking) -> Vector3 {
         let rises = how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed) * (1 - math.min(self.prone * 3, 1))
         let kneels = how.eye_high - (how.crouch_down - rises) * eased(self.crouch) - 0.07 * lean * lean
-        let high = math.lerp(kneels, how.eye_prone, sunk(self.prone))
+        let crawls = how.crawl_rises * eased(self.flat_speed() / how.metre / how.crawl_speed) * math.max(self.prone * 5 - 4, 0)
+        let high = math.lerp(kneels, how.eye_prone + crawls, sunk(self.prone))
         feet + Vector3(0, high * how.metre, 0) + right_of(self.yaw) * (lean * how.lean_far * how.metre)
     }
 

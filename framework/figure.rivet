@@ -185,6 +185,9 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
 -- Who looks down at themselves bends the neck, and not the back: the head goes ahead of the chest by so many studs.
 let NECK_BENDS = 0.35
 
+-- How far the head lies over on the stock, in degrees.
+let ON_STOCK = -18
+
 -- The upper body hangs from the eye, and the gun lies before it where `gun_at` has it for the player who holds it: nobody
 -- sees another body than its owner. `eye` is the camera's for the own player.
 pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number) {
@@ -202,8 +205,8 @@ pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number) {
     let (looks, _, tips) = eye.ToOrientation()
     let below = math.max(-near.body.pitch, 0)
     let neck_bends = math.clamp(-looks - 0.6, 0, 0.8) / 0.8 * stands
-    let place = eye.Position - yaw * CFrame.fromOrientation(looks * 0.12, 0, tips) * EYE_AT + yaw * Vector3(0, 0, NECK_BENDS * neck_bends)
-    goals.head = eye.Rotation * CFrame.fromOrientation(below * 0.45, 0, 0) * turned(-5 * aims, 0, -14 * aims) + place
+    let place = eye.Position - yaw * CFrame.fromOrientation(looks * 0.12, 0, tips + math.rad(ON_STOCK) * aims) * EYE_AT + yaw * Vector3(0, 0, NECK_BENDS * neck_bends)
+    goals.head = eye.Rotation * CFrame.fromOrientation(below * 0.45, 0, 0) * turned(-5 * aims, 0, ON_STOCK * aims) + place
 
     -- The shoulders lie behind the stock: turned a little to the right, and more with the sight at the eye.
     let pitch = math.deg(near.body.pitch)
@@ -296,8 +299,7 @@ pub fn under(goals: Goals) -> (CFrame, CFrame) {
     let head = goals.head
     let chest_turn = goals.chest.Rotation
 
-    -- On the elbows the back of the neck is drawn in between the shoulders, and they come up beside the head.
-    let neck_turn = chest_turn.Lerp(head.Rotation, 0.5 - 0.4 * goals.crawls)
+    let neck_turn = chest_turn.Lerp(head.Rotation, 0.5)
     let neck = neck_turn + (head.Position - neck_turn * HEAD_AT)
     (neck, chest_turn + (neck.Position - chest_turn * NECK_AT))
 }
