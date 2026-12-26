@@ -183,14 +183,6 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/bullet.rivet"),
     ),
     (
-        "rivet/hands.rivet",
-        include_str!("../../framework/hands.rivet"),
-    ),
-    (
-        "rivet/own_body.rivet",
-        include_str!("../../framework/own_body.rivet"),
-    ),
-    (
         "rivet/rifle.rivet",
         include_str!("../../framework/rifle.rivet"),
     ),
@@ -326,6 +318,15 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/worlds.rivet",
         include_str!("../../framework/worlds.rivet"),
+    ),
+    // They use the figure and the clothes on it.
+    (
+        "rivet/hands.rivet",
+        include_str!("../../framework/hands.rivet"),
+    ),
+    (
+        "rivet/own_body.rivet",
+        include_str!("../../framework/own_body.rivet"),
     ),
 ];
 

@@ -701,6 +701,9 @@ fn wander(body: Walker, arms: Arms, hold: Hold, tired: number, aiming: Aiming) -
     (chest * stance, shakes * stance)
 }
 
+-- Nobody gets behind the sight when a wall pushes the muzzle up further than this, in degrees.
+let NO_ROOM = 14
+
 -- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder.
 pub fn pushed_up[G: Walls](ground: G, body: Walker, how: Handling) -> number {
     let gun = how.gun
@@ -747,7 +750,7 @@ pub fn carried[G: Walls](
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
     let wall = if climbing { 0 } else { pushed_up(ground, body, how) }
     let ready = arms.grip is .Ready and not low
-    let aims = ready and hands.aim and wall < 14
+    let aims = ready and hands.aim and wall < NO_ROOM
     let answer = aiming.raise + 2 * body.crouch - aiming.raise_tired * tired
     let carry = Vector3(if aims { 1 } else { 0 }, if low { 1 } else { 0 }, wall)
     hold.raise = settled(was.raise, 45, 1, carry, dt)
@@ -824,7 +827,7 @@ pub fn seen_hold(hold: Hold, body: Walker, arms: Arms, up: number, shoots: bool,
     let rises = body.prone < 0.35 and body.prone < hold.knelt
     hold.knelt = body.prone
     hold.stays_level = if shoots { LEVEL_FOR } else { hold.stays_level }
-    hold.raise = settled(hold.raise, 45, 1, Vector3(if arms.aims { 1 } else { 0 }, if low { 1 } else { 0 }, up), dt)
+    hold.raise = settled(hold.raise, 45, 1, Vector3(if arms.aims and up < NO_ROOM { 1 } else { 0 }, if low { 1 } else { 0 }, up), dt)
     hold.carry = settled(hold.carry, how.aiming.raise + 2 * body.crouch, 0.94, hold.raise.at, dt)
     levels(hold, arms, dt)
 

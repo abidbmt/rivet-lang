@@ -18,7 +18,7 @@
 use rivet.effect.{Burst, Effect, Flare, Happening, SMOKE, Scar, puff, show}
 use rivet.figure.{GRIP}
 use rivet.metre.{METRE}
-use rivet.reload.{FRONT}
+use rivet.reload.{FRONT, Grasp, grasp_of}
 use rivet.rifle.{Arms, FreeHand, Grip, Gun, MIDDLE, Rifle, Shooting}
 use rivet.scope.{Scope}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
@@ -329,7 +329,10 @@ pub struct Hand {
     reload: Clip
     reload_empty: Clip
     look: Clip
+
+    -- What takes off the gun's own place when it is held still, and where the magazine is in it then.
     rest: CFrame
+    lodged: CFrame
 
     -- What the clip that plays shows more than the pose before it, which fades.
     was: [CFrame] = []
@@ -362,6 +365,9 @@ pub struct Hand {
     -- The joints as shown, and how a soldier's wrists lie against the hands' own: turned about the forearm.
     shows: [CFrame] = []
     turns: (CFrame, CFrame) = (CFrame(), CFrame())
+
+    -- And where they are on them for somebody else, whose own hands are a little larger, and lie on the gun all the same.
+    others: (CFrame, CFrame) = (CFrame(), CFrame())
 
     -- The gun as `rivet.figure` has it, and a soldier's wrists on it, for a body whose hands these are.
     fn on_gun(self) -> (CFrame, CFrame, CFrame) {
@@ -411,6 +417,30 @@ pub struct Hand {
             Reloading(empty) => pose(if empty { self.reload_empty } else { self.reload }, age)
             Looking => pose(self.look, age)
         }
+    }
+
+    -- How much the left hand hangs on the body in a change of magazine, 0 to 1, and not on the gun.
+    fn hangs(self, arms: Arms) -> number {
+        match arms.grip {
+            Reloading(empty) => apart(arms.since.age(), empty)
+            Looking => apart_looking(arms.since.age())
+            _ => 0
+        }
+    }
+
+    -- What somebody else's hands do with the same gun, held at `gun` by the shoulders at `body`.
+    fn grasp(self, arms: Arms, gun: CFrame, body: CFrame) -> Grasp {
+        let joints = self.clip_pose(arms)
+        carry(joints, CFrame.identity.Lerp(gun.Inverse() * gun.Lerp(body, 0.7), self.hangs(arms)))
+        let (left, right) = self.others
+        let middle = self.rest * MIDDLE.Inverse()
+
+        Grasp(
+            gun: gun * joints[GUN] * middle,
+            left: gun * wrist(joints, LEFT_ARM) * left,
+            right: gun * wrist(joints, RIGHT_ARM) * right,
+            magazine: middle.Inverse() * joints[MAGAZINE] * self.lodged.Inverse() * middle,
+        )
     }
 
     -- A new clip starts at once, and what the old pose was off by dies away, so nothing jumps.
@@ -474,14 +504,8 @@ pub struct Hand {
 
         if let body = shoulders {
             -- The hand with the magazine hangs on the body, and the gun works against it.
-            let off = match arms.grip {
-                Reloading(empty) => apart(arms.since.age(), empty)
-                Looking => apart_looking(arms.since.age())
-                _ => 0
-            }
-
             let there = gun.Lerp(body, 0.7)
-            carry(joints, CFrame.identity.Lerp(gun.Inverse() * there, off))
+            carry(joints, CFrame.identity.Lerp(gun.Inverse() * there, self.hangs(arms)))
 
             self.give(joints, gun, body, free, dt)
         }
@@ -754,10 +778,15 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         reload_empty: read(clips.reload_empty),
         look: read(clips.look),
         rest: holds[GUN].Inverse(),
+        lodged: holds[MAGAZINE],
         shows: holds,
         turns: (
             about_forearm(wrist(holds, LEFT_ARM).Rotation.Inverse() * (MIDDLE.Inverse() * FRONT).Rotation),
             about_forearm(wrist(holds, RIGHT_ARM).Rotation.Inverse() * (MIDDLE.Inverse() * GRIP).Rotation),
+        ),
+        others: (
+            wrist(holds, LEFT_ARM).Inverse() * MIDDLE.Inverse() * FRONT,
+            wrist(holds, RIGHT_ARM).Inverse() * MIDDLE.Inverse() * GRIP,
         ),
 
         -- So many studs wide are the marks. The hole in the middle is a quarter of that, 2.5 cm in wood: at a real one's size
@@ -796,6 +825,7 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
     -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
     -- first shot would come without its flash and late to the ear.
     load_sounds([sounds.shot.near, sounds.own_shot, sounds.bolt])
+    grasp_of = |arms, gun, body| made.grasp(arms, gun, body)
     made
 }
 

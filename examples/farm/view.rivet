@@ -143,7 +143,7 @@ pub client fn draw(dt: number) {
     let body = shown.body
 
     let at = settle.place(body, dt)
-    stands_at = at
+    stands_at = body.feet(how.walking) + at - body.at
     eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
     shoulders = shoulders_at(eye, body, held, how)

@@ -19,12 +19,12 @@
 -- figure of your own, one frame after another.
 
 use rivet.metre.{METRE}
-use rivet.rifle.{Gun, Handling, Hold, MIDDLE, free_hand, gun_at, pushed_up, seen_hold}
+use rivet.rifle.{Gun, Handling, Hold, MIDDLE, free_hand, gun_at, pushed_up, seen_hold, shoulders_at}
 use rivet.spring.{Spring, eased, settled}
 use rivet.upper.{Way, elbow_down, gun_down, on_wall, over_elbows, over_wall}
 use rivet.steps.{HIPS_TIP, HIPS_TURN, SHOULDERS, SWAYS, in_step, rise_at, run_share}
 use rivet.walk.{Climbing, Ground, Walls, ahead_of}
-use rivet.reload.{FRONT, gives, reloading}
+use rivet.reload.{FRONT, gives, grasp_of, reloading}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
 use rivet.prone.{gun_on_arm, hand_bears, hand_down, leg_down, trunk}
 use rivet.fall.{Fall, begin, dropped, fall_on, joints_of, points}
@@ -707,8 +707,13 @@ pub struct Drawn {
     }
 }
 
-fn does(near: Person) -> string {
-    let grip = if near.arms.grip is .Reloading { "reloads" } else { "" }
+fn does(near: Person, by_clip: bool = false) -> string {
+    let grip = match near.arms.grip {
+        Reloading => "reloads"
+        Looking => if by_clip { "looks" } else { "" }
+        Raising => if by_clip { "raises" } else { "" }
+        Ready => ""
+    }
 
     match near.posture {
         Stands => if near.body.climb == nil { grip } else { "climbs" }
@@ -1266,10 +1271,20 @@ fn hold_as_one[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: num
         figure.pose.magazine = CFrame()
         figure.does = does(near)
     } else {
-        figure.pose.magazine = handle(body.how.gun, near, goals)
+        let grasp = if near.arms.grip is .Ready { nil } else { grasp_of(near.arms, goals.gun * MIDDLE, shoulders_at(eye, near.body, hold, body.how)) }
+
+        if let grasp = grasp {
+            goals.gun = grasp.gun
+            goals.left = grasp.left
+            goals.right = grasp.right
+            figure.pose.magazine = grasp.magazine
+        } else {
+            figure.pose.magazine = handle(body.how.gun, near, goals)
+        }
+
         let free = free_hand(eye, near.body, hold, body.how, over.feet)
         goals.left = goals.left.Lerp(free.at, free.by)
-        ease(figure, goals, does(near), dt)
+        ease(figure, goals, does(near, grasp != nil), dt)
     }
 }
 
