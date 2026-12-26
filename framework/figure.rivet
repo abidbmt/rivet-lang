@@ -72,6 +72,18 @@ let TAU = 2 * math.pi
 -- How fast a thigh or a shin turns at most while its foot is in the air, in radians a second.
 let TURNS = 15
 
+-- How much shorter a leg is that swings behind the hips, since its knee is bent, as runners' are by 40 degrees and more
+-- there; and how far ahead of them a foot goes at most, in studs.
+let BENDS = 0.07
+let AHEAD_MOST = 1.75
+
+-- A runner's foot goes when it is so far behind the hips, for each stud that they are above it.
+let RUNNER_BEHIND = 0.66
+
+-- How much lower a runner's head and hips are, in metres. With the hips as high as when he stands, his leaning trunk
+-- lifts them until the knees lock straight.
+let RUNS_LOW = 0.06
+
 -- The share of the way to the ground on which the legs are still those of who kneels.
 let OFF_KNEE = 0.25
 
@@ -114,7 +126,8 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
     let runs = smooth(3.3, 4.6, speed)
     let phase = (near.body.stride + body.ahead) * TAU
 
-    let bob = Vector3(0, rise_at(near.body.stride + body.ahead, speed, near.body.aside()) * METRE, 0)
+    let lower = RUNS_LOW * smooth(1.5, 4, speed) * (1 - down)
+    let bob = Vector3(0, (rise_at(near.body.stride + body.ahead, speed, near.body.aside()) - lower) * METRE, 0)
     let eye = near.body.eye(body.feet, near.body.lean, body.how.walking) + bob + CFrame.Angles(0, near.body.yaw, 0) * (TO_STOCK * (aims * (1 - 0.7 * down)))
     let tilt = -near.body.lean * walking.lean_tilt
     let look = CFrame(eye) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(tilt))
@@ -149,9 +162,11 @@ pub fn follow(goals: Goals, hips: number) {
     goals.chest = CFrame.Angles(0, (hips - HIPS) * if hips > HIPS { 0.4 } else { 0.15 }, 0) * goals.chest
 }
 
--- How far the trunk leans for each stud a second that he gains in a second, and at most, in radians.
+-- How far the trunk leans for each stud a second that he gains in a second, and at most, in radians; and how far he
+-- sinks then, in metres.
 let LEANS = 0.006
 let MOST_LEAN = 0.17
+let SINKS = 0.05
 
 -- Who sets off leans that way, and who stops leans back: the head stays where it is, and the trunk goes the other way.
 fn lean_into(figure: Drawn, goals: Goals, gains: Vector3, dt: number) {
@@ -159,6 +174,9 @@ fn lean_into(figure: Drawn, goals: Goals, gains: Vector3, dt: number) {
     let goal = if to.Magnitude > MOST_LEAN { to.Unit * MOST_LEAN } else { to }
     figure.leans = figure.leans.Lerp(goal, 1 - math.exp(-12 * dt))
     goals.chest = tip(figure.leans) * goals.chest
+
+    -- The harder he turns, stops or sets off, the lower he goes.
+    goals.shift(Vector3(0, -SINKS * METRE * figure.leans.Magnitude / MOST_LEAN, 0))
 }
 
 -- A turn that takes what is up over towards a way, by its length in radians.
@@ -342,7 +360,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
     let behind = hip - there.Position
     let by = behind.Dot(if way.Magnitude > 1 { way.Unit } else { hips.LookVector })
     foot.short = foot.step < 0 and math.min((ankle_of(foot, -1.3).Position - hip).Magnitude, behind.Magnitude) > reach
-    foot.far = foot.step < 0 and by > 0 and ((pitch < -1.0 and foot.heel < -0.3) or foot.short or by > behind.Y)
+    foot.far = foot.step < 0 and by > 0 and ((pitch < -1.0 and foot.heel < -0.3) or foot.short or by > math.lerp(1, RUNNER_BEHIND, run_share(way.Magnitude / METRE)) * behind.Y)
 
     -- A foot in the air stays off the hip, or the leg would fold and spin.
     if foot.step >= 0 {
@@ -352,6 +370,28 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
         if near > 0 {
             let by = (off + hips.RightVector * foot.side).Unit * (near * math.min(foot.step * 4, (1 - foot.step) * 4, 1))
             there += Vector3(by.X, math.max(by.Y, 0), by.Z)
+        }
+    }
+
+    -- A leg in the air never trails behind the hips with a straight knee, nor lies stretched out far ahead of them.
+    if foot.step >= 0 and way.Magnitude > 1 and foot.stairs == 0 and foot.kneels == 0 {
+        let ahead = -by
+        let off = there.Position - hip
+
+        if ahead < 0 {
+            let bends = eased(foot.step / 0.2) * eased((1 - foot.step) / 0.2)
+            let far = off.Magnitude - reach * (1 - BENDS * bends)
+
+            if far > 0 {
+                let back = off.Unit * -far
+                foot.print += Vector3(back.X, 0, back.Z)
+                there += back
+            }
+        } else if ahead > AHEAD_MOST {
+            let back = way.Unit * (AHEAD_MOST - ahead)
+            foot.print += back
+            foot.to += back
+            there += back
         }
     }
 
