@@ -50,6 +50,11 @@ pub fn bear(pilot: Pilot, load: number, dt: number) {
     }
 }
 
+-- How many seconds of a pull like this are left until they faint. `nil` while it takes nothing from them.
+pub fn faints_in(pilot: Pilot, load: number) -> number? {
+    if load <= GREYS_AT { nil } else { math.max(FAINTS - pilot.tired, 0) * 300 * (GREYS_AT / load) ^ POWER }
+}
+
 -- How far a pilot pulls who flies to the circle, -1 to 1 as the stick: all of it while fresh, and back to under 5 g
 -- before the middle of the sight goes. Who holds the stick itself decides alone.
 pub fn eased(pilot: Pilot, pull: number) -> number {
@@ -151,6 +156,7 @@ test("the sight goes when NASA's report says") {
             steps += 1
         }
 
+        let left = steps / 60 + faints_in(pilot, load)!
         print("{load} g: black after {string.format("%.1f", steps / 60)} s")
         expect(math.abs(steps / 60 - seconds) < seconds * 0.03)
 
@@ -159,6 +165,7 @@ test("the sight goes when NASA's report says") {
             steps += 1
         }
 
+        expect(math.abs(steps / 60 - left) < 0.1)
         print("{load} g: gone after {string.format("%.1f", steps / 60)} s")
 
         while pilot.out > 0 or pilot.tired > 0 {

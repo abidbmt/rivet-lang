@@ -256,6 +256,7 @@ pub client fn listen(near: Near, at: CFrame, others: [(int, Body, bool)], from_i
     inside = from_inside
     turned = at.Rotation
     let seat = seat_of(near)
+    seat.outside = not from_inside
 
     for beat in beats(voice, seat, dt) {
         once(beat)

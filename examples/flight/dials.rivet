@@ -423,15 +423,8 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
     if let label = dials.words["help"] {
         label.Visible = help != ""
 
-        -- Its letters are half as wide as high, or a little more. The longest line has to fit the screen.
         let lines = string.split(help, "\n")
-        var longest = 1
-
-        for line in lines {
-            longest = math.max(longest, string.len(line))
-        }
-
-        let high = math.clamp(camera.ViewportSize.X * 0.94 / (longest * 0.56), 10, if lines.len() > 1 { 22 } else { 26 }) // 1
+        let high = letters(help, if lines.len() > 1 { 22 } else { 26 })
         label.TextSize = high
         label.Size = UDim2(0, 0, 0, (lines.len() * high * 1.2 + 10) // 1)
         label.AnchorPoint = Vector2(0.5, if outside { 1 } else { 0 })
@@ -445,12 +438,26 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
     }
 }
 
+-- How high the letters of a text can be, `most` at most, so that its longest line fits the screen. They are half as wide as
+-- high, or a little more.
+client fn letters(text: string, most: int) -> int {
+    var longest = 1
+
+    for line in string.split(text, "\n") {
+        longest = math.max(longest, string.len(line))
+    }
+
+    let wide = workspace.CurrentCamera?.ViewportSize.X ?? 1280
+    math.floor(math.clamp(wide * 0.94 / (longest * 0.56), 10, most))
+}
+
 -- What is written large above the middle, and what has to change at once, in red.
 pub client fn show_news(news: string, warning: string) {
-    for (name, text) in [("news", news), ("warning", warning)] {
+    for (name, text, most) in [("news", news, 34), ("warning", warning, 40)] {
         say(name, text)
 
         if let label = dials.words[name] {
+            label.TextSize = letters(text, most)
             label.Visible = text != ""
         }
     }

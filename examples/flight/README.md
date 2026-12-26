@@ -137,7 +137,7 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 
 - **The engine** goes up and down with its real power, seconds after the throttle. The burner lights with a blow, from power 50 on.
 - **An engine that is hit,** or flown too fast, rattles, its pitch sways and it pushes less. From a third broken on it bangs too, the more often the more power one asks of it.
-- **The air** by its force on the aircraft: loud when fast and low, nearly gone high up.
+- **The air** by its force on the aircraft: loud when fast and low, nearly gone high up. Bright and near from outside. Under the canopy and the helmet it is a dull rush, an octave deeper and a quarter as loud, below the engine, and it still grows with the speed. How much of it is left there is ours: a real cockpit is louder.
 - **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
 - **The tyres** squeal and thump when they touch, the harder the faster it came down, and rumble with the speed until it stands.
