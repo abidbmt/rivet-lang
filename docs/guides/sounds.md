@@ -92,6 +92,7 @@ end
 | `says` | how much it matters: `.Little`, `.Some`, `.Much` or `.Danger` | `.Little` |
 | `warns` | metres: nearer than this it says `.Much`, as a step behind you does | 0 |
 | `hushes` | by how many decibels all else gives way to it for a moment, as to a shot | 0 |
+| `hush_others` | as a `.Danger`: the others hush for it, and it is louder the more of them there are | `true` |
 | `between_walls`, `in_room` | the recording that plays instead between walls under the sky, and in a room | |
 
 A stud is 0.28 metres, as Roblox counts. A place is in studs, as everywhere in Roblox.
@@ -126,6 +127,8 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 A real shot is nearly dry beside the gun, and far off its echo is much of what is left. So let the shot fall by more than its echo: `falls: 5` on `near`, `mid` and `far`, and `falls: 2` on a quiet `rings`. [What a game sounds like](../../examples/sound.md) has the numbers of real ones.
 
 A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
+
+That is right for what comes now and then. A growl before each enemy's blow comes every second in a crowd, and the others would be hushed nearly all the time: give it `hush_others: false`. It still always plays.
 
 ## The player's own shot
 
