@@ -148,6 +148,44 @@ pub fn gun_crawls(phase: number, goes: number, at: Vector3, turn: Vector3) -> CF
     CFrame(place) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 }
 
+-- On the elbows, both hands on the gun: it lies across them before the chest, and goes from side to side with the elbow that
+-- is ahead. Each number of it is one wave a stride and one of half its length, worked out so that neither elbow slips on the
+-- ground and no wrist bends too far. For somebody at (0, 0, 0) who looks along -Z, `goes` from 0 at rest to 1.
+pub fn across_hands(phase: number, goes: number) -> CFrame {
+    let (c, s) = (math.cos(phase) * goes, math.sin(phase) * goes)
+    let (cc, ss) = (math.cos(2 * phase) * goes, math.sin(2 * phase) * goes)
+
+    let at = Vector3(0.124, 0.52, -0.805) +
+        Vector3(0.426, -0.011, -0.016) * c +
+        Vector3(-0.085, -0.009, 0.005) * s +
+        Vector3(0.021, -0.036, 0.113) * cc +
+        Vector3(-0.006, 0.027, 0.004) * ss +
+        Vector3(0.05, -0.2, -0.35) * (1 - goes)
+
+    let turn = Vector3(3.2, 54, 43.7) +
+        Vector3(4.2, -10.1, -1.9) * c +
+        Vector3(-1.1, 1.3, 0.7) * s +
+        Vector3(0.7, 0.1, 1.4) * cc +
+        Vector3(-0.2, 0, -0.7) * ss
+
+    CFrame(at) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
+}
+
+-- And the body over them, by the same wave: how far the chest turns to the left, in radians, and how far each shoulder is
+-- ahead, in studs.
+pub fn over_elbows(phase: number, right: bool) -> (number, number) {
+    let wave = math.cos(phase) + math.sin(phase)
+    (-0.2 * math.cos(phase) - 0.078 * math.sin(phase), 0.3 - 0.2 * wave * if right { 1 } else { -1 })
+}
+
+-- Where an elbow is planted, against the body's place, as (right, up, back) in metres, and from 0 to 1 how much it is off
+-- the ground.
+pub fn elbow_down(phase: number, goes: number, right: bool) -> (Vector3, number) {
+    let (far, high) = crawls(phase, right)
+    let far = math.lerp(0.5, far, goes)
+    (Vector3(if right { 0.252 } else { -0.252 }, 0, (if right { 0.142 } else { 0.119 }) - 0.3 * far), high * goes)
+}
+
 -- The chest rolls over the arm that bears, and comes ahead by fits.
 pub fn crawling(phase: number) -> (Vector3, Vector3) {
     let over = math.sin(phase)
