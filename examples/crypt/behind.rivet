@@ -60,21 +60,41 @@ fn keeps(way: CFrame, out: Vector3) -> number {
     KEEPS + math.max(corner - way.LookVector.Dot(out) * NEAR, 0)
 }
 
--- The stones of walls so far around a place, for a camera turned like that.
+-- The stones of walls so far around a place, for a camera turned like that. What lies side by side is one.
 fn stones_near(at: Vector3, far: number, way: CFrame) -> [Stone] {
     let stones: [Stone] = []
     let (right, left) = (keeps(way, Vector3.xAxis), keeps(way, -Vector3.xAxis))
     let (down, up) = (keeps(way, Vector3.zAxis), keeps(way, -Vector3.zAxis))
+    let (first, last) = (square(at.X - far), square(at.X + far))
+    var above: [int: Stone] = [:]
 
     for row in square(at.Z - far)..square(at.Z + far) {
-        for column in square(at.X - far)..square(at.X + far) {
-            if in_wall(column, row) {
-                stones.push(Stone(
-                    least: Vector3(column * CELL - left, 0, row * CELL - up),
-                    most: Vector3((column + 1) * CELL + right, 0, (row + 1) * CELL + down),
-                ))
+        let here: [int: Stone] = [:]
+        var begins: int? = nil
+
+        for column in first..last + 1 {
+            if column <= last and in_wall(column, row) {
+                begins = begins ?? column
+            } else if let start = begins {
+                let least = Vector3(start * CELL - left, 0, row * CELL - up)
+                let most = Vector3(column * CELL + right, 0, (row + 1) * CELL + down)
+                begins = nil
+
+                if let over = above[start] {
+                    if over.most.X == most.X {
+                        over.most = most
+                        here[start] = over
+                        continue
+                    }
+                }
+
+                let stone = Stone(least: least, most: most)
+                stones.push(stone)
+                here[start] = stone
             }
         }
+
+        above = here
     }
 
     stones
@@ -115,10 +135,15 @@ fn meets(stones: [Stone], from: Vector3, way: Vector3, far: number) -> number {
 -- The same, and less when a wall's edge is near that way: so it changes little by little as the hand turns.
 fn room(stones: [Stone], from: Vector3, way: Vector3, far: number) -> number {
     var most = meets(stones, from, way, far)
+    let side = Vector3(way.Z, 0, -way.X)
 
     for degrees in AHEAD {
-        let turned = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(degrees)) * way
-        most = math.min(most, meets(stones, from, turned, far) + math.rad(math.abs(degrees)) * COMES_IN)
+        let turn = math.rad(degrees)
+        let slack = math.abs(turn) * COMES_IN
+
+        if slack < most {
+            most = math.min(most, meets(stones, from, way * math.cos(turn) + side * math.sin(turn), most - slack) + slack)
+        }
     }
 
     for stone in stones {
@@ -142,7 +167,7 @@ fn wide_at(from: Vector3) -> number {
     var least = LOOKS * 2
 
     for i in 0..7 {
-        let way = CFrame.fromAxisAngle(Vector3.yAxis, math.pi / 8 * i).LookVector
+        let way = Vector3(math.sin(math.pi / 8 * i), 0, math.cos(math.pi / 8 * i))
         least = math.min(least, meets(stones, from, way, LOOKS) + meets(stones, from, -way, LOOKS))
     }
 
@@ -193,8 +218,9 @@ fn room_behind(from: Vector3, way: CFrame, far: number, aside: number, high: num
     -- Beside a wall that comes nearer it gives up the side before the way back, or it would come onto his neck there.
     let straight = reach(stones, from, right, back, 0, most)
     let slanted = reach(stones, from, right, back, aside, most)
-    let aside = aside * math.lerp(LEAST_ASIDE, 1, eased((slanted / math.max(straight, 0.01) - 0.3) / 0.5))
-    most = reach(stones, from, right, back, aside, most)
+    let share = math.lerp(LEAST_ASIDE, 1, eased((slanted / math.max(straight, 0.01) - 0.3) / 0.5))
+    let aside = aside * share
+    most = if share == 1 { slanted } else { reach(stones, from, right, back, aside, most) }
 
     -- Nor may a wall's edge come between them, on the straight line from one to the other.
     let blocked = |back_at: number| {
@@ -249,7 +275,13 @@ pub struct Behind {
             var to = most
             var side = beside
 
+            let still = (from - self.from).Magnitude < 0.001 and way.LookVector.FuzzyEq(self.way.LookVector, 0.0001)
+
             for soon in SOON {
+                if still {
+                    break
+                }
+
                 let goes = (from - self.from) * (soon / math.max(dt, 0.001))
                 let turns = math.min(soon, HAND_SOON) / math.max(dt, 0.001)
                 let there = free(from + goes * math.min(FARTHEST / math.max(goes.Magnitude, FARTHEST), 1), OFF_WALLS)
