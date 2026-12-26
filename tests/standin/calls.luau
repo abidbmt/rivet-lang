@@ -234,4 +234,27 @@ for _, limit in { { 10001, 0 }, { -1, 0 }, { 0, 201 }, { 0, -1 } } do
 		DSS:SetRateLimitForRequestType(Enum.DataStoreRequestType.StandardRead, limit[1], limit[2])
 	end)
 end
+-- A model scaled about its pivot, with what hangs on its parts
+ask("a model scaled", function()
+	local m, a, b = Instance.new("Model"), Instance.new("Part"), Instance.new("Part")
+	a.Size, a.Position, a.PivotOffset = Vector3.new(2, 4, 6), Vector3.new(1, 2, 3), CFrame.new(1, 0, 0)
+	b.Size, b.CFrame = Vector3.new(1, 1, 1), CFrame.new(5, 2, 3) * CFrame.Angles(0, math.pi / 2, 0)
+	local at, bone, inner, joint = Instance.new("Attachment"), Instance.new("Bone"), Instance.new("Bone"), Instance.new("Motor6D")
+	at.Position, bone.Position, inner.Position = Vector3.new(1, 2, 3), Vector3.new(0, 1, 0), Vector3.new(0, 2, 0)
+	joint.C0, joint.C1 = CFrame.new(1, 0, 0), CFrame.new(-1, 0, 0)
+	at.Parent, bone.Parent, inner.Parent, joint.Parent, a.Parent, b.Parent = a, a, bone, a, m, m
+	m.PrimaryPart = a
+	local was = m:GetScale()
+	m:ScaleTo(0.5)
+	local half = m:GetScale()
+	m:ScaleTo(0.5)
+	return was, half, a.Size, a.Position, a.PivotOffset.Position, b.Size, b.Position, at.Position, bone.Position, inner.Position, joint.C0.Position, joint.C1.Position, m:GetPivot().Position
+end)
+ask("a model scaled without a primary part", function()
+	local m, a, b = Instance.new("Model"), Instance.new("Part"), Instance.new("Part")
+	a.Size, b.Size, a.Position, b.Position = Vector3.new(2, 2, 2), Vector3.new(2, 2, 2), Vector3.new(0, 0, 0), Vector3.new(8, 0, 0)
+	a.Parent, b.Parent = m, m
+	m:ScaleTo(2)
+	return a.Position, b.Position, a.Size, m:GetPivot().Position
+end)
 print(table.concat(out, "\n"))
