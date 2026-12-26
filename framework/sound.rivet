@@ -30,6 +30,8 @@ let BREAKS = 0.15           -- seconds in which a sound ends that the game stops
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
 let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
 let DRIFTS = 0.0002         -- seconds in a second that two clocks drift apart at most
+let CHANGES = 12            -- voices more, for sounds from a place: with these, one in seventy has to change its file in a full fight
+let SPARE = 3               -- voices without work that wait for each file at least, if there are enough
 let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
 let SOONEST = 0.064         -- seconds until what Roblox is given at once is heard
 let TOLD = 0.085            -- seconds before it is to start: told later, the shots of a burst come up to 40 ms too late or early
@@ -551,6 +553,14 @@ struct RivetVoice {
     -- Its sound has begun, and all else gives way to it.
     begun: bool = true
 
+    -- The file it has played since it got it, and when the moment it played unheard is over.
+    file: string? = nil
+    rests: number = -math.huge
+
+    fn is_quiet(self, now: number) -> bool {
+        now >= self.slot.ends and now >= self.rests
+    }
+
     -- Its sound fades from `at` on, and another can have its place.
     fn leave(self, at: number, fades: number) {
         self.cut_at = at
@@ -638,8 +648,6 @@ client fn voice(from_a_place: bool) -> RivetVoice {
     RivetVoice(slot: RivetSlot(), player: player, wall: wall, place: place)
 }
 
-client var first_file: string? = nil
-
 client fn load(file: Sound) -> AudioPlayer {
     let id = file.SoundId
 
@@ -649,7 +657,6 @@ client fn load(file: Sound) -> AudioPlayer {
 
     let made = AudioPlayer(Asset: id, Parent: SoundService)
     loading[id] = made
-    first_file = first_file ?? id
     made
 }
 
@@ -706,38 +713,104 @@ client fn set_clock(dt: number) {
     clock_ahead = if clock_ahead - ahead > 0.1 { ahead } else { math.max(clock_ahead - DRIFTS * dt, ahead) }
 }
 
--- The voices that have never played.
-client let cold: [RivetVoice] = []
+-- How many of these voices are quiet and have played each file.
+client fn quiet_by_file(voices: [RivetVoice], now: number) -> [string: int] {
+    let counts: [string: int] = [:]
 
--- The first sound of a player begins at a wrong place in its file, and may lose all of its start. So each plays a moment
--- unheard before it is needed, one in a frame, in the first file that is loaded.
-client fn warm_up() {
-    let file = first_file ?? return
+    for voice in voices {
+        let file = voice.file ?? continue
 
-    if cold.len() == 0 {
-        return
+        if voice.is_quiet(now) {
+            counts[file] = (counts[file] ?? 0) + 1
+        }
     }
 
-    let voice = cold[1]
+    counts
+}
+
+-- The free voice for a sound of `file`: the first quiet one that has played it, since one that played lately loses less of
+-- the start than one that waited. Else one that has played it and has faded halfway. Else a quiet one that has played
+-- none, or one of the file that has the most to spare.
+client fn free_voice(voices: [RivetVoice], file: string, now: number) -> int? {
+    var fading: int? = nil
+    var soonest = math.huge
+    var other: int? = nil
+    var most = -1.0
+    let counts = quiet_by_file(voices, now)
+
+    for (i, voice) in voices.enumerate() {
+        if voice.is_quiet(now) {
+            if voice.file == file {
+                return i
+            }
+
+            let spare = if let had = voice.file { counts[had] ?? 0 } else { math.huge }
+
+            if spare > most {
+                most = spare
+                other = i
+            }
+        } else if voice.slot.leaving and voice.file == file and voice.slot.ends < math.min(soonest, now + voice.fades / 2) {
+            soonest = voice.slot.ends
+            fading = i
+        }
+    }
+
+    fading ?? other
+}
+
+-- The voice that is about to play unheard, once its file is there.
+client var warming: RivetVoice? = nil
+
+-- The first sound of a player after its file changed begins at a wrong place in it, and may lose its first 110 ms. Only
+-- having played in that file helps. So voices without work play a moment unheard in the files that have too few.
+client fn warm_up(voices: [RivetVoice], now: number) {
+    let counts = quiet_by_file(voices, now)
+    var needs: string? = nil
+    var fewest = math.huge
+
+    for (file, loaded) in loading {
+        let count = counts[file] ?? 0
+
+        if count < fewest and loaded.IsReady {
+            needs = file
+            fewest = count
+        }
+    }
+
+    let file = needs ?? return
+    let voice = voices[free_voice(voices, "", now) ?? return]
+
+    if let had = voice.file {
+        if fewest >= SPARE or (counts[had] ?? 0) < fewest + 2 {
+            return
+        }
+    }
+
+    voice.file = nil
+    voice.rests = math.huge
+    voice.player.Asset = file
+    warming = voice
+}
+
+client fn go_on_warming(now: number) {
+    let voice = warming ?? return
 
     if voice.slot.cue != nil {
-        cold.remove(1)
+        warming = nil
         return
     }
 
     let player = voice.player
 
-    if player.Asset != file {
-        player.Asset = file
-        return
-    }
-
     if player.IsReady {
-        cold.remove(1)
         player.Volume = 0
         voice.volume = 0
         player.PlaybackRegion = NumberRange(0, 0.1)
         player.Play(nil)
+        voice.file = player.Asset
+        voice.rests = now + 0.2
+        warming = nil
     }
 }
 
@@ -955,22 +1028,27 @@ client fn start(next: RivetWaiting, now: number) {
     let given = cue.heard
     let voices = if given.at == nil { in_head } else { placed }
 
+    -- What is told now is heard a little later, and only then does what was before it give way.
+    let begins = math.max(next.due, now + TOLD)
+
     if cue.cuts {
         for voice in voices {
             let old = voice.slot.cue ?? continue
 
-            if old.heard.by == given.by and old.cuts and voice.cut_at == nil and voice.slot.starts < next.due - 0.01 {
-                voice.leave(next.due, if old.rings() { FADES } else { BLOWS })
+            if old.heard.by == given.by and old.cuts and voice.cut_at == nil and voice.slot.starts < begins - 0.01 {
+                voice.leave(begins, if old.rings() { FADES } else { BLOWS })
             }
         }
     }
 
     let most = if given.at == nil { OWN } else { PLACED }
-    let (i, gives) = slot_for(voices.map(|voice| voice.slot), most, cue, now) ?? return
+    let (slot, gives) = slot_for(voices.map(|voice| voice.slot), most, cue, now) ?? return
+    let file = given.recording.file.SoundId
+    let i = free_voice(voices, file, now) ?? slot
     given.played = true
 
     if let gives = gives {
-        voices[gives].leave(next.due, FADES)
+        voices[gives].leave(begins, FADES)
     }
 
     -- Alone it is as loud as any shot. In a full fight it has to be louder to be the one that is heard.
@@ -984,9 +1062,12 @@ client fn start(next: RivetWaiting, now: number) {
     let player = voice.player
     player.Stop(nil)
 
-    if player.Asset != recording.file.SoundId {
-        player.Asset = recording.file.SoundId
+    if player.Asset != file {
+        player.Asset = file
     }
+
+    voice.file = file
+    voice.rests = -math.huge
 
     let (from, to) = take_of(recording, load(recording.file).TimeLength)
     let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
@@ -1193,7 +1274,7 @@ client {
     wire(sound_out, out)
     wire(out, speakers)
 
-    for _ in 1..PLACED + LEAVING {
+    for _ in 1..PLACED + LEAVING + CHANGES {
         placed.push(voice(true))
     }
 
@@ -1202,14 +1283,7 @@ client {
     }
 
     set_clock(0)
-
-    for voice in in_head {
-        cold.push(voice)
-    }
-
-    for voice in placed {
-        cold.push(voice)
-    }
+    var heads_turn = false
 
     -- How closed the place round the player is and how far its walls stand, and how it rings by now: it goes through a door
     -- little by little.
@@ -1225,8 +1299,14 @@ client {
         }
 
         set_clock(dt)
-        warm_up()
         let now = mixer_time()
+
+        if warming == nil {
+            heads_turn = not heads_turn
+            warm_up(if heads_turn { in_head } else { placed }, now)
+        } else {
+            go_on_warming(now)
+        }
 
         waiting.retain(|next| {
             if next.due > now + AHEAD {

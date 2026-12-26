@@ -453,6 +453,29 @@ return over > 0
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## A sound has lost its start
+
+A shot without its crack, a step that is only half there: the first sound an `AudioPlayer` plays after its `Asset` changed begins at a wrong place, up to 110 ms too late in the file or 40 ms too early. `IsReady` is true meanwhile, and waiting doesn't help. Only having played in that file does. `rivet.sound` sees to it; a player of your own plays a moment unheard first, and then keeps its file:
+
+```rivet
+client fn ready_for(player: AudioPlayer, file: string) {
+    player.Asset = file
+
+    while not player.IsReady {
+        await task.wait()
+    }
+
+    player.Volume = 0
+    player.PlaybackRegion = NumberRange(0, 0.1)
+    player.Play(nil)
+    await task.wait(0.5)
+}
+```
+
+It takes ears to check, or a recording laid over the file.
+
+Seen: 2026-12-26, Roblox Studio on Windows
+
 ## A dark line where two pictures of the ground meet
 
 Large ground wears several pictures side by side, each painted to its very edge. From afar Roblox takes a small copy of a picture, and there the last points mix with those of the opposite edge. A dotted dark line runs along the seam. Paint each picture a little past the edge of its shape, 20 points of 2,048, and let the shape wear the part inside.
