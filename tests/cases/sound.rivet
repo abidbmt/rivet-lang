@@ -278,12 +278,16 @@ client remote fn listen_for_what_gives_way() {
     await task.wait(0.2)
     let before = player.Volume
     play(BANG)
-    await task.wait(0.1)
+
+    -- Not before the sound itself is heard: that would be a hole of silence.
+    await task.wait(0.04)
+    let ahead = player.Volume
+    await task.wait(0.06)
     let during = player.Volume
     await task.wait(2)
     let later = player.Volume
     wind.end()
-    told(["{before}", "{during < 0.5}", "{later > 0.95}"])
+    told(["{before}", "{ahead}", "{during < 0.5}", "{later > 0.95}"])
 }
 
 test("all else gives way to a loud sound and comes back") {
@@ -291,10 +295,7 @@ test("all else gives way to a loud sound and comes back") {
     await task.wait(1)
     listen_for_what_gives_way(ana)
     await task.wait(4)
-    expect(lines.len() == 3)
-    expect(lines[1] == "1")
-    expect(lines[2] == "true")
-    expect(lines[3] == "true")
+    expect(lines.join(", ") == "1, 1, true, true")
 }
 
 client remote fn listen_from_a_head() {

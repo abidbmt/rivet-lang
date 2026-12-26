@@ -51,6 +51,7 @@ let HUSH = 8                -- decibels by which others give way while a shot at
 let HUSH_FOR = 0.1          -- seconds: by its first sound an ear knows where it is
 let HUSHES = 0.5            -- seconds until another may do it: in a fight one comes every tenth, and nothing else would be heard
 let MOST = 10               -- decibels by which one sound turns others down at most: half as loud, and still there
+let TURNS = 0.015           -- seconds until a changed loudness is heard: any earlier, a hole of silence comes before a shot
 let BACK = 0.12             -- seconds until they are back by two thirds
 let DRY = 0.15              -- of itself, for the ring of the room meanwhile, and no longer than `DRY_FOR`: an ear finds a place by
 let DRY_FOR = 0.6           -- what comes to it straight, and a ring comes from everywhere
@@ -1022,7 +1023,7 @@ client fn go_on(voice: RivetVoice, now: number) {
     let cue = voice.slot.cue ?? return
     var left = 1.0
 
-    if not voice.begun and now >= voice.slot.starts - SOONEST {
+    if not voice.begun and now >= voice.slot.starts - TURNS {
         voice.begun = true
         make_way(cue.heard, voice.slot.starts, voice.slot.ends)
     }
