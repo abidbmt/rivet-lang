@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-26
+checked: 2026-12-27
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-26
+announcements_through: 2026-12-27
 rfcs: "ca29938, 2026-12-07"
 rust: "1.101.0"
-docs_through: 2026-12-26
+docs_through: 2026-12-27
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-26
+community: 2026-12-27
 ---
 # Platform log
 
@@ -18,6 +18,35 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-27: daily run, a quiet day, and two tests that luck decides
+
+One day since the run of 2026-12-26. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens or speeds up anything.** Two briefs are under "Start now", both about our own work: a test of the farm and one of the evening pass or fail on Roblox by chance, and the nightly random games found two faults in `rivet.act`, both still there. The crypt's three tests of 2026-12-26 still fail, and their brief waits. No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751, the compiler on Rust 1.101.0 and `api.txt` at `0.751.0.7511605`. No line of the reference is wrong.
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 301 pull requests have a head ref and 106 a merge ref, as on 2026-12-26. The only new commit is PR 301's, a row below. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live counts unchanged: 747 10 of 31, 748 4 of 41, 749 3 of 28, 750 3 of 58, 751 2 of 28. | The release notes category; each page's `__NEXT_DATA__` JSON. |
+| Announcements | No new topic. Five earlier ones have a reply since the last run, none from Roblox staff; no first post was edited and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic and no new reply; the export beta's first post (t/4988432) is unchanged since 2026-12-02. | The Luau category, `t/<id>.json`. |
+| Roblox API changes | The newest is still `0.751.0.7511605`: "No changes". | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players still `0.751.0.7511605`, the tracker still at `5537d49`. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. | `git ls-remote`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| What only Studio has | All eight betas of the list are still betas, by their posts and their flags. | `tools/studio-only.py --new`. |
+| Roblox's traps | Not due: asked last on 2026-12-25, next on 2027-01-01. | `tools/traps.py --due --write`. |
+| Today's server | Roblox **0.751.0.7511605**, as on 2026-12-26. The evening's run alone named a newer build, `0.751.403.7511608`, which neither the client tracker nor the API changes have; asked four times, `version()` said `0.751.0.7511605`. 36 programs ran their tests there: 33 pass whole. The farm passes 116 of 117: "a magazine is fired in two and a quarter seconds" allows 138 steps and took 139 in 5 of 8 runs, and it takes 138 on the stand-in too. The evening passes 99 of 100: in "whoever is hit keeps down" the man picked to fall had nobody within 9 metres. It failed again in one of three runs on `0.751.0.7511605`, so the newer build isn't the cause. The crypt passes 84 of 87; the three that fail are those of 2026-12-26. The stand-in's probe: 199 calls, 0 differ. | The steps of `tools/roblox-watch.py --api`, its games three at a time; [roblox-checks.tsv](roblox-checks.tsv). |
+| Open Cloud and Creator Hub | creator-docs moved from `83b1fed` to `c8bbcdb` (2026-12-26): forum and video listings only, no page and no endpoint. No page yet for the week of 2026-12-21 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`; each page with `.md`. |
+| Roblox's index for AI tools | Still of 2026-12-15, with the same 17 features and statuses. | `best-practices.json`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4`, luau-lsp `1.71.0` (`HEAD` still `e908806`), Alloy `v0.2.1` and `v0.3.0-rc.2` (`3e4db56`), roblox-ts `3.0.0` (npm; `HEAD` still `d850993`), `@flamework/core` `1.3.2` (npm). pesde has unreleased commits, rows below. | `git ls-remote --tags --refs`; the npm registry. |
+| Libraries in the benchmarks | 40 repositories, 0 unreadable. Only NevermoreEngine is past its commit in `commits.json`, still at `0a4956c`, read on 2026-12-22. | `git ls-remote HEAD` against `bench/targets/repos/commits.json`. |
+| Rust | **1.101.0** is still the newest, in `channel-rust-stable.toml` dated 2026-12-24; the compiler is on it. | The channel file. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-26 | [RFC PR 301](https://github.com/luau-lang/rfcs/pull/301), updated | One comment in an example of `objectof<T>` is worded anew. | Nothing for Rivet: the proposal is the one read on 2026-12-26, and Rivet writes no Luau classes. |
+| 2026-12-26 | [pesde `4c0cabb`, not released](https://github.com/pesde-pkg/pesde/commit/4c0cabb) | The registry refuses to mark a package as deprecated without a reason. | Nothing for Rivet: it has no registry of its own. |
+| 2026-12-26 | [pesde `36d79ac`, not released](https://github.com/pesde-pkg/pesde/commit/36d79ac) | Whoever publishes can leave the registry an email address, the members of a scope can carry names beside their keys, and a locked key can't publish. | A rival moved (pain 34): the safety of its registry, not how a game takes a package; read again at its release. |
 
 ### 2026-12-26: daily run, two class proposals, and a post on materials the watch had missed
 
