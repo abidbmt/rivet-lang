@@ -470,3 +470,18 @@ jobs:
       - name: Neovim itself, with Rivet's plugin, on a copy of the editor game
         if: env.SKIP == ''
         run: NVIM="$RUNNER_TEMP/nvim/nvim-linux-x86_64/bin/nvim" editors/nvim/test/run.sh
+
+  # One name for all of the above, since the names of `tests` change with a pull request. The ruleset on main lets
+  # nothing in without this name, so a job that is added above is added to `needs` here.
+  all:
+    name: all tests
+    needs: [tests, lint, editor, neovim]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Whether each of them passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
