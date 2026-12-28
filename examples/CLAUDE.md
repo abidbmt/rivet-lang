@@ -38,9 +38,9 @@ $rivet test farm --roblox             # all its tests on a real server, once: fi
 8. **Realistic means the real thing,** people and machines on film or in a study, not another game, which shows moves bigger and faster than they are. Gather many real examples of it done in earnest before you build it, infer what they share and how far they vary, and lay ours among them from two sides: `../tools/among.py`. The goal isn't to take one of them and make it identical. If what you measure against can be read (a mod, an open simulator), read how it works before you tune: its license first, then its three largest differences to ours. Take its code or shapes only if the license lets us, and name the maker.
 9. **A program that plays finds what is broken.** It never says that something is fun. Feel starts from the last build the owner liked. Where something has to be real, three versions far apart are laid side by side, not one number moved.
 10. **A weak device never makes a good machine's game plainer.** It draws less.
-11. **One fault is the start of a search.** Look for its like in the whole game. What belongs to a game that rests goes on its list.
+11. **One fault is the start of a search.** Look for its like in the whole game, and for what else breaks the same rule: a hedge that hides nobody is also a question about grass, smoke and the dark. What belongs to a game that rests goes on its list.
 
-The large games lie in one invented country, today or in the near future: no real country's name, flag, war or date.
+The large games lie in one invented country, today or in the near future: no real country's name, flag, war or date. That is Claude's guard, since Roblox takes real conflicts down ([games.md](../games.md), "The war is invented"): if the owner wants one, say so, and build it in a copy.
 
 ## Before the owner gets it
 

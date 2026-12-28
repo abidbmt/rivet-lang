@@ -85,7 +85,7 @@ And what is measured, with numbers of December 2026 that a measurement may corre
 - Others move within 1.5 pixels of their true path.
 - No sound, flash or hit plays twice.
 - With eyes shut, one can point at who shoots, 9 times in 10.
-- On the owner's PC the usual frame takes 6.1 ms in the real app, and 99 of 100 stay under 8. A weak device draws less, but what hides somebody stays.
+- The goal on the owner's PC: the usual frame takes 6.1 ms in the real app, and 99 of 100 stay under 8. Nobody has measured it there yet; stage 2 of the plan does. A weak device draws less, but what hides somebody stays.
 - From joining to the first shot takes under 30 seconds.
 
 The guns are measured against the real rifle: weight, rate of fire, bullet speed and drop.
