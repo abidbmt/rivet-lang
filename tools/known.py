@@ -32,6 +32,7 @@ ASKED = (
     ("counter notice name address", "platform/roblox.md"),
     ("asset draft upload", "platform/finds.md"),
     ("glow window studio", "examples/CLAUDE.md"),
+    ("game public strangers", "docs/guides/shipping.md"),
 )
 
 

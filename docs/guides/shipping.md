@@ -40,6 +40,19 @@ $ rivet publish my-game 126266032320624
 
 It needs an Open Cloud API key for the place's game, in `$ROBLOX_API_KEY`.
 
+## Before strangers play
+
+A game is yours and your invited friends' alone until you open it, on the Creator Dashboard under Publish settings, Manage Audience. Go through this first, since some of it takes days:
+
+- **Who can come in.** Roblox lets a new public game in front of [players of 16 and over](https://create.roblox.com/docs/production/publishing/publish-games-and-places) whose age was checked. For it your account is at least two days old, your own age is checked, and you have answered whether the game is for adults alone. Younger players need more: two-step sign-in, your ID if you are 18 or over, all the questions about the content, two months of Roblox Plus or Premium or a fee, and Roblox's look at the game. For ten friends of your age the Playtest tab does, and nothing is public. The Friends option lets in all of your friends and nobody else.
+- **What it shows.** Answer the [questions about the content](https://create.roblox.com/docs/production/promotion/content-maturity) by what the game draws and not from memory: a wrong answer can cost the game and the account. Search the code for blood first. What `rivet.hands` draws where a bullet strikes somebody, `wounds`, is dust and dark red.
+- **What players type.** A name, a sign or a wish goes [through Roblox's filter](text.md#what-a-player-typed), or Roblox takes the game down.
+- **Whose work is in it.** `rivet assets my-game --check` asks Roblox about every file, and [the Credits page](settings.md) names the makers.
+- **A slow machine.** The first picture [stands whole](loading.md) on a phone too, and somebody has tried it on one.
+- **More players than fit.** Join as one more than the server takes, and see where they land.
+- **Saves.** From now on [other people's progress](saving.md) hangs on each build. Put it up with `--restart` when a save changed, and keep the build before it.
+- **Afterwards.** Read `rivet errors` the same evening. To close the game again, take the public access away in the same place.
+
 ## Sending somebody away
 
 When others play your game, you want to be able to throw out who spoils it, from inside the game. One line on the server:
