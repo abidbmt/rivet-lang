@@ -315,7 +315,10 @@ if on_client then
 				input.UserInputState = Enum.UserInputState.End
 				let_go()
 			elseif what == "press" then
-				inside.fire(gui.Panel:FindFirstChild(on, true), "Activated")
+				-- Named twice, it is a double-click.
+				for name in string.gmatch(on, "%S+") do
+					inside.fire(gui.Panel:FindFirstChild(name, true), "Activated")
+				end
 			elseif what == "buttons" then
 				local texts = {}
 				for _, name in { "Keep", "Back", "Send" } do

@@ -309,10 +309,19 @@ function Panel.draw(root: Instance, tools)
 				Text = name,
 			}, low, clicked)
 		end
-		-- Until when a second press on Send sends, and what it said last.
-		local sure, sent = 0, nil
+		-- When Send was pressed once, and for which numbers; and what was sent.
+		-- A second press in the next 4 seconds sends, unless it is the other
+		-- half of a double-click or the numbers are others by then.
+		local pressed, asked, sent = 0, nil, nil
+		local function sure(): boolean
+			return asked == state.seq and os.clock() - pressed < 4
+		end
+		-- With the game's own playing, what is tried isn't what one sees.
+		local function shown(): boolean
+			return state.playing == "yours"
+		end
 		local keep = third("Keep", 0, function()
-			if state.tried > 0 then
+			if state.tried > 0 and shown() then
 				tools.ask("/keep", {})
 			end
 		end)
@@ -323,13 +332,13 @@ function Panel.draw(root: Instance, tools)
 		end)
 		local send_it
 		send_it = third("Send", 2, function()
-			if state.turned == 0 then
+			if state.turned == 0 or not shown() then
 				return
-			elseif os.clock() > sure then
-				sure = os.clock() + 4
+			elseif not sure() then
+				pressed, asked = os.clock(), state.seq
 				task.delay(4.1, foot)
-			else
-				sure, sent = 0, state.seq
+			elseif os.clock() - pressed > 0.6 then
+				asked, sent = nil, state.seq
 				tools.ask("/send", {})
 			end
 			foot()
@@ -339,16 +348,17 @@ function Panel.draw(root: Instance, tools)
 				made.TextColor3 = if now then c.text else c.dim
 				made.AutoButtonColor = now
 			end
-			ready(keep, state.tried > 0)
-			keep.BackgroundColor3 = if state.tried > 0 then c.on else c.button
+			local can = state.tried > 0 and shown()
+			ready(keep, can)
+			keep.BackgroundColor3 = if can then c.on else c.button
 			keep.Text = if state.tried == 0 and state.turned > 0 then "Kept" else "Keep"
 			ready(back, state.undo or state.turned > 0 or state.tried > 0)
 			back.Text = if state.undo
 				then "Undo"
 				elseif state.tried > 0 and state.kept > 0 then "Back to kept"
 				else "Back to the game's"
-			ready(send_it, state.turned > 0)
-			local asks = state.turned > 0 and os.clock() < sure
+			ready(send_it, state.turned > 0 and shown())
+			local asks = state.turned > 0 and shown() and sure()
 			send_it.BackgroundColor3 = if asks then c.other else c.button
 			send_it.TextColor3 = if asks then Color3.new(0, 0, 0) else send_it.TextColor3
 			send_it.Text = if asks
@@ -384,6 +394,12 @@ function Panel.draw(root: Instance, tools)
 	local sending = {}
 	local function send(item, value: number, done: boolean)
 		state.values[item.n] = value
+		if own and done then
+			-- At once: Keep or Back may be pressed right after.
+			sending[item.n] = nil
+			tools.ask("/number", { code = item.code, n = item.n, value = value, done = true })
+			return
+		end
 		local waiting = sending[item.n]
 		sending[item.n] = { value = value, done = done }
 		if waiting then

@@ -18,13 +18,13 @@ local SAID = HttpService:JSONDecode(RIVET_SAID)
 
 local began = os.clock()
 local ours: { number } = SAID.values
--- What is tried, what Keep kept of it, and both before the last Back.
+-- What is tried, what Keep kept of it, and both as they were before Back.
 local yours = table.clone(ours)
 local kept = table.clone(ours)
 local before: { yours: { number }, kept: { number } }? = nil
 local playing = "ours"
 local seq = 1
-local lines = 0
+local lines, sends = 0, 0
 
 local function text(value: number): string
 	return string.format("%.10g", value)
@@ -53,6 +53,12 @@ local function apart_from(one: { number }, other: { number }): number
 	return count
 end
 
+-- Back goes one step at a time, to what is kept and then to the game's own.
+-- There it has no further to go, and takes itself back.
+local function undoes(): boolean
+	return before ~= nil and apart_from(yours, ours) == 0
+end
+
 local event = Instance.new("RemoteEvent")
 event.Name = "RivetSliders"
 
@@ -76,7 +82,7 @@ local function state(): string
 		tried = apart_from(yours, kept),
 		kept = apart_from(kept, ours),
 		turned = apart_from(yours, ours),
-		undo = before ~= nil,
+		undo = undoes(),
 	})
 end
 
@@ -115,11 +121,10 @@ event.OnServerEvent:Connect(function(player: Player, path: any, body: any)
 		playing = "yours"
 		put()
 	elseif path == "/back" then
-		-- To what is kept, from there to the game's own, and a slip undone.
-		if before then
+		if before and undoes() then
 			yours, kept, before = before.yours, before.kept, nil
 		else
-			before = { yours = yours, kept = kept }
+			before = before or { yours = yours, kept = kept }
 			if apart_from(yours, kept) == 0 then
 				kept = table.clone(ours)
 			end
@@ -128,9 +133,11 @@ event.OnServerEvent:Connect(function(player: Player, path: any, body: any)
 		playing = "yours"
 		put()
 	elseif path == "/send" then
+		-- Which press it was: a later one says it all again, and counts.
+		sends += 1
 		for n, value in yours do
 			if value ~= ours[n] then
-				say(`sent=1 file={SAID.files[n]} name={SAID.names[n]} to={text(value)} ours={text(ours[n])}`)
+				say(`sent={sends} file={SAID.files[n]} name={SAID.names[n]} to={text(value)} ours={text(ours[n])}`)
 			end
 		end
 	end

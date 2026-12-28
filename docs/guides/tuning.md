@@ -116,8 +116,8 @@ In play, a small line says the keys. **I** opens the panel, with a button for ev
 | Button | What it does |
 |---|---|
 | **Keep** | What is tried so far is kept, so that the next try can go back to it. |
-| **Back** | A try goes back to what is kept, and from there to the game's own numbers. Pressed by accident, **Undo** stands in its place. |
-| **Send to Claude** | Asks once more, "Send 3 numbers?", and then writes them down for whoever builds the game. |
+| **Back** | A try goes back to what is kept, and from there to the game's own numbers. There the button says **Undo**, for a press by accident. |
+| **Send to Claude** | Asks once more, "Send 3 numbers?", and then writes them down for whoever builds the game. Like Keep, it does nothing while the game's own numbers play. |
 
 All of it lasts until they stop playing: a file that is opened in Studio can't be changed by its own game. So a number that should stay is sent, or typed into the game's file.
 
@@ -127,7 +127,7 @@ Nothing is written down before that. Sent, each number that isn't the game's is 
 RIVET-HERE 1766650000-number3 number 0/0 game=coins version=code-9f3a61c07be2d584 sent=1 file=main.rivet name=FALL to=20 ours=12 at=41.3
 ```
 
-`ours` is what the game came with, and `at` the seconds since the match began. `version` is the workspace's attribute `Version`, when the game sets one, and otherwise a name for the code that every change to it changes.
+`sent` counts the presses on Send, and the last one holds. `ours` is what the game came with, and `at` the seconds since the match began. `version` is the workspace's attribute `Version`, when the game sets one, and otherwise a name for the code that every change to it changes.
 
 The panel runs in Studio alone. Should such a place ever be published, no player sees it, but its numbers are read from a table all the same, so publish with `rivet publish`.
 

@@ -136,15 +136,19 @@ def spans(kept):
 
 
 def list_them(found):
+    tried = 0
     for name, parts in found.items():
         # A slider that was only tried is its player's own. Builds until 28 December 2026 printed those too.
-        if "number" in parts and "sent=1" not in parts["number"]["about"].split():
+        if "number" in parts and " sent=" not in parts["number"]["about"]:
+            tried += 1
             continue
         when = time.strftime("%d %B, %H:%M:%S UTC", time.gmtime(int(name.split("-")[0])))
         says = [f"{kind}: {part['about']}" for kind, part in parts.items() if kind != "word"]
         if "word" in parts:
             says.append("in words: " + whole(parts["word"]).decode())
         print(f"{name}  {when}  " + "  ".join(says))
+    if tried:
+        print(f"{tried} lines are of sliders that were only tried and not sent. They are left out.")
 
 
 def literal(name, data):

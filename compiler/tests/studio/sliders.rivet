@@ -75,14 +75,30 @@ test("a player turns the few numbers of a place with sliders") {
     expect(await buttons() == "Keep | Back to kept | Send to Claude")
     expect(await does("press Back") == "panel: {fast}")
     expect(values() == after)
+    expect(await buttons() == "Kept | Back to the game's | Send to Claude")
+
+    -- From what is kept it goes on to the game's own, and one press takes both back.
+    expect(await does("press Back") == "panel: {few}")
+    expect(await buttons() == "Keep | Undo | Send to Claude")
+    expect(await does("press Back") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=9")
+    expect(await buttons() == "Keep | Back to kept | Send to Claude")
+    expect(await does("press Back") == "panel: {fast}")
+
+    -- While the game's own play, nothing unseen is kept or sent.
+    expect(await does("drag Coin.worth") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=9")
+    expect(await does("Y") == "panel: {few}")
+    expect(await does("press Keep") == "panel: {few}")
+    expect(await buttons(press: "Send") == "Keep | Back to kept | Send to Claude")
+    expect(await does("press Back") == "panel: {fast}")
 
     -- Nothing was written so far. Send asks first, and forgets the first press after a while.
     expect(printed() == "")
     let _ = await does("press Send")
     expect(printed() == "")
-    expect(await buttons() == "Kept | Undo | Send to Claude")
-    expect(await buttons(press: "Send") == "Kept | Undo | Send 1 number?")
-    expect(await buttons(press: "Send") == "Kept | Undo | Sent")
+    expect(await buttons() == "Kept | Back to the game's | Send to Claude")
+    expect(await buttons(press: "Send Send") == "Kept | Back to the game's | Send 1 number?")
+    expect(printed() == "")
+    expect(await buttons(press: "Send") == "Kept | Back to the game's | Sent")
     expect(printed() == "number1 number 0/0 game=numbers version=code-RIVET_CODE sent=1 file=main.rivet name=SPEED to=30 ours=10")
 
     -- Closed, the game's one small line says which are played.
