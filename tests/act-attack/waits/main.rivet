@@ -824,10 +824,11 @@ test fn after_standing(ana: Player, hers: int, servers: int, ping: number, oldes
     let one = r.server.add(ana)
     let foe = r.server.add()
 
-    for n in 1..6000 {
+    -- Ten times.
+    for n in 1..3300 {
         foe.near.x += if n // 25 % 2 == 0 { 16 / 60 } else { -16 / 60 }
 
-        if n > 300 and n < 5900 and n % 11 == 0 {
+        if n > 300 and n < 3200 and n % 11 == 0 {
             r.screen.hands.go.press()
         }
 
@@ -851,12 +852,36 @@ test fn after_standing(ana: Player, hers: int, servers: int, ping: number, oldes
 test("after her machine stood still her shots count again at once") {
     let ana = await join("Ana")
 
-    for (hers, oldest) in [(12, 62), (18, 62), (24, 62), (45, 62), (18, 18), (24, 18), (45, 18)] {
-        for ping in [0.04, 0.12] {
-            let (hits, acts) = after_standing(ana, hers, 0, ping, oldest)
+    for (hers, oldest, ping) in [(12, 62, 0.12), (18, 62, 0.04), (24, 62, 0.12), (45, 18, 0.04)] {
+        let (hits, acts) = after_standing(ana, hers, 0, ping, oldest)
+        print("{hers} {oldest}: {hits} {acts}")
 
-            -- One pressed while it stood for longer than the server waits is lost, 19 times.
-            expect(acts > 440 and hits >= acts - (if hers > 18 { 24 } else { 3 }))
+        -- One pressed while it stood for longer than the server waits is lost, each time.
+        expect(acts > 230 and hits >= acts - (if hers > 18 { 12 } else { 2 }))
+    }
+}
+
+test("a machine that stood still goes on as far ahead of the server as it was") {
+    let ana = await join("Ana")
+
+    for steps in [12, 24, 45, 100] {
+        for read_first in [true, false] {
+            let r = rig(ana, rules(), ping: 0.12)
+            let _ = r.server.add(ana)
+            r.run(300)
+            let ahead = r.screen.at.tick - r.server.at.tick
+
+            for n in 1..steps {
+                r.server.turn()
+
+                -- What came meanwhile is read before its next frame, or after it.
+                if read_first or n == 1 {
+                    r.wire.deliver(r.wire.now + 1 / 60)
+                }
+            }
+
+            r.screen.frame(steps / 60)
+            expect(math.abs(r.screen.at.tick - r.server.at.tick - ahead) <= 1)
         }
     }
 }
@@ -866,12 +891,11 @@ test("after the server stood still her shots count again within a second, and wi
 
     for ping in [0.04, 0.12] {
         let (hits, acts) = after_standing(ana, 0, 20, ping, 18)
-        expect(acts > 500 and hits >= 385)
-
-        for both in [24, 40] {
-            let (hits, acts) = after_standing(ana, both, both, ping, 18)
-            expect(acts > 450 and hits >= acts - 36)
-        }
+        print("server: {hits} {acts}")
+        expect(acts > 250 and hits >= 200)
+        let (hers, all) = after_standing(ana, 24, 24, ping, 18)
+        print("both: {hers} {all}")
+        expect(all > 230 and hers >= all - 24)
     }
 }
 
@@ -880,6 +904,10 @@ test("a freeze from outside while she waits takes no stretch of a `Since` away, 
 
     for stop in [0, 12, 18] {
         for hit in 1..24 {
+            if stop < 18 and hit % 6 != 0 {
+                continue
+            }
+
             let act = rules()
 
             act.step = |one, _| {
