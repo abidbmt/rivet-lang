@@ -55,6 +55,7 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 ## GitHub's checks
 
 - **`tests`** runs on every pull request and merge. On main alone it plays each game's tests whole and at each level of the compiler; a pull request plays an untouched game's for five seconds each, and one of games or pages skips the parts that never read it (`needed.sh`). The crypt plays itself at random in each of them, and so does a big game that a pull request changes (`compiler/tests/plays.rs`). **`grammar`** runs when the grammar or the parser changes, and once a day. **`release`** runs on Windows, macOS and Linux, once a day when main changed. **`broken`** breaks one game on purpose each night and lists what its tests missed.
+- **`all tests`** is one name for every job of `tests`, whose own names change from one pull request to the next. The ruleset on main asks for this name and lets nobody delete main or force-push to it. A new job goes into its `needs`.
 - **Main is checked at its newest merge,** and at the first of each ten minutes. `land.py` waits for main's own checks on your merge, or says that a newer one's speak for it.
 - **GitHub Actions is free only while the repository is public.** If it is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `check.sh` is the check, and `release-build.sh` builds the zips for all three systems in a container.
 
