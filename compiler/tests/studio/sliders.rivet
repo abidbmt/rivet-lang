@@ -20,38 +20,91 @@ fn printed() -> string {
     }).join("\n")
 }
 
+-- What Keep, Back and Send say, soon after one was pressed.
+fn buttons(press: string? = nil) -> string {
+    let pressed = (ReplicatedStorage.FindFirstChild("Pressed") as? StringValue)!
+
+    if press != nil {
+        pressed.Value = "press {press}"
+        await task.wait(1.2)
+    }
+
+    pressed.Value = "buttons"
+    await task.wait(1)
+    (ReplicatedStorage.FindFirstChild("Shown") as? StringValue)!.Value
+}
+
 test("a player turns the few numbers of a place with sliders") {
     let ana = await join("Ana")
     await task.wait(3)
     let before = "10 20 10 5 45 20 0.5 11 -0.25"
     let after = "30 60 30 5 45 20 0.5 11 -0.25"
     let few = "GUNS[1].damage=45 SPEED=10 Coin.worth=5"
+    let fast = "GUNS[1].damage=45 SPEED=30 Coin.worth=5"
     expect(await does("look") == "I: sliders: {few}")
     expect(await does("Y") == "I: sliders: {few}")
     expect(values() == before)
-    expect(printed() == "")
     expect(await does("I") == "panel: {few}")
+    expect(await buttons() == "Keep | Back to the game's | Send to Claude")
+
+    -- With nothing turned, no button does anything.
+    for name in ["Keep", "Back", "Send"] {
+        expect(await does("press {name}") == "panel: {few}")
+    }
+
+    expect(await buttons() == "Keep | Back to the game's | Send to Claude")
 
     -- To the slider's right end, with the match going on.
-    expect(await does("drag SPEED") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
+    expect(await does("drag SPEED") == "panel: {fast}")
     expect(values() == after)
-
-    expect(printed() == "number1 number 0/0 game=numbers version=code-RIVET_CODE file=main.rivet name=SPEED from=10 to=30 ours=10")
 
     -- Ours, and theirs again.
     expect(await does("Y") == "panel: {few}")
     expect(values() == before)
-    expect(await does("Y") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
+    expect(await does("Y") == "panel: {fast}")
     expect(values() == after)
 
-    let went = printed()
-    expect(string.find(went, "number2 number 0/0 game=numbers version=code-RIVET_CODE plays=ours\n", 1, true) != nil)
-    expect(string.find(went, "number3 number 0/0 game=numbers version=code-RIVET_CODE plays=yours", 1, true) != nil)
+    -- A try goes back, a slip is undone, and what is kept stays when another try goes back.
+    expect(await does("press Back") == "panel: {few}")
+    expect(values() == before)
+    expect(await buttons() == "Keep | Undo | Send to Claude")
+    expect(await does("press Back") == "panel: {fast}")
+    expect(await does("press Keep") == "panel: {fast}")
+    expect(await buttons() == "Kept | Back to the game's | Send to Claude")
+    expect(await does("drag Coin.worth") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=9")
+    expect(await buttons() == "Keep | Back to kept | Send to Claude")
+    expect(await does("press Back") == "panel: {fast}")
+    expect(values() == after)
+    expect(await buttons() == "Kept | Back to the game's | Send to Claude")
 
-    -- The player's own side has them too, and nobody is put right.
+    -- From what is kept it goes on to the game's own, and one press takes both back.
+    expect(await does("press Back") == "panel: {few}")
+    expect(await buttons() == "Keep | Undo | Send to Claude")
+    expect(await does("press Back") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=9")
+    expect(await buttons() == "Keep | Back to kept | Send to Claude")
+    expect(await does("press Back") == "panel: {fast}")
+
+    -- While the game's own play, nothing unseen is kept or sent.
+    expect(await does("drag Coin.worth") == "panel: GUNS[1].damage=45 SPEED=30 Coin.worth=9")
+    expect(await does("Y") == "panel: {few}")
+    expect(await does("press Keep") == "panel: {few}")
+    expect(await buttons(press: "Send") == "Keep | Back to kept | Send to Claude")
+    expect(await does("press Back") == "panel: {fast}")
+
+    -- Nothing was written so far. Send asks first, and forgets the first press after a while.
+    expect(printed() == "")
+    let _ = await does("press Send")
+    expect(printed() == "")
+    expect(await buttons() == "Kept | Back to the game's | Send to Claude")
+    expect(await buttons(press: "Send Send") == "Kept | Back to the game's | Send 1 number?")
+    expect(printed() == "")
+    expect(await buttons(press: "Send") == "Kept | Back to the game's | Sent")
+    expect(printed() == "number1 number 0/0 game=numbers version=code-RIVET_CODE sent=1 file=main.rivet name=SPEED to=30 ours=10")
 
     -- Closed, the game's one small line says which are played.
-    expect(await does("I") == "I: sliders   Y: yours: GUNS[1].damage=45 SPEED=30 Coin.worth=5")
+    expect(await does("I") == "I: sliders   Y: yours: {fast}")
+
+    -- The player's own side has them too, and nobody is put right.
     ask(ana)
     await task.wait(1)
     let (theirs, _) = told

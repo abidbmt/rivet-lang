@@ -279,8 +279,9 @@ local plugin = {
 local server_storage = real:GetService("ServerStorage")
 local store = real:GetService("ReplicatedStorage")
 if on_client then
-	-- The test presses a key, and drags a number's slider, by naming it in
-	-- `Pressed`; what the player then sees is said in Studio's output.
+	-- The test presses a key or a button, and drags a number's slider, by
+	-- naming it in `Pressed`; what the player then sees is said in Studio's
+	-- output.
 	task.spawn(function()
 		local pressed = store:WaitForChild("Pressed")
 		pressed:GetPropertyChangedSignal("Value"):Connect(function()
@@ -313,6 +314,18 @@ if on_client then
 				end
 				input.UserInputState = Enum.UserInputState.End
 				let_go()
+			elseif what == "press" then
+				-- Named twice, it is a double-click.
+				for name in string.gmatch(on, "%S+") do
+					inside.fire(gui.Panel:FindFirstChild(name, true), "Activated")
+				end
+			elseif what == "buttons" then
+				local texts = {}
+				for _, name in { "Keep", "Back", "Send" } do
+					table.insert(texts, gui.Panel:FindFirstChild(name, true).Text)
+				end
+				store.Shows:FireServer(table.concat(texts, " | "))
+				return
 			elseif what ~= "look" then
 				held.LeftShift = on == "Shift"
 				fire("key", { UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode[what] })

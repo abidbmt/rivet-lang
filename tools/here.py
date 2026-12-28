@@ -20,7 +20,7 @@ Its seconds are the request's own, from the words of its `From:` line on. What t
 opens: what stood on the player's screen then is in told.txt, with who shot whom, from where, and each error.
 
 How a line in the log is made stands in framework/here.rivet, above `print_part`. A short one of another kind, such as a
-number that was moved, is listed as it is.
+number that was sent from the sliders, is listed as it is.
 
 It needs no Studio: the game's own code runs on Rivet's stand-in server. Everybody goes where they went, the player's own
 soldier is led by the hands it had, through the rules, and the camera stands where it stood. The lines that begin with
@@ -136,12 +136,19 @@ def spans(kept):
 
 
 def list_them(found):
+    tried = 0
     for name, parts in found.items():
+        # A slider that was only tried is its player's own. Builds until 28 December 2026 printed those too.
+        if "number" in parts and " sent=" not in parts["number"]["about"]:
+            tried += 1
+            continue
         when = time.strftime("%d %B, %H:%M:%S UTC", time.gmtime(int(name.split("-")[0])))
         says = [f"{kind}: {part['about']}" for kind, part in parts.items() if kind != "word"]
         if "word" in parts:
             says.append("in words: " + whole(parts["word"]).decode())
         print(f"{name}  {when}  " + "  ".join(says))
+    if tried:
+        print(f"{tried} lines are of sliders that were only tried and not sent. They are left out.")
 
 
 def literal(name, data):

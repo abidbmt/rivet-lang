@@ -58,6 +58,7 @@ side.Name = "Panel"
 -- High up, under Roblox's own buttons: what one watches stands lower.
 side.AnchorPoint = Vector2.new(1, 0)
 side.Position = UDim2.new(1, -12, 0, 64)
+side.Size = UDim2.new(0, 440, 1, -76)
 side.Text = ""
 side.AutoButtonColor = false
 side.BorderSizePixel = 0
@@ -65,6 +66,9 @@ side.Modal = true
 side.Visible = false
 side.Parent = gui
 Panel.free(side)
+
+local most = Instance.new("UISizeConstraint")
+most.Parent = side
 
 local event: RemoteEvent
 local playing, turned = "ours", false
@@ -83,13 +87,12 @@ local show = Panel.draw(side, {
 	key = function(): string
 		return COMPARE.Name
 	end,
-	-- As high as the few need; all of them take the screen's height.
+	-- As high as the few need, and never higher than the screen: the buttons
+	-- stand at its foot. All of them take the screen's height.
 	few = function(count: number?)
-		side.Size = if count
-			then UDim2.fromOffset(400, 100 + count * Panel.FEW)
-			else UDim2.new(0, 440, 1, -76)
+		most.MaxSize = Vector2.new(440, if count then 134 + count * Panel.FEW else math.huge)
 	end,
-	note = "What you turn is written to Studio's log, for us.",
+	note = "Lasts until you stop. Claude gets only what you send.",
 })
 write_line()
 show(first)

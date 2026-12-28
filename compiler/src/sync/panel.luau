@@ -6,7 +6,8 @@
 --
 -- A place made with `rivet place --sliders` has it too, with no `rivet dev`:
 -- there it shows the few numbers the game chose, by their plain names, and
--- the others behind a button (compiler/src/tune/sliders.rs).
+-- the others behind a button (compiler/src/tune/sliders.rs). Below them are
+-- three buttons: Keep, Back, and Send, which asks once more before it does.
 
 local Panel = {}
 
@@ -80,6 +81,11 @@ function Panel.take(state, said)
 	state.due = said.due
 	state.other = said.other
 	state.compares = said.other ~= nil
+	-- Of a place with sliders: how many numbers are tried and not kept, how
+	-- many kept ones and how many of all aren't the game's, and whether the
+	-- last Back can be undone.
+	state.tried, state.kept, state.turned = said.tried or 0, said.kept or 0, said.turned or 0
+	state.undo = said.undo == true
 	if said.list then
 		state.list = said.list
 		state.listed = said.listed
@@ -273,6 +279,7 @@ function Panel.draw(root: Instance, tools)
 		tools.ask("/compare", { one = true })
 	end)
 
+	local foot: () -> ()
 	if own then
 		label({
 			Name = "Which",
@@ -288,12 +295,83 @@ function Panel.draw(root: Instance, tools)
 			TextColor3 = c.dim,
 			Text = tools.note,
 		}, frame)
+
+		local low = make("Frame", {
+			Position = UDim2.new(0, 2 * PAD, 1, -2 * ROW - 14),
+			Size = UDim2.new(1, -4 * PAD, 0, ROW + 6),
+			BackgroundTransparency = 1,
+		}, frame)
+		local function third(name: string, place: number, clicked)
+			return button({
+				Name = name,
+				Position = UDim2.new(place / 3, if place == 0 then 0 else 4, 0, 0),
+				Size = UDim2.new(1 / 3, if place == 0 then -4 else -8, 1, 0),
+				Text = name,
+			}, low, clicked)
+		end
+		-- When Send was pressed once, and for which numbers; and what was sent.
+		-- A second press in the next 4 seconds sends, unless it is the other
+		-- half of a double-click or the numbers are others by then.
+		local pressed, asked, sent = 0, nil, nil
+		local function sure(): boolean
+			return asked == state.seq and os.clock() - pressed < 4
+		end
+		-- With the game's own playing, what is tried isn't what one sees.
+		local function shown(): boolean
+			return state.playing == "yours"
+		end
+		local keep = third("Keep", 0, function()
+			if state.tried > 0 and shown() then
+				tools.ask("/keep", {})
+			end
+		end)
+		local back = third("Back", 1, function()
+			if state.undo or state.turned > 0 or state.tried > 0 then
+				tools.ask("/back", {})
+			end
+		end)
+		local send_it
+		send_it = third("Send", 2, function()
+			if state.turned == 0 or not shown() then
+				return
+			elseif not sure() then
+				pressed, asked = os.clock(), state.seq
+				task.delay(4.1, foot)
+			elseif os.clock() - pressed > 0.6 then
+				asked, sent = nil, state.seq
+				tools.ask("/send", {})
+			end
+			foot()
+		end)
+		function foot()
+			local function ready(made, now: boolean)
+				made.TextColor3 = if now then c.text else c.dim
+				made.AutoButtonColor = now
+			end
+			local can = state.tried > 0 and shown()
+			ready(keep, can)
+			keep.BackgroundColor3 = if can then c.on else c.button
+			keep.Text = if state.tried == 0 and state.turned > 0 then "Kept" else "Keep"
+			ready(back, state.undo or state.turned > 0 or state.tried > 0)
+			back.Text = if state.undo
+				then "Undo"
+				elseif state.tried > 0 and state.kept > 0 then "Back to kept"
+				else "Back to the game's"
+			ready(send_it, state.turned > 0 and shown())
+			local asks = state.turned > 0 and shown() and sure()
+			send_it.BackgroundColor3 = if asks then c.other else c.button
+			send_it.TextColor3 = if asks then Color3.new(0, 0, 0) else send_it.TextColor3
+			send_it.Text = if asks
+				then `Send {state.turned} {if state.turned == 1 then "number" else "numbers"}?`
+				elseif sent == state.seq then "Sent"
+				else "Send to Claude"
+		end
 	end
 
 	local list = make("ScrollingFrame", {
 		Name = "List",
 		Position = UDim2.fromOffset(0, PAD + 2 * ROW + 16),
-		Size = UDim2.new(1, 0, 1, -(PAD + 2 * ROW + 16) - (if own then ROW + 4 else 0)),
+		Size = UDim2.new(1, 0, 1, -(PAD + 2 * ROW + 16) - (if own then 2 * ROW + 20 else 0)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 8,
@@ -316,6 +394,12 @@ function Panel.draw(root: Instance, tools)
 	local sending = {}
 	local function send(item, value: number, done: boolean)
 		state.values[item.n] = value
+		if own and done then
+			-- At once: Keep or Back may be pressed right after.
+			sending[item.n] = nil
+			tools.ask("/number", { code = item.code, n = item.n, value = value, done = true })
+			return
+		end
 		local waiting = sending[item.n]
 		sending[item.n] = { value = value, done = done }
 		if waiting then
@@ -614,6 +698,9 @@ function Panel.draw(root: Instance, tools)
 		only.Visible = state.compares and not own
 		only.Text = `keep only {state.playing}`
 		restart.BackgroundColor3 = if state.due then c.on else c.button
+		if own then
+			foot()
+		end
 		-- A held slider keeps its row: the new list waits until it is let go.
 		if drawn ~= state.list and pulled == nil then
 			draw()
