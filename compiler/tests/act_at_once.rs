@@ -179,6 +179,13 @@ fn faults_it_once_had() {
     assert!(passed, "{said}");
 }
 
+/// `tests/act-attack/waits`: what waits for a player's hands leaves everybody and everything else alone.
+#[test]
+fn waiting_for_hands() {
+    let (passed, said) = play_at(PERFECT, "tests/act-attack/waits");
+    assert!(passed, "{said}");
+}
+
 /// `tests/act-attack/lies`: a machine that lies gains no more than the page says.
 #[test]
 fn a_machine_that_lies() {
@@ -207,7 +214,7 @@ fn random_games() {
 #[test]
 fn wrong_steps_are_told() {
     let (passed, said) = play(PERFECT, "stops");
-    assert!(!passed && said.contains("0 passed, 7 failed"), "{said}");
+    assert!(!passed && said.contains("0 passed, 8 failed"), "{said}");
     for part in [
         "gave another `near.x`",
         "a step on a player's side changed `near.x` of thing 2",
@@ -216,6 +223,7 @@ fn wrong_steps_are_told() {
         "her screen has 1 of 1 things, and x is 5 of 5",
         "the others were 2 steps behind at most, and 0 are wrong once it is over",
         "what the server alone knew was wrong for 1 step",
+        "while hers waited long, the others did 200 steps of 200",
     ] {
         assert!(said.contains(part), "no `{part}` in:\n{said}");
     }

@@ -1329,7 +1329,7 @@ fn weight_of(move: Move) -> number {
 
 -- How many seconds ago it was what the player's screen showed as they acted.
 fn behind[N, O, K, H, E](at: Step[N, O, K, H, E]) -> number {
-    (at.tick - math.floor(at.view)) / RATE
+    (at.newest() - math.floor(at.view)) / RATE
 }
 
 -- The place of the first move with a button of its own that is pressed.

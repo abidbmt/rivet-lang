@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing, ThingKind}
 
 -- Steps that are wrong on purpose. Every test here must fail with what its name says:
 -- `compiler/tests/act_at_once.rs` reads the report.
@@ -281,4 +281,64 @@ test("a player's other things are put right while one stops with an error") {
     }
 
     print("what the server alone knew was wrong for {worst} step")
+}
+
+test("an error in the `place` or `kind` of one that waits for its player's hands stops nobody else") {
+    let ana = await join("Ana")
+    var least = 1000
+    var waited = 0
+
+    for of_kind in [false, true] {
+        var broken = 0
+
+        let act = rules(|one, _| { one.near.x += 1 })
+
+        act.place = |one| {
+            if one.id == broken and not of_kind {
+                error("no such place")
+            }
+
+            CFrame(one.near.x, 0, 0)
+        }
+
+        act.kind = |one| {
+            if one.id == broken and of_kind {
+                error("no such kind")
+            }
+
+            ThingKind.Person
+        }
+
+        let server = host(act)
+        let screen = screen_of(act, ana, |_| {})
+        let sent: [string] = []
+        server.join(ana)
+        server.show = |_, data| screen.hear(data)
+        server.newest = |_, data| screen.hear_newest(data)
+        screen.send = |text| sent.push(text)
+        let hers = server.add(ana)
+        let _ = server.add(ana)
+        let other = server.add()
+
+        for n in 1..200 {
+            broken = if n >= 30 { 2 } else { 0 }
+            screen.frame(1 / 60)
+
+            -- Her line stops now and then.
+            if n % 70 < 45 {
+                for text in sent {
+                    server.hear(ana, text)
+                }
+
+                sent.clear()
+            }
+
+            server.turn()
+            waited = math.max(waited, other.near.x - hers.near.x)
+        }
+
+        least = math.min(least, other.near.x)
+    }
+
+    print("while hers waited {if waited > 5 { "long" } else { "too short" }}, the others did {least} steps of 200")
 }

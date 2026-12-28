@@ -514,6 +514,8 @@ pub fn rules() -> AircraftRules {
         place: |plane| place_of(plane.near.body),
         kind: |_| .Person,
         careful: false,
+        -- A jet that stands still for a quarter of a second falls out of the sky for everybody who looks at it.
+        waits: 0,
     )
 }
 

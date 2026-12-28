@@ -700,13 +700,103 @@ test("a line that stops for a moment moves nobody's clock, and leaves her no old
 
         for _ in 1..180 {
             r.run(1)
+            let viewer = r.server.viewer_of(ana)!
             most = math.max(most, r.screen.at.tick - r.server.at.tick)
-            oldest = math.max(oldest, r.server.at.tick - r.server.viewer_of(ana)!.view)
+            oldest = math.max(oldest, viewer.ran - viewer.view)
         }
 
         print("{long} s, {at_a_time} at a time: her clock {ahead} steps ahead, then {most}; her picture {behind} steps old, then {oldest}")
         expect(most <= ahead + 2)
         expect(oldest <= behind + 3)
+    }
+}
+
+test("what she does while her line stands still is done as she did it, and she isn't put back") {
+    -- What was held up comes all at once, or in a few frames, or what may be lost is lost.
+    for (n, (long, at_a_time, lost)) in [(0.1, 1000, false), (0.25, 1000, false), (0.25, 12, false), (0.2, 1000, true)].enumerate() {
+        let ana = await join("Ana{n}")
+        let undone: [Sound] = []
+        let hers: [int: number] = [:]
+        let theirs: [int: number] = [:]
+        var most = 0.0
+
+        -- At which step she stood where, on both sides, and when she acted.
+        let r = rig(ana, || rules(|one, at| {
+            acts(one, at)
+            (if at.server { theirs } else { hers })[at.tick] = one.near.x + one.near.acts * 1000
+        }), ping: 0.04)
+
+        r.screen.undone = |what| undone.push(what)
+        let one = r.server.add(ana)
+        r.run(300)
+        let backs = r.screen.backs
+        r.wire.stopped = r.wire.now + long
+        r.wire.at_a_time = at_a_time
+        let send = r.screen.send
+        let newest = r.server.newest
+
+        if lost {
+            r.screen.send = |_| {}
+            r.server.newest = |_, _| {}
+        }
+
+        var was = one.near.x
+
+        for step in 1..60 {
+            if r.wire.now >= r.wire.stopped {
+                r.screen.send = send
+                r.server.newest = newest
+            }
+
+            r.screen.hands.lean = if step // 7 % 2 == 0 { 0.1 } else { -0.1 }
+
+            if step % 5 == 0 and step < 40 {
+                r.screen.hands.go.press()
+            }
+
+            r.run(1)
+            most = math.max(most, math.abs(one.near.x - was))
+            was = one.near.x
+        }
+
+        r.screen.hands.lean = 0
+        r.run(60)
+        var wrong = 0
+
+        for (tick, stood) in hers {
+            if tick > 320 and tick < r.server.at.tick {
+                wrong += if math.abs((theirs[tick] ?? 0) - stood) < 0.001 { 0 } else { 1 }
+            }
+        }
+
+        print("{long} s, {if lost { "lost" } else { "{at_a_time} at a time" }}: {wrong} steps differ, put back {r.screen.backs - backs} times, {one.near.acts} acts and {r.heard.len()} heard, {string.format("%.1f", most * 10)} steps at once")
+        expect(wrong == 0)
+        expect(r.screen.backs == backs)
+        expect(one.near.acts == 7 and r.heard.len() == 7 and undone.len() == 0)
+
+        -- The others see her hurry, and not leap.
+        expect(most < 0.31)
+    }
+}
+
+test("a vehicle waits for nobody's hands: the others see it roll on") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, || {
+        let made = rules(|one, _| { one.near.x += 1 })
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.kind = |_| .Vehicle
+        made
+    }, ping: 0.04)
+
+    let one = r.server.add(ana)
+    r.run(300)
+    r.wire.stopped = r.wire.now + 0.3
+
+    for _ in 1..40 {
+        let was = one.near.x
+        r.run(1)
+        expect(one.near.x == was + 1)
     }
 }
 
@@ -1479,7 +1569,10 @@ test("her clock goes by the time that passed, also when Roblox tells her frames 
     let pause = worst_step(ana, 1, |n| if n > 300 and n < 480 { nil } else if n == 480 { 0.1 } else { 1 / 60 })
     let true_pause = worst_step(ana, 1, |n| if n > 300 and n < 480 { nil } else if n == 480 { 3 } else { 1 / 60 })
     print("after a pause that was told wrong {pause} steps off, and {true_pause} after one told right")
-    expect(pause == true_pause)
+
+    -- Her steps go on from where the server had her: the way there and back at once, and of what was told wrong a tenth of
+    -- a second is left for later.
+    expect(math.abs(pause - true_pause) <= 6 and true_pause <= 15)
 
     -- Told right, they stay as told, however unevenly the machine's clock is read.
     let frames = RivetFrames()

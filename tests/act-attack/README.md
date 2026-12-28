@@ -8,6 +8,7 @@
 | `hunt.py` | Plays new ones, side by side |
 | `values/` | Random values of every kind, sent as what changed since a random earlier step: each must arrive as it does whole |
 | `short/` | A short game for each fault that was found and repaired |
+| `waits/` | A player's things wait on the server for the hands that a stopped line held up. What that must leave alone: whom they hit, what they throw, who shoots at them, what is handed over, a replay, a machine or a server that is only slow |
 | `lies/` | A player whose machine lies: what each lie gains, and what it costs the server (that on Roblox alone: `rivet test tests/act-attack/lies --verbose --roblox`) |
 
 ```sh
@@ -16,7 +17,7 @@ python3 tests/act-attack/hunt.py --seconds 3600 --keep /tmp/found
 python3 tests/act-attack/hunt.py --seed 7010                  # one game again, cut down
 ```
 
-`cargo test --test act_at_once` runs `short/`, `lies/`, `values/` and the first 60 random games. Each night `.github/workflows/act.yml` plays new ones for fifty minutes.
+`cargo test --test act_at_once` runs `short/`, `waits/`, `lies/`, `values/` and the first 60 random games. Each night `.github/workflows/act.yml` plays new ones for fifty minutes.
 
 ## What a random game has
 
@@ -25,6 +26,7 @@ python3 tests/act-attack/hunt.py --seed 7010                  # one game again, 
 - 20 to 400 ms there and back and up to 100 ms more by chance. Up to 15% of what may be lost is lost, and up to 10% comes twice.
 - Players leave and come back, as Roblox has it: with the same `UserId` and another `Player`. What they led is gone, or stays and is given back to them a little later, or stays and they are somebody new beside it.
 - In every second batch of 40 the server's messages hold 60 bytes and not 940, so a step's news takes several of them, as on a full server.
+- In three games of five the server goes along with a screen that is 18, 5 or 1 steps behind, and no further (`oldest`). In one of four a player's things wait for nobody, and in another for 6 steps at most (`waits`).
 - Second-long silences, and machines, the server's too, that stand still for as long. The server does once in two seconds at most, on no network that loses more than 10%, and none gets worse just after.
 
 After the last of it nothing more is lost. A second and twice the way there and back later, this must be so:

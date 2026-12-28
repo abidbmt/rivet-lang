@@ -4,8 +4,8 @@
     python3 tests/act-at-once/library_mistakes.py --lines      # only whether the library has each one's line
 
 Each is tried on the library's own tests (`edges`), the programs that must stop (`stops`), the faults it
-once had (`../act-attack/short`), the page's game (`dash`), then the fight at 150 ms with 2% lost, until
-one finds it.
+once had (`../act-attack/short`), the page's game (`dash`), what waits for late hands (`../act-attack/waits`),
+then the fight at 150 ms with 2% lost, a machine that lies and random games, until one finds it.
 """
 import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('since', []), ('kept', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
+GAMES = [('edges', []), ('since', []), ('kept', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('../act-attack/waits', []), ('fight', LATE), ('../act-attack/lies', []),
+         ('../act-attack/games', [])]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
@@ -40,12 +41,11 @@ MISTAKES = [
     ('gone things stay','        for id in head.gone {','        for id in [0][1..0] {'),
     ('leave does nothing','        self.by_player.remove(player)\n','' ),
     ('newest makes things','if not makes or near == nil {','if near == nil {'),
-    ('kept() not wound','            rules.kept_walks.wind(thing.kept(), self.clock, tick)\n',''),
+    ('kept() not wound','            rules.kept_walks.wind(thing.kept(), clock, tick)\n',''),
     ('hands of one who left','            wear(thing.hands, thing.presses, self.layout, nil, at.tick)\n',''),
     ('age of a press ignored','math.min(sample.pressed[i], tick), tick)','tick, tick)'),
-    ('clock never jumps','if math.abs(margin) > FAR {','if false {'),
+    ('clock never jumps','if math.abs(margin) > FAR or (margin > TOO_EARLY and self.at.tick < self.hung + RATE) {','if false {'),
     ('a line that stopped moves the clock','let DOUBT = 6','let DOUBT = 0'),
-    ('a clock set back still waits for its old time','        self.doubted = math.min(self.doubted, to)\n',''),
     ('what is never lost does not say that the line goes on','        self.start(head.tick)\n        self.moment.word = self.moment.time\n','        self.start(head.tick)\n'),
     ('presses with nothing kept','            press.count = self.last?.presses[i] ?? 0','            let _ = i'),
     ('own place not again','if again and self.moving {','if false {'),
@@ -67,7 +67,7 @@ MISTAKES = [
     ('an older count is a press','if newer > 0 and newer < 128 {','if newer > 0 {'),
     ('a screen may stand still','before + PACE, before + LEAP','before, before + LEAP'),
     ('a long frame not made up for','soon - math.max(math.ceil(self.stride - 0.1) - 2, 0)','margin'),
-    ('a long frame not sent whole','math.min(due + AGAIN,','math.min(1 + AGAIN,'),
+    ('a long frame not sent whole','math.min(due + again,','math.min(1 + again,'),
     ('age of an earlier press unknown','sample.pressed.push(heard.tick - buffer.readu8(b, at + 1))','sample.pressed.push(heard.tick - i + 1)'),
     ('a number that is none sent','if finite(sent) { sent } else { 0 }','sent'),
     ('the step before a jump forgotten','math.min(math.abs(told.tick - tick), math.abs(told.was - tick))','math.abs(told.tick - tick)'),
@@ -80,7 +80,7 @@ MISTAKES = [
     ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {','if false {'),
     ('a margin of the last frame not believed','self.at.tick + 4 {','self.at.tick {'),
     ('a margin of the hands sent now not believed','math.min(tick + margin, self.at.tick)','tick + margin'),
-    ('the start put right as slowly as later','if self.settled { HOLD_BACK } else { CATCH_UP * 2 }','HOLD_BACK'),
+    ('the start put right as slowly as later','if calm { HOLD_BACK } else { CATCH_UP * 2 }','HOLD_BACK'),
     ('hands are forgotten when the clock jumps','        self.turns = [:]\n        self.at.tick = to\n','        self.turns = [:]\n        self.samples = [:]\n        self.at.tick = to\n'),
     ('cars are later than what is told','math.max(goal, self.shown, self.view)','math.max(goal, self.shown)'),
     ('a new body without its own part','                    made.own_part = self.rules.copy_own(own)\n',''),
@@ -101,7 +101,7 @@ MISTAKES = [
     ('who takes over has no own part yet','            thing.own_part = self.rules.copy_own(own)\n','            thing.own_part = nil\n'),
     ('who comes back at once never went','self.at.by_id[ahead.gone] != self.known[ahead.gone]','self.known[ahead.gone] == nil'),
     ('the own part of who gets it back is lost','            track.own = own\n',''),
-    ('given on twice in one step, once is told','math.max(self.at.tick, thing.led + 1)','self.at.tick'),
+    ('given on twice in one step, once is told','math.max(self.at.newest(), thing.led + 1)','self.at.newest()'),
     ('cars are drawn later than told','        if self.view > self.server_now.at + 2 {','        if false {'),
     ('what the server did before her side comes twice','loose: true, claimed: true','loose: tick > self.at.tick, claimed: true'),
     ('taken back, and never there again','            if told.undone {\n                self.play(what)\n            }\n',''),
@@ -111,7 +111,7 @@ MISTAKES = [
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),
     ('an early step, by its old case','rules.near_blends.blend(thing.near, before, -self.left)','rules.near_blends.blend(before, thing.near, 1 + self.left)'),
-    ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
+    ('a blow in their past','        self.newest() + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
     ('told from what the screen never had','let knows = knows_all or holds >= (viewer.knows[id] ?? (holds + 1))','let knows = true'),
     ('all of a step held too early','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tally_count == self.count {'),
@@ -125,7 +125,7 @@ MISTAKES = [
     ('what messages still go on from is thrown away','self.ticks[2] <= since','self.ticks[2] <= since + HOLDS'),
     ('what comes twice is counted twice','            if tick > track.counted and not makes {','            if not makes {'),
     ('what is thrown away is counted','                if not makes or near == nil {\n                    return','                if not makes or near == nil {\n                    taken += 1\n                    return'),
-    ('an older message is the newest','            if tick < track.tick or (not makes','            if (not makes'),
+    ('an older message is the newest','            if stands < track.tick or tick < track.heard or (not makes','            if (not makes'),
     ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
     ('what stopped halfway is never told','            let turned = track.turned\n            track.turned = true\n','            let turned = track.turned\n'),
     ('presses before the first message kept','            self.drop_presses()\n            return','            return'),
@@ -139,14 +139,46 @@ MISTAKES = [
     ('the step to come finds the others where they stood long ago','            self.stand_all(self.at.tick + 1)\n',''),
     ('begun earlier, in a freeze from now','self.began = math.max(tick, self.thaws) - steps','self.began = tick - steps'),
     ('a freeze that is over counts for what began before it','if self.thaws <= tick and self.began < self.thaws {','if false {'),
-    ('an age before a freeze leaves it out','now + self.thaws - self.froze','math.max(now, self.thaws)'),
-    ('one in no thing yet has no age','let now = if self.began < NO_STEP { UNPUT } else { moment }','let now = moment'),
+    ('an age before a freeze leaves it out','moment + thaws - froze','math.max(moment, thaws)'),
+    ('one in no thing yet has no age','if self.began < NO_STEP { UNPUT } else { moment }','moment'),
     ('what was told of it, itself and no copy','walks.copy(near_at(self.track, tick) ?? self.near)','near_at(self.track, tick) ?? self.near'),
     ('a wait a step too long','step_of(self) < self.ends.began','step_of(self) <= self.ends.began'),
     ('a wait in a thing counts by whoever ran last','    it.ends.clock?.tick ?? step_now','    step_now'),
     ('the step to come not told to what no thing holds','        step_now = at.tick\n',''),
     ('what goes with a thing stays','        let its = kept.all[thing.id] ?? return\n        kept.all.remove(thing.id)\n','        let its = kept.all[thing.id] ?? return\n'),
     ('one that is gone is kept again','        if not thing.gone {\n            self.all[thing.id] = made\n        }','        self.all[thing.id] = made'),
+    ('the clock runs ahead of every stop','self.is_doubted(soon < 2 - room)','self.is_doubted(soon < 2 - MOST_SLOWLY)'),
+    ('the picture too old to shoot at','if self.rules.oldest < BACK - 2 {','if false {'),
+    ('nobody waits for late hands','let WAITS = 18','let WAITS = 0'),
+    ('what waited is done all at once','let AT_ONCE = 3','let AT_ONCE = 100'),
+    ('who is always late waits always','                viewer.patience -= 1\n',''),
+    ('a wait makes shots older than allowed',' - (viewer.ran - viewer.view))',')'),
+    ('what is made in a late step has steps to do again','            ran: tick,\n','            ran: self.at.tick - 1,\n'),
+    ('hers go by no clock while they wait','        viewer.clock.tick = tick\n','        viewer.clock.tick = self.at.tick\n'),
+    ('what a late step put in goes by no clock','        for thing in theirs {\n            self.wind_whole(thing)\n        }\n',''),
+    ('what she is given does its steps twice','thing.ran >= at.tick or ',''),
+    ('getting into a car skips what waited','while viewer.now != nil and viewer.ran < now - 1 {','while false {'),
+    ('hers are found where they waited','if moves and of.track.left_at == tick {','if false {'),
+    ('the others hit her where she went later','                thing.track.left = self.rules.place_of(thing)\n','                thing.track.left = self.rules.place_of(thing)\n                stand(thing.track, tick, thing.track.left)\n'),
+    ('her events told at the step of the server','if theirs { head.tick - head.late } else { head.tick }','head.tick'),
+    ('hers are taken for newer than they are','if known.player == self.me { stood_at(known, head) } else { tick }','tick'),
+    ('what the server misses is not sent again','if self.missing > 0 { tick - self.missing }','if false { 0 }'),
+    ('an overtaken message is taken',' or tick < track.heard',''),
+    ('a slow server waits for nothing','let held_up = viewer.newest <= self.began and','let held_up ='),
+    ('a slow machine is waited for','(viewer.ran < now - 1 or now - viewer.heard_at > usual)','true'),
+    ('a slow machine is waited for when a message is lost','if viewer.lump > 2 { viewer.lump * 2 }','if false { 0 }'),
+    ('a game that waits for nobody waits','math.min(self.rules.waits, ','math.min(WAITS, '),
+    ('a blow on her while she waits began long ago','        viewer.clock.tick = now\n',''),
+    ('all start a turn at the step they waited at','            viewer.clock.tick = at.tick\n',''),
+    ('the picture as old as a frame ago','(self.moment.time + dt * RATE)','self.moment.time'),
+    ('nobody is told of the steps','            stepped(thing, at.tick)\n','            stepped(thing, at.newest())\n'),
+    ('an error in a kind stops all','        each(self.stopped, theirs, |thing| thing.id, |thing| {\n            may = may and not self.rules.is_together(thing) and not self.rules.is_vehicle(thing)\n        })\n','        for thing in theirs {\n            may = may and not self.rules.is_together(thing) and not self.rules.is_vehicle(thing)\n        }\n'),
+    ('what one who left leaves behind stands still','        self.by_player.remove(player)\n        self.wind_theirs(player)\n','        self.by_player.remove(player)\n'),
+    ('after the server stood still she runs far ahead','let early_by_far = soon > TOO_EARLY','let early_by_far = false'),
+    ('that both stood still is not noticed',' or (margin > TOO_EARLY and self.at.tick < self.hung + RATE)',''),
+    ('a machine that stood still goes on where it was','            past = math.max(due - (if before == self.hung { 10 } else { RATE }), 0)\n            due -= past\n','            due = math.min(due, 10)\n'),
+    ('the time that a machine stood still counts twice','            due = math.max(due - (self.at.tick - before), 0)\n',''),
+    ('a step before a freeze is after it','if moment <= froze { moment + thaws - froze }','if false { 0 }'),
     ('a screen says nothing of who left it','            for told in self.at.when_gone {\n                spawn { told(thing) }\n            }\n',''),
 ]
 
@@ -177,7 +209,8 @@ def failed(game, network, library):
 
 STOPS = ['another `near.x`', "which isn't theirs", 'the three did 59, 60 and 60 steps', 'her screen has 1 of 1 things, and x is 5 of 5',
          'the others were 2 steps behind at most, and 0 are wrong once it is over',
-         'what the server alone knew was wrong for 1 step']
+         'what the server alone knew was wrong for 1 step',
+         'while hers waited long, the others did 200 steps of 200']
 
 
 def one(number):

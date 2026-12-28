@@ -25,7 +25,7 @@
 --
 -- It goes on from the lines at the top of `rivet.witness`.
 
-use rivet.act.{Host, RATE, Rules, Screen}
+use rivet.act.{Host, RATE, Rules, Screen, Thing}
 use rivet.sending.{Sending}
 use rivet.sound.{HeardSound, heard}
 use rivet.steer.{turn_on}
@@ -501,6 +501,12 @@ pub struct Moments[N, O, K, H, E] {
 
     -- Keeps the arena's last seconds from now on, in Studio.
     fn keep(self) {
+        self.host.stepped.push(|thing, tick| {
+            if self.keeps {
+                self.keep_hands(thing, tick)
+            }
+        })
+
         self.host.after.push(|tick| {
             if tick == 1 and works() {
                 self.keeps = true
@@ -523,38 +529,45 @@ pub struct Moments[N, O, K, H, E] {
         math.ceil((self.seconds + self.after) * RATE)
     }
 
+    -- What a thing's step went by. A vehicle's hands are kept too: every screen runs it on by them.
+    fn keep_hands(self, thing: Thing[N, O, K, H], tick: int) {
+        let rules = self.host.rules
+
+        if thing.player == nil and not rules.is_vehicle(thing) {
+            return
+        }
+
+        var tape = self.tapes[thing.id]
+
+        if tape == nil or tape!.from + tape!.hands.len() != tick {
+            let made: HereTape[H] = HereTape(from: tick)
+            tape = made
+            self.tapes[thing.id] = made
+        }
+
+        let tape = tape!
+        tape.hands.push(rules.hands_walks.copy(thing.hands))
+
+        -- Twice as much as is asked for, and then the older half goes at once.
+        if tape.hands.len() > self.longest() * 2 {
+            let goes = tape.hands.len() - self.longest()
+            tape.hands = tape.hands[goes + 1..tape.hands.len()]
+            tape.from += goes
+            tape.checks.retain(|check| check.tick >= tape.from)
+        }
+    }
+
     fn step(self, tick: int) {
         let rules = self.host.rules
 
+        -- Once a step's blows are dealt, how each player's things are at the step that they are at.
         for thing in self.host.at.all {
-            -- A vehicle's hands are kept too: every screen runs it on by them.
-            if thing.player == nil and not rules.is_vehicle(thing) {
-                continue
-            }
+            let tape = self.tapes[thing.id] ?? continue
 
-            var tape = self.tapes[thing.id]
-
-            if tape == nil or tape!.from + tape!.hands.len() != tick {
-                let made: HereTape[H] = HereTape(from: tick)
-                tape = made
-                self.tapes[thing.id] = made
-            }
-
-            let tape = tape!
-            tape.hands.push(rules.hands_walks.copy(thing.hands))
-
-            if thing.player != nil and tick % CHECK == 0 {
+            if thing.player != nil and thing.ran % CHECK == 0 and tape.checks.last()?.tick != thing.ran {
                 let near = rules.near_sends.taken(rules.near_sends.write(0, thing.near, nil))
                 let own = rules.own_sends.taken(rules.own_sends.write(0, thing.own(), nil))
-                tape.checks.push(HereCheck(tick: tick, near: buffer.tostring(near), own: buffer.tostring(own), kept: said(thing.kept())))
-            }
-
-            -- Twice as much as is asked for, and then the older half goes at once.
-            if tape.hands.len() > self.longest() * 2 {
-                let goes = tape.hands.len() - self.longest()
-                tape.hands = tape.hands[goes + 1..tape.hands.len()]
-                tape.from += goes
-                tape.checks.retain(|check| check.tick >= tape.from)
+                tape.checks.push(HereCheck(tick: thing.ran, near: buffer.tostring(near), own: buffer.tostring(own), kept: said(thing.kept())))
             }
         }
 
