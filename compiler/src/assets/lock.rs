@@ -53,7 +53,8 @@ pub enum Review {
     Approved,
     /// Roblox still looks at it.
     Waiting,
-    /// Approved, and not published: only its maker gets it.
+    /// Approved, and not published: it loads in Studio alone, for its maker
+    /// and who edits with them, and in the game for nobody, its maker neither.
     Draft,
     Refused,
     /// Roblox has no such asset any more: deleted, or taken down.

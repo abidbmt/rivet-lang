@@ -81,12 +81,14 @@ Each line names what asks it. The first four are asked in every frame of every t
 And what is measured, with numbers of December 2026 that a measurement may correct, never a wish to pass:
 
 - 99 of 100 shots answer on the very next frame, at 100 ms delay and 2% loss.
-- 99 of 100 shots that were dead on for the shooter count.
+- 99 of 100 shots that were dead on for the shooter count; a test off Roblox lets one of 50 go ([played.rivet](played.rivet)). When the line pauses for 0.3 seconds every ten, it was 146 of 198 on 28 December 2026, off Roblox too. Stage 2 of the plan brings that to 97 of 100 at least.
 - Others move within 1.5 pixels of their true path.
 - No sound, flash or hit plays twice.
 - With eyes shut, one can point at who shoots, 9 times in 10.
 - The goal on the owner's PC: the usual frame takes 6.1 ms in the real app, and 99 of 100 stay under 8. Nobody has measured it there yet; stage 2 of the plan does. A weak device draws less, but what hides somebody stays.
 - From joining to the first shot takes under 30 seconds.
+
+On a phone there is no button yet for leaning and for looking closely ([keys.rivet](keys.rivet), `touch: nil`). Nobody decided that it stays so.
 
 The guns are measured against the real rifle: weight, rate of fire, bullet speed and drop.
 
