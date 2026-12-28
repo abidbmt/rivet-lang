@@ -42,7 +42,6 @@ Rivet makes all three easy: writing game code, keeping it working as the game gr
 **Who it is for.**
 The owner.
 It may go public one day, for every Roblox developer who wants it, if the owner decides so, and nothing waits for that.
-It is aimed at people who already program well, not at beginners.
 It may take some learning, but once they know it, Rivet's own forms should never get in their way day to day.
 
 **The games.**
@@ -111,3 +110,4 @@ Rust is where the search starts, not a template.
 - **24 December:** the games, quality, real code to judge on, and learning from others are new.
 - **25 December:** Rivet "is not public and might never be public".
   Before, it said that it goes public later.
+- **28 December:** the goal is a whole toolkit for making Roblox games, called Anvil. This sheet is about its language.
