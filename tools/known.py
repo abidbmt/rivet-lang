@@ -6,9 +6,9 @@
     python3 tools/known.py --all saves lost      # 30 passages in place of 12
     python3 tools/known.py --check               # whether it still finds what was once missed
 
-It reads every page of this repository and the agreements in the project's
-folder, and prints the passages that fit best, with their file and line. What
-the owner agreed to comes first. Give it several words for one thing, the
+It reads every page of this repository, each `credits.toml` (whose work is in a
+game), and the agreements in the project's folder, and prints the passages that
+fit best, with their file and line. What the owner agreed to comes first. Give it several words for one thing, the
 owner's and Roblox's own: "race gone" finds little, "complaint taken down" the
 answer. It finds words, not meanings, so nothing found proves nothing.
 """
@@ -33,6 +33,8 @@ ASKED = (
     ("asset draft upload", "platform/finds.md"),
     ("glow window studio", "examples/CLAUDE.md"),
     ("game public strangers", "docs/guides/shipping.md"),
+    ("draft plays only studio friend hears nothing", "platform/finds.md"),
+    ("mixamo", "examples/crypt/credits.toml"),
 )
 
 
@@ -77,14 +79,14 @@ def passages(text):
 
 def pages():
     listed = subprocess.run(
-        ["git", "ls-files", "*.md"], cwd=HERE, capture_output=True, text=True
+        ["git", "ls-files", "*.md", "*credits.toml"], cwd=HERE, capture_output=True, text=True
     ).stdout.split("\n")
     if len(listed) < 2:  # a copy without git
         listed = [
             os.path.relpath(os.path.join(at, name), HERE)
             for at, _, names in os.walk(HERE)
             for name in names
-            if name.endswith(".md")
+            if name.endswith((".md", "credits.toml"))
         ]
     for name in OWNERS:
         yield "agreed", os.path.join(AGREED, name)

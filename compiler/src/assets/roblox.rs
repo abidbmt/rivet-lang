@@ -390,7 +390,9 @@ pub fn told(locks: &[Held], counts: impl Fn(&str, &Locked) -> bool) -> Result<St
                      the next `rivet assets` asks again\n"
                 )),
                 (Review::Draft, _) => waiting.push_str(&format!(
-                    "Roblox keeps {file} as a draft, so no player gets it: publish it at {page}\n"
+                    "Roblox keeps {file} as a draft, which loads only in Studio and for no player: \
+                     publish {page} in Studio's Asset Manager \
+                     (filter Status to Draft, right-click it, Publish)\n"
                 )),
                 (Review::Refused, Some(why)) if !moderated(why) => {
                     ends.push_str(&format!(
