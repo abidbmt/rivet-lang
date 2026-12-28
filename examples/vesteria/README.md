@@ -1,7 +1,7 @@
 # Vesteria: ported whole, slice by slice
 
 A large game (plan step 22, MMO and RPG): Vesteria, Vesteria, Inc.'s RPG, from its released code
-([berezaa/vesteria](https://github.com/berezaa/vesteria) at `d99de18`, Apache-2.0). What its kind's
+([berezaa/vesteria](https://github.com/berezaa/vesteria) at `d99de18`, Apache-2.0, [its text](../../ports/vesteria-damage/original/LICENSE); the rules here stay under it). What its kind's
 makers struggled with is [research/large-games/vesteria.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/vesteria.md).
 
 The release holds the code alone: no maps, models, animations or screens. So the port builds its own

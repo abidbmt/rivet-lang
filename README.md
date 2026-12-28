@@ -2,6 +2,8 @@
 
 A toolkit for making Roblox games: a language that compiles to Luau, the parts that games share, and tools. It will be called Anvil. It is made for its owner, and nothing in it is stable until they say that others may build on it.
 
+**All rights reserved** ([LICENSE](LICENSE)): anybody may read it here, and nobody may use it elsewhere without the owner's word. What others made keeps its own license, which stands beside it.
+
 **To work on it, read [CLAUDE.md](CLAUDE.md) first.** The rest is found [below](#where-the-rest-is-found).
 
 | Path | What it holds |
