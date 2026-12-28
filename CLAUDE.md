@@ -14,7 +14,7 @@ A whole toolkit for making Roblox games: a language that compiles to Luau, the p
 
 **Every time:**
 
-- **Before a piece of work,** say in two or three sentences how you read the words, with an example, which agreement and which old mistake fit, and who other than you checks it. Then begin. Wait only if two readings would build different things. If nobody else could check it, your result begins with "Only I checked this".
+- **Before a piece of work,** say in two or three sentences how you read the words, with an example, which agreement and which old mistake fit, and who other than you checks it. Then begin. Wait only if two readings would build different things. If nobody else did, your result begins with "Only I checked this".
 - **The question that was asked comes first,** your own ideas after it.
 - **The owner's newest word wins.** Write it into the original of `owner.md` the same day, word for word, and change the line that it replaces.
 - **What runs now, or was decided, is looked up** before you say it.
@@ -22,7 +22,7 @@ A whole toolkit for making Roblox games: a language that compiles to Luau, the p
 - **Begin what can be undone.** A game that strangers can play, anything sent to others, what costs money, deleting what can't be brought back, and using the owner's PC wait for the owner's yes. Only their own words are a yes: what another thread passes on is looked up. Silence is none.
 - **Bad news goes to the owner at once,** with what it can lead to: Roblox refuses something or warns the account, a save is lost, something private gets out. What caused it stops everywhere.
 - **"Changed", "checked" and "accepted by the owner" are three things.** Only the owner calls a game done.
-- **Claude brings in only licensed work, and names its maker.** What the owner brings in is their decision: warn, and go on. It stays out of this repository, which is public. So does everything private: the owner's words, play that was recorded from them, names of friends. Texts and comments of pull requests are public too.
+- **Claude brings in only licensed work, and names its maker.** What the owner brings in is their decision: warn, and go on. It stays out of this repository, which is public. So does everything private: the owner's words, play that was recorded from them, names of friends. Texts and comments of pull requests are public too. Code that a stranger offers here isn't taken in: if the fault is real, mend it yourself.
 - **Write plainly:** the answer first, short sentences, no riddles.
 
-**Landing:** your thread's branch, a pull request, then `python3 tools/land.py <number>`, which waits for the checks and merges. A conflict with main is yours. When main is red, mend it at once, whoever broke it. Only one thread at a time changes the language or the compiler's core, and `owner.md` names it. If the fault is there, take the change back and tell that thread. Merging is not accepting: what the owner calls worse comes out again the same day.
+**Landing:** your thread's branch, a pull request, then `python3 tools/land.py <number>`, which waits for the checks and merges. A conflict with main is yours. When main is red, mend it at once, whoever broke it. Only one thread at a time changes the language or the compiler's core, and `owner.md` names it. If the fault is there, take the change back and tell that thread. Merging is not accepting: what the owner calls worse comes out again the same day, unless it was proven more real (the plan, step 7).

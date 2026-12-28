@@ -3100,8 +3100,7 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
   before:  plan.md ends at step 14; `rivet setup`, `rivet new` and `rivet update` were each built only after the owner asked
   after:   plan.md steps 15 to 21, from research/product: 33 product items and 16 language features, each ranked on what
            ten toolchains or eight languages ship, what Roblox code and our own games do by hand, and what DevForum asks for
-  why:     the owner, 2026-12-15: "We need to address these items that are missing from our language the just like we did
-           with the pain points". Ranked as the pains are, measured, never guessed. The owner's three asks come first in their
+  why:     the owner, 2026-12-15: what the language lacks is addressed as the pain points were. Ranked as the pains are, measured, never guessed. The owner's three asks come first in their
            steps whatever their rank. The steps are grouped by the files they touch, so threads run side by side. Our own
            code, before (examples/quarry/rules.rivet), one of 77 functions that take an enum and match on it:
 
