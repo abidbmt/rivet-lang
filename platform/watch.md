@@ -48,6 +48,8 @@ A library in the benchmarks (`bench/targets/repos/commits.json`) is read again b
 
 **Rust.** `https://static.rust-lang.org/dist/channel-rust-stable.toml`: the `date` line, and `version` under `[pkg.rustc]`. Bookmark `rust`.
 
+**What strangers write to us.** This repository is public: `gh api 'repos/abidbmt/rivet-lang/issues/comments?since=<the last run>&per_page=100'` and the new issues and pull requests, each whose writer is neither the owner nor a bot. A real fault gets a row in [finds.md](finds.md). Nobody is answered without the owner's yes, and no code of theirs is taken in.
+
 GitHub's API can be closed to a session for repositories not attached to it, while `git` reads of a public repository still work. A fact from a community source says so.
 
 ## A run of the watch
@@ -62,7 +64,7 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
    - **Shows**: something a game's look, sound, feel or speed could use, such as a new property of a light, a decal or a sound, or cheaper beams. A server says whether it can be set there (`python3 tools/roblox-run.py`).
    - **Eases or adds a pain**: an entry on the pain list ([pains.md](../pains.md)), by number, that Roblox eases, or a new pain.
    - **A rival moved**: a new version of a tool or library Rivet compares against, read again before it is next used.
-   - **Harms**: something that can cost the account, a save or a game that is out. It goes to the owner the same day.
+   - **Harms**: something that can cost the account, a save or a game that is out. It goes to the owner at once.
    - **Nothing**: none of the above, with a reason that is about games too. "Nothing yet" is no verdict: it is a WAITS, with what wakes it.
 
    The reason names a form in language.md, a choice in decisions/, a compiler stage, a tool, a game, a pain, or why nothing. Items from before the bookmarks were the one-time sweep's (14 December 2026), not the watch's.
