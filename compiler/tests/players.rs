@@ -148,6 +148,32 @@ fn games_play_the_same_twice_on_a_bad_network() {
     }
 }
 
+/// `--pause 300`: now and then nothing arrives for 0.3 seconds, on either
+/// end, and then all of it, in order. Without it no silence is longer than a
+/// frame.
+#[test]
+fn a_line_stops_now_and_then() {
+    let program = "tests/players/stops.rivet";
+    for (args, silences) in [
+        (&["--verbose"][..], "0 silences, the longest 0.02 s"),
+        (
+            &["--verbose", "--pause", "300"],
+            "3 silences, the longest 0.32 s",
+        ),
+    ] {
+        let (passed, said) = rivet_test(args, program);
+        assert!(passed, "{args:?}:\n{said}");
+        for who in ["she", "the server"] {
+            let line = format!("{who}: 1800 heard, in order: true; {silences}");
+            assert!(said.contains(&line), "no `{line}` in:\n{said}");
+        }
+        let told = said.contains("its line stopped 3 times");
+        assert_eq!(told, args.len() > 1, "{said}");
+    }
+    let (_, said) = rivet_test(&["--pause", "5000"], program);
+    assert!(said.contains("as in `--pause 300`"), "{said}");
+}
+
 #[test]
 fn coverage_counts_the_players_side() {
     let (_, said) = rivet_test(&["--coverage"], "tests/players/two-players.rivet");

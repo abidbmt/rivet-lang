@@ -15,6 +15,10 @@ pub struct Wire {
     loss: number = 0
     random: Random = Random.new(1)
     now: number = 0
+
+    -- Nothing comes until then: a line that stopped. After it so many come at a time.
+    stopped: number = 0
+    at_a_time: int = 1000
     made: int = 0
     due: [Due] = []
 
@@ -40,11 +44,18 @@ pub struct Wire {
     fn deliver(self, now: number) {
         self.now = now
 
+        if now < self.stopped {
+            return
+        }
+
         self.due.sort(|a, b| if a.at == b.at { a.order < b.order } else { a.at < b.at })
 
-        while self.due.len() > 0 and self.due[1].at <= now {
+        var left = self.at_a_time
+
+        while left > 0 and self.due.len() > 0 and self.due[1].at <= now {
             let due = self.due.remove(1)
             due.run()
+            left -= 1
         }
     }
 }

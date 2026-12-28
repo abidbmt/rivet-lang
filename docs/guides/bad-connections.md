@@ -27,6 +27,14 @@ rivet test my-game --ping 150 --loss 2
 
 Each message then takes 75 to 105 ms each way, and two in a hundred are lost. The run is the same every time, so a failure can be found again, and it takes no longer: the clock is the test's own.
 
+A home's Wi-Fi also stops now and then: for a moment nothing arrives, and then all of it at once. `--pause 300` does that to every player, for 300 ms: the first time within five seconds, and then 5 to 15 seconds from one stop to the next:
+
+```text
+rivet test my-game --ping 40 --pause 300
+```
+
+`--verbose` says how often each player's line stopped. A test that counts exact steps can fail there with nothing wrong with the game: say in it how late a thing may be.
+
 Run your tests this way as well as next to the server. Rivet runs its own [sword fight](../../tests/act-at-once) both ways on each change.
 
 ## Something isn't there yet

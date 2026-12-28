@@ -676,8 +676,96 @@ test("a connection that gets slower by a third of a second each way is made up f
         }
     }
 
+    -- 67 steps take the ways there, back and there again, and for a tenth of a second it is doubted: a line that only
+    -- stopped looks the same at first.
     print("{string.format("%.2f", without / 60)} s without her hands")
-    expect(without < 75)
+    expect(without < 84)
+}
+
+test("a line that stops for a moment moves nobody's clock, and leaves her no older picture") {
+    -- What was held up comes all at once, or in a few frames.
+    for (n, (long, at_a_time)) in [(0.15, 1000), (0.3, 1000), (0.3, 20), (0.6, 1000), (0.6, 40), (2.0, 1000)].enumerate() {
+        let ana = await join("Ana{n}")
+        let r = rig(ana, ping: 0.04)
+        let _ = r.server.add(ana)
+        r.run(300)
+        let ahead = r.screen.at.tick - r.server.at.tick
+        let behind = r.server.at.tick - r.server.viewer_of(ana)!.view
+        r.wire.stopped = r.wire.now + long
+        r.wire.at_a_time = at_a_time
+        r.run(math.ceil(long * 60) + 6)
+        r.wire.at_a_time = 1000
+        var most = 0
+        var oldest = 0.0
+
+        for _ in 1..180 {
+            r.run(1)
+            most = math.max(most, r.screen.at.tick - r.server.at.tick)
+            oldest = math.max(oldest, r.server.at.tick - r.server.viewer_of(ana)!.view)
+        }
+
+        print("{long} s, {at_a_time} at a time: her clock {ahead} steps ahead, then {most}; her picture {behind} steps old, then {oldest}")
+        expect(most <= ahead + 2)
+        expect(oldest <= behind + 3)
+    }
+}
+
+test("her hands count again soon when both machines stood still and the line got slower meanwhile") {
+    let ana = await join("Ana")
+    let r = rig(ana, ping: 0.08, jitter: 0.03)
+    let _ = r.server.add(ana)
+    r.run(300)
+
+    -- The server stands still for three seconds, and she for the last quarter of one.
+    for n in 1..180 {
+        r.wire.deliver(r.wire.now + 1 / 60)
+
+        if n <= 165 {
+            r.screen.frame(1 / 60)
+        }
+    }
+
+    r.server.turn()
+    r.screen.frame(1 / 4)
+    r.run(40)
+    r.wire.ping = 0.28
+    var without = 0
+
+    for _ in 1..300 {
+        r.run(1)
+        without += if (r.server.viewer_of(ana)?.missed ?? 0) > 0 { 1 } else { 0 }
+    }
+
+    print("{string.format("%.2f", without / 60)} s without her hands")
+    expect(without < 10)
+}
+
+test("a line that never stops is taken for no silence, also while all news goes the way on which nothing is lost") {
+    let ana = await join("Ana")
+
+    -- Twenty who do something four times a second each, and none who moves.
+    let r = rig(ana, || rules(|one, at| {
+        if at.server and one.player == nil and Random(at.tick * 97 + one.id).NextNumber() < 4 / 60 {
+            one.near.acts += 1
+        }
+    }), ping: 0.1, jitter: 0.05)
+
+    for _ in 1..20 {
+        let _ = r.server.add()
+    }
+
+    r.run(600)
+    var uneven = 0
+    var was = r.screen.shown
+
+    for _ in 1..1200 {
+        r.run(1)
+        uneven += if math.abs(r.screen.shown - was - 1) > 0.02 { 1 } else { 0 }
+        was = r.screen.shown
+    }
+
+    print("in {uneven} of 1200 frames time ran too fast or too slow")
+    expect(uneven < 240)
 }
 
 test("a sound that comes before her own step tells it is heard once") {

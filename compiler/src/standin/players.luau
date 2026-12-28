@@ -12,7 +12,7 @@
 --
 -- The network has a delay each way of half the ping, and up to a fifth of the
 -- ping more (jitter). What is lost is sent again, unless it went by an
--- UnreliableRemoteEvent. Remote calls keep the order they were sent in, over
+-- UnreliableRemoteEvent. With a pause, the line stops now and then. Remote calls keep the order they were sent in, over
 -- every RemoteEvent together, but a call and a change to an Instance may
 -- arrive either way round; unreliable calls may pass each other and be lost.
 -- Roblox's page on remotes says so (read 2026-12-24:
@@ -30,8 +30,8 @@ return function(S, options)
 	local run_deferred = I.run_deferred
 	I.own_sources[debug.info(1, "s")] = true
 
-	local ping, loss = options.ping, options.loss
-	local perfect = ping == 0 and loss == 0
+	local ping, loss, pause = options.ping, options.loss, options.pause
+	local perfect = ping == 0 and loss == 0 and pause == 0
 	local jitter = ping / 5
 
 	-- The services Roblox shows a client, with what is in them.
@@ -51,19 +51,45 @@ return function(S, options)
 
 	local seeds = 0
 	-- Numbers from 0 to 1, the same every run (Lehmer's generator).
-	local function numbers()
-		seeds += 1
-		local state = (seeds * 7368787) % 2147483647
+	local function numbers(seed: number?)
+		if seed == nil then
+			seeds += 1
+		end
+		local state = ((seed or seeds) * 7368787) % 2147483647
 		return function(): number
 			state = state * 16807 % 2147483647
 			return state / 2147483647
 		end
 	end
 
-	-- One way, one kind of call. A reliable lane keeps its order, and what
-	-- goes in one frame goes together.
-	local function lane(reliable: boolean)
-		return { reliable = reliable, next = numbers(), items = {}, last = 0, sent_at = -1 }
+	-- A player's line stops now and then, as a home's Wi-Fi does: for `pause`
+	-- seconds nothing arrives on either end, and then all of it at once. The
+	-- first time comes in the first five seconds, and from one to the next it
+	-- is 5 to 15 seconds, for each player others. Gives when what would arrive
+	-- at `at` does, and how many times it had stopped by then.
+	local function line(player: number)
+		local next = numbers(1000 + player)
+		local stops = { I.frame() + math.ceil((1 + next() * 4) / FRAME) }
+		return function(at: number): (number, number)
+			if pause == 0 then
+				return at, 0
+			end
+			while stops[#stops] <= at do
+				table.insert(stops, stops[#stops] + math.ceil((5 + next() * 10) / FRAME))
+			end
+			for n = #stops - 1, 1, -1 do
+				if at >= stops[n] then
+					return math.max(at, stops[n] + math.ceil(pause / FRAME)), n
+				end
+			end
+			return at, 0
+		end
+	end
+
+	-- One way, one kind of call, on a player's line. A reliable lane keeps its
+	-- order, and what goes in one frame goes together.
+	local function lane(reliable: boolean, through)
+		return { reliable = reliable, through = through, next = numbers(), items = {}, last = 0, sent_at = -1 }
 	end
 
 	local function send(l, item)
@@ -84,7 +110,7 @@ return function(S, options)
 				delay += ping + 2 * FRAME
 			end
 		end
-		local at = now + math.ceil(delay / FRAME - 1e-9)
+		local at = l.through(now + math.ceil(delay / FRAME - 1e-9))
 		if l.reliable then
 			at = math.max(at, l.last)
 			l.last, l.sent_at = at, now
@@ -1069,12 +1095,14 @@ return function(S, options)
 
 	local function new_side(p)
 		joined += 1
+		local through = line(joined)
 		local side = {
 			name = p.Name, p = p, number = joined, services = {}, tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
 			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
-			shown = lane(true), down = lane(true), down_quick = lane(false),
-			up = lane(true), up_quick = lane(false), heard = 0, sent = 0, lost = 0,
+			shown = lane(true, through), down = lane(true, through), down_quick = lane(false, through),
+			up = lane(true, through), up_quick = lane(false, through), heard = 0, sent = 0, lost = 0,
+			through = through,
 		}
 		-- Roblox lets a client move its own player's body, and sends the
 		-- server where it is. Here the test moves it, on the server: what the
@@ -1680,7 +1708,12 @@ return function(S, options)
 
 	-- How long an answer takes to reach a player.
 	function sides_api.back(p): number
-		return if side_of[p] == nil then 0 else ping / 2
+		local side = side_of[p]
+		if side == nil or pause == 0 then
+			return if side == nil then 0 else ping / 2
+		end
+		local now = I.frame()
+		return math.max(ping / 2, (side.through(now + math.ceil(ping / 2 / FRAME)) - now) * FRAME)
 	end
 
 	function sides_api.tell(side)
@@ -1692,7 +1725,8 @@ return function(S, options)
 			for _ in side.origin do
 				count += 1
 			end
-			table.insert(notes, `--rivet-side-- heard\t{side.name}\t{count}\t{side.heard}\t{side.sent}\t{side.lost}`)
+			local _, stops = side.through(I.frame())
+			table.insert(notes, `--rivet-side-- heard\t{side.name}\t{count}\t{side.heard}\t{side.sent}\t{side.lost}\t{stops}`)
 		end
 	end
 

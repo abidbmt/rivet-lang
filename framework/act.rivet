@@ -97,6 +97,10 @@ let SLOW = 10
 -- So many steps too early or too late, and a client no longer moves its clock step by step.
 let FAR = 30
 
+-- For so many steps what the server says of late hands is doubted: a line that only stopped for a moment is soon as
+-- it was.
+let DOUBT = 6
+
 -- What a screen shows goes on at least so fast, in steps a step, whatever its player's machine says.
 let PACE = 0.75
 
@@ -2981,6 +2985,9 @@ pub struct Screen[N, O, K, H, E] {
     turns: [int: number] = [:]
     least: int = UNHEARD
     margins: int = 0
+
+    -- Until which step of this side it is doubted that her hands come much too late, or 0.
+    doubted: int = 0
     settled: bool = false
 
     -- The first step of the clock as it goes now, and the server's from which on its hands are of it.
@@ -3198,6 +3205,7 @@ pub struct Screen[N, O, K, H, E] {
         let (head, after) = self.rules.head_sends.read(data, 0, nil)
         self.count = head.count
         self.start(head.tick)
+        self.moment.word = self.moment.time
 
         -- One that was lost and sent again holds up those after it: how late they come says how far
         -- behind to draw only where no other messages do.
@@ -3270,6 +3278,7 @@ pub struct Screen[N, O, K, H, E] {
 
         let (head, after) = self.rules.head_sends.read(data, 0, nil)
         self.heard_newest = math.max(self.heard_newest, head.tick)
+        self.moment.word = self.moment.time
         self.moment.hear(head.tick)
         let taken = self.take(data, head, after, false)
 
@@ -3685,6 +3694,10 @@ pub struct Screen[N, O, K, H, E] {
             return
         }
 
+        if self.is_doubted(margin < -FAR) {
+            return
+        }
+
         -- One of the two stood still for a while: straight to where this side belongs.
         if math.abs(margin) > FAR {
             let by = 3 - margin
@@ -3714,6 +3727,12 @@ pub struct Screen[N, O, K, H, E] {
         let since = self.turned - (self.turns[math.min(tick + margin, self.at.tick)] ?? return)
         let now = margin + since
         let soon = math.floor(now + self.add + 0.5)
+
+        if self.is_doubted(soon < 2 - MOST_SLOWLY) {
+            return
+        }
+
+        self.doubted = 0
         self.least = math.min(self.least, soon - math.max(math.ceil(self.stride - 0.1) - 2, 0))
         self.margins += 1
 
@@ -3752,6 +3771,17 @@ pub struct Screen[N, O, K, H, E] {
         }
     }
 
+    -- Whether to pass over how early or late her hands came. After a line that stopped for a moment they all come at
+    -- once, much too late, and those sent after them in time again. A clock moved for that would run far ahead for
+    -- seconds, and the picture that its player shoots at would be too old for the server.
+    fn is_doubted(self, much_too_late: bool) -> bool {
+        if much_too_late and self.doubted == 0 {
+            self.doubted = self.at.tick + DOUBT
+        }
+
+        self.at.tick < self.doubted
+    }
+
     -- The clock goes to another step. The hands sent for the steps until then stay: the server has them.
     fn jump(self, to: int) {
         for tick in self.at.tick - REMEMBERED..to - REMEMBERED {
@@ -3760,6 +3790,7 @@ pub struct Screen[N, O, K, H, E] {
 
         self.turns = [:]
         self.at.tick = to
+        self.doubted = math.min(self.doubted, to)
         step_now = to
         self.first = to
     }
@@ -3807,6 +3838,11 @@ pub struct Screen[N, O, K, H, E] {
 
         if due > 0 {
             self.left = math.max(self.left - due, 0)
+        }
+
+        -- This machine itself stood still, so its hands are late from now on.
+        if due > 10 {
+            self.doubted = self.at.tick
         }
 
         due = math.min(due, 10)

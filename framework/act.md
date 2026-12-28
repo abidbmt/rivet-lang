@@ -713,7 +713,7 @@ A test that puts a network of its own between the two sides sets `arena.show` an
 
 ## Testing
 
-`rivet test` runs each player's own client. Test with `--ping 150 --loss 2` too, and expect `screen.backs` to have grown where a test is about going back: with none, it shows nothing. Both sides in one test never share a table, as on Roblox.
+`rivet test` runs each player's own client. Test with `--ping 150 --loss 2` too, and expect `screen.backs` to have grown where a test is about going back: with none, it shows nothing. Play it with `--ping 40 --pause 300` as well, where the line stops now and then: a test that counts exact steps fails there with nothing wrong, and `--verbose` says how often it stopped. Both sides in one test never share a table, as on Roblox.
 
 ## Limits
 
@@ -721,4 +721,5 @@ A test that puts a network of its own between the two sides sets `arena.show` an
 - A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, so a cheat can play as somebody a second behind, who still hits what has long been behind a wall. In a game with guns say how much of that you allow: `Rules(oldest: 18)` is three tenths of a second, for everything that a step asks of others. Take the farthest player to be fair to, there and back, in steps, and add 6: 18 is for 200 ms ([Cheaters](../docs/guides/cheating.md)).
 - An error in one thing's step, `place`, `kind` or `sees` stops nothing else, neither the other things nor anybody's screen. That thing stands still until it runs through again, and a warning says once which thing it is.
 - When the server or a player's machine stands still for half a second or more, that player's hands count again within about a second.
+- When a player's line stops for a moment, as a home's Wi-Fi does, their hands count again as soon as it goes on. What they held in the meantime is lost: the server let the last hands go on for a tenth of a second and then took none. A press made in it is still done if it isn't older than its `keep` by then, but late, and by where they look by then. So some of the shots fired in it miss that hit on their screen, the more the longer it stood. On a line that stands still for a fifth of every second that is one shot in five or six. After it, what is `@sent(never)` isn't the same on both sides until it comes together by itself: the farm's rifle takes up to half a second for that, and the first shot after a stop mostly misses.
 - It needs no Server Authority, and doesn't use it.

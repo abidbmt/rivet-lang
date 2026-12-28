@@ -92,14 +92,15 @@ usage:
                                     world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--only <words|file.rivet>] [--verbose]
-             [--coverage|--roblox [--next]] [--ping <ms>] [--loss <%>]
+             [--coverage|--roblox [--next]] [--ping <ms>] [--loss <%>] [--pause <ms>]
                                     run the program's tests off Roblox, or those with the
                                     words in their name, or of one file, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
                                     each player who joins has their client's program run
                                     for them, --ping <ms> away with --loss <%> of what is
-                                    sent lost, or next to the server; with --coverage,
-                                    list the lines no test ran; with
+                                    sent lost, or next to the server; with --pause <ms>
+                                    their line stops for so long about every ten seconds;
+                                    with --coverage, list the lines no test ran; with
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
                                     stand-in must give the same outcome, and the Roblox
@@ -396,26 +397,33 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             let mut rest = rest.iter();
             while let Some(a) = rest.next() {
                 match *a {
-                    "--ping" | "--loss" => {
+                    "--ping" | "--loss" | "--pause" => {
                         let n = rest.next().and_then(|n| n.parse::<f64>().ok());
-                        let most = if *a == "--ping" { 5000.0 } else { 90.0 };
+                        let (into, most, what, such) = match *a {
+                            "--ping" => (
+                                &mut run.network.ping,
+                                5000.0,
+                                "the milliseconds there and back,",
+                                150,
+                            ),
+                            "--loss" => (
+                                &mut run.network.loss,
+                                90.0,
+                                "how many of a hundred sends are lost,",
+                                2,
+                            ),
+                            _ => (
+                                &mut run.network.pause,
+                                4000.0,
+                                "the milliseconds the line stops for, about every ten seconds,",
+                                300,
+                            ),
+                        };
                         let Some(n) = n.filter(|n| (0.0..=most).contains(n)) else {
-                            eprintln!(
-                                "{a} takes {} from 0 to {most}, as in `{a} {}`",
-                                if *a == "--ping" {
-                                    "the milliseconds there and back,"
-                                } else {
-                                    "how many of a hundred sends are lost,"
-                                },
-                                if *a == "--ping" { 150 } else { 2 }
-                            );
+                            eprintln!("{a} takes {what} from 0 to {most}, as in `{a} {such}`");
                             return ExitCode::FAILURE;
                         };
-                        if *a == "--ping" {
-                            run.network.ping = n;
-                        } else {
-                            run.network.loss = n;
-                        }
+                        *into = n;
                     }
                     "--only" => match rest.next() {
                         Some(name) => run.only = Some((*name).to_string()),
@@ -1095,7 +1103,7 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
 }
 
 /// How `rivet test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`,
-/// and the network to each player's side, `--ping` and `--loss`.
+/// and the network to each player's side, `--ping`, `--loss` and `--pause`.
 #[derive(Default, Clone)]
 struct TestRun {
     /// The tests to run: those with this in their name, or of this file.

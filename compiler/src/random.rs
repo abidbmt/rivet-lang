@@ -2207,6 +2207,7 @@ fn fails_too(
         network: crate::standin::Network {
             ping: short.ping,
             loss: short.loss,
+            pause: 0.0,
         },
         ..Default::default()
     };

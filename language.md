@@ -3613,7 +3613,7 @@ skip  a pad counts each touch
 
 Each player who joins has the client's program run for them, in a world of their own that holds what the server shows them.
 A stop there fails the test.
-`--ping 150 --loss 2` puts every player 150 ms from the server, there and back, with 2% of what is sent lost; the run is the same every time:
+`--ping 150 --loss 2` puts every player 150 ms from the server, there and back, with 2% of what is sent lost, and `--pause 300` stops their line for 300 ms now and then; the run is the same every time:
 
 ```text
 $ rivet test examples/shop --ping 150 --loss 2
