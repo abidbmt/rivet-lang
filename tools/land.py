@@ -16,6 +16,11 @@ that is written, or that it learned nothing, in one line:
     Learned: Roblox cuts a part over 2,048 studs without a word, docs/guides/traps.md
     Learned: nothing
 
+Each says who other than its maker looked at it, and what they found:
+
+    Checked by: a second Claude who tried to break it, 17 faults, all mended
+    Only I checked this: a typing mistake
+
 When main's checks fail on the merge, fix forward at once with a pull request
 merged the same way: main is red for every thread until then.
 """
@@ -85,6 +90,14 @@ def wait_for_checks(sha, what):
     return [f"  still not done after {WAIT // 60} minutes: https://github.com/{REPO}/commit/{sha}"]
 
 
+def unchecked(pr):
+    """Whether a pull request leaves out who looked at it. "Done" too early is the mistake we made more often than any other."""
+    if re.search(r"^\W*(Checked by:\W*\w|Only I checked this)", pr["body"] or "", re.M):
+        return None
+    return ("It doesn't say who other than its maker looked at it. Add a line to the pull request's text, "
+            "`Checked by: <who, and what they found>`, or `Only I checked this: <why that is enough>`, and run this again.")
+
+
 def unsaid(pr, files):
     """What a pull request leaves out of what it learned, or nothing. A game's own page is read by nobody else."""
     if any(f.endswith(".md") and not f.startswith("examples/") for f in files):
@@ -130,7 +143,7 @@ def main():
     if not pr["mergeable"]:
         sys.exit(f"#{n} conflicts with main: git fetch origin main && git merge origin/main, settle it, push, and run this again.")
     files = [f["filename"] for f in get(f"repos/{REPO}/pulls/{n}/files?per_page=100")]
-    if left_out := unsaid(pr, files):
+    if left_out := unchecked(pr) or unsaid(pr, files):
         sys.exit(f"#{n} is not merged. {left_out}")
     head = pr["head"]["sha"]
     failed = wait_for_checks(head, f"#{n}'s checks")
