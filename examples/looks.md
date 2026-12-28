@@ -1,6 +1,6 @@
 # What a game looks like
 
-Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a file becomes a shape in a game is [docs/guides/assets.md](../docs/guides/assets.md). What was tried for a game's look, and its critics, is in `/mnt/project-files/rivet/overhaul/trials/`: `farm-look/`, `corner/`, `crypt/`.
+Read [CLAUDE.md](CLAUDE.md) beside this if you also change a game's code. How a file becomes a shape in a game is [docs/guides/assets.md](../docs/guides/assets.md). What was tried for a game's look, and its critics, is in `/mnt/project-files/rivet/overhaul/trials/`: `farm-look/`, `corner/`, `crypt/`. That folder holds the films and pictures; the texts' originals are in the private repository, under the same names.
 
 ## What is seen is whole
 

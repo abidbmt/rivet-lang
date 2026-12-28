@@ -73,6 +73,7 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 - **If a key gets out,** in a log, a text or a file: tell the owner at once and stop using it. Only they can end it, on [the page of their keys](https://create.roblox.com/dashboard/credentials). Until a new one is in the cloud environment, uploads, `rivet publish`, `rivet errors` and every run on real Roblox stand still; the games go on. What was public counts as read, also after it is deleted.
 - **In an Open Cloud task no Humanoid dies,** anchored or not: `TakeDamage` takes its `Health` below 0, `HealthChanged` tells of it and `Died` never fires (0.751, 2026-12-25). Whether anchored ones die in a game is not known.
 - **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
+- **Before a game is opened to strangers,** which needs the owner's yes: the list in [docs/guides/shipping.md](../docs/guides/shipping.md), "Before strangers play".
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
 - **A stand-in,** when a community tool does a job Rivet doesn't yet, says STAND-IN and never shapes Rivet: nobody writes its files by hand. None is left: Rivet writes its own place files.
 

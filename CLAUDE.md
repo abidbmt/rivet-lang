@@ -14,7 +14,7 @@ A whole toolkit for making Roblox games: a language that compiles to Luau, the p
 
 **Every time:**
 
-- **Before a piece of work,** say in two or three sentences how you read the words, with an example, which agreement and which old mistake fit, and who other than you checks it. The owner names one thing and means its whole kind: "in a hedge" is also grass, smoke and the dark. For a fault they name, somebody new, with only their sentence, lists what else breaks the same rule. Then begin. Wait only if two readings would build different things. If nobody else did, your result begins with "Only I checked this".
+- **Before a piece of work,** say in two or three sentences how you read the words, with an example, which agreement and which old mistake fit, and who other than you checks it. The owner names one thing and means its whole kind: "in a hedge" is also grass, smoke and the dark. For a fault they name, somebody new, with only their sentence, lists what else breaks the same rule. Then begin. Wait only if two readings would build different things. If nobody else did, the first paragraph of your result says "Only I checked this".
 - **The question that was asked comes first,** your own ideas after it.
 - **The owner's newest word wins.** Write it into the original of `owner.md` the same day, word for word, and change the line under "What holds" that it replaces, or add one, also for one exception.
 - **First ask what we already know,** about what you are asked and about each thing that you are about to say: `python3 tools/known.py <two or three words for it>`, then again with other words. It searches these pages and the owner's. What runs now is looked up too, before you say it.
