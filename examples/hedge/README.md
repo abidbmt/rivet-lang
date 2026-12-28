@@ -41,7 +41,7 @@ daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(
 
 Saving needs a published place with Studio access to API services on.
 
-The pain it removes (plan.md):
+The pain it removes ([pains.md](../../pains.md)):
 
 34. **No official package manager.** One command adds a package from Wally's registry, or a Rivet one
     from a folder or a git address. Its types come from the package's own Luau type annotations, so a

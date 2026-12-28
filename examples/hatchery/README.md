@@ -35,7 +35,7 @@ cargo run -- test ../examples/hatchery --roblox   # and on a real server, where 
 cargo run -- place ../examples/hatchery           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 62. **Text for players is put together by hand: rich text, numbers, plurals and translations.**
     A `Rich` is text with Roblox's rich text tags, read as Rivet compiles: a tag left open,

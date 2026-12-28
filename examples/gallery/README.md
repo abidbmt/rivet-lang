@@ -36,7 +36,7 @@ cargo run -- test ../examples/gallery --roblox   # and on a real server, where b
 cargo run -- place ../examples/gallery           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 60. **State machines are written by hand, and nothing checks a move between states.** A case says
     where it goes, after `->`. Where Rivet knows the case, in a `match` arm, after a set, or in a

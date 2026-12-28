@@ -1,6 +1,6 @@
 # Salient: combined arms at scale
 
-The combined-arms large game (plan.md step 22). Two armies fight over a line of points across a
+A combined-arms large game. Two armies fight over a line of points across a
 map of 2,048 by 2,048 studs, up to 200 players in one server. It grows in stages: each other large
 game hands it the part it built (the flight simulator its aircraft, for one).
 
@@ -92,7 +92,7 @@ are throttled and only 179 of the 200 were in after the task's 4 minutes (2026-1
 
 ## Pains it answers
 
-By number from plan.md's list: 11 and 16 (every remote's values checked, limits), 13 (state
+By number from [pains.md](../../pains.md): 11 and 16 (every remote's values checked, limits), 13 (state
 packed), 15 (one function flies a round on the server and the client), 17 and 18 (lifetimes of a
 squad, a rally, a life), 26 (tag structs for points and bases), 41 (an `input struct` for every
 device), 45 (a life's state reset), 47 (hits judged as data), 60 (a point's

@@ -33,7 +33,7 @@ cargo run -- place ../examples/timber           # build/place.rbxl: open it in S
 python3 ../tests/roblox/run.py timber           # a real R15 character chops, lifts and saws: 41 checks
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 48. **Animations and sounds are loaded, layered and stopped by hand.** Each is named once, with its
     options, and played by name. `Axe.of(body).chop` loads the chop on that body's Animator once and

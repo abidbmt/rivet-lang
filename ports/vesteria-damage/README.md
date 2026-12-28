@@ -69,7 +69,7 @@ fn manifestOf(player: Player) -> Hitbox? {
 
 ## Fixed since
 
-The port's first run hurt in six places more, filed under "Start now" in the state file, and each is now fixed (decisions.md, 2026-12-14). The port is written in the original's shape again.
+The port's first run hurt in six places more, and each is now fixed (decisions.md, 2026-12-14). The port is written in the original's shape again.
 
 **Roblox's own global functions are called.** `time()` and `require(module)`; `tick()` is an error that says to use `time()`, since Roblox's docs say it can be off by up to a second. `tonumber` is `int.parse`. 14 lines.
 ```lua

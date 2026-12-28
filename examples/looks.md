@@ -23,15 +23,16 @@ The farm, the evening, the road and the depot lie in one valley: hills with dry 
 
 ## Judging it
 
-- **On film, never on stills.** Stand still with your own breathing eye and compare frames that follow each other: `trials/farm-look/flicker/flick.py film.mp4`.
+- **On film, and never on stills alone.** Stand still with your own breathing eye and compare frames that follow each other: `trials/farm-look/flicker/flick.py film.mp4`.
 - **In ten pictures nobody chose:** above, behind, inside the roof, each room, into the sun and with it, from the edge back. Beside each, what a frame costs.
 - **Beside its model,** in the same views, if it is made after something one can see. Words about a thing are not the thing.
+- **From every frame of a step,** when two ways to walk, stop or turn are compared. How bad one looks depends on where in his step a soldier begins it: over 8 stops the wrong cause was blamed, over 40, one from each frame of two steps, the new way was plainly worse (15 over 100 degrees between the thighs, before 2; 2026-12-26).
 - **On the owner's PC.** Films made here have no light and no materials.
 - **Without the PC, one view of a model:** Roblox draws the picture of an uploaded model through a camera in it named `ThumbnailCamera`. It shows shapes, pictures and leaves as they are, under a light of its own, without sky or haze: `trials/corner/src/shot.py`.
 
 ## Real examples
 
-- **Many, and none is copied.** What five or more films share is how the thing goes; how far they differ is the room ours has. Look for the deed done in earnest: a man who shows a weapon off moves unlike one who strikes with it.
+- **Many, never one alone.** What five or more films share is how the thing goes; how far they differ is the room ours has. Each is first proven to show the right thing: a flourish was once taken for a blow. Look for the deed done in earnest: a man who shows a weapon off moves unlike one who strikes with it.
 - **Where people, vehicles and aircraft are found:** the films of the US military on dvidshub.net, most of them in the public domain. Its pages don't open to a script, but a web search limited to that site finds them, and the page read by the web tool names the file (`DOD_110916959`) and the day it was posted. The film is then at `https://d34w7g4gy10iej.cloudfront.net/video/<year and month, 2504>/<file>/<file>.mp4`. archive.org has old films, and reenactments. YouTube answers no script, and we don't get round that: send the owner a short list of links.
 - **What comes up under a true name may still be drawn by a computer.** Look at a picture every second before you measure anything.
 - **Lay them out first:** one picture every eighth of a second for people, with the second written in it. How long something takes, and what comes before what, is read off that better than by any program. `tools/beside.py --body` reads joints of who stands and of nobody who crawls.
@@ -40,4 +41,4 @@ The farm, the evening, the road and the depot lie in one valley: hills with dry 
 
 ## Files
 
-Every model, picture and material has its line in the game's `credits.toml`: maker, source, license, date. A build stops at one without. Free packs whose license allows it only. `rivet assets <game> <place>` uploads to `scratch` in `tools/roblox-test-place.json`, never to the owner's test place. The scripts that make shapes lie beside them, so that anybody can make them again.
+Every model, picture and material has its line in the game's `credits.toml`: maker, source, license, date. A build stops at one without. Claude brings in only free packs whose license allows it, for numbers and tables in them too. What the owner brings in is their decision: say where it comes from and what Roblox may do, and keep it out of this repository. `rivet assets <game> <place>` uploads to `scratch` in `tools/roblox-test-place.json`, never to the owner's test place. The scripts that make shapes lie beside them, so that anybody can make them again.

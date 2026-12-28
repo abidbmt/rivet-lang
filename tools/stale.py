@@ -2,20 +2,19 @@
 """Names what is no longer true in our own pages.
 
     python3 tools/stale.py                              # the repository's pages
-    python3 tools/stale.py --folder /mnt/project-files  # the project's folder: state, briefs, the PC's queue
+    python3 tools/stale.py --folder /mnt/project-files  # the project's folder: owner.md, the page with the builds, the PC's queue
 
 In the repository: a link or a path to a file that is gone, a script that is
 gone, a name said to be in a file that doesn't have it, and a script no table
 names. It is one step of `lint`, so a page goes stale in no pull request.
 
 In the folder it asks the same, and what only time makes wrong: a pull request
-said to wait that has landed, a date that has passed, a task under "Start now"
-that runs, a build that has a newer one, a request to the PC that is done, has
-a later one or waits for days, and a copy that isn't the repository's. Each finding is one
-line. Who looks for what was forgotten mends them (overhaul/said/README.md in the folder).
+said to wait that has landed, a date that has passed, a build that has a newer
+one, a request to the PC that is done, has a later one or waits for days, and a
+copy that isn't the original's. Each finding is one line.
 
 A page that tells what was true on its day is left out: docs/changed/,
-decisions/, the watch's log, and a task's page once its thread has ended.
+decisions/ and the watch's log.
 """
 
 import collections
@@ -33,8 +32,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY = ("docs/changed/", "decisions/", "decisions.md", "platform/log.md")
 # A folder that a command makes, and an example of a name.
 MADE = ("compiler/target/", "site/pages.json", "site/build", ".github/workflows/rivet.yml", "decisions/2026-12-15-0421", "docs/docs-tour.")
-# What a line says of a thread that has ended, so it isn't told again.
-ENDED = re.compile(r"\b([Dd]one|ended|answered|finished)\b")
 # A request with several runs brings its results one by one: this long after the last, it is done.
 QUIET = 30 * 60
 NAME = re.compile(r"`([A-Za-z_][\w.]*)(?:\([^`]*\))?` (?:in|of|from) \[?`([\w./-]+\.(?:rivet|rs|py|toml|yml|luau))`")
@@ -132,27 +129,9 @@ class Folder:
         # What main has is asked anew: a page that is right about the newest merge would look wrong.
         git("fetch", "--quiet", "origin", "main")
         self.landed = {int(n) for n in re.findall(r"\(#(\d+)\)$", git("log", "--format=%s", "origin/main"), re.M)}
-        # Each thread's id, whether it has ended, and its title, as `said.py threads` wrote them down.
-        self.threads = {}
-        if os.path.exists(f"{self.overhaul}/said/threads.tsv"):
-            for line in open(f"{self.overhaul}/said/threads.tsv", encoding="utf-8"):
-                tail, state, title = line.rstrip("\n").split("\t")
-                self.threads[tail] = (state, title)
-        self.tasks = {}
-        for _, line in lines(f"{self.overhaul}/briefs/threads.md"):
-            if m := re.match(r"\| (\d+) \| (.*?) \| (.*) \|$", line):
-                self.tasks.setdefault(int(m[1]), []).append((m[2], m[3]))
 
     def say(self, page, n, what):
         self.found.append(f"{os.path.relpath(page, self.rivet)}{f':{n}' if n else ''}: {what}")
-
-    def thread(self, task):
-        """The state and title of the thread that has a task, or nothing."""
-        for _, told in self.tasks.get(task, []):
-            for tail, known in self.threads.items():
-                if tail in told:
-                    return known
-        return None
 
     def there(self, t, beside):
         if t.startswith("/"):
@@ -163,23 +142,20 @@ class Folder:
         return any(os.path.exists(os.path.join(r, t)) for r in roots)
 
     def living(self):
-        """The pages that say what is so now. A task's page is one until its thread ends, and common-in-full.md is only searched."""
-        yield f"{self.rivet}/state.md"
+        """The pages that say what is so now. What the owner said stands in owner.md too, and stays as they said it."""
+        yield f"{self.top}/anvil/owner.md"
         yield f"{self.trials}/whole/play.md"
         yield f"{self.trials}/play-machine/how-to.md"
         yield f"{self.trials}/play-machine/queue/README.md"
-        for page in sorted(glob.glob(f"{self.overhaul}/briefs/*.md")):
-            m = re.match(r"(\d+)-", os.path.basename(page))
-            known = m and int(m[1]) and self.thread(int(m[1]))
-            if (not m and not page.endswith("/common-in-full.md")) or (m and m[1] == "00") or (known and known[0] == "open"):
-                yield page
 
     def pages(self):
         for page in self.living():
             for n, line in lines(page):
+                if line.startswith("## Your words"):
+                    break
                 for kind, t in targets(line):
-                    # `place/` alone is said of a game's folder, and a task names what it will write.
-                    if kind == "path" and (t.count("/") < 2 or "/briefs/" in page):
+                    # `place/` alone is said of a game's folder, and owner.md names files of the private repository.
+                    if kind == "path" and (t.count("/") < 2 or page.endswith("/owner.md")):
                         continue
                     if not self.there(t, os.path.dirname(page)):
                         self.say(page, n, f"no {t}")
@@ -201,53 +177,6 @@ class Folder:
                 if when < self.now and (self.now - when).days < 180 and "as it was until" not in line[:m.start() + 5]:
                     self.say(page, n, f"\"{m[0]}\" has passed: …{line[max(0, m.start() - 70):m.end() + 40].strip()}…")
 
-    def table(self):
-        """The table of threads against the threads themselves, and against the tasks."""
-        page = f"{self.overhaul}/briefs/threads.md"
-        for task, rows in self.tasks.items():
-            if len(rows) > 1:
-                self.say(page, 0, f"{task} stands {len(rows)} times")
-            known = self.thread(task)
-            for title, told in rows:
-                if known and not re.search(r"same thread|thread of|'s thread", told) and not title.startswith(known[1]):
-                    self.say(page, 0, f"{task} is called \"{known[1]}\" now, not \"{title}\"")
-                if not known and (m := re.search(r"(?:waits for|after|starts when .*?) (\d+)\b", told)):
-                    other = self.thread(int(m[1]))
-                    if other and other[0] == "resolved":
-                        self.say(page, 0, f"{task} \"{told[:50]}\", and {m[1]} has ended")
-        told = " ".join(t for rows in self.tasks.values() for _, t in rows)
-        for tail, (state, title) in self.threads.items():
-            if state == "open" and tail not in told and tail not in open(page, encoding="utf-8").read():
-                self.say(page, 0, f"no line for \"{title}\", which runs")
-        for brief in glob.glob(f"{self.overhaul}/briefs/*.md"):
-            m = re.match(r"(\d+)-", os.path.basename(brief))
-            if m and int(m[1]) and int(m[1]) not in self.tasks:
-                self.say(page, 0, f"no line for {os.path.basename(brief)}")
-
-    def state(self):
-        page = f"{self.rivet}/state.md"
-        text = list(lines(page))
-        length = len(open(page, encoding="utf-8").read().splitlines())
-        if length >= 300:
-            self.say(page, 0, f"{length} lines, and it stays under 300")
-        part = ""
-        for n, line in text:
-            if line.startswith("## "):
-                part = line[3:]
-            if part.startswith("Start now"):
-                # "110 sliders in the owner's builds": a task by its number.
-                for m in re.finditer(r"(?:^- |[:,;] |\*\* )(\d{2,3}) (?=[a-z])", line):
-                    known = self.thread(int(m[1]))
-                    if known:
-                        what = "runs" if known[0] == "open" else "has ended"
-                        self.say(page, n, f"{m[1]} is under \"Start now\" and {what}: \"{known[1]}\"")
-            if part.startswith("Running"):
-                for m in re.finditer(r"\"([^\"]+)\"", line):
-                    said = ENDED.search(line[max(0, m.start() - 200):m.end() + 60])
-                    for state, name in self.threads.values():
-                        if name == m[1].rstrip(",.") and state == "resolved" and not said:
-                            self.say(page, n, f"\"{name}\" is under \"Running\" and has ended")
-
     def builds(self):
         """A build the owner is sent to, and the newest that is theirs."""
         newest, made, file = {}, {}, {}
@@ -256,21 +185,21 @@ class Folder:
                 newest[game] = int(re.match(r"\d+", str(of["owner"]["version"]))[0])
                 file[game] = os.path.basename(of["owner"]["file"])
                 made[game] = max(int(re.match(r"\d+", str(build["version"]))[0]) for build in of.values())
-        for page in (f"{self.rivet}/state.md", f"{self.trials}/whole/play.md"):
-            told_of = 0
-            for n, line in lines(page):
-                # "Not in it yet: the new clouds (#857)", under a build made after it.
-                if m := re.match(r"## .*-(\d{3,4})\.rbxl", line):
-                    told_of = int(m[1])
-                for brings in re.findall(r"#(\d{2,4})\b", line) if re.search(r"\byet\b", line) else []:
-                    if int(brings) in self.landed and int(brings) <= told_of:
-                        self.say(page, n, f"#{brings} is in build {told_of}, and this says it isn't yet")
-                said = [(g, int(v)) for g, v in re.findall(r"\b([a-z]+)-(\d{3,4})(?:\.rbxl|`)", line) if g in newest]
-                for game, version in sorted(set(said)):
-                    if version < newest[game] and (game, newest[game]) not in said:
-                        self.say(page, n, f"{game}-{version}, and the newest is {game}-{newest[game]}")
-                    elif version > made[game]:
-                        self.say(page, n, f"{game}-{version}, and places.json has only {game}-{made[game]}")
+        page = f"{self.trials}/whole/play.md"
+        told_of = 0
+        for n, line in lines(page):
+            # "Not in it yet: the new clouds (#857)", under a build made after it.
+            if m := re.match(r"## .*-(\d{3,4})\.rbxl", line):
+                told_of = int(m[1])
+            for brings in re.findall(r"#(\d{2,4})\b", line) if re.search(r"\byet\b", line) else []:
+                if int(brings) in self.landed and int(brings) <= told_of:
+                    self.say(page, n, f"#{brings} is in build {told_of}, and this says it isn't yet")
+            said = [(g, int(v)) for g, v in re.findall(r"\b([a-z]+)-(\d{3,4})(?:\.rbxl|`)", line) if g in newest]
+            for game, version in sorted(set(said)):
+                if version < newest[game] and (game, newest[game]) not in said:
+                    self.say(page, n, f"{game}-{version}, and the newest is {game}-{newest[game]}")
+                elif version > made[game]:
+                    self.say(page, n, f"{game}-{version}, and places.json has only {game}-{made[game]}")
         told = open(page, encoding="utf-8").read()
         for game, version in newest.items():
             if version > 500 and file[game] not in told:
@@ -294,20 +223,17 @@ class Folder:
                 last[m[1]] = max(last[m[1]], int(m[2]))
         for q in sorted(waiting - done_here - running):
             m = re.match(r"(.*)-(\d+)$", q)
-            known = self.thread(int(q.split("-")[0]))
             if m and int(m[2]) < last[m[1]]:
                 self.say(f"{folder}/queue/{q}.md", 0, f"waits, and {m[1]}-{last[m[1]]} came after it")
             elif (days := (time.time() - os.path.getmtime(f"{folder}/queue/{q}.md")) / 86400) > 1:
                 self.say(f"{folder}/queue/{q}.md", 0, f"waits for {days:.0f} days: is it still needed?")
-            elif known and known[0] == "resolved":
-                self.say(f"{folder}/queue/{q}.md", 0, f"waits, and its thread \"{known[1]}\" has ended")
             for n, line in lines(f"{folder}/queue/{q}.md"):
                 for t in re.findall(r"(/mnt/project-files/[\w./-]+\.(?:rbxlx?|py|luau))", line):
                     if not os.path.exists(t):
                         self.say(f"{folder}/queue/{q}.md", n, f"no {t}")
 
     def copies(self):
-        for copy, of in (("plan.md", "plan.md"), ("games.md", "games.md"), ("pains.md", "pains.md"), ("language-mirror.md", "language.md")):
+        for copy, of in (("games.md", "games.md"), ("pains.md", "pains.md"), ("language-mirror.md", "language.md")):
             # The mirror says what the owner's doc holds, so the doc comes first: copied alone, nothing looks behind any more.
             mend = ("the doc \"Rivet's forms\" is behind. Its changed parts first, then the copy: site/README.md, \"Mirroring language.md\""
                     if copy == "language-mirror.md" else f"git show origin/main:{of} > {self.rivet}/{copy}")
@@ -317,8 +243,6 @@ class Folder:
 
     def check(self):
         self.pages()
-        self.table()
-        self.state()
         self.builds()
         self.queue()
         self.copies()

@@ -31,7 +31,7 @@ python3 ../tests/roblox/run.py starfall    # two test players gather on real Rob
 
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 36. **Fast code means awkward rewrites.** Stars and motes are plain structs in plain lists. The build
     makes each an array and writes `retain` into the loop, so nothing is written for speed:

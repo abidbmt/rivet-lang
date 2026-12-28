@@ -16,7 +16,7 @@ L2 place them where the camera points; on a phone, the Turret and Wall buttons d
 seconds after the server starts. Saving needs a published place with Studio access to API services
 on; in an unpublished place the game says so in the output and plays without saving.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 4. **No real enums.** `Goal` and `Stage` are enums whose cases hold their own values, and a `match`
    that misses a case does not compile.

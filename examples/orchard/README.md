@@ -31,7 +31,7 @@ cargo run -- place ../examples/orchard           # build/place.rbxl: open it in 
 Saving needs a published place with Studio access to API services on. Trading needs two players:
 in Studio, Test > Clients and Servers with 2 players.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 28. **Testing means opening Studio; stand-ins are hard.** A test that reaches Roblox runs on a real
     Roblox server, from the command line, with test players. No stand-in, no Studio, and the save

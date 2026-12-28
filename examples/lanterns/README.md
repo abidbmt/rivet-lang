@@ -29,7 +29,7 @@ Wishes go through Roblox's text filter, which reads only a real player's text: i
 wishes may come back as "The wind took that wish"; in a published place, with two players, they fly.
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 8. **Errors are plain text; `pcall` loses what went wrong, and a failure is easy to ignore.** A rule
    gives back `Result[T, E]`, its error an enum the screen turns into words. `try` passes an error up;

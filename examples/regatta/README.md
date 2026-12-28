@@ -29,7 +29,7 @@ python3 ../tests/roblox/run.py regatta           # the screen on Roblox: draw a 
 
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 3. **Types are checked only in Studio, never in the running game.** What a client sends is checked
    on the server against its Rivet type, all the way in, before `launch` runs:

@@ -29,7 +29,7 @@ cargo run -- place ../examples/cinder           # build/place.rbxl: open it in S
 Saving needs a published place with Studio access to API services on. A round needs two players:
 in Studio, Test > Clients and Servers with 2 or 3 players.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 31. **No good runtime off Roblox.** A test that reaches Roblox runs off Roblox, on a Roblox server
     Rivet writes in Luau: Instances, deferred events, tags, attributes, data stores, CFrames and a

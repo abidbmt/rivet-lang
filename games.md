@@ -13,7 +13,7 @@ Between those sentences stands a list of 92 entries. On 24 December they added f
 - **It is eleven kinds of game, not one.** 82 of the 96 come from outside Roblox. What they share is ambition and quality, not a genre.
 - **Rivet is judged by whether it can carry these**, at the quality of games people pay for. A small demo that works proves little about them.
 - **They are models to learn from, not games to copy.** Each stands for the thing it does best. Names, art and stories stay their owners'.
-- **Large servers are part of the wish.** Roblox allows up to 700 players in one. The studies say: design for 200, and leave room for more.
+- **Large servers are part of the wish.** Roblox lets anyone have 200 players in one, and testers 700. The studies say: design for 200, and leave room for more.
 
 **What every one of them needs**
 
@@ -219,7 +219,29 @@ Also of this kind, listed elsewhere: VR Hands, Heartopia.
 - **It joins** Arma, Squad, Escape from Tarkov, DCS, War Thunder, Gunner HEAT PC, BeamNG and Foxhole, and Sea Power as they first said. It is the ultimate game, but not the only big one.
 - **Nobody has shipped it.** We found no game with all three arms at the depth of DCS or Arma in one lasting war. Foxhole and WWII Online come closest, and both settled at wars of about a month.
 - **It needs** 22 of the 50 pieces from the start, among them the fixed step, acting at once, others moving right, sound, impact, bullets that fly true, seeing far, what each side knows, life far away and damage with reasons. Then flight, wheels and engine, crews and cockpits, the gun, items that can't be copied, and a war over many servers. From CCRPPD come a life that ends and an evening run by people.
-- **It is not a separate project.** Each slice adds something to it. Its smallest version is a slice of its own: "The first evening" in [plan.md](plan.md).
+- **It is not a separate project.** It begins as the farm. Then come the first evening, the road's vehicles, the jet, and the war that goes on.
+
+What the study of 24 December says about it:
+
+- **Infantry first, one arm at a time,** and the tools of its staff before its map: throw out, ban, give back.
+  Every game of this kind that lasted began with infantry on one map.
+  Foxhole's aircraft came after nine and a half years, and its next updates mostly gave people on foot an answer to them.
+- **The long war is evenings by appointment,** with a front that is kept between them and an end everyone knows.
+  It keeps one side from winning while the other sleeps.
+- **AI carries the numbers.**
+  Far away, units are only numbers.
+  They become real before anyone can see them.
+- **A death is a story, not an accident:** wounded, carried, treated, captured, and only then dead.
+  The squad keeps the name, and the player is back as a recruit within minutes.
+- **100 players with voice.**
+  Roblox allows voice only in places for at most 100.
+  More than that needs another way to talk.
+- **The war is invented:** its countries, flags and leaders.
+  Roblox takes down real conflicts, and sometimes invented ones.
+- **Radio, names and orders never read what players type.**
+  Roblox ends that in May 2027.
+- **Far from the middle of its map** a gun in the hands shakes, unless it is drawn in another way. The map is 8 km wide.
+- **Its far ground is our own** (`draw_far`, tried, not built): Roblox's terrain is heavy and ends early, at 170 m on the lowest graphics level and at 2 km on the highest.
 
 **The racing game.** Speed Racer, made realistic. The owner, 24 December 2026:
 

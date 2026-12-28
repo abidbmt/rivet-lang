@@ -39,7 +39,7 @@ cargo run -- test ../examples/clocktower --roblox   # and on a real server, wher
 cargo run -- place ../examples/clocktower           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 61. **Clocks differ between server and client, and timers are synced and formatted by hand.** A
     `Moment` is a point on the clock every side shares, Roblox's server time, so a moment the

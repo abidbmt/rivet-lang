@@ -18,7 +18,7 @@ is ready again. Two players can fight each other too.
 The server hears the click: `on Casting.cast.Pressed |player, aim|` reads the tool in the player's
 hand on the server and calls `cast`, which checks the cooldown before anything happens.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 4. **No real enums.** `Ability` is an enum: `cast` takes it, and a `match` that misses one does
    not compile.

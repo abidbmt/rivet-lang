@@ -8,11 +8,11 @@
 | `kept.sh` | The built compiler, kept from one run of GitHub's checks to the next, so a run builds only what changed |
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
 | `lines.py` | One sentence on each line in `language.md` and `docs/style.md`, so that a search gives back one sentence. Run it after a change to either; a line of prose over 400 characters fails `cargo test --test format` |
-| `stale.py` | What our own pages say that is no longer true: a file, a script or a name that is gone. A step of `lint`. `--folder /mnt/project-files` asks it of the project's folder: what waits for a pull request that landed, a date that passed, a request to the PC that is done |
-| `twice.py` | Twenty lines in a row that are the same in two games: a mend to one never reaches the other. What every game wants goes into `framework/`, what a few share into a folder of `kits/` that each adds with `rivet add`. A step of `lint`. `--lines 8` shows what comes near |
-| `said.py` | The owner's words, each with where it is kept, so none is forgotten: in the project's folder alone |
+| `stale.py` | What our own pages say that is no longer true: a file, a script or a name that is gone. A step of `lint`. `--folder /mnt/project-files` asks it of the project's folder: `owner.md`, the page with the builds and the PC's queue, where what waits for a pull request that landed, a date passed, or a request to the PC is done |
+| `twice.py` | Twenty lines in a row that are the same in two games: a mend to one never reaches the other. What every game wants goes into `framework/` when the game that leads needs it, what a few share into a folder of `kits/` that each adds with `rivet add`. A step of `lint`. `--lines 8` shows what comes near |
+| `said.py` | The owner's words until 28 December 2026, each with where it is kept, in the project's folder alone. Since then they stand in `owner.md` |
 | `luau-diff.py` | What a change does to a program's Luau, against main |
-| `rename-anvil.py` | Rivet renamed to Anvil, and a branch brought across the rename |
+| `rename-anvil.py` | Rivet renamed to Anvil, and a branch brought across the rename: for stage 4 of the plan |
 | `run-workflow.py` | The workflow `rivet new` writes, run here step by step as GitHub would; `check.sh` asks it of every starting point |
 | `release-build.sh` | The zips for Windows, macOS and Linux, built on Linux |
 | `build-luau.sh` | Luau for the tests |
@@ -54,6 +54,11 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 
 ## GitHub's checks
 
+- **Never skip, switch off or loosen a check to get green.** After a failure, run only what failed.
+- **Write so that others don't conflict with you.** A decision, a change of form, a guide, a framework file and a folder of tests are each a file of their own that says its own line at its top, so no README's list gains one: `python3 tools/lists.py docs/changed` prints it. Never add a game's `main.luau` or `site/pages.json`.
+- **A pull request behind main needs nothing.** One in conflict does: `git fetch origin main && git merge origin/main`.
+- **Commit ids here are 64 characters** (SHA-256), and `actions/checkout` can't fetch one: the workflows clone the branch by name. A cloud session can't push a git tag (403).
+
 - **`tests`** runs on every pull request and merge. On main alone it plays each game's tests whole and at each level of the compiler; a pull request plays an untouched game's for five seconds each, and one of games or pages skips the parts that never read it (`needed.sh`). The crypt plays itself at random in each of them, and so does a big game that a pull request changes (`compiler/tests/plays.rs`). **`grammar`** runs when the grammar or the parser changes, and once a day. **`release`** runs on Windows, macOS and Linux, once a day when main changed. **`broken`** breaks one game on purpose each night and lists what its tests missed.
 - **`all tests`** is one name for every job of `tests`, whose own names change from one pull request to the next. The ruleset on main asks for this name and lets nobody delete main or force-push to it. A new job goes into its `needs`.
 - **Main is checked at its newest merge,** and at the first of each ten minutes. `land.py` waits for main's own checks on your merge, or says that a newer one's speak for it.
@@ -62,6 +67,7 @@ Every thread's runs share the key's limits, so use the cheapest way to the answe
 ## Real Roblox
 
 - **The Open Cloud key** is added by the cloud environment to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too). The test place is in `roblox-test-place.json`. A run puts Rivet's scripts into it as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
+- **In an Open Cloud task no Humanoid dies,** anchored or not: `TakeDamage` takes its `Health` below 0, `HealthChanged` tells of it and `Died` never fires (0.751, 2026-12-25). Whether anchored ones die in a game is not known.
 - **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
 - **A stand-in,** when a community tool does a job Rivet doesn't yet, says STAND-IN and never shapes Rivet: nobody writes its files by hand. None is left: Rivet writes its own place files.

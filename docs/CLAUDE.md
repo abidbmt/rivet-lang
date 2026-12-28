@@ -2,6 +2,14 @@
 
 The [documentation](README.md) teaches Rivet to people; [agents.md](agents.md) is for an AI agent that writes a game. How Rivet itself is written is [style.md](style.md).
 
+## What the owner asked of them
+
+- **Nothing one can learn there goes away.** Text is cut only where the same thing is said twice, and only once its better place is there.
+- **A form isn't finished until the docs show it,** with code that `cargo test` runs, the Luau it replaces, and what the compiler says to the usual slip. The same goes for each part of the framework, with something to play.
+- **The page is never behind.** [site/README.md](../site/README.md) says when and how it is published.
+- **A fact stands in one place,** with its date or a check that proves it. Elsewhere there is a link.
+- **A trap of Roblox is told once, for every game:** who finds one adds it to [What Roblox doesn't tell you](guides/traps.md) in the same pull request, with a check that `tools/traps.py` can ask, or makes the build say it.
+
 ## How these pages are kept true
 
 `compiler/tests/docs.rs` reads every page. A `rivet` code block is compiled; a block of what Rivet prints is checked against what it prints today. So when Rivet changes, a page that no longer holds fails `cargo test`, and is fixed in the same pull request. For writers:

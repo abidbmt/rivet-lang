@@ -34,7 +34,7 @@ cargo run -- test ../examples/summit --roblox   # and on a real server, where bo
 cargo run -- place ../examples/summit           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 47. **Hits and areas: `Touched` misfires, raycasts need filter lists by hand, and hitboxes and
     zones come from libraries.** `on part.entered |player, stay|` runs once when a player's body

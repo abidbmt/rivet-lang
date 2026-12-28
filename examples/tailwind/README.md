@@ -1,6 +1,6 @@
 # Large game: Tailwind
 
-The vehicle simulation of plan.md's step 22, flight first. Its study and feature list, written before
+A vehicle simulation, flight first. Its study and feature list, written before
 any Rivet, are [research/large-games/vehicle-simulation.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/vehicle-simulation.md).
 
 Three islands in a warm sea, each with an airport: Gull Bay (GUL, 2,400 m of runway), Pine Ridge
@@ -73,7 +73,7 @@ On this container, 2026-12-15, with the release compiler, for 3,418 lines:
 The editor's times are `rivet lsp` on flights.rivet, ten edits each, median. A full server's step
 and the bytes each player gets are stage 2's, with the replication the study plans.
 
-## The pains it removes (plan.md)
+## The pains it removes ([pains.md](../../pains.md))
 
 46. **The server can't trust where a player is.** The pilot's client moves its aircraft, so the server
     checks each one against its own airframe's limits, and the check is a plain function, tested off

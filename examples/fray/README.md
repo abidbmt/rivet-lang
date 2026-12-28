@@ -1,6 +1,6 @@
 # Large game: Fray
 
-Melee and action, the kind of Chivalry 2, Mount & Blade and Deepwoken (plan.md, step 22). Two
+Melee and action, the kind of Chivalry 2, Mount & Blade and Deepwoken. Two
 sides, the Stags and the Boars, 40 fighters each, fight across a field of ruins with a hill in
 the middle. Players join a side and the rest are bots. Pick a sword, a greataxe, a spear or a pair
 of daggers. Swing light blows in a combo of three or four, wind up a heavy blow that breaks a
