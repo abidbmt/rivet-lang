@@ -86,10 +86,10 @@ local show = Panel.draw(side, {
 	-- As high as the few need; all of them take the screen's height.
 	few = function(count: number?)
 		side.Size = if count
-			then UDim2.fromOffset(400, 100 + count * Panel.FEW)
+			then UDim2.fromOffset(440, 134 + count * Panel.FEW)
 			else UDim2.new(0, 440, 1, -76)
 	end,
-	note = "What you turn is written to Studio's log, for us.",
+	note = "Lasts until you stop. Claude gets only what you send.",
 })
 write_line()
 show(first)

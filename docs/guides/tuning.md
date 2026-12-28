@@ -111,15 +111,23 @@ FALL = "How fast the coin falls, 1 to 60"
 
 The key is the number's name as the panel has it. With `1 to 60` at the end, the slider stops there: for a number the game divides by, or one that breaks it when it is too high. A whole number goes in whole steps, unless an end has a point, `0 to 3.0`. When two files have a `FALL`, `"coins.rivet FALL"` says which. A name that is no number of the game's, or one that only the start reads, stops the build and names its line.
 
-In play, a small line says the keys. **I** opens the panel, with a button for every other number of the game. **Y** goes back and forth between the numbers the game came with and theirs. Nothing changes until they turn something.
+In play, a small line says the keys. **I** opens the panel, with a button for every other number of the game. **Y** goes back and forth between the numbers the game came with and theirs. Nothing changes until they turn something, and what they turn is only tried. Three buttons stand below:
 
-Each slider they let go of is a line in Studio's output, and so in its log, with what it was, what it is and when:
+| Button | What it does |
+|---|---|
+| **Keep** | What is tried so far is kept, so that the next try can go back to it. |
+| **Back** | A try goes back to what is kept, and from there to the game's own numbers. Pressed by accident, **Undo** stands in its place. |
+| **Send to Claude** | Asks once more, "Send 3 numbers?", and then writes them down for whoever builds the game. |
+
+All of it lasts until they stop playing: a file that is opened in Studio can't be changed by its own game. So a number that should stay is sent, or typed into the game's file.
+
+Nothing is written down before that. Sent, each number that isn't the game's is a line in Studio's output, and so in its log:
 
 ```text
-RIVET-HERE 1766650000-number3 number 0/0 game=coins version=code-9f3a61c07be2d584 file=main.rivet name=FALL from=12 to=20 ours=12 at=41.3
+RIVET-HERE 1766650000-number3 number 0/0 game=coins version=code-9f3a61c07be2d584 sent=1 file=main.rivet name=FALL to=20 ours=12 at=41.3
 ```
 
-`from` is what it was before this pull, `ours` what the game came with, and `at` the seconds since the match began. `version` is the workspace's attribute `Version`, when the game sets one, and otherwise a name for the code that every change to it changes.
+`ours` is what the game came with, and `at` the seconds since the match began. `version` is the workspace's attribute `Version`, when the game sets one, and otherwise a name for the code that every change to it changes.
 
 The panel runs in Studio alone. Should such a place ever be published, no player sees it, but its numbers are read from a table all the same, so publish with `rivet publish`.
 

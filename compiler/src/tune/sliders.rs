@@ -2,7 +2,7 @@
 //! no `rivet dev` beside it. It is built as `rivet dev` builds one, with every
 //! named number in a table (`crate::numbers`), and three scripts beside the
 //! game's own put `rivet dev`'s panel on the screen (`sync/panel.luau`), hand
-//! the match what is turned there, and print it.
+//! the match what is turned there, and print it once its player presses Send.
 //!
 //! The panel shows the few numbers the game's `rivet.toml` names first, by
 //! their plain names, and all others behind a button:
