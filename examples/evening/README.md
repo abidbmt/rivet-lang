@@ -39,12 +39,12 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 | Down, 3 minutes | look around | a medic: wounded. No help: dead |
 | Dead | nothing | for good |
 
-- **F** is the hand's key: a medic treats whoever lies near (10 to 12 seconds, both stay where they are), and anybody gets on the truck or off it. **G** lifts somebody who can't walk onto the shoulders, lays them down, or puts them on the truck. Whoever is carried bleeds half as fast.
+- **F** is the hand's key: a medic treats whoever lies near (10 to 12 seconds, both stay where they are), and anybody gets on the truck or off it. **G** lifts somebody who can't walk onto the shoulders, lays them down, or puts them on the truck. Whoever is carried bleeds half as fast, and nobody treats him meanwhile.
 - **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor. It is a real truck, on [rivet.car](../../docs/guides/cars.md): a program steers it by the pedals a player has, slows for bends, turns round where there is room, and goes round nothing: what stands in its way stops it.
 - **F at the cab's door** takes the wheel: W and S drive, A and D steer, Space brakes. While a player drives, no program does; where they get off it stands, and is sent on from there.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
 - **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
-- Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it.
+- Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it. A server that Roblox closes kills nobody. One that closes since everybody left is no way out: whoever is down then is dead, whoever limps is taken prisoner, and no test holds that yet ([kept.rivet](kept.rivet), `closing`).
 
 ## Forty against a hundred
 
