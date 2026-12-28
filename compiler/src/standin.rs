@@ -32,13 +32,15 @@ const LETTERS: &str = include_str!("standin/letters.luau");
 const SHOWN: &str = include_str!("standin/shown.luau");
 
 /// The network between the server and each player's side in a test
-/// (`rivet test --ping 150 --loss 2`). The default is a perfect one.
+/// (`rivet test --ping 150 --loss 2 --pause 300`). The default is a perfect one.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Network {
     /// There and back, in milliseconds.
     pub ping: f64,
     /// Of every hundred sends, how many are lost.
     pub loss: f64,
+    /// For how long nothing arrives, about every ten seconds, in milliseconds.
+    pub pause: f64,
 }
 
 /// What runs on each player's side of a test: the client's module, when the
@@ -233,9 +235,10 @@ pub fn task_file_with(
     let with = match sides {
         None => String::new(),
         Some(s) => format!(
-            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}{to}, loss = {}{lost}, most = {most}, verbose = {}, client = {}, packages = {} }}) ",
+            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}{to}, loss = {}{lost}, pause = {}, most = {most}, verbose = {}, client = {}, packages = {} }}) ",
             s.network.ping / 1000.0,
             s.network.loss / 100.0,
+            s.network.pause / 1000.0,
             crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed),
             if s.client.is_some() {
                 "require(\"./client\")"
@@ -1092,8 +1095,13 @@ fn take_notes(text: &str) -> (String, Vec<String>, bool) {
                 "{n} more player{} without their side: a test runs the first {MOST_SIDES}",
                 if n == "1" { " played" } else { "s played" }
             )),
-            ["heard", who, things, heard, sent, lost] => notes.push(format!(
-                "{who}'s side: {things} Instances, {heard} calls heard, {sent} sent, {lost} lost"
+            ["heard", who, things, heard, sent, lost, stops] => notes.push(format!(
+                "{who}'s side: {things} Instances, {heard} calls heard, {sent} sent, {lost} lost{}",
+                match stops {
+                    "0" => String::new(),
+                    "1" => "; its line stopped once".to_string(),
+                    n => format!("; its line stopped {n} times"),
+                }
             )),
             _ => {}
         }

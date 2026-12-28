@@ -111,7 +111,10 @@ fn numbers_change_in_a_match() {
 #[test]
 fn numbers_change_at_one_step_on_a_bad_network() {
     for ping in [50.0, 150.0, 400.0] {
-        plays(Network { ping, loss: 0.0 });
+        plays(Network {
+            ping,
+            ..Default::default()
+        });
     }
 }
 
@@ -133,7 +136,10 @@ fn the_plugin_takes_numbers_to_a_match_and_back() {
     for ping in [0.0, 150.0] {
         match_of(
             &file,
-            Network { ping, loss: 0.0 },
+            Network {
+                ping,
+                ..Default::default()
+            },
             4,
             |server, client, numbers| {
                 let mut tune = rivet::tune::Tune::new(&root, &root.join("rivet-no-build"));
@@ -178,7 +184,10 @@ fn a_place_has_sliders_of_its_own() {
     for ping in [0.0, 150.0] {
         match_of(
             &file,
-            Network { ping, loss: 0.0 },
+            Network {
+                ping,
+                ..Default::default()
+            },
             4,
             |server, client, numbers| {
                 let code = rivet::numbers::CODE;

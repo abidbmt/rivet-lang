@@ -1,0 +1,55 @@
+-- What `rivet test --pause` does to a player's line: `compiler/tests/players.rs` reads what this prints.
+struct Heard {
+    last: number = 0
+    longest: number = 0
+    silences: int = 0
+    count: int = 0
+    in_order: bool = true
+
+    fn hear(self, n: int) {
+        let now = os.clock()
+
+        if self.last > 0 {
+            let silent = now - self.last
+            self.longest = math.max(self.longest, silent)
+            self.silences += if silent > 0.2 { 1 } else { 0 }
+        }
+
+        self.in_order = self.in_order and n > self.count
+        self.last = now
+        self.count = n
+    }
+
+    fn said(self) -> string {
+        "{self.count} heard, in order: {self.in_order}; {self.silences} silences, the longest {string.format("%.2f", self.longest)} s"
+    }
+}
+
+client let hers = Heard()
+let mine = Heard()
+
+client remote fn told(n: int) {
+    hers.hear(n)
+    tell(n)
+}
+
+server remote fn tell(_: Player, n: int) {
+    mine.hear(n)
+}
+
+client remote fn hers_said() -> string {
+    hers.said()
+}
+
+test("a line stops, and then all of it is there") {
+    let ana = await join("Ana")
+
+    for n in 1..1800 {
+        told(ana, n)
+        await task.wait()
+    }
+
+    await task.wait(1)
+    print("she: {await hers_said(ana)}")
+    print("the server: {mine.said()}")
+}

@@ -665,7 +665,7 @@ let SPARE = 2
 
 -- So many steps without a word are a silence, and nothing to be drawn behind for. What it held up is here
 -- so many steps after its end.
-let SILENT = 30
+let SILENT = 9
 let HELD = 8
 
 struct RivetLate {
@@ -688,6 +688,9 @@ pub struct RivetMoment {
     -- The lateness of a message that is neither quick nor slow.
     usual: number = 0
     started: bool = false
+
+    -- When any word came last, also one that is never lost: those say nothing of the lateness.
+    word: number = 0
     waiting: [int] = []
 
     -- Until when what comes may have been held up, or 0.
@@ -710,10 +713,8 @@ pub struct RivetMoment {
 
         -- After a frame that took long its messages waited for us, and they may be here a frame later. After
         -- a while without a network they come at once, those that are never lost first. For a moment only the
-        -- newest says how late they are.
-        let last = if self.came.len() == 0 { self.time } else { self.came[self.came.len()].time }
-
-        if steps > 15 or self.time - last > SILENT {
+        -- newest says how late they are. What is here for this frame came since the last one.
+        if steps > 15 or self.time - steps - self.word >= SILENT {
             self.held = self.time + HELD
         }
 

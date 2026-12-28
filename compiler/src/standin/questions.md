@@ -9,6 +9,7 @@
 | A server sets a part's property, then fires a RemoteEvent. Can the event arrive first? And the other way round? | Either way round, once there is a ping. In the same frame, on a perfect network, the change comes first |
 | After a reliable call is lost, how long until it arrives? | One ping and two frames more |
 | How far do delays differ from call to call on a usual connection? | By up to a fifth of the ping, each way |
+| After a line that stopped for a moment, does what was held up arrive in one frame or in a few, and is any of it lost? | All of it in one frame (`--pause`) |
 | Is `Player:GetNetworkPing()` one way, or there and back? | There and back, in seconds: `--ping` as given |
 | In which part of a frame does a client run a remote's handler, before or after `PreRender` and `Heartbeat`? | Before both |
 | Several handlers hear `PreRender`, or a remote (`OnClientEvent`, and `OnServerEvent` on the server, which takes a client to fire): which runs first? | A guess: the newest, as for every event a server alone could be asked about |
