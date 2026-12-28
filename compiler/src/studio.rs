@@ -2,7 +2,7 @@
 //! it, with Studio's output in the terminal, named by Rivet's lines.
 //!
 //! Studio opens a local place from its command line, `--task EditFile
-//! --localPlaceFile <path>` (create.roblox.com/docs/studio/command-line-interface,
+//! --localPlaceFile <path>` (create.roblox.com/docs/studio/cli,
 //! read 2026-12-15). The playtest is started by Rivet's own plugin, which
 //! calls `StudioTestService:ExecutePlayModeAsync` (plugin security, Studio
 //! 0.750.0.7502041's API dump) once the place has the newest build; the

@@ -127,7 +127,7 @@ main.rivet:7:11: error[wrong-type]: expected string, and this is Rich
 
 ## What a player typed
 
-A name for a boat, a wish, a sign: before others see what a player typed, Roblox's filter has to. [Roblox takes a game down](https://create.roblox.com/docs/ui/text-filtering) that leaves it out, until it is there. Only its own chat asks by itself. `filtered` asks on the server:
+A name for a boat, a wish, a sign: before others see what a player typed, Roblox's filter has to. [Roblox takes a game down](https://create.roblox.com/docs/ui/text-filtering) that leaves it out, until it is there. Only its own chat asks by itself. And [one player's words change once in 60 seconds](https://create.roblox.com/docs/chat/guidelines), or Roblox limits all typed text of the game for a day. `filtered` asks on the server:
 
 ```rivet
 -- signs.rivet
@@ -135,7 +135,8 @@ use rivet.typed.{filtered}
 
 pub synced var sign = "Welcome"
 
-@limit(per_second: 1, words: 40)
+-- One a minute from each player: Roblox's rule for words that others read.
+@limit(per_second: 0.0166, words: 40)
 pub server remote fn write(player: Player, words: string) {
     sign = await filtered(player, words) ?? return
 }
@@ -166,7 +167,7 @@ It puts `#` for what isn't allowed. It waits, so what was true before may not be
 
 ## Rich text in chat
 
-Roblox's chat shows rich text, so what it shows is a `Rich`: a system message, `DisplaySystemMessage`, and a bubble, `DisplayBubble`, take one, and a chat message's `Text` and `PrefixText` are one. A player's `<` comes in a message's `Text` as `&lt;`, so the message goes into another `Rich` as it is. `SendAsync` takes a `string`: it sends a player's words, and Roblox escapes them.
+Roblox's chat shows rich text, so what it shows is a `Rich`: a system message, `DisplaySystemMessage`, and a bubble, `DisplayBubble`, take one, and a chat message's `Text` and `PrefixText` are one. A player's `<` comes in a message's `Text` as `&lt;`, so the message goes into another `Rich` as it is. Build nothing on reading them: from May 2027 [both come empty](https://create.roblox.com/docs/chat/platform-integrated-chat) in every game, and a word to the game is a `TextChatCommand`. `SendAsync` takes a `string`: it sends a player's words, and Roblox escapes them.
 
 ```rivet
 -- chat.rivet

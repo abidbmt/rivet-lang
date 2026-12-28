@@ -38,6 +38,7 @@
 | `traps.py` | Whether what [What Roblox doesn't tell you](../docs/guides/traps.md) says still holds, asked of a real server; `--write` dates each entry that does |
 | `studio-only.py` | Whether what Rivet warns of as Studio's alone still is: `compiler/roblox/studio-only.txt` against Roblox's posts and flags; `--new` names the betas it lacks |
 | `roblox-watch.py` | The daily watch's run on today's server: `api.txt` moved to its build, every game's checks there |
+| `finds.py` | What Roblox offers and we haven't yet: `python3 tools/finds.py` says which rows of [platform/finds.md](../platform/finds.md) woke, because a date came, Roblox switched something on, edited a post, or our own files hold what a NO said they don't. `--here` asks nothing of the network |
 | `platform-age.py` | The log's age, at session start |
 | `cldr.py` | `framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR |
 | `see_through.py` | Whether one can look through a shape in a .glb: missing backs, by lines of sight from all around, and a body with bones in many poses |

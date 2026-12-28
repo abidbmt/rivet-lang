@@ -19,6 +19,13 @@ The lines at the top are the bookmarks. `checked` is the day every source was la
 
 ## Entries, newest first
 
+### 2026-12-28: what the log had passed over, read again
+
+No daily run. Roblox's docs were swept by six readers, one for each part, and every verdict of this log since 2026-11-12 was held against what we do today. 616 rows had come in, 88 of them ended in "Nothing yet" and woke nobody, and drafts, versions of assets, Studio without a window and r-engine were among them. So the verdicts moved: a find stands once in [finds.md](finds.md), and `python3 tools/finds.py` asks each day which woke. On its first run it found three of its own rows false: two ported games do read chat, fray does spray blood, and traitor already has `RejectCharacterDeletions` on.
+
+- **A note is live when `RolloutStatus` says so.** This log's counts read `Status` alone, so they were far too low: 136 notes of 695 to 751 said Pending in the first field and Live in the second. [roblox.md](roblox.md) and [luau.md](luau.md) were asked again, and what is on now says Live there.
+- **Rows below that are wrong today:** 2026-12-18 "no game shapes terrain in code" (the farm and the evening do), 2026-12-15 "no game schedules sounds" and 2026-12-12 "no game plays audio" (`rivet.sound` does), "Early Harm Detection" as moderation (it is an alarm in Roblox's experiments, [t/5038569](https://devforum.roblox.com/t/5038569)), "Early 2027" for collision summaries and "Mid 2027" for states in animation graphs (both are out).
+
 ### 2026-12-27: daily run, a quiet day, and two tests that luck decides
 
 One day since the run of 2026-12-26. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens or speeds up anything.** Two briefs are under "Start now", both about our own work: a test of the farm and one of the evening pass or fail on Roblox by chance, and the nightly random games found two faults in `rivet.act`, both still there. The crypt's three tests of 2026-12-26 still fail, and their brief waits. No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751, the compiler on Rust 1.101.0 and `api.txt` at `0.751.0.7511605`. No line of the reference is wrong.
