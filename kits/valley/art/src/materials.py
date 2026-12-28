@@ -1,6 +1,6 @@
 """Writes the valley's materials into place/MaterialService/, with the ids `rivet assets` put in assets.lock.   python3 art/src/materials.py"""
 import os
-import re
+import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(os.path.dirname(HERE))
@@ -39,8 +39,8 @@ MATERIALS = [
     ("far", None, GRASS, 2),
 ]
 
-lock = open(os.path.join(KIT, "assets.lock")).read()
-ids = dict(re.findall(r'file = "([^"]+)"\nhash = "[^"]+"\nid = (\d+)', lock))
+with open(os.path.join(KIT, "assets.lock"), "rb") as lock:
+    ids = {a["file"]: f'{a["id"]}&amp;version={a["version"]}' if "version" in a else a["id"] for a in tomllib.load(lock)["asset"]}
 folder = os.path.join(KIT, "place", "MaterialService")
 os.makedirs(folder, exist_ok=True)
 

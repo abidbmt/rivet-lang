@@ -24,7 +24,7 @@ asset struct Heavy: Moves {
 }
 
 asset struct Tired: Moves {
-    @id(616158929)
+    @id(616158929, version: 3)
     walk: Animation
 }
 
@@ -108,10 +108,10 @@ test("the newest moves win, and each comes off when its lifetime ends") {
     Heavy.animate(ana) until carrying
     expect(walk_of(ana) == "rbxassetid://616168032")
     Tired.animate(ana) until tired
-    expect(walk_of(ana) == "rbxassetid://616158929")
+    expect(walk_of(ana) == "rbxassetid://616158929&version=3")
     carrying.end()
     expect(not Heavy.animates(ana))
-    expect(walk_of(ana) == "rbxassetid://616158929")
+    expect(walk_of(ana) == "rbxassetid://616158929&version=3")
     tired.end()
     expect(not Tired.animates(ana))
     expect(walk_of(ana) == "rbxassetid://913402848")

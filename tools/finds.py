@@ -23,7 +23,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = os.path.join(ROOT, "platform", "finds.md")
 PENDING = "https://create.roblox.com/docs/en-us/updates/pending.md"
-ENDS = ("TRY", "WAITS", "NO")
+ENDS = ("TRY", "WAITS", "NO", "DONE")
 FOR = {"account", "saves", "rules", "looks", "bodies", "sound", "feel", "speed", "tests", "making", "friends"}
 ASKS = re.compile(
     r"on (?P<on>\d{4}-\d\d-\d\d)$"
@@ -63,8 +63,8 @@ def wrong(path=LIST):
                 said.append(f"for `{cells[0]}`, and it is for {', '.join(sorted(FOR))}")
             end = re.match(r"(\w+)", cells[1])
             if not end or end.group(1) not in ENDS:
-                said.append("it ends in none of TRY, WAITS and NO")
-            elif end.group(1) != "TRY" and not cells[2]:
+                said.append("it ends in none of TRY, WAITS, NO and DONE")
+            elif end.group(1) in ("WAITS", "NO") and not cells[2]:
                 said.append(f"{end.group(1)}, and nothing wakes it")
             elif end.group(1) == "TRY" and not re.match(r"TRY with ", cells[1]):
                 said.append("TRY without the work that tries it: `TRY with ...`")

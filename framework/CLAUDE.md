@@ -6,7 +6,7 @@ What several games need, written once in Rivet. [README.md](README.md) says how 
 - **Library first.** An idea becomes language only when a game's code is worse without it. That goes on the leading game's list for the compiler.
 - **A game can replace any part.** It gives what a game sets in numbers and functions, with defaults that are right for a start.
 - **Write it as [docs/style.md](../docs/style.md) says.** If you haven't written Rivet in this thread yet, read [Rivet in one read](../docs/in-one-read.md) first, nearly every form as one program.
-- **Read every rival first:** what Roblox's libraries, other engines and our own games do for the same job, and why somebody gave one up. What Roblox does itself runs beside ours in the same scene, and the better one stays.
+- **Read every rival first:** what Roblox's libraries, other engines and our own games do for the same job, and why somebody gave one up. What Roblox does itself runs beside ours in the same scene, and the better one stays. [against-roblox.md](against-roblox.md) keeps what came out, and a part that stands there as "not yet" is only repaired until it ran.
 
 ## The loop
 

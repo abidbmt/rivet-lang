@@ -1,8 +1,9 @@
 //! `rivet assets`: the files an asset struct names with `@file`, uploaded to
 //! Roblox through Open Cloud, their ids kept in the game's `assets.lock`.
 //!
-//! The lock holds each file's path, the BLAKE3 hash of what was uploaded of
-//! it and its id, so a file is uploaded once, and again only when it changes;
+//! The lock (`lock`) holds each file's path, the BLAKE3 hash of what was
+//! uploaded of it, its id and what Roblox said of it, so a file is uploaded
+//! once, and again only when it changes (`roblox`);
 //! the ids go into the game when it compiles (`SourceFile::assets`). An asset
 //! belongs to the creator of the game the place is in, a user or a group, so
 //! the game plays it. Open Cloud's Assets API, read 2026-12-24:
@@ -19,100 +20,27 @@
 
 pub mod found;
 pub mod glb;
+pub mod lock;
 pub mod model;
+mod roblox;
 pub mod view;
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::Duration;
 
-use crate::cloud::{Body, Part, call};
-use crate::json::Json;
-use crate::packages::toml;
+use crate::cloud::{Body, call, patience};
 use crate::place::{Dom, Value};
 use crate::project::Kept;
 use crate::source::SourceFile;
 use found::{File, Found, Holds, Uncredited};
-
-/// The file beside `rivet.toml` that keeps the ids.
-pub const LOCK: &str = "assets.lock";
+pub use lock::{LOCK, Locked, Review, content, ids};
+pub use roblox::AFTER_A_REFUSAL;
+use roblox::{Held, Sent, ask, ask_one, look_for, named, told};
 
 /// The service whose folder in `place/` holds a game's or a package's
 /// materials.
 pub const MATERIALS: &str = "MaterialService";
-
-/// One uploaded file.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Locked {
-    pub file: String,
-    pub hash: String,
-    pub id: u64,
-}
-
-/// The lock's files, in the order written, and the triangles of each mesh it
-/// counted; none when there is no lock.
-type Lock = (Vec<Locked>, HashMap<u64, u64>);
-
-pub fn read_all(dir: &Path) -> Result<Lock, String> {
-    let path = dir.join(LOCK);
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return Ok(Lock::default());
-    };
-    let at = |e: String| format!("{}: {e}", path.display());
-    let (mut out, mut meshes) = Lock::default();
-    for t in toml::parse(&text).map_err(at)? {
-        if t.name.is_empty() && t.entries.is_empty() {
-            continue;
-        }
-        let number = |key: &str| match t.get(key) {
-            Some(toml::Val::Num(n)) => n.parse().ok(),
-            _ => None,
-        };
-        if t.name == "mesh" && t.array {
-            let (Some(id), Some(triangles)) = (number("id"), number("triangles")) else {
-                return Err(at(format!(
-                    "line {}: a mesh has `id` and `triangles`",
-                    t.line
-                )));
-            };
-            meshes.insert(id, triangles);
-            continue;
-        }
-        if t.name != "asset" || !t.array {
-            return Err(at(format!(
-                "line {}: assets.lock holds `[[asset]]` and `[[mesh]]` tables",
-                t.line
-            )));
-        }
-        match (t.str("file"), t.str("hash"), number("id")) {
-            (Some(file), Some(hash), Some(id)) => out.push(Locked {
-                file: file.to_string(),
-                hash: hash.to_string(),
-                id,
-            }),
-            _ => {
-                return Err(at(format!(
-                    "line {}: an asset has `file`, `hash` and `id`",
-                    t.line
-                )));
-            }
-        }
-    }
-    Ok((out, meshes))
-}
-
-/// The lock's files, in the order written.
-pub fn read(dir: &Path) -> Result<Vec<Locked>, String> {
-    Ok(read_all(dir)?.0)
-}
-
-/// Each file's id, for the compiler. The first of a file's counts.
-pub fn ids(locked: &[Locked]) -> HashMap<String, u64> {
-    locked
-        .iter()
-        .rev()
-        .map(|l| (l.file.clone(), l.id))
-        .collect()
-}
 
 /// Where a file stands under the game's folder in Studio's content folder: a
 /// package's, `../kit/art/tree.png`, as `kit/art/tree.png`.
@@ -121,28 +49,25 @@ pub fn in_content(key: &str) -> String {
     parts.collect::<Vec<_>>().join("/").replace(':', "")
 }
 
-/// The lock as text, sorted by file, then the meshes by number.
-pub fn write(dir: &Path, locked: &[Locked], meshes: &HashMap<u64, u64>) -> Result<(), String> {
-    let mut locked = locked.to_vec();
-    locked.sort_by(|a, b| a.file.cmp(&b.file));
-    let mut text = String::from(
-        "# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.\n",
-    );
-    for l in &locked {
-        text.push_str(&format!(
-            "\n[[asset]]\nfile = {}\nhash = {}\nid = {}\n",
-            toml::quote(&l.file),
-            toml::quote(&l.hash),
-            l.id
-        ));
-    }
-    let mut meshes: Vec<_> = meshes.iter().collect();
-    meshes.sort();
-    for (id, triangles) in meshes {
-        text.push_str(&format!("\n[[mesh]]\nid = {id}\ntriangles = {triangles}\n"));
-    }
-    let path = dir.join(LOCK);
-    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+/// The asset that an address of Roblox's names, and its version:
+/// `rbxassetid://1234&version=3`, `https://create.roblox.com/store/asset/1234/A-name`,
+/// `https://assetdelivery.roblox.com/v1/asset/?id=1234`.
+pub fn pasted(address: &str) -> Option<(u64, u64)> {
+    let address = address.to_ascii_lowercase();
+    let after = |what: &str| {
+        let rest = address.split_once(what)?.1;
+        let end = rest.find(|c: char| !c.is_ascii_digit());
+        rest[..end.unwrap_or(rest.len())].parse().ok()
+    };
+    let version = after("?version=").or(after("&version="));
+    let id = after("?id=")
+        .or(after("&id="))
+        .or(after("rbxassetid://"))
+        .or_else(|| {
+            let mut parts = address.split(['/', '?', '#']);
+            parts.find_map(|part| part.parse().ok())
+        })?;
+    Some((id, version.filter(|v| *v > 0).unwrap_or(1)))
 }
 
 /// What a file is on Roblox.
@@ -515,10 +440,16 @@ pub fn report(dir: &Path) -> Result<String, String> {
             "stays in the game"
         } else if sent.clone().any(|w| found.lock(&w.key).is_none()) {
             "not uploaded"
-        } else if sent.any(|w| changed(&found, w)) {
+        } else if sent.clone().any(|w| changed(&found, w)) {
             "changed since its upload"
         } else {
-            "on Roblox"
+            let mut said = sent.filter_map(|w| found.lock(&w.key).map(|l| l.review));
+            match said.find(|r| *r != Review::Approved) {
+                None => "on Roblox",
+                Some(Review::Waiting) => "Roblox still looks at it",
+                Some(Review::Refused) => "refused by Roblox",
+                Some(_) => "a draft on Roblox",
+            }
         };
         rows.push([
             path.to_string(),
@@ -641,19 +572,88 @@ pub fn changed(found: &Found, w: &Wanted) -> bool {
         || w.kind == Kind::Model && !found.dir.join(made_file(w.path())).is_file()
 }
 
-/// `rivet assets <project> <place id>`: uploads each file the game names
-/// that the lock lacks, or whose bytes changed, as the creator of the
-/// place's game, and writes the lock. Gives a line for each file.
-pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
+/// Each lock of a game, its own first, then those of its packages.
+fn locks_of<'a>(dir: &Path, found: &'a Found) -> Result<Vec<Held<'a>>, String> {
+    let kits = found.kits.iter().map(|k| (k.at.as_str(), k.fetched));
+    let all = std::iter::once(("", false)).chain(kits);
+    all.map(|(at, copy)| {
+        let lock = lock::read(&dir.join(at))?;
+        Ok(Held { at, copy, lock })
+    })
+    .collect()
+}
+
+/// Whether the game still names a file of a lock: its own by `@file`, a
+/// package's wherever its code does, whatever this game does with it.
+fn names(found: &Found, wanted: &[Wanted], at: &str, file: &str) -> bool {
+    match at {
+        "" => wanted.iter().any(|w| w.key == file),
+        at => {
+            let key = format!("{at}/{file}");
+            // A move of a model is named alone, `wave.glb#Wave`.
+            match file.contains('#') {
+                true => wanted.iter().any(|w| w.key == key),
+                false => found.files.contains_key(&key),
+            }
+        }
+    }
+}
+
+/// Each lock with the uploads alone that a game gets.
+fn now<'a>(locks: &[Held<'a>], found: &Found, wanted: &[Wanted]) -> Vec<Held<'a>> {
+    let mut out = locks.to_vec();
+    for Held { at, lock, .. } in &mut out {
+        let files = lock::newest(&lock.files).filter(|l| names(found, wanted, at, &l.file));
+        lock.files = files.cloned().collect();
+    }
+    out
+}
+
+/// `rivet assets <project> --check`: asks Roblox about every file of the game
+/// again. One approved once can be refused later.
+pub fn check(dir: &Path) -> Result<String, String> {
     let file = crate::project::load(dir)?;
     let found = file.found.clone().unwrap_or_default();
     let wanted = wanted(&file)?;
-    // A package's own files keep their ids in its own lock, so the next game
-    // that uses it uploads nothing: each lock, by its folder.
-    let mut locks: Vec<(&str, Lock)> = vec![("", read_all(dir)?)];
-    for k in found.kits.iter().filter(|k| !k.fetched) {
-        locks.push((&k.at, read_all(&dir.join(&k.at))?));
+    let mut locks = locks_of(dir, &found)?;
+    let in_game = |at: &str, file: &str| names(&found, &wanted, at, file);
+    let asked = ask(dir, &mut locks, true, Duration::ZERO, &in_game);
+    let locks = now(&locks, &found, &wanted);
+    let said = match (told(&locks, |_, _| true), asked) {
+        (Ok(said), Ok(news)) if news.is_empty() => said,
+        (Ok(said) | Err(said), Ok(news)) => return Err(news + &said),
+        (Ok(said), Err(e)) => return Err(format!("{said}{e}")),
+        (Err(refused), Err(e)) => return Err(format!("{e}\n{refused}")),
+    };
+    let ours = locks.iter().filter(|h| !h.copy);
+    let all = ours.map(|h| h.lock.files.len()).sum::<usize>();
+    Ok(match (said.is_empty(), all) {
+        (false, _) => said,
+        (true, 0) => "assets.lock names no file\n".into(),
+        (true, 1) => "Roblox approved its one file\n".into(),
+        (true, n) => format!("Roblox approved all {n} files\n"),
+    })
+}
+
+/// How `upload` ends when there was nothing to do.
+pub const ALREADY: &str = "on Roblox already, as assets.lock says\n";
+
+/// `rivet assets <project> <place id>`: uploads each file the game names
+/// that the lock lacks, or whose bytes changed, as the creator of the
+/// place's game, and writes the lock. Gives a line for each file, before the
+/// error too when a later one fails.
+pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
+    let mut said = String::new();
+    match upload_all(dir, place, &mut said) {
+        Ok(()) => Ok(said),
+        Err(e) => Err(said + &e),
     }
+}
+
+fn upload_all(dir: &Path, place: u64, said: &mut String) -> Result<(), String> {
+    let file = crate::project::load(dir)?;
+    let found = file.found.clone().unwrap_or_default();
+    let wanted = wanted(&file)?;
     // Whose a file is comes before anything is public.
     let mut nobodys = Vec::new();
     for w in &wanted {
@@ -674,7 +674,11 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
             credit_help(&found, &nobodys)
         ));
     }
-    let mut said = String::new();
+    let mut locks = locks_of(dir, &found)?;
+    let in_game = |at: &str, file: &str| names(&found, &wanted, at, file);
+    let asked = ask(dir, &mut locks, false, Duration::ZERO, &in_game);
+    not_refused(dir, &found, &wanted, &locks)?;
+    said.push_str(&asked?);
     let mut creator: Option<(String, String)> = None;
     for w in &wanted {
         let path = w.path();
@@ -689,49 +693,81 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
                 bytes.len() / (1024 * 1024)
             ));
         }
-        let kept = found.locked.iter().find(|l| l.file == w.key && l.hash == h);
         let (at, key) = found.keeper(&w.key);
-        let (_, (locked, meshes)) = locks.iter_mut().find(|l| l.0 == at).unwrap();
         let folder = dir.join(at);
         let made = dir.join(made_file(path));
-        let id = match kept {
+        let mut newest = locks.iter().filter_map(|h| {
+            let mut files = h.lock.files.iter();
+            files.find(|l| named(h.at, &l.file) == w.key)
+        });
+        let have = newest.find(|l| l.hash == h).cloned();
+        let id = match have {
             Some(_) if w.kind != Kind::Model || made.is_file() => continue,
             Some(l) => l.id,
             None => {
-                let who = match &creator {
-                    Some(c) => c.clone(),
+                // What Roblox made of the old one is no longer this one's.
+                let _ = std::fs::remove_file(&made);
+                // The same bytes went up by another name, from the game or
+                // one of its packages, or before a change that was taken back.
+                let mut all = locks.iter().flat_map(|h| &h.lock.files);
+                let same = all.find(|l| l.hash == h).cloned();
+                let to = locks.iter().position(|h| h.at == at).unwrap();
+                let lock = &mut locks[to].lock;
+                let new = match same {
+                    Some(mut l) => {
+                        l.file = key.to_string();
+                        ask_one(&mut l).map_err(|e| format!("{}: {e}", w.key))?;
+                        lock::change(&folder, lock, |lock| lock::keep(lock, &l, true))?;
+                        if !l.review.ends_it() {
+                            said.push_str(&format!("{} went up before\n", w.key));
+                        }
+                        l
+                    }
                     None => {
-                        let c = creator_of(place)?;
-                        creator = Some(c.clone());
-                        c
+                        let who = match &creator {
+                            Some(c) => c.clone(),
+                            None => {
+                                let c = creator_of(place)?;
+                                creator = Some(c.clone());
+                                c
+                            }
+                        };
+                        let l = up(&folder, lock, w, key, (&bytes, h), &who)
+                            .map_err(|e| format!("uploading {}: {e}", w.key))?;
+                        let which = match (l.id, l.version) {
+                            _ if l.review.ends_it() => None,
+                            (None, _) => Some("Roblox still makes it".to_string()),
+                            (Some(id), 1) => Some(id.to_string()),
+                            (Some(id), v) => Some(format!("{id}, version {v}")),
+                        };
+                        if let Some(which) = which {
+                            said.push_str(&format!("uploaded {}: {which}\n", w.key));
+                        }
+                        l
                     }
                 };
-                let id = upload_one(&bytes, w, &who)?;
-                locked.retain(|l| l.file != key);
-                locked.push(Locked {
-                    file: key.to_string(),
-                    hash: h,
-                    id,
-                });
-                write(&folder, locked, meshes)?;
-                said.push_str(&format!("uploaded {}: {id}\n", w.key));
-                id
+                if new.review.ends_it() {
+                    not_refused(dir, &found, &wanted, &locks)?;
+                }
+                new.id
             }
         };
         if w.kind == Kind::Model
-            && let Holds::Glb(_, model) = &read.holds
+            && let (Holds::Glb(_, model), Some(id)) = (&read.holds, id)
         {
             let dom = fetch(place, id, path)?;
+            let mut meshes = Vec::new();
             for (i, shape) in counted(model).iter().enumerate() {
                 let name = format!("s{}", i + 1);
                 let part = dom.instances.iter().find(|p| p.name() == name);
                 let mesh = part
                     .and_then(model::mesh_of)
                     .ok_or_else(|| format!("{path}: Roblox made nothing of its shape {}", i + 1))?;
-                meshes.insert(mesh, *shape);
+                meshes.push((mesh, *shape));
             }
             std::fs::write(&made, dom.write()?).map_err(|e| format!("{}: {e}", made.display()))?;
-            write(&folder, locked, meshes)?;
+            let held = locks.iter_mut().find(|h| h.at == at).unwrap();
+            lock::change(&folder, &mut held.lock, |l| l.meshes.extend(meshes))?;
         }
     }
     // The meshes of models kept in Roblox's own format, in the place or named.
@@ -764,36 +800,107 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
                 "{missed} meshes belong to others, who don't let anybody count them\n"
             ));
         }
-        let (locked, meshes) = &mut locks[0].1;
-        meshes.extend(counts);
-        write(dir, locked, meshes)?;
+        lock::change(dir, &mut locks[0].lock, |l| l.meshes.extend(counts))?;
     }
-    // A file no `@file` names any more leaves the lock. A package's stays for
-    // as long as its code names it, whatever this game does with it.
-    for (at, (locked, meshes)) in &mut locks {
-        let before = locked.len();
-        locked.retain(|l| match *at {
-            "" => wanted.iter().any(|w| w.key == l.file),
-            at => {
-                let path = l.file.split('#').next().unwrap();
-                found.files.contains_key(&format!("{at}/{path}"))
-            }
-        });
-        if locked.len() != before {
-            write(&dir.join(*at), locked, meshes)?;
+    let most = patience(40).min(Duration::from_secs(40));
+    let asked = ask(dir, &mut locks, false, most, &in_game);
+    said.push_str(asked.as_deref().unwrap_or(""));
+    said.push_str(&told(&now(&locks, &found, &wanted), |_, _| true)?);
+    asked?;
+    if said.is_empty() {
+        let which = match wanted.len() {
+            0 => "no asset struct names a file, so nothing is".to_string(),
+            1 => "its one file is".to_string(),
+            n => format!("all {n} files are"),
+        };
+        *said = format!("{which} {ALREADY}");
+    }
+    Ok(())
+}
+
+/// `Err` when Roblox refused a file that the game names now, under this name
+/// or another, or has it no more.
+fn not_refused(dir: &Path, found: &Found, wanted: &[Wanted], locks: &[Held]) -> Result<(), String> {
+    let mut ended = locks.iter().flat_map(|h| &h.lock.files);
+    if !ended.any(|l| l.review.ends_it()) {
+        return Ok(());
+    }
+    let mut hashes = Vec::new();
+    for w in wanted {
+        if let Some(read) = found.file(w.path()) {
+            hashes.push(sent(w, &dir.join(w.path()), read)?.1);
         }
     }
-    if said.is_empty() {
-        said = format!(
-            "{} on Roblox already, as assets.lock says\n",
-            match wanted.len() {
-                0 => "no asset struct names a file, so nothing is".to_string(),
-                1 => "its one file is".to_string(),
-                n => format!("all {n} files are"),
+    told(locks, |_, l| l.review.ends_it() && hashes.contains(&l.hash)).map(|_| ())
+}
+
+/// Uploads one file. The lock knows of it before it is sent, so whatever goes
+/// wrong then, no later run sends it again.
+fn up(
+    folder: &Path,
+    lock: &mut lock::Lock,
+    w: &Wanted,
+    key: &str,
+    (bytes, hash): (&[u8], String),
+    who: &(String, String),
+) -> Result<Locked, String> {
+    let newest = lock.files.iter().find(|l| l.file == key);
+    let mut before = newest
+        .filter(|_| matches!(w.kind, Kind::Image | Kind::Sound))
+        .filter(|l| !l.review.ends_it() && l.operation.is_none())
+        .and_then(|l| l.id);
+    loop {
+        let mut new = Locked {
+            file: key.to_string(),
+            hash: hash.clone(),
+            id: before,
+            version: 1,
+            review: Review::Waiting,
+            operation: Some(lock::SENT.to_string()),
+            why: None,
+        };
+        let mut theirs = false;
+        lock::change(folder, lock, |lock| {
+            theirs = lock.files.iter().any(|l| l.hash == hash);
+            if !theirs {
+                lock::keep(lock, &new, true);
             }
-        );
+        })?;
+        if theirs {
+            return Err(
+                "another run began to send it meanwhile: run this again when it is done".into(),
+            );
+        }
+        let not = match roblox::send(bytes, w, who, before) {
+            Ok(Sent::Took(op)) => {
+                new.operation = roblox::operation(&op);
+                lock::change(folder, lock, |lock| lock::keep(lock, &new, false))?;
+                let settled = roblox::settle(&mut new, Some(op), Duration::from_secs(120));
+                let as_new = |why: &String| before.is_some() && roblox::no_versions(why);
+                if !new.why.as_ref().is_some_and(as_new) {
+                    lock::change(folder, lock, |lock| lock::keep(lock, &new, false))?;
+                    return settled.map(|()| new);
+                }
+                None
+            }
+            Ok(Sent::Refused(why)) => {
+                roblox::refused(&mut new, why);
+                lock::change(folder, lock, |lock| lock::keep(lock, &new, false))?;
+                return Ok(new);
+            }
+            Ok(Sent::Lost(e)) => return Err(format!("{e}\n{}", look_for(&new))),
+            Ok(Sent::AsNew) => None,
+            Ok(Sent::Not(e)) | Err(e) => Some(e),
+        };
+        lock::change(folder, lock, |lock| {
+            let this = |l: &Locked| l.file == key && l.hash == hash;
+            lock.files.retain(|l| !this(l));
+        })?;
+        match not {
+            Some(e) => return Err(e),
+            None => before = None,
+        }
     }
-    Ok(said)
 }
 
 /// The triangles of each of a model's shapes, in the order they are uploaded.
@@ -930,139 +1037,32 @@ fn creator_of(place: u64) -> Result<(String, String), String> {
     Err(format!("Open Cloud names no owner of game {universe}"))
 }
 
-/// The media type Open Cloud asks a file to be sent as, by its extension.
-fn media(path: &str) -> &'static str {
-    match path
-        .rsplit_once('.')
-        .map(|(_, e)| e.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("mp3") => "audio/mpeg",
-        Some("ogg") => "audio/ogg",
-        Some("wav") => "audio/wav",
-        Some("flac") => "audio/flac",
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("bmp") => "image/bmp",
-        Some("glb") => "model/gltf-binary",
-        Some("rbxm") => "model/x-rbxm",
-        _ => "image/tga",
-    }
-}
-
-/// Uploads one file and waits until Roblox has made the asset: its id.
-fn upload_one(bytes: &[u8], w: &Wanted, (key, who): &(String, String)) -> Result<u64, String> {
-    const SCOPE: &str = "asset:write";
-    let path = w.key.as_str();
-    let name: String = match w.key.split_once('#') {
-        Some((_, animation)) => animation.to_string(),
-        None => Path::new(path)
-            .file_stem()
-            .map_or_else(|| path.to_string(), |s| s.to_string_lossy().into_owned()),
-    };
-    // An animation goes as Roblox's own format, whatever it came in.
-    let ending = match w.kind {
-        Kind::Animation => "x.rbxm",
-        _ => path,
-    };
-    struct Temp(std::path::PathBuf);
-    impl Drop for Temp {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.0);
-        }
-    }
-    let full = Temp(std::env::temp_dir().join(format!(
-        "rivet-upload-{}-{}",
-        std::process::id(),
-        &hash(bytes)[..16]
-    )));
-    std::fs::write(&full.0, bytes).map_err(|e| format!("{}: {e}", full.0.display()))?;
-    // A creator's id is sent as a number.
-    let request = Json::Obj(vec![
-        ("assetType".into(), Json::Str(w.kind.name().into())),
-        ("displayName".into(), Json::Str(name)),
-        (
-            "description".into(),
-            Json::Str(format!("{path}, uploaded by rivet")),
-        ),
-        (
-            "creationContext".into(),
-            Json::Obj(vec![(
-                "creator".into(),
-                Json::Obj(vec![(key.clone(), Json::Num(who.clone()))]),
-            )]),
-        ),
-    ]);
-    let made = call(
-        "POST",
-        "/assets/v1/assets",
-        &Body::Form(vec![
-            ("request", Part::Text(request.write())),
-            ("fileContent", Part::Typed(&full.0, media(ending))),
-        ]),
-        SCOPE,
-    )?;
-    let mut op = made;
-    let started = std::time::Instant::now();
-    loop {
-        if matches!(op.get("done"), Some(Json::Bool(true))) {
-            break;
-        }
-        let Some(at) = op.get_str("path").or_else(|| op.get_str("operationId")) else {
-            return Err(format!("uploading {path}: Open Cloud gave no operation"));
-        };
-        let at = if at.starts_with("operations/") {
-            at.to_string()
-        } else {
-            format!("operations/{at}")
-        };
-        if started.elapsed().as_secs() > 120 {
-            return Err(format!(
-                "uploading {path}: Roblox hasn't made it after 2 minutes ({at})"
-            ));
-        }
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        op = call("GET", &format!("/assets/v1/{at}"), &Body::None, SCOPE)?;
-    }
-    if let Some(e) = op.get("error") {
-        return Err(format!("uploading {path}: {}", e.write()));
-    }
-    if let Some("Rejected") = op.at("response.moderationResult.moderationState").str() {
-        return Err(format!("uploading {path}: Roblox's moderation refused it"));
-    }
-    crate::cloud::number(op.at("response").get("assetId"))
-        .ok_or_else(|| format!("uploading {path}: Roblox gave no id: {}", op.write()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_lock_reads_what_it_writes() {
-        let dir = std::env::temp_dir().join(format!("rivet-assets-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        assert!(read(&dir).unwrap().is_empty());
-        let locked = vec![
-            Locked {
-                file: "sounds/thunk.ogg".into(),
-                hash: hash(b"thunk"),
-                id: 123,
-            },
-            Locked {
-                file: "images/coin.png".into(),
-                hash: hash(b"coin"),
-                id: 45,
-            },
-        ];
-        let meshes = HashMap::from([(7, 12), (3, 90)]);
-        write(&dir, &locked, &meshes).unwrap();
-        let (back, counts) = read_all(&dir).unwrap();
-        assert_eq!(counts, meshes);
-        assert_eq!(back, [locked[1].clone(), locked[0].clone()]);
-        assert_eq!(ids(&back)["sounds/thunk.ogg"], 123);
-        let _ = std::fs::remove_dir_all(&dir);
+    fn an_address_names_an_asset() {
+        for (address, is) in [
+            ("rbxassetid://1234", Some((1234, 1))),
+            ("rbxassetid://1234&version=3", Some((1234, 3))),
+            (
+                "https://assetdelivery.roblox.com/v1/asset/?id=1234",
+                Some((1234, 1)),
+            ),
+            (
+                "http://www.roblox.com/asset/?version=3&ID=1234",
+                Some((1234, 3)),
+            ),
+            (
+                "https://create.roblox.com/store/asset/1234/Pack-20260",
+                Some((1234, 1)),
+            ),
+            ("https://www.roblox.com/library/77?x=1", Some((77, 1))),
+            ("https://create.roblox.com/store", None),
+        ] {
+            assert_eq!(pasted(address), is, "{address}");
+        }
     }
 
     #[test]

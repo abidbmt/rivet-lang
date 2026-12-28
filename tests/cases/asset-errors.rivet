@@ -23,6 +23,15 @@ asset struct Axe {
 
     @file(9114725984)
     coin: Image
+
+    @id("rbxassetid://9114725984&version=3")
+    bell: Sound
+
+    @id(9114725984, version: 0)
+    horn: Sound
+
+    @id("rbxasset://sounds/swordslash.wav", version: 2)
+    slash: Sound
 }
 
 asset struct Strides: Moves {

@@ -293,6 +293,52 @@ pub fn request(
     scope: &str,
     patience: Duration,
 ) -> Result<Answer, Fail> {
+    let answer = asked(method, path, body, patience, true)?;
+    match answer.status {
+        401 | 403 => Err(Fail::Other(refused_key(method, path, &answer, scope))),
+        _ => Ok(answer),
+    }
+}
+
+/// `request`, for what must not reach Roblox twice, such as an upload: only
+/// its limit is waited out, which says that nothing was taken. Whatever else
+/// it answers is given back.
+pub fn request_once(
+    method: &str,
+    path: &str,
+    body: &Body,
+    patience: Duration,
+) -> Result<Answer, Fail> {
+    asked(method, path, body, patience, false)
+}
+
+/// Whether a request that failed never left this computer, by curl's words:
+/// it didn't start, or found nobody to talk to.
+pub fn never_left(failed: &str) -> bool {
+    let codes = ["(5)", "(6)", "(7)", "(35)"].map(|c| format!("curl: {c}"));
+    failed.starts_with("could not run curl")
+        || failed.contains("CONNECT tunnel failed")
+        || codes.iter().any(|c| failed.contains(c))
+}
+
+/// What a refused key may lack.
+pub fn refused_key(method: &str, path: &str, answer: &Answer, scope: &str) -> String {
+    format!(
+        "{method} {path} answered {}: {}\nThe Open Cloud key is missing, \
+         or lacks `{scope}` for this game: add it on Creator Hub, under the \
+         key's Access Permissions.",
+        answer.status,
+        answer.text().trim()
+    )
+}
+
+fn asked(
+    method: &str,
+    path: &str,
+    body: &Body,
+    patience: Duration,
+    again: bool,
+) -> Result<Answer, Fail> {
     let url = format!("{}{path}", base());
     let mut wait = 1;
     let mut hiccups = 0;
@@ -333,19 +379,10 @@ pub fn request(
                 std::thread::sleep(turn.min(patience - waited));
                 wait = (wait * 2).min(15);
             }
-            500 | 502..=504 if hiccups < 9 => {
+            500 | 502..=504 if again && hiccups < 9 => {
                 hiccups += 1;
                 std::thread::sleep(Duration::from_secs(wait));
                 wait = (wait * 2).min(15);
-            }
-            401 | 403 => {
-                return Err(Fail::Other(format!(
-                    "{method} {path} answered {}: {}\nThe Open Cloud key is missing, \
-                     or lacks `{scope}` for this game: add it on Creator Hub, under the \
-                     key's Access Permissions.",
-                    answer.status,
-                    answer.text().trim()
-                )));
             }
             _ => {
                 if let Some(since) = busy.filter(|_| said) {

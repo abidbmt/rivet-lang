@@ -346,7 +346,8 @@ pub struct AssetItem {
     /// `true` for a `Model` or a `MeshPart`, read from its file: it is kept
     /// in ReplicatedStorage, where `Clone` copies it.
     pub model: bool,
-    /// The content id: `rbxassetid://522635514`, or a file Roblox ships,
+    /// The content id: `rbxassetid://522635514`, with `&version=3` after it
+    /// for a later version (`assets::content`), or a file Roblox ships,
     /// `rbxasset://sounds/swordslash.wav`.
     pub id: String,
     /// What `@id` sets on each track or sound, as Roblox's properties and

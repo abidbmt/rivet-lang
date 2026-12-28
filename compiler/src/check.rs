@@ -4892,6 +4892,7 @@ impl<'a> Checker<'a> {
             &["priority", "looped", "animation"]
         };
         let mut animation: Option<(String, Span)> = None;
+        let mut version: Option<(u64, Span)> = None;
         let mut path_at = name.span;
         let mut id: Option<String> = None;
         let mut file: Option<String> = None;
@@ -4956,7 +4957,7 @@ impl<'a> Checker<'a> {
                     }
                     match value {
                         ExprKind::Number(v, true) if (1.0..=9_007_199_254_740_991.0).contains(&v) => {
-                            id = Some(format!("rbxassetid://{}", v as u64));
+                            id = Some(crate::assets::content(v as u64, 1));
                         }
                         ExprKind::String(text) if text.starts_with("rbxasset://") => {
                             id = Some(text);
@@ -4964,11 +4965,14 @@ impl<'a> Checker<'a> {
                         ExprKind::String(text) if text.starts_with("rbxassetid://")
                             || text.contains("roblox.com") =>
                         {
-                            let digits: String =
-                                text.chars().filter(|c| c.is_ascii_digit()).collect();
+                            let right = match crate::assets::pasted(&text) {
+                                Some((id, 1)) => format!("`@id({id})`"),
+                                Some((id, v)) => format!("`@id({id}, version: {v})`"),
+                                None => "`@id(522635514)`".to_string(),
+                            };
                             self.diags.push(
                                 Diagnostic::new(at, "an asset id is written as its number".to_string())
-                                    .help(format!("`@id({digits})`")),
+                                    .help(right),
                             );
                         }
                         _ => self.diags.push(
@@ -4981,6 +4985,21 @@ impl<'a> Checker<'a> {
                     }
                     continue;
                 };
+                if option.text == "version" && !by_file {
+                    match value {
+                        ExprKind::Number(v, true) if (1.0..=1e9).contains(&v) => {
+                            if version.replace((v as u64, option.span)).is_some() {
+                                self.error(option.span, "`version:` is given twice".to_string());
+                            }
+                        }
+                        _ => self.error(
+                            at,
+                            "`version:` is the whole number Creator Hub shows for it, from 1"
+                                .to_string(),
+                        ),
+                    }
+                    continue;
+                }
                 if !options.contains(&option.text.as_str()) {
                     self.diags.push(
                         Diagnostic::new(option.span, format!("{kind} has no `{}:`", option.text))
@@ -5098,7 +5117,7 @@ impl<'a> Checker<'a> {
             );
             return if model { ERROR } else { ty };
         }
-        let Some(id) = id else {
+        let Some(mut id) = id else {
             if found
                 && attrs.iter().all(|a| {
                     a.args
@@ -5113,6 +5132,12 @@ impl<'a> Checker<'a> {
             }
             return if model { ERROR } else { ty };
         };
+        if let Some((v, at)) = version {
+            match id.strip_prefix("rbxassetid://").map(str::parse) {
+                Some(Ok(n)) => id = crate::assets::content(n, v),
+                _ => self.error(at, "a file Roblox ships has no `version:`".to_string()),
+            }
+        }
         // What its file holds, where the game's folder is known; in a file
         // alone, a model holds nothing anybody can name.
         let mut t = ty;

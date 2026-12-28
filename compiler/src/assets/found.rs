@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::glb::Glb;
+use super::lock::{self, Locked};
 use super::model::{self, Model, Piece};
 use crate::packages::{Kit, toml};
 use crate::place::Dom;
@@ -116,7 +117,7 @@ pub struct Found {
     pub files: HashMap<String, Option<Arc<File>>>,
     pub credits: Vec<Credit>,
     pub limits: Limits,
-    pub locked: Vec<super::Locked>,
+    pub locked: Vec<Locked>,
     /// The triangles of each mesh on Roblox somebody counted.
     pub meshes: HashMap<u64, u64>,
     /// The Rivet packages, whose files are in folders of their own.
@@ -188,16 +189,17 @@ pub fn find<'a>(
 ) -> Result<Found, String> {
     let (mut locked, mut meshes) = (Vec::new(), HashMap::new());
     for k in &kits {
-        let (theirs, counted) = super::read_all(&dir.join(&k.at))?;
-        locked.extend(theirs.into_iter().map(|l| super::Locked {
+        let theirs = lock::read(&dir.join(&k.at))?;
+        locked.extend(theirs.files.into_iter().map(|l| Locked {
             file: format!("{}/{}", k.at, l.file),
             ..l
         }));
-        meshes.extend(counted);
+        meshes.extend(theirs.meshes);
     }
-    let own = super::read_all(dir)?;
-    locked.extend(own.0);
-    meshes.extend(own.1);
+    let own = lock::read(dir)?;
+    let ours = own.files.clone();
+    locked.extend(own.files);
+    meshes.extend(own.meshes);
     let mut found = Found {
         dir: dir.to_path_buf(),
         credits: credits(dir, root, &kits)?,
@@ -215,6 +217,14 @@ pub fn find<'a>(
     paths.dedup();
     let files = crate::side_by_side(&paths, |path| read(&dir.join(path)));
     found.files = paths.into_iter().zip(files).collect();
+    // A fetched package whose maker published it without its new upload: the
+    // game's own upload of that file comes before.
+    for l in ours {
+        let file = found.file(&l.file).filter(|f| f.hash == l.hash);
+        if file.is_some() && found.kit(&l.file).is_some() {
+            found.locked.insert(0, l);
+        }
+    }
     Ok(found)
 }
 
@@ -382,6 +392,46 @@ fn credits_of(folders: &[&Path]) -> Result<Vec<Credit>, String> {
     Ok(out)
 }
 
+/// A text of a credit as players see it: an address in it becomes the site's
+/// name, `(https://creativecommons.org/licenses/by/4.0/)` `(creativecommons)`,
+/// since Roblox forbids a game to show the address of another site.
+fn shown(text: &str) -> String {
+    let inside = |c: char| c.is_alphanumeric() || "-._~:/?#@!$&*+=%".contains(c);
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let end = rest.find(|n| inside(n) != inside(c)).unwrap_or(rest.len());
+        out.push_str(match inside(c) {
+            true => site(&rest[..end]).unwrap_or(&rest[..end]),
+            false => &rest[..end],
+        });
+        rest = &rest[end..];
+    }
+    out
+}
+
+/// The name of the site whose address a word is.
+fn site(word: &str) -> Option<&str> {
+    const ENDINGS: &[&str] = &[
+        "com", "org", "net", "io", "gg", "co", "me", "tv", "dev", "app", "xyz", "art", "eu", "de",
+        "nl", "fr", "uk", "us",
+    ];
+    let (scheme, rest) = match word.split_once("://") {
+        Some((_, rest)) => (true, rest),
+        None => (false, word),
+    };
+    let host = rest.split(['/', '?', '#', ':']).next()?;
+    let host = host.trim_end_matches(['.', '!']);
+    let www = host.strip_prefix("www.").or(host.strip_prefix("WWW."));
+    let (name, ending) = www.unwrap_or(host).rsplit_once('.')?;
+    let known = |ending: &str| ENDINGS.contains(&ending);
+    let loud = ending == ending.to_ascii_uppercase();
+    let is =
+        scheme || www.is_some() || known(ending) || loud && known(&ending.to_ascii_lowercase());
+    // The maker's own part comes first, as in kenney.itch.io.
+    (is && !name.is_empty()).then(|| name.split('.').next().unwrap())
+}
+
 /// `rivet.credits`, whose list is the game's `credits.toml`, and its packages'.
 pub fn credits_in(module: &str, dir: &Path, root: &Path, kits: &[Kit]) -> Result<String, String> {
     let mut list = String::from("[\n");
@@ -399,10 +449,10 @@ pub fn credits_in(module: &str, dir: &Path, root: &Path, kits: &[Kit]) -> Result
         };
         list.push_str(&format!(
             "    Credit(name: {}, maker: {}, source: {}, license: {}),\n",
-            text(name),
-            text(&c.maker),
+            text(&shown(name)),
+            text(&shown(&c.maker)),
             text(&c.source),
-            text(&c.license)
+            text(&shown(&c.license))
         ));
     }
     list.push(']');
@@ -482,7 +532,7 @@ impl Found {
         self.files.get(path).and_then(Option::as_ref)
     }
 
-    pub fn lock(&self, path: &str) -> Option<&super::Locked> {
+    pub fn lock(&self, path: &str) -> Option<&Locked> {
         self.locked.iter().find(|l| l.file == path)
     }
 
@@ -613,6 +663,28 @@ impl File {
                 out
             }
             _ => Timing::default(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn players_see_no_address() {
+        for (text, is) in [
+            (
+                "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+                "CC BY 4.0 (creativecommons)",
+            ),
+            ("Kenney.nl", "Kenney"),
+            ("kenney.itch.io and BBC.CO.UK", "kenney and BBC"),
+            ("www.textures.com, changed", "textures, changed"),
+            ("Mr.Combo", "Mr.Combo"),
+            ("Jörg A. Müller, v1.2 · oak", "Jörg A. Müller, v1.2 · oak"),
+        ] {
+            assert_eq!(shown(text), is);
         }
     }
 }

@@ -1,5 +1,5 @@
 [[credit]]
-files = ["art/grown.glb", "art/built.glb", "art/ground.glb"]
+files = ["art/grown.glb", "art/built.glb", "art/ground.glb", "art/grain/corn.png", "art/grain/matt.png"]
 name = "The valley's trees, hedges, houses, camp and grounds, with the pictures below in them"
 maker = "Rivet"
 source = "art/src"
@@ -8,7 +8,7 @@ taken = "2026-12-24"
 
 [[credit]]
 files = ["art/grain/wall-color.jpg", "art/grain/wall-normal.jpg", "art/grain/wall-rough.jpg", "art/grain/lime-color.jpg", "art/grain/lime-normal.jpg", "art/grain/lime-rough.jpg"]
-name = "rock_08, cut into stones by art/src/pictures.py"
+name = "rock_08, cut into stones"
 maker = "Rob Tuytel"
 source = "https://polyhaven.com/a/rock_08"
 license = "CC0"
@@ -99,6 +99,86 @@ files = ["art/grain/yard-color.jpg", "art/grain/yard-normal.jpg", "art/grain/yar
 name = "grass_path_3, changed"
 maker = "Rob Tuytel"
 source = "https://polyhaven.com/a/grass_path_3"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/gravel-color.jpg", "art/grain/gravel-normal.jpg", "art/grain/gravel-rough.jpg"]
+name = "river_small_rocks, changed"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/river_small_rocks"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/gravel-color.jpg", "art/grain/gravel-normal.jpg", "art/grain/gravel-rough.jpg"]
+name = "grass_path_3, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/grass_path_3"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/mud-color.jpg", "art/grain/mud-normal.jpg", "art/grain/mud-rough.jpg"]
+name = "brown_mud_02, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/brown_mud_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/mud-color.jpg", "art/grain/mud-normal.jpg", "art/grain/mud-rough.jpg"]
+name = "brown_mud_03, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/brown_mud_03"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/paved-color.jpg", "art/grain/paved-normal.jpg", "art/grain/paved-rough.jpg"]
+name = "worn_asphalt, changed"
+maker = "Amal Kumar"
+source = "https://polyhaven.com/a/worn_asphalt"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/weeds.png", "art/grain/sward.png"]
+name = "nettle_plant, changed"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/nettle_plant"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/weeds.png", "art/grain/sward.png"]
+name = "fern_02, changed"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/fern_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/weeds.png", "art/grain/sward.png"]
+name = "dandelion_01, changed"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/dandelion_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/weeds.png", "art/grain/sward.png"]
+name = "weed_plant_02, changed"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/weed_plant_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/grain/leaves.png", "art/grain/far.png"]
+name = "shrub_01, its leaves put together into sprays and trees"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/shrub_01"
 license = "CC0"
 taken = "2026-12-24"
 

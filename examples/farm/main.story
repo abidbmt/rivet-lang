@@ -67,6 +67,9 @@ the farm's keys
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -293,6 +296,9 @@ how one looks round in the farm
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -370,6 +376,9 @@ what the farm's picture can do without
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -400,3 +409,144 @@ what the farm's picture can do without
           TextButton  "Short grass +"  text "+"  size {0, 34}, {0, 34}
             UICorner
             UIPadding
+whose work is in the game
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "DJMaesen"  size {1, 0}, {0, 0}
+          TextLabel  text "The hands of fps animated carbine; the rifle and all the moves are our own · The hands of fps animated carbine, without their sleeves; the rifle is our own. CC BY 4.0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes, Pole Position, Tovusound, The Sound Pack Tree"  size {1, 0}, {0, 0}
+          TextLabel  text "The sounds in it, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "ACCAD, The Ohio State University"  size {1, 0}, {0, 0}
+          TextLabel  text "Open Motion Project: eleven steps measured from it, and the middle of many more, changed. CC BY 3.0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Gustavo Eggert Boehs, Milton Luiz Horn Vieira, Flavio Andalo and Wiliam Machado de Andrade, UFSC"  size {1, 0}, {0, 0}
+          TextLabel  text "Locomotion Dataset: the middle of many walked and run steps, measured from it. May be included in products that are sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Carnegie Mellon University"  size {1, 0}, {0, 0}
+          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed. Free to change and use, also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Versilian Studios (the recordings: Sam Gossner, Simon Dalzell)"  size {1, 0}, {0, 0}
+          TextLabel  text "The farm's theme, our own, played with the recordings of VSCO 2 Community Edition 1.1. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Microsoft"  size {1, 0}, {0, 0}
+          TextLabel  text "Military Male 04 of Microsoft Rocketbox, changed; the rifle he carries is our own. MIT"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"  size {1, 0}, {0, 0}
+          TextLabel  text "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Ethan Place"  size {1, 0}, {0, 0}
+          TextLabel  text "WoodenTable 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Kuutti Siitonen"  size {1, 0}, {0, 0}
+          TextLabel  text "painted wooden chair 01 · wicker basket 01 · pot enamel 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Kirill Sannikov"  size {1, 0}, {0, 0}
+          TextLabel  text "painted wooden cabinet. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rico Cilliers"  size {1, 0}, {0, 0}
+          TextLabel  text "vintage cabinet 01 · brass pot 01 · dry branches medium 01 · grass medium 02 · shrub 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "MP"  size {1, 0}, {0, 0}
+          TextLabel  text "barrel stove · old tyre. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Anzor Lezhava"  size {1, 0}, {0, 0}
+          TextLabel  text "metal jug. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "James Ray Cock"  size {1, 0}, {0, 0}
+          TextLabel  text "wooden bucket 01 · wooden bucket 02 · wooden lantern 01 · wooden crate 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Blemonade"  size {1, 0}, {0, 0}
+          TextLabel  text "rusted spade 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Ulan Cabanilla"  size {1, 0}, {0, 0}
+          TextLabel  text "wooden axe. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Charles Nderitu"  size {1, 0}, {0, 0}
+          TextLabel  text "watering can metal 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Balen"  size {1, 0}, {0, 0}
+          TextLabel  text "wooden broom. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "L"  size {1, 0}, {0, 0}
+          TextLabel  text "rubber boots. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Yann Kervran, Rico Cilliers"  size {1, 0}, {0, 0}
+          TextLabel  text "mantel clock 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Sean Buckley"  size {1, 0}, {0, 0}
+          TextLabel  text "metal jerrycan. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Luca B"  size {1, 0}, {0, 0}
+          TextLabel  text "old bed frame. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Oliver Harries"  size {1, 0}, {0, 0}
+          TextLabel  text "wooden bowl 01. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rob Tuytel, Rico Cilliers"  size {1, 0}, {0, 0}
+          TextLabel  text "celandine 01 · dandelion 01 · fern 02 · grass medium 01 · nettle plant · weed plant 02. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rob Tuytel"  size {1, 0}, {0, 0}
+          TextLabel  text "rock 08 · rough wood · white plaster rough 01 · bark brown 02 · brown mud 03 · forrest ground 01 · grass path 3. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rob Tuytel, Dimitrios Savva"  size {1, 0}, {0, 0}
+          TextLabel  text "wood peeling paint weathered. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Greg Zaal (photo), Jarod Guest (sky edits)"  size {1, 0}, {0, 0}
+          TextLabel  text "kloofendal 38d partly cloudy puresky. CC0"  size {1, 0}, {0, 0}

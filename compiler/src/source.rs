@@ -48,9 +48,9 @@ pub struct SourceFile {
     /// The ids of the game's developer products in the game products.lock
     /// names, by the name players see (`products`); empty for a file alone.
     pub products: std::collections::HashMap<String, u64>,
-    /// The id on Roblox of each file an asset struct's `@file` names, by its
-    /// path in the game, from `assets.lock` (`crate::assets`).
-    pub assets: std::collections::HashMap<String, u64>,
+    /// The content id on Roblox of each file an asset struct's `@file` names,
+    /// by its path in the game, from `assets.lock` (`crate::assets::ids`).
+    pub assets: std::collections::HashMap<String, String>,
     /// The files those name, read, with whose each is and the game's limits
     /// (`crate::assets::found`); `None` for a file alone.
     pub found: Option<std::sync::Arc<crate::assets::found::Found>>,

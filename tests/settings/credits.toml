@@ -1,0 +1,23 @@
+[[credit]]
+files = ["art/oak.glb"]
+name = "old_oak"
+maker = "Ada Example"
+source = "nowhere: this test has no such file"
+license = "CC BY 4.0"
+taken = "2026-12-28"
+
+[[credit]]
+files = ["art/ash.glb"]
+name = "young_ash"
+maker = "Ada Example"
+source = "nowhere: this test has no such file"
+license = "CC BY 4.0"
+taken = "2026-12-28"
+
+[[credit]]
+files = ["art/barn.glb"]
+name = "The barn"
+maker = "Rivet"
+source = "ours"
+license = "ours"
+taken = "2026-12-28"

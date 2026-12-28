@@ -306,6 +306,16 @@ test("a key that is asked for and never pressed stays, and B closes nothing mean
     expect(await says(ana) == "")
 }
 
+test("a page says whose work is in the game, each maker once") {
+    let ana = await join("Ana")
+    await opened(ana, "Credits")
+    let page = await says(ana)
+    has(page, "Ada Example")
+    has(page, "old oak · young ash. CC BY 4.0")
+    expect(string.find(page, "The barn", 1, true) == nil)
+    expect(string.find(page, "As the game had it", 1, true) == nil)
+}
+
 test("the game waits for one alone, and for nobody once a second one is there") {
     let ana = await join("Ana")
     await opened(ana, "Look")
@@ -351,6 +361,11 @@ story("how one looks round") {
 story("the keys") {
     have_settings()
     settings_shown("Keys")
+}
+
+story("whose work is in it") {
+    have_settings()
+    settings_shown("Credits")
 }
 
 story("a picture's steps") {

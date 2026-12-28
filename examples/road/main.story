@@ -203,6 +203,9 @@ how one looks round on the road
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -278,6 +281,9 @@ the road's keys
           UICorner
           UIPadding
         TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
@@ -578,6 +584,9 @@ what the road's picture can do without
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -608,6 +617,91 @@ what the road's picture can do without
           TextButton  "Shadows +"  text "+"  size {0, 34}, {0, 34}
             UICorner
             UIPadding
+whose work is in the game
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic, Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"  size {1, 0}, {0, 0}
+          TextLabel  text "The road's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "hexgrad"  size {1, 0}, {0, 0}
+          TextLabel  text "The crew's words, said by Kokoro-82M with its stock voices: a program's, and no real person's. Apache 2.0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Microsoft"  size {1, 0}, {0, 0}
+          TextLabel  text "Military Male 04 of Microsoft Rocketbox, changed. MIT"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "DJMaesen"  size {1, 0}, {0, 0}
+          TextLabel  text "The rifle on it: fps animated carbine, changed. CC BY 4.0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rob Tuytel"  size {1, 0}, {0, 0}
+          TextLabel  text "rock 08, cut into stones · broken wall, changed · grey roof 01, changed · forrest ground 01, changed · brown mud 03, changed · grass path 3, changed · brown mud 02, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Dario Barresi, Dimitrios Savva"  size {1, 0}, {0, 0}
+          TextLabel  text "weathered planks, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Charlotte Baglioni"  size {1, 0}, {0, 0}
+          TextLabel  text "jolcham oak bark 01, changed · withered grass, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Jenelle van Heerden, Sergej Majboroda"  size {1, 0}, {0, 0}
+          TextLabel  text "corrugated iron 02, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "colormass, Rico Cilliers"  size {1, 0}, {0, 0}
+          TextLabel  text "hessian 230, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rob Tuytel, Dimitrios Savva"  size {1, 0}, {0, 0}
+          TextLabel  text "forest leaves 03, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rob Tuytel, Rico Cilliers"  size {1, 0}, {0, 0}
+          TextLabel  text "river small rocks, changed · nettle plant, changed · fern 02, changed · dandelion 01, changed · weed plant 02, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Amal Kumar"  size {1, 0}, {0, 0}
+          TextLabel  text "worn asphalt, changed. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Rico Cilliers"  size {1, 0}, {0, 0}
+          TextLabel  text "shrub 01, its leaves put together into sprays and trees. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"  size {1, 0}, {0, 0}
+          TextLabel  text "old military crate, wooden military crate, metal jerrycan green, Barrel 01, old tyre and wine barrel 01, with fewer triangles. CC0"  size {1, 0}, {0, 0}
 a gunner's sight
   ScreenGui  "Told"
     UIScale
