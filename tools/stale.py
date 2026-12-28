@@ -5,8 +5,8 @@
     python3 tools/stale.py --folder /mnt/project-files  # the project's folder: owner.md, the page with the builds, the PC's queue
 
 In the repository: a link or a path to a file that is gone, a script that is
-gone, a name said to be in a file that doesn't have it, and a script no table
-names. It is one step of `lint`, so a page goes stale in no pull request.
+gone, a name said to be in a file that doesn't have it, a script no table
+names, and a find from Roblox that nothing could wake (finds.py). It is one step of `lint`, so a page goes stale in no pull request.
 
 In the folder it asks the same, and what only time makes wrong: a pull request
 said to wait that has landed, a date that has passed, a build that has a newer
@@ -26,6 +26,8 @@ import re
 import subprocess
 import sys
 import time
+
+import finds
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # What was true on its day, and says so.
@@ -114,7 +116,7 @@ def repository():
     for f in sorted(here.files):
         if re.fullmatch(r"tools/[\w-]+\.(py|sh)", f) and f"`{f[6:]}`" not in told:
             found.append(f"tools/CLAUDE.md: its table has no line for {f[6:]}")
-    return found
+    return found + list(finds.wrong())
 
 
 class Folder:

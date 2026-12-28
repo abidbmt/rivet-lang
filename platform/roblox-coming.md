@@ -24,14 +24,14 @@ Chosen from the 72 new items and the RDC post for touching how code is written, 
 | Early 2027 | **Branch and merge place files** | "Combine work through a guided merge that resolves conflicts at the property and script-line level" | Getting compiled code into a place; version control |
 | Early 2027 | **Teleports in Studio** | Teleport between places in Studio. Shipped 2026-11-05 ([t/4977640](https://devforum.roblox.com/t/4977640), read 2026-12-14 by the networking sweep): `TeleportAsync` works in Studio's Test and Team Test modes with no publishing | Testing multi-place games |
 | Early 2027 | **On-device testing** | "Test games on real devices and debug them directly from Studio" | Testing; native code differs by device |
-| Early 2027 | **Collision summaries** | "Structured per-frame information about contacts between parts" (a beta API was announced 2026-10-06, title only) | The Roblox API, physics on a fixed step |
+| Out since 2026-10-06, before its date ([t/4918568](https://devforum.roblox.com/t/4918568)) | **Collision summaries** | "Structured per-frame information about contacts between parts": point, normal and speed of each hit | The Roblox API, physics on a fixed step |
 | Early 2027 | **Queue service** | "Build social, competitive, and backend queue mechanics with QueueService" | The Roblox API, matchmaking |
 | Early 2027 | **In-game creation persistence** | "Persist assets created within a game, similar to saving game data to a data store" | Saving data |
 | Early 2027 | **Improved physics solver** | "More stable, higher-fidelity physics"; a Studio beta, the "Next Generation Physics Solver" (`Workspace.NextGenerationPhysicsSolver`), was announced 2026-12-02 ([t/5012672](https://devforum.roblox.com/t/5012672), log 2026-12-05) | Physics behaviour that fixed-step code relies on |
 | Early 2027 | **Input action label**, improved motion sensors | On-screen binding hints; gyro and accelerometer in the Input Action System | Input code |
 | Early 2027 | **OrderedDataStore histograms** | `GetHistogramAsync` for approximate score percentiles | Saving data |
 | Mid 2027 | **Offline play** | "Author games that can continue gameplay through intermittent connectivity" | Where code runs; what the client must do alone |
-| Mid 2027 | **Animation graph improvements** | "Add State Machine Nodes and Luau Expressions to Animation Graphs" (a Studio beta of both was announced 2026-10-08, title only) | Luau embedded in assets, outside scripts |
+| Out since 2026-11-19, before its date ([t/4997058](https://devforum.roblox.com/t/4997058)) | **Animation graph improvements** | "Add State Machine Nodes and Luau Expressions to Animation Graphs" | Luau embedded in assets, outside scripts |
 | Late 2027 | **Efficient collision pipeline**, **improved navigation** | Collision CPU and memory; a Pathfinding API with "easier primitives". Navigation is in early access in Studio since 2026-12-16, by application ([t/5035446](https://devforum.roblox.com/t/5035446), log 2026-12-22) | The Roblox API |
 | Late 2026, delayed from Late 2025 | **DataModel & script API updates** | Named in the list of delayed items only; no description in either post | Unknown; the Spring post's "DataModel isolation and script capabilities - API Updates" may be the same item ([roblox.md](roblox.md)) |
 
@@ -39,24 +39,7 @@ Other RDC items (web play from Chrome, Wallet and Card, scene and texture genera
 
 ## What a game could look, sound or run better with
 
-Until 25 December 2026 the watch asked only what the language can do with an item, and passed these over. Found in the release notes 700 to 751, `https://create.roblox.com/docs/release-notes/release-notes-<number>`. "Pending" is Roblox's word for what players may not have yet. The last column was asked of a real server on 25 December 2026, 0.751.0.7511605, over Open Cloud: that something can be set there doesn't say that players see it.
-
-| What | Notes | Status on 2026-12-25 | On the server |
-|---|---|---|---|
-| A color table for the whole picture: `ColorCorrectionEffect.ColorLutContent`, 1024 x 32, also from an `EditableImage`, and `ColorLutIntensity` | 748, 750 | Pending | can be set |
-| Lamps that fade as real ones do: `Lighting.LightAttenuationMode = Realistic` | 748 | Pending | can be set, `Legacy` unless said |
-| `Lighting.AmbientOcclusionIntensity`, 0 to turn it off | 750 | Pending | can be set (asked again on 2026-12-26; the day before it was written here as staying at 1) |
-| A clear, glossy coat over a paint, as on a car or a glazed pot: `SurfaceAppearance.CoatWeight`, `CoatRoughness`, `CoatColor`, `CoatDarkening`. And one set of pictures for several finishes: `RoughnessScale`, `MetalnessScale`, `SpecularWeight`. And darker seams: `OcclusionMapContent`, `MicroOcclusionStrength` | [t/5027583](https://devforum.roblox.com/t/5027583) | Early access since 2026-12-11, by application, in Studio alone; a place edited there can't be opened by others | not there (2026-12-26) |
-| Decals that glow by a mask: `Decal.EmissiveMaskContent`, `EmissiveStrength`, `EmissiveTint` | 736 | Pending | can be set |
-| Few particles are no longer thinned out at low graphics levels | 729 | Pending | |
-| Tweens of colors go through linear light, so a color halfway looks different | 746 | Pending | |
-| Steadier frames while dense places stream in | 743 | Pending | |
-| `AudioReverb` and its like 15 to 40% faster | 736 | Pending | |
-| `AudioFader.Volume` up to 10, before 3 | 745 | Live | can be set |
-| What is drawn, by kind (opaque, see-through, terrain, grass, particles): `Stats.RenderBreakdown` | 714 | Live | there, 13 kinds |
-| Beams and trails behind a wall aren't drawn | 737 | Live | |
-| Soldiers and beasts of bones cost less | 702, 733 | Live | |
-| `AudioEmitter` and `AudioListener` mixed 15 to 30% faster | 727 | Live | |
+Each has a row in [finds.md](finds.md), which says who tries it or what we wait for. What players have already stands in [roblox.md](roblox.md#for-looks-sound-and-speed).
 
 ## Shipped from the roadmap before RDC 2026
 

@@ -33,7 +33,7 @@ Run the same thing twice before you change anything. The farm's middle frame dif
 
 ## A count says little
 
-Roblox's own advice names some 800,000 triangles and 600 draw calls as what most devices hold at 60 frames a second. That is meant for games that must run on weak phones. Going past it doesn't make a game badly built, and staying under it doesn't make one fast. On the PC above, standing still:
+Roblox gives no limit for all. [Its page](https://create.roblox.com/docs/performance-optimization/design) says to find what your weakest device holds, and names 1,000 draw calls and 1,000,000 triangles as an example. Going past that doesn't make a game badly built, and staying under it doesn't make one fast. On the PC above, standing still:
 
 | | Triangles | Draw calls | The middle frame | The card, for all that is solid or has holes |
 |---|---|---|---|---|
