@@ -275,7 +275,7 @@ What ours has to do better:
 
 **Nothing is copied.** The mod's files can't be used in anything sold. The film's cars and names belong to their owners. So the driving is the film's, and the cars, names and tracks are our own.
 
-**The fighting game.** Like The Strongest Battlegrounds, and the first that isn't meant to be realistic (25 December). It comes after the farm, and its first page and a drawing come before any code. Fun wins over realism here. Its pieces: timed moves, impact, others moving right, the camera, and acting at once.
+**The fighting game.** Like The Strongest Battlegrounds, and the first that isn't meant to be realistic (25 December). The owner says when, not right after the farm. Its first page and a drawing come before any code. Fun wins over realism here. Its pieces: timed moves, impact, others moving right, the camera, and acting at once.
 
 **What we know too little about**
 

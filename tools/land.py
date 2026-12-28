@@ -21,8 +21,10 @@ Each says who other than its maker looked at it, and what they found:
     Checked by: a second Claude who tried to break it, 17 faults, all mended
     Only I checked this: a typing mistake
 
-When main's checks fail on the merge, fix forward at once with a pull request
-merged the same way: main is red for every thread until then.
+When main's checks fail on the merge, mend it at once with a pull request
+merged the same way: main is red for every thread until then. If the fault is
+in the language or the compiler's core, take the change back instead and tell
+the thread that holds the core.
 """
 
 import json

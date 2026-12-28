@@ -43,6 +43,9 @@ touches() { printf '%s\n' "$changed" | grep -qE "$1"; }
 say "Nothing in our pages is gone"
 python3 tools/stale.py
 
+say "The search of our pages still finds what was once missed"
+python3 tools/known.py --check
+
 say "No two games hold the same twenty lines"
 python3 tools/twice.py
 

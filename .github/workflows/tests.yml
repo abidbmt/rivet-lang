@@ -268,6 +268,9 @@ jobs:
       - name: Nothing in our pages is gone
         run: python3 tools/stale.py
 
+      - name: The search of our pages still finds what was once missed
+        run: python3 tools/known.py --check
+
       # Also for a pull request of a game alone.
       - name: No two games hold the same twenty lines
         run: python3 tools/twice.py
