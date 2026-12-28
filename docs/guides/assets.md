@@ -47,6 +47,9 @@ An id is a number, or a `"rbxasset://..."` path for one of Roblox's own files. O
 |---|---|
 | `Animation` | `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`), `looped:` |
 | `Sound` | `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20), `range:` (how far away it is heard, in studs) |
+| Any by its id | `version:`, the version Creator Hub shows for it |
+
+An asset on Roblox can soon change and keep its id: a picture from 19 January 2027 at the earliest, a sound from 17 February, an animation from 31 March. An id without a version then stays at the first one, and `@id(9120972444, version: 3)` plays the third. Until then no asset has a second.
 
 A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error.
 
@@ -94,7 +97,40 @@ in Studio before it is uploaded: rbxasset://rivet/my-game/images/coin.png
 built my-game in 41 ms: main changed
 ```
 
-A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a `.png`, `.jpg`, `.bmp` or `.tga`. Roblox reviews a new sound before it plays, which takes a few minutes. A map or a model built in Studio can stay in [`place/`](../reference/project.md#place) instead, where Studio changes it.
+A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a `.png`, `.jpg`, `.bmp` or `.tga`. A map or a model built in Studio can stay in [`place/`](../reference/project.md#place) instead, where Studio changes it.
+
+### What Roblox says of them
+
+Roblox looks at a file after it took it, for a minute or a few, and no player gets it before it says yes. `rivet assets` waits up to 40 seconds for that. What isn't settled by then is asked again the next time, and until then `assets.lock` calls it `review = "waiting"`:
+
+```text
+uploaded images/coin.png: 86471768414552
+Roblox still looks at images/coin.png, and no player gets it before it says yes: the next `rivet assets` asks again
+```
+
+A file that Roblox refuses counts against the account, and the same file sent again counts again. So a refusal stops everything: `rivet assets` uploads nothing more and `rivet build` builds nothing for players, until another file stands there:
+
+```text
+Roblox refused images/coin.png: https://create.roblox.com/dashboard/creations/store/86471768414552/configure
+Nothing more goes up while a refused file is in the game, since each one counts against the account: put another file there, and never upload this one again. Roblox says why, and takes an appeal for 30 days, at https://www.roblox.com/report-appeals; after a won one `rivet assets <game> --check` asks again
+```
+
+`assets.lock` forgets nothing that went up: what another file took the place of stays in it as `[[before]]`, and so does a file that the game no longer names. So a game and its packages send no refused file a second time, by any name, and a file that comes back gets the id it had. Two games, two places of one game or two branches, each with a lock of its own, don't know of each other's.
+
+Roblox can refuse a file later too, long after it said yes. `rivet assets my-game --check` asks again about every file that the game names, and fails when one is refused:
+
+```text
+$ rivet assets my-game --check
+Roblox approved all 14 files
+```
+
+A file goes up under a name that says nothing, `Image 3fa9c1d2`, since Roblox's filters read names too; `assets.lock` says which file it is. A picture or a sound that changed becomes the next version of its asset where Roblox takes one, and keeps its id. Where it doesn't yet, the file becomes a new asset.
+
+The lock is written before a file is sent. So when the connection breaks, or the computer goes off, no later run sends the file again. Nobody knows then whether Roblox has it, and `rivet assets` says where to look and what to write:
+
+```text
+images/coin.png: another run is sending it, or broke off when it was. When no other run is: Roblox may have it all the same, and must not get it twice: look for a name that ends with “3fa9c1d2” on https://create.roblox.com/dashboard/creations. If it is there, write `id = <its number>` into its assets.lock, in place of the line `operation`. If it isn't, take out the `[[asset]]` or `[[before]]` with that line, and nothing else
+```
 
 ## Models, by the names in their file
 
@@ -204,7 +240,7 @@ license = "CC0"
 taken = "2026-12-24"
 ```
 
-The credits a player reads write themselves from it, `use rivet.credits.{credits}`: a list of a `Credit` each, with its `name`, `maker`, `source` and `license`.
+The credits a player reads write themselves from it. A game with the [menu of settings](settings.md) has a page "Credits" there, with each maker, what they made and its license. A page of your own takes `use rivet.credits.{thanks}`, a list by maker, or `{credits}`, a `Credit` for each entry with its `name`, `maker`, `source` and `license`. Leave out the source: Roblox forbids showing players [an address of another site](https://about.roblox.com/community-standards). One in a name, a maker or a license is shown as the site's name: `Kenney.nl` as Kenney.
 
 `[limits]` in `rivet.toml` is for a game that has to run on phones: it says what the game may cost one. It is off until you set it, and these numbers are an example. A game that has more isn't a worse one, it may simply show more detail: what counts there is how long a frame takes on the machines it is made for ([A count says little](smooth.md#a-count-says-little)).
 
@@ -231,7 +267,7 @@ the fullest view, of the place: 212,480 triangles, of 300,000
 
 A view is what a player standing in the place sees at once, a phone's screen wide, looking whichever way holds the most. It counts what is behind walls too, and what `place/` keeps and each model of its own, not what the game makes as it runs.
 
-A build for players, `rivet build`, `rivet place` or `rivet publish`, stops when a file has no credit, or one that forbids the game, such as `CC BY-NC`; when a file changed since its upload; and when a limit is passed. While the game is being made, in `rivet dev`, `check` and `test`, each is a warning. A file that is gone, or was renamed, is an error everywhere:
+A build for players, `rivet build`, `rivet place` or `rivet publish`, stops when a file has no credit, or one that forbids the game, such as `CC BY-NC`; when a file changed since its upload, or Roblox refused it; and when a limit is passed. While the game is being made, in `rivet dev`, `check` and `test`, each is a warning. A file that is gone, or was renamed, is an error everywhere:
 
 ```text
 main.rivet:10:11: error[asset]: there is no file `sounds/chime.wav` in the game's folder
@@ -252,7 +288,7 @@ FAIL  4 asset ids, each one Roblox has, of its field's kind, on Roblox
 
 An id written by hand where an image shows, `ImageLabel(Image: "rbxassetid://...")` or `decal.Texture = "rbxassetid://..."`, warns, as a written `SoundId` or `AnimationId` does: name it in an asset struct and show it by name.
 
-An id is its number. Written as the string Luau takes, it is an error whose help gives the number:
+An id is its number. Written as the string Luau takes, it is an error whose help gives the number, and the version if it names one:
 
 ```rivet,fails
 asset struct Forest {

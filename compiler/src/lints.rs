@@ -149,10 +149,12 @@ pub enum Lint {
     /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
     NotUploaded,
     /// An asset's `@file` nobody says the maker, source, license and day of
-    /// in `credits.toml`. It stops `rivet build`, as the next two do.
+    /// in `credits.toml`. It stops `rivet build`, as the next three do.
     NoCredit,
     /// An asset's `@file` that changed since `assets.lock`'s upload of it.
     ChangedSince,
+    /// An asset's `@file` Roblox's moderation refused.
+    Refused,
     /// A model, or the game's pictures, over what `[limits]` in rivet.toml
     /// lets it cost.
     OverLimit,
@@ -266,6 +268,7 @@ impl Lint {
             Lint::NotUploaded => "not_uploaded",
             Lint::NoCredit => "no_credit",
             Lint::ChangedSince => "changed_since",
+            Lint::Refused => "refused",
             Lint::OverLimit => "over_limit",
             Lint::IndexLoop => "index_loop",
             Lint::EveryCase => "every_case",
@@ -328,10 +331,10 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
     // How a package is written is its own matter; whether its files may be in
     // the game, and are on Roblox, is the game's.
     let of_files = |d: &Diagnostic| {
-        use Lint::{ChangedSince, NoCredit, NotUploaded, OverLimit};
+        use Lint::{ChangedSince, NoCredit, NotUploaded, OverLimit, Refused};
         matches!(
             d.lint,
-            Some(ChangedSince | NoCredit | NotUploaded | OverLimit)
+            Some(ChangedSince | NoCredit | NotUploaded | OverLimit | Refused)
         )
     };
     out.retain(|d| of_files(d) || l_in_game(file, d.span));
@@ -545,6 +548,20 @@ impl<'a> Linter<'a> {
                     ),
                     "`rivet assets <game> <place id>` uploads it again; `rivet publish` does too",
                 );
+            } else if let Some(l) = found.lock(key)
+                && l.review.ends_it()
+            {
+                let (what, help) = match l.review {
+                    crate::assets::Review::Gone => (
+                        format!("Roblox no longer has `{path}`, so no player gets it"),
+                        "`rivet assets <game> --check` says what to do",
+                    ),
+                    _ => (
+                        format!("Roblox refused `{path}`, so no player gets it"),
+                        crate::assets::AFTER_A_REFUSAL,
+                    ),
+                };
+                self.warn(Lint::Refused, item.at, what, help);
             }
             if seen.contains(&path) {
                 continue;

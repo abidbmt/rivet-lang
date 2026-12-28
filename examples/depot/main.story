@@ -167,6 +167,9 @@ how one looks over the depot
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -218,6 +221,9 @@ the depot's keys
           UICorner
           UIPadding
         TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
@@ -410,6 +416,9 @@ what the depot's picture can do without
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -428,3 +437,48 @@ what the depot's picture can do without
           TextButton  "Shadows +"  text "+"  size {0, 34}, {0, 34}
             UICorner
             UIPadding
+whose work is in the game
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Airborne Sound, BlueZone, DavidDumais, Double Trouble Audio, Eiravaein Works, Fascinated Sound, Kpow Sounds, Pole Position, Sergey Eybog, Soundopolis"  size {1, 0}, {0, 0}
+          TextLabel  text "Guns, shells, blasts, the factory and the radio's noise, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "hexgrad"  size {1, 0}, {0, 0}
+          TextLabel  text "The radio's words, said by Kokoro-82M with its stock voices: a program's, and no real person's. Apache 2.0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"  size {1, 0}, {0, 0}
+          TextLabel  text "Rifles, cries and the wind: the farm's, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic, Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"  size {1, 0}, {0, 0}
+          TextLabel  text "A car's engine and its end, and birds: the road's, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}

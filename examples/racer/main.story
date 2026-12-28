@@ -21,6 +21,9 @@ how one drives
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -72,6 +75,9 @@ the race's keys
           UICorner
           UIPadding
         TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
@@ -344,6 +350,9 @@ what the race's picture can do without
         TextButton  text "Keys"  size {1, 0}, {0, 34}
           UICorner
           UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
       ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
         UIListLayout
         UIPadding
@@ -362,3 +371,40 @@ what the race's picture can do without
           TextButton  "Shadows +"  text "+"  size {0, 34}, {0, 34}
             UICorner
             UIPadding
+whose work is in the game
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Driving"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Credits"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Airborne Sound, Bluezone Corporation, Coll Anderson, Digital Rain Lab, Justsoundeffects, Pole Position, Pole Position Production, SoundBits"  size {1, 0}, {0, 0}
+          TextLabel  text "The race's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Fupi"  size {1, 0}, {0, 0}
+          TextLabel  text "Elevate, its tracks put together anew as layers. CC0"  size {1, 0}, {0, 0}

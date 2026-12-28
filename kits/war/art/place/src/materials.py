@@ -1,6 +1,6 @@
 """Writes the kit's materials into its place/, and the farm's own leaves and light into examples/farm/place/, with the ids `rivet assets` put in assets.lock.   python3 kits/war/art/place/src/materials.py"""
 import os
-import re
+import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -54,8 +54,8 @@ BLOOM = {"Intensity": 0.25, "Size": 20.0, "Threshold": 1.8}
 COLOR = {"Contrast": 0.06, "Saturation": -0.12, "TintColor": (1, 0.985, 0.955)}
 RAYS = {"Intensity": 0.03, "Spread": 0.6}
 
-lock = open(os.path.join(KIT, "assets.lock")).read()
-ids = dict(re.findall(r'file = "([^"]+)"\nhash = "[^"]+"\nid = (\d+)', lock))
+with open(os.path.join(KIT, "assets.lock"), "rb") as lock:
+    ids = {a["file"]: f'{a["id"]}&amp;version={a["version"]}' if "version" in a else a["id"] for a in tomllib.load(lock)["asset"]}
 made = [0]
 
 

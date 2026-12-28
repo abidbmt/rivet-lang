@@ -19,7 +19,10 @@
 --     }
 --
 -- Change first: the rows. The game reads `grass.at` where it draws grass, or hears of a change with `sets`.
+--
+-- Its last page, "Credits", says whose models, moves, sounds and pictures are in the game, from the game's credits.toml.
 
+use rivet.credits.{Thanks, thanks}
 use rivet.gaze.{Gaze}
 use rivet.keycap.{cap_of, on_gamepad}
 use rivet.seen.{seen}
@@ -462,11 +465,19 @@ client var found = false
 
 let KEYS = "Keys"
 
+-- Whose work the game holds. Where it is from stays in credits.toml: Roblox forbids showing an address of another site.
+let CREDITS = "Credits"
+let THANKS = thanks()
+
 client fn titles() -> [string] {
     let all = pages.map(|one| one.title)
 
     if groups.len() > 0 and UserInputService.PreferredInput != .Touch {
         all.push(KEYS)
+    }
+
+    if THANKS.len() > 0 {
+        all.push(CREDITS)
     }
 
     all
@@ -661,6 +672,15 @@ client fn key_row(slot: Slot) -> Frame {
     }
 }
 
+client fn thanks_row(one: Thanks) -> Frame {
+    -- A gamepad scrolls by moving from one to the next.
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1, Selectable: true) {
+        UIListLayout()
+        words(one.maker, 20, paint.light)
+        words("{one.names.join(" · ")}. {one.license}", 18, paint.quiet)
+    }
+}
+
 client fn shown_rows() -> [Setting] {
     let shown = pages.find(|one| one.title == page) ?? return []
     shown.rows.filter(|row| row.there())
@@ -707,7 +727,11 @@ client fn body(at: UDim2, size: UDim2) -> ScrollingFrame {
         UIListLayout(Padding: UDim(0, 8))
         UIPadding(PaddingRight: UDim(0, 14))
 
-        if page == KEYS {
+        if page == CREDITS {
+            for one in THANKS {
+                thanks_row(one)
+            }
+        } else if page == KEYS {
             for group in groups {
                 words(group.name, 18, paint.quiet)
 
@@ -721,10 +745,12 @@ client fn body(at: UDim2, size: UDim2) -> ScrollingFrame {
             }
         }
 
-        let back = button("As the game had it", UDim2(1, 0, 0, finger()))
+        if page != CREDITS {
+            let back = button("As the game had it", UDim2(1, 0, 0, finger()))
 
-        on back.Activated {
-            put_back()
+            on back.Activated {
+                put_back()
+            }
         }
     }
 }

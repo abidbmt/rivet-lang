@@ -495,7 +495,7 @@ fn given_ids(program: &mut typed::Program, file: &SourceFile) {
     for item in program.assets.iter_mut().flat_map(|d| d.items.iter_mut()) {
         let Some(f) = &item.file else { continue };
         if let Some(id) = file.assets.get(f) {
-            item.id = format!("rbxassetid://{id}");
+            item.id = id.clone();
         } else if let Some(folder) = &file.in_studio {
             item.id = format!("rbxasset://{folder}/{}", assets::in_content(f));
         }

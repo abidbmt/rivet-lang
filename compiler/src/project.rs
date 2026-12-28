@@ -1413,7 +1413,7 @@ pub fn build_for(dir: &Path, level: Level, who: For) -> Result<Built, String> {
         use crate::lints::Lint;
         matches!(
             d.lint,
-            Some(Lint::NoCredit | Lint::ChangedSince | Lint::OverLimit)
+            Some(Lint::NoCredit | Lint::ChangedSince | Lint::Refused | Lint::OverLimit)
         )
     });
     let mut why: String = stops

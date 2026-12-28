@@ -1,5 +1,6 @@
 -- Whose the game's models, moves, sounds and images are. The list is the
--- game's own credits.toml, written in here as the game builds.
+-- game's own credits.toml, and its packages', written in here as the game builds. The menu of rivet.settings shows it to
+-- players by itself, on its page "Credits".
 --
 --     use rivet.credits.{credits}
 --
@@ -7,7 +8,9 @@
 --         print("{credit.name}, by {credit.maker}")
 --     }
 
--- One of them: what it is, who made it, where it comes from, and what allows its use.
+-- One of them: what it is, who made it, where it comes from, and what allows its use. Show no player the source: Roblox
+-- forbids addresses of other sites in a game (https://about.roblox.com/community-standards, "Directing Users
+-- Off-Platform").
 pub struct Credit {
     name: string
     maker: string
@@ -16,3 +19,37 @@ pub struct Credit {
 }
 
 pub let credits: [Credit] = []
+
+-- What one maker gave under one license.
+pub struct Thanks {
+    maker: string
+    license: string
+    names: [string] = []
+}
+
+-- The words of credits.toml for what the game's own makers made.
+let OURS = ["ours", "the game's own"]
+
+-- Everybody else whose work is in the game, each once, in the order of credits.toml.
+pub fn thanks() -> [Thanks] {
+    let all: [Thanks] = []
+
+    for credit in credits {
+        if OURS.contains(string.lower(credit.license)) {
+            continue
+        }
+
+        let (name, _) = string.gsub(credit.name, "_", " ")
+        let before = all.find(|one| one.maker == credit.maker and one.license == credit.license)
+
+        if let one = before {
+            if not one.names.contains(name) {
+                one.names.push(name)
+            }
+        } else {
+            all.push(Thanks(maker: credit.maker, license: credit.license, names: [name]))
+        }
+    }
+
+    all
+}

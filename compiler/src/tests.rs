@@ -1387,7 +1387,7 @@ pub fn asset_ids(program: &Program) -> Vec<AssetId> {
             let Some(id) = item
                 .id
                 .strip_prefix("rbxassetid://")
-                .and_then(|n| n.parse().ok())
+                .and_then(|n| n.split('&').next()?.parse().ok())
             else {
                 continue;
             };

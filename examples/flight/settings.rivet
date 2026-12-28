@@ -168,3 +168,8 @@ story("what the flight's picture can do without") {
     have_settings()
     settings_shown("Picture")
 }
+
+story("whose work is in the game") {
+    have_settings()
+    settings_shown("Credits")
+}

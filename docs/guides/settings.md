@@ -104,6 +104,8 @@ A row's name is what it is saved under, so a new name starts from the first valu
 
 **In a game against others, a picture's row must not show more of them.** Take away shadows and far trees, never a wall, a hedge or the grass somebody lies in.
 
+**A page "Credits" comes by itself** in a game whose [`credits.toml`](assets.md#whose-it-is-and-what-it-costs) names somebody else's work, since most licenses ask for the maker's name where a player can read it.
+
 ## Keys
 
 `keys:` lists the game's `input struct`s, and the menu has a row for every action, with the key it is on. A click and the next key pressed is the new one. A key that another row of its group has is said at both rows, at once. `named:` gives an action better words than its field's name. A `Vector2` has four: up, left, down, right. Words about a key have to follow the change, so write no letter into a text:

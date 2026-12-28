@@ -61,6 +61,8 @@ usage:
                                     isn't on Roblox yet, or changed, as the owner of the
                                     place's game, and keep its id in assets.lock; `rivet
                                     publish` does it first
+  rivet assets <project> --check    ask Roblox about every file in assets.lock again, since
+                                    it can refuse one later
   rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]
                                     a player's save, as the game in that place keeps it, read
                                     through Open Cloud and shown as Rivet writes it; with a
@@ -312,6 +314,9 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                 rivet::traps::told_of_blocks(Path::new(dir), &luau_binary())
             );
         }),
+        ["assets", dir, "--check"] | ["assets", "--check", dir] => {
+            rivet::assets::check(Path::new(dir)).map(|r| print!("{r}"))
+        }
         ["assets", dir, place] => match place.parse() {
             Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
@@ -644,7 +649,7 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
     }
     // The files its asset structs name go up first, so their ids are in.
     let uploaded = rivet::assets::upload(Path::new(dir), place)?;
-    if uploaded.starts_with("uploaded") {
+    if !uploaded.ends_with(rivet::assets::ALREADY) {
         print!("{uploaded}");
     }
     let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;

@@ -29,6 +29,16 @@ struct World {
     products: Vec<(u64, String, String, u64, bool)>,
     /// The body of each asset uploaded.
     uploads: Vec<String>,
+    /// What moderation says of an asset, `Approved` where nothing is said.
+    says: std::collections::HashMap<u64, &'static str>,
+    /// Whether a picture that is there takes a new version, and how many each
+    /// asset got.
+    takes_versions: bool,
+    /// Why Roblox makes nothing of an upload, by its number; and whether it
+    /// takes one and answers 504.
+    fails: std::collections::HashMap<u64, &'static str>,
+    lost: bool,
+    versions: std::collections::HashMap<u64, u64>,
     /// The server's log, when not the stops `rivet errors` reads.
     server_log: Option<String>,
     /// The servers that ran version 7, when not one that is running.
@@ -205,13 +215,50 @@ fn answer(
             let text = String::from_utf8_lossy(body).into_owned();
             w.uploads.push(text);
             let n = w.uploads.len();
+            if w.lost {
+                return (504, b"upstream request timeout".to_vec());
+            }
             json(format!("{{\"path\":\"operations/up-{n}\",\"done\":false}}"))
         }
         ("GET", p) if p.starts_with("/assets/v1/operations/up-") => {
             let n: u64 = p.trim_start_matches("/assets/v1/operations/up-").parse().unwrap();
+            if let Some(why) = w.fails.get(&n) {
+                return json(format!(
+                    "{{\"path\":\"operations/up-{n}\",\"done\":true,\"error\":{{\"code\":3,\"message\":\"{why}\"}}}}"
+                ));
+            }
             json(format!(
-                "{{\"path\":\"operations/up-{n}\",\"done\":true,\"response\":{{\"assetId\":\"{}\"}}}}",
+                "{{\"path\":\"operations/up-{n}\",\"done\":true,\"response\":{{\"assetId\":\"{}\",\"revisionId\":\"1\",\"moderationResult\":{{\"moderationState\":\"Reviewing\"}},\"isPublished\":true}}}}",
                 9000 + n
+            ))
+        }
+        // As Roblox answered on 2026-12-28; versions come from 2027-01-19 on.
+        ("PATCH", p) if p.starts_with("/assets/v1/assets/9") && !w.takes_versions => (
+            400,
+            br#"{"code":"INVALID_ARGUMENT","message":"Updating Image is not supported yet"}"#.to_vec(),
+        ),
+        ("PATCH", p) if p.starts_with("/assets/v1/assets/9") => {
+            let id: u64 = p.rsplit('/').next().unwrap().parse().unwrap();
+            w.uploads.push(String::from_utf8_lossy(body).into_owned());
+            if let Some(why) = w.fails.get(&(w.uploads.len() as u64)) {
+                return json(format!(
+                    "{{\"path\":\"operations/new\",\"done\":true,\"error\":{{\"code\":3,\"message\":\"{why}\"}}}}"
+                ));
+            }
+            let version = *w.versions.entry(id).and_modify(|v| *v += 1).or_insert(2);
+            json(format!(
+                "{{\"path\":\"operations/new\",\"done\":true,\"response\":{{\"assetId\":\"{id}\",\"revisionId\":\"{version}\",\"moderationResult\":{{\"moderationState\":\"Reviewing\"}},\"isPublished\":true}}}}"
+            ))
+        }
+        ("GET", p) if p.starts_with("/assets/v1/assets/9") && p.contains("/versions/") => {
+            let id: u64 = p.split('/').nth(4).unwrap().parse().unwrap();
+            let says = w.says.get(&id).copied().unwrap_or("Approved");
+            if says == "gone" {
+                return (404, br#"{"code":"NOT_FOUND"}"#.to_vec());
+            }
+            json(format!(
+                "{{\"path\":\"{}\",\"moderationResult\":{{\"moderationState\":\"{says}\"}},\"published\":true}}",
+                p.trim_start_matches("/assets/v1/")
             ))
         }
         _ => (404, b"{}".to_vec()),
@@ -270,6 +317,7 @@ fn stand_in(world: Arc<Mutex<World>>) -> String {
 fn rivet(base: &str, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .args(args)
+        .env("RIVET_PATIENCE", "0")
         .env("RIVET_CLOUD", base)
         .env("ROBLOX_API_KEY", "a-key-for-the-stand-in")
         .env("NO_PROXY", "127.0.0.1")
@@ -665,12 +713,16 @@ fn assets_upload_once_and_their_ids_go_in() {
                 "GET /assets/v1/operations/up-1",
                 "POST /assets/v1/assets",
                 "GET /assets/v1/operations/up-2",
+                "GET /assets/v1/assets/9002/versions/1",
+                "GET /assets/v1/assets/9001/versions/1",
             ]
         );
         let sound = &w.uploads[0];
         assert!(sound.contains(r#""assetType":"Audio""#), "{sound}");
         assert!(sound.contains(r#""creator":{"userId":66}"#), "{sound}");
         assert!(sound.contains("Content-Type: audio/wav"), "{sound}");
+        assert!(sound.contains(r#""published":true"#), "{sound}");
+        assert!(!sound.contains("chime"), "{sound}");
         assert!(w.uploads[1].contains(r#""assetType":"Image""#));
         assert!(w.uploads[1].contains("Content-Type: image/png"));
     }
@@ -698,6 +750,293 @@ fn assets_upload_once_and_their_ids_go_in() {
         lock.contains("id = 9003") && lock.contains("id = 9001"),
         "{lock}"
     );
+    // The one that it replaced stays written down.
+    assert!(
+        !lock.contains("review") && lock.find("[[before]]") < lock.find("id = 9002"),
+        "{lock}"
+    );
+
+    // Once Roblox takes versions, the picture keeps its id.
+    world.lock().unwrap().takes_versions = true;
+    std::fs::write(dir.join("images/coin.png"), b"a third coin").unwrap();
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(out, "uploaded images/coin.png: 9003, version 2\n");
+    let (ok, out) = rivet(&base, &["build", d]);
+    assert!(ok, "{out}");
+    let luau = std::fs::read_to_string(dir.join("build/luau/main.luau")).unwrap();
+    assert!(
+        luau.contains(r#"Texture = "rbxassetid://9003&version=2""#),
+        "{luau}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The code of a game that shows each of these pictures.
+fn pictures(files: &[&str]) -> String {
+    let mut fields = String::new();
+    let mut shown = String::new();
+    for f in files {
+        let name = f.trim_end_matches(".png");
+        fields.push_str(&format!("    @file(\"{f}\")\n    {name}: Image\n"));
+        shown.push_str(&format!("Decal(Texture: Look.{name}, Parent: workspace)\n"));
+    }
+    format!("asset struct Look {{\n{fields}}}\n\n{shown}")
+}
+
+/// A game with one picture, coin.png, and a credit for money.png too.
+fn a_coin(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("rivet-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.rivet"), pictures(&["coin.png"])).unwrap();
+    std::fs::write(dir.join("coin.png"), "a coin").unwrap();
+    std::fs::write(
+        dir.join("credits.toml"),
+        "[[credit]]\nfiles = [\"coin.png\", \"money.png\"]\nmaker = \"us\"\nsource = \"drawn by hand\"\nlicense = \"ours\"\ntaken = \"2026-12-28\"\n",
+    )
+    .unwrap();
+    dir
+}
+
+/// Roblox looks at an upload after it took it: `rivet assets` asks again, and
+/// a refusal stops everything, for the same file under any name.
+#[test]
+fn a_refused_file_never_goes_up_again() {
+    let dir = a_coin("refused");
+    let write = |file: &str, text: &str| std::fs::write(dir.join(file), text).unwrap();
+    let d = dir.to_str().unwrap();
+    let lock = || std::fs::read_to_string(dir.join("assets.lock")).unwrap();
+    let world = Arc::new(Mutex::new(World::default()));
+    let base = stand_in(world.clone());
+    let says = |id: u64, what: &'static str| {
+        world.lock().unwrap().says.insert(id, what);
+    };
+
+    says(9001, "Reviewing");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(
+        ok && out.starts_with("uploaded coin.png: 9001\nRoblox still looks at coin.png"),
+        "{out}"
+    );
+    assert!(lock().contains("review = \"waiting\""), "{}", lock());
+
+    says(9001, "Rejected");
+    for name in ["coin.png", "money.png"] {
+        if name == "money.png" {
+            std::fs::rename(dir.join("coin.png"), dir.join(name)).unwrap();
+            write("main.rivet", &pictures(&[name]));
+        }
+        let (ok, out) = rivet(&base, &["assets", d, "77"]);
+        assert!(!ok && out.contains("Roblox refused coin.png"), "{out}");
+        assert!(lock().contains("review = \"refused\""), "{}", lock());
+    }
+    assert_eq!(world.lock().unwrap().uploads.len(), 1);
+    std::fs::rename(dir.join("money.png"), dir.join("coin.png")).unwrap();
+    write("main.rivet", &pictures(&["coin.png"]));
+    let (ok, out) = rivet(&base, &["check", d]);
+    assert!(
+        !ok && out.contains("Roblox refused `coin.png`, so no player gets it"),
+        "{out}"
+    );
+    let (ok, out) = rivet(&base, &["build", d]);
+    assert!(!ok && out.contains("nothing is built"), "{out}");
+
+    // Another file goes up, as an asset of its own; the refused one stays
+    // written down.
+    write("coin.png", "another coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(out, "uploaded coin.png: 9002\n");
+    assert!(
+        lock().find("id = 9002") < lock().find("id = 9001") && lock().contains("9001"),
+        "{}",
+        lock()
+    );
+    let (ok, out) = rivet(&base, &["assets", d, "--check"]);
+    assert!(ok, "{out}");
+    assert_eq!(out, "Roblox approved its one file\n");
+    write("coin.png", "a coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(!ok && out.contains("Roblox refused coin.png"), "{out}");
+
+    // What was approved once can be refused later: `--check` finds out.
+    write("coin.png", "another coin");
+    says(9002, "Rejected");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out.contains("on Roblox already"), "{out}");
+    let (ok, out) = rivet(&base, &["assets", d, "--check"]);
+    assert!(!ok && out.contains("Roblox refused coin.png"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An upload that was replaced while Roblox still looked at it, one it made
+/// nothing of, and one it never answered: none goes up a second time.
+#[test]
+fn what_was_sent_is_never_forgotten() {
+    let dir = a_coin("sent");
+    let write = |file: &str, text: &str| std::fs::write(dir.join(file), text).unwrap();
+    let d = dir.to_str().unwrap();
+    let lock = || std::fs::read_to_string(dir.join("assets.lock")).unwrap();
+    let world = Arc::new(Mutex::new(World::default()));
+    let base = stand_in(world.clone());
+    let says = |id: u64, what: &'static str| {
+        world.lock().unwrap().says.insert(id, what);
+    };
+    let uploads = || world.lock().unwrap().uploads.len();
+
+    // Replaced while Roblox looks at it, then refused.
+    says(9001, "Reviewing");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    write("coin.png", "another coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out == "uploaded coin.png: 9002\n", "{out}");
+    assert!(lock().contains("[[before]]"), "{}", lock());
+    says(9001, "MODERATION_STATE_REJECTED");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(
+        ok && out.contains("Roblox refused what coin.png was before"),
+        "{out}"
+    );
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out.contains("on Roblox already"), "{out}");
+    assert!(lock().contains("review = \"refused\""), "{}", lock());
+    let (ok, out) = rivet(&base, &["assets", d, "--check"]);
+    assert!(ok && out == "Roblox approved its one file\n", "{out}");
+    write("coin.png", "a coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(!ok && out.contains("Roblox refused coin.png"), "{out}");
+    assert_eq!(uploads(), 2);
+
+    // An approved one that comes back is on Roblox already, by any name.
+    write("coin.png", "a third coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out == "uploaded coin.png: 9003\n", "{out}");
+    write("coin.png", "another coin");
+    write("money.png", "a third coin");
+    write("main.rivet", &pictures(&["coin.png", "money.png"]));
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(
+        ok && out == "coin.png went up before\nmoney.png went up before\n",
+        "{out}"
+    );
+    assert_eq!(uploads(), 3);
+
+    // Roblox makes nothing of one: the run ends there, and so does the next.
+    world
+        .lock()
+        .unwrap()
+        .fails
+        .insert(4, "Content is moderated");
+    write("coin.png", "a fourth coin");
+    write("money.png", "a fifth coin");
+    for _ in 0..2 {
+        let (ok, out) = rivet(&base, &["assets", d, "77"]);
+        assert!(
+            !ok && out.contains("Roblox refused coin.png: Content is moderated"),
+            "{out}"
+        );
+        assert!(!out.contains("money.png"), "{out}");
+        assert_eq!(uploads(), 4);
+    }
+
+    // No answer: nobody knows whether Roblox has it, so no run sends it again
+    // before somebody has looked.
+    write("coin.png", "another coin");
+    world.lock().unwrap().lost = true;
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(
+        !ok && out.contains("answered 504") && out.contains("look for a name that ends with"),
+        "{out}"
+    );
+    world.lock().unwrap().lost = false;
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(
+        !ok && out.contains("money.png: another run is sending it, or broke off"),
+        "{out}"
+    );
+    assert_eq!(uploads(), 5);
+    write(
+        "assets.lock",
+        &lock().replace("operation = \"sent\"", "id = 9005"),
+    );
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out.contains("on Roblox already"), "{out}");
+    assert!(!lock().contains("waiting"), "{}", lock());
+
+    // A run that broke off after Roblox took a file: the next asks how it
+    // went, and one asset that is gone hides nothing of another.
+    let half = lock().replace(
+        "id = 9002\n",
+        "operation = \"operations/up-1\"\nreview = \"waiting\"\n",
+    );
+    write("assets.lock", &half);
+    write("money.png", "a third coin");
+    says(9001, "Approved");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    assert!(
+        !lock().contains("operation") && lock().contains("id = 9001"),
+        "{}",
+        lock()
+    );
+    says(9003, "gone");
+    says(9001, "Rejected");
+    let (ok, out) = rivet(&base, &["assets", d, "--check"]);
+    assert!(
+        !ok && out.contains("Roblox no longer has money.png")
+            && out.contains("Roblox refused coin.png"),
+        "{out}"
+    );
+    assert_eq!(uploads(), 5);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Roblox refuses the next version of a picture whose first one it approved:
+/// the first one's yes is not the second one's, and a file that left the game
+/// is remembered.
+#[test]
+fn a_refused_version_is_not_the_one_before_it() {
+    let dir = a_coin("version");
+    let write = |file: &str, text: &str| std::fs::write(dir.join(file), text).unwrap();
+    let d = dir.to_str().unwrap();
+    let world = Arc::new(Mutex::new(World::default()));
+    let base = stand_in(world.clone());
+    let uploads = || world.lock().unwrap().uploads.len();
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+
+    world.lock().unwrap().takes_versions = true;
+    world.lock().unwrap().fails.insert(2, "Asset is moderated");
+    write("coin.png", "another coin");
+    let refused = |args: &[&str]| {
+        let (ok, out) = rivet(&base, args);
+        assert!(!ok && out.contains("Roblox refused"), "{out}");
+        assert_eq!(uploads(), 2);
+    };
+    refused(&["assets", d, "77"]);
+    refused(&["assets", d, "--check"]);
+    refused(&["build", d]);
+    // Nor does an answer that names no yes and no no take it back.
+    world.lock().unwrap().says.insert(9001, "Reviewing");
+    refused(&["assets", d, "--check"]);
+    world.lock().unwrap().says.clear();
+    write("main.rivet", "print(\"no picture\")\n");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out.contains("no asset struct names a file"), "{out}");
+    write("main.rivet", &pictures(&["coin.png"]));
+    refused(&["assets", d, "77"]);
+    // The one before it is still there.
+    write("coin.png", "a coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out == "coin.png went up before\n", "{out}");
+    // Roblox takes a version, and then says that it has none for pictures.
+    let no = "Updating Image is not supported yet";
+    world.lock().unwrap().fails.insert(3, no);
+    write("coin.png", "a third coin");
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok && out == "uploaded coin.png: 9004\n", "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -757,6 +1096,43 @@ fn a_package_s_files_upload_once_for_every_game() {
         assert!(luau.contains(r#"id = "rbxassetid://9001""#), "{luau}");
         assert!(!dir.join(g).join("assets.lock").exists());
     }
+    // One that uses it from the registry gets the ids that came with it.
+    write(
+        "kit/rivet.toml",
+        "[package]\nname = \"ours/kit\"\nversion = \"0.1.0\"\n\n[registry]\nrivet = \"../registry\"\n",
+    );
+    std::fs::create_dir_all(dir.join("registry")).unwrap();
+    let kit = dir.join("kit");
+    let (ok, out) = rivet(&base, &["publish", kit.to_str().unwrap()]);
+    assert!(ok, "{out}");
+    write("far/main.rivet", "use kit.{ring}\n\nring(Part())\n");
+    write(
+        "far/rivet.toml",
+        "[registry]\nrivet = \"../registry\"\n\n[packages]\nkit = \"rivet:ours/kit@0.1.0\"\n",
+    );
+    let far = dir.join("far");
+    let far = far.to_str().unwrap();
+    let (ok, out) = rivet(&base, &["build", far]);
+    assert!(ok, "{out}");
+    let (ok, out) = rivet(&base, &["assets", far, "77"]);
+    assert!(ok && out.contains("on Roblox already"), "{out}");
+    // A sound that moves from a package into a game was there before.
+    write(
+        "own/main.rivet",
+        "asset struct Door {\n    @file(\"bell.wav\")\n    bell: Sound\n}\n\nuse kit.{ring}\n\nring(Part())\nDoor.of(Part()).bell.Play()\n",
+    );
+    write("own/rivet.toml", "[packages]\nkit = \"../kit\"\n");
+    write(
+        "own/credits.toml",
+        "[[credit]]\nfiles = [\"bell.wav\"]\nmaker = \"us\"\nsource = \"by hand\"\nlicense = \"ours\"\ntaken = \"2026-12-28\"\n",
+    );
+    std::fs::copy(dir.join("kit/sounds/chime.wav"), dir.join("own/bell.wav")).unwrap();
+    let own = dir.join("own");
+    let own = own.to_str().unwrap();
+    let (_, out) = rivet(&base, &["check", own]);
+    assert!(out.contains("`bell.wav` isn't on Roblox yet"), "{out}");
+    let (ok, out) = rivet(&base, &["assets", own, "77"]);
+    assert!(ok && out == "bell.wav went up before\n", "{out}");
     assert_eq!(world.lock().unwrap().uploads.len(), 1);
     let lock = std::fs::read_to_string(dir.join("kit/assets.lock")).unwrap();
     assert!(lock.contains("file = \"sounds/chime.wav\""), "{lock}");

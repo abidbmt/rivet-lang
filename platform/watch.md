@@ -72,9 +72,10 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 8. **What only Studio has**: `python3 tools/studio-only.py --new` says of each beta in [studio-only.txt](../compiler/roblox/studio-only.txt) whether it may be over, and names the betas the list lacks. Read the post of each it names. A full release takes its lines out of the list, so that Rivet stops warning; a new "[Studio Beta]" post with a class or a property goes in, only if the post says that players don't have it; and the table in [roblox.md](roblox.md#what-only-studio-has) follows. A wrong warning is worse than none.
 9. **What Roblox doesn't tell**: `python3 tools/traps.py --due --write` asks a real server, once a week, whether each entry of [the traps](../docs/guides/traps.md) still holds, and dates those that do. Without `--due` when an item read today is about something the page names. An entry that no longer holds is taken out in this run's pull request.
 10. **Run the games on today's server**, as "Today's server" below says: `api.txt` moved to the server's build when it is newer, then every game's checks on Roblox and the stand-in's probe, their lines in the entry.
-11. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say.
-12. **Open a pull request and merge it when the tests pass** (`python3 tools/land.py <number>`).
-13. **A date that Roblox set or moved** goes into the calendar in the project's `anvil/owner.md`, "Dates that Roblox has set". What Harms or Breaks is told to the owner that day, with what it can lead to. Anything else waits in the finds: no message for a quiet day.
+11. **Whether Roblox refused one of our files since**: `rivet assets examples/<game> --check` for every example with an `assets.lock`, and those whose packages have one. A refusal is a Harms item: it goes to the owner at once, and nothing more goes up from any game.
+12. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say.
+13. **Open a pull request and merge it when the tests pass** (`python3 tools/land.py <number>`).
+14. **A date that Roblox set or moved** goes into the calendar in the project's `anvil/owner.md`, "Dates that Roblox has set". What Harms or Breaks is told to the owner that day, with what it can lead to. Anything else waits in the finds: no message for a quiet day.
 
 ## Today's server
 

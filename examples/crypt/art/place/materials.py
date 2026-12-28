@@ -1,6 +1,6 @@
 """Writes the crypt's materials into place/MaterialService/, with the ids `rivet assets` put in assets.lock.   python3 art/place/materials.py"""
 import os
-import re
+import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(os.path.dirname(HERE))
@@ -15,8 +15,8 @@ MATERIALS = [
     ("CryptBone", ("bone-color", "bone-normal", "bone-rough"), STONE, 2, False),
 ]
 
-lock = open(os.path.join(GAME, "assets.lock")).read()
-ids = dict(re.findall(r'file = "([^"]+)"\nhash = "[^"]+"\nid = (\d+)', lock))
+with open(os.path.join(GAME, "assets.lock"), "rb") as lock:
+    ids = {a["file"]: f'{a["id"]}&amp;version={a["version"]}' if "version" in a else a["id"] for a in tomllib.load(lock)["asset"]}
 folder = os.path.join(GAME, "place", "MaterialService")
 os.makedirs(folder, exist_ok=True)
 

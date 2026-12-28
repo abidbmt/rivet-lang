@@ -201,10 +201,10 @@ fn followed(text: &str, d: &Diagnostic) -> Option<String> {
 const TWICE: &[(&str, usize, &str)] = &[
     (
         "asset-errors",
-        50,
+        59,
         "`Swing` is `Moves`, and `chop` isn't one of a character's moves",
     ),
-    ("asset-errors", 56, "a `Part` can't play an animation"),
+    ("asset-errors", 65, "a `Part` can't play an animation"),
     (
         "first-slips",
         45,
