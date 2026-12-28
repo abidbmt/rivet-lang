@@ -7,7 +7,7 @@
 
 ## Is the page behind?
 
-After a merge that touches `docs/`, language.md, `site/` or a small game, the thread that merged publishes the page. It is open to everybody, so nothing private goes onto it.
+After a merge that touches `docs/`, language.md, `site/` or a small game, the thread that merged publishes the page. It is open to everybody and shows only what this public repository holds, so it needs no yes of the owner's, and nothing private goes onto it.
 
 ```sh
 python3 site/page.py              # what changed since it was last published; it exits 1 when the page is behind
