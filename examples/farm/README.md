@@ -1,6 +1,6 @@
 # The farm
 
-The first slice of the plan (step 4): a rifle fight around a farmhouse, an old farm between dry-stone walls, late on an autumn afternoon. Slow and deadly: no crosshair, no hit mark, no count of rounds.
+The game that leads: a rifle fight around a farmhouse, an old farm between dry-stone walls, late on an autumn afternoon. Slow and deadly: no crosshair, no hit mark, no count of rounds.
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
@@ -77,6 +77,18 @@ Each line names what asks it. The first four are asked in every frame of every t
 | Nobody vanishes before a player's eyes because another player joins | [sides.rivet](sides.rivet) |
 | A change of magazine that a climb breaks off goes on after it | [played.rivet](played.rivet) |
 | Behind the black of a game that still loads nobody walks or fires, and nobody fires at them | [bots.rivet](bots.rivet) |
+
+And what is measured, with numbers of December 2026 that a measurement may correct, never a wish to pass:
+
+- 99 of 100 shots answer on the very next frame, at 100 ms delay and 2% loss.
+- 99 of 100 shots that were dead on for the shooter count.
+- Others move within 1.5 pixels of their true path.
+- No sound, flash or hit plays twice.
+- With eyes shut, one can point at who shoots, 9 times in 10.
+- On the owner's PC the usual frame takes 6.1 ms in the real app, and 99 of 100 stay under 8. A weak device draws less, but what hides somebody stays.
+- From joining to the first shot takes under 30 seconds.
+
+The guns are measured against the real rifle: weight, rate of fire, bullet speed and drop.
 
 ## A new thing in the field
 

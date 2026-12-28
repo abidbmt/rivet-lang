@@ -36,7 +36,7 @@ cargo run -- test ../examples/apiary --roblox   # and on a real server, where bo
 cargo run -- place ../examples/apiary           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 59. **Events between parts of a game need a signal library.** An event is declared once, with its
     values' types, and fired by calling it. `on` hears it, oldest first, inside the call; `until`

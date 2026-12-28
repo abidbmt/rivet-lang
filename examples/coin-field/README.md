@@ -7,7 +7,7 @@ cd compiler
 cargo run -- place ../examples/coin-field     # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 1. **A `nil` you didn't expect.** `hit.Parent` is an `Instance?`, `GetPlayerFromCharacter` gives a `Player?`, `Collector.of(player)` a `Collector?`. The compiler will not let the code use one before it handles the `nil`, here with `?? return`.
 2. **A typo in a name.** Every property, method, event and enum item is checked against Roblox's API at compile time: `Anchord` is an error that says `did you mean Anchored?`.

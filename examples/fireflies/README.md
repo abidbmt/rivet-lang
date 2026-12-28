@@ -38,7 +38,7 @@ python3 ../tests/roblox/run.py fireflies    # on real Roblox: the controls press
 In Studio, the Device Emulator tries a phone, a tablet and a console: the touch buttons, the hints
 and the screen's size follow each.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 41. **Input and screens are fitted to each device by hand.** The controls are one declaration.
     Rivet makes Roblox's input actions from it on each client, the touch buttons for a phone, and

@@ -31,7 +31,7 @@ python3 ../tests/roblox/run.py quarry    # two test players mine on real Roblox
 
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 26. **Attributes and tags are strings with no types.** A `tag struct` names the tag and the attributes
     once. Its fields read and write like a struct's, and each has a type and a default; a misspelled

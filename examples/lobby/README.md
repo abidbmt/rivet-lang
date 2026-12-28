@@ -16,7 +16,7 @@ The lobby's clock is lines that wait, one after the other, in a `spawn` block at
 file: a break, then `await play(Players.playing())`. Everything a match adds goes when it ends:
 its tiles are in the arena's folder, and its handlers and timers say `until arena`.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 17. **Any call may wait without saying so.** Every call that can wait is written `await`, from
     `await task.wait(0.25)` to `await play(...)`, and missing one is a compile error. After each, the

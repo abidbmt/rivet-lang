@@ -7,6 +7,8 @@
 
 ## Is the page behind?
 
+After a merge that touches `docs/`, language.md, `site/` or a small game, the thread that merged publishes the page. It is open to everybody, so nothing private goes onto it.
+
 ```sh
 python3 site/page.py              # what changed since it was last published; it exits 1 when the page is behind
 python3 site/page.py publish      # builds and checks main's newest green commit, and prints the calls that publish it: four minutes
@@ -75,4 +77,4 @@ Read Claude Docs' `guide`, `topic.editing`, before the first edit. A few changed
 
 ## Reading the comments
 
-The owner comments on the doc's lines. Read them with the docs connector (`query` for comments on the doc); each open one is a form they don't like. Change the form (language.md, the games, the tests, with a decisions.md entry), or reply once with both versions of the same code if the form was better, then resolve it.
+The owner comments on the doc's lines. Read them with the docs connector (`query` for comments on the doc); each open one is a form they don't like. Change the form (language.md, the games, the tests, with a file in [decisions/](../decisions/README.md)), or reply once with both versions of the same code if the form was better, then resolve it.

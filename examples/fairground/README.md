@@ -31,7 +31,7 @@ cargo run -- test ../examples/fairground --roblox   # and on a real server, wher
 cargo run -- place ../examples/fairground           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 66. **Ids, units and amounts are bare numbers and strings, so one passes for another.**
     `type Coins: int` is a type of its own. It goes wherever an int goes, so it is kept, sent, saved

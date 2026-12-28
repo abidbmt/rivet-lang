@@ -29,7 +29,7 @@ ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
 }
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 40. **Interface code is long chains of `Instance.new`, and keeping the screen in step is done by
     hand.** Every Instance's children are in a block after it. The gear count, the rate, the hammer,

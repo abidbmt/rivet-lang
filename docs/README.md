@@ -164,7 +164,7 @@ main.rivet:9:11: error[no-member]: `Purse` has no field `cions`
 - **[Tests](guides/testing.md) that play players**, on your computer in seconds or on a real Roblox server.
 - **Luau stays in reach**: use [Wally packages and your own modules](guides/packages.md), and read the Luau Rivet writes any time.
 
-Rivet is private, and nothing in it is stable until its owner says it goes public. These pages change with it: every sample is compiled by Rivet's own tests, so a page never shows code that Rivet no longer reads.
+Rivet is made for its owner's games, and nothing in it is stable yet. These pages change with it: every sample is compiled by Rivet's own tests, so a page never shows code that Rivet no longer reads.
 
 ## Where to start
 
@@ -173,6 +173,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - **You want it on your computer.** [Get started](start.md): install it, make a game, see it in Studio.
 - **You are building something specific.** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
 - **You need one answer.** Search, at the top of the list of pages, by Rivet's word, by Luau's (`RemoteEvent`, `task.wait`) or by an error's text. The [reference](reference/README.md) has every form, command and file, and [Errors explained](errors.md) what the common errors mean.
+- **You read code faster than prose.** [Rivet in one read](in-one-read.md) is nearly every form as one program.
 - **You want to see what the language has.** [What Rivet has today](today.md) shows every form in a few lines each, with where it is taught. [What changed](changed/README.md) has every change to how Rivet looks, before and after, newest first.
 - **You look for something and don't find it.** [What Rivet can't do yet](not-yet.md) says what to write instead, and [What Roblox doesn't tell you](guides/traps.md) what goes wrong in a game without an error.
 - **You add to a game that is there.** `rivet uses <game> <name>` lists every place that uses a name. For an enum it also lists each `_`, `else` and test that would take a new case without a word, which a text search can't tell you. [Its page](reference/commands.md#rivet-uses-project-name).
@@ -204,7 +205,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 
 **[Guides](guides/README.md)**: one job each, from what a player keeps to a sword fight, tests and shipping.
 
-**[What Rivet has today](today.md)**, **[What Rivet can't do yet](not-yet.md)** and **[What changed](changed/README.md)**.
+**[Rivet in one read](in-one-read.md)**, **[What Rivet has today](today.md)**, **[What Rivet can't do yet](not-yet.md)** and **[What changed](changed/README.md)**.
 
 **[Reference](reference/README.md)**: [every form](../language.md), [every command](reference/commands.md), [a game's files](reference/project.md).
 

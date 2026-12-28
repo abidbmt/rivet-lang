@@ -1,8 +1,8 @@
 # The speed targets
 
-plan.md, step 11: for each kind of work, the fastest code in the collected projects, timed by us,
+For each kind of work, the fastest code in the collected projects, timed by us,
 becomes the target, written in hand-written Luau that does exactly what the Rivet version does.
-Step 12 is Rivet ahead of every target.
+Rivet is to be ahead of every target.
 
 Each kind is a job, a folder here: Rivet's version (`main.rivet`), the target (`target.luau`) and
 every library in the collection that does the job, each as the library's own documentation writes
@@ -33,7 +33,7 @@ On Roblox, the middle of three Luau execution tasks each:
 | Screens | 1,573 µs, 2.44, 2.63 (PR 33; 3,190, 6.24, 10.5 on 2026-12-15's slower machines) | see research/screens.md | 1,724, 2.56, 74.3 (3,468, 6.37, 11.0 on 2026-12-15) |
 | Number crunching | 7.30 ms a step | HashGrid 17.0 | 7.56 |
 
-Rivet is behind the target in every kind on Roblox, which is step 12's work (in the state file). The
+Rivet is behind the target in every kind on Roblox. The
 swarm is 8 times slower; in its Luau, `retain` rewrites every column of every mob each step, and the
 optional `burning` leaves holes in its column. A price in a list row on a screen is 28 times slower.
 The towers are a little slower, and more so native. Rivet's snapshot looks cheap off Roblox only

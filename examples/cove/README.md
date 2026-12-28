@@ -30,7 +30,7 @@ cargo run -- place ../examples/cove           # build/place.rbxl: open it in Stu
 
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 19. **`WaitForChild` can wait forever, and `FindFirstChild` chains need a `nil` check at every step.**
     A character, a player's `Backpack` and `PlayerGui` are Roblox's own children, typed, and what

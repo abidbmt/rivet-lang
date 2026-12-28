@@ -112,7 +112,7 @@ Roblox, and a ray stops it the same; the ghost still shows where the real hand i
 dropped things fly by the game's own steps for the same reason, and land where a ray meets the
 floor, so every test plays them.
 
-Pains it removes (plan.md's list): 4 (the automaton's mind and the wave's stage are state machines),
+Pains it removes ([pains.md](../../pains.md)): 4 (the automaton's mind and the wave's stage are state machines),
 11 and 16 (every pose a client sends is checked and pulled back to its reach, with no code in the
 game), 14 and 15 (the held-item math in rules.rivet runs on the server and on each client, and a pose
 read on the wrong side is a compile error), 18 (a player's hands go with them, `until stay`).

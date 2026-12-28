@@ -97,7 +97,7 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
   before:  no generics
   after:   fn first[T](items: [T]) -> T? { items[1] }
            let one = first[int]([1, 2])
-  why:     `<` is a comparison, which is how Luau ended up with f<<T>>(); `[` after a name never is (lessons.md, 7).
+  why:     `<` is a comparison, which is how Luau ended up with f<<T>>(); `[` after a name never is (syntax chosen one feature at a time blocks later features).
   undo:    medium
 
 2026-12-13  Records and Instances are made like calls, with named values

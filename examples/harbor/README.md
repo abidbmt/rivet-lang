@@ -30,7 +30,7 @@ python3 ../tests/roblox/run.py harbor    # two test players fish on real Roblox
 
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 7. **One number type.** An `int` is always whole. `//` and `%` on ints by 0 stop at the line, and
    `7 // 0` is a compile error. `math.round`, and `math.max`, `min`, `abs`, `clamp` and `sign` on ints,

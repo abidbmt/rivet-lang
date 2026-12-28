@@ -31,7 +31,7 @@ cargo run -- place ../examples/gavel           # build/place.rbxl: open it in St
 
 Saving needs a published place with Studio access to API services on.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 40. **Keeping the screen in step with the game's state is done by hand.** Screens followed what a
     client had since game 6, but what the server holds (the round, the board) still went by a

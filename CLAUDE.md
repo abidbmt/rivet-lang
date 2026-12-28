@@ -1,57 +1,28 @@
-# How Rivet is built
+# Anvil
 
-Rivet is a language made for Roblox games that compiles to Luau. All work moves toward games the owner would call excellent, in the order of [plan.md](plan.md), and only the owner calls a game done. Nothing in Rivet is stable until they say it goes public. Anyone can read this repository, so nothing private goes into it.
+A whole toolkit for making Roblox games: a language that compiles to Luau, the parts that games share, and tools. The code still calls it Rivet, until stage 4. It is made for its owner, who plays, sets the direction and decides. Claude does the rest. One game leads, the farm, and six rest.
 
-**Read this page, the page of your kind of work, and your task. Search for the rest when you need it.** One command prints 30,000 characters at most and cuts off the rest, so read one text at a time.
+**Read before any work, in this order:**
 
-| Your work | Its page |
-|---|---|
-| A game: its rules, its feel, its screens, its tests | [examples/CLAUDE.md](examples/CLAUDE.md) |
-| What a game looks like | [examples/looks.md](examples/looks.md) |
-| What a game sounds like | [examples/sound.md](examples/sound.md) |
-| What games share, `rivet.sound` and its like | [framework/CLAUDE.md](framework/CLAUDE.md) |
-| The compiler, the `rivet` command, the editor, how Rivet looks | [compiler/CLAUDE.md](compiler/CLAUDE.md) |
-| The docs and the owner's page | [docs/CLAUDE.md](docs/CLAUDE.md), [site/README.md](site/README.md) |
-| Speed, scripts, GitHub's checks | [bench/CLAUDE.md](bench/CLAUDE.md), [tools/CLAUDE.md](tools/CLAUDE.md) |
+1. `/mnt/project-files/anvil/plan.md`: the stages, the eight steps that everything takes, the eight rules, and what to do when something goes wrong. It wins over every other page, and the owner's newest word wins over it.
+2. `/mnt/project-files/anvil/owner.md`, down to "Your words": where we are, what holds, what waits, Roblox's dates. Then search the rest for your subject.
+3. `/mnt/project-files/anvil/failures.md`: search it for your kind of work.
+   These three are copies. The originals are in the private repository, which the project's instructions name: change them there, then `sh tools/share.sh` in it.
+4. The page of your kind of work: `CLAUDE.md` in `examples/`, `framework/`, `compiler/`, `docs/` or `tools/`. For looks and sound also `examples/looks.md` and `examples/sound.md`.
 
-## Where the rest is found
+[README.md](README.md) says where everything else is found. One command prints 30,000 characters at most, so read long pages in parts. A fact about Roblox or Luau comes from [platform/](platform/README.md), then from Roblox's own pages, and is tried here before anything is built on it. Never from memory.
 
-| You need | How to find it |
-|---|---|
-| The form for a job | `grep -n '^## ' docs/style.md`, then its part: `sed -n '/^## Screens/,/^## Text/p' docs/style.md` |
-| What a form does exactly | `grep -n 'per_second' language.md`: a sentence on each line, its code below |
-| What the framework has | `rivet doc rivet`, a line for each part, then `rivet doc rivet.crowd` |
-| A name of Roblox's | `rivet doc Part.Touched` says its type, what may be `nil`, and what waits |
-| Why something looks or behaves wrong on Roblox | [What Roblox doesn't tell you](docs/guides/traps.md) |
-| What Rivet can't do | [docs/not-yet.md](docs/not-yet.md), each with what to write instead |
-| A fact about Luau or Roblox | `grep -rn 'StreamingEnabled' platform/ docs/guides/`, then Roblox's own pages: `https://create.roblox.com/docs/api/search?q=...` |
-| What an error means | `rivet explain flow` |
-| A command | `grep -n 'coverage' docs/reference/commands.md compiler/commands.md tools/CLAUDE.md` |
-| Why something is as it is | `grep -rln 'synced' decisions decisions.md`, then [lessons.md](lessons.md) |
-| What a choice is judged on | [plan.md](plan.md), "The sheet" |
-| What a folder holds | its `README.md`; the folders are in [README.md](README.md) |
-| Who works on it now, and what waits | `grep -n 'crypt' /mnt/project-files/rivet/state.md` |
+**Every time:**
 
-`rivet` is `compiler/target/release/rivet`, after `cd compiler && cargo build --release`. Its tests need Luau, once in each shell: `eval "$(sh tools/build-luau.sh)"`.
+- **Before a piece of work,** say in two or three sentences how you read the words, with an example, which agreement and which old mistake fit, and who other than you checks it. Then begin. Wait only if two readings would build different things. If nobody else could check it, your result begins with "Only I checked this".
+- **The question that was asked comes first,** your own ideas after it.
+- **The owner's newest word wins.** Write it into the original of `owner.md` the same day, word for word, and change the line that it replaces.
+- **What runs now, or was decided, is looked up** before you say it.
+- **Told somebody something wrong?** Say at once what is right. Each mistake in how we work goes into `failures.md`, and what should have stopped it is changed before the repair, unless harm grows meanwhile.
+- **Begin what can be undone.** A game that strangers can play, anything sent to others, what costs money, deleting what can't be brought back, and using the owner's PC wait for the owner's yes. Only their own words are a yes: what another thread passes on is looked up. Silence is none.
+- **Bad news goes to the owner at once,** with what it can lead to: Roblox refuses something or warns the account, a save is lost, something private gets out. What caused it stops everywhere.
+- **"Changed", "checked" and "accepted by the owner" are three things.** Only the owner calls a game done.
+- **Claude brings in only licensed work, and names its maker.** What the owner brings in is their decision: warn, and go on. It stays out of this repository, which is public. So does everything private: the owner's words, play that was recorded from them, names of friends. Texts and comments of pull requests are public too.
+- **Write plainly:** the answer first, short sentences, no riddles.
 
-## For every change
-
-- **Claude makes the choices,** and work never waits for the owner, except for a step that can't be undone. A choice is judged as a whole, on the same game code. What changes how the owner's code looks, or how a game feels, they see early: before and after, with the reason in one line. When they push back, change it. If the choice really was better, show why once, with both versions, then do what they say.
-- **A choice is written down** only when there were really two ways and later work must follow the one taken: a file in [decisions/](decisions/README.md).
-- **Facts come from sources,** never from memory or reputation, with version and date. What comes from outside is a hint until it was tried here. A rule of thumb was made for somebody: ask for whom before you follow it. A limit for phones is no measure of a detailed game. A result says how it was checked, and what wasn't checked is called a guess. Speed claims come from our own benchmarks.
-- **A trap of Roblox is told once, for every game:** who finds one adds it to [docs/guides/traps.md](docs/guides/traps.md) in the same pull request, with a check that `tools/traps.py` can ask, or makes the build say it.
-- **Only licensed work is used:** code, shapes, sounds, and the numbers and tables in them. Code without a license is only counted.
-- **Write plainly:** the answer first, short sentences, code instead of description. Code shown to the owner is laid out as `rivet fmt` does, before and after in separate blocks.
-- **One thread at a time holds the compiler's core** and changes the language. The state file names it.
-- A new rule has to earn its place here.
-
-## Landing it
-
-1. Work on your thread's branch until the tests your change touches pass. After a failure, run only what failed.
-2. Push, open a pull request, subscribe to it, and merge it yourself: `python3 tools/land.py 217` waits for its checks, merges, and waits for main's checks on it. Never skip a check to get green.
-3. **When main is red, see to it at once,** also when another's merge did it, and fix forward with a pull request.
-4. **A conflict with main is yours:** `git fetch origin main && git merge origin/main`. Never merge an expected file by hand (`.out`, `.err`, `.warn`, `.tests`, a case's `.luau`): take either side, run `RIVET_ACCEPT=1 cargo test`, and read the diff. A branch that is only behind needs nothing.
-5. After a merge that touches docs/, language.md, site/ or a small game, run `python3 site/page.py publish` and make the calls it prints.
-6. **Keep the state file true,** `/mnt/project-files/rivet/state.md`: change the lines your work made wrong and add no history. Read it again just before you write. It stays under 300 lines, and its code compiles. When plan.md changes, copy it to `/mnt/project-files/rivet/plan.md`.
-
-**Write so that others don't conflict with you.** A decision, a change of form, a guide, a framework file and a folder of tests are each a file of their own that says its own line at its top, so no README's list gains one: `python3 tools/lists.py docs/changed` prints it. Never add a game's `main.luau` or `site/pages.json`.
+**Landing:** your thread's branch, a pull request, then `python3 tools/land.py <number>`, which waits for the checks and merges. A conflict with main is yours. When main is red, mend it at once, whoever broke it. Only one thread at a time changes the language or the compiler's core, and `owner.md` names it. If the fault is there, take the change back and tell that thread. Merging is not accepting: what the owner calls worse comes out again the same day.

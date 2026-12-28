@@ -37,7 +37,7 @@ cargo run -- test ../examples/bazaar --roblox   # and on a real server, where bo
 cargo run -- place ../examples/bazaar           # build/place.rbxl: open it in Studio and press Play
 ```
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 65. **A trade between two players changes two saves that can't be written together, so a crash
     between them loses or copies items.** `Hoard.trade(giver, taker, |a, b| { ... })` changes both

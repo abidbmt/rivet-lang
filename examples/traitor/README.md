@@ -1,6 +1,6 @@
 # Large game: Traitor!
 
-A tactical shooter of hidden roles, ported (plan.md, step 22). Each round, a few players are
+A tactical shooter of hidden roles, ported. Each round, a few players are
 Traitors, who must kill everyone else; the rest are Innocents, and one may be a Detective, who
 must find the Traitors first. Corpses are searched, DNA is traced, credits buy items. Other modes:
 Framed, Infection, Prop Hunt, Elimination and Flood Escape, on eight maps.

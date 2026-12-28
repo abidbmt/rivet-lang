@@ -26,7 +26,7 @@ python3 ../tests/roblox/run.py keep      # a test player plays a round on real R
 Saving needs a published place with Studio access to API services on; in an unpublished place the
 game says so in the output and plays without saving.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 24, 25. **`require` paths and load order by hand; circular requires.** Each file says what it uses,
     `use monsters.{Monster, monsters, hurt}`, and the compiler runs the files in that order, `main.rivet`

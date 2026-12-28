@@ -106,6 +106,8 @@ On Roblox (release 701, 2025-12): property reads on `Vector2`, `CFrame`, `Raycas
 
 Limits that bound generated code, as of these releases: 200 locals per function and 200 upvalues (with the 0.741 to 0.743 relief above); 20,000 calls running at once, and 200 C calls, which a call through `pcall` no longer uses since 0.693; native code's instruction and block limiters per function (0.602, 0.606); one block of 4 MB for a script's native code, past which all of it runs as bytecode without a word (Luau 0.751, x64, measured 2026-12-24: 1,150 functions, 3.6 MB, ran native, 1,200 did not); up to 1000 options in one union or intersection type (Roblox 601, still Pending on 2026-11-24); constant strings longer than 4096 characters are not folded (0.712); the limit on the length of a `require` cycle was removed (0.737). The old project's measurements of the local limit and script size are in its note 0149, taken on 0.744.
 
+- A table's `__eq` runs even when the table is compared with itself, so `x ~= x` is not a NaN test that runs nothing (tried on 0.748, November 2026).
+
 ## How it got here
 
 One line per change that a Rivet program or its compiler could see. Dates are the Luau release commit, or for older features the date the RFC was added to the RFC repository, which is earlier than the ship date. Most RFC files added before 2024 carry "Status: Implemented"; a few carry no status line.

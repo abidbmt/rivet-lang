@@ -1,6 +1,6 @@
 # Platform reference
 
-What Luau and Roblox are today and what they have announced, read from their own sources on 2026-11-12. Claude's memory of both is older than the platform, so later design threads take a Luau or Roblox fact from here, from [log.md](log.md) or from the live source, never from memory (rule 9 in [CLAUDE.md](../CLAUDE.md)).
+What Luau and Roblox are today and what they have announced, read from their own sources on 2026-11-12. Claude's memory of both is older than the platform, so a fact about Luau or Roblox comes from here, from [log.md](log.md) or from the live source, never from memory, and is tried here before anything is built on it. What comes from outside is a hint until then. What isn't checked is called a guess.
 
 Nothing here is a Rivet decision. Where a line says what a fact "touches", that names a part of the language or the toolchain a later thread may want to read it for, and recommends nothing.
 

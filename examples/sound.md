@@ -13,8 +13,8 @@ Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) ha
 ## Making it
 
 - **Cut sounds that belong together into one short file** and play stretches of it: Roblox counts uploads of sound. `trials/flight/sound/tools/cut.py` does it. What is heard most often comes first: a sound deep in a long file [holds up every other](../docs/guides/traps.md#a-sound-has-lost-its-start), and the war kit's one file of 262 seconds costs shots their crack.
-- **Uploads** go to `scratch` in `tools/roblox-test-place.json`, never to the owner's test place.
-- **Free recordings only,** each with its line in `credits.toml`: maker, source, license, date.
+- **Uploads** go to `scratch` in `tools/roblox-test-place.json`, never to the owner's test place. Try from the local file first, and never send nearly the same thing again and again: Roblox forbids it, and an account was once ended after four engine sounds. The peak is measured before (below), one of a new kind goes first, alone, and then a few at a time. If Roblox refuses one, stop all uploads and tell the owner at once.
+- **Claude brings in only free recordings,** each with its line in `credits.toml`: maker, source, license, date.
 - **Nothing clips.** Keep the limiter out of the mix: a blow that pushes into it gets quieter, not louder. It begins at -1 dB. Add up what starts together, a shot and its echo in the open, in a yard and in a room, each take times its `loud`: the sum's peak stays at -2.5 dB or below in the open. On the farm two sounds that each stayed below it came to +1.2 dB in a room.
 
 ## What a real shot does
@@ -34,7 +34,7 @@ Measured on 25 December 2026: 37 recordings of rifles and machine guns, and the 
 
 - **Louder sounds better in every comparison.** Make both equally loud first.
 - **A peak at or over 0 dB in a film is the film's, not the game's.** `rivet.sound` ends in a limiter at -1 dB. The farm's shots, held to -1 dB and saved as a film saves its sound (AAC), came back 6 to 7 dB higher at 96 kbit a second and 4 at 192, a few samples long. Whether the limiter is pushed is worked out from the sound files, not read from a film.
-- **Nobody here can hear.** Two measuring listeners that agree are worth more than one, and the owner's ear more than both. Say that a program measured it.
+- **Nobody here can hear.** Two measuring listeners that agree are worth more than one, and the owner's ear more than both. Say that a program measured it, and put a doubt of the owner's above the number it doubts.
 - **`tools/watch.py` plays a game's sounds as loud as the game does,** but not its walls and rooms: those need the owner's PC, one film for each new build.
-- **Beside many real recordings,** as with what one sees ([looks.md](looks.md), "Real examples"): what they share is how it sounds, what one alone has is that place or that microphone.
+- **Beside many real recordings,** as with what one sees ([looks.md](looks.md), "Real examples"): what one alone has is that place or that microphone. What they all share is not yet the truth: loud sounds overload most microphones, and then the fault is shared too. Order and echo can be read from several devices that agree; how real it is, the owner hears.
 - **For the owner:** the same half minute before and after, in one film, with what to listen for in one line each.

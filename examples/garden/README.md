@@ -14,7 +14,7 @@ python3 ../tests/roblox/run.py garden     # a test player plays it on real Roblo
 Saving needs a published place with Studio access to API services on; in an unpublished place the
 game says so in the output and plays without saving.
 
-The pains it removes (plan.md):
+The pains it removes ([pains.md](../../pains.md)):
 
 21. **Data stores need retries, budgets and session locks.** `saved struct Garden` is the whole of
     it. Two servers never hold one garden: a join waits for the other server to let go, and takes
