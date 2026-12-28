@@ -35,7 +35,7 @@ What the bots do, each with its test in battle.rivet:
 | [sides.rivet](sides.rivet) | Who stands on which side |
 | [holding.rivet](holding.rivet) | What the fight is for: the side with more men in the farm holds it, and three minutes of that win |
 | [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player sees and is told when they die, and what each part of the farm is called |
-| [again.rivet](again.rivet) | A death again: K after it shows its last seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
+| [again.rivet](again.rivet) | A death again: K after it shows its last seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes but not of the last half minute, also from above: left and right for another, up for other eyes, down for the speed |
 | [remember.rivet](remember.rivet), [aimed.rivet](aimed.rivet) | What a death is shown from: each frame your own screen drew, and each step of how whoever shot looked and held the gun |
 | [loading.rivet](loading.rivet) | Black, until the soldiers and the gun have their pictures |
 | [told.rivet](told.rivet) | The one line of words on the screen |
@@ -88,7 +88,9 @@ And what is measured, with numbers of December 2026 that a measurement may corre
 - The goal on the owner's PC: the usual frame takes 6.1 ms in the real app, and 99 of 100 stay under 8. Nobody has measured it there yet; stage 2 of the plan does. A weak device draws less, but what hides somebody stays.
 - From joining to the first shot takes under 30 seconds.
 
-On a phone there is no button yet for leaning and for looking closely ([keys.rivet](keys.rivet), `touch: nil`). Nobody decided that it stays so.
+On a phone these are missing (read in the code on 28 December 2026): leaning, looking closely without the sight, and holding the breath on the sight while one stands still, since Run works there only while the thumb walks ([keys.rivet](keys.rivet), [view.rivet](view.rivet)). The game still says "Lean out", with nothing to press. The leader's key L has no button either. Nobody decided that it stays so.
+
+**Who falls stays lying** for 90 seconds, ten at most, and goes while nobody looks ([worn.rivet](../../framework/worn.rivet)). Whoever falls out of a player's sight leaves no body on that player's screen.
 
 The guns are measured against the real rifle: weight, rate of fire, bullet speed and drop.
 

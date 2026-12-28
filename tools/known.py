@@ -35,6 +35,8 @@ ASKED = (
     ("game public strangers", "docs/guides/shipping.md"),
     ("draft plays only studio friend hears nothing", "platform/finds.md"),
     ("mixamo", "examples/crypt/credits.toml"),
+    ("right to be forgotten delete user", "platform/roblox.md"),
+    ("cant join any game early access", "platform/roblox.md"),
 )
 
 
