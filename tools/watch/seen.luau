@@ -4,7 +4,7 @@
 -- draws from what it prints. A line begins with a sign no game prints, then one letter for what it is.
 
 local EVERY = 6 -- frames
-local SEEN = 6000 -- studs
+local SEEN = 100000 -- studs, and Roblox draws as far as there is something
 
 return function(S, sides)
 	local I = S.inside
@@ -79,7 +79,7 @@ return function(S, sides)
 	end
 
 	-- A shape the game made itself: its triangles as shares of its size from its middle, each with its colour. What wears a
-	-- picture has each corner's place on it instead, and the way it faces.
+	-- picture has each corner's place on it instead, and the way it faces, as much longer as the shape is large.
 	local told, shapes = {}, 0
 	local function made(shape, wears: string?): string
 		if told[shape] ~= nil then
@@ -130,7 +130,7 @@ return function(S, sides)
 				table.insert(out, table.concat(words, " ") .. tint)
 			end
 		end
-		say("M", told[shape], table.concat(out, ","), wears or "")
+		say("M", told[shape], table.concat(out, ","), wears or "", string.format("%.4f %.4f %.4f", size.x, size.y, size.z))
 		return told[shape]
 	end
 
@@ -138,21 +138,40 @@ return function(S, sides)
 	-- "own" are the pictures of its file, which have no ids here.
 	local MAPS = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" }
 	local worn_as, worn_count = {}, 0
+	local function by_number(all: string): string?
+		if worn_as[all] == nil and all ~= "\t\t\t" then
+			worn_count += 1
+			worn_as[all] = tostring(worn_count)
+			say("U", worn_count, all)
+		end
+		return worn_as[all]
+	end
+	-- What shows where its picture is clear, if anything does: the part's own color.
+	local function paint_under(r): string?
+		for _, k in r.kids do
+			local over = rec[k].class.name == "SurfaceAppearance" and rec[k].props.AlphaMode
+			if over and over.Name == "Overlay" then
+				return tinted(r.props.Color or S.Color3.new(0.64, 0.635, 0.647))
+			end
+		end
+		return nil
+	end
 	local function worn(r)
 		for _, k in r.kids do
 			local one = rec[k]
+			if one.class.name == "SpecialMesh" then
+				local picture = string.match(tostring(one.props.TextureId or ""), "%d+$")
+				if picture ~= nil then
+					local tint = one.props.VertexColor or vector.one
+					return by_number(`{picture}\t\t\t`), S.Color3.new(tint.x, tint.y, tint.z)
+				end
+			end
 			if one.class.name == "SurfaceAppearance" then
 				local ids = {}
 				for n, name in MAPS do
 					ids[n] = string.match(one.props[`{name}Content`] or "", "%d+$") or ""
 				end
-				local all = table.concat(ids, "\t")
-				if worn_as[all] == nil and all ~= "\t\t\t" then
-					worn_count += 1
-					worn_as[all] = tostring(worn_count)
-					say("U", worn_count, all)
-				end
-				return worn_as[all] or "own", one.props.Color or S.Color3.new(1, 1, 1)
+				return by_number(table.concat(ids, "\t")) or "own", one.props.Color or S.Color3.new(1, 1, 1)
 			end
 		end
 		return "", r.props.Color or S.Color3.new(0.64, 0.635, 0.647)
@@ -175,12 +194,21 @@ return function(S, sides)
 			return
 		end
 		local clear = 1 - (1 - (props.Transparency or 0)) * (1 - (props.LocalTransparencyModifier or 0))
-		if clear >= 0.99 or vector.magnitude(at.Position - eye) > SEEN + vector.magnitude(props.Size or vector.one) then
+		if clear >= 0.99 then
+			return
+		end
+		local mesh = mesh_under(r)
+		-- A `SpecialMesh` shows its own shape, as many times as large as in its file, wherever the part ends.
+		local file = if mesh ~= nil and mesh.class.name == "SpecialMesh" then tostring(mesh.props.MeshId or "") else ""
+		local size = S.shapes_of_files and S.shapes_of_files[file] or props.Size or vector.create(4, 1, 2)
+		if mesh ~= nil then
+			size *= mesh.props.Scale or vector.one
+		end
+		if vector.magnitude(at.Position - eye) > SEEN + vector.magnitude(size) then
 			return
 		end
 		local id = id_of(i)
 		local last = was[i]
-		local mesh = mesh_under(r)
 		local same = last ~= nil and last.mesh == mesh and last.scale == (mesh and mesh.props.Scale)
 		if same then
 			for k, name in LOOKS do
@@ -196,16 +224,14 @@ return function(S, sides)
 				last[k] = props[name]
 			end
 			was[i] = last
-			local size = props.Size or vector.create(4, 1, 2)
 			local shape = if r.class.name == "Part" then (props.Shape and props.Shape.Name or "Block") elseif r.class.name == "MeshPart" then "Mesh" else r.class.name
 			if mesh ~= nil then
-				size *= mesh.props.Scale or vector.one
 				if mesh.class.name == "SpecialMesh" and mesh.props.MeshType ~= nil then
-					shape = mesh.props.MeshType.Name
+					shape = if file ~= "" then "Mesh" else mesh.props.MeshType.Name
 				end
 			end
 			local wears, color = worn(r)
-			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(color), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1", tostring(props.MaterialVariant or ""), wears, string.format("%.2f", props.Reflectance or 0))
+			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(color), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) elseif file ~= "" then file else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1", tostring(props.MaterialVariant or ""), wears, string.format("%.2f", props.Reflectance or 0), paint_under(r))
 		elseif last.at ~= at then
 			say("@", id, placed(at))
 		end
@@ -314,32 +340,7 @@ return function(S, sides)
 		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i), worn_over)
 	end
 
-	local billboards, flies = {}, {}
-
-	local function beam(i, r, eye)
-		local a, b = r.props.Attachment0, r.props.Attachment1
-		if a == nil or b == nil or a == NIL or b == NIL or r.props.Enabled == false then
-			return
-		end
-		local from, to = where_point(a), where_point(b)
-		if from == nil or to == nil then
-			return
-		end
-		local color = r.props.Color
-		local clear = r.props.Transparency
-		local seen = 1
-		if clear ~= nil then
-			for _, key in clear.Keypoints do
-				seen = math.min(seen, key.Value)
-			end
-		else
-			seen = 0.5
-		end
-		if seen < 0.99 then
-			local p, q = from.Position, to.Position
-			say("L", string.format("%.2f %.2f %.2f %.2f %.2f %.2f %.3f", p.X, p.Y, p.Z, q.X, q.Y, q.Z, math.max(r.props.Width0 or 1, r.props.Width1 or 1)), tinted(if color then color.Keypoints[1].Value else S.Color3.new(1, 1, 1)), string.format("%.2f", seen))
-		end
-	end
+	local billboards, flies, ribbons = {}, {}, {}
 
 	local function world(top, now: number, eye)
 		local function walk(list)
@@ -363,8 +364,8 @@ return function(S, sides)
 						local q = base.Position
 						say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0")
 					end
-				elseif c.name == "Beam" then
-					beam(i, r, eye)
+				elseif c.name == "Beam" and r.props.Enabled ~= false or c.name == "Trail" then
+					table.insert(ribbons, i)
 				elseif c.name == "BillboardGui" then
 					table.insert(billboards, i)
 				elseif c.name == "ParticleEmitter" and r.props.Enabled ~= false and r.props.Rate ~= 0 then
@@ -765,6 +766,89 @@ return function(S, sides)
 		}, ";")
 	end
 
+	-- A beam (L) as its two ends stand, and a trail (l) with all that it still leaves behind, both with how they are set.
+	local function by_life(p): (string?, string)
+		local shows = 1 - (p.LocalTransparencyModifier or 0)
+		local most = 0
+		for _, key in if p.Transparency then p.Transparency.Keypoints else {} do
+			most = math.max(most, (1 - key.Value) * shows)
+		end
+		if p.Transparency ~= nil and most < 0.002 then
+			return nil, ""
+		end
+		return curve(p.Color or S.ColorSequence.new(S.Color3.new(1, 1, 1)), function(key)
+			return tinted(key.Value)
+		end), curve(p.Transparency or S.NumberSequence.new(0.5), function(key)
+			return string.format("%.4f", 1 - (1 - key.Value) * shows)
+		end)
+	end
+
+	local function how(p, now: number): string
+		local mode = if p.TextureMode then p.TextureMode.Name else "Stretch"
+		return string.format(
+			"%d %.4f %.4f %.4f %d %.4f %.4f %.4f", if p.FaceCamera then 1 else 0, p.LightEmission or 0, p.LightInfluence or 0,
+			p.Brightness or 1, if mode == "Stretch" then 0 else 1, p.TextureLength or 1, (p.TextureSpeed or 1) * now, p.ZOffset or 0
+		)
+	end
+
+	local function there(end_): any
+		return if end_ == nil or end_ == NIL or rec[end_] == nil then nil else where_point(end_)
+	end
+
+	local trailed, ended = {}, {}
+	local function beams(now: number)
+		for _, i in ribbons do
+			local p = rec[i].props
+			local color, clear = by_life(p)
+			if color == nil then
+				continue
+			end
+			local picture = tostring(p.Texture or p.TextureContent or "")
+			if rec[i].class.name == "Trail" then
+				local points = {}
+				for _, point in trailed[i] or {} do
+					local a, b = point.a, point.b
+					table.insert(points, string.format("%.3f %.3f %.3f %.3f %.3f %.3f %.4f %d", a.X, a.Y, a.Z, b.X, b.Y, b.Z, (now - point.at) / (p.Lifetime or 2), if point.begins then 1 else 0))
+				end
+				if #points > 1 then
+					local wide = curve(p.WidthScale or S.NumberSequence.new(1), function(key)
+						return string.format("%.4f", key.Value)
+					end)
+					say("l", table.concat(points, ","), color, clear, picture, how(p, 0), wide)
+				end
+				continue
+			end
+			local from, to = there(p.Attachment0), there(p.Attachment1)
+			if from ~= nil and to ~= nil then
+				say("L", placed(from), placed(to), string.format("%.4f %.4f %.4f %.4f %d", p.Width0 or 1, p.Width1 or 1, p.CurveSize0 or 0, p.CurveSize1 or 0, p.Segments or 10), color, clear, picture, how(p, now))
+			end
+		end
+		table.clear(ribbons)
+	end
+
+	-- What a trail leaves is where its two ends were, so it is looked at also when nothing is written down.
+	local function leave(now: number)
+		for i in S.trails do
+			local r = rec[i]
+			if r == nil then
+				S.trails[i], trailed[i], ended[i] = nil, nil, nil
+				continue
+			end
+			local p, left = r.props, trailed[i] or {}
+			trailed[i] = left
+			while left[1] ~= nil and now - left[1].at > (p.Lifetime or 2) do
+				table.remove(left, 1)
+			end
+			local a, b = there(p.Attachment0), there(p.Attachment1)
+			if p.Enabled == false or a == nil or b == nil then
+				ended[i] = true
+				continue
+			end
+			table.insert(left, { a = a.Position, b = b.Position, at = now, begins = ended[i] })
+			ended[i] = nil
+		end
+	end
+
 	local function let_go(i, count: number, long: number, till: number)
 		local parent = rec[i].parent
 		if count == 0 or parent == nil or rec[parent] == nil then
@@ -863,6 +947,7 @@ return function(S, sides)
 		look_for_new()
 		try("the sounds", sounds, side)
 		try("what flies", flown, side, now)
+		try("the beams", beams, now)
 		if S.still ~= nil then
 			local env = { game = side.game, workspace = side.services.Workspace }
 			setmetatable(env, { __index = function(_, k)
@@ -935,8 +1020,10 @@ return function(S, sides)
 		if (I.frame() - begun) % EVERY ~= 0 then
 			return
 		end
+		try("the trails", leave, (I.frame() - begun) * I.FRAME)
 		local which = if S.asked then is_asked((I.frame() - begun) // EVERY) else nil
-		if S.asked and which == nil then
+		-- The look before each of them too: so whoever draws knows what moves.
+		if S.asked and which == nil and not is_asked((I.frame() - begun) // EVERY + 1) then
 			say("T", string.format("%.2f", (I.frame() - begun) * I.FRAME), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")
 			return
 		end

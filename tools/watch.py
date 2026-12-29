@@ -38,7 +38,7 @@ from copied import copy_game
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
 
 import job as jobs
-from look import Drawing
+from look import Drawing, card_takes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
@@ -71,6 +71,17 @@ FUMES = """S.fumes = {}
 methods.Emit = function(i, count)
 	table.insert(S.fumes, { i = i, side = current, at = frame * FRAME - 4294967296, count = count or 16 })
 end
+"""
+
+
+# And which trails there are.
+TRAILS = """	if class_name == "Trail" then
+		S.trails[i] = true
+	end
+	if parent ~= nil then
+		set_parent(i, parent)
+	end
+	return i
 """
 
 
@@ -176,6 +187,8 @@ def luau(args):
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
     put("server.luau", "methods.Emit = nothing\n", FUMES)
+    put("server.luau", "\tif parent ~= nil then\n\t\tset_parent(i, parent)\n\tend\n\treturn i\n", TRAILS)
+    put("server.luau", "local made_count = 0\n", "local made_count = 0\nS.trails = {}\n")
     if os.environ.get("WATCH_WALLS"):
         shutil.copy(os.path.join(HERE, "walls.luau"), ".")
         put("server.luau", "\t\t\tS.sides.frame()\n",
@@ -198,7 +211,7 @@ def luau(args):
         put("server.luau", "\t\t\tS.sides.frame()\n",
             '\t\t\tS.hands = S.hands or require("./hands")(S, S.sides)\n\t\t\tS.hands()\n\t\t\tS.sides.frame()\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
-    put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
+    put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
     put(args[-1], "os.clock() - started < 240", "os.clock() - started < 7200")
     run = subprocess.Popen([real, "--codegen", args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
@@ -356,7 +369,7 @@ def stills(job, record, folder, out, times, missing, zero, asked, drawn):
     # Each of them as it was drawn, beside the picture of all.
     apart = os.path.splitext(out)[0]
     shutil.rmtree(apart, ignore_errors=True)
-    shutil.copytree(record + ".shots", apart)
+    shutil.copytree(record + ".shots", apart, ignore=shutil.ignore_patterns("*.count"))
     lay = "".join(f"[{k}]scale=640:-1[a{k}];" for k in range(len(shots)))
     lay += "".join(f"[a{k}]" for k in range(len(shots))) + f"xstack=inputs={len(shots)}:fill=black:layout="
     lay += "|".join(f"{k % 3 * 644}_{k // 3 * 364}" for k in range(len(shots)))
@@ -384,6 +397,10 @@ def check(job, game, play, out):
     """Plays a request here and draws its stills. What is wrong with it, and what whoever sends it should know."""
     skip, notes = set(), []
     looks = None if job.runs else job.six()
+    # As large as the owner's PC takes them, so that two pictures of one moment can be held against each other dot by dot.
+    os.environ.setdefault("RIVET_PLAYER", "screen=2560x1440")
+    size = re.search(r"screen=(\d+)x(\d+)", os.environ["RIVET_PLAYER"])
+    size = size.groups() if size else (1280, 720)
     os.environ["WATCH_JOB"] = json.dumps({"eye": job.eye, "from": job.starts, "looks": looks})
     while True:
         folder = copy_of(game, play, 0, job=job, skip=skip)
@@ -391,7 +408,7 @@ def check(job, game, play, out):
         if os.path.exists(record):
             os.remove(record)
         # The drawing begins with the game: each look is drawn while the game goes on to the next.
-        drawing = Drawing(record, homes(folder), models(folder), record + ".shots") if looks else None
+        drawing = Drawing(record, homes(folder), models(folder), record + ".shots", size) if looks else None
         said = play_it(folder, record)
         drawn, unknown = drawing.end() if drawing else ([], [])
         unbound = set(re.findall(r"no action is bound to `\.(\w+)`", said)) - skip
@@ -423,6 +440,9 @@ def check(job, game, play, out):
     elif not job.runs:
         dark, more = stills(job, record, folder, out, times, missing, zero, asked, drawn)
         more += [f"Not drawn, since its file isn't here: {one}." for one in unknown]
+        takes = card_takes([os.path.join(record + ".shots", f"{look['n']}.count") for look in drawn])
+        more.append(f"The graphics card of the owner's PC would take about {', '.join(f'{ms:.1f}' for ms in takes)} ms for these: "
+                    "a guess, 16 % off in the mean and 32 % at worst.")
         # What `seen.luau` couldn't write down.
         with open(record, errors="replace") as lines:
             lost = dict.fromkeys(line[2:].strip().replace("\t", ": ", 1) for line in lines if line.startswith("!\t"))

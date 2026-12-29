@@ -35,6 +35,7 @@
 | A client moves its own character: how soon and how often does the server hear it? | Never: the test moves the character, and a line in the report says so |
 | Where does the default camera stand behind a character who hasn't moved the mouse? | 12.5 studs behind the root and 4 above it, looking at the head |
 | How high is the top bar, and what is `ViewportDisplaySize`, on a computer's 1280 by 720 window? | 58 pixels, and `Medium` |
+| And on a whole screen of 2560 by 1440? | `Large`: a screen that `fit()`s is drawn half as large again (the app, 2026-12-29) |
 | `CFrame:Lerp` between two CFrames that face apart, half a turn: which way round? | A gap: the side stops |
 
 Asked already, of a real client (Studio 0.752, 1 and 105 ms ping, 2026-12-24): **an Instance sent by a remote in the moment it was made arrives as `nil`**, 100 times of 100, and so does one too far away to be streamed in. Sent as an `InstanceHandle`, alone or in a table beside a buffer, `Get()` had it as the handler ran, 300 times of 300; `Wait` gave one put into the Workspace a second later. One in ServerStorage, one destroyed at once and one 6,000 studs away never came. A handle takes the bytes of a plain Instance: 163 of either fit in one unreliable call.

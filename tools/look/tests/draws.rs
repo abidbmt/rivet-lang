@@ -173,6 +173,18 @@ fn what_hangs_in_the_sun_throws_a_shadow() {
     );
 }
 
+#[test]
+fn far_below_the_sun_shines_everywhere() {
+    // An aircraft's sea lies deeper than the pictures of the sun reach. It was darker there, in a square.
+    let sea = part("sea", "Block", [0., -2500., 0.], [1e6, 1., 1e6], [0.3; 3]);
+    let (seen, _) = drawn("sea", &format!("T\t0\n{sea}T\t1\n"), "0 0 1 0 -100 0");
+    let bright = |x: u32, y: u32| seen.get_pixel(x, y)[1];
+    let steps = (0..180).flat_map(|y| (4..320).map(move |x| (x, y)));
+    let edge = steps.map(|(x, y)| bright(x, y).abs_diff(bright(x - 4, y)));
+    let edge = edge.max().unwrap();
+    assert!(edge < 10, "an edge of {edge} on an empty sea");
+}
+
 /// Far more than a game has. It may take long, but it has to come out whole.
 #[test]
 fn fifty_thousand_parts_and_a_wall_before_the_eye() {

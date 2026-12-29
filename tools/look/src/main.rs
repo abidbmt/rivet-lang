@@ -18,6 +18,7 @@ mod fit;
 mod flies;
 mod height;
 mod mirror;
+mod ribbons;
 mod scene;
 mod shapes;
 mod stack;
@@ -227,6 +228,13 @@ impl Studio {
         if let Some(light) = &drawn.light {
             let to = format!("{}/{}.light", self.out, view.name);
             std::fs::write(&to, light).map_err(|e| format!("{to}: {e}"))?;
+        }
+        if let Some(count) = &drawn.count {
+            let to = format!("{}/{}.count", self.out, view.name);
+            let all = count.iter().map(|(what, [corners, threes, dots])| {
+                format!("{what}\t{corners}\t{threes}\t{dots}\n")
+            });
+            std::fs::write(&to, all.collect::<String>()).map_err(|e| format!("{to}: {e}"))?;
         }
         if std::env::var("LOOK_WHOSE").is_ok() {
             let (which, names) = self.drawer.whose(&self.scene, &ready);
