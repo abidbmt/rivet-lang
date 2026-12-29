@@ -1,4 +1,4 @@
--- Which errors have their place in the file before them, what a zero does to a text, and what a hat's handle gets.
+do -- Which errors have their place in the file before them, what a zero does to a text, and what a hat's handle gets.
 -- Found on 2026-12-29 by asking the 38 files again and keeping the places, which `check.py` cuts off.
 local function caught(f: any): string
 	local _, e = pcall(f)
@@ -75,3 +75,4 @@ ask("resume", function() return pcall(coroutine.resume, 5 :: any) end)
 ask("resume nothing", function() return caught(function() (coroutine.resume :: any)() end) end)
 ask("wrap", function() return caught(coroutine.wrap(function() return (workspace :: any).Nope end)) end)
 ask("close", function() local t = coroutine.create(function() (workspace :: any).Nope = 1 end); coroutine.resume(t); return coroutine.close(t) end)
+end
