@@ -152,7 +152,7 @@ def moments(record):
     for line in open(record, errors="replace"):
         letter, _, rest = line.rstrip("\n").partition("\t")
         if letter == "T":
-            now, said = {"J": [], "Y": [], "second": float(rest.split("\t")[0])}, []
+            now, said = {"J": [], "Y": [], "L": [], "l": [], "second": float(rest.split("\t")[0])}, []
         elif letter == "+":
             id, at, about = rest.split("\t", 2)
             parts[id] = [at, about]
@@ -165,7 +165,7 @@ def moments(record):
             stays.append(line)
         elif letter == "Z":
             sky = line
-        elif letter in ("J", "Y", "C") and now:
+        elif letter in ("J", "Y", "L", "l", "C") and now:
             now.setdefault(letter, []).append(rest)
         elif letter == "A":
             which = int(rest.split("\t")[0])
@@ -249,7 +249,7 @@ def moment_of(mine, lines, pictures, out):
         out.write(f"+\t{n}\t" + "\t".join(one) + "\n")
     for n, (mesh, at, size, color, wears, casts, clear, on) in enumerate(waits):
         out.write(f"J\ts{n}\t{mesh}\t{at}\t{size}\t{color}\t{wears}\t{casts}\t{clear}\t{','.join(bones[on])}\n")
-    out.writelines(f"Y\t{one}\n" for one in mine["Y"])
+    out.writelines(f"{head}\t{one}\n" for head in ("Y", "L", "l") for one in mine[head])
     out.write(f"C\t{camera}\n")
     return len(made), camera.split()[-2:], alone
 

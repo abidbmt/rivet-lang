@@ -1,5 +1,6 @@
 //! What lies over the picture: signs in the world, and the player's screen, both laid out by the stand-in as Roblox does.
-//! Roblox's own letters aren't free: Figtree stands in for them, as wide as theirs would be.
+//! Roblox's own letters aren't free: Figtree stands in for them, as wide as theirs would be. Those of its letters that are
+//! free are here as they are (`fonts/OFL.txt`).
 
 use crate::scene::{Scene, Sign};
 use image::RgbaImage;
@@ -26,13 +27,18 @@ impl Words {
             include_bytes!("../fonts/Figtree_600SemiBold.ttf"),
             include_bytes!("../fonts/Figtree_700Bold.ttf"),
             include_bytes!("../fonts/Figtree_800ExtraBold.ttf"),
+            include_bytes!("../fonts/EBGaramond_400Regular.ttf"),
+            include_bytes!("../fonts/Inconsolata_400Regular.ttf"),
+            include_bytes!("../fonts/RobotoMono_400Regular.ttf"),
+            include_bytes!("../fonts/RobotoMono_700Bold.ttf"),
+            include_bytes!("../fonts/Sarpanch_400Regular.ttf"),
         ] {
             fonts.load_font_data(font.to_vec());
         }
         // For every font that isn't here.
         fonts.set_sans_serif_family("Figtree");
-        fonts.set_serif_family("Figtree");
-        fonts.set_monospace_family("Figtree");
+        fonts.set_serif_family("EB Garamond");
+        fonts.set_monospace_family("Roboto Mono");
         fonts.set_cursive_family("Figtree");
         fonts.set_fantasy_family("Figtree");
         Words {

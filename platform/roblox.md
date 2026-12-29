@@ -136,6 +136,10 @@ What players have, by the release notes, asked again on 2026-12-28. What isn't o
 - `Atmosphere.StartDistance` (749), `Decal.EmissiveMaskContent`, `EmissiveStrength` and `EmissiveTint` (736), `AudioFader.Volume` up to 10, before 3 (745).
 - Cheaper than before: beams and trails behind a wall aren't drawn (737), soldiers and beasts of bones cost less (702, 733), `AudioReverb` and its like 15 to 40% (736), `AudioEmitter` and `AudioListener` mixed 15 to 30% faster (727).
 - `Stats.RenderBreakdown` says what is drawn, in 13 kinds (714).
+- **A shadow is drawn again only when something that casts it moved in it.** In three still views of the evening the app drew no more than 5,000 triangles for shadows, and on the farm, where things move, 0.7 to 2 million; lamps in the crypt drew 2.8 million, each lamp six ways. So what stands still costs its shadow once, until something moves in the same picture (seven games in the app, 2026-12-29).
+- **Draw calls and triangles say less than one thinks.** What a view took on an RTX 5060 at quality 21 is about 1.2 ms for any picture of 2560 x 1440, 0.8 ms for each million triangles, shadows among them, and 0.2 ms for each million dots of glass, smoke and leaf rims (42 views, a guess that is 16 % off in the mean).
+- `GuiService.ViewportDisplaySize` is `Large` on a whole screen of 2560 x 1440, and `Medium` in a window of it: a screen that asks for it is half as large again there (the app, 2026-12-29).
+- With `SurfaceAppearance.AlphaMode = Overlay`, the clear places of the picture show the part's own color. A beam's picture stands on it: its columns lie side by side across the beam, its rows follow each other along it (the F-16's sea in the app, 2026-12-29).
 - UI particles, full release on 2026-12-09.
 - A server takes these before players see them: that `ColorLutContent`, `LightAttenuationMode` or `AmbientOcclusionIntensity` can be set there (2026-12-26) says nothing of a player's screen.
 

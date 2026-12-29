@@ -365,7 +365,11 @@ function world(shapes, pictures) {
       }
       case '@': nine(parts.get(f[1]), f[2].split(' ').map(Number)); break;
       case '-': parts.delete(f[1]); break;
-      case 'L': { const v = f[1].split(' ').map(Number); W.lines.push(bar(v.slice(0, 3), v.slice(3, 6), Math.max(v[6], .05), f[2].split(' ').map(Number), Math.min(+f[3], .9), 'box', true)); break; }
+      case 'L': {
+        // Its first color, and as clear as where one sees the most of it: a film shows no picture on it.
+        const [a, b, wide] = f.slice(1, 4).map(one => one.split(' ').map(Number)), keys = one => one.split(',').map(key => key.split(' ').slice(1).map(Number));
+        W.lines.push(bar(a.slice(0, 3), b.slice(0, 3), Math.max(wide[0], wide[1], .05), keys(f[4])[0], Math.min(...keys(f[5]).map(key => key[0]), .9), 'box', true)); break;
+      }
       case 'K': {
         const color = f[1].split(' ').map(Number);
         for (const limb of f[2] ? f[2].split(',') : []) { const v = limb.split(' ').map(Number); W.limbs.push(bar(v.slice(0, 3), v.slice(3, 6), v[6] * 2, color, 0, 'cylinder')); W.limbs.push({p: v.slice(3, 6), r: [1, 0, 0], u: [0, 1, 0], s: [v[6] * 2, v[6] * 2, v[6] * 2], c: color, clear: 0, shape: 'ball'}); }

@@ -1180,7 +1180,8 @@ return function(S, options)
 			input.KeyboardEnabled, input.MouseEnabled = true, true
 			input.TouchEnabled, input.GamepadEnabled, input.VREnabled = false, false, false
 			rec[methods.GetService(game, "VRService")].props.VREnabled = false
-			rec[methods.GetService(game, "GuiService")].props.ViewportDisplaySize = S.Enum.DisplaySize.Medium
+			-- The app says `Large` of a whole screen of 2560 by 1440 (2026-12-29). Where between that and 720 it begins isn't known.
+			rec[methods.GetService(game, "GuiService")].props.ViewportDisplaySize = S.Enum.DisplaySize[if SCREEN.Y > 1200 then "Large" else "Medium"]
 			rec[methods.GetService(game, "GuiService")].props.ReducedMotionEnabled = MACHINE.calm == true
 		end)
 		return side

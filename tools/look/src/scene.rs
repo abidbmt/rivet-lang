@@ -2,8 +2,9 @@
 //! first letter says what it is, and tabs stand between its words.
 
 use crate::flies::{Emitter, Flight};
+use crate::ribbons::Ribbon;
 use glam::{Mat4, Vec3, Vec4};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Read;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -45,6 +46,8 @@ pub struct Part {
     pub casts: bool,
     /// Its `Reflectance`.
     pub mirrors: f32,
+    /// The color that shows where its picture is clear, if one does.
+    pub paint: Option<Vec3>,
 }
 
 /// A skin over bones, and by how much each bone has moved from where the skin was made around it.
@@ -108,15 +111,13 @@ pub struct Worn {
     pub metal: String,
 }
 
-/// A bar of light, as a beam is, or a limb of a body whose skin isn't at hand.
+/// A limb of a body whose skin isn't at hand.
 #[derive(Clone, Debug)]
 pub struct Bar {
     pub from: Vec3,
     pub to: Vec3,
     pub wide: f32,
     pub color: Vec3,
-    pub clear: f32,
-    pub glows: bool,
 }
 
 /// A sign in the world, laid out as a picture of its own at a place of the player's screen.
@@ -142,6 +143,9 @@ pub struct Scene {
     /// How each emitter is set, what is on its way, and how many left so far.
     pub emitters: HashMap<String, Arc<Emitter>>,
     pub flights: Vec<Flight>,
+    /// The parts that are elsewhere than in the look before, or new.
+    pub moved: HashSet<String>,
+    pub ribbons: Vec<Ribbon>,
     pub flown: u64,
     /// Shapes that the game made since somebody last took them away from here.
     pub made: Vec<Made>,
@@ -330,7 +334,9 @@ impl Record {
     }
 }
 
+/// Its corners are shares of its size, and so are the ways that they face, where it has any.
 fn made(f: &[&str]) -> Made {
+    let size = f.get(4).map_or(Vec3::ONE, |v| three(&numbers(v)));
     let corners = f[2]
         .split(',')
         .flat_map(|t| {
@@ -340,7 +346,7 @@ fn made(f: &[&str]) -> Made {
                     .chunks(8)
                     .map(|c| MadeCorner {
                         at: three(c),
-                        up: three(&c[3..]),
+                        up: (three(&c[3..]) / size).normalize_or_zero(),
                         uv: [c[6], c[7]],
                         color: Vec3::ONE,
                     })
@@ -350,7 +356,8 @@ fn made(f: &[&str]) -> Made {
                 return vec![];
             }
             let p = [three(&n), three(&n[3..]), three(&n[6..])];
-            let up = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+            let [a, b, c] = p.map(|at| at * size);
+            let up = (b - a).cross(c - a).normalize_or_zero();
             let color = if n.len() >= 12 {
                 three(&n[9..])
             } else {
@@ -383,8 +390,6 @@ fn limbs(f: &[&str], s: &mut Scene) {
                 to: three(&n[3..]),
                 wide: n[6] * 2.,
                 color,
-                clear: 0.,
-                glows: false,
             });
         }
     }
@@ -402,6 +407,7 @@ fn limbs(f: &[&str], s: &mut Scene) {
                 wears: String::new(),
                 casts: true,
                 mirrors: 0.,
+                paint: None,
             });
         }
     }
@@ -415,6 +421,8 @@ fn read_line(line: &str, s: &mut Scene) {
             s.lamps.clear();
             s.skins.clear();
             s.bars.clear();
+            s.ribbons.clear();
+            s.moved.clear();
             s.held.clear();
             s.signs.clear();
             let now = s.second;
@@ -443,17 +451,7 @@ fn read_line(line: &str, s: &mut Scene) {
             }
         }
         "K" if f.get(5) == Some(&"0") => limbs(&f, s),
-        "L" => {
-            let n = numbers(f[1]);
-            s.bars.push(Bar {
-                from: three(&n),
-                to: three(&n[3..]),
-                wide: n[6].max(0.05),
-                color: three(&numbers(f[2])),
-                clear: f[3].parse().unwrap_or(0.),
-                glows: true,
-            });
-        }
+        "L" | "l" => s.ribbons.extend(Ribbon::read(&f)),
         "G" => s.screen = f[1].into(),
         "B" => {
             let n = numbers(f[1]);
@@ -517,6 +515,7 @@ fn read_line(line: &str, s: &mut Scene) {
             });
         }
         "+" => {
+            s.moved.insert(f[1].into());
             s.parts.insert(
                 f[1].into(),
                 Part {
@@ -530,12 +529,14 @@ fn read_line(line: &str, s: &mut Scene) {
                     variant: f.get(11).copied().unwrap_or("").into(),
                     wears: f.get(12).copied().unwrap_or("").into(),
                     mirrors: f.get(13).and_then(|v| v.parse().ok()).unwrap_or(0.),
+                    paint: f.get(14).map(|v| three(&numbers(v))),
                 },
             );
         }
         "@" => {
             if let Some(p) = s.parts.get_mut(f[1]) {
                 p.placed = placed(f[2]);
+                s.moved.insert(f[1].into());
             }
         }
         "-" => {
@@ -553,6 +554,7 @@ fn read_line(line: &str, s: &mut Scene) {
                 wears: f[6].into(),
                 casts: f[7] != "0",
                 mirrors: 0.,
+                paint: None,
             };
             let bones = f[9]
                 .split(',')
@@ -604,4 +606,37 @@ pub fn linear(c: Vec3) -> Vec3 {
 
 pub fn wide(c: Vec3, w: f32) -> Vec4 {
     c.extend(w)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A shape says its corners, and the ways that they face, as shares of its size. A long flat slope once faced aside.
+    #[test]
+    fn what_a_game_made_faces_as_its_size_says() {
+        let slope = "-0.5 -0.5 0 -0.5 -0.5 -0.5 0.5 0.5 0";
+        let one = made(&["M", "made|1", slope, "", "100 1 100"]);
+        assert!(one.corners[0].up.y.abs() > 0.99);
+
+        // A side that wears a picture says the way itself, as much longer as the shape is large.
+        let corner = "0 0 0 10 1 0 0 0";
+        let worn = [corner; 3].join(" ");
+        let one = made(&["M", "made|2", &worn, "like|1", "100 1 100"]);
+        let up = one.corners[0].up;
+        assert!((up - Vec3::new(0.1, 1., 0.).normalize()).length() < 1e-5);
+    }
+
+    #[test]
+    fn what_moved_is_known_until_the_next_look() {
+        let mut scene = Scene::default();
+        let part = "+\t1\t0 0 0 1 0 0 0 1 0\t1 1 1\t1 1 1\t0\tBlock\t\tWood\tA\t1\t\t\t0";
+        for line in [part, "T\t1\t", "@\t1\t2 0 0 1 0 0 0 1 0"] {
+            read_line(line, &mut scene);
+        }
+        assert!(scene.moved.contains("1"));
+        read_line("T\t2\t", &mut scene);
+        assert!(scene.moved.is_empty());
+        assert_eq!(scene.parts["1"].placed.at.x, 2.);
+    }
 }

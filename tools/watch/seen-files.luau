@@ -2,7 +2,9 @@
 -- Marks every mesh of the game's own files with where it is in them, so that whoever draws finds its shape: the model's
 -- place in Rivet's folder, the names above it, and which of those with the same names it is. One of a model with
 -- bones that a mesh of its own carries is `skin`.
+-- Gives how large each is by its name, for a `SpecialMesh` that shows one, which knows only how many times as large.
 return function(rec, kept)
+	local sizes = {}
 	for _, file in rec[kept].kids do
 		local model = string.match(rec[file].props.Name, "^ReplicatedStorage/Rivet/(.+)$")
 		if model == nil then
@@ -27,6 +29,7 @@ return function(rec, kept)
 				if r.class.name == "MeshPart" then
 					seen[own] = (seen[own] or 0) + 1
 					local shape = `{model}|{string.sub(own, 2)}|{seen[own]}`
+					sizes[shape] = r.props.Size
 					r.props.MeshId = if boned then `skin:{shape}` else shape
 					-- Where `Clone` takes it along.
 					r.props.WatchedSkin = if boned then shape else nil
@@ -47,4 +50,5 @@ return function(rec, kept)
 			walk(top, "")
 		end
 	end
+	return sizes
 end

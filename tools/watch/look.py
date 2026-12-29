@@ -2,8 +2,11 @@
 
 It needs no graphics card, only a driver that does without one (`apt install mesa-vulkan-drivers`). The game's shapes come
 from its `.glb` files, its materials from `place/MaterialService`, and each picture by the id that `assets.lock` keeps for
-it. A picture that only Roblox has may lie anywhere under `art/` with its id for a name."""
-import glob, os, re, subprocess, sys
+it. A picture that only Roblox has may lie anywhere under `art/` with its id for a name.
+
+It also guesses how long a graphics card draws a view, from what `tools/look` counted in it. `python3 tools/watch/look.py`
+says how far off that is: each of seven games guessed from the six others."""
+import csv, glob, os, re, subprocess, sys
 import xml.etree.ElementTree as xml
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "look")
@@ -56,6 +59,44 @@ def program():
     return os.path.join(into, "release/look")
 
 
+def counted(path):
+    """What a view asks of a graphics card, from what the drawer counted: triangles by what they are for, and dots of what one
+    sees through, such as glass, smoke and the rims of leaves."""
+    of = {word[0]: [int(n) for n in word[1:]] for word in (line.split("\t") for line in open(path))}
+    corners = lambda *kinds: sum(of.get(kind, [0])[0] for kind in kinds) / 3
+    return {"solid": corners("seen", "leaves", "glass", "smoke"), "ground": corners("ground"), "shadows": corners("sun"),
+            "lamps": corners("all lamps"), "soft": sum(of.get(kind, [0, 0, 0])[2] for kind in ("glass", "smoke", "rims"))}
+
+
+def asked_of_the_card(row):
+    """1, for what each picture costs, however little is on it; its triangles, also in shadows; its dots that one sees through.
+    The last two in millions. Roblox draws far ground with fewer triangles than we do, and what a lamp sees too."""
+    of = {kind: float(row[kind]) for kind in ("solid", "ground", "shadows", "lamps", "soft")}
+    triangles = of["solid"] + min(of["ground"], 150e3) + of["shadows"] + 0.78 * of["lamps"]
+    return [1, triangles / 1e6, of["soft"] / 1e6]
+
+
+def measured():
+    """The six views of seven games: how long the card of the owner's PC took for each in the app (29 December 2026), and what
+    our own drawer counted there."""
+    return list(csv.DictReader(open(os.path.join(HERE, "prices.tsv")), delimiter="\t"))
+
+
+def prices(rows):
+    """What one of each costs, in milliseconds: those that are the least off in all of these views, each as a share."""
+    import numpy as np
+
+    took = np.array([float(row["ms"]) for row in rows])
+    asked = np.array([asked_of_the_card(row) for row in rows])
+    return np.linalg.lstsq(asked / took[:, None], np.ones(len(rows)), rcond=None)[0]
+
+
+def card_takes(paths):
+    """How many milliseconds a picture of each counted view would take."""
+    each = prices(measured())
+    return [float(each @ asked_of_the_card(counted(path))) for path in paths]
+
+
 class Drawing:
     """Draws every look that is asked for of a record, from when the game begins until `end`."""
 
@@ -65,7 +106,7 @@ class Drawing:
         open(record, "w").close()
         self.out = out
         self.run = subprocess.Popen([program(), record + ".files", record, out, *map(str, size)],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, "LOOK_COUNT": "1"})
 
     def end(self):
         """The game is over. What was drawn: [{n, t, light, spread}], and what is missing in it."""
@@ -80,3 +121,21 @@ class Drawing:
             elif word[0] == "missing":
                 missing.add(word[3])
         return drawn, sorted(missing)
+
+
+def main():
+    rows = measured()
+    each = prices(rows)
+    print(f"A picture costs {each[0]:.2f} ms, a million triangles {each[1]:.2f} ms, a million dots that one sees through {each[2]:.2f} ms.")
+    off = {}
+    for game in dict.fromkeys(row["game"] for row in rows):
+        others = prices([row for row in rows if row["game"] != game])
+        off[game] = [float(others @ asked_of_the_card(row)) / float(row["ms"]) - 1 for row in rows if row["game"] == game]
+        print(f"  {game}, guessed from the others: {100 * sum(off[game]) / len(off[game]):+.0f} %, "
+              f"a view {100 * sum(map(abs, off[game])) / len(off[game]):.0f} % off")
+    all_of = [abs(one) for views in off.values() for one in views]
+    print(f"In the mean a view is {100 * sum(all_of) / len(all_of):.0f} % off.")
+
+
+if __name__ == "__main__":
+    main()

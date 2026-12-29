@@ -127,7 +127,8 @@ fn sun_seen(w: vec3f) -> f32 {
   for (var k = 0; k < 3; k++) {
     let c = W.suns[k] * vec4f(w, 1.0);
     let uv = c.xy * vec2f(0.5, -0.5) + 0.5;
-    if (any(uv != clamp(uv, vec2f(0.01), vec2f(0.99)))) { continue; }
+    // Also what lies deeper than the picture reaches, such as the sea far below an aircraft: it was dark in a square.
+    if (any(uv != clamp(uv, vec2f(0.01), vec2f(0.99))) || c.z >= 1.0) { continue; }
     let at = uv * SOFT - 0.5;
     let i = vec2i(floor(at));
     let f = fract(at);
@@ -389,11 +390,15 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     base *= g.color;
     rough = g.rough;
     n = leaned(up, t, b, g.bump.xy);
-  } else if (kind == 2 || kind == 6) {
+  } else if (kind == 2 || kind == 6 || kind == 7) {
     let t = textureSampleBias(worn, smooth_, f.uv, i32(q.mat.y), BIAS);
-    if (t.a < least || t.a >= most) { discard; }
-    there *= t.a;
-    base *= WORN * t.rgb;
+    if (kind == 7) { // over the part's own color, which shows where the picture is clear
+      base = mix(ones[f.i + 1u].color.rgb, base * WORN * t.rgb, t.a);
+    } else {
+      if (t.a < least || t.a >= most) { discard; }
+      there *= t.a;
+      base *= WORN * t.rgb;
+    }
     rough = -rough;
     if (q.mat.z > 0.5) {
       let g = textureSample(felt, smooth_, f.uv, i32(q.mat.z) - 1);
@@ -517,10 +522,11 @@ struct G {
 struct S { @builtin(position) at: vec4f, @location(0) on: vec2f };
 @vertex fn vs_all(@builtin(vertex_index) i: u32) -> S {
   let p = vec2f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0);
-  return S(vec4f(p, 1.0, 1.0), p);
+  return S(vec4f(p, 0.0, 1.0), p);
 }
 fn way_of(on: vec2f) -> vec3f {
-  let p = W.back * vec4f(on, 1.0, 1.0);
+  // A point some 1,000 studs away, where the nearest is 0.1.
+  let p = W.back * vec4f(on, 0.0001, 1.0);
   return normalize(p.xyz / p.w - W.eye.xyz);
 }
 @fragment fn fs_sky(s: S) -> @location(0) vec4f {

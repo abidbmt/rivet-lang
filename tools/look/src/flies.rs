@@ -49,13 +49,13 @@ fn two(words: &str) -> [f32; 2] {
     }
 }
 
-fn keys<T>(words: &str, value: impl Fn(&[f32]) -> T) -> Vec<(f32, T)> {
+pub fn keys<T>(words: &str, value: impl Fn(&[f32]) -> T) -> Vec<(f32, T)> {
     let key = |one: &str| numbers(one).split_first().map(|(at, v)| (*at, value(v)));
     words.split(',').filter_map(key).collect()
 }
 
 /// Between the two keys around `at`, of which the first is at 0 and the last at 1.
-fn along<T: Copy>(keys: &[(f32, T)], at: f32, mix: impl Fn(T, T, f32) -> T) -> Option<T> {
+pub fn along<T: Copy>(keys: &[(f32, T)], at: f32, mix: impl Fn(T, T, f32) -> T) -> Option<T> {
     let next = keys.iter().position(|k| k.0 >= at).unwrap_or(keys.len());
     let (a, b) = (
         keys.get(next.max(1) - 1)?,
@@ -295,6 +295,7 @@ pub fn own(name: &str) -> Option<RgbaImage> {
                 (rays + (-far * far * 30.).exp()) * (1. - far).clamp(0., 1.),
             )
         }),
+        "plain" => Box::new(|_, _| (1., 1.)),
         _ => return None,
     };
     Some(RgbaImage::from_fn(LONG, LONG, |x, y| {
