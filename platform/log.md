@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-27
+checked: 2026-12-29
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-27
+announcements_through: 2026-12-29
 rfcs: "ca29938, 2026-12-07"
 rust: "1.101.0"
-docs_through: 2026-12-27
+docs_through: 2026-12-29
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-27
+community: 2026-12-29
 ---
 # Platform log
 
@@ -18,6 +18,35 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-29: daily run, a quiet day
+
+Two days since the run of 2026-12-27. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens, shows, harms or speeds up anything**, and no find woke. No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751, the compiler on Rust 1.101.0 and `api.txt` at `0.751.0.7511605`. No line of the reference is wrong, and no date moved. On today's server a test of the depot failed that hangs on luck, and one of the foundry for a cause not found; both are in the row "Today's server".
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 301 pull requests have a head ref and 106 a merge ref, as on 2026-12-27, and the newest head commit is still PR 301's (`d97226a`), read then. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live, counted for the first time by `RolloutStatus` and, where a note has none, by `Status`: 747 20 of 31, 748 21 of 41, 749 11 of 28, 750 11 of 58, 751 2 of 28. By `Status` alone, as the runs before counted, nothing moved: 10, 4, 3, 3 and 2. Pending updates is still the page of 2026-12-18, and the week of 2026-12-21 has none (404). | The release notes category; each page's `__NEXT_DATA__` JSON; `updates/pending.md`. |
+| Announcements | No new topic since 2026-12-18. Seven earlier ones have a reply since the last run, none from Roblox staff; no first post was edited after 2026-12-25 and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic. The export beta (t/4988432) and the aliases (t/5022154) have new replies, none from staff; their first posts are unchanged since 2026-12-02 and 2026-12-08. One reply says that `export function` is a syntax error in the play mode "Server & Clients" and works in "Test"; not tried here. | The Luau category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Roblox API changes | The newest is still `0.751.0.7511605`. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players still `0.751.0.7511605`, the tracker still at `5537d49`. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. | `git ls-remote`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| What only Studio has | All eight betas of the list are still betas, by their posts and their flags. | `tools/studio-only.py --new`. |
+| Roblox's traps | Not due: asked last on 2026-12-25, next on 2027-01-01. | `tools/traps.py --due`. |
+| Today's server | Roblox **0.751.0.7511605**, as on 2026-12-27; one run of many met `0.751.403.7511608`. 36 programs ran their tests there: 32 pass whole, the evening (101) among them. **The crypt** passes 85 of 88; the three that fail are those of 2026-12-26. **The farm** passes 118 of 119: "a magazine is fired in two and a quarter seconds" took 139 steps where 138 are allowed, as on 2026-12-27. **The depot** passes 48 of 49: "a side with a plan beats one that sits at home …" was ahead in 1 of 2 wars and needs both. That is luck and not Roblox: it passed three more times there, and off Roblox it failed with 3 of 11 other seeds (`RIVET_LUCK=5`, 7 and 11). **The foundry** passes 24 of 25: in "a gunner's bolt knocked back by a blade breaks the gunner, at its head" the gunner was staggered and not broken. It passed three more times there and with 16 other seeds off Roblox; why it failed once isn't known. With four games at a time the place's five servers were all taken and the F-16 got none for 15 minutes; it ran again alone: 109 of 109. The next run takes two or three at a time. The stand-in's probe: 376, 986 and 199 answers, 0 differ. | The steps of `tools/roblox-watch.py --api`, its games four at a time; [roblox-checks.tsv](roblox-checks.tsv). |
+| Our uploads | Roblox still approves every file of the seven games that have any: the crypt 17, the depot 1, the evening 91, the farm 55, the F-16 19, the racer 13, the road 52, a file of a shared kit counted in each game that uses it. | `rivet assets examples/<game> --check`. |
+| Open Cloud and Creator Hub | creator-docs still at `c8bbcdb`. No page yet for the weeks of 2026-12-21 and 2026-12-28 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | `git ls-remote`; each page with `.md`. |
+| Roblox's index for AI tools | Still of 2026-12-15, with the same 17 features. | `best-practices.json`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4`, luau-lsp `1.71.0` (`HEAD` still `e908806`), Alloy `v0.2.1` and `v0.3.0-rc.2` (`3e4db56`), roblox-ts `3.0.0` (npm), `@flamework/core` `1.3.2` (npm). pesde has one unreleased commit, a row below. Roblox's samples (`Roblox/resources`) are at `c6a19bc` of 2026-12-19, with no tag. | `git ls-remote --tags --refs`; the npm registry. |
+| Rust | **1.101.0** is still the newest, in `channel-rust-stable.toml` dated 2026-12-24; the compiler is on it. | The channel file. |
+| What strangers write to us | Nothing: every comment, issue and pull request since 2026-12-26 is the owner's account's. | `gh api` for comments and for issues, which hold pull requests too. |
+| The finds | 59 finds, 38 questions, none woke. | `tools/finds.py`. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-27 | [pesde `146c0fb`, not released](https://github.com/pesde-pkg/pesde/commit/146c0fb) | Its registry gets releases with tags of their own (`registry/v*`), apart from the tool's. | Nothing for Rivet, and for no game: how pesde builds itself. From its next release this watch reads two kinds of tags there. |
 
 ### 2026-12-28: what the log had passed over, read again
 
