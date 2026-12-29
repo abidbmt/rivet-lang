@@ -895,7 +895,7 @@ test("a machine that stood still goes on as far ahead of the server as it was") 
 
 -- How far her clock is from where it was before, at most, once she has played on for so many steps: after her machine
 -- stood still for `hers` steps, her line for `line`, and the server for `its` of them, `later` ones on.
-test fn off_after(ana: Player, plays_on: int, hers: int = 0, line: int = 0, its: int = 0, later: int = 0, read_first: bool = true) -> int {
+test fn off_after(ana: Player, plays_on: int, hers: int = 0, line: int = 0, its: int = 0, later: int = 0, read_first: bool = true, slow: bool = false) -> int {
     let r = rig(ana, rules(), ping: 0.06)
     let _ = r.server.add(ana)
     var ahead = 0
@@ -918,6 +918,8 @@ test fn off_after(ana: Player, plays_on: int, hers: int = 0, line: int = 0, its:
         }
 
         if not it_stands {
+            -- One whose steps take long doesn't make up for what it missed.
+            r.server.takes = if slow { 0.01 } else { 0 }
             r.server.frame((n - its_last) / 60)
         }
 
@@ -950,14 +952,28 @@ test("a machine and a line that stood still together leave her clock where it wa
     }
 }
 
-test("a server that stood still leaves her clock right within a second and a half, and at once if her machine did too") {
+test("a slow server that stood still leaves her clock right within a second and a half, and at once if her machine did too") {
     let ana = await join("Ana")
 
     for read_first in [true, false] {
-        expect(off_after(ana, 90, its: 24, read_first: read_first) <= 8)
+        expect(off_after(ana, 90, its: 24, read_first: read_first, slow: true) <= 8)
 
         for later in [0, 3, 5, 8, 12] {
-            expect(off_after(ana, 44, hers: 24, its: 24, later: later, read_first: read_first) <= 1)
+            expect(off_after(ana, 44, hers: 24, its: 24, later: later, read_first: read_first, slow: true) <= 1)
+        }
+    }
+}
+
+test("a server that stood still and makes up for it leaves her clock as it was, a tenth of a second later") {
+    let ana = await join("Ana")
+
+    for read_first in [true, false] {
+        for hers in [0, 24] {
+            for later in [0, 3, 5, 8, 12] {
+                let off = off_after(ana, 24 + later + 6, hers: hers, its: 24, later: later, read_first: read_first)
+                print("off by {off} steps")
+                expect(off <= 1)
+            }
         }
     }
 }

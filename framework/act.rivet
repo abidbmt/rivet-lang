@@ -90,6 +90,11 @@ let SHARED = 4
 -- So often, in steps, does who only watches say what their side holds.
 let WATCHES = 4
 
+-- So many steps does the server do in one frame at the most, and it makes up for what it missed only where a step takes
+-- less than this part of the time that it has.
+let IN_A_FRAME = 8
+let SPARE = 0.3
+
 -- Which hands go in each message: this frame's, and so many steps' before it again, so one lost message
 -- costs nothing. They fill no more than MOST_BYTES.
 let AGAIN = 4
@@ -1770,13 +1775,16 @@ pub struct Host[N, O, K, H, E] {
     by_player: [Player: RivetViewer[N, O, E]] = [:]
     outlook: RivetOutlook[N, O, K, H]? = nil
 
-    -- The things that came since everybody looked round last.
+    -- The things that came since everybody looked round last, or got onto another.
     added: [Thing[N, O, K, H]] = []
     time: number = 0
 
     -- The last step of the frame before this one, and of the last frame after the server itself stood still.
     began: int = 0
     stood: int = -1
+
+    -- How long a step takes on this machine, in seconds.
+    takes: number = 0
     next_id: int = 1
 
     -- The sheets, kept from step to step, how many this step uses, and the message that is being put together.
@@ -2007,7 +2015,7 @@ pub struct Host[N, O, K, H, E] {
         let behind = string.byte(data, 1)
 
         -- Who only watches has no hands.
-        if heard.samples.len() > 0 and now != self.stood {
+        if heard.samples.len() > 0 and now > self.stood {
             viewer.margin = math.min(viewer.margin, heard.tick - now)
         }
 
@@ -2046,25 +2054,35 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
-    -- The steps due by now.
+    -- The steps due by now. After the server itself stood still it does those that it missed too, a few frames long: their
+    -- players' hands have come, and every screen went on meanwhile. Steps that take long would only put it further
+    -- behind, so then it goes past the rest, and past more than a second at any time.
     fn frame(self, dt: number) {
         self.time += dt
         let due = math.floor(self.time * RATE + 1e-6) - self.at.tick
 
-        if due > 8 {
-            self.time = (self.at.tick + 8) / RATE
+        if due > IN_A_FRAME {
+            let most = if self.takes * RATE < SPARE { RATE } else { IN_A_FRAME }
+
+            if due > most {
+                self.time = (self.at.tick + most) / RATE
+            }
 
             -- The hands that came meanwhile say nothing of how early they come, whether they are read before these steps
             -- or after them.
-            self.stood = self.at.tick + 8
+            self.stood = self.at.tick + math.min(due, most)
+        }
 
+        if self.at.tick < self.stood {
             for viewer in self.viewers {
                 viewer.margin = UNHEARD
             }
         }
 
-        for n in 1..math.min(due, 8) {
+        for n in 1..math.min(due, IN_A_FRAME) {
+            let began = os.clock()
             self.turn(first: n == 1)
+            self.takes += (os.clock() - began - self.takes) / 20
         }
     }
 
@@ -2352,6 +2370,11 @@ pub struct Host[N, O, K, H, E] {
                 -- Where it was in another space says nothing of its speed in this one.
                 if under != (track.under[(tick - 1) % BACK] ?? 0) {
                     track.pace.step(nil)
+
+                    -- Whoever knows it has to know what carries it from now on, or it is nowhere to be seen.
+                    if under != 0 and (rules.reach > 0 or rules.sees != nil) {
+                        self.added.push(thing)
+                    }
                 }
 
                 stand(track, tick, place)
@@ -3898,8 +3921,15 @@ pub struct Screen[N, O, K, H, E] {
         thing.near = track.near
         track.more = moves.more
 
+        let ran_on = track.runs_on
         track.runs_on = self.rules.is_vehicle(thing)
         track.moves = true
+
+        -- No vehicle any more: it is shown as it was told from here on, and not where it would have driven.
+        if ran_on and not track.runs_on {
+            track.shows = -1
+            self.runs.remove(thing.id)
+        }
 
         if track.runs_on {
             let run = self.run_of(thing)
@@ -4094,6 +4124,10 @@ pub struct Screen[N, O, K, H, E] {
     fn jump(self, to: int) {
         for tick in self.at.tick - REMEMBERED..to - REMEMBERED {
             self.samples.remove(tick)
+
+            for thing in self.at.all {
+                thing.track.memories.remove(tick)
+            }
         }
 
         self.turns = [:]
