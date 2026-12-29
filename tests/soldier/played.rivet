@@ -267,7 +267,13 @@ test("who lies turns the look first and the body after it") {
     lies(ana, true, Vector2.zero, 0, false)
     await task.wait(2)
     lies(ana, true, Vector2.zero, 2, false)
-    await task.wait(0.4)
+
+    -- On a bad line this very word may be lost and come again.
+    while man.hands.legs.yaw < 1.9 {
+        await task.wait()
+    }
+
+    await task.wait(0.35)
     expect(body.yaw > 0.8 and body.yaw < 1.5)
     await task.wait(2.5)
     expect(math.abs(body.yaw - 2) < 0.01 and math.abs(body.along - 1.7) < 0.02)
