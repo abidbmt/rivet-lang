@@ -1,0 +1,45 @@
+a piece of work	3108.399
+=CFrame	1.692
+==CFrame	0.158
+=Transform	0.151
+==Transform	0.109
+=WorldPosition	0.488
+=WorldCFrame	0.785
+=Transparency	0.481
+==a value	0.106
+=Color	0.879
+=Visible	0.669
+=Position	0.630
+=Rotation	0.591
+=Size	0.609
+=BackgroundTransparency	0.500
+=BackgroundColor3	0.778
+=TextColor3	0.866
+=Text	1.327
+==Text	0.133
+=Thickness	0.525
+=Volume	0.352
+=PlaybackSpeed	0.542
+=Gain	0.458
+=Brightness	0.382
+=Enabled	0.367
+=Rate	0.338
+=Width0	0.365
+=Saturation	0.303
+=a value	0.321
+read	0.084
+:FindFirstChild	0.114
+:IsA	0.085
+:GetAttribute	0.120
+:SetAttribute	1.170
+:GetChildren	0.242
+:PivotTo	3.048
+:WorldToViewportPoint	0.401
+:GetServerTimeNow	0.211
+:Raycast	1.383
+task.spawn	0.912
+task.defer	0.736
+:Fire	0.481
+signal:Connect	0.950
+Instance.new	1.320
+BulkMoveTo of a part	1.265

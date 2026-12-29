@@ -85,6 +85,21 @@ TRAILS = """	if class_name == "Trail" then
 """
 
 
+# For `timed.py`: which function each thread began with.
+TIMED = """S.began = setmetatable({}, { __mode = "k" })
+function S.born(f)
+	local thread = coroutine.create(f)
+	S.began[thread] = f
+	return thread
+end
+function S.born_as(f, really)
+	local thread = coroutine.create(really)
+	S.began[thread] = f
+	return thread
+end
+"""
+
+
 # `--play walls`: so many seconds backwards, and then once round.
 WALKS = 3
 WALLS = """    await task.wait(5)
@@ -179,7 +194,9 @@ def luau(args):
         os.execv(real, [real, *args])
     for name in ("screen", "letters", "shown"):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
-    shutil.copy(os.path.join(HERE, os.environ.get("WATCH_BY", "seen.luau")), "seen.luau")
+    by = os.environ.get("WATCH_BY", "seen.luau")
+    timed = by == "timed.luau"
+    shutil.copy(os.path.join(HERE, by), "seen.luau")
     put("players.luau", "local sides_api = {}\n", "local sides_api = { all = sides }\n")
     for old, new in MADE:
         put("players.luau", old, new)
@@ -189,6 +206,29 @@ def luau(args):
     put("server.luau", "methods.Emit = nothing\n", FUMES)
     put("server.luau", "\tif parent ~= nil then\n\t\tset_parent(i, parent)\n\tend\n\treturn i\n", TRAILS)
     put("server.luau", "local made_count = 0\n", "local made_count = 0\nS.trails = {}\n")
+    if timed:
+        # Whose turn it is: each thread is known by the function that it began with.
+        for name in ("server.luau", "players.luau"):
+            text = open(name).read()
+            open(name, "w").write(text.replace("coroutine.create(", "S.born(") if name == "players.luau" else
+                                  re.sub(r"(?<!return )coroutine\.create\(", "S.born(", text).replace(
+                                      "local function resume_on(", TIMED + "local function resume_on(", 1))
+        put("server.luau", "\t\t\t\ttable.insert(deferred, { S.born(function(...)", "\t\t\t\ttable.insert(deferred, { S.born_as(c.f, function(...)")
+        put("server.luau", "S.on_resume and S.on_resume()", "S.on_resume and S.on_resume(thread)")
+        # Before the game's first line, since it keeps some of what it calls.
+        put("server.luau", 'require("./ground")(S)\n\nreturn S\n', """require("./ground")(S)
+S.timed = require("./timed")(S, {
+	instance_meta = instance_meta, signal_methods = signal_methods, connection_methods = connection_methods,
+	current = function()
+		return current
+	end,
+})
+
+return S
+""")
+        shutil.copy("seen.luau", "timed.luau")
+        with open("seen.luau", "w") as f:
+            f.write("return function(S, sides)\n\treturn function()\n\t\tS.timed(sides)\n\tend\nend\n")
     if os.environ.get("WATCH_WALLS"):
         shutil.copy(os.path.join(HERE, "walls.luau"), ".")
         put("server.luau", "\t\t\tS.sides.frame()\n",
@@ -214,7 +254,8 @@ def luau(args):
     put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
     put(args[-1], "os.clock() - started < 240", "os.clock() - started < 7200")
-    run = subprocess.Popen([real, "--codegen", args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
+    run = subprocess.Popen([real, *([] if timed else ["--codegen"]), args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
+    places = set()
     with open(os.environ["WATCH_RECORD"], "w") as record:
         for line in run.stdout:
             if playing and line.startswith("\1>"):
@@ -226,6 +267,11 @@ def luau(args):
             (record if line[0] == "\1" else sys.stdout).write(line.removeprefix("\1"))
             if line.startswith("\1A"):
                 record.flush()
+            if timed and line.startswith("\1w"):
+                # `rivet test` turns the second of each into a line of the game's own files.
+                for place in set(re.findall(r"\./\w+\.luau:\d+", line)) - places:
+                    places.add(place)
+                    print(f"line {place.replace(':', ' ')} = {place}: here")
     sys.exit(run.wait())
 
 
