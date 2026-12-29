@@ -162,7 +162,7 @@ ok    the ridge hides the other tank until one of them drives up
       Ana: Ana's machine knows of 2
       sent: 641 bytes a second to each of 1 players, most 641, in 29.6 calls a second, over 6.7 s
       sent most: Moves of act 625, News of act 12, count 2
-      Ana's side: 20 Instances, 199 calls heard, 379 sent, 0 lost
+      Ana's side: 20 Instances, 199 calls heard, 380 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 
