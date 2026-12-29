@@ -1,5 +1,5 @@
 [[credit]]
-files = ["art/carbine.rbxm"]
+files = ["art/carbine.rbxm", "art/worn/126498158225711.jpg", "art/worn/129128885073220.jpg", "art/worn/79012202995502.jpg", "art/worn/84690876146085.jpg"]
 name = "The hands of fps animated carbine; the rifle and all the moves are our own"
 maker = "DJMaesen"
 source = "https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87"
@@ -13,6 +13,14 @@ maker = "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Produ
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/worn/108809944876557.jpg", "art/worn/124960065183807.jpg", "art/worn/78749626609417.jpg", "art/worn/86749045747933.jpg"]
+name = "The pictures on the rifle in one's own hands, for our own drawer"
+maker = "Rivet"
+source = "scripts of our own, kept with the project"
+license = "ours"
+taken = "2026-12-29"
 
 [[credit]]
 files = ["others.rivet"]

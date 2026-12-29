@@ -1,0 +1,54 @@
+use arena.{screen}
+use keys.{Keys, Low}
+use view.{gaze}
+
+-- So many degrees to the right and down, over so many seconds.
+client fn turn(right: number, down: number, seconds: number) {
+    var left = seconds
+
+    while left > 0 {
+        let dt = math.min(await task.wait(), left)
+        left -= dt
+        gaze.turn(right * dt / seconds, down * dt / seconds)
+    }
+}
+
+client fn plays() {
+    await press(Keys.climb)
+    await task.wait(2)
+    let from = eye()
+    doing("runs")
+    push(Keys.walk, 0, 1)
+    hold(Keys.run)
+    await task.wait(6)
+    done("they ran", (eye() - from).Magnitude > 40)
+    doing("turns fast")
+    await turn(1080, 0, seconds: 3)
+    hold(Keys.run, down: false)
+    push(Keys.walk, 0, 0)
+    await press(Keys.switch)
+    await task.wait(0.7)
+    doing("empties a magazine")
+    hold(Keys.fire)
+    await task.wait(4)
+    done("the magazine is empty", (screen.own()?.own().rifle.rounds ?? 9) == 0)
+    hold(Keys.fire, down: false)
+    doing("reloads")
+    await press(Keys.reload)
+    let since = os.clock()
+
+    while not ((screen.own()?.own().rifle.rounds ?? 0) > 20) and os.clock() - since < 7 {
+        await task.wait()
+    }
+
+    done("a new magazine is in", (screen.own()?.own().rifle.rounds ?? 0) > 20)
+    await task.wait(0.5)
+    doing("opens and closes the map")
+    await press(Keys.map)
+    await task.wait(1.5)
+    await press(Keys.map)
+    await task.wait(1.5)
+    doing("lies down and looks round")
+    await press(Low.prone)
+    await turn(360, 0, seconds: 5)
+}

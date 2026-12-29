@@ -6,7 +6,8 @@
 
 The game runs on Rivet's stand-in server, as its tests do, with one player whose hands a program moves. What that
 player's side holds is written down ten times a second (`watch/seen.luau`) and drawn (`watch/draw.js`): farm.mp4 is the
-film, farm.jpg one picture every five seconds, and farm.txt what the screen said and when.
+film, farm.jpg one picture every five seconds, and farm.txt what the screen said and when. Single pictures (`--six`,
+`--job`) are drawn by our own drawer (`look/`), larger and nearer to Roblox's.
 
 `--play first` is `tools/watch/<game>-first.rivet`: a file of the game's own that plays it as somebody new does, and
 reads only what the screen says. It begins by itself, in a `client` block, and may `use` any name of the game's files,
@@ -37,6 +38,7 @@ from copied import copy_game
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
 
 import job as jobs
+from look import Drawing
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
@@ -140,6 +142,10 @@ BEGINS = """			if S.from_now then
 PATIENCE = 180
 
 
+def luau_list(numbers):
+    return "nil" if numbers is None else "{ " + ", ".join(f"{n:g}" for n in numbers) + " }"
+
+
 def put(path, old, new):
     text = open(path).read()
     if text.count(old) != 1:
@@ -170,8 +176,8 @@ def luau(args):
         put("server.luau", "local function say(line: string)\n", SAID)
         put("server.luau", "\t\t\tS.sides.frame()\n", BEGINS + "\t\t\tS.sides.frame()\n")
         with open("job.luau", "w") as f:
-            f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'}, bare = {str(bool(asked.get('bare'))).lower()} }}\n")
-        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.eye, S.from, S.bare = require("./job").eye, require("./job").from, require("./job").bare\n')
+            f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'}, bare = {str(bool(asked.get('bare'))).lower()}, asked = {luau_list(asked.get('looks'))} }}\n")
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nlocal job = require("./job")\nS.eye, S.from, S.bare, S.asked = job.eye, job.from, job.bare, job.asked\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -180,6 +186,8 @@ def luau(args):
     with open(os.environ["WATCH_RECORD"], "w") as record:
         for line in run.stdout:
             (record if line[0] == "\1" else sys.stdout).write(line.removeprefix("\1"))
+            if line.startswith("\1A"):
+                record.flush()
     sys.exit(run.wait())
 
 
@@ -251,11 +259,17 @@ def faults_in(record, folder):
     return faults.find(record, models(folder))
 
 
+def homes(folder):
+    """Where the files of a game lie: its kits' folders, and its own."""
+    wears = os.path.join(folder, "rivet.toml")
+    kits = re.findall(r'"(/[^"]*)"', open(wears).read()) if os.path.exists(wears) else []
+    return [*filter(os.path.isdir, kits), folder]
+
+
 def models(folder):
     """The .glb behind each model an asset struct names, by where Rivet keeps it: the game's own, and its kits'."""
-    out, wears = {}, os.path.join(folder, "rivet.toml")
-    kits = re.findall(r'"(/[^"]*)"', open(wears).read()) if os.path.exists(wears) else []
-    for home in [*filter(os.path.isdir, kits), folder]:
+    out = {}
+    for home in homes(folder):
         for name in sorted(os.listdir(home)):
             if name.endswith(".rivet"):
                 code = open(os.path.join(home, name)).read()
@@ -285,39 +299,41 @@ def play_it(folder, record):
 
 def moments(record, starts):
     """When each look was, in which the thing the camera goes with was missing, and at which second 0 of a request is:
-    None if its words never came."""
-    times, missing, zero = [], set(), None if starts else 0.0
+    None if its words never came. And which look each asked one is."""
+    times, missing, zero, asked = [], set(), None if starts else 0.0, {}
     for line in open(record, errors="replace"):
         if line.startswith("T\t"):
             times.append(float(line.split("\t")[1]))
         elif line.startswith("N"):
             missing.add(len(times) - 1)
+        elif line.startswith("A\t"):
+            asked[int(line.split("\t")[1])] = len(times) - 1
         elif zero is None and line.startswith("O\t") and starts in line:
             zero = times[-1] if times else 0.0
-    return times, missing, zero
+    return times, missing, zero, asked
 
 
-def stills(job, record, folder, out, times, missing, zero):
-    """Draws a request's six moments, and says which of them show nothing: those it asks for, and those between them."""
+def stills(job, record, folder, out, times, missing, zero, asked, drawn):
+    """A request's six moments in one picture, and which of them show nothing: those it asks for, and those between them."""
     import faults
 
-    asked = [min(range(len(times)), key=lambda i: abs(times[i] - zero - at)) for at in job.six()]
-    with open(folder + ".json", "w") as f:
-        json.dump({"record": record, "models": models(folder), "stills": asked, "zero": zero}, f)
-    subprocess.run(["node", os.path.join(HERE, "draw.js"), folder + ".json"], check=True)
-    shots = [os.path.join(record + ".shots", f"{i:06d}.jpg") for i in asked]
+    shots = [os.path.join(record + ".shots", f"{one['n']}.jpg") for one in drawn]
+    # Each of them as it was drawn, beside the picture of all.
+    apart = os.path.splitext(out)[0]
+    shutil.rmtree(apart, ignore_errors=True)
+    shutil.copytree(record + ".shots", apart)
     lay = "".join(f"[{k}]scale=640:-1[a{k}];" for k in range(len(shots)))
     lay += "".join(f"[a{k}]" for k in range(len(shots))) + f"xstack=inputs={len(shots)}:fill=black:layout="
     lay += "|".join(f"{k % 3 * 644}_{k // 3 * 364}" for k in range(len(shots)))
     subprocess.run(["ffmpeg", "-v", "error", "-y", *[a for s in shots for a in ("-i", s)], "-filter_complex", lay,
                     "-frames:v", "1", "-q:v", "3", out], check=True)
-    zeroed = {i: f"{times[i] - zero:.1f}" for i in asked}
+    zeroed = {i: f"{times[i] - zero:.1f}" for i in asked.values()}
     wrong, more = [], []
-    if gone := [zeroed[i] for i in asked if i in missing]:
+    if gone := [zeroed[i] for i in asked.values() if i in missing]:
         wrong.append(f"No `{job.on}` is on the player's side at {', '.join(gone)} s: the camera stays with the game.")
-    seen, boxes = faults.stills(record, models(folder), {times[i] for i in asked}, job.on, job.far)
+    seen, boxes = faults.stills(record, models(folder), {times[i] for i in asked.values()}, job.on, job.far)
     more += [f"`{one}` is drawn as a box, since its shape isn't here: what it hides may be seen on the PC." for one in sorted(boxes)]
-    for look in json.load(open(record + ".light")):
+    for look in drawn:
         said = seen.get(look["t"], [])
         if look["light"] < 0.02:
             said = ["it is black."]
@@ -325,20 +341,24 @@ def stills(job, record, folder, out, times, missing, zero):
             said = ["nothing but one flat colour is before the camera."]
         # What nobody asked for may be black: a film of a start is, at first.
         where = wrong if any(abs(look["t"] - zero - at) < 0.06 for at in job.stills) else more
-        where += [f"The still at {zeroed[look['i']]} s: {one}" for one in said]
+        where += [f"The still at {zeroed[asked[look['n']]]} s: {one}" for one in said]
     return wrong, more
 
 
 def check(job, game, play, out):
     """Plays a request here and draws its stills. What is wrong with it, and what whoever sends it should know."""
     skip, notes = set(), []
-    os.environ["WATCH_JOB"] = json.dumps({"eye": job.eye, "from": job.starts})
+    looks = None if job.runs else job.six()
+    os.environ["WATCH_JOB"] = json.dumps({"eye": job.eye, "from": job.starts, "looks": looks})
     while True:
         folder = copy_of(game, play, 0, job=job, skip=skip)
         record = folder + ".seen"
         if os.path.exists(record):
             os.remove(record)
+        # The drawing begins with the game: each look is drawn while the game goes on to the next.
+        drawing = Drawing(record, homes(folder), models(folder), record + ".shots") if looks else None
         said = play_it(folder, record)
+        drawn, unknown = drawing.end() if drawing else ([], [])
         unbound = set(re.findall(r"no action is bound to `\.(\w+)`", said)) - skip
         if not unbound:
             break
@@ -350,7 +370,7 @@ def check(job, game, play, out):
             notes.append(f"The key {key} was not pressed here: no `input struct` names it, so the game reads it by hand.")
     if not os.path.exists(record) or os.path.getsize(record) == 0:
         return ["The player's side didn't run:\n" + ran_not(said)], notes
-    times, missing, zero = moments(record, job.starts)
+    times, missing, zero, asked = moments(record, job.starts)
     if zero is None:
         return [f"The output never says \"{job.starts}\" within {PATIENCE} s."], notes
     wrong = []
@@ -366,7 +386,12 @@ def check(job, game, play, out):
     if times[-1] - zero < job.until - 0.5:
         wrong.append(f"The game stopped at {times[-1] - zero:.1f} s, before {job.until:g} s:\n" + ran_not(said))
     elif not job.runs:
-        dark, more = stills(job, record, folder, out, times, missing, zero)
+        dark, more = stills(job, record, folder, out, times, missing, zero, asked, drawn)
+        more += [f"Not drawn, since its file isn't here: {one}." for one in unknown]
+        # What `seen.luau` couldn't write down.
+        with open(record, errors="replace") as lines:
+            lost = dict.fromkeys(line[2:].strip().replace("\t", ": ", 1) for line in lines if line.startswith("!\t"))
+        more += [f"Not written down, so not drawn: {one}" for one in lost]
         wrong += dark
         notes += more
     if job.starts:
@@ -635,7 +660,8 @@ def main():
     # Two may run at once, also of one game.
     global CACHE
     CACHE = os.path.join(CACHE, f"run-{os.getpid()}")
-    atexit.register(shutil.rmtree, CACHE, ignore_errors=True)
+    if not os.environ.get("WATCH_KEEP"):
+        atexit.register(shutil.rmtree, CACHE, ignore_errors=True)
     os.makedirs(CACHE)
     if ask.six is not None:
         return six(ask, game)

@@ -1,0 +1,126 @@
+//! What lies over the picture: signs in the world, and the player's screen, both laid out by the stand-in as Roblox does.
+//! Roblox's own letters aren't free: Figtree stands in for them, as wide as theirs would be.
+
+use crate::scene::{Scene, Sign};
+use image::RgbaImage;
+use resvg::{tiny_skia, usvg};
+use std::sync::Arc;
+
+pub struct Words {
+    with: usvg::Options<'static>,
+}
+
+/// A picture, how far each of its points is from the eye, and by how much it is larger than the player's screen.
+struct Page<'a> {
+    picture: &'a mut RgbaImage,
+    far: Option<&'a [f32]>,
+    larger: f32,
+}
+
+impl Words {
+    pub fn new() -> Words {
+        let mut fonts = usvg::fontdb::Database::new();
+        for font in [
+            include_bytes!("../fonts/Figtree_400Regular.ttf").as_slice(),
+            include_bytes!("../fonts/Figtree_500Medium.ttf"),
+            include_bytes!("../fonts/Figtree_600SemiBold.ttf"),
+            include_bytes!("../fonts/Figtree_700Bold.ttf"),
+            include_bytes!("../fonts/Figtree_800ExtraBold.ttf"),
+        ] {
+            fonts.load_font_data(font.to_vec());
+        }
+        // For every font that isn't here.
+        fonts.set_sans_serif_family("Figtree");
+        fonts.set_serif_family("Figtree");
+        fonts.set_monospace_family("Figtree");
+        fonts.set_cursive_family("Figtree");
+        fonts.set_fantasy_family("Figtree");
+        Words {
+            with: usvg::Options {
+                font_family: "Figtree".into(),
+                fontdb: Arc::new(fonts),
+                ..Default::default()
+            },
+        }
+    }
+
+    /// Lays a scene's words over its picture. `far` is needed only by a sign that something may stand before.
+    pub fn over(
+        &self,
+        scene: &Scene,
+        picture: &mut RgbaImage,
+        far: Option<&[f32]>,
+    ) -> Result<(), String> {
+        let larger = picture.width() as f32 / scene.size[0].max(1.);
+        let mut page = Page {
+            picture,
+            far,
+            larger,
+        };
+        let mut signs: Vec<&Sign> = scene.signs.iter().collect();
+        signs.sort_by(|a, b| b.far.total_cmp(&a.far));
+        for sign in signs {
+            let behind = (!sign.on_top).then_some(sign.far);
+            self.lay(&mut page, &sign.svg, sign.at, behind)?;
+        }
+        self.lay(&mut page, &scene.screen, [0., 0.], None)
+    }
+
+    /// Lays one page of words over a picture of the same size.
+    pub fn write(&self, picture: &mut RgbaImage, svg: &str) -> Result<(), String> {
+        let mut page = Page {
+            picture,
+            far: None,
+            larger: 1.,
+        };
+        self.lay(&mut page, svg, [0., 0.], None)
+    }
+
+    fn lay(
+        &self,
+        page: &mut Page,
+        svg: &str,
+        at: [f32; 2],
+        behind: Option<f32>,
+    ) -> Result<(), String> {
+        if svg.is_empty() {
+            return Ok(());
+        }
+        let tree = usvg::Tree::from_str(svg, &self.with)
+            .map_err(|e| format!("words that can't be read: {e}"))?;
+        let k = page.larger;
+        let (left, top) = ((at[0] * k).floor(), (at[1] * k).floor());
+        let size = tree.size();
+        let (wide, high) = (
+            (size.width() * k).ceil() as u32 + 1,
+            (size.height() * k).ceil() as u32 + 1,
+        );
+        let Some(mut own) = tiny_skia::Pixmap::new(wide, high) else {
+            return Ok(());
+        };
+        let put = tiny_skia::Transform::from_scale(k, k)
+            .post_translate(at[0] * k - left, at[1] * k - top);
+        resvg::render(&tree, put, &mut own.as_mut());
+        let (long, tall) = page.picture.dimensions();
+        for (i, p) in own.pixels().iter().enumerate() {
+            let (x, y) = (
+                left as i64 + (i as u32 % wide) as i64,
+                top as i64 + (i as u32 / wide) as i64,
+            );
+            if p.alpha() == 0 || x < 0 || y < 0 || x >= long as i64 || y >= tall as i64 {
+                continue;
+            }
+            if let (Some(sign), Some(far)) = (behind, page.far)
+                && far[(y * long as i64 + x) as usize] < sign - 0.05
+            {
+                continue;
+            }
+            let under = page.picture.get_pixel_mut(x as u32, y as u32);
+            let rest = 255 - p.alpha() as u32;
+            for (c, own) in under.0.iter_mut().zip([p.red(), p.green(), p.blue()]) {
+                *c = (own as u32 + *c as u32 * rest / 255).min(255) as u8;
+            }
+        }
+        Ok(())
+    }
+}

@@ -104,7 +104,12 @@ in how many frames the camera stood where it should: a picture counts only if th
 local Run = game:GetService("RunService")
 local want, camera, watch = nil, nil, nil
 local frames, held, said = 0, 0, 0
+-- Worked out again each time: a game moves its things while it draws, and what goes with one must not lag behind it.
+local function look()
+	return eye(workspace, CFrame, Vector3, time()) or nil
+end
 local function hold()
+	want = look()
 	if want and camera then
 		if camera.CFrame ~= want then
 			camera.CFrame = want
@@ -122,11 +127,11 @@ Run:BindToRenderStep("RivetFilm", 10000, function()
 		end
 		watch = camera and camera.Changed:Connect(hold)
 	end
-	want = eye(workspace, CFrame, Vector3, time()) or nil
 	hold()
 end)
 Run.PreRender:Connect(hold)
-Run.Heartbeat:Connect(function()
+Run.PreAnimation:Connect(function()
+	want = look()
 	if want and camera then
 		frames += 1
 		local at = camera.CFrame
@@ -456,8 +461,9 @@ Camera: the six of {game}
 Question: do the six pictures show what the list says?
 Again: every build gets the same six pictures, to lie beside the last build's.
 
-No film, and no key or mouse. A window at 1920 by 1080, graphics level 21, one player, no delay, nothing saved, nothing
-published. It may run beside others.
+No film, and no key or mouse. Normal Studio with its window open, never the headless one, which draws otherwise. Its view
+2560 by 1440, as large as the owner's app (`anvil/app/app-3.md`, "Before every round"), graphics level 21, one player, no
+delay, nothing saved, nothing published. It may run beside others. Say which Studio it was, and its version.
 
 Six pictures of the whole view of the game, as sharp as the PC gives them, named `135-{game}-{version}-1.jpg` to `-6.jpg`.
 The seconds count from when the player joined, as `time()` says on the client. Each camera stands from two seconds before

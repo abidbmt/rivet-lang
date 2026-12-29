@@ -350,17 +350,21 @@ fn flies(at: Vector3, speed: number) -> [number] {
 }
 
 test("a thin wall stops what flies fast") {
-    for speed in [100, 400, 1600] {
-        let rows: [[number]] = []
+    let rows: [[number]] = []
 
-        for at in places() {
-            spawn {
-                rows.push(await flies(at, speed))
+    for at in places() {
+        spawn {
+            let stopped: [number] = []
+
+            for speed in [100, 400, 1600] {
+                stopped.push((await flies(at, speed))[1])
             }
-        }
 
-        await say("of 20 that fly {speed} studs a second, stopped", rows)
+            rows.push(stopped)
+        }
     }
+
+    await say("stopped of 20 that fly 100, 400 and 1,600 studs a second", rows)
 }
 
 fn rolls(at: Vector3) -> [number] {
