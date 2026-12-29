@@ -614,6 +614,47 @@ test("who a player hits on the screen is who the server says they hit") {
     }
 }
 
+-- With `--ping 40 --pause 300` the line stops six times in this minute, and 133 of 200 counted when a stop spoiled the shots after it too.
+test("of two hundred shots that hit on the screen 97 of 100 count, also when the line stops now and then") {
+    let ana = await join("Ana")
+    let bot = dummy(-14, 21, strafes: true)
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    let first = hits.len()
+    bot.kept().health = 1000000
+
+    for _ in 1..4 {
+        man.own().rifle.rounds = 200
+        shoot_at(ana, bot.id, 50, true)
+        await task.wait(14)
+    }
+
+    let (_, saw) = await shots_here(ana)
+    let there: [int: bool] = [:]
+    let here: [int: bool] = [:]
+
+    for hit in hits {
+        if hit.of == man.id and hit.who == bot.id {
+            there[hit.number] = true
+        }
+    }
+
+    for hit in saw {
+        if hit.who == bot.id {
+            here[hit.number] = true
+        }
+    }
+
+    var both = 0
+
+    for (number, _) in here {
+        both += if there[number] == true { 1 } else { 0 }
+    }
+
+    print("{here.len()} hit on the screen, {both} of them on the server too, which has {hits.len() - first}")
+    expect(here.len() >= 195 and both * 100 >= here.len() * 97)
+}
+
 -- The screen flies a bullet from the frame it leaves in, so a step later on the server would meet people elsewhere.
 test("a bullet flies in the step it is fired in, on the server as on the screen") {
     let ana = await join("Ana")

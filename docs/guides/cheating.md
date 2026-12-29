@@ -216,6 +216,8 @@ In our shooter somebody went down behind a wall fifty times, and we counted who 
 
 The 11 fights are within chance. To choose your own number, take the farthest player you want to be fair to, there and back, in steps, and add 6: their screen is that old. For 200 ms that is 12 and 6. We tried 12 as well, and there a careful shot from 200 ms needed two thirds more rounds.
 
+**One who stops their own line** gains little. The server waits for their hands as for anybody's, up to 0.3 seconds. After a second of that in all it waits for a tenth of the time at most, and nobody is hit by what is longer ago than `oldest` for it. What stays: who holds back what they send, on purpose, for a third of a second, does those steps in a tenth. They are through a gap that takes 0.3 seconds in 0.1, and have fired three times 0.05 seconds after they are first seen, where an honest player needs 0.23. Once a second is used up they can do that every three seconds. Before, they stood in the gap for all to see. A swing can be seen for up to 0.3 seconds less, and `at.reach` gives who is struck their time ([A blow from outside](../../framework/act.md#a-blow-from-outside)).
+
 Leave `oldest` out where a late shot does no harm, such as players together against the game's own enemies.
 
 ## 5. What does leaving cost?

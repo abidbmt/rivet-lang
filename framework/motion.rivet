@@ -685,6 +685,9 @@ pub struct RivetMoment {
     -- How many steps behind the newest word there could be, in whole steps so that it seldom changes.
     behind: number = 0
 
+    -- And how many it may be behind what comes neither quick nor slow.
+    room: number = math.huge
+
     -- The lateness of a message that is neither quick nor slow.
     usual: number = 0
     started: bool = false
@@ -751,7 +754,7 @@ pub struct RivetMoment {
         }
 
         if self.started {
-            self.shown.follow(self.time - self.behind + self.nearer, steps)
+            self.shown.follow(self.time - math.min(self.behind, self.usual + self.room) + self.nearer, steps)
         }
 
         self.shown.at

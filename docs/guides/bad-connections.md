@@ -449,15 +449,9 @@ Use `@latest` only for a value where the next one makes the last one old. Someth
 
 An answer from the server takes a trip there and back. For a purchase, "..." is fine. For a dash or a shot it feels broken, so the player's own screen must act first and the server decide after. That is [`rivet.act`](at-once.md), and it does the rest of this page for you: presses that come late or twice, going back when the server disagrees, other players [drawn smoothly](others-move.md) between messages that don't come evenly.
 
-One more thing changes when you are far away: you shoot at where someone was. `rivet.act` knows what the shooter's screen showed, `at.seen(other)` and `at.place(other)`, and judges the hit by that. It has a price, paid by whoever was hit: they can be hit just after they reach cover. So a game sets how far back it looks. In [the farm](../../examples/farm/harm.rivet), a fight with rifles, it is never more than a fifth of a second:
+One more thing changes when you are far away: you shoot at where someone was. `rivet.act` knows what the shooter's screen showed, `at.seen(other)` and `at.place(other)`, and judges the hit by that. It has a price, paid by whoever was hit: they can be hit just after they reach cover. So a game says how far back that goes. In [the farm](../../examples/farm/arena.rivet), a fight with rifles, it is three tenths of a second, `Rules(oldest: 18)`: who has reached cover is safe after that, however bad the shooter's line is ([how to choose it](cheating.md#4-how-old-may-a-shot-be)).
 
-```rivet,piece
--- A shot is judged by what the shooter's screen showed, but never by what is longer ago than this, in steps: who
--- has reached cover is safe a fifth of a second later.
-let LATEST = 12
-
-let moment = math.max(math.min(at.view + AHEAD, at.tick - 1), at.tick - LATEST)
-```
+And when a player's line stops for a moment, what they did in it isn't lost: their things wait on the server for up to 0.3 seconds, and do it when it arrives ([what that costs](../../framework/act.md#limits)).
 
 ## Where to go next
 

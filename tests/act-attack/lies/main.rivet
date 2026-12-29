@@ -200,6 +200,50 @@ test("a claim to have seen him longer ago") {
     }
 }
 
+test("a machine that stops its own line") {
+    let ana = await join("Ana")
+
+    -- It holds back all it says for so many steps, in every so many.
+    for (long, each) in [(18, 18), (18, 40), (18, 200), (18, 400), (60, 80), (3, 4)] {
+        let r = rig(ana)
+        r.run(600)
+        let held: [string] = []
+        let send = r.screen.send
+        var now = 0
+
+        r.screen.send = |text| held.push(text)
+
+        r.machine = || {
+            now += 1
+
+            -- It doesn't run ahead to make up for it, as an honest one would.
+            r.screen.doubted = r.screen.at.tick + 10
+
+            if now % each >= math.min(long, each - 1) {
+                for text in held {
+                    send(text)
+                }
+
+                held.clear()
+            }
+        }
+
+        r.run(1200)
+        var late = 0
+        var most = 0
+
+        for _ in 1..3600 {
+            r.run(1)
+            let behind = r.server.at.tick - r.server.viewer_of(ana)!.ran
+            late += if behind > 0 { 1 } else { 0 }
+            most = math.max(most, behind)
+        }
+
+        print("{long} of {each} steps held back: she is behind in {string.format("%.0f", late / 36)}% of all steps, by {most} at most")
+        expect(late < 3600 * 0.15 and most <= 18)
+    }
+}
+
 -- The bytes of hands: how many steps ago she holds all of, 255 for none, and the step, then for each step
 -- before it how far behind the screen was, the press's count and age, and which way she walks.
 fn bytes(tick: int, behind: number, count: int, age: int, walk: number, steps: int = 1, again: bool = false, holds: int = 255) -> string {

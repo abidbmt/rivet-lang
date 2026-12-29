@@ -226,7 +226,7 @@ test("a frame in which no time passed draws nothing") {
 test("a hole in the sending") {
     let ana = await join("Ana")
 
-    for hole in [3, 5, 8, 12, 40] {
+    for hole in [3, 5, 8, 12, 18, 40, 60] {
         let r = rig(ana)
         let one = r.server.add(ana)
         r.run(200)
@@ -239,11 +239,12 @@ test("a hole in the sending") {
         r.screen.send = send
         r.run(200)
 
-        -- After 0.3 s the press no longer counts, and hers is put right.
-        expect(one.near.acts == (if hole < 18 { 1 } else { 0 }))
+        -- Her steps wait for 0.3 s, and what was lost is told again. A press counts for 0.3 s more, and then hers is put
+        -- right.
+        expect(one.near.acts == (if hole <= 40 { 1 } else { 0 }))
         expect(r.own().acts == one.near.acts)
         expect(r.heard.len() == 1)
-        expect(r.screen.backs > backs or hole <= 5)
+        expect((r.screen.backs > backs) == (hole > 18))
     }
 }
 
@@ -940,7 +941,13 @@ struct Crowd {
 
     fn note(self) {
         for thing in self.server.at.things() {
-            self.log[thing.id * 100000 + self.server.at.tick] = (thing.near.x, thing.near.marks, thing.near.name)
+            let ran = if thing.player == self.screen.me { self.server.viewer_of(self.screen.me)!.ran } else { self.server.at.tick }
+            self.log[thing.id * 100000 + ran] = (thing.near.x, thing.near.marks, thing.near.name)
+
+            -- While hers waits for her hands, it is told of one step more than once, and moved here each time.
+            if ran < self.server.at.tick {
+                self.log.remove(thing.id * 100000 + ran)
+            }
         }
     }
 

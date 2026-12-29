@@ -558,6 +558,12 @@ struct RivetTape[N, O, K, H] {
 
     -- It told an event in this step.
     soon: bool = false
+
+    -- What its player's screen showed as it told one, others and what runs at the present, and in which step. A player
+    -- whose line stopped does several steps in one, and who shot is looked at as they saw it then.
+    told: int = -1
+    view: number = 0
+    present: number = 0
 }
 
 -- What a step's event was: how many steps ago the others were on the screen of whoever told it goes along.
@@ -845,8 +851,9 @@ pub struct Witness[N, O, K, H, E] {
 
         if tape.thing.player != nil {
             if let viewer = self.host.viewer_of(tape.thing.player) {
-                behind = tick - viewer.view
-                ahead = tick - viewer.present
+                let told = tape.told == tick
+                behind = tick - if told { tape.view } else { viewer.view }
+                ahead = tick - if told { tape.present } else { viewer.present }
             }
         }
 
@@ -945,7 +952,7 @@ pub struct Witness[N, O, K, H, E] {
 
     -- An event, as it is told in a step.
     fn hears(self, of: int, what: E) {
-        let tick = self.host.at.tick
+        let tick = self.host.at.newest()
         let name: [string] = []
         let shape = shape_of(what, what, name)
         let text = if fields_of(what) == nil { name_of(what) } else { name.join(" ") }
@@ -966,8 +973,16 @@ pub struct Witness[N, O, K, H, E] {
         kind!.used = block
         self.widen(shape.count)
 
+        let viewer = self.host.viewer_of(self.host.at.by_id[of]?.player)
+
         if let tape = self.of[of] {
             tape.soon = true
+
+            if let viewer = viewer {
+                tape.told = tick
+                tape.view = viewer.view
+                tape.present = viewer.present
+            }
         }
 
         let row = self.row
@@ -982,7 +997,6 @@ pub struct Witness[N, O, K, H, E] {
 
         let b = self.events
         let from = self.events_size
-        let viewer = self.host.viewer_of(self.host.at.by_id[of]?.player)
         var at = write_int(b, from + 5, of)
         at = write_int(b, at, whole(if let viewer = viewer { tick - viewer.view } else { 1 }))
 

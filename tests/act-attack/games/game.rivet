@@ -293,7 +293,7 @@ pub fn ridden(one: One) -> int? {
 }
 
 -- `together`: every screen runs all cars, and they push each other.
-pub fn rules(reach: number, nearer: int, careful: bool, together: bool) -> Ways {
+pub fn rules(reach: number, nearer: int, careful: bool, together: bool, oldest: int = 62, waits: int = 18) -> Ways {
     Rules(
         near: Near(),
         own: Own(),
@@ -305,5 +305,7 @@ pub fn rules(reach: number, nearer: int, careful: bool, together: bool) -> Ways 
         reach: reach,
         nearer: nearer,
         careful: careful,
+        oldest: oldest,
+        waits: waits,
     )
 }

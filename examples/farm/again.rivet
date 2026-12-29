@@ -98,12 +98,12 @@ arena.overheard.push(|_, noise| {
         let man = arena.at.thing(of) ?? return
 
         if not dead {
-            man.kept().hurt = (arena.at.tick, part.called(), by)
+            man.kept().hurt = (arena.at.newest(), part.called(), by)
         } else {
             let (tick, where, whose) = man.kept().hurt
 
             deaths.push(Killed(
-                tick: arena.at.tick,
+                tick: arena.at.newest(),
                 victim: of,
                 shooter: by,
                 number: number,

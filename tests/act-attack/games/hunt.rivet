@@ -60,6 +60,8 @@ pub struct Plan {
     nearer: int = 0
     careful: bool = false
     together: bool = false
+    oldest: int = 62             -- how far back the server goes along with a screen
+    waits: int = 18              -- how long the server waits for a player's hands
     takes_back: bool = false     -- its screens take back what they told and the server never did
     seconds: number = 5
     acts: [Act] = []
@@ -101,6 +103,8 @@ pub fn plan_of(seed: int) -> Plan {
         nearer: pick(random, [0, 0, 0, 4]),
         careful: random.NextNumber() < 0.15,
         together: random.NextNumber() < 0.35,
+        oldest: [62, 18, 5, 1, 62][seed % 5 + 1],
+        waits: [18, 0, 18, 6][seed // 5 % 4 + 1],
         takes_back: seed % 2 == 0,
         seconds: between(random, 2, 7),
     )
@@ -237,6 +241,12 @@ struct Game {
     world: World
     random: Random
     shots: [int: [int: Was]] = [:]
+
+    -- At which steps whose things waited for their hands, by ten times the step and who, and how often a screen's own
+    -- things were looked at in the calm, and couldn't be since they waited.
+    waited: [int: bool] = [:]
+    known: [int] = [0, 0, 0]
+    unknown: [int] = [0, 0, 0]
     calm: bool = false
 
     -- How long the server stood still last, and until when.
@@ -353,7 +363,7 @@ struct Game {
 
     fn made(self) -> Ways {
         let plan = self.plan
-        rules(plan.reach, plan.nearer, plan.careful, plan.together)
+        rules(plan.reach, plan.nearer, plan.careful, plan.together, plan.oldest, plan.waits)
     }
 
     fn spawn_one(self, car: bool) {
@@ -551,6 +561,12 @@ struct Game {
         }
 
         self.shots[tick - 1] = shot
+
+        for (who, player) in self.players.enumerate() {
+            if (server.viewer_of(player)?.ran ?? tick) < tick - 1 {
+                self.waited[(tick - 1) * 10 + who] = true
+            }
+        }
     }
 
     fn drawn(self, seat: Sitter) {
@@ -905,6 +921,14 @@ fn look_own(game: Game, seat: Sitter, one: One) {
     let was = game.shot_of(tick, one.id) ?? return
     let mine = one.track.memories[tick] ?? return
 
+    -- What it was there is what this side had some steps before.
+    if game.waited[tick * 10 + who] == true {
+        game.unknown[who] += 1
+        return
+    }
+
+    game.known[who] += 1
+
     -- A car that every screen runs.
     if one.player != seat.player {
         if let found = apart(was.near, mine.near) {
@@ -1011,6 +1035,10 @@ fn judge(game: Game) {
 
         let more = screen.backs - game.backs[who]
 
+        if game.known[who] == 0 and game.unknown[who] > 0 {
+            game.fault("her own things wait for good: player {who}")
+        }
+
         if game.checked[who] == 0 {
             game.fault("nothing to look at: shown {math.floor(screen.shown)}, the server {server.at.tick}, player {who}")
         } else if more > 6 and not game.pushed[who] {
@@ -1083,7 +1111,7 @@ fn grown(game: Game, seat: Sitter, who: int) {
 -- Plays a plan through, and gives what was wrong.
 pub fn play(plan: Plan, players: [Player]) -> string? {
     let random = Random.new(plan.seed)
-    let act = rules(plan.reach, plan.nearer, plan.careful, plan.together)
+    let act = rules(plan.reach, plan.nearer, plan.careful, plan.together, plan.oldest, plan.waits)
     let server = host(act)
     let machine = Machine(fps: 60, uneven: plan.uneven / 2, work: |dt| server.frame(dt))
     let world: World = Table(server: server, machine: machine, random: random)

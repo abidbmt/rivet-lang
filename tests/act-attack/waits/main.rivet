@@ -1,0 +1,1042 @@
+use rivet.act.{host, screen_of, Host, Press, Rules, Screen, Since, Step, Thing, Until}
+use rivet.sending.{Sending}
+use rivet.witness.{scene_of, witness_of, ScenePiece}
+use wire.{Wire, connect}
+
+-- A player's line stops for up to 0.3 s, their things wait for their hands on the server, and do those steps when the
+-- hands are here. Here is what that must leave alone: everybody and everything else.
+
+pub struct Near {
+    role: Role = .Soldier
+    x: number = 0
+
+    -- Steps done, presses that came to something, and how often others were hit by them.
+    steps: int = 0
+    acts: int = 0
+    hits: int = 0
+
+    -- Since a blow: a grunt at once, a fall 0.05 s later, no legs until it is over.
+    struck: bool = false
+    hurt: Since = Since()
+    stun: Until = Until()
+    grunts: int = 0
+    falls: int = 0
+    stunned: int = 0
+
+    -- A reload, how many came to their end, and the steps that each took.
+    reload: Since = Since()
+    loading: bool = false
+    loaded: int = 0
+    began: int = 0
+    took: int = 0
+}
+
+pub struct Own {
+    n: int = 0
+}
+
+pub struct Kept {
+    n: int = 0
+}
+
+pub struct Hands {
+    go: Press = Press(keep: 0.3)
+    load: Press = Press(keep: 0.3)
+    walk: number = 0
+    aim: number = 0
+}
+
+pub enum Role {
+    Soldier
+    Ball
+    Car
+}
+
+pub enum Sound {
+    Did(of: int, n: int)
+}
+
+type One = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Sound]
+type Arena = Host[Near, Own, Kept, Hands, Sound]
+
+fn step(one: One) {
+    let near = one.near
+    near.steps += 1
+
+    if near.stun.runs() {
+        near.stunned += 1
+    }
+
+    let (hurt, begins) = near.hurt.phase(0.05, 0.2)
+
+    if near.struck and begins {
+        near.grunts += if hurt == 1 { 1 } else { 0 }
+        near.falls += if hurt == 2 { 1 } else { 0 }
+    }
+
+    if near.role != .Soldier {
+        near.x += 1
+        return
+    }
+
+    near.x += one.hands.walk
+
+    if one.hands.load.take() {
+        near.loading = true
+        near.reload = Since()
+        near.reload.start()
+        near.began = near.steps
+    }
+
+    if near.loading and near.reload.age() >= 0.1 {
+        near.loading = false
+        near.loaded += 1
+        near.took = math.max(near.took, near.steps - near.began)
+    }
+}
+
+fn rules(does: fn(One, Now) = |_, _| {}, oldest: int = 62, waits: int = 18) -> Rules[Near, Own, Kept, Hands, Sound] {
+    Rules(
+        near: Near(),
+        own: Own(),
+        kept: Kept(),
+        hands: Hands(),
+        step: |one, at| {
+            step(one)
+
+            if one.near.role == .Soldier and one.hands.go.take() {
+                one.near.acts += 1
+                at.tell(.Did(one.id, one.near.acts))
+                does(one, at)
+            }
+        },
+        careful: false,
+        place: |one| CFrame(one.near.x, 0, 0),
+        kind: |one| if one.near.role == .Car { .Vehicle } else { .Person },
+        oldest: oldest,
+        waits: waits,
+    )
+}
+
+struct Rig {
+    wire: Wire
+    server: Arena
+    screen: Screen[Near, Own, Kept, Hands, Sound]
+
+    -- A frame of her machine takes so many steps.
+    fn run(self, steps: int, each: fn(int) = |_| {}, frame: int = 1) {
+        for n in 1..steps {
+            each(n)
+            let time = self.wire.now
+            self.server.turn()
+            self.wire.deliver(time + 1 / 60)
+
+            if n % frame == 0 {
+                self.screen.frame(frame / 60)
+            }
+        }
+    }
+
+    fn stop(self, steps: int) {
+        self.wire.stopped = self.wire.now + steps / 60
+    }
+
+    -- How many steps her soldier is behind the server.
+    fn late(self, one: One) -> int {
+        self.server.at.tick - one.made - one.near.steps
+    }
+}
+
+fn rig(player: Player, act: Rules[Near, Own, Kept, Hands, Sound], ping: number = 0.1) -> Rig {
+    let server = host(act)
+    let screen = screen_of(act, player, |_| {})
+    let wire = Wire(ping: ping)
+    connect(wire, server, screen)
+    Rig(wire: wire, server: server, screen: screen)
+}
+
+test("whom she hits in a stop falls when they would, and is held for as long") {
+    let ana = await join("Ana")
+
+    for stop in [0, 10, 14, 18] {
+        let r = rig(ana, rules(|one, at| {
+            if at.server {
+                for other in at.things() {
+                    if other.id != one.id {
+                        other.near.struck = true
+                        other.near.hurt.start()
+                        other.near.stun.lasts(0.4)
+                    }
+                }
+            }
+        }))
+
+        let _ = r.server.add(ana)
+        let foe = r.server.add()
+        r.run(200)
+
+        for _ in 1..10 {
+            r.stop(stop)
+
+            r.run(120, |n| {
+                if n == 3 {
+                    r.screen.hands.go.press()
+                }
+            })
+        }
+
+        expect(foe.near.grunts == 10 and foe.near.falls == 10 and foe.near.stunned == 240)
+    }
+}
+
+test("a trap holds her for as long, from when it shut, also when it shuts while she waits") {
+    let ana = await join("Ana")
+
+    for stop in [0, 12, 18] {
+        let r = rig(ana, rules())
+        let one = r.server.add(ana)
+        r.run(200)
+        var held = 0
+
+        for _ in 1..10 {
+            r.stop(stop)
+
+            r.run(180, |n| {
+                held += if one.near.stun.runs() { 1 } else { 0 }
+
+                if n == math.max(stop, 1) {
+                    one.near.stun.lasts(0.4)
+                    one.near.hurt.start()
+                    one.near.struck = true
+                }
+            })
+        }
+
+        expect(held == 230)
+        expect(one.near.grunts == 10 and one.near.falls == 10)
+    }
+}
+
+test("what she throws in a stop lives from then on") {
+    let ana = await join("Ana")
+
+    for hers in [false, true] {
+        for stop in [0, 14, 18] {
+            var arena: Arena? = nil
+            let balls: [One] = []
+
+            let r = rig(ana, rules(|one, at| {
+                if at.server {
+                    let ball = arena!.add(if hers { one.player } else { nil })
+                    ball.near.role = .Ball
+                    ball.near.struck = true
+                    ball.near.hurt.start()
+                    balls.push(ball)
+                }
+            }))
+
+            arena = r.server
+            let _ = r.server.add(ana)
+            r.run(200)
+
+            for _ in 1..10 {
+                r.stop(stop)
+
+                r.run(100, |n| {
+                    if n == 3 {
+                        r.screen.hands.go.press()
+                    }
+                })
+            }
+
+            expect(balls.len() == 10)
+
+            for ball in balls {
+                expect(ball.near.falls == 1 and ball.near.steps == r.server.at.tick - ball.made)
+            }
+        }
+    }
+}
+
+test("who shoots at somebody whose line stops hits what their screen showed") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+
+    let act = rules(|one, at| {
+        if at.server {
+            let there = at.place(at.thing(1)!)?.Position?.X ?? math.huge
+            one.near.hits += if math.abs(there - one.hands.aim) < 0.6 { 1 } else { 0 }
+        }
+    })
+
+    for things in [1, 2] {
+        let r = rig(ana, act, ping: 0.06)
+        let screen = screen_of(act, ben, |_| {})
+        let wire = Wire(ping: 0.06)
+        connect(wire, r.server, screen)
+        let hers = r.server.add(ana)
+
+        for _ in 2..things {
+            let _ = r.server.add(ana)
+        }
+
+        let shooter = r.server.add(ben)
+        r.screen.hands.walk = 16 / 60
+
+        r.run(1500, |n| {
+            wire.deliver(wire.now + 1 / 60)
+            screen.frame(1 / 60)
+
+            if n > 200 and n % 60 == 0 {
+                r.stop(12)
+            }
+
+            if n > 200 and n % 7 == 0 and n < 1450 {
+                screen.hands.aim = screen.place(screen.at.thing(hers.id)!)?.Position?.X ?? 0
+                screen.hands.go.press()
+            }
+        })
+
+        expect(shooter.near.acts > 170)
+        expect(shooter.near.hits == shooter.near.acts)
+    }
+}
+
+test("a ball that is given to her while she waits does no step twice") {
+    let ana = await join("Ana")
+
+    for stop in [0, 12, 18] {
+        let r = rig(ana, rules())
+        let one = r.server.add(ana)
+        let ball = r.server.add()
+        ball.near.role = .Ball
+        r.run(200)
+
+        for _ in 1..10 {
+            r.stop(stop)
+            r.run(stop + 2)
+            expect(stop == 0 or r.late(one) > 0)
+            r.server.lead(ball, ana)
+            r.run(40)
+            r.server.lead(ball)
+            r.run(120)
+        }
+
+        expect(ball.near.steps == r.server.at.tick)
+        expect(r.screen.at.thing(ball.id)?.near.x == nil or r.screen.at.thing(ball.id)!.near.x <= ball.near.x)
+    }
+}
+
+test("getting into a car, she still does what waited") {
+    let ana = await join("Ana")
+    var arena: Arena? = nil
+
+    let act = rules(|one, at| {
+        if at.server {
+            arena!.lead(at.thing(2)!, one.player)
+        }
+    })
+
+    for stop in [0, 12, 18] {
+        for n in 1..5 {
+            let r = rig(ana, act)
+            arena = r.server
+            let one = r.server.add(ana)
+            r.server.add().near.role = .Car
+            r.run(200 + n)
+            r.stop(stop)
+
+            r.run(120, |n| {
+                if n == 2 {
+                    r.screen.hands.load.press()
+                } else if n == 4 {
+                    r.screen.hands.go.press()
+                }
+            })
+
+            expect(at_wheel(r, ana) and one.near.loaded == 1 and r.late(one) == 0)
+        }
+    }
+}
+
+fn at_wheel(r: Rig, who: Player) -> bool {
+    r.server.at.thing(2)?.player == who
+}
+
+test("what she did in a stop isn't taken back when it was done, also when messages are lost") {
+    let ana = await join("Ana")
+    var backs = 0
+
+    for seed in 1..6 {
+        let r = rig(ana, rules())
+        r.wire.random = Random.new(seed)
+        r.wire.jitter = 0.04
+        r.wire.loss = 5
+        r.screen.undone = |_| { backs += 1 }
+        let one = r.server.add(ana)
+        r.run(200)
+        var pressed = 0
+
+        r.run(2000, |n| {
+            if n % 60 == 0 {
+                r.stop(r.wire.random.NextInteger(3, 22))
+            }
+
+            if n % 23 == 0 and n < 1950 {
+                r.screen.hands.go.press()
+                pressed += 1
+            }
+        })
+
+        expect(one.near.acts >= pressed - 1)
+    }
+
+    expect(backs == 0)
+}
+
+test("a shot in a stop hits what her screen showed, and nobody by what is longer ago than the game allows") {
+    let ana = await join("Ana")
+    var oldest = 0.0
+
+    let act = rules(|one, at| {
+        if at.server {
+            oldest = math.max(oldest, at.tick + at.late_by - at.view)
+            let there = at.place(at.thing(2)!)?.Position?.X ?? math.huge
+            one.near.hits += if math.abs(there - one.hands.aim) < 0.6 { 1 } else { 0 }
+        }
+    }, oldest: 18)
+
+    let r = rig(ana, act)
+    let one = r.server.add(ana)
+    let foe = r.server.add()
+    r.run(200)
+
+    r.run(9000, |n| {
+        foe.near.x += if Random(n // 20).NextNumber() < 0.5 { 16 / 60 } else { -16 / 60 }
+
+        -- Each at another moment of its stop.
+        if n % 300 == 0 {
+            r.stop(12)
+        }
+
+        if n % 300 == n // 300 % 12 {
+            r.screen.hands.go.press()
+        }
+
+        r.screen.hands.aim = r.screen.place(r.screen.at.thing(foe.id) ?? return)?.Position?.X ?? 0
+    })
+
+    expect(one.near.acts == 29)
+    expect(one.near.hits >= 23)
+    expect(oldest <= 18)
+}
+
+-- How many of a hundred shots hit somebody who strafes, where a shot may be 0.3 s old. Her line stops once a second for so
+-- many steps, and a frame of hers takes so many.
+test fn hits(ana: Player, stop: int, frame: int = 1, ping: number = 0.1) -> int {
+    let r = rig(ana, rules(|one, at| {
+        if at.server {
+            let there = at.place(at.thing(2)!)?.Position?.X ?? math.huge
+            one.near.hits += if math.abs(there - one.hands.aim) < 0.6 { 1 } else { 0 }
+        }
+    }, oldest: 18), ping: ping)
+
+    let one = r.server.add(ana)
+    let foe = r.server.add()
+
+    r.run(6420, |n| {
+        foe.near.x += if Random(n // 20).NextNumber() < 0.5 { 16 / 60 } else { -16 / 60 }
+
+        if n % 60 == 0 {
+            r.stop(stop)
+        }
+
+        if n > 360 and n % 60 == n // 60 * 7 % 60 {
+            r.screen.hands.go.press()
+        }
+
+        r.screen.hands.aim = r.screen.place(r.screen.at.thing(foe.id) ?? return)?.Position?.X ?? 0
+    }, frame: frame)
+
+    expect(one.near.acts >= 98 and one.near.acts <= 101)
+    one.near.hits
+}
+
+test("her shots aren't too old when her line stops in every second, nor on a slow machine") {
+    let ana = await join("Ana")
+    expect(hits(ana, 0) >= 98)
+    expect(hits(ana, 6) >= 95)
+    expect(hits(ana, 9) >= 80)
+
+    -- Where a clock further ahead would make them all too old.
+    expect(hits(ana, 7, ping: 0.15) >= 98)
+    expect(hits(ana, 0, frame: 6) >= 90)
+}
+
+test("a replay keeps every shot of the others when her line stops") {
+    let ana = await join("Ana")
+    let act = rules()
+
+    for stop in [0, 12, 18] {
+        let r = rig(ana, act, ping: 0.06)
+        let scene = scene_of(act)
+        let way: Sending[ScenePiece[Near, Sound]] = Sending()
+        let witness = witness_of(r.server, |_, piece| scene.hear(way.copy(piece)))
+        let _ = r.server.add(ana)
+        let bot = r.server.add()
+
+        r.run(1700, |n| {
+            if n > 200 and n % 71 == 0 {
+                r.stop(stop)
+            }
+
+            if n % 10 == 0 {
+                r.screen.hands.go.press()
+            }
+
+            if n >= 300 and n < 1500 and n % 6 == 0 {
+                r.server.tell(bot, .Did(bot.id, n))
+            }
+        })
+
+        let _ = witness.play(ana, [bot.id], 299, 1500)
+
+        for _ in 1..100 {
+            r.server.turn()
+        }
+
+        while scene.left.len() > 0 {
+            scene.read()
+        }
+
+        expect(scene.heard(298, 1500).count(|event| event.of == bot.id) == 200)
+    }
+}
+
+test("her things find each other where her last step left them, not where the others saw them wait") {
+    let ana = await join("Ana")
+    let server = host(follows())
+    let screen = screen_of(follows(), ana, |_| {})
+    let wire = Wire(ping: 0.1)
+    connect(wire, server, screen)
+    let first = server.add(ana)
+    let second = server.add(ana)
+    screen.hands.walk = 0.25
+    var late = 0
+
+    for n in 1..1500 {
+        if n > 200 and n % 90 == 0 {
+            wire.stopped = wire.now + 0.25
+        }
+
+        let time = wire.now
+        server.turn()
+        wire.deliver(time + 1 / 60)
+        screen.frame(1 / 60)
+
+        if n > 200 {
+            late = math.max(late, n - first.near.steps)
+
+            -- One step behind, whether they walk, wait or hurry.
+            expect(math.abs(first.near.x - second.near.x - 0.25) < 0.001)
+        }
+    }
+
+    expect(late > 5)
+}
+
+-- Her second thing goes where her first was a step ago.
+fn follows() -> Rules[Near, Own, Kept, Hands, Sound] {
+    let act = rules()
+
+    act.step = |one, at| {
+        one.near.steps += 1
+
+        if one.id == 1 {
+            one.near.x += one.hands.walk
+        } else {
+            one.near.x = at.place(at.thing(1) ?? return)?.Position?.X ?? 0
+        }
+    }
+
+    act
+}
+
+test("what she leaves behind goes on when she leaves while it waits, and when she comes back") {
+    let ana = await join("Ana")
+    let r = rig(ana, rules())
+    let one = r.server.add(ana)
+    r.run(200)
+    r.stop(30)
+    r.run(12)
+    expect(r.late(one) > 5)
+    r.server.leave(ana)
+    one.near.stun.lasts(0.4)
+    r.run(60)
+    expect(one.near.stunned == 23)
+    r.server.join(ana)
+    one.near.stun.lasts(0.4)
+    r.run(60)
+    expect(one.near.stunned == 46)
+}
+
+test("time goes on for what she leaves behind, also where nothing else about it changes") {
+    let ana = await join("Ana")
+    let act = rules()
+    act.step = |_, _| {}
+    let r = rig(ana, act)
+    let one = r.server.add(ana)
+    r.run(200)
+    one.near.hurt.start()
+    r.run(30)
+    expect(one.near.hurt.steps() == 30)
+    r.server.leave(ana)
+    r.run(30)
+    expect(one.near.hurt.steps() == 60)
+    r.server.join(ana)
+    r.run(30)
+    expect(one.near.hurt.steps() == 90)
+}
+
+test("a blow on her while she waits begins at its beginning on another's screen") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+
+    for stop in [0, 6, 12, 18] {
+        let act = rules()
+        let r = rig(ana, act, ping: 0.04)
+        let screen = screen_of(act, ben, |_| {})
+        let wire = Wire(ping: 0.04)
+        connect(wire, r.server, screen)
+        let one = r.server.add(ana)
+        let _ = r.server.add(ben)
+        r.run(200)
+        var seen = 0
+
+        for turn in 1..12 {
+            r.stop(stop)
+            one.near.struck = false
+            var shown = false
+
+            r.run(90, |n| {
+                wire.deliver(wire.now + 1 / 60)
+                screen.frame(1 / 60)
+
+                -- While she waits, while she hurries, and after it.
+                if n == math.max(stop - 6 + turn, 1) {
+                    one.near.struck = true
+                    one.near.hurt.start()
+                }
+
+                let hers = screen.near(screen.at.thing(one.id) ?? return)
+
+                if hers.struck and n >= stop - 6 + turn and hers.hurt.age() < 1 and not shown {
+                    shown = true
+                    seen += 1
+                    expect(hers.hurt.age() < 0.06)
+                }
+            })
+        }
+
+        expect(seen == 12)
+    }
+}
+
+test("what begins in a step that waited begins in it") {
+    let ana = await join("Ana")
+
+    for stop in [0, 12, 18] {
+        let r = rig(ana, rules())
+        let one = r.server.add(ana)
+        r.run(200)
+
+        for turn in 1..10 {
+            r.stop(stop)
+
+            r.run(90, |n| {
+                if n == turn {
+                    r.screen.hands.load.press()
+                }
+            })
+        }
+
+        expect(one.near.loaded == 10 and one.near.took == 6)
+    }
+}
+
+test("a game that says so waits for nobody, and nobody waits on a line that is only slow") {
+    let ana = await join("Ana")
+
+    -- How many of 3000 steps found her behind.
+    let behind = |act: Rules[Near, Own, Kept, Hands, Sound], stop: int, frame: int, loss: number, lump: int, each: int, seed: int| -> int {
+        let r = rig(ana, act)
+        r.wire.loss = loss
+        r.wire.random = Random.new(seed)
+        let one = r.server.add(ana)
+        r.run(200)
+        var late = 0
+
+        for n in 1..3000 {
+            if n % 60 == 0 {
+                r.stop(stop)
+            }
+
+            -- So many steps in a frame of the server, once in so many.
+            let nth = n % each
+            r.server.turn(first: nth == 0 or nth >= lump)
+
+            if nth >= lump - 1 {
+                r.wire.deliver(r.wire.now + (if nth == lump - 1 { lump } else { 1 }) / 60)
+                late += if r.late(one) > 0 { 1 } else { 0 }
+            }
+
+            if n % frame == 0 {
+                r.screen.frame(frame / 60)
+            }
+        }
+
+        late
+    }
+
+    expect(behind(rules(waits: 0), 12, 1, 0, 1, 1, 1) == 0)
+    expect(behind(rules(), 12, 1, 0, 1, 1, 1) > 200)
+
+    -- A server with 10 frames a second, and one that has such a frame now and then.
+    expect(behind(rules(), 0, 1, 0, 6, 6, 1) == 0)
+    expect(behind(rules(), 0, 1, 0, 6, 1000, 1) == 0)
+
+    -- A machine with 15 and 10, also where one of thirty messages is lost. Two lost ones in a row are a stop of the line.
+    for seed in 1..4 {
+        for frame in [4, 6] {
+            expect(behind(rules(), 0, frame, 3, 1, 1, seed) <= 30)
+        }
+    }
+}
+
+test("each shot in a stop is heard once, however alike they are") {
+    let ana = await join("Ana")
+
+    for stop in [0, 12, 18] {
+        var heard = 0
+        var backs = 0
+
+        let act = rules(|one, at| at.tell(.Did(one.id, 0)))
+        let server = host(act)
+
+        let screen = screen_of(act, ana, |sound| {
+            match sound {
+                Did(_, n) => heard += if n == 0 { 1 } else { 0 }
+            }
+        })
+
+        let wire = Wire(ping: 0.1)
+        connect(wire, server, screen)
+        screen.undone = |_| { backs += 1 }
+        let one = server.add(ana)
+
+        for n in 1..3000 {
+            if n > 200 and n % 180 == 0 {
+                wire.stopped = wire.now + stop / 60
+            }
+
+            if n > 200 and n < 2900 and n % 7 == 0 {
+                screen.hands.go.press()
+            }
+
+            let time = wire.now
+            server.turn()
+            wire.deliver(time + 1 / 60)
+            screen.frame(1 / 60)
+        }
+
+        expect(one.near.acts > 380 and heard == one.near.acts and backs == 0)
+    }
+}
+
+test("a blow on her that her screen has shown isn't taken away by a message that comes too late") {
+    let ana = await join("Ana")
+    var falls = 0
+
+    for seed in 1..6 {
+        let r = rig(ana, rules(), ping: 0.06)
+        r.wire.random = Random.new(seed)
+        r.wire.jitter = 0.15
+        let one = r.server.add(ana)
+        let send = r.screen.send
+        var quiet = 0
+        var was = 0
+
+        -- Only what she sends is held up.
+        r.screen.send = |text| {
+            if r.screen.at.tick >= quiet {
+                send(text)
+            }
+        }
+
+        r.run(3000, |n| {
+            if n > 200 and n % 60 == 0 {
+                quiet = r.screen.at.tick + 17
+            }
+
+            if n > 200 and n % 5 == 0 {
+                one.near.hits += 1
+            }
+
+            r.screen.hands.walk = if n % 60 < 30 { 0.2 } else { 0 }
+            let now = r.screen.own()?.near?.hits ?? 0
+            falls += if now < was { 1 } else { 0 }
+            was = now
+        })
+    }
+
+    expect(falls == 0)
+}
+
+test("what follows her steps gets each of them once, with its own number") {
+    let ana = await join("Ana")
+    let r = rig(ana, rules())
+    let one = r.server.add(ana)
+    let bot = r.server.add()
+    let last: [int: int] = [:]
+    var late = 0
+
+    r.server.stepped.push(|thing, tick| {
+        expect(tick - 1 == (last[thing.id] ?? (tick - 1)))
+        last[thing.id] = tick
+        late = math.max(late, r.server.at.newest() - tick)
+    })
+
+    r.run(1500, |n| {
+        if n > 200 and n % 90 == 0 {
+            r.stop(15)
+        }
+    })
+
+    expect(late > 5 and last[one.id] == r.server.at.tick and last[bot.id] == r.server.at.tick)
+}
+
+-- How many of her shots hit somebody who strafes, and how many the server heard of, where machines stand still for so many
+-- steps once in five seconds: hers, the server's or both. Each has one long frame then, and the server never does more
+-- than eight steps in one.
+test fn after_standing(ana: Player, hers: int, servers: int, ping: number, oldest: int) -> (int, int) {
+    let act = rules(|one, at| {
+        if at.server {
+            let there = at.place(at.thing(2)!)?.Position?.X ?? math.huge
+            one.near.hits += if math.abs(there - one.hands.aim) < 0.3 { 1 } else { 0 }
+        }
+    }, oldest: oldest)
+
+    let r = rig(ana, act, ping: ping)
+    let one = r.server.add(ana)
+    let foe = r.server.add()
+
+    -- Ten times.
+    for n in 1..3300 {
+        foe.near.x += if n // 25 % 2 == 0 { 16 / 60 } else { -16 / 60 }
+
+        if n > 300 and n < 3200 and n % 11 == 0 {
+            r.screen.hands.go.press()
+        }
+
+        let nth = if n > 300 { n % 300 } else { 299 }
+
+        if nth >= servers {
+            r.server.frame(if nth == servers { (servers + 1) / 60 } else { 1 / 60 })
+        }
+
+        r.wire.deliver(r.wire.now + 1 / 60)
+
+        if nth >= hers {
+            r.screen.frame(if nth == hers { (hers + 1) / 60 } else { 1 / 60 })
+            r.screen.hands.aim = r.screen.place(r.screen.at.thing(foe.id) ?? continue)?.Position?.X ?? 0
+        }
+    }
+
+    (one.near.hits, one.near.acts)
+}
+
+test("after her machine stood still her shots count again at once") {
+    let ana = await join("Ana")
+
+    for (hers, oldest, ping) in [(12, 62, 0.12), (18, 62, 0.04), (24, 62, 0.12), (45, 18, 0.04)] {
+        let (hits, acts) = after_standing(ana, hers, 0, ping, oldest)
+        print("{hers} {oldest}: {hits} {acts}")
+
+        -- One pressed while it stood for longer than the server waits is lost, each time.
+        expect(acts > 230 and hits >= acts - (if hers > 18 { 12 } else { 2 }))
+    }
+}
+
+test("a machine that stood still goes on as far ahead of the server as it was") {
+    let ana = await join("Ana")
+
+    for steps in [12, 24, 45, 100] {
+        for read_first in [true, false] {
+            let r = rig(ana, rules(), ping: 0.12)
+            let _ = r.server.add(ana)
+            r.run(300)
+            let ahead = r.screen.at.tick - r.server.at.tick
+
+            for n in 1..steps {
+                r.server.turn()
+
+                -- What came meanwhile is read before its next frame, or after it.
+                if read_first or n == 1 {
+                    r.wire.deliver(r.wire.now + 1 / 60)
+                }
+            }
+
+            r.screen.frame(steps / 60)
+            expect(math.abs(r.screen.at.tick - r.server.at.tick - ahead) <= 1)
+        }
+    }
+}
+
+-- How far her clock is from where it was before, at most, once she has played on for so many steps: after her machine
+-- stood still for `hers` steps, her line for `line`, and the server for `its` of them, `later` ones on.
+test fn off_after(ana: Player, plays_on: int, hers: int = 0, line: int = 0, its: int = 0, later: int = 0, read_first: bool = true) -> int {
+    let r = rig(ana, rules(), ping: 0.06)
+    let _ = r.server.add(ana)
+    var ahead = 0
+    var off = 0
+    var her_last = -300
+    var its_last = -300
+
+    for n in -299..plays_on + 240 {
+        let she_stands = n > 0 and n < hers
+        let it_stands = its > 0 and n > later and n < later + its
+
+        if n == 1 {
+            ahead = r.screen.at.tick - r.server.at.tick
+            r.stop(line)
+        }
+
+        -- What came meanwhile is read before the first step after it, or after that one.
+        if not it_stands and read_first {
+            r.wire.deliver(r.wire.now + (n - its_last) / 60)
+        }
+
+        if not it_stands {
+            r.server.frame((n - its_last) / 60)
+        }
+
+        if not it_stands and not read_first {
+            r.wire.deliver(r.wire.now + (n - its_last) / 60)
+        }
+
+        its_last = if it_stands { its_last } else { n }
+
+        if not she_stands {
+            r.screen.frame((n - her_last) / 60)
+            her_last = n
+        }
+
+        if n > plays_on {
+            off = math.max(off, math.abs(r.screen.at.tick - r.server.at.tick - ahead))
+        }
+    }
+
+    off
+}
+
+test("a machine and a line that stood still together leave her clock where it was") {
+    let ana = await join("Ana")
+
+    for (hers, line) in [(12, 11), (24, 20), (24, 23), (24, 25), (59, 0), (59, 59), (59, 60)] {
+        for read_first in [true, false] {
+            expect(off_after(ana, hers + 20, hers: hers, line: line, read_first: read_first) == 0)
+        }
+    }
+}
+
+test("a server that stood still leaves her clock right within a second and a half, and at once if her machine did too") {
+    let ana = await join("Ana")
+
+    for read_first in [true, false] {
+        expect(off_after(ana, 90, its: 24, read_first: read_first) <= 8)
+
+        for later in [0, 3, 5, 8, 12] {
+            expect(off_after(ana, 44, hers: 24, its: 24, later: later, read_first: read_first) <= 1)
+        }
+    }
+}
+
+test("a machine that shows six pictures a second has a steady clock") {
+    let ana = await join("Ana")
+
+    for frame in [10, 12, 15] {
+        let r = rig(ana, rules(), ping: 0.06)
+        let _ = r.server.add(ana)
+        var was = 0
+
+        r.run(1200, |n| {
+            if n % frame == 1 {
+                expect(n < 600 or r.screen.at.tick - was == frame)
+                was = r.screen.at.tick
+            }
+        }, frame: frame)
+    }
+}
+
+test("after the server stood still her shots count again within a second, and with her machine at once") {
+    let ana = await join("Ana")
+
+    for ping in [0.04, 0.12] {
+        let (hits, acts) = after_standing(ana, 0, 20, ping, 18)
+        print("server: {hits} {acts}")
+        expect(acts > 250 and hits >= 200)
+        let (hers, all) = after_standing(ana, 24, 24, ping, 18)
+        print("both: {hers} {all}")
+        expect(all > 230 and hers >= all - 24)
+    }
+}
+
+test("a freeze from outside while she waits takes no stretch of a `Since` away, and gives none twice") {
+    let ana = await join("Ana")
+
+    for stop in [0, 12, 18] {
+        for hit in 1..24 {
+            if stop < 18 and hit % 6 != 0 {
+                continue
+            }
+
+            let act = rules()
+
+            act.step = |one, _| {
+                let near = one.near
+
+                if one.hands.go.take() {
+                    near.hurt.start()
+                    near.struck = true
+                }
+
+                let (part, begins) = near.hurt.phase(0.2, 0.1)
+
+                if near.struck and part == 2 and begins {
+                    near.falls += 1
+                }
+            }
+
+            let r = rig(ana, act, ping: 0.05)
+            let one = r.server.add(ana)
+            r.run(200)
+
+            for _ in 1..3 {
+                r.stop(stop)
+
+                r.run(120, |n| {
+                    if n == 1 {
+                        r.screen.hands.go.press()
+                    }
+
+                    if n == hit {
+                        one.near.hurt.freeze(0.1)
+                    }
+                })
+            }
+
+            expect(one.near.falls == 3)
+        }
+    }
+}
