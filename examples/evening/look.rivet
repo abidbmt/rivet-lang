@@ -259,8 +259,9 @@ fn tuft(x: number, z: number) -> Stood? {
 -- So near it throws a shadow: without any a meadow looks flat.
 let SHADED = 30         -- metres
 
--- Squares of each bed that are looked at in a frame: a share of those that wait, from the first number to the second. So a
--- row that comes on the truck takes eight frames, and nobody who jumps off it stands still for a whole meadow.
+-- Squares of each bed that are looked at in a frame, at 60 frames a second: a share of those that wait, from the first
+-- number to the second. So a row that comes on the truck takes eight frames, and nobody who jumps off it stands still for a
+-- whole meadow. With 30 frames each looks at twice the share, or the meadow would come half as fast.
 let FEW = 4
 let MANY = 60
 let SHARE = 1 / 6
@@ -325,7 +326,7 @@ fn only_near(here: Vector3, there: Vector3, reach: number) -> [Vector3] {
     found
 }
 
-client fn draw_bed(bed: Bed, eye: Vector3) {
+client fn draw_bed(bed: Bed, eye: Vector3, frames: number) {
     let square = Vector3(math.floor(eye.X / bed.step), 0, math.floor(eye.Z / bed.step))
 
     if square != bed.stands_at {
@@ -360,7 +361,7 @@ client fn draw_bed(bed: Bed, eye: Vector3) {
         }
     }
 
-    for _ in 1..math.min(bed.next.len(), math.clamp(math.ceil(bed.next.len() * SHARE), FEW, MANY)) {
+    for _ in 1..math.min(bed.next.len(), math.clamp(math.ceil(bed.next.len() * SHARE * frames), math.ceil(FEW * frames), MANY)) {
         let where = bed.next.pop()!
 
         if (where - square).Magnitude <= bed.reach and bed.grown[where] == nil {
@@ -381,13 +382,13 @@ client fn grow(bed: Bed, where: Vector3) {
 }
 
 -- What of the valley follows the eye, each frame.
-pub client fn draw_country() {
+pub client fn draw_country(dt: number) {
     let camera = workspace.CurrentCamera ?? return
     ground.Parent = workspace
     draw_near(camera)
 
     for bed in beds {
-        draw_bed(bed, camera.CFrame.Position / METRE)
+        draw_bed(bed, camera.CFrame.Position / METRE, math.clamp(dt * 60, 1, 3))
     }
 }
 

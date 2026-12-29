@@ -86,6 +86,32 @@ pub fn sheet_of(made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.
     sheet
 }
 
+-- How many sheets Roblox is making of what is worked out. It takes a few frames for each, whatever else is done, but a phone
+-- has room for few at a time.
+client var laying = 0
+let AT_ONCE = 4
+
+client fn laid(most: int) {
+    while laying > most {
+        await task.wait()
+    }
+}
+
+-- Goes on once there is room for it, and doesn't wait for it: with one after the other it was dark for 3.9 seconds on a
+-- screen with 60 frames a second and for 6.9 with 30, and so for 2.3 and 4.1 (our test server, 2026-12-29).
+client fn lay_soon(world: Folder, name: string, sheet: Sheet, skin: string) {
+    await laid(AT_ONCE - 1)
+    laying += 1
+
+    spawn {
+        defer {
+            laying -= 1
+        }
+
+        await lay(world, name, sheet, skin)
+    }
+}
+
 -- The ground from one place to another, a sheet for each skin. Fewer and longer ones are drawn faster, but would stop the
 -- picture while they are made: so it is a stretch at a time, with a rest after each.
 client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: Shades) {
@@ -103,19 +129,8 @@ client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: S
     }
 
     for (n, skin) in Skin.cases.enumerate() {
-        await lay(world, "{skin}", sheets[n], "{skin}")
+        await lay_soon(world, "{skin}", sheets[n], "{skin}")
         await breathe()
-    }
-}
-
--- How many sheets Roblox is making of what is worked out. It takes a few frames for each, whatever else is done, but a phone
--- has room for few at a time.
-client var laying = 0
-let AT_ONCE = 4
-
-client fn laid(most: int) {
-    while laying > most {
-        await task.wait()
     }
 }
 
@@ -129,14 +144,7 @@ client fn draw_meadows(world: Folder, land: Valley, from: int, to: int) {
             await breathe()
         }
 
-        await laid(AT_ONCE - 1)
-        laying += 1
-
-        spawn {
-            await lay(world, "Sward", sheet, "Sward")
-            laying -= 1
-        }
-
+        await lay_soon(world, "Sward", sheet, "Sward")
         await breathe()
     }
 }
@@ -205,7 +213,7 @@ pub client fn build(land: Valley) {
 
     for i in 0..WEST * -2 // BELOW - 1 {
         let from = WEST + i * BELOW
-        await lay(world, "Turf", sheet_of(under(land, from, from + BELOW), .Turf), "Turf")
+        await lay_soon(world, "Turf", sheet_of(under(land, from, from + BELOW), .Turf), "Turf")
         await breathe()
     }
 

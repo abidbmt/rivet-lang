@@ -109,10 +109,19 @@ test("each key and mouse button gives its order, and the camera's keys go their 
     await task.wait(0.4)
     expect(told(|order| order is .Hold) == 0 and await how_many_picked(ana) == ours.len())
 
-    -- A click where nobody stands lets go of all. F takes the guns, and the next click is where they fire.
+    -- A click where nobody stands lets go of all: beside where they were sent, since on a small screen a click there
+    -- takes one of them. F takes the guns, and the next click is where they fire.
+    hold(ana, .D)
+    await task.wait(0.4)
+    release(ana, .D)
+    await task.wait(0.2)
     press(ana, .MouseLeftButton)
     await task.wait(0.2)
     expect(await how_many_picked(ana) == 0)
+    hold(ana, .A)
+    await task.wait(0.4)
+    release(ana, .A)
+    await task.wait(0.2)
     press(ana, .F)
     await task.wait(0.2)
     let guns = ours.count(|squad| squad.kind == .Gun)
