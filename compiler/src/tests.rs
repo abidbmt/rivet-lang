@@ -854,7 +854,18 @@ fn passed_through(came: &str) -> (Vec<String>, bool) {
 pub fn stopped(why: &str) -> String {
     let (what, came) = why.split_once('\n').unwrap_or((why, ""));
     let (lines, own) = passed_through(came);
-    let mut out = format!("stopped with an error: {what}");
+    // What Roblox itself refuses comes without a place.
+    let placed = what
+        .split_once(": ")
+        .and_then(|(at, _)| at.rsplit_once(':'))
+        .is_some_and(|(file, line)| !file.contains(' ') && line.parse::<u32>().is_ok());
+    let first = lines
+        .first()
+        .filter(|_| !placed)
+        .and_then(|l| l.strip_prefix("  at "))
+        .and_then(|l| l.split(", ").next());
+    let at = first.map_or(String::new(), |at| format!("{at}: "));
+    let mut out = format!("stopped with an error: {at}{what}");
     for l in lines.iter().filter(|_| !own) {
         out.push('\n');
         out.push_str(l);

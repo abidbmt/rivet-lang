@@ -564,6 +564,10 @@ do
 			end
 			return if at then `{at}: ` else nil
 		end)
+		-- What Roblox itself refuses comes without a place.
+		if first and not string.find(text, "^%S+:%d+: ") then
+			text = `{first}: {text}`
+		end
 		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end

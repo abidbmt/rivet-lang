@@ -362,7 +362,9 @@ return function(S, I)
 				if #v >= 200000 then
 					fail(`Unable to assign property {key}. Provided string length ({#v}) is greater than or equal to max length (200000)`)
 				end
-				return v
+				-- A property's text ends at a zero in it, as C's do. An attribute's doesn't.
+				local zero = string.find(v, "\0", 1, true)
+				return if zero ~= nil then string.sub(v, 1, zero - 1) else v
 			elseif is == "number" then
 				return tostring(v)
 			elseif of == "any" and (rule.text == nil or string.sub(rule.text, 1, 1) ~= "\"") then
