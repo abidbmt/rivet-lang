@@ -20,7 +20,7 @@ lib=libstand.a exe='' libs=
 case $(uname -s) in
   MINGW* | MSYS*)
     lib=stand.lib exe=.exe home=$(cygpath -m "$home") stand=$(cygpath -m "$stand")
-    libs='kernel32.lib user32.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib dbghelp.lib' ;;
+    libs='kernel32.lib user32.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib dbghelp.lib synchronization.lib' ;;
   Linux) libs='-lpthread -ldl -lm' ;;
 esac
 dir=$home/$version
@@ -51,6 +51,7 @@ if [ "$(cat "$dir/rivet/made-of" 2> /dev/null)" != "$made_of" ]; then
   if ! made > "$log" 2>&1; then
     tail -n 30 "$log" >&2
     echo "Luau $version did not build; the whole output is in $log" >&2
+    echo false # so that `eval` fails too, and nobody goes on without a Luau
     exit 1
   fi
   echo "$made_of" > "$dir/rivet/made-of"
