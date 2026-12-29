@@ -75,10 +75,17 @@ def cards(out):
     text = open(toml).read()
     with open(toml, "w") as f:
         f.write(text[text.index("[packages]"):])
+    texts = open(os.path.join(TOOLS, "watch", "cards.server.luau")).read()
     for script, text in (("ReplicatedFirst/Cards.client.luau", "cards.client.luau"), ("ServerScriptService/Cards.server.luau", "cards.server.luau")):
         script = os.path.join(folder, "place", script)
         os.makedirs(os.path.dirname(script), exist_ok=True)
         shutil.copyfile(os.path.join(TOOLS, "watch", text), script)
+    # A slot of the ground needs a material of its own: of two with one material Roblox often shows neither.
+    materials = os.path.join(folder, "place/MaterialService")
+    os.makedirs(materials, exist_ok=True)
+    for k, name in enumerate(re.findall(r'\{ "\w+", "(\w+)", rgb', texts), 1):
+        with open(os.path.join(ROOT, "kits/war/place/MaterialService", name + ".rbxmx")) as f, open(os.path.join(materials, f"{name}{k}.rbxmx"), "w") as to:
+            to.write(re.sub(r'referent="\w+"', f'referent="{name}{k}"', f.read()).replace(f">{name}<", f">{name}{k}<"))
     places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
     print(out)

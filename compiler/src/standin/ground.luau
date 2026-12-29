@@ -325,6 +325,12 @@ return function(S)
 			if not found and S.asking then
 				fail(`MaterialVariant '{variant}' not found for the specified base material`)
 			end
+			-- Roblox takes this without a word. platform/roblox.md has the tries.
+			for other, has in if S.asking then {} else laid(i).slots do
+				if other ~= slot and has[2] == variant then
+					fail(`Slots {other} and {slot} of the ground both show "{variant}". Roblox takes it without a word, and at most starts both are gravel. Give each a MaterialVariant of its own, a copy of the same`)
+				end
+			end
 		end
 		laid(i).slots[slot] = { material, variant, color }
 		laid(i).changed += 1

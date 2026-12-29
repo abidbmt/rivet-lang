@@ -13,7 +13,8 @@ local GROUND = {
 }
 local terrain = workspace.Terrain
 for k, one in GROUND do
-	terrain:SetMaterialSlot(43 + k, (Enum.Material :: any)[one[1]], one[2], one[3])
+	-- `still.py` lays each kind a material of its own beside it, since two slots with one material get none.
+	terrain:SetMaterialSlot(43 + k, (Enum.Material :: any)[one[1]], `{one[2]}{k}`, one[3])
 	workspace:SetAttribute(`Ground{k}`, `{one[2]} {math.round(one[3].R * 255)},{math.round(one[3].G * 255)},{math.round(one[3].B * 255)}`)
 end
 -- 24 x 12 cells of four studs, whose third layer is half full, so that the ground is at 0.
