@@ -18,6 +18,7 @@ on:
       - install.ps1
       - install.sh
       - rust-toolchain.toml
+      - tools/build-luau.sh
       - tools/luau-version
   schedule:
     - cron: "20 4 * * *"
@@ -62,17 +63,14 @@ jobs:
         include:
           - os: windows-latest
             name: windows
-            luau: luau-windows.zip
             vscode: win32-x64
             exe: .exe
           - os: macos-latest
             name: macos
-            luau: luau-macos.zip
             vscode: darwin-arm64
             exe: ""
           - os: ubuntu-latest
             name: linux
-            luau: luau-ubuntu.zip
             vscode: linux-x64
             exe: ""
     runs-on: ${{ matrix.os }}
@@ -91,7 +89,10 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           git config --global core.autocrlf false
-          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          for try in 1 2 3; do
+            git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
+            find . -mindepth 1 -delete
+          done
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
@@ -101,19 +102,21 @@ jobs:
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
 
-      - name: Luau, Roblox's own release at tools/luau-version
-        run: |
-          version=$(cat tools/luau-version)
-          curl -fsSL -o luau.zip "https://github.com/luau-lang/luau/releases/download/$version/${{ matrix.luau }}"
-          mkdir -p "$RUNNER_TEMP/luau"
-          if command -v unzip > /dev/null; then unzip -q luau.zip -d "$RUNNER_TEMP/luau"; else 7z x -y -o"$RUNNER_TEMP/luau" luau.zip > /dev/null; fi
-          chmod +x "$RUNNER_TEMP"/luau/* || true
-          echo "RIVET_LUAU=$RUNNER_TEMP/luau/luau${{ matrix.exe }}" >> "$GITHUB_ENV"
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+
+      # Roblox's own source at tools/luau-version, with what of the test server is in Rust.
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       - name: Tests
         working-directory: compiler
-        # All of them, so one run shows every test that doesn't fit a system.
-        run: cargo test --no-fail-fast
+        # All of them, so one run shows every test that doesn't fit a system. A pull request leaves out the two that play
+        # every game at every level, 17 of the 30 minutes: `tests` has them on Linux, and here they run each night.
+        run: cargo test --no-fail-fast ${{ github.event_name == 'pull_request' && '-- --skip tests_written_in_rivet_report_the_same_at_every_level --skip stories_show_their_screens' || '' }}
 
       - name: rivet, numbered, without debug info
         working-directory: compiler

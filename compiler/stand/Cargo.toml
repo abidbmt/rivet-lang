@@ -1,0 +1,18 @@
+[package]
+name = "stand"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# An error of Luau's is a C++ exception, which goes through these functions. With `abort` it would end the program there
+# (Rust's reference, "Functions", the table of unwinding); on Linux it got through all the same, on Windows it didn't.
+panic = "unwind"
+
+[workspace]

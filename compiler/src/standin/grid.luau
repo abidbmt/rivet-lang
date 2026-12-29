@@ -18,7 +18,7 @@ local LOOSE = 32768 -- those that hang on nothing come first, the others from he
 local HAIR = 2e-7 -- how much of a number Roblox's are off
 
 -- `half_of` says half of how big a part is, as the queries take it.
-return function(rec, get: (i: any, r: any, prop: string) -> any, half_of: (i: any, r: any) -> vector)
+return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i: any, r: any) -> vector)
 	local grid = { on = false }
 
 	local function world_over(i)
@@ -146,13 +146,8 @@ return function(rec, get: (i: any, r: any, prop: string) -> any, half_of: (i: an
 		end
 		local c, half = r.props.CFrame, half_of(e.i, r) + vector.one * ROOM
 		local at, reach = vector.zero, half
-		if type(c) == "table" and c[1] ~= nil then
-			at = vector.create(c[1], c[2], c[3])
-			reach = vector.create(
-				math.abs(c[4]) * half.x + math.abs(c[5]) * half.y + math.abs(c[6]) * half.z,
-				math.abs(c[7]) * half.x + math.abs(c[8]) * half.y + math.abs(c[9]) * half.z,
-				math.abs(c[10]) * half.x + math.abs(c[11]) * half.y + math.abs(c[12]) * half.z
-			)
+		if type(c) == "userdata" then
+			at, reach = c.Position, S.reach(c, half)
 		end
 		local from, to = at - reach, at + reach
 		local long = (to - from) / CUBE + vector.one * 2

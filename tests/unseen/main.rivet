@@ -1,0 +1,525 @@
+-- What no picture shows and no game's test asks, as numbers: how things fall, slide, swing and drive, in which order
+-- events come, how fast the server is. Each test prints them, and `rivet test tests/unseen --roblox --switches` says
+-- which of a place's settings changes one. README.md says more.
+
+-- Away from whatever the place holds, each thing on a floor of its own whose top is at height 0.
+let far = Vector3(3000, 500, 3000)
+
+-- So many of each thing at once, to see how far apart one server's own answers lie.
+let TIMES = 3
+
+fn part(at: Vector3, size: Vector3, free: bool = false, ball: bool = false) -> Part {
+    Part(
+        Size: size,
+        Position: at,
+        Anchored: not free,
+        Shape: if ball { .Ball } else { .Block },
+        TopSurface: .Smooth,
+        BottomSurface: .Smooth,
+        Parent: workspace,
+    )
+}
+
+-- Waits so many of the game's own seconds, which stand still when it hangs.
+fn seconds(count: number) {
+    let from = workspace.DistributedGameTime
+
+    while workspace.DistributedGameTime - from < count {
+        await task.wait()
+    }
+}
+
+-- Where each of a thing's three stands, on a floor.
+fn places() -> [Vector3] {
+    let all: [Vector3] = []
+
+    for i in 1..TIMES {
+        let at = far + Vector3(i * 200, 0, 0)
+        let _ = part(at - Vector3(0, 2, 0), Vector3(150, 4, 150))
+        all.push(at)
+    }
+
+    all
+}
+
+-- Waits until every one of them has its numbers, and prints them in rows, the lowest first.
+fn say(what: string, rows: [[number]]) {
+    while rows.len() < TIMES {
+        await task.wait()
+    }
+
+    rows.sort(|a, b| a[1] < b[1])
+
+    for row in rows {
+        print("{what}: {row.map(|n| string.format("%.5g", n)).join(", ")}")
+    }
+}
+
+fn falls(at: Vector3) -> [number] {
+    let ball = part(at + Vector3(0, 60, 0), Vector3(2, 2, 2), free: true, ball: true)
+    let heights: [number] = []
+
+    for _ in 1..4 {
+        await seconds(0.5)
+        heights.push(ball.Position.Y - at.Y)
+    }
+
+    heights
+}
+
+test("a ball falls") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await falls(at))
+        }
+    }
+
+    await say("height after each half second", rows)
+}
+
+fn bounces(at: Vector3) -> [number] {
+    let springy = PhysicalProperties(1, 0.3, 0.8, 1, 100)
+    let plate = part(at + Vector3(0, 0.05, 0), Vector3(20, 0.1, 20))
+    plate.CustomPhysicalProperties = springy
+    let ball = part(at + Vector3(0, 20, 0), Vector3(2, 2, 2), free: true, ball: true)
+    ball.CustomPhysicalProperties = springy
+    let tops: [number] = []
+    var rises = false
+    var top = 0.0
+
+    for _ in 1..340 {
+        await task.wait()
+        let speed = ball.AssemblyLinearVelocity.Y
+
+        if speed > 1 {
+            rises = true
+            top = math.max(top, ball.Position.Y - at.Y)
+        } else if rises and speed < -1 {
+            tops.push(top)
+            rises = false
+            top = 0
+        }
+    }
+
+    [tops.first() ?? -1, if tops.len() > 1 { tops[2] } else { -1 }]
+}
+
+test("a ball bounces") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await bounces(at))
+        }
+    }
+
+    await say("highest after the first and the second time", rows)
+}
+
+fn stacks(at: Vector3) -> [number] {
+    let boxes: [Part] = []
+
+    for i in 1..8 {
+        boxes.push(part(at + Vector3(0, i * 2 - 1, 0), Vector3(2, 2, 2), free: true))
+    }
+
+    await seconds(3)
+    var moved = 0.0
+
+    for (i, box) in boxes.enumerate() {
+        moved += (box.Position - at - Vector3(0, i * 2 - 1, 0)).Magnitude
+    }
+
+    [moved, boxes.count(|box| box.AssemblyLinearVelocity.Magnitude < 0.01)]
+}
+
+test("eight boxes on each other") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await stacks(at))
+        }
+    }
+
+    await say("studs they moved in all, and how many rest", rows)
+}
+
+fn slides(at: Vector3, lean: number) -> [number] {
+    let turn = CFrame(at + Vector3(0, 30, 0)) * CFrame.Angles(math.rad(lean), 0, 0)
+    let slope = part(at, Vector3(8, 1, 90))
+    slope.CFrame = turn
+    let box = part(at, Vector3(2, 2, 2), free: true)
+    box.CFrame = turn * CFrame(0, 1.5, 0)
+    let from = box.Position
+    await seconds(2)
+    let gone = (box.Position - from).Magnitude
+    slope.Destroy()
+    box.Destroy()
+    [gone]
+}
+
+test("a box slides down a slope") {
+    for lean in [15, 30, 45] {
+        let rows: [[number]] = []
+
+        for at in places() {
+            spawn {
+                rows.push(await slides(at, lean))
+            }
+        }
+
+        await say("studs in 2 seconds at {lean} degrees", rows)
+    }
+}
+
+fn joint(to: BasePart, at: Vector3 = Vector3(0, 0, 0)) -> Attachment {
+    Attachment(Position: at, Parent: to)
+}
+
+fn swings(at: Vector3) -> [number] {
+    let hook = part(at + Vector3(0, 30, 0), Vector3(1, 1, 1))
+    let weight = part(at + Vector3(10, 30, 0), Vector3(2, 2, 2), free: true)
+
+    let _rope = RopeConstraint(
+        Attachment0: joint(hook),
+        Attachment1: joint(weight),
+        Length: 12,
+        Parent: hook,
+    )
+
+    var crossings = 0
+    var side = 1.0
+    var low = 100.0
+    let from = workspace.DistributedGameTime
+
+    while workspace.DistributedGameTime - from < 5 {
+        await task.wait()
+        let now = math.sign(weight.Position.X - at.X)
+
+        if now != side and now != 0 {
+            crossings += 1
+            side = now
+        }
+
+        low = math.min(low, weight.Position.Y - at.Y)
+    }
+
+    [low, crossings]
+}
+
+test("a weight swings on a rope") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await swings(at))
+        }
+    }
+
+    await say("crossings in 5 seconds, and its lowest height", rows)
+}
+
+fn springs(at: Vector3) -> [number] {
+    let foot = part(at + Vector3(0, 0.5, 0), Vector3(1, 1, 1))
+    let weight = part(at + Vector3(0, 6, 0), Vector3(2, 2, 2), free: true)
+    let end = joint(weight)
+
+    let _spring = SpringConstraint(
+        Attachment0: joint(foot),
+        Attachment1: end,
+        FreeLength: 10,
+        Stiffness: 800,
+        Damping: 20,
+        Parent: foot,
+    )
+
+    let _upright = AlignOrientation(
+        Mode: .OneAttachment,
+        Attachment0: end,
+        RigidityEnabled: true,
+        Parent: weight,
+    )
+
+    let heights: [number] = []
+
+    for more in [1, 1, 2] {
+        await seconds(more)
+        heights.push(weight.Position.Y - at.Y)
+    }
+
+    heights
+}
+
+test("a weight on a spring") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await springs(at))
+        }
+    }
+
+    await say("height after 1, 2 and 4 seconds", rows)
+}
+
+fn motor(on_part: Part, wheel: Part, at: Vector3, speed: number) -> HingeConstraint {
+    HingeConstraint(
+        Attachment0: joint(on_part, at),
+        Attachment1: joint(wheel),
+        ActuatorType: .Motor,
+        AngularVelocity: speed,
+        MotorMaxTorque: 100000,
+        MotorMaxAcceleration: 30,
+        Parent: on_part,
+    )
+}
+
+fn wheel(at: Vector3, size: number) -> Part {
+    let made = part(at, Vector3(1, size, size), free: true)
+    made.Shape = .Cylinder
+    made
+}
+
+fn turns(at: Vector3) -> [number] {
+    let base = part(at + Vector3(0, 8, 0), Vector3(2, 2, 2))
+    let round = wheel(at + Vector3(4, 8, 0), 6)
+    let drives = motor(base, round, Vector3(4, 0, 0), 12)
+    await seconds(2)
+    let fast = round.AssemblyAngularVelocity.Magnitude
+    drives.AngularVelocity = 0
+    await seconds(0.25)
+    [fast, round.AssemblyAngularVelocity.Magnitude]
+}
+
+test("a motor turns a wheel, and brakes it") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await turns(at))
+        }
+    }
+
+    await say("its speed after 2 seconds, and a quarter second after the brake", rows)
+}
+
+fn drives(at: Vector3) -> [number] {
+    let cart = part(at + Vector3(0, 3, 0), Vector3(6, 1, 10), free: true)
+
+    for x in [-1, 1] {
+        for z in [-1, 1] {
+            let round = wheel(at + Vector3(x * 4, 1.6, z * 4), 3)
+            let _ = motor(cart, round, Vector3(x * 4, -1.4, z * 4), 10)
+        }
+    }
+
+    await seconds(3)
+    let gone = cart.Position - at
+    [math.abs(gone.Z), gone.Y]
+}
+
+test("a cart drives on four wheels") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await drives(at))
+        }
+    }
+
+    await say("studs ahead in 3 seconds, and how high it sits", rows)
+}
+
+fn flies(at: Vector3, speed: number) -> [number] {
+    let wall = part(at + Vector3(0, 15, 20), Vector3(60, 30, 0.2))
+
+    let flies: [Part] = []
+
+    for i in 1..20 {
+        let one = part(at + Vector3(i * 2.5 - 26, 12, 0), Vector3(1, 1, 1), free: true)
+        one.AssemblyLinearVelocity = Vector3(0, 20, speed)
+        flies.push(one)
+    }
+
+    await seconds(0.5)
+    wall.Destroy()
+    [flies.count(|one| one.Position.Z - at.Z < 20)]
+}
+
+test("a thin wall stops what flies fast") {
+    for speed in [100, 400, 1600] {
+        let rows: [[number]] = []
+
+        for at in places() {
+            spawn {
+                rows.push(await flies(at, speed))
+            }
+        }
+
+        await say("of 20 that fly {speed} studs a second, stopped", rows)
+    }
+}
+
+fn rolls(at: Vector3) -> [number] {
+    var began = 0
+    var ended = 0
+
+    for i in 1..10 {
+        let tile = part(at + Vector3(0, 0.1, i * 3), Vector3(6, 0.2, 2.9))
+        on tile.Touched |_| { began += 1 }
+        on tile.TouchEnded |_| { ended += 1 }
+    }
+
+    let ball = part(at + Vector3(0, 1.4, 0), Vector3(2, 2, 2), free: true, ball: true)
+    ball.AssemblyLinearVelocity = Vector3(0, 0, 16)
+    await seconds(3.5)
+    [began, ended]
+}
+
+test("a ball rolls over ten tiles") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await rolls(at))
+        }
+    }
+
+    await say("touches that begin, and that end", rows)
+}
+
+fn walks(at: Vector3) -> [number] {
+    let man = (await Players.CreateHumanoidModelFromDescriptionAsync(HumanoidDescription(), .R15))!
+    man.PivotTo(CFrame(at + Vector3(0, 4, 0)))
+    man.Parent = workspace
+    let body = (man.FindFirstChildOfClass("Humanoid") as? Humanoid)!
+    await seconds(1)
+    let from = man.GetPivot().Position
+    body.Move(Vector3(0, 0, 1))
+    await seconds(2)
+    let walked = (man.GetPivot().Position - from).Magnitude
+    body.Move(Vector3(0, 0, 0))
+    await seconds(0.5)
+    let low = man.GetPivot().Position.Y
+    var top = 0.0
+    var left = 0.0
+    var back = 0.0
+    body.Jump = true
+    let begun = workspace.DistributedGameTime
+
+    while workspace.DistributedGameTime - begun < 1.5 {
+        await task.wait()
+        let height = man.GetPivot().Position.Y - low
+        top = math.max(top, height)
+
+        if height > 0.3 and left == 0 {
+            left = workspace.DistributedGameTime
+        } else if left > 0 and back == 0 and height < 0.3 {
+            back = workspace.DistributedGameTime
+        }
+    }
+
+    [walked, top, back - left]
+}
+
+test("a person walks and jumps") {
+    let rows: [[number]] = []
+
+    for at in places() {
+        spawn {
+            rows.push(await walks(at))
+        }
+    }
+
+    await say("studs in 2 seconds, how high a jump, and seconds in the air", rows)
+}
+
+test("the order of a frame") {
+    let order: [string] = []
+    var counts = false
+    let life = Lifetime()
+    on RunService.PreSimulation until life |_| { if counts { order.push("PreSimulation") } }
+    on RunService.PostSimulation until life |_| { if counts { order.push("PostSimulation") } }
+    on RunService.Stepped until life |_, _| { if counts { order.push("Stepped") } }
+    on RunService.Heartbeat until life |_| { if counts { order.push("Heartbeat") } }
+    await task.wait()
+    counts = true
+    after(0) { order.push("after 0") }
+    task.defer(|| { order.push("defer") })
+
+    spawn {
+        await task.wait()
+        order.push("wait")
+    }
+
+    await task.wait()
+    await task.wait()
+    life.end()
+    print("a frame: {order.join(" ")}")
+}
+
+test("who hears it when") {
+    let order: [string] = []
+    let folder = Folder()
+    on folder.ChildAdded |_| { order.push("child") }
+    on folder.Changed |_| { order.push("changed") }
+    on folder.AttributeChanged |_| { order.push("attribute") }
+    on folder.AncestryChanged |_, _| { order.push("ancestry") }
+    on folder.Destroying { order.push("destroying") }
+    folder.Name = "other"
+    order.push("|")
+    folder.SetAttribute("a", 1)
+    order.push("|")
+    let _ = Folder(Parent: folder)
+    order.push("|")
+    folder.Parent = workspace
+    order.push("|")
+    folder.Destroy()
+    order.push("|")
+    await task.wait(0.1)
+    print("events: {order.join(" ")}")
+}
+
+test("how fast the server is") {
+    for _ in 1..TIMES {
+        let begun = os.clock()
+        let parts: [Part] = []
+
+        for i in 1..4000 {
+            parts.push(part(far + Vector3(i % 60 * 5, 300, i // 60 * 5), Vector3(4, 4, 4)))
+        }
+
+        let made = os.clock()
+        await task.wait(0.2)
+        let rays = os.clock()
+        var hits = 0
+
+        for i in 1..20000 {
+            if workspace.Raycast(far + Vector3(i % 300, 320, i % 290), Vector3(0, -40, 0)) != nil {
+                hits += 1
+            }
+        }
+
+        let cast = os.clock()
+
+        for one in parts {
+            one.Destroy()
+        }
+
+        let gone = os.clock()
+        print("ms to make 4,000 parts: {string.format("%.4g", (made - begun) * 1000)}")
+        print("ms for 20,000 rays at them: {string.format("%.4g", (cast - rays) * 1000)}")
+        print("ms to destroy them: {string.format("%.4g", (gone - cast) * 1000)}")
+        print("rays that hit: {hits}")
+        await task.wait(0.2)
+    }
+
+    let from = workspace.DistributedGameTime
+    let begun = os.clock()
+    await seconds(2)
+    print("the game's seconds in one of the clock's: {string.format("%.4g", (workspace.DistributedGameTime - from) / (os.clock() - begun))}")
+    print("MB in all: {string.format("%.5g", Stats.GetTotalMemoryUsageMb())}")
+}

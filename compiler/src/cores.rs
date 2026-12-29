@@ -136,20 +136,18 @@ mod tests {
             .iter()
             .map(|ms| format!("{ms} ms of cores.rs, {}", std::process::id()))
             .collect();
-        let began = Mutex::new(Vec::new());
         let run = || {
-            began.lock().unwrap().clear();
             let gave = on_each_named(&names, |i| {
-                began.lock().unwrap().push(i);
                 let ms = names[i].split(' ').next().unwrap().parse().unwrap();
                 std::thread::sleep(std::time::Duration::from_millis(ms));
                 i
             });
             assert_eq!(gave, [0, 1, 2, 3]);
-            began.lock().unwrap()[0]
         };
         run();
-        // Whichever thread is quickest, the longest is among the first taken.
-        assert!(run() == 2 || count() > 1 && began.lock().unwrap()[..2].contains(&2));
+        // The order itself: which thread writes itself down first is luck.
+        let mut order = vec![0, 1, 2, 3];
+        longest_first(&mut order, |i| &names[i]);
+        assert_eq!(order[0], 2);
     }
 }

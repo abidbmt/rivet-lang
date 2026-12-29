@@ -1,0 +1,24 @@
+diff --git a/CLI/src/Repl.cpp b/CLI/src/Repl.cpp
+index e23e15f..26ed78f 100644
+--- a/CLI/src/Repl.cpp
++++ b/CLI/src/Repl.cpp
+@@ -205,6 +205,10 @@ void* createCliRequireContext(lua_State* L)
+     return ctx;
+ }
+ 
++extern "C" void rivet_natives(lua_State* L);
++// What compiler/stand/src/lua.rs says of lua.h.
++static_assert(LUA_TNIL == 0 && LUA_TNUMBER == 3 && LUA_TSTRING == 5 && LUA_GLOBALSINDEX == -10002 && LUA_VECTOR_SIZE == 3 && LUA_VECTOR_DOUBLE == 0);
++
+ void setupState(lua_State* L)
+ {
+     if (codegen)
+@@ -230,6 +234,8 @@ void setupState(lua_State* L)
+ 
+     luaopen_require(L, requireConfigInit, createCliRequireContext(L));
+ 
++    rivet_natives(L);
++
+     luaL_sandbox(L);
+ }
+ 

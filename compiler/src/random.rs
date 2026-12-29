@@ -24,7 +24,7 @@ use crate::typed::*;
 use crate::types::{Ty, TypeId};
 
 /// The play itself, in Luau.
-const PLAY: &str = include_str!("standin/random.luau");
+pub const PLAY: &str = include_str!("standin/random.luau");
 
 /// What `rivet test --random` was asked for.
 #[derive(Clone, Debug)]

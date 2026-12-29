@@ -158,7 +158,10 @@ return function(S, options)
 	local function carry(v, deep: number?)
 		local t = type(v)
 		if t == "userdata" then
-			return if rec[v] ~= nil then setmetatable({ to = v, new = calling and not known[v] }, AWAY) else nil
+			if rec[v] ~= nil then
+				return setmetatable({ to = v, new = calling and not known[v] }, AWAY)
+			end
+			return if S.typeof(v) == "CFrame" then v else nil
 		elseif t == "table" then
 			if rawget(v, "rivet_root") ~= nil then
 				return setmetatable({ to = v.rivet_root }, AWAY)
@@ -171,7 +174,7 @@ return function(S, options)
 				return setmetatable({ to = if type(i) == "table" then i.rivet_root else i, handle = true }, AWAY)
 			end
 			if type(meta) == "table" and rawget(meta, "rivet_own") then
-				return v -- a CFrame, a Color3, an enum's item: nothing changes one
+				return v -- a Color3, an enum's item: nothing changes one
 			end
 			if (deep or 0) > 100 then
 				error("tables nested too deep, or a table in itself, can't go through a remote", 0)

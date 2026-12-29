@@ -518,6 +518,7 @@ impl Debuggee {
                 unchecked,
                 part: false,
                 hides: false,
+                said: Vec::new(),
             },
         })
     }

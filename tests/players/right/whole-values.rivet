@@ -1,0 +1,27 @@
+-- What a call sends or answers arrives as it left: a frame, a list of them, one in a struct, a tint, a Part.
+struct Seen {
+    at: CFrame,
+    all: [CFrame],
+    tint: Color3,
+    who: Part,
+}
+
+client remote fn show(seen: Seen) -> Seen {
+    seen
+}
+
+client remote fn turned(at: CFrame) -> CFrame {
+    at.Inverse()
+}
+
+test("a frame goes there and back") {
+    let ana = await join("Ana")
+    let box = Part(Name: "Box", Anchored: true, Parent: workspace)
+    await task.wait(1)
+    let at = CFrame(1, 2, 3) * CFrame.Angles(0.5, 1, -2)
+    expect((await turned(ana, at)).FuzzyEq(at.Inverse(), 0.001))
+    let back = await show(ana, Seen(at: at, all: [at, at.Inverse()], tint: Color3.fromRGB(10, 20, 30), who: box))
+    expect(back.at.FuzzyEq(at, 0.001))
+    expect(back.all.len() == 2 and back.all[2].FuzzyEq(at.Inverse(), 0.001))
+    expect(back.tint == Color3.fromRGB(10, 20, 30) and back.who == box)
+}

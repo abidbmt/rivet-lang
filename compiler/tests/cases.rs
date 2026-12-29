@@ -773,6 +773,13 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             });
             let lacks = lacks.unwrap_or_default();
             let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
+            // For a game's maker such a test is only skipped. Here it is ours to mend.
+            if report.contains("where it fails itself") {
+                failures.push(format!(
+                    "{}: the stand-in server has a fault of its own:\n{report}",
+                    path.display()
+                ));
+            }
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
@@ -1050,7 +1057,11 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     } else {
         own
     };
-    let known = beside("otherwise.txt");
+    // What the system prints is Roblox's only where the system is.
+    let mut known = beside("otherwise.txt");
+    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        known += &beside("elsewhere.txt");
+    }
     let known: Vec<&str> = known
         .lines()
         .filter_map(|l| {
@@ -1061,6 +1072,9 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
         })
         .collect();
     let out = without_places(&rivet::standin::ask_file(&asks, &luau_binary()).unwrap());
+    if let Some(died) = out.lines().find(|l| l.starts_with(rivet::standin::DIED)) {
+        return vec![format!("{name}: {died}")];
+    }
     let ours: std::collections::HashMap<&str, &str> =
         out.lines().filter_map(|l| l.split_once(" =")).collect();
     let (mut wrong, mut unknown) = (Vec::new(), 0);

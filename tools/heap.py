@@ -77,9 +77,10 @@ def luau() -> pathlib.Path:
     plain = pathlib.Path(said.split("RIVET_LUAU=")[1].strip()).parent.parent
     folder = plain.with_name(plain.name + "-heap")
     program = folder / "build/luau"
-    if not program.exists():
+    made_of = pathlib.Path("rivet/made-of")  # what of the test server is in Rust, as build-luau.sh names it
+    if not program.exists() or (folder / made_of).read_text() != (plain / made_of).read_text():
         shutil.rmtree(folder, ignore_errors=True)
-        shutil.copytree(plain, folder, ignore=shutil.ignore_patterns("build", ".git"))
+        shutil.copytree(plain, folder, ignore=shutil.ignore_patterns("build", ".git", "target"))
         for name, changes in CHANGES.items():
             text = (folder / name).read_text()
             for old, new in changes:
@@ -92,7 +93,8 @@ def luau() -> pathlib.Path:
         with open(folder / "build.log", "w") as log:
             for step in (
                 ["cmake", "-S", str(folder), "-B", str(folder / "build"), "-DCMAKE_BUILD_TYPE=Release", "-DLUAU_BUILD_TESTS=OFF",
-                 "-DCMAKE_CXX_FLAGS=-ffp-contract=off"],
+                 "-DCMAKE_CXX_FLAGS=-ffp-contract=off", "-DLUAU_EXTERN_C=ON",
+                 f"-DCMAKE_CXX_STANDARD_LIBRARIES={folder / 'rivet/libstand.a'} -lpthread -ldl -lm"],
                 ["cmake", "--build", str(folder / "build"), "--target", "Luau.Repl.CLI", "-j", cores],
             ):
                 if subprocess.run(step, stdout=log, stderr=log).returncode != 0:

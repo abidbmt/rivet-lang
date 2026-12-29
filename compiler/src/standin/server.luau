@@ -52,7 +52,7 @@ local touched = nil
 
 local own_source = debug.info(1, "s")
 local own_sources = { [own_source] = true }
-for _, name in { "near", "screen", "shown", "trig", "limits", "letters" } do
+for _, name in { "near", "screen", "shown", "limits", "letters" } do
 	own_sources[(string.gsub(own_source, "server", name))] = true
 end
 
@@ -739,14 +739,19 @@ setmetatable(Vector3, {
 
 -- Roblox's own arithmetic, to its last digit (`tests/standin/math.luau` asks
 -- both): 32-bit floats, a step at a time, and the C library's functions.
-local trig = require("./trig")
-local sinf, cosf, atan2f, asinf, acosf = trig.sinf, trig.cosf, trig.atan2f, trig.asinf, trig.acosf
-local sum, times, dot, cross = trig.sum, trig.times, trig.dot, trig.cross
--- One long, as Roblox makes it: times one over its length.
-local function unit(v: vector): vector
-	return v * f32(1 / f32(math.sqrt(dot(v, v))))
+-- In Rust, as all of a CFrame is (`compiler/stand`).
+local native = rivet_native
+if native == nil or native.made_of ~= require("./made_of") then
+	error("these tests run in the Luau that comes with this Rivet, and this is another: `rivet update` brings it, or `sh tools/build-luau.sh` in Rivet's repository", 0)
 end
-
+local cosf, sinf, atan2f, acosf = native.cosf, native.sinf, native.atan2f, native.acosf
+local dot, cross, unit = native.dot, native.cross, native.unit
+local function sum(a: number, b: number): number
+	return f32(a + b)
+end
+local function times(a: number, b: number): number
+	return f32(a * b)
+end
 local FUZZY = 1e-5
 local function near(a: number, b: number, eps: number): boolean
 	return a == b or f32(math.abs(f32(a - b))) <= times(eps, sum(math.abs(a), 1))
@@ -915,205 +920,123 @@ V2.__tostring = function(a)
 	return `{types.long(a.X)}, {types.long(a.Y)}`
 end
 
--- CFrame: a position and a rotation matrix, in 32-bit floats as Roblox's.
+-- CFrame: a position and a rotation matrix, in 32-bit floats as Roblox's. All of it is Rust (`compiler/stand/src/
+-- frame.rs`), and a userdata as on Roblox; `frame[4]` is one of its twelve numbers, here alone. What Rust can't answer,
+-- such as a wrong argument, the functions in `slow` do.
 local CF = typed("CFrame")
-local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
-	local p, q, r, s = vector.create(x, y, z), vector.create(a, b, c), vector.create(d, e, f), vector.create(g, h, i)
-	return setmetatable({ p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z, s.x, s.y, s.z }, CF)
+local cf_methods = {}
+local frames
+local function three(v): vector
+	return vector.create(v.x, v.y, v.z)
 end
--- Rotations are worked out in 32-bit floats, a step at a time, as Roblox's are.
-local function rot_x(t)
-	local c, s = cosf(t), sinf(t)
-	return 1, 0, 0, 0, c, -s, 0, s, c
-end
-local function rot_y(t)
-	local c, s = cosf(t), sinf(t)
-	return c, 0, s, 0, 1, 0, -s, 0, c
-end
-local function rot_z(t)
-	local c, s = cosf(t), sinf(t)
-	return c, -s, 0, s, c, 0, 0, 0, 1
-end
-local function dot3(a, b, c, d, e, f)
-	return f32(f32(f32(a * b) + f32(c * d)) + f32(e * f))
-end
--- Three `dot3`s at once, since Luau's vectors work each number out in 32
--- bits: each row of `a` times the rows of `b`.
-local create = vector.create
-local function mat_mul(a, b)
-	local b1, b2, b3 = create(b[1], b[2], b[3]), create(b[4], b[5], b[6]), create(b[7], b[8], b[9])
-	local x = b1 * a[1] + b2 * a[2] + b3 * a[3]
-	local y = b1 * a[4] + b2 * a[5] + b3 * a[6]
-	local z = b1 * a[7] + b2 * a[8] + b3 * a[9]
-	return { x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z }
-end
--- A CFrame of a rotation that is in 32 bits already.
-local function from_mat(x, y, z, m)
-	local p = create(x, y, z)
-	return setmetatable({ p.x, p.y, p.z, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9] }, CF)
-end
--- A CFrame's rotation at another place.
-local function moved_to(c, x, y, z)
-	local p = create(x, y, z)
-	return setmetatable({ p.x, p.y, p.z, c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12] }, CF)
-end
-local function rot_of(c)
-	return { c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12] }
-end
-local function turn(c, v: vector): vector
-	return create(c[4], c[7], c[10]) * v.x + create(c[5], c[8], c[11]) * v.y + create(c[6], c[9], c[12]) * v.z
-end
-local function apply(c, v: vector): vector
-	return turn(c, v) + create(c[1], c[2], c[3])
-end
-local function inverse(c)
-	local r = { c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12] }
-	local x = -dot3(r[1], c[1], r[2], c[2], r[3], c[3])
-	local y = -dot3(r[4], c[1], r[5], c[2], r[6], c[3])
-	local z = -dot3(r[7], c[1], r[8], c[2], r[9], c[3])
-	return from_mat(x, y, z, r)
-end
--- A CFrame's inverse whatever its rotation, by the 3x3 matrix's cofactors:
--- exact where `inverse`, the transpose, is exact only for a pure rotation.
-local function exact_inverse(c)
-	local a, b, d = c[4], c[5], c[6]
-	local e, f, g = c[7], c[8], c[9]
-	local h, k, l = c[10], c[11], c[12]
-	local det = a * (f * l - g * k) - b * (e * l - g * h) + d * (e * k - f * h)
-	if det == 0 then
-		return inverse(c)
-	end
-	local r = {
-		(f * l - g * k) / det, (d * k - b * l) / det, (b * g - d * f) / det,
-		(g * h - e * l) / det, (a * l - d * h) / det, (d * e - a * g) / det,
-		(e * k - f * h) / det, (b * h - a * k) / det, (a * f - b * e) / det,
-	}
-	local x = -(r[1] * c[1] + r[2] * c[2] + r[3] * c[3])
-	local y = -(r[4] * c[1] + r[5] * c[2] + r[6] * c[3])
-	local z = -(r[7] * c[1] + r[8] * c[2] + r[9] * c[3])
-	return cf(x, y, z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
-end
--- A CFrame at a place, by its three axes.
-local function by_axes(at: vector, x: vector, y: vector, z: vector)
-	return setmetatable({ at.x, at.y, at.z, x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z }, CF)
-end
-local function look_along(at: vector, way: vector, up: vector?)
-	local z = -unit(way)
-	local right = cross(if up then unit(up) else vector.create(0, 1, 0), z)
-	-- Looking along `up` itself: from the x axis, or along it, the y axis.
-	if vector.magnitude(right) < 2 ^ -21 then
-		right = cross(vector.create(1, 0, 0), z)
-		if vector.magnitude(right) < 2 ^ -21 then
-			right = cross(vector.create(0, 1, 0), z)
+-- One value for each it is given, as Roblox gives.
+local function each(f)
+	local function go(c, v, ...)
+		if v == nil then
+			gap("can't say what a frame's method gives for no argument")
+		elseif select("#", ...) == 0 then
+			return f(c, v)
 		end
+		return f(c, v), go(c, ...)
 	end
-	local x = unit(right)
-	return by_axes(at, x, cross(z, x), z)
+	return go
 end
--- `CFrame.new(at, target)`, whose steps are others.
-local function look_at(at: vector, target: vector)
-	local z = -unit(target - at)
-	local up = if math.abs(z.y) > f32(0.99) then vector.create(1, 0, 0) else vector.create(0, 1, 0)
-	local x = unit(cross(unit(up - z * dot(up, z)), z))
-	return by_axes(at, x, cross(z, x), z)
+local function no_frame(c)
+	types.takes(1, c, "CFrame")
 end
--- The turns about x, y and z, one after another in the order named.
-local function by_angles(order: string, rx: number, ry: number, rz: number)
-	-- The two that games use, each sum as Roblox works it out, so that also a 0 has its sign.
-	if order == "YXZ" or order == "XYZ" then
-		local sx, cx, sy, cy, sz, cz = sinf(rx), cosf(rx), sinf(ry), cosf(ry), sinf(rz), cosf(rz)
-		if order == "YXZ" then
-			local down, along = times(sy, sx), times(cy, sx)
-			return {
-				sum(times(cy, cz), times(down, sz)), sum(times(down, cz), -times(cy, sz)), times(cx, sy),
-				times(cx, sz), times(cx, cz), -sx,
-				sum(times(along, sz), -times(sy, cz)), sum(times(sy, sz), times(along, cz)), times(cy, cx),
-			}
+local slow = {
+	__index = function(c, k)
+		no_frame(c)
+		types.no_member("CFrame", k)
+	end,
+	__mul = function(a, b)
+		if type(b) == "vector" or roblox_typeof(b) == "CFrame" then
+			types.takes(1, a, "CFrame")
 		end
-		return {
-			times(cy, cz), -times(cy, sz), sy,
-			sum(times(times(sx, sy), cz), times(cx, sz)), sum(times(cx, cz), -times(times(sx, sy), sz)), -times(cy, sx),
-			sum(times(sx, sz), -times(times(cx, sy), cz)), sum(times(cz, sx), times(times(cx, sy), sz)), times(cx, cy),
-		}
-	end
-	local function turned(nth: number)
-		local axis = string.byte(order, nth)
-		return if axis == 88 then { rot_x(rx) } elseif axis == 89 then { rot_y(ry) } else { rot_z(rz) }
-	end
-	return mat_mul(mat_mul(turned(1), turned(2)), turned(3))
+		types.takes(2, b, "Vector3")
+	end,
+	__add = function(a, v)
+		types.takes(1, a, "CFrame")
+		types.takes(2, v, "Vector3")
+	end,
+	__eq = function()
+		return false
+	end,
+	new = function(...)
+		local n = select("#", ...)
+		local a, b, c = ...
+		if n <= 2 then
+			local place = if type(a) ~= "vector" then 1 else 2
+			fail(`invalid argument #{place} to 'new' (Vector3 expected, got {roblox_typeof((select(place, ...)))})`)
+		elseif n == 3 then
+			return frames.new(types.number(a), types.number(b), types.number(c))
+		elseif n == 7 or n == 12 then
+			local all = { ... }
+			for k = 1, n do
+				all[k] = f32(all[k])
+			end
+			return frames.new(table.unpack(all, 1, n))
+		end
+		error("Invalid number of arguments: " .. n, 0)
+	end,
+	lookAt = function(at: vector, target: vector, up: vector?)
+		if target == nil then
+			fail(`missing argument #{if at == nil then 1 else 2} to 'lookAt' (Vector3 expected)`)
+		end
+		return frames.lookAlong(at, three(target - at), up and three(up))
+	end,
+	lookAlong = function(at: vector, way: vector, up: vector?)
+		return frames.lookAlong(three(at), three(way), up and three(up))
+	end,
+	Angles = function(rx, ry, rz)
+		types.all_given(rx, ry, rz)
+		return frames.Angles(f32(rx), f32(ry), f32(rz))
+	end,
+	fromOrientation = function(rx, ry, rz)
+		types.all_given(rx, ry, rz)
+		return frames.fromOrientation(f32(rx), f32(ry), f32(rz))
+	end,
+	in_order = function(order: string, rx, ry, rz)
+		return frames.in_order(order, f32(rx), f32(ry), f32(rz))
+	end,
+	axes = function(p, x, y, z)
+		return frames.axes(three(p), three(x), three(y), three(z))
+	end,
+	ToWorldSpace = each(function(c, o)
+		return c * o
+	end),
+	ToObjectSpace = each(function(c, o)
+		return frames.Inverse(c) * o
+	end),
+	PointToWorldSpace = each(function(c, v)
+		return frames.PointToWorldSpace(c, three(v))
+	end),
+	PointToObjectSpace = each(function(c, v)
+		return frames.PointToObjectSpace(c, three(v))
+	end),
+	VectorToWorldSpace = each(function(c, v)
+		return frames.VectorToWorldSpace(c, three(v))
+	end),
+	VectorToObjectSpace = each(function(c, v)
+		return frames.VectorToObjectSpace(c, three(v))
+	end),
+	Lerp = function(a, b, t)
+		no_frame(a)
+		types.takes(2, b, "CFrame")
+		return frames.Lerp(a, b, f32(t))
+	end,
+}
+slow.__sub = slow.__add
+for _, name in { "angles_of", "moved_to", "bent", "broken", "unsure", "sound", "reach", "copy", "Inverse", "exact_inverse", "Orthonormalize", "GetComponents" } do
+	slow[name] = no_frame
 end
--- The other way round: the angles about x, y and z that make this rotation
--- in that order. Turned a quarter about the middle axis, the first says it all.
-local ROW = { X = 1, Y = 2, Z = 3 }
-local function angles_of(m, order: string): (number, number, number)
-	local i, j, k = ROW[string.sub(order, 1, 1)], ROW[string.sub(order, 2, 2)], ROW[string.sub(order, 3, 3)]
-	local s = if (j - i) % 3 == 1 then 1 else -1
-	local function at(row, column)
-		return m[row * 3 - 3 + column]
-	end
-	local out = {}
-	local middle = s * at(i, k)
-	if middle >= 1 or middle <= -1 then
-		out[j] = if middle > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
-		out[i] = atan2f(if middle > 0 then at(j, i) else -at(j, i), at(j, j))
-		out[k] = 0
-	else
-		out[j] = asinf(middle)
-		out[i] = atan2f(-s * at(j, k), at(k, k))
-		out[k] = atan2f(-s * at(i, j), at(i, i))
-	end
-	return out[1], out[2], out[3]
-end
--- A quaternion { x, y, z, w } one long, and as a rotation, which makes it so.
-local function quat_unit(q: { number }): { number }
-	local n = sum(sum(times(q[1], q[1]), times(q[2], q[2])), sum(times(q[3], q[3]), times(q[4], q[4])))
-	local k = f32(1 / f32(math.sqrt(n)))
-	return { times(q[1], k), times(q[2], k), times(q[3], k), times(q[4], k) }
-end
-local function quat_mat(q: { number }): { number }
-	q = quat_unit(q)
-	local x, y, z, w = q[1], q[2], q[3], q[4]
-	local xx, yy, zz = times(x, x), times(y, y), times(z, z)
-	local xy, xz, yz = times(x, y), times(x, z), times(y, z)
-	local wx, wy, wz = times(x, w), times(y, w), times(z, w)
-	local function off(a, b)
-		return 2 * sum(a, b)
-	end
-	return {
-		sum(1, -off(yy, zz)), off(xy, -wz), off(xz, wy),
-		off(xy, wz), sum(1, -off(xx, zz)), off(yz, -wx),
-		off(xz, -wy), off(yz, wx), sum(1, -off(xx, yy)),
-	}
-end
-local function quat_of(m): { number }
-	local a, b, c = m[1], m[5], m[9]
-	local trace = sum(sum(a, b), c)
-	if trace > 0 then
-		local r = f32(math.sqrt(sum(trace, 1)))
-		local k = f32(0.5 / r)
-		return { times(sum(m[8], -m[6]), k), times(sum(m[3], -m[7]), k), times(sum(m[4], -m[2]), k), r / 2 }
-	end
-	local i = if a > b and a > c then 1 elseif b > c then 2 else 3
-	local j, k = i % 3 + 1, (i + 1) % 3 + 1
-	local function at(row, column)
-		return m[row * 3 - 3 + column]
-	end
-	local n = if i == 1
-		then sum(sum(sum(1, a), -b), -c)
-		elseif i == 2 then sum(sum(sum(1, b), -a), -c)
-		else sum(sum(sum(1, c), -a), -b)
-	local r = f32(math.sqrt(n))
-	local q = { 0, 0, 0, 0 }
-	q[i] = r / 2
-	r = f32(0.5 / r)
-	q[4] = times(sum(at(k, j), -at(j, k)), r)
-	q[j] = times(sum(at(j, i), at(i, j)), r)
-	q[k] = times(sum(at(k, i), at(i, k)), r)
-	return q
-end
+frames = native.frames(CF, slow, cf_methods)
+local apply, turn, inverse, exact_inverse = frames.PointToWorldSpace, frames.VectorToWorldSpace, frames.Inverse, frames.exact_inverse
+local angles_of = frames.angles_of
+S.copy, S.reach = frames.copy, frames.reach
 -- The angles Roblox shows as Orientation, in degrees to three places.
 local function orientation(c): vector
-	local rx, ry, rz = angles_of(rot_of(c), "YXZ")
+	local rx, ry, rz = angles_of(c, "YXZ")
 	local function deg(r)
 		local d = math.round(math.deg(r) * 1000) / 1000 + 0
 		return if d == -180 then 180 else d
@@ -1121,56 +1044,18 @@ local function orientation(c): vector
 	return vector.create(deg(rx), deg(ry), deg(rz))
 end
 
-local CFrame = {}
-function CFrame.new(...)
-	local n = select("#", ...)
-	local a, b, c = ...
-	if n == 0 then
-		return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
-	elseif n <= 2 and (type(a) ~= "vector" or n == 2 and type(b) ~= "vector") then
-		local place = if type(a) ~= "vector" then 1 else 2
-		fail(`invalid argument #{place} to 'new' (Vector3 expected, got {roblox_typeof((select(place, ...)))})`)
-	elseif n == 1 then
-		return setmetatable({ a.x, a.y, a.z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, CF)
-	elseif n == 2 then
-		return look_at(a, b)
-	elseif n == 3 then
-		local p = create(types.number(a), types.number(b), types.number(c))
-		return setmetatable({ p.x, p.y, p.z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, CF)
-	elseif n == 7 then
-		local x, y, z, qx, qy, qz, qw = ...
-		return from_mat(x, y, z, quat_mat({ f32(qx), f32(qy), f32(qz), f32(qw) }))
-	elseif n == 12 then
-		return cf(...)
-	end
-	error("Invalid number of arguments: " .. n, 0)
-end
-CFrame.identity = CFrame.new()
-function CFrame.Angles(rx: number, ry: number, rz: number)
-	if rz == nil or ry == nil or rx == nil then
-		types.all_given(rx, ry, rz)
-	end
-	return from_mat(0, 0, 0, by_angles("XYZ", rx, ry, rz))
-end
-CFrame.fromEulerAnglesXYZ = CFrame.Angles
-function CFrame.fromOrientation(rx: number, ry: number, rz: number)
-	if rz == nil or ry == nil or rx == nil then
-		types.all_given(rx, ry, rz)
-	end
-	return from_mat(0, 0, 0, by_angles("YXZ", rx, ry, rz))
-end
-CFrame.fromEulerAnglesYXZ = CFrame.fromOrientation
+local CFrame = {
+	new = frames.new,
+	identity = frames.new(),
+	Angles = frames.Angles,
+	fromEulerAnglesXYZ = frames.Angles,
+	fromOrientation = frames.fromOrientation,
+	fromEulerAnglesYXZ = frames.fromOrientation,
+	lookAt = frames.lookAt,
+	lookAlong = frames.lookAlong,
+}
 function CFrame.fromEulerAngles(rx: number, ry: number, rz: number, ...)
-	return from_mat(0, 0, 0, by_angles(if select("#", ...) == 0 then "XYZ" else types.item("RotationOrder", (...)).Name, rx, ry, rz))
-end
-function CFrame.lookAt(at: vector, target: vector, up: vector?)
-	if target == nil then
-		fail(`missing argument #{if at == nil then 1 else 2} to 'lookAt' (Vector3 expected)`)
-	end
-	return look_along(at, target - at, up)
-end
-function CFrame.lookAlong(at: vector, way: vector, up: vector?)
-	return look_along(at, way, up)
+	return frames.in_order(if select("#", ...) == 0 then "XYZ" else types.item("RotationOrder", (...)).Name, rx, ry, rz)
 end
 function CFrame.fromAxisAngle(axis: vector, t: number)
 	local u = unit(axis)
@@ -1179,7 +1064,7 @@ function CFrame.fromAxisAngle(axis: vector, t: number)
 	local x, y, z = u.x, u.y, u.z
 	local xy, xz, yz = times(times(x, y), k), times(times(x, z), k), times(times(y, z), k)
 	local xs, ys, zs = times(x, s), times(y, s), times(z, s)
-	return cf(
+	return frames.new(
 		0, 0, 0,
 		sum(times(times(x, x), k), c), xy - zs, xz + ys,
 		xy + zs, sum(times(times(y, y), k), c), yz - xs,
@@ -1195,7 +1080,7 @@ function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
 		local v = cross(x, y)
 		z = if v == vector.zero then v else unit(v)
 	end
-	return by_axes(p, x, y, z)
+	return frames.axes(p, x, y, z)
 end
 function CFrame.fromRotationBetweenVectors(from: vector, to: vector)
 	local c = dot(from, to)
@@ -1208,7 +1093,9 @@ function CFrame.fromRotationBetweenVectors(from: vector, to: vector)
 			else vector.create(0, -from.z, from.y)
 		w = 0
 	end
-	return from_mat(0, 0, 0, quat_mat(quat_unit({ v.x, v.y, v.z, w })))
+	-- One long, and once more where a frame is made of it, as Roblox does.
+	local k = f32(1 / f32(math.sqrt(sum(sum(times(v.x, v.x), times(v.y, v.y)), sum(times(v.z, v.z), times(w, w))))))
+	return frames.new(0, 0, 0, times(v.x, k), times(v.y, k), times(v.z, k), times(w, k))
 end
 setmetatable(CFrame, {
 	__index = function(_, k)
@@ -1216,129 +1103,65 @@ setmetatable(CFrame, {
 	end,
 })
 
--- One value for each it is given, as Roblox gives.
-local function each(f)
-	local function go(c, v, ...)
-		if v == nil then
-			gap("can't say what a frame's method gives for no argument")
-		elseif select("#", ...) == 0 then
-			return f(c, v)
-		end
-		return f(c, v), go(c, ...)
-	end
-	return go
+for _, name in {
+	"Inverse", "GetComponents", "ToWorldSpace", "ToObjectSpace", "PointToWorldSpace", "PointToObjectSpace", "VectorToWorldSpace",
+	"VectorToObjectSpace", "Orthonormalize", "Lerp",
+} do
+	cf_methods[name] = frames[name]
 end
-
-local cf_methods = {
-	Inverse = inverse,
-	GetComponents = function(c)
-		return table.unpack(c, 1, 12)
-	end,
-	ToWorldSpace = each(function(c, o)
-		return c * o
-	end),
-	ToObjectSpace = each(function(c, o)
-		return inverse(c) * o
-	end),
-	PointToWorldSpace = each(apply),
-	PointToObjectSpace = each(function(c, v)
-		return turn(inverse(c), v - create(c[1], c[2], c[3]))
-	end),
-	VectorToWorldSpace = each(turn),
-	VectorToObjectSpace = each(function(c, v)
-		return turn(inverse(c), v)
-	end),
-	ToOrientation = function(c)
-		return angles_of(rot_of(c), "YXZ")
-	end,
-	ToEulerAnglesXYZ = function(c)
-		return angles_of(rot_of(c), "XYZ")
-	end,
-	ToEulerAngles = function(c, ...)
-		return angles_of(rot_of(c), if select("#", ...) == 0 then "XYZ" else types.item("RotationOrder", (...)).Name)
-	end,
-	ToAxisAngle = function(c): (vector, number)
-		local a, b, d = c[4], c[8], c[12]
-		local angle = f32(math.acos(math.clamp(times(sum(sum(sum(a, b), d), -1), 0.5), -1, 1)))
-		if angle == 0 then
-			return vector.create(1, 0, 0), 0
-		elseif angle < f32(math.pi) then
-			return unit(vector.create(c[11] - c[9], c[6] - c[10], c[7] - c[5])), angle
-		end
-		-- Half a turn, whose axis the matrix says only twice over.
-		local function long(p, q, r)
-			return times(f32(math.sqrt(sum(sum(sum(p, -q), -r), 1))), 0.5)
-		end
-		if a >= b and a >= d then
-			local x = long(a, b, d)
-			local k = f32(0.5 / x)
-			return vector.create(x, k * c[5], k * c[6]), angle
-		elseif a < b and b >= d then
-			local y = long(b, a, d)
-			local k = f32(0.5 / y)
-			return vector.create(k * c[5], y, k * c[9]), angle
-		end
-		local z = long(d, a, b)
-		local k = f32(0.5 / z)
-		return vector.create(k * c[6], k * c[9], z), angle
-	end,
-	-- In 64 bits, unlike the rest.
-	AngleBetween = function(c, o): number
-		local dot = 0
-		for i = 4, 12 do
-			dot += c[i] * o[i]
-		end
-		return math.acos(math.clamp((dot - 1) / 2, -1, 1))
-	end,
-	FuzzyEq = function(c, o, eps: number?): boolean
-		local e = fuzzy(eps)
-		if not (near(c[1], o[1], e) and near(c[2], o[2], e) and near(c[3], o[3], e)) then
-			return false
-		end
-		local off = 0
-		for i = 4, 12 do
-			off += (c[i] - o[i]) ^ 2
-		end
-		return off <= 2 * e * e
-	end,
-	-- Its axes made one long and square to each other, x first.
-	Orthonormalize = function(c)
-		local x = unit(vector.create(c[4], c[7], c[10]))
-		local y, z = vector.create(c[5], c[8], c[11]), vector.create(c[6], c[9], c[12])
-		y = unit(y - x * dot(x, y))
-		z = unit(z - (x * dot(x, z) + y * dot(y, z)))
-		return by_axes(vector.create(c[1], c[2], c[3]), x, y, z)
-	end,
-	-- Part of the way to another: the place straight, and the turn at one speed
-	-- the short way about, or straight too where the two are 2 degrees apart.
-	Lerp = function(a, b, t: number)
-		t = f32(t)
-		if t == 0 or t == 1 then
-			return if t == 0 then a else b
-		end
-		local p = vector.create(a[1], a[2], a[3])
-		p += (vector.create(b[1], b[2], b[3]) - p) * t
-		local from, to = quat_of(rot_of(a)), quat_of(rot_of(b))
-		local c = sum(
-			sum(times(from[1], to[1]), times(from[2], to[2])),
-			sum(times(from[3], to[3]), times(from[4], to[4]))
-		)
-		local side = if c < 0 then -1 else 1
-		c *= side
-		local fa, fb = sum(1, -t), t
-		if c < 0.9998104 then
-			local angle = acosf(c)
-			local k = f32(1 / f32(math.sqrt(sum(1, -times(c, c)))))
-			fa, fb = times(sinf(times(fa, angle)), k), times(sinf(times(t, angle)), k)
-		end
-		fb *= side
-		local q = {}
-		for i = 1, 4 do
-			q[i] = sum(times(from[i], fa), times(to[i], fb))
-		end
-		return from_mat(p.x, p.y, p.z, quat_mat(if c < 0.9998104 then q else quat_unit(q)))
-	end,
-}
+function cf_methods.ToOrientation(c)
+	return angles_of(c, "YXZ")
+end
+function cf_methods.ToEulerAnglesXYZ(c)
+	return angles_of(c, "XYZ")
+end
+function cf_methods.ToEulerAngles(c, ...)
+	return angles_of(c, if select("#", ...) == 0 then "XYZ" else types.item("RotationOrder", (...)).Name)
+end
+function cf_methods.ToAxisAngle(c): (vector, number)
+	local a, b, d = c[4], c[8], c[12]
+	local angle = f32(math.acos(math.clamp(times(sum(sum(sum(a, b), d), -1), 0.5), -1, 1)))
+	if angle == 0 then
+		return vector.create(1, 0, 0), 0
+	elseif angle < f32(math.pi) then
+		return unit(vector.create(c[11] - c[9], c[6] - c[10], c[7] - c[5])), angle
+	end
+	-- Half a turn, whose axis the matrix says only twice over.
+	local function long(p, q, r)
+		return times(f32(math.sqrt(sum(sum(sum(p, -q), -r), 1))), 0.5)
+	end
+	if a >= b and a >= d then
+		local x = long(a, b, d)
+		local k = f32(0.5 / x)
+		return vector.create(x, k * c[5], k * c[6]), angle
+	elseif a < b and b >= d then
+		local y = long(b, a, d)
+		local k = f32(0.5 / y)
+		return vector.create(k * c[5], y, k * c[9]), angle
+	end
+	local z = long(d, a, b)
+	local k = f32(0.5 / z)
+	return vector.create(k * c[6], k * c[9], z), angle
+end
+-- In 64 bits, unlike the rest.
+function cf_methods.AngleBetween(c, o): number
+	local dot = 0
+	for i = 4, 12 do
+		dot += c[i] * o[i]
+	end
+	return math.acos(math.clamp((dot - 1) / 2, -1, 1))
+end
+function cf_methods.FuzzyEq(c, o, eps: number?): boolean
+	local e = fuzzy(eps)
+	if not (near(c[1], o[1], e) and near(c[2], o[2], e) and near(c[3], o[3], e)) then
+		return false
+	end
+	local off = 0
+	for i = 4, 12 do
+		off += (c[i] - o[i]) ^ 2
+	end
+	return off <= 2 * e * e
+end
 cf_methods.components = cf_methods.GetComponents
 cf_methods.ToEulerAnglesYXZ = cf_methods.ToOrientation
 -- Those that Roblox also knows with a small letter (`tests/standin/letters.luau`).
@@ -1346,65 +1169,6 @@ for name, m in table.clone(cf_methods) do
 	if name == "Inverse" or name == "Lerp" or name == "ToAxisAngle" or name == "ToOrientation" or string.find(name, "Space$") or string.find(name, "^ToEuler") then
 		cf_methods[string.lower(string.sub(name, 1, 1)) .. string.sub(name, 2)] = m
 	end
-end
-CF.__index = function(c, k)
-	if k == "X" or k == "x" then
-		return c[1]
-	elseif k == "Y" or k == "y" then
-		return c[2]
-	elseif k == "Z" or k == "z" then
-		return c[3]
-	elseif k == "Position" or k == "p" then
-		return vector.create(c[1], c[2], c[3])
-	elseif k == "LookVector" or k == "lookVector" then
-		return vector.create(-c[6], -c[9], -c[12])
-	elseif k == "RightVector" or k == "rightVector" or k == "XVector" then
-		return vector.create(c[4], c[7], c[10])
-	elseif k == "UpVector" or k == "upVector" or k == "YVector" then
-		return vector.create(c[5], c[8], c[11])
-	elseif k == "ZVector" then
-		return vector.create(c[6], c[9], c[12])
-	elseif k == "Rotation" then
-		return moved_to(c, 0, 0, 0)
-	end
-	local m = cf_methods[k]
-	return m or types.no_member("CFrame", k)
-end
-CF.__mul = function(a, b)
-	if type(b) == "vector" then
-		types.takes(1, a, "CFrame")
-		return apply(a, b)
-	elseif getmetatable(b) ~= CF then
-		types.takes(2, b, "Vector3")
-	elseif getmetatable(a) ~= CF then
-		types.takes(1, a, "CFrame")
-	end
-	-- `mat_mul` and `apply` at once: a game's screens ask this most of all.
-	local a1, a2, a3, a4, a5, a6, a7, a8, a9 = a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12]
-	local b1, b2, b3 = create(b[4], b[5], b[6]), create(b[7], b[8], b[9]), create(b[10], b[11], b[12])
-	local x = b1 * a1 + b2 * a2 + b3 * a3
-	local y = b1 * a4 + b2 * a5 + b3 * a6
-	local z = b1 * a7 + b2 * a8 + b3 * a9
-	local p = create(a1, a4, a7) * b[1] + create(a2, a5, a8) * b[2] + create(a3, a6, a9) * b[3] + create(a[1], a[2], a[3])
-	return setmetatable({ p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z }, CF)
-end
-CF.__add = function(a, v)
-	types.takes(1, a, "CFrame")
-	types.takes(2, v, "Vector3")
-	return moved_to(a, a[1] + v.x, a[2] + v.y, a[3] + v.z)
-end
-CF.__sub = function(a, v)
-	types.takes(1, a, "CFrame")
-	types.takes(2, v, "Vector3")
-	return moved_to(a, a[1] - v.x, a[2] - v.y, a[3] - v.z)
-end
-CF.__eq = function(a, b)
-	for i = 1, 12 do
-		if a[i] ~= b[i] then
-			return false
-		end
-	end
-	return true
 end
 CF.__tostring = function(c)
 	local parts = {}
@@ -2410,7 +2174,7 @@ local function kept_as_read(v): boolean
 end
 local rec = setmetatable({}, { __mode = "k" }) -- each Instance's record
 S.near = require("./near")(rec)
-S.grid = require("./grid")(rec, function(i, r, key: string)
+S.grid = require("./grid")(S, rec, function(i, r, key: string)
 	return S.inside.get(i, r, key)
 end, function(i, r): vector
 	return (S.bounds(i, r))
@@ -2540,13 +2304,16 @@ do
 		end
 		return nil
 	end
-	-- Tells of a change, to whom Roblox tells it and in its order (`values.txt`, behind `~`).
-	function changed(i, prop: string, was: any)
+	function S.stirred(i, r, prop: string)
 		stir += 1
-		local r = rec[i]
 		if touched ~= nil and r.side == server then
 			touched(i, r, prop)
 		end
+	end
+	-- Tells of a change, to whom Roblox tells it and in its order (`values.txt`, behind `~`).
+	function changed(i, prop: string, was: any)
+		local r = rec[i]
+		S.stirred(i, r, prop)
 		if next(r.signals) == nil and next(r.prop_signals) == nil then
 			return
 		end
@@ -2727,6 +2494,10 @@ do
 		r.parent = parent
 		if parent ~= nil then
 			table.insert(rec[parent].kids, i)
+			-- So that nobody looks through a thousand parts for a Humanoid that was never among them.
+			if r.class.is.Humanoid then
+				rec[parent].has_body = true
+			end
 			S.root_came(i, parent)
 			S.came(i, parent)
 			local after = above(parent, old)
@@ -2765,7 +2536,7 @@ do
 end
 
 local function rotation_of(c)
-	return moved_to(c, 0, 0, 0)
+	return c.Rotation
 end
 
 -- Where a part is, when Roblox's physics can't have moved it. In random play
@@ -2859,7 +2630,7 @@ function get(i, r, key: string)
 	if rule ~= nil and rule.plain then
 		local v = r.props[key]
 		local kind = type(v)
-		if kind == "number" or kind == "vector" or kind == "boolean" or kind == "table" and getmetatable(v) == CF then
+		if kind == "number" or kind == "vector" or kind == "boolean" then
 			return v
 		end
 	end
@@ -2941,15 +2712,11 @@ end
 -- A frame that is stretched or bent, as Roblox straightens it for a part, an Attachment, a joint and a Tool: one that is
 -- off by more than 1e-5 (`tests/standin/pivots.luau`).
 function S.straight(c)
-	local xx, xy, xz, yx, yy, yz, zx, zy, zz = c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12]
-	local off = math.max(
-		math.abs(xx * xx + yx * yx + zx * zx - 1), math.abs(xy * xy + yy * yy + zy * zy - 1), math.abs(xz * xz + yz * yz + zz * zz - 1),
-		math.abs(xx * xy + yx * yy + zx * zy), math.abs(xx * xz + yx * yz + zx * zz), math.abs(xy * xz + yy * yz + zy * zz)
-	)
+	local off = frames.bent(c)
 	if off <= 1.05e-5 or off ~= off then
 		return c, true
 	end
-	local out = c:Orthonormalize()
+	local out = frames.Orthonormalize(c)
 	return if out[4] ~= out[4] then CFrame.new(c[1], c[2], c[3]) else out, false
 end
 S.bends = { CFrame = true, C0 = true, C1 = true, Grip = true, Transform = true }
@@ -2968,7 +2735,7 @@ function S.kept_straight(i, r, key: string, v: any): any
 	elseif key == "Transform" and is.Motor6D then
 		local _, was = S.straight(v)
 		return if was then v else UNSURE
-	elseif key == "CFrame" and is.BasePart and (v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12]) * 0 ~= 0 then
+	elseif key == "CFrame" and is.BasePart and frames.broken(v) then
 		-- A place without end is a million studs down.
 		return CFrame.new(0, -1e6, 0)
 	elseif key == "CFrame" and (is.BasePart or is.Attachment) or key ~= "CFrame" and (is.JointInstance or is.Tool) then
@@ -3244,7 +3011,8 @@ instance_meta.__index = function(i, key)
 	local kind = c.kind[key]
 	if kind == "p" or key == "Name" or key == "Parent" or key == "ClassName" then
 		local v = get(i, r, key)
-		return if type(v) == "table" then types.read(v) else v
+		local is = type(v)
+		return if is == "table" then types.read(v) elseif is == "userdata" then S.copy(v) else v
 	elseif kind == "m" then
 		local theirs = r.side.class_methods
 		local found = S.found[theirs]
@@ -3327,12 +3095,36 @@ end
 instance_meta.__newindex = function(i, key, v)
 	-- Roblox takes `0 / 0` without a word: a part is then a million studs down. A test says it, at the line.
 	local sum = v
-	if type(v) == "table" and getmetatable(v) == CF then
-		sum = 0
-		for k = 1, 12 do
-			sum += v[k]
+	local kind_of_v = type(v)
+	if kind_of_v == "userdata" then
+		-- Four of five times a game sets anything it is one of these, a frame as frames are, and nobody listens. Then this
+		-- is all that `set` below would do.
+		local r = rec[i]
+		local old = r.props[key]
+		if
+			(key == "CFrame" and r.class.is.BasePart or key == "Transform" and r.class.is.Bone)
+			and old ~= nil and r.side == current and next(r.signals) == nil and next(r.prop_signals) == nil and frames.sound(v)
+		then
+			r.props[key] = v
+			S.values.clear(r, key)
+			if key == "CFrame" then
+				if current ~= server and current.moved ~= nil then
+					current.moved(i)
+				end
+				if r.near ~= nil then
+					S.near.moved(r.near)
+				end
+			end
+			if old ~= v then
+				if S.grid.on and key == "CFrame" then
+					S.grid.changed(i, r, key)
+				end
+				S.stirred(i, r, key)
+			end
+			return
 		end
-	elseif type(v) == "table" and getmetatable(v) == UD2 then
+		sum = if getmetatable(v) == CF and frames.unsure(v) then 0 / 0 else 0
+	elseif kind_of_v == "table" and getmetatable(v) == UD2 then
 		sum = v.X.Scale + v.X.Offset + v.Y.Scale + v.Y.Offset
 	end
 	if sum ~= sum then
@@ -4516,10 +4308,7 @@ local function box_box(frame, half: vector, d: vector, grows: number, at, other:
 	if enter <= 0 or enter > 1 or enter > leave then
 		return nil, vector.zero, vector.zero
 	end
-	local now = table.clone(frame)
-	now[1] += d.x * enter
-	now[2] += d.y * enter
-	now[3] += d.z * enter
+	local now = frame + d * enter
 	local size = half * (1 + grows * enter)
 	local sum, count = vector.zero, 0
 	local function add(from, room, corners)
@@ -5433,8 +5222,8 @@ roblox_typeof = function(v: any): string
 	local t = type(v)
 	if t == "vector" then
 		return "Vector3"
-	elseif t == "userdata" and rec[v] ~= nil then
-		return "Instance"
+	elseif t == "userdata" then
+		return if rec[v] ~= nil then "Instance" elseif getmetatable(v) == CF then "CFrame" else t
 	elseif t == "table" then
 		if rawget(v, "rivet_root") ~= nil then
 			return "Instance" -- a test's player, a table only here
@@ -5448,7 +5237,7 @@ roblox_typeof = function(v: any): string
 	return t
 end
 
--- `type` as Roblox's: what isn't Luau's own, a CFrame or a data store, is userdata there, and a table only here. A
+-- `type` as Roblox's: what isn't Luau's own, a Color3 or a data store, is userdata there, and a table only here. A
 -- `Result` that holds one is told from an `Err` by it.
 local function roblox_type(v: any): string
 	local t = type(v)
@@ -5983,6 +5772,7 @@ S.kept = function(bytes: string)
 			local r = rec[i]
 			r.parent = parent
 			table.insert(rec[parent].kids, i)
+			rec[parent].has_body = rec[parent].has_body or r.class.is.Humanoid
 		end
 		return i
 	end

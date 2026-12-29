@@ -14,6 +14,10 @@ use std::time::Duration;
 use crate::roblox::{ApiType, Member, api};
 use crate::tests::{Outcome, stand_in_requires};
 
+/// What of the stand-in is in Rust lies in the Luau program that runs it.
+#[path = "../stand/src/made_of.rs"]
+mod made_of;
+
 /// The stand-in server.
 pub const SERVER: &str = include_str!("standin/server.luau");
 
@@ -34,7 +38,6 @@ const RULES: &str = include_str!("standin/rules.luau");
 /// What of a thing grows with its model: `Beam: Width0 1 Width1 1`.
 const SCALES: &str = include_str!("../roblox/scales.txt");
 const LIMITS: &str = include_str!("standin/limits.luau");
-const TRIG: &str = include_str!("standin/trig.luau");
 
 /// Each player's side of a test, and the network to it.
 pub const PLAYERS: &str = include_str!("standin/players.luau");
@@ -931,14 +934,14 @@ fn write_server(dir: &Path) -> std::io::Result<()> {
         ("json.luau", JSON),
         ("types.luau", TYPES),
         ("limits.luau", LIMITS),
-        ("trig.luau", TRIG),
         ("calls.luau", CALLS),
         ("ground.luau", GROUND),
         ("rules.luau", RULES),
     ] {
         std::fs::write(dir.join(name), own(name, text))?;
     }
-    Ok(())
+    let made_of = format!("return \"{:x}\"\n", made_of::MADE_OF);
+    std::fs::write(dir.join("made_of.luau"), made_of)
 }
 
 /// Runs a Luau file on the stand-in as a Luau execution task runs on a real
@@ -1000,8 +1003,16 @@ fn run_file_using(
         });
     let _ = std::fs::remove_dir_all(&dir);
     let out = result?;
-    Ok(crate::tests::printed(&out))
+    let mut said = crate::tests::printed(&out);
+    // An error of the script's ends Luau with 1. Anything else is Luau's own end, and what it hadn't printed is lost.
+    if !out.status.success() && out.status.code() != Some(1) {
+        said += &format!("\n{DIED}: {}\n", out.status);
+    }
+    Ok(said)
 }
+
+/// What `ask_file` says where the Luau program itself came to an end.
+pub const DIED: &str = "Luau itself stopped here";
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -1137,6 +1148,7 @@ fn run_in(
         unchecked: false,
         part: false,
         hides: false,
+        said: Vec::new(),
     };
     let outcomes = crate::cores::on_each_named(names, |i| {
         if sides.and_then(|s| s.runs).is_some_and(|runs| !runs(i)) {
@@ -1434,6 +1446,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
             unchecked: false,
             part: false,
             hides: false,
+            said: Vec::new(),
         };
     }
     // A Roblox method of a vector, which a Luau vector has none of; any other
@@ -1453,6 +1466,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
                 unchecked: false,
                 part: false,
                 hides: false,
+                said: Vec::new(),
             };
         }
     }
@@ -1482,6 +1496,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         unchecked,
         part: false,
         hides,
+        said: Vec::new(),
     }
 }
 
@@ -2391,4 +2406,95 @@ fn luau_string(bytes: &[u8]) -> String {
     }
     out.push('"');
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The names after `I.` or `S.` in a line, and whether each is called.
+    fn names<'a>(line: &'a str, of: &str) -> Vec<(&'a str, bool)> {
+        let mut out = Vec::new();
+        for (at, _) in line.match_indices(of) {
+            let before = line[..at].chars().next_back();
+            if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+                continue;
+            }
+            let rest = &line[at + of.len()..];
+            let end = rest
+                .find(|c: char| !c.is_alphanumeric() && c != '_')
+                .unwrap_or(rest.len());
+            out.push((&rest[..end], rest[end..].starts_with('(')));
+        }
+        out
+    }
+
+    /// The server's files give each other their functions in two tables, `S`
+    /// and `S.inside`, which most of them call `I`. Luau looks a name up when
+    /// it is called, so a wrong one stops only the test that gets there.
+    #[test]
+    fn what_one_file_calls_another_gives() {
+        let files = [
+            ("server", SERVER),
+            ("calls", CALLS),
+            ("near", NEAR),
+            ("env", ENV),
+            ("grid", GRID),
+            ("body", BODY),
+            ("random", crate::random::PLAY),
+            ("values", VALUES),
+            ("worked", WORKED),
+            ("json", JSON),
+            ("types", TYPES),
+            ("ground", GROUND),
+            ("rules", RULES),
+            ("limits", LIMITS),
+            ("players", PLAYERS),
+            ("screen", SCREEN),
+            ("letters", LETTERS),
+            ("shown", SHOWN),
+        ];
+        let files = files.map(|(name, text)| (name, text.replace("S.inside.", "I.")));
+        let inside = SERVER.split("\nS.inside = {").nth(1).unwrap();
+        let inside = inside.split("\n}").next().unwrap();
+        let mut wrong = Vec::new();
+        for of in ["S.", "I."] {
+            let mut given: Vec<&str> = Vec::new();
+            for (_, text) in &files {
+                for line in text.lines() {
+                    let code = line.split("--").next().unwrap();
+                    if let Some(name) = code.trim_start().strip_prefix("function ") {
+                        given.extend(names(name, of).first().map(|n| n.0));
+                    }
+                    if let Some((left, _)) = code.split_once(" =") {
+                        given.extend(names(left, of).iter().map(|n| n.0));
+                    }
+                }
+            }
+            if of == "I." {
+                given.extend(inside.split(" =").filter_map(|part| {
+                    part.rsplit(|c: char| !c.is_alphanumeric() && c != '_')
+                        .next()
+                }));
+            }
+            for (file, text) in &files {
+                // In some an `I` is a table of their own.
+                if of == "I." && *file != "server" && !text.contains("local I = S.inside") {
+                    continue;
+                }
+                for (n, line) in text.lines().enumerate() {
+                    let code = line.split("--").next().unwrap();
+                    if code.trim_start().starts_with("function ") {
+                        continue;
+                    }
+                    for (name, called) in names(code, of) {
+                        if called && !given.contains(&name) {
+                            wrong.push(format!("{file}.luau:{}: {of}{name}", n + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "nobody gives:\n{}", wrong.join("\n"));
+    }
 }

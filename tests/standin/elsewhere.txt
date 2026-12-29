@@ -1,0 +1,19 @@
+What plain Luau answers otherwise on macOS or Windows than on Linux with an Intel or AMD processor, which is what Roblox's servers are. Only there these questions aren't compared; on Linux they are. The file, the question and why. Found on GitHub's computers on 2026-12-29.
+
+daily :: text: os.date Z :: the system's name for the time zone
+games :: os.date a :: the system's name for the time zone
+json :: save not a number :: how "not a number" is printed
+json :: steps :: the last digit of 1e23
+json :: steps 1.5 :: the last digit of 1.5e23
+kinds :: indexes: index -nan :: how "not a number" is printed, and the question has it in its name
+kinds :: names: service -nan :: how "not a number" is printed, and the question has it in its name
+kinds :: names: tag -nan :: how "not a number" is printed, and the question has it in its name
+library :: luau: format %d 1e+19 :: what a number too large for a whole one becomes
+library :: luau: format %d inf :: what a number too large for a whole one becomes
+library :: luau: format %f nan :: how "not a number" is printed
+library :: luau: math deg rad pi :: how "not a number" is printed
+library :: luau: math log exp :: how "not a number" is printed
+library :: luau: os.date more :: the system's name for the time zone
+library :: luau: tostring -nan :: how "not a number" is printed, and the question has it in its name
+types :: tween info :: how "not a number" is printed
+wakes :: for again: bent: ortho :: how "not a number" is printed
