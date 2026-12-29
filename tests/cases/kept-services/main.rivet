@@ -3,6 +3,7 @@ test("what the game keeps of a service") {
     let skies = Lighting.FindFirstChild("Skies")
     expect(not Players.CharacterAutoLoads)
     expect(Lighting.ClockTime == 6.5)
+
     -- The sun has just risen in the east.
     let sun = Lighting.GetSunDirection()
     expect(sun.X > 0.8 and sun.Y > 0 and sun.Y < 0.2)
