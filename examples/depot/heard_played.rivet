@@ -61,7 +61,12 @@ test("a battle is heard, and the radio over it, and hardly a sound that was chos
     command(ana, squads_of(.West).map(|squad| squad.id), .Fight(base_of(.East), nil), false)
     let kinds: Set[string] = Set([])
 
-    for i in 1..6 {
+    -- Half a minute, or a whole one where no car bursts before.
+    for i in 1..12 {
+        if i > 6 and kinds.len() == 7 {
+            break
+        }
+
         if i == 6 {
             press(ana, .Space)
         }

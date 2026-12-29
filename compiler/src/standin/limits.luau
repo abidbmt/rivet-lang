@@ -123,7 +123,7 @@ return function(S, methods, gap, now: () -> number)
 		for what, n in { base = base, ["per-player"] = each } do
 			local most = if what == "base" then 10000 else 200
 			if n < 0 or n > most then
-				error(`SetRateLimitForRequestType: proposed {what} limit {n} for DataStoreRequestType.{kind.Name} is out of range [0, {most}].`, 2)
+				S.fail(`SetRateLimitForRequestType: proposed {what} limit {n} for DataStoreRequestType.{kind.Name} is out of range [0, {most}].`)
 			end
 		end
 		fill(k)

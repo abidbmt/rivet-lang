@@ -143,30 +143,47 @@ return function(S)
 
 	class_methods.TweenService = {
 		GetValue = function(_, t: number, style: any, direction: any): number
-			return eased(t, style, direction)
+			return eased(t, I.types.cast("EasingStyle", style, 2), I.types.cast("EasingDirection", direction, 3))
 		end,
 		Create = function(_, of: any, info: any, goals: { [string]: any })
 			if of == nil then
-				fail("TweenService:Create failed because Instance is null")
+				if next(goals) ~= nil then
+					fail("TweenService:Create failed because Instance is null")
+				end
+				gap("can't play a tween of nothing")
 			end
 			local c = rec[of].class
 			for name, goal in goals do
 				if c.kind[name] ~= "p" and name ~= "Name" then
+					if name == "Scale" and c.is.Model then
+						fail(`TweenService:Create property named 'Scale' on object '{rec[of].props.Name}' is not a data type that can be tweened`)
+					end
 					fail(`TweenService:Create no property named '{name}' for object '{rec[of].props.Name}'`)
+				end
+				if name == "ClassName" then
+					fail(`TweenService:Create property named 'ClassName' on object '{rec[of].props.Name}' is read only`)
 				end
 				local now = of[name]
 				local is, wants = S.typeof(goal), S.typeof(now)
-				if between[wants] == nil then
-					if wants == "string" or wants == "Instance" then
+				if is ~= wants or wants == "Instance" then
+					-- Roblox first tries to make the goal into what the property is; only a number is made into a switch.
+					local kind = if wants == "number" then (if c.ty[name] == "i" then "int" elseif I.doubles[`{c.name}.{name}`] then "double" else "float")
+						elseif c.ty[name] == "o" or name == "Parent" then "DescribedBase"
+						elseif wants == "BrickColor" then "int"
+						else I.types.kind(now)
+					if is == "number" and (wants == "boolean" or wants == "EnumItem") then
+						gap(`can't tween {name}, a {wants}, to a number`)
+					elseif now == nil and kind ~= "DescribedBase" then
+						gap(`can't tween {name}, which is nil`)
+					end
+					fail(
+						`TweenService:Create property named '{name}' cannot be tweened due to type mismatch (property is a '{kind}', but given type is '{I.types.kind(goal)}')`
+					)
+				elseif between[wants] == nil then
+					if wants == "string" then
 						fail(`TweenService:Create property named '{name}' on object '{rec[of].props.Name}' is not a data type that can be tweened`)
 					end
 					gap(`can't tween {name}, a {wants}`)
-				elseif is ~= wants then
-					local called = { number = "double", boolean = "bool" }
-					local kind = if c.ty[name] == "i" then "int" elseif I.doubles[`{c.name}.{name}`] then "double" else "float"
-					fail(
-						`TweenService:Create property named '{name}' cannot be tweened due to type mismatch (property is a '{if wants == "number" then kind else called[wants] or wants}', but given type is '{called[is] or is}')`
-					)
 				end
 			end
 			if ways_in[info.EasingStyle.Name] == nil then
@@ -175,10 +192,22 @@ return function(S)
 			local i = I.make("Tween", nil, true)
 			local props = rec[i].props
 			props.Instance, props.TweenInfo, props.PlaybackState = of, info, State.Begin
-			tweens[i] = { goals = table.clone(goals), running = false, t = 0, from = nil }
+			goals = table.clone(goals)
+			for name, goal in goals do
+				if c.ty[name] == "i" and S.typeof(goal) == "number" then
+					-- The goal of a whole number is cut, what lies between is rounded.
+					goals[name] = if goal >= 0 then math.floor(goal) else math.ceil(goal)
+				end
+			end
+			tweens[i] = { goals = goals, running = false, t = 0, from = nil, taken = {}, gone = {} }
 			return i
 		end,
 	}
+	-- Whether it plays, or did before it was paused.
+	local function going(i): boolean
+		local now = rec[i].props.PlaybackState
+		return now == State.Playing or now == State.Delayed or now == State.Paused
+	end
 	class_methods.TweenBase = {
 		-- Again from where its properties are now, over its whole time, unless
 		-- it was paused.
@@ -189,18 +218,29 @@ return function(S)
 			end
 			tween.running = true
 			if props.PlaybackState ~= State.Paused then
-				tween.t, tween.from = 0, nil
-			end
-			local mine = moves[props.Instance] or {}
-			moves[props.Instance] = mine
-			for name in tween.goals do
-				mine[name] = i
+				tween.t, tween.from, tween.gone = 0, nil, {}
 			end
 			local playing = rec[i].side.tweens or {}
 			rec[i].side.tweens = playing
-			if table.find(playing, i) == nil then
-				table.insert(playing, i)
+			local mine = moves[props.Instance] or {}
+			moves[props.Instance] = mine
+			for name in tween.goals do
+				-- Whoever moves it now, or did before it was paused, loses it at the next step, whatever becomes of either
+				-- until then (`tests/standin/order.luau`).
+				local other = mine[name]
+				if other ~= nil and other ~= i and going(other) then
+					tweens[other].taken[name] = true
+					if table.find(playing, other) == nil then
+						table.insert(playing, other)
+					end
+				end
+				mine[name] = i
 			end
+			local at = table.find(playing, i)
+			if at ~= nil then
+				table.remove(playing, at)
+			end
+			table.insert(playing, i)
 			to_state(i, if tween.t < props.TweenInfo.DelayTime then State.Delayed else State.Playing)
 		end,
 		Pause = function(i)
@@ -210,7 +250,8 @@ return function(S)
 			end
 		end,
 		Cancel = function(i)
-			if rec[i].props.PlaybackState ~= State.Begin then
+			local now = rec[i].props.PlaybackState
+			if now ~= State.Begin and now ~= State.Cancelled then
 				ended(i, State.Cancelled)
 			end
 		end,
@@ -222,14 +263,20 @@ return function(S)
 		-- A property a later tween took is that one's; with none left, this
 		-- one is over.
 		local left, had = {}, false
+		for name in tween.taken do
+			tween.gone[name] = true
+		end
+		tween.taken = {}
 		for name, goal in tween.goals do
 			had = true
-			if moves[of][name] == i then
+			if not tween.gone[name] then
 				left[name] = goal
 			end
 		end
-		if had and next(left) == nil then
+		if had and next(left) == nil and going(i) then
 			ended(i, State.Cancelled)
+			return
+		elseif not tween.running then
 			return
 		end
 		tween.t += I.FRAME
@@ -273,40 +320,34 @@ return function(S)
 			ended(i, State.Completed)
 		end
 	end
-	-- Each frame, after what waited for it and before its Heartbeat.
+	-- Each frame, after what waited for it and before its `Heartbeat`, the last one to play first
+	-- (`tests/standin/order.luau`). One that began in this frame moves by the whole of it.
 	function S.tween(side)
 		local playing = side.tweens
 		if playing == nil then
 			return
 		end
 		side.tweens = nil
-		for _, i in playing do
+		local still = {}
+		for k = #playing, 1, -1 do
+			local i = playing[k]
+			step(i)
 			if tweens[i].running then
-				step(i)
-				if tweens[i].running then
-					side.tweens = side.tweens or {}
-					table.insert(side.tweens, i)
-				end
+				table.insert(still, 1, i)
 			end
 		end
-		I.run_deferred()
+		-- Those that began meanwhile come after.
+		for _, i in side.tweens or {} do
+			if table.find(still, i) == nil then
+				table.insert(still, i)
+			end
+		end
+		side.tweens = if #still > 0 then still else nil
 	end
 
 	-----------------------------------------------------------------------
 	-- Parts in a box
 	-----------------------------------------------------------------------
-
-	S.OverlapParams = I.record_type("OverlapParams", {}, function()
-		return {
-			FilterDescendantsInstances = {},
-			FilterType = Enum.RaycastFilterType.Exclude,
-			MaxParts = 0,
-			CollisionGroup = "Default",
-			RespectCanCollide = false,
-			BruteForceAllSlow = false,
-			Tolerance = 0,
-		}
-	end)
 
 	-- Whether two boxes touch: apart when some axis of either, or one square
 	-- to an axis of each, has them on two sides.
@@ -339,11 +380,27 @@ return function(S)
 		return true
 	end
 
-	-- The parts a query may count, in the order they were made: Roblox gives
-	-- them in no order it promises.
-	local function parts(world, params: any, about: vector, reach: number, meets: (at: any, half: vector) -> boolean): { any }
+	-- Half its size. An uneven ball is as small as its shortest side, and an uneven cylinder as thin as its thinner one.
+	local function bounds(i, r): (vector, vector?)
+		local half = get(i, r, "Size") / 2
+		local shape = if r.class.name == "Part" then get(i, r, "Shape") else nil
+		if shape == Enum.PartType.Ball then
+			local least = vector.one * math.min(half.x, half.y, half.z)
+			-- A ball that asks is let in a little farther out, by a third of a stud and then some at the corners.
+			return least, if half == least then nil else vector.min(half, least * 1.03 + vector.one * 0.35)
+		elseif shape == Enum.PartType.Cylinder then
+			local thin = math.min(half.y, half.z)
+			return vector.create(half.x, thin, thin), if half.y ~= half.z then half else nil
+		end
+		return half
+	end
+
+	S.bounds = bounds
+
+	-- The parts a query may count, in the order Roblox says them (`grid.luau`). `span` is how far it goes to each side.
+	local function parts(world, params: any, about: vector, span: vector, reach: number, meets: (at: any, half: vector, whole: vector?) -> boolean): { any }
 		local out = {}
-		params = params or S.OverlapParams.new()
+		params = rawget(params or S.OverlapParams.new(), "kept")
 		local listed = params.FilterDescendantsInstances
 		local include = params.FilterType == Enum.RaycastFilterType.Include
 		local function visit(i)
@@ -351,21 +408,30 @@ return function(S)
 			local collides = get(i, r, "CanCollide")
 			local counts = collides or (get(i, r, "CanQuery") and not params.RespectCanCollide)
 			if counts and S.groups_meet(params.CollisionGroup, get(i, r, "CollisionGroup")) then
-				local named = false
-				for _, l in listed do
-					named = named or l == i or methods.IsDescendantOf(i, l)
+				local function within(list): boolean
+					for _, l in list do
+						if l == i or methods.IsDescendantOf(i, l) then
+							return true
+						end
+					end
+					return false
 				end
-				if named == include and meets(I.where_part(i, r, "CFrame"), get(i, r, "Size") / 2) then
+				local skipped = params.ExcludeInstances ~= nil and within(params.ExcludeInstances)
+					or params.IncludeInstances ~= nil and not within(params.IncludeInstances)
+				if not skipped and within(listed) == include and meets(I.where_part(i, r, "CFrame"), bounds(i, r)) then
 					table.insert(out, i)
 				end
 			end
 		end
-		for _, i in S.near.around(world, about, reach) do
+		-- What has no width finds what it stands in, but nothing if it lies exactly at 0 (`tests/standin/nearest.luau`).
+		local low, high = about - span, about + span
+		if low.x == 0 and high.x == 0 or low.y == 0 and high.y == 0 or low.z == 0 and high.z == 0 then
+			return out
+		end
+		for _, i in if I.in_game(world) then S.near.around(world, about, reach) else {} do
 			visit(i)
 		end
-		table.sort(out, function(a, b)
-			return rec[a].made < rec[b].made
-		end)
+		out = S.grid.sorted(world, out, low, high)
 		if params.MaxParts > 0 then
 			for k = #out, params.MaxParts + 1, -1 do
 				out[k] = nil
@@ -376,15 +442,23 @@ return function(S)
 	-- By each part's box, whatever its shape, as Roblox's "bounds" say.
 	class_methods.WorldRoot.GetPartBoundsInBox = function(world, at: any, size: vector, params: any)
 		local half = vector.max(size, vector.zero) / 2
-		return parts(world, params, at.Position, vector.magnitude(half), function(part, its)
+		local x, y, z = vector.create(at[4], at[7], at[10]), vector.create(at[5], at[8], at[11]), vector.create(at[6], at[9], at[12])
+		local span = vector.abs(x) * half.x + vector.abs(y) * half.y + vector.abs(z) * half.z
+		return parts(world, params, at.Position, span, vector.magnitude(half), function(part, its)
 			return boxes_touch(at, half, part, its)
 		end)
 	end
 	class_methods.WorldRoot.GetPartBoundsInRadius = function(world, at: vector, radius: number, params: any)
-		return parts(world, params, at, radius, function(part, its)
+		radius = math.clamp(radius, 0, 15000)
+		return parts(world, params, at, vector.one * radius, radius, function(part, its, whole)
 			local o: vector = part:PointToObjectSpace(at)
-			local close = vector.max(vector.min(o, its), -its)
-			return vector.magnitude(o - close) <= radius
+			local function near(half: vector): boolean
+				return vector.magnitude(o - vector.max(vector.min(o, half), -half)) <= radius
+			end
+			if whole ~= nil and near(whole) and not near(its) then
+				gap("can't say whether a ball meets an uneven ball or cylinder just beyond its thinner side")
+			end
+			return near(its)
 		end)
 	end
 
@@ -403,7 +477,11 @@ return function(S)
 	end
 	class_methods.PhysicsService = {
 		RegisterCollisionGroup = function(_, name: string)
-			if not registered(name) then
+			if name == "" then
+				fail("Collision group requires a valid name.")
+			elseif #name > 100 then
+				fail("Collision group name length cannot exceed 100 chars")
+			elseif not registered(name) then
 				table.insert(groups, name)
 			end
 		end,
@@ -429,33 +507,76 @@ return function(S)
 	-- BindableEvents and BindableFunctions
 	-----------------------------------------------------------------------
 
-	-- A table goes as a copy: a list keeps only its numbered values, and any
-	-- other table's keys become text.
-	local function sent(v: any): any
-		if type(v) ~= "table" or getmetatable(v) ~= nil and S.typeof(v) ~= "table" then
-			return v
-		end
-		local out = {}
-		if #v > 0 then
-			for n, x in ipairs(v) do
-				out[n] = sent(x)
+	-- A table goes as a copy, and to each who listens another one. A list keeps what stands within its length, holes too,
+	-- and any other table's keys become text. What has no place in an event goes as nil (`S.NOWHERE`).
+	local WORDS = {
+		CFrame = "CoordinateFrame", EnumItem = "token", Enum = "null", Enums = "null", userdata = "null",
+		buffer = "Buffer", BrickColor = "int", ["function"] = "Function", table = "Table",
+	}
+	local function key_of(k: any): string
+		local t = S.typeof(k)
+		if t == "string" then
+			return k
+		elseif t == "number" then
+			if k ~= k or math.abs(k) > 2 ^ 53 then
+				gap("can't say which key a number this large becomes in an event")
 			end
-			return out
+			return string.format("%d", math.modf(k))
+		elseif t == "boolean" or t == "thread" then
+			fail("Invalid table key type used")
+		elseif t == "Vector3" then
+			return `<Vector3> ({k.x}, {k.y}, {k.z})`
+		elseif t == "DateTime" then
+			return `<DateTime> ({k.UnixTimestampMillis})`
 		end
-		for k, x in v do
-			out[if S.typeof(k) == "Vector3" then `<Vector3> ({k.x}, {k.y}, {k.z})` else tostring(k)] = sent(x)
+		return `<{WORDS[t] or t}> ({tostring(k)})`
+	end
+	S.key_of = key_of
+	local COPIED = { RaycastParams = true, OverlapParams = true }
+	local function sent(v: any, within: any): any
+		local t = S.typeof(v)
+		if S.NOWHERE[t] then
+			return nil
+		elseif t == "buffer" then
+			local own = buffer.create(buffer.len(v))
+			buffer.copy(own, 0, v)
+			return own
+		elseif COPIED[t] then
+			return I.types.copy(v)
+		elseif t == "Random" then
+			return v:Clone()
+		elseif t ~= "table" then
+			return I.types.read(v)
+		elseif within[v] then
+			fail("tables cannot be cyclic")
 		end
+		within[v] = true
+		local out = table.create(#v)
+		if #v > 0 then
+			for n = 1, #v do
+				out[n] = sent(v[n], within)
+			end
+		else
+			for k, x in v do
+				out[key_of(k)] = sent(x, within)
+			end
+		end
+		within[v] = nil
 		return out
 	end
 	local function all_sent(...: any): ...any
 		local values = table.pack(...)
 		for n = 1, values.n do
-			values[n] = sent(values[n])
+			values[n] = sent(values[n], {})
 		end
 		return table.unpack(values, 1, values.n)
 	end
 	class_methods.BindableEvent = {
 		Fire = function(i, ...)
+			local told = rec[i].signals.Event
+			if told ~= nil then
+				told.own = all_sent
+			end
 			I.fire(i, "Event", all_sent(...))
 		end,
 	}
@@ -463,10 +584,19 @@ return function(S)
 		-- Waits for a function when there is none, as Roblox does.
 		Invoke = function(i, ...)
 			local values = table.pack(all_sent(...))
+			if not coroutine.isyieldable() then
+				fail("thread is not yieldable")
+			end
 			while rec[i].props.OnInvoke == nil do
 				S.task.wait()
 			end
-			return all_sent(rec[i].props.OnInvoke(table.unpack(values, 1, values.n)))
+			-- An error comes back as a text, and one that is none as an empty one.
+			local got = table.pack(pcall(rec[i].props.OnInvoke, table.unpack(values, 1, values.n)))
+			if not got[1] then
+				local e = got[2]
+				error(if type(e) == "table" and e.rivet_gap ~= nil then e elseif type(e) == "string" or type(e) == "number" then tostring(e) else "", 0)
+			end
+			return all_sent(table.unpack(got, 2, got.n))
 		end,
 	}
 
@@ -495,27 +625,7 @@ return function(S)
 		end
 		gap(`has no \`DataStorePages.{k}\``)
 	end
-	local store_methods = I.store_methods
-	local Ordered = I.typed("OrderedDataStore")
-	local function whole(v: any)
-		if type(v) ~= "number" or v % 1 ~= 0 then
-			fail(`103: {if type(v) == "number" then "double" else S.typeof(v)} is not allowed in data stores.`)
-		end
-	end
-	local own = {
-		SetAsync = function(s, key: string, v: any, ...)
-			whole(v)
-			return store_methods.SetAsync(s, key, v, ...)
-		end,
-		UpdateAsync = function(s, key: string, f)
-			return store_methods.UpdateAsync(s, key, function(...)
-				local v, users, meta = f(...)
-				if v ~= nil then
-					whole(v)
-				end
-				return v, users, meta
-			end)
-		end,
+	local Ordered = S.store_kind("OrderedDataStore", {
 		GetSortedAsync = function(s, ascending: boolean, size: number, least: number?, most: number?)
 			if size < 1 or size > 100 then
 				fail("106: PageSize must be within a predefined range")
@@ -536,13 +646,11 @@ return function(S)
 			end)
 			return setmetatable({ left = all, size = size, store = s }, Pages)
 		end,
-	}
-	Ordered.__index = function(_, k)
-		return own[k] or store_methods[k] or gap(`has no \`OrderedDataStore:{k}\``)
-	end
+	})
 	function methods.GetOrderedDataStore(_, name: string, scope: string?)
+		S.store_name(name, scope)
 		local full = `{scope or "global"}/{name}`
-		ordered[full] = ordered[full] or setmetatable({ keys = {}, ordered = true }, Ordered)
+		ordered[full] = ordered[full] or setmetatable({ keys = {}, ordered = true, called = name }, Ordered)
 		return ordered[full]
 	end
 

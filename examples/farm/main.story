@@ -440,6 +440,10 @@ whose work is in the game
         UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
+          TextLabel  text "Greg Zaal (photo), Jarod Guest (sky edits)"  size {1, 0}, {0, 0}
+          TextLabel  text "kloofendal 38d partly cloudy puresky. CC0"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
           TextLabel  text "DJMaesen"  size {1, 0}, {0, 0}
           TextLabel  text "The hands of fps animated carbine; the rifle and all the moves are our own · The hands of fps animated carbine, without their sleeves; the rifle is our own. CC BY 4.0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
@@ -546,7 +550,3 @@ whose work is in the game
           UIListLayout
           TextLabel  text "Rob Tuytel, Dimitrios Savva"  size {1, 0}, {0, 0}
           TextLabel  text "wood peeling paint weathered. CC0"  size {1, 0}, {0, 0}
-        Frame  size {1, 0}, {0, 0}
-          UIListLayout
-          TextLabel  text "Greg Zaal (photo), Jarod Guest (sky edits)"  size {1, 0}, {0, 0}
-          TextLabel  text "kloofendal 38d partly cloudy puresky. CC0"  size {1, 0}, {0, 0}

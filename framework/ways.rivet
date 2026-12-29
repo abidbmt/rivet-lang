@@ -29,12 +29,14 @@ let BY_WALL = 0.3           -- squares: how much longer a square beside a closed
 let AT_ONCE = 2             -- squares: how much farther than the nearest one is looked at together with it
 let KEPT = 128              -- goals whose ways are kept
 let UP = 0.4                -- of the way to the next floor: so far below it one stands on it already
+let CLOSED = 1              -- a square with a wall, or a closed door
+let NONE = 2                -- and one where that floor isn't, such as over a stair
 let EDGE = 0.1              -- studs from the edge of an open square, for whoever was pushed out of a closed one
 
 -- One storey. Its squares come after those of the storey before.
 struct RivetFloor {
     high: number
-    open: fn(int, int) -> bool
+    open: fn(int, int) -> bool?
 }
 
 -- An open stretch of the line between block `a` and block `b`, or a join of two squares anywhere.
@@ -167,14 +169,23 @@ pub struct Ways {
         ways
     }
 
-    -- One more floor, higher than those there are. What leads up to it is a `join`.
-    fn add_floor(self, high: number, open: fn(int, int) -> bool) {
+    -- One more floor, higher than those there are. `open` says `nil` where that floor isn't: over a stair, or outside
+    -- the house. What leads up to it is a `join`, and those come after all floors.
+    fn add_floor(self, high: number, open: fn(int, int) -> bool?) {
+        if self.joins.len() > 0 {
+            error("add_floor comes before the first join: which floor a join leads to is found when it is made")
+        }
+
+        if self.floors.len() > 0 and high <= self.floors[self.floors.len()].high {
+            error("a floor at {high} isn't above the one before it: the lowest is `Ways.of`'s own, as high as its corner")
+        }
+
         self.floors.push(RivetFloor(high: high, open: open))
         let size = self.floors.len() * self.wide * self.deep
         let solid = buffer.create(size)
         let room = buffer.create(size)
         let parts = buffer.create(size)
-        buffer.fill(solid, 0, 1)
+        buffer.fill(solid, 0, NONE)
         buffer.copy(solid, 0, self.solid)
         buffer.copy(parts, 0, self.parts)
         buffer.copy(room, 0, self.room)
@@ -197,7 +208,7 @@ pub struct Ways {
     -- A way between two places that aren't beside each other, there and back: from the last square of a
     -- stair to the first upstairs, or over a wall. `long` is what it is worth, in studs.
     fn join(self, from: Vector3, to: Vector3, long: number? = nil) {
-        -- Which floor a place is on turns on what is open there.
+        -- Which floor a place is on turns on where that floor is.
         self.read_torn()
 
         let a = self.square_at(from)
@@ -455,7 +466,8 @@ pub struct Ways {
             }
         }
 
-        let floor = self.floor_of(self.square_at(to))
+        let own = self.floor_of(self.square_at(from))
+        let floor = self.floor_from(own, to)
         let left = math.floor((x - radius) / square)
         let right = math.floor((x + radius) / square)
         let top = math.floor((z - radius) / square)
@@ -477,22 +489,19 @@ pub struct Ways {
         }
 
         -- One who already stood in a wall comes out by the shortest way.
-        if not self.open_on(from, floor) {
-            return self.kept_out(self.out_of(to), radius, floor)
+        if not self.open_on(from, own) {
+            return self.kept_out(self.out_of(to, own), radius, own)
         }
 
-        let along_x = Vector3(to.X, to.Y, from.Z)
-        let along_z = Vector3(from.X, to.Y, to.Z)
+        for along in [Vector3(to.X, to.Y, from.Z), Vector3(from.X, to.Y, to.Z)] {
+            let there = self.floor_from(own, along)
 
-        let along = if self.open_on(along_x, floor) {
-            along_x
-        } else if self.open_on(along_z, floor) {
-            along_z
-        } else {
-            from
+            if self.open_on(along, there) {
+                return self.kept_out(along, radius, there)
+            }
         }
 
-        self.kept_out(along, radius, floor)
+        self.kept_out(from, radius, own)
     }
 
     -- Its own from here on, for the questions above.
@@ -520,6 +529,13 @@ pub struct Ways {
 
     fn open_on(self, at: Vector3, floor: int) -> bool {
         self.open(math.floor((at.X - self.corner.X) / self.cell), math.floor((at.Z - self.corner.Z) / self.cell), floor)
+    }
+
+    -- Which floor one comes onto who stands on `own`. Nobody is pushed off a floor, neither through a wall nor
+    -- into the hole over a stair.
+    fn floor_from(self, own: int, to: Vector3) -> int {
+        let floor = self.floor_of(self.square_at(to))
+        if own > floor and to.Y >= math.lerp(self.floors[own + 1].high, self.floors[own].high, UP) { own } else { floor }
     }
 
     -- One who stands in an open square, moved out of the closed ones round it.
@@ -551,9 +567,9 @@ pub struct Ways {
         Vector3(self.corner.X + x, at.Y, self.corner.Z + z)
     }
 
-    -- The nearest point of an open square near one that is closed.
-    fn out_of(self, at: Vector3) -> Vector3 {
-        let out = self.nearest(self.square_at(at)) ?? return at
+    -- The nearest point of an open square of that floor near one that is closed.
+    fn out_of(self, at: Vector3, floor: int) -> Vector3 {
+        let out = self.nearest(floor * self.wide * self.deep + self.flat_square(at)) ?? return at
         let middle = self.middle(out)
         let half = self.cell / 2 - EDGE
 
@@ -570,7 +586,7 @@ pub struct Ways {
         if self.floors.len() == 1 { flat } else { self.floor_under(at, flat) * self.wide * self.deep + flat }
     }
 
-    -- The highest floor under one's feet that is open there. On a stair no floor above is.
+    -- The highest floor under one's feet, whether it is open there or not.
     fn floor_under(self, at: Vector3, flat: int) -> int {
         let size = self.wide * self.deep
         var under = 0
@@ -582,7 +598,7 @@ pub struct Ways {
                     break
                 }
 
-                if buffer.readu8(self.solid, (i - 1) * size + flat) == 0 {
+                if buffer.readu8(self.solid, (i - 1) * size + flat) != NONE {
                     under = i - 1
                 }
             }
@@ -753,7 +769,8 @@ pub struct Ways {
         for z in 0..SIDE - 1 {
             for x in 0..SIDE - 1 {
                 let real = from_x + x < self.real_wide and from_z + z < self.real_deep
-                let value = if real and open(from_x + x, from_z + z) { 0 } else { 1 }
+                let is_open = if real { open(from_x + x, from_z + z) } else { nil }
+                let value = if is_open == nil { NONE } else if is_open { 0 } else { CLOSED }
                 let square = first + z * self.wide + x
 
                 if buffer.readu8(solid, square) != value {
@@ -804,6 +821,11 @@ pub struct Ways {
         let first = self.first_of(block)
         let queue = self.queue
         var part = 0
+
+        -- A square that was closed keeps no number from before.
+        for z in 0..SIDE - 1 {
+            buffer.fill(self.parts, first + z * self.wide, 0, SIDE)
+        }
 
         for start in RIM + 1..RIM * (RIM - 1) - 2 {
             if buffer.readu8(self.shut, start) != 0 {

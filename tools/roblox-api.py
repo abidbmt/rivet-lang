@@ -18,7 +18,11 @@ sources do not name it yet. The docs may then be a build behind.
 It also writes compiler/roblox/saved.txt, each property a place file holds with
 the type it is saved as, and compiler/roblox/rollouts.txt: Roblox's switches for a change it
 rolls out (properties of type Enum.RolloutState on a service, which a place
-file holds), which `rivet test --roblox --next` turns on.
+file holds), which `rivet test --roblox --next` turns on. And compiler/roblox/others.txt:
+what a class has that a game may not use, old names such as `Velocity` and what only a
+plugin or Roblox itself may, so that the stand-in server never says that Roblox lacks it.
+And compiler/roblox/takes.txt: what each method takes, in the dump's own words, because Roblox
+says them when a script hands over another kind of value: "Unable to cast string to float".
 
 What a game script may use is written, and what only a Studio plugin may
 (PluginSecurity), its line ending in ` plugin`; a property a plugin may set
@@ -38,6 +42,8 @@ import yaml
 OUT = os.path.join(os.path.dirname(__file__), "..", "compiler", "roblox", "api.txt")
 ROLLOUTS = os.path.join(os.path.dirname(OUT), "rollouts.txt")
 SAVED = os.path.join(os.path.dirname(OUT), "saved.txt")
+OTHERS = os.path.join(os.path.dirname(OUT), "others.txt")
+TAKES = os.path.join(os.path.dirname(OUT), "takes.txt")
 
 PRIMITIVES = {
     "bool": "bool",
@@ -494,6 +500,35 @@ def load_docs(root):
     return folder("classes"), folder("datatypes"), folder("libraries"), folder("globals")
 
 
+def write_takes(dump, version):
+    """What each method takes, for the stand-in server's own words about a wrong one."""
+    # The words Roblox's own messages use for a type, where the dump has another.
+    words = {"CFrame": "CoordinateFrame", "Rect": "Rect2D"}
+    takes = []
+    for c in sorted(dump["Classes"], key=lambda c: c["Name"]):
+        for m in sorted(c["Members"], key=lambda m: m["Name"]):
+            safe = m.get("Security") in (None, "None", "PluginSecurity")
+            if m["MemberType"] != "Function" or not safe or not m["Parameters"]:
+                continue
+            kinds = []
+            for p in m["Parameters"]:
+                kind = p["Type"]["Name"].rstrip("?")
+                if p["Type"]["Category"] == "Class":
+                    kind = "Object"
+                elif p["Type"]["Category"] == "Enum":
+                    kind = "Enum." + kind
+                may_miss = "Default" in p or p["Type"]["Name"].endswith("?")
+                if (m["Name"], p["Name"]) == ("WaitForChild", "timeOut") or m["Name"] in ("WriteVoxels", "WriteVoxelChannels") and p["Name"] != "region":
+                    # It may be left out, though the dump has no default, and one that is no number counts for nothing.
+                    kind, may_miss = "Variant", True
+                kinds.append(words.get(kind, kind) + ("?" if may_miss else ""))
+            takes.append(f"{c['Name']}.{m['Name']} {','.join(kinds)}")
+    with open(TAKES, "w", encoding="utf-8") as f:
+        f.write(f"-- Roblox {version}: what each method takes, in the words of Roblox's messages; `?` may be left\n")
+        f.write("-- out. Written by tools/roblox-api.py; do not edit.\n")
+        f.write("\n".join(takes) + "\n")
+
+
 def main():
     dump_path, docs_root = sys.argv[1], sys.argv[2]
     dump = json.load(open(dump_path, encoding="utf-8"))
@@ -856,6 +891,31 @@ def main():
                 if t["Category"] == "Class":
                     kind = "Instance"
                 saved.append(f"{c['Name']} {m['Name']} {kind}")
+    others = []
+    for c in sorted(dump["Classes"], key=lambda c: c["Name"]):
+        names = sorted(
+            m["Name"]
+            for m in c["Members"]
+            if (usable(m) != "game" or c["Name"] in NOT_A_GAMES)
+            # Of what isn't scriptable, Roblox tells a script that there is none.
+            and "NotScriptable" not in (m.get("Tags") or [])
+            and re.fullmatch(r"\w+", m["Name"])
+        )
+        if names:
+            others.append(f"{c['Name']}: {' '.join(names)}")
+    for e in sorted(dump["Enums"], key=lambda e: e["Name"]):
+        old = [f"{i['Name']}={i['Value']}" for i in e["Items"] if "Deprecated" in (i.get("Tags") or [])]
+        # An item's older names, `Blacklist>Exclude`: Roblox still knows them, and says the new one.
+        old += [f"{was.replace(' ', '%20')}>{i['Name']}" for i in e["Items"] for was in i.get("LegacyNames") or []]
+        if old:
+            others.append(f"Enum.{e['Name']}: {' '.join(old)}")
+    with open(OTHERS, "w", encoding="utf-8") as f:
+        f.write(f"-- Roblox {version}: what each class has that a game may not use: old names, and what only\n")
+        f.write("-- a Studio plugin or Roblox itself may; and the old names of enums' items. Written by tools/roblox-api.py; do not edit.\n")
+        f.write("\n".join(others) + "\n")
+
+    write_takes(dump, version)
+
     with open(SAVED, "w", encoding="utf-8") as f:
         f.write(f"-- Roblox {version}: each property a place file holds, as `Class Property type`, the type\n")
         f.write("-- it is saved as. Written by tools/roblox-api.py; do not edit.\n")

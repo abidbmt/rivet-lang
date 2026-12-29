@@ -11,6 +11,10 @@ return function(S, sides)
 	local rec, NIL, is_a = I.rec, I.NIL, I.is_a
 	local layout, shown = nil, nil
 
+	local function camera_of(side)
+		return rec[rec[side.services.Workspace].props.CurrentCamera].props
+	end
+
 	local function say(kind: string, ...)
 		print(`\1{kind}\t{table.concat({ ... }, "\t")}`)
 	end
@@ -189,7 +193,7 @@ return function(S, sides)
 			return nil
 		end
 		local up = rec[r.parent]
-		local base = if is_a(up.class, "BasePart") then up.props.CFrame elseif is_a(up.class, "Attachment") then where_point(r.parent) else S.CFrame.identity
+		local base = if is_a(up.class, "BasePart") then up.props.CFrame or S.CFrame.identity elseif is_a(up.class, "Attachment") then where_point(r.parent) else S.CFrame.identity
 		return base and base * (r.props.CFrame or S.CFrame.identity)
 	end
 
@@ -388,7 +392,7 @@ return function(S, sides)
 	end
 
 	local function screen(side)
-		local size = rec[side.camera].props.ViewportSize
+		local size = camera_of(side).ViewportSize
 		local device = { name = "computer", w = size.X, h = size.Y, insets = { 0, 0, 0, 0 }, display = "Medium", input = "KeyboardAndMouse", least = 18 }
 		local on = { size = size, insets = device.insets, top = shown.top, buttons = shown.buttons }
 		local gui = I.methods.FindFirstChildOfClass(side.player, "PlayerGui")
@@ -426,7 +430,7 @@ return function(S, sides)
 	end
 
 	local function signs(side, said)
-		local camera = rec[side.camera].props
+		local camera = camera_of(side)
 		local at, size = camera.CFrame, camera.ViewportSize
 		local high = math.tan(math.rad(camera.FieldOfView) / 2)
 		for _, i in billboards do
@@ -600,7 +604,7 @@ return function(S, sides)
 
 	local function look(side, now: number)
 		table.clear(billboards)
-		local camera = rec[side.camera].props
+		local camera = camera_of(side)
 		-- A request to the PC may put the camera elsewhere than the game does (`job.py`).
 		local own = camera.CFrame
 		local put = S.eye and try("the request's camera", S.eye, asked_of(side.services.Workspace), S.CFrame, S.Vector3, now)
@@ -645,7 +649,7 @@ return function(S, sides)
 			end)
 		end
 		-- For `faults.py`, which finds a jump of the picture: the eye in every frame.
-		local at = rec[side.camera].props.CFrame.Position
+		local at = camera_of(side).CFrame.Position
 		say("P", string.format("%.3f %.3f %.3f", at.X, at.Y, at.Z))
 		if (I.frame() - begun) % EVERY ~= 0 then
 			return

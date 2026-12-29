@@ -119,8 +119,12 @@ def move_api(version, work):
     was = api_version()
     subprocess.run([sys.executable, os.path.join(TOOLS, "roblox-api.py"), dump, docs, version],
                    cwd=ROOT, check=True, capture_output=True)
+    values = subprocess.run([sys.executable, os.path.join(TOOLS, "roblox-values.py")],
+                            cwd=ROOT, capture_output=True, text=True)
+    asked = ("values.txt asked anew" if values.returncode == 0
+             else f"values.txt could not be asked anew: {(values.stderr or values.stdout).strip()[-300:]}")
     return (f"api.txt moved from {was} to {version}: the tracker's commit {commit[:12]}, "
-            f"creator-docs {docs_commit[:12]} of Studio {studio}")
+            f"creator-docs {docs_commit[:12]} of Studio {studio}; {asked}")
 
 
 def examples():
@@ -225,8 +229,8 @@ def main():
 
     probe = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "standin", "check.py")],
                            cwd=ROOT, capture_output=True, text=True)
-    said = (probe.stdout.strip().splitlines() or ["no answer"])[-1]
-    lines.append(f"The stand-in's probe on {version}: {said}")
+    counts = [l for l in probe.stdout.splitlines() if re.search(r"\d+ answers?, \d+ differ", l)]
+    lines.append(f"The stand-in's questions on {version}: {'; '.join(counts) or (probe.stderr or 'no answer').strip()[-300:]}")
     if probe.returncode != 0:
         failed = True
 

@@ -1,0 +1,689 @@
+services: Sound.Volume = 0.5
+services: Sound.PlaybackSpeed = 1
+services: Sound.Looped = false
+services: Sound.SoundId = 
+services: Sound.Playing = false
+services: Sound.IsPlaying = false
+services: Sound.IsPaused = true
+services: Sound.TimePosition = 0
+services: Sound.TimeLength = 0
+services: Sound.IsLoaded = false
+services: Sound.RollOffMode = Enum.RollOffMode.Inverse
+services: Sound.RollOffMaxDistance = 10000
+services: Sound.RollOffMinDistance = 10
+services: Sound.PlaybackLoudness = 0
+services: Sound.PlayOnRemove = false
+services: Sound.SoundGroup = nil
+services: Sound.PlaybackRegionsEnabled = false
+services: Sound.Pitch = 1
+services: Sound.EmitterSize = 10
+services: Sound.MaxDistance = 10000
+services: SoundGroup.Volume = 0.5
+services: Animation.AnimationId = 
+services: Beam.Width0 = 1
+services: Beam.Segments = 10
+services: Beam.FaceCamera = false
+services: Beam.CurveSize0 = 0
+services: Beam.Color = 0 1 1 1 0 1 1 1 1 0
+services: Beam.Transparency = 0 0.5 0 1 0.5 0
+services: Beam.TextureSpeed = 1
+services: Beam.LightEmission = 0
+services: Beam.Enabled = true
+services: Trail.Lifetime = 2
+services: Trail.MinLength = 0.1
+services: Trail.WidthScale = 0 1 0 1 1 0
+services: Trail.Enabled = true
+services: Trail.FaceCamera = false
+services: Trail.Color = 0 1 1 1 0 1 1 1 1 0
+services: ParticleEmitter.Rate = 20
+services: ParticleEmitter.Lifetime = 5 10
+services: ParticleEmitter.Speed = 5 5
+services: ParticleEmitter.Size = 0 1 0 1 1 0
+services: ParticleEmitter.Texture = rbxasset://textures/particles/sparkles_main.dds
+services: ParticleEmitter.Enabled = true
+services: ParticleEmitter.SpreadAngle = <0, 0>
+services: ParticleEmitter.Rotation = 0 0
+services: ParticleEmitter.RotSpeed = 0 0
+services: ParticleEmitter.Acceleration = <0, 0, 0>
+services: ParticleEmitter.Drag = 0
+services: ParticleEmitter.LockedToPart = false
+services: ParticleEmitter.LightEmission = 0
+services: ParticleEmitter.EmissionDirection = Enum.NormalId.Top
+services: ParticleEmitter.ZOffset = 0
+services: ParticleEmitter.Color = 0 1 1 1 0 1 1 1 1 0
+services: ParticleEmitter.Transparency = 0 0 0 1 0 0
+services: ParticleEmitter.TimeScale = 1
+services: ParticleEmitter.Shape = Enum.ParticleEmitterShape.Box
+services: ParticleEmitter.Squash = 0 0 0 1 0 0
+services: PointLight.Brightness = 1
+services: PointLight.Range = 8
+services: PointLight.Color = rgb(1, 1, 1)
+services: PointLight.Shadows = false
+services: PointLight.Enabled = true
+services: SpotLight.Angle = 90
+services: SpotLight.Face = Enum.NormalId.Front
+services: SpotLight.Range = 16
+services: SpotLight.Brightness = 1
+services: SurfaceLight.Angle = 90
+services: SurfaceLight.Face = Enum.NormalId.Front
+services: SurfaceLight.Range = 16
+services: Fire.Heat = 9
+services: Fire.Size = 5
+services: Fire.Color = rgb(0.92549, 0.545098, 0.27451)
+services: Fire.SecondaryColor = rgb(0.545098, 0.313726, 0.215686)
+services: Fire.Enabled = true
+services: Smoke.Opacity = 0.5
+services: Smoke.RiseVelocity = 1
+services: Smoke.Size = 1
+services: Smoke.Color = rgb(1, 1, 1)
+services: Sparkles.SparkleColor = rgb(0.564706, 0.0980392, 1)
+services: Sparkles.Enabled = true
+services: Explosion.BlastRadius = 4
+services: Explosion.BlastPressure = 500000
+services: Explosion.DestroyJointRadiusPercent = 1
+services: Explosion.ExplosionType = Enum.ExplosionType.Craters
+services: Explosion.Visible = true
+services: Explosion.Position = <0, 0, 0>
+services: Explosion.TimeScale = 1
+services: Decal.Texture = 
+services: Decal.Face = Enum.NormalId.Front
+services: Decal.Color3 = rgb(1, 1, 1)
+services: Decal.Transparency = 0
+services: Decal.ZIndex = 1
+services: Texture.StudsPerTileU = 2
+services: Texture.OffsetStudsU = 0
+services: SpawnLocation.Enabled = true
+services: SpawnLocation.Neutral = true
+services: SpawnLocation.TeamColor = Medium stone grey
+services: SpawnLocation.Duration = 10
+services: SpawnLocation.AllowTeamChangeOnTouch = false
+services: SpawnLocation.Size = <4, 1.2, 2>
+services: SpawnLocation.Anchored = false
+services: SpawnLocation.CanCollide = true
+services: SpawnLocation.Material = Enum.Material.Plastic
+services: SpawnLocation.TopSurface = Enum.SurfaceType.Studs
+services: SpawnLocation.Name = SpawnLocation
+services: Team.AutoAssignable = true
+services: Team.TeamColor = White
+services: Team.Name = Team
+services: Seat.Occupant = nil
+services: Seat.Disabled = false
+services: Seat.Size = <4, 1.2, 2>
+services: VehicleSeat.MaxSpeed = 25
+services: VehicleSeat.Torque = 10
+services: VehicleSeat.TurnSpeed = 1
+services: VehicleSeat.HeadsUpDisplay = true
+services: VehicleSeat.Throttle = 0
+services: VehicleSeat.Steer = 0
+services: VehicleSeat.Size = <4, 1.2, 2>
+services: Tool.CanBeDropped = true
+services: Tool.RequiresHandle = true
+services: Tool.Enabled = true
+services: Tool.ManualActivationOnly = false
+services: Tool.ToolTip = 
+services: Tool.TextureId = 
+services: Tool.Grip = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+services: Accessory.AttachmentPoint = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+services: Accessory.AccessoryType = Enum.AccessoryType.Unknown
+services: MeshPart.MeshId = 
+services: MeshPart.TextureID = 
+services: MeshPart.Size = <4, 1.2, 2>
+services: MeshPart.CollisionFidelity = Enum.CollisionFidelity.Box
+services: MeshPart.RenderFidelity = Enum.RenderFidelity.Automatic
+services: MeshPart.DoubleSided = false
+services: SpecialMesh.MeshType = Enum.MeshType.Head
+services: SpecialMesh.Scale = <1, 1, 1>
+services: SpecialMesh.Offset = <0, 0, 0>
+services: SpecialMesh.VertexColor = <1, 1, 1>
+services: SpecialMesh.MeshId = 
+services: TrussPart.Size = <2, 2, 2>
+services: TrussPart.Style = Enum.Style.AlternatingSupports
+services: WedgePart.Size = <4, 1.2, 2>
+services: Attachment.CFrame = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+services: Attachment.Visible = false
+services: Attachment.Axis = <1, 0, 0>
+services: Attachment.Orientation = <0, 0, 0>
+services: AlignPosition.MaxForce = 10000
+services: AlignPosition.Responsiveness = 10
+services: AlignPosition.Mode = Enum.PositionAlignmentMode.TwoAttachment
+services: AlignPosition.RigidityEnabled = false
+services: AlignPosition.MaxVelocity = inf
+services: AlignPosition.Enabled = true
+services: AlignPosition.ApplyAtCenterOfMass = false
+services: AlignPosition.Position = <0, 0, 0>
+services: AlignOrientation.MaxTorque = 10000
+services: AlignOrientation.Responsiveness = 10
+services: AlignOrientation.Mode = Enum.OrientationAlignmentMode.TwoAttachment
+services: AlignOrientation.RigidityEnabled = false
+services: LinearVelocity.MaxForce = 1000
+services: LinearVelocity.VectorVelocity = <0, 0, 0>
+services: LinearVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+services: LinearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+services: VectorForce.Force = <1000, 0, 0>
+services: VectorForce.RelativeTo = Enum.ActuatorRelativeTo.Attachment0
+services: VectorForce.ApplyAtCenterOfMass = false
+services: SpringConstraint.Stiffness = 0
+services: SpringConstraint.Damping = 0
+services: SpringConstraint.FreeLength = 1
+services: SpringConstraint.LimitsEnabled = false
+services: HingeConstraint.ActuatorType = Enum.ActuatorType.None
+services: HingeConstraint.AngularVelocity = 0
+services: HingeConstraint.MotorMaxTorque = 0
+services: HingeConstraint.LimitsEnabled = false
+services: HingeConstraint.LowerAngle = -45
+services: HingeConstraint.UpperAngle = 45
+services: HingeConstraint.CurrentAngle = 0
+services: RopeConstraint.Length = 5
+services: RopeConstraint.CurrentDistance = 0
+services: RopeConstraint.Restitution = 0
+services: RopeConstraint.Visible = false
+services: PrismaticConstraint.ActuatorType = Enum.ActuatorType.None
+services: PrismaticConstraint.LowerLimit = 0
+services: PrismaticConstraint.UpperLimit = 5
+services: BodyVelocity.MaxForce = <4000, 4000, 4000>
+services: BodyVelocity.P = 1250
+services: BodyVelocity.Velocity = <0, 2, 0>
+services: BodyGyro.MaxTorque = <400000, 0, 400000>
+services: BodyGyro.P = 3000
+services: BodyGyro.D = 500
+services: BodyPosition.MaxForce = <4000, 4000, 4000>
+services: BodyPosition.P = 10000
+services: BodyPosition.D = 1250
+services: BodyPosition.Position = <0, 50, 0>
+services: NoCollisionConstraint.Enabled = true
+services: Motor6D.C0 = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+services: Motor6D.DesiredAngle = 0
+services: Motor6D.MaxVelocity = 0
+services: Motor6D.CurrentAngle = 0
+services: Motor6D.Enabled = true
+services: Camera.FieldOfView = 70
+services: Camera.CameraType = Enum.CameraType.Fixed
+services: Camera.CFrame = cf(0, 20, 20, 1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107)
+services: Camera.Focus = cf(0, 0, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+services: Camera.ViewportSize = <1, 1>
+services: Camera.NearPlaneZ = -0.5
+services: ColorCorrectionEffect.Brightness = 0
+services: ColorCorrectionEffect.Contrast = 0
+services: ColorCorrectionEffect.Saturation = 0
+services: ColorCorrectionEffect.TintColor = rgb(1, 1, 1)
+services: ColorCorrectionEffect.Enabled = true
+services: BlurEffect.Size = 24
+services: BloomEffect.Intensity = 0.4
+services: BloomEffect.Size = 24
+services: BloomEffect.Threshold = 0.95
+services: Atmosphere.Density = 0.395
+services: Atmosphere.Offset = 0
+services: Atmosphere.Color = rgb(0.7843, 0.6667, 0.4235)
+services: Atmosphere.Decay = rgb(0.3608, 0.2353, 0.0549)
+services: Atmosphere.Glare = 0
+services: Atmosphere.Haze = 0
+services: Sky.StarCount = 3000
+services: Sky.SunAngularSize = 21
+services: Sky.CelestialBodiesShown = true
+services: PathfindingModifier.Label = 
+services: PathfindingModifier.PassThrough = false
+services: Script.Enabled = true
+services: Script.Disabled = false
+services: Script.RunContext = Enum.RunContext.Legacy
+services: RemoteEvent.Name = RemoteEvent
+services: Configuration.Name = Configuration
+services: Workspace.Gravity = 196.2
+services: Workspace.AirDensity = 0.0012
+services: Workspace.GlobalWind = <0, 0, 0>
+services: Workspace.StreamingEnabled = true
+services: Workspace.CurrentCamera = Camera:Camera
+services: Workspace.DistributedGameTime = 0
+services: Workspace.Name = Workspace
+services: Workspace.ClassName = Workspace
+services: Workspace.Archivable = true
+services: Workspace.PrimaryPart = nil
+services: Workspace.FallenPartsDestroyHeight = -500
+services: Workspace.AllowThirdPartySales = false
+services: Workspace.Terrain = Terrain:Terrain
+services: Workspace.TouchesUseCollisionGroups = STOPS: TouchesUseCollisionGroups is not a valid member of Workspace "Workspace"
+services: Workspace.RejectCharacterDeletions = STOPS: RejectCharacterDeletions is not a valid member of Workspace "Workspace"
+services: Workspace.WorldPivot = cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+services: Workspace.ClientAnimatorThrottling = Enum.ClientAnimatorThrottlingMode.Enabled
+services: Lighting.ClockTime = 14.5
+services: Lighting.TimeOfDay = 14:30:00
+services: Lighting.Brightness = 4
+services: Lighting.Ambient = rgb(0.27451, 0.27451, 0.27451)
+services: Lighting.OutdoorAmbient = rgb(0.27451, 0.27451, 0.27451)
+services: Lighting.FogEnd = 100000
+services: Lighting.FogStart = 0
+services: Lighting.FogColor = rgb(0.752941, 0.752941, 0.752941)
+services: Lighting.GlobalShadows = true
+services: Lighting.GeographicLatitude = 0
+services: Lighting.ExposureCompensation = 0
+services: Lighting.ShadowSoftness = 0.2
+services: Lighting.EnvironmentDiffuseScale = 1
+services: Players.MaxPlayers = 1
+services: Players.PreferredPlayers = 1
+services: Players.RespawnTime = 3
+services: Players.CharacterAutoLoads = true
+services: Players.LocalPlayer = nil
+services: Players.NumPlayers = 0
+services: Players.BubbleChat = false
+services: Players.ClassicChat = true
+services: Players.UseStrafingAnimations = false
+services: Players.BanningEnabled = true
+services: StarterPlayer.CameraMaxZoomDistance = 128
+services: StarterPlayer.CameraMinZoomDistance = 0.5
+services: StarterPlayer.CameraMode = Enum.CameraMode.Classic
+services: StarterPlayer.CharacterWalkSpeed = 16
+services: StarterPlayer.CharacterJumpPower = 50
+services: StarterPlayer.CharacterJumpHeight = 7.2
+services: StarterPlayer.CharacterUseJumpPower = false
+services: StarterPlayer.CharacterMaxSlopeAngle = 89
+services: StarterPlayer.LoadCharacterAppearance = true
+services: StarterPlayer.HealthDisplayDistance = 100
+services: StarterPlayer.NameDisplayDistance = 100
+services: StarterPlayer.EnableMouseLockOption = true
+services: StarterPlayer.AutoJumpEnabled = true
+services: StarterPlayer.DevComputerMovementMode = Enum.DevComputerMovementMode.UserChoice
+services: StarterPlayer.DevTouchMovementMode = Enum.DevTouchMovementMode.UserChoice
+services: StarterPlayer.UserEmotesEnabled = true
+services: StarterPlayer.AllowCustomAnimations = true
+services: StarterGui.ScreenOrientation = Enum.ScreenOrientation.Sensor
+services: StarterGui.ShowDevelopmentGui = true
+services: StarterGui.VirtualCursorMode = Enum.VirtualCursorMode.Enabled
+services: SoundService.AmbientReverb = Enum.ReverbType.NoReverb
+services: SoundService.DistanceFactor = 3.571
+services: SoundService.DopplerScale = 1
+services: SoundService.RolloffScale = 1
+services: SoundService.RespectFilteringEnabled = true
+services: game.Name = Game
+services: game.ClassName = DataModel
+services: game.PrivateServerOwnerId = 0
+services: game.CreatorType = Enum.CreatorType.User
+services: game.Workspace = Workspace:Workspace
+services: game.workspace = Workspace:Workspace
+services: game.Parent = nil
+services: game.Genre = Enum.Genre.All
+services: RunService.ClassName = RunService
+services: RunService.RunState = Enum.RunState.Stopped
+services: sound: clamps = 10 | 0 | 5
+services: sound: id = rbxassetid://1 | 12345
+services: sound: outside = true | true
+services: sound: events = played1, paused, resumed, stopped
+services: sound: negvol = 0
+services: sound: group = 10
+services: sound: playlocal = STOPS: SoundService:PlayLocalSound only works on a client.
+services: sound: play = true | true | false | true | true | false | true | 0
+services: sound: playing = true | false
+services: humanoid: noidnil = STOPS: LoadAnimation requires an Animation object
+services: humanoid: scale = nil
+services: humanoid: trackplay = true | 1 | 1 | 2 | 0.5 | false
+services: humanoid: tracksignals = stopped | RBXScriptSignal
+services: humanoid: speeds = 0 | 1000 | 0 | -1 | 89.9
+services: humanoid: animator = AnimationTrack | false | false | Enum.AnimationPriority.Action | 1 | 0 | 0 | 0 | true | Animation | 0
+services: humanoid: seatpart = nil | Part:HumanoidRootPart | <0, 0, 0> | true | true | Enum.HumanoidDisplayDistanceType.Viewer | 89 | Enum.NameOcclusion.OccludeAll
+services: humanoid: createfrom = Player | 10 | Part:Head
+services: humanoid: build = true | nil
+services: humanoid: limbs = Enum.Limb.Unknown | Enum.BodyPartR15.RootPart
+services: humanoid: jump = true | true | true | Enum.HumanoidStateType.Running
+services: humanoid: noid = STOPS: LoadAnimation requires the asset id to not be empty
+services: humanoid: desc = rgb(0, 0, 0) | 0 | 1 | 0 |  | 0
+services: humanoid: movetofinished = 
+services: humanoid: addaccessory = Model:Body | 1 | nil | 0
+services: humanoid: loadold = AnimationTrack | nil
+services: humanoid: rootdestroyed = nil
+services: humanoid: animatoroutside = AnimationTrack
+services: teams: get = 1 | 0 | Team:A
+services: services: index = Players:Players | ReplicatedStorage:ReplicatedStorage
+services: services: newparent = Workspace:Workspace
+services: services: missing = STOPS: 'Nope' is not a valid Service name
+services: services: newnope = STOPS: Unable to create an Instance of type "Nope"
+services: services: newabstract = STOPS: Unable to create an Instance of type "BasePart"
+services: services: findreal = Workspace:Workspace
+services: services: children = {StarterPlayerScripts:StarterPlayerScripts; ModuleScript:PlayerModule; StarterCharacterScripts:StarterCharacterScripts}
+services: services: players = 0 | nil | nil | nil
+services: services: fromexisting = z | 0 | 1 | true
+services: services: find = STOPS: 'Nope' is not a valid Service name
+services: services: indexlazy = TweenService:TweenService
+services: services: newcase = STOPS: Unable to create an Instance of type "part"
+services: services: newempty = STOPS: missing argument #1 to 'new' (string expected)
+services: services: newservice = STOPS: Unable to create an Instance of type "Players"
+services: services: isloaded = false
+services: services: wsserver = true | true | number
+services: services: bind = 
+services: services: run = true | false | false | false | false | false
+services: services: get = true | true | Players:Players
+services: lighting: clock = 0 | 00:00:00 | 13.5041666 | 01:30:00 | 90 | 0 | 07:00:00
+services: lighting: sun = <0.917062, 0, -0.398746> | <0, 0.917066, -0.398735> | <0.458535, -0.794204, -0.39873>
+services: lighting: changed = TimeOfDay, ClockTime, false, false, Ambient
+services: explosion: event = Workspace:Workspace
+services: remote: unreliable = UnreliableRemoteEvent
+services: remote: onserver = RBXScriptSignal
+services: remote: clients = false | FireClient: player argument must be a Player object | false | FireServer can only be called from the client
+services: remote: onclient = 
+services: remote: func = true
+props: events: firefromthread = end, s, c, m, d
+props: events: readlate = 1 3, 2 3, 3 3
+props: events: reparentin = 2, F1, F2, G1, G2, 0
+props: events: hbdefer = sp, hb, def, w1, del, w2
+props: events: destroyin = -1, -2, 0
+props: events: disconnectbefore = 
+props: events: weldmoves = Parent
+props: events: threeways = a, p, c, a
+props: events: parentset = DA, wDA, CA, AC, CParent, PC, AC, AC, CParent, PC
+props: events: defaultevent = Parent
+props: events: hbtwo = 2
+props: events: anonnil = Part nil, Part Workspace, Part nil
+props: events: hbwaiters = 3, 2, 1
+props: events: move = Fd-P, Fd-Q, F-P, Gd+P, Gd+Q, G+P, qAC, pAC, qAC, pAC, Gd-P, Gd-Q, G-P, qAC, pAC, qAC
+props: events: itemsignal = Part:Part, nil, |
+props: events: clearin = 3 0 nil, 2 0 nil, 1 0 nil
+props: events: rename = a, a
+props: events: waiters = 1, 2, 3, late
+props: events: descremoving = M nil false, P M false
+props: events: attributeclone = cq, w
+props: events: waitinhandler = in1, in2, in3
+props: events: threaderror = 1, 2, 3
+props: events: afterwait = defer, ev, delay, main
+props: events: connectafter = b
+props: events: acrosssignals = b1, a1, b2, a2
+props: events: addedthendestroyed = p1 Folder, p2 nil, p3 Folder
+props: events: setin = b1, 1, b2, 2
+props: constrained: int = 10 | 0 | 3 | 3
+props: constrained: double = 1
+props: enums written out: normal = 1 | 6
+props: enums written out: path = 0 | 5
+props: enums written out: legacy1 = Enum.RaycastFilterType.Exclude
+props: enums written out: core = 4 | 2
+props: enums written out: scale = 3
+props: enums written out: zindex = 1
+props: enums written out: explosion = 0
+props: enums written out: assets = 24
+props: enums written out: state = 15 | 18 | 16
+props: enums written out: purchase = 1 | 0
+props: enums written out: key = Enum.KeyCode.E | 101 | 1002 | 304
+props: enums written out: actuator = 1
+props: enums written out: input = 0 | 0
+props: enums written out: info = 1 | 2
+props: enums written out: mesh = 3 | 6
+props: enums written out: sort = 2 | 0
+props: services2: path = Enum.PathStatus.NoPath | 0
+props: services2: parentservice = STOPS: The Parent property of Workspace is locked, current parent: Game, new parent NULL
+props: services2: raycastresult = STOPS: 'Foo' is not a valid member of RaycastResult
+props: services2: playerbyid = nil
+props: services2: gravity = 50
+props: services2: fromchar = nil
+props: services2: destroyservice = STOPS: The Parent property of Workspace is locked
+props: services2: order = Camera Terrain
+props: services2: bulk = <1, 2, 3>
+props: services2: joints = 0 | true | {}
+props: services2: partsinregion = 0
+props: services2: renamed = WS | true
+props: services2: cloneservice = STOPS: Workspace cannot be cloned
+props: services2: context = STOPS: ContextActionService:BindAction can only be called from a local script
+props: services2: findpart = nil | <0, 9010, 0> | <0, 0, 0> | Enum.Material.Air
+props: services2: players = RBXScriptSignal | RBXScriptSignal
+props: services2: renamegame = x
+props: services2: raycastnone = nil | nil | false | Argument 2 missing or nil
+props: services2: physics = false | true | 32 | 2 | ga
+props: services2: terrain = Terrain:Terrain | Workspace:Workspace | Terrain | true | <2044, 252, 2044>
+props: services2: clonegame = STOPS: x cannot be cloned
+props: services2: partinplayers = Players:Players
+props: services2: playerslist = 0
+props: services2: partingame = 
+props: services2: raycastfar = nil
+props: services2: terraindestroy = STOPS: Cannot Destroy() Terrain
+props: services2: breakjoints = 0
+props: services2: input = false
+props: services2: children = 0
+props: services2: newplayer = STOPS: The current thread cannot create 'Player' (lacking capability WritePlayer)
+props: services2: replicatedfirst = ReplicatedFirst | ServerScriptService | StarterPack | SoundService | Teams | Chat
+props: props odd: attachworld = <-1.14264, 1, 1.92208> | cf(-1.50584, 0, 6.90887, 0.540302, 0, -0.841471, 0, 1, 0, 0.841471, 0, 0.540302) | <0, 32.7042, 0>
+props: props odd: attachaxis = <-1, 0, 0> | <0, 1, 0> | cf(0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0)
+props: props odd: longlabel = STOPS: Unable to assign property Text. Provided string length (300000) is greater than or equal to max length (200000)
+props: props odd: grip = cf(1, 2, 3, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+props: props odd: meshpart = STOPS: The current thread cannot write 'MeshId' (lacking capability NotAccessible)
+props: props odd: brick = rgb(0.0509804, 0.411765, 0.67451) | Bright blue
+props: props odd: zerobyte = 1
+props: props odd: posfar = <1e+06, -1e+06, 1e+08>
+props: props odd: primarynotpart = STOPS: Expected BasePart got Folder for Model.PrimaryPart.
+props: props odd: assetid = rbxassetid://5
+props: props odd: partconstraint = STOPS: Expected BasePart got Folder for Weld.Part0.
+props: props odd: hum = 100
+props: props odd: material2 = Enum.Material.Air
+props: props odd: adornee = Part:ad
+props: props odd: longtext = STOPS: Unable to assign property Value. Provided string length (300000) is greater than or equal to max length (200000)
+props: props odd: weldself = false
+props: props odd: longname = 100
+props: props odd: water = Enum.Material.Water
+changed: changed at one place, value first = true | x | true
+changed: changed at one place, part first = Anchored AssemblyMass AssemblyCenterOfMass | Value | Value | Name | Value
+changed: changed other place = true
+changed: changed by string = Name | Name Value
+changed: changed in a loop of children = new Transparency Value
+changed: ray of 14000, near = Part | 98
+changed: ray of 14000, far end = Part
+changed: ball of 14000 = STOPS: Attempt to shapecast with distance 14000.000000. The maximum distance is 1024.
+changed: ray of 14999, near = Part | 98
+changed: ray of 14999, far end = Part
+changed: ball of 14999 = STOPS: Attempt to shapecast with distance 14999.000000. The maximum distance is 1024.
+changed: ray of 15000, near = Part | 98
+changed: ray of 15000, far end = Part
+changed: ball of 15000 = STOPS: Attempt to shapecast with distance 15000.000000. The maximum distance is 1024.
+changed: ray of 15001, near = Part | 98
+changed: ray of 15001, far end = Part
+changed: ball of 15001 = STOPS: Attempt to shapecast with distance 15001.000000. The maximum distance is 1024.
+changed: ray of 16000, near = Part | 98
+changed: ray of 16000, far end = nil
+changed: ball of 16000 = STOPS: Attempt to shapecast with distance 16000.000000. The maximum distance is 1024.
+changed: ray of 20000, near = Part | 98
+changed: ray of 20000, far end = nil
+changed: ball of 20000 = STOPS: Attempt to shapecast with distance 20000.000000. The maximum distance is 1024.
+changed: ray of 1000000, near = Part | 98
+changed: ray of 1000000, far end = nil
+changed: ball of 1000000 = STOPS: Attempt to shapecast with distance 1000000.000000. The maximum distance is 1024.
+changed: ball sizes = false Attempt to shapecast with distance 1500.000000. The maximum distance is 1024. | false Invalid Radius. Must be greater than or equal to 0, got -1.000000. | false Attempt to shapecast with distance 1500.000000. The maximum distance is 1024. | false Attempt to spherecast with radius 257.000000. The maximum radius is 256.000000. | false Attempt to spherecast with radius 1000.000000. The maximum radius is 256.000000.
+changed: block sizes = false Attempt to shapecast with distance 1500.000000. The maximum distance is 1024. | false Attempt to shapecast with distance 1500.000000. The maximum distance is 1024. | false Attempt to shapecast with distance 1500.000000. The maximum distance is 1024. | false Attempt to shapecast with side length 513.000000. The maximum side length is 512.000000. | false Attempt to shapecast with side length 1000.000000. The maximum side length is 512.000000.
+changed: block of 1025 = STOPS: Attempt to shapecast with distance 1200.000000. The maximum distance is 1024.
+changed: radius sizes = true false | true false | true true
+changed: id Decal.Texture 1 = 'rbxassetid://5'
+changed: id Decal.Texture 2 = 'rbxassetid://5'
+changed: id Decal.Texture 3 = 'rbxassetid://5'
+changed: id Decal.Texture 4 = 'rbxassetid://5'
+changed: id Decal.Texture 5 = 'rbxassetid://5 '
+changed: id Decal.Texture 6 = '5'
+changed: id Decal.Texture 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Decal.Texture 8 = 'rbxasset://textures/x.png'
+changed: id Decal.Texture 9 = 'rbxassetid://5'
+changed: id Decal.Texture 10 = 'RBXASSETID://5'
+changed: id Decal.Texture 11 = 'www.roblox.com/asset/?id=5'
+changed: id Decal.Texture 12 = 'rbxassetid://5'
+changed: id ImageLabel.Image 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id ImageLabel.Image 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id ImageLabel.Image 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id ImageLabel.Image 4 = 'rbxassetid://5'
+changed: id ImageLabel.Image 5 = 'rbxassetid://5 '
+changed: id ImageLabel.Image 6 = '5'
+changed: id ImageLabel.Image 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id ImageLabel.Image 8 = 'rbxasset://textures/x.png'
+changed: id ImageLabel.Image 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id ImageLabel.Image 10 = 'RBXASSETID://5'
+changed: id ImageLabel.Image 11 = 'www.roblox.com/asset/?id=5'
+changed: id ImageLabel.Image 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Sound.SoundId 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Sound.SoundId 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Sound.SoundId 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Sound.SoundId 4 = 'rbxassetid://5'
+changed: id Sound.SoundId 5 = 'rbxassetid://5 '
+changed: id Sound.SoundId 6 = '5'
+changed: id Sound.SoundId 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Sound.SoundId 8 = 'rbxasset://textures/x.png'
+changed: id Sound.SoundId 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Sound.SoundId 10 = 'RBXASSETID://5'
+changed: id Sound.SoundId 11 = 'www.roblox.com/asset/?id=5'
+changed: id Sound.SoundId 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Animation.AnimationId 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Animation.AnimationId 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Animation.AnimationId 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Animation.AnimationId 4 = 'rbxassetid://5'
+changed: id Animation.AnimationId 5 = 'rbxassetid://5 '
+changed: id Animation.AnimationId 6 = '5'
+changed: id Animation.AnimationId 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Animation.AnimationId 8 = 'rbxasset://textures/x.png'
+changed: id Animation.AnimationId 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Animation.AnimationId 10 = 'RBXASSETID://5'
+changed: id Animation.AnimationId 11 = 'www.roblox.com/asset/?id=5'
+changed: id Animation.AnimationId 12 = 'http://www.roblox.com/asset?id=5'
+changed: id SpecialMesh.MeshId 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id SpecialMesh.MeshId 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id SpecialMesh.MeshId 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id SpecialMesh.MeshId 4 = 'rbxassetid://5'
+changed: id SpecialMesh.MeshId 5 = 'rbxassetid://5 '
+changed: id SpecialMesh.MeshId 6 = '5'
+changed: id SpecialMesh.MeshId 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id SpecialMesh.MeshId 8 = 'rbxasset://textures/x.png'
+changed: id SpecialMesh.MeshId 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id SpecialMesh.MeshId 10 = 'RBXASSETID://5'
+changed: id SpecialMesh.MeshId 11 = 'www.roblox.com/asset/?id=5'
+changed: id SpecialMesh.MeshId 12 = 'http://www.roblox.com/asset?id=5'
+changed: id SpecialMesh.TextureId 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id SpecialMesh.TextureId 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id SpecialMesh.TextureId 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id SpecialMesh.TextureId 4 = 'rbxassetid://5'
+changed: id SpecialMesh.TextureId 5 = 'rbxassetid://5 '
+changed: id SpecialMesh.TextureId 6 = '5'
+changed: id SpecialMesh.TextureId 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id SpecialMesh.TextureId 8 = 'rbxasset://textures/x.png'
+changed: id SpecialMesh.TextureId 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id SpecialMesh.TextureId 10 = 'RBXASSETID://5'
+changed: id SpecialMesh.TextureId 11 = 'www.roblox.com/asset/?id=5'
+changed: id SpecialMesh.TextureId 12 = 'http://www.roblox.com/asset?id=5'
+changed: id ParticleEmitter.Texture 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id ParticleEmitter.Texture 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id ParticleEmitter.Texture 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id ParticleEmitter.Texture 4 = 'rbxassetid://5'
+changed: id ParticleEmitter.Texture 5 = 'rbxassetid://5 '
+changed: id ParticleEmitter.Texture 6 = '5'
+changed: id ParticleEmitter.Texture 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id ParticleEmitter.Texture 8 = 'rbxasset://textures/x.png'
+changed: id ParticleEmitter.Texture 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id ParticleEmitter.Texture 10 = 'RBXASSETID://5'
+changed: id ParticleEmitter.Texture 11 = 'www.roblox.com/asset/?id=5'
+changed: id ParticleEmitter.Texture 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Beam.Texture 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Beam.Texture 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Beam.Texture 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Beam.Texture 4 = 'rbxassetid://5'
+changed: id Beam.Texture 5 = 'rbxassetid://5 '
+changed: id Beam.Texture 6 = '5'
+changed: id Beam.Texture 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Beam.Texture 8 = 'rbxasset://textures/x.png'
+changed: id Beam.Texture 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Beam.Texture 10 = 'RBXASSETID://5'
+changed: id Beam.Texture 11 = 'www.roblox.com/asset/?id=5'
+changed: id Beam.Texture 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Tool.TextureId 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Tool.TextureId 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Tool.TextureId 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Tool.TextureId 4 = 'rbxassetid://5'
+changed: id Tool.TextureId 5 = 'rbxassetid://5 '
+changed: id Tool.TextureId 6 = '5'
+changed: id Tool.TextureId 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Tool.TextureId 8 = 'rbxasset://textures/x.png'
+changed: id Tool.TextureId 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Tool.TextureId 10 = 'RBXASSETID://5'
+changed: id Tool.TextureId 11 = 'www.roblox.com/asset/?id=5'
+changed: id Tool.TextureId 12 = 'http://www.roblox.com/asset?id=5'
+changed: id ShirtGraphic.Graphic 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id ShirtGraphic.Graphic 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id ShirtGraphic.Graphic 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id ShirtGraphic.Graphic 4 = 'rbxassetid://5'
+changed: id ShirtGraphic.Graphic 5 = 'rbxassetid://5 '
+changed: id ShirtGraphic.Graphic 6 = '5'
+changed: id ShirtGraphic.Graphic 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id ShirtGraphic.Graphic 8 = 'rbxasset://textures/x.png'
+changed: id ShirtGraphic.Graphic 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id ShirtGraphic.Graphic 10 = 'RBXASSETID://5'
+changed: id ShirtGraphic.Graphic 11 = 'www.roblox.com/asset/?id=5'
+changed: id ShirtGraphic.Graphic 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Shirt.ShirtTemplate 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Shirt.ShirtTemplate 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Shirt.ShirtTemplate 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Shirt.ShirtTemplate 4 = 'rbxassetid://5'
+changed: id Shirt.ShirtTemplate 5 = 'rbxassetid://5 '
+changed: id Shirt.ShirtTemplate 6 = '5'
+changed: id Shirt.ShirtTemplate 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Shirt.ShirtTemplate 8 = 'rbxasset://textures/x.png'
+changed: id Shirt.ShirtTemplate 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Shirt.ShirtTemplate 10 = 'RBXASSETID://5'
+changed: id Shirt.ShirtTemplate 11 = 'www.roblox.com/asset/?id=5'
+changed: id Shirt.ShirtTemplate 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Pants.PantsTemplate 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Pants.PantsTemplate 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Pants.PantsTemplate 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Pants.PantsTemplate 4 = 'rbxassetid://5'
+changed: id Pants.PantsTemplate 5 = 'rbxassetid://5 '
+changed: id Pants.PantsTemplate 6 = '5'
+changed: id Pants.PantsTemplate 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Pants.PantsTemplate 8 = 'rbxasset://textures/x.png'
+changed: id Pants.PantsTemplate 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Pants.PantsTemplate 10 = 'RBXASSETID://5'
+changed: id Pants.PantsTemplate 11 = 'www.roblox.com/asset/?id=5'
+changed: id Pants.PantsTemplate 12 = 'http://www.roblox.com/asset?id=5'
+changed: id Sky.SkyboxBk 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id Sky.SkyboxBk 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id Sky.SkyboxBk 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id Sky.SkyboxBk 4 = 'rbxassetid://5'
+changed: id Sky.SkyboxBk 5 = 'rbxassetid://5 '
+changed: id Sky.SkyboxBk 6 = '5'
+changed: id Sky.SkyboxBk 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id Sky.SkyboxBk 8 = 'rbxasset://textures/x.png'
+changed: id Sky.SkyboxBk 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id Sky.SkyboxBk 10 = 'RBXASSETID://5'
+changed: id Sky.SkyboxBk 11 = 'www.roblox.com/asset/?id=5'
+changed: id Sky.SkyboxBk 12 = 'http://www.roblox.com/asset?id=5'
+changed: id ClickDetector.CursorIcon 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id ClickDetector.CursorIcon 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id ClickDetector.CursorIcon 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id ClickDetector.CursorIcon 4 = 'rbxassetid://5'
+changed: id ClickDetector.CursorIcon 5 = 'rbxassetid://5 '
+changed: id ClickDetector.CursorIcon 6 = '5'
+changed: id ClickDetector.CursorIcon 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id ClickDetector.CursorIcon 8 = 'rbxasset://textures/x.png'
+changed: id ClickDetector.CursorIcon 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id ClickDetector.CursorIcon 10 = 'RBXASSETID://5'
+changed: id ClickDetector.CursorIcon 11 = 'www.roblox.com/asset/?id=5'
+changed: id ClickDetector.CursorIcon 12 = 'http://www.roblox.com/asset?id=5'
+changed: id StringValue.Value 1 = 'http://www.roblox.com/asset/?id=5'
+changed: id StringValue.Value 2 = 'https://www.roblox.com/asset/?id=5'
+changed: id StringValue.Value 3 = 'http://www.roblox.com/asset/?ID=5&x=1'
+changed: id StringValue.Value 4 = 'rbxassetid://5'
+changed: id StringValue.Value 5 = 'rbxassetid://5 '
+changed: id StringValue.Value 6 = '5'
+changed: id StringValue.Value 7 = 'rbxthumb://type=Asset&id=5&w=150&h=150'
+changed: id StringValue.Value 8 = 'rbxasset://textures/x.png'
+changed: id StringValue.Value 9 = 'https://assetdelivery.roblox.com/v1/asset/?id=5'
+changed: id StringValue.Value 10 = 'RBXASSETID://5'
+changed: id StringValue.Value 11 = 'www.roblox.com/asset/?id=5'
+changed: id StringValue.Value 12 = 'http://www.roblox.com/asset?id=5'
+changed: camera: current = Camera | Workspace:Workspace
+changed: camera: new = cf(0, 20, 20, 1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107) | 70 | Enum.CameraType.Fixed
+changed: camera: set = cf(1, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1) | cf(0, 0, 0, 0.540302, 0, 0.841471, 0, 1, 0, -0.841471, 0, 0.540302) | cf(0, 0, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+changed: legacy enums: bystring = Enum.Font.GothamMedium
+changed: legacy enums: fontset = Enum.Font.GothamMedium | Font { Family = rbxasset://fonts/families/GothamSSm.json, Weight = Medium, Style = Normal }
+changed: legacy enums: fonts = GothamSemibold true GothamMedium 18; GothamBlack true GothamBlack 20; Bodoni true Bodoni 7; Garamond true Garamond 8; Cartoon true Cartoon 9; Code true Code 10; Highway true Highway 11; SciFi true SciFi 12; Arcade true Arcade 13; Fantasy true Fantasy 14; Antique true Antique 15; SourceSansItalic true SourceSansItalic 6; Montserrat true Gotham 17; MontserratMedium true GothamMedium 18; BuilderSansBold true BuilderSansBold 48; SourceSansSemibold true SourceSansSemibold 16; Ubuntu true Ubuntu 45; Creepster true Creepster 23; Oswald true Oswald 36; LuckiestGuy true LuckiestGuy 32; Bangers true Bangers 22; PermanentMarker true PermanentMarker 38
+changed: legacy enums: materials = 45 | Plastic SmoothPlastic Neon Wood WoodPlanks Marble Basalt Slate CrackedLava Concrete Limestone Granite Pavement Brick Pebble Cobblestone Rock Sandstone CorrodedMetal DiamondPlate Foil Metal Grass LeafyGrass Sand Fabric Snow Mud Ground Asphalt Salt Ice Glacier Glass ForceField Air Water Cardboard Carpet CeramicTiles ClayRoofTiles RoofShingles Leather Plaster Rubber
+changed: legacy enums: material = Enum.Material.Leather | Enum.Material.Slate
+changed: legacy enums: fromname = Enum.RaycastFilterType.Exclude | Enum.Font.GothamMedium
+changed: legacy enums: humanoidrig = 1
+changed: legacy enums: filterstring = STOPS: Invalid value for enum 'RaycastFilterType'
+changed: legacy enums: states = 15 | 2
+changed: odds: waitnone = true
+changed: odds: brickofpart = nil | nil
+changed: odds: sortinstances = false | attempt to compare Instance < Instance
+changed: odds: find = 1 | 1 | 1
+changed: odds: spawnargs = 4
+changed: odds: enumkey = 1 | true
+changed: odds: typename = table | table
+changed: odds: tostringinstance = nm | nm | false | attempt to concatenate string with Instance
+changed: odds: gettable = nil
+changed: odds: nextsel = function | 1 | true
+changed: odds: spawnbad = false | false | false | false | false | invalid argument #2 to 'delay' (function or thread expected)
+changed: odds: partkeys = 1 | nil | nil | true
+changed: odds: brickkey = nil | true | false

@@ -339,7 +339,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["run", file] => return run(Path::new(file), level),
         ["standin", file] => std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))
-            .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
+            .and_then(|text| rivet::standin::ask_file(&text, &luau_binary()))
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
         ["debug"] => rivet::debug::serve(luau_binary()),

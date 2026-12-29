@@ -16,7 +16,7 @@ struct Road {
         workspace.FindFirstChild("Road")?.Destroy()
         let folder = Folder(Name: "Road", Parent: workspace)
         let slope = CFrame.Angles(math.atan(rises), 0, 0)
-        let _ = Part(Anchored: true, Size: Vector3(400, 4, 24000), CFrame: slope * CFrame(0, -2, 0), Material: material, Parent: folder)
+        let _ = Part(Anchored: true, Size: Vector3(400, 4, 2048), CFrame: slope * CFrame(0, -2, 0), Material: material, Parent: folder)
         Road(land: Land.of([folder]), slope: slope)
     }
 
@@ -33,7 +33,7 @@ struct Road {
             drive(car, chassis, pedals, self.land)
             let along: number = self.slope.PointToObjectSpace(car.at.Position).Z
 
-            if math.abs(along) > 8000 {
+            if math.abs(along) > 900 {
                 car.at += self.slope.LookVector * along
             }
 

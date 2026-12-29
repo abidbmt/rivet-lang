@@ -322,7 +322,7 @@ waiting for Roblox's limit: 33 s so far, 15 minutes at most (This place already 
 
 To check that no test needs another one, run them in another order: `RIVET_ORDER=7` shuffles them, each number its own way, and `RIVET_ORDER=alone` gives each a server of its own.
 
-Off Roblox a test runs the same way each time: `Random()` begins with the same seed, and the test in the server's first frame. `RIVET_LUCK=2 rivet test` begins with another seed and up to a second later, each number its own way. A test that passes with some numbers and fails with others would fail now and then on Roblox: it looks a moment too early, or the game does something else when its player comes a moment later.
+Off Roblox a test runs the same way each time: `Random()` begins with the same seed, and the test in the server's first frame. `Random.new(7)` draws the same numbers as on Roblox, to the last digit. `RIVET_LUCK=2 rivet test` begins with another seed and up to a second later, each number its own way. A test that passes with some numbers and fails with others would fail now and then on Roblox: it looks a moment too early, or the game does something else when its player comes a moment later.
 
 The stand-in takes as many requests to data stores as Roblox does from a server with the test's players, and no more. Those that find no room wait or fail, with Roblox's words. On Roblox the test's server takes the most there can be, since its players aren't Roblox's.
 
@@ -433,8 +433,8 @@ ok    the game begins with 600
 ok    a man stops where he was sent
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
-      Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
-      Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
+      Ana's side: 18 Instances, 0 calls heard, 0 sent, 0 lost
+      Ana's side: 18 Instances, 0 calls heard, 0 sent, 0 lost
 4 tests: 4 passed, 0 failed
 ```
 

@@ -75,9 +75,6 @@ FAIL  every crate is seen to land
       [warning] Ana: main.rivet:7: `workspace.FindFirstChild(name)` is nil
         at main.rivet:7, in dropped
         in the remote `dropped`
-      [warning] Ana: main.rivet:7: `workspace.FindFirstChild(name)` is nil
-        at main.rivet:7, in dropped
-        in the remote `dropped`
 1 test: 0 passed, 1 failed
 ```
 
@@ -183,7 +180,7 @@ ok    a countdown
       Ana: told 1, and 0:00.90 is left
       sent: 10 bytes a second to each of 1 players, most 10, in 0.8 calls a second, over 6.3 s
       sent most: tick 7, synced_ends 2
-      Ana's side: 17 Instances, 5 calls heard, 0 sent, 0 lost
+      Ana's side: 18 Instances, 5 calls heard, 0 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 
@@ -437,9 +434,9 @@ ok    a wind
       it printed:
       Ana: in order  1: 300, 2: 333, 3: 550, 4: 550, 5: 550, 6: 550, 7: 550, 8: 550, 9: 567, 10: 600, 11: 633, 12: 683
       Ana: newest    1: 300, 2: 317, 3: 350, 4: 417, 5: 417, 6: 467, 7: 500, 8: 550, 9: 550, 10: 600, 11: 633, 12: 667
-      sent: 72 bytes a second to each of 1 players, most 72, in 5.5 calls a second, over 4.9 s
+      sent: 71 bytes a second to each of 1 players, most 71, in 5.5 calls a second, over 4.9 s
       sent most: wind_now 31, wind 29, wind_now! 5, synced_began 3, say 1
-      Ana's side: 20 Instances, 27 calls heard, 0 sent, 0 lost
+      Ana's side: 21 Instances, 27 calls heard, 0 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 

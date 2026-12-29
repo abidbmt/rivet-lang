@@ -1224,6 +1224,9 @@ struct Now {
     -- Whether the known one is in sight, or the place is where he just was.
     fights: bool
     aims: bool
+
+    -- Whether they look at him, and not where they run or climb.
+    at_him: bool = false
 }
 
 fn act(bot: Bot, ways: Ways, tick: int) {
@@ -1340,6 +1343,8 @@ fn look_at(bot: Bot, now: Now) -> Vector3 {
 
     if let known = now.known {
         if now.aims and not runs {
+            now.at_him = true
+
             -- He may have moved on: they aim a little ahead of who runs.
             let away = (known.mark - from).Magnitude / METRE
             return known.mark + if known.seen { known.moves * (away / 850 + 0.12) } else { Vector3.zero }
@@ -1506,10 +1511,12 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
         return
     }
 
-    -- Who has lost his enemy is done firing, and hears steps again.
+    -- Who has lost his enemy is done firing, and hears steps again. Who looks where he runs doesn't fire there,
+    -- and who throws himself down fires when he lies: on the way down a wall comes before the barrel.
     let known = now.known
+    let falls = bot.lies.runs() and man.near.body.prone < 1
 
-    if known == nil or not now.aims or hidden or bot.nerve.hurt.runs() or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
+    if known == nil or not now.aims or not now.at_him or falls or hidden or bot.nerve.hurt.runs() or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
         bot.burst = 0
         return
     }

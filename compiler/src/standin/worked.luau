@@ -1,0 +1,734 @@
+--!nocheck
+-- What Roblox works out itself: a part's place said five ways, the hour as a clock's text, a corner's four radii. `get`
+-- gives a property that follows from others, and `set` says which one is kept when it is set (nil when nothing is left
+-- to keep). Every answer here is Roblox's own, asked of a server of 0.751 (`tests/standin/worked.luau`).
+return function(S, I)
+	I.own_sources[debug.info(1, "s")] = true
+	local rec, fail, gap, f32, NIL = I.rec, I.fail, I.gap, I.f32, I.NIL
+	local CFrame, Enum = S.CFrame, S.Enum
+	-- `kept` is the name one is kept under, where that is another; `tells` is whom a change tells, where asking a new
+	-- thing doesn't say it, and `tells_in_world` once it is in the Workspace.
+	-- `alone` names those that a `set` here changes with another, so nothing else is to forget them.
+	local W = { get = {}, set = {}, kept = {}, tells = {}, tells_in_world = {}, alone = {} }
+	local get, set = W.get, W.set
+
+	local function kept(r, key: string)
+		local v = r.props[key]
+		return if v == NIL then nil else v
+	end
+	local function turned(at)
+		return at - at.Position
+	end
+	local function angled(v: vector)
+		return CFrame.Angles(math.rad(v.x), math.rad(v.y), math.rad(v.z))
+	end
+	local function oriented(v: vector)
+		return CFrame.fromOrientation(math.rad(v.x), math.rad(v.y), math.rad(v.z))
+	end
+	local function in_world(i): boolean
+		local p = rec[i].parent
+		while p ~= nil do
+			if rec[p].class.name == "Workspace" then
+				return true
+			end
+			p = rec[p].parent
+		end
+		return false
+	end
+
+	S.in_world = in_world
+
+	---------------------------------------------------------------------------
+	-- Parts
+	---------------------------------------------------------------------------
+
+	function get.BasePart_CFrame(i, r)
+		return I.where_part(i, r, "CFrame")
+	end
+	function get.BasePart_Position(i, r)
+		return I.where_part(i, r, "Position").Position
+	end
+	function get.BasePart_Orientation(i, r)
+		return I.orientation(I.where_part(i, r, "Orientation"))
+	end
+	-- As `Orientation`, turned about X first, then Y, then Z, to three digits.
+	function get.BasePart_Rotation(i, r)
+		local x, y, z = I.where_part(i, r, "Rotation"):ToEulerAnglesXYZ()
+		local function deg(a: number): number
+			local d = math.round(math.deg(a) * 1000) / 1000 + 0
+			return if d == -180 then 180 else d
+		end
+		return vector.create(deg(x), deg(y), deg(z))
+	end
+	function get.BasePart_BrickColor(i, r)
+		return S.BrickColor.new(I.get(i, r, "Color"))
+	end
+	local function at_of(r)
+		return r.props.CFrame or CFrame.identity
+	end
+	function set.BasePart_Position(_, r, v: vector)
+		return "CFrame", CFrame.new(v) * turned(at_of(r))
+	end
+	function set.BasePart_Orientation(_, r, v: vector)
+		return "CFrame", CFrame.new(at_of(r).Position) * oriented(v)
+	end
+	function set.BasePart_Rotation(_, r, v: vector)
+		return "CFrame", CFrame.new(at_of(r).Position) * angled(v)
+	end
+	-- A part keeps its colour in bytes, and one past 1 or below 0 goes round.
+	function set.BasePart_Color(_, _, v)
+		local function byte(x: number): number
+			local whole = if x >= 0 then math.floor(x * 255 + 1e-4) else math.ceil(x * 255 - 1e-4)
+			return whole % 256 / 255
+		end
+		return "Color", S.Color3.new(byte(v.R), byte(v.G), byte(v.B))
+	end
+	function set.BasePart_BrickColor(_, _, v)
+		return "Color", v.Color
+	end
+	-- Physics moves a loose part and says how fast it goes. An anchored one keeps what a game gives it.
+	function get.BasePart_AssemblyLinearVelocity(i, r)
+		I.where_part(i, r, "AssemblyLinearVelocity")
+		return kept(r, "AssemblyLinearVelocity") or vector.zero
+	end
+	function get.BasePart_AssemblyAngularVelocity(i, r)
+		I.where_part(i, r, "AssemblyAngularVelocity")
+		return kept(r, "AssemblyAngularVelocity") or vector.zero
+	end
+
+	W.tells_in_world.BasePart_AssemblyLinearVelocity = "AssemblyLinearVelocity Velocity"
+	W.tells_in_world.BasePart_AssemblyAngularVelocity = "AssemblyAngularVelocity RotVelocity"
+
+	-- Of each material: what a cubic stud weighs, how it rubs and how it bounces, how much each of those two counts
+	-- against the other thing's, and how much sound it takes in.
+	S.materials = {}
+	for name, numbers in string.gmatch(
+		"Plastic=0.7,0.3,0.5,1,1,0.3 SmoothPlastic=0.7,0.2,0.5,1,1,0.2 Neon=0.7,0.3,0.2,1,1,0.3 Wood=0.35,0.48,0.2,1,1,0.25 "
+			.. "WoodPlanks=0.35,0.48,0.2,1,1,0.25 Marble=2.563,0.2,0.17,1,1,0.01 Basalt=2.691,0.7,0.15,0.3,1,0.2 "
+			.. "Slate=2.691,0.4,0.2,1,1,0.03 CrackedLava=2.691,0.65,0.15,1,1,0.35 Concrete=2.403,0.7,0.2,0.3,1,0.05 "
+			.. "Limestone=2.691,0.5,0.15,1,1,0.15 Granite=2.691,0.4,0.2,1,1,0.2 Pavement=2.691,0.5,0.17,0.3,1,0.6 "
+			.. "Brick=1.922,0.8,0.15,0.3,1,0.35 Pebble=2.403,0.4,0.17,1,1.5,0.4 Cobblestone=2.691,0.5,0.17,1,1,0.45 "
+			.. "Rock=2.691,0.5,0.17,1,1,0.15 Sandstone=2.691,0.5,0.15,5,1,0.2 CorrodedMetal=7.85,0.7,0.2,1,1,0.15 "
+			.. "DiamondPlate=7.85,0.35,0.25,1,1,0.05 Foil=2.7,0.4,0.25,1,1,0.1 Metal=7.85,0.4,0.25,1,1,0.1 Grass=0.9,0.4,0.1,1,1.5,0.7 "
+			.. "LeafyGrass=0.9,0.4,0.1,2,2,0.75 Sand=1.602,0.5,0.05,5,2.5,0.55 Fabric=0.7,0.35,0.05,1,1,0.65 Snow=0.9,0.3,0.03,3,4,0.8 "
+			.. "Mud=0.9,0.3,0.07,3,4,0.65 Ground=0.9,0.45,0.1,1,1,0.6 Asphalt=2.36,0.8,0.2,0.3,1,0.4 Salt=2.165,0.5,0.05,1,1,0.15 "
+			.. "Ice=0.919,0.02,0.15,3,1,0.2 Glacier=0.919,0.05,0.15,2,1,0.7 Glass=2.403,0.25,0.2,1,1,0.1 "
+			.. "ForceField=2.403,0.25,0.2,1,1,0 Air=0.01,0.01,0.01,1,1,0.01 Water=1,0.005,0.01,1,1,0.01 "
+			.. "Cardboard=0.7,0.5,0.05,1,2,0.55 Carpet=1.1,0.4,0.25,1,2,0.65 CeramicTiles=2.4,0.51,0.2,1,1,0.04 "
+			.. "ClayRoofTiles=2,0.51,0.2,1,1,0.3 RoofShingles=2.36,0.8,0.2,0.3,1,0.3 Leather=0.86,0.35,0.25,1,1,0.65 "
+			.. "Plaster=0.75,0.6,0.2,0.3,1,0.3 Rubber=1.3,1.5,0.95,3,2,0.5",
+		"(%a+)=(%S+)"
+	) do
+		local all = {}
+		for n in string.gmatch(numbers, "[^,]+") do
+			table.insert(all, f32(tonumber(n) :: number))
+		end
+		S.materials[name] = all
+	end
+	local SOLID = { Part = true, SpawnLocation = true, Seat = true, VehicleSeat = true, WedgePart = 0.5, CornerWedgePart = 1 / 3, TrussPart = true }
+	local SHAPES = {
+		Block = function(s: vector)
+			return s.x * s.y * s.z
+		end,
+		Ball = function(s: vector)
+			return math.pi / 6 * math.min(s.x, s.y, s.z) ^ 3
+		end,
+		Cylinder = function(s: vector)
+			return math.pi / 4 * s.x * math.min(s.y, s.z) ^ 2
+		end,
+		Wedge = function(s: vector)
+			return s.x * s.y * s.z / 2
+		end,
+		CornerWedge = function(s: vector)
+			return s.x * s.y * s.z / 3
+		end,
+	}
+	-- One that says nothing is none.
+	function set.BasePart_CustomPhysicalProperties(_, _, v)
+		return "CustomPhysicalProperties", if v ~= nil and v.Density == 0 then nil else v
+	end
+	function get.BasePart_CurrentPhysicalProperties(i, r)
+		if I.get(i, r, "MaterialVariant") ~= "" then
+			gap(`can't say the \`CurrentPhysicalProperties\` of a material of one's own`)
+		end
+		return kept(r, "CustomPhysicalProperties") or S.PhysicalProperties.new(I.get(i, r, "Material"))
+	end
+	function get.BasePart_Mass(i, r)
+		local solid = SOLID[r.class.name]
+		local own = kept(r, "CustomPhysicalProperties")
+		local dense = if own ~= nil then own.Density else S.materials[I.get(i, r, "Material").Name][1]
+		if solid == nil or dense == nil or I.get(i, r, "MaterialVariant") ~= "" then
+			gap(`can't say \`{r.class.name}.Mass\``)
+		end
+		local size = I.get(i, r, "Size")
+		local shape = if solid == true and r.class.kind.Shape ~= nil then I.get(i, r, "Shape").Name else "Block"
+		local room = SHAPES[shape]
+		if room == nil then
+			gap(`can't say the \`Mass\` of a {shape}`)
+		end
+		-- However thin it is, it weighs as much as one that is 0.05 studs thick.
+		size = vector.max(size, vector.one * f32(0.05))
+		return f32(f32(room(size) * (if solid == true then 1 else solid)) * f32(dense))
+	end
+	-- An anchored part in the Workspace is a body of its own, that nothing moves. Which loose ones hang together only
+	-- Roblox's physics says.
+	local function body(i, r, key: string)
+		if not in_world(i) then
+			return "alone"
+		elseif r.props.Anchored == true then
+			return "anchored"
+		end
+		return I.needs_physics(`say which loose parts hang together (\`{r.class.name}.{key}\`)`)
+	end
+	function get.BasePart_AssemblyMass(i, r)
+		return if body(i, r, "AssemblyMass") == "anchored" then math.huge else get.BasePart_Mass(i, r)
+	end
+	function get.BasePart_AssemblyRootPart(i, r)
+		return if body(i, r, "AssemblyRootPart") == "anchored" then i else nil
+	end
+	local function middle(i, r): vector
+		if SOLID[r.class.name] ~= true or r.class.kind.Shape ~= nil and string.find(I.get(i, r, "Shape").Name, "Wedge", 1, true) then
+			gap(`can't say the middle of a {r.class.name}'s mass`)
+		end
+		return vector.zero
+	end
+	function get.BasePart_CenterOfMass(i, r)
+		return middle(i, r)
+	end
+	function get.BasePart_AssemblyCenterOfMass(i, r)
+		body(i, r, "AssemblyCenterOfMass")
+		middle(i, r)
+		return at_of(r).Position
+	end
+	-- The size of the box round a part: a ball is as wide as its narrowest side, a cylinder as its narrower one.
+	local function extents(i, r): vector
+		local size: vector = I.get(i, r, "Size")
+		local shape = if r.class.kind.Shape ~= nil then I.get(i, r, "Shape").Name else "Block"
+		if shape == "Ball" then
+			return vector.one * math.min(size.x, size.y, size.z)
+		elseif shape == "Cylinder" then
+			local wide = math.min(size.y, size.z)
+			return vector.create(size.x, wide, wide)
+		end
+		return size
+	end
+	get.BasePart_ExtentsSize = extents
+	-- A decal keeps the short address of a picture (`tests/standin/odd.luau`). Nothing else does.
+	for _, key in { "ColorMap", "Texture", "NormalMap", "MetalnessMap", "RoughnessMap" } do
+		set[`Decal_{key}`] = function(_, _, v: string)
+			local id = string.match(v, "^https?://.*[?&][iI][dD]=([^&]+)")
+			return key, if id ~= nil then `rbxassetid://{id}` else v
+		end
+	end
+	-- A truss is two studs thick, whatever it is given, and as long as its longest side, 512 at most.
+	function set.TrussPart_Size(_, _, v: vector)
+		local x, y, z = math.clamp(v.x, 2, 512), math.clamp(v.y, 2, 512), math.clamp(v.z, 2, 512)
+		if v.x >= v.y and v.x >= v.z then
+			return "Size", vector.create(x, 2, 2)
+		elseif v.y >= v.z then
+			return "Size", vector.create(2, y, 2)
+		end
+		return "Size", vector.create(2, 2, z)
+	end
+
+	---------------------------------------------------------------------------
+	-- Models
+	---------------------------------------------------------------------------
+
+	-- How wide the box along the axes is, round one that is turned.
+	local function reach(at, size: vector): vector
+		return vector.abs(at.RightVector * size.x) + vector.abs(at.UpVector * size.y) + vector.abs(at.ZVector * size.z)
+	end
+	-- The box round every part of a model, and which way it lies: as its pivot where it has one, or else as the part that covers
+	-- most of the ground, seen from above, the first one of those that cover as much. That one stays it, whatever happens
+	-- to it or grows larger, until a part is added or leaves (`set_parent`).
+	function W.box(i): (any, vector)
+		local parts = {}
+		local function look(p)
+			for _, k in rec[p].kids do
+				if rec[k].class.is.BasePart then
+					table.insert(parts, k)
+				end
+				look(k)
+			end
+		end
+		look(i)
+		local r = rec[i]
+		if #parts == 0 then
+			return kept(r, "WorldPivot") or CFrame.identity, vector.zero
+		end
+		local lies = kept(r, "PrimaryPart") or kept(r, "WorldPivot")
+		if lies ~= nil then
+			lies = turned(I.methods.GetPivot(i))
+		elseif r.lies ~= nil then
+			lies = turned(I.get(r.lies, rec[r.lies], "CFrame"))
+		else
+			local most = -1
+			for _, p in parts do
+				local at = I.get(p, rec[p], "CFrame")
+				local half = reach(at, extents(p, rec[p])) / 2
+				local box = (at.Position + half) - (at.Position - half)
+				if f32(box.x * box.z) > most then
+					most, lies, r.lies = f32(box.x * box.z), turned(at), p
+				end
+			end
+		end
+		-- From where the first part is: far out, numbers of 32 bits have no thousandths.
+		local low, high = vector.one * math.huge, vector.one * -math.huge
+		local back = lies:Inverse()
+		local from = I.get(parts[1], rec[parts[1]], "CFrame").Position
+		for _, p in parts do
+			local at = back * (I.get(p, rec[p], "CFrame") - from)
+			local half = reach(at, extents(p, rec[p])) / 2
+			low, high = vector.min(low, at.Position - half), vector.max(high, at.Position + half)
+		end
+		return lies + (lies * ((low + high) / 2) + from), high - low
+	end
+	-- Roblox takes a part that isn't in the model for its `PrimaryPart`, and lets go of it once it looks at the model.
+	local function look_at(i, r)
+		local up = kept(r, "PrimaryPart")
+		if up == nil then
+			return
+		end
+		while up ~= nil and up ~= i do
+			up = rec[up].parent
+		end
+		if up == nil then
+			r.props.PrimaryPart = NIL
+		end
+	end
+	S.look_at = look_at
+	function get.Model_WorldPivot(i, r)
+		look_at(i, r)
+		return kept(r, "WorldPivot") or (W.box(i))
+	end
+	function set.Model_LevelOfDetail(i, r, v)
+		look_at(i, r)
+		return "LevelOfDetail", v
+	end
+	local model = {}
+	I.class_methods.Model = model
+	function model.GetBoundingBox(i): (any, vector)
+		look_at(i, rec[i])
+		return W.box(i)
+	end
+	function model.GetExtentsSize(i): vector
+		look_at(i, rec[i])
+		local _, size = W.box(i)
+		return size
+	end
+	local function move_all(i, by: vector)
+		for _, p in I.methods.GetDescendants(i) do
+			local r = rec[p]
+			if r.class.is.BasePart then
+				I.set(p, r, "CFrame", at_of(r) + by)
+			end
+		end
+	end
+	-- A pivot that was set stays where it is, its own and that of any model inside.
+	function model.TranslateBy(i, by: vector)
+		move_all(i, by)
+	end
+	-- Only in the Workspace, and never into what collides: how far Roblox lifts it out of that, this server can't say.
+	function model.MoveTo(i, to: vector)
+		local place = rec[i].parent
+		while place ~= nil and rec[place].class.name ~= "Workspace" do
+			place = rec[place].parent
+		end
+		if place == nil then
+			return
+		end
+		local from = I.methods.GetPivot(i)
+		local by = to - from.Position
+		local any = false
+		for _, p in I.methods.GetDescendants(i) do
+			local r = rec[p]
+			if not r.class.is.BasePart then
+				continue
+			end
+			any = true
+			if not I.get(p, r, "CanCollide") then
+				continue
+			end
+			local half = reach(at_of(r), I.get(p, r, "Size")) / 2
+			local at = at_of(r).Position + by
+			for _, other in S.near.around(place, at, vector.magnitude(half)) do
+				local its = rec[other]
+				if I.get(other, its, "CanCollide") and not I.methods.IsDescendantOf(other, i) then
+					local there = at_of(its)
+					local apart = vector.abs(there.Position - at) - half - reach(there, I.get(other, its, "Size")) / 2
+					if math.max(apart.x, apart.y, apart.z) < -1e-3 then
+						gap(`can't say how far \`Model:MoveTo\` lifts a model out of \`{I.methods.GetFullName(other)}\``)
+					end
+				end
+			end
+		end
+		if any then
+			move_all(i, by)
+			-- As Roblox 0.751 does it: a pivot that the parts say has gone with them, and goes the same way again.
+			S.pivots_go(i, function(at)
+				return at + by
+			end)
+			if kept(rec[i], "PrimaryPart") == nil then
+				I.set(i, rec[i], "WorldPivot", I.methods.GetPivot(i) + by)
+			end
+		end
+	end
+	function I.methods.GetMass(i): number
+		return I.get(i, rec[i], "Mass")
+	end
+
+	function get.Humanoid_RootPart(_, r)
+		return r.root
+	end
+	-- These hold by where their parts are (`rules.luau`). What a rope or a motor does in a world that moves, a server
+	-- without physics never said.
+	for _, class in { "JointInstance", "WeldConstraint", "RigidConstraint" } do
+		get[class .. "_Active"] = S.holds
+	end
+	function get.Constraint_Active(i, r)
+		return S.could_hold(i, r) and I.needs_physics(`say whether a \`{r.class.name}\` is \`Active\``)
+	end
+
+	---------------------------------------------------------------------------
+	-- Attachments
+	---------------------------------------------------------------------------
+
+	local function degrees(at): vector
+		local x, y, z = at:ToOrientation()
+		return vector.create(math.deg(x), math.deg(y), math.deg(z))
+	end
+	local function world(r)
+		return I.under(r.parent) * at_of(r)
+	end
+	local SAYS = {
+		Position = function(at)
+			return at.Position
+		end,
+		Orientation = degrees,
+		Axis = function(at)
+			return at.RightVector
+		end,
+		SecondaryAxis = function(at)
+			return at.UpVector
+		end,
+	}
+	-- Turned so that one of its ways is `v`: `X` when given `Axis`, `Y` when given `SecondaryAxis`. The other keeps as near
+	-- as it can to where it was.
+	local function on_axis(at, key: string, v: vector)
+		local x, y = if key == "Axis" then v else at.RightVector, if key == "Axis" then at.UpVector else v
+		x = vector.normalize(x)
+		y -= x * vector.dot(x, y)
+		if not (vector.magnitude(x) > 0.5) or vector.magnitude(y) < 1e-4 then
+			gap(`can't say how an attachment lies with this \`{key}\``)
+		end
+		return CFrame.fromMatrix(at.Position, x, vector.normalize(y))
+	end
+	for key, says in SAYS do
+		get["Attachment_" .. key] = function(_, r)
+			return says(at_of(r))
+		end
+		get["Attachment_World" .. key] = function(_, r)
+			return says(world(r))
+		end
+		local function made(at, v: vector)
+			if key == "Position" then
+				return CFrame.new(v) * turned(at)
+			elseif key == "Orientation" then
+				return CFrame.new(at.Position) * oriented(v)
+			end
+			return on_axis(at, key, v)
+		end
+		W.kept["Attachment_" .. key], W.kept["Attachment_World" .. key] = "CFrame", "CFrame"
+		set["Attachment_" .. key] = function(_, r, v)
+			return "CFrame", made(at_of(r), v)
+		end
+		set["Attachment_World" .. key] = function(_, r, v)
+			return "CFrame", I.under(r.parent):Inverse() * made(world(r), v)
+		end
+	end
+	function get.Attachment_CFrame(_, r)
+		return at_of(r)
+	end
+	W.kept.Attachment_WorldCFrame = "CFrame"
+	W.tells.Attachment_CFrame = "Axis- WorldAxis- SecondaryAxis- WorldSecondaryAxis- Orientation- WorldOrientation- Position- WorldPosition- CFrame WorldCFrame-"
+	function get.Attachment_WorldCFrame(_, r)
+		return world(r)
+	end
+	function set.Attachment_WorldCFrame(_, r, v)
+		return "CFrame", I.under(r.parent):Inverse() * v
+	end
+
+	-- Over 10 it stays as it was.
+	function set.HandleAdornment_ZIndex(_, _, v)
+		v = if math.abs(v) < 2147483648 then (if v < 0 then math.ceil(v) else math.floor(v)) else -2147483648
+		return if v <= 10 then "ZIndex" else nil, v + 0
+	end
+	-- What a constraint says of its two ends: how far they are apart, along the first one's axis or in all, and how far
+	-- the second is turned about it. 0 while an end is missing or outside the Workspace (`tests/standin/ends.luau`).
+	local function ends(i, r): (any, any)
+		local a, b = kept(r, "Attachment0"), kept(r, "Attachment1")
+		if a == nil or b == nil or not (in_world(i) and in_world(a) and in_world(b)) then
+			return nil, nil
+		end
+		return I.get(a, rec[a], "WorldCFrame"), I.get(b, rec[b], "WorldCFrame")
+	end
+	local function apart(i, r): number
+		local a, b = ends(i, r)
+		return if a ~= nil then f32(vector.magnitude(b.Position - a.Position)) else 0
+	end
+	get.RopeConstraint_CurrentDistance, get.RodConstraint_CurrentDistance, get.SpringConstraint_CurrentLength = apart, apart, apart
+	function get.SlidingBallConstraint_CurrentPosition(i, r)
+		local a, b = ends(i, r)
+		return if a ~= nil then f32(vector.dot(b.Position - a.Position, a.XVector)) else 0
+	end
+	local function about(i, r): number
+		local a, b = ends(i, r)
+		return if a ~= nil then f32(math.deg(math.atan2(vector.dot(a.ZVector, b.YVector), vector.dot(a.YVector, b.YVector)))) else 0
+	end
+	get.HingeConstraint_CurrentAngle, get.CylindricalConstraint_CurrentAngle = about, about
+	function get.TorsionSpringConstraint_CurrentAngle(i, r)
+		local a, b = ends(i, r)
+		return if a ~= nil then f32(math.deg(math.acos(math.clamp(vector.dot(a.YVector, b.YVector), -1, 1)))) else 0
+	end
+
+	---------------------------------------------------------------------------
+	-- The screen
+	---------------------------------------------------------------------------
+
+	-- A rich text without its marks. One mark that isn't right (never closed, crossed, a colour that
+	-- is none) and Roblox shows the whole text as it was written.
+	local MEANT = { lt = "<", gt = ">", amp = "&", quot = "\"", apos = "'" }
+	function S.plain(text: string): string?
+		local out, open, at = {}, {}, 1
+		while at <= #text do
+			local from = string.find(text, "<", at, true)
+			local said = string.sub(text, at, (from or #text + 1) - 1)
+			table.insert(out, (string.gsub(string.gsub(said, "&(%a+);", function(word)
+				return MEANT[word]
+			end), "&#(%d+);", function(n)
+				return utf8.char(tonumber(n) :: number)
+			end)))
+			if from == nil then
+				break
+			elseif string.sub(text, from, from + 3) == "<!--" then
+				local _, to = string.find(text, "-->", from + 4, true)
+				if to == nil then
+					return nil
+				end
+				at = to + 1
+				continue
+			end
+			local shut, name, rest, to = string.match(text, "^<(/?)(%a%w*)([^<>]*)>()", from)
+			if name == nil then
+				return nil
+			end
+			name = string.lower(name)
+			if shut == "/" then
+				if table.remove(open) ~= name or string.find(rest, "%S") then
+					return nil
+				end
+			else
+				local alone = string.sub(rest, -1) == "/"
+				local left = string.gsub(if alone then string.sub(rest, 1, -2) else rest, "%s+[%w_]+%s*=%s*([\"'])(.-)%1", "")
+				local colour = string.match(rest, "[Cc]olor%s*=%s*[\"'](.-)[\"']")
+				if
+					string.find(left, "%S")
+					or colour and not (string.find(colour, "^#%x%x%x%x%x%x$") or string.find(colour, "^rgb%(%s*%d+%s*,%s*%d+%s*,%s*%d+%s*%)$"))
+				then
+					return nil
+				elseif name == "br" then
+					table.insert(out, "\n")
+				end
+				if not alone then
+					table.insert(open, name)
+				end
+			end
+			at = to
+		end
+		return if #open == 0 then table.concat(out) else nil
+	end
+
+	-- Text that fits its room breaks into lines, and one that may not break doesn't fit its room.
+	for _, class in { "TextLabel", "TextButton", "TextBox" } do
+		set[class .. "_TextScaled"] = function(i, r, v: boolean)
+			if v and kept(r, "TextWrapped") ~= true then
+				I.keep(i, r, "TextWrapped", true)
+			end
+			return "TextScaled", v
+		end
+		set[class .. "_TextWrapped"] = function(i, r, v: boolean)
+			if not v and kept(r, "TextScaled") == true then
+				I.keep(i, r, "TextScaled", false)
+			end
+			return "TextWrapped", v
+		end
+		W.tells[class .. "_TextWrapped"], W.alone[class .. "_TextWrapped"] = "TextWrapped TextScaled", true
+		get[class .. "_ContentText"] = function(i, r)
+			local text = I.get(i, r, "Text")
+			return I.get(i, r, "RichText") and S.plain(text) or text
+		end
+		-- One font, asked for as a family or as one of a list.
+		get[class .. "_FontFace"] = function(_, r)
+			local face = kept(r, "FontFace")
+			return if face ~= nil then table.clone(face) else I.font(Enum.Font.Legacy)
+		end
+		get[class .. "_Font"] = function(i, r)
+			return S.Font.kind(get[class .. "_FontFace"](i, r))
+		end
+		set[class .. "_Font"] = function(_, _, v)
+			if v == Enum.Font.Unknown then
+				return nil
+			end
+			return "FontFace", I.font(v)
+		end
+		W.kept[class .. "_Font"] = "FontFace"
+		set[class .. "_FontFace"] = function(_, _, v)
+			return "FontFace", table.clone(v)
+		end
+	end
+	-- `IgnoreGuiInset` is an older way to say two of the four `ScreenInsets`.
+	function get.ScreenGui_IgnoreGuiInset(i, r)
+		return I.get(i, r, "ScreenInsets") ~= Enum.ScreenInsets.CoreUISafeInsets
+	end
+	function set.ScreenGui_IgnoreGuiInset(i, r, v: boolean)
+		if v == get.ScreenGui_IgnoreGuiInset(i, r) then
+			return nil
+		end
+		return "ScreenInsets", if v then Enum.ScreenInsets.DeviceSafeInsets else Enum.ScreenInsets.CoreUISafeInsets
+	end
+	W.kept.ScreenGui_IgnoreGuiInset, W.kept.UICorner_TopLeftRadius = "ScreenInsets", "CornerRadius"
+	-- `CornerRadius` is the first corner's, and sets all four.
+	function get.UICorner_TopLeftRadius(i, r)
+		return I.get(i, r, "CornerRadius")
+	end
+	local OTHERS = { "TopRightRadius", "BottomLeftRadius", "BottomRightRadius" }
+	for _, key in OTHERS do
+		get["UICorner_" .. key] = function(i, r)
+			return kept(r, key) or I.get(i, r, "CornerRadius")
+		end
+	end
+	function set.UICorner_CornerRadius(i, r, v)
+		for _, key in OTHERS do
+			I.keep(i, r, key, v)
+		end
+		return "CornerRadius", v
+	end
+	function set.UICorner_TopLeftRadius(i, r, v)
+		for _, key in OTHERS do
+			I.keep(i, r, key, I.get(i, r, key))
+		end
+		return "CornerRadius", v
+	end
+
+	---------------------------------------------------------------------------
+	-- The rest
+	---------------------------------------------------------------------------
+
+	function get.BaseScript_Disabled(i, r)
+		return not I.get(i, r, "Enabled")
+	end
+	function set.BaseScript_Disabled(_, _, v: boolean)
+		return "Enabled", not v
+	end
+	-- A button is let go of no higher than it is pressed, whatever was asked for.
+	function get.InputBinding_ReleasedThreshold(i, r)
+		return math.min(kept(r, "ReleasedThreshold") or f32(0.2), I.get(i, r, "PressedThreshold"))
+	end
+	function set.InputBinding_ReleasedThreshold(_, _, v: number)
+		return "ReleasedThreshold", f32(math.clamp(v, 0, 1))
+	end
+	-- Along a line there is no limit for each axis, but what was asked for is kept.
+	function get.LinearVelocity_ForceLimitMode(i, r)
+		return if I.get(i, r, "VelocityConstraintMode") == Enum.VelocityConstraintMode.Line then Enum.ForceLimitMode.Magnitude
+			else kept(r, "ForceLimitMode") or Enum.ForceLimitMode.Magnitude
+	end
+	-- Between the first letter and behind the last, or nowhere (-1).
+	for _, key in { "CursorPosition", "SelectionStart" } do
+		set["TextBox_" .. key] = function(i, r, v: number)
+			return key, if v == -1 then v else math.clamp(if v < 0 then math.ceil(v) else math.floor(v), 1, #I.get(i, r, "Text") + 1)
+		end
+	end
+	function set.TextBox_Text(i, r, v: string)
+		for _, key in { "CursorPosition", "SelectionStart" } do
+			local at = kept(r, key)
+			if at ~= nil and at > #v + 1 then
+				I.keep(i, r, key, #v + 1)
+			end
+		end
+		return "Text", v
+	end
+	-- How long the world has run. Whether it runs on from what a game sets it to, only a place that runs could say.
+	function get.Workspace_DistributedGameTime()
+		return S.time()
+	end
+	function set.Workspace_DistributedGameTime()
+		gap("can't say how `Workspace.DistributedGameTime` runs on once a game set it")
+	end
+	-- How far a seat's keys are pressed, and which way as a whole number.
+	for _, key in { "Throttle", "Steer" } do
+		get[`VehicleSeat_{key}`] = function(i, r)
+			local v = I.get(i, r, key .. "Float")
+			return if v >= 0.5 then 1 elseif v <= -0.5 then -1 else 0
+		end
+		set[`VehicleSeat_{key}`] = function(_, _, v: number)
+			return key .. "Float", math.clamp(v, -1, 1)
+		end
+		W.kept[`VehicleSeat_{key}`] = key .. "Float"
+	end
+	-- Nobody plays on a server.
+	function get.Players_LocalPlayer(_, r)
+		return kept(r, "LocalPlayer")
+	end
+	function get.Sound_IsPlaying(i, r)
+		return I.get(i, r, "Playing")
+	end
+	-- Kept in radians, as a number of 32 bits.
+	function set.Camera_FieldOfView(_, _, v: number)
+		return "FieldOfView", f32(math.deg(f32(math.rad(math.clamp(v, 1, 120)))))
+	end
+
+	-- The hour, in whole seconds of the day. One that no day has is midnight.
+	local function clock(seconds: number)
+		return "ClockTime", f32(seconds % 86400 / 3600)
+	end
+	local function seconds_of(i, r): number
+		return math.round(I.get(i, r, "ClockTime") * 3600)
+	end
+	function set.Lighting_ClockTime(_, _, v: number)
+		-- Worked out in 32 bits: 14.2 is 14:12:00, and not a second before.
+		return clock(if v >= 0 and v < 24 then math.floor(f32(f32(v) * 3600)) else 0)
+	end
+	function get.Lighting_TimeOfDay(i, r)
+		local s = seconds_of(i, r)
+		return string.format("%02d:%02d:%02d", s // 3600, s // 60 % 60, s % 60)
+	end
+	function set.Lighting_TimeOfDay(_, _, v: string)
+		if v == "" then
+			fail("basic_string")
+		end
+		local below, h, rest = string.match(v, "^(%-?)(%d+)(.*)$")
+		if h == nil then
+			fail("bad lexical cast: source type value could not be interpreted as target")
+		end
+		local m, s = string.match(rest, "^%D(%d+)"), string.match(rest, "^%D%d+%D(%d+)")
+		local all = tonumber(h) * 3600 + (tonumber(m) or 0) * 60 + (tonumber(s) or 0)
+		return clock(if below == "-" then -all else all)
+	end
+	W.tells.Lighting_ClockTime = "TimeOfDay ClockTime"
+	I.class_methods.Lighting = {
+		GetMinutesAfterMidnight = function(i)
+			return seconds_of(i, rec[i]) / 60
+		end,
+		SetMinutesAfterMidnight = function(i, minutes: number)
+			local r = rec[i]
+			local _, v = clock(math.floor(minutes * 60))
+			if v ~= I.get(i, r, "ClockTime") then
+				r.props.ClockTime = v
+				I.changed(i, "ClockTime")
+			end
+		end,
+	}
+
+	return W
+end

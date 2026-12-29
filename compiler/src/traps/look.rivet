@@ -10,6 +10,12 @@ fn tell_block(p: Part) {
     let z = c.ZVector
     let s = p.Size
     let k = p.Color
+
+    -- The size it was given, where Roblox doesn't take that: the stand-in alone knows it.
+    if let asked = p.GetAttribute("RivetAsked") as? Vector3 {
+        print("RIVET-LONG\t{math.max(asked.X, asked.Y, asked.Z)}\t{p.Name}")
+    }
+
     print("RIVET-BLOCK\t{c.X} {c.Y} {c.Z} {x.X} {x.Y} {x.Z} {y.X} {y.Y} {y.Z} {z.X} {z.Y} {z.Z} {s.X} {s.Y} {s.Z}\t{p.Material} {k.R} {k.G} {k.B}\t{p.Name}")
 }
 

@@ -120,7 +120,7 @@ test("a chest pays once") {
 ```
 
 ```text
-$ rivet test
+$ rivet test my-game
 ok    the shield is taught once
 ok    a chest pays once
 2 tests: 2 passed, 0 failed
