@@ -1541,7 +1541,17 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let death = deaths.find(|death| death.victim == hers.id)!
     expect((await what_shows(ana)).hint == "K: see it again\nBack in 3")
     press(ana, .K)
-    await task.wait(2.5)
+
+    -- Until it runs: it is short where she fell soon after she was put there.
+    for _ in 1..50 {
+        await task.wait(0.05)
+
+        if (await what_shows(ana)).title != "" {
+            break
+        }
+    }
+
+    await task.wait(0.2)
 
     -- How far the picture is from what that eye saw, in metres and in degrees.
     let off = |shows: Shows, id: int| {
