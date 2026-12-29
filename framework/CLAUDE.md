@@ -25,3 +25,5 @@ RIVET_FRAMEWORK=. $rivet test ../examples/crypt   # each game that uses it
 - `tests/<name>/` tries it with a delay and lost messages, if two sides have it: `--ping 150 --loss 2`.
 - A guide in `docs/guides/` starts from the job, with something to play, and [docs/CLAUDE.md](../docs/CLAUDE.md) says how. [docs/style.md](../docs/style.md) has its line under the job.
 - It costs no more than the same written by hand: a `bench` or a step on a real server says so.
+- Somebody new tried to break it, with a bench of their own: longer, shorter, slower, two things at once. A mend of what they found that works in a new way gets such a look too, at that part alone.
+- A test in which something is late or lost by chance tries several orders (`Random.new(seed)`): Roblox's servers give another one than the test server does.
