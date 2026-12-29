@@ -15,17 +15,19 @@ NAMES = 'game, workspace, task, Instance, typeof, Vector3, math, os, print, warn
 
 
 def rivet():
+    if os.environ.get('RIVET'):
+        return os.environ['RIVET']
     built = [REPO / f'compiler/target/{kind}/rivet' for kind in ('release', 'debug')]
     return str(max((b for b in built if b.exists()), key=lambda b: b.stat().st_mtime))
 
 
-def program(library, folder, game='judge', more=''):
+def program(library, folder, game='judge', more='', stored=None):
     """The judge's game and the cloud, as one Luau file without its first and last war."""
     library = library or (REPO / 'framework/sector.rivet').read_text()
     main = (HERE / game / 'main.rivet').read_text().replace('use rivet.sector.', 'use sector.')
     (folder / 'main.rivet').write_text(main + more)
     (folder / 'sector.rivet').write_text(library.replace('use rivet.stored.', 'use stored.'))
-    (folder / 'stored.rivet').write_text((REPO / 'framework/stored.rivet').read_text())
+    (folder / 'stored.rivet').write_text(stored or (REPO / 'framework/stored.rivet').read_text())
     built = subprocess.run([rivet(), 'build', str(folder)], capture_output=True, text=True)
     if built.returncode != 0:
         raise SystemExit(built.stdout + built.stderr)

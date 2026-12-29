@@ -4,6 +4,9 @@ name: otherwise
 # player who asked Roblox for less movement. Each night, since a pull request has them once, always the same way. On
 # 2026-12-29 a second luck failed in 6 of 606 tests: one of them was the game's fault, five looked a moment too early.
 # How to run one here: docs/guides/testing.md, "Other luck, another order, another machine".
+#
+# And the framework's own tests that play on a bad line, with the day's luck: other messages get lost than in a pull
+# request, where it is always the same ones. On 2026-12-29 a dozen lucks found five tests that passed by luck alone.
 on:
   schedule:
     - cron: "10 1 * * *"
@@ -80,3 +83,49 @@ jobs:
           fi
           echo "The same here: $* rivet test examples/$GAME" | tee -a "$GITHUB_STEP_SUMMARY"
           env "$@" compiler/target/debug/rivet test "examples/$GAME"
+
+  lines:
+    name: otherwise (lines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Check out the branch
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: The compiler as main last built it
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-games-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-games-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        run: sh tools/kept.sh take >> "$GITHUB_ENV"
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      - name: The tests on a bad line
+        shell: bash
+        working-directory: compiler
+        env:
+          LUCK: ${{ inputs.luck }}
+        run: |
+          luck=${LUCK:-$(( $(date +%s) / 86400 ))}
+          tests="--test act_at_once --test causes --test goals --test hidden --test players --test settings --test soldier --test swords --test wardens"
+          echo "The same here, in compiler/: RIVET_LUCK=$luck cargo test --no-fail-fast $tests" | tee -a "$GITHUB_STEP_SUMMARY"
+          RIVET_LUCK="$luck" RIVET_ORDER="$luck" cargo test --no-fail-fast $tests

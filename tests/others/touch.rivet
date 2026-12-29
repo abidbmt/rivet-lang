@@ -105,6 +105,9 @@ struct Seat {
     -- How many frames ago its clock was last being put right.
     even: int = 0
 
+    -- How fast this machine's own clock goes.
+    haste: number = 1
+
     -- Steers towards the other car most of the time, and away for the rest, as somebody who fights does.
     fn steer(self) {
         let me = self.screen.own() ?? return
@@ -145,7 +148,7 @@ pub struct Race {
 
         for seat in self.seats {
             seat.wire.deliver(now)
-            seat.screen.frame(1 / self.fps)
+            seat.screen.frame(seat.haste / self.fps)
         }
     }
 }
@@ -303,6 +306,10 @@ test("who only watches a race sees it as evenly, and who drives away is gone") {
     var last = 0.0
     var most = 0.0
 
+    -- Who watches says how far ahead they run too: nothing else holds a clock that goes a little fast.
+    r.seats[3].haste = 1.02
+    var furthest = 0
+
     for frame in 1..144 * 12 {
         r.frame(|_| {})
         let place = screen.place(screen.at.thing(1) ?? continue)?.Position?.Z ?? continue
@@ -311,14 +318,16 @@ test("who only watches a race sees it as evenly, and who drives away is gone") {
             let speed = cars[1].near.speed.Z / 144
             most = math.max(most, math.abs(place - last - speed))
             let ahead = screen.at.tick - r.server.at.tick
-            expect(ahead > 0 and ahead < 16)
+            furthest = math.max(furthest, ahead)
+            expect(ahead > 0)
         }
 
         last = place
     }
 
-    print("a jump of {string.format("%.2f", most)} studs at the most")
+    print("a jump of {string.format("%.2f", most)} studs at the most, and at most {furthest} steps ahead of the server")
     expect(most < 3)
+    expect(furthest < 20)
     r.server.remove(cars[2])
 
     for _ in 1..60 {

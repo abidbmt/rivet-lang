@@ -12,7 +12,7 @@ M = [
         }''', '        1 => {}'),
  ('n < 3 and f.hands', 'n < 4 and f.hands'),
  (' or struck.contains(foe.id)', ''),
- ('foe.near.doing == .Dead or struck', 'struck'),
+ ('foe.near.doing is .Dead or struck', 'struck'),
  ('let PARRY = 0.20', 'let PARRY = 0.30'),
  ('let PARRIED = 0.9', 'let PARRIED = 0.6'),
  ('let seen = at.seen(foe).near', 'let seen = foe.near'),
@@ -35,16 +35,16 @@ M = [
  ('.Position).Magnitude <= 30', '.Position).Magnitude <= 3000'),
  ('by.kept().shield_at < 5', 'by.kept().shield_at < 1'),
 
- ('f.near.since.age(), f.near.since.clock', '0, f.near.since.clock'),
+ ('f.near.since.age(), f.near.since.tick()', '0, f.near.since.tick()'),
  ('        if soak.left <= 0 {', '        if soak.left < 0 {'),
  ('let SAFE = 0.25', 'let SAFE = 0.40'),
- ('seen.doing == .Dodge and seen', 'foe.near.doing == .Dodge and seen'),
+ ('seen.doing is .Dodge and seen', 'foe.near.doing is .Dodge and seen'),
  ('        f.near.ward = nil\n    } else {\n        harm(f, amount)\n    }', '        f.near.ward = nil\n    }\n\n    harm(f, amount)'),
  ('target.near.ward = Ward()', 'target.near.ward = target.near.ward ?? Ward()'),
  ('let DODGE = 0.40', 'let DODGE = 0.60'),
  ('Dodge => 1.5', 'Dodge => 1.4'),
  ('by.kept().ward_at < 5', 'by.kept().ward_at < 1'),
- ('by.near.doing != .Dead and target.near.doing != .Dead and ', ''),
+ ('by.near.doing is not .Dead and target.near.doing is not .Dead and ', ''),
  ('            if began {\n                at.tell(.Whoosh(f.id))\n            }', '            at.tell(.Whoosh(f.id))'),
 ]
 only = [int(n) for n in sys.argv[1:]]

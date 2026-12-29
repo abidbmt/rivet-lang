@@ -556,8 +556,9 @@ pub struct ReopenedScreen[N, O, K, H, E] {
         let then = self.then(self.screen.at.tick + self.screen.left)
         let was = self.frame_at(then) ?? return
 
-        -- Only while there are hands of then: the player's screen went on a moment longer than the server.
-        if self.screen.at.tick > self.starts and then < self.from + self.hands.len() and then - was.tick < 2 {
+        -- Only while there are hands of then: the player's screen went on a moment longer than the server, and what it
+        -- kept may begin a few steps after it.
+        if self.screen.at.tick > self.starts and then >= self.frames[1].tick and then < self.from + self.hands.len() and then - was.tick < 2 {
             let second = math.floor((then - self.pressed) / RATE)
             let (far, turned) = self.off[second] ?? (0.0, 0.0)
             let between = math.deg(math.acos(math.clamp(camera.CFrame.LookVector.Dot(was.eye.LookVector), -1, 1)))

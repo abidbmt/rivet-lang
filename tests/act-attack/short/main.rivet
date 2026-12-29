@@ -758,10 +758,10 @@ test("a connection that gets slower by a third of a second each way is made up f
         }
     }
 
-    -- 67 steps take the ways there, back and there again, and for a tenth of a second it is doubted: a line that only
-    -- stopped looks the same at first.
+    -- For a tenth of a second it is doubted: a line that only stopped looks the same at first. In three goes instead of
+    -- one it takes 66 steps.
     print("{string.format("%.2f", without / 60)} s without her hands")
-    expect(without < 84)
+    expect(without < 30)
 }
 
 test("a line that stops for a moment moves nobody's clock, and leaves her no older picture") {
@@ -1101,6 +1101,7 @@ test("the hands that were sent before the clock went back are what the server ha
 test("a new body has its `own()` from its first step, whatever message comes first") {
     let ana = await join("Ana")
     var stopped = 0
+    var read = 0.0
 
     for seed in 1..30 {
         let r = rig(ana, || rules(|one, _| {
@@ -1113,13 +1114,18 @@ test("a new body has its `own()` from its first step, whatever message comes fir
         let _ = r.server.add()
 
         for _ in 1..60 {
-            r.run(1)
+            r.server.turn()
+            r.wire.deliver(r.wire.now + 1 / 60)
+
+            -- Nor does whoever reads it between the message and the next frame, as a screen that shows it does.
+            read += r.screen.own()?.own().apart ?? 0
+            r.screen.frame(1 / 60)
             stopped += r.screen.at.things().count(|one| one.near.out)
         }
     }
 
-    print("{stopped} steps stopped with an error")
-    expect(stopped == 0)
+    print("{stopped} steps stopped with an error, and {read} was read")
+    expect(stopped == 0 and read > 0)
 }
 
 test("no car is drawn later than it was told, also when both machines stand still as she joins") {

@@ -38,6 +38,9 @@ struct Table {
     rigs: [Rig]
     now: number = 0
 
+    -- How far a message alone moved a car that every screen runs.
+    leapt: number = 0
+
     fn frame(self, turned: fn(int) = |_| {}) {
         let server = self.rigs[1].server
         self.now += 1 / 60
@@ -50,7 +53,15 @@ struct Table {
         turned(server.at.tick)
 
         for one in self.rigs {
+            let was = one.screen.things().filter(|thing| thing.track.together).map(|thing| (thing, thing.near.at.Position))
             one.wire.deliver(self.now)
+
+            -- Who looks at it between two frames, such as a click, sees it where it was drawn last: the word that
+            -- somebody else drives puts it back to no step long gone.
+            for (thing, at) in was {
+                self.leapt = math.max(self.leapt, (thing.near.at.Position - at).Magnitude)
+            }
+
             one.screen.frame(1 / 60)
         }
     }
@@ -140,6 +151,8 @@ test("the wheel goes from hand to hand at full speed, and nobody sees a jump") {
                         last[i] = at.Position
                     }
                 }
+
+                expect(t.leapt == 0)
 
                 for one in t.rigs {
                     let its = one.shown(car.id)!
