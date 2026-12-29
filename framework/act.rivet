@@ -1774,8 +1774,9 @@ pub struct Host[N, O, K, H, E] {
     added: [Thing[N, O, K, H]] = []
     time: number = 0
 
-    -- The last step of the frame before this one.
+    -- The last step of the frame before this one, and of the last frame after the server itself stood still.
     began: int = 0
+    stood: int = -1
     next_id: int = 1
 
     -- The sheets, kept from step to step, how many this step uses, and the message that is being put together.
@@ -2006,7 +2007,7 @@ pub struct Host[N, O, K, H, E] {
         let behind = string.byte(data, 1)
 
         -- Who only watches has no hands.
-        if heard.samples.len() > 0 {
+        if heard.samples.len() > 0 and now != self.stood {
             viewer.margin = math.min(viewer.margin, heard.tick - now)
         }
 
@@ -2052,6 +2053,14 @@ pub struct Host[N, O, K, H, E] {
 
         if due > 8 {
             self.time = (self.at.tick + 8) / RATE
+
+            -- The hands that came meanwhile say nothing of how early they come, whether they are read before these steps
+            -- or after them.
+            self.stood = self.at.tick + 8
+
+            for viewer in self.viewers {
+                viewer.margin = UNHEARD
+            }
         }
 
         for n in 1..math.min(due, 8) {
@@ -3979,8 +3988,8 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         -- One of the two stood still for a while: straight to where this side belongs. A machine that did goes on as if
-        -- the server hadn't, and hears here that it did too.
-        if math.abs(margin) > FAR or (margin > TOO_EARLY and self.at.tick < self.hung + RATE) {
+        -- the server hadn't, and hears here that it did too. The first step of a long frame always comes early.
+        if math.abs(margin) > FAR or (margin > TOO_EARLY + self.stride and self.at.tick < self.hung + RATE) {
             let by = 3 - margin
             self.hung = -RATE
             self.jump(self.at.tick + by)
@@ -4147,8 +4156,11 @@ pub struct Screen[N, O, K, H, E] {
             due = math.max(due - (self.at.tick - before), 0)
             past = math.max(due - (if before == self.hung { 10 } else { RATE }), 0)
             due -= past
-            self.doubted = self.at.tick
             self.hung = self.at.tick
+
+            -- Hands from before it tell nothing of how it goes now.
+            self.doubted = 0
+            self.first = self.at.tick + 1
         }
 
         var by = 0
@@ -4200,7 +4212,7 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         if due > 0 {
-            self.stride += (due - self.stride) / 10
+            self.stride += (math.min(due, 10) - self.stride) / 10
 
             -- They say how far ahead of the server this side runs. Who only watches has none, and says only
             -- what this side holds.

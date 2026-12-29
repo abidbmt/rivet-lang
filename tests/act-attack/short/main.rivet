@@ -1072,6 +1072,21 @@ test("no car is drawn later than it was told, also when both machines stand stil
     expect(late < 0.5)
 }
 
+test("who only watches on an uneven line sees no car later than it was told") {
+    let r = rig(await join("Ana"), cars, ping: 0.1, jitter: 0.03)
+    let _ = r.server.add()
+    r.run(200)
+    var late = 0
+
+    for _ in 1..600 {
+        r.run(1)
+        late += if r.screen.view - r.screen.present > 0.5 { 1 } else { 0 }
+    }
+
+    print("a car is drawn later than it was told in {late} of 600 frames")
+    expect(late < 8)
+}
+
 test("cars catch up at once when they are far behind what is told") {
     let ana = await join("Ana")
     let r = rig(ana, cars)
@@ -1091,23 +1106,31 @@ test("what she presses is done when it comes a third of a second late, once") {
     let ana = await join("Ana")
     let wrong: [string] = []
 
-    for rise in [0.1, 0.2, 0.3, 0.45, 0.6] {
-        for wait in 1..8 {
-            let r = rig(ana, jitter: 0.02, seed: wait)
-            let one = r.server.add(ana)
-            r.run(120)
-            r.wire.ping += rise
-            r.run(wait * 6)
-            r.screen.hands.go.press()
-            r.run(200)
+    -- Also in a game that waits for nobody's hands.
+    for waits in [18, 0] {
+        for rise in [0.1, 0.2, 0.3, 0.45, 0.6] {
+            for wait in 1..8 {
+                let r = rig(ana, || {
+                    let made = rules()
+                    made.waits = waits
+                    made
+                }, jitter: 0.02, seed: wait)
 
-            if one.near.acts != 1 or r.heard.len() != 1 {
-                wrong.push("{math.round(rise * 1000)} ms slower, {wait * 6} steps later: {one.near.acts} acts, {r.heard.len()} sounds")
+                let one = r.server.add(ana)
+                r.run(120)
+                r.wire.ping += rise
+                r.run(wait * 6)
+                r.screen.hands.go.press()
+                r.run(200)
+
+                if one.near.acts != 1 or r.heard.len() != 1 {
+                    wrong.push("{math.round(rise * 1000)} ms slower, {wait * 6} steps later, waits {waits}: {one.near.acts} acts, {r.heard.len()} sounds")
+                }
             }
         }
     }
 
-    print("{wrong.len()} of 40 presses right after the connection got slower: {wrong.join("; ")}")
+    print("{wrong.len()} of 80 presses right after the connection got slower: {wrong.join("; ")}")
     expect(wrong.len() == 0)
 }
 

@@ -434,13 +434,13 @@ test("a shot in a stop hits what her screen showed, and nobody by what is longer
 
 -- How many of a hundred shots hit somebody who strafes, where a shot may be 0.3 s old. Her line stops once a second for so
 -- many steps, and a frame of hers takes so many.
-test fn hits(ana: Player, stop: int, frame: int = 1) -> int {
+test fn hits(ana: Player, stop: int, frame: int = 1, ping: number = 0.1) -> int {
     let r = rig(ana, rules(|one, at| {
         if at.server {
             let there = at.place(at.thing(2)!)?.Position?.X ?? math.huge
             one.near.hits += if math.abs(there - one.hands.aim) < 0.6 { 1 } else { 0 }
         }
-    }, oldest: 18))
+    }, oldest: 18), ping: ping)
 
     let one = r.server.add(ana)
     let foe = r.server.add()
@@ -468,6 +468,9 @@ test("her shots aren't too old when her line stops in every second, nor on a slo
     expect(hits(ana, 0) >= 98)
     expect(hits(ana, 6) >= 95)
     expect(hits(ana, 9) >= 80)
+
+    -- Where a clock further ahead would make them all too old.
+    expect(hits(ana, 7, ping: 0.15) >= 98)
     expect(hits(ana, 0, frame: 6) >= 90)
 }
 
@@ -883,6 +886,92 @@ test("a machine that stood still goes on as far ahead of the server as it was") 
             r.screen.frame(steps / 60)
             expect(math.abs(r.screen.at.tick - r.server.at.tick - ahead) <= 1)
         }
+    }
+}
+
+-- How far her clock is from where it was before, at most, once she has played on for so many steps: after her machine
+-- stood still for `hers` steps, her line for `line`, and the server for `its` of them, `later` ones on.
+test fn off_after(ana: Player, plays_on: int, hers: int = 0, line: int = 0, its: int = 0, later: int = 0, read_first: bool = true) -> int {
+    let r = rig(ana, rules(), ping: 0.06)
+    let _ = r.server.add(ana)
+    var ahead = 0
+    var off = 0
+    var her_last = -300
+    var its_last = -300
+
+    for n in -299..plays_on + 240 {
+        let she_stands = n > 0 and n < hers
+        let it_stands = its > 0 and n > later and n < later + its
+
+        if n == 1 {
+            ahead = r.screen.at.tick - r.server.at.tick
+            r.stop(line)
+        }
+
+        -- What came meanwhile is read before the first step after it, or after that one.
+        if not it_stands and read_first {
+            r.wire.deliver(r.wire.now + (n - its_last) / 60)
+        }
+
+        if not it_stands {
+            r.server.frame((n - its_last) / 60)
+        }
+
+        if not it_stands and not read_first {
+            r.wire.deliver(r.wire.now + (n - its_last) / 60)
+        }
+
+        its_last = if it_stands { its_last } else { n }
+
+        if not she_stands {
+            r.screen.frame((n - her_last) / 60)
+            her_last = n
+        }
+
+        if n > plays_on {
+            off = math.max(off, math.abs(r.screen.at.tick - r.server.at.tick - ahead))
+        }
+    }
+
+    off
+}
+
+test("a machine and a line that stood still together leave her clock where it was") {
+    let ana = await join("Ana")
+
+    for (hers, line) in [(12, 11), (24, 20), (24, 23), (24, 25), (59, 0), (59, 59), (59, 60)] {
+        for read_first in [true, false] {
+            expect(off_after(ana, hers + 20, hers: hers, line: line, read_first: read_first) == 0)
+        }
+    }
+}
+
+test("a server that stood still leaves her clock right within a second and a half, and at once if her machine did too") {
+    let ana = await join("Ana")
+
+    for read_first in [true, false] {
+        expect(off_after(ana, 90, its: 24, read_first: read_first) <= 8)
+
+        for later in [0, 3, 5, 8, 12] {
+            expect(off_after(ana, 44, hers: 24, its: 24, later: later, read_first: read_first) <= 1)
+        }
+    }
+}
+
+test("a machine that shows six pictures a second has a steady clock") {
+    let ana = await join("Ana")
+
+    for frame in [10, 12, 15] {
+        let r = rig(ana, rules(), ping: 0.06)
+        let _ = r.server.add(ana)
+        var was = 0
+
+        r.run(1200, |n| {
+            if n % frame == 1 {
+                expect(n < 600 or r.screen.at.tick - was == frame)
+                was = r.screen.at.tick
+            }
+        }, frame: frame)
     }
 }
 
