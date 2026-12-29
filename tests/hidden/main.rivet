@@ -10,6 +10,14 @@ client fn seconds() -> int {
     math.floor(Moment.now() - began)
 }
 
+-- Lines are worked out once a frame. A question that comes in the frame that
+-- ends a second, before they are, would hear the one before.
+client fn past_the_edge() {
+    if Moment.now() - began - seconds() < 0.05 {
+        await task.wait(0.1)
+    }
+}
+
 client fn first(n: int) -> [int] {
     let out: [int] = []
 
@@ -96,6 +104,7 @@ client remote fn count(path: string) -> int {
 -- Whether all of it is as it should be now, asked in one go, since a second
 -- may pass on the way.
 client remote fn is_right() -> bool {
+    await past_the_edge()
     let now = "{seconds()}"
     let last = raw.text(window, "Rows/Row{now}")
     raw.text(window, "Time") == now and raw.text(window, "Sign") == now and raw.count(window, "Rows") == seconds() and last == "{now} of {now}"
@@ -112,6 +121,7 @@ test("a window that is off waits, and what is beside it doesn't") {
 
 -- The screen beside it, a sign in the world, and one that is in nothing.
 client remote fn beside_is_right() -> bool {
+    await past_the_edge()
     let now = "{seconds()}"
     raw.text(hud, "Time") == now and raw.text(board, "Over/Time") == now and raw.text(apart, "Time") == now
 }
@@ -239,6 +249,7 @@ test("lines that do more than show go on") {
 }
 
 client remote fn hums_right() -> bool {
+    await past_the_edge()
     math.round(raw.volume(window, "Hum") * 100) == seconds()
 }
 
@@ -263,6 +274,7 @@ test("what is moved out of it goes on, and what is moved into it waits") {
 
 -- The hud's own and the one that came to it.
 client remote fn both_right() -> bool {
+    await past_the_edge()
     let right = hud.GetChildren().filter(|x| raw.text(x, "") == "{seconds()}")
     right.len() == 2
 }

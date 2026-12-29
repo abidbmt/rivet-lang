@@ -88,9 +88,23 @@ return function(S, options)
 	end
 
 	-- One way, one kind of call, on a player's line. A reliable lane keeps its
-	-- order, and what goes in one frame goes together.
-	local function lane(reliable: boolean, through)
-		return { reliable = reliable, through = through, next = numbers(), items = {}, last = 0, sent_at = -1 }
+	-- order, and what goes in one frame goes together. Which messages get lost
+	-- is drawn for each remote by itself, by its name and `$RIVET_LUCK`: that a
+	-- game sends more on one changes nothing for the others.
+	local function lane(way: string, player: number, reliable: boolean, through)
+		local draws = {}
+		local function next_of(item): () -> number
+			local name = if item.r ~= nil then item.r.Name else ""
+			if draws[name] == nil then
+				local seed = S.luck or 1
+				for _, byte in { string.byte(`{way} {player} {name}`, 1, -1) } do
+					seed = (seed * 31 + byte) % 2147483647
+				end
+				draws[name] = numbers(seed % 1000000000 + 1)
+			end
+			return draws[name]
+		end
+		return { reliable = reliable, through = through, next_of = next_of, items = {}, last = 0, sent_at = -1 }
 	end
 
 	local function send(l, item)
@@ -102,8 +116,9 @@ return function(S, options)
 		end
 		local delay = 0
 		if not perfect then
-			delay = ping / 2 + l.next() * jitter
-			while l.next() < loss do
+			local next = l.next_of(item)
+			delay = ping / 2 + next() * jitter
+			while next() < loss do
 				if not l.reliable then
 					return false
 				end
@@ -1119,8 +1134,9 @@ return function(S, options)
 			name = p.Name, p = p, number = joined, services = {}, tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
 			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
-			shown = lane(true, through), down = lane(true, through), down_quick = lane(false, through),
-			up = lane(true, through), up_quick = lane(false, through), heard = 0, sent = 0, lost = 0,
+			shown = lane("shown", joined, true, through), down = lane("down", joined, true, through),
+			down_quick = lane("down", joined, false, through), up = lane("up", joined, true, through),
+			up_quick = lane("up", joined, false, through), heard = 0, sent = 0, lost = 0,
 			through = through,
 		}
 		-- Roblox lets a client move its own player's body, and sends the
