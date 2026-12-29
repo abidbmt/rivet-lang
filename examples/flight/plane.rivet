@@ -17,7 +17,7 @@ let MISSILES_TAKE = 60 * 45
 let FLARES = 30
 let FLARES_TAKE = 60 * 30
 
--- A flare each quarter of a second while the key is held.
+-- A flare as soon as the key goes down, and one each quarter of a second while it is held.
 let FLARE_EACH = 15
 
 -- An aircraft that a player leads through `rivet.act`. Everything that flies it is in `near`. How fine
@@ -46,6 +46,9 @@ pub struct Near {
     missiles_come: int = 0
     flares: int = FLARES
     flares_come: int = 0
+
+    -- The steps until the next flare may go.
+    flare_in: int = 0
 }
 
 pub struct Hands {
@@ -61,6 +64,9 @@ pub struct Hands {
     launch: Press = Press(keep: 0.2)
     eye: Vector3 = Vector3(0, 0, -1)
     flare: bool = false
+
+    -- The same key gone down: a tap between two frames counts too.
+    flares: Press = Press(keep: 0.25)
 
     -- Whether it may pull up by itself before the ground.
     guard: bool = true
@@ -270,8 +276,12 @@ fn arms(plane: Aircraft, at: Now, holds: bool) {
         }
     }
 
-    if hands.flare and holds and near.flares > 0 and at.tick % FLARE_EACH == 0 {
+    near.flare_in = math.max(near.flare_in - 1, 0)
+
+    if (hands.flare or hands.flares.waits()) and holds and near.flares > 0 and near.flare_in == 0 {
+        let _ = hands.flares.take()
         near.flares -= 1
+        near.flare_in = FLARE_EACH
 
         if near.flares == 0 {
             near.flares_come = FLARES_TAKE

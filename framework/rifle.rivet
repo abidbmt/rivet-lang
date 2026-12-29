@@ -363,6 +363,9 @@ pub struct Rifle {
     -- One round for each pull of the trigger, or as long as it is held.
     single: bool = true
 
+    -- Pulled, and no round has left for it yet: that one leaves as soon as the gun is up, while the finger stays.
+    pulled: bool = false
+
     -- The scope is folded in behind the sight.
     scope: bool = false
 
@@ -478,7 +481,9 @@ pub fn handle[G: Walls](
         rifle.jar(Vector3(1, 0.6 * side, side) * (aiming.flinch * blow))
     }
 
-    if arms.grip is .Ready and may == .All and (hands.trigger or hands.fire.waits()) {
+    rifle.pulled = hands.fire.waits() or rifle.pulled and hands.trigger
+
+    if arms.grip is .Ready and may == .All and (hands.trigger or rifle.pulled) {
         rifle.hold.stays_level = LEVEL_FOR
     }
 
@@ -535,11 +540,14 @@ pub fn handle[G: Walls](
             if (hands.reload.take() or rifle.out) and (rifle.chambered or rifle.spare.len() > 0) and free {
                 arms.go(.Reloading(empty: not rifle.chambered))
             } else if rifle.rounds == 0 {
-                if hands.fire.take() {
+                if rifle.pulled {
+                    let _ = hands.fire.take()
+                    rifle.pulled = false
                     did = .Dry
                 }
-            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All and at_ready(body, rifle.hold) < 1 - LEVEL {
+            } else if ((hands.trigger and not rifle.single) or rifle.pulled) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All and at_ready(body, rifle.hold) < 1 - LEVEL {
                 let _ = hands.fire.take()
+                rifle.pulled = false
                 rifle.next += 60 / how.shooting.per_minute
                 let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)
                 did = .Fired(from, way)

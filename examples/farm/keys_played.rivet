@@ -153,6 +153,35 @@ test("the gun fires, switches, clicks empty and is loaded again, and its player 
     expect(last.contains("magazine out") and last.contains("magazine in"))
 }
 
+test("a click right after a run fires as soon as the rifle is up, and only once") {
+    let (ana, man) = await alone()
+    await task.wait(1)
+    let rifle = man.own().rifle
+
+    for late in [0, 0.05, 0.2] {
+        let full = rifle.rounds
+        hold(ana, .LeftShift)
+        hold(ana, .W)
+        await task.wait(1.5)
+        release(ana, .W)
+        release(ana, .LeftShift)
+        await task.wait(late)
+        hold(ana, .MouseLeftButton)
+        var took = 0
+
+        while rifle.rounds == full and took < 60 {
+            await task.wait()
+            took += 1
+        }
+
+        assert(took < 30, "clicked {late} s after the run, and it fired after {took} steps")
+        await task.wait(0.5)
+        release(ana, .MouseLeftButton)
+        expect(rifle.rounds == full - 1)
+        await task.wait(0.3)
+    }
+}
+
 -- How many shots and how many steps she was given from within two metres of a place.
 client remote fn from_there(at: Vector3) -> (int, int) {
     let near = heard.filter(|it| if let from = it.at { ((from - at) * Vector3(1, 0, 1)).Magnitude < 2 * METRE } else { false })

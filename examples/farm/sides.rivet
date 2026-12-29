@@ -1,6 +1,7 @@
 use arena.{arena}
 use bots.{add_bot, bots, remove_bot}
 use numbers.{METRE, numbers}
+use field.{HALF}
 use soldier.{Soldier, facing, wakes_to}
 use war_kit.uniforms.{Side}
 
@@ -22,11 +23,29 @@ fn of_side(side: Side) -> [Soldier] {
     arena.at.all.filter(|man| man.near.side == side)
 }
 
+-- A free place along the wall. When more come at once than bots have left, a row is full, and the next is behind it, as
+-- far as the field goes. For a hundred on a side there are places between theirs.
 fn home(side: Side, along: [number], back: number = 0) -> Vector3 {
-    let (z, turned) = if side == .South { (SOUTH + back, 1) } else { (NORTH - back, -1) }
-    let taken = of_side(side).map(|man| man.kept().home.X)
-    let x = along.find(|x| not taken.any(|other| math.abs(other - x * turned * METRE) < 0.1)) ?? 0
-    Vector3(x * turned, 0, z) * METRE
+    let (z, turned) = if side == .South { (SOUTH, 1) } else { (NORTH, -1) }
+    let taken = of_side(side).map(|man| man.kept().home / METRE)
+
+    for between in [0, 0.9] {
+        for row in 0..10 {
+            let its = z + (back + row * BACK) * turned
+
+            if math.abs(its) > HALF / METRE - 1 {
+                break
+            }
+
+            let there = |x: number| taken.any(|other| math.abs(other.X - x * turned) < 0.1 and (row == 0 or math.abs(other.Z - its) < 0.1))
+
+            if let x = along.find(|x| not there(x + between)) {
+                return Vector3((x + between) * turned, 0, its) * METRE
+            }
+        }
+    }
+
+    Vector3(0, 0, z + back * turned) * METRE
 }
 
 -- Bots come and go until each side is full.

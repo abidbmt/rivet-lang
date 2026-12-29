@@ -1771,6 +1771,10 @@ pub fn baseplate() -> Dom {
     let mut dom = Dom::default();
     let workspace = dom.service("Workspace");
     dom.instances[workspace].set("NeedsPivotMigration", Value::Bool(false));
+    // As in each place that Studio makes: a file that doesn't say it gets
+    // signals that run at once, which Rivet promises nobody (docs/language.md,
+    // "Lifetimes"; read on a real server, 2026-12-29).
+    dom.instances[workspace].set("SignalBehavior2", Value::Enum(2));
     let mut part = Instance::new("Part", "Baseplate");
     part.set("Anchored", Value::Bool(true));
     part.set("Locked", Value::Bool(true));

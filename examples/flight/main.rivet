@@ -1071,6 +1071,10 @@ client {
         }
     }
 
+    on Keys.flare.Pressed {
+        screen.hands.flares.press()
+    }
+
     on Keys.next.Pressed {
         let own = screen.own()?.id ?? 0
         let now = locked ?? target_id ?? 0
