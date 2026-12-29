@@ -14,6 +14,7 @@ struct World {
   fog: vec4f,
   reach: vec4f,    // where the fog begins and ends | has a sky | the softness of shadows
   tune: array<vec4f, 6>,
+  around: array<vec4f, 9>, // the light that the sky throws on a side that looks some way
 };
 struct Lamp { at: vec4f, way: vec4f, color: vec4f, more: vec4f }; // range | cosine of the edge | brightness | first shadow or -1
 struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f }; // axes and size | kind, layer, studs, rough
@@ -30,10 +31,14 @@ struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f };
 @group(0) @binding(9) var worn: texture_2d_array<f32>;
 @group(0) @binding(10) var sky: texture_cube<f32>;
 @group(0) @binding(11) var felt: texture_2d_array<f32>; // of what is worn: bumps, how rough, how much of a metal
+@group(0) @binding(12) var<storage, read> thrown: array<vec2f>; // `mirror.rs`
 
-@group(1) @binding(0) var sun_dark: texture_depth_2d_array;
+const SOFT = 1024.0;
+@group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
 @group(1) @binding(1) var lamp_dark: texture_depth_2d_array;
 @group(1) @binding(2) var roof: texture_depth_2d;
+@group(1) @binding(3) var behind: texture_2d<f32>; // the sky as this picture shows it, small, and smaller still
+@group(1) @binding(4) var held_: sampler;
 
 struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec4f };
 // Taken where a thing covers the picture's point, so that no color runs out over its edge.
@@ -77,15 +82,24 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 
 fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
-  let a = max(rough * rough, 0.02);
+  // How wide the shine is. Two balls and five materials gave these two numbers and the ones below.
+  let a = max(select(pow(rough, 1.25), rough * rough, rough < 0.0), 0.02);
   let nh = max(dot(n, h), 0.0);
   let d = nh * nh * (a * a - 1.0) + 1.0;
-  let k = a * 0.5;
-  let nv = max(dot(n, v), 0.02);
-  let nl = max(dot(n, l), 0.0);
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
   let f = f0 + (1.0 - f0) * pow(clamp(1.0 - dot(h, v), 0.0, 1.0), 5.0);
-  return f * a * a / (3.1416 * d * d) / (4.0 * (nv * (1.0 - k) + k) * (nl * (1.0 - k) + k));
+  // Rough things shine more when one looks flat over them: fitted to grass and earth in two views of the farm in the app.
+  let flat_ = 1.0 + 0.8 * a * a * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 1.7);
+  return f * a * a / (3.1416 * d * d) * (1.16 + 0.625 * a * a * a) * flat_;
+}
+
+// How much of what is around it a thing mirrors: the first number times its color seen straight on, and the second on top.
+fn thrown_back(rough: f32, facing: f32) -> vec2f {
+  let at = clamp(vec2f(facing, rough), vec2f(0.0), vec2f(1.0)) * 31.0;
+  let low = min(vec2u(at), vec2u(30));
+  let part = at - vec2f(low);
+  let i = low.y * 32 + low.x;
+  return mix(mix(thrown[i], thrown[i + 1], part.x), mix(thrown[i + 32], thrown[i + 33], part.x), part.y);
 }
 
 fn face_of(d: vec3f) -> i32 {
@@ -108,16 +122,25 @@ fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
   return s / 9.0;
 }
 
-fn sun_seen(w: vec3f, n: vec3f) -> f32 {
+// How much of the sun a place sees. `shade.wgsl` says what is known of what stands over it.
+fn sun_seen(w: vec3f) -> f32 {
   for (var k = 0; k < 3; k++) {
-    let c = W.suns[k] * vec4f(w + n * (0.06 + 0.10 * f32(k * k)), 1.0);
+    let c = W.suns[k] * vec4f(w, 1.0);
     let uv = c.xy * vec2f(0.5, -0.5) + 0.5;
     if (any(uv != clamp(uv, vec2f(0.01), vec2f(0.99)))) { continue; }
-    var s = 0.0;
-    for (var x = -1; x <= 1; x++) { for (var y = -1; y <= 1; y++) {
-      s += textureSampleCompareLevel(sun_dark, shade, uv + vec2f(f32(x), f32(y)) * W.reach.w, k, c.z - 0.0002);
-    } }
-    return s / 9.0;
+    let at = uv * SOFT - 0.5;
+    let i = vec2i(floor(at));
+    let f = fract(at);
+    let high = mix(
+      mix(textureLoad(sun_dark, i, k, 0).rg, textureLoad(sun_dark, i + vec2i(1, 0), k, 0).rg, f.x),
+      mix(textureLoad(sun_dark, i + vec2i(0, 1), k, 0).rg, textureLoad(sun_dark, i + vec2i(1, 1), k, 0).rg, f.x), f.y);
+    let own = exp(W.reach.w * (0.5 - c.z));
+    // In parts of itself, or the squares grow too large to count with.
+    let mean = high.x / own;
+    let over = mean - 1.0;
+    if (over <= 0.0) { return 1.0; }
+    let spread = max(high.y / own / own - mean * mean, 1e-5);
+    return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
   }
   return 1.0;
 }
@@ -140,57 +163,98 @@ fn open(w: vec3f, n: vec3f) -> f32 {
   return 1.0 - hidden / 16.0;
 }
 
+// Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.
+fn light_of(c: vec3f) -> vec3f { return c * c; }
+// How a light is written that a picture's own reading gave: what flies is squared like the sky.
+fn written(c: vec3f) -> vec3f {
+  return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
+}
+
 fn sky_at(way: vec3f, blur: f32) -> vec3f {
-  return textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb;
+  return light_of(textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb);
 }
 
-// The air shines as bright as the sky behind it, in its own color.
-fn air_light(way: vec3f) -> vec3f {
-  let level = normalize(vec3f(way.x, max(way.y, 0.0) * 0.5 + 0.12, way.z));
-  let bright = dot(sky_at(level, 7.0), vec3f(0.3, 0.59, 0.11));
-  return W.air.rgb * W.tune[2].z * mix(0.35, bright, W.reach.z);
+fn sky_on(n: vec3f) -> vec3f {
+  let a = &W.around;
+  return max(a[0].rgb + a[1].rgb * n.y + a[2].rgb * n.z + a[3].rgb * n.x + a[4].rgb * n.x * n.y + a[5].rgb * n.y * n.z
+    + a[6].rgb * (3.0 * n.z * n.z - 1.0) + a[7].rgb * n.x * n.z + a[8].rgb * (n.x * n.x - n.y * n.y), vec3f(0.0));
 }
 
-fn thick(far: f32) -> f32 {
-  if (W.air.w <= 0.0) { return 0.0; }
-  return 1.0 - exp(-pow(max(far * W.air.w * W.tune[2].x * 0.001, 0.0), W.tune[2].y));
+// What the picture keeps is the root of the light, and things one sees through are mixed there: measured on cards with a
+// `Transparency`. `last.wgsl` squares it again.
+fn kept(c: vec3f) -> vec3f {
+  if (W.tune[4].w > 0.0) { return c; }
+  return sqrt(max(c, vec3f(0.0)));
 }
 
-fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, rough: f32, metal: f32) -> vec3f {
+// How much of the sky the haze covers, by how high one looks: read off cards with a haze of 0.9, 1, 2 and 5.
+fn hazy(high: f32) -> f32 {
+  let haze = W.decay.w;
+  if (haze <= 0.0 || W.air.w <= 0.0) { return 0.0; }
+  let strong = W.tune[2].z * min(haze / 0.9, 1.0) * exp(1.8 * max(haze - 2.0, 0.0));
+  return 1.0 - exp(-strong * pow(max(high, 0.0001), -(0.6 + 0.5 * haze)));
+}
+// The sky that one sees: its pictures, and before them the haze, in the light of all that lies to that side.
+fn sky_seen(way: vec3f, blur: f32) -> vec3f {
+  let bare = sky_at(way, blur) * W.tune[1].x;
+  let there = hazy(way.y);
+  // `Glare`: right for the least, 0.05, and the most, 5. Between them nobody has measured it.
+  let glares = exp(0.5 * W.more.y * sqrt(there));
+  return mix(bare, sky_at(way, 10.0) * W.air.rgb * W.tune[2].w * glares, there);
+}
+
+// The air before a thing has the color of the sky behind it: sharp where the air hides all, and the more washed out the
+// more one still sees of the thing. `Offset` washes it out more.
+fn air_light(uv: vec2f, left: f32) -> vec3f {
+  let washed = min(1.3 + 7.5 * (left + W.more.x), 5.6);
+  let c = textureSampleLevel(behind, held_, uv, washed).rgb;
+  return c * c;
+}
+
+// How much of a thing one still sees through the air.
+fn left_of(far: f32) -> f32 {
+  let d = W.air.w * W.air.w;
+  return exp(-W.tune[2].x * d * d * far);
+}
+
+fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32) -> vec3f {
+  let rough = abs(shine);
+  // A metal is one only as far as the game lets things mirror the sky.
+  let metal = metals * W.more.w;
   let f0 = mix(vec3f(0.04), base, metal);
   let matt = base * (1.0 - metal);
   let free = open(w, up);
-  let held = mix(1.0, free, W.tune[3].x);
-  var light = mix(W.inside.rgb * W.tune[0].y, W.outside.rgb * W.tune[0].z, held);
-  light += sky_at(n, 8.0) * W.tune[0].w * W.more.z * held * W.reach.z;
+  // Beside a wall or under a tree it is as bright as in the open. Only where next to no sky is left does one stand inside.
+  let held = smoothstep(0.0, max(W.tune[3].x, 0.001), free) * sky_share;
+  // Under the open sky each of the three colors is the larger one of the two.
+  var light = mix(W.inside.rgb * W.tune[0].y, max(W.inside.rgb, W.outside.rgb) * W.tune[0].z, held);
+  light += sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z;
   var c = matt * light;
 
-  // How much of what is around it a rough thing mirrors: Karis's public fit.
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
-  let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
-  let k = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
-  let mirrored = max(f0 * (-1.04 * k + r.z) + 1.04 * k + r.w, vec3f(0.0));
+  let share = thrown_back(rough, nv);
+  let mirrored = f0 * share.x + share.y;
   c += mirrored * sky_at(turned, rough * 8.0) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
   if (part > 0) { // one part of the light alone, for whoever looks for what is wrong with the whole
-    let sunny = nl * sun_seen(w, up);
+    let sunny = nl * sun_seen(w);
     if (part == 1) { return matt; }
     if (part == 2) { return n; }
     if (part == 3) { return mirrored; }
     if (part == 4) { return vec3f(sunny, free, rough); }
-    if (part == 5) { return sparkle(n, v, W.way.xyz, rough, f0) * sunny; }
-    if (part == 6) { return sky_at(n, 8.0); }
+    if (part == 5) { return sparkle(n, v, W.way.xyz, shine, f0) * sunny; }
+    if (part == 6) { return sky_on(n); }
     if (part == 7) { return sky_at(turned, rough * 8.0); }
     if (part == 8) { return vec3f(length(W.eye.xyz - w), dot(-v, vec3f(0.0, 1.0, 0.0)), dot(-v, W.way.xyz)); }
-    if (part == 9) { return air_light(-v) / W.tune[2].z; }
+    if (part == 9) { return sky_seen(-v, 0.0); }
     return up;
   }
   if (nl > 0.0 && W.sun.w > 0.0) {
-    let got = W.sun.rgb * W.tune[0].x * nl * sun_seen(w, up);
-    c += got * (matt + sparkle(n, v, W.way.xyz, rough, f0) * W.tune[1].w);
+    let got = W.sun.rgb * W.tune[0].x * nl * sun_seen(w);
+    c += got * (matt + sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * sky_share);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -201,19 +265,24 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, rough: f32, metal: 
     let facing = max(dot(n, way), 0.0);
     if (facing <= 0.0) { continue; }
     let share = r / l.at.w;
-    var fall = pow(1.0 - share * share, 2.0) / (1.0 + 6.0 * share * share);
-    if (l.way.w > -1.0) { fall *= smoothstep(l.way.w, mix(l.way.w, 1.0, 0.25), dot(-way, l.way.xyz)); }
+    // Full up to seven tenths of its `Range`, and gone at its end.
+    var fall = 1.0 - smoothstep(0.709, 0.9916, share);
+    if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
     let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w, up);
-    c += got * (matt + sparkle(n, v, way, rough, f0));
+    c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * sky_share);
   }
   return c;
 }
 
-fn through_air(c: vec3f, far: f32, way: vec3f) -> vec3f {
+fn through_air(c: vec3f, far: f32, at: vec2f) -> vec3f {
   if (W.tune[4].w > 0.0) { return c; }
-  let seen = mix(c, air_light(way), thick(far));
-  return mix(seen, W.fog.rgb, clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0) * select(0.0, 1.0, W.air.w <= 0.0));
+  if (W.air.w > 0.0) {
+    let left = left_of(far);
+    return mix(air_light(at / W.tune[5].yz, left), c, left);
+  }
+  let deep = clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0);
+  return mix(c, W.fog.rgb, deep / (0.711 + 0.289 * deep));
 }
 
 fn dice(p: vec2f) -> vec2f {
@@ -223,10 +292,13 @@ fn dice(p: vec2f) -> vec2f {
 struct Grain { color: vec3f, bump: vec3f, rough: f32 };
 
 // A material's pictures at a place. One that may not be seen to repeat is laid in pieces, each of them shifted.
+// How much of its light a picture that a thing wears gives: the same for five materials, dark and bright ones.
+const WORN = 0.982;
+
 fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   if (!pieces) {
     return Grain(
-      textureSampleGrad(colors, smooth_, uv, layer, dx, dy).rgb,
+      WORN * textureSampleGrad(colors, smooth_, uv, layer, dx, dy).rgb,
       textureSampleGrad(bumps, smooth_, uv, layer, dx, dy).xyz * 2.0 - 1.0,
       textureSampleGrad(roughs, smooth_, uv, layer, dx, dy).r,
     );
@@ -250,7 +322,7 @@ fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   for (var k = 0; k < 3; k++) {
     if (share[k] < 0.02) { continue; }
     let at = uv + dice(spots[k]);
-    g.color += share[k] * textureSampleGrad(colors, smooth_, at, layer, dx, dy).rgb;
+    g.color += share[k] * WORN * textureSampleGrad(colors, smooth_, at, layer, dx, dy).rgb;
     g.bump += share[k] * (textureSampleGrad(bumps, smooth_, at, layer, dx, dy).xyz * 2.0 - 1.0);
     g.rough += share[k] * textureSampleGrad(roughs, smooth_, at, layer, dx, dy).r;
   }
@@ -278,39 +350,51 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
   return leaned(up, t * k, -s * k, bump);
 }
 
-@fragment fn fs(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+// What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm.
+const SOFT_SKY = 0.65;
+// Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
+// through, and is drawn after the sky.
+const FIRM = 0.8;
+// What is worn is read from a slightly smaller picture than its size on the screen asks for: far leaves grow dense as in
+// the app.
+const BIAS = 0.4;
+
+@fragment fn fs(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, 1.01); }
+@fragment fn fs_leafy(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, FIRM, 1.01); }
+@fragment fn fs_rims(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, FIRM); }
+
+fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
   let far = length(to_eye);
   let v = to_eye / far;
   var up = normalize(f.n);
   var base = f.c.rgb;
-  var rough = q.mat.w;
+  var rough = -q.mat.w; // below 0 for a plain material
   var metal = 0.0;
   let kind = i32(q.mat.x);
   var side = 1.0;
-  var shown = f.c.a;
+  var there = f.c.a;
   if (dot(up, v) < 0.0 && !front) { side = -1.0; }
   var n = up;
   if (kind == 1 || kind == 4) { // a material of our own, laid on from the side that each face looks to
+    // From outside no side shows it mirrored. Its upper edge lies toward `y`, and on top and below toward `z`.
     let a = abs(f.on);
     var uv: vec2f; var t: vec3f; var b: vec3f;
-    if (a.x >= a.y && a.x >= a.z) { uv = f.own.zy; t = q.z.xyz; b = q.y.xyz; }
-    else if (a.y >= a.z) { uv = f.own.xz; t = q.x.xyz; b = q.z.xyz; }
-    else { uv = f.own.xy; t = q.x.xyz; b = q.y.xyz; }
+    if (a.x >= a.y && a.x >= a.z) { uv = f.own.zy; t = q.z.xyz; b = q.y.xyz; if (f.on.x > 0.0) { uv.x = -uv.x; t = -t; } }
+    else if (a.y >= a.z) { uv = f.own.xz; t = q.x.xyz; b = q.z.xyz; if (f.on.y > 0.0) { uv.x = -uv.x; t = -t; } }
+    else { uv = f.own.xy; t = q.x.xyz; b = q.y.xyz; if (f.on.z < 0.0) { uv.x = -uv.x; t = -t; } }
     uv = uv / q.mat.z * vec2f(1.0, -1.0);
     let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
     base *= g.color;
     rough = g.rough;
     n = leaned(up, t, b, g.bump.xy);
-  } else if (kind == 2) {
-    let t = textureSample(worn, smooth_, f.uv, i32(q.mat.y));
-    // The smaller a picture is shown, the thinner its leaves would get.
-    let small = log2(max(max(length(dpdx(f.uv)), length(dpdy(f.uv))) * 1024.0, 1.0));
-    let there = smoothstep(0.15, 0.6, t.a * (1.0 + 0.25 * small));
-    if (there < 0.05) { discard; }
-    shown *= there;
-    base *= t.rgb;
+  } else if (kind == 2 || kind == 6) {
+    let t = textureSampleBias(worn, smooth_, f.uv, i32(q.mat.y), BIAS);
+    if (t.a < least || t.a >= most) { discard; }
+    there *= t.a;
+    base *= WORN * t.rgb;
+    rough = -rough;
     if (q.mat.z > 0.5) {
       let g = textureSample(felt, smooth_, f.uv, i32(q.mat.z) - 1);
       rough = g.b;
@@ -318,13 +402,14 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
       n = bumped(up, f.w, f.uv, g.rg * 2.0 - 1.0);
     }
   } else if (kind == 3) {
-    return vec4f(through_air(f.c.rgb * W.tune[3].z, far, -v), f.c.a);
+    return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, f.at.xy)), f.c.a);
   }
   up *= side;
   n *= side;
-  var c = lit(f.w, up, n, v, base, rough, metal);
-  c = mix(c, sky_at(reflect(-v, n), 2.0) * W.reach.z, q.p.w);
-  return vec4f(through_air(c, far, -v), shown);
+  // What mirrors wears the sky in place of its own color, and is lit like it.
+  if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
+  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6));
+  return vec4f(kept(through_air(c, far, f.at.xy)), there);
 }
 
 // What flies. No shadow falls on it, on Roblox either: the sun lights smoke in a barn too. What it adds to the picture and
@@ -333,7 +418,7 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
   let far = length(to_eye);
-  let t = textureSample(worn, smooth_, f.uv, i32(q.mat.y));
+  let t = textureSampleBias(worn, smooth_, f.uv, i32(q.mat.y), BIAS);
   let shown = t.a * f.c.a;
   if (shown < 0.002) { discard; }
   var light = W.outside.rgb * W.tune[0].z + sky_at(vec3f(0.0, 1.0, 0.0), 8.0) * W.tune[0].w * W.more.z * W.reach.z;
@@ -341,20 +426,32 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
     let share = length(l.at.xyz - f.w) / l.at.w;
-    if (share < 1.0) { light += l.color.rgb * l.color.w * W.tune[3].y * pow(1.0 - share * share, 2.0) / (1.0 + 6.0 * share * share); }
+    if (share < 1.0) { light += l.color.rgb * l.color.w * W.tune[3].y * (1.0 - smoothstep(0.709, 0.9916, share)); }
   }
-  let c = t.rgb * f.c.rgb * mix(vec3f(q.p.w), light, q.mat.w);
+  let c = light_of(written(t.rgb)) * f.c.rgb * mix(vec3f(q.p.w), light, q.mat.w);
   let hides = 1.0 - q.mat.z;
-  return vec4f(mix(c, air_light(-to_eye / far) * hides, thick(far)) * shown, shown * hides);
+  var seen = c;
+  if (W.air.w > 0.0) {
+    let left = left_of(far);
+    seen = mix(air_light(f.at.xy / W.tune[5].yz, left) * hides, c, left);
+  }
+  return vec4f(kept(seen) * shown, shown * hides);
 }
 
+// How sharp the ground's borders are, and how many steps the usual height of a spot has (`height.rs`).
+const NEARER = 8.0;
+const STEPS = 32.0;
+// The ground's pictures are never seen finer than 512 dots for a tile.
+const COARSE = 1.0 / 512.0;
 // The ground, whose corners are each of a material of their own.
 struct G {
   @builtin(position) at: vec4f, @location(0) @interpolate(perspective, centroid) w: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) share: vec3f,
   @location(3) @interpolate(flat) layer: vec3i, @location(4) @interpolate(flat) studs: vec3f, @location(5) @interpolate(flat) a: vec3f, @location(6) @interpolate(flat) b: vec3f, @location(7) @interpolate(flat) c: vec3f,
+  @location(8) @interpolate(flat) spots: vec4f, @location(9) @interpolate(flat) spot: vec2f, @location(10) @interpolate(flat) rises: vec4f, @location(11) @interpolate(flat) rise: vec2f,
 };
-@vertex fn vs_ground(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) share: vec3f, @location(3) layer: vec3i, @location(4) studs: vec3f, @location(5) a: vec3f, @location(6) b: vec3f, @location(7) c: vec3f) -> G {
-  return G(W.view * vec4f(p, 1.0), p, n, share, layer, studs, a, b, c);
+@vertex fn vs_ground(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) share: vec3f, @location(3) layer: vec3i, @location(4) studs: vec3f, @location(5) a: vec3f, @location(6) b: vec3f, @location(7) c: vec3f,
+  @location(8) spot_a: vec2f, @location(9) spot_b: vec2f, @location(10) spot_c: vec2f, @location(11) rise_a: vec2f, @location(12) rise_b: vec2f, @location(13) rise_c: vec2f) -> G {
+  return G(W.view * vec4f(p, 1.0), p, n, share, layer, studs, a, b, c, vec4f(spot_a, spot_b), spot_c, vec4f(rise_a, rise_b), rise_c);
 }
 @fragment fn fs_ground(f: G) -> @location(0) vec4f {
   let to_eye = W.eye.xyz - f.w;
@@ -362,36 +459,45 @@ struct G {
   let v = to_eye / far;
   let up = normalize(f.n);
   let a = abs(up);
-  var uv = f.w.xz; var t = vec3f(1.0, 0.0, 0.0); var b = vec3f(0.0, 0.0, 1.0);
+  // Seen from above, a picture's right is where x falls, and its lower side is where z falls.
+  var uv = -f.w.xz; var t = vec3f(-1.0, 0.0, 0.0); var b = vec3f(0.0, 0.0, 1.0);
   let dx = dpdx(f.w); let dy = dpdy(f.w);
-  var ux = dx.xz; var uy = dy.xz;
+  var ux = -dx.xz; var uy = -dy.xz;
   if (a.y < 0.6) {
-    if (a.x > a.z) { uv = f.w.zy; ux = dx.zy; uy = dy.zy; t = vec3f(0.0, 0.0, 1.0); b = vec3f(0.0, 1.0, 0.0); }
-    else { uv = f.w.xy; ux = dx.xy; uy = dy.xy; b = vec3f(0.0, 1.0, 0.0); }
+    b = vec3f(0.0, 1.0, 0.0);
+    if (a.x > a.z) { uv = -f.w.zy; ux = -dx.zy; uy = -dy.zy; t = vec3f(0.0, 0.0, -1.0); }
+    else { uv = -f.w.xy; ux = -dx.xy; uy = -dy.xy; }
   }
+  // Each corner's material holds up to where another corner is nearer, so a border runs in teeth from triangle to
+  // triangle. There the higher spot wins: `height.rs`. Measured on eight kinds beside each other.
+  let tints = array(f.a, f.b, f.c);
+  let spots = array(f.spots.xy, f.spots.zw, f.spot);
+  let rises = array(f.rises.xy, f.rises.zw, f.rise);
+  let most = max(f.share.x, max(f.share.y, f.share.z));
+  // Within one material the three only fade into each other.
+  let alike = all(f.layer == f.layer.xxx) && all(f.a == f.b) && all(f.a == f.c);
   var g = Grain(vec3f(0.0), vec3f(0.0), 0.0);
   var sum = 0.0;
-  // Each material wears its own color up to the border, which is a sharp one on Roblox.
-  let colors = array(f.a, f.b, f.c);
   for (var k = 0; k < 3; k++) {
-    var share = f.share[k];
-    var tint = f.share[k] * colors[k];
-    for (var j = 0; j < 3; j++) {
-      if (j == k || f.layer[j] != f.layer[k]) { continue; }
-      if (j < k) { share = 0.0; break; }
-      share += f.share[j]; tint += f.share[j] * colors[j];
-    }
-    if (share < 0.01) { continue; }
-    tint /= share;
+    let near = NEARER * log(max(f.share[k], 0.0001) / most);
+    if (near < -12.0 && !alike) { continue; }
     let s = 1.0 / f.studs[k];
-    let one = grain(uv * s, ux * s * W.tune[4].z, uy * s * W.tune[4].z, abs(f.layer[k]) - 1, f.layer[k] < 0);
-    share = pow(share, W.tune[4].x) * (W.tune[4].y + dot(one.color, vec3f(0.6)));
-    g.color += share * one.color * tint; g.bump += share * one.bump; g.rough += share * one.rough; sum += share;
+    let at = uv * s - spots[k];
+    let layer = f.layer[k] - 1;
+    let wide = max(COARSE / max(max(length(ux), length(uy)) * s, 0.000001), 1.0);
+    let x = ux * s * wide; let y = uy * s * wide;
+    let bump = textureSampleGrad(bumps, smooth_, at, layer, x, y);
+    let high = (bump.w * 255.0 - 128.0) / STEPS;
+    let share = select(exp(near + rises[k].x * high + rises[k].y), f.share[k], alike);
+    g.color += share * WORN * textureSampleGrad(colors, smooth_, at, layer, x, y).rgb * tints[k];
+    g.bump += share * (bump.xyz * 2.0 - 1.0);
+    g.rough += share * textureSampleGrad(roughs, smooth_, at, layer, x, y).r;
+    sum += share;
   }
   let base = g.color / sum * W.tune[1].y;
   let bump = g.bump / sum;
   let n = leaned(up, t, b, bump.xy);
-  return vec4f(through_air(lit(f.w, up, n, v, base, g.rough / sum, 0.0), far, -v), 1.0);
+  return vec4f(kept(through_air(lit(f.w, up, n, v, base, g.rough / sum, 0.0, 1.0), far, f.at.xy)), 1.0);
 }
 
 // Whose a dot is: the thing's number, or for the ground its strongest layer's.
@@ -405,7 +511,7 @@ struct G {
   var k = 0;
   if (f.share.y > f.share.x) { k = 1; }
   if (f.share.z > f.share[k]) { k = 2; }
-  return (1u << 30u) + u32(abs(f.layer[k]));
+  return (1u << 30u) + u32(f.layer[k]);
 }
 
 struct S { @builtin(position) at: vec4f, @location(0) on: vec2f };
@@ -413,14 +519,23 @@ struct S { @builtin(position) at: vec4f, @location(0) on: vec2f };
   let p = vec2f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0);
   return S(vec4f(p, 1.0, 1.0), p);
 }
+fn way_of(on: vec2f) -> vec3f {
+  let p = W.back * vec4f(on, 1.0, 1.0);
+  return normalize(p.xyz / p.w - W.eye.xyz);
+}
 @fragment fn fs_sky(s: S) -> @location(0) vec4f {
-  let p = W.back * vec4f(s.on, 1.0, 1.0);
-  let way = normalize(p.xyz / p.w - W.eye.xyz);
-  if (W.reach.z == 0.0) { return vec4f(W.fog.rgb, 1.0); }
-  var c = sky_at(way, 0.0) * W.tune[1].x;
-  if (W.air.w > 0.0) {
-    let low = exp(-max(way.y, 0.0) * W.tune[2].w / max(W.decay.w, 0.01));
-    c = mix(c, air_light(way), low * (1.0 - W.more.x * W.tune[3].w));
-  }
-  return vec4f(c, 1.0);
+  if (W.reach.z == 0.0) { return vec4f(kept(W.fog.rgb), 1.0); }
+  return vec4f(kept(sky_seen(way_of(s.on), 0.0)), 1.0);
+}
+// One dot of `behind`, however much of the picture it stands for: the mean of what is kept there.
+@fragment fn fs_behind(s: S) -> @location(0) vec4f {
+  let wide = vec2f(abs(dpdx(s.on.x)), abs(dpdy(s.on.y)));
+  let n = select(4, 16, wide.x > 0.1);
+  let blur = max(log2(wide.x * 550.0 / f32(n)), 0.0);
+  var sum = vec3f(0.0);
+  for (var x = 0; x < n; x++) { for (var y = 0; y < n; y++) {
+    let on = s.on + ((vec2f(f32(x), f32(y)) + 0.5) / f32(n) - 0.5) * wide;
+    if (W.reach.z == 0.0) { sum += sqrt(W.fog.rgb); } else { sum += sqrt(sky_seen(way_of(on), blur)); }
+  } }
+  return vec4f(sum / f32(n * n), 1.0);
 }

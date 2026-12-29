@@ -4,7 +4,7 @@ name: look
 # no graphics card: Mesa's driver draws on the processor.
 on:
   pull_request:
-    paths: ["tools/look/**", ".github/workflows/look.yml"]
+    paths: ["tools/look/**", "tools/still.py", ".github/workflows/look.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -49,8 +49,11 @@ jobs:
           key: look-${{ hashFiles('tools/look/Cargo.lock', 'rust-toolchain.toml') }}
 
       - name: A driver that draws without a graphics card
-        run: sudo apt-get update -q && sudo apt-get install -q -y mesa-vulkan-drivers
+        run: sudo apt-get update -q && sudo apt-get install -q -y mesa-vulkan-drivers python3-pil python3-numpy
 
       - name: Format, lint and tests
         working-directory: tools/look
         run: cargo fmt --check && cargo clippy --release --all-targets -- -D warnings && cargo test --release
+
+      - name: Known cards against their pictures from Studio
+        run: python3 tools/still.py measure "$RUNNER_TEMP/cards"

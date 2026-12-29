@@ -8,6 +8,9 @@
     python3 tools/still.py draw examples/farm said.txt out   draws each moment that Studio's output tells of: `out/3.jpg`
     python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
                                                              the numbers of `look/src/tune.rs` come
+    python3 tools/still.py measure out                       draws those same cards here, lays each beside its picture from Studio
+                                                             (`look/cards/`), and stops if one of them got worse. It needs no PC.
+                                                             `measure out keep` writes down how far off they are now
     python3 tools/still.py try examples/farm out             the same with a moment of Rivet's stand-in server: a picture from
                                                              what `still.luau` wrote down beside one from what `seen.luau` did
 
@@ -15,7 +18,7 @@ On the PC: press Play. After `STILL PICTURE NOW 7` in the output the seventh pic
 gets the attribute `Taken` with 7, or 20 seconds pass. `STILL OVER` says whether anything moved meanwhile. Our side gives the shapes that the game makes itself, the sky and the light,
 since they come from the same code; where each thing is, how large, in which color and with which pictures comes from
 Roblox. A shape that the game made there and not here is printed: that is a difference too."""
-import collections, json, os, re, shutil, subprocess, sys
+import collections, gzip, json, os, re, shutil, subprocess, sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -89,6 +92,43 @@ def cards(out):
     places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
     print(out)
+
+
+def measure(out, keep=None):
+    """Our light against Studio's, on known cards: how many hundredths each picture is off, dot by dot."""
+    from PIL import Image
+    import numpy as np
+    here, war = os.path.join(TOOLS, "look/cards"), os.path.join(ROOT, "kits/war")
+    os.makedirs(out, exist_ok=True)
+    record, limits = os.path.join(out, "cards.seen"), os.path.join(here, "off.json")
+    with gzip.open(os.path.join(here, "cards.seen.gz")) as f, open(record, "wb") as to:
+        to.write(f.read())
+    with open(record + ".files", "w") as f:
+        f.write(look.files([war, os.path.join(ROOT, "examples/farm")], watch.models(war)))
+    cards = sorted(int(name[:-4]) for name in os.listdir(here) if name.endswith(".jpg"))
+    drawing = []
+    for part in range(3):
+        views = os.path.join(out, f"cards-{part}.views")
+        with open(views, "w") as f:
+            f.writelines(f"{n} {n}\n" for n in cards[part::3])
+        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", views], stdout=subprocess.DEVNULL))
+    if any([d.wait() for d in drawing]):
+        sys.exit("tools/look stopped")
+    off = {}
+    for n in cards:
+        # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
+        size = (32, 18) if n >= 55 else (640, 360)
+        real, mine = (Image.open(os.path.join(folder, f"{n}.jpg")).convert("RGB").resize(size, Image.BOX) for folder in (here, out))
+        off[str(n)] = round(float(np.abs(np.asarray(real, float) - np.asarray(mine, float)).mean()) / 2.55, 2)
+    was = json.load(open(limits)) if os.path.exists(limits) else {}
+    print(" ".join(f"{n}:{v:.2f}" for n, v in off.items()))
+    print(f"In the mean {sum(off.values()) / len(off):.2f} % off, before {sum(was.values()) / max(len(was), 1):.2f} %")
+    if keep:
+        with open(limits, "w") as f:
+            json.dump(off, f, indent=0)
+            f.write("\n")
+    elif worse := [f"card {n}: {v:.2f} %, before {was[n]:.2f} %" for n, v in off.items() if v > was[n] + 0.1]:
+        sys.exit("Further from Studio than before:\n" + "\n".join(worse))
 
 
 def ours(game):
@@ -248,6 +288,8 @@ def main():
         place(*rest)
     elif what == "cards" and len(rest) == 1:
         cards(*rest)
+    elif what == "measure" and (len(rest) == 1 or rest[1:] == ["keep"]):
+        measure(*rest)
     elif what == "draw" and len(rest) == 3:
         draw(*told(rest[1]), ours(rest[0]), rest[2])
     elif what == "try" and len(rest) == 2:

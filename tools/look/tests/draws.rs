@@ -17,6 +17,10 @@ fn part(name: &str, shape: &str, at: [f32; 3], size: [f32; 3], color: [f32; 3]) 
 
 /// The picture of a record from a place to another, and how many seconds all of it took.
 fn drawn(name: &str, record: &str, from_to: &str) -> (RgbImage, f32) {
+    drawn_with(name, "", record, from_to)
+}
+
+fn drawn_with(name: &str, files: &str, record: &str, from_to: &str) -> (RgbImage, f32) {
     let folder = std::env::temp_dir().join(format!("look-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let file = |what: &str, text: &str| {
@@ -26,7 +30,7 @@ fn drawn(name: &str, record: &str, from_to: &str) -> (RgbImage, f32) {
     };
     let begun = std::time::Instant::now();
     let ran = Command::new(env!("CARGO_BIN_EXE_look"))
-        .arg(file("files", ""))
+        .arg(file("files", files))
         .arg(file("record", record))
         .arg(&folder)
         .args(["320", "180"])
@@ -94,6 +98,58 @@ fn a_red_block_on_a_floor() {
         one.as_raw() == again.as_raw(),
         "the same record gives another picture"
     );
+}
+
+/// In Roblox no side of a stone wall shows its picture mirrored. Three of the six did here, until a wall of the farm was laid
+/// beside the same wall in the app.
+#[test]
+fn no_side_shows_a_picture_mirrored() {
+    let folder = std::env::temp_dir().join(format!("look-{}-sides", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    // Above red and green, below blue. A picture begins in the middle of a side, so there red lies right of it.
+    let color = RgbImage::from_fn(64, 64, |x, y| {
+        image::Rgb(match (x < 32, y < 32) {
+            (_, false) => [30, 30, 200],
+            (true, true) => [200, 30, 30],
+            (false, true) => [30, 200, 30],
+        })
+    });
+    let save = |name: &str, picture: &RgbImage| {
+        let path = folder.join(name);
+        picture.save(&path).unwrap();
+        path.display().to_string()
+    };
+    let color = save("color.png", &color);
+    let even = save(
+        "even.png",
+        &RgbImage::from_pixel(64, 64, image::Rgb([128, 128, 255])),
+    );
+    let files = format!(
+        "Q\tpicture\t1\t{color}\nQ\tpicture\t2\t{even}\nQ\tmaterial\tOurs\t1\t2\t2\t10\t0\n"
+    );
+    let block = part("block", "Block", [0.; 3], [10.; 3], [1.; 3]);
+    let record = format!(
+        "T\t0\nZ\tAmbient=0.8 0.8 0.8;OutdoorAmbient=0.8 0.8 0.8;Brightness=0\n{}T\t1\n",
+        block.replace("Plastic\t\t1", "Slate\t\t1\tOurs")
+    );
+    // Above and below one stands so that `z` points up.
+    for (side, from) in [
+        ("right", "20 0 0"),
+        ("left", "-20 0 0"),
+        ("back", "0 0 20"),
+        ("front", "0 0 -20"),
+        ("top", "0 20 -0.01"),
+        ("below", "0 -20 0.01"),
+    ] {
+        let (one, _) = drawn_with(side, &files, &record, &format!("{from} 0 0 0"));
+        let [r, g, _] = light(&one, 182, 112);
+        assert!(r > 1.5 * g, "{side}: red isn't at the right, {r} {g}");
+        let [r, g, _] = light(&one, 138, 112);
+        assert!(g > 1.5 * r, "{side}: green isn't at the left, {r} {g}");
+        let [r, _, b] = light(&one, 182, 68);
+        assert!(b > 1.5 * r, "{side}: blue isn't above, {r} {b}");
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

@@ -20,27 +20,62 @@ pub fn sized(picture: RgbaImage) -> RgbaImage {
     image::imageops::resize(&picture, LONG, LONG, image::imageops::FilterType::Triangle)
 }
 
-/// Half as long and high. In a picture that is seen, what shows weighs more than what is clear, so that no leaf gets a rim.
-fn halved(from: &RgbaImage, seen: bool) -> RgbaImage {
+/// How much light each written number stands for, from 0 to 65535.
+fn lights() -> [u32; 256] {
+    std::array::from_fn(|v| {
+        let v = v as f32 / 255.;
+        let light: f32 = if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        };
+        (light * 65535.) as u32
+    })
+}
+
+/// The written number whose light is nearest to this.
+fn written(light: u32, lights: &[u32; 256]) -> u8 {
+    let above = lights.partition_point(|l| *l < light).clamp(1, 255);
+    if lights[above] - light < light - lights[above - 1] {
+        above as u8
+    } else {
+        above as u8 - 1
+    }
+}
+
+/// Half as long and high. In a picture that is seen it is light that is added up, and what shows weighs more than what is
+/// clear, so that no leaf gets a rim.
+fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
     let (w, h) = ((from.width() / 2).max(1), (from.height() / 2).max(1));
     let (long, high) = (from.width() as usize, from.height() as usize);
     let raw = from.as_raw();
     let mut out = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h as usize {
         for x in 0..w as usize {
-            let (mut sum, mut shown, mut plain) = ([0u32; 3], 0u32, [0u32; 3]);
+            let (mut sum, mut shown, mut plain) = ([0u64; 3], 0u64, [0u64; 3]);
             for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                 let i = ((y * 2 + dy).min(high - 1) * long + (x * 2 + dx).min(long - 1)) * 4;
-                let a = raw[i + 3] as u32;
+                let a = raw[i + 3] as u64;
                 shown += a;
                 for k in 0..3 {
-                    sum[k] += raw[i + k] as u32 * a;
-                    plain[k] += raw[i + k] as u32;
+                    let v = raw[i + k];
+                    let v = if seen {
+                        lights[v as usize] as u64
+                    } else {
+                        v as u64
+                    };
+                    sum[k] += v * a;
+                    plain[k] += v;
                 }
             }
             for k in 0..3 {
                 let by = sum[k].checked_div(shown).filter(|_| seen);
-                out.push(by.unwrap_or(plain[k] / 4) as u8);
+                let by = by.unwrap_or(plain[k] / 4);
+                out.push(if seen {
+                    written(by as u32, lights)
+                } else {
+                    by as u8
+                });
             }
             out.push((shown / 4) as u8);
         }
@@ -50,6 +85,7 @@ fn halved(from: &RgbaImage, seen: bool) -> RgbaImage {
 
 /// Each picture and its smaller ones, all at the same time.
 pub fn steps(list: Vec<RgbaImage>, seen: bool) -> Vec<Vec<RgbaImage>> {
+    let lights = &lights();
     std::thread::scope(|s| {
         let each: Vec<_> = list
             .into_iter()
@@ -57,7 +93,7 @@ pub fn steps(list: Vec<RgbaImage>, seen: bool) -> Vec<Vec<RgbaImage>> {
                 s.spawn(move || {
                     let mut out = vec![sized(p)];
                     while out.len() <= LONG.ilog2() as usize {
-                        out.push(halved(&out[out.len() - 1], seen));
+                        out.push(halved(&out[out.len() - 1], seen, lights));
                     }
                     out
                 })
@@ -67,6 +103,41 @@ pub fn steps(list: Vec<RgbaImage>, seen: bool) -> Vec<Vec<RgbaImage>> {
             .map(|r| r.join().expect("a picture is made smaller"))
             .collect()
     })
+}
+
+/// The same for the sides of a sky. Its smaller ones hold the mean of the light itself, whose root is written: measured on
+/// Roblox's haze, which takes its color from the smallest.
+pub fn of_sky(list: Vec<RgbaImage>) -> Vec<Vec<RgbaImage>> {
+    list.into_iter()
+        .map(|side| {
+            let mut out = vec![sized(side)];
+            let mut light: Vec<[f32; 3]> = out[0]
+                .pixels()
+                .map(|p| [0, 1, 2].map(|k| (p[k] as f32 / 255.).powi(2)))
+                .collect();
+            let mut long = LONG as usize;
+            while long > 1 {
+                let half = long / 2;
+                light = (0..half * half)
+                    .map(|i| {
+                        let at = i / half * 2 * long + i % half * 2;
+                        let four = [at, at + 1, at + long, at + long + 1].map(|j| light[j]);
+                        std::array::from_fn(|k| four.iter().map(|c| c[k]).sum::<f32>() / 4.)
+                    })
+                    .collect();
+                long = half;
+                let raw = light
+                    .iter()
+                    .flat_map(|c| {
+                        let [r, g, b] = c.map(|x| (x.sqrt() * 255.).round() as u8);
+                        [r, g, b, 255]
+                    })
+                    .collect();
+                out.push(RgbaImage::from_raw(half as u32, half as u32, raw).expect("as many"));
+            }
+            out
+        })
+        .collect()
 }
 
 impl Stack {
@@ -82,7 +153,8 @@ impl Stack {
             mip_level_count: LONG.ilog2() + 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: if light {
+            // The sides of a sky are read as they are written: Roblox squares them (`light_of`).
+            format: if light && !cube {
                 Format::Rgba8UnormSrgb
             } else {
                 Format::Rgba8Unorm
