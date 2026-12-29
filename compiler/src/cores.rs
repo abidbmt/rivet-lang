@@ -136,18 +136,21 @@ mod tests {
             .iter()
             .map(|ms| format!("{ms} ms of cores.rs, {}", std::process::id()))
             .collect();
-        let run = || {
-            let gave = on_each_named(&names, |i| {
-                let ms = names[i].split(' ').next().unwrap().parse().unwrap();
-                std::thread::sleep(std::time::Duration::from_millis(ms));
-                i
-            });
-            assert_eq!(gave, [0, 1, 2, 3]);
-        };
-        run();
-        // The order itself: which thread writes itself down first is luck.
+        let long = |i: usize| -> u64 { names[i].split(' ').next().unwrap().parse().unwrap() };
+        let gave = on_each_named(&names, |i| {
+            std::thread::sleep(std::time::Duration::from_millis(long(i)));
+            i
+        });
+        assert_eq!(gave, [0, 1, 2, 3]);
+        for (i, name) in names.iter().enumerate() {
+            let noted = std::fs::read_to_string(kept_at(name)).unwrap();
+            assert!(noted.parse::<u64>().unwrap() >= long(i));
+            // A busy machine may have kept the short ones for longer than the long one, so the
+            // order is tried with times of its own.
+            lasted(name, long(i).into());
+        }
         let mut order = vec![0, 1, 2, 3];
         longest_first(&mut order, |i| &names[i]);
-        assert_eq!(order[0], 2);
+        assert_eq!(order, [2, 0, 3, 1]);
     }
 }
