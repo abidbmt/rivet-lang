@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- `HttpService:JSONEncode` and `JSONDecode`, letter for letter as Roblox's (0.751, `tests/standin/json.luau`). Roblox
 -- writes a number with RapidJSON, whose digits come from Florian Loitsch's Grisu2 ("Printing Floating-Point Numbers

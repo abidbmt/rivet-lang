@@ -20,6 +20,7 @@ cargo run -- test ../examples/orchard            # those that reach Roblox too, 
 RIVET_LUCK=2 cargo run -- test ../examples/road  # with another seed for `Random()` and up to a second later, each number its own way
 cargo run -- test ../examples/orchard --roblox   # and those on the test place, one after another (a long game's on up to three servers at once), where both must agree; RIVET_ORDER=7 shuffles them, RIVET_ORDER=alone gives each its own server
 cargo run -- test ../tests/roblox/next --roblox --next   # on the coming Roblox: each switch left at Default turned on, a failure's switch named
+cargo run -- test ../tests/roblox/next --roblox --switches   # in eight places, the place's settings on and off so that each two meet in all four ways
 RIVET_FRAMEWORK=../framework cargo run -- test ../tests/act-at-once/edges   # with the framework's files in that folder, without building Rivet again
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names

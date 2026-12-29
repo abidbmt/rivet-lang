@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- A Roblox server off Roblox, for the tests that reach Roblox: `rivet test`
 -- runs each on it, unless `--roblox` sends them to a real server. A test's
@@ -40,6 +41,7 @@ local server = {
 	server = true, name = "the server", services = {}, tags = {}, tag_added = {}, tag_removed = {},
 	waiting = {}, driven = {}, class_methods = {}, server_time = 0,
 }
+S.server_side = server
 local current = server
 -- What tells the players' sides of the server's changes, once one is on.
 local touched = nil
@@ -2852,6 +2854,15 @@ end
 
 function get(i, r, key: string)
 	local c = r.class
+	local rule = c.rules[key]
+	-- What is asked most by far: a property with nothing of its own (`plain`), that was set.
+	if rule ~= nil and rule.plain then
+		local v = r.props[key]
+		local kind = type(v)
+		if kind == "number" or kind == "vector" or kind == "boolean" or kind == "table" and getmetatable(v) == CF then
+			return v
+		end
+	end
 	if LAID[key] and r.side.screen ~= nil and (is_a(c, "GuiBase2d") or is_a(c, "UILayout")) then
 		return laid(i, r, key)
 	end
@@ -2867,10 +2878,11 @@ function get(i, r, key: string)
 	if key == "MoveDirection" and r.unsure_move then
 		gap("can't say `Humanoid.MoveDirection` after a `Move` in a direction not one long")
 	end
-	local rule = c.rules[key] or S.values.rule(c, key)
+	rule = rule or S.values.rule(c, key)
 	if rule.get ~= nil then
 		return rule.get(i, r)
 	end
+	rule.plain = not LAID[key] and key ~= "MoveDirection" and key ~= "TimeLength"
 	if key == "TimeLength" and c.name == "Sound" and r.attrs.TimeLength ~= nil then
 		return r.attrs.TimeLength
 	end
@@ -3014,7 +3026,7 @@ local function set(i, r, key: string, v: any, free: boolean?)
 			end
 		end
 		v = rule.hold(v, old)
-	elseif c.ty[key] == "n" and type(v) == "number" and not doubles[c.name .. "." .. key] then
+	elseif c.ty[key] == "n" and type(v) == "number" and not rule.double then
 		v = f32(v)
 	end
 	r.props[key] = if v == nil then NIL elseif rule.odd then UNSURE else v
@@ -3204,6 +3216,25 @@ function S.changed_here(c)
 		gap(`can't say what \`{c.name}.Changed\` tells at a line that asked another class for its \`Changed\` before`)
 	end
 end
+-- A method by its name, looked for in each class that the Instance is, first among those of its side.
+function S.method_of(c, key: string, theirs)
+	for _, n in c.chain do
+		local own = theirs[n]
+		if own and own[key] then
+			return own[key]
+		end
+		own = class_methods[n]
+		if own and own[key] then
+			return own[key]
+		end
+	end
+	if methods[key] == nil then
+		gap(`has no \`{c.name}:{key}\``)
+	end
+	return methods[key]
+end
+-- Those found before, by side, class and name. Who adds methods while a game runs lets go of them (`random.luau`).
+S.found = {}
 instance_meta.__index = function(i, key)
 	local r = rec[i]
 	if r.side ~= current then
@@ -3216,21 +3247,22 @@ instance_meta.__index = function(i, key)
 		return if type(v) == "table" then types.read(v) else v
 	elseif kind == "m" then
 		local theirs = r.side.class_methods
-		for _, n in c.chain do
-			local own = theirs[n]
-			if own and own[key] then
-				return as_called(c, key, own[key])
-			end
-			own = class_methods[n]
-			if own and own[key] then
-				return as_called(c, key, own[key])
-			end
+		local found = S.found[theirs]
+		if found == nil then
+			found = {}
+			S.found[theirs] = found
 		end
-		local m = methods[key]
-		if m == nil then
-			gap(`has no \`{c.name}:{key}\``)
+		local of = found[c]
+		if of == nil then
+			of = {}
+			found[c] = of
 		end
-		return as_called(c, key, m)
+		local f = of[key]
+		if f == nil then
+			f = as_called(c, key, S.method_of(c, key, theirs))
+			of[key] = f
+		end
+		return f
 	elseif kind == "e" then
 		-- On a player's side nobody's hands and no physics fire it: it is
 		-- heard and never comes, as the run's first lines said.
@@ -3426,9 +3458,17 @@ function methods.IsA(i, name)
 	return is_a(rec[i].class, name)
 end
 function methods.IsDescendantOf(i, other)
-	return other == nil or ancestor(i, function(p)
-		return p == other
-	end) ~= nil
+	if other == nil then
+		return true
+	end
+	local p = rec[i].parent
+	while p ~= nil do
+		if p == other then
+			return true
+		end
+		p = rec[p].parent
+	end
+	return false
 end
 function methods.IsAncestorOf(i, other)
 	return other ~= nil and methods.IsDescendantOf(other, i)
@@ -4284,23 +4324,33 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 	local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
 	local respect = params ~= nil and params.RespectCanCollide == true
 	local group = if params then params.CollisionGroup else "Default"
-	local function within(i, list)
+	-- Each list as a set, so that one look at each thing above a part says whether it is in it.
+	local function set_of(list)
+		local out = {}
 		for _, f in list do
-			if i == f or methods.IsDescendantOf(i, f) then
-				return true
-			end
+			out[f] = true
 		end
-		return false
+		return out
 	end
+	local listed = set_of(filter)
+	local exclude = if params and params.ExcludeInstances ~= nil then set_of(params.ExcludeInstances) else nil
+	local only = if params and params.IncludeInstances ~= nil then set_of(params.IncludeInstances) else nil
 	local function skipped(i)
-		local exclude = if params then params.ExcludeInstances else nil
-		local only = if params then params.IncludeInstances else nil
-		if exclude ~= nil and within(i, exclude) then
-			return true
-		elseif only ~= nil and not within(i, only) then
-			return true
+		local out, needed, there = false, only ~= nil, false
+		local p = i
+		while p ~= nil do
+			if listed[p] then
+				there = true
+			end
+			if exclude ~= nil and exclude[p] then
+				out = true
+			end
+			if only ~= nil and only[p] then
+				needed = false
+			end
+			p = rec[p].parent
 		end
-		return within(i, filter) ~= include
+		return out or needed or there ~= include
 	end
 	local best, best_t, best_n, best_p = nil, math.huge, vector.zero, nil
 	local long = vector.dot(direction, direction)
@@ -4956,7 +5006,7 @@ end
 -- day later a little less. Of a circle Roblox has one part in ten million too much.
 function S.sun(i): (number, number, number)
 	local light = rec[i].props
-	local day = (light.ClockTime or 14) / 24
+	local day = get(i, rec[i], "ClockTime") / 24
 	local round = 2 * math.pi * (1 + 1.0372e-7) * day
 	local lean = -math.rad(23.5) * math.cos(math.pi * (day - 182.6282) / 182.6282) - math.rad(light.GeographicLatitude or 0)
 	return math.sin(round) * math.cos(lean), -math.cos(round) * math.cos(lean), -math.sin(lean)

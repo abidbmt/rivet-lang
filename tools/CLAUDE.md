@@ -46,12 +46,17 @@
 | `cldr.py` | `framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR |
 | `see_through.py` | Whether one can look through a shape in a .glb: missing backs, by lines of sight from all around, and a body with bones in many poses |
 
+## Writing a tool
+
+- **What becomes part of Anvil is written in Rust,** as the compiler and the drawer are. A script that only starts other programs and waits for them may be Python.
+- **Of two ways to build something, the one turned down has a number beside it,** or the words "not measured". The test server was written in Luau for weeks because going back and forth to Rust "costs as much as it saves". Measured on 29 December 2026: reading a property takes 610 ns there and 170 ns through Rust, a ray against a box 60 and 3.
+
 ## Sharing Roblox's limits
 
 Every thread's runs share the key's limits, so use the cheapest way to the answer:
 
 - **A game's tests:** `rivet test <game> --roblox` runs them all on one server, one after another. It counts as one run, not one a test, and works for a game of more than 1 MB. The tests take real seconds, so a game with long waits takes minutes.
-- **A place holds five such servers,** for all threads together. A run waits up to 15 minutes for its turn and says so; `RIVET_PATIENCE=60` makes that a minute. Don't start two runs of one game at once.
+- **A place holds five such servers,** for all threads together. A run waits up to 15 minutes for its turn and says so; `RIVET_PATIENCE=60` makes that a minute. A game's run takes up to all five when they are free and the game lasts longer than 15 seconds, and each ends as soon as nothing is left for it. Don't start two runs of one game at once.
 - **`roblox-run.py` and `tests/roblox/run.py`** each take one of 5 Luau execution tasks a minute.
 - **A test that passes only after another:** `RIVET_ORDER=1`, `2` or any number shuffles them, and `RIVET_ORDER=alone` gives each a server of its own, which is one start a test: use it for one test's trouble, not for a whole game.
 - **A test that passes here and fails on Roblox:** run it with `RIVET_LUCK=1` to `8` first. Each number is another seed and another first frame. On 25 December that found six such tests of the road, and two faults of the game behind them.

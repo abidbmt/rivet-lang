@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- A game that plays itself, beside the stand-in server (`server.luau`): test
 -- players who join, act and leave at random. `crate::random` writes the
@@ -273,12 +274,14 @@ return function(S, args, load_script)
 	for _, k in { "PromptProductPurchase", "PromptPurchase", "PromptGamePassPurchase", "PromptBulkPurchase", "PromptPremiumPurchase", "PromptSubscriptionPurchase" } do
 		market[k] = market[k] or function() end
 	end
+	table.clear(S.found)
 
 	-- What a game asks of Roblox as it starts, or before it goes on.
 	local function add(service: string, name: string, f)
 		local all = I.class_methods[service] or {}
 		I.class_methods[service] = all
 		all[name] = all[name] or f
+		table.clear(S.found)
 	end
 	for _, k in { "RegisterCollisionGroup", "UnregisterCollisionGroup", "RenameCollisionGroup", "CollisionGroupSetCollidable" } do
 		add("PhysicsService", k, function() end)
@@ -334,6 +337,7 @@ return function(S, args, load_script)
 		since += took
 		return met
 	end
+	table.clear(S.found)
 
 	-----------------------------------------------------------------------
 	-- What each side knows, beside what the server holds

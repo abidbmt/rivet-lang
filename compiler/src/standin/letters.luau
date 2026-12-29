@@ -1,3 +1,4 @@
+--!optimize 2
 -- How wide each letter from 32 to 126 is in each of Roblox's fonts, in 10,000ths of the text's size, and
 -- other letters in BuilderSans, and the signs none of them has. Written by `python3 tests/screens/letters.py`, never by hand.
 return {

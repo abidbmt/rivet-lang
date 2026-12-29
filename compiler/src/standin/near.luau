@@ -1,3 +1,4 @@
+--!optimize 2
 -- Which parts of a Workspace a cast or a query can meet, without a look at each. Parts that stand still are in a tree
 -- of boxes; those that move, are loose or came lately are in a list, and each is looked at. A part that was still for a
 -- while goes into the tree when it is made anew. It says too many at times, never too few: who asks still looks at each.

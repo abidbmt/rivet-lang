@@ -92,10 +92,25 @@ pub fn keep_only(p: &mut Program, file: &SourceFile, only: &str) {
             !p.stories.contains(f) && !name.contains(only) && !is_file(part, only)
         });
     }
+    leave_out(p, gone);
+}
+
+/// Leaves the stories with `only` in their name.
+pub fn keep_stories(p: &mut Program, only: &str) {
+    let mut gone = vec![false; p.fns.len()];
+    for &f in &p.stories {
+        let name = &p.fns[f as usize].test;
+        gone[f as usize] = name.as_ref().is_none_or(|name| !name.contains(only));
+    }
+    leave_out(p, gone);
+}
+
+fn leave_out(p: &mut Program, gone: Vec<bool>) {
     p.body
         .stmts
         .retain(|s| !matches!(s, TStmt::Fn { f, .. } if gone[*f as usize]));
     p.benches.retain(|&f| !gone[f as usize]);
+    p.stories.retain(|&f| !gone[f as usize]);
     for (f, gone) in p.fns.iter_mut().zip(gone) {
         if gone {
             f.test = None;
@@ -1299,12 +1314,12 @@ pub struct Server {
 
 /// `report`, its last line naming the Roblox the tests on it ran on:
 /// `12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587`; with
-/// `turned_on`, the switches `--next` turned on, by count, and with
+/// `turned_on`, how `--next` or `--switches` set the place's switches, and with
 /// `verbose`, each of the place's switches a line after it.
 pub fn report_on(
     outcomes: &[Outcome],
     server: Option<&Server>,
-    turned_on: Option<usize>,
+    turned_on: Option<&str>,
     verbose: bool,
 ) -> String {
     let mut out = report(outcomes);
@@ -1317,11 +1332,8 @@ pub fn report_on(
         .count();
     out.pop();
     out.push_str(&format!(", {ran} on Roblox {}", server.version));
-    if let Some(n) = turned_on {
-        out.push_str(&format!(
-            " with {n} switch{} turned on early",
-            if n == 1 { "" } else { "es" }
-        ));
+    if let Some(how) = turned_on {
+        out.push_str(&format!(" {how}"));
     }
     out.push('\n');
     if verbose {
@@ -1572,8 +1584,8 @@ pub fn scratch_place(from: &Path) -> Option<u64> {
 /// The longest a test on Roblox may run, in seconds.
 const ROBLOX_LIMIT: u32 = 240;
 
-/// The order tests on Roblox run in, for checking that none needs another:
-/// as written, or by `$RIVET_ORDER` shuffled by a number, or `alone`, each on
+/// The order tests on Roblox run in: as given, or for checking that none
+/// needs another by `$RIVET_ORDER` shuffled by a number, or `alone`, each on
 /// a server of its own.
 fn ordered(picks: &[usize]) -> (Vec<usize>, bool) {
     let mut order = picks.to_vec();
@@ -1801,14 +1813,15 @@ impl Pool {
 }
 
 /// How many more servers than one a game's tests may run on: a place holds
-/// five, for every run at once.
-const HELPERS: usize = 2;
+/// five, for every run at once. Who finds none free waits, and one of these
+/// ends as soon as no test is left for it.
+const HELPERS: usize = 4;
 
 /// So many tests run on one server, however long they take.
 const FEW: usize = 4;
 
 /// How long a game's tests run on one server before others help it.
-const ALONE_FOR: std::time::Duration = std::time::Duration::from_secs(45);
+const ALONE_FOR: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// Tests run one after another on a running server of the test place
 /// (`servers.rs`, `driver.luau`), with another server only where one died, or
@@ -2105,7 +2118,11 @@ pub fn run_picked(
     if picks.is_empty() {
         return Ok((Vec::new(), None));
     }
-    let (order, alone) = ordered(picks);
+    let (mut order, alone) = ordered(picks);
+    let on_roblox: Vec<String> = names.iter().map(|n| format!("{n}, on Roblox")).collect();
+    if std::env::var_os("RIVET_ORDER").is_none() {
+        crate::cores::longest_first(&mut order, |i| &on_roblox[i]);
+    }
     let pool = Pool::new(order);
     let mut run = Together::new(Some(module), &pool, place, version, assets);
     run.alone = alone;
@@ -2128,6 +2145,11 @@ pub fn run_picked(
         // What a helper could not get to.
         went.and_then(|()| run.go())
     });
+    for (i, lasted) in &run.lasted {
+        if let Ok(seconds) = lasted.trim().parse::<f64>() {
+            crate::cores::lasted(&on_roblox[*i], (seconds * 1000.) as u128);
+        }
+    }
     let stopped = match went {
         Ok(()) => String::new(),
         Err(crate::cloud::Fail::Other(why)) if run.said.is_empty() => return Err(why),

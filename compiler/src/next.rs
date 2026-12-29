@@ -16,6 +16,13 @@
 //!
 //! The switches are in `roblox/rollouts.txt`, which `tools/roblox-api.py`
 //! writes from Roblox's API dump with `api.txt`.
+//!
+//! `rivet test --roblox --switches`: the tests in eight places, whose
+//! switches are set so that each two of them meet in all four ways: both on,
+//! both off, and one of each. A game's maker sets them as they like, and the
+//! test place has nearly all of them on. Which switch a test fails with
+//! follows from the places it fails in, since no two switches are set alike
+//! in all eight.
 
 use std::path::Path;
 
@@ -25,6 +32,7 @@ const ROLLOUTS: &str = include_str!("../roblox/rollouts.txt");
 
 /// `Enum.RolloutState`'s values, as a place file holds them.
 const DEFAULT: u32 = 0;
+const DISABLED: u32 = 1;
 const ENABLED: u32 = 2;
 
 /// A switch: a service's property of type `Enum.RolloutState`.
@@ -53,6 +61,113 @@ pub fn switches() -> Vec<Switch> {
             })
         })
         .collect()
+}
+
+/// Something a place's maker sets one way or the other: a switch, or one of
+/// the few other settings that change when a game's code runs.
+#[derive(Clone, Debug)]
+pub struct Setting {
+    pub switch: Switch,
+    /// What a place file holds, and what the maker reads, off and on.
+    values: [(Value, &'static str); 2],
+}
+
+impl Setting {
+    /// `Workspace.UseFixedSimulation is Disabled`.
+    pub fn said(&self, on: bool) -> String {
+        let name = self.switch.name.trim_end_matches('2');
+        format!(
+            "{}.{name} is {}",
+            self.switch.service, self.values[on as usize].1
+        )
+    }
+}
+
+/// How many places `--switches` runs the tests in.
+pub const PLACES: usize = 8;
+
+/// Every switch, and what else of a place decides when code runs and what a
+/// player has: signals at once or deferred, parts that come as a player nears
+/// them, and physics in steps of one length or of several.
+pub fn settings() -> Vec<Setting> {
+    let of = |name: &str, off: (Value, &'static str), on: (Value, &'static str)| Setting {
+        switch: Switch {
+            service: "Workspace".into(),
+            name: name.into(),
+        },
+        values: [off, on],
+    };
+    let mut all: Vec<Setting> = switches()
+        .into_iter()
+        .map(|switch| Setting {
+            switch,
+            values: [
+                (Value::Enum(DISABLED), "Disabled"),
+                (Value::Enum(ENABLED), "Enabled"),
+            ],
+        })
+        .collect();
+    all.push(of(
+        "SignalBehavior2",
+        (Value::Enum(1), "Immediate"),
+        (Value::Enum(2), "Deferred"),
+    ));
+    all.push(of(
+        "StreamingEnabled",
+        (Value::Bool(false), "false"),
+        (Value::Bool(true), "true"),
+    ));
+    all.push(of(
+        "PhysicsSteppingMethod",
+        (Value::Enum(1), "Fixed"),
+        (Value::Enum(2), "Adaptive"),
+    ));
+    all
+}
+
+/// How each of `count` settings is set in each of the eight places. The first
+/// has all of them off. Of the other seven each setting is on in four, no two
+/// in the same four: then any two are both on somewhere, and each is on
+/// somewhere without the other. There are 35 ways to pick four of seven.
+pub fn mixed(count: usize) -> Vec<[bool; PLACES]> {
+    let fours = (0u32..1 << (PLACES - 1)).filter(|places| places.count_ones() == 4);
+    let all: Vec<[bool; PLACES]> = fours
+        .map(|places| std::array::from_fn(|k| k > 0 && places >> (k - 1) & 1 == 1))
+        .take(count)
+        .collect();
+    assert!(
+        all.len() == count,
+        "more settings than eight places can mix"
+    );
+    all
+}
+
+/// What a test that fails in these places needs, by how their settings stand:
+/// one setting if one says it, or else each two that do.
+pub fn blamed(all: &[Setting], sets: &[[bool; PLACES]], failed: [bool; PLACES]) -> Vec<String> {
+    let ways: Vec<(usize, bool)> = (0..all.len())
+        .flat_map(|k| [(k, false), (k, true)])
+        .collect();
+    let holds = |with: &[(usize, bool)]| {
+        (0..PLACES).all(|p| with.iter().all(|&(k, on)| sets[k][p] == on) == failed[p])
+    };
+    let one: Vec<String> = ways
+        .iter()
+        .filter(|w| holds(&[**w]))
+        .map(|&(k, on)| all[k].said(on))
+        .collect();
+    if !one.is_empty() {
+        return one;
+    }
+    let mut two = Vec::new();
+    for (n, a) in ways.iter().enumerate() {
+        for b in &ways[n + 1..] {
+            if a.0 != b.0 && holds(&[*a, *b]) {
+                two.push(format!("{} and {}", all[a.0].said(a.1), all[b.0].said(b.1)));
+            }
+        }
+    }
+    two
 }
 
 /// A place file as Roblox gives it: a place, or a Roblox Archive around one.
@@ -157,6 +272,23 @@ impl Trial {
         upload_bytes(self.place.1, &file.write()?)
     }
 
+    /// Saves the test place with each setting as one of the eight places has
+    /// it, and gives the version's number.
+    pub fn save_mixed(
+        &self,
+        all: &[Setting],
+        sets: &[[bool; PLACES]],
+        place: usize,
+    ) -> Result<u64, String> {
+        let mut file = PlaceFile::read(&self.original)?;
+        for (setting, set) in all.iter().zip(sets) {
+            let i = file.dom.service(&setting.switch.service);
+            let (value, _) = &setting.values[set[place] as usize];
+            file.dom.instances[i].set(&setting.switch.name, value.clone());
+        }
+        upload_bytes(self.place.1, &file.write()?)
+    }
+
     /// Saves the test place back as it was, when the versions went to it;
     /// gives that version's number.
     pub fn finish(&self) -> Result<Option<u64>, String> {
@@ -187,6 +319,38 @@ mod tests {
             service: "Workspace".into(),
             name: "UseFixedSimulation".into()
         }));
+    }
+
+    #[test]
+    fn each_two_settings_meet_in_all_four_ways_and_none_is_set_like_another() {
+        let all = settings();
+        let sets = mixed(all.len());
+        for (n, a) in sets.iter().enumerate() {
+            for b in &sets[n + 1..] {
+                for (one, other) in [(false, false), (false, true), (true, false), (true, true)] {
+                    assert!((0..PLACES).any(|p| a[p] == one && b[p] == other));
+                }
+                assert!((0..PLACES).any(|p| a[p] == b[p]), "{a:?} {b:?}");
+            }
+        }
+        assert!(sets.iter().all(|s| !s[0]));
+    }
+
+    #[test]
+    fn the_places_a_test_fails_in_say_which_setting_it_was() {
+        let all = settings();
+        let sets = mixed(all.len());
+        for (k, setting) in all.iter().enumerate() {
+            for on in [false, true] {
+                let failed = sets[k].map(|s| s == on);
+                assert_eq!(blamed(&all, &sets, failed), [setting.said(on)]);
+            }
+        }
+        // Two of them together: they are among the few that fit.
+        let failed = std::array::from_fn(|p| sets[3][p] && !sets[20][p]);
+        let both = format!("{} and {}", all[3].said(true), all[20].said(false));
+        assert!(blamed(&all, &sets, failed).contains(&both));
+        assert_eq!(blamed(&all, &sets, [true; PLACES]), Vec::<String>::new());
     }
 
     #[test]

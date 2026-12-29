@@ -1,3 +1,4 @@
+--!optimize 2
 -- What Roblox's own types say of a wrong use: each by its own name, though here most of them are Luau's tables
 -- (`tests/standin/types.luau`). And the two that say what a cast skips, `RaycastParams` and `OverlapParams`.
 return function(I)

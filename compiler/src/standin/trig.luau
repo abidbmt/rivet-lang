@@ -1,3 +1,4 @@
+--!optimize 2
 --!nolint
 -- The C library's functions of 32-bit floats, which Roblox's CFrames go
 -- through (`tests/standin/math.luau`): now and then they round the last digit

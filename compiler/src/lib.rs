@@ -306,14 +306,19 @@ fn written(
 }
 
 /// The client's module with the program's stories (`luau::write_stories`),
-/// and their names in order; `None` when it has none.
+/// and their names in order, or those with `only` in their name; `None` when
+/// there are none.
 pub fn compile_stories(
     file: &SourceFile,
     level: Level,
+    only: Option<&str>,
 ) -> Result<Option<(luau::Luau, Vec<String>)>, Vec<Diagnostic>> {
     deep(|| {
         roblox::with(file.api().as_deref(), || {
-            let (program, _) = checked(file)?;
+            let (mut program, _) = checked(file)?;
+            if let Some(only) = only {
+                tests::keep_stories(&mut program, only);
+            }
             if program.stories.is_empty() {
                 return Ok(None);
             }
