@@ -77,7 +77,7 @@ What a row says is read, not tried, unless it says tried. "Out" means players ha
 | **SLIM, Roblox's far copies**: needs streaming, Team Create and a place saved at Roblox, and leaves out what is made while the game runs and whatever moves | speed | TRY with the trees, beside ours | `post 5025583 after 2026-12-28` |
 | **Twice the server for each player**: the first 100,000 hours a month are free, then $0.001 an hour ([page](https://create.roblox.com/docs/cloud-services/extended-services)) | speed | WAITS for a measured game that needs it | `on 2027-06-01` |
 | **How often and how much a server sends**: `Workspace.ReplicationFrequency`, only with the new replication | speed | WAITS: for Server Authority's games, ours send their own bytes | `live "Workspace.ReplicationFrequency"` |
-| **Steadier frames while a dense place streams in** | speed | NO: our places don't stream | `found "StreamingEnabled">true in examples` |
+| **Steadier frames while a dense place streams in** | speed | NO: six games' places don't stream. Those of the depot and the flight don't say so, and stream when they are built into a template that does; nobody has tested a player there | `found "StreamingEnabled">true in examples` |
 | **The weakest graphics level sees 500 studs, before 200**; levels 2 to 4 see 800, 1,200 and 1,600 ([post](https://devforum.roblox.com/t/4977292)) | speed, looks | TRY with the next film at a low level: count what is drawn, and look whether level 4 has shadows. [traps.md](../docs/guides/traps.md) saw none, Roblox's page says none below 4 | |
 
 ## For testing and making

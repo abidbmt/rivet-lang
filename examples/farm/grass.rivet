@@ -29,8 +29,9 @@ struct Tuft {
     foot: Vector3
     rest: CFrame
 
-    -- When it swings, against the others.
+    -- When it swings, against the others, and how the wind leans it now.
     swings: number
+    wind: Vector3 = Vector3.zero
 
     -- How far somebody has trodden it down, 0 to 1, and which way it lies.
     down: number = 0
@@ -308,7 +309,7 @@ client fn rises(tuft: Tuft, dt: number) -> bool {
     let size = one.size * Vector3(1, shrunk(tuft), 1)
     tuft.part.Size = from.Size * size
     tuft.rest = place_of(from, Stood(name: one.name, at: one.at, size: size)) - tuft.foot
-    tuft.part.CFrame = leaning(tuft, Vector3.zero)
+    tuft.part.CFrame = leaning(tuft, tuft.wind)
     tuft.trod = tuft.down > 0
     tuft.down = math.max(tuft.down - (if tuft.down > STAYS { SPRINGS } else { RISES }) * dt, 0)
     tuft.flat = math.max(tuft.flat - SPRINGS * dt, 0)
@@ -372,8 +373,9 @@ client fn blow() {
             continue
         }
 
+        tuft.wind = wind_at(tuft.foot, view.Position, tuft.swings, now)
         parts.push(tuft.part)
-        frames.push(leaning(tuft, wind_at(tuft.foot, view.Position, tuft.swings, now)))
+        frames.push(leaning(tuft, tuft.wind))
     }
 
     workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
@@ -517,9 +519,9 @@ test("what grows at the foot of a wall is flat under somebody who lies there, st
     expect(math.abs(stands - 1) < 0.001)
 }
 
--- How many tufts lie half down or more now, and how many are down at all.
+-- How many tufts were bent half down in the last four seconds, and how many are down at all.
 client remote fn lying() -> (int, int) {
-    (trodden.count(|tuft| tuft.down >= STAYS - 0.05), trodden.len())
+    (trodden.count(|tuft| tuft.down >= STAYS - 4 * RISES), trodden.len())
 }
 
 test("who walks through the grass leaves a track of it bent, and it is gone after a while") {
@@ -539,4 +541,49 @@ test("who walks through the grass leaves a track of it bent, and it is gone afte
     await task.wait(16)
     let (still, _) = await lying(ana)
     expect(still <= 2)
+}
+
+-- How many trodden tufts beyond `CLOSE` turn back in most of twenty frames, and how many there are.
+client remote fn trembling() -> (int, int) {
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? return (0, 0)
+    let far = trodden.filter(|tuft| (tuft.foot - eye).Magnitude > CLOSE * METRE)
+    var tops = far.map(|tuft| tuft.part.CFrame.UpVector)
+    var moves = far.map(|_| Vector3.zero)
+    var turns = far.map(|_| 0)
+
+    for _ in 1..20 {
+        await task.wait()
+
+        for (i, tuft) in far.enumerate() {
+            let top = tuft.part.CFrame.UpVector
+            let move = top - tops[i]
+
+            if move.Dot(moves[i]) < 0 {
+                turns[i] += 1
+            }
+
+            moves[i] = move
+            tops[i] = top
+        }
+    }
+
+    (turns.count(|times| times > 5), far.len())
+}
+
+test("trodden grass far off sways in the wind and doesn't tremble") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    let ahead = ahead_of(man.near.body.yaw)
+
+    -- Backwards, so that the track lies before the eye.
+    for i in 0..60 {
+        man.near.body.at = (Vector3(-5, 0, 33) + ahead * (18 - i * 0.3)) * METRE
+        await task.wait(0.05)
+    }
+
+    let (trembles, all) = await trembling(ana)
+    print("{trembles} of {all} trembled")
+    expect(all > 1 and trembles == 0)
 }

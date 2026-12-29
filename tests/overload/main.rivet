@@ -1,0 +1,282 @@
+-- The server with far more of a thing than a game has, in steps, until it breaks: loose crates, people, ropes, towers,
+-- fast shots, rays. Each test prints where it does, in one row from the least to the most, and
+-- `rivet test tests/overload --roblox --switches` says which of a place's settings moves that. README.md says more.
+
+let far = Vector3(3000, 500, 3000)
+
+fn part(at: Vector3, size: Vector3, free: bool = false) -> Part {
+    Part(
+        Size: size,
+        Position: at,
+        Anchored: not free,
+        TopSurface: .Smooth,
+        BottomSurface: .Smooth,
+        Parent: workspace,
+    )
+}
+
+fn floor(wide: number) -> Part {
+    part(far - Vector3(0, 2, 0), Vector3(wide, 4, wide))
+}
+
+-- What a server's frame costs, over so many of the clock's seconds.
+struct Load {
+    -- The game's seconds in one of the clock's: below 1 it doesn't keep up.
+    pace: number,
+    -- Frames a second.
+    frames: number,
+    -- Milliseconds of a frame that physics take, and that scripts do.
+    physics: number,
+    scripts: number,
+}
+
+fn load(over: number) -> Load {
+    let from = workspace.DistributedGameTime
+    let begun = os.clock()
+    var frames = 0
+    var physics = 0.0
+    var scripts = 0.0
+
+    while os.clock() - begun < over {
+        await task.wait()
+        frames += 1
+        physics += Stats.PhysicsStepTime * 1000
+        scripts += Stats.HeartbeatTime * 1000
+    }
+
+    let took = os.clock() - begun
+
+    Load(
+        pace: (workspace.DistributedGameTime - from) / took,
+        frames: frames / took,
+        physics: physics / frames,
+        scripts: scripts / frames,
+    )
+}
+
+fn row(what: string, numbers: [number]) {
+    print("{what}: {numbers.map(|n| string.format("%.4g", n)).join(", ")}")
+}
+
+-- One row for each thing that a load has, from the least to the most.
+fn rows(what: string, loads: [Load]) {
+    row("{what}, the game's seconds in one of the clock's", loads.map(|l| l.pace))
+    row("{what}, frames a second", loads.map(|l| l.frames))
+    row("{what}, ms of physics in a frame", loads.map(|l| l.physics))
+    row("{what}, ms of a frame's heartbeat", loads.map(|l| l.scripts))
+}
+
+test("loose crates fall on a heap: 250, 1000, 2500, 5000") {
+    let ground = floor(400)
+    let falling: [Load] = []
+    let lying: [Load] = []
+    let lost: [number] = []
+
+    for count in [250, 1000, 2500, 5000] {
+        let crates: [Part] = []
+
+        for i in 0..count - 1 {
+            let at = Vector3(i % 10 * 3 - 15, 4 + i // 100 * 3, i // 10 % 10 * 3 - 15)
+            crates.push(part(far + at, Vector3(2, 2, 2), free: true))
+        }
+
+        falling.push(await load(3))
+        await task.wait(3)
+        lying.push(await load(2))
+        lost.push(crates.count(|one| one.Parent == nil or one.Position.Y < far.Y - 1))
+
+        for one in crates {
+            one.Destroy()
+        }
+
+        await task.wait(0.5)
+    }
+
+    rows("crates fall", falling)
+    rows("crates lie", lying)
+    row("crates that fell through the floor", lost)
+    ground.Destroy()
+}
+
+test("towers of 10, 20, 40, 80 boxes stand") {
+    let ground = floor(400)
+    let leans: [number] = []
+
+    for (k, tall) in [10, 20, 40, 80].enumerate() {
+        let boxes: [Part] = []
+
+        for i in 1..tall {
+            boxes.push(part(far + Vector3(k * 80 - 200, i * 2 - 1, 0), Vector3(2, 2, 2), free: true))
+        }
+
+        await task.wait(5)
+        var most = 0.0
+
+        for (i, box) in boxes.enumerate() {
+            most = math.max(most, (box.Position - far - Vector3(k * 80 - 200, i * 2 - 1, 0)).Magnitude)
+        }
+
+        leans.push(most)
+    }
+
+    row("how far a tower's box moved in 5 seconds, at most", leans)
+    ground.Destroy()
+}
+
+test("a heavy block on a light one: 10, 100, 1000, 10000 times") {
+    let ground = floor(400)
+    let sinks: [number] = []
+
+    for (k, times) in [10, 100, 1000, 10000].enumerate() {
+        let at = far + Vector3(k * 40 - 100, 0, 0)
+        let light = part(at + Vector3(0, 1, 0), Vector3(2, 2, 2), free: true)
+        light.CustomPhysicalProperties = PhysicalProperties(0.01, 0.5, 0)
+        let heavy = part(at + Vector3(0, 3, 0), Vector3(2, 2, 2), free: true)
+        heavy.CustomPhysicalProperties = PhysicalProperties(math.min(0.01 * times, 100), 0.5, 0)
+        await task.wait(3)
+        sinks.push(3 - (heavy.Position.Y - at.Y))
+    }
+
+    row("studs that the heavy one sank", sinks)
+    ground.Destroy()
+}
+
+test("a rope of 10, 50, 200 links holds a weight") {
+    let long: [number] = []
+
+    for links in [10, 50, 200] {
+        let hook = part(far + Vector3(0, 400, 0), Vector3(1, 1, 1))
+        var last = hook
+        let all: [Part] = []
+
+        for i in 1..links {
+            let link = part(far + Vector3(0, 400 - i, 0), Vector3(0.4, 0.8, 0.4), free: true)
+
+            let _ = BallSocketConstraint(
+                Attachment0: Attachment(Position: Vector3(0, -0.5, 0), Parent: last),
+                Attachment1: Attachment(Position: Vector3(0, 0.5, 0), Parent: link),
+                Parent: link,
+            )
+
+            all.push(link)
+            last = link
+        }
+
+        let weight = part(last.Position - Vector3(0, 2, 0), Vector3(3, 3, 3), free: true)
+
+        let _ = BallSocketConstraint(
+            Attachment0: Attachment(Position: Vector3(0, -0.5, 0), Parent: last),
+            Attachment1: Attachment(Position: Vector3(0, 1.5, 0), Parent: weight),
+            Parent: weight,
+        )
+
+        let was = hook.Position.Y - weight.Position.Y
+        await task.wait(5)
+        long.push((hook.Position.Y - weight.Position.Y) / was)
+        weight.Destroy()
+        hook.Destroy()
+
+        for one in all {
+            one.Destroy()
+        }
+    }
+
+    row("how many times its length the rope is after 5 seconds", long)
+}
+
+test("a wall stops what flies: 200, 800, 3200, 12800 studs a second") {
+    let stops: [number] = []
+
+    for speed in [200, 800, 3200, 12800] {
+        let wall = part(far + Vector3(0, 15, 60), Vector3(80, 60, 1))
+        let flies: [Part] = []
+
+        for i in 1..20 {
+            let one = part(far + Vector3(i * 3 - 31, 15, 0), Vector3(1, 1, 1), free: true)
+            one.AssemblyLinearVelocity = Vector3(0, 0, speed)
+            flies.push(one)
+        }
+
+        await task.wait(0.8)
+        stops.push(flies.count(|one| one.Parent != nil and one.Position.Z - far.Z < 60))
+        wall.Destroy()
+
+        for one in flies {
+            one.Destroy()
+        }
+    }
+
+    row("of 20, stopped", stops)
+}
+
+test("people walk about: 10, 40, 100") {
+    let ground = floor(400)
+    let man = (await Players.CreateHumanoidModelFromDescriptionAsync(HumanoidDescription(), .R15))!
+    let walking: [Load] = []
+    let gone: [number] = []
+
+    for count in [10, 40, 100] {
+        let all: [Model] = []
+
+        for i in 0..count - 1 {
+            let one = man.Clone()!
+            one.PivotTo(CFrame(far + Vector3(i % 10 * 8 - 40, 4, i // 10 * 8 - 40)))
+            one.Parent = workspace
+            all.push(one)
+        }
+
+        await task.wait(1)
+        let from = all.map(|one| one.GetPivot().Position)
+
+        for (i, one) in all.enumerate() {
+            let body = (one.FindFirstChildOfClass("Humanoid") as? Humanoid)!
+            body.Move(Vector3(math.cos(i), 0, math.sin(i)))
+        }
+
+        walking.push(await load(3))
+        var studs = 0.0
+
+        for (i, one) in all.enumerate() {
+            studs += (one.GetPivot().Position - from[i]).Magnitude
+        }
+
+        gone.push(studs / count)
+
+        for one in all {
+            one.Destroy()
+        }
+
+        await task.wait(0.5)
+    }
+
+    rows("people walk", walking)
+    row("studs that one of them went", gone)
+    ground.Destroy()
+}
+
+test("20,000 rays into 100, 1000, 10000 parts") {
+    let takes: [number] = []
+    let parts: [Part] = []
+
+    for count in [100, 1000, 10000] {
+        while parts.len() < count {
+            let i = parts.len()
+            parts.push(part(far + Vector3(i % 100 * 5, 300 + i // 2500 * 8, i // 100 % 25 * 5), Vector3(4, 4, 4)))
+        }
+
+        await task.wait(0.5)
+        let begun = os.clock()
+
+        for i in 1..20000 {
+            let _ = workspace.Raycast(far + Vector3(i % 490, 360, i % 120), Vector3(0, -80, 0))
+        }
+
+        takes.push((os.clock() - begun) * 1000)
+    }
+
+    row("ms for 20,000 rays", takes)
+
+    for one in parts {
+        one.Destroy()
+    }
+}

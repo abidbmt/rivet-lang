@@ -128,7 +128,8 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
     var open = 0
     let on_wall: [int: bool] = [:]
 
-    for _ in 1..900 {
+    -- Whoever stands before the farm may hold out for a minute: 40 seconds of the plan are watched, whenever it comes.
+    while evening.clock < math.min((decided ?? 1000) + 40, 200) {
         await task.wait(0.1)
 
         -- First those who stand before the farm have to go, also the last of them who runs back to it.

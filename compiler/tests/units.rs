@@ -341,6 +341,16 @@ fn baseplate_top_is_at_zero() {
     assert!(part.get("Position").is_none());
 }
 
+/// Signals wait for the end of what runs, as the language promises. A place
+/// file that doesn't say so gets signals that run at once.
+#[test]
+fn a_bare_place_has_deferred_signals() {
+    use rivet::place::{Dom, Value};
+    let dom = Dom::read(&rivet::project::baseplate().write().unwrap()).unwrap();
+    let workspace = &dom.instances[dom.child_of_class(None, "Workspace").unwrap()];
+    assert_eq!(workspace.get("SignalBehavior2"), Some(&Value::Enum(2)));
+}
+
 /// A place made without a template says how it is lit, as the owner's does:
 /// without that, nothing in it threw a shadow, and its sun had a quarter of
 /// the light.

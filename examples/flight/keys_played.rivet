@@ -30,6 +30,10 @@ struct Seen {
         number.parse(string.match(self.says["right"] ?? "", "(%-?%d+) ft") ?? "") ?? error("nothing says how it climbs")
     }
 
+    fn flares(self) -> number {
+        number.parse(string.match(self.says["gun"] ?? "", "FLARES (%d+)") ?? "") ?? error("nothing says how many flares are left")
+    }
+
     -- Where the nose points, in degrees from north.
     fn heading(self) -> number {
         number.parse(string.match(self.says["right"] ?? "", "(%d+)°") ?? "") ?? error("nothing says where it points")
@@ -256,4 +260,24 @@ test("power, the air brake, the gun and a new start do what they say") {
     release(ana, .W)
     expect(string.find(warned, "by itself") == nil)
     expect(string.find(warned, "INTO THE SEA") != nil or string.find(warned, "HIT THE GROUND") != nil)
+}
+
+test("a tap on the flares key throws one, whenever it comes, and held it throws four a second") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let flares = (await seen(ana)).flares()
+
+    for i in 1..6 {
+        press(ana, .One)
+        await task.wait(0.4 + i / 50)
+    }
+
+    let tapped = (await seen(ana)).flares()
+    expect(flares - tapped == 6)
+    hold(ana, .One)
+    await task.wait(2)
+    release(ana, .One)
+    await task.wait(0.3)
+    let held = tapped - (await seen(ana)).flares()
+    expect(held >= 7 and held <= 9)
 }
