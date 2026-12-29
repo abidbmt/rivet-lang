@@ -126,3 +126,4 @@ if '--lines' in sys.argv:
 # One at a time: `rivet test` runs its tests side by side already.
 found = [one(number) for number in numbers]
 print(f'{sum(found)} of {len(found)} found')
+sys.exit(not all(found))

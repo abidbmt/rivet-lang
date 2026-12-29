@@ -1584,7 +1584,8 @@ struct RivetViewer[N, O, E] {
     -- Since which step of the server they wait, or 0.
     asked: int = 0
 
-    -- When a message came last, and how many steps at a time their machine sends.
+    -- Whether anything came from their side yet, when a message came last, and how many steps at a time their machine sends.
+    listens: bool = false
     heard_at: int = 0
     lump: int = 1
     count: int = 0
@@ -1998,6 +1999,7 @@ pub struct Host[N, O, K, H, E] {
     -- A player's hands, as their client sent them.
     fn hear(self, player: Player, data: string) {
         let viewer = self.viewer_of(player) ?? return
+        viewer.listens = true
         viewer.messages += 1
 
         if viewer.messages > 150 {
@@ -2710,7 +2712,7 @@ pub struct Host[N, O, K, H, E] {
             said: viewer.said,
         )
 
-        let news = viewer.news.len() + viewer.gone.len() + viewer.said.len() > 0
+        let news = viewer.count == 0 or viewer.news.len() + viewer.gone.len() + viewer.said.len() > 0
 
         if news {
             viewer.count += 1
@@ -2729,6 +2731,13 @@ pub struct Host[N, O, K, H, E] {
         }
 
         if not even or (news and viewer.moving.len() == 0) {
+            return
+        }
+
+        -- Until their side has said a word it may not listen yet. Roblox throws away what comes loosely before that, with a
+        -- red line for each. What comes the sure way waits for them, and there has been one.
+        if not viewer.listens {
+            viewer.moving = []
             return
         }
 

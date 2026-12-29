@@ -43,7 +43,7 @@ After the last of it nothing more is lost. A second and twice the way there and 
 
 1. Run the seed again: `--seed` cuts it down to what it takes.
 2. Repair the library, with a short game in `short/` that fails without the repair.
-3. A mistake in `../act-at-once/library_mistakes.py` that undoes the repair shows that the short game finds it.
+3. A mistake in `../act-at-once/library_mistakes.py` that undoes the repair shows that the short game finds it. Each night `.github/workflows/planted.yml` plants them all, and fails with the ones that no test sees any more.
 
 `KNOWN` in `games/main.rivet` names the kinds of faults that are left out while they are open. `--all` leaves nothing out.
 

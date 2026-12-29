@@ -1,6 +1,7 @@
 """Plants one mistake at a time in framework/act.rivet, and says which test finds it.
 
     python3 tests/act-at-once/library_mistakes.py [numbers]    # all of them: about 10 minutes
+    python3 tests/act-at-once/library_mistakes.py 2/4          # the second quarter of them
     python3 tests/act-at-once/library_mistakes.py --lines      # only whether the library has each one's line
 
 Each is tried on the library's own tests (`edges`), the programs that must stop (`stops`), the faults it
@@ -189,6 +190,7 @@ MISTAKES = [
     ('a car drives on as somebody','            track.shows = -1\n            self.runs.remove(thing.id)\n        }\n\n        if track.runs_on {','            track.shows = -1\n        }\n\n        if track.runs_on {'),
     ('a hang is not made up for','self.takes * RATE < SPARE','false'),
     ('made up for however slow','self.takes * RATE < SPARE','true'),
+    ('told loosely before they listen','        if not viewer.listens {','        if false {'),
 ]
 
 
@@ -233,7 +235,12 @@ def one(number):
     return False
 
 
-numbers = [int(n) for n in sys.argv[1:] if n != '--lines'] or range(len(MISTAKES))
+asked = [n for n in sys.argv[1:] if n != '--lines']
+if asked and '/' in asked[0]:
+    part, parts = map(int, asked[0].split('/'))
+    numbers = range(part - 1, len(MISTAKES), parts)
+else:
+    numbers = [int(n) for n in asked] or range(len(MISTAKES))
 for number in numbers:
     if MISTAKES[number][1] not in LIBRARY:
         sys.exit(f'framework/act.rivet no longer has the line of the mistake `{MISTAKES[number][0]}`: point {__file__} to where it is now')
@@ -242,3 +249,4 @@ if '--lines' in sys.argv:
 with ThreadPoolExecutor(3) as pool:
     found = list(pool.map(one, numbers))
 print(f'{sum(found)} of {len(found)} found')
+sys.exit(not all(found))

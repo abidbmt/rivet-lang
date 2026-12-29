@@ -38,7 +38,7 @@ PASSED = ("success", "skipped", "neutral")
 # How long to wait for the checks to end.
 WAIT = 30 * 60
 # Each night's hunts take an hour or more, on whatever main's newest commit is, and say nothing of that commit.
-NO_CHECK = ("random", "act", "broken", "otherwise")
+NO_CHECK = ("random", "act", "broken", "otherwise", "planted")
 
 
 def api(method, path, body=None):

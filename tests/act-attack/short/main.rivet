@@ -1927,3 +1927,33 @@ test("a server that stood still makes up for it, unless its steps take too long,
         expect(if takes < 0.005 { did == frames + 60 and off <= 1 and r.screen.backs == backs } else { did < frames + 55 })
     }
 }
+
+test("nothing that may be lost is sent to a player whose side hasn't said a word yet") {
+    let ana = await join("Ana")
+
+    for things in [0, 1] {
+        let server = host(rules(|one, _| { one.near.x += 1 }))
+        var (sure, loose) = (0, 0)
+        server.show = |_, _| { sure += 1 }
+        server.newest = |_, _| { loose += 1 }
+        server.join(ana)
+
+        for _ in 1..things {
+            let _ = server.add()
+        }
+
+        for _ in 1..300 {
+            server.turn()
+        }
+
+        print("{things} things: {sure} that wait for her, {loose} that don't")
+        expect(sure > 0 and loose == 0)
+        server.hear(ana, "")
+
+        for _ in 1..10 {
+            server.turn()
+        }
+
+        expect(loose >= 4)
+    }
+}
