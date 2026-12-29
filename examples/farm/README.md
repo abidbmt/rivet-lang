@@ -31,6 +31,7 @@ What the bots do, each with its test in battle.rivet:
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
 | [known.rivet](known.rivet) | Whom a player's machine is told of: enemies they see, hear, or may see in a moment |
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
+| [why.rivet](why.rivet), [asked.rivet](asked.rivet), [fights.rivet](fights.rivet) | Why a bot fell, in words, from what each saw, heard, meant and hit, written down where somebody asks; and fights of bots alone, for [tools/fights.py](../../tools/fights.py) |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
 | [holding.rivet](holding.rivet) | What the fight is for: the side with more men in the farm holds it, and three minutes of that win |
@@ -77,6 +78,7 @@ Each line names what asks it. The first four are asked in every frame of every t
 | Nobody vanishes before a player's eyes because another player joins | [sides.rivet](sides.rivet) |
 | A change of magazine that a climb breaks off goes on after it | [played.rivet](played.rivet) |
 | Behind the black of a game that still loads nobody walks or fires, and nobody fires at them | [bots.rivet](bots.rivet) |
+| The same start gives the same fight of bots, down to the last bullet | [plays.rs](../../compiler/tests/plays.rs), with [fights.rivet](fights.rivet) |
 
 And what is measured, with numbers of December 2026 that a measurement may correct, never a wish to pass:
 

@@ -1,0 +1,129 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use asked.{answers, name_of}
+use bots.{begin_with, bots, keeps_on}
+use harm.{hits}
+use numbers.{METRE, numbers}
+use why.{fallen_ones, lines, writes}
+
+-- Fights of bots alone. `tools/fights.py` plays many of them, each with another luck, and says what a number changes, why
+-- somebody fell, and what would have been.
+
+fn middle(list: [number]) -> number {
+    list.sort(|a, b| a < b)
+    if list.len() == 0 { 0 } else { list[(list.len() + 1) // 2] }
+}
+
+-- All that a fight is in this step, to the last bit, as one number.
+let bits = buffer.create(8)
+
+fn mix(sum: number, value: number) -> number {
+    buffer.writef64(bits, 0, value)
+    let low = bit32.bxor(sum, buffer.readu32(bits, 0))
+    bit32.bxor(bit32.lrotate(low, 13) * 5 % 2 ^ 32, buffer.readu32(bits, 4))
+}
+
+fn sum_of() -> number {
+    var sum = 0.0
+
+    for man in arena.at.all {
+        let near = man.near
+        let at = near.body.at
+
+        for value in [man.id, at.X, at.Y, at.Z, near.body.yaw, near.body.pitch, near.body.crouch, near.body.prone, man.kept().health, man.own().rifle.shots] {
+            sum = mix(sum, value)
+        }
+    }
+
+    sum
+}
+
+-- From the start on the same each time, for the same luck and the same numbers: `SUM` says so for each second.
+test fn begin(luck: int, turned: fn()) {
+    turned()
+    begin_with(luck)
+    writes = true
+
+    arena.after.push(|tick| {
+        if tick % RATE == 0 {
+            print("SUM {tick // RATE} {string.format("%08x", sum_of())}")
+        }
+    })
+}
+
+-- One fight, counted. `turned` changes the numbers it goes by.
+test fn fight(luck: int, seconds: number, turned: fn() = || {}) {
+    begin(luck, turned)
+    await task.wait(seconds)
+    writes = false
+    let side = |id: int| arena.at.thing(id)?.near.side
+    let lives: [number] = []
+    let began: [int: int] = [:]
+
+    for fell in fallen_ones {
+        lives.push((fell.tick - (began[fell.who] ?? 0)) / RATE - (if began[fell.who] == nil { 0 } else { numbers.fighting.back_in }))
+        began[fell.who] = fell.tick
+    }
+
+    let killed = hits.filter(|hit| hit.dead)
+    print("ROW falls {fallen_ones.len()}")
+    print("ROW life {middle(lives)}")
+    print("ROW metres {middle(killed.map(|hit| hit.far / METRE))}")
+    print("ROW shots {lines.count(|line| line.what is .Fired)}")
+    print("ROW south {killed.count(|hit| side(hit.of) == .South)}")
+    expect(bots.len() == numbers.fighting.a_side * 2 and arena.at.tick > seconds * RATE / 2)
+}
+
+-- One fight, and why each fell who did.
+test fn why(luck: int, seconds: number) {
+    begin(luck, || {})
+    await task.wait(seconds)
+    writes = false
+
+    for fell in fallen_ones {
+        print("FELL {fell.tick / RATE} {fell.who} {name_of(fell.who)}")
+
+        for asked in answers(fell) {
+            print("ASKED {asked.question}|{asked.answer}")
+        }
+    }
+}
+
+-- The same fight up to a step, and with another luck from there on. Whether `who` falls in the ten seconds after it, and
+-- with `keeps` he doesn't change his mind in them.
+test fn if_he(luck: int, from: int, who: int, after: int, keeps: bool) {
+    begin(luck, || {})
+
+    arena.after.push(|tick| {
+        if tick == from {
+            print("AT {string.format("%08x", sum_of())}")
+            begin_with(after)
+
+            if keeps {
+                keeps_on[who] = from + 10 * RATE
+            }
+        }
+    })
+
+    while arena.at.tick < from + 10 * RATE {
+        await task.wait()
+    }
+
+    print("FALLS {fallen_ones.any(|fell| fell.who == who and fell.tick > from)}")
+}
+
+-- `tools/fights.py` puts its own in the place of these.
+test("a fight of bots, counted") {
+    await fight(1, 12)
+}
+
+test("whoever falls, one can ask why") {
+    await why(7, 24)
+    expect(fallen_ones.len() > 2)
+    expect(fallen_ones.all(|fell| answers(fell).all(|asked| asked.answer != "")))
+}
+
+test("a fight goes on another way from a step on, and who is told to keeps his mind") {
+    await if_he(1, 5 * RATE, 1, 2, true)
+    expect(keeps_on.len() == 1)
+}

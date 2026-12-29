@@ -53,3 +53,43 @@ fn games_play_themselves_without_a_fault() {
         );
     }
 }
+
+/// What the farm says of a fight of its bots, a number for each second.
+fn sums(only: &str) -> Vec<String> {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(["test", "examples/farm", "--verbose", "--only", only])
+        .current_dir(repo())
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{said}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    said.lines()
+        .filter_map(|line| line.trim().strip_prefix("SUM "))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `tools/fights.py` stands on it: asking why a bot fell, many fights with
+/// the same lucks, and what would have been.
+#[test]
+fn the_same_start_gives_the_same_fight() {
+    let one = sums("whoever falls, one can ask why");
+    let again = sums("whoever falls, one can ask why");
+    assert!(one.len() >= 20 && one.len() == again.len(), "{one:?}");
+
+    if let Some(at) = (0..one.len()).find(|&i| one[i] != again[i]) {
+        panic!(
+            "the same start gives another fight from second {} on: a bot's step reads the clock, \
+             goes through a table by its own order, or draws from a `Random` that `begin_with` \
+             in examples/farm/bots.rivet doesn't begin",
+            at + 1
+        );
+    }
+
+    let other = sums("a fight of bots, counted");
+    assert_ne!(one[..other.len()], other[..], "another luck, another fight");
+}

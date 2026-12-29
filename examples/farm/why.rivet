@@ -1,0 +1,75 @@
+use rivet.shapes.{Part}
+
+-- What each soldier saw, heard, meant and hit, so that one can ask afterwards why somebody fell (asked.rivet). Only while
+-- `writes` is on: a server plays on for days.
+
+pub enum Wrote {
+    -- Something moved there that he hasn't made out yet, so many metres away.
+    Moved(far: number)
+    Saw(far: number)
+    Lost
+    HeardShot
+    HeardSteps(far: number)
+
+    -- Whom he fights from now on.
+    Minds
+
+    -- Where he goes now, or what he does there, and why.
+    Goes(why: string)
+    Fired(number: int, seen: bool)
+    Hit(number: int, part: Part, far: number, dead: bool)
+}
+
+-- `of`: whom it is about, or 0. For a hit it is who fired.
+pub struct Line {
+    tick: int
+    who: int
+    of: int
+    what: Wrote
+}
+
+-- What somebody knew of whoever shot one of his side, as that one fell.
+pub struct Look {
+    who: int
+    sees: bool
+    minds: bool
+
+    -- What stands between, or nothing, and whether he looks that way.
+    behind: string
+    ahead: bool
+}
+
+pub struct Fell {
+    tick: int
+    who: int
+    by: int
+
+    -- How he was as he fell: "stood", "knelt" or "lay".
+    was: string
+
+    -- Of all who stood of his side, himself first.
+    looks: [Look]
+}
+
+pub var writes = false
+pub let lines: [Line] = []
+pub let fallen_ones: [Fell] = []
+
+pub fn write(tick: int, who: int, of: int, what: Wrote) {
+    if writes {
+        lines.push(Line(tick: tick, who: who, of: of, what: what))
+    }
+}
+
+-- The last line that is so.
+pub fn last_line(is_it: fn(Line) -> bool) -> Line? {
+    for back in 0..lines.len() - 1 {
+        let line = lines[lines.len() - back]
+
+        if is_it(line) {
+            return line
+        }
+    }
+
+    nil
+}
