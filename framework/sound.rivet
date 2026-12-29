@@ -583,6 +583,9 @@ struct RivetSteady {
     walls: number = 0
     seen: number? = nil
     looks: number = -math.huge
+
+    -- Whether its file was there, so that it plays.
+    begun: bool = false
 }
 
 client let ear = AudioListener(AudioInteractionGroup: "Rivet")
@@ -950,7 +953,6 @@ pub client fn keep(recording: Recording, place: (fn() -> Vector3?)? = nil, loud:
         voice.player.LoopRegion = NumberRange(from, to)
     }
 
-    voice.player.Play(nil)
     going.push(RivetSteady(kept: kept, voice: voice))
     kept
 }
@@ -1226,6 +1228,17 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
         voice.player.Destroy()
         voice.place?.Destroy()
         return false
+    }
+
+    -- Told to play before its file is there, Roblox tries again every frame and writes each time into its log that it can't:
+    -- 1,483 times for the wind and the leaves of the farm, in the app on 29 December 2026.
+    if not it.begun {
+        if not voice.player.IsReady {
+            return true
+        }
+
+        voice.player.Play(nil)
+        it.begun = true
     }
 
     let recording = kept.recording
