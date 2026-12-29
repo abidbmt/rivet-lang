@@ -1,0 +1,82 @@
+name: otherwise
+
+# The games' own tests with other luck and in another order, and at other machines: 30 frames a second, a small screen, a
+# player who asked Roblox for less movement. Each night, since a pull request has them once, always the same way. On
+# 2026-12-29 a second luck failed in 6 of 606 tests: one of them was the game's fault, five looked a moment too early.
+# How to run one here: docs/guides/testing.md, "Other luck, another order, another machine".
+on:
+  schedule:
+    - cron: "10 1 * * *"
+  workflow_dispatch:
+    inputs:
+      luck:
+        description: "Which luck and order, a number. The day's by itself"
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 1
+
+jobs:
+  # Its name is in NO_CHECK of tools/land.py: nobody who merges waits for it.
+  otherwise:
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [farm, evening, road, crypt, depot, racer, flight]
+        how: [luck, machine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Check out the branch
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: The compiler as main last built it
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-games-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-games-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        run: sh tools/kept.sh take >> "$GITHUB_ENV"
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      - name: The rivet command
+        working-directory: compiler
+        run: cargo build
+
+      - name: The game's tests
+        shell: bash
+        env:
+          HOW: ${{ matrix.how }}
+          GAME: ${{ matrix.game }}
+          LUCK: ${{ inputs.luck }}
+        run: |
+          luck=${LUCK:-$(( $(date +%s) / 86400 ))}
+          if [ "$HOW" = luck ]; then
+            set -- RIVET_LUCK="$luck" RIVET_ORDER="$luck"
+          else
+            set -- RIVET_PLAYER=frames=30,screen=844x390,calm
+          fi
+          echo "The same here: $* rivet test examples/$GAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          env "$@" compiler/target/debug/rivet test "examples/$GAME"

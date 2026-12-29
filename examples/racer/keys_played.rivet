@@ -150,9 +150,11 @@ test("each key does to the car what it says, and the player sees and hears it") 
     let down = int.parse((await seen(ana)).gear) ?? 0
     assert(up > down, "X and Z leave the gears at {up} and {down}")
 
-    -- The arrow keys drive and brake too.
+    -- The arrow keys drive and brake too, on the road again: a car in the air has no brakes.
+    press(ana, .R)
+    await task.wait(0.5)
     hold(ana, .Up)
-    await task.wait(0.8)
+    await task.wait(2)
     release(ana, .Up)
     let quick = await seen(ana)
     hold(ana, .Down)

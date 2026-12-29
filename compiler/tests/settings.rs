@@ -1,5 +1,6 @@
 //! What each player sets for themselves, `rivet.settings`: `tests/settings/` changes
-//! every kind of row and comes back to it, near the server and far from it.
+//! every kind of row and comes back to it, near the server and far from it. And the
+//! machine they sit at, `$RIVET_PLAYER`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -48,4 +49,42 @@ fn each_row_changes_the_game_and_is_kept() {
 #[test]
 fn far_from_the_server() {
     passes(&["--ping", "150", "--loss", "2"]);
+}
+
+#[test]
+fn a_player_sits_at_the_machine_that_was_asked_for() {
+    let said = |machine: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .args(["test", "tests/settings", "--verbose", "--only"])
+            .arg("a player's screen, frames and wish")
+            .current_dir(repo())
+            .env("RIVET_LUAU", luau_binary())
+            .env("RIVET_PLAYER", machine)
+            .output()
+            .unwrap();
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        )
+    };
+    for (machine, line) in [
+        (
+            "",
+            "1280 x 720, about 60 frames a second, less movement: false",
+        ),
+        (
+            "frames=30, screen=844x390, calm",
+            "844 x 390, about 30 frames a second, less movement: true",
+        ),
+        (
+            "frames=20",
+            "1280 x 720, about 20 frames a second, less movement: false",
+        ),
+        ("frames=0", "and not `frames=0`"),
+        ("slow", "and not `slow`"),
+    ] {
+        let said = said(machine);
+        assert!(said.contains(line), "{machine}: {said}");
+    }
 }

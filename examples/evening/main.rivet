@@ -26,7 +26,7 @@ arena.before = |tick| pass(tick)
 
 client {
     screen.drawn = |dt| {
-        draw_country()
+        draw_country(dt)
         draw_truck(dt)
         draw_others(dt)
         find_leader()

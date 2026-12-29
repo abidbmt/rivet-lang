@@ -330,6 +330,7 @@ pub fn task_file_with(
         Ok(Ok(n)) => format!("rivet_s.luck, rivet_s.late = {n}, {} ", n % 60 * 37 % 60),
         _ => String::new(),
     };
+    let luck = luck + &played_on(&std::env::var("RIVET_PLAYER").unwrap_or_default());
     format!(
         "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{luck}{head}{with}local {} = {} return rivet_s.run(function() {text}end)\n",
         names.join(", "),
@@ -1015,6 +1016,29 @@ fn run_file_using(
 pub const DIED: &str = "Luau itself stopped here";
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The machine that each player of a test sits at, from `$RIVET_PLAYER`, such as
+/// `frames=30,screen=844x390,calm`: nothing for what isn't said.
+fn played_on(said: &str) -> String {
+    let mut sets = String::new();
+    for one in said.split(',').map(str::trim).filter(|one| !one.is_empty()) {
+        let number = |text: &str| text.parse::<u32>().ok().filter(|n| *n > 0);
+        let set = match one.split_once('=') {
+            Some(("frames", n)) => number(n).map(|n| format!("every = {}, ", (60 / n).max(1))),
+            Some(("screen", size)) => size.split_once('x').and_then(|(x, y)| {
+                Some(format!("screen = {{ {}, {} }}, ", number(x)?, number(y)?))
+            }),
+            None if one == "calm" => Some("calm = true, ".to_string()),
+            _ => None,
+        };
+        let how = "RIVET_PLAYER is frames=30, screen=844x390, calm, or some of them with commas";
+        sets += &set.unwrap_or_else(|| panic!("{how}, and not `{one}`"));
+    }
+    if sets.is_empty() {
+        return sets;
+    }
+    format!("rivet_s.machine = {{ {sets}}} ")
+}
 
 /// Runs each test of a module of tests on Roblox (`luau::write_roblox_tests`)
 /// on the stand-in, each in a Luau of its own: a passing or failing test, or

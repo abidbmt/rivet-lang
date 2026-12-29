@@ -36,6 +36,8 @@ struct Other {
 
 -- How far the frames of a replay were from the fight: in metres, in degrees.
 struct Off {
+    -- Steps between two frames of the fight: one on a screen with 60 of them a second, two with 30.
+    apart: [number] = []
     eye: [number] = []
     eye_turned: [number] = []
     gun: [number] = []
@@ -197,6 +199,7 @@ fn held_against(replay: [Frame], fight: [Frame], off: Off = Off()) -> Off {
         }
 
         let share = (now.moment - was.moment) / (next.moment - was.moment)
+        off.apart.push(next.moment - was.moment)
 
         let note = |now: CFrame, was: CFrame, next: CFrame, far: [number], turned: [number]| {
             let (metres, degrees) = between(now, was.Lerp(next, share))
@@ -238,9 +241,16 @@ fn told(off: Off) -> string {
 }
 
 -- 95 of 100 frames as they were: the eye within 3 cm, the gun within 1.5 cm, both within so many degrees, and the
--- others within a hand's width.
+-- others within a hand's width. All of it at 60 frames a second. With fewer, less is known of what lay between two,
+-- and least of the others: a chest goes up and down in each stride.
 fn is_exact(off: Off, turned: number) -> bool {
-    of_100(off.eye, 95) < 0.03 and of_100(off.eye_turned, 95) < turned and of_100(off.gun, 95) < 0.015 and of_100(off.gun_turned, 95) < turned and of_100(off.others, 95) < 0.085
+    let more = math.max(of_100(off.apart, 50), 1)
+    of_100(off.eye, 95) < 0.03 * more and of_100(off.eye_turned, 95) < turned * more and of_100(off.gun, 95) < 0.015 * more and of_100(off.gun_turned, 95) < turned * more and of_100(off.others, 95) < 0.085 * more * more
+}
+
+-- How many seconds of the fight were held against the replay.
+fn seconds(off: Off) -> number {
+    off.eye.len() * of_100(off.apart, 50) / RATE
 }
 
 -- A new life of so many seconds, which an enemy's two rounds end then. Whether nobody else ended it before.
@@ -289,7 +299,7 @@ test("a replay shows what the screen showed") {
     let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
     let again = await models_again(ana)
     print("{told(off)}; {again} new models at once")
-    expect(off.eye.len() > 400 and is_exact(off, 0.1))
+    expect(seconds(off) > 6.5 and is_exact(off, 0.1))
     expect(again <= 3)
 }
 

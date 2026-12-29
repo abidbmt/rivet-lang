@@ -1,0 +1,22 @@
+-- The machine that a test's player sits at, which `$RIVET_PLAYER` sets: `compiler/tests/settings.rs` reads what this prints.
+
+client var frames = 0
+
+client {
+    on RunService.RenderStepped {
+        frames += 1
+    }
+}
+
+client remote fn machine() -> (Vector2, bool, int) {
+    let before = frames
+    await task.wait(2)
+    (workspace.CurrentCamera!.ViewportSize, GuiService.ReducedMotionEnabled, math.round((frames - before) / 20) * 10)
+}
+
+test("a player's screen, frames and wish for less movement are those that were asked for") {
+    let ana = await join("Ana")
+    let (screen, calm, each) = await machine(ana)
+    print("{screen.X} x {screen.Y}, about {each} frames a second, less movement: {calm}")
+    expect(each > 0)
+}

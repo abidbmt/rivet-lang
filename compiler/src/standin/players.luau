@@ -809,8 +809,10 @@ return function(S, options)
 		SetFaceNormals = nothing, SetFaceUVs = nothing, SetNormal = nothing, ResetNormal = nothing,
 		SetColor = nothing, SetColorAlpha = nothing, SetUV = nothing,
 	}
+	-- What `$RIVET_PLAYER` says of the machines that the players sit at.
+	local MACHINE = S.machine or {}
 	-- The screen a test player looks at, with Roblox's top bar over it.
-	local SCREEN, BAR = Vector2.new(1280, 720), 58
+	local SCREEN, BAR = Vector2.new(table.unpack(MACHINE.screen or { 1280, 720 })), 58
 
 	-- From half a stud ahead of the camera, as Roblox's (asked of 0.751,
 	-- 2026-12-24). While a test presses an `Aim`, the ray goes to where the
@@ -1179,7 +1181,7 @@ return function(S, options)
 			input.TouchEnabled, input.GamepadEnabled, input.VREnabled = false, false, false
 			rec[methods.GetService(game, "VRService")].props.VREnabled = false
 			rec[methods.GetService(game, "GuiService")].props.ViewportDisplaySize = S.Enum.DisplaySize.Medium
-			rec[methods.GetService(game, "GuiService")].props.ReducedMotionEnabled = false
+			rec[methods.GetService(game, "GuiService")].props.ReducedMotionEnabled = MACHINE.calm == true
 		end)
 		return side
 	end
@@ -1264,6 +1266,11 @@ return function(S, options)
 				end
 				return
 			end
+		end
+		-- A machine with 30 frames a second: every second one of the server's, with the time of both.
+		if MACHINE.every ~= nil and side.started and (I.frame() - side.began) % MACHINE.every ~= 0 then
+			side.untold = (side.untold or 0) + FRAME
+			return
 		end
 		S.early = true
 		local early = side.early
