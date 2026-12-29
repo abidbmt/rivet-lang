@@ -16,6 +16,8 @@ mod beside;
 mod draw;
 mod fit;
 mod flies;
+mod height;
+mod mirror;
 mod scene;
 mod shapes;
 mod stack;

@@ -506,7 +506,7 @@ fn read_line(line: &str, s: &mut Scene) {
         "Y" => {
             let n = numbers(f[2]);
             s.lamps.push(Lamp {
-                spot: f[1] == "SpotLight",
+                spot: f[1] != "PointLight",
                 at: three(&n),
                 way: three(&n[3..]),
                 range: n[6],
@@ -597,16 +597,9 @@ fn read_line(line: &str, s: &mut Scene) {
     }
 }
 
-/// From how a colour is written to how much light it is.
+/// From how a colour is written to how much light it is. Roblox takes its square.
 pub fn linear(c: Vec3) -> Vec3 {
-    let one = |v: f32| {
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    Vec3::new(one(c.x), one(c.y), one(c.z))
+    c * c
 }
 
 pub fn wide(c: Vec3, w: f32) -> Vec4 {

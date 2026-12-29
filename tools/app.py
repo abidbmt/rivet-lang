@@ -13,7 +13,8 @@
                                                                  rounds with it, and how far two rounds alike lie apart
     python3 tools/app.py graph <folder or output.txt> <game> <out.png>
                                                                  every frame of a game while it played itself, one after the
-                                                                 other, and those that anybody would feel as a stutter
+                                                                 other, and those that anybody would feel as a stutter;
+                                                                 `all` in place of a game lays all of them below each other
 
 Whoever sits at the app opens the private place once and takes a picture of the window at each `PICTURE NOW`, and one of
 the table at the end of each game. Nobody presses a key. A line in the app's own log that begins with `Failed to load` means
@@ -298,6 +299,40 @@ def stutters(ms):
     return out
 
 
+def beside(path, out):
+    """All games below each other, each with every frame of the minute it played: from its shortest to its longest, a dot wide."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    every = {name.split("-app-")[0]: [v / 100 for r in a["plays"] for v in r["each"]["ms"]] for name, a in numbers_of(path).items()}
+    wide, high, left, right, tall = 1600, 118, 200, 230, 20.0
+    picture = Image.new("RGB", (wide, high * len(every) + 78), "#fcfcfb")
+    draw = ImageDraw.Draw(picture)
+    font = lambda size: ImageFont.load_default(size)  # noqa: E731
+    draw.text((20, 12), "Every frame while each game played itself, in milliseconds. Lower is better.", fill="#0b0b0b", font=font(22))
+    for n, (game, ms) in enumerate(every.items()):
+        y0 = 48 + n * high + high - 12
+        up = lambda v: y0 - min(v, tall) / tall * (high - 24)  # noqa: E731,B023
+        for line, said in ((1000 / 60, "60/s"), (1000 / 120, "120/s")):
+            draw.line((left, up(line), wide - right, up(line)), fill="#e1e0d9")
+            draw.text((left - 46, up(line) - 8), said, fill="#898781", font=font(14))
+        columns, at, long = {}, 0.0, sum(ms)
+        for one in ms:
+            columns.setdefault(int(at / long * (wide - left - right)), []).append(one)
+            at += one
+        for x, some in columns.items():
+            draw.line((left + x, up(max(some)), left + x, up(min(some))), fill="#86b6ef")
+            middle = up(sum(some) / len(some))
+            draw.line((left + x, middle - 1, left + x, middle + 1), fill="#184f95")
+        draw.line((left, y0, wide - right, y0), fill="#c3c2b7")
+        draw.text((20, y0 - 62), game, fill="#0b0b0b", font=font(22))
+        draw.text((wide - right + 16, y0 - 74), f"{1000 * len(ms) / long:.0f} a second", fill="#0b0b0b", font=font(20))
+        draw.text((wide - right + 16, y0 - 48), f"longest {max(ms):.1f} ms", fill="#52514e", font=font(17))
+        draw.text((wide - right + 16, y0 - 26), f"{sum(v > 1000 / 60 for v in ms)} of {len(ms)} over 16.7 ms", fill="#52514e", font=font(15))
+    draw.text((20, high * len(every) + 54), "Dark: the mean. Light: from the shortest to the longest frame at that moment.", fill="#52514e", font=font(15))
+    picture.save(out)
+    print(out)
+
+
 def graph(path, game, out):
     """One strip for each thing the game did: a bar for each frame, as high as it took, and the graphics card's part of it."""
     from PIL import Image, ImageDraw, ImageFont
@@ -346,6 +381,8 @@ if __name__ == "__main__":
         go(rest[0])
     elif what == "say" and rest:
         say(rest)
+    elif what == "graph" and rest[1:2] == ["all"]:
+        beside(rest[0], rest[2])
     elif what == "graph" and len(rest) == 3:
         graph(*rest)
     elif what == "cost" and len(rest) == 2:

@@ -11,6 +11,13 @@ local GROUND = {
 	{ "Ground", "Track", rgb(255, 255, 255) },
 	{ "Ground", "Track", rgb(182, 164, 142) },
 }
+-- The place that Studio begins with has a floor of its own at the same height.
+for _, name in { "Baseplate", "SpawnLocation" } do
+	local floor = workspace:FindFirstChild(name)
+	if floor then
+		floor:Destroy()
+	end
+end
 local terrain = workspace.Terrain
 for k, one in GROUND do
 	-- `still.py` lays each kind a material of its own beside it, since two slots with one material get none.

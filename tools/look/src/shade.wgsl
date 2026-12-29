@@ -1,0 +1,41 @@
+// The sun's shadows as Roblox draws them. Each dot keeps e to the height of what stands nearest to the sun, and the square
+// of it, softened over the dots around. A place then guesses from the two how much of what lies over it stands before the
+// sun. Where nothing throws a shadow it keeps 0: so a thin thing close before a wall that throws none loses its own.
+
+const SOFT = 1024;
+
+struct Pass {
+  step: vec4f, // the dot beside this one, in dots | how wide it is softened, in dots | e to how much at its near side, twice
+};
+@group(0) @binding(0) var deep_: texture_depth_2d;
+@group(0) @binding(1) var from_: texture_2d<f32>;
+@group(0) @binding(2) var<uniform> P: Pass;
+
+@vertex fn vs_all(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1u) * 4.0 - 1.0, 1.0 - f32(i >> 1u) * 4.0, 0.0, 1.0);
+}
+
+// Two by two dots of what the sun sees become one.
+@fragment fn fs_two(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  var sum = vec2f(0.0);
+  for (var i = 0; i < 4; i++) {
+    let far = textureLoad(deep_, vec2i(at.xy) * 2 + vec2i(i & 1, i >> 1u), 0);
+    let high = select(exp(P.step.w * (0.5 - far)), 0.0, far >= 1.0);
+    sum += vec2f(high, high * high);
+  }
+  return vec4f(sum / 4.0, 0.0, 0.0);
+}
+
+@fragment fn fs_soft(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let on = vec2i(at.xy);
+  let wide = i32(ceil(P.step.z * 2.6));
+  var sum = vec2f(0.0);
+  var all = 0.0;
+  for (var i = -wide; i <= wide; i++) {
+    let k = exp(-0.5 * f32(i * i) / (P.step.z * P.step.z));
+    let there = clamp(on + i * vec2i(P.step.xy), vec2i(0), vec2i(SOFT - 1));
+    sum += k * textureLoad(from_, there, 0).rg;
+    all += k;
+  }
+  return vec4f(sum / all, 0.0, 0.0);
+}
