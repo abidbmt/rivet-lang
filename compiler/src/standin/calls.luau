@@ -1,3 +1,4 @@
+--!optimize 2
 --!nolint
 -- More of what a game calls on Roblox: tweens, parts in a box, BindableEvents,
 -- collision groups, ordered data stores and BrickColors, each as real Roblox

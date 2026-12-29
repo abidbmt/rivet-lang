@@ -1,3 +1,4 @@
+--!optimize 2
 --!nolint
 -- The ground that `Terrain` is written with, cell by cell, and the box that says where. A game may lay it here as on
 -- Roblox, with Roblox's own words for what it takes and refuses (`tests/standin/ground.luau`, asked of 0.751 on

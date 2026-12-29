@@ -51,10 +51,11 @@ jobs:
             echo "::notice::Not checked by itself: the run of $newest speaks for it."
           fi
 
-  # Ten machines side by side: the cases, the cheaters in the games, the
-  # framework's tests, all others, and six that share the games' tests
-  # (RIVET_PART in tests/cases.rs), so a new game needs no line here. A pull
-  # request takes two or four of the six (tools/needed.sh).
+  # Fifteen machines side by side: the cases, the framework's tests, all
+  # others, two for the games played by cheaters and at random, and ten that
+  # share the games' tests (RIVET_PART in tests/cases.rs), so a new game needs
+  # no line here. A pull request takes four or eight of the ten
+  # (tools/needed.sh).
   tests:
     name: tests (${{ matrix.part }}${{ matrix.share && ' ' }}${{ matrix.share }})
     needs: needed
@@ -63,15 +64,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [cases, cheats, framework, others]
+        part: [cases, framework, others]
         share: [""]
         include:
-          - { part: games, share: 1/6 }
-          - { part: games, share: 2/6 }
-          - { part: games, share: 3/6 }
-          - { part: games, share: 4/6 }
-          - { part: games, share: 5/6 }
-          - { part: games, share: 6/6 }
+          - { part: games, share: 1/10 }
+          - { part: games, share: 2/10 }
+          - { part: games, share: 3/10 }
+          - { part: games, share: 4/10 }
+          - { part: games, share: 5/10 }
+          - { part: games, share: 6/10 }
+          - { part: games, share: 7/10 }
+          - { part: games, share: 8/10 }
+          - { part: games, share: 9/10 }
+          - { part: games, share: 10/10 }
+          - { part: cheats, share: 1/2 }
+          - { part: cheats, share: 2/2 }
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -149,7 +156,7 @@ jobs:
       - name: The games, played by cheaters and at random
         if: env.SKIP == '' && matrix.part == 'cheats'
         working-directory: compiler
-        run: cargo test --test cheat --test plays
+        run: cargo test --test ${{ matrix.share == '1/2' && 'cheat' || 'plays' }}
 
       - name: The case tests
         if: env.SKIP == '' && matrix.part == 'cases'
@@ -233,11 +240,11 @@ jobs:
 
       # The machines that share a part build the same, so the first keeps it for all.
       - name: Note what it was built from
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/6') }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || startsWith(matrix.share, '1/')) }}
         run: sh tools/kept.sh note
 
       - name: Keep the build
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/6') }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || startsWith(matrix.share, '1/')) }}
         uses: actions/cache/save@v4
         with:
           path: compiler/target

@@ -1,3 +1,4 @@
+--!optimize 2
 -- How many requests to its data stores Roblox takes: from a server, by its players, and from the whole game, by
 -- everyone who plays it. Asked of 0.751 on 2026-12-25 with a small run of its own; the game's limits are those of
 -- https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits, read the same day, and a test's

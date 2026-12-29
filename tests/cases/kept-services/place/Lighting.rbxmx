@@ -2,7 +2,7 @@
   <Item class="Lighting" referent="RBX0">
     <Properties>
       <string name="Name">Lighting</string>
-      <float name="ClockTime">6.5</float>
+      <string name="TimeOfDay">06:30:00</string>
       <Color3 name="Ambient">
         <R>0.5</R>
         <G>0.25</G>

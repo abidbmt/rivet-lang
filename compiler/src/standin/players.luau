@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- Each player's side of a test, beside the stand-in server (`server.luau`):
 -- the client's program, run for each player who joins, in a world of their

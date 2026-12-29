@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- What a property is before a game sets it, what it takes, and what Roblox keeps of that. The facts are in
 -- `data.classes`: each property's type from Roblox's API, and the lines of `compiler/roblox/values.txt`, which Roblox's
@@ -237,6 +238,7 @@ return function(S, I)
 		local rule = c.rules[key]
 		if rule == nil then
 			rule = read(c, key)
+			rule.double = I.doubles[`{c.name}.{key}`] == true
 			c.rules[key] = rule
 		end
 		return rule
@@ -280,8 +282,11 @@ return function(S, I)
 				end
 			end
 		end
-		for _, link in c.moves[key] or {} do
-			r.props[link] = nil
+		local moves = c.moves[key]
+		if moves ~= nil then
+			for _, link in moves do
+				r.props[link] = nil
+			end
 		end
 	end
 

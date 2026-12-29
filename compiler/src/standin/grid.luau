@@ -1,3 +1,4 @@
+--!optimize 2
 -- In which order Roblox says the parts it finds in a box or a ball. It never promised one, and yet it always is the same,
 -- so that a game can lean on it without knowing: the first part of the list, or all that `MaxParts` lets through. Asked of
 -- its real server (`tests/standin/nearest.luau`, 0.751 on 2026-12-29), where 120 places of 14 parts each told the rule.

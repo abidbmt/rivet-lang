@@ -1138,7 +1138,7 @@ fn run_in(
         part: false,
         hides: false,
     };
-    let outcomes = crate::cores::on_each(names.len(), |i| {
+    let outcomes = crate::cores::on_each_named(names, |i| {
         if sides.and_then(|s| s.runs).is_some_and(|runs| !runs(i)) {
             return Ok(left(i, ELSEWHERE));
         }
@@ -1151,6 +1151,8 @@ fn run_in(
         let mut hits = counting.then(|| one.lock().unwrap());
         if hits.is_some() {
             command.arg("--coverage");
+        } else {
+            command.args(quick(luau));
         }
         command.arg(&bare).current_dir(dir);
         let out = match sides.and_then(|s| s.patience) {
@@ -1196,6 +1198,23 @@ fn run_in(
             .map(|c| crate::tests::covered(c, &client)),
     };
     Ok((outcomes, counted))
+}
+
+/// What makes this Luau turn the functions that run most into machine code while it runs, as it can since 0.745: each
+/// answer stays the same, and a long test ends a seventh sooner (`platform/luau.md`). Nothing for an older one.
+fn quick(luau: &Path) -> &'static [&'static str] {
+    const WAYS: [&str; 2] = ["--codegen-lazy", "--jit-inliner"];
+    static KNOWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let known = KNOWN.get_or_init(|| {
+        let help = Command::new(crate::tests::absolute(luau))
+            .arg("--help")
+            .output();
+        help.is_ok_and(|h| {
+            let said = String::from_utf8_lossy(&h.stdout);
+            WAYS.iter().all(|w| said.contains(w))
+        })
+    });
+    if *known { &WAYS } else { &[] }
 }
 
 /// What a command says, or nothing when it has not ended after `patience`.
@@ -1824,6 +1843,32 @@ const SAVED_AS: &[(&str, &str)] = &[
     ("WorldPivotData", "WorldPivot"),
 ];
 
+/// The hour in "15:30:00", as `Lighting.ClockTime` has it.
+fn hour_of(time: &[u8]) -> Option<f32> {
+    let mut parts = std::str::from_utf8(time).ok()?.split(':');
+    let mut next = || {
+        parts
+            .next()
+            .map_or(Some(0), |p| p.trim().parse::<u32>().ok())
+    };
+    let (h, m, s) = (next()?, next()?, next()?);
+    Some((((h * 60 + m) * 60 + s) % 86400) as f32 / 3600.)
+}
+
+/// The pictures of a `SurfaceAppearance`, as files of now and of before name
+/// them. No script can read them, and the stand-in lets none: they are for
+/// whoever draws what a player sees (`tools/watch/seen.luau`).
+const WORN: &[(&str, &str)] = &[
+    ("ColorMapContent", "ColorMapContent"),
+    ("ColorMap", "ColorMapContent"),
+    ("NormalMapContent", "NormalMapContent"),
+    ("NormalMap", "NormalMapContent"),
+    ("RoughnessMapContent", "RoughnessMapContent"),
+    ("RoughnessMap", "RoughnessMapContent"),
+    ("MetalnessMapContent", "MetalnessMapContent"),
+    ("MetalnessMap", "MetalnessMapContent"),
+];
+
 /// What a game keeps of its place (`project::kept`), for the stand-in to
 /// make in each test's world: `kept.luau`, a function of the stand-in that
 /// gives a Folder holding, for each kept instance, a Folder named by its
@@ -1999,9 +2044,19 @@ impl KeptWriter {
         let mut props: Vec<(&str, &ApiType, &Value)> = Vec::new();
         let mut tags: Vec<&[u8]> = Vec::new();
         let mut attributes: Option<&[u8]> = None;
+        let hour = inst.props.iter().find_map(|(k, v)| match v {
+            Value::String(said) if k == "TimeOfDay" => hour_of(said),
+            _ => None,
+        });
+        let hour = hour.map(Value::Float32);
         for (saved, value) in &inst.props {
             match (saved.as_str(), value) {
                 ("Name", _) => continue,
+                // A place keeps its hour as a text, and both names read the one number.
+                ("TimeOfDay", _) => {
+                    props.extend(hour.as_ref().map(|h| ("ClockTime", &ApiType::Number, h)));
+                    continue;
+                }
                 ("Tags", Value::String(bytes)) => {
                     tags.extend(bytes.split(|&b| b == 0).filter(|t| !t.is_empty()));
                     continue;
@@ -2028,6 +2083,17 @@ impl KeptWriter {
             )) = class.and_then(|c| api.member(c, name))
             {
                 props.push((name, ty, value));
+            } else if let Some((_, map)) = WORN
+                .iter()
+                .find(|(s, _)| *s == saved && inst.class == "SurfaceAppearance")
+                .filter(|_| {
+                    matches!(
+                        value,
+                        Value::String(_) | Value::Content(crate::place::Content::Uri(_))
+                    )
+                })
+            {
+                props.push((map, &ApiType::String, value));
             }
         }
         let mut plain = Vec::new();

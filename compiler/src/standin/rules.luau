@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- What Roblox does by itself when Instances come together: which can't be made or can't go into which, which part of a
 -- body is its root, which joint holds, and what grows with a model. Each was asked of a real server

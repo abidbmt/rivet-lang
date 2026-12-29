@@ -1,3 +1,4 @@
+--!optimize 2
 --!nolint
 -- What Roblox does by itself with a model that has a Humanoid, and with what somebody can pick up, each as its real server
 -- did it (`tests/standin/rigs.luau`, asked of 0.751 on 2026-12-29): limbs that nothing bumps into, a tool in the hand,

@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- What Roblox works out itself: a part's place said five ways, the hour as a clock's text, a corner's four radii. `get`
 -- gives a property that follows from others, and `set` says which one is kept when it is set (nil when nothing is left

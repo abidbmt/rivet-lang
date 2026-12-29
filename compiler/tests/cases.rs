@@ -922,7 +922,7 @@ fn stories_show_their_screens() {
         let file = loaded(path).unwrap();
         let mut reports = Vec::new();
         for level in [Level::O0, Level::O1] {
-            let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
+            let Ok(Some((module, names))) = rivet::compile_stories(&file, level, None) else {
                 break;
             };
             let drawn = level == Level::O1;

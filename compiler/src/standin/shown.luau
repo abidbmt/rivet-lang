@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- What `rivet story` says of a screen that screen.luau has laid out: a picture of it, as SVG, and what is wrong with it
 -- on the device it is shown on. Every rule here is one a player meets: words they can't read, a button they can't

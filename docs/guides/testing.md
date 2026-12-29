@@ -305,7 +305,7 @@ A test that needs physics runs on real Roblox alone, as [below](#tests-that-need
 12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
 ```
 
-A game's tests share one real server and run one after another, so a game takes one run, however many tests it has. When they go on for more than 45 seconds, up to two more servers take some of those left, if the place has them free. After each test its scripts stop and the world is put back: parts, tags, attributes, terrain and the services' settings. Each test has data stores of its own, which are emptied after it: it finds nothing that another one saved. Rivet starts another server by itself where it has to, and says why:
+A game's tests share one real server and run one after another, so a game takes one run, however many tests it has. When they go on for more than 15 seconds, up to four more servers take some of those left, if the place has them free. The longest begin first, as this computer remembers them from the last time, here and on the stand-in. After each test its scripts stop and the world is put back: parts, tags, attributes, terrain and the services' settings. Each test has data stores of its own, which are emptied after it: it finds nothing that another one saved. Rivet starts another server by itself where it has to, and says why:
 
 - **A test left what can't be put back.** The tests after it go on a new server.
 - **A test asks the data stores for more** than a server past its first seconds may. It runs again at the end, first on a new server.
@@ -342,6 +342,23 @@ FAIL  sounds are made the old way, on Roblox
       main.rivet:18: expect(not new_audio_by_default())
 2 tests: 1 passed, 1 failed, 2 on Roblox 0.751.0.7511587 with 5 switches turned on early
 ```
+
+### Its settings on and off
+
+A place can also be made with other settings than your test place: signals that run at once, parts that stream in, a physics step that isn't fixed, a rollout turned off. Two of them can break a test that each alone leaves alone.
+
+`rivet test --roblox --switches` runs the tests in eight places, each a saved version of the scratch place as above. In the first every setting is off. In the others they are on and off in such a way that each two of them are once both on, once both off, and once only the one or the other. So eight places are enough for 25 settings, where every combination would be 33 million. A test that fails in some places and passes in others fails in a pattern that belongs to one setting, or to two:
+
+```text
+place 1 of 8, version 90: 0 of 2 tests failed
+place 2 of 8, version 91: 1 of 2 tests failed
+FAIL  sounds are made the old way, on Roblox
+      it fails where SoundService.AudioApiByDefault is Enabled
+      main.rivet:18: expect(not new_audio_by_default())
+2 tests: 1 passed, 1 failed, 2 on Roblox 0.751.0.7511608 in 8 places, 25 settings on and off
+```
+
+It covers what a server does: a test server has no player's screen. Studio's beta features aren't among the settings, since no player has them.
 
 Saving a version needs the key's `universe-places:write`, and downloading the test place its `legacy-asset:manage`.
 

@@ -1,3 +1,4 @@
+--!optimize 2
 --!nocheck
 -- How Roblox lays a screen out: where each GUI object is, how big, and how its text breaks. The stand-in server gives
 -- `AbsoluteSize` and its like from it, and `rivet story` draws a screen and says what is wrong with it.

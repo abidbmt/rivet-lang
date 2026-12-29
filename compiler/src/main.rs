@@ -92,7 +92,7 @@ usage:
                                     world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--only <words|file.rivet>] [--verbose]
-             [--coverage|--roblox [--next]] [--ping <ms>] [--loss <%>] [--pause <ms>]
+             [--coverage|--roblox [--next|--switches]] [--ping <ms>] [--loss <%>] [--pause <ms>]
                                     run the program's tests off Roblox, or those with the
                                     words in their name, or of one file, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
@@ -107,7 +107,10 @@ usage:
                                     they ran on; --next runs them with each switch the
                                     place leaves at Default turned on, saved as a version
                                     of the scratch place (or of the test place, then saved
-                                    back), and names the switch a failure needs; --verbose
+                                    back), and names the switch a failure needs;
+                                    --switches runs them in eight places, in which each
+                                    two switches meet both on, both off and one of each,
+                                    and names those a failure needs; --verbose
                                     shows what each test printed and the bytes the server
                                     sent each player, and with --roblox the place's
                                     switches for changes Roblox rolls out
@@ -438,6 +441,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                     "--coverage" => run.coverage = true,
                     "--roblox" => run.roblox = true,
                     "--next" => run.next = true,
+                    "--switches" => run.switches = true,
                     "--verbose" => run.verbose = true,
                     a if !a.starts_with("--") => paths.push(a),
                     _ => paths.clear(),
@@ -446,7 +450,8 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             match paths[..] {
                 [path]
                     if !(run.coverage && run.roblox)
-                        && (run.roblox || !run.next)
+                        && (run.roblox || !(run.next || run.switches))
+                        && !(run.next && run.switches)
                         && (!run.roblox || run.network == rivet::standin::Network::default()) =>
                 {
                     rivet::tests::WEIGH.store(run.verbose, std::sync::atomic::Ordering::Relaxed);
@@ -1111,6 +1116,7 @@ struct TestRun {
     coverage: bool,
     roblox: bool,
     next: bool,
+    switches: bool,
     verbose: bool,
     network: rivet::standin::Network,
 }
@@ -1131,29 +1137,41 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
     };
     let out = file.and_then(|f| {
         // Each story is shown once, so one that stops fails like a test.
-        let stories =
-            match rivet::compile_stories(&f, level).map_err(|d| rivet::diag::render_all(&d, &f))? {
-                Some((module, names)) => {
-                    rivet::standin::stories(&module, &names, &luau_binary(), false)?
-                        .into_iter()
-                        .filter(|s| run.only.as_ref().is_none_or(|o| s.name.contains(o)))
-                        .map(|s| rivet::tests::Outcome {
-                            name: format!("story \"{}\"", s.name),
-                            passed: s.passed,
-                            detail: if s.passed { String::new() } else { s.fails() },
-                            on_roblox: false,
-                            skipped: false,
-                            unchecked: false,
-                            part: false,
-                            hides: false,
-                        })
-                        .collect()
-                }
-                None => Vec::new(),
+        let only = run.only.as_deref();
+        let show_stories = || -> Result<Vec<rivet::tests::Outcome>, String> {
+            let compiled = rivet::compile_stories(&f, level, only)
+                .map_err(|d| rivet::diag::render_all(&d, &f))?;
+            let Some((module, names)) = compiled else {
+                return Ok(Vec::new());
             };
-        let Some(mut plan) = rivet::plan_tests_of(&f, level, coverage, run.only.as_deref())
-            .map_err(|d| rivet::diag::render_all(&d, &f))?
-        else {
+            let shown = rivet::standin::stories(&module, &names, &luau_binary(), false)?;
+            let outcome = |s: rivet::standin::Shown| rivet::tests::Outcome {
+                name: format!("story \"{}\"", s.name),
+                passed: s.passed,
+                detail: if s.passed { String::new() } else { s.fails() },
+                on_roblox: false,
+                skipped: false,
+                unchecked: false,
+                part: false,
+                hides: false,
+            };
+            Ok(shown.into_iter().map(outcome).collect())
+        };
+        // The stories, the tests and the players' side are each compiled for
+        // themselves, side by side: one test of a big game waited for all three.
+        let (stories, plan, client) = std::thread::scope(|s| {
+            let stories = s.spawn(show_stories);
+            let client = s.spawn(|| rivet::compile_test_sides(&f, level).map(|s| s.client));
+            let plan = rivet::plan_tests_of(&f, level, coverage, only);
+            let ended = "the compiler doesn't panic";
+            (
+                stories.join().expect(ended),
+                plan,
+                client.join().expect(ended),
+            )
+        });
+        let stories = stories?;
+        let Some(mut plan) = plan.map_err(|d| rivet::diag::render_all(&d, &f))? else {
             if stories.is_empty()
                 && let Some(only) = &run.only
             {
@@ -1210,9 +1228,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         let on = match &plan.roblox {
             Some((module, names)) => {
                 // Each player who joins has the client's program running too.
-                let client = rivet::compile_test_sides(&f, level)
-                    .map_err(|d| rivet::diag::render_all(&d, &f))?
-                    .client;
+                let client = client.map_err(|d| rivet::diag::render_all(&d, &f))?;
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     network: run.network,
@@ -1232,7 +1248,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                 // Roblox plays its tests while the stand-in plays its own.
                 let real_place = if roblox { Some(place()?) } else { None };
                 let (stand_in, real) = std::thread::scope(|s| {
-                    let real = real_place.filter(|_| !run.next).map(|at| {
+                    let real = real_place.filter(|_| !run.next && !run.switches).map(|at| {
                         let (picks, asks) = (&picks, &asks);
                         s.spawn(move || {
                             rivet::tests::run_picked(module, names, picks, at, None, asks)
@@ -1282,9 +1298,13 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     } else {
                         let scratch = rivet::tests::scratch_place(dir)
                             .or_else(|| rivet::tests::scratch_place(Path::new(".")));
-                        let (real, met, n) = test_next(module, names, &picks, place, scratch)?;
+                        let (real, met, how) = if run.switches {
+                            test_switches(module, names, &picks, place, scratch)?
+                        } else {
+                            test_next(module, names, &picks, place, scratch)?
+                        };
                         server = met;
-                        turned_on = Some(n);
+                        turned_on = Some(how);
                         // The stand-in is today's Roblox: a test that
                         // fails only on the next is the news, not a fault.
                         real
@@ -1310,7 +1330,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         outcomes.extend(stories);
         print!(
             "{}",
-            rivet::tests::report_on(&outcomes, server.as_ref(), turned_on, run.verbose)
+            rivet::tests::report_on(
+                &outcomes,
+                server.as_ref(),
+                turned_on.as_deref(),
+                run.verbose
+            )
         );
         print!("{}", rivet::tests::hidden(&outcomes));
         let on = plan.roblox.as_ref().map(|(module, _)| module);
@@ -1438,7 +1463,7 @@ fn test_next(
     (
         Vec<rivet::tests::Outcome>,
         Option<rivet::tests::Server>,
-        usize,
+        String,
     ),
     String,
 > {
@@ -1497,7 +1522,99 @@ fn test_next(
     }
     let (outcomes, server) = tried?;
     finished?;
-    Ok((outcomes, server, left.len()))
+    let how = format!(
+        "with {} switch{} turned on early",
+        left.len(),
+        if left.len() == 1 { "" } else { "es" }
+    );
+    Ok((outcomes, server, how))
+}
+
+/// `rivet test --roblox --switches`: the tests in eight places, in which
+/// each two settings of a place meet in all four ways. A test that fails says
+/// which of them it fails with. One that fails is run there once more, since
+/// a test that hangs on luck would name a setting that has no part in it.
+fn test_switches(
+    module: &rivet::luau::Luau,
+    names: &[String],
+    picks: &[usize],
+    test: (u64, u64),
+    scratch: Option<u64>,
+) -> Result<
+    (
+        Vec<rivet::tests::Outcome>,
+        Option<rivet::tests::Server>,
+        String,
+    ),
+    String,
+> {
+    use rivet::next::{PLACES, blamed, mixed, settings};
+    let trial = rivet::next::Trial::start(test, scratch)?;
+    let all = settings();
+    let sets = mixed(all.len());
+    let mut outcomes: Vec<rivet::tests::Outcome> = Vec::new();
+    let mut met = None;
+    let mut failed = vec![[false; PLACES]; picks.len()];
+    let tried = (0..PLACES).try_for_each(|p| -> Result<(), String> {
+        let version = trial.save_mixed(&all, &sets, p)?;
+        let run = |picks: &[usize]| {
+            rivet::tests::run_picked(module, names, picks, trial.place, Some(version), &[])
+        };
+        let (mut here, server) = run(picks)?;
+        let bad: Vec<usize> = (0..here.len())
+            .filter(|&k| !here[k].passed && !here[k].skipped)
+            .collect();
+        let again: Vec<usize> = bad.iter().map(|&k| picks[k]).collect();
+        for (&k, o) in bad.iter().zip(run(&again)?.0) {
+            here[k] = o;
+        }
+        for (k, o) in here.iter().enumerate() {
+            failed[k][p] = !o.passed && !o.skipped;
+        }
+        eprintln!(
+            "place {} of {PLACES}, version {version}: {} of {} tests failed",
+            p + 1,
+            failed.iter().filter(|f| f[p]).count(),
+            picks.len()
+        );
+        met = met.take().or(server);
+        if outcomes.is_empty() {
+            outcomes = here;
+        } else {
+            for (kept, new) in outcomes.iter_mut().zip(here) {
+                if kept.passed && !new.passed || kept.skipped {
+                    *kept = new;
+                }
+            }
+        }
+        Ok(())
+    });
+    let finished = trial.finish();
+    if let Ok(Some(v)) = &finished {
+        eprintln!("the test place as it was, saved back as version {v}");
+    }
+    tried?;
+    finished?;
+    for (o, failed) in outcomes.iter_mut().zip(failed) {
+        if failed.iter().any(|f| *f) {
+            let count = failed.iter().filter(|f| **f).count();
+            let why = blamed(&all, &sets, failed);
+            let said = match why.as_slice() {
+                [] if count == PLACES => "it fails however the switches are set".into(),
+                [] => format!(
+                    "it fails in {count} of {PLACES} places, and no one or two switches say why"
+                ),
+                [one] => format!("it fails where {one}"),
+                many => format!(
+                    "it fails in {count} of {PLACES} places, where one of these holds: {}",
+                    many.join("; ")
+                ),
+            };
+            o.detail = format!("{said}\n{}", o.detail);
+        }
+    }
+    let how = format!("in {PLACES} places, {} settings on and off", all.len());
+    Ok((outcomes, met, how))
 }
 
 /// `rivet repl`: reads entries from the terminal, or any input, and says
@@ -1580,7 +1697,7 @@ fn story(path: &Path, only: Option<&str>, pictures: Option<&Path>, level: Level)
         read(path)
     };
     let out = file.and_then(|f| {
-        let (module, names) = rivet::compile_stories(&f, level)
+        let (module, names) = rivet::compile_stories(&f, level, None)
             .map_err(|d| rivet::diag::render_all(&d, &f))?
             .ok_or_else(|| {
                 format!(

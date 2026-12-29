@@ -4,6 +4,7 @@
 //! side by side. However many callers ask at once, as the case tests do for
 //! every game, no more pieces run at a time than the machine has cores.
 
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
 
@@ -39,16 +40,58 @@ fn count() -> usize {
 /// `each` of 0 up to `pieces`, side by side, and what each gave in their
 /// order. A piece must not call this itself: it holds its place meanwhile.
 pub fn on_each<T: Send>(pieces: usize, each: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    in_order((0..pieces).collect(), each)
+}
+
+/// `on_each` for the tests named so, in the order of `longest_first`: a long
+/// one that starts last keeps every other core waiting for it.
+pub fn on_each_named<T: Send>(names: &[String], each: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let mut order: Vec<usize> = (0..names.len()).collect();
+    longest_first(&mut order, |i| &names[i]);
+    in_order(order, |i| {
+        let start = std::time::Instant::now();
+        let gave = each(i);
+        lasted(&names[i], start.elapsed().as_millis());
+        gave
+    })
+}
+
+/// Puts first what lasted longest the last time, and before that whatever
+/// never ran here. How long each lasted is kept beside the machine's other
+/// passing files, and nothing but the order hangs on it.
+pub fn longest_first<'a>(order: &mut [usize], name: impl Fn(usize) -> &'a str) {
+    order.sort_by_cached_key(|&i| {
+        let said = std::fs::read_to_string(kept_at(name(i))).ok();
+        let before = said.and_then(|s| s.trim().parse::<u128>().ok());
+        std::cmp::Reverse(before.unwrap_or(u128::MAX))
+    });
+}
+
+/// Notes how long something lasted, for `longest_first`.
+pub fn lasted(name: &str, ms: u128) {
+    let at = kept_at(name);
+    let _ = std::fs::create_dir_all(at.parent().unwrap());
+    let _ = std::fs::write(at, ms.to_string());
+}
+
+fn kept_at(name: &str) -> std::path::PathBuf {
+    let mut hash = std::hash::DefaultHasher::new();
+    name.hash(&mut hash);
+    std::env::temp_dir()
+        .join("rivet-lasted")
+        .join(format!("{:016x}", hash.finish()))
+}
+
+/// `each` of the pieces of `order`, begun in that order, side by side, and
+/// what each gave by its number.
+fn in_order<T: Send>(order: Vec<usize>, each: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let pieces = order.len();
     let next = AtomicUsize::new(0);
     let done = Mutex::new(Vec::with_capacity(pieces));
     std::thread::scope(|s| {
         for _ in 0..pieces.min(count()) {
             s.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, Ordering::Relaxed);
-                    if i >= pieces {
-                        break;
-                    }
+                while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let place = Place::take();
                     let gave = each(i);
                     drop(place);
@@ -85,5 +128,28 @@ mod tests {
             }
         });
         assert!(most.into_inner() <= count());
+    }
+
+    #[test]
+    fn the_longest_begins_first_the_next_time() {
+        let names: Vec<String> = [30, 1, 90, 10]
+            .iter()
+            .map(|ms| format!("{ms} ms of cores.rs, {}", std::process::id()))
+            .collect();
+        let began = Mutex::new(Vec::new());
+        let run = || {
+            began.lock().unwrap().clear();
+            let gave = on_each_named(&names, |i| {
+                began.lock().unwrap().push(i);
+                let ms = names[i].split(' ').next().unwrap().parse().unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+                i
+            });
+            assert_eq!(gave, [0, 1, 2, 3]);
+            began.lock().unwrap()[0]
+        };
+        run();
+        // Whichever thread is quickest, the longest is among the first taken.
+        assert!(run() == 2 || count() > 1 && began.lock().unwrap()[..2].contains(&2));
     }
 }
