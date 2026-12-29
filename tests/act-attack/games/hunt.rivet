@@ -270,6 +270,10 @@ struct Game {
     entered: [int] = [0, 0, 0]
     backs: [int] = [0, 0, 0]
     pushed: [bool] = [false, false, false]
+
+    -- The times it went back where the server had somebody of hers on foot whom her side had in a car. Who holds the key gets into what
+    -- drives by at 10 studs, and where that is she only guesses: at the very edge it is put right at each word.
+    let_in: [[int: bool]] = [[:], [:], [:]]
     wrong: string? = nil
 
     -- What is given to others in its next step, and what ever was.
@@ -328,6 +332,12 @@ struct Game {
 
         if plan.takes_back {
             screen.undone = |sound| undone.push(sound)
+        }
+
+        screen.moved = |one, was| {
+            if self.calm and was.kind is .Rider and self.world.server.at.thing(one.id)?.near.kind is .Person {
+                self.let_in[who][screen.backs] = true
+            }
         }
 
         self.world.sit(Seat(player: player, screen: screen, machine: machine, net: net, heard: heard, heard_at: ticks, undone: undone))
@@ -1047,7 +1057,11 @@ fn judge(game: Game) {
             }
         }
 
-        let more = screen.backs - game.backs[who]
+        var more = screen.backs - game.backs[who]
+
+        for (back, _) in game.let_in[who] {
+            more -= if back > game.backs[who] { 1 } else { 0 }
+        }
 
         if game.known[who] == 0 and game.unknown[who] > 0 {
             game.fault("her own things wait for good: player {who}")
