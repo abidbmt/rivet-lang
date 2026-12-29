@@ -332,7 +332,7 @@ To check that no test needs another one, run them in another order: `RIVET_ORDER
 
 Off Roblox a test runs the same way each time: `Random()` begins with the same seed, and the test in the server's first frame. `Random.new(7)` draws the same numbers as on Roblox, to the last digit. `RIVET_LUCK=2 rivet test` begins with another seed and up to a second later, each number its own way. A test that passes with some numbers and fails with others would fail now and then on Roblox: it looks a moment too early, or the game does something else when its player comes a moment later.
 
-Each test's player sits at a machine with 60 frames a second and a screen of 1280 x 720. `RIVET_PLAYER=frames=30 rivet test` gives them another, and so do `screen=844x390` and `calm`, for whoever asked Roblox for less movement: one of them, or some with commas. At 30 frames a second a key that is tapped may be up again before the game looks.
+Each test's player sits at a machine with 60 frames a second and a screen of 1280 x 720. `RIVET_PLAYER=frames=30 rivet test` gives them another, and so do `screen=844x390` and `calm`, for whoever asked Roblox for less movement: one of them, or some with commas. At 30 frames a second a key that is tapped may be up again before the game looks. And what a game does a piece each frame takes twice as long there: the road's ground, made one sheet after the other, kept its players in the dark for 6.9 seconds instead of 3.9. Count seconds, and begin a few pieces at once.
 
 ### The Roblox that is coming
 
