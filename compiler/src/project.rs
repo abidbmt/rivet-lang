@@ -2171,6 +2171,46 @@ pub fn place(
     place_for(dir, level, template, archive, For::Players)
 }
 
+/// A built game's place: a template or a plain baseplate, with everything of
+/// Rivet's in it. Gives the archive that the template was in, too.
+fn whole_place(
+    dir: &Path,
+    built: &Built,
+    template: Option<&Path>,
+) -> Result<(Dom, Option<archive::Archive>), String> {
+    let mut wrapper = None;
+    let mut place = match template {
+        Some(t) => {
+            let path = template_path(t);
+            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            if archive::is_archive(&bytes) {
+                let read = archive::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+                let mut dom =
+                    Dom::read(&read.place).map_err(|e| format!("{}: {e}", path.display()))?;
+                inline_sources(&mut dom, |digest| read.object(digest).map(<[u8]>::to_vec))
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                wrapper = Some(read);
+                dom
+            } else {
+                Dom::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?
+            }
+        }
+        None => baseplate(),
+    };
+    put_folders(&mut place, &built.layout);
+    whole_shapes(&mut place);
+    if place_settings(dir)? {
+        server_authority(&mut place);
+    }
+    Ok((place, wrapper))
+}
+
+/// The game's place as players get it, for what is in it.
+pub fn place_now(dir: &Path) -> Result<Dom, String> {
+    let built = build_for(dir, Level::O1, For::Players)?;
+    Ok(whole_place(dir, &built, None)?.0)
+}
+
 /// `place`, for whoever it is built for.
 pub fn place_for(
     dir: &Path,
@@ -2212,29 +2252,10 @@ pub fn place_for(
         None,
     );
     mark(&mut model, server, &built.layout.name);
-    let mut wrapper = None;
-    let mut place = match template {
-        Some(t) => {
-            let path = template_path(t);
-            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            if archive::is_archive(&bytes) {
-                let read = archive::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-                let mut dom =
-                    Dom::read(&read.place).map_err(|e| format!("{}: {e}", path.display()))?;
-                inline_sources(&mut dom, |digest| read.object(digest).map(<[u8]>::to_vec))
-                    .map_err(|e| format!("{}: {e}", path.display()))?;
-                wrapper = Some(read);
-                dom
-            } else {
-                Dom::read(&bytes).map_err(|e| format!("{}: {e}", path.display()))?
-            }
-        }
-        None => baseplate(),
-    };
-    put_folders(&mut place, &built.layout);
-    whole_shapes(&mut place);
-    if place_settings(dir)? {
-        server_authority(&mut place);
+    let (mut place, wrapper) = whole_place(dir, &built, template)?;
+    let bare = assets::packs::fill(&mut place, &assets::packs::known(dir)?);
+    if let Some(warning) = assets::packs::warning(&bare) {
+        outputs.warnings.push_str(&warning);
     }
     let place = place.write()?;
     let model = model.write()?;

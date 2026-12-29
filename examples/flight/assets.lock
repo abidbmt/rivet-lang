@@ -2010,3 +2010,27 @@ triangles = 2217
 [[mesh]]
 id = 140690767222611
 triangles = 8307
+
+[[pack]]
+id = 96627717163046
+of = "surface"
+alpha = 0
+color = 75017737352289
+normal = 130829285784572
+metalness = 135049804833653
+roughness = 102932914697738
+
+[[pack]]
+id = 136754470242094
+of = "surface"
+alpha = 0
+color = 118734728316304
+normal = 95612978672847
+metalness = 137377244036881
+roughness = 117080443548783
+
+[[pack]]
+id = 136502793551213
+of = "surface"
+alpha = 1
+color = 105716534712015

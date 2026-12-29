@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use super::lock::{LOCK, Lock, Locked, Review, SENT, change, keep, newest};
+use super::packs::Pack;
 use super::{Kind, Wanted, hash};
 use crate::cloud::{
     Body, Fail, Part, USUAL, call, never_left, number, patience, read_answer, refused_key, request,
@@ -40,6 +41,15 @@ fn media(path: &str) -> &'static str {
     }
 }
 
+/// A file on its way, gone when it is up.
+struct Temp(std::path::PathBuf);
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// How sending a file ended.
 pub enum Sent {
     /// Roblox has it, and makes it: the operation.
@@ -70,12 +80,6 @@ pub fn send(
         Kind::Animation => "x.rbxm",
         _ => &w.key,
     };
-    struct Temp(std::path::PathBuf);
-    impl Drop for Temp {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.0);
-        }
-    }
     let full = Temp(std::env::temp_dir().join(format!(
         "rivet-upload-{}-{}",
         std::process::id(),
@@ -140,6 +144,53 @@ pub fn send(
         (404 | 413, Err(e)) => Sent::Not(e),
         (_, said) => Sent::Lost(said.map_or_else(|e| e, |j| j.write())),
     })
+}
+
+/// Puts up one texture pack (`packs`), and gives its id. Two of one kind harm
+/// nothing, and nobody looks at a pack, only at its pictures, so a request
+/// that broke off is simply sent again by the next run.
+pub fn send_pack(pack: &Pack, (key, who): &(String, String)) -> Result<u64, String> {
+    let file = pack.file();
+    let hash = hash(file.as_bytes());
+    let full = Temp(std::env::temp_dir().join(format!(
+        "rivet-upload-{}-{}",
+        std::process::id(),
+        &hash[..16]
+    )));
+    std::fs::write(&full.0, &file).map_err(|e| format!("{}: {e}", full.0.display()))?;
+    let creator = Json::Obj(vec![(key.clone(), Json::Num(who.clone()))]);
+    let request = Json::Obj(vec![
+        ("assetType".into(), Json::Str("TexturePack".into())),
+        (
+            "displayName".into(),
+            Json::Str(format!("Pack {}", &hash[..8])),
+        ),
+        ("description".into(), Json::Str("uploaded by rivet".into())),
+        (
+            "creationContext".into(),
+            Json::Obj(vec![("creator".into(), creator)]),
+        ),
+        ("published".into(), Json::Bool(true)),
+    ]);
+    let body = Body::Form(vec![
+        ("request", Part::Text(request.write())),
+        ("fileContent", Part::Typed(&full.0, "application/xml")),
+    ]);
+    let mut said = call("POST", "/assets/v1/assets", &body, WRITE)?;
+    let at = operation(&said).ok_or("Roblox took a texture pack and named no operation")?;
+    for wait in [1, 1, 2, 2, 3, 5, 5, 10, 10, 20] {
+        if said.get("done") == Some(&Json::Bool(true)) {
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(wait));
+        said = call("GET", &format!("/assets/v1/{at}"), &Body::None, WRITE)?;
+    }
+    if let Some(why) = said.get("error").and_then(|e| e.get_str("message")) {
+        return Err(format!("Roblox made no texture pack: {why}"));
+    }
+    said.get("response")
+        .and_then(|r| crate::cloud::number(r.get("assetId")))
+        .ok_or_else(|| "Roblox still makes a texture pack: run this again".into())
 }
 
 /// Whether Roblox's words are about what a file shows or says.

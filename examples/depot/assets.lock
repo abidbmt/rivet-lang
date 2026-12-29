@@ -100,3 +100,9 @@ triangles = 210
 [[mesh]]
 id = 138541967242840
 triangles = 468
+
+[[pack]]
+id = 120447468522438
+of = "surface"
+alpha = 0
+color = 76807177032977

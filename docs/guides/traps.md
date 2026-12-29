@@ -488,7 +488,7 @@ Seen: 2026-12-26, in pictures that Roblox drew of the farm's hills
 
 ## The ground is gravel
 
-Two slots of the ground, each with its own color, show the same `MaterialVariant`. At most starts of Studio both are gravel, now and then they are right, and no log says a word. Give each slot a variant of its own: a second file in the place's `MaterialService` with another name and the same pictures. `rivet test` stops at the second slot. It doesn't have what lies in your place file, so a game that first asks whether the variants are there isn't caught:
+Two slots of the ground, each with its own color, show the same `MaterialVariant`. At most starts of Studio both are gravel, now and then they are right, and no log says a word. Give each slot a variant of its own: a second file in the place's `MaterialService` with another name and the same pictures. `rivet test` stops at the second slot:
 
 ```text
 Slots 40 and 41 of the ground both show "Turf". Roblox takes it without a word, and at most starts both are gravel. Give each a MaterialVariant of its own, a copy of the same
@@ -497,6 +497,23 @@ Slots 40 and 41 of the ground both show "Turf". Roblox takes it without a word, 
 It takes eyes to check, and a Studio that was just opened: a second Play in the same one is right most of the time. Of eight new ones, the farm was gravel in seven, and with a second variant in none. Whether players see it too isn't known.
 
 Seen: 2026-12-29, Roblox Studio on Windows
+
+## The ground is white for players, and right in Studio
+
+A `MaterialVariant` or a `SurfaceAppearance` names several pictures: its color, its bumps, its shine. Players' Roblox asks for one more asset, a texture pack, which says which pictures belong together. Studio makes the packs of a place that is opened there. A place that goes to Roblox without Studio has none, by Open Cloud, Rojo or `rivet publish` as it was before 29 December 2026. In the app the ground is then white, and a wall shows its color and nothing else. The app's log has a line for each material:
+
+```text
+Failed to load MaterialService.Mud. PBR textures may not be visible in game.
+```
+
+`rivet assets` and `rivet publish` [make each pack once](assets.md#the-pictures-of-a-material) and write its id into the place. `rivet place` warns of a material that has none:
+
+```text
+warning: the material `Mud` has no texture pack yet, so it would be white for players, though not in Studio
+  help: `rivet assets <game> <place id>` makes it; `rivet publish` does too
+```
+
+Seen: 2026-12-29, the Roblox app on Windows
 
 ## Your own head is in the way, or your shadow has none
 

@@ -1318,3 +1318,107 @@ triangles = 8
 [[mesh]]
 id = 140579167408535
 triangles = 4
+
+[[pack]]
+id = 80517376776788
+of = "material"
+alpha = 3
+color = 73855772451322
+normal = 137694691834821
+roughness = 80437344490636
+
+[[pack]]
+id = 72082758598083
+of = "material"
+alpha = 3
+color = 74599662147772
+normal = 81452873306990
+roughness = 104946253037635
+
+[[pack]]
+id = 109178196133039
+of = "material"
+alpha = 3
+color = 88634577625512
+normal = 109726588583621
+roughness = 98603876258427
+
+[[pack]]
+id = 95917904936148
+of = "material"
+alpha = 3
+color = 88759139264803
+normal = 117137519827906
+roughness = 98660904885392
+
+[[pack]]
+id = 98166873775435
+of = "material"
+alpha = 3
+color = 98754782660145
+normal = 70954165222267
+roughness = 87667579592159
+
+[[pack]]
+id = 134116928087563
+of = "material"
+alpha = 3
+color = 105937337227760
+normal = 78236150401103
+roughness = 92717892889543
+
+[[pack]]
+id = 139918359440491
+of = "material"
+alpha = 3
+color = 106470976623560
+normal = 72841168425539
+roughness = 122227513620916
+
+[[pack]]
+id = 76329891811889
+of = "material"
+alpha = 3
+color = 107953455156406
+normal = 89778486159300
+roughness = 88886815349099
+
+[[pack]]
+id = 86635757313960
+of = "material"
+alpha = 3
+color = 115225302425908
+normal = 90773896349209
+roughness = 140437261761568
+
+[[pack]]
+id = 89231612832024
+of = "material"
+alpha = 3
+color = 118463754568218
+normal = 96376844147419
+roughness = 105756109459310
+
+[[pack]]
+id = 127793095889868
+of = "material"
+alpha = 3
+color = 135626626537837
+normal = 75725820035990
+roughness = 91714750082828
+
+[[pack]]
+id = 81146135395870
+of = "material"
+alpha = 3
+color = 136512427901649
+normal = 102746926560734
+roughness = 131981200806209
+
+[[pack]]
+id = 140029294295337
+of = "material"
+alpha = 3
+color = 137373891965377
+normal = 128265107346184
+roughness = 84613275665116

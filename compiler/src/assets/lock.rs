@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use super::packs::{self, Pack};
 use crate::json::Json;
 use crate::packages::toml::{self, Val};
 
@@ -106,6 +107,8 @@ pub fn content(id: u64, version: u64) -> String {
 pub struct Lock {
     pub files: Vec<Locked>,
     pub meshes: HashMap<u64, u64>,
+    /// What the pictures of each material are called together (`packs`).
+    pub packs: HashMap<Pack, u64>,
 }
 
 /// Each file's newest upload, which is the one a game gets.
@@ -172,11 +175,26 @@ pub fn read(dir: &Path) -> Result<Lock, String> {
                 out.meshes.insert(id, n);
                 continue;
             }
+            "pack" if t.array => {
+                only(&packs::KEYS)?;
+                let alpha = match t.get("alpha") {
+                    Some(Val::Num(n)) => n.parse().ok(),
+                    _ => None,
+                };
+                let (Some(id), Some(of), Some(alpha)) = (number("id")?, words("of")?, alpha) else {
+                    return Err(bad("a pack has `id`, `of` and `alpha`"));
+                };
+                let Some(pack) = Pack::read(&of, alpha, number)? else {
+                    return Err(bad("a pack is `of` a \"material\" or a \"surface\""));
+                };
+                out.packs.insert(pack, id);
+                continue;
+            }
             "asset" if t.array => "file",
             "before" if t.array => "was",
             _ => {
                 return Err(bad(
-                    "assets.lock holds `[[asset]]`, `[[before]]` and `[[mesh]]` tables",
+                    "assets.lock holds `[[asset]]`, `[[before]]`, `[[mesh]]` and `[[pack]]` tables",
                 ));
             }
         };
@@ -256,6 +274,11 @@ fn written(lock: &Lock) -> String {
     meshes.sort();
     for (id, triangles) in meshes {
         text.push_str(&format!("\n[[mesh]]\nid = {id}\ntriangles = {triangles}\n"));
+    }
+    let mut packs: Vec<_> = lock.packs.iter().collect();
+    packs.sort();
+    for (pack, id) in packs {
+        text.push_str(&format!("\n[[pack]]\nid = {id}\n{}", pack.lines()));
     }
     text
 }
@@ -368,7 +391,20 @@ mod tests {
             one("sounds/thunk.ogg", "t1", 122),
         ];
         let meshes = HashMap::from([(7, 12), (3, 0)]);
-        let full = Lock { files, meshes };
+        let pack = |repeats, maps| Pack {
+            repeats,
+            alpha: 1,
+            maps,
+        };
+        let packs = HashMap::from([
+            (pack(true, [Some(5), Some(6), None, Some(7), None]), 90),
+            (pack(false, [Some(5), None, Some(6), None, Some(8)]), 91),
+        ]);
+        let full = Lock {
+            files,
+            meshes,
+            packs,
+        };
         let mut lock = Lock::default();
         change(&dir, &mut lock, |l| *l = full.clone()).unwrap();
         assert_eq!(read(&dir).unwrap(), full);
