@@ -1928,32 +1928,53 @@ test("a server that stood still makes up for it, unless its steps take too long,
     }
 }
 
-test("nothing that may be lost is sent to a player whose side hasn't said a word yet") {
+test("nothing is sent to a player whose side doesn't listen yet, and then the world as it is") {
     let ana = await join("Ana")
 
     for things in [0, 1] {
-        let server = host(rules(|one, _| { one.near.x += 1 }))
+        let act = rules(|one, at| {
+            one.near.x += 1
+
+            if at.tick % 100 == 0 {
+                at.tell(.Tick(at.tick))
+            }
+        })
+
+        let heard: [Sound] = []
+        let screen = screen_of(act, ana, |sound| heard.push(sound))
+        let server = host(act)
         var (sure, loose) = (0, 0)
-        server.show = |_, _| { sure += 1 }
-        server.newest = |_, _| { loose += 1 }
-        server.join(ana)
+
+        server.show = |_, data| {
+            sure += 1
+            screen.hear(data)
+        }
+
+        server.newest = |_, data| {
+            loose += 1
+            screen.hear_newest(data)
+        }
+
+        server.join(ana, listens: false)
 
         for _ in 1..things {
             let _ = server.add()
         }
 
-        for _ in 1..300 {
+        for _ in 1..330 {
             server.turn()
         }
 
-        print("{things} things: {sure} that wait for her, {loose} that don't")
-        expect(sure > 0 and loose == 0)
-        server.hear(ana, "")
+        expect(sure + loose == 0)
+        server.meet(ana)
 
         for _ in 1..10 {
             server.turn()
+            screen.frame(1 / 60)
         }
 
-        expect(loose >= 4)
+        print("{things} things: {sure} that wait for her, {loose} that don't, and {heard.len()} sounds from before")
+        expect(sure == things and loose >= 4)
+        expect(screen.things().len() == things and heard.len() == 0)
     }
 }

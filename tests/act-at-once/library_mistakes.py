@@ -51,7 +51,7 @@ MISTAKES = [
     ('presses with nothing kept','            press.count = self.last?.presses[i] ?? 0','            let _ = i'),
     ('own place not again','if again and self.moving {','if false {'),
     ('small changes untold','let near = rules.near_sends.differs(thing.near, track.near)','let near = not rules.near_sends.agrees(thing.near, track.near)'),
-    ('told too early lost','            } else if viewer.fresh or new {','            } else if false {'),
+    ('told too early lost','            } else if viewer.listens and (viewer.fresh or new) {','            } else if false {'),
     ('new: only at their turn','        if not whole and self.added.len() == 0 {','        if not whole {'),
     ('new: everything again','if whole { outlook.things } else { outlook.newest }','outlook.things'),
     ('new: without its car','bottoms[outlook.under[thing.id] ?? thing.id] != nil)','self.added.any(|one| one.id == thing.id))'),
@@ -190,7 +190,9 @@ MISTAKES = [
     ('a car drives on as somebody','            track.shows = -1\n            self.runs.remove(thing.id)\n        }\n\n        if track.runs_on {','            track.shows = -1\n        }\n\n        if track.runs_on {'),
     ('a hang is not made up for','self.takes * RATE < SPARE','false'),
     ('made up for however slow','self.takes * RATE < SPARE','true'),
-    ('told loosely before they listen','        if not viewer.listens {','        if false {'),
+    ('told before they listen','            if viewer.listens {','            if true {'),
+    ('sounds from before they listened','viewer.listens and (viewer.fresh or new)','(viewer.fresh or new)'),
+    ('nobody hears that they listen','            self.viewer_of(player)!.listens = true','            let _ = player'),
 ]
 
 
