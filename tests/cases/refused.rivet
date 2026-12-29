@@ -1,0 +1,35 @@
+-- What Roblox itself refuses comes without a place in the file. Whoever catches it gets the words alone, and where nobody
+-- does, the report names the line (`tests/standin/places.luau`).
+fn name_it(name: string) {
+    let part = Part()
+    part.SetAttribute(name, 1)
+}
+
+test("in the test's own line") {
+    HttpService.JSONDecode("\{")
+}
+
+test("in a function") {
+    name_it("a b")
+}
+
+test("in an event") {
+    let words = StringValue()
+    on words.Changed |_| { name_it("a b") }
+    words.Value = "x"
+    await task.wait(0.1)
+}
+
+test("in a spawn") {
+    spawn { name_it("a b") }
+    await task.wait(0.1)
+}
+
+test("caught") {
+    let part = Part()
+
+    match catch part.SetAttribute("a b", 1) {
+        Ok(_) => expect(false)
+        Err(why) => expect(why == "Attribute name contains illegal character ' ' (\"a b\")")
+    }
+}

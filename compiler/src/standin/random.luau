@@ -51,6 +51,7 @@ return function(S, args, load_script)
 		end
 	end
 	choices_of(tonumber(names[1]) or 1)
+	S.salt = (tonumber(names[1]) or 1) % 1000000
 	local function int(n: number): number
 		return math.min(math.floor(unit() * n) + 1, n)
 	end

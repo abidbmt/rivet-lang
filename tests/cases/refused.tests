@@ -1,0 +1,22 @@
+FAIL  in the test's own line
+      stopped with an error: refused.rivet:9: Can't parse JSON
+FAIL  in a function
+      stopped with an error: refused.rivet:5: Attribute name contains illegal character ' ' ("a b")
+        at refused.rivet:5, in name_it
+        at refused.rivet:13, in the test
+FAIL  in an event
+      stopped with an error: refused.rivet:5: Attribute name contains illegal character ' ' ("a b")
+      it printed:
+      [warning] refused.rivet:5: Attribute name contains illegal character ' ' ("a b")
+        at refused.rivet:5, in name_it
+        at refused.rivet:18
+        in the `on` at refused.rivet:18
+FAIL  in a spawn
+      stopped with an error: refused.rivet:5: Attribute name contains illegal character ' ' ("a b")
+      it printed:
+      [warning] refused.rivet:5: Attribute name contains illegal character ' ' ("a b")
+        at refused.rivet:5, in name_it
+        at refused.rivet:24
+        in the `spawn` at refused.rivet:24
+ok    caught
+5 tests: 1 passed, 4 failed

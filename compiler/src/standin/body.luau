@@ -166,12 +166,18 @@ return function(S)
 		placed(handle, get(arm, rec[arm], "CFrame") * c0 * c1:Inverse())
 		return true
 	end
-	local function wear(hat, handle, hum, asked: boolean): boolean
-		if asked and kid_of(handle, "Vector3Value", "OriginalSize") == nil then
+	-- Roblox writes down how large a hat was once it is put on or taken off by itself.
+	local function measured(handle)
+		if kid_of(handle, "Vector3Value", "OriginalSize") == nil then
 			local v = make("Vector3Value", nil)
 			rec[v].props.Name = "OriginalSize"
 			set(v, rec[v], "Value", get(handle, rec[handle], "Size"))
 			set_parent(v, handle)
+		end
+	end
+	local function wear(hat, handle, hum, asked: boolean): boolean
+		if asked then
+			measured(handle)
 		end
 		set(handle, rec[handle], "CanCollide", false)
 		for _, here in table.clone(rec[handle].kids) do
@@ -179,7 +185,15 @@ return function(S)
 				local there = if rec[part].class.is.BasePart then kid_of(part, "Attachment", rec[here].props.Name) else nil
 				if there ~= nil then
 					local c0, c1 = get(here, rec[here], "CFrame"), get(there, rec[there], "CFrame")
-					held[hat] = { handle = handle, weld = weld("AccessoryWeld", handle, handle, part, c0, c1), hum = hum }
+					local w = weld("AccessoryWeld", handle, handle, part, c0, c1)
+					-- In the world Roblox makes it twice, and for a moment the handle lies there in between. Who listens hears it.
+					if in_workspace(handle) and kid_of(handle, "TouchTransmitter") == nil then
+						lies(handle, true)
+						lies(handle, false)
+						methods.Destroy(w)
+						w = weld("AccessoryWeld", handle, handle, part, c0, c1)
+					end
+					held[hat] = { handle = handle, weld = w, hum = hum }
 					placed(handle, get(part, rec[part], "CFrame") * c1 * c0:Inverse())
 					return true
 				end
@@ -199,6 +213,10 @@ return function(S)
 		local world = there and in_workspace(parent)
 		local handle = kid_of(thing, "BasePart", "Handle")
 		local hum = parent and kid_of(parent, "Humanoid")
+		local taken_off = held[thing] ~= nil and r.class.name ~= "Tool"
+		if taken_off and asked and handle ~= nil and world then
+			measured(handle)
+		end
 		if asked or not there or hum == nil then
 			let_go(thing)
 		end
@@ -216,6 +234,10 @@ return function(S)
 			end
 		end
 		if held[thing] == nil and (asked or not (was_there and world)) then
+			if taken_off and world then
+				lies(handle, true)
+				lies(handle, false)
+			end
 			lies(handle, world)
 		end
 	end

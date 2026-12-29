@@ -98,10 +98,24 @@ end
 -- An error Roblox gives, at the line of the test's task that caused it.
 local function fail(message: string): never
 	local level = 2
-	while own_sources[debug.info(level, "s")] do
-		level += 1
+	while true do
+		local source, called = debug.info(level, "sf")
+		-- A frame's sums go through `compiler/stand`, which is C to Luau.
+		if own_sources[source] or source == "[C]" and called ~= pcall and called ~= xpcall and debug.info(level + 1, "s") ~= nil then
+			level += 1
+		else
+			break
+		end
 	end
-	error(message, level)
+	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") or string.find(message, "^wrong number of arguments") then
+		error(message, level)
+	end
+	-- Only the words of Luau's own kind have their place before them on Roblox (`tests/standin/README.md`). Of the others
+	-- the place is told here where nobody catches them, and whoever does gets the words alone.
+	local source, line = debug.info(level, "sl")
+	S.refused = message
+	S.refused_at = if line ~= nil and line > 0 then `{source}:{line}: {message}` else message
+	error(S.refused_at, 0)
 end
 S.fail = fail
 
@@ -221,6 +235,9 @@ function S.own_error(message: any)
 end
 -- Luau's own errors call a Vector3 and an Instance what they are here.
 function S.as_named(message: any): any
+	if message == S.refused_at then
+		return S.refused
+	end
 	if type(message) == "string" and string.find(message, "got userdata)", 1, true) then
 		return (string.gsub(message, "got userdata%)", "got Instance)"))
 	elseif type(message) == "string" and string.find(message, "invalid value (", 1, true) then
@@ -231,8 +248,7 @@ function S.as_named(message: any): any
 			return (string.gsub(message, "attempt to index vector with '%w+'", "invalid argument #2 (string expected, got number)"))
 		elseif name ~= nil then
 			local field = name == "X" or name == "Y" or name == "Z"
-			return (string.gsub(message, "attempt to index vector with '%w+'",
-				if field then `{name} cannot be assigned to` else `{name} is not a valid member of Vector3`))
+			return if field then `{name} cannot be assigned to` else `{name} is not a valid member of Vector3`
 		elseif string.find(message, "attempt to ", 1, true) or string.find(message, "expected, got vector", 1, true) then
 			return (string.gsub(message, "%f[%w]vector%f[%W]", "Vector3"))
 		end
@@ -270,7 +286,7 @@ S.xpcall = function(f: any, handler: any, ...): ...any
 	end
 	return done(xpcall(f, function(message)
 		first = message
-		return handler(message)
+		return handler(S.as_named(message))
 	end, ...))
 end
 S.getmetatable = function(...): any
@@ -1926,7 +1942,7 @@ do
 			local n = rawlen(tb)
 			for i = 1, n do
 				if rawget(tb, i) == nil then
-					error("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.", 2)
+					fail("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.")
 				end
 			end
 			for i = n, 2, -1 do
@@ -2019,7 +2035,7 @@ EN.__index = function(e, k)
 			return nil
 		end
 	end
-	error(`{k} is not a valid member of "Enum.{rawget(e, "rivet_name")}"`, 2)
+	fail(`{k} is not a valid member of "Enum.{rawget(e, "rivet_name")}"`)
 end
 
 ---------------------------------------------------------------------------
@@ -3648,14 +3664,18 @@ function S.watch_laid(i, r)
 		end
 	end
 end
+-- A tag ends at a zero in it.
+local function whole_tag(tag: string): string
+	return if string.find(tag, "\0", 1, true) then string.match(tag, "^[^%z]*") else tag
+end
 function methods.AddTag(i, tag: string)
-	add_tag(i, tag)
+	add_tag(i, whole_tag(tag))
 end
 function methods.RemoveTag(i, tag: string)
-	remove_tag(i, tag)
+	remove_tag(i, whole_tag(tag))
 end
 function methods.HasTag(i, tag: string)
-	return rec[i].tags[tag] == true
+	return rec[i].tags[whole_tag(tag)] == true
 end
 function methods.GetTags(i)
 	local out = {}
@@ -4662,6 +4682,16 @@ class_methods.EncodingService = {
 		return into
 	end,
 }
+-- Roblox's own things on the screen are a player's. Asked on the server it warns, and nothing is on (`tests/standin/shops.luau`).
+class_methods.StarterGui = {
+	GetCoreGuiEnabled = function(): boolean
+		S.warn("StarterGui:GetCoreGuiEnabled must be called from a local script.")
+		return false
+	end,
+	SetCoreGuiEnabled = function()
+		S.warn("StarterGui:SetCoreGuiEnabled must be called from a local script.")
+	end,
+}
 class_methods.LogService = {
 	Output = function(_, template: string, context: { [string]: any }?)
 		say(fill_template(template, context))
@@ -4696,6 +4726,11 @@ class_methods.UserInputService = {
 	end,
 }
 
+-- Where the thing made as the `made`th comes among others that have no order. Random play sets `S.salt` anew each time.
+S.salt = 0
+function S.mixed(made: number): number
+	return made * (2654435761 + 2 * S.salt) % 4294967296
+end
 class_methods.CollectionService = {
 	-- What is no Instance has no tags, and Roblox says nothing.
 	AddTag = function(_, i, tag)
@@ -4714,8 +4749,9 @@ class_methods.CollectionService = {
 	GetTags = function(_, i)
 		return if i ~= nil then methods.GetTags(i) else {}
 	end,
-	-- In the order the Instances were made, so every run is the same: Luau
-	-- walks a table of Instances by where each is in memory.
+	-- On Roblox they come in no order: twelve made one after the other were 7 10 5 8 9 6 1 2 3 4 11 12
+	-- (`tests/standin/odd.luau`). Here they are mixed too, and in every run alike, so a game that counts on an order
+	-- fails its tests.
 	GetTagged = function(service, tag: string)
 		local out = {}
 		for i in rec[service].side.tags[tag] or {} do
@@ -4724,7 +4760,7 @@ class_methods.CollectionService = {
 			end
 		end
 		table.sort(out, function(a, b)
-			return rec[a].made < rec[b].made
+			return S.mixed(rec[a].made) < S.mixed(rec[b].made)
 		end)
 		return out
 	end,
@@ -5586,6 +5622,20 @@ S.debug = setmetatable(roblox_debug, {
 		return if k == "dumpheap" or k == "dumpcodesize" or k == "dumprefs" or k == "tracerefs" or k == "loadmodule" or k == "getmemorycategory" then gap(`has no \`debug.{k}\``) else nil
 	end,
 })
+local function resumed(ok: boolean, ...): ...any
+	if ok then
+		return ok, ...
+	end
+	return ok, S.as_named((...))
+end
+S.coroutine = table.clone(coroutine)
+S.coroutine.resume = function(...): ...any
+	if type((...)) ~= "thread" then
+		fail(if select("#", ...) == 0 then "missing argument #1 to 'resume' (thread expected)"
+			else `invalid argument #1 to 'resume' (thread expected, got {S.typeof((...))})`)
+	end
+	return resumed(coroutine.resume(...))
+end
 S.utf8 = setmetatable(table.clone(utf8), {
 	__index = function(_, k)
 		return if k == "graphemes" or k == "nfcnormalize" or k == "nfdnormalize" then gap(`has no \`utf8.{k}\``) else nil
@@ -5741,7 +5791,7 @@ do
 	end
 	Font.fromName = function(name: string, ...)
 		if string.find(name, "[^%w_-]") then
-			error("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.", 2)
+			fail("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.")
 		end
 		return Font.new(`rbxasset://fonts/families/{name}.json`, ...)
 	end

@@ -201,6 +201,7 @@ const LUAUS: &[&str] = &[
     "getmetatable",
     "collectgarbage",
     "loadstring",
+    "coroutine",
 ];
 
 /// What a file takes from the stand-in in place of its globals.
