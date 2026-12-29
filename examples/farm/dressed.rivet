@@ -28,12 +28,14 @@ pub fn lay_ground() {
     let white = Color3.new(1, 1, 1)
 
     -- They come with the place file, and a test server has a place of its own.
-    if not ["Turf", "Mud", "Track"].all(|name| MaterialService.FindFirstChild(name) != nil) {
+    if not ["Turf", "Hay", "Mud", "Track"].all(|name| MaterialService.FindFirstChild(name) != nil) {
         return
     }
 
+    -- Each has a material of its own, though Hay is the same as Turf: of two slots with one material, both are gravel at
+    -- most starts of Studio.
     terrain.SetMaterialSlot(slot(.Grass), .LeafyGrass, "Turf", Color3.fromRGB(205, 235, 175))
-    terrain.SetMaterialSlot(slot(.Dry), .LeafyGrass, "Turf", Color3.fromRGB(220, 232, 180))
+    terrain.SetMaterialSlot(slot(.Dry), .LeafyGrass, "Hay", Color3.fromRGB(220, 232, 180))
     terrain.SetMaterialSlot(slot(.Mud), .Mud, "Mud", white)
     terrain.SetMaterialSlot(slot(.Track), .Ground, "Track", Color3.fromRGB(182, 164, 142))
 

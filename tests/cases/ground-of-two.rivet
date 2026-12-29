@@ -1,0 +1,22 @@
+-- Two slots of the ground that show one material: Roblox takes it without a word, and the test server stops there.
+
+fn lay(dry: string) {
+    let ground = workspace.Terrain!
+    ground.SetMaterialSlot(40, .LeafyGrass, "Turf", Color3.new(1, 1, 1))
+    ground.SetMaterialSlot(41, .LeafyGrass, dry, Color3.new(1, 1, 0.5))
+
+    -- The same slot once more is no second one.
+    ground.SetMaterialSlot(40, .LeafyGrass, "Turf", Color3.new(0.5, 1, 1))
+}
+
+test("each has its own") {
+    lay("Hay")
+
+    -- Without a material of the game's, two may show the same.
+    lay("")
+    workspace.Terrain!.SetMaterialSlot(42, .LeafyGrass, "", Color3.new(1, 1, 1))
+}
+
+test("two show one") {
+    lay("Turf")
+}

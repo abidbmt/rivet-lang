@@ -1,0 +1,6 @@
+ok    each has its own
+FAIL  two show one
+      stopped with an error: ground-of-two.rivet:6: Slots 40 and 41 of the ground both show "Turf". Roblox takes it without a word, and at most starts both are gravel. Give each a MaterialVariant of its own, a copy of the same
+        at ground-of-two.rivet:6, in lay
+        at ground-of-two.rivet:21, in the test
+2 tests: 1 passed, 1 failed
