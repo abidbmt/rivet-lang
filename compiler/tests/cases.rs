@@ -773,6 +773,13 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             });
             let lacks = lacks.unwrap_or_default();
             let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
+            // For a game's maker such a test is only skipped. Here it is ours to mend.
+            if report.contains("where it fails itself") {
+                failures.push(format!(
+                    "{}: the stand-in server has a fault of its own:\n{report}",
+                    path.display()
+                ));
+            }
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(

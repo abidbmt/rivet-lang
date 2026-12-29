@@ -65,6 +65,10 @@ fn rivet_test(args: &[&str], program: &str) -> (bool, String) {
         String::from_utf8_lossy(&out.stderr),
         String::from_utf8_lossy(&out.stdout)
     );
+    assert!(
+        !said.contains("where it fails itself"),
+        "the stand-in server has a fault of its own:\n{said}"
+    );
     (out.status.success(), said.replace("\r\n", "\n"))
 }
 

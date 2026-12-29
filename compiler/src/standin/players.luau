@@ -161,7 +161,7 @@ return function(S, options)
 			if rec[v] ~= nil then
 				return setmetatable({ to = v, new = calling and not known[v] }, AWAY)
 			end
-			return if I.typeof(v) == "CFrame" then v else nil
+			return if S.typeof(v) == "CFrame" then v else nil
 		elseif t == "table" then
 			if rawget(v, "rivet_root") ~= nil then
 				return setmetatable({ to = v.rivet_root }, AWAY)
