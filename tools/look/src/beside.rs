@@ -11,6 +11,10 @@
 //! ```
 //!
 //! A picture there has the name of ours, and `hidden.txt` says what lies over it (`fit.rs`).
+//!
+//! How far two pictures are apart says something of the drawer only if both show one moment: a soldier who took a step
+//! meanwhile counts as a fault. So there is a number only with the line `Moment: the same`, which is true of what
+//! `tools/still.py` took, and only for pictures of the same size: every dot against its own.
 
 use crate::fit::Real;
 use crate::words::Words;
@@ -19,6 +23,8 @@ use image::{RgbaImage, imageops};
 const HIGH: u32 = 540;
 const LINE: u32 = 30;
 const GAP: u32 = 4;
+/// Rows of the sheet.
+const SHOWN: usize = 6;
 
 /// What Roblox's pictures in a folder were made with, in a line, or why they may not be used.
 pub fn made_with(folder: &str) -> Result<String, String> {
@@ -62,6 +68,28 @@ fn made(text: &str) -> Result<String, String> {
     ))
 }
 
+/// How far two pictures of one size lie apart, in hundredths of the way from black to white: dot by dot, and once more as
+/// small as a stamp, where only light and color are left.
+fn apart(ours: &RgbaImage, real: &RgbaImage) -> (f32, f32) {
+    let sum: u64 = ours.pixels().zip(real.pixels()).fold(0, |sum, (a, b)| {
+        sum + (0..3).map(|k| a[k].abs_diff(b[k]) as u64).sum::<u64>()
+    });
+    let dots = ours.width() as u64 * ours.height() as u64 * 3;
+    (
+        (sum as f64 / dots.max(1) as f64 / 2.55) as f32,
+        Real::of(real, "", "").far(ours) / 2.55,
+    )
+}
+
+/// Where they lie apart, four times as bright as it is.
+fn differs(ours: &RgbaImage, real: &RgbaImage) -> RgbaImage {
+    RgbaImage::from_fn(ours.width(), ours.height(), |x, y| {
+        let (a, b) = (ours.get_pixel(x, y), real.get_pixel(x, y));
+        let [r, g, b] = [0, 1, 2].map(|k| a[k].abs_diff(b[k]).saturating_mul(4));
+        image::Rgba([r, g, b, 255])
+    })
+}
+
 /// The picture of a view in a folder, whichever kind of file it is.
 pub fn picture(folder: &str, name: &str) -> Result<RgbaImage, String> {
     let path = ["jpg", "png"].map(|kind| format!("{folder}/{name}.{kind}"));
@@ -83,7 +111,6 @@ pub fn middle(of: &RgbaImage, wide: u32, high: u32) -> RgbaImage {
 /// Lays every picture of `ours` that `real` has too beside it, and says how far they are from each other.
 pub fn beside(ours: &str, real: &str, out: &str) -> Result<(), String> {
     let with = made_with(real)?;
-    let hidden = std::fs::read_to_string(format!("{real}/hidden.txt")).unwrap_or_default();
     let mut names: Vec<String> = std::fs::read_dir(ours)
         .map_err(|e| format!("{ours}: {e}"))?
         .filter_map(|f| f.ok()?.path().file_stem()?.to_str().map(str::to_string))
@@ -96,29 +123,46 @@ pub fn beside(ours: &str, real: &str, out: &str) -> Result<(), String> {
             "No picture in {ours} has the name of one in {real}"
         ));
     }
-    let mut rows = vec![];
-    for name in &names {
-        let (mine, theirs) = (picture(ours, name)?, picture(real, name)?);
+    let from = std::fs::read_to_string(format!("{real}/from.txt")).unwrap_or_default();
+    let same = from.lines().any(|l| l.trim() == "Moment: the same");
+    let mut all = vec![];
+    for name in names {
+        let (mine, theirs) = (picture(ours, &name)?, picture(real, &name)?);
+        if same && mine.dimensions() == theirs.dimensions() {
+            let (dots, light) = apart(&mine, &theirs);
+            println!("{name}: {dots:.2} % off dot by dot, {light:.2} % in light and color");
+            all.push((dots, name, vec![differs(&mine, &theirs), theirs, mine]));
+            continue;
+        }
+        println!(
+            "{name}: no number, since {}",
+            if same {
+                "the two aren't of one size"
+            } else {
+                "from.txt doesn't say `Moment: the same`"
+            }
+        );
         // Both as wide as the narrower of the two.
         let (a, b) = (mine.dimensions(), theirs.dimensions());
         let least = if a.0 * b.1 < b.0 * a.1 { a } else { b };
-        let (mine, theirs) = (
-            middle(&mine, least.0, least.1),
-            middle(&theirs, least.0, least.1),
-        );
-        println!(
-            "{name} is off by {:.2}",
-            Real::of(&theirs, name, &hidden).far(&mine)
-        );
-        let wide = HIGH * least.0 / least.1;
-        rows.push(
-            [mine, theirs]
-                .map(|p| imageops::resize(&p, wide, HIGH, imageops::FilterType::Triangle)),
-        );
+        let both = [&theirs, &mine].map(|p| middle(p, least.0, least.1));
+        all.push((0., name, both.to_vec()));
+    }
+    // Of many, those that are off the most.
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    all.truncate(SHOWN);
+    let wide = |p: &RgbaImage| HIGH * p.width() / p.height();
+    let small = |p| imageops::resize(p, wide(p), HIGH, imageops::FilterType::Triangle);
+    let mut rows = vec![];
+    let mut names = vec![];
+    for (_, name, pictures) in &all {
+        names.push(name);
+        rows.push(pictures.iter().rev().map(small).collect::<Vec<_>>());
     }
     let wide = rows.iter().map(|r| r[0].width()).max().unwrap_or(0);
+    let across = rows.iter().map(|r| r.len() as u32).max().unwrap_or(0);
     let mut sheet = RgbaImage::from_pixel(
-        wide * 2 + GAP,
+        (wide + GAP) * across - GAP,
         rows.len() as u32 * (HIGH + LINE),
         image::Rgba([16, 16, 18, 255]),
     );
@@ -131,6 +175,7 @@ pub fn beside(ours: &str, real: &str, out: &str) -> Result<(), String> {
             let line = [
                 format!("{}: ours, drawn by tools/look without Roblox", names[i]),
                 with.clone(),
+                "where they differ, four times as bright".into(),
             ];
             let (x, y) = (left + 10, top + HIGH + 20);
             says += &format!(
@@ -181,6 +226,22 @@ mod tests {
                     .contains("isn't what a player sees")
             );
         }
+    }
+
+    #[test]
+    fn every_dot_counts() {
+        // Black and white dots by turns, against the same moved by one: as far apart as can be, and alike from afar.
+        let dots = |by: u32| {
+            RgbaImage::from_fn(1200, 670, |x, _| {
+                let light = if (x + by).is_multiple_of(2) { 255 } else { 0 };
+                image::Rgba([light, light, light, 255])
+            })
+        };
+        let (dots_apart, light) = apart(&dots(0), &dots(1));
+        assert_eq!(dots_apart, 100.);
+        assert!(light < 1., "{light}");
+        assert_eq!(apart(&dots(0), &dots(0)), (0., 0.));
+        assert_eq!(differs(&dots(0), &dots(1)).get_pixel(5, 5).0, [255; 4]);
     }
 
     #[test]

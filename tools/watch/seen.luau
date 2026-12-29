@@ -234,7 +234,8 @@ return function(S, sides)
 			local clear = 1 - (1 - (m.Transparency or 0)) * (1 - (m.LocalTransparencyModifier or 0))
 			if m.WatchedSkin ~= nil and clear < 0.99 then
 				local wears, color = worn(rec[k])
-				say("J", id_of(k), m.WatchedSkin, placed(base * m.WatchedAt), string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z), tinted(color), wears, if m.CastShadow == false then "0" else "1", string.format("%.2f", clear), bones)
+				local lies = m.WatchedAt + m.WatchedAt.Position * (m.Size.X / m.WatchedWide - 1)
+				say("J", id_of(k), m.WatchedSkin, placed(base * lies), string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z), tinted(color), wears, if m.CastShadow == false then "0" else "1", string.format("%.2f", clear), bones)
 				count += 1
 			end
 		end
@@ -346,7 +347,7 @@ return function(S, sides)
 				local r = rec[i]
 				local c = r.class
 				if is_a(c, "BasePart") then
-					if r.props.MeshId ~= "skin" then
+					if string.sub(r.props.MeshId or "", 1, 5) ~= "skin:" then
 						part(i, r, now, eye)
 					end
 					if #r.kids > 0 and rec[r.kids[1]].class.name == "Bone" then
@@ -768,6 +769,15 @@ return function(S, sides)
 		try("the signs", signs, side, said)
 		look_for_new()
 		try("the sounds", sounds, side)
+		if S.still ~= nil then
+			local env = { game = side.game, workspace = side.services.Workspace }
+			setmetatable(env, { __index = function(_, k)
+				return if S[k] ~= nil then S[k] else getfenv(0)[k]
+			end })
+			setfenv(S.still, env)(function(line)
+				say("still", line)
+			end)
+		end
 		if put then
 			camera.CFrame = own
 		end
@@ -793,6 +803,26 @@ return function(S, sides)
 		return asked and asked[n]
 	end
 
+	-- The look of this moment, and which of those that somebody asked for it is.
+	local function written(side, which: number?)
+		local now = (I.frame() - begun) * I.FRAME
+		say("T", string.format("%.2f", now), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")
+		-- What Roblox can't be asked here stops the writing down of that thing, never the game.
+		local gap = side.gap
+		side.gap = gap or { "", "" }
+		I.on(side, look, side, now)
+		side.gap = gap
+		if which ~= nil then
+			-- So many letters push the whole look out of Luau's hands, so that it is drawn while the game goes on.
+			say("A", which, string.rep(" ", 4096))
+		end
+	end
+
+	-- For whoever plays (`hands.luau`): the game stands still, and this is what they see.
+	function S.look_now(which: number)
+		written(sides.all[1], which)
+	end
+
 	return function()
 		local side = sides.all[1]
 		if side == nil or not side.started then
@@ -811,20 +841,11 @@ return function(S, sides)
 		if (I.frame() - begun) % EVERY ~= 0 then
 			return
 		end
-		local now = (I.frame() - begun) * I.FRAME
-		say("T", string.format("%.2f", now), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")
 		local which = if S.asked then is_asked((I.frame() - begun) // EVERY) else nil
 		if S.asked and which == nil then
+			say("T", string.format("%.2f", (I.frame() - begun) * I.FRAME), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")
 			return
 		end
-		-- What Roblox can't be asked here stops the writing down of that thing, never the game.
-		local gap = side.gap
-		side.gap = gap or { "", "" }
-		I.on(side, look, side, now)
-		side.gap = gap
-		if which ~= nil then
-			-- So many letters push the whole look out of Luau's hands, so that it is drawn while the game goes on.
-			say("A", which, string.rep(" ", 4096))
-		end
+		written(side, which)
 	end
 end

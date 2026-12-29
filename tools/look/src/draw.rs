@@ -18,6 +18,9 @@ const FAR: f32 = 6000.;
 const SUN: u32 = 2048;
 const LAMP: u32 = 512;
 const ROOF: u32 = 1024;
+/// Studs by which a triangle of a skin may be longer than it was made. A soldier far away has few of them, and one under the
+/// arm grows by one stud when he raises his gun.
+const TORN: f32 = 1.5;
 /// How many lamps throw a shadow.
 const SHADED: usize = 10;
 const LAMPS: usize = 64;
@@ -144,6 +147,8 @@ pub struct Drawer {
     ground: Option<(u32, wgpu::Buffer, u32)>,
     pub tune: Tune,
     pub missing: BTreeMap<String, usize>,
+    /// The skins that the last picture shows pulled apart, and by how many studs.
+    pub torn: Vec<(String, f32)>,
 }
 
 struct Pipes {
@@ -419,6 +424,7 @@ impl Drawer {
             ground: None,
             tune: Tune::default(),
             missing: BTreeMap::new(),
+            torn: vec![],
         })
     }
 
@@ -676,6 +682,7 @@ impl Drawer {
     /// Everything of a picture that the light has no part in: what is seen, and what is in the shade of what.
     pub fn ready(&mut self, scene: &mut Scene, camera: &Camera, wide: u32, high: u32) -> Ready {
         self.missing.clear();
+        self.torn.clear();
         self.fetch(scene);
         self.lay(scene);
         let eye = camera.placed.at;
@@ -816,6 +823,8 @@ impl Drawer {
                 continue;
             }
             let shape = match self.shapes.get_key_value(&part.shape) {
+                // `skins` draws it as it was made.
+                Some((_, shape)) if !shape.bones.is_empty() => continue,
                 Some((name, _)) => name.as_str(),
                 None => {
                     let model = part.shape.split('|').next().unwrap_or("").to_string();
@@ -933,13 +942,28 @@ impl Drawer {
         bent: &mut Vec<Corner>,
         calls: &mut Calls,
     ) {
-        for skin in &scene.skins {
+        let unbent = scene.parts.iter().filter(|(_, part)| {
+            let shape = self.shapes.get(&part.shape);
+            part.clear < 0.99 && shape.is_some_and(|s| !s.bones.is_empty())
+        });
+        let unbent: Vec<Skin> = unbent
+            .map(|(name, part)| Skin {
+                name: name.clone(),
+                part: part.clone(),
+                bones: HashMap::new(),
+            })
+            .collect();
+        for skin in scene.skins.iter().chain(&unbent) {
             let Some(shape) = self.shapes.get(&skin.part.shape) else {
                 *self.missing.entry(skin.part.shape.clone()).or_default() += 1;
                 continue;
             };
             let first = (self.corners.len() + bent.len()) as u32;
+            let begins = bent.len();
             bend(shape, skin, bent);
+            if let Some(studs) = torn(shape, skin, &bent[begins..]) {
+                self.torn.push((skin.name.clone(), studs));
+            }
             let corners = first..(self.corners.len() + bent.len()) as u32;
             let n = ones.len() as u32;
             let kind = self.kind(&skin.part, shape);
@@ -1358,6 +1382,25 @@ fn bend(shape: &Shape, skin: &Skin, out: &mut Vec<Corner>) {
     }));
 }
 
+/// How many studs a side of a triangle is too long, where a skin is pulled apart: cloth and skin give a little, and an arm
+/// that reaches across the picture is a fault of the record or of ours.
+fn torn(shape: &Shape, skin: &Skin, bent: &[Corner]) -> Option<f32> {
+    let sides = |all: &[Corner], n: usize, wide: Vec3| {
+        let at = |i: usize| Vec3::from(all[n + i % 3].at) * wide;
+        [0, 1, 2].map(|i| at(i).distance(at(i + 1)))
+    };
+    let mut most = 0f32;
+    for n in (0..bent.len()).step_by(3) {
+        let made = sides(&shape.corners, n, skin.part.size);
+        for (is, was) in sides(bent, n, Vec3::ONE).into_iter().zip(made) {
+            if is > 2. * was {
+                most = most.max(is - was);
+            }
+        }
+    }
+    (most > TORN).then_some(most)
+}
+
 fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::VULKAN,
@@ -1607,5 +1650,65 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         one,
         last,
         deep: depth,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_skin_pulled_apart_is_told_of() {
+        // One triangle a stud wide, whose third corner hangs on a bone of its own.
+        let corners = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]].map(|at| Corner {
+            at,
+            up: [0., 0., 1.],
+            uv: [0.; 2],
+            color: [1.; 4],
+        });
+        let held = [0, 0, 1].map(|bone| crate::shapes::Held {
+            by: [bone, 0, 0, 0],
+            share: [1., 0., 0., 0.],
+        });
+        let shape = Shape {
+            corners: corners.to_vec(),
+            picture: None,
+            rough: None,
+            factors: [1., 0.],
+            holed: false,
+            look: String::new(),
+            held: held.to_vec(),
+            bones: vec!["still".into(), "arm".into()],
+        };
+        let far = |studs: f32| {
+            let skin = Skin {
+                name: "somebody".into(),
+                part: Part {
+                    placed: Placed {
+                        at: Vec3::new(150., 5., 80.),
+                        right: Vec3::X,
+                        up: Vec3::Y,
+                    },
+                    size: Vec3::ONE,
+                    color: Vec3::ONE,
+                    clear: 0.,
+                    shape: String::new(),
+                    material: String::new(),
+                    variant: String::new(),
+                    wears: String::new(),
+                    casts: true,
+                    mirrors: 0.,
+                },
+                bones: HashMap::from([(
+                    "arm".to_string(),
+                    Mat4::from_translation(Vec3::Y * studs),
+                )]),
+            };
+            let mut bent = vec![];
+            bend(&shape, &skin, &mut bent);
+            torn(&shape, &skin, &bent)
+        };
+        assert_eq!(far(0.3), None, "cloth gives a little");
+        assert_eq!(far(4.).map(f32::round), Some(4.));
     }
 }

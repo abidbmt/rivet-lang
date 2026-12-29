@@ -11,6 +11,9 @@
     python3 tools/app.py say <out folder or output.txt ...>      the numbers as a table; also from what Studio's output said
     python3 tools/app.py cost <off.txt,off.txt> <on.txt,on.txt>  what a setting costs each game: rounds without it beside
                                                                  rounds with it, and how far two rounds alike lie apart
+    python3 tools/app.py graph <folder or output.txt> <game> <out.png>
+                                                                 every frame of a game while it played itself, one after the
+                                                                 other, and those that anybody would feel as a stutter
 
 Whoever sits at the app opens the private place once and takes a picture of the window at each `PICTURE NOW`, and one of
 the table at the end of each game. Nobody presses a key. The places are `$RIVET_SCRATCH_PLACE_ID`'s, or the one named
@@ -177,6 +180,8 @@ def heard(path):
         one, _ = json.JSONDecoder().raw_decode(brace + rest)
         if "MISSED" in what:
             last["missed"] = one["what"]
+        elif "FRAMES" in what:
+            last["frames"].setdefault(one["what"], []).append(one)
         elif "VIEW" in what:
             last["rows"].append(one)
         elif "PLAY" in what:
@@ -184,7 +189,7 @@ def heard(path):
         elif "LOAD" in what:
             last["loads"].append(one)
         else:
-            last = {"quality": one.get("set", {}).get("SavedQualityLevel", "?"), "studio": True, **one, "rows": [], "plays": [], "loads": []}
+            last = {"quality": one.get("set", {}).get("SavedQualityLevel", "?"), "studio": True, **one, "rows": [], "plays": [], "loads": [], "frames": {}}
             games[one["game"]] = last
     return games
 
@@ -277,6 +282,57 @@ def cost(off, on):
             print(f"  {name:<36} {was:9.2f} {now:9.2f} {(now / was - 1) * 100 if was else 0:+7.0f}%   {apart:.2f}{'   <- ' + ('worse' if now > was else 'better') if counts else ''}")
 
 
+# A frame that took so many times as long as the ones around it is felt as a stutter, even at 120 a second.
+STUTTERS = 1.8
+
+
+def stutters(ms):
+    """Which frames of a list are felt: (number, ms), against the middle of the 60 around each."""
+    out = []
+    for i, one in enumerate(ms):
+        around = sorted(ms[max(i - 30, 0) : i + 31])
+        if one > STUTTERS * around[len(around) // 2]:
+            out.append((i, one))
+    return out
+
+
+def graph(path, game, out):
+    """One strip for each thing the game did: a bar for each frame, as high as it took, and the graphics card's part of it."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    all_ = next(a for name, a in numbers_of(path).items() if game in name)
+    # What the app's server wrote down has the times alone.
+    strips = {r["what"]: {"ms": [v / 100 for v in r["ms"]], "gpu": [0] * len(r["ms"])} for r in all_["plays"] if "ms" in r}
+    for what, some in all_.get("frames", {}).items():
+        some.sort(key=lambda s: s["from"])
+        strips[what] = {name: [v / 100 for s in some for v in s[name]] for name in ("ms", "gpu")}
+    wide, high, left, top = 1600, 190, 90, 34
+    picture = Image.new("RGB", (wide, high * len(strips) + 34), "white")
+    draw = ImageDraw.Draw(picture)
+    font = lambda size: ImageFont.load_default(size)  # noqa: E731
+    for n, (what, of) in enumerate(strips.items()):
+        ms, y0 = of["ms"], n * high + high - 10
+        tall = max(25.0, max(ms) * 1.05)
+        up = lambda v: y0 - v / tall * (high - top - 14)  # noqa: E731,B023
+        long, felt = sum(ms), stutters(ms)
+        draw.text((left, n * high + 8), f"{what}: {1000 * len(ms) / long:.0f} frames a second, longest {max(ms):.1f} ms, "
+                  f"{len(felt)} {'stutter' if len(felt) == 1 else 'stutters'}", fill="#222222", font=font(18))
+        for line in (8.33, 16.67, 33.33):
+            if line < tall:
+                draw.line((left, up(line), wide - 10, up(line)), fill="#d8d8d8")
+                draw.text((6, up(line) - 9), f"{1000 / line:.0f}/s", fill="#777777", font=font(15))
+        at, marked = 0.0, dict(felt)
+        for i, one in enumerate(ms):
+            a, b = (left + t / long * (wide - left - 10) for t in (at, at + one))
+            draw.rectangle((a, up(one), max(b - 1, a), y0), fill="#d1495b" if i in marked else "#8fb8de")
+            draw.rectangle((a, up(min(of["gpu"][i], one)), max(b - 1, a), y0), fill="#a63446" if i in marked else "#3b73a8")
+            at += one
+        draw.line((left, y0, wide - 10, y0), fill="#888888")
+    draw.text((left, high * len(strips) + 6), "Each bar is a frame, as high as it took. Dark: the graphics card's part. Red: a stutter.", fill="#777777", font=font(15))
+    picture.save(out)
+    print(out)
+
+
 if __name__ == "__main__":
     what, *rest = sys.argv[1:] or ["-h"]
     if what == "build" and rest:
@@ -286,6 +342,8 @@ if __name__ == "__main__":
         go(rest[0])
     elif what == "say" and rest:
         say(rest)
+    elif what == "graph" and len(rest) == 3:
+        graph(*rest)
     elif what == "cost" and len(rest) == 2:
         cost(*(side.split(",") for side in rest))
     else:

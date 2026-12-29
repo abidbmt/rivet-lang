@@ -547,3 +547,34 @@ fn a_plugin_builds_into_a_model_studio_runs() {
     );
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// A place made with `RIVET_STOPS`, as `tools/still.py` makes it, stands still while the workspace says `Stopped`.
+/// No player's place ever asks.
+#[test]
+fn only_a_place_for_a_picture_can_be_stopped() {
+    let dir = std::env::temp_dir().join(format!("rivet-stops-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("main.rivet"),
+        "var n = 0\non RunService.Heartbeat {\n    n += 1\n}\nevery(0.5) {\n    n += 1\n    print(n)\n}\n",
+    )
+    .unwrap();
+    let asks = |stops: bool| {
+        let mut build = std::process::Command::new(env!("CARGO_BIN_EXE_rivet"));
+        build.arg("build").arg(&dir).env_remove("RIVET_STOPS");
+        if stops {
+            build.env("RIVET_STOPS", "1");
+        }
+        let ran = build.output().unwrap();
+        assert!(
+            ran.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        let luau = std::fs::read_to_string(dir.join("build/luau/main.luau")).unwrap();
+        luau.matches("GetAttribute(\"Stopped\")").count()
+    };
+    // Whoever begins anew, and whoever waits.
+    assert_eq!((asks(true), asks(false)), (2, 0));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

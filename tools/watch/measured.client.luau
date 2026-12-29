@@ -97,6 +97,8 @@ local size, sizes = nil, 0 -- how large the picture is, and how many sizes it ha
 local function measure(goes: (number) -> boolean)
 	Run.PreRender:Wait()
 	local frames, cpu, gpu, more = {}, 0, 0, {}
+	-- Each frame by itself, in hundredths of a ms, and where the eye is and looks in every tenth one.
+	local each, eyes = { ms = {}, cpu = {}, gpu = {}, draws = {}, threes = {} }, {}
 	local over_60, over_30, longest, longest_at, began = 0, 0, 0, 0, time()
 	drawn, held, slip = 0, 0, 0
 	while goes(#frames) do
@@ -107,8 +109,18 @@ local function measure(goes: (number) -> boolean)
 		if passed > longest then
 			longest, longest_at = passed, time() - began
 		end
-		cpu += number("RenderCPUFrameTime")
-		gpu += number("RenderGPUFrameTime")
+		local processor, card = number("RenderCPUFrameTime"), number("RenderGPUFrameTime")
+		cpu += processor
+		gpu += card
+		table.insert(each.ms, math.round(passed * 100000))
+		table.insert(each.cpu, math.round(processor * 100000))
+		table.insert(each.gpu, math.round(card * 100000))
+		table.insert(each.draws, math.round(number("SceneDrawcallCount")))
+		table.insert(each.threes, math.round(number("SceneTriangleCount")))
+		if #frames % 10 == 1 and camera then
+			local at, to = camera.CFrame.Position, camera.CFrame.LookVector
+			table.insert(eyes, string.format("%.2f %.2f %.2f %.4f %.4f %.4f %.1f", at.X, at.Y, at.Z, to.X, to.Y, to.Z, camera.FieldOfView))
+		end
 		for _, name in TIMES do
 			more[name] = (more[name] or 0) + number(name) * 1000
 		end
@@ -133,6 +145,7 @@ local function measure(goes: (number) -> boolean)
 		frames = n, mean = sum / n * 1000, late = frames[math.ceil(n * 0.95)] * 1000, worst = frames[n] * 1000,
 		cpu = cpu / n * 1000, gpu = gpu / n * 1000, held = held / math.max(drawn, 1), slip = slip,
 		over_60 = over_60, over_30 = over_30, worst_at = longest_at, seconds = time() - began,
+		each = each, eyes = eyes,
 		draws = more.SceneDrawcallCount, threes = more.SceneTriangleCount, more = more, memory = Stats:GetTotalMemoryUsageMb(),
 	} :: any
 end
@@ -338,24 +351,46 @@ for _, tag in Enum.DeveloperMemoryTag:GetEnumItems() do
 end
 local seen = workspace.CurrentCamera.ViewportSize
 local missed = workspace:GetAttribute("Missed")
+-- The frames go out in lines of a hundred, since a long line may be cut. What the server writes down has their times alone.
+local Http = game:GetService("HttpService")
+local frames = {}
+for _, list in { rows, plays, loads } do
+	for _, r in list do
+		local what = if r.view then `view {r.view}` elseif r.count then `{r.count} {r.what}` else r.what
+		for from = 1, #r.each.ms, 100 do
+			local some: { [string]: any } = { what = what, from = from }
+			for name, values in r.each do
+				some[name] = table.move(values, from, math.min(from + 99, #values), 1, {})
+			end
+			some.eyes = table.move(r.eyes, (from + 9) // 10, math.min((from + 9) // 10 + 9, #r.eyes), 1, {})
+			table.insert(frames, Http:JSONEncode(some))
+		end
+		r.ms, r.each, r.eyes = r.each.ms, nil, nil
+	end
+end
 local all = { game = GAME, rows = rows, plays = plays, missed = missed, loads = loads, quality = quality, wide = seen.X, high = seen.Y, sizes = sizes, loaded = loaded, version = version(), set = set, tags = tags,
 	studio = Run:IsStudio(), place = tostring(workspace:GetAttribute("Version")) }
 local kept, theirs = said:InvokeServer("end", all)
 all.server = theirs
--- The whole of it, for whoever reads the output: a line each, since a long one may be cut.
-local Http = game:GetService("HttpService")
+-- The whole of it, for whoever reads the output: a line each.
 print("MEASURED " .. Http:JSONEncode({ game = GAME, place = all.place, version = all.version, wide = seen.X, high = seen.Y, sizes = sizes, loaded = loaded, set = set, tags = tags, server = theirs }))
 for _, r in rows do
+	r.ms = nil
 	print("MEASURED VIEW " .. Http:JSONEncode(r))
 end
 for _, r in plays do
+	r.ms = nil
 	print("MEASURED PLAY " .. Http:JSONEncode(r))
 end
 if missed ~= nil then
 	print("MEASURED MISSED " .. Http:JSONEncode({ what = missed }))
 end
 for _, r in loads do
+	r.ms = nil
 	print("MEASURED LOAD " .. Http:JSONEncode(r))
+end
+for _, some in frames do
+	print("MEASURED FRAMES " .. some)
 end
 
 local table_ = Instance.new("TextLabel")
