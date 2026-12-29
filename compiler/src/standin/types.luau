@@ -168,7 +168,9 @@ return function(I)
 	-- A value as a property or an attribute gives it: another one at each read, though equal, so none is found again as a
 	-- key of a table (`tests/standin/odd.luau`). `T.fresh` holds the metatables of those.
 	function T.read(v: any): any
-		if type(v) ~= "table" or not T.fresh[getmetatable(v)] then
+		if type(v) == "userdata" then
+			return I.S.copy(v)
+		elseif type(v) ~= "table" or not T.fresh[getmetatable(v)] then
 			return v
 		end
 		local own = table.clone(v)

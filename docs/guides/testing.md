@@ -358,6 +358,12 @@ FAIL  sounds are made the old way, on Roblox
 2 tests: 1 passed, 1 failed, 2 on Roblox 0.751.0.7511608 in 8 places, 25 settings on and off
 ```
 
+What a test prints is compared too. A number that is further apart between two settings than between two places set alike is named, though every test passed:
+
+```text
+a ball falls: `height after half a second: #`, number 1 of 1: 35.27 where Workspace.PhysicsSteppingMethod is Fixed, 34.03 where Workspace.PhysicsSteppingMethod is Adaptive (13 times as far apart as places set alike)
+```
+
 It covers what a server does: a test server has no player's screen. Studio's beta features aren't among the settings, since no player has them.
 
 Saving a version needs the key's `universe-places:write`, and downloading the test place its `legacy-asset:manage`.

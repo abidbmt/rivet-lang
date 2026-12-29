@@ -89,7 +89,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          for try in 1 2 3; do  # one hung for 23 minutes on 29 December 2026, before a single test
+            timeout 60 git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
+            find . -mindepth 1 -delete
+          done
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
@@ -122,7 +125,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
-          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
 
       - name: Luau, at the release in tools/luau-version
         if: env.SKIP == ''
@@ -264,7 +267,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          for try in 1 2 3; do  # one hung for 23 minutes on 29 December 2026, before a single test
+            timeout 60 git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
+            find . -mindepth 1 -delete
+          done
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
@@ -310,7 +316,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
-          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
 
       - name: Luau, at the release in tools/luau-version
         if: env.SKIP == ''
@@ -319,7 +325,9 @@ jobs:
       - name: Format and lint
         if: env.SKIP == ''
         working-directory: compiler
-        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
+        run: |
+          cargo fmt --check && cargo clippy --all-targets -- -D warnings
+          cd stand && cargo fmt --check && cargo clippy -- -D warnings
 
       # As the page runs it: a build for this machine alone says nothing of what WebAssembly leaves out.
       - name: The playground builds against the compiler
@@ -358,7 +366,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          for try in 1 2 3; do  # one hung for 23 minutes on 29 December 2026, before a single test
+            timeout 60 git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
+            find . -mindepth 1 -delete
+          done
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
@@ -397,7 +408,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
-          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
 
       - name: Luau, at the release in tools/luau-version
         if: env.SKIP == ''
@@ -437,7 +448,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          for try in 1 2 3; do  # one hung for 23 minutes on 29 December 2026, before a single test
+            timeout 60 git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
+            find . -mindepth 1 -delete
+          done
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD

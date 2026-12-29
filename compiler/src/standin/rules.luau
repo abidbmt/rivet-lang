@@ -77,6 +77,9 @@ return function(S, rec, data, fail, gap, own_sources)
 		return torso
 	end
 	local function humanoids(body, f)
+		if not rec[body].has_body then
+			return
+		end
 		for _, k in rec[body].kids do
 			if rec[k].class.is.Humanoid then
 				f(rec[k])

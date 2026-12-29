@@ -14,6 +14,10 @@ use std::time::Duration;
 use crate::roblox::{ApiType, Member, api};
 use crate::tests::{Outcome, stand_in_requires};
 
+/// What of the stand-in is in Rust lies in the Luau program that runs it.
+#[path = "../stand/src/made_of.rs"]
+mod made_of;
+
 /// The stand-in server.
 pub const SERVER: &str = include_str!("standin/server.luau");
 
@@ -34,7 +38,6 @@ const RULES: &str = include_str!("standin/rules.luau");
 /// What of a thing grows with its model: `Beam: Width0 1 Width1 1`.
 const SCALES: &str = include_str!("../roblox/scales.txt");
 const LIMITS: &str = include_str!("standin/limits.luau");
-const TRIG: &str = include_str!("standin/trig.luau");
 
 /// Each player's side of a test, and the network to it.
 pub const PLAYERS: &str = include_str!("standin/players.luau");
@@ -931,14 +934,14 @@ fn write_server(dir: &Path) -> std::io::Result<()> {
         ("json.luau", JSON),
         ("types.luau", TYPES),
         ("limits.luau", LIMITS),
-        ("trig.luau", TRIG),
         ("calls.luau", CALLS),
         ("ground.luau", GROUND),
         ("rules.luau", RULES),
     ] {
         std::fs::write(dir.join(name), own(name, text))?;
     }
-    Ok(())
+    let made_of = format!("return \"{:x}\"\n", made_of::MADE_OF);
+    std::fs::write(dir.join("made_of.luau"), made_of)
 }
 
 /// Runs a Luau file on the stand-in as a Luau execution task runs on a real
@@ -1137,6 +1140,7 @@ fn run_in(
         unchecked: false,
         part: false,
         hides: false,
+        said: Vec::new(),
     };
     let outcomes = crate::cores::on_each_named(names, |i| {
         if sides.and_then(|s| s.runs).is_some_and(|runs| !runs(i)) {
@@ -1434,6 +1438,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
             unchecked: false,
             part: false,
             hides: false,
+            said: Vec::new(),
         };
     }
     // A Roblox method of a vector, which a Luau vector has none of; any other
@@ -1453,6 +1458,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
                 unchecked: false,
                 part: false,
                 hides: false,
+                said: Vec::new(),
             };
         }
     }
@@ -1482,6 +1488,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         unchecked,
         part: false,
         hides,
+        said: Vec::new(),
     }
 }
 

@@ -1154,6 +1154,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                 unchecked: false,
                 part: false,
                 hides: false,
+                said: Vec::new(),
             };
             Ok(shown.into_iter().map(outcome).collect())
         };
@@ -1548,13 +1549,14 @@ fn test_switches(
     ),
     String,
 > {
-    use rivet::next::{PLACES, blamed, mixed, settings};
+    use rivet::next::{PLACES, blamed, mixed, settings, told};
     let trial = rivet::next::Trial::start(test, scratch)?;
     let all = settings();
     let sets = mixed(all.len());
     let mut outcomes: Vec<rivet::tests::Outcome> = Vec::new();
     let mut met = None;
     let mut failed = vec![[false; PLACES]; picks.len()];
+    let mut said = vec![vec![Vec::new(); PLACES]; picks.len()];
     let tried = (0..PLACES).try_for_each(|p| -> Result<(), String> {
         let version = trial.save_mixed(&all, &sets, p)?;
         let run = |picks: &[usize]| {
@@ -1570,6 +1572,7 @@ fn test_switches(
         }
         for (k, o) in here.iter().enumerate() {
             failed[k][p] = !o.passed && !o.skipped;
+            said[k][p] = o.said.clone();
         }
         eprintln!(
             "place {} of {PLACES}, version {version}: {} of {} tests failed",
@@ -1595,7 +1598,13 @@ fn test_switches(
     }
     tried?;
     finished?;
-    for (o, failed) in outcomes.iter_mut().zip(failed) {
+    for ((o, failed), said) in outcomes.iter_mut().zip(failed).zip(said) {
+        // What a test that stopped somewhere printed ends where it stopped.
+        if !failed.contains(&true) {
+            for what in told(&all, &sets, &said) {
+                println!("{}: {what}", o.name);
+            }
+        }
         if failed.iter().any(|f| *f) {
             let count = failed.iter().filter(|f| **f).count();
             let why = blamed(&all, &sets, failed);

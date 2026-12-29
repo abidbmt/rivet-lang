@@ -170,6 +170,140 @@ pub fn blamed(all: &[Setting], sets: &[[bool; PLACES]], failed: [bool; PLACES]) 
     two
 }
 
+/// A line without its numbers, each a `#`, and those numbers.
+fn shape(line: &str) -> (String, Vec<f64>) {
+    let mut text = String::new();
+    let mut numbers = Vec::new();
+    let mut rest = line;
+    while let Some(at) = rest.find(|c: char| c.is_ascii_digit()) {
+        let minus = rest[..at].ends_with('-');
+        text.push_str(&rest[..at - usize::from(minus)]);
+        let number = &rest[at..];
+        let mut end = 0;
+        for (i, c) in number.char_indices() {
+            let dot = c == '.' && number[i + 1..].starts_with(|c: char| c.is_ascii_digit());
+            if !c.is_ascii_digit() && !dot {
+                break;
+            }
+            end = i + 1;
+        }
+        let value: f64 = number[..end].parse().unwrap_or(0.0);
+        numbers.push(if minus { -value } else { value });
+        text.push('#');
+        rest = &number[end..];
+    }
+    text.push_str(rest);
+    (text, numbers)
+}
+
+/// How often as far apart as places set alike must places set otherwise lie,
+/// for a number that isn't the same twice, such as a time. With the 25
+/// settings about one number in a hundred gets that far by chance.
+const APART: f64 = 5.0;
+
+/// What a test printed in each place, where it differs: which line, how, and
+/// which setting it goes with. A test that says how far a ball rolled or how
+/// long a step took needs no `expect` for it.
+pub fn told(all: &[Setting], sets: &[[bool; PLACES]], said: &[Vec<String>]) -> Vec<String> {
+    let mut shapes: Vec<String> = Vec::new();
+    let mut found: Vec<Vec<Vec<Vec<f64>>>> = Vec::new();
+    for (p, lines) in said.iter().enumerate() {
+        for line in lines {
+            let (text, numbers) = shape(line);
+            let k = shapes.iter().position(|s| *s == text).unwrap_or_else(|| {
+                shapes.push(text);
+                found.push(vec![Vec::new(); PLACES]);
+                shapes.len() - 1
+            });
+            found[k][p].push(numbers);
+        }
+    }
+    let mut out = Vec::new();
+    for (text, places) in shapes.iter().zip(&found) {
+        let here: [bool; PLACES] = std::array::from_fn(|p| !places[p].is_empty());
+        if here != [true; PLACES] {
+            for why in blamed(all, sets, here).into_iter().take(1) {
+                out.push(format!("prints `{text}` only where {why}"));
+            }
+            continue;
+        }
+        let count = places[0][0].len();
+        for n in 0..count {
+            let means: [f64; PLACES] = std::array::from_fn(|p| {
+                places[p].iter().map(|row| row[n]).sum::<f64>() / places[p].len() as f64
+            });
+            let Some((k, off, on, sure)) = goes_with(sets, &means) else {
+                continue;
+            };
+            let which = if count == 1 {
+                String::new()
+            } else {
+                format!(", number {} of {count}", n + 1)
+            };
+            let sure = if sure.is_infinite() {
+                "the same in each such place".to_string()
+            } else {
+                format!("{sure:.0} times as far apart as places set alike")
+            };
+            out.push(format!(
+                "`{text}`{which}: {} where {}, {} where {} ({sure})",
+                short(off),
+                all[k].said(false),
+                short(on),
+                all[k].said(true)
+            ));
+        }
+    }
+    out
+}
+
+/// A number with four digits that count.
+fn short(n: f64) -> String {
+    if n == 0.0 {
+        return "0".into();
+    }
+    let digits = (3 - n.abs().log10().floor() as i32).clamp(0, 6) as usize;
+    let text = format!("{n:.digits$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        text
+    }
+}
+
+/// The setting that a number goes with: its mean where that is off, where it
+/// is on, and how far apart they lie, beside places that are set alike. A
+/// hundredth at least, since less than that is nobody's trouble.
+fn goes_with(sets: &[[bool; PLACES]], means: &[f64; PLACES]) -> Option<(usize, f64, f64, f64)> {
+    let mut best: Option<(usize, f64, f64, f64)> = None;
+    for (k, set) in sets.iter().enumerate() {
+        let of = |on: bool| -> Vec<f64> {
+            (0..PLACES)
+                .filter(|&p| set[p] == on)
+                .map(|p| means[p])
+                .collect()
+        };
+        let (off, on) = (of(false), of(true));
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        let (a, b) = (mean(&off), mean(&on));
+        let least = (a.abs().max(b.abs()) * 0.01).max(1e-9);
+        if (a - b).abs() < least {
+            continue;
+        }
+        let square = |v: &[f64], m: f64| v.iter().map(|x| (x - m) * (x - m)).sum::<f64>();
+        let within = ((square(&off, a) + square(&on, b)) / (PLACES - 2) as f64).sqrt();
+        let sure = if within < least * 0.01 {
+            f64::INFINITY
+        } else {
+            (a - b).abs() / within
+        };
+        if sure >= APART && best.is_none_or(|b| sure > b.3) {
+            best = Some((k, a, b, sure));
+        }
+    }
+    best
+}
+
 /// A place file as Roblox gives it: a place, or a Roblox Archive around one.
 struct PlaceFile {
     dom: Dom,
@@ -351,6 +485,39 @@ mod tests {
         let both = format!("{} and {}", all[3].said(true), all[20].said(false));
         assert!(blamed(&all, &sets, failed).contains(&both));
         assert_eq!(blamed(&all, &sets, [true; PLACES]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn what_a_test_prints_is_laid_beside_the_settings() {
+        let all = settings();
+        let sets = mixed(all.len());
+        let which = 7;
+        let said: Vec<Vec<String>> = (0..PLACES)
+            .map(|p| {
+                let on = sets[which][p];
+                vec![
+                    format!("fell {} studs in 2 s", if on { -31.5 } else { -33.25 }),
+                    format!("a step: {} ms", 4.0 + p as f64 * 0.01),
+                    format!(
+                        "load {:.2} ms",
+                        if on { 6.0 } else { 3.0 } + p as f64 * 0.02
+                    ),
+                    if on { "a, then b" } else { "b, then a" }.to_string(),
+                ]
+            })
+            .collect();
+        let told = told(&all, &sets, &said);
+        assert_eq!(told.len(), 4, "{told:#?}");
+        let (off, on) = (all[which].said(false), all[which].said(true));
+        assert_eq!(
+            told[0],
+            format!(
+                "`fell # studs in # s`, number 1 of 2: -33.25 where {off}, -31.5 where {on} (the same in each such place)"
+            )
+        );
+        assert!(told[1].starts_with("`load # ms`: 3.0") && told[1].contains(&on));
+        assert_eq!(told[2], format!("prints `b, then a` only where {off}"));
+        assert_eq!(told[3], format!("prints `a, then b` only where {on}"));
     }
 
     #[test]

@@ -53,6 +53,7 @@ say "Format and lint"
 cd "$root/compiler"
 cargo fmt --check
 cargo clippy -q --all-targets -- -D warnings
+(cd stand && cargo fmt --check && cargo clippy -q -- -D warnings)
 
 say "The playground builds against the compiler"
 (cd "$root/site/playground" && rustup target add wasm32-unknown-unknown 2>/dev/null && cargo check -q --target wasm32-unknown-unknown)

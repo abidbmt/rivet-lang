@@ -752,6 +752,8 @@ pub struct Outcome {
     pub unchecked: bool,
     /// It passed and printed something, which `detail` leaves out.
     pub hides: bool,
+    /// Each line that it printed on Roblox.
+    pub said: Vec<String>,
 }
 
 /// The `test fn`s a test calls, itself or through one another.
@@ -924,6 +926,7 @@ pub fn merge(
             unchecked: false,
             part: false,
             hides: false,
+            said: Vec::new(),
         }));
     }
     out
@@ -1094,6 +1097,7 @@ fn run_each(
             unchecked,
             part: false,
             hides,
+            said: Vec::new(),
         })
     });
     let outcomes = outcomes.into_iter().collect::<Result<_, String>>()?;
@@ -1531,6 +1535,7 @@ pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
         unchecked: false,
         part: false,
         hides: false,
+        said: Vec::new(),
     }
 }
 
@@ -2168,6 +2173,7 @@ pub fn run_picked(
                 unchecked: false,
                 part: false,
                 hides: false,
+                said: Vec::new(),
             },
         })
         .collect();
@@ -2376,7 +2382,13 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
     let (passed, unchecked, why) = went(&result);
     let mut detail = why;
     // What the game and the test printed, without the errors already named.
-    let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
+    // Each test sets its own stores' limits, and Roblox warns of it when a
+    // server runs more than one.
+    let before: Vec<&str> = before
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .filter(|l| !l.starts_with("[warning] SetRateLimitForRequestType: "))
+        .collect();
     let shows = !passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed);
     let hides = !shows && !before.is_empty();
     if shows && !before.is_empty() {
@@ -2396,6 +2408,7 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
         unchecked,
         part: false,
         hides,
+        said: before.iter().map(|l| l.to_string()).collect(),
     }
 }
 

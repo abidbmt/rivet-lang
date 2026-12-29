@@ -18,6 +18,8 @@ on:
       - install.ps1
       - install.sh
       - rust-toolchain.toml
+      - compiler/stand/**
+      - tools/build-luau.sh
       - tools/luau-version
   schedule:
     - cron: "20 4 * * *"
@@ -62,17 +64,14 @@ jobs:
         include:
           - os: windows-latest
             name: windows
-            luau: luau-windows.zip
             vscode: win32-x64
             exe: .exe
           - os: macos-latest
             name: macos
-            luau: luau-macos.zip
             vscode: darwin-arm64
             exe: ""
           - os: ubuntu-latest
             name: linux
-            luau: luau-ubuntu.zip
             vscode: linux-x64
             exe: ""
     runs-on: ${{ matrix.os }}
@@ -101,14 +100,15 @@ jobs:
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
 
-      - name: Luau, Roblox's own release at tools/luau-version
-        run: |
-          version=$(cat tools/luau-version)
-          curl -fsSL -o luau.zip "https://github.com/luau-lang/luau/releases/download/$version/${{ matrix.luau }}"
-          mkdir -p "$RUNNER_TEMP/luau"
-          if command -v unzip > /dev/null; then unzip -q luau.zip -d "$RUNNER_TEMP/luau"; else 7z x -y -o"$RUNNER_TEMP/luau" luau.zip > /dev/null; fi
-          chmod +x "$RUNNER_TEMP"/luau/* || true
-          echo "RIVET_LUAU=$RUNNER_TEMP/luau/luau${{ matrix.exe }}" >> "$GITHUB_ENV"
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+
+      # Roblox's own source at tools/luau-version, with what of the test server is in Rust.
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       - name: Tests
         working-directory: compiler

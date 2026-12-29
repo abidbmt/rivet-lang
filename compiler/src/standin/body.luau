@@ -61,7 +61,7 @@ return function(S)
 	end
 
 	local function limbs(model)
-		local hum = kid_of(model, "Humanoid")
+		local hum = if rec[model].has_body then kid_of(model, "Humanoid") else nil
 		if hum == nil then
 			return
 		end
