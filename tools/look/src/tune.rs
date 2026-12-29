@@ -51,6 +51,15 @@ tune! {
     covered: 0.4, 0., 1.;
     /// How much brighter the ground's own materials are than their pictures and colors say.
     ground: 1.17, 0.5, 2.;
+    /// How high the bumps of a picture stand.
+    bumps: 1., 0., 3.;
+    /// How sharp the border between two materials of the ground is, and how little their pictures' brightness moves it.
+    border: 3., 1., 40.;
+    border_even: 0.25, 0., 4.;
+    /// How much of a picture of the ground is seen far away: less than 1 is sharper.
+    fine: 1., 0.2, 2.;
+    /// One part of the light alone, by its number in `lit`, written as `<view>.light`: 0 is all of it.
+    part: 0., 0., 0.;
     lamps: 1.6, 0.2, 5.;
     neon: 1.6, 0.5, 4.;
     /// The camera: how much light it takes in, and how much of a film's curve it has.

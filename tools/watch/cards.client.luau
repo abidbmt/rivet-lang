@@ -1,0 +1,543 @@
+--!nocheck
+-- What Roblox makes of known things in known light (`tools/still.py cards`): cards, balls, haze, lamps, shadows, ground and
+-- smoke, one after the other, each still until its picture was taken. From the pictures come the numbers in
+-- `tools/look/src/tune.rs`, so that our own drawer guesses nothing that can be measured.
+local Lighting = game:GetService("Lighting")
+local Run = game:GetService("RunService")
+local player = game:GetService("Players").LocalPlayer
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local white, black = Color3.new(1, 1, 1), Color3.new()
+local function grey(c: number): Color3
+	return Color3.new(c, c, c)
+end
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+pcall(function()
+	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+end)
+player:WaitForChild("PlayerGui").DescendantAdded:Connect(function(one)
+	if one:IsA("ScreenGui") then
+		one.Enabled = false
+	end
+end)
+local MIDDLE = CFrame.new(0, 1000, 0)
+local at = MIDDLE
+local function hold()
+	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+	workspace.CurrentCamera.CFrame = at
+	workspace.CurrentCamera.FieldOfView = 70
+end
+Run:BindToRenderStep("Cards", 10000, hold)
+Run.PreRender:Connect(hold)
+
+for _, one in Lighting:GetChildren() do
+	if not one:IsA("Sky") then
+		one.Parent = nil
+	end
+end
+local shown = Instance.new("Folder")
+shown.Name = "Cards"
+shown.Parent = workspace
+
+local function make(class: string, how: { [string]: any }): any
+	local one = Instance.new(class)
+	for name, value in how do
+		if name ~= "Parent" then
+			(one :: any)[name] = value
+		end
+	end
+	one.Parent = how.Parent or shown
+	return one
+end
+local function part(how: { [string]: any }): any
+	local all = { Anchored = true, CastShadow = false, Material = Enum.Material.SmoothPlastic, Color = white }
+	for name, value in how do
+		all[name] = value
+	end
+	return make(how.Class or "Part", (function()
+		all.Class = nil
+		return all
+	end)())
+end
+
+-- What a picture is asked about: a place, how far round it all is alike, and what stands there.
+local asked: { string } = {}
+local function ask(where: Vector3, half: number, what: string)
+	local p, there = workspace.CurrentCamera:WorldToViewportPoint(where)
+	local side = workspace.CurrentCamera:WorldToViewportPoint(where + at.RightVector * half)
+	table.insert(asked, string.format("%.1f %.1f %.1f %s%s", p.X, p.Y, math.abs(side.X - p.X), what, if there then "" else " unseen"))
+end
+local function told(c: Color3): string
+	return string.format("%d,%d,%d", c.R * 255 + 0.5, c.G * 255 + 0.5, c.B * 255 + 0.5)
+end
+
+-- The light of a picture: nothing at all, but what is named.
+local NONE = {
+	Ambient = black,
+	OutdoorAmbient = black,
+	Brightness = 0,
+	ColorShift_Top = black,
+	ColorShift_Bottom = black,
+	EnvironmentDiffuseScale = 0,
+	EnvironmentSpecularScale = 0,
+	ExposureCompensation = 0,
+	ShadowSoftness = 0.2,
+	ClockTime = 15,
+	GeographicLatitude = 52,
+	GlobalShadows = true,
+	FogStart = 0,
+	FogEnd = 100000,
+	FogColor = black,
+}
+local function light(how: { [string]: any })
+	for name, value in NONE do
+		(Lighting :: any)[name] = if how[name] ~= nil then how[name] else value
+	end
+end
+local EVEN = { Ambient = white, OutdoorAmbient = white }
+
+-- 17 greys, 17 steps of each color, and 102 colors by luck that is always the same.
+local colors: { Color3 } = {}
+for _, way in { white, Color3.new(1, 0, 0), Color3.new(0, 1, 0), Color3.new(0, 0, 1) } do
+	for i = 0, 16 do
+		local c = math.min(i * 16, 255) / 255
+		table.insert(colors, Color3.new(way.R * c, way.G * c, way.B * c))
+	end
+end
+local luck = Random.new(7)
+while #colors < 170 do
+	table.insert(colors, rgb(luck:NextInteger(0, 255), luck:NextInteger(0, 255), luck:NextInteger(0, 255)))
+end
+-- A wall of them, 17 beside and 10 over each other, ten studs before the eye.
+local function chart(how: { [string]: any }?)
+	for i, color in colors do
+		local x, y = (i - 1) % 17 - 8, 4.5 - (i - 1) // 17
+		local all = { Size = Vector3.new(1.3, 1.3, 0.2), CFrame = at * CFrame.new(x * 1.4, y * 1.4, -10.1), Color = color }
+		for name, value in how or {} do
+			all[name] = value
+		end
+		ask(part(all).Position, 0.5, told(color))
+	end
+end
+local function towards(way: Vector3): CFrame
+	return CFrame.lookAlong(MIDDLE.Position, way)
+end
+local function sun(): Vector3
+	return Lighting:GetSunDirection()
+end
+
+-- Eight balls of what a part can be made of.
+local function balls(only: { string }?)
+	local M = Enum.Material
+	local all = {
+		{ "smooth white", M.SmoothPlastic, white, 0 },
+		{ "smooth black", M.SmoothPlastic, black, 0 },
+		{ "smooth grey", M.SmoothPlastic, grey(0.5), 0 },
+		{ "plastic black", M.Plastic, black, 0 },
+		{ "metal grey", M.Metal, grey(0.5), 0 },
+		{ "smooth black mirror 0.3", M.SmoothPlastic, black, 0.3 },
+		{ "smooth black mirror 1", M.SmoothPlastic, black, 1 },
+		{ "foil white", M.Foil, white, 0 },
+	}
+	for i, one in all do
+		local x, y = (i - 1) % 4 - 1.5, 0.5 - (i - 1) // 4
+		local ball = part({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 5,
+			CFrame = at * CFrame.new(x * 5.6, y * 5.8, -10),
+			Material = one[2],
+			Color = one[3],
+			Reflectance = one[4],
+		})
+		ask(ball.Position, 2.5, "ball " .. one[1])
+	end
+end
+
+-- Cards at 17 distances, each as large as it looks: white, grey, black and red.
+local function far_away()
+	for i = 0, 16 do
+		local far = 10 * 1.5 ^ i
+		for k, color in { white, grey(0.5), black, Color3.new(0.8, 0.2, 0.1) } do
+			local on = CFrame.new((i - 8) * 1.4 * far / 10, (1.5 - k) * 1.4 * far / 10, -far)
+			ask(
+				part({ Size = Vector3.new(0.13, 0.13, 0.01) * far, CFrame = at * on, Color = color }).Position,
+				0.05 * far,
+				string.format("%s far %.1f", told(color), (on.Position).Magnitude)
+			)
+		end
+	end
+	for _, up in { -30, -20, -10, 0, 3, 6, 10, 15, 20, 25, 30 } do
+		ask(at * (CFrame.Angles(math.rad(up), 0, 0) * Vector3.new(0, 0, -100)) + at.RightVector * 121.5, 1, `sky {up}`)
+	end
+end
+local function air(how: { [string]: any })
+	local all = { Density = 0.27, Offset = 0, Haze = 0, Glare = 0, Color = white, Decay = white, Parent = Lighting }
+	for name, value in how do
+		all[name] = value
+	end
+	make("Atmosphere", all)
+end
+
+-- One white wall over the whole picture, asked about at 17 x 10 places.
+local function sheet(ask_it: boolean?)
+	part({ Size = Vector3.new(30, 18, 0.2), CFrame = at * CFrame.new(0, 0, -10.1) })
+	for y = -4.5, 4.5 do
+		for x = -8, 8 do
+			if ask_it ~= false then
+				ask((at * CFrame.new(x * 1.4, y * 1.4, -10)).Position, 0.1, string.format("sheet %.1f,%.1f", x * 1.4, y * 1.4))
+			end
+		end
+	end
+end
+local function lamp(class: string, how: { [string]: any }, away: number)
+	local holder = part({ Size = Vector3.one * 0.1, Transparency = 1, CFrame = at * CFrame.new(0, 0, -10 + away) })
+	how.Parent = holder
+	make(class, how)
+end
+
+-- Ground: eight kinds beside each other, each 24 studs wide, seen from above. `cards.server.luau` lays it.
+local FLOOR = Vector3.new(0, 0, 0)
+local function from_above(high: number, x: number, z: number)
+	at = CFrame.lookAlong(FLOOR + Vector3.new(x, high, z), -Vector3.yAxis, -Vector3.zAxis)
+	hold()
+end
+local function ask_ground()
+	for k = 1, 8 do
+		local x, z = ((k - 1) % 4) * 24 - 36, ((k - 1) // 4) * 24 - 12
+		ask(FLOOR + Vector3.new(x, 0, z), 8, `ground {workspace:GetAttribute(`Ground{k}`)}`)
+	end
+end
+-- The same materials on parts.
+local function plates()
+	local M = Enum.Material
+	local all = { { M.LeafyGrass, "Turf" }, { M.Mud, "Mud" }, { M.Ground, "Track" }, { M.Cobblestone, "Stone" }, { M.Wood, "Wood" } }
+	for i, kind in all do
+		for k, color in { white, grey(0.5), rgb(205, 235, 175) } do
+			local plate = part({
+				Size = Vector3.new(16, 16, 1),
+				CFrame = at * CFrame.new((i - 3) * 17, (2 - k) * 17, -40),
+				Material = kind[1],
+				MaterialVariant = kind[2],
+				Color = color,
+			})
+			ask(plate.Position, 7.5, `plate {kind[2]} {told(color)}`)
+		end
+	end
+end
+-- Pieces of the farm, on their own.
+local THINGS = { "HedgeB", "SwardB", "TreeLeaves", "Mark_dirtA", "HouseFront", "FarGreen2", "FarStone0", "BaleRound0" }
+local function things()
+	local n = 0
+	for _, name in THINGS do
+		for _, one in game:GetService("ReplicatedStorage"):QueryDescendants("MeshPart") do
+			if one.Name:sub(1, #name) == name then
+				local copy = one:Clone()
+				copy:ClearAllChildren()
+				for _, child in one:GetChildren() do
+					if child:IsA("SurfaceAppearance") then
+						child:Clone().Parent = copy
+					end
+				end
+				copy.Anchored, copy.CastShadow = true, false
+				copy.Size *= 5 / math.max(copy.Size.X, copy.Size.Y, copy.Size.Z)
+				local x, y = n % 4 - 1.5, 0.5 - n // 4
+				copy.CFrame = at * CFrame.new(x * 5.6, y * 5.8, -10) * CFrame.Angles(math.rad(30), 0.5, 0)
+				copy.Parent = shown
+				ask(copy.Position, 2.5, "thing " .. name)
+				n += 1
+				break
+			end
+		end
+	end
+end
+
+-- What flies: ten puffs of known size before a card of the same size.
+local GLOW, SMOKE = "rbxassetid://90696566457919", "rbxassetid://121835415089505"
+local puffs: { { any } } = {}
+local function puff(k: number, picture: string, how: { [string]: any })
+	local x, y = (k - 1) % 5 - 2, 0.5 - (k - 1) // 5
+	local where = at * CFrame.new(x * 4.8, y * 6, -10)
+	local holder = part({ Size = Vector3.one * 0.05, Transparency = 1, CFrame = where })
+	local all = {
+		Texture = picture,
+		Rate = 0,
+		Speed = NumberRange.new(0),
+		Lifetime = NumberRange.new(100),
+		Rotation = NumberRange.new(0),
+		Size = NumberSequence.new(2),
+		LightInfluence = 0,
+		LightEmission = 0,
+		Transparency = NumberSequence.new(0),
+		EmissionDirection = Enum.NormalId.Front,
+		Shape = Enum.ParticleEmitterShape.Box,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+	}
+	for name, value in how do
+		all[name] = value
+	end
+	all.Parent = holder
+	make("ParticleEmitter", all):Emit(1)
+	-- Four small marks at the corners of the size that was asked for.
+	local half = all.Size.Keypoints[1].Value / 2
+	for _, to in { Vector3.new(1, 1), Vector3.new(-1, 1), Vector3.new(1, -1), Vector3.new(-1, -1) } do
+		part({ Size = Vector3.new(0.1, 0.1, 0.02), CFrame = where * CFrame.new(to * half), Color = rgb(255, 0, 0), Material = Enum.Material.Neon })
+	end
+	ask(where.Position, half, how.Name or "puff")
+end
+
+local FARM = { Density = 0.27, Offset = 0.1, Haze = 0.9, Glare = 0.05, Color = Color3.new(0.76, 0.78, 0.8), Decay = Color3.new(0.5, 0.53, 0.56) }
+local function flat(way: Vector3): Vector3
+	return (way * Vector3.new(1, 0, 1)).Unit
+end
+local function with(all: { [string]: any }, more: { [string]: any }): { [string]: any }
+	local out = table.clone(all)
+	for name, value in more do
+		out[name] = value
+	end
+	return out
+end
+local ACROSS = CFrame.Angles(0, math.rad(90), 0)
+
+-- Each picture: its name, how long the game needs until it stands, and what is put up. What an earlier one put up is gone.
+local pictures: { { any } } = {}
+local function picture(name: string, waits: number, put: () -> ())
+	table.insert(pictures, { name, waits, put })
+end
+local function charted(name: string, how: { [string]: any }, effect: { [string]: any }?)
+	picture(name, 0.6, function()
+		light(how)
+		if effect then
+			make("ColorCorrectionEffect", with({ Parent = Lighting }, effect))
+		end
+		chart()
+	end)
+end
+charted("even 1", EVEN)
+charted("even 0.5", { Ambient = grey(0.5), OutdoorAmbient = grey(0.5) })
+charted("even 0.25", { Ambient = grey(0.25), OutdoorAmbient = grey(0.25) })
+charted("even 1, exposure -2", with(EVEN, { ExposureCompensation = -2 }))
+charted("even 1, exposure 1", with(EVEN, { ExposureCompensation = 1 }))
+charted("even 1, exposure 3", with(EVEN, { ExposureCompensation = 3 }))
+charted("contrast 0.5", EVEN, { Contrast = 0.5 })
+charted("saturation -0.5", EVEN, { Saturation = -0.5 })
+charted("brightness 0.2", EVEN, { Brightness = 0.2 })
+charted("tint", EVEN, { TintColor = Color3.new(1, 0.7, 0.4) })
+for _, one in { { 1, 0 }, { 3, 0 }, { 10, 0 }, { 3, 60 } } do
+	picture(`sun {one[1]}, {one[2]} degrees aside`, 0.8, function()
+		light({ Brightness = one[1] })
+		at = towards(-sun()) * CFrame.Angles(0, math.rad(one[2]), 0)
+		hold()
+		chart()
+	end)
+end
+picture("neon", 0.6, function()
+	light({})
+	chart({ Material = Enum.Material.Neon })
+end)
+picture("even 1, half clear before white", 0.6, function()
+	light(EVEN)
+	part({ Size = Vector3.new(30, 18, 0.2), CFrame = at * CFrame.new(0, 0, -11) })
+	chart({ Transparency = 0.5 })
+end)
+
+for _, one in {
+	{ "sun 3 with shifts", { Brightness = 3, ColorShift_Top = Color3.new(0.5, 0, 0), ColorShift_Bottom = Color3.new(0, 0, 0.5) } },
+	{ "sun 3", { Brightness = 3 } },
+	{ "the sky, matt 1", { EnvironmentDiffuseScale = 1 } },
+	{ "the sky, matt 0.5", { EnvironmentDiffuseScale = 0.5 } },
+	{ "the sky, mirrored 1", { EnvironmentSpecularScale = 1 } },
+	{ "the sky, mirrored 0.5", { EnvironmentSpecularScale = 0.5 } },
+	{ "outside red, inside blue", { OutdoorAmbient = Color3.new(1, 0, 0), Ambient = Color3.new(0, 0, 1) } },
+} do
+	picture("balls, " .. one[1], 2.5, function()
+		light(one[2])
+		at = towards(flat(-sun())) * CFrame.Angles(0, math.rad(35), 0)
+		hold()
+		balls()
+	end)
+end
+picture("a tunnel, outside red, inside blue", 3, function()
+	light({ OutdoorAmbient = Color3.new(1, 0, 0), Ambient = Color3.new(0, 0, 1) })
+	for _, side in { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis } do
+		local flat_one = Vector3.new(24, 24, 160) - side:Abs() * 22
+		part({ Size = flat_one, CFrame = at * CFrame.new(side * 11 - Vector3.zAxis * 90), CastShadow = true })
+	end
+	part({ Size = Vector3.new(24, 24, 2), CFrame = at * CFrame.new(0, 0, -171), CastShadow = true })
+	for far = 14, 160, 6 do
+		ask(at * Vector3.new(0, -10, -far), 0.3, `floor {far - 10} inside`)
+	end
+end)
+
+for _, one in {
+	{ "density 0.1", { Density = 0.1 } },
+	{ "density 0.27", {} },
+	{ "density 0.5", { Density = 0.5 } },
+	{ "density 1", { Density = 1 } },
+	{ "offset 0.5", { Offset = 0.5 } },
+	{ "offset 1", { Offset = 1 } },
+	{ "haze 1", { Haze = 1 } },
+	{ "haze 5", { Haze = 5 } },
+	{ "color", { Color = Color3.new(0.2, 0.4, 0.8), Decay = Color3.new(0.8, 0.2, 0.1), Haze = 2 } },
+	{ "haze 2 glare 5, to the sun", { Haze = 2, Glare = 5 }, 0 },
+	{ "haze 2 glare 5, away", { Haze = 2, Glare = 5 }, 180 },
+	{ "farm, to the sun", FARM, 0 },
+	{ "farm, away", FARM, 180 },
+	{ "farm, aside", FARM },
+} do
+	picture("air, " .. one[1], 1.5, function()
+		light(with(EVEN, { Brightness = 1 }))
+		air(one[2])
+		at = towards(flat(sun())) * CFrame.Angles(0, math.rad(one[3] or 90), 0)
+		hold()
+		far_away()
+	end)
+end
+picture("fog 100 to 1000", 1, function()
+	light(with(EVEN, { FogStart = 100, FogEnd = 1000, FogColor = Color3.new(0.6, 0.3, 0.3) }))
+	far_away()
+end)
+
+for _, one in {
+	{ "PointLight", { Brightness = 1, Range = 16 }, 4 },
+	{ "PointLight", { Brightness = 4, Range = 16 }, 4 },
+	{ "PointLight", { Brightness = 1, Range = 60 }, 4 },
+	{ "SpotLight", { Brightness = 1, Range = 30, Angle = 60, Face = Enum.NormalId.Front }, 8 },
+	{ "SurfaceLight", { Brightness = 1, Range = 16, Angle = 90, Face = Enum.NormalId.Front }, 4 },
+} do
+	picture(`{one[1]} {one[2].Brightness}, range {one[2].Range}, {one[3]} before`, 1, function()
+		light({})
+		sheet()
+		lamp(one[1], with({ Shadows = false }, one[2]), one[3])
+	end)
+end
+for _, soft in { 0, 0.2, 0.5, 1 } do
+	picture(`shadows, softness {soft}`, 1, function()
+		light({ Brightness = 3, ShadowSoftness = soft })
+		at = towards(-sun()) * CFrame.Angles(0, math.rad(35), 0)
+		hold()
+		sheet(false)
+		for i, away in { 0.5, 2, 8, 30 } do
+			local on = at * Vector3.new(0, (2.5 - i) * 3, -10)
+			part({ Size = Vector3.new(6, 0.8, 0.2), CFrame = CFrame.lookAlong(on + sun() * away, sun(), at.UpVector), CastShadow = true, Transparency = 0 })
+			ask(on, 3, `shadow of a bar {away} away`)
+		end
+	end)
+end
+
+picture("bloom 1, size 24, over 0.8", 1, function()
+	light({ Ambient = grey(0.2), OutdoorAmbient = grey(0.2) })
+	make("BloomEffect", { Intensity = 1, Size = 24, Threshold = 0.8, Parent = Lighting })
+	sheet(false)
+	for i, size in { 0.2, 1, 3 } do
+		local card = part({ Size = Vector3.new(size, size, 0.1), CFrame = at * CFrame.new((i - 2) * 7, 0, -9), Material = Enum.Material.Neon })
+		ask(card.Position, size / 2, "bright")
+	end
+end)
+
+picture("plates, even 1", 4, function()
+	light(EVEN)
+	plates()
+end)
+picture("plates, sun 3", 1, function()
+	light({ Brightness = 3 })
+	at = towards(-sun())
+	hold()
+	plates()
+end)
+picture("things, even 1", 4, function()
+	light(EVEN)
+	things()
+end)
+picture("things, sun 3", 1, function()
+	light({ Brightness = 3 })
+	at = towards(-sun()) * CFrame.Angles(0, math.rad(35), 0)
+	hold()
+	things()
+end)
+picture("things, the sky", 2.5, function()
+	light({ EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1 })
+	things()
+end)
+picture("ground, even 1", 6, function()
+	light(EVEN)
+	from_above(40, 0, 0)
+	ask_ground()
+end)
+picture("ground, sun 3", 1, function()
+	light({ Brightness = 3 })
+	from_above(40, 0, 0)
+	ask_ground()
+end)
+picture("ground, even 1, near", 1.5, function()
+	light(EVEN)
+	from_above(14, 24, 0)
+end)
+
+picture("puffs that glow", 1, function()
+	light({ Ambient = grey(0.2), OutdoorAmbient = grey(0.2) })
+	part({ Size = Vector3.new(30, 18, 0.2), CFrame = at * CFrame.new(0, 0, -12), Color = grey(0.5) })
+	puff(1, GLOW, { Name = "size 2" })
+	puff(2, GLOW, { Name = "size 4", Size = NumberSequence.new(4) })
+	puff(3, GLOW, { Name = "squash 1", Squash = NumberSequence.new(1) })
+	puff(4, GLOW, { Name = "squash -1", Squash = NumberSequence.new(-1) })
+	puff(5, GLOW, { Name = "squash 0.5", Squash = NumberSequence.new(0.5) })
+	puff(6, GLOW, { Name = "emission 1", LightEmission = 1 })
+	puff(7, GLOW, { Name = "emission 0.5", LightEmission = 0.5 })
+	puff(8, GLOW, { Name = "brightness 3", Brightness = 3 })
+	puff(9, GLOW, { Name = "half clear, red", Transparency = NumberSequence.new(0.5), Color = ColorSequence.new(rgb(255, 0, 0)) })
+	puff(10, GLOW, { Name = "nearer", ZOffset = 4 })
+end)
+for _, one in { { "even 0.5", { Ambient = grey(0.5), OutdoorAmbient = grey(0.5) } }, { "sun 3", { Brightness = 3 } }, { "the sky", { EnvironmentDiffuseScale = 1 } } } do
+	picture("puffs in the light, " .. one[1], 1.5, function()
+		light(one[2])
+		for i = 0, 4 do
+			local how = { Name = `takes {i * 0.25} of the light`, LightInfluence = i * 0.25 }
+			puff(i + 1, GLOW, how)
+			puff(i + 6, SMOKE, with(how, { Name = `smoke takes {i * 0.25}` }))
+		end
+	end)
+end
+
+-- Every picture there is comes in before the first is taken.
+task.wait(3)
+print("STILL VIEW 0")
+local lines, count = {}, 0
+for n, one in pictures do
+	shown:ClearAllChildren()
+	for _, left in Lighting:GetChildren() do
+		if not left:IsA("Sky") then
+			left:Destroy()
+		end
+	end
+	table.clear(asked)
+	at = MIDDLE
+	hold()
+	local fine, why = pcall(one[3])
+	if not fine then
+		print(`STILL WRONG {n} {why}`)
+	end
+	task.wait(one[2])
+	print(`STILL CARD {n} {one[1]}`)
+	local size, way = workspace.CurrentCamera.ViewportSize, sun()
+	print(string.format("STILL EYE %d %d %d sun %.5f %.5f %.5f at %s", n, size.X, size.Y, way.X, way.Y, way.Z, tostring(at)))
+	local lit = {}
+	for name in NONE do
+		table.insert(lit, `{name}={(Lighting :: any)[name]}`)
+	end
+	print(`STILL LIT {n} {table.concat(lit, ";")}`)
+	for i = 1, #asked, 14 do
+		print(`STILL ASK {n} {table.concat(asked, "|", i, math.min(i + 13, #asked))}`)
+	end
+	task.wait()
+	print(`STILL PICTURE NOW {n}`)
+	local since = os.clock()
+	while (workspace:GetAttribute("Taken") or 0) < n and os.clock() - since < 60 do
+		task.wait()
+	end
+end
+print(`STILL DONE {#pictures} pictures`)

@@ -15,6 +15,7 @@
 mod beside;
 mod draw;
 mod fit;
+mod flies;
 mod scene;
 mod shapes;
 mod stack;
@@ -221,6 +222,18 @@ impl Studio {
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92)
             .encode_image(&image::DynamicImage::ImageRgba8(drawn.picture.clone()).to_rgb8())
             .map_err(|e| format!("{path}: {e}"))?;
+        if let Some(light) = &drawn.light {
+            let to = format!("{}/{}.light", self.out, view.name);
+            std::fs::write(&to, light).map_err(|e| format!("{to}: {e}"))?;
+        }
+        if std::env::var("LOOK_WHOSE").is_ok() {
+            let (which, names) = self.drawer.whose(&self.scene, &ready);
+            let to = format!("{}/{}.whose", self.out, view.name);
+            let bytes: Vec<u8> = which.iter().flat_map(|n| n.to_le_bytes()).collect();
+            std::fs::write(&to, bytes).map_err(|e| format!("{to}: {e}"))?;
+            std::fs::write(format!("{to}.txt"), names.join("\n"))
+                .map_err(|e| format!("{to}: {e}"))?;
+        }
         println!(
             "drawn\t{}\t{:.2}\t{:.4}\t{spread:.4}\t{:.1}",
             view.name,
@@ -241,20 +254,16 @@ impl Studio {
     fn fit(&mut self, mut record: Record, list: &[View], real: &str) -> Result<(), String> {
         println!("fitted to {}", beside::made_with(real)?);
         let hidden = std::fs::read_to_string(format!("{real}/hidden.txt")).unwrap_or_default();
-        record.until(list[0].second, &mut self.scene);
-        let mut readies = vec![];
-        for view in list {
-            let camera = camera(view, &self.scene);
-            readies.push(
-                self.drawer
-                    .ready(&mut self.scene, &camera, self.wide, self.high),
-            );
-        }
         let mut all = vec![];
-        for (view, ready) in list.iter().zip(readies) {
+        for view in list {
+            record.until(view.second, &mut self.scene);
+            let camera = camera(view, &self.scene);
+            let ready = self
+                .drawer
+                .ready(&mut self.scene, &camera, self.wide, self.high);
             let theirs = beside::middle(&beside::picture(real, &view.name)?, self.wide, self.high);
             all.push(fit::Try {
-                scene: &self.scene,
+                scene: self.scene.clone(),
                 ready,
                 real: fit::Real::of(&theirs, &view.name, &hidden),
             });

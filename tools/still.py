@@ -6,6 +6,8 @@
                                                              twentieth of a second apart, writes down everything that is
                                                              there, and waits for a picture of its window
     python3 tools/still.py draw examples/farm said.txt out   draws each moment that Studio's output tells of: `out/3.jpg`
+    python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
+                                                             the numbers of `look/src/tune.rs` come
     python3 tools/still.py try examples/farm out             the same with a moment of Rivet's stand-in server: a picture from
                                                              what `still.luau` wrote down beside one from what `seen.luau` did
 
@@ -45,6 +47,38 @@ def place(game, out, which="1", row="1"):
         with open(script, "w") as f:
             f.write(text)
     os.environ["RIVET_STOPS"] = "1"
+    places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
+    shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
+    print(out)
+
+
+CARDS = """use war_kit.shapes.{Shapes}
+
+-- No game: a place for `watch/cards.client.luau`, with the farm's materials, its sky and its shapes.
+client {
+    print("cards: {Shapes.kit.Name} {Shapes.house.Name} {Shapes.land.Name}")
+}
+"""
+
+
+def cards(out):
+    folder = os.path.join(places.CACHE, "still", "cards")
+    shutil.rmtree(folder, ignore_errors=True)
+    places.copy_game(os.path.join(ROOT, "examples/farm"), folder)
+    for file in os.listdir(folder):
+        if file.endswith((".rivet", ".story")) or file in ("music", "build", "saves.lock"):
+            path = os.path.join(folder, file)
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    with open(os.path.join(folder, "main.rivet"), "w") as f:
+        f.write(CARDS)
+    toml = os.path.join(folder, "rivet.toml")
+    text = open(toml).read()
+    with open(toml, "w") as f:
+        f.write(text[text.index("[packages]"):])
+    for script, text in (("ReplicatedFirst/Cards.client.luau", "cards.client.luau"), ("ServerScriptService/Cards.server.luau", "cards.server.luau")):
+        script = os.path.join(folder, "place", script)
+        os.makedirs(os.path.dirname(script), exist_ok=True)
+        shutil.copyfile(os.path.join(TOOLS, "watch", text), script)
     places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
     print(out)
@@ -119,18 +153,22 @@ def near(a, b):
     return sum((float(p) - float(q)) ** 2 for p, q in zip(a.split()[:3], b.split()[:3])) ** 0.5
 
 
-def record_of(mine, lines, out):
-    """A record of one look, from what was written down there and, for what only we know, from our own look."""
+def moment_of(mine, lines, pictures, out):
+    """Writes one look into a record, from what was written down there and, for what only we know, from our own look. Tells
+    how many parts it has, and what is there alone."""
     kinds, of_name = {}, collections.defaultdict(list)
     for id, (at, about) in mine["parts"].items():
         f = about.split("\t")
         of_name[f[6]].append((at, f))
     made, bones, waits, alone = [], collections.defaultdict(list), [], collections.Counter()
-    pictures = {rest: n for n, _, rest in (line.rstrip("\n")[2:].partition("\t") for line in mine["stays"] if line[0] == "U")}
 
     def dressed(ids):
         """The number of the pictures it wears there. One without any id wears those of its own file."""
-        return "" if not ids else "own" if ids == ",,," else pictures.setdefault(ids.replace(",", "\t"), str(1000 + len(pictures)))
+        ids = ids.replace(",", "\t")
+        if ids and ids.strip() and ids not in pictures:
+            pictures[ids] = str(1000 + len(pictures))
+            out.write(f"U\t{pictures[ids]}\t{ids}\n")
+        return "" if not ids else pictures[ids] if ids.strip() else "own"
 
     for line in lines:
         head, _, rest = line.partition(" ")
@@ -138,8 +176,7 @@ def record_of(mine, lines, out):
             n, *kind = rest.split("\t")
             kinds[n] = kind
         elif head == "C":
-            at = rest.split()
-            camera = " ".join(at)
+            camera = rest.strip()
         elif head == "B":
             i, bone = rest.split(" ", 1)
             bones[i].append(bone)
@@ -160,37 +197,40 @@ def record_of(mine, lines, out):
                     continue
                 wears, drawn = best[1][9], best[1][4]
             made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors])
-    with open(out, "w") as f:
-        f.writelines(line for line in mine["stays"] if line[0] != "U")
-        f.writelines(f"U\t{n}\t{ids}\n" for ids, n in pictures.items())
-        f.write(f"T\t{mine['second']:.2f}\t\n{mine['sky']}")
-        for n, one in enumerate(made):
-            f.write(f"+\t{n}\t" + "\t".join(one) + "\n")
-        for n, (mesh, at, size, color, wears, casts, clear, on) in enumerate(waits):
-            f.write(f"J\ts{n}\t{mesh}\t{at}\t{size}\t{color}\t{wears}\t{casts}\t{clear}\t{','.join(bones[on])}\n")
-        f.writelines(f"Y\t{one}\n" for one in mine["Y"])
-        f.write(f"C\t{camera}\nT\t{mine['second'] + 1:.2f}\t\n")
-    return alone
+    out.write(mine["sky"])
+    for n, one in enumerate(made):
+        out.write(f"+\t{n}\t" + "\t".join(one) + "\n")
+    for n, (mesh, at, size, color, wears, casts, clear, on) in enumerate(waits):
+        out.write(f"J\ts{n}\t{mesh}\t{at}\t{size}\t{color}\t{wears}\t{casts}\t{clear}\t{','.join(bones[on])}\n")
+    out.writelines(f"Y\t{one}\n" for one in mine["Y"])
+    out.write(f"C\t{camera}\n")
+    return len(made), camera.split()[-2:], alone
 
 
 def draw(stills, view, record, out):
-    """Each moment as `out/<its number>.jpg`. It was seen from one view, or each from the view of its number."""
+    """Each moment as `out/<its number>.jpg`, all from one record, `out/row.seen` with `out/row.views`: it has one look for
+    each, at the second of its number. They were seen from one view, 0 being beside somebody, or each from its number's."""
     os.makedirs(out, exist_ok=True)
     looks, _ = moments(record)
+    stays = looks[max(looks)]["stays"]
     # What the game makes itself lies at one place in whichever view one sees it.
     every = {id: part for one in looks.values() for id, part in one["parts"].items()}
-    alone = {}
-    for which, lines in stills.items():
-        one, mine = os.path.join(out, f"{which}.seen"), looks[view or which]
-        for what, often in sorted(record_of({**mine, "parts": every | mine["parts"]}, lines, one).items()):
-            alone.setdefault(what + (f", {often} times" if often > 1 else ""), []).append(which)
-        wide, high = next(line for line in lines if line.startswith("C ")).split()[-2:]
-        views = os.path.join(out, f"{which}.views")
-        with open(views, "w") as f:
-            f.write(f"{which} {mine['second']}\n")
-        subprocess.run([look.program(), record + ".files", one, out, wide, high, views], check=True, stdout=subprocess.DEVNULL)
-        os.remove(one)
-        print(os.path.join(out, f"{which}.jpg"))
+    pictures = {rest: n for n, _, rest in (line.rstrip("\n")[2:].partition("\t") for line in stays if line[0] == "U")}
+    row, views, alone, had = os.path.join(out, "row.seen"), os.path.join(out, "row.views"), {}, 0
+    with open(row, "w") as f:
+        f.writelines(stays)
+        for which in sorted(stills):
+            mine = looks[which if view is None else view or min(looks)]
+            f.write(f"T\t{which}.00\t\n")
+            count, size, news = moment_of({**mine, "parts": every | mine["parts"]}, stills[which], pictures, f)
+            f.writelines(f"-\t{n}\n" for n in range(count, had))
+            had = count
+            for what, often in sorted(news.items()):
+                alone.setdefault(what + (f", {often} times" if often > 1 else ""), []).append(which)
+        f.write(f"T\t{max(stills) + 1}.00\t\n")
+    with open(views, "w") as f:
+        f.writelines(f"{which} {which}\n" for which in sorted(stills))
+    subprocess.run([look.program(), record + ".files", row, out, *size, views], check=True)
     for what, there in alone.items():
         print(f"{what}: in {'all' if len(there) == len(stills) else ', '.join(map(str, there))}")
 
@@ -199,6 +239,8 @@ def main():
     what, *rest = sys.argv[1:] or ["-h"]
     if what == "place" and 2 <= len(rest) <= 4:
         place(*rest)
+    elif what == "cards" and len(rest) == 1:
+        cards(*rest)
     elif what == "draw" and len(rest) == 3:
         draw(*told(rest[1]), ours(rest[0]), rest[2])
     elif what == "try" and len(rest) == 2:

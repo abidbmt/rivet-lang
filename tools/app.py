@@ -301,8 +301,9 @@ def graph(path, game, out):
     from PIL import Image, ImageDraw, ImageFont
 
     all_ = next(a for name, a in numbers_of(path).items() if game in name)
-    # What the app's server wrote down has the times alone.
-    strips = {r["what"]: {"ms": [v / 100 for v in r["ms"]], "gpu": [0] * len(r["ms"])} for r in all_["plays"] if "ms" in r}
+    strips = {}
+    for r in (r for r in [*all_["rows"], *all_["plays"]] if "each" in r):
+        strips[r.get("what") or f"view {r['view']:.0f}"] = {name: [v / 100 for v in r["each"][name]] for name in ("ms", "gpu")}
     for what, some in all_.get("frames", {}).items():
         some.sort(key=lambda s: s["from"])
         strips[what] = {name: [v / 100 for s in some for v in s[name]] for name in ("ms", "gpu")}
@@ -328,7 +329,8 @@ def graph(path, game, out):
             draw.rectangle((a, up(min(of["gpu"][i], one)), max(b - 1, a), y0), fill="#a63446" if i in marked else "#3b73a8")
             at += one
         draw.line((left, y0, wide - 10, y0), fill="#888888")
-    draw.text((left, high * len(strips) + 6), "Each bar is a frame, as high as it took. Dark: the graphics card's part. Red: a stutter.", fill="#777777", font=font(15))
+    draw.text((left, high * len(strips) + 6), "Each bar is a frame, as high as it took, so lower is better. Dark: the graphics card's part. "
+              f"Red: a stutter, a frame that took {STUTTERS} times as long as those around it. The lines: what a frame may take at 60 and at 120 a second.", fill="#777777", font=font(15))
     picture.save(out)
     print(out)
 

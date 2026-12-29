@@ -314,7 +314,7 @@ return function(S, sides)
 		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i), worn_over)
 	end
 
-	local billboards = {}
+	local billboards, flies = {}, {}
 
 	local function beam(i, r, eye)
 		local a, b = r.props.Attachment0, r.props.Attachment1
@@ -367,6 +367,8 @@ return function(S, sides)
 					beam(i, r, eye)
 				elseif c.name == "BillboardGui" then
 					table.insert(billboards, i)
+				elseif c.name == "ParticleEmitter" and r.props.Enabled ~= false and r.props.Rate ~= 0 then
+					table.insert(flies, i)
 				end
 				if #r.kids > 0 then
 					walk(r.kids)
@@ -713,6 +715,97 @@ return function(S, sides)
 		end
 	end
 
+	-------------------------------------------------------------------
+	-- What flies: how an emitter is set (F), again when that changes, and what it let go (f): how many, within how long
+	-- a time up to when, and from where. `watch.py` has the stand-in keep each `Emit` in `S.fumes`.
+	-------------------------------------------------------------------
+
+	local emitters = {}
+
+	local function curve(keys, value: (any) -> string): string
+		local out = {}
+		for _, key in keys.Keypoints do
+			table.insert(out, `{string.format("%.3f", key.Time)} {value(key)}`)
+		end
+		return table.concat(out, ",")
+	end
+
+	local function amount(key): string
+		return string.format("%.4f %.4f", key.Value, key.Envelope or 0)
+	end
+
+	-- What isn't set is as Roblox makes it.
+	local function set_as(p): string
+		local flat = S.NumberSequence.new(0)
+		local function span(range, a: number, b: number): string
+			return if range then string.format("%.4f %.4f", range.Min, range.Max) else `{a} {b}`
+		end
+		local spread, falls = p.SpreadAngle or S.Vector2.zero, p.Acceleration or S.Vector3.zero
+		local function named(value, usual: string): string
+			return if value then value.Name else usual
+		end
+		return table.concat({
+			curve(p.Color or S.ColorSequence.new(S.Color3.new(1, 1, 1)), function(key)
+				return tinted(key.Value)
+			end),
+			curve(p.Size or S.NumberSequence.new(1), amount),
+			curve(p.Transparency or flat, amount),
+			curve(p.Squash or flat, amount),
+			span(p.Lifetime, 5, 10),
+			span(p.Speed, 5, 5),
+			span(p.Rotation, 0, 0),
+			span(p.RotSpeed, 0, 0),
+			string.format("%.2f %.2f", spread.X, spread.Y),
+			string.format("%.4f %.4f %.4f", falls.X, falls.Y, falls.Z),
+			string.format("%.4f %.4f %.4f %.4f %.4f", p.Drag or 0, p.LightEmission or 0, p.LightInfluence or 0, p.Brightness or 1, p.ZOffset or 0),
+			named(p.Orientation, "FacingCamera"),
+			named(p.EmissionDirection, "Top"),
+			`{named(p.FlipbookLayout, "None")} {named(p.FlipbookMode, "Loop")} {span(p.FlipbookFramerate, 1, 1)} {if p.FlipbookStartRandom then 1 else 0}`,
+			tostring(p.Texture or p.TextureContent or "rbxasset://textures/particles/sparkles_main.dds"),
+		}, ";")
+	end
+
+	local function let_go(i, count: number, long: number, till: number)
+		local parent = rec[i].parent
+		if count == 0 or parent == nil or rec[parent] == nil then
+			return
+		end
+		local p, from = rec[i].props, rec[parent]
+		local at = if is_a(from.class, "BasePart") then from.props.CFrame else where_point(parent)
+		if at == nil then
+			return
+		end
+		local one = emitters[i] or { said = "" }
+		emitters[i] = one
+		local set = set_as(p)
+		if set ~= one.said then
+			one.said = set
+			say("F", id_of(i), set)
+		end
+		local size = if is_a(from.class, "BasePart") then from.props.Size else S.Vector3.zero
+		say("f", id_of(i), count, string.format("%.4f %.4f", long, till), placed(at), string.format("%.3f %.3f %.3f", size.X, size.Y, size.Z))
+	end
+
+	-- What flies all the time, a share for each look. One that is new flew before, as long as its particles live.
+	local function flown(side, now: number)
+		for _, one in S.fumes do
+			if one.side == side and rec[one.i] ~= nil then
+				let_go(one.i, one.count, 0, film_time(one.at))
+			end
+		end
+		table.clear(S.fumes)
+		for _, i in flies do
+			local p = rec[i].props
+			local one = emitters[i] or { said = "" }
+			emitters[i] = one
+			local long = if one.now then now - one.now else math.min(now, if p.Lifetime then p.Lifetime.Max else 10)
+			local due = (p.Rate or 20) * long + (one.due or 0)
+			one.now, one.due = now, due % 1
+			let_go(i, due // 1, long, now)
+		end
+		table.clear(flies)
+	end
+
 	-- The player's world as the camera of a request asks for it. A loose part, which the stand-in moves for nobody, is
 	-- where the game put it, and a model of such parts is where its first one is.
 	local function asked_of(workspace)
@@ -769,6 +862,7 @@ return function(S, sides)
 		try("the signs", signs, side, said)
 		look_for_new()
 		try("the sounds", sounds, side)
+		try("what flies", flown, side, now)
 		if S.still ~= nil then
 			local env = { game = side.game, workspace = side.services.Workspace }
 			setmetatable(env, { __index = function(_, k)

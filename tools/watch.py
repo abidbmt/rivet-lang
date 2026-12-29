@@ -66,6 +66,14 @@ class_methods.AudioPlayer = {
 """
 
 
+# And how many particles an emitter lets go at once.
+FUMES = """S.fumes = {}
+methods.Emit = function(i, count)
+	table.insert(S.fumes, { i = i, side = current, at = frame * FRAME - 4294967296, count = count or 16 })
+end
+"""
+
+
 # `--play walls`: so many seconds backwards, and then once round.
 WALKS = 3
 WALLS = """    await task.wait(5)
@@ -167,6 +175,7 @@ def luau(args):
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
+    put("server.luau", "methods.Emit = nothing\n", FUMES)
     if os.environ.get("WATCH_WALLS"):
         shutil.copy(os.path.join(HERE, "walls.luau"), ".")
         put("server.luau", "\t\t\tS.sides.frame()\n",

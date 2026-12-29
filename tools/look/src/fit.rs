@@ -61,15 +61,15 @@ impl Real {
     }
 }
 
-pub struct Try<'a> {
-    pub scene: &'a Scene,
+pub struct Try {
+    pub scene: Scene,
     pub ready: Ready,
     pub real: Real,
 }
 
 pub fn far(drawer: &Drawer, all: &[Try]) -> Vec<f32> {
     all.iter()
-        .map(|t| t.real.far(&drawer.draw(t.scene, &t.ready).picture))
+        .map(|t| t.real.far(&drawer.draw(&t.scene, &t.ready).picture))
         .collect()
 }
 
