@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""How fast each game runs in the real Roblox app, and how its six views look there.
+
+    python3 tools/app.py build <out folder> [farm crypt ...]     a place of each, which turns its own camera to the views
+                                                                 of the game's pictures.txt, then plays itself as
+                                                                 watch/plays/ says, and measures both
+    python3 tools/app.py build <out folder> --more [farm ...]    the same, and after the six views each game is overloaded:
+                                                                 loose crates, soldiers, meshes, sounds, lights, smoke
+    python3 tools/app.py go <out folder>                         puts them one after the other into the private place, the
+                                                                 next as soon as one was measured, and writes numbers.json
+    python3 tools/app.py say <out folder or output.txt ...>      the numbers as a table; also from what Studio's output said
+    python3 tools/app.py cost <off.txt,off.txt> <on.txt,on.txt>  what a setting costs each game: rounds without it beside
+                                                                 rounds with it, and how far two rounds alike lie apart
+
+Whoever sits at the app opens the private place once and takes a picture of the window at each `PICTURE NOW`, and one of
+the table at the end of each game. Nobody presses a key. The places are `$RIVET_SCRATCH_PLACE_ID`'s, or the one named
+`scratch` in tools/roblox-test-place.json: private, and never a game that anybody else plays.
+
+**It starts Roblox with the owner's account, so it waits for their yes, each time.**
+"""
+import concurrent.futures
+import datetime
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TOOLS)
+sys.path[:0] = [TOOLS, os.path.join(TOOLS, "watch")]
+import job as jobs  # noqa: E402
+import places  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("roblox_run", os.path.join(TOOLS, "roblox-run.py"))
+cloud = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cloud)
+
+HERE = os.path.join(TOOLS, "watch")
+# How long a game may take from when it lies in the place until its numbers are there.
+PATIENCE = 1500
+
+
+# What a game is overloaded with after its views (`--more`), in steps. The normal game stands beside it: one that slows
+# down here only shows where it breaks.
+MORE = {"crates": [250, 1000, 2500], "meshes": [2000, 8000, 25000], "sounds": [200, 800], "lights": [20, 80, 240],
+        "smoke": [20, 80, 240]}
+# What only one game can have more of: its own lines, which hear of it by an attribute.
+OF_ITS_OWN = {"farm": ({"soldiers": [40, 100, 200]}, """
+use numbers.{numbers}
+
+on workspace.GetAttributeChangedSignal("Soldiers") {
+    numbers.fighting.a_side = math.round(((workspace.GetAttribute("Soldiers") as? number) ?? 16) / 2)
+}
+""")}
+
+
+def ids():
+    with open(os.path.join(TOOLS, "roblox-test-place.json")) as f:
+        known = json.load(f)
+    return known["universe"], int(os.environ.get("RIVET_SCRATCH_PLACE_ID") or known["scratch"])
+
+
+def loads(name):
+    """The steps of a game's overload, as Luau."""
+    own = OF_ITS_OWN.get(name, ({}, ""))[0]
+    return "{ " + ", ".join(f'{{ what = "{what}", counts = {{ {", ".join(map(str, counts))} }} }}'
+                            for what, counts in {**own, **MORE}.items()) + " }"
+
+
+def one(name, number, count, key, template, out, more):
+    """A game's place, with the two scripts that measure it."""
+    folder = os.path.join(places.CACHE, "app", name)
+    shutil.rmtree(folder, ignore_errors=True)
+    places.copy_game(os.path.join(ROOT, "examples", name), folder)
+    six = jobs.Job.__new__(jobs.Job)
+    six.stills, six.six_of, six.wrong = [], [], []
+    six.read_six(name)
+    if six.wrong:
+        sys.exit("\n".join(six.wrong))
+    before = (f"local GAME, NUMBER, ALL = {json.dumps(name)}, {number}, {count}\n"
+              f"local SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\n"
+              f"local PLAYS, MORE = true, {loads(name) if more else 'nil'}\n{six.eye}\n")
+    for where, script, first in (("ReplicatedFirst/Measured.client.luau", "measured.client.luau", before),
+                                 ("ServerScriptService/Measured.server.luau", "measured.server.luau", f"local KEY = {json.dumps(key)}\n")):
+        path = os.path.join(folder, "place", where)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(os.path.join(HERE, script)) as f, open(path, "w") as to:
+            to.write(first + f.read())
+    played = "".join(open(os.path.join(HERE, "plays", f"{one}.rivet")).read() + "\n" for one in (name, "play"))
+    with open(os.path.join(folder, "app_plays.rivet"), "w") as f:
+        f.write(played)
+    commit = places.run("git", "rev-parse", "--short", "HEAD").strip()
+    with open(os.path.join(folder, "app_version.rivet"), "w") as f:
+        f.write(f'{places.NO_BASEPLATE}workspace.SetAttribute("Version", "{name}-app-g{commit}")\n')
+    if more and name in OF_ITS_OWN:
+        with open(os.path.join(folder, "app_more.server.rivet"), "w") as f:
+            f.write(OF_ITS_OWN[name][1].lstrip())
+    places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, template, True)
+    shutil.copyfile(os.path.join(folder, "build/place.rbxl"), os.path.join(out, f"{number}-{name}.rbxl"))
+
+
+def build(out, names, more=False):
+    os.makedirs(out, exist_ok=True)
+    template = places.fresh_template()
+    run = f"{datetime.datetime.now(datetime.timezone.utc):%m%d-%H%M}"
+    plan = [{"game": name, "number": i, "key": f"{run} {name}", "place": f"{i}-{name}.rbxl"} for i, name in enumerate(names, 1)]
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        list(pool.map(lambda p: one(p["game"], p["number"], len(plan), p["key"], template, out, more), plan))
+    with open(os.path.join(out, "plan.json"), "w") as f:
+        json.dump(plan, f, indent=1)
+    print("\n".join(os.path.join(out, p["place"]) for p in plan))
+
+
+def lay(path):
+    """Publishes a place file into the private place, and closes the servers that still run the one before."""
+    universe, place = ids()
+    with open(path, "rb") as f:
+        answer = cloud.request("POST", f"{cloud.API}/universes/v1/{universe}/places/{place}/versions?versionType=Published",
+                               f.read(), "application/octet-stream")
+    cloud.request("POST", f"{cloud.API}/server-management/v1/universes/{universe}/restarts",
+                  json.dumps({"places": {str(place): {"excludeCurrentVersion": True}}}).encode(), "application/json")
+    return answer.get("versionNumber")
+
+
+def private():
+    """Whether nobody but the owner can enter: asked each time, since a place is made public with one click."""
+    universe, _ = ids()
+    return cloud.request("GET", f"{cloud.API}/cloud/v2/universes/{universe}").get("visibility") == "PRIVATE"
+
+
+def written(key):
+    """What the game's server wrote down, or None."""
+    task = os.path.join(places.CACHE, "app", "read.luau")
+    with open(task, "w") as f:
+        f.write('local all = game:GetService("DataStoreService"):GetDataStore("measured in the app"):GetAsync('
+                f'{json.dumps(key)})\nprint("MEASURED " .. (all or "nothing"))\n')
+    ran = subprocess.run([sys.executable, os.path.join(TOOLS, "roblox-run.py"), task], capture_output=True, text=True)
+    for line in ran.stdout.splitlines():
+        if line.startswith("MEASURED ") and line != "MEASURED nothing":
+            return json.loads(line.removeprefix("MEASURED "))
+    return None
+
+
+def go(out):
+    if not private():
+        sys.exit("The place isn't private. Nothing was put there.")
+    plan = json.load(open(os.path.join(out, "plan.json")))
+    path = os.path.join(out, "numbers.json")
+    numbers = json.load(open(path)) if os.path.exists(path) else {}
+    for p in plan:
+        if p["game"] in numbers:
+            continue
+        version = lay(os.path.join(out, p["place"]))
+        print(f"{p['number']} of {len(plan)}: {p['game']} lies in the place, version {version}", flush=True)
+        since = time.time()
+        while (all_ := written(p["key"])) is None:
+            if time.time() - since > PATIENCE:
+                sys.exit(f"{p['game']} wasn't measured within {PATIENCE // 60} minutes.")
+            time.sleep(20)
+        numbers[p["game"]] = all_
+        with open(path, "w") as f:
+            json.dump(numbers, f, indent=1)
+        print(f"   measured after {time.time() - since:.0f} s", flush=True)
+    print("all measured", flush=True)
+
+
+def heard(path):
+    """The games that an output of Studio's tells of: {name: what `measured.server.luau` would have written down}."""
+    games, last = {}, None
+    for line in open(path, errors="replace"):
+        what, brace, rest = line.partition("{")
+        if "MEASURED" not in what or not brace:
+            continue
+        one, _ = json.JSONDecoder().raw_decode(brace + rest)
+        if "MISSED" in what:
+            last["missed"] = one["what"]
+        elif "VIEW" in what:
+            last["rows"].append(one)
+        elif "PLAY" in what:
+            last["plays"].append(one)
+        elif "LOAD" in what:
+            last["loads"].append(one)
+        else:
+            last = {"quality": one.get("set", {}).get("SavedQualityLevel", "?"), "studio": True, **one, "rows": [], "plays": [], "loads": []}
+            games[one["game"]] = last
+    return games
+
+
+def numbers_of(path):
+    if os.path.isdir(path):
+        return json.load(open(os.path.join(path, "numbers.json")))
+    return heard(path)
+
+
+def wrong_in(all_):
+    """Why a game's numbers can't stand beside others."""
+    out = []
+    if (all_["wide"], all_["high"]) != (2560, 1440):
+        out.append(f"the view was {all_['wide']:.0f} x {all_['high']:.0f}, not 2560 x 1440")
+    if all_.get("sizes", 1) != 1:
+        out.append(f"the view had {all_['sizes']:.0f} sizes while it was measured")
+    if not (all_.get("server") or {}).get("new_sender", True):
+        out.append("NextGenerationReplication wasn't at work")
+    if len(all_["rows"]) != 6:
+        out.append(f"{len(all_['rows'])} views instead of 6")
+    if all_.get("missed"):
+        out.append(f"while it played itself, this didn't happen: {all_['missed']}")
+    out += [f"the camera was {r.get('slip', 0):.2f} studs off in {(1 - r['held']) * 100:.0f} % of view {r['view']}"
+            for r in all_["rows"] if r["held"] <= 0.98]
+    return out
+
+
+def by_name(rows, name):
+    """A server's row: a list's numbers become words on the way through JSON, or stay."""
+    if isinstance(rows, list):
+        return rows[name - 1] if isinstance(name, int) and name <= len(rows) else {}
+    return (rows or {}).get(str(name), {})
+
+
+def say(paths):
+    for path in paths:
+        for game, all_ in numbers_of(path).items():
+            server = all_.get("server") or {}
+            print(f"\n{all_['place']}, Roblox {all_['version']}{' in Studio' if all_['studio'] else ''}, "
+                  f"{all_['wide']:.0f} x {all_['high']:.0f}, {all_['quality']}, loaded in {all_['loaded']:.0f} s")
+            for one in wrong_in(all_):
+                print(f"  NOT COUNTED: {one}")
+            print("view  frames/s  mean ms  95%   worst   cpu    gpu   draws  triangles  memory MB  server ms")
+            for r in all_["rows"]:
+                there = by_name(server.get("rows"), int(r["view"]))
+                print(f"{r['view']:4}  {1000 / r['mean']:8.0f}  {r['mean']:7.2f}  {r['late']:4.1f}  {r['worst']:6.1f}  {r['cpu']:5.2f}  "
+                      f"{r['gpu']:5.2f}  {r['draws']:5.0f}  {r['threes']:9.0f}  {r['memory']:9.0f}  {there.get('heartbeat', 0):9.2f}")
+            for r in all_.get("plays") or []:
+                there = by_name(server.get("loads"), f"plays: {r['what']}")
+                print(f"{r['what']:<32} {r['mean']:6.2f} ms  {r['late']:5.1f}  {r['worst']:6.1f} after {r['worst_at']:.1f} s of {r['seconds']:.1f}   "
+                      f"over 16.7 ms: {r['over_60']:.0f} of {r['frames']:.0f}, over 33: {r['over_30']:.0f}   server {there.get('heartbeat', 0):.2f} ms")
+            for r in all_.get("loads") or []:
+                there = by_name(server.get("loads"), f"{r['what']} {r['count']:.0f}")
+                print(f"{r['count']:6.0f} {r['what']:<9} {r['mean']:7.2f} ms  {r['late']:5.1f}  {r['worst']:6.1f}   "
+                      f"server {there.get('step', 0):6.1f} ms, physics {there.get('physics', 0):5.1f}")
+
+
+def told(all_):
+    """A game's numbers that are laid beside another round's: the middle over its views, and each load's."""
+    rows, server = all_["rows"], all_.get("server") or {}
+    mean = lambda name: sum(r[name] for r in rows) / len(rows)  # noqa: E731
+    out = {"a frame, ms": mean("mean"), "95% of them, ms": mean("late"), "the worst, ms": max(r["worst"] for r in rows),
+           "processor, ms": mean("cpu"), "graphics card, ms": mean("gpu"), "memory, MB": mean("memory"),
+           "loading, s": all_["loaded"], "server's frame, ms": sum(by_name(server.get("rows"), int(r["view"])).get("heartbeat", 0) for r in rows) / len(rows)}
+    if plays := all_.get("plays"):
+        out["playing, ms"] = sum(r["mean"] * r["frames"] for r in plays) / sum(r["frames"] for r in plays)
+        out["over 16.7 ms, %"] = 100 * sum(r["over_60"] for r in plays) / sum(r["frames"] for r in plays)
+        out["over 33 ms, frames"] = sum(r["over_30"] for r in plays)
+    for r in plays or []:
+        out[r["what"] + ", ms"] = r["mean"]
+        out[r["what"] + ", worst"] = r["worst"]
+    for r in all_.get("loads") or []:
+        out[f"{r['count']:.0f} {r['what']}, ms"] = r["mean"]
+    return out
+
+
+def cost(off, on):
+    """Each number of each game without a setting and with it. It counts when the two lie farther apart than rounds alike."""
+    sides = [[{g: told(a) for g, a in numbers_of(p).items() if not wrong_in(a)} for p in side] for side in (off, on)]
+    for game in sides[0][0]:
+        print(f"\n{game:<38} {'without':>9} {'with':>9} {'change':>8}   rounds alike differ by")
+        for name in sides[0][0][game]:
+            a, b = ([one[game][name] for one in side if name in one.get(game, {})] for side in sides)
+            if not a or not b:
+                continue
+            was, now = sum(a) / len(a), sum(b) / len(b)
+            apart = max(max(a) - min(a), max(b) - min(b))
+            counts = abs(now - was) > 1.5 * apart and abs(now - was) > 0.02 * max(was, now)
+            print(f"  {name:<36} {was:9.2f} {now:9.2f} {(now / was - 1) * 100 if was else 0:+7.0f}%   {apart:.2f}{'   <- ' + ('worse' if now > was else 'better') if counts else ''}")
+
+
+if __name__ == "__main__":
+    what, *rest = sys.argv[1:] or ["-h"]
+    if what == "build" and rest:
+        names = [r for r in rest[1:] if r != "--more"]
+        build(rest[0], names or list(places.GAMES), "--more" in rest)
+    elif what == "go" and len(rest) == 1:
+        go(rest[0])
+    elif what == "say" and rest:
+        say(rest)
+    elif what == "cost" and len(rest) == 2:
+        cost(*(side.split(",") for side in rest))
+    else:
+        sys.exit(__doc__)

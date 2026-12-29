@@ -1,0 +1,183 @@
+//! A record of a few lines becomes a picture: what is red is red, what stands in the way of the sun throws a shadow, and
+//! the same record gives the same picture. And it does so when there is far too much of everything.
+
+use image::RgbImage;
+use std::process::Command;
+
+/// A part as `tools/watch/seen.luau` writes it: no turn, all plastic.
+fn part(name: &str, shape: &str, at: [f32; 3], size: [f32; 3], color: [f32; 3]) -> String {
+    let three = |v: [f32; 3]| format!("{} {} {}", v[0], v[1], v[2]);
+    format!(
+        "+\t{name}\t{} 1 0 0 0 1 0\t{}\t{}\t0\t{shape}\t\tPlastic\t\t1\n",
+        three(at),
+        three(size),
+        three(color)
+    )
+}
+
+/// The picture of a record from a place to another, and how many seconds all of it took.
+fn drawn(name: &str, record: &str, from_to: &str) -> (RgbImage, f32) {
+    let folder = std::env::temp_dir().join(format!("look-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = |what: &str, text: &str| {
+        let path = folder.join(what);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let begun = std::time::Instant::now();
+    let ran = Command::new(env!("CARGO_BIN_EXE_look"))
+        .arg(file("files", ""))
+        .arg(file("record", record))
+        .arg(&folder)
+        .args(["320", "180"])
+        .arg(file("views", &format!("one 0 {from_to}\n")))
+        .output()
+        .unwrap();
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let picture = image::open(folder.join("one.jpg")).unwrap().to_rgb8();
+    std::fs::remove_dir_all(&folder).unwrap();
+    (picture, begun.elapsed().as_secs_f32())
+}
+
+fn light(picture: &RgbImage, x: u32, y: u32) -> [f32; 3] {
+    let mut sum = [0.; 3];
+    for dx in 0..5 {
+        for dy in 0..5 {
+            for (s, c) in sum
+                .iter_mut()
+                .zip(picture.get_pixel(x + dx - 2, y + dy - 2).0)
+            {
+                *s += f32::from(c) / 25.;
+            }
+        }
+    }
+    sum
+}
+
+fn floor() -> String {
+    part(
+        "floor",
+        "Block",
+        [0., -1., 0.],
+        [400., 2., 400.],
+        [0.6, 0.6, 0.6],
+    )
+}
+
+#[test]
+fn a_red_block_on_a_floor() {
+    let record = format!(
+        "T\t0\n{}{}T\t1\n",
+        floor(),
+        part(
+            "red",
+            "Block",
+            [0., 5., 0.],
+            [10., 10., 10.],
+            [0.9, 0.1, 0.1]
+        )
+    );
+    let (one, _) = drawn("red", &record, "0 12 40 0 5 0");
+    let [r, g, b] = light(&one, 160, 90);
+    assert!(r > 2. * g && r > 2. * b, "the block is {r} {g} {b}");
+    let [r, g, b] = light(&one, 20, 170);
+    assert!(
+        (r - g).abs() < 25. && (g - b).abs() < 25.,
+        "the floor is {r} {g} {b}"
+    );
+    let (again, _) = drawn("red-again", &record, "0 12 40 0 5 0");
+    assert!(
+        one.as_raw() == again.as_raw(),
+        "the same record gives another picture"
+    );
+}
+
+#[test]
+fn what_hangs_in_the_sun_throws_a_shadow() {
+    // Seen from straight above but for a little, at the floor under a roof beside the camera's line.
+    let bare = format!("T\t0\n{}T\t1\n", floor());
+    let roof = part(
+        "roof",
+        "Block",
+        [0., 60., 0.],
+        [90., 1., 90.],
+        [0.5, 0.5, 0.5],
+    );
+    let under = format!("T\t0\n{}{roof}T\t1\n", floor());
+    let from = "0 20 30 0 0 0";
+    let (sun, shade) = (drawn("sun", &bare, from).0, drawn("shade", &under, from).0);
+    let (sun, shade) = (light(&sun, 160, 90)[1], light(&shade, 160, 90)[1]);
+    assert!(
+        shade < sun * 0.85,
+        "in the sun {sun}, under the roof {shade}"
+    );
+}
+
+/// Far more than a game has. It may take long, but it has to come out whole.
+#[test]
+fn fifty_thousand_parts_and_a_wall_before_the_eye() {
+    let mut record = format!("T\t0\n{}", floor());
+    for i in 0..50_000 {
+        let (x, z) = ((i % 250) as f32 * 1.6 - 200., (i / 250) as f32 * 2. - 200.);
+        let shape = ["Block", "Ball", "Cylinder", "Wedge"][i % 4];
+        record += &part(
+            &format!("p{i}"),
+            shape,
+            [x, 1., z],
+            [1., 2., 1.],
+            [0.2, 0.7, 0.2],
+        );
+    }
+    record += "T\t1\n";
+    let (many, took) = drawn("many", &record, "0 40 150 0 0 0");
+    let [r, g, b] = light(&many, 160, 110);
+    assert!(g > r && g > b, "so many green parts are {r} {g} {b}");
+    println!("50,000 parts in {took:.1} s");
+
+    // Four centimetres before a wall there is nothing but the wall. Nearer than 0.1 studs nothing is drawn (`NEAR`).
+    let wall = part(
+        "wall",
+        "Block",
+        [0., 5., -1.],
+        [50., 50., 2.],
+        [0.1, 0.1, 0.9],
+    );
+    let (near, _) = drawn(
+        "near",
+        &format!("T\t0\n{}{wall}T\t1\n", floor()),
+        "0 5 0.15 0 5 -1",
+    );
+    for (x, y) in [(10, 10), (160, 90), (310, 170)] {
+        let [r, g, b] = light(&near, x, y);
+        assert!(
+            b > 1.5 * r && b > 1.5 * g,
+            "at {x} {y} the wall is {r} {g} {b}"
+        );
+    }
+}
+
+/// A lamp that hangs at the eye once left half of the picture's points black.
+#[test]
+fn a_lamp_at_the_eye_lights_every_point() {
+    let night = "Z\tBrightness=0;Ambient=0 0 0;OutdoorAmbient=0 0 0\n";
+    let lamp = "Y\tPointLight\t0 12 40 0 -1 0 80 3 90\t1 0.9 0.8\t0\n";
+    let record = format!(
+        "T\t0\n{night}{}{}{lamp}T\t1\n",
+        floor(),
+        part(
+            "wall",
+            "Block",
+            [0., 20., -5.],
+            [200., 60., 2.],
+            [0.8, 0.8, 0.8]
+        )
+    );
+    let (picture, _) = drawn("lamp", &record, "0 12 40 0 12 0");
+    let black = (100..220).flat_map(|x| (40..100).map(move |y| (x, y)));
+    let black = black.filter(|&(x, y)| picture.get_pixel(x, y).0.iter().all(|c| *c < 12));
+    assert_eq!(black.count(), 0, "points without light");
+}

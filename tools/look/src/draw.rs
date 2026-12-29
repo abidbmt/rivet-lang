@@ -1,0 +1,1611 @@
+//! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
+
+use crate::scene::{Bar, Camera, Files, Lamp, Made, Part, Placed, Scene, Skin, linear, wide};
+use crate::shapes::{self, Corner, Shape, Shapes};
+use crate::stack::{Stack, sized, steps};
+use crate::tune::Tune;
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3, Vec4};
+use image::RgbaImage;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ops::Range;
+use wgpu::util::DeviceExt;
+use wgpu::{BufferUsages as Use, TextureFormat as Format, TextureUsages as For};
+
+/// What is nearer or farther isn't seen, in studs.
+const NEAR: f32 = 0.1;
+const FAR: f32 = 6000.;
+const SUN: u32 = 2048;
+const LAMP: u32 = 512;
+const ROOF: u32 = 1024;
+/// How many lamps throw a shadow.
+const SHADED: usize = 10;
+const LAMPS: usize = 64;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct One {
+    x: Vec4,
+    y: Vec4,
+    z: Vec4,
+    at: Vec4,
+    color: Vec4,
+    /// 0 plain, 1 a material, 2 a picture, 3 glowing, 4 a material laid in pieces; its layer; studs, or for a picture 1 more
+    /// than the layer of its bumps; how rough.
+    kind: Vec4,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Shine {
+    at: Vec4,
+    way: Vec4,
+    color: Vec4,
+    more: Vec4,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct World {
+    view: Mat4,
+    back: Mat4,
+    suns: [Mat4; 3],
+    above: Mat4,
+    eye: Vec4,
+    way: Vec4,
+    sun: Vec4,
+    inside: Vec4,
+    outside: Vec4,
+    air: Vec4,
+    decay: Vec4,
+    more: Vec4,
+    fog: Vec4,
+    reach: Vec4,
+    tune: [Vec4; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Grade {
+    size: Vec4,
+    glow: Vec4,
+    each: [[Vec4; 2]; 8],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Soil {
+    at: [f32; 3],
+    up: [f32; 3],
+    share: [f32; 3],
+    layer: [i32; 3],
+    studs: [f32; 3],
+    color: [f32; 3],
+}
+
+/// Corners and things that are drawn with one call.
+#[derive(Clone)]
+struct Call {
+    corners: Range<u32>,
+    ones: Range<u32>,
+    leaves: bool,
+}
+
+/// A picture, and how far each point of it is from the eye where something needs to know.
+pub struct Drawn {
+    pub picture: RgbaImage,
+    pub far: Option<Vec<f32>>,
+}
+
+/// A picture before its light: its shadows are drawn, and what is seen is sorted.
+pub struct Ready {
+    world: World,
+    world_b: wgpu::Buffer,
+    corners: wgpu::Buffer,
+    all: wgpu::BindGroup,
+    dark: wgpu::BindGroup,
+    calls: Calls,
+    wide: u32,
+    high: u32,
+}
+
+#[derive(Default)]
+struct Calls {
+    seen: Vec<Call>,
+    clear: Vec<Call>,
+    suns: [Vec<Call>; 3],
+    above: Vec<Call>,
+    lamps: Vec<Vec<Call>>,
+}
+
+pub struct Drawer {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pub driver: String,
+    shapes: Shapes,
+    /// The corners of all shapes in one row, and where each shape's are.
+    corners: Vec<Corner>,
+    lies: HashMap<String, Range<u32>>,
+    materials: HashMap<String, (u32, f32, bool)>,
+    /// Where the pictures by their ids are, and which layers each `SurfaceAppearance` wears, of its color and of the rest.
+    pictures: HashMap<String, String>,
+    colored: HashMap<String, Option<u32>>,
+    bumped: HashMap<String, u32>,
+    worn: HashMap<String, (Option<u32>, u32)>,
+    grains: [Stack; 3],
+    worn_colors: Stack,
+    worn_bumps: Stack,
+    sky: Stack,
+    sky_of: String,
+    pipes: Pipes,
+    smooth: wgpu::Sampler,
+    shade: wgpu::Sampler,
+    has_sky: bool,
+    ground: Option<(u32, wgpu::Buffer, u32)>,
+    pub tune: Tune,
+    pub missing: BTreeMap<String, usize>,
+}
+
+struct Pipes {
+    all: wgpu::BindGroupLayout,
+    dark: wgpu::BindGroupLayout,
+    one: wgpu::BindGroupLayout,
+    last: wgpu::BindGroupLayout,
+    seen: wgpu::RenderPipeline,
+    clear: wgpu::RenderPipeline,
+    ground: wgpu::RenderPipeline,
+    sky: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+    leaf: wgpu::RenderPipeline,
+    soil: wgpu::RenderPipeline,
+    grade: wgpu::RenderPipeline,
+    deep: wgpu::BindGroupLayout,
+    depth: wgpu::RenderPipeline,
+}
+
+fn open(path: &str) -> Option<RgbaImage> {
+    if path.is_empty() {
+        return None;
+    }
+    match image::open(path) {
+        Ok(picture) => Some(picture.to_rgba8()),
+        Err(why) => {
+            eprintln!("can't read {path}: {why}");
+            None
+        }
+    }
+}
+
+/// Reads many pictures at once.
+fn open_all(paths: &[String]) -> Vec<Option<RgbaImage>> {
+    std::thread::scope(|s| {
+        let each: Vec<_> = paths.iter().map(|p| s.spawn(|| open(p))).collect();
+        each.into_iter().map(|r| r.join().ok().flatten()).collect()
+    })
+}
+
+/// How rough something is and how much of a metal, as a `.glb` says it: its green and its blue, each times a number.
+fn of_rough(from: &RgbaImage, [rough, metal]: [f32; 2]) -> RgbaImage {
+    let mut out = from.clone();
+    for p in out.pixels_mut() {
+        p.0 = [
+            128,
+            128,
+            (p.0[1] as f32 * rough) as u8,
+            (p.0[2] as f32 * metal) as u8,
+        ];
+    }
+    out
+}
+
+/// Bumps, how rough and how much of a metal, in one picture.
+fn packed([bumps, rough, metal]: [Option<RgbaImage>; 3]) -> RgbaImage {
+    let [bumps, rough, metal] = [bumps, rough, metal].map(|p| p.map(sized));
+    RgbaImage::from_fn(crate::stack::LONG, crate::stack::LONG, |x, y| {
+        let of = |p: &Option<RgbaImage>, k: usize, usual: u8| {
+            p.as_ref().map_or(usual, |p| p.get_pixel(x, y).0[k])
+        };
+        image::Rgba([
+            of(&bumps, 0, 128),
+            of(&bumps, 1, 128),
+            of(&rough, 0, 255),
+            of(&metal, 0, 0),
+        ])
+    })
+}
+
+fn material_of(name: &str) -> f32 {
+    match name {
+        "Glass" => 0.08,
+        "SmoothPlastic" => 0.45,
+        "Plastic" => 0.55,
+        "Metal" | "DiamondPlate" | "Foil" => 0.35,
+        "Neon" => 1.,
+        _ => 0.92,
+    }
+}
+
+/// Lets those calls stand together whose things follow each other.
+fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
+    if let Some(last) = list.last_mut()
+        && last.corners == *corners
+        && last.ones.end == one
+    {
+        last.ones.end += 1;
+        return;
+    }
+    list.push(Call {
+        corners: corners.clone(),
+        ones: one..one + 1,
+        leaves,
+    });
+}
+
+/// The six planes that shut in what a view sees.
+fn planes(view: &Mat4) -> [Vec4; 6] {
+    let r = [view.row(0), view.row(1), view.row(2), view.row(3)];
+    [
+        r[3] + r[0],
+        r[3] - r[0],
+        r[3] + r[1],
+        r[3] - r[1],
+        r[2],
+        r[3] - r[2],
+    ]
+    .map(|p| p / p.truncate().length().max(1e-9))
+}
+
+fn sees(planes: &[Vec4; 6], at: Vec3, wide: f32) -> bool {
+    planes.iter().all(|p| p.truncate().dot(at) + p.w > -wide)
+}
+
+/// A clear sky for a place that names no pictures of one, or whose pictures aren't here. Roblox's own aren't free. Its
+/// colors are a guess: white-blue where it meets the ground, deeper above, gray below.
+fn plain_sky() -> Vec<RgbaImage> {
+    let color = |high: f32| {
+        let (from, to, share) = if high > 0. {
+            ([196., 216., 234.], [86., 134., 196.], high.powf(0.6))
+        } else {
+            ([196., 216., 234.], [128., 134., 138.], (-high * 4.).min(1.))
+        };
+        let c: [f32; 3] = std::array::from_fn(|k| from[k] + (to[k] - from[k]) * share);
+        image::Rgba([c[0] as u8, c[1] as u8, c[2] as u8, 255])
+    };
+    (0..6)
+        .map(|side| {
+            RgbaImage::from_fn(128, 128, |x, y| {
+                let (a, b) = ((x as f32 + 0.5) / 64. - 1., 1. - (y as f32 + 0.5) / 64.);
+                let long = (1. + a * a + b * b).sqrt();
+                color(match side {
+                    2 => 1. / long,
+                    3 => -1. / long,
+                    _ => b / long,
+                })
+            })
+        })
+        .collect()
+}
+
+impl Drawer {
+    pub fn new(files: &Files) -> Result<Drawer, String> {
+        // Everything of the game's files, read at the same time.
+        let mut shapes = shapes::simple();
+        let at = |id: &String| files.pictures.get(id).cloned().unwrap_or_default();
+        let paths: Vec<String> = files
+            .materials
+            .iter()
+            .flat_map(|m| [at(&m.color), at(&m.bumps), at(&m.rough)])
+            .collect();
+        let (models, grains, device) = std::thread::scope(|s| {
+            let models: Vec<_> = files
+                .models
+                .iter()
+                .map(|(name, path)| s.spawn(move || shapes::read(name, path)))
+                .collect();
+            let grains = s.spawn(|| open_all(&paths));
+            let device = s.spawn(device);
+            (
+                models
+                    .into_iter()
+                    .map(|m| m.join().expect("a file is read"))
+                    .collect::<Vec<_>>(),
+                grains.join().expect("they are read"),
+                device.join().expect("a driver answers"),
+            )
+        });
+        let (device, queue, driver) = device?;
+        let mut pictures: Vec<RgbaImage> = vec![];
+        let mut roughs: Vec<RgbaImage> = vec![];
+        for model in models {
+            let model = model?;
+            // A picture serves many shapes, and is either seen or says how rough something is.
+            let (mut seen, mut felt) = (HashMap::new(), HashMap::new());
+            let mut names: Vec<_> = model.shapes.into_iter().collect();
+            names.sort_by(|a, b| a.0.cmp(&b.0));
+            for (name, mut shape) in names {
+                shape.picture = shape.picture.map(|p| {
+                    *seen.entry(p).or_insert_with(|| {
+                        pictures.push(model.pictures[p].clone());
+                        pictures.len() - 1
+                    })
+                });
+                shape.rough = shape.rough.map(|p| {
+                    *felt
+                        .entry((p, shape.factors.map(f32::to_bits)))
+                        .or_insert_with(|| {
+                            roughs.push(of_rough(&model.pictures[p], shape.factors));
+                            roughs.len() - 1
+                        })
+                });
+                shapes.insert(name, shape);
+            }
+        }
+
+        let mut materials = HashMap::new();
+        let mut three: [Vec<RgbaImage>; 3] = Default::default();
+        let mut grains = grains.into_iter();
+        for m in &files.materials {
+            let own = [grains.next(), grains.next(), grains.next()].map(Option::flatten);
+            if let [Some(color), Some(bump), Some(rough)] = own {
+                materials.insert(m.name.clone(), (three[0].len() as u32, m.tile, m.organic));
+                for (list, picture) in three.iter_mut().zip([color, bump, rough]) {
+                    list.push(picture);
+                }
+            }
+        }
+        let stack = |list: Vec<RgbaImage>, light, cube| {
+            let mut to = Stack::new(&device, light, cube, list.len() as u32);
+            to.add(&device, &queue, steps(list, light));
+            to
+        };
+        let [colors, bumps, roughs_] = three;
+        let grains = [
+            stack(colors, true, false),
+            stack(bumps, false, false),
+            stack(roughs_, false, false),
+        ];
+        let worn_colors = stack(pictures, true, false);
+        let worn_bumps = stack(roughs, false, false);
+        let sky = stack(vec![], true, true);
+
+        let mut corners = vec![];
+        let mut lies = HashMap::new();
+        for (name, shape) in &shapes {
+            if shape.held.is_empty() {
+                let first = corners.len() as u32;
+                corners.extend_from_slice(&shape.corners);
+                lies.insert(name.clone(), first..corners.len() as u32);
+            }
+        }
+        let pipes = pipes(&device);
+        let repeat = wgpu::AddressMode::Repeat;
+        let linear = wgpu::FilterMode::Linear;
+        let smooth = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: repeat,
+            address_mode_v: repeat,
+            mag_filter: linear,
+            min_filter: linear,
+            mipmap_filter: linear,
+            anisotropy_clamp: 8,
+            ..Default::default()
+        });
+        let shade = device.create_sampler(&wgpu::SamplerDescriptor {
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            mag_filter: linear,
+            min_filter: linear,
+            ..Default::default()
+        });
+        Ok(Drawer {
+            device,
+            queue,
+            driver,
+            shapes,
+            corners,
+            lies,
+            materials,
+            pictures: files.pictures.clone(),
+            colored: HashMap::new(),
+            bumped: HashMap::new(),
+            worn: HashMap::new(),
+            grains,
+            worn_colors,
+            worn_bumps,
+            sky,
+            sky_of: String::new(),
+            pipes,
+            smooth,
+            shade,
+            has_sky: false,
+            ground: None,
+            tune: Tune::default(),
+            missing: BTreeMap::new(),
+        })
+    }
+
+    /// Whatever the scene shows for the first time: shapes that the game made itself, the sky, and the pictures of what
+    /// somebody wears.
+    fn fetch(&mut self, scene: &mut Scene) {
+        for made in scene.made.drain(..) {
+            self.take(made);
+        }
+        let sides = ["Rt", "Lf", "Up", "Dn", "Bk", "Ft"]
+            .map(|s| scene.sky.get(s).cloned().unwrap_or_default());
+        let named = sides.join(" ");
+        if named != self.sky_of {
+            self.sky_of = named;
+            let paths = sides.map(|id| self.pictures.get(&id).cloned().unwrap_or_default());
+            let read: Vec<RgbaImage> = open_all(&paths).into_iter().flatten().collect();
+            let own = read.len() == 6;
+            if !own && !scene.sky.is_empty() {
+                self.missing.insert("the sky's pictures".into(), 1);
+            }
+            self.has_sky = true;
+            self.sky = Stack::new(&self.device, true, true, 6);
+            let read = if own { read } else { plain_sky() };
+            self.sky.add(&self.device, &self.queue, steps(read, true));
+        }
+
+        let mut colors: Vec<String> = vec![];
+        let mut bumps: Vec<(String, [String; 3])> = vec![];
+        let mut new = vec![];
+        let all_worn = scene
+            .parts
+            .values()
+            .chain(scene.skins.iter().map(|s| &s.part));
+        let all_worn: BTreeSet<&String> = all_worn.map(|p| &p.wears).collect();
+        for name in all_worn {
+            let Some(worn) = scene
+                .worn
+                .get(name)
+                .filter(|_| !self.worn.contains_key(name))
+            else {
+                continue;
+            };
+            let rest = [worn.bumps.clone(), worn.rough.clone(), worn.metal.clone()];
+            let all = rest.join(" ");
+            if !self.colored.contains_key(&worn.color) && !colors.contains(&worn.color) {
+                colors.push(worn.color.clone());
+            }
+            if !all.trim().is_empty()
+                && !self.bumped.contains_key(&all)
+                && !bumps.iter().any(|b| b.0 == all)
+            {
+                bumps.push((all.clone(), rest));
+            }
+            new.push((name.clone(), worn.color.clone(), all));
+        }
+        if new.is_empty() {
+            return;
+        }
+        let at = |id: &String| self.pictures.get(id).cloned().unwrap_or_default();
+        let mut paths: Vec<String> = colors.iter().map(at).collect();
+        paths.extend(bumps.iter().flat_map(|(_, rest)| rest.iter().map(at)));
+        let mut read = open_all(&paths).into_iter();
+        let mut list = vec![];
+        for id in colors {
+            let picture = read.next().flatten();
+            let layer = picture.map(|p| {
+                list.push(p);
+                self.worn_colors.count + list.len() as u32 - 1
+            });
+            // Most wear the pictures that their file has as well.
+            let bare = |p: &&Part| {
+                let shape = self.shapes.get(&p.shape);
+                shape.is_some_and(|s| s.picture.is_none() && !self.materials.contains_key(&s.look))
+                    && scene.worn.get(&p.wears).is_some_and(|w| w.color == id)
+            };
+            let skins = scene.skins.iter().map(|s| &s.part);
+            if layer.is_none() && scene.parts.values().chain(skins).any(|p| bare(&p)) {
+                self.missing
+                    .insert(format!("the picture {id}, which a mesh wears"), 1);
+            }
+            self.colored.insert(id, layer);
+        }
+        self.worn_colors
+            .add(&self.device, &self.queue, steps(list, true));
+        let mut list = vec![];
+        for (all, _) in bumps {
+            let own = [read.next(), read.next(), read.next()].map(Option::flatten);
+            // 1 more than its layer, since 0 is none.
+            self.bumped
+                .insert(all, self.worn_bumps.count + list.len() as u32 + 1);
+            list.push(packed(own));
+        }
+        self.worn_bumps
+            .add(&self.device, &self.queue, steps(list, false));
+        for (name, color, all) in new {
+            let layers = (
+                self.colored[&color],
+                self.bumped.get(&all).copied().unwrap_or(0),
+            );
+            self.worn.insert(name, layers);
+        }
+    }
+
+    /// A shape that the game made itself. It may wear what a shape of a file does.
+    fn take(&mut self, made: Made) {
+        let like = self.shapes.get(&made.wears);
+        let shape = Shape {
+            corners: made
+                .corners
+                .iter()
+                .map(|c| Corner {
+                    at: c.at.into(),
+                    up: c.up.into(),
+                    uv: c.uv,
+                    color: wide(linear(c.color), 1.).into(),
+                })
+                .collect(),
+            picture: like.and_then(|s| s.picture),
+            rough: like.and_then(|s| s.rough),
+            factors: like.map_or([1., 0.], |s| s.factors),
+            holed: like.is_some_and(|s| s.holed),
+            look: String::new(),
+            held: vec![],
+            bones: vec![],
+        };
+        let first = self.corners.len() as u32;
+        self.corners.extend_from_slice(&shape.corners);
+        self.lies
+            .insert(made.name.clone(), first..self.corners.len() as u32);
+        self.shapes.insert(made.name, shape);
+    }
+
+    fn kind(&self, part: &Part, shape: &Shape) -> Vec4 {
+        let rough = material_of(&part.material);
+        let known = self
+            .materials
+            .get(&part.variant)
+            .or_else(|| self.materials.get(&shape.look));
+        if part.material == "Neon" {
+            Vec4::new(3., 0., 1., rough)
+        } else if let Some((Some(layer), rest)) = self.worn.get(&part.wears) {
+            Vec4::new(2., *layer as f32, *rest as f32, 1.)
+        } else if let Some((layer, tile, pieces)) = known {
+            Vec4::new(if *pieces { 4. } else { 1. }, *layer as f32, *tile, rough)
+        } else if let Some(picture) = shape.picture {
+            Vec4::new(
+                2.,
+                picture as f32,
+                shape.rough.map_or(0., |r| r as f32 + 1.),
+                1.,
+            )
+        } else {
+            Vec4::new(0., 0., 1., rough)
+        }
+    }
+
+    /// The ground as the device wants it, made anew only when it changed.
+    fn lay(&mut self, scene: &Scene) {
+        if self.ground.as_ref().is_some_and(|g| g.0 == scene.laid) {
+            return;
+        }
+        let mut soil: Vec<Soil> = vec![];
+        for ground in scene.grounds.values() {
+            let mut ups = vec![Vec3::ZERO; ground.corners.len()];
+            for f in &ground.faces {
+                let [a, b, c] = f.map(|i| ground.corners[i as usize].0);
+                let up = (b - a).cross(c - a);
+                for i in f {
+                    ups[*i as usize] += up;
+                }
+            }
+            for f in &ground.faces {
+                let looks = f.map(|i| {
+                    let slot = ground.corners[i as usize].1;
+                    let (material, variant, color) = match ground.slots.get(&slot) {
+                        Some((m, v, c)) => (m.as_str(), v.as_str(), *c),
+                        None => ("", "", Vec3::ONE),
+                    };
+                    match self.materials.get(variant).or(self.materials.get(material)) {
+                        Some((layer, tile, pieces)) => {
+                            let layer = *layer as i32 + 1;
+                            (if *pieces { -layer } else { layer }, *tile, linear(color))
+                        }
+                        None => (1, 8., linear(color)),
+                    }
+                });
+                for (k, i) in f.iter().enumerate() {
+                    let mut share = [0.; 3];
+                    share[k] = 1.;
+                    soil.push(Soil {
+                        at: ground.corners[*i as usize].0.into(),
+                        up: ups[*i as usize].normalize_or(Vec3::Y).into(),
+                        share,
+                        layer: looks.map(|l| l.0),
+                        studs: looks.map(|l| l.1),
+                        color: looks[k].2.into(),
+                    });
+                }
+            }
+        }
+        let count = soil.len() as u32;
+        if soil.is_empty() {
+            soil.push(Zeroable::zeroed());
+        }
+        let buffer = self.buffer(bytemuck::cast_slice(&soil), Use::VERTEX);
+        self.ground = Some((scene.laid, buffer, count));
+    }
+
+    fn buffer(&self, contents: &[u8], usage: Use) -> wgpu::Buffer {
+        self.device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: None,
+                contents,
+                usage,
+            })
+    }
+
+    fn texture(&self, size: [u32; 3], samples: u32, format: Format, usage: For) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: size[2],
+            },
+            mip_level_count: 1,
+            sample_count: samples,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage,
+            view_formats: &[],
+        })
+    }
+
+    fn bind(
+        &self,
+        layout: &wgpu::BindGroupLayout,
+        list: &[wgpu::BindingResource],
+    ) -> wgpu::BindGroup {
+        let entries: Vec<_> = list
+            .iter()
+            .enumerate()
+            .map(|(i, resource)| wgpu::BindGroupEntry {
+                binding: i as u32,
+                resource: resource.clone(),
+            })
+            .collect();
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout,
+            entries: &entries,
+        })
+    }
+
+    /// Everything of a picture that the light has no part in: what is seen, and what is in the shade of what.
+    pub fn ready(&mut self, scene: &mut Scene, camera: &Camera, wide: u32, high: u32) -> Ready {
+        self.missing.clear();
+        self.fetch(scene);
+        self.lay(scene);
+        let eye = camera.placed.at;
+        let ahead = -camera.placed.back();
+        let shape = wide as f32 / high as f32;
+        let flat = Mat4::perspective_rh(camera.sees.to_radians(), shape, NEAR, FAR);
+        let view = flat * Mat4::look_to_rh(eye, ahead, camera.placed.up);
+
+        let way = scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize();
+        let suns = [24., 90., 700.].map(|wide| sun_view(eye + ahead * wide * 0.7, way, wide));
+        let above = Mat4::orthographic_rh(-120., 120., -120., 120., 0., 600.)
+            * Mat4::look_to_rh(
+                (eye * 0.25).round() * 4. + Vec3::Y * 300.,
+                -Vec3::Y,
+                Vec3::Z,
+            );
+
+        let (lamps, lamp_views) = lamps(&scene.lamps, eye);
+        let mut calls = Calls {
+            lamps: vec![vec![]; lamp_views.len()],
+            ..Default::default()
+        };
+        let mut ones: Vec<One> = vec![];
+        let mut bent: Vec<Corner> = vec![];
+        self.sort(
+            scene,
+            &view,
+            &suns,
+            &above,
+            &lamp_views,
+            eye,
+            &mut ones,
+            &mut calls,
+        );
+        self.skins(scene, &mut ones, &mut bent, &mut calls);
+        self.bars(&scene.bars, eye, &mut ones, &mut calls);
+        let world = World {
+            view,
+            back: view.inverse(),
+            suns,
+            above,
+            eye: eye.extend(lamps.len() as f32),
+            way: way.extend(0.),
+            ..Zeroable::zeroed()
+        };
+        self.shadows(world, &lamps, &lamp_views, &ones, &bent, calls, wide, high)
+    }
+
+    /// The picture, in the light of `tune`.
+    pub fn draw(&self, scene: &Scene, ready: &Ready) -> Drawn {
+        let tune = self.tune;
+        let light = |name: &str| linear(scene.three(name, Vec3::ZERO));
+        let has_air = scene.light.contains_key("Atmosphere.Density");
+        let shift = scene.three("ColorShift_Top", Vec3::ZERO);
+        let sun = Vec3::new(1., tune.sun_green, tune.sun_blue) + shift;
+        let bright = if ready.world.way.y > 0. {
+            scene.number("Brightness", 1.)
+        } else {
+            0.
+        };
+        let world = World {
+            sun: wide(sun * bright, bright),
+            inside: wide(light("Ambient"), 0.),
+            outside: wide(light("OutdoorAmbient"), 0.),
+            air: wide(
+                linear(scene.three("Atmosphere.Color", Vec3::ONE)),
+                if has_air {
+                    scene.number("Atmosphere.Density", 0.)
+                } else {
+                    0.
+                },
+            ),
+            decay: wide(
+                linear(scene.three("Atmosphere.Decay", Vec3::ONE)),
+                scene.number("Atmosphere.Haze", 0.),
+            ),
+            more: Vec4::new(
+                scene.number("Atmosphere.Offset", 0.),
+                scene.number("Atmosphere.Glare", 0.),
+                scene.number("EnvironmentDiffuseScale", 0.),
+                scene.number("EnvironmentSpecularScale", 0.),
+            ),
+            fog: wide(light("FogColor"), 1.),
+            reach: Vec4::new(
+                scene.number("FogStart", 0.),
+                scene.number("FogEnd", 1e5),
+                if self.has_sky { 1. } else { 0. },
+                0.4 / SUN as f32 + scene.number("ShadowSoftness", 0.2) * 1.6 / SUN as f32,
+            ),
+            tune: [
+                Vec4::new(tune.sun, tune.inside, tune.outside, tune.sky_light),
+                Vec4::new(tune.sky_shown, tune.ground, tune.mirror, tune.spark),
+                Vec4::new(tune.air, tune.air_bend, tune.air_light, tune.haze_ends),
+                Vec4::new(tune.covered, tune.lamps, tune.neon, tune.offset),
+            ],
+            ..ready.world
+        };
+        let mut grade = Grade {
+            size: Vec4::new(
+                ready.wide as f32,
+                ready.high as f32,
+                tune.light * 2_f32.powf(scene.number("ExposureCompensation", 0.)),
+                tune.curve,
+            ),
+            glow: Vec4::new(
+                scene.number("BloomEffect.Intensity", 0.),
+                scene.number("BloomEffect.Size", 24.),
+                scene.number("BloomEffect.Threshold", 2.),
+                scene.corrections.len().min(8) as f32,
+            ),
+            each: Zeroable::zeroed(),
+        };
+        for (k, c) in scene.corrections.iter().take(8).enumerate() {
+            grade.each[k] = [
+                Vec4::new(c[0], c[1], c[2], 0.),
+                Vec4::new(c[3], c[4], c[5], 1.),
+            ];
+        }
+        let far = scene.signs.iter().any(|s| !s.on_top);
+        self.shade(ready, &world, &grade, far)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn sort(
+        &mut self,
+        scene: &Scene,
+        view: &Mat4,
+        suns: &[Mat4; 3],
+        above: &Mat4,
+        lamp_views: &[Mat4],
+        eye: Vec3,
+        ones: &mut Vec<One>,
+        calls: &mut Calls,
+    ) {
+        let mut by: BTreeMap<&str, Vec<&Part>> = BTreeMap::new();
+        for part in scene.parts.values().chain(&scene.held) {
+            if part.clear >= 0.99 {
+                continue;
+            }
+            let shape = match self.shapes.get_key_value(&part.shape) {
+                Some((name, _)) => name.as_str(),
+                None => {
+                    let model = part.shape.split('|').next().unwrap_or("").to_string();
+                    *self.missing.entry(model).or_default() += 1;
+                    "Block"
+                }
+            };
+            by.entry(shape).or_default().push(part);
+        }
+        let seen = planes(view);
+        let suns = suns.map(|s| planes(&s));
+        let above = planes(above);
+        let lamp_views: Vec<_> = lamp_views.iter().map(planes).collect();
+        let mut clear: Vec<(f32, Range<u32>, u32)> = vec![];
+        for (name, parts) in by {
+            let shape = &self.shapes[name];
+            let lies = &self.lies[name];
+            for part in parts {
+                let n = ones.len() as u32;
+                let kind = self.kind(part, shape);
+                // A picture hides the part's own color.
+                let bare = kind.x == 2. && part.wears.is_empty();
+                let color = if bare { Vec3::ONE } else { part.color };
+                ones.push(One {
+                    x: part.placed.right.extend(part.size.x),
+                    y: part.placed.up.extend(part.size.y),
+                    z: part.placed.back().extend(part.size.z),
+                    at: part.placed.at.extend(part.mirrors),
+                    color: wide(linear(color), 1. - part.clear),
+                    kind,
+                });
+                let (at, far) = (part.placed.at, part.size.length() / 2.);
+                let leaves = kind.x == 2.;
+                // A stain lies flat on what it stains, and its edge is soft.
+                let stain = shape.holed && part.size.min_element() < 0.02 * far;
+                if sees(&seen, at, far) {
+                    if part.clear > 0.02 || stain {
+                        clear.push(((at - eye).length(), lies.clone(), n));
+                    } else {
+                        call(&mut calls.seen, lies, n, leaves);
+                    }
+                }
+                if !part.casts || part.clear > 0.5 || stain {
+                    continue;
+                }
+                for (k, sun) in suns.iter().enumerate() {
+                    // From far away only what is large still throws a shadow that one sees.
+                    if sees(sun, at, far) && far > [0., 0.6, 2.5][k] {
+                        call(&mut calls.suns[k], lies, n, leaves);
+                    }
+                }
+                if sees(&above, at, far) && far > 1. {
+                    call(&mut calls.above, lies, n, leaves);
+                }
+                for (k, lamp) in lamp_views.iter().enumerate() {
+                    if sees(lamp, at, far) {
+                        call(&mut calls.lamps[k], lies, n, leaves);
+                    }
+                }
+            }
+        }
+        clear.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, corners, n) in clear {
+            call(&mut calls.clear, &corners, n, false);
+        }
+    }
+
+    /// Beams, and limbs without a skin.
+    fn bars(&self, bars: &[Bar], eye: Vec3, ones: &mut Vec<One>, calls: &mut Calls) {
+        for bar in bars {
+            let way = bar.to - bar.from;
+            let x = way.normalize_or(Vec3::X);
+            let middle = (bar.from + bar.to) / 2.;
+            // A beam is flat, and turns to the eye.
+            let y = (eye - middle)
+                .cross(x)
+                .normalize_or(x.any_orthonormal_vector());
+            let thin = if bar.glows { bar.wide * 0.02 } else { bar.wide };
+            let n = ones.len() as u32;
+            ones.push(One {
+                x: x.extend(way.length()),
+                y: y.extend(bar.wide),
+                z: x.cross(y).extend(thin),
+                at: middle.extend(0.),
+                color: wide(linear(bar.color), 1. - bar.clear),
+                kind: Vec4::new(if bar.glows { 3. } else { 0. }, 0., 1., 0.9),
+            });
+            if bar.glows {
+                call(&mut calls.clear, &self.lies["Block"], n, false);
+                continue;
+            }
+            call(&mut calls.seen, &self.lies["Cylinder"], n, false);
+            call(&mut calls.suns[0], &self.lies["Cylinder"], n, false);
+            let end = Placed {
+                at: bar.to,
+                right: Vec3::X,
+                up: Vec3::Y,
+            };
+            ones.push(One {
+                x: end.right.extend(bar.wide),
+                y: end.up.extend(bar.wide),
+                z: end.back().extend(bar.wide),
+                at: end.at.extend(0.),
+                ..ones[n as usize]
+            });
+            call(&mut calls.seen, &self.lies["Ball"], n + 1, false);
+        }
+    }
+
+    /// Skins, each bent by its bones as they stand now.
+    fn skins(
+        &mut self,
+        scene: &Scene,
+        ones: &mut Vec<One>,
+        bent: &mut Vec<Corner>,
+        calls: &mut Calls,
+    ) {
+        for skin in &scene.skins {
+            let Some(shape) = self.shapes.get(&skin.part.shape) else {
+                *self.missing.entry(skin.part.shape.clone()).or_default() += 1;
+                continue;
+            };
+            let first = (self.corners.len() + bent.len()) as u32;
+            bend(shape, skin, bent);
+            let corners = first..(self.corners.len() + bent.len()) as u32;
+            let n = ones.len() as u32;
+            let kind = self.kind(&skin.part, shape);
+            let color = linear(skin.part.color);
+            ones.push(One {
+                x: Vec4::new(1., 0., 0., 1.),
+                y: Vec4::new(0., 1., 0., 1.),
+                z: Vec4::new(0., 0., 1., 1.),
+                at: Vec4::new(0., 0., 0., skin.part.mirrors),
+                color: wide(color, 1. - skin.part.clear),
+                kind,
+            });
+            let leaves = kind.x == 2.;
+            let list = if skin.part.clear > 0.02 {
+                &mut calls.clear
+            } else {
+                &mut calls.seen
+            };
+            call(list, &corners, n, leaves);
+            if skin.part.casts && skin.part.clear < 0.5 {
+                for sun in &mut calls.suns {
+                    call(sun, &corners, n, false);
+                }
+                for lamp in &mut calls.lamps {
+                    call(lamp, &corners, n, false);
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn shadows(
+        &self,
+        world: World,
+        lamps: &[Shine],
+        lamp_views: &[Mat4],
+        ones: &[One],
+        bent: &[Corner],
+        calls: Calls,
+        wide: u32,
+        high: u32,
+    ) -> Ready {
+        let none = [Mat4::IDENTITY];
+        let dark_lamp: [Shine; 1] = [Zeroable::zeroed()];
+        let no_one: [One; 1] = [Zeroable::zeroed()];
+        let lamps = if lamps.is_empty() { &dark_lamp } else { lamps };
+        let faces = if lamp_views.is_empty() {
+            &none
+        } else {
+            lamp_views
+        };
+        let ones = if ones.is_empty() { &no_one } else { ones };
+        let mut corners: Vec<u8> = Vec::with_capacity((self.corners.len() + bent.len()) * 48);
+        corners.extend_from_slice(bytemuck::cast_slice(&self.corners));
+        corners.extend_from_slice(bytemuck::cast_slice(bent));
+        let corners = self.buffer(&corners, Use::VERTEX);
+        let world_b = self.buffer(bytemuck::bytes_of(&world), Use::UNIFORM | Use::COPY_DST);
+        let lamps_b = self.buffer(bytemuck::cast_slice(lamps), Use::STORAGE);
+        let ones_b = self.buffer(bytemuck::cast_slice(ones), Use::STORAGE);
+        let faces_b = self.buffer(bytemuck::cast_slice(faces), Use::STORAGE);
+
+        use wgpu::BindingResource::{Sampler, TextureView as View};
+        let all = self.bind(
+            &self.pipes.all,
+            &[
+                world_b.as_entire_binding(),
+                lamps_b.as_entire_binding(),
+                ones_b.as_entire_binding(),
+                faces_b.as_entire_binding(),
+                Sampler(&self.smooth),
+                Sampler(&self.shade),
+                View(&self.grains[0].view),
+                View(&self.grains[1].view),
+                View(&self.grains[2].view),
+                View(&self.worn_colors.view),
+                View(&self.sky.view),
+                View(&self.worn_bumps.view),
+            ],
+        );
+        let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
+        let deep = Format::Depth32Float;
+        let sun_t = self.texture([SUN, SUN, 3], 1, deep, both);
+        let lamp_t = self.texture([LAMP, LAMP, faces.len().max(2) as u32], 1, deep, both);
+        let roof_t = self.texture([ROOF, ROOF, 1], 1, deep, both);
+        let layered = |t: &wgpu::Texture| {
+            t.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            })
+        };
+        let layer = |t: &wgpu::Texture, k: usize| {
+            t.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: k as u32,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        };
+        let (sun_v, lamp_v, roof_v) = (
+            layered(&sun_t),
+            layered(&lamp_t),
+            roof_t.create_view(&Default::default()),
+        );
+        let dark = self.bind(
+            &self.pipes.dark,
+            &[View(&sun_v), View(&lamp_v), View(&roof_v)],
+        );
+
+        let mut todo = self.device.create_command_encoder(&Default::default());
+        let mut shadows: Vec<(wgpu::TextureView, &Mat4, &Vec<Call>, bool)> = vec![];
+        if world.way.y > 0. {
+            for (k, list) in calls.suns.iter().enumerate() {
+                shadows.push((layer(&sun_t, k), &world.suns[k], list, true));
+            }
+        }
+        for (k, list) in calls.lamps.iter().enumerate() {
+            shadows.push((layer(&lamp_t, k), &faces[k], list, false));
+        }
+        shadows.push((layer(&roof_t, 0), &world.above, &calls.above, true));
+        for (target, from, list, soil) in &shadows {
+            let from = self.buffer(bytemuck::bytes_of(*from), Use::UNIFORM);
+            let only = self.bind(&self.pipes.one, &[from.as_entire_binding()]);
+            let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
+                depth_stencil_attachment: Some(depth(target, wgpu::StoreOp::Store)),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &all, &[]);
+            pass.set_bind_group(1, &only, &[]);
+            pass.set_vertex_buffer(0, corners.slice(..));
+            for leaves in [false, true] {
+                pass.set_pipeline(if leaves {
+                    &self.pipes.leaf
+                } else {
+                    &self.pipes.shadow
+                });
+                for c in list.iter().filter(|c| c.leaves == leaves) {
+                    pass.draw(c.corners.clone(), c.ones.clone());
+                }
+            }
+            if let Some((_, ground, count)) = &self.ground
+                && *soil
+                && *count > 0
+            {
+                pass.set_pipeline(&self.pipes.soil);
+                pass.set_vertex_buffer(0, ground.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+        }
+
+        self.queue.submit([todo.finish()]);
+        Ready {
+            world,
+            world_b,
+            corners,
+            all,
+            dark,
+            calls,
+            wide,
+            high,
+        }
+    }
+
+    fn shade(&self, ready: &Ready, world: &World, grade: &Grade, far: bool) -> Drawn {
+        let Ready {
+            corners,
+            all,
+            dark,
+            calls,
+            wide,
+            high,
+            ..
+        } = ready;
+        let (wide, high) = (*wide, *high);
+        self.queue
+            .write_buffer(&ready.world_b, 0, bytemuck::bytes_of(world));
+        let mut todo = self.device.create_command_encoder(&Default::default());
+        let many = For::RENDER_ATTACHMENT;
+        let both = many | For::TEXTURE_BINDING;
+        let deep = Format::Depth32Float;
+        let rough = Format::Rgba16Float;
+        let of = |t: wgpu::Texture| t.create_view(&Default::default());
+        let four = of(self.texture([wide, high, 1], 4, rough, many));
+        let near = of(self.texture([wide, high, 1], 4, deep, both));
+        let made = of(self.texture([wide, high, 1], 1, rough, both));
+        let last = self.texture([wide, high, 1], 1, Format::Rgba8Unorm, many | For::COPY_SRC);
+        {
+            let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &four,
+                    resolve_target: Some(&made),
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Discard,
+                    },
+                    depth_slice: None,
+                })],
+                depth_stencil_attachment: Some(depth(&near, wgpu::StoreOp::Store)),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, all, &[]);
+            pass.set_bind_group(1, dark, &[]);
+            pass.set_vertex_buffer(0, corners.slice(..));
+            pass.set_pipeline(&self.pipes.seen);
+            for c in &calls.seen {
+                pass.draw(c.corners.clone(), c.ones.clone());
+            }
+            if let Some((_, ground, count)) = &self.ground
+                && *count > 0
+            {
+                pass.set_pipeline(&self.pipes.ground);
+                pass.set_vertex_buffer(0, ground.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+            pass.set_pipeline(&self.pipes.sky);
+            pass.draw(0..3, 0..1);
+            pass.set_pipeline(&self.pipes.clear);
+            pass.set_vertex_buffer(0, corners.slice(..));
+            for c in &calls.clear {
+                pass.draw(c.corners.clone(), c.ones.clone());
+            }
+        }
+        use wgpu::BindingResource::TextureView as View;
+        let grade = self.buffer(bytemuck::bytes_of(grade), Use::UNIFORM);
+        let grade = self.bind(&self.pipes.last, &[View(&made), grade.as_entire_binding()]);
+        {
+            let last = last.create_view(&Default::default());
+            let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &last,
+                    resolve_target: None,
+                    ops: Default::default(),
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipes.grade);
+            pass.set_bind_group(0, &grade, &[]);
+            pass.draw(0..3, 0..1);
+        }
+
+        let depths = far.then(|| {
+            let depths = self.texture([wide, high, 1], 1, Format::R32Float, many | For::COPY_SRC);
+            let bound = self.bind(&self.pipes.deep, &[View(&near)]);
+            let to = depths.create_view(&Default::default());
+            let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &to,
+                    resolve_target: None,
+                    ops: Default::default(),
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipes.depth);
+            pass.set_bind_group(0, &bound, &[]);
+            pass.draw(0..3, 0..1);
+            drop(pass);
+            depths
+        });
+        let picture = self.give(&mut todo, &last);
+        let depths = depths.map(|d| self.give(&mut todo, &d));
+        self.queue.submit([todo.finish()]);
+        let picture = RgbaImage::from_raw(wide, high, self.taken(&picture, wide))
+            .expect("as many as its size says");
+        let far = depths.map(|d| {
+            let deep = self.taken(&d, wide);
+            let deep = deep
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b));
+            // From how deep a point is in the picture to studs.
+            deep.map(|z| NEAR * FAR / (FAR - z * (FAR - NEAR)))
+                .collect()
+        });
+        Drawn { picture, far }
+    }
+
+    /// Has a texture copied to where its bytes can be read, once all is drawn.
+    fn give(&self, todo: &mut wgpu::CommandEncoder, from: &wgpu::Texture) -> wgpu::Buffer {
+        // The device wants every row to begin at a multiple of 256 bytes.
+        let row = (from.width() * 4).next_multiple_of(256);
+        let out = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (row * from.height()) as u64,
+            usage: Use::COPY_DST | Use::MAP_READ,
+            mapped_at_creation: false,
+        });
+        todo.copy_texture_to_buffer(
+            from.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &out,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(from.height()),
+                },
+            },
+            from.size(),
+        );
+        out
+    }
+
+    fn taken(&self, from: &wgpu::Buffer, wide: u32) -> Vec<u8> {
+        from.slice(..)
+            .map_async(wgpu::MapMode::Read, |r| r.expect("the picture is there"));
+        self.device
+            .poll(wgpu::PollType::Wait)
+            .expect("the device draws");
+        let row = (wide * 4).next_multiple_of(256) as usize;
+        let bytes = from.slice(..).get_mapped_range();
+        bytes
+            .chunks(row)
+            .flat_map(|r| &r[..(wide * 4) as usize])
+            .copied()
+            .collect()
+    }
+}
+
+fn depth(
+    view: &wgpu::TextureView,
+    store: wgpu::StoreOp,
+) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+    wgpu::RenderPassDepthStencilAttachment {
+        view,
+        depth_ops: Some(wgpu::Operations {
+            load: wgpu::LoadOp::Clear(1.),
+            store,
+        }),
+        stencil_ops: None,
+    }
+}
+
+/// What the sun sees, a square so many studs to each side.
+fn sun_view(middle: Vec3, way: Vec3, wide: f32) -> Mat4 {
+    let up = if way.z.abs() > 0.95 { Vec3::X } else { Vec3::Z };
+    let look = Mat4::look_to_rh(Vec3::ZERO, -way, up);
+    // In whole steps of its picture, so that shadows don't crawl.
+    let step = wide * 2. / SUN as f32;
+    let at = (look.transform_point3(middle) / step).round() * step;
+    let deep = wide.max(200.) * 2.;
+    Mat4::orthographic_rh(-wide, wide, -wide, wide, -deep, deep)
+        * Mat4::from_translation(-at)
+        * look
+}
+
+fn lamps(all: &[Lamp], eye: Vec3) -> (Vec<Shine>, Vec<Mat4>) {
+    let mut near: Vec<&Lamp> = all
+        .iter()
+        .filter(|l| l.bright > 0. && (l.at - eye).length() < 200. + l.range)
+        .collect();
+    near.sort_by(|a, b| (a.at - eye).length().total_cmp(&(b.at - eye).length()));
+    near.truncate(LAMPS);
+    let mut views = vec![];
+    let ways = [
+        (Vec3::X, Vec3::Y),
+        (-Vec3::X, Vec3::Y),
+        (Vec3::Y, Vec3::Z),
+        (-Vec3::Y, Vec3::Z),
+        (Vec3::Z, Vec3::Y),
+        (-Vec3::Z, Vec3::Y),
+    ];
+    let shines = near
+        .iter()
+        .map(|l| {
+            let mut first = -1.;
+            if l.casts && views.len() < SHADED * 6 {
+                first = views.len() as f32;
+                let flat = Mat4::perspective_rh(1.5776, 1., 0.3, l.range.max(1.));
+                views.extend(ways.map(|(way, up)| flat * Mat4::look_to_rh(l.at, way, up)));
+            }
+            let edge = if l.spot {
+                (l.angle.to_radians() / 2.).cos()
+            } else {
+                -1.
+            };
+            Shine {
+                at: wide(l.at, l.range),
+                way: wide(l.way, edge),
+                color: wide(linear(l.color), l.bright),
+                more: Vec4::new(first, 0., 0., 0.),
+            }
+        })
+        .collect();
+    (shines, views)
+}
+
+/// Bends a skin around its bones: each corner goes with the bones that hold it, as much as each does.
+fn bend(shape: &Shape, skin: &Skin, out: &mut Vec<Corner>) {
+    let lies = skin.part.placed.matrix() * Mat4::from_scale(skin.part.size);
+    let turned = skin.part.placed.matrix();
+    let bones: Vec<Mat4> = shape
+        .bones
+        .iter()
+        .map(|b| skin.bones.get(b).copied().unwrap_or(Mat4::IDENTITY))
+        .collect();
+    out.extend(shape.corners.iter().zip(&shape.held).map(|(c, held)| {
+        let at = lies.transform_point3(c.at.into());
+        let up = turned.transform_vector3(c.up.into());
+        let (mut to, mut faces, mut sum) = (Vec3::ZERO, Vec3::ZERO, 0.);
+        for (by, share) in held.by.iter().zip(held.share) {
+            if share > 0.
+                && let Some(bone) = bones.get(*by as usize)
+            {
+                to += bone.transform_point3(at) * share;
+                faces += bone.transform_vector3(up) * share;
+                sum += share;
+            }
+        }
+        Corner {
+            at: (to / sum.max(1e-6)).into(),
+            up: faces.normalize_or(Vec3::Y).into(),
+            uv: c.uv,
+            color: c.color,
+        }
+    }));
+}
+
+fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
+    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::VULKAN,
+        ..Default::default()
+    });
+    let adapter =
+        pollster::block_on(instance.request_adapter(&Default::default())).map_err(|e| {
+            format!(
+                "no driver to draw with (mesa-vulkan-drivers is one without a graphics card): {e}"
+            )
+        })?;
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_limits: wgpu::Limits {
+            max_texture_array_layers: 256,
+            max_buffer_size: 1 << 30,
+            ..Default::default()
+        },
+        ..Default::default()
+    }))
+    .map_err(|e| e.to_string())?;
+    Ok((device, queue, adapter.get_info().name))
+}
+
+fn pipes(device: &wgpu::Device) -> Pipes {
+    use wgpu::{BindingType as Is, ShaderStages as To, TextureViewDimension as D};
+    let group = |list: &[(To, Is)]| {
+        let entries: Vec<_> = list
+            .iter()
+            .enumerate()
+            .map(|(i, (visibility, ty))| wgpu::BindGroupLayoutEntry {
+                binding: i as u32,
+                visibility: *visibility,
+                ty: *ty,
+                count: None,
+            })
+            .collect();
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &entries,
+        })
+    };
+    let buffer = |ty| Is::Buffer {
+        ty,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    };
+    let uniform = buffer(wgpu::BufferBindingType::Uniform);
+    let row = buffer(wgpu::BufferBindingType::Storage { read_only: true });
+    let picture = |sample_type, view_dimension| Is::Texture {
+        sample_type,
+        view_dimension,
+        multisampled: false,
+    };
+    let float = wgpu::TextureSampleType::Float { filterable: true };
+    let raw = wgpu::TextureSampleType::Float { filterable: false };
+    let deep = wgpu::TextureSampleType::Depth;
+    let (smooth, shade) = (
+        Is::Sampler(wgpu::SamplerBindingType::Filtering),
+        Is::Sampler(wgpu::SamplerBindingType::Comparison),
+    );
+    let (both, each) = (To::VERTEX_FRAGMENT, To::FRAGMENT);
+    let all = group(&[
+        (both, uniform),
+        (each, row),
+        (both, row),
+        (each, row),
+        (each, smooth),
+        (each, shade),
+        (each, picture(float, D::D2Array)),
+        (each, picture(float, D::D2Array)),
+        (each, picture(float, D::D2Array)),
+        (each, picture(float, D::D2Array)),
+        (each, picture(float, D::Cube)),
+        (each, picture(float, D::D2Array)),
+    ]);
+    let dark = group(&[
+        (each, picture(deep, D::D2Array)),
+        (each, picture(deep, D::D2Array)),
+        (each, picture(deep, D::D2)),
+    ]);
+    let one = group(&[(To::VERTEX, uniform)]);
+    let last = group(&[(each, picture(raw, D::D2)), (each, uniform)]);
+    let samples = Is::Texture {
+        sample_type: deep,
+        view_dimension: D::D2,
+        multisampled: true,
+    };
+    let depth = group(&[(each, samples)]);
+
+    // While the light is worked on, it is read anew each time.
+    let shader = |name: &str, own: &'static str| {
+        let text = std::env::var("LOOK_SHADERS")
+            .ok()
+            .and_then(|folder| std::fs::read_to_string(format!("{folder}/{name}")).ok());
+        device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(name),
+            source: wgpu::ShaderSource::Wgsl(text.map_or(own.into(), |t| t.into())),
+        })
+    };
+    let scene = shader("scene.wgsl", include_str!("scene.wgsl"));
+    let grade = shader("last.wgsl", include_str!("last.wgsl"));
+    let far = shader("far.wgsl", include_str!("far.wgsl"));
+    let of_corner =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x4];
+    let of_soil = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Sint32x3, 4 => Float32x3, 5 => Float32x3];
+    let corner = [wgpu::VertexBufferLayout {
+        array_stride: size_of::<Corner>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &of_corner,
+    }];
+    let soil = [wgpu::VertexBufferLayout {
+        array_stride: size_of::<Soil>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &of_soil,
+    }];
+
+    struct Want<'a> {
+        module: &'a wgpu::ShaderModule,
+        groups: &'a [&'a wgpu::BindGroupLayout],
+        from: &'a [wgpu::VertexBufferLayout<'a>],
+        vs: &'a str,
+        fs: Option<&'a str>,
+        format: Option<Format>,
+        /// Writes how near it is, and is compared with what does.
+        depth: Option<(bool, wgpu::CompareFunction)>,
+        samples: u32,
+        blend: Option<wgpu::BlendState>,
+        outside: bool,
+    }
+    let pipe = |w: Want| {
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: w.groups,
+            push_constant_ranges: &[],
+        });
+        let targets: Vec<_> = w
+            .format
+            .iter()
+            .map(|format| {
+                Some(wgpu::ColorTargetState {
+                    format: *format,
+                    blend: w.blend,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })
+            })
+            .collect();
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(w.vs),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: w.module,
+                entry_point: Some(w.vs),
+                compilation_options: Default::default(),
+                buffers: w.from,
+            },
+            // Roblox draws a shape from its outside alone.
+            primitive: wgpu::PrimitiveState {
+                cull_mode: w.outside.then_some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: w.depth.map(|(writes, compare)| wgpu::DepthStencilState {
+                format: Format::Depth32Float,
+                depth_write_enabled: writes,
+                depth_compare: compare,
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: w.samples,
+                alpha_to_coverage_enabled: w.outside && w.blend.is_none(),
+                ..Default::default()
+            },
+            fragment: w.fs.map(|fs| wgpu::FragmentState {
+                module: w.module,
+                entry_point: Some(fs),
+                compilation_options: Default::default(),
+                targets: &targets,
+            }),
+            multiview: None,
+            cache: None,
+        })
+    };
+    use wgpu::CompareFunction::{Less, LessEqual};
+    let seen = |vs, fs, from, depth, blend| {
+        pipe(Want {
+            module: &scene,
+            groups: &[&all, &dark],
+            from,
+            vs,
+            fs: Some(fs),
+            format: Some(Format::Rgba16Float),
+            depth: Some(depth),
+            samples: 4,
+            blend,
+            outside: vs == "vs",
+        })
+    };
+    let shadow = |vs, fs, from| {
+        pipe(Want {
+            module: &scene,
+            groups: &[&all, &one],
+            from,
+            vs,
+            fs,
+            format: None,
+            depth: Some((true, Less)),
+            samples: 1,
+            blend: None,
+            outside: false,
+        })
+    };
+    let over = Some(wgpu::BlendState::ALPHA_BLENDING);
+    Pipes {
+        seen: seen("vs", "fs", &corner, (true, Less), None),
+        clear: seen("vs", "fs", &corner, (false, Less), over),
+        ground: seen("vs_ground", "fs_ground", &soil, (true, Less), None),
+        sky: seen("vs_all", "fs_sky", &[], (false, LessEqual), None),
+        shadow: shadow("vs_dark", None, &corner),
+        leaf: shadow("vs_leaf", Some("fs_leaf"), &corner),
+        soil: shadow("vs_soil", None, &soil),
+        grade: pipe(Want {
+            module: &grade,
+            groups: &[&last],
+            from: &[],
+            vs: "vs_all",
+            fs: Some("fs_last"),
+            format: Some(Format::Rgba8Unorm),
+            depth: None,
+            samples: 1,
+            blend: None,
+            outside: false,
+        }),
+        depth: pipe(Want {
+            module: &far,
+            groups: &[&depth],
+            from: &[],
+            vs: "vs_all",
+            fs: Some("fs_far"),
+            format: Some(Format::R32Float),
+            depth: None,
+            samples: 1,
+            blend: None,
+            outside: false,
+        }),
+        all,
+        dark,
+        one,
+        last,
+        deep: depth,
+    }
+}

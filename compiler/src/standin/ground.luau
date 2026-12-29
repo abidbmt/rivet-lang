@@ -597,6 +597,56 @@ return function(S)
 		return false
 	end
 
+	-- The whole surface of a ground, for whoever draws it: its corners, three for each triangle, and what each slot is.
+	function S.ground_shape(i): ({ Corner }, { { number } }, { [number]: any }, boolean)
+		local r = rec[i]
+		local list, of, threes, whole = {}, {}, {}, true
+		if r.laid == nil then
+			return list, threes, {}, whole
+		end
+		local seen, sides, done = {}, {}, {}
+		for _, one in r.laid do
+			if one.full == nil then
+				whole = false
+				continue
+			end
+			local last = one.low + one.n - vector.one
+			for x = one.low.x - 1, last.x do
+				for y = one.low.y - 1, last.y do
+					for z = one.low.z - 1, last.z do
+						local own = corner({ r }, seen, x, y, z, true)
+						if not own then
+							whole = whole and own == false
+							continue
+						end
+						if own.faces == nil then
+							find_faces({ r }, seen, sides, own, x, y, z, true)
+						end
+						for _, face in own.faces do
+							if done[face] then
+								continue
+							end
+							done[face] = true
+							local three = {}
+							for k, c in face.corners do
+								if of[c] == nil then
+									table.insert(list, c)
+									of[c] = #list
+								end
+								three[k] = of[c]
+							end
+							if vector.dot(vector.cross(face.q - face.p, face.r - face.p), face.n) < 0 then
+								three[2], three[3] = three[3], three[2]
+							end
+							table.insert(threes, three)
+						end
+					end
+				end
+			end
+		end
+		return list, threes, r.slots, whole
+	end
+
 	local function within(p: vector, q: vector, r: vector, at: vector): boolean
 		local a, b, c = q - p, r - p, at - p
 		local aa, ab, bb, ca, cb = vector.dot(a, a), vector.dot(a, b), vector.dot(b, b), vector.dot(c, a), vector.dot(c, b)

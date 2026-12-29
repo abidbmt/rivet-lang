@@ -1,0 +1,83 @@
+use keys.{Keys}
+use view.{gaze}
+use arena.{arena, screen}
+use numbers.{METRE}
+
+-- So many degrees to the right and down, over so many seconds.
+client fn turn(right: number, down: number, seconds: number) {
+    var left = seconds
+
+    while left > 0 {
+        let dt = math.min(await task.wait(), left)
+        left -= dt
+        gaze.turn(right * dt / seconds, down * dt / seconds)
+    }
+}
+
+client fn rounds() -> int {
+    screen.own()?.own().rifle.rounds ?? 0
+}
+
+client fn place() -> Vector3 {
+    (screen.own()?.near.body.at ?? Vector3.zero) / METRE
+}
+
+-- No bullet takes them out of the play: each run is the same one.
+on RunService.Heartbeat {
+    for man in arena.at.all {
+        if man.player != nil {
+            man.kept().health = 100
+        }
+    }
+}
+
+client fn plays() {
+    -- Who was shot meanwhile comes back with any key.
+    await press(Keys.climb)
+    await task.wait(3)
+    let life = screen.own()?.own().life
+    await turn(-45, 0, seconds: 0.5)
+    doing("runs")
+    push(Keys.walk, 0, 1)
+    hold(Keys.run)
+    let from = place()
+    await task.wait(6)
+    done("he ran 20 metres", (place() - from).Magnitude > 20)
+    doing("turns fast")
+    await turn(1080, 0, seconds: 3)
+    hold(Keys.run, down: false)
+    push(Keys.walk, 0, 0)
+
+    -- Whoever ran has the rifle up again after half a second, and the switch goes from single rounds to all of them.
+    await press(Keys.switch)
+    await task.wait(0.7)
+    doing("empties a magazine")
+    hold(Keys.fire)
+    await task.wait(4)
+    done("the magazine is empty", rounds() == 0)
+    hold(Keys.fire, down: false)
+    doing("reloads")
+    await press(Keys.reload)
+    let since = os.clock()
+
+    while not (rounds() == 30) and os.clock() - since < 7 {
+        await task.wait()
+    }
+
+    done("a new magazine is in, {rounds()} rounds, {screen.own()?.near.arms.grip ?? .Ready}", rounds() == 30)
+    await task.wait(0.5)
+    doing("aims and shoots")
+    hold(Keys.aim)
+    await task.wait(1)
+    let had = rounds()
+    hold(Keys.fire)
+    await turn(40, 0, seconds: 3)
+    done("he shot while he aimed", rounds() < had - 15)
+    hold(Keys.fire, down: false)
+    hold(Keys.aim, down: false)
+    doing("lies down and looks round")
+    await press(Keys.prone)
+    await turn(360, 0, seconds: 5)
+    done("he never fell", screen.own()?.own().life == life)
+    done("he lies", (screen.own()?.near.body.prone ?? 0) > 0.9)
+}

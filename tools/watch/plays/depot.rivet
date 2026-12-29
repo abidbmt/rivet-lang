@@ -1,0 +1,30 @@
+use controls.{Hand}
+use view.{Camera}
+
+client fn plays() {
+    doing("flies over the field")
+    push(Camera.pan, 1, 0)
+    let from = eye()
+    await task.wait(3)
+    done("the view flew", (eye() - from).Magnitude > 20)
+    push(Camera.pan, 0, 1)
+    await task.wait(3)
+    push(Camera.pan, -1, 0)
+    await task.wait(3)
+    push(Camera.pan, 0, -1)
+    await task.wait(3)
+    push(Camera.pan, 0, 0)
+    doing("picks everybody and sends them")
+    await press(Hand.all)
+    await task.wait(0.5)
+    done("all are picked", says("picked"))
+    await press(Hand.send)
+    await task.wait(5)
+    doing("lets them run")
+    await press(Hand.run)
+    await task.wait(6)
+    doing("follows them")
+    push(Camera.pan, 1, 0)
+    await task.wait(4)
+    push(Camera.pan, 0, 0)
+}

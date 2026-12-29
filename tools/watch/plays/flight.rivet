@@ -1,0 +1,58 @@
+use keys.{Keys}
+
+-- Level again, behind the grey one.
+client fn anew() {
+    await press(Keys.again)
+    await task.wait(2)
+}
+
+client fn plays() {
+    await anew()
+    let (missiles, flares) = (stands("MISSILES") ?? 0, stands("FLARES") ?? 0)
+    doing("a missile, and flares")
+
+    -- Locked, its eye turns to the grey one, and it leaves once it holds it.
+    await press(Keys.next)
+
+    for _ in 1..6 {
+        if (stands("MISSILES") ?? 0) == missiles {
+            await press(Keys.launch)
+        }
+
+        await task.wait(0.9)
+    }
+
+    await press(Keys.flare)
+    await task.wait(1)
+    done("a missile left", (stands("MISSILES") ?? 9) < missiles)
+    done("a flare fell", (stands("FLARES") ?? 99) < flares)
+    doing("full power, and pulls hard")
+    push(Keys.other, 0, 1)
+    await task.wait(3)
+    push(Keys.stick, 0, -1)
+    let low = workspace.CurrentCamera?.CFrame.Y ?? 0
+    await task.wait(2.5)
+    done("it climbed", (workspace.CurrentCamera?.CFrame.Y ?? 0) > low)
+    await task.wait(2.5)
+    push(Keys.stick, 0, 0)
+    await anew()
+    doing("fires the gun")
+    let before = stands("GUN") ?? 0
+    hold(Keys.fire)
+    await task.wait(3)
+    hold(Keys.fire, down: false)
+    done("the gun fired", (stands("GUN") ?? 999) < before - 100)
+    doing("rolls")
+    push(Keys.stick, 1, 0)
+    await task.wait(4)
+    push(Keys.stick, 0, 0)
+    await anew()
+    doing("flies from the cockpit")
+    await press(Keys.view)
+    push(Keys.stick, -1, 0)
+    await task.wait(3)
+    push(Keys.stick, 0, -1)
+    await task.wait(3)
+    push(Keys.stick, 0, 0)
+    await press(Keys.view)
+}

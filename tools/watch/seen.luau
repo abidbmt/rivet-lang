@@ -134,6 +134,30 @@ return function(S, sides)
 		return told[shape]
 	end
 
+	-- What a mesh wears over its material, by a number, and what that is tinted with: a picture hides the part's own color.
+	-- "own" are the pictures of its file, which have no ids here.
+	local MAPS = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" }
+	local worn_as, worn_count = {}, 0
+	local function worn(r)
+		for _, k in r.kids do
+			local one = rec[k]
+			if one.class.name == "SurfaceAppearance" then
+				local ids = {}
+				for n, name in MAPS do
+					ids[n] = string.match(one.props[`{name}Content`] or "", "%d+$") or ""
+				end
+				local all = table.concat(ids, "\t")
+				if worn_as[all] == nil and all ~= "\t\t\t" then
+					worn_count += 1
+					worn_as[all] = tostring(worn_count)
+					say("U", worn_count, all)
+				end
+				return worn_as[all] or "own", one.props.Color or S.Color3.new(1, 1, 1)
+			end
+		end
+		return "", r.props.Color or S.Color3.new(0.64, 0.635, 0.647)
+	end
+
 	-- The shape of a file whose picture it wears.
 	local function worn_by(r): string?
 		for _, k in r.kids do
@@ -180,7 +204,8 @@ return function(S, sides)
 					shape = mesh.props.MeshType.Name
 				end
 			end
-			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(props.Color or S.Color3.new(0.64, 0.635, 0.647)), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1")
+			local wears, color = worn(r)
+			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(color), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1", tostring(props.MaterialVariant or ""), wears, string.format("%.2f", props.Reflectance or 0))
 		elseif last.at ~= at then
 			say("@", id, placed(at))
 		end
@@ -195,6 +220,25 @@ return function(S, sides)
 		local up = rec[r.parent]
 		local base = if is_a(up.class, "BasePart") then up.props.CFrame or S.CFrame.identity elseif is_a(up.class, "Attachment") then where_point(r.parent) else S.CFrame.identity
 		return base and base * (r.props.CFrame or S.CFrame.identity)
+	end
+
+	-- The skins on a skeleton that show, each as it lies with no move on it, and by how much each bone moved since.
+	local function skins(r, named, base): number
+		local moved, count = {}, 0
+		for name, bone in named do
+			table.insert(moved, `{name} {placed(bone.at * bone.rest:Inverse())}`)
+		end
+		local bones = table.concat(moved, ",")
+		for _, k in rec[r.parent].kids do
+			local m = rec[k].props
+			local clear = 1 - (1 - (m.Transparency or 0)) * (1 - (m.LocalTransparencyModifier or 0))
+			if m.WatchedSkin ~= nil and clear < 0.99 then
+				local wears, color = worn(rec[k])
+				say("J", id_of(k), m.WatchedSkin, placed(base * m.WatchedAt), string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z), tinted(color), wears, if m.CastShadow == false then "0" else "1", string.format("%.2f", clear), bones)
+				count += 1
+			end
+		end
+		return count
 	end
 
 	-- A skeleton as its bones stand, since the skin of an uploaded model isn't in the game's files. `rest` is where each
@@ -264,7 +308,9 @@ return function(S, sides)
 				table.insert(limbs, string.format("%.3f %.3f %.3f %.3f %.3f %.3f 0.42", p.X, p.Y, p.Z, p.X, p.Y + 0.45, p.Z))
 			end
 		end
-		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i))
+		-- The bones alone are drawn only where no skin is at hand.
+		local worn_over = skins(r, named, base)
+		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i), worn_over)
 	end
 
 	local billboards = {}
@@ -305,6 +351,16 @@ return function(S, sides)
 					end
 					if #r.kids > 0 and rec[r.kids[1]].class.name == "Bone" then
 						try("a skeleton", skeleton, i, r, eye)
+					end
+				elseif is_a(c, "Light") and r.props.Enabled ~= false then
+					local base = where_point(i) or rec[r.parent].props.CFrame
+					local up = rec[r.parent]
+					base = if is_a(up.class, "BasePart") then up.props.CFrame else where_point(r.parent)
+					if base ~= nil then
+						local face = r.props.Face and r.props.Face.Name or "Front"
+						local way = if face == "Bottom" then -base.UpVector elseif face == "Top" then base.UpVector elseif face == "Right" then base.RightVector elseif face == "Left" then -base.RightVector elseif face == "Back" then -base.LookVector else base.LookVector
+						local q = base.Position
+						say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0")
 					end
 				elseif c.name == "Beam" then
 					beam(i, r, eye)
@@ -476,18 +532,103 @@ return function(S, sides)
 	end
 
 	-- The sun, by the clock of the place: which way it is, and how high.
-	local lit = ""
+	local lit, lit_by = "", ""
+	-- What a place has that says nothing of its light, `baseplate` in compiler/src/project.rs: the owner's template.
+	local GREY = S.Color3.fromRGB(70, 70, 70)
+	local USUAL = {
+		Brightness = 4, Ambient = GREY, OutdoorAmbient = GREY, EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.2, TimeOfDay = "14:30:00", FogStart = 0, FogEnd = 100000, ExposureCompensation = 0,
+	}
+	local USUAL_KIDS = {
+		"Atmosphere.Density=0.3", "Atmosphere.Offset=0.25", "Atmosphere.Color=0.780 0.780 0.780",
+		"Atmosphere.Decay=0.416 0.439 0.490", "Atmosphere.Glare=0", "Atmosphere.Haze=0", "BloomEffect.Intensity=1",
+		"BloomEffect.Size=24", "BloomEffect.Threshold=2", "SunRaysEffect.Intensity=0.01", "SunRaysEffect.Spread=0.1",
+	}
 	local function sun(side)
 		local r = rec[side.services.Lighting]
+		if #r.kids == 0 then
+			-- As the template would: what the game sets itself stays.
+			for name, value in USUAL do
+				if r.props[name] == nil and not (name == "TimeOfDay" and r.props.ClockTime ~= nil) then
+					r.props[name] = value
+				end
+			end
+		end
 		local clock = r.props.ClockTime
 		if clock == nil then
 			local h, m = string.match(tostring(r.props.TimeOfDay or "14:00:00"), "(%d+):(%d+)")
 			clock = (tonumber(h) or 14) + (tonumber(m) or 0) / 60
 		end
 		local now = string.format("%.2f %.1f", clock, r.props.GeographicLatitude or 0)
+		local q, none = r.props, S.Color3.new(0, 0, 0)
+		local list = {}
+		local function put(name: string, ...)
+			table.insert(list, `{name}={table.concat({ ... }, " ")}`)
+		end
+		put("Ambient", tinted(q.Ambient or none))
+		put("OutdoorAmbient", tinted(q.OutdoorAmbient or none))
+		put("ColorShift_Top", tinted(q.ColorShift_Top or none))
+		put("ColorShift_Bottom", tinted(q.ColorShift_Bottom or none))
+		put("FogColor", tinted(q.FogColor or none))
+		for _, name in { "Brightness", "FogStart", "FogEnd", "ExposureCompensation", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "ShadowSoftness" } do
+			put(name, string.format("%.4f", if name == "ShadowSoftness" then q[name] or 0.2 else I.get(side.services.Lighting, r, name)))
+		end
+		put("GlobalShadows", if q.GlobalShadows == false then "0" else "1")
+		local way = I.methods.GetSunDirection(side.services.Lighting)
+		put("Sun", string.format("%.5f %.5f %.5f", way.X, way.Y, way.Z))
+		for _, k in r.kids do
+			local one = rec[k]
+			if one.props.Enabled == false then
+				continue
+			end
+			for _, name in ({
+				Atmosphere = { "Density", "Offset", "Color", "Decay", "Glare", "Haze" },
+				ColorCorrectionEffect = { "Brightness", "Contrast", "Saturation", "TintColor" },
+				BloomEffect = { "Intensity", "Size", "Threshold" },
+				SunRaysEffect = { "Intensity", "Spread" },
+				Sky = { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" },
+			})[one.class.name] or {} do
+				local value = I.get(k, one, name)
+				put(`{one.class.name}.{name}`, if type(value) == "number" then string.format("%.4f", value) elseif S.typeof(value) == "Color3" then tinted(value) else tostring(value))
+			end
+		end
+		if #r.kids == 0 then
+			table.move(USUAL_KIDS, 1, #USUAL_KIDS, #list + 1, list)
+		end
+		local all = table.concat(list, ";")
+		if all ~= lit_by then
+			lit_by = all
+			say("Z", all)
+		end
 		if now ~= lit then
 			lit = now
 			say("D", now)
+		end
+	end
+
+	-- The ground, when it changed: its corners with the slot each is of, its triangles, and what each slot looks like.
+	local laid_at = {}
+	local function ground(side)
+		for k, i in { rec[side.services.Workspace].props.Terrain, rec[S.server_side.services.Workspace].props.Terrain } do
+			local r = rec[i]
+			if r.laid == nil or laid_at[i] == r.changed then
+				continue
+			end
+			laid_at[i] = r.changed
+			local corners, threes, slots, whole = S.ground_shape(i)
+			local words = {}
+			for n, c in corners do
+				words[n] = string.format("%.3f %.3f %.3f %d", c.at.x, c.at.y, c.at.z, c.slot)
+			end
+			local faces = {}
+			for n, three in threes do
+				faces[n] = `{three[1] - 1} {three[2] - 1} {three[3] - 1}`
+			end
+			local looks = {}
+			for slot, one in slots do
+				table.insert(looks, `{slot} {one[1].Name} {one[2]} {tinted(one[3])}`)
+			end
+			say("H", k, table.concat(words, ","), table.concat(faces, ","), table.concat(looks, ","), if whole then "1" else "0")
 		end
 	end
 
@@ -620,6 +761,7 @@ return function(S, sides)
 			say("C", eye)
 		end
 		try("the sun", sun, side)
+		try("the ground", ground, side)
 		try("the world", world, side.services.Workspace, now, camera.CFrame.Position)
 		-- Whoever looks from elsewhere looks at the world, and not through what lies over the player's eyes.
 		local said = if S.bare then {} else screen(side)
@@ -634,6 +776,21 @@ return function(S, sides)
 			last_words = all
 			say("W", all)
 		end
+	end
+
+	-- The looks that somebody asks for, each by how many come before it. Without a list, all of them.
+	local asked, zero = nil, nil
+	local function is_asked(n: number): number?
+		if zero == nil and not S.from then
+			zero = n
+		end
+		if asked == nil and zero ~= nil then
+			asked = {}
+			for k, at in S.asked do
+				asked[zero + math.round(at / (EVERY * I.FRAME))] = k
+			end
+		end
+		return asked and asked[n]
 	end
 
 	return function()
@@ -656,10 +813,18 @@ return function(S, sides)
 		end
 		local now = (I.frame() - begun) * I.FRAME
 		say("T", string.format("%.2f", now), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")
+		local which = if S.asked then is_asked((I.frame() - begun) // EVERY) else nil
+		if S.asked and which == nil then
+			return
+		end
 		-- What Roblox can't be asked here stops the writing down of that thing, never the game.
 		local gap = side.gap
 		side.gap = gap or { "", "" }
 		I.on(side, look, side, now)
 		side.gap = gap
+		if which ~= nil then
+			-- So many letters push the whole look out of Luau's hands, so that it is drawn while the game goes on.
+			say("A", which, string.rep(" ", 4096))
+		end
 	end
 end

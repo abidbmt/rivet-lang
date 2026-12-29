@@ -1,0 +1,51 @@
+use keys.{Keys}
+use view.{gaze}
+
+-- So many degrees to the right and down, over so many seconds.
+client fn turn(right: number, down: number, seconds: number) {
+    var left = seconds
+
+    while left > 0 {
+        let dt = math.min(await task.wait(), left)
+        left -= dt
+        gaze.turn(right * dt / seconds, down * dt / seconds)
+    }
+}
+
+client fn plays() {
+    doing("looks round from the gun")
+    await press(Keys.second)
+    await task.wait(1)
+    await turn(720, 0, seconds: 4)
+    doing("fires the big gun")
+
+    for _ in 1..3 {
+        await press(Keys.fire)
+        await task.wait(0.4)
+        done("the big gun fired", not says("shell loaded"))
+        await task.wait(4)
+    }
+
+    doing("aims through the sight")
+    await press(Keys.sight)
+    await turn(60, 0, seconds: 3)
+    await press(Keys.sight)
+    let from = eye()
+    doing("drives")
+    await press(Keys.first)
+    await task.wait(1)
+    pull(Keys.gas, 1)
+    await task.wait(8)
+    done("they drove", (eye() - from).Magnitude > 60)
+    doing("steers and brakes")
+    push(Keys.stick, 1, 0)
+    await task.wait(1.5)
+    push(Keys.stick, -1, 0)
+    await task.wait(1.5)
+    push(Keys.stick, 0, 0)
+    pull(Keys.gas, 0)
+    hold(Keys.brake)
+    await task.wait(2)
+    hold(Keys.brake, down: false)
+    await press(Keys.second)
+}

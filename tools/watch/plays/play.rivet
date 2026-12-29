@@ -1,0 +1,79 @@
+-- A game that plays itself, the same each time: `tools/app.py` puts this file and the game's own beside it into a copy of
+-- the game, and measures each part by its name. It begins when `Play` is set on the workspace of this screen.
+
+-- One more binding for each key, which a script sets instead of a hand.
+client let set: [InputAction: InputBinding] = [:]
+
+client fn binding(key: InputAction) -> InputBinding {
+    if let known = set[key] {
+        return known
+    }
+
+    let made = InputBinding(Name: "Played", Type: .Scriptable, Parent: key)
+    set[key] = made
+    made
+}
+
+client fn hold(key: InputAction, down: bool = true) {
+    binding(key).Fire(down)
+}
+
+client fn press(key: InputAction) {
+    hold(key)
+    await task.wait(0.1)
+    hold(key, down: false)
+}
+
+client fn push(key: InputAction, x: number, y: number) {
+    binding(key).Fire(Vector2(x, y))
+}
+
+client fn pull(key: InputAction, by: number) {
+    binding(key).Fire(by)
+}
+
+-- What comes now goes by this name, until the next.
+client fn doing(what: string) {
+    workspace.SetAttribute("Doing", what)
+}
+
+-- What stands on the screen after a word, as a number: how many rounds `GUN 511` has left.
+client fn stands(word: string) -> number? {
+    let gui = Players.LocalPlayer?.PlayerGui ?? return nil
+
+    for thing in gui.GetDescendants() {
+        let label = thing as? TextLabel ?? continue
+        let after = string.match(label.Text, "{word} *(%d+)") ?? continue
+        return number.parse(after)
+    }
+
+    nil
+}
+
+-- Whether a label on the screen has these words.
+client fn says(words: string) -> bool {
+    let gui = Players.LocalPlayer?.PlayerGui ?? return false
+    gui.GetDescendants().any(|thing| string.find((thing as? TextLabel)?.Text ?? "", words, 1, true) != nil)
+}
+
+-- Where one looks from, in studs.
+client fn eye() -> Vector3 {
+    workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+}
+
+-- What the game must have done by now, or the part measured something else: the table says what it didn't.
+client fn done(what: string, yes: bool) {
+    if not yes {
+        let missed = workspace.GetAttribute("Missed")
+        workspace.SetAttribute("Missed", if missed == nil { what } else { "{missed}; {what}" })
+    }
+}
+
+client {
+    on workspace.GetAttributeChangedSignal("Play") {
+        if workspace.GetAttribute("Play") == true {
+            await plays()
+            workspace.SetAttribute("Play", "over")
+        }
+    }
+}

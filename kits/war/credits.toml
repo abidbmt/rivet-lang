@@ -1,5 +1,5 @@
 [[credit]]
-files = ["art/men/soldier.glb", "art/uniforms.rbxmx"]
+files = ["art/men/soldier.glb", "art/uniforms.rbxmx", "art/men/worn/112888785600096.jpg", "art/men/worn/122124363864666.jpg", "art/men/worn/125843258325305.jpg", "art/men/worn/132144487765904.jpg"]
 name = "Military_Male_04 of Microsoft Rocketbox, changed; the rifle he carries is our own"
 maker = "Microsoft"
 source = "https://github.com/microsoft/Microsoft-Rocketbox"
@@ -13,6 +13,14 @@ maker = "DJMaesen"
 source = "https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87"
 license = "CC BY 4.0"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/men/worn/107440394032395.jpg", "art/men/worn/139544231813397.jpg", "art/men/worn/140379070525268.jpg", "art/men/worn/77606357089498.jpg"]
+name = "The pictures on the rifle that soldiers carry, for our own drawer"
+maker = "Rivet"
+source = "scripts of our own, kept with the project"
+license = "ours"
+taken = "2026-12-29"
 
 [[credit]]
 files = ["sounds.rivet", "takes.rivet"]

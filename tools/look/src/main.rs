@@ -1,0 +1,264 @@
+//! Draws a game from what was written down of a player's side, without Roblox and without a graphics card.
+//!
+//!     look <files> <record> <out folder> [<wide> <high> [<views>]]
+//!
+//! `files` says which shapes, materials and pictures the game has, and `record` is what `tools/watch/seen.luau` writes. It
+//! may still be growing: each look that was asked for is drawn as soon as it is there, until the input is closed.
+//!
+//! `views` is for a record that is whole. A line of it is `<name> <second>`, and then nothing for the game's own camera, or
+//! `<where from> <where to> [<how wide it sees>]`.
+//!
+//!     look beside <folder of ours> <folder of Roblox's> <out.jpg>
+//!
+//! lays the pictures of the same names beside each other (`beside.rs`).
+
+mod beside;
+mod draw;
+mod fit;
+mod scene;
+mod shapes;
+mod stack;
+mod tune;
+mod words;
+
+use draw::Drawer;
+use scene::{Camera, Files, Placed, Record, Scene};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+use words::Words;
+
+fn main() {
+    if let Err(why) = run() {
+        eprintln!("{why}");
+        std::process::exit(1);
+    }
+}
+
+struct View {
+    name: String,
+    second: f32,
+    at: Vec<f32>,
+}
+
+fn views(text: &str) -> Vec<View> {
+    text.lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let w: Vec<&str> = l.split_whitespace().collect();
+            let n: Vec<f32> = w[1..].iter().filter_map(|v| v.parse().ok()).collect();
+            View {
+                name: w[0].into(),
+                second: n.first().copied().unwrap_or(0.),
+                at: n.get(1..).unwrap_or(&[]).to_vec(),
+            }
+        })
+        .collect()
+}
+
+fn camera(view: &View, scene: &Scene) -> Camera {
+    let own = scene.camera.unwrap_or(Camera {
+        placed: Placed {
+            at: glam::Vec3::Y * 10.,
+            right: glam::Vec3::X,
+            up: glam::Vec3::Y,
+        },
+        sees: 70.,
+    });
+    let [x, y, z, a, b, c, sees @ ..] = &view.at[..] else {
+        return own;
+    };
+    let at = glam::Vec3::new(*x, *y, *z);
+    let ahead = (glam::Vec3::new(*a, *b, *c) - at).normalize_or(-glam::Vec3::Z);
+    let right = ahead.cross(glam::Vec3::Y).normalize_or(glam::Vec3::X);
+    Camera {
+        placed: Placed {
+            at,
+            right,
+            up: right.cross(ahead),
+        },
+        sees: sees.first().copied().unwrap_or(own.sees),
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [what, ours, real, out] = &args[..]
+        && what == "beside"
+    {
+        return beside::beside(ours, real, out);
+    }
+    let [files, record, out, size @ ..] = &args[..] else {
+        return Err("look <files> <record> <out folder> [<wide> <high> [<views>]]".into());
+    };
+    let wide: u32 = size.first().and_then(|v| v.parse().ok()).unwrap_or(1280);
+    let high: u32 = size.get(1).and_then(|v| v.parse().ok()).unwrap_or(720);
+    let begun = Instant::now();
+    // Whoever writes the record closes our input when it is whole.
+    let whole = Arc::new(AtomicBool::new(size.len() > 2));
+    if size.len() < 3 {
+        let whole = whole.clone();
+        std::thread::spawn(move || {
+            let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+            whole.store(true, Ordering::Release);
+        });
+    }
+    let files = Files::read(&std::fs::read_to_string(files).map_err(|e| format!("{files}: {e}"))?);
+    let record = Record::open(record, whole).map_err(|e| format!("{record}: {e}"))?;
+    let mut drawer = Drawer::new(&files)?;
+    for (name, _, _) in tune::Tune::ALL {
+        let set = std::env::var(format!("LOOK_{}", name.to_uppercase()));
+        if let Some(value) = set.ok().and_then(|v| v.parse().ok()) {
+            drawer.tune.set(name, value);
+        }
+    }
+    println!(
+        "{} · ready after {:.1} s",
+        drawer.driver,
+        begun.elapsed().as_secs_f32()
+    );
+    std::fs::create_dir_all(out).map_err(|e| format!("{out}: {e}"))?;
+    let mut studio = Studio {
+        drawer,
+        words: Words::new(),
+        scene: Scene::default(),
+        out: out.clone(),
+        wide,
+        high,
+    };
+    match size.get(2) {
+        Some(list) => studio.views(record, list)?,
+        None => studio.asked(record)?,
+    }
+    println!("{:.1} s in all", begun.elapsed().as_secs_f32());
+    Ok(())
+}
+
+struct Studio {
+    drawer: Drawer,
+    words: Words,
+    scene: Scene,
+    out: String,
+    wide: u32,
+    high: u32,
+}
+
+impl Studio {
+    /// Every look that somebody asked the recorder for, as soon as it is written down.
+    fn asked(&mut self, mut record: Record) -> Result<(), String> {
+        while let Some(which) = record.asked(&mut self.scene) {
+            let view = View {
+                name: which.to_string(),
+                second: 0.,
+                at: vec![],
+            };
+            self.one(&view)?;
+        }
+        Ok(())
+    }
+
+    fn views(&mut self, mut record: Record, list: &str) -> Result<(), String> {
+        let mut list = views(&std::fs::read_to_string(list).map_err(|e| format!("{list}: {e}"))?);
+        list.sort_by(|a, b| a.second.total_cmp(&b.second));
+        if let Ok(real) = std::env::var("LOOK_FIT") {
+            return self.fit(record, &list, &real);
+        }
+        let mut second = f32::MIN;
+        for view in &list {
+            if view.second > second {
+                record.until(view.second, &mut self.scene);
+                second = view.second;
+            }
+            self.one(view)?;
+        }
+        Ok(())
+    }
+
+    fn one(&mut self, view: &View) -> Result<(), String> {
+        let from = Instant::now();
+        let camera = camera(view, &self.scene);
+        let ready = self
+            .drawer
+            .ready(&mut self.scene, &camera, self.wide, self.high);
+        let mut drawn = self.drawer.draw(&self.scene, &ready);
+        // How light it is, and how far its colors lie apart where no words are.
+        let spread = told(&drawn.picture).1;
+        // Whoever looks from elsewhere doesn't look at the player's screen.
+        if view.at.is_empty() {
+            self.words
+                .over(&self.scene, &mut drawn.picture, drawn.far.as_deref())?;
+        }
+        let path = format!("{}/{}.jpg", self.out, view.name);
+        let mut file = std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?;
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92)
+            .encode_image(&image::DynamicImage::ImageRgba8(drawn.picture.clone()).to_rgb8())
+            .map_err(|e| format!("{path}: {e}"))?;
+        println!(
+            "drawn\t{}\t{:.2}\t{:.4}\t{spread:.4}\t{:.1}",
+            view.name,
+            self.scene.second,
+            told(&drawn.picture).0,
+            from.elapsed().as_secs_f32()
+        );
+        for (what, n) in &self.drawer.missing {
+            println!("missing\t{}\t{n}\t{what}", view.name);
+        }
+        Ok(())
+    }
+
+    /// Fits the light to real pictures of the same views.
+    fn fit(&mut self, mut record: Record, list: &[View], real: &str) -> Result<(), String> {
+        println!("fitted to {}", beside::made_with(real)?);
+        let hidden = std::fs::read_to_string(format!("{real}/hidden.txt")).unwrap_or_default();
+        record.until(list[0].second, &mut self.scene);
+        let mut readies = vec![];
+        for view in list {
+            let camera = camera(view, &self.scene);
+            readies.push(
+                self.drawer
+                    .ready(&mut self.scene, &camera, self.wide, self.high),
+            );
+        }
+        let mut all = vec![];
+        for (view, ready) in list.iter().zip(readies) {
+            let theirs = beside::middle(&beside::picture(real, &view.name)?, self.wide, self.high);
+            all.push(fit::Try {
+                scene: &self.scene,
+                ready,
+                real: fit::Real::of(&theirs, &view.name, &hidden),
+            });
+        }
+        let says = |drawer: &Drawer| {
+            for (view, far) in list.iter().zip(fit::far(drawer, &all)) {
+                println!("{} is off by {far:.2}", view.name);
+            }
+        };
+        says(&self.drawer);
+        let only: Vec<String> = std::env::var("LOOK_ONLY")
+            .map(|o| o.split(',').map(str::to_string).collect())
+            .unwrap_or_default();
+        let time = std::env::var("LOOK_TIME").ok().and_then(|t| t.parse().ok());
+        let time = std::time::Duration::from_secs(time.unwrap_or(60));
+        fit::fit(&mut self.drawer, &all, &only, time);
+        says(&self.drawer);
+        Ok(())
+    }
+}
+
+/// How light a picture is, and how far its colors lie from their middle, both of 1.
+fn told(picture: &image::RgbaImage) -> (f32, f32) {
+    let small = image::imageops::thumbnail(picture, 64, 36);
+    let count = 64. * 36.;
+    let mut middle = [0.; 3];
+    for p in small.pixels() {
+        for (m, c) in middle.iter_mut().zip(p.0) {
+            *m += c as f32 / 255. / count;
+        }
+    }
+    let apart: f32 = small
+        .pixels()
+        .flat_map(|p| p.0.into_iter().zip(middle))
+        .map(|(c, m)| (c as f32 / 255. - m).abs())
+        .sum();
+    (middle.iter().sum::<f32>() / 3., apart / count / 3.)
+}

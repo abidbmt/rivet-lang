@@ -1,0 +1,589 @@
+//! What a player's side holds at one moment, from the text that `tools/watch/seen.luau` writes: a line for each thing, its
+//! first letter says what it is, and tabs stand between its words.
+
+use glam::{Mat4, Vec3, Vec4};
+use std::collections::{BTreeMap, HashMap};
+use std::io::Read;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Where something is: its place, its right and its up.
+#[derive(Clone, Copy, Debug)]
+pub struct Placed {
+    pub at: Vec3,
+    pub right: Vec3,
+    pub up: Vec3,
+}
+
+impl Placed {
+    pub fn back(&self) -> Vec3 {
+        self.right.cross(self.up)
+    }
+
+    pub fn matrix(&self) -> Mat4 {
+        Mat4::from_cols(
+            self.right.extend(0.),
+            self.up.extend(0.),
+            self.back().extend(0.),
+            self.at.extend(1.),
+        )
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Part {
+    pub placed: Placed,
+    pub size: Vec3,
+    pub color: Vec3,
+    pub clear: f32,
+    pub shape: String,
+    pub material: String,
+    pub variant: String,
+    /// Which of the scene's `worn` it wears, "own" for the pictures of its file, and nothing if no picture is on it.
+    pub wears: String,
+    pub casts: bool,
+    /// Its `Reflectance`.
+    pub mirrors: f32,
+}
+
+/// A skin over bones, and by how much each bone has moved from where the skin was made around it.
+#[derive(Clone, Debug)]
+pub struct Skin {
+    pub part: Part,
+    pub bones: HashMap<String, Mat4>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Lamp {
+    pub spot: bool,
+    pub at: Vec3,
+    pub way: Vec3,
+    pub range: f32,
+    pub bright: f32,
+    pub angle: f32,
+    pub color: Vec3,
+    pub casts: bool,
+}
+
+/// The ground: its corners, which slot each is of, and three corners for each triangle.
+#[derive(Default)]
+pub struct Ground {
+    pub corners: Vec<(Vec3, u32)>,
+    pub faces: Vec<[u32; 3]>,
+    /// The material, the game's own variant of it and the colour of each slot.
+    pub slots: HashMap<u32, (String, String, Vec3)>,
+}
+
+/// A shape that the game made itself: its triangles, each corner with its colour, or with the way it faces and its place
+/// on the picture that the shape wears.
+pub struct Made {
+    pub name: String,
+    pub corners: Vec<MadeCorner>,
+    pub wears: String,
+}
+
+pub struct MadeCorner {
+    pub at: Vec3,
+    pub up: Vec3,
+    pub uv: [f32; 2],
+    pub color: Vec3,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Camera {
+    pub placed: Placed,
+    pub sees: f32,
+}
+
+/// The pictures of a `SurfaceAppearance` by their ids, each empty if it has none.
+#[derive(Clone, Debug, Default)]
+pub struct Worn {
+    pub color: String,
+    pub bumps: String,
+    pub rough: String,
+    pub metal: String,
+}
+
+/// A bar of light, as a beam is, or a limb of a body whose skin isn't at hand.
+#[derive(Clone, Debug)]
+pub struct Bar {
+    pub from: Vec3,
+    pub to: Vec3,
+    pub wide: f32,
+    pub color: Vec3,
+    pub clear: f32,
+    pub glows: bool,
+}
+
+/// A sign in the world, laid out as a picture of its own at a place of the player's screen.
+#[derive(Clone, Debug)]
+pub struct Sign {
+    pub at: [f32; 2],
+    pub far: f32,
+    pub on_top: bool,
+    pub svg: String,
+}
+
+#[derive(Default)]
+pub struct Scene {
+    pub parts: BTreeMap<String, Part>,
+    pub skins: Vec<Skin>,
+    pub lamps: Vec<Lamp>,
+    pub grounds: BTreeMap<String, Ground>,
+    pub light: HashMap<String, Vec<f32>>,
+    /// The ids of the sky's six pictures, by side.
+    pub sky: HashMap<String, String>,
+    /// What each number in a part's `wears` stands for.
+    pub worn: HashMap<String, Worn>,
+    /// Shapes that the game made since somebody last took them away from here.
+    pub made: Vec<Made>,
+    pub bars: Vec<Bar>,
+    /// What a skeleton holds in its hands.
+    pub held: Vec<Part>,
+    pub signs: Vec<Sign>,
+    /// All that lies on the player's screen, as a picture.
+    pub screen: String,
+    pub corrections: Vec<[f32; 6]>,
+    pub camera: Option<Camera>,
+    /// How wide and high the player's screen is.
+    pub size: [f32; 2],
+    pub second: f32,
+    /// Counts up as the ground changes, so that it is made anew only then.
+    pub laid: u32,
+}
+
+impl Scene {
+    pub fn number(&self, name: &str, usual: f32) -> f32 {
+        self.light
+            .get(name)
+            .and_then(|v| v.first())
+            .copied()
+            .unwrap_or(usual)
+    }
+
+    pub fn three(&self, name: &str, usual: Vec3) -> Vec3 {
+        match self.light.get(name).map(Vec::as_slice) {
+            Some([x, y, z, ..]) => Vec3::new(*x, *y, *z),
+            _ => usual,
+        }
+    }
+}
+
+/// What lies in the game's files: its shapes, its materials, and its pictures by the ids that Roblox knows them by.
+#[derive(Default)]
+pub struct Files {
+    pub models: Vec<(String, String)>,
+    pub materials: Vec<Material>,
+    pub pictures: HashMap<String, String>,
+}
+
+pub struct Material {
+    pub name: String,
+    pub color: String,
+    pub bumps: String,
+    pub rough: String,
+    pub tile: f32,
+    /// Laid in pieces, so that nobody sees it repeat.
+    pub organic: bool,
+}
+
+impl Files {
+    pub fn read(text: &str) -> Files {
+        let mut files = Files::default();
+        for line in text.lines().filter(|l| l.starts_with("Q\t")) {
+            let f: Vec<&str> = line.split('\t').collect();
+            match f[1..] {
+                ["model", name, path] => files.models.push((name.into(), path.into())),
+                ["picture", id, path] => {
+                    files.pictures.insert(id.into(), path.into());
+                }
+                ["material", name, color, bumps, rough, tile, organic] => {
+                    files.materials.push(Material {
+                        name: name.into(),
+                        color: color.into(),
+                        bumps: bumps.into(),
+                        rough: rough.into(),
+                        tile: tile.parse().unwrap_or(8.),
+                        organic: organic == "1",
+                    });
+                }
+                _ => {}
+            }
+        }
+        files
+    }
+}
+
+fn numbers(words: &str) -> Vec<f32> {
+    words
+        .split_whitespace()
+        .filter_map(|v| v.parse().ok())
+        .collect()
+}
+
+fn three(n: &[f32]) -> Vec3 {
+    match n {
+        [x, y, z, ..] => Vec3::new(*x, *y, *z),
+        _ => Vec3::ZERO,
+    }
+}
+
+/// The number in `rbxassetid://1234`.
+fn id_in(address: &str) -> String {
+    address.chars().filter(char::is_ascii_digit).collect()
+}
+
+fn placed(words: &str) -> Placed {
+    let n = numbers(words);
+    if n.len() < 9 {
+        return Placed {
+            at: Vec3::ZERO,
+            right: Vec3::X,
+            up: Vec3::Y,
+        };
+    }
+    Placed {
+        at: three(&n),
+        right: three(&n[3..]),
+        up: three(&n[6..]),
+    }
+}
+
+/// The text of a game that may still be playing: it is read as it grows.
+pub struct Record {
+    file: std::fs::File,
+    text: String,
+    at: usize,
+    whole: Arc<AtomicBool>,
+}
+
+impl Record {
+    /// `whole` says when nothing more will come.
+    pub fn open(path: &str, whole: Arc<AtomicBool>) -> std::io::Result<Record> {
+        Ok(Record {
+            file: std::fs::File::open(path)?,
+            text: String::new(),
+            at: 0,
+            whole,
+        })
+    }
+
+    /// Where the next line begins and ends. Nothing once the text is at its end.
+    fn next(&mut self) -> Option<(usize, usize)> {
+        loop {
+            if let Some(n) = self.text[self.at..].find('\n') {
+                let line = (self.at, self.at + n);
+                self.at += n + 1;
+                return Some(line);
+            }
+            self.text.drain(..self.at);
+            self.at = 0;
+            // Asked before the reading, so that no last line is missed.
+            let whole = self.whole.load(Ordering::Acquire);
+            let mut more = vec![];
+            let got = self.file.by_ref().take(1 << 22).read_to_end(&mut more);
+            // A letter of several bytes may be cut in two here. No line that is read has any but on the screen.
+            self.text.push_str(&String::from_utf8_lossy(&more));
+            if got.is_err() || (more.is_empty() && whole) {
+                return None;
+            }
+            if more.is_empty() {
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+        }
+    }
+
+    /// Goes on until the first look at or after a second, or to the end.
+    pub fn until(&mut self, second: f32, scene: &mut Scene) {
+        let mut there = false;
+        while let Some((from, to)) = self.next() {
+            let line = &self.text[from..to];
+            if let Some(at) = line.strip_prefix("T\t") {
+                if there {
+                    self.at = from;
+                    return;
+                }
+                there = numbers(at).first().is_some_and(|t| *t >= second);
+            }
+            read_line(line, scene);
+        }
+    }
+
+    /// Goes on until the next look that somebody asked for, and says which it is.
+    pub fn asked(&mut self, scene: &mut Scene) -> Option<usize> {
+        while let Some((from, to)) = self.next() {
+            let line = &self.text[from..to];
+            if let Some(which) = line.strip_prefix("A\t") {
+                return which.trim().parse().ok();
+            }
+            read_line(line, scene);
+        }
+        None
+    }
+}
+
+fn made(f: &[&str]) -> Made {
+    let corners = f[2]
+        .split(',')
+        .flat_map(|t| {
+            let n = numbers(t);
+            if n.len() == 24 {
+                return n
+                    .chunks(8)
+                    .map(|c| MadeCorner {
+                        at: three(c),
+                        up: three(&c[3..]),
+                        uv: [c[6], c[7]],
+                        color: Vec3::ONE,
+                    })
+                    .collect::<Vec<_>>();
+            }
+            if n.len() < 9 {
+                return vec![];
+            }
+            let p = [three(&n), three(&n[3..]), three(&n[6..])];
+            let up = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+            let color = if n.len() >= 12 {
+                three(&n[9..])
+            } else {
+                Vec3::ONE
+            };
+            p.map(|at| MadeCorner {
+                at,
+                up,
+                uv: [0.; 2],
+                color,
+            })
+            .into()
+        })
+        .collect();
+    Made {
+        name: f[1].into(),
+        corners,
+        wears: f.get(3).copied().unwrap_or("").into(),
+    }
+}
+
+/// The limbs of a skeleton, and what it holds in its hands.
+fn limbs(f: &[&str], s: &mut Scene) {
+    let color = three(&numbers(f[1]));
+    for limb in f[2].split(',') {
+        let n = numbers(limb);
+        if n.len() == 7 {
+            s.bars.push(Bar {
+                from: three(&n),
+                to: three(&n[3..]),
+                wide: n[6] * 2.,
+                color,
+                clear: 0.,
+                glows: false,
+            });
+        }
+    }
+    for held in f[3].split(',') {
+        let n = numbers(held);
+        if n.len() == 12 {
+            s.held.push(Part {
+                placed: placed(held),
+                size: three(&n[9..]),
+                color: Vec3::splat(0.13),
+                clear: 0.,
+                shape: "Block".into(),
+                material: "Metal".into(),
+                variant: String::new(),
+                wears: String::new(),
+                casts: true,
+                mirrors: 0.,
+            });
+        }
+    }
+}
+
+fn read_line(line: &str, s: &mut Scene) {
+    let f: Vec<&str> = line.split('\t').collect();
+    match f[0] {
+        "T" => {
+            s.second = numbers(f[1]).first().copied().unwrap_or(0.);
+            s.lamps.clear();
+            s.skins.clear();
+            s.bars.clear();
+            s.held.clear();
+            s.signs.clear();
+        }
+        "M" if f.len() >= 3 => s.made.push(made(&f)),
+        "U" if f.len() >= 6 => {
+            let [color, bumps, rough, metal] = [f[2], f[3], f[4], f[5]].map(String::from);
+            let worn = Worn {
+                color,
+                bumps,
+                rough,
+                metal,
+            };
+            s.worn.insert(f[1].into(), worn);
+        }
+        "K" if f.get(5) == Some(&"0") => limbs(&f, s),
+        "L" => {
+            let n = numbers(f[1]);
+            s.bars.push(Bar {
+                from: three(&n),
+                to: three(&n[3..]),
+                wide: n[6].max(0.05),
+                color: three(&numbers(f[2])),
+                clear: f[3].parse().unwrap_or(0.),
+                glows: true,
+            });
+        }
+        "G" => s.screen = f[1].into(),
+        "B" => {
+            let n = numbers(f[1]);
+            s.signs.push(Sign {
+                at: [n[0], n[1]],
+                far: n[4],
+                on_top: f[2] == "1",
+                svg: f[3].into(),
+            });
+        }
+        "C" => {
+            let n = numbers(f[1]);
+            if n.len() >= 12 {
+                s.camera = Some(Camera {
+                    placed: placed(f[1]),
+                    sees: n[9],
+                });
+                s.size = [n[10], n[11]];
+            }
+        }
+        "Z" => {
+            s.light.clear();
+            s.corrections.clear();
+            s.sky.clear();
+            for one in f[1].split(';') {
+                if let Some((name, value)) = one.split_once('=') {
+                    let n = numbers(value);
+                    if let Some(side) = name.strip_prefix("Sky.Skybox") {
+                        s.sky.insert(side.into(), id_in(value));
+                    } else if let Some(what) = name.strip_prefix("ColorCorrectionEffect.") {
+                        if what == "Brightness" {
+                            s.corrections.push([0., 0., 0., 1., 1., 1.]);
+                        }
+                        let last = s
+                            .corrections
+                            .last_mut()
+                            .expect("its brightness comes first");
+                        match what {
+                            "Brightness" => last[0] = n[0],
+                            "Contrast" => last[1] = n[0],
+                            "Saturation" => last[2] = n[0],
+                            _ => last[3..].copy_from_slice(&n[..3]),
+                        }
+                    } else {
+                        s.light.insert(name.into(), n);
+                    }
+                }
+            }
+        }
+        "Y" => {
+            let n = numbers(f[2]);
+            s.lamps.push(Lamp {
+                spot: f[1] == "SpotLight",
+                at: three(&n),
+                way: three(&n[3..]),
+                range: n[6],
+                bright: n[7],
+                angle: n[8],
+                color: three(&numbers(f[3])),
+                casts: f[4] == "1",
+            });
+        }
+        "+" => {
+            s.parts.insert(
+                f[1].into(),
+                Part {
+                    placed: placed(f[2]),
+                    size: three(&numbers(f[3])),
+                    color: three(&numbers(f[4])),
+                    clear: f[5].parse().unwrap_or(0.),
+                    shape: (if f[7].is_empty() { f[6] } else { f[7] }).into(),
+                    material: f[8].into(),
+                    casts: f[10] != "0",
+                    variant: f.get(11).copied().unwrap_or("").into(),
+                    wears: f.get(12).copied().unwrap_or("").into(),
+                    mirrors: f.get(13).and_then(|v| v.parse().ok()).unwrap_or(0.),
+                },
+            );
+        }
+        "@" => {
+            if let Some(p) = s.parts.get_mut(f[1]) {
+                p.placed = placed(f[2]);
+            }
+        }
+        "-" => {
+            s.parts.remove(f[1]);
+        }
+        "J" => {
+            let part = Part {
+                placed: placed(f[3]),
+                size: three(&numbers(f[4])),
+                color: three(&numbers(f[5])),
+                clear: f[8].parse().unwrap_or(0.),
+                shape: f[2].into(),
+                material: "Plastic".into(),
+                variant: String::new(),
+                wears: f[6].into(),
+                casts: f[7] != "0",
+                mirrors: 0.,
+            };
+            let bones = f[9]
+                .split(',')
+                .filter_map(|b| b.split_once(' '))
+                .map(|(name, at)| (name.to_string(), placed(at).matrix()))
+                .collect();
+            s.skins.push(Skin { part, bones });
+        }
+        "H" => {
+            let mut ground = Ground::default();
+            for c in f[2].split(',') {
+                let n = numbers(c);
+                if n.len() == 4 {
+                    ground.corners.push((three(&n), n[3] as u32));
+                }
+            }
+            for t in f[3].split(',') {
+                let n: Vec<u32> = t
+                    .split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
+                if let [a, b, c] = n[..] {
+                    ground.faces.push([a, b, c]);
+                }
+            }
+            for one in f[4].split(',') {
+                let w: Vec<&str> = one.split(' ').collect();
+                if w.len() == 6 {
+                    let slot = w[0].parse().unwrap_or(0);
+                    let color = three(&numbers(&w[3..].join(" ")));
+                    ground.slots.insert(slot, (w[1].into(), w[2].into(), color));
+                }
+            }
+            s.grounds.insert(f[1].into(), ground);
+            s.laid += 1;
+        }
+        _ => {}
+    }
+}
+
+/// From how a colour is written to how much light it is.
+pub fn linear(c: Vec3) -> Vec3 {
+    let one = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    Vec3::new(one(c.x), one(c.y), one(c.z))
+}
+
+pub fn wide(c: Vec3, w: f32) -> Vec4 {
+    c.extend(w)
+}
