@@ -703,6 +703,8 @@ pub struct Walker {
 
 `rivet test --verbose` says what each player gets.
 
+A player whose machine still loads is sent nothing. Once their side listens it says so, and is told the world as it is then.
+
 A test that puts a network of its own between the two sides sets `arena.show` and `arena.newest`, the message that is never lost and the one that may be, and gives them to `screen.hear` and `screen.hear_newest`; `screen.send` goes the other way, to `arena.hear`.
 
 ## Rules

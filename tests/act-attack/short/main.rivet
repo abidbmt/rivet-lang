@@ -1927,3 +1927,54 @@ test("a server that stood still makes up for it, unless its steps take too long,
         expect(if takes < 0.005 { did == frames + 60 and off <= 1 and r.screen.backs == backs } else { did < frames + 55 })
     }
 }
+
+test("nothing is sent to a player whose side doesn't listen yet, and then the world as it is") {
+    let ana = await join("Ana")
+
+    for things in [0, 1] {
+        let act = rules(|one, at| {
+            one.near.x += 1
+
+            if at.tick % 100 == 0 {
+                at.tell(.Tick(at.tick))
+            }
+        })
+
+        let heard: [Sound] = []
+        let screen = screen_of(act, ana, |sound| heard.push(sound))
+        let server = host(act)
+        var (sure, loose) = (0, 0)
+
+        server.show = |_, data| {
+            sure += 1
+            screen.hear(data)
+        }
+
+        server.newest = |_, data| {
+            loose += 1
+            screen.hear_newest(data)
+        }
+
+        server.join(ana, listens: false)
+
+        for _ in 1..things {
+            let _ = server.add()
+        }
+
+        for _ in 1..330 {
+            server.turn()
+        }
+
+        expect(sure + loose == 0)
+        server.meet(ana)
+
+        for _ in 1..10 {
+            server.turn()
+            screen.frame(1 / 60)
+        }
+
+        print("{things} things: {sure} that wait for her, {loose} that don't, and {heard.len()} sounds from before")
+        expect(sure == things and loose >= 4)
+        expect(screen.things().len() == things and heard.len() == 0)
+    }
+}

@@ -1565,6 +1565,10 @@ fn read_hands(data: string, layout: RivetLayout, held: [int: RivetSample], now: 
 -- What the server keeps of a player: their hands by step, and what they are to be told.
 struct RivetViewer[N, O, E] {
     player: Player
+
+    -- Whether their side listens yet. Until then nothing is sent: Roblox keeps 256 of what comes the sure way, and
+    -- throws away what comes loosely, with a red line for each.
+    listens: bool = true
     samples: [int: RivetSample] = [:]
     now: RivetSample? = nil
     missed: int = 0
@@ -1955,7 +1959,7 @@ pub struct Host[N, O, K, H, E] {
         for viewer in self.viewers {
             if viewer.knows[thing.id] != nil {
                 viewer.said.push(RivetSaid(from: thing.id, what: what))
-            } else if viewer.fresh or new {
+            } else if viewer.listens and (viewer.fresh or new) {
                 viewer.maybe.push((thing.id, what))
             }
         }
@@ -1966,14 +1970,23 @@ pub struct Host[N, O, K, H, E] {
         self.by_player[who]
     }
 
-    fn join(self, player: Player) {
+    -- `listens`: whether their side hears already what is sent.
+    fn join(self, player: Player, listens: bool = true) {
         if self.viewer_of(player) == nil {
-            let viewer: RivetViewer[N, O, E] = RivetViewer(player: player)
+            let viewer: RivetViewer[N, O, E] = RivetViewer(player: player, listens: listens)
             viewer.ran = self.at.newest()
             viewer.clock.tick = viewer.ran
             self.viewers.push(viewer)
             self.by_player[player] = viewer
             self.wind_theirs(player)
+        }
+    }
+
+    -- A player's side listens from now on. It may say so before `run` hears that they came, and as they leave.
+    fn meet(self, player: Player) {
+        if player.Parent != nil {
+            self.join(player)
+            self.viewer_of(player)!.listens = true
         }
     }
 
@@ -2152,8 +2165,10 @@ pub struct Host[N, O, K, H, E] {
         let new = self.added.len()
 
         for viewer in self.viewers {
-            self.look_round(viewer)
-            self.send(viewer)
+            if viewer.listens {
+                self.look_round(viewer)
+                self.send(viewer)
+            }
         }
 
         for _ in 1..new {
@@ -2885,11 +2900,15 @@ pub struct Host[N, O, K, H, E] {
         }
 
         on Players.entered until life |player, stay| {
-            self.join(player)
+            self.join(player, listens: false)
 
             on stay.ended {
                 self.leave(player)
             }
+        }
+
+        on news.OnServerEvent until life |player| {
+            self.meet(player)
         }
 
         let frames = RivetFrames()
@@ -3451,18 +3470,18 @@ pub struct Screen[N, O, K, H, E] {
 
         spawn until life {
             let news = await ReplicatedStorage.WaitForChild("News of {name}") as? RemoteEvent ?? return
+            let moving = await ReplicatedStorage.WaitForChild("Moves of {name}") as? UnreliableRemoteEvent ?? return
 
             on news.OnClientEvent until life |data, moves| {
                 if moves == true { self.hear_newest(data) } else { self.hear(data) }
             }
-        }
-
-        spawn until life {
-            let moving = await ReplicatedStorage.WaitForChild("Moves of {name}") as? UnreliableRemoteEvent ?? return
 
             on moving.OnClientEvent until life |data| {
                 self.hear_newest(data)
             }
+
+            -- The server says nothing before it hears this.
+            news.FireServer()
         }
     }
 

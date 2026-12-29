@@ -79,3 +79,4 @@ for i, (a, b) in enumerate(M):
     p, l = got[(i, False)], got[(i, True)]
     print('perfect:', ','.join(p) or 'MISSED', '| 150 ms, 2%:', ','.join(l) or 'MISSED', '|', a[:60].replace('\n', ' '))
 print(sum(bool(got.get((i, False))) for i in range(len(M))), 'and', sum(bool(got.get((i, True))) for i in range(len(M))), 'of', len(M))
+sys.exit(any(not a and not got.get((i, True)) for (i, lossy), a in got.items() if not lossy))
