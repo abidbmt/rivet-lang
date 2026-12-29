@@ -975,6 +975,165 @@ fn the_stand_in_calls_as_roblox_does() {
     answers_as_roblox_did("calls");
 }
 
+/// The same of the numbers that `Random` draws for a seed, to the last digit.
+#[test]
+fn the_stand_in_draws_robloxs_random_numbers() {
+    answers_as_roblox_did("random");
+}
+
+/// The same of what a property takes and how far it goes, of who hears of a
+/// change and when, of what Roblox works out itself, of how its ground lies
+/// and of what scripts of real games do. Those from `wakes` on were asked by somebody who hadn't seen the stand-in, and by
+/// whoever followed up what they found. In these files the stand-in may also say that it doesn't know, as
+/// many times as it did when they were last looked at.
+#[test]
+fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
+    let files = [
+        ("properties", 9),
+        ("order", 15),
+        ("json", 0),
+        ("saves", 3),
+        ("worked", 22),
+        ("types", 67),
+        ("called", 37),
+        ("texts", 0),
+        ("ground", 1),
+        ("surface", 10),
+        ("games", 109),
+        ("casts", 2),
+        ("parents", 16),
+        ("wakes", 121),
+        ("instances", 29),
+        ("tweens", 8),
+        ("library", 13),
+        ("values", 16),
+        ("letters", 103),
+        ("pivots", 65),
+        ("screens", 31),
+        ("services", 91),
+        ("odd", 62),
+        ("clones", 27),
+        ("clocks", 152),
+        ("chance", 40),
+        ("daily", 96),
+        ("shops", 75),
+        ("turns", 46),
+        ("fights", 91),
+        ("numbers", 14),
+        ("kinds", 154),
+        ("nearest", 3),
+        ("rigs", 7),
+        ("ends", 2),
+    ];
+    let wrong: Vec<String> = std::thread::scope(|threads| {
+        let asked: Vec<_> = files
+            .into_iter()
+            .map(|(name, unknown)| threads.spawn(move || wrong_answers(name, unknown)))
+            .collect();
+        asked.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The answers of one file of questions that are neither Roblox's nor an honest
+/// "I can't say", and a line if there are more of those than there were.
+fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
+    let read =
+        |end| std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap();
+    // The files that begin with `head.luau`, as `check.py` names them, and what is known to be otherwise in them.
+    let beside =
+        |file: &str| std::fs::read_to_string(repo().join("tests/standin").join(file)).unwrap();
+    let own = read("luau");
+    let headed = own.starts_with("do -- ");
+    let asks = if headed {
+        beside("head.luau") + &own
+    } else {
+        own
+    };
+    let known = beside("otherwise.txt");
+    let known: Vec<&str> = known
+        .lines()
+        .filter_map(|l| {
+            l.strip_prefix(name)?
+                .strip_prefix(" :: ")?
+                .split(" :: ")
+                .next()
+        })
+        .collect();
+    let out = without_places(&rivet::standin::ask_file(&asks, &luau_binary()).unwrap());
+    let ours: std::collections::HashMap<&str, &str> =
+        out.lines().filter_map(|l| l.split_once(" =")).collect();
+    let (mut wrong, mut unknown) = (Vec::new(), 0);
+    for (question, roblox) in read("roblox").lines().filter_map(|l| l.split_once(" =")) {
+        let answer = ours.get(question).map_or("(nothing)", |a| a.trim());
+        let rounded = headed || ["surface", "games", "casts"].contains(&name);
+        if known.contains(&question) || same_answer(roblox.trim(), answer, rounded) {
+            continue;
+        } else if answer.contains("the stand-in") {
+            unknown += 1;
+        } else {
+            wrong.push(format!(
+                "{name}: {question}\nRoblox:   {}\nstand-in: {answer}",
+                roblox.trim()
+            ));
+        }
+    }
+    if unknown > most_unknown {
+        wrong.push(format!(
+            "{name}: the stand-in doesn't know {unknown} answers, and it was {most_unknown}"
+        ));
+    }
+    wrong
+}
+
+/// Whether two answers are the same, where `rounded` numbers may differ by one
+/// in their last digit.
+fn same_answer(roblox: &str, ours: &str, rounded: bool) -> bool {
+    let digits = |s: &str| s.split_once('.').map_or(0, |(_, after)| after.len());
+    let near = |a: &str, b: &str| match (a.parse::<f64>(), b.parse::<f64>()) {
+        (Ok(x), Ok(y)) if digits(a) > 0 && digits(a) == digits(b) => {
+            (x - y).abs() < 1.5 * 0.1_f64.powi(digits(a) as i32)
+        }
+        _ => false,
+    };
+    roblox == ours
+        || rounded
+            && roblox.split(' ').count() == ours.split(' ').count()
+            && roblox
+                .split(' ')
+                .zip(ours.split(' '))
+                .all(|(a, b)| a == b || near(a, b))
+}
+
+/// Without where in a file of questions an error was raised (`task.luau:12: `),
+/// which is named otherwise on each side.
+fn without_places(answers: &str) -> String {
+    let mut out = answers.to_string();
+    for file in ["task.luau:", "TaskScript:"] {
+        let mut from = 0;
+        while let Some(at) = out[from..].find(file).map(|i| i + from) {
+            let digits = at + file.len();
+            let end = digits
+                + out[digits..]
+                    .bytes()
+                    .take_while(|b| b.is_ascii_digit())
+                    .count();
+            if end == digits || !out[end..].starts_with(": ") {
+                from = digits;
+                continue;
+            }
+            let start = if out[..at].ends_with("./") {
+                at - 2
+            } else {
+                at
+            };
+            out.replace_range(start..end + 2, "");
+            from = start;
+        }
+    }
+    out
+}
+
 fn answers_as_roblox_did(name: &str) {
     let read =
         |end| std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap();

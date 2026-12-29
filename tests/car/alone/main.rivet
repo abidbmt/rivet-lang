@@ -93,7 +93,12 @@ test("how fast, and how soon it stands") {
     for one in garage() {
         let track = field()
         let land = track.land()
-        let _ = track.put(Vector3(40, 1, 9000), CFrame(0, -0.5, -4600))
+
+        -- A part is 2048 studs long at most, some 573 metres.
+        for i in 0..17 {
+            let _ = track.put(Vector3(40, 1, 500), CFrame(0, -0.5, -350 - i * 500))
+        }
+
         let car = standing(one.chassis, land)
         var to_50 = 0.0
 
@@ -120,7 +125,7 @@ test("how fast, and how soon it stands") {
 test("round and round") {
     for one in garage() {
         let track = field()
-        let _ = track.put(Vector3(2000, 1, 2000), CFrame(0, -0.5, 0))
+        let _ = track.put(Vector3(570, 1, 570), CFrame(0, -0.5, 0))
         let land = track.land()
         let car = standing(one.chassis, land)
 

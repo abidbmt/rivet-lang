@@ -1,0 +1,137 @@
+Where the stand-in is known to answer otherwise than Roblox, or Roblox itself doesn't answer the same twice: the file, the question and why.
+
+wakes :: for again: bent: attach :: the last digits
+wakes :: for again: wfc2: both :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: for again: wfc2: timeouts :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: frames: order in a frame :: the test place runs no physics, and the stand-in says of more events that it doesn't know them
+wakes :: kinds: changed kinds: wait :: a test stops there with "can't say"; a file of questions goes on
+wakes :: lengths: after task.wait 0.192 :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: orders: order 6 :: says how long Roblox's own frames took, or what moved meanwhile
+wakes :: waits: cancel dead :: gives nil where Roblox gives nothing
+wakes :: waits: next :: words of Luau's own, for what is something else underneath
+wakes :: waits: traceback names :: words of Luau's own, for what is something else underneath
+wakes :: waits: wait frames 0.02 :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: waits: wait frames 0.06 :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: waits: wait frames 0.08 :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: waits: wait frames 0.09 :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: waits: wait frames 0.091 :: ends on a whole frame, where Roblox's next one comes a little early or late
+wakes :: woken: woken: deferred :: a test stops there with "can't say"; a file of questions goes on
+wakes :: woken: woken: delayed :: a test stops there with "can't say"; a file of questions goes on
+wakes :: woken: woken: eventwait :: says how long Roblox's own frames took, or what moved meanwhile
+wakes :: woken: woken: wait :: says how long Roblox's own frames took, or what moved meanwhile
+instances :: idioms: errors: member :: the place in front of an error, which Roblox leaves out where it raises it itself
+instances :: idioms: errors: messages :: the place in front of an error, which Roblox leaves out where it raises it itself
+instances :: idioms: idioms: timeout :: gives nil where Roblox gives nothing
+instances :: idioms: instances: raw :: words of Luau's own, for what is something else underneath
+instances :: life: attribute names :: the place in front of an error, which Roblox leaves out where it raises it itself
+instances :: life: collection order :: an order that Roblox doesn't promise
+instances :: life: intvalue rounding :: the stand-in stops at 0 / 0, which Roblox takes without a word
+instances :: life: tag odd :: an order that Roblox doesn't promise
+instances :: life: value changed :: the stand-in stops at 0 / 0, which Roblox takes without a word
+instances :: names: keys: signal :: what is read twice is one object here and two there, or the other way round
+instances :: names: keys: udim2 :: what is read twice is one object here and two there, or the other way round
+tweens :: again: tween again: cancelplayother :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pairs: one P1 C1 P1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pairs: one P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pairs: one P2 P1 P1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pairs: one P2 P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pairs: one P2 | P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pairs: two P2 | P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pauses: one P2 | P1 | S1 | P2 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pauses: one P2 | P1 | S2 P2 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pauses: one P2 | P1 | S2 | P1 S1 | P2 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: pauses: two P1 | P2 | S2 | P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tolerance: casts: boxes :: the test place: its own number, baseplate and screens
+tweens :: tolerance: casts: radius :: the test place: its own number, baseplate and screens
+tweens :: tolerance: casts: world :: the test place: its own number, baseplate and screens
+tweens :: tolerance: tw: dt :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tolerance: tw: fromheartbeat :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tolerance: tw: values :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tweens: cancel then play :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tweens: pause then cancel :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tweens: tweeninfo odd :: says how long Roblox's own frames took, or what moved meanwhile
+tweens :: tweens: two tweens one property :: says how long Roblox's own frames took, or what moved meanwhile
+library :: luau: math random kinds :: chance
+library :: systems: systems: cooldown :: ends on a whole frame, where Roblox's next one comes a little early or late
+values :: values: udim: set :: other words when a field of a value is set
+values :: values: vector3: set :: other words when a field of a value is set
+letters :: small: letters DateTime.now() :: lists what is no member, and of some the stand-in says that it doesn't know
+letters :: small: letters Enum :: lists what is no member, and of some the stand-in says that it doesn't know
+letters :: small: letters Ray.new() :: lists what is no member, and of some the stand-in says that it doesn't know
+letters :: small: letters Vector3.new() :: lists what is no member, and of some the stand-in says that it doesn't know
+letters :: small: letters game :: lists what is no member, and of some the stand-in says that it doesn't know
+pivots :: frames: cframe: partorientation :: the last digits
+pivots :: frames: part: sizes :: the stand-in stops at 0 / 0, which Roblox takes without a word
+pivots :: models: casts limits: ray15000 :: the test place: its own number, baseplate and screens
+pivots :: worlds: legacy: cancel :: says how long Roblox's own frames took, or what moved meanwhile
+pivots :: worlds: legacy: frames :: says how long Roblox's own frames took, or what moved meanwhile
+pivots :: worlds: legacy: fromlegacy :: says how long Roblox's own frames took, or what moved meanwhile
+pivots :: worlds: legacy: returns :: says how long Roblox's own frames took, or what moved meanwhile
+pivots :: worlds: legacy: spawns :: says how long Roblox's own frames took, or what moved meanwhile
+pivots :: worlds: worldpivot: box :: the last digits
+screens :: screens: layout: absolutechanged :: the test place: its own number, baseplate and screens
+screens :: screens: layout: propertysame :: the test place: its own number, baseplate and screens
+services :: props: props odd: zerobyte :: a text with a zero in it
+services :: props: services2: order :: another one each time Roblox is asked
+services :: props: services2: partingame :: nil or nothing
+services :: services: game.JobId :: the test place: its own number, baseplate and screens
+services :: services: game.PlaceVersion :: the test place: its own number, baseplate and screens
+services :: services: game.PrivateServerId :: the test place: its own number, baseplate and screens
+services :: services: humanoid: animator :: another one each time Roblox is asked
+services :: services: lighting: sun :: the last digits
+services :: services: services: children :: the test place: its own number, baseplate and screens
+services :: services: services: isloaded :: the test place: its own number, baseplate and screens
+odd :: globals: globals :: `getfenv` and what is in it
+odd :: globals: same :: `getfenv` and what is in it
+odd :: globals: values :: `getfenv` and what is in it
+odd :: globals: ypcall :: `getfenv` and what is in it
+odd :: odd: tagged order: again :: an order that Roblox doesn't promise
+odd :: sweep: sweep Camera.FieldOfViewMode :: Luau's word for an enum's item
+clocks :: budget: boxes: balls :: the last digits
+clocks :: budget: boxes: nestedprimary :: the last digits
+clocks :: budget: budget: now :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
+clocks :: budget: frame: tweenandheartbeat :: ends on a whole frame, where Roblox's next one comes a little early or late
+clocks :: budget: keys: signals :: what is read twice is one object here and two there, or the other way round
+clocks :: clocks: clocks: delaylate :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
+clocks :: clocks: clocks: gametime :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
+clocks :: clocks: clocks: timeframe :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
+clocks :: clocks: clocks: wait1 :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
+clocks :: clocks: clocks: waitelapsed :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
+daily :: models: game isloaded :: the test place: its own number, baseplate and screens
+daily :: models: game props :: another one each time Roblox is asked
+daily :: models: starterplayer kids :: the test place: its own number, baseplate and screens
+daily :: models: ws extents err :: the test place: its own number, baseplate and screens
+shops :: casts: box baseplate :: the test place: its own number, baseplate and screens
+shops :: casts: spawn in place :: the test place: its own number, baseplate and screens
+shops :: casts: ws kids :: the test place: its own number, baseplate and screens
+shops :: screens: g getguiobjects :: the stand-in stops there with "has no", which the question catches
+shops :: screens: ms range :: the stand-in stops there with "has no", which the question catches
+shops :: screens: ms remove :: the stand-in stops there with "has no", which the question catches
+shops :: screens: ms set :: the stand-in stops there with "has no", which the question catches
+shops :: screens: ms update :: the stand-in stops there with "has no", which the question catches
+shops :: screens: ms update nil :: the stand-in stops there with "has no", which the question catches
+shops :: stores: ds two updates :: which of two that ask at once comes first is chance
+shops :: stores: od asc :: an order that Roblox doesn't promise
+shops :: stores: od set :: an order that Roblox doesn't promise
+turns :: mixed: idx cf num :: a CFrame's numbers can be read by their place here, where Roblox has none
+turns :: mixed: traceback shape :: the name of the file
+turns :: welds: p camera :: the test place: its own number, baseplate and screens
+fights :: hats: attrs order :: an order that Roblox doesn't promise
+fights :: hats: cf nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+fights :: words: nq color set :: other words when a field of a value is set
+fights :: words: nq prop set struct2 :: other words when a field of a value is set
+kinds :: casts: teamsort :: the test place: its own number, baseplate and screens
+kinds :: indexes: concat cf :: words of Luau's own, for what is something else underneath
+kinds :: indexes: index cf :: a CFrame's numbers can be read by their place here, where Roblox has none
+kinds :: indexes: set v3 :: a CFrame's numbers can be read by their place here, where Roblox has none
+kinds :: names: attr -nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+kinds :: names: name -nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+kinds :: uses: string GetService date :: the time of the day it was asked
+kinds :: uses: string JSONDecode date :: the time of the day it was asked
+rigs :: hands: acc wrap order :: Roblox makes the weld of a hat twice, and what touches it in between
+ends :: ropes: HingeConstraint spun :: the last digits
+ends :: ropes: TorsionSpringConstraint atts :: the last digits
+ends :: ropes: TorsionSpringConstraint spun :: the last digits
+ends :: ropes: cyl angle :: the last digits
+ends :: tags: all tags order :: an order that Roblox doesn't promise
+ends :: tags: getattrs order :: an order that Roblox doesn't promise

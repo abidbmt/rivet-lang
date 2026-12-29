@@ -160,9 +160,9 @@ ok    the ridge hides the other tank until one of them drives up
       it printed:
       Ana: Ana's machine knows of 1
       Ana: Ana's machine knows of 2
-      sent: 635 bytes a second to each of 1 players, most 635, in 29.6 calls a second, over 6.7 s
-      sent most: Moves of act 620, News of act 12, count 2
-      Ana's side: 19 Instances, 198 calls heard, 378 sent, 0 lost
+      sent: 641 bytes a second to each of 1 players, most 641, in 29.6 calls a second, over 6.7 s
+      sent most: Moves of act 625, News of act 12, count 2
+      Ana's side: 20 Instances, 199 calls heard, 379 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 

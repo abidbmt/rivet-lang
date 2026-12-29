@@ -169,7 +169,7 @@ return function(S, options)
 				local i = if v.find ~= nil then v:Get() else v.instance
 				return setmetatable({ to = if type(i) == "table" then i.rivet_root else i, handle = true }, AWAY)
 			end
-			if type(meta) == "table" and type(rawget(meta, "__type")) == "string" then
+			if type(meta) == "table" and rawget(meta, "rivet_own") then
 				return v -- a CFrame, a Color3, an enum's item: nothing changes one
 			end
 			if (deep or 0) > 100 then
@@ -271,7 +271,9 @@ return function(S, options)
 		local r = rec[i]
 		local props, refs = {}, nil
 		for key, v in r.props do
-			if only == nil or only[key] then
+			if key == "CurrentCamera" or key == "Terrain" and r.class.name == "Workspace" then
+				continue -- each side has its own
+			elseif only == nil or only[key] then
 				if type(v) == "userdata" and rec[v] ~= nil then
 					refs = refs or {}
 					table.insert(refs, { key, v })
@@ -284,7 +286,7 @@ return function(S, options)
 	end
 
 	local function add(ops, i)
-		if known[i] then
+		if known[i] or i == rec[server.services.Workspace].props.CurrentCamera then
 			return
 		end
 		known[i] = true
@@ -438,8 +440,11 @@ return function(S, options)
 		end
 		dirty = {}
 		local ops = {}
+		local standing = { server.services.Workspace.Terrain }
 		for _, name in SHOWN do
-			local service = server.services[name]
+			table.insert(standing, server.services[name])
+		end
+		for _, service in standing do
 			shown[service], known[service] = true, true
 			local props, refs = told(service)
 			table.insert(ops, { kind = "set", i = service, props = props, refs = refs })
@@ -536,13 +541,20 @@ return function(S, options)
 		for key, v in op.props do
 			-- As the server keeps it: worked out there already.
 			if r.props[key] ~= v then
+				local was = I.as_it_was(i, r, key)
 				r.props[key] = v
+				S.values.clear(r, key)
 				if r.near ~= nil then
 					S.near.moved(r.near)
 				end
+				if S.grid.on and S.grid.told[key] and r.class.is.BasePart then
+					S.grid.changed(i, r, key)
+				end
 				local said = if v == I.NIL then nil else v
-				I.changed(i, key, said)
-				if key == "Health" and I.is_a(r.class, "Humanoid") then
+				I.changed(i, key, was)
+				if key == "MaxHealth" and I.is_a(r.class, "Humanoid") then
+					fire(i, "HealthChanged", I.get(i, r, "Health"))
+				elseif key == "Health" and I.is_a(r.class, "Humanoid") then
 					fire(i, "HealthChanged", said)
 					local died = r.signals.Died
 					if said <= 0 and died ~= nil and #died.list > 0 and S.on_gap ~= nil then
@@ -704,15 +716,16 @@ return function(S, options)
 	end
 
 	local Vector2, CFrame = S.Vector2, S.CFrame
-	local Ray = I.record_type("Ray", { "Origin", "Direction" })
+	local Ray = S.Ray
 	-- A mesh the game makes itself: where its corners are and how many faces it has, which is what Roblox refuses one by.
 	-- Its limits, words and numbers were asked of a real server (0.751, 2026-12-25). A corner that no face uses counts for
 	-- how wide it is, and one that is no number doesn't.
 	local WIDEST, CORNERS, TRIANGLES = 2048, 60000, 20000
 	local Content = I.Content
 
+	local shapes = setmetatable({}, { __mode = "k" }) -- what a mesh kept apart from its maker looks like
 	local function shape_in(content)
-		return rawget(content, "shape") or rec[content.Object].shape
+		return shapes[content] or rec[content.Object].shape
 	end
 	local function reach_of(shape): (vector, vector)
 		local x0, y0, z0, x1, y1, z1 = math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge
@@ -987,9 +1000,9 @@ return function(S, options)
 				return nil
 			end,
 			CreateDataModelContentAsync = function(_, content)
-				local kept = Content.new()
-				rawset(kept, "shape", table.clone(shape_in(content)))
-				kept.shape.corners = table.clone(kept.shape.corners)
+				local kept = S.content()
+				shapes[kept] = table.clone(shape_in(content))
+				shapes[kept].corners = table.clone(shapes[kept].corners)
 				S.task.wait()
 				return S.Enum.CreateContentResult.Success, kept
 			end,
@@ -1061,7 +1074,7 @@ return function(S, options)
 		out.game, out.workspace = side.game, side.services.Workspace
 		out.os = table.clone(S.os)
 		out.os.clock = function()
-			return 1000 * side.number + since()
+			return 1000 * side.number + S.clock() - side.began * FRAME
 		end
 		out.time = since
 		out.elapsedTime = since
@@ -1135,6 +1148,10 @@ return function(S, options)
 				side.twin[server.services[name]] = service
 				side.origin[service] = server.services[name]
 			end
+			local world = rec[side.services.Workspace].props
+			local ground = rec[server.services.Workspace].props.Terrain
+			side.twin[ground] = world.Terrain
+			side.origin[world.Terrain] = ground
 			local player = make("Player", nil, true)
 			side.player = player
 			rec[player].props.Name = p.Name
@@ -1143,15 +1160,13 @@ return function(S, options)
 			make("PlayerScripts", player, true)
 			set_parent(player, side.services.Players)
 			rec[side.services.Players].props.LocalPlayer = player
-			local camera = make("Camera", side.services.Workspace, true)
+			local camera = world.CurrentCamera
 			local props = rec[camera].props
 			props.CameraType = S.Enum.CameraType.Custom
 			props.CFrame = CFrame.new(0, 20, 20) * CFrame.Angles(-math.pi / 4, 0, 0)
 			props.FieldOfView = 70
 			props.HeadScale = 1
 			props.ViewportSize = SCREEN
-			side.camera = camera
-			rec[side.services.Workspace].props.CurrentCamera = camera
 			local input = rec[methods.GetService(game, "UserInputService")].props
 			input.PreferredInput = S.Enum.PreferredInput.KeyboardAndMouse
 			input.MouseBehavior = S.Enum.MouseBehavior.Default
@@ -1169,7 +1184,9 @@ return function(S, options)
 	-- player's head and over it, looking where their body does, or from their
 	-- eyes in a game that locks it there.
 	local function follow(side)
-		local camera = rec[side.camera].props
+		S.with_camera(side)
+		local seen = rec[side.services.Workspace].props.CurrentCamera
+		local camera = rec[seen].props
 		if camera.CameraType ~= S.Enum.CameraType.Custom then
 			return
 		end
@@ -1184,10 +1201,10 @@ return function(S, options)
 			side.followed, side.at_eyes = at, first
 			local eyes = at * CFrame.new(0, 1.5, 0)
 			if first then
-				set(side.camera, rec[side.camera], "CFrame", eyes)
+				set(seen, rec[seen], "CFrame", eyes)
 			else
 				local to = at * CFrame.new(0, 4, 12.5)
-				set(side.camera, rec[side.camera], "CFrame", CFrame.lookAt(to.Position, at.Position + vector.create(0, 1.5, 0)))
+				set(seen, rec[seen], "CFrame", CFrame.lookAt(to.Position, at.Position + vector.create(0, 1.5, 0)))
 			end
 		end
 	end
@@ -1244,6 +1261,7 @@ return function(S, options)
 				return
 			end
 		end
+		S.early = true
 		local early = side.early
 		side.early = {}
 		for _, item in early do
@@ -1258,6 +1276,7 @@ return function(S, options)
 			hear(side, item)
 		end
 		run_deferred()
+		S.wake(side)
 		follow(side)
 		-- Roblox may tell a player's frame as 0 seconds long (platform/roblox.md). How often isn't known, so here it is
 		-- a side's first three frames, and three more when what it drew first stands there. All lengths add up to the
@@ -1285,7 +1304,6 @@ return function(S, options)
 		now("PreSimulation", dt)
 		now("PostSimulation", dt)
 		I.run_due(side)
-		I.on(side, S.tween, side)
 		now("Heartbeat", dt)
 	end
 
@@ -1497,7 +1515,7 @@ return function(S, options)
 	-- What Roblox gives a button's `Activated`: where the pointer was.
 	local CLICK = setmetatable({
 		Position = vector.create(640, 360, 0), Delta = vector.zero,
-	}, { __type = "InputObject", __index = function(_, k)
+	}, { __type = "InputObject", rivet_own = true, __index = function(_, k)
 		if k == "UserInputType" then
 			return S.Enum.UserInputType.MouseButton1
 		elseif k == "UserInputState" then

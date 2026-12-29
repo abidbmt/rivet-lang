@@ -19,7 +19,7 @@ return function(rec)
 
 	local function world_over(i)
 		while i ~= nil do
-			if rec[i].world ~= nil then
+			if rec[i].class.is.WorldRoot then
 				return rec[i].world
 			end
 			i = rec[i].parent
@@ -46,13 +46,16 @@ return function(rec)
 		list[#list] = nil
 	end
 
+	-- What is in a `WorldModel` is in no world but that one.
 	local function each_part(i, f)
 		local r = rec[i]
 		if r.class.is.BasePart and r.class.name ~= "Terrain" then
 			f(i, r)
 		end
 		for _, k in r.kids do
-			each_part(k, f)
+			if not rec[k].class.is.WorldRoot then
+				each_part(k, f)
+			end
 		end
 	end
 
@@ -63,7 +66,7 @@ return function(rec)
 
 	-- An Instance has another parent now, with all that is in it.
 	function near.parent(i, parent)
-		if not any then
+		if not any or rec[i].class.is.WorldRoot then
 			return
 		end
 		local world = world_over(parent)

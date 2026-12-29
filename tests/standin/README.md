@@ -1,3 +1,59 @@
 # The stand-in server beside Roblox
 
-`probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `math.luau` and `math.roblox`, the same for the math of CFrame, Vector3 and Vector2, to the last digit; `calls.luau` and `calls.roblox`, the same for tweens, parts in a box, BindableEvents, collision groups, ordered data stores and BrickColors; `check.py` asks Roblox again.
+The same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and for a real one. Each `.luau` file asks, and its `.roblox` file has Roblox's answers, to which `cargo test` holds the stand-in. `python3 tests/standin/check.py`, or `check.py surface` for one of them, asks Roblox again and writes the answers.
+
+| File | What it asks |
+|---|---|
+| `probe` | A first walk through all of it |
+| `math` | CFrame, Vector3 and Vector2, to the last digit |
+| `calls` | Tweens, parts in a box, BindableEvents, collision groups, ordered data stores, BrickColors |
+| `random` | The numbers that `Random` draws for a seed, to the last digit |
+| `properties` | What properties are at the start, what they take and how far they go |
+| `order` | Who hears of a change, when and in which order |
+| `json` | What `HttpService` writes and reads |
+| `saves` | What a data store keeps |
+| `worked` | What Roblox works out itself when something else is set |
+| `types` | The data types: what they are made of, compare and say |
+| `called` | Methods called with what they don't expect |
+| `texts` | How values are written out |
+| `ground` | What `Terrain` takes and refuses |
+| `surface` | Where rays and balls meet that ground, and what it is of |
+| `games` | What scripts of real games do, asked by somebody who hadn't seen the stand-in: health, models that grow, events, joints, seats, teams |
+| `casts` | Rays, balls, blocks and overlaps at random boxes and balls |
+| `parents` | Which classes a script can't make, and which can't go into which |
+| `wakes` | Which thread wakes when, and who hears an event first |
+| `instances` | How things are made, tagged, copied, destroyed and used as keys |
+| `tweens` | Tweens that are paused, cancelled, played again and that move the same thing |
+| `library` | Luau's own library, and small systems as games write them |
+| `values` | UDim2, Color3, sequences and enums with odd arguments |
+| `letters` | Small first letters, old names and members that are locked |
+| `pivots` | Pivots, bounding boxes, scaled models, rays at their limits |
+| `screens` | What things on a screen take, and what they say when they change |
+| `services` | What services and less common classes have and do |
+| `odd` | Every kind of value into every kind of property, long rays, addresses of pictures |
+| `clones` | What `Clone` keeps |
+| `clocks` | Clocks and what a frame's time is spent on |
+| `chance` | 250 small programs thrown by dice: trees of things, events, threads, tweens |
+| `daily` | Texts, tables, errors, threads, models and the classes of every day |
+| `shops` | Casts and groups, clean-up helpers, saves, screens |
+| `turns` | Pivots, welds, copies, sums, limbs, and what was found wrong before, once more |
+| `fights` | Tools, hats, touch, damage, conveyors, grips, enums |
+| `numbers` | Every number that a class keeps: at the start, below, between and above |
+| `kinds` | Each kind of value given to each kind of method |
+| `nearest` | Which part is said first of those in a box or a ball |
+| `rigs` | What Roblox does by itself with limbs, tools, hats and body colours |
+| `ends` | Sun and moon, tags, ropes and hinges, groups |
+
+From `properties` on the stand-in may also say that it doesn't know, which is honest: a test that gets there stops with "the stand-in server can't ...". `cases.rs` counts these, and their number only goes down. In `surface`, `games`, `casts` and from `wakes` on the last digit of a number may be off by one. The files from `wakes` on begin with the lines of `head.luau`, and [otherwise.txt](otherwise.txt) says of each question that isn't held to Roblox's answer why. Each was asked twice on Roblox: what it answers otherwise the second time is no rule.
+
+**"None differs" is said of these questions only.** Whoever writes the stand-in thinks of the same things twice, once for the rule and once for the question. On 2026-12-29 all of 4,200 answers were the same, and somebody who had never seen them found about 25 wrong rules in 12 minutes, with what scripts of real games do. A second one found 40 more the same day in about 5,000 questions, and a third 19 in about 2,600. So after a larger change somebody new asks, and their questions stay here.
+
+## Known to be otherwise
+
+- An `Attachment.Orientation` differs in its fifth or sixth digit.
+- Errors say other words when a field of a value is set, and a `CFrame` can be read with a number.
+- `setfenv` isn't there.
+- Errors that Roblox raises itself have no `file:line:` before them there, and here they say where the game called. `check.py` cuts it off on both sides.
+- `v.Unit` in a plain `.luau` file stops, since Luau alone has no such member. Rivet writes the game's own as a call.
+- The test place has a Baseplate and a Camera of its own.
+- Ground is there for casts at once, and on Roblox after about half a second.

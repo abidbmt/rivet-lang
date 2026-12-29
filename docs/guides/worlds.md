@@ -155,6 +155,15 @@ test("a wall stands the next evening, and its sandbags are gone from the bag") {
     expect(Soldier.of(ana)!.bag.things["sandbag"] == 7)
 }
 
+test("shells go from a crate into a bag") {
+    let ana = await join("Ana")
+    await valley.loaded()
+    let _ = crates.put(Crate(at: Vector3(20, 0, 20), shells: 5))
+    expect(await take_shells(ana, 4) == "")
+    expect(Soldier.of(ana)!.bag.things["shell"] == 4)
+    expect(await take_shells(ana, 4) == "No crate has that many")
+}
+
 test("a wreck is gone after three evenings") {
     await valley.loaded()
     wrecked(Vector3(-40, 0, 0))
@@ -166,10 +175,11 @@ test("a wreck is gone after three evenings") {
 ```
 
 ```text
-$ rivet test
+$ rivet test my-game
 ok    a wall stands the next evening, and its sandbags are gone from the bag
+ok    shells go from a crate into a bag
 ok    a wreck is gone after three evenings
-2 tests: 2 passed, 0 failed
+3 tests: 3 passed, 0 failed
 ```
 
 ## 6. When the game changes

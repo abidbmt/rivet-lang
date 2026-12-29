@@ -262,9 +262,9 @@ fn drive(tick: int) {
 $ rivet test range --verbose
 ok    all forty, twenty times a second
       it printed:
-      sent: 9974 bytes a second to each of 1 players, most 9974, in 18.7 calls a second, over 3.2 s
-      sent most: show_trucks 9974
-      Ana's side: 16 Instances, 60 calls heard, 0 sent, 0 lost
+      sent: 9923 bytes a second to each of 1 players, most 9923, in 18.7 calls a second, over 3.2 s
+      sent most: show_trucks 9923
+      Ana's side: 17 Instances, 60 calls heard, 0 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 
@@ -337,14 +337,14 @@ end)
 $ rivet test range --verbose
 ok    all forty, twenty times a second
       it printed:
-      sent: 9978 bytes a second to each of 1 players, most 9978, in 19.1 calls a second, over 3.2 s
-      sent most: show_trucks 9978
-      Ana's side: 16 Instances, 61 calls heard, 0 sent, 0 lost
+      sent: 9926 bytes a second to each of 1 players, most 9926, in 19.0 calls a second, over 3.2 s
+      sent most: show_trucks 9926
+      Ana's side: 17 Instances, 61 calls heard, 0 sent, 0 lost
 ok    those that moved, twenty times a second
       it printed:
-      sent: 612 bytes a second to each of 1 players, most 612, in 19.1 calls a second, over 3.2 s
-      sent most: show_trucks 612
-      Ana's side: 16 Instances, 61 calls heard, 0 sent, 0 lost
+      sent: 609 bytes a second to each of 1 players, most 609, in 19.0 calls a second, over 3.2 s
+      sent most: show_trucks 609
+      Ana's side: 17 Instances, 61 calls heard, 0 sent, 0 lost
 2 tests: 2 passed, 0 failed
 ```
 

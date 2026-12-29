@@ -36,6 +36,7 @@
 | `roblox-archive-run.py` | A game built into an archive, run by Roblox from a saved version of the test place, which it then saves back |
 | `roblox-api.py` | Roblox's API for the compiler, [compiler/roblox/](../compiler/roblox/README.md) |
 | `roblox-tells.py` | Which of Roblox's properties tell when they change, asked of a real server, for `compiler/roblox/tells.txt` |
+| `roblox-values.py` | What every property of Roblox's is before a game sets it, how far it goes and what changes with it, asked of a real server in seconds, for `compiler/roblox/values.txt`; `--pairs` finds which two undo each other |
 | `traps.py` | Whether what [What Roblox doesn't tell you](../docs/guides/traps.md) says still holds, asked of a real server; `--write` dates each entry that does |
 | `studio-only.py` | Whether what Rivet warns of as Studio's alone still is: `compiler/roblox/studio-only.txt` against Roblox's posts and flags; `--new` names the betas it lacks |
 | `roblox-watch.py` | The daily watch's run on today's server: `api.txt` moved to its build, every game's checks there |

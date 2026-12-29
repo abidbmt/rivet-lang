@@ -685,14 +685,14 @@ fn every_sample_is_true(page: &Path, scratch: &Path) -> (Vec<String>, usize) {
         while let Some(n) = all.get(i + usize::from(beside))
             && n.info.first().map(String::as_str) == Some("text")
             && [
-                "$ rivet run ",
-                "$ rivet test ",
-                "$ rivet story ",
-                "$ rivet check ",
-                "$ rivet doc ",
+                "$ rivet run",
+                "$ rivet test",
+                "$ rivet story",
+                "$ rivet check",
+                "$ rivet doc",
             ]
                 .iter()
-                .any(|c| n.text.starts_with(c))
+                .any(|c| n.text.strip_prefix(c).is_some_and(|rest| rest.starts_with([' ', '\n'])))
             // A line `...` marks an excerpt of another program's run.
             && !n.text.lines().any(|l| l == "...")
         {

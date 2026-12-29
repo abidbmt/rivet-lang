@@ -747,7 +747,7 @@ return function(S, args, load_script)
 	-- What Roblox gives a button's `Activated`: where the pointer was.
 	local PRESS = setmetatable({
 		Position = vector.create(640, 360, 0), Delta = vector.zero, KeyCode = nil,
-	}, { __type = "InputObject", __index = function(_, k)
+	}, { __type = "InputObject", rivet_own = true, __index = function(_, k)
 		if k == "UserInputType" then
 			return S.Enum.UserInputType.MouseButton1
 		elseif k == "UserInputState" then
@@ -795,7 +795,7 @@ return function(S, args, load_script)
 		end
 		local moved = setmetatable({
 			Position = vector.create(640 + x, 360 + y, 0), Delta = vector.create(x, y, 0),
-		}, { __type = "InputObject", __index = function(_, k)
+		}, { __type = "InputObject", rivet_own = true, __index = function(_, k)
 			if k == "UserInputType" then
 				return S.Enum.UserInputType.MouseMovement
 			elseif k == "UserInputState" then

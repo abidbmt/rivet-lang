@@ -216,17 +216,104 @@ test("a closed door is walked round") {
 ```
 
 ```text
-$ rivet test
+$ rivet test my-game
 ok    a hundred come through the two doors
 ok    a closed door is walked round
 2 tests: 2 passed, 0 failed
+2 tests printed something: --verbose shows it
 ```
 
 ## Floors, ladders and wide ones
 
-- **A floor above:** `ways.add_floor(14, |x, z| ...)` is one more, 14 studs up. What leads up is a join: `ways.join(last_step, landing)`, from the last square of the stairs to the first upstairs.
-- **A ladder, or a wall to climb:** also a join. `long: 24` is what it is worth in studs, so that they climb only where walking round is longer. `ways.join_at(at, to)` gives its other end to who stands at it and has to go over it.
+- **A ladder, or a wall to climb:** also a join. `long: 24` is what it is worth in studs, so that they climb only where walking round is longer. `ways.join_at(at, to)` gives its other end to who stands at it and has to go over it, and `nil` to anybody else: `enemy.at = ways.join_at(enemy.at, goal) ?? enemy.at`, before `heading`.
 - **Wide ones,** a car or a giant: give them `Ways` of their own, whose `open` says no a square away from every wall.
+- **A floor above:** `add_floor` is one more, and says how high it is in the world. What leads up is a join, from the last step of the stair to the first square upstairs. A house of 16 squares by 9, with a stair that climbs to the right:
+
+```rivet,new
+use rivet.ways.{Ways}
+
+let CELL = 4
+
+-- The stair is in the middle, five squares long, with a wall on both sides and one behind its last step.
+let below = [
+    "................",
+    ".##############.",
+    ".#............#.",
+    ".#.######.....#.",
+    ".#......#.....#.",
+    ".#.######.....#.",
+    ".#..............",
+    ".##############.",
+    "................",
+]
+
+-- Nothing where there is no floor: over the whole stair, and outside.
+let above = [
+    "                ",
+    " ############## ",
+    " #............# ",
+    " #............# ",
+    " #.     ......# ",
+    " #............# ",
+    " #............# ",
+    " ############## ",
+    "                ",
+]
+
+fn letter(map: [string], x: int, z: int) -> string {
+    string.sub(map[z + 1], x + 1, x + 1)
+}
+
+fn open_above(x: int, z: int) -> bool? {
+    let what = letter(above, x, z)
+    if what == " " { nil } else { what == "." }
+}
+
+fn ways_in() -> Ways {
+    let ways = Ways.of(16, 9, CELL, |x, z| letter(below, x, z) == ".")
+    ways.add_floor(14, open_above)
+    ways.join(Vector3(7.5, 0, 4.5) * CELL, Vector3(8.5 * CELL, 14, 4.5 * CELL))
+    ways
+}
+
+let house = ways_in()
+
+fn walked(from: Vector3, to: Vector3) -> number? {
+    var at = from
+
+    for step in 1..60 * 60 {
+        if (at - to).Magnitude < 1 {
+            return step / 60
+        }
+
+        at = house.join_at(at, to) ?? at
+        at = house.slide(at, at + (house.heading(at, to) ?? return nil) * 14 / 60)
+    }
+
+    nil
+}
+
+test("from the garden up to the bed, and down again") {
+    let garden = Vector3(62, 0, 2)
+    let bed = Vector3(50, 14, 10)
+    let up = walked(garden, bed)!
+    let down = walked(bed, garden)!
+    print("{math.round(up)} seconds up, {math.round(down)} down")
+    expect(math.abs(up - down) < 1)
+}
+```
+
+```text
+$ rivet test house
+ok    from the garden up to the bed, and down again
+1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
+```
+
+  - `open` may say `nil` upstairs, where that floor isn't. False is a wall there or a closed door, and holds whoever is upstairs also where the ground floor under it is open.
+  - Down a stair one goes by `join_at`, as over a ladder, or by falling: `slide` and `push_apart` take nobody off a floor. How high somebody is on a stair, your game says.
+  - Give the places of feet. A player's `GetPivot().Position` is 3 studs over them, and at the top of a jump that counts as upstairs.
+  - The floors come before the first join. A cellar is the ground of `Ways.of`, and its height is `corner.Y`.
 
 ## What it costs
 

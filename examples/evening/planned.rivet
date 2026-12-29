@@ -269,8 +269,10 @@ test("whoever lies or crouches behind a wall is out of sight, and stands up into
     gets_off(evening)
     await task.wait(3)
     let me = who_is(ana)!
-    puts(me, metres(-236.9, 9))
-    let theirs = metres(-197, 9) + Vector3(0, 1.6 * METRE, 0)
+
+    -- Farther north a hedge stands so close behind this wall that nobody has room to lie there.
+    puts(me, metres(-236.9, 24))
+    let theirs = metres(-197, 24) + Vector3(0, 1.6 * METRE, 0)
     await task.wait(1)
     let stands = seen_from(field, theirs, me)
 
@@ -327,12 +329,15 @@ test("whoever is hit keeps down and doesn't fire for some seconds, and a mate wh
     await task.wait(numbers.fighting.shocked_for - 1)
     expect(man.shots == shots and arena.at.thing(man.id)!.near.body.crouch > 0.8)
 
-    while shot().len() < 3 {
+    -- Somebody who isn't alone, which depends on how they came.
+    let near = |falls: Trooper| evening.of_squad(1).filter(|mate| mate != falls and mate.on_foot() and (mate.at - falls.at).Magnitude < numbers.fighting.falls_beside * METRE)
+
+    while not shot().any(|one| near(one).len() > 0) {
         await task.wait(0.2)
     }
 
-    let falls = shot()[1]
-    let beside = evening.of_squad(1).filter(|mate| mate != falls and mate.on_foot() and (mate.at - falls.at).Magnitude < numbers.fighting.falls_beside * METRE)
+    let falls = shot().find(|one| near(one).len() > 0)!
+    let beside = near(falls)
     falls.struck = 0
     hurt(evening, falls, "a shot in the head", true)
     expect(beside.len() > 0 and beside.all(|mate| mate.scared > evening.clock + 1))

@@ -5,9 +5,10 @@
 //! stand-in can't give as Roblox would is a gap: the test is set aside for
 //! `--roblox`, never given another answer.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use crate::roblox::{ApiType, Member, api};
@@ -19,6 +20,19 @@ pub const SERVER: &str = include_str!("standin/server.luau");
 /// More of what a game calls: tweens, parts in a box, groups, stores.
 const CALLS: &str = include_str!("standin/calls.luau");
 const NEAR: &str = include_str!("standin/near.luau");
+const ENV: &str = include_str!("standin/env.luau");
+const GRID: &str = include_str!("standin/grid.luau");
+const BODY: &str = include_str!("standin/body.luau");
+/// What a property is at the start, takes and keeps.
+const VALUES: &str = include_str!("standin/values.luau");
+const WORKED: &str = include_str!("standin/worked.luau");
+const OTHERS: &str = include_str!("../roblox/others.txt");
+const JSON: &str = include_str!("standin/json.luau");
+const TYPES: &str = include_str!("standin/types.luau");
+const GROUND: &str = include_str!("standin/ground.luau");
+const RULES: &str = include_str!("standin/rules.luau");
+/// What of a thing grows with its model: `Beam: Width0 1 Width1 1`.
+const SCALES: &str = include_str!("../roblox/scales.txt");
 const LIMITS: &str = include_str!("standin/limits.luau");
 const TRIG: &str = include_str!("standin/trig.luau");
 
@@ -87,7 +101,7 @@ const ON_A_SCREEN: &str = "\"ScreenGui\" \"UIListLayout\" \"UIGridLayout\" \"UIT
 
 /// Luau's own libraries and tables a player's side has its own of, besides
 /// `GLOBALS`.
-const SIDE_GLOBALS: &[&str] = &["math", "_G", "shared"];
+const SIDE_GLOBALS: &[&str] = &["math"];
 
 /// The names the task's first line takes from the stand-in, in place of
 /// Roblox's globals.
@@ -143,6 +157,8 @@ const GLOBALS: &[&str] = &[
     "FloatCurveKey",
     "RotationCurveKey",
     "ValueCurveKey",
+    "getfenv",
+    "setfenv",
     "settings",
     "UserSettings",
     "stats",
@@ -151,13 +167,51 @@ const GLOBALS: &[&str] = &[
     "spawn",
     "elapsedTime",
     "version",
-    "plugin",
+    "PathWaypoint",
+    "DockWidgetPluginGuiInfo",
+    "SecurityCapabilities",
+    "PluginDrag",
+    "CellId",
+    "AdReward",
+    "printidentity",
+    "PluginManager",
+    "ypcall",
+    "ElapsedTime",
+    "Stats",
+    "Version",
+    "Wait",
+    "Delay",
+    "Spawn",
+    "Game",
+    "Workspace",
+    "utf8",
+    "_G",
+    "shared",
 ];
+
+/// Luau's own functions that Roblox's scripts have otherwise, or whose errors
+/// the stand-in looks at first. A file takes only those it names, since Luau
+/// gives it 200 locals.
+const LUAUS: &[&str] = &[
+    "pcall",
+    "xpcall",
+    "getmetatable",
+    "collectgarbage",
+    "loadstring",
+];
+
+/// What a file takes from the stand-in in place of its globals.
+fn globals_for(text: &str) -> impl Iterator<Item = &'static str> {
+    let named = LUAUS.iter().copied().filter(|g| text.contains(g));
+    GLOBALS.iter().copied().chain(named)
+}
 
 /// Classes the stand-in or the test players make whatever the program says.
 const ALWAYS: &[&str] = &[
     "DataModel",
     "Workspace",
+    "Camera",
+    "Terrain",
     "Players",
     "Lighting",
     "ReplicatedFirst",
@@ -189,12 +243,15 @@ const ALWAYS: &[&str] = &[
 /// Enums the stand-in's own defaults use, and its test players
 /// (`PlayerPresence`, `Loading` until they can play).
 const ENUMS: &[&str] = &[
+    "Axis",
+    "ContentSourceType",
     "CreateContentResult",
     "CreatorType",
     "MeshAttribute",
     "EasingDirection",
     "EasingStyle",
     "Material",
+    "NormalId",
     "PartType",
     "PlaybackState",
     "PlayerPresence",
@@ -220,8 +277,9 @@ pub fn task_file_with(
     sides: Option<&Sides>,
     head: &str,
 ) -> String {
-    let names = GLOBALS.join(", ");
-    let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    let text = with_methods(&starting(&crate::tests::task_script(module, i, false)));
+    let names: Vec<&str> = globals_for(&text).collect();
+    let values: Vec<String> = names.iter().map(|g| format!("rivet_s.{g}")).collect();
     // A random play says for itself how far its players are, and how many of
     // them have a side.
     let (to, lost, most) = match head {
@@ -270,9 +328,9 @@ pub fn task_file_with(
         _ => String::new(),
     };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{luck}{head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{luck}{head}{with}local {} = {} return rivet_s.run(function() {text}end)\n",
+        names.join(", "),
         values.join(", "),
-        with_methods(&starting(&crate::tests::task_script(module, i, false)))
     )
 }
 
@@ -361,7 +419,9 @@ fn value_before(text: &str) -> Option<usize> {
 /// sees in place of Roblox's globals, so each side has its own of every
 /// variable. The module starts on the first line, and keeps its lines.
 fn client_file(client: &crate::luau::Luau) -> String {
-    let all: Vec<&str> = GLOBALS.iter().chain(SIDE_GLOBALS).copied().collect();
+    let all: Vec<&str> = globals_for(&client.text)
+        .chain(SIDE_GLOBALS.iter().copied())
+        .collect();
     let values: Vec<String> = all.iter().map(|g| format!("rivet_s.{g}")).collect();
     format!(
         "return function(rivet_s) local rivet_require = rivet_s.rivet_require local {} = {} return (function() {}\nend)() end\n",
@@ -418,6 +478,7 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
 pub fn only_robloxs(name: &str) -> bool {
     const THERE: &[&str] = &[
         "task", "os", "typeof", "type", "print", "warn", "debug", "Vector3", "Random", "require",
+        "utf8", "_G",
     ];
     name == "script" || (GLOBALS.contains(&name) && !THERE.contains(&name))
 }
@@ -430,7 +491,7 @@ fn globals_of(text: &str) -> String {
         .collect();
     let mut names = Vec::new();
     let mut values = Vec::new();
-    for g in GLOBALS {
+    for g in GLOBALS.iter().chain(LUAUS) {
         if *g != "require" && words.contains(g) {
             names.push(*g);
             values.push(format!("rivet_g.{g}"));
@@ -554,9 +615,64 @@ return function(globals)
 end
 "#;
 
+/// What each property is before a game sets it, how far it goes and what
+/// changes with it, as Roblox's own server said (`tools/roblox-values.py`):
+/// the lines of each class, ` Size = 4 1.2 2 | 0.001..2048 > Mass`.
+fn values() -> &'static HashMap<&'static str, String> {
+    static VALUES: OnceLock<HashMap<&'static str, String>> = OnceLock::new();
+    VALUES.get_or_init(|| {
+        let mut out: HashMap<&'static str, String> = HashMap::new();
+        for line in include_str!("../roblox/values.txt").lines() {
+            if let Some((class, rest)) = line.split_once('.')
+                && !line.starts_with("--")
+            {
+                let lines = out.entry(class).or_default();
+                lines.push('\n');
+                lines.push_str(rest);
+            }
+        }
+        out
+    })
+}
+
+/// What Roblox's class has that a game may not use and the module names: an
+/// old property such as `Velocity`, or one for plugins. The stand-in server has none of them, but
+/// says so, and not that Roblox hasn't.
+fn others(class: &str, words: &BTreeSet<&str>) -> String {
+    let line = OTHERS
+        .lines()
+        .find_map(|l| l.strip_prefix(class)?.strip_prefix(": "));
+    let named: Vec<&str> = line
+        .into_iter()
+        .flat_map(|l| l.split(' '))
+        .filter(|n| {
+            // `velocity` is `Velocity`, unless there is an old one of that very name.
+            let small = n[..1].to_lowercase() + &n[1..];
+            words.contains(n) || words.contains(small.as_str())
+        })
+        .collect();
+    named.join(" ")
+}
+
+/// `:Vector3,Object?`, the kinds of value that a method takes, in the words of
+/// Roblox's messages (`tools/roblox-api.py`); nothing when it takes none.
+fn takes(class: &str, method: &str) -> &'static str {
+    static TAKES: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+    let all = TAKES.get_or_init(|| {
+        include_str!("../roblox/takes.txt")
+            .lines()
+            .filter(|l| !l.starts_with("--"))
+            .filter_map(|l| l.split_once(' '))
+            .collect()
+    });
+    all.get(format!("{class}.{method}").as_str())
+        .copied()
+        .unwrap_or("")
+}
+
 /// The classes and enums of Roblox's API that the module could use, as
-/// `data.luau`: each class with its superclass and its own members, and each
-/// enum with its items.
+/// `data.luau`: each class with its superclass, its own members and what is
+/// known of its properties (`values`), and each enum with its items.
 pub fn data(module: &str) -> String {
     let api = api();
     let mut wanted: BTreeSet<usize> = BTreeSet::new();
@@ -581,6 +697,27 @@ pub fn data(module: &str) -> String {
             add(quoted, &mut wanted);
         }
     }
+    // A service that is there from the start: `game.Chat`, and all of them for whoever looks through `game`.
+    for (at, _) in module.match_indices("game.") {
+        let word = &module[at + 5..];
+        let end = word.find(|c: char| !c.is_ascii_alphanumeric());
+        let word = &word[..end.unwrap_or(word.len())];
+        if api
+            .class_index
+            .get(word)
+            .is_some_and(|&c| api.classes[c].service)
+        {
+            add(word, &mut wanted);
+        }
+    }
+    let whole = ["game:GetChildren", "game:GetDescendants"]
+        .iter()
+        .any(|t| module.contains(t));
+    if whole {
+        for class in api.classes.iter().filter(|c| c.service) {
+            add(&class.name, &mut wanted);
+        }
+    }
     // What a call makes that no script names: an Animator's `LoadAnimation`
     // an `AnimationTrack`, TweenService's `Create` a `Tween`, and AssetService
     // a mesh and the part that wears it.
@@ -589,14 +726,30 @@ pub fn data(module: &str) -> String {
         ("TweenService", "Tween"),
         ("AssetService", "EditableMesh"),
         ("AssetService", "MeshPart"),
+        ("DataStoreService", "DataStore"),
+        ("DataStoreService", "OrderedDataStore"),
+        ("DataStoreService", "DataStoreKeyInfo"),
+        ("Tool", "Weld"),
+        ("Tool", "TouchTransmitter"),
+        ("Accoutrement", "Weld"),
+        ("Accoutrement", "TouchTransmitter"),
+        ("Accoutrement", "Vector3Value"),
     ] {
         if api.class_index.get(of).is_some_and(|c| wanted.contains(c)) {
             add(made, &mut wanted);
         }
     }
+    let words: BTreeSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     let mut out = String::from(
         "-- Roblox's API for the stand-in, written by Rivet.\nreturn {\n\tclasses = {\n",
     );
+    if whole {
+        // A script may see it, and only a plugin may use it, so `api()` leaves it out.
+        out.push_str(
+            "\t\tPlaceSettings = { \"Instance\", \" \", \"\", \"\", \"\", false, true, \"\", \"\" },\n",
+        );
+    }
+    let mut asked: BTreeSet<&str> = ENUMS.iter().copied().collect();
     for &c in &wanted {
         let class = &api.classes[c];
         let mut props = Vec::new();
@@ -607,9 +760,16 @@ pub fn data(module: &str) -> String {
         names.sort();
         for name in names {
             match &class.members[name] {
-                Member::Prop { ty, .. } => props.push(format!("{name}:{}", kind(ty))),
+                Member::Prop { ty, readonly } => {
+                    let fixed = if *readonly { "!" } else { "" };
+                    props.push(format!("{name}:{}{}{fixed}", kind(ty), type_name(ty)));
+                    let ty = if let ApiType::Optional(t) = ty { t } else { ty };
+                    if let ApiType::Enum(e) = ty {
+                        asked.insert(e);
+                    }
+                }
                 Member::Event(_) => events.push(name.clone()),
-                Member::Method(_) => methods.push(name.clone()),
+                Member::Method(_) => methods.push(format!("{name}:{}", takes(&class.name, name))),
                 Member::Callback(_) => callbacks.push(name.clone()),
             }
         }
@@ -617,7 +777,7 @@ pub fn data(module: &str) -> String {
             .superclass
             .map_or(String::new(), |s| api.classes[s].name.clone());
         out.push_str(&format!(
-            "\t\t{} = {{ \"{superclass}\", \"{}\", \"{}\", \"{}\", \"{}\", {}, {} }},\n",
+            "\t\t{} = {{ \"{superclass}\", \" {}\", \"{}\", \"{}\", \"{}\", {}, {}, [=[\n{}\n]=], \"{}\" }},\n",
             class.name,
             props.join(" "),
             events.join(" "),
@@ -625,10 +785,38 @@ pub fn data(module: &str) -> String {
             callbacks.join(" "),
             class.creatable,
             class.service,
+            values().get(class.name.as_str()).map_or("", String::as_str),
+            others(&class.name, &words),
         ));
     }
+    out.push_str("\t},\n\tscales = {\n");
+    for line in SCALES.lines().filter(|l| !l.starts_with("--")) {
+        if let Some((class, grows)) = line.split_once(": ")
+            && api
+                .class_index
+                .get(class)
+                .is_some_and(|c| wanted.contains(c))
+        {
+            out.push_str(&format!("\t\t{class} = \"{grows}\",\n"));
+        }
+    }
+    // What a script could make too, had it named it.
+    let others: Vec<&str> = (0..api.classes.len())
+        .filter(|c| api.classes[*c].creatable && !wanted.contains(c))
+        .map(|c| api.classes[c].name.as_str())
+        .collect();
+    out.push_str(&format!(
+        "\t}},\n\tothers = \" {} \",\n\ttypes = {{\n",
+        others.join(" ")
+    ));
+    // What a script may ask of each kind of value.
+    for t in &api.datatypes {
+        let all: BTreeSet<&String> = t.fields.keys().chain(t.methods.keys()).collect();
+        let all: Vec<&str> = all.iter().map(|m| m.as_str()).collect();
+        out.push_str(&format!("\t\t{} = \" {} \",\n", t.name, all.join(" ")));
+    }
     out.push_str("\t},\n\tenums = {\n");
-    let mut enums: BTreeSet<&str> = ENUMS.iter().copied().collect();
+    let mut enums = asked;
     for part in module.split("Enum.").skip(1) {
         let name: String = part
             .chars()
@@ -637,6 +825,14 @@ pub fn data(module: &str) -> String {
         if let Some(&e) = api.enum_index.get(&name) {
             enums.insert(&api.enums[e].name);
         }
+    }
+    // A script may name a Humanoid's state by its text.
+    if api
+        .class_index
+        .get("Humanoid")
+        .is_some_and(|c| wanted.contains(c))
+    {
+        enums.insert("HumanoidStateType");
     }
     // A prompt says its keys and its look in enums the code may not name.
     if api
@@ -658,14 +854,28 @@ pub fn data(module: &str) -> String {
         let Some(&e) = api.enum_index.get(name) else {
             continue;
         };
-        let items: Vec<String> = api.enums[e]
+        let mut items: Vec<String> = api.enums[e]
             .items
             .iter()
-            .map(|(item, value)| format!("{item} = {value}"))
+            .map(|(item, value)| format!("{item}={value}"))
             .collect();
-        out.push_str(&format!("\t\t{name} = {{ {} }},\n", items.join(", ")));
+        // Its old items, which Roblox still has.
+        let old = format!("Enum.{name}: ");
+        items.extend(
+            OTHERS
+                .lines()
+                .find_map(|l| l.strip_prefix(&old))
+                .map(String::from),
+        );
+        out.push_str(&format!("\t\t{name} = \"{}\",\n", items.join(" ")));
     }
-    out.push_str("\t},\n}\n");
+    out.push_str("\t},\n");
+    out.push_str(&format!("\tglobals = \" {} \",\n", GLOBALS.join(" ")));
+    // Whoever asks for the parts in a place gets them in an order that only a world watched from the start knows.
+    if module.contains("GetPartBounds") {
+        out.push_str("\tfinds = true,\n");
+    }
+    out.push_str("}\n");
     out
 }
 
@@ -684,19 +894,63 @@ fn kind(ty: &ApiType) -> char {
     }
 }
 
+/// One of the server's own files: the one built in, or that of the folder
+/// `RIVET_STANDIN` names, so a change to the server is tried without building
+/// Rivet again.
+pub fn own(name: &str, built_in: &str) -> String {
+    std::env::var_os("RIVET_STANDIN")
+        .and_then(|dir| std::fs::read_to_string(Path::new(&dir).join(name)).ok())
+        .unwrap_or_else(|| built_in.to_string())
+}
+
+/// A property's type as Roblox's errors and `typeof` name it, near enough for
+/// `values.luau`, which knows the few that differ.
+fn type_name(ty: &ApiType) -> String {
+    match ty {
+        ApiType::Number => "number".to_string(),
+        ApiType::Int => "int".to_string(),
+        ApiType::Bool => "bool".to_string(),
+        ApiType::String => "string".to_string(),
+        ApiType::Named(n) => n.clone(),
+        ApiType::Enum(n) => format!("Enum.{n}"),
+        ApiType::Optional(inner) => type_name(inner),
+        _ => "any".to_string(),
+    }
+}
+
 /// Writes the server's own files in `dir`.
 fn write_server(dir: &Path) -> std::io::Result<()> {
-    std::fs::write(dir.join("server.luau"), SERVER)?;
-    std::fs::write(dir.join("near.luau"), NEAR)?;
-    std::fs::write(dir.join("limits.luau"), LIMITS)?;
-    std::fs::write(dir.join("trig.luau"), TRIG)?;
-    std::fs::write(dir.join("calls.luau"), CALLS)
+    for (name, text) in [
+        ("server.luau", SERVER),
+        ("near.luau", NEAR),
+        ("env.luau", ENV),
+        ("grid.luau", GRID),
+        ("body.luau", BODY),
+        ("values.luau", VALUES),
+        ("worked.luau", WORKED),
+        ("json.luau", JSON),
+        ("types.luau", TYPES),
+        ("limits.luau", LIMITS),
+        ("trig.luau", TRIG),
+        ("calls.luau", CALLS),
+        ("ground.luau", GROUND),
+        ("rules.luau", RULES),
+    ] {
+        std::fs::write(dir.join(name), own(name, text))?;
+    }
+    Ok(())
 }
 
 /// Runs a Luau file on the stand-in as a Luau execution task runs on a real
 /// server, and gives what it printed.
 pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
     run_file_using(text, "", "", &[], luau)
+}
+
+/// `run_file` for a file of questions: what this server can't do is an error
+/// that a `pcall` catches, "the stand-in server …", and the file goes on.
+pub fn ask_file(text: &str, luau: &Path) -> Result<String, String> {
+    run_file_using(text, "rivet_s.asking = true ", "", &[], luau)
 }
 
 /// `run_file`, with Luau that runs before the task (`head`), the names of
@@ -715,10 +969,11 @@ fn run_file_using(
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let names = GLOBALS.join(", ");
-    let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    let names: Vec<&str> = globals_for(text).collect();
+    let values: Vec<String> = names.iter().map(|g| format!("rivet_s.{g}")).collect();
     let task = format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {names} = {} return rivet_s.run(function() {}\nend)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {} = {} return rivet_s.run(function() {}\nend)\n",
+        names.join(", "),
         values.join(", "),
         with_methods(text)
     );
@@ -734,8 +989,11 @@ fn run_file_using(
         .and_then(|()| std::fs::write(dir.join("task.luau"), task))
         .map_err(|e| e.to_string())
         .and_then(|()| {
+            // As Roblox's servers run it, where a short function called from one place leaves no line of its own, unless
+            // the script asks for `getfenv`.
+            let fast = !text.contains("getfenv") && !text.contains("setfenv");
             Command::new(luau)
-                .arg("task.luau")
+                .args([if fast { "-O2" } else { "-O1" }, "task.luau"])
                 .current_dir(&dir)
                 .output()
                 .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
@@ -826,7 +1084,7 @@ pub fn write_files(
         write("kept.luau", &kept)?;
     }
     if let Some(sides) = sides {
-        write("players.luau", PLAYERS)?;
+        write("players.luau", &own("players.luau", PLAYERS))?;
         uses.push('\n');
         uses.push_str(ON_A_SIDE);
         if let Some(client) = sides.client {
@@ -1016,7 +1274,7 @@ pub fn lacks(
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let written = write_server(&dir).and_then(|()| {
         [
-            ("players.luau", PLAYERS),
+            ("players.luau", &own("players.luau", PLAYERS)),
             ("data.luau", &data(&classes)),
             ("task.luau", &task),
         ]
@@ -1118,6 +1376,10 @@ fn take_notes(text: &str) -> (String, Vec<String>, bool) {
 
 /// What a Roblox `Vector3` has (`server.luau`, `VECTOR`).
 const VECTOR: &[&str] = &[
+    "magnitude",
+    "unit",
+    "lerp",
+    "isClose",
     "Magnitude",
     "Unit",
     "Abs",
@@ -1283,9 +1545,9 @@ pub fn stories(
     pictures: bool,
 ) -> Result<Vec<Shown>, String> {
     let mut beside = vec![
-        ("screen.luau".to_string(), SCREEN.to_string()),
-        ("letters.luau".to_string(), LETTERS.to_string()),
-        ("shown.luau".to_string(), SHOWN.to_string()),
+        ("screen.luau".to_string(), own("screen.luau", SCREEN)),
+        ("letters.luau".to_string(), own("letters.luau", LETTERS)),
+        ("shown.luau".to_string(), own("shown.luau", SHOWN)),
     ];
     let mut uses = format!("{ON_A_SIDE}{ON_A_SCREEN}");
     let mut find = "";

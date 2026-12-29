@@ -33,6 +33,21 @@ The version is left out when the dump is of the build the docs name. A member a 
 
 `rollouts.txt` comes from the same dump: every switch for a change Roblox rolls out, a service's property of type `Enum.RolloutState` that a place file holds, whether or not a script may read it. `rivet test --roblox --next` turns on each one the test place leaves at `Default` (`src/next.rs`).
 
+`values.txt` is what each property of every class is before a game sets it, for Rivet's own test server (`src/standin/values.luau`). `python3 tools/roblox-values.py` asks a real server for all of it in one run of a few seconds and writes it; nobody edits it by hand. A line reads:
+
+```
+Beam.Segments = 10 | int 1..1000
+DragDetector.Orientation = -0 180 90 | ? > Axis SecondaryAxis WorldAxis ~ SecondaryAxis- Axis- Orientation
+```
+
+After `=` is the value of a new one, by the property's type. After `|` is what Roblox keeps a number as (`int`, `int64`, `float`), and how far it goes: a larger one becomes the largest. `?` stands for one that isn't kept as it was given in a way the tool can't tell, so a game that reads it back stops there with a gap. After `>` are the properties that change with it, and after `~` who hears of it, in Roblox's order; a name with a `-` is told by `Changed` alone. `--pairs` prints which two properties undo each other, for `src/standin/worked.luau`, where such things are written by hand.
+
+`takes.txt` lists what each method takes, in the words that Roblox's own errors use, such as `CoordinateFrame` for a CFrame, with a `?` behind what may be left out. The test server makes what a game gives into those kinds as Roblox does, or stops with Roblox's error (`src/standin/types.luau`). `tools/roblox-api.py` writes it with `api.txt`.
+
+`scales.txt` says what grows with a model that is scaled, asked of a real server by `tools/roblox-values.py` too: for each class its properties and the power of the scale, so `Width0 1` twice as large in a model twice as large.
+
+`others.txt` lists what the dump has and a game may not use: old names, and what only a Studio plugin or Roblox itself may. The test server says of one that it can't, and not that there is no such member. What isn't scriptable stays out: Roblox says that there is no such member. The old names of enums' items are there too (`Blacklist>Exclude`), since Roblox still takes them. `tools/roblox-api.py` writes it with `api.txt`.
+
 ## What it keeps, and how it types
 
 - What a game script may use, and what only a Studio plugin may (PluginSecurity), its line ending in ` plugin`: the compiler reads those only for a plugin (`roblox::plugin_base`). A property a game may read and a plugin may also set ends in ` plugin-set`. No member that needs Roblox's own security, nothing deprecated, nothing not scriptable. `PlaceSettings` is marked ` plugin` whole, though the dump lets any script use it: its docs ask for `PluginOrOpenCloud`, and a Script on a server gets nil (`NOT_A_GAMES` in the tool; Roblox 0.751.0.7511604, 2026-12-24).

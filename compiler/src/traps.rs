@@ -317,12 +317,31 @@ fn of_blocks(said: &str) -> Vec<String> {
         });
         lines.collect()
     };
+    // Too long is what it was asked to be on the side that made it.
+    let mut all = of_long(said);
     let player = of(true);
-    if player.contains(&"RIVET-DONE") {
+    all.extend(if player.contains(&"RIVET-DONE") {
         of_look(&player)
     } else {
         of_look(&of(false))
-    }
+    });
+    all
+}
+
+/// The blocks that Roblox makes shorter than they were asked to be.
+fn of_long(said: &str) -> Vec<String> {
+    let mut told = std::collections::HashSet::new();
+    let lines = said.lines().filter_map(|l| {
+        let (long, name) = l[l.find("RIVET-LONG\t")? + 11..].split_once('\t')?;
+        let long: f64 = long.parse().ok()?;
+        told.insert(name).then(|| {
+            format!(
+                "warning: `{name}` is asked to be {} studs long, and Roblox makes it 2,048 without a word\n  help: put blocks of 2,048 studs or less side by side\n",
+                crate::tests::thousands(long.round() as u64)
+            )
+        })
+    });
+    lines.collect()
 }
 
 /// The player who joins to look.
@@ -365,17 +384,6 @@ fn of_look(lines: &[&str]) -> Vec<String> {
         return Vec::new();
     };
     let mut out = Vec::new();
-    let mut told = std::collections::HashSet::new();
-    for b in &last {
-        let long = b.at[12..].iter().fold(0.0f64, |a, v| a.max(*v));
-        if long > LONGEST && told.insert(b.name.as_str()) {
-            out.push(format!(
-                "warning: `{}` is asked to be {} studs long, and Roblox makes it 2,048 without a word\n  help: put blocks of 2,048 studs or less side by side\n",
-                b.name,
-                crate::tests::thousands(long.round() as u64)
-            ));
-        }
-    }
     // One that moves is somewhere else in the next frame.
     let before = looks.pop().unwrap_or_default();
     let places: std::collections::HashSet<Vec<u64>> = before.iter().map(place_of).collect();

@@ -919,7 +919,7 @@ impl Built {
         let write = |name: &str, text: &str| {
             std::fs::write(dir.join(name), text).map_err(|e| e.to_string())
         };
-        write("random.luau", PLAY)?;
+        write("random.luau", &crate::standin::own("random.luau", PLAY))?;
         if client.is_some() {
             let text =
                 std::fs::read_to_string(dir.join("client.luau")).map_err(|e| e.to_string())?;

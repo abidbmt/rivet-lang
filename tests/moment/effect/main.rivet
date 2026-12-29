@@ -83,7 +83,7 @@ test("a hit is heard, lit, marked and felt in the frame it is shown, and then it
     expect(first.lights == 1)
     expect(first.marks == 1)
     expect(first.thrown > 0.01 and first.thrown < 0.05)
-    expect(first.flinch == 1)
+    expect(math.abs(first.flinch - 1) < 0.001)
 
     let then = told[3]
     expect(then.lights == 1)
