@@ -499,6 +499,88 @@ test("who sits in a car goes with it when it drives out of reach") {
     expect(alone == 0 and r.screen.at.thing(who.id) == nil)
 }
 
+test("who gets into a car that is too far away to be known stays in the picture") {
+    let ana = await join("Ana")
+
+    -- `acts` is the car that one sits in.
+    let make = || {
+        let made = rules(|_, _| {})
+        made.reach = 50
+        made.kind = |one| if one.near.acts > 0 { .Rider(one.near.acts) } else { .Together }
+        made.place = |one| if one.near.acts > 0 { CFrame(0, 2, 0) } else { CFrame(one.near.x, 0, 0) }
+        made
+    }
+
+    var alone = 0
+
+    -- The server looks round at every fifteenth step.
+    for wait in 1..15 {
+        let r = rig(ana, make)
+        let _ = r.server.add(ana)
+        let who = r.server.add()
+        let car = r.server.add()
+        who.near.x = 45
+        car.near.x = 53
+        r.run(100 + wait)
+        expect(r.screen.at.thing(who.id) != nil and r.screen.at.thing(car.id) == nil)
+        who.near.acts = car.id
+
+        for _ in 1..60 {
+            r.run(1)
+            let there = r.screen.at.thing(who.id)
+            alone += if there == nil or r.screen.place(there) == nil { 1 } else { 0 }
+        }
+
+        expect(r.screen.at.thing(car.id) != nil)
+    }
+
+    print("not to be seen for {alone} of 900 frames")
+    expect(alone == 0)
+}
+
+test("a car that turns into a person stands where it stopped") {
+    let ana = await join("Ana")
+
+    -- It drives until `acts` says that it is somebody.
+    let make = || {
+        let made = rules(|one, _| { one.near.x += if one.player == nil and one.near.acts == 0 { 1 } else { 0 } })
+        made.kind = |one| if one.player == nil and one.near.acts == 0 { .Vehicle } else { .Person }
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    r.run(120)
+    car.near.acts = 1
+    r.run(120)
+
+    let there = r.screen.at.thing(car.id)!
+    let drawn = r.screen.place(there)?.X ?? 0
+    print("it stands at {car.near.x}, and on her screen at {there.near.x}, looks as at {r.screen.near(there).x}, drawn at {drawn}")
+    expect(there.near.x == car.near.x and r.screen.near(there).x == car.near.x and math.abs(drawn - car.near.x) < 0.01)
+}
+
+test("a clock that goes on by many steps at once leaves nothing behind") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(200)
+
+    -- Her machine stands still for a second and a third, so the rest of a frame is more than it catches up on.
+    for _ in 1..80 {
+        r.server.turn()
+        r.wire.now += 1 / 60
+    }
+
+    r.screen.frame(80 / 60)
+    r.run(200)
+    let kept = r.screen.own()!.track.memories.len()
+    print("{kept} steps of her own thing are kept")
+    expect(kept <= 150)
+}
+
 test("a game says who is in sight: a car behind a hill is told to nobody, nor who sits in it") {
     let ana = await join("Ana")
     let asked: [int: int] = [:]
@@ -1812,4 +1894,36 @@ test("what every screen runs sees each other as they were before the step, which
     let ahead = r.screen.at.tick - r.server.at.tick
     print("the server has {hers.near.x}, and her screen, {ahead} steps ahead, {r.own().x}")
     expect(r.own().x == hers.near.x + ahead)
+}
+
+test("a server that stood still makes up for it, unless its steps take too long, and nobody is put back") {
+    let ana = await join("Ana")
+
+    for (frames, takes) in [(12, 0.001), (20, 0.001), (50, 0.001), (20, 0.01)] {
+        let r = rig(ana)
+        let one = r.server.add(ana)
+        r.run(200)
+        r.screen.hands.lean = 1
+        r.run(60)
+        r.server.time = r.server.at.tick / 60
+        r.server.takes = takes
+        let backs = r.screen.backs
+        let (was, x) = (one.near.x, r.own().x)
+        var off = 0.0
+
+        for n in 1..frames + 60 {
+            r.wire.deliver(r.wire.now + 1 / 60)
+
+            if n > frames {
+                r.server.frame(if n == frames + 1 { n / 60 } else { 1 / 60 })
+            }
+
+            r.screen.frame(1 / 60)
+            off = if n > frames + 20 { math.max(off, math.abs(r.own().x - x - n)) } else { 0 }
+        }
+
+        let did = one.near.x - was
+        print("after {frames} frames the server did {did} of her {frames + 60} steps, and her screen was off by {off} and went back {r.screen.backs - backs} times")
+        expect(if takes < 0.005 { did == frames + 60 and off <= 1 and r.screen.backs == backs } else { did < frames + 55 })
+    }
 }

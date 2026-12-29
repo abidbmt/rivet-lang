@@ -181,9 +181,14 @@ MISTAKES = [
     ('a screen says nothing of who left it','            for told in self.at.when_gone {\n                spawn { told(thing) }\n            }\n',''),
     ('what was sent before her machine stood still counts','            self.doubted = 0\n            self.first = self.at.tick + 1\n','            self.doubted = self.at.tick\n'),
     ('a slow machine stands still at every frame',' > TOO_EARLY + self.stride and',' > TOO_EARLY and'),
-    ('what waited for the server came early',' and now != self.stood {',' {'),
-    ('what came while the server stood still counts','            for viewer in self.viewers {\n                viewer.margin = UNHEARD\n            }\n',''),
+    ('what waited for the server came early',' and now > self.stood {',' {'),
+    ('what came while the server stood still counts','            for viewer in self.viewers {\n                viewer.margin = UNHEARD\n            }\n','            let _ = self\n'),
     ('a machine that stood still is a slow one','math.min(due, 10) - self.stride','due - self.stride'),
+    ('what carries one is looked for later','                        self.added.push(thing)\n                    }','                        let _ = thing\n                    }'),
+    ('a jump leaves its steps behind','                thing.track.memories.remove(tick)\n            }','                let _ = thing\n            }'),
+    ('a car drives on as somebody','            track.shows = -1\n            self.runs.remove(thing.id)\n        }\n\n        if track.runs_on {','            track.shows = -1\n        }\n\n        if track.runs_on {'),
+    ('a hang is not made up for','self.takes * RATE < SPARE','false'),
+    ('made up for however slow','self.takes * RATE < SPARE','true'),
 ]
 
 

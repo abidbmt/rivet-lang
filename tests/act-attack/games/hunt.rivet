@@ -245,6 +245,10 @@ struct Game {
     -- At which steps whose things waited for their hands, by ten times the step and who, and how often a screen's own
     -- things were looked at in the calm, and couldn't be since they waited.
     waited: [int: bool] = [:]
+
+    -- What was told of a thing at the end of a step that it hadn't done yet, by a hundred times the step and its id. It
+    -- did it at the start of the next one, before `shots` has that step.
+    late: [int: Near] = [:]
     known: [int] = [0, 0, 0]
     unknown: [int] = [0, 0, 0]
     calm: bool = false
@@ -569,6 +573,16 @@ struct Game {
         }
     }
 
+    fn after(self, tick: int) {
+        let server = self.world.server
+
+        for one in server.at.things() {
+            if self.calm and (server.viewer_of(one.player)?.ran ?? tick) < tick {
+                self.late[tick * 100 + one.id] = whole(one.near)
+            }
+        }
+    }
+
     fn drawn(self, seat: Sitter) {
         let screen = seat.screen
         let clock = self.clocks[who_is(self, seat)]
@@ -812,7 +826,7 @@ fn check_frame(game: Game, frame: Frame) {
             let told = game.shot_of(it.shows, it.id)
 
             if let told = told {
-                if let found = apart(told.near, it.near) {
+                if let found = apart(game.late[it.shows * 100 + it.id] ?? told.near, it.near) {
                     game.fault("another's near is wrong: {it.id}{found} at {it.shows}, player {frame.who}")
                 }
             }
@@ -1119,6 +1133,7 @@ pub fn play(plan: Plan, players: [Player]) -> string? {
     world.wire()
     world.drawn = |seat| game.drawn(seat)
     server.before = |tick| game.before(tick)
+    server.after.push(|tick| game.after(tick))
 
     set_within(|one| {
         for (id, to) in game.due {
