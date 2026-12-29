@@ -16,8 +16,10 @@
                                                                  other, and those that anybody would feel as a stutter
 
 Whoever sits at the app opens the private place once and takes a picture of the window at each `PICTURE NOW`, and one of
-the table at the end of each game. Nobody presses a key. The places are `$RIVET_SCRATCH_PLACE_ID`'s, or the one named
-`scratch` in tools/roblox-test-place.json: private, and never a game that anybody else plays.
+the table at the end of each game. Nobody presses a key. A line in the app's own log that begins with `Failed to load` means
+that players see something else than Studio shows: the numbers of that game don't count until it is gone. The places are
+`$RIVET_SCRATCH_PLACE_ID`'s, or the one named `scratch` in tools/roblox-test-place.json: private, and never a game that
+anybody else plays.
 
 **It starts Roblox with the owner's account, so it waits for their yes, each time.**
 """
@@ -137,14 +139,14 @@ def private():
 def written(key):
     """What the game's server wrote down, or None."""
     task = os.path.join(places.CACHE, "app", "read.luau")
+    # A task prints 100,000 letters in one line and leaves out the rest, and a game's every frame is more than that.
     with open(task, "w") as f:
         f.write('local all = game:GetService("DataStoreService"):GetDataStore("measured in the app"):GetAsync('
-                f'{json.dumps(key)})\nprint("MEASURED " .. (all or "nothing"))\n')
+                f'{json.dumps(key)})\nif all then\n\tfor at = 1, #all, 50000 do\n'
+                '\t\tprint("MEASURED " .. string.sub(all, at, at + 49999) .. "|")\n\tend\nend\n')
     ran = subprocess.run([sys.executable, os.path.join(TOOLS, "roblox-run.py"), task], capture_output=True, text=True)
-    for line in ran.stdout.splitlines():
-        if line.startswith("MEASURED ") and line != "MEASURED nothing":
-            return json.loads(line.removeprefix("MEASURED "))
-    return None
+    pieces = [line.removeprefix("MEASURED ")[:-1] for line in ran.stdout.splitlines() if line.startswith("MEASURED ")]
+    return json.loads("".join(pieces)) if pieces else None
 
 
 def go(out):

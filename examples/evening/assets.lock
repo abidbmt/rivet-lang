@@ -4,3 +4,287 @@
 file = "art/truck.glb"
 hash = "e21572a221135a53bf40dcacd7eaceb5936470e37a111e38e721847b22435ea6"
 id = 104100586918307
+
+[[pack]]
+id = 140357463971074
+of = "surface"
+alpha = 0
+color = 74363536257254
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 91064951389273
+of = "surface"
+alpha = 0
+color = 75849830938219
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 135738928640132
+of = "surface"
+alpha = 0
+color = 84214308804787
+normal = 98932473285809
+metalness = 98071937882940
+roughness = 90726254311281
+
+[[pack]]
+id = 106010433495307
+of = "surface"
+alpha = 0
+color = 86749045747933
+normal = 108809944876557
+metalness = 124960065183807
+roughness = 78749626609417
+
+[[pack]]
+id = 108166038997534
+of = "surface"
+alpha = 0
+color = 87912500112916
+normal = 133335392047657
+metalness = 97707836447888
+roughness = 84948757935130
+
+[[pack]]
+id = 90772786875659
+of = "surface"
+alpha = 0
+color = 89444004658834
+normal = 91395826094473
+metalness = 90324645159294
+roughness = 132175236870529
+
+[[pack]]
+id = 79720510927226
+of = "surface"
+alpha = 0
+color = 91155576290047
+normal = 80983057553585
+metalness = 109078095048062
+roughness = 130987870098590
+
+[[pack]]
+id = 100607998591223
+of = "surface"
+alpha = 0
+color = 94150103025927
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 119276223645403
+of = "surface"
+alpha = 0
+color = 96343452846843
+normal = 105100277333931
+metalness = 102466425169007
+roughness = 123504256632928
+
+[[pack]]
+id = 121744385228782
+of = "surface"
+alpha = 0
+color = 99302492916854
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 127313251558128
+of = "surface"
+alpha = 0
+color = 100069763661633
+normal = 92863900739262
+metalness = 94011562224833
+roughness = 123890027881200
+
+[[pack]]
+id = 78050315633052
+of = "surface"
+alpha = 0
+color = 107089021616229
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 79176523947927
+of = "surface"
+alpha = 0
+color = 108885968808816
+normal = 73639943843295
+metalness = 117758580299974
+roughness = 127293013796384
+
+[[pack]]
+id = 108187723066631
+of = "surface"
+alpha = 0
+color = 109375206060072
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 126403322248586
+of = "surface"
+alpha = 0
+color = 116509622389510
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 136677920280271
+of = "surface"
+alpha = 0
+color = 125014639214751
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 105921895431089
+of = "surface"
+alpha = 0
+color = 126498158225711
+normal = 84690876146085
+metalness = 129128885073220
+roughness = 79012202995502
+
+[[pack]]
+id = 103983032446184
+of = "surface"
+alpha = 0
+color = 128072393899688
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 105682935872416
+of = "surface"
+alpha = 0
+color = 135621953949970
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 118767420374439
+of = "surface"
+alpha = 0
+color = 138450079904954
+normal = 102873776023450
+metalness = 86445585821414
+roughness = 83828869720137
+
+[[pack]]
+id = 136902184332721
+of = "surface"
+alpha = 0
+color = 138569540567116
+normal = 76864391820608
+metalness = 95258347249850
+roughness = 118365780962107
+
+[[pack]]
+id = 102663942388097
+of = "surface"
+alpha = 1
+color = 78825810542134
+metalness = 127605261779112
+roughness = 101872661847370
+
+[[pack]]
+id = 140684697599711
+of = "surface"
+alpha = 1
+color = 87431645904854
+metalness = 138956941222656
+roughness = 138956941222656
+
+[[pack]]
+id = 118326347027091
+of = "surface"
+alpha = 1
+color = 92518929116627
+normal = 93934827596823
+metalness = 97747992198793
+roughness = 137697781037307
+
+[[pack]]
+id = 111183169452743
+of = "surface"
+alpha = 1
+color = 103591278597236
+metalness = 126926291120919
+roughness = 126926291120919
+
+[[pack]]
+id = 76500744008605
+of = "surface"
+alpha = 1
+color = 113979377383472
+metalness = 126926291120919
+roughness = 126926291120919
+
+[[pack]]
+id = 88430485286883
+of = "surface"
+alpha = 1
+color = 118850633067539
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 84652067316419
+of = "surface"
+alpha = 1
+color = 122674655385620
+metalness = 112691180776246
+roughness = 101872661847370
+
+[[pack]]
+id = 90907378776803
+of = "surface"
+alpha = 1
+color = 122674655385620
+metalness = 127605261779112
+roughness = 101872661847370
+
+[[pack]]
+id = 74067090387178
+of = "surface"
+alpha = 1
+color = 125727563362147
+metalness = 126926291120919
+roughness = 126926291120919
+
+[[pack]]
+id = 114266986265282
+of = "surface"
+alpha = 1
+color = 127367531668498
+metalness = 138956941222656
+roughness = 138956941222656
+
+[[pack]]
+id = 98958932706256
+of = "surface"
+alpha = 1
+color = 128244213834534
+metalness = 112691180776246
+roughness = 101872661847370
+
+[[pack]]
+id = 132801980542274
+of = "surface"
+alpha = 1
+color = 128244213834534
+metalness = 127605261779112
+roughness = 101872661847370
+
+[[pack]]
+id = 116530047272330
+of = "material"
+alpha = 3
+color = 137373891965377
+normal = 128265107346184
+roughness = 84613275665116

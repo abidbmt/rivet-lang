@@ -22,10 +22,11 @@ pub mod found;
 pub mod glb;
 pub mod lock;
 pub mod model;
+pub mod packs;
 mod roblox;
 pub mod view;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -802,6 +803,7 @@ fn upload_all(dir: &Path, place: u64, said: &mut String) -> Result<(), String> {
         }
         lock::change(dir, &mut locks[0].lock, |l| l.meshes.extend(counts))?;
     }
+    said.push_str(&pack_up(dir, place, &found, &kept, &mut locks, creator)?);
     let most = patience(40).min(Duration::from_secs(40));
     let asked = ask(dir, &mut locks, false, most, &in_game);
     said.push_str(asked.as_deref().unwrap_or(""));
@@ -816,6 +818,97 @@ fn upload_all(dir: &Path, place: u64, said: &mut String) -> Result<(), String> {
         *said = format!("{which} {ALREADY}");
     }
     Ok(())
+}
+
+/// Makes the texture pack of each material in the place that has none
+/// (`packs`). It goes into the lock of the package that the material is from,
+/// so the next game that uses it makes nothing.
+fn pack_up(
+    dir: &Path,
+    place: u64,
+    found: &Found,
+    kept: &[Kept],
+    locks: &mut [Held],
+    creator: Option<(String, String)>,
+) -> Result<String, String> {
+    let mut dom = crate::project::place_now(dir)?;
+    let missing = packs::fill(&mut dom, &packs::known(dir)?);
+    if missing.is_empty() {
+        return Ok(String::new());
+    }
+    let who = match creator {
+        Some(c) => c,
+        None => creator_of(place)?,
+    };
+    // Which packs each package's own files need.
+    let mut theirs: HashMap<&str, HashSet<packs::Pack>> = HashMap::new();
+    for (path, file) in &found.files {
+        if let Some(Holds::Roblox(dom, _)) = file.as_deref().map(|f| &f.holds) {
+            let at = found.keeper(path).0;
+            theirs.entry(at).or_default().extend(packs::needed(dom));
+        }
+    }
+    for k in kept {
+        let from = k.file.strip_prefix(dir).unwrap_or(&k.file);
+        let at = found
+            .keeper(&from.to_string_lossy().replace('\\', "/"))
+            .0
+            .to_string();
+        if let Some(h) = locks.iter().find(|h| h.at == at) {
+            theirs
+                .entry(h.at)
+                .or_default()
+                .extend(packs::needed(&k.dom));
+        }
+    }
+    let home = |pack: &packs::Pack| {
+        let holds = |h: &&Held| {
+            let ids = h.lock.files.iter().filter_map(|l| l.id);
+            !h.copy
+                && (theirs.get(h.at).is_some_and(|t| t.contains(pack))
+                    || ids.into_iter().any(|id| pack.maps.contains(&Some(id))))
+        };
+        // A package's first: the game may show the same pictures itself.
+        locks.iter().rposition(|h| holds(&h)).unwrap_or(0)
+    };
+    let homes: Vec<usize> = missing.keys().map(home).collect();
+    let all: Vec<(&packs::Pack, usize)> = missing.keys().zip(homes).collect();
+    let mut wrong = None;
+    let mut made = 0;
+    // A few at a time: Roblox takes some seconds for each.
+    for some in all.chunks(6) {
+        let ids: Vec<_> = std::thread::scope(|s| {
+            let sent = some
+                .iter()
+                .map(|(pack, _)| s.spawn(|| roblox::send_pack(pack, &who)));
+            let sent: Vec<_> = sent.collect();
+            sent.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        for ((pack, at), id) in some.iter().zip(ids) {
+            match id {
+                Ok(id) => {
+                    let held = &mut locks[*at];
+                    lock::change(&dir.join(held.at), &mut held.lock, |l| {
+                        l.packs.insert((*pack).clone(), id);
+                    })?;
+                    made += 1;
+                }
+                Err(e) => wrong = Some(e),
+            }
+        }
+        if wrong.is_some() {
+            break;
+        }
+    }
+    let said = match made {
+        0 => String::new(),
+        1 => "made the texture pack of a material\n".into(),
+        n => format!("made the texture packs of {n} materials\n"),
+    };
+    match wrong {
+        Some(e) => Err(format!("{said}{e}")),
+        None => Ok(said),
+    }
 }
 
 /// `Err` when Roblox refused a file that the game names now, under this name

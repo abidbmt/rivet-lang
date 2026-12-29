@@ -788,3 +788,194 @@ triangles = 12
 [[mesh]]
 id = 140484735969156
 triangles = 62
+
+[[pack]]
+id = 74655349085169
+of = "surface"
+alpha = 0
+color = 84214308804787
+normal = 98932473285809
+metalness = 98071937882940
+roughness = 90726254311281
+
+[[pack]]
+id = 128655522719990
+of = "surface"
+alpha = 0
+color = 87912500112916
+normal = 133335392047657
+metalness = 97707836447888
+roughness = 84948757935130
+
+[[pack]]
+id = 134606667768963
+of = "surface"
+alpha = 0
+color = 89444004658834
+normal = 91395826094473
+metalness = 90324645159294
+roughness = 132175236870529
+
+[[pack]]
+id = 130257176658396
+of = "surface"
+alpha = 0
+color = 91155576290047
+normal = 80983057553585
+metalness = 109078095048062
+roughness = 130987870098590
+
+[[pack]]
+id = 100513018047097
+of = "surface"
+alpha = 0
+color = 96343452846843
+normal = 105100277333931
+metalness = 102466425169007
+roughness = 123504256632928
+
+[[pack]]
+id = 98688168393063
+of = "surface"
+alpha = 0
+color = 100069763661633
+normal = 92863900739262
+metalness = 94011562224833
+roughness = 123890027881200
+
+[[pack]]
+id = 107466562082513
+of = "surface"
+alpha = 0
+color = 108885968808816
+normal = 73639943843295
+metalness = 117758580299974
+roughness = 127293013796384
+
+[[pack]]
+id = 129331307533195
+of = "surface"
+alpha = 0
+color = 112626111793344
+normal = 122124363864666
+roughness = 125843258325305
+
+[[pack]]
+id = 110308786975086
+of = "surface"
+alpha = 0
+color = 114253256124998
+normal = 111955479797205
+metalness = 99796037033765
+roughness = 107895005716761
+
+[[pack]]
+id = 90521576343984
+of = "surface"
+alpha = 0
+color = 133518471104120
+normal = 122124363864666
+roughness = 125843258325305
+
+[[pack]]
+id = 87806978083240
+of = "surface"
+alpha = 0
+color = 138450079904954
+normal = 102873776023450
+metalness = 86445585821414
+roughness = 83828869720137
+
+[[pack]]
+id = 94737165758706
+of = "surface"
+alpha = 0
+color = 138569540567116
+normal = 76864391820608
+metalness = 95258347249850
+roughness = 118365780962107
+
+[[pack]]
+id = 108197815322895
+of = "surface"
+alpha = 1
+color = 75239079467983
+normal = 97824713328067
+metalness = 130073214555936
+roughness = 91864741241541
+
+[[pack]]
+id = 122631021965164
+of = "surface"
+alpha = 1
+color = 87431645904854
+metalness = 138956941222656
+roughness = 138956941222656
+
+[[pack]]
+id = 111739607027360
+of = "surface"
+alpha = 1
+color = 92518929116627
+normal = 93934827596823
+metalness = 97747992198793
+roughness = 137697781037307
+
+[[pack]]
+id = 139092667177437
+of = "surface"
+alpha = 1
+color = 99227876272384
+normal = 75030140823116
+metalness = 75277470276261
+roughness = 111114059843351
+
+[[pack]]
+id = 104417015296301
+of = "surface"
+alpha = 1
+color = 102015815646561
+normal = 79231882099099
+metalness = 129488137635489
+roughness = 128013556731586
+
+[[pack]]
+id = 86705325356582
+of = "surface"
+alpha = 1
+color = 103591278597236
+metalness = 126926291120919
+roughness = 126926291120919
+
+[[pack]]
+id = 128100004751469
+of = "surface"
+alpha = 1
+color = 113979377383472
+metalness = 126926291120919
+roughness = 126926291120919
+
+[[pack]]
+id = 87671828830071
+of = "surface"
+alpha = 1
+color = 125727563362147
+metalness = 126926291120919
+roughness = 126926291120919
+
+[[pack]]
+id = 126324755258015
+of = "surface"
+alpha = 1
+color = 127367531668498
+metalness = 138956941222656
+roughness = 138956941222656
+
+[[pack]]
+id = 105388233982098
+of = "surface"
+alpha = 1
+color = 129793331934328
+normal = 85958973218212
+metalness = 113072099462231
+roughness = 93912982813573

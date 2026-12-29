@@ -132,6 +132,27 @@ The lock is written before a file is sent. So when the connection breaks, or the
 images/coin.png: another run is sending it, or broke off when it was. When no other run is: Roblox may have it all the same, and must not get it twice: look for a name that ends with “3fa9c1d2” on https://create.roblox.com/dashboard/creations. If it is there, write `id = <its number>` into its assets.lock, in place of the line `operation`. If it isn't, take out the `[[asset]]` or `[[before]]` with that line, and nothing else
 ```
 
+## The pictures of a material
+
+A `MaterialVariant` or a `SurfaceAppearance` names its pictures one by one, and players' Roblox asks for a texture pack that names them together. Studio makes it when a place is opened there, so without Studio [the ground is white](traps.md#the-ground-is-white-for-players-and-right-in-studio) for players. `rivet assets` and `rivet publish` make the pack of each material in the place that has none, and keep its id in `assets.lock`, a package's in the package's:
+
+```text
+$ rivet assets my-game 126266032320624
+made the texture packs of 31 materials
+```
+
+```toml
+[[pack]]
+id = 78929187038240
+of = "material"
+alpha = 3
+color = 83880542285834
+normal = 117797005468358
+roughness = 124555455555814
+```
+
+Every build writes them into the place. Two materials with the same pictures share a pack, and one with another picture gets a new one. A model saved from Studio brings its own.
+
 ## Models, by the names in their file
 
 A model is a file too: an `asset struct` names it, and its parts and points have the names the file gives them. This rifle was made in Blender, whose file has a `Body` with an empty called `Muzzle` in it:

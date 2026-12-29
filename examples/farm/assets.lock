@@ -39,3 +39,149 @@ id = 81026077008855
 file = "music/won.ogg"
 hash = "a976334028f97de7e0b23070aef1ac10266c9efec18ac8b0d0e04ff5c1d394ad"
 id = 103366565070601
+
+[[pack]]
+id = 138035090984675
+of = "surface"
+alpha = 0
+color = 74363536257254
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 71774118577299
+of = "surface"
+alpha = 0
+color = 75849830938219
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 102201426410442
+of = "surface"
+alpha = 0
+color = 86749045747933
+normal = 108809944876557
+metalness = 124960065183807
+roughness = 78749626609417
+
+[[pack]]
+id = 78325742323163
+of = "surface"
+alpha = 0
+color = 94150103025927
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 119577897496606
+of = "surface"
+alpha = 0
+color = 99302492916854
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 123050927766919
+of = "surface"
+alpha = 0
+color = 107089021616229
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 116910369611619
+of = "surface"
+alpha = 0
+color = 109375206060072
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 125729195123562
+of = "surface"
+alpha = 0
+color = 116509622389510
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 83154303726451
+of = "surface"
+alpha = 0
+color = 125014639214751
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 116381684852258
+of = "surface"
+alpha = 0
+color = 126498158225711
+normal = 84690876146085
+metalness = 129128885073220
+roughness = 79012202995502
+
+[[pack]]
+id = 88864460768057
+of = "surface"
+alpha = 0
+color = 128072393899688
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 96134939088176
+of = "surface"
+alpha = 0
+color = 135621953949970
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 88806037579950
+of = "surface"
+alpha = 1
+color = 78825810542134
+metalness = 127605261779112
+roughness = 101872661847370
+
+[[pack]]
+id = 133707487640493
+of = "surface"
+alpha = 1
+color = 118850633067539
+metalness = 81310689172577
+roughness = 101872661847370
+
+[[pack]]
+id = 106784738908498
+of = "surface"
+alpha = 1
+color = 122674655385620
+metalness = 112691180776246
+roughness = 101872661847370
+
+[[pack]]
+id = 74859682504521
+of = "surface"
+alpha = 1
+color = 122674655385620
+metalness = 127605261779112
+roughness = 101872661847370
+
+[[pack]]
+id = 76476903026392
+of = "surface"
+alpha = 1
+color = 128244213834534
+metalness = 112691180776246
+roughness = 101872661847370
+
+[[pack]]
+id = 94133108323250
+of = "surface"
+alpha = 1
+color = 128244213834534
+metalness = 127605261779112
+roughness = 101872661847370

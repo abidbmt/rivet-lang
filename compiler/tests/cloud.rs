@@ -1138,3 +1138,93 @@ fn a_package_s_files_upload_once_for_every_game() {
     assert!(lock.contains("file = \"sounds/chime.wav\""), "{lock}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A material, or a surface of a shape, as Studio saves it to a file.
+fn material(color: u64) -> String {
+    format!(
+        "<roblox version=\"4\"><Item class=\"MaterialVariant\" referent=\"A\"><Properties>\
+         <string name=\"Name\">x</string><token name=\"BaseMaterial\">1360</token>\
+         <Content name=\"ColorMap\"><url>rbxassetid://{color}</url></Content>\
+         </Properties></Item></roblox>"
+    )
+}
+
+/// A material has its pack before a player's Roblox asks for it, and a
+/// package's is made once for every game.
+#[test]
+fn a_material_s_pack_is_made_once_and_goes_into_the_place() {
+    let dir = std::env::temp_dir().join(format!("rivet-assets-packs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let write = |file: &str, text: &str| {
+        let to = dir.join(file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::write(to, text).unwrap();
+    };
+    write(
+        "kit/lib.rivet",
+        "pub fn hum(x: number) -> number {\n    return x\n}\n",
+    );
+    write("kit/place/MaterialService/Mud.rbxmx", &material(41));
+    for g in ["one", "two"] {
+        write(
+            &format!("{g}/main.rivet"),
+            "use kit.{hum}\n\nprint(hum(1))\n",
+        );
+        write(&format!("{g}/rivet.toml"), "[packages]\nkit = \"../kit\"\n");
+    }
+    write("two/place/MaterialService/Turf.rbxmx", &material(42));
+
+    let world = Arc::new(Mutex::new(World::default()));
+    let base = stand_in(world.clone());
+    let at = |g: &str| dir.join(g).to_str().unwrap().to_string();
+    let (ok, out) = rivet(&base, &["place", &at("one")]);
+    assert!(
+        ok && out.contains("the material `Mud` has no texture pack yet"),
+        "{out}"
+    );
+    let place = |g: &str| {
+        let bytes = std::fs::read(dir.join(g).join("build/place.rbxl")).unwrap();
+        rivet::project::read_place(&bytes).unwrap().dump()
+    };
+    assert!(!place("one").contains("TexturePack"));
+
+    let (ok, out) = rivet(&base, &["assets", &at("one"), "77"]);
+    assert!(
+        ok && out.ends_with("made the texture pack of a material\n"),
+        "{out}"
+    );
+    let sent = world.lock().unwrap().uploads[0].clone();
+    assert!(sent.contains("\"assetType\":\"TexturePack\""), "{sent}");
+    assert!(sent.contains("<color>41</color>"), "{sent}");
+    assert!(!dir.join("one/assets.lock").exists());
+    let lock = std::fs::read_to_string(dir.join("kit/assets.lock")).unwrap();
+    assert!(
+        lock.contains("[[pack]]\nid = 9001\nof = \"material\"\n"),
+        "{lock}"
+    );
+
+    // The second game finds the package's, and keeps its own itself.
+    assert!(rivet(&base, &["check", &at("two")]).0);
+    let (ok, out) = rivet(&base, &["assets", &at("two"), "77"]);
+    assert!(
+        ok && out.ends_with("made the texture pack of a material\n"),
+        "{out}"
+    );
+    let lock = std::fs::read_to_string(dir.join("two/assets.lock")).unwrap();
+    assert!(
+        lock.contains("color = 42\n") && !lock.contains("color = 41\n"),
+        "{lock}"
+    );
+    let (ok, out) = rivet(&base, &["assets", &at("two"), "77"]);
+    assert!(ok && !out.contains("made"), "{out}");
+    let (ok, out) = rivet(&base, &["place", &at("two")]);
+    assert!(ok && !out.contains("texture pack"), "{out}");
+    let two = place("two");
+    for id in [9001, 9002] {
+        assert!(
+            two.contains(&format!("{:?}", format!("rbxassetid://{id}").into_bytes())),
+            "{two}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
