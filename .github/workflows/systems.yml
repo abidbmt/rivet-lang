@@ -1,0 +1,72 @@
+name: systems
+
+# The test server and the Luau that runs it, on Windows and macOS: whoever makes a game there runs it there. `tests` runs
+# on Linux only, and `release`, which runs everything on all three, once a night: on 2026-12-29 it had been red for a day.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/systems.yml
+      - compiler/stand/**
+      - compiler/src/standin/**
+      - compiler/src/standin.rs
+      - compiler/src/cores.rs
+      - tests/standin/**
+      - tools/build-luau.sh
+      - tools/luau-version
+
+permissions:
+  contents: read
+
+concurrency:
+  group: systems-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  standin:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      # Files keep their LF line ends on Windows, as the expected files have them.
+      - name: Check out the branch, merged with main
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git config --global core.autocrlf false
+          for try in 1 2 3; do
+            git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
+            find . -mindepth 1 -delete
+          done
+          git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+          git checkout --quiet FETCH_HEAD
+          git log -1 --format='Testing %h: %s'
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      - name: Rivet's own tests, and every question the test server is asked
+        working-directory: compiler
+        run: |
+          cargo test --no-fail-fast --lib --test players || failed=1
+          cargo test --test cases the_stand_in || failed=1
+          [ -z "$failed" ]

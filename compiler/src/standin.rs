@@ -1003,8 +1003,16 @@ fn run_file_using(
         });
     let _ = std::fs::remove_dir_all(&dir);
     let out = result?;
-    Ok(crate::tests::printed(&out))
+    let mut said = crate::tests::printed(&out);
+    // An error of the script's ends Luau with 1. Anything else is Luau's own end, and what it hadn't printed is lost.
+    if !out.status.success() && out.status.code() != Some(1) {
+        said += &format!("\n{DIED}: {}\n", out.status);
+    }
+    Ok(said)
 }
+
+/// What `ask_file` says where the Luau program itself came to an end.
+pub const DIED: &str = "Luau itself stopped here";
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
