@@ -1,0 +1,220 @@
+use rivet.act.{RATE}
+use rivet.shapes.{Part}
+use arena.{arena}
+use why.{Fell, Line, fallen_ones, last_line, lines}
+
+-- Why somebody fell, in words, from what was written down (why.rivet). `tools/fights.py --why` asks.
+
+pub struct Asked {
+    question: string
+    answer: string
+}
+
+fn seconds(ticks: number) -> string {
+    string.format("%.1f", ticks / RATE)
+}
+
+fn metres(far: number) -> string {
+    let whole = math.round(far)
+    if whole == 1 { "1 metre" } else { "{whole} metres" }
+}
+
+fn part_name(part: Part) -> string {
+    match part {
+        Head => "the head"
+        Body => "the body"
+        Leg => "a leg"
+    }
+}
+
+-- "South 4": the fourth of his side.
+pub fn name_of(id: int) -> string {
+    let man = arena.at.thing(id) ?? return "somebody who left"
+    let side = man.near.side
+    let before = arena.at.all.count(|other| other.near.side == side and other.id < id)
+    "{if side == .South { "South" } else { "North" }} {before + 1}"
+}
+
+fn listed(names: [string]) -> string {
+    if names.len() < 2 {
+        return names.join(", ")
+    }
+
+    "{names[1..names.len() - 1].join(", ")} and {names[names.len()]}"
+}
+
+-- The step in which the life ended before the one that ended here, or the first of all.
+fn born(fell: Fell, who: int) -> int {
+    var from = 0
+
+    for other in fallen_ones {
+        if other.who == who and other.tick < fell.tick {
+            from = other.tick
+        }
+    }
+
+    from
+}
+
+-- What was written of his life about somebody, or about nobody.
+fn about(fell: Fell, who: int, of: int) -> [Line] {
+    let from = math.max(born(fell, who), born(fell, fell.who))
+    lines.filter(|line| line.who == who and line.of == of and line.tick > from and line.tick <= fell.tick)
+}
+
+fn who_shot(fell: Fell) -> string {
+    let from = born(fell, fell.who)
+    let said: [string] = []
+
+    for hit in lines {
+        if hit.who != fell.who or hit.tick <= from or hit.tick > fell.tick {
+            continue
+        }
+
+        if let Hit(number, part, far, dead) = hit.what {
+            let shot = last_line(|line| {
+                let which = if let Fired(number, _) = line.what { number } else { 0 }
+                line.who == hit.of and line.tick <= hit.tick and which == number
+            })
+
+            said.push("{name_of(hit.of)} hit him in {part_name(part)} from {metres(far)}, at {seconds(hit.tick)} s{if dead { ", and he fell" } else { "" }}.")
+
+            if shot == nil {
+                said.push("For whom that was meant wasn't written down.")
+            } else if shot.of != fell.who {
+                said.push("It was meant for {name_of(shot.of)}.")
+            }
+        }
+    }
+
+    said.join(" ")
+}
+
+fn how_he_knew(fell: Fell) -> string {
+    let knew = about(fell, fell.by, fell.who)
+    let saw = knew.filter(|line| line.what is .Saw)
+    let first = saw.first()
+    let heard = knew.find(|line| (line.what is .HeardShot or line.what is .HeardSteps) and line.tick < (first?.tick ?? math.huge))
+    let said: [string] = []
+
+    if let heard = heard {
+        said.push(match heard.what {
+            HeardSteps(far) => "He heard his steps at {seconds(heard.tick)} s, {metres(far)} away."
+            _ => "He heard him fire at {seconds(heard.tick)} s."
+        })
+    }
+
+    if let first = first {
+        var moved = first.tick
+
+        for line in knew {
+            if line.what is .Moved and line.tick < first.tick {
+                moved = line.tick
+            }
+        }
+
+        let far = if let Saw(far) = first.what { far } else { 0 }
+        let after = if first.tick - moved > RATE // 5 { ", {seconds(first.tick - moved)} s after something had moved there" } else { "" }
+        said.push("He first saw him at {seconds(first.tick)} s, {metres(far)} away{after}.")
+
+        if saw.len() > 1 {
+            let times = match saw.len() {
+                2 => "once"
+                3 => "twice"
+                _ => "{saw.len() - 1} times"
+            }
+
+            said.push("He lost him and found him again {times}, the last time {seconds(fell.tick - saw[saw.len()].tick)} s before he fell.")
+        }
+    } else {
+        said.push(if heard == nil { "He didn't: nothing of it was written down." } else { "He never saw him." })
+    }
+
+    said.join(" ")
+}
+
+fn thinking(fell: Fell) -> string {
+    let shooter = name_of(fell.by)
+    let goes = about(fell, fell.who, 0).filter(|line| line.what is .Goes)
+    let said: [string] = []
+
+    for back in 0..1 {
+        if goes.len() <= back {
+            continue
+        }
+
+        let line = goes[goes.len() - back]
+        let why = if let Goes(why) = line.what { why } else { "" }
+        said.push(if back == 0 { "His last choice, {seconds(fell.tick - line.tick)} s before: \"{why}\"." } else { "The one before it, at {seconds(line.tick)} s: \"{why}\"." })
+    }
+
+    if said.len() == 0 {
+        said.push("He had made no choice yet.")
+    }
+
+    said.push("He {fell.was}.")
+    let look = fell.looks.first() ?? return said.join(" ")
+
+    said.push(if look.sees {
+        var since = fell.tick
+
+        for line in about(fell, fell.who, fell.by) {
+            since = if line.what is .Saw { line.tick } else { since }
+        }
+
+        "He saw {shooter} too, since {seconds(since)} s, {if look.minds { "and fought him" } else { "but fought somebody else" }}."
+    } else if look.behind != "" {
+        "He couldn't see {shooter}, with {look.behind} in the way."
+    } else if look.ahead {
+        "{shooter} was in plain sight, and he hadn't noticed him yet."
+    } else {
+        "{shooter} was in plain sight, and he looked another way."
+    })
+
+    said.join(" ")
+}
+
+-- One sentence for each thing that mates have in common.
+fn mates(fell: Fell) -> string {
+    let shooter = name_of(fell.by)
+    let who: [string: [string]] = [:]
+    let order: [string] = []
+
+    for look in fell.looks {
+        if look.who == fell.who {
+            continue
+        }
+
+        let what = if look.sees {
+            if look.minds { "saw {shooter} and fought him" } else { "saw {shooter}, but fought somebody else" }
+        } else if look.behind != "" {
+            "couldn't see {shooter}, with {look.behind} in the way"
+        } else if look.ahead {
+            "had {shooter} in plain sight, and hadn't noticed him yet"
+        } else {
+            "could have seen {shooter}, but looked another way"
+        }
+
+        if who[what] == nil {
+            who[what] = []
+            order.push(what)
+        }
+
+        who[what]!.push(name_of(look.who))
+    }
+
+    if order.len() == 0 {
+        return "None of them stood any more."
+    }
+
+    order.map(|what| "{listed(who[what]!)} {what}.").join(" ")
+}
+
+pub fn answers(fell: Fell) -> [Asked] {
+    [
+        Asked(question: "Who shot him?", answer: who_shot(fell)),
+        Asked(question: "How did {name_of(fell.by)} know of him?", answer: how_he_knew(fell)),
+        Asked(question: "What was he thinking?", answer: thinking(fell)),
+        Asked(question: "Where were his mates?", answer: mates(fell)),
+    ]
+}

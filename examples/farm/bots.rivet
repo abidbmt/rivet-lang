@@ -7,7 +7,9 @@ use arena.{arena}
 use field.{field, outside}
 use numbers.{METRE, numbers}
 use soldier.{Near, Soldier, fallen, start}
+use places.{box_name}
 use ways.{Spot, Ways, ways_of}
+use why.{Fell, Look, fallen_ones, last_line, write, writes}
 use war_kit.between.{THROUGH, past_leaves, ran_behind, walled}
 use war_kit.uniforms.{Side}
 
@@ -156,7 +158,15 @@ for (goal, spot) in ways.spots.enumerate() {
     }
 }
 
-let luck = Random.new()
+var luck = Random.new()
+
+-- The same number gives the same fight, for whoever plays one again.
+pub fn begin_with(seed: int) {
+    luck = Random.new(seed)
+}
+
+-- Who doesn't change his mind until a step, for whoever asks what would have been (fights.rivet).
+pub let keeps_on: [int: int] = [:]
 
 -- How near a bot comes to anybody else, and how near he stands to a player, who has his rifle right before the eyes else.
 let CLEAR = 1 * METRE
@@ -410,6 +420,11 @@ fn look_round(bot: Bot, tick: int) {
             let moving = other.near.body.velocity.Magnitude / METRE > 1
             let slow = math.lerp(fighting.notice_near, fighting.notice_far, math.clamp((far - 10) / 70, 0, 1) ^ 2)
             let open = (if moving { 1.6 } else { 1 }) * math.lerp(1, 0.6, other.near.body.crouch) * if faces > 0.8 { 1 } else { 0.5 }
+
+            if made.sure == 0 {
+                write(tick, bot.man.id, other.id, .Moved(far))
+            }
+
             made.sure = math.min(made.sure + dt / slow * open * clear, 1)
 
             if made.sure < 1 {
@@ -421,6 +436,7 @@ fn look_round(bot: Bot, tick: int) {
             } else {
                 if not made.seen {
                     made.first = tick
+                    write(tick, bot.man.id, other.id, .Saw(far))
                 }
 
                 made.seen = true
@@ -437,6 +453,8 @@ fn look_round(bot: Bot, tick: int) {
             bot.known[other.id] = made
         } else if let known = known {
             if known.seen {
+                write(tick, bot.man.id, other.id, .Lost)
+
                 if let there = ran_behind(field, from, known.mark, known.moves) {
                     known.mark = there
                     known.behind = true
@@ -475,6 +493,7 @@ fn hears(bot: Bot, of: Soldier, off: number, tick: int) {
 pub fn hear_shot(of: Soldier, tick: int) {
     for bot in bots {
         if bot.man.near.side != of.near.side and bot.alive and bot.known[of.id]?.seen != true {
+            write(tick, bot.man.id, of.id, .HeardShot)
             hears(bot, of, 0.12, tick)
         }
     }
@@ -492,7 +511,10 @@ fn hear_steps(bot: Bot, tick: int) {
         let fast = body.velocity.Magnitude / METRE
         let far = if fast > 2.6 { numbers.fighting.hears_running } else if fast > 0.6 and body.crouch < 0.5 { numbers.fighting.hears_walking } else { 0 }
 
-        if (body.at - bot.man.near.body.at).Magnitude < far * METRE and bot.known[of.id]?.seen != true {
+        let off = (body.at - bot.man.near.body.at).Magnitude
+
+        if off < far * METRE and bot.known[of.id]?.seen != true {
+            write(tick, bot.man.id, of.id, .HeardSteps(off / METRE))
             hears(bot, of, 0.15, tick)
         }
     }
@@ -533,6 +555,7 @@ fn choose(bot: Bot, tick: int) {
     }
 
     if best != bot.target {
+        write(tick, bot.man.id, best, .Minds)
         bot.target = best
         bot.off = 1
     }
@@ -550,6 +573,7 @@ fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
     bot.plan = plan
     bot.goal = goal
     bot.why = why
+    write(arena.at.tick, bot.man.id, 0, .Goes(why))
     bot.ends.lasts(seconds * luck.NextNumber(0.8, 1.25))
 }
 
@@ -993,6 +1017,10 @@ fn fetches(bot: Bot, ways: Ways) -> bool {
 }
 
 fn decide(bot: Bot, ways: Ways, tick: int) {
+    if (keeps_on[bot.man.id] ?? 0) > tick {
+        return
+    }
+
     let own = bot.man.own()
     let there = (ways.spots[bot.goal].at - bot.man.near.body.at).Magnitude < 0.9 * METRE
 
@@ -1558,6 +1586,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
 
     if rifle.next <= 0 and turned < wide * 2 {
         man.hands.gun.fire.press()
+        write(now.tick, man.id, bot.target, .Fired(man.own().rifle.shots + 1, known.seen))
         bot.burst -= 1
 
         if bot.burst == 0 {
@@ -1597,10 +1626,59 @@ fn feel(bot: Bot, fell: [Soldier]) {
     nerve.shaken = shaken
 }
 
+arena.overheard.push(|_, noise| {
+    if let Struck(of, by, number, from, part, dead) = noise {
+        let man = arena.at.thing(of) ?? return
+        write(arena.at.tick, of, by, .Hit(number, part, (from - man.near.body.at).Magnitude / METRE, dead))
+    }
+})
+
+-- What everybody of his side knows of whoever shot one who just fell.
+fn write_fall(man: Soldier, tick: int) {
+    let shot = last_line(|line| line.who == man.id and line.what is .Hit) ?? return
+    let by = shot.of
+    let other = arena.at.thing(by) ?? return
+    let looks: [Look] = []
+
+    for bot in bots {
+        if bot.man.near.side != man.near.side or (bot.man != man and fallen(bot.man.near)) {
+            continue
+        }
+
+        let from = eye(bot.man)
+        let off = eye(other) - from
+        let hidden = if mark_on(from, other) == nil { field.first(field.hides, from, eye(other), true) } else { nil }
+
+        let look = Look(
+            who: bot.man.id,
+            sees: bot.known[by]?.seen == true,
+            minds: bot.target == by,
+            behind: if let (box, _, _) = hidden { box_name(box) } else { "" },
+            ahead: Vector3(off.X, 0, off.Z).Unit.Dot(ahead_of(bot.man.near.body.yaw)) > 0.35,
+        )
+
+        if bot.man == man {
+            table.insert(looks, 1, look)
+        } else {
+            looks.push(look)
+        }
+    }
+
+    let body = man.near.body
+    let was = if body.prone > 0.5 { "lay" } else if body.crouch > 0.5 { "knelt" } else { "stood" }
+    fallen_ones.push(Fell(tick: tick, who: man.id, by: by, was: was, looks: looks))
+}
+
 -- What the bots do in this step.
 pub fn think(tick: int) {
     standing = [.South: [], .North: []]
     let fell = arena.at.all.filter(|man| fallen(man.near) and man.kept().stood)
+
+    if writes {
+        for man in fell {
+            write_fall(man, tick)
+        }
+    }
 
     for man in arena.at.all {
         if not fallen(man.near) {

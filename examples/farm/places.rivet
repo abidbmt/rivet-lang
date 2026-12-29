@@ -1,4 +1,6 @@
 use numbers.{METRE}
+use rivet.boxes.{Box}
+use war_kit.{Stuff}
 
 -- What the parts of the farm are called, for whoever has to say where something came from.
 
@@ -41,6 +43,28 @@ pub fn place_name(at: Vector3) -> string {
     }
 
     "the east field"
+}
+
+-- What a thing of the farm is called that stands before somebody.
+pub fn box_name(box: Box[Stuff]) -> string {
+    let place = place_name(box.at)
+    let (wide, high) = (math.max(box.size.X, box.size.Z) / METRE, box.size.Y / METRE)
+
+    if box.stuff == .Leaves {
+        return if wide > 5 { "the hedge" } else { "a tree" }
+    }
+
+    for one in ["the house", "the barn", "the shed"] {
+        if string.sub(place, 1, string.len(one)) == one {
+            return one
+        }
+    }
+
+    match box.stuff {
+        Stone => if wide > 2.7 { "a stone wall" } else { "something of stone" }
+        Wood => if high > 2.4 { "a tree" } else { "something of wood" }
+        _ => "something"
+    }
 }
 
 test("every part has its name") {
