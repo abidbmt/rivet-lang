@@ -19,6 +19,7 @@
 use crate::fit::Real;
 use crate::words::Words;
 use image::{RgbaImage, imageops};
+use std::collections::HashMap;
 
 const HIGH: u32 = 540;
 const LINE: u32 = 30;
@@ -90,6 +91,67 @@ fn differs(ours: &RgbaImage, real: &RgbaImage) -> RgbaImage {
     })
 }
 
+/// What a thing adds to how far two pictures are apart.
+#[derive(Default)]
+struct Adds {
+    dots: u64,
+    off: u64,
+    mine: [u64; 3],
+    theirs: [u64; 3],
+}
+
+/// Whose the difference is, those that add the most first: `whose` has a number for each dot, and `names` what the numbers
+/// from 1 on are. The same shape in several cuts, `Wall|1` and `Wall|2`, is one thing.
+fn blamed(ours: &RgbaImage, real: &RgbaImage, whose: &[u32], names: &str) -> Vec<(String, Adds)> {
+    let names: Vec<String> = std::iter::once("the sky")
+        .chain(names.lines())
+        .map(|name| {
+            let cut = |word: &str| match word.rsplit_once('|') {
+                Some((shape, n)) if n.parse::<u32>().is_ok() => shape.to_string(),
+                _ => word.to_string(),
+            };
+            name.split(' ').map(cut).collect::<Vec<_>>().join(" ")
+        })
+        .collect();
+    let mut all: HashMap<&str, Adds> = HashMap::new();
+    for ((a, b), n) in ours.pixels().zip(real.pixels()).zip(whose) {
+        let name = names.get(*n as usize).map_or("?", |n| n.as_str());
+        let one = all.entry(name).or_default();
+        one.dots += 1;
+        for k in 0..3 {
+            one.off += a[k].abs_diff(b[k]) as u64;
+            one.mine[k] += a[k] as u64;
+            one.theirs[k] += b[k] as u64;
+        }
+    }
+    let mut all: Vec<_> = all.into_iter().map(|(n, a)| (n.to_string(), a)).collect();
+    all.sort_by_key(|(name, a)| (std::cmp::Reverse(a.off), name.clone()));
+    all
+}
+
+/// The same as lines to read, for a picture that was drawn with `LOOK_WHOSE=1`.
+fn blame(folder: &str, name: &str, ours: &RgbaImage, real: &RgbaImage) -> Option<String> {
+    let whose = std::fs::read(format!("{folder}/{name}.whose")).ok()?;
+    let names = std::fs::read_to_string(format!("{folder}/{name}.whose.txt")).ok()?;
+    let numbers = whose.as_chunks::<4>().0.iter();
+    let whose: Vec<u32> = numbers.map(|b| u32::from_le_bytes(*b)).collect();
+    let all = ours.width() as f32 * ours.height() as f32;
+    let line = |(name, a): &(String, Adds)| {
+        let dots = a.dots as f32;
+        let mean = |sum: [u64; 3]| sum.map(|v| format!("{:.0}", v as f32 / dots)).join(" ");
+        format!(
+            "  {:.2} of it: {name}, {:.1} % of the picture, {:.2} % off, {} here and {} there\n",
+            a.off as f32 / all / 3. / 2.55,
+            dots / all * 100.,
+            a.off as f32 / dots / 3. / 2.55,
+            mean(a.mine),
+            mean(a.theirs)
+        )
+    };
+    let blamed = blamed(ours, real, &whose, &names);
+    Some(blamed.iter().take(10).map(line).collect())
+}
+
 /// The picture of a view in a folder, whichever kind of file it is.
 pub fn picture(folder: &str, name: &str) -> Result<RgbaImage, String> {
     let path = ["jpg", "png"].map(|kind| format!("{folder}/{name}.{kind}"));
@@ -131,6 +193,7 @@ pub fn beside(ours: &str, real: &str, out: &str) -> Result<(), String> {
         if same && mine.dimensions() == theirs.dimensions() {
             let (dots, light) = apart(&mine, &theirs);
             println!("{name}: {dots:.2} % off dot by dot, {light:.2} % in light and color");
+            print!("{}", blame(ours, &name, &mine, &theirs).unwrap_or_default());
             all.push((dots, name, vec![differs(&mine, &theirs), theirs, mine]));
             continue;
         }
@@ -199,6 +262,24 @@ mod tests {
     use super::*;
 
     const GOOD: &str = "Program: Roblox Studio 0.752.0.7521760\nWindow: yes, 2195 x 794\nLevel: 21\nBetas: 27 of 32 on\n";
+
+    #[test]
+    fn a_difference_is_laid_at_the_right_door() {
+        let dot = |c: u8| image::Rgba([c, c, c, 255]);
+        let ours = RgbaImage::from_fn(4, 1, |x, _| dot(if x == 3 { 0 } else { 100 }));
+        let real = RgbaImage::from_fn(4, 1, |x, _| dot([100, 110, 130, 0][x as usize]));
+        let all = blamed(
+            &ours,
+            &real,
+            &[0, 1, 2, 2],
+            "Kit/a|Wall|1 Stone\nKit/a|Wall|2 Stone",
+        );
+        let [(wall, a), (sky, b)] = &all[..] else {
+            panic!("two things, since the cuts of the wall are one");
+        };
+        assert_eq!((wall.as_str(), a.dots, a.off), ("Kit/a|Wall Stone", 3, 120));
+        assert_eq!((sky.as_str(), b.dots, b.off), ("the sky", 1, 0));
+    }
 
     #[test]
     fn a_picture_says_what_made_it() {

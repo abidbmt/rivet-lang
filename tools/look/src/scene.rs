@@ -1,6 +1,7 @@
 //! What a player's side holds at one moment, from the text that `tools/watch/seen.luau` writes: a line for each thing, its
 //! first letter says what it is, and tabs stand between its words.
 
+use crate::flies::{Emitter, Flight};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -67,7 +68,7 @@ pub struct Lamp {
 }
 
 /// The ground: its corners, which slot each is of, and three corners for each triangle.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Ground {
     pub corners: Vec<(Vec3, u32)>,
     pub faces: Vec<[u32; 3]>,
@@ -77,12 +78,14 @@ pub struct Ground {
 
 /// A shape that the game made itself: its triangles, each corner with its colour, or with the way it faces and its place
 /// on the picture that the shape wears.
+#[derive(Clone)]
 pub struct Made {
     pub name: String,
     pub corners: Vec<MadeCorner>,
     pub wears: String,
 }
 
+#[derive(Clone)]
 pub struct MadeCorner {
     pub at: Vec3,
     pub up: Vec3,
@@ -125,7 +128,7 @@ pub struct Sign {
     pub svg: String,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Scene {
     pub parts: BTreeMap<String, Part>,
     pub skins: Vec<Skin>,
@@ -136,6 +139,10 @@ pub struct Scene {
     pub sky: HashMap<String, String>,
     /// What each number in a part's `wears` stands for.
     pub worn: HashMap<String, Worn>,
+    /// How each emitter is set, what is on its way, and how many left so far.
+    pub emitters: HashMap<String, Arc<Emitter>>,
+    pub flights: Vec<Flight>,
+    pub flown: u64,
     /// Shapes that the game made since somebody last took them away from here.
     pub made: Vec<Made>,
     pub bars: Vec<Bar>,
@@ -215,14 +222,14 @@ impl Files {
     }
 }
 
-fn numbers(words: &str) -> Vec<f32> {
+pub fn numbers(words: &str) -> Vec<f32> {
     words
         .split_whitespace()
         .filter_map(|v| v.parse().ok())
         .collect()
 }
 
-fn three(n: &[f32]) -> Vec3 {
+pub fn three(n: &[f32]) -> Vec3 {
     match n {
         [x, y, z, ..] => Vec3::new(*x, *y, *z),
         _ => Vec3::ZERO,
@@ -230,11 +237,11 @@ fn three(n: &[f32]) -> Vec3 {
 }
 
 /// The number in `rbxassetid://1234`.
-fn id_in(address: &str) -> String {
+pub fn id_in(address: &str) -> String {
     address.chars().filter(char::is_ascii_digit).collect()
 }
 
-fn placed(words: &str) -> Placed {
+pub fn placed(words: &str) -> Placed {
     let n = numbers(words);
     if n.len() < 9 {
         return Placed {
@@ -410,6 +417,8 @@ fn read_line(line: &str, s: &mut Scene) {
             s.bars.clear();
             s.held.clear();
             s.signs.clear();
+            let now = s.second;
+            s.flights.retain(|flight| !flight.over(now));
         }
         "M" if f.len() >= 3 => s.made.push(made(&f)),
         "U" if f.len() >= 6 => {
@@ -421,6 +430,17 @@ fn read_line(line: &str, s: &mut Scene) {
                 metal,
             };
             s.worn.insert(f[1].into(), worn);
+        }
+        "F" if f.len() >= 3 => {
+            if let Some(emitter) = Emitter::read(f[2]) {
+                s.emitters.insert(f[1].into(), Arc::new(emitter));
+            }
+        }
+        "f" if f.len() >= 6 => {
+            if let Some(emitter) = s.emitters.get(f[1]) {
+                s.flown += 1;
+                s.flights.push(Flight::read(&f, emitter.clone(), s.flown));
+            }
         }
         "K" if f.get(5) == Some(&"0") => limbs(&f, s),
         "L" => {

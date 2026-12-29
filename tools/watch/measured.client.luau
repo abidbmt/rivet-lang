@@ -351,7 +351,8 @@ for _, tag in Enum.DeveloperMemoryTag:GetEnumItems() do
 end
 local seen = workspace.CurrentCamera.ViewportSize
 local missed = workspace:GetAttribute("Missed")
--- The frames go out in lines of a hundred, since a long line may be cut. What the server writes down has their times alone.
+-- The frames go out in lines of a hundred, for whoever asks the running game: its log cuts a line after a thousand letters.
+-- In the app they come from what the server writes down.
 local Http = game:GetService("HttpService")
 local frames = {}
 for _, list in { rows, plays, loads } do
@@ -365,7 +366,6 @@ for _, list in { rows, plays, loads } do
 			some.eyes = table.move(r.eyes, (from + 9) // 10, math.min((from + 9) // 10 + 9, #r.eyes), 1, {})
 			table.insert(frames, Http:JSONEncode(some))
 		end
-		r.ms, r.each, r.eyes = r.each.ms, nil, nil
 	end
 end
 local all = { game = GAME, rows = rows, plays = plays, missed = missed, loads = loads, quality = quality, wide = seen.X, high = seen.Y, sizes = sizes, loaded = loaded, version = version(), set = set, tags = tags,
@@ -375,18 +375,18 @@ all.server = theirs
 -- The whole of it, for whoever reads the output: a line each.
 print("MEASURED " .. Http:JSONEncode({ game = GAME, place = all.place, version = all.version, wide = seen.X, high = seen.Y, sizes = sizes, loaded = loaded, set = set, tags = tags, server = theirs }))
 for _, r in rows do
-	r.ms = nil
+	r.each, r.eyes = nil, nil
 	print("MEASURED VIEW " .. Http:JSONEncode(r))
 end
 for _, r in plays do
-	r.ms = nil
+	r.each, r.eyes = nil, nil
 	print("MEASURED PLAY " .. Http:JSONEncode(r))
 end
 if missed ~= nil then
 	print("MEASURED MISSED " .. Http:JSONEncode({ what = missed }))
 end
 for _, r in loads do
-	r.ms = nil
+	r.each, r.eyes = nil, nil
 	print("MEASURED LOAD " .. Http:JSONEncode(r))
 end
 for _, some in frames do
