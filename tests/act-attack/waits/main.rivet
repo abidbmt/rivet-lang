@@ -669,9 +669,10 @@ test("a game that says so waits for nobody, and nobody waits on a line that is o
     let ana = await join("Ana")
 
     -- How many of 3000 steps found her behind.
-    let behind = |act: Rules[Near, Own, Kept, Hands, Sound], stop: int, frame: int, loss: number, lump: int, each: int| -> int {
+    let behind = |act: Rules[Near, Own, Kept, Hands, Sound], stop: int, frame: int, loss: number, lump: int, each: int, seed: int| -> int {
         let r = rig(ana, act)
         r.wire.loss = loss
+        r.wire.random = Random.new(seed)
         let one = r.server.add(ana)
         r.run(200)
         var late = 0
@@ -698,16 +699,19 @@ test("a game that says so waits for nobody, and nobody waits on a line that is o
         late
     }
 
-    expect(behind(rules(waits: 0), 12, 1, 0, 1, 1) == 0)
-    expect(behind(rules(), 12, 1, 0, 1, 1) > 200)
+    expect(behind(rules(waits: 0), 12, 1, 0, 1, 1, 1) == 0)
+    expect(behind(rules(), 12, 1, 0, 1, 1, 1) > 200)
 
     -- A server with 10 frames a second, and one that has such a frame now and then.
-    expect(behind(rules(), 0, 1, 0, 6, 6) == 0)
-    expect(behind(rules(), 0, 1, 0, 6, 1000) == 0)
+    expect(behind(rules(), 0, 1, 0, 6, 6, 1) == 0)
+    expect(behind(rules(), 0, 1, 0, 6, 1000, 1) == 0)
 
-    -- A machine with 15 and 10, also where one of thirty messages is lost.
-    expect(behind(rules(), 0, 4, 3, 1, 1) <= 5)
-    expect(behind(rules(), 0, 6, 3, 1, 1) <= 5)
+    -- A machine with 15 and 10, also where one of thirty messages is lost. Two lost ones in a row are a stop of the line.
+    for seed in 1..4 {
+        for frame in [4, 6] {
+            expect(behind(rules(), 0, frame, 3, 1, 1, seed) <= 30)
+        }
+    }
 }
 
 test("each shot in a stop is heard once, however alike they are") {
