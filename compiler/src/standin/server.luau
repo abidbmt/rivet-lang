@@ -338,7 +338,7 @@ local function resume_on(side, thread: thread, ...)
 	local outer = S.on_resume and S.on_resume()
 	local ok, message = coroutine.resume(thread, ...)
 	if S.on_resume ~= nil then
-		S.on_resumed(outer)
+		S.on_resumed(outer, side)
 	end
 	if not ok then
 		report(message)

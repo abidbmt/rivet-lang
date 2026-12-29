@@ -22,13 +22,19 @@ pub client fn silent() {
     line = ""
 }
 
+-- Each sentence on a line of its own: broken where the width ends, the last word stood alone under the rest.
+client fn in_lines(text: string) -> string {
+    let (lines, _) = string.gsub(text, "%. ", ".\n")
+    lines
+}
+
 -- On a dark plate, over the sky and not over the rifle; and over the black while the game loads.
 client fn told() -> ScreenGui {
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 20) {
         fit()
 
         TextLabel(
-            Text: line,
+            Text: in_lines(line),
             Visible: line != "",
             AnchorPoint: Vector2(0.5, 0.5),
             Position: UDim2.fromScale(0.5, if room().Y < 500 { 0.34 } else { 0.24 }),
@@ -122,4 +128,16 @@ test("whoever walks from the first moment still has time to read the first words
     }
 
     expect(seconds >= READS - 1 and seconds < READS + 2)
+}
+
+client remote fn plate_now() -> string {
+    let plate = Players.LocalPlayer!.PlayerGui!.FindFirstChild("Told")?.FindFirstChildWhichIsA("TextLabel")
+    let words = plate as? TextLabel ?? return ""
+    words.Text
+}
+
+test("what a player is told stands with each sentence on its own line") {
+    let ana = await join("Ana")
+    await task.wait(6)
+    expect(string.find(await plate_now(ana), "minutes.\nYou wear", 1, true) != nil)
 }

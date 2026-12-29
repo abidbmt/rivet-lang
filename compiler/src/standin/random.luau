@@ -223,13 +223,21 @@ return function(S, args, load_script)
 	end
 	-- Seconds. A whole valley is made for more than two in one go on a busy machine, and is no endless loop.
 	local LONG, NEVER = 0.25, 10
-	function S.on_resumed()
+	-- While `rivet.loading` keeps the screen dark, a game builds what it shows, and nobody sees a frame that takes longer.
+	local DARK = 1
+	local function dark(side): boolean
+		local gui = side.player and methods.FindFirstChild(side.player, "PlayerGui")
+		return gui and methods.FindFirstChild(gui, "Loading") ~= nil
+	end
+	function S.on_resumed(_, side)
 		depth -= 1
 		if depth == 0 and S.inside.loading then
 			S.inside.loading, slow = false, nil -- a side's first run, before anything is on its screen
 		end
-		if depth == 0 and slow ~= nil then
+		if depth == 0 and slow ~= nil and not (real_clock() - since < DARK and dark(side)) then
 			fault("long", `ran more than {LONG * 1000} ms in one go{slow}`)
+		end
+		if depth == 0 then
 			slow = nil
 		end
 	end
