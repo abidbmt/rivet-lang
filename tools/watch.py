@@ -178,6 +178,16 @@ def luau(args):
         with open("job.luau", "w") as f:
             f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'}, bare = {str(bool(asked.get('bare'))).lower()}, asked = {luau_list(asked.get('looks'))} }}\n")
         put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nlocal job = require("./job")\nS.eye, S.from, S.bare, S.asked = job.eye, job.from, job.bare, job.asked\n')
+    if os.environ.get("WATCH_STILL"):
+        shutil.copy(os.path.join(HERE, "still.luau"), ".")
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.still = require("./still")\n')
+    playing = os.environ.get("WATCH_HANDS")
+    if playing:
+        # A film shows twenty moments a second, each one as the game had it.
+        put("seen.luau", "local EVERY = 6 --", "local EVERY = 3 --")
+        shutil.copy(os.path.join(HERE, "hands.luau"), ".")
+        put("server.luau", "\t\t\tS.sides.frame()\n",
+            '\t\t\tS.hands = S.hands or require("./hands")(S, S.sides)\n\t\t\tS.hands()\n\t\t\tS.sides.frame()\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -185,10 +195,26 @@ def luau(args):
     run = subprocess.Popen([real, "--codegen", args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
     with open(os.environ["WATCH_RECORD"], "w") as record:
         for line in run.stdout:
+            if playing and line.startswith("\1>"):
+                record.flush()
+                wait_for_hands(playing, int(line.split("\t")[1]))
+                continue
+            if playing and line.startswith("\1 "):
+                continue
             (record if line[0] == "\1" else sys.stdout).write(line.removeprefix("\1"))
             if line.startswith("\1A"):
                 record.flush()
     sys.exit(run.wait())
+
+
+def wait_for_hands(folder, n):
+    """The game stands still, since nobody reads what it prints. The next line of whoever plays (`play.py`) lets it go on."""
+    said = os.path.join(folder, f"{n}.json")
+    while not os.path.exists(said):
+        time.sleep(0.02)
+    steps = ", ".join("{ " + ", ".join(json.dumps(word) for word in step) + " }" for step in json.load(open(said)))
+    with open(f"hand-{n}.luau", "w") as f:
+        f.write(f"return {{ {steps} }}\n")
 
 
 def without_tests(code):

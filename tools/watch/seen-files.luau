@@ -27,10 +27,12 @@ return function(rec, kept)
 				if r.class.name == "MeshPart" then
 					seen[own] = (seen[own] or 0) + 1
 					local shape = `{model}|{string.sub(own, 2)}|{seen[own]}`
-					r.props.MeshId = if boned then "skin" else shape
+					r.props.MeshId = if boned then `skin:{shape}` else shape
 					-- Where `Clone` takes it along.
 					r.props.WatchedSkin = if boned then shape else nil
 					r.props.WatchedAt = if boned then boned:Inverse() * r.props.CFrame else nil
+					-- How wide it is there, since a copy may be made smaller, and its place in it with it.
+					r.props.WatchedWide = if boned then r.props.Size.X else nil
 					-- And its picture, which a shape that the game makes itself may wear a copy of.
 					for _, worn in r.kids do
 						if rec[worn].class.name == "SurfaceAppearance" then

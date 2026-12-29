@@ -89,7 +89,10 @@ fn run() -> Result<(), String> {
         return beside::beside(ours, real, out);
     }
     let [files, record, out, size @ ..] = &args[..] else {
-        return Err("look <files> <record> <out folder> [<wide> <high> [<views>]]".into());
+        return Err(
+            "look <files> <record> <out folder> [<wide> <high> [<views> | <from> <to> <a second>]]"
+                .into(),
+        );
     };
     let wide: u32 = size.first().and_then(|v| v.parse().ok()).unwrap_or(1280);
     let high: u32 = size.get(1).and_then(|v| v.parse().ok()).unwrap_or(720);
@@ -126,6 +129,10 @@ fn run() -> Result<(), String> {
         wide,
         high,
     };
+    if let Some([from, to, rate]) = size.get(2..5).map(|f| [&f[0], &f[1], &f[2]]) {
+        let n = |v: &str| v.parse::<f32>().map_err(|e| format!("{v}: {e}"));
+        return studio.film(record, n(from)?, n(to)?, n(rate)?);
+    }
     match size.get(2) {
         Some(list) => studio.views(record, list)?,
         None => studio.asked(record)?,
@@ -174,6 +181,27 @@ impl Studio {
         Ok(())
     }
 
+    /// So many pictures a second from one second of the record to another, `000001.jpg` and on. Each is a look of the
+    /// record: what lies between two of them nobody knows, and half the way between two poses is a pose of nobody.
+    fn film(&mut self, mut record: Record, from: f32, to: f32, rate: f32) -> Result<(), String> {
+        for n in 0..=((to - from) * rate).round() as usize {
+            let second = from + n as f32 / rate;
+            record.until(second - 0.006, &mut self.scene);
+            if (self.scene.second - second).abs() > 0.4 / rate {
+                return Err(format!(
+                    "the record has no look at second {second:.2}, only at {:.2}: {rate} pictures a second need as many looks",
+                    self.scene.second
+                ));
+            }
+            self.one(&View {
+                name: format!("{:06}", n + 1),
+                second,
+                at: vec![],
+            })?;
+        }
+        Ok(())
+    }
+
     fn one(&mut self, view: &View) -> Result<(), String> {
         let from = Instant::now();
         let camera = camera(view, &self.scene);
@@ -202,6 +230,9 @@ impl Studio {
         );
         for (what, n) in &self.drawer.missing {
             println!("missing\t{}\t{n}\t{what}", view.name);
+        }
+        for (who, studs) in self.drawer.torn.drain(..) {
+            println!("torn\t{}\t{studs:.1}\t{who}", view.name);
         }
         Ok(())
     }

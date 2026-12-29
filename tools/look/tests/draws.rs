@@ -181,3 +181,57 @@ fn a_lamp_at_the_eye_lights_every_point() {
     let black = black.filter(|&(x, y)| picture.get_pixel(x, y).0.iter().all(|c| *c < 12));
     assert_eq!(black.count(), 0, "points without light");
 }
+
+/// Whether the red block is in the middle, to the left or to the right of each picture of a film.
+#[test]
+fn a_film_shows_looks_and_nothing_between_them() {
+    let red = |x: f32| part("red", "Block", [x, 5., 0.], [4., 10., 4.], [0.9, 0.1, 0.1]);
+    // It walks from the left to the right.
+    let record = format!(
+        "T\t0.00\n{}{}C\t0 6 40 1 0 0 0 1 0 60 320 180\nT\t0.50\n@\tred\t0 5 0 1 0 0 0 1 0\nT\t1.00\n@\tred\t5 5 0 1 0 0 0 1 0\nT\t1.50\n",
+        floor(),
+        red(-5.),
+    );
+    let folder = std::env::temp_dir().join(format!("look-{}-film", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for (name, text) in [("files", ""), ("record", record.as_str())] {
+        std::fs::write(folder.join(name), text).unwrap();
+    }
+    let film = |rate: &str| {
+        Command::new(env!("CARGO_BIN_EXE_look"))
+            .args(["files", "record", "out"].map(|name| folder.join(name)))
+            .args(["320", "180", "0", "1", rate])
+            .output()
+            .unwrap()
+    };
+    let ran = film("2");
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let place = |n: u32| {
+        let picture = image::open(folder.join(format!("out/{n:06}.jpg")))
+            .unwrap()
+            .to_rgb8();
+        let red: Vec<u32> = (0..320)
+            .filter(|x| {
+                let [r, g, _] = light(&picture, (*x).clamp(2, 317), 95);
+                r > 2. * g
+            })
+            .collect();
+        red[red.len() / 2]
+    };
+    let (left, middle, right) = (place(1), place(2), place(3));
+    assert!(
+        left < 145 && (150..170).contains(&middle) && right > 175,
+        "it is at {left}, {middle} and {right}"
+    );
+    let more = film("4");
+    let said = String::from_utf8_lossy(&more.stderr).to_string();
+    assert!(
+        !more.status.success() && said.contains("no look at second 0.25"),
+        "{said}"
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}

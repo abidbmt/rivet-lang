@@ -49,6 +49,7 @@ pub struct Part {
 /// A skin over bones, and by how much each bone has moved from where the skin was made around it.
 #[derive(Clone, Debug)]
 pub struct Skin {
+    pub name: String,
     pub part: Part,
     pub bones: HashMap<String, Mat4>,
 }
@@ -538,7 +539,11 @@ fn read_line(line: &str, s: &mut Scene) {
                 .filter_map(|b| b.split_once(' '))
                 .map(|(name, at)| (name.to_string(), placed(at).matrix()))
                 .collect();
-            s.skins.push(Skin { part, bones });
+            s.skins.push(Skin {
+                name: f[1].into(),
+                part,
+                bones,
+            });
         }
         "H" => {
             let mut ground = Ground::default();

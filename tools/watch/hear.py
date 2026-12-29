@@ -1,6 +1,6 @@
 """What `seen.luau` wrote down of the sounds, mixed under the film: each as loud and as fast as the game played it, from
 the side it came from. Left out: how a wall dulls, how a room rings and what a head does to two ears."""
-import glob, json, os, re, subprocess
+import glob, json, os, re, subprocess, tomllib
 
 import numpy as np
 
@@ -9,9 +9,13 @@ BLOCK = 256
 
 
 def files_of(folders):
-    """Where the file behind each uploaded id lies, by the assets.lock.json beside it."""
+    """Where the file behind each uploaded id lies: by Rivet's assets.lock beside it, or a trial's assets.lock.json."""
     out = {}
     for folder in folders:
+        lock = os.path.join(folder, "assets.lock")
+        if os.path.exists(lock):
+            for one in tomllib.load(open(lock, "rb")).get("asset", []):
+                out[str(one["id"])] = os.path.join(folder, one["file"])
         for lock in glob.glob(os.path.join(folder, "assets.lock.json")):
             for name, one in json.load(open(lock)).items():
                 out[str(one["id"])] = os.path.join(folder, name)

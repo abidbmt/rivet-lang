@@ -864,6 +864,22 @@ const LAST: &str = r#"				local rows, row, now = {}, rivet_ring, os.clock()
 				end
 "#;
 
+/// With `RIVET_STOPS` set, as `tools/still.py` sets it, the game stops where
+/// it is while the workspace has the attribute `Stopped`: no handler and no
+/// timer begins, and whoever waits goes on waiting.
+const STOPS: &str = r#"local task = table.clone(task)
+do
+	local wait = task.wait
+	function task.wait(seconds: number?): number
+		local took = wait(seconds)
+		while workspace:GetAttribute("Stopped") do
+			took += wait()
+		end
+		return took
+	end
+end
+"#;
+
 /// THREADS, with the last calls heard when `row` is a row's length (a
 /// server with server remotes), and `defer`'s part when the module writes
 /// one.
@@ -885,10 +901,23 @@ pub fn threads(defer: bool, row: usize, events: bool) -> String {
         names.push_str(", rivet_unwind");
         unwind = (UNWIND, UNWIND_STOP);
     }
+    let stops = std::env::var_os("RIVET_STOPS").is_some();
     THREADS
         .replacen(
             "local rivet_thread\n",
-            &format!("local rivet_thread{names}\n"),
+            &format!(
+                "{}local rivet_thread{names}\n",
+                if stops { STOPS } else { "" }
+            ),
+            1,
+        )
+        .replacen(
+            "\t\treturn function(...)\n",
+            if stops {
+                "\t\treturn function(...)\n\t\t\tif workspace:GetAttribute(\"Stopped\") then\n\t\t\t\treturn\n\t\t\tend\n"
+            } else {
+                "\t\treturn function(...)\n"
+            },
             1,
         )
         .replacen("RIVET_TRACE", trace, 1)
