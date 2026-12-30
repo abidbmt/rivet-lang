@@ -315,7 +315,10 @@ def keys(name, at):
             plays.append((pressed[1], []))
         elif "SEEN " in line and plays and len(plays[-1][1]) < 8:
             plays[-1][1].append(line.split("SEEN ", 1)[1].split("~~"))
-    if len(plays) != len(offered) + 2 or not plays[0][1]:
+    # A play that our server can't go on with is left out of its output: that key only Roblox can say.
+    tried = {key for key, _ in plays}
+    unsaid = [key for key in offered if key not in tried]
+    if len(plays) != len(offered) + 2 - len(unsaid) or len(unsaid) > 3 or not plays or not plays[0][1]:
         sys.exit(f"{name}: its plays didn't run\n" + (out.stdout + out.stderr)[-1500:])
     quiet = plays[0][1]
     if plays[1][1] != quiet:
@@ -325,6 +328,9 @@ def keys(name, at):
         changed = [what for i, what in enumerate(("words", "view", "things", "sounds"))
                    if any(a[i] != b[i] for a, b in zip(quiet, seen))]
         print(f"  {key:18} {offered[key]:10} {', '.join(changed) or 'NOTHING changes'}")
+    for key in unsaid:
+        why = re.search(r"has no `[^`\n]*`(?=[^\n]*it stops there)", out.stdout + out.stderr)
+        print(f"  {key:18} {offered[key]:10} not tried here, {'our server ' + why[0] if why else 'its play stopped'}: press it on Roblox")
 
 
 def senses(names):
