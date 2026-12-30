@@ -92,6 +92,11 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 @fragment fn fs_leaf(d: D) {
   if (worn_at(d.uv, d.layer, 0.0).a < 0.4) { discard; }
 }
+// Only how near the ground is, a little farther off than it lies, and only where it covers a dot wholly: what it hides of
+// itself then is never colored, and what one sees stays the same.
+@vertex fn vs_near(@location(0) p: vec3f) -> @builtin(position) vec4f { return W.view * vec4f(p, 1.0); }
+struct Near { @location(0) c: vec4f, @builtin(sample_mask) whole: u32 }
+@fragment fn fs_near(@builtin(sample_mask) has: u32) -> Near { return Near(vec4f(0.0), select(0u, 15u, (has & 15u) == 15u)); }
 @vertex fn vs_soil(@location(0) p: vec3f) -> @builtin(position) vec4f { return only * vec4f(p, 1.0); }
 
 // How a light shines on a thing, beside what a matt thing gives back. How wide the shine is goes by the square of how rough it
@@ -183,6 +188,8 @@ fn sun_seen(w: vec3f) -> f32 {
 // How much of the sky a place sees, by what stands higher around it. Asking a picture for its size here stops the
 // driver that draws without a graphics card (Mesa 25.2), so the size of `roof` stands in the text.
 fn open(w: vec3f, n: vec3f) -> f32 {
+  // Farther off than the picture and the farthest look reach, nothing hides anything.
+  if (any(abs((W.above * vec4f(w, 1.0)).xy) > vec2f(1.3))) { return 1.0; }
   var hidden = 0.0;
   for (var i = 0; i < 16; i++) {
     let r = 0.4 + 2.1 * f32(i);
@@ -204,7 +211,7 @@ fn open(w: vec3f, n: vec3f) -> f32 {
 // gaps in the farm's walls.
 const TAKES = 0.6;
 const REACHES = 3.0;
-fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
+fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
   // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
   let piece = cross(dpdx(w), dpdy(w));
   let up = select(smooth_up, normalize(piece) * sign(dot(piece, smooth_up)), dot(piece, piece) > 0.0);
@@ -212,7 +219,7 @@ fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
   let toward = W.eye.xyz - w;
   let deep = 0.001 * dot(toward, toward) / max(abs(dot(toward, up)), 0.001);
   let fades = (1.0 - smoothstep(0.15, 0.6, deep)) * (1.0 - smoothstep(50.0, 80.0, length(toward)));
-  if (fades <= 0.0) { return 1.0; }
+  if (fades <= 0.0 || !counts) { return 1.0; }
   let size = vec2f(textureDimensions(first));
   let side = normalize(cross(up, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.7)));
   let over = cross(up, side);
@@ -312,7 +319,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   var light = mix(W.inside.rgb * W.tune[0].y, max(W.inside.rgb, W.outside.rgb) * W.tune[0].z, held);
   light += sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z;
   // Leaves and grass take no part in it: the evening's grass is as light at its foot as above.
-  let near = select(1.0, touched(w, up), sky_share == 1.0);
+  let near = touched(w, up, sky_share == 1.0);
   light *= near;
   var c = matt * light;
 

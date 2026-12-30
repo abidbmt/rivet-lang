@@ -538,10 +538,18 @@ def check(job, game, play, out):
         with open(record, errors="replace") as lines:
             lost = dict.fromkeys(line[2:].strip().replace("\t", ": ", 1) for line in lines if line.startswith("!\t"))
         wrong += dark + [f"Not written down, so not drawn: {one}" for one in lost]
+        more += passed_over(record)
         notes += more
     if job.starts:
         notes.append(f"\"{job.starts}\" came {zero:.1f} s after the player joined.")
     return wrong, notes
+
+
+def passed_over(record):
+    """Which classes have a picture in Roblox and none in ours, as `seen.luau` met them."""
+    with open(record, errors="replace") as lines:
+        rows = [line.rstrip("\n").split("\t") for line in lines if line.startswith("Q\t")]
+    return [f"Not in the picture, {kind}: {count} of them, such as `{name}`." for _, kind, count, name in sorted(rows)]
 
 
 def kept_place(place):

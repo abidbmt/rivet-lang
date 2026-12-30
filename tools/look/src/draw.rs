@@ -204,6 +204,7 @@ pub struct Ready {
     world: World,
     world_b: wgpu::Buffer,
     corners: wgpu::Buffer,
+    threes: wgpu::Buffer,
     all: wgpu::BindGroup,
     dark: wgpu::BindGroup,
     calls: Calls,
@@ -234,7 +235,10 @@ pub struct Drawer {
     pub driver: String,
     shapes: Shapes,
     /// The corners of all shapes in one row, and where each shape's are.
+    /// Each corner once, and which three of them make each triangle. Most corners belong to several, and reckoning them once
+    /// takes a fifth off a picture's time.
     corners: Vec<Corner>,
+    threes: Vec<u32>,
     count: Option<Count>,
     lies: HashMap<String, Range<u32>>,
     materials: HashMap<String, (u32, f32, bool)>,
@@ -282,6 +286,7 @@ struct Pipes {
     clear: wgpu::RenderPipeline,
     /// Glass: what of the light behind it comes through, and then what it adds.
     glass: [wgpu::RenderPipeline; 2],
+    near: wgpu::RenderPipeline,
     leafy: wgpu::RenderPipeline,
     rims: wgpu::RenderPipeline,
     flying: wgpu::RenderPipeline,
@@ -545,7 +550,7 @@ impl Drawer {
             set: device.create_query_set(&wgpu::QuerySetDescriptor {
                 label: None,
                 ty: wgpu::QueryType::PipelineStatistics(
-                    wgpu::PipelineStatisticsTypes::VERTEX_SHADER_INVOCATIONS
+                    wgpu::PipelineStatisticsTypes::CLIPPER_INVOCATIONS
                         | wgpu::PipelineStatisticsTypes::CLIPPER_PRIMITIVES_OUT
                         | wgpu::PipelineStatisticsTypes::FRAGMENT_SHADER_INVOCATIONS,
                 ),
@@ -656,6 +661,7 @@ impl Drawer {
             driver,
             shapes,
             corners: vec![],
+            threes: vec![],
             lies: HashMap::new(),
             count,
             materials,
@@ -863,9 +869,16 @@ impl Drawer {
             };
             // A skin is bent anew for each picture.
             if !self.lies.contains_key(name) && shape.bones.is_empty() {
-                let first = self.corners.len() as u32;
-                self.corners.extend_from_slice(&shape.corners);
-                let lies = first..self.corners.len() as u32;
+                let first = self.threes.len() as u32;
+                let mut known: HashMap<[u32; 12], u32> = HashMap::new();
+                for corner in &shape.corners {
+                    let n = *known.entry(bytemuck::cast(*corner)).or_insert_with(|| {
+                        self.corners.push(*corner);
+                        self.corners.len() as u32 - 1
+                    });
+                    self.threes.push(n);
+                }
+                let lies = first..self.threes.len() as u32;
                 self.lies.insert(name.clone(), lies);
             }
         }
@@ -1196,10 +1209,11 @@ impl Drawer {
             pass.set_bind_group(0, &ready.all, &[]);
             pass.set_bind_group(1, &ready.dark, &[]);
             pass.set_vertex_buffer(0, ready.corners.slice(..));
+            pass.set_index_buffer(ready.threes.slice(..), wgpu::IndexFormat::Uint32);
             pass.set_pipeline(&self.pipes.whose);
             let clear = ready.calls.clear.iter().filter(|c| !c.flies);
             for c in ready.calls.seen.iter().chain(clear) {
-                pass.draw(c.corners.clone(), c.ones.clone());
+                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             if let Some((_, ground, count)) = &self.ground
                 && *count > 0
@@ -1467,7 +1481,7 @@ impl Drawer {
             if corners.is_empty() {
                 continue;
             }
-            let first = (self.corners.len() + bent.len()) as u32;
+            let first = (self.threes.len() + bent.len()) as u32;
             out.push((far, first..first + corners.len() as u32, ones.len() as u32));
             bent.extend(corners);
             ones.push(One {
@@ -1543,13 +1557,13 @@ impl Drawer {
                 *self.missing.entry(skin.part.shape.clone()).or_default() += 1;
                 continue;
             };
-            let first = (self.corners.len() + bent.len()) as u32;
+            let first = (self.threes.len() + bent.len()) as u32;
             let begins = bent.len();
             bend(shape, skin, bent);
             if let Some(studs) = torn(shape, skin, &bent[begins..]) {
                 self.torn.push((skin.name.clone(), studs));
             }
-            let corners = first..(self.corners.len() + bent.len()) as u32;
+            let corners = first..(self.threes.len() + bent.len()) as u32;
             let n = ones.len() as u32;
             let kind = self.kind(&skin.part, shape);
             name_it(&mut calls.names, n, &skin.part);
@@ -1618,6 +1632,9 @@ impl Drawer {
         corners.extend_from_slice(bytemuck::cast_slice(&self.corners));
         corners.extend_from_slice(bytemuck::cast_slice(bent));
         let corners = self.buffer(&corners, Use::VERTEX);
+        let bends = self.corners.len() as u32..(self.corners.len() + bent.len()) as u32;
+        let threes: Vec<u32> = self.threes.iter().copied().chain(bends).collect();
+        let threes = self.buffer(bytemuck::cast_slice(&threes), Use::INDEX);
         let world_b = self.buffer(bytemuck::bytes_of(&world), Use::UNIFORM | Use::COPY_DST);
         let lamps_b = self.buffer(bytemuck::cast_slice(lamps), Use::STORAGE);
         let ones_b = self.buffer(bytemuck::cast_slice(ones), Use::STORAGE);
@@ -1713,6 +1730,7 @@ impl Drawer {
             pass.set_bind_group(0, &all, &[]);
             pass.set_bind_group(1, &only, &[]);
             pass.set_vertex_buffer(0, corners.slice(..));
+            pass.set_index_buffer(threes.slice(..), wgpu::IndexFormat::Uint32);
             Count::begin(&self.count, &mut pass, what);
             for leaves in [false, true] {
                 let lamp = usize::from(*what == "lamp");
@@ -1722,7 +1740,7 @@ impl Drawer {
                     &self.pipes.shadow[lamp]
                 });
                 for c in list.iter().filter(|c| c.leaves == leaves) {
-                    pass.draw(c.corners.clone(), c.ones.clone());
+                    pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
                 }
             }
             if let Some((_, ground, count)) = &self.ground
@@ -1770,6 +1788,7 @@ impl Drawer {
             world,
             world_b,
             corners,
+            threes,
             all,
             dark,
             calls,
@@ -1819,6 +1838,7 @@ impl Drawer {
     fn shade(&self, ready: &Ready, world: &World, grade_of: &Grade, far: bool) -> Drawn {
         let Ready {
             corners,
+            threes,
             all,
             dark,
             calls,
@@ -1858,21 +1878,26 @@ impl Drawer {
             pass.set_bind_group(0, all, &[]);
             pass.set_bind_group(1, dark, &[]);
             pass.set_vertex_buffer(0, corners.slice(..));
+            pass.set_index_buffer(threes.slice(..), wgpu::IndexFormat::Uint32);
             pass.set_pipeline(&self.pipes.seen);
             Count::begin(&self.count, &mut pass, "seen");
             for c in &calls.seen {
-                pass.draw(c.corners.clone(), c.ones.clone());
+                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             Count::end(&self.count, &mut pass);
-            Count::begin(&self.count, &mut pass, "ground");
             if let Some((_, ground, count)) = &self.ground
                 && *count > 0
             {
-                pass.set_pipeline(&self.pipes.ground);
                 pass.set_vertex_buffer(0, ground.slice(..));
+                // A hill hides others, and a dot of the ground takes longer than anything else: only what is seen gets a color.
+                // What is counted is what a card would color without that.
+                Count::begin(&self.count, &mut pass, "ground");
+                pass.set_pipeline(&self.pipes.near);
+                pass.draw(0..*count, 0..1);
+                Count::end(&self.count, &mut pass);
+                pass.set_pipeline(&self.pipes.ground);
                 pass.draw(0..*count, 0..1);
             }
-            Count::end(&self.count, &mut pass);
             Count::begin(&self.count, &mut pass, "sky");
             pass.set_pipeline(&self.pipes.sky);
             pass.draw(0..3, 0..1);
@@ -1882,7 +1907,7 @@ impl Drawer {
             pass.set_pipeline(&self.pipes.leafy);
             Count::begin(&self.count, &mut pass, "leaves");
             for c in calls.clear.iter().filter(|c| c.leaves) {
-                pass.draw(c.corners.clone(), c.ones.clone());
+                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             Count::end(&self.count, &mut pass);
             pass.set_vertex_buffer(0, corners.slice(..));
@@ -1899,10 +1924,10 @@ impl Drawer {
                 for c in run {
                     if c.glass {
                         pass.set_pipeline(&self.pipes.glass[0]);
-                        pass.draw(c.corners.clone(), c.ones.clone());
+                        pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
                         pass.set_pipeline(with);
                     }
-                    pass.draw(c.corners.clone(), c.ones.clone());
+                    pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
                 }
                 Count::end(&self.count, &mut pass);
             }
@@ -1985,8 +2010,9 @@ impl Drawer {
                     .0,
             ) {
                 let of = all.entry(what).or_default();
-                for (sum, n) in of.iter_mut().zip(n) {
-                    *sum += u64::from_le_bytes(*n);
+                // Three corners for each triangle, also where two triangles share one.
+                for ((sum, n), times) in of.iter_mut().zip(n).zip([3, 1, 1]) {
+                    *sum += times * u64::from_le_bytes(*n);
                 }
             }
             all.insert("all lamps", [ready.calls.of_lamps, 0, 0]);
@@ -2428,7 +2454,11 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 Some(wgpu::ColorTargetState {
                     format: *format,
                     blend: w.blend,
-                    write_mask: wgpu::ColorWrites::ALL,
+                    write_mask: if w.fs == Some("fs_near") {
+                        wgpu::ColorWrites::empty()
+                    } else {
+                        wgpu::ColorWrites::ALL
+                    },
                 })
             })
             .collect();
@@ -2451,7 +2481,10 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 depth_write_enabled: writes,
                 depth_compare: compare,
                 stencil: Default::default(),
-                bias: Default::default(),
+                bias: wgpu::DepthBiasState {
+                    constant: if w.fs == Some("fs_near") { -64 } else { 0 },
+                    ..Default::default()
+                },
             }),
             multisample: wgpu::MultisampleState {
                 count: w.samples,
@@ -2555,6 +2588,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     use wgpu::BlendFactor::{One as Whole, Src, Zero};
     Pipes {
         seen: seen("vs", "fs", &corner, (true, Greater), None),
+        near: seen("vs_near", "fs_near", &soil, (true, Greater), None),
         clear: seen("vs", "fs", &corner, (false, Greater), over),
         glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
             .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),

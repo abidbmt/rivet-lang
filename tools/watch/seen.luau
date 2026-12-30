@@ -960,6 +960,60 @@ return function(S, sides)
 		}
 	end
 
+	-- What has a picture in Roblox and none in ours was left out without a word: crypt's outlines, bullet marks, the screens in
+	-- the F-16. Every class that is met is in one of these two lists, or its name goes into the record (Q), once a run.
+	local DRAWN = {
+		"BasePart", "Bone", "DataModelMesh", "SurfaceAppearance", "Light", "Beam", "Trail", "ParticleEmitter", "BillboardGui", "ScreenGui",
+		"Frame", "ScrollingFrame", "CanvasGroup", "TextLabel", "TextButton", "TextBox", "ImageLabel", "ImageButton", "InputActionLabel",
+		"UICorner", "UIGradient", "UIStroke", "UIScale", "Sky", "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "SunRaysEffect",
+	}
+	local UNSEEN = {
+		"Model", "Folder", "Configuration", "Camera", "Attachment", "Constraint", "JointInstance", "WeldConstraint", "NoCollisionConstraint",
+		"LuaSourceContainer", "ValueBase", "Humanoid", "Animator", "AnimationController", "Animation", "Sound", "SoundGroup", "SoundEffect",
+		"BodyMover", "Wire", "UILayout", "UIConstraint", "UIPadding", "UIFlexItem", "UIDragDetector", "InputContext", "InputAction", "InputBinding",
+		"RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "TouchTransmitter",
+	}
+	local kinds: { [any]: string } = {}
+	local function kind_of(c): string
+		local kind = kinds[c]
+		if kind == nil then
+			kind = if string.sub(c.name, 1, 5) == "Audio" then "unseen" else "passed over"
+			for its, list in { drawn = DRAWN, unseen = UNSEEN } do
+				for _, name in list do
+					kind = if is_a(c, name) then its else kind
+				end
+			end
+			kinds[c] = kind
+		end
+		return kind
+	end
+
+	local told_of = {}
+	local function passed_over(side)
+		local met = {}
+		local function walk(list)
+			for _, i in list do
+				local r = rec[i]
+				if kind_of(r.class) ~= "passed over" then
+					walk(r.kids)
+				elseif r.props.Enabled ~= false and r.props.Visible ~= false and (r.props.Transparency or 0) ~= 1 then
+					local one = met[r.class.name] or { count = 0, name = tostring(r.props.Name or r.class.name) }
+					one.count += 1
+					met[r.class.name] = one
+				end
+			end
+		end
+		walk(rec[side.services.Workspace].kids)
+		walk(rec[side.services.Lighting].kids)
+		walk(rec[I.methods.FindFirstChildOfClass(side.player, "PlayerGui")].kids)
+		for class, one in met do
+			if not told_of[class] then
+				told_of[class] = true
+				say("Q", class, one.count, (string.gsub(one.name, "%s", " ")))
+			end
+		end
+	end
+
 	local seen_as = ""
 
 	local function look(side, now: number)
@@ -1033,6 +1087,10 @@ return function(S, sides)
 		side.gap = gap or { "", "" }
 		I.on(side, look, side, now)
 		side.gap = gap
+		-- A film's looks are ten a second: one in ten is enough there.
+		if which ~= nil or not S.asked and (I.frame() - begun) % 60 == 0 then
+			try("what is passed over", passed_over, side)
+		end
 		if which ~= nil then
 			-- So many letters push the whole look out of Luau's hands, so that it is drawn while the game goes on.
 			say("A", which, string.rep(" ", 4096))
