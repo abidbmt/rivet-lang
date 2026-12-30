@@ -409,6 +409,12 @@ fn limbs(f: &[&str], s: &mut Scene) {
 /// Behind the name of a shape that shows its faces from behind as well, as `DoubleSided` says.
 pub const BOTH: &str = " from both sides";
 
+/// How far a lamp's light really reaches, in studs, by its `Range`. One number brings four kinds of lamps to where their light
+/// ends in Studio: 16 studs on a card stay 16, and in the crypt 21.4 come to 21.3, 39.3 to 38.7 and 42.9 to 42.1.
+fn reaches(range: f32) -> f32 {
+    1. / (1. / (range * range) + 2.1e-5).sqrt()
+}
+
 fn read_line(line: &str, s: &mut Scene) {
     let f: Vec<&str> = line.split('\t').collect();
     match f[0] {
@@ -503,7 +509,7 @@ fn read_line(line: &str, s: &mut Scene) {
                 spot: f[1] != "PointLight",
                 at: three(&n),
                 way: three(&n[3..]),
-                range: n[6],
+                range: reaches(n[6]),
                 bright: n[7],
                 angle: n[8],
                 color: three(&numbers(f[3])),
