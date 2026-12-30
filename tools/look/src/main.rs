@@ -160,6 +160,13 @@ impl Studio {
     /// Every look that somebody asked the recorder for, as soon as it is written down.
     fn asked(&mut self, mut record: Record) -> Result<(), String> {
         while let Some(which) = record.asked(&mut self.scene) {
+            if which == 0 {
+                let camera = self.scene.camera.ok_or("a look without a camera")?;
+                let scene = &mut self.scene;
+                let ready = self.drawer.ready(scene, &camera, self.wide, self.high);
+                self.drawer.draw(&self.scene, &ready);
+                continue;
+            }
             let view = View {
                 name: which.to_string(),
                 second: 0.,

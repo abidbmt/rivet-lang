@@ -1198,6 +1198,11 @@ return function(S, sides)
 		return asked and asked[n]
 	end
 
+	-- The drawer's first picture takes 5 seconds longer than any other, since all pictures and shapes have to come to it. So it
+	-- gets one look early (a), which nobody sees, and makes ready while the game plays on.
+	local WARM = 3 -- seconds
+	local warmed = false
+
 	-- The look of this moment, and which of those that somebody asked for it is.
 	local function written(side, which: number?)
 		local now = (I.frame() - begun) * I.FRAME
@@ -1242,6 +1247,12 @@ return function(S, sides)
 		end
 		try("the trails", leave, (I.frame() - begun) * I.FRAME)
 		local which = if S.asked then is_asked((I.frame() - begun) // EVERY) else nil
+		if S.asked and which == nil and not warmed and not S.still and (I.frame() - begun) * I.FRAME >= WARM then
+			warmed = true
+			written(side, nil)
+			say("a", string.rep(" ", 4096))
+			return
+		end
 		-- The look before each of them too: so whoever draws knows what moves.
 		if S.asked and which == nil and not is_asked((I.frame() - begun) // EVERY + 1) then
 			say("T", string.format("%.2f", (I.frame() - begun) * I.FRAME), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")

@@ -344,12 +344,16 @@ impl Record {
         }
     }
 
-    /// Goes on until the next look that somebody asked for, and says which it is.
+    /// Goes on until the next look that somebody asked for, and says which it is: 0 is one that nobody will see (`WARM` in
+    /// `seen.luau`).
     pub fn asked(&mut self, scene: &mut Scene) -> Option<usize> {
         while let Some((from, to)) = self.next() {
             let line = &self.text[from..to];
             if let Some(which) = line.strip_prefix("A\t") {
                 return which.trim().parse().ok();
+            }
+            if line.starts_with("a\t") {
+                return Some(0);
             }
             read_line(line, scene);
         }
