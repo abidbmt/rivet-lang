@@ -1005,7 +1005,10 @@ fn run_file_using(
     luau: &Path,
 ) -> Result<String, String> {
     in_a_folder(text, head, uses, beside, |dir| {
-        ran(Command::new(luau).args([level(text), "task.luau"]), dir)
+        ran(
+            crate::tests::luau(luau).args([level(text), "task.luau"]),
+            dir,
+        )
     })?
 }
 
@@ -1143,7 +1146,7 @@ pub fn run_one(
         let text = crate::tests::uninlined(&task_file(module, sides));
         std::fs::write(dir.join("task.luau"), text).map_err(|e| e.to_string())?;
         std::fs::write(dir.join("task1.luau"), picks(i)).map_err(|e| e.to_string())?;
-        Command::new(crate::tests::absolute(luau))
+        crate::tests::luau(luau)
             .arg("./task1.luau")
             .current_dir(&dir)
             .output()
@@ -1240,7 +1243,7 @@ fn run_in(
         // By its bare name from its own folder, as `tests::run` does.
         let bare = format!("./task{}.luau", i + 1);
         std::fs::write(dir.join(&bare), picks(i)).map_err(|e| e.to_string())?;
-        let mut command = Command::new(crate::tests::absolute(luau));
+        let mut command = crate::tests::luau(luau);
         let mut hits = counting.then(|| one.lock().unwrap());
         if hits.is_some() {
             command.arg("--coverage");
@@ -1301,9 +1304,7 @@ fn quick(luau: &Path) -> &'static [&'static str] {
     const WAYS: [&str; 2] = ["--codegen-lazy", "--jit-inliner"];
     static KNOWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let known = KNOWN.get_or_init(|| {
-        let help = Command::new(crate::tests::absolute(luau))
-            .arg("--help")
-            .output();
+        let help = crate::tests::luau(luau).arg("--help").output();
         help.is_ok_and(|h| {
             let said = String::from_utf8_lossy(&h.stdout);
             WAYS.iter().all(|w| said.contains(w))
@@ -1396,7 +1397,7 @@ pub fn lacks(
         .try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
     });
     let out = written.map_err(|e| e.to_string()).and_then(|()| {
-        Command::new(crate::tests::absolute(luau))
+        crate::tests::luau(luau)
             .arg("./task.luau")
             .current_dir(&dir)
             .output()
@@ -1696,7 +1697,7 @@ pub fn stories(
                 "local s = require(\"./server\") s.pick = {pick} s.device = \"{device}\" require(\"./task\")\n"
             );
             std::fs::write(dir.join(&bare), text).map_err(|e| e.to_string())?;
-            let mut command = Command::new(crate::tests::absolute(luau));
+            let mut command = crate::tests::luau(luau);
             command
                 .args([level(&story), &bare])
                 .env("RIVET_COMPILED", ".");
