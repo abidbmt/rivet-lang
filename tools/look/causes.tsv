@@ -37,9 +37,9 @@ depot	Neon	*	The plain before the horizon. Roblox's haze over it is a little lig
 depot	Concrete	*	The ground. Its grain is a picture of Roblox's own, which may not be copied, so ours is plain.
 depot	Army/	*	A soldier or a car seen from above. The sun shines a little otherwise on its corners.
 depot	^Block SmoothPlastic	*	The haze before far houses is off by a hair.
-racer 6	^the sky	*	The sky at the horizon. Its haze is redder in Roblox, and ours has one color all around.
-racer 6	SmoothPlastic	*	Sea, sails and pier from high above. The haze is a little lighter in Roblox, and it draws the shadows of thin things otherwise.
-racer	Concrete	*	The road under the car. Roblox's grain may not be copied, and right under the car it is a little darker there.
+racer 6	^the sky	*	The sky at the horizon. Its haze is a hair redder in Roblox.
+racer 6	SmoothPlastic	*	Sea, sails and pier from high above. Roblox draws the shadows of thin things otherwise.
+racer	Concrete	*	The road under the car. Roblox's grain may not be copied.
 racer	^the sky	*	The sky. Its haze is a little redder toward one side in Roblox.
 racer	SmoothPlastic	*	Shadows on the stand and the flags. Those of small things far away are fainter and have holes in Roblox.
 flight	^the sky	*	The sky far above. It is a little paler in Roblox.

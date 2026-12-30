@@ -94,6 +94,8 @@ struct World {
     reach: Vec4,
     tune: [Vec4; 6],
     around: [Vec4; 9],
+    /// How many dots the picture is wide and high, and how many a row of `first` holds.
+    size: Vec4,
 }
 
 #[repr(C)]
@@ -122,7 +124,9 @@ struct Soil {
 }
 
 /// The ground's pictures begin at another place at each corner, so that nobody sees them repeat. On Roblox too, where each
-/// place is one of about a hundred, in steps of a 33rd. Which corner gets which isn't known: these are spread as wildly.
+/// place is one of 99, in steps of a 33rd: across and down belong together, `(14 * across + 3 * down) % 33` is 1, 2 or 3 (read
+/// at 135 corners on cards 104 to 106). Which corner gets which isn't known, and none of 16,000 usual ways to mix three
+/// numbers into one gives it: these are spread as wildly.
 fn spot(at: Vec3) -> [f32; 2] {
     let [x, y, z] = at.to_array().map(|v| (v / 4.).round() as i32 as u32);
     let wild = x
@@ -260,7 +264,7 @@ pub struct Drawer {
     /// The sky's sides, as small as the air needs them, how they look through the air, and for which air.
     sides: Vec<Vec<RgbaImage>>,
     aired: wgpu::Texture,
-    aired_for: Option<[f32; 6]>,
+    aired_for: Option<[f32; 12]>,
     pipes: Pipes,
     smooth: wgpu::Sampler,
     held: wgpu::Sampler,
@@ -297,6 +301,7 @@ struct Pipes {
     /// Glass: what of the light behind it comes through, and then what it adds.
     glass: [wgpu::RenderPipeline; 2],
     near: wgpu::RenderPipeline,
+    hides: wgpu::RenderPipeline,
     leafy: wgpu::RenderPipeline,
     rims: wgpu::RenderPipeline,
     flying: wgpu::RenderPipeline,
@@ -396,6 +401,9 @@ fn material_of(name: &str) -> f32 {
         "Plastic" => 0.666,
         "Metal" | "DiamondPlate" | "Foil" => 0.35,
         "Neon" => 1.,
+        // Floors in the sun from five steepnesses, toward it and away (cards 108 and 109): Ground is right at 0.92.
+        "Concrete" => 0.75,
+        "Slate" => 0.76,
         _ => 0.92,
     }
 }
@@ -491,6 +499,11 @@ fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
     });
 }
 
+/// How many numbers a row of a picture so wide holds once it is copied: a row begins at a multiple of 256 bytes.
+fn row_of(wide: u32) -> u32 {
+    wide.next_multiple_of(64)
+}
+
 /// The six planes that shut in what a view sees.
 fn planes(view: &Mat4) -> [Vec4; 6] {
     let r = [view.row(0), view.row(1), view.row(2), view.row(3)];
@@ -528,6 +541,14 @@ fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
         wide.max(0.01),
     )
 }
+
+fn way_of_sun(scene: &Scene) -> Vec3 {
+    scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize()
+}
+
+/// How much brighter a `Glare` of 0.3 makes the haze before things. In the sky it is 0.37 (scene.wgsl): with that number here
+/// the racer's sea gets too bright, and why the two differ nobody knows.
+const GLARE: f32 = 0.2;
 
 /// How much light the sky's pictures give. With the sun far below the horizon they are black, and so are the air and all that
 /// mirrors them: seen in the crypt, whose sun stands 66 degrees below. In the evening, 8 degrees above, they are whole.
@@ -1055,23 +1076,43 @@ impl Drawer {
         let haze = scene.number("Atmosphere.Haze", 0.);
         let glare = scene.number("Atmosphere.Glare", 0.);
         let day = by_day(scene);
-        let now = [color.x, color.y, color.z, haze, glare, day];
+        let decay = linear(scene.three("Atmosphere.Decay", Vec3::ONE));
+        let sun = way_of_sun(scene);
+        let now = [
+            color.x, color.y, color.z, decay.x, decay.y, decay.z, sun.x, sun.y, sun.z, haze, glare,
+            day,
+        ];
         if self.aired_for == Some(now) {
             return;
         }
         self.aired_for = Some(now);
         let tune = self.tune;
-        // The same as `hazy` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
+        // The same as `hazy`, `air_to`, `glare` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
         // root, if one card with a grey of 0.78 is enough to tell.
         let darker = color.powf(0.25) * tune.sky_shown;
         let strong = tune.haze * (haze / 0.9).min(1.) * (1.8 * (haze - 2.).max(0.)).exp();
-        let steps = aired(&self.sides, |high, bare, whole| {
+        let steps = aired(&self.sides, |way, bare, whole| {
+            let high = way.y;
             let there = if haze > 0. {
                 1. - (-strong * high.max(0.0001).powf(-(0.6 + 0.5 * haze))).exp()
             } else {
                 0.
             };
-            let glares = (0.5 * glare * there.sqrt()).exp();
+            let near = way.dot(sun);
+            let glares = (0.5 * glare * there.sqrt()).exp()
+                * (1.
+                    + GLARE
+                        * there
+                        * ((near + 0.9) / 1.3).clamp(0., 1.)
+                        * ((glare - 0.05) / 0.25)
+                            .min((5. - glare) / 4.7)
+                            .clamp(0., 1.));
+            let all = ((glare - 0.05) / 0.25).clamp(0., 1.) * there;
+            let white = (0.94 * (near - 0.45) / 0.55).max(0.);
+            let gone = 0.5 * (0.4 - near.max(-0.1)).max(0.);
+            let own = 1. + all * (1.1 * (1. - white) - 0.7 * gone - 1.);
+            let color = color.max(Vec3::splat(1e-4)).powf(own)
+                * decay.max(Vec3::splat(1e-4)).powf(gone * all);
             (bare * darker).lerp(whole * color * tune.haze_light * glares, there) * day
         });
         for (m, dots) in steps.iter().enumerate() {
@@ -1178,7 +1219,7 @@ impl Drawer {
         let view = flat * look;
         let shut = Mat4::perspective_rh(sees, shape, NEAR, FAR) * look;
 
-        let way = scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize();
+        let way = way_of_sun(scene);
         let suns = SUNS.map(|wide| sun_view(eye + ahead * wide * 0.7, way, wide));
         let above = Mat4::orthographic_rh(-120., 120., -120., 120., 0., 600.)
             * Mat4::look_to_rh(
@@ -1220,6 +1261,7 @@ impl Drawer {
             back: view.inverse(),
             suns,
             levels: suns.map(|sun| level_of(&sun, eye, way)),
+            size: Vec4::new(wide as f32, high as f32, row_of(wide) as f32, 0.),
             above,
             eye: eye.extend(lamps.len() as f32),
             way: way.extend(0.),
@@ -1508,6 +1550,7 @@ impl Drawer {
         let mut clear = flying;
         let mut holed: HashSet<u32> = HashSet::new();
         let mut panes: HashSet<u32> = HashSet::new();
+        let mut firm = vec![];
         for (name, parts) in by {
             let shape = &self.shapes[name];
             let lies = &self.lies[name];
@@ -1561,7 +1604,7 @@ impl Drawer {
                         let hides = shape.holed && leaves && !stain && part.clear <= 0.02;
                         holed.extend(hides.then_some(n));
                     } else {
-                        call(&mut calls.seen, lies, n, leaves);
+                        firm.push((part.off(eye), lies, n, leaves));
                     }
                 }
                 if !part.casts || part.clear > 0.5 || stain {
@@ -1585,6 +1628,11 @@ impl Drawer {
                 let all = every.iter().filter(|lamp| sees(lamp, at, far));
                 calls.of_lamps += (all.count() * lies.len()) as u64;
             }
+        }
+        // The near ones first: a dot that something hides is then never colored.
+        firm.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, lies, n, leaves) in firm {
+            call(&mut calls.seen, lies, n, leaves);
         }
         clear.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, corners, n) in clear {
@@ -1816,15 +1864,26 @@ impl Drawer {
             ],
         );
         let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
+        let read = For::RENDER_ATTACHMENT | For::COPY_SRC;
         let deep = Format::Depth32Float;
         let sun_t = self.texture([SUN, SUN, 3], 1, deep, both);
         let soft_t = self.texture([SOFT, SOFT, 3], 1, Format::Rgba32Float, both);
         let sides = faces.len().max(2) as u32;
         let lamp_t = self.texture([LAMP, LAMP, sides], 1, deep, both);
         let lamp_soft_t = self.texture([LAMP / 2, LAMP / 2, sides], 1, Format::Rgba32Float, both);
-        let roof_t = self.texture([ROOF, ROOF, 1], 1, deep, both);
+        let roof_t = self.texture([ROOF, ROOF, 1], 1, deep, read);
         // How far off what one sees is, before anything of it is lit.
-        let first_t = self.texture([wide, high, 1], 1, deep, both);
+        let first_t = self.texture([wide, high, 1], 1, deep, read);
+        // Both are looked up many times for each dot, and a driver without a graphics card reads a row of numbers far faster than
+        // a picture.
+        let [roof_b, first_b] = [&roof_t, &first_t].map(|t| {
+            self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: (row_of(t.width()) * t.height() * 4) as u64,
+                usage: Use::STORAGE | Use::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
         let layered = |t: &wgpu::Texture| {
             t.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -1839,12 +1898,7 @@ impl Drawer {
                 ..Default::default()
             })
         };
-        let (sun_v, lamp_v, roof_v, first_v) = (
-            layered(&soft_t),
-            layered(&lamp_soft_t),
-            roof_t.create_view(&Default::default()),
-            first_t.create_view(&Default::default()),
-        );
+        let (sun_v, lamp_v) = (layered(&soft_t), layered(&lamp_soft_t));
         let aired_v = self.aired.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::Cube),
             ..Default::default()
@@ -1854,10 +1908,10 @@ impl Drawer {
             &[
                 View(&sun_v),
                 View(&lamp_v),
-                View(&roof_v),
+                roof_b.as_entire_binding(),
                 View(&aired_v),
                 Sampler(&self.held),
-                View(&first_v),
+                first_b.as_entire_binding(),
             ],
         );
 
@@ -1909,6 +1963,18 @@ impl Drawer {
                 pass.draw(0..*count, 0..1);
             }
             Count::end(&self.count, &mut pass);
+        }
+        for (from, to) in [(&roof_t, &roof_b), (&first_t, &first_b)] {
+            let layout = wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row_of(from.width()) * 4),
+                rows_per_image: None,
+            };
+            todo.copy_texture_to_buffer(
+                from.as_image_copy(),
+                wgpu::TexelCopyBufferInfo { buffer: to, layout },
+                from.size(),
+            );
         }
 
         if world.way.y > 0. {
@@ -2034,6 +2100,11 @@ impl Drawer {
             pass.set_bind_group(1, dark, &[]);
             pass.set_vertex_buffer(0, corners.slice(..));
             pass.set_index_buffer(threes.slice(..), wgpu::IndexFormat::Uint32);
+            // Among many things only what is seen gets a color, as on the ground below.
+            pass.set_pipeline(&self.pipes.hides);
+            for c in calls.seen.iter().filter(|c| !c.leaves) {
+                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+            }
             pass.set_pipeline(&self.pipes.seen);
             Count::begin(&self.count, &mut pass, "seen");
             for c in &calls.seen {
@@ -2530,10 +2601,10 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     let dark = group(&[
         (each, picture(raw, D::D2Array)),
         (each, picture(raw, D::D2Array)),
-        (each, picture(deep, D::D2)),
+        (each, row),
         (each, picture(float, D::Cube)),
         (each, smooth),
-        (each, picture(deep, D::D2)),
+        (each, row),
     ]);
     let one = group(&[(To::VERTEX, uniform)]);
     let last = group(&[
@@ -2643,7 +2714,10 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             }),
             multisample: wgpu::MultisampleState {
                 count: w.samples,
-                alpha_to_coverage_enabled: w.outside && w.blend.is_none() && w.samples > 1,
+                alpha_to_coverage_enabled: w.outside
+                    && w.blend.is_none()
+                    && w.samples > 1
+                    && w.fs != Some("fs_near"),
                 ..Default::default()
             },
             fragment: w.fs.map(|fs| wgpu::FragmentState {
@@ -2668,7 +2742,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             depth: Some(depth),
             samples: 4,
             blend,
-            outside: vs == "vs" && fs != "fs_flying",
+            outside: (vs == "vs" || vs == "vs_hides") && fs != "fs_flying",
         })
     };
     let shadow = |vs, fs, from, outside| {
@@ -2744,6 +2818,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     Pipes {
         seen: seen("vs", "fs", &corner, (true, Greater), None),
         near: seen("vs_near", "fs_near", &soil, (true, Greater), None),
+        hides: seen("vs_hides", "fs_near", &corner, (true, Greater), None),
         clear: seen("vs", "fs", &corner, (false, Greater), over),
         glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
             .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),

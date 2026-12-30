@@ -384,18 +384,25 @@ def measure(out, keep=None):
     import numpy as np
     here, war = os.path.join(TOOLS, "look/cards"), os.path.join(ROOT, "kits/war")
     os.makedirs(out, exist_ok=True)
-    record, limits = os.path.join(out, "cards.seen"), os.path.join(here, "off.json")
-    with gzip.open(os.path.join(here, "cards.seen.gz")) as f, open(record, "wb") as to:
-        to.write(f.read())
-    with open(record + ".files", "w") as f:
-        f.write(look.files([war, os.path.join(ROOT, "examples/farm")], watch.models(war)))
+    limits = os.path.join(here, "off.json")
     cards = sorted(int(name[:-4]) for name in os.listdir(here) if name.endswith(".jpg"))
+    # Studio wrote the first ones down, each in the second that is its number. The later ones our own test server wrote down, and
+    # `here.views` says when each stood.
+    later = dict(line.split() for line in open(os.path.join(here, "here.views")))
+    asked = [("cards", [f"{n} {n}" for n in cards if str(n) not in later][part::3]) for part in range(3)]
+    asked.append(("here", [f"{n} {second}" for n, second in later.items()]))
+    for name in ("cards", "here"):
+        record = os.path.join(out, name + ".seen")
+        with gzip.open(os.path.join(here, name + ".seen.gz")) as f, open(record, "wb") as to:
+            to.write(f.read())
+        with open(record + ".files", "w") as f:
+            f.write(look.files([war, os.path.join(ROOT, "examples/farm")], watch.models(war)))
     drawing = []
-    for part in range(3):
-        views = os.path.join(out, f"cards-{part}.views")
-        with open(views, "w") as f:
-            f.writelines(f"{n} {n}\n" for n in cards[part::3])
-        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", views], stdout=subprocess.PIPE, text=True))
+    for part, (name, views) in enumerate(asked):
+        record, list_ = os.path.join(out, name + ".seen"), os.path.join(out, f"cards-{part}.views")
+        with open(list_, "w") as f:
+            f.write("\n".join(views) + "\n")
+        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", list_], stdout=subprocess.PIPE, text=True))
     said = [d.communicate()[0] for d in drawing]
     if any(d.returncode for d in drawing):
         sys.exit("tools/look stopped")
@@ -404,7 +411,7 @@ def measure(out, keep=None):
     off = {}
     for n in cards:
         # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
-        size = (32, 18) if n >= 55 else (640, 360)
+        size = (32, 18) if 55 <= n < 100 else (640, 360)
         real, mine = (Image.open(os.path.join(folder, f"{n}.jpg")).convert("RGB").resize(size, Image.BOX) for folder in (here, out))
         off[str(n)] = round(float(np.abs(np.asarray(real, float) - np.asarray(mine, float)).mean()) / 2.55, 2)
     was = json.load(open(limits)) if os.path.exists(limits) else {}
@@ -414,7 +421,7 @@ def measure(out, keep=None):
         with open(limits, "w") as f:
             json.dump(off, f, indent=0)
             f.write("\n")
-    elif worse := [f"card {n}: {v:.2f} %, before {was[n]:.2f} %" for n, v in off.items() if v > was[n] + 0.1]:
+    elif worse := [f"card {n}: {v:.2f} %, before {was[n]:.2f} %" for n, v in off.items() if v > was.get(n, 100) + 0.1]:
         sys.exit("Further from Studio than before:\n" + "\n".join(worse))
 
 

@@ -91,21 +91,21 @@
 89	2026-12-30	sky template, thick air, 0 degrees up	
 90	2026-12-30	sky template, thick air, 90 degrees up	
 91	2026-12-30	sky template, thick air, -90 degrees up	
-92		two corrections, 1 first	Whether a second correction begins where the first ended, or both are added up first: the farm wears a second one while shots pass close by.
-93		two corrections, 2 first	The same two the other way round: if the pictures differ, Roblox goes through them one by one.
-94		the chart mirrors 0.06	How much of the sky a thing takes that mirrors as little as the F-16's sea.
-95		the chart mirrors 0.12	The same twice as strong, so whether it grows evenly: the sea's sparkle is off in ours.
-96		a lamp over SmoothPlastic	How wide and how strong a lamp shines on paint: the measure for the next three.
-97		a lamp over Plastic	The same on plastic.
-98		a lamp over Slate	The same on slate, of which the crypt's floors are: beside a lamp ours sparkle too much.
-99		a lamp over Rock	The same on rock, the roughest of them.
-100		a lamp's shadow, softness 0	How sharp a shadow is that a lamp throws, near the post and far from it: the crypt's are softer than ours.
-101		a lamp's shadow, softness 1	Whether `ShadowSoftness` goes for lamps too, or for the sun alone.
-102		crates in a corner	How dark and how wide the soft shadow is where things touch, by their size, and whether only what throws a shadow has one: the foot of the evening's wall.
-103		plates far away, the sun behind them	From which distance on a plain piece has no shine of the sun: in the racer's sea it lies between 816 and 2,044 studs, and ours takes 1,500.
-104		marks on the ground, the world's middle	Which part of the picture lies at each of 135 corners of the ground, and how it is turned there.
-105		marks on the ground, 512 and 256 aside	The same 512 and 256 studs aside: whether the rule repeats, or goes on over the whole world.
-106		marks on the ground, an odd place, 64 up	The same at another place and height: whether the height has a part in the rule.
-107		marks on a hill	From which side the picture lies on a slope of 27 and of 63 degrees, and how it is turned on each of the four sides.
-108		floors in the sun, toward the sun	How bright Concrete, Slate, Ground and Grass are in the sun, and how much they shine toward it, by how steeply one looks, from 12 and from 120 studs up.
-109		floors in the sun, away from it	The same with the sun in the back: what is left is brightness without shine.
+92	2026-12-30	two corrections, 1 first	Whether a second correction begins where the first ended, or both are added up first: the farm wears a second one while shots pass close by.
+93	2026-12-30	two corrections, 2 first	The same two the other way round: if the pictures differ, Roblox goes through them one by one.
+94	2026-12-30	the chart mirrors 0.06	How much of the sky a thing takes that mirrors as little as the F-16's sea.
+95	2026-12-30	the chart mirrors 0.12	The same twice as strong, so whether it grows evenly: the sea's sparkle is off in ours.
+96	2026-12-30	a lamp over SmoothPlastic	How wide and how strong a lamp shines on paint: the measure for the next three.
+97	2026-12-30	a lamp over Plastic	The same on plastic.
+98	2026-12-30	a lamp over Slate	The same on slate, of which the crypt's floors are: beside a lamp ours sparkle too much.
+99	2026-12-30	a lamp over Rock	The same on rock, the roughest of them.
+100	2026-12-30	a lamp's shadow, softness 0	How sharp a shadow is that a lamp throws, near the post and far from it: the crypt's are softer than ours.
+101	2026-12-30	a lamp's shadow, softness 1	Whether `ShadowSoftness` goes for lamps too, or for the sun alone.
+102	2026-12-30	crates in a corner	How dark and how wide the soft shadow is where things touch, by their size, and whether only what throws a shadow has one: the foot of the evening's wall.
+103	2026-12-30	plates far away, the sun behind them	From which distance on a plain piece has no shine of the sun: in the racer's sea it lies between 816 and 2,044 studs, and ours takes 1,500.
+104	2026-12-30	marks on the ground, the world's middle	Which part of the picture lies at each of 135 corners of the ground, and how it is turned there.
+105	2026-12-30	marks on the ground, 512 and 256 aside	The same 512 and 256 studs aside: whether the rule repeats, or goes on over the whole world.
+106	2026-12-30	marks on the ground, an odd place, 64 up	The same at another place and height: whether the height has a part in the rule.
+107	2026-12-30	marks on a hill	From which side the picture lies on a slope of 27 and of 63 degrees, and how it is turned on each of the four sides.
+108	2026-12-30	floors in the sun, toward the sun	How bright Concrete, Slate, Ground and Grass are in the sun, and how much they shine toward it, by how steeply one looks, from 12 and from 120 studs up.
+109	2026-12-30	floors in the sun, away from it	The same with the sun in the back: what is left is brightness without shine.
