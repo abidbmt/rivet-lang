@@ -1,0 +1,89 @@
+-- No arm goes through the rifle, however somebody holds it.
+
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling, Rifle, RifleHands, handle}
+use rivet.walk.{Limits, WalkHands, walk}
+
+let ground = Boxes(ground: "grass", stops: |_| true)
+let how = Handling()
+
+-- How near two stretches come to each other, in centimetres.
+fn between(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> number {
+    var least = math.huge
+
+    for i in 0..20 {
+        let p = a.Lerp(b, i / 20)
+        let to = d - c
+        let t = math.clamp((p - c).Dot(to) / to.Dot(to), 0, 1)
+        least = math.min(least, (p - c - to * t).Magnitude)
+    }
+
+    least / METRE * 100
+}
+
+test("the rifle is beside both arms and in neither, however it is held") {
+    let ways: [(string, WalkHands)] = [
+        ("run", WalkHands(there: true, walk: Vector2(0, 1), run: true)),
+        ("walk", WalkHands(there: true, walk: Vector2(0, 1))),
+        ("stand", WalkHands(there: true)),
+        ("aim", WalkHands(there: true, aim: true)),
+        ("aim up", WalkHands(there: true, aim: true, pitch: 0.8)),
+        ("aim down", WalkHands(there: true, aim: true, pitch: -0.8)),
+        ("kneel", WalkHands(there: true, crouch: true)),
+        ("kneel aim", WalkHands(there: true, crouch: true, aim: true)),
+        ("creep", WalkHands(there: true, crouch: true, walk: Vector2(0, 1))),
+        ("lie", WalkHands(there: true, prone: true)),
+        ("lie aim", WalkHands(there: true, prone: true, aim: true)),
+        ("crawl", WalkHands(there: true, prone: true, walk: Vector2(0, 1))),
+        ("lean left", WalkHands(there: true, lean: -1, aim: true)),
+        ("lean right", WalkHands(there: true, lean: 1, aim: true)),
+    ]
+
+    for (name, hands) in ways {
+        for easy in [false, true] {
+            let near = Person()
+            near.arms.grip = .Ready
+            near.arms.easy = easy
+            let rifle = Rifle.full(how.shooting)
+            let holds = RifleHands()
+            let figure = Drawn()
+            var right = 99.0
+            var left = 99.0
+
+            for i in 1..260 {
+                walk(near.body, ground, hands, how.walking, Limits())
+                let _ = handle(rifle, ground, near.body, near.arms, hands, holds, how, Limits(), 1, i)
+                near.arms.easy = easy
+                let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+                if i > 180 {
+                    let gun = pose.gun
+
+                    let j = |k: int| pose.joints[k].Position
+                    let fore = |e: int, w: int| j(w).Lerp(j(e), 0.2)
+                    let stock = [(Vector3(0, 0.45, 0.5), Vector3(0, 0.45, 1.1)), (Vector3(0, 0.45, 1.1), Vector3(0, 0.1, 1.1)), (Vector3(0, 0.35, 0.6), Vector3(0, 0.1, 1.1))]
+                    let barrel = [(Vector3(0, 0.45, 0), Vector3(0, 0.45, -2)), (Vector3(0, 0.3, -0.35), Vector3(0, -0.25, -0.5))]
+
+                    for (a, b) in stock {
+                        right = math.min(right, between(fore(12, 13), j(12), gun * a, gun * b), between(j(12), j(11), gun * a, gun * b))
+                    }
+
+                    for (a, b) in barrel {
+                        left = math.min(left, between(fore(8, 9), j(8), gun * a, gun * b), between(j(8), j(7), gun * a, gun * b))
+                    }
+                }
+            }
+
+            if right < 5.4 {
+                error("{name}: the stock is {right} cm from the middle of the right arm")
+            }
+
+            if left < 4 {
+                error("{name}: the gun is {left} cm from the middle of the left arm")
+            }
+        }
+    }
+}

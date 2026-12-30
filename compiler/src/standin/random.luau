@@ -356,8 +356,8 @@ return function(S, args, load_script)
 	-- on a side, its own `.mine`s. `random.rs` writes the calls that fill them in.
 	local CALM = 120 -- frames from one look to the next
 	local mirrors, synced = {}, {}
-	local mines = setmetatable({}, { __mode = "k" })
-	local held = setmetatable({}, { __mode = "k" }) -- each save that a player here has had
+	local mines = S.by_instance()
+	local held = S.by_instance() -- each save that a player here has had
 	local traded = nil -- a save that a trade has just written, and says so
 	function S.traded(record)
 		traded = record

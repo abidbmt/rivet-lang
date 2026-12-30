@@ -176,6 +176,21 @@ unsafe extern "C-unwind" fn orthonormal(l: State) -> c_int {
         }
     }
 }
+/// An Attachment's frame, a way, and what is set to it (1 its `Axis`, 2 its `SecondaryAxis`): the frame it has then.
+unsafe extern "C-unwind" fn on_axis(l: State) -> c_int {
+    unsafe {
+        let (Some(f), Some(v), Some([which])) = (frame(l, 1), vector(l, 2), numbers::<1>(l, 3))
+        else {
+            return slowly(l);
+        };
+        let now = if which == 1.0 {
+            f.with_axis(v)
+        } else {
+            f.with_second_axis(v)
+        };
+        give(l, now)
+    }
+}
 /// A frame, what is to keep it (1 a part, 2 a joint, 3 an Attachment) and the one it had: the frame it keeps.
 unsafe extern "C-unwind" fn kept(l: State) -> c_int {
     unsafe {
@@ -510,6 +525,7 @@ unsafe extern "C-unwind" fn frames(l: State) -> c_int {
         (c"moved_to", moved_to),
         (c"bent", bent),
         (c"kept", kept),
+        (c"on_axis", on_axis),
         (c"broken", broken),
         (c"unsure", unsure),
         (c"sound", sound),
@@ -671,6 +687,45 @@ unsafe extern "C-unwind" fn is_used(l: State) -> c_int {
     1
 }
 
+/// Gives the table it was given, marked for Luau's garbage collector (`rivet_marks` in `luau.patch`).
+unsafe fn marked(l: State, marks: c_int) -> c_int {
+    unsafe {
+        if lua_type(l, 1) == TABLE {
+            rivet_marks(l, 1, marks);
+        }
+        lua_settop(l, 1);
+    }
+    1
+}
+/// `rivet_native.record(r)`: gives the record of an Instance, which doesn't hold the Instances that it and its `props` name.
+/// One that nothing else holds is cleared away, and its name with it, as Roblox forgets a weld's `Part0` that no script
+/// holds. Its `kids` are held for the world, as below.
+unsafe extern "C-unwind" fn record(l: State) -> c_int {
+    unsafe {
+        lua_settop(l, 1);
+        rivet_marks(l, 1, 2);
+        lua_rawgetfield(l, 1, c"props".as_ptr());
+        rivet_marks(l, 2, 2);
+        lua_rawgetfield(l, 1, c"kids".as_ptr());
+        rivet_marks(l, 3, 4);
+        lua_settop(l, 1);
+    }
+    1
+}
+/// `rivet_native.only_names(t)`: the same for any table: it doesn't hold the Instances under its keys.
+unsafe extern "C-unwind" fn only_names(l: State) -> c_int {
+    unsafe { marked(l, 2) }
+}
+/// `rivet_native.for_the_world(t)`: `t` holds its Instances because they are in the world. A script's weak table loses such
+/// an Instance once no script holds it, as on Roblox, though the Instance stays.
+unsafe extern "C-unwind" fn for_the_world(l: State) -> c_int {
+    unsafe { marked(l, 4) }
+}
+/// `rivet_native.own_weak(t)`: `t` is weak and the test server's own, so that what the world holds stays in it.
+unsafe extern "C-unwind" fn own_weak(l: State) -> c_int {
+    unsafe { marked(l, 8) }
+}
+
 /// Puts `rivet_native` into the globals. Luau's command-line program calls it
 /// before a script runs (`tools/build-luau.sh`).
 ///
@@ -694,6 +749,10 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"seeks_method", seeks_method),
         (c"as_method", method),
         (c"is_used", is_used),
+        (c"record", record),
+        (c"only_names", only_names),
+        (c"for_the_world", for_the_world),
+        (c"own_weak", own_weak),
     ];
     unsafe {
         let named = |all: &[(&CStr, Function)]| {

@@ -10,7 +10,7 @@ Only one thread at a time changes the core (`check.rs`, `luau.rs`, `typed.rs`, `
 eval "$(sh ../tools/build-luau.sh)"          # Luau for the tests, once a session
 cargo build --release
 RIVET_CASES=patterns cargo test --test cases # the cases with that in their name
-cargo fmt && cargo clippy --all-targets -- -D warnings
+cargo fmt && cargo clippy --all-targets -- -D warnings   # never with `| tail` behind it: that hides a failure
 cargo test                                   # everything, once, at the end; then only what failed
 python3 ../tools/luau-diff.py beacons        # what this checkout does to a program's Luau, against main
 ```
@@ -19,6 +19,7 @@ python3 ../tools/luau-diff.py beacons        # what this checkout does to a prog
 
 - **A case** is `../tests/cases/<name>.rivet` with what it prints, or the error it gives. It runs at every level and must print the same.
 - **Expected files change only on purpose:** `RIVET_ACCEPT=1 cargo test`, then read the diff. After a conflict with main never merge one by hand (`.out`, `.err`, `.warn`, `.tests`, a case's `.luau`): take either side, run the same, and read the diff.
+- **After a change to the test server** (`src/standin/`, `stand/`) run three things before it is handed in: `cargo test --test cases the_stand_in`, `RIVET_CASES=tests/cases cargo test --test cases tests_written_in_rivet`, and the tests of the game that leads. A Mac and Windows check it on GitHub alone: they print a small number, or the sign of `nan`, otherwise, and `../tests/standin/elsewhere.txt` names where.
 - **Code shown to the owner** is laid out as `rivet fmt` does, before and after in separate blocks.
 - **A mistake is an error** where the compiler can be sure, and a warning where it is only likely. The message says what to write. A new code gets its section in `docs/errors.md`.
 - **What costs a game's step** is measured on a real server, on three runs, against the Luau an expert writes.

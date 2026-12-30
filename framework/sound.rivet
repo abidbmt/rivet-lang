@@ -47,6 +47,8 @@ let TOUCHES = 0.3 * STUDS   -- so near the place a sound comes from, it is what 
 let WALL = 1.6 * STUDS      -- as long and as high as that, or sound bends round it
 let ROUND = 2 * STUDS       -- and round the edge of a larger one, when the way is clear so far beside it
 let HEAD_HIGH = 1.8         -- metres over the ground from which one looks whether a place under the sky has walls round it
+let DOOR = 2                -- metres on either side of an opening in which both what is before it and what is behind it ring
+let FAINT = 0.1             -- of itself: a ring that has no more than this share is left out
 let CORNER = 0.4            -- seconds in which whoever goes behind a wall is behind it by two thirds
 let BENT = 0.3              -- as so much wall it is then
 
@@ -494,19 +496,38 @@ client fn still_part(from: Vector3, way: Vector3) -> number? {
     if hit.Instance.Anchored { hit.Distance / STUDS } else { nil }
 }
 
+-- The eight ways one looks from a point for what is round it.
+client fn way_round(i: int) -> Vector3 {
+    let turn = i * math.pi / 4 + 0.2
+    Vector3(math.sin(turn), 0, math.cos(turn))
+}
+
+-- How many metres each of them goes until a wall. `nil` where none is.
+client fn looks_round(at: Vector3) -> [int: number] {
+    let walls: [int: number] = [:]
+
+    for i in 0..7 {
+        if let far = still_part(at, way_round(i) * (14 * STUDS)) {
+            walls[i] = far
+        }
+    }
+
+    walls
+}
+
 -- How much of what is round a point is walls, from 0 to 1, and how many metres to them.
-client fn walls_round(at: Vector3) -> (number, number) {
-    var closed = 0
+client fn walls_of(walls: [int: number]) -> (number, number) {
     var far = 0.0
 
     for i in 0..7 {
-        let turn = i * math.pi / 4 + 0.2
-        let wall = still_part(at, Vector3(math.sin(turn), 0, math.cos(turn)) * (14 * STUDS))
-        closed += if wall == nil { 0 } else { 1 }
-        far += wall ?? 14
+        far += walls[i] ?? 14
     }
 
-    (closed / 8, far / 8)
+    (walls.len() / 8, far / 8)
+}
+
+client fn walls_round(at: Vector3) -> (number, number) {
+    walls_of(looks_round(at))
 }
 
 -- How high over the ground a point is, in studs, when it is lower than a head.
@@ -518,34 +539,141 @@ client fn under_roof(at: Vector3) -> bool {
     still_part(at, Vector3(0, 9 * STUDS, 0)) != nil
 }
 
--- How closed the room round a point is, from 0 under the sky to 1, and how many metres to its walls.
-client fn room_round(at: Vector3) -> (number, number) {
-    if shut >= 1 { (0.55, 1) } else if under_roof(at) { walls_round(at) } else { (0, 14) }
+-- What is round a point: how far in it is, from 0 under the sky to 1 in a room and a half in the door, and how closed and
+-- how wide it is in there and out here.
+struct RivetRound {
+    inside: number
+    room: number
+    room_far: number
+    yard: number
 }
 
--- The recording as it sounds from there.
-client fn fits(recording: Recording, at: Vector3) -> Recording {
-    let inside = recording.in_room
-    let between = recording.between_walls
+-- The nearest place at most `DOOR` metres off where a roof begins or ends: which way, and how many metres.
+client fn edge_of_roof(at: Vector3, roofed: bool, walls: [int: number]) -> (Vector3, number)? {
+    var least = DOOR + 0.0
+    var found: Vector3? = nil
 
-    if inside == nil and between == nil {
-        return recording
+    for i in 0..7 {
+        let way = way_round(i)
+        var beyond = math.min(least, (walls[i] ?? 14) - 0.2)
+
+        if beyond < 0.1 or under_roof(at + way * (beyond * STUDS)) == roofed {
+            continue
+        }
+
+        var before = 0.0
+
+        for _ in 1..4 {
+            let half = (before + beyond) / 2
+
+            if under_roof(at + way * (half * STUDS)) == roofed {
+                before = half
+            } else {
+                beyond = half
+            }
+        }
+
+        least = beyond
+        found = way
     }
 
+    let way = found ?? return nil
+    (way, least)
+}
+
+client fn what_is_round(at: Vector3) -> RivetRound {
     let roofed = under_roof(at)
 
     -- A place rings the same for who lies in it as for who stands: under the sky the walls are looked for from the
     -- height of a head. A shot from low behind a garden wall was heard as in a yard, and the next one, standing, was not.
     let from = if roofed { at } else { at + Vector3(0, HEAD_HIGH * STUDS - (over_ground(at) ?? (HEAD_HIGH * STUDS)), 0) }
-    let (closed, _) = walls_round(from)
+    let walls = looks_round(from)
+    let (closed, far) = walls_of(walls)
 
-    if closed < 0.5 {
-        recording
-    } else if roofed {
-        inside ?? recording
-    } else {
-        between ?? recording
+    -- With no wall anywhere near there is no door either.
+    let edge = if closed == 0 { nil } else { edge_of_roof(from, roofed, walls) }
+
+    if let (way, off) = edge {
+        -- What is on either side is looked at from beside the opening, so it stays the same while one walks through.
+        let (there, far_there) = walls_round(from + way * ((off + DOOR / 2) * STUDS))
+        let (here, far_here) = walls_round(from + way * ((off - DOOR / 2) * STUDS))
+        let deep = off / DOOR / 2
+
+        return if roofed {
+            RivetRound(inside: 0.5 + deep, room: here, room_far: far_here, yard: there)
+        } else {
+            RivetRound(inside: 0.5 - deep, room: there, room_far: far_there, yard: here)
+        }
     }
+
+    RivetRound(inside: if roofed { 1 } else { 0 }, room: closed, room_far: far, yard: closed)
+}
+
+-- How closed the room round a point is, from 0 under the sky to 1, and how many metres to its walls.
+client fn room_round(at: Vector3) -> (number, number) {
+    if shut >= 1 {
+        return (0.55, 1)
+    }
+
+    let round = what_is_round(at)
+    (round.room * round.inside, 14 + (round.room_far - 14) * round.inside)
+}
+
+-- From nothing where a quarter of what is round is walls to all where three quarters are.
+fn walled(closed: number) -> number {
+    math.clamp(2 * closed - 0.5, 0, 1)
+}
+
+-- How much of a ring is the room's, the yard's and the field's: no more than two of them, and together as strong as one.
+fn ring_shares(inside: number, room: number, yard: number) -> (number, number, number) {
+    let indoors = inside * walled(room)
+
+    -- A door has a room on one side and one thing on the other: what the outside is more like.
+    -- One long wall in a field, which is half of what is round, makes no yard.
+    let walls = math.clamp(4 * yard - 2, 0, 1)
+    let more = if walls > 0.5 { 1 } else { 0 }
+    let between = walls + (more - walls) * math.min(12 * indoors * (1 - indoors), 1)
+    var parts = [indoors, (1 - indoors) * between, (1 - indoors) * (1 - between)]
+    let least = math.min(parts[1], parts[2], parts[3])
+    var skipped = false
+
+    parts = parts.map(|part| {
+        let out = part < FAINT ^ 2 or (part == least and not skipped)
+        skipped = skipped or part == least
+        if out { 0 } else { part }
+    })
+
+    let all = parts[1] + parts[2] + parts[3]
+    (math.sqrt(parts[1] / all), math.sqrt(parts[2] / all), math.sqrt(parts[3] / all))
+}
+
+-- The recordings as they sound from there, and the share of each.
+client fn fits(recording: Recording, at: Vector3) -> [(Recording, number)] {
+    let inside = recording.in_room
+    let between = recording.between_walls
+
+    if inside == nil and between == nil {
+        return [(recording, 1)]
+    }
+
+    let round = what_is_round(at)
+    let (room, yard, field) = ring_shares(round.inside, round.room, round.yard)
+    let powers: [Recording: number] = [:]
+
+    -- What wasn't recorded for a place is the same as in the field, and plays once.
+    for (one, share) in [(inside ?? recording, room), (between ?? recording, yard), (recording, field)] {
+        if share > 0 {
+            powers[one] = (powers[one] ?? 0) + share ^ 2
+        }
+    }
+
+    var rings: [(Recording, number)] = []
+
+    for (one, power) in powers {
+        rings.push((one, math.sqrt(power)))
+    }
+
+    rings
 }
 
 ------------------------------------------------------------------------
@@ -613,6 +741,9 @@ client let in_head: [RivetVoice] = []
 client let waiting: [RivetWaiting] = []
 client let going: [RivetSteady] = []
 client let loading: [string: AudioPlayer] = [:]
+
+-- The files among them that voices play.
+client let played: [string: bool] = [:]
 client let luck = Random.new()
 
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
@@ -674,6 +805,12 @@ client fn load(file: Sound) -> AudioPlayer {
     made
 }
 
+-- Loads a file, and keeps voices ready for it.
+client fn lend(file: Sound) -> AudioPlayer {
+    played[file.SoundId] = true
+    load(file)
+}
+
 -- How much of the way they carry in still air sounds carry from now on: 0.3 in a cloudburst. `rivet.sky` says it, as
 -- `sky.air().hush()`.
 pub client fn sounds_carry(share: number) {
@@ -708,7 +845,15 @@ pub client fn wanted_of(kind: Kind) -> number {
 -- Loads recordings before they are needed. One that isn't loaded is late the first time.
 pub client fn load_sounds(recordings: [Recording]) {
     for recording in recordings {
-        load(recording.file)
+        lend(recording.file)
+    }
+}
+
+-- Loads files that have players of their own, as music does. No voice is kept ready for them: one that had been would play
+-- a moment of the music when the next shot takes it.
+pub client fn load_files(files: [Sound]) {
+    for file in files {
+        load(file)
     }
 }
 
@@ -795,7 +940,7 @@ client fn warm_up(voices: [RivetVoice], now: number) {
     for (file, loaded) in loading {
         let count = counts[file] ?? 0
 
-        if count < fewest and loaded.IsReady {
+        if count < fewest and loaded.IsReady and played[file] == true {
             needs = file
             fewest = count
         }
@@ -854,8 +999,13 @@ client fn shut_from(recording: Recording) -> number {
 }
 
 client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, says: Says, by: int, place: (fn() -> Vector3?)?, cuts: bool, speed: number) {
-    let recording = fits(recording, at ?? ear_place())
-    load(recording.file)
+    for (one, share) in fits(recording, at ?? ear_place()) {
+        hear_one(one, at, late, loud * share, says, by, place, cuts, speed)
+    }
+}
+
+client fn hear_one(recording: Recording, at: Vector3?, late: number, loud: number, says: Says, by: int, place: (fn() -> Vector3?)?, cuts: bool, speed: number) {
+    lend(recording.file)
     var says = says
     var share = loud * recording.loud
     var walls = 0.0

@@ -20,11 +20,15 @@ return function(S, I)
 	local function turned(at)
 		return at - at.Position
 	end
+	-- Degrees and back as Roblox works them out, in numbers of 32 bits: times one, then by the other
+	-- (`tests/standin/turned.luau`).
 	local function angled(v: vector)
-		return CFrame.Angles(math.rad(v.x), math.rad(v.y), math.rad(v.z))
+		v = v * math.pi / 180
+		return CFrame.Angles(v.x, v.y, v.z)
 	end
 	local function oriented(v: vector)
-		return CFrame.fromOrientation(math.rad(v.x), math.rad(v.y), math.rad(v.z))
+		v = v * math.pi / 180
+		return CFrame.fromOrientation(v.x, v.y, v.z)
 	end
 	local function in_world(i): boolean
 		local p = rec[i].parent
@@ -86,6 +90,17 @@ return function(S, I)
 	end
 	function set.BasePart_BrickColor(_, _, v)
 		return "Color", v.Color
+	end
+	-- A body's colours are kept as they are, and the other name of each is the nearest of the old ones.
+	for _, limb in { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } do
+		local name, kept_as = `BodyColors_{limb}Color`, `{limb}Color3`
+		W.kept[name] = kept_as
+		get[name] = function(i, r)
+			return S.BrickColor.new(I.get(i, r, kept_as))
+		end
+		set[name] = function(_, _, v)
+			return kept_as, v.Color
+		end
 	end
 	-- A `Terrain` is a part that keeps nothing of these, without a word, and its BrickColor is none of its Color's.
 	for name in string.gmatch(
@@ -305,7 +320,8 @@ return function(S, I)
 	-- The box round every part of a model, and which way it lies: as its pivot where it has one, or else as the part that covers
 	-- most of the ground, seen from above, the first one of those that cover as much. That one stays it, whatever happens
 	-- to it or grows larger, until a part is added or leaves (`set_parent`).
-	function W.box(i): (any, vector)
+	-- The pivot that nobody set (`its_own`) lies as the `PrimaryPart` does, whatever that one's `PivotOffset` says.
+	function W.box(i, its_own: boolean?): (any, vector)
 		local parts = {}
 		local function look(p)
 			for _, k in rec[p].kids do
@@ -322,7 +338,8 @@ return function(S, I)
 		end
 		local lies = kept(r, "PrimaryPart") or kept(r, "WorldPivot")
 		if lies ~= nil then
-			lies = turned(I.methods.GetPivot(i))
+			local first = kept(r, "PrimaryPart")
+			lies = turned(if its_own and first ~= nil then I.get(first, rec[first], "CFrame") else I.methods.GetPivot(i))
 		elseif r.lies ~= nil then
 			lies = turned(I.get(r.lies, rec[r.lies], "CFrame"))
 		else
@@ -363,7 +380,7 @@ return function(S, I)
 	S.look_at = look_at
 	function get.Model_WorldPivot(i, r)
 		look_at(i, r)
-		return kept(r, "WorldPivot") or (W.box(i))
+		return kept(r, "WorldPivot") or (W.box(i, true))
 	end
 	function set.Model_LevelOfDetail(i, r, v)
 		look_at(i, r)
@@ -395,11 +412,29 @@ return function(S, I)
 	-- Only in the Workspace, and never into what collides: how far Roblox lifts it out of that, this server can't say.
 	function model.MoveTo(i, to: vector)
 		local place = rec[i].parent
-		while place ~= nil and rec[place].class.name ~= "Workspace" do
+		while place ~= nil and not rec[place].class.is.WorldRoot do
 			place = rec[place].parent
 		end
 		if place == nil then
+			if I.in_game(i) and #I.methods.GetDescendants(i) > 0 then
+				gap("can't say which parts `Model:MoveTo` moves outside the Workspace, since Roblox moves only some of them there: `PivotTo` moves all")
+			end
 			return
+		end
+		-- Where Roblox moves it, it lets go of what is outside.
+		for _, joint in I.methods.GetDescendants(place) do
+			local its = rec[joint]
+			local is = its.class.is
+			if is.JointInstance or is.WeldConstraint then
+				local a, b = kept(its, "Part0"), kept(its, "Part1")
+				if a ~= nil and b ~= nil and I.methods.IsDescendantOf(a, i) ~= I.methods.IsDescendantOf(b, i) then
+					if is.JointInstance then
+						I.set_parent(joint, nil)
+					elseif I.get(joint, its, "Enabled") then
+						gap("can't say how long a WeldConstraint to a part outside stays switched off after `Model:MoveTo`, as Roblox does it: `PivotTo` leaves it on")
+					end
+				end
+			end
 		end
 		local from = I.methods.GetPivot(i)
 		local by = to - from.Position
@@ -459,7 +494,7 @@ return function(S, I)
 
 	local function degrees(at): vector
 		local x, y, z = at:ToOrientation()
-		return vector.create(x, y, z) * 57.295776 -- 180 over a pi of 32 bits
+		return vector.create(x, y, z) * 180 / math.pi
 	end
 	local function world(r)
 		return I.under(r.parent) * at_of(r)
@@ -476,51 +511,68 @@ return function(S, I)
 			return at.UpVector
 		end,
 	}
-	-- Turned so that one of its ways is `v`: `X` when given `Axis`, `Y` when given `SecondaryAxis`. The other keeps as near
-	-- as it can to where it was. One with no length turns nothing, nor a `SecondaryAxis` that lies on the `Axis`; an `Axis`
-	-- that lies where the `SecondaryAxis` was leaves `Z` where it was.
-	local function on_axis(at, key: string, v: vector)
-		if key == "Axis" then
-			if vector.magnitude(v) < f32(1e-4) then
-				return nil
-			end
-			local x, y = vector.normalize(v), at.UpVector
-			y -= x * vector.dot(x, y)
-			if vector.magnitude(y) < 1e-4 then
-				y = vector.cross(-at.LookVector, x)
-			end
-			return CFrame.fromMatrix(at.Position, x, vector.normalize(y))
+	-- What an attachment tells of, once by one of its many names it was turned or moved from `old` to `now`: a list, and
+	-- maybe a second one after it. Roblox turns its `Axis` first and its `SecondaryAxis` after it, and tells of the second
+	-- only where the first didn't bring it there already, to the last digit. By `WorldOrientation` each of the two tells
+	-- for itself (`tests/standin/turned.luau`).
+	local TELLS, AXIS = {}, { Axis = 1, SecondaryAxis = 2 }
+	for name, words in { axis = "Axis SecondaryAxis Orientation CFrame", second = "SecondaryAxis Orientation CFrame", place = "Position CFrame" } do
+		TELLS[name] = {}
+		for word in string.gmatch(words, "%a+") do
+			TELLS[name][word], TELLS[name]["World" .. word] = true, true
 		end
-		local x = at.RightVector
-		local y = v - x * vector.dot(x, v)
-		if vector.magnitude(vector.cross(x, v)) < f32(1e-4) then
-			return nil
+	end
+	function S.turned(asked: string, old, now): (any, any)
+		local name = string.gsub(asked, "^World", "")
+		if AXIS[name] ~= nil or name == "Position" then
+			return if name == "Axis" then TELLS.axis elseif name == "Position" then TELLS.place else TELLS.second, nil
 		end
-		return CFrame.fromMatrix(at.Position, x, vector.normalize(y))
+		local between = S.on_axis(old, now.RightVector, 1)
+		local axis, second = between ~= old, between.UpVector ~= now.UpVector
+		if asked == "WorldOrientation" then
+			return if axis then TELLS.axis else TELLS.second, if axis and second then TELLS.second else nil
+		end
+		local told = { CFrame = true, WorldCFrame = true }
+		for name, is in { Axis = axis, SecondaryAxis = second, Orientation = axis or second, Position = old.Position ~= now.Position } do
+			told[name], told["World" .. name] = is, is
+		end
+		return told, nil
 	end
 	for key, says in SAYS do
 		get["Attachment_" .. key] = function(_, r)
 			return says(at_of(r))
 		end
 		get["Attachment_World" .. key] = function(_, r)
-			return says(world(r))
-		end
-		local function made(at, v: vector)
-			if key == "Position" then
-				return S.moved_to(at, v)
-			elseif key == "Orientation" then
-				return S.moved_to(oriented(v), at.Position)
-			end
-			return on_axis(at, key, v)
+			local at = world(r)
+			return says(if key == "Orientation" then CFrame.fromMatrix(at.Position, at.RightVector, at.UpVector, vector.cross(at.RightVector, at.UpVector)) else at)
 		end
 		W.kept["Attachment_" .. key], W.kept["Attachment_World" .. key] = "CFrame", "CFrame"
-		set["Attachment_" .. key] = function(_, r, v)
-			local now = made(at_of(r), v)
-			return if now ~= nil then "CFrame" else nil, now
+		-- What its own frame is once this is set to `v`, as its part sees it. Only `Orientation` goes through `CFrame`.
+		local function made(r, v: vector)
+			if key == "Orientation" then
+				return S.moved_to(oriented(v), at_of(r).Position)
+			end
+			S.whole = if key == "Position" then S.moved_to(at_of(r), v) else S.on_axis(at_of(r), v, AXIS[key])
+			return S.whole
+		end
+		set["Attachment_" .. key] = function(i, r, v)
+			if key == "Position" and v == I.get(i, r, key) then
+				return nil, nil
+			end
+			return "CFrame", made(r, v)
 		end
 		set["Attachment_World" .. key] = function(_, r, v)
-			local now = made(world(r), v)
-			return if now ~= nil then "CFrame" else nil, now and I.under(r.parent):Inverse() * now
+			local under = I.under(r.parent)
+			if key == "Position" then
+				v = under:PointToObjectSpace(v)
+				return if v ~= at_of(r).Position then "CFrame" else nil, made(r, v)
+			elseif key == "Orientation" then
+				local to = oriented(v)
+				S.whole = S.on_axis(at_of(r), under:VectorToObjectSpace(to.RightVector), 1)
+				S.whole = S.on_axis(S.whole, under:VectorToObjectSpace(to.UpVector), 2)
+				return "CFrame", S.whole
+			end
+			return "CFrame", made(r, under:VectorToObjectSpace(v))
 		end
 	end
 	function get.Attachment_CFrame(_, r)
@@ -914,7 +966,7 @@ return function(S, I)
 		end
 	end
 	function S.sound_long(r): number?
-		local id = r.props.SoundId
+		local id = r.props[if r.class.name == "AudioPlayer" then "Asset" else "SoundId"]
 		if type(r.attrs.TimeLength) == "number" then
 			return r.attrs.TimeLength
 		elseif type(id) ~= "string" or id == "" then
@@ -939,13 +991,12 @@ return function(S, I)
 	function get.StyleRule_SelectorError()
 		gap("can't say `StyleRule.SelectorError`: it reads no selector")
 	end
-	-- With something to play it is there at once here, as soon as it is in the game's tree, and a second long, or as its
-	-- attribute `TimeLength` says.
+	-- With something to play it is there at once here, as soon as it is in the game's tree, and as long as a `Sound` of it.
 	function get.AudioPlayer_IsReady(i, r)
-		return I.get(i, r, "Asset") ~= "" and I.in_game(i) and (I.get(i, r, "AutoLoad") or r.loaded == true)
+		return I.get(i, r, "Asset") ~= "" and I.in_game(i) and (I.get(i, r, "AutoLoad") or r.loaded == true) and S.sound_long(r) ~= nil
 	end
 	function get.AudioPlayer_TimeLength(i, r)
-		return if get.AudioPlayer_IsReady(i, r) then r.attrs.TimeLength or 1 else 0
+		return if get.AudioPlayer_IsReady(i, r) then S.sound_long(r) or 0 else 0
 	end
 	function get.AudioTextToSpeech_IsLoaded(i, r)
 		return I.get(i, r, "Text") ~= "" and I.in_game(i)
@@ -959,9 +1010,26 @@ return function(S, I)
 			if in_world(i) then
 				gap(`runs no physics, so it can't say \`ControllerPartSensor.{key}\``)
 			end
-			local _, value = S.values.start(r.class, key)
-			return value
+			local set, _, value = r.props[key], S.values.start(r.class, key)
+			return if set == nil then value elseif set == NIL then nil else set
 		end
+	end
+	function set.GuiService_SelectedObject(_, _, v)
+		local above = v
+		while above ~= nil and rec[above].class.name ~= "PlayerGui" do
+			if rec[above].class.name == "StarterGui" then
+				gap("doesn't know what `GuiService.SelectedObject` is after it was set to a button in `StarterGui`, which Roblox warns of")
+			end
+			above = rec[above].parent
+		end
+		if v ~= nil and above == nil then
+			fail(`Cannot set GuiService.SelectedObject to {I.full_name(v)} because it is not a descendant of a PlayerGui`)
+		end
+		return "SelectedObject", v
+	end
+	-- It takes a `CustomEvent` alone, and nothing else without a word.
+	function set.CustomEventReceiver_Source(_, _, v)
+		return if v ~= nil and rec[v].class.name ~= "CustomEvent" then nil else "Source", v
 	end
 	-- Written on a server it stays as it is.
 	function set.GuiService_CoreGuiNavigationEnabled(_, r, v)
@@ -987,6 +1055,10 @@ return function(S, I)
 			local sum = v.X + v.Y + v.Z
 			return if sum * 0 == 0 then key else nil, v
 		end
+	end
+	-- A light with next to no direction shines the way that it does at first.
+	function set.ViewportFrame_LightDirection(_, _, v: vector)
+		return "LightDirection", if vector.dot(v, v) < 1e-5 then vector.create(-1, -1, -1) else v
 	end
 	set.Camera_CFrame, set.Camera_CoordinateFrame = a_place("CFrame"), a_place("CFrame")
 	function set.SoundService_ListenerObject(_, _, v)
@@ -1025,7 +1097,7 @@ return function(S, I)
 	end
 	-- Kept in radians, as a number of 32 bits.
 	function set.Camera_FieldOfView(_, _, v: number)
-		return "FieldOfView", f32(math.deg(f32(math.rad(math.clamp(v, 1, 120)))))
+		return "FieldOfView", (vector.one * math.clamp(v, 1, 120) * math.pi / 180 * 180 / math.pi).x
 	end
 
 	-- The hour, in whole seconds of the day. One that no day has is midnight.

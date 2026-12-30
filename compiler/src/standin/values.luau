@@ -473,7 +473,8 @@ return function(S, I)
 
 	-- What it says after another property was set that changes it (`r.unsure`): a picture's or a sound's address in its other
 	-- form, or a gap.
-	function V.after(i, r, key: string, by: string): any
+	-- `quiet`: nil in place of a gap.
+	function V.after(i, r, key: string, by: string, quiet: boolean?): any
 		local of, from = rule_of(r.class, key).of, rule_of(r.class, by).of
 		local v = r.props[by]
 		if of == "BrickColor" and from == "Color3" then
@@ -486,9 +487,11 @@ return function(S, I)
 			return if v == "" then S.content() else S.content(nil, v)
 		elseif from == "Content" and of ~= "Content" and v ~= nil and v ~= I.NIL and rawget(v, "Object") == nil then
 			if of == "number" or of == "int" then
-				return tonumber(string.match(v.Uri or "", "^rbxassetid://(%d+)$")) or gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)
+				return tonumber(string.match(v.Uri or "", "^rbxassetid://(%d+)$")) or not quiet and gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)
 			end
 			return v.Uri or ""
+		elseif quiet then
+			return nil
 		end
 		gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)
 	end

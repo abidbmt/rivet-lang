@@ -24,7 +24,7 @@
 --
 -- Change first: `from` of each layer, which says how tense it has to be for that one, and `loud` of the tune.
 
-use rivet.sound.{Recording, load_sounds, since_warned, sound_out, wanted_of}
+use rivet.sound.{load_files, since_warned, sound_out, wanted_of}
 
 let AHEAD = 0.08            -- seconds before its time a tune is given to Roblox, which starts it to the sample
 let CROSSES = 0.12          -- seconds in which one layer takes another's place, all of it before the bar
@@ -248,7 +248,7 @@ client fn newest() -> RivetTune? {
 -- Loads tunes before they are needed. One that isn't loaded begins late the first time.
 pub client fn load_music(tunes: [Tune]) {
     for tune in tunes {
-        load_sounds(tune.layers.map(|layer| Recording(file: layer.file)))
+        load_files(tune.layers.map(|layer| layer.file))
     }
 }
 

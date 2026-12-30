@@ -1,4 +1,5 @@
 use rivet.sound.{HeardSound, heard}
+use rivet.others.{body_seen}
 use rivet.person.{Person}
 use rivet.walk.{ahead_of, right_of}
 use rivet.bullet.{shot}
@@ -265,6 +266,42 @@ client remote fn come_to_rest() {
     }
 }
 
+-- How often a foot of his came down on her screen.
+client remote fn feet_down(id: int) -> int {
+    body_seen(id)?.landed() ?? -1
+}
+
+-- As a report of 30 December 2026 had it: the rhythm that one hears isn't that of the legs. The walk's own count is even,
+-- and whoever sets off, turns or stops steps out of it.
+test("each foot that comes down is heard, and nothing else is") {
+    let (ana, me) = await alone()
+    let ben = await join("Ben")
+    await can_play(ben)
+    let man = arena.of(ben)[1]
+    man.near.side = me.near.side
+    man.near.body.at = (OPEN + Vector3(5, 0, 0)) * METRE
+    await task.wait(1)
+    await heard_since(ana)
+    let before = await feet_down(ana, man.id)
+
+    for _ in 1..3 {
+        hold(ben, .W)
+        await task.wait(0.9)
+        release(ben, .W)
+        hold(ben, .D)
+        await task.wait(0.7)
+        release(ben, .D)
+        await task.wait(0.35)
+    }
+
+    await task.wait(0.6)
+    let down = await feet_down(ana, man.id) - before
+    let feet = (await heard_since(ana)).count(|it| it == "foot")
+
+    -- The last two feet of a stop can come down as one.
+    assert(before >= 0 and down > 10 and feet <= down and feet >= down - 5, "{feet} heard of {down}")
+}
+
 test("whoever comes to rest puts a foot down once, and doesn't rattle") {
     let (ana, _) = await alone()
     await heard_since(ana)
@@ -283,7 +320,8 @@ test("whoever stops, crawls, is hit twice or falls at his magazine sounds like o
     man.near.body.at = (OPEN + Vector3(5, 0, 0)) * METRE
     await task.wait(1)
 
-    -- However he comes to a stop, the last feet aren't a rattle: five a second at most.
+    -- However he comes to a stop, the last feet aren't a rattle: on the screen they come down 0.25 and 0.14 seconds after
+    -- one another, and with the way the word takes three can fall into the time that is counted.
     for walks in [0.5, 0.63, 0.71, 0.87] {
         hold(ben, .W)
         await task.wait(walks)
@@ -291,7 +329,7 @@ test("whoever stops, crawls, is hit twice or falls at his magazine sounds like o
         await heard_since(ana)
         await task.wait(0.4)
         let feet = (await heard_since(ana)).count(|it| it == "foot")
-        assert(feet <= 2, "{feet} feet in the 0.4 s after {walks} s of walking")
+        assert(feet <= 3, "{feet} feet in the 0.4 s after {walks} s of walking")
     }
 
     -- Down on the ground, and over it.

@@ -2,6 +2,7 @@
 """Ask a real server what every property of Roblox's is before a game sets it.
 
     python3 tools/roblox-values.py
+    python3 tools/roblox-values.py --scales      only scales.txt
     python3 tools/roblox-values.py --pairs
     RIVET=compiler/target/release/rivet python3 tools/roblox-values.py --begins
 
@@ -311,7 +312,8 @@ return table.concat(out, "\\n")
 """
 
 
-# What `Model:ScaleTo` does to each number of every class: twice the model, and by which power of 2 a property grew.
+# What `Model:ScaleTo` does to each number of every class: twice the model, and by which power of 2 a property grew. In the
+# order in which `Changed` tells of them, and with a power of 0 behind it what it tells of once more.
 SCALES = """
 local GIVE: { [string]: { any } } = {
 	number = { 3, 0.3, 0.7 }, int = { 3, 1 }, Vector3 = { Vector3.new(1, 2, 3) }, Vector2 = { Vector2.new(1, 2) },
@@ -325,7 +327,8 @@ local function first(x: any): number
 	return if t == "Vector3" or t == "Vector2" or t == "CFrame" then x.X elseif t == "UDim2" then x.X.Scale
 		elseif t == "NumberRange" then x.Min elseif t == "NumberSequence" then x.Keypoints[1].Value else x
 end
-local out = {}
+print("Roblox " .. version())
+local out, asked = {}, {}
 for _, row in ROWS do
 	local class, how, props = table.unpack(row)
 	if how ~= "new" then
@@ -352,17 +355,41 @@ for _, row in ROWS do
 			pcall(function() was[name] = first(i[name]) end)
 		end
 	end
-	m:ScaleTo(2)
-	local all = {}
-	for name, before in was do
-		local now = first(i[name])
+	table.insert(asked, { class = class, i = i, was = was, m = m, told = {} })
+end
+task.wait()
+task.wait()
+for _, one in asked do
+	one.i.Changed:Connect(function(name)
+		table.insert(one.told, name)
+	end)
+	one.m:ScaleTo(2)
+end
+task.wait()
+task.wait()
+for _, one in asked do
+	local all, names = {}, {}
+	for name, before in one.was do
+		local now = first(one.i[name])
 		if before ~= 0 and now ~= before and now / before > 0 then
-			table.insert(all, string.format("%s %g", name, math.round(math.log(now / before, 2) * 2) / 2))
+			all[name] = string.format("%s %g", name, math.round(math.log(now / before, 2) * 2) / 2)
+			table.insert(names, name)
 		end
 	end
-	if #all > 0 then
-		table.sort(all)
-		table.insert(out, `{class}: {table.concat(all, " ")}`)
+	table.sort(names, function(a, b)
+		local x, y = table.find(one.told, a) or math.huge, table.find(one.told, b) or math.huge
+		return if x == y then a < b else x < y
+	end)
+	local said = {}
+	for _, name in names do
+		table.insert(said, all[name])
+		local at = table.find(one.told, name)
+		if at ~= nil and table.find(one.told, name, at + 1) ~= nil then
+			table.insert(said, name .. " 0")
+		end
+	end
+	if #said > 0 then
+		table.insert(out, `{one.class}: {table.concat(said, " ")}`)
 	end
 end
 return table.concat(out, "\\n")
@@ -541,14 +568,20 @@ def main():
         return pairs(rows)
     if "--begins" in sys.argv:
         return begins(rows)
-    said, printed = ask(rows, TASK)
-    version = re.search(r"^Roblox (\S+)$", printed, re.M)[1]
-    write(api, chain, version, said)
+    if "--scales" not in sys.argv:
+        said, printed = ask(rows, TASK)
+        write(api, chain, re.search(r"^Roblox (\S+)$", printed, re.M)[1], said)
     lines = []
-    for line in ask(rows, SCALES)[0].split("\n"):
+    said, printed = ask(rows, SCALES)
+    version = re.search(r"^Roblox (\S+)$", printed, re.M)[1]
+    for line in said.split("\n"):
         c, words = line.split(": ")
         words = words.split()
-        grown = dict(zip(words[::2], words[1::2]))
+        grown, again = {}, set()
+        for name, power in zip(words[::2], words[1::2]):
+            if name in grown:
+                again.add(name)
+            grown.setdefault(name, power)
         # A part and an attachment keep the first of these, and work out the others.
         if "CFrame" in grown or "Attachment" in chain(c) or "BasePart" in chain(c):
             for one in ("CFrame", "Position", "WorldPosition", "WorldCFrame", "WorldPivot"):
@@ -557,10 +590,11 @@ def main():
         for one in ("AttachmentPos", "GripPos"):
             grown.pop(one, None)
         if grown:
-            lines.append(f"{c}: {' '.join(f'{k} {v}' for k, v in grown.items())}")
+            lines.append(f"{c}: {' '.join(f'{k} {v}' + f' {k} 0' * (k in again) for k, v in grown.items())}")
     with open(os.path.join(ROBLOX, "scales.txt"), "w") as f:
         f.write(f"-- Roblox {version}: what grows with its model (`Model:ScaleTo`), and by which power, asked of a server by\n"
-                "-- tools/roblox-values.py; do not edit. Of a CFrame it is the place, and of a UDim2 the share.\n" + "\n".join(sorted(lines)) + "\n")
+                "-- tools/roblox-values.py; do not edit. Of a CFrame it is the place, and of a UDim2 the share. They stand in the order\n"
+                "-- in which `Changed` tells of them, and what it tells of twice has a 0 behind it.\n" + "\n".join(sorted(lines)) + "\n")
     print(f"scales.txt: {len(lines)} classes")
 
 
