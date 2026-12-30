@@ -4521,17 +4521,21 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
+	-- Roblox runs the handler that came last first, and this one comes after
+	-- the game's: it lets them all run, so they still have the save.
 	Players.PlayerRemoving:Connect(function(player)
-		for _, saved in kinds do
-			local session, loading = saved.sessions[player.UserId], saved.loading[player.UserId]
-			if loading ~= nil and loading.player == player then
-				loading.player = nil
+		task.defer(function()
+			for _, saved in kinds do
+				local session, loading = saved.sessions[player.UserId], saved.loading[player.UserId]
+				if loading ~= nil and loading.player == player then
+					loading.player = nil
+				end
+				if session ~= nil and session.player == player then
+					session.player = nil
+					release(saved, session)
+				end
 			end
-			if session ~= nil and session.player == player then
-				session.player = nil
-				release(saved, session)
-			end
-		end
+		end)
 	end)
 	-- Roblox says this server will restart, for an update or for its own
 	-- maintenance, usually some minutes ahead: every save is written at
@@ -6157,15 +6161,20 @@ local function rivet_signal()
 		end)
 		return coroutine.yield()
 	end
+	-- As on Roblox, the one that came last runs first.
 	function s.fire(...)
-		for _, c in table.clone(s.list) do
-			if c.Connected then
-				task.spawn(c.f, ...)
+		local list = table.clone(s.list)
+		for i = #list, 1, -1 do
+			if list[i].Connected then
+				task.spawn(list[i].f, ...)
 			end
 		end
 	end
 	return s
 end
+-- The stand-in server's own players and remotes, which are Instances (`standin/people.luau`). On Roblox there are none,
+-- and tables stand for them.
+local rivet_here = RIVET_HERE
 local rivet_list = {}
 local rivet_ids = {}
 local rivet_used = {}
@@ -6217,10 +6226,27 @@ setmetatable(rivet_stand, {
 	end,
 })
 local rivet_remotes = {}
+-- What was sent through a remote, for a test to read.
+local function rivet_wire(r)
+	return if rivet_here ~= nil then rivet_here.kept(r) else r
+end
+-- Tells of a player's event, or of the service's.
+local function rivet_tell(x, name, ...)
+	if rivet_here ~= nil then
+		rivet_here.tell(x, name, ...)
+	else
+		x[name].fire(...)
+	end
+end
+-- A player's character as it is, also where asking for one that isn't there is written down.
+local function rivet_body(p)
+	return if rivet_here ~= nil then rivet_here.body(p) else p.rivet_held.Character
+end
 -- A call a remote sent, `to` a player or, `false`, to all. A test reads the
 -- newest to each player (`rivet_play_sent`), so the ones before are let go now
 -- and then, except while a call waits for its answer.
 local function rivet_keep_sent(r, to, values)
+	r = rivet_wire(r)
 	table.insert(r.sent, { to, values, if RIVET_WEIGH and not to then table.clone(rivet_list) else nil })
 	if #r.sent < r.room or r.asks > 0 or RIVET_WEIGH then
 		return
@@ -6290,7 +6316,7 @@ local rivet_stand_instance = {
 local rivet_real_handle = InstanceHandle
 local rivet_stand_handle = {
 	new = function(i)
-		if type(i) ~= "table" or rivet_sides ~= nil then
+		if type(i) ~= "table" then
 			return rivet_real_handle.new(i)
 		end
 		return {
@@ -6322,9 +6348,18 @@ local rivet_stand_game = setmetatable({
 		return v
 	end,
 })
-local rivet_play = { kinds = {} }
+local rivet_play = { kinds = {}, game = rivet_real_game }
 -- A test player's body, standing at `at`: a root, a head and a Humanoid.
 local function rivet_play_body(name, at)
+	-- A game's own body for everybody, as on Roblox.
+	local own = rivet_real_game:GetService("StarterPlayer"):FindFirstChild("StarterCharacter")
+	if own ~= nil then
+		local body = own:Clone()
+		body.Name = name
+		body:PivotTo(CFrame.new(at))
+		body.Parent = workspace
+		return body, true
+	end
 	local body = rivet_real_instance.new("Model")
 	body.Name = name
 	local root = rivet_real_instance.new("Part")
@@ -6344,14 +6379,49 @@ local function rivet_play_body(name, at)
 	local humanoid = rivet_real_instance.new("Humanoid")
 	humanoid.RequiresNeck = false
 	humanoid.BreakJointsOnDeath = false
+	rivet_real_instance.new("Animator").Parent = humanoid -- as Roblox's server gives every body one
 	humanoid.Parent = body
+	local animate = rivet_real_instance.new("LocalScript")
+	animate.Name = "Animate"
+	animate.Parent = body
 	body.PrimaryPart = root
 	body.Parent = workspace
 	return body
 end
 -- The players whose character the game read when they had none, for as long as anything knows them.
 local rivet_bodiless = setmetatable({}, { __mode = "k" })
+-- Who joined without a place to stand.
+local rivet_nowhere = setmetatable({}, { __mode = "k" })
+-- As on Roblox: the old body's `CharacterRemoving`, then it is destroyed, then a new one where it stood, and
+-- `CharacterAdded`.
+function rivet_play.load(p)
+	local old = p.Character
+	local at = Vector3.zero
+	if old ~= nil then
+		local root = old:FindFirstChild("HumanoidRootPart")
+		if root ~= nil then
+			at = root.Position
+		end
+		rivet_tell(p, "CharacterRemoving", old)
+		old:Destroy()
+	end
+	rivet_play.embody(p, at)
+	rivet_tell(p, "CharacterAdded", p.Character)
+end
+-- A body, and with it the bag and the screens of a new life.
+function rivet_play.embody(p, at)
+	local body, own = rivet_play_body(p.Name, at)
+	if rivet_here ~= nil then
+		rivet_here.packs(p)
+		rivet_here.set(p, "Character", body, own)
+	else
+		p.Character = body
+	end
+end
 local function rivet_person(name, id, locale)
+	if rivet_here ~= nil then
+		return rivet_here.person(name, id, locale)
+	end
 	local root = rivet_real_instance.new("Folder")
 	root.Name = name
 	local p = {
@@ -6399,21 +6469,8 @@ local function rivet_person(name, id, locale)
 		local head = p.Character and p.Character:FindFirstChild("Head")
 		return if head ~= nil then (head.Position - point).Magnitude else 0
 	end
-	-- As on Roblox: the old body's `CharacterRemoving`, then it is
-	-- destroyed, then a new one where it stood, and `CharacterAdded`.
 	function p.LoadCharacterAsync()
-		local old = p.Character
-		local at = Vector3.zero
-		if old ~= nil then
-			local root = old:FindFirstChild("HumanoidRootPart")
-			if root ~= nil then
-				at = root.Position
-			end
-			p.CharacterRemoving.fire(old)
-			old:Destroy()
-		end
-		p.Character = rivet_play_body(name, at)
-		p.CharacterAdded.fire(p.Character)
+		rivet_play.load(p)
 	end
 	return setmetatable(p, {
 		__tostring = function()
@@ -6423,6 +6480,9 @@ local function rivet_person(name, id, locale)
 			local v = held[key]
 			if v == nil and key == "Character" then
 				rivet_bodiless[p] = true
+			elseif v == nil and key ~= "Team" and type(key) == "string" and string.sub(key, 1, 6) ~= "rivet_" then
+				-- Nil would be an answer, and Roblox's is another.
+				error(`a test's player can't say what \`Player.{key}\` is: on Roblox it is no real player, whom only a person makes. Run the test here, without --roblox`, 2)
 			end
 			return v
 		end,
@@ -6435,6 +6495,9 @@ local function rivet_person(name, id, locale)
 	})
 end
 function rivet_play.is_player(v)
+	if rivet_here ~= nil then
+		return rivet_here.is_player(v)
+	end
 	return type(v) == "table" and v.rivet_root ~= nil
 end
 function rivet_play.real(v)
@@ -6445,6 +6508,9 @@ function rivet_play.real(v)
 end
 -- The test player an Instance stands in for, or the Instance itself.
 function rivet_play.player_of(v)
+	if rivet_here ~= nil then
+		return v
+	end
 	for _, p in rivet_used do
 		if p.rivet_root == v then
 			return p
@@ -6459,27 +6525,37 @@ function rivet_play.join(name, at, loading, locale)
 		rivet_ids[name] = id
 	end
 	local p = rivet_person(name, id, locale)
-	p.rivet_no_place = at == nil
+	rivet_nowhere[p] = at == nil
 	table.insert(rivet_used, p)
 	if at ~= nil then
-		p.Character = rivet_play_body(name, at)
+		rivet_play.embody(p, at)
 	end
-	p.Parent = rivet_stand
+	if rivet_here == nil then
+		p.Parent = rivet_stand
+	end
 	table.insert(rivet_list, p)
 	rivet_stores.crowd(#rivet_list)
 	if rivet_sides ~= nil then
 		rivet_sides.join(p, rivet_list)
 	end
-	rivet_stand.PlayerAdded.fire(p)
+	if rivet_here ~= nil then
+		rivet_here.enter(p)
+	else
+		rivet_stand.PlayerAdded.fire(p)
+	end
 	if at ~= nil and p.Character ~= nil then
-		p.CharacterAdded.fire(p.Character)
+		rivet_tell(p, "CharacterAdded", p.Character)
 	end
 	-- As on Roblox, the player can play only after `PlayerAdded`: at once,
 	-- or once they have loaded (or their pre-roll ad ended).
 	local function connected()
 		if p.Parent ~= nil then
-			p.Presence = Enum.PlayerPresence.Connected
-			p.rivet_presence.fire()
+			if rivet_here ~= nil then
+				rivet_here.set(p, "Presence", Enum.PlayerPresence.Connected)
+			else
+				p.Presence = Enum.PlayerPresence.Connected
+				p.rivet_presence.fire()
+			end
 		end
 	end
 	if loading ~= nil and loading > 0 then
@@ -6521,7 +6597,10 @@ function rivet_play.leave(p)
 	for _, kind in rivet_play.kinds do
 		sessions[kind] = kind.sessions[p.UserId]
 	end
-	rivet_stand.PlayerRemoving.fire(p)
+	rivet_tell(rivet_stand, "PlayerRemoving", p)
+	-- The saves are let go once every handler ran (`rivet_saved_start`).
+	task.defer(coroutine.running())
+	coroutine.yield()
 	local started = os.clock()
 	for kind, session in sessions do
 		-- One held on stays here, and isn't waited for.
@@ -6538,11 +6617,19 @@ function rivet_play.leave(p)
 		end
 		task.wait()
 	end
-	if p.rivet_held.Character ~= nil then
-		p.CharacterRemoving.fire(p.Character)
-		p.Character:Destroy()
-		p.Character = nil
+	local body = rivet_body(p)
+	if body ~= nil then
+		rivet_tell(p, "CharacterRemoving", body)
+		body:Destroy()
 	end
+	if rivet_here ~= nil then
+		if body ~= nil then
+			rivet_here.set(p, "Character", nil)
+		end
+		p:Destroy()
+		return
+	end
+	p.Character = nil
 	p.Destroying.fire()
 	p.Parent = nil
 	p.rivet_root:Destroy()
@@ -6558,6 +6645,10 @@ function rivet_play.from(p, r, on)
 				end
 				return
 			end
+			if rivet_here ~= nil then
+				rivet_here.tell(r, "OnServerEvent", p, ...)
+				return
+			end
 			for _, f in r.handlers do
 				task.spawn(f, p, ...)
 			end
@@ -6568,6 +6659,7 @@ local rivet_asks = 0
 function rivet_play.ask(p, r, reply, name, ...)
 	rivet_asks += 1
 	local n = rivet_asks
+	reply = rivet_wire(reply)
 	local from = #reply.sent
 	reply.asks += 1
 	rivet_play.from(p, r, true):FireServer(n, ...)
@@ -6633,8 +6725,9 @@ function rivet_play.tell(r, told, name, sure, p, ...)
 	end
 end
 local function rivet_play_sent(r, p)
-	for i = #r.sent, 1, -1 do
-		local s = r.sent[i]
+	local sent = rivet_wire(r).sent
+	for i = #sent, 1, -1 do
+		local s = sent[i]
 		if s[1] == p or s[1] == false then
 			return s[2]
 		end
@@ -6705,6 +6798,7 @@ local function rivet_play_poses(p, heard)
 	rivet_pose_numbers[p] = (rivet_pose_numbers[p] or 0) + 1
 	rivet_play.from(p, heard.sure, true):FireServer(rivet_pose_numbers[p], table.unpack(values, 1, #heard.tracked))
 end
+local rivet_quiet = setmetatable({}, { __mode = "k" })
 function rivet_play.input(p, verb, moves, value)
 	if verb == "pose" then
 		for _, m in moves do
@@ -6716,7 +6810,17 @@ function rivet_play.input(p, verb, moves, value)
 		end
 		return
 	end
-	for _, m in moves do
+	-- What a menu over the game keeps for itself reaches no action under it, and none that is off hears a key: it is only
+	-- down (`IsKeyDown`), and letting go of it tells nothing either.
+	local through = nil
+	if rivet_sides ~= nil and verb ~= "release" then
+		local names = {}
+		for k, m in moves do
+			names[k] = if type(m[1]) == "string" then m[1] else string.sub(m[1].actions[m[2]][4].Name, 7)
+		end
+		through = rivet_sides.through(p, names)
+	end
+	for n, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
 		-- An action the player's own client alone reads comes as its name
 		-- and its kind.
@@ -6762,10 +6866,15 @@ function rivet_play.input(p, verb, moves, value)
 				return
 			end
 			rivet_states[p][key] = now
-			if rivet_sides ~= nil then
-				rivet_sides.input(p, if own then heard else string.sub(remote.Name, 7), now, (rivet_play_aim(value)))
+			local quiet = rivet_quiet[held]
+			if through ~= nil then
+				quiet = not through[n]
+				rivet_quiet[held] = quiet
 			end
-			if own then
+			if rivet_sides ~= nil then
+				rivet_sides.input(p, if own then heard else string.sub(remote.Name, 7), now, (rivet_play_aim(value)), quiet)
+			end
+			if own or quiet then
 				return
 			end
 			if kind == "Bool" or kind == "Aim" then
@@ -6813,6 +6922,18 @@ function rivet_play.screen(p, words)
 		rivet_sides.heard(p)
 	end
 end
+if rivet_here ~= nil then
+	rivet_stand = rivet_players_real
+	rivet_stand_game, rivet_stand_instance, rivet_stand_handle = rivet_real_game, rivet_real_instance, rivet_real_handle
+	-- One a player, or to all of them.
+	function rivet_play.send(r, p, ...)
+		rivet_keep_sent(r, p or false, table.pack(...))
+		if rivet_sides ~= nil then
+			rivet_sides.call(r, p, ...)
+		end
+	end
+	rivet_here.begin(rivet_play, rivet_ids, rivet_remotes, rivet_bodiless)
+end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 	if rivet_failed == nil then
@@ -6856,7 +6977,7 @@ else
 	end
 	if string.find(rivet_result, "^expect") then
 		for _, p in rivet_used do
-			if rivet_bodiless[p] and p.rivet_no_place then
+			if rivet_bodiless[p] and rivet_nowhere[p] then
 				local what, came = rivet_result, ""
 				local at = string.find(what, "\n  at ", 1, true)
 				if at ~= nil then
@@ -6915,7 +7036,7 @@ if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
 	end
 	for _, r in rivet_remotes do
 		local name = tostring(r.Name)
-		for _, s in r.sent do
+		for _, s in rivet_wire(r).sent do
 			local weight = 9
 			table.clear(seen)
 			for i = 1, s[2].n do

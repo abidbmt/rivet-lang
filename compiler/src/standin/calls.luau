@@ -96,14 +96,14 @@ return function(S)
 		return f32(a + f32(f32(b - a) * t))
 	end
 	local between = {
-		number = function(a, b, t, kind: string)
+		number = function(a, b, t, kind: string, double: boolean?)
 			if kind == "i" then
 				return nearest(a + (b - a) * t)
 			end
-			return a + (b - a) * t
+			return if double then a + (b - a) * t else on(a, b, t)
 		end,
-		boolean = function(a, b)
-			return a or b
+		boolean = function(a, b, t)
+			return if t == 1 then b else a or b
 		end,
 		Vector3 = function(a, b, t)
 			return a + (b - a) * t
@@ -115,7 +115,7 @@ return function(S)
 			return Color3.new(on(a.R, b.R, t), on(a.G, b.G, t), on(a.B, b.B, t))
 		end,
 		CFrame = function(a, b, t)
-			return a:Lerp(b, t)
+			return if t == 1 then b else a:Lerp(b, t)
 		end,
 		UDim = function(a, b, t)
 			return S.UDim.new(on(a.Scale, b.Scale, t), nearest(a.Offset + (b.Offset - a.Offset) * t))
@@ -268,7 +268,10 @@ return function(S)
 			end
 			out_of(playing, table.find(playing, i))
 			table.insert(playing, i)
-			to_state(i, if tween.rests then State.Delayed else State.Playing)
+			-- Only the first time it says that it waits. Later it waits as long, and says that it plays
+			-- (`tests/standin/tweened.luau`).
+			to_state(i, if tween.rests and not tween.played then State.Delayed else State.Playing)
+			tween.played = true
 		end,
 		Pause = function(i)
 			-- One that still waits for its delay goes on.
@@ -342,13 +345,14 @@ return function(S)
 			end
 		end
 		local t = eased(a, info.EasingStyle, info.EasingDirection)
-		local ty = rec[of].class.ty
+		-- At its end too it is where it began and the whole way from there, which can miss the goal by a last digit. A part's
+		-- color, cut to one of 256 steps, is then a step below it (`tests/standin/tweened.luau`).
+		local c = rec[of].class
 		for name, goal in left do
 			local from = tween.from[name]
-			of[name] = if a >= 1
-				then goal
-				elseif a <= 0 then from
-				else between[S.typeof(goal)](from, goal, t, ty[name])
+			of[name] = if a <= 0
+				then from
+				else between[S.typeof(goal)](from, goal, if a >= 1 then 1 else t, c.ty[name], I.doubles[`{c.name}.{name}`])
 		end
 		if over then
 			ended(i, State.Completed)

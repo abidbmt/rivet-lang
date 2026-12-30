@@ -178,7 +178,7 @@ ok    a countdown
       Ana: told 1, and 0:00.74 is left
       sent: 10 bytes a second to each of 1 players, most 10, in 0.8 calls a second, over 6.3 s
       sent most: tick 7, synced_ends 2
-      Ana's side: 18 Instances, 5 calls heard, 0 sent, 0 lost
+      Ana's side: 20 Instances, 5 calls heard, 0 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 
@@ -434,7 +434,7 @@ ok    a wind
       Ana: newest    1: 317, 2: 333, 3: 367, 4: 417, 5: 433, 6: 483, 7: 517, 8: 517, 9: 567, 11: 633, 12: 667
       sent: 71 bytes a second to each of 1 players, most 71, in 5.5 calls a second, over 4.9 s
       sent most: wind_now 31, wind 29, wind_now! 5, synced_began 3, say 1
-      Ana's side: 21 Instances, 26 calls heard, 0 sent, 1 lost
+      Ana's side: 23 Instances, 26 calls heard, 0 sent, 1 lost
 1 test: 1 passed, 0 failed
 ```
 

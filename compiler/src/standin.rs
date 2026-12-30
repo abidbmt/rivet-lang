@@ -23,6 +23,9 @@ pub const SERVER: &str = include_str!("standin/server.luau");
 
 /// More of what a game calls: tweens, parts in a box, groups, stores.
 const CALLS: &str = include_str!("standin/calls.luau");
+const HANDS: &str = include_str!("standin/hands.luau");
+const PEOPLE: &str = include_str!("standin/people.luau");
+const REACH: &str = include_str!("standin/reach.luau");
 const NEAR: &str = include_str!("standin/near.luau");
 const ENV: &str = include_str!("standin/env.luau");
 const GRID: &str = include_str!("standin/grid.luau");
@@ -91,7 +94,8 @@ const MOST_SIDES: usize = 8;
 /// What only a player's side uses of Roblox's API, whatever the game says.
 const ON_A_SIDE: &str = "\"Camera\" \"PlayerScripts\" \"UserInputService\" \"VRService\" \"GuiService\" \
     \"RemoteEvent\" \"UnreliableRemoteEvent\" \"InputContext\" \"InputAction\" \
-    Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
+    Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput \
+    Enum.ProximityPromptExclusivity ";
 
 /// What a story uses besides, to lay its screen out and look at it
 /// (`standin/screen.luau`, `standin/shown.luau`).
@@ -239,7 +243,10 @@ const ALWAYS: &[&str] = &[
     "Model",
     "Part",
     "Humanoid",
+    "Animator",
+    "LocalScript",
     "Backpack",
+    "StarterGear",
     "Player",
     "PlayerGui",
 ];
@@ -254,10 +261,12 @@ const ENUMS: &[&str] = &[
     "MeshAttribute",
     "EasingDirection",
     "EasingStyle",
+    "MessageType",
     "Material",
     "NormalId",
     "PartType",
     "PlaybackState",
+    "MembershipType",
     "PlayerPresence",
     "RaycastFilterType",
     "SurfaceType",
@@ -963,6 +972,8 @@ fn write_server(dir: &Path) -> std::io::Result<()> {
         ("types.luau", TYPES),
         ("limits.luau", LIMITS),
         ("calls.luau", CALLS),
+        ("hands.luau", HANDS),
+        ("people.luau", PEOPLE),
         ("ground.luau", GROUND),
         ("rules.luau", RULES),
     ] {
@@ -1171,9 +1182,17 @@ pub fn write_files(
         write("kept.luau", &kept)?;
     }
     if let Some(sides) = sides {
-        write("players.luau", &own("players.luau", PLAYERS))?;
+        for (name, text) in [
+            ("players.luau", PLAYERS),
+            ("reach.luau", REACH),
+            ("screen.luau", SCREEN),
+            ("letters.luau", LETTERS),
+        ] {
+            write(name, &own(name, text))?;
+        }
         uses.push('\n');
         uses.push_str(ON_A_SIDE);
+        uses.push_str(ON_A_SCREEN);
         if let Some(client) = sides.client {
             uses.push_str(&client.text);
             write(
@@ -1382,6 +1401,7 @@ pub fn lacks(
     let written = write_server(&dir).and_then(|()| {
         [
             ("players.luau", &own("players.luau", PLAYERS)),
+            ("reach.luau", &own("reach.luau", REACH)),
             ("data.luau", &data(&classes)),
             ("task.luau", &task),
         ]
@@ -1467,6 +1487,9 @@ fn take_notes(text: &str) -> (String, Vec<String>, bool) {
                     "1" => "; its line stopped once".to_string(),
                     n => format!("; its line stopped {n} times"),
                 }
+            )),
+            ["sign", who, words] => notes.push(format!(
+                "{who} presses \"{words}\" on a sign in the world: whether they can see it from there isn't checked"
             )),
             _ => {}
         }
@@ -2524,6 +2547,9 @@ mod tests {
         let files = [
             ("server", SERVER),
             ("calls", CALLS),
+            ("hands", HANDS),
+            ("people", PEOPLE),
+            ("reach", REACH),
             ("near", NEAR),
             ("env", ENV),
             ("grid", GRID),

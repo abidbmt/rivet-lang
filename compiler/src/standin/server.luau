@@ -63,7 +63,8 @@ local function where(): string
 		if source == nil then
 			break
 		end
-		if not own_sources[source] and source ~= "[C]" and line ~= nil and line > 0 then
+		-- What plays the players stands under the program, in one file with it.
+		if not own_sources[source] and source ~= "[C]" and line ~= nil and line > 0 and not (source == S.play_in and line >= S.play_from) then
 			return `{string.gsub(source, "^@", "")}:{line}`
 		end
 	end
@@ -205,13 +206,15 @@ function S.logged(kind: string, line: string)
 	table.insert(log.new, entry)
 end
 -- An error is followed by the lines that it came through.
-function S.log_lines(thread: thread): { string }
+function S.log_lines(thread: thread, untold: boolean?): { string }
 	local trace = {}
 	for line in string.gmatch(S.lines_of(thread), "[^\n]+") do
 		local at, number, name = string.match(line, "^(.-):(%d+)(.*)$")
 		if at ~= nil then
 			name = if name ~= "" then ` -{name}` else ""
-			S.logged("MessageInfo", `Script '{at}', Line {number}{name}`)
+			if not untold then
+				S.logged("MessageInfo", `Script '{at}', Line {number}{name}`)
+			end
 			table.insert(trace, `{at}, line {number}{name}\n`)
 		end
 	end
@@ -298,8 +301,12 @@ local function report(message: any, thread: thread?)
 		return
 	end
 	if errored then
-		message = tostring(message)
-		errored["\0fire"](if current == server then message else `on {current.name}'s side: {message}`, "", nil)
+		if message == S.refused_at and message ~= nil then
+			message = S.refused -- its place stands in the trace alone
+		end
+		message = if type(message) == "string" then message else "Error occurred, no output from Luau."
+		local trace = if thread ~= nil then table.concat(S.log_lines(thread, true)) else ""
+		errored["\0fire"](if current == server then message else `on {current.name}'s side: {message}`, trace, nil)
 	end
 end
 
@@ -2278,7 +2285,23 @@ do
 		end,
 	}
 	User, UM = record_type("User", { "Id" })
-	rawset(User, "fromId", User.new)
+	local user = User.new
+	UM.__tostring = function()
+		return gap("can't say a `User` as a text, which has more in it than their number")
+	end
+	rawset(User, "fromId", function(...)
+		local id: any = ...
+		if select("#", ...) == 0 then
+			fail("Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId).")
+		elseif select("#", ...) > 1 then
+			gap("can't make a `User` of another domain")
+		end
+		local n = if type(id) == "string" then tonumber(id) else id
+		if type(n) ~= "number" then
+			fail(`invalid argument #1 to 'fromId' (number expected, got {roblox_typeof(id)})`)
+		end
+		return user(if n < 0 then math.ceil(n) else math.floor(n))
+	end)
 	Rect, RM = record_type("Rect", { "Min", "Max" }, function(a, b, c, d)
 		if type(a) == "number" and c ~= nil then
 			a, b = Vector2.new(a, b), Vector2.new(c, d)
@@ -2682,6 +2705,7 @@ local defaults = {
 	["AnimationTrack.Speed"] = 1,
 	["AnimationTrack.TimePosition"] = 0,
 	["AnimationTrack.WeightTarget"] = 0,
+	["AnimationTrack.WeightCurrent"] = 0, -- no file of an animation is loaded here
 }
 -- Properties Roblox keeps as 64-bit numbers; the rest of the numbers are 32-bit.
 local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true, ["Sound.TimePosition"] = true }
@@ -2696,6 +2720,7 @@ local driven = {
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
 	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true, Event = true,
+	Focused = true, FocusLost = true, TextBoxFocused = true, TextBoxFocusReleased = true, Pressed = true, Released = true, StateChanged = true,
 	Completed = true, StateEnabledChanged = true, TagAdded = true, TagRemoved = true, LightingChanged = true,
 }
 -- Events only Roblox's physics fires, by class: this server never does, and
@@ -2743,7 +2768,8 @@ end
 -- that names it. What its own record names, its parent or the `Part0` of a weld, it doesn't hold: when nothing else does
 -- either, Luau clears it away, and the name with it, as on Roblox (`tests/standin/forgotten.luau`).
 -- A list of children, and what else has an Instance because it is in the world, doesn't count as a script's hold on it: a
--- script's weak table loses it once no script has it, though it stays where it is.
+-- script's weak table loses it once no script has it, though it stays where it is. So a list of Instances that this server
+-- keeps, and that holds none, is one of these, never a plain weak table.
 function S.by_instance(): any
 	return rivet_native.own_weak(setmetatable({}, { __mode = "k" }))
 end
@@ -2966,6 +2992,9 @@ do
 		if rule.told_in_world ~= nil and S.in_world(i) then
 			told = rule.told_in_world
 		end
+		if prop == "CanvasPosition" and r.side.screen ~= nil then
+			told = nil -- which a server alone never tells
+		end
 		local all = r.signals.Changed
 		if told == nil then
 			local own = r.prop_signals[prop]
@@ -3130,6 +3159,10 @@ do
 			S.can_be_in(r.class, rec[parent].class, rec[parent].props.Name)
 		end
 		local was, now = old ~= nil and in_game(i), parent ~= nil and in_game(parent)
+		local writes = r.side.writes ~= nil and S.hands.written_in(i, r.side)
+		if writes and not now then
+			S.hands.release(writes)
+		end
 		local all = with_all(i)
 		-- A model without a first part remembers which part it lies as, until one is added or leaves.
 		local parts = false
@@ -3164,6 +3197,9 @@ do
 				first_part_left(up)
 			end
 			S.root_left(i, old)
+			if r.side.screen ~= nil and (r.class.is.GuiObject or r.class.name == "Folder") and rec[S.laid_in(i, old)].class.is.LayerCollector then
+				r.off_screen = true -- where it stood last stays, until it lies on a screen again
+			end
 		end
 		r.parent = parent
 		if parent ~= nil then
@@ -3201,6 +3237,12 @@ do
 		end
 		for _, d in leaves_first(i, {}) do
 			fire(d, "AncestryChanged", i, parent)
+			if rec[d].class.name == "InputAction" then
+				S.hands.left(d)
+			end
+		end
+		if writes and now then
+			S.hands.release(writes)
 		end
 		for _, d in if was ~= now then all else {} do
 			local called = rec[d].class.name
@@ -3211,6 +3253,9 @@ do
 			elseif called == "Clouds" and now then
 				S.clouds_came(d, rec[d])
 			end
+		end
+		if parent ~= nil and r.class.name == "InputBinding" then
+			S.hands.bound(i)
 		end
 		if was and now and r.class.name == "Clouds" then
 			S.clouds_came(i, r)
@@ -3231,7 +3276,7 @@ end
 
 -- `Clouds` are seen in the ground alone, and only the first of several. Roblox says so as they come (0.753, 2026-12-30).
 function S.clouds_came(i, r)
-	local all = r.side.clouds or setmetatable({}, { __mode = "k" })
+	local all = r.side.clouds or S.by_instance()
 	r.side.clouds = all
 	all[i] = true
 	for other in all do
@@ -3271,42 +3316,120 @@ local LAID = {
 	AbsoluteWindowSize = true, TextBounds = true, TextFits = true,
 }
 local layout = nil
-local function laid_out(root, side)
+local function laid_out(root, side, asked: boolean?)
 	local r = rec[root]
+	if asked then
+		if r.asked == nil or r.asked_at ~= side.pictures then
+			r.asked, r.asked_at = 0, side.pictures
+		end
+		r.asked += 1
+	end
 	if r.laid == nil or r.laid_at ~= stir then
+		if asked and r.asked > 100 then
+			gap("can't say where things lie on a screen that is asked more than 100 times between two pictures while it changes: Roblox stops laying it out anew")
+		end
 		if layout == nil then
 			layout = require("./screen")(S, require("./letters"))
+			S.drawn = layout.drawn
 		end
-		r.laid = layout.lay(root, side.screen)
+		r.laid = layout.lay(root, S.screen_of(root, side), is_a(r.class, "GuiObject") and not in_game(root))
 		r.laid_at = stir
+		-- A canvas that became smaller than it is scrolled holds the scrolling in.
+		for list, to in r.laid.held do
+			rec[list].props.CanvasPosition = to
+			if asked ~= false then
+				side.held = side.held or {}
+				table.insert(side.held, list)
+			end
+		end
+		if asked and (side.watched ~= nil or side.watched_all ~= nil) then
+			S.tell_moved(side, root)
+		end
 	end
 	return r.laid
 end
+S.laid_out = laid_out
+-- A `ScreenGui` that lies nowhere is 800 by 600 (0.753, `tests/cases/test-apart.rivet`), and a sign as large as its canvas.
+S.NO_SCREEN = { size = Vector2.new(800, 600), insets = { 0, 0, 0, 0 }, top = 0, buttons = 0 }
+function S.screen_of(root, side): any
+	local r = rec[root]
+	if side == server or not is_a(r.class, "LayerCollector") then
+		return side.screen
+	elseif r.class.name == "SurfaceGui" then
+		if get(root, r, "SizingMode") ~= Enum.SurfaceGuiSizingMode.FixedSize then
+			gap("can't say how large a `SurfaceGui` is that goes by `PixelsPerStud`")
+		end
+		return { size = get(root, r, "CanvasSize"), insets = { 0, 0, 0, 0 }, top = 0, buttons = 0 }
+	elseif r.class.name ~= "ScreenGui" then
+		gap(`can't say how large a \`{r.class.name}\` is`)
+	elseif not in_game(root) then
+		return S.NO_SCREEN
+	elseif side.screen.changed_top and get(root, r, "ScreenInsets") == Enum.ScreenInsets.TopbarSafeInsets then
+		gap(S.CHANGED_TOP)
+	end
+	return side.screen
+end
+S.CHANGED_TOP = "can't say how much of the top bar Roblox's buttons take once `SetCoreGuiEnabled` took some away"
+-- The screen or sign that `i` lies on, or the outermost object around it where there is none. Only a Folder lets through.
+function S.laid_in(i, from: any): any
+	local top, at = i, from or rec[i].parent
+	while at ~= nil do
+		local class = rec[at].class
+		if is_a(class, "LayerCollector") then
+			return at
+		elseif is_a(class, "GuiObject") then
+			top = at
+		elseif class.name ~= "Folder" then
+			break
+		end
+		at = rec[at].parent
+	end
+	return top
+end
 local function laid(i, r, key: string)
+	local none = if key == "TextFits" then false else Vector2.zero
 	local root = i
-	while root ~= nil and not is_a(rec[root].class, "ScreenGui") do
-		root = rec[root].parent
+	if not is_a(r.class, "LayerCollector") then
+		root = S.laid_in(i)
+		if not is_a(rec[root].class, "GuiBase2d") then
+			return none
+		end
 	end
-	if root == nil then
-		return if key == "TextFits" then false else Vector2.new(0, 0)
+	local all = laid_out(root, r.side, true)
+	if all.unsure[1] ~= nil and root ~= i then
+		gap(all.unsure[1])
 	end
-	local all = laid_out(root, r.side)
 	if is_a(r.class, "UILayout") then
-		local up = all.at[r.parent]
-		return up and up.content or Vector2.new(0, 0)
+		local up = r.parent and (all.at[r.parent] or all.folds[r.parent])
+		return up and up.content or none
 	end
 	local at = all.at[i]
 	if at == nil then
-		return if key == "TextFits" then false else Vector2.new(0, 0)
+		return none
 	elseif key == "AbsolutePosition" then
+		if is_a(rec[root].class, "GuiObject") then
+			local up = i
+			while up ~= nil and not rec[up].off_screen do
+				up = rec[up].parent
+			end
+			if up ~= nil then
+				gap("can't say where an object stands that was taken off its screen")
+			end
+		end
 		return Vector2.new(at.x - all.zero.X, at.y - all.zero.Y)
 	elseif key == "AbsoluteCanvasSize" then
 		return at.canvas
 	elseif key == "AbsoluteWindowSize" then
 		return at.window
-	elseif key == "TextBounds" then
-		return Vector2.new(at.said.wide, at.said.high)
-	elseif key == "TextFits" then
+	elseif key == "TextBounds" or key == "TextFits" then
+		local lost = not in_game(i)
+		if lost and r.off_screen and key == "TextFits" then
+			gap("can't say whether a text fits that was taken off its screen")
+		elseif lost and key == "TextFits" then
+			return false
+		elseif key == "TextBounds" then
+			return Vector2.new(at.said.wide, at.said.high)
+		end
 		return at.said.wide <= at.said.room_w + 0.5 and at.said.high <= at.said.room_h + 0.5 and (at.said.left_out or 0) == 0
 	end
 	return Vector2.new(at.w, at.h)
@@ -3431,6 +3554,9 @@ function get(i, r, key: string)
 	if LAID[key] and r.side.screen ~= nil and (is_a(c, "GuiBase2d") or is_a(c, "UILayout")) then
 		return laid(i, r, key)
 	end
+	if key == "TopbarInset" and r.side.screen ~= nil and r.side.screen.changed_top then
+		gap(S.CHANGED_TOP)
+	end
 	if key == "CanvasPosition" and r.unheld then
 		gap(`can't say how far \`{full_name(i)}\` is scrolled: that hangs on sizes only a screen knows`)
 	end
@@ -3446,11 +3572,14 @@ function get(i, r, key: string)
 	if key == "MoveDirection" and r.unsure_move then
 		gap("can't say `Humanoid.MoveDirection` on a player's side after a `Move` in a direction shorter than one")
 	end
+	if key == "RigType" and r.bare ~= nil then
+		gap("can't say which rig a player's body has: the game's own settings say it")
+	end
 	rule = rule or S.values.rule(c, key)
 	if rule.get ~= nil then
 		return rule.get(i, r)
 	end
-	rule.plain = not LAID[key] and key ~= "MoveDirection"
+	rule.plain = not LAID[key] and key ~= "MoveDirection" and key ~= "RigType"
 	local v = r.props[key]
 	if v == nil and c.name == "MeshPart" and (key == "MeshId" or key == "TextureID") then
 		-- A model keeps them under their newer names.
@@ -3648,8 +3777,9 @@ local function set(i, r, key: string, v: any, free: boolean?)
 			end
 		end
 	end
-	if key == "Enabled" and v == false and is.InputContext and r.side ~= server and r.side.let_go ~= nil then
-		r.side.let_go(r)
+	local after = S.hands.after[c.name]
+	if after ~= nil and old ~= v then
+		after(i, r, key, v, old)
 	end
 	if is.Humanoid and old ~= v and (key == "Health" or key == "MaxHealth") then
 		fire(i, "HealthChanged", get(i, r, "Health"))
@@ -3714,6 +3844,10 @@ function S.can_make(class_name: string): boolean
 	local c = class(class_name)
 	return c ~= nil and c.creatable and S.LACKS[class_name] == nil and not S.UNMADE[class_name]
 end
+-- What was made since the last picture has never been laid out (`S.was_laid`).
+function S.pictured(side)
+	side.made_then, side.stir_then = made_count, stir
+end
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
 	if not any_class and not S.can_make(class_name) then
@@ -3730,6 +3864,10 @@ local function make(class_name: string, parent: any?, any_class: boolean?)
 		made = made_count, class = c, props = { Name = NAMED[class_name] or class_name }, kids = {}, parent = nil,
 		attrs = {}, tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false, side = current,
 	})
+	if class_name == "InputAction" then
+		current.actions = current.actions or S.by_instance()
+		current.actions[i] = true
+	end
 	if parent ~= nil then
 		set_parent(i, parent)
 	end
@@ -3743,7 +3881,11 @@ local function new_instance(class_name: string, parent: any?)
 	elseif parent ~= nil and roblox_typeof(parent) ~= "Instance" then
 		fail(`invalid argument #2 to 'new' (Instance expected, got {roblox_typeof(parent)})`)
 	end
-	return make(class_name, parent)
+	local i = make(class_name, parent)
+	if S.remote_made ~= nil and current == server and (class_name == "RemoteEvent" or class_name == "UnreliableRemoteEvent") then
+		S.remote_made(i)
+	end
+	return i
 end
 
 -- What a method is given, each argument in turn: is it there, and is it of the kind that it takes.
@@ -3762,6 +3904,9 @@ function S.takes_of(c, key: string): ((...any) -> ...any, { string }, { boolean 
 	end
 	if key == "WaitForChild" then
 		kinds[1] = "text" -- the only one that says nothing of what is no text
+	end
+	if key == "PublishAsync" then
+		may_miss[2] = true -- a message of nothing goes too
 	end
 	local loose = c.name == "CollectionService" and S.LOOSE[key] -- `HasTag`, `AddTag`, `RemoveTag`: "some", `GetTags`: "all"
 	if key == "SetDistanceAttenuation" or key == "SetAngleAttenuation" then
@@ -3841,6 +3986,11 @@ S.PLAIN = { string = "string", bool = "boolean", float = "number", double = "num
 S.OWN = {}
 S.LOOSE = { AddTag = "some", HasTag = "some", RemoveTag = "some", GetTags = "all" }
 
+-- How Roblox names one whose member it can't find: a mesh or a picture that a script makes has no name.
+function S.said_as(i, c): string
+	return if c.name ~= "EditableMesh" and c.name ~= "EditableImage" then `{c.name} "{full_name(i)}"` else c.name
+end
+
 -- What a value's `Changed` tells hangs on who was asked before it at the same place in the code: the value, or, once
 -- another class was asked there, the property's name (`tests/standin/odd.luau`).
 S.asked_changed = {}
@@ -3905,11 +4055,14 @@ instance_meta.__index = function(i, key)
 		end
 		return f
 	elseif (kind == "e" or kind == "c") and rivet_native.seeks_method() then
-		fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
+		fail(`{key} is not a valid member of {S.said_as(i, c)}`)
 	elseif kind == "e" then
 		-- On a player's side nobody's hands and no physics fire it: it is
 		-- heard and never comes, as the run's first lines said.
 		if r.side ~= server then
+			if key == "OnServerEvent" then
+				fail("OnServerEvent can only be used on the server")
+			end
 			local s = event(i, key)
 			if key == "MessageOut" and rawget(s, "\0log") == nil then
 				local log = S.logs[r.side]
@@ -3941,6 +4094,11 @@ instance_meta.__index = function(i, key)
 		fail(`{key} is a callback member of {c.name}; you can only set the callback value, get is not available`)
 	end
 	if c.others[key] then
+		-- An old method that this server knows all the same.
+		local old = class_methods[c.name]
+		if old ~= nil and old[key] ~= nil then
+			return as_called(c, key, old[key])
+		end
 		gap(`has no \`{c.name}.{key}\``)
 	elseif type(key) == "number" then
 		-- `slots[1]` is the child named "1".
@@ -3967,7 +4125,7 @@ instance_meta.__index = function(i, key)
 	end
 	local big = string.gsub(key, "^%l", string.upper)
 	if big ~= key and c.kind[big] == "c" and rivet_native.seeks_method() then
-		fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
+		fail(`{key} is not a valid member of {S.said_as(i, c)}`)
 	elseif big ~= key and (c.kind[big] or c.others[big] or big == "Name" or big == "Parent") then
 		return instance_meta.__index(i, big)
 	elseif c.name == "DataModel" then
@@ -3985,7 +4143,8 @@ instance_meta.__index = function(i, key)
 	if r.lacks ~= nil and r.lacks[key] then
 		S.unsure_of(i, key)
 	end
-	fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
+	S.bare(i, key)
+	fail(`{key} is not a valid member of {S.said_as(i, c)}`)
 end
 do
 	-- Most of what a game sets needs only a part of `set`, while nobody listens. These two do that part and say whether they
@@ -4035,7 +4194,7 @@ do
 		FillDirectionMaxCells = true, CanvasPosition = true, Text = true, AutoLoad = true,
 	}
 	local OWN_WAYS = {
-		"Humanoid", "SpecialMesh", "InputContext", "Sound", "HumanoidDescription", "TextChatMessageProperties", "Terrain", "Player",
+		"Humanoid", "SpecialMesh", "InputContext", "InputAction", "Sound", "HumanoidDescription", "TextChatMessageProperties", "Terrain", "Player",
 		"Camera", "ValueBase",
 	}
 	local function kind_of(c, key: string, rule): any
@@ -4156,7 +4315,7 @@ instance_meta.__newindex = function(i, key, v)
 		elseif type(key) ~= "string" then
 			fail(`invalid argument #2 (string expected, got {S.typeof(key)})`)
 		end
-		fail(`{key} is not a valid member of {r.class.name} "{full_name(i)}"`)
+		fail(`{key} is not a valid member of {S.said_as(i, r.class)}`)
 	end
 end
 instance_meta.__tostring = function(i)
@@ -4190,6 +4349,13 @@ function find(i, f, deep: boolean?)
 	return nil
 end
 
+-- What a real player's body holds and a test player's doesn't (`people.luau`): nobody is told that it isn't there.
+function S.bare(i, name: string)
+	local bare = rec[i].bare
+	if bare ~= nil and bare[name] then
+		gap(`can't give a test player's body its \`{name}\`: it has a root, a head and a Humanoid with an Animator`)
+	end
+end
 -- What an Instance holds that this server knows is there, or can't rule out: `lacks` has the names.
 function S.unsure_of(i, name: string?): never
 	local whose = if rec[i].class.name == "DataModel" then "game" else full_name(i)
@@ -4201,6 +4367,8 @@ function methods.FindFirstChild(i, name: string, deep: boolean?)
 	end, deep)
 	if k == nil and rec[i].lacks ~= nil and rec[i].lacks[name] then
 		S.unsure_of(i, name)
+	elseif k == nil then
+		S.bare(i, name)
 	end
 	return k
 end
@@ -4210,6 +4378,8 @@ function methods.FindFirstChildOfClass(i, name: string)
 	end)
 	if k == nil and rec[i].lacks ~= nil and rec[i].class.name ~= "DataModel" then
 		S.unsure_of(i, name)
+	elseif k == nil then
+		S.bare(i, name)
 	end
 	return k
 end
@@ -4219,6 +4389,8 @@ function methods.FindFirstChildWhichIsA(i, name: string, deep: boolean?)
 	end, deep)
 	if k == nil and rec[i].lacks ~= nil and rec[i].class.name ~= "DataModel" then
 		S.unsure_of(i, name)
+	elseif k == nil then
+		S.bare(i, name)
 	end
 	return k
 end
@@ -4735,48 +4907,119 @@ function methods.GetPropertyChangedSignal(i, name: string)
 		gap(`can't tell of \`{r.class.name}.{name}\`: only a side with a screen knows it`)
 	elseif LAID[name] and r.side.screen ~= nil then
 		r.side.watched = r.side.watched or {}
-		r.side.watched[r.prop_signals[name]] = { i, name, get(i, r, name), stir }
+		r.side.watched[r.prop_signals[name]] = { i, name, S.was_laid(i, r, name) }
 	end
 	return S.seen(r.prop_signals[name])
 end
--- Once a frame: what lies elsewhere on the screen than it did tells whoever listens.
-local function tell_moved(side)
+-- What Roblox last laid it out as: nothing before its first picture, or the first question about anything on its screen
+-- (0.753, `tests/cases/test-apart.rivet`). On no screen no picture lays it, so there only a question does.
+function S.was_laid(i, r, key: string): any
+	local root = if is_a(r.class, "LayerCollector") then i else S.laid_in(i)
+	local last = rec[root].laid
+	local on = if is_a(r.class, "UILayout") then r.parent else i
+	if (last == nil or on == nil or last.at[on] == nil and last.folds[on] == nil) and (not in_game(root) or r.made > (r.side.made_then or 0)) then
+		return if key == "TextFits" then false else Vector2.zero
+	end
+	return get(i, r, key)
+end
+-- Whether a picture, or a question about something on the screen `asked`, lays it out anew.
+function S.lays(i, asked: any): boolean
+	if asked == nil then
+		return in_game(i)
+	end
+	return (if is_a(rec[i].class, "LayerCollector") then i else S.laid_in(i)) == asked
+end
+-- Where `i` stands on its screen, for the order in which things are told: its number among its kind, from the top down.
+function S.way_down(i): { number }
+	local way = {}
+	local at = i
+	while at ~= nil and rec[at].parent ~= nil do
+		table.insert(way, 1, table.find(rec[rec[at].parent].kids, at) or 0)
+		at = rec[at].parent
+	end
+	return way
+end
+-- Once a frame: what lies elsewhere on the screen than it did tells whoever listens, from the outside in
+-- (r-engine's `ui_signals`, from Studio's play mode).
+function S.tell_moved(side, only: any)
+	local moved = {}
 	for s, w in side.watched or {} do
-		if #s["\0list"] > 0 and w[4] ~= stir then
+		if w[4] ~= stir and S.lays(w[1], only) then
 			local now = get(w[1], rec[w[1]], w[2])
 			w[4] = stir
 			if now ~= w[3] then
 				w[3] = now
-				s["\0fire"]()
+				if #s["\0list"] > 0 then
+					table.insert(moved, { i = w[1], key = w[2], s = s })
+				end
 			end
 		end
 	end
 	for i, was in side.watched_all or {} do
 		local s = rec[i].signals.Changed
-		if #s["\0list"] > 0 and was.stir ~= stir then
+		if was.stir ~= stir and S.lays(i, only) then
 			was.stir = stir
 			for _, key in S.LAID_ORDER do
 				if was[key] ~= nil then
 					local now = get(i, rec[i], key)
 					if now ~= was[key] then
 						was[key] = now
-						s["\0fire"](key)
+						if #s["\0list"] > 0 then
+							table.insert(moved, { i = i, key = key, s = s, all = true })
+						end
 					end
 				end
 			end
 		end
 	end
+	for _, held in side.held or {} do
+		local r = rec[held]
+		for _, s in { r.signals.Changed or false, r.prop_signals.CanvasPosition or false } :: { any } do
+			if s and #s["\0list"] > 0 then
+				table.insert(moved, { i = held, key = "CanvasPosition", s = s, all = s == r.signals.Changed })
+			end
+		end
+	end
+	side.held = nil
+	if #moved > 1 then
+		for _, m in moved do
+			m.way = S.way_down(m.i)
+			m.at = table.find(S.LAID_ORDER, m.key)
+		end
+		table.sort(moved, function(a, b)
+			for k = 1, math.min(#a.way, #b.way) do
+				if a.way[k] ~= b.way[k] then
+					return a.way[k] < b.way[k]
+				end
+			end
+			if #a.way ~= #b.way then
+				return #a.way < #b.way
+			elseif a.at ~= b.at then
+				return a.at < b.at
+			end
+			return a.all == true and b.all ~= true
+		end)
+	end
+	for _, m in moved do
+		if m.all then
+			m.s["\0fire"](m.key)
+		else
+			m.s["\0fire"]()
+		end
+	end
 end
-S.LAID_ORDER = { "AbsolutePosition", "AbsoluteSize", "AbsoluteContentSize", "AbsoluteCanvasSize", "AbsoluteWindowSize", "TextBounds", "TextFits" }
+S.LAID_ORDER = {
+	"AbsolutePosition", "AbsoluteSize", "CanvasPosition", "AbsoluteContentSize", "AbsoluteCanvasSize", "AbsoluteWindowSize", "TextBounds", "TextFits",
+}
 -- `Changed` tells it too.
 function S.watch_laid(i, r)
 	local all = r.side.watched_all or {}
 	r.side.watched_all = all
 	if all[i] == nil then
-		all[i] = { stir = stir }
+		all[i] = {}
 		for _, key in S.LAID_ORDER do
-			if r.class.kind[key] == "p" then
-				all[i][key] = get(i, r, key)
+			if LAID[key] and r.class.kind[key] == "p" then
+				all[i][key] = S.was_laid(i, r, key)
 			end
 		end
 	end
@@ -5018,6 +5261,9 @@ end
 -- it only takes the direction, made one long, or the point, and the direction only while it is in the game (0.753,
 -- `tests/standin/move.luau`). A thumbstick held halfway walks a player slower, so on a player's side a shorter direction is a gap.
 function methods.Move(i, direction, relative: boolean?)
+	if rec[i].bare ~= nil and rec[i].side == server then
+		gap("can't walk a test player's body: move it with `PivotTo`")
+	end
 	if rec[i].class.name == "Player" then
 		local body = get(i, rec[i], "Character")
 		i = body and methods.FindFirstChildOfClass(body, "Humanoid")
@@ -5044,6 +5290,9 @@ function methods.Move(i, direction, relative: boolean?)
 end
 function methods.MoveTo(i, at, part)
 	local r = rec[i]
+	if r.bare ~= nil then
+		gap("can't walk a test player's body: move it with `PivotTo`")
+	end
 	-- Beside a part, the point is seen from it.
 	set(i, r, "WalkToPoint", if part ~= nil then get(part, rec[part], "CFrame"):PointToObjectSpace(at) else at)
 	set(i, r, "WalkToPart", part)
@@ -5392,24 +5641,52 @@ class_methods.Animator = {
 		return track
 	end,
 }
-class_methods.AnimationTrack = {
-	Play = function(i, _fade: number?, _weight: number?, speed: number?)
-		local r = rec[i]
-		set(i, r, "Speed", speed or 1)
-		set(i, r, "IsPlaying", true)
-	end,
-	Stop = function(i)
-		local r = rec[i]
-		if get(i, r, "IsPlaying") then
-			set(i, r, "IsPlaying", false)
-			fire(i, "Stopped")
+-- A track (`tests/standin/tracks.luau`). One of its numbers that is no number, or has no end, and nothing plays. `Changed`
+-- tells of `IsPlaying` alone.
+do
+	local function keep(i, r, key: string, v: number)
+		S.inside.keep(i, r, key, vector.create(v, 0, 0).x)
+	end
+	local function odd(...: number): boolean
+		for k = 1, select("#", ...) do
+			if select(k, ...) * 0 ~= 0 then
+				return true
+			end
 		end
-	end,
-	AdjustSpeed = function(i, speed: number?)
-		set(i, rec[i], "Speed", speed or 1)
-	end,
-	AdjustWeight = function() end,
-}
+		return false
+	end
+	class_methods.AnimationTrack = {
+		Play = function(i, fade: number?, weight: number?, speed: number?)
+			local r = rec[i]
+			local w, s = weight or 1, speed or 1
+			if not odd(fade or 0, w, s) then
+				keep(i, r, "WeightTarget", w)
+				keep(i, r, "Speed", s)
+				set(i, r, "IsPlaying", true)
+			end
+		end,
+		Stop = function(i)
+			local r = rec[i]
+			if get(i, r, "IsPlaying") then
+				keep(i, r, "WeightTarget", 0)
+				fire(i, "Stopped")
+				set(i, r, "IsPlaying", false)
+			end
+		end,
+		AdjustSpeed = function(i, speed: number?)
+			if not odd(speed or 1) then
+				keep(i, rec[i], "Speed", speed or 1)
+			end
+		end,
+		-- One that doesn't play keeps its weight of 0.
+		AdjustWeight = function(i, weight: number?, fade: number?)
+			local r = rec[i]
+			if get(i, r, "IsPlaying") and not odd(weight or 1, fade or 0) then
+				keep(i, r, "WeightTarget", weight or 1)
+			end
+		end,
+	}
+end
 -- A ray: the nearest part it meets, as Roblox's `WorldRoot:Raycast` finds
 -- it. A part counts when it collides or can be queried (Roblox lets
 -- `CanQuery` be false only where `CanCollide` is: a part that collides is met
@@ -6175,7 +6452,10 @@ function S.count_tag(side, tag: string, by: number)
 	local was = side.tag_counts[tag] or 0
 	side.tag_counts[tag] = if was + by == 0 then nil else was + by
 	if was == 0 or was + by == 0 then
-		fire(side.services.CollectionService, if by == 1 then "TagAdded" else "TagRemoved", tag)
+		-- Told once the events before it are, behind those that came meanwhile (`tests/standin/tag_order.luau`).
+		table.insert(deferred, { coroutine.create(function()
+			fire(side.services.CollectionService, if by == 1 then "TagAdded" else "TagRemoved", tag)
+		end), table.pack(), side, depth + 1 })
 	end
 end
 -- `Lighting.LightingChanged` tells that the light changed, and with `true` that the sky did (0.753,
@@ -6409,12 +6689,13 @@ class_methods.UserInputService = {
 	IsKeyDown = function()
 		return false
 	end,
-	GetFocusedTextBox = function()
-		return nil
-	end,
 	-- The space bar's name is a blank, as a player's Roblox showed it.
-	GetStringForKeyCode = function(_, code)
-		return if code.Name == "Space" then " " else code.Name
+	-- The keys whose short name is another (0.753, 2026-12-30, `tests/standin/acted.luau`).
+	GetStringForKeyCode = function(_, code, format)
+		local short = "Backspace=Bksp Return=Enter Escape=Esc Delete=Del Insert=Ins PageUp=PgUp PageDown=PgDn CapsLock=Caps "
+			.. "RightShift=RShift LeftShift=LShift RightControl=RCtrl LeftControl=LCtrl RightAlt=RAlt LeftAlt=LAlt RightMeta=RMeta "
+			.. "LeftMeta=LMeta MouseLeftButton=LMB MouseRightButton=RMB MouseMiddleButton=MMB "
+		return format ~= nil and format.Name == "Abbreviated" and string.match(short, `%f[%a]{code.Name}=(%a+)`) or code.Name
 	end,
 	GetImageForKeyCode = function(_, code)
 		-- A gamepad's buttons and nothing else, a keyboard's keys neither (asked of 0.753's server, 2026-12-30).
@@ -6933,16 +7214,102 @@ end
 -- MessagingService: this is the one server there is, which hears what it says
 -- itself, a frame later.
 local topics = {}
-function methods.PublishAsync(_, topic: string, message: any)
-	task.wait()
-	if topics[topic] then
-		topics[topic]["\0fire"]({ Data = copy(message), Sent = now_ms() / 1000 })
+do
+	local PUBLISH = "MessagingService:PublishAsync(): Cannot publish"
+	local function named(topic: string)
+		if topic == "" then
+			fail("MessagingService: Topic names cannot be empty.")
+		elseif #topic > 80 then
+			fail("MessagingService: Topic names cannot be more than 80 characters.")
+		end
+	end
+	-- What a table can hold on its way, and none that holds itself (`tests/standin/posted.luau`).
+	local function goes(v: any, inside: { [any]: true }): boolean
+		local kind = type(v)
+		if kind == "string" then
+			return utf8.len(v) ~= nil
+		elseif kind ~= "table" or roblox_typeof(v) ~= "table" then
+			return kind == "number" or kind == "boolean" or kind == "nil" or kind == "thread"
+		elseif inside[v] then
+			fail("tables cannot be cyclic")
+		end
+		inside[v] = true
+		for k, one in v do
+			if not goes(k, inside) or not goes(one, inside) then
+				return false
+			end
+		end
+		inside[v] = nil
+		return true
+	end
+	function methods.PublishAsync(_, topic: string, message: any)
+		named(topic)
+		if not goes(message, {}) then
+			fail(`{PUBLISH} message, can only accept valid UTF-8 characters.`)
+		end
+		-- A text by its letters, a table by what it is as JSON.
+		local text = if type(message) == "table" then methods.JSONEncode(nil, message) else message
+		if type(text) == "string" and #text > 1024 then
+			fail(`{PUBLISH}, data exceeded 1kb`)
+		elseif type(message) == "string" then
+			-- Roblox's web side counts it as it is sent, where a quote or a new line takes two.
+			local long = #methods.JSONEncode(nil, message) - 2
+			if long > 1080 then
+				fail("The message is too long.")
+			end
+		end
+		task.wait()
+		if topics[topic] then
+			topics[topic]["\0fire"]({ Data = copy(message), Sent = now_ms() / 1000 })
+		end
+	end
+	function methods.SubscribeAsync(_, topic: string, f)
+		named(topic)
+		task.wait()
+		topics[topic] = topics[topic] or signal(topic)
+		return signal_methods.Connect(topics[topic], f)
 	end
 end
-function methods.SubscribeAsync(_, topic: string, f)
-	task.wait()
-	topics[topic] = topics[topic] or signal(topic)
-	return signal_methods.Connect(topics[topic], f)
+
+-- Who plays, first to last: a test's players on the server, and a side's on its own.
+class_methods.Players = {
+	GetPlayers = function(i)
+		local out = {}
+		for _, k in rec[i].kids do
+			if rec[k].class.name == "Player" then
+				table.insert(out, k)
+			end
+		end
+		return out
+	end,
+	GetPlayerByUserId = function(i, id: any)
+		id = if S.typeof(id) == "User" then id.Id else id
+		for _, k in rec[i].kids do
+			if rec[k].props.UserId == id then
+				return k
+			end
+		end
+		return nil
+	end,
+	GetPlayerFromCharacter = function(i, body)
+		for _, k in rec[i].kids do
+			if body ~= nil and rec[k].props.Character == body then
+				return k
+			end
+		end
+		return nil
+	end,
+}
+-- The test's players and remotes, for whoever asks first (`runtime::PLAY`).
+do
+	local people = nil
+	function S.people(source: string?, line: number?)
+		people = people or require("./people")(S)
+		if source ~= nil then
+			S.play_in, S.play_from = source, line
+		end
+		return people
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -7019,7 +7386,7 @@ function S.with_camera(side)
 			camera = make("Camera", world, true)
 			rec[camera].props.CameraType = Enum.CameraType.Fixed
 			if side ~= server or left then
-				rec[camera].props.ViewportSize = side.screen_size or Vector2.new(800, 600)
+				rec[camera].props.ViewportSize = if side.screen ~= nil then side.screen.size else Vector2.new(800, 600)
 			end
 		end
 		set(world, r, "CurrentCamera", camera)
@@ -7054,9 +7421,6 @@ roblox_typeof = function(...: any): string
 	elseif t == "userdata" then
 		return if rec[v] ~= nil then "Instance" elseif getmetatable(v) == CF then "CFrame" else t
 	elseif t == "table" then
-		if rawget(v, "rivet_root") ~= nil then
-			return "Instance" -- a test's player, a table only here
-		end
 		local m = getmetatable(v)
 		-- What a script calls its own in a metatable changes nothing.
 		if type(m) == "table" and rawget(m, "rivet_own") then
@@ -7375,7 +7739,7 @@ function S.run(main: () -> ())
 				end
 			end
 			run_deferred()
-			tell_moved(server)
+			S.tell_moved(server)
 			run_deferred()
 		end
 		if S.on_step ~= nil then
@@ -7605,9 +7969,7 @@ S.User, S.Content = User, Content
 S.DateTime = DateTime
 S.InstanceHandle = table.freeze({
 	new = function(i)
-		-- A test's player is a table with its Instance beside.
-		local player = type(i) == "table" and rawget(i, "rivet_root") ~= nil
-		if i ~= nil and not player and roblox_typeof(i) ~= "Instance" then
+		if i ~= nil and roblox_typeof(i) ~= "Instance" then
 			fail("InstanceHandle.new expects an Instance argument")
 		end
 		return handle_of(i)
@@ -7979,8 +8341,11 @@ S.inside = {
 	on = function(side, f, ...)
 		local was = current
 		current = side
-		f(...)
+		local ok, e = pcall(f, ...)
 		current = was
+		if not ok then
+			error(e, 0)
+		end
 	end,
 	watch = function(f)
 		touched = f
@@ -8011,6 +8376,7 @@ S.values = require("./values")(S, {
 	}),
 })
 require("./calls")(S)
+require("./hands")(S)
 require("./body")(S)
 require("./ground")(S)
 -- All that the game names, so that nobody can write into the list of enums.

@@ -161,7 +161,9 @@ def main():
     home = os.path.join(FROM, "tools/parity")
     with open(os.path.join(home, "prelude.luau"), encoding="utf-8") as f:
         prelude = f.read().rstrip("\n") + "\n"
-    prelude = "--!gaps aloud\n" + prelude
+    # What their own server gives a file, such as `Context.Join()`, a player: Rivet's gives a test, and no question file.
+    context = "local Context = setmetatable({}, { __index = function(_, k) return function() error(`the stand-in has no Context.{k}`, 0) end end })\n"
+    prelude = "--!gaps aloud\n" + context + prelude
     prelude = prelude.replace("local __ParityBase = 0", f"local __ParityBase = {prelude.count(chr(10))}")
     names = sys.argv[1:] or sorted(n[:-4] for n in os.listdir(os.path.join(home, "expected/server")) if n.endswith(".txt"))
     reasons = []

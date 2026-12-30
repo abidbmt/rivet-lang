@@ -88,6 +88,8 @@ unsafe extern "C-unwind" {
     pub fn lua_getmetatable(l: State, idx: c_int) -> c_int;
     pub fn lua_setreadonly(l: State, idx: c_int, so: c_int);
     pub fn luaL_checklstring(l: State, arg: c_int, len: *mut usize) -> *const c_char;
+    pub fn luaL_checkinteger(l: State, arg: c_int) -> c_int;
+    pub fn luaL_argerrorL(l: State, arg: c_int, said: *const c_char) -> !;
     pub fn lua_callbacks(l: State) -> *mut Callbacks;
     pub fn luaL_errorL(l: State, said: *const c_char, ...) -> !;
 }

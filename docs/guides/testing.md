@@ -297,7 +297,7 @@ A stop in any of those threads fails the test, naming the thread. A wait that no
 
 A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, in the world as the place holds it, with the whole program run there first as the game does.
 
-`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, a tween moves with it, its events are deferred as Roblox's are, what no script holds any more is forgotten there too, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A `Sound` plays to its end there, moves its `TimePosition` and fires `Ended`. How long its file is only Roblox knows: on the stand-in it is a second, or what the test says with `sound.SetAttribute("TimeLength", 2.5)`. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
+`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, a tween moves with it, its events are deferred as Roblox's are, what no script holds any more is forgotten there too, and its random numbers start the same each run. What a server's script asks has Roblox's answer or none, but for the few below and what [a test's player](#what-a-tests-player-isnt) isn't: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A `Sound` plays to its end there, moves its `TimePosition` and fires `Ended`. How long its file is only Roblox knows: on the stand-in it is a second, or what the test says with `sound.SetAttribute("TimeLength", 2.5)`. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
 Two answers are its own, on purpose or because nobody outside Roblox knows better:
 
@@ -395,8 +395,8 @@ Only in a test:
 | `await open_chest(ana)` | a server remote that answers: its answer, as Ana's client would get it |
 | `await her_bag(ana)` | a client remote that gives back a value: what Ana's side holds. Only a test can call one |
 | `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text |
-| `press(ana, "Buy")` | Ana moves her mouse to the button on her screen that says so, itself or with a label on it, and clicks. The test fails when none does, or two do |
-| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when she stands too far from it |
+| `press(ana, "Buy")` | Ana moves her mouse to the button on her screen that says so, itself or with a label on it, and clicks, after scrolling to it where a list hides it. The test fails, and says why, when none does or two do, and when no player could: another lies over it, it has no size, is cut off or beside the screen, or the game holds the mouse |
+| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when Roblox wouldn't show it to her: too far, behind a wall, or switched off, or when she joined without `at:` and has no body. If she is moved away while she holds it, nothing is triggered |
 | `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go: for what a client reads each frame with `GetState()` |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 
@@ -467,8 +467,8 @@ ok    the game begins with 600
 ok    a man stops where he was sent
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
-      Ana's side: 18 Instances, 0 calls heard, 0 sent, 0 lost
-      Ana's side: 18 Instances, 0 calls heard, 0 sent, 0 lost
+      Ana's side: 20 Instances, 0 calls heard, 0 sent, 0 lost
+      Ana's side: 20 Instances, 0 calls heard, 0 sent, 0 lost
 4 tests: 4 passed, 0 failed
 ```
 
@@ -524,6 +524,16 @@ test("what Ana finds is in her bag, and in nobody else's") {
 ```
 
 It gives back what a remote can: numbers, texts, structs, lists, or several values, `-> (int, string)`. The game itself never waits on a client, so only a test calls one, and it is not in the live game, nor is any other remote that only tests call. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
+
+### What a test's player isn't
+
+On the stand-in she is a real `Player` in `Players`, with a `Backpack`, a `StarterGear` and a `PlayerGui`, and each new body brings what `StarterPack` and `StarterGui` hold. The rest of her nobody can make without a player:
+
+- **Her body** has a root, a head and a Humanoid with an Animator, and an empty `Animate`. Asked for a limb or its `RigType`, the test is `skip`. A game or a test that puts a `StarterCharacter` into `StarterPlayer` gives everybody that body, as on Roblox. It doesn't walk: a test moves it with `PivotTo`. Another comes only by `LoadCharacterAsync`, where the old one stood.
+- **Her hands** press the game's own actions, buttons and prompts. `InputBegan` isn't told of it, and a run names each line that listens to it.
+- **How her side answers** is held against recordings of Studio's play mode and Roblox's own pages, not against the app, which only a player runs.
+
+With `--roblox` a real server has no player either: there she is a table that knows a player's most used names, and any other name stops the test.
 
 A player is next to the server, unless a run says how far:
 

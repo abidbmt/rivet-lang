@@ -3,6 +3,7 @@
 //! runs the tests (`tools/build-luau.sh`), and lies there in the global
 //! `rivet_native`.
 
+mod dice;
 mod float;
 mod frame;
 mod lua;
@@ -764,6 +765,7 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"only_names", only_names),
         (c"for_the_world", for_the_world),
         (c"own_weak", own_weak),
+        (c"dice", dice::dice),
     ];
     unsafe {
         let named = |all: &[(&CStr, Function)]| {

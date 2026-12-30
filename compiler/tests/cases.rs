@@ -1035,8 +1035,28 @@ fn the_stand_in_draws_robloxs_random_numbers() {
 #[test]
 fn the_stand_in_answers_the_later_files_as_roblox_did() {
     for name in [
-        "yields", "deep", "states", "light", "taglife", "roots", "move", "beside", "loads",
-        "invokes", "thin", "dead",
+        "yields",
+        "deep",
+        "states",
+        "light",
+        "taglife",
+        "roots",
+        "move",
+        "beside",
+        "loads",
+        "invokes",
+        "thin",
+        "dead",
+        "tweened",
+        "tracks",
+        "acted",
+        "focus",
+        "cursor",
+        "leaves",
+        "posted",
+        "tag_order",
+        "whose",
+        "stopped",
     ] {
         answers_as_roblox_did(name);
     }

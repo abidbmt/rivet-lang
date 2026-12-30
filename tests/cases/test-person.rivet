@@ -1,0 +1,51 @@
+-- A test's player, `game` and a remote are the things that Roblox has, so what a script asks of them has its answer.
+
+on Players.PlayerAdded |player| {
+    print("{player.Name} comes, a {player.ClassName}")
+}
+
+test("a player is in the game") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let stats = Folder(Name: "Stats", Parent: ana)
+
+    expect(stats.Parent == ana)
+    expect(stats.FindFirstAncestorOfClass("Player") == ana)
+    expect(Players.FindFirstChild("Ana") == ana)
+    expect(ana.IsDescendantOf(game))
+    expect(ana.GetFullName() == "Players.Ana")
+    expect(ana.FindFirstChild("PlayerGui") != nil)
+    expect(ana.MembershipType == .None)
+    ana.AddTag("vip")
+    expect(ana.HasTag("vip"))
+}
+
+test("a body that a script gives") {
+    let ana = await join("Ana")
+
+    on ana.CharacterAdded |body| {
+        print("a body, {body.Name}")
+    }
+
+    let horse = Model(Name: "Horse", Parent: workspace)
+    ana.Character = horse
+    await task.wait()
+    expect(Players.GetPlayerFromCharacter(horse) == ana)
+}
+
+test("a body holds no limbs") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    print(ana.Character!.FindFirstChild("LeftHand"))
+}
+
+test("a team") {
+    let ana = await join("Ana")
+    let red = Team(Name: "Red", TeamColor: BrickColor("Bright red"), Parent: Teams)
+    ana.Team = red
+    expect(not ana.Neutral)
+    expect(ana.TeamColor.Name == "Bright red")
+}
+
+test("the game itself") {
+    expect(workspace.Parent == game)
+    expect(workspace.IsDescendantOf(game))
+}

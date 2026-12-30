@@ -213,9 +213,10 @@ pub fn pausing(stops: fn(bool)) {
     waits = stops
 }
 
-fn decide() {
+-- Whoever leaves is still among the players while `PlayerRemoving` tells of them.
+fn decide(leaves: Player? = nil) {
     let stops = waits ?? return
-    let there = Players.GetPlayers()
+    let there = Players.GetPlayers().filter(|player| player != leaves)
     let wait = there.len() == 1 and reading.has(there[1])
 
     if wait != rivet_waits {
@@ -234,11 +235,9 @@ on Players.PlayerAdded {
     decide()
 }
 
-on Players.entered |player, stay| {
-    on stay.ended {
-        reading.remove(player)
-        decide()
-    }
+on Players.PlayerRemoving |player| {
+    reading.remove(player)
+    decide(player)
 }
 
 ------------------------------------------------------------------------

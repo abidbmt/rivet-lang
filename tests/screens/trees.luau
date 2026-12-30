@@ -3,6 +3,7 @@
 local M = RIVET_LAY
 local roll = Random.new(RIVET_SEED)
 
+local other = Random.new(RIVET_SEED + 1000) -- where a Folder stands between, and what lies on no screen
 local function pick(list)
 	return list[roll:NextInteger(1, #list)]
 end
@@ -31,22 +32,22 @@ local function text(): string
 	return table.concat(out, " ")
 end
 
--- `fixed_x` and `fixed_y`: no share of a parent that takes its own size from what is in it, which screen.luau is unsure of.
-local function udim(fixed_x: boolean?, fixed_y: boolean?): UDim2
-	local function one(fixed)
-		if some(0.4) and not fixed then
+local function udim(): UDim2
+	local function one()
+		if some(0.4) then
 			return pick({ 0.25, 0.5, 1 }), roll:NextInteger(-10, 40)
 		end
 		return 0, roll:NextInteger(20, 260)
 	end
-	local a, b = one(fixed_x)
-	local c, d = one(fixed_y)
+	local a, b = one()
+	local c, d = one()
 	return UDim2.new(a, b, c, d)
 end
 
 local AUTO = { Enum.AutomaticSize.X, Enum.AutomaticSize.Y, Enum.AutomaticSize.XY }
 
-local function fill(parent, depth: number, fixed_x: boolean?, fixed_y: boolean?, in_grid: boolean?)
+local function fill(parent, depth: number, in_grid: boolean?)
+	local into = parent -- or a Folder in it
 	local grid, wraps = false, false
 	-- A canvas that grows by itself starts at its top, as every list that scrolls does.
 	local grown = parent:IsA("ScrollingFrame") and parent.AutomaticCanvasSize ~= Enum.AutomaticSize.None
@@ -83,7 +84,7 @@ local function fill(parent, depth: number, fixed_x: boolean?, fixed_y: boolean?,
 	for i = 1, roll:NextInteger(1, 4) do
 		local class = pick({ "Frame", "Frame", "TextLabel", "TextLabel", "TextButton", "ScrollingFrame" })
 		local x = make(class, {
-			Name = `{class}{i}`, Size = udim(fixed_x, fixed_y), Position = udim(fixed_x, fixed_y), LayoutOrder = i, BorderSizePixel = 0,
+			Name = `{class}{i}`, Size = udim(), Position = udim(), LayoutOrder = i, BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(pick({ 0, 0, 0.5, 1 }), pick({ 0, 0, 0.5, 1 })), Visible = some(0.93),
 		}, nil)
 		if class == "TextLabel" or class == "TextButton" then
@@ -113,12 +114,20 @@ local function fill(parent, depth: number, fixed_x: boolean?, fixed_y: boolean?,
 			make("UIFlexItem", { FlexMode = pick(Enum.UIFlexMode:GetEnumItems()) }, x)
 		end
 		if depth > 0 and not words and some(0.75) then
-			local own_x = auto and x.AutomaticSize ~= Enum.AutomaticSize.Y
-			local own_y = (auto and x.AutomaticSize ~= Enum.AutomaticSize.X)
-				or (class == "ScrollingFrame" and x.AutomaticCanvasSize == Enum.AutomaticSize.Y)
-			fill(x, depth - 1, own_x, own_y, grid or in_grid)
+			fill(x, depth - 1, grid or in_grid)
 		end
-		x.Parent = parent
+		if other:NextNumber() < 0.1 then
+			local folder = make("Folder", { Name = `Folder{i}` }, parent)
+			if other:NextNumber() < 0.3 then
+				make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center }, folder)
+			end
+			if other:NextNumber() < 0.3 then
+				make("UIPadding", { PaddingLeft = UDim.new(0, 9) }, folder) -- which does nothing there
+			end
+			into = folder
+		end
+		x.Parent = into
+		into = if other:NextNumber() < 0.5 then into else parent
 	end
 end
 
@@ -133,7 +142,12 @@ task.wait(0.5)
 local SIZE = Vector2.new(844, 390)
 local trees = {}
 for i = 1, RIVET_TREES do
-	local gui = make("SurfaceGui", { SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = SIZE }, part)
+	local gui
+	if other:NextNumber() < 0.1 then
+		gui = make("Frame", { Name = "alone", Size = UDim2.new(0.5, 400, 0.5, 300), Position = UDim2.fromOffset(20, 30) }, make("Folder", {}, workspace))
+	else
+		gui = make("SurfaceGui", { SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = SIZE }, part)
+	end
 	fill(gui, 2)
 	trees[i] = gui
 	if i % 50 == 0 then
@@ -143,7 +157,7 @@ end
 task.wait(1)
 
 local function path(x): string
-	return if x.Parent:IsA("SurfaceGui") then x.Name else path(x.Parent) .. "/" .. x.Name
+	return if x.Parent:IsA("SurfaceGui") or x.Parent.Name == "alone" then x.Name else path(x.Parent) .. "/" .. x.Name
 end
 
 local objects, wrong, texts, off_texts, shown = 0, 0, 0, 0, 0
@@ -157,8 +171,8 @@ for i, gui in trees do
 		end
 		-- What a layout leaves out keeps an old place.
 		local hidden, up = false, x
-		while up:IsA("GuiObject") do
-			hidden = hidden or not up.Visible
+		while up ~= gui do
+			hidden = hidden or up:IsA("GuiObject") and not up.Visible
 			up = up.Parent
 		end
 		if hidden then

@@ -264,7 +264,7 @@ ok    all forty, twenty times a second
       it printed:
       sent: 9923 bytes a second to each of 1 players, most 9923, in 18.7 calls a second, over 3.2 s
       sent most: show_trucks 9923
-      Ana's side: 17 Instances, 60 calls heard, 0 sent, 0 lost
+      Ana's side: 19 Instances, 60 calls heard, 0 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 
@@ -339,12 +339,12 @@ ok    all forty, twenty times a second
       it printed:
       sent: 9926 bytes a second to each of 1 players, most 9926, in 19.0 calls a second, over 3.2 s
       sent most: show_trucks 9926
-      Ana's side: 17 Instances, 61 calls heard, 0 sent, 0 lost
+      Ana's side: 19 Instances, 61 calls heard, 0 sent, 0 lost
 ok    those that moved, twenty times a second
       it printed:
       sent: 609 bytes a second to each of 1 players, most 609, in 19.0 calls a second, over 3.2 s
       sent most: show_trucks 609
-      Ana's side: 17 Instances, 61 calls heard, 0 sent, 0 lost
+      Ana's side: 19 Instances, 61 calls heard, 0 sent, 0 lost
 2 tests: 2 passed, 0 failed
 ```
 

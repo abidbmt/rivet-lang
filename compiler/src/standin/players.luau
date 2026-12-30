@@ -40,6 +40,10 @@ return function(S, options)
 		"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "StarterGui",
 		"StarterPack", "StarterPlayer", "Teams", "SoundService",
 	}
+	if I.class("ProximityPromptService") ~= nil then
+		methods.GetService(S.game, "ProximityPromptService")
+		table.insert(SHOWN, "ProximityPromptService")
+	end
 
 	local sides = {} -- each player's side that runs, in the order they joined
 	local side_of = {} -- by the test player
@@ -116,7 +120,7 @@ return function(S, options)
 				drawn_at = now
 				table.clear(draws)
 			end
-			local name = if reliable then "" else item.r.Name
+			local name = if reliable then "" else rec[item.r].props.Name
 			if draws[name] == nil then
 				draws[name] = numbers_of(`{way} {player} {name} {now} {(S.luck or 1) + LOT}`)
 			end
@@ -188,47 +192,48 @@ return function(S, options)
 	local calling = false -- whether what leaves is the server's call
 
 	-- A copy of a value as it leaves, or of a buffer or table as it lands.
-	local function carry(v, deep: number?)
+	-- A table goes as it goes through a BindableEvent, whose rules the page on remotes names too: a list keeps nothing
+	-- else, other keys become text, and none holds itself.
+	local UNSURE = { TweenInfo = true, RaycastParams = true, OverlapParams = true, Random = true, RBXScriptSignal = true, RBXScriptConnection = true }
+	local function carry(v, within: { [any]: true }?)
 		local t = type(v)
 		if t == "userdata" then
 			if rec[v] ~= nil then
 				return setmetatable({ to = v, new = calling and not known[v] }, AWAY)
 			end
 			return if S.typeof(v) == "CFrame" then v else nil
+		elseif t ~= "table" and t ~= "buffer" and t ~= "function" and t ~= "thread" then
+			return v
+		elseif S.NOWHERE[S.typeof(v)] then
+			return nil
+		elseif UNSURE[S.typeof(v)] then
+			-- Makers wrote in 2023 that these come as nil, and in 2026 that one of them comes whole.
+			gap(`can't say whether a {S.typeof(v)} comes through a remote`)
 		elseif t == "table" then
-			if rawget(v, "rivet_root") ~= nil then
-				return setmetatable({ to = v.rivet_root }, AWAY)
-			elseif rawget(v, "rivet_remote") then
-				return setmetatable({ to = v }, AWAY)
-			end
 			local meta = getmetatable(v)
 			if meta == I.handle_meta then
 				local i = if rawget(v, "find") ~= nil then v:Get() else rawget(v, "instance")
-				return setmetatable({ to = if type(i) == "table" then i.rivet_root else i, handle = true }, AWAY)
+				return setmetatable({ to = i, handle = true }, AWAY)
 			end
 			if type(meta) == "table" and rawget(meta, "rivet_own") then
 				return v -- a Color3, an enum's item: nothing changes one
 			end
-			if (deep or 0) > 100 then
-				error("tables nested too deep, or a table in itself, can't go through a remote", 0)
+			local above: { [any]: true } = within or {}
+			if above[v] then
+				fail("tables cannot be cyclic")
 			end
-			local n, count = rawlen(v), 0
-			for _ in v do
-				count += 1
-			end
-			if n > 0 and count > n then
-				gap("can't say what Roblox sends of a table with both a list's places and other keys")
-			end
+			above[v] = true
 			local out = {}
-			for k, x in v do
-				local kt = type(k)
-				if n == 0 and kt == "number" then
-					k = tostring(k)
-				elseif kt ~= "string" and kt ~= "number" then
-					k = tostring(k)
+			if rawlen(v) > 0 then
+				for k = 1, rawlen(v) do
+					out[k] = carry(v[k], above)
 				end
-				out[k] = carry(x, (deep or 0) + 1)
+			else
+				for k, x in v do
+					out[S.key_of(k)] = carry(x, above)
+				end
 			end
+			above[v] = nil
 			return out
 		elseif t == "buffer" then
 			local b = buffer.create(buffer.len(v))
@@ -286,7 +291,6 @@ return function(S, options)
 
 	local dirty = {} -- what changed since the last frame, in order
 	local shown = {} -- what holds them: the services shown, and each player
-	local remotes, waiting_remotes = {}, {}
 	-- What a test player's own fields say to every client.
 	local FIELDS = { "Character", "Team", "Neutral", "DisplayName", "Presence" }
 	local people = {} -- each player the sides know, with what they were sent
@@ -323,7 +327,8 @@ return function(S, options)
 	end
 
 	local function add(ops, i)
-		if known[i] or i == rec[server.services.Workspace].props.CurrentCamera then
+		-- Who plays comes by `person`, the player whose side it is as `Players.LocalPlayer`.
+		if known[i] or i == rec[server.services.Workspace].props.CurrentCamera or rec[i].class.name == "Player" then
 			return
 		end
 		known[i] = true
@@ -356,13 +361,24 @@ return function(S, options)
 		if was == nil then
 			was = {}
 			people[p] = was
-			shown[p.rivet_root], known[p.rivet_root] = true, true
+			shown[p], known[p] = true, true
 			table.insert(ops, {
-				kind = "player", i = p.rivet_root,
+				kind = "player", i = p,
 				props = { Name = p.Name, DisplayName = p.DisplayName, UserId = p.UserId, LocaleId = p.LocaleId },
 			})
-			for _, k in rec[p.rivet_root].kids do
-				add(ops, k)
+			for name, v in rec[p].attrs do
+				table.insert(ops, { kind = "attribute", i = p, name = name, value = carry(v) })
+			end
+			for _, k in rec[p].kids do
+				if rec[k].class.name == "PlayerGui" then
+					known[k] = true
+					table.insert(ops, { kind = "screens", i = k, of = p })
+					for _, screen in rec[k].kids do
+						add(ops, screen)
+					end
+				else
+					add(ops, k)
+				end
 			end
 		end
 	end
@@ -370,31 +386,15 @@ return function(S, options)
 	local function fields(p, ops)
 		local was = people[p]
 		for _, key in FIELDS do
-			-- Read past the player's own table, which notes a game that asks for a character that isn't there.
-			local now = rawget(p, key)
-			if now == nil then
-				now = p.rivet_held[key]
+			local now = rec[p].props[key]
+			if now == I.NIL then
+				now = nil
 			end
 			if was[key] ~= now then
 				was[key] = now
-				table.insert(ops, { kind = "field", i = p.rivet_root, key = key, value = carry(now) })
+				table.insert(ops, { kind = "field", i = p, key = key, value = carry(now) })
 			end
 		end
-	end
-
-	-- A remote of the game's is a table of the test's (`runtime::PLAY`): the
-	-- sides are sent it once it is where they see it.
-	local function show_remotes(ops)
-		local left = {}
-		for _, r in waiting_remotes do
-			if r.Parent ~= nil and known[r.Parent] then
-				table.insert(remotes, r)
-				table.insert(ops, { kind = "remote", r = r })
-			else
-				table.insert(left, r)
-			end
-		end
-		waiting_remotes = left
 	end
 
 	local function touch(i, r, key: string)
@@ -447,7 +447,7 @@ return function(S, options)
 					elseif first == "#" then
 						local tag = string.sub(key, 2)
 						table.insert(ops, { kind = "tag", i = i, tag = tag, on = r.tags[tag] == true })
-					else
+					elseif r.class.name ~= "Player" then -- whose own go by `FIELDS`
 						only[key], any = true, true
 					end
 				end
@@ -457,7 +457,6 @@ return function(S, options)
 				end
 			end
 		end
-		show_remotes(ops)
 		for _, p in list do
 			fields(p, ops)
 		end
@@ -468,10 +467,6 @@ return function(S, options)
 	-- one who joins the others late.
 	local function everything(list)
 		known, people = {}, {}
-		for _, r in waiting_remotes do
-			table.insert(remotes, r)
-		end
-		waiting_remotes, remotes = remotes, {}
 		for _, i in dirty do
 			rec[i].touched = nil
 		end
@@ -495,7 +490,6 @@ return function(S, options)
 		for _, p in list do
 			person(p, ops)
 		end
-		show_remotes(ops)
 		for _, p in list do
 			fields(p, ops)
 		end
@@ -560,6 +554,7 @@ return function(S, options)
 		for _, tag in op.tags do
 			I.add_tag(i, tag)
 		end
+		r.bare = rec[op.i].bare
 		met(side, op.i, i)
 		if op.refs then
 			for _, ref in op.refs do
@@ -659,17 +654,15 @@ return function(S, options)
 			drop(side, i, op.destroyed)
 		end
 	end
-	function apply.remote(side, op)
-		local r = op.r
-		local i = make(r.ClassName, nil, true)
-		rec[i].props.Name = r.Name
-		side.remote_of[i] = r
-		met(side, r, i)
-		set_parent(i, side.twin[r.Parent])
+	-- The player's own screens, which nobody else sees.
+	function apply.screens(side, op)
+		if op.of == side.p then
+			met(side, op.i, methods.FindFirstChildOfClass(side.player, "PlayerGui"))
+		end
 	end
 	function apply.player(side, op)
 		local i = side.player
-		if op.i ~= side.p.rivet_root then
+		if op.i ~= side.p then
 			i = make("Player", nil, true)
 		end
 		for key, v in op.props do
@@ -679,6 +672,33 @@ return function(S, options)
 		set_parent(i, side.services.Players)
 		if i ~= side.player then
 			fire(side.services.Players, "PlayerAdded", i)
+		end
+	end
+	-- A new body brings new screens: Roblox takes away each that it copied from `StarterGui`, and each other one that resets
+	-- on a spawn, and copies them again. One that says `ResetOnSpawn = false` comes once and stays. Nobody has a screen
+	-- before their first body (create.roblox.com/docs, `LayerCollector.ResetOnSpawn` and `PlayerGui`, read 2026-12-30).
+	local function new_screens(side)
+		local gui = methods.FindFirstChildOfClass(side.player, "PlayerGui")
+		if gui == nil then
+			return
+		end
+		local function resets(i): boolean
+			return not I.is_a(rec[i].class, "LayerCollector") or i.ResetOnSpawn
+		end
+		local again = side.copied ~= nil
+		local copied = side.copied or {}
+		side.copied = {}
+		for _, k in if again then methods.GetChildren(gui) else {} do
+			if resets(k) and (copied[k] or I.is_a(rec[k].class, "LayerCollector")) then
+				methods.Destroy(k)
+			end
+		end
+		for _, k in methods.GetChildren(side.services.StarterGui) do
+			local copy = if again and not resets(k) then nil else methods.Clone(k)
+			if copy ~= nil then
+				side.copied[copy] = true
+				set_parent(copy, gui)
+			end
 		end
 	end
 	function apply.field(side, op)
@@ -694,6 +714,9 @@ return function(S, options)
 				fire(i, "CharacterRemoving", old)
 			end
 			set(i, r, "Character", v)
+			if v ~= nil and i == side.player and side.started then
+				new_screens(side)
+			end
 			if v ~= nil then
 				fire(i, "CharacterAdded", v)
 			end
@@ -823,6 +846,11 @@ return function(S, options)
 	local MESH = {
 		AddVertex = adds("Vertex"), AddNormal = adds("Normal"), AddColor = adds("Color"), AddUV = adds("UV"),
 		AddTriangle = function(i, a, b, c)
+			for _, corner in { a, b, c } do
+				if rec[i].shape.corners[corner] == nil then
+					I.fail(`Unable to add new triangle, vertex id {corner} is invalid`)
+				end
+			end
 			return add_to_mesh(rec[i].shape, S.Enum.MeshAttribute.Face, { a, b, c })
 		end,
 		-- It refuses in words of its own, and what is made before a wrong one stays (r-engine's `editable_mesh_batch`, from
@@ -903,6 +931,10 @@ return function(S, options)
 	-- From half a stud ahead of the camera, as Roblox's (asked of 0.751,
 	-- 2026-12-24). While a test presses an `Aim`, the ray goes to where the
 	-- test said, and ends there after the 1,000 studs an `Aim` looks along.
+	-- One that no picture was drawn with yet counts from the very top (r-engine's `camera_current_screen`).
+	local function bar_over(camera): number
+		return if I.get(camera, rec[camera], "ViewportSize") == SCREEN then BAR else 0
+	end
 	local function camera_ray(camera, x: number, y: number, depth: number?)
 		local at, size = camera.CFrame, camera.ViewportSize
 		local aimed = rec[camera].side.aimed
@@ -926,39 +958,6 @@ return function(S, options)
 		local x = (o.x / (depth * high * size.X / size.Y) + 1) / 2 * size.X
 		local y = (1 - o.y / (depth * high)) / 2 * size.Y
 		return x, y, depth, depth > 0 and x >= 0 and x <= size.X and y >= 0 and y <= size.Y
-	end
-
-	local function state_of(i)
-		local r = rec[i]
-		if r.state ~= nil then
-			return r.state
-		end
-		local kind = r.props.Type
-		if kind == S.Enum.InputActionType.Direction1D then
-			return 0
-		elseif kind == S.Enum.InputActionType.Direction2D then
-			return Vector2.new(0, 0)
-		elseif kind == nil or kind == S.Enum.InputActionType.Bool then
-			return false
-		end
-		gap(`can't say the state of an InputAction of {kind}`)
-	end
-	local function act(i, value)
-		if state_of(i) == value then
-			return
-		end
-		rec[i].state = value
-		-- At once: Roblox's own input comes before a frame's handlers.
-		local function tell(name: string, ...)
-			local s = rec[i].signals[name]
-			if s ~= nil then
-				s["\0now"](...)
-			end
-		end
-		tell("StateChanged", value)
-		if type(value) == "boolean" then
-			tell(if value then "Pressed" else "Released")
-		end
 	end
 
 	local function no_stores(_, name: string, scope: string?, options: any?)
@@ -1013,38 +1012,10 @@ return function(S, options)
 				return m
 			end,
 		},
-		Players = {
-			GetPlayers = function(i)
-				local out = {}
-				for _, k in rec[i].kids do
-					if rec[k].class.name == "Player" then
-						table.insert(out, k)
-					end
-				end
-				return out
-			end,
-			GetPlayerByUserId = function(i, id: any)
-				id = if S.typeof(id) == "User" then id.Id else id
-				for _, k in rec[i].kids do
-					if rec[k].props.UserId == id then
-						return k
-					end
-				end
-				return nil
-			end,
-			GetPlayerFromCharacter = function(i, body)
-				for _, k in rec[i].kids do
-					if body ~= nil and rec[k].props.Character == body then
-						return k
-					end
-				end
-				return nil
-			end,
-		},
 		Camera = {
 			ViewportPointToRay = camera_ray,
 			ScreenPointToRay = function(camera, x: number, y: number, depth: number?)
-				return camera_ray(camera, x, y + BAR, depth)
+				return camera_ray(camera, x, y + bar_over(camera), depth)
 			end,
 			WorldToViewportPoint = function(camera, point: vector)
 				local x, y, depth, seen = on_screen(camera, point)
@@ -1052,13 +1023,30 @@ return function(S, options)
 			end,
 			WorldToScreenPoint = function(camera, point: vector)
 				local x, y, depth, seen = on_screen(camera, point)
-				return vector.create(x, y - BAR, depth), seen
+				return vector.create(x, y - bar_over(camera), depth), seen
+			end,
+		},
+		-- What Roblox's top bar covers, as a play test's client in Studio told it (r-engine's `topbar_inset`, 0.751).
+		GuiService = {
+			GetGuiInset = function()
+				return Vector2.new(0, BAR), Vector2.new(0, 0)
+			end,
+			GetInsetArea = function(i, kind)
+				local Which = S.Enum.ScreenInsets
+				local buttons = rec[i].side.screen.buttons
+				if kind == Which.TopbarSafeInsets and rec[i].side.screen.changed_top then
+					gap(S.CHANGED_TOP)
+				end
+				return if kind == Which.CoreUISafeInsets then S.Rect.new(0, 0, SCREEN.X, SCREEN.Y - BAR)
+					elseif kind == Which.TopbarSafeInsets then S.Rect.new(buttons, -BAR, SCREEN.X, 0)
+					else S.Rect.new(0, -BAR, SCREEN.X, SCREEN.Y - BAR)
 			end,
 		},
 		UserInputService = {
-			-- The mouse rests in the middle of the screen, and nothing is held.
-			GetMouseLocation = function()
-				return Vector2.new(SCREEN.X / 2, SCREEN.Y / 2)
+			-- The mouse rests in the middle of the screen until a test presses a button, and nothing is held.
+			GetMouseLocation = function(i)
+				local free = rec[i].props.MouseBehavior ~= S.Enum.MouseBehavior.LockCenter
+				return if free then rec[i].side.pointer else Vector2.new(SCREEN.X / 2, SCREEN.Y / 2)
 			end,
 			-- How far it went since the last frame, and only while the game holds it (create.roblox.com/docs, read
 			-- 2026-12-25). Random play moves it (`random.luau`).
@@ -1074,13 +1062,10 @@ return function(S, options)
 			IsMouseButtonPressed = function()
 				return false
 			end,
-			GetFocusedTextBox = function()
-				return nil
-			end,
-		},
-		TextBox = {
-			IsFocused = function()
-				return false
+			GetFocusedTextBox = I.class_methods.UserInputService.GetFocusedTextBox,
+			-- The space bar's name is a blank, as a player's Roblox showed it.
+			GetStringForKeyCode = function(i, code, ...)
+				return if code.Name == "Space" then " " else I.class_methods.UserInputService.GetStringForKeyCode(i, code, ...)
 			end,
 		},
 		VRService = {
@@ -1112,7 +1097,16 @@ return function(S, options)
 				end
 			end,
 		},
-		StarterGui = { SetCoreGuiEnabled = nothing },
+		StarterGui = {
+			-- The button of the chat stands in the top bar, and what is beside it moves when it goes.
+			SetCoreGuiEnabled = function(i, kind)
+				if kind == S.Enum.CoreGuiType.All or kind == S.Enum.CoreGuiType.Chat then
+					local side = rec[i].side
+					side.screen.changed_top = true
+					rec[methods.GetService(side.game, "GuiService")].props.TopbarInset = nil
+				end
+			end,
+		},
 		-- A shape the game makes itself is `nil` on a device whose memory for them is used up, which every game has to be
 		-- ready for. So the first player of a test gets a shape, the second none, the third one, and so on. And the first
 		-- has room for 8 at one time, as Studio on a PC (asked of 0.751, 2026-12-25), so a game that makes all its shapes at
@@ -1176,29 +1170,18 @@ return function(S, options)
 			end,
 		},
 		EditableMesh = MESH,
-		InputAction = {
-			GetState = state_of,
-			Fire = act,
-		},
-		WorldRoot = {
-			BulkMoveTo = function(_, parts, frames)
-				for k, part in parts do
-					part.CFrame = frames[k]
-				end
-			end,
-		},
 	}
 	local function fire_server(reliable: boolean)
 		return function(i, ...)
 			local side = rec[i].side
-			local r = side.remote_of[i]
+			local r = side.origin[i]
 			if r == nil then
 				S.all_sent(...) -- the client's own, which the server hasn't: what can't be sent stops there too
 				return
 			end
 			-- What an `input struct` sends for a key is the test's to send
 			-- (`press`, `hold`), as with no side on.
-			if string.sub(r.Name, 1, 6) == "input " then
+			if string.sub(rec[r].props.Name, 1, 6) == "input " then
 				return
 			end
 			side.sent += 1
@@ -1208,12 +1191,6 @@ return function(S, options)
 			end
 		end
 	end
-	-- A `Scriptable` binding says what its action is.
-	CLASS_METHODS.InputBinding = {
-		Fire = function(i, value)
-			act(rec[i].parent, value)
-		end,
-	}
 	-- What a game counts, only its server may send: a player's side goes on, and hears of it in the log alone.
 	CLASS_METHODS.AnalyticsService = {}
 	for name in I.class_methods.AnalyticsService do
@@ -1261,8 +1238,20 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			fail("Must only be called from server scripts")
 		end,
 	}
-	CLASS_METHODS.RemoteEvent = { FireServer = fire_server(true) }
-	CLASS_METHODS.UnreliableRemoteEvent = { FireServer = fire_server(false) }
+	-- One that isn't in the game takes any call and sends none.
+	local function servers_own(name: string)
+		return function(i, ...)
+			S.all_sent(...)
+			if I.in_game(i) then
+				fail(`{name} can only be called from the server`)
+			end
+		end
+	end
+	for class, reliable in { RemoteEvent = true, UnreliableRemoteEvent = false } do
+		CLASS_METHODS[class] = {
+			FireServer = fire_server(reliable), FireClient = servers_own("FireClient"), FireAllClients = servers_own("FireAllClients"),
+		}
+	end
 
 	-- What the client's program sees in place of Roblox's globals, each
 	-- side's its own: a client's clock starts when it does, and its random
@@ -1280,20 +1269,10 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		out.time = since
 		out.elapsedTime = since
 		local next_number = numbers()
+		-- What Luau's own `math.random` gives, from a state of its own: the same numbers after the same seed.
 		out.math = table.clone(math)
-		out.math.random = function(a: number?, b: number?)
-			local x = next_number()
-			if a == nil then
-				return x
-			elseif b == nil then
-				a, b = 1, a
-			end
-			if b < a then
-				error("invalid argument to 'random' (interval is empty)", 2)
-			end
-			return a + math.floor(x * (b - a + 1))
-		end
-		out.math.randomseed = nothing
+		out.math.random, out.math.randomseed = rivet_native.dice(math.floor(next_number() * 2147483647))
+		table.freeze(out.math)
 		out.Random = setmetatable({
 			new = function(seed: number?)
 				return S.Random.new(seed or math.floor(next_number() * 2147483647))
@@ -1313,7 +1292,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		local side = {
 			name = p.Name, p = p, number = joined, services = rivet_native.for_the_world({}), tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
-			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
+			twin = {}, origin = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
 			shown = lane("shown", joined, true, through), down = lane("down", joined, true, through),
 			down_quick = lane("down", joined, false, through), up = lane("up", joined, true, through),
 			up_quick = lane("up", joined, false, through), heard = 0, sent = 0, lost = 0,
@@ -1327,15 +1306,6 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			if side.started and side.own_body(i) then
 				side.moved = nil
 				table.insert(notes, `--rivet-side-- moved\t{side.name}`)
-			end
-		end
-		-- Keys that are switched off are let go (create.roblox.com/docs, `InputContext.Enabled`, read 2026-12-25).
-		function side.let_go(context)
-			for _, action in context.kids do
-				if rec[action].class.name == "InputAction" and rec[action].state ~= nil then
-					local state = rec[action].state
-					act(action, if type(state) == "boolean" then false elseif type(state) == "number" then 0 else Vector2.new(0, 0))
-				end
 			end
 		end
 		-- Its own body, which stands where it was put even when the client lets
@@ -1357,8 +1327,8 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			side.origin[world.Terrain] = ground
 			local player = make("Player", nil, true)
 			side.player = player
-			rec[player].props.Name = p.Name
-			rec[player].props.UserId = p.UserId
+			rec[player].props.Name = rec[p].props.Name
+			rec[player].props.UserId = rec[p].props.UserId
 			make("PlayerGui", player, true)
 			make("PlayerScripts", player, true)
 			set_parent(player, side.services.Players)
@@ -1370,7 +1340,8 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			props.FieldOfView = 70
 			props.HeadScale = 1
 			props.ViewportSize, props.NearPlaneZ = SCREEN, NEAR
-			side.screen_size = SCREEN
+			side.screen = { size = SCREEN, insets = { 0, 0, 0, 0 }, top = BAR, buttons = 164 }
+			side.pointer = Vector2.new(SCREEN.X / 2, SCREEN.Y / 2)
 			local input = rec[methods.GetService(game, "UserInputService")].props
 			input.PreferredInput = S.Enum.PreferredInput.KeyboardAndMouse
 			input.MouseBehavior = S.Enum.MouseBehavior.Default
@@ -1381,6 +1352,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			-- The app says `Large` of a whole screen of 2560 by 1440 (2026-12-29). Where between that and 720 it begins isn't known.
 			rec[methods.GetService(game, "GuiService")].props.ViewportDisplaySize = S.Enum.DisplaySize[if SCREEN.Y > 1200 then "Large" else "Medium"]
 			rec[methods.GetService(game, "GuiService")].props.ReducedMotionEnabled = MACHINE.calm == true
+			rec[methods.GetService(game, "GuiService")].props.TopbarInset = S.Rect.new(side.screen.buttons, 0, SCREEN.X, BAR)
 		end)
 		return side
 	end
@@ -1418,12 +1390,9 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 
 	local function start(side)
 		-- A player's own copy of what the game puts on every screen.
-		local gui = methods.FindFirstChild(side.player, "PlayerGui")
-		for _, k in methods.GetChildren(side.services.StarterGui) do
-			local copy = methods.Clone(k)
-			if copy ~= nil then
-				set_parent(copy, gui)
-			end
+		local body = rec[side.player].props.Character
+		if body ~= nil and body ~= I.NIL then
+			new_screens(side)
 		end
 		side.started = true
 		if options.client ~= nil then
@@ -1511,6 +1480,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		-- What the two of a pair defer runs once both are through (r-engine's `frame_phases`, from Studio's play mode).
 		if not stopped(side) then
 			S.both_now(signals.RenderStepped, signals.PreRender, dt)
+			side.pictures = (side.pictures or 0) + 1
 		end
 		run_deferred()
 		side.mouse_went = nil
@@ -1524,6 +1494,9 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 				end
 			end
 		end
+		run_deferred()
+		S.tell_moved(side)
+		S.pictured(side)
 		run_deferred()
 		now("PreAnimation", dt)
 		run_deferred()
@@ -1543,6 +1516,12 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 	end
 
 	local sides_api = {}
+	local reach = require("./reach")(S)
+	sides_api.reach = reach
+	-- What a press on a prompt tells of all prompts together, on both sides.
+	for _, name in { "PromptTriggered", "PromptTriggerEnded", "PromptButtonHoldBegan", "PromptButtonHoldEnded" } do
+		I.driven[name], DRIVEN[name] = true, true
+	end
 	local listed = {} -- the test's players, as it keeps them
 
 	-- What the players' programs sent, as it reaches the server.
@@ -1554,17 +1533,9 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 						-- A test names the server's Instances, and a player's
 						-- program its own copies, also for a key a test pressed.
 						local there = if item.copies then side.origin[i] else i
-						-- A player goes as the test's own.
-						for _, p in listed do
-							if p.rivet_root == there then
-								return p
-							end
-						end
 						return there
 					end
-					for _, f in item.r.handlers do
-						S.task.spawn(f, side.p, land_all(item.values, find))
-					end
+					S.people().tell(item.r, "OnServerEvent", side.p, land_all(item.values, find))
 				end
 			end
 		end
@@ -1601,11 +1572,6 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 	-- What the test's players do (`runtime::PLAY`)
 	-----------------------------------------------------------------------
 
-	function sides_api.remote(r)
-		r.rivet_remote = true
-		table.insert(waiting_remotes, r)
-	end
-
 	function sides_api.join(p, list)
 		listed = list
 		if #sides >= options.most then
@@ -1641,11 +1607,11 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			people[p] = nil
 			for _, other in sides do
 				if other.shown_all then
-					send(other.shown, { ops = { { kind = "left", i = p.rivet_root } } })
+					send(other.shown, { ops = { { kind = "left", i = p } } })
 				end
 			end
-			shown[p.rivet_root] = nil
-			forget(p.rivet_root)
+			shown[p] = nil
+			forget(p)
 		end
 	end
 
@@ -1725,9 +1691,89 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		end
 	end
 
+	-- Which of the actions that a key of a test's player moves hear it, by their names, `Keys.reload`: none that is off or
+	-- in a context that is off, and none under a context that sinks the key (create.roblox.com/docs, `InputContext.Sink`,
+	-- read 2026-12-30). Pressed by its name, an action hears it by any key of its own that gets through.
+	function sides_api.through(p, names: { string }): { boolean }
+		local side = side_of[p]
+		local out = table.create(#names, true)
+		if side == nil or not side.started or stopped(side) then
+			return out
+		end
+		local writes = false
+		I.on(side, function()
+			writes = side.writes ~= nil and I.class_methods.TextBox.IsFocused(side.writes)
+		end)
+		if writes and #names > 0 then
+			gap("can't say whether an action hears a key while its player writes in a `TextBox`")
+		end
+		I.on(side, function()
+			local all, moved = {}, {}
+			for i in side.actions or {} do
+				if i.Enabled and methods.IsDescendantOf(i, side.game) then
+					local context = rec[i].parent
+					if context == nil or rec[context].class.name ~= "InputContext" then
+						context = nil
+					elseif not context.Enabled then
+						continue
+					end
+					local keys = {}
+					for _, k in rec[i].kids do
+						if rec[k].class.name == "InputBinding" then
+							for _, by in { "KeyCode", "Up", "Down", "Left", "Right" } do
+								local code = k[by]
+								if code ~= nil and code.Name ~= "Unknown" then
+									keys[code] = true
+								end
+							end
+						end
+					end
+					table.insert(all, { i = i, context = context, keys = keys })
+				end
+			end
+			for n, name in names do
+				local struct, action = string.match(name, "^(.-)%.(.+)$")
+				local at = struct and methods.FindFirstChild(side.services.ReplicatedStorage, struct)
+				at = at and methods.FindFirstChild(at, action)
+				local mine
+				for _, one in all do
+					mine = if one.i == at then one else mine
+				end
+				if at ~= nil and mine == nil then
+					out[n] = false
+				end
+				moved[n] = mine
+			end
+			for n, mine in moved do
+				-- With several actions for one key, that key is what they share.
+				local left = table.clone(mine.keys)
+				for _, other in if #names > 1 then moved else {} do
+					for key in left do
+						if not other.keys[key] then
+							left[key] = nil
+						end
+					end
+				end
+				local any = next(left) ~= nil
+				for _, over in all do
+					if mine.context ~= nil and over.context ~= nil and over.context.Sink and over.context.Priority > mine.context.Priority then
+						for key in over.keys do
+							left[key] = nil
+						end
+					end
+				end
+				if any and next(left) == nil then
+					out[n] = false
+				end
+			end
+		end)
+		return out
+	end
+
 	-- A key a test presses, for the player's own program: what it does to
 	-- an action, `Keys.reload`, and where a press of an `Aim` aims.
-	function sides_api.input(p, named: string, value, aimed: vector?)
+	-- With `quiet` the key only goes down or up, and no action hears it.
+	function sides_api.input(p, named: string, value, aimed: vector?, quiet: boolean?)
 		local side = side_of[p]
 		local struct, name = string.match(named, "^(.-)%.(.+)$")
 		if side == nil or not side.started or stopped(side) or struct == nil then
@@ -1739,25 +1785,28 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			if action ~= nil and rec[action].class.name == "InputAction" and type(value) ~= "boolean" then
 				keys_go(side, action, if type(value) == "number" then Vector2.new(0, value) else value)
 			end
-			if action ~= nil and rec[action].class.name == "InputAction" and rec[context].props.Enabled ~= false then
+			if not quiet and action ~= nil and rec[action].class.name == "InputAction" and rec[context].props.Enabled ~= false and rec[action].props.Enabled ~= false then
 				side.pressed, side.aimed = true, aimed
-				act(action, value)
+				S.hands.act(action, value, true)
 				side.pressed, side.aimed = nil, nil
 			end
 		end)
 	end
 
-	-- What Roblox gives a button's `Activated`: where the pointer was.
-	local CLICK = setmetatable({
-		Position = vector.create(640, 360, 0), Delta = vector.zero,
-	}, { __type = "InputObject", rivet_own = true, __index = function(_, k)
-		if k == "UserInputType" then
-			return S.Enum.UserInputType.MouseButton1
-		elseif k == "UserInputState" then
-			return S.Enum.UserInputState.End
-		end
-		return gap(`has no \`InputObject.{k}\``)
-	end })
+	-- What Roblox gives a button's `Activated`: where the pointer was, counted from under the top bar.
+	local function click(at)
+		return setmetatable({
+			Position = vector.create(at.X, at.Y - BAR, 0), Delta = vector.zero,
+		}, { __type = "InputObject", rivet_own = true, __index = function(_, k)
+			if k == "UserInputType" then
+				return S.Enum.UserInputType.MouseButton1
+			elseif k == "UserInputState" then
+				return S.Enum.UserInputState.End
+			end
+			return gap(`has no \`InputObject.{k}\``)
+		end })
+	end
+	sides_api.click = click
 
 	-- Whether an Instance on a screen shows these words: its own, or those of a label on it.
 	local function says(i, words: string): boolean
@@ -1775,15 +1824,15 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		return false
 	end
 
-	-- The buttons a player's screen shows, first to last.
+	-- The buttons a player's screen shows, first to last, and those that are switched off.
 	local function buttons_on(side)
-		local found = {}
+		local found, off = {}, {}
 		local function look(i)
 			local class = rec[i].class
 			if I.is_a(class, "LayerCollector") and not i.Enabled or I.is_a(class, "GuiObject") and not i.Visible then
 				return
-			elseif I.is_a(class, "GuiButton") and i.Active and i.Interactable then
-				table.insert(found, i)
+			elseif I.is_a(class, "GuiButton") then
+				table.insert(if i.Active and i.Interactable then found else off, i)
 			end
 			for _, k in rec[i].kids do
 				look(k)
@@ -1793,65 +1842,107 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		if screen ~= nil then
 			look(screen)
 		end
-		return found
-	end
-
-	-- The prompts in a player's world, the nearest first: each shows to who stands within its distance.
-	local function prompts_by(side, here: vector?)
-		local found = {}
-		for _, i in if here then methods.GetDescendants(side.services.Workspace) else {} do
-			if I.is_a(rec[i].class, "ProximityPrompt") and i.Enabled then
-				local on = rec[i].parent
-				local class = rec[on].class
-				local at = if I.is_a(class, "Attachment") then on.WorldPosition
-					elseif I.is_a(class, "BasePart") then on.Position
-					elseif I.is_a(class, "Model") then on:GetPivot().Position
-					else nil
-				local far = at and vector.magnitude(at - here :: vector)
-				if far then
-					table.insert(found, { i = i, far = far, within = i.MaxActivationDistance, holds = i.HoldDuration })
-				end
-			end
-		end
-		table.sort(found, function(a, b)
-			return a.far < b.far
-		end)
-		return found
+		return found, off
 	end
 
 	-- A press on what a player's screen shows with these words: a button, as a mouse presses it, or the nearest
-	-- prompt, held for as long as it asks.
+	-- prompt, held for as long as it asks. Only what a player can reach (`reach.luau`): anything else fails the test,
+	-- and says why.
 	function sides_api.press(p, words: string)
 		local side = side_of[p]
 		if side == nil or not side.started or stopped(side) then
 			return
 		end
-		local buttons, prompts, seen = {}, {}, {}
-		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-		local here = root and root.Position
+		local buttons, prompts, near, seen = {}, {}, {}, {}
+		local reached, why, why_not, unsure
+		local bodiless = false
+		local function spot(): (vector?, vector?)
+			local body = rec[p].props.Character
+			local function at(name: string): vector?
+				local part = body ~= nil and body ~= I.NIL and methods.FindFirstChild(body, name)
+				return if part then part.Position else nil
+			end
+			return at("HumanoidRootPart"), at("Head")
+		end
+		local here, head = spot()
 		I.on(side, function()
-			for _, i in buttons_on(side) do
+			local on, off = buttons_on(side)
+			for _, i in off do
+				if says(i, words) then
+					why_not = `is switched off: \`{if i.Active then "Interactable" else "Active"}\` is false`
+				end
+			end
+			for _, i in on do
 				if says(i, words) then
 					table.insert(buttons, i)
 				elseif #seen < 8 and I.is_a(rec[i].class, "TextButton") and i.Text ~= "" then
 					table.insert(seen, `"{i.Text}"`)
 				end
 			end
-			for _, one in prompts_by(side, here) do
+			-- Of several with the same words a player means the one they can press.
+			local can = {}
+			for again = 1, if #buttons == 1 then 2 else 1 do
+				for _, i in if #can == 0 then buttons else {} do
+					local at, reason, unknown = reach.button(side, i)
+					if at ~= nil then
+						table.insert(can, { i = i, at = at })
+					end
+					why, unsure = why or reason, unsure or unknown
+				end
+				if #can == 0 and #buttons == again then
+					reach.scroll(side, buttons[1])
+					unsure = nil
+				end
+			end
+			unsure = if #can == 0 then unsure else nil
+			if #can == 1 then
+				reached = can[1]
+				if reached.at and reach.mouse_held(side) then
+					reached, why = nil, "can't be pressed while the game holds the mouse in the middle of the screen (`UserInputService.MouseBehavior` is `.LockCenter`)"
+				end
+			elseif #can > 1 then
+				why = nil
+			end
+			near = reach.prompts(side, here)
+			for _, one in if here == nil then reach.prompts(side, vector.zero) else {} do
+				bodiless = bodiless or one.i.ActionText == words
+			end
+			local off_too = why_not
+			why_not = nil
+			for _, one in near do
 				if one.i.ActionText == words then
 					table.insert(prompts, one)
 				elseif one.far <= one.within then
 					table.insert(seen, `the prompt "{one.i.ActionText}"`)
 				end
 			end
+			if #buttons == 0 and #prompts > 0 and prompts[1].far <= prompts[1].within then
+				why_not, unsure = reach.hidden(side, prompts[1], near, head)
+			elseif #prompts == 0 then
+				why_not = off_too
+			end
 		end)
-		if #buttons > 1 then
+		if unsure ~= nil then
+			gap(unsure)
+		end
+		if #buttons == 0 and here == nil and bodiless then
+			error(
+				`{side.name} has no body to stand at the prompt "{words}" with: \`join("{side.name}", at: Vector3(0, 5, 0))\` gives one`, 0
+			)
+		end
+		if #buttons > 0 and reached == nil and why ~= nil then
+			error(`{side.name} can't press "{words}": the button {why}`, 0)
+		elseif #buttons > 1 and reached == nil then
 			error(`{#buttons} buttons on {side.name}'s screen say "{words}": give the one meant words of its own`, 0)
 		elseif #buttons == 0 and #prompts > 0 and prompts[1].far > prompts[1].within then
 			local one = prompts[1]
 			error(
 				`{side.name} is {math.round(one.far)} studs from the prompt "{words}", which shows within {one.within}`, 0
 			)
+		elseif #buttons == 0 and #prompts > 0 and why_not ~= nil then
+			error(`{side.name} doesn't see the prompt "{words}": {why_not}`, 0)
+		elseif #buttons == 0 and #prompts == 0 and why_not ~= nil then
+			error(`{side.name} can't press "{words}": the button {why_not}`, 0)
 		elseif #buttons == 0 and #prompts == 0 then
 			error(
 				`no button on {side.name}'s screen says "{words}"` .. if #seen > 0 then `: it shows {table.concat(seen, ", ")}` else ": it shows none",
@@ -1873,35 +1964,54 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 				s["\0now"](...)
 			end
 		end
-		local button, prompt = buttons[1], prompts[1] and prompts[1].i
-		if button ~= nil then
+		if reached ~= nil then
+			local button, at = reached.i, reached.at
+			if not at then
+				-- A button on a sign in the world: whether they see it isn't looked at.
+				at = Vector2.new(SCREEN.X / 2, SCREEN.Y / 2)
+				table.insert(notes, `--rivet-side-- sign\t{side.name}\t{words}`)
+			end
 			theirs(function()
+				side.pointer = at
 				if side.over ~= button then
 					if side.over ~= nil then
-						tell(side.over, "MouseLeave", 640, 360)
+						tell(side.over, "MouseLeave", at.X, at.Y)
 					end
 					side.over = button
-					tell(button, "MouseEnter", 640, 360)
+					tell(button, "MouseEnter", at.X, at.Y)
 				end
-				tell(button, "MouseButton1Down", 640, 360)
-				tell(button, "MouseButton1Up", 640, 360)
+				tell(button, "MouseButton1Down", at.X, at.Y)
+				tell(button, "MouseButton1Up", at.X, at.Y)
 				tell(button, "MouseButton1Click")
-				tell(button, "Activated", CLICK, 1)
+				tell(button, "Activated", click(at), 1)
 			end)
 			return
 		end
-		-- Roblox tells the player's own program and the server's.
+		-- Roblox tells the player's own program and the server's, of the prompt itself and for all prompts together.
+		local prompt = prompts[1].i
 		local there = side.origin[prompt]
+		local function both(services, i, who, name: string)
+			local service = services.ProximityPromptService
+			local s, all = rec[i].signals[name], service and rec[service].signals[if name == "Triggered" or name == "TriggerEnded" then `Prompt{name}` else name]
+			if s ~= nil then
+				s["\0now"](who)
+			end
+			if all ~= nil then
+				all["\0now"](i, who)
+			end
+		end
 		local function told(name: string)
 			theirs(function()
-				tell(prompt, name, side.player)
+				both(side.services, prompt, side.player, name)
 			end)
 			if there ~= nil then
-				local s = rec[there].signals[name]
-				if s ~= nil and ping > 0 then
-					S.task.delay(ping / 2, s["\0now"], p)
-				elseif s ~= nil then
-					s["\0now"](p)
+				local function hears()
+					both(I.server.services, there, p, name)
+				end
+				if ping > 0 then
+					S.task.delay(ping / 2, hears)
+				else
+					hears()
 				end
 			end
 		end
@@ -1915,16 +2025,31 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		end
 		if held > 0 then
 			told("PromptButtonHoldBegan")
+			local over = false
 			S.task.delay(held, function()
-				if side.gone or stopped(side) then
-					return
-				end
-				local still = false
-				I.on(side, function()
-					still = rec[prompt].parent ~= nil and prompt.Enabled
-				end)
-				if still then
+				if not over and not side.gone and not stopped(side) then
+					over = true
 					done()
+				end
+			end)
+			-- Who walks away, or loses sight of it, ends it early, and nothing is triggered.
+			S.task.spawn(function()
+				while not over and not side.gone and not stopped(side) do
+					local still = false
+					local now, eyes = spot()
+					I.on(side, function()
+						for _, one in reach.prompts(side, now) do
+							if one.i == prompt then
+								still = one.far <= one.within and reach.hidden(side, one, {}, eyes) == nil
+							end
+						end
+					end)
+					if not still then
+						over = true
+						told("PromptButtonHoldEnded")
+						return
+					end
+					S.task.wait()
 				end
 			end)
 		else
@@ -2064,6 +2189,10 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			end
 			if kind == "method" then
 				return methods[name] == nil
+			elseif name == "InputBegan" or name == "InputEnded" then
+				return true -- a test's keys reach the game's actions, and its presses a button's own events
+			elseif (name == "MouseEnter" or name == "MouseLeave") and not I.is_a(c, "GuiButton") then
+				return true
 			end
 			return not (I.driven[name] or DRIVEN[name] or of == "Sound" and I.sounds.events[name])
 		end

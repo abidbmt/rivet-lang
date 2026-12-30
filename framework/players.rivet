@@ -15,10 +15,10 @@
 -- `PlayerAdded` fires as they start joining, before that. Each player is
 -- watched from `PlayerAdded`, and those here already when this starts,
 -- until then, and comes in in the order they could play. Joins and leaves
--- are heard before any of the game's own lines run, so one who leaves is out
--- before the game's `PlayerRemoving` handlers run; and `playing()` only
--- reads, so a screen may show it. A client whose code asks nothing here
--- hears nothing (`check.rs` `sides`).
+-- are heard before any of the game's own lines run. Of an event's handlers
+-- the last to come runs first, so a game's of `PlayerRemoving` begins with
+-- `player_leaves` (`check.rs` `leaves`). `playing()` only reads, so a screen
+-- may show it. A client whose code asks nothing here hears nothing.
 
 -- One `on Players.entered`: its lines, and each player's stay.
 struct RivetGreeter {

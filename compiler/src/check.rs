@@ -12160,6 +12160,51 @@ impl<'a> Checker<'a> {
         b
     }
 
+    /// What a handler of `Players.PlayerRemoving` does first, in a game that
+    /// asks who plays: it takes the one who leaves out of `Players.playing()`
+    /// and ends their stay and life (`framework/players.rivet`). The
+    /// framework's own handler came first, so Roblox runs it last.
+    fn leaves(&mut self, event: TExprId, locals: &mut Vec<(LocalId, String)>) -> Option<TStmt> {
+        let TExprKind::Field(o, name) = &self.p.expr(event).kind else {
+            return None;
+        };
+        let span = self.p.expr(event).span;
+        if &**name != "PlayerRemoving"
+            || !matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players")
+            || self.parts[self.module_of(span)].name == crate::framework::PLAYERS
+        {
+            return None;
+        }
+        let f = (0..self.p.fns.len()).find(|&f| {
+            self.p.fns[f].name == "player_leaves"
+                && self.parts[self.module_of(self.p.fns[f].span)].name == crate::framework::PLAYERS
+        })?;
+        let ty = self.p.fns[f]
+            .params
+            .first()
+            .map(|&l| self.p.locals[l as usize].ty)?;
+        let who = match locals.first() {
+            Some((l, name)) if name != "_" => *l,
+            _ => {
+                let id = self.p.locals.len() as LocalId;
+                self.p.locals.push(Local {
+                    name: "player".to_string(),
+                    ty,
+                    mutable: false,
+                    span,
+                    side: Side::Both,
+                    made: Made::Read,
+                });
+                locals.clear();
+                locals.push((id, "_".to_string()));
+                id
+            }
+        };
+        let read = self.p.add(TExprKind::Local(who), ty, span);
+        let expr = self.op_call(f as FnId, vec![read], span);
+        Some(TStmt::Expr { expr, span })
+    }
+
     /// `on signal |a, b| { ... }`.
     fn on(
         &mut self,
@@ -12263,7 +12308,11 @@ impl<'a> Checker<'a> {
             self.diags.push(d);
         }
         let until = until.map(|u| self.until(u));
-        let body = self.handler(&locals, block, false);
+        let leaves = self.leaves(s, &mut locals);
+        let mut body = self.handler(&locals, block, false);
+        if let Some(stmt) = leaves {
+            body.stmts.insert(0, stmt);
+        }
         out.stmts.push(TStmt::On {
             signal: s,
             until,
@@ -22505,9 +22554,12 @@ impl<'a> Checker<'a> {
             let help = alone(h, &def.name, action);
             self.diags.push(Diagnostic::new(x.span, msg).help(help));
         }
-        // Only a client's code makes a screen.
+        // Only a client's code makes a screen. A prompt hangs in the world, so a server alone can make one.
         let presses = std::mem::take(&mut self.screen_presses);
-        if !crate::luau::has_client(&self.p) {
+        let prompts = crate::roblox::api()
+            .class("ProximityPrompt")
+            .is_some_and(|c| self.p.types.find(&Ty::Class(c as u32)).is_some());
+        if !crate::luau::has_client(&self.p) && !prompts {
             for span in presses {
                 self.diags.push(
                     Diagnostic::new(span, "no player sees a button: the game has no client code, nor a touch button with these words")

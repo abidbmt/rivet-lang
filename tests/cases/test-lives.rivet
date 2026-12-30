@@ -1,0 +1,81 @@
+-- What a player has goes with their body, and the next one brings what everybody starts with: the bag, and each screen
+-- that resets on a spawn. And a menu that keeps a key for itself keeps it from the game under it.
+
+ScreenGui(Name: "Kept", ResetOnSpawn: false, Parent: StarterGui)
+ScreenGui(Name: "Fresh", Parent: StarterGui)
+Tool(Name: "Hoe", Parent: StarterPack)
+let seeds = Tool(Name: "Seeds", Parent: ServerStorage)
+
+client input struct Field {
+    @keys(.E, .ButtonX, touch: "Dig")
+    dig: bool
+}
+
+client input struct Menu {
+    @keys(.E, .ButtonY, touch: "Pick")
+    pick: bool
+}
+
+client remote fn look(when: string) {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    for screen in gui.GetChildren() {
+        print("{when}: {screen.Name}, {screen.GetAttribute("seen") ?? "new"}")
+        screen.SetAttribute("seen", when)
+    }
+}
+
+client remote fn open(is_open: bool) {
+    Menu.Priority = 3000
+    Menu.Sink = is_open
+}
+
+client {
+    on Field.dig.Pressed {
+        print("dug")
+    }
+
+    on Menu.pick.Pressed {
+        print("picked")
+    }
+}
+
+fn bag(player: Player) -> string {
+    let pack = player.FindFirstChildOfClass("Backpack") ?? return "no bag"
+    pack.GetChildren().map(|tool| tool.Name).join(", ")
+}
+
+test("a second life has a new bag and new screens") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    seeds.Clone()!.Parent = ana.FindFirstChildOfClass("Backpack")
+    expect(bag(ana) == "Hoe, Seeds")
+    look(ana, "first")
+    await task.wait(0.1)
+
+    await ana.LoadCharacterAsync()
+    expect(bag(ana) == "Hoe")
+    await task.wait(0.1)
+    look(ana, "second")
+    await task.wait(0.1)
+}
+
+test("nobody has a screen before their first body") {
+    let ana = await join("Ana")
+    look(ana, "no body")
+    await task.wait(0.1)
+
+    await ana.LoadCharacterAsync()
+    await task.wait(0.1)
+    look(ana, "a body")
+    await task.wait(0.1)
+}
+
+test("a menu keeps its key") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    press(ana, .E)
+    open(ana, true)
+    await task.wait(0.1)
+    print("with the menu")
+    press(ana, .E)
+}

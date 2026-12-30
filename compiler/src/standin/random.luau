@@ -735,7 +735,7 @@ return function(S, args, load_script)
 						for _, event in { "Activated", "MouseButton1Click", "MouseButton1Down" } do
 							local s = r.signals[event]
 							if s ~= nil and #s["\0list"] > 0 then
-								table.insert(found, { side = side, signal = s, path = path, text = props.Text })
+								table.insert(found, { side = side, i = i, signal = s, path = path, text = props.Text })
 								break
 							end
 						end
@@ -757,17 +757,6 @@ return function(S, args, load_script)
 		end
 		return found
 	end
-	-- What Roblox gives a button's `Activated`: where the pointer was.
-	local PRESS = setmetatable({
-		Position = vector.create(640, 360, 0), Delta = vector.zero, KeyCode = nil,
-	}, { __type = "InputObject", rivet_own = true, __index = function(_, k)
-		if k == "UserInputType" then
-			return S.Enum.UserInputType.MouseButton1
-		elseif k == "UserInputState" then
-			return S.Enum.UserInputState.End
-		end
-		return I.gap(`has no \`InputObject.{k}\``)
-	end })
 	function run.click(_, name: string, key: string)
 		local p = player(name)
 		if p == nil then
@@ -775,9 +764,19 @@ return function(S, args, load_script)
 		end
 		for _, b in buttons(p) do
 			if b.key == key then
+				-- Only where a player could: on the screen, with nothing over it.
 				I.on(b.side, function()
-					b.signal["\0now"](PRESS, 1)
-					I.run_deferred()
+					local at = S.sides.reach.button(b.side, b.i)
+					if at == nil then
+						S.sides.reach.scroll(b.side, b.i)
+						at = S.sides.reach.button(b.side, b.i)
+					end
+					if at ~= nil then
+						at = at or b.side.pointer
+						b.side.pointer = at
+						b.signal["\0now"](S.sides.click(at), 1)
+						I.run_deferred()
+					end
 				end)
 				return
 			end
@@ -959,7 +958,7 @@ return function(S, args, load_script)
 		cheated[name] = true
 		local p = player(name)
 		local r = remotes[k]
-		if p == nil or r == nil or #r.handlers == 0 then
+		if p == nil or r == nil or not S.people().is_heard(r) then
 			return
 		end
 		local state = how
@@ -973,9 +972,7 @@ return function(S, args, load_script)
 			local at = turn(sent.n)
 			sent[at] = spoilt(sent[at], turn)
 		end
-		for _, f in r.handlers do
-			S.task.spawn(f, p, table.unpack(sent, 1, sent.n))
-		end
+		S.people().tell(r, "OnServerEvent", p, table.unpack(sent, 1, sent.n))
 	end
 
 	local keeping = not hour -- not while a visit is done again: it is printed once
@@ -1154,8 +1151,9 @@ return function(S, args, load_script)
 	local function settle()
 		-- What the test's stand-ins keep of every call, for `.last`.
 		for _, r in remotes do
-			if #r.sent > 64 and not r.answers then
-				table.clear(r.sent)
+			local kept = S.people().kept(r)
+			if #kept.sent > 64 and not kept.answers then
+				table.clear(kept.sent)
 			end
 		end
 	end
@@ -1223,7 +1221,7 @@ return function(S, args, load_script)
 	-- handlers of its own name it: Roblox lets go of both.
 	local function let_go()
 		for _, r in remotes do
-			table.clear(r.sent)
+			table.clear(S.people().kept(r).sent)
 		end
 		for side in mines do
 			if side.gone then
@@ -1597,7 +1595,7 @@ return function(S, args, load_script)
 		end
 		play.ask = function(p, r, reply, ...)
 			making = nil
-			reply.answers = true
+			S.people().kept(reply).answers = true
 			local got = table.pack(pcall(ask, p, r, reply, ...))
 			if got[1] then
 				return table.unpack(got, 2, got.n)

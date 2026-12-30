@@ -1,0 +1,184 @@
+-- A press reaches only what a player at the screen could reach: a button that shows, with nothing over it, and a
+-- prompt that Roblox shows them. Each of these fails, and says why, but for those that end in "is pressed".
+
+client let shop = ScreenGui(Name: "Shop")
+client let list = Frame(Name: "List", Size: UDim2.fromScale(0.5, 0.5), Parent: shop)
+client let buy = TextButton(Text: "Buy", Size: UDim2.fromOffset(100, 40), Parent: list)
+
+client {
+    let me = Players.LocalPlayer ?? return
+    shop.Parent = await me.PlayerGui
+
+    on buy.MouseButton1Down |x, y| {
+        print("down at {x}, {y}")
+    }
+
+    on buy.Activated |input| {
+        print("bought at {input.Position.Y}")
+    }
+
+    on UserInputService.InputBegan |input| {
+        print("a key {input.KeyCode}")
+    }
+}
+
+client remote fn spoil(how: string) {
+    match how {
+        "sheet" => {
+            Frame(Name: "Sheet", Size: UDim2.fromScale(1, 1), ZIndex: 9, Active: true, Parent: shop)
+        }
+        "glass" => {
+            Frame(Name: "Glass", Size: UDim2.fromScale(1, 1), ZIndex: 9, Parent: shop)
+        }
+        "half" => {
+            TextButton(Text: "Sell", Size: UDim2.fromOffset(60, 40), ZIndex: 9, Parent: shop)
+        }
+        "off" => {
+            Frame(Name: "Sheet", Size: UDim2.fromScale(1, 1), ZIndex: 9, Active: false, Parent: shop)
+            TextButton(Text: "Sell", Size: UDim2.fromOffset(200, 80), ZIndex: 9, Interactable: false, Parent: shop)
+        }
+        "nothing" => buy.Size = UDim2.new()
+        "beside" => buy.Position = UDim2.fromScale(2, 2)
+        "cut" => {
+            list.ClipsDescendants = true
+            buy.Position = UDim2.fromScale(1.1, 0)
+        }
+        "switched" => buy.Active = false
+        "turned" => {
+            list.Rotation = 180
+        }
+        "held" => UserInputService.MouseBehavior = .LockCenter
+        "low" => {
+            let scroll = ScrollingFrame(Size: UDim2.fromOffset(200, 100), CanvasSize: UDim2.fromOffset(0, 900), Parent: list)
+            buy.Position = UDim2.fromOffset(0, 700)
+            buy.Parent = scroll
+        }
+        _ => {}
+    }
+}
+
+test fn who_presses(how: string) {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    spoil(ana, how)
+    await task.wait(0.1)
+    press(ana, "Buy")
+}
+
+test("a button is pressed") {
+    await who_presses("")
+}
+
+test("a button under a sheet that takes clicks") {
+    await who_presses("sheet")
+}
+
+test("a button under one that lets them through is pressed") {
+    await who_presses("glass")
+}
+
+test("a button half under another is pressed where it shows") {
+    await who_presses("half")
+}
+
+test("a button under one that is off") {
+    await who_presses("off")
+}
+
+test("a button without a size") {
+    await who_presses("nothing")
+}
+
+test("a button beside the screen") {
+    await who_presses("beside")
+}
+
+test("a button that its list cuts off") {
+    await who_presses("cut")
+}
+
+test("a button that is switched off") {
+    await who_presses("switched")
+}
+
+test("a button in a list that is turned is pressed where it is") {
+    await who_presses("turned")
+}
+
+test("a button while the game holds the mouse") {
+    await who_presses("held")
+}
+
+test("a button far down a list is scrolled to and is pressed") {
+    await who_presses("low")
+}
+
+fn door(at: Vector3) -> ProximityPrompt {
+    let part = Part(Name: "Door", Anchored: true, Position: at, Size: Vector3(2, 2, 2), Parent: workspace)
+    ProximityPrompt(ActionText: "Open", Parent: part)
+}
+
+on ProximityPromptService.PromptTriggered |prompt, player| {
+    print("{player.Name} opens {prompt.Parent?.Name ?? "nothing"}")
+}
+
+test("a prompt is pressed") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0))
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("a prompt behind a wall") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0))
+    Part(Name: "Wall", Anchored: true, Position: Vector3(4, 5, 0), Size: Vector3(1, 60, 60), Parent: workspace)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("a prompt behind a wall that needs no sight is pressed") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0)).RequiresLineOfSight = false
+    Part(Name: "Wall", Anchored: true, Position: Vector3(4, 5, 0), Size: Vector3(1, 60, 60), Parent: workspace)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("a prompt while the game shows none") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0))
+    ProximityPromptService.Enabled = false
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("two prompts in one place") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let first = door(Vector3(8, 5, 0))
+    ProximityPrompt(ActionText: "Lock", Parent: first.Parent)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("who walks away while they hold it opens nothing") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let prompt = door(Vector3(8, 5, 0))
+    prompt.HoldDuration = 1
+
+    on prompt.PromptButtonHoldEnded {
+        print("let go")
+    }
+
+    await task.wait(0.1)
+    press(ana, "Open")
+    await task.wait(0.5)
+    ana.Character!.PivotTo(CFrame(50, 5, 0))
+    await task.wait(1)
+}
+
+test("somebody without a body stands at no prompt") {
+    let ana = await join("Ana")
+    door(Vector3(8, 5, 0))
+    await task.wait(0.1)
+    press(ana, "Open")
+}

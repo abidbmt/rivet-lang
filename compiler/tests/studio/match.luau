@@ -291,8 +291,7 @@ if on_client then
 			if what == "drag" then
 				local row = gui.Panel:FindFirstChild(on, true)
 				local track = row.Track
-				inside.rec[track].props.AbsolutePosition = Vector2.new(100, 0)
-				inside.rec[track].props.AbsoluteSize = Vector2.new(200, 22)
+				local from, wide = track.AbsolutePosition.X, track.AbsoluteSize.X
 				local let_go = nil
 				local input = {
 					UserInputType = Enum.UserInputType.MouseButton1,
@@ -306,10 +305,10 @@ if on_client then
 						}
 					end,
 				}
-				held.mouse = 100
+				held.mouse = from
 				inside.fire(track, "InputBegan", input)
 				for x = 1, 20 do
-					held.mouse = 100 + 10 * x
+					held.mouse = from + wide * x / 20
 					task.wait(0.05)
 				end
 				input.UserInputState = Enum.UserInputState.End

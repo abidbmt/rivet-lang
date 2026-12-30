@@ -1,0 +1,28 @@
+a wait in a sort: 1 = told thread is not yieldable ~ HERE, line 23 | HERE, line 22 |  ~ nil
+an event's Wait in a gsub: 1 = told thread cannot be yielded to Wait ~ HERE, line 29 | HERE, line 28 |  ~ nil
+a class that isn't: 1 = told Unable to create an Instance of type "Nope" ~ HERE, line 33 |  ~ nil
+a member that isn't: 1 = told Nope is not a valid member of Workspace "Workspace" ~ HERE, line 36 |  ~ nil
+a property that takes another type: 0 = 
+a method without its value: 1 = told Argument 1 missing or nil ~ HERE, line 42 |  ~ nil
+Luau's own: 1 = told HERE(45) attempt to perform arithmetic (add) on nil and number ~ HERE, line 45 |  ~ nil
+Luau's own index: 1 = told HERE(48) attempt to index nil with 'x' ~ HERE, line 48 |  ~ nil
+error with words: 1 = told HERE(51) no ~ HERE, line 51 |  ~ nil
+error without its place: 1 = told no ~ HERE, line 54 |  ~ nil
+error of the caller: 1 = told no ~ HERE, line 58 |  ~ nil
+error with a number: 1 = told HERE(63) 5 ~ HERE, line 63 |  ~ nil
+error with nothing: 1 = told Error occurred, no output from Luau. ~ HERE, line 66 |  ~ nil
+error with a table: 1 = told Error occurred, no output from Luau. ~ HERE, line 69 |  ~ nil
+assert: 1 = told HERE(72) assertion failed! ~ HERE, line 72 |  ~ nil
+assert with words: 1 = told HERE(75) words ~ HERE, line 75 |  ~ nil
+through a named function: 1 = told HERE(79) deep down ~ HERE, line 79 - function named | HERE, line 81 - function named | HERE, line 81 - function named | HERE, line 81 |  ~ nil
+after a wait: 1 = told HERE(88) later ~ HERE, line 88 |  ~ nil
+one of its own that stands already: 1 = told HERE(79) deep down ~ HERE, line 79 - function named |  ~ nil
+in a handler: 1 = told HERE(94) heard ~ HERE, line 94 |  ~ nil
+in a deferred one: 1 = told HERE(79) deep down ~ HERE, line 79 - function named |  ~ nil
+in a delayed one: 1 = told HERE(79) deep down ~ HERE, line 79 - function named | HERE, line 81 - function named |  ~ nil
+in a coroutine of its own: 1 = told HERE(105) HERE(79) deep down ~ HERE, line 105 |  ~ nil
+resume gives HERE(79) deep down
+in a coroutine that is resumed: 0 = 
+pcall gives HERE(79) deep down
+caught: 0 = 
+caught and thrown again: 1 = told HERE(79) deep down ~ HERE, line 117 |  ~ nil

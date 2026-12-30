@@ -1,0 +1,72 @@
+-- What a game's own lines still see when somebody leaves. Roblox runs the handler that came last first, and the saves'
+-- own comes after the game's.
+saved struct Purse {
+    coins: int = 0
+    left: string = ""
+}
+
+var said: [string] = []
+
+fn say(who: string, player: Player) {
+    let purse = if Purse.of(player) != nil { "has a purse" } else { "has none" }
+    let here = if Players.playing().contains(player) { "still plays" } else { "is out" }
+    said.push("{who}: {player.Name} {purse} and {here}")
+}
+
+on Players.entered |player, stay| {
+    on stay.ended {
+        say("the stay", player)
+    }
+}
+
+on Players.spawned |player, body, life| {
+    on life.ended {
+        say("the life", player)
+    }
+}
+
+on Players.PlayerRemoving |player| {
+    say("at the top", player)
+
+    if let purse = Purse.of(player) {
+        purse.left = "through the door"
+        purse.coins += 5
+    }
+}
+
+var gone = 0
+
+-- One that asks for nobody still comes after the leave.
+on Players.PlayerRemoving {
+    gone = Players.playing().len()
+}
+
+fn listen(arena: Lifetime) {
+    on Players.PlayerRemoving until arena |player| {
+        say("in a function", player)
+    }
+}
+
+test("whoever leaves is out of the list, and has their save until every handler ran") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let bo = await join("Bo", at: Vector3(0, 5, 0))
+    await task.wait(0.2)
+    let arena = Lifetime()
+    listen(arena)
+    said = []
+    await leave(ana)
+    await task.wait(0.2)
+    arena.end()
+    expect(gone == 1)
+    expect(Players.playing().contains(bo))
+    expect(said.len() == 4)
+
+    for who in ["at the top", "in a function", "the life", "the stay"] {
+        expect(said.contains("{who}: Ana has a purse and is out"))
+    }
+
+    let back = await join("Ana")
+    let purse = Purse.of(back)!
+    expect(purse.left == "through the door")
+    expect(purse.coins == 5)
+}

@@ -63,7 +63,18 @@ test("a shot's damage: more to the head, less far off, never under three tenths"
     expect(damage_at(stats, far, Vector3(0, 0, 0)) == math.ceil(stats.damage * 0.3))
 }
 
+-- A gun is held in a hand, which a test's player hasn't: everybody gets this body, as `StarterCharacter` says on Roblox.
+test fn give_hands() {
+    Model(Name: "StarterCharacter", Parent: StarterPlayer) {
+        Part(Name: "HumanoidRootPart", Size: Vector3(2, 2, 1), Anchored: true, CanCollide: false)
+        Part(Name: "Head", Size: Vector3(2, 1, 1), Position: Vector3(0, 1.5, 0), Anchored: true, CanCollide: false)
+        Part(Name: "RightHand", Size: Vector3(1, 0.3, 1), Position: Vector3(1.5, -1, 0), Anchored: true, CanCollide: false)
+        Humanoid(RequiresNeck: false)
+    }
+}
+
 test("the mission waits for its player, then counts down from three") {
+    give_hands()
     await join("Ana")
     expect(stage is .Ready)
     await task.wait(5.5)
@@ -72,6 +83,7 @@ test("the mission waits for its player, then counts down from three") {
 }
 
 test("a shot hurts a hunting zombie in range, and costs a bullet") {
+    give_hands()
     let ana = await join("Ana")
     let body = ana.Character!
     let walker = spawn_zombie(.Common, 1, body.HumanoidRootPart.Position + Vector3(0, 0, -20), false)
@@ -92,6 +104,7 @@ test("a fast zombie wanders while nobody is alive") {
 }
 
 test("a first mission's end gives an epic rifle and the difficulty's gold") {
+    give_hands()
     let ana = await join("Ana")
     let profile = Profile.of(ana)!
     end_mission()

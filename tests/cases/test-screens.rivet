@@ -12,7 +12,7 @@ server remote fn buy(player: Player, what: string) {
 client var over = ""
 
 client fn row(text: string) -> TextButton {
-    let pick = TextButton(Text: text)
+    let pick = TextButton(Text: text, Size: UDim2.fromOffset(200, 50))
 
     on pick.MouseEnter {
         over = text
@@ -34,14 +34,18 @@ client fn row(text: string) -> TextButton {
 client {
     let me = Players.LocalPlayer ?? return
     let gui = await me.PlayerGui ?? return
-    let shop = ScreenGui(Name: "Shop", Parent: gui)
+
+    let shop = ScreenGui(Name: "Shop", Parent: gui) {
+        UIListLayout()
+    }
+
     row("Sword").Parent = shop
     row("Shield").Parent = shop
 
     let hidden = Frame(Visible: false, Parent: shop)
     row("Crown").Parent = hidden
 
-    let close = ImageButton(Parent: shop) {
+    let close = ImageButton(Size: UDim2.fromOffset(50, 50), Parent: shop) {
         TextLabel(Text: "Close")
     }
 
