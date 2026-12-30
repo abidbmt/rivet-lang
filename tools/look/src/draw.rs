@@ -26,6 +26,13 @@ const SUNS: [f32; 3] = [24., 90., 700.];
 /// How wide what the sun sees is once it is softened.
 const SOFT: u32 = 1024;
 const LAMP: u32 = 512;
+/// What a lamp sees to one of its six sides: how wide, beside 1 before it, a little over the edge so that it can be softened
+/// there, and how near, in studs.
+const LAMP_SEES: f32 = 1.11;
+const LAMP_NEAR: f32 = 0.3;
+/// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp. Read off the crypt's stairs in Studio, whose
+/// `ShadowSoftness` is 0.2: what another one does to a lamp isn't measured.
+const LAMP_SOFT: f32 = 0.01;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
 const ROOF: u32 = 1024;
@@ -86,7 +93,8 @@ struct Grade {
     size: Vec4,
     glow: Vec4,
     rays: Vec4,
-    each: [[Vec4; 2]; 8],
+    adds: Vec4,
+    tint: Vec4,
 }
 
 #[repr(C)]
@@ -236,11 +244,10 @@ pub struct Drawer {
     /// The sky's sides, as small as the air needs them, how they look through the air, and for which air.
     sides: Vec<Vec<RgbaImage>>,
     aired: wgpu::Texture,
-    aired_for: Option<[f32; 5]>,
+    aired_for: Option<[f32; 6]>,
     pipes: Pipes,
     smooth: wgpu::Sampler,
     held: wgpu::Sampler,
-    shade: wgpu::Sampler,
     /// How much of what is around it a thing mirrors, by how rough it is and how flat one looks at it.
     thrown: wgpu::Buffer,
     has_sky: bool,
@@ -257,6 +264,7 @@ struct Pipes {
     dark: wgpu::BindGroupLayout,
     shades: wgpu::BindGroupLayout,
     two: wgpu::RenderPipeline,
+    lamp: wgpu::RenderPipeline,
     softer: wgpu::RenderPipeline,
     one: wgpu::BindGroupLayout,
     last: wgpu::BindGroupLayout,
@@ -270,8 +278,10 @@ struct Pipes {
     flying: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
-    shadow: wgpu::RenderPipeline,
-    leaf: wgpu::RenderPipeline,
+    /// What is in the way of the sun, and of a lamp: there only the sides that face it. Seen where the crypt's stairs end,
+    /// whose arch has no side toward the hall that keeps light from it. In the farm and the evening the sun is stopped by both.
+    shadow: [wgpu::RenderPipeline; 2],
+    leaf: [wgpu::RenderPipeline; 2],
     soil: wgpu::RenderPipeline,
     grade: wgpu::RenderPipeline,
     whose: wgpu::RenderPipeline,
@@ -478,6 +488,14 @@ fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
     )
 }
 
+/// How much light the sky's pictures give. With the sun far below the horizon they are black, and so are the air and all that
+/// mirrors them: seen in the crypt, whose sun stands 66 degrees below. In the evening, 8 degrees above, they are whole.
+/// Between the two nobody has measured, so it fades from the horizon down to 12 degrees below, where a real sky is dark.
+fn by_day(scene: &Scene) -> f32 {
+    let high = scene.three("Sun", Vec3::Y).normalize().y;
+    (1. + high / 0.2).clamp(0., 1.)
+}
+
 impl Drawer {
     pub fn new(files: &Files) -> Result<Drawer, String> {
         // Everything of the game's files, read at the same time.
@@ -612,12 +630,6 @@ impl Drawer {
             mipmap_filter: linear,
             ..Default::default()
         });
-        let shade = device.create_sampler(&wgpu::SamplerDescriptor {
-            compare: Some(wgpu::CompareFunction::LessEqual),
-            mag_filter: linear,
-            min_filter: linear,
-            ..Default::default()
-        });
         Ok(Drawer {
             device,
             queue,
@@ -643,7 +655,6 @@ impl Drawer {
             smooth,
             thrown,
             held,
-            shade,
             has_sky: false,
             around: [Vec4::ZERO; 9],
             ground: None,
@@ -921,7 +932,8 @@ impl Drawer {
         let color = linear(scene.three("Atmosphere.Color", Vec3::ONE));
         let haze = scene.number("Atmosphere.Haze", 0.);
         let glare = scene.number("Atmosphere.Glare", 0.);
-        let now = [color.x, color.y, color.z, haze, glare];
+        let day = by_day(scene);
+        let now = [color.x, color.y, color.z, haze, glare, day];
         if self.aired_for == Some(now) {
             return;
         }
@@ -938,7 +950,7 @@ impl Drawer {
                 0.
             };
             let glares = (0.5 * glare * there.sqrt()).exp();
-            (bare * darker).lerp(whole * color * tune.haze_light * glares, there)
+            (bare * darker).lerp(whole * color * tune.haze_light * glares, there) * day
         });
         for (m, dots) in steps.iter().enumerate() {
             let long = AIRED >> m;
@@ -1228,11 +1240,11 @@ impl Drawer {
                 Vec4::new(tune.sun, tune.inside, tune.outside, tune.sky_light),
                 Vec4::new(tune.sky_shown, tune.ground, tune.mirror, tune.spark),
                 Vec4::new(tune.air, 0., tune.haze, tune.haze_light),
-                Vec4::new(tune.covered, tune.lamps, tune.neon, 0.),
-                Vec4::new(0., 0., 0., tune.part),
+                Vec4::new(tune.covered, tune.lamps, tune.neon, tune.lamp_spark),
+                Vec4::new(by_day(scene), 0., 0., tune.part),
                 Vec4::new(tune.bumps, ready.wide as f32, ready.high as f32, 0.),
             ],
-            around: self.around,
+            around: self.around.map(|a| a * by_day(scene)),
             ..ready.world
         };
         let mut grade = Grade {
@@ -1248,15 +1260,14 @@ impl Drawer {
                 scene.number("BloomEffect.Intensity", 1.),
                 scene.number("BloomEffect.Size", 24.),
                 scene.number("BloomEffect.Threshold", 2.),
-                scene.corrections.len().min(8) as f32,
+                0.,
             ),
-            each: Zeroable::zeroed(),
+            adds: Vec4::ZERO,
+            tint: Vec4::ONE,
         };
-        for (k, c) in scene.corrections.iter().take(8).enumerate() {
-            grade.each[k] = [
-                Vec4::new(c[0], c[1], c[2], 0.),
-                Vec4::new(c[3], c[4], c[5], 1.),
-            ];
+        for c in &scene.corrections {
+            grade.adds += Vec4::new(c[0], c[1], c[2], 0.);
+            grade.tint *= Vec4::new(c[3], c[4], c[5], 1.);
         }
         let far = scene.signs.iter().any(|s| !s.on_top);
         self.shade(ready, &world, &grade, far)
@@ -1573,7 +1584,6 @@ impl Drawer {
                 ones_b.as_entire_binding(),
                 faces_b.as_entire_binding(),
                 Sampler(&self.smooth),
-                Sampler(&self.shade),
                 View(&self.grains[0].view),
                 View(&self.grains[1].view),
                 View(&self.grains[2].view),
@@ -1587,7 +1597,9 @@ impl Drawer {
         let deep = Format::Depth32Float;
         let sun_t = self.texture([SUN, SUN, 3], 1, deep, both);
         let soft_t = self.texture([SOFT, SOFT, 3], 1, Format::Rg32Float, both);
-        let lamp_t = self.texture([LAMP, LAMP, faces.len().max(2) as u32], 1, deep, both);
+        let sides = faces.len().max(2) as u32;
+        let lamp_t = self.texture([LAMP, LAMP, sides], 1, deep, both);
+        let lamp_soft_t = self.texture([LAMP / 2, LAMP / 2, sides], 1, Format::Rg32Float, both);
         let roof_t = self.texture([ROOF, ROOF, 1], 1, deep, both);
         let layered = |t: &wgpu::Texture| {
             t.create_view(&wgpu::TextureViewDescriptor {
@@ -1605,7 +1617,7 @@ impl Drawer {
         };
         let (sun_v, lamp_v, roof_v) = (
             layered(&soft_t),
-            layered(&lamp_t),
+            layered(&lamp_soft_t),
             roof_t.create_view(&Default::default()),
         );
         let aired_v = self.aired.create_view(&wgpu::TextureViewDescriptor {
@@ -1647,10 +1659,11 @@ impl Drawer {
             pass.set_vertex_buffer(0, corners.slice(..));
             Count::begin(&self.count, &mut pass, what);
             for leaves in [false, true] {
+                let lamp = usize::from(*what == "lamp");
                 pass.set_pipeline(if leaves {
-                    &self.pipes.leaf
+                    &self.pipes.leaf[lamp]
                 } else {
-                    &self.pipes.shadow
+                    &self.pipes.shadow[lamp]
                 });
                 for c in list.iter().filter(|c| c.leaves == leaves) {
                     pass.draw(c.corners.clone(), c.ones.clone());
@@ -1673,9 +1686,28 @@ impl Drawer {
             let made = self.texture([SOFT, SOFT, 1], 1, Format::Rg32Float, both);
             let made = made.create_view(&Default::default());
             for (k, wide) in SUNS.into_iter().enumerate() {
-                let to = layer(&soft_t, k);
-                self.soften(&mut todo, &layer(&sun_t, k), &made, &to, wide, softness);
+                let dot = wide * 2. / SOFT as f32;
+                // Measured on bars before a wall, at a softness of 0, 0.2, 0.5 and 1.
+                let soft = (0.0144 + 0.29 * softness).sqrt() / dot;
+                let (from, to) = (layer(&sun_t, k), layer(&soft_t, k));
+                let first = (&self.pipes.two, Vec4::W * SHADE);
+                self.soften(&mut todo, [&from, &made, &to], first, soft, SOFT);
             }
+        }
+        // Six pictures for each lamp that throws a shadow.
+        let made = self.texture([LAMP / 2, LAMP / 2, 1], 1, Format::Rg32Float, both);
+        let made = made.create_view(&Default::default());
+        let ranges = lamps
+            .iter()
+            .filter(|l| l.more.x >= 0. && l.at.w > 0.)
+            .map(|l| l.at.w);
+        for (k, range) in ranges.flat_map(|range| [range; 6]).enumerate() {
+            let dots = LAMP / 2;
+            let soft = LAMP_SOFT * dots as f32 / 2. / LAMP_SEES;
+            let (from, to) = (layer(&lamp_t, k), layer(&lamp_soft_t, k));
+            let sees = Vec4::new(LAMP_SEES, dots as f32, LAMP_NEAR, range.max(1.));
+            let first = (&self.pipes.lamp, sees);
+            self.soften(&mut todo, [&from, &made, &to], first, soft, dots);
         }
         self.queue.submit([todo.finish()]);
         Ready {
@@ -1690,22 +1722,19 @@ impl Drawer {
         }
     }
 
-    /// Makes the soft picture of what the sun sees: smaller, then aside, then down.
+    /// Makes the soft picture of what the sun or a lamp sees, `soft` dots wide of its `dots`: smaller by the first step, then
+    /// aside, then down.
     fn soften(
         &self,
         todo: &mut wgpu::CommandEncoder,
-        deep: &wgpu::TextureView,
-        made: &wgpu::TextureView,
-        to: &wgpu::TextureView,
-        wide: f32,
-        softness: f32,
+        [deep, made, to]: [&wgpu::TextureView; 3],
+        first: (&wgpu::RenderPipeline, Vec4),
+        soft: f32,
+        dots: u32,
     ) {
         use wgpu::BindingResource::TextureView as View;
-        let dot = wide * 2. / SOFT as f32;
-        // Measured on bars before a wall, at a softness of 0, 0.2, 0.5 and 1.
-        let soft = (0.0144 + 0.29 * softness).sqrt();
         // Where a dot is wider than that, it is soft enough by itself.
-        let soft = (soft * soft - dot * dot / 6.).max(1e-4).sqrt() / dot;
+        let soft = (soft * soft - 1. / 6.).max(1e-4).sqrt();
         let mut pass = |from: &wgpu::TextureView, to: &wgpu::TextureView, with, step: Vec4| {
             let of = self.buffer(bytemuck::bytes_of(&step), Use::UNIFORM);
             let bound = self.bind(
@@ -1725,10 +1754,10 @@ impl Drawer {
             pass.set_bind_group(0, &bound, &[]);
             pass.draw(0..3, 0..1);
         };
-        let pipes = &self.pipes;
-        pass(made, to, &pipes.two, Vec4::W * SHADE);
-        pass(to, made, &pipes.softer, Vec4::new(1., 0., soft, 0.));
-        pass(made, to, &pipes.softer, Vec4::new(0., 1., soft, 0.));
+        let softer = &self.pipes.softer;
+        pass(made, to, first.0, first.1);
+        pass(to, made, softer, Vec4::new(1., 0., soft, dots as f32));
+        pass(made, to, softer, Vec4::new(0., 1., soft, dots as f32));
     }
 
     fn shade(&self, ready: &Ready, world: &World, grade_of: &Grade, far: bool) -> Drawn {
@@ -2078,7 +2107,8 @@ fn lamps(all: &[Lamp], eye: Vec3, shaded: usize) -> (Vec<Shine>, Vec<Mat4>) {
             let mut first = -1.;
             if l.casts && views.len() / 6 < shaded {
                 first = views.len() as f32;
-                let flat = Mat4::perspective_rh(1.5776, 1., 0.3, l.range.max(1.));
+                let flat =
+                    Mat4::perspective_rh(2. * LAMP_SEES.atan(), 1., LAMP_NEAR, l.range.max(1.));
                 views.extend(ways.map(|(way, up)| flat * Mat4::look_to_rh(l.at, way, up)));
             }
             let edge = if l.spot {
@@ -2209,10 +2239,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     let float = wgpu::TextureSampleType::Float { filterable: true };
     let raw = wgpu::TextureSampleType::Float { filterable: false };
     let deep = wgpu::TextureSampleType::Depth;
-    let (smooth, shade) = (
-        Is::Sampler(wgpu::SamplerBindingType::Filtering),
-        Is::Sampler(wgpu::SamplerBindingType::Comparison),
-    );
+    let smooth = Is::Sampler(wgpu::SamplerBindingType::Filtering);
     let (both, each) = (To::VERTEX_FRAGMENT, To::FRAGMENT);
     let all = group(&[
         (both, uniform),
@@ -2220,7 +2247,6 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (both, row),
         (each, row),
         (each, smooth),
-        (each, shade),
         (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
@@ -2236,7 +2262,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     ]);
     let dark = group(&[
         (each, picture(raw, D::D2Array)),
-        (each, picture(deep, D::D2Array)),
+        (each, picture(raw, D::D2Array)),
         (each, picture(deep, D::D2)),
         (each, picture(float, D::Cube)),
         (each, smooth),
@@ -2370,7 +2396,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             outside: vs == "vs" && fs != "fs_flying",
         })
     };
-    let shadow = |vs, fs, from| {
+    let shadow = |vs, fs, from, outside| {
         pipe(Want {
             module: &scene,
             groups: &[&all, &one],
@@ -2381,7 +2407,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             depth: Some((true, Less)),
             samples: 1,
             blend: None,
-            outside: false,
+            outside,
         })
     };
     let whose = |vs, fs, from| {
@@ -2436,9 +2462,9 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),
         ground: seen("vs_ground", "fs_ground", &soil, (true, Greater), None),
         sky: seen("vs_all", "fs_sky", &[], (false, GreaterEqual), None),
-        shadow: shadow("vs_dark", None, &corner),
-        leaf: shadow("vs_leaf", Some("fs_leaf"), &corner),
-        soil: shadow("vs_soil", None, &soil),
+        shadow: [false, true].map(|lamp| shadow("vs_dark", None, &corner, lamp)),
+        leaf: [false, true].map(|lamp| shadow("vs_leaf", Some("fs_leaf"), &corner, lamp)),
+        soil: shadow("vs_soil", None, &soil, false),
         whose: whose("vs", "fs_whose", &corner),
         whose_ground: whose("vs_ground", "fs_whose_ground", &soil),
         grade: pipe(Want {
@@ -2468,6 +2494,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         bright: glowing("fs_bright"),
         soft: glowing("fs_soft"),
         two: shading("fs_two"),
+        lamp: shading("fs_lamp"),
         softer: shading("fs_soft"),
         all,
         dark,
