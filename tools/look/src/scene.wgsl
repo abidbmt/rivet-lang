@@ -63,7 +63,10 @@ fn place(p: vec3f, q: One) -> vec3f {
   o.on = n;
   o.n = q.x.xyz * n.x + q.y.xyz * n.y + q.z.xyz * n.z;
   o.uv = v.uv;
-  o.c = v.c * q.color;
+  // A corner's color is squared like every other on a material, but not where a picture lies over it: read off oaks, bushes and
+  // grass, whose corners are darker inside. Taken for its square there, they were too dark in sun and shade alike.
+  let pictured = q.mat.x == 2.0 || q.mat.x == 6.0 || q.mat.x == 7.0;
+  o.c = vec4f(select(v.c.rgb, sqrt(v.c.rgb), pictured), v.c.a) * q.color;
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
   return o;
