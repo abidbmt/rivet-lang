@@ -73,7 +73,6 @@ FAIL  every crate is seen to land
       [warning] Ana: main.rivet:7: `workspace.FindFirstChild(name)` is nil
         at main.rivet:7, in dropped
         in the remote `dropped`
-      Ana: Crate 5 lands
 1 test: 0 passed, 1 failed
 ```
 
@@ -173,10 +172,10 @@ test("a countdown") {
 $ rivet test my-game --ping 150 --loss 2 --verbose
 ok    a countdown
       it printed:
-      Ana: told 4, and 0:03.90 is left
-      Ana: told 3, and 0:02.90 is left
-      Ana: told 2, and 0:01.70 is left
-      Ana: told 1, and 0:00.92 is left
+      Ana: told 4, and 0:03.89 is left
+      Ana: told 3, and 0:02.89 is left
+      Ana: told 2, and 0:01.89 is left
+      Ana: told 1, and 0:00.74 is left
       sent: 10 bytes a second to each of 1 players, most 10, in 0.8 calls a second, over 6.3 s
       sent most: tick 7, synced_ends 2
       Ana's side: 18 Instances, 5 calls heard, 0 sent, 0 lost
@@ -431,8 +430,8 @@ test("a wind") {
 $ rivet test my-game --ping 150 --loss 2 --verbose
 ok    a wind
       it printed:
-      Ana: in order  1: 283, 2: 333, 3: 350, 4: 583, 5: 583, 6: 583, 7: 583, 8: 583, 9: 583, 10: 600, 11: 617, 12: 650
-      Ana: newest    1: 283, 2: 317, 3: 383, 4: 400, 5: 417, 6: 450, 7: 500, 8: 533, 10: 617, 11: 633, 12: 650
+      Ana: in order  1: 317, 2: 317, 3: 367, 4: 583, 5: 583, 6: 583, 7: 583, 8: 583, 9: 583, 10: 617, 11: 650, 12: 650
+      Ana: newest    1: 317, 2: 333, 3: 367, 4: 417, 5: 433, 6: 483, 7: 517, 8: 517, 9: 567, 11: 633, 12: 667
       sent: 71 bytes a second to each of 1 players, most 71, in 5.5 calls a second, over 4.9 s
       sent most: wind_now 31, wind 29, wind_now! 5, synced_began 3, say 1
       Ana's side: 21 Instances, 26 calls heard, 0 sent, 1 lost
