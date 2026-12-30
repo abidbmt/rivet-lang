@@ -219,7 +219,7 @@ fn open(w: vec3f, n: vec3f) -> f32 {
   return 1.0 - hidden / 16.0;
 }
 
-// Where things touch, less light of the sky comes in between. A place looks about in 20 ways, for what the eye sees standing
+// Where things touch, less light of the sky comes in between. A place looks about in 12 ways, for what the eye sees standing
 // there, and what stands in a way takes all the light from it. How far it looks goes by the picture, not by the world: a 40th of
 // the picture's height, however far away the place lies, so it is a narrow dark band along each foot and edge. Read off crates in
 // a corner (card 102), where ours is within 3 of 100 of Roblox's along each edge. Beyond 30 studs it fades: read off the racer.
@@ -241,14 +241,14 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
   let tall = length(vec3f(W.view[0].y, W.view[1].y, W.view[2].y));
   let reach = BAND * from_.w / tall;
   var hidden = 0.0;
-  for (var i = 0; i < 20; i++) {
-    let t = (f32(i) + 0.5) / 20.0;
+  for (var i = 0; i < 12; i++) {
+    let t = (f32(i) + 0.5) / 12.0;
     let a = f32(i) * 2.39996;
     let way = (side * cos(a) + over * sin(a)) * sqrt(t) + up * sqrt(1.0 - t);
     let on = W.view * vec4f(way, 0.0);
     let shift = fract(f32(i) * 0.618);
-    for (var k = 0; k < 6; k++) {
-      let far = reach * pow((f32(k) + shift + 0.2) / 6.0, 2.0);
+    for (var k = 0; k < 4; k++) {
+      let far = reach * pow((f32(k) + shift + 0.2) / 4.0, 2.0);
       let c = from_ + on * far;
       let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
       if (c.w < 0.1 || any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { break; }
@@ -260,7 +260,7 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
       }
     }
   }
-  return 1.0 - fades * min(hidden / 20.0, MOST);
+  return 1.0 - fades * min(hidden / 12.0, MOST);
 }
 
 // Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.

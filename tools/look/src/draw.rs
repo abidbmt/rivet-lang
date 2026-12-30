@@ -124,7 +124,9 @@ struct Soil {
 }
 
 /// The ground's pictures begin at another place at each corner, so that nobody sees them repeat. On Roblox too, where each
-/// place is one of about a hundred, in steps of a 33rd. Which corner gets which isn't known: these are spread as wildly.
+/// place is one of 99, in steps of a 33rd: across and down belong together, `(14 * across + 3 * down) % 33` is 1, 2 or 3 (read
+/// at 135 corners on cards 104 to 106). Which corner gets which isn't known, and none of 16,000 usual ways to mix three
+/// numbers into one gives it: these are spread as wildly.
 fn spot(at: Vec3) -> [f32; 2] {
     let [x, y, z] = at.to_array().map(|v| (v / 4.).round() as i32 as u32);
     let wild = x
