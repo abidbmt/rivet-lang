@@ -7,7 +7,7 @@ the hud as made
         TextButton  text "Buy"  size {0, 100}, {0, 44}
 
   small  every device: "R o u n d 1" is 1 high, too small to read there (1 more like it)
-  small  every device: "Buy" is 8 high, too small to read there
+  small  every device: "Buy" is 12 high, too small to read there
 
 the hud after a round and a purchase
   ScreenGui  "Story"

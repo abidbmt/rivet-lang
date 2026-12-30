@@ -128,6 +128,7 @@ Asked of real servers on 0.751 on 2026-12-29, with the questions and answers in 
   - A canvas with `AutomaticCanvasSize` takes shares of the whole window.
   - In a grid, a cell's thing with a `UISizeConstraint` or a `UIAspectRatioConstraint` keeps its own size, in the middle of its cell.
   - An empty text is 0 wide and one line high. The old font (`Enum.Font.Legacy`), which a label has that a script gave none, is Arial half as large again as `TextSize` says. Where the text fills its box (`TextScaled`) it is as large as it says, and until its letters have come it is as wide as SourceSans.
+  - A `UITextSizeConstraint` holds whatever a `UIScale` makes of a text's size: 11 stays 11 at a scale of 0.7 and of 2. For the old font it counts half as large again too (`tests/screens/labels.luau`).
   - `Changed` tells of new sizes from the outside in, and of one object in this order: `AbsolutePosition`, `AbsoluteSize`, `CanvasPosition`, `AbsoluteContentSize`, `AbsoluteCanvasSize`, `AbsoluteWindowSize`, `TextBounds`, `TextFits`.
 - **`ScriptContext.Error` names the place only for Luau's own errors and `error`** (0.753, 2026-12-30, `stopped`). Where a call of Roblox's refuses, the words come without it, and the line stands in the trace.
 - **A part's colour begins again above 1 and below 0** (0.753, 2026-12-30): red as 2 becomes 254 of 255, as 255 it becomes 1, and as -5 it becomes 5. Without an end, or no number, it is 0 (`limited`).

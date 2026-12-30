@@ -1,0 +1,17 @@
+made = User | userdata | 5 | number
+the same = true | false | false
+GetPlayerByUserId of true = nil
+fromId of true = false | invalid argument #1 to 'fromId' (number expected, got boolean)
+GetPlayerByUserId of a user = nil
+fromId of a user = false | invalid argument #1 to 'fromId' (number expected, got User)
+GetPlayerByUserId of a half = nil
+fromId of a half = 5
+GetPlayerByUserId of a word = false | Unable to cast string to User
+fromId of a word = false | invalid argument #1 to 'fromId' (number expected, got string)
+GetPlayerByUserId of a text = nil
+fromId of a text = 5
+GetPlayerByUserId of a number = nil
+fromId of a number = 5
+fromId of nothing = false | Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId).
+a member that isn't = false | Name is not a valid member of User
+set = false | Id member of User is read-only and cannot be assigned to

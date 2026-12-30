@@ -66,10 +66,11 @@ return function(S, letters)
 		return font
 	end
 
-	-- Roblox gives each letter whole pixels, rounded up.
+	-- Roblox gives each letter whole pixels, rounded up from a tenth on (`tests/screens/labels.luau`). At sizes under 20 some
+	-- letters are a pixel narrower than that.
 	local function letter_wide(font: { number }, code: number, size: number): number
 		local share = if code >= 32 and code <= 126 then font[code - 31] else (others[code] or if lacks(code) then 4750 elseif code > 0x2E80 then 10000 else 5600)
-		return math.ceil(share * size / 10000 - 0.03)
+		return math.ceil(share * size / 10000 - 0.1)
 	end
 
 	local function wide_of(text: string, font: { number }, size: number): number
@@ -307,16 +308,28 @@ return function(S, letters)
 			local least = if bound then bound.MinTextSize else 1
 			local most = if bound then bound.MaxTextSize else 100
 			local line_high = x.LineHeight
-			-- The old font, which a label has that was given none, is Arial half as large again as `TextSize` says. One that
-			-- fills its box (`TextScaled`) is as large as it says (0.753, 2026-12-30, `tests/standin/oldfont.luau`).
-			local larger = if font == "Legacy" and not x.TextScaled then 1.5 else 1
+			-- The old font, which a label has that was given none, is Arial half as large again as `TextSize` and a
+			-- `UITextSizeConstraint` say. That constraint holds whatever a `UIScale` makes of the size
+			-- (0.753, 2026-12-30, `tests/screens/labels.luau`).
+			local larger = if font == "Legacy" then 1.5 else 1
 			font = if font == "Legacy" then "Arial" else font
 			local function high_of(lines, size: number): number
 				return size + (#lines - 1) * size * line_high
 			end
+			-- A wrapped text's lines past its box's end aren't drawn.
+			local function cut_off(lines, size: number): (number, number)
+				local left_out, high = 0, high_of(lines, size)
+				while #lines > 1 and high > h + 0.5 do
+					table.remove(lines)
+					left_out += 1
+					high = high_of(lines, size)
+				end
+				return high, left_out
+			end
 			if x.TextScaled then
-				local low, high = 1, math.max(1, math.floor(math.min(100, most * scale)))
-				local best, best_lines, best_wide = 1, nil, 0
+				local high = math.max(1, math.floor(math.min(100, most * larger)))
+				local low = math.clamp(math.floor(least * larger), 1, high)
+				local best, best_lines, best_wide = low, nil, 0
 				while low <= high do
 					local size = (low + high) // 2
 					local lines, wide, cut = broken(runs, font, size, w)
@@ -326,22 +339,19 @@ return function(S, letters)
 						high = size - 1
 					end
 				end
+				local left_out = 0
 				if best_lines == nil then
 					best_lines, best_wide = broken(runs, font, best, w)
+					_, left_out = cut_off(best_lines, best)
 				end
-				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, step = best * line_high, boxes = boxes }
+				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, step = best * line_high, left_out = left_out, boxes = boxes }
 			end
-			local size = math.max(1, math.floor(math.clamp(x.TextSize + more_text, least, math.max(least, most)) * scale * larger + 0.01))
+			local size = math.clamp(math.floor((x.TextSize + more_text) * scale + 0.01), least, math.max(least, most))
+			size = math.max(1, math.floor(size * larger))
 			local lines, wide = broken(runs, font, size, if x.TextWrapped and w < math.huge then w else nil)
-			local high = high_of(lines, size)
-			-- A wrapped text's lines past its box's end aren't drawn.
-			local left_out = 0
+			local high, left_out = high_of(lines, size), 0
 			if x.TextWrapped and not free then
-				while #lines > 1 and high > h + 0.5 do
-					table.remove(lines)
-					left_out += 1
-					high = high_of(lines, size)
-				end
+				high, left_out = cut_off(lines, size)
 			end
 			return { size = size, lines = lines, wide = wide, high = high, font = font, lead = size - size / larger, step = size * line_high, left_out = left_out, boxes = boxes }
 		end

@@ -139,6 +139,8 @@ return function(I)
 				n = if v then 1 else 0
 			elseif type(v) == "string" then
 				n = if want == "User" then digits_of(v) else number_of(v)
+			elseif want == "User" and I.typeof(v) == "User" then
+				n = v.Id
 			end
 			if type(n) ~= "number" then
 				fail(`Unable to cast {T.kind(v)} to {want}`)

@@ -6227,7 +6227,7 @@ setmetatable(rivet_stand, {
 })
 local rivet_remotes = {}
 -- What was sent through a remote, for a test to read.
-local function rivet_kept(r)
+local function rivet_wire(r)
 	return if rivet_here ~= nil then rivet_here.kept(r) else r
 end
 -- Tells of a player's event, or of the service's.
@@ -6246,7 +6246,7 @@ end
 -- newest to each player (`rivet_play_sent`), so the ones before are let go now
 -- and then, except while a call waits for its answer.
 local function rivet_keep_sent(r, to, values)
-	r = rivet_kept(r)
+	r = rivet_wire(r)
 	table.insert(r.sent, { to, values, if RIVET_WEIGH and not to then table.clone(rivet_list) else nil })
 	if #r.sent < r.room or r.asks > 0 or RIVET_WEIGH then
 		return
@@ -6659,7 +6659,7 @@ local rivet_asks = 0
 function rivet_play.ask(p, r, reply, name, ...)
 	rivet_asks += 1
 	local n = rivet_asks
-	reply = rivet_kept(reply)
+	reply = rivet_wire(reply)
 	local from = #reply.sent
 	reply.asks += 1
 	rivet_play.from(p, r, true):FireServer(n, ...)
@@ -6725,7 +6725,7 @@ function rivet_play.tell(r, told, name, sure, p, ...)
 	end
 end
 local function rivet_play_sent(r, p)
-	local sent = rivet_kept(r).sent
+	local sent = rivet_wire(r).sent
 	for i = #sent, 1, -1 do
 		local s = sent[i]
 		if s[1] == p or s[1] == false then
@@ -7036,7 +7036,7 @@ if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
 	end
 	for _, r in rivet_remotes do
 		local name = tostring(r.Name)
-		for _, s in rivet_kept(r).sent do
+		for _, s in rivet_wire(r).sent do
 			local weight = 9
 			table.clear(seen)
 			for i = 1, s[2].n do

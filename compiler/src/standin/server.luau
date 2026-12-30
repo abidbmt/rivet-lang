@@ -2285,7 +2285,23 @@ do
 		end,
 	}
 	User, UM = record_type("User", { "Id" })
-	rawset(User, "fromId", User.new)
+	local user = User.new
+	UM.__tostring = function()
+		return gap("can't say a `User` as a text, which has more in it than their number")
+	end
+	rawset(User, "fromId", function(...)
+		local id: any = ...
+		if select("#", ...) == 0 then
+			fail("Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId).")
+		elseif select("#", ...) > 1 then
+			gap("can't make a `User` of another domain")
+		end
+		local n = if type(id) == "string" then tonumber(id) else id
+		if type(n) ~= "number" then
+			fail(`invalid argument #1 to 'fromId' (number expected, got {roblox_typeof(id)})`)
+		end
+		return user(if n < 0 then math.ceil(n) else math.floor(n))
+	end)
 	Rect, RM = record_type("Rect", { "Min", "Max" }, function(a, b, c, d)
 		if type(a) == "number" and c ~= nil then
 			a, b = Vector2.new(a, b), Vector2.new(c, d)

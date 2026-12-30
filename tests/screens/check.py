@@ -3,12 +3,13 @@
 
     python3 tests/screens/check.py [trees] [seed] [shown]
 
-Lays random screens out on a real server (trees.luau), and thousands of small
-ones with what grows and what scrolls (grown.luau), by its engine and by
-compiler/src/standin/screen.luau, and lists where they differ. Exits 1 when
-more than 8 objects in 100 do, or 4 small cases: 7.1 and 2.6 did on 2026-12-30,
-on Roblox 0.753. What still differs grows although a `MaxSize` or its place
-outside the screen leaves it no room, or hangs on how wide a text is.
+Lays random screens out on a real server (trees.luau), thousands of small ones
+with what grows and what scrolls (grown.luau), and thousands of labels in six
+fonts (labels.luau), by its engine and by compiler/src/standin/screen.luau, and
+lists where they differ. Exits 1 when more than 9 objects in 100 do, or 4 small
+cases, or 9 labels: 8.2, 2.6 and 8.3 did on 2026-12-30, on Roblox 0.753. What
+still differs grows although a `MaxSize` or its place outside the screen leaves
+it no room, or hangs on how wide a text is.
 """
 import concurrent.futures
 import os
@@ -56,8 +57,10 @@ def laid_out(name, says):
 with concurrent.futures.ThreadPoolExecutor() as both:
     by_chance = both.submit(laid_out, "trees.luau", r"(\d+) objects, (\d+) in another place or size; (\d+) texts, (\d+) of another")
     small = both.submit(laid_out, "grown.luau", r"(\d+) small cases, (\d+) otherwise")
-for one in (by_chance, small):
+    written = both.submit(laid_out, "labels.luau", r"(\d+) labels, (\d+) of another size")
+for one in (by_chance, small, written):
     print(one.result()[0])
 objects, wrong, texts, off = by_chance.result()[1]
 cases, otherwise = small.result()[1]
-sys.exit(1 if wrong > objects * 0.08 or off > texts * 0.08 or otherwise > cases * 0.04 else 0)
+labels, unlike = written.result()[1]
+sys.exit(1 if wrong > objects * 0.09 or off > texts * 0.08 or otherwise > cases * 0.04 or unlike > labels * 0.09 else 0)

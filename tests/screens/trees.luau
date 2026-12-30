@@ -22,9 +22,7 @@ local function make(class: string, props, parent)
 end
 
 local WORDS = string.split("Found in this visit yours point at a thing to see what it does health the shield takes 40 of 100 reload", " ")
-local FONTS = {
-	Enum.Font.BuilderSans, Enum.Font.BuilderSansBold, Enum.Font.SourceSans, Enum.Font.GothamMedium, Enum.Font.Arial, Enum.Font.Legacy,
-}
+local FONTS = { Enum.Font.BuilderSans, Enum.Font.BuilderSansBold, Enum.Font.SourceSans, Enum.Font.GothamMedium }
 
 local function text(): string
 	local out = {}
