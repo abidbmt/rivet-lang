@@ -85,7 +85,9 @@ pub client fn alive_again(at: Vector3) {
 
 -- Each frame while they live.
 pub client fn lighten(dt: number) {
-    dark = math.max(0, dark - dt / LIGHT_IN)
+    if dark > 0 {
+        dark = math.max(0, dark - dt / LIGHT_IN)
+    }
 }
 
 -- Seconds a cut to elsewhere takes to go dark, and to come back.

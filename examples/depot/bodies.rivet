@@ -32,6 +32,7 @@ pub struct Body {
     part: MeshPart
     skin: SurfaceAppearance?
     middle: CFrame          -- its part's middle from where it stands
+    lies: CFrame            -- where its part is
 
     fn paint(self, color: Color3) {
         self.part.Color = color
@@ -44,6 +45,15 @@ pub struct Body {
     -- Where its part belongs, to stand at a place.
     fn at(self, place: CFrame) -> CFrame {
         place * self.middle
+    }
+
+    -- Has its part moved there with all the others of this frame. One that is there already isn't moved.
+    fn goes(self, place: CFrame, parts: [Instance], frames: [CFrame]) {
+        if self.lies != place {
+            self.lies = place
+            parts.push(self.part)
+            frames.push(place)
+        }
     }
 }
 
@@ -72,11 +82,13 @@ client fn new_body(figure: Figure) -> Body? {
         part: part,
         skin: part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance,
         middle: part.PivotOffset.Inverse(),
+        lies: AWAY,
     )
 }
 
 pub client fn put_away(body: Body) {
     body.part.CFrame = AWAY
+    body.lies = AWAY
 
     if let kept = spare[body.figure] {
         kept.push(body)

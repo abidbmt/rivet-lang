@@ -530,12 +530,10 @@ client {
             for man in squad.men {
                 step_man(squad, man, man.spot, if out { dt * 8 } else { dt })
                 hold_himself(squad, man)
-                parts.push(man.body.part)
-                frames.push(frame_of(squad.kind, man))
+                man.body.goes(frame_of(squad.kind, man), parts, frames)
 
                 if let barrel = man.barrel {
-                    parts.push(barrel.part)
-                    frames.push(barrel_frame(squad.kind, man, barrel))
+                    barrel.goes(barrel_frame(squad.kind, man, barrel), parts, frames)
                 }
             }
         }

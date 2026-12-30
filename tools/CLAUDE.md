@@ -60,6 +60,7 @@
 Both of these were tried on one on 30 December 2026.
 
 - **`watch.py` changes the text of the test server** (`compiler/src/standin/`) for each picture and film. Whoever changes that text runs `python3 tools/watch.py --fits`, 0.2 seconds, which says whether it still finds what it looks for.
+- **The six pictures look from where the game's own camera isn't.** `pictures.txt` puts the eye elsewhere once the game's frame is done. What a game takes away because its camera doesn't see it is missing there: the F-16's sea lost its waves that way (30 December 2026). So what is outside the picture stays as it was and is worked out less often, and isn't switched off.
 - **A change to one of our tools writes down its time,** before and after, in its pull request. The six pictures became half again as slow in one day, and nobody had looked at the clock.
 - **Before the first build, `rustup toolchain install`,** in this repository. Without the Rust that `rust-toolchain.toml` names, the first `cargo` call installs it. Two at once, as `build-luau.sh` and `watch.py --six`, install it over each other, and both fail.
 - **Before the first picture, a driver that draws without a graphics card:** `apt-get update && apt-get install -y mesa-vulkan-drivers`. Without the update the package isn't found. Without the driver `watch.py --six` stops with "No suitable graphics adapter found", after it has played for half a minute. GitHub's `look.yml` installs `python3-pil` and `python3-numpy` beside it.

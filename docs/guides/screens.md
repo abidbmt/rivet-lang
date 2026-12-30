@@ -124,6 +124,20 @@ end
 
 When `got_coins` sets `coins`, the first label's text is set again; the second label reads nothing that changed, so nothing is done to it. Changes one after another, `first = top` then `last = bottom`, set what follows them once, after both.
 
+Setting a `var` to what it holds already sets what follows it again too. Code that runs in every frame asks first:
+
+```rivet
+client var blow = 0.0       -- how dark a hit makes the screen, 1 to 0
+
+client {
+    on RunService.PreRender |dt| {
+        if blow > 0 {
+            blow = math.max(0, blow - dt)
+        }
+    }
+}
+```
+
 Say a property where the Instance is made. A line after it is a line like any other, which runs once, and it warns:
 
 ```rivet,warns

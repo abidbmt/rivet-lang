@@ -51,6 +51,16 @@ let WAVES = [
 
 let KEYS = 20
 
+-- A strip is worked out again in every third frame. One outside the picture lies as it did, and has only every tenth of its
+-- turns. Until the next turn the picture may come nearer to it, so it counts as so many degrees wider on each side. Where it
+-- turns by more than `CUT` degrees in one frame, as with a cut to another view, all have their turn at once.
+let WIDER = 20.0
+let CUT = 6.0
+let TENTH = 10
+
+-- The eye goes on in those frames too, by at most so many studs.
+let GOES_ON = 80.0
+
 -- How much waves lean in a wind of 5 m/s: the mean square of their slope.
 let LEAN = 0.029
 
@@ -61,14 +71,20 @@ struct Strip {
     near: Attachment
     away: Attachment
 
+    -- Where its keys lie, 0 to 1, the same for all of its net.
+    keys: [number]
+
+    -- Whether it is drawn now, and how many of its turns it has let go by.
+    shows: bool = true
+    waited: int
+
     -- Where it begins and ends in the world.
     begins: CFrame = CFrame()
     ends: CFrame = CFrame()
 
-    -- The waves of this strip, or else the sun on them.
-    waves: Beam? = nil
-    gleam: Beam? = nil
-    flash: Beam? = nil
+    -- The waves of this strip, or else the sun on them: what gleams, and what flashes.
+    waves: bool = false
+    drawn: [Beam]
 }
 
 client let strips: [Strip] = []
@@ -83,6 +99,43 @@ pub enum Sea {
 
 pub client var sea = Sea.All
 client var counted_from = Vector3(1e9, 0, 0)
+
+-- What the eye has before it: a way in from each of the four sides of the picture, that much wider.
+struct Before {
+    eye: Vector3
+    sides: [Vector3]
+
+    -- Whether some of a strip may be in the picture. It isn't when all of it lies beyond one of the sides.
+    fn holds(self, from: Vector3, to: Vector3, side: Vector3, wide: number) -> bool {
+        let near = from - self.eye
+        let far = to - self.eye
+
+        for way in self.sides {
+            if math.max(near.Dot(way), far.Dot(way)) + math.abs(side.Dot(way)) * wide < -GOES_ON {
+                return false
+            }
+        }
+
+        true
+    }
+}
+
+-- `high` is how many degrees the camera sees from its lower edge to its upper one, and `shape` how much wider that is.
+fn before(at: CFrame, high: number, shape: number) -> Before {
+    let up = math.min(math.rad(high / 2 + WIDER), 1.5)
+    let across = math.min(math.atan(math.tan(math.rad(high / 2)) * shape) + math.rad(WIDER), 1.5)
+    let ahead = at.LookVector
+
+    Before(eye: at.Position, sides: [
+        ahead * math.sin(across) + at.RightVector * math.cos(across),
+        ahead * math.sin(across) - at.RightVector * math.cos(across),
+        ahead * math.sin(up) + at.UpVector * math.cos(up),
+        ahead * math.sin(up) - at.UpVector * math.cos(up),
+    ])
+}
+
+client var looked = CFrame()
+client var looked_high = 0.0
 
 -- How bright the sun is in the water at `spot`, of the sun's own light.
 fn glow(eye: Vector3, spot: Vector3, sun: Vector3) -> number {
@@ -134,24 +187,27 @@ pub client fn build_glint(into: Instance) {
 
     for (which, net) in ROAD.enumerate() {
         let far = which == ROAD.len()
+        let keys = keys_of(net)
 
         for k in 1..net.many {
             let near = Attachment(Parent: bed)
             let away = Attachment(Parent: bed)
             let gleam = beam(near, away, net, if far { Shine.gleam_far } else { Shine.gleam }, if far { 1.6 } else { 1 }, bed)
             let flash = beam(near, away, net, if far { Shine.flash_far } else { Shine.flash }, 3, bed)
-            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, gleam: gleam, flash: flash))
+            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, keys: keys, waited: k % TENTH, drawn: [gleam, flash]))
         }
     }
 
     for (which, net) in WAVES.enumerate() {
+        let keys = keys_of(net)
+
         for k in 1..net.many {
             let near = Attachment(Parent: bed)
             let away = Attachment(Parent: bed)
             let waves = beam(near, away, net, Shine.waves, 1, bed)
             waves.LightEmission = 0
             waves.Color = ColorSequence(Color3(1, 1, 1))
-            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, waves: waves))
+            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, keys: keys, waited: k % TENTH, waves: true, drawn: [waves]))
         }
     }
 }
@@ -168,7 +224,18 @@ fn key_at(net: Net, k: int) -> number {
     }
 }
 
-client fn show_strip(strip: Strip, eye: Vector3, origin: Vector3, sun: Vector3, clear: number) {
+fn keys_of(net: Net) -> [number] {
+    let keys: [number] = []
+
+    for k in 1..KEYS {
+        keys.push(key_at(net, k))
+    }
+
+    keys
+}
+
+client fn show_strip(strip: Strip, view: Before, origin: Vector3, moved: bool, sun: Vector3, clear: number) {
+    let eye = view.eye
     let along = Vector3(sun.X, 0, sun.Z).Unit
     let side = along.Cross(Vector3.yAxis)
     let net = strip.net
@@ -183,17 +250,33 @@ client fn show_strip(strip: Strip, eye: Vector3, origin: Vector3, sun: Vector3, 
     let foot = along * start + side * (which * wide)
     let off = math.abs(which * wide - eye.Dot(side)) / (wide * net.many / 2)
     let edge = 1 - rises(off, 0.75, 1)
+
+    if edge * clear <= 0.01 {
+        hide(strip)
+        return
+    }
+
+    if strip.waited < TENTH - 1 and not view.holds(foot, foot + along * long, side, wide) {
+        strip.waited += 1
+
+        if moved {
+            lay(strip, origin)
+        }
+
+        return
+    }
+
+    strip.waited = 0
     let first: [NumberSequenceKeypoint] = []
     let second: [NumberSequenceKeypoint] = []
     var most = 0.0
 
-    for k in 1..KEYS {
-        let t = key_at(net, k)
+    for t in strip.keys {
         let spot = foot + along * (t * long)
         let away = (Vector3(spot.X, eye.Y, spot.Z) - eye).Magnitude * STUD
         let part = share(net, away) * edge * clear
 
-        if strip.waves != nil {
+        if strip.waves {
             most = math.max(most, part)
             first.push(NumberSequenceKeypoint(t, 1 - part))
         } else {
@@ -207,22 +290,26 @@ client fn show_strip(strip: Strip, eye: Vector3, origin: Vector3, sun: Vector3, 
         }
     }
 
-    for (drawn, keys) in [(strip.waves ?? strip.gleam, first), (strip.flash, second)] {
-        let beam = drawn ?? continue
-        beam.Enabled = most > 0.01
+    if most <= 0.01 {
+        hide(strip)
+        return
+    }
 
-        if most > 0.01 {
-            beam.Transparency = NumberSequence(keys)
+    for (which, beam) in strip.drawn.enumerate() {
+        let keys = if which == 1 { first } else { second }
+        beam.Transparency = NumberSequence(keys)
+
+        if not strip.shows {
+            beam.Enabled = true
         }
     }
 
-    if most > 0.01 {
-        let lies = CFrame.fromMatrix(Vector3.zero, along, side * -1, Vector3.yAxis * -1)
-        let from = foot + Vector3(0, if strip.waves != nil { 0.8 } else { 1.4 }, 0)
-        strip.begins = lies + from
-        strip.ends = lies + (from + along * long)
-        lay(strip, origin)
-    }
+    let lies = CFrame.fromMatrix(Vector3.zero, along, side * -1, Vector3.yAxis * -1)
+    let from = foot + Vector3(0, if strip.waves { 0.8 } else { 1.4 }, 0)
+    strip.shows = true
+    strip.begins = lies + from
+    strip.ends = lies + (from + along * long)
+    lay(strip, origin)
 }
 
 -- Where it is drawn, counted from `origin`.
@@ -231,30 +318,39 @@ client fn lay(strip: Strip, origin: Vector3) {
     strip.away.CFrame = strip.ends - origin
 }
 
-client fn hide(beam: Beam?) {
-    if let beam = beam {
+client fn hide(strip: Strip) {
+    if not strip.shows {
+        return
+    }
+
+    strip.shows = false
+
+    for beam in strip.drawn {
         beam.Enabled = false
     }
 }
 
--- After the camera has its place, where it is in the world. A third of the strips each frame. When the middle they are drawn
--- from moved, the others only move with it: that frame has enough to do.
-pub client fn show_glint(eye: Vector3, origin: Vector3, clear: number) {
+-- After the camera has its place, where it is in the world, and `high` as `before` has it. A third of the strips each frame.
+-- When the middle they are drawn from moved, the others only move with it: that frame has enough to do.
+pub client fn show_glint(eye: CFrame, high: number, shape: number, origin: Vector3, clear: number) {
     let sun = Lighting.GetSunDirection()
+    let view = before(eye, high, shape)
+    let least = math.cos(math.rad(CUT))
+    let cut = looked.LookVector.Dot(eye.LookVector) < least or looked.UpVector.Dot(eye.UpVector) < least or math.abs(high - looked_high) > CUT
+    looked = eye
+    looked_high = high
     let moved = origin != counted_from
     counted_from = origin
     turn = turn % 3 + 1
 
     for strip in strips {
-        let drawn = if strip.waves != nil { sea != .Flat } else { sea == .All }
+        let drawn = if strip.waves { sea != .Flat } else { sea == .All }
 
         if not drawn {
-            hide(strip.waves)
-            hide(strip.gleam)
-            hide(strip.flash)
-        } else if strip.turn == turn {
-            show_strip(strip, eye, origin, sun, clear)
-        } else if moved {
+            hide(strip)
+        } else if strip.turn == turn or cut {
+            show_strip(strip, view, origin, moved, sun, clear)
+        } else if moved and strip.shows {
             lay(strip, origin)
         }
     }
@@ -299,16 +395,17 @@ test("the three nets share the sea between them, and none of it twice") {
 
 -- How many strips show, and how far one moved at most in the world, in studs, once the middle moved by `by`.
 client remote fn sea_slips(by: Vector3) -> (int, number) {
-    let eye = Vector3(400, 3000, 700)
+    -- Straight down, with all of the sea before it.
+    let eye = CFrame(400, 3000, 700) * CFrame.Angles(-math.pi / 2, 0, 0)
 
     for _ in 1..3 {
-        show_glint(eye, Vector3.zero, 1)
+        show_glint(eye, 140, 4, Vector3.zero, 1)
     }
 
-    let showing = strips.filter(|strip| (strip.waves ?? strip.gleam)?.Enabled ?? false)
+    let showing = strips.filter(|strip| strip.drawn[1].Enabled)
     let near = showing.map(|strip| strip.near.Position)
     let away = showing.map(|strip| strip.away.Position)
-    show_glint(eye, by, 1)
+    show_glint(eye, 140, 4, by, 1)
     var most = 0.0
 
     for (which, strip) in showing.enumerate() {
@@ -324,4 +421,41 @@ test("the sea stays where it is when the middle that all is drawn from moves") {
     let (many, most) = await sea_slips(ana, Vector3(16384, 1024, -8192))
     print("{many} strips show, one moved by {most} studs at most")
     expect(many > 60 and most < 0.1)
+}
+
+test("a strip that waits isn't in the picture, nor two frames later when the eye turns and flies on") {
+    let dice = Random.new(7)
+    let turned = |most: number| CFrame.fromAxisAngle(dice.NextUnitVector(), math.rad(dice.NextNumber(0, most)))
+    var waits = 0
+    var all = 0
+
+    for _ in 1..400 {
+        let at = CFrame(0, dice.NextNumber(20, 20000), 0) * CFrame.Angles(0, dice.NextNumber(0, 6.28), 0) * turned(90)
+        let high = dice.NextNumber(28, 80)
+        let view = before(at, high, 16 / 9)
+        let later = at * turned(CUT * 2) + dice.NextUnitVector() * GOES_ON
+        let up = math.tan(math.rad(high / 2))
+
+        for net in ROAD {
+            let along = CFrame.Angles(0, dice.NextNumber(0, 6.28), 0).LookVector
+            let side = along.Cross(Vector3.yAxis)
+            let wide = net.wide / STUD
+            let from = along * dice.NextNumber(-3, 0) * wide + side * dice.NextInteger(-9, 9) * wide
+            all += 1
+
+            if view.holds(from, from + along * (net.long / STUD), side, wide) {
+                continue
+            }
+
+            waits += 1
+
+            for _ in 1..60 {
+                let spot = later.PointToObjectSpace(from + along * dice.NextNumber(0, net.long / STUD) + side * dice.NextNumber(-wide, wide))
+                expect(spot.Z >= 0 or math.abs(spot.Y) > -spot.Z * up or math.abs(spot.X) > -spot.Z * up * 16 / 9)
+            }
+        }
+    }
+
+    print("{waits} of {all} strips could wait")
+    expect(waits > all / 4)
 }
