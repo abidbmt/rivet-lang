@@ -605,8 +605,22 @@ fn stands_at(shoulder: Vector3, hand: Vector3, low: number, side: number) -> (Ve
     (Vector3(place.X, low, place.Z), far - (from + to) * 0.99)
 }
 
--- An elbow can stand anywhere on a circle between the shoulder and the hand. So many places on it are tried.
+-- An elbow can stand anywhere on a circle between the shoulder and the hand. So many places on it are tried, each by its
+-- cosine and its sine.
 let PLACES = 12
+
+fn ways_round() -> [(number, number)] {
+    let ways: [(number, number)] = []
+
+    for i in 1..PLACES {
+        let turn = i * TAU / PLACES
+        ways.push((math.cos(turn), math.sin(turn)))
+    }
+
+    ways
+}
+
+let ROUND = ways_round()
 
 -- The chest and what is worn on it, as an oval about its middle, with room for the arm: half as wide and as deep, in studs.
 let WIDE = 0.86
@@ -624,6 +638,13 @@ let TOE = Vector3(0, 0.1, 1.12)
 let ARM_AND_STOCK = 0.3
 let THROUGH = 2.5
 
+-- What is so far from the middle of the stock is further than `ARM_AND_STOCK` from all of it.
+let STOCK_MIDDLE = (STOCK_FROM + TOE) / 2
+let NEAR_STOCK = (TOE - STOCK_FROM).Magnitude / 2 + ARM_AND_STOCK + 0.01
+
+-- The places along a forearm that are held against the stock, from the wrist.
+let SHARES = [0.3 * FOREARM, 0.55 * FOREARM, 0.8 * FOREARM]
+
 fn from_line(at: Vector3, from: Vector3, to: Vector3) -> number {
     let along = to - from
     (at - from - along * math.clamp((at - from).Dot(along) / along.Dot(along), 0, 1)).Magnitude
@@ -634,10 +655,20 @@ fn from_stock(at: Vector3) -> number {
     math.min(from_line(at, STOCK_FROM, HEEL), from_line(at, HEEL, TOE), from_line(at, STOCK_FROM, TOE))
 }
 
+-- What it costs to have a piece of the arm at a place, as the chest sees it: in the chest, or far out to the side, which is
+-- seen first from behind.
+fn beside(there: Vector3, side: number) -> number {
+    let inside = 1 - math.sqrt((there.X / WIDE) ^ 2 + (there.Z / DEEP) ^ 2)
+    let out = there.X * side
+    let costs = OUTWARDS * math.max(out - BESIDE, 0) ^ 2 - 0.25 * math.min(out, BESIDE)
+    if inside > 0 and there.Y < 1.3 { costs + 9 * inside } else { costs }
+}
+
 -- Which way the elbow goes: where the wrist is bent least, the arm is outside the chest and hangs, and isn't above its
 -- shoulder. Every place counts by how good it is, so the elbow never jumps from one to another.
 fn elbow_goes(chest: CFrame, shoulder: Vector3, hand: CFrame, side: number, gun: CFrame) -> Vector3 {
-    let way = hand.Position - shoulder
+    let wrist = hand.Position
+    let way = wrist - shoulder
     let along = way.Unit
     let far = math.clamp(way.Magnitude, 0.3, (UPPER_ARM + FOREARM) * 0.999)
     let foot = (UPPER_ARM * UPPER_ARM - FOREARM * FOREARM + far * far) / (2 * far)
@@ -646,44 +677,41 @@ fn elbow_goes(chest: CFrame, shoulder: Vector3, hand: CFrame, side: number, gun:
     let first = along.Cross(chest.RightVector + chest.UpVector * 0.01).Unit
     let second = along.Cross(first)
     let back = hand.UpVector
+
+    -- The hand under the barrel has the stock out of reach, wherever its elbow is.
+    let stock = gun * STOCK_MIDDLE
+    let by_stock = (wrist - stock).Magnitude < NEAR_STOCK + SHARES[3]
     var goes = Vector3.zero
 
     -- Weighed against the best so far: with an arm straight up every place is bad, and all of them together would be nothing.
     var best = math.huge
 
-    for i in 1..PLACES {
-        let turn = i * TAU / PLACES
-        let to = first * math.cos(turn) + second * math.sin(turn)
+    for (cosine, sine) in ROUND {
+        let to = first * cosine + second * sine
         let elbow = middle + to * out
-        let fore = (elbow - hand.Position).Unit
+        let fore = (elbow - wrist).Unit
         let high = math.max(elbow.Y - shoulder.Y + 0.4, 0)
         var costs = 2.5 * (1 - fore.Dot(back)) + 5 * high * high + 0.9 * to.Y
-
-        for at in [elbow, hand.Position + fore * (FOREARM * 0.55)] {
-            let there = chest.PointToObjectSpace(at)
-            let inside = 1 - math.sqrt((there.X / WIDE) ^ 2 + (there.Z / DEEP) ^ 2)
-
-            if inside > 0 and there.Y < 1.3 {
-                costs += 9 * inside
-            }
-
-            -- Off the chest, but not out to the side: from behind that is seen first.
-            let out = there.X * side
-            costs += OUTWARDS * math.max(out - BESIDE, 0) ^ 2 - 0.25 * math.min(out, BESIDE)
-        }
+        costs += beside(chest.PointToObjectSpace(elbow), side)
+        costs += beside(chest.PointToObjectSpace(wrist + fore * (FOREARM * 0.55)), side)
 
         -- Beside the stock, and never through it.
-        for share in [0.3, 0.55, 0.8] {
-            let near = from_stock(gun.PointToObjectSpace(hand.Position + fore * (FOREARM * share)))
-            costs += THROUGH * math.max(1 - near / ARM_AND_STOCK, 0)
+        if by_stock {
+            for share in SHARES {
+                let at = wrist + fore * share
+
+                if (at - stock).Magnitude < NEAR_STOCK {
+                    costs += THROUGH * math.max(1 - from_stock(gun.PointToObjectSpace(at)) / ARM_AND_STOCK, 0)
+                }
+            }
         }
 
         if costs < best {
-            goes *= math.exp(4 * (costs - best))
+            goes = goes * math.exp(4 * (costs - best)) + to
             best = costs
+        } else {
+            goes += to * math.exp(4 * (best - costs))
         }
-
-        goes += to * math.exp(4 * (best - costs))
     }
 
     goes

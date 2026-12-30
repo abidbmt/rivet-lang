@@ -2,6 +2,7 @@ use arena.{arena, screen}
 use death.{is_dark}
 use field.{field}
 use numbers.{METRE, numbers}
+use rivet.eye.{Eye, eye_now}
 use rivet.walk.{ahead_of}
 use soldier.{fallen, go}
 use war_kit.country.{blows}
@@ -29,9 +30,13 @@ struct Tuft {
     foot: Vector3
     rest: CFrame
 
-    -- When it swings, against the others, and how the wind leans it now.
+    -- How high it is when it stands, in metres.
+    high: number
+
+    -- When it swings, against the others, how the wind leans it now, and from when on its next lean could be seen.
     swings: number
     wind: Vector3 = Vector3.zero
+    next: number = 0
 
     -- How far somebody has trodden it down, 0 to 1, and which way it lies.
     down: number = 0
@@ -40,13 +45,14 @@ struct Tuft {
     -- How flat somebody who lies has pressed it, 0 to 1: what only bends over still holds its leaves up on one side.
     flat: number = 0
 
-    -- Whether it is among the trodden.
+    -- Whether it is among the trodden, and how far down and how flat its part shows it.
     trod: bool = false
+    shows: (number, number) = (0, 0)
 }
 
 client fn tuft(one: Stood, part: MeshPart) -> Tuft {
     let foot = one.at.Position * METRE
-    Tuft(one: one, part: part, foot: foot, rest: part.CFrame - foot, swings: chance(one.at.X, one.at.Z, 60) * 2 * math.pi)
+    Tuft(one: one, part: part, foot: foot, rest: part.CFrame - foot, high: part.Size.Y / METRE, swings: chance(one.at.X, one.at.Z, 60) * 2 * math.pi)
 }
 
 -- What grows at the foot of the walls and hedges, by its square. It stays, and gives way only to somebody who lies there.
@@ -282,19 +288,38 @@ client fn tread(from: Vector3, to: Vector3, wide: number, prone: number, dt: num
 let LEGS = 1.4
 let ELBOWS = 0.8
 
+-- What moves by less than so many pixels waits: nobody can tell, and there are hundreds of tufts.
+let MOVES = 0.25
+
+-- Pixels a metre for what isn't on the screen: it still gets up, only in larger steps.
+let UNSEEN = 20
+
+-- Whether a tuft may be on the screen, with room for its width. It throws no shadow into it.
+fn is_seen(tuft: Tuft, eye: Eye) -> bool {
+    let to = tuft.foot - eye.from
+    to.Dot(eye.ahead) > to.Magnitude * eye.corner - METRE
+}
+
 -- Grass lies down under whoever goes, kneels or lies in it, and gets up slowly. The rest of the time it is the wind's.
 pub client fn draw_grass(dt: number) {
     move_tufts()
+    let eye = eye_now()
 
     for man in screen.things() {
         let body = man.near.body
+
+        -- Further off only what grows at the walls is there, and it gives way to nobody but who lies.
+        if body.prone == 0 and (body.at - eye.from).Magnitude > (NEAR + 3) * METRE {
+            continue
+        }
+
         let wide = math.lerp(TREAD * (1 + 0.4 * body.crouch), LYING, body.prone)
         tread(body.at, body.at - ahead_of(body.along) * (LEGS * body.prone * METRE), wide, body.prone, dt)
         tread(body.at, body.at + ahead_of(body.yaw) * (ELBOWS * body.prone * METRE), wide, body.prone, dt)
     }
 
-    trodden.retain(|tuft| tuft.trod and rises(tuft, dt))
-    blow()
+    trodden.retain(|tuft| tuft.trod and rises(tuft, eye, dt))
+    blow(eye)
 }
 
 -- How a trodden one stands: lower, a little over to one side, and its foot in the ground.
@@ -303,14 +328,21 @@ client fn shrunk(tuft: Tuft) -> number {
 }
 
 -- One that was trodden gets up a little. `false` when it stands again.
-client fn rises(tuft: Tuft, dt: number) -> bool {
-    let one = tuft.one
-    let from = shape(one.name) ?? return false
-    let size = one.size * Vector3(1, shrunk(tuft), 1)
-    tuft.part.Size = from.Size * size
-    tuft.rest = place_of(from, Stood(name: one.name, at: one.at, size: size)) - tuft.foot
-    tuft.part.CFrame = leaning(tuft, tuft.wind)
+client fn rises(tuft: Tuft, eye: Eye, dt: number) -> bool {
+    let (down, flat) = tuft.shows
+    let gone = (math.abs(tuft.down - down) + math.abs(tuft.flat - flat)) * tuft.high
     tuft.trod = tuft.down > 0
+
+    if not tuft.trod or gone * (if is_seen(tuft, eye) { eye.size(tuft.foot) } else { UNSEEN }) > MOVES {
+        let one = tuft.one
+        let from = shape(one.name) ?? return false
+        let size = one.size * Vector3(1, shrunk(tuft), 1)
+        tuft.part.Size = from.Size * size
+        tuft.rest = place_of(from, Stood(name: one.name, at: one.at, size: size)) - tuft.foot
+        tuft.part.CFrame = leaning(tuft, tuft.wind)
+        tuft.shows = (tuft.down, tuft.flat)
+    }
+
     tuft.down = math.max(tuft.down - (if tuft.down > STAYS { SPRINGS } else { RISES }) * dt, 0)
     tuft.flat = math.max(tuft.flat - SPRINGS * dt, 0)
     tuft.trod
@@ -338,47 +370,61 @@ let LEANS = 0.035
 let SWINGS = 0.5
 let SWINGS_A_SECOND = 1.1
 
--- What is farther than so many metres moves in every other frame.
+-- How fast that turns a tuft at most, in radians a second where it blows as hard as 1, and how long one waits at most.
+let TURNS = 0.2
+let WAITS = 0.25
+
+-- With less short grass, what is farther than so many metres doesn't move.
 let CLOSE = 8
 
-client var turn = 0
 client let parts: [Instance] = []
 client let frames: [CFrame] = []
 
--- How grass leans at a place, for an eye that hears the wind's gusts as they pass it.
-fn wind_at(foot: Vector3, eye: Vector3, swings: number, now: number) -> Vector3 {
+-- How grass leans at a place, for an eye that hears the wind's gusts as they pass it, and how hard it blows there.
+fn wind_at(foot: Vector3, eye: Vector3, swings: number, now: number) -> (Vector3, number) {
     let later = (foot - eye).Dot(WIND) / (GUST * METRE)
     let force = math.max(blows(now - later), 0.1) ^ 2
     let swing = math.sin(now * SWINGS_A_SECOND * 2 * math.pi - later * 2 + swings * 0.35) + 0.4 * math.sin(now * SWINGS_A_SECOND * 4.6 + swings)
-    WIND * (LEANS * force * (1 + SWINGS * swing)) + WIND.Cross(Vector3.yAxis) * (LEANS * force * 0.25 * math.sin(now * 5.1 + swings))
+    (WIND * (LEANS * force * (1 + SWINGS * swing)) + WIND.Cross(Vector3.yAxis) * (LEANS * force * 0.25 * math.sin(now * 5.1 + swings)), force)
 }
 
-client fn blow() {
+-- For how long a tuft so high can keep its lean before somebody could tell, at so many pixels a metre.
+fn keeps(force: number, high: number, pixels: number) -> number {
+    math.min(MOVES / (TURNS * force * high * pixels), WAITS)
+}
+
+client fn blow(eye: Eye) {
     if GuiService.ReducedMotionEnabled {
         return
     }
 
-    let view = workspace.CurrentCamera?.CFrame ?? return
     let now = os.clock()
     let reach = (if short_within < NEAR { CLOSE } else { NEAR }) * METRE
-    turn += 1
     parts.clear()
     frames.clear()
 
-    for (i, tuft) in tall.enumerate() {
-        let off = tuft.foot - view.Position
-        let far = off.Magnitude
-
-        if far > reach or off.Dot(view.LookVector) < -METRE or (far > CLOSE * METRE and (i + turn) % 2 == 0) {
+    for tuft in tall {
+        if tuft.next > now {
             continue
         }
 
-        tuft.wind = wind_at(tuft.foot, view.Position, tuft.swings, now)
+        let to = tuft.foot - eye.from
+        let far = to.Magnitude
+
+        if far > reach or to.Dot(eye.ahead) < far * eye.corner - METRE {
+            continue
+        }
+
+        let (wind, force) = wind_at(tuft.foot, eye.from, tuft.swings, now)
+        tuft.wind = wind
+        tuft.next = now + keeps(force, tuft.high, eye.size(tuft.foot))
         parts.push(tuft.part)
-        frames.push(leaning(tuft, tuft.wind))
+        frames.push(leaning(tuft, wind))
     }
 
-    workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
+    if parts.len() > 0 {
+        workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
+    }
 }
 
 test("grass lies flat beside the elbows of somebody who lies in it, and away from their eyes") {
@@ -424,13 +470,31 @@ test("a gust comes to the farther grass later, leans it with the wind, and never
     expect(math.abs(strongest(WIND * 10 * METRE) - strongest(eye) - 10 / GUST) < 0.1)
 
     for i in 0..2000 {
-        let lean = wind_at(eye, eye, 1, i / 30)
+        let (lean, _) = wind_at(eye, eye, 1, i / 30)
         most = math.max(most, lean.Magnitude)
         expect(lean.Dot(WIND) > -0.02)
     }
 
     print("at most {math.deg(most)} degrees")
     expect(most > math.rad(5) and most < math.rad(20))
+}
+
+test("grass that waits for its next lean is never further off than nobody can tell") {
+    let high = 0.5
+    var most = 0.0
+
+    -- Close by, further off, and as far as grass moves on a small screen.
+    for pixels in [200, 60, 20] {
+        for i in 0..5000 {
+            let now = i / 7
+            let (lean, force) = wind_at(Vector3.zero, Vector3.zero, i % 6, now)
+            let (next, _) = wind_at(Vector3.zero, Vector3.zero, i % 6, now + keeps(force, high, pixels))
+            most = math.max(most, (next - lean).Magnitude * high * pixels)
+        }
+    }
+
+    print("at most {most} pixels")
+    expect(most < MOVES * 1.1)
 }
 
 -- How high the first plant at a wall's foot is, of its own height, while somebody lies on it, three

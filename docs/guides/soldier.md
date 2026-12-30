@@ -638,6 +638,7 @@ client fn draw_me(near: Near, eye: CFrame, feet: Vector3, dt: number) {
 
 - The model is the same soldier with two meshes: `MeshMine`, without head and hands, and `MeshShell`, a closed head that only the shadow shows ([why](traps.md#your-own-head-is-in-the-way-or-your-shadow-has-none)).
 - The gun stays where the hand holds it, for the shots leave there. The arms reach for it, and the chest hangs from the eye.
+- `draw_own` lays the hands once more, where the body has them. So call `hand.hold_up` with `worn: true`, which leaves out its own: once a frame is enough.
 - Who falls takes the rifle along. `draw_own` gives the pose, and its fifth joint is the head, for a camera that falls too.
 
 ## A ground of your own

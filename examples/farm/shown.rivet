@@ -76,7 +76,7 @@ client fn draw_me(hand: Hand, dt: number) {
     }
 
     let rifle = man.own().rifle
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free)
+    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free, worn: true)
     let pose = wear(man.near.side, Stance(feet: stands_at, near: shown.person(), how: numbers.man), eye, dt) ?? return
 
     if fallen(man.near) {
