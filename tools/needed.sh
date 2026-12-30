@@ -29,7 +29,11 @@ games="$pages|^examples/|^kits/|^tests/(cases|cheat)/"
 
 case "$1" in
     # Of the many small tests, only those that read a game or a page.
-    others) beyond "$games" || echo "ONLY_READERS=1" ;;
+    others)
+        beyond "$games" || echo "ONLY_READERS=1"
+        # Their machine has nothing to do for a page.
+        beyond "$pages" || echo "EDITOR_HERE=1"
+        ;;
     cases | cheats | games)
         if ! beyond "$pages"; then
             echo "SKIP=1"

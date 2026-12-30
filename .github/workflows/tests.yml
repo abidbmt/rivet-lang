@@ -161,7 +161,8 @@ jobs:
       - name: The games, played by cheaters and at random
         if: env.SKIP == '' && matrix.part == 'cheats'
         working-directory: compiler
-        run: cargo test --test ${{ matrix.share == '1/2' && 'cheat' || 'plays' }}
+        # The first ends early in a pull request, so the editor's tests are with it.
+        run: cargo test ${{ matrix.share == '1/2' && '--test cheat --test lsp' || '--test plays' }}
 
       - name: The case tests
         if: env.SKIP == '' && matrix.part == 'cases'
@@ -228,7 +229,10 @@ jobs:
           if [ -n "$ONLY_READERS" ]; then
             files=$(grep -l -E 'examples|docs|\.md|site/|ports|tests/cases' tests/*.rs)
           fi
-          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|plays|act_at_once|car|random|saving|sector|servers|ways|worlds' | sed 's|^|--test |')
+          elsewhere='cases|cheat|plays|act_at_once|car|random|saving|sector|servers|ways|worlds'
+          # The editor's are with the cheaters, but for a page, when that machine has nothing to do.
+          if [ -z "$EDITOR_HERE" ]; then elsewhere="$elsewhere|lsp"; fi
+          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E "$elsewhere" | sed 's|^|--test |')
           sh ../tools/at-once.sh 3 --lib --bins $others
           cargo test --doc
 

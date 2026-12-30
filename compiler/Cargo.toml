@@ -19,5 +19,9 @@ path = "src/main.rs"
 [profile.dev]
 opt-level = 1
 
+# For every day: after a change it builds in 7 to 21 seconds, not in 127, and what it builds takes a sixth longer over a
+# game. What is released is built the slow way, by release.yml's own settings.
 [profile.release]
 debug = 1
+incremental = true
+lto = "off"

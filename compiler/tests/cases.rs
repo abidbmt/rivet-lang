@@ -147,6 +147,12 @@ fn analyzed(dir: &Path) -> String {
         .filter(|p| p.extension().is_some_and(|x| x == "luau"))
         .collect();
     files.sort();
+    // One of five has the same Luau at both levels, but for the line that names the level.
+    let mut seen = std::collections::HashSet::new();
+    files.retain(|f| {
+        let text = std::fs::read_to_string(f).unwrap();
+        seen.insert(text.replacen("at -O0.", "at -O1.", 1))
+    });
     // RIVET_CASES may pick only cases that write no Luau.
     if files.is_empty() && std::env::var_os("RIVET_CASES").is_some() {
         return String::new();
@@ -287,19 +293,40 @@ struct Outcome {
     /// The client's module, for a program with a client part. It is only
     /// compiled.
     client: Option<String>,
-    /// Its warnings, as `rivet check` shows them.
-    warnings: String,
     /// Whether it holds a `test`.
     tests: bool,
 }
 
+type AtEachLevel = Vec<(Level, Result<Outcome, String>)>;
+
+/// One file at every level, and its warnings, as `rivet check` shows them.
+fn outcomes(path: &Path, scratch: &Path) -> (AtEachLevel, String) {
+    let all = |e: String| Level::ALL.map(|l| (l, Err(e.clone()))).into();
+    let file = match loaded(path) {
+        Ok(file) => file,
+        Err(e) => return (all(e), String::new()),
+    };
+    let checked = match rivet::Checked::new(&file) {
+        Ok(checked) => checked,
+        Err(d) => return (all(rivet::diag::render_all(&d, &file)), String::new()),
+    };
+    let at = |level| (level, outcome(path, &file, &checked, level, scratch));
+    let warnings = rivet::diag::render_all(&checked.warnings(), &file);
+    (Level::ALL.map(at).into(), warnings)
+}
+
 /// Compiles and runs one file at one level, or gives its errors. A program
 /// that uses Roblox is not run, but its Luau must compile in Luau's compiler.
-fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String> {
-    let file = loaded(path)?;
-    let sides =
-        rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
-    let warnings = rivet::diag::render_all(&sides.warnings, &file);
+fn outcome(
+    path: &Path,
+    file: &SourceFile,
+    checked: &rivet::Checked,
+    level: Level,
+    scratch: &Path,
+) -> Result<Outcome, String> {
+    let sides = checked
+        .sides(level, true)
+        .map_err(|d| rivet::diag::render_all(&d, file))?;
     let tests = file.text.lines().any(|l| l.starts_with("test("));
     let luau = sides.server;
     let stem = path.file_stem().unwrap().to_string_lossy();
@@ -350,7 +377,6 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
             native: None,
             luau: luau.text,
             client,
-            warnings,
             tests,
         });
     }
@@ -390,7 +416,6 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         native: (level == Level::O1).then(|| run(Some("--codegen"))),
         luau: luau.text,
         client,
-        warnings,
         tests,
     })
 }
@@ -569,10 +594,7 @@ fn cases_print_what_they_should_at_every_level() {
     assert!(!all.is_empty());
     let (_, mut failures) = on_all(&all, |path, failures| {
         let err_file = path.with_extension("err");
-        let results: Vec<_> = Level::ALL
-            .iter()
-            .map(|&l| (l, outcome(path, l, &scratch)))
-            .collect();
+        let (results, warnings) = outcomes(path, &scratch);
         if err_file.exists() {
             for (level, r) in &results {
                 match r {
@@ -604,7 +626,6 @@ fn cases_print_what_they_should_at_every_level() {
                     native,
                     luau,
                     client,
-                    warnings,
                     tests,
                 }) => {
                     if *level == Level::O1 {
@@ -620,7 +641,7 @@ fn cases_print_what_they_should_at_every_level() {
                             if warnings.is_empty() && std::env::var_os("RIVET_ACCEPT").is_some() {
                                 std::fs::remove_file(&warn_file).unwrap();
                             } else {
-                                expect(&warn_file, warnings, failures, "warnings");
+                                expect(&warn_file, &warnings, failures, "warnings");
                             }
                         }
                     }
@@ -701,13 +722,24 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         if !shared && !ours(0) {
             return false;
         }
+        let file = loaded(path).unwrap();
+        let checked = match rivet::Checked::new(&file) {
+            Ok(checked) => checked,
+            Err(d) => {
+                failures.push(format!(
+                    "{}: did not compile:\n{}",
+                    path.display(),
+                    rivet::diag::render_all(&d, &file)
+                ));
+                return false;
+            }
+        };
         let mut first: Option<(String, Vec<Option<String>>)> = None;
         for &level in &Level::ALL {
             let Some(patience) = runs_at(path, level) else {
                 continue;
             };
-            let file = loaded(path).unwrap();
-            let mut plan = match rivet::plan_tests(&file, level, false) {
+            let mut plan = match checked.tests(level, false, None) {
                 Ok(Some(p)) => p,
                 Ok(None) => break,
                 Err(d) => {
@@ -753,7 +785,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             };
             let on = plan.roblox.as_ref().map(|(module, names)| {
                 // Each player who joins has the client's program running too.
-                let client = rivet::compile_test_sides(&file, level).ok().unwrap().client;
+                let client = checked.sides(level, false).ok().unwrap().client;
                 let fns = plan.program.fns.iter();
                 let tests: Vec<&String> = fns.filter_map(|f| f.test.as_ref()).collect();
                 let ours = |i: usize| ours(tests.iter().position(|&t| *t == names[i]).unwrap());
@@ -870,6 +902,10 @@ fn benches_report_their_timings() {
             continue;
         }
         let file = loaded(&path).unwrap();
+        // Most have none, and are not compiled to learn it.
+        if !file.text.contains("bench") {
+            continue;
+        }
         let Ok(Some(plan)) = rivet::plan_tests(&file, Level::O1, false) else {
             continue;
         };
@@ -927,9 +963,15 @@ fn stories_show_their_screens() {
             return false;
         }
         let file = loaded(path).unwrap();
+        if !file.text.contains("story") {
+            return false;
+        }
+        let Ok(checked) = rivet::Checked::new(&file) else {
+            return false;
+        };
         let mut reports = Vec::new();
         for level in [Level::O0, Level::O1] {
-            let Ok(Some((module, names))) = rivet::compile_stories(&file, level, None) else {
+            let Ok(Some((module, names))) = checked.stories(level, None) else {
                 break;
             };
             let drawn = level == Level::O1;

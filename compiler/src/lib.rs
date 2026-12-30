@@ -313,35 +313,7 @@ pub fn compile_stories(
     level: Level,
     only: Option<&str>,
 ) -> Result<Option<(luau::Luau, Vec<String>)>, Vec<Diagnostic>> {
-    deep(|| {
-        roblox::with(file.api().as_deref(), || {
-            let (mut program, _) = checked(file)?;
-            if let Some(only) = only {
-                tests::keep_stories(&mut program, only);
-            }
-            if program.stories.is_empty() {
-                return Ok(None);
-            }
-            let program = on_client::left_out(&program).unwrap_or(program);
-            let (program, storage) = optimize::optimize(program, level);
-            let header = format!(
-                "-- Written by Rivet from {}'s stories at {}. Edit the Rivet file, not this one.",
-                file.name,
-                level.name()
-            );
-            let mut module = luau::write_stories(&program, &storage, file, &header);
-            if let Some(p) = &file.packages {
-                module.beside = p.layout.test_files.clone();
-            }
-            past_limits(std::iter::once(&mut module))?;
-            let names = program
-                .stories
-                .iter()
-                .filter_map(|&f| program.fns[f as usize].test.clone())
-                .collect();
-            Ok(Some((module, names)))
-        })
-    })
+    Checked::new(file)?.stories(level, only)
 }
 
 /// A REPL session's program at `-O0`, the Rivet as written, and its
@@ -563,20 +535,117 @@ pub fn plan_tests_of(
     coverage: bool,
     only: Option<&str>,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    deep(|| {
-        roblox::with(file.api().as_deref(), || {
-            plan_tests_now(file, level, coverage, only)
-        })
-    })
+    Checked::new(file)?.tests(level, coverage, only)
 }
 
-fn plan_tests_now(
+/// A program without mistakes, read and checked once for all that is made of it. `rivet test` checked a game three times
+/// side by side, for its stories, its tests and its players, which was half of what one test took.
+pub struct Checked<'a> {
+    file: &'a SourceFile,
+    found: Found,
+    /// The program that was found, as every later stage reads it.
+    program: typed::Program,
+}
+
+impl<'a> Checked<'a> {
+    pub fn new(file: &'a SourceFile) -> Result<Checked<'a>, Vec<Diagnostic>> {
+        let found = in_deep(file, || Found::new(file))?;
+        let program = in_deep(file, || ready(found.program.clone(), file));
+        Ok(Checked {
+            file,
+            found,
+            program,
+        })
+    }
+
+    /// `compile_stories`.
+    pub fn stories(
+        &self,
+        level: Level,
+        only: Option<&str>,
+    ) -> Result<Option<(luau::Luau, Vec<String>)>, Vec<Diagnostic>> {
+        if self.program.stories.is_empty() {
+            return Ok(None);
+        }
+        in_deep(self.file, || {
+            stories_of(self.program.clone(), self.file, level, only)
+        })
+    }
+
+    /// `plan_tests_of`.
+    pub fn tests(
+        &self,
+        level: Level,
+        coverage: bool,
+        only: Option<&str>,
+    ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
+        in_deep(self.file, || {
+            let (plan, warnings) = both(
+                || tests_of(self.program.clone(), self.file, level, coverage, only),
+                || self.found.warnings(self.file),
+            );
+            Ok(plan?.map(|p| TestPlan { warnings, ..p }))
+        })
+    }
+
+    /// `compile_sides`, or `compile_test_sides` when it isn't `live`, with no warnings in it.
+    pub fn sides(&self, level: Level, live: bool) -> Result<Sides, Vec<Diagnostic>> {
+        in_deep(self.file, || {
+            written(self.program.clone(), self.file, level, live)
+        })
+    }
+
+    /// What the lints found, the same at every level.
+    pub fn warnings(&self) -> Vec<Diagnostic> {
+        in_deep(self.file, || self.found.warnings(self.file))
+    }
+}
+
+/// `f` with room for code nested deep, where Roblox is as the file's packages have it.
+fn in_deep<T: Send>(file: &SourceFile, f: impl FnOnce() -> T + Send) -> T {
+    deep(|| roblox::with(file.api().as_deref(), f))
+}
+
+fn stories_of(
+    mut program: typed::Program,
+    file: &SourceFile,
+    level: Level,
+    only: Option<&str>,
+) -> Result<Option<(luau::Luau, Vec<String>)>, Vec<Diagnostic>> {
+    if let Some(only) = only {
+        tests::keep_stories(&mut program, only);
+    }
+    if program.stories.is_empty() {
+        return Ok(None);
+    }
+    let program = on_client::left_out(&program).unwrap_or(program);
+    let (program, storage) = optimize::optimize(program, level);
+    let header = format!(
+        "-- Written by Rivet from {}'s stories at {}. Edit the Rivet file, not this one.",
+        file.name,
+        level.name()
+    );
+    let mut module = luau::write_stories(&program, &storage, file, &header);
+    if let Some(p) = &file.packages {
+        module.beside = p.layout.test_files.clone();
+    }
+    past_limits(std::iter::once(&mut module))?;
+    let names = program
+        .stories
+        .iter()
+        .filter_map(|&f| program.fns[f as usize].test.clone())
+        .collect();
+    Ok(Some((module, names)))
+}
+
+/// A program's tests, its warnings still to come.
+fn tests_of(
+    mut program: typed::Program,
     file: &SourceFile,
     level: Level,
     coverage: bool,
     only: Option<&str>,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    let (mut program, warnings) = checked(file)?;
     if let Some(only) = only {
         tests::keep_only(&mut program, file, only);
     }
@@ -642,7 +711,7 @@ fn plan_tests_now(
         reach,
         off,
         roblox,
-        warnings,
+        warnings: Vec::new(),
         models,
     }))
 }

@@ -1136,10 +1136,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         read(path)
     };
     let out = file.and_then(|f| {
+        let checked = rivet::Checked::new(&f).map_err(|d| rivet::diag::render_all(&d, &f))?;
         // Each story is shown once, so one that stops fails like a test.
         let only = run.only.as_deref();
         let show_stories = || -> Result<Vec<rivet::tests::Outcome>, String> {
-            let compiled = rivet::compile_stories(&f, level, only)
+            let compiled = checked
+                .stories(level, only)
                 .map_err(|d| rivet::diag::render_all(&d, &f))?;
             let Some((module, names)) = compiled else {
                 return Ok(Vec::new());
@@ -1158,12 +1160,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             };
             Ok(shown.into_iter().map(outcome).collect())
         };
-        // The stories, the tests and the players' side are each compiled for
+        // The stories, the tests and the players' side are each written for
         // themselves, side by side: one test of a big game waited for all three.
         let (stories, plan, client) = std::thread::scope(|s| {
             let stories = s.spawn(show_stories);
-            let client = s.spawn(|| rivet::compile_test_sides(&f, level).map(|s| s.client));
-            let plan = rivet::plan_tests_of(&f, level, coverage, only);
+            let client = s.spawn(|| checked.sides(level, false).map(|s| s.client));
+            let plan = checked.tests(level, coverage, only);
             let ended = "the compiler doesn't panic";
             (
                 stories.join().expect(ended),
