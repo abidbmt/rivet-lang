@@ -346,8 +346,9 @@ fn of_file(bumps: Option<&RgbaImage>, rough: Option<&RgbaImage>, metal: f32) -> 
     })
 }
 
-/// Bumps, how rough and how much of a metal, in one picture.
+/// Bumps, how rough and how much of a metal, in one picture. What has no bumps is no metal, whatever its picture says.
 fn packed([bumps, rough, metal]: [Option<RgbaImage>; 3]) -> RgbaImage {
+    let metal = metal.filter(|_| bumps.is_some());
     let [bumps, rough, metal] = [bumps, rough, metal].map(|p| p.map(sized));
     RgbaImage::from_fn(crate::stack::LONG, crate::stack::LONG, |x, y| {
         let of = |p: &Option<RgbaImage>, k: usize, usual: u8| {

@@ -228,7 +228,8 @@ fn left_of(far: f32) -> f32 {
 
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32) -> vec3f {
   let rough = abs(shine);
-  // A metal is one only as far as the game lets things mirror the sky.
+  // A metal gives back its color in place of a matt thing's light only as far as the game lets things mirror the sky. The
+  // sky itself it mirrors as a whole metal does: measured on a road's gravel at 0.4.
   let metal = metals * W.more.w;
   let f0 = mix(vec3f(0.04), base, metal);
   let matt = base * (1.0 - metal);
@@ -243,7 +244,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
   let share = thrown_back(rough, nv);
-  let mirrored = f0 * share.x + share.y;
+  let mirrored = mix(vec3f(0.04), base, metals) * share.x + share.y;
   c += mirrored * sky_at(turned, rough * 8.0) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
