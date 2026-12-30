@@ -92,6 +92,21 @@ index cc7dce3..c0b26f8 100644
              status = luau_load(ML, chunkname, bytecode.data(), bytecode.size(), 0);
          }
      }
+diff --git a/Compiler/src/Compiler.cpp b/Compiler/src/Compiler.cpp
+index baddf30..8a56da7 100644
+--- a/Compiler/src/Compiler.cpp
++++ b/Compiler/src/Compiler.cpp
+@@ -5411,7 +5411,9 @@ struct Compiler
+             if (LuauBytecodeType* recordedTy = localTypes.find(astLocal))
+                 ty = *recordedTy;
+ 
+-            bytecode.pushLocalTypeInfo(ty, l->reg, l->allocpc, endpc);
++            // Rivet: from where it holds its value. While that is worked out the register can hold a table, and native code that
++            // was told of a vector there gave up at that line each time.
++            bytecode.pushLocalTypeInfo(ty, l->reg, l->debugpc, endpc);
+         }
+     }
+ 
 diff --git a/VM/src/laux.cpp b/VM/src/laux.cpp
 index 0839d92..3f35fc3 100644
 --- a/VM/src/laux.cpp

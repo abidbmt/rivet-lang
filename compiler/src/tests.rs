@@ -1032,6 +1032,17 @@ pub fn absolute(luau: &Path) -> std::path::PathBuf {
     }
 }
 
+/// Luau for a game's test, with its memory in pages of 2 MB where Linux's C library can ask for them: a large game's things
+/// lie spread over 500 MB, and a test of it takes a fifteenth less time (measured 30 December 2026). Elsewhere the word
+/// means nothing.
+pub fn luau(path: &Path) -> Command {
+    let mut command = Command::new(absolute(path));
+    if std::env::var_os("GLIBC_TUNABLES").is_none() {
+        command.env("GLIBC_TUNABLES", "glibc.malloc.hugetlb=1");
+    }
+    command
+}
+
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Each test's outcome, and with a folder to count in, how many times each
