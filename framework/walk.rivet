@@ -309,6 +309,10 @@ pub struct Walker {
     @sent(never)
     pushed: number = 0
 
+    -- And how far up it has turned it for good, in radians: what the hands have since pulled down again.
+    @sent(never)
+    lifted: number = 0
+
     -- Where they look, if anything came of the hands. The legs go by it.
     fn look(self, hands: WalkHands) {
         if hands.there {
@@ -335,7 +339,7 @@ pub struct Walker {
 
     -- How a crawl goes at this moment. `way` is how much to the right and ahead of the look, or it is taken from the speed.
     fn crawl(self, way: Vector3? = nil) -> Crawl {
-        crawl_of(self.stride, way ?? Vector3(self.velocity.Dot(right_of(self.yaw)), self.velocity.Dot(ahead_of(self.yaw)), 0), self.yaw - self.along)
+        crawl_of(self.stride, way ?? Vector3(self.velocity.Dot(right_of(self.yaw)), self.velocity.Dot(ahead_of(self.yaw)), 0), shorter(self.yaw - self.along))
     }
 
     -- Whether the hands ask for a run and the body can.
@@ -388,7 +392,7 @@ pub fn sunk(prone: number) -> number {
 }
 
 -- An angle in radians, by the shorter way round.
-fn shorter(turn: number) -> number {
+pub fn shorter(turn: number) -> number {
     (turn + math.pi) % (2 * math.pi) - math.pi
 }
 
@@ -539,7 +543,7 @@ fn over_edge[G: Ground](body: Walker, ground: G, hands: WalkHands, lean: number,
     let kneels = stands - how.crouch_down
 
     -- Where he looks, and not where a shot throws the barrel: he doesn't bob while he fires.
-    let climbs = math.tan(if hands.there { hands.pitch } else { body.pitch })
+    let climbs = math.tan(if hands.there { hands.pitch + body.lifted } else { body.pitch })
     let high = edge_high(body, ground, climbs, lean, 0.04, how) ?? return 0
     let most = stands + how.over_edge / 3
 

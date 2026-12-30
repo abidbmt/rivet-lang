@@ -9,7 +9,7 @@ use rivet.walk.{Limits, WalkHands, Walker, Walking, walk}
 
 let how = Handling(
     walking: Walking(eye_prone: 0.4, lie_off: 1),
-    gun: Gun(lying_move: Vector3(-0.1, 0.1, 0.05)),
+    gun: Gun(lying_move: Vector3(-0.1, 0.1, 0.3)),
 )
 
 let HIPS = 1

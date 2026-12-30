@@ -1,8 +1,9 @@
+use rivet.act.{RATE}
 use rivet.boxes.{Boxes}
 use rivet.figure.{Drawn, Pose, draw_body}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
-use rivet.rifle.{Handling}
+use rivet.rifle.{Handling, Rifle, RifleHands, handle}
 use rivet.walk.{Limits, WalkHands, Walking, walk}
 
 -- Who crouches behind a wall and aims comes up over it as far as the shot needs, and down again when they let go.
@@ -66,6 +67,33 @@ test("he comes up over the wall just far enough, and down again") {
 test("who looks down over the wall comes up further") {
     let (aims, _) = eyes(behind(1.15), WalkHands(there: true, crouch: true, pitch: math.rad(-10)))
     expect(aims > 1.4 and aims < 1.5)
+}
+
+test("who has fired a lot and held the muzzle down comes up over the wall all the same") {
+    let field = behind(1.15)
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(how.shooting)
+    rifle.single = false
+    let legs = WalkHands(there: true, crouch: true)
+    let hands = RifleHands()
+    var aims = 0.0
+
+    for tick in 1..math.floor(8 * RATE) {
+        let now = tick / RATE
+        hands.trigger = now > 1 and now < 4
+        legs.aim = now > 5
+
+        -- The look stays level: the hands pull down what the shots push up.
+        legs.pitch -= near.body.pitch * 0.3
+        walk(near.body, field, legs, how.walking, Limits())
+        let _ = handle(rifle, field, near.body, near.arms, legs, hands, how, Limits(), 1, tick)
+        aims = eye_of(near)
+    }
+
+    print("the hands are {math.deg(legs.pitch)} degrees down, and the eye is {aims} metres up")
+    expect(math.deg(legs.pitch) < -10)
+    expect(math.abs(aims - 1.28) < 0.03)
 }
 
 test("who looks steeply down stays up, and on open ground on the knee") {

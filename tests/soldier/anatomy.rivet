@@ -1,0 +1,115 @@
+use rivet.act.{RATE}
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Gun, Handling, MIDDLE, Rifle, RifleHands, handle}
+use rivet.skeleton.{ARM_AT, COLLAR_AT, mirrored}
+use rivet.walk.{Limits, WalkHands, Walking, walk}
+
+-- What a body can't do: a shoulder out of its joint, a straight arm that holds a rifle, a stock an arm's length from the
+-- shoulder. Measured in every step of each movement, so also between two of them.
+
+let how = Handling(
+    walking: Walking(run_speed: 4.8, over_edge: 0.13, eye_prone: 0.4, lie_off: 1),
+    gun: Gun(lying_move: Vector3(-0.1, 0.1, 0.3)),
+)
+
+let CHEST = 3
+let LEFT_SHOULDER = 7
+let RIGHT_SHOULDER = 11
+
+-- The most that was seen: how far each shoulder is off where the chest has it, in centimetres, how far each elbow is
+-- stretched, in degrees, and how far the stock is from the right shoulder, in centimetres.
+struct Most {
+    left: number = 0
+    right: number = 0
+    left_elbow: number = 0
+    right_elbow: number = 0
+    stock: number = 0
+}
+
+fn moved(seconds: number, from: number, legs: fn(number) -> WalkHands, wall: number = 0) -> Most {
+    let ground: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+
+    if wall > 0 {
+        ground.box(0, 0, -0.9, wide: 6, high: wall, deep: 0.4, stuff: "wall")
+    }
+
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(how.shooting)
+    let holds = RifleHands()
+    let figure = Drawn()
+    let most = Most()
+
+    for tick in 1..math.floor(seconds * RATE) {
+        let asks = legs(tick / RATE)
+        asks.there = true
+        walk(near.body, ground, asks, how.walking, Limits())
+        let _ = handle(rifle, ground, near.body, near.arms, asks, holds, how, Limits(), 1, tick)
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / RATE)
+
+        if tick / RATE < from {
+            continue
+        }
+
+        let at = |joint: int| pose.joints[joint].Position
+        let off = |shoulder: int, side: number| (at(shoulder) - pose.joints[CHEST] * mirrored(COLLAR_AT + ARM_AT, side)).Magnitude / METRE * 100
+        let bent = |shoulder: int| math.deg((at(shoulder) - at(shoulder + 1)).Angle(at(shoulder + 2) - at(shoulder + 1)))
+        most.left = math.max(most.left, off(LEFT_SHOULDER, -1))
+        most.right = math.max(most.right, off(RIGHT_SHOULDER, 1))
+        most.left_elbow = math.max(most.left_elbow, bent(LEFT_SHOULDER))
+        most.right_elbow = math.max(most.right_elbow, bent(RIGHT_SHOULDER))
+        most.stock = math.max(most.stock, (pose.gun * MIDDLE * how.gun.shoulder - at(RIGHT_SHOULDER)).Magnitude / METRE * 100)
+    }
+
+    most
+}
+
+fn told(name: string, most: Most) {
+    print("{name}: shoulders {math.round(most.left)} and {math.round(most.right)} cm off, elbows {math.round(most.left_elbow)} and {math.round(most.right_elbow)} degrees, the stock {math.round(most.stock)} cm away")
+}
+
+test("on his feet and on the knee no shoulder leaves its joint, and the stock is at it") {
+    for (name, stock, legs) in [
+        ("stands", 15, WalkHands()),
+        ("walks", 15, WalkHands(walk: Vector2(0, 1))),
+        ("goes back", 15, WalkHands(walk: Vector2(0, -1))),
+        ("goes aside", 15, WalkHands(walk: Vector2(1, 0))),
+        ("aims", 15, WalkHands(aim: true)),
+        ("walks and aims", 16, WalkHands(walk: Vector2(0, 1), aim: true)),
+        ("runs", 34, WalkHands(walk: Vector2(0, 1), run: true)),
+        ("kneels", 22, WalkHands(crouch: true)),
+        ("kneels and aims", 15, WalkHands(crouch: true, aim: true)),
+        ("creeps", 23, WalkHands(crouch: true, walk: Vector2(0, 1))),
+    ] {
+        let most = moved(4, 1, |_| legs)
+        told(name, most)
+        expect(most.left < 8 and most.right < 12)
+        expect(most.left_elbow < 140 and most.right_elbow < 125)
+        expect(most.stock < stock)
+    }
+
+    let peeks = moved(4, 1, |_| WalkHands(crouch: true, aim: true), wall: 1.15)
+    told("comes up over a wall", peeks)
+    expect(peeks.left < 8 and peeks.right < 12 and peeks.stock < 15)
+}
+
+test("on the ground, and on the way there and back, no arm is stretched") {
+    let ways: [(string, number, fn(number) -> WalkHands)] = [
+        ("goes down and gets up", 1, |now| WalkHands(prone: now > 1 and now < 3.5)),
+        ("dives from a run", 2, |now| WalkHands(prone: now > 2, run: now < 2, walk: if now < 2 { Vector2(0, 1) } else { Vector2.zero })),
+        ("lies", 3, |_| WalkHands(prone: true)),
+        ("lies and aims", 3, |_| WalkHands(prone: true, aim: true)),
+        ("crawls", 3, |_| WalkHands(prone: true, walk: Vector2(0, 1))),
+    ]
+
+    for (name, from, legs) in ways {
+        let most = moved(6, from, legs)
+        told(name, most)
+        expect(most.left < 20 and most.right < 17)
+        expect(most.left_elbow < 140 and most.right_elbow < 130)
+        expect(most.stock < 52)
+    }
+}
