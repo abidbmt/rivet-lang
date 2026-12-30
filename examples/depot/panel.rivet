@@ -49,6 +49,28 @@ struct Sign {
     text: TextLabel
     bar: Frame
     plight: TextLabel
+    says: Says? = nil
+}
+
+-- All that a sign tells but its place. It changes a few times in a minute, and its place in every frame.
+struct Says {
+    to: Side
+    squad: Shown
+    picked: bool
+    men: int
+    shells: int
+    whole: int
+    pinned: int
+    plight: Plight
+    fights: bool
+}
+
+client fn says_same(sign: Sign, squad: Shown, picked: bool) -> bool {
+    let says = sign.says ?? return false
+
+    says.to == my_side and says.squad == squad and says.picked == picked and says.men == squad.men.len() and says.shells == squad.shells
+        and says.whole == squad.whole and says.pinned == squad.pinned and says.plight == squad.plight
+        and says.fights == (squad.foe != 0)
 }
 
 client let signs = ScreenGui(Name: "Signs over squads", IgnoreGuiInset: true, ResetOnSpawn: false, DisplayOrder: -2)
@@ -107,6 +129,12 @@ pub client fn plight_of(squad: Shown) -> (string, Color3) {
 client fn draw_sign(sign: Sign, squad: Shown, at: Vector3, picked: bool) {
     let frame = sign.frame
     frame.Position = UDim2.fromOffset(at.X, at.Y)
+
+    if says_same(sign, squad, picked) {
+        return
+    }
+
+    sign.says = Says(to: my_side, squad: squad, picked: picked, men: squad.men.len(), shells: squad.shells, whole: squad.whole, pinned: squad.pinned, plight: squad.plight, fights: squad.foe != 0)
     frame.BackgroundColor3 = side_color(squad.side).Lerp(Color3(0, 0, 0), 0.25)
     sign.edge.Enabled = picked
     sign.text.Text = text_of(squad)
