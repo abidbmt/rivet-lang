@@ -1,4 +1,4 @@
--- An Instance's attributes hold 1,024 bytes. Sixteen texts may be too long
+-- With Server Authority an Instance's attributes hold 1,024 bytes. Sixteen texts may be too long
 -- together, so who sets one that has no room is told which, and where.
 tag struct Page: Folder {
     line_1: string = ""
