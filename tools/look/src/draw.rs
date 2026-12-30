@@ -1,7 +1,7 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
 use crate::flies;
-use crate::scene::{Bar, Camera, Files, Lamp, Made, Part, Placed, Scene, Skin, linear, wide};
+use crate::scene::{BOTH, Bar, Camera, Files, Lamp, Made, Part, Placed, Scene, Skin, linear, wide};
 use crate::shapes::{self, Corner, Shape, Shapes};
 use crate::skies::{AIRED, WASHED, aired, light_around, of_the_template, turned, without_pictures};
 use crate::stack::{LONG, Stack, Worn, long_of, of_sky, sized, steps};
@@ -834,6 +834,17 @@ impl Drawer {
         self.shapes.insert(made.name, shape);
     }
 
+    /// Makes the shapes that show their faces from behind as well.
+    fn turn_shapes(&mut self, scene: &Scene) {
+        for name in scene.parts.values().map(|part| &part.shape) {
+            let one = name.strip_suffix(BOTH).and_then(|n| self.shapes.get(n));
+            if let Some(shape) = one.filter(|_| !self.shapes.contains_key(name)) {
+                let shape = shape.on_both_sides();
+                self.shapes.insert(name.clone(), shape);
+            }
+        }
+    }
+
     /// Puts the shapes that this scene shows for the first time where the card finds them: a game has far more of them than one
     /// sees.
     fn lay_shapes(&mut self, scene: &Scene) {
@@ -1054,6 +1065,7 @@ impl Drawer {
     pub fn ready(&mut self, scene: &mut Scene, camera: &Camera, wide: u32, high: u32) -> Ready {
         self.missing.clear();
         self.torn.clear();
+        self.turn_shapes(scene);
         self.fetch(scene);
         self.lay_shapes(scene);
         self.lay(scene);

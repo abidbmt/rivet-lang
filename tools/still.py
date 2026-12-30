@@ -249,8 +249,11 @@ def ours(game):
     os.environ["WATCH_STILL"] = "1"
     folder = watch.copy_of(os.path.abspath(game), None, max(six.stills) + 1)
     record = folder + ".seen"
+    # A game that no longer ran was drawn from the record of the run before it, and nobody was told.
+    if os.path.exists(record):
+        os.remove(record)
     said = watch.play_it(folder, record)
-    if sum(line.startswith("A\t") for line in open(record, errors="replace")) < len(six.stills):
+    if not os.path.exists(record) or sum(line.startswith("A\t") for line in open(record, errors="replace")) < len(six.stills):
         sys.exit("The game didn't run here to its last view:\n" + "\n".join(line for line in said.splitlines() if re.search(r"luau:|error|FAIL|attempt", line))[-3000:])
     with open(record + ".files", "w") as f:
         f.write(look.files(watch.homes(folder), watch.models(folder)))
@@ -355,7 +358,7 @@ def moment_of(mine, lines, pictures, out):
             waits[-1].append(rest)
         elif head in ("P", "J"):
             f = rest.split()
-            shape, mesh, material, name, casts, variant, mirrors, worn, paint = (kinds[f[0]] + [""])[:9]
+            shape, mesh, material, name, casts, variant, mirrors, worn, paint, both = (kinds[f[0]] + ["", ""])[:10]
             at, size, color, clear = " ".join(f[1:10]), " ".join(f[10:13]), " ".join(f[13:16]), f[16]
             if head == "J":
                 waits.append([mesh, at, size, color, dressed(worn), casts, clear])
@@ -367,7 +370,9 @@ def moment_of(mine, lines, pictures, out):
                     alone[f"there alone: {name}, made by the game"] += 1
                     continue
                 wears, drawn = best[1][9], best[1][4]
-            made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors] + [paint] * (paint != ""))
+            # A record from before 30 December doesn't say whether one sees a face from behind: the game's own code does.
+            both = both or str(int(any(f[4] == drawn and f[12:] == ["1"] for _, f in of_name[name])))
+            made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors, paint, both])
     out.write(sky or mine["sky"])
     if sky:
         mine = {**mine, "Y": lamps, "L": wires, "l": []}

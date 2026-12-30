@@ -480,6 +480,7 @@ const BIAS = 0.4;
 // What is wholly farther away than this has no shine of the sun on it: read off the racer's sea, whose pieces are 2,000 studs
 // wide. One that begins 816 studs off shines, one from 2,044 on doesn't, and the edge between them is seen as a line. The F-16's
 // sea is one piece 600 times as wide, and shines from 9,862 studs off: so it goes by how large a thing looks, too.
+// Metal is plain matter there, as well: read off the roofs of its hangars.
 const DULL = 1500.0;
 fn shines_at(q: One) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
@@ -545,7 +546,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       n = bumped(up, f.w, f.uv, g.rg * 2.0 - 1.0);
     }
   } else if (kind == 0) {
-    metal = q.mat.y;
+    metal = q.mat.y * shines_at(q);
   } else if (kind == 3) {
     return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, -v)), f.c.a);
   }

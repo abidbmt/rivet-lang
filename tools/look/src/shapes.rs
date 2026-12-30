@@ -31,6 +31,7 @@ pub struct Held {
     pub share: [f32; 4],
 }
 
+#[derive(Clone)]
 pub struct Shape {
     /// Three for each triangle, in a box one wide, high and deep.
     pub corners: Vec<Corner>,
@@ -52,6 +53,24 @@ pub struct Shape {
 }
 
 pub type Shapes = HashMap<String, Shape>;
+
+impl Shape {
+    /// The same with each triangle a second time, turned round.
+    pub fn on_both_sides(&self) -> Shape {
+        let mut both = self.clone();
+        for &[a, b, c] in self.corners.as_chunks::<3>().0 {
+            both.corners.extend([a, c, b].map(|c| Corner {
+                up: c.up.map(|n| -n),
+                ..c
+            }));
+        }
+        // A skin's bones are told for each corner.
+        for &[a, b, c] in self.held.as_chunks::<3>().0 {
+            both.held.extend([a, c, b]);
+        }
+        both
+    }
+}
 
 /// A simple shape. Each triangle is turned so that its outside is the side that its corners face.
 fn plain(mut corners: Vec<Corner>) -> Shape {

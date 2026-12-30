@@ -1,7 +1,7 @@
 # Why spots of a pair differ, as somebody saw it who looked at each in full size. The first row that fits counts.
 # Which view (evening 1, evening, or *)	whose dots, as a pattern	light, dark, color, shape or *	why
 evening 1	ValleyCloth	light	The hut's inside. Ours lets light of the sky into a dark room.
-evening 6	truck\|Glass|Apple2Far	*	The truck's window. Its glass is bluer in Roblox, since it mirrors more of the sky.
+evening 6	truck\|Glass|Apple2Far|Sacks|ValleyTurf \d*$|^made LeafyGrass ValleyTurf	*	The truck's window. Its glass is bluer in Roblox, since it mirrors more of the sky.
 evening	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
 road	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
 evening	^Built/kit\|Wall|^Grown/kit\|(Rough|Sward)|^Shapes/kit\|(SwardB|GrassA)	light	The foot of the wall. The soft shadow there reaches a little higher in Roblox.
@@ -20,6 +20,7 @@ farm	^Shapes/kit\|TreeLeaves	*	The crowns of trees. They are denser and have dar
 farm 6	Hedge|Sward|Nettles|Grass	dark	Leaves and grass between us and the sun. In Roblox they shine like silver, in ours they are matt.
 farm	Hedge|Sward|Nettles	dark	Leaves and grass between us and the sun. In Roblox they shine paler.
 farm	^Shapes/kit\|(Wall1|Wall2)	light	Stones close to the eye are a little too light where a shadow lies on them.
+farm	^Shapes/kit\|(Wall1|Wall2)	*	Stone. Its bumps catch the light a little otherwise.
 farm	MeshGun	light	The rifle in the shade is a little too light in ours.
 farm	HouseFront|House	*	The ivy and the hedge before the house are a little thinner, and the stones a little darker in ours.
 farm	Hedge|Nettles	*	Hedges. Their hollows are darker in Roblox, ours are more even.
@@ -45,6 +46,8 @@ flight	^Vapor	*	The clouds. In Roblox their shaded side is a little lighter and 
 flight	^Land	*	The islands. Their pictures are twice as large as ours holds, and white rocks shine a little brighter in Roblox.
 flight	^Hangar	*	The jet. Its lamps glow farther around themselves in Roblox, and the shade in the cockpit is a little lighter.
 road	truck	*	The truck. Its shaded side is a little lighter in Roblox.
+road	Wheel	*	The hollow of a wheel is darker in Roblox, and its dust greyer.
+road	Built/kit	*	Small things that somebody built. Their shaded side is a little lighter in Roblox.
 road	Glass	*	A window. What one sees through it is a little darker in Roblox.
 road	Leaves|Grounds/kit\|(Oak|Hedge|Wood|Apple|Low)	*	Trees and hedges. In Roblox light comes softly through their leaves, in ours the shaded side is darker.
 road	^Grown	*	Tall grass. In Roblox the blades are lighter in the shade.

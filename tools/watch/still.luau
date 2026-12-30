@@ -217,7 +217,7 @@ return function(put: (string) -> ())
 			shape = if file ~= "" then "Mesh" elseif under:IsA("SpecialMesh") then under.MeshType.Name else shape
 			wears = if file ~= "" and under.TextureId ~= "" then under else wears
 		end
-		local kind = table.concat({ shape, if file ~= "" then shapes[file] or file else mesh(part), part.Material.Name, part.Name, if part.CastShadow then "1" else "0", part.MaterialVariant, string.format("%.2f", part.Reflectance), worn(wears), under_paint(part, wears) }, "\t")
+		local kind = table.concat({ shape, if file ~= "" then shapes[file] or file else mesh(part), part.Material.Name, part.Name, if part.CastShadow then "1" else "0", part.MaterialVariant, string.format("%.2f", part.Reflectance), worn(wears), under_paint(part, wears), if part:IsA("MeshPart") and part.DoubleSided then "1" else "0" }, "\t")
 		if kinds[kind] == nil then
 			count += 1
 			kinds[kind] = count
