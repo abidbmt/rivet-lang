@@ -1,19 +1,20 @@
 diff --git a/CLI/src/Repl.cpp b/CLI/src/Repl.cpp
-index e23e15f..26ed78f 100644
+index e23e15f..cdd880d 100644
 --- a/CLI/src/Repl.cpp
 +++ b/CLI/src/Repl.cpp
-@@ -205,6 +205,10 @@ void* createCliRequireContext(lua_State* L)
+@@ -205,6 +205,11 @@ void* createCliRequireContext(lua_State* L)
      return ctx;
  }
  
 +extern "C" void rivet_natives(lua_State* L);
++std::string rivet_compiled(const std::string& source, const Luau::CompileOptions& options);
 +// What compiler/stand/src/lua.rs says of lua.h.
 +static_assert(LUA_TNIL == 0 && LUA_TNUMBER == 3 && LUA_TSTRING == 5 && LUA_GLOBALSINDEX == -10002 && LUA_VECTOR_SIZE == 3 && LUA_VECTOR_DOUBLE == 0);
 +
  void setupState(lua_State* L)
  {
      if (codegen)
-@@ -230,6 +234,8 @@ void setupState(lua_State* L)
+@@ -230,6 +235,8 @@ void setupState(lua_State* L)
  
      luaopen_require(L, requireConfigInit, createCliRequireContext(L));
  
@@ -22,3 +23,72 @@ index e23e15f..26ed78f 100644
      luaL_sandbox(L);
  }
  
+@@ -606,7 +613,7 @@ static bool runFile(const char* name, lua_State* GL, bool repl)
+ 
+     std::string chunkname = "@" + normalizePath(name);
+ 
+-    std::string bytecode = Luau::compile(*source, copts());
++    std::string bytecode = rivet_compiled(*source, copts());
+     int status = 0;
+ 
+     if (luau_load(L, chunkname.c_str(), bytecode.data(), bytecode.size(), 0) == 0)
+diff --git a/CLI/src/ReplRequirer.cpp b/CLI/src/ReplRequirer.cpp
+index cc7dce3..c0b26f8 100644
+--- a/CLI/src/ReplRequirer.cpp
++++ b/CLI/src/ReplRequirer.cpp
+@@ -10,6 +10,10 @@
+ #include "lua.h"
+ #include "lualib.h"
+ 
++#include <functional>
++#include <random>
++#include <stdio.h>
++#include <stdlib.h>
+ #include <string>
+ #include <string_view>
+ #include <utility>
+@@ -133,6 +137,35 @@ static luarequire_WriteResult get_config(lua_State* L, void* ctx, char* buffer,
+     return write(req->vfs.getConfig(), buffer, buffer_size, size_out);
+ }
+ 
++// Each test of a game runs in a Luau of its own, and all of them read the same files. What one has compiled the others
++// take, from the folder that RIVET_COMPILED names (compiler/src/standin.rs).
++std::string rivet_compiled(const std::string& source, const Luau::CompileOptions& options)
++{
++    const char* folder = getenv("RIVET_COMPILED");
++    if (!folder)
++        return Luau::compile(source, options);
++
++    char name[96];
++    snprintf(name, sizeof(name), "/%zx-%zx-%d%d%d%d.bytes", std::hash<std::string>()(source), source.size(), options.optimizationLevel,
++        options.debugLevel, options.typeInfoLevel, options.coverageLevel);
++    std::string path = folder + std::string(name);
++
++    if (std::optional<std::string> kept = readFile(path))
++        return *kept;
++
++    std::string made = Luau::compile(source, options);
++
++    // Under a name of its own first, since another may be reading.
++    std::string part = path + std::to_string(std::random_device()());
++    if (FILE* file = fopen(part.c_str(), "wb"))
++    {
++        bool whole = fwrite(made.data(), 1, made.size(), file) == made.size();
++        if (fclose(file) != 0 || !whole || rename(part.c_str(), path.c_str()) != 0)
++            remove(part.c_str());
++    }
++    return made;
++}
++
+ static int load(lua_State* L, void* ctx, const char* path, const char* chunkname, const char* loadname)
+ {
+     ReplRequirer* req = static_cast<ReplRequirer*>(ctx);
+@@ -157,7 +190,7 @@ static int load(lua_State* L, void* ctx, const char* path, const char* chunkname
+         if (contents)
+         {
+             // now we can compile & run module on the new thread
+-            std::string bytecode = Luau::compile(*contents, req->copts());
++            std::string bytecode = rivet_compiled(*contents, req->copts());
+             status = luau_load(ML, chunkname, bytecode.data(), bytecode.size(), 0);
+         }
+     }

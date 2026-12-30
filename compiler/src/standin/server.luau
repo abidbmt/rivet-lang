@@ -391,9 +391,10 @@ local function run_deferred(once: boolean?, between: (() -> ())?)
 	while #deferred > 0 and not (once and rounds > 0) or between ~= nil do
 		rounds += 1
 		local list = deferred
-		-- Where each round holds twice the one before, Roblox drops all of one from about 1,000 on, without a word. Which
-		-- one hangs on how it grew, and by what rule isn't known (asked of Studio 0.751).
-		if #list >= 1000 and rounds > 4 and #list >= 1.9 * last and last >= 1.9 * before then
+		-- Where each round holds twice the one before, Roblox drops all of one, without a word: in Studio from about 1,000
+		-- on, on a server at 800 and not yet at 768. Which one hangs on how it grew, by a rule that isn't known (0.751 and
+		-- 0.753, `outside.py`).
+		if #list > 768 and rounds > 4 and #list >= 1.9 * last and last >= 1.9 * before then
 			if S.asking then
 				print("--gap-- deferred work that doubles again and again: the stand-in server can't say where Roblox cuts it off")
 				deferred = {}
@@ -2902,7 +2903,7 @@ local function set(i, r, key: string, v: any, free: boolean?)
 	r.props[key] = if v == nil then NIL elseif rule.odd then UNSURE else v
 	S.values.clear(r, key)
 	if r.near ~= nil and (key == "CFrame" or key == "Size" or key == "Anchored") then
-		S.near.moved(r.near)
+		S.near.moved(r)
 	end
 	if old ~= v then
 		if S.grid.on and is.BasePart and S.grid.told[key] then
@@ -3224,7 +3225,7 @@ instance_meta.__newindex = function(i, key, v)
 					current.moved(i)
 				end
 				if r.near ~= nil then
-					S.near.moved(r.near)
+					S.near.moved(r)
 				end
 			end
 			if old ~= v then
@@ -4662,7 +4663,7 @@ function methods.GetService(i, name: string)
 		return s
 	end
 	local c = class(name)
-	if c == nil and not S.known_word(name) then
+	if c == nil and not S.known_word(name) or name == "StudioWidget" then -- a class that only Studio has
 		fail(`'{name}' is not a valid Service name`)
 	elseif c == nil or not c.service then
 		return nil
@@ -4671,7 +4672,7 @@ function methods.GetService(i, name: string)
 	return s
 end
 function methods.FindService(i, name: string)
-	if class(name) == nil and not S.known_word(name) then
+	if class(name) == nil and not S.known_word(name) or name == "StudioWidget" then
 		fail(`'{name}' is not a valid Service name`)
 	end
 	if rec[i].side.services[name] == nil then
@@ -5722,10 +5723,12 @@ function S.run(main: () -> ())
 	if server.gap ~= nil then
 		print(`--rivet-gap--\n{server.gap[1]}\n{server.gap[2]}`)
 	end
-	return nil
+	return true
 end
 
 S.game = game
+-- Which of the tests runs here (`picks` in standin.rs).
+S.pick = 1
 -- A test's data stores, as `runtime::OWN_STORES` is on Roblox.
 S.stores = { service = methods.GetService(game, "DataStoreService"), empty = nothing, crowd = S.limits.crowd }
 -- The player whose client a story shows (`rivet story`): Players.LocalPlayer,

@@ -100,7 +100,8 @@ Asked of real servers on 0.751 on 2026-12-29, with the questions and answers in 
 - **`Debris` holds 1,000 things.** With one more, the one that waits longest goes at once, long before its time.
 - **A `Motor6D.DesiredAngle` within 0.001 of what it was, and an `Attachment.Axis` with no length, change nothing,** without a word. Neither does a camera's `CFrame` without an end.
 - **`Sound:Stop()` fires `Stopped` only when it played,** and a sound without a parent fires nothing and doesn't play.
-- **A number too small for its usual form is worked out as 0:** `1e-310 * 3 == 0`, though `1e-310 > 0`. In a `Vector3` that begins at 1e-38.
+- **A number too small for its usual form is worked out as 0:** `1e-310 * 3 == 0`, though `1e-310 > 0`. In a `Vector3` that begins at 1e-38. `math.ldexp` gives 0 there too on a server, and the number in Studio and in our Luau.
+- **Deferred work that doubles each round is dropped, without a word:** events that fire events, or `task.defer` in itself. On a server a round of 768 still ran and one of 800 was dropped, in Studio one of about 1,000. By what rule isn't known.
 - **`Camera.ProjectionType` can be set, and stays `Perspective`.**
 - **What a server has that Studio hasn't, and the other way round:** an attribute's name may be 50 characters long there and 100 in Studio. A method that is called with too little names the first thing that is missing, in Studio on Windows the last. `Breakpoint`, `ExplorerFilter`, `StudioAttachment` and `StudioCallout` are classes in Studio only.
 

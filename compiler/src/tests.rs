@@ -1670,7 +1670,7 @@ fn install_script(
     // `RunContext.Server` runs in ServerStorage; the test's own, `Legacy`,
     // waits there until its copy is put in ServerScriptService.
     let root = script("RivetDriver", 1, driver, None);
-    let text = module.map_or(String::new(), |m| task_script(m, 0, true));
+    let text = module.map_or(String::new(), |m| task_script(m, true));
     script("RivetTest", 0, text, Some(root));
     let mut out = format!(
         "local function model(text) return game:GetService(\"SerializationService\"):DeserializeInstancesAsync(\
@@ -2201,17 +2201,18 @@ pub fn run_picked(
     Ok((outcomes, run.server))
 }
 
-/// The Luau a task runs for the `i`th test: the game's module as the body of
-/// a function, its first line on the same line as the function's head so
-/// its line numbers stay, then the stand-in server and the runner.
-/// On Roblox it is a Script that is told which test by its attribute
-/// `rivet_pick` (`driver.luau`), and holds the game's packages; on the
-/// stand-in server, they are the tests' copy beside the task (`standin.rs`).
 /// Set by `rivet test --verbose`: each test that reaches Roblox weighs what
 /// the server sent each player, and every test's printed lines are shown.
 pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> String {
+/// The Luau a task runs for any test: the game's module as the body of
+/// a function, its first line on the same line as the function's head so
+/// its line numbers stay, then the stand-in server and the runner.
+/// On Roblox it is a Script that is told which test by its attribute
+/// `rivet_pick` (`driver.luau`), and holds the game's packages; on the
+/// stand-in server, `S.pick` says which, and the packages are the tests'
+/// copy beside the task (`standin.rs`).
+pub fn task_script(module: &crate::luau::Luau, on_roblox: bool) -> String {
     let body = module
         .text
         .strip_suffix("return nil\n")
@@ -2253,7 +2254,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
                 }),
         )
     } else {
-        ("", (i + 1).to_string(), None)
+        ("", "rivet_s.pick".to_string(), None)
     };
     format!(
         "{started}{head}local rivet_program = function(game, Instance, InstanceHandle, rivet_play) {body}end\n{}\n{}\n",

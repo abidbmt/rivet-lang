@@ -265,23 +265,29 @@ const ENUMS: &[&str] = &[
     "TextYAlignment",
 ];
 
-/// The task file for the `i`th test: its first line brings in the stand-in
+/// The task file, one for all tests: its first line brings in the stand-in
 /// and starts the task in it, so every line after keeps its number.
 /// `rivet_require` finds the game's packages: the stand-in's `require` is a
 /// gap, for a script's require of a ModuleScript.
-pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) -> String {
-    task_file_with(module, i, sides, "")
+pub fn task_file(module: &crate::luau::Luau, sides: Option<&Sides>) -> String {
+    task_file_with(module, sides, "")
+}
+
+/// The file that Luau is given for the `i`th test: it says which, and runs
+/// the task. So the game's text is one for every test, and what Luau made of
+/// it for the first is taken by the others (`$RIVET_COMPILED`,
+/// stand/luau.patch).
+fn picks(i: usize) -> String {
+    format!(
+        "require(\"./server\").pick = {} require(\"./task\")\n",
+        i + 1
+    )
 }
 
 /// `task_file`, with Luau of its own on the first line, right after the
 /// stand-in: what plays a game at random (`crate::random`).
-pub fn task_file_with(
-    module: &crate::luau::Luau,
-    i: usize,
-    sides: Option<&Sides>,
-    head: &str,
-) -> String {
-    let text = with_methods(&starting(&crate::tests::task_script(module, i, false)));
+pub fn task_file_with(module: &crate::luau::Luau, sides: Option<&Sides>, head: &str) -> String {
+    let text = with_methods(&starting(&crate::tests::task_script(module, false)));
     let names: Vec<&str> = globals_for(&text).collect();
     let values: Vec<String> = names.iter().map(|g| format!("rivet_s.{g}")).collect();
     // A random play says for itself how far its players are, and how many of
@@ -1085,10 +1091,11 @@ pub fn run_one(
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let out = write_files(module, sides, &dir).and_then(|()| {
-        let text = crate::tests::uninlined(&task_file(module, i, sides));
+        let text = crate::tests::uninlined(&task_file(module, sides));
         std::fs::write(dir.join("task.luau"), text).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("task1.luau"), picks(i)).map_err(|e| e.to_string())?;
         Command::new(crate::tests::absolute(luau))
-            .arg("./task.luau")
+            .arg("./task1.luau")
             .current_dir(&dir)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
@@ -1175,15 +1182,15 @@ fn run_in(
         hides: false,
         said: Vec::new(),
     };
+    let text = crate::tests::uninlined(&task_file(module, sides));
+    std::fs::write(dir.join("task.luau"), text).map_err(|e| e.to_string())?;
     let outcomes = crate::cores::on_each_named(names, |i| {
         if sides.and_then(|s| s.runs).is_some_and(|runs| !runs(i)) {
             return Ok(left(i, ELSEWHERE));
         }
-        let file = dir.join(format!("task{}.luau", i + 1));
-        std::fs::write(&file, crate::tests::uninlined(&task_file(module, i, sides)))
-            .map_err(|e| e.to_string())?;
         // By its bare name from its own folder, as `tests::run` does.
         let bare = format!("./task{}.luau", i + 1);
+        std::fs::write(dir.join(&bare), picks(i)).map_err(|e| e.to_string())?;
         let mut command = Command::new(crate::tests::absolute(luau));
         let mut hits = counting.then(|| one.lock().unwrap());
         if hits.is_some() {
@@ -1191,7 +1198,10 @@ fn run_in(
         } else {
             command.args(quick(luau));
         }
-        command.arg(&bare).current_dir(dir);
+        command
+            .arg(&bare)
+            .current_dir(dir)
+            .env("RIVET_COMPILED", ".");
         let out = match sides.and_then(|s| s.patience) {
             Some(patience) => within(patience, command, &dir.join(format!("said{}", i + 1))),
             None => command.output().map(Some),
@@ -1204,11 +1214,10 @@ fn run_in(
         if let Some(hits) = &mut hits {
             let (server, client) = &mut **hits;
             text = crate::tests::count_lines(&text, dir, Some("client"), client)?;
-            let task = format!("task{}", i + 1);
-            text = crate::tests::count_lines(&text, dir, Some(&task), server)?;
+            text = crate::tests::count_lines(&text, dir, Some("task"), server)?;
         }
         drop(hits);
-        let mut text = module.map.translate(&text, &bare);
+        let mut text = module.map.translate(&text, "./task.luau");
         if let Some(client) = sides.and_then(|s| s.client) {
             text = client.map.translate(&text, "./client.luau");
         }
