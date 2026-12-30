@@ -58,8 +58,10 @@ fn place(p: vec3f, q: One) -> vec3f {
   var o: F;
   o.w = place(v.p, q);
   o.at = W.view * vec4f(o.w, 1.0);
-  o.on = v.n;
-  o.n = q.x.xyz * v.n.x + q.y.xyz * v.n.y + q.z.xyz * v.n.z;
+  // What is pressed flat faces another way: the crypt's vaults are made 46 studs deep and stand 19 deep.
+  let n = normalize(v.n / max(vec3f(q.x.w, q.y.w, q.z.w), vec3f(1e-6)));
+  o.on = n;
+  o.n = q.x.xyz * n.x + q.y.xyz * n.y + q.z.xyz * n.z;
   o.uv = v.uv;
   o.c = v.c * q.color;
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
@@ -522,7 +524,10 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
     base *= g.color;
     rough = g.rough;
-    n = leaned(up, t, b, g.bump.xy);
+    // Along the face itself, also where it lies slanted to that side.
+    t = normalize(t - up * dot(t, up));
+    let over = cross(up, t);
+    n = leaned(up, t, over * sign(dot(over, b)), g.bump.xy);
   } else if (kind == 2 || kind == 6 || kind == 7) {
     let t = worn_at(f.uv, i32(q.mat.y), BIAS);
     if (kind == 7) { // over the part's own color, which shows where the picture is clear

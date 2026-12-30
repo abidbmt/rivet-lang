@@ -2199,7 +2199,7 @@ fn bend(shape: &Shape, skin: &Skin, out: &mut Vec<Corner>) {
         .collect();
     out.extend(shape.corners.iter().zip(&shape.held).map(|(c, held)| {
         let at = lies.transform_point3(c.at.into());
-        let up = turned.transform_vector3(c.up.into());
+        let up = turned.transform_vector3(Vec3::from(c.up) / skin.part.size.max(Vec3::splat(1e-6)));
         let (mut to, mut faces, mut sum) = (Vec3::ZERO, Vec3::ZERO, 0.);
         for (by, share) in held.by.iter().zip(held.share) {
             if share > 0.
