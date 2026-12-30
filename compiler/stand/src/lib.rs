@@ -590,5 +590,21 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         lua_rawsetfield(l, -2, c"made_of".as_ptr());
         lua_setfield(l, GLOBAL_TABLE, c"rivet_native".as_ptr());
         overdue::watch(l);
+        small_is_zero();
+    }
+}
+
+/// Roblox works out what is too small for a number's usual form (below 2e-308,
+/// or 1e-38 in 32 bits) as 0: `1e-310 * 3 == 0`. One that is only read or
+/// compared keeps its value. A processor by Intel or AMD does so by itself
+/// once it is told; one by ARM would also read such a number as 0, and so does
+/// Windows when it makes a number of a text. There it stays as it is.
+unsafe fn small_is_zero() {
+    #[cfg(all(target_arch = "x86_64", not(windows)))]
+    unsafe {
+        let mut mode = 0u32;
+        std::arch::asm!("stmxcsr [{}]", in(reg) &mut mode, options(nostack, preserves_flags));
+        mode |= 1 << 15;
+        std::arch::asm!("ldmxcsr [{}]", in(reg) &mode, options(nostack, preserves_flags, readonly));
     }
 }

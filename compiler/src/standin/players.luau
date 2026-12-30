@@ -203,7 +203,7 @@ return function(S, options)
 			end
 			local meta = getmetatable(v)
 			if meta == I.handle_meta then
-				local i = if v.find ~= nil then v:Get() else v.instance
+				local i = if rawget(v, "find") ~= nil then v:Get() else rawget(v, "instance")
 				return setmetatable({ to = if type(i) == "table" then i.rivet_root else i, handle = true }, AWAY)
 			end
 			if type(meta) == "table" and rawget(meta, "rivet_own") then

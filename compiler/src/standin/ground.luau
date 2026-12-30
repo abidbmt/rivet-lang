@@ -125,15 +125,25 @@ return function(S)
 		end
 		return 0
 	end
+	local function has_room(...: number)
+		for _, side in { ... } do
+			if side <= 0 then
+				fail("Extents cannot be empty")
+			end
+		end
+	end
 	function terrain.FillBlock(i, cf, size: vector, material)
+		has_room(size.x, size.y, size.z)
 		local low, high = turned(cf, size / 2)
 		lay(i, low, high, material)
 	end
 	terrain.FillWedge = terrain.FillBlock
 	function terrain.FillBall(i, at: vector, radius: number, material)
+		has_room(radius)
 		lay(i, at - vector.one * radius, at + vector.one * radius, material)
 	end
 	function terrain.FillCylinder(i, cf, height: number, radius: number, material)
+		has_room(height, radius)
 		local low, high = turned(cf, vector.create(radius, height / 2, radius))
 		lay(i, low, high, material)
 	end
@@ -370,8 +380,10 @@ return function(S)
 	end
 	function terrain.SetMaterialColor(i, material, color)
 		colored(material)
+		-- As Roblox makes a byte of it: down, over 1 is full, and one too large for a machine's number is none.
 		local function byte(n: number): number
-			return math.round(n * 255) / 255
+			local whole = math.floor(n * 256)
+			return if n ~= n or math.abs(whole) >= 2147483648 then 0 elseif whole >= 256 then 1 else whole % 256 / 255
 		end
 		laid(i).colors[material] = S.Color3.new(byte(color.R), byte(color.G), byte(color.B))
 	end

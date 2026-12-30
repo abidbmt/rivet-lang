@@ -302,6 +302,9 @@ return function(S, I)
 			elseif string.sub(text, 1, 1) == "\"" then
 				rule.known = true
 				rule.value = string.gsub(string.gsub(string.sub(text, 2, -2), "\\\n", "\n"), "\\(.)", "%1")
+				if rule.of == "Content" then
+					rule.value = S.content(nil, rule.value)
+				end
 			elseif string.sub(rule.of, 1, 5) == "Enum." then
 				rule.known, rule.value = true, S.Enum[string.sub(rule.of, 6)][text]
 			elseif made[rule.of] ~= nil then
@@ -318,17 +321,54 @@ return function(S, I)
 
 	-- What a game gives it, as Roblox takes it: a text for a number, any value for a yes or no, or an error.
 	local CALLED = { CFrame = "CoordinateFrame", Rect = "Rect2D", any = "ContentId", Rich = "string" }
+	-- Those that a script may only read, by what it would need to write them.
+	local LACKS: { [string]: { { string } } } = {}
+	for _, line in {
+		"NotAccessible MeshPart MeshId MeshContent HasSkinnedMesh",
+		"Plugin SurfaceAppearance ColorMapContent EmissiveMaskContent MetalnessMapContent NormalMapContent RoughnessMapContent",
+		"Plugin MaterialVariant BaseMaterial",
+		"Plugin TriangleMeshPart CollisionPrecision",
+		"PluginOrOpenCloud TriangleMeshPart CollisionFidelity FluidFidelity RenderFidelity SmoothingAngle",
+		"PluginOrOpenCloud Decal EmissiveMaskContent MetalnessMapContent NormalMapContent RoughnessMapContent",
+		"PluginOrOpenCloud BaseScript RunContext",
+		"PluginOrOpenCloud Terrain Decoration GrassLength",
+		"PluginOrOpenCloud Players LoadDefaultChat",
+		"PluginOrOpenCloud Workspace FallHeightEnabled",
+		"LocalUser HttpService HttpEnabled",
+		"Plugin SoundService CharacterSoundsUseNewApi",
+		"PluginOrOpenCloud BaseWrap CageMeshContent CageMeshId CageOrigin ImportOrigin",
+		"PluginOrOpenCloud WrapLayer BindOffset ReferenceMeshContent ReferenceMeshId ReferenceOrigin",
+		"RobloxEngine PartOperation TriangleCount",
+		"RobloxEngine AudioPlayer IsPlaying",
+		"RobloxEngine AudioRecorder IsRecording",
+		"RobloxEngine AudioTextToSpeech IsPlaying",
+		"RobloxScript AudioDeviceInput Active",
+	} do
+		local words = string.split(line, " ")
+		for n = 3, #words do
+			LACKS[words[n]] = LACKS[words[n]] or {}
+			table.insert(LACKS[words[n]], { words[2], words[1] })
+		end
+	end
+	local taken
 	function V.given(c, key: string, v: any): any
 		local rule = rule_of(c, key)
-		if rule.fixed then
-			if key == "CurrentPage" and S.typeof(v) == "Instance" and not v:IsA("GuiObject") then
-				fail(`Expected GuiObject got {v.ClassName} for UIPageLayout.CurrentPage.`)
-			end
-			if key == "MeshId" and c.name == "MeshPart" then
-				fail("The current thread cannot write 'MeshId' (lacking capability NotAccessible)")
-			end
-			fail(`Unable to assign property {key}. Property is read only`)
+		if not rule.fixed then
+			return taken(c, key, v, rule)
 		end
+		for _, one in LACKS[key] or {} do
+			if c.is[one[1]] then
+				fail(`The current thread cannot write '{key}' (lacking capability {one[2]})`)
+			end
+		end
+		if key == "CurrentPage" and S.typeof(v) == "Instance" and not v:IsA("GuiObject") then
+			fail(`Expected GuiObject got {v.ClassName} for UIPageLayout.CurrentPage.`)
+		elseif c.name ~= "TextChatMessageProperties" then
+			taken(c, key, v, rule) -- one that can only be read says first what it isn't
+		end
+		fail(`Unable to assign property {key}. Property is read only`)
+	end
+	function taken(c, key: string, v: any, rule: any): any
 		if c.is.TextChatMessageProperties and (key == "Text" or key == "PrefixText" or key == "Translation") then
 			gap(`can't say whether \`{c.name}.{key}\` can be written: that hangs on a setting of the place`)
 		elseif c.is.HumanoidDescription and string.sub(key, -9) == "Accessory" and string.find(tostring(v), "[^%d,]") ~= nil then
@@ -415,6 +455,9 @@ return function(S, I)
 		elseif of == "Content" and type(v) == "string" then
 			return if v == "" then S.content() else S.content(nil, v)
 		elseif from == "Content" and of ~= "Content" and v ~= nil and v ~= I.NIL and rawget(v, "Object") == nil then
+			if of == "number" or of == "int" then
+				return tonumber(string.match(v.Uri or "", "^rbxassetid://(%d+)$")) or gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)
+			end
 			return v.Uri or ""
 		end
 		gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)

@@ -94,6 +94,15 @@ Asked of real servers on 0.751 on 2026-12-29, with the questions and answers in 
 - **`IsDescendantOf(nil)` is true,** and `IsAncestorOf(nil)` false.
 - **Of several joints that hold the same two parts together only some are `Active`,** and Roblox picks which.
 - **Some services are named with a space:** `game:GetService("RunService").Name` is "Run Service".
+- **Collision groups:** 32 at most, `Default` among them, and `workspace` and `PhysicsService` have the same ones. A group that goes leaves its place to the next one that comes. A part keeps the name that it was given when its group is renamed, and then meets everything (this and the next eight: `edges`, 2026-12-30).
+- **How deep a table may go:** 300 tables in each other for `JSONEncode`, 401 for `JSONDecode`, 299 with an event. One more is an error.
+- **`IncludeInstances` and `ExcludeInstances` of a cast together:** of a part's own name and those above it, the nearest one that stands in a list counts.
+- **`Debris` holds 1,000 things.** With one more, the one that waits longest goes at once, long before its time.
+- **A `Motor6D.DesiredAngle` within 0.001 of what it was, and an `Attachment.Axis` with no length, change nothing,** without a word. Neither does a camera's `CFrame` without an end.
+- **`Sound:Stop()` fires `Stopped` only when it played,** and a sound without a parent fires nothing and doesn't play.
+- **A number too small for its usual form is worked out as 0:** `1e-310 * 3 == 0`, though `1e-310 > 0`. In a `Vector3` that begins at 1e-38.
+- **`Camera.ProjectionType` can be set, and stays `Perspective`.**
+- **What a server has that Studio hasn't, and the other way round:** an attribute's name may be 50 characters long there and 100 in Studio. A method that is called with too little names the first thing that is missing, in Studio on Windows the last. `Breakpoint`, `ExplorerFilter`, `StudioAttachment` and `StudioCallout` are classes in Studio only.
 
 ## Safety: capabilities and sandboxing
 

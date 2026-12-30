@@ -387,9 +387,21 @@ end
 -- things before those hear of anything, as a tween does.
 local function run_deferred(once: boolean?, between: (() -> ())?)
 	local rounds = 0
+	local before, last = 0, 0
 	while #deferred > 0 and not (once and rounds > 0) or between ~= nil do
 		rounds += 1
 		local list = deferred
+		-- Where each round holds twice the one before, Roblox drops all of one from about 1,000 on, without a word. Which
+		-- one hangs on how it grew, and by what rule isn't known (asked of Studio 0.751).
+		if #list >= 1000 and rounds > 4 and #list >= 1.9 * last and last >= 1.9 * before then
+			if S.asking then
+				print("--gap-- deferred work that doubles again and again: the stand-in server can't say where Roblox cuts it off")
+				deferred = {}
+				break
+			end
+			gap("can't say where Roblox cuts off work that doubles again and again: what is deferred, or events that fire events")
+		end
+		before, last = last, #list
 		deferred = {}
 		if between ~= nil then
 			between()
@@ -933,7 +945,8 @@ V2.__eq = function(a, b)
 	return a.X == b.X and a.Y == b.Y
 end
 V2.__tostring = function(a)
-	return `{types.long(a.X)}, {types.long(a.Y)}`
+	-- One without an end is in capitals here, and only here.
+	return (string.gsub(`{types.long(a.X)}, {types.long(a.Y)}`, "inf", "INF"))
 end
 
 -- CFrame: a position and a rotation matrix, in 32-bit floats as Roblox's. All of it is Rust (`compiler/stand/src/
@@ -1092,9 +1105,9 @@ function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
 		fail(`missing argument #{if p == nil then 1 elseif x == nil then 2 else 3} to 'fromMatrix' (Vector3 expected)`)
 	end
 	if z == nil then
-		-- Two that lie along each other give none.
+		-- Two that lie along each other give none, and two that are very short a short one.
 		local v = cross(x, y)
-		z = if v == vector.zero then v else unit(v)
+		z = if dot(v, v) <= 5e-13 then v else unit(v)
 	end
 	return frames.axes(p, x, y, z)
 end
@@ -1140,7 +1153,9 @@ function cf_methods.ToAxisAngle(c): (vector, number)
 	if angle == 0 then
 		return vector.create(1, 0, 0), 0
 	elseif angle < f32(math.pi) then
-		return unit(vector.create(c[11] - c[9], c[6] - c[10], c[7] - c[5])), angle
+		-- A turn so small that rounding ate its axis has none.
+		local axis = vector.create(c[11] - c[9], c[6] - c[10], c[7] - c[5])
+		return if axis == vector.zero then axis else unit(axis), angle
 	end
 	-- Half a turn, whose axis the matrix says only twice over.
 	local function long(p, q, r)
@@ -1167,16 +1182,35 @@ function cf_methods.AngleBetween(c, o): number
 	end
 	return math.acos(math.clamp((dot - 1) / 2, -1, 1))
 end
-function cf_methods.FuzzyEq(c, o, eps: number?): boolean
-	local e = fuzzy(eps)
+function cf_methods.FuzzyEq(...): boolean
+	local c, o, eps = ...
+	local count = select("#", ...)
+	if count < 2 then
+		fail(`Invalid number of arguments: {count}, CFrame.FuzzyEq expects 2 or 3.`)
+	elseif roblox_typeof(c) ~= "CFrame" then
+		fail(`invalid argument #1 to 'FuzzyEq' (CFrame expected, got {roblox_typeof(c)})`)
+	elseif roblox_typeof(o) ~= "CFrame" then
+		fail(`invalid argument #2 (CFrame expected, got {roblox_typeof(o)})`)
+	elseif count > 2 and tonumber(eps) == nil then
+		fail(`invalid argument #3 (number expected, got {roblox_typeof(eps)})`)
+	end
+	-- 0 and what is below it count here, unlike for a vector.
+	local e = f32(tonumber(eps) or FUZZY)
+	if math.abs(e) > f32(0.1) then
+		fuzzy(1)
+	elseif e ~= e then
+		return false
+	end
+	e = math.abs(e)
 	if not (near(c[1], o[1], e) and near(c[2], o[2], e) and near(c[3], o[3], e)) then
 		return false
 	end
 	local off = 0
 	for i = 4, 12 do
-		off += (c[i] - o[i]) ^ 2
+		local d = f32(c[i] - o[i])
+		off = f32(off + f32(d * d))
 	end
-	return off <= 2 * e * e
+	return off <= f32(2 * f32(e * e))
 end
 cf_methods.components = cf_methods.GetComponents
 cf_methods.ToEulerAnglesYXZ = cf_methods.ToOrientation
@@ -1425,6 +1459,7 @@ local BrickColor = {
 		return types.read(bricks[x] or bricks[math.modf(tonumber(x) or 0.5) // 1] or bricks["Medium stone grey"])
 	end,
 	palette = function(n: number)
+		n = math.round(n)
 		if PALETTE[n + 1] == nil then
 			fail(`palette index out of bounds ({n})`)
 		end
@@ -1626,10 +1661,18 @@ do
 						fail(`{name}: all keypoints must be ordered by time`)
 					end
 				end
-				if keys[1].Time ~= 0 then
+				-- As near as a ten-thousandth, which it then moves to the end.
+				local first, last = keys[1], keys[#keys]
+				if math.abs(first.Time) > 1e-4 then
 					fail(`{name} must start at time=0.0`)
-				elseif keys[#keys].Time ~= 1 then
+				elseif math.abs(last.Time - 1) > 1e-4 then
 					fail(`{name} must end at time=1.0`)
+				end
+				if first.Time ~= 0 or last.Time ~= 1 then
+					local kind = if name == "NumberSequence" then NumberSequenceKeypoint else ColorSequenceKeypoint
+					keys = table.clone(keys)
+					keys[1] = kind.new(0, first.Value, if name == "NumberSequence" then first.Envelope else nil)
+					keys[#keys] = kind.new(1, last.Value, if name == "NumberSequence" then last.Envelope else nil)
 				end
 			end
 			return setmetatable({ keys = keys }, m)
@@ -1643,11 +1686,11 @@ do
 			fail("missing argument #1 to 'new' (number expected)")
 		end
 		a = tonumber(a) or fail(`invalid argument #1 to 'new' (number expected, got {roblox_typeof(a)})`)
-		b = tonumber(b) or a
+		a, b = f32(a), f32(tonumber(b) or a)
 		if b < a then
 			fail("NumberRange: invalid range")
 		end
-		return { Min = f32(a), Max = f32(b) }
+		return { Min = a, Max = b }
 	end)
 	RM.__tostring = function(v)
 		return `{short(v.Min)} {short(v.Max)} `
@@ -1685,11 +1728,21 @@ do
 				return v
 			end
 			local n = select("#", ...)
-			again = again or 0
+			local eased = if n >= 2 then item(2, style, "EasingStyle") else S.Enum.EasingStyle.Quad
+			if eased.Name == "Spring" or eased.Name == "Bezier" then
+				fail("TweenInfo.new does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier")
+			end
+			local toward = if n >= 3 then item(3, direction, "EasingDirection") else S.Enum.EasingDirection.Out
+			if n >= 4 and type(again) ~= "number" then
+				fail("TweenInfo.new fourth arg should be a number for RepeatCount.")
+			elseif n >= 5 and type(back) ~= "boolean" then
+				fail("TweenInfo.new fifth arg should be a boolean for Reverses.")
+			elseif n >= 6 and type(wait) ~= "number" then
+				fail("TweenInfo.new sixth arg should be a number for DelayTime.")
+			end
 			return {
-				Time = f32(time or 1), EasingStyle = if n >= 2 then item(2, style, "EasingStyle") else S.Enum.EasingStyle.Quad,
-				EasingDirection = if n >= 3 then item(3, direction, "EasingDirection") else S.Enum.EasingDirection.Out,
-				RepeatCount = if again >= 0 then math.floor(again) else math.ceil(again), Reverses = back == true, DelayTime = f32(wait or 0),
+				Time = f32(time or 1), EasingStyle = eased, EasingDirection = toward, RepeatCount = types.int(again or 0), Reverses = back == true,
+				DelayTime = f32(wait or 0),
 			}
 		end
 	)
@@ -1727,7 +1780,7 @@ do
 			return {
 				Density = f32(math.clamp(first, 0.0001, 100)), Friction = f32(math.clamp(friction, 0, 2)),
 				Elasticity = f32(math.clamp(bounce, 0, 1)), FrictionWeight = f32(math.clamp(friction_weight or 1, 0, 100)),
-				ElasticityWeight = f32(math.clamp(bounce_weight or 1, 0, 100)), AcousticAbsorption = f32(heard or 1),
+				ElasticityWeight = f32(math.clamp(bounce_weight or 1, 0, 100)), AcousticAbsorption = f32(math.clamp(heard or 1, 0, 1)),
 			}
 		end
 	)
@@ -1771,12 +1824,25 @@ do
 	end
 	Content = {
 		none = own.new(),
-		fromObject = own.new,
+		fromObject = function(object: any)
+			if object == nil then
+				fail("Expected Object, got nil.")
+			elseif roblox_typeof(object) == "Instance" and string.sub(object.ClassName, 1, 8) ~= "Editable" then
+				gap(`can't say in which words Roblox refuses a \`Content\` of a \`{object.ClassName}\``)
+			end
+			return own.new(object)
+		end,
 		fromUri = function(uri: string)
-			return own.new(nil, uri)
+			return if uri == "" then own.new() else own.new(nil, uri)
 		end,
 		fromAssetId = function(id: number)
-			return own.new(nil, `rbxassetid://{id}`)
+			if id ~= id or math.abs(id) == math.huge then
+				fail("Invalid id. Expected a finite value.")
+			end
+			-- To the nearest whole one, a half away from 0. What 64 bits don't hold becomes another number.
+			local size = math.abs(id)
+			local near = if size >= 2 ^ 63 then nil elseif size >= 2 ^ 52 or size % 1 == 0 then id else math.sign(id) * math.floor(size + (if size % 1 >= 0.5 then 0.5 else 0))
+			return own.new(nil, `rbxassetid://{if near ~= nil then string.format("%d", near) elseif size == 2 ^ 63 then "-9223372036854775808" else "0"}`)
 		end,
 	}
 	User, UM = record_type("User", { "Id" })
@@ -1800,10 +1866,10 @@ do
 
 	local DM
 	DateTime, DM = record_type("DateTime", { "UnixTimestampMillis" }, function(ms)
-		if ms < -17987443200000 or ms > 253402300799999 then
-			fail("Error interpreting timestamp as a precise point in time. Fields out of range. UnixTimestamp should be between -17987443200 and 253402300799.")
+		if not (ms >= -17987443200000 and ms <= 253402300799999) then
+			fail("Error interpreting timestampMillis as a precise point in time. Fields out of range. UnixTimestampMillis should be between -17987443200000 and 253402300799999.")
 		end
-		return { UnixTimestampMillis = ms, UnixTimestamp = ms // 1000 }
+		return { UnixTimestampMillis = ms, UnixTimestamp = (math.modf(ms / 1000)) }
 	end)
 	DM.__tostring = function(d)
 		return tostring(d.UnixTimestampMillis)
@@ -1817,7 +1883,11 @@ do
 			return of(epoch * 1000 + math.floor(S.clock() * 1000))
 		end,
 		fromUnixTimestamp = function(s)
-			return of(whole(s or 0) * 1000)
+			s = whole(if s == nil then 0 else s)
+			if not (s >= -17987443200 and s <= 253402300799) then
+				fail("Error interpreting timestamp as a precise point in time. Fields out of range. UnixTimestamp should be between -17987443200 and 253402300799.")
+			end
+			return of(s * 1000)
 		end,
 		fromUnixTimestampMillis = function(ms)
 			return of(whole(ms or 0))
@@ -2027,6 +2097,7 @@ EN.__index = function(e, k)
 			if type(v) ~= "number" then
 				fail(`invalid argument #2 to 'FromValue' (number expected, got {roblox_typeof(v)})`)
 			end
+			v = math.modf(v)
 			for _, i in enum_items[self] do
 				if i.Value == v then
 					return i
@@ -2112,9 +2183,6 @@ local defaults = {
 	-- Nothing is drawn or loaded here, and what waits for the first picture or for a sound goes on.
 	["Stats.SceneTriangleCount"] = 1,
 	["ContentProvider.RequestQueueSize"] = 0,
-	["AudioPlayer.IsReady"] = true,
-	["AudioPlayer.TimeLength"] = 1,
-	["AudioTextToSpeech.TimeLength"] = 1,
 	["AnimationTrack.IsPlaying"] = false,
 	["AnimationTrack.Speed"] = 1,
 	["AnimationTrack.TimePosition"] = 0,
@@ -2302,6 +2370,7 @@ do
 			return nil
 		end
 		local rule = S.values.rule(r.class, prop)
+		local asked = prop
 		prop = rule.kept or prop
 		local told = if rule.kept ~= nil then S.values.rule(r.class, prop).told else rule.told
 		if told == nil then
@@ -2314,6 +2383,9 @@ do
 					-- Where it is in the world changes with where it is in its part.
 					local name = string.match(t.name, "^World(%a+)$") or t.name
 					was[t.name] = if t.name ~= prop and r.class.kind[name] == "p" then { name, get(i, r, name) } else nil
+				end
+				if asked == "Axis" or asked == "WorldAxis" then
+					was.SecondaryAxis, was.WorldSecondaryAxis = nil, nil -- told of also where it stays
 				end
 				return was
 			end
@@ -2436,7 +2508,20 @@ do
 	for name in string.gmatch("Lighting ReplicatedFirst ReplicatedStorage ServerScriptService ServerStorage StarterPlayer Teams SoundService HttpService "
 		.. "TextChatService MarketplaceService InsertService BadgeService PathfindingService MessagingService GuiService UserInputService "
 		.. "LocalizationService PolicyService GroupService Chat AnalyticsService ScriptContext LogService SocialService VoiceChatService "
-		.. "AvatarEditorService DataStoreService MaterialService HapticService VRService", "%a+") do
+		.. "AvatarEditorService DataStoreService MaterialService HapticService VRService "
+		.. "AdService AnimationFromVideoCreatorService AssetDeliveryProxy AvatarCreationService BrowserService CaptureService "
+		.. "ChangeHistoryService CommerceService ConfigService CoreGuiConfiguration CreatorStoreService EncodingService "
+		.. "ExperienceNotificationService FeatureMatchingService FeatureRestrictionManager FriendService GamePassService GamepadService "
+		.. "GenerationService GenericChallengeService Geometry GeometryService HeapProfilerService HttpRbxApiService "
+		.. "IncrementalPatchBuilder InstanceExtensionsService InstanceRegistryService IntegrityService JointsService MLService "
+		.. "MatchmakingService MemStorageService MicroProfilerService ModerationService MomentsService MouseService "
+		.. "NotificationService OpenCloudService PackageService Packages PlacesService PlayerDataService PlayerViewService "
+		.. "PluginManagementService PointsService PopLatencyService Preloaded PublishService QueueService RecommendationService "
+		.. "ReflectionService RemoteCommandService SceneAnalysisService ScriptProfilerService SelectionHighlightManager "
+		.. "ServiceVisibilityService SessionCheckService SharedTableRegistry SlimContentProvider StartupMessageService "
+		.. "StudioTestService StylingService TextBoxService TimerService TraceRouteService UGCValidationService "
+		.. "UIDragDetectorService UniqueIdLookupService UserService VRStatusService VideoCaptureService VideoScreenCaptureService "
+		.. "VideoService VirtualUser VisibilityCheckDispatcher Visit VisualizationModeService VoiceChatInternal", "%a+") do
 		FIXED[name] = true
 	end
 
@@ -2726,10 +2811,10 @@ function get(i, r, key: string)
 end
 
 -- A frame that is stretched or bent, as Roblox straightens it for a part, an Attachment, a joint and a Tool: one that is
--- off by more than 1e-5 (`tests/standin/pivots.luau`).
-function S.straight(c)
+-- off by more than 1e-5 (`tests/standin/pivots.luau`), and for a joint by more than 5e-7.
+function S.straight(c, most: number?)
 	local off = frames.bent(c)
-	if off <= 1.05e-5 or off ~= off then
+	if off <= (most or 1.05e-5) or off ~= off then
 		return c, true
 	end
 	local out = frames.Orthonormalize(c)
@@ -2754,7 +2839,9 @@ function S.kept_straight(i, r, key: string, v: any): any
 	elseif key == "CFrame" and is.BasePart and frames.broken(v) then
 		-- A place without end is a million studs down.
 		return CFrame.new(0, -1e6, 0)
-	elseif key == "CFrame" and (is.BasePart or is.Attachment) or key ~= "CFrame" and (is.JointInstance or is.Tool) then
+	elseif key ~= "CFrame" and is.JointInstance then
+		return (S.straight(v, 5.04e-7))
+	elseif key == "CFrame" and (is.BasePart or is.Attachment) or key ~= "CFrame" and is.Tool then
 		return (S.straight(v))
 	end
 	return v
@@ -2886,9 +2973,13 @@ IntValue NumberValue ObjectValue RayValue StringValue Vector3Value;Wedge=WedgePa
 end
 
 local made_count = 0
+function S.can_make(class_name: string): boolean
+	local c = class(class_name)
+	return c ~= nil and c.creatable and S.LACKS[class_name] == nil
+end
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
-	if c == nil or not (c.creatable or any_class) or S.LACKS[class_name] ~= nil and not any_class then
+	if not any_class and not S.can_make(class_name) then
 		S.not_made(class_name)
 	end
 	local i = newproxy(true)
@@ -2910,6 +3001,8 @@ end
 local function new_instance(class_name: string, parent: any?)
 	if type(class_name) ~= "string" and type(class_name) ~= "number" then
 		fail(`invalid argument #1 to 'new' (string expected, got {roblox_typeof(class_name)})`)
+	elseif parent ~= nil and not S.can_make(tostring(class_name)) then
+		return make(class_name) -- says why not, before what is wrong with the parent
 	elseif parent ~= nil and roblox_typeof(parent) ~= "Instance" then
 		fail(`invalid argument #2 to 'new' (Instance expected, got {roblox_typeof(parent)})`)
 	end
@@ -2939,6 +3032,9 @@ local function as_called(c, key: string, m)
 			table.remove(kinds)
 		end
 		local loose = c.name == "CollectionService" and S.LOOSE[key]
+		if key == "SetDistanceAttenuation" or key == "SetAngleAttenuation" then
+			table.clear(kinds) -- anything that is no table takes the points away
+		end
 		-- Each argument in turn: is it there, and is it of the kind.
 		local function given(...)
 			local n = select("#", ...)
@@ -3400,6 +3496,10 @@ function S.copied(i, alone: boolean?)
 		fail(`{rec[i].props.Name} cannot be cloned`)
 	elseif class.name == "Terrain" then
 		fail("Cannot Clone() Terrain")
+	elseif class.name == "StarterPlayerScripts" or class.name == "StarterCharacterScripts" then
+		fail(`StarterPlayer.{class.name} cannot be cloned`)
+	elseif class.name == "GetTextBoundsParams" then
+		return nil
 	elseif class.service then
 		if string.find(S.not_copied, ` {class.name} `, 1, true) then
 			return nil
@@ -3495,14 +3595,28 @@ end
 -- side that may not have it yet: `find` looks for that side's own. On the
 -- server `Get()` gives the Instance even once destroyed.
 local handle_meta = { __type = "InstanceHandle", rivet_own = true }
-handle_meta.__index = handle_meta
-function handle_meta.Get(h)
-	if h.find ~= nil then
-		return h.find(h.instance)
-	end
-	return h.instance
+types.misused(handle_meta, "InstanceHandle")
+types.fresh[handle_meta] = true
+handle_meta.__newindex = function(_, key)
+	fail(`{key} is not a valid member of InstanceHandle`)
 end
-function handle_meta.Wait(h, timeout: number?)
+local handle_methods = {}
+handle_meta.__index = function(_, key)
+	if type(key) ~= "string" then
+		fail(`invalid argument #2 (string expected, got {roblox_typeof(key)})`)
+	end
+	return handle_methods[key] or fail(`{key} is not a valid member of InstanceHandle`)
+end
+function handle_methods.Get(h)
+	local find, instance = rawget(h, "find"), rawget(h, "instance")
+	return if find ~= nil then find(instance) else instance
+end
+function handle_methods.Wait(h, timeout: number?)
+	if timeout ~= nil and tonumber(timeout) == nil then
+		fail(`invalid argument #2 (number expected, got {roblox_typeof(timeout)})`)
+	elseif timeout ~= nil and not (tonumber(timeout) > 0) then
+		fail("illegal argument #2 (timeOut must be greater than 0)")
+	end
 	local started = frame
 	while true do
 		local i = h:Get()
@@ -3513,10 +3627,21 @@ function handle_meta.Wait(h, timeout: number?)
 	end
 end
 handle_meta.__eq = function(a, b)
-	return a.instance == b.instance
+	return rawget(a, "instance") == rawget(b, "instance")
 end
 handle_meta.__tostring = function(h)
 	return tostring(h:Get())
+end
+function methods.ApplyMesh(i, other)
+	if rec[other].class.name ~= "MeshPart" then
+		gap("can't say what `MeshPart:ApplyMesh` does with anything but a MeshPart")
+	end
+	for _, key in { "MeshId", "TextureID", "RenderFidelity", "CollisionFidelity", "FluidFidelity" } do
+		local v = rec[other].props[key]
+		if v ~= nil then
+			set(i, rec[i], key, v, true)
+		end
+	end
 end
 local function handle_of(i, find: any)
 	return setmetatable({ instance = i, find = find }, handle_meta)
@@ -3550,6 +3675,9 @@ function methods.SetAttribute(i, name: string, v: any)
 	if name == "" then
 		fail(`Attribute name cannot be empty ("")`)
 	end
+	if #name > 100 then
+		fail(`Attribute name exceeds 100 character limit ("{name}")`)
+	end
 	-- At a letter that is none of English a real server ends without a word.
 	local wrong = string.match(name, "[^%w_./-]")
 	if wrong ~= nil then
@@ -3557,8 +3685,6 @@ function methods.SetAttribute(i, name: string, v: any)
 	end
 	if string.sub(name, 1, 3) == "RBX" then
 		fail(`Attempt to assign attribute {name}. CoreScript permission required`)
-	elseif #name > 100 then
-		fail(`Attribute name exceeds 100 character limit ("{name}")`)
 	end
 	-- Where `Workspace.NextGenerationReplication` is on, as in a place Rivet
 	-- builds (asked of 0.752, 2026-12-24).
@@ -3604,14 +3730,20 @@ function methods.GetAttributeChangedSignal(i, name: string)
 	r.attr_signals[name] = r.attr_signals[name] or signal(`{name}AttributeChanged`)
 	return r.attr_signals[name]
 end
+-- What a place's file holds, and no script.
+local HIDDEN = {
+	size = "BasePart", Color3uint8 = "BasePart", Origin = "BasePart", Tags = "Instance", Attributes = "Instance",
+	HistoryId = "Instance", WorldPivotData = "Model", Contents = "LocalizationTable", State = "WeldConstraint", SignalBehavior = "Workspace",
+}
 function methods.GetPropertyChangedSignal(i, name: string)
 	local r = rec[i]
 	if r.class.kind[name] ~= "p" and name ~= "Name" and name ~= "Parent" then
 		if r.class.others[name] then
 			gap(`has no \`{r.class.name}.{name}\``)
 		end
-		if name == "size" and r.class.is.BasePart then
-			fail("size is not a scriptable property.")
+		local hidden = HIDDEN[name]
+		if hidden ~= nil and r.class.is[hidden] then
+			fail(`{name} is not a scriptable property.`)
 		end
 		fail(`{name} is not a valid property name.`)
 	end
@@ -3870,34 +4002,37 @@ end
 -- 2026-12-25): from where a script last set it, only while it is in the
 -- world and has a file, faster by its `PlaybackSpeed`. At its end it is at 0
 -- and fires `Ended`, which `Stop` doesn't; a looped one goes on. Setting
--- `Playing` fires nothing. In a Luau execution task none moves.
+-- `Playing` fires nothing, nor does one without a parent. In a Luau execution task none moves.
 class_methods.Sound = {
 	Play = function(i)
 		local r = rec[i]
 		r.props.TimePosition = r.begins or 0
-		if in_game(i) and not get(i, r, "Playing") then
+		if r.parent ~= nil and not get(i, r, "Playing") then
 			fire(i, "Played", get(i, r, "SoundId"))
 		end
 		set(i, r, "Playing", true)
 	end,
 	Stop = function(i)
 		local r = rec[i]
-		if get(i, r, "Playing") then
+		if not get(i, r, "Playing") then
+			return -- a paused one stays where it is
+		elseif r.parent ~= nil then
 			fire(i, "Stopped", get(i, r, "SoundId"))
 		end
 		set(i, r, "Playing", false)
-		r.props.TimePosition, r.begins, r.loops = 0, nil, nil
+		set(i, r, "TimePosition", 0)
+		r.begins, r.loops = nil, nil
 	end,
 	Pause = function(i)
 		local r = rec[i]
-		if get(i, r, "Playing") then
+		if r.parent ~= nil and get(i, r, "Playing") then
 			fire(i, "Paused", get(i, r, "SoundId"))
 		end
 		set(i, r, "Playing", false)
 	end,
 	Resume = function(i)
 		local r = rec[i]
-		if not get(i, r, "Playing") then
+		if r.parent ~= nil and not get(i, r, "Playing") then
 			fire(i, "Resumed", get(i, r, "SoundId"))
 		end
 		set(i, r, "Playing", true)
@@ -3957,12 +4092,33 @@ class_methods.AudioTextToSpeech = {
 	end,
 	Play = function() end,
 }
-class_methods.AudioEmitter = {
-	SetDistanceAttenuation = function() end,
-}
-class_methods.AudioListener = {
-	SetDistanceAttenuation = function() end,
-}
+-- How loud by the distance, and by the angle: up to 400 points. Anything but a table takes them away.
+for _, name in { "AudioEmitter", "AudioListener" } do
+	local own = {}
+	class_methods[name] = own
+	for by, most in { Distance = 3.4028234663852886e38, Angle = 180 } do
+		own[`Set{by}Attenuation`] = function(i, curve: any)
+			local points, count = {}, 0
+			for at, loud in if type(curve) == "table" then curve else {} do
+				local x, y = tonumber(at), tonumber(loud)
+				if x == nil then
+					fail(`{name}:Set{by}Attenuation: numeric key expected.`)
+				elseif y == nil then
+					fail(`{name}:Set{by}Attenuation: numeric value expected.`)
+				end
+				points[if x > 0 then math.min(f32(x), most) else 0] = if y > 0 then math.min(f32(y), 1) else 0
+				count += 1
+			end
+			if count > 400 then
+				fail(`{name}:Set{by}Attenuation called with too many points`)
+			end
+			rec[i][by] = points
+		end
+		own[`Get{by}Attenuation`] = function(i)
+			return table.clone(rec[i][by] or {})
+		end
+	end
+end
 -- On Roblox it was 2^32 seconds below 0 as a place began (measured 2026-12-24), so a time that starts at 0 is wrong there.
 function methods.GetMixerTime(_)
 	return frame * FRAME - 4294967296
@@ -4148,21 +4304,31 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 	local exclude = if params and params.ExcludeInstances ~= nil then set_of(params.ExcludeInstances) else nil
 	local only = if params and params.IncludeInstances ~= nil then set_of(params.IncludeInstances) else nil
 	local function skipped(i)
-		local out, needed, there = false, only ~= nil, false
+		-- Of the two lists, the one that names the nearest thing above counts.
+		local out, there = nil, false
 		local p = i
 		while p ~= nil do
 			if listed[p] then
 				there = true
 			end
-			if exclude ~= nil and exclude[p] then
-				out = true
-			end
-			if only ~= nil and only[p] then
-				needed = false
+			if out == nil then
+				if exclude ~= nil and exclude[p] then
+					out = true
+				elseif only ~= nil and only[p] then
+					out = false
+				end
 			end
 			p = rec[p].parent
 		end
-		return out or needed or there ~= include
+		if out == nil then
+			out = only ~= nil
+		end
+		return out or there ~= include
+	end
+	if params ~= nil and params.BruteForceAllSlow then
+		gap("can't cast with `BruteForceAllSlow`, which meets parts that no other ray meets")
+	elseif params ~= nil and params.Margin ~= 0 then
+		gap("can't cast with a `Margin`, which makes what it casts thicker")
 	end
 	local best, best_t, best_n, best_p = nil, math.huge, vector.zero, nil
 	local long = vector.dot(direction, direction)
@@ -4292,7 +4458,31 @@ end
 -- A box let along a line, growing by `grows` of its size on the way, against
 -- another: on each of 15 ways, from when to when they overlap. The way that
 -- comes last says when they touch. Where two faces lie on each other, Roblox
--- gives some place on both; this gives the middle of the corners in reach.
+-- gives one place of all that are on both. For two boxes that are turned alike,
+-- it is `level`. For others nobody has found the rule yet, and this gives the
+-- middle of the corners in reach.
+local function level(frame, a: { vector }, half: vector, b: { vector }, at, other: vector, normal: vector): vector?
+	for _, p in a do
+		for _, q in b do
+			local alike = math.abs(vector.dot(p, q))
+			if alike > 1e-5 and alike < 1 - 1e-5 then
+				return nil
+			end
+		end
+	end
+	local middle = apply(inverse(at), vector.create(frame[1], frame[2], frame[3]))
+	local function on(k: number, along: number, room: number): number
+		local out, own = vector.dot(b[k], normal), reach_of(a, half, b[k])
+		if math.abs(out) > 0.5 then
+			return room * math.sign(out)
+		elseif own >= room and math.abs(along + own - room) < 1e-5 then
+			-- The far edge of both, where a box that is no smaller than what it meets ends with it there.
+			return room
+		end
+		return if own + room > 0 then along * room / (own + room) else 0
+	end
+	return apply(at, vector.create(on(1, middle.x, other.x), on(2, middle.y, other.y), on(3, middle.z, other.z)))
+end
 local function box_box(frame, half: vector, d: vector, grows: number, at, other: vector): (number?, vector, vector)
 	local a, b = sides(frame), sides(at)
 	local gap = vector.create(frame[1] - at[1], frame[2] - at[2], frame[3] - at[3])
@@ -4325,11 +4515,16 @@ local function box_box(frame, half: vector, d: vector, grows: number, at, other:
 			end
 		end
 	end
-	if enter <= 0 or enter > 1 or enter > leave then
+	if enter <= 0 or enter >= 1 or enter > leave then
 		return nil, vector.zero, vector.zero
 	end
+	normal += vector.zero -- no `-0`
 	local now = frame + d * enter
 	local size = half * (1 + grows * enter)
+	local place = level(now, a, size, b, at, other, normal)
+	if place ~= nil then
+		return enter, normal, place
+	end
 	local sum, count = vector.zero, 0
 	local function add(from, room, corners)
 		local back = inverse(from)
@@ -4350,9 +4545,18 @@ local function box_box(frame, half: vector, d: vector, grows: number, at, other:
 	end
 	return enter, normal, sum / count
 end
+local function endless(v: vector): boolean
+	return math.max(math.abs(v.x), math.abs(v.y), math.abs(v.z)) == math.huge
+end
+local function finite(v: vector): boolean
+	return v == v and not endless(v)
+end
 -- How far and how wide a cast may be: a longer ray is cut without a word, and anything else is refused.
 function ray.within(direction: vector)
 	local long = f32(vector.magnitude(direction))
+	if endless(direction) then
+		fail("Invalid direction. Must contain finite values.")
+	end
 	if long > 1024 then
 		fail(string.format("Attempt to shapecast with distance %f. The maximum distance is 1024.", long))
 	end
@@ -4386,6 +4590,11 @@ class_methods.WorldRoot = {
 			fail(string.format("Attempt to spherecast with radius %f. The maximum radius is 256.000000.", f32(radius)))
 		end
 		ray.within(direction)
+		if not finite(origin) then
+			fail("Invalid position. Must contain finite values.")
+		elseif params ~= nil and params.SizeGradient ~= 0 then
+			gap("can't cast a ball with a `SizeGradient`")
+		end
 		return first_met(world, origin, direction, radius, params, function(at, size: vector, shape)
 			local back = inverse(at)
 			local o, d = apply(back, origin), turn(back, direction)
@@ -4405,10 +4614,22 @@ class_methods.WorldRoot = {
 	end,
 	Blockcast = function(world, frame, size: vector, direction: vector, params)
 		local most = math.max(size.x, size.y, size.z)
-		if most > 512 then
+		if not finite(size) then
+			fail("Invalid size. Must contain finite values.")
+		elseif most > 512 then
 			fail(string.format("Attempt to shapecast with side length %f. The maximum side length is 512.000000.", most))
 		end
 		ray.within(direction)
+		for n = 1, 12 do
+			if frame[n] ~= frame[n] or math.abs(frame[n]) == math.huge then
+				fail("Invalid CFrame. Must contain finite values.")
+			end
+		end
+		-- A side below zero is no side: the box is flat there, and lies by half of it to the side.
+		if math.min(size.x, size.y, size.z) < 0 then
+			frame += turn(frame, vector.min(size, vector.zero) / 2)
+			size = vector.max(size, vector.zero)
+		end
 		local grows = if params then params.SizeGradient or 0 else 0
 		local reach = vector.magnitude(size) / 2 * math.max(1, 1 + grows)
 		return first_met(world, vector.create(frame[1], frame[2], frame[3]), direction, reach, params, function(at, other: vector, shape)
@@ -4633,7 +4854,11 @@ class_methods.EncodingService = {
 		return into
 	end,
 	Base64Decode = function(_, from: buffer): buffer
-		local text = string.gsub(buffer.tostring(from), "=+$", "")
+		local text = buffer.tostring(from)
+		if #text % 4 ~= 0 or string.find(text, "^[%w+/]*=?=?$") == nil then
+			fail("Base64Decode: input is not a base64 string")
+		end
+		text = string.gsub(text, "=+$", "")
 		local value = {}
 		for i = 1, 64 do
 			value[string.byte(LETTERS, i)] = i - 1
@@ -4641,7 +4866,7 @@ class_methods.EncodingService = {
 		local into = buffer.create(#text * 3 // 4)
 		local held, bits, at = 0, 0, 0
 		for i = 1, #text do
-			held = held * 64 + (value[string.byte(text, i)] or error("this is no Base64", 0))
+			held = held * 64 + value[string.byte(text, i)]
 			bits += 6
 			if bits >= 8 then
 				bits -= 8
@@ -4652,7 +4877,10 @@ class_methods.EncodingService = {
 		end
 		return into
 	end,
-	CompressBuffer = function(_, from: buffer): buffer
+	CompressBuffer = function(_, from: buffer, _algorithm: any, level: number?): buffer
+		if level ~= nil and level > 22 then
+			fail("CompressBuffer: unsupported compression level for Zstd")
+		end
 		local size = buffer.len(from)
 		local blocks = math.max(1, math.ceil(size / BLOCK))
 		local into = buffer.create(9 + blocks * 3 + size)
@@ -4805,6 +5033,16 @@ function methods.AddItem(_, i, seconds: number?)
 	local list = current.thrown or {}
 	current.thrown = list
 	table.insert(list, { frame + (if s > 0 then frames_for(s) else 0), order, i, frame * FRAME + s })
+	-- It holds 1,000: one more, and the oldest goes at once.
+	if #list > 1000 then
+		local oldest = 1
+		for k, d in list do
+			if d[2] < list[oldest][2] then
+				oldest = k
+			end
+		end
+		methods.Destroy(table.remove(list, oldest)[3])
+	end
 end
 
 -- Teams
@@ -5215,6 +5453,7 @@ function S.with_camera(side)
 	local r = rec[world]
 	local camera = r.props.CurrentCamera
 	local at = camera ~= NIL and camera or nil
+	local left = at ~= nil -- not set to nil, but gone or taken out
 	while at ~= nil and at ~= world do
 		at = rec[at].parent
 	end
@@ -5229,6 +5468,9 @@ function S.with_camera(side)
 		if camera == nil then
 			camera = make("Camera", world, true)
 			rec[camera].props.CameraType = Enum.CameraType.Fixed
+			if side == server and left then
+				rec[camera].props.ViewportSize = Vector2.new(800, 600)
+			end
 		end
 		set(world, r, "CurrentCamera", camera)
 	end
@@ -5336,9 +5578,11 @@ roblox_debug.info = function(at: any, what: any, ...): ...any
 	end
 	return debug.info(at, what, ...)
 end
-roblox_debug.traceback = function(...): string
+roblox_debug.traceback = function(first: any, second: any, ...): string
 	local out = {}
-	for line in string.gmatch(debug.traceback(...), "[^\n]*\n?") do
+	-- Of a thread, or from so many calls up, which is one more from in here.
+	local all = if type(first) == "thread" then debug.traceback(first, second, ...) else debug.traceback(first, (tonumber(second) or 1) + 1)
+	for line in string.gmatch(all, "[^\n]*\n?") do
 		local source = string.match(line, "^([^\n]-):%d+")
 		if source == nil or not own_sources[source] then
 			table.insert(out, line)
@@ -5673,26 +5917,26 @@ S.PhysicalProperties = PhysicalProperties
 S.Rect = Rect
 S.User, S.Content = User, Content
 S.DateTime = DateTime
-S.InstanceHandle = {
+S.InstanceHandle = table.freeze({
 	new = function(i)
 		-- A test's player is a table with its Instance beside.
 		local player = type(i) == "table" and rawget(i, "rivet_root") ~= nil
 		if i ~= nil and not player and roblox_typeof(i) ~= "Instance" then
-			fail(`invalid argument #1 to 'new' (Instance expected, got {roblox_typeof(i)})`)
+			fail("InstanceHandle.new expects an Instance argument")
 		end
 		return handle_of(i)
 	end,
-}
+})
 S.Random = Random
 -- What a ray skips: none of it, unless a game says.
 S.RaycastParams = types.params("RaycastParams", {
 	FilterType = Enum.RaycastFilterType.Exclude, IgnoreWater = false, Margin = 0, SizeGradient = 0, BruteForceAllSlow = false,
 	RespectCanCollide = false, CollisionGroup = "Default",
-}, { "IgnoreWater", "Margin", "SizeGradient", "BruteForceAllSlow", "RespectCanCollide", "CollisionGroup" }, {})
+}, { "IgnoreWater", "Margin", "SizeGradient", "BruteForceAllSlow", "RespectCanCollide", "CollisionGroup" }, { Margin = { 0 }, SizeGradient = { -1 } })
 S.OverlapParams = types.params("OverlapParams", {
 	FilterType = Enum.RaycastFilterType.Exclude, MaxParts = 0, Tolerance = 0, BruteForceAllSlow = false, RespectCanCollide = false,
 	CollisionGroup = "Default",
-}, { "MaxParts", "Tolerance", "BruteForceAllSlow", "RespectCanCollide", "CollisionGroup" }, { MaxParts = { 0, 0, 1 }, Tolerance = { 0, 0.05 } })
+}, { "MaxParts", "Tolerance", "BruteForceAllSlow", "RespectCanCollide", "CollisionGroup" }, { Tolerance = { 0, 0.05 } })
 S._G, S.shared = {}, {} -- empty at first, as on Roblox; a player's side has two of its own
 S.Game, S.Workspace = S.game, S.workspace
 S.require = function()
@@ -5790,7 +6034,7 @@ do
 		return Font.new(of[1], of[2], of[3])
 	end
 	Font.fromName = function(name: string, ...)
-		if string.find(name, "[^%w_-]") then
+		if name == "" or string.find(name, "[^%w_-]") then
 			fail("Name passed to Font.fromName must only contain alphanumeric characters, underscores, and hyphens.")
 		end
 		return Font.new(`rbxasset://fonts/families/{name}.json`, ...)
@@ -6053,7 +6297,7 @@ S.values = require("./values")(S, {
 	data = data, fail = fail, gap = gap, f32 = f32, NIL = NIL, kept_as_read = kept_as_read,
 	worked = require("./worked")(S, {
 		own_sources = own_sources,
-		rec = rec, fail = fail, gap = gap, f32 = f32, NIL = NIL, get = get, set = set, methods = methods, class_methods = class_methods,
+		server = server, rec = rec, fail = fail, gap = gap, f32 = f32, NIL = NIL, get = get, set = set, methods = methods, class_methods = class_methods,
 		font = function(item)
 			return S.Font.fromEnum(item)
 		end,

@@ -224,7 +224,8 @@ impl Frame {
         let at = |row: usize, column: usize| self.matrix()[row * 3 + column];
         let mut out = NONE;
         let middle = s * at(i, k);
-        if middle >= 1.0 || middle <= -1.0 {
+        // Within seven float steps of 1 Roblox takes it for a quarter turn (Studio 0.751).
+        if middle.abs() > 1.0 - 8.0 / 16_777_216.0 {
             let high = middle > 0.0;
             out[j] = std::f32::consts::FRAC_PI_2.copysign(middle);
             out[i] = atan2(if high { at(j, i) } else { -at(j, i) }, at(j, j));
