@@ -574,12 +574,16 @@ const BIAS = 0.4;
 // one piece 600 times as wide, and shines sharply from 9,862 studs off: so it goes by how large a thing looks, too.
 // Metal is plain matter there, as well: read off the roofs of its hangars.
 const DULL = 1024.0;
-fn shines_at(q: One) -> f32 {
+fn shines_at(q: One, kind: i32) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
   let size = vec3f(q.x.w, q.y.w, q.z.w);
   let far = length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * size, vec3f(0.0)));
-  return select(0.0, 1.0, q.mat.x != 0.0 || far < DULL || length(size) > 10.0 * far);
+  return select(0.0, 1.0, kind != 0 || far < DULL || length(size) > 10.0 * far);
 }
+
+// Which kind of thing alone is drawn, or -1 for any (`Pipes::seen` in `draw.rs`). It changes no dot, only how much the driver
+// has to work out for each: leaves took half again as long while their dots could have been anything.
+override KIND: i32 = -1;
 
 fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let q = ones[f.i];
@@ -590,7 +594,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   var base = f.c.rgb;
   var rough = -q.mat.w; // below 0 for a plain material
   var metal = 0.0;
-  let kind = i32(q.mat.x);
+  let kind = select(i32(q.mat.x), KIND, KIND >= 0);
   var side = 1.0;
   var there = f.c.a;
   if (dot(up, v) < 0.0 && !front) { side = -1.0; }
@@ -642,7 +646,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       n = bumped(up, f.w, f.uv, g.rg * 2.0 - 1.0);
     }
   } else if (kind == 0) {
-    metal = q.mat.y * shines_at(q);
+    metal = q.mat.y * shines_at(q, kind);
   } else if (kind == 8) { // a screen on a thing: its own light, or as much of the world's as it lets count
     let t = worn_at(f.uv, i32(q.mat.y), 0.0);
     there *= t.a;
@@ -660,7 +664,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   n *= side;
   // What mirrors wears the sky in place of its own color, and is lit like it.
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
-  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), shines_at(q));
+  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), shines_at(q, kind));
   return vec4f(kept(through_air(c, far, -v)), there);
 }
 
@@ -687,7 +691,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
   let share = thrown_back(rough, max(dot(n, v), 0.0));
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), open(f.w, n));
   let sky_ = (0.04 * share.x + share.y) * sky_at(reflect(-v, n), washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
-  let solid = lit(f.w, n, n, v, base, -rough, 0.0, 1.0, shines_at(q));
+  let solid = lit(f.w, n, n, v, base, -rough, 0.0, 1.0, shines_at(q, i32(q.mat.x)));
   let c = mix(solid, OWN * solid + MIRRORED * sky_, is.x);
   return vec4f(is.y * kept(through_air(c, far, -v)), 0.0);
 }

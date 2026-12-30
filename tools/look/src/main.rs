@@ -26,10 +26,12 @@ mod stack;
 mod tune;
 mod words;
 
-use draw::Drawer;
+use draw::{Drawer, Drawn};
 use scene::{Camera, Files, Placed, Record, Scene};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::thread::JoinHandle;
 use std::time::Instant;
 use words::Words;
 
@@ -127,33 +129,108 @@ fn run() -> Result<(), String> {
         begun.elapsed().as_secs_f32()
     );
     std::fs::create_dir_all(out).map_err(|e| format!("{out}: {e}"))?;
+    // One picture may wait here while the one before it is written down and the next one is drawn.
+    let (gives, takes) = sync_channel(1);
+    let to = out.clone();
     let mut studio = Studio {
         drawer,
-        words,
         scene: Scene::default(),
         out: out.clone(),
         wide,
         high,
+        gives,
+        writes: std::thread::spawn(move || write_all(takes, &words, &to)),
     };
-    if let Some([from, to, rate]) = size.get(2..5).map(|f| [&f[0], &f[1], &f[2]]) {
-        let n = |v: &str| v.parse::<f32>().map_err(|e| format!("{v}: {e}"));
-        return studio.film(record, n(from)?, n(to)?, n(rate)?);
-    }
-    match size.get(2) {
-        Some(list) => studio.views(record, list)?,
-        None => studio.asked(record)?,
-    }
+    let film = size.get(2..5).map(|f| [&f[0], &f[1], &f[2]]);
+    let done = match (film, size.get(2)) {
+        (Some([from, to, rate]), _) => {
+            let n = |v: &str| v.parse::<f32>().map_err(|e| format!("{v}: {e}"));
+            studio.film(record, n(from)?, n(to)?, n(rate)?)
+        }
+        (_, Some(list)) => studio.views(record, list),
+        _ => studio.asked(record),
+    };
+    let Studio { gives, writes, .. } = studio;
+    drop(gives);
+    // What went wrong with the writing is why no more was drawn.
+    writes.join().expect("the writer ends")?;
+    done?;
     println!("{:.1} s in all", begun.elapsed().as_secs_f32());
     Ok(())
 }
 
+/// A picture on its way to its file.
+struct Page {
+    name: String,
+    second: f32,
+    from: Instant,
+    /// Waits until it is drawn.
+    drawn: Box<dyn FnOnce() -> Drawn + Send>,
+    /// How far its colors lay apart, where something was laid over them already.
+    spread: Option<f32>,
+    /// What of the scene is words, if they are wanted.
+    over: Option<Scene>,
+    missing: Vec<(String, usize)>,
+    torn: Vec<(String, f32)>,
+}
+
+/// Writes each picture down while the next ones are drawn: the driver uses all cores for a picture, and one for its file.
+fn write_all(pages: Receiver<Page>, words: &Words, out: &str) -> Result<(), String> {
+    for page in pages {
+        page.write(words, out)?;
+    }
+    Ok(())
+}
+
+impl Page {
+    fn write(self, words: &Words, out: &str) -> Result<(), String> {
+        let name = &self.name;
+        let mut drawn = (self.drawn)();
+        // How light it is, and how far its colors lie apart where no words are.
+        let spread = self.spread.unwrap_or_else(|| told(&drawn.picture).1);
+        if let Some(scene) = &self.over {
+            words.over(scene, &mut drawn.picture, drawn.far.as_deref())?;
+        }
+        let light = told(&drawn.picture).0;
+        let path = format!("{out}/{name}.jpg");
+        let mut file = std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?;
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92)
+            .encode_image(&image::DynamicImage::ImageRgba8(drawn.picture).to_rgb8())
+            .map_err(|e| format!("{path}: {e}"))?;
+        if let Some(light) = &drawn.light {
+            let to = format!("{out}/{name}.light");
+            std::fs::write(&to, light).map_err(|e| format!("{to}: {e}"))?;
+        }
+        if let Some(count) = &drawn.count {
+            let to = format!("{out}/{name}.count");
+            let all = count.iter().map(|(what, [corners, threes, dots])| {
+                format!("{what}\t{corners}\t{threes}\t{dots}\n")
+            });
+            std::fs::write(&to, all.collect::<String>()).map_err(|e| format!("{to}: {e}"))?;
+        }
+        println!(
+            "drawn\t{name}\t{:.2}\t{light:.4}\t{spread:.4}\t{:.1}",
+            self.second,
+            self.from.elapsed().as_secs_f32()
+        );
+        for (what, n) in &self.missing {
+            println!("missing\t{name}\t{n}\t{what}");
+        }
+        for (who, studs) in &self.torn {
+            println!("torn\t{name}\t{studs:.1}\t{who}");
+        }
+        Ok(())
+    }
+}
+
 struct Studio {
     drawer: Drawer,
-    words: Arc<Words>,
     scene: Scene,
     out: String,
     wide: u32,
     high: u32,
+    gives: SyncSender<Page>,
+    writes: JoinHandle<Result<(), String>>,
 }
 
 impl Studio {
@@ -164,7 +241,7 @@ impl Studio {
                 let camera = self.scene.camera.ok_or("a look without a camera")?;
                 let scene = &mut self.scene;
                 let ready = self.drawer.ready(scene, &camera, self.wide, self.high);
-                self.drawer.draw(&self.scene, &ready);
+                self.drawer.begin(&self.scene, &ready);
                 continue;
             }
             let view = View {
@@ -221,34 +298,17 @@ impl Studio {
         let ready = self
             .drawer
             .ready(&mut self.scene, &camera, self.wide, self.high);
-        let mut drawn = self.drawer.draw(&self.scene, &ready);
-        // How light it is, and how far its colors lie apart where no words are.
-        let spread = told(&drawn.picture).1;
-        if !self.scene.lit.is_empty() {
-            let picture = &mut drawn.picture;
-            self.drawer.light_up(&self.scene, &ready, picture);
-        }
-        // Whoever looks from elsewhere doesn't look at the player's screen.
-        if view.at.is_empty() {
-            self.words
-                .over(&self.scene, &mut drawn.picture, drawn.far.as_deref())?;
-        }
-        let path = format!("{}/{}.jpg", self.out, view.name);
-        let mut file = std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?;
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92)
-            .encode_image(&image::DynamicImage::ImageRgba8(drawn.picture.clone()).to_rgb8())
-            .map_err(|e| format!("{path}: {e}"))?;
-        if let Some(light) = &drawn.light {
-            let to = format!("{}/{}.light", self.out, view.name);
-            std::fs::write(&to, light).map_err(|e| format!("{to}: {e}"))?;
-        }
-        if let Some(count) = &drawn.count {
-            let to = format!("{}/{}.count", self.out, view.name);
-            let all = count.iter().map(|(what, [corners, threes, dots])| {
-                format!("{what}\t{corners}\t{threes}\t{dots}\n")
-            });
-            std::fs::write(&to, all.collect::<String>()).map_err(|e| format!("{to}: {e}"))?;
-        }
+        let drawing = self.drawer.begin(&self.scene, &ready);
+        let mut spread = None;
+        let drawn: Box<dyn FnOnce() -> Drawn + Send> = if self.scene.lit.is_empty() {
+            Box::new(move || drawing.end())
+        } else {
+            let mut drawn = drawing.end();
+            spread = Some(told(&drawn.picture).1);
+            self.drawer
+                .light_up(&self.scene, &ready, &mut drawn.picture);
+            Box::new(move || drawn)
+        };
         if std::env::var("LOOK_WHOSE").is_ok() {
             let (which, names) = self.drawer.whose(&self.scene, &ready);
             let to = format!("{}/{}.whose", self.out, view.name);
@@ -257,20 +317,25 @@ impl Studio {
             std::fs::write(format!("{to}.txt"), names.join("\n"))
                 .map_err(|e| format!("{to}: {e}"))?;
         }
-        println!(
-            "drawn\t{}\t{:.2}\t{:.4}\t{spread:.4}\t{:.1}",
-            view.name,
-            self.scene.second,
-            told(&drawn.picture).0,
-            from.elapsed().as_secs_f32()
-        );
-        for (what, n) in &self.drawer.missing {
-            println!("missing\t{}\t{n}\t{what}", view.name);
-        }
-        for (who, studs) in self.drawer.torn.drain(..) {
-            println!("torn\t{}\t{studs:.1}\t{who}", view.name);
-        }
-        Ok(())
+        let page = Page {
+            name: view.name.clone(),
+            second: self.scene.second,
+            from,
+            drawn,
+            spread,
+            // Whoever looks from elsewhere doesn't look at the player's screen.
+            over: view.at.is_empty().then(|| self.scene.words()),
+            missing: self
+                .drawer
+                .missing
+                .iter()
+                .map(|(what, n)| (what.clone(), *n))
+                .collect(),
+            torn: std::mem::take(&mut self.drawer.torn),
+        };
+        self.gives
+            .send(page)
+            .map_err(|_| "the pictures can't be written".into())
     }
 
     /// Fits the light to real pictures of the same views.
