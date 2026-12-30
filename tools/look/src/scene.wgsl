@@ -124,9 +124,9 @@ fn face_of(d: vec3f) -> i32 {
 // How much of a lamp a place sees: guessed from how far what stands around the way to it lies from the lamp, in the mean, and
 // how far that spreads (`fs_lamp` in `shade.wgsl`). Distances are parts of the lamp's range.
 const LAMP = 256.0;
-fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
+fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
   if (l.more.x < 0.0) { return 1.0; }
-  let gone = w + n * 0.12 - l.at.xyz;
+  let gone = w - l.at.xyz;
   let layer = i32(l.more.x) + face_of(gone);
   let c = views[layer] * vec4f(gone + l.at.xyz, 1.0);
   let at = (c.xy / c.w * vec2f(0.5, -0.5) + 0.5) * LAMP - 0.5;
@@ -138,7 +138,9 @@ fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
   let over = length(gone) / l.at.w - far.x;
   if (over <= 0.0) { return 1.0; }
   let spread = max(far.y - far.x * far.x, 1e-6);
-  return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
+  // Three tenths of the guess count for nothing, or light leaks in where two things stand one behind the other: read off the
+  // floor under the crypt's stairs, where Roblox's light goes down to nothing in a straight line over the other seven.
+  return 1.0 - min(over * over / (spread + over * over) / 0.7, 1.0);
 }
 
 // What is low throws a fainter shadow, most of all in the farthest of the three pictures: read off the depot from above, where
@@ -354,7 +356,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     var fall = 1.0 - smoothstep(0.709, 0.9916, share);
     if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
-    let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w, up);
+    let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w);
     c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * W.tune[3].w * sky_share);
   }
   return c;

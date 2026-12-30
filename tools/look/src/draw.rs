@@ -32,9 +32,10 @@ const LAMP: u32 = 512;
 /// there, and how near, in studs.
 const LAMP_SEES: f32 = 1.11;
 const LAMP_NEAR: f32 = 0.3;
-/// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp. Read off the crypt's stairs in Studio, whose
-/// `ShadowSoftness` is 0.2: what another one does to a lamp isn't measured.
-const LAMP_SOFT: f32 = 0.01;
+/// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp: by how far the light goes, not by how far away
+/// it is what throws the shadow. Read off a spotlight on two floors and wall lamps under a vault of the crypt in Studio, the
+/// same for both kinds. `ShadowSoftness` is 0.2 there: what another one does to a lamp isn't measured.
+const LAMP_SOFT: f32 = 0.013;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
 const ROOF: u32 = 1024;
