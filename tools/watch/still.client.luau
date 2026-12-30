@@ -118,6 +118,9 @@ end
 -- Clouds drift by a clock that nobody can read, smoke and what runs along a beam too, and what stands on a screen isn't the world. A game
 -- may switch something on again later.
 local function plain(one: Instance)
+	if SCREENS and one:IsA("LayerCollector") then
+		return
+	end
 	-- A wire hangs still.
 	if one:IsA("Beam") and (one.Texture == "" or one.TextureSpeed == 0) then
 		return

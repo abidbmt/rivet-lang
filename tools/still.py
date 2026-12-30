@@ -4,7 +4,10 @@
     python3 tools/still.py place examples/farm out.rbxl 1,2,5  a place that stops at views 1, 2 and 5 of the game's six, one
                                                              after the other, writes down everything that is there, and waits
                                                              for a picture of its window. `0 60` follows somebody who runs,
-                                                             through 60 moments a twentieth of a second apart
+                                                             through 60 moments a twentieth of a second apart. With `screens`
+                                                             at the end, what the game puts on the screen stays: the farm's
+                                                             dark edges are frames of a screen. Ours doesn't draw them, so such
+                                                             a picture is for looking at, and `page` isn't given it
     python3 tools/still.py app out farm crypt ...            the same in the real Roblox app: lays one game after the other into
                                                              the private place, with all six views, and fetches what each
                                                              wrote down, `out/farm.txt`. `out/now.txt` says which game lies
@@ -48,7 +51,7 @@ def six_of(game):
     return six
 
 
-def place(game, out, which="1", row="1", key=None):
+def place(game, out, which="1", row="1", key=None, screens=False):
     name, six = os.path.basename(os.path.normpath(game)), six_of(game)
     folder = os.path.join(places.CACHE, "still", name)
     shutil.rmtree(folder, ignore_errors=True)
@@ -56,7 +59,7 @@ def place(game, out, which="1", row="1", key=None):
     texts = {name: open(os.path.join(TOOLS, "watch", f"still{name}.luau")).read() for name in ("", ".client", ".server")}
     dump = texts[""].replace("\nreturn function(", "\nlocal dump = function(", 1)
     keep = f"local KEEP = {json.dumps(key) if key else 'nil'}\n"
-    seconds = f"{keep}local SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\nlocal views, row = {{ {which} }}, {int(row)}\n{six.eye}\n"
+    seconds = f"{keep}local SCREENS = {str(screens).lower()}\nlocal SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\nlocal views, row = {{ {which} }}, {int(row)}\n{six.eye}\n"
     for script, text in (("ReplicatedFirst/Still.client.luau", seconds + dump + texts[".client"]),
                          ("ServerScriptService/Still.server.luau", keep + texts[".server"])):
         script = os.path.join(folder, "place", script)
@@ -435,8 +438,9 @@ def draw(stills, seen_from, record, out):
 
 def main():
     what, *rest = sys.argv[1:] or ["-h"]
-    if what == "place" and 2 <= len(rest) <= 4:
-        place(*rest)
+    if what == "place" and 2 <= len(rest) <= 5:
+        with_screens = rest[-1] == "screens"
+        place(*rest[:-1] if with_screens else rest, screens=with_screens)
     elif what == "page" and len(rest) >= 2:
         page(*rest)
     elif what == "spots" and len(rest) == 3:

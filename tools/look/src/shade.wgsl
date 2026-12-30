@@ -7,10 +7,11 @@
 // What stands higher counts as this high, 65 studs in the near pictures. Without it light leaks in a thin line where the
 // shadow of something high goes over into that of something lower. Of 3 to 8, this comes nearest to the racer in Studio.
 const HIGHEST = 6.0;
+const SOFT = 1024.0; // how many dots wide the softened picture is, in `scene.wgsl` too
 
 struct Pass {
-  // the dot beside this one, in dots | how wide it is softened, in dots | e to how much at its near side, twice. Softening
-  // reads there how many dots the picture is wide. For a lamp: how much it sees, to one side of 1 before it | how many dots
+  // the dot beside this one, in dots | how wide it is softened, in dots | how many dots the picture is wide. At first: how
+  // deep the eye's level lies, for each step right, upward and in the middle | e to how much from one end to the other. For a lamp: how much it sees, to one side of 1 before it | how many dots
   // wide | how near and how far it sees, in studs
   step: vec4f,
 };
@@ -24,11 +25,13 @@ struct Pass {
 
 // Two by two dots of what the sun sees become one.
 @fragment fn fs_two(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let step = at.xy / SOFT * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+  let level = dot(P.step.xy, step) + P.step.z;
   var sum = vec2f(0.0);
   var low = 1e30;
   for (var i = 0; i < 4; i++) {
     let far = textureLoad(deep_, vec2i(at.xy) * 2 + vec2i(i & 1, i >> 1u), 0);
-    let high = select(exp(min(P.step.w * (0.5 - far), HIGHEST)), 0.0, far >= 1.0);
+    let high = select(exp(min(P.step.w * (level - far), HIGHEST)), 0.0, far >= 1.0);
     sum += vec2f(high, high * high);
     low = min(low, high);
   }
