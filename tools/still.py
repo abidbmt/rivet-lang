@@ -21,6 +21,9 @@
                                                              of both at full size, `out/1.jpg`. Look at every one, and write
                                                              why it differs into `look/causes.tsv`: `page` refuses a pair
                                                              with a spot that nobody has a cause for
+    python3 tools/still.py off farm real ours                how far off each view of a game is, dot by dot, and once more
+                                                             without what only Roblox can have (`look/theirs.tsv`): a cloud,
+                                                             the grain of its concrete. Ours are drawn with LOOK_WHOSE=1
     python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
                                                              the numbers of `look/src/tune.rs` come. It shows the cards
                                                              that have no picture yet (`look/cards/cards.tsv`), or those
@@ -631,6 +634,11 @@ def main():
         place(*rest[:-1] if with_screens else rest, screens=with_screens)
     elif what == "page" and len(rest) >= 2:
         page(*rest)
+    elif what == "off" and len(rest) == 3:
+        import spots
+        for name, dots, fair in (told := spots.off(*rest)):
+            print(f"{rest[0]} {name}: {dots:.2f} % off, {fair:.2f} % without what only Roblox can have")
+        print(f"{rest[0]}: {sum(t[1] for t in told) / len(told):.3f} % and {sum(t[2] for t in told) / len(told):.3f} % in the mean")
     elif what == "spots" and len(rest) == 3:
         import spots
         spots.folder(*rest)
