@@ -851,8 +851,13 @@ let HURTS = 1.5
 let DOUBLES = 9
 let RISES_UP = 3.2
 
--- Bent over a wound, with the knees giving and the gun hanging low. Who fires is over it.
-fn doubled(figure: Drawn, goals: Goals, down: number, dt: number) {
+-- How far the chest of a wounded one who lies sinks off the elbows, in studs, and how far the back tips with it, in degrees.
+let SINKS_DOWN = 0.5
+let TIPS_DOWN = 13
+
+-- Bent over a wound, with the knees giving and the gun hanging low. Who lies can't bend: the elbows give, and the face goes
+-- down behind the gun. Who fires is over it.
+fn doubled(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
     figure.hurts_for = if figure.shot == nil { math.max(figure.hurts_for - dt, 0) } else { 0 }
     let hurts = figure.hurts_for > 0
     figure.bends = settled(figure.bends, if hurts { DOUBLES } else { RISES_UP }, 0.9, Vector3(if hurts { 1 } else { 0 }, 0, 0), dt)
@@ -863,6 +868,17 @@ fn doubled(figure: Drawn, goals: Goals, down: number, dt: number) {
     }
 
     let side = figure.bends_to
+    let flat = much * lies
+    let much = much * (1 - lies)
+
+    if flat > 0 {
+        goals.shift(Vector3(0, -SINKS_DOWN * flat, 0))
+        goals.chest *= turned(-TIPS_DOWN * flat, 0, 4 * side * flat)
+        goals.hips *= turned(-TIPS_DOWN * 0.7 * flat, 0, 0)
+        goals.head *= turned(-24 * flat, 8 * side * flat, 14 * side * flat)
+        shift_gun(goals, goals.gun * CFrame(0, 0.1 * flat, 0.1 * flat) * turned(-4 * flat, 0, 22 * side * flat))
+    }
+
     goals.chest *= turned(-46 * much, 12 * side * much, 9 * side * much)
     goals.head *= turned(-14 * much, 0, 10 * side * much)
     goals.hips *= turned(-16 * much * (1 - down), 0, 0)
@@ -883,17 +899,20 @@ let ROCKS_UP = 0.45
 -- What shots and hits do for a moment.
 fn shaken(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
     figure.hit = settled(figure.hit, 11, 0.55, Vector3.zero, dt)
-    doubled(figure, goals, down, dt)
+    doubled(figure, goals, down, lies, dt)
     let hit = figure.hit
     let thrown = hit.at
 
     if thrown.Magnitude > 0.05 {
+        -- Whoever lies has the ground under the chest: it takes most of the push.
+        let gives = 1 - 0.75 * lies
+        let thrown = thrown * gives
         let throw = turned(thrown.X, thrown.Y, thrown.Z)
         let was = goals.chest.UpVector
         goals.chest *= throw
 
         -- On a knee the hips stay, and what is above them is thrown.
-        let leans = (goals.chest.UpVector - was) * (2 * down)
+        let leans = (goals.chest.UpVector - was) * (2 * down * (1 - lies))
         goals.shift(leans)
         goals.head *= turned(thrown.X * 0.5, thrown.Y * 0.4, thrown.Z * 0.7)
         goals.hips *= turned(-thrown.X * 0.4 * (1 - down), 0, 0)
