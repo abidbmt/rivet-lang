@@ -486,6 +486,12 @@ Large ground wears several pictures side by side, each painted to its very edge.
 
 Seen: 2026-12-26, in pictures that Roblox drew of the farm's hills
 
+## A shape without metal is metal on Roblox
+
+Gravel, a wet road or a stone statue is a little too dark, and more so where the place lets things mirror the sky (`EnvironmentSpecularScale`). In its `.glb` the material has `metallicFactor` 0, so in Blender and in every viewer it is no metal. Roblox takes the picture beside that number and forgets the number. In that picture (`metallicRoughnessTexture`) green says how rough a dot is and blue how much of a metal, and tools that write only the green leave the blue white: all metal. Make the blue black wherever nothing is metal. What wears no bumps (`normalTexture`) is spared: Roblox then takes it for no metal, whatever its picture says.
+
+Seen: 2026-12-30, in pictures that Roblox drew of a road, a statue, and 12 hills, hedges and leaves
+
 ## The ground is gravel
 
 Two slots of the ground, each with its own color, show the same `MaterialVariant`. At most starts of Studio both are gravel, now and then they are right, and no log says a word. Give each slot a variant of its own: a second file in the place's `MaterialService` with another name and the same pictures. `rivet test` stops at the second slot:

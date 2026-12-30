@@ -396,7 +396,9 @@ impl File<'_> {
                     .material()
                     .normal_texture()
                     .map(|t| t.texture().source().index()),
-                metal: one.material().pbr_metallic_roughness().metallic_factor(),
+                // Roblox takes the picture and forgets the number beside it: a road with 0 there is all metal in it. Without
+                // bumps it forgets the picture too: hills and leaves that say the same are none. Seen on 14 shapes.
+                metal: f32::from(one.material().normal_texture().is_some()),
                 holed: one.material().alpha_mode() != gltf::material::AlphaMode::Opaque,
                 look: one.material().name().unwrap_or("").into(),
                 held: if held.is_empty() {
