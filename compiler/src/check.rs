@@ -2775,15 +2775,19 @@ impl<'a> Checker<'a> {
                 d = d.help(*help);
             }
         } else if near.as_deref() == Some(name) {
-            // Reading it is told apart before this, so it is written to.
-            d = Diagnostic::new(
-                span,
-                format!(
-                    "`{name}` is a name that Roblox or Rivet gives, and nothing is written to it"
-                ),
-            )
-            .help("take a name of your own: `var mine = ...`")
-            .coded("no-name");
+            // It is there, and is read apart from this: so it is written to. A package's own package has a name too that
+            // the game doesn't have.
+            let theirs = api
+                .library_index
+                .get(name)
+                .is_some_and(|&l| api.libraries[l].package);
+            if !theirs {
+                d = Diagnostic::new(
+                    span,
+                    format!("`{name}` is a name that Roblox or Rivet gives, and cannot be changed"),
+                )
+                .help("take a name of your own: `var mine = ...`");
+            }
         } else if let Some(near) = near {
             let a_type = match self.top.get(&near) {
                 Some(Binding::Struct(_) | Binding::Enum(_)) => true,
