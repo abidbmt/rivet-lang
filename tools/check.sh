@@ -49,6 +49,9 @@ python3 tools/known.py --check
 say "No two games hold the same twenty lines"
 python3 tools/twice.py
 
+say "The picture tool still knows the test server"
+python3 tools/watch.py --fits
+
 say "Format and lint"
 cd "$root/compiler"
 cargo fmt --check
