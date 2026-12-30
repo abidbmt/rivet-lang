@@ -1,10 +1,9 @@
 -- What an `AudioPlayer` does of itself: when it plays, how far it is, when it loops and ends.
+-- The file is 0.419 seconds long, which nobody but Roblox knows: here its attribute says so.
 local ID = "rbxassetid://9120386436"
-local function player(): any local a = Instance.new("AudioPlayer") :: any; a.Asset = ID; return a end
+local function player(): any local a = Instance.new("AudioPlayer") :: any; a.Asset = ID; a:SetAttribute("TimeLength", 0.419375); return a end
 local warm = player(); warm.Parent = workspace
 local t = os.clock(); while not warm.IsReady and os.clock() - t < 10 do task.wait() end
--- The file is 0.419 seconds long, and here every file is a second long but for what this says.
-local function long(a) a:SetAttribute("TimeLength", 0.419375); return a end
 -- What was heard, and how far it was half a second or more later, in tenths: a real server's frames are no even ones.
 local function heard(a, seconds: number): string
 	local log = {}
@@ -15,7 +14,7 @@ local function heard(a, seconds: number): string
 	table.insert(log, `{a.IsReady} {a.IsPlaying} {if a.TimePosition == 0 then "at 0" else "further"}`)
 	return table.concat(log, ", ")
 end
-local function said(name: string, make: () -> any, seconds: number) ask(name, function() return heard(long(make()), seconds) end) end
+local function said(name: string, make: () -> any, seconds: number) ask(name, function() return heard(make(), seconds) end) end
 said("nowhere", function() local a = player(); a:Play(); return a end, 0.6)
 said("plain", function() local a = player(); a.Parent = workspace; a:Play(); return a end, 0.7)
 said("plain, on its way", function() local a = player(); a.Parent = workspace; a:Play(); return a end, 0.2)

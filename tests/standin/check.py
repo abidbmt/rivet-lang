@@ -33,13 +33,13 @@ IN_THE_GAME = ["calls"]
 OR_SAYS_SO = [
     "properties", "order", "json", "saves", "worked", "types", "called", "texts", "ground", "surface",
     "games", "casts", "parents", "begins", "singles", "wrongly", "made", "sounds", "stored", "limited", "tagged", "stats", "fields",
-    "strays",
+    "strays", "forgotten", "learned",
 ]
 # These begin with head.luau. What is known to be otherwise there stands in otherwise.txt, each with its reason.
 HEADED = [
     "wakes", "instances", "tweens", "library", "values", "letters", "pivots", "screens", "services", "odd", "clones",
     "clocks", "chance", "daily", "shops", "turns", "fights", "numbers", "kinds", "nearest", "rigs", "ends", "places",
-    "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
+    "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "turned", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
 ]
 OR_SAYS_SO += HEADED
 if twice := {n for n in OR_SAYS_SO + PROBES if (OR_SAYS_SO + PROBES).count(n) > 1}:

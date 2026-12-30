@@ -122,6 +122,17 @@ Asked of real servers on 0.751 on 2026-12-29, with the questions and answers in 
 - **How far a `ScrollingFrame` goes** (0.753, 2026-12-30, `strays`). `CanvasPosition` is held inside the canvas when it is set, on a server too. Each bar takes its `ScrollBarThickness` and the `BorderSizePixel` from the window, and a bar on one side can make the other needed. A `ScrollingDirection` of X or Y leaves out the other bar.
 - **A part's colour begins again above 1 and below 0** (0.753, 2026-12-30): red as 2 becomes 254 of 255, as 255 it becomes 1, and as -5 it becomes 5. Without an end, or no number, it is 0 (`limited`).
 - **A server loads sounds too** (0.753, 2026-12-30). Soon after a `Sound` lies in the game, in a storage as well, `IsLoaded` is true and `TimeLength` its length. Taken out it is false and 0 again (`sounds`).
+- **What moves, breaks or tells of more than a script would think** (0.753, 2026-12-30, `learned`, `turned`).
+  - `Model:MoveTo` breaks each joint and weld that leads from the model to something outside it. `PivotTo` leaves them.
+  - Between two turns that lie half a turn apart, `CFrame:Lerp` goes one way round or the other by the last digit of the numbers, down to the sign of a zero. Who cares which way goes there in two steps.
+  - An attachment that is set by `WorldOrientation` tells twice of its `SecondaryAxis`, `Orientation` and `CFrame`.
+  - Roblox turns degrees into radians in numbers of 32 bits as `degrees * pi / 180`, in this order, and back as `radians * 180 / pi`: `math.rad` gives another last digit in two of three.
+  - An accessory hangs on an R6 body by a `Weld` and on an R15 body by a `RigidConstraint`.
+- **What no script holds is forgotten** (0.753, 2026-12-30, `forgotten`). An Instance outside the game's tree goes once Luau has cleared its memory a time or two, and whoever only named it then has nil there: `ObjectValue.Value`, a weld's `Part0`, a beam's `Attachment0`, an `Adornee`, a Tween's `Instance`, and the `Parent` of a child that is still held. No event tells of it.
+  - It is held by a script's variable or table, by its parent, by a thread that waits and names it, and by a handler of its own event that names it. A connection, an event that was read, a tag, a tween that plays and `Debris` don't hold it.
+  - These properties do hold it: `SurfaceGui.Adornee`, `Camera.CameraSubject`, `GuiObject.SelectionImageObject`, `Humanoid.WalkToPart`, `SoundService.ListenerObject`, `RocketPropulsion.Target`, `TextChannelWindow.Target`, `ChatInputBarConfiguration.TargetTextChannel`, the attachments of a `PathfindingLink`, all of an `IKControl` and a `ControllerManager`, both of a `UIDragDetector`, and what the descriptions of accessories, body parts and rigs name.
+  - A tween whose thing went plays on and never ends, so that who waits for `Completed` waits for ever.
+  - **A weak table loses a thing that is in the world too**, a service as well, as soon as no script holds it: what a script has of an Instance is made anew each time. So data about parts isn't safe in a table with weak keys, unless a handler or another table names the part.
 - **`Camera.ProjectionType` can be set, and stays `Perspective`.**
 - **What a server has that Studio hasn't, and the other way round:** an attribute's name may be 50 characters long there and 100 in Studio. A method that is called with too little names the first thing that is missing, in Studio on Windows the last. `Breakpoint`, `ExplorerFilter`, `StudioAttachment` and `StudioCallout` are classes in Studio only.
 

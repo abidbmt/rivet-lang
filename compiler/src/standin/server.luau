@@ -38,7 +38,7 @@ local epoch = 1797283421 -- the first run's clock on Roblox, so dates look real
 ---------------------------------------------------------------------------
 
 local server = {
-	server = true, name = "the server", services = {}, tags = {}, tag_added = {}, tag_removed = {},
+	server = true, name = "the server", services = rivet_native.for_the_world({}), tags = {}, tag_added = {}, tag_removed = {},
 	waiting = {}, driven = {}, class_methods = {}, server_time = 0,
 }
 S.server_side = server
@@ -640,7 +640,12 @@ signal_meta.__index = function(_, k)
 	return made_anew(signal_methods[k] or types.no_member("RBXScriptSignal", k))
 end
 connection_meta.__index = function(c, k)
-	return if k == "Connected" or k == "connected" then c["\0on"] else made_anew(connection_methods[k] or types.no_member("RBXScriptConnection", k))
+	if k == "Connected" or k == "connected" then
+		-- Its Instance may have been cleared away, since a connection doesn't hold it (`S.of_its`).
+		local its = rawget(c, "\0its")
+		return c["\0on"] and (its == nil or its.it ~= nil)
+	end
+	return made_anew(connection_methods[k] or types.no_member("RBXScriptConnection", k))
 end
 for _, m in { signal_meta, connection_meta } do
 	m.__newindex = function(_, k)
@@ -712,6 +717,11 @@ local function signal(name: string?)
 	end
 	return setmetatable(s, signal_meta)
 end
+-- An event of this Instance, whose connections name it and don't hold it.
+function S.of_its(i, s): any
+	rawset(s, "\0its", rivet_native.only_names({ it = i }))
+	return s
+end
 function S.listen(s, f, once: boolean?)
 	-- Roblox says so, and gives a connection that hears nothing.
 	if type(f) ~= "function" then
@@ -720,6 +730,7 @@ function S.listen(s, f, once: boolean?)
 	end
 	local c = setmetatable({
 		["\0on"] = true, ["\0once"] = once == true, ["\0let_go"] = false, ["\0f"] = f, ["\0side"] = current, ["\0of"] = s["\0list"],
+		["\0its"] = rawget(s, "\0its"),
 	}, connection_meta)
 	table.insert(s["\0list"], c)
 	-- What a remote kept until something listened.
@@ -1178,13 +1189,13 @@ for _, name in { "Orthonormalize", "GetComponents" } do
 	end
 end
 slow.__sub = slow.__add
-for _, name in { "angles_of", "moved_to", "bent", "kept", "broken", "unsure", "sound", "reach", "copy", "exact_inverse" } do
+for _, name in { "angles_of", "moved_to", "bent", "kept", "on_axis", "broken", "unsure", "sound", "reach", "copy", "exact_inverse" } do
 	slow[name] = no_frame
 end
 frames = native.frames(CF, slow, cf_methods)
 local apply, turn, inverse, exact_inverse = frames.PointToWorldSpace, frames.VectorToWorldSpace, frames.Inverse, frames.exact_inverse
 local angles_of = frames.angles_of
-S.copy, S.reach, S.moved_to = frames.copy, frames.reach, frames.moved_to
+S.copy, S.reach, S.moved_to, S.on_axis = frames.copy, frames.reach, frames.moved_to, frames.on_axis
 -- The angles Roblox shows as Orientation, in degrees to three places.
 local function orientation(c): vector
 	local rx, ry, rz = angles_of(c, "YXZ")
@@ -2514,7 +2525,38 @@ local KEPT_AS_READ = {}
 local function kept_as_read(v): boolean
 	return type(v) == "table" and getmetatable(v) == KEPT_AS_READ
 end
-local rec = setmetatable({}, { __mode = "k" }) -- each Instance's record
+-- Each Instance's record. An Instance is held by a script that has it, by its parent, and by what listens to its events where
+-- that names it. What its own record names, its parent or the `Part0` of a weld, it doesn't hold: when nothing else does
+-- either, Luau clears it away, and the name with it, as on Roblox (`tests/standin/forgotten.luau`).
+-- A list of children, and what else has an Instance because it is in the world, doesn't count as a script's hold on it: a
+-- script's weak table loses it once no script has it, though it stays where it is.
+function S.by_instance(): any
+	return rivet_native.own_weak(setmetatable({}, { __mode = "k" }))
+end
+local rec = S.by_instance()
+do
+	-- What does hold the Instance that is set there.
+	local HOLDS: { [string]: string } = {
+		Adornee = "SurfaceGuiBase", CameraSubject = "Camera", Attachment0 = "PathfindingLink", Attachment1 = "PathfindingLink",
+		SelectionImageObject = "GuiObject", ActiveController = "ControllerManager", ClimbSensor = "ControllerManager",
+		GroundSensor = "ControllerManager", RootPart = "ControllerManager", BoundingUI = "UIDragDetector",
+		ReferenceUIInstance = "UIDragDetector", WalkToPart = "Humanoid", ChainRoot = "IKControl", EndEffector = "IKControl",
+		Pole = "IKControl", Target = "IKControl RocketPropulsion TextChannelWindow", ListenerObject = "SoundService",
+		TargetTextChannel = "ChatInputBarConfiguration", Instance = "AccessoryDescription BodyPartDescription MakeupDescription",
+	}
+	-- Keeps what a property names, where the property holds it.
+	function S.hold(r, key: string, v: any)
+		local by, is = HOLDS[key], r.class.is
+		local holds = is.HumanoidRigDescription or is.DigitsRigDescription
+		for class in string.gmatch(by or "", "%S+") do
+			holds = holds or is[class]
+		end
+		if holds then
+			r.holds = r.holds or {}
+			r.holds[key] = v
+		end
+	end
+end
 S.near = require("./near")(rec)
 S.grid = require("./grid")(S, rec, function(i, r, key: string)
 	return S.inside.get(i, r, key)
@@ -2562,7 +2604,7 @@ local function event(i, name: string)
 	local r = rec[i]
 	local s = r.signals[name]
 	if s == nil then
-		s = signal(name)
+		s = S.of_its(i, signal(name))
 		r.signals[name] = s
 	end
 	return s
@@ -2621,7 +2663,7 @@ local get
 local as_it_was, changed, set_parent
 do
 	-- Those of these classes tell only of what is another now. Others tell of all that a setting can change.
-	local ONLY_NEW = { "Attachment", "ScreenGui", "UICorner", "TextLabel", "TextButton", "TextBox", "SpecialMesh" }
+	local ONLY_NEW = { "Attachment", "ScreenGui", "UICorner", "TextLabel", "TextButton", "TextBox", "SpecialMesh", "BodyColors" }
 	-- What a listener of a property's change hears of it, before it changes (nil: whatever is told).
 	function as_it_was(i, r, prop: string)
 		if next(r.signals) == nil and next(r.prop_signals) == nil then
@@ -2644,8 +2686,8 @@ do
 				end
 				if asked == "Text" then
 					was.ContentText = nil -- told of also where the same text is left of it
-				elseif asked == "Axis" or asked == "WorldAxis" then
-					was.SecondaryAxis, was.WorldSecondaryAxis = nil, nil -- told of also where it stays
+				elseif r.class.is.Attachment then
+					return { asked = asked, at = get(i, r, "CFrame") }
 				end
 				return was
 			end
@@ -2658,10 +2700,29 @@ do
 			touched(i, r, prop)
 		end
 	end
+	-- Roblox lays screens out on the server too, and `Changed` tells where things came to lie, in one that is in the game.
+	-- Without a screen nothing is laid out here (`tests/standin/learned.luau`).
+	local LAYS = { Size = true, Position = true, Rotation = true, AnchorPoint = true, CanvasSize = true, AutomaticSize = true, SizeConstraint = true, Text = true, TextSize = true }
+	function S.lies_anew(side, i, prop: string)
+		for heard, s in side.heard_guis do
+			local at, inside, screen = heard, false, false
+			while at ~= nil do
+				inside = inside or at == i
+				screen = screen or rec[at].class.is.LayerCollector
+				at = rec[at].parent
+			end
+			if inside and screen and in_game(heard) and #s["\0list"] > 0 then
+				gap(`can't say what \`{rec[heard].class.name}.Changed\` tells once \`{prop}\` was set: only a side with a screen knows where things lie on it`)
+			end
+		end
+	end
 	-- Tells of a change, to whom Roblox tells it and in its order (`values.txt`, behind `~`).
 	function changed(i, prop: string, was: any)
 		local r = rec[i]
 		S.stirred(i, r, prop)
+		if r.side.heard_guis ~= nil and LAYS[prop] and is_a(r.class, "GuiBase2d") then
+			S.lies_anew(r.side, i, prop)
+		end
 		if next(r.signals) == nil and next(r.prop_signals) == nil then
 			return
 		end
@@ -2691,10 +2752,20 @@ do
 			end
 			return
 		end
+		local only, again = was and was.only, nil
+		if was ~= nil and was.at ~= nil then
+			only, again = S.turned(was.asked, was.at, get(i, r, "CFrame"))
+		end
 		for _, t in told do
 			local before = was and was[t.name]
-			-- The ground's BrickColor never is another one, and yet Roblox says so with each new Color.
-			if before == nil or before[2] ~= get(i, r, before[1]) or r.class.name == "Terrain" then
+			local tells
+			if only ~= nil then
+				tells = only[t.name]
+			else
+				-- The ground's BrickColor never is another one, and yet Roblox says so with each new Color.
+				tells = before == nil or before[2] ~= get(i, r, before[1]) or r.class.name == "Terrain"
+			end
+			if tells then
 				if all ~= nil then
 					all["\0fire"](t.name)
 				end
@@ -2703,6 +2774,9 @@ do
 					own["\0fire"]()
 				end
 			end
+		end
+		if again ~= nil then
+			changed(i, prop, { only = again })
 		end
 	end
 
@@ -3150,6 +3224,10 @@ function S.kept_straight(i, r, key: string, v: any): any
 	elseif key ~= "CFrame" and is.JointInstance then
 		return frames.kept(v, JOINT)
 	elseif key == "CFrame" and is.Attachment then
+		if rawequal(v, S.whole) then
+			S.whole = nil
+			return v -- made of its own frame by one of its other names (`worked.luau`)
+		end
 		return frames.kept(v, ATTACHMENT, get(i, r, key))
 	elseif key == "CFrame" and is.BasePart then
 		return frames.kept(v, PART)
@@ -3202,9 +3280,15 @@ local function set(i, r, key: string, v: any, free: boolean?)
 	end
 	local old = r.props[key]
 	if old == nil and v ~= nil then
-		-- Set to what it was from the start, it changes nothing.
+		-- Set to what it was from the start, it changes nothing, unless another name of it was set since.
+		local by = nil
+		for _, name in S.values.movers(c)[key] or {} do
+			by = by or r.props[name] ~= nil and name or nil
+		end
 		local known, start = S.values.start(c, key, r.side ~= server)
-		if known then
+		if by ~= nil then
+			old = S.values.after(i, r, key, by, true)
+		elseif known then
 			old = start
 		end
 	end
@@ -3224,11 +3308,14 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		v = old -- the same but for the sign of a zero: it keeps the one it has
 	end
 	r.props[key] = if v == nil then NIL elseif rule.odd then UNSURE else v
+	if type(v) == "userdata" or old ~= nil and r.holds ~= nil then
+		S.hold(r, key, v)
+	end
 	S.values.clear(r, key)
 	if r.near ~= nil and (key == "CFrame" or key == "Size" or key == "Anchored") then
 		S.near.moved(r)
 	end
-	if old ~= v then
+	if old ~= v or key == "WorldPivot" then -- a pivot that is set to where it is tells of it all the same
 		if S.grid.on and is.BasePart and S.grid.told[key] then
 			S.grid.changed(i, r, key)
 		end
@@ -3244,7 +3331,7 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		if lost then
 			changed(i, "TimeLength")
 		end
-		if S.bodies and S.is_bodily(c.name) then
+		if S.bodies and (S.is_bodily(c.name) or key == "Value" and c.name == "NumberValue") then
 			S.body_changed(i, r, key)
 		end
 	end
@@ -3331,10 +3418,10 @@ local function make(class_name: string, parent: any?, any_class: boolean?)
 	end
 	made_count += 1
 	S.bodies = S.bodies or S.is_bodily ~= nil and S.is_bodily(class_name)
-	rec[i] = {
-		made = made_count, class = c, props = { Name = NAMED[class_name] or class_name }, kids = {}, parent = nil, attrs = {},
-		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false, side = current,
-	}
+	rec[i] = rivet_native.record({
+		made = made_count, class = c, props = { Name = NAMED[class_name] or class_name }, kids = {}, parent = nil,
+		attrs = {}, tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false, side = current,
+	})
 	if parent ~= nil then
 		set_parent(i, parent)
 	end
@@ -3522,9 +3609,14 @@ instance_meta.__index = function(i, key)
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		elseif key == "Changed" then
 			S.changed_here(c)
-			if r.side.screen ~= nil and (is_a(c, "GuiBase2d") or is_a(c, "UILayout")) then
+			if is_a(c, "GuiBase2d") or is_a(c, "UILayout") then
 				local s = event(i, key)
-				S.watch_laid(i, r)
+				if r.side.screen ~= nil then
+					S.watch_laid(i, r)
+				else
+					r.side.heard_guis = r.side.heard_guis or {}
+					r.side.heard_guis[i] = s
+				end
 				return S.seen(s)
 			end
 		end
@@ -3916,6 +4008,9 @@ function S.copied(i, alone: boolean?)
 			if made[v] ~= nil then
 				props[k] = made[v]
 			end
+			if type(v) == "userdata" then
+				S.hold(rec[c], k, props[k])
+			end
 		end
 	end
 	return copy
@@ -4127,7 +4222,7 @@ function methods.SetAttribute(i, name: string, v: any)
 end
 function methods.GetAttributeChangedSignal(i, name: string)
 	local r = rec[i]
-	r.attr_signals[name] = r.attr_signals[name] or signal(`{name}AttributeChanged`)
+	r.attr_signals[name] = r.attr_signals[name] or S.of_its(i, signal(`{name}AttributeChanged`))
 	return S.seen(r.attr_signals[name])
 end
 -- What a place's file holds, and no script.
@@ -4147,8 +4242,10 @@ function methods.GetPropertyChangedSignal(i, name: string)
 		end
 		fail(`{name} is not a valid property name.`)
 	end
-	r.prop_signals[name] = r.prop_signals[name] or signal(`{name}Changed`)
-	if LAID[name] and r.side.screen ~= nil then
+	r.prop_signals[name] = r.prop_signals[name] or S.of_its(i, signal(`{name}Changed`))
+	if LAID[name] and r.side.screen == nil and (is_a(r.class, "GuiBase2d") or is_a(r.class, "UILayout")) then
+		gap(`can't tell of \`{r.class.name}.{name}\`: only a side with a screen knows it`)
+	elseif LAID[name] and r.side.screen ~= nil then
 		r.side.watched = r.side.watched or {}
 		r.side.watched[r.prop_signals[name]] = { i, name, get(i, r, name), stir }
 	end
@@ -4577,6 +4674,10 @@ function sounds.newer(i, r)
 		return
 	end
 	r.loaded = true
+	local long = if r.class.name == "AudioPlayer" then S.sound_long(r) else r.attrs.TimeLength or 1
+	if long == nil then
+		return -- a file that isn't there: it says that it plays, and stands still
+	end
 	-- At a time of the mixer's. What `IsPlaying` says before it, nobody has asked a player's machine yet.
 	local now = methods.GetMixerTime()
 	if r.stops ~= nil and now >= r.stops then
@@ -4587,7 +4688,7 @@ function sounds.newer(i, r)
 	end
 	r.starts = nil
 	current = r.side
-	local first, last = 0, r.attrs.TimeLength or 1
+	local first, last = 0, long
 	local again = first
 	if r.class.name == "AudioPlayer" then
 		local part, round = get(i, r, "PlaybackRegion"), get(i, r, "LoopRegion")
@@ -4668,8 +4769,9 @@ for _, name in { "AudioEmitter", "AudioListener" } do
 	end
 end
 -- On Roblox it was 2^32 seconds below 0 as a place began (measured 2026-12-24), so a time that starts at 0 is wrong there.
+-- It goes on by whole blocks of 1024 samples.
 function methods.GetMixerTime(_)
-	return frame * FRAME - 4294967296
+	return frame * FRAME * 48000 // 1024 * 1024 / 48000 - 4294967296
 end
 -- An animation track a server plays: playing from `Play` until `Stop`,
 -- which fires `Stopped` a frame later. Its priority, whether it loops and
@@ -4834,6 +4936,10 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 	-- A world that isn't in the game has nothing in it for a cast.
 	if not in_game(world) then
 		return nil
+	end
+	local far = vector.max(vector.abs(origin), vector.abs(origin + direction))
+	if math.max(far.x, far.y, far.z) > 1.6e7 then
+		gap("can't say what a cast meets more than 16 million studs from the middle: Roblox finds some things there and others not")
 	end
 	params = if params ~= nil then rawget(params, "\0kept") else nil
 	local filter = if params then params.FilterDescendantsInstances else {}
@@ -5243,6 +5349,9 @@ class_methods.WorldRoot = {
 		end
 		-- A side below zero is no side: the box is flat there, and lies by half of it to the side.
 		if math.min(size.x, size.y, size.z) < 0 then
+			if params ~= nil and params.SizeGradient ~= 0 then
+				gap("can't cast a box with a side below zero and a `SizeGradient`")
+			end
 			frame += turn(frame, vector.min(size, vector.zero) / 2)
 			size = vector.max(size, vector.zero)
 		end
@@ -5317,10 +5426,10 @@ new_instance_service = function(name: string)
 	for k, v in instance_meta do
 		meta[k] = v
 	end
-	rec[i] = {
+	rec[i] = rivet_native.record({
 		class = class(name), props = { Name = NAMED[name] or name }, kids = {}, parent = nil, attrs = {},
 		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = true, side = current,
-	}
+	})
 	current.services[name] = i
 	local game = current.game
 	if game ~= nil then
@@ -5466,7 +5575,7 @@ add_tag = function(i, tag: string)
 		touched(i, r, "#" .. tag)
 	end
 	local side = r.side
-	side.tags[tag] = side.tags[tag] or setmetatable({}, { __mode = "k" })
+	side.tags[tag] = side.tags[tag] or S.by_instance()
 	side.tags[tag][i] = true
 	if in_game(i) and side.tag_added[tag] then
 		side.tag_added[tag]["\0fire"](i)
@@ -5727,7 +5836,9 @@ function methods.AddItem(_, i, seconds: number?)
 	local list = current.thrown or {}
 	current.thrown = list
 	local due = if s <= 0 then frame elseif s < 1e9 then frame + frames_for(s) else math.huge -- and never after `0 / 0`
-	table.insert(list, { due, order, i, if due == math.huge then due else frame * FRAME + s })
+	-- `Debris` doesn't hold it: what nobody else holds may be gone by then.
+	local named = setmetatable({ due, order, i, if due == math.huge then due else frame * FRAME + s }, { __mode = "v" })
+	table.insert(list, rivet_native.own_weak(named))
 	-- It holds 1,000: one more, and the oldest goes at once.
 	if #list > 1000 then
 		local oldest = 1
@@ -5736,7 +5847,10 @@ function methods.AddItem(_, i, seconds: number?)
 				oldest = k
 			end
 		end
-		methods.Destroy(table.remove(list, oldest)[3])
+		local gone = table.remove(list, oldest)[3]
+		if gone ~= nil then
+			methods.Destroy(gone)
+		end
 	end
 end
 
@@ -6458,7 +6572,9 @@ function S.run_due(side)
 		local was = current
 		current = side
 		for _, d in S.due_of(side.thrown, 4) do
-			methods.Destroy(d[3])
+			if d[3] ~= nil then
+				methods.Destroy(d[3])
+			end
 		end
 		current = was
 	end
@@ -6505,6 +6621,11 @@ function S.run(main: () -> ())
 				end
 			end
 			print(`--rivet--\nerror\n{at}: the game's top lines still run after ten minutes here, so no test started. What waits for something goes in an \`on\` or a \`spawn\``)
+			break
+		end
+		-- A file of questions that waits for what never comes: Roblox stops a task after five minutes.
+		if S.asking and frame * FRAME > 600 then
+			print("[error] this file still ran after ten minutes of its own time, so it was stopped")
 			break
 		end
 		S.early = true
@@ -7058,7 +7179,7 @@ S.kept = function(bytes: string)
 				if r then
 					local tag = strings[t]
 					r.tags[tag] = true
-					server.tags[tag] = server.tags[tag] or setmetatable({}, { __mode = "k" })
+					server.tags[tag] = server.tags[tag] or S.by_instance()
 					server.tags[tag][i] = true
 				end
 			end
@@ -7144,7 +7265,7 @@ S.values = require("./values")(S, {
 		font = function(item)
 			return S.Font.fromEnum(item)
 		end,
-		where_part = where_part, under = under, orientation = orientation, needs_physics = needs_physics, fire = fire, in_game = in_game,
+		where_part = where_part, under = under, orientation = orientation, needs_physics = needs_physics, fire = fire, in_game = in_game, full_name = full_name,
 		changed = changed,
 		keep = S.inside.keep,
 	}),

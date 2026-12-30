@@ -63,6 +63,8 @@ Both of these were tried on one on 30 December 2026.
 - **Before the first build, `rustup toolchain install`,** in this repository. Without the Rust that `rust-toolchain.toml` names, the first `cargo` call installs it. Two at once, as `build-luau.sh` and `watch.py --six`, install it over each other, and both fail.
 - **Before the first picture, a driver that draws without a graphics card:** `apt-get update && apt-get install -y mesa-vulkan-drivers`. Without the update the package isn't found. Without the driver `watch.py --six` stops with "No suitable graphics adapter found", after it has played for half a minute. GitHub's `look.yml` installs `python3-pil` and `python3-numpy` beside it.
 
+- **To stop something that you started, stop all that it started too.** `kill` ends a shell and not its `xargs`, `timeout` or tests. Then look with `ps` that nothing of it is left, before the next run. On 30 December 2026 every game ran twice for 40 minutes, the memory ran out, and a test failed for that alone.
+
 ## Writing a tool
 
 - **What becomes part of Anvil is written in Rust,** as the compiler and the drawer are. A script that only starts other programs and waits for them may be Python.
