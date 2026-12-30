@@ -37,7 +37,7 @@ const SOFT = 1024.0;
 @group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
 @group(1) @binding(1) var lamp_dark: texture_depth_2d_array;
 @group(1) @binding(2) var roof: texture_depth_2d;
-@group(1) @binding(3) var behind: texture_2d<f32>; // the sky as this picture shows it, small, and smaller still
+@group(1) @binding(3) var aired: texture_cube<f32>; // the sky with its haze, more and more washed out (`skies.rs`)
 @group(1) @binding(4) var held_: sampler;
 
 struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec4f };
@@ -80,17 +80,20 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 }
 @vertex fn vs_soil(@location(0) p: vec3f) -> @builtin(position) vec4f { return only * vec4f(p, 1.0); }
 
+// How a light shines on a thing, beside what a matt thing gives back. How wide the shine is goes by the square of how rough it
+// is. How strong: read off black cards and balls in the sun, right to 1.3 % for a smooth one. Rough things shine more than
+// that: off three games' grounds and walls, and cards of our own materials.
 fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
-  // How wide the shine is. Two balls and five materials gave these two numbers and the ones below.
-  let a = max(select(pow(rough, 1.25), rough * rough, rough < 0.0), 0.02);
+  let r = abs(rough);
+  let a = max(r * r, 0.02);
   let nh = max(dot(n, h), 0.0);
   let d = nh * nh * (a * a - 1.0) + 1.0;
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
-  let f = f0 + (1.0 - f0) * pow(clamp(1.0 - dot(h, v), 0.0, 1.0), 5.0);
-  // Rough things shine more when one looks flat over them: fitted to grass and earth in two views of the farm in the app.
-  let flat_ = 1.0 + 0.8 * a * a * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 1.7);
-  return f * a * a / (3.1416 * d * d) * (1.16 + 0.625 * a * a * a) * flat_;
+  let away = clamp(1.0 - dot(h, v), 0.0, 1.0);
+  let f = f0 + (1.0 - f0) * pow(away, 5.0);
+  let strong = mix(0.95 + 3.5 * away * away, 2.4 + 1.6 * away, pow(r, 8.0));
+  return f * a * a / (3.1416 * d * d) * strong;
 }
 
 // How much of what is around it a thing mirrors: the first number times its color seen straight on, and the second on top.
@@ -204,12 +207,11 @@ fn sky_seen(way: vec3f, blur: f32) -> vec3f {
   return mix(bare, sky_at(way, 10.0) * W.air.rgb * W.tune[2].w * glares, there);
 }
 
-// The air before a thing has the color of the sky behind it: sharp where the air hides all, and the more washed out the
-// more one still sees of the thing. `Offset` washes it out more.
-fn air_light(uv: vec2f, left: f32) -> vec3f {
-  let washed = min(1.3 + 7.5 * (left + W.more.x), 5.6);
-  let c = textureSampleLevel(behind, held_, uv, washed).rgb;
-  return c * c;
+// The air before a thing has the color of the sky behind it: rather sharp where the air hides all, and the more washed out
+// the more one still sees of the thing. Near a thing it is the mean of the whole sky, and with an `Offset` of 1 everywhere.
+fn air_light(way: vec3f, left: f32) -> vec3f {
+  let washed = 6.4 * (left + W.more.x * (1.0 - left));
+  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb;
 }
 
 // How much of a thing one still sees through the air.
@@ -251,11 +253,17 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (part == 7) { return sky_at(turned, rough * 8.0); }
     if (part == 8) { return vec3f(length(W.eye.xyz - w), dot(-v, vec3f(0.0, 1.0, 0.0)), dot(-v, W.way.xyz)); }
     if (part == 9) { return sky_seen(-v, 0.0); }
+    if (part == 10) { return vec3f(nv, nl, dot(v, W.way.xyz)); }
     return up;
   }
   if (nl > 0.0 && W.sun.w > 0.0) {
-    let got = W.sun.rgb * W.tune[0].x * nl * sun_seen(w);
-    c += got * (matt + sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * sky_share);
+    // The more light a game takes from its sky, the whiter its sun is and the less of it a matt thing gives back:
+    // `ColorShift_Top` does nothing at an `EnvironmentDiffuseScale` of 1. Measured in seven games between 0.35 and 1.
+    let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
+    let shines = mix(W.sun.rgb, white, W.more.z);
+    let got = W.tune[0].x * nl * sun_seen(w);
+    c += got * (mix(W.sun.rgb, 0.9 * white, W.more.z) * matt
+      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * sky_share);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -276,11 +284,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   return c;
 }
 
-fn through_air(c: vec3f, far: f32, at: vec2f) -> vec3f {
+fn through_air(c: vec3f, far: f32, way: vec3f) -> vec3f {
   if (W.tune[4].w > 0.0) { return c; }
   if (W.air.w > 0.0) {
     let left = left_of(far);
-    return mix(air_light(at / W.tune[5].yz, left), c, left);
+    return mix(air_light(way, left), c, left);
   }
   let deep = clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0);
   return mix(c, W.fog.rgb, deep / (0.711 + 0.289 * deep));
@@ -359,6 +367,9 @@ const FIRM = 0.8;
 // What is worn is read from a slightly smaller picture than its size on the screen asks for: far leaves grow dense as in
 // the app.
 const BIAS = 0.4;
+// How far apart two dots of the screen lie on a material, as its pictures are read: less than they do, or the ground near
+// the camera is smeared away from it, which it isn't in Roblox.
+const SHARP = 0.5;
 
 @fragment fn fs(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, 1.01); }
 @fragment fn fs_leafy(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, FIRM, 1.01); }
@@ -385,8 +396,14 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     if (a.x >= a.y && a.x >= a.z) { uv = f.own.zy; t = q.z.xyz; b = q.y.xyz; if (f.on.x > 0.0) { uv.x = -uv.x; t = -t; } }
     else if (a.y >= a.z) { uv = f.own.xz; t = q.x.xyz; b = q.z.xyz; if (f.on.y > 0.0) { uv.x = -uv.x; t = -t; } }
     else { uv = f.own.xy; t = q.x.xyz; b = q.y.xyz; if (f.on.z < 0.0) { uv.x = -uv.x; t = -t; } }
-    uv = uv / q.mat.z * vec2f(1.0, -1.0);
-    let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
+    uv *= vec2f(1.0, -1.0);
+    // On a block a picture's upper left corner lies at the side's: read off eight plates. On a mesh its lies in the middle.
+    if (q.mat.z < 0.0) {
+      let size = vec3f(q.x.w, q.y.w, q.z.w);
+      if (a.x >= a.y && a.x >= a.z) { uv += 0.5 * size.zy; } else if (a.y >= a.z) { uv += 0.5 * size.xz; } else { uv += 0.5 * size.xy; }
+    }
+    uv /= abs(q.mat.z);
+    let g = grain(uv, SHARP * dpdx(uv), SHARP * dpdy(uv), i32(q.mat.y), kind == 4);
     base *= g.color;
     rough = g.rough;
     n = leaned(up, t, b, g.bump.xy);
@@ -407,14 +424,14 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       n = bumped(up, f.w, f.uv, g.rg * 2.0 - 1.0);
     }
   } else if (kind == 3) {
-    return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, f.at.xy)), f.c.a);
+    return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, -v)), f.c.a);
   }
   up *= side;
   n *= side;
   // What mirrors wears the sky in place of its own color, and is lit like it.
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
   var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6));
-  return vec4f(kept(through_air(c, far, f.at.xy)), there);
+  return vec4f(kept(through_air(c, far, -v)), there);
 }
 
 // What flies. No shadow falls on it, on Roblox either: the sun lights smoke in a barn too. What it adds to the picture and
@@ -438,9 +455,14 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   var seen = c;
   if (W.air.w > 0.0) {
     let left = left_of(far);
-    seen = mix(air_light(f.at.xy / W.tune[5].yz, left) * hides, c, left);
+    seen = mix(air_light(-to_eye / far, left) * hides, c, left);
   }
-  return vec4f(kept(seen) * shown, shown * hides);
+  // What only adds is added as light, not as its root, so it shows less over a bright ground than over a dark one. The
+  // ground isn't known here: one that gives back a tenth of the light stands in for it. The F-16's sea in the sun was 6.1 in
+  // a hundred off without this and is 3.1 with it, and the crypt's fires got closer as well.
+  let ground = kept(light * 0.1);
+  let adds = kept(seen) * shown;
+  return vec4f(mix(sqrt(ground * ground + adds * adds) - ground, adds, hides), shown * hides);
 }
 
 // How sharp the ground's borders are, and how many steps the usual height of a spot has (`height.rs`).
@@ -502,7 +524,9 @@ struct G {
   let base = g.color / sum * W.tune[1].y;
   let bump = g.bump / sum;
   let n = leaned(up, t, b, bump.xy);
-  return vec4f(kept(through_air(lit(f.w, up, n, v, base, g.rough / sum, 0.0, 1.0), far, f.at.xy)), 1.0);
+  // The ground shines less than a part of the same material: read off card 56, and the farm and the evening got closer too.
+  let rough = 1.0 - 0.5 * (1.0 - g.rough / sum);
+  return vec4f(kept(through_air(lit(f.w, up, n, v, base, rough, 0.0, 1.0), far, -v)), 1.0);
 }
 
 // Whose a dot is: the thing's number, or for the ground its strongest layer's.
@@ -532,16 +556,4 @@ fn way_of(on: vec2f) -> vec3f {
 @fragment fn fs_sky(s: S) -> @location(0) vec4f {
   if (W.reach.z == 0.0) { return vec4f(kept(W.fog.rgb), 1.0); }
   return vec4f(kept(sky_seen(way_of(s.on), 0.0)), 1.0);
-}
-// One dot of `behind`, however much of the picture it stands for: the mean of what is kept there.
-@fragment fn fs_behind(s: S) -> @location(0) vec4f {
-  let wide = vec2f(abs(dpdx(s.on.x)), abs(dpdy(s.on.y)));
-  let n = select(4, 16, wide.x > 0.1);
-  let blur = max(log2(wide.x * 550.0 / f32(n)), 0.0);
-  var sum = vec3f(0.0);
-  for (var x = 0; x < n; x++) { for (var y = 0; y < n; y++) {
-    let on = s.on + ((vec2f(f32(x), f32(y)) + 0.5) / f32(n) - 0.5) * wide;
-    if (W.reach.z == 0.0) { sum += sqrt(W.fog.rgb); } else { sum += sqrt(sky_seen(way_of(on), blur)); }
-  } }
-  return vec4f(sum / f32(n * n), 1.0);
 }

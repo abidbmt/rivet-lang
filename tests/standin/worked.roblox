@@ -446,7 +446,6 @@ odd, outside = Part 7, 7, 7 1, 2, 3 nil
 odd, moved = Part -1, 0, 1 7, 7, 7
 odd, pivot = Part -1, 0, 1 7, 7, 7
 odd, name = Part
-odd, detail = nil
 odd, one more = Part
 odd, in world = Part
 odd, the part moves = Part

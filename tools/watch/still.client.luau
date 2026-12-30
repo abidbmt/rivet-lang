@@ -1,8 +1,8 @@
 --!nocheck
 -- Real Roblox at one moment (`tools/still.py`): the camera stands in one of the game's six views, the game stops, everything
--- is written into the output, and then there is time for a picture of the window. `eye`, `SECONDS`, `dump`, `which` and `row`
--- are put before it: which view, 1 being the player's own look, and how many moments, a twentieth of a second apart, since
--- a fault of what moves shows in no single one.
+-- is written into the output, and then there is time for a picture of the window. `eye`, `SECONDS`, `dump`, `views` and `row`
+-- are put before it: which views, 1 being the player's own look, and how many moments of each, a twentieth of a second
+-- apart, since a fault of what moves shows in no single one.
 local Run = game:GetService("RunService")
 local player = game:GetService("Players").LocalPlayer
 
@@ -16,6 +16,7 @@ while quiet < 2 and os.clock() - waits < 60 do
 end
 
 local ask = game:GetService("ReplicatedStorage"):WaitForChild("StillStops")
+local which = views[1]
 local stopped = false
 local at = nil
 -- A view that follows somebody stays with the same one.
@@ -114,10 +115,23 @@ local function stop(now: boolean)
 	end
 end
 
--- Clouds drift by a clock that nobody can read, and what stands on the screen isn't the world.
+-- Clouds drift by a clock that nobody can read, smoke and what runs along a beam too, and what stands on a screen isn't the world. A game
+-- may switch something on again later.
 local function plain(one: Instance)
-	if one:IsA("Clouds") or one:IsA("ParticleEmitter") or one:IsA("Beam") or one:IsA("Trail") or one:IsA("ScreenGui") then
-		(one :: any).Enabled = false
+	-- A wire hangs still.
+	if one:IsA("Beam") and (one.Texture == "" or one.TextureSpeed == 0) then
+		return
+	end
+	for _, class in { "Clouds", "ParticleEmitter", "Beam", "Trail", "LayerCollector", "Highlight", "Fire", "Smoke", "Sparkles" } do
+		if one:IsA(class) then
+			local thing = one :: any
+			thing.Enabled = false
+			thing:GetPropertyChangedSignal("Enabled"):Connect(function()
+				if thing.Enabled then
+					thing.Enabled = false
+				end
+			end)
+		end
 	end
 end
 for _, all in { workspace, player:WaitForChild("PlayerGui") } do
@@ -137,12 +151,25 @@ end
 task.wait(if which == 0 then 2 else 10)
 
 -- Each line is told once, by the next number, and a moment is told by the numbers of its lines.
-local numbers, count, told = {}, 0, 0
+local numbers, count, told, kept = {}, 0, 0, {}
 local function tell(line: string)
 	print("STILL " .. line)
+	table.insert(kept, `STILL {line}\n`)
 	told += 1
 	if told % 60 == 0 then
 		task.wait()
+	end
+end
+-- In the app the server keeps it, a piece at a time.
+local function keep()
+	local all = table.concat(kept)
+	kept = {}
+	for at = 1, if KEEP then #all else 0, 40000 do
+		ask:FireServer(string.sub(all, at, at + 39999))
+		task.wait()
+	end
+	if KEEP then
+		ask:FireServer("")
 	end
 end
 local function written()
@@ -156,10 +183,16 @@ local function run_of(from: number, to: number): string
 	return if from == to then `{from}` else `{from}-{to}`
 end
 
-print(`STILL VIEW {which}`)
-for n = 1, row do
+for n = 1, row * #views do
+	if views[(n - 1) // row + 1] ~= which then
+		which = views[(n - 1) // row + 1]
+		task.wait(10)
+	end
+	if (n - 1) % row == 0 then
+		tell(`VIEW {which}`)
+	end
 	stop(true)
-	task.wait(if n == 1 then 3 else 0.25)
+	task.wait(if (n - 1) % row == 0 then 3 else 0.25)
 	local before, runs = written(), {}
 	local from, to = -1, -1
 	for _, line in before do
@@ -181,7 +214,7 @@ for n = 1, row do
 	for i = 2, #runs, 100 do
 		tell(`N {n} {table.concat(runs, " ", i, math.min(i + 99, #runs))}`)
 	end
-	print(`STILL PICTURE NOW {n}`)
+	tell(`PICTURE NOW {n}`)
 	-- Whoever takes it says so with the attribute `Taken`.
 	local since = os.clock()
 	while (workspace:GetAttribute("Taken") or 0) < n and os.clock() - since < 20 do
@@ -195,11 +228,14 @@ for n = 1, row do
 			first = first or `{line} -> {after[i]}`
 		end
 	end
-	print(`STILL OVER {n}, lines that changed: {moved}`)
+	tell(`OVER {n}, lines that changed: {moved}`)
 	if first then
-		print(`STILL FIRST {first}`)
+		tell(`FIRST {first}`)
 	end
 	stop(false)
 	task.wait(0.05)
+	if n % row == 0 then
+		keep()
+	end
 end
 print("STILL ALL OVER")

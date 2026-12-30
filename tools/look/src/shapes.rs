@@ -38,8 +38,10 @@ pub struct Shape {
     /// through all files.
     pub picture: Option<usize>,
     pub rough: Option<usize>,
-    /// What that one is multiplied by: how rough, and how much of a metal.
-    pub factors: [f32; 2],
+    /// The one that says where it has bumps.
+    pub bumps: Option<usize>,
+    /// How much of a metal it is where that picture is white.
+    pub metal: f32,
     /// Its picture is see-through at places, as a leaf's or a stain's.
     pub holed: bool,
     /// The name of its material in its file.
@@ -63,7 +65,8 @@ fn plain(mut corners: Vec<Corner>) -> Shape {
         corners,
         picture: None,
         rough: None,
-        factors: [1., 0.],
+        bumps: None,
+        metal: 0.,
         holed: false,
         look: String::new(),
         held: vec![],
@@ -389,10 +392,11 @@ impl File<'_> {
                     .pbr_metallic_roughness()
                     .metallic_roughness_texture()
                     .map(|t| t.texture().source().index()),
-                factors: [
-                    one.material().pbr_metallic_roughness().roughness_factor(),
-                    one.material().pbr_metallic_roughness().metallic_factor(),
-                ],
+                bumps: one
+                    .material()
+                    .normal_texture()
+                    .map(|t| t.texture().source().index()),
+                metal: one.material().pbr_metallic_roughness().metallic_factor(),
                 holed: one.material().alpha_mode() != gltf::material::AlphaMode::Opaque,
                 look: one.material().name().unwrap_or("").into(),
                 held: if held.is_empty() {

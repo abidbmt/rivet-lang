@@ -1,0 +1,9 @@
+withheld.rivet:3:11: error[read-only]: `StreamingEnabled` can be read but not set
+  3 | workspace.StreamingEnabled = false
+    |           ^^^^^^^^^^^^^^^^
+withheld.rivet:4:11: error[read-only]: `AuthorityMode` can be read but not set
+  4 | workspace.AuthorityMode = .Server
+    |           ^^^^^^^^^^^^^
+withheld.rivet:5:10: error[read-only]: `PrioritizeLightingQuality` can be read but not set
+  5 | Lighting.PrioritizeLightingQuality = true
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^

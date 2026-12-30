@@ -7,6 +7,7 @@ mod float;
 mod frame;
 mod lua;
 mod made_of;
+mod overdue;
 
 use std::ffi::{CStr, c_int, c_void};
 
@@ -588,5 +589,6 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         lua_pushstring(l, made_of.as_ptr().cast());
         lua_rawsetfield(l, -2, c"made_of".as_ptr());
         lua_setfield(l, GLOBAL_TABLE, c"rivet_native".as_ptr());
+        overdue::watch(l);
     }
 }

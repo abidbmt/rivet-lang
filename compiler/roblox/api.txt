@@ -1,7 +1,6 @@
 -- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.
--- Roblox 0.751.0.7511605: Roblox's API dump of that build, from the Roblox-Client-Tracker,
--- and Roblox Creator Documentation (github.com/Roblox/creator-docs) of Studio 0.751.0.7511598,
--- CC BY 4.0, Roblox Corporation.
+-- Roblox 0.751.0.7511605 (version-f5b76192db064e09): Roblox's API dump of that build,
+-- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.
 
 class Accessory Accoutrement creatable
   prop AccessoryType: Enum.AccessoryType
@@ -89,7 +88,6 @@ class AlignPosition Constraint creatable
   prop Responsiveness: number
   prop RigidityEnabled: bool
 class AnalyticsService Instance service
-  fn GetDurationLoggerTimestamp() -> int
   fn GetPlayerSegmentsAsync(player: Player) -> any yields
   fn LogCustomEvent(player: Player, eventName: string, value: number = default, customFields: any = default) -> ()
   fn LogEconomyEvent(player: Player, flowType: Enum.AnalyticsEconomyFlowType, currencyType: string, amount: number, endingBalance: number, transactionType: string, itemSku: string = default, customFields: any = default) -> ()
@@ -166,8 +164,8 @@ class AnimationPlayer Instance creatable
   prop Speed: number
   prop TimePosition: number
 class AnimationRigData Instance creatable
-  fn Inspect() -> any
-  fn LoadFromModel(model: Instance) -> bool
+  fn Inspect() -> any plugin
+  fn LoadFromModel(model: Instance) -> bool plugin
 class AnimationStreamTrack Instance
   prop Animation: TrackerStreamAnimation? readonly
   prop FACSDataLod: Enum.FACSDataLod readonly
@@ -182,7 +180,6 @@ class AnimationTrack Instance
   event Stopped()
   fn AdjustSpeed(speed: number = default) -> ()
   fn AdjustWeight(weight: number = default, fadeTime: number = default) -> ()
-  fn GetInternalDebugData() -> any
   fn GetMarkerReachedSignal(name: string) -> RBXScriptSignal
   fn GetParameter(key: string) -> any
   fn GetParameterDefaults() -> any
@@ -213,7 +210,7 @@ class Animator Instance creatable
   fn GetTrackByAnimationId(animationId: any) -> AnimationTrack?
   fn LoadAnimation(animation: Animation) -> AnimationTrack
   fn RegisterEvaluationParallelCallback(callback: any) -> ()
-  fn StepAnimations(deltaTime: number) -> ()
+  fn StepAnimations(deltaTime: number) -> () plugin
   prop EvaluationThrottled: bool readonly
   prop PreferLodEnabled: bool
   prop RootMotion: CFrame readonly
@@ -222,10 +219,6 @@ class Annotation Instance creatable
 class AnnotationsService Instance service
 class AppAgeSignalsService Instance service
 class AppHandle Object
-  fn Call(name: string, args: any = default) -> string
-  fn Close() -> string
-  fn ExecuteLuau(source: string) -> string
-  fn RunTest(testName: string, args: any = default) -> string
 class AppLifecycleObserverService Instance service
 class AppRatingPromptService Instance service
 class AppStorageService LocalStorageService service
@@ -269,7 +262,7 @@ class AssetService Instance service
   fn GetAssetIdsForPackageAsync(packageAssetId: int) -> any yields
   fn GetAudioMetadataAsync(idList: any) -> any yields
   fn GetBundleDetailsAsync(bundleId: int) -> any yields
-  fn GetComposedDecalLayers(decal: Decal) -> any
+  fn GetComposedDecalLayers(decal: Decal) -> any plugin
   fn GetGamePlacesAsync() -> Instance? yields
   fn GetLatestVersionUriAsync(asset: Content) -> Content yields
   fn LoadAssetAsync(assetId: int) -> Instance? yields
@@ -713,7 +706,6 @@ class AvatarCreationService Instance service
   event AvatarModerationCompleted(outfitId: int, moderationStatus: Enum.ModerationStatus)
   event AvatarOutfitModerationCompleted(outfitId: int, moderationStatus: Enum.ModerationStatus, outfitType: Enum.OutfitType)
   fn AutoSetupAvatarAsync(player: Player, autoSetupParams: any, progressCallback: any) -> string yields
-  fn ClearMockSelfieInput() -> ()
   fn GenerateAvatar2DPreviewAsync(avatarGeneration2dPreviewParams: any, progressCallback: any) -> string yields
   fn GenerateAvatarAsync(avatarGenerationParams: any, progressCallback: any) -> string yields
   fn GetBatchTokenDetailsAsync(tokenIds: any) -> any yields
@@ -726,7 +718,6 @@ class AvatarCreationService Instance service
   fn PromptCreateMakeupAsync(player: Player, makeupAssetEntries: any, thumbnailHeadColor: any = default) -> any yields
   fn PromptSelectAvatarGenerationImageAsync(player: Player) -> string yields
   fn RequestAvatarGenerationSessionAsync(player: Player, callback: any) -> any yields
-  fn SetMockSelfieInput(mockImage: EditableImage) -> ()
   fn ValidateUGCAccessoryAsync(player: Player? = default, accessory: Instance = default, accessoryType: Enum.AccessoryType = default) -> any yields
   fn ValidateUGCBodyPartAsync(player: Player? = default, instance: Instance = default, bodyPart: Enum.BodyPart = default) -> any yields
   fn ValidateUGCFullBodyAsync(player: Player? = default, humanoidDescription: HumanoidDescription = default) -> any yields
@@ -873,13 +864,13 @@ class BaseRemoteEvent Instance
 class BaseScript LuaSourceContainer
   prop Disabled: bool
   prop Enabled: bool
-  prop RunContext: Enum.RunContext
+  prop RunContext: Enum.RunContext plugin-set
 class BaseWrap Instance
-  prop CageMeshContent: Content
-  prop CageMeshId: any
-  prop CageOrigin: CFrame
+  prop CageMeshContent: Content plugin-set
+  prop CageMeshId: any plugin-set
+  prop CageOrigin: CFrame plugin-set
   prop CageOriginWorld: CFrame readonly
-  prop ImportOrigin: CFrame
+  prop ImportOrigin: CFrame plugin-set
   prop ImportOriginWorld: CFrame readonly
 class Beam Instance creatable
   fn SetTextureOffset(offset: number = default) -> ()
@@ -1095,9 +1086,6 @@ class CaptureService Instance service
   event UserCaptureSaved(captureContentId: any)
   fn CaptureScreenshot(onCaptureReady: any) -> ()
   fn CheckUploadCaptureStatusAsync(token: string) -> any yields
-  fn GetDeviceInfo() -> any
-  fn InternalCheckPlayabilityAsync(universeId: int) -> bool yields
-  fn InternalGetStartPlaceIdAsync(universeId: int) -> int yields
   fn PromptCaptureGalleryPermissionAsync(captureGalleryPermission: Enum.CaptureGalleryPermission) -> bool yields
   fn PromptSaveCapturesToGallery(captures: any, resultCallback: any) -> ()
   fn PromptShareCapture(captureContent: Content, launchData: string, onAcceptedCallback: any, onDeniedCallback: any) -> ()
@@ -1162,7 +1150,7 @@ class Chat Instance service
   fn RegisterChatCallback(callbackType: Enum.ChatCallbackType, callbackFunction: any) -> ()
   fn SetBubbleChatSettings(settings: any) -> ()
   prop BubbleChatEnabled: bool
-  prop LoadDefaultChat: bool
+  prop LoadDefaultChat: bool plugin-set
 class ChatInputBarConfiguration TextChatConfigurations
   prop AbsolutePosition: Vector2 readonly
   prop AbsoluteSize: Vector2 readonly
@@ -1190,7 +1178,7 @@ class ChatWindowConfiguration TextChatConfigurations
   prop FontFace: Font
   prop HeightScale: number
   prop HorizontalAlignment: Enum.HorizontalAlignment
-  prop TextChannelDisplayMode: Enum.TextChannelDisplayMode
+  prop TextChannelDisplayMode: Enum.TextChannelDisplayMode plugin-set
   prop TextColor3: Color3
   prop TextSize: int
   prop TextStrokeColor3: Color3
@@ -1426,10 +1414,6 @@ class CustomEventReceiver Instance creatable deprecated
   prop Source: Instance?
 class CustomFaceControls FaceControls creatable
 class CustomLog Instance creatable
-  fn Close() -> ()
-  fn GetLogPath() -> string
-  fn Open() -> ()
-  fn WriteAppend(append: string) -> ()
 class CustomSoundEffect SoundEffect
 class CylinderHandleAdornment HandleAdornment creatable
   prop Angle: number
@@ -1484,10 +1468,10 @@ class DataModel ServiceProvider
   prop Workspace: Workspace? readonly
 class DataModelChangeLogService Instance service
 class DataModelDiff Object
-  fn GetAttributeNames(identity: any) -> any
-  fn GetChangeType(identity: any) -> any
-  fn GetIdentities() -> any
-  fn GetPropertyNames(identity: any) -> any
+  fn GetAttributeNames(identity: any) -> any plugin
+  fn GetChangeType(identity: any) -> any plugin
+  fn GetIdentities() -> any plugin
+  fn GetPropertyNames(identity: any) -> any plugin
 class DataModelMesh Instance
   prop Offset: Vector3
   prop Scale: Vector3
@@ -1576,18 +1560,18 @@ class Decal FaceInstance creatable
   prop Color3: Color3
   prop ColorMap: any
   prop ColorMapContent: Content
-  prop EmissiveMaskContent: Content
+  prop EmissiveMaskContent: Content plugin-set
   prop EmissiveStrength: number
   prop EmissiveTint: Color3
   prop LocalTransparencyModifier: number
-  prop MetalnessMap: any
-  prop MetalnessMapContent: Content
-  prop NormalMap: any
-  prop NormalMapContent: Content
+  prop MetalnessMap: any plugin
+  prop MetalnessMapContent: Content plugin-set
+  prop NormalMap: any plugin
+  prop NormalMapContent: Content plugin-set
   prop ResampleMode: Enum.ResamplerMode
   prop Rotation: number
-  prop RoughnessMap: any
-  prop RoughnessMapContent: Content
+  prop RoughnessMap: any plugin
+  prop RoughnessMapContent: Content plugin-set
   prop Texture: any
   prop TextureContent: Content
   prop Transparency: number
@@ -1626,7 +1610,7 @@ class DigitsRigDescription Instance creatable
   fn GetFingerTip(fingerIndex: int) -> Vector3
   fn SetFingerControl(fingerIndex: int, control: Vector3) -> ()
   fn SetFingerTip(fingerIndex: int, point: Vector3) -> ()
-  fn SetJoint(label: Enum.RigLabel, joint: Instance) -> ()
+  fn SetJoint(label: Enum.RigLabel, joint: Instance) -> () plugin
   prop Index1: Instance?
   prop Index1TposeAdjustment: CFrame
   prop Index2: Instance?
@@ -1909,8 +1893,8 @@ class Explosion Instance creatable
 class ExternalIdentityService Instance service
 class FaceAnimatorService Instance service
 class FaceControls Instance creatable
-  fn GetStaticFacialPose() -> FaceControls?
-  fn SetStaticFacialPose(pose: Instance) -> ()
+  fn GetStaticFacialPose() -> FaceControls? plugin
+  fn SetStaticFacialPose(pose: Instance) -> () plugin
   prop ChinRaiser: number
   prop ChinRaiserUpperLip: number
   prop Corrugator: number
@@ -1975,45 +1959,13 @@ class Feature Instance
   prop LeftRight: Enum.LeftRight
   prop TopBottom: Enum.TopBottom
 class FeatureMatchingService Instance service
-  fn CreateSearchParams() -> FeatureSearchParams?
   fn CreateTable(schema: any, rawFeatures: any, offset: any, scale: any, metadataColumns: any = default) -> FeatureMatchingTable?
-  fn Load(featureTable: FeatureMatchingTable) -> FeatureMatchingSession?
-  fn LoadAsync(source: Content) -> FeatureMatchingSession? yields
 class FeatureMatchingSession Object
-  fn GetChannels() -> any
-  fn GetDimensionCount() -> int
-  fn GetFeatureRow(row: int) -> any
-  fn GetFeatureRows(rows: any) -> any
-  fn GetMetadataRow(row: int) -> any
-  fn GetRowCount() -> int
-  fn GetSchemaName() -> string
-  fn GetTagColumns() -> any
-  fn Search(query: any, params: FeatureSearchParams = default) -> any
-  fn SearchBatch(queries: any, sharedParams: FeatureSearchParams = default, perQueryParams: any = default) -> any
-  fn StandardizeQuery(query: any) -> any
 class FeatureMatchingTable Instance creatable
   fn GetSchema() -> any
   prop SchemaName: string readonly
 class FeatureRestrictionManager Instance service
 class FeatureSearchParams Object
-  fn GetChannelWeights() -> any
-  fn GetCostBiases() -> any
-  fn GetFilters() -> any
-  fn GetReturnedFields() -> any
-  fn SetChannelWeights(weights: any) -> ()
-  fn SetCostBiases(costBiases: any) -> ()
-  fn SetFilters(filters: any) -> ()
-  fn SetReturnedFields(fieldNames: any) -> ()
-  prop AnchorCostScale: number
-  prop AnchorIgnoresTagFilters: bool
-  prop AnchorRow: int
-  prop MaxDistance: number
-  prop MaxResults: int
-  prop NormalizationKey: int
-  prop ReturnChannelCosts: bool
-  prop SelectionMode: Enum.FeatureSelectionMode
-  prop SelectionSeed: int
-  prop SelectionTemperature: number
 class File Instance
   fn GetBinaryContents() -> string plugin
   fn GetTemporaryId() -> any plugin
@@ -2074,17 +2026,7 @@ class Folder Instance creatable
   prop ExplorerIconContent: Content
   prop IconTint: Color3
 class FollowRotationBoneBehavior Instance creatable
-  prop CounterRotate: bool
-  prop Driver: Instance?
-  prop Weight: number
 class FollowTwistBoneBehavior Instance creatable
-  prop Axis: Enum.Axis
-  prop AxisMode: Enum.FollowTwistBoneAxisMode
-  prop CounterRotate: bool
-  prop Driver: Instance?
-  prop EndBone: Instance?
-  prop StartBone: Instance?
-  prop Weight: number
 class ForceField Instance creatable
   prop Visible: bool
 class FormFactorPart BasePart
@@ -2112,36 +2054,28 @@ class GamepadService Instance service
 class GeneratedFolder Folder creatable
   fn SetPrimaryPart(part: BasePart) -> ()
 class GenerationService Instance service
-  fn ConnectAsync(sessionId: string, sdp: string, type: string, relay: string) -> any yields
-  fn DisconnectAsync(sessionId: string) -> bool yields
   fn GenerateMeshAsync(inputs: any, player: Player, options: any, intermediateResultCallback: any) -> any yields
   fn GenerateModelAsync(inputs: any, schema: any, options: any) -> any yields
   fn GetGenerationBalanceAsync() -> string yields
   fn GetGenerationDetailsAsync(modelIds: any, input: any) -> string yields
   fn GetGenerationModelSchemaAsync(modelId: string) -> string yields
   fn GetModelGenerationStatus(jobIdOrKey: string) -> any
-  fn GetVideoGenSessionAsync() -> any yields
-  fn GetVideoGenTriggersAsync(sessionId: string, lookbackSeconds: int) -> any yields
   fn ListGenerationModelsAsync(query: any) -> string yields
   fn LoadGeneratedMeshAsync(generationId: string) -> MeshPart? yields
   fn LoadModelGenerationResultAsync(jobIdOrKey: string) -> Instance? yields
   fn SegmentMeshAsync(meshPart: MeshPart, schema: any, options: any) -> any yields
   fn StartModelGenerationAsync(request: any) -> string yields
-  fn StartVideoGenSessionAsync(sessionId: string, prompt: string, imageData: string, imageS3Reference: string, triggers: any) -> bool yields
-  fn UpdateVideoGenSessionPromptAsync(sessionId: string, prompt: string, imageData: string, imageS3Reference: string, mode: string) -> bool yields
-  fn UpdateVideoGenSessionTriggersAsync(sessionId: string, triggers: any) -> bool yields
 class GenericChallengeService Instance service
 class GenericSettings ServiceProvider
 class Geometry Instance service
 class GeometryService Instance service
   fn BakeToMeshAsync(input: Instance, options: any = default) -> MeshPart? yields
   fn CalculateConstraintsToPreserve(source: Instance, destination: any, options: any = default) -> any
-  fn CreateBasicMeshPart(shape: Enum.BasicMeshPartShape, options: any = default) -> MeshPart?
   fn FragmentAsync(part: BasePart, sites: any, options: any = default) -> any yields
   fn GenerateFragmentSites(part: BasePart, options: any = default) -> any
   fn IntersectAsync(part: Instance, parts: any, options: any = default) -> any yields
-  fn NegateAsync(parts: any) -> any yields
-  fn SeparateAsync(parts: any) -> any yields
+  fn NegateAsync(parts: any) -> any yields plugin
+  fn SeparateAsync(parts: any) -> any yields plugin
   fn SplitApartAsync(parts: any, options: any = default) -> any yields
   fn SubtractAsync(part: Instance, parts: any, options: any = default) -> any yields
   fn SweepPartAsync(part: BasePart, cframes: any, options: any = default) -> MeshPart? yields
@@ -2386,7 +2320,7 @@ class HttpService Instance service
   fn JSONDecode(input: string) -> any
   fn JSONEncode(input: any) -> string
   fn PostAsync(url: any, data: string, content_type: Enum.HttpContentType = default, compress: bool = default, headers: any) -> string yields
-  fn RequestAccessTokenScopesAsync(requiredScopes: any) -> Secret yields
+  fn RequestAccessTokenScopesAsync(requiredScopes: any) -> Secret yields plugin
   fn RequestAsync(requestOptions: any) -> any yields
   fn UrlEncode(input: string) -> string
   prop HttpEnabled: bool readonly
@@ -2519,14 +2453,14 @@ class HumanoidDescription Instance creatable
   prop WalkAnimation: int
   prop WidthScale: number
 class HumanoidRigDescription Instance creatable
-  fn GetJoint(label: Enum.RigLabel) -> Instance?
+  fn GetJoint(label: Enum.RigLabel) -> Instance? plugin
   fn GetJointFromName(name: string) -> Instance?
   fn GetJointNames() -> any
-  fn GetR15JointLabels() -> any
+  fn GetR15JointLabels() -> any plugin
   fn GetR15JointNames() -> any
   fn GetR6JointNames() -> any
-  fn SetJoint(label: Enum.RigLabel, joint: Instance) -> ()
-  fn SetTposeAdjustment(label: Enum.RigLabel, transform: CFrame) -> ()
+  fn SetJoint(label: Enum.RigLabel, joint: Instance) -> () plugin
+  fn SetTposeAdjustment(label: Enum.RigLabel, transform: CFrame) -> () plugin
   prop Chest: Instance?
   prop ChestRangeMax: Vector3
   prop ChestRangeMin: Vector3
@@ -2582,7 +2516,7 @@ class HumanoidRigDescription Instance creatable
   prop NeckRangeMin: Vector3
   prop NeckSize: number
   prop NeckTposeAdjustment: CFrame
-  prop OriginOffset: CFrame
+  prop OriginOffset: CFrame plugin
   prop RightAnkle: Instance?
   prop RightAnkleRangeMax: Vector3
   prop RightAnkleRangeMin: Vector3
@@ -2831,7 +2765,7 @@ class InstanceFileSyncService Instance service plugin
   fn StartSyncAsync(instance: Instance, path: string, conflictResolution: Enum.SyncConflictResolution = default) -> string yields plugin
   fn StopSyncAsync(instance: Instance) -> () yields plugin
 class InstanceRegistryService Instance service
-  fn GetIdentity(scopeRoot: Instance, instance: Instance) -> any
+  fn GetIdentity(scopeRoot: Instance, instance: Instance) -> any plugin
 class IntConstrainedValue ValueBase creatable deprecated
   event Changed(value: int)
   prop ConstrainedValue: int
@@ -2888,7 +2822,7 @@ class LanguageService Instance service plugin
 class LayerCollector GuiBase2d
   fn GetGuiObjectsAtPosition(x: int, y: int) -> any
   prop Enabled: bool
-  prop InputSinkEnabled: Enum.RolloutState
+  prop InputSinkEnabled: Enum.RolloutState plugin
   prop ResetOnSpawn: bool
   prop ZIndexBehavior: Enum.ZIndexBehavior
 class LegacyStudioBridge ILegacyStudioBridge service
@@ -2918,10 +2852,10 @@ class Lighting Instance service
   prop FogStart: number
   prop GeographicLatitude: number
   prop GlobalShadows: bool
-  prop LightAttenuationMode: Enum.LightAttenuationMode
-  prop LightingStyle: Enum.LightingStyle
+  prop LightAttenuationMode: Enum.LightAttenuationMode plugin-set
+  prop LightingStyle: Enum.LightingStyle plugin-set
   prop OutdoorAmbient: Color3
-  prop PrioritizeLightingQuality: bool
+  prop PrioritizeLightingQuality: bool plugin-set
   prop ShadowSoftness: number
   prop TimeOfDay: string
 class LineForce Constraint creatable
@@ -2949,17 +2883,17 @@ class LinearVelocity Constraint creatable
   prop VectorVelocity: Vector3
   prop VelocityConstraintMode: Enum.VelocityConstraintMode
 class LinkedInstanceService Instance service
-  event OverrideStateChanged(scopeRoot: Instance, identity: any, changeType: Enum.DataModelChangeType, propertyNames: any)
-  event OverridesCleared(scopeRoot: Instance, identity: any)
-  fn GetLinkedInstances(source: Content, options: any = default) -> any
-  fn GetOverrides(scopeRoot: Instance) -> DataModelDiff?
-  fn IsLinked(instance: Instance) -> bool
-  fn PublishToAssetAsync(root: Instance, options: any = default) -> Content yields
-  fn RevertAttributeOverridesAsync(scopeRoot: Instance, identities: any, attributeNames: any) -> () yields
-  fn RevertInstanceOverridesAsync(scopeRoot: Instance, identities: any) -> () yields
-  fn RevertPackageOverridesAsync(packageRoots: any) -> () yields
-  fn RevertPropertyOverridesAsync(scopeRoot: Instance, identities: any, propertyNames: any) -> () yields
-  fn Unlink(root: Instance) -> ()
+  event OverrideStateChanged(scopeRoot: Instance, identity: any, changeType: Enum.DataModelChangeType, propertyNames: any) plugin
+  event OverridesCleared(scopeRoot: Instance, identity: any) plugin
+  fn GetLinkedInstances(source: Content, options: any = default) -> any plugin
+  fn GetOverrides(scopeRoot: Instance) -> DataModelDiff? plugin
+  fn IsLinked(instance: Instance) -> bool plugin
+  fn PublishToAssetAsync(root: Instance, options: any = default) -> Content yields plugin
+  fn RevertAttributeOverridesAsync(scopeRoot: Instance, identities: any, attributeNames: any) -> () yields plugin
+  fn RevertInstanceOverridesAsync(scopeRoot: Instance, identities: any) -> () yields plugin
+  fn RevertPackageOverridesAsync(packageRoots: any) -> () yields plugin
+  fn RevertPropertyOverridesAsync(scopeRoot: Instance, identities: any, propertyNames: any) -> () yields plugin
+  fn Unlink(root: Instance) -> () plugin
 class LinkingService Instance service
 class LiveScriptingService Instance service
 class LiveSyncService Instance service plugin
@@ -3027,9 +2961,6 @@ class LuauScriptAnalyzerService Instance service
 class MLModelDeliveryService Instance service
 class MLService Instance service
   fn CreateSessionAsync(assetId: string) -> MLSession? yields
-  fn IsPostProcessReady() -> bool
-  fn LoadPostProcessModelAsync(assetId: int) -> () yields
-  fn SetPostProcessEnabled(enabled: bool) -> ()
 class MLSession Object
   fn ForwardAsync(data: any) -> any yields
 class MakeupDescription Instance creatable
@@ -3105,7 +3036,7 @@ class MaterialService Instance service
   fn GetBaseMaterialOverride(material: Enum.Material) -> string
   fn GetMaterialVariant(material: Enum.Material, name: string) -> MaterialVariant?
   fn SetBaseMaterialOverride(material: Enum.Material, name: string) -> ()
-  fn SetUse2022Materials(enabled: bool) -> ()
+  fn SetUse2022Materials(enabled: bool) -> () plugin
 class MaterialVariant Instance creatable
   prop AlphaMode: Enum.AlphaMode
   prop BaseMaterial: Enum.Material plugin-set
@@ -3183,7 +3114,7 @@ class MeshPart TriangleMeshPart creatable
   prop HasSkinnedMesh: bool readonly
   prop MeshContent: Content readonly
   prop MeshId: any readonly
-  prop RenderFidelity: Enum.RenderFidelity
+  prop RenderFidelity: Enum.RenderFidelity plugin-set
   prop TextureContent: Content
   prop TextureID: any
 class Message Instance creatable deprecated
@@ -3212,7 +3143,7 @@ class Model PVInstance creatable
   fn ScaleTo(newScaleFactor: number) -> ()
   fn TranslateBy(delta: Vector3) -> ()
   prop ExplorerIconContent: Content
-  prop LevelOfDetail: Enum.ModelLevelOfDetail
+  prop LevelOfDetail: Enum.ModelLevelOfDetail plugin
   prop ModelStreamingMode: Enum.ModelStreamingMode
   prop PrimaryPart: BasePart?
   prop WorldPivot: CFrame
@@ -3222,10 +3153,9 @@ class ModerationService Instance service
   fn BindViolationProcessor(priority: int, callback: any) -> RBXScriptConnection
   fn CreateReviewableContentAsync(config: any) -> string yields
   fn CreateReviewableContentKey(content: Content) -> string
-  fn InternalRequestReviewableContentReviewAsync(config: any) -> () yields
   fn MockViolationCallbackAsync(report: any) -> ()
 class ModuleScript LuaSourceContainer creatable
-  prop Source: any
+  prop Source: any plugin
 class MomentsService Instance service
 class Motor JointInstance creatable
   fn SetDesiredAngle(value: number) -> ()
@@ -3259,50 +3189,11 @@ class Mouse Instance
 class MouseService Instance service
 class MultipleDocumentInterfaceInstance Instance
 class NavigationGenerator Instance creatable
-  fn AddNavigationMeshConfiguration(configuration: NavigationMeshConfiguration) -> ()
-  fn RemoveNavigationMeshConfiguration(configuration: NavigationMeshConfiguration) -> ()
-  prop CFrame: CFrame
-  prop Enabled: bool
-  prop GenerationScope: Enum.NavigationGenerationScope
-  prop Position: Vector3
-  prop Radius: int
-  prop WorldCFrame: CFrame
-  prop WorldPosition: Vector3
 class NavigationLink Instance creatable
-  prop Bidirectional: bool
-  prop EndAttachment: Attachment?
-  prop Label: string
-  prop StartAttachment: Attachment?
-  prop TraversalType: string
 class NavigationMeshConfiguration Instance creatable
-  prop AgentHeight: number
-  prop AgentMaxSlopeAngle: number
-  prop AgentMaxStepHeight: number
-  prop AgentRadius: number
-  prop SupportedMaterials: string
 class NavigationModifier Instance creatable
-  prop ClearanceScale: number
-  prop Label: string
-  prop Mode: Enum.NavigationModifierMode
 class NavigationPathFollower Instance
-  fn AllowAllTraversalTypes() -> ()
-  fn EnterLink() -> bool
-  fn ExitLink() -> ()
-  fn GetNextPosition() -> any
-  fn GetNextWaypoint() -> any
-  fn GetPreviousWaypoint() -> any
-  fn Reset() -> ()
-  fn SetAllowedTraversalTypes(types: any) -> ()
-  fn SetCosts(costs: any) -> ()
-  fn SetDestination(destination: Vector3, arrivalRadius: number = default) -> ()
-  fn Update(position: Vector3) -> ()
-  prop AutoGenerateNavigation: bool
-  prop Status: Enum.NavigationPathFollowerStatus readonly
 class NavigationService Instance service
-  fn CreatePathFollower(options: any = default) -> NavigationPathFollower?
-  fn FindPathAsync(start: Vector3, destination: Vector3, options: any = default) -> any yields
-  fn ProjectToNavMesh(position: Vector3, options: any = default) -> any
-  fn SnapToNavMesh(position: Vector3, options: any = default) -> any
 class NegateOperation PartOperation creatable
 class NetworkClient NetworkPeer service
   event ConnectionAccepted(peer: string, replicator: Instance)
@@ -3391,19 +3282,12 @@ class PartAdornment GuiBase3d
   prop Adornee: BasePart?
 class PartOperation TriangleMeshPart creatable
   fn SubstituteGeometry(source: Instance) -> ()
-  prop RenderFidelity: Enum.RenderFidelity
-  prop SmoothingAngle: number
+  prop RenderFidelity: Enum.RenderFidelity plugin-set
+  prop SmoothingAngle: number plugin-set
   prop TriangleCount: int readonly
   prop UsePartColor: bool
 class PartOperationAsset Instance creatable
 class ParticipantHandle Object
-  fn Click(x: number, y: number) -> string
-  fn InputText(text: string, enter: bool = default) -> string
-  fn InvokePluginCommand(command: string, args: any = default) -> string
-  fn Launch(options: any = default) -> string
-  fn Screenshot(name: string) -> string
-  fn Scroll(direction: string, power: number = default) -> string
-  fn Shutdown() -> string
 class ParticleEmitter Instance creatable
   fn Clear() -> ()
   fn Emit(particleCount: int = default) -> ()
@@ -3744,7 +3628,7 @@ class PlayerMouse Mouse
 class PlayerRole Instance creatable
   prop Color: Color3
   prop Priority: int
-  prop Text: string
+  prop Text: string plugin-set
 class PlayerScripts Instance
   fn ClearComputerCameraMovementModes() -> ()
   fn ClearComputerMovementModes() -> ()
@@ -3780,7 +3664,7 @@ class Players Instance service
   fn SetChatStyle(style: Enum.ChatStyle = default) -> () plugin
   fn TeamChat(message: string) -> () plugin
   fn UnbanAsync(config: any) -> () yields
-  prop BanningEnabled: bool
+  prop BanningEnabled: bool plugin
   prop BubbleChat: bool readonly
   prop CharacterAutoLoads: bool
   prop ClassicChat: bool readonly
@@ -3788,7 +3672,7 @@ class Players Instance service
   prop MaxPlayers: int readonly
   prop PreferredPlayers: int readonly
   prop RespawnTime: number
-  prop UseStrafingAnimations: bool
+  prop UseStrafingAnimations: bool plugin
 class Plugin Instance
   event Deactivation() plugin
   event Unloading() plugin
@@ -3993,19 +3877,6 @@ class RayValue ValueBase creatable
   prop Value: Ray
 class RbxAnalyticsService Instance service
 class RealtimeMedia Instance creatable
-  event AudioInputRequested()
-  event Disconnected(expected: bool, reason: string)
-  event OnMessage(message: string, binary: bool)
-  event WiringChanged(connected: bool, pin: string, wire: Wire, instance: Instance)
-  fn ConnectAsync(serverUrl: string, connectParams: any = default) -> bool yields
-  fn Disconnect() -> ()
-  fn GetConnectedWires(pin: string) -> any
-  fn GetInputPins() -> any
-  fn GetOutputPins() -> any
-  fn SendMessage(message: string, binary: bool) -> bool
-  prop AudioInputActive: bool readonly
-  prop IsConnected: bool readonly
-  prop IsConnectionWeak: bool readonly
 class RecommendationPages Pages
 class RecommendationService Instance service
   fn GenerateItemListAsync(generateRecommendationItemListRequest: any) -> RecommendationPages? yields
@@ -4204,7 +4075,7 @@ class RotationCurve Instance creatable
 class RtMessagingService Instance service
 class RunService Instance service
   event Heartbeat(deltaTime: number)
-  event Misprediction(time: number, instances: any, stats: any)
+  event Misprediction(time: number, instances: any, stats: any) plugin
   event PostSimulation(deltaTimeSim: number)
   event PreAnimation(deltaTimeSim: number)
   event PreRender(deltaTimeRender: number)
@@ -4219,7 +4090,7 @@ class RunService Instance service
   fn BindToSimulationParallel(function: any, frequency: Enum.StepFrequency = default, priority: int = default) -> RBXScriptConnection
   fn GetPredictionStatus(context: Instance) -> Enum.PredictionStatus
   fn IsClient() -> bool
-  fn IsEdit() -> bool
+  fn IsEdit() -> bool plugin
   fn IsResimulating() -> bool
   fn IsRunMode() -> bool
   fn IsRunning() -> bool
@@ -4230,8 +4101,7 @@ class RunService Instance service
   fn SetPredictionMode(context: Instance, mode: Enum.PredictionMode) -> ()
   fn Stop() -> () plugin
   fn UnbindFromRenderStep(name: string) -> ()
-  prop FrameNumber: int readonly
-  prop RunState: Enum.RunState plugin-set
+  prop RunState: Enum.RunState plugin
 class RunningAverageItemDouble StatsItem
 class RunningAverageItemInt StatsItem
 class RunningAverageTimeIntervalItem StatsItem
@@ -4267,7 +4137,7 @@ class ScreenshotHud Instance
   prop HidePlayerGuiForCaptures: bool
   prop Visible: bool
 class Script BaseScript creatable
-  prop Source: any
+  prop Source: any plugin
 class ScriptBuilder Instance
 class ScriptChangeService Instance service
 class ScriptCloneWatcher Instance service
@@ -4275,8 +4145,8 @@ class ScriptCloneWatcherHelper Instance service
 class ScriptCommitService Instance service
 class ScriptContext Instance service
   event Error(message: string, stackTrace: string, script: Instance)
-  fn EnableCoverage(instance: Instance) -> ()
-  fn GetCoverageStats() -> any
+  fn EnableCoverage(instance: Instance) -> () plugin
+  fn GetCoverageStats() -> any plugin
   fn SetTimeout(seconds: number) -> () plugin
 class ScriptDebugger Instance
   event BreakpointAdded(breakpoint: Instance)
@@ -4420,10 +4290,10 @@ class SensorBase Instance
   event OnSensorOutputChanged()
   prop UpdateType: Enum.SensorUpdateType
 class SerializationService Instance service
-  fn DeserializeInstancesAsync(buffer: any) -> [Instance] yields
+  fn DeserializeInstancesAsync(buffer: any) -> [Instance] yields plugin
   fn DeserializeValue(buffer: any, format: Enum.SerializationFormat = default) -> any
-  fn ExportContentToBufferAsync(instances: any, format: Enum.ContentExportFormat, params: any = default) -> any yields
-  fn SerializeInstancesAsync(inputInstances: [Instance]) -> any yields
+  fn ExportContentToBufferAsync(instances: any, format: Enum.ContentExportFormat, params: any = default) -> any yields plugin
+  fn SerializeInstancesAsync(inputInstances: [Instance]) -> any yields plugin
   fn SerializeValue(value: any, format: Enum.SerializationFormat = default) -> any
 class ServerReplicator NetworkReplicator
 class ServerScriptService Instance service
@@ -4573,18 +4443,16 @@ class SoundEffect Instance
 class SoundGroup Instance creatable
   prop Volume: number
 class SoundService Instance service
-  fn GetInputDevice() -> any
   fn GetListener() -> (Enum.ListenerType, any)
   fn GetMixerTime() -> number
   fn OpenAttenuationCurveEditor(selectedCurveObjects: [Instance]) -> () plugin
   fn OpenDirectionalCurveEditor(selectedCurveObjects: [Instance]) -> () plugin
   fn PlayLocalSound(sound: Instance) -> ()
-  fn SetInputDevice(nameOrInstance: any, guidOrPin: string) -> ()
   fn SetListener(listenerType: Enum.ListenerType, ...: any) -> ()
   prop AcousticSimulationEnabled: bool
   prop AmbientReverb: Enum.ReverbType
   prop CharacterSoundsUseNewApi: Enum.RolloutState plugin-set
-  prop DefaultListenerLocation: Enum.ListenerLocation
+  prop DefaultListenerLocation: Enum.ListenerLocation plugin
   prop DiffractionEnabled: bool
   prop DistanceFactor: number
   prop DopplerScale: number
@@ -4647,15 +4515,15 @@ class StarterGui BasePlayerGui service
   fn GetCoreGuiEnabled(coreGuiType: Enum.CoreGuiType) -> bool
   fn SetCore(parameterName: string, value: any) -> ()
   fn SetCoreGuiEnabled(coreGuiType: Enum.CoreGuiType, enabled: bool) -> ()
-  prop InteractionMode: Enum.UIInteractionMode
+  prop InteractionMode: Enum.UIInteractionMode plugin
   prop ProcessUserInput: bool plugin
   prop ScreenOrientation: Enum.ScreenOrientation
   prop ShowDevelopmentGui: bool
-  prop VirtualCursorMode: Enum.VirtualCursorMode
+  prop VirtualCursorMode: Enum.VirtualCursorMode plugin
 class StarterPack Instance service
 class StarterPlayer Instance service
-  fn GetLoadCharacterLayeredClothing() -> Enum.LoadCharacterLayeredClothing
-  fn SetLoadCharacterLayeredClothing(mode: Enum.LoadCharacterLayeredClothing) -> ()
+  fn GetLoadCharacterLayeredClothing() -> Enum.LoadCharacterLayeredClothing plugin
+  fn SetLoadCharacterLayeredClothing(mode: Enum.LoadCharacterLayeredClothing) -> () plugin
   prop AllowCustomAnimations: bool readonly
   prop AutoJumpEnabled: bool
   prop CameraMaxZoomDistance: number
@@ -4668,7 +4536,7 @@ class StarterPlayer Instance service
   prop CharacterUseJumpPower: bool
   prop CharacterWalkSpeed: number
   prop ClassicDeath: bool
-  prop CreateDefaultPlayerModule: bool
+  prop CreateDefaultPlayerModule: bool plugin
   prop DevCameraOcclusionMode: Enum.DevCameraOcclusionMode
   prop DevComputerCameraMovementMode: Enum.DevComputerCameraMovementMode
   prop DevComputerMovementMode: Enum.DevComputerMovementMode
@@ -4690,15 +4558,8 @@ class StateMachineTransitionDefinition Instance creatable
   prop To: Instance?
   prop TransitionId: string
 class Stats Instance service
-  fn GetHarmonyQualityLevel() -> int
-  fn GetMemoryCategoryNames() -> any
-  fn GetMemoryUsageMbAllCategories() -> any
-  fn GetMemoryUsageMbAllCategoriesFiltered(dmId: int, vmClass: int) -> any
-  fn GetMemoryUsageMbFiltered(dmId: int, vmClass: int) -> number
   fn GetMemoryUsageMbForTag(tag: Enum.DeveloperMemoryTag) -> number
   fn GetTotalMemoryUsageMb() -> number
-  fn ResetHarmonyMemoryTarget() -> ()
-  fn SetHarmonyMemoryTarget(targetMB: int) -> ()
   prop ContactsCount: int readonly
   prop DataReceiveKbps: number readonly
   prop DataSendKbps: number readonly
@@ -5085,8 +4946,8 @@ class Terrain BasePart
   fn WriteVoxelChannels(region: Region3, resolution: number, channels: any) -> ()
   fn WriteVoxels(region: Region3, resolution: number, materials: any, occupancy: any) -> ()
   fn WriteVoxelsAsync_beta(region: Region3, resolution: int, channelIds: any) -> TerrainWriteOperation?
-  prop Decoration: bool
-  prop GrassLength: number
+  prop Decoration: bool plugin-set
+  prop GrassLength: number plugin-set
   prop MaxExtents: Region3int16 readonly
   prop WaterColor: Color3
   prop WaterReflectance: number
@@ -5122,29 +4983,15 @@ class TerrainWriteOperation Object
   fn CommitBlock(block: any) -> RBXScriptSignal
   fn GetBlock() -> any
 class TestCase Object
-  fn Assert(condition: bool, message: string = default, source: Instance = default, line: int = default) -> ()
-  fn AssertLegacy(condition: bool, message: string = default, source: Instance = default, line: int = default) -> ()
   fn Check(actualValue: any, expectedValue: any, message: string = default) -> ()
-  fn EndTest(message: string = default, source: Instance = default, line: int = default) -> ()
   fn GetTestTags() -> any
-  fn Message(text: string, source: Instance = default, line: int = default) -> ()
   fn Require(actualValue: any, expectedValue: any, message: string = default) -> ()
-  fn RequireLegacy(condition: bool, message: string = default, source: Instance = default, line: int = default) -> ()
   prop SuiteName: string readonly
   prop TestId: string readonly
   prop TestName: string readonly
   prop TimeoutSec: number readonly
 class TestCoordinatorService Instance service
-  fn AwaitAllAsync(pendingIds: any) -> any yields
-  fn AwaitAnyAsync(pendingIds: any) -> any yields
-  fn AwaitSignalAsync(topic: string) -> any yields
-  fn BarrierAsync(name: string, participantIds: any) -> () yields
-  fn Participant(id: string) -> ParticipantHandle?
-  fn Signal(topic: string, payload: any = default) -> ()
 class TestDiscovery Object
-  fn DeclareTest(test: any) -> string
-  fn IsOpen() -> bool
-  fn ReportError(source: Instance, message: string) -> string
 class TestExecutionContext Object
   fn Skip(reason: string = default) -> ()
 class TestFailure Object
@@ -5168,59 +5015,34 @@ class TestResult Object
   prop TestName: string readonly
   prop UncaughtError: string readonly
 class TestRunRequest Object
-  fn GetTests() -> any
-  fn ReportResult(testId: string, result: any) -> ()
-  fn ReportStarted(testId: string) -> ()
 class TestRunResult Object
   fn GetTests() -> any
-  prop Cancelled: int readonly
   prop Duration: number readonly
   prop Failed: int readonly
   prop Passed: int readonly
   prop Skipped: int readonly
   prop Status: Enum.TestRunStatus readonly
   prop Summary: string readonly
-  prop TimedOut: int readonly
   prop Total: int readonly
-  prop Unsupported: int readonly
 class TestService Instance service
   event ServerCollectConditionalResult(condition: bool, text: string, script: Instance, line: int)
   event ServerCollectResult(text: string, script: Instance, line: int)
   event TestRegistryChanged()
-  fn CaptureScreenshotAsync(artifactName: string = default, options: any = default) -> any yields
   fn Check(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
   fn Checkpoint(text: string, source: Instance = default, line: int = default) -> ()
   fn Done() -> ()
   fn Error(description: string, source: Instance = default, line: int = default) -> ()
   fn Fail(description: string, source: Instance = default, line: int = default) -> ()
-  fn FetchTestControlsAsync(category: string) -> any yields
-  fn GetTestControlSchema(providerName: string) -> any
-  fn GetTestControls(providerName: string) -> any
   fn ListTests() -> any
   fn Message(text: string, source: Instance = default, line: int = default) -> ()
-  fn RegisterRunner(name: string, runner: any) -> ()
   fn RegisterSuite(suiteName: string, options: any = default) -> TestSuite?
   fn RegisterTest(testName: string, callback: any, options: any = default) -> TestCase?
-  fn RequestValidationAsync(module: string, artifactName: string, options: any) -> any yields
   fn Require(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
-  fn ResetTestControl(providerName: string, controlName: string) -> ()
   fn ResetTestRegistry() -> ()
   fn RunAsync() -> () yields plugin
   fn RunTestsAsync(filter: any = default) -> TestRunResult? yields
   fn ScopeTime() -> any
-  fn SetTestControl(providerName: string, controlName: string, value: any) -> ()
-  fn SignalProfilingCapture(target: string = default, options: any = default) -> ()
-  fn SignalProfilingStart(target: string = default, options: any = default) -> ()
-  fn SignalProfilingStop(target: string = default) -> ()
-  fn StartAudioCaptureAsync(artifactName: string = default, options: any = default) -> any yields
-  fn StartTestSession() -> ()
-  fn StartVideoCaptureAsync(artifactName: string = default, options: any = default) -> any yields
-  fn StopAudioCaptureAsync() -> any yields
-  fn StopTestSession() -> ()
-  fn StopVideoCaptureAsync() -> any yields
-  fn TakeSnapshot(snapshotname: string, source: Instance = default) -> ()
   fn Warn(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
-  fn getTestSessionProviderStats(providerName: string) -> any
   fn isFeatureEnabled(name: string) -> bool
   prop AutoRuns: bool
   prop Description: string
@@ -5354,13 +5176,13 @@ class TextChatService Instance service
   fn CanUsersDirectChatAsync(requesterUserId: User, userIds: any) -> any yields
   fn DisplayBubble(partOrCharacter: Instance, message: Rich) -> ()
   fn GetChatGroupsAsync(players: [Instance]) -> any yields
-  prop ChatTranslationEnabled: bool
+  prop ChatTranslationEnabled: bool plugin-set
   prop ChatVersion: Enum.ChatVersion readonly
-  prop CreateDefaultCommands: bool
-  prop CreateDefaultTextChannels: bool
+  prop CreateDefaultCommands: bool plugin-set
+  prop CreateDefaultTextChannels: bool plugin-set
 class TextDocument Instance creatable
-  fn ReadAsync() -> string yields
-  prop TextContent: Content
+  fn ReadAsync() -> string yields plugin
+  prop TextContent: Content plugin
 class TextFilterResult Instance
   fn GetNonChatStringForBroadcastAsync() -> string yields
   fn GetNonChatStringForUserAsync(toUserId: int) -> string yields
@@ -5491,9 +5313,9 @@ class TremoloSoundEffect SoundEffect creatable
   prop Duty: number
   prop Frequency: number
 class TriangleMeshPart BasePart
-  prop CollisionFidelity: Enum.CollisionFidelity
+  prop CollisionFidelity: Enum.CollisionFidelity plugin-set
   prop CollisionPrecision: number plugin-set
-  prop FluidFidelity: Enum.FluidFidelity
+  prop FluidFidelity: Enum.FluidFidelity plugin-set
   prop MeshSize: Vector3 readonly
 class TrussPart BasePart creatable
   prop Style: Enum.Style
@@ -5834,8 +5656,6 @@ class VersionControlService Instance service
 class VideoCapture Capture
   prop TimeLength: number readonly
 class VideoCaptureService Instance service
-  fn ClearMockInput() -> ()
-  fn SetMockInputAsync(videoContent: Content) -> any yields
 class VideoDeviceInput Instance creatable
   prop Active: bool
   prop CameraId: string
@@ -5862,11 +5682,8 @@ class VideoFrame GuiObject creatable
   event SubtitlesChanged(subtitleCues: any)
   fn Pause() -> ()
   fn Play() -> ()
-  prop InternalVideoUsage: Enum.InternalVideoUsage
-  prop InternalVideoUsageLabel: string
   prop IsLoaded: bool readonly
   prop Looped: bool
-  prop MaximumResolution: Enum.VideoSampleSize
   prop Playing: bool
   prop Resolution: Vector2 readonly
   prop RollOffMaxDistance: number
@@ -5889,12 +5706,9 @@ class VideoPlayer Instance creatable
   fn Pause() -> ()
   fn Play() -> ()
   fn Unload() -> ()
-  prop InternalVideoUsage: Enum.InternalVideoUsage
-  prop InternalVideoUsageLabel: string
   prop IsLoaded: bool readonly
   prop IsPlaying: bool readonly
   prop Looping: bool
-  prop MaximumResolution: Enum.VideoSampleSize
   prop PlaybackSpeed: number
   prop Resolution: Vector2 readonly
   prop TimeLength: number readonly
@@ -5948,9 +5762,9 @@ class VoiceChatInternal Instance service
 class VoiceChatService Instance service
   fn GetChatGroupsAsync(players: [Instance]) -> any yields
   fn IsVoiceEnabledForUserIdAsync(userId: User) -> bool yields
-  prop DefaultDistanceAttenuation: Enum.VoiceChatDistanceAttenuationType
-  prop EnableDefaultVoice: bool
-  prop UseAudioApi: Enum.AudioApiRollout
+  prop DefaultDistanceAttenuation: Enum.VoiceChatDistanceAttenuationType plugin
+  prop EnableDefaultVoice: bool plugin
+  prop UseAudioApi: Enum.AudioApiRollout plugin
 class VoxelBuffer Object
 class WebSocketClient Instance
   event Closed()
@@ -6006,27 +5820,27 @@ class Workspace WorldRoot service
   prop AirDensity: number
   prop AirTurbulenceIntensity: number
   prop AllowThirdPartySales: bool
-  prop AuthorityMode: Enum.AuthorityMode
+  prop AuthorityMode: Enum.AuthorityMode plugin-set
   prop ClientAnimatorThrottling: Enum.ClientAnimatorThrottlingMode
   prop CurrentCamera: Camera?
   prop DistributedGameTime: number
-  prop FallHeightEnabled: bool
-  prop FallenPartsDestroyHeight: number
+  prop FallHeightEnabled: bool plugin-set
+  prop FallenPartsDestroyHeight: number plugin-set
   prop GlobalWind: Vector3
   prop Gravity: number
   prop InsertPoint: Vector3
-  prop LuauTypeCheckMode: Enum.LuauTypeCheckMode
-  prop NextGenerationPhysicsSolver: Enum.RolloutState
-  prop PredictiveStreamingMode: Enum.PredictiveStreamingMode
-  prop ReplicationFrequency: Enum.ReplicationMode
-  prop ReplicationThroughput: Enum.ReplicationMode
+  prop LuauTypeCheckMode: Enum.LuauTypeCheckMode plugin
+  prop NextGenerationPhysicsSolver: Enum.RolloutState plugin
+  prop PredictiveStreamingMode: Enum.PredictiveStreamingMode plugin
+  prop ReplicationFrequency: Enum.ReplicationMode plugin
+  prop ReplicationThroughput: Enum.ReplicationMode plugin
   prop Retargeting: Enum.AnimatorRetargetingMode
-  prop StreamOutBehavior: Enum.StreamOutBehavior
-  prop StreamingAdaptiveRadius: bool
-  prop StreamingEnabled: bool
-  prop StreamingIntegrityMode: Enum.StreamingIntegrityMode
-  prop StreamingMinRadius: int
-  prop StreamingTargetRadius: int
+  prop StreamOutBehavior: Enum.StreamOutBehavior plugin
+  prop StreamingAdaptiveRadius: bool plugin
+  prop StreamingEnabled: bool plugin-set
+  prop StreamingIntegrityMode: Enum.StreamingIntegrityMode plugin
+  prop StreamingMinRadius: int plugin
+  prop StreamingTargetRadius: int plugin
   prop Terrain: Terrain? readonly
 class WorkspaceAnnotation Annotation creatable
 class WorldModel WorldRoot creatable
@@ -6058,13 +5872,13 @@ class WrapDeformer BaseWrap creatable
   fn SetCageMeshContent(content: Content, cageOrigin: any) -> ()
 class WrapLayer BaseWrap creatable
   prop AutoSkin: Enum.WrapLayerAutoSkin
-  prop BindOffset: CFrame
+  prop BindOffset: CFrame plugin-set
   prop Enabled: bool
   prop NonUniformScaleContent: Content
   prop Order: int
-  prop ReferenceMeshContent: Content
-  prop ReferenceMeshId: any
-  prop ReferenceOrigin: CFrame
+  prop ReferenceMeshContent: Content plugin-set
+  prop ReferenceMeshId: any plugin-set
+  prop ReferenceOrigin: CFrame plugin-set
   prop ReferenceOriginWorld: CFrame readonly
   prop RotateUniformScaleContent: Content
   prop TargetShaping: number

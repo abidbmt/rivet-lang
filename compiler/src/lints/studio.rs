@@ -164,7 +164,7 @@ impl<'a> Linter<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::roblox::{Member, base};
+    use crate::roblox::Member;
 
     /// Every line names something Roblox's API has, so a slip in the list
     /// can't make it say nothing.
@@ -173,7 +173,7 @@ mod tests {
         assert!(listed().len() > 10);
 
         for o in listed() {
-            let api = base();
+            let api = crate::roblox::plugin_base();
             let class = api
                 .class(o.class)
                 .unwrap_or_else(|| panic!("no class {}", o.class));

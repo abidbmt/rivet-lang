@@ -9,6 +9,15 @@ pub type Function = unsafe extern "C-unwind" fn(State) -> c_int;
 /// Gives a field of a userdata without a call: the bytes, and where the value goes.
 pub type Field = unsafe extern "C-unwind" fn(*const c_void, *mut c_void);
 
+/// What Luau calls by itself: its `lua_Callbacks`, as far as it is used here.
+#[repr(C)]
+pub struct Callbacks {
+    pub userdata: *mut c_void,
+    pub interrupt: *mut c_void,
+    pub between: [*mut c_void; 9],
+    pub preresume: *mut c_void,
+}
+
 pub const NIL: c_int = 0;
 pub const NUMBER: c_int = 3;
 pub const STRING: c_int = 5;
@@ -58,6 +67,8 @@ unsafe extern "C-unwind" {
     pub fn lua_rawsetfield(l: State, idx: c_int, k: *const c_char);
     pub fn lua_setfield(l: State, idx: c_int, k: *const c_char);
     pub fn lua_call(l: State, args: c_int, results: c_int);
+    pub fn lua_callbacks(l: State) -> *mut Callbacks;
+    pub fn luaL_errorL(l: State, said: *const c_char, ...) -> !;
 }
 
 /// The number at a place, if it is one and no text.

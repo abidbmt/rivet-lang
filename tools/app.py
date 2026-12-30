@@ -150,6 +150,23 @@ def written(key):
     return json.loads("".join(pieces)) if pieces else None
 
 
+def stored(store, keys):
+    """What the place's server wrote under these names, as far as it is there without a gap. A task gives back four million
+    letters, and prints far less."""
+    task = os.path.join(places.CACHE, "app", "stored.luau")
+    os.makedirs(os.path.dirname(task), exist_ok=True)
+    with open(task, "w") as f:
+        f.write(f'local store = game:GetService("DataStoreService"):GetDataStore({json.dumps(store)})\nlocal all, size = {{}}, 0\n'
+                f'for _, key in {{ {", ".join(map(json.dumps, keys))} }} do\n\tlocal one = store:GetAsync(key)\n'
+                '\tsize += if one then #one * 1.1 else 0\n\tif one == nil or size > 3500000 then\n\t\tbreak\n\tend\n'
+                '\ttable.insert(all, one)\nend\nreturn all\n')
+    ran = subprocess.run([sys.executable, os.path.join(TOOLS, "roblox-run.py"), task], capture_output=True, text=True)
+    back = [line for line in ran.stdout.splitlines() if line.startswith("returned: ")]
+    if not back:
+        sys.exit(ran.stdout[-2000:] + ran.stderr[-2000:])
+    return list((json.loads(back[-1].removeprefix("returned: ")) or [[]])[0])
+
+
 def go(out):
     if not private():
         sys.exit("The place isn't private. Nothing was put there.")

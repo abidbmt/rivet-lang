@@ -106,7 +106,7 @@ fn a_red_block_on_a_floor() {
 fn no_side_shows_a_picture_mirrored() {
     let folder = std::env::temp_dir().join(format!("look-{}-sides", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
-    // Above red and green, below blue. A picture begins in the middle of a side, so there red lies right of it.
+    // Above red and green, below blue. On a block a picture begins at the upper left corner of a side, and one is as large.
     let color = RgbImage::from_fn(64, 64, |x, y| {
         image::Rgb(match (x < 32, y < 32) {
             (_, false) => [30, 30, 200],
@@ -142,12 +142,12 @@ fn no_side_shows_a_picture_mirrored() {
         ("below", "0 -20 0.01"),
     ] {
         let (one, _) = drawn_with(side, &files, &record, &format!("{from} 0 0 0"));
-        let [r, g, _] = light(&one, 182, 112);
-        assert!(r > 1.5 * g, "{side}: red isn't at the right, {r} {g}");
-        let [r, g, _] = light(&one, 138, 112);
-        assert!(g > 1.5 * r, "{side}: green isn't at the left, {r} {g}");
-        let [r, _, b] = light(&one, 182, 68);
-        assert!(b > 1.5 * r, "{side}: blue isn't above, {r} {b}");
+        let [r, g, _] = light(&one, 138, 68);
+        assert!(r > 1.5 * g, "{side}: red isn't at the left, {r} {g}");
+        let [r, g, _] = light(&one, 182, 68);
+        assert!(g > 1.5 * r, "{side}: green isn't at the right, {r} {g}");
+        let [r, _, b] = light(&one, 182, 112);
+        assert!(b > 1.5 * r, "{side}: blue isn't below, {r} {b}");
     }
     std::fs::remove_dir_all(&folder).unwrap();
 }

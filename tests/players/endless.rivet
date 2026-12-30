@@ -1,0 +1,14 @@
+test("a loop without an end") {
+    let ana = await join("Ana")
+    var steps = 0
+
+    while steps >= 0 {
+        steps += 1
+    }
+
+    expect(ana.Name == "Ana")
+}
+
+test("the next test still runs") {
+    expect(1 + 1 == 2)
+}

@@ -352,24 +352,17 @@ fn made(f: &[&str]) -> Made {
                     })
                     .collect::<Vec<_>>();
             }
-            if n.len() < 9 {
+            if n.len() != 27 {
                 return vec![];
             }
-            let p = [three(&n), three(&n[3..]), three(&n[6..])];
-            let [a, b, c] = p.map(|at| at * size);
-            let up = (b - a).cross(c - a).normalize_or_zero();
-            let color = if n.len() >= 12 {
-                three(&n[9..])
-            } else {
-                Vec3::ONE
-            };
-            p.map(|at| MadeCorner {
-                at,
-                up,
-                uv: [0.; 2],
-                color,
-            })
-            .into()
+            n.chunks(9)
+                .map(|c| MadeCorner {
+                    at: three(c),
+                    up: (three(&c[3..]) / size).normalize_or_zero(),
+                    uv: [0.; 2],
+                    color: three(&c[6..]),
+                })
+                .collect()
         })
         .collect();
     Made {
@@ -615,11 +608,12 @@ mod tests {
     /// A shape says its corners, and the ways that they face, as shares of its size. A long flat slope once faced aside.
     #[test]
     fn what_a_game_made_faces_as_its_size_says() {
-        let slope = "-0.5 -0.5 0 -0.5 -0.5 -0.5 0.5 0.5 0";
+        let slope = "-0.5 -0.5 0 -1 1 0 1 1 1 -0.5 -0.5 -0.5 -1 1 0 1 1 1 0.5 0.5 0 -1 1 0 1 0 0";
         let one = made(&["M", "made|1", slope, "", "100 1 100"]);
-        assert!(one.corners[0].up.y.abs() > 0.99);
+        assert!(one.corners[0].up.y > 0.99);
+        assert_eq!(one.corners[2].color, Vec3::X);
 
-        // A side that wears a picture says the way itself, as much longer as the shape is large.
+        // One that wears a picture says each corner's place on it too.
         let corner = "0 0 0 10 1 0 0 0";
         let worn = [corner; 3].join(" ");
         let one = made(&["M", "made|2", &worn, "like|1", "100 1 100"]);

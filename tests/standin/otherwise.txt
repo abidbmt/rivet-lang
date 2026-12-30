@@ -121,3 +121,4 @@ ends :: ropes: cyl angle :: the last digits
 ends :: tags: all tags order :: an order that Roblox doesn't promise
 ends :: tags: getattrs order :: an order that Roblox doesn't promise
 places :: error of a vector and others: write :: other words when a field of a value is set, which Rivet refuses
+numbers :: three: num PartOperation.SmoothingAngle :: a game can only read it (`PluginOrOpenCloud`), and these answers were asked for through Open Cloud, which may set it

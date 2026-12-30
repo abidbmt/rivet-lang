@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Same moment, two pictures</title>
+<meta name="claude:search" content="Pairs of game pictures from Roblox and from our own drawing tool, each pair of exactly the same stopped moment. Pull a divider across, let the two blink, or show the difference dot by dot, whole or at full size. A before and after viewer with numbers for each picture.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#3b3b3b;--deep:#262626;--ink:#f6f6f4;--soft:#c9c9c5;--mark:#ff6b4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+header,section{width:min(100%,1560px);margin:auto;padding:14px 20px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.05;margin:0 0 2px}
+p{margin:0;max-width:70ch;color:var(--soft)}
+nav,.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav{margin-top:12px}
+button{min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--deep);color:var(--ink);font:500 16px Archivo,"Segoe UI",sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#1d1d1d}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+main{background:var(--deep)}
+#stage{position:relative;margin:auto;width:min(100%,calc((100vh - 330px)*16/9));min-width:min(100%,560px);aspect-ratio:16/9;overflow:hidden;touch-action:none;cursor:ew-resize;user-select:none}
+#stage.full{cursor:grab}#stage.full:active{cursor:grabbing}
+#stage img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;pointer-events:none}
+#stage.off #ours{mix-blend-mode:difference}
+#stage.off{filter:brightness(4)}
+#line{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--mark);pointer-events:none}
+#line::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:var(--mark)}
+.tag{position:absolute;bottom:10px;padding:3px 10px;border-radius:4px;background:#1d1d1dcc;font-weight:700;pointer-events:none}
+#real_tag{left:10px}#ours_tag{right:10px}
+#wait{position:absolute;inset:0;display:grid;place-items:center;background:var(--deep);color:var(--soft)}
+[hidden]{display:none!important}
+.under{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;align-items:center}
+#pull{flex:1 1 260px;height:44px;accent-color:var(--mark)}
+.numbers{display:flex;gap:28px;flex-wrap:wrap}
+.numbers div{font-size:14px;color:var(--soft);max-width:260px}
+.numbers b{display:block;font-size:30px;line-height:1.1;color:var(--ink)}
+#six{display:grid;align-items:start;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#six button{padding:0;height:auto;text-align:left;background:none;color:var(--soft);font-size:14px;line-height:1.3;border-radius:0}
+#six img{width:100%;display:block;aspect-ratio:16/9;outline:3px solid transparent;margin-bottom:5px}
+#six button[aria-pressed=true]{background:none;color:var(--ink)}#six button[aria-pressed=true] img{outline-color:var(--mark)}
+h2{font-size:20px;margin:14px 0 4px}
+ul{margin:0;padding-left:20px;max-width:75ch;color:var(--soft)}
+@media(max-width:700px){#six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body>
+<header>
+<h1>Same moment, two pictures</h1>
+<p id="said"></p>
+<nav id="games" aria-label="Games"></nav>
+</header>
+<main><div id="stage"><img id="real" alt=""><img id="ours" alt=""><div id="line"></div><span class="tag" id="real_tag"></span><span class="tag" id="ours_tag">Ours</span><div id="wait">Loading both pictures …</div></div></main>
+<section>
+<div class="under"><input id="pull" type="range" min="0" max="1000" value="500" aria-label="Where the divider stands">
+<div class="tools" id="tools"></div></div>
+<div class="under" style="margin-top:12px"><div class="numbers" id="numbers"></div><div class="tools" id="against"></div></div>
+</section>
+<section><div id="six"></div></section>
+<section><h2>What isn't in either picture</h2>
+<ul id="without"></ul>
+<h2>What ours is known to get wrong</h2>
+<ul id="known"></ul>
+<h2>How a pair is made</h2>
+<p>The game stops. Roblox writes down where every part, bone and light stands, and its picture is taken. It is asked again afterwards, and nothing may have moved. Our tool then draws that list and never sees this picture. The sky, the materials and the shapes come from our own files, and how light falls was learned beforehand from pictures of test cards.</p>
+</section>
+<script>{
+const $=id=>document.getElementById(id),stage=$('stage'),real=$('real'),ours=$('ours'),pull=$('pull');
+let all,game,view=0,from,how='pull',full=false,at=.5,x=0,y=0,blink,asked=0;
+const pair=()=>all.pairs.find(p=>p.game===game&&p.from===from&&p.view===view+1);
+const press=(b,on)=>b.setAttribute('aria-pressed',on);
+function lay(){
+  const w=stage.clientWidth,h=stage.clientHeight,big=full?all.wide/devicePixelRatio:w,tall=big*all.tall/all.wide;
+  x=Math.min(0,Math.max(w-big,x));y=Math.min(0,Math.max(h-tall,y));
+  for(const i of[real,ours]){i.style.width=big+'px';i.style.height=tall+'px';i.style.transform=`translate(${x}px,${y}px)`;}
+  const cut=Math.max(0,at*w-x);
+  ours.style.clipPath=how==='pull'?`inset(0 0 0 ${cut}px)`:'none';
+  $('line').style.left=at*100+'%';$('line').hidden=how!=='pull';
+  stage.classList.toggle('off',how==='off');stage.classList.toggle('full',full);
+  $('real_tag').hidden=how==='off'||how==='blink'&&ours.style.visibility!=='hidden';$('ours_tag').hidden=how==='off'||how==='blink'&&ours.style.visibility==='hidden';
+}
+function way(next){
+  how=next;clearInterval(blink);ours.style.visibility='visible';
+  if(how==='blink')blink=setInterval(()=>{ours.style.visibility=ours.style.visibility==='hidden'?'visible':'hidden';lay()},700);
+  pull.disabled=how!=='pull';draw();
+}
+function draw(){
+  $('games').replaceChildren(...all.games.map(g=>{const b=document.createElement('button'),has=all.pairs.some(p=>p.game===g.id);b.textContent=g.name;b.disabled=!has;press(b,g.id===game);b.onclick=()=>{game=g.id;view=0;show()};return b}));
+  $('tools').replaceChildren(...[['pull','Divider'],['blink','Blink'],['off','Difference, four times as strong']].map(([k,t])=>{const b=document.createElement('button');b.textContent=t;press(b,how===k);b.onclick=()=>way(k);return b}),(()=>{const b=document.createElement('button');b.textContent=full?'Show it whole':'Full size, dot for dot';press(b,full);b.onclick=()=>{full=!full;x=full?-(all.wide/devicePixelRatio-stage.clientWidth)/2:0;y=full?-(all.tall/devicePixelRatio-stage.clientHeight)/2:0;draw()};return b})());
+  $('against').hidden=all.from.length<2;$('against').replaceChildren(...all.from.map(f=>{const b=document.createElement('button');b.textContent='Beside '+f.name;b.disabled=!all.pairs.some(p=>p.game===game&&p.from===f.id);press(b,from===f.id);b.onclick=()=>{from=f.id;show()};return b}));
+  const p=pair();
+  $('numbers').replaceChildren(...(p?[[p.off.toFixed(1)+' %','off in the mean, dot by dot'],[p.seen.toFixed(1)+' %','of the dots are off by more than a tenth']]:[]).map(([n,t])=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=n;d.append(b,t);return d}));
+  $('six').replaceChildren(...all.games.find(g=>g.id===game).views.map((t,k)=>{const b=document.createElement('button'),i=document.createElement('img'),q=all.pairs.find(p=>p.game===game&&p.from===from&&p.view===k+1);i.alt='';if(q)i.src=q.small;b.append(i,t+(q?` · ${q.off.toFixed(1)} %`:''));b.disabled=!q;press(b,k===view);b.onclick=()=>{view=k;show()};return b}));
+  lay();
+}
+async function show(){
+  if(!pair())from=(all.pairs.find(p=>p.game===game)||{}).from||from;
+  const p=pair(),mine=++asked;if(!p)return;
+  $('real_tag').textContent=all.from.find(f=>f.id===from).name;
+  draw();$('wait').hidden=false;
+  const both=await Promise.all([p.real,p.ours].map(async src=>{const i=new Image();i.src=src;try{await i.decode()}catch{return null}return src}));
+  if(mine!==asked)return;
+  if(both.includes(null)){$('wait').textContent='This pair could not be loaded.';return}
+  $('wait').textContent='Loading both pictures …';
+  [real.src,ours.src]=both;await Promise.all([real,ours].map(i=>i.decode().catch(()=>{})));
+  if(mine===asked){$('wait').hidden=true;lay()}
+}
+let held;
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);held={x:e.clientX-x,y:e.clientY-y};if(!full)moved(e)};
+stage.onpointermove=e=>{if(held)moved(e)};
+stage.onpointerup=stage.onpointercancel=()=>held=null;
+function moved(e){
+  if(full){x=e.clientX-held.x;y=e.clientY-held.y}
+  else if(how==='pull'){const r=stage.getBoundingClientRect();at=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));pull.value=at*1000}
+  lay();
+}
+pull.oninput=()=>{at=pull.value/1000;lay()};
+addEventListener('keydown',e=>{if(e.target===pull||!all)return;const n={ArrowRight:1,ArrowLeft:-1}[e.key];if(n){const k=view+n;if(k>=0&&k<6){view=k;show()}}});
+const wide=new ResizeObserver(()=>all&&lay());wide.observe(stage);
+fetch('pairs.json').then(r=>r.json()).then(d=>{all=d;game=all.pairs[0].game;from=all.pairs[0].from;$('said').textContent=all.said;for(const w of ['without','known'])$(w).replaceChildren(...all[w].map(t=>{const l=document.createElement('li');l.textContent=t;return l}));show()}).catch(()=>{$('wait').textContent='The list of pictures could not be loaded.'});
+}</script></body></html>

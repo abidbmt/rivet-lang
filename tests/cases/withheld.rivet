@@ -1,0 +1,5 @@
+print("{workspace.StreamingEnabled} {Lighting.LightingStyle}")
+
+workspace.StreamingEnabled = false
+workspace.AuthorityMode = .Server
+Lighting.PrioritizeLightingQuality = true

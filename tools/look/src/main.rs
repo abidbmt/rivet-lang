@@ -21,6 +21,7 @@ mod mirror;
 mod ribbons;
 mod scene;
 mod shapes;
+mod skies;
 mod stack;
 mod tune;
 mod words;

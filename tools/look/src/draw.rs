@@ -3,6 +3,7 @@
 use crate::flies;
 use crate::scene::{Bar, Camera, Files, Lamp, Made, Part, Placed, Scene, Skin, linear, wide};
 use crate::shapes::{self, Corner, Shape, Shapes};
+use crate::skies::{AIRED, WASHED, aired, light_around, of_the_template, turned, without_pictures};
 use crate::stack::{Stack, of_sky, sized, steps};
 use crate::tune::Tune;
 use bytemuck::{Pod, Zeroable};
@@ -43,9 +44,9 @@ struct One {
     z: Vec4,
     at: Vec4,
     color: Vec4,
-    /// 0 plain, 1 a material, 2 a picture, 3 glowing, 4 a material laid in pieces; its layer; studs, or for a picture 1 more
-    /// than the layer of its bumps; how rough. 5 flies: its layer, how much it glows, how much the place's
-    /// light counts. 6 is a picture with holes, 7 one over a color, which the next of them has.
+    /// 0 plain, 1 a material, 2 a picture, 3 glowing, 4 a material laid in pieces; its layer; studs, below 0 on a block, or
+    /// for a picture 1 more than the layer of its bumps; how rough. 5 flies: its layer, how much it glows, how much the
+    /// place's light counts. 6 is a picture with holes, 7 one over a color, which the next of them has.
     kind: Vec4,
 }
 
@@ -190,7 +191,6 @@ pub struct Ready {
     corners: wgpu::Buffer,
     all: wgpu::BindGroup,
     dark: wgpu::BindGroup,
-    behind: wgpu::Texture,
     calls: Calls,
     wide: u32,
     high: u32,
@@ -233,6 +233,10 @@ pub struct Drawer {
     worn_bumps: Stack,
     sky: Stack,
     sky_of: String,
+    /// The sky's sides, as small as the air needs them, how they look through the air, and for which air.
+    sides: Vec<Vec<RgbaImage>>,
+    aired: wgpu::Texture,
+    aired_for: Option<[f32; 5]>,
     pipes: Pipes,
     smooth: wgpu::Sampler,
     held: wgpu::Sampler,
@@ -266,7 +270,6 @@ struct Pipes {
     flying: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
-    behind: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     leaf: wgpu::RenderPipeline,
     soil: wgpu::RenderPipeline,
@@ -318,18 +321,19 @@ fn open_grains(paths: &[String]) -> Vec<Option<RgbaImage>> {
     })
 }
 
-/// How rough something is and how much of a metal, as a `.glb` says it: its green and its blue, each times a number.
-fn of_rough(from: &RgbaImage, [rough, metal]: [f32; 2]) -> RgbaImage {
-    let mut out = from.clone();
-    for p in out.pixels_mut() {
-        p.0 = [
-            128,
-            128,
-            (p.0[1] as f32 * rough) as u8,
-            (p.0[2] as f32 * metal) as u8,
-        ];
-    }
-    out
+/// Bumps, how rough something is and how much of a metal, as a `.glb` says it: its green, and its blue times a number.
+fn of_file(bumps: Option<&RgbaImage>, rough: Option<&RgbaImage>, metal: f32) -> RgbaImage {
+    let [bumps, rough] = [bumps, rough].map(|p| p.cloned().map(sized));
+    RgbaImage::from_fn(crate::stack::LONG, crate::stack::LONG, |x, y| {
+        let [a, b] = bumps.as_ref().map_or([128, 128], |p| {
+            let p = p.get_pixel(x, y).0;
+            [p[0], p[1]]
+        });
+        let [_, r, m, _] = rough
+            .as_ref()
+            .map_or([255, 255, 0, 255], |p| p.get_pixel(x, y).0);
+        image::Rgba([a, b, r, (m as f32 * metal) as u8])
+    })
 }
 
 /// Bumps, how rough and how much of a metal, in one picture.
@@ -356,6 +360,64 @@ fn material_of(name: &str) -> f32 {
         "Metal" | "DiamondPlate" | "Foil" => 0.35,
         "Neon" => 1.,
         _ => 0.92,
+    }
+}
+
+/// A number of light in the 16 bits that a picture of light has for it.
+fn short(x: f32) -> u16 {
+    let x = x.clamp(0.0001, 60000.);
+    ((x.to_bits() >> 13) - (112 << 10)) as u16
+}
+
+/// What Roblox's own materials make of a part's color: they multiply it, and some keep so much of their own of it. Fitted to
+/// three cards with all of them, white, grey and red, in even light, each within 1 of 255 but Brick and Pavement (2 to 3).
+/// Only the mean of each is known here, never its picture, which is Roblox's.
+const MATERIALS: [(&str, [f32; 3], f32); 39] = [
+    ("Wood", [0.717, 0.696, 0.670], 0.00),
+    ("WoodPlanks", [0.783, 0.784, 0.777], 0.01),
+    ("Marble", [0.672, 0.684, 0.723], 0.07),
+    ("Basalt", [0.582, 0.583, 0.576], 0.15),
+    ("Slate", [0.902, 0.898, 0.902], 0.01),
+    ("CrackedLava", [0.277, 0.287, 0.299], 0.43),
+    ("Concrete", [0.851, 0.852, 0.850], 0.00),
+    ("Limestone", [0.967, 0.959, 0.938], 0.04),
+    ("Granite", [0.793, 0.778, 0.754], 0.00),
+    ("Pavement", [0.819, 0.822, 0.824], 0.12),
+    ("Brick", [0.867, 0.808, 0.764], 0.21),
+    ("Pebble", [0.764, 0.763, 0.754], 0.17),
+    ("Cobblestone", [0.827, 0.827, 0.828], 0.10),
+    ("Rock", [0.784, 0.784, 0.777], 0.06),
+    ("Sandstone", [0.933, 0.900, 0.882], 0.09),
+    ("CorrodedMetal", [0.772, 0.632, 0.565], 0.54),
+    ("DiamondPlate", [0.989, 0.989, 0.989], 0.00),
+    ("Foil", [0.989, 0.989, 0.989], 0.00),
+    ("Metal", [0.866, 0.865, 0.865], 0.00),
+    ("Grass", [0.735, 0.731, 0.700], 0.12),
+    ("LeafyGrass", [0.673, 0.653, 0.638], 0.15),
+    ("Sand", [0.829, 0.819, 0.793], 0.13),
+    ("Fabric", [0.836, 0.837, 0.834], 0.00),
+    ("Snow", [0.922, 0.924, 0.926], 0.00),
+    ("Mud", [0.331, 0.276, 0.205], 0.00),
+    ("Ground", [0.606, 0.605, 0.587], 0.13),
+    ("Asphalt", [0.868, 0.867, 0.869], 0.18),
+    ("Salt", [0.964, 0.964, 0.966], 0.00),
+    ("Ice", [0.897, 0.913, 0.925], 0.06),
+    ("Glacier", [0.860, 0.874, 0.876], 0.11),
+    ("Glass", [0.979, 0.978, 0.979], 0.00),
+    ("Cardboard", [0.623, 0.623, 0.624], 0.00),
+    ("Carpet", [0.777, 0.777, 0.776], 0.21),
+    ("CeramicTiles", [0.921, 0.921, 0.920], 0.02),
+    ("ClayRoofTiles", [0.638, 0.637, 0.639], 0.00),
+    ("RoofShingles", [0.754, 0.755, 0.729], 0.00),
+    ("Leather", [0.857, 0.858, 0.856], 0.00),
+    ("Plaster", [0.795, 0.776, 0.742], 0.00),
+    ("Rubber", [0.787, 0.790, 0.786], 0.01),
+];
+
+fn on_material(name: &str, color: Vec3) -> Vec3 {
+    match MATERIALS.iter().find(|one| one.0 == name) {
+        Some((_, times, keeps)) => Vec3::from(*times) * (*keeps + (1. - keeps) * color),
+        None => color,
     }
 }
 
@@ -396,53 +458,6 @@ fn sees(planes: &[Vec4; 6], at: Vec3, wide: f32) -> bool {
     planes.iter().all(|p| p.truncate().dot(at) + p.w > -wide)
 }
 
-/// The sky of a place that has no `Sky`, by how far up: 0 is level and 1 straight up. Read off six pictures of the F-16 in the
-/// app, in which it goes up to 0.5; above that it is a guess.
-const PLAIN_SKY: [(f32, [f32; 3]); 10] = [
-    (0.00, [215., 232., 244.]),
-    (0.06, [184., 223., 242.]),
-    (0.12, [158., 212., 241.]),
-    (0.18, [142., 202., 242.]),
-    (0.24, [125., 191., 242.]),
-    (0.30, [110., 181., 241.]),
-    (0.36, [98., 169., 240.]),
-    (0.42, [82., 155., 238.]),
-    (0.57, [55., 124., 230.]),
-    (1.00, [20., 88., 200.]),
-];
-
-/// A clear sky for a place that names no pictures of one, or whose pictures aren't here. Roblox's own aren't free. What
-/// lies below is a guess.
-fn plain_sky() -> Vec<RgbaImage> {
-    let mix = |a: Vec3, b: Vec3, t: f32| a.lerp(b, t);
-    let above = PLAIN_SKY.map(|(high, color)| (high, Vec3::from(color)));
-    let color = |high: f32| {
-        let c = if high > 0. {
-            flies::along(&above, high, mix).unwrap_or_default()
-        } else {
-            mix(
-                above[0].1,
-                Vec3::new(128., 134., 138.),
-                (-high * 4.).min(1.),
-            )
-        };
-        image::Rgba([c[0] as u8, c[1] as u8, c[2] as u8, 255])
-    };
-    (0..6)
-        .map(|side| {
-            RgbaImage::from_fn(128, 128, |x, y| {
-                let (a, b) = ((x as f32 + 0.5) / 64. - 1., 1. - (y as f32 + 0.5) / 64.);
-                let long = (1. + a * a + b * b).sqrt();
-                color(match side {
-                    2 => 1. / long,
-                    3 => -1. / long,
-                    _ => b / long,
-                })
-            })
-        })
-        .collect()
-}
-
 /// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, in heights of the picture from its
 /// upper left corner, how strong the light is there, and how wide. Read off one picture of the farm in the app, with an
 /// `Intensity` of 0.03 and a `Spread` of 0.6 and the sun above the picture's edge: how both numbers count, and what stands
@@ -461,68 +476,6 @@ fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
         5. * strong,
         wide.max(0.01),
     )
-}
-
-/// How much light a sky throws on a side, by the way it looks: nine numbers a color, of which `sky_on` makes the light.
-/// How much each of the three kinds counts was measured on a white ball.
-fn light_around(sides: &[RgbaImage]) -> [Vec4; 9] {
-    const LONG: u32 = 32;
-    const COUNTS: [f32; 3] = [1.053, 0.496, 0.075];
-    let mut out = [Vec3::ZERO; 9];
-    for (side, picture) in sides.iter().enumerate() {
-        let small =
-            image::imageops::resize(picture, LONG, LONG, image::imageops::FilterType::Triangle);
-        for (x, y, dot) in small.enumerate_pixels() {
-            let (u, v) = (
-                (x as f32 + 0.5) / LONG as f32 * 2. - 1.,
-                (y as f32 + 0.5) / LONG as f32 * 2. - 1.,
-            );
-            let way = match side {
-                0 => Vec3::new(-1., -v, -u),
-                1 => Vec3::new(1., -v, u),
-                2 => Vec3::new(-u, 1., v),
-                3 => Vec3::new(-u, -1., -v),
-                4 => Vec3::new(-u, -v, 1.),
-                _ => Vec3::new(u, -v, -1.),
-            };
-            let covers = way.length().powi(-3) * (2. / LONG as f32).powi(2);
-            let n = way.normalize();
-            let light = linear(Vec3::from([0, 1, 2].map(|k| dot[k] as f32 / 255.))) * covers;
-            for (k, share) in shares_of(n).iter().enumerate() {
-                out[k] += light * *share;
-            }
-        }
-    }
-    // Each is weighed twice: here for how much of it there is, there for how much of it a side gets.
-    let weighs = [
-        0.282095,
-        0.488603,
-        0.488603,
-        0.488603,
-        1.092548,
-        1.092548,
-        0.315392,
-        1.092548,
-        0.546274_f32,
-    ];
-    std::array::from_fn(|k| {
-        let kind = [0, 1, 1, 1, 2, 2, 2, 2, 2][k];
-        wide(out[k] * weighs[k] * weighs[k] * COUNTS[kind], 0.)
-    })
-}
-
-fn shares_of(n: Vec3) -> [f32; 9] {
-    [
-        1.,
-        n.y,
-        n.z,
-        n.x,
-        n.x * n.y,
-        n.y * n.z,
-        3. * n.z * n.z - 1.,
-        n.x * n.z,
-        n.x * n.x - n.y * n.y,
-    ]
 }
 
 impl Drawer {
@@ -583,14 +536,14 @@ impl Drawer {
                         pictures.len() - 1
                     })
                 });
-                shape.rough = shape.rough.map(|p| {
-                    *felt
-                        .entry((p, shape.factors.map(f32::to_bits)))
-                        .or_insert_with(|| {
-                            roughs.push(of_rough(&model.pictures[p], shape.factors));
-                            roughs.len() - 1
-                        })
-                });
+                if shape.rough.is_some() || shape.bumps.is_some() {
+                    let all = (shape.rough, shape.bumps, shape.metal.to_bits());
+                    shape.rough = Some(*felt.entry(all).or_insert_with(|| {
+                        let of = |p: Option<usize>| p.map(|p| &model.pictures[p]);
+                        roughs.push(of_file(of(shape.bumps), of(shape.rough), shape.metal));
+                        roughs.len() - 1
+                    }));
+                }
                 shapes.insert(name, shape);
             }
         }
@@ -621,6 +574,20 @@ impl Drawer {
         let worn_colors = stack(pictures, true, false);
         let worn_bumps = stack(roughs, false, false);
         let sky = stack(vec![], true, true);
+        let aired = device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: AIRED,
+                height: AIRED,
+                depth_or_array_layers: 6,
+            },
+            mip_level_count: WASHED,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: Format::Rgba16Float,
+            usage: For::TEXTURE_BINDING | For::COPY_DST,
+            view_formats: &[],
+        });
 
         let pipes = pipes(&device);
         let thrown = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -669,6 +636,9 @@ impl Drawer {
             worn_bumps,
             sky,
             sky_of: String::new(),
+            sides: vec![],
+            aired,
+            aired_for: None,
             pipes,
             smooth,
             thrown,
@@ -697,18 +667,24 @@ impl Drawer {
             let paths = sides.map(|id| self.pictures.get(&id).cloned().unwrap_or_default());
             let read: Vec<RgbaImage> = open_all(&paths).into_iter().flatten().collect();
             let own = read.len() == 6;
-            if !own && !scene.sky.is_empty() {
+            if !own && !scene.sky.is_empty() && !of_the_template(&scene.sky) {
                 self.missing.insert("the sky's pictures".into(), 1);
             }
             self.has_sky = true;
             self.sky = Stack::new(&self.device, true, true, 6);
-            let mut read = if own { read } else { plain_sky() };
-            // Roblox turns the picture over your head by a quarter. That the one under your feet is turned back is a guess.
-            read[2] = image::imageops::rotate270(&read[2]);
-            read[3] = image::imageops::rotate90(&read[3]);
+            let read = if own {
+                turned(read)
+            } else {
+                without_pictures(&scene.sky)
+            };
             self.around = light_around(&read);
-            self.sky.add(&self.device, &self.queue, of_sky(read));
+            let steps = of_sky(read);
+            let first = steps[0].len() - WASHED as usize;
+            self.sides = steps.iter().map(|side| side[first..].to_vec()).collect();
+            self.aired_for = None;
+            self.sky.add(&self.device, &self.queue, steps);
         }
+        self.lay_air(scene);
 
         let flown = scene.flights.iter().map(|f| &f.emitter.picture);
         for name in flown.chain(scene.ribbons.iter().map(|r| &r.picture)) {
@@ -824,7 +800,8 @@ impl Drawer {
                 .collect(),
             picture: like.and_then(|s| s.picture),
             rough: like.and_then(|s| s.rough),
-            factors: like.map_or([1., 0.], |s| s.factors),
+            bumps: None,
+            metal: 0.,
             holed: like.is_some_and(|s| s.holed),
             look: String::new(),
             held: vec![],
@@ -865,7 +842,9 @@ impl Drawer {
         } else if let Some((Some(layer), rest)) = self.worn.get(&part.wears) {
             Vec4::new(2., *layer as f32, *rest as f32, 1.)
         } else if let Some((layer, tile, pieces)) = known {
-            Vec4::new(if *pieces { 4. } else { 1. }, *layer as f32, *tile, rough)
+            // On a mesh the picture begins in the middle, on a block at a corner: then its size is below 0.
+            let tile = if part.shape == "Block" { -tile } else { *tile };
+            Vec4::new(if *pieces { 4. } else { 1. }, *layer as f32, tile, rough)
         } else if let Some(picture) = shape.picture {
             Vec4::new(
                 2.,
@@ -932,6 +911,61 @@ impl Drawer {
         }
         let buffer = self.buffer(bytemuck::cast_slice(&soil), Use::VERTEX);
         self.ground = Some((scene.laid, buffer, count));
+    }
+
+    /// The sky as the air before things shows it, made anew when the sky or its haze has changed.
+    fn lay_air(&mut self, scene: &Scene) {
+        if scene.number("Atmosphere.Density", 0.) <= 0. {
+            return;
+        }
+        let color = linear(scene.three("Atmosphere.Color", Vec3::ONE));
+        let haze = scene.number("Atmosphere.Haze", 0.);
+        let glare = scene.number("Atmosphere.Glare", 0.);
+        let now = [color.x, color.y, color.z, haze, glare];
+        if self.aired_for == Some(now) {
+            return;
+        }
+        self.aired_for = Some(now);
+        let tune = self.tune;
+        // The same as `hazy` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
+        // root, if one card with a grey of 0.78 is enough to tell.
+        let darker = color.powf(0.25) * tune.sky_shown;
+        let strong = tune.haze * (haze / 0.9).min(1.) * (1.8 * (haze - 2.).max(0.)).exp();
+        let steps = aired(&self.sides, |high, bare, whole| {
+            let there = if haze > 0. {
+                1. - (-strong * high.max(0.0001).powf(-(0.6 + 0.5 * haze))).exp()
+            } else {
+                0.
+            };
+            let glares = (0.5 * glare * there.sqrt()).exp();
+            (bare * darker).lerp(whole * color * tune.haze_light * glares, there)
+        });
+        for (m, dots) in steps.iter().enumerate() {
+            let long = AIRED >> m;
+            let raw: Vec<u16> = dots
+                .iter()
+                .flat_map(|c| [c.x, c.y, c.z, 1.].map(short))
+                .collect();
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.aired,
+                    mip_level: m as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                bytemuck::cast_slice(&raw),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(long * 8),
+                    rows_per_image: Some(long),
+                },
+                wgpu::Extent3d {
+                    width: long,
+                    height: long,
+                    depth_or_array_layers: 6,
+                },
+            );
+        }
     }
 
     fn buffer(&self, contents: &[u8], usage: Use) -> wgpu::Buffer {
@@ -1277,7 +1311,11 @@ impl Drawer {
                 name_it(&mut calls.names, n, part);
                 // A picture hides the part's own color.
                 let bare = kind.x == 2. && part.wears.is_empty();
-                let color = if bare { Vec3::ONE } else { part.color };
+                let color = match () {
+                    _ if bare => Vec3::ONE,
+                    _ if kind.x == 0. => on_material(&part.material, part.color),
+                    _ => part.color,
+                };
                 ones.push(One {
                     x: part.placed.right.extend(part.size.x),
                     y: part.placed.up.extend(part.size.y),
@@ -1570,15 +1608,17 @@ impl Drawer {
             layered(&lamp_t),
             roof_t.create_view(&Default::default()),
         );
-        let behind = self.steps([128, 72, 1], 8, 1, Format::Rgba16Float, both);
-        let behind_v = behind.create_view(&Default::default());
+        let aired_v = self.aired.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::Cube),
+            ..Default::default()
+        });
         let dark = self.bind(
             &self.pipes.dark,
             &[
                 View(&sun_v),
                 View(&lamp_v),
                 View(&roof_v),
-                View(&behind_v),
+                View(&aired_v),
                 Sampler(&self.held),
             ],
         );
@@ -1644,7 +1684,6 @@ impl Drawer {
             corners,
             all,
             dark,
-            behind,
             calls,
             wide,
             high,
@@ -1697,7 +1736,6 @@ impl Drawer {
             corners,
             all,
             dark,
-            behind,
             calls,
             wide,
             high,
@@ -1707,26 +1745,6 @@ impl Drawer {
         self.queue
             .write_buffer(&ready.world_b, 0, bytemuck::bytes_of(world));
         let mut todo = self.device.create_command_encoder(&Default::default());
-        // The sky alone, small, and seven times smaller still: the air before a thing has its color.
-        for step in 0..behind.mip_level_count() {
-            let to = behind.create_view(&wgpu::TextureViewDescriptor {
-                base_mip_level: step,
-                mip_level_count: Some(1),
-                ..Default::default()
-            });
-            let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &to,
-                    resolve_target: None,
-                    ops: Default::default(),
-                    depth_slice: None,
-                })],
-                ..Default::default()
-            });
-            pass.set_bind_group(0, all, &[]);
-            pass.set_pipeline(&self.pipes.behind);
-            pass.draw(0..3, 0..1);
-        }
         let many = For::RENDER_ATTACHMENT;
         let both = many | For::TEXTURE_BINDING;
         let deep = Format::Depth32Float;
@@ -2220,7 +2238,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (each, picture(raw, D::D2Array)),
         (each, picture(deep, D::D2Array)),
         (each, picture(deep, D::D2)),
-        (each, picture(float, D::D2)),
+        (each, picture(float, D::Cube)),
         (each, smooth),
     ]);
     let one = group(&[(To::VERTEX, uniform)]);
@@ -2418,18 +2436,6 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),
         ground: seen("vs_ground", "fs_ground", &soil, (true, Greater), None),
         sky: seen("vs_all", "fs_sky", &[], (false, GreaterEqual), None),
-        behind: pipe(Want {
-            module: &scene,
-            groups: &[&all],
-            from: &[],
-            vs: "vs_all",
-            fs: Some("fs_behind"),
-            format: Some(Format::Rgba16Float),
-            depth: None,
-            samples: 1,
-            blend: None,
-            outside: false,
-        }),
         shadow: shadow("vs_dark", None, &corner),
         leaf: shadow("vs_leaf", Some("fs_leaf"), &corner),
         soil: shadow("vs_soil", None, &soil),
@@ -2494,7 +2500,8 @@ mod tests {
             corners: corners.to_vec(),
             picture: None,
             rough: None,
-            factors: [1., 0.],
+            bumps: None,
+            metal: 0.,
             holed: false,
             look: String::new(),
             held: held.to_vec(),
