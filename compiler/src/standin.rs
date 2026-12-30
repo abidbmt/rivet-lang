@@ -683,8 +683,10 @@ pub fn data(module: &str) -> String {
         }
     }
     // A few names have a `_` in them.
-    let mut words: BTreeSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    // Most of a large game's million words are the same few thousand, so they are sorted only once they are told apart.
+    let mut words: HashSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     words.extend(module.split(|c: char| !c.is_ascii_alphanumeric() && c != '_'));
+    let words: BTreeSet<&str> = words.into_iter().collect();
     // A service, whichever way it is named: `game.Chat`, or one name in a list. And all of them for whoever looks through
     // `game`.
     for word in &words {
@@ -961,6 +963,19 @@ fn run_file_using(
     beside: &[(String, String)],
     luau: &Path,
 ) -> Result<String, String> {
+    in_a_folder(text, head, uses, beside, |dir| {
+        ran(Command::new(luau).args([level(text), "task.luau"]), dir)
+    })?
+}
+
+/// `run` in a folder with the stand-in, what is `beside` it, and `text` as its task (`run_file_using`).
+fn in_a_folder<T>(
+    text: &str,
+    head: &str,
+    uses: &str,
+    beside: &[(String, String)],
+    run: impl FnOnce(&Path) -> T,
+) -> Result<T, String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-standin-{}-{}",
         std::process::id(),
@@ -986,18 +1001,24 @@ fn run_file_using(
         })
         .and_then(|()| std::fs::write(dir.join("task.luau"), task))
         .map_err(|e| e.to_string())
-        .and_then(|()| {
-            // As Roblox's servers run it, where a short function called from one place leaves no line of its own, unless
-            // the script asks for `getfenv`.
-            let fast = !text.contains("getfenv") && !text.contains("setfenv");
-            Command::new(luau)
-                .args([if fast { "-O2" } else { "-O1" }, "task.luau"])
-                .current_dir(&dir)
-                .output()
-                .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
-        });
+        .map(|()| run(&dir));
     let _ = std::fs::remove_dir_all(&dir);
-    let out = result?;
+    result
+}
+
+/// As Roblox's servers run it, where a short function called from one place leaves no line of its own, unless the script
+/// asks for `getfenv`.
+fn level(text: &str) -> &'static str {
+    let fast = !text.contains("getfenv") && !text.contains("setfenv");
+    if fast { "-O2" } else { "-O1" }
+}
+
+/// What Luau printed, run in `dir`.
+fn ran(luau: &mut Command, dir: &Path) -> Result<String, String> {
+    let out = luau
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
     let mut said = crate::tests::printed(&out);
     // An error of the script's ends Luau with 1. Anything else is Luau's own end, and what it hadn't printed is lost.
     if !out.status.success() && out.status.code() != Some(1) {
@@ -1614,22 +1635,33 @@ pub fn stories(
             beside.push((rel, text));
         }
     }
-    let story = stand_in_requires(&module.text);
-    let runs = crate::cores::on_each(names.len() * DEVICES.len(), |n| {
-        let (device, _) = DEVICES[n % DEVICES.len()];
-        // A stop is said, on the first line, so the line map holds.
-        let text = format!(
-            "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
-            story.replacen(
-                "local rivet_pick = tonumber((...))",
-                &format!("local rivet_pick = {}", n / DEVICES.len() + 1),
-                1
-            )
-        );
-        let head = format!("{find}rivet_s.device = \"{device}\" rivet_s.pictures = {pictures} ");
-        run_file_using(&text, &head, &uses, &beside, luau)
-            .map(|printed| module.map.translate(&printed, "./task.luau"))
-    });
+    // A stop is said, on the first line, so the line map holds.
+    let story = format!(
+        "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
+        stand_in_requires(&module.text).replacen(
+            "local rivet_pick = tonumber((...))",
+            "local rivet_pick = rivet_s.pick",
+            1
+        )
+    );
+    let head = format!("{find}rivet_s.pictures = {pictures} ");
+    // One text for all of them, as for tests (`picks`): each says which it is, and on what device.
+    let runs = in_a_folder(&story, &head, &uses, &beside, |dir| {
+        crate::cores::on_each(names.len() * DEVICES.len(), |n| {
+            let (device, _) = DEVICES[n % DEVICES.len()];
+            let bare = format!("./task{}.luau", n + 1);
+            let pick = n / DEVICES.len() + 1;
+            let text = format!(
+                "local s = require(\"./server\") s.pick = {pick} s.device = \"{device}\" require(\"./task\")\n"
+            );
+            std::fs::write(dir.join(&bare), text).map_err(|e| e.to_string())?;
+            let mut command = Command::new(crate::tests::absolute(luau));
+            command
+                .args([level(&story), &bare])
+                .env("RIVET_COMPILED", ".");
+            ran(&mut command, dir).map(|printed| module.map.translate(&printed, "./task.luau"))
+        })
+    })?;
     let runs = runs.into_iter().collect::<Result<Vec<_>, _>>()?;
     Ok(names
         .iter()
