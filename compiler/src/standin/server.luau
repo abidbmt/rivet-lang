@@ -272,7 +272,8 @@ function S.heard_error(ok: boolean, ...): ...any
 	if S.asking then
 		-- A file of questions hears it as an answer.
 		local _, said = pcall(S.own_error, message)
-		return ok, S.as_named(said or message)
+		said = said or message
+		return ok, if type(said) == "table" and rawget(said, "rivet_gap") ~= nil then tostring(said) else S.as_named(said)
 	end
 	S.own_error(message)
 	return ok, S.as_named(message)
@@ -365,9 +366,11 @@ end
 -- A thread that isn't waiting takes no values with it, and one that runs can't be begun again.
 -- Each thread that `task` holds already, and as what: nothing else takes it until then.
 S.held = setmetatable({}, { __mode = "k" })
+S.category = setmetatable({}, { __mode = "k" }) -- of a thread's memory, where it is known
 local function thread_of(how: string, f: any, ...): thread
 	if type(f) == "function" then
 		local made = coroutine.create(f)
+		S.category[made] = S.category[coroutine.running()]
 		if how ~= "spawn" and select("#", ...) > 0 then
 			S.planned[made] = 0
 		end
@@ -1519,13 +1522,14 @@ local PALETTE = string.split("141,301,107,26,1012,303,1011,304,28,1018,302,305,3
 1029,335,336,342,343,338,1007,339,133,106,340,341,1001,1,9,1025,337,344,345,1014,105,346,347,348,349,\
 1030,125,101,350,192,351,352,353,354,1002,5,18,217,355,356,153,357,358,359,360,38,361,362,199,194,363,\
 364,365,1003", ",")
-local bricks, brick_list = {}, {}
+local bricks, brick_list, brick_bytes = {}, {}, {}
 for _, row in string.split(BRICKS, "|") do
 	local number, name, r, g, b = table.unpack(string.split(string.gsub(row, "\n", ""), ":"))
 	-- A palette colour is its bytes times 1/255, in 32 bits.
 	local step = f32(1 / 255)
 	local c = color(tonumber(r) * step, tonumber(g) * step, tonumber(b) * step)
 	local brick = table.freeze(setmetatable({ Name = name, Number = tonumber(number), Color = c, r = c.R, g = c.G, b = c.B }, BC))
+	brick_bytes[brick] = vector.create(tonumber(r) :: number, tonumber(g) :: number, tonumber(b) :: number)
 	table.insert(brick_list, brick)
 	bricks[name] = brick
 	bricks[brick.Number] = brick
@@ -1540,9 +1544,22 @@ end
 local function nearest_brick(c)
 	local best, near = nil, math.huge
 	for _, b in brick_list do
-		local d = f32(f32(math.abs(b.r - c.R) + math.abs(b.g - c.G)) + math.abs(b.b - c.B))
+		local d = f32(f32(f32(math.abs(b.r - c.R)) + f32(math.abs(b.g - c.G))) + f32(math.abs(b.b - c.B)))
 		if d < near then
 			best, near = b, d
+		end
+	end
+	return best
+end
+-- A part's is found by its colour's bytes (all of r-engine's 988 answers and 8,128 of colours by themselves, `odds`).
+function S.part_brick(c)
+	local r, g, b = math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)
+	local best, near = nil, math.huge
+	for _, one in brick_list do
+		local bytes = brick_bytes[one]
+		local d = math.abs(bytes.x - r) + math.abs(bytes.y - g) + math.abs(bytes.z - b)
+		if d < near then
+			best, near = one, d
 		end
 	end
 	return best
@@ -5576,6 +5593,17 @@ do
 		end,
 	})
 end
+-- The name of one version of a value: when its key was first written, how many times since, and when now. The times are in
+-- ten-millionths of a second since the year 1, whose 64 bits are more than a number here can hold.
+local function version_of(e): string
+	local function ticks(ms: number): string
+		local low = 0xF7B58000 -- of 621355968000000000, where 1970 begins
+		local since = ms * 10000
+		local sum = low + since % 2 ^ 32
+		return string.format("%08X%08X", 0x089F7FF5 + since // 2 ^ 32 + sum // 2 ^ 32, sum % 2 ^ 32)
+	end
+	return string.format("%s.%010X.%s.01", ticks(e.created), e.version, ticks(e.updated))
+end
 local function key_info(e): ...any
 	-- A sorted store tells nothing of a key.
 	if e.sorted then
@@ -5583,7 +5611,7 @@ local function key_info(e): ...any
 	end
 	return setmetatable({
 		said = {
-			CreatedTime = e.created, UpdatedTime = e.updated, Version = tostring(e.version),
+			CreatedTime = e.created, UpdatedTime = e.updated, Version = version_of(e),
 			meta = e.meta, users = e.users,
 		},
 	}, KI)
@@ -5669,7 +5697,8 @@ do
 	end
 	local function put(s, key: string, value: any, users: any, meta: any)
 		local t = now_ms()
-		local e = s.keys[key] or { created = t, version = 0, sorted = s.ordered }
+		-- One that was taken away goes on from where it was, and that counts too.
+		local e = s.keys[key] or s.gone[key] or { created = t, version = 0, sorted = s.ordered }
 		e.value, e.users, e.meta = value, copy(users or {}), copy(meta or {})
 		e.updated, e.version = t, e.version + 1
 		s.keys[key] = e
@@ -5728,7 +5757,11 @@ do
 		end
 		S.limits.take(s, "Write", key)
 		task.wait()
-		return tostring(put(s, key, value, users, nil).version)
+		local e = put(s, key, value, users, nil)
+		if e.sorted then
+			return
+		end
+		return version_of(e)
 	end
 	function store_methods.RemoveAsync(s, key: string)
 		key = S.store_key(key)
@@ -5739,6 +5772,7 @@ do
 		if e == nil then
 			return
 		end
+		s.gone[key] = { created = e.created, version = e.version + 1, sorted = e.sorted }
 		return copy(e.value), key_info(e)
 	end
 	function store_methods.IncrementAsync(s, key: string, by: number?, users: { number }?, options: any?)
@@ -5796,7 +5830,7 @@ function methods.GetDataStore(_, name: string, scope: string?, options: any?)
 	S.store_name(name, scope)
 	local full = `{scope or "global"}/{name}`
 	DS = DS or S.store_kind("DataStore", {})
-	stores[full] = stores[full] or setmetatable({ keys = {}, ordered = false, called = name }, DS)
+	stores[full] = stores[full] or setmetatable({ keys = {}, gone = {}, ordered = false, called = name }, DS)
 	return stores[full]
 end
 
@@ -6041,13 +6075,13 @@ roblox_debug.profileend = nothing
 -- Each thread has one, which it takes from the one that began it, and at first it is the script. Set back, it is still what
 -- it was set to for whoever sets it next (`tests/standin/small.luau`).
 do
-	local of, last, by = setmetatable({}, { __mode = "k" }) :: any, "=Script", nil :: any
+	local of, last, by = S.category, "=Script", nil :: any
 	roblox_debug.setmemorycategory = function(name: any): string
 		if type(name) ~= "string" and type(name) ~= "number" then
 			fail(`invalid argument #1 to 'setmemorycategory' (string expected, got {roblox_typeof(name)})`)
 		end
 		local me = coroutine.running()
-		if of[me] == nil and by == "several" then
+		if of[me] == nil and by == "several" and rivet_native.is_used() then
 			gap("can't say which memory category this thread was given")
 		end
 		local was = of[me] or last

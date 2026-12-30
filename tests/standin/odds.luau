@@ -150,3 +150,24 @@ do
 	ask("called on a value: number text 3", function() return c:FuzzyEq(c, "0.05") end)
 	ask("called on a value: number text 4", function() return w:Lerp(w, "0.05") end)
 end
+-- The BrickColor nearest to a colour halfway between two of them, by itself and as a part's.
+for _, first in { 0, 7, 31, 64, 90, 120 } do
+	ask(`BrickColors between {first} and the later ones`, function()
+		local own, parts, p, a = {}, {}, Instance.new("Part"), BrickColor.palette(first).Color
+		for second = first + 1, 127 do
+			local b = BrickColor.palette(second).Color
+			local middle = Color3.new((a.R + b.R) / 2, (a.G + b.G) / 2, (a.B + b.B) / 2)
+			p.Color = middle
+			table.insert(own, tostring(BrickColor.new(middle).Number)); table.insert(parts, tostring(p.BrickColor.Number))
+		end
+		return table.concat(own, " "), table.concat(parts, " ")
+	end)
+end
+ask("BrickColors of colours by dice", function()
+	local dice, out, p = Random.new(7), {}, Instance.new("Part")
+	for _ = 1, 150 do
+		p.Color = Color3.new(dice:NextNumber(), dice:NextNumber(), dice:NextNumber())
+		table.insert(out, `{p.BrickColor.Number} {BrickColor.new(p.Color).Number}`)
+	end
+	return table.concat(out, ",")
+end)

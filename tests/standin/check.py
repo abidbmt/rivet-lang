@@ -31,6 +31,8 @@ HEADED = [
     "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
 ]
 OR_SAYS_SO += HEADED
+if twice := {n for n in OR_SAYS_SO + PROBES if (OR_SAYS_SO + PROBES).count(n) > 1}:
+    sys.exit(f"two files of questions are called {twice}: which one is the older?")
 # And in these the last digit of a number may be off by one.
 ROUNDED = ["surface", "games", "casts"] + HEADED
 

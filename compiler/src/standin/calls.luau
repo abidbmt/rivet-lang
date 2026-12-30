@@ -806,7 +806,7 @@ return function(S)
 	function methods.GetOrderedDataStore(_, name: string, scope: string?)
 		S.store_name(name, scope)
 		local full = `{scope or "global"}/{name}`
-		ordered[full] = ordered[full] or setmetatable({ keys = {}, ordered = true, called = name }, Ordered)
+		ordered[full] = ordered[full] or setmetatable({ keys = {}, gone = {}, ordered = true, called = name }, Ordered)
 		return ordered[full]
 	end
 

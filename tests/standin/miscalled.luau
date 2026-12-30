@@ -176,6 +176,23 @@ ask("SetAsync with GetOptions", function() return s:SetAsync("k", 1, {}, Instanc
 ask("GetAsync with SetOptions", function() return s:GetAsync("k", Instance.new("DataStoreSetOptions")) end)
 ask("SetRateLimitForRequestType()", function() return D:SetRateLimitForRequestType() end)
 ask("SetRateLimitForRequestType(one)", function() return D:SetRateLimitForRequestType(Enum.DataStoreRequestType.GetAsync) end)
+-- The names of versions, the times in them left out.
+ask("versions", function()
+	local key, out = "v" .. tostring(math.random(1, 1e9)), {}
+	local function say(v: any) table.insert(out, (string.gsub(tostring(v), string.rep("%x", 16), "T"))) end
+	local first
+	for n = 1, 10 do first = first or s:SetAsync(key, n) end
+	say(first); say(s:SetAsync(key, 11))
+	local _, i = s:GetAsync(key); say(i.Version); say(string.sub(i.Version, 1, 16) == string.sub(first, 1, 16))
+	local v, r = s:RemoveAsync(key); say(v); say(r.Version); say(select("#", s:RemoveAsync(key)))
+	local again = s:SetAsync(key, 5); say(again); say(string.sub(again, 1, 16) == string.sub(first, 1, 16)); s:RemoveAsync(key)
+	return table.concat(out, " ")
+end)
+ask("versions of a sorted store", function()
+	local o, key = D:GetOrderedDataStore("called") :: any, "v" .. tostring(math.random(1, 1e9))
+	local out = { select("#", o:SetAsync(key, 1)), select("#", o:RemoveAsync(key)), select("#", o:RemoveAsync(key)) }
+	return table.concat(out, " ")
+end)
 -- Which argument is missed first.
 for n, f in
 	{

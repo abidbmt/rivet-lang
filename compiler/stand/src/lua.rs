@@ -35,6 +35,7 @@ unsafe extern "C-unwind" {
     /// Ours, in `luau.patch`.
     pub fn rivet_by_colon(l: State, level: c_int) -> c_int;
     pub fn rivet_seeks_method(l: State, level: c_int) -> c_int;
+    pub fn rivet_is_used(l: State, level: c_int) -> c_int;
     pub fn lua_settop(l: State, idx: c_int);
     pub fn lua_pushvalue(l: State, idx: c_int);
     pub fn lua_insert(l: State, idx: c_int);

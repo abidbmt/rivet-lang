@@ -211,7 +211,7 @@ index 951e37d..12e327d 100644
          LuaTable* t = hvalue(arg0);
  
 diff --git a/VM/src/ldebug.cpp b/VM/src/ldebug.cpp
-index 6b50bde..3b74336 100644
+index 6b50bde..0600fb7 100644
 --- a/VM/src/ldebug.cpp
 +++ b/VM/src/ldebug.cpp
 @@ -7,8 +7,11 @@
@@ -237,7 +237,7 @@ index 6b50bde..3b74336 100644
          luaG_runerror(L, "attempt to index %s with '%s'", t1, getstr(key));
      else
          luaG_runerror(L, "attempt to index %s with %s", t1, t2);
-@@ -735,3 +740,98 @@ const char* lua_debugtrace(lua_State* L)
+@@ -735,3 +740,103 @@ const char* lua_debugtrace(lua_State* L)
  
      return buf;
  }
@@ -263,6 +263,11 @@ index 6b50bde..3b74336 100644
 +{
 +    const int at = rivet_now_at(L, level);
 +    return at >= 0 && LUAU_INSN_OP(clvalue((L->ci - level)->func)->l.p->code[at]) == LOP_NAMECALL;
++}
++// Rivet: whether whoever called the function `level` calls below this one does something with what it gives.
++extern "C" int rivet_is_used(lua_State* L, int level)
++{
++    return L->ci - L->base_ci > level && (L->ci - level)->nresults != 0;
 +}
 +// Rivet: where it wrote `value:method()` for what it calls now, or -1.
 +static int rivet_colon_at(lua_State* L, int level)

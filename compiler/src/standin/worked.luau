@@ -62,7 +62,7 @@ return function(S, I)
 		return vector.create(deg(x), deg(y), deg(z))
 	end
 	function get.BasePart_BrickColor(i, r)
-		return S.BrickColor.new(I.get(i, r, "Color"))
+		return S.part_brick(I.get(i, r, "Color"))
 	end
 	local function at_of(r)
 		return r.props.CFrame or CFrame.identity

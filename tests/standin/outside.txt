@@ -15,7 +15,6 @@ chunknames :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no t
 collision_groups :: after-create :: CreateCollisionGroup, which the stand-in says it lacks, made one more before
 core_services :: (\w+) get .* => \1 get-error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 data_model_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
-datatype_edges :: brickcolor-(tie|view) (\d+) .* => brickcolor-\1 \2 .* :: of two BrickColors that are equally near Roblox takes one by a rule that isn't known
 datatype_errors :: (method (Vector2|CFrame)[.:](Cross|Lerp) \| )none error Argument [23] missing or nil .* => \1none error Argument [12] missing or nil .* :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
 datatype_errors :: member CFrame :: a CFrame's numbers can be read by their place here, where Roblox has none and Rivet refuses it
 docs_lighting :: (changed-[\w.-]+) .* => \1 error no LightingChanged :: LightingChanged, which the stand-in says it never fires

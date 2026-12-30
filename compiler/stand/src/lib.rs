@@ -637,6 +637,12 @@ unsafe extern "C-unwind" fn seeks_method(l: State) -> c_int {
     1
 }
 
+/// `rivet_native.is_used()`: whether whoever called the function that asks does something with what it gives.
+unsafe extern "C-unwind" fn is_used(l: State) -> c_int {
+    unsafe { lua_pushboolean(l, rivet_is_used(l, 1)) };
+    1
+}
+
 /// Puts `rivet_native` into the globals. Luau's command-line program calls it
 /// before a script runs (`tools/build-luau.sh`).
 ///
@@ -658,6 +664,7 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"vectors", vectors),
         (c"by_colon", by_colon),
         (c"seeks_method", seeks_method),
+        (c"is_used", is_used),
     ];
     unsafe {
         let named = |all: &[(&CStr, Function)]| {
