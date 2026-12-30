@@ -204,7 +204,6 @@ jobs:
             printf '%s\n' $games | xargs -P 4 -n 1 "$RUNNER_TEMP/python/bin/python" tools/drawn.py
           fi
 
-      # `servers` mostly waits, so it runs beside the rest.
       - name: The framework's long tests, and those of a run on Roblox's servers
         if: env.SKIP == '' && matrix.part == 'framework'
         working-directory: compiler
@@ -213,10 +212,7 @@ jobs:
         run: |
           if [ -z "$PR" ]; then export RIVET_LONG=1; fi
           tests="--test act_at_once --test car --test random --test saving --test sector --test ways --test worlds"
-          cargo test --no-run --test servers $tests
-          cargo test --test servers &
-          cargo test $tests
-          wait $!
+          sh ../tools/at-once.sh 3 --test servers $tests
 
       - name: Every other test
         if: env.SKIP == '' && matrix.part == 'others'
@@ -231,7 +227,7 @@ jobs:
             files=$(grep -l -E 'examples|docs|\.md|site/|ports|tests/cases' tests/*.rs)
           fi
           others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|plays|act_at_once|car|random|saving|sector|servers|ways|worlds' | sed 's|^|--test |')
-          cargo test --lib --bins $others
+          sh ../tools/at-once.sh 3 --lib --bins $others
           cargo test --doc
 
       - name: Every example builds into a place and a model
@@ -327,7 +323,7 @@ jobs:
         working-directory: compiler
         run: |
           cargo fmt --check && cargo clippy --all-targets -- -D warnings
-          cd stand && cargo fmt --check && cargo clippy -- -D warnings
+          cd stand && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 
       # As the page runs it: a build for this machine alone says nothing of what WebAssembly leaves out.
       - name: The playground builds against the compiler

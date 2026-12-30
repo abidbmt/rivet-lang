@@ -13,7 +13,7 @@ pub struct Frame(pub [f32; 12]);
 
 const NONE: Vector = [0.0; 3];
 
-fn zip(a: Vector, b: Vector, f: fn(f32, f32) -> f32) -> Vector {
+pub fn zip(a: Vector, b: Vector, f: fn(f32, f32) -> f32) -> Vector {
     [f(a[0], b[0]), f(a[1], b[1]), f(a[2], b[2])]
 }
 pub fn add(a: Vector, b: Vector) -> Vector {
@@ -22,10 +22,10 @@ pub fn add(a: Vector, b: Vector) -> Vector {
 pub fn sub(a: Vector, b: Vector) -> Vector {
     zip(a, b, |a, b| a - b)
 }
-fn mul(a: Vector, b: Vector) -> Vector {
+pub fn mul(a: Vector, b: Vector) -> Vector {
     zip(a, b, |a, b| a * b)
 }
-fn by(a: Vector, k: f32) -> Vector {
+pub fn by(a: Vector, k: f32) -> Vector {
     a.map(|n| n * k)
 }
 pub fn dot(a: Vector, b: Vector) -> f32 {

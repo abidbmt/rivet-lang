@@ -582,7 +582,7 @@ return function(S, options)
 				r.props[key] = v
 				S.values.clear(r, key)
 				if r.near ~= nil then
-					S.near.moved(r.near)
+					S.near.moved(r)
 				end
 				if S.grid.on and S.grid.told[key] and r.class.is.BasePart then
 					S.grid.changed(i, r, key)

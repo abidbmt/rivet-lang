@@ -58,6 +58,8 @@ def ask(name, prelude, folder, rivet):
         done = subprocess.run([rivet, "standin", at], capture_output=True, timeout=60, cwd=folder)
     except subprocess.TimeoutExpired:
         return []
+    with open(at[:-5] + ".out", "wb") as f:
+        f.write(done.stdout + done.stderr)
     return lines(done.stdout.decode("utf-8", "replace"))
 
 

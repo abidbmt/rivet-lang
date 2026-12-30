@@ -7,6 +7,7 @@ mod float;
 mod frame;
 mod lua;
 mod made_of;
+mod near;
 mod overdue;
 
 use std::ffi::{CStr, c_int, c_void};
@@ -580,11 +581,16 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"unit", unit_of),
     ];
     unsafe {
-        lua_createtable(l, 0, ALL.len() as c_int);
-        for (name, f) in ALL {
-            lua_pushcclosurek(l, *f, name.as_ptr(), 0, std::ptr::null());
-            lua_rawsetfield(l, -2, name.as_ptr());
-        }
+        let named = |all: &[(&CStr, Function)]| {
+            lua_createtable(l, 0, all.len() as c_int);
+            for (name, f) in all {
+                lua_pushcclosurek(l, *f, name.as_ptr(), 0, std::ptr::null());
+                lua_rawsetfield(l, -2, name.as_ptr());
+            }
+        };
+        named(ALL);
+        named(near::ALL);
+        lua_rawsetfield(l, -2, c"near".as_ptr());
         let made_of = format!("{:x}\0", made_of::MADE_OF);
         lua_pushstring(l, made_of.as_ptr().cast());
         lua_rawsetfield(l, -2, c"made_of".as_ptr());

@@ -940,7 +940,7 @@ impl Built {
         }
         let head = "local rivet_random = require(\"./random\")(rivet_s, {...}, function(name) return require(name) end) \
                     local math, rivet_random_loop = rivet_random.math, rivet_random.tick rivet_s.rivet_random_loop = rivet_random_loop ";
-        let task = crate::standin::task_file_with(module, 0, Some(&sides), head);
+        let task = crate::standin::task_file_with(module, Some(&sides), head);
         let task = playing(&crate::tests::uninlined(&task))?;
         write("task.luau", &ticking(&task))?;
         Ok(Built {
@@ -970,7 +970,7 @@ impl Built {
             let _ = std::fs::write(self.dir.join(format!("script{n}.luau")), text);
         }
         let mut command = Command::new(&self.luau);
-        command.current_dir(&self.dir);
+        command.current_dir(&self.dir).env("RIVET_COMPILED", ".");
         if lines {
             command.arg("--coverage");
         }
@@ -1087,7 +1087,7 @@ fn playing(task: &str) -> Result<String, String> {
             "\trivet_random.failed(message)",
         ),
         // The game as it is: no test's `empty: true` counts here.
-        ("rivet_play.pick = 1", "rivet_play.pick = 0"),
+        ("rivet_play.pick = rivet_s.pick", "rivet_play.pick = 0"),
         (
             "local test = rivet_tests[rivet_play.pick]",
             "local test = { \"random\", rivet_random.play({ play = rivet_play, tests = rivet_tests, list = rivet_list, used = rivet_used, remotes = rivet_remotes, by_player = { rivet_held, rivet_states, rivet_posed, rivet_pose_numbers } }) }",

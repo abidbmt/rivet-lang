@@ -261,7 +261,7 @@ return S
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
-    put(args[-1], "os.clock() - started < 240", "os.clock() - started < 7200")
+    put("task.luau", "os.clock() - started < 240", "os.clock() - started < 7200")
     run = subprocess.Popen([real, *([] if timed else ["--codegen"]), args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
     places = set()
     with open(os.environ["WATCH_RECORD"], "w") as record:
