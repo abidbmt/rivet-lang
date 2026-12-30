@@ -23,9 +23,9 @@ pictures on sheets beside it, for you to look at. `lines` prints all that your h
 same way, and one whose code you changed shows what became of it. `end` stops the game. What was played stays for
 both until the next `begin`.
 
-The game runs on Rivet's stand-in server with 100 ms of ping, as `watch.py` plays it, and `look/` draws it. Nothing falls or
-collides here as in Roblox, and smoke and beams aren't drawn. Each game you begin plays by itself: `RIVET_HANDS=b` before a
-line means a second one."""
+The game runs on Rivet's stand-in server with 100 ms of ping, as `watch.py` plays it, and `look/` draws it, smoke, flashes and
+beams too: what it leaves out stands at `look/` in tools/CLAUDE.md. Nothing falls or collides here as in Roblox. Each game you
+begin plays by itself: `RIVET_HANDS=b` before a line means a second one."""
 import glob, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
