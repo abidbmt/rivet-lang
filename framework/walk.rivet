@@ -81,7 +81,7 @@ pub struct Walking {
     -- they mind an edge, and how long it takes to be up, and down again. A man in a film of soldiers training took 0.7 and
     -- 0.6 seconds (DVIDS 431582).
     over_edge: number = 0
-    edge_far: number = 1.6
+    edge_far: number = 2.6
     peek_up_in: number = 0.6
     peek_down_in: number = 0.5
     lean_in: number = 0.36
@@ -431,7 +431,12 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
         body.crouch = toward(body.crouch, if down { 1 } else { 0 }, dt / how.crouch_in)
     }
 
-    -- The head goes out only as far as nothing is in its way.
+    body.lean = leaned(body.lean, leans_to(body, ground, hands, how, limits), dt, how)
+}
+
+-- How far to the side the head wants to: only as far as nothing is in its way.
+fn leans_to[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits) -> number {
+    let metre = how.metre
     var lean = if body.runs(hands, limits) or body.prone > 0 { 0.0 } else { math.clamp(hands.lean, -1, 1) }
     let eye = body.eye(body.at, 0, how)
 
@@ -439,11 +444,11 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
         lean *= 0.7
     }
 
-    body.lean = leaned(body.lean, if math.abs(lean) > 0.1 { lean } else { 0 }, dt, how)
+    if math.abs(lean) > 0.1 { lean } else { 0 }
 }
 
 -- Whoever crouches and aims comes up as far as the edge before them asks for, and goes down again when they let go.
--- Whether the knees are at that.
+-- Gives whether the knees are at that.
 fn peek[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) -> bool {
     let low = hands.crouch and not hands.prone and body.prone == 0 and body.velocity.Y == 0
 
@@ -453,7 +458,7 @@ fn peek[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limi
         return false
     }
 
-    let to = if hands.aim and limits.may == .All { over_edge(body, ground, how) } else { 1 }
+    let to = if hands.aim and limits.may == .All { over_edge(body, ground, hands, leans_to(body, ground, hands, how, limits), how) } else { 1 }
 
     if not body.peeks and to == 1 {
         return false
@@ -481,36 +486,49 @@ fn peek[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limi
 -- How far apart the places are that an edge is looked for at, in metres.
 let EDGE_STEP = 0.15
 
--- How deep the crouch is from which a shot along the look clears what is ahead: 1 where the knee is high enough, or where
--- not even who stands gets over it.
-fn over_edge[G: Ground](body: Walker, ground: G, how: Walking) -> number {
-    let metre = how.metre
-    let ahead = ahead_of(body.yaw)
-    let climbs = math.tan(body.pitch)
-    let top = body.at.Y + how.eye_high * metre
-    let kneels = how.eye_high - how.crouch_down
-    var high = kneels
-    var far = EDGE_STEP
+-- How deep the crouch is from which a shot along the look clears what is ahead of the leaned head: 1 where the knee is high
+-- enough, or where not even who stands gets over it.
+fn over_edge[G: Ground](body: Walker, ground: G, hands: WalkHands, lean: number, how: Walking) -> number {
+    let stands = how.eye_high - 0.07 * lean * lean
+    let kneels = stands - how.crouch_down
 
-    while far <= how.edge_far {
-        let at = body.at + ahead * (far * metre)
+    -- Where he looks, and not where a shot throws the barrel: he doesn't bob while he fires.
+    let climbs = math.tan(if hands.there { hands.pitch } else { body.pitch })
+    let high = edge_high(body, ground, climbs, lean, 0.04, how) ?? return 1
 
-        if ground.blocked(at, 0.04 * metre, top, top + 0.1 * metre) {
-            break
-        }
-
-        let edge = (ground.floor(at, 0.04 * metre, top) - body.at.Y) / metre
-        high = math.max(high, edge + how.over_edge - far * climbs)
-        far += EDGE_STEP
-    }
-
-    if high <= kneels or high > how.eye_high or far <= how.edge_far {
+    -- Who leans past the end of a wall stays on the knee, though the wall is only a thumb beside the barrel.
+    if high <= kneels or high > stands + how.over_edge / 3 or (edge_high(body, ground, climbs, lean, 0.01, how) ?? 0) <= kneels {
         return 1
     }
 
     -- The crouch that has the eye so high: `eased` the other way round.
-    let rises = how.crouch_rises * eased(body.flat_speed() / metre / how.crouch_speed)
-    uneased(math.min((how.eye_high - high) / (how.crouch_down - rises), 1))
+    let rises = how.crouch_rises * eased(body.flat_speed() / how.metre / how.crouch_speed)
+    uneased(math.clamp((stands - high) / (how.crouch_down - rises), 0, 1))
+}
+
+-- How high the eye has to be over the feet, in metres, for a shot along the look to clear what is ahead, `round` metres to
+-- each side of the line, which rises by `climbs` a metre. None where something is as high as who stands.
+fn edge_high[G: Ground](body: Walker, ground: G, climbs: number, lean: number, round: number, how: Walking) -> number? {
+    let metre = how.metre
+    let from = body.at + right_of(body.yaw) * (lean * how.lean_far * metre)
+    let ahead = ahead_of(body.yaw)
+    let top = body.at.Y + how.eye_high * metre
+    var high = 0.0
+    var far = EDGE_STEP
+
+    while far <= how.edge_far {
+        let at = from + ahead * (far * metre)
+
+        if ground.blocked(at, round * metre, top, top + 0.1 * metre) {
+            return nil
+        }
+
+        let edge = (ground.floor(at, round * metre, top) - body.at.Y) / metre
+        high = math.max(high, edge + how.over_edge - far * climbs)
+        far += EDGE_STEP
+    }
+
+    high
 }
 
 -- What `eased` makes `share` of.

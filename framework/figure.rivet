@@ -356,6 +356,9 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
     next
 }
 
+-- How far over the ground a knee begins to give way to it.
+let GIVES_WAY = 0.2
+
 -- A knee turned about the line from hip to ankle until it is no lower than `low`.
 fn over_ground(knee: Vector3, hip: Vector3, end: Vector3, low: number) -> Vector3 {
     if knee.Y >= low {
@@ -376,6 +379,13 @@ fn over_ground(knee: Vector3, hip: Vector3, end: Vector3, low: number) -> Vector
     let off = math.acos(math.clamp((low - middle.Y) / most, -1, 1))
     let turn = if top > 0 { top - off } else { top + off }
     middle + out * math.cos(turn) + side * math.sin(turn)
+}
+
+-- How low a knee may be that comes down on the ground: a little before it touches, it begins to give way to the side, or
+-- it would do that in one frame.
+fn sinks_to(knee: number, low: number) -> number {
+    let near = math.max(1 - math.abs(knee - low) / GIVES_WAY, 0)
+    math.max(knee, low) + near * near * GIVES_WAY / 4
 }
 
 -- The four joints of the leg of who lies or is on the way there.
@@ -518,7 +528,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
     }
 
     var (knee, end) = bent(hip, there.Position, THIGH, SHIN, pole)
-    knee = over_ground(knee, hip, end, print.Y + 0.24)
+    knee = over_ground(knee, hip, end, sinks_to(knee.Y, print.Y + 0.24))
     var hinge = (knee - (hip + end) / 2).Cross(hip - end)
 
     -- A foot in the air goes no faster than the leg can turn, and comes down later.
@@ -534,7 +544,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
             there += back
             pole = foot.hinge.Lerp(hinge.Unit * foot.hinge.Magnitude, most / turn).Cross(there.Position - hip)
             let (bends, ends) = bent(hip, there.Position, THIGH, SHIN, pole)
-            knee = over_ground(bends, hip, ends, print.Y + 0.24)
+            knee = over_ground(bends, hip, ends, sinks_to(bends.Y, print.Y + 0.24))
             end = ends
             hinge = (knee - (hip + end) / 2).Cross(hip - end)
 
