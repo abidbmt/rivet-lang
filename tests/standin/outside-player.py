@@ -13,7 +13,7 @@ which, and it is told apart here, since only the first is Roblox's word. Nothing
 A file runs as the program of the one player of a test, whose screen is 1920 x 1080 as in their recordings. What the
 stand-in says it doesn't have is counted by itself, as is what a file never reached after it stopped.
 
-Needs $RIVET (or `rivet`) and the Luau that it names. All of it takes about three minutes on four cores.
+Needs $RIVET (or `rivet`) and the Luau that it names. All of it takes about a minute on four cores.
 """
 import collections
 import concurrent.futures
@@ -128,7 +128,7 @@ def ask(name, prelude, folder, put):
         os.killpg(run.pid, signal.SIGKILL)
         run.communicate()
         return ["--late--"]
-    if BROKEN in text or "error while running module" in text:
+    if BROKEN in text or "these tests run in the Luau that comes with this Rivet" in text:
         raise SystemExit(f"{name}: {text[:400]}")
     with open(at[:-5] + ".out", "w", encoding="utf-8") as f:
         f.write(text)
