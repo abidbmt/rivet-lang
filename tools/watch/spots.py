@@ -96,6 +96,26 @@ def find(real, ours, whose=None, names=(), skip=()):
     return out
 
 
+CAUSES = os.path.join(os.path.dirname(HERE), "look/causes.tsv")
+
+
+def causes():
+    """Why spots differ, as somebody saw it who looked: which views (`evening 1`, `evening`, or `*`), whose dots, which way, why."""
+    with open(CAUSES) as f:
+        rows = [line.rstrip("\n").split("\t") for line in f if line.strip() and line[0] != "#"]
+    if bad := [row for row in rows if len(row) != 4 or row[2] not in ("light", "dark", "color", "shape", "*")]:
+        raise SystemExit(f"tools/look/causes.tsv: {bad[0]} has to be a view, whose dots, light, dark, color, shape or *, and why.")
+    return rows
+
+
+def cause(rows, view, spot):
+    """The first that fits, or None."""
+    for views, whose, way, why in rows:
+        if views in ("*", view, view.split()[0]) and way in ("*", spot.way) and re.search(whose, spot.whose):
+            return why
+    return None
+
+
 def cut(picture, x, y, wide):
     """A square of it, whole also at the rim."""
     left = min(max(0, x - wide // 2), max(0, picture.width - wide))
