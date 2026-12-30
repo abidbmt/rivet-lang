@@ -1,4 +1,4 @@
-"""Plants one mistake at a time in `framework/sector.rivet`, and says whether the judge finds it.
+"""Plants one mistake at a time in `framework/sector.rivet` or the `framework/stored.rivet` it keeps with, and says whether the judge finds it.
 
     python3 tests/sector/mistakes.py [numbers]    # all of them: about 3 minutes
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from run import REPO, program, wars
 
 LIBRARY = (REPO / 'framework/sector.rivet').read_text()
+STORED = (REPO / 'framework/stored.rivet').read_text()
 MISTAKES = [
     ('number of a sent order not checked', [
         ('if order.n <= taken.n {',
@@ -145,14 +146,14 @@ MISTAKES = [
 
 def tried(number):
     name, changes = MISTAKES[number]
-    text = LIBRARY
+    text, stored = LIBRARY, STORED
     for old, new in changes:
-        if old not in text:
+        if old not in text and old not in stored:
             return number, name, 'NOT PLANTED: ' + old[:80]
-        text = text.replace(old, new)
+        text, stored = text.replace(old, new), stored.replace(old, new)
     with tempfile.TemporaryDirectory() as folder:
         try:
-            said = wars(program(text, Path(folder)), Path(folder), 1, 24)
+            said = wars(program(text, Path(folder), stored=stored), Path(folder), 1, 24)
         except SystemExit as error:
             return number, name, 'NOT BUILT: ' + str(error)[:400]
     lines = [line.strip() for line in said.splitlines()]

@@ -330,7 +330,7 @@ With `--verbose`, the place's switches follow, one a line: how the place sets ea
 
 To check that no test needs another one, run them in another order: `RIVET_ORDER=7` shuffles them, each number its own way, and `RIVET_ORDER=alone` gives each a server of its own.
 
-Off Roblox a test runs the same way each time: `Random()` begins with the same seed, and the test in the server's first frame. `Random.new(7)` draws the same numbers as on Roblox, to the last digit. `RIVET_LUCK=2 rivet test` begins with another seed and up to a second later, each number its own way. A test that passes with some numbers and fails with others would fail now and then on Roblox: it looks a moment too early, or the game does something else when its player comes a moment later.
+Off Roblox a test runs the same way each time: `Random()` begins with the same seed, and the test in the server's first frame. `Random.new(7)` draws the same numbers as on Roblox, to the last digit. `RIVET_LUCK=2 rivet test` begins with another seed and up to a second later, each number its own way. With `--loss` it also loses other messages: which ones go is drawn for each frame by itself, so that a game which sends one more in some frame loses the same ones in all the others. A test that passes with some numbers and fails with others would fail now and then on Roblox: it looks a moment too early, or the game does something else when its player comes a moment later.
 
 Each test's player sits at a machine with 60 frames a second and a screen of 1280 x 720. `RIVET_PLAYER=frames=30 rivet test` gives them another, and so do `screen=844x390` and `calm`, for whoever asked Roblox for less movement: one of them, or some with commas. At 30 frames a second a key that is tapped may be up again before the game looks. And what a game does a piece each frame takes twice as long there: the road's ground, made one sheet after the other, kept its players in the dark for 6.9 seconds instead of 3.9. Count seconds, and begin a few pieces at once.
 
@@ -556,7 +556,6 @@ FAIL  every crate bought is there
       Ana: bought Crate 2
       Ana: bought Crate 3
       Ana: bought Crate 4
-      Ana: bought Crate 5
       [warning] Ana: main.rivet:7: `workspace.FindFirstChild(name)` is nil
         at main.rivet:7, in bought
         in the remote `bought`

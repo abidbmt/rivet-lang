@@ -63,7 +63,9 @@ def moved(record, move):
             has, at = names[rest[0]], np.array(rest[1].split(), float).reshape(-1, 3) * STUD
             bodies.setdefault(rest[0], []).append((frame, at[[has.index(name) for name in HAS]]))
     for who, seen in list(bodies.items()):
-        if np.median([np.linalg.norm(joints[AT["Head"]] - eyes[frame]) for frame, joints in seen if frame in eyes] or [9]) < 0.6:
+        # Nor is one who never moves: a game keeps a body ready that nobody sees.
+        still = np.ptp([joints[AT["Head"]] for _, joints in seen], axis=0).max() < 0.01
+        if still or np.median([np.linalg.norm(joints[AT["Head"]] - eyes[frame]) for frame, joints in seen if frame in eyes] or [9]) < 0.6:
             del bodies[who]
     if not bodies:
         sys.exit("nobody was seen")

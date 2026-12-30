@@ -272,7 +272,8 @@ test("a rider comes and goes with the car, however far off its own numbers are")
         if let place = at {
             both += 1
             expect(place.Y == 5)
-            expect(math.abs(place.X) < 125)
+            -- 100 and a tenth, 15 steps from look to look, whichever of them is this player's, and the way here.
+            expect(math.abs(place.X) < 110 + 15 + 8)
         }
     }
 

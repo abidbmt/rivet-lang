@@ -12,7 +12,9 @@ test on Rivet's own server: the game has a `fights.rivet`, and this puts its own
 It counts bots, not people, and can't say what is fun. A difference counts as luck unless it is so large that one of 200
 rows of fights without any change would show it.
 """
-import argparse, collections, math, os, re, shutil, statistics, subprocess, sys, tempfile
+import argparse, math, os, re, statistics, subprocess, sys, tempfile
+
+import copied
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RIVET = os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet")
@@ -31,10 +33,8 @@ def play(game, tests):
     text = open(os.path.join(game, "fights.rivet")).read()
     assert MARK in text, f"{game}/fights.rivet has no line `{MARK.strip()}`"
     with tempfile.TemporaryDirectory() as folder:
-        for beside in ("kits", "framework"):
-            os.symlink(os.path.join(ROOT, beside), os.path.join(folder, beside))
-        copy = os.path.join(folder, "examples", os.path.basename(os.path.normpath(game)))
-        shutil.copytree(game, copy)
+        copy = os.path.join(folder, os.path.basename(os.path.normpath(game)))
+        copied.copy_game(game, copy, private="")
         with open(os.path.join(copy, "fights.rivet"), "w") as f:
             f.write(text[: text.index(MARK)])
             for name, call in tests:

@@ -87,10 +87,42 @@ return function(S, options)
 		end
 	end
 
+	-- Numbers from a text, where texts that are nearly the same give others.
+	local function numbers_of(text: string)
+		local h = 0
+		for n = 1, #text do
+			h = bit32.bxor(bit32.lrotate(h, 5), string.byte(text, n)) * 40503 % 4294967296
+		end
+		for _, by in { 15, 13, 16 } do
+			h = bit32.bxor(h, bit32.rshift(h, by)) * 49157 % 4294967296
+		end
+		return numbers(h % 2147483646 + 1)
+	end
+
+	-- Any number would do. With this one the examples of `bad-connections.md`
+	-- lose something worth seeing.
+	local LOT = 881
+
 	-- One way, one kind of call, on a player's line. A reliable lane keeps its
-	-- order, and what goes in one frame goes together.
-	local function lane(reliable: boolean, through)
-		return { reliable = reliable, through = through, next = numbers(), items = {}, last = 0, sent_at = -1 }
+	-- order, and what goes in one frame goes together. Which messages get lost
+	-- is drawn for each frame by itself, and for each remote where each goes by
+	-- itself, from `$RIVET_LUCK`: that a game sends more changes nothing for the
+	-- others.
+	local function lane(way: string, player: number, reliable: boolean, through)
+		local draws, drawn_at = {}, -1
+		local function next_of(item): () -> number
+			local now = I.frame()
+			if drawn_at ~= now then
+				drawn_at = now
+				table.clear(draws)
+			end
+			local name = if reliable then "" else item.r.Name
+			if draws[name] == nil then
+				draws[name] = numbers_of(`{way} {player} {name} {now} {(S.luck or 1) + LOT}`)
+			end
+			return draws[name]
+		end
+		return { reliable = reliable, through = through, next_of = next_of, items = {}, last = 0, sent_at = -1 }
 	end
 
 	local function send(l, item)
@@ -102,8 +134,9 @@ return function(S, options)
 		end
 		local delay = 0
 		if not perfect then
-			delay = ping / 2 + l.next() * jitter
-			while l.next() < loss do
+			local next = l.next_of(item)
+			delay = ping / 2 + next() * jitter
+			while next() < loss do
 				if not l.reliable then
 					return false
 				end
@@ -1119,8 +1152,9 @@ return function(S, options)
 			name = p.Name, p = p, number = joined, services = {}, tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
 			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
-			shown = lane(true, through), down = lane(true, through), down_quick = lane(false, through),
-			up = lane(true, through), up_quick = lane(false, through), heard = 0, sent = 0, lost = 0,
+			shown = lane("shown", joined, true, through), down = lane("down", joined, true, through),
+			down_quick = lane("down", joined, false, through), up = lane("up", joined, true, through),
+			up_quick = lane("up", joined, false, through), heard = 0, sent = 0, lost = 0,
 			through = through,
 		}
 		-- Roblox lets a client move its own player's body, and sends the
