@@ -82,16 +82,21 @@ fn worn_at(uv: vec2f, layer: i32, bias: f32) -> vec4f {
 
 // Shadows: only where something is, and leaves where their picture shows any.
 @group(1) @binding(0) var<uniform> only: mat4x4f;
-struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32 };
+struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32, @location(2) @interpolate(flat) least: f32 };
 @vertex fn vs_dark(@location(0) p: vec3f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
   return only * vec4f(place(p, ones[i]), 1.0);
 }
 @vertex fn vs_leaf(@location(0) p: vec3f, @location(2) uv: vec2f, @builtin(instance_index) i: u32) -> D {
   let q = ones[i];
-  return D(only * vec4f(place(p, q), 1.0), uv, i32(q.mat.y));
+  // How much of a leaf must be there to hold the sun back, in the near, the middle and the far picture (`SUNS` in `draw.rs`).
+  // Read off the shadow of grass on the evening's walls, the farm's hedges, which are dark inside, and the road's far tufts:
+  // at 0.4 the sun shone through the grass, and with a small share everywhere the far tufts grow solid.
+  let wide = 1.0 / length(vec3f(only[0].x, only[1].x, only[2].x));
+  let least = select(select(0.1, 0.2, wide > 50.0), 0.4, wide > 200.0);
+  return D(only * vec4f(place(p, q), 1.0), uv, i32(q.mat.y), least);
 }
 @fragment fn fs_leaf(d: D) {
-  if (worn_at(d.uv, d.layer, 0.0).a < 0.4) { discard; }
+  if (worn_at(d.uv, d.layer, 0.0).a < d.least) { discard; }
 }
 // Only how near the ground is, a little farther off than it lies, and only where it covers a dot wholly: what it hides of
 // itself then is never colored, and what one sees stays the same.
@@ -336,6 +341,21 @@ fn left_of(far: f32) -> f32 {
   return exp(-W.tune[2].x * d * d * far);
 }
 
+// How much of a metal's shine the sun gives beside what `EnvironmentSpecularScale` lets through: the more, the farther the thing
+// leans from the middle between sun and eye, and none in the glint itself. Read off the road's gravel, which has some metal in
+// its picture, in six pictures toward the sun and away from it. By how the ground lies, not by its bumps. Matter that is no metal
+// doesn't have it: the depot got worse.
+fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
+  return min(1.5 * pow(1.0 - clamp(dot(up, normalize(v + l)), 0.0, 1.0), 2.9), 1.0);
+}
+
+// Things far away get plain light in place of the sky's: read off the F-16's sea and land, 9,000 studs and more below it, which
+// were too blue in ours, while the jet beside the eye was right. Where it begins nobody has measured: the road's hills, up to
+// 3,000 studs off, still have the sky's. The game's own fog is 8 of 100 thicker there, too: nearer than that, the evening and
+// the road get worse with it. A game that takes no light from its sky has none to lose: card 25.
+const PLAIN = vec2f(3000.0, 6000.0);
+const PLAINER = 1.35;
+
 const WITH_SKY = vec3f(0.965, 0.96, 0.945); // how much of its light the sun keeps where a game takes all its sky's
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32, shines_: f32) -> vec3f {
   let rough = abs(shine);
@@ -349,7 +369,8 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), free) * sky_share;
   // Under the open sky each of the three colors is the larger one of the two.
   var light = mix(W.inside.rgb * W.tune[0].y, max(W.inside.rgb, W.outside.rgb) * W.tune[0].z, held);
-  light += sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z;
+  let off = smoothstep(PLAIN.x, PLAIN.y, length(W.eye.xyz - w));
+  light = light * mix(1.0, PLAINER, off * W.more.z) + sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z * (1.0 - off);
   // Leaves and grass take no part in it: the evening's grass is as light at its foot as above.
   let near = touched(w, up, sky_share == 1.0);
   light *= near;
@@ -387,9 +408,10 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let got = W.tune[0].x * nl * sun_seen(w);
     // Leaves and grass shine like silver where one looks toward the sun, and little with it behind one: read off the farm's
     // grass and hedges from both sides. What is firm shines the same all around.
+    let mirrors = mix(vec3f(0.04), base, metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)));
     let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
     c += got * (mix(W.sun.rgb, WITH_SKY * white, W.more.z) * matt
-      + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, f0), shines_ > 0.5) * W.tune[1].w * glints);
+      + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, mirrors), shines_ > 0.5) * W.tune[1].w * glints);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -422,7 +444,7 @@ fn through_air(c: vec3f, far: f32, way: vec3f) -> vec3f {
 // How much of what lies so far is hidden in a game's own fog, which there is only without an `Atmosphere`.
 fn fogged(far: f32) -> f32 {
   let deep = clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0);
-  return deep / (0.711 + 0.289 * deep);
+  return min(mix(1.0, 1.08, smoothstep(PLAIN.x, PLAIN.y, far)) * deep / (0.711 + 0.289 * deep), 1.0);
 }
 
 fn dice(p: vec2f) -> vec2f {
