@@ -86,6 +86,9 @@ pub struct Feet {
 
     -- For how many seconds more the feet go by where the hips are, and not only by the strides.
     unsteady: number = 0
+
+    -- How fast the look turns, in radians a second: over some tenths of a second, since one jerk of it moves no hips.
+    looks: number = 0
     yaw: number = 0
 
     -- Whether it comes to rest, or stands: then the feet go to where they stand, not on with the stride.
@@ -430,8 +433,10 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
     let looks = if feet.known and dt > 0 { shorter_way(near.body.yaw - feet.yaw) / dt } else { 0 }
     feet.yaw = near.body.yaw
 
-    if math.abs(looks) > 1.5 and moves {
-        feet.unsteady = 0.5
+    feet.looks += (looks - feet.looks) * math.min(8 * dt, 1)
+
+    if math.abs(feet.looks) > 1.5 and moves {
+        feet.unsteady = 0.35
     } else {
         feet.unsteady -= dt
     }
