@@ -1,0 +1,104 @@
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling}
+use rivet.walk.{Limits, WalkHands, Walking, walk}
+
+-- Who crouches behind a wall and aims comes up over it as far as the shot needs, and down again when they let go.
+
+let how = Handling(walking: Walking(over_edge: 0.13))
+
+let KNEE = 19
+let LEFT_FOOT = 16
+let RIGHT_FOOT = 20
+
+-- A wall so many metres high, whose end is `ends` metres to the right of him, 0.6 metres before him.
+fn behind(high: number, ends: number = 4) -> Boxes[string] {
+    let field: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+    field.box(ends - 4, 0, -0.6 - 0.225, wide: 8, high: high, deep: 0.45, stuff: "wall")
+    field
+}
+
+-- He kneels for a second and a half, aims for as long, and lets go for as long.
+fn comes_up(field: Boxes[string], hands: WalkHands, frame: fn(number, Pose, Person)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+
+    for i in 1..270 {
+        hands.aim = i > 90 and i <= 180
+        near.arms.aims = hands.aim
+        walk(near.body, field, hands, how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), field, 1 / 60)
+        frame(i / 60, pose, near)
+    }
+}
+
+-- How high the eye is over the feet, in metres.
+fn eye_of(near: Person) -> number {
+    near.body.eye(Vector3.zero, near.body.lean, how.walking).Y / METRE
+}
+
+-- How high his eye is while he aims, and at the end.
+fn eyes(field: Boxes[string], hands: WalkHands) -> (number, number) {
+    var (aims, after) = (0.0, 0.0)
+
+    comes_up(field, hands, |at, _, near| {
+        if at <= 3 {
+            aims = eye_of(near)
+        }
+
+        after = eye_of(near)
+    })
+
+    (aims, after)
+}
+
+test("he comes up over the wall just far enough, and down again") {
+    for high in [1, 1.15, 1.3] {
+        let (aims, after) = eyes(behind(high), WalkHands(there: true, crouch: true))
+        expect(math.abs(aims - high - 0.13) < 0.01)
+        expect(math.abs(after - 0.92) < 0.01)
+    }
+}
+
+test("who looks down over the wall comes up further") {
+    let (aims, _) = eyes(behind(1.15), WalkHands(there: true, crouch: true, pitch: math.rad(-10)))
+    expect(aims > 1.4 and aims < 1.5)
+}
+
+test("on the knee he stays where that is enough, and where it doesn't help") {
+    let (low, _) = eyes(behind(0.7), WalkHands(there: true, crouch: true))
+    let (high, _) = eyes(behind(1.7), WalkHands(there: true, crouch: true))
+
+    -- Round the end of the wall he leans.
+    let (past, _) = eyes(behind(1.15, 0.3), WalkHands(there: true, crouch: true, lean: 1))
+    let (not_past, _) = eyes(behind(1.15, 1), WalkHands(there: true, crouch: true, lean: 1))
+    expect(math.abs(low - 0.92) < 0.01)
+    expect(math.abs(high - 0.92) < 0.01)
+    expect(past < 0.9)
+    expect(not_past > 1.2)
+}
+
+test("while he comes up and goes down his feet stay, and no knee flies") {
+    let was: [int: Vector3] = [:]
+    let most: [int: number] = [:]
+
+    comes_up(behind(1.15), WalkHands(there: true, crouch: true), |at, pose, _| {
+        if at < 1.4 {
+            return
+        }
+
+        for joint in [LEFT_FOOT, KNEE, RIGHT_FOOT] {
+            let now = pose.joints[joint].Position / METRE
+            most[joint] = math.max(most[joint] ?? 0, (now - (was[joint] ?? now)).Magnitude * 60)
+            was[joint] = now
+        }
+    })
+
+    -- In metres a second. His hips go down with 2.2, and the right knee went with 5.6 before it gave way early.
+    expect((most[LEFT_FOOT] ?? 9) < 0.01)
+    expect((most[RIGHT_FOOT] ?? 9) < 0.7)
+    expect((most[KNEE] ?? 9) < 3)
+}

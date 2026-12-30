@@ -44,9 +44,44 @@ let BACK_OVER = Way(keys: [(0, 0), (0.32, 1)])
 let FIRST_LEG = Way(keys: [(0.2, 0), (0.7, 1)])
 let OTHER_LEG = Way(keys: [(0.3, 0), (0.96, 1)])
 
+-- As high as `step_high` of `rivet.walk`: what is lower he lies over, and what is higher is a wall.
+let OVER = 1.25
+
 -- The ground at a place, no further up or down than a body lies over.
 fn under[G: Ground](ground: G, at: Vector3, feet: Vector3) -> number {
-    math.max(ground.floor(at, 0.1, feet.Y + 1.2), feet.Y - 1.2)
+    math.max(ground.floor(at, 0.1, feet.Y + OVER), feet.Y - OVER)
+}
+
+-- Half as thick as a leg is at the ankle, with its boot, and at the knee, in studs.
+let LEG_ROUND = 0.36
+let KNEE_ROUND = 0.24
+let KNEE_STEPS = 6
+let HIPS_ROUND = 0.5
+
+-- Whether something higher than what a leg lies on stands there.
+fn in_wall[G: Ground](ground: G, at: Vector3, round: number, feet: Vector3) -> bool {
+    ground.blocked(at, round, feet.Y + OVER, feet.Y + OVER + 0.1)
+}
+
+-- How far it is free from `from` to `to`, 0 to 1. Halved six times, so that it comes without a jump.
+fn clear_to[G: Ground](ground: G, from: Vector3, to: Vector3, round: number, feet: Vector3) -> number {
+    if not in_wall(ground, to, round, feet) {
+        return 1
+    }
+
+    var (free, wall) = (0.0, 1.0)
+
+    for _ in 1..6 {
+        let middle = (free + wall) / 2
+
+        if in_wall(ground, from.Lerp(to, middle), round, feet) {
+            wall = middle
+        } else {
+            free = middle
+        }
+    }
+
+    if free < 0.02 { 0 } else { free }
 }
 
 -- How the chest and the hips of who lies are turned, from how they were on the knee. `head` is where the head is.
@@ -65,6 +100,26 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
     let off = near.body.yaw - near.body.along
     let rolls = math.sin(phase) * on_elbows
 
+    -- Beside a wall the hips stay with the legs, which have their room.
+    let hips_go = |share: number| Vector3(neck.X, body.feet.Y, neck.Z) - ahead_of(near.body.along + off * share) * BACK
+    var follows = 0.5
+
+    if in_wall(ground, hips_go(follows), HIPS_ROUND, body.feet) {
+        var least = 0.0
+
+        for _ in 1..6 {
+            let middle = (least + follows) / 2
+
+            if in_wall(ground, hips_go(middle), HIPS_ROUND, body.feet) {
+                follows = middle
+            } else {
+                least = middle
+            }
+        }
+
+        follows = least
+    }
+
     let flat = |turn: number, more: number, roll: number| {
         CFrame.Angles(0, near.body.along + turn, 0) * CFrame.Angles(tilt + more - math.pi / 2, 0, 0) * CFrame.Angles(0, roll, 0)
     }
@@ -72,7 +127,7 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
     let over = BACK_OVER.at(near.body.prone)
     let sways = 0.12 * rolls
     let hips_roll = math.lerp(-0.14 * rolls, 0.24 * math.cos(phase - 0.3), on_elbows)
-    (chest.Rotation.Lerp(flat(off * 0.5 + sways, 0.05, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.05, hips_roll), over))
+    (chest.Rotation.Lerp(flat(off * follows + sways, 0.05, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.05, hips_roll), over))
 }
 
 -- A leg on the ground: the knee, the ankle and the foot. `from` is the foot's ankle on the knee.
@@ -97,7 +152,17 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
     let wide = 0.42 + (0.36 * far - 0.3) * on_elbows
     let straight = (THIGH + SHIN) * 0.985
     let hip_at = hip.Lerp(body.feet - ahead * HIPS_BEHIND + out * THIGH_AT.X, on_elbows)
-    let lies = hip_at - ahead * (straight * 0.975 - up) + out * wide + right_of(along) * (crawl.aside * goes)
+    let wants = hip_at - ahead * (straight * 0.975 - up) + out * wide + right_of(along) * (crawl.aside * goes)
+
+    -- At a wall the leg comes in beside the other one, and if that isn't enough, he draws it up.
+    let beside = wants - out * (wide + 0.12)
+    let comes_in = clear_to(ground, beside, wants, LEG_ROUND, body.feet)
+
+    let lies = if comes_in > 0 { beside.Lerp(wants, comes_in) } else {
+        let near_hip = beside + ahead * (straight * 0.6)
+        near_hip.Lerp(beside, clear_to(ground, near_hip, beside, LEG_ROUND, body.feet))
+    }
+
     let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * on_elbows, lies.Z)
 
     -- One after the other they go back, each out to its side and a little over the ground: right under the hip there is no
@@ -115,7 +180,19 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
     let least = under(ground, knee, body.feet) + KNEE_LIES
     let turn = math.asin(math.clamp((middle.Y - least) / math.max(-front.Y, 0.01), 0, 1))
     let turn = math.lerp(1.4, turn, eased(gone * 1.4))
-    let knee = middle + bends * math.cos(turn) + front * math.sin(turn)
+    let knee_at = |turn: number| middle + bends * math.cos(turn) + front * math.sin(turn)
+    var knee = knee_at(turn)
+
+    -- And a knee that would be in a wall is up instead of out.
+    if gone > 0 and in_wall(ground, knee, KNEE_ROUND, body.feet) {
+        for step in 1..KNEE_STEPS {
+            knee = knee_at(math.lerp(turn, 1.5, step / KNEE_STEPS))
+
+            if not in_wall(ground, knee, KNEE_ROUND, body.feet) {
+                break
+            }
+        }
+    }
 
     -- The toes point back and out, the inner edge on the ground.
     let lain = CFrame.lookAlong(end, (out * 0.75 - ahead * 0.35 - Vector3(0, 0.55, 0)).Unit, (ahead + Vector3(0, 0.25, 0)).Unit)

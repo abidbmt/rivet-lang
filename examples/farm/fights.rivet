@@ -118,7 +118,7 @@ test("a fight of bots, counted") {
 }
 
 test("whoever falls, one can ask why") {
-    await why(7, 24)
+    await why(7, 36)
     expect(fallen_ones.len() > 2)
     expect(fallen_ones.all(|fell| answers(fell).all(|asked| asked.answer != "")))
 }

@@ -2,9 +2,10 @@
 
 struct Grade {
   size: vec4f,   // of the picture | light
-  glow: vec4f,   // how strong | how many corrections
+  glow: vec4f,   // how strong
   rays: vec4f,   // the sun's place, in heights of the picture | how strong its rays are | how wide
-  each: array<array<vec4f, 2>, 8>, // brightness, contrast, saturation | tint
+  adds: vec4f,   // brightness, contrast, saturation: each the sum over all of the game's corrections
+  tint: vec4f,   // theirs multiplied
 };
 @group(0) @binding(0) var made: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> G: Grade;
@@ -35,12 +36,9 @@ fn at(p: vec2f) -> vec3f {
   }
   // From light to how a color is written, in one step: read off 17 greys in six exposures, right to a third of a 255th.
   c = clamp(c * (4.1052 * c + 3.3922) / (c * (3.9506 * c + 3.5865) + 1.0), vec3f(0.0), vec3f(1.0));
-  for (var i = 0; i < i32(G.glow.w); i++) {
-    let q = G.each[i][0];
-    let grey = dot(c, vec3f(0.341, 0.550, 0.111));
-    c = mix(vec3f(grey), c, 1.0 + q.z);
-    c = (c - 0.5) * (1.0 + q.y) + 0.5 + q.x;
-    c = max(c, vec3f(0.0)) * G.each[i][1].rgb;
-  }
+  let grey = dot(c, vec3f(0.341, 0.550, 0.111));
+  c = mix(vec3f(grey), c, 1.0 + G.adds.z);
+  c = (c - 0.5) * (1.0 + G.adds.y) + 0.5 + G.adds.x;
+  c = max(c, vec3f(0.0)) * G.tint.rgb;
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
 }

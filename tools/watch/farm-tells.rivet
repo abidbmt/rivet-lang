@@ -1,0 +1,20 @@
+use arena.{arena}
+use numbers.{METRE}
+
+-- What no screen shows, for whoever plays with `tools/play.py`: which of their shots the server counted, and what hit them.
+arena.overheard.push(|_, noise| {
+    if let Struck(of, by, number, _, part, dead) = noise {
+        let man = arena.at.thing(of) ?? return
+        let from = arena.at.thing(by)
+        let away = if from == nil { 0 } else { math.round((man.near.body.at - from.near.body.at).Magnitude / METRE) }
+
+        if from?.player != nil {
+            let whose = if from!.near.side == man.near.side { "one of your own side" } else { "an enemy" }
+            print("play: your shot {number} hit {whose} in the {part.called()}, {away} metres away{if dead { ", and killed him" } else { "" }}")
+        }
+
+        if man.player != nil {
+            print("play: a bullet hit you in the {part.called()}, from {away} metres away{if dead { ", and you are dead" } else { "" }}")
+        }
+    }
+})

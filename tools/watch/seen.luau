@@ -634,20 +634,30 @@ return function(S, sides)
 				continue
 			end
 			laid_at[i] = r.changed
-			local corners, threes, slots, whole = S.ground_shape(i)
-			local words = {}
-			for n, c in corners do
-				words[n] = string.format("%.3f %.3f %.3f %d", c.at.x, c.at.y, c.at.z, c.slot)
+			local at, slot_of, threes, slots, whole = S.ground_shape(i)
+			-- Millions of short words at once are gigabytes, so each thousand is joined at once.
+			local function joined(n: number, word: (number) -> string): string
+				local all, some = {}, {}
+				for k = 1, n do
+					table.insert(some, word(k))
+					if #some == 1000 or k == n then
+						table.insert(all, table.concat(some, ","))
+						table.clear(some)
+					end
+				end
+				return table.concat(all, ",")
 			end
-			local faces = {}
-			for n, three in threes do
-				faces[n] = `{three[1] - 1} {three[2] - 1} {three[3] - 1}`
-			end
+			local words = joined(#at, function(n)
+				return string.format("%.3f %.3f %.3f %d", at[n].x, at[n].y, at[n].z, slot_of[n])
+			end)
+			local faces = joined(#threes // 3, function(n)
+				return `{threes[3 * n - 2] - 1} {threes[3 * n - 1] - 1} {threes[3 * n] - 1}`
+			end)
 			local looks = {}
 			for slot, one in slots do
 				table.insert(looks, `{slot} {one[1].Name} {one[2]} {tinted(one[3])}`)
 			end
-			say("H", k, table.concat(words, ","), table.concat(faces, ","), table.concat(looks, ","), if whole then "1" else "0")
+			say("H", k, words, faces, table.concat(looks, ","), if whole then "1" else "0")
 		end
 	end
 
