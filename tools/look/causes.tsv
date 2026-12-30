@@ -43,7 +43,7 @@ racer	Concrete	*	The road under the car. Roblox's grain may not be copied.
 racer	^the sky	*	The sky. Its haze is a little redder toward one side in Roblox.
 racer	SmoothPlastic	*	Shadows on the stand and the flags. Those of small things far away are fainter and have holes in Roblox.
 flight	^the sky	*	The sky far above. It is a little paler in Roblox.
-flight	^Block SmoothPlastic	*	The sea. Its waves sparkle with more contrast in Roblox, and the haze over it is a little greener.
+flight	^Block SmoothPlastic	*	The sea. Its waves sparkle with more contrast in Roblox.
 flight	^Vapor	*	The clouds. In Roblox their shaded side is a little lighter and less blue.
 flight	^Land	*	The islands. Their pictures are twice as large as ours holds, and white rocks shine a little brighter in Roblox.
 flight	^Hangar	*	The jet. Its lamps glow farther around themselves in Roblox, and the shade in the cockpit is a little lighter.
@@ -54,7 +54,7 @@ road	Glass	*	A window. What one sees through it is a little darker in Roblox.
 road	Leaves|Grounds/kit\|(Oak|Hedge|Wood|Apple|Low)	*	Trees and hedges. In Roblox light comes softly through their leaves, in ours the shaded side is darker.
 road	^Grown	*	Tall grass. In Roblox the blades are lighter in the shade.
 road	Ruin	*	The foot of a ruin. The poles before it throw fainter shadows in Roblox.
-road	^made	*	Road and meadow seen flat. Their pictures are a little lighter and sharper in Roblox.
+road	^made	*	Road and meadow. Their light is right to 2 of 255, but single stones and blades look a little otherwise.
 *	^the ground|, the ground	*	The picture on the ground begins at another place at each corner in Roblox, by a rule that nobody knows yet.
 *	Mark_	*	The picture on the ground begins at another place at each corner in Roblox, by a rule that nobody knows yet.
 farm	Sward|Grass|Nettles	*	Grass. Each blade stands where it stands in Roblox, only its light is off by a hair.
