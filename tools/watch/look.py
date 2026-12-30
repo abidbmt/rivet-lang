@@ -1,8 +1,8 @@
 """Draws a game as Roblox would light it, while it is played here: `tools/look`, a program of our own.
 
-It needs no graphics card, only a driver that does without one (`apt install mesa-vulkan-drivers`). The game's shapes come
-from its `.glb` files, its materials from `place/MaterialService`, and each picture by the id that `assets.lock` keeps for
-it. A picture that only Roblox has may lie anywhere under `art/` with its id for a name.
+It needs no graphics card, only a driver that does without one (`apt-get update && apt-get install -y mesa-vulkan-drivers`).
+The game's shapes come from its `.glb` files, its materials from `place/MaterialService`, and each picture by the id that
+`assets.lock` keeps for it. A picture that only Roblox has may lie anywhere under `art/` with its id for a name.
 
 It also guesses how long a graphics card draws a view, from what `tools/look` counted in it. `python3 tools/watch/look.py`
 says how far off that is: each of seven games guessed from the six others."""
