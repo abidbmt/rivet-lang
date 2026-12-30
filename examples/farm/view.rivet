@@ -11,6 +11,7 @@ use hurt.{ache}
 use keys.{Keys}
 use loading.{begun}
 use numbers.{METRE, numbers}
+use repeats.{repeats, write_down}
 use soldier.{Hands, Near, fallen, wakes_to}
 use war_kit.measure.{pressed, put_right}
 
@@ -71,6 +72,13 @@ client fn ask() {
         play(hands, 1 / RATE)
         gaze.yaw = hands.legs.yaw
         gaze.pitch = hands.legs.pitch
+        write_down(hands, stands_at)
+        return
+    }
+
+    if repeats(hands) {
+        gaze.yaw = hands.legs.yaw
+        gaze.pitch = hands.legs.pitch
         return
     }
 
@@ -109,6 +117,7 @@ client fn ask() {
     hands.legs.pitch = gaze.pitch
     hands.gun.trigger = Keys.fire.GetState()
     hands.gun.look = Keys.reload.GetState()
+    write_down(hands, stands_at)
 }
 
 -- Where the eye looks: where the hands point it, and where the shots have pushed it.

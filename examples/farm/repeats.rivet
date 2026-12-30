@@ -1,0 +1,128 @@
+use rivet.act.{RATE}
+use soldier.{Hands}
+
+-- The last eight seconds of a player's hands, which play again and again while they pull a slider: the same steps, shots and
+-- turns, by the numbers of now. The game goes on meanwhile, so it is for what one sees and hears of oneself.
+
+let LASTS = 8
+let RESTS = 1
+
+-- What the hands asked for in one step.
+struct Asked {
+    at: Vector3
+    walk: Vector2
+    lean: number
+    run: bool
+    aim: bool
+    crouch: bool
+    prone: bool
+    yaw: number
+    pitch: number
+    trigger: bool
+    look: bool
+
+    -- Which of the keys that are pressed once were: climb, fire, reload, switch, scope.
+    presses: [bool]
+}
+
+-- Where a round of it begins.
+pub struct Begins {
+    at: Vector3
+    yaw: number
+    crouch: bool
+    prone: bool
+}
+
+client let tape: [Asked] = []
+client var round: [Asked] = []
+client var step = 0
+client let counted = [0, 0, 0, 0, 0]
+
+-- Whether nothing is written down: while one types.
+pub client var rests = false
+
+pub client var repeating = false
+
+-- Puts the soldier where a round begins.
+pub client var begins: fn(Begins) = |_| {}
+
+-- In each step, after the keys.
+pub client fn write_down(hands: Hands, at: Vector3) {
+    let legs = hands.legs
+    let presses: [bool] = []
+
+    for (i, press) in [legs.climb, hands.gun.fire, hands.gun.reload, hands.gun.switch, hands.gun.scope].enumerate() {
+        presses.push(press.count != counted[i])
+        counted[i] = press.count
+    }
+
+    if rests or repeating {
+        return
+    }
+
+    tape.push(Asked(at: at, walk: legs.walk, lean: legs.lean, run: legs.run, aim: legs.aim, crouch: legs.crouch, prone: legs.prone, yaw: legs.yaw, pitch: legs.pitch, trigger: hands.gun.trigger, look: hands.gun.look, presses: presses))
+
+    if tape.len() > LASTS * RATE {
+        let _ = tape.remove(1)
+    }
+}
+
+-- From now on. Whether there was enough to play.
+pub client fn repeat_all() -> bool {
+    if tape.len() < 2 * RATE {
+        return false
+    }
+
+    round = tape.copy()
+    step = -RESTS * RATE
+    repeating = true
+    true
+}
+
+pub client fn stop_repeating() {
+    repeating = false
+    tape.clear()
+}
+
+-- Gives the hands what they did then, and gives whether it did.
+pub client fn repeats(hands: Hands) -> bool {
+    if not repeating {
+        return false
+    }
+
+    let first = round[1]
+
+    if step == -RESTS * RATE {
+        begins(Begins(at: first.at, yaw: first.yaw, crouch: first.crouch, prone: first.prone))
+    }
+
+    step += 1
+    let goes = step >= 1
+    let now = if goes { round[step] } else { first }
+    let legs = hands.legs
+    legs.there = true
+    legs.walk = if goes { now.walk } else { Vector2.zero }
+    legs.lean = now.lean
+    legs.run = goes and now.run
+    legs.aim = now.aim
+    legs.crouch = now.crouch
+    legs.prone = now.prone
+    legs.yaw = now.yaw
+    legs.pitch = now.pitch
+    hands.gun.trigger = goes and now.trigger
+    hands.gun.look = goes and now.look
+
+    if goes {
+        for (i, press) in [legs.climb, hands.gun.fire, hands.gun.reload, hands.gun.switch, hands.gun.scope].enumerate() {
+            if now.presses[i] {
+                press.press()
+            }
+        }
+    }
+
+    if step == round.len() {
+        step = -RESTS * RATE
+    }
+
+    true
+}

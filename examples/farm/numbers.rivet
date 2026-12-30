@@ -1,7 +1,7 @@
 -- Every number that tunes how the farm feels, each under its name. They can be changed while the game
 -- runs: the server and every player follow. Lengths are metres, times seconds, turns degrees.
 
-use rivet.rifle.{Aiming, Handling}
+use rivet.rifle.{Aiming, Handling, Shooting}
 use rivet.walk.{Walking}
 
 pub let METRE = 1 / 0.28    -- studs
@@ -29,6 +29,9 @@ pub struct Looking {
 pub struct Fighting {
     -- Bots fill the places that players leave.
     a_side: int = 8
+
+    -- Whether no bot fires, for whoever tries things out.
+    calm: bool = false
 
     -- Seconds from a death to a new life. A bot waits up to so many seconds for others who fell, and comes back with them.
     back_in: number = 4
@@ -127,6 +130,7 @@ pub synced var numbers = Numbers(
 
             -- Crouched and aiming they come up over a wall until the shot clears it, and no further.
             over_edge: 0.13,
+            peek_up_in: 0.6,
 
             -- Riflemen on both elbows have the barrel 29 to 39 centimetres over the ground, 7 under the eye.
             eye_prone: 0.4,
@@ -139,6 +143,10 @@ pub synced var numbers = Numbers(
             stride: 1,
             shaken_by: 0.55,
             calm_in: 3.5,
+        ),
+        shooting: Shooting(
+            kick_sight: 52,
+            climb: 28.3,
         ),
     ),
 )

@@ -61,7 +61,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     let far = (round.came - man.near.body.at).Magnitude
 
     -- The shooter's screen still showed them standing: who has fallen falls once.
-    if fallen(man.near) {
+    if fallen(man.near) or kept.safe {
         keep(Hit(of: round.of, number: round.number, who: man.id, dead: false, far: far))
         return
     }

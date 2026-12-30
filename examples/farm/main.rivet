@@ -13,6 +13,7 @@ use others.{draw_others}
 use remember.{remember}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
+use wishes.{hold_still}
 use war_kit.measure.{drawn, measure}
 use war_kit.stands.{shown_as}
 
@@ -31,6 +32,7 @@ arena.before = |tick| {
     hold_farm(tick)
 
     think(tick)
+    hold_still(tick)
 }
 
 on Players.entered |player, stay| {

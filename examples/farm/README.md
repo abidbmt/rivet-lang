@@ -53,6 +53,8 @@ What the bots do, each with its test in battle.rivet:
 | [country.rivet](country.rivet) | The farm when nobody shoots: a gate that creaks, flies, and the kit's wind and birds |
 | [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |
+| [wishes.rivet](wishes.rivet) | What should happen, typed: Enter opens a line in Studio, and for whoever leads the evening. "wall" puts you behind one, "enemy 20 kneels" puts one there, "back" undoes it |
+| [repeats.rivet](repeats.rivet) | Typed "again", your last eight seconds play again and again, by the numbers of now, while you pull a slider |
 | [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour, the 3 key fights, and the 4 key brings a death within seconds |
 | [compared.rivet](compared.rivet) | Holds each frame of a death shown again against what the two screens drew when it happened |
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |

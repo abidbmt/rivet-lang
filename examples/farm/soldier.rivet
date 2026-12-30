@@ -90,6 +90,9 @@ pub struct Kept {
     -- How many rounds they had fired by the last step, and whether they stood in it.
     shots: int = 0
     stood: bool = false
+
+    -- Nothing hurts them: whoever tries things out typed "safe".
+    safe: bool = false
 }
 
 -- What a player, or a bot, wants.
