@@ -498,6 +498,8 @@ client fn look(body: Walker) {
 
 Who lies crawls at `crawl_speed`, and the gun fires only once they lie still. Told to walk as they get up, they take the first step off the knee. Then it rests on the ground: it wavers and kicks less, by `prone` in `Aiming` and `climb_prone` in `Shooting`. They turn the head and the arms at once and the body after it, which is what `held` keeps to. A bullet meets the lying body, as everybody sees it. Nobody lies down where the legs have no room, and nobody gets up under a low roof.
 
+Beside a wall a leg comes in or is drawn up, and is never in the stone. With `lie_off`, who lies down before a wall goes back until the gun has that many metres of room. A real rifleman on both elbows has his barrel 29 to 39 centimetres over the ground: `eye_prone: 0.4` gives 33. A shot pushes the gun, the shoulders and the head of who lies back by 2 to 3 centimetres, and they are there again after half a second. Two shots of a rifleman without a rest, in a film of DVIDS, go like that.
+
 Your own hands do it by themselves: the left one goes to the ground, the right one keeps the rifle, and both carry you by turns as you crawl. Lying, the forearms are in the way of a steep look down, so give the look less room:
 
 ```rivet,piece

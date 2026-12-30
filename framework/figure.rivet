@@ -636,6 +636,9 @@ pub struct Drawn {
     line_age: number = 9
     kick: Spring = Spring()
 
+    -- How far a shot has pushed back who lies, in studs along the barrel: the shoulders and the head come after the gun.
+    rocks: Spring = Spring()
+
     -- A hit: how the chest is thrown, in degrees.
     hit: Spring = Spring()
 
@@ -664,7 +667,7 @@ pub struct Drawn {
     fn is_sound(self) -> bool {
         let feet = self.feet
         var all = feet.hips + feet.turning + feet.walks + feet.ahead + self.height + self.rises + self.gives
-        let turns = feet.way + feet.gains + feet.under + self.kick.at + self.kick.speed + self.hit.at + self.hit.speed + self.bends.at + self.bends.speed
+        let turns = feet.way + feet.gains + feet.under + self.kick.at + self.kick.speed + self.rocks.at + self.rocks.speed + self.hit.at + self.hit.speed + self.bends.at + self.bends.speed
 
         for foot in [feet.left, feet.right] {
             all += foot.step + foot.remains + foot.pitch + foot.lift + foot.heel + foot.kneels + foot.print.X + foot.print.Y + foot.print.LookVector.X + foot.knee.X
@@ -796,8 +799,15 @@ fn doubled(figure: Drawn, goals: Goals, down: number, dt: number) {
     goals.shift(Vector3(0, -1.4 * much * (1 - down), 0))
 }
 
+-- A shot moves who lies on the elbows: a rifleman in a film went back by 2 to 3 centimetres, the head a tenth of a second
+-- after the gun, and was there again after 0.3 to 0.5 (docs/guides/soldier.md). How fast it answers, the push of one shot in
+-- studs a second, and the farthest that a burst gets him, in studs.
+let ROCKS = 12
+let ROCKS_BACK = 2.5
+let ROCKS_MOST = 0.16
+
 -- What shots and hits do for a moment.
-fn shaken(figure: Drawn, goals: Goals, down: number, dt: number) {
+fn shaken(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
     figure.hit = settled(figure.hit, 11, 0.55, Vector3.zero, dt)
     doubled(figure, goals, down, dt)
     let hit = figure.hit
@@ -822,6 +832,8 @@ fn shaken(figure: Drawn, goals: Goals, down: number, dt: number) {
 
     figure.kick = settled(figure.kick, 38, 0.7, Vector3.zero, dt)
     let kick = figure.kick
+    figure.rocks = settled(figure.rocks, ROCKS, 0.9, Vector3.zero, dt)
+    goals.shift(goals.gun.LookVector * -ROCKS_MOST * math.tanh(figure.rocks.at.Z / ROCKS_MOST))
 
     if let way = figure.shot {
         -- The bullet left along this line in this frame.
@@ -838,7 +850,8 @@ fn shaken(figure: Drawn, goals: Goals, down: number, dt: number) {
         figure.line_age = 0
         figure.shot = nil
         shift_gun(goals, goals.gun * CFrame(EYE) * figure.line * CFrame(-EYE))
-        kick.speed += Vector3(1.3, 0.2, 5.5)
+        kick.speed += Vector3(math.lerp(1.3, 2.6, lies), 0.2, math.lerp(5.5, 4, lies))
+        figure.rocks.speed += Vector3(0, 0, ROCKS_BACK * lies)
         return
     }
 
@@ -1095,7 +1108,7 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     let was = figure.pose.joints
 
     if figure.own == nil {
-        shaken(figure, goals, near.body.crouch, dt)
+        shaken(figure, goals, near.body.crouch, near.body.prone, dt)
     }
 
     let magazine = figure.pose.magazine

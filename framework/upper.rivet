@@ -216,10 +216,13 @@ pub fn elbow_down(crawl: Crawl, goes: number, right: bool) -> (Vector3, number) 
     (place + Vector3(crawl.aside * off, 0, -crawl.ahead * off), high * goes)
 }
 
+-- Who crawls looks at the ground before the hands, as all do in the films: by so many degrees less than up.
+let LOOKS_DOWN = -12
+
 -- The chest rolls over the arm that bears, and comes ahead by fits.
 pub fn crawling(phase: number) -> (Vector3, Vector3) {
     let over = math.sin(phase)
-    (Vector3(-0.13 * over, -0.05 * math.cos(2 * phase), 0.07 * math.sin(2 * phase)), Vector3(-1 - 0.7 * math.cos(2 * phase), 1.1 * math.sin(phase - 0.4), 1.6 * over))
+    (Vector3(-0.13 * over, -0.05 * math.cos(2 * phase), 0.07 * math.sin(2 * phase)), Vector3(LOOKS_DOWN - 0.7 * math.cos(2 * phase), 1.1 * math.sin(phase - 0.4), 1.6 * over))
 }
 
 -- What the head does while the hands change the magazine: down to the well, aside to the pouch, back to the well.
