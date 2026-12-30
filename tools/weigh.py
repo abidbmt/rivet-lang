@@ -20,6 +20,7 @@ import argparse, collections, hashlib, json, math, os, re, struct, sys
 import numpy as np
 
 import watch
+from look import read_past
 from see_through import KINDS, WIDE
 
 # A sunbeam every so many studs, or so many beams at most: finer takes longer and finds a little more.
@@ -128,6 +129,8 @@ class Part:
         at = np.array(at.split(), float)
         self.at, self.turn, self.size = at[:3], at[3:].reshape(3, 3), np.array(size.split(), float)
         self.clear, self.cast, self.collides = float(clear), cast == "1", solid == "1"
+        # What has bones stands otherwise than in its file: it counts, and is asked for no shadow.
+        self.bends, self.mesh = self.mesh.startswith("skin:"), self.mesh.removeprefix("skin:")
         self.shape = shapes.get(self.mesh)
         self.triangles = self.shape.triangles if self.shape else SOLID.get(self.kind, 0)
         self.known = self.shape is not None or self.kind == "Block"
@@ -138,7 +141,7 @@ class Part:
 
     @property
     def hides(self):
-        return self.known and self.clear < 0.01 and (self.shape is None or self.shape.solid)
+        return self.known and not self.bends and self.clear < 0.01 and (self.shape is None or self.shape.solid)
 
     def corners(self):
         return ((self.shape.corners if self.shape else BLOCK) * self.size) @ self.turn + self.at
@@ -193,7 +196,7 @@ def unlit(parts, still, way, lamps):
     side = np.cross(way, [0, 0, 1.0])
     side /= np.linalg.norm(side)
     flat = np.stack([side, np.cross(way, side)])
-    casts = [p for p in parts if p.cast and p.known and p.clear < 0.99]
+    casts = [p for p in parts if p.cast and p.known and not p.bends and p.clear < 0.99]
     if not casts:
         return []
     mids = np.array([flat @ p.at for p in casts])
@@ -277,9 +280,11 @@ def main():
     total, shadow = sum(p.triangles for p in parts), sum(p.triangles for p in parts if p.cast)
     print(f"{len(parts):,} parts in sight, {total:,} triangles; {sum(p.cast for p in parts):,} parts throw a shadow, {shadow:,} triangles; "
           f"{sum(p.collides for p in last['parts'].values()):,} of all {len(last['parts']):,} parts can be bumped into")
-    unknown = collections.Counter(p.kind + (" " + p.mesh if p.mesh else "") for p in parts if not p.known)
+    unknown = collections.Counter(p.kind + (" " + p.mesh if p.mesh else "") for p in parts if not p.triangles)
     if unknown:
-        print(f"{sum(unknown.values()):,} of them have no shape here and count little or nothing")
+        print(f"{sum(unknown.values()):,} of them have no shape here, so the numbers above are too low: " + ", ".join(f"{n:,} {name}" for name, n in unknown.most_common(8)))
+        for one in read_past({p.mesh or p.kind for p in parts if not p.triangles}):
+            print(f"not weighed, {one}")
     print("also there: " + ", ".join(f"{n:,} {k}" for k, n in sorted(last["kinds"].items(), key=lambda k: -k[1])[:14]))
 
     by = collections.defaultdict(list)
