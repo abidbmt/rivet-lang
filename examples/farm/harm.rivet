@@ -81,7 +81,9 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
         -- The body goes over the way the bullet went, unless it was on its way elsewhere.
         let over = round.flight.velocity.Unit * 1.2 + man.near.body.velocity / (2 * METRE)
         man.near.body.velocity = Vector3.zero
-        go(man, .Fallen(over.Unit))
+
+        -- Longer than 1 says that nothing holds him any more.
+        go(man, .Fallen(over.Unit * if part == .Head { 2 } else { 1 }))
         man.near.arms.go(.Raising)
     } else {
         shake(man, 1, at)

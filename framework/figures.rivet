@@ -54,6 +54,11 @@ pub struct Body {
         if let step = self.step { self.at * step.pose.gun } else { self.drawn.pose.gun }
     }
 
+    -- How often a foot of theirs has come down, or `nil` for one who takes a shared step: those go by the body's count.
+    fn landed(self) -> int? {
+        if self.step == nil { self.drawn.feet.landed } else { nil }
+    }
+
     -- The middle of the head.
     fn head(self) -> CFrame {
         (if let step = self.step { self.at * step.pose.joints[5] } else { self.drawn.pose.joints[5] }) * CFrame(0, 0.37, -0.05)

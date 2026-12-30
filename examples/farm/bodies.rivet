@@ -3,10 +3,12 @@ use field.{field}
 use numbers.{numbers}
 use others.{stance_of}
 use rivet.each.{each}
+use rivet.others.{body_seen}
 use soldier.{fallen}
 use view.{away, shown}
 use rivet.shapes.{Part}
 use war_kit.noises.{come_down, cry_out, forget_gone, hear_breath, hear_change, hear_step}
+use war_kit.uniforms.{own_body_of}
 
 -- What a player hears of the men on the farm, themself among them.
 pub client fn hear_bodies() {
@@ -15,7 +17,8 @@ pub client fn hear_bodies() {
     each(screen.things(), |man| {
         let mine = man.id == me?.id
         let near = if mine { shown.person() } else { stance_of(man).near }
-        hear_step(field, numbers.man.walking, man.id, near, mine, shown.body.at)
+        let feet = if mine { own_body_of(man.near.side).drawn.feet.landed } else { body_seen(man.id)?.landed() }
+        hear_step(field, numbers.man.walking, man.id, near, mine, shown.body.at, feet: feet)
 
         if not mine {
             hear_change(man.id, near, man.near.side == me?.near.side, || man.near.body.at)

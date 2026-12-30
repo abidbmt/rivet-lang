@@ -74,6 +74,10 @@ pub struct Walking {
     full_run_in: number = 1
     stop_in: number = 0.2
 
+    -- And for how many seconds a whole run would take to stop, as long as it is faster than a walk: 0 for as fast as a walk
+    -- stops. A runner brakes with a step ahead of him, and that takes one.
+    run_stops_in: number = 0
+
     crouch_in: number = 0.35
 
     -- Who crouches behind something and aims comes up until the eye is so far over its edge, in metres: the barrel is lower
@@ -138,6 +142,13 @@ pub struct Walking {
     crawl_rises: number = 0.07
     prone_turn: number = 60
     prone_looks: number = 50
+
+    -- How many metres further somebody is, who goes so many metres a second and stops from now on.
+    fn stops_after(self, speed: number) -> number {
+        let walks = if self.run_stops_in > 0 { math.min(speed, self.walk_speed) } else { speed }
+        let runs = (speed * speed - walks * walks) / 2 * self.run_stops_in / self.run_speed
+        runs + walks * walks / 2 * self.stop_in / self.walk_speed
+    }
 
     -- Metres of ground for two steps, or two pulls of the arms, as this body goes now.
     fn stride(self, body: Walker) -> number {
@@ -778,6 +789,8 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         how.run_speed / how.full_run_in
     } else if gains {
         how.walk_speed / how.full_speed_in
+    } else if how.run_stops_in > 0 and velocity.Magnitude > how.walk_speed * metre {
+        how.run_speed / how.run_stops_in
     } else {
         how.walk_speed / how.stop_in
     }

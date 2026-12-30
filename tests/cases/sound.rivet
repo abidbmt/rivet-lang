@@ -1,4 +1,4 @@
-use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, load_sounds, play, play_shot, say_aloud, shut_in, stop}
+use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, load_files, load_sounds, play, play_shot, say_aloud, shut_in, stop}
 
 asset struct Recorded {
     @id(1)
@@ -277,6 +277,74 @@ test("a recording for a yard and a room plays there") {
     expect(lines[3] == "room")
 }
 
+var steps: [[number]] = []
+
+server remote fn stepped(player: Player, given: [[number]]) {
+    steps = given
+}
+
+-- A room with a door a metre wide, in a field: from two and a half metres inside to as far outside, by steps of half a metre.
+client remote fn listen_through_a_door() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+
+    fn built(x: number, y: number, z: number, wide: number, high: number, long: number) {
+        wall(Vector3(x, y, z) * METRE, Vector3(wide, high, long) * METRE)
+    }
+
+    built(-2.5, 0, 3, 4, 3, 0.2)
+    built(2.5, 0, 3, 4, 3, 0.2)
+    built(0, 0, -3, 9, 3, 0.2)
+    built(-4.5, 0, 0, 0.2, 3, 6)
+    built(4.5, 0, 0, 0.2, 3, 6)
+    built(0, 1.6, 0, 9, 0.2, 6.2)
+
+    var shares: [[number]] = []
+
+    for i in 0..12 {
+        heard.clear()
+        play(TAIL, ear + Vector3(0, 0, i / 2) * METRE)
+
+        var all = 0.0
+
+        for it in heard {
+            all += it.loud ^ 2
+        }
+
+        fn share(of: Recording) -> number {
+            (heard.find(|it| it.recording == of)?.loud ?? 0) / math.sqrt(all)
+        }
+
+        shares.push([share(INSIDE), share(YARD), share(TAIL), heard.len()])
+    }
+
+    stepped(shares)
+}
+
+test("through a door the ring of the room goes over into the ring outside step by step") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_through_a_door(ana)
+    await task.wait(1)
+    expect(steps.len() == 13)
+    expect(steps[1][1] == 1)
+    expect(steps[13][1] == 0)
+
+    -- Never three, and beside the door both.
+    expect(steps.all(|step| step[4] <= 2))
+    expect(steps[7][4] == 2)
+
+    for i in 2..steps.len() {
+        for ring in 1..3 {
+            let (before, now) = (steps[i - 1][ring], steps[i][ring])
+
+            -- What is 6 decibels under the whole or less may come and go. The rest changes by 3.5 at most.
+            if math.max(before, now) > 0.5 {
+                expect(math.abs(20 * math.log10(math.max(now, 0.001) / math.max(before, 0.001))) < 3.5)
+            }
+        }
+    }
+}
+
 -- From the ground up to a gun that stands, behind garden walls as high as a chest.
 client remote fn listen_behind_low_walls() {
     let ear = workspace.CurrentCamera!.CFrame.Position
@@ -546,6 +614,32 @@ test("each player plays once unheard, since its first sound begins at a wrong pl
 }
 
 client let BELL = Recording(file: Recorded.other, takes: [(1, 1.2)])
+
+-- How many players have a file that was only loaded, as music is, and not to be played by them.
+client remote fn load_the_tunes() {
+    load_files([Recorded.other])
+    load_sounds([STEP])
+    await task.wait(2)
+
+    let holds = SoundService.GetChildren().count(|it| {
+        let player = it as? AudioPlayer ?? return false
+        player.Asset == Recorded.other.SoundId
+    })
+
+    told(["{holds}"])
+}
+
+-- As a report of 30 December 2026 had it: in the middle of a fight a moment of the music was heard. A player that had been
+-- warmed with a tune was given the next shot.
+test("no player for shots is ever given the music") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    load_the_tunes(ana)
+    await task.wait(3)
+
+    -- The one that loads it.
+    expect(lines.join(", ") == "1")
+}
 
 -- How many players changed their file while forty sounds of two files played by turns, some of them at the same time.
 client remote fn count_the_changes() {

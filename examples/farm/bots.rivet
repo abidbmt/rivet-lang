@@ -141,8 +141,11 @@ pub struct Bot {
     -- Whoever stands close enough to walk into.
     beside: [Soldier] = []
 
-    -- The way they go now, as a share of a full pace.
+    -- The way they go now, in metres a second.
     goes: Vector3 = Vector3.zero
+
+    -- Until when who came to a stop stands.
+    rests: Until = Until()
     was: Vector3 = Vector3.zero
     alive: bool = false
 }
@@ -171,13 +174,20 @@ let CLEAR = 1 * METRE
 let CLEAR_OF_PLAYER = 2 * METRE
 
 -- Seconds it takes a runner to stop.
-let STOPS = 0.2
+let STOPS = 0.27
 
 -- How long who began to run runs on, or who stopped doesn't run again, in seconds, unless there is somebody.
 let SETTLES = 0.8
 
--- How much of a full pace the way they go changes by in a second, and how fast a look goes round, in radians a second.
-let WAY_TURNS = 4
+-- How long at least somebody stands before they go on, in seconds, when nothing drives them, and how slow isn't worth a
+-- step, in metres a second.
+let STANDS = 1.2
+let NO_STEP = 0.4
+
+-- By how many metres a second people speed up and slow down in each second, and turn on the way: some 3 to 4 unhurried, and up
+-- to 6 when it is about their life. And how fast a look goes round, in radians a second.
+let GAINS = 3.5
+let HURRIES = 6
 let LOOKS_ROUND = math.rad(220)
 
 -- So near nobody comes at all: a bot stops there as at a wall.
@@ -1240,12 +1250,15 @@ struct Now {
     goal: Spot
     there: bool
 
-    -- Something moved: they stop, and look at it.
+    -- Something moved, and they look at it: who stands before they go, and who is on the way as they go.
     looks: bool
 
     -- Their way over the ground, and the way over a wall where they climb.
     way: Vector3 = Vector3.zero
     over: Vector3? = nil
+
+    -- How fast they may go for the next corner, in metres a second.
+    corner: number = math.huge
 
     -- Whether the known one is in sight, or the place is where he just was.
     fights: bool
@@ -1289,7 +1302,7 @@ fn find_way(bot: Bot, now: Now, ways: Ways) {
         bot.stays.lasts(0)
     }
 
-    if now.there or bot.stays.runs() or bot.lies.runs() or now.looks or reels(bot) {
+    if now.there or bot.stays.runs() or bot.lies.runs() or (now.looks and bot.goes == Vector3.zero) or reels(bot) {
         return
     }
 
@@ -1307,7 +1320,12 @@ fn find_way(bot: Bot, now: Now, ways: Ways) {
     -- go round each other for ever.
     let wide = if bot.beside.len() > 0 and not ways.climbs(next, ways.toward(next, bot.goal)) { 1.3 } else { 0.45 }
 
-    if off.Magnitude < wide * METRE and bot.man.near.doing is .Up and body.climb == nil {
+    let leg = (to - ways.spots[bot.from].at) * Vector3(1, 0, 1)
+
+    -- A runner doesn't turn back for a spot that he went past.
+    let past = off.Magnitude < 1.5 * METRE and leg.Magnitude > 0.1 and off.Dot(leg.Unit) < 0.1 * METRE
+
+    if (off.Magnitude < wide * METRE or past) and bot.from != bot.goal and bot.man.near.doing is .Up and body.climb == nil {
         bot.from = next
     } else if ways.climbs(bot.from, next) and (ways.spots[bot.from].at - body.at).Magnitude < 0.7 * METRE {
         now.over = off
@@ -1315,6 +1333,18 @@ fn find_way(bot: Bot, now: Now, ways: Ways) {
 
     if off.Magnitude > 0.05 {
         now.way = off.Unit
+    }
+
+    -- Before a corner they slow down, by as much as it is sharp.
+    let after = ways.toward(next, bot.goal)
+
+    if bot.from != bot.goal and after != 0 and off.Magnitude > 0.05 {
+        let leaves = (ways.spots[after].at - to) * Vector3(1, 0, 1)
+
+        if leaves.Magnitude > 0.1 {
+            let turns = math.max(1 - off.Unit.Dot(leaves.Unit), 0)
+            now.corner = math.sqrt(2 * GAINS * off.Magnitude / METRE + (1.2 + 4 * math.exp(-2.5 * turns)) ^ 2)
+        }
     }
 }
 
@@ -1326,7 +1356,7 @@ fn begin_again(bot: Bot, now: Now, ways: Ways) {
         return
     }
 
-    if now.way != Vector3.zero and (at - bot.was).Magnitude < 0.3 * METRE {
+    if now.way != Vector3.zero and (at - bot.was).Magnitude < 0.3 * METRE * math.min(bot.goes.Magnitude, 1) {
         bot.stuck += 1
         bot.from = ways.nearest(at)
 
@@ -1483,6 +1513,7 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     let body = bot.man.near.body
     let legs = bot.man.hands.legs
     let goal = now.goal
+    let how = numbers.man.walking
 
     -- Nobody stands about: who waits is on the knee, and looks over what is there two times in three.
     let waits = now.there and now.known == nil and (goal.cover == nil or now.tick // (RATE * 3) % 3 == bot.pair % 3)
@@ -1496,18 +1527,47 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     legs.crouch = hidden or waits or ducks or legs.prone or (bot.low and now.fights and not covered) or (peeks and not bot.tall)
     let ahead = ahead_of(body.yaw)
 
-    -- From standing to a run takes a person a third of a second, and to turn round twice that.
-    let asked = round_others(bot, now.way)
-    let more = asked - bot.goes
-    bot.goes = if more.Magnitude > WAY_TURNS / RATE { bot.goes + more.Unit * WAY_TURNS / RATE } else { asked }
-    let goes = bot.goes
-    legs.walk = Vector2(goes.Dot(right_of(body.yaw)), goes.Dot(ahead))
-
+    -- Nobody starts and stops several times a second, nor turns round on the spot in a run: legs that were asked to could only
+    -- stumble. Who has come to a stop stands a while, unless they are in danger or in somebody's way.
+    let danger = now.fights or bot.nerve.hurt.runs() or bot.nerve.ducks.runs() or bot.plan == .Hide
+    let pace = if legs.run { how.run_speed } else if legs.aim { how.aim_speed } else { math.lerp(how.walk_speed, how.crouch_speed, body.crouch) }
+    let stood = bot.goes == Vector3.zero
     let stops = stops(bot, now)
+    var asked = round_others(bot, if stood and bot.rests.runs() and not danger { Vector3.zero } else { now.way }) * pace
 
     if stops and not covered {
-        legs.walk *= 0.35
+        asked *= 0.35
     }
+
+    -- They slow down before the place they go to, and don't run past it.
+    let left = ((goal.at - body.at) * Vector3(1, 0, 1)).Magnitude / METRE
+    let most = math.min(math.sqrt(2 * GAINS * left) + 0.3, now.corner)
+
+    if asked.Magnitude > most {
+        asked = asked.Unit * most
+    }
+
+    -- Somebody else stands in the way: they wait, and don't dance about him.
+    let blocked = now.way != Vector3.zero and asked.Dot(now.way) < 0.2 * pace and asked.Magnitude < 0.8 * pace
+
+    if blocked and stood and bot.rests.over() {
+        bot.rests.lasts(STANDS / 2)
+    }
+
+    if asked.Magnitude < NO_STEP or (blocked and bot.beside.all(|other| (between(bot.man, other) ?? (Vector3.xAxis * BODY)).Magnitude >= BODY)) {
+        asked = Vector3.zero
+    }
+
+    let more = asked - bot.goes
+    let gains = if danger { HURRIES } else { GAINS } / RATE
+    bot.goes = if more.Magnitude > gains { bot.goes + more.Unit * gains } else { asked }
+
+    if bot.goes == Vector3.zero and not stood {
+        bot.rests.lasts(STANDS)
+    }
+
+    let goes = bot.goes / pace
+    legs.walk = Vector2(goes.Dot(right_of(body.yaw)), goes.Dot(ahead))
 
     -- Over the open field and to cover they run, and in the farm else only where it is far.
     let hurries = bot.plan != .Advance or outside(body.at) > 0 or (goal.at - body.at).Magnitude > (if bot.friend == 0 { 12 } else { 6 }) * METRE

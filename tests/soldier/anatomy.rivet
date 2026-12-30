@@ -79,7 +79,7 @@ test("on his feet and on the knee no shoulder leaves its joint, and the stock is
         ("goes aside", 15, WalkHands(walk: Vector2(1, 0))),
         ("aims", 15, WalkHands(aim: true)),
         ("walks and aims", 16, WalkHands(walk: Vector2(0, 1), aim: true)),
-        ("runs", 34, WalkHands(walk: Vector2(0, 1), run: true)),
+        ("runs", 47, WalkHands(walk: Vector2(0, 1), run: true)),
         ("kneels", 22, WalkHands(crouch: true)),
         ("kneels and aims", 15, WalkHands(crouch: true, aim: true)),
         ("creeps", 23, WalkHands(crouch: true, walk: Vector2(0, 1))),
@@ -174,7 +174,7 @@ fn balanced(seconds: number, from: number, legs: fn(number) -> WalkHands, wall: 
         let (_, before, _) = words[tick + ahead - 3]
         let speed = goes.Magnitude / METRE
         let stops = speed < 0.3 or (before.Magnitude / METRE - speed) * RATE / 3 > STOPS
-        let rest = if stops and near.body.climb == nil { Rest(feet: at + goes * (speed * how.walking.stop_in / how.walking.walk_speed / 2 / math.max(speed, 0.01)), kneels: crouch > 0.99) } else { nil }
+        let rest = if stops and near.body.climb == nil { Rest(feet: at + goes * (how.walking.stops_after(speed) / math.max(speed, 0.01)), kneels: crouch > 0.99) } else { nil }
         let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how, rest: rest), ground, 1 / RATE)
 
         if now < from {
