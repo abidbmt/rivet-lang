@@ -3,13 +3,16 @@
 local function told(v: any): string
 	return if typeof(v) == "Instance" then `{v.ClassName} {v.Name}` else tostring(v)
 end
-local function ask(name: string, f)
+local function answer(name: string, f): string
 	local r = table.pack(pcall(f))
 	local out = {}
 	for n = 2, r.n do
 		table.insert(out, told(r[n]))
 	end
-	print(`{name} = {if r[1] then "" else "stops: "}{table.concat(out, ", ")}`)
+	return `{name} = {if r[1] then "" else "stops: "}{table.concat(out, ", ")}`
+end
+local function ask(name: string, f)
+	print(answer(name, f))
 end
 local function new(class: string, parent: any?, name: string?): any
 	local i: any = Instance.new(class :: any)
@@ -34,15 +37,21 @@ local function clear_away()
 		end
 	end
 end
--- Makes something, asks at once, and asks again once memory was cleared.
+-- Makes something, asks at once, and asks again once memory was cleared. Memory may be cleared by chance between the two
+-- first: then a mark that nobody holds is gone too, and it is made and asked again.
 local waits: { () -> () } = {}
 local function later(name: string, make: () -> () -> ...any)
-	local ok, look: any = pcall(make)
-	if not ok then
-		print(`{name} = can't be made: {look}`)
-		return
-	end
-	ask(`{name}, at once`, look)
+	local ok, look: any, said: string
+	repeat
+		local mark: any = setmetatable({ {} }, { __mode = "v" })
+		ok, look = pcall(make)
+		if not ok then
+			print(`{name} = can't be made: {look}`)
+			return
+		end
+		said = answer(`{name}, at once`, look)
+	until mark[1] ~= nil
+	print(said)
 	table.insert(waits, function()
 		ask(`{name}, later`, look)
 	end)
@@ -232,19 +241,18 @@ for _, holds in { "the tween", "the thing", "both", "neither" } do
 		end)
 	end
 end
-local ends = nil
 later("a tween whose thing went before its end", function()
 	local t: any, over = game:GetService("TweenService"):Create(new("NumberValue"), TweenInfo.new(8), { Value = 1 }), "not over"
 	t.Completed:Connect(function(how: any)
 		over = how.Name
 	end)
 	t:Play()
-	local began = os.clock()
+	local began, asked = os.clock(), false
 	return function()
-		if ends then
+		if asked then
 			task.wait(math.max(0, 8.5 - (os.clock() - began)))
 		end
-		ends = true
+		asked = true
 		return t.Instance, t.PlaybackState.Name, over
 	end
 end)
