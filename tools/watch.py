@@ -50,19 +50,20 @@ FIRST_LINE = ("Not Roblox: its light, materials, effects, frame rate and feel ar
               "Roblox's own meshes as boxes. What stands where, what moves and what the screen says is the game's own.")
 
 
-# What the stand-in writes down of a sound as it begins, since the same player soon plays another.
+# What the stand-in writes down of a sound as it begins, since the same player soon plays another, and as it is stopped.
 HEARD = """S.heard = {}
-class_methods.AudioPlayer = {
-	Play = function(i, at)
-		local p = rec[i].props
-		table.insert(S.heard, {
-			i = i, side = current, at = at or frame * FRAME - 4294967296, asset = tostring(p.Asset or ""),
-			region = p.PlaybackRegion or S.NumberRange.new(0, 1), from = p.TimePosition or 0, back = p.LoopRegion and p.LoopRegion.Min or 0, speed = p.PlaybackSpeed or 1, volume = p.Volume or 1, loops = p.Looping == true,
-		})
-	end,
-	Stop = function(i)
-		table.insert(S.heard, { i = i, side = current, at = frame * FRAME - 4294967296, stops = true })
-	end,
+S.noted = function(i, name: string, at: number?)
+	local p = rec[i].props
+	at = at or frame * FRAME - 4294967296
+	table.insert(S.heard, if name == "Stop" then { i = i, side = current, at = at, stops = true } else {
+		i = i, side = current, at = at, asset = tostring(p.Asset or ""),
+		region = p.PlaybackRegion or S.NumberRange.new(0, 1), from = p.TimePosition or 0, back = p.LoopRegion and p.LoopRegion.Min or 0, speed = p.PlaybackSpeed or 1, volume = p.Volume or 1, loops = p.Looping == true,
+	})
+end
+"""
+NOTED = """			if class_name == "AudioPlayer" then
+				S.noted(i, name, at)
+			end
 """
 
 
@@ -192,6 +193,33 @@ def luau(args):
     real = os.environ["WATCH_LUAU"]
     if not (args and re.fullmatch(r"\./task\d+\.luau", args[-1]) and os.path.exists("client.luau")):
         os.execv(real, [real, *args])
+    timed, playing = change()
+    put("task.luau", "os.clock() - started < 240", "os.clock() - started < 7200")
+    run = subprocess.Popen([real, *([] if timed else ["--codegen"]), args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
+    places = set()
+    with open(os.environ["WATCH_RECORD"], "w") as record:
+        for line in run.stdout:
+            if playing and line.startswith("\1>"):
+                record.flush()
+                wait_for_hands(playing, int(line.split("\t")[1]))
+                continue
+            if playing and line.startswith("\1 "):
+                continue
+            if playing and (told := re.search(r"\bplay: (.*)", line)):
+                record.write(f"h\t{told[1]}\n")
+            (record if line[0] == "\1" else sys.stdout).write(line.removeprefix("\1"))
+            if line.startswith("\1A"):
+                record.flush()
+            if timed and line.startswith("\1w"):
+                # `rivet test` turns the second of each into a line of the game's own files.
+                for place in set(re.findall(r"\./\w+\.luau:\d+", line)) - places:
+                    places.add(place)
+                    print(f"line {place.replace(':', ' ')} = {place}: here")
+    sys.exit(run.wait())
+
+
+def change():
+    """The test server in this folder also writes down what is asked for: whether it is timed, and the folder of whoever plays."""
     for name in ("screen", "letters", "shown"):
         shutil.copy(os.path.join(STANDIN, name + ".luau"), ".")
     by = os.environ.get("WATCH_BY", "seen.luau")
@@ -202,7 +230,9 @@ def luau(args):
         put("players.luau", old, new)
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
-    put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
+    put("server.luau", "class_methods.AudioPlayer, class_methods.AudioTextToSpeech = {}, {\n", HEARD + "class_methods.AudioPlayer, class_methods.AudioTextToSpeech = {}, {\n")
+    plays = '\t\t\tif name == "Play" then\n\t\t\t\tr.props.IsPlaying, r.starts, r.stops = true, at, nil\n'
+    put("server.luau", plays, NOTED + plays)
     put("server.luau", "methods.Emit = nothing\n", FUMES)
     put("server.luau", "\tif parent ~= nil then\n\t\tset_parent(i, parent)\n\tend\n\treturn i\n", TRAILS)
     put("server.luau", "local made_count = 0\n", "local made_count = 0\nS.trails = {}\n")
@@ -261,28 +291,27 @@ return S
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
-    put("task.luau", "os.clock() - started < 240", "os.clock() - started < 7200")
-    run = subprocess.Popen([real, *([] if timed else ["--codegen"]), args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
-    places = set()
-    with open(os.environ["WATCH_RECORD"], "w") as record:
-        for line in run.stdout:
-            if playing and line.startswith("\1>"):
-                record.flush()
-                wait_for_hands(playing, int(line.split("\t")[1]))
-                continue
-            if playing and line.startswith("\1 "):
-                continue
-            if playing and (told := re.search(r"\bplay: (.*)", line)):
-                record.write(f"h\t{told[1]}\n")
-            (record if line[0] == "\1" else sys.stdout).write(line.removeprefix("\1"))
-            if line.startswith("\1A"):
-                record.flush()
-            if timed and line.startswith("\1w"):
-                # `rivet test` turns the second of each into a line of the game's own files.
-                for place in set(re.findall(r"\./\w+\.luau:\d+", line)) - places:
-                    places.add(place)
-                    print(f"line {place.replace(':', ' ')} = {place}: here")
-    sys.exit(run.wait())
+    return timed, playing
+
+
+def fits():
+    """`--fits`: whether every text that this file changes in the test server is still there, in each way of watching.
+    The test server's own checks don't run this file, and once it was found broken by whoever wanted a picture."""
+    every = {
+        "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".",
+        "WATCH_ALONE": '{"name": null, "which": 1, "count": 1, "from": 0}', "WATCH_JOB": '{"eye": null, "from": "now"}',
+    }
+    for way, value in every.items():
+        for other in every:
+            os.environ.pop(other, None) if other else None
+        if way:
+            os.environ[way] = value
+        with tempfile.TemporaryDirectory() as folder:
+            for file in glob.glob(os.path.join(STANDIN, "*.luau")):
+                shutil.copy(file, folder)
+            os.chdir(folder)
+            change()
+            os.chdir(ROOT)
 
 
 def wait_for_hands(folder, n):
@@ -739,6 +768,8 @@ def sheet(out, seconds):
 def main():
     if sys.argv[1:2] == ["--as-luau"]:
         luau(sys.argv[2:])
+    if sys.argv[1:2] == ["--fits"]:
+        return fits()
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game", nargs="?")
     ask.add_argument("--play", help="`first`, `walls`, or a file")
