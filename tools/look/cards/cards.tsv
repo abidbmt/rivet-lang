@@ -1,0 +1,111 @@
+# Every card that `tools/watch/cards.client.luau` shows. A card keeps its number for good; a new one goes to the end, here and there.
+# number	photographed in Studio	name	what is read off it, for a card that waits for its picture
+1	2026-12-29	even 1	
+2	2026-12-29	even 0.5	
+3	2026-12-29	even 0.25	
+4	2026-12-29	even 1, exposure -2	
+5	2026-12-29	even 1, exposure 1	
+6	2026-12-29	even 1, exposure 3	
+7	2026-12-29	contrast 0.5	
+8	2026-12-29	saturation -0.5	
+9	2026-12-29	brightness 0.2	
+10	2026-12-29	tint	
+11	2026-12-29	sun 1, 0 degrees aside	
+12	2026-12-29	sun 3, 0 degrees aside	
+13	2026-12-29	sun 10, 0 degrees aside	
+14	2026-12-29	sun 3, 60 degrees aside	
+15	2026-12-29	neon	
+16	2026-12-29	even 1, half clear before white	
+17	2026-12-29	balls, sun 3 with shifts	
+18	2026-12-29	balls, sun 3	
+19	2026-12-29	balls, the sky, matt 1	
+20	2026-12-29	balls, the sky, matt 0.5	
+21	2026-12-29	balls, the sky, mirrored 1	
+22	2026-12-29	balls, the sky, mirrored 0.5	
+23	2026-12-29	balls, outside red, inside blue	
+24	2026-12-29	a tunnel, outside red, inside blue	
+25	2026-12-29	air, density 0.1	
+26	2026-12-29	air, density 0.27	
+27	2026-12-29	air, density 0.5	
+28	2026-12-29	air, density 1	
+29	2026-12-29	air, offset 0.5	
+30	2026-12-29	air, offset 1	
+31	2026-12-29	air, haze 1	
+32	2026-12-29	air, haze 5	
+33	2026-12-29	air, color	
+34	2026-12-29	air, haze 2 glare 5, to the sun	
+35	2026-12-29	air, haze 2 glare 5, away	
+36	2026-12-29	air, farm, to the sun	
+37	2026-12-29	air, farm, away	
+38	2026-12-29	air, farm, aside	
+39	2026-12-29	fog 100 to 1000	
+40	2026-12-29	PointLight 1, range 16, 4 before	
+41	2026-12-29	PointLight 4, range 16, 4 before	
+42	2026-12-29	PointLight 1, range 60, 4 before	
+43	2026-12-29	SpotLight 1, range 30, 8 before	
+44	2026-12-29	SurfaceLight 1, range 16, 4 before	
+45	2026-12-29	shadows, softness 0	
+46	2026-12-29	shadows, softness 0.2	
+47	2026-12-29	shadows, softness 0.5	
+48	2026-12-29	shadows, softness 1	
+49	2026-12-29	bloom 1, size 24, over 0.8	
+50	2026-12-29	plates, even 1	
+51	2026-12-29	plates, sun 3	
+52	2026-12-29	things, even 1	
+53	2026-12-29	things, sun 3	
+54	2026-12-29	things, the sky	
+55	2026-12-29	ground, even 1	
+56	2026-12-29	ground, sun 3	
+57	2026-12-29	ground, even 1, near	
+58	2026-12-30	puffs that glow	
+59	2026-12-30	puffs in the light, even 0.5	
+60	2026-12-30	puffs in the light, sun 3	
+61	2026-12-30	puffs in the light, the sky	
+62	2026-12-30	materials, white, even 1	
+63	2026-12-30	materials, grey, even 1	
+64	2026-12-30	materials, red, even 1	
+65	2026-12-30	materials, white, sun 3, 0 degrees aside	
+66	2026-12-30	materials, white, sun 3, 60 degrees aside	
+67	2026-12-30	materials, white, the sky	
+68	2026-12-30	sky none, Ft	
+69	2026-12-30	sky none, Lf	
+70	2026-12-30	sky none, Bk	
+71	2026-12-30	sky none, Rt	
+72	2026-12-30	sky none, Up	
+73	2026-12-30	sky none, Dn	
+74	2026-12-30	sky template, Ft	
+75	2026-12-30	sky template, Lf	
+76	2026-12-30	sky template, Bk	
+77	2026-12-30	sky template, Rt	
+78	2026-12-30	sky template, Up	
+79	2026-12-30	sky template, Dn	
+80	2026-12-30	sky unsaid, Ft	
+81	2026-12-30	sky unsaid, Lf	
+82	2026-12-30	sky unsaid, Bk	
+83	2026-12-30	sky unsaid, Rt	
+84	2026-12-30	sky unsaid, Up	
+85	2026-12-30	sky unsaid, Dn	
+86	2026-12-30	sky template, the usual air, 0 degrees up	
+87	2026-12-30	sky template, the usual air, 90 degrees up	
+88	2026-12-30	sky template, the usual air, -90 degrees up	
+89	2026-12-30	sky template, thick air, 0 degrees up	
+90	2026-12-30	sky template, thick air, 90 degrees up	
+91	2026-12-30	sky template, thick air, -90 degrees up	
+92		two corrections, 1 first	Whether a second correction begins where the first ended, or both are added up first: the farm wears a second one while shots pass close by.
+93		two corrections, 2 first	The same two the other way round: if the pictures differ, Roblox goes through them one by one.
+94		the chart mirrors 0.06	How much of the sky a thing takes that mirrors as little as the F-16's sea.
+95		the chart mirrors 0.12	The same twice as strong, so whether it grows evenly: the sea's sparkle is off in ours.
+96		a lamp over SmoothPlastic	How wide and how strong a lamp shines on paint: the measure for the next three.
+97		a lamp over Plastic	The same on plastic.
+98		a lamp over Slate	The same on slate, of which the crypt's floors are: beside a lamp ours sparkle too much.
+99		a lamp over Rock	The same on rock, the roughest of them.
+100		a lamp's shadow, softness 0	How sharp a shadow is that a lamp throws, near the post and far from it: the crypt's are softer than ours.
+101		a lamp's shadow, softness 1	Whether `ShadowSoftness` goes for lamps too, or for the sun alone.
+102		crates in a corner	How dark and how wide the soft shadow is where things touch, by their size, and whether only what throws a shadow has one: the foot of the evening's wall.
+103		plates far away, the sun behind them	From which distance on a plain piece has no shine of the sun: in the racer's sea it lies between 816 and 2,044 studs, and ours takes 1,500.
+104		marks on the ground, the world's middle	Which part of the picture lies at each of 135 corners of the ground, and how it is turned there.
+105		marks on the ground, 512 and 256 aside	The same 512 and 256 studs aside: whether the rule repeats, or goes on over the whole world.
+106		marks on the ground, an odd place, 64 up	The same at another place and height: whether the height has a part in the rule.
+107		marks on a hill	From which side the picture lies on a slope of 27 and of 63 degrees, and how it is turned on each of the four sides.
+108		floors in the sun, toward the sun	How bright Concrete, Slate, Ground and Grass are in the sun, and how much they shine toward it, by how steeply one looks, from 12 and from 120 studs up.
+109		floors in the sun, away from it	The same with the sun in the back: what is left is brightness without shine.
