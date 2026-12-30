@@ -257,32 +257,37 @@ impl Stack {
             *self = more;
         }
         for (k, steps) in list.iter().enumerate() {
-            for (m, picture) in steps.iter().enumerate() {
-                queue.write_texture(
-                    wgpu::TexelCopyTextureInfo {
-                        texture: &self.texture,
-                        mip_level: m as u32,
-                        origin: wgpu::Origin3d {
-                            x: 0,
-                            y: 0,
-                            z: self.count + k as u32,
-                        },
-                        aspect: wgpu::TextureAspect::All,
-                    },
-                    picture,
-                    wgpu::TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(picture.width() * 4),
-                        rows_per_image: Some(picture.height()),
-                    },
-                    wgpu::Extent3d {
-                        width: picture.width(),
-                        height: picture.height(),
-                        depth_or_array_layers: 1,
-                    },
-                );
-            }
+            self.put(queue, self.count + k as u32, steps);
         }
         self.count = count;
+    }
+
+    /// Lays a picture where another one lay.
+    pub fn put(&self, queue: &wgpu::Queue, layer: u32, steps: &[RgbaImage]) {
+        for (m, picture) in steps.iter().enumerate() {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.texture,
+                    mip_level: m as u32,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: layer,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                picture,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(picture.width() * 4),
+                    rows_per_image: Some(picture.height()),
+                },
+                wgpu::Extent3d {
+                    width: picture.width(),
+                    height: picture.height(),
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
     }
 }

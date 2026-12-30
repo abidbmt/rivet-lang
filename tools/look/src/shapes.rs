@@ -105,6 +105,18 @@ fn flat(out: &mut Vec<Corner>, points: &[Vec3], up: Vec3) {
     }
 }
 
+/// What lies flat on a side of a block, a mark or a screen: one wide and high, seen from where `z` grows.
+fn sheet() -> Shape {
+    let at = |x: f32, y: f32| Corner {
+        uv: [x + 0.5, 0.5 - y],
+        ..corner(Vec3::new(x, y, 0.), Vec3::Z)
+    };
+    let (a, b, c, d) = (at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5));
+    let mut flat = plain(vec![a, b, c, a, c, d]);
+    flat.holed = true;
+    flat
+}
+
 fn block() -> Vec<Corner> {
     let mut out = vec![];
     for axis in 0..3 {
@@ -217,6 +229,7 @@ fn corner_wedge() -> Vec<Corner> {
 pub fn simple() -> Shapes {
     HashMap::from([
         ("Block".into(), plain(block())),
+        ("Sheet".into(), sheet()),
         ("Ball".into(), plain(ball())),
         ("Sphere".into(), plain(ball())),
         ("Cylinder".into(), plain(cylinder())),
