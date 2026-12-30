@@ -211,7 +211,7 @@ fn bowed(pitch: number) -> number {
 -- from the knee: he straightens his back for it, as no neck bends so far. In studs.
 fn stoops(near: Person, aims: number) -> number {
     let kneels = eased(near.body.crouch) * (1 - math.min(near.body.prone * 3, 1))
-    bowed(near.body.pitch) * aims - STRAIGHTENS * smooth(0.25, 0.8, near.body.pitch) * kneels
+    bowed(near.body.pitch) * aims - STRAIGHTENS * smooth(0.35, 0.8, near.body.pitch) * kneels
 }
 
 -- The eye of somebody else, for `from_eye`: `leans` from -1 to 1, and what they bow by.
@@ -596,6 +596,9 @@ fn elbow_goes(chest: CFrame, shoulder: Vector3, hand: CFrame, side: number) -> V
     let back = hand.UpVector
     var goes = Vector3.zero
 
+    -- Weighed against the best so far: with an arm straight up every place is bad, and all of them together would be nothing.
+    var best = math.huge
+
     for i in 1..PLACES {
         let turn = i * TAU / PLACES
         let to = first * math.cos(turn) + second * math.sin(turn)
@@ -615,7 +618,12 @@ fn elbow_goes(chest: CFrame, shoulder: Vector3, hand: CFrame, side: number) -> V
             costs -= 0.25 * there.X * side
         }
 
-        goes += to * math.exp(-4 * costs)
+        if costs < best {
+            goes *= math.exp(4 * (costs - best))
+            best = costs
+        }
+
+        goes += to * math.exp(4 * (best - costs))
     }
 
     goes
