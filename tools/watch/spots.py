@@ -174,3 +174,44 @@ def folder(real, ours, out, skip=()):
             sheet(a, b, spots, f"{name}: Roblox on the left, ours on the right", os.path.join(out, name + ".jpg"))
             said.writelines(f"{name}\t{n}\t{s.said()}\n" for n, s in enumerate(spots, 1))
             print(f"{name}: {len(spots)} spots", flush=True)
+
+
+THEIRS = os.path.join(os.path.dirname(HERE), "look/theirs.tsv")
+
+
+def theirs(game):
+    """What of a game's pictures only Roblox can have: whose dots, and whether a square's mean counts there or the whole thing's."""
+    rows = [line.rstrip("\n").split("\t") for line in open(THEIRS) if line.strip() and line[0] != "#"]
+    if bad := [row for row in rows if len(row) != 4 or row[2] not in ("square", "whole")]:
+        raise SystemExit(f"tools/look/theirs.tsv: {bad[0]} has to be a game, whose dots, square or whole, and why.")
+    return [(whose, how) for which, whose, how, _ in rows if which in ("*", game)]
+
+
+def far(real, ours, whose, names, left):
+    """How far a pair is off, in hundredths of the way from black to white: dot by dot, and with only the mean of what is `left`."""
+    off = (np.asarray(ours, np.float32) - np.asarray(real, np.float32)) / 2.55
+    each = np.abs(off).mean(2)
+    fair = each.copy()
+    tall, wide = each.shape
+    whose = whose.reshape(tall, wide)
+    squares = (np.arange(tall) // 64)[:, None] * (wide // 64 + 1) + np.arange(wide) // 64
+    for pattern, how in left:
+        here = np.isin(whose, [n for n, name in enumerate(names) if re.search(pattern, name)])
+        if not here.any():
+            continue
+        part = squares[here] if how == "square" else np.zeros(int(here.sum()), int)
+        many = np.maximum(np.bincount(part), 1)
+        means = np.stack([np.bincount(part, off[here][:, k]) / many for k in range(3)], 1)
+        fair[here] = np.abs(means).mean(1)[part]
+    return float(each.mean()), float(fair.mean())
+
+
+def off(game, real, ours):
+    """Both numbers for each view of a game that both folders have."""
+    left, all_ = theirs(game), []
+    for name, there, mine in pairs(real, ours):
+        whose, names = owners(mine)
+        if whose is None:
+            raise SystemExit(f"{mine} has no list of whose its dots are: draw it with LOOK_WHOSE=1.")
+        all_.append((name, *far(*(Image.open(p).convert("RGB") for p in (there, mine)), whose, names, left)))
+    return all_
