@@ -410,9 +410,10 @@ fn read(from_: texture_2d_array<f32>, uv: vec2f, layer: i32, s: Slant) -> vec4f 
 
 fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   let s = slant(dx, dy);
+  let soft = Slant(s.way, s.many, s.level + BIAS * clamp(s.level - 0.5, 0.0, 1.0));
   if (!pieces) {
     return Grain(
-      WORN * read(colors, uv, layer, s).rgb,
+      WORN * read(colors, uv, layer, soft).rgb,
       read(bumps, uv, layer, s).xyz * 2.0 - 1.0,
       read(roughs, uv, layer, s).r,
     );
@@ -436,7 +437,7 @@ fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   for (var k = 0; k < 3; k++) {
     if (share[k] < 0.02) { continue; }
     let at = uv + dice(spots[k]);
-    g.color += share[k] * WORN * read(colors, at, layer, s).rgb;
+    g.color += share[k] * WORN * read(colors, at, layer, soft).rgb;
     g.bump += share[k] * (read(bumps, at, layer, s).xyz * 2.0 - 1.0);
     g.rough += share[k] * read(roughs, at, layer, s).r;
   }
@@ -470,7 +471,9 @@ const SOFT_SKY = 0.65;
 // through, and is drawn after the sky.
 const FIRM = 0.8;
 // What is worn is read from a slightly smaller picture than its size on the screen asks for: far leaves grow dense as in
-// the app.
+// the app. So is a material's color, or stone looks dirty: the farm's house had a fifth more contrast from dot to dot than in
+// Roblox, the crypt's floor a quarter. So close that its picture is seen at full size nothing is off, read off the evening's
+// walls, and its bumps and its gloss aren't read so: with them the crypt got worse.
 const BIAS = 0.4;
 
 @fragment fn fs(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, 1.01); }
