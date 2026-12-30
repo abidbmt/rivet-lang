@@ -1,7 +1,7 @@
 What plain Luau answers otherwise on macOS or Windows than on Linux with an Intel or AMD processor, which is what Roblox's servers are. Only there these questions aren't compared; on Linux they are. The file, the question and why. Found on GitHub's computers on 2026-12-29.
 
 daily :: text: os.date Z :: the system's name for the time zone
-edges :: too small :: a processor by ARM works out a number too small for its usual form as it is
+edges :: too small :: a number too small for its usual form is worked out as it is, not as 0 (`small_is_zero` in `compiler/stand/src/lib.rs` says why)
 games :: os.date a :: the system's name for the time zone
 json :: save not a number :: how "not a number" is printed
 json :: steps :: the last digit of 1e23
