@@ -544,7 +544,7 @@ struct Frame[G] {
 
 fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     let Frame(feet, body, field, speed, down, dt, turn) = now
-    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, feet.hips - body.near.body.yaw)
+    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, shorter_way(feet.hips - body.near.body.yaw))
     let home = (body.rest?.feet ?? body.feet) + turn * stand
 
     if not feet.known {

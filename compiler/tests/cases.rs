@@ -731,7 +731,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                     std::process::id(),
                     std::thread::current().id()
                 ));
-                std::fs::write(&script, rivet::tests::task_script(module, 0, true)).unwrap();
+                std::fs::write(&script, rivet::tests::task_script(module, true)).unwrap();
                 let check = Command::new(luau_compile())
                     .arg("--null")
                     .arg(&script)
@@ -1032,6 +1032,7 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("rigs", 7),
         ("ends", 2),
         ("places", 1),
+        ("edges", 1),
     ];
     let wrong: Vec<String> = std::thread::scope(|threads| {
         let asked: Vec<_> = files

@@ -19,6 +19,7 @@ pub struct Callbacks {
 }
 
 pub const NIL: c_int = 0;
+pub const BOOLEAN: c_int = 1;
 pub const NUMBER: c_int = 3;
 pub const STRING: c_int = 5;
 pub const ALL: c_int = -1;
@@ -39,6 +40,8 @@ unsafe extern "C-unwind" {
     pub fn lua_tovector(l: State, idx: c_int) -> *const c_float;
     pub fn lua_tolstring(l: State, idx: c_int, len: *mut usize) -> *const c_char;
     pub fn lua_touserdatatagged(l: State, idx: c_int, tag: c_int) -> *mut c_void;
+    pub fn lua_touserdata(l: State, idx: c_int) -> *mut c_void;
+    pub fn lua_toboolean(l: State, idx: c_int) -> c_int;
     pub fn lua_pushnil(l: State);
     pub fn lua_pushnumber(l: State, n: c_double);
     pub fn lua_pushstring(l: State, s: *const c_char);
@@ -52,6 +55,11 @@ unsafe extern "C-unwind" {
         then: *const c_void,
     );
     pub fn lua_newuserdatataggedwithmetatable(l: State, size: usize, tag: c_int) -> *mut c_void;
+    pub fn lua_newuserdatadtor(
+        l: State,
+        size: usize,
+        gone: unsafe extern "C-unwind" fn(State, *mut c_void),
+    ) -> *mut c_void;
     pub fn lua_setuserdatametatable(l: State, tag: c_int);
     pub fn lua_registeruserdatadirectfieldget(l: State, tag: c_int, field: *const c_char, f: Field);
     pub fn lua_userdatadirectfield_setnumber(result: *mut c_void, n: c_double);
@@ -63,6 +71,8 @@ unsafe extern "C-unwind" {
     );
     pub fn lua_createtable(l: State, list: c_int, named: c_int);
     pub fn lua_rawget(l: State, idx: c_int) -> c_int;
+    pub fn lua_rawgeti(l: State, idx: c_int, n: c_int) -> c_int;
+    pub fn lua_rawseti(l: State, idx: c_int, n: c_int);
     pub fn lua_rawgetfield(l: State, idx: c_int, k: *const c_char) -> c_int;
     pub fn lua_rawsetfield(l: State, idx: c_int, k: *const c_char);
     pub fn lua_setfield(l: State, idx: c_int, k: *const c_char);

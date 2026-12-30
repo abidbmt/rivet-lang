@@ -135,16 +135,16 @@ pub struct Gun {
 
     -- Lowered, to run and to climb: across the chest, below where one looks for people.
     low_turn: Vector3 = Vector3(22, 48, -14)
-    low_move: Vector3 = Vector3(0.9775, -0.9775, -0.8075)
+    low_move: Vector3 = Vector3(0.85, -0.85, 0.05)
 
     -- In the right hand alone, over a wall, and by how much in a run, from 0 to 1.
     one_turn: Vector3 = Vector3(36, 10, 2)
-    one_move: Vector3 = Vector3(1.19, -1.275, -0.8075)
+    one_move: Vector3 = Vector3(1.0, -1.1, 0.25)
     one_handed: number = 0
 
     -- While nothing is aimed at, the muzzle is down, the stock still at the shoulder: both added to `hip`.
     ready_turn: Vector3 = Vector3(-15, 0, 0)
-    ready_move: Vector3 = Vector3(0, -0.087, -0.17)
+    ready_move: Vector3 = Vector3(0, -0.087, 0.04)
 
     -- The same with no enemy near: close before the chest, slanting to the left hip.
     easy_turn: Vector3 = Vector3(-52, 42, 14)
@@ -501,6 +501,7 @@ pub fn handle[G: Walls](
     if walk.there {
         let pushed = rifle.hold.climb.at + rifle.hold.rest
         body.pushed = math.rad(pushed.X)
+        body.lifted = math.rad(rifle.hold.rest.Y)
         body.yaw = body.held(walk.yaw + body.pushed, walking)
         body.pitch = math.clamp(walk.pitch + math.rad(pushed.Y), -STEEP, STEEP)
     }
@@ -1216,12 +1217,14 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
 
     let off = hold.off.at * (1 - calm)
 
+    let ground = CFrame(feet ?? body.at) * CFrame.Angles(0, body.yaw, 0)
+
+    -- In one hand on the way down or up, its stock hangs low, and never in the earth.
     if on_arm < 0.001 {
-        return held + off
+        return if body.prone > 0 { held.Lerp(over_ground(held, ground.Y), math.clamp(single * 4, 0, 1)) + off } else { held + off }
     }
 
     -- On the elbows it lies across the hands, and on the way there it goes round the knee.
-    let ground = CFrame(feet ?? body.at) * CFrame.Angles(0, body.yaw, 0)
     let there = ground * across_hands(body.crawl(hold.lean.at), crawled(body, hold), hold.across.at.X) * MIDDLE
     let goes = held.Lerp(there, on_arm) + ground.VectorToWorldSpace(Vector3(0.1, -0.25, -0.13)) * math.sin(on_arm * math.pi)
     over_ground(goes, ground.Y) + off

@@ -7,6 +7,7 @@ mod float;
 mod frame;
 mod lua;
 mod made_of;
+mod near;
 mod overdue;
 
 use std::ffi::{CStr, c_int, c_void};
@@ -580,15 +581,36 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"unit", unit_of),
     ];
     unsafe {
-        lua_createtable(l, 0, ALL.len() as c_int);
-        for (name, f) in ALL {
-            lua_pushcclosurek(l, *f, name.as_ptr(), 0, std::ptr::null());
-            lua_rawsetfield(l, -2, name.as_ptr());
-        }
+        let named = |all: &[(&CStr, Function)]| {
+            lua_createtable(l, 0, all.len() as c_int);
+            for (name, f) in all {
+                lua_pushcclosurek(l, *f, name.as_ptr(), 0, std::ptr::null());
+                lua_rawsetfield(l, -2, name.as_ptr());
+            }
+        };
+        named(ALL);
+        named(near::ALL);
+        lua_rawsetfield(l, -2, c"near".as_ptr());
         let made_of = format!("{:x}\0", made_of::MADE_OF);
         lua_pushstring(l, made_of.as_ptr().cast());
         lua_rawsetfield(l, -2, c"made_of".as_ptr());
         lua_setfield(l, GLOBAL_TABLE, c"rivet_native".as_ptr());
         overdue::watch(l);
+        small_is_zero();
+    }
+}
+
+/// Roblox works out what is too small for a number's usual form (below 2e-308,
+/// or 1e-38 in 32 bits) as 0: `1e-310 * 3 == 0`. One that is only read or
+/// compared keeps its value. A processor by Intel or AMD does so by itself
+/// once it is told; one by ARM would also read such a number as 0, and so does
+/// Windows when it makes a number of a text. There it stays as it is.
+unsafe fn small_is_zero() {
+    #[cfg(all(target_arch = "x86_64", not(windows)))]
+    unsafe {
+        let mut mode = 0u32;
+        std::arch::asm!("stmxcsr [{}]", in(reg) &mut mode, options(nostack, preserves_flags));
+        mode |= 1 << 15;
+        std::arch::asm!("ldmxcsr [{}]", in(reg) &mode, options(nostack, preserves_flags, readonly));
     }
 }

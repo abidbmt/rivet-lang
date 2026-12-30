@@ -221,8 +221,16 @@ return function(S, I)
 			return key, if id ~= nil then `rbxassetid://{id}` else v
 		end
 	end
-	-- A truss is two studs thick, whatever it is given, and as long as its longest side, 512 at most.
+	-- A truss is two studs thick, whatever it is given, and as long as its longest side, 512 at most. With two sides of
+	-- two studs, the third is its length, however short.
 	function set.TrussPart_Size(_, _, v: vector)
+		if v.y == 2 and v.z == 2 then
+			return "Size", vector.create(math.clamp(v.x, 0.001, 512), 2, 2)
+		elseif v.x == 2 and v.z == 2 then
+			return "Size", vector.create(2, math.clamp(v.y, 0.001, 512), 2)
+		elseif v.x == 2 and v.y == 2 then
+			return "Size", vector.create(2, 2, math.clamp(v.z, 0.001, 512))
+		end
 		local x, y, z = math.clamp(v.x, 2, 512), math.clamp(v.y, 2, 512), math.clamp(v.z, 2, 512)
 		if v.x >= v.y and v.x >= v.z then
 			return "Size", vector.create(x, 2, 2)
@@ -230,6 +238,45 @@ return function(S, I)
 			return "Size", vector.create(2, y, 2)
 		end
 		return "Size", vector.create(2, 2, z)
+	end
+
+	---------------------------------------------------------------------------
+	-- Wires
+	---------------------------------------------------------------------------
+
+	-- Where sound goes in, and where it comes out.
+	local SPEAKERS = "BackLeft BackRight Center Left Right Sub SurroundLeft SurroundRight"
+	local PINS_IN = { AudioChannelMixer = `Input {SPEAKERS}`, AudioCompressor = "Input Sidechain" }
+	local PINS_OUT = { AudioChannelSplitter = `Output {SPEAKERS}` }
+	for name in string.gmatch("Chorus Compressor Distortion Echo Equalizer Fader Filter Flanger Gate Limiter PitchShifter Reverb Tremolo", "%a+") do
+		PINS_IN[`Audio{name}`], PINS_OUT[`Audio{name}`] = PINS_IN[`Audio{name}`] or "Input", "Output"
+	end
+	for name in string.gmatch("AudioAnalyzer AudioChannelSplitter AudioDeviceOutput AudioEmitter AudioRecorder AudioSpeechToText AudioStreamReader VideoDisplay", "%a+") do
+		PINS_IN[name] = "Input"
+	end
+	for name in string.gmatch("AudioChannelMixer AudioDeviceInput AudioListener AudioPlayer AudioStreamWriter AudioTextToSpeech AudioWindSynthesizer VideoPlayer", "%a+") do
+		PINS_OUT[name] = "Output"
+	end
+	-- Connected as soon as both ends and their pins are there, and no sound goes in a circle.
+	function get.Wire_Connected(i, r)
+		local from, to = kept(r, "SourceInstance"), kept(r, "TargetInstance")
+		if from == nil or to == nil or from == to then
+			return false
+		end
+		local out, into = PINS_OUT[rec[from].class.name], PINS_IN[rec[to].class.name]
+		if out == nil or into == nil then
+			return false
+		elseif table.find(string.split(out, " "), I.get(i, r, "SourceName")) == nil or table.find(string.split(into, " "), I.get(i, r, "TargetName")) == nil then
+			return false
+		end
+		-- Only one that sound comes out of again can be part of a circle.
+		if PINS_OUT[rec[to].class.name] ~= nil and PINS_IN[rec[from].class.name] ~= nil then
+			gap("can't say whether a `Wire` between two that sound goes through is connected: that hangs on whether it closes a circle")
+		end
+		return true
+	end
+	for _, key in { "SourceInstance", "TargetInstance", "SourceName", "TargetName" } do
+		W.tells[`Wire_{key}`] = `Connected Connected {key}`
 	end
 
 	---------------------------------------------------------------------------
@@ -415,13 +462,24 @@ return function(S, I)
 		end,
 	}
 	-- Turned so that one of its ways is `v`: `X` when given `Axis`, `Y` when given `SecondaryAxis`. The other keeps as near
-	-- as it can to where it was.
+	-- as it can to where it was. One with no length turns nothing, nor a `SecondaryAxis` that lies on the `Axis`; an `Axis`
+	-- that lies where the `SecondaryAxis` was leaves `Z` where it was.
 	local function on_axis(at, key: string, v: vector)
-		local x, y = if key == "Axis" then v else at.RightVector, if key == "Axis" then at.UpVector else v
-		x = vector.normalize(x)
-		y -= x * vector.dot(x, y)
-		if not (vector.magnitude(x) > 0.5) or vector.magnitude(y) < 1e-4 then
-			gap(`can't say how an attachment lies with this \`{key}\``)
+		if key == "Axis" then
+			if vector.magnitude(v) < f32(1e-4) then
+				return nil
+			end
+			local x, y = vector.normalize(v), at.UpVector
+			y -= x * vector.dot(x, y)
+			if vector.magnitude(y) < 1e-4 then
+				y = vector.cross(-at.LookVector, x)
+			end
+			return CFrame.fromMatrix(at.Position, x, vector.normalize(y))
+		end
+		local x = at.RightVector
+		local y = v - x * vector.dot(x, v)
+		if vector.magnitude(vector.cross(x, v)) < f32(1e-4) then
+			return nil
 		end
 		return CFrame.fromMatrix(at.Position, x, vector.normalize(y))
 	end
@@ -442,10 +500,12 @@ return function(S, I)
 		end
 		W.kept["Attachment_" .. key], W.kept["Attachment_World" .. key] = "CFrame", "CFrame"
 		set["Attachment_" .. key] = function(_, r, v)
-			return "CFrame", made(at_of(r), v)
+			local now = made(at_of(r), v)
+			return if now ~= nil then "CFrame" else nil, now
 		end
 		set["Attachment_World" .. key] = function(_, r, v)
-			return "CFrame", I.under(r.parent):Inverse() * made(world(r), v)
+			local now = made(world(r), v)
+			return if now ~= nil then "CFrame" else nil, now and I.under(r.parent):Inverse() * now
 		end
 	end
 	function get.Attachment_CFrame(_, r)
@@ -460,6 +520,13 @@ return function(S, I)
 		return "CFrame", I.under(r.parent):Inverse() * v
 	end
 
+	-- An angle that is nearly the one it has changes nothing: 2 degrees for the old `Motor`, and more the larger it is.
+	function set.Motor_DesiredAngle(_, r, v: number)
+		local was = kept(r, "DesiredAngle") or 0
+		local off = math.abs(f32(v) - was)
+		local stays = if r.class.is.Motor6D then f32(off) < f32(0.001) else off <= math.rad(2) * (1 + math.abs(v))
+		return if stays then nil else "DesiredAngle", f32(v)
+	end
 	-- Over 10 it stays as it was.
 	function set.HandleAdornment_ZIndex(_, _, v)
 		v = if math.abs(v) < 2147483648 then (if v < 0 then math.ceil(v) else math.floor(v)) else -2147483648
@@ -683,6 +750,83 @@ return function(S, I)
 	end
 	function get.Sound_IsPlaying(i, r)
 		return I.get(i, r, "Playing")
+	end
+	function get.StyleRule_SelectorError()
+		gap("can't say `StyleRule.SelectorError`: it reads no selector")
+	end
+	-- With something to play it is there at once here, and a second long.
+	function get.AudioPlayer_IsReady(i, r)
+		return I.get(i, r, "Asset") ~= ""
+	end
+	function get.AudioPlayer_TimeLength(i, r)
+		return if I.get(i, r, "Asset") ~= "" then 1 else 0
+	end
+	function get.AudioTextToSpeech_TimeLength(i, r)
+		return if I.get(i, r, "Text") ~= "" then 1 else 0
+	end
+	-- What it feels is Roblox's physics.
+	for _, key in { "SensedPart", "HitFrame", "HitNormal", "SensedMaterial" } do
+		get[`ControllerPartSensor_{key}`] = function(i, r)
+			if in_world(i) then
+				gap(`runs no physics, so it can't say \`ControllerPartSensor.{key}\``)
+			end
+			local _, value = S.values.start(r.class, key)
+			return value
+		end
+	end
+	-- Written on a server it stays as it is.
+	function set.GuiService_CoreGuiNavigationEnabled(_, r, v)
+		return if r.side == I.server then nil else "CoreGuiNavigationEnabled", v
+	end
+	-- Also before it ever played.
+	function get.Sound_IsPaused(i, r)
+		return not I.get(i, r, "Playing")
+	end
+	-- Roblox works it out by itself from the legs of a body with Roblox's own joints, over what a game wrote.
+	function get.Humanoid_HipHeight(i, r)
+		if in_world(i) and I.get(i, r, "AutomaticScalingEnabled") and I.get(i, r, "RigType").Name == "R15" and r.parent ~= nil then
+			local torso = I.methods.FindFirstChild(r.parent, "LowerTorso")
+			if torso ~= nil and I.methods.FindFirstChild(torso, "RootRigAttachment") ~= nil then
+				gap("can't say a `Humanoid.HipHeight` that Roblox works out from the legs: switch `AutomaticScalingEnabled` off to set it")
+			end
+		end
+		return kept(r, "HipHeight") or 0
+	end
+	-- A place that is none, or endless, changes nothing.
+	local function a_place(key: string)
+		return function(_, r, v)
+			local sum = v.X + v.Y + v.Z
+			return if sum * 0 == 0 then key else nil, v
+		end
+	end
+	set.Camera_CFrame, set.Camera_CoordinateFrame = a_place("CFrame"), a_place("CFrame")
+	function set.SoundService_ListenerObject(_, _, v)
+		if v ~= nil and not (v:IsA("PVInstance") or v:IsA("Attachment") or v:IsA("Camera")) then
+			fail("SoundService.ListenerObject value given does not have a location")
+		end
+		return "ListenerObject", v
+	end
+	function set.BasePart_CollisionGroup(_, _, v: string)
+		return "CollisionGroup", string.sub(v, 1, 100)
+	end
+	for _, name in { "TextLabel_LocalizedText", "TextButton_LocalizedText", "UIGridLayout_AbsoluteCellCount" } do
+		get[name] = function(i, r)
+			local class, key = string.match(name, "(%w+)_(%w+)")
+			return if in_world(i) then gap(`can't read \`{class}.{key}\` of one that stands in the game`) else kept(r, key) or select(2, S.values.start(r.class, key))
+		end
+	end
+	-- Roblox takes it without a word, and the camera goes on seeing in perspective.
+	function set.Camera_ProjectionType() end
+	-- The nearer one wins.
+	function set.StarterPlayer_CameraMaxZoomDistance(i, r, v: number)
+		return "CameraMaxZoomDistance", math.max(f32(v), kept(r, "CameraMinZoomDistance") or -math.huge)
+	end
+	function set.StarterPlayer_CameraMinZoomDistance(i, r, v: number)
+		return "CameraMinZoomDistance", math.min(f32(v), kept(r, "CameraMaxZoomDistance") or math.huge)
+	end
+	-- One that Roblox newly has, and doesn't take here.
+	function set.UIPageLayout_EasingStyle(_, _, v)
+		return if v.Value <= 10 then "EasingStyle" else nil, v
 	end
 	-- Kept in radians, as a number of 32 bits.
 	function set.Camera_FieldOfView(_, _, v: number)

@@ -152,14 +152,9 @@ pub var bots: [Bot] = []
 -- The number of the last team that left a wall.
 var teams = 1
 
--- Worked out once, as the server starts, with the way from everywhere to each cover: it takes longer than a step has.
+-- Worked out once, as the server starts: it takes longer than a step has. The way from everywhere to one spot is worked out
+-- when the first bot goes there. That is under a millisecond, and for all of them it was half a second of each start.
 let ways = ways_of(field)
-
-for (goal, spot) in ways.spots.enumerate() {
-    if spot.cover != nil {
-        ways.toward(goal, goal)
-    }
-}
 
 var luck = Random.new()
 

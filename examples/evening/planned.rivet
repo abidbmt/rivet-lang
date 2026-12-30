@@ -124,6 +124,9 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
     var met: number? = nil
     var decided: number? = nil
     var climbs = 0
+
+    -- How long two of them have stood in each other without a break. Who goes by another at a corner takes under a second.
+    let together: [string: int] = [:]
     var inside = 0
     var open = 0
     let on_wall: [int: bool] = [:]
@@ -159,19 +162,19 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
             }
 
             for j in 1..i - 1 {
-                if (stands(men[j]) - stands(man)).Magnitude < 0.5 * METRE {
-                    inside += 1
-                }
+                let pair = "{men[j].id} {man.id}"
+                together[pair] = if (stands(men[j]) - stands(man)).Magnitude < 0.5 * METRE { (together[pair] ?? 0) + 1 } else { 0 }
+                inside = math.max(inside, together[pair]!)
             }
         }
     }
 
-    print("a plan after {decided! - met!} seconds, {climbs} climbs, {inside / 10} s in a mate, {open / 10} s in the open")
+    print("a plan after {decided! - met!} seconds, {climbs} climbs, at most {inside / 10} s in the same mate, {open / 10} s in the open")
     print(said.join("\n"))
     expect(decided! - met! < 5)
     expect(says_one(said, "round them by the"))
     expect(climbs == 0)
-    expect(inside < 20)
+    expect(inside < 12)
     expect(open < 50)
 }
 

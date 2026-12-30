@@ -6,6 +6,7 @@
 | `land.py` | A pull request merged once its checks pass. One that changes no page says in its text what it learned, and where that is written: `Learned: <what>, <page>`, or `Learned: nothing`. Each says who other than its maker looked at it and what they found, `Checked by: <who, what>`, or `Only I checked this` |
 | `needed.sh` | Whether a pull request can touch what one part of GitHub's checks reads; a game or a page skips the others |
 | `kept.sh` | The built compiler, kept from one run of GitHub's checks to the next, so a run builds only what changed |
+| `at-once.sh` | Builds test programs of the compiler and runs several at once, each with how long it took: `cd compiler && sh ../tools/at-once.sh 3 --test place --test docs`. GitHub's checks use it |
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
 | `lines.py` | One sentence on each line in `language.md` and `docs/style.md`, so that a search gives back one sentence. Run it after a change to either; a line of prose over 400 characters fails `cargo test --test format` |
 | `known.py` | What our pages already say about something, the owner's agreements first: `python3 tools/known.py complaint taken down`. Asked before you answer or begin. A question whose answer stood in a page and wasn't found goes into its list `ASKED`, which `--check` tries in `lint` |

@@ -20,7 +20,7 @@ use rivet.person.{Stance}
 use rivet.skeleton.{BELLY_AT, CHEST_AT, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, bent}
 use rivet.spring.{eased}
 use rivet.upper.{Crawl, Way, crawls}
-use rivet.walk.{Ground, ahead_of, right_of}
+use rivet.walk.{Ground, ahead_of, right_of, shorter}
 
 -- How high the joints are over the ground they lie on, in studs.
 let HIPS_LIE = 0.46
@@ -95,6 +95,9 @@ fn clear_to[G: Ground](ground: G, from: Vector3, to: Vector3, round: number, fee
     if free < 0.02 { 0 } else { free }
 }
 
+-- How far who lies still has the left shoulder ahead of the right one, in radians: its hand is far out on the rifle.
+let SLANTS = 0.3
+
 -- How the chest and the hips of who lies are turned, from how they were on the knee. `head` is where the head is.
 pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hips: CFrame, crawl: Crawl, on_elbows: number) -> (CFrame, CFrame) {
     let near = body.near
@@ -108,12 +111,13 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
     let tilt = math.asin(math.clamp((neck.Y - low) / BACK, -0.75, 0.75))
 
     -- The shoulders go half of the way after the look, and the hips a little. In a crawl both roll over what bears.
-    let off = near.body.yaw - near.body.along
+    let off = shorter(near.body.yaw - near.body.along)
+    let swings = off * 0.5 - SLANTS * (1 - on_elbows)
     let rolls = math.sin(phase) * on_elbows
 
     -- Beside a wall the hips stay with the legs, which have their room.
-    let hips_go = |share: number| Vector3(neck.X, body.feet.Y, neck.Z) - ahead_of(near.body.along + off * share) * BACK
-    var follows = 0.5
+    let hips_go = |share: number| Vector3(neck.X, body.feet.Y, neck.Z) - ahead_of(near.body.along + swings * share) * BACK
+    var follows = 1.0
 
     if in_wall(ground, hips_go(follows), HIPS_ROUND, body.feet) {
         var least = 0.0
@@ -138,7 +142,7 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
     let over = BACK_OVER.at(near.body.prone)
     let sways = 0.12 * rolls
     let hips_roll = math.lerp(-0.14 * rolls, 0.24 * math.cos(phase - 0.3), on_elbows)
-    (chest.Rotation.Lerp(flat(off * follows + sways, 0.05, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.05, hips_roll), over))
+    (chest.Rotation.Lerp(flat(swings * follows + sways, 0.25, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.35, hips_roll), over))
 }
 
 -- A leg on the ground: the knee, the ankle and the foot. `from` is the foot's ankle on the knee.

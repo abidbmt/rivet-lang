@@ -28,6 +28,7 @@ OR_SAYS_SO = [
 HEADED = [
     "wakes", "instances", "tweens", "library", "values", "letters", "pivots", "screens", "services", "odd", "clones",
     "clocks", "chance", "daily", "shops", "turns", "fights", "numbers", "kinds", "nearest", "rigs", "ends", "places",
+    "edges",
 ]
 OR_SAYS_SO += HEADED
 # And in these the last digit of a number may be off by one.

@@ -188,6 +188,8 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 			return '{"m":null,"t":"numeric","v":"nan"}'
 		elseif math.abs(v) == math.huge then
 			return if v > 0 then '{"m":null,"t":"numeric","v":"inf"}' else '{"m":null,"t":"numeric","v":"-inf"}'
+		elseif v ~= 0 and math.abs(v) < 2.2250738585072014e-308 then
+			return tostring(v) -- too small to work with: it would come out as 0
 		elseif v % 1 == 0 and math.abs(v) < 9007199254740992 then
 			return if v == 0 and 1 / v < 0 then "-0" else string.format("%d", v)
 		end
@@ -217,7 +219,7 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 			fail("Can't convert to JSON")
 		end
 		return '"' .. string.gsub(s, '[%z\1-\31"\\]', function(c)
-			return OUT[c] or string.format("\\u%04x", string.byte(c))
+			return OUT[c] or string.format("\\u%04X", string.byte(c))
 		end) .. '"'
 	end
 	local function base64(b: buffer): string
@@ -242,7 +244,7 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 		return if math.abs(key) >= 9223372036854775808 then "-9223372036854775808" else string.format("%d", if key < 0 then math.ceil(key) else math.floor(key))
 	end
 	-- A table with anything at 1, and as far as Luau counts it, is a list, and what else is in it is left out.
-	local function encode(v: any, inside: { [any]: boolean }): string
+	local function encode(v: any, inside: { [any]: boolean }, deep: number): string
 		local t = type(v)
 		if t == "string" then
 			return text_of(v)
@@ -254,6 +256,8 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 			return `\{"m":null,"t":"buffer","base64":"{base64(v)}"}`
 		elseif typeof(v) ~= "table" then
 			return "null" -- whatever JSON has no word for
+		elseif deep > 300 then
+			fail("Max lua stack size reached")
 		elseif inside[v] then
 			fail("tables cannot be cyclic")
 		end
@@ -261,11 +265,15 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 		local parts, list = {}, #v > 0
 		if list then
 			for k = 1, #v do
-				table.insert(parts, encode(v[k], inside))
+				table.insert(parts, encode(v[k], inside, deep + 1))
 			end
 		else
 			for key, item in v do
-				table.insert(parts, `{text_of(named(key))}:{encode(item, inside)}`)
+				local its = named(key)
+				if next(v) == nil then
+					fail("invalid key to 'next'") -- its name emptied the table
+				end
+				table.insert(parts, `{text_of(its)}:{encode(item, inside, deep + 1)}`)
 			end
 		end
 		inside[v] = nil
@@ -284,25 +292,33 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 		return out
 	end
 
-	-- What Roblox writes for a number JSON has none for, and for a buffer.
-	local function meant(v: any): any
+	-- What Roblox writes for a number JSON has none for, and for a buffer: an object whose first `m` is null. Of a name that
+	-- stands there twice the first one counts.
+	local function meant(v: { [string]: any }): any
 		if v.t == "numeric" then
 			return if v.v == "nan" then -(0 / 0) elseif v.v == "inf" then math.huge elseif v.v == "-inf" then -math.huge else fail("Unknown numeric value")
-		elseif v.t == "buffer" and type(v.base64) == "string" then
-			local bytes, held, bits = {}, 0, 0
-			for c in string.gmatch(v.base64, "[^=]") do
-				held = held * 64 + string.find(BASE64, c, 1, true) - 1
-				bits += 6
-				if bits >= 8 then
-					bits -= 8
-					table.insert(bytes, string.char(held // 2 ^ bits))
-					held %= 2 ^ bits
-				end
-			end
-			return buffer.fromstring(table.concat(bytes))
+		elseif v.t ~= "buffer" then
+			return fail("Unknown engine type")
+		elseif type(v.base64) ~= "string" then
+			return fail("invalid buffer node")
 		end
-		return v
+		local four = #v.base64 // 4
+		if #v.base64 % 4 ~= 0 or string.find(v.base64, "^[%w+/]*=?=?$") == nil then
+			fail("invalid base64 data")
+		end
+		local bytes, held, bits = table.create(four * 3), 0, 0
+		for c in string.gmatch(v.base64, "[^=]") do
+			held = held * 64 + string.find(BASE64, c, 1, true) :: number - 1
+			bits += 6
+			if bits >= 8 then
+				bits -= 8
+				table.insert(bytes, string.char(held // 2 ^ bits))
+				held %= 2 ^ bits
+			end
+		end
+		return buffer.fromstring(table.concat(bytes))
 	end
+	local NONE = {}
 	local function decode(s: string): any
 		local at = 1
 		local function skip()
@@ -355,19 +371,25 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 				end
 			end
 		end
-		local function value(): any
+		-- Roblox first reads all of it, down to 1,024 in each other, and makes tables of it then, down to 400.
+		local too_deep = false
+		local function value(deep: number): any
 			skip()
 			local c = string.sub(s, at, at)
 			if c == '"' then
 				return text()
 			elseif c == "{" or c == "[" then
 				local out: any, close, items = {}, if c == "{" then "}" else "]", {}
-				local n, marked = 0, false
+				local n, first = 0, {}
 				at += 1
 				skip()
-				if string.sub(s, at, at) == close then
+				if deep > 1024 then
+					bad()
+				elseif string.sub(s, at, at) == close then
 					at += 1
 					return out
+				elseif deep > 400 then
+					too_deep = true
 				end
 				while true do
 					if c == "{" then
@@ -381,17 +403,22 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 							bad()
 						end
 						at += 1
-						out[key] = value()
-						marked = marked or key == "m" and out.m == nil
+						local it = value(deep + 1)
+						if it ~= nil then
+							out[key] = it -- a null leaves what stood there before
+						end
+						if first[key] == nil then
+							first[key] = if it == nil then NONE else it
+						end
 					else
 						n += 1
-						items[n] = value()
+						items[n] = value(deep + 1)
 					end
 					skip()
 					local d = string.sub(s, at, at)
 					at += 1
 					if d == close then
-						return if c == "[" then listed(items, n) elseif marked then meant(out) else out
+						return if c == "[" then listed(items, n) elseif first.m == NONE and not too_deep then meant(first) else out
 					elseif d ~= "," then
 						bad()
 					end
@@ -415,19 +442,21 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 			if math.abs(n) == math.huge then
 				bad()
 			end
-			return if n == 0 then 0 else n
+			return if n == 0 and part == "" and power == "" then 0 else n
 		end
-		local out = value()
+		local out = value(1)
 		skip()
 		if at <= #s then
 			bad()
+		elseif too_deep then
+			fail("WebParser conversion stack overflow")
 		end
 		return out
 	end
 
 	-- What a data store keeps of a value, which is what it gives back: a copy, or Roblox's error. `inside` is what the
 	-- error calls it when the fault is in a table, or empty for what `UpdateAsync` was given.
-	local CALLED = { CFrame = "CoordinateFrame", EnumItem = "token", ["function"] = "Function", BrickColor = "int", Rect = "Rect2D" }
+	local CALLED = { CFrame = "CoordinateFrame", EnumItem = "token", ["function"] = "Function", BrickColor = "int", Rect = "Rect2D", InstanceHandle = "InstanceRef" }
 	local function stored(v: any, said: string?): any
 		local above = {}
 		local function copied(x: any, name: string?): any
@@ -463,7 +492,7 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 			return out
 		end
 		local out = copied(v, said)
-		if (type(out) == "string" or type(out) == "table") and #encode(out, {}) > 4194304 then
+		if (type(out) == "string" or type(out) == "table") and #encode(out, {}, 1) > 4194304 then
 			error("105: Serialized value exceeds 4MB limit.", 0)
 		end
 		return out
@@ -471,7 +500,7 @@ return function(fail: (string) -> never, gap: (string) -> never, typeof: (any) -
 	return {
 		stored = stored,
 		encode = function(v: any): string
-			return encode(v, {})
+			return encode(v, {}, 1)
 		end,
 		decode = decode,
 	}
