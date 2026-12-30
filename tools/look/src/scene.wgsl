@@ -175,7 +175,7 @@ fn written(c: vec3f) -> vec3f {
 }
 
 fn sky_at(way: vec3f, blur: f32) -> vec3f {
-  return light_of(textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb);
+  return W.tune[4].x * light_of(textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb);
 }
 
 fn sky_on(n: vec3f) -> vec3f {

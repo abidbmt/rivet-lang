@@ -236,7 +236,7 @@ pub struct Drawer {
     /// The sky's sides, as small as the air needs them, how they look through the air, and for which air.
     sides: Vec<Vec<RgbaImage>>,
     aired: wgpu::Texture,
-    aired_for: Option<[f32; 5]>,
+    aired_for: Option<[f32; 6]>,
     pipes: Pipes,
     smooth: wgpu::Sampler,
     held: wgpu::Sampler,
@@ -476,6 +476,14 @@ fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
         5. * strong,
         wide.max(0.01),
     )
+}
+
+/// How much light the sky's pictures give. With the sun far below the horizon they are black, and so are the air and all that
+/// mirrors them: seen in the crypt, whose sun stands 66 degrees below. In the evening, 8 degrees above, they are whole.
+/// Between the two nobody has measured, so it fades from the horizon down to 12 degrees below, where a real sky is dark.
+fn by_day(scene: &Scene) -> f32 {
+    let high = scene.three("Sun", Vec3::Y).normalize().y;
+    (1. + high / 0.2).clamp(0., 1.)
 }
 
 impl Drawer {
@@ -921,7 +929,8 @@ impl Drawer {
         let color = linear(scene.three("Atmosphere.Color", Vec3::ONE));
         let haze = scene.number("Atmosphere.Haze", 0.);
         let glare = scene.number("Atmosphere.Glare", 0.);
-        let now = [color.x, color.y, color.z, haze, glare];
+        let day = by_day(scene);
+        let now = [color.x, color.y, color.z, haze, glare, day];
         if self.aired_for == Some(now) {
             return;
         }
@@ -938,7 +947,7 @@ impl Drawer {
                 0.
             };
             let glares = (0.5 * glare * there.sqrt()).exp();
-            (bare * darker).lerp(whole * color * tune.haze_light * glares, there)
+            (bare * darker).lerp(whole * color * tune.haze_light * glares, there) * day
         });
         for (m, dots) in steps.iter().enumerate() {
             let long = AIRED >> m;
@@ -1229,10 +1238,10 @@ impl Drawer {
                 Vec4::new(tune.sky_shown, tune.ground, tune.mirror, tune.spark),
                 Vec4::new(tune.air, 0., tune.haze, tune.haze_light),
                 Vec4::new(tune.covered, tune.lamps, tune.neon, 0.),
-                Vec4::new(0., 0., 0., tune.part),
+                Vec4::new(by_day(scene), 0., 0., tune.part),
                 Vec4::new(tune.bumps, ready.wide as f32, ready.high as f32, 0.),
             ],
-            around: self.around,
+            around: self.around.map(|a| a * by_day(scene)),
             ..ready.world
         };
         let mut grade = Grade {
