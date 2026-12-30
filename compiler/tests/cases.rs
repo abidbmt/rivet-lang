@@ -1167,7 +1167,7 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
         })
         .collect();
     let out = without_places(&rivet::standin::ask_file(&asks, &luau_binary()).unwrap());
-    if let Some(died) = out.lines().find(|l| l.starts_with(rivet::standin::DIED)) {
+    if let Some(died) = out.lines().find(|l| l.starts_with(rivet::tests::DIED)) {
         return vec![format!("{name}: {died}")];
     }
     let ours: std::collections::HashMap<&str, &str> =

@@ -393,7 +393,7 @@ main.rivet:2:1: error[read-only]: `lives` is a `let`, which never changes
 
 Make it with `var` where it is declared. A struct, list or map named with `let` can still change what it holds; only the name can't be set again.
 
-The same for a property Roblox lets you read but not set, such as `Part.Mass`.
+The same for a property Roblox lets you read but not set, such as `Part.Mass`, and for a name that Roblox or Rivet gives, such as `workspace` or `math`.
 
 ## `needs-type`: a value whose type Rivet can't tell
 

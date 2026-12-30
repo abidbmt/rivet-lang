@@ -1063,16 +1063,8 @@ fn ran(luau: &mut Command, dir: &Path) -> Result<String, String> {
         .current_dir(dir)
         .output()
         .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-    let mut said = crate::tests::printed(&out);
-    // An error of the script's ends Luau with 1. Anything else is Luau's own end, and what it hadn't printed is lost.
-    if !out.status.success() && out.status.code() != Some(1) {
-        said += &format!("\n{DIED}: {}\n", out.status);
-    }
-    Ok(said)
+    Ok(crate::tests::printed(&out))
 }
-
-/// What `ask_file` says where the Luau program itself came to an end.
-pub const DIED: &str = "Luau itself stopped here";
 
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
