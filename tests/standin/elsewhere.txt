@@ -1,11 +1,14 @@
 What plain Luau answers otherwise on macOS or Windows than on Linux with an Intel or AMD processor, which is what Roblox's servers are. Only there these questions aren't compared; on Linux they are. The file, the question and why. Found on GitHub's computers on 2026-12-29.
 
+bent :: a model by its pivot, tiny :: a number too small for its usual form is worked out as it is, not as 0
+bent :: a motor, tiny :: a number too small for its usual form is worked out as it is, not as 0
+bent :: a weld, tiny :: a number too small for its usual form is worked out as it is, not as 0
 daily :: text: os.date Z :: the system's name for the time zone
 edges :: too small :: a number too small for its usual form is worked out as it is, not as 0 (`small_is_zero` in `compiler/stand/src/lib.rs` says why)
 games :: os.date a :: the system's name for the time zone
 json :: save not a number :: how "not a number" is printed
-json :: steps :: the last digit of 1e23
 json :: steps 1.5 :: the last digit of 1.5e23
+json :: steps :: the last digit of 1e23
 kinds :: indexes: index -nan :: how "not a number" is printed, and the question has it in its name
 kinds :: names: service -nan :: how "not a number" is printed, and the question has it in its name
 kinds :: names: tag -nan :: how "not a number" is printed, and the question has it in its name
@@ -16,5 +19,6 @@ library :: luau: math deg rad pi :: how "not a number" is printed
 library :: luau: math log exp :: how "not a number" is printed
 library :: luau: os.date more :: the system's name for the time zone
 library :: luau: tostring -nan :: how "not a number" is printed, and the question has it in its name
+reasons :: r62 format nan :: how "not a number" is printed
 types :: tween info :: how "not a number" is printed
 wakes :: for again: bent: ortho :: how "not a number" is printed

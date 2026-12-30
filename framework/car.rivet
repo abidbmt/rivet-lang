@@ -1119,6 +1119,27 @@ fn push_loose(touch: CarTouch, part: BasePart) {
     part.ApplyImpulseAtPosition((touch.normal * touch.push + touch.rub) * (-METRE / MASS), touch.at * METRE)
 }
 
+-- Where a hull touches a part, as the hull sees it. Of two faces, or an edge along a face, Roblox tells of one end alone:
+-- pushed there, a car that met a post stood on its roof. Along each side of the hull that lies in what it touches this
+-- takes the middle of what both have there, and half of each a few degrees on.
+fn middle_of_touch(hull: CFrame, half: Vector3, part: BasePart, hit: RaycastResult) -> Vector3 {
+    let corner: Vector3 = hull.PointToObjectSpace(hit.Position)
+
+    if part is Terrain {
+        return corner
+    }
+
+    let normal: Vector3 = hull.VectorToObjectSpace(hit.Normal)
+    let there: CFrame = hull.ToObjectSpace(part.CFrame)
+    let other = part.Size / 2
+    let reaches = (there.RightVector * other.X).Abs() + (there.UpVector * other.Y).Abs() + (there.LookVector * other.Z).Abs()
+    let low = (-half).Max(there.Position - reaches)
+    let high = half.Min(there.Position + reaches)
+    let middle = (low + high) / 2
+    let along = ((Vector3.one * 0.15 - normal.Abs()) / 0.1).Max(Vector3.zero).Min(Vector3.one)
+    corner + (middle - corner) * along
+}
+
 -- The world as Roblox has it: every part, wedge, mesh and terrain in the folders a game names. What stands loose in them
 -- is pushed on the server, by its own weight. Nothing a car is drawn with belongs in them, and nobody's character.
 pub struct Land: CarGround {
@@ -1204,9 +1225,9 @@ pub struct Land: CarGround {
 
         -- From where it touched as it grew to the same place on the whole hull.
         let grown = math.lerp(CORE, 1, math.min(hit.Distance / -LOOK.Y, 1))
-        let corner: Vector3 = at.PointToObjectSpace(hit.Position)
-        let place = at * (corner / grown)
         let part = hit.Instance
+        let corner = middle_of_touch(at, size * METRE * grown / 2, part, hit)
+        let place = at * (corner / grown)
         let touch = CarTouch(at: place / METRE, normal: hit.Normal, deep: (hit.Position - place).Dot(hit.Normal) / METRE)
 
         touch.late = not self.server
