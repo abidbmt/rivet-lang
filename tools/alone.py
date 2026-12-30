@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One thing of a game alone, moving and from its hard sides, in about half a minute.
+"""One thing of a game alone, moving and from its hard sides, in a minute or two.
 
     python3 tools/alone.py examples/farm                    what there is: each name, how many, how large the largest is
     python3 tools/alone.py examples/farm hedgea /tmp/hedge  `/tmp/hedge.jpg`, a sheet of eight views, and `/tmp/hedge.mp4`,

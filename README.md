@@ -29,7 +29,7 @@ Older evidence, the collection's studies among it, is in [the repository as it w
 
 ## Where the rest is found
 
-`rivet` is `compiler/target/release/rivet`, after `cd compiler && cargo build --release`. Its tests need Luau, once in each shell: `eval "$(sh tools/build-luau.sh)"`.
+`rivet` is `compiler/target/release/rivet`, after `cd compiler && cargo build --release`. Its tests need Luau, once in each shell: `eval "$(sh tools/build-luau.sh)"`. A machine that has built nothing yet needs [two things first](tools/CLAUDE.md#a-fresh-machine).
 
 | You need | How to find it |
 |---|---|
