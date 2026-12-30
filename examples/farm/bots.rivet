@@ -1552,7 +1552,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     let known = now.known
     let falls = bot.lies.runs() and man.near.body.prone < 1
 
-    if known == nil or not now.aims or not now.at_him or falls or hidden or bot.nerve.hurt.runs() or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
+    if numbers.fighting.calm or known == nil or not now.aims or not now.at_him or falls or hidden or bot.nerve.hurt.runs() or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
         bot.burst = 0
         return
     }

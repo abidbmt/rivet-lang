@@ -280,6 +280,14 @@ pub struct Hold {
     @sent(never)
     single: Spring = Spring()
 
+    -- Of who lies or gets up beside a wall: how far, in studs, it keeps the gun out of itself, and from 0 to 1 how much the
+    -- gun of who crawls against one lies across (X), and how much who lies still before one lays it down like that (Y).
+    @sent(never)
+    off: Spring = Spring()
+
+    @sent(never)
+    across: Spring = Spring()
+
     -- From 0 to 1: how far the muzzle is up from the ready (X), and for how many seconds more it stays there.
     @sent(never)
     level: Spring = Spring()
@@ -706,13 +714,55 @@ let NO_ROOM = 14
 -- How much further up it has to go for who lies, in degrees.
 let LIES_UP = 9
 
--- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder.
-pub fn pushed_up[G: Walls](ground: G, body: Walker, how: Handling) -> number {
+-- How far the barrel is under the eye, in studs: at the shoulder, and behind the sight. And how much further than just over
+-- the edge the muzzle goes, in degrees.
+let BORE = 0.5
+let BORE_AIMED = 0.26
+let OVER_EDGE = 3
+
+-- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder, or lies over the edge.
+-- `aims` is how much it is behind the sight, 0 to 1.
+pub fn pushed_up[G: Walls](ground: G, body: Walker, how: Handling, aims: number) -> number {
     let gun = how.gun
     let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
     let look = ahead_of(body.yaw) * math.cos(body.pitch) + Vector3(0, math.sin(body.pitch), 0)
-    let in_the_way = gun.reaches * (1 - ground.free(eye, eye + look * gun.reaches))
-    let up = math.deg(math.acos(math.clamp((gun.room - in_the_way) / gun.long, 0, 1)))
+    let free = ground.free(eye, eye + look * gun.reaches)
+
+    if free >= 1 {
+        return 0
+    }
+
+    -- What counts is the room ahead, also for who looks down: there it may fit as it is.
+    let in_the_way = gun.reaches * (1 - free * math.cos(body.pitch))
+    let steep = math.deg(math.acos(math.clamp((gun.room - in_the_way) / gun.long, 0, 1)))
+    let down = math.min(math.deg(body.pitch), 0)
+    let up = if steep <= -down { 0.0 } else { steep - down }
+
+    if up > 0.5 and body.prone == 0 {
+        -- Over a low wall it only goes up as far as the edge asks for.
+        let clears = |turn: number| {
+            let from = eye + Vector3(0, gun.up_move.Y * turn / 90 - math.lerp(BORE, BORE_AIMED, aims), 0)
+            let pitch = body.pitch + math.rad(turn)
+            let way = ahead_of(body.yaw) * math.cos(pitch) + Vector3(0, math.sin(pitch), 0)
+            ground.free(from, from + way * gun.reaches) >= 1
+        }
+
+        if clears(up) {
+            var (low, high) = (0.0, up)
+
+            for _ in 1..5 {
+                let middle = (low + high) / 2
+
+                if clears(middle) {
+                    high = middle
+                } else {
+                    low = middle
+                }
+            }
+
+            return math.min(high + OVER_EDGE * (1 - aims), up)
+        }
+    }
 
     -- On the elbows the shoulder gives way less.
     up + LIES_UP * body.prone * math.min(up / LIES_UP / 2, 1)
@@ -753,7 +803,7 @@ pub fn carried[G: Walls](
     }
 
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
-    let wall = if climbing { 0 } else { pushed_up(ground, body, how) }
+    let wall = if climbing { 0 } else { pushed_up(ground, body, how, if hands.aim { 1 } else { 0 }) }
     let ready = arms.grip is .Ready and not low
     let aims = ready and hands.aim and wall < NO_ROOM
     let answer = aiming.raise + 2 * body.crouch - aiming.raise_tired * tired
@@ -810,7 +860,53 @@ pub fn carried[G: Walls](
     hold.still = math.lerp(still, hold.still, math.exp(-dt * if holds { 1.6 } else { 4 }))
     hold.breath = (hold.breath + dt * (1.5 + 2.3 * tired) * (1 - hold.still)) % (TAU * 100)
     hold.drift += dt
+    keep_out(ground, hold, body, arms, how, dt)
     hold
+}
+
+-- How far a crawling gun reaches ahead of the eye, in metres, and from where on it begins to turn across.
+let CRAWLS_LONG = 0.85
+let CRAWLS_SHORT = 0.45
+
+-- And of who lies still: from so near on, and nearer, no muzzle has room to go up before the face.
+let LIES_NEAR = 0.6
+let LIES_AT = 0.42
+
+-- How far a wall moves the gun at most, in studs, and how far off it the gun stays.
+let MOST_OFF = 1.6
+let CLEAR_OF = 0.12
+
+-- No gun is in a wall beside or ahead of who lies or gets up: what would be in it is moved out of it.
+pub fn keep_out[G: Walls](ground: G, hold: Hold, body: Walker, arms: Arms, how: Handling, dt: number) {
+    if body.prone == 0 {
+        hold.off = settled(hold.off, 14, 1, Vector3.zero, dt)
+        hold.across = settled(hold.across, 14, 1, Vector3.zero, dt)
+        return
+    }
+
+    let eye = eye_frame(body, hold, body.feet(how.walking), body.yaw, body.pitch, how.walking)
+    let aim = math.clamp(hold.carry.at.X, 0, 1)
+    let gun = gun_at(eye, body, arms, hold, 0, how) - hold.off.at * (1 - aim)
+    let from = Vector3(eye.Position.X, body.at.Y + 0.25 * METRE, eye.Position.Z)
+    let ahead = CRAWLS_LONG * ground.free(from, from + ahead_of(body.yaw) * (CRAWLS_LONG * METRE))
+    let across = math.clamp((CRAWLS_LONG - ahead) / (CRAWLS_LONG - CRAWLS_SHORT), 0, 1)
+    let laid = eased(math.clamp((LIES_NEAR - ahead) / (LIES_NEAR - LIES_AT), 0, 1))
+    var off = Vector3.zero
+
+    -- The muzzle, the front hand, and the elbow beside the grip.
+    for part in [how.gun.muzzle, Vector3(0, 0.3, -0.6), Vector3(0.25, 0.1, 0.5)] {
+        let place = gun * part
+        let inner = Vector3(eye.Position.X, place.Y, eye.Position.Z)
+        let way = place - inner
+        let deep = way.Magnitude * (1 - ground.free(inner, place + way.Unit * CLEAR_OF)) + 0.0
+
+        if deep > off.Magnitude {
+            off = way.Unit * -math.min(deep + CLEAR_OF, MOST_OFF)
+        }
+    }
+
+    hold.off = settled(hold.off, 22, 1, off, dt)
+    hold.across = settled(hold.across, 14, 1, Vector3(across, laid, 0), dt)
 }
 
 -- The muzzle comes up at once for a shot, with the gun on the way to the eye, and for the most part while the hands work.
@@ -1116,17 +1212,19 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
     let sight = CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens))
     let roll = CFrame(gun.lens) * turned(Vector3(0, 0, -hang.X * 40)) * CFrame(-gun.lens)
     let held = before(eye, rests) * CFrame(move) * hip.Lerp(sight, aim) * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder) * roll
-    let on_arm = math.clamp(single, 0, 1) * gun_down(body.prone) * aiming.weight
+    let on_arm = math.clamp(math.max(single, hold.across.at.Y * (1 - calm)), 0, 1) * gun_down(body.prone) * aiming.weight
+
+    let off = hold.off.at * (1 - calm)
 
     if on_arm < 0.001 {
-        return held
+        return held + off
     }
 
     -- On the elbows it lies across the hands, and on the way there it goes round the knee.
     let ground = CFrame(feet ?? body.at) * CFrame.Angles(0, body.yaw, 0)
-    let there = ground * across_hands(body.crawl(hold.lean.at), crawled(body, hold)) * MIDDLE
+    let there = ground * across_hands(body.crawl(hold.lean.at), crawled(body, hold), hold.across.at.X) * MIDDLE
     let goes = held.Lerp(there, on_arm) + ground.VectorToWorldSpace(Vector3(0.1, -0.25, -0.13)) * math.sin(on_arm * math.pi)
-    over_ground(goes, ground.Y)
+    over_ground(goes, ground.Y) + off
 }
 
 -- Where the gun would lie, for an eye there, if nothing moved it but the way to the sight and back. The shoulders stay

@@ -21,7 +21,7 @@ use rivet.prone.{leg_down, trunk}
 use rivet.feet.{Feet, HIPS, forth, goes_back, lands_ahead, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
-use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, hung, lower, on_elbows, smooth, under}
+use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, hung, lower, on_elbows, tall_of, smooth, under}
 use rivet.rifle.{bows}
 use rivet.walk.{Ground}
 use rivet.skeleton.{ANKLE_AT, BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
@@ -107,7 +107,7 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     let down = eased(near.body.crouch)
     let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
     let speed = flat_speed(near)
-    let goals = Goals(creeps: smooth(0.1, 0.6, speed / body.how.walking.walk_speed))
+    let goals = Goals(creeps: smooth(0.1, 0.6, speed / body.how.walking.walk_speed), tall: tall_of(near))
     let way = way_of(near.body)
     let yaw = near.body.yaw + if speed > 0.3 { hips_to(way, math.abs(way) > 1.95, shuffles(speed, down)) } else { HIPS }
 

@@ -478,7 +478,7 @@ Who crouches behind a wall sees stone, and standing up shows half a man. With `o
 pub synced var numbers = Handling(walking: Walking(over_edge: 0.13))
 ```
 
-The barrel lies 7 centimetres under the eye, so with 0.13 the shot clears the edge, also when they look down over it. Nobody rises where the knee is high enough, where not even who stands would see over, or when they lean past the end of the wall. `near.body.peeks` says that somebody is up like this. A bot does the same with `crouch` and `aim`.
+The barrel lies 7 centimetres under the eye, so with 0.13 the shot clears the edge, also when they look down over it. Nobody rises where the knee is high enough, where not even who stands would see over, or when they lean past the end of the wall. Up there they go down only when a lower place has been enough for `peek_waits` seconds, so nobody bobs past a gate, and who looks so steeply down that no height helps stays up. `near.body.peeks` says that somebody is up like this. A bot does the same with `crouch` and `aim`.
 
 ## Lie down and crawl
 
@@ -498,7 +498,7 @@ client fn look(body: Walker) {
 
 Who lies crawls at `crawl_speed`, and the gun fires only once they lie still. Told to walk as they get up, they take the first step off the knee. Then it rests on the ground: it wavers and kicks less, by `prone` in `Aiming` and `climb_prone` in `Shooting`. They turn the head and the arms at once and the body after it, which is what `held` keeps to. A bullet meets the lying body, as everybody sees it. Nobody lies down where the legs have no room, and nobody gets up under a low roof.
 
-Beside a wall a leg comes in or is drawn up, and is never in the stone. With `lie_off`, who lies down before a wall goes back until the gun has that many metres of room. A real rifleman on both elbows has his barrel 29 to 39 centimetres over the ground: `eye_prone: 0.4` gives 33. A shot pushes the gun, the shoulders and the head of who lies back by 2 to 3 centimetres, and they are there again after half a second. Two shots of a rifleman without a rest, in a film of DVIDS, go like that.
+Beside a wall a leg comes in or is drawn up, and is never in the stone. The rifle keeps out of it too: it is moved aside, and close before a wall it lies across. Still, both elbows stand on the ground. For that, the rifle has to be near enough while its owner doesn't aim: `lying_move` in `Gun`, `Vector3(-0.1, 0.1, 0.05)` with that `eye_prone`. With `lie_off`, who lies down before a wall goes back until the gun has that many metres of room. A real rifleman on both elbows has his barrel 29 to 39 centimetres over the ground: `eye_prone: 0.4` gives 33. A shot pushes the gun, the shoulders and the head of who lies back by 2 to 3 centimetres, and they are there again after half a second. Two shots of a rifleman without a rest, in a film of DVIDS, go like that.
 
 Your own hands do it by themselves: the left one goes to the ground, the right one keeps the rifle, and both carry you by turns as you crawl. Lying, the forearms are in the way of a steep look down, so give the look less room:
 

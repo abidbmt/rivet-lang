@@ -44,7 +44,7 @@ struct Key {
 }
 
 -- When the old magazine is out, the new one in, and the hands are back.
-fn times(gun: Gun, empty: bool) -> (number, number, number) {
+pub fn times(gun: Gun, empty: bool) -> (number, number, number) {
     if empty {
         let home = gun.empty_out_in + gun.empty_in_in
         (gun.empty_out_in, home, home + gun.empty_home_in + gun.empty_back_in)

@@ -8,11 +8,11 @@ use rivet.boxes.{Struck}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, light_at}
-use rivet.hands.{Carbine, Clips, Hand, SIZE, by_feel, flash, load_of, take_up}
+use rivet.hands.{Carbine, Clips, Hand, SIZE, brass, by_feel, flash, load_of, take_up}
 use rivet.own_body.{draw_own}
 use rivet.figure.{Pose}
 use rivet.person.{Stance}
-use rivet.rifle.{Rifle, at_scope}
+use rivet.rifle.{MIDDLE, Rifle, at_scope}
 use rivet.sound.{play, play_shot}
 use rivet.shapes.{limbs_met}
 use soldier.{Noise, Soldier, fallen}
@@ -256,7 +256,8 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
     }
 
     if let gun = gun_of(of) {
-        let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| field.sees(from, to))
+        let _ = flash(gun * MIDDLE * CFrame(numbers.man.gun.muzzle), |from, to| field.sees(from, to))
+        brass(gun)
         blow_up(site, from, way)
     } else if field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
         flash_far(from)

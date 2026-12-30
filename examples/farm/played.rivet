@@ -799,6 +799,44 @@ test("whoever crouches behind a stone wall is hidden by it") {
     }
 }
 
+test("the hand of who changes the magazine lying stays over the ground") {
+    let man = dummy(-9, 14)
+    man.hands.legs.prone = true
+    await task.wait(2.5)
+    man.own().rifle.rounds = 12
+    let figure = Drawn()
+    let was: [int: Vector3] = [:]
+    var (least, most, pulled) = (9.0, 0.0, 0.0)
+    man.hands.gun.reload.press()
+    let till = arena.at.tick + 3 * RATE
+    var steps = 0
+
+    while arena.at.tick < till {
+        await task.wait(1 / RATE)
+        steps += 1
+        let near = man.near
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near.person(), how: numbers.man), field, 1 / 60)
+        pulled = math.max(pulled, (pose.magazine.Position - pose.gun.Position).Magnitude / METRE)
+
+        -- The elbows and the left wrist.
+        for joint in [8, 9, 12] {
+            let at = pose.joints[joint].Position / METRE
+            least = math.min(least, at.Y - near.body.at.Y / METRE)
+
+            if steps > 2 {
+                most = math.max(most, (at - (was[joint] ?? at)).Magnitude)
+            }
+
+            was[joint] = at
+        }
+    }
+
+    print("lowest {least} m, fastest {most} m a frame, the magazine {pulled} m off the gun")
+    expect(man.own().rifle.rounds >= 30 and pulled > 0.15)
+    expect(least > 0.025)
+    expect(most < 0.1)
+}
+
 test("a magazine is fired in two and a quarter seconds, and changed in three") {
     let man = dummy(-9, 14)
     await task.wait(1)

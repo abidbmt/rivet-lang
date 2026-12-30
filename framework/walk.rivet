@@ -84,6 +84,10 @@ pub struct Walking {
     edge_far: number = 2.6
     peek_up_in: number = 0.6
     peek_down_in: number = 0.5
+
+    -- And for how long a lower place has to be enough before they go down to it with the sight at the eye, in seconds:
+    -- going along a wall, nobody ducks at each gap.
+    peek_waits: number = 1.4
     lean_in: number = 0.36
     lean_far: number = 0.38
     lean_tilt: number = 5
@@ -277,6 +281,13 @@ pub struct Walker {
     @sent(nearest: 0.02)
     rises: number = 0
 
+    -- How high the eye is held up there, in metres over the feet, and for how many seconds lower has been enough.
+    @sent(nearest: 0.01)
+    up_to: number = 0
+
+    @sent(nearest: 0.02)
+    lower_for: number = 0
+
     @sent(nearest: 0.01)
     lean: number = 0
 
@@ -349,9 +360,14 @@ pub struct Walker {
         climb.feet(how)
     }
 
+    -- How much higher who crouches and walks has the eye, in metres.
+    fn walks_up(self, how: Walking) -> number {
+        how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed)
+    }
+
     -- The eye of somebody whose feet are at `feet`, and who leans by `lean`.
     fn eye(self, feet: Vector3, lean: number, how: Walking) -> Vector3 {
-        let rises = how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed) * (1 - math.min(self.prone * 3, 1))
+        let rises = self.walks_up(how) * (1 - math.min(self.prone * 3, 1))
         let kneels = how.eye_high - (how.crouch_down - rises) * eased(self.crouch) - 0.07 * lean * lean
         let crawls = how.crawl_rises * eased(self.flat_speed() / how.metre / how.crawl_speed) * math.max(self.prone * 5 - 4, 0)
         let high = math.lerp(kneels, how.eye_prone + crawls, sunk(self.prone))
@@ -404,7 +420,14 @@ pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     }
 
     stand(body, ground, hands, how, limits, DT)
+    let stood = how.crouch_down - body.walks_up(how)
     move(body, ground, hands, how, limits, DT)
+
+    -- Who is up over an edge and sets off keeps the eye as high as it is.
+    if body.peeks {
+        body.crouch = uneased(math.clamp(eased(body.crouch) * stood / (how.crouch_down - body.walks_up(how)), 0, 1))
+    }
+
     false
 }
 
@@ -458,16 +481,32 @@ fn peek[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limi
     if not low or (not body.peeks and body.crouch < 1) {
         body.peeks = false
         body.rises = 0
+        body.lower_for = 0
         return false
     }
 
-    let to = if hands.aim and limits.may == .All { over_edge(body, ground, hands, leans_to(body, ground, hands, how, limits), how) } else { 1 }
+    let aims = hands.aim and limits.may == .All
+    let asks = if aims { over_edge(body, ground, hands, leans_to(body, ground, hands, how, limits), how) } else { 0 }
 
-    if not body.peeks and to == 1 {
-        return false
+    if not body.peeks {
+        if (asks ?? 0) == 0 {
+            return false
+        }
+
+        body.peeks = true
+        body.up_to = 0
     }
 
-    body.peeks = true
+    -- Up at once, but down only when it lasts, or he would bob at each gap that he goes past. Who looks so steeply down that
+    -- no height helps stays where he is.
+    let lower = asks != nil and asks < body.up_to - 0.01
+    body.lower_for = math.clamp(body.lower_for + if lower { dt } else { -dt }, 0, how.peek_waits)
+
+    if not aims or (asks != nil and (asks > body.up_to or body.lower_for >= how.peek_waits)) {
+        body.up_to = asks ?? 0
+    }
+
+    let to = crouch_at(body, body.up_to, how)
 
     -- A spring that doesn't swing: it is within a hundredth of its way after 6.6 of its own times.
     let quick = 6.6 / if to < body.crouch { how.peek_up_in } else { how.peek_down_in }
@@ -481,32 +520,50 @@ fn peek[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limi
         body.crouch = 1
         body.rises = 0
         body.peeks = false
+        body.lower_for = 0
     }
 
     true
 }
 
+-- Lower than so many metres nothing is an edge: the ground isn't, that who looks down shoots into.
+let EDGE_LOW = 0.4
+
 -- How far apart the places are that an edge is looked for at, in metres.
 let EDGE_STEP = 0.15
 
--- How deep the crouch is from which a shot along the look clears what is ahead of the leaned head: 1 where the knee is high
--- enough, or where not even who stands gets over it.
-fn over_edge[G: Ground](body: Walker, ground: G, hands: WalkHands, lean: number, how: Walking) -> number {
+-- How high the eye has to be over the feet, in metres, for a shot along the look to clear what is ahead of the leaned head:
+-- 0 where the knee is high enough, or where not even who stands gets over it. None where he would get over it if he didn't look so steeply down.
+fn over_edge[G: Ground](body: Walker, ground: G, hands: WalkHands, lean: number, how: Walking) -> number? {
     let stands = how.eye_high - 0.07 * lean * lean
     let kneels = stands - how.crouch_down
 
     -- Where he looks, and not where a shot throws the barrel: he doesn't bob while he fires.
     let climbs = math.tan(if hands.there { hands.pitch } else { body.pitch })
-    let high = edge_high(body, ground, climbs, lean, 0.04, how) ?? return 1
+    let high = edge_high(body, ground, climbs, lean, 0.04, how) ?? return 0
+    let most = stands + how.over_edge / 3
 
     -- Who leans past the end of a wall stays on the knee, though the wall is only a thumb beside the barrel.
-    if high <= kneels or high > stands + how.over_edge / 3 or (edge_high(body, ground, climbs, lean, 0.01, how) ?? 0) <= kneels {
-        return 1
+    if high <= kneels or (edge_high(body, ground, climbs, lean, 0.01, how) ?? 0) <= kneels {
+        return 0
     }
 
-    -- The crouch that has the eye so high: `eased` the other way round.
-    let rises = how.crouch_rises * eased(body.flat_speed() / how.metre / how.crouch_speed)
-    uneased(math.clamp((stands - high) / (how.crouch_down - rises), 0, 1))
+    if high <= most {
+        return high
+    }
+
+    if (edge_high(body, ground, math.max(climbs, 0), lean, 0.04, how) ?? 9) > most {
+        return 0
+    }
+
+    -- Close behind it, who looks a little too steeply down stands up for it all the same.
+    if high <= most + 0.3 { stands } else { nil }
+}
+
+-- The crouch that has the eye so high over the feet, in metres: `eased` the other way round.
+fn crouch_at(body: Walker, high: number, how: Walking) -> number {
+    let stands = how.eye_high - 0.07 * body.lean * body.lean
+    uneased(math.clamp((stands - high) / (how.crouch_down - body.walks_up(how)), 0, 1))
 }
 
 -- How high the eye has to be over the feet, in metres, for a shot along the look to clear what is ahead, `round` metres to
@@ -527,7 +584,11 @@ fn edge_high[G: Ground](body: Walker, ground: G, climbs: number, lean: number, r
         }
 
         let edge = (ground.floor(at, round * metre, top) - body.at.Y) / metre
-        high = math.max(high, edge + how.over_edge - far * climbs)
+
+        if edge > EDGE_LOW {
+            high = math.max(high, edge + how.over_edge - far * climbs)
+        }
+
         far += EDGE_STEP
     }
 

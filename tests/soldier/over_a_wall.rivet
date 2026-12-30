@@ -68,6 +68,63 @@ test("who looks down over the wall comes up further") {
     expect(aims > 1.4 and aims < 1.5)
 }
 
+test("who looks steeply down stays up, and on open ground on the knee") {
+    let field = behind(1.15)
+    let near = Person()
+    near.arms.grip = .Ready
+    var (low, high) = (9.0, 0.0)
+
+    for i in 1..360 {
+        -- From level to 50 degrees down in two seconds, after a second and a half on the knee and one of aiming.
+        let looks = -50 * math.clamp((i - 150) / 120, 0, 1)
+        walk(near.body, field, WalkHands(there: true, crouch: true, aim: i > 90, pitch: math.rad(looks)), how.walking, Limits())
+
+        if i > 140 {
+            low = math.min(low, eye_of(near))
+            high = math.max(high, eye_of(near))
+        }
+    }
+
+    let (open, _) = eyes(Boxes(ground: "grass", stops: |_| true), WalkHands(there: true, crouch: true, pitch: math.rad(-25)))
+    expect(low > 1.25 and high < 1.63)
+    expect(eye_of(near) > 1.45)
+    expect(math.abs(open - 0.92) < 0.01)
+}
+
+test("along a wall with a gate he goes up once, and doesn't bob") {
+    let field: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+    field.box(-6, 0, -0.825, wide: 8, high: 1.15, deep: 0.45, stuff: "wall")
+    field.box(-1.9, 0, -0.825, wide: 0.3, high: 1.35, deep: 0.45, stuff: "post")
+    field.box(-0.6, 0, -0.825, wide: 0.3, high: 1.35, deep: 0.45, stuff: "post")
+    field.box(3.5, 0, -0.825, wide: 8, high: 1.15, deep: 0.45, stuff: "wall")
+
+    let near = Person()
+    near.arms.grip = .Ready
+    near.body.at = Vector3(-4, 0, 0) * METRE
+    var (was, way, turns) = (0.0, 0.0, 0)
+
+    for i in 1..500 {
+        walk(near.body, field, WalkHands(there: true, crouch: true, aim: i > 90, walk: if i > 160 { Vector2(1, 0) } else { Vector2.zero }), how.walking, Limits())
+        let now = eye_of(near)
+
+        if i > 160 and math.abs(now - was) > 0.0005 {
+            let goes = math.sign(now - was)
+
+            if way != 0 and goes != way {
+                turns += 1
+            }
+
+            way = goes
+        }
+
+        was = now
+    }
+
+    expect(near.body.at.X / METRE > 2)
+    expect(turns <= 1)
+    expect(math.abs(was - 1.28) < 0.03)
+}
+
 test("on the knee he stays where that is enough, and where it doesn't help") {
     let (low, _) = eyes(behind(0.7), WalkHands(there: true, crouch: true))
     let (high, _) = eyes(behind(1.7), WalkHands(there: true, crouch: true))

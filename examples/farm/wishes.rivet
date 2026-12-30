@@ -1,0 +1,492 @@
+use rivet.act.{RATE}
+use rivet.boxes.{Box}
+use rivet.steer.{turn_on}
+use rivet.walk.{ahead_of, right_of}
+use again.{leaders, leads}
+use arena.{arena, screen}
+use field.{field}
+use numbers.{METRE, numbers}
+use repeats.{Begins, begins, repeat_all, repeating, rests, stop_repeating}
+use soldier.{Soldier, fallen, start}
+use view.{gaze}
+use war_kit.{Stuff}
+
+-- What should happen, typed while one plays: Enter opens a line, "enemy 20 kneels" puts one there, and "back" takes it
+-- back. For whoever leads the evening, and for anybody in Studio (`leads`).
+
+struct Wish {
+    word: string
+    says: string
+}
+
+-- What the line shows while one types.
+let WISHES = [
+    Wish(word: "enemy", says: "looks at you, doesn't fire: enemy 20 kneels, or stands, or lies"),
+    Wish(word: "mate", says: "one beside you who does what you do"),
+    Wish(word: "wall", says: "you stand behind the nearest low wall. Again: the next one"),
+    Wish(word: "alone", says: "the bots go"),
+    Wish(word: "calm", says: "the bots don't fire"),
+    Wish(word: "safe", says: "nothing hurts you"),
+    Wish(word: "full", says: "all magazines are full"),
+    Wish(word: "again", says: "your last 8 seconds, again and again. I opens the sliders, Enter stops"),
+    Wish(word: "back", says: "undoes the last one"),
+]
+
+------------------------------------------------------------------------
+-- The game
+------------------------------------------------------------------------
+
+enum Stands {
+    Stands
+    Kneels
+    Lies
+    AsYou
+}
+
+-- Somebody who was asked for: a soldier whose hands do only this.
+struct Put {
+    man: Soldier
+    by: int
+    stands: Stands
+}
+
+let put: [Put] = []
+
+-- What takes each wish back, the newest last.
+let undo: [(string, fn())] = []
+
+fn low_walls() -> [Box[Stuff]] {
+    field.boxes.filter(|box| box.stuff == .Stone and box.bottom < 0.1 and box.top / METRE > 0.9 and box.top / METRE < 1.3 and math.max(box.size.X, box.size.Z) > 3 * METRE)
+}
+
+-- Where one stands behind a wall, and which way one looks over it: on the side one is on.
+fn behind(box: Box[Stuff], at: Vector3) -> (Vector3, number) {
+    let turn = CFrame(box.at) * CFrame.Angles(0, box.turn, 0)
+    let here = turn.PointToObjectSpace(at)
+    let (along, across) = if box.size.X > box.size.Z { (box.size.X / 2, box.size.Z / 2) } else { (box.size.Z / 2, box.size.X / 2) }
+    let runs_x = box.size.X > box.size.Z
+    let beside = math.clamp(if runs_x { here.X } else { here.Z }, -along + METRE, along - METRE)
+    let side = if (if runs_x { here.Z } else { here.X }) < 0 { -1 } else { 1 }
+    let off = side * (across + 0.6 * METRE)
+    let there = turn * if runs_x { Vector3(beside, 0, off) } else { Vector3(off, 0, beside) }
+    let look = turn.VectorToWorldSpace(if runs_x { Vector3(0, 0, -side) } else { Vector3(-side, 0, 0) })
+    (Vector3(there.X, 0, there.Z), math.atan2(-look.X, -look.Z))
+}
+
+fn stand_there(player: Player, man: Soldier, at: Vector3, yaw: number) {
+    man.near.body.at = at
+    man.near.body.velocity = Vector3.zero
+    turn(player, yaw)
+}
+
+fn somebody(me: Soldier, at: Vector3, stands: Stands) -> fn() {
+    let man = arena.add()
+    man.near.side = if stands == .AsYou { me.near.side } else { me.near.side.other() }
+    man.kept().home = at
+    let look = me.near.body.at - at
+    man.kept().facing = if stands == .AsYou { me.near.body.yaw } else { math.atan2(-look.X, -look.Z) }
+    start(man)
+    let one = Put(man: man, by: me.id, stands: stands)
+    put.push(one)
+
+    || {
+        put.retain(|other| other != one)
+        arena.remove(man)
+    }
+}
+
+-- Does what was typed, and gives what the line says about it.
+fn wish(player: Player, text: string) -> string {
+    let me = arena.of(player).first() ?? return "You aren't in the game yet."
+    let words = string.split(string.lower(text), " ").filter(|word| word != "")
+    let word = words.first() ?? return ""
+    let far = words.map(|word| number.parse(word) ?? -1).find(|number| number >= 0)
+    let body = me.near.body
+
+    match word {
+        "enemy" => {
+            let stands: Stands = if words.contains("kneels") { .Kneels } else if words.contains("lies") { .Lies } else { .Stands }
+            let far = math.clamp(far ?? 20, 2, 80)
+            let at = Vector3(body.at.X, 0, body.at.Z) + ahead_of(body.yaw) * (far * METRE)
+
+            if field.blocked(at, 0.3 * METRE, 0.4 * METRE, 1.7 * METRE) {
+                return "Something stands {far} metres ahead. Try another number."
+            }
+
+            undo.push(("enemy", somebody(me, at, stands)))
+            "An enemy {far} metres ahead. He doesn't fire."
+        }
+        "mate" => {
+            let at = body.at + right_of(body.yaw) * (1.4 * METRE)
+
+            if field.blocked(at, 0.3 * METRE, 0.4 * METRE, 1.7 * METRE) {
+                return "There is no room on your right."
+            }
+
+            undo.push(("mate", somebody(me, at, .AsYou)))
+            "A mate on your right. He does what you do."
+        }
+        "wall" => {
+            let (was_at, was_yaw) = (body.at, body.yaw)
+
+            let far = |box: Box[Stuff]| {
+                let (at, _) = behind(box, body.at)
+                (at - body.at).Magnitude
+            }
+
+            let walls = low_walls().filter(|box| far(box) > 1.5 * METRE)
+            walls.sort(|a, b| far(a) < far(b))
+            let (at, yaw) = behind(walls.first() ?? return "There is no low wall.", body.at)
+            stand_there(player, me, at, yaw)
+            undo.push(("wall", || stand_there(player, me, was_at, was_yaw)))
+            "Behind a low wall. Crouch with C, and hold aim."
+        }
+        "alone" => {
+            let was = numbers.fighting.a_side
+            numbers.fighting.a_side = 0
+            undo.push(("alone", || { numbers.fighting.a_side = was }))
+            "The bots go within a second."
+        }
+        "calm" => {
+            let was = numbers.fighting.calm
+            numbers.fighting.calm = true
+            undo.push(("calm", || { numbers.fighting.calm = was }))
+            "No bot fires any more."
+        }
+        "safe" => {
+            let was = me.kept().safe
+            me.kept().safe = true
+            undo.push(("safe", || { me.kept().safe = was }))
+            "Nothing hurts you now."
+        }
+        "full" => {
+            me.own().rifle = me.own().rifle.again(numbers.man.shooting)
+            "All your magazines are full."
+        }
+        "again" => {
+            repeat(player)
+            ""
+        }
+        "back" => {
+            if undo.len() == 0 {
+                return "There is nothing to undo."
+            }
+
+            let (what, undoes) = undo.remove(undo.len())
+            undoes()
+            "\"{what}\" is undone."
+        }
+        _ => "\"{word}\" isn't there yet. There is: {WISHES.map(|wish| wish.word).join(", ")}."
+    }
+}
+
+@limit(per_second: 4)
+server remote fn may(player: Player) -> bool {
+    leads(player)
+}
+
+@limit(per_second: 4)
+server remote fn ask(player: Player, text: string) -> string {
+    if not leads(player) { "Only whoever leads the evening can do that." } else { wish(player, string.sub(text, 1, 80)) }
+}
+
+-- The hands of those who were asked for, in each step.
+pub fn hold_still(tick: int) {
+    for one in put {
+        let me = arena.at.thing(one.by) ?? continue
+        let (hands, its) = (one.man.hands, me.hands.legs)
+        let legs = hands.legs
+        legs.there = true
+
+        if one.stands == .AsYou {
+            legs.yaw = its.yaw
+            legs.pitch = its.pitch
+            legs.walk = its.walk
+            legs.run = its.run
+            legs.lean = its.lean
+            legs.aim = its.aim
+            legs.crouch = its.crouch
+            legs.prone = its.prone
+        } else {
+            let look = me.near.body.at - one.man.near.body.at
+            legs.yaw = math.atan2(-look.X, -look.Z)
+            legs.aim = tick % (8 * RATE) > 3 * RATE
+            legs.crouch = one.stands != .Stands
+            legs.prone = one.stands == .Lies
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- The line
+------------------------------------------------------------------------
+
+client input struct Wishes {
+    @keys(.Return, .DPadUp, touch: nil)
+    line: bool
+}
+
+client var typing = false
+client var typed = ""
+client var answer = ""
+client var answers = 0
+
+client remote fn turn(yaw: number) {
+    gaze.yaw = yaw
+    gaze.pitch = 0
+}
+
+client remote fn repeat() {
+    if not repeat_all() {
+        await say("Play for some seconds first.")
+    }
+}
+
+client fn say(text: string) {
+    answer = text
+    answers += 1
+    let mine = answers
+    await task.wait(4)
+
+    if answers == mine {
+        answer = ""
+    }
+}
+
+-- A round of the last seconds begins where they did.
+@limit(per_second: 4)
+server remote fn begin_round(player: Player, from: Begins) {
+    let man = arena.of(player).first() ?? return
+
+    if leads(player) and not fallen(man.near) and math.isfinite(from.at.Magnitude + from.yaw) and from.at.Magnitude < 100 * METRE {
+        let body = man.near.body
+        body.at = from.at
+        body.velocity = Vector3.zero
+        body.yaw = from.yaw
+        body.along = from.yaw
+        body.crouch = if from.crouch or from.prone { 1 } else { 0 }
+        body.prone = if from.prone { 1 } else { 0 }
+        man.own().rifle = man.own().rifle.again(numbers.man.shooting)
+    }
+}
+
+client fn fits() -> [Wish] {
+    let word = string.split(string.lower(typed), " ").first() ?? ""
+    WISHES.filter(|wish| string.sub(wish.word, 1, string.len(word)) == word)
+}
+
+client fn type_it() {
+    typing = true
+    rests = true
+    typed = ""
+    answer = ""
+    let keys = screen.keys
+    let were_on = keys?.Enabled ?? false
+
+    if let keys = keys {
+        keys.Enabled = false
+    }
+
+    defer {
+        typing = false
+        rests = false
+
+        if let keys = keys {
+            if were_on {
+                turn_on(keys)
+            }
+        }
+    }
+
+    await task.wait()
+    let box = Players.LocalPlayer!.PlayerGui?.FindFirstChild("Wishes")?.FindFirstChild("Line", true) as? TextBox ?? return
+    box.CaptureFocus()
+
+    while box.IsFocused() {
+        typed = box.Text
+        await task.wait()
+    }
+
+    if typed != "" and not UserInputService.IsKeyDown(.Escape) {
+        let says = await ask(typed)
+        typing = false
+
+        if says != "" {
+            await say(says)
+        }
+    }
+}
+
+client fn line() -> ScreenGui {
+    ScreenGui(Name: "Wishes", Parent: Players.LocalPlayer!.PlayerGui, DisplayOrder: 900, ResetOnSpawn: false) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 1),
+            Position: UDim2(0.5, 0, 1, -110),
+            Size: UDim2.fromOffset(560, 0),
+            AutomaticSize: .Y,
+            BackgroundColor3: Color3.new(0, 0, 0),
+            BackgroundTransparency: 0.3,
+            Visible: typing or repeating or answer != "",
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+            UIPadding(PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12), PaddingTop: UDim(0, 8), PaddingBottom: UDim(0, 8))
+            UIListLayout(Padding: UDim(0, 4), SortOrder: .LayoutOrder)
+
+            if typing {
+                for wish in fits() {
+                    said("<b>{wish.word}</b>  {wish.says}")
+                }
+
+                TextBox(
+                    Name: "Line",
+                    LayoutOrder: 100,
+                    PlaceholderText: "What should happen? Then Enter.",
+                    PlaceholderColor3: Color3.new(0.8, 0.8, 0.8),
+                    TextColor3: Color3.new(1, 1, 1),
+                    BackgroundColor3: Color3.new(0, 0, 0),
+                    BackgroundTransparency: 0.4,
+                    Text: "",
+                    Font: .BuilderSansBold,
+                    Size: UDim2(1, 0, 0, 34),
+                    TextSize: 20,
+                    TextXAlignment: .Left,
+                    ClearTextOnFocus: false,
+                )
+            } else {
+                said(if repeating { "Your last 8 seconds, again and again. I: the sliders. Enter: stop." } else { answer })
+            }
+        }
+    }
+}
+
+client fn said(text: Rich) -> TextLabel {
+    TextLabel(
+        Text: text,
+        RichText: true,
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        TextWrapped: true,
+        TextXAlignment: .Left,
+        BackgroundTransparency: 1,
+        TextColor3: Color3.new(1, 1, 1),
+        Font: .BuilderSans,
+        TextSize: 18,
+    )
+}
+
+client {
+    line()
+    begins = |from| begin_round(from)
+
+    on Wishes.line.Pressed {
+        let near = screen.own()?.near ?? return
+
+        if repeating {
+            stop_repeating()
+            answer = ""
+            return
+        }
+
+        if not typing and not fallen(near) and await may() {
+            await type_it()
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- Each wish does what its line says
+------------------------------------------------------------------------
+
+client remote fn asks(text: string) -> string {
+    await ask(text)
+}
+
+client remote fn looks() -> number {
+    gaze.yaw
+}
+
+test("each wish does what it says, and back undoes the last one") {
+    let ana = await join("Ana")
+    await task.wait(9)
+    let me = arena.of(ana)[1]
+    leaders.push(ana.UserId)
+    await asks(ana, "alone")
+    await task.wait(1.5)
+    expect(arena.at.all.len() == 1)
+
+    await asks(ana, "wall")
+    await task.wait(1)
+    let chest = me.near.body.at + Vector3.yAxis * METRE
+    let yaw = await looks(ana)
+    expect(field.free(chest, chest + ahead_of(yaw) * (1.5 * METRE)) < 1)
+
+    -- Crouched and with the sight up, one comes over it.
+    hold(ana, .C)
+    hold(ana, .MouseRightButton)
+    await task.wait(2)
+    expect(me.near.body.peeks)
+    await asks(ana, "mate")
+    await task.wait(2.5)
+    let mate = arena.at.all.find(|man| man.id != me.id)!
+    expect(mate.near.side == me.near.side and mate.near.body.peeks)
+    release(ana, .C)
+    release(ana, .MouseRightButton)
+
+    await asks(ana, "back")
+    await asks(ana, "back")
+    await task.wait(0.5)
+    expect(arena.at.all.len() == 1)
+
+    await asks(ana, "Enemy 10 kneels")
+    await task.wait(1)
+    let him = arena.at.all.find(|man| man.id != me.id)!
+    expect(him.near.side != me.near.side and him.near.body.crouch == 1)
+    expect(math.abs((him.near.body.at - me.near.body.at).Magnitude / METRE - 10) < 0.5)
+    expect(string.find(await asks(ana, "rain"), "isn't there yet") != nil)
+
+    await asks(ana, "back")
+    await asks(ana, "back")
+    await task.wait(2)
+    expect(arena.at.all.len() == numbers.fighting.a_side * 2)
+}
+
+client remote fn plays_again() -> bool {
+    repeating
+}
+
+client remote fn end_it() {
+    stop_repeating()
+}
+
+test("the last seconds play again and again, with the same shots, by the numbers of now") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    leaders.push(ana.UserId)
+    await task.wait(12)
+    let me = arena.of(ana)[1]
+    let from = me.near.body.at
+    hold(ana, .W)
+    await task.wait(2)
+    release(ana, .W)
+    hold(ana, .MouseLeftButton)
+    await task.wait(1)
+    release(ana, .MouseLeftButton)
+    await task.wait(1)
+    let to = me.near.body.at
+    let fired = me.own().rifle.shots
+    expect(fired > 0 and (to - from).Magnitude > 2 * METRE)
+    await asks(ana, "again")
+    await task.wait(2)
+    expect(await plays_again(ana))
+
+    -- Two rounds of nine seconds each: at the end of each he stands where he stood.
+    for round in 1..2 {
+        await task.wait(if round == 1 { 6.6 } else { 9 })
+        expect((me.near.body.at - to).Magnitude < 0.05 * METRE)
+        expect(me.own().rifle.shots == fired)
+    }
+
+    end_it(ana)
+    await task.wait(0.5)
+    expect(not await plays_again(ana))
+}
