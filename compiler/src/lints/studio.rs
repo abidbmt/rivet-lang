@@ -164,7 +164,7 @@ impl<'a> Linter<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::roblox::{Member, base};
+    use crate::roblox::Member;
 
     /// Every line names something Roblox's API has, so a slip in the list
     /// can't make it say nothing.
