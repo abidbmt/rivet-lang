@@ -126,10 +126,12 @@ def read(record, shapes, only=None, far=0):
             f = line.rstrip("\n").split("\t")
             parts[f[1]] = Drawn(f, shapes)
         elif kind == "M\t":
-            _, one, said, wears, *_ = line.rstrip("\n").split("\t")
-            # What wears a picture has 8 numbers a corner, and else each side has 9 and its colour.
-            sides = [side.split(" ") for side in said.split(",")]
-            corners = np.array([side[0:3] + side[8:11] + side[16:19] if wears else side[:9] for side in sides], float).reshape(-1, 3, 3)
+            _, one, said, *_ = line.rstrip("\n").split("\t")
+            # Each corner begins with where it lies. The way it faces follows, then its colour or its place on a picture.
+            corners = np.array([side.split(" ") for side in said.split(",")], float)
+            if corners.shape[1] not in (24, 27):
+                sys.exit(f"{record}: {one} has {corners.shape[1]} numbers a side, and this reads 24 or 27 of them.")
+            corners = corners.reshape(len(corners), 3, -1)[:, :, :3]
             shapes[one] = Made(corners)
         elif kind == "-\t":
             parts.pop(line[2:].strip(), None)

@@ -23,7 +23,7 @@ part.Size = Vector3.new(3000, 1, 1)
 return part.Size.X == 2048
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## A floor flickers
 
@@ -80,7 +80,7 @@ A shape that lacks a side, a wall with no back, isn't told, since most are meant
 return Instance.new("MeshPart").DoubleSided == false
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## A shape close by has too few faces
 
@@ -92,7 +92,7 @@ local switches = game:GetService("PlaceSettings"):GetActiveRollouts()
 return table.find(switches, "MeshStreamingAndImprovedLods") ~= nil
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## A part you made is gone
 
@@ -126,7 +126,7 @@ Part(
 return not Instance.new("Part").Anchored and workspace.FallenPartsDestroyHeight == -500
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## After a cut, a wall lacks half its boards
 
@@ -149,7 +149,7 @@ part.Position = Vector3.new(0 / 0, 1, 1)
 return part.Position.Y < -1000
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## Whoever turns the graphics down sees into the dark
 
@@ -178,7 +178,7 @@ part.Position += Vector3.new(0.01, 0, 0)
 return part.Position.X == 1e6
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## A thing of many parts is slow to move
 
@@ -251,7 +251,7 @@ task.wait()
 return moved({ hull }) * 2 < moved(apart)
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## People on bones make single frames long
 
@@ -374,7 +374,7 @@ while os.clock() - from < 0.5 do end
 return RunService.Heartbeat:Wait() > 0.45
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## Dust and splinters shine in a dark barn
 
@@ -426,7 +426,7 @@ task.wait(1.5)
 return before > 100 and stores:GetRequestBudgetForRequestType(kind) <= 30
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## Two ways are the same, and the angle between them is no number
 
@@ -453,7 +453,7 @@ end
 return over > 0
 ```
 
-Seen: 2026-12-25, Roblox 0.751.0.7511605
+Seen: 2026-12-30, Roblox 0.753.0.7530003
 
 ## A sound has lost its start
 

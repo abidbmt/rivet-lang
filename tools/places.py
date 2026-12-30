@@ -396,12 +396,17 @@ def look(names):
 
 
 def long_all(names):
+    dead = []
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         for name, held in zip(names, pool.map(long, names)):
             print(f"\n{name}, every 20 seconds: Instances, and the memory of both sides' scripts in MB")
             for side, counts in held.items():
                 grows = len(counts) > 5 and min(counts[-3:]) > max(counts[2:5]) * 1.1
                 print(f"  {side:7} {' '.join(map(str, counts)) or 'did not run'}{'   GROWS' if grows else ''}")
+                if not counts:
+                    dead.append(f"{name}, {side}")
+    if dead:
+        sys.exit(f"didn't run, so nothing is known of it: {'; '.join(dead)}")
 
 
 def try_out(folder, out, baseplate, plain):

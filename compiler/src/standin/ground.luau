@@ -431,6 +431,8 @@ return function(S)
 		end
 		return 0, 0
 	end
+	-- Used again for each corner: a valley asks for a million.
+	local fulls: { [number]: number }, kinds: { [number]: number } = {}, {}
 	-- The corner between eight cells, of which (x, y, z) is the first: false if there is none, nil if nobody can say.
 	local function corner(grounds, seen, x: number, y: number, z: number, dry: boolean): Corner | false | nil
 		local key = ((x + 0x8000) * 0x10000 + y + 0x8000) * 0x10000 + z + 0x8000
@@ -438,7 +440,7 @@ return function(S)
 		if known ~= nil then
 			return if known == "?" then nil else known
 		end
-		local fulls, kinds, some, first, mixed = {}, {}, 0, nil, false
+		local some, first, mixed = 0, nil, false
 		for id = 0, 7 do
 			local full, kind = cell(grounds, x + id // 4, y + id // 2 % 2, z + id % 2, dry)
 			if full == nil or kind == 1 then
@@ -603,54 +605,113 @@ return function(S)
 		return false
 	end
 
-	-- The whole surface of a ground, for whoever draws it: its corners, three for each triangle, and what each slot is.
-	function S.ground_shape(i): ({ Corner }, { { number } }, { [number]: any }, boolean)
+	-- The whole surface of a ground, for whoever draws it: where its corners are and the slot of each, three of them for
+	-- each triangle, one after the other, and what each slot is.
+	-- The evening's has 1.6 million corners. All of them at once took 6 GB, so it goes from west to east and lets go of
+	-- what lies more than a few cells behind.
+	local BEHIND = 8
+	function S.ground_shape(i): ({ vector }, { number }, { number }, { [number]: any }, boolean)
 		local r = rec[i]
-		local list, of, threes, whole = {}, {}, {}, true
+		local at: { vector }, slots: { number }, threes: { number }, whole = {}, {}, {}, true
 		if r.laid == nil then
-			return list, threes, {}, whole
+			return at, slots, threes, {}, whole
 		end
-		local seen, sides, done = {}, {}, {}
-		for _, one in r.laid do
+		local only = { r }
+		-- What was found, by key, and before that what was found up to `BEHIND` steps ago.
+		local function kept(before)
+			setmetatable(before, nil)
+			return setmetatable({}, { __index = before }) :: any
+		end
+		local seen, sides, done, of, count, cleared = {}, {}, {}, {}, 0, 0
+		local older: { [number]: any } = {}
+		local west, east = math.huge, -math.huge
+		-- A valley has a corner at one in ten of the places between its cells. So first two rows of cells, at x and behind it,
+		-- each cell one byte: 0 is empty, 1 full, 2 nobody can say.
+		local rows: { { behind: buffer? } } = {}
+		for n, one in r.laid do
+			rows[n] = {}
 			if one.full == nil then
 				whole = false
-				continue
+			else
+				west, east = math.min(west, one.low.x - 1), math.max(east, one.low.x + one.n.x - 1)
 			end
-			local last = one.low + one.n - vector.one
-			for x = one.low.x - 1, last.x do
-				for y = one.low.y - 1, last.y do
-					for z = one.low.z - 1, last.z do
-						local own = corner({ r }, seen, x, y, z, true)
+		end
+		local function row(one: Laid, x: number): buffer
+			local out = buffer.create((one.n.y + 2) * (one.n.z + 2))
+			local k = 0
+			for z = one.low.z - 1, one.low.z + one.n.z do
+				for y = one.low.y - 1, one.low.y + one.n.y do
+					local full, kind = cell(only, x, y, z, true)
+					buffer.writeu8(out, k, if full == nil or kind == 1 then 2 elseif full > 0 then 1 else 0)
+					k += 1
+				end
+			end
+			return out
+		end
+		for x = west, east do
+			if (x - west) % BEHIND == 0 then
+				-- A corner knows its faces, and they their corners: whoever keeps one of them keeps them all.
+				for _, own in older do
+					if type(own) == "table" then
+						own.faces = nil
+					end
+				end
+				older = seen
+				seen, sides, done, of = kept(seen), kept(sides), kept(done), kept(of)
+				-- Luau clears up in small steps, and nowhere near as fast as this fills.
+				if count > cleared + 200000 then
+					cleared = count
+					collectgarbage("collect")
+				end
+			end
+			for n, one in r.laid do
+				local two = rows[n]
+				if one.full == nil or x < one.low.x - 1 or x >= one.low.x + one.n.x then
+					two.behind = nil
+					continue
+				end
+				local here: buffer, behind = two.behind or row(one, x), row(one, x + 1)
+				two.behind = behind
+				local tall, deep = one.n.y + 2, one.n.z + 2
+				for z = 0, deep - 2 do
+					for y = 0, tall - 2 do
+						local k = z * tall + y
+						-- Each reads a cell and the one above it.
+						local a, b, c, d = buffer.readu16(here, k), buffer.readu16(here, k + tall), buffer.readu16(behind, k), buffer.readu16(behind, k + tall)
+						if a == b and a == c and a == d and (a == 0 or a == 0x0101) then
+							continue
+						end
+						local cy, cz = one.low.y - 1 + y, one.low.z - 1 + z
+						local own = corner(only, seen, x, cy, cz, true)
 						if not own then
 							whole = whole and own == false
 							continue
 						end
 						if own.faces == nil then
-							find_faces({ r }, seen, sides, own, x, y, z, true)
+							find_faces(only, seen, sides, own, x, cy, cz, true)
 						end
 						for _, face in own.faces do
 							if done[face] then
 								continue
 							end
 							done[face] = true
-							local three = {}
-							for k, c in face.corners do
+							-- Turned so that it is seen from outside.
+							local turned = vector.dot(vector.cross(face.q - face.p, face.r - face.p), face.n) < 0
+							for _, v in if turned then { 1, 3, 2 } else { 1, 2, 3 } do
+								local c = face.corners[v]
 								if of[c] == nil then
-									table.insert(list, c)
-									of[c] = #list
+									count += 1
+									at[count], slots[count] = c.at, c.slot
+									of[c] = count
 								end
-								three[k] = of[c]
+								table.insert(threes, of[c])
 							end
-							if vector.dot(vector.cross(face.q - face.p, face.r - face.p), face.n) < 0 then
-								three[2], three[3] = three[3], three[2]
-							end
-							table.insert(threes, three)
 						end
 					end
 				end
 			end
 		end
-		return list, threes, r.slots, whole
+		return at, slots, threes, r.slots, whole
 	end
 
 	local function within(p: vector, q: vector, r: vector, at: vector): boolean
