@@ -109,7 +109,7 @@ pub fn to_ground(share: number, down: bool) -> (Vector3, Vector3) {
 
 -- How firmly the free hand is on the ground on that way, and how much the gun lies in the other one, over the ground.
 let ON_GROUND = Way(keys: [(0.02, 0), (0.24, 1), (0.8, 1), (0.98, 0)])
-let GUN_DOWN = Way(keys: [(0.05, 0), (0.55, 1)])
+let GUN_DOWN = Way(keys: [(0.75, 0), (1, 1)])
 
 pub fn on_ground(share: number) -> number {
     ON_GROUND.at(share)
@@ -182,7 +182,7 @@ pub fn across_hands(crawl: Crawl, goes: number, across: number = 0) -> CFrame {
     let (c, s) = (math.cos(phase) * much, math.sin(phase) * much)
     let (cc, ss) = (math.cos(2 * phase) * much, math.sin(2 * phase) * much)
 
-    let at = Vector3(0.261, 0.41, -0.574) +
+    let at = Vector3(0.261, 0.41, -0.274) +
         Vector3(0.306, -0.013, 0.018) * c +
         Vector3(-0.01, -0.023, -0.001) * s +
         Vector3(0.034, 0, 0.124) * cc +
@@ -204,7 +204,7 @@ pub fn across_hands(crawl: Crawl, goes: number, across: number = 0) -> CFrame {
 -- ahead, in studs.
 pub fn over_elbows(crawl: Crawl, right: bool) -> (number, number) {
     let (c, s) = (math.cos(crawl.phase) * crawl.ahead, math.sin(crawl.phase) * crawl.ahead)
-    (-0.265 * c - 0.16 * s, 0.4 + (0.273 * c + 0.256 * s) * if right { -1 } else { 1 })
+    (-0.265 * c - 0.16 * s, 0.1 + (0.273 * c + 0.256 * s) * if right { -1 } else { 1 })
 }
 
 -- How far the body goes over a planted elbow, in metres.
@@ -215,7 +215,7 @@ let PULL = 0.36
 pub fn elbow_down(crawl: Crawl, goes: number, right: bool) -> (Vector3, number) {
     let (far, high) = crawls(crawl.phase, right)
     let off = PULL * crawl.long() * (far - 0.5) * goes
-    let place = if right { Vector3(0.293, 0, 0.07) } else { Vector3(-0.219, 0, -0.073) }
+    let place = if right { Vector3(0.293, 0, 0.154) } else { Vector3(-0.219, 0, 0.011) }
     (place + Vector3(crawl.aside * off, 0, -crawl.ahead * off), high * goes)
 }
 

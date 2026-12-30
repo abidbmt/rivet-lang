@@ -616,3 +616,45 @@ test("who stops has both feet on the ground soon, wherever in a step they were")
         }
     }
 }
+
+-- Where the joints are, against the look, a second and a half after a turn of 60 degrees that begins at `from`.
+fn after_a_turn(from: number, hands: WalkHands) -> [Vector3] {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    var found: [Vector3] = []
+    hands.there = true
+
+    for i in 1..300 {
+        let yaw = from + math.pi / 3 * math.clamp((i - 180) / 30, 0, 1)
+        hands.yaw = (yaw + math.pi) % (2 * math.pi) - math.pi
+        walk(near.body, ground, hands, how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+        let look = CFrame(near.body.at) * CFrame.Angles(0, near.body.yaw, 0)
+        found = pose.joints.map(|joint| look.PointToObjectSpace(joint.Position))
+    }
+
+    found
+}
+
+test("whoever turns past south holds the body as after any other turn") {
+    for (name, hands) in [
+        ("standing", WalkHands()),
+        ("walking", WalkHands(walk: Vector2(0, 1))),
+        ("kneeling", WalkHands(crouch: true)),
+        ("creeping", WalkHands(crouch: true, walk: Vector2(1, 0))),
+        ("lying", WalkHands(prone: true)),
+        ("crawling", WalkHands(prone: true, walk: Vector2(0, 1))),
+    ] {
+        let plain = after_a_turn(0, hands)
+        let south = after_a_turn(math.pi - 0.5, hands)
+        var most = 0.0
+
+        for (i, joint) in plain.enumerate() {
+            most = math.max(most, (joint - south[i]).Magnitude / METRE)
+        }
+
+        print("{name}: no joint is further than {math.round(most * 1000)} mm from where another turn has it")
+        expect(most < 0.03)
+    }
+}

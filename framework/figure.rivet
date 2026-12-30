@@ -173,7 +173,7 @@ pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number, easy: num
 
     -- The shoulders lie behind the stock: turned a little to the right, and more with the sight at the eye.
     let pitch = math.deg(near.body.pitch)
-    let bend = (10 + 4 * math.min(moves, 1)) * (1 - 0.85 * easy) + (35 + 24 * goals.creeps) * down * (1 - 0.8 * goals.tall) + 14 * runs
+    let bend = (10 + 4 * math.min(moves, 1)) * (1 - 0.85 * easy) + (35 + 10 * goals.creeps) * down * (1 - 0.8 * goals.tall) + 14 * runs
     let nods = pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) + 6 * (1 - down) * math.min(below, 1)
     goals.chest = yaw * turned(0, 0, near.body.lean * -24) * turned(nods - bend, math.lerp(math.lerp(-8, -17, down), -24, aims) + 11 * runs + 5 * twist * moves, math.lerp(-1, 10, aims))
     goals.shrugs = math.lerp(0.65, 0.95, aims) * stands
@@ -278,10 +278,15 @@ pub fn under(goals: Goals) -> (CFrame, CFrame) {
 -- How high the joint of an elbow is that lies on the ground: a sleeve is about 4 cm thick there.
 let ELBOW_ROUND = 0.14
 
+-- The farthest that the trunk turns the left shoulder towards its hand, in radians, against where it is anyway. Who lies
+-- has the ground under it, and doesn't.
+let SQUARES = 0.75
+
 -- Every joint, from the goals.
 fn solve[G: Ground](body: Stance, ground: G, goals: Goals, feet: Feet, pose: Pose, climbs: bool, dt: number) {
     let head = goals.head
-    let (neck, chest) = under(goals)
+    let (neck, hangs) = under(goals)
+    let chest = reach_round(hangs, goals.left.Position, SQUARES * (1 - body.near.body.prone))
     let hips_turn = goals.hips.Rotation
     let belly_turn = hips_turn.Lerp(chest.Rotation, 0.5)
     let belly = belly_turn + (chest.Position - belly_turn * CHEST_AT)
@@ -318,8 +323,37 @@ fn solve[G: Ground](body: Stance, ground: G, goals: Goals, feet: Feet, pose: Pos
     pose.gun = goals.gun
 }
 
--- How far a shoulder goes along with a hand that reaches far, in studs.
-let SHOULDER_GIVES = 0.62
+-- How far a shoulder goes along with a hand that reaches far, in studs: a shoulder blade slides 8 cm round the ribs, no more.
+let SHOULDER_GIVES = 0.28
+
+-- How much of the arm's length a hand is away from its shoulder before that goes along.
+let REACHES = 0.9
+
+-- The trunk turns about its own line until the left hand is in reach, as people bring that shoulder forward to a rifle.
+fn reach_round(chest: CFrame, left: Vector3, squares: number) -> CFrame {
+    let short = |turn: number| {
+        let shoulder = chest * CFrame.Angles(0, -turn, 0) * mirrored(COLLAR_AT + ARM_AT, -1)
+        (left - shoulder).Magnitude - (UPPER_ARM + FOREARM) * REACHES
+    }
+
+    if short(0) <= 0 {
+        return chest
+    }
+
+    var (least, most) = (0.0, squares)
+
+    for _ in 1..7 {
+        let middle = (least + most) / 2
+
+        if short(middle) > 0 {
+            least = middle
+        } else {
+            most = middle
+        }
+    }
+
+    chest * CFrame.Angles(0, -most, 0)
+}
 
 -- How far an elbow on the ground lifts its shoulder or lets it sink, in studs.
 let ELBOW_LIFTS = 0.16
@@ -349,8 +383,8 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
     -- The shoulder goes along with a hand that reaches far, and up with the stock.
     let reach = hand.Position - rest
     var bears = bears
-    let far = math.max(reach.Magnitude - (UPPER_ARM + FOREARM) * 0.86, 0)
-    var shoulder = rest + reach.Unit * math.min(far * 1.25, SHOULDER_GIVES) + (planted?.ahead ?? Vector3.zero) + chest.VectorToWorldSpace(Vector3(-0.1, 0.22, -0.12) * shrugs) + chest.UpVector * 0.10
+    let far = math.max(reach.Magnitude - (UPPER_ARM + FOREARM) * REACHES, 0)
+    var shoulder = rest + reach.Unit * math.min(far, SHOULDER_GIVES) + (planted?.ahead ?? Vector3.zero) + chest.VectorToWorldSpace(Vector3(-0.1, 0.22, -0.12) * shrugs) + chest.UpVector * 0.10
 
     -- An elbow that bears pushes its shoulder up beside the neck, or lets it sink.
     if let plant = planted {
@@ -1275,7 +1309,7 @@ fn hold_up[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number)
         goals.chest *= turned(BOWS.at(share), 0, 8 * on_wall(share))
         lower(over, goals, feet)
     } else {
-        follow(goals, feet.hips - near.body.yaw)
+        follow(goals, shorter_way(feet.hips - near.body.yaw))
         lean_into(figure, goals, feet.gains, dt)
         lower(over, goals, feet)
         goals.hips = tip(figure.leans) * goals.hips

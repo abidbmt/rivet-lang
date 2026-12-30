@@ -146,7 +146,7 @@ pub synced var numbers = Numbers(
         ),
         gun: Gun(
             -- Lying and not aiming he has it nearly at the eye, or his left elbow couldn't stand on the ground.
-            lying_move: Vector3(-0.1, 0.1, 0.05),
+            lying_move: Vector3(-0.1, 0.1, 0.3),
         ),
         shooting: Shooting(
             kick_sight: 52,
