@@ -1,0 +1,154 @@
+use arena.{arena, screen}
+use harm.{launch}
+use numbers.{METRE, numbers}
+use rivet.bullet.{shot}
+use soldier.{Hands}
+use view.{played}
+
+-- One soldier in each way of moving, for `sides.py`, which draws him from every side. joins: Ben
+
+-- What Ben does, one after another, and until which second. `yaw` and `pitch` are where he looks in the end, in degrees.
+struct Does {
+    name: string
+    till: number
+    crouch: bool = false
+    prone: bool = false
+    aim: bool = false
+    run: bool = false
+    load: bool = false
+
+    -- He is shot in the chest as it begins.
+    hit: bool = false
+    walk: number = 0
+    side: number = 0
+    yaw: number = 0
+    pitch: number = 0
+}
+
+let ALL = [
+    Does(name: "still", till: 1, yaw: 180),
+    Does(name: "walk", till: 2.6, yaw: 180, walk: 1),
+    Does(name: "halt", till: 3.6, yaw: 180),
+    Does(name: "run", till: 5.4, yaw: 180, run: true, walk: 1),
+    Does(name: "stop", till: 6.6, yaw: 180),
+    Does(name: "aim", till: 7.4, yaw: 180, aim: true),
+    Does(name: "back", till: 9.2, yaw: 180, aim: true, walk: -1),
+    Does(name: "left", till: 10.6, yaw: 180, aim: true, side: -1),
+    Does(name: "right", till: 12, yaw: 180, aim: true, side: 1),
+    Does(name: "turn", till: 13.2, yaw: 90),
+    Does(name: "walkround", till: 14.4, walk: 1),
+    Does(name: "load", till: 17.6, load: true),
+    Does(name: "kneel", till: 18.8, crouch: true),
+    Does(name: "creep", till: 20.2, crouch: true, walk: 1),
+    Does(name: "up", till: 21.4, yaw: 180),
+    Does(name: "run2", till: 22.6, yaw: 180, run: true, walk: 1),
+    Does(name: "dive", till: 24.6, yaw: 180, run: true, walk: 1, prone: true),
+    Does(name: "crawl", till: 26.8, yaw: 180, prone: true, walk: 1),
+    Does(name: "liesround", till: 28.4, prone: true, yaw: 90),
+    Does(name: "getup", till: 30.2),
+    Does(name: "run3", till: 31.4, run: true, walk: 1),
+    Does(name: "hit", till: 32.6, hit: true),
+    Does(name: "dies", till: 32.9, hit: true),
+    Does(name: "dies2", till: 33.2, hit: true),
+    Does(name: "dead", till: 35, hit: true),
+]
+
+-- Open ground in the yard, for him and for whoever looks on, in metres.
+let BEN = Vector3(4, 0, -0.6)
+let ANA = Vector3(5.6, 0, -0.6)
+
+synced var begins = false
+client var loaded = ""
+client var began: number? = nil
+
+-- What he does is written into the world's name: `sides.py` reads there when each begins.
+client let mark = Part(Name: "Mark", Size: Vector3.one, Anchored: true, CFrame: CFrame(0, -300, 0), Parent: workspace)
+
+client fn moves(hands: Hands) {
+    if not begins {
+        return
+    }
+
+    began = began ?? os.clock()
+    let since = os.clock() - began!
+    let does = ALL.find(|one| since < one.till) ?? return
+    let number = ALL.count(|one| since >= one.till) + 1
+    let (from, start) = if number > 1 { (ALL[number - 1], ALL[number - 1].till) } else { (does, 0) }
+    mark.CFrame = CFrame(number, -300, 0)
+
+    let share = math.clamp((since - start) / 0.4, 0, 1)
+    hands.legs.crouch = does.crouch or does.prone
+    hands.legs.prone = does.prone
+    hands.legs.aim = does.aim
+    hands.legs.walk = Vector2(does.side, does.walk)
+    hands.legs.run = does.run
+    hands.legs.pitch = math.rad(math.lerp(from.pitch, does.pitch, share))
+    hands.legs.yaw = math.rad(math.lerp(from.yaw, does.yaw, share))
+
+    if does.load and loaded != does.name {
+        loaded = does.name
+        hands.gun.reload.press()
+    }
+}
+
+client {
+    spawn {
+        while screen.own() == nil {
+            await task.wait(0.1)
+        }
+
+        played = |hands, _| {
+            hands.legs.there = true
+            hands.legs.pitch = 0
+            hands.legs.yaw = math.rad(ALL[1].yaw)
+            moves(hands)
+        }
+    }
+}
+
+numbers.fighting.a_side = 0
+
+spawn {
+    while arena.at.all.count(|man| man.player != nil) < 2 {
+        await task.wait(0.1)
+    }
+
+    await task.wait(3)
+
+    for man in arena.at.all {
+        man.near.body.at = (if man.player?.Name == "Ben" { BEN } else { ANA }) * METRE
+        man.near.body.velocity = Vector3.zero
+    }
+
+    await task.wait(2)
+    begins = true
+    let start = os.clock()
+    var at = 0.0
+
+    for does in ALL {
+        if does.hit {
+            await task.wait(math.max(0, at - (os.clock() - start)))
+            let ben = arena.at.all.find(|man| man.player?.Name == "Ben") ?? break
+            let ana = arena.at.all.find(|man| man.id != ben.id) ?? break
+            let chest = ben.near.body.at + Vector3(0, 1.25, 0) * METRE
+            launch(ana, shot(chest + Vector3.zAxis * METRE, -Vector3.zAxis, numbers.man.shooting.cartridge))
+        }
+
+        at = does.till
+    }
+}
+
+-- Where he is, for the eye that goes with him.
+spawn {
+    let there = Part(Name: "Ben's place", Size: Vector3.one, Anchored: true, CFrame: CFrame(0, -400, 0), Parent: workspace)
+
+    while true {
+        await task.wait(0.03)
+
+        for man in arena.at.all {
+            if man.player?.Name == "Ben" {
+                there.CFrame = CFrame(man.near.body.at.X, -400, man.near.body.at.Z)
+            }
+        }
+    }
+}
