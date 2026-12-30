@@ -1,0 +1,42 @@
+a test player's side never hears `UserInputService.InputBegan` (test-reach.rivet:20): it goes on without
+ok    a button is pressed
+FAIL  a button under a sheet that takes clicks
+      stopped with an error: test-reach.rivet:64: Ana can't press "Buy": the button lies under `Sheet`, a Frame
+        at test-reach.rivet:64, in who_presses
+        at test-reach.rivet:72, in the test
+ok    a button under one that lets them through is pressed
+ok    a button half under another is pressed where it shows
+skip  a button under one that is off
+      runs on Roblox, with --roblox: the stand-in server can't say whether the button "Sell" takes the press that is meant for the button "Buy" under it, at test-reach.rivet:64
+FAIL  a button without a size
+      stopped with an error: test-reach.rivet:64: Ana can't press "Buy": the button has no size: it is 0 by 0
+        at test-reach.rivet:64, in who_presses
+        at test-reach.rivet:88, in the test
+FAIL  a button beside the screen
+      stopped with an error: test-reach.rivet:64: Ana can't press "Buy": the button lies outside the screen of 1280 by 720: it goes from 1280, 720 to 1380, 760
+        at test-reach.rivet:64, in who_presses
+        at test-reach.rivet:92, in the test
+FAIL  a button that its list cuts off
+      stopped with an error: test-reach.rivet:64: Ana can't press "Buy": the button is cut off by `List`, a Frame
+        at test-reach.rivet:64, in who_presses
+        at test-reach.rivet:96, in the test
+FAIL  a button that is switched off
+      stopped with an error: test-reach.rivet:64: Ana can't press "Buy": the button is switched off: `Active` is false
+        at test-reach.rivet:64, in who_presses
+        at test-reach.rivet:100, in the test
+ok    a button in a list that is turned is pressed where it is
+FAIL  a button while the game holds the mouse
+      stopped with an error: test-reach.rivet:64: Ana can't press "Buy": the button can't be pressed while the game holds the mouse in the middle of the screen (`UserInputService.MouseBehavior` is `.LockCenter`)
+        at test-reach.rivet:64, in who_presses
+        at test-reach.rivet:108, in the test
+ok    a button far down a list is scrolled to and is pressed
+ok    a prompt is pressed
+FAIL  a prompt behind a wall
+      stopped with an error: test-reach.rivet:136: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+ok    a prompt behind a wall that needs no sight is pressed
+FAIL  a prompt while the game shows none
+      stopped with an error: test-reach.rivet:152: Ana doesn't see the prompt "Open": `ProximityPromptService.Enabled` is false
+skip  two prompts in one place
+      runs on Roblox, with --roblox: the stand-in server can't say which of two prompts in one place Roblox shows, "Open" or "Lock", at test-reach.rivet:160
+ok    who walks away while they hold it opens nothing
+18 tests: 8 passed, 8 failed, 2 on Roblox not run

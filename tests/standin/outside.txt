@@ -66,6 +66,7 @@ studio_players_defaults :: starter-CharacterBreakJointsOnDeath :: the place's ow
 studio_players_defaults :: starter-zoom :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 studio_service_members :: service:  :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 studio_terrain_camera_edges :: decoration false :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
+studio_analytics_fields :: .* => \(none of its \d+ answers: \[error\] this file still ran after ten minutes .* :: waits for a player, and none comes here
 studio_text_chat_legacy :: version LegacyChatService :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 track_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 unjoin_from_outsiders :: order \{.*\} (removing|events) -> .* => order \{.*\} \1 -> .* :: Workspace:UnjoinFromOutsiders, which the stand-in says it lacks, did it before

@@ -2238,6 +2238,51 @@ pub fn run_picked(
 /// the server sent each player, and every test's printed lines are shown.
 pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// `game` where the program hands it on or compares it, as Roblox's own: `part.IsDescendantOf(game)`. What is asked of it,
+/// `game:GetService(…)`, stays the test's, whose services hold the test's players (`runtime::PLAY`).
+fn real_game(text: &str) -> String {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        // A text, a comment or a word as one piece.
+        let piece = match first {
+            '"' | '\'' | '`' => {
+                let mut end = None;
+                let mut chars = rest.char_indices().skip(1);
+                while let Some((at, c)) = chars.next() {
+                    match c {
+                        '\\' => {
+                            chars.next();
+                        }
+                        c if c == first => {
+                            end = Some(at + 1);
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                end.unwrap_or(rest.len())
+            }
+            '-' if rest.starts_with("--") => rest.find('\n').unwrap_or(rest.len()),
+            c if word(c) => rest.find(|c| !word(c)).unwrap_or(rest.len()),
+            c => c.len_utf8(),
+        };
+        let (now, after) = rest.split_at(piece);
+        let asked = after.trim_start_matches(' ').chars().next();
+        let before = out.trim_end();
+        let field =
+            before.ends_with(['.', ':']) && !before.ends_with("..") || after.starts_with(" = ");
+        if now == "game" && !field && !matches!(asked, Some('.' | ':' | '[')) {
+            out.push_str("rivet_play.game");
+        } else {
+            out.push_str(now);
+        }
+        rest = after;
+    }
+    out
+}
+
 /// The Luau a task runs for any test: the game's module as the body of
 /// a function, its first line on the same line as the function's head so
 /// its line numbers stay, then the stand-in server and the runner.
@@ -2260,6 +2305,7 @@ pub fn task_script(module: &crate::luau::Luau, on_roblox: bool) -> String {
         Some(_) if !on_roblox => (String::new(), stand_in_requires(body)),
         _ => (String::new(), body.to_string()),
     };
+    let body = if on_roblox { real_game(&body) } else { body };
     if kept {
         let from = if on_roblox {
             "rivet_input.Kept"
@@ -2300,6 +2346,14 @@ pub fn task_script(module: &crate::luau::Luau, on_roblox: bool) -> String {
                     crate::runtime::OWN_STORES
                 } else {
                     "rivet_s.stores"
+                }
+            )
+            .replace(
+                "RIVET_HERE",
+                if on_roblox {
+                    "nil"
+                } else {
+                    "rivet_s.people(debug.info(1, \"sl\"))"
                 }
             )
             .replace("RIVET_PICK", &pick)
@@ -2644,6 +2698,15 @@ pub fn bench_report(timings: &[Timing]) -> String {
 #[cfg(test)]
 mod pool {
     use super::*;
+
+    #[test]
+    fn a_program_on_roblox_hands_on_the_real_game() {
+        let text = "local a = game:GetService(\"Players\")\nif b:IsDescendantOf(game) and c.Parent == game then -- game\n\
+                    print(`game {1}`, \"game\", { game = 1 }.game, my_game, game.PlaceId, \"\" .. tostring(game))\nend\n";
+        let real = "local a = game:GetService(\"Players\")\nif b:IsDescendantOf(rivet_play.game) and c.Parent == rivet_play.game then -- game\n\
+                    print(`game {1}`, \"game\", { game = 1 }.game, my_game, game.PlaceId, \"\" .. tostring(rivet_play.game))\nend\n";
+        assert_eq!(real_game(text), real);
+    }
 
     #[test]
     fn servers_share_a_long_game_s_tests() {

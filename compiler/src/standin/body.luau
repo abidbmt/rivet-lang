@@ -61,7 +61,7 @@ return function(S)
 		return false
 	end
 	local function is_r15(hum): boolean
-		local rig = get(hum, rec[hum], "RigType")
+		local rig = if rec[hum].bare == nil then get(hum, rec[hum], "RigType") else nil
 		return rig ~= nil and rig.Name == "R15"
 	end
 

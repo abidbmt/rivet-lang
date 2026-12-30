@@ -24,47 +24,8 @@ return function(S, heard)
 
 	local TEXT = { TextLabel = true, TextButton = true, TextBox = true }
 
-	-- Every object of the screen in the order Roblox draws them, the last on top.
 	local function drawn(laid)
-		local all = {}
-		local root = laid.top.object
-		local by_sibling = root.ZIndexBehavior == S.Enum.ZIndexBehavior.Sibling
-		local function walk(node)
-			local kids = table.clone(node.kids)
-			if by_sibling then
-				local place = {}
-				for i, k in kids do
-					place[k] = i
-				end
-				table.sort(kids, function(a, b)
-					local x, y = a.object.ZIndex, b.object.ZIndex
-					return if x == y then place[a] < place[b] else x < y
-				end)
-			end
-			for _, k in kids do
-				if k.shown then
-					table.insert(all, k)
-					walk(k)
-				end
-			end
-		end
-		if laid.top.shown then
-			walk(laid.top)
-		end
-		if not by_sibling then
-			local place = {}
-			for i, k in all do
-				place[k] = i
-			end
-			table.sort(all, function(a, b)
-				local x, y = a.object.ZIndex, b.object.ZIndex
-				return if x == y then place[a] < place[b] else x < y
-			end)
-		end
-		for i, k in all do
-			k.order = i
-		end
-		return all
+		return S.drawn(laid)
 	end
 
 	local function words_of(said): string
@@ -274,7 +235,8 @@ return function(S, heard)
 					add(node, "lines", `has no room for its last {if said.left_out == 1 then "line" else `{said.left_out} lines`}`)
 				elseif x.TextTruncate == S.Enum.TextTruncate.None and not x.TextScaled
 					and (x.BackgroundTransparency < 0.95 or pressed)
-					and (said.wide > said.room_w * 1.03 + 2 or said.high > said.room_h + 2)
+					-- What a line of the old font has above and below its letters may run out.
+					and (said.wide > said.room_w * 1.03 + 2 or said.high - said.lead > said.room_h + 2)
 				then
 					if said.wide > said.room_w * 1.03 + 2 then
 						add(node, "wide", `runs out of its box: it is {math.round(said.wide)} wide, and the box {math.round(said.room_w)}`)

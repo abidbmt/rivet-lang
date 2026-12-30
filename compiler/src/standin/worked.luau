@@ -43,6 +43,19 @@ return function(S, I)
 
 	S.in_world = in_world
 
+	-- Asking for a character that isn't there is written down: a test that fails says that its player joined without one.
+	function get.Player_Character(i, r)
+		local v = kept(r, "Character")
+		if v == nil and r.side == I.server and S.bodiless ~= nil then
+			S.bodiless[i] = true
+		end
+		return v
+	end
+	-- Nobody's hands are on anything here.
+	function get.GuiObject_GuiState(_, r)
+		return if r.props.Interactable == false then Enum.GuiState.NonInteractable else Enum.GuiState.Idle
+	end
+
 	---------------------------------------------------------------------------
 	-- Parts
 	---------------------------------------------------------------------------
@@ -80,10 +93,11 @@ return function(S, I)
 	function set.BasePart_Rotation(_, r, v: vector)
 		return "CFrame", S.moved_to(angled(v), at_of(r).Position)
 	end
-	-- A part keeps its colour in bytes, and one past 1 or below 0 goes round.
+	-- A part keeps its colour in bytes, each cut and not rounded, and one past 1 or below 0 goes round.
 	function set.BasePart_Color(_, _, v)
 		local function byte(x: number): number
-			local whole = if x >= 0 then math.floor(x * 255 + 1e-4) else math.ceil(x * 255 - 1e-4)
+			local far = f32(x * 255)
+			local whole = if x >= 0 then math.floor(far) else math.ceil(far)
 			return if math.abs(whole) >= 2147483648 then 0 else whole % 256 / 255
 		end
 		return "Color", S.Color3.new(byte(v.R), byte(v.G), byte(v.B))
@@ -375,6 +389,7 @@ return function(S, I)
 		end
 		if up == nil then
 			r.props.PrimaryPart = NIL
+			r.strange = true
 		end
 	end
 	S.look_at = look_at
@@ -390,6 +405,10 @@ return function(S, I)
 	I.class_methods.Model = model
 	function model.GetBoundingBox(i): (any, vector)
 		look_at(i, rec[i])
+		if rec[i].strange then
+			-- A part 100 studs up lay 150 up in its box, and 50 beside it, after one at 50, 50, 50 was the first.
+			gap("can't say where the box of a model lies whose `PrimaryPart` was a part outside it")
+		end
 		return W.box(i)
 	end
 	function model.GetExtentsSize(i): vector
@@ -911,17 +930,71 @@ return function(S, I)
 		return if I.get(i, r, "VelocityConstraintMode") == Enum.VelocityConstraintMode.Line then Enum.ForceLimitMode.Magnitude
 			else kept(r, "ForceLimitMode") or Enum.ForceLimitMode.Magnitude
 	end
-	-- Between the first letter and behind the last, or nowhere (-1).
+	-- Before a letter as one sees it, however many bytes and marks it has, or behind the last, or nowhere (-1)
+	-- (`tests/standin/cursor.luau`).
+	local function letter(text: string, at: number): number
+		if at == -1 then
+			return at
+		end
+		at = math.clamp(if at < 0 then math.ceil(at) else math.floor(at), 1, #text + 1)
+		if at > #text or not string.find(text, "[\128-\255]") then
+			return at
+		elseif utf8.len(text) == nil then
+			gap("can't say where a cursor stands in a text that isn't UTF-8")
+		end
+		local function back(from: number): number
+			repeat
+				from -= 1
+			until bit32.band(string.byte(text, from), 0xC0) ~= 0x80
+			return from
+		end
+		at = back(at + 1)
+		while at > 1 do
+			local before = back(at)
+			local c, was = utf8.codepoint(text, at), utf8.codepoint(text, before)
+			local mark = c >= 0x300 and c <= 0x36F or c >= 0x20D0 and c <= 0x20FF or c == 0x200D or c >= 0xFE00 and c <= 0xFE0F
+				or c >= 0x1F3FB and c <= 0x1F3FF or c >= 0xE0020 and c <= 0xE007F
+			local joined = was == 0x200D and c >= 0x2190
+			if c >= 0x1F1E6 and c <= 0x1F1FF then -- two of these make a flag
+				local flags, from = 0, before
+				while was >= 0x1F1E6 and was <= 0x1F1FF do
+					flags += 1
+					if from == 1 then
+						break
+					end
+					from = back(from)
+					was = utf8.codepoint(text, from)
+				end
+				return if flags % 2 == 1 then before else at
+			elseif not mark and not joined then
+				if c >= 0x483 and c <= 0x489 or c >= 0x591 and c <= 0x1CFF or c >= 0x302A and c <= 0x309A or c >= 0xA66F and c <= 0xABFF then
+					gap("can't say where a cursor stands in this script")
+				end
+				return at
+			end
+			at = before
+		end
+		return at
+	end
 	for _, key in { "CursorPosition", "SelectionStart" } do
 		set["TextBox_" .. key] = function(i, r, v: number)
-			return key, if v == -1 then v else math.clamp(if v < 0 then math.ceil(v) else math.floor(v), 1, #I.get(i, r, "Text") + 1)
+			return key, letter(I.get(i, r, "Text"), v)
 		end
 	end
+	-- One that stands behind the new text goes to its end, and one within a letter of it behind the letter. That is told of
+	-- first.
 	function set.TextBox_Text(i, r, v: string)
 		for _, key in { "CursorPosition", "SelectionStart" } do
 			local at = kept(r, key)
-			if at ~= nil and at > #v + 1 then
-				I.keep(i, r, key, #v + 1)
+			if at ~= nil and at > 1 and not S.hands.clears() then
+				local now = math.min(at, #v + 1)
+				while letter(v, now) ~= now do
+					now += 1
+				end
+				if now ~= at then
+					I.keep(i, r, key, now)
+					I.changed(i, key)
+				end
 			end
 		end
 		return "Text", v
@@ -1060,7 +1133,7 @@ return function(S, I)
 	end
 	-- Roblox works it out by itself from the legs of a body with Roblox's own joints, over what a game wrote.
 	function get.Humanoid_HipHeight(i, r)
-		if in_world(i) and I.get(i, r, "AutomaticScalingEnabled") and I.get(i, r, "RigType").Name == "R15" and r.parent ~= nil then
+		if r.bare == nil and in_world(i) and I.get(i, r, "AutomaticScalingEnabled") and I.get(i, r, "RigType").Name == "R15" and r.parent ~= nil then
 			local torso = I.methods.FindFirstChild(r.parent, "LowerTorso")
 			if torso ~= nil and I.methods.FindFirstChild(torso, "RootRigAttachment") ~= nil then
 				gap("can't say a `Humanoid.HipHeight` that Roblox works out from the legs: switch `AutomaticScalingEnabled` off to set it")
@@ -1158,6 +1231,8 @@ return function(S, I)
 		return clock(if below == "-" then -all else all)
 	end
 	W.tells.Lighting_ClockTime = "TimeOfDay ClockTime"
+	-- Nobody hears of these (`tests/standin/tracks.luau`).
+	W.tells.AnimationTrack_Priority, W.tells.AnimationTrack_TimePosition = "", ""
 	I.class_methods.Lighting = {
 		GetMinutesAfterMidnight = function(i)
 			return seconds_of(i, rec[i]) / 60

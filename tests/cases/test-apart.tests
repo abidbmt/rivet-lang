@@ -1,0 +1,9 @@
+ok    what lies on no screen
+ok    what lies in a folder
+ok    a text on no screen has no size
+part  how wide the old font is isn't known
+      Ana's side stopped early: at test-apart.rivet:62 the stand-in can't say how wide text in `Enum.Font.Legacy` is, which a label has that was given no font
+part  where something stood that was taken off isn't known
+      Ana's side stopped early: at test-apart.rivet:69 the stand-in can't say where an object stands that was taken off its screen
+ok    when a size is told
+6 tests: 4 passed, 0 failed, 2 in part

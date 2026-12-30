@@ -1,0 +1,4 @@
+test-reach.rivet:20:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  20 |     on UserInputService.InputBegan |input| {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button

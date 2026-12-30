@@ -57,10 +57,10 @@ WAITS = """do
 		repeat waited += task.wait() until rivet_s.asked ~= nil and coroutine.status(rivet_s.asked) == "dead" or waited > 125
 		print(if waited > 125 then "--late--" else "--done--")
 	end"""
-# What the player's side itself uses of Roblox, so that it stands in the file's list of classes.
-USES = 'Enum.MessageType "Camera" "PlayerScripts" "UserInputService" "VRService" "GuiService" "RemoteEvent" "UnreliableRemoteEvent" ' \
-    '"InputContext" "InputAction" "ScreenGui" Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType ' \
-    'Enum.MouseBehavior Enum.PreferredInput'
+# What the player's side itself uses of Roblox, so that it stands in the file's list of classes: as `standin.rs` has it.
+with open(os.path.join(HERE, "../../compiler/src/standin.rs"), encoding="utf-8") as f:
+    LISTS = dict(re.findall(r'^const (ON_A_\w+): &str = "((?:[^"\\]|\\.)*)";$', f.read(), re.M | re.S))
+USES = re.sub(r"\\\n\s*", "", LISTS["ON_A_SIDE"] + LISTS["ON_A_SCREEN"]).replace('\\"', '"')
 
 
 def template(folder):
@@ -86,14 +86,20 @@ def template(folder):
     with open(task, "w") as f:
         f.write(text)
     os.remove(os.path.join(folder, "side/data.luau"))
-    os.remove(os.path.join(folder, "side/client.luau"))
+    # What a side has of its own in place of Luau's, such as `math`, a file of theirs sees as a game's client does.
+    own = os.path.join(folder, "side/client.luau")
+    with open(own) as f:
+        names = re.match(r"return function\(rivet_s\) local rivet_require = rivet_s\.rivet_require (local [\w, ]+ = [\w., ]+?) return \(function\(\)", f.read())
+    if names is None or "rivet_s.math" not in names[1]:
+        sys.exit("a client begins otherwise now: tests/standin/outside-player.py")
+    os.remove(own)
     # `rivet standin <file>` finds which classes a file uses. This stands in for its Luau, and puts the file on the side.
     # Their own prints went another way than Roblox's log, which some of the files listen to.
     put = os.path.join(folder, "put.sh")
     with open(put, "w") as f:
         f.write(f"""#!/bin/sh
 sed -e '1s|^local rivet_require = require local rivet_s = require("./server") rivet_s\\.asking[a-z_., ]* = "aloud"\\(, [a-z]*\\)\\{{0,1\\}} |return function(rivet_s) require("./server").asked = coroutine.running() local rivet_aloud = require("./server").aloud |' \\
-    -e '1s| return rivet_s.run(function() | return (function() local print = rivet_aloud |' -e '$s|^end)$|end)() end|' task.luau > client.luau
+    -e '1s| return rivet_s.run(function() | {names[1]} return (function() local print = rivet_aloud |' -e '$s|^end)$|end)() end|' task.luau > client.luau
 grep -q '^return function(rivet_s) .* return (function() ' client.luau || {{ echo "{BROKEN}"; exit 1; }}
 cp "{folder}"/side/*.luau .
 exec "{LUAU}" -O2 task1.luau

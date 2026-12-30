@@ -1,0 +1,129 @@
+-- How large a player's screen says that things are which lie on no screen, in a Folder, or on a sign. Each number is what
+-- Roblox's own server gave for the same Instances (0.753, 30 December 2026).
+client fn box(parent: Instance?, w: number, h: number, x: number, y: number) -> Frame {
+    Frame(Size: UDim2.fromOffset(w, h), Position: UDim2.fromOffset(x, y), Parent: parent)
+}
+
+client fn words(size: Vector2) -> string {
+    "{size.X} {size.Y}"
+}
+
+client fn screen() -> ScreenGui {
+    let me = Players.LocalPlayer!
+    ScreenGui(Parent: await me.PlayerGui)
+}
+
+client remote fn alone() {
+    let half = box(nil, 0, 0, 9, 9)
+    half.Size = UDim2(0.5, 3, 0.5, 4)
+    let inside = box(half, 0, 0, 0, 0)
+    inside.Size = UDim2.fromScale(1, 0.5)
+    inside.Position = UDim2.fromScale(0.5, 1)
+    print("a share of nothing: {words(half.AbsoluteSize)} at {words(half.AbsolutePosition)}")
+    print("in it: {words(inside.AbsoluteSize)} at {words(inside.AbsolutePosition)}")
+
+    let grows = box(nil, 0, 0, 0, 0)
+    grows.AutomaticSize = .XY
+    box(grows, 30, 40, 5, 6)
+    print("grows: {words(grows.AbsoluteSize)}")
+
+    let nowhere = Frame(Size: UDim2.fromScale(1, 1), Parent: ScreenGui())
+    print("on a screen that is nowhere: {words(nowhere.AbsoluteSize)}")
+    let on_sign = Frame(Size: UDim2.fromScale(1, 1), Parent: SurfaceGui(CanvasSize: Vector2(300, 200)))
+    print("on a sign: {words(on_sign.AbsoluteSize)}")
+}
+
+client remote fn in_a_folder(listed: bool) {
+    let around = box(await screen(), 0, 0, 0, 0)
+    around.AutomaticSize = .XY
+
+    if listed {
+        UIListLayout(Parent: around)
+    }
+
+    UIPadding(PaddingLeft: UDim(0, 7), PaddingTop: UDim(0, 9), Parent: around)
+    let beside = box(around, 10, 10, 0, 0)
+    let inside = box(Folder(Parent: around), 50, 60, 3, 4)
+    print("around {words(around.AbsoluteSize)}, beside {words(beside.AbsolutePosition)}, inside {words(inside.AbsolutePosition)}")
+}
+
+client remote fn text(on_screen: bool) {
+    let label = TextLabel(Text: "the lazy dog", Font: .SourceSans, TextSize: 20, Size: UDim2.fromOffset(300, 30))
+
+    if on_screen {
+        label.Parent = await screen()
+    }
+
+    print("wider than 0: {label.TextBounds.X > 0}, {label.TextBounds.Y} high, fits: {label.TextFits}")
+}
+
+client remote fn old_font() {
+    let label = TextLabel(Text: "the lazy dog", Parent: await screen())
+    print(label.TextBounds.X)
+}
+
+client remote fn taken_off() {
+    let frame = box(await screen(), 40, 40, 11, 12)
+    frame.Parent = nil
+    print(words(frame.AbsoluteSize))
+    print(words(frame.AbsolutePosition))
+}
+
+-- Roblox tells of a size when it lays something out: at the first question about it, or at a picture if a screen shows it.
+client remote fn told(on_screen: bool, asked_before: bool) {
+    let frame = box(if on_screen { await screen() } else { nil }, 30, 20, 5, 6)
+
+    if asked_before {
+        let _ = frame.AbsoluteSize
+    }
+
+    on frame.Changed |name| {
+        print(name)
+    }
+
+    await task.wait()
+    print("a picture was drawn")
+    let _ = frame.AbsoluteSize
+    await task.wait()
+    print("it was asked")
+}
+
+test("what lies on no screen") {
+    alone(await join("Ana"))
+    await task.wait(0.1)
+}
+
+test("what lies in a folder") {
+    let ana = await join("Ana")
+    in_a_folder(ana, false)
+    in_a_folder(ana, true)
+    await task.wait(0.1)
+}
+
+test("a text on no screen has no size") {
+    let ana = await join("Ana")
+    text(ana, false)
+    text(ana, true)
+    await task.wait(0.1)
+}
+
+test("how wide the old font is isn't known") {
+    old_font(await join("Ana"))
+    await task.wait(0.1)
+}
+
+test("where something stood that was taken off isn't known") {
+    taken_off(await join("Ana"))
+    await task.wait(0.1)
+}
+
+test("when a size is told") {
+    let ana = await join("Ana")
+
+    for on_screen in [true, false] {
+        for asked_before in [false, true] {
+            told(ana, on_screen, asked_before)
+            await task.wait(0.3)
+        }
+    }
+}

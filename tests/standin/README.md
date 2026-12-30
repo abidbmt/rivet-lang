@@ -74,6 +74,13 @@ The same questions for Rivet's stand-in server (`compiler/src/standin/`, where `
 | `fields` | Every kind of value: its fields read and set by right, small and wrong names, its methods called on something else, two reads of the same method |
 | `strays` | `debug` and `Debris` asked with too little or of the wrong thing, where a `ScrollingFrame` is held, the ground's slots, callbacks that only a client may set, pictures of keys, the order of parts that came in together |
 | `forgotten` | What goes once no script holds it, what does hold it, and what a tween, a connection and a weak table have then |
+| `tweened` | What a tween says while it waits, plays, goes back and is told to play again, and the last digits that it ends on |
+| `tracks` | An animation's track: what `Play`, `Stop`, `AdjustSpeed` and `AdjustWeight` take, change and tell |
+| `acted` | An `InputAction` that a script fires: what it takes, in which order it tells, and when it goes to rest. Each key's name |
+| `focus`, `cursor`, `leaves` | The box that somebody writes in: who has the focus, where its cursor can stand, and what happens when the box goes elsewhere |
+| `posted` | What `MessagingService` takes, how long a message may be, and its words when it refuses one |
+| `tag_order` | When a tagged Instance is told of, and when that the tag itself came or went |
+| `stopped` | What `ScriptContext.Error` tells of a thread that an error ended: the words, and the lines it came through |
 | `learned` | What others' questions (`outside.py`) showed that we had wrong, asked in our own words: half turns, lights, hats, body colours, screens on the server, `MoveTo`, the order of `ScaleTo`, two names of one property, casts far outside, bodies that Roblox sizes |
 | `yields` | What a script gets that waits where it can't, and who gets the answer of a function that waited |
 | `deep` | The 80th step of what sets itself off again |
