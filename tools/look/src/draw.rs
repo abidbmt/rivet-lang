@@ -93,7 +93,8 @@ struct Grade {
     size: Vec4,
     glow: Vec4,
     rays: Vec4,
-    each: [[Vec4; 2]; 8],
+    adds: Vec4,
+    tint: Vec4,
 }
 
 #[repr(C)]
@@ -1259,15 +1260,14 @@ impl Drawer {
                 scene.number("BloomEffect.Intensity", 1.),
                 scene.number("BloomEffect.Size", 24.),
                 scene.number("BloomEffect.Threshold", 2.),
-                scene.corrections.len().min(8) as f32,
+                0.,
             ),
-            each: Zeroable::zeroed(),
+            adds: Vec4::ZERO,
+            tint: Vec4::ONE,
         };
-        for (k, c) in scene.corrections.iter().take(8).enumerate() {
-            grade.each[k] = [
-                Vec4::new(c[0], c[1], c[2], 0.),
-                Vec4::new(c[3], c[4], c[5], 1.),
-            ];
+        for c in &scene.corrections {
+            grade.adds += Vec4::new(c[0], c[1], c[2], 0.);
+            grade.tint *= Vec4::new(c[3], c[4], c[5], 1.);
         }
         let far = scene.signs.iter().any(|s| !s.on_top);
         self.shade(ready, &world, &grade, far)

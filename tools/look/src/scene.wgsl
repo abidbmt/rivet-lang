@@ -463,8 +463,8 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let left = left_of(far);
     seen = mix(air_light(-to_eye / far, left) * hides, c, left);
   }
-  // What only adds is added to the picture as it is, a root. There a picture's color counts for as much as it hides, once
-  // more: read off the sun on the F-16's sea, whose dark waves stay dark, and off the light on the crypt's stairs.
+  // What only adds is added to the picture's roots, and where its own picture hides little its color counts for less, too:
+  // read off the sun on the F-16's sea, whose dark waves stay dark, and off the beams on the crypt's stairs.
   let adds = kept(seen) * shown;
   return vec4f(adds * mix(t.a, 1.0, hides), shown * hides);
 }
