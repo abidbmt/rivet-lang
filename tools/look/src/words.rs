@@ -72,6 +72,24 @@ impl Words {
         self.lay(&mut page, &scene.screen, [0., 0.], None)
     }
 
+    /// A page by itself, as large as it says and no longer than `most`, clear where nothing is.
+    pub fn alone(&self, svg: &str, most: u32) -> Result<RgbaImage, String> {
+        let tree = usvg::Tree::from_str(svg, &self.with)
+            .map_err(|e| format!("a screen that can't be read: {e}"))?;
+        let [wide, high] =
+            [tree.size().width(), tree.size().height()].map(|v| (v.round() as u32).clamp(1, most));
+        let mut own = tiny_skia::Pixmap::new(wide, high).ok_or("a screen without a size")?;
+        let put = tiny_skia::Transform::from_scale(
+            wide as f32 / tree.size().width(),
+            high as f32 / tree.size().height(),
+        );
+        resvg::render(&tree, put, &mut own.as_mut());
+        Ok(RgbaImage::from_fn(wide, high, |x, y| {
+            let p = own.pixels()[(y * wide + x) as usize].demultiply();
+            image::Rgba([p.red(), p.green(), p.blue(), p.alpha()])
+        }))
+    }
+
     /// Lays one page of words over a picture of the same size.
     pub fn write(&self, picture: &mut RgbaImage, svg: &str) -> Result<(), String> {
         let mut page = Page {

@@ -570,6 +570,16 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     }
   } else if (kind == 0) {
     metal = q.mat.y * shines_at(q);
+  } else if (kind == 8) { // a screen on a thing: its own light, or as much of the world's as it lets count
+    let t = worn_at(f.uv, i32(q.mat.y), 0.0);
+    there *= t.a;
+    if (there < 0.004) { discard; }
+    base = t.rgb;
+    rough = 1.0;
+    let own = kept(through_air(base * q.mat.w, far, -v));
+    if (q.mat.z <= 0.0) { return vec4f(own, there); }
+    let shone = kept(through_air(lit(f.w, up, n, v, base, rough, 0.0, 1.0, 0.0), far, -v));
+    return vec4f(mix(own, shone, q.mat.z), there);
   } else if (kind == 3) {
     return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, -v)), f.c.a);
   }

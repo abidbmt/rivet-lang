@@ -1,17 +1,20 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
 use crate::flies;
-use crate::scene::{BOTH, Bar, Camera, Files, Lamp, Made, Part, Placed, Scene, Skin, linear, wide};
+use crate::scene::{
+    BOTH, Bar, Camera, Files, Lamp, Lit, Made, Part, Placed, Scene, Skin, linear, wide,
+};
 use crate::shapes::{self, Corner, Shape, Shapes};
 use crate::skies::{AIRED, WASHED, aired, light_around, of_the_template, turned, without_pictures};
 use crate::stack::{LONG, Stack, Worn, long_of, of_sky, sized, steps};
 use crate::tune::Tune;
+use crate::words::Words;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
 use image::RgbaImage;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use wgpu::util::DeviceExt;
 use wgpu::{BufferUsages as Use, TextureFormat as Format, TextureUsages as For};
 
@@ -227,6 +230,8 @@ struct Calls {
     of_lamps: u64,
     /// What each of the `ones` is, for whoever asks whose dot it is.
     names: Vec<String>,
+    /// Which of the `ones` each part is that a `Highlight` lights up.
+    lit: HashMap<String, u32>,
 }
 
 pub struct Drawer {
@@ -268,6 +273,11 @@ pub struct Drawer {
     pub missing: BTreeMap<String, usize>,
     /// The skins that the last picture shows pulled apart, and by how many studs.
     pub torn: Vec<(String, f32)>,
+    words: Arc<Words>,
+    /// The screens on things: what each shows, and among which pictures it lies. The next look's take the same places.
+    screens: Vec<(String, u32)>,
+    /// They as things.
+    sheets: Vec<Part>,
 }
 
 struct Pipes {
@@ -449,6 +459,18 @@ fn on_material(name: &str, color: Vec3) -> Vec3 {
 }
 
 /// Lets those calls stand together whose things follow each other.
+/// Mixes a color into a dot of the picture, by how clear the color is and by a share.
+fn mixed(picture: &mut RgbaImage, x: i64, y: i64, with: &[f32; 4], share: f32) {
+    let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else {
+        return;
+    };
+    if let Some(dot) = picture.get_pixel_mut_checked(x, y) {
+        for (c, own) in dot.0.iter_mut().zip(with) {
+            *c = (*c as f32 + (own * 255. - *c as f32) * (1. - with[3]) * share).round() as u8;
+        }
+    }
+}
+
 fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
     if let Some(last) = list.last_mut()
         && last.corners == *corners
@@ -516,7 +538,7 @@ fn by_day(scene: &Scene) -> f32 {
 }
 
 impl Drawer {
-    pub fn new(files: &Files) -> Result<Drawer, String> {
+    pub fn new(files: &Files, words: Arc<Words>) -> Result<Drawer, String> {
         // Everything of the game's files, read at the same time.
         let mut shapes = shapes::simple();
         let at = |id: &String| files.pictures.get(id).cloned().unwrap_or_default();
@@ -687,6 +709,9 @@ impl Drawer {
             tune: Tune::default(),
             missing: BTreeMap::new(),
             torn: vec![],
+            words,
+            screens: vec![],
+            sheets: vec![],
         })
     }
 
@@ -862,7 +887,7 @@ impl Drawer {
     fn lay_shapes(&mut self, scene: &Scene) {
         let shown = scene.parts.values().chain(&scene.held);
         let shown = shown.filter(|part| part.clear < 0.99).map(|p| &p.shape);
-        let always = ["Block", "Cylinder", "Ball"].map(String::from);
+        let always = ["Block", "Cylinder", "Ball", "Sheet"].map(String::from);
         for name in always.iter().chain(shown) {
             let Some(shape) = self.shapes.get(name) else {
                 continue;
@@ -884,6 +909,56 @@ impl Drawer {
         }
     }
 
+    /// Paints the screens on things, and makes a thing of each.
+    fn screens(&mut self, scene: &Scene, eye: Vec3) {
+        self.sheets.clear();
+        for (k, sheet) in scene.sheets.iter().enumerate() {
+            if self.screens.get(k).is_none_or(|one| one.0 != sheet.svg) {
+                let Ok(picture) = self.words.alone(&sheet.svg, LONG) else {
+                    self.missing.insert(format!("the screen {k}"), 1);
+                    continue;
+                };
+                let made = steps(vec![picture], true, LONG);
+                let to = &mut self.worn_colors.small;
+                match self.screens.get_mut(k) {
+                    Some(one) => {
+                        to.put(&self.queue, one.1, &made[0]);
+                        one.0 = sheet.svg.clone();
+                    }
+                    None => {
+                        self.screens.push((sheet.svg.clone(), to.count));
+                        to.add(&self.device, &self.queue, made);
+                    }
+                }
+            }
+            let name = format!("screen {k}");
+            self.worn.insert(name.clone(), (Some(self.screens[k].1), 0));
+            // What lies on top of all is drawn as large as before, and right before the eye.
+            let off = (sheet.placed.at - eye).length();
+            let near = if sheet.on_top {
+                (0.2 / off).min(1.)
+            } else {
+                1.
+            };
+            let mut placed = sheet.placed;
+            placed.at = eye + (placed.at - eye) * near;
+            self.sheets.push(Part {
+                placed,
+                size: Vec3::new(sheet.size[0], sheet.size[1], 0.) * near,
+                color: Vec3::ONE,
+                clear: 0.,
+                shape: "Sheet".into(),
+                material: "Plastic".into(),
+                variant: String::new(),
+                wears: name,
+                casts: false,
+                mirrors: 0.,
+                paint: None,
+                shown: Some(sheet.shown),
+            });
+        }
+    }
+
     fn kind(&self, part: &Part, shape: &Shape) -> Vec4 {
         let rough = material_of(&part.material);
         let known = self
@@ -892,6 +967,10 @@ impl Drawer {
             .or_else(|| self.materials.get(&shape.look));
         if part.material == "Neon" {
             Vec4::new(3., 0., 1., rough)
+        } else if let (Some([light, bright]), Some((Some(layer), _))) =
+            (part.shown, self.worn.get(&part.wears))
+        {
+            Vec4::new(8., *layer as f32, light, bright)
         } else if let Some((Some(layer), rest)) = self.worn.get(&part.wears) {
             Vec4::new(2., *layer as f32, *rest as f32, rough)
         } else if let Some((layer, tile, pieces)) = known {
@@ -1089,6 +1168,7 @@ impl Drawer {
         self.lay_shapes(scene);
         self.lay(scene);
         let eye = camera.placed.at;
+        self.screens(scene, eye);
         let ahead = -camera.placed.back();
         let shape = wide as f32 / high as f32;
         // 1 at the eye and 0 at the end: so what lies far is told apart as well as what is near.
@@ -1187,6 +1267,73 @@ impl Drawer {
         names.push("the ground: something else".into());
         let rest = names.len() as u32;
 
+        let dots = self.dots(ready, None);
+        let which = dots.into_iter().map(|n| match n {
+            0 => 0,
+            n if n >= GROUND => layers.get(&(n - GROUND)).copied().unwrap_or(rest),
+            n => match ready.calls.names.get(n as usize - 1) {
+                Some(name) => numbers[name.as_str()],
+                None => 0,
+            },
+        });
+        (which.collect(), names)
+    }
+
+    /// Lights up what a `Highlight` does: fills its parts, and draws a line around them, 3 dots wide in a picture 1440 high.
+    /// How wide the line is on Roblox and how the two are mixed in nobody has measured: card 111 asks for it.
+    pub fn light_up(&self, scene: &Scene, ready: &Ready, picture: &mut RgbaImage) {
+        let ones = |lit: &Lit| -> HashSet<u32> {
+            let of = |id| ready.calls.lit.get(id).copied();
+            lit.parts.iter().filter_map(of).collect()
+        };
+        let list: Vec<_> = scene.lit.iter().map(|lit| (lit, ones(lit))).collect();
+        let any = |behind| {
+            list.iter()
+                .any(|(l, o)| l.behind == behind && !o.is_empty())
+        };
+        let all = any(true).then(|| self.dots(ready, None));
+        let reach = (3. * ready.high as f32 / 1440.).max(1.);
+        let (wide, high) = (ready.wide as i64, ready.high as i64);
+        for (lit, ones) in list.iter().filter(|(_, ones)| !ones.is_empty()) {
+            let own = (!lit.behind).then(|| self.dots(ready, Some(ones)));
+            let dots = own.as_ref().or(all.as_ref()).expect("one of both is drawn");
+            let on = |x: i64, y: i64| {
+                let there = (0..wide).contains(&x) && (0..high).contains(&y);
+                there
+                    && matches!(dots[(y * wide + x) as usize].checked_sub(1), Some(n) if ones.contains(&n))
+            };
+            // How near each dot beside them is to them.
+            let mut near: HashMap<(i64, i64), f32> = HashMap::new();
+            let far = reach.ceil() as i64 + 1;
+            for y in 0..high {
+                for x in 0..wide {
+                    if !on(x, y) {
+                        continue;
+                    }
+                    mixed(picture, x, y, &lit.fill, 1.);
+                    let inside = on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1);
+                    if inside || lit.line[3] >= 0.99 {
+                        continue;
+                    }
+                    for dy in -far..=far {
+                        for dx in -far..=far {
+                            if !on(x + dx, y + dy) {
+                                let away = ((dx * dx + dy * dy) as f32).sqrt();
+                                let one = near.entry((x + dx, y + dy)).or_insert(away);
+                                *one = one.min(away);
+                            }
+                        }
+                    }
+                }
+            }
+            for ((x, y), away) in near {
+                mixed(picture, x, y, &lit.line, (reach + 0.5 - away).clamp(0., 1.));
+            }
+        }
+    }
+
+    /// Which of the `ones` each dot shows, 1 more than its number: of all things and the ground, or of a few alone.
+    fn dots(&self, ready: &Ready, only: Option<&HashSet<u32>>) -> Vec<u32> {
         let (wide, high) = (ready.wide, ready.high);
         let mut todo = self.device.create_command_encoder(&Default::default());
         let many = For::RENDER_ATTACHMENT;
@@ -1213,10 +1360,18 @@ impl Drawer {
             pass.set_pipeline(&self.pipes.whose);
             let clear = ready.calls.clear.iter().filter(|c| !c.flies);
             for c in ready.calls.seen.iter().chain(clear) {
-                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+                match only {
+                    None => pass.draw_indexed(c.corners.clone(), 0, c.ones.clone()),
+                    Some(only) => {
+                        for n in c.ones.clone().filter(|n| only.contains(n)) {
+                            pass.draw_indexed(c.corners.clone(), 0, n..n + 1);
+                        }
+                    }
+                }
             }
             if let Some((_, ground, count)) = &self.ground
                 && *count > 0
+                && only.is_none()
             {
                 pass.set_pipeline(&self.pipes.whose_ground);
                 pass.set_vertex_buffer(0, ground.slice(..));
@@ -1226,18 +1381,8 @@ impl Drawer {
         let out = self.give(&mut todo, &to);
         self.queue.submit([todo.finish()]);
         let bytes = self.taken(&out, wide * 4);
-        let which = bytes.as_chunks::<4>().0.iter().map(|b| {
-            let n = u32::from_le_bytes(*b);
-            match n {
-                0 => 0,
-                n if n >= GROUND => layers.get(&(n - GROUND)).copied().unwrap_or(rest),
-                n => match ready.calls.names.get(n as usize - 1) {
-                    Some(name) => numbers[name.as_str()],
-                    None => 0,
-                },
-            }
-        });
-        (which.collect(), names)
+        let dots = bytes.as_chunks::<4>().0.iter();
+        dots.map(|b| u32::from_le_bytes(*b)).collect()
     }
 
     /// The picture, in the light of `tune`.
@@ -1334,10 +1479,12 @@ impl Drawer {
         ones: &mut Vec<One>,
         calls: &mut Calls,
     ) {
-        let mut by: BTreeMap<&str, Vec<(&Part, bool)>> = BTreeMap::new();
+        let mut by: BTreeMap<&str, Vec<(&Part, bool, &str)>> = BTreeMap::new();
+        let lit: HashSet<&String> = scene.lit.iter().flat_map(|one| &one.parts).collect();
         let parts = scene.parts.iter();
-        let parts = parts.map(|(name, part)| (part, scene.moved.contains(name)));
-        for (part, moved) in parts.chain(scene.held.iter().map(|part| (part, true))) {
+        let parts = parts.map(|(name, part)| (part, scene.moved.contains(name), name.as_str()));
+        let others = scene.held.iter().chain(&self.sheets);
+        for (part, moved, id) in parts.chain(others.map(|part| (part, true, ""))) {
             if part.clear >= 0.99 {
                 continue;
             }
@@ -1351,7 +1498,7 @@ impl Drawer {
                     "Block"
                 }
             };
-            by.entry(shape).or_default().push((part, moved));
+            by.entry(shape).or_default().push((part, moved, id));
         }
         let seen = planes(view);
         let suns = suns.map(|s| planes(&s));
@@ -1364,10 +1511,17 @@ impl Drawer {
         for (name, parts) in by {
             let shape = &self.shapes[name];
             let lies = &self.lies[name];
-            for (part, moved) in parts {
+            for (part, moved, id) in parts {
                 let n = ones.len() as u32;
                 let kind = self.kind(part, shape);
+                // A mark whose picture isn't here is no white square.
+                if name == "Sheet" && kind.x < 2. {
+                    continue;
+                }
                 name_it(&mut calls.names, n, part);
+                if lit.contains(&id.to_string()) {
+                    calls.lit.insert(id.into(), n);
+                }
                 // A picture hides the part's own color.
                 let bare = kind.x == 2. && part.wears.is_empty();
                 let color = match () {
@@ -1399,7 +1553,7 @@ impl Drawer {
                 // A stain lies flat on what it stains, and its edge is soft.
                 let stain = shape.holed && leaves && part.size.min_element() < 0.02 * far;
                 if sees(&seen, at, far) {
-                    if part.clear > 0.02 || stain || shape.holed && leaves {
+                    if part.clear > 0.02 || stain || kind.x == 8. || shape.holed && leaves {
                         clear.push(((at - eye).length(), lies.clone(), n));
                         let glass = kind.x == 0. && part.material == "Glass";
                         panes.extend(glass.then_some(n));
@@ -1567,6 +1721,7 @@ impl Drawer {
             let n = ones.len() as u32;
             let kind = self.kind(&skin.part, shape);
             name_it(&mut calls.names, n, &skin.part);
+            calls.lit.insert(skin.name.clone(), n);
             let color = linear(skin.part.color);
             ones.push(One {
                 x: Vec4::new(1., 0., 0., 1.),
@@ -2688,6 +2843,7 @@ mod tests {
                     casts: true,
                     mirrors: 0.,
                     paint: None,
+                    shown: None,
                 },
                 bones: HashMap::from([(
                     "arm".to_string(),
