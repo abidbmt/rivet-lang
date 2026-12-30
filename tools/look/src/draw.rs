@@ -158,6 +158,7 @@ struct Call {
     ones: Range<u32>,
     leaves: bool,
     flies: bool,
+    glass: bool,
 }
 
 /// What a graphics card had to do for a picture, asked of the driver itself: how many triangles were in sight, and how
@@ -278,6 +279,8 @@ struct Pipes {
     soft: wgpu::RenderPipeline,
     seen: wgpu::RenderPipeline,
     clear: wgpu::RenderPipeline,
+    /// Glass: what of the light behind it comes through, and then what it adds.
+    glass: [wgpu::RenderPipeline; 2],
     leafy: wgpu::RenderPipeline,
     rims: wgpu::RenderPipeline,
     flying: wgpu::RenderPipeline,
@@ -446,6 +449,7 @@ fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
         && last.ones.end == one
         && last.leaves == leaves
         && !last.flies
+        && !last.glass
     {
         last.ones.end += 1;
         return;
@@ -455,6 +459,7 @@ fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
         ones: one..one + 1,
         leaves,
         flies: false,
+        glass: false,
     });
 }
 
@@ -1340,6 +1345,7 @@ impl Drawer {
         let first = flying.len() as u32;
         let mut clear = flying;
         let mut holed: HashSet<u32> = HashSet::new();
+        let mut panes: HashSet<u32> = HashSet::new();
         for (name, parts) in by {
             let shape = &self.shapes[name];
             let lies = &self.lies[name];
@@ -1380,6 +1386,8 @@ impl Drawer {
                 if sees(&seen, at, far) {
                     if part.clear > 0.02 || stain || shape.holed && leaves {
                         clear.push(((at - eye).length(), lies.clone(), n));
+                        let glass = kind.x == 0. && part.material == "Glass";
+                        panes.extend(glass.then_some(n));
                         // Glass hides nothing, whatever it wears: a truck's window swallowed the trees behind it.
                         let hides = shape.holed && leaves && !stain && part.clear <= 0.02;
                         holed.extend(hides.then_some(n));
@@ -1417,6 +1425,15 @@ impl Drawer {
                     ones: n..n + 1,
                     leaves: false,
                     flies: true,
+                    glass: false,
+                });
+            } else if panes.contains(&n) {
+                calls.clear.push(Call {
+                    corners,
+                    ones: n..n + 1,
+                    leaves: false,
+                    flies: false,
+                    glass: true,
                 });
             } else {
                 call(&mut calls.clear, &corners, n, holed.contains(&n));
@@ -1868,9 +1885,10 @@ impl Drawer {
             }
             Count::end(&self.count, &mut pass);
             pass.set_vertex_buffer(0, corners.slice(..));
-            let kind = |c: &Call| match (c.flies, c.leaves) {
-                (true, _) => ("smoke", &self.pipes.flying),
-                (_, true) => ("rims", &self.pipes.rims),
+            let kind = |c: &Call| match (c.flies, c.leaves, c.glass) {
+                (true, ..) => ("smoke", &self.pipes.flying),
+                (_, true, _) => ("rims", &self.pipes.rims),
+                (.., true) => ("panes", &self.pipes.glass[1]),
                 _ => ("glass", &self.pipes.clear),
             };
             for run in calls.clear.chunk_by(|a, b| kind(a).0 == kind(b).0) {
@@ -1878,6 +1896,11 @@ impl Drawer {
                 Count::begin(&self.count, &mut pass, what);
                 pass.set_pipeline(with);
                 for c in run {
+                    if c.glass {
+                        pass.set_pipeline(&self.pipes.glass[0]);
+                        pass.draw(c.corners.clone(), c.ones.clone());
+                        pass.set_pipeline(with);
+                    }
                     pass.draw(c.corners.clone(), c.ones.clone());
                 }
                 Count::end(&self.count, &mut pass);
@@ -2517,9 +2540,23 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     };
     let over = Some(wgpu::BlendState::ALPHA_BLENDING);
     let added = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+    let on_top = |src_factor, dst_factor| {
+        let color = wgpu::BlendComponent {
+            src_factor,
+            dst_factor,
+            operation: wgpu::BlendOperation::Add,
+        };
+        Some(wgpu::BlendState {
+            color,
+            alpha: wgpu::BlendComponent::OVER,
+        })
+    };
+    use wgpu::BlendFactor::{One as Whole, Src, Zero};
     Pipes {
         seen: seen("vs", "fs", &corner, (true, Greater), None),
         clear: seen("vs", "fs", &corner, (false, Greater), over),
+        glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
+            .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),
         leafy: seen("vs", "fs_leafy", &corner, (true, Greater), over),
         rims: seen("vs", "fs_rims", &corner, (false, Greater), over),
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),

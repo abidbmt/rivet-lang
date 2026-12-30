@@ -75,6 +75,7 @@ def counted(path):
     sees through, such as glass, smoke and the rims of leaves."""
     of = {word[0]: [int(n) for n in word[1:]] for word in (line.split("\t") for line in open(path))}
     corners = lambda *kinds: sum(of.get(kind, [0])[0] for kind in kinds) / 3
+    of["glass"] = [a + b // 2 for a, b in zip(of.get("glass", [0] * 3), of.get("panes", [0] * 3))]  # panes are drawn twice here
     return {"solid": corners("seen", "leaves", "glass", "smoke"), "ground": corners("ground"), "shadows": corners("sun"),
             "lamps": corners("all lamps"), "soft": sum(of.get(kind, [0, 0, 0])[2] for kind in ("glass", "smoke", "rims"))}
 

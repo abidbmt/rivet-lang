@@ -558,6 +558,34 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   return vec4f(kept(through_air(c, far, -v)), there);
 }
 
+// `Glass` colors what is behind it, and has little light of its own but the sky that it mirrors. Read off the panes of the farm's
+// house and the road's brook: 47 to 476 studs off, in sun and in shade, over dark rooms and light grass, and right for the
+// evening's panes too. Their `Transparency` is 0.3 and 0.35. Nobody has measured it elsewhere: here it goes straight to a solid thing at 0, and to nothing at 1.
+const COLORED = 0.5;
+const OWN = 0.09;
+const MIRRORED = 1.2;
+fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 1.0), clamp(solid / 0.65, 0.0, 1.0)); }
+@fragment fn fs_through(f: F) -> @location(0) vec4f {
+  let is = as_glass(f.c.a);
+  return vec4f(is.x * mix(vec3f(1.0), COLORED * kept(f.c.rgb), is.y), 0.0);
+}
+@fragment fn fs_glass(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let q = ones[f.i];
+  let to_eye = W.eye.xyz - f.w;
+  let far = length(to_eye);
+  let v = to_eye / far;
+  let n = normalize(f.n);
+  let rough = q.mat.w;
+  let is = as_glass(f.c.a);
+  let base = mix(f.c.rgb, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w);
+  let share = thrown_back(rough, max(dot(n, v), 0.0));
+  let held = smoothstep(0.0, max(W.tune[3].x, 0.001), open(f.w, n));
+  let sky_ = (0.04 * share.x + share.y) * sky_at(reflect(-v, n), washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
+  let solid = lit(f.w, n, n, v, base, -rough, 0.0, 1.0, shines_at(q));
+  let c = mix(solid, OWN * solid + MIRRORED * sky_, is.x);
+  return vec4f(is.y * kept(through_air(c, far, -v)), 0.0);
+}
+
 // What flies. No shadow falls on it, on Roblox either: the sun lights smoke in a barn too. What it adds to the picture and
 // what it hides are apart, since a flash only adds.
 @fragment fn fs_flying(f: F) -> @location(0) vec4f {
