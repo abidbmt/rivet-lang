@@ -484,6 +484,15 @@ return function(S, I)
 	for _, class in { "JointInstance", "WeldConstraint", "RigidConstraint" } do
 		get[class .. "_Active"] = S.holds
 	end
+	-- What moves a body on a player's side is Roblox's physics.
+	for name, key in { ControllerBase = "Active", RopeConstraint = "Length" } do
+		get[`{name}_{key}`] = function(i, r)
+			if r.side ~= I.server and (key == "Active" and r.parent ~= nil or key == "Length" and I.get(i, r, "WinchEnabled")) then
+				return I.needs_physics(`say \`{r.class.name}.{key}\``)
+			end
+			return kept(r, key) or select(2, S.values.start(r.class, key))
+		end
+	end
 	function get.Constraint_Active(i, r)
 		return S.could_hold(i, r) and I.needs_physics(`say whether a \`{r.class.name}\` is \`Active\``)
 	end
@@ -918,8 +927,10 @@ return function(S, I)
 		return "Text", v
 	end
 	-- How long the world has run. Whether it runs on from what a game sets it to, only a place that runs could say.
-	function get.Workspace_DistributedGameTime()
-		return S.time()
+	-- On a player's side it moves with a frame's physics: what runs before that reads the last frame's (r-engine's
+	-- `distributed_game_time`, from Studio).
+	function get.Workspace_DistributedGameTime(i, r)
+		return S.time() - (if r.side.before_physics then S.FRAME else 0)
 	end
 	function set.Workspace_DistributedGameTime()
 		gap("can't say how `Workspace.DistributedGameTime` runs on once a game set it")
@@ -983,17 +994,27 @@ return function(S, I)
 		return 1
 	end
 	function get.Sound_IsLoaded(i, r)
-		return I.in_game(i) and S.sound_long(r) ~= nil
+		return I.in_game(i) and S.sound_long(r) ~= nil and S.has_file(r)
 	end
 	function get.Sound_TimeLength(i, r)
-		return if I.in_game(i) or r.attrs.TimeLength ~= nil then S.sound_long(r) or 0 else 0
+		return if I.in_game(i) and S.has_file(r) or r.attrs.TimeLength ~= nil then S.sound_long(r) or 0 else 0
+	end
+	for _, key in { "SceneTriangleCount", "SceneDrawcallCount" } do
+		get[`Stats_{key}`] = function(_, r)
+			if r.side == I.server then
+				return 0
+			elseif S.asking or key == "SceneDrawcallCount" then
+				gap("draws nothing, so it can't say how much a player's machine draws")
+			end
+			return 1 -- what waits for the first picture goes on
+		end
 	end
 	function get.StyleRule_SelectorError()
 		gap("can't say `StyleRule.SelectorError`: it reads no selector")
 	end
-	-- With something to play it is there at once here, as soon as it is in the game's tree, and as long as a `Sound` of it.
+	-- With something to play it is there with its file, as soon as it is in the game's tree, and as long as a `Sound` of it.
 	function get.AudioPlayer_IsReady(i, r)
-		return I.get(i, r, "Asset") ~= "" and I.in_game(i) and (I.get(i, r, "AutoLoad") or r.loaded == true) and S.sound_long(r) ~= nil
+		return I.get(i, r, "Asset") ~= "" and I.in_game(i) and (I.get(i, r, "AutoLoad") or r.loaded == true) and S.sound_long(r) ~= nil and S.has_file(r)
 	end
 	function get.AudioPlayer_TimeLength(i, r)
 		return if get.AudioPlayer_IsReady(i, r) then S.sound_long(r) or 0 else 0
@@ -1031,10 +1052,8 @@ return function(S, I)
 	function set.CustomEventReceiver_Source(_, _, v)
 		return if v ~= nil and rec[v].class.name ~= "CustomEvent" then nil else "Source", v
 	end
-	-- Written on a server it stays as it is.
-	function set.GuiService_CoreGuiNavigationEnabled(_, r, v)
-		return if r.side == I.server then nil else "CoreGuiNavigationEnabled", v
-	end
+	-- Written it stays as it is, on a server and on a player's side (r-engine's `gui_members`, from Studio).
+	function set.GuiService_CoreGuiNavigationEnabled() end
 	-- Also before it ever played.
 	function get.Sound_IsPaused(i, r)
 		return not I.get(i, r, "Playing")
@@ -1079,11 +1098,22 @@ return function(S, I)
 	-- Roblox takes it without a word, and the camera goes on seeing in perspective.
 	function set.Camera_ProjectionType() end
 	-- The nearer one wins.
-	function set.StarterPlayer_CameraMaxZoomDistance(i, r, v: number)
-		return "CameraMaxZoomDistance", math.clamp(f32(v), kept(r, "CameraMinZoomDistance") or 0.5, 100000)
+	for _, class in { "StarterPlayer", "Player" } do
+		set[class .. "_CameraMaxZoomDistance"] = function(i, r, v: number)
+			return "CameraMaxZoomDistance", math.clamp(f32(v), kept(r, "CameraMinZoomDistance") or 0.5, 100000)
+		end
+		set[class .. "_CameraMinZoomDistance"] = function(i, r, v: number)
+			return "CameraMinZoomDistance", math.max(math.min(f32(v), kept(r, "CameraMaxZoomDistance") or 128), 0.5)
+		end
 	end
-	function set.StarterPlayer_CameraMinZoomDistance(i, r, v: number)
-		return "CameraMinZoomDistance", math.max(math.min(f32(v), kept(r, "CameraMaxZoomDistance") or 128), 0.5)
+	-- Only a server sets how a player may look and walk.
+	for _, key in { "DevComputerCameraMode", "DevComputerMovementMode", "DevTouchCameraMode", "DevTouchMovementMode" } do
+		set["Player_" .. key] = function(i, r, v)
+			if r.side ~= I.server then
+				fail(`The current thread cannot set '{key}' (lacking capability RobloxScript)`)
+			end
+			return key, v
+		end
 	end
 	-- Without an end no sound could reckon with them.
 	for name, least in { DistanceFactor = 0, DopplerScale = f32(0.001), RolloffScale = f32(0.001) } do

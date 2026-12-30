@@ -681,6 +681,16 @@ unsafe extern "C-unwind" fn seeks_method(l: State) -> c_int {
     1
 }
 
+/// `rivet_native.failed(thread)`: whether an error ended it, which `coroutine.status` doesn't say.
+unsafe extern "C-unwind" fn failed(l: State) -> c_int {
+    unsafe {
+        let of = lua_tothread(l, 1);
+        // 0 is a thread that ended or never began, and 1 one that waits (`lua.h`).
+        lua_pushboolean(l, c_int::from(!of.is_null() && lua_status(of) > 1));
+        1
+    }
+}
+
 /// `rivet_native.is_used()`: whether whoever called the function that asks does something with what it gives.
 unsafe extern "C-unwind" fn is_used(l: State) -> c_int {
     unsafe { lua_pushboolean(l, rivet_is_used(l, 1)) };
@@ -749,6 +759,7 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"seeks_method", seeks_method),
         (c"as_method", method),
         (c"is_used", is_used),
+        (c"failed", failed),
         (c"record", record),
         (c"only_names", only_names),
         (c"for_the_world", for_the_world),

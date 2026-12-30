@@ -1,0 +1,24 @@
+0.058333333333333334 delay before Child
+0.058333333333333334 delay after Child
+0.058333333333333334 deferred nil
+0.058333333333333334 Heartbeat nil
+0.058333333333333334 Heartbeat deferred nil
+0.058333333333333334 next frame nil
+0.05 delay before Child
+0.05 delay after Child
+0.05 deferred nil
+0.05 Heartbeat nil
+0.05 Heartbeat deferred nil
+0.05 next frame nil
+tiny task.wait 0.0000 1
+tiny task.wait 0.0010 2
+tiny task.wait 0.0137 2
+tiny task.wait 0.0197 3
+tiny Heartbeat 0.0000 2
+tiny Heartbeat 0.0010 2
+tiny Heartbeat 0.0137 2
+tiny Heartbeat 0.0197 3
+tiny defer 0.0000 2
+tiny defer 0.0010 2
+tiny defer 0.0137 2
+tiny defer 0.0197 3

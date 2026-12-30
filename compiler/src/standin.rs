@@ -756,10 +756,10 @@ pub fn data(module: &str) -> String {
         ("TextChatService", "ChatInputBarConfiguration"),
         ("TextChatService", "BubbleChatConfiguration"),
         ("TextChatService", "ChannelTabsConfiguration"),
+        ("TextChannel", "TextChatMessage"),
         ("Tool", "Weld"),
-        ("Tool", "TouchTransmitter"),
+        ("BasePart", "TouchTransmitter"),
         ("Accoutrement", "Weld"),
-        ("Accoutrement", "TouchTransmitter"),
         ("Accoutrement", "Vector3Value"),
     ] {
         if api.class_index.get(of).is_some_and(|c| wanted.contains(c)) {

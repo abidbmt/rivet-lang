@@ -1,0 +1,81 @@
+in the world one long 1 0 0
+in the world two long 1 0 0
+in the world half 1 0 0
+in the world a little 1 0 0
+in the world slanted 0.707106829 0 0.707106829
+in the world up 0 1 0
+in the world up and on 0.707106769 0.707106769 0
+in the world long and up 0.424264073 0.565685451 0.707106829
+in the world none 0 0 0
+in the world nan 0 0 0
+in the world endless 0 0 0
+in the world zero again 0 0 0
+in the world by the camera 0 0 -1
+in the world by the camera that looks along x 1 0 0
+in the world by the camera that looks down 1 0 0
+nowhere one long 0 0 0
+nowhere two long 0 0 0
+nowhere half 0 0 0
+nowhere a little 0 0 0
+nowhere slanted 0 0 0
+nowhere up 0 0 0
+nowhere up and on 0 0 0
+nowhere long and up 0 0 0
+nowhere none 0 0 0
+nowhere nan 0 0 0
+nowhere endless 0 0 0
+nowhere zero again 0 0 0
+nowhere by the camera 0 0 0
+nowhere by the camera that looks along x 0 0 0
+nowhere by the camera that looks down 0 0 0
+later 0.948683321 0 0.316227764
+later by camera 1 0 0
+world root 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 0 0 -1
+world no root 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 0 0 -1
+world root and torso 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 0 0 -1
+world root called otherwise 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 0 0 -1
+nowhere root 0 0 0
+0 0 0
+moved 0 0 0
+dead 1 0 0
+nowhere no root 0 0 0
+0 0 0
+moved 0 0 0
+dead 1 0 0
+nowhere root and torso 0 0 0
+0 0 0
+moved 0 0 0
+dead 1 0 0
+nowhere root called otherwise 0 0 0
+0 0 0
+moved 0 0 0
+dead 1 0 0
+storage root 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 1 0 0
+storage no root 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 1 0 0
+storage root and torso 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 1 0 0
+storage root called otherwise 0 0 -1
+0 0 -1
+moved 0 0 -1
+dead 1 0 0
+bare 0 0 -1

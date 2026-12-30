@@ -1,0 +1,38 @@
+What `outside-player.py` finds otherwise on a test player's side than on a real player's, and why, in the form of `outside.txt`, whose reasons hold here too.
+Every reason was looked at. Before a line is added: which fault of ours could this difference hide? A reason that begins with "now and then: " is for an answer
+that isn't otherwise in each run.
+
+callback_threads :: de :: Roblox takes the ended thread of an earlier callback for the next one, so that one that is still planned can be met by a wait. Here each has its own
+camera_current :: (.*?) script: .* => \1 script: .* :: which way a camera looks that Roblox makes by itself. Two recordings say otherwise: one looks down at 45 degrees, one to where it was
+cframe_angle_between :: self 27 :: the last digit of a sine and cosine, on Windows and on Roblox's servers
+cframe_new_quat :: scale 9.9 :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
+changed_contest :: ([\w-]+) logged: \[\] => \1 logged: \[Exponential deferred event growth detected [^\]]*\] :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
+changed_fanout :: ([\w-]+) logged: \[\] => \1 logged: \[Exponential deferred event growth detected [^\]]*\] :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
+collection_tags :: all-tags :: `GetAllTags` gives them in no order that means anything
+datatype_edges_more :: lookat up-tiny :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
+deferred_fanout :: ([\w-]+) logged: \[\] => \1 logged: \[Exponential deferred event growth detected [^\]]*\] :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
+deferred_fanout_shape :: (.*) logged 0 => \1 logged 1 :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
+deferred_fanout_shape :: (fan2-roots40|fan2-roots300|handlers2-roots40): .* => \1: .* logged 1 :: Studio 0.751 let one round more run. Roblox's server 0.753 drops them where we do (`roots.luau`)
+deferred_flush :: due-together :: their Studio drew 230 pictures a second, so an old `wait` of 0.03 seconds took more of them than here at 60
+deferred_points :: from-legacy-wait :: their Studio drew 230 pictures a second, so an old `wait` of 0.03 seconds took more of them than here at 60
+docs_asset_service :: fixed-set-position :: our room of 8 meshes that can be changed is full by then, so there is no ninth one here
+docs_prompt_shown :: .* => .*(none|\b0\b).* :: a run says beforehand that `PromptShown` never comes on a test player's side. These files put the event's name together, so it isn't seen in them
+docs_run_service_frames :: is-studio :: a test is a game that runs, not Studio
+docs_run_service_frames :: job-id :: a test is a game that runs, not Studio, where a server has no number
+docs_run_service_frames :: pre-render positive :: the first picture of a test takes no time, so that nothing has moved before the test begins
+docs_run_service_frames :: render-stepped positive :: the first picture of a test takes no time, so that nothing has moved before the test begins
+docs_text_channel :: (channel|service)-received true true => \1-received true false :: whether a text of `TextChatMessageProperties` can be written hangs on a setting that no script can read, so it says that it can't say, and their function ends there
+errors :: (error error-level2|xpcall-traceback|traceback-plain|traceback-level) .* => \1 .* :: Studio keeps each function by itself. Here, as on Roblox's servers, a small one is put into the one that calls it, so the lists of callers are shorter
+float_flush :: path :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
+humanoid_move_to :: (reach|step|clock) .* => \1 .* :: nobody walks on a test player's side, and a run says beforehand that `MoveToFinished` never comes there
+logservice :: (.*);Instance\),(.*) => \1;nil\),\2 :: the third thing that `ScriptContext.Error` gives is the script, and a test's program isn't in the game's tree
+logservice :: print-and-warns :: their question prints by Roblox's own `print`. Ours is put in its place, so that its answers don't lie in the log
+logservice_text :: nested-functions :: Studio keeps each function by itself. Here, as on Roblox's servers, a small one is put into the one that calls it
+studio_close_profile :: log MessageWarning :: the names of the scripts and their lines
+studio_float_flush ::  :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
+studio_place_web_answers :: unpublished :: a test's place has a number, as every one that is played
+studio_terrain_surface :: flat at once :: a player's machine finds the ground that its own script laid only a frame later. Here the server lays the ground
+studio_text_chat_legacy :: display-system-message(-no-metadata)? error .* => display-system-message.* ok Instance :: their place had the old chat. Ours has the new one, and with the old one it says that it can't say
+topbar_gamepad :: (device|screen) .* => \1 .* :: another machine: a gamepad, and a screen of 800 by 600
+tween_subnormal :: (number|x|y) between true other false => \1 between false other false :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
+waiter_expiry :: debris order :: their pictures were of uneven length, so what was due 4 thousandths of a second sooner went one picture sooner

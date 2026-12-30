@@ -1,0 +1,9 @@
+on while on Jumping=true
+off Jumping=false
+off again Jumping=false
+on Jumping=true
+none off 
+true
+in the world Dead=false
+twice Physics=false Physics=true
+true true

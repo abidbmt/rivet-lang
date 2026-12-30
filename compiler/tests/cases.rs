@@ -1030,6 +1030,18 @@ fn the_stand_in_draws_robloxs_random_numbers() {
     answers_as_roblox_did("random");
 }
 
+/// The same of what players' sides and servers do that was found wrong at the end of 2026: who may wait where, the 80th
+/// step of an event, the states of a body, the light, tags, sounds that load, walking, thin parts and dead threads.
+#[test]
+fn the_stand_in_answers_the_later_files_as_roblox_did() {
+    for name in [
+        "yields", "deep", "states", "light", "taglife", "roots", "move", "beside", "loads",
+        "invokes", "thin", "dead",
+    ] {
+        answers_as_roblox_did(name);
+    }
+}
+
 /// The same of what a property takes and how far it goes, of who hears of a
 /// change and when, of what Roblox works out itself, of how its ground lies
 /// and of what scripts of real games do. Those from `wakes` on were asked by somebody who hadn't seen the stand-in, and by
@@ -1092,6 +1104,8 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("rights", 63),
         ("marks", 0),
         ("miscalled", 23),
+        ("canvas", 9),
+        ("ordered", 3),
         ("begins", 5),
         ("singles", 0),
         ("wrongly", 66),
@@ -1237,10 +1251,16 @@ fn answers_as_roblox_did(name: &str) {
     let read =
         |end| std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap();
     let (probe, roblox) = (read("luau"), read("roblox"));
-    let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
+    let out = rivet::standin::ask_file(&probe, &luau_binary()).unwrap();
     // Where an error was raised names a different file on each side.
     let answers: Vec<String> = out
         .lines()
+        .filter(|l| {
+            let l = l.to_lowercase();
+            !["[error] ", "[warning] ", "    "]
+                .iter()
+                .any(|b| l.starts_with(b))
+        })
         .map(|line| match line.split_once(" = ") {
             Some((q, a)) => {
                 let (stops, a) = a.split_at(if a.starts_with("stops: ") { 7 } else { 0 });

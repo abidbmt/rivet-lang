@@ -48,6 +48,8 @@ unsafe extern "C-unwind" {
     pub fn lua_tolstring(l: State, idx: c_int, len: *mut usize) -> *const c_char;
     pub fn lua_touserdatatagged(l: State, idx: c_int, tag: c_int) -> *mut c_void;
     pub fn lua_touserdata(l: State, idx: c_int) -> *mut c_void;
+    pub fn lua_tothread(l: State, idx: c_int) -> State;
+    pub fn lua_status(l: State) -> c_int;
     pub fn lua_toboolean(l: State, idx: c_int) -> c_int;
     pub fn lua_pushnumber(l: State, n: c_double);
     pub fn lua_pushstring(l: State, s: *const c_char);

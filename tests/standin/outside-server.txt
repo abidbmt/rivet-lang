@@ -335,8 +335,6 @@ answers 3 to 5, counted from 0, the last not included. A file that isn't named h
 # events_fired
 @ 14 15
 +step services game.ServiceAdded(PathfindingService(Instance)),game.ServiceAdded(HapticService(HapticService))
-@ 20 21
-+step lighting-brightness 
 # float_flush
 @ 3 4
 +ldexp 0000000000000000 0000000000000000 | 0000000000000000 0000000000000000

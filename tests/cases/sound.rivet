@@ -154,7 +154,14 @@ test("the others hush for a shot at the player, and no longer") {
     expect(lines[lines.len()] == "step: played true, hushed false")
 }
 
+-- The first sound of a file waits until the file is there, so what a game wants at once it loads before.
+client fn load_sheet() {
+    load_sounds([STEP])
+    await task.wait(1)
+}
+
 client remote fn listen_under_fire() {
+    await load_sheet()
     let ear = workspace.CurrentCamera!.CFrame.Position
     heard.clear()
 
@@ -173,7 +180,7 @@ test("under fire that doesn't end, most other sounds are as loud as ever") {
     let ana = await join("Ana")
     await task.wait(1)
     listen_under_fire(ana)
-    await task.wait(6)
+    await task.wait(7)
     expect(lines.join(", ") == "30, 30, true")
 }
 
@@ -372,6 +379,7 @@ test("a shot from low behind garden walls rings as one from the shoulder does") 
 }
 
 client remote fn listen_for_what_gives_way() {
+    await load_sheet()
     let wind = keep(OPEN)
     let made = SoundService.GetChildren()
     let player = (made[made.len()] as? AudioPlayer)!
@@ -394,7 +402,7 @@ test("all else gives way to a loud sound and comes back") {
     let ana = await join("Ana")
     await task.wait(1)
     listen_for_what_gives_way(ana)
-    await task.wait(4)
+    await task.wait(5)
     expect(lines.join(", ") == "1, 1, true, true")
 }
 
@@ -571,6 +579,7 @@ test("what is carried, and what one walks through, dulls nothing") {
 }
 
 client remote fn listen_for_its_start() {
+    await load_sheet()
     play(STEP)
     await task.wait(0.05)
 
@@ -588,14 +597,14 @@ test("the silence before a take goes first, since Roblox leaves out a sound's fi
     let ana = await join("Ana")
     await task.wait(1)
     listen_for_its_start(ana)
-    await task.wait(1)
+    await task.wait(2)
     expect(lines.join(", ") == "45.6 ms")
 }
 
 -- How many players for the player's own head have a file and aren't heard.
 client remote fn count_the_warm() {
     load_sounds([STEP])
-    await task.wait(2)
+    await task.wait(3)
 
     let warm = SoundService.GetChildren().count(|it| {
         let player = it as? AudioPlayer ?? return false
@@ -609,7 +618,7 @@ test("each player plays once unheard, since its first sound begins at a wrong pl
     let ana = await join("Ana")
     await task.wait(1)
     count_the_warm(ana)
-    await task.wait(3)
+    await task.wait(4)
     expect(lines.join(", ") == "28")
 }
 

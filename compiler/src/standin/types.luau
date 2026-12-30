@@ -57,9 +57,12 @@ return function(I)
 
 	-- A value where a method takes a text: Roblox makes one of everything. A number gets up to 20 digits, so 0.1 isn't
 	-- found again by the name "0.1"; an Instance is the text "Instance", and not its name.
+	local function endless(v: number): string?
+		return if v ~= v then "NAN" elseif math.abs(v) == math.huge then (if v > 0 then "INF" else "-INF") else nil
+	end
 	function T.text(v: any): string
 		if type(v) == "number" then
-			return if v ~= v then "NAN" elseif math.abs(v) == math.huge then (if v > 0 then "INF" else "-INF") else string.format("%.20g", v)
+			return endless(v) or string.format("%.20g", v)
 		end
 		local kind = T.kind(v)
 		if kind == "null" then
@@ -67,7 +70,7 @@ return function(I)
 		elseif kind == "Array" or kind == "Dictionary" then
 			return "{}"
 		elseif type(v) == "vector" then
-			return `{T.long(v.x)}, {T.long(v.y)}, {T.long(v.z)}`
+			return `{endless(v.x) or T.long(v.x)}, {endless(v.y) or T.long(v.y)}, {endless(v.z) or T.long(v.z)}`
 		elseif I.typeof(v) == "EnumItem" then
 			return v.Name
 		elseif kind == "Instance" or kind == "EventInstance" or kind == "Connection" or kind == "Random" then
@@ -117,8 +120,13 @@ return function(I)
 	function T.take(want: string, v: any, place: number): any
 		if want == "Variant" or want == "Tuple" then
 			return v
-		elseif want == "string" then
-			return if type(v) == "string" then v else T.text(v)
+		elseif want == "string" or want == "text" then
+			if type(v) == "string" then
+				return v
+			elseif type(v) ~= "number" and want ~= "text" then
+				I.warn(`argument #{place} expects a string, but {I.typeof(v)} was passed`)
+			end
+			return T.text(v)
 		elseif want == "Object" then
 			local kind = I.typeof(v)
 			if kind ~= "Instance" and T.kind(v) ~= "null" then

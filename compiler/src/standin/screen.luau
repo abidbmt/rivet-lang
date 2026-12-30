@@ -462,8 +462,12 @@ return function(S, letters)
 		end
 
 		local put_children
+		-- The room in which what is put next lies. A canvas' shares are shares of it, not of the list itself
+		-- (0.753, `tests/standin/canvas.luau`).
+		local around_w, around_h = 0, 0
 
 		local function put(x, px: number, py: number, w: number, h: number, scale: number, up)
+			local out_w, out_h = around_w, around_h
 			-- `clip` is where it can be seen once whatever scrolls has scrolled to it, `cut` where it shows now.
 			local clip, cut = up.clip, up.cut
 			local here = {
@@ -497,7 +501,7 @@ return function(S, letters)
 			end
 			if x.ClassName == "ScrollingFrame" then
 				local size, auto = x.CanvasSize, x.AutomaticCanvasSize
-				local cw, ch = udim(size.X, w, scale), udim(size.Y, h, scale)
+				local cw, ch = udim(size.X, out_w, scale), udim(size.Y, out_h, scale)
 				if auto ~= Enum.AutomaticSize.None then
 					local need_w, need_h = content_of(x, w, h, scale, w, h)
 					if auto ~= Enum.AutomaticSize.Y then
@@ -598,6 +602,7 @@ return function(S, letters)
 			return if string.find(name, "Center") then 0.5 elseif string.find(name, "Right") or string.find(name, "Bottom") then 1 else 0
 		end
 
+		local put_in = put
 		put_children = function(x, px: number, py: number, w: number, h: number, scale: number, here)
 			local p = parts_of(x)
 			local left, top, right, bottom = padding(x, w, h, scale)
@@ -606,6 +611,10 @@ return function(S, letters)
 			w -= left + right
 			h -= top + bottom
 			local layout = p.layout
+			local function put(k, ...)
+				around_w, around_h = w, h
+				put_in(k, ...)
+			end
 			if layout == nil then
 				for _, k in p.objects do
 					local kw, kh, inner = size_of(k, w, h, scale, w, h)

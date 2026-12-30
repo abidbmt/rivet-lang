@@ -26,7 +26,10 @@ if "RIVET_PLACE_VERSION" not in os.environ:
     with open(os.path.join(ROOT, "tools", "roblox-test-place.json")) as f:
         place = json.load(f)
     os.environ.update(RIVET_UNIVERSE_ID=str(place["universe"]), RIVET_PLACE_ID=str(place["scratch"]), RIVET_PLACE_VERSION=str(place["empty"]))
-PROBES = ["probe", "math", "calls", "random"]
+PROBES = [
+    "probe", "math", "calls", "random", "yields", "deep", "states", "light", "taglife", "roots", "move", "beside", "loads", "invokes",
+    "thin", "dead",
+]
 # These ask our game's own place: elsewhere a new server has room for fewer requests to its data stores.
 IN_THE_GAME = ["calls"]
 # Of these the stand-in may also answer that it doesn't know, which is an honest answer.
@@ -40,6 +43,7 @@ HEADED = [
     "wakes", "instances", "tweens", "library", "values", "letters", "pivots", "screens", "services", "odd", "clones",
     "clocks", "chance", "daily", "shops", "turns", "fights", "numbers", "kinds", "nearest", "rigs", "ends", "places",
     "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "turned", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
+    "canvas", "ordered",
 ]
 OR_SAYS_SO += HEADED
 if twice := {n for n in OR_SAYS_SO + PROBES if (OR_SAYS_SO + PROBES).count(n) > 1}:
@@ -99,7 +103,7 @@ def answers(text):
     return [
         re.sub(r"^([^=]*= (?:stops: )?)\S*:\d+: ", r"\1", line)
         for line in text.removesuffix("\n").split("\n")
-        if not line.startswith(("[ERROR] ", "[WARNING] ", "    "))
+        if not line.lower().startswith(("[error] ", "[warning] ", "    "))
     ]
 
 

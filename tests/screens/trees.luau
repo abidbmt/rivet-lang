@@ -90,7 +90,7 @@ local function fill(parent, depth: number, fixed_x: boolean?, fixed_y: boolean?,
 			x.Text, x.Font, x.TextSize = text(), pick(FONTS), roll:NextInteger(12, 30)
 			x.TextWrapped, x.TextScaled = some(0.4), some(0.15)
 		elseif class == "ScrollingFrame" then
-			x.CanvasSize = UDim2.fromOffset(0, pick({ 0, 100, 600 }))
+			x.CanvasSize = pick({ UDim2.new(), UDim2.fromOffset(0, 100), UDim2.fromOffset(0, 600), UDim2.new(0, 0, 2, 0), UDim2.new(0.5, 0, 0.5, 50) })
 			x.AutomaticCanvasSize = pick({ Enum.AutomaticSize.None, Enum.AutomaticSize.Y })
 			x.VerticalScrollBarInset = pick(Enum.ScrollBarInset:GetEnumItems())
 		end

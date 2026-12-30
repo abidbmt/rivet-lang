@@ -739,15 +739,14 @@ return function(S, options)
 	-- their screen causes, whom no test has.
 	local DRIVEN = {}
 	for _, name in {
-		"OnClientEvent", "PreRender", "RenderStepped", "PreAnimation", "PreSimulation", "PostSimulation",
+		"MessageOut", "OnClientEvent", "PreRender", "RenderStepped", "PreAnimation", "PreSimulation", "PostSimulation",
 		"Stepped", "Pressed", "Released", "StateChanged", "CharacterAdded", "CharacterRemoving",
 		"InputBegan", "InputChanged", "InputEnded", "TouchTap", "TouchTapInWorld", "TouchStarted",
 		"TouchMoved", "TouchEnded", "TouchLongPress", "TouchPan", "TouchPinch", "TouchRotate", "TouchSwipe",
 		"JumpRequest", "LastInputTypeChanged", "GamepadConnected", "GamepadDisconnected", "TextBoxFocused",
 		"TextBoxFocusReleased", "WindowFocused", "WindowFocusReleased", "MouseButton1Click",
 		"MouseButton1Down", "MouseButton1Up", "MouseButton2Click", "MouseEnter", "MouseLeave", "MouseMoved",
-		"MouseWheelForward", "MouseWheelBackward", "Focused", "FocusLost", "PromptShown", "PromptHidden",
-		"MenuOpened", "MenuClosed", "SelectionGained", "SelectionLost", "SelectionChanged", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
+		"MouseWheelForward", "MouseWheelBackward", "Focused", "FocusLost", 		"MenuOpened", "MenuClosed", "SelectionGained", "SelectionLost", "SelectionChanged", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
 	} do
 		DRIVEN[name] = true
 	end
@@ -780,6 +779,10 @@ return function(S, options)
 		return vector.create(x0, y0, z0), vector.create(x1, y1, z1)
 	end
 	-- An id says what it is of, as Roblox's do: a corner's first is 4294967297.
+	local KINDS = {}
+	for _, kind in S.Enum.MeshAttribute:GetEnumItems() do
+		KINDS[kind.Value + 1] = kind.Name
+	end
 	local function add_to_mesh(shape, attr, value): number
 		local count = (shape.counts[attr] or 0) + 1
 		local id = (attr.Value + 1) * 2 ^ 32 + count
@@ -794,7 +797,8 @@ return function(S, options)
 			end
 			for _, corner in value do
 				if shape.corners[corner] == nil then
-					I.fail("Unexpected EditableMesh id type. Expected Vertex id, received value that doesn't appear to be an id")
+					local kind = if type(corner) == "number" then KINDS[corner // 2 ^ 32] else nil
+					I.fail(`Unexpected EditableMesh id type. Expected Vertex id, received {if kind ~= nil then `{kind} id` else "value that doesn't appear to be an id"}`)
 				end
 			end
 			if shape.triangles + #value - 2 > TRIANGLES then
@@ -811,15 +815,63 @@ return function(S, options)
 		end
 	end
 	local function nothing() end
+	-- What `BatchAdd` calls the values of each kind, their type, what one is until it is set, and which argument it says.
+	local BATCH = {
+		Vertex = { "positions", "Vector3", vector.zero, -1 }, Normal = { "normals", "Vector3", vector.zero, -1 },
+		UV = { "uvs", "Vector2", vector.zero, 4 }, Color = { "colors", "Color3", vector.zero, 5 }, Face = { "vertexIds" },
+	} :: any
 	local MESH = {
 		AddVertex = adds("Vertex"), AddNormal = adds("Normal"), AddColor = adds("Color"), AddUV = adds("UV"),
 		AddTriangle = function(i, a, b, c)
 			return add_to_mesh(rec[i].shape, S.Enum.MeshAttribute.Face, { a, b, c })
 		end,
-		BatchAdd = function(i, attr, values)
+		-- It refuses in words of its own, and what is made before a wrong one stays (r-engine's `editable_mesh_batch`, from
+		-- Studio's play mode).
+		BatchAdd = function(i, ...)
+			local n, attr, values, alphas = select("#", ...), ...
+			if n < 2 then
+				I.fail("BatchAdd: expects at least 2 arguments (attr, data)")
+			elseif S.typeof(attr) ~= "EnumItem" or attr.EnumType ~= S.Enum.MeshAttribute then
+				I.fail("Invalid value for enum 'MeshAttribute'")
+			end
+			local its = BATCH[attr.Name]
+			local function refuse(why: string)
+				I.fail(`BatchAdd({attr}, ...): {why}`)
+			end
+			if attr.Name == "Color" then
+				if n ~= 3 then
+					refuse("expects 2 arguments (colors, alphas)")
+				elseif type(values) ~= "table" or type(alphas) ~= "table" then
+					refuse(`{if type(values) ~= "table" then "colors" else "alphas"} must be an array`)
+				elseif #values ~= #alphas then
+					refuse("colors and alphas arrays must be the same length")
+				end
+			elseif n ~= 2 then
+				refuse(`expects 1 argument ({its[1]})`)
+			elseif type(values) ~= "table" then
+				refuse(`{its[1]} must be {if attr.Name == "Face" then "a 2D array" else "an array"}`)
+			end
 			local ids = table.create(#values)
-			for n, value in values do
-				ids[n] = add_to_mesh(rec[i].shape, attr, value)
+			if attr.Name == "Face" then
+				for k, value in ipairs(values) do
+					if type(value) ~= "table" then
+						refuse(`element {k} must be an array of 3 or 4 vertex ids`)
+					elseif #value ~= 3 and #value ~= 4 then
+						refuse(`element {k} must have 3 or 4 vertex ids, got {#value}`)
+					end
+				end
+			end
+			for k = 1, #values do
+				ids[k] = add_to_mesh(rec[i].shape, attr, if attr.Name == "Face" then values[k] else its[3])
+			end
+			if attr.Name ~= "Face" then
+				for k = 1, #values do
+					if S.typeof(values[k]) ~= its[2] and not (values[k] == nil and its[2] == "Vector3") then
+						I.fail(`invalid argument #{its[4]} ({its[2]} expected, got {S.typeof(values[k])})`)
+					elseif attr.Name == "Vertex" then
+						rec[i].shape.corners[ids[k]] = values[k] or its[3]
+					end
+				end
 			end
 			return ids
 		end,
@@ -845,6 +897,7 @@ return function(S, options)
 	-- What `$RIVET_PLAYER` says of the machines that the players sit at.
 	local MACHINE = S.machine or {}
 	-- The screen a test player looks at, with Roblox's top bar over it.
+	local NEAR = -0.10000000149011612 -- `NearPlaneZ` of the camera that draws, in Studio and at 1920 x 1080 (r-engine)
 	local SCREEN, BAR = Vector2.new(table.unpack(MACHINE.screen or { 1280, 720 })), 58
 
 	-- From half a stud ahead of the camera, as Roblox's (asked of 0.751,
@@ -908,8 +961,58 @@ return function(S, options)
 		end
 	end
 
-
+	local function no_stores(_, name: string, scope: string?, options: any?)
+		if options ~= nil and rec[options].class.name ~= "DataStoreOptions" then
+			I.fail("510: Options instance not of type DataStoreOptions")
+		end
+		S.store_name(name, scope)
+		I.fail("DataStore can't be accessed from client")
+	end
 	local CLASS_METHODS = {
+		-- r-engine's `docs_datastore_limits`, from Studio.
+		DataStoreService = {
+			GetDataStore = no_stores, GetGlobalDataStore = function()
+				I.fail("DataStore can't be accessed from client")
+			end, GetOrderedDataStore = no_stores,
+		},
+		LogService = {
+			GetLogHistory = function(i)
+				local out = {}
+				for k, entry in S.logs[rec[i].side].all do
+					out[k] = { message = entry.message, messageType = S.Enum.MessageType[entry.messageType], timestamp = entry.timestamp }
+				end
+				return out
+			end,
+		},
+		-- A line of the game's own in a player's chat. Whoever changes what comes in is asked at once, and it is told of with
+		-- the next events (r-engine's `studio_text_chat_messages` and `docs_text_channel`, from Studio).
+		TextChannel = {
+			DisplaySystemMessage = function(i, text: string, metadata: string?)
+				local service = rec[i].side.services.TextChatService
+				if service ~= nil and rec[service].props.ChatVersion == S.Enum.ChatVersion.LegacyChatService then
+					gap(`can't say what a text channel does while \`TextChatService.ChatVersion\` is the old chat`)
+				end
+				local m = make("TextChatMessage", nil, true)
+				local props = rec[m].props
+				props.Text, props.Metadata, props.TextChannel = text, metadata or "", i
+				props.PrefixText, props.Translation, props.Status = "", "", S.Enum.TextChatMessageStatus.Success
+				props.MessageId, props.Timestamp = methods.GenerateGUID(nil, false), S.DateTime.now()
+				for _, asked in { service, i } do
+					local f = if asked ~= nil then rec[asked].props.OnIncomingMessage else nil
+					local how = if f ~= nil then f(m) else nil
+					for _, key in if how ~= nil then { "Text", "PrefixText", "Translation" } else {} do
+						if rec[how].props[key] ~= nil then
+							props[key] = rec[how].props[key]
+						end
+					end
+				end
+				if service ~= nil then
+					fire(service, "MessageReceived", m)
+				end
+				fire(i, "MessageReceived", m)
+				return m
+			end,
+		},
 		Players = {
 			GetPlayers = function(i)
 				local out = {}
@@ -1009,11 +1112,11 @@ return function(S, options)
 				end
 			end,
 		},
-		StarterGui = { SetCoreGuiEnabled = nothing, SetCore = nothing },
-		-- A shape or a picture the game makes itself is `nil` on a device whose memory for them is used up, which every
-		-- game has to be ready for. So the first player of a test gets a shape, the second none, the third one, and
-		-- so on. A picture is `nil` for all of them: nothing here would draw it. And the first has room for 8 at one
-		-- time, as Studio on a PC (asked of 0.751, 2026-12-25), so a game that makes all its shapes at once misses some.
+		StarterGui = { SetCoreGuiEnabled = nothing },
+		-- A shape the game makes itself is `nil` on a device whose memory for them is used up, which every game has to be
+		-- ready for. So the first player of a test gets a shape, the second none, the third one, and so on. And the first
+		-- has room for 8 at one time, as Studio on a PC (asked of 0.751, 2026-12-25), so a game that makes all its shapes at
+		-- once misses some. A picture that it makes itself, nothing here can draw.
 		AssetService = {
 			CreateEditableMesh = function(i)
 				local side = rec[i].side
@@ -1035,17 +1138,20 @@ return function(S, options)
 				rec[mesh].shape = { corners = {}, counts = {}, triangles = 0 }
 				return mesh
 			end,
-			CreateEditableImage = function()
-				return nil
-			end,
 			CreateDataModelContentAsync = function(_, content)
+				if content.SourceType ~= S.Enum.ContentSourceType.Object then
+					I.fail("The input content type is not supported by AssetService::CreateDataModelContentAsync yet!")
+				elseif shape_in(content).triangles == 0 then
+					I.fail("Error creating FileMeshData: Empty Result")
+				end
 				local kept = S.content()
+				S.opaque[kept] = true
 				shapes[kept] = table.clone(shape_in(content))
 				shapes[kept].corners = table.clone(shapes[kept].corners)
 				S.task.wait()
 				return S.Enum.CreateContentResult.Success, kept
 			end,
-			CreateMeshPartAsync = function(_, content)
+			CreateMeshPartAsync = function(_, content, options: any?)
 				local shape = shape_in(content)
 				if shape.triangles == 0 then
 					I.fail("Invalid mesh. Cannot create a MeshPart from an empty mesh. Mesh has no faces.")
@@ -1057,7 +1163,15 @@ return function(S, options)
 				end
 				S.task.wait()
 				local part = make("MeshPart", nil, true)
-				set(part, rec[part], "Size", vector.max(size, vector.create(0.001, 0.001, 0.001)))
+				local least_size = vector.max(size, vector.create(0.001, 0.001, 0.001))
+				set(part, rec[part], "Size", least_size)
+				set(part, rec[part], "MeshSize", least_size, true)
+				set(part, rec[part], "CollisionFidelity", S.Enum.CollisionFidelity.Default, true)
+				for _, key in { "CollisionFidelity", "RenderFidelity", "FluidFidelity" } do
+					if options ~= nil and options[key] ~= nil then
+						set(part, rec[part], key, options[key], true)
+					end
+				end
 				return part
 			end,
 		},
@@ -1079,7 +1193,8 @@ return function(S, options)
 			local side = rec[i].side
 			local r = side.remote_of[i]
 			if r == nil then
-				return -- the client's own, which the server hasn't
+				S.all_sent(...) -- the client's own, which the server hasn't: what can't be sent stops there too
+				return
 			end
 			-- What an `input struct` sends for a key is the test's to send
 			-- (`press`, `hold`), as with no side on.
@@ -1097,6 +1212,53 @@ return function(S, options)
 	CLASS_METHODS.InputBinding = {
 		Fire = function(i, value)
 			act(rec[i].parent, value)
+		end,
+	}
+	-- What a game counts, only its server may send: a player's side goes on, and hears of it in the log alone.
+	CLASS_METHODS.AnalyticsService = {}
+	for name in I.class_methods.AnalyticsService do
+		CLASS_METHODS.AnalyticsService[name] = function()
+			I.say_warning("AnalyticsService can only be executed on the game server.", "MessageError")
+		end
+	end
+	-- Which groups there are and which of them meet, only a server says (r-engine's recordings of Studio's play mode).
+	local function only_there()
+		fail("This API can only be used on the server!")
+	end
+	for _, of in { "PhysicsService", "Workspace", "WorldRoot" } do
+		local own = CLASS_METHODS[of] or {}
+		CLASS_METHODS[of] = own
+		for _, name in { "RegisterCollisionGroup", "UnregisterCollisionGroup", "RenameCollisionGroup", "CollisionGroupSetCollidable" } do
+			own[name] = only_there
+		end
+	end
+	-- What Roblox's own scripts can be asked for on a screen: any other name stops (r-engine's `set_core_args`, from Studio's
+	-- play mode; the names stand at create.roblox.com/docs, `StarterGui:SetCore`).
+	local CORE = {}
+	for name in string.gmatch("ChatActive PointsNotificationsActive BadgesNotificationsActive ResetButtonCallback ChatMakeSystemMessage \
+ChatWindowSize ChatWindowPosition ChatBarDisabled SendNotification TopbarEnabled DevConsoleVisible DeveloperConsoleVisible \
+PromptSendFriendRequest PromptUnfriend PromptBlockPlayer PromptUnblockPlayer AvatarContextMenuEnabled SetAvatarContextMenuEnabled \
+AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption AvatarContextMenuTheme CoreGuiChatConnections", "%w+") do
+		CORE[name] = true
+	end
+	function CLASS_METHODS.StarterGui.SetCore(_, name: any, value: any)
+		S.all_sent(value)
+		if name == nil then
+			fail("Argument 1 missing or nil")
+		end
+		name = I.types.take("string", name, 1)
+		if not CORE[name] then
+			fail(`SetCore: {name} has not been registered by the CoreScripts`)
+		end
+	end
+	CLASS_METHODS.DataModel = {
+		BindToClose = function()
+			fail("BindToClose can only be called on the server.")
+		end,
+	}
+	CLASS_METHODS.TextService = {
+		FilterStringAsync = function()
+			fail("Must only be called from server scripts")
 		end,
 	}
 	CLASS_METHODS.RemoteEvent = { FireServer = fire_server(true) }
@@ -1157,6 +1319,7 @@ return function(S, options)
 			up_quick = lane("up", joined, false, through), heard = 0, sent = 0, lost = 0,
 			through = through,
 		}
+		S.logs[side] = { all = {}, new = {} }
 		-- Roblox lets a client move its own player's body, and sends the
 		-- server where it is. Here the test moves it, on the server: what the
 		-- client does to it stays on its side, and the report says so.
@@ -1206,7 +1369,8 @@ return function(S, options)
 			props.CFrame = CFrame.new(0, 20, 20) * CFrame.Angles(-math.pi / 4, 0, 0)
 			props.FieldOfView = 70
 			props.HeadScale = 1
-			props.ViewportSize = SCREEN
+			props.ViewportSize, props.NearPlaneZ = SCREEN, NEAR
+			side.screen_size = SCREEN
 			local input = rec[methods.GetService(game, "UserInputService")].props
 			input.PreferredInput = S.Enum.PreferredInput.KeyboardAndMouse
 			input.MouseBehavior = S.Enum.MouseBehavior.Default
@@ -1225,8 +1389,10 @@ return function(S, options)
 	-- player's head and over it, looking where their body does, or from their
 	-- eyes in a game that locks it there.
 	local function follow(side)
-		S.with_camera(side)
 		local seen = rec[side.services.Workspace].props.CurrentCamera
+		if seen == nil or seen == I.NIL then
+			return
+		end
 		local camera = rec[seen].props
 		if camera.CameraType ~= S.Enum.CameraType.Custom then
 			return
@@ -1321,6 +1487,7 @@ return function(S, options)
 			side.heard += 1
 			hear(side, item)
 		end
+		side.before_physics = true
 		run_deferred()
 		S.wake(side)
 		follow(side)
@@ -1339,18 +1506,40 @@ return function(S, options)
 			local s = signals[name]
 			if s ~= nil and not stopped(side) then
 				s["\0now"](...)
-				run_deferred()
 			end
 		end
-		now("PreRender", dt)
-		now("RenderStepped", dt)
+		-- What the two of a pair defer runs once both are through (r-engine's `frame_phases`, from Studio's play mode).
+		if not stopped(side) then
+			S.both_now(signals.RenderStepped, signals.PreRender, dt)
+		end
+		run_deferred()
 		side.mouse_went = nil
+		-- A camera gets the size of the screen as the first picture is drawn with it.
+		local camera = rec[side.services.Workspace].props.CurrentCamera
+		if camera ~= nil and camera ~= I.NIL then
+			for _, key in { "ViewportSize", "NearPlaneZ" } do
+				local v = if key == "NearPlaneZ" then NEAR else SCREEN
+				if I.get(camera, rec[camera], key) ~= v then
+					set(camera, rec[camera], key, v)
+				end
+			end
+		end
+		run_deferred()
 		now("PreAnimation", dt)
-		now("Stepped", (I.frame() - side.began) * FRAME, dt)
-		now("PreSimulation", dt)
+		run_deferred()
+		if not stopped(side) then
+			S.both_now(signals.Stepped, signals.PreSimulation, dt, (I.frame() - side.began) * FRAME)
+		end
+		run_deferred()
+		side.before_physics = false
 		now("PostSimulation", dt)
+		run_deferred()
+		S.with_camera(side)
 		I.run_due(side)
 		now("Heartbeat", dt)
+		run_deferred()
+		S.tell_log(side)
+		run_deferred()
 	end
 
 	local sides_api = {}
