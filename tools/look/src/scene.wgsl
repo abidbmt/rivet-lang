@@ -80,6 +80,18 @@ fn worn_at(uv: vec2f, layer: i32, bias: f32) -> vec4f {
   return textureSampleBias(worn, smooth_, uv, layer, bias);
 }
 
+// The same with one step for both sides of a dot.
+fn coarse_at(uv: vec2f, layer: i32, step: f32) -> vec4f {
+  let x = vec2f(step, 0.0); let y = vec2f(0.0, step);
+  if (layer >= LARGES) { return textureSampleGrad(worn_large, smooth_, uv, layer - LARGES, x, y); }
+  return textureSampleGrad(worn, smooth_, uv, layer, x, y);
+}
+// How long a dot's longer side is on a picture.
+fn longer(x: vec2f, y: vec2f) -> f32 {
+  let a = dot(x, x); let c = dot(y, y); let b = dot(x, y);
+  return sqrt(0.5 * (a + c + sqrt((a - c) * (a - c) + 4.0 * b * b)));
+}
+
 // Shadows: only where something is, and leaves where their picture shows any.
 @group(1) @binding(0) var<uniform> only: mat4x4f;
 struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) layer: i32, @location(2) @interpolate(flat) least: f32 };
@@ -356,6 +368,7 @@ fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
 const PLAIN = vec2f(3000.0, 6000.0);
 const PLAINER = 1.35;
 
+var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
 const WITH_SKY = vec3f(0.965, 0.96, 0.945); // how much of its light the sun keeps where a game takes all its sky's
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32, shines_: f32) -> vec3f {
   let rough = abs(shine);
@@ -413,6 +426,10 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     c += got * (mix(W.sun.rgb, WITH_SKY * white, W.more.z) * matt
       + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, mirrors), shines_ > 0.5) * W.tune[1].w * glints);
   }
+  // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
+  // crypt, right to 4 % from every side. That floor is the only one so rough under a lamp. Fabric and what wears a picture don't
+  // have it.
+  let by_lamp = select(1.0, 1.0 + 2.0 * pow(rough, 16.0), of_ours);
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
     let d = l.at.xyz - w;
@@ -427,7 +444,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
     let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w);
-    c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * W.tune[3].w * sky_share);
+    c += got * (matt + sparkle(n, v, way, shine, f0) * by_lamp * W.tune[1].w * W.tune[3].w * sky_share);
   }
   return c;
 }
@@ -599,6 +616,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
     base *= g.color;
     rough = g.rough;
+    of_ours = true;
     // Along the face itself, also where it lies slanted to that side.
     t = normalize(t - up * dot(t, up));
     let over = cross(up, t);
@@ -684,7 +702,9 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
   let far = length(to_eye);
-  let t = worn_at(f.uv, i32(q.mat.y), BIAS);
+  // Its picture is taken as coarse as its longer way on the screen asks for: read off the waves on the F-16's sea, which are
+  // beams that one sees flat. Leaves and what is worn are sharper than that.
+  let t = coarse_at(f.uv, i32(q.mat.y), longer(dpdx(f.uv), dpdy(f.uv)));
   let shown = t.a * f.c.a;
   if (shown < 0.002) { discard; }
   var light = W.outside.rgb * W.tune[0].z + sky_at(vec3f(0.0, 1.0, 0.0), 8.0) * W.tune[0].w * W.more.z * W.reach.z;

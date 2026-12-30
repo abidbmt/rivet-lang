@@ -1,0 +1,9 @@
+# What our drawer can't have, since only Roblox has it. `still.py off` tells how far off a picture is, and once more without this.
+# A line goes in here only if the pattern itself is out of reach, and somebody has shown it. What isn't mended yet stands in `causes.tsv`.
+# Nothing is left out whole: here the mean of each square of 64 dots counts, or of the whole thing, so wrong light and color count still.
+# Which game	whose dots, as a pattern	square or whole	why
+evening	^the sky$	whole	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied.
+road	^the sky$	whole	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied.
+depot	^Block Concrete$	square	The grain of Roblox's own concrete, which may not be copied.
+crypt	^Block Slate$	square	The joints of Roblox's own slate, which may not be copied.
+*	^the ground: \w+ (Turf|Hay|Track|TrackSoil|Mud|MudBed|MudLitter)$|CryptEarth$	square	Materials laid in pieces (`MaterialPattern.Organic`). At each corner Roblox begins the picture at one of 99 places, and the rule that picks one isn't known. Those that aren't laid in pieces lie the same in both, 0.92 alike and more, these 0.1 and less.

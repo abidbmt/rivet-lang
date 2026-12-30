@@ -28,9 +28,9 @@ farm	HouseFront|House	*	The ivy and the hedge before the house are a little thin
 farm	Hedge|Nettles	*	Hedges. Their hollows are darker in Roblox, ours are more even.
 crypt	^Block Slate	*	The joints between the slabs. That stone is a picture of Roblox's own, which may not be copied, so ours is plain.
 crypt	Models/(knight|skeleton)	*	Shields, bones and armor beside a flame. What is very bright glows farther around itself and turns whiter in Roblox.
-crypt	kit(Flags|Tiles|Steps)	*	The floor beside a lamp. Rough stone sparkles a little more in ours, and the plain joints take part in it.
-crypt	kitEarth	*	The earth floor is a little darker in ours, and its bumps catch the lamps otherwise.
-crypt	kitDeadBones	*	Bones in the wall. Many small shadows, each off by a hair.
+crypt	kit\|(Flags|Tiles|Steps)	*	The floor beside a lamp. Rough stone sparkles a little more in ours, and the plain joints take part in it.
+crypt	kit\|Earth	*	The earth floor. Its light is right to 4 of 100, but its picture is laid in pieces, and nobody knows where each begins in Roblox.
+crypt	kit\|DeadBones	*	Bones in the wall. Many small shadows, each off by a hair.
 crypt	^Masonry	*	Walls and vaults. The edge of a lamp's shadow is softer in Roblox and the light of far lamps a hair weaker.
 crypt	^$	*	Many small things, each off by a hair: nothing one would notice.
 depot	Neon	*	The plain before the horizon. Roblox's haze over it is a little lighter and less blue.
