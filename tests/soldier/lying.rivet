@@ -1,0 +1,102 @@
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, Pose, draw_body, shot_by}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling}
+use rivet.walk.{Limits, WalkHands, Walker, Walking, walk}
+
+-- Who lies: the gun and the head at a shot, and the legs and the gun beside walls.
+
+let how = Handling(walking: Walking(eye_prone: 0.4, lie_off: 1))
+
+let CHEST = 3
+let HEAD = 5
+let LEGS = [15, 16, 19, 20]
+
+test("a shot pushes who lies back, the gun first and then the head, and they come back") {
+    let near = Person(body: Walker(crouch: 1, prone: 1))
+    near.arms.grip = .Ready
+    near.arms.aims = true
+    let figure = Drawn()
+    let ground = Boxes(ground: "grass", stops: |_| true)
+    let draw = || draw_body(figure, Stance(feet: Vector3.zero, near: near, how: how), ground, 1 / 60)
+    var pose = Pose()
+
+    for _ in 1..60 {
+        pose = draw()
+    }
+
+    let high = (pose.gun * how.gun.muzzle).Y / METRE
+    let (gun, head, chest) = (pose.gun.Position, pose.joints[HEAD].Position, pose.joints[CHEST].Position)
+    let backs = Vector3.zero
+    var (most, gun_at, head_at) = (backs, 0, 0)
+    shot_by(figure, pose.gun.LookVector)
+
+    for i in 1..60 {
+        pose = draw()
+        let back = Vector3(pose.gun.Position.Z - gun.Z, pose.joints[HEAD].Position.Z - head.Z, pose.joints[CHEST].Position.Z - chest.Z) / METRE * 100
+
+        if back.X > most.X {
+            gun_at = i
+        }
+
+        if back.Y > most.Y {
+            head_at = i
+        }
+
+        most = most.Max(back)
+
+        if i == 40 {
+            expect(back.Magnitude < 0.3)
+        }
+    }
+
+    -- In centimetres, as a rifleman with nothing to rest on in a film: the gun 2.5 to 3, the head 2 to 3.
+    expect(high > 0.29 and high < 0.39)
+    expect(most.X > 2.4 and most.X < 3.3)
+    expect(most.Y > 1.8 and most.Y < 3)
+    expect(most.Z > 1.8)
+    expect(gun_at < head_at)
+}
+
+test("beside walls no leg and no muzzle is in them, however one lies down") {
+    let dice = Random.new(3)
+    let deepest = [0.0, 0.0]
+    var lay = 0
+
+    for _ in 1..60 {
+        -- Between two walls that make a corner.
+        let field: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+        field.box(0, 0, -0.2, wide: 12, high: 1.2, deep: 0.4, stuff: "wall")
+        field.box(-0.2, 0, 3, wide: 0.4, high: 1.2, deep: 6, stuff: "wall")
+        let near = Person()
+        near.arms.grip = .Ready
+        near.body.at = Vector3(dice.NextNumber(0.35, 1.5), 0, dice.NextNumber(0.35, 1.5)) * METRE
+        let yaw = dice.NextNumber(-math.pi, math.pi)
+        let figure = Drawn()
+        var pose = Pose()
+
+        for i in 1..150 {
+            walk(near.body, field, WalkHands(there: true, yaw: yaw, crouch: true, prone: i > 30), how.walking, Limits())
+            pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), field, 1 / 60)
+        }
+
+        if near.body.prone < 1 {
+            continue
+        }
+
+        lay += 1
+        let deep = |at: Vector3| -math.min(at.X, at.Z) / METRE * 100
+
+        for joint in LEGS {
+            deepest[1] = math.max(deepest[1], deep(pose.joints[joint].Position))
+        }
+
+        deepest[2] = math.max(deepest[2], deep(pose.gun * how.gun.muzzle))
+    }
+
+    print("{lay} of 60 lay, a leg {deepest[1]} cm in a wall, a muzzle {deepest[2]}")
+    expect(lay > 50)
+    expect(deepest[1] < 3)
+    expect(deepest[2] < 6)
+}

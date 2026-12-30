@@ -121,6 +121,9 @@ pub struct Walking {
     prone_up_in: number = 1.25
     eye_prone: number = 0.32
     high_prone: number = 0.48
+
+    -- Who lies down before a wall goes back until it is this far ahead, in metres, so that the gun has room. 0: they stay.
+    lie_off: number = 0
     long: number = 1.65
 
     -- On the elbows: how fast, the ground for one pull of each arm, how fast the body turns in a second, and how far off
@@ -621,6 +624,24 @@ fn room_to_lie[G: Ground](body: Walker, ground: G, along: number, how: Walking) 
     nil
 }
 
+-- Back from a wall that the gun would be in, if the legs have room there.
+fn back_off[G: Ground](body: Walker, ground: G, how: Walking) -> Vector3 {
+    let metre = how.metre
+    let (low, up) = (body.at.Y + how.step_high * metre, body.at.Y + how.high_prone * metre)
+    let back = ahead_of(body.along) * -0.1 * metre
+    var far = how.round
+
+    while far <= how.lie_off {
+        if ground.blocked(body.at + ahead_of(body.yaw) * (far * metre), 0.05 * metre, low, up) {
+            return if legs_free(ground, body.at + back, body.along, how) { back.Unit } else { Vector3.zero }
+        }
+
+        far += 0.1
+    }
+
+    Vector3.zero
+}
+
 -- Which way to lie: as they look, or as near to it as the walls leave room.
 fn way_to_lie[G: Ground](body: Walker, ground: G, how: Walking) -> number? {
     for off in [0, 0.4, -0.4, 0.8, -0.8] {
@@ -657,7 +678,7 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     -- On the way down or up nobody goes anywhere, but for the legs' room.
     if body.prone > 0 and body.prone < 1 and not steps_off {
         let far = if hands.prone { room_to_lie(body, ground, body.along, how) ?? 0 } else { 0 }
-        wish = if far > 0 { ahead_of(body.along) } else { Vector3.zero }
+        wish = if far > 0 { ahead_of(body.along) } else if hands.prone { back_off(body, ground, how) } else { Vector3.zero }
     } else if body.prone == 1 {
         wish *= if ahead > 0 { 1 } else { 0.6 }
     }

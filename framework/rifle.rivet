@@ -703,13 +703,19 @@ fn wander(body: Walker, arms: Arms, hold: Hold, tired: number, aiming: Aiming) -
 -- Nobody gets behind the sight when a wall pushes the muzzle up further than this, in degrees.
 let NO_ROOM = 14
 
+-- How much further up it has to go for who lies, in degrees.
+let LIES_UP = 9
+
 -- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder.
 pub fn pushed_up[G: Walls](ground: G, body: Walker, how: Handling) -> number {
     let gun = how.gun
     let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
     let look = ahead_of(body.yaw) * math.cos(body.pitch) + Vector3(0, math.sin(body.pitch), 0)
     let in_the_way = gun.reaches * (1 - ground.free(eye, eye + look * gun.reaches))
-    math.deg(math.acos(math.clamp((gun.room - in_the_way) / gun.long, 0, 1)))
+    let up = math.deg(math.acos(math.clamp((gun.room - in_the_way) / gun.long, 0, 1)))
+
+    -- On the elbows the shoulder gives way less.
+    up + LIES_UP * body.prone * math.min(up / LIES_UP / 2, 1)
 }
 
 -- One step of the hands, or the part of one until this frame. Between steps the hands still turn as they did.
