@@ -17,6 +17,8 @@ use wgpu::{BufferUsages as Use, TextureFormat as Format, TextureUsages as For};
 
 /// What is nearer or farther isn't seen, in studs.
 const NEAR: f32 = 0.1;
+/// Roblox draws nothing farther ahead than this: from three heights the F-16's sea ended at 99,200 to 101,700 studs.
+const FAR: f32 = 100_000.;
 const SUN: u32 = 2048;
 /// The sun's pictures keep e to the height: 0.093 a stud in the near ones, measured on bars before a wall. It is the
 /// same number over how deep each sees, and more would grow too large to count with.
@@ -1048,12 +1050,12 @@ impl Drawer {
         let eye = camera.placed.at;
         let ahead = -camera.placed.back();
         let shape = wide as f32 / high as f32;
-        // 1 at the eye and 0 without end: so what lies far is told apart as well as what is near.
+        // 1 at the eye and 0 at the end: so what lies far is told apart as well as what is near.
         let sees = camera.sees.to_radians();
-        let flat = Mat4::perspective_infinite_reverse_rh(sees, shape, NEAR);
+        let flat = Mat4::perspective_rh(sees, shape, FAR, NEAR);
         let look = Mat4::look_to_rh(eye, ahead, camera.placed.up);
         let view = flat * look;
-        let shut = Mat4::perspective_rh(sees, shape, NEAR, 1e6) * look;
+        let shut = Mat4::perspective_rh(sees, shape, NEAR, FAR) * look;
 
         let way = scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize();
         let suns = SUNS.map(|wide| sun_view(eye + ahead * wide * 0.7, way, wide));
@@ -1941,7 +1943,7 @@ impl Drawer {
                 .iter()
                 .map(|b| f32::from_le_bytes(*b));
             // From how deep a point is in the picture to studs.
-            deep.map(|z| NEAR / z.max(1e-7)).collect()
+            deep.map(|z| NEAR / (z + NEAR / FAR)).collect()
         });
         let light = light.map(|l| self.taken(&l, wide * 8));
         Drawn {
