@@ -1,7 +1,8 @@
 --!nocheck
 -- What Roblox makes of known things in known light (`tools/still.py cards`): cards, balls, haze, lamps, shadows, ground and
 -- smoke, one after the other, each still until its picture was taken. From the pictures come the numbers in
--- `tools/look/src/tune.rs`, so that our own drawer guesses nothing that can be measured.
+-- `tools/look/src/tune.rs`, so that our own drawer guesses nothing that can be measured. `FROM` is put before it: the first
+-- picture that is still missing.
 local Lighting = game:GetService("Lighting")
 local Run = game:GetService("RunService")
 local player = game:GetService("Players").LocalPlayer
@@ -26,11 +27,11 @@ player:WaitForChild("PlayerGui").DescendantAdded:Connect(function(one)
 	end
 end)
 local MIDDLE = CFrame.new(0, 1000, 0)
-local at = MIDDLE
+local at, wide = MIDDLE, 70
 local function hold()
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 	workspace.CurrentCamera.CFrame = at
-	workspace.CurrentCamera.FieldOfView = 70
+	workspace.CurrentCamera.FieldOfView = wide
 end
 Run:BindToRenderStep("Cards", 10000, hold)
 Run.PreRender:Connect(hold)
@@ -503,11 +504,93 @@ for _, one in { { "even 0.5", { Ambient = grey(0.5), OutdoorAmbient = grey(0.5) 
 	end)
 end
 
+-- What Roblox's own materials do to a color, for whoever wears no picture of ours: the mean of each is written down, never its
+-- picture. A block is 12 studs wide, since they repeat after about ten.
+local OURS: { [Enum.Material]: boolean } = { [Enum.Material.Air] = true, [Enum.Material.Water] = true, [Enum.Material.ForceField] = true }
+local function materials(color: Color3)
+	local n = 0
+	for _, material in Enum.Material:GetEnumItems() do
+		if OURS[material] then
+			continue
+		end
+		local x, y = n % 9 - 4, 2 - n // 9
+		n += 1
+		pcall(function()
+			ask(part({ Size = Vector3.new(12, 12, 1), CFrame = at * CFrame.new(x * 13, y * 13, -48), Material = material, Color = color }).Position, 5, material.Name)
+		end)
+	end
+end
+for _, one in { { "white", white }, { "grey", grey(0.5) }, { "red", rgb(200, 40, 40) } } do
+	picture(`materials, {one[1]}, even 1`, 4, function()
+		light(EVEN)
+		materials(one[2])
+	end)
+end
+for _, aside in { 0, 60 } do
+	picture(`materials, white, sun 3, {aside} degrees aside`, 1.5, function()
+		light({ Brightness = 3 })
+		at = towards(-sun()) * CFrame.Angles(0, math.rad(aside), 0)
+		hold()
+		materials(white)
+	end)
+end
+picture("materials, white, the sky", 2.5, function()
+	light({ EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1 })
+	materials(white)
+end)
+
+-- Roblox's own skies: that of a place without a `Sky`, that of its templates, and that of a `Sky` nobody said a thing about.
+-- How bright each is, and of what color, by the way one looks, is written down, never its picture. Each side of it fills
+-- the height of one picture.
+local TEMPLATE = {
+	SkyboxBk = "rbxassetid://6444884337", SkyboxFt = "rbxassetid://6444884337", SkyboxLf = "rbxassetid://6444884337",
+	SkyboxRt = "rbxassetid://6444884337", SkyboxUp = "rbxassetid://6412503613", SkyboxDn = "rbxassetid://6444884785",
+	CelestialBodiesShown = false, StarCount = 0,
+}
+local SIDES = {
+	{ "Ft", 0, 0 }, { "Lf", 90, 0 }, { "Bk", 180, 0 }, { "Rt", 270, 0 }, { "Up", 0, 90 }, { "Dn", 0, -90 },
+}
+local function sky(is: { [string]: any }?, air: { [string]: any }?, round: number, up: number, high: number)
+	light({ Ambient = grey(0.275), OutdoorAmbient = grey(0.275), Brightness = 4 })
+	for _, one in Lighting:GetChildren() do
+		one.Parent = nil
+	end
+	if is then
+		make("Sky", with({ Parent = Lighting }, is))
+	end
+	if air then
+		make("Atmosphere", with({ Parent = Lighting }, air))
+	end
+	at = CFrame.new(at.Position) * CFrame.Angles(0, math.rad(round), 0) * CFrame.Angles(math.rad(up), 0, 0)
+	wide = high
+	hold()
+end
+for _, one in { { "none" }, { "template", TEMPLATE }, { "unsaid", { CelestialBodiesShown = false, StarCount = 0 } } } :: { { any } } do
+	for _, side in SIDES do
+		picture(`sky {one[1]}, {side[1]}`, 1.5, function()
+			sky(one[2], nil, side[2], side[3], 90)
+		end)
+	end
+end
+for name, air in {
+	["the usual air"] = { Density = 0.3, Offset = 0.25, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 0 },
+	["thick air"] = { Density = 0.4, Offset = 0.5, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 2 },
+} do
+	for _, up in { 0, 90, -90 } do
+		picture(`sky template, {name}, {up} degrees up`, 1.5, function()
+			sky(TEMPLATE, air, 0, up, 90)
+		end)
+	end
+end
+
 -- Every picture there is comes in before the first is taken.
 task.wait(3)
 print("STILL VIEW 0")
 local lines, count = {}, 0
 for n, one in pictures do
+	if n < FROM then
+		continue
+	end
 	shown:ClearAllChildren()
 	for _, left in Lighting:GetChildren() do
 		if not left:IsA("Sky") then

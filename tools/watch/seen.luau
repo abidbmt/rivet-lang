@@ -78,8 +78,8 @@ return function(S, sides)
 		return nil
 	end
 
-	-- A shape the game made itself: its triangles as shares of its size from its middle, each with its colour. What wears a
-	-- picture has each corner's place on it instead, and the way it faces, as much longer as the shape is large.
+	-- A shape the game made itself: its triangles as shares of its size from its middle, each corner with the way it faces,
+	-- as much longer as the shape is large, and with its color, or, for what wears a picture, its place on that.
 	local told, shapes = {}, 0
 	local function made(shape, wears: string?): string
 		if told[shape] ~= nil then
@@ -93,15 +93,35 @@ return function(S, sides)
 			most = if most then vector.max(most, at) else at
 		end
 		local middle, size = (least + most) / 2, vector.max(most - least, vector.one * 0.001)
+		-- Whoever says no way that a corner faces gets one from Roblox: the mean of all sides round that corner, since they share it.
+		local round = {}
+		for _, face in shape.faces do
+			for last = 3, #face do
+				local a, b, c = shape.corners[face[1]], shape.corners[face[last - 1]], shape.corners[face[last]]
+				local out = vector.cross(b - a, c - a)
+				for _, corner in { face[1], face[last - 1], face[last] } do
+					round[corner] = (round[corner] or vector.zero) + out
+				end
+			end
+		end
+		local function faces(id, n: number, corner): vector
+			local ups = shape.face_ups and shape.face_ups[id]
+			local up = if ups then shape.ups[ups[n]] else nil
+			if up == nil then
+				local own = round[corner]
+				up = if vector.magnitude(own) > 0 then vector.normalize(own) else vector.create(0, 1, 0)
+			end
+			return up * size
+		end
 		local out = {}
 		for id, face in shape.faces do
-			local uvs, ups = shape.face_uvs and shape.face_uvs[id], shape.face_ups and shape.face_ups[id]
+			local uvs = shape.face_uvs and shape.face_uvs[id]
 			if wears ~= nil then
-				if uvs ~= nil and ups ~= nil then
+				if uvs ~= nil then
 					local words = {}
 					for n, corner in face do
-						local at, uv, up = (shape.corners[corner] - middle) / size, shape.uvs[uvs[n]], shape.ups[ups[n]] * size
-						words[n] = string.format("%.5f %.5f %.5f %.2f %.2f %.2f %.4f %.4f", at.x, at.y, at.z, up.x, up.y, up.z, uv.X, uv.Y)
+						local at, uv, up = (shape.corners[corner] - middle) / size, shape.uvs[uvs[n]], faces(id, n, corner)
+						words[n] = string.format("%.5f %.5f %.5f %.4g %.4g %.4g %.4f %.4f", at.x, at.y, at.z, up.x, up.y, up.z, uv.X, uv.Y)
 					end
 					for last = 3, #face do
 						table.insert(out, `{words[1]} {words[last - 1]} {words[last]}`)
@@ -109,25 +129,15 @@ return function(S, sides)
 				end
 				continue
 			end
-			local tint = ""
-			local list = shape.face_tints and shape.face_tints[id]
-			if list ~= nil then
-				local r, g, b = 0, 0, 0
-				for _, one in list do
-					local color = shape.tints[one]
-					r += color.R / #list
-					g += color.G / #list
-					b += color.B / #list
-				end
-				tint = string.format(" %.2f %.2f %.2f", r, g, b)
-			end
+			local tints = shape.face_tints and shape.face_tints[id]
 			for last = 3, #face do
 				local words = {}
-				for _, corner in { face[1], face[last - 1], face[last] } do
-					local at = (shape.corners[corner] - middle) / size
-					table.insert(words, string.format("%.5f %.5f %.5f", at.x, at.y, at.z))
+				for _, n in { 1, last - 1, last } do
+					local at, up = (shape.corners[face[n]] - middle) / size, faces(id, n, face[n])
+					local color = if tints then shape.tints[tints[n]] else S.Color3.new(1, 1, 1)
+					table.insert(words, string.format("%.5f %.5f %.5f %.4g %.4g %.4g %.3g %.3g %.3g", at.x, at.y, at.z, up.x, up.y, up.z, color.R, color.G, color.B))
 				end
-				table.insert(out, table.concat(words, " ") .. tint)
+				table.insert(out, table.concat(words, " "))
 			end
 		end
 		say("M", told[shape], table.concat(out, ","), wears or "", string.format("%.4f %.4f %.4f", size.x, size.y, size.z))

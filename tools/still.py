@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
 """The same moment of a game on real Roblox and in our own drawer, so that what differs is the drawer's fault.
 
-    python3 tools/still.py place examples/farm out.rbxl 2 60 a place that stops at view 2 of the game's six (0: beside somebody
-                                                             who runs) for 60 moments, a
-                                                             twentieth of a second apart, writes down everything that is
-                                                             there, and waits for a picture of its window
+    python3 tools/still.py place examples/farm out.rbxl 1,2,5  a place that stops at views 1, 2 and 5 of the game's six, one
+                                                             after the other, writes down everything that is there, and waits
+                                                             for a picture of its window. `0 60` follows somebody who runs,
+                                                             through 60 moments a twentieth of a second apart
+    python3 tools/still.py app out farm crypt ...            the same in the real Roblox app: lays one game after the other into
+                                                             the private place, with all six views, and fetches what each
+                                                             wrote down, `out/farm.txt`. `out/now.txt` says which game lies
+                                                             there, for whoever sits at the PC and takes the pictures. It
+                                                             waits for the owner's yes, each time
     python3 tools/still.py draw examples/farm said.txt out   draws each moment that Studio's output tells of: `out/3.jpg`
+    python3 tools/still.py page out farm:studio:real:ours ...  a page that lays the pictures beside each other: a divider to pull, a
+                                                             blink, the difference dot by dot. `real` and `ours` are folders with
+                                                             `1` to `6`, taken from `studio` or from the `app`
     python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
-                                                             the numbers of `look/src/tune.rs` come
+                                                             the numbers of `look/src/tune.rs` come. A number behind it
+                                                             begins with that card
     python3 tools/still.py measure out                       draws those same cards here, lays each beside its picture from Studio
                                                              (`look/cards/`), and stops if one of them got worse. It needs no PC.
                                                              `measure out keep` writes down how far off they are now
@@ -15,10 +24,10 @@
                                                              what `still.luau` wrote down beside one from what `seen.luau` did
 
 On the PC: press Play. After `STILL PICTURE NOW 7` in the output the seventh picture is taken, and then the client's workspace
-gets the attribute `Taken` with 7, or 20 seconds pass. `STILL OVER` says whether anything moved meanwhile. Our side gives the shapes that the game makes itself, the sky and the light,
-since they come from the same code; where each thing is, how large, in which color and with which pictures comes from
-Roblox. A shape that the game made there and not here is printed: that is a difference too."""
-import collections, gzip, json, os, re, shutil, subprocess, sys
+gets the attribute `Taken` with 7, or 20 seconds pass. `STILL OVER` says whether anything moved meanwhile. Our side gives the shapes that the game makes itself, since
+they come from the same code; where each thing is, how large, in which color and with which pictures, the light, every lamp and
+what the game does to the whole picture come from Roblox. A shape that the game made there and not here is printed: that is a difference too."""
+import base64, collections, gzip, io, json, os, re, shutil, subprocess, sys, time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -35,16 +44,17 @@ def six_of(game):
     return six
 
 
-def place(game, out, which="1", row="1"):
+def place(game, out, which="1", row="1", key=None):
     name, six = os.path.basename(os.path.normpath(game)), six_of(game)
     folder = os.path.join(places.CACHE, "still", name)
     shutil.rmtree(folder, ignore_errors=True)
     places.copy_game(os.path.abspath(game), folder)
     texts = {name: open(os.path.join(TOOLS, "watch", f"still{name}.luau")).read() for name in ("", ".client", ".server")}
     dump = texts[""].replace("\nreturn function(", "\nlocal dump = function(", 1)
-    seconds = f"local SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\nlocal which, row = {int(which)}, {int(row)}\n{six.eye}\n"
+    keep = f"local KEEP = {json.dumps(key) if key else 'nil'}\n"
+    seconds = f"{keep}local SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\nlocal views, row = {{ {which} }}, {int(row)}\n{six.eye}\n"
     for script, text in (("ReplicatedFirst/Still.client.luau", seconds + dump + texts[".client"]),
-                         ("ServerScriptService/Still.server.luau", texts[".server"])):
+                         ("ServerScriptService/Still.server.luau", keep + texts[".server"])):
         script = os.path.join(folder, "place", script)
         os.makedirs(os.path.dirname(script), exist_ok=True)
         with open(script, "w") as f:
@@ -53,6 +63,89 @@ def place(game, out, which="1", row="1"):
     places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
     print(out)
+
+
+def app(out, *names):
+    """All six views of each game in the real app, in the private place."""
+    import app as real
+    if not real.private():
+        sys.exit("The place isn't private. Nothing was put there.")
+    os.makedirs(out, exist_ok=True)
+
+    def now(what):
+        with open(os.path.join(out, "now.txt"), "a") as f:
+            f.write(f"{time.strftime('%H:%M:%S', time.gmtime())} UTC  {what}\n")
+        print(what, flush=True)
+
+    for n, name in enumerate(names, 1):
+        file, key = os.path.join(out, f"{name}.rbxl"), f"{name} {int(time.time())}"
+        place(os.path.join(ROOT, "examples", name), file, "1,2,3,4,5,6", key=key)
+        now(f"{n} of {len(names)}: {name} lies in the place, version {real.lay(file)}. Open it now")
+        since, said = time.time(), []
+        while len(said) < 6:
+            if time.time() - since > real.PATIENCE:
+                sys.exit(f"{name} wasn't written down within {real.PATIENCE // 60} minutes.")
+            time.sleep(20)
+            said += real.stored("stopped in the app", [f"{key} {k}" for k in range(len(said) + 1, 7)])
+            with open(os.path.join(out, f"{name}.txt"), "w") as f:
+                f.write("".join(said))
+        now(f"{name}: all six are written down. Leave the game")
+
+
+NAMES = {"farm": "Farm", "evening": "Evening", "road": "Road", "flight": "F-16", "crypt": "Crypt", "depot": "Depot", "racer": "Racer"}
+WITHOUT = ["Clouds, since they drift by a clock that nobody can read. The farm's clouds are part of its sky and are there.",
+           "Flames, smoke, sparks, trails and glows that move. They run by a clock that nobody can stop, so they are switched off. The light of a flame stays.",
+           "Whatever stands on a screen: buttons, numbers, names over heads, the F-16's own screens. Only Roblox's own button stands at the top left of the app's pictures, and it isn't counted."]
+# The biggest faults of ours, for whoever looks at the pairs. One that is mended goes.
+KNOWN = ["The clouds on the evening and the road. Roblox puts a sky of its own there. That picture is Roblox's and may not be copied, so ours draws the same sky without clouds.",
+         "Shadows seen from far away. Roblox's end softly, ours are too sharp: the racer's track from far off.",
+         "The light inside a house or a vault. Ours lets a little sky shine where a roof keeps it out: the crypt, and the farm's house.",
+         "Roblox's own materials, such as its grass and its metal. Ours have the right color and picture, but are flat where Roblox's have bumps.",
+         "The grass beside the road and the ivy at the farm's house are a little too bright."]
+# Roblox's own button in the app's picture: left, top, right, bottom, of a picture 2560 wide. It isn't the game's.
+BUTTON = (0, 0, 190, 70)
+
+
+def page(out, *sets):
+    """A folder with a page and its pictures, each pair with how far off it is."""
+    from PIL import Image
+    import numpy as np
+    os.makedirs(out, exist_ok=True)
+    pairs, games = [], []
+    for one in sets:
+        game, source, *folders = one.split(":")
+        if all(g["id"] != game for g in games):
+            with open(os.path.join(ROOT, "examples", game, "pictures.txt")) as f:
+                views = [re.split(r"  +", line.strip(), maxsplit=2)[2] for line in f if line[:1].isdigit()]
+            games.append({"id": game, "name": NAMES.get(game, game), "views": views})
+        for view in range(1, 7):
+            files = [next((os.path.join(folder, f"{view}.{end}") for end in ("png", "jpg") if os.path.exists(os.path.join(folder, f"{view}.{end}"))), None) for folder in folders]
+            if None in files:
+                continue
+            both = [Image.open(file).convert("RGB") for file in files]
+            if both[0].size != both[1].size:
+                sys.exit(f"{files[0]} is {both[0].size}, {files[1]} is {both[1].size}")
+            off = np.abs(np.asarray(both[0], np.int16) - np.asarray(both[1], np.int16)).mean(2) / 2.55
+            if source == "app":
+                left, top, right, bottom = (n * both[0].size[0] // 2560 for n in BUTTON)
+                off[top:bottom, left:right] = 0
+            pair = {"game": game, "from": source, "view": view, "off": round(float(off.mean()), 2), "seen": round(float((off > 10).mean() * 100), 2)}
+            for what, picture in zip(("real", "ours"), both):
+                pair[what] = f"{game}-{source}-{view}-{what}.jpg"
+                picture.save(os.path.join(out, pair[what]), quality=92, subsampling=0)
+            small = io.BytesIO()
+            both[0].resize((320, 180)).save(small, "JPEG", quality=80)
+            pair["small"] = "data:image/jpeg;base64," + base64.b64encode(small.getvalue()).decode()
+            pairs.append(pair)
+            print(f"{game} {source} {view}: {pair['off']:.2f} % off, {pair['seen']:.1f} % of the dots by more than a tenth", flush=True)
+    wide, tall = both[0].size
+    sources = [{"id": id, "name": name} for id, name in (("studio", "Roblox Studio"), ("app", "the Roblox app")) if any(p["from"] == id for p in pairs)]
+    said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.1f} % off."
+    if len(sources) > 1:
+        said += " Studio and the app are two runs of the game, so a soldier may stand elsewhere in the other one. Each is laid beside our drawing of its own moment."
+    with open(os.path.join(out, "pairs.json"), "w") as f:
+        json.dump({"said": said, "wide": wide, "tall": tall, "from": sources, "without": WITHOUT, "known": KNOWN, "games": games, "pairs": pairs}, f, indent=1)
+    shutil.copyfile(os.path.join(TOOLS, "watch", "still.html"), os.path.join(out, "index.html"))
 
 
 CARDS = """use war_kit.shapes.{Shapes}
@@ -64,7 +157,7 @@ client {
 """
 
 
-def cards(out):
+def cards(out, first="1"):
     folder = os.path.join(places.CACHE, "still", "cards")
     shutil.rmtree(folder, ignore_errors=True)
     places.copy_game(os.path.join(ROOT, "examples/farm"), folder)
@@ -82,7 +175,8 @@ def cards(out):
     for script, text in (("ReplicatedFirst/Cards.client.luau", "cards.client.luau"), ("ServerScriptService/Cards.server.luau", "cards.server.luau")):
         script = os.path.join(folder, "place", script)
         os.makedirs(os.path.dirname(script), exist_ok=True)
-        shutil.copyfile(os.path.join(TOOLS, "watch", text), script)
+        with open(os.path.join(TOOLS, "watch", text)) as f, open(script, "w") as to:
+            to.write(f"local FROM = {int(first)}\n" + f.read())
     # A slot of the ground needs a material of its own: of two with one material Roblox often shows neither.
     materials = os.path.join(folder, "place/MaterialService")
     os.makedirs(materials, exist_ok=True)
@@ -177,8 +271,9 @@ def moments(record):
 
 
 def told(path):
-    """What Studio's output says: {which moment: its lines}, and from which view. Each line stands there once, and has the next number."""
-    out, lines, view = collections.defaultdict(list), [], 1
+    """What Studio's output says: {which moment: its lines}, and {which moment: its view}. Each line stands there once, and has the
+    next number."""
+    out, lines, view, views = collections.defaultdict(list), [], 1, {}
     for line in open(path, errors="replace"):
         _, mark, said = line.rstrip("\n").partition("STILL ")
         what, _, rest = said.partition(" ")
@@ -188,12 +283,13 @@ def told(path):
             view = int(rest)
         elif what == "N":
             n, *runs = rest.split()
+            views[int(n)] = view
             for run in runs:
                 first, _, last = run.partition("-")
                 out[int(n)] += lines[int(first) - 1:int(last or first)]
         elif mark and (what == "OVER" and not said.endswith(" 0") or what == "FIRST"):
             print("something moved while the picture was taken: " + said)
-    return dict(out), view
+    return dict(out), views
 
 
 def near(a, b):
@@ -208,6 +304,8 @@ def moment_of(mine, lines, pictures, out):
         f = about.split("\t")
         of_name[f[6]].append((at, f))
     made, bones, waits, alone = [], collections.defaultdict(list), [], collections.Counter()
+    # An older output says nothing of the light and the lamps.
+    sky, lamps, wires = None, [], []
 
     def dressed(ids):
         """The number of the pictures it wears there. One without any id wears those of its own file."""
@@ -224,6 +322,12 @@ def moment_of(mine, lines, pictures, out):
             kinds[n] = kind
         elif head == "C":
             camera = rest.strip()
+        elif head == "Z":
+            sky = f"Z\t{rest}\n"
+        elif head == "Y":
+            lamps.append(rest)
+        elif head == "L":
+            wires.append(rest)
         elif head == "B":
             i, bone = rest.split(" ", 1)
             bones[i].append(bone)
@@ -231,7 +335,7 @@ def moment_of(mine, lines, pictures, out):
             waits[-1].append(rest)
         elif head in ("P", "J"):
             f = rest.split()
-            shape, mesh, material, name, casts, variant, mirrors, worn = kinds[f[0]]
+            shape, mesh, material, name, casts, variant, mirrors, worn, paint = (kinds[f[0]] + [""])[:9]
             at, size, color, clear = " ".join(f[1:10]), " ".join(f[10:13]), " ".join(f[13:16]), f[16]
             if head == "J":
                 waits.append([mesh, at, size, color, dressed(worn), casts, clear])
@@ -243,8 +347,10 @@ def moment_of(mine, lines, pictures, out):
                     alone[f"there alone: {name}, made by the game"] += 1
                     continue
                 wears, drawn = best[1][9], best[1][4]
-            made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors])
-    out.write(mine["sky"])
+            made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors] + [paint] * (paint != ""))
+    out.write(sky or mine["sky"])
+    if sky:
+        mine = {**mine, "Y": lamps, "L": wires, "l": []}
     for n, one in enumerate(made):
         out.write(f"+\t{n}\t" + "\t".join(one) + "\n")
     for n, (mesh, at, size, color, wears, casts, clear, on) in enumerate(waits):
@@ -254,9 +360,9 @@ def moment_of(mine, lines, pictures, out):
     return len(made), camera.split()[-2:], alone
 
 
-def draw(stills, view, record, out):
+def draw(stills, seen_from, record, out):
     """Each moment as `out/<its number>.jpg`, all from one record, `out/row.seen` with `out/row.views`: it has one look for
-    each, at the second of its number. They were seen from one view, 0 being beside somebody, or each from its number's."""
+    each, at the second of its number. `seen_from` has the view of each, 0 being beside somebody."""
     os.makedirs(out, exist_ok=True)
     looks, _ = moments(record)
     stays = looks[max(looks)]["stays"]
@@ -267,7 +373,7 @@ def draw(stills, view, record, out):
     with open(row, "w") as f:
         f.writelines(stays)
         for which in sorted(stills):
-            mine = looks[which if view is None else view or min(looks)]
+            mine = looks[seen_from[which] or min(looks)]
             f.write(f"T\t{which}.00\t\n")
             count, size, news = moment_of({**mine, "parts": every | mine["parts"]}, stills[which], pictures, f)
             f.writelines(f"-\t{n}\n" for n in range(count, had))
@@ -286,15 +392,23 @@ def main():
     what, *rest = sys.argv[1:] or ["-h"]
     if what == "place" and 2 <= len(rest) <= 4:
         place(*rest)
-    elif what == "cards" and len(rest) == 1:
+    elif what == "page" and len(rest) >= 2:
+        page(*rest)
+    elif what == "app" and len(rest) >= 2:
+        app(*rest)
+    elif what == "cards" and 1 <= len(rest) <= 2:
         cards(*rest)
     elif what == "measure" and (len(rest) == 1 or rest[1:] == ["keep"]):
         measure(*rest)
     elif what == "draw" and len(rest) == 3:
-        draw(*told(rest[1]), ours(rest[0]), rest[2])
+        stills, seen_from = told(rest[1])
+        if without := [n for n, lines in stills.items() if not any(line.startswith("Z ") for line in lines)]:
+            sys.exit(f"Moment {', '.join(map(str, without))} says nothing of its light, so the two wouldn't be of one state: build the place again.")
+        draw(stills, seen_from, ours(rest[0]), rest[2])
     elif what == "try" and len(rest) == 2:
         record = ours(rest[0])
-        draw(moments(record)[1], None, record, rest[1])
+        stills = moments(record)[1]
+        draw(stills, {which: which for which in stills}, record, rest[1])
     else:
         sys.exit(__doc__)
 

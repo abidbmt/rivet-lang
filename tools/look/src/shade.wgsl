@@ -3,6 +3,9 @@
 // sun. Where nothing throws a shadow it keeps 0: so a thin thing close before a wall that throws none loses its own.
 
 const SOFT = 1024;
+// What stands higher counts as this high, 65 studs in the near pictures. Without it light leaks in a thin line where the
+// shadow of something high goes over into that of something lower. Of 3 to 8, this comes nearest to the racer in Studio.
+const HIGHEST = 6.0;
 
 struct Pass {
   step: vec4f, // the dot beside this one, in dots | how wide it is softened, in dots | e to how much at its near side, twice
@@ -20,7 +23,7 @@ struct Pass {
   var sum = vec2f(0.0);
   for (var i = 0; i < 4; i++) {
     let far = textureLoad(deep_, vec2i(at.xy) * 2 + vec2i(i & 1, i >> 1u), 0);
-    let high = select(exp(P.step.w * (0.5 - far)), 0.0, far >= 1.0);
+    let high = select(exp(min(P.step.w * (0.5 - far), HIGHEST)), 0.0, far >= 1.0);
     sum += vec2f(high, high * high);
   }
   return vec4f(sum / 4.0, 0.0, 0.0);
