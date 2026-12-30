@@ -8,8 +8,12 @@ the test place (tools/roblox-run.py), and on the stand-in (`rivet standin`),
 then lists every answer that differs. Roblox's answers are written to
 probe.roblox and its like, which `cargo test` compares the stand-in with, off
 the network. Exits 1 when an answer differs. With $RIVET set, that Rivet answers and none is built.
+
+Roblox is asked in an empty game as `rivet place` makes one: the version `empty` of our private place
+(tools/roblox-test-place.json; `tools/roblox-values.py --begins` makes a new one), or $RIVET_PLACE_VERSION's, if that is set.
 """
 import itertools
+import json
 import os
 import re
 import subprocess
@@ -18,11 +22,18 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+if "RIVET_PLACE_VERSION" not in os.environ:
+    with open(os.path.join(ROOT, "tools", "roblox-test-place.json")) as f:
+        place = json.load(f)
+    os.environ.update(RIVET_UNIVERSE_ID=str(place["universe"]), RIVET_PLACE_ID=str(place["scratch"]), RIVET_PLACE_VERSION=str(place["empty"]))
 PROBES = ["probe", "math", "calls", "random"]
+# These ask our game's own place: elsewhere a new server has room for fewer requests to its data stores.
+IN_THE_GAME = ["calls"]
 # Of these the stand-in may also answer that it doesn't know, which is an honest answer.
 OR_SAYS_SO = [
     "properties", "order", "json", "saves", "worked", "types", "called", "texts", "ground", "surface",
-    "games", "casts", "parents",
+    "games", "casts", "parents", "begins", "singles", "wrongly", "made", "sounds", "stored", "limited", "tagged", "stats", "fields",
+    "strays",
 ]
 # These begin with head.luau. What is known to be otherwise there stands in otherwise.txt, each with its reason.
 HEADED = [
@@ -98,6 +109,7 @@ def check(name):
     ran = subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), probe],
         capture_output=True, text=True,
+        env={k: v for k, v in os.environ.items() if name not in IN_THE_GAME or k not in ("RIVET_PLACE_ID", "RIVET_PLACE_VERSION")},
     )
     printed = ran.stdout.split("--- what the task printed ---\n", 1)[-1].split("\n---\n", 1)[0]
     built = os.environ.get("RIVET")
@@ -119,7 +131,7 @@ def check(name):
     else:
         pairs = list(itertools.zip_longest(roblox, stand_in, fillvalue="(nothing)"))
     differ, unknown = 0, 0
-    known = otherwise(name) if name in HEADED else set()
+    known = otherwise(name)
     for a, b in pairs:
         if a.partition(" =")[0] in known:
             continue

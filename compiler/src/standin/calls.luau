@@ -391,10 +391,10 @@ return function(S)
 	-- to an axis of each, has them on two sides.
 	local function boxes_touch(a, half_a: vector, b, half_b: vector): boolean
 		local function axes(c)
-			return { vector.create(c[4], c[7], c[10]), vector.create(c[5], c[8], c[11]), vector.create(c[6], c[9], c[12]) }
+			return { c.RightVector, c.UpVector, c.ZVector }
 		end
 		local of_a, of_b = axes(a), axes(b)
-		local between_them = vector.create(b[1] - a[1], b[2] - a[2], b[3] - a[3])
+		local between_them = b.Position - a.Position
 		local function reach(of, half: vector, way: vector): number
 			return half.x * math.abs(vector.dot(of[1], way))
 				+ half.y * math.abs(vector.dot(of[2], way))
@@ -438,7 +438,7 @@ return function(S)
 	-- The parts a query may count, in the order Roblox says them (`grid.luau`). `span` is how far it goes to each side.
 	local function parts(world, params: any, about: vector, span: vector, reach: number, meets: (at: any, half: vector, whole: vector?) -> boolean): { any }
 		local out = {}
-		params = rawget(params or S.OverlapParams.new(), "kept")
+		params = rawget(params or S.OverlapParams.new(), "\0kept")
 		local listed = params.FilterDescendantsInstances
 		local include = params.FilterType == Enum.RaycastFilterType.Include
 		if params.BruteForceAllSlow then
@@ -502,7 +502,7 @@ return function(S)
 	-- By each part's box, whatever its shape, as Roblox's "bounds" say.
 	class_methods.WorldRoot.GetPartBoundsInBox = function(world, at: any, size: vector, params: any)
 		local half = vector.max(size, vector.zero) / 2
-		local x, y, z = vector.create(at[4], at[7], at[10]), vector.create(at[5], at[8], at[11]), vector.create(at[6], at[9], at[12])
+		local x, y, z = at.RightVector, at.UpVector, at.ZVector
 		local span = vector.abs(x) * half.x + vector.abs(y) * half.y + vector.abs(z) * half.z
 		if span ~= span or at.Position ~= at.Position or math.max(span.x, span.y, span.z) == math.huge then
 			gap("can't say what lies in a box without an end, or one whose place or size is no number")
@@ -731,7 +731,7 @@ return function(S)
 		Fire = function(i, ...)
 			local told = rec[i].signals.Event
 			if told ~= nil then
-				told.own = all_sent
+				told["\0own"] = all_sent
 			end
 			I.fire(i, "Event", all_sent(...))
 		end,
@@ -761,35 +761,75 @@ return function(S)
 	-----------------------------------------------------------------------
 
 	local ordered = {}
-	local Pages = I.typed("DataStorePages")
-	Pages.__index = function(pages, k)
-		if k == "IsFinished" then
-			return #pages.left <= pages.size
-		elseif k == "GetCurrentPage" then
-			return function(self)
-				return table.move(self.left, 1, math.min(#self.left, self.size), 1, {})
+	local Pages
+	-- The pages stand behind a method each, which looks what it was called on.
+	local function paged(name: string, f)
+		local function called(pages)
+			if type(pages) ~= "table" or getmetatable(pages) ~= Pages then
+				fail(`Expected ':' not '.' calling member function {name}`)
 			end
-		elseif k == "AdvanceToNextPageAsync" then
-			return function(self)
-				if #self.left <= self.size then
-					fail("No pages to advance to")
-				end
-				S.limits.take(self.store, "List", "")
-				S.task.wait()
-				self.left = table.move(self.left, self.size + 1, #self.left, 1, {})
-			end
+			return f(pages)
 		end
-		gap(`has no \`DataStorePages.{k}\``)
+		return function()
+			return called
+		end
+	end
+	Pages = S.like_instance("DataStorePages", function()
+		return "Instance"
+	end, "", {
+		IsFinished = function(pages)
+			return #rawget(pages, "\0left") <= rawget(pages, "\0size")
+		end,
+		GetCurrentPage = paged("GetCurrentPage", function(pages)
+			local left, page = rawget(pages, "\0left"), {}
+			for n = 1, math.min(#left, rawget(pages, "\0size")) do
+				page[n] = table.clone(left[n])
+			end
+			return page
+		end),
+		AdvanceToNextPageAsync = paged("AdvanceToNextPageAsync", function(pages)
+			local left, size = rawget(pages, "\0left"), rawget(pages, "\0size")
+			if #left <= size then
+				fail("No pages to advance to")
+			end
+			S.limits.take(rawget(pages, "\0store"), "List", "")
+			S.task.wait()
+			rawset(pages, "\0left", table.move(left, size + 1, #left, 1, {}))
+		end),
+	})
+	-- One end of a list: a whole number, or as good as none where it is too large for one of 64 bits.
+	local function bound(v: any): number?
+		if v == nil then
+			return nil
+		elseif type(v) ~= "number" or v % 1 ~= 0 then
+			fail("106: MaxValue and MinValue must be integers.")
+		end
+		return v
+	end
+	local function near(v: number?): number?
+		return if v ~= nil and math.abs(v) < 2 ^ 63 then v else nil
 	end
 	local Ordered = S.store_kind("OrderedDataStore", {
 		GetSortedAsync = function(s, ascending: boolean, size: number, least: number?, most: number?)
 			if size < 1 or size > 100 then
 				fail("106: PageSize must be within a predefined range")
 			end
+			least, most = bound(least), bound(most)
+			if least ~= nil and most ~= nil and most < least then
+				fail("107: MaxValue must be greater than or equal to MinValue.")
+			end
+			least, most = near(least), near(most)
 			S.limits.take(s, "List", "")
 			S.task.wait()
+			-- The same list, asked again within a second, is the older one: what changed since isn't in it
+			-- (`tests/standin/stored.luau`).
+			local what, asked = `{ascending} {size} {least} {most}`, s["\0asked"]
+			local before = asked[what]
+			if before ~= nil and S.clock() - before.at < 1 then
+				return setmetatable({ ["\0left"] = before.all, ["\0size"] = size, ["\0store"] = s }, Pages)
+			end
 			local all = {}
-			for key, e in s.keys do
+			for key, e in s["\0keys"] do
 				if (least == nil or e.value >= least) and (most == nil or e.value <= most) then
 					table.insert(all, { key = key, value = e.value })
 				end
@@ -798,15 +838,16 @@ return function(S)
 				if a.value ~= b.value then
 					return (a.value < b.value) == ascending
 				end
-				return a.key < b.key
+				return (a.key < b.key) == ascending
 			end)
-			return setmetatable({ left = all, size = size, store = s }, Pages)
+			asked[what] = { at = S.clock(), all = all }
+			return setmetatable({ ["\0left"] = all, ["\0size"] = size, ["\0store"] = s }, Pages)
 		end,
 	})
 	function methods.GetOrderedDataStore(_, name: string, scope: string?)
 		S.store_name(name, scope)
 		local full = `{scope or "global"}/{name}`
-		ordered[full] = ordered[full] or setmetatable({ keys = {}, gone = {}, ordered = true, called = name }, Ordered)
+		ordered[full] = ordered[full] or setmetatable({ ["\0keys"] = {}, ["\0gone"] = {}, ["\0ordered"] = true, ["\0asked"] = {}, ["\0called"] = tostring(name) }, Ordered)
 		return ordered[full]
 	end
 
@@ -820,11 +861,16 @@ return function(S)
 			return S.Enum.AssetFetchStatus.None
 		end,
 		PreloadAsync = function(_, list: { any }, told: any)
-			if told ~= nil then
-				gap("can't say how each thing `PreloadAsync` loads went")
-			end
 			if #list > 0 then
 				S.task.wait()
+			end
+			for _, one in if told ~= nil then list else {} do
+				local id = if S.typeof(one) == "Instance" and rec[one].class.name == "Sound" then I.get(one, rec[one], "SoundId") else one
+				if type(id) ~= "string" or string.find(id, "^rbxasset://sounds/.") == nil then
+					gap("can't say how each thing `PreloadAsync` loads went")
+				end
+				local there = S.sound_long({ props = { SoundId = id }, attrs = {} }) ~= nil
+				S.task.spawn(told, id, S.Enum.AssetFetchStatus[if there then "Success" else "Failure"])
 			end
 		end,
 	}

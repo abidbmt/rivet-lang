@@ -969,7 +969,7 @@ impl Built {
             name = format!("./script{n}");
             let _ = std::fs::write(self.dir.join(format!("script{n}.luau")), text);
         }
-        let mut command = Command::new(&self.luau);
+        let mut command = crate::tests::luau(&self.luau);
         command.current_dir(&self.dir).env("RIVET_COMPILED", ".");
         if lines {
             command.arg("--coverage");

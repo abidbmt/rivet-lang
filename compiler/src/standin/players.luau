@@ -594,9 +594,9 @@ return function(S, options)
 				elseif key == "Health" and I.is_a(r.class, "Humanoid") then
 					fire(i, "HealthChanged", said)
 					local died = r.signals.Died
-					if said <= 0 and died ~= nil and #died.list > 0 and S.on_gap ~= nil then
+					if said <= 0 and died ~= nil and #died["\0list"] > 0 and S.on_gap ~= nil then
 						fire(i, "Died")
-					elseif said <= 0 and died ~= nil and #died.list > 0 then
+					elseif said <= 0 and died ~= nil and #died["\0list"] > 0 then
 						side.gap = side.gap or { "runs no physics, so it can't fire `Humanoid.Died`", "" }
 					end
 				end
@@ -719,15 +719,15 @@ return function(S, options)
 			return
 		end
 		local s = event(i, "OnClientEvent")
-		for _, c in s.list do
+		for _, c in s["\0list"] do
 			if c.Connected then
-				s.fire(land_all(item.values, finder(side)))
+				s["\0fire"](land_all(item.values, finder(side)))
 				return
 			end
 		end
 		if item.reliable then
-			s.held = s.held or {}
-			table.insert(s.held, table.pack(land_all(item.values, finder(side))))
+			s["\0held"] = s["\0held"] or {}
+			table.insert(s["\0held"], table.pack(land_all(item.values, finder(side))))
 		end
 	end
 
@@ -899,7 +899,7 @@ return function(S, options)
 		local function tell(name: string, ...)
 			local s = rec[i].signals[name]
 			if s ~= nil then
-				s.now(...)
+				s["\0now"](...)
 			end
 		end
 		tell("StateChanged", value)
@@ -1338,7 +1338,7 @@ return function(S, options)
 		local function now(name: string, ...)
 			local s = signals[name]
 			if s ~= nil and not stopped(side) then
-				s.now(...)
+				s["\0now"](...)
 				run_deferred()
 			end
 		end
@@ -1681,7 +1681,7 @@ return function(S, options)
 		local function tell(i, name: string, ...)
 			local s = rec[i].signals[name]
 			if s ~= nil then
-				s.now(...)
+				s["\0now"](...)
 			end
 		end
 		local button, prompt = buttons[1], prompts[1] and prompts[1].i
@@ -1710,9 +1710,9 @@ return function(S, options)
 			if there ~= nil then
 				local s = rec[there].signals[name]
 				if s ~= nil and ping > 0 then
-					S.task.delay(ping / 2, s.now, p)
+					S.task.delay(ping / 2, s["\0now"], p)
 				elseif s ~= nil then
-					s.now(p)
+					s["\0now"](p)
 				end
 			end
 		end

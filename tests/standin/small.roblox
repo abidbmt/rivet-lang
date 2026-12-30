@@ -253,5 +253,5 @@ own camera hidden =
 own camera shown = 
 a stuff's color set back = rgb(0.435294, 0.494118, 0.243137) | rgb(1, 0, 0) | rgb(0.435294, 0.494118, 0.243137)
 grass on the ground = true
-an audio player's story = false | 0 | false | 0 | true | true | 0.215383 | false | false
+an audio player's story = false | 0 | false | 0 | true | true | 0.216661 | false | false
 an audio player without a file = true | true | 0

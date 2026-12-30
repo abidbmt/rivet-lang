@@ -243,10 +243,10 @@ def change():
             open(name, "w").write(text.replace("coroutine.create(", "S.born(") if name == "players.luau" else
                                   re.sub(r"(?<!return )coroutine\.create\(", "S.born(", text).replace(
                                       "local function resume_on(", TIMED + "local function resume_on(", 1))
-        put("server.luau", "\t\t\t\ttable.insert(deferred, { S.born(function(...)", "\t\t\t\ttable.insert(deferred, { S.born_as(c.f, function(...)")
+        put("server.luau", "\t\t\t\ttable.insert(deferred, { S.born(function(...)", "\t\t\t\ttable.insert(deferred, { S.born_as(c[\"\\0f\"], function(...)")
         put("server.luau", "S.on_resume and S.on_resume()", "S.on_resume and S.on_resume(thread)")
         # Before the game's first line, since it keeps some of what it calls.
-        put("server.luau", 'require("./ground")(S)\n\nreturn S\n', """require("./ground")(S)
+        put("server.luau", 'table.freeze(Enum)\n\nreturn S\n', """table.freeze(Enum)
 S.timed = require("./timed")(S, {
 	instance_meta = instance_meta, signal_methods = signal_methods, connection_methods = connection_methods,
 	current = function()
@@ -312,6 +312,12 @@ def fits():
             os.chdir(folder)
             change()
             os.chdir(ROOT)
+    # The test server's own fields are named `"\0list"`, so that no game can read them. Who reads one here has its name.
+    theirs = "".join(open(file).read() for file in glob.glob(os.path.join(STANDIN, "*.luau")))
+    for file in [__file__, *glob.glob(os.path.join(HERE, "*.luau"))]:
+        for name in re.findall(r'"\\\\?0(\w+)\\?"', open(file).read()):
+            if f'["\\0{name}"]' not in theirs:
+                sys.exit(f"{file}: the test server has no field {name} any more")
 
 
 def wait_for_hands(folder, n):

@@ -29,9 +29,9 @@ return function(S, sides, walks: number)
 		end
 		local input = I.rec[I.methods.GetService(side.game, "UserInputService")]
 		local heard = input.signals.InputChanged
-		if heard ~= nil and #heard.list > 0 then
+		if heard ~= nil and #heard["\0list"] > 0 then
 			I.on(side, function()
-				heard.now(moved, false)
+				heard["\0now"](moved, false)
 				I.run_deferred()
 			end)
 		end

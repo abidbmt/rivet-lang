@@ -114,7 +114,8 @@ impl Frame {
     pub fn inverse(&self) -> Frame {
         let (p, x, y, z) = (self.place(), self.axis(0), self.axis(1), self.axis(2));
         Frame::new(
-            [-dot(x, p), -dot(y, p), -dot(z, p)],
+            // From 0, so that none of them is -0.
+            [0.0 - dot(x, p), 0.0 - dot(y, p), 0.0 - dot(z, p)],
             [x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]],
         )
     }

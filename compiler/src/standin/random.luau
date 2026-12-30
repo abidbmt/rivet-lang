@@ -650,10 +650,10 @@ return function(S, args, load_script)
 		local root = root_of(p)
 		for _, i in methods.GetDescendants(S.workspace) do
 			local s = rec[i].signals.Touched
-			if s ~= nil and #s.list > 0 and I.is_a(rec[i].class, "BasePart") and not i:IsDescendantOf(p.Character) then
+			if s ~= nil and #s["\0list"] > 0 and I.is_a(rec[i].class, "BasePart") and not i:IsDescendantOf(p.Character) then
 				local d, half = i.CFrame:PointToObjectSpace(at), i.Size / 2 + vector.create(1, 3, 1)
 				if math.abs(d.x) <= half.x and math.abs(d.y) <= half.y and math.abs(d.z) <= half.z then
-					s.fire(root)
+					s["\0fire"](root)
 				end
 			end
 		end
@@ -734,7 +734,7 @@ return function(S, args, load_script)
 					if I.is_a(r.class, "GuiButton") then
 						for _, event in { "Activated", "MouseButton1Click", "MouseButton1Down" } do
 							local s = r.signals[event]
-							if s ~= nil and #s.list > 0 then
+							if s ~= nil and #s["\0list"] > 0 then
 								table.insert(found, { side = side, signal = s, path = path, text = props.Text })
 								break
 							end
@@ -776,7 +776,7 @@ return function(S, args, load_script)
 		for _, b in buttons(p) do
 			if b.key == key then
 				I.on(b.side, function()
-					b.signal.now(PRESS, 1)
+					b.signal["\0now"](PRESS, 1)
 					I.run_deferred()
 				end)
 				return
@@ -790,7 +790,7 @@ return function(S, args, load_script)
 			if side.p == p and side.started then
 				local input = rec[methods.GetService(side.game, "UserInputService")]
 				local s = input.signals.InputChanged
-				if s ~= nil and #s.list > 0 then
+				if s ~= nil and #s["\0list"] > 0 then
 					return side, s
 				end
 			end
@@ -823,7 +823,7 @@ return function(S, args, load_script)
 		end })
 		side.mouse_went = S.Vector2.new(x, y)
 		I.on(side, function()
-			s.now(moved, false)
+			s["\0now"](moved, false)
 			I.run_deferred()
 		end)
 	end
@@ -837,7 +837,7 @@ return function(S, args, load_script)
 				then r.signals.Triggered
 				elseif I.is_a(r.class, "ClickDetector") then r.signals.MouseClick
 				else nil
-			if s ~= nil and #s.list > 0 and r.props.Enabled ~= false then
+			if s ~= nil and #s["\0list"] > 0 and r.props.Enabled ~= false then
 				local part = r.parent
 				while part ~= nil and not I.is_a(rec[part].class, "BasePart") do
 					part = rec[part].parent
@@ -862,7 +862,7 @@ return function(S, args, load_script)
 				if u.part ~= nil then
 					p.Character:PivotTo(S.CFrame.new(u.part.Position + vector.create(0, 3, 3)))
 				end
-				u.signal.now(p)
+				u.signal["\0now"](p)
 				return
 			end
 		end
@@ -1261,7 +1261,7 @@ return function(S, args, load_script)
 			local kind = `{r.class.name} "{r.props.Name}"`
 			kinds[kind] = (kinds[kind] or 0) + 1
 			for _, s in r.signals do
-				for _, c in s.list do
+				for _, c in s["\0list"] do
 					if c.Connected then
 						listening += 1
 					end

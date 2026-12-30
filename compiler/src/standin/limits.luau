@@ -63,7 +63,7 @@ return function(S, methods, gap, now: () -> number)
 
 	-- One request to a store, which waits while the server has no room for it.
 	function limits.take(store, what: string, key: string)
-		local name = (if store.ordered then "Ordered" else "Standard") .. what
+		local name = (if store["\0ordered"] then "Ordered" else "Standard") .. what
 		local k = kinds[name]
 		fill(k)
 		while #k.queue > 0 and coroutine.status(k.queue[1]) == "dead" do
@@ -121,8 +121,8 @@ return function(S, methods, gap, now: () -> number)
 
 	function methods.SetRateLimitForRequestType(_, kind, base: number, each: number)
 		local k = kinds[kind.Name] or gap(`can't set the limit of \`{kind.Name}\``)
-		for what, n in { base = base, ["per-player"] = each } do
-			local most = if what == "base" then 10000 else 200
+		for at, n in { base, each } do
+			local what, most = if at == 1 then "base" else "per-player", if at == 1 then 10000 else 200
 			if n < 0 or n > most then
 				S.fail(`SetRateLimitForRequestType: proposed {what} limit {n} for DataStoreRequestType.{kind.Name} is out of range [0, {most}].`)
 			end

@@ -42,7 +42,7 @@ return function(I)
 	-- Roblox's own word for the kind of a value, as it says it when it refuses one (`tests/standin/kinds.luau`).
 	local KINDS = {
 		number = "double", boolean = "bool", ["function"] = "Function", CFrame = "CoordinateFrame", Rect = "Rect2D",
-		RBXScriptSignal = "EventInstance", RBXScriptConnection = "Connection", Enum = "null", thread = "null", userdata = "null",
+		RBXScriptSignal = "EventInstance", RBXScriptConnection = "Connection", Enum = "null", Enums = "null", thread = "null", userdata = "null",
 		["nil"] = "null",
 	}
 	function T.kind(v: any): string
@@ -66,6 +66,8 @@ return function(I)
 			return "nil"
 		elseif kind == "Array" or kind == "Dictionary" then
 			return "{}"
+		elseif type(v) == "vector" then
+			return `{T.long(v.x)}, {T.long(v.y)}, {T.long(v.z)}`
 		elseif I.typeof(v) == "EnumItem" then
 			return v.Name
 		elseif kind == "Instance" or kind == "EventInstance" or kind == "Connection" or kind == "Random" then
@@ -93,7 +95,23 @@ return function(I)
 		return if n ~= nil and sign == "-" then -n else n
 	end
 
-	local NUMBERS = { float = true, double = true, int = "whole", int64 = "whole", User = "whole" }
+	-- A whole number of 32 bits is the nearest one, a half away from 0, and its text has to be a number to its end.
+	local function int_of(text: string): number?
+		local inner = string.match(string.lower(text), "^%s*[+-]?(.-)%s*$") :: string
+		if inner == "inf" or inner == "infinity" or inner == "nan" then
+			return 0 / 0
+		end
+		return if string.find(inner, "^0b") or string.find(inner, "_") then nil else tonumber(text)
+	end
+	local function near(n: number): number
+		return T.int(if n >= 0 then math.floor(n + 0.5) else math.ceil(n - 0.5))
+	end
+	-- And where a method waits for Roblox (`...Async`), and for a player's number, its text is nothing but digits.
+	local function digits_of(text: string): number?
+		return if string.find(text, "^%s*-?%d+%s*$") then tonumber(text) else nil
+	end
+
+	local NUMBERS = { float = true, double = true, int64 = "whole", User = "whole" }
 	-- What a method gets of the argument at `place`, or what Roblox stops with: `want` is the kind in the API's dump
 	-- (`roblox/takes.txt`). A nil has been looked at before.
 	function T.take(want: string, v: any, place: number): any
@@ -111,13 +129,19 @@ return function(I)
 			local n = v
 			if type(v) == "boolean" then
 				n = if v then 1 else 0
-			elseif type(v) == "string" and want ~= "User" then
-				n = number_of(v)
+			elseif type(v) == "string" then
+				n = if want == "User" then digits_of(v) else number_of(v)
 			end
 			if type(n) ~= "number" then
 				fail(`Unable to cast {T.kind(v)} to {want}`)
 			end
 			return if NUMBERS[want] == "whole" and math.abs(n) < 2 ^ 63 then (if n < 0 then math.ceil(n) else math.floor(n)) else n
+		elseif want == "int" or want == "digits" then
+			local n = if type(v) == "boolean" then (if v then 1 else 0) elseif type(v) ~= "string" then v elseif want == "int" then int_of(v) else digits_of(v)
+			if type(n) ~= "number" then
+				fail(`Unable to cast {T.kind(v)} to int`)
+			end
+			return near(n)
 		elseif string.sub(want, 1, 5) == "Enum." then
 			local enum = string.sub(want, 6)
 			return if I.typeof(v) == "EnumItem" and tostring(v.EnumType) == enum then v else T.cast(enum, v, place)
@@ -141,12 +165,10 @@ return function(I)
 				T.take("Object", i, place)
 			end
 			return v
-		elseif want == "Color3" and kind == "string" and string.find(v, "%d") then
-			local r, g, b = string.match(v, "^([%d%.%-]+), ([%d%.%-]+), ([%d%.%-]+)$")
-			if r == nil then
-				gap("can't make a `Color3` of this text")
-			end
-			return I.S.Color3.new(tonumber(r), tonumber(g), tonumber(b))
+		elseif want == "Color3" and kind == "string" and T.color_of(v) ~= nil then
+			return T.color_of(v)
+		elseif want == "DateTime" and kind == "string" then
+			return v
 		elseif want == "TweenInfo" and kind == "string" then
 			gap("can't make a `TweenInfo` of a text")
 		elseif (want == "Content" or want == "ContentId") and (kind == "string" or kind == "Content") then
@@ -235,6 +257,8 @@ return function(I)
 		return m
 	end
 
+	-- What an `__index` gives for a method: read without a call, `v.Dot` is another function each time.
+	T.method = rivet_native.as_method
 	T.fresh = {}
 	function T.typed(name: string)
 		local m = T.misused({ __type = name, rivet_own = true }, name)
@@ -246,8 +270,11 @@ return function(I)
 			end
 			-- `x` is `X`, and a method can't be written at all.
 			local all, big = I.types[name] or "", string.gsub(tostring(k), "^%l", string.upper)
-			local has = string.find(all, ` {k} `, 1, true) ~= nil or string.find(all, ` {big} `, 1, true) ~= nil
-			if not has or type(select(2, pcall(function() return v[k] end))) == "function" then
+			local has = string.find(all, ` {k} `, 1, true) ~= nil or string.find(all, ` {big} `, 1, true) ~= nil or name == "CFrame" and k == "p"
+			local ok, is = pcall(function()
+				return v[k]
+			end)
+			if not (has and ok) or type(is) == "function" then
 				fail(`{k} is not a valid member of {name}`)
 			end
 			fail(`{k} member of {name} is read-only and cannot be assigned to`)
@@ -273,10 +300,19 @@ return function(I)
 		for n = 1, math.max(#kinds, if most ~= nil then 0 else count) do
 			local kind = kinds[math.min(n, #kinds)]
 			local v = select(n, ...)
-			if n <= count and (I.typeof(v) == kind or kind == "number" and type(v) == "string" and tonumber(v) ~= nil) then
+			if n <= count and (I.typeof(v) == kind or kind == "number" and type(v) == "string" and tonumber(v) ~= nil or kind == "string" and type(v) == "number") then
 				continue
 			end
-			local to = if I.by_colon() then "" else ` to '{method}'`
+			-- `number!`: a text with a number in it won't do.
+			if string.sub(kind, -1) == "!" then
+				kind = string.sub(kind, 1, -2)
+				if type(v) == kind then
+					continue
+				end
+			end
+			-- An enum's own methods say their name in either way of calling them.
+			local always = string.byte(method) == 0
+			local to = if not always and I.by_colon() then "" else ` to '{if always then string.sub(method, 2) else method}'`
 			if n > count then
 				fail(`missing argument #{n}{to} ({kind} expected)`)
 			end
@@ -304,6 +340,36 @@ return function(I)
 		end
 	end
 
+	-- The number that a text begins with, as C reads it: `1a` is 1, and what begins with none is 0.
+	function T.leading(text: string): number
+		text = string.lower(string.match(text, "^%s*(.*)$") :: string)
+		local sign, rest = string.match(text, "^([+-]?)(.*)$")
+		local n = if string.find(rest, "^inf") then math.huge
+			elseif string.find(rest, "^nan") then 0 / 0
+			else tonumber(string.match(rest, "^0x%x+") or string.match(rest, "^%d*%.?%d*e[+-]?%d+") or string.match(rest, "^%d*%.?%d*")) or 0
+		return if sign == "-" then -n else n
+	end
+
+	-- The colour that a text says where Roblox casts one: `#ff8000`, `0xff8000`, or three numbers and more with commas
+	-- between them. The first two give 255 for full, which is Roblox's mistake.
+	function T.color_of(text: string): any
+		local hex = string.match(text, "^#(.*)$") or string.match(text, "^0x(.*)$")
+		if hex ~= nil then
+			if #hex ~= 6 then
+				return nil
+			end
+			local function of(two: string): number
+				return tonumber(string.match(two, "^%x*") :: string, 16) or 0
+			end
+			return I.S.Color3.new(of(string.sub(hex, 1, 2)), of(string.sub(hex, 3, 4)), of(string.sub(hex, 5, 6)))
+		end
+		local parts = string.split((string.gsub(text, ";", ",")), ",")
+		if #parts < 3 then
+			return nil
+		end
+		return I.S.Color3.new(T.leading(parts[1]), T.leading(parts[2]), T.leading(parts[3]))
+	end
+
 	-- What Roblox takes for a number: a text that is one too, and 0 for anything else.
 	function T.number(v: any): number
 		return if type(v) == "number" then v elseif type(v) == "string" then tonumber(v) or 0 else 0
@@ -311,7 +377,7 @@ return function(I)
 
 	-- A whole number of 32 bits, and what a machine makes of one that is too large for it, or none.
 	function T.int(v: number): number
-		return if v ~= v or math.abs(v) >= 2147483648 then -2147483648 elseif v >= 0 then math.floor(v) else math.ceil(v)
+		return if v ~= v or math.abs(v) >= 2147483648 then -2147483648 elseif v >= 0 then math.floor(v) else math.ceil(v) + 0
 	end
 
 	-- A number as Roblox writes one of 32 bits, and one in a list.
@@ -325,13 +391,13 @@ return function(I)
 	-- What a cast skips, which a script can change: what it says is kept apart, so that Roblox's rules are asked first.
 	-- A list is copied on its way in and out.
 	function T.copy(p)
-		local kept = table.clone(rawget(p, "kept"))
+		local kept = table.clone(rawget(p, "\0kept"))
 		for k, v in kept do
 			if type(v) == "table" and I.typeof(v) == "table" then
 				kept[k] = table.clone(v)
 			end
 		end
-		return setmetatable({ kept = kept }, getmetatable(p))
+		return setmetatable({ ["\0kept"] = kept }, getmetatable(p))
 	end
 	function T.params(name: string, start: { [string]: any }, shown: { string }, limits: { [string]: { number } })
 		local m = T.typed(name)
@@ -361,11 +427,10 @@ return function(I)
 			end
 			above[v] = nil
 		end
-		local function add(p, more)
-			if I.typeof(p) ~= name then
-				fail(`invalid argument #1 to 'AddToFilter' ({name} expected, got {I.typeof(p)})`)
-			end
-			local list = rawget(p, "kept").FilterDescendantsInstances
+		local function add(...)
+			T.given("AddToFilter", { name }, 1, ...)
+			local p, more = ...
+			local list = rawget(p, "\0kept").FilterDescendantsInstances
 			if I.typeof(more) == "Instance" then
 				table.insert(list, more)
 			elseif I.typeof(more) ~= "table" then
@@ -375,19 +440,19 @@ return function(I)
 			end
 		end
 		m.__index = function(p, k)
-			local kept = rawget(p, "kept")
+			local kept = rawget(p, "\0kept")
 			local v = kept[k]
 			if v ~= nil then
 				return if LISTS[k] then table.clone(v) else v
 			elseif LISTS[k] then
 				return nil
 			elseif k == "AddToFilter" then
-				return add
+				return T.method(k, add)
 			end
 			T.no_member(name, k)
 		end
 		m.__newindex = function(p, k, v)
-			local kept = rawget(p, "kept")
+			local kept = rawget(p, "\0kept")
 			if type(k) ~= "string" and type(k) ~= "number" then
 				fail(`invalid argument #2 (string expected, got {I.typeof(k)})`)
 			elseif LISTS[k] then
@@ -430,7 +495,7 @@ return function(I)
 			kept[k] = v
 		end
 		m.__eq = function(a, b)
-			a, b = rawget(a, "kept"), rawget(b, "kept")
+			a, b = rawget(a, "\0kept"), rawget(b, "\0kept")
 			for _, k in { "ExcludeInstances", "IncludeInstances", "FilterDescendantsInstances" } do
 				local x, y = a[k], b[k]
 				if (x == nil) ~= (y == nil) then
@@ -454,7 +519,7 @@ return function(I)
 			return true
 		end
 		m.__tostring = function(p)
-			local kept = rawget(p, "kept")
+			local kept = rawget(p, "\0kept")
 			local out = {}
 			for _, k in shown do
 				local v = kept[k]
@@ -468,7 +533,7 @@ return function(I)
 			new = function()
 				local kept = table.clone(start)
 				kept.FilterDescendantsInstances = {}
-				return setmetatable({ kept = kept }, m)
+				return setmetatable({ ["\0kept"] = kept }, m)
 			end,
 		}, {
 			__index = function(_, k)

@@ -1048,28 +1048,28 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("texts", 0),
         ("ground", 1),
         ("surface", 10),
-        ("games", 108),
+        ("games", 104),
         ("casts", 2),
         ("parents", 16),
         ("wakes", 119),
-        ("instances", 28),
+        ("instances", 27),
         ("tweens", 7),
-        ("library", 11),
-        ("values", 13),
+        ("library", 10),
+        ("values", 11),
         ("letters", 104),
         ("pivots", 65),
         ("screens", 31),
-        ("services", 87),
-        ("odd", 70),
+        ("services", 50),
+        ("odd", 69),
         ("clones", 27),
-        ("clocks", 151),
+        ("clocks", 150),
         ("chance", 40),
-        ("daily", 93),
-        ("shops", 69),
-        ("turns", 42),
-        ("fights", 92),
-        ("numbers", 14),
-        ("kinds", 147),
+        ("daily", 91),
+        ("shops", 67),
+        ("turns", 43),
+        ("fights", 86),
+        ("numbers", 8),
+        ("kinds", 145),
         ("nearest", 2),
         ("rigs", 7),
         ("ends", 0),
@@ -1082,15 +1082,26 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("fans", 0),
         ("boxes", 0),
         ("tables", 345),
-        ("small", 31),
+        ("small", 30),
         ("heard", 0),
         ("odds", 10),
         ("bent", 10),
         ("rounds", 0),
         ("reset", 0),
-        ("rights", 97),
+        ("rights", 63),
         ("marks", 0),
-        ("miscalled", 29),
+        ("miscalled", 23),
+        ("begins", 5),
+        ("singles", 0),
+        ("wrongly", 66),
+        ("made", 5),
+        ("sounds", 1),
+        ("stored", 3),
+        ("limited", 0),
+        ("tagged", 5),
+        ("stats", 11),
+        ("fields", 7),
+        ("strays", 120),
     ];
     let wrong: Vec<String> = std::thread::scope(|threads| {
         let asked: Vec<_> = files
@@ -1124,8 +1135,9 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
         own
     };
     // What the system prints is Roblox's only where the system is.
+    let elsewhere = !cfg!(all(target_os = "linux", target_arch = "x86_64"));
     let mut known = beside("otherwise.txt");
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    if elsewhere {
         known += &beside("elsewhere.txt");
     }
     let known: Vec<&str> = known
@@ -1147,7 +1159,11 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     for (question, roblox) in read("roblox").lines().filter_map(|l| l.split_once(" =")) {
         let answer = ours.get(question).map_or("(nothing)", |a| a.trim());
         let rounded = headed || ["surface", "games", "casts"].contains(&name);
-        if known.contains(&question) || same_answer(roblox.trim(), answer, rounded) {
+        // A processor by ARM gives `0 / 0` the other sign, and Windows writes it `-nan(ind)`.
+        let no_sign = |s: &str| s.replace("(ind)", "").replace("-nan", "nan");
+        let same = same_answer(roblox.trim(), answer, rounded)
+            || elsewhere && no_sign(roblox.trim()) == no_sign(answer);
+        if known.contains(&question) || same {
             continue;
         } else if answer.contains("the stand-in") {
             unknown += 1;

@@ -42,6 +42,12 @@ if [ "$(cat "$dir/rivet/made-of" 2> /dev/null)" != "$made_of" ]; then
     # digit there. Without that every build rounds twice, as Luau's native code and its released builds do. Microsoft's
     # does so by itself.
     if [ -n "$exe" ]; then set --; else set -- -DCMAKE_CXX_FLAGS=-ffp-contract=off; fi &&
+    # clang's build runs the games' tests 4 % faster than gcc's (measured 30 December 2026). A folder that gcc built in
+    # begins anew: cmake forgets what it was told when its compiler changes.
+    if [ "$(uname -s)" = Linux ] && [ -z "${CXX:-}" ] && command -v clang > /dev/null && command -v clang++ > /dev/null; then
+      set -- "$@" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      grep -q 'CMAKE_CXX_COMPILER:.*clang' "$dir/build/CMakeCache.txt" 2> /dev/null || rm -rf "$dir/build"
+    fi &&
     cmake -S "$dir" -B "$dir/build" -DCMAKE_BUILD_TYPE=Release -DLUAU_BUILD_TESTS=OFF -DLUAU_EXTERN_C=ON \
       "-DCMAKE_CXX_STANDARD_LIBRARIES=$dir/rivet/$lib $libs" "$@" &&
     rm -f "$dir/build/luau$exe" "$dir/build/Release/luau$exe" &&

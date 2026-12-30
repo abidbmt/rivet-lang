@@ -56,6 +56,10 @@ pub struct Luau {
     /// What the game keeps of its place (`project::kept`), which a test's
     /// task puts in its world before the game runs.
     pub kept: Vec<crate::project::Kept>,
+    /// The game's place asks for Server Authority, and with it for Roblox's new
+    /// way of sending (`project::server_authority`), which lets an attribute
+    /// hold less.
+    pub authority: bool,
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
@@ -2016,6 +2020,7 @@ fn write_with<'a>(
             modules: Vec::new(),
             packages: None,
             kept: Vec::new(),
+            authority: false,
             past: Vec::new(),
             fn_names: w.fn_names,
             stops: Vec::new(),
@@ -2068,6 +2073,7 @@ fn write_with<'a>(
             modules: Vec::new(),
             packages: None,
             kept: Vec::new(),
+            authority: false,
             past: Vec::new(),
             fn_names: w.fn_names,
             stops: w.stops,
@@ -2233,6 +2239,7 @@ fn write_with<'a>(
         modules,
         packages: None,
         kept: Vec::new(),
+        authority: false,
         past: Vec::new(),
         fn_names: w.fn_names,
         stops: Vec::new(),
