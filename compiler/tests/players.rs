@@ -312,7 +312,9 @@ test("endless") {
 
 /// `tools/watch.py` writes down what a player sees for the pictures and films,
 /// by changing the test server's own text: a small game is played in each way
-/// that it can be watched.
+/// that it can be watched. It stands in for Luau with a shell's script, which
+/// Windows doesn't run.
+#[cfg(unix)]
 #[test]
 fn a_player_can_be_watched_in_every_way() {
     let watch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/watch.py");
