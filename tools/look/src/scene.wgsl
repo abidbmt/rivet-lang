@@ -345,8 +345,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
+    // Leaves and grass shine like silver where one looks toward the sun, and little with it behind one: read off the farm's
+    // grass and hedges from both sides. What is firm shines the same all around.
+    let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
     c += got * (mix(W.sun.rgb, 0.9 * white, W.more.z) * matt
-      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * sky_share * shines_);
+      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * glints * shines_);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -472,7 +475,7 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
 }
 
 // What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm.
-const SOFT_SKY = 0.65;
+const SOFT_SKY = 0.75;
 // Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
 // through, and is drawn after the sky.
 const FIRM = 0.8;
