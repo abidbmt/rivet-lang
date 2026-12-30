@@ -895,9 +895,7 @@ impl RowReads<'_> {
             }
             _ => {}
         }
-        for c in p.children(e) {
-            self.expr(c, prop);
-        }
+        p.each_child(e, |c| self.expr(c, prop));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for a in arms {
                 for pat in &a.pats {
@@ -1279,9 +1277,7 @@ fn reads_of(p: &Program, mk: &Sent, counts: Counts, e: TExprId, t: &mut Touch) {
     if let TExprKind::Fn(g) = p.expr(e).kind {
         t.calls.insert(g);
     }
-    for c in p.children(e) {
-        reads_of(p, mk, counts, c, t);
-    }
+    p.each_child(e, |c| reads_of(p, mk, counts, c, t));
     if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
         for a in arms {
             for pat in &a.pats {
@@ -1552,9 +1548,7 @@ fn writes_here(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
 
 fn writes_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
     writes_here(p, mk, e, t);
-    for c in p.children(e) {
-        writes_expr(p, mk, c, t);
-    }
+    p.each_child(e, |c| writes_expr(p, mk, c, t));
     if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
         for a in arms {
             if let Some(g) = a.guard {
@@ -1929,9 +1923,7 @@ impl Mark<'_> {
         if let TExprKind::Closure { .. } = p.expr(e).kind {
             return c;
         }
-        for x in p.children(e) {
-            c.add(self.nested(p, x));
-        }
+        p.each_child(e, |x| c.add(self.nested(p, x)));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for g in arms.iter().filter_map(|a| a.guard) {
                 c.add(self.nested(p, g));

@@ -2927,9 +2927,7 @@ fn own_parents(p: &Program, b: &Block, owner: LocalId) -> usize {
             }
             _ => {}
         }
-        for c in p.children(e) {
-            n += expr(p, c, owner);
-        }
+        p.each_child(e, |c| n += expr(p, c, owner));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for arm in arms {
                 for pat in &arm.pats {
@@ -3032,9 +3030,7 @@ fn last_said(b: &Block) -> Option<TExprId> {
 
 fn walk_own(p: &Program, b: &Block, f: &mut dyn FnMut(&TStmt)) {
     fn exprs(p: &Program, e: TExprId, f: &mut dyn FnMut(&TStmt)) {
-        for c in p.children(e) {
-            exprs(p, c, f);
-        }
+        p.each_child(e, |c| exprs(p, c, f));
         if !matches!(p.expr(e).kind, TExprKind::Closure { .. }) {
             for inner in p.inner_blocks(e) {
                 walk_own(p, inner, f);
@@ -3266,9 +3262,7 @@ fn returned(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
             TExprKind::Return(Some(v)) => out.push(*v),
             _ => {}
         }
-        for c in p.children(e) {
-            expr(p, c, out);
-        }
+        p.each_child(e, |c| expr(p, c, out));
         for b in p.inner_blocks(e) {
             block(p, b, out);
         }
@@ -13770,9 +13764,7 @@ fn each_block_in_stmt(p: &Program, st: &TStmt, f: &mut dyn FnMut(&Block)) {
         }
     }
     fn expr(p: &Program, e: TExprId, f: &mut dyn FnMut(&Block)) {
-        for c in p.children(e) {
-            expr(p, c, f);
-        }
+        p.each_child(e, |c| expr(p, c, f));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for arm in arms {
                 if let Some(g) = arm.guard {

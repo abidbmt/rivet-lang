@@ -1608,6 +1608,22 @@ impl Kids {
         Kids::Few(few, n as u8)
     }
 
+    fn push(&mut self, e: TExprId) {
+        match self {
+            Kids::Few(few, n) if (*n as usize) < few.len() => {
+                few[*n as usize] = e;
+                *n += 1;
+            }
+            Kids::Few(few, _) => {
+                let mut all = Vec::with_capacity(2 * few.len());
+                all.extend(*few);
+                all.push(e);
+                *self = Kids::Many(all);
+            }
+            Kids::Many(all) => all.push(e),
+        }
+    }
+
     /// What `place = value` reads: what the place is in, then the value.
     pub(crate) fn set(place: &Place, value: TExprId) -> Kids {
         match place {
@@ -1627,6 +1643,7 @@ impl FromIterator<TExprId> for Kids {
 impl std::ops::Deref for Kids {
     type Target = [TExprId];
 
+    #[inline]
     fn deref(&self) -> &[TExprId] {
         match self {
             Kids::Few(few, n) => &few[..*n as usize],
@@ -1639,6 +1656,7 @@ impl IntoIterator for Kids {
     type Item = TExprId;
     type IntoIter = KidsIter;
 
+    #[inline]
     fn into_iter(self) -> KidsIter {
         KidsIter { kids: self, at: 0 }
     }
@@ -1654,6 +1672,7 @@ pub struct KidsIter {
 impl Iterator for KidsIter {
     type Item = TExprId;
 
+    #[inline]
     fn next(&mut self) -> Option<TExprId> {
         let e = self.kids.get(self.at).copied();
         self.at += 1;
@@ -2149,12 +2168,23 @@ impl Program {
         (self.exprs.len() - 1) as TExprId
     }
 
+    #[inline]
     pub fn expr(&self, id: TExprId) -> &TExpr {
         &self.exprs[id as usize]
     }
 
     /// The expressions `id` reads directly, in the order they run.
     pub fn children(&self, id: TExprId) -> Kids {
+        let mut all = Kids::NONE;
+        self.each_child(id, |e| all.push(e));
+        all
+    }
+
+    /// Calls `f` on each of [`Program::children`]. Whoever goes through a whole program asks this of every node, and it
+    /// makes no list of them.
+    #[inline]
+    pub fn each_child(&self, id: TExprId, mut f: impl FnMut(TExprId)) {
+        let mut all = |items: &[TExprId]| items.iter().for_each(|&e| f(e));
         match &self.expr(id).kind {
             TExprKind::Number(_)
             | TExprKind::Tuned(..)
@@ -2184,7 +2214,7 @@ impl Program {
             | TExprKind::EnumItem(..)
             | TExprKind::Break(_)
             | TExprKind::Continue
-            | TExprKind::Error => Kids::NONE,
+            | TExprKind::Error => {}
             TExprKind::Binary(_, a, b)
             | TExprKind::Index(a, b)
             | TExprKind::Remove(a, b)
@@ -2196,7 +2226,7 @@ impl Program {
             | TExprKind::ListRemove(a, b)
             | TExprKind::Join(a, b)
             | TExprKind::ListFn(_, a, b)
-            | TExprKind::Contains(a, b) => Kids::of([*a, *b]),
+            | TExprKind::Contains(a, b) => all(&[*a, *b]),
             TExprKind::ListLen(a)
             | TExprKind::Pop(a)
             | TExprKind::MapLen(a)
@@ -2208,40 +2238,43 @@ impl Program {
             | TExprKind::PlayerOf(_, a)
             | TExprKind::InputOf(_, _, a)
             | TExprKind::AssetOf(_, _, a)
-            | TExprKind::Animates(_, a) => Kids::of([*a]),
-            TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
-            TExprKind::SavedHold(_, a, b) => Kids::of([*a, *b]),
-            TExprKind::SavedAsk(_, user, values) => std::iter::once(*user)
-                .chain(values.iter().copied())
-                .collect(),
-            TExprKind::SavedTrade(_, a, b, f) => Kids::of([*a, *b, *f]),
-            TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
+            | TExprKind::Animates(_, a) => all(&[*a]),
+            TExprKind::Animate(_, a, b) => {
+                all(&[*a]);
+                all(b.as_slice());
+            }
+            TExprKind::SavedHold(_, a, b) => all(&[*a, *b]),
+            TExprKind::SavedAsk(_, user, values) => {
+                all(&[*user]);
+                all(values);
+            }
+            TExprKind::SavedTrade(_, a, b, f) => all(&[*a, *b, *f]),
+            TExprKind::NewMap(entries) => entries.iter().for_each(|(k, v)| all(&[*k, *v])),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
             | TExprKind::FireAll(_, items)
-            | TExprKind::Play(_, items) => Kids::of(items.iter().copied()),
-            TExprKind::Interp(pieces) => pieces
-                .iter()
-                .filter_map(|p| match p {
-                    Piece::Value(v) => Some(*v),
-                    Piece::Text(_) => None,
-                })
-                .collect(),
+            | TExprKind::Play(_, items) => all(items),
+            TExprKind::Interp(pieces) => pieces.iter().for_each(|p| {
+                if let Piece::Value(v) = p {
+                    all(&[*v]);
+                }
+            }),
             TExprKind::IsCase(x, _, values) => {
-                std::iter::once(*x).chain(values.iter().copied()).collect()
+                all(&[*x]);
+                all(values);
             }
-            TExprKind::Match { scrutinee, .. } => Kids::of([*scrutinee]),
-            TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => Kids::of([*a, *b]),
-            TExprKind::MakeOk(a) => a.iter().copied().collect(),
+            TExprKind::Match { scrutinee, .. } => all(&[*scrutinee]),
+            TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => all(&[*a, *b]),
+            TExprKind::MakeOk(a) => all(a.as_slice()),
             TExprKind::MakeErr(a)
             | TExprKind::Try(a)
             | TExprKind::TryCall(a)
-            | TExprKind::Catch(a) => Kids::of([*a]),
-            TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => Kids::of([*a]),
+            | TExprKind::Catch(a) => all(&[*a]),
+            TExprKind::Not(a) | TExprKind::Neg(a) | TExprKind::Field(a, _) => all(&[*a]),
             TExprKind::AsClass(a, _) | TExprKind::Await(a) | TExprKind::TupleGet(a, _) => {
-                Kids::of([*a])
+                all(&[*a])
             }
-            TExprKind::Tuple(items) => Kids::of(items.iter().copied()),
+            TExprKind::Tuple(items) => all(items),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
             | TExprKind::AsKidsSure(a, _, _, _)
@@ -2251,28 +2284,31 @@ impl Program {
             | TExprKind::EventWait(a)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
-            | TExprKind::TagRemove(_, a) => Kids::of([*a]),
-            TExprKind::SetAttr(o, _, _, v) => Kids::of([*o, *v]),
-            TExprKind::TagAdd(_, o, values) => std::iter::once(*o)
-                .chain(values.iter().map(|(_, v)| *v))
-                .collect(),
-            TExprKind::Return(a) => a.iter().copied().collect(),
-            TExprKind::Call(f, args) => std::iter::once(*f).chain(args.iter().copied()).collect(),
+            | TExprKind::TagRemove(_, a) => all(&[*a]),
+            TExprKind::SetAttr(o, _, _, v) => all(&[*o, *v]),
+            TExprKind::TagAdd(_, o, values) => {
+                all(&[*o]);
+                values.iter().for_each(|(_, v)| all(&[*v]));
+            }
+            TExprKind::Return(a) => all(a.as_slice()),
+            TExprKind::Call(f, args) => {
+                all(&[*f]);
+                all(args);
+            }
             TExprKind::Method(o, _, args) => {
-                std::iter::once(*o).chain(args.iter().copied()).collect()
+                all(&[*o]);
+                all(args);
             }
-            TExprKind::Static(_, args) | TExprKind::Builtin(_, args) => {
-                Kids::of(args.iter().copied())
-            }
+            TExprKind::Static(_, args) | TExprKind::Builtin(_, args) => all(args),
             TExprKind::NewInstance(_, props) | TExprKind::NewStruct(_, props) => {
-                props.iter().map(|(_, v)| *v).collect()
+                props.iter().for_each(|(_, v)| all(&[*v]))
             }
-            TExprKind::If { cond, .. } => Kids::of([*cond]),
+            TExprKind::If { cond, .. } => all(&[*cond]),
             TExprKind::Follow(_, v)
             | TExprKind::RowField(_, v)
             | TExprKind::Given(_, v)
-            | TExprKind::Again(v) => Kids::of([*v]),
-            TExprKind::ShowItem(_, l, i, _) => Kids::of([*l, *i]),
+            | TExprKind::Again(v) => all(&[*v]),
+            TExprKind::ShowItem(_, l, i, _) => all(&[*l, *i]),
             TExprKind::Remake {
                 owner,
                 body,
@@ -2280,11 +2316,12 @@ impl Program {
                 order,
                 ..
             } => {
-                let more = part.iter().chain(order).copied();
-                [*owner, *body].into_iter().chain(more).collect()
+                all(&[*owner, *body]);
+                all(part.as_slice());
+                all(order.as_slice());
             }
-            TExprKind::Dirty(_, r) => r.iter().copied().collect(),
-            TExprKind::PlayerLifeReset(_, r) => Kids::of([*r]),
+            TExprKind::Dirty(_, r) => all(r.as_slice()),
+            TExprKind::PlayerLifeReset(_, r) => all(&[*r]),
         }
     }
 
@@ -2326,9 +2363,7 @@ impl Program {
         if !f(At::Expr(e)) {
             return;
         }
-        for c in self.children(e) {
-            self.walk_expr(c, f);
-        }
+        self.each_child(e, |c| self.walk_expr(c, f));
         for b in self.inner_blocks(e) {
             self.walk_block(b, f);
         }
@@ -2387,6 +2422,7 @@ impl Program {
 
     /// The blocks an expression holds: an `if`'s branches, a `match`'s arms,
     /// a function value's body.
+    #[inline]
     pub fn inner_blocks(&self, e: TExprId) -> impl Iterator<Item = &Block> + Clone {
         let (one, two, arms): (_, _, &[Arm]) = match &self.expr(e).kind {
             TExprKind::If { then, els, .. } => (Some(then), els.as_ref(), &[]),

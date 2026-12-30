@@ -410,9 +410,7 @@ pub fn set_from_inside(p: &Program) -> HashSet<LocalId> {
         }
     }
     fn expr(p: &Program, e: TExprId, body: usize, out: &mut Bodies) {
-        for c in p.children(e) {
-            expr(p, c, body, out);
-        }
+        p.each_child(e, |c| expr(p, c, body, out));
         match &p.expr(e).kind {
             TExprKind::Closure { body: b, .. } => return own(p, b, out),
             TExprKind::Match { arms, .. } => {
@@ -1223,9 +1221,7 @@ pub fn blocks_within<'a>(p: &'a Program, b: &'a Block) -> Vec<&'a Block> {
         }
     }
     fn expr_blocks<'a>(p: &'a Program, e: TExprId, out: &mut Vec<&'a Block>) {
-        for c in p.children(e) {
-            expr_blocks(p, c, out);
-        }
+        p.each_child(e, |c| expr_blocks(p, c, out));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for arm in arms {
                 if let Some(g) = arm.guard {
@@ -1554,9 +1550,7 @@ pub fn library_changes(path: &str, args: &[TExprId]) -> Option<TExprId> {
 
 fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
     node(p, e, d);
-    for c in p.children(e) {
-        direct_expr(p, c, d);
-    }
+    p.each_child(e, |c| direct_expr(p, c, d));
     if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
         for arm in arms {
             if let Some(g) = arm.guard {

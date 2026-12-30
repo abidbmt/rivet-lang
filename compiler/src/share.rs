@@ -529,9 +529,7 @@ impl Scan<'_> {
             // Runs only where it is called, which is `retain`, above.
             TExprKind::Closure { .. } => {}
             _ => {
-                for c in p.children(e) {
-                    self.expr(c);
-                }
+                p.each_child(e, |c| self.expr(c));
                 self.act(e);
             }
         }
@@ -763,22 +761,27 @@ impl Sharer {
     /// A read to move before statement `j` (or the block's last value), with
     /// the read the local's value is copied from.
     fn hoist(&self, p: &Program, b: &Block, j: usize) -> Option<(Key, TExprId, bool)> {
-        let (roots, is_loop, declared) = match b.stmts.get(j) {
+        let (roots, is_loop) = match b.stmts.get(j) {
             Some(s) => (
                 stmt_nodes(p, s),
                 matches!(
                     s,
                     TStmt::While { .. } | TStmt::Range { .. } | TStmt::Each { .. }
                 ),
-                declared_in_stmt(p, s),
             ),
             None => {
                 let t = b.tail?;
                 let mut nodes = Vec::new();
                 post_order(p, t, &mut nodes);
-                (nodes, false, declared_in_expr(p, t))
+                (nodes, false)
             }
         };
+        // Few statements have a read to ask it about.
+        let declared = std::cell::LazyCell::new(|| match (b.stmts.get(j), b.tail) {
+            (Some(s), _) => declared_in_stmt(p, s),
+            (None, Some(t)) => declared_in_expr(p, t),
+            (None, None) => HashSet::default(),
+        });
         // A top-level name is read once before a loop that cannot let the
         // top level run on, which only a yield does.
         let top = is_loop && self.in_function && {
@@ -949,9 +952,7 @@ fn block_nodes(p: &Program, b: &Block, out: &mut Vec<TExprId>) {
 }
 
 fn post_order(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
-    for c in p.children(e) {
-        post_order(p, c, out);
-    }
+    p.each_child(e, |c| post_order(p, c, out));
     if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
         for arm in arms {
             if let Some(g) = arm.guard {

@@ -140,9 +140,7 @@ impl Finder<'_> {
                 }
             }
         }
-        for c in p.children(e) {
-            self.expr(c, s, later, tail);
-        }
+        p.each_child(e, |c| self.expr(c, s, later, tail));
         match &p.expr(e).kind {
             TExprKind::Match { arms, .. } => {
                 for a in arms {

@@ -120,9 +120,7 @@ pub fn waiting_fns(p: &Program) -> Waits {
 /// Each `fn` inside a block, anywhere in `b`: its local and its body.
 fn inner_fns<'p>(p: &'p Program, b: &'p Block, out: &mut Vec<(LocalId, &'p Block)>) {
     fn expr<'p>(p: &'p Program, e: TExprId, out: &mut Vec<(LocalId, &'p Block)>) {
-        for c in p.children(e) {
-            expr(p, c, out);
-        }
+        p.each_child(e, |c| expr(p, c, out));
         for b in p.inner_blocks(e) {
             inner_fns(p, b, out);
         }
