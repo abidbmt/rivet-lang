@@ -34,6 +34,9 @@ HOME = os.path.join(FROM, "tools/parity")
 RIVET = os.environ.get("RIVET", "rivet")
 LUAU = os.environ.get("RIVET_LUAU", "luau")
 
+# What a run says that can't be counted: this file no longer fits what Rivet writes, or the Luau is another.
+BROKEN = "outside-player.py doesn't fit this Rivet"
+
 # A game with one player. Its program is put in place of `client.luau`, and the test waits for that to end.
 GAME = """client fn hello() -> int {
     print("hello")
@@ -86,8 +89,9 @@ def template(folder):
     put = os.path.join(folder, "put.sh")
     with open(put, "w") as f:
         f.write(f"""#!/bin/sh
-sed -e '1s|^local rivet_require = require local rivet_s = require("./server") rivet_s.asking = "aloud" |return function(rivet_s) require("./server").asked = coroutine.running() |' \\
+sed -e '1s|^local rivet_require = require local rivet_s = require("./server") rivet_s\\.asking[a-z_., ]* = "aloud"\\(, [a-z]*\\)\\{{0,1\\}} |return function(rivet_s) require("./server").asked = coroutine.running() |' \\
     -e '1s| return rivet_s.run(function() | return (function() |' -e '$s|^end)$|end)() end|' task.luau > client.luau
+grep -q '^return function(rivet_s) .* return (function() ' client.luau || {{ echo "{BROKEN}"; exit 1; }}
 cp "{folder}"/side/*.luau .
 exec "{LUAU}" -O2 task1.luau
 """)
@@ -124,6 +128,8 @@ def ask(name, prelude, folder, put):
         os.killpg(run.pid, signal.SIGKILL)
         run.communicate()
         return ["--late--"]
+    if BROKEN in text or "error while running module" in text:
+        raise SystemExit(f"{name}: {text[:400]}")
     with open(at[:-5] + ".out", "w", encoding="utf-8") as f:
         f.write(text)
     return told(text)
