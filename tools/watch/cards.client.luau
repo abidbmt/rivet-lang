@@ -41,6 +41,7 @@ for _, one in Lighting:GetChildren() do
 		one.Parent = nil
 	end
 end
+local own = Lighting:FindFirstChildOfClass("Sky")
 local shown = Instance.new("Folder")
 shown.Name = "Cards"
 shown.Parent = workspace
@@ -552,8 +553,8 @@ local SIDES = {
 }
 local function sky(is: { [string]: any }?, air: { [string]: any }?, round: number, up: number, high: number)
 	light({ Ambient = grey(0.275), OutdoorAmbient = grey(0.275), Brightness = 4 })
-	for _, one in Lighting:GetChildren() do
-		one.Parent = nil
+	if own then
+		own.Parent = nil
 	end
 	if is then
 		make("Sky", with({ Parent = Lighting }, is))
@@ -572,13 +573,13 @@ for _, one in { { "none" }, { "template", TEMPLATE }, { "unsaid", { CelestialBod
 		end)
 	end
 end
-for name, air in {
-	["the usual air"] = { Density = 0.3, Offset = 0.25, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 0 },
-	["thick air"] = { Density = 0.4, Offset = 0.5, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 2 },
-} do
+for _, one in {
+	{ "the usual air", { Density = 0.3, Offset = 0.25, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 0 } },
+	{ "thick air", { Density = 0.4, Offset = 0.5, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 2 } },
+} :: { { any } } do
 	for _, up in { 0, 90, -90 } do
-		picture(`sky template, {name}, {up} degrees up`, 1.5, function()
-			sky(TEMPLATE, air, 0, up, 90)
+		picture(`sky template, {one[1]}, {up} degrees up`, 1.5, function()
+			sky(TEMPLATE, one[2], 0, up, 90)
 		end)
 	end
 end
@@ -595,11 +596,12 @@ for _, order in { { 1, 2 }, { 2, 1 } } do
 		chart()
 	end)
 end
--- Things that mirror a little, as the F-16's sea and the racer's do.
+-- Things that mirror a little, as the F-16's sea and the racer's do. Aside, as card 14: straight before the sun its own shine
+-- would lie over what they mirror.
 for _, mirrors in { 0.06, 0.12 } do
 	picture(`the chart mirrors {mirrors}`, 2.5, function()
 		light({ Brightness = 3, EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1 })
-		at = towards(-sun())
+		at = towards(-sun()) * CFrame.Angles(0, math.rad(60), 0)
 		hold()
 		chart({ Reflectance = mirrors })
 	end)
@@ -627,28 +629,35 @@ for _, soft in { 0, 1 } do
 		make("PointLight", { Parent = bulb, Brightness = 2, Range = 40, Shadows = true })
 	end)
 end
--- The soft dark where things touch: crates of three sizes in a corner, where nothing but the sky gives light.
+-- The soft dark where things touch: crates of three sizes in a corner, where nothing but the sky gives light. The three on the
+-- left throw a shadow, the three on the right don't, which says whether that has a part in it.
 picture("crates in a corner", 2.5, function()
 	light({ OutdoorAmbient = grey(0.5), EnvironmentDiffuseScale = 1 })
 	at = MIDDLE * CFrame.new(0, 7, 16) * CFrame.Angles(math.rad(-20), 0, 0)
 	hold()
-	part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0) })
-	part({ Size = Vector3.new(60, 12, 1), CFrame = MIDDLE * CFrame.new(0, 6, -6) })
-	for i, long in { 1, 2, 4 } do
-		part({ Size = Vector3.one * long, CFrame = MIDDLE * CFrame.new(i * 6 - 13, long / 2, -5.4 + long / 2) })
+	part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0), CastShadow = true })
+	part({ Size = Vector3.new(60, 12, 1), CFrame = MIDDLE * CFrame.new(0, 6, -6), CastShadow = true })
+	for k, casts in { true, false } do
+		for i, long in { 1, 2, 4 } do
+			local crate = part({ Size = Vector3.one * long, CFrame = MIDDLE * CFrame.new(k * 17 - 32.5 + i * 5, long / 2, -5.5 + long / 2), CastShadow = casts })
+			ask(crate.Position + Vector3.zAxis * long / 2, long / 2, `crate {long} casts {casts}`)
+		end
 	end
 end)
--- From which distance on a plain piece has no shine of the sun: equal plates, each farther away and as much larger.
+-- From which distance on a plain piece has no shine of the sun: equal plates, each farther away and as much larger. Each is
+-- turned so that it mirrors the sun right into the eye, so that only the distance differs.
 picture("plates far away, the sun behind them", 1, function()
 	light({ Brightness = 3, ClockTime = 17 })
+	task.wait()
 	local way = sun()
-	at = CFrame.lookAlong(MIDDLE.Position, Vector3.new(way.X, -0.15, way.Z))
+	at = CFrame.lookAlong(MIDDLE.Position, Vector3.new(way.X, -0.15 * math.sqrt(way.X ^ 2 + way.Z ^ 2), way.Z))
 	hold()
 	for i, far in { 400, 800, 1100, 1400, 1700, 2000, 2250, 2500 } do
 		local x, y = (i - 1) % 4 - 1.5, 0.5 - (i - 1) // 4
-		local middle = at * CFrame.new(x * 0.4 * far, y * 0.4 * far, -far)
-		part({ Size = Vector3.new(0.35, 0.002, 0.8) * far, CFrame = CFrame.new(middle.Position), Color = grey(0.3) })
-		ask(middle.Position, 0.05 * far, tostring(far))
+		local middle = at * Vector3.new(x * 0.4 * far, y * 0.4 * far, -far)
+		local out = (middle - at.Position).Unit
+		local plate = part({ Size = Vector3.new(0.3, 0.8, 0.002) * far, CFrame = CFrame.lookAlong(middle, way - out), Color = grey(0.3) })
+		ask(plate.Position, 0.05 * far, `{far} deep, {math.round((middle - at.Position).Magnitude)} away`)
 	end
 end)
 
@@ -661,13 +670,17 @@ for n, one in pictures do
 		continue
 	end
 	shown:ClearAllChildren()
+	-- What an earlier card put up is gone, its sky and its wide view too: a card is the same whichever came before it.
 	for _, left in Lighting:GetChildren() do
-		if not left:IsA("Sky") then
+		if left ~= own then
 			left:Destroy()
 		end
 	end
+	if own then
+		own.Parent = Lighting
+	end
 	table.clear(asked)
-	at = MIDDLE
+	at, wide = MIDDLE, 70
 	hold()
 	local fine, why = pcall(one[3])
 	if not fine then
