@@ -63,3 +63,24 @@ fn one_sky_for_every_side() {
 fn a_line_meets_the_box_that_is_there() {
     passes("tests/boxes");
 }
+
+/// `RIVET_FRAMEWORK` holds for a file that is compiled alone too, not only
+/// for a game's folder: it was once read past there, without a word.
+#[test]
+fn a_file_alone_reads_the_frameworks_folder_that_is_named() {
+    let at = std::env::temp_dir().join(format!("rivet-alone-{}", std::process::id()));
+    std::fs::create_dir_all(at.join("framework")).unwrap();
+    let game = at.join("alone.rivet");
+    std::fs::write(&game, "use rivet.note.{tell}\n\nprint(tell == nil)\n").unwrap();
+    std::fs::write(at.join("framework/note.rivet"), "nonsense (\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("check")
+        .arg(&game)
+        .env("RIVET_FRAMEWORK", at.join("framework"))
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&at).unwrap();
+    let said =
+        String::from_utf8_lossy(&out.stderr).into_owned() + &String::from_utf8_lossy(&out.stdout);
+    assert!(said.contains("rivet/note.rivet:1:10"), "{said}");
+}

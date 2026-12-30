@@ -1,0 +1,9 @@
+-- A name that Roblox or Rivet gives can't be written to. It was once told as
+-- a slip, with the same name as the help.
+Frame = 3
+math += 1
+workspace = nil
+
+fn over() {
+    print = 5
+}

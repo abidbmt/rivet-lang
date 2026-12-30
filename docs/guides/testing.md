@@ -299,6 +299,11 @@ A test that reaches anything only Roblox has, such as `workspace`, a new Instanc
 
 `rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, a tween moves with it, its events are deferred as Roblox's are, what no script holds any more is forgotten there too, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A `Sound` plays to its end there, moves its `TimePosition` and fires `Ended`. How long its file is only Roblox knows: on the stand-in it is a second, or what the test says with `sound.SetAttribute("TimeLength", 2.5)`. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
+Two answers are its own, on purpose or because nobody outside Roblox knows better:
+
+- **Work takes no time.** On Roblox, `os.clock()` before and after a loop says how long the loop took. Here the clock goes on with the frames, and by less than a millionth of a second each time it is read, so that a test says the same on every computer. A [bench](speed.md), or `rivet test --roblox`, says how long something takes.
+- **The last digits of a hit.** Where a ray or a ball meets a part may be otherwise in the seventh digit, and so may the middle of `GetBoundingBox`. Ask whether two places are close, `(hit - there).Magnitude < 0.001`, never whether they are the same.
+
 A test that needs physics runs on real Roblox alone, as [below](#tests-that-need-physics).
 
 `rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`. Its last line names the Roblox the servers ran, which is often a build ahead of Studio:

@@ -1,0 +1,42 @@
+set, in the world at once false false after some frames true true | IsLoaded true Loaded(rbxasset://sounds/action_falling.ogg) TimeLength true
+set, in no world at once false false  | 
+played at once false false after some frames true true | IsLoaded true Loaded(rbxasset://sounds/uuhhh.mp3) Played Playing true TimeLength true
+played in no world at once false false  | Playing true
+heard before at once true true  | IsLoaded true Loaded(rbxasset://sounds/action_falling.ogg) TimeLength true
+heard before, played at once true true  | IsLoaded true Loaded(rbxasset://sounds/action_falling.ogg) Played Playing true TimeLength true
+none at once false false  | 
+none, played at once false false  | Played Playing true
+missing at once false false  | Played Playing true TimeLength false
+in storage at once false false after some frames true true | IsLoaded true Loaded(rbxasset://sounds/action_jump_land.mp3) TimeLength true
+after a second true true
+after Play and a second true true
+another true true
+nothing false 0
+a clone false
+a player false false
+a player later true true
+after PreloadAsync true true
+preload number false Unable to cast double to ContentId
+preload string true
+preload boolean false Unable to cast bool to ContentId
+preload Vector3 false Unable to cast Vector3 to ContentId
+preload table false Unable to cast Array to ContentId
+preload Instance true
+preload string true
+preload string true
+preload false Argument 1 missing or nil
+preload 2 false Unable to cast double to Array
+preload 3 false Unable to cast Dictionary to Array
+preload 4 false Unable to cast double to ContentId
+a player false true true IsReady false TimeLength false IsReady true TimeLength true
+another of the same false true true IsReady false TimeLength false IsReady true TimeLength true
+one after it false true true IsReady false TimeLength false IsReady true TimeLength true
+played false true true IsReady false TimeLength false IsReady true TimeLength true
+changed false true true IsReady false TimeLength false IsReady true TimeLength true
+then false 0
+then true
+its clone false
+its clone true
+not by itself false
+told to false
+and then true

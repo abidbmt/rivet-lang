@@ -1,0 +1,16 @@
+client invoke function true
+client invoke number true
+client invoke string true
+client invoke nil true
+client invoke read false OnClientInvoke is a callback member of RemoteFunction; you can only set the callback value, get is not available
+server invoke read false OnServerInvoke is a callback member of RemoteFunction; you can only set the callback value, get is not available
+server invoke number true
+server invoke string true
+server invoke Instance true
+server invoke table true
+set, then in true Workspace
+in, then set false OnClientInvoke can only be implemented on the client
+in, nil false OnClientInvoke can only be implemented on the client
+in, 5 false OnClientInvoke can only be implemented on the client
+in storage false OnClientInvoke can only be implemented on the client
+in server storage false OnClientInvoke can only be implemented on the client

@@ -1,0 +1,25 @@
+task.wait false thread is not yieldable
+task.wait of a text false thread is not yieldable
+wait false thread is not yieldable
+wait of a text false thread is not yieldable
+an event false thread cannot be yielded to Wait
+a child false thread is not yieldable
+a function that answers at once true quick 1
+one that waits false thread is not yieldable
+one without a function false thread is not yieldable
+yield false attempt to yield across metamethod/C-call boundary
+loading nothing true
+loading a folder true
+the one that waited began true, went on
+resume resume gave true an answer, now suspended, deferred before, deferred after, a frame, a frame, a frame suspended
+spawn now suspended, deferred before, deferred after, the caller got true an answer, a frame, a frame, a frame dead
+defer now suspended, deferred before, deferred after, the caller got true an answer, a frame, a frame, a frame dead
+wait now suspended, deferred before, deferred after, a frame, the caller got true an answer, a frame, a frame dead
+event now suspended, deferred before, deferred after, the caller got true an answer, a frame, a frame, a frame dead
+error by resume resume gave false oh, now suspended, deferred before, deferred after, a frame, a frame, a frame suspended
+error by spawn now suspended, deferred before, deferred after, the caller got false oh, a frame, a frame, a frame dead
+close now suspended, deferred before, deferred after, a frame, a frame, a frame suspended
+cancel now suspended, deferred before, deferred after, a frame, a frame, a frame suspended
+task.wait Heartbeat, after Heartbeat, ends, a frame, Heartbeat, after Heartbeat, the caller goes on, what the caller deferred, a frame, Heartbeat, after Heartbeat
+Heartbeat Heartbeat, ends, after Heartbeat, the caller goes on, what the caller deferred, a frame, Heartbeat, after Heartbeat, a frame, Heartbeat, after Heartbeat
+a deferred thread Heartbeat, ends, after Heartbeat, the caller goes on, what the caller deferred, a frame, Heartbeat, after Heartbeat, a frame, Heartbeat, after Heartbeat

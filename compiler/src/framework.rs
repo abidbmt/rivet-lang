@@ -3,6 +3,7 @@
 //! compiler. A game reads one as it reads its own files, `use rivet.note.
 //! {tell}`, and only the ones a game uses are part of it.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 /// Each file, by its path in a game: those a game reads without `use`
@@ -432,15 +433,20 @@ pub fn add(all: &[String], texts: &mut HashMap<String, String>) -> Result<(), St
     Ok(())
 }
 
-/// Each file's text by its path in a game: the one built in, or that of the
-/// folder `RIVET_FRAMEWORK` names.
+/// A file's text by its path in a game: the one built in, or that of the
+/// folder `RIVET_FRAMEWORK` names. Nothing when the framework has no such
+/// file.
+pub fn text(name: &str) -> Option<Cow<'static, str>> {
+    let (_, built_in) = FILES.iter().find(|(f, _)| *f == name)?;
+    let theirs = std::env::var_os("RIVET_FRAMEWORK").and_then(|other| {
+        let other = std::path::PathBuf::from(other);
+        std::fs::read_to_string(other.join(name.trim_start_matches("rivet/"))).ok()
+    });
+    Some(theirs.map_or(Cow::Borrowed(built_in), Cow::Owned))
+}
+
+/// Each file's text (`text`) by its path in a game.
 pub fn texts() -> Vec<(String, String)> {
-    let other = std::env::var_os("RIVET_FRAMEWORK").map(std::path::PathBuf::from);
-    let theirs = |name: &str| {
-        std::fs::read_to_string(other.as_ref()?.join(name.trim_start_matches("rivet/"))).ok()
-    };
-    FILES
-        .iter()
-        .map(|&(name, text)| (name.to_string(), theirs(name).unwrap_or(text.to_string())))
-        .collect()
+    let one = |(name, _): &(&str, &str)| Some((name.to_string(), text(name)?.into_owned()));
+    FILES.iter().filter_map(one).collect()
 }

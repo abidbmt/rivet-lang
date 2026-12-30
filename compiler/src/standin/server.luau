@@ -111,7 +111,7 @@ local function fail(message: string): never
 			break
 		end
 	end
-	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") and not string.find(message, "incompatible value type", 1, true) or string.find(message, "^wrong number of arguments") then
+	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") and not string.find(message, "incompatible value type", 1, true) or string.find(message, "^wrong number of arguments") or string.find(message, "^cannot register a finalizer") then
 		error(message, level)
 	end
 	-- Only the words of Luau's own kind have their place before them on Roblox (`tests/standin/README.md`). Of the others
@@ -192,15 +192,78 @@ end
 
 -- What the running side prints and warns, by whose it is when it's a player's.
 -- A side that reached a gap warns no more: its thread's stop is the stand-in's.
+-- What a player's side writes in its log is heard there, all of it right after the frame's `Heartbeat`. What is written as
+-- the log is told of isn't: Roblox writes it down nowhere (0.753, and r-engine's recordings of Studio's play mode).
+S.logs = setmetatable({}, { __mode = "k" }) -- by side
+function S.logged(kind: string, line: string)
+	local log = S.logs[current]
+	if log == nil or S.now_telling == log then
+		return
+	end
+	local entry = { message = line, messageType = kind, timestamp = epoch + math.floor(frame * FRAME) }
+	table.insert(log.all, entry)
+	table.insert(log.new, entry)
+end
+-- An error is followed by the lines that it came through.
+function S.log_lines(thread: thread): { string }
+	local trace = {}
+	for line in string.gmatch(S.lines_of(thread), "[^\n]+") do
+		local at, number, name = string.match(line, "^(.-):(%d+)(.*)$")
+		if at ~= nil then
+			name = if name ~= "" then ` -{name}` else ""
+			S.logged("MessageInfo", `Script '{at}', Line {number}{name}`)
+			table.insert(trace, `{at}, line {number}{name}\n`)
+		end
+	end
+	return trace
+end
+function S.log_error(message: any, thread: thread?)
+	if S.logs[current] == nil then
+		return
+	end
+	if message == S.refused_at and message ~= nil then
+		message = S.refused -- its place stands in the stack alone
+	end
+	S.logged("MessageError", if type(message) == "string" then message else "Error occurred, no output from Luau.")
+	if thread == nil then
+		return
+	end
+	S.logged("MessageInfo", "Stack Begin")
+	if S.finals[thread] then
+		-- Then Roblox tells of it twice, at first without its lines (0.753).
+		S.logged("MessageInfo", "Stack End")
+		S.logged("MessageError", if type(message) == "string" then message else "Error occurred, no output from Luau.")
+		S.logged("MessageInfo", "Stack Begin")
+	end
+	local trace = S.log_lines(thread)
+	S.logged("MessageInfo", "Stack End")
+	local heard = S.logs[current].errors
+	if heard ~= nil and type(message) == "string" then
+		heard["\0fire"](message, table.concat(trace), nil)
+	end
+end
+function S.tell_log(side)
+	local log = S.logs[side]
+	if log == nil or #log.new == 0 then
+		return
+	end
+	local new = log.new
+	log.new = {}
+	for _, entry in if log.signal ~= nil then new else {} do
+		log.signal["\0fire"](entry.message, S.Enum.MessageType[entry.messageType], {})
+	end
+end
+
 local function say(line: string)
+	S.logged("MessageOutput", line)
 	if S.on_say then
 		S.on_say(line)
 		return
 	end
 	print(if current == server then line else `{current.name}: {line}`)
 end
-local function say_warning(line: string)
-	vector_gap(line)
+-- Tells whoever runs the test, and no script hears of it.
+function S.tell_tester(line: string)
 	if S.on_warning then
 		S.on_warning(line)
 		return
@@ -209,11 +272,26 @@ local function say_warning(line: string)
 		print(`[warning] {if current == server then "" else `{current.name}: `}{line}`)
 	end
 end
+local function say_warning(line: string, kind: string?)
+	S.logged(kind or "MessageWarning", line)
+	vector_gap(line)
+	S.tell_tester(line)
+end
+-- What Roblox writes in red while the script goes on.
+function S.told_error(line: string)
+	S.logged("MessageError", line)
+	if S.asking then
+		print(`[ERROR] {line}`) -- as Roblox's Output has it
+	else
+		S.tell_tester(line)
+	end
+end
 
-local function report(message: any)
+local function report(message: any, thread: thread?)
 	if S.asking then
 		print(`[error] {message}`)
 	end
+	S.log_error(message, thread)
 	vector_gap(tostring(message))
 	pcall(S.own_error, message)
 	if type(message) == "table" and message.rivet_gap or current ~= server and current.gap ~= nil then
@@ -319,17 +397,51 @@ S.loadstring = function()
 	fail("loadstring() is not available")
 end
 
--- Roblox says it in the log alone, and whoever fired goes on.
-function S.report_deep(of: string)
+-- What Roblox's messages call an event: with the class that it is of (0.753, `tests/standin/deep.luau`).
+function S.whole_name(s): string
+	local name = s["\0name"]
+	local i = rawget(s, "\0its") ~= nil and s["\0its"].it
+	local c = i and S.class_of(i)
+	if not c then
+		return name
+	elseif c.home[name] ~= nil and c.kind[name] == "e" then
+		return `{if name == "Changed" and not c.is.ValueBase then "Object" else c.home[name]}.{name}`
+	end
+	return `{if string.sub(name, -16) == "AttributeChanged" then "Instance" else "Object"}.{name}`
+end
+-- A handler, as such a message names it.
+function S.handler_name(heard: any): string
+	if heard == nil then
+		return "a thread that waits"
+	end
+	local source, line, name = debug.info(heard, "sln")
+	return `{if name == "" then "anonymous function" else name} on line {line} in {source}`
+end
+function S.report_growth(what: string, dropped: number, from: number, to: number)
+	S.logged("MessageError", `Exponential deferred event growth detected {what}`)
 	if S.asking then
-		print(`[error] Maximum event re-entrancy depth exceeded for {of}`)
+		print(`[ERROR] Exponential deferred event growth detected {what}`)
 	else
-		say_warning(`{of} fired itself, or through others, {S.deepest} times over, and Roblox stops there: "Maximum event re-entrancy depth exceeded"`)
+		S.tell_tester(`Roblox drops {dropped} threads and handlers here, since what is deferred doubled again and again, from {from} to {to}: "Exponential deferred event growth detected"`)
+	end
+end
+-- Roblox says it in the log alone, and whoever fired goes on.
+function S.report_deep(of: string, heard: any?)
+	if current ~= server and heard == nil then
+		S.logged("MessageError", `Maximum re-entrancy depth ({S.deepest}) exceeded`) -- of a thread that waited for the event
+	elseif current ~= server then
+		S.logged("MessageError", `Maximum event re-entrancy depth exceeded for {of} when calling {S.handler_name(heard)}`)
+	end
+	if S.asking then
+		print(`[ERROR] Maximum event re-entrancy depth exceeded for {of}`)
+	else
+		S.tell_tester(`{of} fired itself, or through others, {S.deepest} times over, and Roblox stops there: "Maximum event re-entrancy depth exceeded"`)
 	end
 end
 
 -- Resumes a thread on its side. A side that reached a gap runs no more: what
 -- it would do from there, this server can't say.
+S.profiles = 0 -- how many `debug.profilebegin` the thread that runs has open: when it waits they end
 S.planned = setmetatable({}, { __mode = "k" }) -- threads that wait with values, and the line each stood at
 local function resume_on(side, thread: thread, ...)
 	local mark = S.planned[thread]
@@ -343,11 +455,20 @@ local function resume_on(side, thread: thread, ...)
 			gap("can't say what becomes of a thread that was planned with values and resumed before its time")
 		end
 	end
-	if side.gap ~= nil and side ~= server or side.gone or coroutine.status(thread) ~= "suspended" then
+	if side.gap ~= nil and side ~= server or side.gone then
 		return
 	end
-	local was = current
+	local was, open = current, S.profiles
 	current = side
+	S.profiles = 0
+	if coroutine.status(thread) ~= "suspended" then
+		-- Of one that an error ended, Roblox says where that was, and of any other nothing (`tests/standin/dead.luau`).
+		if coroutine.status(thread) == "dead" and rivet_native.failed(thread) then
+			report("cannot resume non-suspended coroutine", thread)
+		end
+		current, S.profiles = was, open
+		return
+	end
 	-- Random play times what runs in one go, and what it runs inside.
 	local outer = S.on_resume and S.on_resume()
 	local ok, message = coroutine.resume(thread, ...)
@@ -355,9 +476,9 @@ local function resume_on(side, thread: thread, ...)
 		S.on_resumed(outer, side)
 	end
 	if not ok then
-		report(message)
+		report(message, thread)
 	end
-	current = was
+	current, S.profiles = was, open
 end
 local function resume(thread: thread, ...)
 	resume_on(current, thread, ...)
@@ -381,7 +502,7 @@ local function thread_of(how: string, f: any, ...): thread
 		fail(`Cannot call task.{how} on a thread that is already '{S.held[f]}' in the task library`)
 	end
 	local status = coroutine.status(f)
-	if status ~= "suspended" and (select("#", ...) > 0 or how == "spawn" and status ~= "dead") then
+	if status ~= "suspended" and (select("#", ...) > 0 or how == "spawn" and (status ~= "dead" or rivet_native.failed(f))) then
 		fail(`cannot {how} non-suspended coroutine with arguments`)
 	end
 	if how ~= "spawn" and select("#", ...) > 0 then
@@ -392,7 +513,7 @@ end
 
 local function later(seconds: number, frames: number, thread: thread, ...)
 	order += 1
-	table.insert(current.waiting, { frame + frames, order, thread, table.pack(...), frame * FRAME + seconds })
+	table.insert(current.waiting, { frame + frames, order, thread, table.pack(...), frame * FRAME + S.worked() + seconds })
 end
 
 
@@ -401,20 +522,25 @@ end
 -- those there are (`once`): what they defer comes after `Heartbeat`
 -- (`tests/standin/order.luau`). So does what `between` fires: it changes
 -- things before those hear of anything, as a tween does.
-local function run_deferred(once: boolean?, between: (() -> ())?)
+local run_deferred
+S.answered = {} :: { any } -- who asked a function that waited, and has its answer now (`answer_of`)
+function S.is_answered(thread: thread)
+	table.insert(S.answered, { thread, current })
+end
+function run_deferred(once: boolean?, between: (() -> ())?)
 	local rounds = 0
 	local held = {} -- how much each round held
 	while #deferred > 0 and not (once and rounds > 0) or between ~= nil do
 		rounds += 1
 		local list = deferred
 		-- Work that doubles again and again: after four rounds of which each held at least twice the one before, and the
-		-- second 100 or more, Roblox drops all that comes next, whatever it is, and says nothing (0.752,
-		-- `tests/standin/fans.luau`).
+		-- second 100 or more, Roblox drops all that comes next, whatever it is (`tests/standin/fans.luau`).
 		local a, b, c, d = held[rounds - 4], held[rounds - 3], held[rounds - 2], held[rounds - 1]
 		if a ~= nil and b >= 100 and b >= 2 * a and c >= 2 * b and d >= 2 * c then
-			if not S.asking then
-				say_warning(`Roblox drops {#list} threads and handlers here: what is deferred doubled again and again, from {a} to {d}`)
-			end
+			-- Since 0.753 it names the first that was too many.
+			local first = list[1]
+			local of = if first[5] ~= nil then S.whole_name(first[5]) else nil
+			S.inside.on(first[3], S.report_growth, if of == nil then "calling task.defer" else `for {of} when calling {S.handler_name(first[6])}`, #list, a, d)
 			deferred = {}
 			break
 		end
@@ -427,14 +553,28 @@ local function run_deferred(once: boolean?, between: (() -> ())?)
 		for _, d in list do
 			if d[4] > S.deepest then
 				local of = d[5]
-				S.report_deep(if of ~= nil then of["\0name"] else "an event")
+				S.inside.on(d[3], S.report_deep, if of ~= nil then S.whole_name(of) else "an event", d[6])
 				continue
 			end
 			depth = d[4]
 			S.held[d[1]] = nil
-			resume_on(d[3], d[1], table.unpack(d[2], 1, d[2].n))
+			if d[5] ~= nil then
+				S.now_telling = rawget(d[5], "\0log")
+				resume_on(d[3], d[1], table.unpack(d[2], 1, d[2].n))
+				S.now_telling = nil
+			else
+				resume_on(d[3], d[1], table.unpack(d[2], 1, d[2].n))
+			end
 		end
 		depth = 0
+	end
+	if not once and #S.answered > 0 then
+		local list = S.answered
+		S.answered = {}
+		for _, a in list do
+			resume_on(a[2], a[1])
+		end
+		run_deferred()
 	end
 end
 
@@ -445,7 +585,12 @@ local function frames_for(seconds: number): number
 	if S.early and seconds <= 0 then
 		return 0
 	end
-	return math.max(1, math.ceil(seconds / FRAME - 1e-9))
+	return math.max(1, math.ceil((seconds + S.worked()) / FRAME - 1e-9))
+end
+-- How far into its frame a script is that worked for a while before it asked: its wait counts from there, as on Roblox.
+function S.worked(): number
+	local into = S.last_look - frame * FRAME
+	return if into > 2e-4 then into else 0
 end
 -- Whole or not, a text that is a number too, and nothing for 0. Without end it is 0.
 function S.seconds_of(how: string, seconds: any): number
@@ -473,11 +618,13 @@ function S.wake(side)
 		return
 	end
 	local due = {}
-	for k = #list, 1, -1 do
-		local w = list[k]
+	for _, w in table.clone(list) do
 		if w.look ~= nil then
 			w.look(w)
 		end
+	end
+	for k = #list, 1, -1 do
+		local w = list[k]
 		if w.due <= frame * FRAME + 1e-9 then
 			table.insert(due, table.remove(list, k))
 		end
@@ -536,7 +683,15 @@ end
 function task.defer(f: any, ...): thread
 	local thread = thread_of("defer", f, ...)
 	if depth >= S.deepest then
-		fail(`Maximum re-entrancy depth ({S.deepest}) exceeded calling task.defer`)
+		-- Roblox says it in the log alone, and the thread that never runs is given back all the same (0.753,
+		-- `tests/standin/deep.luau`).
+		S.told_error(`Maximum re-entrancy depth ({S.deepest}) exceeded calling task.defer`)
+		if S.logs[current] ~= nil then
+			S.logged("MessageInfo", "Stack Begin")
+			S.log_lines(coroutine.running())
+			S.logged("MessageInfo", "Stack End")
+		end
+		return thread
 	end
 	S.held[thread] = "deferred"
 	table.insert(deferred, { thread, table.pack(...), current, depth + 1 })
@@ -550,16 +705,17 @@ function task.delay(seconds: number?, f: any, ...): thread
 	return thread
 end
 function task.wait(seconds: number?): number
-	local s = S.seconds_of("wait", seconds)
 	local me = coroutine.running()
 	if not coroutine.isyieldable() then
 		fail("thread is not yieldable")
-	elseif S.held[me] ~= nil then
+	end
+	local s = S.seconds_of("wait", seconds)
+	if S.held[me] ~= nil then
 		fail(`Cannot call task.wait on a thread that is already '{S.held[me]}' in the task library`)
 	end
 	local frames = frames_for(s)
 	S.held[me] = "waiting"
-	later(s, frames, me, frames * FRAME)
+	later(s, frames, me, frames * FRAME - S.worked())
 	return (coroutine.yield())
 end
 function task.cancel(...)
@@ -663,6 +819,9 @@ function S.no_more(c)
 	if k ~= nil then
 		table.remove(c["\0of"], k)
 	end
+	if rawget(c, "\0touch") then
+		S.hears_touch(c["\0its"].it, -1)
+	end
 end
 function connection_methods.Disconnect(...)
 	types.given("Disconnect", { "RBXScriptConnection" }, 1, ...)
@@ -695,27 +854,46 @@ local function signal(name: string?)
 				if c["\0once"] then
 					S.no_more(c)
 				end
+				if depth >= S.deepest and rawget(c, "\0waits") then
+					-- Of a thread that waits Roblox says so at once, and it waits for ever.
+					S.report_deep(S.whole_name(s))
+					continue
+				end
 				table.insert(deferred, { coroutine.create(function(...)
 					if not c["\0let_go"] then
 						c["\0f"](...)
 					end
-				end), if s["\0own"] then table.pack(s["\0own"](...)) else table.pack(...), c["\0side"], depth + 1, s })
+				end), if s["\0own"] then table.pack(s["\0own"](...)) else table.pack(...), c["\0side"], depth + 1, s, if rawget(c, "\0waits") then nil else c["\0f"] })
 			end
 		end
 	end
 	s["\0now"] = function(...)
-		for _, c in newest_first(s) do
-			if c["\0on"] then
-				if c["\0once"] then
-					S.no_more(c)
-				end
-				depth = 1
-				resume_on(c["\0side"], coroutine.create(c["\0f"]), ...)
-				depth = 0
-			end
-		end
+		S.run_all(newest_first(s), ...)
 	end
 	return setmetatable(s, signal_meta)
+end
+function S.run_all(list, ...)
+	for _, c in list do
+		if c["\0on"] then
+			if c["\0once"] then
+				S.no_more(c)
+			end
+			depth = 1
+			resume_on(c["\0side"], coroutine.create(c["\0f"]), ...)
+			depth = 0
+		end
+	end
+end
+-- `Stepped` and `PreSimulation` are one moment, and so are `RenderStepped` and `PreRender`: who hears the second is settled
+-- before the first is told (r-engine's `frame_event_connects`, from Studio's play mode).
+function S.both_now(first, second, dt: number, time: number?)
+	local list = if second ~= nil then newest_first(second) else {}
+	if first ~= nil and time ~= nil then
+		S.run_all(newest_first(first), time, dt)
+	elseif first ~= nil then
+		S.run_all(newest_first(first), dt)
+	end
+	S.run_all(list, dt)
 end
 -- An event of this Instance, whose connections name it and don't hold it.
 function S.of_its(i, s): any
@@ -725,7 +903,7 @@ end
 function S.listen(s, f, once: boolean?)
 	-- Roblox says so, and gives a connection that hears nothing.
 	if type(f) ~= "function" then
-		print("[error] Attempt to connect failed: Passed value is not a function")
+		S.told_error("Attempt to connect failed: Passed value is not a function")
 		return setmetatable({ ["\0on"] = false, ["\0once"] = false, ["\0let_go"] = true, ["\0side"] = current, ["\0of"] = {} }, connection_meta)
 	end
 	local c = setmetatable({
@@ -733,6 +911,10 @@ function S.listen(s, f, once: boolean?)
 		["\0its"] = rawget(s, "\0its"),
 	}, connection_meta)
 	table.insert(s["\0list"], c)
+	if rawget(s, "\0touch") then
+		rawset(c, "\0touch", true)
+		S.hears_touch(s["\0its"].it, 1)
+	end
 	-- What a remote kept until something listened.
 	local held = s["\0held"]
 	if held then
@@ -766,9 +948,9 @@ function signal_methods.Wait(...)
 	if not coroutine.isyieldable() then
 		fail("thread cannot be yielded to Wait")
 	end
-	signal_methods.Once(s, function(...)
+	rawset(signal_methods.Once(s, function(...)
 		resume(me, ...)
-	end)
+	end), "\0waits", true)
 	return coroutine.yield()
 end
 function signal_methods.ConnectParallel()
@@ -783,7 +965,7 @@ signal_methods.connectParallel, connection_methods.disconnect = signal_methods.C
 
 types = require("./types")({
 	by_colon = rivet_native.by_colon,
-	S = S, own_sources = own_sources, fail = fail, gap = gap, f32 = f32, types = data.types,
+	S = S, own_sources = own_sources, fail = fail, gap = gap, f32 = f32, types = data.types, warn = say_warning,
 	typeof = function(v)
 		return roblox_typeof(v)
 	end,
@@ -2054,16 +2236,22 @@ do
 	local own, CM, UM, RM
 	own, CM = record_type("Content", { "Object", "Uri" })
 	S.content = own.new
+	-- One that holds a shape of its own, which only Roblox can read: each is another.
+	S.opaque = setmetatable({}, { __mode = "k" })
+	local same = CM.__eq
+	CM.__eq = function(a, b)
+		return rawequal(a, b) or S.opaque[a] == nil and S.opaque[b] == nil and same(a, b)
+	end
 	CM.__index = function(c, k)
 		if k == "SourceType" then
-			return S.Enum.ContentSourceType[if c.Uri ~= nil then "Uri" elseif c.Object ~= nil then "Object" else "None"]
+			return S.Enum.ContentSourceType[if S.opaque[c] then "Opaque" elseif c.Uri ~= nil then "Uri" elseif c.Object ~= nil then "Object" else "None"]
 		elseif k ~= "Object" and k ~= "Uri" then
 			types.no_member("Content", k)
 		end
 		return nil
 	end
 	CM.__tostring = function(c)
-		return if c.Uri ~= nil then `Content\{SourceType=Uri, Uri={c.Uri}}` elseif c.Object ~= nil then gap("can't write a `Content` of an object as text") else "Content{SourceType=None}"
+		return if c.Uri ~= nil then `Content\{SourceType=Uri, Uri={c.Uri}}` elseif c.Object ~= nil then gap("can't write a `Content` of an object as text") elseif S.opaque[c] then "Content{SourceType=Opaque}" else "Content{SourceType=None}"
 	end
 	Content = {
 		none = own.new(),
@@ -2442,7 +2630,7 @@ local function class(name: string)
 		kind = if super then table.clone(super.kind) else {},
 		others = if super then table.clone(super.others) else {}, -- what Roblox has besides, under an old name
 		needs = if super then table.clone(super.needs) else {}, -- of a method, the kinds that it takes: `string,bool?`
-		home = if super then table.clone(super.home) else {}, -- of a method, the class that it is of
+		home = if super then table.clone(super.home) else {}, -- of a method or an event, the class that it is of
 		called = {},
 		ty = if super then table.clone(super.ty) else {},
 		chain = { name },
@@ -2463,6 +2651,7 @@ local function class(name: string)
 	end
 	for word in string.gmatch(d[3], "[%w_]+") do
 		c.kind[word] = "e"
+		c.home[word] = name
 	end
 	for word in string.gmatch(d[9], "[%w_]+") do
 		c.others[word] = true
@@ -2487,7 +2676,7 @@ end
 -- of what no script can make, and of what isn't as on a new one.
 local defaults = {
 	-- Nothing is drawn or loaded here, and what waits for the first picture or for a sound goes on.
-	["Stats.SceneTriangleCount"] = 1,
+	["Stats.SceneTriangleCount"] = 1, -- a player's; the server's is 0 (`worked.luau`)
 	["ContentProvider.RequestQueueSize"] = 0,
 	["AnimationTrack.IsPlaying"] = false,
 	["AnimationTrack.Speed"] = 1,
@@ -2507,7 +2696,7 @@ local driven = {
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
 	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true, Event = true,
-	Completed = true,
+	Completed = true, StateEnabledChanged = true, TagAdded = true, TagRemoved = true, LightingChanged = true,
 }
 -- Events only Roblox's physics fires, by class: this server never does, and
 -- the one `rivet test --roblox` starts does. There (Roblox 0.751, 2026-12-24)
@@ -2559,6 +2748,10 @@ function S.by_instance(): any
 	return rivet_native.own_weak(setmetatable({}, { __mode = "k" }))
 end
 local rec = S.by_instance()
+function S.class_of(i): any
+	local r = rec[i]
+	return r and r.class
+end
 do
 	-- What does hold the Instance that is set there.
 	local HOLDS: { [string]: string } = {
@@ -2631,6 +2824,9 @@ local function event(i, name: string)
 	if s == nil then
 		s = S.of_its(i, signal(name))
 		r.signals[name] = s
+		if (name == "Touched" or name == "TouchEnded") and r.class.is.BasePart then
+			rawset(s, "\0touch", true)
+		end
 	end
 	return s
 end
@@ -2744,9 +2940,23 @@ do
 	-- Tells of a change, to whom Roblox tells it and in its order (`values.txt`, behind `~`).
 	function changed(i, prop: string, was: any)
 		local r = rec[i]
+		-- The hour is told of by its own names first, any other light by `LightingChanged` first (`tests/standin/services.luau`).
+		if prop == "ClockTime" and r.side.heard_light ~= nil and not S.lit_after then
+			S.lit_after = true
+			changed(i, prop, was)
+			S.lit_after = false
+			S.lit(i, r, prop)
+			return
+		end
 		S.stirred(i, r, prop)
 		if r.side.heard_guis ~= nil and LAYS[prop] and is_a(r.class, "GuiBase2d") then
 			S.lies_anew(r.side, i, prop)
+		end
+		if r.side.heard_light ~= nil and not S.lit_after then
+			S.lit(i, r, prop)
+		end
+		if prop == "CanTouch" and r.touches ~= nil then
+			S.hears_touch(i, 0)
 		end
 		if next(r.signals) == nil and next(r.prop_signals) == nil then
 			return
@@ -2839,6 +3049,9 @@ do
 			local s = r.side[list][tag]
 			if s ~= nil then
 				s["\0fire"](i)
+			end
+			if r.side.tag_counts ~= nil then
+				S.count_tag(r.side, tag, if list == "tag_added" then 1 else -1)
 			end
 		end
 	end
@@ -2990,9 +3203,20 @@ do
 			fire(d, "AncestryChanged", i, parent)
 		end
 		for _, d in if was ~= now then all else {} do
-			if rec[d].class.name == "Sound" then
+			local called = rec[d].class.name
+			if called == "Sound" then
 				sounds.told(d, rec[d], was, now)
+			elseif called == "AudioPlayer" and now then
+				S.player_loads(d, rec[d])
+			elseif called == "Clouds" and now then
+				S.clouds_came(d, rec[d])
 			end
+		end
+		if was and now and r.class.name == "Clouds" then
+			S.clouds_came(i, r)
+		end
+		if now and not was and r.side ~= server and r.side.heard_guis ~= nil then
+			S.lies_anew(r.side, i, "Parent") -- a player's screen lays out what comes onto it at once
 		end
 		changed(i, "Parent")
 		if S.bodies then
@@ -3003,6 +3227,26 @@ end
 
 local function rotation_of(c)
 	return c.Rotation
+end
+
+-- `Clouds` are seen in the ground alone, and only the first of several. Roblox says so as they come (0.753, 2026-12-30).
+function S.clouds_came(i, r)
+	local all = r.side.clouds or setmetatable({}, { __mode = "k" })
+	r.side.clouds = all
+	all[i] = true
+	for other in all do
+		local above = other ~= i and rec[other].parent
+		while above and rec[above].class.name ~= "Workspace" do
+			above = rec[above].parent
+		end
+		if above then
+			say_warning("More than one Cloud instance in workspace, first enabled one is used.")
+			break
+		end
+	end
+	if rec[r.parent].class.name ~= "Terrain" then
+		say_warning("Cloud instance must exist under Terrain node in workspace to be visible.")
+	end
 end
 
 -- Where a part is, when Roblox's physics can't have moved it. In random play
@@ -3090,6 +3334,36 @@ function S.scrolled(x, w: number, h: number, cw: number, ch: number, scale: numb
 	cw, ch = math.max(cw, room_w), math.max(ch, room_h)
 	return cw, ch, see_w, see_h, if over then math.max(0, cw - see_w) else 0, if down then math.max(0, ch - see_h) else 0, down, over, room_w, room_h
 end
+-- How large a screen object is where no screen is, if only its `Size` says it: a screen is 800 by 600 there. And the room in
+-- what is around it: nil for one that is alone, false where more than sizes says it (0.753, `tests/standin/canvas.luau`).
+S.PLAIN_UI = { UICorner = true, UIStroke = true, UIGradient = true, UIListLayout = true }
+function S.big_without_screen(i, r): (number?, number?)
+	local size = get(i, r, "Size")
+	local w, h = S.room_without_screen(r.parent)
+	if not w and (size.X.Scale ~= 0 or size.Y.Scale ~= 0) or get(i, r, "AutomaticSize") ~= Enum.AutomaticSize.None
+		or get(i, r, "SizeConstraint") ~= Enum.SizeConstraint.RelativeXY then
+		return nil, nil
+	end
+	return size.X.Scale * (w or 0) + size.X.Offset, size.Y.Scale * (h or 0) + size.Y.Offset
+end
+function S.room_without_screen(p): (any, any)
+	local r = p ~= nil and rec[p]
+	if not r or not r.class.is.GuiBase2d then
+		return nil, nil
+	end
+	for _, k in r.kids do
+		if rec[k].class.is.UIBase and not S.PLAIN_UI[rec[k].class.name] then
+			return false, false
+		end
+	end
+	if r.class.name == "ScreenGui" then
+		return 800, 600
+	elseif r.class.name == "Frame" or r.class.name == "CanvasGroup" then
+		local w, h = S.big_without_screen(p, r)
+		return w or false, h or false
+	end
+	return false, false
+end
 -- Where a ScrollingFrame is scrolled to, once it was asked to go to `to`: Roblox holds it inside the canvas. Without a
 -- screen that follows only from sizes in pixels.
 function S.scrolled_to(i, r, to)
@@ -3106,11 +3380,14 @@ function S.scrolled_to(i, r, to)
 		local at = root ~= nil and laid_out(root, r.side).at[i]
 		reach = if at then at.reach else nil
 	end
-	local size, canvas = get(i, r, "Size"), get(i, r, "CanvasSize")
-	if reach == nil and size.X.Scale == 0 and size.Y.Scale == 0 and #r.kids == 0 and get(i, r, "AutomaticSize") == Enum.AutomaticSize.None then
-		local w, h = size.X.Offset, size.Y.Offset
-		local _, _, _, _, x, y = S.scrolled(i, w, h, canvas.X.Scale * w + canvas.X.Offset, canvas.Y.Scale * h + canvas.Y.Offset, 1)
-		reach = Vector2.new(x, y)
+	if reach == nil and #r.kids == 0 and get(i, r, "AutomaticCanvasSize") == Enum.AutomaticSize.None then
+		local w, h = S.big_without_screen(i, r)
+		local out_w, out_h = S.room_without_screen(r.parent)
+		if w ~= nil and out_w ~= false then
+			local canvas = get(i, r, "CanvasSize")
+			local _, _, _, _, x, y = S.scrolled(i, w, h, canvas.X.Scale * (out_w or w) + canvas.X.Offset, canvas.Y.Scale * (out_h or h) + canvas.Y.Offset, 1)
+			reach = Vector2.new(x, y)
+		end
 	end
 	if reach == nil then
 		r.unheld = true
@@ -3167,7 +3444,7 @@ function get(i, r, key: string)
 		return r.props.Archivable ~= false
 	end
 	if key == "MoveDirection" and r.unsure_move then
-		gap("can't say `Humanoid.MoveDirection` after a `Move` in a direction not one long")
+		gap("can't say `Humanoid.MoveDirection` on a player's side after a `Move` in a direction shorter than one")
 	end
 	rule = rule or S.values.rule(c, key)
 	if rule.get ~= nil then
@@ -3272,6 +3549,9 @@ end
 local function set(i, r, key: string, v: any, free: boolean?)
 	local c = r.class
 	if key == "Parent" then
+		if c.name == "TouchTransmitter" and r.parent ~= nil and v ~= r.parent then
+			fail("Cannot change Parent of type TouchTransmitter")
+		end
 		set_parent(i, v)
 		return
 	elseif key == "Name" then
@@ -3347,10 +3627,10 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		local lost = false
 		if key == "SoundId" and c.name == "Sound" and in_game(i) then
 			r.props.SoundId = old
-			local before = S.sound_long(r) ~= nil
+			local before = S.sound_long(r) ~= nil and S.has_file(r)
 			r.props.SoundId = v
 			sounds.told(i, r, before, true)
-			lost = before and v ~= "" and S.sound_long(r) == nil
+			lost = before and v ~= "" and S.has_file(r) and S.sound_long(r) == nil
 		end
 		changed(i, key, was)
 		if lost then
@@ -3360,7 +3640,7 @@ local function set(i, r, key: string, v: any, free: boolean?)
 			S.body_changed(i, r, key)
 		end
 	end
-	if key == "CurrentCamera" and v ~= nil and c.name == "Workspace" then
+	if key == "CurrentCamera" and v ~= nil and v ~= old and c.name == "Workspace" then
 		-- The world's other cameras go out of it.
 		for _, k in table.clone(r.kids) do
 			if k ~= v and rec[k].class.name == "Camera" then
@@ -3378,6 +3658,9 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		if is.BasePart then
 			S.renamed(i, r.parent, old)
 		end
+	end
+	if (key == "Asset" or key == "AutoLoad") and c.name == "AudioPlayer" and in_game(i) then
+		S.player_loads(i, r)
 	end
 	if c.name == "Sound" then
 		if key == "Playing" then
@@ -3474,6 +3757,12 @@ function S.takes_of(c, key: string): ((...any) -> ...any, { string }, { boolean 
 	if kinds[#kinds] == "Tuple" then
 		table.remove(kinds)
 	end
+	if key == "SetCore" or key == "BatchAdd" then
+		table.clear(kinds) -- it looks at the value first (`players.luau`)
+	end
+	if key == "WaitForChild" then
+		kinds[1] = "text" -- the only one that says nothing of what is no text
+	end
 	local loose = c.name == "CollectionService" and S.LOOSE[key] -- `HasTag`, `AddTag`, `RemoveTag`: "some", `GetTags`: "all"
 	if key == "SetDistanceAttenuation" or key == "SetAngleAttenuation" then
 		table.clear(kinds) -- anything that is no table takes the points away
@@ -3482,17 +3771,19 @@ function S.takes_of(c, key: string): ((...any) -> ...any, { string }, { boolean 
 	return function(...)
 		local n = select("#", ...)
 		local all = { ... }
-		if loose and all[1] ~= nil then
-			local is_one = rec[all[1]] ~= nil
-			-- Something without a tag has none, and what is no Instance has none either: nothing happens. Only an Instance
-			-- with a tag that is nil stops.
-			if loose == "some" and all[2] == nil and (n == 1 or not is_one) then
-				return nil, ""
-			elseif not is_one then
-				all[1] = nil
-			end
+		if loose and n == 0 and loose == "all" or loose and all[1] ~= nil and (rec[all[1]] == nil or loose == "some" and n == 1) then
+			-- With something else than an Instance first, or alone, it is the service's own `Instance:AddTag` and its like
+			-- that is called: `CollectionService:AddTag("a")` tags the service (`tests/standin/ordered.luau`).
+			return S.OWN, if loose == "some" then types.take("string", all[1], 1) else nil
 		end
-		for place, want in kinds do
+		-- A server takes them from the first to the last and a player's Windows from the last to the first, which tells where
+		-- two are wrong (a real server of 0.753, `tests/standin/ordered.luau`, and r-engine's recordings of Studio).
+		local first, last, step = 1, #kinds, 1
+		if current ~= server and (c.home[key] ~= "WorldRoot" or string.find(key, "CollisionGroup", 1, true) ~= nil) then
+			first, last, step = last, first, -1
+		end
+		for place = first, last, step do
+			local want = kinds[place]
 			if all[place] ~= nil then
 				all[place] = types.take(want, all[place], place)
 			elseif not may_miss[place] and not (place <= n and (want == "Object" or want == "Variant")) and not (key == "SetAttribute" and place == 2) and loose ~= "all" and not (ends and place > 2) then
@@ -3547,13 +3838,14 @@ end
 S.PLAIN = { string = "string", bool = "boolean", float = "number", double = "number", Vector3 = "vector", Function = "function" }
 -- These of `CollectionService` take anything for the Instance, and count a missing tag one further
 -- (`tests/standin/tagged.luau`).
+S.OWN = {}
 S.LOOSE = { AddTag = "some", HasTag = "some", RemoveTag = "some", GetTags = "all" }
 
 -- What a value's `Changed` tells hangs on who was asked before it at the same place in the code: the value, or, once
 -- another class was asked there, the property's name (`tests/standin/odd.luau`).
 S.asked_changed = {}
 function S.changed_here(c)
-	local source, line = debug.info(3, "sl")
+	local source, line = debug.info(4, "sl")
 	if own_sources[source] then
 		return
 	end
@@ -3618,7 +3910,16 @@ instance_meta.__index = function(i, key)
 		-- On a player's side nobody's hands and no physics fire it: it is
 		-- heard and never comes, as the run's first lines said.
 		if r.side ~= server then
-			return S.seen(event(i, key))
+			local s = event(i, key)
+			if key == "MessageOut" and rawget(s, "\0log") == nil then
+				local log = S.logs[r.side]
+				log.signal = s
+				rawset(s, "\0log", log)
+			elseif key == "Error" and c.name == "ScriptContext" then
+				S.logs[r.side].errors = s
+			end
+			S.begins_to_tell(i, r, key, s)
+			return S.seen(s)
 		end
 		for _, n in c.chain do
 			local own = physics_events[n]
@@ -3632,20 +3933,10 @@ instance_meta.__index = function(i, key)
 		local quiet = S.random_fires ~= nil and S.random_fires[key]
 		if not quiet and not driven[key] and not r.side.driven[key] and not (sounds.events[c.name] and sounds.events[c.name][key]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
-		elseif key == "Changed" then
-			S.changed_here(c)
-			if is_a(c, "GuiBase2d") or is_a(c, "UILayout") then
-				local s = event(i, key)
-				if r.side.screen ~= nil then
-					S.watch_laid(i, r)
-				else
-					r.side.heard_guis = r.side.heard_guis or {}
-					r.side.heard_guis[i] = s
-				end
-				return S.seen(s)
-			end
 		end
-		return S.seen(event(i, key))
+		local s = event(i, key)
+		S.begins_to_tell(i, r, key, s)
+		return S.seen(s)
 	elseif kind == "c" then
 		fail(`{key} is a callback member of {c.name}; you can only set the callback value, get is not available`)
 	end
@@ -3675,7 +3966,9 @@ instance_meta.__index = function(i, key)
 		return instance_meta.__index(i, (string.match(key, "^[^%z]*")))
 	end
 	local big = string.gsub(key, "^%l", string.upper)
-	if big ~= key and (c.kind[big] or c.others[big] or big == "Name" or big == "Parent") then
+	if big ~= key and c.kind[big] == "c" and rivet_native.seeks_method() then
+		fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
+	elseif big ~= key and (c.kind[big] or c.others[big] or big == "Name" or big == "Parent") then
 		return instance_meta.__index(i, big)
 	elseif c.name == "DataModel" then
 		if key == "runService" then
@@ -3739,7 +4032,7 @@ do
 	-- What a property takes that needs no more than to be kept: a kind of Luau's, the metatable of a value of ours, or false.
 	local OWN_WAY = {
 		Name = true, Parent = true, ClassName = true, Archivable = true, Anchored = true, AutoPlay = true, AspectRatio = true,
-		FillDirectionMaxCells = true, CanvasPosition = true, Text = true,
+		FillDirectionMaxCells = true, CanvasPosition = true, Text = true, AutoLoad = true,
 	}
 	local OWN_WAYS = {
 		"Humanoid", "SpecialMesh", "InputContext", "Sound", "HumanoidDescription", "TextChatMessageProperties", "Terrain", "Player",
@@ -3851,6 +4144,11 @@ instance_meta.__newindex = function(i, key, v)
 		if current == server and (r.class.name == "TextChatService" or r.class.name == "TextChannel" and key == "OnIncomingMessage" and in_game(i)) then
 			fail(`{r.class.name}.{key} can only be implemented on the client`)
 		end
+		-- One that is in no game yet takes either (`tests/standin/invokes.luau`).
+		local theirs = if current == server then "OnClientInvoke" else "OnServerInvoke"
+		if key == theirs and r.class.name == "RemoteFunction" and in_game(i) then
+			fail(`{key} can only be implemented on the {if current == server then "client" else "server"}`)
+		end
 		r.props[key] = v
 	else
 		if r.class.others[key] then
@@ -3907,14 +4205,22 @@ function methods.FindFirstChild(i, name: string, deep: boolean?)
 	return k
 end
 function methods.FindFirstChildOfClass(i, name: string)
-	return find(i, function(k)
+	local k = find(i, function(k)
 		return rec[k].class.name == name
 	end)
+	if k == nil and rec[i].lacks ~= nil and rec[i].class.name ~= "DataModel" then
+		S.unsure_of(i, name)
+	end
+	return k
 end
 function methods.FindFirstChildWhichIsA(i, name: string, deep: boolean?)
-	return find(i, function(k)
+	local k = find(i, function(k)
 		return is_a(rec[k].class, name)
 	end, deep)
+	if k == nil and rec[i].lacks ~= nil and rec[i].class.name ~= "DataModel" then
+		S.unsure_of(i, name)
+	end
+	return k
 end
 function methods.FindFirstDescendant()
 	fail("FindFirstDescendant is not enabled")
@@ -3957,7 +4263,11 @@ function methods.GetDescendants(i)
 		S.unsure_of(i)
 	end
 	local out = {}
+	local whole = rec[i].class.name == "DataModel"
 	each_below(i, function(d)
+		if rec[d].lacks ~= nil and not whole then
+			S.unsure_of(d)
+		end
 		table.insert(out, d)
 	end)
 	return out
@@ -4107,6 +4417,8 @@ function S.copied(i, alone: boolean?)
 	local class = rec[i].class
 	if class.name == "DataModel" then
 		fail(`{rec[i].props.Name} cannot be cloned`)
+	elseif not alone and (class.name == "Player" or class.name == "PlayerGui" or class.name == "PlayerScripts") then
+		return nil
 	elseif class.name == "Terrain" then
 		fail("Cannot Clone() Terrain")
 	elseif class.name == "StatsItem" then
@@ -4147,7 +4459,7 @@ function S.came(i, parent)
 	local waiting = rec[parent].awaited
 	if waiting ~= nil then
 		for k, w in table.clone(waiting) do
-			if w.child == nil and w.name == rec[i].props.Name then
+			if w.child == nil and not w.over and w.name == rec[i].props.Name then
 				order += 1
 				w.child, w.order, w.due = i, order, -1
 			end
@@ -4182,7 +4494,7 @@ function methods.WaitForChild(i, name: string, timeout: number?)
 		name = name,
 		look = function(w)
 			-- Whatever puts a child there without a word (`players.luau`) is seen here.
-			local there = if w.child == nil then methods.FindFirstChild(i, name) else nil
+			local there = if w.child == nil and not w.over then methods.FindFirstChild(i, name) else nil
 			if there ~= nil then
 				S.came(there, i)
 			elseif timeout == nil and not w.warned and (frame - w.began) * FRAME >= 5 then
@@ -4191,8 +4503,9 @@ function methods.WaitForChild(i, name: string, timeout: number?)
 			end
 		end,
 	})
-	-- Its time runs from the next frame on.
-	mine.due = (frame + 1) * FRAME + (timeout or math.huge)
+	-- It is over with some frame's `task.wait`s, with this frame's only where they are still to come and its time is nothing,
+	-- and the thread goes on with the frame after.
+	mine.due = (frame + 1) * FRAME + math.max(timeout or math.huge, if S.early or S.resuming then 0 else 1e-6)
 	table.insert(r.awaited, mine)
 	return coroutine.yield()
 end
@@ -4255,7 +4568,7 @@ function methods.ApplyMesh(i, other)
 	if rec[other].class.name ~= "MeshPart" then
 		gap("can't say what `MeshPart:ApplyMesh` does with anything but a MeshPart")
 	end
-	for _, key in { "MeshId", "TextureID", "RenderFidelity", "CollisionFidelity", "FluidFidelity" } do
+	for _, key in { "MeshId", "MeshSize", "TextureID", "RenderFidelity", "CollisionFidelity", "FluidFidelity" } do
 		local v = rec[other].props[key]
 		if v ~= nil then
 			set(i, rec[i], key, v, true)
@@ -4264,6 +4577,34 @@ function methods.ApplyMesh(i, other)
 end
 local function handle_of(i, find: any)
 	return setmetatable({ instance = i, find = find }, handle_meta)
+end
+-- A part that somebody listens to for touches has a child that says so, until the last one stops or while it can't be
+-- touched (asked of a server of 0.753 on 2026-12-30).
+function S.hears_touch(i, by: number)
+	local r = rec[i]
+	if r == nil or r.destroyed then
+		return
+	end
+	local was = r.touches or 0
+	r.touches = was + by
+	local now = r.touches > 0 and get(i, r, "CanTouch")
+	if now and (was == 0 or by == 0) then
+		for _, k in r.kids do
+			if rec[k].class.name == "TouchTransmitter" then
+				return -- a tool's handle has its own
+			end
+		end
+		local t = make("TouchTransmitter", nil, true)
+		rec[t].props.Name = "TouchInterest"
+		set_parent(t, i)
+		r.touch_child = t
+	elseif not now and r.touch_child ~= nil then
+		local t = r.touch_child
+		r.touch_child = nil
+		if rec[t] ~= nil and rec[t].parent == i then
+			methods.Destroy(t)
+		end
+	end
 end
 -- What a value takes of the bytes an Instance's attributes hold, as
 -- `attributes.rs` has it: beside it, its name and 6 more.
@@ -4338,6 +4679,9 @@ function methods.SetAttribute(i, name: string, v: any)
 	if touched ~= nil and r.side == server then
 		touched(i, r, "@" .. name)
 	end
+	if r.side.heard_light ~= nil then
+		S.lit(i, r, "an attribute")
+	end
 	fire(i, "AttributeChanged", name)
 	local s = r.attr_signals[name]
 	if s ~= nil then
@@ -4354,6 +4698,26 @@ local HIDDEN = {
 	size = "BasePart", Color3uint8 = "BasePart", Origin = "BasePart", Tags = "Instance", Attributes = "Instance",
 	HistoryId = "Instance", WorldPivotData = "Model", Contents = "LocalizationTable", State = "WeldConstraint", SignalBehavior = "Workspace",
 }
+-- What is only reckoned from when somebody first asks for the event that tells it.
+function S.begins_to_tell(i, r, key: string, s)
+	local side, c = r.side, r.class
+	if key == "TagAdded" or key == "TagRemoved" then
+		S.counts_tags(side)
+	elseif key == "LightingChanged" and side.heard_light == nil then
+		side.heard_light = {}
+		for _, child in r.kids do
+			side.heard_light[rec[child].class.name] = child
+		end
+	elseif key == "Changed" then
+		S.changed_here(c)
+		if (is_a(c, "GuiBase2d") or is_a(c, "UILayout")) and side.screen ~= nil then
+			S.watch_laid(i, r)
+		elseif is_a(c, "GuiBase2d") or is_a(c, "UILayout") then
+			side.heard_guis = side.heard_guis or {}
+			side.heard_guis[i] = s
+		end
+	end
+end
 function methods.GetPropertyChangedSignal(i, name: string)
 	local r = rec[i]
 	if r.class.kind[name] ~= "p" and name ~= "Name" and name ~= "Parent" then
@@ -4650,21 +5014,33 @@ end
 function methods.GetNetworkOwner(i)
 	return owned_part(i).owner
 end
--- A humanoid told to walk: only Roblox's physics walks it, and a Luau
--- execution task runs none, so there it goes nowhere either; it only takes
--- the direction or the point (Roblox 0.751, 2026-12-15, a task on the test
--- place: `Move(Vector3.new(1, 0, 0))` gives `MoveDirection` 1, 0, 0 and
--- `MoveTo` its `WalkToPoint`). How Roblox scales a direction not one long
--- is unasked, so reading `MoveDirection` after one is a gap.
+-- A humanoid told to walk: only Roblox's physics walks it, and a Luau execution task runs none, so there it goes nowhere either;
+-- it only takes the direction, made one long, or the point, and the direction only while it is in the game (0.753,
+-- `tests/standin/move.luau`). A thumbstick held halfway walks a player slower, so on a player's side a shorter direction is a gap.
 function methods.Move(i, direction, relative: boolean?)
-	local r = rec[i]
-	local long = vector.magnitude(direction)
-	if long == 1 or long == 0 then
-		r.unsure_move = nil
-		set(i, r, "MoveDirection", direction)
-	else
-		r.unsure_move = true
+	if rec[i].class.name == "Player" then
+		local body = get(i, rec[i], "Character")
+		i = body and methods.FindFirstChildOfClass(body, "Humanoid")
+		if not i then
+			return
+		end
 	end
+	local r = rec[i]
+	if not in_game(i) then
+		return
+	end
+	if relative then
+		local camera = rec[r.side.services.Workspace].props.CurrentCamera
+		local look = if camera ~= nil and camera ~= NIL then get(camera, rec[camera], "CFrame").LookVector else vector.create(0, 0, -1)
+		look = unit(vector.create(look.x, 0, look.z))
+		direction = vector.create(-look.z * direction.x - look.x * direction.z, direction.y, look.x * direction.x - look.z * direction.z)
+	end
+	local long = vector.magnitude(direction)
+	r.unsure_move = if r.side ~= server and long < 0.999 and long > 0 then true else nil
+	if long > 1 then
+		direction = unit(direction)
+	end
+	set(i, r, "MoveDirection", if long == 0 or long ~= long or long == math.huge then vector.zero else unit(direction))
 end
 function methods.MoveTo(i, at, part)
 	local r = rec[i]
@@ -4676,12 +5052,20 @@ end
 -- The stand-in moves no humanoid between states, so only the asking shows it.
 function methods.SetStateEnabled(i, state, enabled: boolean)
 	state = types.cast("HumanoidStateType", state, 1)
+	if state.Name == "None" then
+		S.told_error("Invalid state passed to SetStateEnabled.")
+		return
+	end
 	local r = rec[i]
+	fire(i, "StateEnabledChanged", state, enabled) -- also when it was so already (0.753, `tests/standin/states.luau`)
 	r.disabled = r.disabled or {}
 	r.disabled[state] = if enabled then nil else true
 end
 function methods.GetStateEnabled(i, state)
 	state = types.cast("HumanoidStateType", state, 1)
+	if state.Name == "None" then
+		S.told_error("Invalid state passed to GetStateEnabled.")
+	end
 	local d = rec[i].disabled
 	return not (d and d[state])
 end
@@ -4725,14 +5109,91 @@ class_methods.Sound = {
 		set(i, r, "Playing", true)
 	end,
 }
--- A file is there at once here, once its sound is in the game: whom that tells, and whom it tells that it is gone.
+-- A file is there ten frames after the first sound that needs it came into the game, and for every later one at once
+-- (0.753, `tests/standin/loads.luau`: one to eleven frames for Roblox's own files; an upload takes as long as it likes).
+S.LOADS = 10
+sounds.loading = {}
+function S.has_file(r): boolean
+	if r.class.name == "AudioPlayer" then
+		return r.ready ~= nil and r.ready == r.props.Asset
+	end
+	local files = r.side.files
+	return files ~= nil and files[r.props.SoundId] == true
+end
+function S.loads(side, id: any)
+	if type(id) ~= "string" or id == "" then
+		return nil
+	end
+	local files = side.files or {}
+	side.files = files
+	if files[id] == nil then
+		files[id] = { side = side, id = id, at = frame + S.LOADS }
+		table.insert(sounds.loading, files[id])
+	end
+	return files[id]
+end
+function S.wants_file(i, r)
+	local player = r.class.name == "AudioPlayer"
+	local file = S.loads(r.side, r.props[if player then "Asset" else "SoundId"])
+	if file == true and player then
+		-- An `AudioPlayer` takes a frame for a file that is there, too.
+		file = { side = r.side, id = r.props.Asset, at = frame + 1 }
+		table.insert(sounds.loading, file)
+	end
+	if file ~= nil and file ~= true and table.find(file, i) == nil then
+		table.insert(file, i)
+	end
+end
+function S.player_loads(i, r)
+	r.ready = nil
+	if not get(i, r, "AutoLoad") and not r.loaded or get(i, r, "Asset") == "" then
+		return
+	end
+	S.wants_file(i, r)
+end
+function sounds.come()
+	for _, file in table.clone(sounds.loading) do
+		if file.at > frame then
+			continue
+		end
+		table.remove(sounds.loading, table.find(sounds.loading, file))
+		file.side.files[file.id] = true
+		S.inside.on(file.side, function()
+			if #file > 0 and string.find(file.id, "^rbxasset://sounds/.") ~= nil and S.sound_long({ class = { name = "Sound" }, props = { SoundId = file.id }, attrs = {} }) == nil then
+				S.told_error(`Failed to load sound {file.id}: Temp read failed.`)
+			end
+			for _, i in ipairs(file) do
+				local r = rec[i]
+				if not in_game(i) then
+					continue
+				elseif r.class.name == "AudioPlayer" and r.props.Asset == file.id then
+					r.ready = file.id
+					changed(i, "IsReady")
+					changed(i, "TimeLength")
+				elseif r.class.name == "Sound" and r.props.SoundId == file.id then
+					sounds.told(i, r, false, true)
+					if S.hears_loading(r) and S.sound_long(r) == nil then
+						changed(i, "TimeLength")
+					end
+				end
+			end
+		end)
+	end
+end
+function S.hears_loading(r): any
+	return r.signals.Loaded or r.signals.Changed or r.prop_signals.IsLoaded or r.prop_signals.TimeLength
+end
+-- Whom it tells that its file is there, or gone.
 function sounds.told(i, r, was: boolean, now: boolean)
-	if next(r.signals) == nil and next(r.prop_signals) == nil then
+	if now then
+		S.wants_file(i, r)
+	end
+	if not S.hears_loading(r) then
 		return
 	elseif was then
 		changed(i, "IsLoaded")
 	end
-	if now and S.sound_long(r) ~= nil then
+	if now and S.has_file(r) and S.sound_long(r) ~= nil then
 		changed(i, "IsLoaded")
 		changed(i, "TimeLength")
 		fire(i, "Loaded", r.props.SoundId)
@@ -4767,7 +5228,7 @@ function sounds.on()
 		end
 		current = r.side
 		local long = S.sound_long(r)
-		if long == nil then
+		if long == nil or not S.has_file(r) then
 			continue -- a file that isn't there plays for ever, and stands still
 		elseif S.asking then
 			continue -- and so does each one in a Luau execution task, of which a file of questions is one
@@ -4788,7 +5249,7 @@ function sounds.on()
 	current = was
 end
 -- The newer ones, an `AudioPlayer` and words read out: the same, in the game's tree wherever that is, and `Stop` leaves
--- them where they are. `IsPlaying` tells nobody that it changed. A file is there at once here, or words made, and as long
+-- them where they are. `IsPlaying` tells nobody that it changed. Words are made at once here, and as long
 -- as a `Sound`'s. One that plays before it comes into the tree waits, and `AutoPlay` plays one only as it comes
 -- (`tests/standin/heard.luau`).
 function sounds.newer(i, r)
@@ -4800,17 +5261,22 @@ function sounds.newer(i, r)
 	if not r.props.IsPlaying or not heard or get(i, r, if r.class.name == "AudioPlayer" then "Asset" else "Text") == "" then
 		return
 	end
+	if not r.loaded and r.class.name == "AudioPlayer" then
+		r.loaded = true
+		if not S.has_file(r) and not get(i, r, "AutoLoad") then
+			S.player_loads(i, r)
+		end
+	end
 	r.loaded = true
 	local long = if r.class.name == "AudioPlayer" then S.sound_long(r) else r.attrs.TimeLength or 1
-	if long == nil then
+	if long == nil or r.class.name == "AudioPlayer" and not S.has_file(r) then
 		return -- a file that isn't there: it says that it plays, and stands still
 	end
-	-- At a time of the mixer's. What `IsPlaying` says before it, nobody has asked a player's machine yet.
+	-- One told to begin at a time of the mixer's says that it plays from the call on, and its `TimePosition` moves, though
+	-- it is heard only then (r-engine's `docs_audio_player_playback_conflict`, from Studio).
 	local now = methods.GetMixerTime()
 	if r.stops ~= nil and now >= r.stops then
 		r.props.IsPlaying, r.stops = false, nil
-		return
-	elseif r.starts ~= nil and now < r.starts then
 		return
 	end
 	r.starts = nil
@@ -4862,7 +5328,7 @@ for class_name, stops in { AudioPlayer = "Stop", AudioTextToSpeech = "Pause" } d
 				r.props.IsPlaying = false
 			end
 			if class_name == "AudioPlayer" then
-				return nil -- one value; the other class gives none
+				return at -- one value; the other class gives none. A number for a time, and nobody has asked which
 			end
 			return
 		end
@@ -5059,6 +5525,10 @@ end
 -- the way out of the part and where they touch, for a part's place, size and
 -- shape. `reach` is how far from its line the cast can touch. Only a ray
 -- (`reach` 0) knows a cylinder.
+-- How big a part of this size is for what looks for it: no side counts as less than 0.05 (0.753, `tests/standin/thin.luau`).
+function S.felt(size: vector): vector
+	return vector.max(size, vector.one * 0.05)
+end
 local function first_met(world, origin: vector, direction: vector, reach: number, params, test, box)
 	-- A world that isn't in the game has nothing in it for a cast.
 	if not in_game(world) then
@@ -5122,7 +5592,7 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		if c ~= nil and s ~= nil and props.Anchored == true then
 			local to = c.Position - origin
 			local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
-			local near = vector.magnitude(s) * 0.5001 + reach
+			local near = vector.magnitude(s) * 0.5001 + 0.05 + reach
 			if vector.dot(off, off) > near * near + 0.01 then
 				return
 			end
@@ -5138,7 +5608,7 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		local named = r.class.name
 		local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
 		local shape = if part then get(i, r, "Shape") else nil
-		local t, n, p = test(where_part(i, r, "CFrame"), get(i, r, "Size"), shape)
+		local t, n, p = test(where_part(i, r, "CFrame"), S.felt(get(i, r, "Size")), shape)
 		if t ~= nil and S.random_fires == nil then
 			-- Random play takes any other shape for its box.
 			local round = shape == Enum.PartType.Ball or shape == Enum.PartType.Cylinder and reach == 0
@@ -5687,6 +6157,70 @@ function methods.IsEdit()
 	return false
 end
 
+-- `TagAdded` and `TagRemoved`: a tag begins with the first in the game that has it and ends with the last. The numbers are kept
+-- from when somebody first asks for one of the two.
+function S.counts_tags(side)
+	if side.tag_counts == nil then
+		side.tag_counts = {}
+		for tag, holders in side.tags do
+			for i in holders do
+				if in_game(i) then
+					side.tag_counts[tag] = (side.tag_counts[tag] or 0) + 1
+				end
+			end
+		end
+	end
+end
+function S.count_tag(side, tag: string, by: number)
+	local was = side.tag_counts[tag] or 0
+	side.tag_counts[tag] = if was + by == 0 then nil else was + by
+	if was == 0 or was + by == 0 then
+		fire(side.services.CollectionService, if by == 1 then "TagAdded" else "TagRemoved", tag)
+	end
+end
+-- `Lighting.LightingChanged` tells that the light changed, and with `true` that the sky did (0.753,
+-- `tests/standin/light.luau`). Of two skies only the one that came last counts, and so of two atmospheres.
+S.LIGHTS = {
+	Lighting = {
+		Ambient = "light", Brightness = "light", ClockTime = "light", ColorShift_Bottom = "light", ColorShift_Top = "light",
+		EnvironmentDiffuseScale = "light", EnvironmentSpecularScale = "light", ExposureCompensation = "light",
+		GeographicLatitude = "light", GlobalShadows = "light", OutdoorAmbient = "light",
+	},
+	Atmosphere = { Color = "light", Decay = "light", Glare = "light", Haze = "light", Parent = "sky" },
+	Sky = {
+		SkyboxOrientation = "light", Parent = "sky twice", SkyboxBk = "sky twice", SkyboxDn = "sky twice", SkyboxFt = "sky twice",
+		SkyboxLf = "sky twice", SkyboxRt = "sky twice", SkyboxUp = "sky twice", SunTextureId = "sky twice", MoonTextureId = "sky twice",
+	},
+}
+function S.lit(i, r, what: string, was: any)
+	local name = r.class.name
+	local of = S.LIGHTS[name]
+	if of == nil then
+		return
+	end
+	local lighting = r.side.services.Lighting
+	local last = r.side.heard_light
+	local how = of[what] or if name == "Sky" then "sky" else nil
+	if name ~= "Lighting" then
+		if what == "Parent" and r.parent == lighting then
+			last[name] = i
+		elseif last[name] ~= i then
+			return
+		elseif what == "Parent" then
+			last[name] = nil
+			for _, c in rec[lighting].kids do
+				last[name] = if rec[c].class.name == name then c else last[name]
+			end
+			how = "sky"
+		end
+	end
+	if how ~= nil then
+		fire(lighting, "LightingChanged", how ~= "light")
+		if how == "sky twice" then
+			fire(lighting, "LightingChanged", true)
+		end
+	end
+end
 -- CollectionService. The tags of a side hold on to nothing: what was destroyed goes, tagged or not.
 add_tag = function(i, tag: string)
 	-- One without a letter isn't kept.
@@ -5707,6 +6241,12 @@ add_tag = function(i, tag: string)
 	if in_game(i) and side.tag_added[tag] then
 		side.tag_added[tag]["\0fire"](i)
 	end
+	if side.tag_counts ~= nil and in_game(i) then
+		S.count_tag(side, tag, 1)
+	end
+	if side.heard_light ~= nil then
+		S.lit(i, r, "a tag")
+	end
 end
 remove_tag = function(i, tag: string)
 	local r = rec[i]
@@ -5721,6 +6261,12 @@ remove_tag = function(i, tag: string)
 	side.tags[tag][i] = nil
 	if in_game(i) and side.tag_removed[tag] then
 		side.tag_removed[tag]["\0fire"](i)
+	end
+	if side.tag_counts ~= nil and in_game(i) then
+		S.count_tag(side, tag, -1)
+	end
+	if side.heard_light ~= nil then
+		S.lit(i, r, "a tag")
 	end
 	S.tag_left(side, tag)
 end
@@ -5885,22 +6431,22 @@ function S.mixed(made: number): number
 	return made * (2654435761 + 2 * S.salt) % 4294967296
 end
 class_methods.CollectionService = {
-	-- What is no Instance has no tags, and Roblox says nothing.
-	AddTag = function(_, i, tag)
+	-- What is nil has no tags, and Roblox says nothing.
+	AddTag = function(service, i, tag)
 		if i ~= nil then
-			add_tag(i, tag)
+			add_tag(if i == S.OWN then service else i, tag)
 		end
 	end,
-	RemoveTag = function(_, i, tag)
+	RemoveTag = function(service, i, tag)
 		if i ~= nil then
-			remove_tag(i, tag)
+			remove_tag(if i == S.OWN then service else i, tag)
 		end
 	end,
-	HasTag = function(_, i, tag)
-		return i ~= nil and rec[i].tags[tag] == true
+	HasTag = function(service, i, tag)
+		return i ~= nil and rec[if i == S.OWN then service else i].tags[tag] == true
 	end,
-	GetTags = function(_, i)
-		return if i ~= nil then methods.GetTags(i) else {}
+	GetTags = function(service, i)
+		return if i ~= nil then methods.GetTags(if i == S.OWN then service else i) else {}
 	end,
 	-- On Roblox they come in no order: twelve made one after the other were 7 10 5 8 9 6 1 2 3 4 11 12
 	-- (`tests/standin/odd.luau`). Here they are mixed too, and in every run alike, so a game that counts on an order
@@ -5934,11 +6480,13 @@ class_methods.CollectionService = {
 	GetAllTags = function(service)
 		local side = rec[service].side
 		local out = {}
-		for tag in side.asked_tags or {} do
+		-- What was only asked for is there too, but not on a player's side (r-engine's `docs_collection_service`, from Studio).
+		local asked = if side == server then side.asked_tags or {} else {}
+		for tag in asked do
 			table.insert(out, tag)
 		end
 		for tag in side.tags do
-			if S.has_holder(side, tag) and not (side.asked_tags and side.asked_tags[tag]) then
+			if S.has_holder(side, tag) and not asked[tag] then
 				table.insert(out, tag)
 			end
 		end
@@ -6439,7 +6987,12 @@ local services = server.services
 -- StarterPlayer's two folders stay where they are, as on Roblox (asked of a
 -- Luau execution task on 0.751, 2026-12-15).
 for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
-	rec[make(name, services.StarterPlayer, true)].fixed = true
+	local r = rec[make(name, services.StarterPlayer, true)]
+	r.fixed = true
+	if name == "StarterPlayerScripts" then
+		-- Roblox puts its own three there. What is in them changes with its version.
+		r.lacks = { PlayerModule = true, PlayerScriptsLoader = true, RbxCharacterSounds = true }
+	end
 end
 errored = event(services.ScriptContext, "Error")
 
@@ -6465,8 +7018,8 @@ function S.with_camera(side)
 		if camera == nil then
 			camera = make("Camera", world, true)
 			rec[camera].props.CameraType = Enum.CameraType.Fixed
-			if side == server and left then
-				rec[camera].props.ViewportSize = Vector2.new(800, 600)
+			if side ~= server or left then
+				rec[camera].props.ViewportSize = side.screen_size or Vector2.new(800, 600)
 			end
 		end
 		set(world, r, "CurrentCamera", camera)
@@ -6532,6 +7085,14 @@ local function roblox_type(...: any): string
 	return t
 end
 
+-- What `tests/standin/outside-player.py` prints with, which isn't written in the log.
+function S.aloud(...)
+	local parts = table.pack(...)
+	for k = 1, parts.n do
+		parts[k] = tostring(parts[k])
+	end
+	print(if current == server then table.concat(parts, " ") else `{current.name}: {table.concat(parts, " ")}`)
+end
 local function roblox_print(...)
 	local parts = table.pack(...)
 	for k = 1, parts.n do
@@ -6626,14 +7187,31 @@ roblox_debug.traceback = function(first: any, second: any, ...): string
 	end
 	return table.concat(out)
 end
+function S.lines_of(thread: thread): string
+	return roblox_debug.traceback(thread)
+end
 roblox_debug.profilebegin = function(name: any)
 	if name == nil then
 		fail("debug.profilebegin(string) parameter must be string, got an unexpected type. Not opening profile block.")
 	elseif type(name) ~= "string" and type(name) ~= "number" then
 		fail(`invalid argument #1 to 'profilebegin' (string expected, got {roblox_typeof(name)})`)
 	end
+	S.profiles += 1
 end
-roblox_debug.profileend = nothing
+roblox_debug.profileend = function()
+	if S.profiles > 0 then
+		S.profiles -= 1
+		return
+	end
+	local at = {}
+	for line in string.gmatch(S.lines_of(coroutine.running()), "[^\n]+") do
+		local source, number, name = string.match(line, "^(.-):(%d+)(.*)$")
+		if source ~= nil then
+			table.insert(at, `Script '{source}', Line {number}{if name ~= "" then ` -{name}` else ""}\n`)
+		end
+	end
+	say_warning(`debug.profileEnd() - No active profile annotation. At: Stack Begin\n{table.concat(at)}Stack End`)
+end
 -- Each thread has one, which it takes from the one that began it, and at first it is the script. Set back, it is still what
 -- it was set to for whoever sets it next (`tests/standin/small.luau`).
 do
@@ -6677,8 +7255,9 @@ local post = event(services.RunService, "PostSimulation")
 -- Those of a list that are due this frame, taken out of it: the first to end their time first.
 function S.due_of(list, at: number): { any }
 	local due = {}
+	local late = S.worked() > 0
 	for k = #list, 1, -1 do
-		if list[k][1] <= frame then
+		if list[k][1] <= frame or late and list[k][at] <= S.last_look then
 			table.insert(due, table.remove(list, k))
 		end
 	end
@@ -6691,9 +7270,18 @@ end
 -- threads deferred runs next, and what a tween fires only after `Heartbeat` (`tests/standin/wakes.luau`).
 function S.run_due(side)
 	S.early = false
+	S.resuming = true
 	for _, w in S.due_of(side.waiting, 5) do
 		S.held[w[3]] = nil
 		resume_on(side, w[3], table.unpack(w[4], 1, w[4].n))
+	end
+	S.resuming = false
+	-- A `WaitForChild` is over here: a child that comes with what is deferred now, or later, comes too late, though the
+	-- thread goes on only with the next frame (0.753, `tests/standin/beside.luau`).
+	for _, w in side.old or {} do
+		if w.name ~= nil and w.due > 0 and w.due - FRAME <= frame * FRAME + 1e-9 then
+			w.over = true
+		end
 	end
 	if side.thrown ~= nil then
 		local was = current
@@ -6759,9 +7347,12 @@ function S.run(main: () -> ())
 		if S.on_frame ~= nil then
 			S.on_frame()
 		end
-		S.with_camera(server)
 		if S.sides ~= nil then
 			S.sides.arrive()
+			run_deferred()
+		end
+		if #sounds.loading > 0 then
+			sounds.come()
 			run_deferred()
 		end
 		if #sounds.playing > 0 then
@@ -6769,9 +7360,9 @@ function S.run(main: () -> ())
 			run_deferred()
 		end
 		S.wake(server)
-		stepped["\0now"](frame * FRAME, FRAME)
-		pre["\0now"](FRAME)
+		S.both_now(stepped, pre, FRAME, frame * FRAME)
 		post["\0now"](FRAME)
+		S.with_camera(server)
 		S.run_due(server)
 		heartbeat["\0now"](FRAME)
 		run_deferred()
@@ -6960,15 +7551,35 @@ S.coroutine.resume = function(...): ...any
 		fail(if select("#", ...) == 0 then "missing argument #1 to 'resume' (thread expected)"
 			else `invalid argument #1 to 'resume' (thread expected, got {S.typeof((...))})`)
 	end
-	return resumed(coroutine.resume(...))
+	local thread = ...
+	local was = S.by_hand[thread]
+	S.by_hand[thread] = true
+	return S.off_hand(thread, was, coroutine.resume(...))
+end
+S.finals = setmetatable({}, { __mode = "k" }) -- threads with a last word of their own
+S.coroutine.finally = function(...)
+	local ok, why = pcall(coroutine.finally, ...)
+	if not ok then
+		fail(why)
+	end
+	S.finals[(...)] = true
+end
+-- Which threads run because a script resumed them itself.
+S.by_hand = setmetatable({}, { __mode = "k" })
+function S.off_hand(thread: thread, was: boolean?, ...): ...any
+	S.by_hand[thread] = was
+	return resumed(...)
 end
 S.utf8 = setmetatable(table.clone(utf8), {
 	__index = function(_, k)
 		return if k == "graphemes" or k == "nfcnormalize" or k == "nfdnormalize" then gap(`has no \`utf8.{k}\``) else nil
 	end,
 })
+S.FRAME = FRAME
 S.tick = function()
-	return epoch + S.clock()
+	-- So far from 0 a number has no room for the smallest steps of the clock.
+	S.last_tick = math.max(epoch + S.clock(), (S.last_tick or 0) + 2.5e-7)
+	return S.last_tick
 end
 S.time = function()
 	return frame * FRAME
@@ -7285,6 +7896,8 @@ S.kept = function(bytes: string)
 						v = f32(v)
 					elseif prop == "BrickColor" and is_a(c, "BasePart") then
 						prop, v = "Color", if kept_as_read(v) then v else v.Color
+					elseif prop == "AudioContent" and type(v) == "string" then
+						prop = if class_name == "Sound" then "SoundId" else "Asset" -- so it plays
 					end
 					r.props[prop] = v
 				end
@@ -7345,7 +7958,7 @@ end
 -- What the players' sides are built on (`players.luau`).
 S.inside = {
 	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
-	class_methods = class_methods, doubles = doubles, typed = typed,
+	class_methods = class_methods, doubles = doubles, typed = typed, say_warning = say_warning,
 	where_part = where_part, driven = driven, physics_events = physics_events, sounds = sounds,
 	types = types, class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed, as_it_was = as_it_was,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,

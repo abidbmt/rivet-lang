@@ -425,7 +425,7 @@ return function(S)
 
 	-- Half its size. An uneven ball is as small as its shortest side, and an uneven cylinder as thin as its thinner one.
 	local function bounds(i, r): (vector, vector?)
-		local half = get(i, r, "Size") / 2
+		local half = S.felt(get(i, r, "Size")) / 2
 		local shape = if r.class.name == "Part" then get(i, r, "Shape") else nil
 		if shape == Enum.PartType.Ball then
 			local least = vector.one * math.min(half.x, half.y, half.z)
@@ -732,6 +732,7 @@ return function(S)
 	local function all_sent(...: any): ...any
 		return sent_with(299, ...)
 	end
+	S.all_sent = all_sent
 	class_methods.BindableEvent = {
 		Fire = function(i, ...)
 			local told = rec[i].signals.Event
@@ -741,18 +742,47 @@ return function(S)
 			I.fire(i, "Event", all_sent(...))
 		end,
 	}
+	-- What a script's own function answers. It runs on a thread of its own, and when it waited the caller goes on once
+	-- nothing is deferred any more, but only if the game woke it: who resumes it with `coroutine.resume` gets the answer in
+	-- the caller's place, who then waits for ever (`tests/standin/yields.luau`).
+	function S.answer_of(f, values): any
+		local me, got, waits = coroutine.running(), nil :: any, false
+		S.task.spawn(function(...)
+			got = table.pack(xpcall(f, function(e: any)
+				-- Its caller gets the error, and from one that hasn't waited the log does too (0.753).
+				if not waits and not (type(e) == "table" and e.rivet_gap ~= nil) then
+					S.log_error(e, coroutine.running())
+				end
+				return e
+			end, ...))
+			if S.by_hand[coroutine.running()] then
+				if not got[1] then
+					error(got[2], 0)
+				end
+				return table.unpack(got, 2, got.n)
+			elseif waits then
+				S.is_answered(me)
+			end
+			return
+		end, table.unpack(values, 1, values.n))
+		if got == nil then
+			if not coroutine.isyieldable() then
+				fail("thread is not yieldable")
+			end
+			waits = true
+			coroutine.yield()
+		end
+		return got
+	end
 	class_methods.BindableFunction = {
 		-- Waits for a function when there is none, as Roblox does.
 		Invoke = function(i, ...)
 			local values = table.pack(all_sent(...))
-			if not coroutine.isyieldable() then
-				fail("thread is not yieldable")
-			end
 			while rec[i].props.OnInvoke == nil do
 				S.task.wait()
 			end
 			-- An error comes back as a text, and one that is none as an empty one.
-			local got = table.pack(pcall(rec[i].props.OnInvoke, table.unpack(values, 1, values.n)))
+			local got = S.answer_of(rec[i].props.OnInvoke, values)
 			if not got[1] then
 				local e = got[2]
 				error(if type(e) == "table" and e.rivet_gap ~= nil then e elseif type(e) == "string" or type(e) == "number" then tostring(e) else "", 0)
@@ -866,8 +896,40 @@ return function(S)
 			return S.Enum.AssetFetchStatus.None
 		end,
 		PreloadAsync = function(_, list: { any }, told: any)
-			if #list > 0 then
+			local is = I.types.kind(list)
+			if list == nil then
+				fail("Argument 1 missing or nil")
+			elseif is ~= "Array" and (is ~= "Dictionary" or next(list) ~= nil) then
+				fail(`Unable to cast {is} to Array`)
+			end
+			for _, one in list do
+				if type(one) ~= "string" and S.typeof(one) ~= "Instance" and S.typeof(one) ~= "Content" then
+					fail(`Unable to cast {I.types.kind(one)} to ContentId`)
+				end
+			end
+			-- What has nothing to load in it is there at once (`tests/standin/yields.luau`), and a sound's file when it is there.
+			local some, files = false, {}
+			local side = I.running()
+			for _, one in list do
+				for _, d in if S.typeof(one) == "Instance" then { one, table.unpack(one:GetDescendants()) } else {} do
+					local c = rec[d].class
+					some = some or not (c.is.Folder or c.is.Model or c.is.ValueBase or c.is.BasePart and not c.is.MeshPart)
+					if c.name == "Sound" or c.name == "AudioPlayer" then
+						table.insert(files, S.loads(side, I.get(d, rec[d], if c.name == "Sound" then "SoundId" else "Asset")))
+					end
+				end
+				some = some or S.typeof(one) ~= "Instance"
+				if type(one) == "string" and string.find(one, "^rbxasset://sounds/.") ~= nil then
+					table.insert(files, S.loads(side, one))
+				end
+			end
+			if some then
 				S.task.wait()
+			end
+			for _, file in files do
+				while type(file) == "table" and side.files[file.id] ~= true do
+					S.task.wait()
+				end
 			end
 			for _, one in if told ~= nil then list else {} do
 				local id = if S.typeof(one) == "Instance" and rec[one].class.name == "Sound" then I.get(one, rec[one], "SoundId") else one

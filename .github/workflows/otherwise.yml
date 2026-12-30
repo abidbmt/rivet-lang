@@ -10,8 +10,8 @@ name: otherwise
 #
 # And how many shots count when a line stops: with five lucks, since one passes and the next doesn't.
 #
-# And 1,047 files of questions that others asked Roblox, asked of our test server (tests/standin/outside.py). They come from
-# another repository, so no pull request waits for them.
+# And the files of questions that others asked Roblox, asked of our test server (tests/standin/outside.py) and of a test
+# player's side (outside-player.py). They come from another repository, so no pull request waits for them.
 on:
   schedule:
     - cron: "10 1 * * *"
@@ -154,3 +154,10 @@ jobs:
         run: |
           echo "The same here: python3 tests/standin/outside.py" | tee -a "$GITHUB_STEP_SUMMARY"
           RIVET=compiler/target/debug/rivet python3 tests/standin/outside.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The same, asked of a test player's side
+        if: always()
+        shell: bash
+        run: |
+          echo "The same here: python3 tests/standin/outside-player.py" | tee -a "$GITHUB_STEP_SUMMARY"
+          RIVET=compiler/target/debug/rivet python3 tests/standin/outside-player.py | tee -a "$GITHUB_STEP_SUMMARY"
