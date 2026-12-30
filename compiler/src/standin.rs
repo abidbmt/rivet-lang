@@ -682,8 +682,8 @@ pub fn data(module: &str) -> String {
             add(quoted, &mut wanted);
         }
     }
-    // A few names have a `_` in them.
-    // Most of a large game's million words are the same few thousand, so they are sorted only once they are told apart.
+    // A few names have a `_` in them. Most of a large game's million words are the same few thousand, so they are sorted
+    // only once they are told apart.
     let mut words: HashSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     words.extend(module.split(|c: char| !c.is_ascii_alphanumeric() && c != '_'));
     let words: BTreeSet<&str> = words.into_iter().collect();
