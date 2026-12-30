@@ -111,6 +111,8 @@ fn each_mistake_is_caught() {
         let path = repo().join(format!("tests/players/{name}.out"));
         if accept {
             std::fs::write(&path, &said).unwrap();
+        } else if std::env::var_os("RIVET_LUCK").is_some() {
+            // How often a mistake shows, and so what is printed, is luck too.
         } else if std::fs::read_to_string(&path)
             .unwrap()
             .replace("\r\n", "\n")

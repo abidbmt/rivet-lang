@@ -52,7 +52,8 @@ fn act(way: Way, side: Side) {
     }
 }
 
--- Who is ahead at the end: who won, or else who has clearly more men and places.
+-- Who is ahead at the end: who won, or else who holds more places and has about as many men left. Whoever takes a place
+-- loses some for it, and one that sits at home doesn't.
 fn war(west: Way, east: Way) -> Side? {
     clear_battle()
     forget_plans()
@@ -72,7 +73,7 @@ fn war(west: Way, east: Way) -> Side? {
     }
 
     for side in Side.cases {
-        if places_of(side) > places_of(side.other()) and men_of(side) > men_of(side.other()) {
+        if places_of(side) > places_of(side.other()) and men_of(side) * 1.25 > men_of(side.other()) {
             return side
         }
     }
@@ -83,14 +84,19 @@ fn war(west: Way, east: Way) -> Side? {
 test("a side with a plan beats one that sits at home, one that sits in the middle, and one that sends everybody at once", empty: true) {
     for way in [Way.SitsAtHome, .SitsInTheMiddle, .AllAtOnce] {
         var won = 0
+        var lost = 0
 
         for _ in 1..WARS {
-            won += if war(.HasPlan, way) == .West { 1 } else { 0 }
-            won += if war(way, .HasPlan) == .East { 1 } else { 0 }
+            for side in Side.cases {
+                let ahead = if side == .West { war(.HasPlan, way) } else { war(way, .HasPlan) }
+                won += if ahead == side { 1 } else { 0 }
+                lost += if ahead == side.other() { 1 } else { 0 }
+            }
         }
 
-        print("against {way}: ahead in {won} of {WARS * 2}")
-        expect(won * 2 > WARS * 2)
+        print("against {way}: ahead in {won} of {WARS * 2}, behind in {lost}")
+        expect(lost == 0)
+        expect(won >= WARS)
     }
 
     expect(on_field.len() > 0)

@@ -1,0 +1,93 @@
+use arena.{arena, screen}
+use numbers.{METRE, numbers}
+use soldier.{Hands}
+use view.{played}
+
+-- Ben lies down, shoots, comes up to a knee and shoots, on open ground before another player: for `alone.py`, and for
+-- `figure.py`, which reads from the world's name what he does. joins: Ben
+
+struct Does {
+    name: string
+    till: number
+    prone: bool = false
+    aim: bool = false
+    fire: bool = false
+}
+
+let ALL = [
+    Does(name: "stand", till: 2),
+    Does(name: "lie down", till: 4.5, prone: true),
+    Does(name: "lie", till: 6.5, prone: true),
+    Does(name: "lie aiming", till: 9.5, prone: true, aim: true),
+    Does(name: "lie shooting", till: 12.5, prone: true, aim: true, fire: true),
+    Does(name: "to the knee", till: 15, aim: true),
+    Does(name: "kneel shooting", till: 18, aim: true, fire: true),
+]
+
+synced var begins = false
+client var began: number? = nil
+
+client fn moves(hands: Hands) {
+    if not begins {
+        return
+    }
+
+    began = began ?? os.clock()
+    let since = os.clock() - began!
+    let does = ALL.find(|one| since < one.till) ?? return
+    workspace.Name = does.name
+    hands.legs.crouch = does.name != "stand"
+    hands.legs.prone = does.prone
+    hands.legs.aim = does.aim
+    let pulls = does.fire and since % 0.7 < 0.1
+
+    if pulls and not hands.gun.trigger {
+        hands.gun.fire.press()
+    }
+
+    hands.gun.trigger = pulls
+}
+
+client {
+    spawn {
+        while screen.own() == nil {
+            await task.wait(0.1)
+        }
+
+        played = |hands, _| {
+            hands.legs.there = true
+            hands.legs.pitch = 0
+
+            if Players.LocalPlayer!.Name == "Ben" {
+                hands.legs.yaw = 0
+                moves(hands)
+            } else {
+                let me = screen.own() ?? return
+                let him = screen.things().find(|man| man.id != me.id) ?? return
+                let to = him.near.body.at - me.near.body.at
+                hands.legs.yaw = math.atan2(-to.X, -to.Z)
+
+                -- Only for the world's name on this screen too.
+                moves(Hands())
+            }
+        }
+    }
+}
+
+numbers.fighting.a_side = 0
+
+spawn {
+    while arena.at.all.count(|man| man.player != nil) < 2 {
+        await task.wait(0.1)
+    }
+
+    await task.wait(3)
+
+    for man in arena.at.all {
+        man.near.body.at = (if man.player?.Name == "Ben" { Vector3(0, 0, 15) } else { Vector3(-10, 0, 22) }) * METRE
+        man.near.body.velocity = Vector3.zero
+    }
+
+    await task.wait(2)
+    begins = true
+}

@@ -243,6 +243,14 @@ return S
     if os.environ.get("WATCH_STILL"):
         shutil.copy(os.path.join(HERE, "still.luau"), ".")
         put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.still = require("./still")\n')
+    if alone := os.environ.get("WATCH_ALONE"):
+        alone = json.loads(alone)
+        name = json.dumps(alone["name"]) if alone["name"] else "nil"
+        # A flash lives for two or three frames.
+        put("seen.luau", "local EVERY = 6 --", f"local EVERY = {1 if alone['name'] == 'flies' else 3} --")
+        shutil.copy(os.path.join(HERE, "alone.luau"), ".")
+        put("server.luau", "S.print = roblox_print\n", "S.print = roblox_print\nS.bare = true\n"
+            f'S.alone = require("./alone")(S, {{ name = {name}, which = {alone["which"]}, count = {alone["count"]}, from = {alone["from"]} }})\n')
     playing = os.environ.get("WATCH_HANDS")
     if playing:
         # A film shows twenty moments a second, each one as the game had it.
