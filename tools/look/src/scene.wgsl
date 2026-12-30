@@ -24,18 +24,17 @@ struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f };
 @group(0) @binding(2) var<storage, read> ones: array<One>;
 @group(0) @binding(3) var<storage, read> views: array<mat4x4f>;
 @group(0) @binding(4) var smooth_: sampler;
-@group(0) @binding(5) var shade: sampler_comparison;
-@group(0) @binding(6) var colors: texture_2d_array<f32>;
-@group(0) @binding(7) var bumps: texture_2d_array<f32>;
-@group(0) @binding(8) var roughs: texture_2d_array<f32>;
-@group(0) @binding(9) var worn: texture_2d_array<f32>;
-@group(0) @binding(10) var sky: texture_cube<f32>;
-@group(0) @binding(11) var felt: texture_2d_array<f32>; // of what is worn: bumps, how rough, how much of a metal
-@group(0) @binding(12) var<storage, read> thrown: array<vec2f>; // `mirror.rs`
+@group(0) @binding(5) var colors: texture_2d_array<f32>;
+@group(0) @binding(6) var bumps: texture_2d_array<f32>;
+@group(0) @binding(7) var roughs: texture_2d_array<f32>;
+@group(0) @binding(8) var worn: texture_2d_array<f32>;
+@group(0) @binding(9) var sky: texture_cube<f32>;
+@group(0) @binding(10) var felt: texture_2d_array<f32>; // of what is worn: bumps, how rough, how much of a metal
+@group(0) @binding(11) var<storage, read> thrown: array<vec2f>; // `mirror.rs`
 
 const SOFT = 1024.0;
 @group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
-@group(1) @binding(1) var lamp_dark: texture_depth_2d_array;
+@group(1) @binding(1) var lamp_dark: texture_2d_array<f32>;
 @group(1) @binding(2) var roof: texture_depth_2d;
 @group(1) @binding(3) var aired: texture_cube<f32>; // the sky with its haze, more and more washed out (`skies.rs`)
 @group(1) @binding(4) var held_: sampler;
@@ -112,17 +111,24 @@ fn face_of(d: vec3f) -> i32 {
   return select(5, 4, d.z > 0.0);
 }
 
+// How much of a lamp a place sees: guessed from how far what stands around the way to it lies from the lamp, in the mean, and
+// how far that spreads (`fs_lamp` in `shade.wgsl`). Distances are parts of the lamp's range.
+const LAMP = 256.0;
 fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
   if (l.more.x < 0.0) { return 1.0; }
   let gone = w + n * 0.12 - l.at.xyz;
   let layer = i32(l.more.x) + face_of(gone);
   let c = views[layer] * vec4f(gone + l.at.xyz, 1.0);
-  let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
-  var s = 0.0;
-  for (var x = -1; x <= 1; x++) { for (var y = -1; y <= 1; y++) {
-    s += textureSampleCompareLevel(lamp_dark, shade, uv + vec2f(f32(x), f32(y)) * 0.0016, layer, c.z / c.w - 0.0002);
-  } }
-  return s / 9.0;
+  let at = (c.xy / c.w * vec2f(0.5, -0.5) + 0.5) * LAMP - 0.5;
+  let i = vec2i(floor(at));
+  let f = fract(at);
+  let far = mix(
+    mix(textureLoad(lamp_dark, i, layer, 0).rg, textureLoad(lamp_dark, i + vec2i(1, 0), layer, 0).rg, f.x),
+    mix(textureLoad(lamp_dark, i + vec2i(0, 1), layer, 0).rg, textureLoad(lamp_dark, i + vec2i(1, 1), layer, 0).rg, f.x), f.y);
+  let over = length(gone) / l.at.w - far.x;
+  if (over <= 0.0) { return 1.0; }
+  let spread = max(far.y - far.x * far.x, 1e-6);
+  return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
 }
 
 // How much of the sun a place sees. `shade.wgsl` says what is known of what stands over it.
@@ -175,7 +181,7 @@ fn written(c: vec3f) -> vec3f {
 }
 
 fn sky_at(way: vec3f, blur: f32) -> vec3f {
-  return light_of(textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb);
+  return W.tune[4].x * light_of(textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb);
 }
 
 fn sky_on(n: vec3f) -> vec3f {
@@ -279,7 +285,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
     let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w, up);
-    c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * sky_share);
+    c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * W.tune[3].w * sky_share);
   }
   return c;
 }
@@ -457,12 +463,10 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let left = left_of(far);
     seen = mix(air_light(-to_eye / far, left) * hides, c, left);
   }
-  // What only adds is added as light, not as its root, so it shows less over a bright ground than over a dark one. The
-  // ground isn't known here: one that gives back a tenth of the light stands in for it. The F-16's sea in the sun was 6.1 in
-  // a hundred off without this and is 3.1 with it, and the crypt's fires got closer as well.
-  let ground = kept(light * 0.1);
+  // What only adds is added to the picture's roots, and where its own picture hides little its color counts for less, too:
+  // read off the sun on the F-16's sea, whose dark waves stay dark, and off the beams on the crypt's stairs.
   let adds = kept(seen) * shown;
-  return vec4f(mix(sqrt(ground * ground + adds * adds) - ground, adds, hides), shown * hides);
+  return vec4f(adds * mix(t.a, 1.0, hides), shown * hides);
 }
 
 // How sharp the ground's borders are, and how many steps the usual height of a spot has (`height.rs`).

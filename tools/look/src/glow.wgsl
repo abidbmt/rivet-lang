@@ -17,7 +17,9 @@ struct S { @builtin(position) at: vec4f, @location(0) uv: vec2f };
 // What glows: at most 4 of light counts, so a lamp and the sun glow alike.
 fn glows(uv: vec2f) -> vec3f {
   let c = textureSampleLevel(from_, held_, uv, 0.0).rgb;
-  return max(min(c * c * P.over.y, vec3f(4.0)) - P.over.x, vec3f(0.0));
+  let light = c * c * P.over.y;
+  let most = max(max(light.r, light.g), max(light.b, 1e-4));
+  return light / most * max(min(most, 4.0) - P.over.x, 0.0);
 }
 @fragment fn fs_bright(s: S) -> @location(0) vec4f {
   var sum = vec3f(0.0);
