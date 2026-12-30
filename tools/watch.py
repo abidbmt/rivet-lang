@@ -38,7 +38,7 @@ from copied import copy_game
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
 
 import job as jobs
-from look import Drawing, card_takes
+from look import Drawing, card_takes, from_roblox
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
@@ -272,6 +272,8 @@ return S
                 continue
             if playing and line.startswith("\1 "):
                 continue
+            if playing and (told := re.search(r"\bplay: (.*)", line)):
+                record.write(f"h\t{told[1]}\n")
             (record if line[0] == "\1" else sys.stdout).write(line.removeprefix("\1"))
             if line.startswith("\1A"):
                 record.flush()
@@ -370,7 +372,7 @@ def homes(folder):
 
 def models(folder):
     """The .glb behind each model an asset struct names, by where Rivet keeps it: the game's own, and its kits'."""
-    out = {}
+    out = dict(from_roblox(homes(folder)))
     for home in homes(folder):
         for name in sorted(os.listdir(home)):
             if name.endswith(".rivet"):
@@ -482,7 +484,7 @@ def check(job, game, play, out):
     wrong = []
     for line in open(record, errors="replace"):
         if line.startswith("T\t") and (why := line.rstrip("\n").split("\t")[2].strip()):
-            notes.append(f"The player's side stopped here, {float(line.split(chr(9))[1]) - zero:.1f} s in: {why}")
+            wrong.append(f"The player's side stopped here, {float(line.split(chr(9))[1]) - zero:.1f} s in: {why}")
             break
     for line in open(record, errors="replace"):
         if line.startswith("!\tthe request's camera"):
@@ -493,15 +495,14 @@ def check(job, game, play, out):
         wrong.append(f"The game stopped at {times[-1] - zero:.1f} s, before {job.until:g} s:\n" + ran_not(said))
     elif not job.runs:
         dark, more = stills(job, record, folder, out, times, missing, zero, asked, drawn)
-        more += [f"Not drawn, since its file isn't here: {one}." for one in unknown]
+        more += [f"Not in the picture, {one}." for one in unknown]
         takes = card_takes([os.path.join(record + ".shots", f"{look['n']}.count") for look in drawn])
         more.append(f"The graphics card of the owner's PC would take about {', '.join(f'{ms:.1f}' for ms in takes)} ms for these: "
                     "a guess, 16 % off in the mean and 32 % at worst.")
         # What `seen.luau` couldn't write down.
         with open(record, errors="replace") as lines:
             lost = dict.fromkeys(line[2:].strip().replace("\t", ": ", 1) for line in lines if line.startswith("!\t"))
-        more += [f"Not written down, so not drawn: {one}" for one in lost]
-        wrong += dark
+        wrong += dark + [f"Not written down, so not drawn: {one}" for one in lost]
         notes += more
     if job.starts:
         notes.append(f"\"{job.starts}\" came {zero:.1f} s after the player joined.")
