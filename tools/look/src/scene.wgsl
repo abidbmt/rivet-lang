@@ -117,7 +117,7 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let f = f0 + (1.0 - f0) * pow(away, 5.0);
   // Matter that is plain, below 0, begins to shine more sooner than what has a picture of how rough it is: cards 108 and 109, and
   // the mud of card 51.
-  let more = max(pow(r, 8.0), select(0.0, 0.72 * pow(r, 4.0), rough < 0.0));
+  let more = max(pow(r, 8.0), select(0.0, min(1.28 * pow(r, 6.0), 1.0), rough < 0.0));
   let strong = mix(0.95 + 3.5 * away * away, 2.4 + 1.6 * away, more);
   return f * a * a / (3.1416 * d * d) * strong;
 }
