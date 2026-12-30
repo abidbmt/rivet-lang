@@ -529,9 +529,31 @@ def write_takes(dump, version):
         f.write("\n".join(takes) + "\n")
 
 
+# What no script of a game has the right to, by the names the dump gives such rights since 0.750. It still says "None" as the
+# security of such a member. Open Cloud has the first of them, so `rivet test --roblox` can't show that a game is refused.
+WITHHELD = {"PluginOrOpenCloud": "PluginSecurity", "InternalTest": "RobloxSecurity"}
+
+
+def withhold(dump):
+    """Writes the rights that a member asks for into its security, which is what the rest of this tool reads."""
+    for c in dump["Classes"]:
+        for m in c["Members"]:
+            rights, open_to = m.get("Capabilities") or {}, ("None", None)
+            if isinstance(rights, dict):
+                for way, asked in rights.items():
+                    for right in asked:
+                        if right in WITHHELD and m["Security"][way] in open_to:
+                            m["Security"][way] = WITHHELD[right]
+            else:
+                for right in rights:
+                    if right in WITHHELD and m.get("Security") in open_to:
+                        m["Security"] = WITHHELD[right]
+
+
 def main():
     dump_path, docs_root = sys.argv[1], sys.argv[2]
     dump = json.load(open(dump_path, encoding="utf-8"))
+    withhold(dump)
     engine = os.path.join(docs_root, "content", "en-us", "reference", "engine")
     doc_classes, doc_datatypes, doc_libraries, doc_globals = load_docs(engine)
     studio = open(os.path.join(engine, "STUDIO_VERSION")).read().split()

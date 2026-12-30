@@ -125,6 +125,8 @@ main.rivet:11:12: error[wrong-type]: Side and string are never equal
     help: a case of Side is written with a dot: `.Blue`
 ```
 
+A loop that never ends is stopped, and the test says at which line. Roblox stops one too. Here it takes three minutes, since a whole war in one test may calculate that long without a wait. `RIVET_PATIENCE=20` makes it twenty seconds.
+
 ## A check that several tests share
 
 `expect` goes in a test, or in a `test fn`: a function that only tests call. It may do all that a test may, so it can also `join` a player and press their keys.

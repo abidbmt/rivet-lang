@@ -173,7 +173,7 @@ mod tests {
         assert!(listed().len() > 10);
 
         for o in listed() {
-            let api = base();
+            let api = crate::roblox::plugin_base();
             let class = api
                 .class(o.class)
                 .unwrap_or_else(|| panic!("no class {}", o.class));

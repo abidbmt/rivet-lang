@@ -4,7 +4,7 @@ Every name a game has without making it, as Rivet checks it: Rivet's own functio
 
 Roblox's classes and enums are too many for a page: `rivet doc Part`, `rivet doc Part.Touched` or `rivet doc Enum.Material` shows one, with what Rivet makes of its types.
 
-Rivet knows 964 classes, 682 enums, 46 data types and 11 libraries, from Roblox 0.751.0.7511605.
+Rivet knows 964 classes, 682 enums, 46 data types and 11 libraries, from Roblox 0.751.0.7511605 (version-f5b76192db064e09).
 
 ## Rivet's functions
 

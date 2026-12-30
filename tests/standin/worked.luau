@@ -331,7 +331,7 @@ local m = Instance.new("Model"); local out = Instance.new("Part"); local inside 
 m.PrimaryPart = out; print("odd, outside =", m.PrimaryPart, m:GetPivot().Position, m.WorldPivot.Position, m.PrimaryPart)
 m.PrimaryPart = out; m:PivotTo(CFrame.new(5, 5, 5)); print("odd, moved =", m.PrimaryPart, inside.Position, out.Position)
 m.PrimaryPart = out; m.WorldPivot = CFrame.new(1, 1, 1); print("odd, pivot =", m.PrimaryPart, inside.Position, out.Position)
-m.PrimaryPart = out; m.Name = "x"; print("odd, name =", m.PrimaryPart); m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh; print("odd, detail =", m.PrimaryPart)
+m.PrimaryPart = out; m.Name = "x"; print("odd, name =", m.PrimaryPart);
 m.PrimaryPart = out; Instance.new("Part", m); print("odd, one more =", m.PrimaryPart); m.PrimaryPart = out; m.Parent = game:GetService("ServerStorage"); print("odd, in world =", m.PrimaryPart)
 m.PrimaryPart = out; m.Parent = nil; out.Parent = game:GetService("ReplicatedStorage"); print("odd, the part moves =", m.PrimaryPart); m.PrimaryPart = out; m:GetExtentsSize(); print("odd, size =", m.PrimaryPart); m:GetBoundingBox(); print("odd, box =", m.PrimaryPart); print("odd, clone =", m:Clone().PrimaryPart, m.PrimaryPart)
 end

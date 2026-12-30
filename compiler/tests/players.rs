@@ -180,6 +180,28 @@ fn a_line_stops_now_and_then() {
     assert!(said.contains("as in `--pause 300`"), "{said}");
 }
 
+/// Roblox stops a script that goes on for seconds without a wait. Here that
+/// takes minutes, since a whole war in one test may, but it ends too, and says
+/// where.
+#[test]
+fn a_loop_without_an_end_is_stopped() {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(["test", "tests/players/endless.rivet"])
+        .current_dir(repo())
+        .env("RIVET_LUAU", luau_binary())
+        .env("RIVET_PATIENCE", "2")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{said}");
+    for line in [
+        "endless.rivet:5: exhausted allowed execution time",
+        "2 tests: 1 passed, 1 failed",
+    ] {
+        assert!(said.contains(line), "no `{line}` in:\n{said}");
+    }
+}
+
 #[test]
 fn coverage_counts_the_players_side() {
     let (_, said) = rivet_test(&["--coverage"], "tests/players/two-players.rivet");
