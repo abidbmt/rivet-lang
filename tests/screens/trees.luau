@@ -4,6 +4,7 @@ local M = RIVET_LAY
 local roll = Random.new(RIVET_SEED)
 
 local other = Random.new(RIVET_SEED + 1000) -- where a Folder stands between, and what lies on no screen
+local new = Random.new(RIVET_SEED + 1000 + 1)
 local function pick(list)
 	return list[roll:NextInteger(1, #list)]
 end
@@ -103,9 +104,17 @@ local function fill(parent, depth: number, in_grid: boolean?)
 			x.AutomaticSize = if words and x.TextWrapped or wraps then Enum.AutomaticSize.Y else pick(AUTO)
 		end
 		if not grid and not in_grid and some(0.1) then
-			make("UISizeConstraint", { MinSize = Vector2.new(roll:NextInteger(0, 60), 0), MaxSize = Vector2.new(roll:NextInteger(80, 300), roll:NextInteger(80, 300)) }, x)
+			local limits = make("UISizeConstraint", { MinSize = Vector2.new(roll:NextInteger(0, 60), 0), MaxSize = Vector2.new(roll:NextInteger(80, 300), roll:NextInteger(80, 300)) }, x)
+			-- One in six the wrong way round.
+			if new:NextNumber() < 0.17 then
+				limits.MinSize = limits.MaxSize + Vector2.new(20, 0)
+			end
 		elseif not listed and not auto and some(0.1) then
-			make("UIAspectRatioConstraint", { AspectRatio = pick({ 0.5, 1, 1.6 }) }, x)
+			local shape = make("UIAspectRatioConstraint", { AspectRatio = pick({ 0.5, 1, 1.6 }) }, x)
+			if new:NextNumber() < 0.5 then
+				shape.AspectType = Enum.AspectType.ScaleWithParentSize
+				shape.DominantAxis = if new:NextNumber() < 0.5 then Enum.DominantAxis.Width else Enum.DominantAxis.Height
+			end
 		end
 		if not listed and some(0.1) then
 			make("UIScale", { Scale = pick({ 0.75, 1.5 }) }, x)
@@ -161,12 +170,28 @@ local function path(x): string
 end
 
 local objects, wrong, texts, off_texts, shown = 0, 0, 0, 0, 0
+local layouts, off_layouts, hiddens, off_hiddens, unknown = 0, 0, 0, 0, 0
 local why: { [string]: number } = {}
 for i, gui in trees do
 	local laid = M.lay(gui, { size = SIZE })
+	if laid.unsure[1] ~= nil then
+		unknown += 1
+		continue
+	end
 	local bad = {}
 	for _, x in gui:GetDescendants() do
-		if not x:IsA("GuiObject") then
+		if x:IsA("UIGridStyleLayout") then
+			local up = laid.at[x.Parent] or laid.folds[x.Parent]
+			local is, here = (x :: any).AbsoluteContentSize, up.content
+			layouts += 1
+			if here == nil or math.abs(is.X - here.X) > 4 or math.abs(is.Y - here.Y) > 4 then
+				off_layouts += 1
+				if #bad < 4 then
+					table.insert(bad, `{path(x)}: its content: Roblox {is.X // 0.1 / 10}x{is.Y // 0.1 / 10}, here {here and here.X}x{here and here.Y}`)
+				end
+			end
+			continue
+		elseif not x:IsA("GuiObject") then
 			continue
 		end
 		-- What a layout leaves out keeps an old place.
@@ -176,6 +201,15 @@ for i, gui in trees do
 			up = up.Parent
 		end
 		if hidden then
+			-- What a layout leaves out keeps an old place, but its size is its own.
+			if not x.Visible and laid.at[x] ~= nil and laid.at[x].lost == "place" then
+				local is, here = x.AbsoluteSize, laid.at[x]
+				hiddens += 1
+				if math.abs(is.X - here.w) > 4 or math.abs(is.Y - here.h) > 4 then
+					off_hiddens += 1
+					table.insert(bad, `{path(x)}: hidden: Roblox {is.X // 0.1 / 10}x{is.Y // 0.1 / 10}, here {here.w // 0.1 / 10}x{here.h // 0.1 / 10}`)
+				end
+			end
 			continue
 		end
 		local at = laid.at[x]
@@ -210,7 +244,7 @@ for i, gui in trees do
 		for _, name in first do
 			local function say(y, lead: string)
 				local out = {}
-				for _, k in { "Size", "Position", "AnchorPoint", "AutomaticSize", "FillDirection", "Wraps", "HorizontalFlex", "HorizontalAlignment", "VerticalAlignment", "ItemLineAlignment", "Padding", "CellSize", "CellPadding", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom", "MaxSize", "MinSize", "AspectRatio", "Scale", "FlexMode", "CanvasSize", "AutomaticCanvasSize", "VerticalScrollBarInset", "TextWrapped", "TextScaled", "TextSize", "Visible" } do
+				for _, k in { "Size", "Position", "AnchorPoint", "AutomaticSize", "FillDirection", "Wraps", "HorizontalFlex", "HorizontalAlignment", "VerticalAlignment", "ItemLineAlignment", "Padding", "CellSize", "CellPadding", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom", "MaxSize", "MinSize", "AspectRatio", "AspectType", "DominantAxis", "Scale", "FlexMode", "CanvasSize", "AutomaticCanvasSize", "VerticalScrollBarInset", "TextWrapped", "TextScaled", "TextSize", "Visible" } do
 					local ok, v = pcall(function() return y[k] end)
 					if ok and tostring(v) ~= "Enum.UIFlexAlignment.None" and v ~= false and typeof(v) ~= "Instance" then
 						table.insert(out, `{k}={string.gsub(tostring(v), "Enum%.%w+%.", "")}`)
@@ -228,4 +262,4 @@ for i, gui in trees do
 		end
 	end
 end
-print(`{RIVET_TREES} screens, {objects} objects, {wrong} in another place or size; {texts} texts, {off_texts} of another size`)
+print(`{RIVET_TREES} screens, {objects} objects, {wrong} in another place or size; {texts} texts, {off_texts} of another size; {layouts} layouts, {off_layouts} with other content; {hiddens} hidden, {off_hiddens} of another size; {unknown} screens not known`)

@@ -229,6 +229,9 @@ return function(S, I)
 		return if body(i, r, "AssemblyMass") == "anchored" then math.huge else get.BasePart_Mass(i, r)
 	end
 	function get.BasePart_AssemblyRootPart(i, r)
+		if r.stands and in_world(i) then
+			return I.methods.FindFirstChild(r.parent, "HumanoidRootPart")
+		end
 		return if body(i, r, "AssemblyRootPart") == "anchored" then i else nil
 	end
 	local function middle(i, r): vector

@@ -4,12 +4,13 @@
     python3 tests/screens/check.py [trees] [seed] [shown]
 
 Lays random screens out on a real server (trees.luau), thousands of small ones
-with what grows and what scrolls (grown.luau), and thousands of labels in six
-fonts (labels.luau), by its engine and by compiler/src/standin/screen.luau, and
-lists where they differ. Exits 1 when more than 9 objects in 100 do, or 4 small
-cases, or 3 labels: 8.2, 2.6 and 2.0 did on 2026-12-30, on Roblox 0.753. What
-still differs grows although a `MaxSize` or its place outside the screen leaves
-it no room, or hangs on how wide a text is.
+with what grows and what scrolls (grown.luau) or what a list puts in order
+(ordered.luau), thousands of labels in six fonts (labels.luau) and of those that
+grow (texts.luau), by its engine and by compiler/src/standin/screen.luau, and
+lists where they differ. Exits 1 when more than 7 objects in 100 do, 0.5 small
+cases or lists, or 3 labels of either kind: 5.5, 0, 0, 2.0 and 1.2 did on
+2026-12-30, on Roblox 0.753. Of the small cases 27 in 100 aren't known, of the
+lists 13 and of the random screens 6: why, `screen.luau` says (`unsure`).
 """
 import concurrent.futures
 import os
@@ -57,10 +58,22 @@ def laid_out(name, says):
 with concurrent.futures.ThreadPoolExecutor() as both:
     by_chance = both.submit(laid_out, "trees.luau", r"(\d+) objects, (\d+) in another place or size; (\d+) texts, (\d+) of another")
     small = both.submit(laid_out, "grown.luau", r"(\d+) small cases, (\d+) otherwise")
+    ordered = both.submit(laid_out, "ordered.luau", r"(\d+) lists and shapes, (\d+) otherwise")
+    grown_texts = both.submit(laid_out, "texts.luau", r"(\d+) labels that grow, (\d+) otherwise")
     written = both.submit(laid_out, "labels.luau", r"(\d+) labels, (\d+) of another size")
-for one in (by_chance, small, written):
+for one in (by_chance, small, ordered, grown_texts, written):
     print(one.result()[0])
 objects, wrong, texts, off = by_chance.result()[1]
 cases, otherwise = small.result()[1]
 labels, unlike = written.result()[1]
-sys.exit(1 if wrong > objects * 0.09 or off > texts * 0.08 or otherwise > cases * 0.04 or unlike > labels * 0.03 else 0)
+lists, unordered = ordered.result()[1]
+growing, ungrown = grown_texts.result()[1]
+sys.exit(
+    1
+    if wrong > objects * 0.07
+    or off > texts * 0.06
+    or otherwise > cases * 0.005
+    or unordered > lists * 0.005
+    or max(unlike / labels, ungrown / growing) > 0.03
+    else 0
+)

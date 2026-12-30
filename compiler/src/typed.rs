@@ -1526,6 +1526,8 @@ pub struct Program {
     /// each action its key is bound to, the struct, the action and the part
     /// of its state (`Keys::parts`). `Play::Input` holds the index.
     pub input_plays: Vec<Vec<(StructId, u32, &'static str)>>,
+    /// The key of each of them, `LeftShift`; none for a touch button.
+    pub input_keys: Vec<Option<String>>,
     /// The `bench`es: functions with a `test` name, which `rivet bench`
     /// times and `rivet test` runs once.
     pub benches: Vec<FnId>,

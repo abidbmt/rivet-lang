@@ -206,17 +206,10 @@ client fn sizes() -> (int, int) {
     if room().X < 600 or room().Y < 500 { (23, 16) } else { (32, 20) }
 }
 
--- Roblox gives a label that was hidden the height of one line, so it has at least the height counted here: a letter is about
--- four tenths as wide as it is high.
-client fn high(words: string, size: int) -> number {
-    let line = if room().X < 600 { room().X - 32 } else { room().X * if room().Y < 500 { 0.6 } else { wide } }
-    math.ceil(utf8.len(words) * size * 0.42 / line + 0.2) * size * 1.1
-}
-
 client fn words(text: string, size: int, color: Color3, font: Enum.Font) -> TextLabel {
     TextLabel(
         Text: text,
-        Size: UDim2(1, 0, 0, high(text, size)),
+        Size: UDim2.fromScale(1, 0),
         AutomaticSize: .Y,
         BackgroundTransparency: 1,
         TextColor3: color,
@@ -230,6 +223,10 @@ client fn words(text: string, size: int, color: Color3, font: Enum.Font) -> Text
 client fn picture() -> ScreenGui {
     -- The touch buttons are at the right.
     let left = UserInputService.PreferredInput == .Touch
+    let side = if left { 0 } else { 1 }
+    let aside = if left { 16 } else { -16 }
+    let top = if room().X < 600 { 110 } else { 60 }
+    let tall = if room().X < 600 { 0.2 } else if room().Y < 500 { 0.28 } else { 0.36 }
     let (large, small) = sizes()
 
     ScreenGui(Name: "Picture", DisplayOrder: 1, ResetOnSpawn: false, IgnoreGuiInset: true) {
@@ -238,26 +235,29 @@ client fn picture() -> ScreenGui {
         Frame(
             Name: "Hit",
             Visible: age < SHOWS,
-            AnchorPoint: Vector2(if left { 0 } else { 1 }, 0),
-            Position: UDim2(if left { 0 } else { 1 }, if left { 16 } else { -16 }, 0, if room().X < 600 { 110 } else { 60 }),
-            Size: if room().X < 600 { UDim2(1, -32, 0.2, 0) } else { UDim2.fromScale(wide, if room().Y < 500 { 0.28 } else { 0.36 }) },
+            AnchorPoint: Vector2(side, 0),
+            Position: UDim2(side, aside, 0, top),
+            Size: if room().X < 600 { UDim2(1, -32, tall, 0) } else { UDim2.fromScale(wide, tall) },
+            BackgroundColor3: Color3.fromRGB(24, 28, 27),
+            BackgroundTransparency: 0.25,
+            BorderSizePixel: 0,
+        )
+
+        -- Beside the picture's frame and not in it: Roblox gives words that grow no room beyond the end of what they are in.
+        Frame(
+            Visible: age < SHOWS,
+            AnchorPoint: Vector2(side, 0),
+            Position: UDim2(side, aside, tall, top),
+            Size: if room().X < 600 { UDim2(1, -32, 0, 0) } else { UDim2.fromScale(if room().Y < 500 { 0.6 } else { wide }, 0) },
+            AutomaticSize: .Y,
             BackgroundColor3: Color3.fromRGB(24, 28, 27),
             BackgroundTransparency: 0.25,
             BorderSizePixel: 0,
         ) {
-            Frame(
-                Position: UDim2.fromScale(0, 1),
-                Size: UDim2(if room().X >= 600 and room().Y < 500 { 0.6 / wide } else { 1 }, 0, 0, 0),
-                AutomaticSize: .Y,
-                BackgroundColor3: Color3.fromRGB(24, 28, 27),
-                BackgroundTransparency: 0.25,
-                BorderSizePixel: 0,
-            ) {
-                UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8), PaddingBottom: UDim(0, 6))
-                UIListLayout(SortOrder: .LayoutOrder)
-                words(what, large, Color3.fromRGB(255, 214, 120), .BuilderSansBold)
-                words(how, small, Color3.fromRGB(205, 205, 198), .BuilderSansMedium)
-            }
+            UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8), PaddingBottom: UDim(0, 6))
+            UIListLayout(SortOrder: .LayoutOrder)
+            words(what, large, Color3.fromRGB(255, 214, 120), .BuilderSansBold)
+            words(how, small, Color3.fromRGB(205, 205, 198), .BuilderSansMedium)
         }
     }
 }

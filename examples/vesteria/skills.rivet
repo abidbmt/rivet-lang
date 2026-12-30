@@ -243,9 +243,11 @@ test("Regeneration heals those near and costs mana, then cools down") {
     expect(Vitals.of(ana)!.mana == 0)
     expect(ana.Character!.Humanoid.WalkSpeed == 0)
     await task.wait(1.1)
-    expect(ana.Character!.Humanoid.Health == 16)
-    expect(bo.Character!.Humanoid.Health == 16)
-    expect(cy.Character!.Humanoid.Health == 10)
+
+    -- Roblox heals a hundredth a second by itself.
+    expect(math.floor(ana.Character!.Humanoid.Health) == 16)
+    expect(math.floor(bo.Character!.Humanoid.Health) == 16)
+    expect(math.floor(cy.Character!.Humanoid.Health) == 10)
     expect(ana.Character!.Humanoid.WalkSpeed == 18)
     expect(Casting.of(ana)!.cooling.has(.Regeneration))
     Vitals.of(ana)!.mana = 5
