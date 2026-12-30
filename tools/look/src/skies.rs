@@ -311,9 +311,9 @@ pub const WASHED: u32 = AIRED.ilog2() + 1;
 /// What the air before a thing looks like, in each direction: the sky, and then the sky more and more washed out. Each step
 /// is twice as wide as the one before, and the first is about 1.3 degrees wide; `air_light` says which one is seen. Of each
 /// step all six sides follow each other.
-/// `sides` are what `of_sky` made, and `seen` lays the haze before a color of theirs: it is told how high that lies, its light
+/// `sides` are what `of_sky` made, and `seen` lays the haze before a color of theirs: it is told in which direction that lies, its light
 /// and the light of all that lies to that side.
-pub fn aired(sides: &[Vec<RgbaImage>], seen: impl Fn(f32, Vec3, Vec3) -> Vec3) -> Vec<Vec<Vec3>> {
+pub fn aired(sides: &[Vec<RgbaImage>], seen: impl Fn(Vec3, Vec3, Vec3) -> Vec3) -> Vec<Vec<Vec3>> {
     let light = |p: &image::Rgba<u8>| {
         let c = Vec3::from([0, 1, 2].map(|k| p[k] as f32 / 255.));
         c * c
@@ -332,7 +332,7 @@ pub fn aired(sides: &[Vec<RgbaImage>], seen: impl Fn(f32, Vec3, Vec3) -> Vec3) -
             })
             .map(|(side, x, y, dot)| {
                 let way = middle_of(side, x, y, AIRED).normalize();
-                seen(way.y, light(dot), between(&whole, way))
+                seen(way, light(dot), between(&whole, way))
             })
             .collect(),
     ];

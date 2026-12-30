@@ -260,7 +260,7 @@ pub struct Drawer {
     /// The sky's sides, as small as the air needs them, how they look through the air, and for which air.
     sides: Vec<Vec<RgbaImage>>,
     aired: wgpu::Texture,
-    aired_for: Option<[f32; 6]>,
+    aired_for: Option<[f32; 12]>,
     pipes: Pipes,
     smooth: wgpu::Sampler,
     held: wgpu::Sampler,
@@ -528,6 +528,14 @@ fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
         wide.max(0.01),
     )
 }
+
+fn way_of_sun(scene: &Scene) -> Vec3 {
+    scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize()
+}
+
+/// How much brighter a `Glare` of 0.3 makes the haze before things. In the sky it is 0.37 (scene.wgsl): with that number here
+/// the racer's sea gets too bright, and why the two differ nobody knows.
+const GLARE: f32 = 0.2;
 
 /// How much light the sky's pictures give. With the sun far below the horizon they are black, and so are the air and all that
 /// mirrors them: seen in the crypt, whose sun stands 66 degrees below. In the evening, 8 degrees above, they are whole.
@@ -1055,23 +1063,43 @@ impl Drawer {
         let haze = scene.number("Atmosphere.Haze", 0.);
         let glare = scene.number("Atmosphere.Glare", 0.);
         let day = by_day(scene);
-        let now = [color.x, color.y, color.z, haze, glare, day];
+        let decay = linear(scene.three("Atmosphere.Decay", Vec3::ONE));
+        let sun = way_of_sun(scene);
+        let now = [
+            color.x, color.y, color.z, decay.x, decay.y, decay.z, sun.x, sun.y, sun.z, haze, glare,
+            day,
+        ];
         if self.aired_for == Some(now) {
             return;
         }
         self.aired_for = Some(now);
         let tune = self.tune;
-        // The same as `hazy` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
+        // The same as `hazy`, `air_to`, `glare` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
         // root, if one card with a grey of 0.78 is enough to tell.
         let darker = color.powf(0.25) * tune.sky_shown;
         let strong = tune.haze * (haze / 0.9).min(1.) * (1.8 * (haze - 2.).max(0.)).exp();
-        let steps = aired(&self.sides, |high, bare, whole| {
+        let steps = aired(&self.sides, |way, bare, whole| {
+            let high = way.y;
             let there = if haze > 0. {
                 1. - (-strong * high.max(0.0001).powf(-(0.6 + 0.5 * haze))).exp()
             } else {
                 0.
             };
-            let glares = (0.5 * glare * there.sqrt()).exp();
+            let near = way.dot(sun);
+            let glares = (0.5 * glare * there.sqrt()).exp()
+                * (1.
+                    + GLARE
+                        * there
+                        * ((near + 0.9) / 1.3).clamp(0., 1.)
+                        * ((glare - 0.05) / 0.25)
+                            .min((5. - glare) / 4.7)
+                            .clamp(0., 1.));
+            let all = ((glare - 0.05) / 0.25).clamp(0., 1.) * there;
+            let white = (0.94 * (near - 0.45) / 0.55).max(0.);
+            let gone = 0.5 * (0.4 - near.max(-0.1)).max(0.);
+            let own = 1. + all * (1.1 * (1. - white) - 0.7 * gone - 1.);
+            let color = color.max(Vec3::splat(1e-4)).powf(own)
+                * decay.max(Vec3::splat(1e-4)).powf(gone * all);
             (bare * darker).lerp(whole * color * tune.haze_light * glares, there) * day
         });
         for (m, dots) in steps.iter().enumerate() {
@@ -1178,7 +1206,7 @@ impl Drawer {
         let view = flat * look;
         let shut = Mat4::perspective_rh(sees, shape, NEAR, FAR) * look;
 
-        let way = scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize();
+        let way = way_of_sun(scene);
         let suns = SUNS.map(|wide| sun_view(eye + ahead * wide * 0.7, way, wide));
         let above = Mat4::orthographic_rh(-120., 120., -120., 120., 0., 600.)
             * Mat4::look_to_rh(

@@ -115,6 +115,13 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   return f * a * a / (3.1416 * d * d) * strong;
 }
 
+// What the sun's shine becomes on a thing far away (`shines_at`): as weak and wide as on the roughest one, whatever the thing is.
+// Read off eight plates and the racer's far sea. Two plates out of five are half as bright in ours, and nobody knows why.
+fn wide_shine(v: vec3f) -> vec3f {
+  let f = 0.04 + 0.96 * pow(clamp(1.0 - dot(normalize(v + W.way.xyz), v), 0.0, 1.0), 5.0);
+  return vec3f(min(f, 0.18) * 3.6 / 3.1416);
+}
+
 // How much of what is around it a thing mirrors: the first number times its color seen straight on, and the second on top.
 fn thrown_back(rough: f32, facing: f32) -> vec2f {
   let at = clamp(vec2f(facing, rough), vec2f(0.0), vec2f(1.0)) * 31.0;
@@ -283,13 +290,29 @@ fn hazy(high: f32) -> f32 {
   let strong = W.tune[2].z * min(haze / 0.9, 1.0) * exp(1.8 * max(haze - 2.0, 0.0));
   return 1.0 - exp(-strong * pow(max(high, 0.0001), -(0.6 + 0.5 * haze)));
 }
+// The haze's color to one side: white where the sun stands, `Color` beside it, and more and more `Decay` away from it. Read off
+// the racer's horizon, whose `Glare` is 0.3, at nine places between 15 and 98 degrees from the sun, right to 3 %. Without any
+// `Glare` it is `Color` all around (card 33). At 0.05, the farm's, there is nothing of
+// it to be seen, and how it grows from there is a guess. `lay_air` in draw.rs has the same.
+fn air_to(way: vec3f, there: f32) -> vec3f {
+  let all = clamp((W.more.y - 0.05) / 0.25, 0.0, 1.0) * there;
+  let near = dot(way, W.way.xyz);
+  let white = max(0.94 * (near - 0.45) / 0.55, 0.0);
+  let gone = 0.5 * max(0.4 - max(near, -0.1), 0.0);
+  let own = mix(1.0, 1.1 * (1.0 - white) - 0.7 * gone, all);
+  return pow(max(W.air.rgb, vec3f(0.0001)), vec3f(own)) * pow(max(W.decay.rgb, vec3f(0.0001)), vec3f(gone * all));
+}
+// How much brighter `Glare` makes the haze: measured at 0.05, 0.3 and 5 only.
+fn glare(way: vec3f, there: f32) -> f32 {
+  let g = W.more.y;
+  return exp(0.5 * g * sqrt(there)) * (1.0 + GLARE * there * clamp((dot(way, W.way.xyz) + 0.9) / 1.3, 0.0, 1.0) * clamp(min((g - 0.05) / 0.25, (5.0 - g) / 4.7), 0.0, 1.0));
+}
+const GLARE = 0.37;
 // The sky that one sees: its pictures, and before them the haze, in the light of all that lies to that side.
 fn sky_seen(way: vec3f, blur: f32) -> vec3f {
   let bare = sky_at(way, blur) * W.tune[1].x;
   let there = hazy(way.y);
-  // `Glare`: right for the least, 0.05, and the most, 5. Between them nobody has measured it.
-  let glares = exp(0.5 * W.more.y * sqrt(there));
-  return mix(bare, sky_at(way, 10.0) * W.air.rgb * W.tune[2].w * glares, there);
+  return mix(bare, sky_at(way, 10.0) * air_to(way, there) * W.tune[2].w * glare(way, there), there);
 }
 
 // The air before a thing has the color of the sky behind it: rather sharp where the air hides all, and the more washed out
@@ -356,7 +379,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     // grass and hedges from both sides. What is firm shines the same all around.
     let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
     c += got * (mix(W.sun.rgb, 0.9 * white, W.more.z) * matt
-      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * glints * shines_);
+      + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, f0), shines_ > 0.5) * W.tune[1].w * glints);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -497,11 +520,11 @@ const BIAS = 0.4;
 @fragment fn fs_leafy(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, FIRM, 1.01); }
 @fragment fn fs_rims(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, FIRM); }
 
-// What is wholly farther away than this has no shine of the sun on it: read off the racer's sea, whose pieces are 2,000 studs
-// wide. One that begins 816 studs off shines, one from 2,044 on doesn't, and the edge between them is seen as a line. The F-16's
-// sea is one piece 600 times as wide, and shines from 9,862 studs off: so it goes by how large a thing looks, too.
+// What is wholly farther away than this gets the sun's shine as `wide_shine` has it: the plate that begins 850 studs off doesn't
+// (card 103), and the one from about 1,280 on does. The racer's sea shows the edge between two pieces as a line. The F-16's sea is
+// one piece 600 times as wide, and shines sharply from 9,862 studs off: so it goes by how large a thing looks, too.
 // Metal is plain matter there, as well: read off the roofs of its hangars.
-const DULL = 1500.0;
+const DULL = 1024.0;
 fn shines_at(q: One) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
   let size = vec3f(q.x.w, q.y.w, q.z.w);
