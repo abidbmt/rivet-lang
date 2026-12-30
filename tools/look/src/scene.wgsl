@@ -115,7 +115,10 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
   let away = clamp(1.0 - dot(h, v), 0.0, 1.0);
   let f = f0 + (1.0 - f0) * pow(away, 5.0);
-  let strong = mix(0.95 + 3.5 * away * away, 2.4 + 1.6 * away, max(pow(r, 8.0), 0.72 * pow(r, 4.0)));
+  // Matter that is plain, below 0, begins to shine more sooner than what has a picture of how rough it is: cards 108 and 109, and
+  // the mud of card 51.
+  let more = max(pow(r, 8.0), select(0.0, 0.72 * pow(r, 4.0), rough < 0.0));
+  let strong = mix(0.95 + 3.5 * away * away, 2.4 + 1.6 * away, more);
   return f * a * a / (3.1416 * d * d) * strong;
 }
 
@@ -221,6 +224,7 @@ fn open(w: vec3f, n: vec3f) -> f32 {
 // the picture's height, however far away the place lies, so it is a narrow dark band along each foot and edge. Read off crates in
 // a corner (card 102), where ours is within 3 of 100 of Roblox's along each edge. Beyond 30 studs it fades: read off the racer.
 const BAND = 0.05; // of half the picture's height
+const MOST = 0.43; // so much of its light a deep gap loses, and no more: read off the gaps between 153 cards, right for the crates too
 fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
   // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
   let piece = cross(dpdx(w), dpdy(w));
@@ -256,7 +260,7 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
       }
     }
   }
-  return 1.0 - fades * hidden / 20.0;
+  return 1.0 - fades * min(hidden / 20.0, MOST);
 }
 
 // Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.
@@ -332,6 +336,7 @@ fn left_of(far: f32) -> f32 {
   return exp(-W.tune[2].x * d * d * far);
 }
 
+const WITH_SKY = vec3f(0.965, 0.96, 0.945); // how much of its light the sun keeps where a game takes all its sky's
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32, shines_: f32) -> vec3f {
   let rough = abs(shine);
   // A metal gives back its color in place of a matt thing's light only as far as the game lets things mirror the sky. The
@@ -374,15 +379,16 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     return up;
   }
   if (nl > 0.0 && W.sun.w > 0.0) {
-    // The more light a game takes from its sky, the whiter its sun is and the less of it a matt thing gives back:
-    // `ColorShift_Top` does nothing at an `EnvironmentDiffuseScale` of 1. Measured in seven games between 0.35 and 1.
+    // The more light a game takes from its sky, the whiter its sun is, and a matt thing gives a little less of it back:
+    // `ColorShift_Top` does nothing at an `EnvironmentDiffuseScale` of 1. Read off matt white cards in the sun, and off the
+    // depot, whose walls at a share of 0.9 were 3 to 7 % too dark.
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
     // Leaves and grass shine like silver where one looks toward the sun, and little with it behind one: read off the farm's
     // grass and hedges from both sides. What is firm shines the same all around.
     let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
-    c += got * (mix(W.sun.rgb, 0.9 * white, W.more.z) * matt
+    c += got * (mix(W.sun.rgb, WITH_SKY * white, W.more.z) * matt
       + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, f0), shines_ > 0.5) * W.tune[1].w * glints);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {

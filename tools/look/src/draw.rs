@@ -1896,10 +1896,7 @@ impl Drawer {
                 ..Default::default()
             })
         };
-        let (sun_v, lamp_v) = (
-            layered(&soft_t),
-            layered(&lamp_soft_t),
-        );
+        let (sun_v, lamp_v) = (layered(&soft_t), layered(&lamp_soft_t));
         let aired_v = self.aired.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::Cube),
             ..Default::default()
