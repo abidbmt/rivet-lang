@@ -1,0 +1,31 @@
+# Why spots of a pair differ, as somebody saw it who looked at each in full size. The first row that fits counts.
+# Which view (evening 1, evening, or *)	whose dots, as a pattern	light, dark, color, shape or *	why
+evening 1	ValleyCloth	light	The hut's inside. Ours lets light of the sky into a dark room.
+evening 1	WedgePart	light	Under the hut's eave a piece of the shadow is missing in ours.
+evening 6	Apple2Far	*	A far tree behind the truck's window is missing in ours.
+evening	ValleyCloth	*	The weave of the huts' walls is too plain to see in ours, and a shadow under a roof is lost.
+evening	truck\|Wheel	*	The inside of the truck's wheel is open in ours.
+evening	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
+evening	ValleyRubble|GrassA|Sward2|Rough	light	The foot of the wall. In Roblox it lies in a soft shadow, in ours in the sun.
+evening	Oak1Leaves	*	The leaves of the tree from below. In Roblox some light comes through them, in ours they are darker.
+farm 2	LogEnds|TreeWood	*	Light and shadow under the leaves of a hedge fall elsewhere in ours.
+farm 3	Plaster	*	The rooms behind the windows. In Roblox light falls in, in ours they are dark.
+farm 3	Wall1|Wall2|GrassB|Nettles|SwardB Grass weeds 14, Shapes/kit\|GrassB	light	The barn's shadow behind it is missing in ours.
+farm 3	TreeWood	light	Far shadows under a tree are thinner in ours.
+farm 4	BaleSmall	dark	The straw in the barn. In Roblox light falls in, in ours it is dark.
+farm 5	Post	*	The picture on a slanted stone. Roblox lays it on each triangle from one side, ours changes the side in the middle.
+farm	Climber	*	The ivy at the house is paler in ours.
+farm	TreeLeaves	*	The leaves of far trees are thinner and paler in ours.
+farm	Wall1|Wall2	light	Stones close to the eye are a little too light where a shadow lies on them.
+farm	HedgeA|HedgeB|SwardB|Nettles	dark	Leaves and grass between us and the sun. In Roblox they shine paler.
+farm	TreeLeaves	light	The leaves of far trees are thinner and paler in ours.
+farm	MeshGun	light	The rifle in the shade is a little too light in ours.
+farm	HouseFront|House	*	The ivy and the hedge before the house are a little paler, and the stones a little darker in ours.
+*	^the ground|, the ground	*	The picture on the ground begins at another place at each corner in Roblox, by a rule that nobody knows yet.
+*	Mark_	*	The picture on the ground begins at another place at each corner in Roblox, by a rule that nobody knows yet.
+evening	Rough|Grass|Low	*	Tall grass. In Roblox its blades are light all over, in ours their backs are dark.
+farm	HedgeA|HedgeB|Nettles	*	Hedges are a little too light in the shade and too dark toward the sun in ours.
+*	Sward|Grass|Nettles	*	Grass. Each blade stands where it stands in Roblox, only its light is off by a hair.
+farm	Wall1|Wall2	*	Stone. The picture on it lies a little elsewhere, and its bumps catch the light a little otherwise.
+*	FarGreen|Hill|HedgeA	*	The haze before the far hills is off by a hair.
+farm	^$	*	Many small things, each off by a hair: nothing one would notice.

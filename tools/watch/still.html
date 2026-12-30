@@ -34,6 +34,8 @@ main{background:var(--deep)}
 .numbers{display:flex;gap:28px;flex-wrap:wrap}
 .numbers div{font-size:14px;color:var(--soft);max-width:260px}
 .numbers b{display:block;font-size:30px;line-height:1.1;color:var(--ink)}
+.spot{position:absolute;border:2px solid var(--mark);pointer-events:none}
+#why{list-style:none;padding:0;margin-top:8px;display:grid;gap:4px}#why button{width:100%;height:auto;padding:9px 14px;text-align:left;line-height:1.35}
 #six{display:grid;align-items:start;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 #six button{padding:0;height:auto;text-align:left;background:none;color:var(--soft);font-size:14px;line-height:1.3;border-radius:0}
 #six img{width:100%;display:block;aspect-ratio:16/9;outline:3px solid transparent;margin-bottom:5px}
@@ -54,22 +56,25 @@ ul{margin:0;padding-left:20px;max-width:75ch;color:var(--soft)}
 <div class="under" style="margin-top:12px"><div class="numbers" id="numbers"></div><div class="tools" id="against"></div></div>
 </section>
 <section><div id="six"></div></section>
-<section><h2>What isn't in either picture</h2>
+<section><h2>Where this pair differs, and why</h2>
+<p>A tool marked the spots of this pair that differ most, and each was looked at in full size. Tap one to see where it is.</p>
+<ul id="why"></ul>
+<h2>What isn't in either picture</h2>
 <ul id="without"></ul>
-<h2>What ours is known to get wrong</h2>
-<ul id="known"></ul>
 <h2>How a pair is made</h2>
 <p>The game stops. Roblox writes down where every part, bone and light stands, and its picture is taken. It is asked again afterwards, and nothing may have moved. Our tool then draws that list and never sees this picture. The sky, the materials and the shapes come from our own files, and how light falls was learned beforehand from pictures of test cards.</p>
 </section>
 <script>{
 const $=id=>document.getElementById(id),stage=$('stage'),real=$('real'),ours=$('ours'),pull=$('pull');
-let all,game,view=0,from,how='pull',full=false,at=.5,x=0,y=0,blink,asked=0;
+let all,game,shown=null,view=0,from,how='pull',full=false,at=.5,x=0,y=0,blink,asked=0;
 const pair=()=>all.pairs.find(p=>p.game===game&&p.from===from&&p.view===view+1);
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
 function lay(){
   const w=stage.clientWidth,h=stage.clientHeight,big=full?all.wide/devicePixelRatio:w,tall=big*all.tall/all.wide;
   x=Math.min(0,Math.max(w-big,x));y=Math.min(0,Math.max(h-tall,y));
   for(const i of[real,ours]){i.style.width=big+'px';i.style.height=tall+'px';i.style.transform=`translate(${x}px,${y}px)`;}
+  for(const b of stage.querySelectorAll('.spot'))b.remove();
+  for(const[sx,sy,sw,c]of(pair()||{}).spots||[])if(c===shown){const b=document.createElement('div'),k=big/all.wide;b.className='spot';b.style.left=x+(sx-sw/2)*k+'px';b.style.top=y+(sy-sw/2)*k+'px';b.style.width=b.style.height=sw*k+'px';stage.append(b)}
   const cut=Math.max(0,at*w-x);
   ours.style.clipPath=how==='pull'?`inset(0 0 0 ${cut}px)`:'none';
   $('line').style.left=at*100+'%';$('line').hidden=how!=='pull';
@@ -87,6 +92,7 @@ function draw(){
   $('against').hidden=all.from.length<2;$('against').replaceChildren(...all.from.map(f=>{const b=document.createElement('button');b.textContent='Beside '+f.name;b.disabled=!all.pairs.some(p=>p.game===game&&p.from===f.id);press(b,from===f.id);b.onclick=()=>{from=f.id;show()};return b}));
   const p=pair();
   $('numbers').replaceChildren(...(p?[[p.off.toFixed(1)+' %','off in the mean, dot by dot'],[p.seen.toFixed(1)+' %','of the dots are off by more than a tenth']]:[]).map(([n,t])=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=n;d.append(b,t);return d}));
+  $('why').replaceChildren(...[...new Set([...(p&&p.lacks||[]),...(p&&p.spots||[]).map(s=>s[3])])].map(t=>{const l=document.createElement('li'),b=document.createElement('button'),n=p.spots.filter(s=>s[3]===t).length;b.textContent=t+(n?` · ${n} ${n>1?'spots':'spot'}`:' · not drawn');b.disabled=!n;press(b,shown===t);b.onclick=()=>{shown=shown===t?null:t;draw();if(shown)stage.scrollIntoView({block:'nearest'})};l.append(b);return l}));
   $('six').replaceChildren(...all.games.find(g=>g.id===game).views.map((t,k)=>{const b=document.createElement('button'),i=document.createElement('img'),q=all.pairs.find(p=>p.game===game&&p.from===from&&p.view===k+1);i.alt='';if(q)i.src=q.small;b.append(i,t+(q?` · ${q.off.toFixed(1)} %`:''));b.disabled=!q;press(b,k===view);b.onclick=()=>{view=k;show()};return b}));
   lay();
 }
@@ -114,5 +120,5 @@ function moved(e){
 pull.oninput=()=>{at=pull.value/1000;lay()};
 addEventListener('keydown',e=>{if(e.target===pull||!all)return;const n={ArrowRight:1,ArrowLeft:-1}[e.key];if(n){const k=view+n;if(k>=0&&k<6){view=k;show()}}});
 const wide=new ResizeObserver(()=>all&&lay());wide.observe(stage);
-fetch('pairs.json').then(r=>r.json()).then(d=>{all=d;game=all.pairs[0].game;from=all.pairs[0].from;$('said').textContent=all.said;for(const w of ['without','known'])$(w).replaceChildren(...all[w].map(t=>{const l=document.createElement('li');l.textContent=t;return l}));show()}).catch(()=>{$('wait').textContent='The list of pictures could not be loaded.'});
+fetch('pairs.json').then(r=>r.json()).then(d=>{all=d;game=all.pairs[0].game;from=all.pairs[0].from;$('said').textContent=all.said;$('without').replaceChildren(...all.without.map(t=>{const l=document.createElement('li');l.textContent=t;return l}));show()}).catch(()=>{$('wait').textContent='The list of pictures could not be loaded.'});
 }</script></body></html>
