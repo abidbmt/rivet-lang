@@ -509,14 +509,15 @@ fn read_line(line: &str, s: &mut Scene) {
         }
         "+" => {
             s.moved.insert(f[1].into());
+            let shape = if f[7].is_empty() { f[6] } else { f[7] };
             s.parts.insert(
                 f[1].into(),
                 Part {
                     placed: placed(f[2]),
-                    size: three(&numbers(f[3])),
+                    size: round(shape, three(&numbers(f[3]))),
                     color: three(&numbers(f[4])),
                     clear: f[5].parse().unwrap_or(0.),
-                    shape: (if f[7].is_empty() { f[6] } else { f[7] }).into(),
+                    shape: shape.into(),
                     material: f[8].into(),
                     casts: f[10] != "0",
                     variant: f.get(11).copied().unwrap_or("").into(),
@@ -593,6 +594,16 @@ fn read_line(line: &str, s: &mut Scene) {
 }
 
 /// From how a colour is written to how much light it is. Roblox takes its square.
+/// Roblox shows a ball as large as its shortest side, and a cylinder as thick as its thinner one. Only a `SpecialMesh` can be
+/// a `Sphere` that is longer than wide. The red band on the medic's helmet was made uneven, and there it hardly shows.
+fn round(shape: &str, size: Vec3) -> Vec3 {
+    match shape {
+        "Ball" => Vec3::splat(size.min_element()),
+        "Cylinder" => Vec3::new(size.x, size.y.min(size.z), size.y.min(size.z)),
+        _ => size,
+    }
+}
+
 pub fn linear(c: Vec3) -> Vec3 {
     c * c
 }
@@ -619,6 +630,14 @@ mod tests {
         let one = made(&["M", "made|2", &worn, "like|1", "100 1 100"]);
         let up = one.corners[0].up;
         assert!((up - Vec3::new(0.1, 1., 0.).normalize()).length() < 1e-5);
+    }
+
+    #[test]
+    fn an_uneven_cylinder_is_as_thick_as_its_thinner_side() {
+        let uneven = Vec3::new(0.11, 0.96, 1.12);
+        assert_eq!(round("Cylinder", uneven), Vec3::new(0.11, 0.96, 0.96));
+        assert_eq!(round("Ball", uneven), Vec3::splat(0.11));
+        assert_eq!(round("Sphere", uneven), uneven);
     }
 
     #[test]
