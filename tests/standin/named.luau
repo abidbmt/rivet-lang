@@ -1,0 +1,99 @@
+-- What a script gets for the name of each service, and of what is none: Roblox keeps many of them for itself.
+local function said(f: any): string
+	local ok, v = pcall(f)
+	if not ok then
+		v = tostring(v)
+		return if string.find(v, "is not a valid Service name", 1, true) then "no name" elseif string.find(v, "is not a valid member of", 1, true) then "no member" else v
+	end
+	return if v == nil then "nil" else `{v.ClassName}:{v.Name}`
+end
+local function named(name: string): string
+	local first = said(function() return (game :: any):FindService(name) end)
+	local got = said(function() return (game :: any):GetService(name) end)
+	return `{first} | {got} | {said(function() return (game :: any):FindService(name) end)} | {said(function() return (game :: any)[name] end)}`
+end
+for name in string.gmatch([[
+AccountService AchievementService ActivityHistoryEventService AdService AnalyticsService
+AnimatedImageService AnimationClipProvider AnimationFromVideoCreatorService
+AnimationFromVideoCreatorStudioService AnnotationsService AppAgeSignalsService
+AppLifecycleObserverService AppRatingPromptService AppStorageService AppUpdateService AssetCounterService
+AssetDeliveryProxy AssetImportService AssetManagerService AssetQualityService AssetService
+AudioFocusService AuroraScript AuroraScriptService AuroraService AuthService AvatarChatService
+AvatarCreationService AvatarEditorService AvatarImportService AvatarSettings BackendReplicatedStorage
+BackendServerScriptService BackendServerStorage BadgeService BranchService BrowserService
+BugReporterService CSGDictionaryService CacheableContentProvider CallingService CalloutService
+CaptureService ChangeHistoryService ChangeHistoryStreamingService Chat ClientStorageService
+CloudCRUDService CloudClientService CloudExecutionService ClusterPacketCache CollaboratorsService
+CollectionService CommerceService ComputeFunctionEditingService ComputeFunctionService ConfigService
+ConfigureServerService ConnectivityService ContentProvider ContextActionService ControllerService
+CookiesService CoreGui CoreGuiConfiguration CorePackages CoreScriptDebuggingManagerHelper
+CoreScriptSyncService CreationDBService CreatorStoreService CrossDMCommandService
+CrossDMScriptChangeListener DataModelChangeLogService DataStoreService Debris DebugSettings
+DebuggablePluginWatcher DebuggerConnectionManager DebuggerManager DebuggerUIService
+DeferredAssetManagerService DesignFoundationsService DeviceDisplayService DeviceIdService DraftsService
+DraggerService EditableService EditorSourceService EncodingService EventIngestService ExampleV2Service
+ExperienceAuthService ExperienceNotificationService ExperienceService ExperienceStateCaptureService
+ExperienceStateRecordingService ExplorerServiceVisibilityService ExternalIdentityService
+FaceAnimatorService FacialAgeEstimationService FacialAnimationRecordingService
+FacialAnimationStreamingServiceV2 FeatureMatchingService FeatureRestrictionManager FileManagerService
+FilePickerService FileSyncReplicationService FlagStandService FlyweightService FriendService
+FriendsCallingService GameDownloaderService GamePassService GameSettings GamepadService GenerationService
+GenericChallengeService Geometry GeometryService GongService GroupService GuiService GuidRegistryService
+HSRDataContentProvider HapticService HarmonyService HeapProfilerService HeatmapQueryService
+HeatmapService HeightmapImporterService HiddenPlayerService Hopper HttpRbxApiService HttpService
+ILegacyStudioBridge IXPService ImageScreenCaptureService IncrementalPatchBuilder InputDebugService
+InputReplayService InsertService InstanceExtensionsService InstanceFileSyncService
+InstanceRegistryService IntegrityService IntentService InternalMessagingService
+InternalMessagingServiceVerifier InternalSyncService JointsService KeyboardService
+KeyframeSequenceProvider LanguageService LegacyStudioBridge Lighting LinkedInstanceService LinkingService
+LiveScriptingService LiveSyncService LoadedFileService LocalStorageService LocalizationService
+LodDataService LogReporterService LogService LoginService LuaSettings LuaWebService LuauExpressionService
+LuauScriptAnalyzerService MLModelDeliveryService MLService MarketplaceService MatchmakingService
+MaterialGenerationService MaterialService MemStorageService MemoryStoreService MeshContentProvider
+MessageBusService MessagingService MetaBreakpointManager MicroProfilerService ModelInfoService
+ModerationService MomentsService MouseService NavigationService NetworkClient NetworkServer
+NetworkSettings NonReplicatedCSGDictionaryService NotificationService OmniRecommendationsService
+OpenCloudService PackageService PackageUIService Packages PartyEmulatorService PatchBundlerFileWatch
+PathfindingService PerformanceControlService PermissionsService PhysicsService PhysicsSettings
+PinShortcutService PlaceAssetIdsService PlaceSettings PlaceStatsService PlacesService
+PlatformCloudStorageService PlatformFriendsService PlatformLibraries Player PlayerDataService
+PlayerEmulatorService PlayerHydrationService PlayerViewService Players PluginConnectionService
+PluginDebugService PluginGuiService PluginManagementService PluginPolicyService PluginService
+PointsService PolicyService PopLatencyService Preloaded ProceduralBehaviorSchedulerService
+ProcessInstancePhysicsService ProjectService ProximityPromptService PublishService QueueService
+RbxAnalyticsService RecommendationService ReflectionService RemoteCommandService RemoteCursorService
+RemoteDebuggerServer RenderSettings ReplicatedFirst ReplicatedStorage RequestOrchestratorService
+RibbonNotificationService RobloxPluginGuiService RobloxReplicatedStorage RobloxServerStorage
+RolloutValidationService RomarkRbxAnalyticsService RomarkService RtMessagingService RunService
+RuntimeContentService RuntimeScriptService SafetyService SceneAnalysisService ScriptChangeService
+ScriptCloneWatcher ScriptCloneWatcherHelper ScriptCommitService ScriptContext ScriptDebuggerService
+ScriptDiagnosticsService ScriptEditorService ScriptProfilerService ScriptRegistrationService
+ScriptScannerService ScriptService Selection SelectionHighlightManager SerializationService
+ServerScriptService ServerStorage ServiceVisibilityService SessionCheckService SessionService
+SessionStorage SharedTableRegistry SlimAnimationReplicationService SlimContentProvider SlimDebugSettings
+SlimReplicationService SlimService SmoothVoxelsUpgraderService SocialService SolidModelContentProvider
+SoundService SoundShimService SpawnerService StartPageService StarterGui StarterPack StarterPlayer
+StartupMessageService Stats StopWatchReporter Studio StudioAssetService StudioCameraService
+StudioCaptureService StudioData StudioDeviceEmulatorService StudioDeviceSimulatorService
+StudioPublishService StudioScriptDebugEventListener StudioSdkService StudioService StudioTestService
+StudioUserService StudioWidget StudioWidgetsService StylingService SystemThemeService TaskScheduler
+TeamCreateData TeamCreatePublishService TeamCreateService Teams TelemetryService TeleportService
+TemporaryCageMeshProvider TemporaryScriptService TestCoordinatorService TestService TextBoxService
+TextChatService TextService TextureGenerationService ThirdPartyUserService TimerService
+ToastNotificationService TouchInputService TraceRouteService TracerService TutorialService TweenService
+UGCAvatarService UGCValidationService UIDragDetectorService UniqueIdLookupService UnvalidatedAssetService
+UserGameSettings UserInputService UserService UserStorageService VRService VRStatusService
+VersionControlService VideoCaptureService VideoScreenCaptureService VideoService VirtualFileSystem
+VirtualInputManager VirtualUser VisibilityCheckDispatcher Visit VisualizationModeService
+VoiceChatInternal VoiceChatService WebSocketService WebViewService WindowProtocolService Workspace
+WrapContentProvider
+]], "%S+") do ask(name, function() return named(name) end) end
+for name in string.gmatch([[
+Anchored Size Name Parent Changed GetService Kick LoadCharacter LevelOfDetail AttributesSerialize Tags Character PrimaryPart isA clone
+OnInvoke KeyCode CoreGuiType Font RunContext Plastic Neon White Legacy Automatic Part Folder Model Instance BasePart Camera Terrain
+Backpack Plugin CoreScript string number bool boolean int int64 float double null nil function table thread buffer Tuple Array Dictionary Map
+Variant Content ContentId Signal Vector2 Vector3 CFrame Color3 UDim UDim2 Rect BrickColor Object Ray Region3 NumberRange NumberSequence ColorSequence
+PhysicalProperties DateTime RaycastParams RaycastResult OverlapParams TweenInfo Axes Faces Random void Objects EnumItem Enums Enum userdata vector math print game shared
+script settings stats time type typeof x X part folder roblox true false a tostring runService httpservice task wait os debug require
+Nope Playerz DataStore Http Sound Sounds Team Script Scripts Workspaces workspace Remote Position position Health health Value value
+]], "%S+") do ask(`word {name}`, function() return named(name) end) end

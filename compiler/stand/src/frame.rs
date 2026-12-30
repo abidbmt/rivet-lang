@@ -12,6 +12,8 @@ pub type Vector = [f32; 3];
 pub struct Frame(pub [f32; 12]);
 
 const NONE: Vector = [0.0; 3];
+/// How far a part and an Attachment let a frame be `bent`: 1e-5 and the last digit of it (`tests/standin/pivots.luau`).
+const STRAIGHT: f64 = 1.05e-5;
 
 pub fn zip(a: Vector, b: Vector, f: fn(f32, f32) -> f32) -> Vector {
     [f(a[0], b[0]), f(a[1], b[1]), f(a[2], b[2])]
@@ -223,7 +225,8 @@ impl Frame {
         let s = if (j + 3 - i) % 3 == 1 { 1.0 } else { -1.0 };
         let at = |row: usize, column: usize| self.matrix()[row * 3 + column];
         let mut out = NONE;
-        let middle = s * at(i, k);
+        // One that is no number counts as a quarter turn too.
+        let middle = Some(s * at(i, k)).filter(|m| !m.is_nan()).unwrap_or(s);
         // Within seven float steps of 1 Roblox takes it for a quarter turn (Studio 0.751).
         if middle.abs() > 1.0 - 8.0 / 16_777_216.0 {
             let high = middle > 0.0;
@@ -327,6 +330,64 @@ impl Frame {
         let y = unit(sub(y, by(x, dot(x, y))));
         let z = unit(sub(z, add(by(x, dot(x, z)), by(y, dot(y, z)))));
         Frame::by_axes(self.place(), x, y, z)
+    }
+    /// What a part keeps of it: one that is stretched or bent straightened, and none that can't be.
+    pub fn for_part(&self) -> Frame {
+        if self.bent() <= STRAIGHT {
+            return *self;
+        }
+        let f = self.orthonormal();
+        if f.0[3..].iter().any(|n| n.is_nan()) {
+            Frame::at(self.place())
+        } else {
+            f
+        }
+    }
+    /// What a joint keeps: it is stricter, and takes nothing that is no number or without end.
+    pub fn for_joint(&self) -> Frame {
+        if self.0.iter().any(|n| !n.is_finite()) {
+            Frame::at(NONE)
+        } else if self.bent() <= 5.04e-7 {
+            *self
+        } else {
+            self.orthonormal()
+        }
+    }
+    /// What an Attachment keeps: its place and two axes, each for itself. An axis with next to no length stays the one it had,
+    /// and so does one that is the same but for the sign of a zero. The third follows from them, so nothing in it is mirrored.
+    pub fn for_attachment(&self, old: &Frame) -> Frame {
+        // One that is no number has no length to measure: it stays as it is.
+        let long = |v: Vector, old: Vector| {
+            let length = dot(v, v).sqrt();
+            let v = if length < 1e-4 {
+                unit(old)
+            } else if length.is_nan() {
+                v
+            } else {
+                unit(v)
+            };
+            if v == old { old } else { v }
+        };
+        let x = long(self.axis(0), old.axis(0));
+        let square = |y: Vector| sub(y, by(x, dot(x, y)));
+        let short = |y: Vector| dot(y, y).sqrt() < 1e-4;
+        // Where the new x leaves the old y. One that x now lies on goes a quarter turn with it, about the old z.
+        let left = square(old.axis(1));
+        let left = if x == old.axis(0) {
+            old.axis(1)
+        } else if short(left) {
+            unit(add(cross(old.axis(2), x), [0.0; 3]))
+        } else {
+            unit(left)
+        };
+        let y = square(self.axis(1));
+        let y = if short(y) { left } else { long(y, left) };
+        let place = if self.place() == old.place() {
+            old.place()
+        } else {
+            self.place()
+        };
+        Frame::by_axes(place, x, y, cross(x, y))
     }
     /// How far its axes are from being one long and square to each other.
     pub fn bent(&self) -> f64 {

@@ -1,114 +1,74 @@
-What r-engine's questions (`outside.py`) find otherwise on the stand-in than in Studio: the file, how the answer begins (* for all of the file) and why.
+What r-engine's questions (`outside.py`) find otherwise on the stand-in than on Roblox: the file, which answers and why. Which answers is how
+Roblox's answer begins, or `Roblox's => ours`, both as one pattern that must fit all of the line. Every reason was looked at with the server's own answers.
 Before a line is added: which fault of ours could this difference hide?
 
-service_access :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-service_names :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-service_names_newer :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-service_access_unrecorded :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-stores_sync :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-core_services :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-core_services_sync :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-identity_four :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-global_settings :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-docs_lighting :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-docs_lighting_conflict :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-starting_tree :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-starting_terrain :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-terrain_material_colors :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-studio_terrain_slots :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-starting_place :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-docs_unpublished_place :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-studio_close_data_model :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-readonly_properties :: service Terrain.Decoration :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-loadstring :: * :: the test place: its own number, services, stores, sky, ground and colors, not those of a new place in Studio
-data_model_write_price :: * :: says how long something takes, on whose machine it ran
-name_write_price :: * :: says how long something takes, on whose machine it ran
-numeric_string_price :: * :: says how long something takes, on whose machine it ran
-replicated_dearer_price :: * :: says how long something takes, on whose machine it ran
-replicated_write_price :: * :: says how long something takes, on whose machine it ran
-track_write_price :: * :: says how long something takes, on whose machine it ran
-gui_write_place :: * :: says how long something takes, on whose machine it ran
-buffer_vector_time :: * :: says how long something takes, on whose machine it ran
-audio_mixer :: move :: says how long Roblox's own frames took, or what moved meanwhile
-task_order :: * :: says how long Roblox's own frames took, or what moved meanwhile
-tween :: tween-frames :: says how long Roblox's own frames took, or what moved meanwhile
-tween_order :: * :: says how long Roblox's own frames took, or what moved meanwhile
-lifetime :: debris :: says how long Roblox's own frames took, or what moved meanwhile
-deferred_fanout_rule :: * :: says how long Roblox's own frames took, or what moved meanwhile
-events_fired :: step :: what came before it was refused with "can't say", and this says what followed from it
-localization_templates :: * :: what came before it was refused with "can't say", and this says what followed from it
-unjoin_from_outsiders :: * :: what came before it was refused with "can't say", and this says what followed from it
-world_root_group_args :: model :: what came before it was refused with "can't say", and this says what followed from it
-world_root_group_args :: physics-on-model :: what came before it was refused with "can't say", and this says what followed from it
-capability_0748 :: * :: what came before it was refused with "can't say", and this says what followed from it
-docs_content_provider :: * :: what came before it was refused with "can't say", and this says what followed from it
-docs_social_service :: * :: what came before it was refused with "can't say", and this says what followed from it
-studio_anim_provider_copies :: * :: what came before it was refused with "can't say", and this says what followed from it
-audio_mixer :: play ahead :: what came before it was refused with "can't say", and this says what followed from it
-text_bounds_cloud :: * :: what came before it was refused with "can't say", and this says what followed from it
-text_fit_faces :: * :: what came before it was refused with "can't say", and this says what followed from it
-kept_values :: * :: what came before it was refused with "can't say", and this says what followed from it
-docs_file_mesh :: * :: what came before it was refused with "can't say", and this says what followed from it
-collision_groups :: after-create :: what came before it was refused with "can't say", and this says what followed from it
-sound_group_volume :: * :: what came before it was refused with "can't say", and this says what followed from it
-animation_members :: * :: what came before it was refused with "can't say", and this says what followed from it
-method_capabilities :: * :: what came before it was refused with "can't say", and this says what followed from it
-method_capabilities_four :: * :: what came before it was refused with "can't say", and this says what followed from it
-events_fired :: connect :: no such event here: a game that asks for it stops
-collision_groups :: changed-connect :: no such event here: a game that asks for it stops
-query_args :: * :: the server says what is missing from the first argument on, as ours; Studio on Windows from the last one (asked of both, 2026-12-30)
-collision_group_args :: set- :: the server says what is missing from the first argument on, as ours; Studio on Windows from the last one (asked of both, 2026-12-30)
-collision_group_args :: rename- :: the server says what is missing from the first argument on, as ours; Studio on Windows from the last one (asked of both, 2026-12-30)
-world_root_group_args :: workspace :: the server says what is missing from the first argument on, as ours; Studio on Windows from the last one (asked of both, 2026-12-30)
-tween_args :: create :: the server says what is missing from the first argument on, as ours; Studio on Windows from the last one (asked of both, 2026-12-30)
-encoding :: * :: the server says what is missing from the first argument on, as ours; Studio on Windows from the last one (asked of both, 2026-12-30)
-query_params :: * :: Windows writes `-nan(ind)` for what is no number, and the biggest whole ones otherwise. The server runs on Linux, as ours
-strings :: * :: Windows writes `-nan(ind)` for what is no number, and the biggest whole ones otherwise. The server runs on Linux, as ours
-tween_args :: info :: Windows writes `-nan(ind)` for what is no number, and the biggest whole ones otherwise. The server runs on Linux, as ours
-datatype_errors :: * :: what is a value of its own on Roblox is a table here, and the text of an error says so
-math_classify :: * :: what is a value of its own on Roblox is a table here, and the text of an error says so
-studio_datatype_errors :: * :: what is a value of its own on Roblox is a table here, and the text of an error says so
-studio_enum_names :: * :: what is a value of its own on Roblox is a table here, and the text of an error says so
-proxy_values :: result-writes :: what is a value of its own on Roblox is a table here, and the text of an error says so
-proxy_values :: unknown-write :: what is a value of its own on Roblox is a table here, and the text of an error says so
-proxy_values :: vm-names :: what is a value of its own on Roblox is a table here, and the text of an error says so
-errors :: error enumitem :: what is a value of its own on Roblox is a table here, and the text of an error says so
-instance_handle :: string-format :: what is a value of its own on Roblox is a table here, and the text of an error says so
-instance_handle_args :: * :: what is a value of its own on Roblox is a table here, and the text of an error says so
-object_parameter_casts :: * :: what is a value of its own on Roblox is a table here, and the text of an error says so
-buffer_vector_f32 :: arguments :: what is a value of its own on Roblox is a table here, and the text of an error says so
-method_values :: * :: what is read twice is one object here and two there. Rivet has no `rawequal`
-instance_handle :: get-same :: what is read twice is one object here and two there. Rivet has no `rawequal`
-attribute_tween_info :: * :: what is read twice is one object here and two there. Rivet has no `rawequal`
-cframe_angle_between :: * :: the last digits of a turn that is no turn: a matrix a million million times too small, or two that are nearly one
-cframe_fuzzyeq :: * :: the last digits of a turn that is no turn: a matrix a million million times too small, or two that are nearly one
-axis_angle_small :: * :: the last digits of a turn that is no turn: a matrix a million million times too small, or two that are nearly one
-datatype_edges_more :: quarter :: the last digits of a turn that is no turn: a matrix a million million times too small, or two that are nearly one
-datatype_edges_more :: frommatrix :: the last digits of a turn that is no turn: a matrix a million million times too small, or two that are nearly one
-datatype_edges :: * :: two colors as near as each other to a third: Roblox's order isn't found
-grid_levels :: * :: the order of the found parts across cells of several sizes: the rule isn't found, and Roblox promises none
-grid_walk :: * :: the order of the found parts across cells of several sizes: the rule isn't found, and Roblox promises none
-query_edges :: turned box :: one place of many that are right: where two flat faces meet, any point on both. Roblox's choice isn't found for boxes that are turned to each other
-query_edges :: onto turned :: one place of many that are right: where two flat faces meet, any point on both. Roblox's choice isn't found for boxes that are turned to each other
-query_edges :: sphere :: a ball that only grazes a face, to the last digit
-sound_outside :: * :: a sound whose file doesn't exist: ours has no files, and takes each as there
-capability_property_names :: * :: a method that only Roblox itself may call, by its old name
-lifetime :: weak :: what is freed is Luau's own business, and here it is a table more
-engine_functions_environment :: * :: nothing on ours is written in C where Roblox's is, so its place in the code is told
-docs_debug :: * :: nothing on ours is written in C where Roblox's is, so its place in the code is told
-float_flush :: * :: Linux' own `ldexp` works out a number too small for its usual form as 0 too
-studio_float_flush :: * :: Linux' own `ldexp` works out a number too small for its usual form as 0 too
-luau_749 :: * :: our Luau says it in newer words
-studio_lib_errors :: * :: our Luau says it in newer words
-studio_lighting_time :: * :: our Luau says it in newer words
-errors :: xpcall-traceback :: a file of questions has a start of its own above it
-errors :: traceback :: a file of questions has a start of its own above it
-values :: typeof-noarg :: known, and too small to mend: nobody writes it
-camelcase :: * :: known, and too small to mend: nobody writes it
-property_types :: * :: known, and too small to mend: nobody writes it
-instance_new_refusals :: * :: known, and too small to mend: nobody writes it
-memory_category :: * :: known, and too small to mend: nobody writes it
-capability_properties :: * :: known, and too small to mend: nobody writes it
-datatype_edges_more :: content-object-none :: known, and too small to mend: nobody writes it
-docs_instance_attributes :: * :: the server takes 50 characters, as ours; Studio takes 100 (asked of both, 2026-12-30)
-instance_name_length :: * :: the server takes 50 characters, as ours; Studio takes 100 (asked of both, 2026-12-30)
+attribute_tween_info :: StyleSheet list :: a TweenInfo read twice from an attribute is one here, and two on Roblox
+attribute_tween_info :: Folder list :: a TweenInfo read twice from an attribute is one here, and two on Roblox
+audio_mixer :: moved 8 times :: sound comes in whole blocks in Roblox, here it moves on with each frame
+audio_mixer :: moves within a frame :: sound comes in whole blocks in Roblox, here it moves on with each frame
+bulk_move_args :: bulk  :: Studio on Windows looks at the last argument first, the server at the first (`reset` asks the server)
+capability_property_names :: Chat.LoadDefaultChat reset :: a task has the rights of Open Cloud, a script in a game hasn't
+capability_property_names :: Lighting.LightingStyle reset :: a task has the rights of Open Cloud, a script in a game hasn't
+capability_property_names :: LoadDefaultChat table :: a task has the rights of Open Cloud, a script in a game hasn't
+chunk_sharing :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+chunknames :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+collision_groups :: after-create :: CreateCollisionGroup, which the stand-in says it lacks, made one more before
+core_services :: (\w+) get .* => \1 get-error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+data_model_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+datatype_edges :: brickcolor-(tie|view) (\d+) .* => brickcolor-\1 \2 .* :: of two BrickColors that are equally near Roblox takes one by a rule that isn't known
+datatype_errors :: (method (Vector2|CFrame)[.:](Cross|Lerp) \| )none error Argument [23] missing or nil .* => \1none error Argument [12] missing or nil .* :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
+datatype_errors :: member CFrame :: a CFrame's numbers can be read by their place here, where Roblox has none and Rivet refuses it
+docs_lighting :: (changed-[\w.-]+) .* => \1 error no LightingChanged :: LightingChanged, which the stand-in says it never fires
+docs_lighting :: default-EnvironmentSpecularScale :: the place's own setting: ours are those that Rivet writes into a game's place
+docs_lighting_conflict :: default-Ambient :: the place's own setting: ours are those that Rivet writes into a game's place
+docs_lighting_conflict :: default-OutdoorAmbient :: the place's own setting: ours are those that Rivet writes into a game's place
+docs_lighting_conflict :: default-GlobalShadows :: the place's own setting: ours are those that Rivet writes into a game's place
+docs_lighting_conflict :: (set-\w+ \w+) .* => \1 error The current thread cannot write '\w+' \(lacking capability PluginOrOpenCloud\) :: a task has the rights of Open Cloud, a script in a game hasn't
+engine_functions_require :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+errors :: ((xpcall-)?traceback(-\w+)? .*) / @0 => \1 :: Studio's own caller stands at the end, which the server's traceback hasn't (`miscalled` asks the server)
+errors :: getfenv ok :: a file of questions lies in no script: a task's `script` is nil too
+errors :: globals shared= :: a file of questions lies in no script: a task's `script` is nil too
+events_fired :: (step [\w-]+ ).*(game|CollectionService|Lighting)\.(ItemChanged|ServiceAdded|TagAdded|TagRemoved|LightingChanged)\(.* => \1.* :: an event of the game itself that the stand-in says it never fires
+gui_members :: voice internal :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+gui_write_place :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+humanoid_walk_reach :: (.*: ).* => \1(\S+ no(, )?)+ :: a Humanoid walks by Roblox's physics, which the stand-in says it lacks: here none arrives
+identity_four :: (write \w+) .* => \1 error The current thread cannot write 'RunContext' \(lacking capability PluginOrOpenCloud\) :: a task has the rights of Open Cloud, a script in a game hasn't
+instance_new_refusals :: (Breakpoint|ExplorerFilter|StudioAttachment|StudioCallout) error The current thread cannot create '\1' \(lacking capability RobloxScript\) => \1 error Unable to create an Instance of type \"\1\" :: Studio has this class, Roblox's server hasn't
+kept_values :: event receivers :: CustomEventReceivers, which the stand-in says it lacks
+lifetime :: weak-values-left :: what nothing holds any more goes later here: Luau clears it away when it needs the room, Roblox more often
+long_frame :: Heartbeat: the clock :: nothing within a minute: the clock moves on by each look at it here, and this file does 500 other things between two looks
+memory_category :: set ok :: a script's own name: a task's is another
+method_capabilities :: (\w+) .* => \1 not made '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+method_capabilities_four :: (\w+) .* => \1 not made '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+method_capabilities_internal :: (\w+) .* => \1 not made '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+method_values :: (same [\w.]+ (self|other)) false false function => \1 true true function :: a method read twice from a value is one function here, and two on Roblox (`bent` asks the server)
+name_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+numeric_string_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+parent_locks :: (\w+) \| .* => \1 get error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+parent_locks :: ScriptService | :: ScriptService is a ScriptService in Studio and a bare Instance for a script on the server (`named`)
+parent_locks_internal :: (\w+) \| .* => \1 get error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+readonly_properties :: service Terrain.Decoration :: the place's own setting: ours are those that Rivet writes into a game's place
+replicated_dearer_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+replicated_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+require_alias_configs :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+require_alias_values :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+require_aliases :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+script_editor :: service Instance :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+script_env :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
+service_access :: (\w+) \| .* => \1 \| .* :: which services there are: Studio has others than Roblox's server, and ours are the server's (`named` asks it for every name)
+sound_outside :: none in the workspace .* => none in the workspace .* :: a sound whose file is nowhere never moves on in Roblox; the stand-in, which fetches no files, takes each for one that is there
+starting_tree :: services  :: all services that are there, in one list: the server has others than Studio (`services` asks it)
+starting_tree :: GuiService {ScreenshotHud :: only a player's machine and Studio have a ScreenshotHud
+starting_tree :: whichisa ScreenshotHud :: only a player's machine and Studio have a ScreenshotHud
+starting_tree :: whichisa StatsItem :: only a player's machine and Studio have StatsItems
+stores_sync :: (Get\w+DataStore|GetDataStore) .* error You must publish this place to the web to access DataStore\. => .* :: Studio's place was never put on Roblox, ours was: there are no stores in such a one
+stores_sync :: ratelimit :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
+stores_sync :: same store :: Studio's place was never put on Roblox, ours was: there are no stores in such a one
+studio_anim_limits :: far picked :: a step before stopped at what the stand-in says it lacks, so the random numbers go on elsewhere
+studio_anim_provider_copies :: asset KeyframeSequenceProvider destroyed :: GetKeyframeSequenceAsync and GetAnimationClipAsync, which the stand-in says it lacks
+studio_model_mesh_decal_edges :: union-performance :: a task has the rights of Open Cloud, a script in a game hasn't
+studio_service_members :: service:  :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+track_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+unjoin_from_outsiders :: order \{.*\} (removing|events) -> .* => order \{.*\} \1 -> .* :: Workspace:UnjoinFromOutsiders, which the stand-in says it lacks, did it before
+vm_split :: DeepCall :: Roblox's server refuses an attribute's text of more than 50 letters (`texts` asks it), Studio takes it
+yield_refused_require :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't

@@ -10,8 +10,14 @@ return function(I)
 	local QUOTED = " Axes BrickColor ColorSequence ColorSequenceKeypoint Faces Font NumberRange NumberSequence NumberSequenceKeypoint PathWaypoint PhysicalProperties RaycastResult Rect TweenInfo UDim Vector3int16 "
 
 	-- Asked for what it hasn't got: either Roblox has it, and this server not yet, or nobody has.
+	-- What is asked for by a name is asked for by a text, or by a number that is taken for one.
+	function T.named(k: any)
+		if type(k) ~= "string" and type(k) ~= "number" then
+			fail(`invalid argument #2 (string expected, got {I.typeof(k)})`)
+		end
+	end
 	function T.no_member(name: string, k: any): never
-		if type(k) == "number" and (name == "RBXScriptSignal" or string.find(QUOTED, ` {name} `, 1, true)) then
+		if type(k) == "number" and (name == "RBXScriptSignal" or name == "RBXScriptConnection" or string.find(QUOTED, ` {name} `, 1, true)) then
 			k = tostring(k)
 		elseif type(k) ~= "string" then
 			fail(`invalid argument #2 (string expected, got {I.typeof(k)})`)
@@ -117,7 +123,9 @@ return function(I)
 			return if I.typeof(v) == "EnumItem" and tostring(v.EnumType) == enum then v else T.cast(enum, v, place)
 		end
 		local kind = T.kind(v)
-		if want == "bool" and kind == "double" then
+		if want == "buffer" and kind ~= "buffer" then
+			fail(`Argument {place} missing or nil`)
+		elseif want == "bool" and kind == "double" then
 			return v ~= 0
 		elseif want == "bool" and kind == "string" and (string.lower(v) == "true" or string.lower(v) == "false") then
 			return string.lower(v) == "true"
@@ -126,13 +134,19 @@ return function(I)
 		elseif want == "Dictionary" and kind == "Array" and next(v) == nil then
 			return v
 		elseif want == "Instances" then
-			if type(v) ~= "table" then
-				fail(`Expected table argument, got {I.typeof(v)}`)
+			if I.typeof(v) ~= "table" then
+				fail(`Expected table argument, got {if type(v) == "table" then "userdata" else type(v)}`)
 			end
 			for _, i in ipairs(v) do
 				T.take("Object", i, place)
 			end
 			return v
+		elseif want == "Color3" and kind == "string" and string.find(v, "%d") then
+			local r, g, b = string.match(v, "^([%d%.%-]+), ([%d%.%-]+), ([%d%.%-]+)$")
+			if r == nil then
+				gap("can't make a `Color3` of this text")
+			end
+			return I.S.Color3.new(tonumber(r), tonumber(g), tonumber(b))
 		elseif want == "TweenInfo" and kind == "string" then
 			gap("can't make a `TweenInfo` of a text")
 		elseif (want == "Content" or want == "ContentId") and (kind == "string" or kind == "Content") then
@@ -179,11 +193,24 @@ return function(I)
 		return if table.isfrozen(v) then table.freeze(own) else own
 	end
 
+	-- These look for a method by its name, and say that they have no such member where something else is called as one
+	-- (`part:Touched()`, `v:X()`; `luau.patch`). Others have it called, as Luau does.
+	local ASKED_BY_NAME = {}
+	for _, name in { "RBXScriptSignal", "Vector2", "CFrame", "UDim2", "Ray", "Region3", "DateTime", "RaycastParams", "OverlapParams", "Color3", "Content", "Random" } do
+		ASKED_BY_NAME[name] = function(_, member: string)
+			fail(`{member} is not a valid member of {name}`)
+		end
+	end
 	-- A type's metatable, for one that can be neither added nor called. What it can do is set on it afterwards.
 	function T.misused(m: any, name: string)
 		for event, called in SUMS do
 			m[event] = function(a, b)
 				local x, y = I.typeof(a), I.typeof(b)
+				-- An Instance has no sums of its own, so Luau asks the other side.
+				local other = if x == name and x ~= y and (type(b) == "table" or y == "CFrame") then getmetatable(b) else nil
+				if other ~= nil and rawget(other, "rivet_own") then
+					return other[event](a, b)
+				end
 				fail(`attempt to perform arithmetic ({called}) on {if event == "__unm" or x == y then x else `{x} and {y}`}`)
 			end
 		end
@@ -195,6 +222,7 @@ return function(I)
 		m.__concat = function(a, b)
 			fail(`attempt to concatenate {I.typeof(a)} with {I.typeof(b)}`)
 		end
+		m.rivet_miscalled = ASKED_BY_NAME[name]
 		m.__call = function()
 			fail(`attempt to call a {name} value`)
 		end
@@ -213,8 +241,13 @@ return function(I)
 		m.__index = m
 		T.fresh[m] = name ~= "EnumItem" and name ~= "Enum" and name ~= "Random" or nil
 		m.__newindex = function(v, k)
-			local all = I.types[name]
-			if all == nil or string.find(all, ` {k} `, 1, true) == nil then
+			if type(k) ~= "string" and type(k) ~= "number" then
+				fail(`invalid argument #2 (string expected, got {I.typeof(k)})`)
+			end
+			-- `x` is `X`, and a method can't be written at all.
+			local all, big = I.types[name] or "", string.gsub(tostring(k), "^%l", string.upper)
+			local has = string.find(all, ` {k} `, 1, true) ~= nil or string.find(all, ` {big} `, 1, true) ~= nil
+			if not has or type(select(2, pcall(function() return v[k] end))) == "function" then
 				fail(`{k} is not a valid member of {name}`)
 			end
 			fail(`{k} member of {name} is read-only and cannot be assigned to`)
@@ -226,6 +259,39 @@ return function(I)
 	function T.takes(place: number, v: any, name: string)
 		if I.typeof(v) ~= name then
 			fail(`invalid argument #{place} ({name} expected, got {I.typeof(v)})`)
+		end
+	end
+
+	-- What a method of a Vector3, a Vector2 or a CFrame is given, itself first: each of the kind it takes, and none left out.
+	-- The last kind stands for all that follow, unless `most` says how many are looked at.
+	-- The method's name, which Roblox leaves out where it was called as `value:method()`.
+	function T.to(method: string): string
+		return if I.by_colon() then "" else ` to '{method}'`
+	end
+	function T.given(method: string, kinds: { string }, most: number?, ...)
+		local count = select("#", ...)
+		for n = 1, math.max(#kinds, if most ~= nil then 0 else count) do
+			local kind = kinds[math.min(n, #kinds)]
+			local v = select(n, ...)
+			if n <= count and (I.typeof(v) == kind or kind == "number" and type(v) == "string" and tonumber(v) ~= nil) then
+				continue
+			end
+			local to = if I.by_colon() then "" else ` to '{method}'`
+			if n > count then
+				fail(`missing argument #{n}{to} ({kind} expected)`)
+			end
+			fail(`invalid argument #{n}{to} ({kind} expected, got {I.typeof(v)})`)
+		end
+	end
+
+	-- And one that Roblox asks for in its older way, `Lerp` of a CFrame or a Vector2 and `Inverse`.
+	function T.given_cast(kinds: { string }, ...)
+		for n, kind in kinds do
+			local v = select(n, ...)
+			if n > select("#", ...) or v == nil then
+				fail(`Argument {n} missing or nil`)
+			end
+			T.take(kind, v, n)
 		end
 	end
 
@@ -322,7 +388,9 @@ return function(I)
 		end
 		m.__newindex = function(p, k, v)
 			local kept = rawget(p, "kept")
-			if LISTS[k] then
+			if type(k) ~= "string" and type(k) ~= "number" then
+				fail(`invalid argument #2 (string expected, got {I.typeof(k)})`)
+			elseif LISTS[k] then
 				if v ~= nil or k == "FilterDescendantsInstances" then
 					kept[k] = {}
 					-- The list that is set is one deeper than the table that `AddToFilter` is given.

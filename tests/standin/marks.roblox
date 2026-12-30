@@ -1,0 +1,324 @@
+text 1.1 = BB | &#66;&#x42;
+text 1.2 = Jx | &#x4a;x
+text 1.3 = as it was written | &#X42;
+text 1.4 = as it was written | &#x;
+text 1.5 = as it was written | &#;
+text 1.6 = as it was written | &#xZZ;
+text 1.7 = \210 | &#1234567890;
+text 1.8 = \172 | &#8364;
+text 1.9 = \172 | &#x20AC;
+text 1.10 = as it was written | &nbsp;
+text 1.11 = as it was written | &copy;
+text 1.12 = as it was written | &lt
+text 1.13 = as it was written | &LT;
+text 1.14 = A | <stroke color="#000" thickness="2">A</stroke>
+text 1.15 = A | <stroke>A</stroke>
+text 1.16 = as it was written | <stroke thickness="x">A</stroke>
+text 1.17 = as it was written | <stroke color="red">A</stroke>
+text 1.18 = A | <stroke joins="miter" transparency="0.5" sizing="fixed">A</stroke>
+text 1.19 = A | <mark color="#FF0">A</mark>
+text 1.20 = A | <mark>A</mark>
+text 1.21 = as it was written | <mark color="red">A</mark>
+text 1.22 = A | <mark color="#FF0000" transparency="0.5">A</mark>
+text 1.23 = A | <mark color="rgb(1,2,3)">A</mark>
+text 1.24 = as it was written | <mark transparency="x">A</mark>
+text 1.25 = as it was written | <font face="Nope">A</font>
+text 1.26 = A | <font face="Arial">A</font>
+text 1.27 = as it was written | <font size="x">A</font>
+text 1.28 = A | <font size="0">A</font>
+text 1.29 = A | <font size="-5">A</font>
+text 1.30 = as it was written | <font size="5.5">A</font>
+text 1.31 = A | <font size="500">A</font>
+text 1.32 = as it was written | <font color="red">A</font>
+text 1.33 = A | <font color="#FF0">A</font>
+text 1.34 = as it was written | <font color="#FF00">A</font>
+text 1.35 = as it was written | <font color="FF0000">A</font>
+text 1.36 = A | <font color="rgb(1,2,3)">A</font>
+text 1.37 = as it was written | <font color="rgb(1,2,300)">A</font>
+text 1.38 = A | <font color="rgb(1, 2, 3)">A</font>
+text 1.39 = A | <font weight="700">A</font>
+text 1.40 = A | <font weight="bold">A</font>
+text 1.41 = as it was written | <font weight="x">A</font>
+text 1.42 = as it was written | <font weight="750">A</font>
+text 1.43 = A | <font transparency="0.5">A</font>
+text 1.44 = as it was written | <font transparency="x">A</font>
+text 1.45 = A | <font transparency="2">A</font>
+text 1.46 = A | <font family="rbxasset://fonts/families/Arimo.json">A</font>
+text 1.47 = A | <font family="x">A</font>
+text 1.48 = A | <font nope="1">A</font>
+text 1.49 = A | <font>A</font>
+text 1.50 = A | <font size='5'>A</font>
+text 1.51 = as it was written | <font size=5>A</font>
+text 1.52 = A | <b x="1">A</b>
+text 1.53 = A | <b >A</b>
+text 1.54 = as it was written | < b>A</b>
+text 1.55 = A | <b>A</b >
+text 1.56 = A | <b/>A
+text 1.57 = as it was written | <br/ >A
+text 1.58 = / A | <br  />A
+text 1.59 = A | <s>A</s>
+text 1.60 = A | <u>A</u>
+text 1.61 = A | <strike>A</strike>
+text 1.62 = A | <strong>A</strong>
+text 1.63 = av | <uppercase>av</uppercase>
+text 1.64 = av | <smallcaps>av</smallcaps>
+text 1.65 = av | <UC>av</UC>
+text 1.66 = A | <sub>A</sub>
+text 1.67 = A | <sup>A</sup>
+text 1.68 = A | <!--x-->A
+text 1.69 = A | <!-- a > b -->A
+text 1.70 = as it was written | <!--x
+text 1.71 = av | <uc>av</uc>
+text 1.72 = A | <b><b>A</b></b>
+text 1.73 = | <b></b>
+text 1.74 = as it was written | A<B
+text 1.75 = A | A<
+text 1.76 = as it was written | <
+text 1.77 = as it was written | <>
+text 1.78 = as it was written | </b>
+text 1.79 = as it was written | <b>A</b></b>
+text 1.80 = A | <gradient>A</gradient>
+text 1.81 = A | <stroke color="#000" foo="1">A</stroke>
+text 1.82 = A | <mark foo="1">A</mark>
+text 1.83 = A | <font size="30" size="20">A</font>
+text 1.84 = A | <a href="x">A</a>
+text 1.85 = A | <img/>A
+text 1.86 = \9A\9 | \9<b>A</b>\9
+text 1.87 = A / B | <b>A / B</b>
+text 1.88 = as it was written | a&b
+text 1.89 = && | &&amp;
+text 1.90 = & | <b>&</b>
+text 1.91 = as it was written | <font face="Nope" size="20">A</font>
+text 1.92 = as it was written | <font face="arial">A</font>
+text 1.93 = as it was written | <font face="">A</font>
+text 1.94 = as it was written | <font size="">A</font>
+text 1.95 = as it was written | <font color="">A</font>
+text 1.96 = as it was written | <b>A</b><font size="x">B</font>
+text 2.1 = as it was written | A<
+text 2.2 = as it was written | <b>A</b><
+text 2.3 = as it was written | <b>A<
+text 2.4 = as it was written | A<b
+text 2.5 = as it was written | x > y
+text 2.6 = as it was written | >
+text 2.7 = | <![CDATA[x]]>
+text 2.8 = A | <?xml?>A
+text 2.9 = A | <?x y?>A
+text 2.10 = as it was written | <!x>A
+text 2.11 = A | <b / >A</b>
+text 2.12 = as it was written | < / b>A</b>
+text 2.13 = as it was written | A<<b>B</b>
+text 2.14 = as it was written | <1>A</1>
+text 2.15 = A | <a1>A</a1>
+text 2.16 = A | <a-b>A</a-b>
+text 2.17 = A | <a_b>A</a_b>
+text 2.18 = A | <a:b>A</a:b>
+text 2.19 = A | <_a>A</_a>
+text 2.20 = A | <a.b>A</a.b>
+text 2.21 = as it was written | <B>A</b>
+text 2.22 = as it was written | <b>A</B>
+text 2.23 = as it was written | <br>
+text 2.24 = A | <BR/>A
+text 2.25 = / A | <br x='1'/>A
+text 2.26 = / A | <br></br>A
+text 2.27 = A | <stroke thickness="2.5">A</stroke>
+text 2.28 = A | <stroke thickness="-1">A</stroke>
+text 2.29 = as it was written | <stroke joins="x">A</stroke>
+text 2.30 = A | <stroke joins="Round">A</stroke>
+text 2.31 = as it was written | <stroke sizing="x">A</stroke>
+text 2.32 = as it was written | <stroke transparency="x">A</stroke>
+text 2.33 = A | <stroke color="rgb(1,2,3)">A</stroke>
+text 2.34 = as it was written | <font size="1e1">A</font>
+text 2.35 = A | <font size=" 5">A</font>
+text 2.36 = A | <font size="5 ">A</font>
+text 2.37 = as it was written | <font size="+5">A</font>
+text 2.38 = as it was written | <font size="0x">A</font>
+text 2.39 = as it was written | <font size="99999999999">A</font>
+text 2.40 = as it was written | <font size="5x">A</font>
+text 2.41 = A | <font weight="Bold">A</font>
+text 2.42 = A | <font weight="heavy">A</font>
+text 2.43 = A | <font weight="thin">A</font>
+text 2.44 = A | <font weight="extralight">A</font>
+text 2.45 = A | <font weight="light">A</font>
+text 2.46 = A | <font weight="regular">A</font>
+text 2.47 = as it was written | <font weight="normal">A</font>
+text 2.48 = A | <font weight="medium">A</font>
+text 2.49 = A | <font weight="semibold">A</font>
+text 2.50 = A | <font weight="extrabold">A</font>
+text 2.51 = as it was written | <font weight="black">A</font>
+text 2.52 = A | <font weight="100">A</font>
+text 2.53 = A | <font weight="900">A</font>
+text 2.54 = as it was written | <font weight="1000">A</font>
+text 2.55 = as it was written | <font weight="0">A</font>
+text 2.56 = as it was written | <font weight="">A</font>
+text 2.57 = A | <font transparency=".5">A</font>
+text 2.58 = A | <font transparency="-1">A</font>
+text 2.59 = A | <font transparency="1e-1">A</font>
+text 2.60 = as it was written | <font transparency="">A</font>
+text 2.61 = as it was written | <font transparency="nan">A</font>
+text 2.62 = A | <font transparency="0.5x">A</font>
+text 2.63 = A | <font color="#ff0000">A</font>
+text 2.64 = as it was written | <font color="#GG0000">A</font>
+text 2.65 = as it was written | <font color="rgb(1,2)">A</font>
+text 2.66 = as it was written | <font color="RGB(1,2,3)">A</font>
+text 2.67 = as it was written | <font color="rgb(1.5,2,3)">A</font>
+text 2.68 = as it was written | <font color="rgb(-1,2,3)">A</font>
+text 2.69 = as it was written | <font color="rgb(1,2,3) ">A</font>
+text 2.70 = as it was written | <font color=" #FF0000">A</font>
+text 2.71 = A | <font color="rgb( 1 , 2 , 3 )">A</font>
+text 2.72 = as it was written | <font color="rgb (1,2,3)">A</font>
+text 2.73 = A | <font color="rgb(255,255,255)">A</font>
+text 2.74 = as it was written | <font color="rgb(256,0,0)">A</font>
+text 2.75 = as it was written | <font color="#FF000080">A</font>
+text 2.76 = as it was written | <font color="hsl(1,2,3)">A</font>
+text 2.77 = A | <font COLOR="red">A</font>
+text 2.78 = A | <font Color="red">A</font>
+text 2.79 = A | <FONT color="red">A</FONT>
+text 2.80 = A | <font Size="x">A</font>
+text 2.81 = A | <font color = "#FF0000">A</font>
+text 2.82 = as it was written | <font color="red" color="#FF0000">A</font>
+text 2.83 = A | <font color="#FF0000" color="red">A</font>
+text 2.84 = A | <b color="red">A</b>
+text 2.85 = A | <b size="x">A</b>
+text 2.86 = A | <uc color="red">A</uc>
+text 2.87 = A | <foo color="red">A</foo>
+text 2.88 = / A | <br color="red"/>A
+text 2.89 = A | <mark size="x">A</mark>
+text 2.90 = A | <stroke size="x">A</stroke>
+text 2.91 = A | <mark thickness="x">A</mark>
+text 2.92 = A | <font thickness="x">A</font>
+text 2.93 = A | <font joins="x">A</font>
+text 2.94 = A | <stroke weight="x">A</stroke>
+text 2.95 = A | <stroke face="Nope">A</stroke>
+text 2.96 = as it was written | <font face="Unknown">A</font>
+text 2.97 = A | <font face="Legacy">A</font>
+text 2.98 = A | <font face="SourceSansBold">A</font>
+text 2.99 = A | <font face="BuilderSans">A</font>
+text 2.100 = as it was written | <font face="45">A</font>
+text 2.101 = as it was written | <font face="&quot;">A</font>
+text 2.102 = as it was written | <font color="#FF0000"size="5">A</font>
+text 2.103 = A | <font size="5"/>A
+text 2.104 = as it was written | <font size='5">A</font>
+text 2.105 = as it was written | <font size>A</font>
+text 2.106 = as it was written | <font size="5" x>A</font>
+text 2.107 = as it was written | <font family="">A</font>
+text 2.108 = as it was written | <font size="5>4">A</font>
+text 2.109 = A | <font x="a>b">A</font>
+text 2.110 = A | <font x="a<b">A</font>
+text 2.111 = a&lt; | a&amp;lt;
+text 2.112 = <b> | &lt;b&gt;
+text 2.113 = <b> | &#60;b&#62;
+text 2.114 = as it was written | &amp
+text 2.115 = as it was written | &;
+text 2.116 = as it was written | & ;
+text 2.117 = as it was written | &#66
+text 2.118 = as it was written | &# 66;
+text 2.119 = as it was written | &#-5;
+text 2.120 = as it was written | &#x;
+text 2.121 = , | &#300;
+text 2.122 = | &#256;
+text 2.123 = \255 | &#255;
+text 2.124 = | &#x1F600;
+text 2.125 = as it was written | ??
+text 2.126 = \195\169 | <b>??</b>
+text 2.127 = \233 | &#233;
+text 2.128 = A | <!---->A
+text 2.129 = as it was written | <!--->A
+text 2.130 = A | <!-- -- -->A
+text 2.131 = A | <b>A<!--x--></b>
+text 2.132 = A | <b><!--</b>-->A</b>
+text 2.133 = as it was written | <b>
+text 2.134 = as it was written | <b
+text 2.135 = as it was written | <b>A</b
+text 2.136 = as it was written | </
+text 2.137 = as it was written | <b></b></
+text 2.138 = J | <b>&#x4a;</b>
+text 2.139 = '" | &apos;&quot;
+text 3.1 = &nbsp; | <b>&nbsp;</b>
+text 3.2 = &#xZZ; | <b>&#xZZ;</b>
+text 3.3 = &#; | <b>&#;</b>
+text 3.4 = &#X42; | <b>&#X42;</b>
+text 3.5 = &amp | <b>&amp</b>
+text 3.6 = &LT; | <b>&LT;</b>
+text 3.7 = &#-5; | <b>&#-5;</b>
+text 3.8 = &; | <b>&;</b>
+text 3.9 = a, | <b>a&#300;</b>
+text 3.10 = &#x; | <b>&#x;</b>
+text 3.11 = x&nbsp;< | <b>x</b>&nbsp;&lt;
+text 3.12 = &nbsp;< | &nbsp;&lt;
+text 3.13 = \255 | <b>&#99999999999;</b>
+text 3.14 = A | <stroke sizing="scaled">A</stroke>
+text 3.15 = A | <stroke sizing="Fixed">A</stroke>
+text 3.16 = as it was written | <stroke sizing="FixedSize">A</stroke>
+text 3.17 = A | <stroke joins="bevel">A</stroke>
+text 3.18 = A | <stroke joins="round">A</stroke>
+text 3.19 = as it was written | <stroke joins=" round">A</stroke>
+text 3.20 = as it was written | <stroke thickness="">A</stroke>
+text 3.21 = A | <stroke thickness="1x">A</stroke>
+text 3.22 = A | <stroke thickness=" 1">A</stroke>
+text 3.23 = A | <stroke transparency="2">A</stroke>
+text 3.24 = as it was written | <mark transparency="5">A</mark>
+text 3.25 = A | <mark color="#abc">A</mark>
+text 3.26 = A | <font weight=" 700">A</font>
+text 3.27 = A | <font weight="+700">A</font>
+text 3.28 = A | <font weight="700.0">A</font>
+text 3.29 = as it was written | <font weight="150">A</font>
+text 3.30 = as it was written | <font weight="extra-light">A</font>
+text 3.31 = as it was written | <font weight="ultralight">A</font>
+text 3.32 = as it was written | <font weight=" bold">A</font>
+text 3.33 = A | <font family=" ">A</font>
+text 3.34 = as it was written | <font face=" Arial">A</font>
+text 3.35 = A | <font size="2147483647">A</font>
+text 3.36 = as it was written | <font size="2147483648">A</font>
+text 3.37 = as it was written | <font size="-2147483649">A</font>
+text 3.38 = as it was written | <font size="5 5">A</font>
+text 3.39 = A | <font size="0005">A</font>
+text 3.40 = A | <font transparency="+0.5">A</font>
+text 3.41 = as it was written | <font transparency="-">A</font>
+text 3.42 = as it was written | <font transparency="x0.5">A</font>
+text 3.43 = A | <font transparency=" 0.5">A</font>
+text 3.44 = as it was written | <font transparency="inf">A</font>
+text 3.45 = A | <font transparency="1.">A</font>
+text 3.46 = as it was written | <font transparency=".">A</font>
+text 3.47 = A | <font transparency="0x">A</font>
+text 3.48 = A | <font size="&#53;">A</font>
+text 3.49 = A | <font color="&#35;FF0000">A</font>
+text 3.50 = as it was written | <font size="&#120;">A</font>
+text 3.51 = A | <font x="&nbsp;">A</font>
+text 3.52 = A | <font face="Arimo">A</font>
+text 3.53 = A | <font face="BuilderSansBold">A</font>
+text 3.54 = A | <font color="rgb(001,2,3)">A</font>
+text 3.55 = as it was written | <font color="rgb(1,2,3,4)">A</font>
+text 3.56 = A | <b\9x='1'>A</b>
+text 3.57 = A | <b x ='1'>A</b>
+text 3.58 = A | <b x= '1'>A</b>
+text 3.59 = A | <b x='1' y='2'>A</b>
+text 3.60 = A | <b x='1' / y='2'>A</b>
+text 3.61 = as it was written | <b 1='1'>A</b>
+text 3.62 = A | <b x-y='1'>A</b>
+text 3.63 = A | <b x='"'>A</b>
+text 3.64 = A | <b x='1' >A</b>
+text 3.65 = as it was written | <b/ >A
+text 3.66 = as it was written | <b / >A
+text 3.67 = A | <b />A
+text 3.68 = as it was written | </b x='1'>A
+text 3.69 = as it was written | <b>A</b x>
+text 3.70 = as it was written | <b>A</ b>
+text 3.71 = as it was written | <b>A< /b>
+text 3.72 = AB | AB<
+text 3.73 = A B | A B<
+text 3.74 = |  <
+text 3.75 = A< | A&lt;<
+text 3.76 = as it was written | x<b/><
+text 3.77 = A /  | A / <
+text 3.78 = \195\169 | ??<
+text 3.79 = as it was written | <?x>A
+text 3.80 = | <?x?>
+text 3.81 = ab | a<?x?>b
+text 3.82 = A | <![CDATA[x]]>A
+text 3.83 = A | <![CDATA[<b>]]>A
+text 3.84 = A | <!DOCTYPE x>A
+text 3.85 = as it was written | <!>A
+a zero in it = 0 1 1
+what a TextLabel tells = Text ContentText its own signal / / Text ContentText its own signal / RichText / Text ContentText its own signal / Text ContentText its own signal / RichText / RichText Text ContentText its own signal / Text ContentText its own signal / RichText / Text ContentText its own signal /
+what a TextButton tells = Text ContentText its own signal / / Text ContentText its own signal / RichText / Text ContentText its own signal / Text ContentText its own signal / RichText / RichText Text ContentText its own signal / Text ContentText its own signal / RichText / Text ContentText its own signal /
+what a TextBox tells = Text ContentText its own signal / / Text ContentText its own signal / RichText / Text ContentText its own signal / Text ContentText its own signal / RichText / RichText Text ContentText its own signal / Text ContentText its own signal / RichText / Text ContentText its own signal /

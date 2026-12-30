@@ -32,6 +32,9 @@ pub const fn upvalue(n: c_int) -> c_int {
 
 unsafe extern "C-unwind" {
     pub fn lua_gettop(l: State) -> c_int;
+    /// Ours, in `luau.patch`.
+    pub fn rivet_by_colon(l: State, level: c_int) -> c_int;
+    pub fn rivet_seeks_method(l: State, level: c_int) -> c_int;
     pub fn lua_settop(l: State, idx: c_int);
     pub fn lua_pushvalue(l: State, idx: c_int);
     pub fn lua_insert(l: State, idx: c_int);
@@ -77,6 +80,9 @@ unsafe extern "C-unwind" {
     pub fn lua_rawsetfield(l: State, idx: c_int, k: *const c_char);
     pub fn lua_setfield(l: State, idx: c_int, k: *const c_char);
     pub fn lua_call(l: State, args: c_int, results: c_int);
+    pub fn lua_getmetatable(l: State, idx: c_int) -> c_int;
+    pub fn lua_setreadonly(l: State, idx: c_int, so: c_int);
+    pub fn luaL_checklstring(l: State, arg: c_int, len: *mut usize) -> *const c_char;
     pub fn lua_callbacks(l: State) -> *mut Callbacks;
     pub fn luaL_errorL(l: State, said: *const c_char, ...) -> !;
 }

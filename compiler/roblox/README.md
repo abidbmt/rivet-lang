@@ -48,6 +48,8 @@ After `=` is the value of a new one, by the property's type. After `|` is what R
 
 `others.txt` lists what the dump has and a game may not use: old names, and what only a Studio plugin or Roblox itself may. The test server says of one that it can't, and not that there is no such member. What isn't scriptable stays out: Roblox says that there is no such member. The old names of enums' items are there too (`Blacklist>Exclude`), since Roblox still takes them. `tools/roblox-api.py` writes it with `api.txt`.
 
+`services.txt` says what a script gets for a name with `game:FindService` and `game:GetService` where that isn't a service of its own; its first lines say how. A real server was asked for each of the 10,720 names in Roblox's API, and for each word in our own questions, on 2026-12-30 (`tests/standin/named.luau`). Nothing writes it again: a new service that a game may not have is added by hand, once a server was asked.
+
 ## What it keeps, and how it types
 
 - What a game script may use, and what only a Studio plugin may (PluginSecurity), its line ending in ` plugin`: the compiler reads those only for a plugin (`roblox::plugin_base`). A property a game may read and a plugin may also set ends in ` plugin-set`. No member that needs Roblox's own security, nothing deprecated, nothing not scriptable. `PlaceSettings` is marked ` plugin` whole, though the dump lets any script use it: its docs ask for `PluginOrOpenCloud`, and a Script on a server gets nil (`NOT_A_GAMES` in the tool; Roblox 0.751.0.7511604, 2026-12-24).

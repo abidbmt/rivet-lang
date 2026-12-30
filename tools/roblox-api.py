@@ -43,6 +43,12 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "compiler", "roblox", "api.t
 ROLLOUTS = os.path.join(os.path.dirname(OUT), "rollouts.txt")
 SAVED = os.path.join(os.path.dirname(OUT), "saved.txt")
 OTHERS = os.path.join(os.path.dirname(OUT), "others.txt")
+# Events that a script can listen to and that the dump doesn't name (tests/standin/reasons.luau, r53).
+NOT_IN_THE_DUMP = {
+    "ParticleEmitter": ["OnClearRequested", "OnEmitRequested"],
+    "PhysicsService": ["CollisionGroupCollidableChanged"],
+    "Workspace": ["CollisionGroupCollidableChanged"],
+}
 TAKES = os.path.join(os.path.dirname(OUT), "takes.txt")
 
 PRIMITIVES = {
@@ -923,8 +929,9 @@ def main():
             and "NotScriptable" not in (m.get("Tags") or [])
             and re.fullmatch(r"\w+", m["Name"])
         )
+        names += [n for n in NOT_IN_THE_DUMP.get(c["Name"], ()) if n not in names]
         if names:
-            others.append(f"{c['Name']}: {' '.join(names)}")
+            others.append(f"{c['Name']}: {' '.join(sorted(names))}")
     for e in sorted(dump["Enums"], key=lambda e: e["Name"]):
         old = [f"{i['Name']}={i['Value']}" for i in e["Items"] if "Deprecated" in (i.get("Tags") or [])]
         # An item's older names, `Blacklist>Exclude`: Roblox still knows them, and says the new one.

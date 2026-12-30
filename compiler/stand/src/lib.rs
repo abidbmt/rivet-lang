@@ -176,6 +176,25 @@ unsafe extern "C-unwind" fn orthonormal(l: State) -> c_int {
         }
     }
 }
+/// A frame, what is to keep it (1 a part, 2 a joint, 3 an Attachment) and the one it had: the frame it keeps.
+unsafe extern "C-unwind" fn kept(l: State) -> c_int {
+    unsafe {
+        let Some(f) = frame(l, 1) else {
+            return slowly(l);
+        };
+        let kept = match numbers::<1>(l, 2) {
+            Some([1.0]) => f.for_part(),
+            Some([2.0]) => f.for_joint(),
+            _ => f.for_attachment(frame(l, 3).unwrap_or(&Frame::at([0.0; 3]))),
+        };
+        // Most are kept as they are, and need no new one. By their bits: a zero has a sign.
+        if kept.0.map(f32::to_bits) == f.0.map(f32::to_bits) {
+            lua_settop(l, 1);
+            return 1;
+        }
+        give(l, kept)
+    }
+}
 unsafe extern "C-unwind" fn bent(l: State) -> c_int {
     unsafe {
         match frame(l, 1) {
@@ -210,13 +229,13 @@ unsafe extern "C-unwind" fn broken(l: State) -> c_int {
         }
     }
 }
-/// Whether it is a frame that a part keeps as it is: no number without end,
-/// and its axes no further from one long and square to each other than Roblox
-/// lets them be (`S.straight`).
+/// Whether a part keeps it as it is, to the sign of its last zero.
 unsafe extern "C-unwind" fn sound(l: State) -> c_int {
     unsafe {
-        let so =
-            frame(l, 1).is_some_and(|f| f.0.iter().all(|n| n.is_finite()) && f.bent() <= 1.05e-5);
+        let so = frame(l, 1).is_some_and(|f| {
+            f.0.iter().all(|n| n.is_finite())
+                && f.for_part().0.map(f32::to_bits) == f.0.map(f32::to_bits)
+        });
         lua_pushboolean(l, c_int::from(so));
     }
     1
@@ -462,6 +481,7 @@ unsafe extern "C-unwind" fn frames(l: State) -> c_int {
         (c"axes", axes),
         (c"moved_to", moved_to),
         (c"bent", bent),
+        (c"kept", kept),
         (c"broken", broken),
         (c"unsure", unsure),
         (c"sound", sound),
@@ -508,6 +528,50 @@ unsafe extern "C-unwind" fn frames(l: State) -> c_int {
         }
     }
     1
+}
+
+/// What a Roblox `Vector3` has and Luau's own vector hasn't: `v.Unit`, and the methods, which lie in the upvalue.
+unsafe extern "C-unwind" fn of_vector(l: State) -> c_int {
+    unsafe {
+        let Some(v) = vector(l, 1) else {
+            return 0;
+        };
+        if let Some(key) = text(l, 2) {
+            let member = match key {
+                b"X" | b"x" => Some(v[0]),
+                b"Y" | b"y" => Some(v[1]),
+                b"Z" | b"z" => Some(v[2]),
+                b"Magnitude" | b"magnitude" => Some(frame::dot(v, v).sqrt()),
+                b"Unit" | b"unit" => return give_vector(l, unit(v)),
+                _ => None,
+            };
+            if let Some(n) = member {
+                lua_pushnumber(l, f64::from(n));
+                return 1;
+            }
+            lua_pushvalue(l, 2);
+            if lua_rawget(l, upvalue(1)) != NIL {
+                return 1;
+            }
+        }
+        // As Luau itself says it.
+        let key = luaL_checklstring(l, 2, std::ptr::null_mut());
+        luaL_errorL(l, c"attempt to index vector with '%s'".as_ptr(), key)
+    }
+}
+/// `rivet_native.vectors(methods)`: from now on a vector has what a Roblox `Vector3` has.
+unsafe extern "C-unwind" fn vectors(l: State) -> c_int {
+    unsafe {
+        lua_settop(l, 1);
+        lua_pushvector(l, 0.0, 0.0, 0.0);
+        lua_getmetatable(l, 2);
+        lua_setreadonly(l, 3, 0);
+        lua_pushvalue(l, 1);
+        lua_pushcclosurek(l, of_vector, std::ptr::null(), 1, std::ptr::null());
+        lua_rawsetfield(l, 3, c"__index".as_ptr());
+        lua_setreadonly(l, 3, 1);
+    }
+    0
 }
 
 /// The C library's functions as Roblox's 32-bit floats have them.
@@ -561,6 +625,18 @@ unsafe extern "C-unwind" fn unit_of(l: State) -> c_int {
     unsafe { give_vector(l, unit(vector(l, 1).unwrap_or([f32::NAN; 3]))) }
 }
 
+/// `rivet_native.by_colon()`: whether whoever called the function that calls the one that asks wrote `value:method()`.
+unsafe extern "C-unwind" fn by_colon(l: State) -> c_int {
+    unsafe { lua_pushboolean(l, rivet_by_colon(l, 3)) };
+    1
+}
+
+/// `rivet_native.seeks_method()`: whether an `__index` that asks this was asked for the method of a `value:method()`.
+unsafe extern "C-unwind" fn seeks_method(l: State) -> c_int {
+    unsafe { lua_pushboolean(l, rivet_seeks_method(l, 2)) };
+    1
+}
+
 /// Puts `rivet_native` into the globals. Luau's command-line program calls it
 /// before a script runs (`tools/build-luau.sh`).
 ///
@@ -579,6 +655,9 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"dot", dot),
         (c"cross", cross),
         (c"unit", unit_of),
+        (c"vectors", vectors),
+        (c"by_colon", by_colon),
+        (c"seeks_method", seeks_method),
     ];
     unsafe {
         let named = |all: &[(&CStr, Function)]| {

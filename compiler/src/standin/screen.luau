@@ -84,43 +84,26 @@ return function(S, letters)
 	end
 
 	-- A rich text as runs of one look. Roblox shows the tags of a text it can't read as they are.
-	local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = "\"", apos = "'" }
 	local function runs_of(text: string, rich: boolean)
-		if not rich or not string.find(text, "[<&]") or S.plain(text) == nil then
+		local pieces = if rich and string.find(text, "[<&]") then S.marked(text) else nil
+		if pieces == nil then
 			return { { text = text } }
 		end
-		local runs = {}
-		local looks = { {} }
-		local at = 1
-		while at <= #text do
-			local open = string.find(text, "<", at, true)
-			local plain = string.sub(text, at, (open or #text + 1) - 1)
-			if plain ~= "" then
-				plain = string.gsub(plain, "&#?(%w+);", function(name)
-					return ENTITIES[name] or (tonumber(name) and utf8.char(tonumber(name) :: number)) or nil
-				end)
-				local look = looks[#looks]
-				table.insert(runs, { text = plain, color = look.color, bold = look.bold, italic = look.italic })
-			end
-			if open == nil then
-				break
-			end
-			local close = string.find(text, ">", open, true) or #text
-			local tag = string.sub(text, open + 1, close - 1)
-			if string.match(tag, "^br") then
-				table.insert(runs, { text = "\n" })
-			elseif string.sub(tag, 1, 1) == "/" then
-				if #looks > 1 then
-					table.remove(looks)
-				end
+		local runs, looks = {}, { {} }
+		for _, piece in pieces do
+			local look = looks[#looks]
+			if piece == false then
+				table.remove(looks)
+			elseif type(piece) == "string" then
+				table.insert(runs, { text = piece, color = look.color, bold = look.bold, italic = look.italic })
 			else
-				local look = table.clone(looks[#looks])
-				look.color = string.match(tag, "^font.-color=[\"']([^\"']+)") or look.color
-				look.bold = look.bold or tag == "b"
-				look.italic = look.italic or tag == "i"
+				look = table.clone(look)
+				local name, says = piece[1], piece[2]
+				look.color = name == "font" and says.color or look.color
+				look.bold = look.bold or name == "b"
+				look.italic = look.italic or name == "i"
 				table.insert(looks, look)
 			end
-			at = close + 1
 		end
 		return runs
 	end

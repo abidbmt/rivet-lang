@@ -1,0 +1,11 @@
+m01 round of a team = p-2, A3, p-2, A-3, N0.30000000000000004, N0.3, p-2, A-2
+m02 a door that is opened twice = Ana opened, Ben closed, dead, Ana opened, Used=1, by itself, true, Used=nil
+m03 a shield before damage = 150, 120, 80, 100, -400, 80, h100, h150, h150, h120, h80, h100, h-400, h80
+m04 a bullet through what = Glass@9.5 Bush@19.5 Bush@19.5 Glass@9.5 none Bush@9.5 none none none Glass@9.5
+m05 a truck of parts = cf(0.25, 2999.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1) / <14, 2999, -3> / cf(10, 2999.5, -0.25, 0, 0, 1, 0, 1, 0, -1, 0, 0)<6.5, 3, 12> / <12, 2999.5, -1.5><0.5, 1, 1> / nil / cf(10, 3000, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0) / <2, 3049.5, -1.5>
+m06 orders through a bindable = 3, 2 nil nil 2, nil, false, no such order, number, string, string, number+number
+m07 who is nearest first = F1H1K1D1G1C2J3A3E3I4B4L4 | ILBJAECFHKGD | false | GCDKJIAELHBF | <-0.233415, 0.765376, 0.599764>
+m08 a crate that is cleared away = destroying nil, removed, in Crate>nil, Crate>nil, c Parent, in Inside>nil, true, false, true, false, 0
+m09 what is written on the wall = STOPS: invalid argument #2 to 'format' (string expected, got nil)
+m10 a save that two write = true / true string / true 6 / true nil / true 6 / true 3 DataStoreKeyInfo:Instance / true 6 DataStoreKeyInfo:Instance / false 502: API Services rejected request with error. Error code: 24 Reason: Key value is not numeric. / true 08DF66544F42AEB8.0000000001.08DF66544F42AEB8.01 / false 104: Cannot store Vector3 in data store. Data stores can only accept valid UTF-8 characters. / true {coins=6; items={gun}} DataStoreKeyInfo:Instance / true / false 101: Key name can't be empty.
+m11 what is written on the wall = 03:07 |   2.2|ab    |+4 | {a; ; b; } | Hold the barn for 3 minutes | x y z | 50% | 1000000000000000 | 10000000000000000 | 0.1 | -0 | 0.3333333333333333 | ababab | 5 | 3 | bc | 31 | 12 | 1000 | nil | 35 | invalid argument #2 to 'format' (string expected, got nil) | 1;2.5;x | 01:00 Friday | 2

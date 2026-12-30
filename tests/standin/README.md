@@ -45,6 +45,17 @@ The same questions for Rivet's stand-in server (`compiler/src/standin/`, where `
 | `ends` | Sun and moon, tags, ropes and hinges, groups |
 | `places` | Which errors have their place in the file before them, a zero in a text, what a hat's handle gets |
 | `edges` | Collision groups, sound wires, handles, how deep a table may go, sizes and angles at their ends |
+| `named` | What a script gets for the name of each service, and of what is none |
+| `reasons` | Whether what [outside.txt](outside.txt) gives as a reason is so |
+| `tried` | The same, asked by somebody else |
+| `everyday` | Ten small things that a game like ours does, by somebody who hadn't read the stand-in |
+| `fans` | Where Roblox drops a round of deferred work that grows |
+| `boxes` | Where a box says that it touches another |
+| `tables` | What a function that takes a table, a number or a call says of Roblox's own values |
+| `small` | What others' questions found wrong, one by one, with what is next to each |
+| `heard` | What an `AudioPlayer` does of itself |
+| `odds` | The same as `small`, a day later, and each method of a vector and a `CFrame` asked wrongly |
+| `bent` | What each thing keeps of a frame that is bent, mirrored or flat, and of the sign of a zero |
 
 From `properties` on the stand-in may also say that it doesn't know, which is honest: a test that gets there stops with "the stand-in server can't ...". `cases.rs` counts these, and their number only goes down. In `surface`, `games`, `casts` and from `wakes` on the last digit of a number may be off by one. The files from `wakes` on begin with the lines of `head.luau`, and [otherwise.txt](otherwise.txt) says of each question that isn't held to Roblox's answer why. [elsewhere.txt](elsewhere.txt) has those that plain Luau itself answers otherwise on macOS or Windows: they are compared on Linux only. Each was asked twice on Roblox: what it answers otherwise the second time is no rule.
 
@@ -54,10 +65,8 @@ From `properties` on the stand-in may also say that it doesn't know, which is ho
 
 ## Known to be otherwise
 
-- An `Attachment.Orientation` differs in its fifth or sixth digit.
 - Errors say other words when a field of a value is set, a `CFrame` can be read with a number, and an event or a `UDim2`'s side that is read twice is the same key of a table. Rivet's own code can do none of these: the compiler refuses them, or warns.
 - `setfenv` isn't there.
 - An error that Roblox raises itself has no `file:line:` before it, unless it is of Luau's own kind (`invalid argument #1`, `attempt to`). Whoever catches it here gets the same words. Where nobody does, the stand-in says where the game called.
-- `v.Unit` in a plain `.luau` file stops, since Luau alone has no such member. Rivet writes the game's own as a call.
 - The test place has a Baseplate and a Camera of its own.
 - Ground is there for casts at once, and on Roblox after about half a second.

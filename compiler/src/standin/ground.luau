@@ -65,7 +65,7 @@ return function(S)
 	local function laid(i)
 		local r = rec[i]
 		if r.laid == nil then
-			r.laid, r.near, r.slots, r.colors, r.changed, r.low, r.high = {}, {}, {}, {}, 0, math.huge, -math.huge
+			r.laid, r.near, r.slots, r.emptied, r.colors, r.changed, r.low, r.high = {}, {}, {}, {}, {}, 0, math.huge, -math.huge
 		end
 		return r
 	end
@@ -347,7 +347,9 @@ return function(S)
 	end
 	function terrain.ResetMaterialSlot(i, slot: number)
 		slot_there(slot)
+		-- It gives nothing from then on, also one that has a material in a new place.
 		laid(i).slots[slot] = nil
+		laid(i).emptied[slot] = true
 		laid(i).changed += 1
 	end
 	function terrain.GetMaterialSlot(i, slot: number)
@@ -355,7 +357,7 @@ return function(S)
 		local own = laid(i).slots[slot]
 		if own ~= nil then
 			return own[1], own[2], own[3]
-		elseif slot >= #FIRST then
+		elseif slot >= #FIRST or laid(i).emptied[slot] then
 			return
 		end
 		return Enum.Material[FIRST[slot + 1]], "", if slot < 2 then S.Color3.new(0, 0, 0) else terrain.GetMaterialColor(i, Enum.Material[FIRST[slot + 1]])

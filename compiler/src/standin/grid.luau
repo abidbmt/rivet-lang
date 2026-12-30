@@ -12,10 +12,13 @@
 
 local CUBE = 8
 local ROOM = 0.3 -- each part is that much bigger to every side, turned with it
-local TOP = 6 -- the highest level a part can be on
+local TOP = 7 -- the highest level a part can be on: its cubes are 1024 studs, for one of 2048 that is turned
+local OF_GROUND = 5 -- the level of `workspace.Terrain`
 local MOST = 60 -- cubes a search tells apart along each side, on the level it begins
 local LOOSE = 32768 -- those that hang on nothing come first, the others from here on
-local HAIR = 2e-7 -- how much of a number Roblox's are off
+-- Where something begins exactly between two cubes, it lies in the one before it too, but only above 0: there a cube is
+-- counted from 0 outwards, and Roblox's numbers are that much too small (`tests/standin/README.md`, "grid_levels").
+local HAIR = 2 ^ -24
 
 -- `half_of` says half of how big a part is, as the queries take it.
 return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i: any, r: any) -> vector)
@@ -72,6 +75,9 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 		if e ~= nil then
 			r.cubes = nil
 			unlist(e)
+			if e.level >= 0 then
+				e.world.many[e.level] -= 1
+			end
 			for s = 1, #e.held do
 				leave(e, s)
 			end
@@ -156,10 +162,18 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 			level += 1
 		end
 		local wide = CUBE * 2 ^ level
-		local low, high = vector.floor(from / wide), vector.floor(to / wide)
+		local each = (1 - HAIR) / wide
+		local low, high = vector.floor(from * each), vector.floor(to * each)
 		local n = high - low + vector.one
 		if level == e.level and low == e.low and n == e.n then
 			return
+		end
+		local many = e.world.many
+		if e.level ~= level then
+			if e.level >= 0 then
+				many[e.level] -= 1
+			end
+			many[level] += 1
 		end
 		local held, spots, stays = {}, {}, {}
 		local loose = r.props.Anchored ~= true
@@ -213,13 +227,30 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 				end
 			end
 		end
+		-- No search begins above the highest level that anything is on, and the ground is always on one. That grows at once,
+		-- and shrinks a moment after the last one up there has left.
+		local top = OF_GROUND
+		for level = TOP, OF_GROUND + 1, -1 do
+			if world.many[level] > 0 then
+				top = level
+				break
+			end
+		end
+		if top >= world.top then
+			world.top, world.left = top, nil
+		elseif world.left == nil then
+			world.left = S.clock()
+		elseif S.clock() - world.left > 0.025 then
+			world.top, world.left = top, nil
+		end
 	end
 
 	-- From now on a world is watched.
 	function grid.watch(i)
 		if rec[i].grid == nil then
-			local world = { fresh = {}, moved = {}, still = {}, loose = {} }
+			local world = { fresh = {}, moved = {}, still = {}, loose = {}, many = {}, top = OF_GROUND, left = nil }
 			for level = 0, TOP do
+				world.many[level] = 0
 				world.still[level], world.loose[level] = {}, {}
 			end
 			rec[i].grid = world
@@ -241,11 +272,10 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 		end
 		local wide = high - low
 		local most, first = math.max(wide.x, wide.y, wide.z), 0
-		while most > CUBE * 2 ^ first and first < TOP do
+		while most > CUBE * 2 ^ first and first < rec[i].grid.top do
 			first += 1
 		end
-		-- Where the box begins exactly between two cubes, a search looks into the one before it too, for its numbers are a hair
-		-- off. On the level where it begins and those over it only above 0: there a cube is counted from 0 outwards.
+		-- On the levels below the one where it begins, a search looks into the cube before also below 0.
 		local function over(level: number): (number, number, number)
 			local each = (1 - HAIR) / (CUBE * 2 ^ level)
 			return math.floor(low.x * each), math.floor(low.y * each), math.floor(low.z * each)
