@@ -1060,7 +1060,7 @@ impl Drawer {
         let shut = Mat4::perspective_rh(sees, shape, NEAR, FAR) * look;
 
         let way = scene.three("Sun", Vec3::new(0.4, 0.8, 0.4)).normalize();
-        let suns = SUNS.map(|wide| sun_view(eye + ahead * wide * 0.7, way, wide));
+        let suns = SUNS.map(|wide| sun_view(eye, eye + ahead * wide * 0.7, way, wide));
         let above = Mat4::orthographic_rh(-120., 120., -120., 120., 0., 600.)
             * Mat4::look_to_rh(
                 (eye * 0.25).round() * 4. + Vec3::Y * 300.,
@@ -2086,9 +2086,12 @@ fn depth(
 }
 
 /// What the sun sees, a square so many studs to each side.
-fn sun_view(middle: Vec3, way: Vec3, wide: f32) -> Mat4 {
+fn sun_view(eye: Vec3, middle: Vec3, way: Vec3, wide: f32) -> Mat4 {
     let up = if way.z.abs() > 0.95 { Vec3::X } else { Vec3::Z };
     let look = Mat4::look_to_rh(Vec3::ZERO, -way, up);
+    // As high toward the sun as the eye. `HIGHEST` in `shade.wgsl` counts from there on, and seen from high above, all the
+    // ground lay over it: whole houses threw no shadow in the depot.
+    let middle = middle + way * (eye - middle).dot(way).max(0.);
     // In whole steps of its picture, so that shadows don't crawl.
     let step = wide * 2. / SUN as f32;
     let at = (look.transform_point3(middle) / step).round() * step;

@@ -132,6 +132,10 @@ fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
   return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
 }
 
+// What is low throws a fainter shadow, most of all in the farthest of the three pictures: read off the depot from above, where
+// a gun's shadow is nearly gone and a house's is whole.
+const LOW = array<f32, 3>(0.01, 0.01, 0.03);
+
 // How much of the sun a place sees. `shade.wgsl` says what is known of what stands over it.
 fn sun_seen(w: vec3f) -> f32 {
   // Farther from the eye no shadow of the sun falls: read off the racer's pier, whose shadow on the sea ends in a circle.
@@ -153,7 +157,7 @@ fn sun_seen(w: vec3f) -> f32 {
     let mean = high.x / own;
     let over = mean - 1.0;
     if (over <= 0.0) { return 1.0; }
-    let spread = max(high.y / own / own - mean * mean, 1e-5);
+    let spread = max(high.y / own / own - mean * mean, LOW[k]);
     let guess = 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
     return mix(guess * (1.0 - smoothstep(1.0, 1.04, high.z / own)), 1.0, ends);
   }
