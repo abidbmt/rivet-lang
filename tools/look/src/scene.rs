@@ -52,6 +52,17 @@ pub struct Part {
     pub shown: Option<[f32; 2]>,
 }
 
+impl Part {
+    /// How far the box round it is from a place: 0 inside it.
+    pub fn off(&self, from: Vec3) -> f32 {
+        let to = from - self.placed.at;
+        let on = [self.placed.right, self.placed.up, self.placed.back()].map(|way| to.dot(way));
+        (Vec3::from(on).abs() - self.size / 2.)
+            .max(Vec3::ZERO)
+            .length()
+    }
+}
+
 /// A skin over bones, and by how much each bone has moved from where the skin was made around it.
 #[derive(Clone, Debug)]
 pub struct Skin {

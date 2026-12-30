@@ -15,6 +15,7 @@ struct World {
   reach: vec4f,    // where the fog begins and ends | has a sky | the softness of shadows
   tune: array<vec4f, 6>,
   around: array<vec4f, 9>, // the light that the sky throws on a side that looks some way
+  size: vec4f,     // of the picture, in dots | how many a row of `first` holds
 };
 struct Lamp { at: vec4f, way: vec4f, color: vec4f, more: vec4f }; // range | cosine of the edge | brightness | first shadow or -1
 struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f }; // axes and size | kind, layer, studs, rough
@@ -37,10 +38,10 @@ struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f };
 const SOFT = 1024.0;
 @group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
 @group(1) @binding(1) var lamp_dark: texture_2d_array<f32>;
-@group(1) @binding(2) var roof: texture_depth_2d;
+@group(1) @binding(2) var<storage, read> roof: array<f32>;
 @group(1) @binding(3) var aired: texture_cube<f32>; // the sky with its haze, more and more washed out (`skies.rs`)
 @group(1) @binding(4) var held_: sampler;
-@group(1) @binding(5) var first: texture_depth_2d; // how far off what one sees is
+@group(1) @binding(5) var<storage, read> first: array<f32>; // how far off what one sees is
 
 struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec4f };
 // Taken where a thing covers the picture's point, so that no color runs out over its edge.
@@ -95,6 +96,9 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 // Only how near the ground is, a little farther off than it lies, and only where it covers a dot wholly: what it hides of
 // itself then is never colored, and what one sees stays the same.
 @vertex fn vs_near(@location(0) p: vec3f) -> @builtin(position) vec4f { return W.view * vec4f(p, 1.0); }
+@vertex fn vs_hides(@location(0) p: vec3f, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
+  return W.view * vec4f(place(p, ones[i]), 1.0);
+}
 struct Near { @location(0) c: vec4f, @builtin(sample_mask) whole: u32 }
 @fragment fn fs_near(@builtin(sample_mask) has: u32) -> Near { return Near(vec4f(0.0), select(0u, 15u, (has & 15u) == 15u)); }
 @vertex fn vs_soil(@location(0) p: vec3f) -> @builtin(position) vec4f { return only * vec4f(p, 1.0); }
@@ -205,7 +209,7 @@ fn open(w: vec3f, n: vec3f) -> f32 {
     let c = W.above * vec4f(q, 1.0);
     let uv = c.xy * vec2f(0.5, -0.5) + 0.5;
     if (any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { continue; }
-    let top = textureLoad(roof, vec2i(uv * 1023.0), 0);
+    let top = roof[u32(uv.y * 1023.0) * 1024u + u32(uv.x * 1023.0)];
     let over = (c.z - top) * 600.0; // studs, as `above` reaches that deep
     hidden += clamp((over - 0.3) / (0.5 + r * 0.6), 0.0, 1.0);
   }
@@ -226,7 +230,6 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
   let deep = 0.001 * dot(toward, toward) / max(abs(dot(toward, up)), 0.001);
   let fades = (1.0 - smoothstep(0.15, 0.6, deep)) * (1.0 - smoothstep(30.0, 100.0, length(toward)));
   if (fades <= 0.0 || !counts) { return 1.0; }
-  let size = vec2f(textureDimensions(first));
   let side = normalize(cross(up, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.7)));
   let over = cross(up, side);
   // Off the thing itself: 14,000 studs from the middle of the world a place is known to a few hundredths only.
@@ -245,7 +248,7 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
       let c = from_ + on * far;
       let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
       if (c.w < 0.1 || any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { break; }
-      let there = 0.1 / max(1.0 - textureLoad(first, vec2i(uv * size), 0) * (1.0 - 1e-6), 1e-9);
+      let there = 0.1 / max(1.0 - first[u32(uv.y * W.size.y) * u32(W.size.z) + u32(uv.x * W.size.x)] * (1.0 - 1e-6), 1e-9);
       let before = c.w - there - 1.5 * deep;
       if (before > 0.0 && before < reach) {
         hidden += 1.0;
