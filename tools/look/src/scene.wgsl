@@ -111,7 +111,7 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
   let away = clamp(1.0 - dot(h, v), 0.0, 1.0);
   let f = f0 + (1.0 - f0) * pow(away, 5.0);
-  let strong = mix(0.95 + 3.5 * away * away, 2.4 + 1.6 * away, pow(r, 8.0));
+  let strong = mix(0.95 + 3.5 * away * away, 2.4 + 1.6 * away, max(pow(r, 8.0), 0.72 * pow(r, 4.0)));
   return f * a * a / (3.1416 * d * d) * strong;
 }
 
@@ -212,12 +212,11 @@ fn open(w: vec3f, n: vec3f) -> f32 {
   return 1.0 - hidden / 16.0;
 }
 
-// Where things touch, or lie close beside one another, less light of the sky comes in between. A place looks about in 20 ways,
-// as far as 3 studs, for what the eye sees standing there. What stands next to it takes `TAKES` of the light from that way, and
-// what is `REACHES` studs away takes e times less. Read off the foot of a step in the racer, the shade under its car, and the
-// gaps in the farm's walls.
-const TAKES = 0.6;
-const REACHES = 3.0;
+// Where things touch, less light of the sky comes in between. A place looks about in 20 ways, for what the eye sees standing
+// there, and what stands in a way takes all the light from it. How far it looks goes by the picture, not by the world: a 40th of
+// the picture's height, however far away the place lies, so it is a narrow dark band along each foot and edge. Read off crates in
+// a corner (card 102), where ours is within 3 of 100 of Roblox's along each edge. Beyond 30 studs it fades: read off the racer.
+const BAND = 0.05; // of half the picture's height
 fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
   // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
   let piece = cross(dpdx(w), dpdy(w));
@@ -225,13 +224,15 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
   // How deep one dot of the picture reaches into what it shows, more so where one looks along it.
   let toward = W.eye.xyz - w;
   let deep = 0.001 * dot(toward, toward) / max(abs(dot(toward, up)), 0.001);
-  let fades = (1.0 - smoothstep(0.15, 0.6, deep)) * (1.0 - smoothstep(50.0, 80.0, length(toward)));
+  let fades = (1.0 - smoothstep(0.15, 0.6, deep)) * (1.0 - smoothstep(30.0, 100.0, length(toward)));
   if (fades <= 0.0 || !counts) { return 1.0; }
   let size = vec2f(textureDimensions(first));
   let side = normalize(cross(up, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.7)));
   let over = cross(up, side);
   // Off the thing itself: 14,000 studs from the middle of the world a place is known to a few hundredths only.
   let from_ = W.view * vec4f(w + up * (0.02 + 6e-6 * length(W.eye.xyz)), 1.0);
+  let tall = length(vec3f(W.view[0].y, W.view[1].y, W.view[2].y));
+  let reach = BAND * from_.w / tall;
   var hidden = 0.0;
   for (var i = 0; i < 20; i++) {
     let t = (f32(i) + 0.5) / 20.0;
@@ -240,19 +241,19 @@ fn touched(w: vec3f, smooth_up: vec3f, counts: bool) -> f32 {
     let on = W.view * vec4f(way, 0.0);
     let shift = fract(f32(i) * 0.618);
     for (var k = 0; k < 6; k++) {
-      let far = 3.0 * pow((f32(k) + shift + 0.2) / 6.0, 2.0);
+      let far = reach * pow((f32(k) + shift + 0.2) / 6.0, 2.0);
       let c = from_ + on * far;
       let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
       if (c.w < 0.1 || any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { break; }
       let there = 0.1 / max(1.0 - textureLoad(first, vec2i(uv * size), 0) * (1.0 - 1e-6), 1e-9);
       let before = c.w - there - 1.5 * deep;
-      if (before > 0.0 && before < 1.5 + far) {
-        hidden += exp(-far / REACHES);
+      if (before > 0.0 && before < reach) {
+        hidden += 1.0;
         break;
       }
     }
   }
-  return 1.0 - TAKES * fades * hidden / 20.0;
+  return 1.0 - fades * hidden / 20.0;
 }
 
 // Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.

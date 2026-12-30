@@ -396,6 +396,9 @@ fn material_of(name: &str) -> f32 {
         "Plastic" => 0.666,
         "Metal" | "DiamondPlate" | "Foil" => 0.35,
         "Neon" => 1.,
+        // Floors in the sun from five steepnesses, toward it and away (cards 108 and 109): Ground is right at 0.92.
+        "Concrete" => 0.75,
+        "Slate" => 0.76,
         _ => 0.92,
     }
 }
