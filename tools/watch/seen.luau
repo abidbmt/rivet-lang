@@ -970,14 +970,14 @@ return function(S, sides)
 	local UNSEEN = {
 		"Model", "Folder", "Configuration", "Camera", "Attachment", "Constraint", "JointInstance", "WeldConstraint", "NoCollisionConstraint",
 		"LuaSourceContainer", "ValueBase", "Humanoid", "Animator", "AnimationController", "Animation", "Sound", "SoundGroup", "SoundEffect",
-		"BodyMover", "UILayout", "UIConstraint", "UIPadding", "UIFlexItem", "UIDragDetector", "InputContext", "InputAction", "InputBinding",
+		"BodyMover", "Wire", "UILayout", "UIConstraint", "UIPadding", "UIFlexItem", "UIDragDetector", "InputContext", "InputAction", "InputBinding",
 		"RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "TouchTransmitter",
 	}
 	local kinds: { [any]: string } = {}
 	local function kind_of(c): string
 		local kind = kinds[c]
 		if kind == nil then
-			kind = "passed over"
+			kind = if string.sub(c.name, 1, 5) == "Audio" then "unseen" else "passed over"
 			for its, list in { drawn = DRAWN, unseen = UNSEEN } do
 				for _, name in list do
 					kind = if is_a(c, name) then its else kind
