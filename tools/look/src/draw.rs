@@ -867,7 +867,8 @@ impl Drawer {
                 1.,
             )
         } else {
-            Vec4::new(0., 0., 1., rough)
+            let metal = matches!(&*part.material, "Metal" | "DiamondPlate" | "Foil");
+            Vec4::new(0., f32::from(metal), 1., rough)
         }
     }
 

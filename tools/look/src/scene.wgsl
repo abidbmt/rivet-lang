@@ -184,6 +184,10 @@ fn sky_at(way: vec3f, blur: f32) -> vec3f {
   return W.tune[4].x * light_of(textureSampleLevel(sky, smooth_, vec3f(-way.x, way.y, way.z), blur).rgb);
 }
 
+// How many times the sky is halved before something so rough mirrors it. A rough thing mirrors a wide piece of it, and 10
+// times halved each of its six sides is one dot. Read off eight balls that mirror nothing but the sky.
+fn washed(rough: f32) -> f32 { return max(10.0 + log2(1.6 * rough * rough), 0.0); }
+
 fn sky_on(n: vec3f) -> vec3f {
   let a = &W.around;
   return max(a[0].rgb + a[1].rgb * n.y + a[2].rgb * n.z + a[3].rgb * n.x + a[4].rgb * n.x * n.y + a[5].rgb * n.y * n.z
@@ -245,7 +249,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let turned = reflect(-v, n);
   let share = thrown_back(rough, nv);
   let mirrored = mix(vec3f(0.04), base, metals) * share.x + share.y;
-  c += mirrored * sky_at(turned, rough * 8.0) * W.tune[1].z * W.more.w * held * W.reach.z;
+  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
@@ -257,7 +261,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (part == 4) { return vec3f(sunny, free, rough); }
     if (part == 5) { return sparkle(n, v, W.way.xyz, shine, f0) * sunny; }
     if (part == 6) { return sky_on(n); }
-    if (part == 7) { return sky_at(turned, rough * 8.0); }
+    if (part == 7) { return sky_at(turned, washed(rough)); }
     if (part == 8) { return vec3f(length(W.eye.xyz - w), dot(-v, vec3f(0.0, 1.0, 0.0)), dot(-v, W.way.xyz)); }
     if (part == 9) { return sky_seen(-v, 0.0); }
     if (part == 10) { return vec3f(nv, nl, dot(v, W.way.xyz)); }
@@ -435,6 +439,8 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       metal = g.a;
       n = bumped(up, f.w, f.uv, g.rg * 2.0 - 1.0);
     }
+  } else if (kind == 0) {
+    metal = q.mat.y;
   } else if (kind == 3) {
     return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, -v)), f.c.a);
   }
@@ -464,16 +470,17 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   }
   let c = light_of(written(t.rgb)) * f.c.rgb * mix(vec3f(q.p.w), light, q.mat.w);
   let hides = 1.0 - q.mat.z;
-  var seen = c;
+  // The haze is mixed in after the roots are taken, unlike on solid things: read off the clouds' shadows on the F-16's sea.
+  var seen = kept(c);
   if (W.air.w > 0.0) {
     let left = left_of(far);
-    seen = mix(air_light(-to_eye / far, left) * hides, c, left);
+    seen = mix(kept(air_light(-to_eye / far, left)) * hides, seen, left);
   } else {
-    seen = mix(c, W.fog.rgb * hides, fogged(far));
+    seen = mix(seen, kept(W.fog.rgb) * hides, fogged(far));
   }
   // What only adds is added to the picture's roots, and where its own picture hides little its color counts for less, too:
   // read off the sun on the F-16's sea, whose dark waves stay dark, and off the beams on the crypt's stairs.
-  let adds = kept(seen) * shown;
+  let adds = seen * shown;
   return vec4f(adds * mix(t.a, 1.0, hides), shown * hides);
 }
 
