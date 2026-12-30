@@ -71,7 +71,7 @@ return function(S, sides)
 		return ids[i]
 	end
 
-	local LOOKS = { "Size", "Color", "Transparency", "LocalTransparencyModifier", "Shape", "MeshId", "Material", "TextureID", "CastShadow" }
+	local LOOKS = { "Size", "Color", "Transparency", "LocalTransparencyModifier", "Shape", "MeshId", "Material", "TextureID", "CastShadow", "DoubleSided" }
 
 	local function mesh_under(r)
 		for _, k in r.kids do
@@ -246,7 +246,7 @@ return function(S, sides)
 				end
 			end
 			local wears, color = worn(r)
-			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(color), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) elseif file ~= "" then file else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1", tostring(props.MaterialVariant or ""), wears, string.format("%.2f", props.Reflectance or 0), paint_under(r))
+			say("+", id, placed(at), string.format("%.4f %.4f %.4f", size.X, size.Y, size.Z), tinted(color), string.format("%.2f", clear), shape, if r.drawn_as then made(r.drawn_as, worn_by(r)) elseif file ~= "" then file else tostring(props.MeshId or ""), props.Material and props.Material.Name or "Plastic", (string.gsub(props.Name, "%s", " ")), if props.CastShadow == false then "0" else "1", tostring(props.MaterialVariant or ""), wears, string.format("%.2f", props.Reflectance or 0), paint_under(r) or "", if props.DoubleSided then "1" else "0")
 		elseif last.at ~= at then
 			say("@", id, placed(at))
 		end

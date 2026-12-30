@@ -5,19 +5,73 @@ use wgpu::{TextureFormat as Format, TextureUsages as For};
 
 /// How long and high each is.
 pub const LONG: u32 = 1024;
+/// What is worn and was longer than that is kept this long: the F-16's islands and the crypt's walls were a blur without.
+pub const LARGE: u32 = 2048;
+/// From this number on a worn picture lies among the large ones, in `scene.wgsl` too.
+const LARGES: u32 = 10000;
 
 pub struct Stack {
     texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     pub count: u32,
     light: bool,
+    long: u32,
 }
 
-pub fn sized(picture: RgbaImage) -> RgbaImage {
-    if picture.dimensions() == (LONG, LONG) {
+/// What things wear: most of it as long as everything else, and the large ones apart, or all would take four times the room.
+pub struct Worn {
+    pub small: Stack,
+    pub large: Stack,
+}
+
+impl Worn {
+    pub fn new(device: &wgpu::Device, light: bool) -> Worn {
+        let [small, large] = [(LONG, 32), (LARGE, 2)]
+            .map(|(long, room)| Stack::new(device, light, false, room, long));
+        Worn { small, large }
+    }
+
+    /// Takes more pictures in, and says the number of each.
+    pub fn add(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        list: Vec<RgbaImage>,
+    ) -> Vec<u32> {
+        let (mut small, mut large) = (vec![], vec![]);
+        let numbers = list
+            .into_iter()
+            .map(|p| {
+                let (list, first) = match long_of([Some(&p)]) {
+                    LARGE => (&mut large, LARGES + self.large.count),
+                    _ => (&mut small, self.small.count),
+                };
+                list.push(p);
+                first + list.len() as u32 - 1
+            })
+            .collect();
+        for (to, list) in [(&mut self.small, small), (&mut self.large, large)] {
+            to.add(device, queue, steps(list, to.light, to.long));
+        }
+        numbers
+    }
+}
+
+/// How long pictures that belong together are kept.
+pub fn long_of<const N: usize>(all: [Option<&RgbaImage>; N]) -> u32 {
+    let long = |p: &RgbaImage| p.width().max(p.height()) > LONG;
+    if all.into_iter().flatten().any(long) {
+        LARGE
+    } else {
+        LONG
+    }
+}
+
+pub fn sized(picture: RgbaImage, long: u32) -> RgbaImage {
+    if picture.dimensions() == (long, long) {
         return picture;
     }
-    image::imageops::resize(&picture, LONG, LONG, image::imageops::FilterType::Triangle)
+    image::imageops::resize(&picture, long, long, image::imageops::FilterType::Triangle)
 }
 
 /// How much light each written number stands for, from 0 to 65535.
@@ -84,15 +138,15 @@ fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
 }
 
 /// Each picture and its smaller ones, all at the same time.
-pub fn steps(list: Vec<RgbaImage>, seen: bool) -> Vec<Vec<RgbaImage>> {
+pub fn steps(list: Vec<RgbaImage>, seen: bool, long: u32) -> Vec<Vec<RgbaImage>> {
     let lights = &lights();
     std::thread::scope(|s| {
         let each: Vec<_> = list
             .into_iter()
             .map(|p| {
                 s.spawn(move || {
-                    let mut out = vec![sized(p)];
-                    while out.len() <= LONG.ilog2() as usize {
+                    let mut out = vec![sized(p, long)];
+                    while out.len() <= long.ilog2() as usize {
                         out.push(halved(&out[out.len() - 1], seen, lights));
                     }
                     out
@@ -110,7 +164,7 @@ pub fn steps(list: Vec<RgbaImage>, seen: bool) -> Vec<Vec<RgbaImage>> {
 pub fn of_sky(list: Vec<RgbaImage>) -> Vec<Vec<RgbaImage>> {
     list.into_iter()
         .map(|side| {
-            let mut out = vec![sized(side)];
+            let mut out = vec![sized(side, LONG)];
             let mut light: Vec<[f32; 3]> = out[0]
                 .pixels()
                 .map(|p| [0, 1, 2].map(|k| (p[k] as f32 / 255.).powi(2)))
@@ -142,15 +196,15 @@ pub fn of_sky(list: Vec<RgbaImage>) -> Vec<Vec<RgbaImage>> {
 
 impl Stack {
     /// `light`: its numbers are how a color is written, and not how much of something there is.
-    pub fn new(device: &wgpu::Device, light: bool, cube: bool, room: u32) -> Stack {
+    pub fn new(device: &wgpu::Device, light: bool, cube: bool, room: u32, long: u32) -> Stack {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
-                width: LONG,
-                height: LONG,
+                width: long,
+                height: long,
                 depth_or_array_layers: if cube { 6 } else { room.max(2) },
             },
-            mip_level_count: LONG.ilog2() + 1,
+            mip_level_count: long.ilog2() + 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             // The sides of a sky are read as they are written: Roblox squares them (`light_of`).
@@ -172,6 +226,7 @@ impl Stack {
             view,
             count: 0,
             light,
+            long,
         }
     }
 
@@ -179,7 +234,7 @@ impl Stack {
     pub fn add(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, list: Vec<Vec<RgbaImage>>) {
         let count = self.count + list.len() as u32;
         if count > self.texture.depth_or_array_layers() {
-            let mut more = Stack::new(device, self.light, false, count + 8);
+            let mut more = Stack::new(device, self.light, false, count + 8, self.long);
             let mut todo = device.create_command_encoder(&Default::default());
             for m in 0..self.texture.mip_level_count() {
                 let whole = |texture| wgpu::TexelCopyTextureInfo {
@@ -189,8 +244,8 @@ impl Stack {
                     aspect: wgpu::TextureAspect::All,
                 };
                 let size = wgpu::Extent3d {
-                    width: LONG >> m,
-                    height: LONG >> m,
+                    width: self.long >> m,
+                    height: self.long >> m,
                     depth_or_array_layers: self.count,
                 };
                 if self.count > 0 {

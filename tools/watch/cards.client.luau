@@ -583,6 +583,75 @@ for name, air in {
 	end
 end
 
+-- What the first round left open. Nothing of it was photographed yet: it stands here for the next time somebody sits at the PC.
+-- Two corrections at once, in both orders: does the second begin where the first ended?
+for _, order in { { 1, 2 }, { 2, 1 } } do
+	picture(`two corrections, {order[1]} first`, 0.6, function()
+		light(EVEN)
+		local two = { { Contrast = 0.3, Saturation = -0.4 }, { Brightness = 0.1, TintColor = Color3.new(1, 0.8, 0.6) } }
+		for _, k in order do
+			make("ColorCorrectionEffect", with({ Parent = Lighting }, two[k]))
+		end
+		chart()
+	end)
+end
+-- Things that mirror a little, as the F-16's sea and the racer's do.
+for _, mirrors in { 0.06, 0.12 } do
+	picture(`the chart mirrors {mirrors}`, 2.5, function()
+		light({ Brightness = 3, EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1 })
+		at = towards(-sun())
+		hold()
+		chart({ Reflectance = mirrors })
+	end)
+end
+-- One lamp close to a floor of each kind: how strong and how wide it shines on rough stone and on smooth paint.
+for _, material in { Enum.Material.SmoothPlastic, Enum.Material.Plastic, Enum.Material.Slate, Enum.Material.Rock } do
+	picture(`a lamp over {material.Name}`, 2.5, function()
+		light({})
+		at = MIDDLE * CFrame.new(0, 6, 14) * CFrame.Angles(math.rad(-22), 0, 0)
+		hold()
+		part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0), Material = material, Color = grey(0.5) })
+		local bulb = part({ Size = Vector3.one * 0.2, CFrame = MIDDLE * CFrame.new(0, 4, -4), Transparency = 1 })
+		make("PointLight", { Parent = bulb, Brightness = 2, Range = 24, Color = rgb(255, 190, 120), Shadows = false })
+	end)
+end
+-- Does the softness of shadows also go for those that a lamp throws? A post before a lamp.
+for _, soft in { 0, 1 } do
+	picture(`a lamp's shadow, softness {soft}`, 1, function()
+		light({ ShadowSoftness = soft })
+		at = MIDDLE * CFrame.new(0, 22, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+		hold()
+		part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0) })
+		part({ Size = Vector3.new(1, 6, 1), CFrame = MIDDLE * CFrame.new(4, 3, 0), CastShadow = true })
+		local bulb = part({ Size = Vector3.one * 0.2, CFrame = MIDDLE * CFrame.new(-4, 4, 0), Transparency = 1 })
+		make("PointLight", { Parent = bulb, Brightness = 2, Range = 40, Shadows = true })
+	end)
+end
+-- The soft dark where things touch: crates of three sizes in a corner, where nothing but the sky gives light.
+picture("crates in a corner", 2.5, function()
+	light({ OutdoorAmbient = grey(0.5), EnvironmentDiffuseScale = 1 })
+	at = MIDDLE * CFrame.new(0, 7, 16) * CFrame.Angles(math.rad(-20), 0, 0)
+	hold()
+	part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0) })
+	part({ Size = Vector3.new(60, 12, 1), CFrame = MIDDLE * CFrame.new(0, 6, -6) })
+	for i, long in { 1, 2, 4 } do
+		part({ Size = Vector3.one * long, CFrame = MIDDLE * CFrame.new(i * 6 - 13, long / 2, -5.4 + long / 2) })
+	end
+end)
+-- From which distance on a plain piece has no shine of the sun: equal plates, each farther away and as much larger.
+picture("plates far away, the sun behind them", 1, function()
+	light({ Brightness = 3, ClockTime = 17 })
+	local way = sun()
+	at = CFrame.lookAlong(MIDDLE.Position, Vector3.new(way.X, -0.15, way.Z))
+	hold()
+	for i, far in { 400, 800, 1100, 1400, 1700, 2000, 2250, 2500 } do
+		local x, y = (i - 1) % 4 - 1.5, 0.5 - (i - 1) // 4
+		local middle = at * CFrame.new(x * 0.4 * far, y * 0.4 * far, -far)
+		part({ Size = Vector3.new(0.35, 0.002, 0.8) * far, CFrame = CFrame.new(middle.Position), Color = grey(0.3) })
+		ask(middle.Position, 0.05 * far, tostring(far))
+	end
+end)
+
 -- Every picture there is comes in before the first is taken.
 task.wait(3)
 print("STILL VIEW 0")

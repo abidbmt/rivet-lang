@@ -1,31 +1,62 @@
 # Why spots of a pair differ, as somebody saw it who looked at each in full size. The first row that fits counts.
 # Which view (evening 1, evening, or *)	whose dots, as a pattern	light, dark, color, shape or *	why
 evening 1	ValleyCloth	light	The hut's inside. Ours lets light of the sky into a dark room.
-evening 1	WedgePart	light	Under the hut's eave a piece of the shadow is missing in ours.
-evening 6	Apple2Far	*	A far tree behind the truck's window is missing in ours.
-evening	ValleyCloth	*	The weave of the huts' walls is too plain to see in ours, and a shadow under a roof is lost.
-evening	truck\|Wheel	*	The inside of the truck's wheel is open in ours.
+evening 6	truck\|Glass|Apple2Far|Sacks|ValleyTurf \d*$|^made LeafyGrass ValleyTurf	*	The truck's window. Its glass is bluer in Roblox, since it mirrors more of the sky.
 evening	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
-evening	ValleyRubble|GrassA|Sward2|Rough	light	The foot of the wall. In Roblox it lies in a soft shadow, in ours in the sun.
-evening	Oak1Leaves	*	The leaves of the tree from below. In Roblox some light comes through them, in ours they are darker.
+road	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
+evening	^Built/kit\|Wall|^Grown/kit\|(Rough|Sward)|^Shapes/kit\|(SwardB|GrassA)	light	The foot of the wall. The soft shadow there reaches a little higher in Roblox.
+evening	Oak1Leaves|TreeLeaves	*	The leaves of trees. In Roblox some light comes through them, in ours they are more even.
+evening	TreeWood	*	A tree's trunk. The shadow of its crown lies a little elsewhere on it.
+evening	Sacks	*	Wet sacks shine toward the sky in Roblox, in ours they are matt.
+evening 1	MeshGun	light	The rim of the sight stands in a little more light in ours.
+evening 6	truck\|Hull	*	The edge of a shadow on the truck's cab lies a little elsewhere.
+evening	truck\|Wheel	*	The hollow of a wheel is darker in Roblox, and its dust greyer.
+evening	ValleyCloth	*	The weave of the huts' walls is too plain to see in ours, and their windows let more light in.
+evening	^(Grown|Shapes)/kit\|(Rough|Grass|Low|Sward|Hedge|Nettles)	*	Tall grass and hedges. In Roblox the tips of the blades are lighter and the gaps between them darker.
 farm 2	LogEnds|TreeWood	*	Light and shadow under the leaves of a hedge fall elsewhere in ours.
 farm 3	Plaster	*	The rooms behind the windows. In Roblox light falls in, in ours they are dark.
-farm 3	Wall1|Wall2|GrassB|Nettles|SwardB Grass weeds 14, Shapes/kit\|GrassB	light	The barn's shadow behind it is missing in ours.
-farm 3	TreeWood	light	Far shadows under a tree are thinner in ours.
 farm 4	BaleSmall	dark	The straw in the barn. In Roblox light falls in, in ours it is dark.
 farm 5	Post	*	The picture on a slanted stone. Roblox lays it on each triangle from one side, ours changes the side in the middle.
-farm	Climber	*	The ivy at the house is paler in ours.
-farm	TreeLeaves	*	The leaves of far trees are thinner and paler in ours.
-farm	Wall1|Wall2	light	Stones close to the eye are a little too light where a shadow lies on them.
-farm	HedgeA|HedgeB|SwardB|Nettles	dark	Leaves and grass between us and the sun. In Roblox they shine paler.
-farm	TreeLeaves	light	The leaves of far trees are thinner and paler in ours.
+farm	Climber	*	The ivy at the house. Its leaves stand closer together in Roblox, in ours the wall shows through.
+farm	^Shapes/kit\|TreeLeaves	*	The crowns of trees. They are denser and have darker hollows in Roblox, ours are thinner and paler.
+farm 6	Hedge|Sward|Nettles|Grass	dark	Leaves and grass between us and the sun. In Roblox they shine like silver, in ours they are matt.
+farm	Hedge|Sward|Nettles	dark	Leaves and grass between us and the sun. In Roblox they shine paler.
+farm	^Shapes/kit\|(Wall1|Wall2)	light	Stones close to the eye are a little too light where a shadow lies on them.
+farm	^Shapes/kit\|(Wall1|Wall2)	*	Stone. Its bumps catch the light a little otherwise.
 farm	MeshGun	light	The rifle in the shade is a little too light in ours.
-farm	HouseFront|House	*	The ivy and the hedge before the house are a little paler, and the stones a little darker in ours.
+farm	HouseFront|House	*	The ivy and the hedge before the house are a little thinner, and the stones a little darker in ours.
+farm	Hedge|Nettles	*	Hedges. Their hollows are darker in Roblox, ours are more even.
+crypt	^Block Slate	*	The joints between the slabs. That stone is a picture of Roblox's own, which may not be copied, so ours is plain.
+crypt	Models/(knight|skeleton)	*	Shields, bones and armor beside a flame. What is very bright glows farther around itself and turns whiter in Roblox.
+crypt	kit(Flags|Tiles|Steps)	*	The floor beside a lamp. Rough stone sparkles a little more in ours, and the plain joints take part in it.
+crypt	kitEarth	*	The earth floor is a little darker in ours, and its bumps catch the lamps otherwise.
+crypt	kitDeadBones	*	Bones in the wall. Many small shadows, each off by a hair.
+crypt	^Masonry	*	Walls and vaults. The edge of a lamp's shadow is softer in Roblox and the light of far lamps a hair weaker.
+crypt	^$	*	Many small things, each off by a hair: nothing one would notice.
+depot	Neon	*	The plain before the horizon. Roblox's haze over it is a little lighter and less blue.
+depot	Concrete	*	The ground. Its grain is a picture of Roblox's own, which may not be copied, so ours is plain.
+depot	Army/	*	A soldier or a car seen from above. The sun shines a little otherwise on its corners.
+depot	^Block SmoothPlastic	*	The haze before far houses is off by a hair.
+racer 6	^the sky	*	The sky at the horizon. Its haze is redder in Roblox, and ours has one color all around.
+racer 6	SmoothPlastic	*	Sea, sails and pier from high above. The haze is a little lighter in Roblox, and it draws the shadows of thin things otherwise.
+racer	Concrete	*	The road under the car. Roblox's grain may not be copied, and right under the car it is a little darker there.
+racer	^the sky	*	The sky. Its haze is a little redder toward one side in Roblox.
+racer	SmoothPlastic	*	Shadows on the stand and the flags. Those of small things far away are fainter and have holes in Roblox.
+flight	^the sky	*	The sky far above. It is a little paler in Roblox.
+flight	^Block SmoothPlastic	*	The sea. Its waves sparkle with more contrast in Roblox, and the haze over it is a little greener.
+flight	^Vapor	*	The clouds. In Roblox their shaded side is a little lighter and less blue.
+flight	^Land	*	The islands. Their pictures are twice as large as ours holds, and white rocks shine a little brighter in Roblox.
+flight	^Hangar	*	The jet. Its lamps glow farther around themselves in Roblox, and the shade in the cockpit is a little lighter.
+road	truck	*	The truck. Its shaded side is a little lighter in Roblox.
+road	Wheel	*	The hollow of a wheel is darker in Roblox, and its dust greyer.
+road	Built/kit	*	Small things that somebody built. Their shaded side is a little lighter in Roblox.
+road	Glass	*	A window. What one sees through it is a little darker in Roblox.
+road	Leaves|Grounds/kit\|(Oak|Hedge|Wood|Apple|Low)	*	Trees and hedges. In Roblox light comes softly through their leaves, in ours the shaded side is darker.
+road	^Grown	*	Tall grass. In Roblox the blades are lighter in the shade.
+road	Ruin	*	The foot of a ruin. The poles before it throw fainter shadows in Roblox.
+road	^made	*	Road and meadow seen flat. Their pictures are a little lighter and sharper in Roblox.
 *	^the ground|, the ground	*	The picture on the ground begins at another place at each corner in Roblox, by a rule that nobody knows yet.
 *	Mark_	*	The picture on the ground begins at another place at each corner in Roblox, by a rule that nobody knows yet.
-evening	Rough|Grass|Low	*	Tall grass. In Roblox its blades are light all over, in ours their backs are dark.
-farm	HedgeA|HedgeB|Nettles	*	Hedges are a little too light in the shade and too dark toward the sun in ours.
-*	Sward|Grass|Nettles	*	Grass. Each blade stands where it stands in Roblox, only its light is off by a hair.
-farm	Wall1|Wall2	*	Stone. The picture on it lies a little elsewhere, and its bumps catch the light a little otherwise.
-*	FarGreen|Hill|HedgeA	*	The haze before the far hills is off by a hair.
+farm	Sward|Grass|Nettles	*	Grass. Each blade stands where it stands in Roblox, only its light is off by a hair.
+farm	FarGreen|Hill	*	The haze before the far hills is off by a hair.
 farm	^$	*	Many small things, each off by a hair: nothing one would notice.

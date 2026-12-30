@@ -406,6 +406,9 @@ fn limbs(f: &[&str], s: &mut Scene) {
     }
 }
 
+/// Behind the name of a shape that shows its faces from behind as well, as `DoubleSided` says.
+pub const BOTH: &str = " from both sides";
+
 fn read_line(line: &str, s: &mut Scene) {
     let f: Vec<&str> = line.split('\t').collect();
     match f[0] {
@@ -509,21 +512,27 @@ fn read_line(line: &str, s: &mut Scene) {
         }
         "+" => {
             s.moved.insert(f[1].into());
-            let shape = if f[7].is_empty() { f[6] } else { f[7] };
+            let mut shape = String::from(if f[7].is_empty() { f[6] } else { f[7] });
+            if f.get(15) == Some(&"1") {
+                shape += BOTH;
+            }
             s.parts.insert(
                 f[1].into(),
                 Part {
                     placed: placed(f[2]),
-                    size: round(shape, three(&numbers(f[3]))),
+                    size: round(&shape, three(&numbers(f[3]))),
                     color: three(&numbers(f[4])),
                     clear: f[5].parse().unwrap_or(0.),
-                    shape: shape.into(),
+                    shape,
                     material: f[8].into(),
                     casts: f[10] != "0",
                     variant: f.get(11).copied().unwrap_or("").into(),
                     wears: f.get(12).copied().unwrap_or("").into(),
                     mirrors: f.get(13).and_then(|v| v.parse().ok()).unwrap_or(0.),
-                    paint: f.get(14).map(|v| three(&numbers(v))),
+                    paint: f
+                        .get(14)
+                        .filter(|v| !v.is_empty())
+                        .map(|v| three(&numbers(v))),
                 },
             );
         }
@@ -638,6 +647,26 @@ mod tests {
         assert_eq!(round("Cylinder", uneven), Vec3::new(0.11, 0.96, 0.96));
         assert_eq!(round("Ball", uneven), Vec3::splat(0.11));
         assert_eq!(round("Sphere", uneven), uneven);
+    }
+
+    #[test]
+    fn a_shape_that_shows_its_faces_from_behind_is_another_one() {
+        let mut scene = Scene::default();
+        let row =
+            "+\t1\t0 0 0 1 0 0 0 1 0\t1 1 1\t1 1 1\t0\tMesh\tcar|Wheel|1\tMetal\tA\t1\t\t\t0\t";
+        for end in ["\t0", "\t1"] {
+            read_line(&(row.to_string() + end), &mut scene);
+            let part = &scene.parts["1"];
+            assert_eq!(part.shape.ends_with(BOTH), end == "\t1");
+            assert!(part.paint.is_none());
+        }
+        let one = &crate::shapes::simple()["Wedge"];
+        let both = one.on_both_sides();
+        assert_eq!(both.corners.len(), 2 * one.corners.len());
+        assert_eq!(
+            both.corners[one.corners.len()].up,
+            one.corners[0].up.map(|n| -n)
+        );
     }
 
     #[test]

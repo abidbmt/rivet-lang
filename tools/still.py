@@ -4,7 +4,10 @@
     python3 tools/still.py place examples/farm out.rbxl 1,2,5  a place that stops at views 1, 2 and 5 of the game's six, one
                                                              after the other, writes down everything that is there, and waits
                                                              for a picture of its window. `0 60` follows somebody who runs,
-                                                             through 60 moments a twentieth of a second apart
+                                                             through 60 moments a twentieth of a second apart. With `screens`
+                                                             at the end, what the game puts on the screen stays: the farm's
+                                                             dark edges are frames of a screen. Ours doesn't draw them, so such
+                                                             a picture is for looking at, and `page` isn't given it
     python3 tools/still.py app out farm crypt ...            the same in the real Roblox app: lays one game after the other into
                                                              the private place, with all six views, and fetches what each
                                                              wrote down, `out/farm.txt`. `out/now.txt` says which game lies
@@ -48,7 +51,7 @@ def six_of(game):
     return six
 
 
-def place(game, out, which="1", row="1", key=None):
+def place(game, out, which="1", row="1", key=None, screens=False):
     name, six = os.path.basename(os.path.normpath(game)), six_of(game)
     folder = os.path.join(places.CACHE, "still", name)
     shutil.rmtree(folder, ignore_errors=True)
@@ -56,7 +59,7 @@ def place(game, out, which="1", row="1", key=None):
     texts = {name: open(os.path.join(TOOLS, "watch", f"still{name}.luau")).read() for name in ("", ".client", ".server")}
     dump = texts[""].replace("\nreturn function(", "\nlocal dump = function(", 1)
     keep = f"local KEEP = {json.dumps(key) if key else 'nil'}\n"
-    seconds = f"{keep}local SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\nlocal views, row = {{ {which} }}, {int(row)}\n{six.eye}\n"
+    seconds = f"{keep}local SCREENS = {str(screens).lower()}\nlocal SECONDS = {{ {', '.join(f'{s:g}' for s in six.stills)} }}\nlocal views, row = {{ {which} }}, {int(row)}\n{six.eye}\n"
     for script, text in (("ReplicatedFirst/Still.client.luau", seconds + dump + texts[".client"]),
                          ("ServerScriptService/Still.server.luau", keep + texts[".server"])):
         script = os.path.join(folder, "place", script)
@@ -246,8 +249,11 @@ def ours(game):
     os.environ["WATCH_STILL"] = "1"
     folder = watch.copy_of(os.path.abspath(game), None, max(six.stills) + 1)
     record = folder + ".seen"
+    # A game that no longer ran was drawn from the record of the run before it, and nobody was told.
+    if os.path.exists(record):
+        os.remove(record)
     said = watch.play_it(folder, record)
-    if sum(line.startswith("A\t") for line in open(record, errors="replace")) < len(six.stills):
+    if not os.path.exists(record) or sum(line.startswith("A\t") for line in open(record, errors="replace")) < len(six.stills):
         sys.exit("The game didn't run here to its last view:\n" + "\n".join(line for line in said.splitlines() if re.search(r"luau:|error|FAIL|attempt", line))[-3000:])
     with open(record + ".files", "w") as f:
         f.write(look.files(watch.homes(folder), watch.models(folder)))
@@ -288,6 +294,9 @@ def told(path):
     """What Studio's output says: {which moment: its lines}, and {which moment: its view}. Each line stands there once, and has the
     next number."""
     out, lines, view, views = collections.defaultdict(list), [], 1, {}
+    # The app's own file cuts what is longer. The racer was drawn without its warm tint for it, and nobody was told.
+    if max((len(line.rstrip(b"\n")) for line in open(path, "rb")), default=0) == 1022:
+        sys.exit(f"{path} has lines that were cut at 1022 characters: what they say behind that is lost. Take the record whole.")
     for line in open(path, errors="replace"):
         _, mark, said = line.rstrip("\n").partition("STILL ")
         what, _, rest = said.partition(" ")
@@ -349,7 +358,7 @@ def moment_of(mine, lines, pictures, out):
             waits[-1].append(rest)
         elif head in ("P", "J"):
             f = rest.split()
-            shape, mesh, material, name, casts, variant, mirrors, worn, paint = (kinds[f[0]] + [""])[:9]
+            shape, mesh, material, name, casts, variant, mirrors, worn, paint, both = (kinds[f[0]] + ["", ""])[:10]
             at, size, color, clear = " ".join(f[1:10]), " ".join(f[10:13]), " ".join(f[13:16]), f[16]
             if head == "J":
                 waits.append([mesh, at, size, color, dressed(worn), casts, clear])
@@ -361,7 +370,9 @@ def moment_of(mine, lines, pictures, out):
                     alone[f"there alone: {name}, made by the game"] += 1
                     continue
                 wears, drawn = best[1][9], best[1][4]
-            made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors] + [paint] * (paint != ""))
+            # A record from before 30 December doesn't say whether one sees a face from behind: the game's own code does.
+            both = both or str(int(any(f[4] == drawn and f[12:] == ["1"] for _, f in of_name[name])))
+            made.append([at, size, color, clear, shape, drawn, material, name, casts, variant, wears, mirrors, paint, both])
     out.write(sky or mine["sky"])
     if sky:
         mine = {**mine, "Y": lamps, "L": wires, "l": []}
@@ -432,8 +443,9 @@ def draw(stills, seen_from, record, out):
 
 def main():
     what, *rest = sys.argv[1:] or ["-h"]
-    if what == "place" and 2 <= len(rest) <= 4:
-        place(*rest)
+    if what == "place" and 2 <= len(rest) <= 5:
+        with_screens = rest[-1] == "screens"
+        place(*rest[:-1] if with_screens else rest, screens=with_screens)
     elif what == "page" and len(rest) >= 2:
         page(*rest)
     elif what == "spots" and len(rest) == 3:
