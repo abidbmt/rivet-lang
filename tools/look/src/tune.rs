@@ -55,6 +55,8 @@ tune! {
     /// One part of the light alone, by its number in `lit`, written as `<view>.light`: 0 is all of it.
     part: 0., 0., 0.;
     lamps: 1., 0.2, 5.;
+    /// How strongly a thing shines in the light of a lamp, beside its shine in the sun: six views of the crypt in Studio.
+    lamp_spark: 0.75, 0., 3.;
     /// How bright Neon is: this, times the light of its color twice over.
     neon: 12.9, 1., 30.;
     /// The camera: how much light it takes in.
