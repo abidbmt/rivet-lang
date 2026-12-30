@@ -463,12 +463,10 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let left = left_of(far);
     seen = mix(air_light(-to_eye / far, left) * hides, c, left);
   }
-  // What only adds is added as light, not as its root, so it shows less over a bright ground than over a dark one. The
-  // ground isn't known here: one that gives back a tenth of the light stands in for it. The F-16's sea in the sun was 6.1 in
-  // a hundred off without this and is 3.1 with it, and the crypt's fires got closer as well.
-  let ground = kept(light * 0.1);
+  // What only adds is added to the picture as it is, a root. There a picture's color counts for as much as it hides, once
+  // more: read off the sun on the F-16's sea, whose dark waves stay dark, and off the light on the crypt's stairs.
   let adds = kept(seen) * shown;
-  return vec4f(mix(sqrt(ground * ground + adds * adds) - ground, adds, hides), shown * hides);
+  return vec4f(adds * mix(t.a, 1.0, hides), shown * hides);
 }
 
 // How sharp the ground's borders are, and how many steps the usual height of a spot has (`height.rs`).
