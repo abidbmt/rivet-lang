@@ -32,9 +32,10 @@ const LAMP: u32 = 512;
 /// there, and how near, in studs.
 const LAMP_SEES: f32 = 1.11;
 const LAMP_NEAR: f32 = 0.3;
-/// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp. Read off the crypt's stairs in Studio, whose
-/// `ShadowSoftness` is 0.2: what another one does to a lamp isn't measured.
-const LAMP_SOFT: f32 = 0.01;
+/// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp: by how far the light goes, not by how far away
+/// it is what throws the shadow. Read off a spotlight on two floors and wall lamps under a vault of the crypt in Studio, the
+/// same for both kinds. `ShadowSoftness` is 0.2 there: what another one does to a lamp isn't measured.
+const LAMP_SOFT: f32 = 0.013;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
 const ROOF: u32 = 1024;
@@ -2198,7 +2199,7 @@ fn bend(shape: &Shape, skin: &Skin, out: &mut Vec<Corner>) {
         .collect();
     out.extend(shape.corners.iter().zip(&shape.held).map(|(c, held)| {
         let at = lies.transform_point3(c.at.into());
-        let up = turned.transform_vector3(c.up.into());
+        let up = turned.transform_vector3(Vec3::from(c.up) / skin.part.size.max(Vec3::splat(1e-6)));
         let (mut to, mut faces, mut sum) = (Vec3::ZERO, Vec3::ZERO, 0.);
         for (by, share) in held.by.iter().zip(held.share) {
             if share > 0.

@@ -334,9 +334,8 @@ impl Record {
     }
 }
 
-/// Its corners are shares of its size, and so are the ways that they face, where it has any.
+/// Its corners are shares of its size, and so are the ways that they face, where it has any: `vs` in `scene.wgsl` goes by both.
 fn made(f: &[&str]) -> Made {
-    let size = f.get(4).map_or(Vec3::ONE, |v| three(&numbers(v)));
     let corners = f[2]
         .split(',')
         .flat_map(|t| {
@@ -346,7 +345,7 @@ fn made(f: &[&str]) -> Made {
                     .chunks(8)
                     .map(|c| MadeCorner {
                         at: three(c),
-                        up: (three(&c[3..]) / size).normalize_or_zero(),
+                        up: three(&c[3..]).normalize_or_zero(),
                         uv: [c[6], c[7]],
                         color: Vec3::ONE,
                     })
@@ -358,7 +357,7 @@ fn made(f: &[&str]) -> Made {
             n.chunks(9)
                 .map(|c| MadeCorner {
                     at: three(c),
-                    up: (three(&c[3..]) / size).normalize_or_zero(),
+                    up: three(&c[3..]).normalize_or_zero(),
                     uv: [0.; 2],
                     color: three(&c[6..]),
                 })
@@ -408,6 +407,12 @@ fn limbs(f: &[&str], s: &mut Scene) {
 
 /// Behind the name of a shape that shows its faces from behind as well, as `DoubleSided` says.
 pub const BOTH: &str = " from both sides";
+
+/// How far a lamp's light really reaches, in studs, by its `Range`. One number brings four kinds of lamps to where their light
+/// ends in Studio: 16 studs on a card stay 16, and in the crypt 21.4 come to 21.3, 39.3 to 38.7 and 42.9 to 42.1.
+fn reaches(range: f32) -> f32 {
+    1. / (1. / (range * range) + 2.1e-5).sqrt()
+}
 
 fn read_line(line: &str, s: &mut Scene) {
     let f: Vec<&str> = line.split('\t').collect();
@@ -503,7 +508,7 @@ fn read_line(line: &str, s: &mut Scene) {
                 spot: f[1] != "PointLight",
                 at: three(&n),
                 way: three(&n[3..]),
-                range: n[6],
+                range: reaches(n[6]),
                 bright: n[7],
                 angle: n[8],
                 color: three(&numbers(f[3])),
@@ -625,12 +630,12 @@ pub fn wide(c: Vec3, w: f32) -> Vec4 {
 mod tests {
     use super::*;
 
-    /// A shape says its corners, and the ways that they face, as shares of its size. A long flat slope once faced aside.
+    /// A shape says its corners, and the ways that they face, as shares of its size, and they stay so until they are drawn.
     #[test]
-    fn what_a_game_made_faces_as_its_size_says() {
+    fn what_a_game_made_faces_as_it_says() {
         let slope = "-0.5 -0.5 0 -1 1 0 1 1 1 -0.5 -0.5 -0.5 -1 1 0 1 1 1 0.5 0.5 0 -1 1 0 1 0 0";
         let one = made(&["M", "made|1", slope, "", "100 1 100"]);
-        assert!(one.corners[0].up.y > 0.99);
+        assert!((one.corners[0].up - Vec3::new(-1., 1., 0.).normalize()).length() < 1e-5);
         assert_eq!(one.corners[2].color, Vec3::X);
 
         // One that wears a picture says each corner's place on it too.
@@ -638,7 +643,7 @@ mod tests {
         let worn = [corner; 3].join(" ");
         let one = made(&["M", "made|2", &worn, "like|1", "100 1 100"]);
         let up = one.corners[0].up;
-        assert!((up - Vec3::new(0.1, 1., 0.).normalize()).length() < 1e-5);
+        assert!((up - Vec3::new(10., 1., 0.).normalize()).length() < 1e-5);
     }
 
     #[test]

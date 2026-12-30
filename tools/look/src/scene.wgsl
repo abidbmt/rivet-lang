@@ -58,10 +58,15 @@ fn place(p: vec3f, q: One) -> vec3f {
   var o: F;
   o.w = place(v.p, q);
   o.at = W.view * vec4f(o.w, 1.0);
-  o.on = v.n;
-  o.n = q.x.xyz * v.n.x + q.y.xyz * v.n.y + q.z.xyz * v.n.z;
+  // What is pressed flat faces another way: the crypt's vaults are made 46 studs deep and stand 19 deep.
+  let n = normalize(v.n / max(vec3f(q.x.w, q.y.w, q.z.w), vec3f(1e-6)));
+  o.on = n;
+  o.n = q.x.xyz * n.x + q.y.xyz * n.y + q.z.xyz * n.z;
   o.uv = v.uv;
-  o.c = v.c * q.color;
+  // A corner's color is squared like every other on a material, but not where a picture lies over it: read off oaks, bushes and
+  // grass, whose corners are darker inside. Taken for its square there, they were too dark in sun and shade alike.
+  let pictured = q.mat.x == 2.0 || q.mat.x == 6.0 || q.mat.x == 7.0;
+  o.c = vec4f(select(v.c.rgb, sqrt(v.c.rgb), pictured), v.c.a) * q.color;
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
   return o;
@@ -124,9 +129,9 @@ fn face_of(d: vec3f) -> i32 {
 // How much of a lamp a place sees: guessed from how far what stands around the way to it lies from the lamp, in the mean, and
 // how far that spreads (`fs_lamp` in `shade.wgsl`). Distances are parts of the lamp's range.
 const LAMP = 256.0;
-fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
+fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
   if (l.more.x < 0.0) { return 1.0; }
-  let gone = w + n * 0.12 - l.at.xyz;
+  let gone = w - l.at.xyz;
   let layer = i32(l.more.x) + face_of(gone);
   let c = views[layer] * vec4f(gone + l.at.xyz, 1.0);
   let at = (c.xy / c.w * vec2f(0.5, -0.5) + 0.5) * LAMP - 0.5;
@@ -138,7 +143,9 @@ fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
   let over = length(gone) / l.at.w - far.x;
   if (over <= 0.0) { return 1.0; }
   let spread = max(far.y - far.x * far.x, 1e-6);
-  return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
+  // Three tenths of the guess count for nothing, or light leaks in where two things stand one behind the other: read off the
+  // floor under the crypt's stairs, where Roblox's light goes down to nothing in a straight line over the other seven.
+  return 1.0 - min(over * over / (spread + over * over) / 0.7, 1.0);
 }
 
 // What is low throws a fainter shadow, most of all in the farthest of the three pictures: read off the depot from above, where
@@ -338,8 +345,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
+    // Leaves and grass shine like silver where one looks toward the sun, and little with it behind one: read off the farm's
+    // grass and hedges from both sides. What is firm shines the same all around.
+    let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
     c += got * (mix(W.sun.rgb, 0.9 * white, W.more.z) * matt
-      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * sky_share * shines_);
+      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * glints * shines_);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -354,7 +364,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     var fall = 1.0 - smoothstep(0.709, 0.9916, share);
     if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
-    let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w, up);
+    let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w);
     c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * W.tune[3].w * sky_share);
   }
   return c;
@@ -465,7 +475,7 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
 }
 
 // What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm.
-const SOFT_SKY = 0.65;
+const SOFT_SKY = 0.75;
 // Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
 // through, and is drawn after the sky.
 const FIRM = 0.8;
@@ -520,7 +530,10 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
     base *= g.color;
     rough = g.rough;
-    n = leaned(up, t, b, g.bump.xy);
+    // Along the face itself, also where it lies slanted to that side.
+    t = normalize(t - up * dot(t, up));
+    let over = cross(up, t);
+    n = leaned(up, t, over * sign(dot(over, b)), g.bump.xy);
   } else if (kind == 2 || kind == 6 || kind == 7) {
     let t = worn_at(f.uv, i32(q.mat.y), BIAS);
     if (kind == 7) { // over the part's own color, which shows where the picture is clear
