@@ -92,6 +92,11 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 @fragment fn fs_leaf(d: D) {
   if (worn_at(d.uv, d.layer, 0.0).a < 0.4) { discard; }
 }
+// Only how near the ground is, a little farther off than it lies, and only where it covers a dot wholly: what it hides of
+// itself then is never colored, and what one sees stays the same.
+@vertex fn vs_near(@location(0) p: vec3f) -> @builtin(position) vec4f { return W.view * vec4f(p, 1.0); }
+struct Near { @location(0) c: vec4f, @builtin(sample_mask) whole: u32 }
+@fragment fn fs_near(@builtin(sample_mask) has: u32) -> Near { return Near(vec4f(0.0), select(0u, 15u, (has & 15u) == 15u)); }
 @vertex fn vs_soil(@location(0) p: vec3f) -> @builtin(position) vec4f { return only * vec4f(p, 1.0); }
 
 // How a light shines on a thing, beside what a matt thing gives back. How wide the shine is goes by the square of how rough it

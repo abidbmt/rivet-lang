@@ -286,6 +286,7 @@ struct Pipes {
     clear: wgpu::RenderPipeline,
     /// Glass: what of the light behind it comes through, and then what it adds.
     glass: [wgpu::RenderPipeline; 2],
+    near: wgpu::RenderPipeline,
     leafy: wgpu::RenderPipeline,
     rims: wgpu::RenderPipeline,
     flying: wgpu::RenderPipeline,
@@ -1884,15 +1885,19 @@ impl Drawer {
                 pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             Count::end(&self.count, &mut pass);
-            Count::begin(&self.count, &mut pass, "ground");
             if let Some((_, ground, count)) = &self.ground
                 && *count > 0
             {
-                pass.set_pipeline(&self.pipes.ground);
                 pass.set_vertex_buffer(0, ground.slice(..));
+                // A hill hides others, and a dot of the ground takes longer than anything else: only what is seen gets a color.
+                // What is counted is what a card would color without that.
+                Count::begin(&self.count, &mut pass, "ground");
+                pass.set_pipeline(&self.pipes.near);
+                pass.draw(0..*count, 0..1);
+                Count::end(&self.count, &mut pass);
+                pass.set_pipeline(&self.pipes.ground);
                 pass.draw(0..*count, 0..1);
             }
-            Count::end(&self.count, &mut pass);
             Count::begin(&self.count, &mut pass, "sky");
             pass.set_pipeline(&self.pipes.sky);
             pass.draw(0..3, 0..1);
@@ -2449,7 +2454,11 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 Some(wgpu::ColorTargetState {
                     format: *format,
                     blend: w.blend,
-                    write_mask: wgpu::ColorWrites::ALL,
+                    write_mask: if w.fs == Some("fs_near") {
+                        wgpu::ColorWrites::empty()
+                    } else {
+                        wgpu::ColorWrites::ALL
+                    },
                 })
             })
             .collect();
@@ -2472,7 +2481,10 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 depth_write_enabled: writes,
                 depth_compare: compare,
                 stencil: Default::default(),
-                bias: Default::default(),
+                bias: wgpu::DepthBiasState {
+                    constant: if w.fs == Some("fs_near") { -64 } else { 0 },
+                    ..Default::default()
+                },
             }),
             multisample: wgpu::MultisampleState {
                 count: w.samples,
@@ -2576,6 +2588,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     use wgpu::BlendFactor::{One as Whole, Src, Zero};
     Pipes {
         seen: seen("vs", "fs", &corner, (true, Greater), None),
+        near: seen("vs_near", "fs_near", &soil, (true, Greater), None),
         clear: seen("vs", "fs", &corner, (false, Greater), over),
         glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
             .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),
