@@ -22,8 +22,14 @@
                                                              why it differs into `look/causes.tsv`: `page` refuses a pair
                                                              with a spot that nobody has a cause for
     python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
-                                                             the numbers of `look/src/tune.rs` come. A number behind it
-                                                             begins with that card
+                                                             the numbers of `look/src/tune.rs` come. It shows the cards
+                                                             that have no picture yet (`look/cards/cards.tsv`), or those
+                                                             behind it, `96-99,104`. Beside it lie `out.md`, the whole
+                                                             list for whoever sits at the PC, and `marks.png`
+    python3 tools/still.py taken folder                      looks at the pictures that came back, `96.png` and so on beside
+                                                             the output `cards.txt`: whether each shows its own card, in
+                                                             the state that the output tells of, at the right size. With
+                                                             `keep` at the end it writes the day of the right ones down
     python3 tools/still.py measure out                       draws those same cards here, lays each beside its picture from Studio
                                                              (`look/cards/`), and stops if one of them got worse. It needs no PC.
                                                              `measure out keep` writes down how far off they are now
@@ -171,7 +177,30 @@ client {
 """
 
 
-def cards(out, first="1"):
+TABLE = os.path.join(TOOLS, "look/cards/cards.tsv")
+# Where Studio finds the numbered squares: a file of this computer's, so nothing is uploaded for them.
+MARKS = "rivet/cards/marks.png"
+
+
+def known_cards():
+    """Each card's number: the day of its picture, its name, and what is read off it."""
+    with open(TABLE) as f:
+        rows = [line.rstrip("\n").split("\t") for line in f if line[:1].isdigit()]
+    return {int(n): (day, name, why) for n, day, name, why in rows}
+
+
+def cards(out, which=None):
+    known = known_cards()
+    if which:
+        only = [n for run in which.split(",") for first, _, last in [run.partition("-")] for n in range(int(first), int(last or first) + 1)]
+    else:
+        only = [n for n, (day, _, _) in known.items() if not day]
+    if wrong := [n for n in only if n not in known]:
+        sys.exit(f"No such card: {', '.join(map(str, wrong))}. {TABLE} has them all")
+    if not only:
+        sys.exit("Every card has its picture. Name those that you want again")
+    if 104 in only and {55, 56, 57} & set(only):
+        sys.exit("Card 104 lies on the ground of cards 55 to 57: build a place for each")
     folder = os.path.join(places.CACHE, "still", "cards")
     shutil.rmtree(folder, ignore_errors=True)
     places.copy_game(os.path.join(ROOT, "examples/farm"), folder)
@@ -190,16 +219,163 @@ def cards(out, first="1"):
         script = os.path.join(folder, "place", script)
         os.makedirs(os.path.dirname(script), exist_ok=True)
         with open(os.path.join(TOOLS, "watch", text)) as f, open(script, "w") as to:
-            to.write(f"local FROM = {int(first)}\n" + f.read())
+            to.write(f"local ONLY: {{ [number]: boolean }} = {{ {', '.join(f'[{n}] = true' for n in only)} }}\n" + f.read())
     # A slot of the ground needs a material of its own: of two with one material Roblox often shows neither.
     materials = os.path.join(folder, "place/MaterialService")
     os.makedirs(materials, exist_ok=True)
+    kit = os.path.join(ROOT, "kits/war/place/MaterialService")
+
+    def material(name, base, change=lambda text: text):
+        with open(os.path.join(kit, base + ".rbxmx")) as f, open(os.path.join(materials, f"{name}.rbxmx"), "w") as to:
+            to.write(change(re.sub(r'referent="\w+"', f'referent="{name}"', f.read()).replace(f">{base}<", f">{name}<")))
+
     for k, name in enumerate(re.findall(r'\{ "\w+", "(\w+)", rgb', texts), 1):
-        with open(os.path.join(ROOT, "kits/war/place/MaterialService", name + ".rbxmx")) as f, open(os.path.join(materials, f"{name}{k}.rbxmx"), "w") as to:
-            to.write(re.sub(r'referent="\w+"', f'referent="{name}{k}"', f.read()).replace(f">{name}<", f">{name}{k}<"))
+        material(f"{name}{k}", name)
+    # The farm's grass with another picture: the same kind of ground, as large, laid the same way or plainly.
+    turf = open(os.path.join(kit, "Turf.rbxmx")).read()
+    stone = re.search(r'<Content name="ColorMap">.*?</Content>', open(os.path.join(kit, "Stone.rbxmx")).read())[0]
+    squares = f'<Content name="ColorMap"><url>rbxasset://{MARKS}</url></Content>'
+    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0)):
+        text = re.sub(r'\s*<Content name="(Normal|Roughness)Map">.*?</Content>', "", turf)
+        text = re.sub(r'<Content name="ColorMap">.*?</Content>', picture, text)
+        text = re.sub(r'(name="MaterialPattern">)\d', rf"\g<1>{pattern}", text)
+        with open(os.path.join(materials, f"{name}.rbxmx"), "w") as f:
+            f.write(re.sub(r'referent="\w+"', f'referent="{name}"', text).replace(">Turf<", f">{name}<"))
     places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
-    print(out)
+    marks = os.path.join(os.path.dirname(os.path.abspath(out)), "marks.png")
+    if set(only) & {104, 105, 106, 107}:
+        import corners
+        from PIL import Image
+        Image.fromarray(corners.marks()).save(marks)
+    todo = os.path.splitext(out)[0] + ".md"
+    with open(todo, "w") as f:
+        f.write(round_of(os.path.basename(out), only, known))
+    print(out, todo, sep="\n")
+
+
+def round_of(place, only, known):
+    """The list for whoever sits at the PC."""
+    marks = set(only) & {104, 105, 106, 107}
+    waits = {104: 6, 105: 6, 106: 6, 107: 6, 108: 5, 109: 5}
+    # Two seconds for a picture beside the card's own wait: 34 cards took 124 s on 30 December 2026, by the times in their files.
+    takes = sum(waits.get(n, 1.8) + 2 for n in only) / 60
+    copy = f"""5. Copy `marks.png`, which lies beside the place, to `content\\{MARKS.replace("/", chr(92))}` in the folder of the Studio that runs. It is a picture that `watch/corners.py` makes, 8 x 8 numbered squares. Nothing is uploaded.
+""" if marks else ""
+    return f"""# {len(only)} known cards, in Studio alone
+
+One place, `{place}`. It shows {len(only)} cards one after the other, and each stands still until you say that its picture is taken. Nothing moves, nobody plays, no sound is needed.
+
+**It takes about {10 + round(takes)} minutes.** The pictures themselves {takes:.1f}: 34 cards took 124 seconds on 30 December 2026 and 61 took 200 on the 29th, by the times in their files. Opening a place, playing and uploading took 3 minutes a game that same morning (five places, 05:29 to 05:41 UTC), and carrying the pictures over about one. How long the settings and the clearing away take was never written down: 6 is a guess. What made a round long before was a place that had to be built again: on the 29th 30 minutes lay between the first place (17:03 UTC) and the last picture (17:33), and three places were built, since the template's floor covered the ground in cards 55 to 57.
+
+**It needs the owner's own yes,** for Studio on their PC. The Roblox app isn't opened, and nothing is saved, published or uploaded to Roblox.
+
+## Before: look, write down, set
+
+Write down what each was, and put it back at the end.
+
+1. Studio is a normal window, not one without a window: that one draws no glow and no soft shadows. Write its version down.
+2. `DFFlagDisableDPIScale` is True in `ClientSettings\\ClientAppSettings.json` of the newest version's folder. Each update of Studio drops it. If it was gone, set it and start Studio again. It stays on.
+3. Graphics level 21 (Settings, Rendering: Quality Level and Edit Quality Level), frame rate manager Automatic. The beta features stay as they are: write down how many are on.
+4. The view: the device emulator at 2560 x 1440 `ActualResolution`. Frame limit 240 and volume 100 % are only written down: no card depends on them.
+{copy}
+## The round
+
+1. Open `{place}` from disk, no older copy, and press Play.
+2. The client's output says `STILL ROUND {len(only)} cards: ...`, with the size of the view and the graphics level. **`STILL WRONG` anywhere: stop and mend that first.** `STILL LACKS` names a picture that didn't come: send me the line and go on, unless it names `marks.png`, which then lies in the wrong folder.
+3. `STILL PICTURE NOW {only[0]}`: take the picture of the view alone, dot for dot, PNG, and save it as `{only[0]}.png`. Then on the client `workspace:SetAttribute("Taken", {only[0]})`, and the next card comes. It never goes on by itself.
+4. Look at the first one before the second. At its lower left lies a row of 33 tiny squares, black and white: the card's number and its state. Without the row it was taken too early, and `workspace:SetAttribute("Again", {only[0]})` shows the card once more. That works for any card, also at the end.
+5. `STILL OVER {only[0]} nothing changed` comes after each. Anything else: take that one again.
+6. After `STILL DONE {len(only)} pictures` **leave the game running**, save the client's whole output as `cards.txt`, and send the pictures and the text.
+7. I run `python3 tools/still.py taken <folder>`, a few seconds. It names every picture that is of another card, of another state, of another size or the same as another one. Those you take again, with `Again`. Then stop the game.
+
+## The {len(only)} pictures
+
+| Picture | It shows | What is read off it |
+|---|---|---|
+{"".join(f"| `{n}.png` | {known[n][1]} | {known[n][2]} |{chr(10)}" for n in only)}
+{SHOWN if marks else ""}
+## Afterwards
+
+Close the place without saving. Put the settings back as you wrote them down, except the flag. Delete the place, the pictures{", the folder `content" + chr(92) + "rivet" + chr(92) + "cards`" if marks else ""} and the output on the PC, once I say that all are right. Say how large our folder there is.
+"""
+
+
+SHOWN = """**Look at the first card with marks yourself.** From north to south: a third of pale stone, a third of colored squares with two figures each, lying in patches, and a third of the same squares in straight rows. If the squares are missing, white or gravel, Studio doesn't show a file of its own computer on the ground: say so and go on. The stone tells the same, it only takes a program to read it.
+"""
+
+
+def taken(folder, keep=None):
+    """Whether the pictures that came back are right: each of its own card, in the state that the output tells of."""
+    from PIL import Image
+    import numpy as np
+    known, said, names, wanted, wrong = known_cards(), {}, {}, [], collections.defaultdict(list)
+    for line in open(os.path.join(folder, "cards.txt"), errors="replace"):
+        what, _, rest = line.rstrip("\n").partition("STILL ")[2].partition(" ")
+        n, _, rest = rest.partition(" ")
+        if what == "ROUND":
+            wanted = [int(one) for one in rest.split(": ")[1].split(".")[0].split()]
+        elif what == "CARD":
+            names[int(n)] = rest
+        elif what == "STATE":
+            said[int(n)] = int(rest)
+        elif what == "OVER" and rest.startswith("WRONG"):
+            wrong[int(n)].append("something changed while it stood")
+        elif what == "OVER":
+            # Shown again, it came out right.
+            wrong[int(n)] = [one for one in wrong[int(n)] if "changed" not in one]
+        elif what in ("WRONG", "LACKS"):
+            print(f"the output says: {what} {n} {rest}")
+    if not wanted:
+        sys.exit("cards.txt has no line `STILL ROUND`: it isn't the client's whole output")
+    same = {}
+    for n in wanted:
+        path = os.path.join(folder, f"{n}.png")
+        if n not in said:
+            wrong[n].append("the output says nothing of it")
+        elif names[n] != known[n][1]:
+            wrong[n].append(f"the place calls it `{names[n]}`, our list `{known[n][1]}`")
+        if not os.path.exists(path):
+            wrong[n].append("no picture")
+            continue
+        seen = np.asarray(Image.open(path).convert("RGB")).mean(2)
+        if seen.shape != (1440, 2560):
+            wrong[n].append(f"{seen.shape[1]} x {seen.shape[0]} dots, not 2560 x 1440")
+        number, state, large = number_in(seen)
+        if number is None:
+            wrong[n].append("no number at its lower left: taken before the card stood, or after it was gone")
+        elif number != n:
+            wrong[n].append(f"it shows card {number}")
+        elif state != said.get(n):
+            wrong[n].append("it is of another state than the output tells of")
+        if large != 1:
+            wrong[n].append(f"what lies on the screen is {large} times as large: `DFFlagDisableDPIScale` is off")
+        # Without the row two cards may well be alike, but never with it.
+        if (first := same.setdefault(seen.tobytes(), n)) != n:
+            wrong[n].append(f"the very picture of {first}.png")
+    good = [n for n in wanted if not wrong[n]]
+    print(f"{len(good)} of {len(wanted)} are right")
+    if keep:
+        day = time.strftime("%Y-%m-%d", time.gmtime())
+        with open(TABLE) as f:
+            lines = [re.sub(r"^(\d+)\t[^\t]*", rf"\g<1>\t{day}", line) if line[:1].isdigit() and int(line.split("\t")[0]) in good else line for line in f]
+        with open(TABLE, "w") as f:
+            f.writelines(lines)
+    if len(good) < len(wanted):
+        sys.exit("\n".join(f"{n}.png: {'; '.join(why)}" for n, why in sorted(wrong.items()) if why))
+
+
+def number_in(seen):
+    """The card's number and its state, from the row of squares at the lower left (`watch/cards.client.luau`), and how large they are."""
+    for large in (1, 1.25, 1.5, 1.75, 2):
+        y, xs = int(seen.shape[0] - 2 * large), [int((4 * i + 2) * large) for i in range(33)]
+        if y < 0 or xs[-1] >= seen.shape[1]:
+            break
+        row = [int(seen[y, x] > 127) if seen[y, x] < 30 or seen[y, x] > 225 else 2 for x in xs]
+        if row[:8] == [1, 1, 1, 0, 0, 1, 0, 1] and row[-1] == 1 and 2 not in row:
+            word = lambda bits: int("".join(map(str, bits)), 2)
+            return word(row[8:16]), word(row[16:32]), large
+    return None, None, 1
 
 
 def measure(out, keep=None):
@@ -455,6 +631,8 @@ def main():
         app(*rest)
     elif what == "cards" and 1 <= len(rest) <= 2:
         cards(*rest)
+    elif what == "taken" and (len(rest) == 1 or rest[1:] == ["keep"]):
+        taken(*rest)
     elif what == "measure" and (len(rest) == 1 or rest[1:] == ["keep"]):
         measure(*rest)
     elif what == "draw" and len(rest) == 3:

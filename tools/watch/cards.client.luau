@@ -1,8 +1,8 @@
 --!nocheck
 -- What Roblox makes of known things in known light (`tools/still.py cards`): cards, balls, haze, lamps, shadows, ground and
 -- smoke, one after the other, each still until its picture was taken. From the pictures come the numbers in
--- `tools/look/src/tune.rs`, so that our own drawer guesses nothing that can be measured. `FROM` is put before it: the first
--- picture that is still missing.
+-- `tools/look/src/tune.rs`, so that our own drawer guesses nothing that can be measured. `ONLY` is put before it: the cards
+-- that are to be shown, `{ [92] = true }`. A card keeps its number for good, so a new one goes to the end.
 local Lighting = game:GetService("Lighting")
 local Run = game:GetService("RunService")
 local player = game:GetService("Players").LocalPlayer
@@ -26,6 +26,28 @@ player:WaitForChild("PlayerGui").DescendantAdded:Connect(function(one)
 		one.Enabled = false
 	end
 end)
+-- A picture says by itself which card it shows, and in which state: at its lower left lies a row of 33 squares, black or
+-- white, 4 dots each. `BEGINS`, the card's number in 8, what its state adds up to in 16, and a white one. While a card is
+-- being put up the row is away, so a picture that was taken too early or too late has none. `still.py taken` reads it.
+local BEGINS = { 1, 1, 1, 0, 0, 1, 0, 1 }
+local row = Instance.new("ScreenGui")
+row.Name, row.IgnoreGuiInset, row.ScreenInsets, row.DisplayOrder, row.ResetOnSpawn = "CardNumber", true, Enum.ScreenInsets.None, 1000, false
+row.Enabled = false
+local squares: { Frame } = {}
+for i = 1, 33 do
+	local one = Instance.new("Frame")
+	one.Size, one.Position = UDim2.fromOffset(4, 4), UDim2.new(0, (i - 1) * 4, 1, -4)
+	one.BorderSizePixel, one.Parent = 0, row
+	squares[i] = one
+end
+row.Parent = player.PlayerGui
+local function say_number(n: number, state: number)
+	for i, one in squares do
+		local on = if i <= 8 then BEGINS[i] elseif i <= 16 then n // 2 ^ (16 - i) % 2 elseif i <= 32 then state // 2 ^ (32 - i) % 2 else 1
+		one.BackgroundColor3 = if on == 1 then white else black
+	end
+	row.Enabled = true
+end
 local MIDDLE = CFrame.new(0, 1000, 0)
 local at, wide = MIDDLE, 70
 local function hold()
@@ -41,6 +63,7 @@ for _, one in Lighting:GetChildren() do
 		one.Parent = nil
 	end
 end
+local own = Lighting:FindFirstChildOfClass("Sky")
 local shown = Instance.new("Folder")
 shown.Name = "Cards"
 shown.Parent = workspace
@@ -552,8 +575,8 @@ local SIDES = {
 }
 local function sky(is: { [string]: any }?, air: { [string]: any }?, round: number, up: number, high: number)
 	light({ Ambient = grey(0.275), OutdoorAmbient = grey(0.275), Brightness = 4 })
-	for _, one in Lighting:GetChildren() do
-		one.Parent = nil
+	if own then
+		own.Parent = nil
 	end
 	if is then
 		make("Sky", with({ Parent = Lighting }, is))
@@ -572,13 +595,13 @@ for _, one in { { "none" }, { "template", TEMPLATE }, { "unsaid", { CelestialBod
 		end)
 	end
 end
-for name, air in {
-	["the usual air"] = { Density = 0.3, Offset = 0.25, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 0 },
-	["thick air"] = { Density = 0.4, Offset = 0.5, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 2 },
-} do
+for _, one in {
+	{ "the usual air", { Density = 0.3, Offset = 0.25, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 0 } },
+	{ "thick air", { Density = 0.4, Offset = 0.5, Color = rgb(199, 199, 199), Decay = rgb(106, 112, 125), Glare = 0, Haze = 2 } },
+} :: { { any } } do
 	for _, up in { 0, 90, -90 } do
-		picture(`sky template, {name}, {up} degrees up`, 1.5, function()
-			sky(TEMPLATE, air, 0, up, 90)
+		picture(`sky template, {one[1]}, {up} degrees up`, 1.5, function()
+			sky(TEMPLATE, one[2], 0, up, 90)
 		end)
 	end
 end
@@ -595,11 +618,12 @@ for _, order in { { 1, 2 }, { 2, 1 } } do
 		chart()
 	end)
 end
--- Things that mirror a little, as the F-16's sea and the racer's do.
+-- Things that mirror a little, as the F-16's sea and the racer's do. Aside, as card 14: straight before the sun its own shine
+-- would lie over what they mirror.
 for _, mirrors in { 0.06, 0.12 } do
 	picture(`the chart mirrors {mirrors}`, 2.5, function()
 		light({ Brightness = 3, EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1 })
-		at = towards(-sun())
+		at = towards(-sun()) * CFrame.Angles(0, math.rad(60), 0)
 		hold()
 		chart({ Reflectance = mirrors })
 	end)
@@ -627,69 +651,203 @@ for _, soft in { 0, 1 } do
 		make("PointLight", { Parent = bulb, Brightness = 2, Range = 40, Shadows = true })
 	end)
 end
--- The soft dark where things touch: crates of three sizes in a corner, where nothing but the sky gives light.
+-- The soft dark where things touch: crates of three sizes in a corner, where nothing but the sky gives light. The three on the
+-- left throw a shadow, the three on the right don't, which says whether that has a part in it.
 picture("crates in a corner", 2.5, function()
 	light({ OutdoorAmbient = grey(0.5), EnvironmentDiffuseScale = 1 })
-	at = MIDDLE * CFrame.new(0, 7, 16) * CFrame.Angles(math.rad(-20), 0, 0)
+	at = MIDDLE * CFrame.new(0, 5, 9) * CFrame.Angles(math.rad(-20), 0, 0)
 	hold()
-	part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0) })
-	part({ Size = Vector3.new(60, 12, 1), CFrame = MIDDLE * CFrame.new(0, 6, -6) })
-	for i, long in { 1, 2, 4 } do
-		part({ Size = Vector3.one * long, CFrame = MIDDLE * CFrame.new(i * 6 - 13, long / 2, -5.4 + long / 2) })
+	part({ Size = Vector3.new(60, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0), CastShadow = true })
+	part({ Size = Vector3.new(60, 12, 1), CFrame = MIDDLE * CFrame.new(0, 6, -6), CastShadow = true })
+	for k, casts in { true, false } do
+		for i, long in { 1, 2, 4 } do
+			local x = k * 15 - 31.5 + i * 3 + long / 2
+			local crate = part({ Size = Vector3.one * long, CFrame = MIDDLE * CFrame.new(x, long / 2, -5.5 + long / 2), CastShadow = casts })
+			ask(crate.Position + Vector3.zAxis * long / 2, long / 2, `crate {long} casts {casts}`)
+		end
 	end
 end)
--- From which distance on a plain piece has no shine of the sun: equal plates, each farther away and as much larger.
+-- From which distance on a plain piece has no shine of the sun: equal plates, each farther away and as much larger. Each is
+-- turned so that it mirrors the sun right into the eye, so that only the distance differs.
 picture("plates far away, the sun behind them", 1, function()
 	light({ Brightness = 3, ClockTime = 17 })
+	task.wait()
 	local way = sun()
-	at = CFrame.lookAlong(MIDDLE.Position, Vector3.new(way.X, -0.15, way.Z))
+	at = CFrame.lookAlong(MIDDLE.Position, Vector3.new(way.X, -0.15 * math.sqrt(way.X ^ 2 + way.Z ^ 2), way.Z))
 	hold()
 	for i, far in { 400, 800, 1100, 1400, 1700, 2000, 2250, 2500 } do
 		local x, y = (i - 1) % 4 - 1.5, 0.5 - (i - 1) // 4
-		local middle = at * CFrame.new(x * 0.4 * far, y * 0.4 * far, -far)
-		part({ Size = Vector3.new(0.35, 0.002, 0.8) * far, CFrame = CFrame.new(middle.Position), Color = grey(0.3) })
-		ask(middle.Position, 0.05 * far, tostring(far))
+		local middle = at * Vector3.new(x * 0.4 * far, y * 0.4 * far, -far)
+		local out = (middle - at.Position).Unit
+		local plate = part({ Size = Vector3.new(0.3, 0.6, 0.002) * far, CFrame = CFrame.lookAlong(middle, way - out, out), Color = grey(0.3) })
+		ask(plate.Position, 0.05 * far, `{far} deep, {math.round((middle - at.Position).Magnitude)} away`)
 	end
 end)
 
--- Every picture there is comes in before the first is taken.
-task.wait(3)
-print("STILL VIEW 0")
-local lines, count = {}, 0
-for n, one in pictures do
-	if n < FROM then
-		continue
+-- Where a material's picture begins on the ground: it is another place at each corner, and nobody knows the rule. The server lays
+-- numbered squares there, `watch/corners.py` finds which of them lies at which corner, and how it is turned. At the middle of
+-- the world, 512 and 256 studs aside (does the rule repeat?), at an odd place 64 studs up, and on a hill.
+local function corners(middle: Vector3, high: number, name: string)
+	light(EVEN)
+	at = CFrame.lookAlong(middle + Vector3.yAxis * high, -Vector3.yAxis, -Vector3.zAxis)
+	hold()
+	if name == "flat" then
+		for z = -16, 16, 4 do
+			for x = -28, 28, 4 do
+				ask(middle + Vector3.new(x, 0, z), 1, `corner {middle.X + x},{middle.Y},{middle.Z + z}`)
+			end
+		end
+	else
+		for _, to in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			ask(middle + to * 8 + Vector3.yAxis * 18, 2, `gentle side {to}`)
+			ask(middle + to * 16 + Vector3.yAxis * 8, 2, `steep side {to}`)
+		end
 	end
+end
+for _, one in { { "the world's middle", Vector3.zero }, { "512 and 256 aside", Vector3.new(-512, 0, 256) }, { "an odd place, 64 up", Vector3.new(-388, 64, 420) } } :: { { any } } do
+	picture(`marks on the ground, {one[1]}`, 6, function()
+		corners(one[2], 26, "flat")
+	end)
+end
+picture("marks on a hill", 6, function()
+	corners(Vector3.new(-200, 0, 600), 50, "hill")
+end)
+-- Roblox's own materials as a floor in the sun: how bright each is, and how much it shines, by how steeply one looks. A number is
+-- read off it, never its grain. On the left the floor lies 12 studs below the eye and on the right 120, and from the middle
+-- outwards both have the same strips, so that the two stand under the same angles.
+for _, one in { { "toward the sun", 0 }, { "away from it", 180 } } :: { { any } } do
+	picture(`floors in the sun, {one[1]}`, 5, function()
+		light({ Brightness = 3 })
+		local level = towards(flat(sun())) * CFrame.Angles(0, math.rad(one[2]), 0)
+		at = level * CFrame.Angles(math.rad(-38), 0, 0)
+		hold()
+		for _, half in { { -1, 12 }, { 1, 120 } } do
+			local side, deep = half[1], half[2]
+			for i, material in { Enum.Material.Concrete, Enum.Material.Slate, Enum.Material.Ground, Enum.Material.Grass, Enum.Material.SmoothPlastic } do
+				local x, strip = side * (i - 0.5) * 0.4 * deep, 0.4 * deep
+				part({ Size = Vector3.new(strip, 1, 10 * deep), CFrame = level * CFrame.new(x, -deep - 0.5, -4 * deep), Material = material, Color = grey(0.5) })
+				for _, down in { 15, 25, 38, 50, 60 } do
+					ask(level * Vector3.new(x, -deep, -deep / math.tan(math.rad(down))), strip * 0.4, `floor {material.Name} {deep} below, {down} degrees down`)
+				end
+			end
+		end
+	end)
+end
+
+-- What is there, in words: the size, the camera, the light, how much stands there, and what is asked. Its sum tells one state
+-- from another.
+local function state_of(n: number): ({ string }, number)
+	local size, way = workspace.CurrentCamera.ViewportSize, sun()
+	local lit = {}
+	for name in NONE do
+		table.insert(lit, `{name}={(Lighting :: any)[name]}`)
+	end
+	table.sort(lit)
+	for _, one in Lighting:GetChildren() do
+		table.insert(lit, one.ClassName)
+	end
+	local lines = {
+		string.format("EYE %d %d %d sun %.5f %.5f %.5f at %s", n, size.X, size.Y, way.X, way.Y, way.Z, tostring(workspace.CurrentCamera.CFrame)),
+		`LIT {n} {table.concat(lit, ";")}`,
+		`THERE {n} {#shown:GetDescendants()} things, {string.format("%.2f", workspace.CurrentCamera.FieldOfView)} degrees high`,
+	}
+	for i = 1, #asked, 14 do
+		table.insert(lines, `ASK {n} {table.concat(asked, "|", i, math.min(i + 13, #asked))}`)
+	end
+	local sum = 7
+	for _, line in lines do
+		for i = 1, #line do
+			sum = (sum * 31 + line:byte(i)) % 65521
+		end
+	end
+	return lines, sum
+end
+
+-- Every picture there is comes in before the first is taken, and what doesn't is named.
+local Content = game:GetService("ContentProvider")
+Content:PreloadAsync({ game:GetService("MaterialService"), Lighting }, function(id: string, how: Enum.AssetFetchStatus)
+	if how ~= Enum.AssetFetchStatus.Success then
+		print(`STILL LACKS {id} {how.Name}`)
+	end
+end)
+task.wait(3)
+local level = "unknown"
+pcall(function()
+	level = (UserSettings():GetService("UserGameSettings") :: any).SavedQualityLevel.Name
+end)
+local wanted, seen = {}, workspace.CurrentCamera.ViewportSize
+for n in pictures do
+	if ONLY[n] then
+		table.insert(wanted, n)
+	end
+end
+print(`STILL VIEW 0`)
+print(`STILL ROUND {#wanted} cards: {table.concat(wanted, " ")}. The view is {seen.X} x {seen.Y}, the graphics level {level}, Roblox {version()}`)
+if seen ~= Vector2.new(2560, 1440) then
+	print("STILL WRONG the view must be 2560 x 1440: stop, set it, and press Play again")
+end
+local function show(n: number)
+	local one = pictures[n]
+	row.Enabled = false
+	workspace:SetAttribute("Taken", nil)
 	shown:ClearAllChildren()
+	-- What an earlier card put up is gone, its sky and its wide view too: a card is the same whichever came before it.
 	for _, left in Lighting:GetChildren() do
-		if not left:IsA("Sky") then
+		if left ~= own then
 			left:Destroy()
 		end
 	end
+	if own then
+		own.Parent = Lighting
+	end
 	table.clear(asked)
-	at = MIDDLE
+	at, wide = MIDDLE, 70
 	hold()
 	local fine, why = pcall(one[3])
 	if not fine then
 		print(`STILL WRONG {n} {why}`)
 	end
 	task.wait(one[2])
-	print(`STILL CARD {n} {one[1]}`)
-	local size, way = workspace.CurrentCamera.ViewportSize, sun()
-	print(string.format("STILL EYE %d %d %d sun %.5f %.5f %.5f at %s", n, size.X, size.Y, way.X, way.Y, way.Z, tostring(at)))
-	local lit = {}
-	for name in NONE do
-		table.insert(lit, `{name}={(Lighting :: any)[name]}`)
-	end
-	print(`STILL LIT {n} {table.concat(lit, ";")}`)
-	for i = 1, #asked, 14 do
-		print(`STILL ASK {n} {table.concat(asked, "|", i, math.min(i + 13, #asked))}`)
-	end
-	task.wait()
-	print(`STILL PICTURE NOW {n}`)
 	local since = os.clock()
-	while (workspace:GetAttribute("Taken") or 0) < n and os.clock() - since < 60 do
+	while Content.RequestQueueSize > 0 and os.clock() - since < 15 do
 		task.wait()
 	end
+	if Content.RequestQueueSize > 0 then
+		print(`STILL WRONG {n} {Content.RequestQueueSize} files are still on their way`)
+	end
+	local lines, sum = state_of(n)
+	print(`STILL CARD {n} {one[1]}`)
+	for _, line in lines do
+		print(`STILL {line}`)
+	end
+	print(`STILL STATE {n} {sum}`)
+	say_number(n, sum)
+	-- The row has to be in the picture before anybody is told to take it.
+	task.wait(0.1)
+	print(`STILL PICTURE NOW {n}`)
+	-- It stands for as long as it takes. Before, it went on by itself after a minute.
+	while workspace:GetAttribute("Taken") ~= n and not workspace:GetAttribute("Again") do
+		task.wait()
+	end
+	local _, later = state_of(n)
+	print(`STILL OVER {n} {if later == sum then "nothing changed" else "WRONG, something changed: take it again"}`)
 end
-print(`STILL DONE {#pictures} pictures`)
+for _, n in wanted do
+	show(n)
+	while workspace:GetAttribute("Again") do
+		local again = workspace:GetAttribute("Again") :: number
+		workspace:SetAttribute("Again", nil)
+		show(if pictures[again] then again else n)
+	end
+end
+print(`STILL DONE {#wanted} pictures`)
+-- Whoever finds a wrong one among them has it shown once more.
+while true do
+	local again = workspace:GetAttribute("Again") :: number?
+	if again and pictures[again] then
+		workspace:SetAttribute("Again", nil)
+		show(again)
+		print("STILL DONE once more")
+	end
+	task.wait()
+end
