@@ -64,7 +64,7 @@ return function(S, sides)
 	local function moved(side, x: number, y: number)
 		side.mouse_went = S.Vector2.new(x, y)
 		local s = rec[side.services.UserInputService].signals.InputChanged
-		if s == nil or #s.list == 0 then
+		if s == nil or #s["\0list"] == 0 then
 			return
 		end
 		local input = setmetatable({
@@ -73,7 +73,7 @@ return function(S, sides)
 			KeyCode = S.Enum.KeyCode.Unknown,
 		}, { __type = "InputObject", rivet_own = true })
 		I.on(side, function()
-			s.now(input, false)
+			s["\0now"](input, false)
 			I.run_deferred()
 		end)
 	end

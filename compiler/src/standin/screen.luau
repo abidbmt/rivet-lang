@@ -507,16 +507,11 @@ return function(S, letters)
 						ch = math.max(ch, need_h)
 					end
 				end
-				local bar = x.ScrollBarThickness * scale
-				local down, over = ch > h + 0.01, cw > w + 0.01
-				local see_w, see_h = if down then w - bar else w, if over then h - bar else h
-				local room_w = if x.VerticalScrollBarInset == Enum.ScrollBarInset.Always or (x.VerticalScrollBarInset == Enum.ScrollBarInset.ScrollBar and down) then w - bar else w
-				local room_h = if x.HorizontalScrollBarInset == Enum.ScrollBarInset.Always or (x.HorizontalScrollBarInset == Enum.ScrollBarInset.ScrollBar and over) then h - bar else h
-				cw, ch = math.max(cw, room_w), math.max(ch, room_h)
-				here.canvas, here.window = Vector2.new(cw, ch), Vector2.new(see_w, see_h)
+				local see_w, see_h, reach_w, reach_h, down, over, room_w, room_h
+				cw, ch, see_w, see_h, reach_w, reach_h, down, over, room_w, room_h = S.scrolled(x, w, h, cw, ch, scale)
+				here.canvas, here.window, here.reach = Vector2.new(cw, ch), Vector2.new(see_w, see_h), Vector2.new(reach_w, reach_h)
 				local to = x.CanvasPosition
-				local sx = math.clamp(to.X, 0, math.max(0, cw - see_w))
-				local sy = math.clamp(to.Y, 0, math.max(0, ch - see_h))
+				local sx, sy = math.clamp(to.X, 0, reach_w), math.clamp(to.Y, 0, reach_h)
 				if x.ScrollingEnabled then
 					local c = here.clip
 					here.across, here.down = here.across or over, here.down or down

@@ -80,7 +80,7 @@ return function(S, I)
 	function set.BasePart_Color(_, _, v)
 		local function byte(x: number): number
 			local whole = if x >= 0 then math.floor(x * 255 + 1e-4) else math.ceil(x * 255 - 1e-4)
-			return whole % 256 / 255
+			return if math.abs(whole) >= 2147483648 then 0 else whole % 256 / 255
 		end
 		return "Color", S.Color3.new(byte(v.R), byte(v.G), byte(v.B))
 	end
@@ -890,6 +890,52 @@ return function(S, I)
 	function get.Sound_IsPlaying(i, r)
 		return I.get(i, r, "Playing")
 	end
+	-- Roblox's own sounds and how long each is, asked of a server (`tests/standin/sounds.luau`, 2026-12-30). How long any
+	-- other file is, and whether it is there, only Roblox knows: here it is there, and a second long, or as the sound's
+	-- attribute `TimeLength` says.
+	local OWN = {}
+	for name, kinds, long in string.gmatch("action_falling.mp3.ogg=10;action_footsteps_plastic.mp3=2.48163265;action_get_up.mp3=0.574693878;"
+		.. "action_jump.mp3=0.339591837;action_jump_land.mp3=0.26122449;action_swim.mp3=4.88489796;bass.mp3.wav=1.008;"
+		.. "bfsl-minifigfoots1.mp3=2.16136054;bfsl-minifigfoots2.mp3=2.15426304;button.mp3.wav=0.576;"
+		.. "clickfast.mp3.wav=0.288;collide.mp3.wav=1.20163265;electronicpingshort.mp3.wav=0.72;flashbulb.mp3.wav=0.36;"
+		.. "grass.mp3.ogg=0.600816327;grass2.mp3.ogg=0.600816327;grass3.mp3.ogg=0.600816327;grassstone.mp3.ogg=0.600816327;"
+		.. "grassstone2.mp3.ogg=0.600816327;grassstone3.mp3.ogg=0.600816327;hit.mp3.wav=0.835918367;ice.mp3.ogg=0.600816327;"
+		.. "impact_explosion_03.mp3=2.58612245;impact_water.mp3=2.37714286;Kerplunk.mp3.wav=0.365714286;"
+		.. "Kid saying Ouch.mp3.wav=0.648;Launching rocket.wav=1.8175;metal.mp3.ogg=0.600816327;metal2.mp3.ogg=0.600816327;"
+		.. "metal3.mp3.ogg=0.600816327;oof.ogg=0.332290249;ouch.ogg=0.332290249;paintball.wav=0.906825397;"
+		.. "Rocket shot.wav=5.331125;Rocket whoosh 01.wav=6.17739229;Rubber band.mp3=1.08;"
+		.. "Rubber band sling shot.mp3=0.862040816;Shoulder fired rocket.wav=1.248125;snap.mp3.wav=0.417959184;"
+		.. "splat.mp3.wav=0.504;switch.mp3.wav=0.235102041;SWITCH3.mp3.wav=0.365714286;swoosh.mp3.wav=0.432;"
+		.. "swordlunge.mp3.wav=0.783673469;swordslash.mp3.wav=0.653061224;unsheath.mp3.wav=0.731428571;"
+		.. "uuhhh.mp3.wav=0.332290249;victory.mp3.wav=1.30612245;volume_slider.ogg=0.845416667;"
+		.. "woodgrass.mp3.ogg=0.600816327;woodgrass2.mp3.ogg=0.600816327;woodgrass3.mp3.ogg=0.600816327;", "([%w _-]+)([%w.]+)=([%d.]+);") do
+		for kind in string.gmatch(kinds, "%w+") do
+			OWN[`{name}.{kind}`] = tonumber(long)
+		end
+	end
+	function S.sound_long(r): number?
+		local id = r.props.SoundId
+		if type(r.attrs.TimeLength) == "number" then
+			return r.attrs.TimeLength
+		elseif type(id) ~= "string" or id == "" then
+			return nil
+		end
+		local own = string.match(id, "^rbxasset://sounds/(.+)$")
+		if own ~= nil then
+			return OWN[own]
+		elseif string.match(id, "^rbxassetid://%d+$") == nil and string.match(id, "^https?://.*%d+$") == nil then
+			return nil
+		elseif S.asking then
+			gap("can't say how long an uploaded sound is, or whether it is there: only Roblox has it")
+		end
+		return 1
+	end
+	function get.Sound_IsLoaded(i, r)
+		return I.in_game(i) and S.sound_long(r) ~= nil
+	end
+	function get.Sound_TimeLength(i, r)
+		return if I.in_game(i) or r.attrs.TimeLength ~= nil then S.sound_long(r) or 0 else 0
+	end
 	function get.StyleRule_SelectorError()
 		gap("can't say `StyleRule.SelectorError`: it reads no selector")
 	end
@@ -962,10 +1008,16 @@ return function(S, I)
 	function set.Camera_ProjectionType() end
 	-- The nearer one wins.
 	function set.StarterPlayer_CameraMaxZoomDistance(i, r, v: number)
-		return "CameraMaxZoomDistance", math.max(f32(v), kept(r, "CameraMinZoomDistance") or -math.huge)
+		return "CameraMaxZoomDistance", math.clamp(f32(v), kept(r, "CameraMinZoomDistance") or 0.5, 100000)
 	end
 	function set.StarterPlayer_CameraMinZoomDistance(i, r, v: number)
-		return "CameraMinZoomDistance", math.min(f32(v), kept(r, "CameraMaxZoomDistance") or math.huge)
+		return "CameraMinZoomDistance", math.max(math.min(f32(v), kept(r, "CameraMaxZoomDistance") or 128), 0.5)
+	end
+	-- Without an end no sound could reckon with them.
+	for name, least in { DistanceFactor = 0, DopplerScale = f32(0.001), RolloffScale = f32(0.001) } do
+		set["SoundService_" .. name] = function(_, _, v: number)
+			return name, math.clamp(f32(v), least, 3.4028234663852886e38)
+		end
 	end
 	-- One that Roblox newly has, and doesn't take here.
 	function set.UIPageLayout_EasingStyle(_, _, v)

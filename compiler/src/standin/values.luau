@@ -239,6 +239,9 @@ return function(S, I)
 		local rule = c.rules[key]
 		if rule == nil then
 			rule = read(c, key)
+			if S.authority then
+				rule.text = I.data.authority[`{c.name}.{key}`] or rule.text
+			end
 			rule.double = I.doubles[`{c.name}.{key}`] == true
 			c.rules[key] = rule
 		end
@@ -291,10 +294,12 @@ return function(S, I)
 		end
 	end
 
-	-- What it is before a game sets it: whether that is known, and the value.
-	function V.start(c, key: string): (boolean, any)
+	-- What it is before a game sets it: whether that is known, and the value. What a player's keys, screen and tongue are
+	-- was asked of a server alone.
+	local OF_THE_PLAYER = { UserInputService = true, GuiService = true, VRService = true, GamepadService = true, LocalizationService = true }
+	function V.start(c, key: string, players: boolean?): (boolean, any)
 		local rule = rule_of(c, key)
-		if rule.text == nil or rule.world then
+		if rule.text == nil or rule.world or players and OF_THE_PLAYER[c.name] then
 			return false, nil
 		elseif rule.known == nil then
 			local text = rule.text
@@ -333,6 +338,7 @@ return function(S, I)
 		"Plugin RunService RunState",
 		"RobloxScript StarterPlayer AllowCustomAnimations",
 		"RobloxScript TextChatService ChatVersion",
+		"RobloxScript GamepadService GamepadCursorEnabled",
 		"Plugin SurfaceAppearance ColorMapContent EmissiveMaskContent MetalnessMapContent NormalMapContent RoughnessMapContent",
 		"Plugin MaterialVariant BaseMaterial",
 		"Plugin TriangleMeshPart CollisionPrecision",

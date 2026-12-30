@@ -35,6 +35,7 @@ unsafe extern "C-unwind" {
     /// Ours, in `luau.patch`.
     pub fn rivet_by_colon(l: State, level: c_int) -> c_int;
     pub fn rivet_seeks_method(l: State, level: c_int) -> c_int;
+    pub fn rivet_may_seek_method(l: State, level: c_int) -> c_int;
     pub fn rivet_is_used(l: State, level: c_int) -> c_int;
     pub fn lua_settop(l: State, idx: c_int);
     pub fn lua_pushvalue(l: State, idx: c_int);
@@ -46,7 +47,6 @@ unsafe extern "C-unwind" {
     pub fn lua_touserdatatagged(l: State, idx: c_int, tag: c_int) -> *mut c_void;
     pub fn lua_touserdata(l: State, idx: c_int) -> *mut c_void;
     pub fn lua_toboolean(l: State, idx: c_int) -> c_int;
-    pub fn lua_pushnil(l: State);
     pub fn lua_pushnumber(l: State, n: c_double);
     pub fn lua_pushstring(l: State, s: *const c_char);
     pub fn lua_pushboolean(l: State, b: c_int);

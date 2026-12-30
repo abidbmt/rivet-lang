@@ -513,6 +513,7 @@ impl TestPlan {
         if let Some((module, _)) = &mut self.roblox {
             module.kept = project::kept(dir)?;
             module.kept.append(&mut self.models);
+            module.authority = project::place_settings(dir)?;
         }
         Ok(())
     }

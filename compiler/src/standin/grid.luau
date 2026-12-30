@@ -103,14 +103,19 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 			return
 		end
 		local world = world_over(parent)
-		each_part(i, function(part, r)
+		local function moves(part, r)
 			if r.cubes ~= nil and r.cubes.world ~= world then
 				goes(r)
 			end
 			if world ~= nil then
 				comes(world, part, r)
 			end
-		end)
+		end
+		-- A part that was moved itself comes first, and then what is in it (r-engine's `grid_subtree`, which asked a server).
+		if rec[i].class.is.BasePart then
+			moves(i, rec[i])
+		end
+		each_part(i, moves)
 	end
 
 	local MOVES = { CFrame = true, Size = true, Shape = true }

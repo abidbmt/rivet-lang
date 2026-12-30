@@ -3,6 +3,7 @@
 
     python3 tools/roblox-values.py
     python3 tools/roblox-values.py --pairs
+    RIVET=compiler/target/release/rivet python3 tools/roblox-values.py --begins
 
 Writes compiler/roblox/values.txt, which Rivet's own test server answers from:
 for each property of every class a script can make, the value a new one has,
@@ -17,11 +18,22 @@ A new thing doesn't show what one property does to another that a game has set:
 properties of each class one after the other, in ten seconds, and prints which
 undoes which where values.txt doesn't say so. src/standin/worked.luau says
 those, by hand.
+
+What stands in a game from the start, Workspace and the other services, is as
+the place's file says. `--begins` builds a game with nothing in it, saves it
+as a new version of our own private place, never published, asks a server of
+that version what each of its services is like, and writes
+compiler/roblox/begins.txt. Then the same with Server Authority, and what is
+other then. Those versions' numbers are `empty` and `authority` in
+tools/roblox-test-place.json: tests/standin/check.py asks there, so that its
+answers don't hang on what somebody last put into the place.
 """
 import collections
+import importlib.util
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -427,6 +439,68 @@ def ask(rows, task):
     return json.loads(run.stdout.split("\nreturned: ", 1)[1].split("\n")[0])[0], run.stdout
 
 
+# What differs from one server to the next, or is only as a place's page on Roblox says.
+VARIES = {"Stats", "AssetDeliveryProxy", "IncrementalPatchBuilder", "Selection", "TestService", "RunService"}
+VARIES_ONE = {
+    "ContentProvider.RequestQueueSize", "Players.BanningEnabled", "Players.MaxPlayers", "Players.PreferredPlayers",
+    "Workspace.DistributedGameTime",
+}
+BEGINS = """-- Roblox VERSION: what each service of a new game is like in the place that `rivet place` makes for one without a place
+-- of its own (`project.rs`, `baseplate`), and after `authority` what is other where `rivet.toml` asks for Server Authority.
+-- Asked of a server by `tools/roblox-values.py --begins`; do not edit.
+"""
+
+
+def begins(rows):
+    """What each service is like in a place that Rivet makes, and what is other in one with Server Authority."""
+    spec = importlib.util.spec_from_file_location("archive", os.path.join(HERE, "roblox-archive-run.py"))
+    archive = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(archive)
+    where = os.path.join(HERE, "roblox-test-place.json")
+    with open(where) as f:
+        ids = json.load(f)
+    rows = [r for r in rows if '", "service", "' in r and r.split('"')[1] not in VARIES]
+    task = TASK[:TASK.index("local function other(t, v)")] + """
+for _, row in ROWS do
+	local ok, one = pcall(game.GetService, game, row[1] :: any)
+	if ok and one ~= nil then
+		for name in string.gmatch(row[3], "([%w_]+):%S+") do
+			local read, v = pcall(function() return (one :: any)[name] end)
+			if read then table.insert(out, `{row[1]}.{name} = {say(v)}`) end
+		end
+	end
+end
+print("Roblox " .. version())
+return table.concat(out, "\\n")
+"""
+    task = task.replace("\nfor _, row in ROWS do", "\nlocal out: { string } = {}\nfor _, row in ROWS do", 1)
+    os.environ.update(RIVET_UNIVERSE_ID=str(ids["universe"]), RIVET_PLACE_ID=str(ids["scratch"]))
+    found = {}
+    for kind, settings in {"empty": "", "authority": '[place]\nauthority = "server"\n'}.items():
+        game = tempfile.mkdtemp()
+        with open(os.path.join(game, "main.rivet"), "w") as f:
+            f.write('print("empty")\n')
+        with open(os.path.join(game, "rivet.toml"), "w") as f:
+            f.write(settings)
+        subprocess.run([os.environ["RIVET"], "place", game], check=True, capture_output=True)
+        with open(os.path.join(game, "build", "place.rbxl"), "rb") as f:
+            ids[kind] = archive.save(ids["universe"], ids["scratch"], f.read())
+        shutil.rmtree(game)
+        os.environ["RIVET_PLACE_VERSION"] = str(ids[kind])
+        said, printed = ask(rows, task)
+        found[kind] = dict(
+            line.split(" = ", 1) for line in said.split("\n")
+            if line.split(" = ")[0] not in VARIES_ONE and " = ?" not in line and not line.endswith(" = nil")
+        )
+    with open(where, "w") as f:
+        f.write(json.dumps(ids) + "\n")
+    lines = [f"{name} = {value}" for name, value in sorted(found["empty"].items())]
+    other = [f"authority {name} = {value}" for name, value in sorted(found["authority"].items()) if found["empty"].get(name) != value]
+    with open(os.path.join(ROBLOX, "begins.txt"), "w") as f:
+        f.write(BEGINS.replace("VERSION", re.search(r"^Roblox (\S+)$", printed, re.M)[1]) + "\n".join(lines + other) + "\n")
+    print(f"begins.txt: {len(lines)} properties, {len(other)} other ones with Server Authority, of versions {ids['empty']} and {ids['authority']}")
+
+
 def pairs(rows):
     """Which property undoes another that a game has set, where values.txt doesn't say so."""
     known = set()
@@ -465,6 +539,8 @@ def main():
             rows.append(f'\t{{ "{c}", "{how}", "{" ".join(props)}" }},')
     if "--pairs" in sys.argv:
         return pairs(rows)
+    if "--begins" in sys.argv:
+        return begins(rows)
     said, printed = ask(rows, TASK)
     version = re.search(r"^Roblox (\S+)$", printed, re.M)[1]
     write(api, chain, version, said)

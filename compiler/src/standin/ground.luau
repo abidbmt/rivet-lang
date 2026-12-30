@@ -25,14 +25,15 @@ return function(S)
 		return { CFrame = CFrame.new((from + to) / 2), Size = to - from }
 	end)
 	meta.__tostring = function(r)
-		return `{r.CFrame}; {r.Size}`
+		return `{r.CFrame}; {I.types.text(r.Size)}`
 	end
 	meta.__index = function(_, k)
 		if k == "ExpandToGrid" then
-			return function(r, by: number)
-				if by == nil then
-					fail("Argument 2 missing or nil")
-				elseif by <= 0 then
+			return function(...)
+				I.types.given_cast({ "Region3", "float" }, ...)
+				local r = ...
+				local by = I.types.take("float", select(2, ...), 2)
+				if by <= 0 then
 					fail("Resolution has to be a positive number")
 				end
 				local low, high = r.CFrame.Position - r.Size / 2, r.CFrame.Position + r.Size / 2
@@ -347,6 +348,9 @@ return function(S)
 	end
 	function terrain.ResetMaterialSlot(i, slot: number)
 		slot_there(slot)
+		if slot < 2 then
+			fail("Air and water slots cannot be reset")
+		end
 		-- It gives nothing from then on, also one that has a material in a new place.
 		laid(i).slots[slot] = nil
 		laid(i).emptied[slot] = true
