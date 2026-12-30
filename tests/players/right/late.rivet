@@ -16,6 +16,7 @@ test("everyone knows the map") {
     let bo = await join("Bo")
     await task.wait(1)
     ask_map(ana)
+    await task.wait(1)
     ask_map(bo)
     await task.wait(1)
     expect(heard == "Ana: Harbor. Bo: Harbor. ")

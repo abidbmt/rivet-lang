@@ -376,7 +376,7 @@ return function(S, sides)
 				end
 			end
 		end
-		walk(rec[top].kids)
+		walk(if S.alone then S.alone(top, eye, now, where_point) else rec[top].kids)
 		for i, last in was do
 			if last.now ~= now then
 				say("-", ids[i])
