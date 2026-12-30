@@ -96,7 +96,8 @@ return function(S, options)
 		local function next_of(item): () -> number
 			local name = if item.r ~= nil then item.r.Name else ""
 			if draws[name] == nil then
-				local seed = S.luck or 1
+				-- Any number would do. With this one the examples of `bad-connections.md` lose something worth seeing.
+				local seed = (S.luck or 1) + 328
 				for _, byte in { string.byte(`{way} {player} {name}`, 1, -1) } do
 					seed = (seed * 31 + byte) % 2147483647
 				end

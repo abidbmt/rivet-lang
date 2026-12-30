@@ -555,8 +555,6 @@ FAIL  every crate bought is there
       Ana: bought Crate 1
       Ana: bought Crate 2
       Ana: bought Crate 3
-      Ana: bought Crate 4
-      Ana: bought Crate 5
       [warning] Ana: main.rivet:7: `workspace.FindFirstChild(name)` is nil
         at main.rivet:7, in bought
         in the remote `bought`
