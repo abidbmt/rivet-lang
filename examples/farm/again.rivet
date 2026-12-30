@@ -1173,7 +1173,7 @@ client fn look_through(now: Showing, take: Take, id: int, side: Side, body: Stan
         let lower = eye * low * eye.Inverse()
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + take.held
-        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, near.body, hold, numbers.man), laid_on(free_hand(eye, near.body, hold, numbers.man), field, near.body))
+        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, near.body, hold, numbers.man), laid_on(free_hand(eye, near.body, hold, numbers.man), field, near.body), worn: true)
         let _ = wear(side, body, eye, dt)
         hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)
@@ -1197,7 +1197,7 @@ client fn look_as_seen(take: Take, seen: Seen, dt: number) -> Eye {
     if take.held > 0 {
         put_away(take)
     } else if take.ahead == nil {
-        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free)
+        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free, worn: true)
         let _ = wear(seen.near.side, Stance(feet: seen.stands, near: seen.near.person(), how: numbers.man), seen.from, dt)
         hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)

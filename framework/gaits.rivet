@@ -14,6 +14,10 @@ use rivet.walk.{Ground, Walls}
 -- Poses to a stride.
 let POSES = 32
 
+-- A row is begun once soldiers had to do without it so many times. It costs as much as three strides worked out for one
+-- soldier, and most rows are asked for a few times only: in a minute of the farm half of a hundred, less than thirty times.
+let WORTH = 64
+
 -- A moment of a stride: the pose against the feet and the look, and the feet it goes on from.
 pub struct Stride {
     pose: Pose
@@ -226,12 +230,13 @@ pub client fn make_steps(most: int, how: Handling) {
     }
 }
 
--- The row that most soldiers had to do without so far: until it is there, each of them is worked out by themselves.
+-- The row that most soldiers had to do without so far, if it is worth it: until it is there, each of them is worked out by
+-- themselves.
 client fn most_wanted() -> Gait? {
     var wanted: Gait? = nil
 
     for (_, gait) in gaits {
-        if gait.steps.len() < POSES and gait.missed > (wanted?.missed ?? -1) {
+        if gait.steps.len() < POSES and gait.missed >= WORTH and gait.missed > (wanted?.missed ?? 0) {
             wanted = gait
         }
     }

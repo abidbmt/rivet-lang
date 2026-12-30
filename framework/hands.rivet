@@ -362,7 +362,8 @@ pub struct Hand {
     lies: CFrame = CFrame()
     looked: number = os.clock()
 
-    -- The joints as shown, and how a soldier's wrists lie against the hands' own: turned about the forearm.
+    -- Where the model is, its joints as shown, and how a soldier's wrists lie against the hands' own: turned about the forearm.
+    at: CFrame = CFrame()
     shows: [CFrame] = []
     turns: (CFrame, CFrame) = (CFrame(), CFrame())
 
@@ -371,7 +372,7 @@ pub struct Hand {
 
     -- The gun as `rivet.figure` has it, and a soldier's wrists on it, for a body whose hands these are.
     fn on_gun(self) -> (CFrame, CFrame, CFrame) {
-        let at = self.root.CFrame
+        let at = self.at
         let (left, right) = self.turns
         (self.lies * MIDDLE.Inverse(), at * wrist(self.shows, LEFT_ARM) * left, at * wrist(self.shows, RIGHT_ARM) * right)
     }
@@ -386,6 +387,7 @@ pub struct Hand {
         let (left, right) = wrists
         put_arm(joints, LEFT_ARM, root.ToObjectSpace(left * turn_left.Inverse()), root.PointToObjectSpace(elbow_left))
         put_arm(joints, RIGHT_ARM, root.ToObjectSpace(right * turn_right.Inverse()), root.PointToObjectSpace(elbow_right))
+        self.at = root
         let _ = self.lay_at(root, joints, how)
     }
 
@@ -471,8 +473,9 @@ pub struct Hand {
     }
 
     -- The gun as these arms hold it at `gun`, in this frame: with the trigger pulled or not, and so many seconds
-    -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun.
-    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil, free: FreeHand = FreeHand()) {
+    -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun. With `worn`
+    -- a body puts the hands where its own are right after, by `draw_own`, so the model is laid only once.
+    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil, free: FreeHand = FreeHand(), worn: bool = false) {
         let joints = self.posed(arms)
         let back = bolt_back(since, load == .Empty)
 
@@ -511,8 +514,9 @@ pub struct Hand {
         }
 
         self.shows = joints
-
-        let there = self.lay_at(gun, joints, how)
+        self.at = gun
+        let there = if worn { gun * joints[GUN] * self.rest } else { self.lay_at(gun, joints, how) }
+        self.lies = there
 
         -- The flash lives 45 ms.
         let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }

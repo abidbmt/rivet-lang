@@ -190,7 +190,34 @@ test("the steps that most soldiers far away go are made first") {
     let ana = await join("Ana")
     let frames = await frames_until_shared(ana)
     print("there after {frames} frames")
-    expect(frames < 20)
+
+    -- Sixteen to make them, and three in which twenty soldiers have to do without.
+    expect(frames <= 20)
+}
+
+-- How many frames one soldier, far away and alone, goes at a pace until its steps are shared.
+client remote fn frames_alone() -> int {
+    let one = Person()
+    one.arms.aims = true
+    one.body.crouch = 1
+    let pace = pace_of(one, 1, numbers)!
+
+    for frames in 1..500 {
+        if step_of(pace, 0, 1) != nil {
+            return frames
+        }
+
+        make_steps(6, numbers)
+    }
+
+    500
+}
+
+test("steps that one soldier goes for a second only are not made for others to share") {
+    let ana = await join("Ana")
+    let frames = await frames_alone(ana)
+    print("there after {frames} frames")
+    expect(frames > 60 and frames < 100)
 }
 
 test("the bullet falls as the Army's manual draws it") {
