@@ -15,6 +15,9 @@ pub struct Corner {
     pub color: [f32; 4],
 }
 
+/// As thin as Roblox lets a shape be, in studs: a far tree is one flat leaf.
+const FLAT: f32 = 0.001;
+
 pub fn corner(at: Vec3, up: Vec3) -> Corner {
     Corner {
         at: at.into(),
@@ -33,7 +36,8 @@ pub struct Held {
 
 #[derive(Clone)]
 pub struct Shape {
-    /// Three for each triangle, in a box one wide, high and deep.
+    /// Three for each triangle, in a box one wide, high and deep. The way a corner faces is told in that box as well, so that it
+    /// is right in a part of any size: `vs` in `scene.wgsl`.
     pub corners: Vec<Corner>,
     /// The picture in its file that it wears, and the one that says how rough and how much of a metal it is, both counted
     /// through all files.
@@ -392,7 +396,9 @@ impl File<'_> {
             .iter()
             .map(|&i| Corner {
                 at: ((at[i] - middle) / size).into(),
-                up: (turned * ups[i]).normalize_or(Vec3::Y).into(),
+                up: ((turned * ups[i]) * size.max(Vec3::splat(FLAT)))
+                    .normalize_or(Vec3::Y)
+                    .into(),
                 uv: uvs[i].into(),
                 color: colors[i].into(),
             })

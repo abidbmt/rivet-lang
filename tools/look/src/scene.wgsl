@@ -58,10 +58,15 @@ fn place(p: vec3f, q: One) -> vec3f {
   var o: F;
   o.w = place(v.p, q);
   o.at = W.view * vec4f(o.w, 1.0);
-  o.on = v.n;
-  o.n = q.x.xyz * v.n.x + q.y.xyz * v.n.y + q.z.xyz * v.n.z;
+  // What is pressed flat faces another way: the crypt's vaults are made 46 studs deep and stand 19 deep.
+  let n = normalize(v.n / max(vec3f(q.x.w, q.y.w, q.z.w), vec3f(1e-6)));
+  o.on = n;
+  o.n = q.x.xyz * n.x + q.y.xyz * n.y + q.z.xyz * n.z;
   o.uv = v.uv;
-  o.c = v.c * q.color;
+  // A corner's color is squared like every other on a material, but not where a picture lies over it: read off oaks, bushes and
+  // grass, whose corners are darker inside. Taken for its square there, they were too dark in sun and shade alike.
+  let pictured = q.mat.x == 2.0 || q.mat.x == 6.0 || q.mat.x == 7.0;
+  o.c = vec4f(select(v.c.rgb, sqrt(v.c.rgb), pictured), v.c.a) * q.color;
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
   return o;
@@ -124,9 +129,9 @@ fn face_of(d: vec3f) -> i32 {
 // How much of a lamp a place sees: guessed from how far what stands around the way to it lies from the lamp, in the mean, and
 // how far that spreads (`fs_lamp` in `shade.wgsl`). Distances are parts of the lamp's range.
 const LAMP = 256.0;
-fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
+fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
   if (l.more.x < 0.0) { return 1.0; }
-  let gone = w + n * 0.12 - l.at.xyz;
+  let gone = w - l.at.xyz;
   let layer = i32(l.more.x) + face_of(gone);
   let c = views[layer] * vec4f(gone + l.at.xyz, 1.0);
   let at = (c.xy / c.w * vec2f(0.5, -0.5) + 0.5) * LAMP - 0.5;
@@ -138,7 +143,9 @@ fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
   let over = length(gone) / l.at.w - far.x;
   if (over <= 0.0) { return 1.0; }
   let spread = max(far.y - far.x * far.x, 1e-6);
-  return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
+  // Three tenths of the guess count for nothing, or light leaks in where two things stand one behind the other: read off the
+  // floor under the crypt's stairs, where Roblox's light goes down to nothing in a straight line over the other seven.
+  return 1.0 - min(over * over / (spread + over * over) / 0.7, 1.0);
 }
 
 // What is low throws a fainter shadow, most of all in the farthest of the three pictures: read off the depot from above, where
@@ -338,8 +345,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
+    // Leaves and grass shine like silver where one looks toward the sun, and little with it behind one: read off the farm's
+    // grass and hedges from both sides. What is firm shines the same all around.
+    let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
     c += got * (mix(W.sun.rgb, 0.9 * white, W.more.z) * matt
-      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * sky_share * shines_);
+      + shines * sparkle(n, v, W.way.xyz, shine, f0) * W.tune[1].w * glints * shines_);
   }
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
@@ -354,7 +364,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     var fall = 1.0 - smoothstep(0.709, 0.9916, share);
     if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
-    let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w, up);
+    let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w);
     c += got * (matt + sparkle(n, v, way, shine, f0) * W.tune[1].w * W.tune[3].w * sky_share);
   }
   return c;
@@ -410,9 +420,10 @@ fn read(from_: texture_2d_array<f32>, uv: vec2f, layer: i32, s: Slant) -> vec4f 
 
 fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   let s = slant(dx, dy);
+  let soft = Slant(s.way, s.many, s.level + BIAS * clamp(s.level - 0.5, 0.0, 1.0));
   if (!pieces) {
     return Grain(
-      WORN * read(colors, uv, layer, s).rgb,
+      WORN * read(colors, uv, layer, soft).rgb,
       read(bumps, uv, layer, s).xyz * 2.0 - 1.0,
       read(roughs, uv, layer, s).r,
     );
@@ -436,7 +447,7 @@ fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   for (var k = 0; k < 3; k++) {
     if (share[k] < 0.02) { continue; }
     let at = uv + dice(spots[k]);
-    g.color += share[k] * WORN * read(colors, at, layer, s).rgb;
+    g.color += share[k] * WORN * read(colors, at, layer, soft).rgb;
     g.bump += share[k] * (read(bumps, at, layer, s).xyz * 2.0 - 1.0);
     g.rough += share[k] * read(roughs, at, layer, s).r;
   }
@@ -465,12 +476,14 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
 }
 
 // What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm.
-const SOFT_SKY = 0.65;
+const SOFT_SKY = 0.75;
 // Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
 // through, and is drawn after the sky.
 const FIRM = 0.8;
 // What is worn is read from a slightly smaller picture than its size on the screen asks for: far leaves grow dense as in
-// the app.
+// the app. So is a material's color, or stone looks dirty: the farm's house had a fifth more contrast from dot to dot than in
+// Roblox, the crypt's floor a quarter. So close that its picture is seen at full size nothing is off, read off the evening's
+// walls, and its bumps and its gloss aren't read so: with them the crypt got worse.
 const BIAS = 0.4;
 
 @fragment fn fs(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, 1.01); }
@@ -520,7 +533,10 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
     base *= g.color;
     rough = g.rough;
-    n = leaned(up, t, b, g.bump.xy);
+    // Along the face itself, also where it lies slanted to that side.
+    t = normalize(t - up * dot(t, up));
+    let over = cross(up, t);
+    n = leaned(up, t, over * sign(dot(over, b)), g.bump.xy);
   } else if (kind == 2 || kind == 6 || kind == 7) {
     let t = worn_at(f.uv, i32(q.mat.y), BIAS);
     if (kind == 7) { // over the part's own color, which shows where the picture is clear
@@ -556,6 +572,34 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
   var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), shines_at(q));
   return vec4f(kept(through_air(c, far, -v)), there);
+}
+
+// `Glass` colors what is behind it, and has little light of its own but the sky that it mirrors. Read off the panes of the farm's
+// house and the road's brook: 47 to 476 studs off, in sun and in shade, over dark rooms and light grass, and right for the
+// evening's panes too. Their `Transparency` is 0.3 and 0.35. Nobody has measured it elsewhere: here it goes straight to a solid thing at 0, and to nothing at 1.
+const COLORED = 0.5;
+const OWN = 0.09;
+const MIRRORED = 1.2;
+fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 1.0), clamp(solid / 0.65, 0.0, 1.0)); }
+@fragment fn fs_through(f: F) -> @location(0) vec4f {
+  let is = as_glass(f.c.a);
+  return vec4f(is.x * mix(vec3f(1.0), COLORED * kept(f.c.rgb), is.y), 0.0);
+}
+@fragment fn fs_glass(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let q = ones[f.i];
+  let to_eye = W.eye.xyz - f.w;
+  let far = length(to_eye);
+  let v = to_eye / far;
+  let n = normalize(f.n);
+  let rough = q.mat.w;
+  let is = as_glass(f.c.a);
+  let base = mix(f.c.rgb, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w);
+  let share = thrown_back(rough, max(dot(n, v), 0.0));
+  let held = smoothstep(0.0, max(W.tune[3].x, 0.001), open(f.w, n));
+  let sky_ = (0.04 * share.x + share.y) * sky_at(reflect(-v, n), washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
+  let solid = lit(f.w, n, n, v, base, -rough, 0.0, 1.0, shines_at(q));
+  let c = mix(solid, OWN * solid + MIRRORED * sky_, is.x);
+  return vec4f(is.y * kept(through_air(c, far, -v)), 0.0);
 }
 
 // What flies. No shadow falls on it, on Roblox either: the sun lights smoke in a barn too. What it adds to the picture and

@@ -263,6 +263,11 @@ return function(S, sides)
 		return base and base * (r.props.CFrame or S.CFrame.identity)
 	end
 
+	-- Where a skin lies from the part that holds its bones.
+	local function lies_on(m)
+		return m.WatchedAt + m.WatchedAt.Position * (m.Size.X / m.WatchedWide - 1)
+	end
+
 	-- The skins on a skeleton that show, each as it lies with no move on it, and by how much each bone moved since.
 	local function skins(r, named, base): number
 		local moved, count = {}, 0
@@ -275,8 +280,7 @@ return function(S, sides)
 			local clear = 1 - (1 - (m.Transparency or 0)) * (1 - (m.LocalTransparencyModifier or 0))
 			if m.WatchedSkin ~= nil and clear < 0.99 then
 				local wears, color = worn(rec[k])
-				local lies = m.WatchedAt + m.WatchedAt.Position * (m.Size.X / m.WatchedWide - 1)
-				say("J", id_of(k), m.WatchedSkin, placed(base * lies), string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z), tinted(color), wears, if m.CastShadow == false then "0" else "1", string.format("%.2f", clear), bones)
+				say("J", id_of(k), m.WatchedSkin, placed(base * lies_on(m)), string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z), tinted(color), wears, if m.CastShadow == false then "0" else "1", string.format("%.2f", clear), bones)
 				count += 1
 			end
 		end
@@ -916,10 +920,20 @@ return function(S, sides)
 	end
 
 	-- The player's world as the camera of a request asks for it. A loose part, which the stand-in moves for nobody, is
-	-- where the game put it, and a model of such parts is where its first one is.
+	-- where the game put it, and a model of such parts is where its first one is. A soldier's skin goes with the part that
+	-- holds his bones: without that the farm's second picture looked at the empty middle of its world.
 	local function asked_of(workspace)
 		local function place(i)
 			local r = rec[i]
+			if r.props.WatchedSkin ~= nil then
+				for _, k in rec[r.parent].kids do
+					for _, bone in rec[k].kids do
+						if rec[bone].class.name == "Bone" and rec[k].props.CFrame then
+							return rec[k].props.CFrame * lies_on(r.props)
+						end
+					end
+				end
+			end
 			if is_a(r.class, "BasePart") then
 				-- A soldier's meshes go where his `RootPart` goes, which stood at the middle of his file.
 				local root = r.props.Anchored ~= true and r.parent and I.methods.FindFirstChild(r.parent, "RootPart")
