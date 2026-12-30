@@ -1000,39 +1000,55 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("order", 15),
         ("json", 0),
         ("saves", 3),
-        ("worked", 22),
+        ("worked", 21),
         ("types", 67),
-        ("called", 37),
+        ("called", 31),
         ("texts", 0),
         ("ground", 1),
         ("surface", 10),
-        ("games", 109),
+        ("games", 108),
         ("casts", 2),
         ("parents", 16),
-        ("wakes", 121),
-        ("instances", 30),
-        ("tweens", 8),
-        ("library", 13),
-        ("values", 16),
+        ("wakes", 119),
+        ("instances", 28),
+        ("tweens", 7),
+        ("library", 11),
+        ("values", 13),
         ("letters", 104),
-        ("pivots", 66),
+        ("pivots", 65),
         ("screens", 31),
-        ("services", 91),
-        ("odd", 73),
+        ("services", 87),
+        ("odd", 70),
         ("clones", 27),
-        ("clocks", 153),
+        ("clocks", 151),
         ("chance", 40),
-        ("daily", 97),
-        ("shops", 75),
-        ("turns", 47),
-        ("fights", 94),
+        ("daily", 93),
+        ("shops", 69),
+        ("turns", 42),
+        ("fights", 92),
         ("numbers", 14),
-        ("kinds", 154),
-        ("nearest", 3),
+        ("kinds", 147),
+        ("nearest", 2),
         ("rigs", 7),
-        ("ends", 2),
+        ("ends", 0),
         ("places", 1),
         ("edges", 1),
+        ("named", 7),
+        ("reasons", 4),
+        ("tried", 0),
+        ("everyday", 0),
+        ("fans", 0),
+        ("boxes", 0),
+        ("tables", 345),
+        ("small", 31),
+        ("heard", 0),
+        ("odds", 10),
+        ("bent", 10),
+        ("rounds", 0),
+        ("reset", 0),
+        ("rights", 97),
+        ("marks", 0),
+        ("miscalled", 29),
     ];
     let wrong: Vec<String> = std::thread::scope(|threads| {
         let asked: Vec<_> = files
@@ -1053,7 +1069,13 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     let beside =
         |file: &str| std::fs::read_to_string(repo().join("tests/standin").join(file)).unwrap();
     let own = read("luau");
-    let headed = own.starts_with("do -- ");
+    let check = beside("check.py");
+    let (_, headed) = check.split_once("HEADED = [").unwrap();
+    let headed = headed
+        .split_once(']')
+        .unwrap()
+        .0
+        .contains(&format!("\"{name}\""));
     let asks = if headed {
         beside("head.luau") + &own
     } else {

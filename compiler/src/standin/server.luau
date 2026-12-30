@@ -75,7 +75,11 @@ local roblox_typeof
 
 local function gap(what: string): never
 	if S.asking then
-		-- A file of questions (`rivet standin`) hears it as an answer, and asks on.
+		-- A file of questions (`rivet standin`) hears it as an answer, and asks on. Where one catches it without a word, whoever
+		-- compares the answers must hear of it all the same (`tests/standin/outside.py`).
+		if S.asking == "aloud" then
+			print(`--gap-- {what}`)
+		end
 	elseif S.on_gap ~= nil then
 		-- Random play goes on past one (`random.luau`): only its thread ends.
 		S.on_gap(what, where())
@@ -107,7 +111,7 @@ local function fail(message: string): never
 			break
 		end
 	end
-	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") or string.find(message, "^wrong number of arguments") then
+	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") and not string.find(message, "incompatible value type", 1, true) or string.find(message, "^wrong number of arguments") then
 		error(message, level)
 	end
 	-- Only the words of Luau's own kind have their place before them on Roblox (`tests/standin/README.md`). Of the others
@@ -238,20 +242,25 @@ function S.as_named(message: any): any
 	if message == S.refused_at then
 		return S.refused
 	end
-	if type(message) == "string" and string.find(message, "got userdata)", 1, true) then
-		return (string.gsub(message, "got userdata%)", "got Instance)"))
-	elseif type(message) == "string" and string.find(message, "invalid value (", 1, true) then
+	if type(message) ~= "string" then
+		return message
+	elseif string.find(message, "invalid value (", 1, true) then
 		return (string.gsub(string.gsub(message, "%(userdata%)", "(Instance)"), "%(vector%)", "(Vector3)"))
-	elseif type(message) == "string" and string.find(message, "vector", 1, true) then
-		local name = string.match(message, "attempt to index vector with '(%w+)'")
-		if name ~= nil and tonumber(name) ~= nil then
-			return (string.gsub(message, "attempt to index vector with '%w+'", "invalid argument #2 (string expected, got number)"))
-		elseif name ~= nil then
-			local field = name == "X" or name == "Y" or name == "Z"
-			return if field then `{name} cannot be assigned to` else `{name} is not a valid member of Vector3`
-		elseif string.find(message, "attempt to ", 1, true) or string.find(message, "expected, got vector", 1, true) then
-			return (string.gsub(message, "%f[%w]vector%f[%W]", "Vector3"))
-		end
+	end
+	-- What Luau says of a vector's member, Roblox says otherwise. Luau calls it a vector where one is read, and a Vector3
+	-- (`luau.patch`) where one is written.
+	local read, name = string.match(message, "attempt to index vector with '([^']*)'"), string.match(message, "attempt to index Vector3 with '([^']*)'")
+	local called = string.match(message, "attempt to call '([^']*)' of vector") -- by `luau.patch`
+	if called ~= nil then
+		return `{called} is not a valid member of Vector3`
+	elseif read ~= nil and tonumber(read) ~= nil then
+		return (string.gsub(message, "attempt to index vector with '[^']*'", "invalid argument #2 (string expected, got number)"))
+	elseif read ~= nil and not VECTOR[read] then
+		return `{read} is not a valid member of Vector3`
+	elseif name ~= nil then
+		return `{name} cannot be assigned to`
+	elseif string.find(message, "attempt to index Vector3 with ", 1, true) then
+		return (string.gsub(message, "attempt to index Vector3 with (%w+)", "invalid argument #2 (string expected, got %1)"))
 	end
 	return message
 end
@@ -263,7 +272,8 @@ function S.heard_error(ok: boolean, ...): ...any
 	if S.asking then
 		-- A file of questions hears it as an answer.
 		local _, said = pcall(S.own_error, message)
-		return ok, S.as_named(said or message)
+		said = said or message
+		return ok, if type(said) == "table" and rawget(said, "rivet_gap") ~= nil then tostring(said) else S.as_named(said)
 	end
 	S.own_error(message)
 	return ok, S.as_named(message)
@@ -295,8 +305,12 @@ S.getmetatable = function(...): any
 	local kind = type(v)
 	return if kind == "string" or kind == "vector" or type(m) == "table" and rawget(m, "rivet_own") then "The metatable is locked" else m
 end
-S.collectgarbage = function(what: any): any
-	if what ~= "count" then
+S.collectgarbage = function(...: any): any
+	if select("#", ...) == 0 then
+		fail("missing argument #1 to 'collectgarbage' (string expected)")
+	elseif ... == nil then
+		fail("invalid argument #1 to 'collectgarbage' (string expected, got nil)")
+	elseif ... ~= "count" then
 		fail("collectgarbage must be called with 'count'; use gcinfo() instead")
 	end
 	return collectgarbage("count")
@@ -352,9 +366,11 @@ end
 -- A thread that isn't waiting takes no values with it, and one that runs can't be begun again.
 -- Each thread that `task` holds already, and as what: nothing else takes it until then.
 S.held = setmetatable({}, { __mode = "k" })
+S.category = setmetatable({}, { __mode = "k" }) -- of a thread's memory, where it is known
 local function thread_of(how: string, f: any, ...): thread
 	if type(f) == "function" then
 		local made = coroutine.create(f)
+		S.category[made] = S.category[coroutine.running()]
 		if how ~= "spawn" and select("#", ...) > 0 then
 			S.planned[made] = 0
 		end
@@ -387,22 +403,22 @@ end
 -- things before those hear of anything, as a tween does.
 local function run_deferred(once: boolean?, between: (() -> ())?)
 	local rounds = 0
-	local before, last = 0, 0
+	local held = {} -- how much each round held
 	while #deferred > 0 and not (once and rounds > 0) or between ~= nil do
 		rounds += 1
 		local list = deferred
-		-- Where each round holds twice the one before, Roblox drops all of one, without a word: in Studio from about 1,000
-		-- on, on a server at 800 and not yet at 768. Which one hangs on how it grew, by a rule that isn't known (0.751 and
-		-- 0.753, `outside.py`).
-		if #list > 768 and rounds > 4 and #list >= 1.9 * last and last >= 1.9 * before then
-			if S.asking then
-				print("--gap-- deferred work that doubles again and again: the stand-in server can't say where Roblox cuts it off")
-				deferred = {}
-				break
+		-- Work that doubles again and again: after four rounds of which each held at least twice the one before, and the
+		-- second 100 or more, Roblox drops all that comes next, whatever it is, and says nothing (0.752,
+		-- `tests/standin/fans.luau`).
+		local a, b, c, d = held[rounds - 4], held[rounds - 3], held[rounds - 2], held[rounds - 1]
+		if a ~= nil and b >= 100 and b >= 2 * a and c >= 2 * b and d >= 2 * c then
+			if not S.asking then
+				say_warning(`Roblox drops {#list} threads and handlers here: what is deferred doubled again and again, from {a} to {d}`)
 			end
-			gap("can't say where Roblox cuts off work that doubles again and again: what is deferred, or events that fire events")
+			deferred = {}
+			break
 		end
-		before, last = last, #list
+		held[rounds] = #list
 		deferred = {}
 		if between ~= nil then
 			between()
@@ -603,14 +619,21 @@ signal_meta.__tostring = function(s)
 	return `Signal {s.name}`
 end
 local signal_methods, connection_methods, types = {}, {}, nil
+-- Roblox makes such a method anew at each read: `signal.Connect == signal.Connect` is false.
+local function made_anew(f: any): any
+	return function(...)
+		return f(...)
+	end
+end
 signal_meta.__index = function(_, k)
-	return signal_methods[k] or types.no_member("RBXScriptSignal", k)
+	return made_anew(signal_methods[k] or types.no_member("RBXScriptSignal", k))
 end
 connection_meta.__index = function(c, k)
-	return if k == "Connected" or k == "connected" then c.on else connection_methods[k] or types.no_member("RBXScriptConnection", k)
+	return if k == "Connected" or k == "connected" then c.on else made_anew(connection_methods[k] or types.no_member("RBXScriptConnection", k))
 end
 for _, m in { signal_meta, connection_meta } do
 	m.__newindex = function(_, k)
+		types.named(k)
 		fail(`{k} is not a valid member of {m.__type}`)
 	end
 end
@@ -692,13 +715,26 @@ function S.listen(s, f, once: boolean?)
 	return c
 end
 -- It hears no more from the moment that the event fires, and is told a little later.
-function signal_methods.Once(s, f)
+local function its_own(name: string, ...)
+	local s = ...
+	if type(s) ~= "table" or getmetatable(s) ~= signal_meta then
+		fail(if select("#", ...) == 0 then `missing argument #1 to '{name}' (RBXScriptSignal expected)`
+			else `invalid argument #1 to '{name}' (RBXScriptSignal expected, got {roblox_typeof(s)})`)
+	end
+end
+function signal_methods.Once(...)
+	local s, f = ...
+	its_own("Once", ...)
 	return S.listen(s, f, true)
 end
-function signal_methods.Connect(s, f)
+function signal_methods.Connect(...)
+	local s, f = ...
+	its_own("Connect", ...)
 	return S.listen(s, f)
 end
-function signal_methods.Wait(s)
+function signal_methods.Wait(...)
+	local s = ...
+	its_own("Wait", ...)
 	local me = coroutine.running()
 	if not coroutine.isyieldable() then
 		fail("thread cannot be yielded to Wait")
@@ -719,6 +755,7 @@ signal_methods.connectParallel, connection_methods.disconnect = signal_methods.C
 ---------------------------------------------------------------------------
 
 types = require("./types")({
+	by_colon = rivet_native.by_colon,
 	S = S, own_sources = own_sources, fail = fail, gap = gap, f32 = f32, types = data.types,
 	typeof = function(v)
 		return roblox_typeof(v)
@@ -783,56 +820,76 @@ local function times(a: number, b: number): number
 end
 local FUZZY = 1e-5
 local function near(a: number, b: number, eps: number): boolean
-	return a == b or f32(math.abs(f32(a - b))) <= times(eps, sum(math.abs(a), 1))
+	local apart = f32(math.abs(f32(a - b)))
+	return a == b or apart < math.huge and apart <= times(eps, sum(math.abs(a), 1))
 end
 local function fuzzy(eps: number?, wide: boolean?): number
-	local e = f32(eps or FUZZY)
+	local e = f32(tonumber(eps) or FUZZY)
 	if not (e > 0 and (wide or e <= f32(0.1))) then
 		fail("The eps value provided to FuzzyEq should be a small positive value <= 0.1")
 	end
 	return e
 end
 
--- The methods of a Vector3 that a Luau vector hasn't: `standin::with_methods`
--- writes each call as a call of `rivet_vector`.
-local vector_methods = {
+-- The methods of a Vector3 that a Luau vector hasn't.
+local vector_methods = {}
+do
+	local one, two = { "Vector3" }, { "Vector3", "Vector3" }
+	for name, f in { Abs = vector.abs, Ceil = vector.ceil, Floor = vector.floor, Sign = vector.sign } do
+		vector_methods[name] = function(...): vector
+			types.given(name, one, 1, ...)
+			return f(...)
+		end
+	end
+	for name, f in { Dot = dot, Cross = cross } do
+		vector_methods[name] = function(...): any
+			types.given(name, two, 2, ...)
+			return f(...)
+		end
+	end
 	-- Luau's own ends at `b` itself, and keep the other value beside a NaN.
-	Lerp = function(a: vector, b: vector, t: number): vector
+	function vector_methods.Lerp(...): vector
+		types.given("Lerp", { "Vector3", "Vector3", "number" }, 3, ...)
+		local a, b, t = ...
 		return a + (b - a) * t
-	end,
-	Min = function(a: vector, ...: vector): vector
-		local x, y, z = a.x, a.y, a.z
-		for _, b in { ... } do
-			x = if x < b.x then x else b.x
-			y = if y < b.y then y else b.y
-			z = if z < b.z then z else b.z
+	end
+	for name, first in { Min = function(p, q) return p < q end, Max = function(p, q) return p > q end } do
+		vector_methods[name] = function(...): vector
+			types.given(name, one, nil, ...)
+			local a = ...
+			local x, y, z = a.x, a.y, a.z
+			for n = 2, select("#", ...) do
+				local b = select(n, ...)
+				x = if first(x, b.x) then x else b.x
+				y = if first(y, b.y) then y else b.y
+				z = if first(z, b.z) then z else b.z
+			end
+			return vector.create(x, y, z)
 		end
-		return vector.create(x, y, z)
-	end,
-	Max = function(a: vector, ...: vector): vector
-		local x, y, z = a.x, a.y, a.z
-		for _, b in { ... } do
-			x = if x > b.x then x else b.x
-			y = if y > b.y then y else b.y
-			z = if z > b.z then z else b.z
+	end
+	function vector_methods.Angle(...): number
+		local a, b, axis = ...
+		local count = select("#", ...)
+		if count < 2 then
+			fail(`Invalid number of arguments: {count}, Vector3.Angle expect 2 or 3`)
 		end
-		return vector.create(x, y, z)
-	end,
-	Angle = function(a: vector, b: vector, axis: vector?): number
+		types.given("Angle", table.create(math.min(count, 3), "Vector3"), 3, ...)
 		local c = cross(a, b)
 		if c == vector.zero and dot(a, b) < 0 then
 			return math.pi
 		end
 		local angle = atan2f(f32(math.sqrt(dot(c, c))), dot(a, b))
 		return if axis ~= nil and dot(c, axis) < 0 then -angle else angle
-	end,
-	FuzzyEq = function(a: vector, b: vector, eps: number?): boolean
+	end
+	function vector_methods.FuzzyEq(...): boolean
+		types.given("FuzzyEq", two, 2, ...)
+		local a, b, eps = ...
 		local e = fuzzy(eps, true)
 		return near(a.x, b.x, e) and near(a.y, b.y, e) and near(a.z, b.z, e)
-	end,
-	Abs = vector.abs, Ceil = vector.ceil, Floor = vector.floor, Sign = vector.sign,
-	Cross = cross, Dot = dot,
-}
+	end
+end
+vector_methods.lerp, vector_methods.isClose = vector_methods.Lerp, vector_methods.FuzzyEq
+native.vectors(vector_methods)
 
 local V2 = typed("Vector2")
 local Vector2
@@ -894,6 +951,28 @@ local v2_methods = {
 		return Vector2.new(v.x, v.y)
 	end,
 }
+for name, m in table.clone(v2_methods) do
+	local most = if name == "Min" or name == "Max" then nil else 1
+	v2_methods[name] = function(...): any
+		if name == "Lerp" or name == "Dot" or name == "Cross" then
+			types.given_cast({ "Vector2", "Vector2", if name == "Lerp" then "float" else nil }, ...)
+			if name == "Lerp" then
+				local a, b, t = ...
+				return m(a, b, types.take("float", t, 3))
+			end
+		elseif name == "Angle" or name == "FuzzyEq" then
+			local count = select("#", ...)
+			if count < 2 then
+				fail(`Invalid number of arguments: {count}, Vector2.{name} expects 2 or 3.`)
+			end
+			local kinds = { "Vector2", "Vector2", if name == "Angle" then "boolean" else "number" }
+			types.given(name, if count > 2 then kinds else { kinds[1], kinds[2] }, 3, ...)
+		else
+			types.given(name, { "Vector2" }, most, ...)
+		end
+		return m(...)
+	end
+end
 V2.__index = function(v, k)
 	if k == "Magnitude" then
 		return f32(math.sqrt(dot(wide(v), wide(v))))
@@ -917,27 +996,38 @@ V2.__sub = function(a, b)
 	types.takes(2, b, "Vector2")
 	return Vector2.new(a.X - b.X, a.Y - b.Y)
 end
+-- Times and through: two of them side by side, or one and a number, which a text may hold too.
+local function v2_sides(v: any, what: string): (number, number)
+	local n = if type(v) == "string" then tonumber(v) else v
+	if type(n) == "number" then
+		return n, n
+	elseif roblox_typeof(v) ~= "Vector2" then
+		fail(`attempt to {what} a Vector2 with an incompatible value type or nil`)
+	end
+	return v.X, v.Y
+end
 V2.__mul = function(a, b)
 	if type(a) == "number" then
 		return Vector2.new(a * b.X, a * b.Y)
 	elseif type(b) == "number" then
 		return Vector2.new(a.X * b, a.Y * b)
 	end
-	return Vector2.new(a.X * b.X, a.Y * b.Y)
+	local ax, ay = v2_sides(a, "multiply")
+	local bx, by = v2_sides(b, "multiply")
+	return Vector2.new(ax * bx, ay * by)
 end
 V2.__div = function(a, b)
 	if type(b) == "number" then
 		return Vector2.new(a.X / b, a.Y / b)
-	elseif type(a) == "number" then
-		return Vector2.new(a / b.X, a / b.Y)
 	end
-	return Vector2.new(a.X / b.X, a.Y / b.Y)
+	local ax, ay = v2_sides(a, "divide")
+	local bx, by = v2_sides(b, "divide")
+	return Vector2.new(ax / bx, ay / by)
 end
 V2.__idiv = function(a, b)
-	if type(b) == "number" then
-		return Vector2.new(a.X // b, a.Y // b)
-	end
-	return Vector2.new(a.X // b.X, a.Y // b.Y)
+	local ax, ay = v2_sides(a, "floor divide")
+	local bx, by = v2_sides(b, "floor divide")
+	return Vector2.new(ax // bx, ay // by)
 end
 V2.__unm = function(a)
 	return Vector2.new(-a.X, -a.Y)
@@ -960,16 +1050,21 @@ local function three(v): vector
 	return vector.create(v.x, v.y, v.z)
 end
 -- One value for each it is given, as Roblox gives.
-local function each(f)
+local function each(name: string, kind: string, f)
 	local function go(c, v, ...)
-		if v == nil then
-			gap("can't say what a frame's method gives for no argument")
-		elseif select("#", ...) == 0 then
+		if select("#", ...) == 0 then
 			return f(c, v)
 		end
 		return f(c, v), go(c, ...)
 	end
-	return go
+	return function(...)
+		if select("#", ...) == 1 then
+			types.given(name, { "CFrame" }, 1, ...)
+			return f((...), if kind == "CFrame" then frames.new() else vector.zero)
+		end
+		types.given(name, { "CFrame", kind }, nil, ...)
+		return go(...)
+	end
 end
 local function no_frame(c)
 	types.takes(1, c, "CFrame")
@@ -1032,38 +1127,46 @@ local slow = {
 	axes = function(p, x, y, z)
 		return frames.axes(three(p), three(x), three(y), three(z))
 	end,
-	ToWorldSpace = each(function(c, o)
+	ToWorldSpace = each("ToWorldSpace", "CFrame", function(c, o)
 		return c * o
 	end),
-	ToObjectSpace = each(function(c, o)
+	ToObjectSpace = each("ToObjectSpace", "CFrame", function(c, o)
 		return frames.Inverse(c) * o
 	end),
-	PointToWorldSpace = each(function(c, v)
-		return frames.PointToWorldSpace(c, three(v))
+	PointToWorldSpace = each("PointToWorldSpace", "Vector3", function(c, v)
+		return frames.PointToWorldSpace(c, v)
 	end),
-	PointToObjectSpace = each(function(c, v)
-		return frames.PointToObjectSpace(c, three(v))
+	PointToObjectSpace = each("PointToObjectSpace", "Vector3", function(c, v)
+		return frames.PointToObjectSpace(c, v)
 	end),
-	VectorToWorldSpace = each(function(c, v)
-		return frames.VectorToWorldSpace(c, three(v))
+	VectorToWorldSpace = each("VectorToWorldSpace", "Vector3", function(c, v)
+		return frames.VectorToWorldSpace(c, v)
 	end),
-	VectorToObjectSpace = each(function(c, v)
-		return frames.VectorToObjectSpace(c, three(v))
+	VectorToObjectSpace = each("VectorToObjectSpace", "Vector3", function(c, v)
+		return frames.VectorToObjectSpace(c, v)
 	end),
-	Lerp = function(a, b, t)
-		no_frame(a)
-		types.takes(2, b, "CFrame")
-		return frames.Lerp(a, b, f32(t))
+	Lerp = function(...)
+		types.given_cast({ "CoordinateFrame", "CoordinateFrame", "float" }, ...)
+		local a, b, t = ...
+		return frames.Lerp(a, b, f32(types.take("float", t, 3)))
+	end,
+	Inverse = function(...)
+		types.given_cast({ "CoordinateFrame" }, ...)
 	end,
 }
+for _, name in { "Orthonormalize", "GetComponents" } do
+	slow[name] = function(...)
+		types.given(name, { "CFrame" }, 1, ...)
+	end
+end
 slow.__sub = slow.__add
-for _, name in { "angles_of", "moved_to", "bent", "broken", "unsure", "sound", "reach", "copy", "Inverse", "exact_inverse", "Orthonormalize", "GetComponents" } do
+for _, name in { "angles_of", "moved_to", "bent", "kept", "broken", "unsure", "sound", "reach", "copy", "exact_inverse" } do
 	slow[name] = no_frame
 end
 frames = native.frames(CF, slow, cf_methods)
 local apply, turn, inverse, exact_inverse = frames.PointToWorldSpace, frames.VectorToWorldSpace, frames.Inverse, frames.exact_inverse
 local angles_of = frames.angles_of
-S.copy, S.reach = frames.copy, frames.reach
+S.copy, S.reach, S.moved_to = frames.copy, frames.reach, frames.moved_to
 -- The angles Roblox shows as Orientation, in degrees to three places.
 local function orientation(c): vector
 	local rx, ry, rz = angles_of(c, "YXZ")
@@ -1108,11 +1211,13 @@ function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
 	if z == nil then
 		-- Two that lie along each other give none, and two that are very short a short one.
 		local v = cross(x, y)
-		z = if dot(v, v) <= 5e-13 then v else unit(v)
+		z = if dot(v, v) > 5e-13 then unit(v) else v
 	end
 	return frames.axes(p, x, y, z)
 end
-function CFrame.fromRotationBetweenVectors(from: vector, to: vector)
+function CFrame.fromRotationBetweenVectors(...)
+	types.given("fromRotationBetweenVectors", { "Vector3", "Vector3" }, 2, ...)
+	local from: vector, to: vector = ...
 	local c = dot(from, to)
 	local long = f32(math.sqrt(times(dot(from, from), dot(to, to))))
 	local v, w = cross(from, to), sum(c, long)
@@ -1139,16 +1244,19 @@ for _, name in {
 } do
 	cf_methods[name] = frames[name]
 end
-function cf_methods.ToOrientation(c)
-	return angles_of(c, "YXZ")
+for name, order in { ToOrientation = "YXZ", ToEulerAnglesYXZ = "YXZ", ToEulerAnglesXYZ = "XYZ" } do
+	cf_methods[name] = function(...)
+		types.given(name, { "CFrame" }, 1, ...)
+		return angles_of((...), order)
+	end
 end
-function cf_methods.ToEulerAnglesXYZ(c)
-	return angles_of(c, "XYZ")
+function cf_methods.ToEulerAngles(...)
+	types.given("ToEulerAngles", { "CFrame" }, 1, ...)
+	return angles_of((...), if select("#", ...) == 1 then "XYZ" else types.item("RotationOrder", (select(2, ...))).Name)
 end
-function cf_methods.ToEulerAngles(c, ...)
-	return angles_of(c, if select("#", ...) == 0 then "XYZ" else types.item("RotationOrder", (...)).Name)
-end
-function cf_methods.ToAxisAngle(c): (vector, number)
+function cf_methods.ToAxisAngle(...): (vector, number)
+	types.given("ToAxisAngle", { "CFrame" }, 1, ...)
+	local c = ...
 	local a, b, d = c[4], c[8], c[12]
 	local angle = f32(math.acos(math.clamp(times(sum(sum(sum(a, b), d), -1), 0.5), -1, 1)))
 	if angle == 0 then
@@ -1176,7 +1284,12 @@ function cf_methods.ToAxisAngle(c): (vector, number)
 	return vector.create(k * c[6], k * c[9], z), angle
 end
 -- In 64 bits, unlike the rest.
-function cf_methods.AngleBetween(c, o): number
+function cf_methods.AngleBetween(...): number
+	local c, o = ...
+	if select("#", ...) ~= 2 then
+		fail(`Invalid number of arguments. CFrame:AngleBetween expected 2, got {select("#", ...)}.`)
+	end
+	types.given("AngleBetween", { "CFrame", "CFrame" }, 2, ...)
 	local dot = 0
 	for i = 4, 12 do
 		dot += c[i] * o[i]
@@ -1191,9 +1304,9 @@ function cf_methods.FuzzyEq(...): boolean
 	elseif roblox_typeof(c) ~= "CFrame" then
 		fail(`invalid argument #1 to 'FuzzyEq' (CFrame expected, got {roblox_typeof(c)})`)
 	elseif roblox_typeof(o) ~= "CFrame" then
-		fail(`invalid argument #2 (CFrame expected, got {roblox_typeof(o)})`)
+		fail(`invalid argument #2{types.to("FuzzyEq")} (CFrame expected, got {roblox_typeof(o)})`)
 	elseif count > 2 and tonumber(eps) == nil then
-		fail(`invalid argument #3 (number expected, got {roblox_typeof(eps)})`)
+		fail(`invalid argument #3{types.to("FuzzyEq")} (number expected, got {roblox_typeof(eps)})`)
 	end
 	-- 0 and what is below it count here, unlike for a vector.
 	local e = f32(tonumber(eps) or FUZZY)
@@ -1206,15 +1319,16 @@ function cf_methods.FuzzyEq(...): boolean
 	if not (near(c[1], o[1], e) and near(c[2], o[2], e) and near(c[3], o[3], e)) then
 		return false
 	end
-	local off = 0
+	-- How the second one is turned, seen from the first: what that differs by from not being turned at all
+	-- (`tests/standin/tried.luau`, u80).
+	local turn, off = c:Inverse() * o, 0
 	for i = 4, 12 do
-		local d = f32(c[i] - o[i])
+		local d = f32(turn[i] - (if i % 4 == 0 then 1 else 0))
 		off = f32(off + f32(d * d))
 	end
-	return off <= f32(2 * f32(e * e))
+	return off == 0 or off < f32(2 * f32(e * e))
 end
 cf_methods.components = cf_methods.GetComponents
-cf_methods.ToEulerAnglesYXZ = cf_methods.ToOrientation
 -- Those that Roblox also knows with a small letter (`tests/standin/letters.luau`).
 for name, m in table.clone(cf_methods) do
 	if name == "Inverse" or name == "Lerp" or name == "ToAxisAngle" or name == "ToOrientation" or string.find(name, "Space$") or string.find(name, "^ToEuler") then
@@ -1408,13 +1522,14 @@ local PALETTE = string.split("141,301,107,26,1012,303,1011,304,28,1018,302,305,3
 1029,335,336,342,343,338,1007,339,133,106,340,341,1001,1,9,1025,337,344,345,1014,105,346,347,348,349,\
 1030,125,101,350,192,351,352,353,354,1002,5,18,217,355,356,153,357,358,359,360,38,361,362,199,194,363,\
 364,365,1003", ",")
-local bricks, brick_list = {}, {}
+local bricks, brick_list, brick_bytes = {}, {}, {}
 for _, row in string.split(BRICKS, "|") do
 	local number, name, r, g, b = table.unpack(string.split(string.gsub(row, "\n", ""), ":"))
 	-- A palette colour is its bytes times 1/255, in 32 bits.
 	local step = f32(1 / 255)
 	local c = color(tonumber(r) * step, tonumber(g) * step, tonumber(b) * step)
 	local brick = table.freeze(setmetatable({ Name = name, Number = tonumber(number), Color = c, r = c.R, g = c.G, b = c.B }, BC))
+	brick_bytes[brick] = vector.create(tonumber(r) :: number, tonumber(g) :: number, tonumber(b) :: number)
 	table.insert(brick_list, brick)
 	bricks[name] = brick
 	bricks[brick.Number] = brick
@@ -1429,9 +1544,22 @@ end
 local function nearest_brick(c)
 	local best, near = nil, math.huge
 	for _, b in brick_list do
-		local d = f32(f32(math.abs(b.r - c.R) + math.abs(b.g - c.G)) + math.abs(b.b - c.B))
+		local d = f32(f32(f32(math.abs(b.r - c.R)) + f32(math.abs(b.g - c.G))) + f32(math.abs(b.b - c.B)))
 		if d < near then
 			best, near = b, d
+		end
+	end
+	return best
+end
+-- A part's is found by its colour's bytes (all of r-engine's 988 answers and 8,128 of colours by themselves, `odds`).
+function S.part_brick(c)
+	local r, g, b = math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)
+	local best, near = nil, math.huge
+	for _, one in brick_list do
+		local bytes = brick_bytes[one]
+		local d = math.abs(bytes.x - r) + math.abs(bytes.y - g) + math.abs(bytes.z - b)
+		if d < near then
+			best, near = one, d
 		end
 	end
 	return best
@@ -1825,9 +1953,10 @@ do
 	end
 	Content = {
 		none = own.new(),
-		fromObject = function(object: any)
+		fromObject = function(...: any)
+			local object = ...
 			if object == nil then
-				fail("Expected Object, got nil.")
+				fail(if select("#", ...) == 0 then "Invalid number of arguments." else "Expected Object, got nil.")
 			elseif roblox_typeof(object) == "Instance" and string.sub(object.ClassName, 1, 8) ~= "Editable" then
 				gap(`can't say in which words Roblox refuses a \`Content\` of a \`{object.ClassName}\``)
 			end
@@ -1843,7 +1972,7 @@ do
 			-- To the nearest whole one, a half away from 0. What 64 bits don't hold becomes another number.
 			local size = math.abs(id)
 			local near = if size >= 2 ^ 63 then nil elseif size >= 2 ^ 52 or size % 1 == 0 then id else math.sign(id) * math.floor(size + (if size % 1 >= 0.5 then 0.5 else 0))
-			return own.new(nil, `rbxassetid://{if near ~= nil then string.format("%d", near) elseif size == 2 ^ 63 then "-9223372036854775808" else "0"}`)
+			return own.new(nil, `rbxassetid://{if near ~= nil then string.format("%d", near) else "-9223372036854775808"}`)
 		end,
 	}
 	User, UM = record_type("User", { "Id" })
@@ -2031,6 +2160,7 @@ local EI = typed("EnumItem")
 local EN = typed("Enum")
 local enum_items = {}
 EI.__index = function(i, k)
+	types.named(k)
 	if k == "IsA" then
 		return function(_, name)
 			if type(name) ~= "string" and type(name) ~= "number" then
@@ -2042,6 +2172,7 @@ EI.__index = function(i, k)
 	fail(`{k} is not a valid member of "{i}"`)
 end
 EI.__newindex = function(_, k)
+	types.named(k)
 	fail(`{k} is not a valid member of EnumItem`)
 end
 EI.__tostring = function(i)
@@ -2050,8 +2181,9 @@ end
 EN.__tostring = function(e)
 	return rawget(e, "rivet_name")
 end
-local Enum = setmetatable({}, {
+local Enum = setmetatable({}, types.misused({
 	__index = function(t, name)
+		types.named(name)
 		local items = data.enums[name]
 		if items == nil then
 			gap(`has no \`Enum.{name}\``)
@@ -2074,13 +2206,18 @@ local Enum = setmetatable({}, {
 		rawset(t, name, e)
 		return e
 	end,
+	__newindex = function(_, k)
+		types.named(k)
+		fail(`{k} is not a valid member of Enums`)
+	end,
 	__type = "Enums",
 	rivet_own = true,
 	__tostring = function()
 		return "Enums"
 	end,
-})
+}, "Enums"))
 EN.__index = function(e, k)
+	types.named(k)
 	if k == "GetEnumItems" then
 		return function(self)
 			return table.clone(enum_items[self])
@@ -2138,6 +2275,7 @@ local function class(name: string)
 		kind = if super then table.clone(super.kind) else {},
 		others = if super then table.clone(super.others) else {}, -- what Roblox has besides, under an old name
 		needs = if super then table.clone(super.needs) else {}, -- of a method, the kinds that it takes: `string,bool?`
+		home = if super then table.clone(super.home) else {}, -- of a method, the class that it is of
 		called = {},
 		ty = if super then table.clone(super.ty) else {},
 		chain = { name },
@@ -2159,11 +2297,12 @@ local function class(name: string)
 	for word in string.gmatch(d[3], "[%w_]+") do
 		c.kind[word] = "e"
 	end
-	for word in string.gmatch(d[9], "%w+") do
+	for word in string.gmatch(d[9], "[%w_]+") do
 		c.others[word] = true
 	end
 	for word, needed in string.gmatch(d[4], "([%w_]+):?([%w_.,?]*)") do
 		c.kind[word] = "m"
+		c.home[word] = name
 		c.needs[word] = if needed ~= "" then needed else nil
 	end
 	for word in string.gmatch(d[5], "[%w_]+") do
@@ -2242,7 +2381,10 @@ local physics_events = {
 -- other classes' events of the same name don't.
 local sounds = {
 	playing = {},
-	events = { Played = true, Paused = true, Resumed = true, Ended = true, DidLoop = true },
+	events = {
+		Sound = { Played = true, Paused = true, Resumed = true, Ended = true, DidLoop = true },
+		AudioPlayer = { Ended = true, Looped = true }, AudioTextToSpeech = { Ended = true, Looped = true },
+	} :: any,
 }
 
 ---------------------------------------------------------------------------
@@ -2385,7 +2527,9 @@ do
 					local name = string.match(t.name, "^World(%a+)$") or t.name
 					was[t.name] = if t.name ~= prop and r.class.kind[name] == "p" then { name, get(i, r, name) } else nil
 				end
-				if asked == "Axis" or asked == "WorldAxis" then
+				if asked == "Text" then
+					was.ContentText = nil -- told of also where the same text is left of it
+				elseif asked == "Axis" or asked == "WorldAxis" then
 					was.SecondaryAxis, was.WorldSecondaryAxis = nil, nil -- told of also where it stays
 				end
 				return was
@@ -2434,7 +2578,8 @@ do
 		end
 		for _, t in told do
 			local before = was and was[t.name]
-			if before == nil or before[2] ~= get(i, r, before[1]) then
+			-- The ground's BrickColor never is another one, and yet Roblox says so with each new Color.
+			if before == nil or before[2] ~= get(i, r, before[1]) or r.class.name == "Terrain" then
 				if all ~= nil then
 					all.fire(t.name)
 				end
@@ -2811,16 +2956,9 @@ function get(i, r, key: string)
 	gap(`can't read \`{c.name}.{key}\` before the game sets it`)
 end
 
--- A frame that is stretched or bent, as Roblox straightens it for a part, an Attachment, a joint and a Tool: one that is
--- off by more than 1e-5 (`tests/standin/pivots.luau`), and for a joint by more than 5e-7.
-function S.straight(c, most: number?)
-	local off = frames.bent(c)
-	if off <= (most or 1.05e-5) or off ~= off then
-		return c, true
-	end
-	local out = frames.Orthonormalize(c)
-	return if out[4] ~= out[4] then CFrame.new(c[1], c[2], c[3]) else out, false
-end
+-- A frame that is stretched, bent or mirrored, as Roblox straightens it for a part, an Attachment, a joint and a Tool
+-- (`stand/src/frame.rs`, "for_part"; `tests/standin/pivots.luau`, `kept.luau`).
+local PART, JOINT, ATTACHMENT = 1, 2, 3
 S.bends = { CFrame = true, C0 = true, C1 = true, Grip = true, Transform = true }
 function S.kept_straight(i, r, key: string, v: any): any
 	local is = r.class.is
@@ -2835,15 +2973,24 @@ function S.kept_straight(i, r, key: string, v: any): any
 		end
 		return if most >= 1.2 then get(i, r, key) else v
 	elseif key == "Transform" and is.Motor6D then
-		local _, was = S.straight(v)
-		return if was then v else UNSURE
+		return if frames.bent(v) > 1.05e-5 then UNSURE else v
 	elseif key == "CFrame" and is.BasePart and frames.broken(v) then
 		-- A place without end is a million studs down.
 		return CFrame.new(0, -1e6, 0)
 	elseif key ~= "CFrame" and is.JointInstance then
-		return (S.straight(v, 5.04e-7))
-	elseif key == "CFrame" and (is.BasePart or is.Attachment) or key ~= "CFrame" and is.Tool then
-		return (S.straight(v))
+		return frames.kept(v, JOINT)
+	elseif key == "CFrame" and is.Attachment then
+		return frames.kept(v, ATTACHMENT, get(i, r, key))
+	elseif key == "CFrame" and is.BasePart then
+		return frames.kept(v, PART)
+	elseif key == "Grip" and is.Tool then
+		-- One axis shorter than a thousandth, and the tool is held a way of Roblox's own.
+		for _, axis in { v.XVector, v.YVector, v.ZVector } do
+			if vector.magnitude(axis) < 1e-3 then
+				return CFrame.new(v.X, v.Y, v.Z, 0, 1, 0, -1, 0, 0, 0, 0, -1)
+			end
+		end
+		return if frames.bent(v) > 1.05e-5 then frames.Orthonormalize(v) else v
 	end
 	return v
 end
@@ -2860,6 +3007,9 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		fail("Unable to assign property ClassName. Property is read only")
 	end
 	local is = c.is
+	if is.SpecialMesh and get(i, r, key) == v then
+		return -- another mesh or picture makes it a `FileMesh`, and the same one doesn't
+	end
 	local rule = c.rules[key] or S.values.rule(c, key)
 	local was = as_it_was(i, r, key)
 	if rule.set ~= nil then
@@ -2899,6 +3049,9 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		v = rule.hold(v, old)
 	elseif c.ty[key] == "n" and type(v) == "number" and not rule.double then
 		v = f32(v)
+	end
+	if old == v then
+		v = old -- the same but for the sign of a zero: it keeps the one it has
 	end
 	r.props[key] = if v == nil then NIL elseif rule.odd then UNSURE else v
 	S.values.clear(r, key)
@@ -2941,6 +3094,11 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		elseif key == "TimePosition" then
 			r.begins = v
 		end
+	elseif key == "AutoPlay" and c.name == "AudioPlayer" then
+		r.auto = v and not in_game(i)
+		if r.auto then
+			sounds.begin(i, r)
+		end
 	end
 end
 
@@ -2962,7 +3120,9 @@ ExperienceInviteOptions FloatCurve FunctionalTest GetTextBoundsParams HiddenSurf
 HumanoidController MarkerCurve PartOperationAsset RotationCurve StateMachineTransitionDefinition \
 TeleportOptions TextChatMessageProperties ValueCurve Vector3Curve VehicleController \
 VisualizationMode VisualizationModeCategory \
-WorkspaceAnnotation PathfindingService;Run Service=RunService;Teleport Service=TeleportService;Script Context=ScriptContext;Intersection=IntersectOperation;Mesh=BlockMesh CylinderMesh FileMesh \
+WorkspaceAnnotation PathfindingService AnimationFromVideoCreatorService AssetDeliveryProxy \
+IncrementalPatchBuilder InstanceRegistryService IntegrityService LinkedInstanceService PackageService PublishService \
+TraceRouteService VirtualUser VisibilityCheckDispatcher ScriptService TimerService;Run Service=RunService;Teleport Service=TeleportService;Script Context=ScriptContext;Intersection=IntersectOperation;Mesh=BlockMesh CylinderMesh FileMesh \
 SpecialMesh;Message=Hint;NegativePart=NegateOperation;PlaneConstraint=Plane;Pose=NumberPose;Shirt \
 Graphic=ShirtGraphic;SunRays=SunRaysEffect;Truss=TrussPart;Union=UnionOperation;Value=BinaryStringValue \
 BoolValue BrickColorValue CFrameValue Color3Value DoubleConstrainedValue IntConstrainedValue \
@@ -2976,7 +3136,7 @@ end
 local made_count = 0
 function S.can_make(class_name: string): boolean
 	local c = class(class_name)
-	return c ~= nil and c.creatable and S.LACKS[class_name] == nil
+	return c ~= nil and c.creatable and S.LACKS[class_name] == nil and not S.UNMADE[class_name]
 end
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
@@ -3019,8 +3179,8 @@ local function as_called(c, key: string, m)
 		of = {}
 		S.called[m] = of
 	end
-	local takes = c.needs[key]
-	local word = `{key} {takes or ""}`
+	local takes, home = c.needs[key], c.home[key]
+	local word = `{home}.{key} {takes or ""}`
 	local f = of[word]
 	if f == nil then
 		local kinds, may_miss, plain = {}, {}, {}
@@ -3047,6 +3207,9 @@ local function as_called(c, key: string, m)
 				if all[place] ~= nil then
 					all[place] = types.take(want, all[place], place)
 				elseif not may_miss[place] and not (place <= n and (want == "Object" or want == "Variant")) and not (key == "SetAttribute" and place == 2) and loose ~= "all" then
+					if want == "Instances" and place <= n then
+						fail("Expected table argument, got nil")
+					end
 					fail(`Argument {if place <= n and loose then place + 1 else place} missing or nil`)
 				end
 			end
@@ -3057,7 +3220,7 @@ local function as_called(c, key: string, m)
 		local count = #kinds
 		f = function(i, ...)
 			local r = rec[i]
-			if r == nil or r.class.kind[key] ~= "m" then
+			if r == nil or r.class.home[key] ~= home then
 				fail(`Expected ':' not '.' calling member function {key}`)
 			elseif count > 0 then
 				local a, b, d = ...
@@ -3144,6 +3307,8 @@ instance_meta.__index = function(i, key)
 			of[key] = f
 		end
 		return f
+	elseif (kind == "e" or kind == "c") and rivet_native.seeks_method() then
+		fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
 	elseif kind == "e" then
 		-- On a player's side nobody's hands and no physics fire it: it is
 		-- heard and never comes, as the run's first lines said.
@@ -3160,7 +3325,7 @@ instance_meta.__index = function(i, key)
 			end
 		end
 		local quiet = S.random_fires ~= nil and S.random_fires[key]
-		if not quiet and not driven[key] and not r.side.driven[key] and not (c.name == "Sound" and sounds.events[key]) then
+		if not quiet and not driven[key] and not r.side.driven[key] and not (sounds.events[c.name] and sounds.events[c.name][key]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		elseif key == "Changed" then
 			S.changed_here(c)
@@ -3180,6 +3345,14 @@ instance_meta.__index = function(i, key)
 		-- `slots[1]` is the child named "1".
 		return instance_meta.__index(i, tostring(key))
 	end
+	-- `part.position` is `Position` where there is no child of that name; only to read, and only the first letter
+	-- (`tests/standin/letters.luau`). A method that is called with a colon comes before such a child.
+	if type(key) == "string" and rivet_native.seeks_method() then
+		local big = string.gsub(key, "^%l", string.upper)
+		if big ~= key and c.kind[big] == "m" then
+			return instance_meta.__index(i, big)
+		end
+	end
 	for _, k in r.kids do
 		if rec[k].props.Name == key then
 			return k
@@ -3188,14 +3361,17 @@ instance_meta.__index = function(i, key)
 	if type(key) ~= "string" then
 		fail(`invalid argument #2 (string expected, got {S.typeof(key)})`)
 	end
-	-- `part.position` is `Position` where there is no child of that name; only to read, and only the first letter
-	-- (`tests/standin/letters.luau`).
+	if string.find(key, "\0", 1, true) ~= nil then
+		return instance_meta.__index(i, (string.match(key, "^[^%z]*")))
+	end
 	local big = string.gsub(key, "^%l", string.upper)
 	if big ~= key and (c.kind[big] or c.others[big] or big == "Name" or big == "Parent") then
 		return instance_meta.__index(i, big)
 	elseif c.name == "DataModel" then
 		if key == "runService" then
 			return i:GetService("RunService")
+		elseif data.services[key] == "hidden" then
+			return nil
 		elseif not r.whole and class(key) ~= nil and class(key).service then
 			S.whole_game(i)
 			return instance_meta.__index(i, key)
@@ -3218,7 +3394,7 @@ instance_meta.__newindex = function(i, key, v)
 			(key == "CFrame" and r.class.is.BasePart or key == "Transform" and r.class.is.Bone)
 			and old ~= nil and r.side == current and next(r.signals) == nil and next(r.prop_signals) == nil and frames.sound(v)
 		then
-			r.props[key] = v
+			r.props[key] = if old == v then old else v
 			S.values.clear(r, key)
 			if key == "CFrame" then
 				if current ~= server and current.moved ~= nil then
@@ -3241,6 +3417,9 @@ instance_meta.__newindex = function(i, key, v)
 		sum = v.X.Scale + v.X.Offset + v.Y.Scale + v.Y.Offset
 	end
 	if sum ~= sum then
+		if S.asking == "aloud" then
+			print("--gap-- what a value of 0 / 0 does")
+		end
 		fail(`{key} of {full_name(i)} is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide`)
 	end
 	local r = rec[i]
@@ -3271,6 +3450,9 @@ instance_meta.__tostring = function(i)
 end
 instance_meta.__type, instance_meta.rivet_own = "Instance", true
 types.misused(instance_meta, "Instance")
+function instance_meta.rivet_miscalled(i, key: string)
+	fail(`{key} is not a valid member of {rec[i].class.name} "{full_name(i)}"`)
+end
 
 local find
 function find(i, f, deep: boolean?)
@@ -3404,11 +3586,14 @@ function methods.Destroy(i)
 		fail("Cannot Destroy() Terrain")
 	elseif r.top then
 		fail("The Parent property of Workspace is locked")
-	elseif r.fixed or r.class.service then
+	elseif r.fixed and r.class.name ~= "BubbleChatConfiguration" or r.class.service then
 		fail(`The Parent property of {full_name(i)} is locked`)
 	end
+	local fixed = r.fixed
+	r.fixed = false
 	local gone = {}
 	destroy(i, gone)
+	r.fixed = fixed
 	-- Whoever listened is told what happened up to here, and then nothing.
 	for _, d in gone do
 		local dr = rec[d]
@@ -3449,6 +3634,11 @@ local function copy_of(i, made, alone: boolean?)
 	end
 	if r.class.name == "Sound" and r.props.Playing then
 		sounds.begin(copy, cr)
+	elseif r.class.name == "AudioPlayer" and r.props.AutoPlay then
+		cr.auto = true
+		sounds.begin(copy, cr)
+	elseif r.class.name == "SpecialMesh" and (get(i, r, "MeshId") ~= "" or get(i, r, "TextureId") ~= "") then
+		cr.props.MeshType = nil -- its mesh or picture comes after it, and makes it a `FileMesh`
 	end
 	cr.attrs = table.clone(r.attrs)
 	cr.tags = table.clone(r.tags)
@@ -3470,6 +3660,7 @@ for class, keys in {
 	Fire = "LocalTransparencyModifier", BasePart = "LocalTransparencyModifier", ParticleEmitter = "LocalTransparencyModifier",
 	Smoke = "LocalTransparencyModifier", Sparkles = "LocalTransparencyModifier", Trail = "LocalTransparencyModifier",
 	BillboardGui = "DistanceStep", Bone = "Transform", Motor6D = "Transform", Motor = "CurrentAngle", Dialog = "InUse",
+	AudioPlayer = "IsPlaying", AudioTextToSpeech = "IsPlaying",
 	BubbleChatMessageProperties = "BackgroundColor3 BackgroundTransparency TailVisible TextColor3 TextSize",
 	Humanoid = "CameraOffset Jump PlatformStand Sit TargetPoint WalkToPart WalkToPoint", PhysicsActivitySensor = "Position Size",
 	TextBox = "CursorPosition SelectionStart", ViewportFrame = "CurrentCamera",
@@ -3497,8 +3688,8 @@ function S.copied(i, alone: boolean?)
 		fail(`{rec[i].props.Name} cannot be cloned`)
 	elseif class.name == "Terrain" then
 		fail("Cannot Clone() Terrain")
-	elseif class.name == "StarterPlayerScripts" or class.name == "StarterCharacterScripts" then
-		fail(`StarterPlayer.{class.name} cannot be cloned`)
+	elseif rec[i].fixed then
+		fail(if alone then `Unable to create an Instance of type "{class.name}"` else `{full_name(i)} cannot be cloned`)
 	elseif class.name == "GetTextBoundsParams" then
 		return nil
 	elseif class.service then
@@ -3606,7 +3797,7 @@ handle_meta.__index = function(_, key)
 	if type(key) ~= "string" then
 		fail(`invalid argument #2 (string expected, got {roblox_typeof(key)})`)
 	end
-	return handle_methods[key] or fail(`{key} is not a valid member of InstanceHandle`)
+	return made_anew(handle_methods[key] or fail(`{key} is not a valid member of InstanceHandle`))
 end
 function handle_methods.Get(h)
 	local find, instance = rawget(h, "find"), rawget(h, "instance")
@@ -3863,7 +4054,7 @@ function methods.PivotTo(i, to)
 	end
 	if is_a(r.class, "BasePart") then
 		-- What is inside a part goes with it here, and not when its `CFrame` is set.
-		local back = if next(r.kids) ~= nil then exact_inverse(methods.GetPivot(i)) else nil
+		local back = if next(r.kids) ~= nil then inverse(methods.GetPivot(i)) else nil
 		if back ~= nil then
 			S.pivots_go(i, function(at)
 				return to * (back * at)
@@ -3872,15 +4063,14 @@ function methods.PivotTo(i, to)
 				return to * (back * (dr.props.CFrame or CFrame.identity))
 			end)
 		end
-		set(i, r, "CFrame", to * exact_inverse(get(i, r, "PivotOffset")))
+		set(i, r, "CFrame", to * inverse(get(i, r, "PivotOffset")))
 		return
 	end
-	to = S.straight(to)
-	-- Each part keeps its place relative to the pivot, as on Roblox: the
-	-- pivot's own inverse, not its transpose, so the float rounding of one
-	-- move doesn't grow with every move after it. First from the pivot, then to where it goes: far out the other way round
-	-- loses thousandths.
-	local back = exact_inverse(methods.GetPivot(i))
+	-- One that can't be straightened leaves none of its parts a place, and they go where such parts go.
+	to = if frames.bent(to) > 1.05e-5 then frames.Orthonormalize(to) else to
+	-- Each part keeps its place relative to the pivot, to the last digit of one move (`tests/standin/bent.luau`). First from
+	-- the pivot, then to where it goes: far out the other way round loses thousandths.
+	local back = inverse(methods.GetPivot(i))
 	S.pivots_go(i, function(at)
 		return to * (back * at)
 	end)
@@ -3888,6 +4078,70 @@ function methods.PivotTo(i, to)
 		return to * (back * (dr.props.CFrame or CFrame.identity))
 	end)
 	set(i, r, "WorldPivot", to)
+end
+function methods.BulkMoveTo(_, parts: { any }, places: { any }, mode: any)
+	-- Counted as Luau counts them, so with a hole in a list that was written out.
+	local many, count = #parts, #places
+	if many ~= count then
+		fail(`Length of part list ({many}) and length of CFrame list ({count}) do not match.`)
+	end
+	for k = 1, many do
+		local p, at = parts[k], places[k]
+		if p == nil then
+			continue
+		elseif not rec[p].class.is.BasePart then
+			fail(`Can only call BulkMoveTo on BaseParts, partList[{k}] is a {rec[p].class.name}.`)
+		elseif roblox_typeof(at) ~= "CFrame" then
+			fail(`CFrame list must only contain CFrames, cframeList[{k}] is a {types.kind(at)}.`)
+		end
+	end
+	for k = 1, many do
+		if parts[k] ~= nil then
+			S.with_others = mode == S.Enum.BulkMoveMode.FireCFrameChanged
+			set(parts[k], rec[parts[k]], "CFrame", places[k])
+			S.with_others = nil
+		end
+	end
+end
+-- Whether a property is otherwise than in one that was just made, and back to that (`tests/standin/reset.luau`).
+local just_made = {}
+-- Nothing in these is put back, the world itself among them. What may be read only is no matter then.
+local NOT_PUT_BACK = " DataModel AnimationClipProvider AssetService BrowserService ClusterPacketCache CollectionService ConfigureServerService "
+	.. "ContentProvider ContextActionService CookiesService Debris GuiService GuidRegistryService JointsService KeyboardService "
+	.. "KeyframeSequenceProvider NotificationService PermissionsService PhysicsService Players RunService ScriptService Selection "
+	.. "SpawnerService StarterGui StarterPack Stats TeleportService TextService TouchInputService TweenService Workspace "
+local function as_made(i, key: string, put_back: boolean): any
+	local c = rec[i].class
+	local says = if put_back then "ResetPropertyToDefault" else "IsPropertyModified"
+	local its_own = key == "Name" or key == "Parent"
+	if not its_own and c.kind[key] ~= "p" then
+		if c.others[key] then
+			gap(`can't say what \`{c.name}.{key}\` is at first`)
+		end
+		fail(`Invalid argument to {says}(): Class {c.name} has no property named \`{key}\``)
+	end
+	local fixed = not its_own and S.values.rule(c, key).fixed
+	local right = if fixed then S.values.lacks(c, key) else nil
+	if put_back and right ~= nil then
+		fail(`The current thread cannot call {says}() on {c.name}.{key} (lacking capability {right})`)
+	elseif put_back and string.find(NOT_PUT_BACK, ` {c.name} `, 1, true) then
+		fail(`{says}() cannot be used on {c.name} instances`)
+	elseif fixed and right == nil then
+		fail(`Invalid argument to {says}(): {c.name}.{key} is read-only`)
+	end
+	if just_made[c.name] == nil then
+		if not S.can_make(c.name) then
+			gap(`can't say what a {c.name} is like at first`)
+		end
+		just_made[c.name] = make(c.name)
+	end
+	return get(just_made[c.name], rec[just_made[c.name]], key)
+end
+function methods.IsPropertyModified(i, key: string): boolean
+	return as_made(i, key, false) ~= get(i, rec[i], key)
+end
+function methods.ResetPropertyToDefault(i, key: string)
+	set(i, rec[i], key, as_made(i, key, true))
 end
 -- A model made larger or smaller about its pivot: its parts, what hangs on them, and the joints between them
 -- (Roblox 0.751, 2026-12-26: `tests/standin/calls.luau`).
@@ -4051,13 +4305,17 @@ function sounds.on()
 	local was = current
 	for n = #sounds.playing, 1, -1 do
 		local r = rec[sounds.playing[n]]
-		if not r.props.Playing or r.locked or r.side.gone or r.side ~= server and r.side.gap ~= nil then
+		if not (r.props.Playing or r.props.IsPlaying or r.auto) or r.locked or r.side.gone or r.side ~= server and r.side.gap ~= nil then
 			r.sounds = nil
 			table.remove(sounds.playing, n)
 		end
 	end
 	for _, i in table.clone(sounds.playing) do
 		local r = rec[i]
+		if r.class.name ~= "Sound" then
+			sounds.newer(i, r)
+			continue
+		end
 		local id = r.props.SoundId
 		if id == nil or id == "" or not in_game(i) then
 			continue
@@ -4079,20 +4337,83 @@ function sounds.on()
 	end
 	current = was
 end
--- The newer audio objects: a file is never fetched here, so an `AudioPlayer`
--- is never ready, and what would play waits, as on a player's machine before
--- the file has come.
-class_methods.AudioPlayer = {
-	Play = function() end,
-	Stop = function() end,
-}
--- Words are as if made at once, and a second long.
-class_methods.AudioTextToSpeech = {
+-- The newer ones, an `AudioPlayer` and words read out: the same, in the game's tree wherever that is, and `Stop` leaves
+-- them where they are. `IsPlaying` tells nobody that it changed. A file is there at once here, or words made, and as long
+-- as a `Sound`'s. One that plays before it comes into the tree waits, and `AutoPlay` plays one only as it comes
+-- (`tests/standin/heard.luau`).
+function sounds.newer(i, r)
+	local heard = in_game(i)
+	if r.auto and heard then
+		r.auto = nil
+		r.props.IsPlaying = true
+	end
+	if not r.props.IsPlaying or not heard or get(i, r, if r.class.name == "AudioPlayer" then "Asset" else "Text") == "" then
+		return
+	end
+	r.loaded = true
+	-- At a time of the mixer's. What `IsPlaying` says before it, nobody has asked a player's machine yet.
+	local now = methods.GetMixerTime()
+	if r.stops ~= nil and now >= r.stops then
+		r.props.IsPlaying, r.stops = false, nil
+		return
+	elseif r.starts ~= nil and now < r.starts then
+		return
+	end
+	r.starts = nil
+	current = r.side
+	local first, last = 0, r.attrs.TimeLength or 1
+	local again = first
+	if r.class.name == "AudioPlayer" then
+		local part, round = get(i, r, "PlaybackRegion"), get(i, r, "LoopRegion")
+		first, last = part.Min, math.min(last, part.Max)
+		again = first
+		if get(i, r, "Looping") then
+			again, last = math.max(first, round.Min), math.min(last, round.Max)
+		end
+	end
+	local at = math.max(get(i, r, "TimePosition"), first) + FRAME * get(i, r, "PlaybackSpeed")
+	if at < last then
+		r.props.TimePosition = at
+	elseif get(i, r, "Looping") and last > again then
+		r.props.TimePosition = again + (at - last) % (last - again)
+		fire(i, "Looped")
+	else
+		r.props.TimePosition, r.props.IsPlaying = 0, false
+		fire(i, "Ended")
+	end
+end
+class_methods.AudioPlayer, class_methods.AudioTextToSpeech = {}, {
 	LoadAsync = function()
 		return S.Enum.AssetFetchStatus.Success
 	end,
-	Play = function() end,
 }
+for class_name, stops in { AudioPlayer = "Stop", AudioTextToSpeech = "Pause" } do
+	for _, name in { "Play", stops } do
+		class_methods[class_name][name] = function(i, at: any)
+			local r = rec[i]
+			if at ~= nil and class_name == "AudioPlayer" then
+				if r.side == server then
+					fail(`AudioPlayer:{name}(atTime) cannot be used on the server`)
+				end
+				at = types.number(at)
+			else
+				at = nil
+			end
+			if name == "Play" then
+				r.props.IsPlaying, r.starts, r.stops = true, at, nil
+				sounds.begin(i, r)
+			elseif at ~= nil then
+				r.stops = at
+			else
+				r.props.IsPlaying = false
+			end
+			if class_name == "AudioPlayer" then
+				return nil -- one value; the other class gives none
+			end
+			return
+		end
+	end
+end
 -- How loud by the distance, and by the angle: up to 400 points. Anything but a table takes them away.
 for _, name in { "AudioEmitter", "AudioListener" } do
 	local own = {}
@@ -4402,91 +4723,181 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		material or get(best, rec[best], "Material")
 	)
 end
--- A ball let along a line, against a box: goes on by as much as is still
--- between them until nothing is. One that starts in the box passes through it.
+-- A ball let along a line, against a box: goes on until what is between them, along the way out of the box, is nothing. One
+-- that starts in the box passes through it. In 32-bit floats and in parts of the whole way, so that it ends where Roblox's
+-- does, whose way out is that of the step before the last: a ball of 0.5 that brushes a face from the side meets it, with
+-- the normal -0.000342, 1, 0.
 local function sphere_box(o: vector, d: vector, r: number, half: vector): (number?, vector, vector)
-	local long = vector.magnitude(d)
-	local gone = 0
+	local gone, normal = 0, nil
+	r = f32(r)
 	for _ = 1, 200 do
-		local at = o + d * (if long > 0 then gone / long else 0)
+		local at = o + d * gone
 		local near = vector.clamp(at, -half, half)
 		local off = at - near
-		local apart = vector.magnitude(off) - r
-		if apart <= 1e-6 then
-			if gone == 0 then
-				return nil, vector.zero, vector.zero
+		local long = f32(math.sqrt(vector.dot(off, off)))
+		local out = if long > 0 then off / long else vector.zero
+		local apart = f32(vector.dot(out, off) - r)
+		if apart <= 0 then
+			if normal == nil then
+				break
 			end
-			return gone / long, vector.normalize(off), near
+			return gone, normal, near
 		end
-		-- Not coming nearer.
-		if vector.dot(off, d) >= 0 then
-			return nil, vector.zero, vector.zero
+		local comes = vector.dot(out, d)
+		if comes >= 0 then
+			break -- not coming nearer
 		end
-		gone += apart
-		if gone >= long then
-			return nil, vector.zero, vector.zero
+		local on = f32(gone - f32(apart / comes))
+		if on >= 1 then
+			break
+		elseif on == gone then
+			return gone, out, near -- as near as these numbers get
 		end
+		gone, normal = on, out
 	end
 	return nil, vector.zero, vector.zero
 end
 local function sides(at): { vector }
 	return { turn(at, vector.create(1, 0, 0)), turn(at, vector.create(0, 1, 0)), turn(at, vector.create(0, 0, 1)) }
 end
+-- A way or a place by how far it goes along each of three sides.
+local function onto(axes: { vector }, v: vector): vector
+	return vector.create(vector.dot(axes[1], v), vector.dot(axes[2], v), vector.dot(axes[3], v))
+end
 local function reach_of(axes: { vector }, half: vector, way: vector): number
 	return half.x * math.abs(vector.dot(axes[1], way)) + half.y * math.abs(vector.dot(axes[2], way)) + half.z * math.abs(vector.dot(axes[3], way))
 end
--- The corners of a box that lie farthest along a way.
-local function foremost(at, half: vector, way: vector): { vector }
-	local all, most = {}, -math.huge
-	for x = -1, 1, 2 do
-		for y = -1, 1, 2 do
-			for z = -1, 1, 2 do
-				local corner = apply(at, half * vector.create(x, y, z))
-				local far = vector.dot(corner, way)
-				table.insert(all, { corner, far } :: any)
-				most = math.max(most, far)
-			end
-		end
-	end
-	local found = {}
-	for _, one in all do
-		if one[2] > most - 1e-3 then
-			table.insert(found, one[1])
-		end
-	end
-	return found
-end
 -- A box let along a line, growing by `grows` of its size on the way, against
 -- another: on each of 15 ways, from when to when they overlap. The way that
--- comes last says when they touch. Where two faces lie on each other, Roblox
--- gives one place of all that are on both. For two boxes that are turned alike,
--- it is `level`. For others nobody has found the rule yet, and this gives the
--- middle of the corners in reach.
-local function level(frame, a: { vector }, half: vector, b: { vector }, at, other: vector, normal: vector): vector?
-	for _, p in a do
-		for _, q in b do
-			local alike = math.abs(vector.dot(p, q))
-			if alike > 1e-5 and alike < 1 - 1e-5 then
-				return nil
+-- comes last says when they touch.
+--
+-- Where they touch is one place, also where two faces lie on each other, and Roblox finds it by looking for the place of
+-- the two that lies nearest: `touching`. It goes from corner to corner of all differences between the two boxes (Gilbert,
+-- Johnson and Keerthi's way), in the frame of the box that is met, and lets the moving one go on whenever a way is found
+-- on which they are apart. The three corners that it ends with are mixed to the place. It begins with the way of the cast,
+-- turned back for the moving box's corner, where the sign of a zero counts: at a cast straight down that alone says which
+-- corner is first (`tests/standin/boxes.luau`, where all 54 places that Roblox gave come out the same).
+local function corner_of(half: vector, way: vector): vector
+	local function side(room: number, x: number): number
+		return if x < 0 or x == 0 and 1 / x < 0 then -room else room
+	end
+	return vector.create(side(half.x, way.x), side(half.y, way.y), side(half.z, way.z))
+end
+-- How much of each corner makes the place nearest to the middle, over one, two or three of them. The first of equal ones.
+local function nearest_mix(all: { { vector } }): ({ { vector } }, { number }, vector)
+	local best, kept, parts, place = math.huge, {}, {}, vector.zero
+	local function try(of: { { vector } }, much: { number })
+		local x, y, z = 0, 0, 0
+		for n, one in of do
+			x += one[1].x * much[n]
+			y += one[1].y * much[n]
+			z += one[1].z * much[n]
+		end
+		local far = x * x + y * y + z * z
+		if far < best - 1e-9 then
+			best, kept, parts, place = far, of, much, vector.create(x, y, z)
+		end
+	end
+	local function edge(p: { vector }, q: { vector })
+		local e = q[1] - p[1]
+		local t = -vector.dot(p[1], e) / vector.dot(e, e)
+		if t > -1e-9 and t < 1 + 1e-9 then
+			try({ p, q }, { 1 - t, t })
+		end
+	end
+	-- Of equal ones the first counts, so the order does: a box let straight down on one of its own size meets it in a corner,
+	-- or in the middle.
+	local function face(p: { vector }, q: { vector }?, r: { vector }?)
+		try({ p }, { 1 })
+		if q ~= nil then
+			try({ q }, { 1 })
+			edge(p, q)
+		end
+		if q ~= nil and r ~= nil then
+			try({ r }, { 1 })
+			edge(p, r)
+			edge(q, r)
+			local e, g = q[1] - p[1], r[1] - p[1]
+			local ee, eg, gg = vector.dot(e, e), vector.dot(e, g), vector.dot(g, g)
+			local pe, pg = -vector.dot(p[1], e), -vector.dot(p[1], g)
+			local whole = ee * gg - eg * eg
+			if whole > 1e-9 * ee * gg then
+				local s, t = (gg * pe - eg * pg) / whole, (ee * pg - eg * pe) / whole
+				if s > -1e-9 and t > -1e-9 and s + t < 1 + 1e-9 then
+					try({ p, q, r }, { 1 - s - t, s, t })
+				end
 			end
 		end
 	end
-	local middle = apply(inverse(at), vector.create(frame[1], frame[2], frame[3]))
-	local function on(k: number, along: number, room: number): number
-		local out, own = vector.dot(b[k], normal), reach_of(a, half, b[k])
-		if math.abs(out) > 0.5 then
-			return room * math.sign(out)
-		elseif own >= room and math.abs(along + own - room) < 1e-5 then
-			-- The far edge of both, where a box that is no smaller than what it meets ends with it there.
-			return room
-		end
-		return if own + room > 0 then along * room / (own + room) else 0
+	face(all[1], all[2], all[3])
+	if #all == 4 then
+		face(all[1], all[3], all[4])
+		face(all[1], all[4], all[2])
+		face(all[2], all[4], all[3])
 	end
-	return apply(at, vector.create(on(1, middle.x, other.x), on(2, middle.y, other.y), on(3, middle.z, other.z)))
+	return kept, parts, place
+end
+local function touching(frame, half: vector, d: vector, at, other: vector, enter: number): vector
+	local a, b = sides(frame), sides(at)
+	-- The moving box as the other one sees it. Roblox turns both places and then takes one from the other, in 32 bits: far
+	-- from the middle of the world that is worth a ten-thousandth of a stud, which it is here too.
+	local own = { onto(b, a[1]), onto(b, a[2]), onto(b, a[3]) }
+	local middle = onto(b, vector.create(frame[1], frame[2], frame[3])) - onto(b, vector.create(at[1], at[2], at[3]))
+	local along = onto(b, d)
+	local function mine(way: vector): vector
+		local c = corner_of(half, onto(own, way))
+		return own[1] * c.x + own[2] * c.y + own[3] * c.z + middle
+	end
+	local corners: { { vector } }, much: { number } = {}, {}
+	local v = mine(along) - corner_of(other, vector.zero - along)
+	local left = along * enter
+	local function move(step: vector)
+		middle += step
+		left -= step
+		for _, one in corners do
+			one[1] += step
+		end
+	end
+	local function nearer()
+		for _ = 1, 32 do
+			if vector.dot(v, v) <= 1e-8 then
+				break
+			end
+			local theirs = corner_of(other, v)
+			local w = mine(vector.zero - v) - theirs
+			local apart, closes = vector.dot(v, w), vector.dot(v, along)
+			if apart > 0 and closes < 0 then
+				local step = along * (-apart / closes)
+				w += step
+				move(step)
+			end
+			local new = true
+			for _, one in corners do
+				local far = one[1] - w
+				new = new and vector.dot(far, far) > 1e-4
+			end
+			if new then
+				table.insert(corners, { w, theirs })
+			end
+			corners, much, v = nearest_mix(corners)
+		end
+	end
+	nearer()
+	-- One that grows may touch on a way along what it meets, which never brought it nearer.
+	if vector.dot(left, left) > 1e-10 then
+		move(left)
+		v = mine(vector.zero - v) - corner_of(other, v)
+		nearer()
+	end
+	local place = vector.zero
+	for n, one in corners do
+		place += one[2] * much[n]
+	end
+	return apply(at, place)
 end
 local function box_box(frame, half: vector, d: vector, grows: number, at, other: vector): (number?, vector, vector)
 	local a, b = sides(frame), sides(at)
-	local gap = vector.create(frame[1] - at[1], frame[2] - at[2], frame[3] - at[3])
+	local gap = turn(at, onto(b, vector.create(frame[1], frame[2], frame[3])) - onto(b, vector.create(at[1], at[2], at[3])))
 	local ways = { a[1], a[2], a[3], b[1], b[2], b[3] }
 	for _, p in a do
 		for _, q in b do
@@ -4520,31 +4931,7 @@ local function box_box(frame, half: vector, d: vector, grows: number, at, other:
 		return nil, vector.zero, vector.zero
 	end
 	normal += vector.zero -- no `-0`
-	local now = frame + d * enter
-	local size = half * (1 + grows * enter)
-	local place = level(now, a, size, b, at, other, normal)
-	if place ~= nil then
-		return enter, normal, place
-	end
-	local sum, count = vector.zero, 0
-	local function add(from, room, corners)
-		local back = inverse(from)
-		for _, corner in corners do
-			local inside = vector.abs(apply(back, corner)) - room
-			if math.max(inside.x, inside.y, inside.z) < 2e-3 then
-				sum += corner
-				count += 1
-			end
-		end
-	end
-	local mine, theirs = foremost(now, size, -normal), foremost(at, other, normal)
-	add(at, other, mine)
-	add(now, size, theirs)
-	if count == 0 then
-		local near = vector.clamp(apply(inverse(at), vector.create(now[1], now[2], now[3])), -other, other)
-		return enter, normal, apply(at, near)
-	end
-	return enter, normal, sum / count
+	return enter, normal, touching(frame, half * (1 + grows * enter), d, at, other, enter)
 end
 local function endless(v: vector): boolean
 	return math.max(math.abs(v.x), math.abs(v.y), math.abs(v.z)) == math.huge
@@ -4652,32 +5039,47 @@ methods.Pause = nothing
 methods.Resume = nothing
 
 -- Services
--- A word that Roblox has for something else is no service without an error: these were asked (`tests/standin/kinds.luau`).
-S.WORDS = " x y z part players workspace value test table function nil Name Size Value Material Wood Default Random EventInstance Connection Instance "
-function S.known_word(name: string): boolean
-	return not string.find(name, " ", 1, true) and string.find(S.WORDS, ` {name} `, 1, true) ~= nil or data.enums[name] ~= nil
+-- A name that Roblox has for something else is no service, and no error either. Many services it keeps for itself, each in
+-- its own way (`tests/standin/named.luau`, `compiler/roblox/services.txt`).
+local function served(i, name: string): any
+	local how = data.services[name]
+	if name == "nil" then
+		return nil
+	elseif name == "" or tonumber(name) ~= nil then
+		fail(`'{name}' is not a valid Service name`)
+	end
+	if how == nil and class(name) == nil and string.find(data.others, ` {name} `, 1, true) then
+		gap(`doesn't know \`{name}\`, since no file of the game writes that name out`)
+	elseif how == "none" or how == nil and class(name) == nil and not string.find(data.words, ` {name} `, 1, true) then
+		fail(`'{name}' is not a valid Service name`)
+	end
+	return if how == nil then rec[i].side.services[name] else nil
 end
 function methods.GetService(i, name: string)
-	local s = rec[i].side.services[name]
-	if s then
+	name = string.match(name, "^[^%z]*") :: string
+	local s = served(i, name)
+	local how = data.services[name]
+	if s ~= nil then
 		return s
+	elseif how == "alone" then
+		fail(`Invalid parent for Service. {name} cannot be parented to {rec[i].props.Name} .`)
+	elseif name == "Player" then
+		fail("The current thread cannot create 'Player' (lacking capability WritePlayer)")
+	elseif name == "NetworkClient" and rec[i].side == server then
+		fail("The current thread cannot create 'NetworkClient' (lacking capability Plugin)")
+	elseif name == "AuroraScript" then
+		fail("This type can not be instantiated")
 	end
 	local c = class(name)
-	if c == nil and not S.known_word(name) or name == "StudioWidget" then -- a class that only Studio has
-		fail(`'{name}' is not a valid Service name`)
-	elseif c == nil or not c.service then
-		return nil
-	end
-	s = new_instance_service(name)
-	return s
+	return if how ~= nil or c == nil or not c.service then nil else new_instance_service(name)
 end
 function methods.FindService(i, name: string)
-	if class(name) == nil and not S.known_word(name) or name == "StudioWidget" then
-		fail(`'{name}' is not a valid Service name`)
+	name = string.match(name, "^[^%z]*") :: string
+	local s = served(i, name)
+	if s ~= nil or data.services[name] ~= nil then
+		return s
 	end
-	if rec[i].side.services[name] == nil then
-		S.whole_game(i)
-	end
+	S.whole_game(i)
 	return rec[i].side.services[name]
 end
 
@@ -4696,6 +5098,11 @@ new_instance_service = function(name: string)
 	if game ~= nil then
 		rec[i].parent = game
 		table.insert(rec[game].kids, i)
+	end
+	if name == "TextChatService" then
+		for _, kid in { "ChatWindowConfiguration", "ChatInputBarConfiguration", "BubbleChatConfiguration", "ChannelTabsConfiguration" } do
+			rec[make(kid, i, true)].fixed = true
+		end
 	end
 	return i
 end
@@ -5186,6 +5593,17 @@ do
 		end,
 	})
 end
+-- The name of one version of a value: when its key was first written, how many times since, and when now. The times are in
+-- ten-millionths of a second since the year 1, whose 64 bits are more than a number here can hold.
+local function version_of(e): string
+	local function ticks(ms: number): string
+		local low = 0xF7B58000 -- of 621355968000000000, where 1970 begins
+		local since = ms * 10000
+		local sum = low + since % 2 ^ 32
+		return string.format("%08X%08X", 0x089F7FF5 + since // 2 ^ 32 + sum // 2 ^ 32, sum % 2 ^ 32)
+	end
+	return string.format("%s.%010X.%s.01", ticks(e.created), e.version, ticks(e.updated))
+end
 local function key_info(e): ...any
 	-- A sorted store tells nothing of a key.
 	if e.sorted then
@@ -5193,7 +5611,7 @@ local function key_info(e): ...any
 	end
 	return setmetatable({
 		said = {
-			CreatedTime = e.created, UpdatedTime = e.updated, Version = tostring(e.version),
+			CreatedTime = e.created, UpdatedTime = e.updated, Version = version_of(e),
 			meta = e.meta, users = e.users,
 		},
 	}, KI)
@@ -5221,7 +5639,11 @@ local DS
 local function now_ms()
 	return epoch * 1000 + math.floor(S.clock() * 1000)
 end
-function store_methods.GetAsync(s, key: string)
+function store_methods.GetAsync(s, key: string, options: any?)
+	-- What it may say only turns off the memory of a value that was just read, and nothing is remembered here.
+	if options ~= nil and rec[options].class.name ~= "DataStoreGetOptions" then
+		error("Argument 2 is invalid: expected 'DataStoreGetOptions' instance type", 0)
+	end
 	key = S.store_key(key)
 	S.limits.take(s, "Read", key)
 	task.wait()
@@ -5275,7 +5697,8 @@ do
 	end
 	local function put(s, key: string, value: any, users: any, meta: any)
 		local t = now_ms()
-		local e = s.keys[key] or { created = t, version = 0, sorted = s.ordered }
+		-- One that was taken away goes on from where it was, and that counts too.
+		local e = s.keys[key] or s.gone[key] or { created = t, version = 0, sorted = s.ordered }
 		e.value, e.users, e.meta = value, copy(users or {}), copy(meta or {})
 		e.updated, e.version = t, e.version + 1
 		s.keys[key] = e
@@ -5310,9 +5733,20 @@ do
 			end
 		end
 	end
+	local function wants(options: any, place: number, class: string)
+		if options == nil then
+			return
+		elseif S.typeof(options) ~= "Instance" then
+			error("Unable to cast value to Object", 0)
+		elseif rec[options].class.name ~= class then
+			error(`Argument {place} is invalid: expected '{class}' instance type`, 0)
+		end
+		gap(`has no \`{class}\``)
+	end
+	S.store_wants = wants
 	function store_methods.SetAsync(s, key: string, value: any, users: { number }?, options: any?)
 		if options ~= nil then
-			gap("has no `DataStoreSetOptions`")
+			wants(options, 4, "DataStoreSetOptions")
 		elseif value == nil then
 			error("Argument 2 missing or nil", 0)
 		end
@@ -5323,7 +5757,11 @@ do
 		end
 		S.limits.take(s, "Write", key)
 		task.wait()
-		return tostring(put(s, key, value, users, nil).version)
+		local e = put(s, key, value, users, nil)
+		if e.sorted then
+			return
+		end
+		return version_of(e)
 	end
 	function store_methods.RemoveAsync(s, key: string)
 		key = S.store_key(key)
@@ -5334,10 +5772,15 @@ do
 		if e == nil then
 			return
 		end
+		s.gone[key] = { created = e.created, version = e.version + 1, sorted = e.sorted }
 		return copy(e.value), key_info(e)
 	end
-	function store_methods.IncrementAsync(s, key: string, by: number?)
+	function store_methods.IncrementAsync(s, key: string, by: number?, users: { number }?, options: any?)
+		wants(options, 4, "DataStoreIncrementOptions")
 		key = S.store_key(key)
+		if users ~= nil then
+			S.store_users(users)
+		end
 		S.limits.take(s, "Write", key)
 		task.wait()
 		local e = s.keys[key]
@@ -5347,7 +5790,7 @@ do
 		end
 		by = by or 1
 		-- Rounded, a half away from 0.
-		e = put(s, key, was + (if by >= 0 then math.floor(by + 0.5) else math.ceil(by - 0.5)), nil, nil)
+		e = put(s, key, was + (if by >= 0 then math.floor(by + 0.5) else math.ceil(by - 0.5)), users, nil)
 		return e.value, key_info(e)
 	end
 end
@@ -5378,11 +5821,16 @@ function S.store_name(name: string, scope: string?)
 		end
 	end
 end
-function methods.GetDataStore(_, name: string, scope: string?)
+function methods.GetDataStore(_, name: string, scope: string?, options: any?)
+	if options ~= nil and rec[options].class.name ~= "DataStoreOptions" then
+		fail("510: Options instance not of type DataStoreOptions")
+	elseif options ~= nil and get(options, rec[options], "AllScopes") then
+		gap("has no store over all scopes")
+	end
 	S.store_name(name, scope)
 	local full = `{scope or "global"}/{name}`
 	DS = DS or S.store_kind("DataStore", {})
-	stores[full] = stores[full] or setmetatable({ keys = {}, ordered = false, called = name }, DS)
+	stores[full] = stores[full] or setmetatable({ keys = {}, gone = {}, ordered = false, called = name }, DS)
 	return stores[full]
 end
 
@@ -5434,7 +5882,7 @@ local function new_game()
 	r.props.GameId = 1
 	r.props.JobId = "rivet-stand-in"
 	r.props.PlaceVersion = 1
-	r.props.CreatorId = 0
+	r.props.CreatorId = 999999999 -- never 0 on Roblox, and nobody who plays here
 	r.props.CreatorType = Enum.CreatorType.User
 	return game
 end
@@ -5497,7 +5945,8 @@ local Instance = {
 
 -- `typeof` as Roblox's: a vector is a Vector3, and each of these values says
 -- its own type.
-roblox_typeof = function(v: any): string
+roblox_typeof = function(...: any): string
+	local v = ...
 	local t = type(v)
 	if t == "vector" then
 		return "Vector3"
@@ -5513,18 +5962,24 @@ roblox_typeof = function(v: any): string
 			return m.__type
 		end
 	end
+	if v == nil and select("#", ...) == 0 then
+		fail("missing argument #1")
+	end
 	return t
 end
 
 -- `type` as Roblox's: what isn't Luau's own, a Color3 or a data store, is userdata there, and a table only here. A
 -- `Result` that holds one is told from an `Err` by it.
-local function roblox_type(v: any): string
+local function roblox_type(...: any): string
+	local v = ...
 	local t = type(v)
 	if t == "table" then
 		local m = getmetatable(v)
 		if type(m) == "table" and rawget(m, "rivet_own") then
 			return "userdata"
 		end
+	elseif v == nil and select("#", ...) == 0 then
+		fail("missing argument #1")
 	end
 	return t
 end
@@ -5546,17 +6001,41 @@ end
 
 local roblox_debug = table.clone(debug)
 -- This server's own lines stand nowhere: on Roblox a method is a function of the engine.
-roblox_debug.info = function(at: any, what: any, ...): ...any
-	if type(at) == "function" and own_sources[debug.info(at, "s")] then
-		if type(what) == "string" and string.find(what, "n", 1, true) then
-			gap("can't say what `debug.info` calls a function of Roblox's")
+local function name_of_ours(f: any): string?
+	for name in string.gmatch(`{data.globals} pcall xpcall`, "%w+") do
+		local v = S[name]
+		if rawequal(v, f) then
+			return name
+		elseif type(v) == "table" then
+			for key, one in next, v do
+				if rawequal(one, f) and type(key) == "string" then
+					return key
+				end
+			end
 		end
+	end
+	for _, of in S.called do
+		for word, one in of do
+			if one == f then
+				return string.match(word, "^%w+%.(%w+)")
+			end
+		end
+	end
+	return nil
+end
+roblox_debug.info = function(at: any, what: any, ...): ...any
+	if at == 0 then
+		at = roblox_debug.info
+	end
+	if type(at) == "function" and own_sources[debug.info(at, "s")] then
 		local out = {}
 		for k = 1, #what do
 			local c = string.sub(what, k, k)
 			if c == "a" then
 				table.insert(out, 0)
 				table.insert(out, true)
+			elseif c == "n" then
+				table.insert(out, name_of_ours(at) or gap("can't say what `debug.info` calls this function of Roblox's"))
 			else
 				table.insert(out, (if c == "s" then "[C]" elseif c == "l" then -1 else at) :: any)
 			end
@@ -5593,8 +6072,33 @@ roblox_debug.traceback = function(first: any, second: any, ...): string
 end
 roblox_debug.profilebegin = nothing
 roblox_debug.profileend = nothing
-roblox_debug.setmemorycategory = nothing
-roblox_debug.resetmemorycategory = nothing
+-- Each thread has one, which it takes from the one that began it, and at first it is the script. Set back, it is still what
+-- it was set to for whoever sets it next (`tests/standin/small.luau`).
+do
+	local of, last, by = S.category, "=Script", nil :: any
+	roblox_debug.setmemorycategory = function(name: any): string
+		if type(name) ~= "string" and type(name) ~= "number" then
+			fail(`invalid argument #1 to 'setmemorycategory' (string expected, got {roblox_typeof(name)})`)
+		end
+		local me = coroutine.running()
+		if of[me] == nil and by == "several" and rivet_native.is_used() then
+			gap("can't say which memory category this thread was given")
+		end
+		local was = of[me] or last
+		by = if by == nil or by == me then me else "several"
+		of[me], last = tostring(name), tostring(name)
+		return was
+	end
+	roblox_debug.resetmemorycategory = nothing
+end
+roblox_debug.loadmodule = function()
+	fail("debug.loadmodule is not enabled.")
+end
+for _, name in { "dumpcodesize", "dumpheap", "dumprefs", "getmemorycategory", "tracerefs" } do
+	roblox_debug[name] = function()
+		gap(`has no \`debug.{name}\``)
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Running a task
@@ -5659,8 +6163,6 @@ function S.run(main: () -> ())
 	local thread = coroutine.create(main)
 	resume(thread)
 	run_deferred(true)
-	-- It begins in the middle of a frame, before the tweens move (`tests/standin/order.luau`).
-	S.tween(server)
 	run_deferred()
 	while coroutine.status(thread) ~= "dead" and server.gap == nil do
 		frame += 1
@@ -5896,13 +6398,6 @@ S.time = function()
 end
 S.Vector3 = Vector3
 S.vector_methods = vector_methods
--- `v:Min(w)` in a module, where `v` may be a vector.
-S.rivet_method = function(v: any, name: string, ...): ...any
-	if type(v) == "vector" then
-		return vector_methods[name](v, ...)
-	end
-	return v[name](v, ...)
-end
 S.Vector2 = Vector2
 S.CFrame = CFrame
 S.Color3 = Color3
@@ -5946,6 +6441,7 @@ S.require = function()
 	gap("can't run a package's `require`")
 end
 S.getfenv = require("./env")(S, data.globals)
+own_sources[debug.info(S.getfenv, "s")] = true
 -- Roblox's own functions that this server hasn't got.
 for name in string.gmatch("setfenv settings UserSettings stats elapsedTime version printidentity PluginManager ypcall ElapsedTime Stats Version Wait Delay Spawn", "%a+") do
 	S[name] = function()
@@ -6020,6 +6516,7 @@ do
 		return if k == "Bold" then f.Weight.Value >= Enum.FontWeight.SemiBold.Value else types.no_member("Font", k)
 	end
 	FM.__newindex = function(f, k, v)
+		types.named(k)
 		if k ~= "Bold" then
 			fail(`{k} is not a valid member of Font`)
 		end
@@ -6304,7 +6801,7 @@ S.values = require("./values")(S, {
 		font = function(item)
 			return S.Font.fromEnum(item)
 		end,
-		where_part = where_part, under = under, orientation = orientation, needs_physics = needs_physics, fire = fire,
+		where_part = where_part, under = under, orientation = orientation, needs_physics = needs_physics, fire = fire, in_game = in_game,
 		changed = changed,
 		keep = S.inside.keep,
 	}),

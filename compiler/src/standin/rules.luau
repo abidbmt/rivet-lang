@@ -22,6 +22,8 @@ return function(S, rec, data, fail, gap, own_sources)
 		.. "AvatarAbilityRules CustomFaceControls Noise RTAnimationTracker RelativeGui StateMachineDefinition TrackerStreamAnimation "
 		.. "VideoDeviceInput; Plugin: PluginAction PluginCapabilities StandalonePluginScripts; LocalUser: DebuggerWatch; "
 		.. "WritePlayer: Player; RobloxEngine: CSGDictionaryService FlyweightService NonReplicatedCSGDictionaryService")
+	-- The API calls these creatable, and a script may not make them.
+	S.UNMADE = { Breakpoint = true, ExplorerFilter = true, ParabolaAdornment = true, StudioAttachment = true, StudioCallout = true }
 	local SECOND = pairs_of("made: HeightmapImporterService MemoryStoreService ProximityPromptService TestService VirtualInputManager")
 	function S.not_made(name: string)
 		if S.LACKS[name] then

@@ -1,0 +1,86 @@
+-- Twenty reasons of outside.txt, asked again.
+local g: any = game
+local function find(n) local ok, v = pcall(function() return g:FindService(n) end); local ok2, v2 = pcall(function() return g:GetService(n) end); return if ok then v else "raises", if ok2 then v2 else "raises" end
+ask("r00 AccountService", function() return find("AccountService") end)
+ask("r00 AnimatedImageService", function() return find("AnimatedImageService") end)
+ask("r01 AuroraScript", function() return find("AuroraScript") end)
+ask("r01 Anchored", function() return find("Anchored") end)
+ask("r01 Player", function() return find("Player") end)
+ask("r02 AnimationId0", function() return find("AnimationId0") end)
+ask("r05 CoreGui", function() return find("CoreGui") end)
+ask("r05 StudioService", function() return find("StudioService") end)
+ask("r09 LightingChanged there", function() return typeof(g:GetService("Lighting").LightingChanged) end)
+ask("r12 Terrain name", function() local t: any = workspace.Terrain; t.Name = "Other"; return t.Name, workspace:FindFirstChild("Terrain") ~= nil end)
+ask("r12 Terrain archivable", function() local t: any = workspace.Terrain; t.Archivable = false; return t.Archivable end)
+ask("r12 Terrain anchored", function() local t: any = workspace.Terrain; t.Anchored = false; return t.Anchored end)
+ask("r12 Terrain locked", function() local t: any = workspace.Terrain; t.Locked = false; return t.Locked end)
+ask("r12 Terrain size", function() local t: any = workspace.Terrain; t.Size = Vector3.new(1, 2, 3); return t.Size end)
+ask("r12 Terrain cframe", function() local t: any = workspace.Terrain; t.CFrame = CFrame.new(1, 2, 3); return t.CFrame end)
+ask("r12 Terrain collide", function() local t: any = workspace.Terrain; t.CanCollide = false; t.Transparency = 0.5; return t.CanCollide, t.Transparency end)
+ask("r12 Terrain color", function() local t: any = workspace.Terrain; t.Color = Color3.new(0, 0, 1); return t.Color end)
+ask("r13 Terrain colors", function() local t: any = workspace.Terrain; return t:GetMaterialColor(Enum.Material.WoodPlanks), t:GetMaterialColor(Enum.Material.Basalt), t:GetMaterialColor(Enum.Material.Grass) end)
+ask("r19 loadstring", function() local f: any = loadstring("return 1, 2"); return f ~= nil and f() end)
+-- 31: the end of a tween of a CFrame, and what Completed finds.
+ask("r31 cframe end is the goal", function()
+	local p = part(V(0, 3000, 0)); local goal = C(3, 3001, 2) * A(0.4, 1.1, -0.7)
+	local t = TS:Create(p, TweenInfo.new(0.2, Enum.EasingStyle.Linear), { CFrame = goal }); t:Play(); t.Completed:Wait()
+	return p.CFrame == goal, (p.CFrame.Position - goal.Position).Magnitude < 1e-3, p.CFrame:FuzzyEq(goal, 1e-3)
+end)
+ask("r31 cframe end from a frame", function()
+	local v = new("CFrameValue"); local goal = C(3, 1, 2) * A(0.4, 1.1, -0.7)
+	local t = TS:Create(v, TweenInfo.new(0.2), { Value = goal }); t:Play(); t.Completed:Wait()
+	return v.Value == goal, v.Value:FuzzyEq(goal, 1e-5)
+end)
+-- The order in which six tweens step, and which goes where when one ends.
+ask("r31 order of six", function()
+	return log(function(say)
+		local all: any = {}
+		for _, n in { "a", "b", "c", "d", "e", "f" } do
+			local v = new("NumberValue", workspace, n)
+			local done = false
+			v.Changed:Connect(function() if not done then done = true; say(n) end end)
+			local t = TS:Create(v, TweenInfo.new(5, Enum.EasingStyle.Linear), { Value = 1000 }); all[n] = t; t:Play()
+		end
+	end, 0.3)
+end)
+ask("r31 completed in one step", function()
+	return log(function(say)
+		for _, n in { "a", "b", "c", "d", "e", "f" } do
+			local v = new("NumberValue", workspace, n)
+			local t = TS:Create(v, TweenInfo.new(0.2, Enum.EasingStyle.Linear), { Value = 1000 }); t.Completed:Connect(function() say(n) end); t:Play()
+		end
+	end, 0.6)
+end)
+-- 33: how deep an event may fire itself.
+local function fan(roots, width)
+	local e: any = Instance.new("BindableEvent"); local runs, deep = 0, 0
+	e.Event:Connect(function(d) runs += 1; deep = math.max(deep, d); if runs < 6000 then for _ = 1, width(d) do e:Fire(d + 1) end end end)
+	for _ = 1, roots do e:Fire(1) end
+	task.wait(0.5); return runs, deep
+end
+ask("r33 fan 32", function() return fan(32, function() return 2 end) end)
+ask("r33 fan 24", function() return fan(24, function() return 2 end) end)
+ask("r33 fan 1", function() return fan(1, function() return 1 end) end)
+ask("r33 x128", function() return fan(1, function(d) return if d == 1 then 128 elseif d < 6 then 2 else 1 end) end)
+ask("r34 TagAdded", function()
+	return log(function(say)
+		local c1 = CS.TagAdded:Connect(function(t) say("+" .. t) end); local c2 = CS.TagRemoved:Connect(function(t) say("-" .. t) end)
+		local f = Instance.new("Folder"); f:AddTag("NewTag77"); f.Parent = workspace; task.wait(0.1); f:RemoveTag("NewTag77"); task.wait(0.1)
+	end)
+end)
+ask("r38 dot call on another", function() local ps: any = g:GetService("PhysicsService"); return ps.GetMaxCollisionGroups(workspace) end)
+ask("r38 dot call without", function() local ps: any = g:GetService("PhysicsService"); return ps.GetMaxCollisionGroups() end)
+ask("r38 dot call on a part", function() local p = part(); return (p :: any).GetMass(workspace) end)
+ask("r38 dot call of a class above", function() local p = part(); return (p :: any).FindFirstChild(workspace, "Terrain") end)
+ask("r53 OnEmitRequested", function() local e: any = Instance.new("ParticleEmitter"); return typeof(e.OnEmitRequested) end)
+ask("r53 CollisionGroupCollidableChanged", function() local e: any = g:GetService("PhysicsService"); return typeof(e.CollisionGroupCollidableChanged) end)
+ask("r62 format x", function() return string.format("%x", 9223372036854775807), string.format("%x", 9223372036854775808), string.format("%x", 1e20), string.format("%x", -9223372036854775808) end)
+ask("r62 format nan", function() return string.format("%.2f", 0 / 0), string.format("%d", 2 ^ 53), string.format("%X", 1e300) end)
+ask("r64 v2 times v3", function() return ((Vector2.new(1, 2) :: any) * Vector3.one) end)
+ask("r64 v3 times v2", function() return ((Vector3.new(1, 2, 3) :: any) * Vector2.one) end)
+ask("r64 v2 over v3", function() return ((Vector2.new(1, 2) :: any) / Vector3.one) end)
+ask("r64 v2 times text", function() return ((Vector2.new(1, 2) :: any) * "2") end)
+ask("r64 v2 plus nil", function() return ((Vector2.new(1, 2) :: any) + nil) end)
+ask("r64 udim2 plus udim", function() return (UDim2.new(1, 2, 3, 4) :: any) + UDim.new(1, 1) end)
+ask("r69 params true", function() local p: any = RaycastParams.new(); p[true] = 1 end)
+ask("r73 newproxy parent", function() local p: any = newproxy(); return Instance.new("Part", p) end)

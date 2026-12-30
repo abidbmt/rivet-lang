@@ -236,7 +236,8 @@ return function(S)
 			end
 			tween.running = true
 			if props.PlaybackState ~= State.Paused then
-				tween.t, tween.from, tween.gone = 0, nil, {}
+				tween.t, tween.rounds, tween.from, tween.gone = 0, 0, nil, {}
+				tween.rests = props.TweenInfo.DelayTime > 0
 			end
 			local side = rec[i].side
 			local playing, lost = side.tweens or {}, side.lost_tweens or {}
@@ -262,7 +263,7 @@ return function(S)
 			end
 			out_of(playing, table.find(playing, i))
 			table.insert(playing, i)
-			to_state(i, if tween.t < props.TweenInfo.DelayTime then State.Delayed else State.Playing)
+			to_state(i, if tween.rests then State.Delayed else State.Playing)
 		end,
 		Pause = function(i)
 			-- One that still waits for its delay goes on.
@@ -306,15 +307,13 @@ return function(S)
 			end
 		end
 		tween.t += I.FRAME
-		local long = info.Time * (if info.Reverses then 2 else 1)
-		local round = info.DelayTime + long
-		local rounds = info.RepeatCount + 1
-		-- The last frame of a round of no length is still one round.
-		local n = if round > 0 then tween.t // round else rounds
-		local over = rounds > 0 and n >= rounds
-		local at = if over then long else tween.t - n * round - info.DelayTime
-		if at < 0 then
-			to_state(i, State.Delayed)
+		if tween.rests then
+			-- The frame in which a rest ends moves nothing, and the round begins with the next one, whatever was left of it.
+			-- So does each round after one that ended (`tests/standin/rounds.luau`).
+			if tween.t >= info.DelayTime then
+				tween.rests, tween.t = false, 0
+				to_state(i, State.Playing)
+			end
 			return
 		end
 		if tween.from == nil then
@@ -324,14 +323,18 @@ return function(S)
 			end
 			tween.from = from
 		end
-		if not over then
-			to_state(i, State.Playing)
+		local ends = tween.t >= info.Time * (if info.Reverses then 2 else 1)
+		local a = if ends or info.Time == 0 then 1 else tween.t / info.Time
+		if info.Reverses then
+			a = if ends then 0 elseif a > 1 then 2 - a else a
 		end
-		local a = if info.Time > 0 then at / info.Time else at // 1
-		if info.Reverses and (over or a > 1) then
-			a = if over then 0 else 2 - a
-		elseif over then
-			a = 1
+		local over = false
+		if ends then
+			tween.rounds += 1
+			over = info.RepeatCount >= 0 and tween.rounds > info.RepeatCount
+			if not over then
+				tween.t, tween.rests = 0, info.DelayTime > 0
+			end
 		end
 		local t = eased(a, info.EasingStyle, info.EasingDirection)
 		local ty = rec[of].class.ty
@@ -344,6 +347,11 @@ return function(S)
 		end
 		if over then
 			ended(i, State.Completed)
+		elseif ends then
+			if info.Reverses then
+				tween.from = nil -- each time from where it is by then
+			end
+			to_state(i, if tween.rests then State.Delayed else State.Playing)
 		end
 	end
 	-- Each frame, after what waited for it and before its `Heartbeat`, the last one to play first
@@ -798,7 +806,7 @@ return function(S)
 	function methods.GetOrderedDataStore(_, name: string, scope: string?)
 		S.store_name(name, scope)
 		local full = `{scope or "global"}/{name}`
-		ordered[full] = ordered[full] or setmetatable({ keys = {}, ordered = true, called = name }, Ordered)
+		ordered[full] = ordered[full] or setmetatable({ keys = {}, gone = {}, ordered = true, called = name }, Ordered)
 		return ordered[full]
 	end
 

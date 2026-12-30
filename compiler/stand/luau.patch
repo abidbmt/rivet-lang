@@ -92,3 +92,381 @@ index cc7dce3..c0b26f8 100644
              status = luau_load(ML, chunkname, bytecode.data(), bytecode.size(), 0);
          }
      }
+diff --git a/VM/src/laux.cpp b/VM/src/laux.cpp
+index 0839d92..3f35fc3 100644
+--- a/VM/src/laux.cpp
++++ b/VM/src/laux.cpp
+@@ -161,9 +161,10 @@ void luaL_checkstack(lua_State* L, int space, const char* mes)
+         luaL_error(L, "stack overflow (%s)", mes);
+ }
+ 
++extern bool rivet_no_table(lua_State* L, const TValue* o);
+ void luaL_checktype(lua_State* L, int narg, int t)
+ {
+-    if (lua_type(L, narg) != t)
++    if (lua_type(L, narg) != t || (t == LUA_TTABLE && rivet_no_table(L, L->base + narg - 1)))
+         tag_error(L, narg, t);
+ }
+ 
+diff --git a/VM/src/lbaselib.cpp b/VM/src/lbaselib.cpp
+index cc6f2a3..2fddeac 100644
+--- a/VM/src/lbaselib.cpp
++++ b/VM/src/lbaselib.cpp
+@@ -82,6 +82,7 @@ static int luaB_error(lua_State* L)
+     lua_error(L);
+ }
+ 
++extern bool rivet_no_table(lua_State* L, const TValue* o);
+ static int luaB_getmetatable(lua_State* L)
+ {
+     luaL_checkany(L, 1);
+@@ -98,7 +99,7 @@ static int luaB_setmetatable(lua_State* L)
+ {
+     int t = lua_type(L, 2);
+     luaL_checktype(L, 1, LUA_TTABLE);
+-    luaL_argexpected(L, t == LUA_TNIL || t == LUA_TTABLE, 2, "nil or table");
++    luaL_argexpected(L, t == LUA_TNIL || (t == LUA_TTABLE && !rivet_no_table(L, L->base + 1)), 2, "nil or table");
+     if (luaL_getmetafield(L, 1, "__metatable"))
+         luaL_error(L, "cannot change a protected metatable");
+     lua_settop(L, 2);
+@@ -182,7 +183,7 @@ static int luaB_rawset(lua_State* L)
+ static int luaB_rawlen(lua_State* L)
+ {
+     int tt = lua_type(L, 1);
+-    luaL_argcheck(L, tt == LUA_TTABLE || tt == LUA_TSTRING, 1, "table or string expected");
++    luaL_argcheck(L, (tt == LUA_TTABLE && !rivet_no_table(L, L->base)) || tt == LUA_TSTRING, 1, "table or string expected");
+     int len = lua_objlen(L, 1);
+     lua_pushinteger(L, len);
+     return 1;
+diff --git a/VM/src/lbuiltins.cpp b/VM/src/lbuiltins.cpp
+index 951e37d..12e327d 100644
+--- a/VM/src/lbuiltins.cpp
++++ b/VM/src/lbuiltins.cpp
+@@ -1000,9 +1000,12 @@ static int luauF_rawequal(lua_State* L, StkId res, TValue* arg0, int nresults, S
+     return -1;
+ }
+ 
++// Rivet: the slower way asks whether a table with a metatable is one of Roblox's own values, and no table (ltm.cpp).
++#define plain(o) (!hvalue(o)->metatable)
++extern bool rivet_no_table(lua_State* L, const TValue* o);
+ static int luauF_rawget(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
+ {
+-    if (nparams >= 2 && nresults <= 1 && ttistable(arg0))
++    if (nparams >= 2 && nresults <= 1 && ttistable(arg0) && plain(arg0))
+     {
+         setobj2s(L, res, luaH_get(hvalue(arg0), args));
+         return 1;
+@@ -1013,7 +1016,7 @@ static int luauF_rawget(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+ 
+ static int luauF_rawset(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
+ {
+-    if (nparams >= 3 && nresults <= 1 && ttistable(arg0))
++    if (nparams >= 3 && nresults <= 1 && ttistable(arg0) && plain(arg0))
+     {
+         const TValue* key = args;
+         if (ttisnil(key))
+@@ -1038,7 +1041,7 @@ static int luauF_rawset(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+ 
+ static int luauF_tinsert(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
+ {
+-    if (nparams == 2 && nresults <= 0 && ttistable(arg0))
++    if (nparams == 2 && nresults <= 0 && ttistable(arg0) && plain(arg0))
+     {
+         LuaTable* t = hvalue(arg0);
+         if (t->readonly)
+@@ -1055,7 +1058,7 @@ static int luauF_tinsert(lua_State* L, StkId res, TValue* arg0, int nresults, St
+ 
+ static int luauF_tunpack(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
+ {
+-    if (nparams >= 1 && nresults < 0 && ttistable(arg0))
++    if (nparams >= 1 && nresults < 0 && ttistable(arg0) && plain(arg0))
+     {
+         LuaTable* t = hvalue(arg0);
+         int n = -1;
+@@ -1190,7 +1193,7 @@ static int luauF_rawlen(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+ {
+     if (nparams >= 1 && nresults <= 1)
+     {
+-        if (ttistable(arg0))
++        if (ttistable(arg0) && plain(arg0))
+         {
+             LuaTable* h = hvalue(arg0);
+             setnvalue(res, double(luaH_getn(h)));
+@@ -1269,7 +1272,7 @@ static int luauF_getmetatable(lua_State* L, StkId res, TValue* arg0, int nresult
+ static int luauF_setmetatable(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
+ {
+     // note: setmetatable(_, nil) is rare so we use fallback for it to optimize the fast path
+-    if (nparams >= 2 && nresults <= 1 && ttistable(arg0) && ttistable(args))
++    if (nparams >= 2 && nresults <= 1 && ttistable(arg0) && ttistable(args) && (plain(args) || !rivet_no_table(L, args)))
+     {
+         LuaTable* t = hvalue(arg0);
+         if (t->readonly || t->metatable != NULL)
+@@ -1959,7 +1962,7 @@ static int luauF_tablecreate(lua_State* L, StkId res, TValue* arg0, int nresults
+ 
+ static int luauF_tableclear(lua_State* L, StkId res, TValue* arg0, int nresults, StkId args, int nparams)
+ {
+-    if (nparams >= 1 && nresults <= 0 && ttistable(arg0))
++    if (nparams >= 1 && nresults <= 0 && ttistable(arg0) && plain(arg0))
+     {
+         LuaTable* t = hvalue(arg0);
+ 
+diff --git a/VM/src/ldebug.cpp b/VM/src/ldebug.cpp
+index 6b50bde..0600fb7 100644
+--- a/VM/src/ldebug.cpp
++++ b/VM/src/ldebug.cpp
+@@ -7,8 +7,11 @@
+ #include "lmem.h"
+ #include "lgc.h"
+ #include "ldo.h"
++#include "lstring.h"
++#include "ltable.h"
+ #include "lbytecode.h"
+ #include "lvm.h"
++#include "Luau/BytecodeUtils.h"
+ 
+ #include <string.h>
+ #include <stdio.h>
+@@ -335,7 +338,9 @@ l_noret luaG_indexerror(lua_State* L, const TValue* p1, const TValue* p2)
+     const char* t2 = luaT_objtypename(L, p2);
+     const TString* key = ttisstring(p2) ? tsvalue(p2) : 0;
+ 
+-    if (key && key->len <= 64) // limit length to make sure we don't generate very long error messages for very long keys
++    if (ttisvector(p1) && ttisnumber(p2)) // Rivet: Roblox names the number too
++        luaG_runerror(L, "attempt to index %s with '%.14g'", t1, nvalue(p2));
++    else if (key && key->len <= 64) // limit length to make sure we don't generate very long error messages for very long keys
+         luaG_runerror(L, "attempt to index %s with '%s'", t1, getstr(key));
+     else
+         luaG_runerror(L, "attempt to index %s with %s", t1, t2);
+@@ -735,3 +740,103 @@ const char* lua_debugtrace(lua_State* L)
+ 
+     return buf;
+ }
++
++// Rivet: the instruction at which the first Luau function from `level` calls below this one on is, or -1.
++static int rivet_now_at(lua_State* L, int& level)
++{
++    while (L->ci - L->base_ci > level && !isLua(L->ci - level))
++        level++;
++    if (L->ci - L->base_ci <= level)
++        return -1;
++    CallInfo* ci = L->ci - level;
++    const Instruction* code = clvalue(ci->func)->l.p->code;
++    // Of an instruction of two words this is the second.
++    const int last = currentpc(L, ci);
++    int at = 0;
++    while (at + Luau::getOpLength(LuauOpcode(LUAU_INSN_OP(code[at]))) <= last)
++        at += Luau::getOpLength(LuauOpcode(LUAU_INSN_OP(code[at])));
++    return at;
++}
++// Rivet: whether it is just looking for the method of a `value:method()`.
++extern "C" int rivet_seeks_method(lua_State* L, int level)
++{
++    const int at = rivet_now_at(L, level);
++    return at >= 0 && LUAU_INSN_OP(clvalue((L->ci - level)->func)->l.p->code[at]) == LOP_NAMECALL;
++}
++// Rivet: whether whoever called the function `level` calls below this one does something with what it gives.
++extern "C" int rivet_is_used(lua_State* L, int level)
++{
++    return L->ci - L->base_ci > level && (L->ci - level)->nresults != 0;
++}
++// Rivet: where it wrote `value:method()` for what it calls now, or -1.
++static int rivet_colon_at(lua_State* L, int level)
++{
++    const int at = rivet_now_at(L, level);
++    if (at < 0)
++        return -1;
++    const Instruction* code = clvalue((L->ci - level)->func)->l.p->code;
++    if (LUAU_INSN_OP(code[at]) != LOP_CALL && LUAU_INSN_OP(code[at]) != LOP_CALLFB)
++        return -1;
++    const int a = LUAU_INSN_A(code[at]);
++    int colon = -1;
++    for (int pc = 0; pc < at; pc += Luau::getOpLength(LuauOpcode(LUAU_INSN_OP(code[pc]))))
++    {
++        const Instruction i = code[pc];
++        if (int(LUAU_INSN_A(i)) != a)
++            continue;
++        switch (LUAU_INSN_OP(i))
++        {
++        case LOP_NAMECALL:
++            colon = pc;
++            break;
++        case LOP_MOVE:
++        case LOP_GETIMPORT:
++        case LOP_GETGLOBAL:
++        case LOP_GETUPVAL:
++        case LOP_GETTABLE:
++        case LOP_GETTABLEKS:
++        case LOP_GETTABLEN:
++        case LOP_NEWCLOSURE:
++        case LOP_DUPCLOSURE:
++            colon = -1;
++            break;
++        default:
++            break;
++        }
++    }
++    return colon;
++}
++// Rivet: whether it did. Roblox leaves the method's name out of some errors then.
++extern "C" int rivet_by_colon(lua_State* L, int level)
++{
++    return rivet_colon_at(L, level) >= 0;
++}
++
++// Rivet: before `func`, which is no function, is said to be called. Where it is `value:member()` and the value one of Roblox's
++// own that looks for its methods by name, Roblox says that it has no such member: `rivet_miscalled` in its metatable does.
++extern LuaTable* rivet_stands_for(lua_State* L, const TValue* o);
++void rivet_miscalled(lua_State* L, StkId func)
++{
++    if (!isLua(L->ci) || func + 1 >= L->stack_last)
++        return;
++    const TValue* self = func + 1;
++    const LuaTable* mt = ttisvector(self) ? NULL : rivet_stands_for(L, self);
++    const TValue* says = mt ? luaH_getstr(const_cast<LuaTable*>(mt), luaS_newliteral(L, "rivet_miscalled")) : NULL;
++    if (!ttisvector(self) && !(says && ttisfunction(says)))
++        return;
++    const int at = rivet_colon_at(L, 0);
++    if (at < 0)
++        return;
++    const Proto* p = clvalue(L->ci->func)->l.p;
++    const TValue* name = &p->k[p->code[at + 1]];
++    if (!ttisstring(name))
++        return;
++    if (ttisvector(self))
++        luaG_runerror(L, "attempt to call '%s' of vector", svalue(name));
++    luaD_checkstack(L, 3);
++    setobj2s(L, L->top, says);
++    setobj2s(L, L->top + 1, self);
++    setobj2s(L, L->top + 2, name);
++    L->top += 3;
++    luaD_call(L, L->top - 3, 0);
++}
+diff --git a/VM/src/lmem.cpp b/VM/src/lmem.cpp
+index 34c28fa..b4b2bbd 100644
+--- a/VM/src/lmem.cpp
++++ b/VM/src/lmem.cpp
+@@ -244,7 +244,8 @@ static_assert(offsetof(lua_Page, data) % 16 == 0, "data must be 16 byte aligned
+ 
+ l_noret luaM_toobig(lua_State* L, const char* msg, size_t max)
+ {
+-    if (FFlag::LuauToobigErrorDetails)
++    // Rivet: never the details, which Roblox's servers don't say.
++    if (FFlag::LuauToobigErrorDetails && !L)
+         luaG_runerror(L, "memory allocation error: %s (exceeds maximum of %zu bytes)", msg, max);
+     else
+         luaG_runerror(L, "memory allocation error: block too big");
+diff --git a/VM/src/lstrlib.cpp b/VM/src/lstrlib.cpp
+index 8c02475..e16db5c 100644
+--- a/VM/src/lstrlib.cpp
++++ b/VM/src/lstrlib.cpp
+@@ -1118,6 +1118,9 @@ static int str_format(lua_State* L)
+                 double argValue = luaL_checknumber(L, arg);
+                 addInt64Format(form, formatIndicator, formatItemSize);
+                 unsigned long long v = (argValue < 0) ? (unsigned long long)(long long)argValue : (unsigned long long)argValue;
++                // Rivet: what 64 bits don't hold, as Roblox's server makes it.
++                if (!(argValue < 18446744073709551616.0))
++                    v = 1ull << 63;
+                 snprintf(buff, sizeof(buff), form, v);
+                 break;
+             }
+diff --git a/VM/src/ltablib.cpp b/VM/src/ltablib.cpp
+index 44684c4..3868e62 100644
+--- a/VM/src/ltablib.cpp
++++ b/VM/src/ltablib.cpp
+@@ -600,7 +600,7 @@ static int tfind(lua_State* L)
+     int init = 1;
+     int nargs = int(L->top - L->base);
+ 
+-    if (nargs < 1 || !ttistable(L->base))
++    if (nargs < 1 || !ttistable(L->base) || hvalue(L->base)->metatable) // Rivet: what is one of Roblox's own values is no table
+         luaL_checktype(L, 1, LUA_TTABLE);
+     if (nargs < 2)
+         luaL_checkany(L, 2);
+diff --git a/VM/src/ltm.cpp b/VM/src/ltm.cpp
+index b8f3c88..331c158 100644
+--- a/VM/src/ltm.cpp
++++ b/VM/src/ltm.cpp
+@@ -141,8 +141,47 @@ const TValue* luaT_gettmbyobj(lua_State* L, const TValue* o, TMS event)
+     return (mt ? luaH_getstr(mt, L->global->tmname[event]) : luaO_nilobject);
+ }
+ 
++// Rivet: the metatable of what stands for a value of Roblox's own, such as a Vector2 or an Instance (`rivet_own` in it).
++LuaTable* rivet_stands_for(lua_State* L, const TValue* o)
++{
++    LuaTable* mt = ttistable(o) ? hvalue(o)->metatable : ttisuserdata(o) ? uvalue(o)->metatable : NULL;
++    return mt && !ttisnil(luaH_getstr(mt, luaS_newliteral(L, "rivet_own"))) ? mt : NULL;
++}
++
++// Rivet: whether this is such a table, handed by a game to what takes only real ones. Roblox's own values are no tables.
++// The stand-in's files (compiler/src/standin/) may do so: a game's are task.luau, client.luau and its packages.
++bool rivet_no_table(lua_State* L, const TValue* o)
++{
++    if (!ttistable(o) || !hvalue(o)->metatable || !rivet_stands_for(L, o))
++        return false;
++    // What a game hands to `pcall` is called by Luau's own, which the stand-in's `pcall` calls: one more to go by.
++    bool handed = ttisfunction(L->ci->func) && clvalue(L->ci->func)->isC && ttisfunction((L->ci - 1)->func) && clvalue((L->ci - 1)->func)->isC;
++    for (CallInfo* ci = L->ci; ci > L->base_ci; ci--)
++    {
++        if (!ttisfunction(ci->func) || clvalue(ci->func)->isC)
++            continue;
++        const TString* source = clvalue(ci->func)->l.p->source;
++        const char* name = source ? strrchr(getstr(source), '/') : NULL;
++        if (name && (strncmp(name, "/task", 5) == 0 || strncmp(name, "/client", 7) == 0 || strstr(name, "packages")))
++            return true;
++        if (!handed)
++            return false;
++        handed = false;
++    }
++    return false;
++}
++
+ const TString* luaT_objtypenamestr(lua_State* L, const TValue* o)
+ {
++    if (LuaTable* mt = rivet_stands_for(L, o))
++    {
++        const TValue* type = luaH_getstr(mt, L->global->tmname[TM_TYPE]);
++        if (ttisstring(type))
++            return tsvalue(type);
++    }
++    if (ttisvector(o))
++        return luaS_newliteral(L, "Vector3");
++
+     // Userdata created by the environment can have a custom type name set in the individual metatable
+     // If there is no custom name, 'userdata' is returned
+     if (ttisuserdata(o) && uvalue(o)->tag != UTAG_PROXY && uvalue(o)->metatable)
+diff --git a/VM/src/lvmutils.cpp b/VM/src/lvmutils.cpp
+index 53e6841..12787a9 100644
+--- a/VM/src/lvmutils.cpp
++++ b/VM/src/lvmutils.cpp
+@@ -251,6 +251,7 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+     luaG_runerror(L, "'__index' chain too long; possible loop");
+ }
+ 
++extern LuaTable* rivet_stands_for(lua_State* L, const TValue* o);
+ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+ {
+     int loop;
+@@ -267,6 +268,12 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+             // should we assign the key? (if key is valid or __newindex is not set)
+             if (!ttisnil(oldval) || (tm = fasttm(L, h->metatable, TM_NEWINDEX)) == NULL)
+             {
++                // Rivet: what stands for a value of Roblox's own says itself what it says of that.
++                if (h->readonly && rivet_stands_for(L, t) && (tm = fasttm(L, h->metatable, TM_NEWINDEX)) != NULL && ttisfunction(tm))
++                {
++                    callTM(L, tm, t, key, val);
++                    return;
++                }
+                 if (h->readonly)
+                     luaG_readonlyerror(L);
+ 
+@@ -785,8 +792,10 @@ LUAU_NOINLINE void luaV_callTM(lua_State* L, int nparams, int res)
+     --L->nCcalls;
+ }
+ 
++extern void rivet_miscalled(lua_State* L, StkId func);
+ LUAU_NOINLINE void luaV_tryfuncTM(lua_State* L, StkId func)
+ {
++    rivet_miscalled(L, func); // Rivet: it doesn't come back where it has something to say
+     const TValue* tm = luaT_gettmbyobj(L, func, TM_CALL);
+     if (!ttisfunction(tm))
+         luaG_typeerror(L, func, "call");

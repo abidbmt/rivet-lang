@@ -5,7 +5,7 @@
 //! stand-in can't give as Roblox would is a gap: the test is set aside for
 //! `--roblox`, never given another answer.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
@@ -31,6 +31,7 @@ const BODY: &str = include_str!("standin/body.luau");
 const VALUES: &str = include_str!("standin/values.luau");
 const WORKED: &str = include_str!("standin/worked.luau");
 const OTHERS: &str = include_str!("../roblox/others.txt");
+const SERVICES: &str = include_str!("../roblox/services.txt");
 const JSON: &str = include_str!("standin/json.luau");
 const TYPES: &str = include_str!("standin/types.luau");
 const GROUND: &str = include_str!("standin/ground.luau");
@@ -122,7 +123,6 @@ const GLOBALS: &[&str] = &[
     "tick",
     "time",
     "Vector3",
-    "rivet_method",
     "Vector2",
     "CFrame",
     "Color3",
@@ -287,7 +287,7 @@ fn picks(i: usize) -> String {
 /// `task_file`, with Luau of its own on the first line, right after the
 /// stand-in: what plays a game at random (`crate::random`).
 pub fn task_file_with(module: &crate::luau::Luau, sides: Option<&Sides>, head: &str) -> String {
-    let text = with_methods(&starting(&crate::tests::task_script(module, false)));
+    let text = starting(&crate::tests::task_script(module, false));
     let names: Vec<&str> = globals_for(&text).collect();
     let values: Vec<String> = names.iter().map(|g| format!("rivet_s.{g}")).collect();
     // A random play says for itself how far its players are, and how many of
@@ -360,72 +360,6 @@ fn starting(task: &str) -> String {
     )
 }
 
-/// The methods of a Roblox Vector3 that Rivet writes as methods, and a Luau
-/// vector hasn't (`VECTOR_TWINS` in luau.rs are written as calls already),
-/// then those only a Luau file of its own writes so.
-const METHODS: &[&str] = &[
-    ":Lerp(",
-    ":Min(",
-    ":Max(",
-    ":Angle(",
-    ":FuzzyEq(",
-    ":Dot(",
-    ":Cross(",
-    ":Abs(",
-    ":Ceil(",
-    ":Floor(",
-    ":Sign(",
-];
-
-/// `a:Lerp(b, t)` as `rivet_method(a, "Lerp", b, t)`, since a Luau vector has
-/// no methods and `a` may be one. Lines and what runs first stay as they were.
-fn with_methods(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((at, call)) = METHODS
-        .iter()
-        .filter_map(|c| rest.find(c).map(|at| (at, *c)))
-        .min()
-    {
-        out.push_str(&rest[..at]);
-        rest = &rest[at + call.len()..];
-        match value_before(&out) {
-            Some(start) => {
-                out.insert_str(start, "rivet_method(");
-                out.push_str(&format!(", \"{}\"", &call[1..call.len() - 1]));
-                if !rest.starts_with(')') {
-                    out.push_str(", ");
-                }
-            }
-            None => out.push_str(call),
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-/// Where the value that ends `text` starts: a name with its fields, calls and
-/// places, or a value in brackets.
-fn value_before(text: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut at = bytes.len();
-    let mut depth = 0;
-    while at > 0 {
-        match bytes[at - 1] {
-            b')' | b']' => depth += 1,
-            b'(' | b'[' if depth == 0 => break,
-            b'(' | b'[' => depth -= 1,
-            b'\n' => return None,
-            b'"' | b'}' if depth == 0 => return None,
-            _ if depth > 0 => {}
-            b if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':') => {}
-            _ => break,
-        }
-        at -= 1;
-    }
-    (depth == 0 && at < bytes.len()).then_some(at)
-}
-
 /// The client's module as each player's side runs it: a function of what it
 /// sees in place of Roblox's globals, so each side has its own of every
 /// variable. The module starts on the first line, and keeps its lines.
@@ -438,7 +372,7 @@ fn client_file(client: &crate::luau::Luau) -> String {
         "return function(rivet_s) local rivet_require = rivet_s.rivet_require local {} = {} return (function() {}\nend)() end\n",
         all.join(", "),
         values.join(", "),
-        with_methods(&stand_in_requires(&client.text)),
+        stand_in_requires(&client.text),
     )
 }
 
@@ -665,6 +599,46 @@ fn others(class: &str, words: &BTreeSet<&str>) -> String {
     named.join(" ")
 }
 
+/// What `game:GetService` gives for the names that a module has: `services`, where it isn't that service
+/// (`services.txt`), and `words`, which are no service's and which Roblox knows, so that they stop nothing.
+fn services(words: &BTreeSet<&str>) -> String {
+    let mut out = String::from("\tservices = {");
+    let mut known: BTreeSet<&str> = BTreeSet::new();
+    let said = SERVICES.lines().filter(|l| !l.starts_with("--"));
+    for (how, names) in said.filter_map(|l| l.split_once(": ")) {
+        for name in names.split(' ').filter(|n| words.contains(n)) {
+            if how == "words" {
+                known.insert(name);
+            } else {
+                out.push_str(&format!(" {name} = \"{how}\","));
+            }
+        }
+    }
+    static API: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    let names = API.get_or_init(|| {
+        let api = api();
+        let classes = api.classes.iter().flat_map(|c| {
+            let members = c.members.keys().map(String::as_str);
+            members.chain([c.name.as_str()])
+        });
+        let enums = api.enums.iter().flat_map(|e| {
+            let items = e.items.iter().map(|(item, _)| item.as_str());
+            items.chain([e.name.as_str()])
+        });
+        let others = OTHERS
+            .lines()
+            .filter(|l| !l.starts_with("--"))
+            .flat_map(|l| l.split([' ', ':', '=', '.']));
+        classes.chain(enums).chain(others).collect()
+    });
+    known.extend(words.iter().filter(|w| names.contains(*w)));
+    // What `tostring` says of a signal and of a connection, which no file writes out.
+    known.extend(["Connection", "EventInstance"]);
+    let known: Vec<&str> = known.into_iter().collect();
+    out.push_str(&format!(" }},\n\twords = \" {} \",\n", known.join(" ")));
+    out
+}
+
 /// `:Vector3,Object?`, the kinds of value that a method takes, in the words of
 /// Roblox's messages (`tools/roblox-api.py`); nothing when it takes none.
 fn takes(class: &str, method: &str) -> &'static str {
@@ -708,16 +682,14 @@ pub fn data(module: &str) -> String {
             add(quoted, &mut wanted);
         }
     }
-    // A service that is there from the start: `game.Chat`, and all of them for whoever looks through `game`.
-    for (at, _) in module.match_indices("game.") {
-        let word = &module[at + 5..];
-        let end = word.find(|c: char| !c.is_ascii_alphanumeric());
-        let word = &word[..end.unwrap_or(word.len())];
-        if api
-            .class_index
-            .get(word)
-            .is_some_and(|&c| api.classes[c].service)
-        {
+    // A few names have a `_` in them.
+    let mut words: BTreeSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    words.extend(module.split(|c: char| !c.is_ascii_alphanumeric() && c != '_'));
+    // A service, whichever way it is named: `game.Chat`, or one name in a list. And all of them for whoever looks through
+    // `game`.
+    for word in &words {
+        let class = api.class_index.get(*word).map(|&c| &api.classes[c]);
+        if class.is_some_and(|c| c.service) {
             add(word, &mut wanted);
         }
     }
@@ -740,6 +712,10 @@ pub fn data(module: &str) -> String {
         ("DataStoreService", "DataStore"),
         ("DataStoreService", "OrderedDataStore"),
         ("DataStoreService", "DataStoreKeyInfo"),
+        ("TextChatService", "ChatWindowConfiguration"),
+        ("TextChatService", "ChatInputBarConfiguration"),
+        ("TextChatService", "BubbleChatConfiguration"),
+        ("TextChatService", "ChannelTabsConfiguration"),
         ("Tool", "Weld"),
         ("Tool", "TouchTransmitter"),
         ("Accoutrement", "Weld"),
@@ -750,7 +726,6 @@ pub fn data(module: &str) -> String {
             add(made, &mut wanted);
         }
     }
-    let words: BTreeSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     let mut out = String::from(
         "-- Roblox's API for the stand-in, written by Rivet.\nreturn {\n\tclasses = {\n",
     );
@@ -811,9 +786,9 @@ pub fn data(module: &str) -> String {
             out.push_str(&format!("\t\t{class} = \"{grows}\",\n"));
         }
     }
-    // What a script could make too, had it named it.
+    // What a script could make too, or ask `game` for, had it named it.
     let others: Vec<&str> = (0..api.classes.len())
-        .filter(|c| api.classes[*c].creatable && !wanted.contains(c))
+        .filter(|c| (api.classes[*c].creatable || api.classes[*c].service) && !wanted.contains(c))
         .map(|c| api.classes[c].name.as_str())
         .collect();
     out.push_str(&format!(
@@ -845,6 +820,10 @@ pub fn data(module: &str) -> String {
     {
         enums.insert("HumanoidStateType");
     }
+    // The second way of moving many parts at once may be named by its number.
+    if module.contains("BulkMoveTo") {
+        enums.insert("BulkMoveMode");
+    }
     // A prompt says its keys and its look in enums the code may not name.
     if api
         .class_index
@@ -858,7 +837,7 @@ pub fn data(module: &str) -> String {
         ]);
     }
     // A font is a family, a weight and a style, whichever way it is made.
-    if enums.contains("Font") || module.contains("Font.") {
+    if enums.contains("Font") || module.contains("Font.") || module.contains("face=") {
         enums.extend(["Font", "FontWeight", "FontStyle"]);
     }
     for name in enums {
@@ -882,6 +861,7 @@ pub fn data(module: &str) -> String {
     }
     out.push_str("\t},\n");
     out.push_str(&format!("\tglobals = \" {} \",\n", GLOBALS.join(" ")));
+    out.push_str(&services(&words));
     // Whoever asks for the parts in a place gets them in an order that only a world watched from the start knows.
     if module.contains("GetPartBounds") {
         out.push_str("\tfinds = true,\n");
@@ -961,7 +941,14 @@ pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
 /// `run_file` for a file of questions: what this server can't do is an error
 /// that a `pcall` catches, "the stand-in server …", and the file goes on.
 pub fn ask_file(text: &str, luau: &Path) -> Result<String, String> {
-    run_file_using(text, "rivet_s.asking = true ", "", &[], luau)
+    // `--!gaps aloud` in it: each thing that this server doesn't know is printed where it is asked for, though the file
+    // catches it without a word (`tests/standin/outside.py`).
+    let how = if text.contains("--!gaps aloud") {
+        "\"aloud\""
+    } else {
+        "true"
+    };
+    run_file_using(text, &format!("rivet_s.asking = {how} "), "", &[], luau)
 }
 
 /// `run_file`, with Luau that runs before the task (`head`), the names of
@@ -986,7 +973,7 @@ fn run_file_using(
         "local rivet_require = require local rivet_s = require(\"./server\") {head}local {} = {} return rivet_s.run(function() {}\nend)\n",
         names.join(", "),
         values.join(", "),
-        with_methods(text)
+        text
     );
     let result = write_server(&dir)
         .and_then(|()| std::fs::write(dir.join("data.luau"), data(&format!("{text}{uses}"))))

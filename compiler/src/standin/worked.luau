@@ -62,19 +62,19 @@ return function(S, I)
 		return vector.create(deg(x), deg(y), deg(z))
 	end
 	function get.BasePart_BrickColor(i, r)
-		return S.BrickColor.new(I.get(i, r, "Color"))
+		return S.part_brick(I.get(i, r, "Color"))
 	end
 	local function at_of(r)
 		return r.props.CFrame or CFrame.identity
 	end
 	function set.BasePart_Position(_, r, v: vector)
-		return "CFrame", CFrame.new(v) * turned(at_of(r))
+		return "CFrame", S.moved_to(at_of(r), v)
 	end
 	function set.BasePart_Orientation(_, r, v: vector)
-		return "CFrame", CFrame.new(at_of(r).Position) * oriented(v)
+		return "CFrame", S.moved_to(oriented(v), at_of(r).Position)
 	end
 	function set.BasePart_Rotation(_, r, v: vector)
-		return "CFrame", CFrame.new(at_of(r).Position) * angled(v)
+		return "CFrame", S.moved_to(angled(v), at_of(r).Position)
 	end
 	-- A part keeps its colour in bytes, and one past 1 or below 0 goes round.
 	function set.BasePart_Color(_, _, v)
@@ -87,6 +87,21 @@ return function(S, I)
 	function set.BasePart_BrickColor(_, _, v)
 		return "Color", v.Color
 	end
+	-- A `Terrain` is a part that keeps nothing of these, without a word, and its BrickColor is none of its Color's.
+	for name in string.gmatch(
+		"Name Archivable Anchored Locked Transparency Size CFrame Position Orientation Rotation CanCollide Material Reflectance Velocity RotVelocity", "%w+"
+	) do
+		set[`Terrain_{name}`] = function()
+			return nil
+		end
+	end
+	function get.Terrain_BrickColor()
+		return S.BrickColor.new("Medium stone grey")
+	end
+	function set.Terrain_BrickColor()
+		return "Color", S.BrickColor.new("Medium stone grey").Color
+	end
+	W.tells.Terrain_Color = "BrickColor Color"
 	-- Physics moves a loose part and says how fast it goes. An anchored one keeps what a game gives it.
 	function get.BasePart_AssemblyLinearVelocity(i, r)
 		I.where_part(i, r, "AssemblyLinearVelocity")
@@ -444,7 +459,7 @@ return function(S, I)
 
 	local function degrees(at): vector
 		local x, y, z = at:ToOrientation()
-		return vector.create(math.deg(x), math.deg(y), math.deg(z))
+		return vector.create(x, y, z) * 57.295776 -- 180 over a pi of 32 bits
 	end
 	local function world(r)
 		return I.under(r.parent) * at_of(r)
@@ -492,9 +507,9 @@ return function(S, I)
 		end
 		local function made(at, v: vector)
 			if key == "Position" then
-				return CFrame.new(v) * turned(at)
+				return S.moved_to(at, v)
 			elseif key == "Orientation" then
-				return CFrame.new(at.Position) * oriented(v)
+				return S.moved_to(oriented(v), at.Position)
 			end
 			return on_axis(at, key, v)
 		end
@@ -564,57 +579,181 @@ return function(S, I)
 	-- The screen
 	---------------------------------------------------------------------------
 
-	-- A rich text without its marks. One mark that isn't right (never closed, crossed, a colour that
-	-- is none) and Roblox shows the whole text as it was written.
+	-- A rich text without its marks (`tests/standin/marks.luau`). One mark that isn't right (never closed, crossed, a colour
+	-- that is none, a letter that no number has) and Roblox shows the whole text as it was written.
 	local MEANT = { lt = "<", gt = ">", amp = "&", quot = "\"", apos = "'" }
-	function S.plain(text: string): string?
+	-- A letter by its number is one byte, whatever the number.
+	local function numbered(n: number): string
+		return string.char(bit32.band(if n > 0xFFFFFFFF then 0xFFFFFFFF else n, 0xFF))
+	end
+	local function meant(text: string): string
+		if not string.find(text, "&", 1, true) then
+			return text
+		end
+		return (
+			string.gsub(text, "&(#?x?)(%w+);", function(how, word)
+				if how == "" then
+					return MEANT[word]
+				elseif how == "#x" then
+					return string.find(word, "^%x+$") and numbered(tonumber(word, 16) :: number) or nil
+				elseif how == "#" then
+					return string.find(word, "^%d+$") and numbered(tonumber(word) :: number) or nil
+				end
+				return nil
+			end)
+		)
+	end
+	local function colour(v: string): boolean
+		local r, g, b = string.match(v, "^rgb%(%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*%)$")
+		if r ~= nil then
+			return tonumber(r) :: number <= 255 and tonumber(g) :: number <= 255 and tonumber(b) :: number <= 255
+		end
+		return string.find(v, "^#%x%x%x%x%x%x$") ~= nil or string.find(v, "^#%x%x%x$") ~= nil
+	end
+	-- What C reads of a text as a number: its beginning, whatever comes behind.
+	local function begins_a_number(v: string): number?
+		local n = string.match(v, "^%s*([%+%-]?%d+%.?%d*)") or string.match(v, "^%s*([%+%-]?%.%d+)")
+		return if n ~= nil then tonumber(n) else nil
+	end
+	local function named(...: string)
+		local all = {}
+		for _, name in { ... } do
+			all[name] = true
+		end
+		return function(v: string): boolean
+			return all[string.lower(v)] == true
+		end
+	end
+	local weight = named("thin", "extralight", "light", "regular", "medium", "semibold", "bold", "extrabold", "heavy")
+	local MARKS: { [string]: { [string]: (string) -> any } } = {
+		font = {
+			color = colour,
+			size = function(v)
+				local n = string.match(v, "^%s*(%-?%d+)%s*$")
+				return n ~= nil and math.abs((tonumber(n) :: number) + 0.5) < 2147483648
+			end,
+			face = function(v)
+				return v ~= "Unknown" and S.Enum.Font:FromName(v) ~= nil
+			end,
+			family = function(v)
+				return v ~= ""
+			end,
+			weight = function(v)
+				local n = begins_a_number(v)
+				return if n ~= nil then n >= 100 and n <= 900 and n % 100 == 0 else weight(v)
+			end,
+			transparency = begins_a_number,
+		},
+		stroke = {
+			color = colour,
+			thickness = begins_a_number,
+			transparency = begins_a_number,
+			joins = named("round", "bevel", "miter"),
+			sizing = named("fixed", "scaled"),
+		},
+		mark = {
+			color = colour,
+			transparency = function(v)
+				local n = begins_a_number(v)
+				return n ~= nil and n >= 0 and n <= 1
+			end,
+		},
+	}
+	-- What stands behind a mark's name, up to its end: each `key="value"` behind a space, the first of a name counting.
+	-- Gives where the text goes on, whether the mark shuts itself and what it says, or nothing if it isn't right.
+	local function mark_ends(text: string, at: number, name: string): (number?, boolean?, { [string]: string }?)
+		local checks, seen = MARKS[name], {}
+		while true do
+			local shut, to = string.match(text, "^%s*(/?)>()", at)
+			if to ~= nil then
+				return to, shut == "/", seen
+			end
+			local key, quote, after = string.match(text, "^%s+([%a_:][%w_:%.%-]*)%s*=%s*([\"'])()", at)
+			local close = if key ~= nil then string.find(text, quote, after, true) else nil
+			if close == nil then
+				return nil
+			end
+			if seen[key] == nil then
+				local good = checks ~= nil and checks[key]
+				seen[key] = meant(string.sub(text, after, close - 1))
+				if good and not good(seen[key]) then
+					return nil
+				end
+			end
+			at = close + 1
+		end
+	end
+	-- Its pieces in turn: a text, `{ name, what it says }` where a mark opens, `false` where one shuts. Nil if it isn't right.
+	function S.marked(text: string): { any }?
+		if string.find(text, "^[^<]+<$") then
+			return { meant(string.sub(text, 1, -2)) } -- one that opens nothing, at the very end
+		end
 		local out, open, at = {}, {}, 1
 		while at <= #text do
 			local from = string.find(text, "<", at, true)
-			local said = string.sub(text, at, (from or #text + 1) - 1)
-			table.insert(out, (string.gsub(string.gsub(said, "&(%a+);", function(word)
-				return MEANT[word]
-			end), "&#(%d+);", function(n)
-				return utf8.char(tonumber(n) :: number)
-			end)))
+			if from ~= at then
+				table.insert(out, meant(string.sub(text, at, (from or #text + 1) - 1)))
+			end
 			if from == nil then
 				break
-			elseif string.sub(text, from, from + 3) == "<!--" then
-				local _, to = string.find(text, "-->", from + 4, true)
+			end
+			local ends = if string.sub(text, from, from + 3) == "<!--"
+				then { "-->", 4 }
+				elseif string.sub(text, from, from + 8) == "<![CDATA[" then { "]]>", 9 }
+				elseif string.sub(text, from, from + 1) == "<?" then { "?>", 2 }
+				elseif string.sub(text, from, from + 8) == "<!DOCTYPE" then { ">", 9 }
+				else nil
+			if ends ~= nil then
+				local _, to = string.find(text, ends[1], from + ends[2], true)
 				if to == nil then
 					return nil
 				end
 				at = to + 1
 				continue
 			end
-			local shut, name, rest, to = string.match(text, "^<(/?)(%a%w*)([^<>]*)>()", from)
+			local shut, name, to = string.match(text, "^<(/?)([%a_:][%w_:%.%-]*)()", from)
 			if name == nil then
 				return nil
-			end
-			name = string.lower(name)
-			if shut == "/" then
-				if table.remove(open) ~= name or string.find(rest, "%S") then
+			elseif shut == "/" then
+				to = string.match(text, "^%s*>()", to)
+				if to == nil or table.remove(open) ~= name then
 					return nil
 				end
+				table.insert(out, false)
+				at = to
 			else
-				local alone = string.sub(rest, -1) == "/"
-				local left = string.gsub(if alone then string.sub(rest, 1, -2) else rest, "%s+[%w_]+%s*=%s*([\"'])(.-)%1", "")
-				local colour = string.match(rest, "[Cc]olor%s*=%s*[\"'](.-)[\"']")
-				if
-					string.find(left, "%S")
-					or colour and not (string.find(colour, "^#%x%x%x%x%x%x$") or string.find(colour, "^rgb%(%s*%d+%s*,%s*%d+%s*,%s*%d+%s*%)$"))
-				then
+				local next_at, alone, says = mark_ends(text, to, name)
+				if next_at == nil then
 					return nil
 				elseif name == "br" then
 					table.insert(out, "\n")
 				end
 				if not alone then
 					table.insert(open, name)
+					table.insert(out, { name, says })
 				end
+				at = next_at
 			end
-			at = to
 		end
-		return if #open == 0 then table.concat(out) else nil
+		return if #open == 0 then out else nil
+	end
+	function S.plain(text: string): string?
+		if not string.find(text, "[<&]") then
+			return text
+		end
+		local pieces = S.marked(text)
+		if pieces == nil then
+			return nil
+		end
+		local out = {}
+		for _, piece in pieces do
+			if type(piece) == "string" then
+				table.insert(out, piece)
+			end
+		end
+		local all = table.concat(out)
+		local zero = string.find(all, "\0", 1, true)
+		return if zero ~= nil then string.sub(all, 1, zero - 1) else all
 	end
 
 	-- Text that fits its room breaks into lines, and one that may not break doesn't fit its room.
@@ -754,15 +893,19 @@ return function(S, I)
 	function get.StyleRule_SelectorError()
 		gap("can't say `StyleRule.SelectorError`: it reads no selector")
 	end
-	-- With something to play it is there at once here, and a second long.
+	-- With something to play it is there at once here, as soon as it is in the game's tree, and a second long, or as its
+	-- attribute `TimeLength` says.
 	function get.AudioPlayer_IsReady(i, r)
-		return I.get(i, r, "Asset") ~= ""
+		return I.get(i, r, "Asset") ~= "" and I.in_game(i) and (I.get(i, r, "AutoLoad") or r.loaded == true)
 	end
 	function get.AudioPlayer_TimeLength(i, r)
-		return if I.get(i, r, "Asset") ~= "" then 1 else 0
+		return if get.AudioPlayer_IsReady(i, r) then r.attrs.TimeLength or 1 else 0
+	end
+	function get.AudioTextToSpeech_IsLoaded(i, r)
+		return I.get(i, r, "Text") ~= "" and I.in_game(i)
 	end
 	function get.AudioTextToSpeech_TimeLength(i, r)
-		return if I.get(i, r, "Text") ~= "" then 1 else 0
+		return if get.AudioTextToSpeech_IsLoaded(i, r) then r.attrs.TimeLength or 1 else 0
 	end
 	-- What it feels is Roblox's physics.
 	for _, key in { "SensedPart", "HitFrame", "HitNormal", "SensedMaterial" } do

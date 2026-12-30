@@ -20,7 +20,6 @@ wakes :: woken: woken: eventwait :: says how long Roblox's own frames took, or w
 wakes :: woken: woken: wait :: says how long Roblox's own frames took, or what moved meanwhile
 instances :: life: collection order :: an order that Roblox doesn't promise
 instances :: life: intvalue rounding :: the stand-in stops at 0 / 0, which Roblox takes without a word
-instances :: life: tag odd :: an order that Roblox doesn't promise
 instances :: life: value changed :: the stand-in stops at 0 / 0, which Roblox takes without a word
 instances :: names: keys: signal :: what is read twice is one object here and two there. Rivet has no `rawequal`, and refuses an event as a key or warns of a new value
 instances :: names: keys: udim2 :: what is read twice is one object here and two there. Rivet has no `rawequal`, and refuses an event as a key or warns of a new value
@@ -43,21 +42,16 @@ tweens :: tolerance: tw: fromheartbeat :: says how long Roblox's own frames took
 tweens :: tolerance: tw: values :: says how long Roblox's own frames took, or what moved meanwhile
 tweens :: tweens: cancel then play :: says how long Roblox's own frames took, or what moved meanwhile
 tweens :: tweens: pause then cancel :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: tweens: tweeninfo odd :: other words when a field of a value is set, which Rivet refuses
 tweens :: tweens: two tweens one property :: says how long Roblox's own frames took, or what moved meanwhile
 library :: luau: math random kinds :: chance
 library :: systems: systems: cooldown :: ends on a whole frame, where Roblox's next one comes a little early or late
-values :: values: udim: set :: other words when a field of a value is set, which Rivet refuses
 letters :: small: letters DateTime.now() :: lists what is no member, and of some the stand-in says that it doesn't know
 letters :: small: letters Enum :: lists what is no member, and of some the stand-in says that it doesn't know
 letters :: small: letters Ray.new() :: lists what is no member, and of some the stand-in says that it doesn't know
-letters :: small: letters Vector3.new() :: lists what is no member, and of some the stand-in says that it doesn't know
 letters :: small: letters game :: lists what is no member, and of some the stand-in says that it doesn't know
 pivots :: frames: cframe: partorientation :: the last digits
 pivots :: frames: part: sizes :: the stand-in stops at 0 / 0, which Roblox takes without a word
-pivots :: models: casts limits: ray15000 :: the test place: its own number, baseplate and screens
 pivots :: worlds: legacy: cancel :: says how long Roblox's own frames took, or what moved meanwhile
-pivots :: worlds: legacy: frames :: says how long Roblox's own frames took, or what moved meanwhile
 pivots :: worlds: legacy: fromlegacy :: says how long Roblox's own frames took, or what moved meanwhile
 pivots :: worlds: legacy: returns :: says how long Roblox's own frames took, or what moved meanwhile
 pivots :: worlds: legacy: spawns :: says how long Roblox's own frames took, or what moved meanwhile
@@ -75,7 +69,6 @@ services :: services: services: isloaded :: the test place: its own number, base
 odd :: globals: values :: an old name that Rivet doesn't have, and the stand-in says so
 odd :: globals: ypcall :: an old name that Rivet doesn't have, and the stand-in says so
 odd :: odd: tagged order: again :: an order that Roblox doesn't promise
-odd :: sweep: sweep Camera.FieldOfViewMode :: Luau's word for an enum's item where a number is wanted, which Rivet refuses
 clocks :: budget: boxes: balls :: the last digits
 clocks :: budget: boxes: nestedprimary :: the last digits
 clocks :: budget: budget: now :: the test place's clocks stand still without physics, and ours go on by what is done, not by time
@@ -106,8 +99,6 @@ turns :: mixed: traceback shape :: the name of the file
 turns :: welds: p camera :: the test place: its own number, baseplate and screens
 fights :: hats: attrs order :: an order that Roblox doesn't promise
 fights :: hats: cf nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
-fights :: words: nq color set :: other words when a field of a value is set, which Rivet refuses
-fights :: words: nq prop set struct2 :: other words when a field of a value is set, which Rivet refuses
 kinds :: casts: teamsort :: the test place: its own number, baseplate and screens
 kinds :: indexes: index cf :: a CFrame's numbers can be read by their place here, where Roblox has none and Rivet refuses it
 kinds :: names: attr -nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
@@ -120,5 +111,47 @@ ends :: ropes: TorsionSpringConstraint spun :: the last digits
 ends :: ropes: cyl angle :: the last digits
 ends :: tags: all tags order :: an order that Roblox doesn't promise
 ends :: tags: getattrs order :: an order that Roblox doesn't promise
-places :: error of a vector and others: write :: other words when a field of a value is set, which Rivet refuses
 numbers :: three: num PartOperation.SmoothingAngle :: a game can only read it (`PluginOrOpenCloud`), and these answers were asked for through Open Cloud, which may set it
+boxes :: both 2 :: the last digits
+everyday :: m10 a save that two write :: what a saved version is called: Roblox makes it of the time
+heard :: taken out and put back :: a sound's file is there at once here
+small :: an audio player's story :: a sound's file is there at once here
+small :: Sound's loudness nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+small :: SoundGroup's loudness nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+small :: a sound's RollOffMaxDistance nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+small :: a sound's RollOffMinDistance nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+small :: a sound's PlaybackSpeed nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+small :: a sound's TimePosition nan :: the stand-in stops at 0 / 0, which Roblox takes without a word
+tables :: a frame, under 1 :: a CFrame's numbers can be read by their place here, where Roblox has none and Rivet refuses it
+tried :: u84 colours 8 :: of two BrickColors that are equally near Roblox takes one by a rule that isn't known
+instances :: life: tag odd :: an order that Roblox doesn't promise
+pivots :: worlds: legacy: frames :: says how long Roblox's own frames took, or what moved meanwhile
+rights :: WrapLayer.BindOffset written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: WrapLayer.BindOffset put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: WrapLayer.ReferenceMeshId written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: WrapLayer.ReferenceMeshId put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: WrapLayer.ReferenceOrigin written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: WrapLayer.ReferenceOrigin put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: MeshPart.CollisionFidelity written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: MeshPart.CollisionFidelity put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: MeshPart.FluidFidelity written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: MeshPart.FluidFidelity put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: MeshPart.RenderFidelity written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: MeshPart.RenderFidelity put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Decal.NormalMapContent written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Decal.NormalMapContent put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.FallenPartsDestroyHeight put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.StreamingEnabled put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.FallHeightEnabled put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.AuthorityMode put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: TextChatService.CreateDefaultCommands put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Chat.LoadDefaultChat put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Lighting.LightingStyle put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Lighting.LightAttenuationMode put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Lighting.PrioritizeLightingQuality put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: UnionOperation.SmoothingAngle written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: UnionOperation.SmoothingAngle put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: UnionOperation.RenderFidelity written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: UnionOperation.RenderFidelity put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Script.RunContext written :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Script.RunContext put back :: a task has the rights of Open Cloud, a script in a game hasn't

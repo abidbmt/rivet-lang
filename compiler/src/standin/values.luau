@@ -165,7 +165,8 @@ return function(S, I)
 	end
 	-- All that is known of a class's property, read from its lines the first time it is needed.
 	local function read(c, key: string)
-		local rule = { of = "any" }
+		-- A service's or a mouse's picture has no line in `values.txt`, and takes an address as any other does.
+		local rule = { of = "any", text = if key == "MouseIcon" or key == "CameraButtonIcon" or key == "Icon" and c.is.Mouse then "\"\"" else nil } :: any
 		for _, n in c.chain do
 			local d = classes[n]
 			local _, at = string.find(d[2], ` {key}:`, 1, true)
@@ -324,7 +325,14 @@ return function(S, I)
 	-- Those that a script may only read, by what it would need to write them.
 	local LACKS: { [string]: { { string } } } = {}
 	for _, line in {
-		"NotAccessible MeshPart MeshId MeshContent HasSkinnedMesh",
+		"NotAccessible MeshPart MeshId MeshContent HasSkinnedMesh HasJointOffset JointOffset",
+		"NotAccessible Humanoid UsesAvatarCollider",
+		"Plugin Humanoid CollisionType",
+		"Plugin WrapLayer ShrinkFactor",
+		"Plugin Workspace FilteringEnabled InterpolationThrottling",
+		"Plugin RunService RunState",
+		"RobloxScript StarterPlayer AllowCustomAnimations",
+		"RobloxScript TextChatService ChatVersion",
 		"Plugin SurfaceAppearance ColorMapContent EmissiveMaskContent MetalnessMapContent NormalMapContent RoughnessMapContent",
 		"Plugin MaterialVariant BaseMaterial",
 		"Plugin TriangleMeshPart CollisionPrecision",
@@ -332,7 +340,12 @@ return function(S, I)
 		"PluginOrOpenCloud Decal EmissiveMaskContent MetalnessMapContent NormalMapContent RoughnessMapContent",
 		"PluginOrOpenCloud BaseScript RunContext",
 		"PluginOrOpenCloud Terrain Decoration GrassLength",
-		"PluginOrOpenCloud Players LoadDefaultChat",
+		"PluginOrOpenCloud Chat LoadDefaultChat",
+		"PluginOrOpenCloud Lighting LightAttenuationMode LightingStyle PrioritizeLightingQuality",
+		"PluginOrOpenCloud TextChatService ChatTranslationEnabled CreateDefaultCommands CreateDefaultTextChannels",
+		"PluginOrOpenCloud ChatWindowConfiguration TextChannelDisplayMode",
+		"PluginOrOpenCloud PlayerRole Text",
+		"PluginOrOpenCloud Workspace AuthorityMode FallenPartsDestroyHeight StreamingEnabled",
 		"PluginOrOpenCloud Workspace FallHeightEnabled",
 		"LocalUser HttpService HttpEnabled",
 		"Plugin SoundService CharacterSoundsUseNewApi",
@@ -350,18 +363,27 @@ return function(S, I)
 			table.insert(LACKS[words[n]], { words[2], words[1] })
 		end
 	end
+	-- The right that a script would need to write one that it may only read, if there is one.
+	function V.lacks(c, key: string): string?
+		for _, one in LACKS[key] or {} do
+			if c.is[one[1]] then
+				return one[2]
+			end
+		end
+		return nil
+	end
 	local taken
 	function V.given(c, key: string, v: any): any
 		local rule = rule_of(c, key)
 		if not rule.fixed then
 			return taken(c, key, v, rule)
+		elseif rule.of == "Region3int16" then
+			fail(`Unable to set property {key}, type Region3int16`)
 		end
-		for _, one in LACKS[key] or {} do
-			if c.is[one[1]] then
-				fail(`The current thread cannot write '{key}' (lacking capability {one[2]})`)
-			end
-		end
-		if key == "CurrentPage" and S.typeof(v) == "Instance" and not v:IsA("GuiObject") then
+		local right = V.lacks(c, key)
+		if right ~= nil then
+			fail(`The current thread cannot write '{key}' (lacking capability {right})`)
+		elseif key == "CurrentPage" and S.typeof(v) == "Instance" and not v:IsA("GuiObject") then
 			fail(`Expected GuiObject got {v.ClassName} for UIPageLayout.CurrentPage.`)
 		elseif c.name ~= "TextChatMessageProperties" then
 			taken(c, key, v, rule) -- one that can only be read says first what it isn't
@@ -452,6 +474,8 @@ return function(S, I)
 			return S.BrickColor.new(v)
 		elseif of == "Color3" and from == "BrickColor" then
 			return v.Color
+		elseif key == "MeshType" then
+			return S.Enum.MeshType.FileMesh -- whatever it was, once its mesh or its picture is another
 		elseif of == "Content" and type(v) == "string" then
 			return if v == "" then S.content() else S.content(nil, v)
 		elseif from == "Content" and of ~= "Content" and v ~= nil and v ~= I.NIL and rawget(v, "Object") == nil then

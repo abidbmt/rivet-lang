@@ -7,7 +7,7 @@ Runs probe.luau and the others of PROBES on real Roblox, each as a Luau executio
 the test place (tools/roblox-run.py), and on the stand-in (`rivet standin`),
 then lists every answer that differs. Roblox's answers are written to
 probe.roblox and its like, which `cargo test` compares the stand-in with, off
-the network. Exits 1 when an answer differs.
+the network. Exits 1 when an answer differs. With $RIVET set, that Rivet answers and none is built.
 """
 import itertools
 import os
@@ -28,9 +28,11 @@ OR_SAYS_SO = [
 HEADED = [
     "wakes", "instances", "tweens", "library", "values", "letters", "pivots", "screens", "services", "odd", "clones",
     "clocks", "chance", "daily", "shops", "turns", "fights", "numbers", "kinds", "nearest", "rigs", "ends", "places",
-    "edges",
+    "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
 ]
 OR_SAYS_SO += HEADED
+if twice := {n for n in OR_SAYS_SO + PROBES if (OR_SAYS_SO + PROBES).count(n) > 1}:
+    sys.exit(f"two files of questions are called {twice}: which one is the older?")
 # And in these the last digit of a number may be off by one.
 ROUNDED = ["surface", "games", "casts"] + HEADED
 
@@ -98,19 +100,20 @@ def check(name):
         capture_output=True, text=True,
     )
     printed = ran.stdout.split("--- what the task printed ---\n", 1)[-1].split("\n---\n", 1)[0]
+    built = os.environ.get("RIVET")
     local = subprocess.run(
-        ["cargo", "run", "--quiet", "--", "standin", probe],
+        [built, "standin", probe] if built else ["cargo", "run", "--quiet", "--", "standin", probe],
         cwd=os.path.join(ROOT, "compiler"), capture_output=True, text=True,
     )
     loose = name in OR_SAYS_SO
     roblox, stand_in = (keyed if loose else answers)(printed), (keyed if loose else answers)(local.stdout)
     if ran.returncode != 0 or not roblox:
         sys.exit(f"{name}.luau did not run on Roblox:\n{ran.stdout}{ran.stderr}")
-    if not stand_in:
-        sys.exit(f"{name}.luau did not run on the stand-in:\n{local.stderr}")
     with open(os.path.join(HERE, name + ".roblox"), "w") as f:
         f.write("\n".join(f"{q} = {a}" for q, a in roblox.items()) if loose else "\n".join(roblox))
         f.write("\n")
+    if not stand_in:
+        sys.exit(f"{name}.luau did not run on the stand-in:\n{local.stderr}")
     if loose:
         pairs = [(f"{q} = {a}", f"{q} = {stand_in.get(q, '(nothing)')}") for q, a in roblox.items()]
     else:

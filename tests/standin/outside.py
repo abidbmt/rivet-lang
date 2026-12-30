@@ -6,9 +6,11 @@
 r-engine (https://github.com/anime-vanguards/roblox-engine-emulator) is a Roblox server by others, under the GNU GPL. Its makers wrote 946
 files of questions and what Roblox Studio 0.751 answered in December 2026. This fetches them beside, never into this
 repository, runs each on the stand-in (`rivet standin`), and lists each answer that is wrong and has no reason in
-outside.txt. An answer such as "the stand-in can't say" is honest and only counted. A file stops at the first thing that
-the stand-in says it doesn't have; what comes after it was never asked. Exits 1 when a wrong answer has no reason, or a
-reason has no wrong answer any more.
+outside.txt. Where Roblox's own server answers otherwise than Studio, outside-server.txt says what, and that counts: a
+test server stands for the server. An answer such as "the stand-in can't say" is honest and only counted; the files
+are run with `--!gaps aloud`, so that one that is caught without a word is seen too. A file stops at the first thing
+that the stand-in says it doesn't have; what comes after it was never asked, and a file that gave no answer at all is
+listed. Exits 1 when a wrong answer has no reason, or a reason has no wrong answer any more.
 
 Needs $RIVET (or `rivet`) and the Luau that it names, as `cargo test` does. All of it takes about a minute on four cores.
 """
@@ -23,7 +25,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMMIT = "b893c182430e3db635942dbcc95135e61425f9ec"
 FROM = os.environ.get("R_ENGINE") or os.path.expanduser(f"~/.cache/rivet-outside/{COMMIT}")
-SAYS_SO = re.compile(r"the stand-in|which is no number|\(table\) nil| error$| not readable|--gap--")
+SAYS_SO = re.compile(r"the stand-in|which is no number")
+GAP = "--gap-- "
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?")
 
 
@@ -72,9 +75,61 @@ def near(a, b):
     return all(abs(float(x) - float(y)) <= 1e-4 * max(1, abs(float(x))) for x, y in pairs)
 
 
+def server_answers():
+    """What Roblox's server answered otherwise than Studio, by the file: which of Studio's answers, and what in their place."""
+    found, name = {}, None
+    with open(os.path.join(HERE, "outside-server.txt"), encoding="utf-8") as f:
+        for line in f.read().split("\n"):
+            if line.startswith("# "):
+                name = line[2:]
+                found[name] = []
+            elif line.startswith("@ ") and name:
+                found[name].append([*map(int, line[2:].split()), []])
+            elif line.startswith("+") and name:
+                found[name][-1][2].append(line[1:])
+    return found
+
+
+def on_the_server(studio, changes):
+    for first, last, answers in reversed(changes):
+        studio[first:last] = answers
+    return studio
+
+
+def placed(line, theirs):
+    """What stopped a file, as Studio's record says it: by its line in the file, not in the task that we make of it."""
+    stop = re.match(r"\[error\] \./task\.luau:(\d+): (.*)", line)
+    said = stop and next((t for t in theirs if re.fullmatch(r"probe-error @\d+: " + re.escape(stop[2]), t)), None)
+    return said or line
+
+
+def honest(ours):
+    """Whether a file that gave no answer stopped at something that the stand-in says it doesn't have."""
+    return any(line.startswith(GAP) or SAYS_SO.search(line) for line in ours)
+
+
+def fits(reason, name, theirs, ours):
+    """A reason is for one answer by how it begins, or for answers of one shape: `Roblox's => ours`, both as patterns."""
+    if reason[0] != name:
+        return False
+    if " => " not in reason[1]:
+        return theirs.startswith(reason[1])
+    return re.fullmatch(reason[1], f"{theirs} => {ours}") is not None
+
+
 def compare(theirs, ours):
     """How many are the same, not known and never asked, and each that is wrong with what it should be."""
-    count, wrong = collections.Counter(), []
+    count, wrong, unsure, told = collections.Counter(), [], set(), []
+    heard = False
+    for line in ours:
+        if line.startswith(GAP):
+            heard = True
+            continue
+        if heard:
+            unsure.add(line)
+        heard = False
+        told.append(line)
+    ours = [placed(line, theirs) for line in told]
     for what, a, b, c, d in difflib.SequenceMatcher(None, theirs, ours, autojunk=False).get_opcodes():
         if what == "equal":
             count["same"] += b - a
@@ -86,7 +141,7 @@ def compare(theirs, ours):
                 count["never asked"] += 1
                 continue
             left.remove(mine)
-            if SAYS_SO.search(mine):
+            if SAYS_SO.search(mine) or mine in unsure:
                 count["not known"] += 1
             elif near(line, mine):
                 count["same"] += 1
@@ -100,6 +155,7 @@ def main():
     home = os.path.join(FROM, "tools/parity")
     with open(os.path.join(home, "prelude.luau"), encoding="utf-8") as f:
         prelude = f.read().rstrip("\n") + "\n"
+    prelude = "--!gaps aloud\n" + prelude
     prelude = prelude.replace("local __ParityBase = 0", f"local __ParityBase = {prelude.count(chr(10))}")
     names = sys.argv[1:] or sorted(n[:-4] for n in os.listdir(os.path.join(home, "expected/server")) if n.endswith(".txt"))
     reasons = []
@@ -114,13 +170,16 @@ def main():
     os.makedirs(folder, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
         answers = dict(zip(names, pool.map(lambda n: ask(n, prelude, folder, rivet), names)))
-    total, bad, used = collections.Counter(), 0, set()
+    total, bad, used, server = collections.Counter(), 0, set(), server_answers()
     for name in names:
         with open(os.path.join(home, "expected/server", name + ".txt"), encoding="utf-8", errors="replace") as f:
-            count, wrong = compare(lines(f.read()), answers[name])
+            theirs = on_the_server(lines(f.read()), server.get(name, []))
+        count, wrong = compare(theirs, answers[name])
         total += count
+        if not count["same"] and not wrong and theirs and not honest(answers[name]):
+            wrong = [(theirs[0], f"(none of its {len(theirs)} answers: {(answers[name] or ['nothing'])[-1]})")]
         for theirs, ours in wrong:
-            why = next((k for k, (n, start, _) in enumerate(reasons) if n == name and (start == "*" or theirs.startswith(start))), None)
+            why = next((k for k, reason in enumerate(reasons) if fits(reason, name, theirs, ours)), None)
             if why is not None:
                 used.add(why)
                 total["otherwise, with a reason"] += 1
