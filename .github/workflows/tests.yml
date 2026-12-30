@@ -120,12 +120,14 @@ jobs:
         if: env.SKIP == ''
         run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
 
+      # A changed test server is built onto main's last build: ten seconds, not two to three minutes in each job.
       - name: Keep the Luau build between runs
         if: env.SKIP == ''
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
-          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-${{ hashFiles('tools/build-luau.sh', 'compiler/stand/**') }}
+          restore-keys: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-
 
       - name: Luau, at the release in tools/luau-version
         if: env.SKIP == ''
@@ -316,7 +318,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
-          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-${{ hashFiles('tools/build-luau.sh', 'compiler/stand/**') }}
+          restore-keys: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-
 
       - name: Luau, at the release in tools/luau-version
         if: env.SKIP == ''
@@ -408,7 +411,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
-          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh', 'compiler/stand/**') }}
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-${{ hashFiles('tools/build-luau.sh', 'compiler/stand/**') }}
+          restore-keys: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-
 
       - name: Luau, at the release in tools/luau-version
         if: env.SKIP == ''
