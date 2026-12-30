@@ -470,6 +470,16 @@ pub synced var numbers = Handling(
 
 `Walking` has the legs, `Aiming` how still the gun is, `Shooting` the rounds and the kick, and `Gun` what a gun measures and how long its magazine takes. Another rifle is another `Gun` and another `Shooting`.
 
+## Over a wall
+
+Who crouches behind a wall sees stone, and standing up shows half a man. With `over_edge` in `Walking`, a crouched player who aims comes up until the eye is that far over what is ahead, and goes down again when they let go:
+
+```rivet,piece
+pub synced var numbers = Handling(walking: Walking(over_edge: 0.13))
+```
+
+The barrel lies 7 centimetres under the eye, so with 0.13 the shot clears the edge, also when they look down over it. Nobody rises where the knee is high enough, where not even who stands would see over, or when they lean past the end of the wall. `near.body.peeks` says that somebody is up like this. A bot does the same with `crouch` and `aim`.
+
 ## Lie down and crawl
 
 `hands.legs.prone` lies down for as long as it is true: over the knee and one hand, in a second and a half. Bring a key for it, and tell the hands and the view:

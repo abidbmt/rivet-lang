@@ -124,6 +124,9 @@ pub synced var numbers = Numbers(
             -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
             climb_up_in: 1.1,
             lean_in: 0.36,
+
+            -- Crouched and aiming they come up over a wall until the shot clears it, and no further.
+            over_edge: 0.13,
             lean_tilt: 5,
         ),
         aiming: Aiming(
