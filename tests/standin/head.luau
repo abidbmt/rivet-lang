@@ -29,7 +29,9 @@ local function ask(k: string, f: any)
 	-- What no log shows is written as its number.
 	print((string.gsub(`{k} = {if r[1] then "" else "STOPS: "}{table.concat(t, " | ")}`, "[%c%z]", function(c) return `\\{string.byte(c)}` end)))
 end
-local function new(class: any, parent: any, name: any?): any local i = Instance.new(class); i.Name = name or class; i.Parent = parent; return i :: any end
+-- What a question made stays until the last answer: a tween doesn't hold what it moves, so without this it ended or not by chance.
+local kept = {}
+local function new(class: any, parent: any, name: any?): any local i = Instance.new(class); table.insert(kept, i); i.Name = name or class; i.Parent = parent; return i :: any end
 local function part(at: any?, size: any?, parent: any?, name: any?): any local p = Instance.new("Part"); p.Anchored = true; p.Size = size or Vector3.new(4, 4, 4); if typeof(at) == "CFrame" then p.CFrame = at else p.Position = at or Vector3.new(0, 3000, 0) end; p.Name = name or "Part"; p.Parent = parent or workspace; return p :: any end
 local function log(f: any, wait: any?) local l = {}; f(function(x: any) table.insert(l, show(x)) end); task.wait(wait or 0.2); return table.concat(l, ", ") end
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
