@@ -130,8 +130,8 @@ return function(S)
 
 	local State = Enum.PlaybackState
 	-- The tween that moves each property of an Instance: the last one played.
-	local moves = setmetatable({}, { __mode = "k" })
-	local tweens = setmetatable({}, { __mode = "k" }) -- each Tween's own
+	local moves = S.by_instance()
+	local tweens = S.by_instance() -- each Tween's own
 
 	local function to_state(i, state)
 		I.set(i, rec[i], "PlaybackState", state)
@@ -239,6 +239,11 @@ return function(S)
 				tween.t, tween.rounds, tween.from, tween.gone = 0, 0, nil, {}
 				tween.rests = props.TweenInfo.DelayTime > 0
 			end
+			-- A tween doesn't hold the thing that it moves. Without it, it plays and never ends (`tests/standin/forgotten.luau`).
+			if props.Instance == nil then
+				to_state(i, State.Playing)
+				return
+			end
 			local side = rec[i].side
 			local playing, lost = side.tweens or {}, side.lost_tweens or {}
 			side.tweens, side.lost_tweens = playing, lost
@@ -297,7 +302,7 @@ return function(S)
 	local function step(i)
 		local tween, props = tweens[i], rec[i].props
 		local of, info = props.Instance, props.TweenInfo
-		if robbed(i) or not tween.running then
+		if of == nil or robbed(i) or not tween.running then
 			return
 		end
 		local left = {}

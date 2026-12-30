@@ -2,25 +2,28 @@ What r-engine's questions (`outside.py`) find otherwise on the stand-in than on 
 Roblox's answer begins, or `Roblox's => ours`, both as one pattern that must fit all of the line. Every reason was looked at with the server's own answers.
 Before a line is added: which fault of ours could this difference hide?
 
-audio_mixer :: moved 8 times :: sound comes in whole blocks in Roblox, here it moves on with each frame
 audio_mixer :: moves within a frame :: sound comes in whole blocks in Roblox, here it moves on with each frame
+audio_player_failed :: the long one again after  :: a file that is asked for again is there at once here; on Roblox it plays on for a moment before it says so
+block_negative_growing :: past the top size 1, 2, 1 gradient 1 Slab :: a growing box that only just comes to lie on the whole of a face: which of its points Roblox names is a matter of the last digit
 bulk_move_args :: bulk  :: Studio on Windows looks at the last argument first, the server at the first (`reset` asks the server)
 capability_property_names :: Chat.LoadDefaultChat reset :: a task has the rights of Open Cloud, a script in a game hasn't
 capability_property_names :: Lighting.LightingStyle reset :: a task has the rights of Open Cloud, a script in a game hasn't
 capability_property_names :: LoadDefaultChat table :: a task has the rights of Open Cloud, a script in a game hasn't
+cast_shapes :: sphere 0.5 at the box 6: .* normal -0.608 0.794 0.000 .* => .* normal -0.607 0.794 0.000 .* :: the last digit of a ball's way out of a box's edge
 chunk_sharing :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
 chunknames :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
 collision_groups :: after-create :: CreateCollisionGroup, which the stand-in says it lacks, made one more before
 core_services :: (\w+) get .* => \1 get-error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
-data_model_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+data_model_write_price :: (.*) by .* quiet writes? (true|false) => \1 by .* quiet writes? (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 datatype_errors :: (method (Vector2|CFrame|UDim2)[.:](Cross|Lerp) \| )none error Argument [23] missing or nil .* => \1none error Argument [12] missing or nil .* :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
+description_children :: .*new: AccessoryDescription\[Unknown 0 false 0 1 .* => .*new: AccessoryDescription\[Unknown 0 false 0 \? .* :: `AccessoryDescription.Puffiness`, which the stand-in says it lacks, and the file writes a question mark
 docs_instance_attributes :: name-allowed-6 :: how long an attribute's name may be hangs on `Workspace.NextGenerationReplication`: the place that was asked has it on, a new one hasn't
 docs_lighting :: (changed-[\w.-]+) .* => \1 error no LightingChanged :: LightingChanged, which the stand-in says it never fires
 docs_lighting :: default-EnvironmentSpecularScale :: the place's own setting: ours are those that Rivet writes into a game's place
-docs_lighting_conflict :: default-Ambient :: the place's own setting: ours are those that Rivet writes into a game's place
-docs_lighting_conflict :: default-OutdoorAmbient :: the place's own setting: ours are those that Rivet writes into a game's place
-docs_lighting_conflict :: default-GlobalShadows :: the place's own setting: ours are those that Rivet writes into a game's place
 docs_lighting_conflict :: (set-\w+ \w+) .* => \1 error The current thread cannot write '\w+' \(lacking capability PluginOrOpenCloud\) :: a task has the rights of Open Cloud, a script in a game hasn't
+docs_lighting_conflict :: default-Ambient :: the place's own setting: ours are those that Rivet writes into a game's place
+docs_lighting_conflict :: default-GlobalShadows :: the place's own setting: ours are those that Rivet writes into a game's place
+docs_lighting_conflict :: default-OutdoorAmbient :: the place's own setting: ours are those that Rivet writes into a game's place
 docs_lighting_conflict :: default-ShadowSoftness :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 docs_sound_service_conflict :: respectfiltering-default :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 docs_starter_player :: use-jump-power :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
@@ -30,32 +33,32 @@ errors :: getfenv ok :: a file of questions lies in no script: a task's `script`
 errors :: globals shared= :: a file of questions lies in no script: a task's `script` is nil too
 events_fired :: (step [\w-]+ ).*(game|CollectionService|Lighting)\.(ItemChanged|ServiceAdded|TagAdded|TagRemoved|LightingChanged)\(.* => \1.* :: an event of the game itself that the stand-in says it never fires
 gui_members :: voice internal :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
-gui_write_place :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+gui_write_place :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 humanoid_walk_reach :: (.*: ).* => \1(\S+ no(, )?)+ :: a Humanoid walks by Roblox's physics, which the stand-in says it lacks: here none arrives
 identity_four :: (write \w+) .* => \1 error The current thread cannot write 'RunContext' \(lacking capability PluginOrOpenCloud\) :: a task has the rights of Open Cloud, a script in a game hasn't
-instance_name_length :: attr-99 :: how long an attribute's name may be hangs on `Workspace.NextGenerationReplication`: the place that was asked has it on, a new one hasn't
 instance_name_length :: attr-100 :: how long an attribute's name may be hangs on `Workspace.NextGenerationReplication`: the place that was asked has it on, a new one hasn't
+instance_name_length :: attr-99 :: how long an attribute's name may be hangs on `Workspace.NextGenerationReplication`: the place that was asked has it on, a new one hasn't
 instance_name_length :: attr-lengths :: how long an attribute's name may be hangs on `Workspace.NextGenerationReplication`: the place that was asked has it on, a new one hasn't
 instance_new_refusals :: (Breakpoint|ExplorerFilter|StudioAttachment|StudioCallout) error The current thread cannot create '\1' \(lacking capability RobloxScript\) => \1 error Unable to create an Instance of type \"\1\" :: Studio has this class, Roblox's server hasn't
 kept_values :: event receivers :: CustomEventReceivers, which the stand-in says it lacks
-lifetime :: weak-values-left :: what nothing holds any more goes later here: Luau clears it away when it needs the room, Roblox more often
+lifetime :: weak-values-left :: a function that takes nothing from around it is held by its own program on the server, unlike there (`forgotten` asks)
 long_frame :: Heartbeat: the clock :: nothing within a minute: the clock moves on by each look at it here, and this file does 500 other things between two looks
 memory_category :: set ok :: a script's own name: a task's is another
 method_capabilities :: (\w+) .* => \1 not made '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 method_capabilities_four :: (\w+) .* => \1 not made '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 method_capabilities_internal :: (\w+) .* => \1 not made '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 method_values :: same enums?\.\w+ self true true function => same enums?\.\w+ self false false function :: an enum's method that is read twice is one function in Studio, and two on the server (`fields` asks it)
-name_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
-numeric_string_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+name_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
+numeric_string_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 parent_locks :: (\w+) \| .* => \1 get error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 parent_locks_internal :: (\w+) \| .* => \1 get error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
-readonly_properties :: service Terrain.Decoration :: the place's own setting: ours are those that Rivet writes into a game's place
 readonly_properties :: service Lighting.PrioritizeLightingQuality :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
+readonly_properties :: service LocalizationService.SystemLocaleId :: the language of the PC that Studio ran on; a server says en-us (`begins` asks it)
+readonly_properties :: service Terrain.Decoration :: the place's own setting: ours are those that Rivet writes into a game's place
 readonly_properties :: service TextChatService.ChatTranslationEnabled :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 readonly_properties :: service TextChatService.ChatVersion :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
-readonly_properties :: service LocalizationService.SystemLocaleId :: the language of the PC that Studio ran on; a server says en-us (`begins` asks it)
-replicated_dearer_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
-replicated_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+replicated_dearer_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
+replicated_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 require_alias_configs :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
 require_alias_values :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
 require_aliases :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
@@ -69,11 +72,11 @@ stores_sync :: same store :: Studio's place was never put on Roblox, ours was: t
 studio_anim_limits :: far picked :: a step before stopped at what the stand-in says it lacks, so the random numbers go on elsewhere
 studio_anim_provider_copies :: asset KeyframeSequenceProvider destroyed :: GetKeyframeSequenceAsync and GetAnimationClipAsync, which the stand-in says it lacks
 studio_model_mesh_decal_edges :: union-performance :: a task has the rights of Open Cloud, a script in a game hasn't
-studio_players_defaults :: starter-zoom :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 studio_players_defaults :: starter-CharacterBreakJointsOnDeath :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
+studio_players_defaults :: starter-zoom :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 studio_service_members :: service:  :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 studio_terrain_camera_edges :: decoration false :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 studio_text_chat_legacy :: version LegacyChatService :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
-track_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: how long one write takes beside another, measured on the machine that runs it
+track_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 unjoin_from_outsiders :: order \{.*\} (removing|events) -> .* => order \{.*\} \1 -> .* :: Workspace:UnjoinFromOutsiders, which the stand-in says it lacks, did it before
 yield_refused_require :: .* => \(none of its \d+ answers: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't

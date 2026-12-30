@@ -113,7 +113,8 @@ fn run() -> Result<(), String> {
     }
     let files = Files::read(&std::fs::read_to_string(files).map_err(|e| format!("{files}: {e}"))?);
     let record = Record::open(record, whole).map_err(|e| format!("{record}: {e}"))?;
-    let mut drawer = Drawer::new(&files)?;
+    let words = Arc::new(Words::new());
+    let mut drawer = Drawer::new(&files, words.clone())?;
     for (name, _, _) in tune::Tune::ALL {
         let set = std::env::var(format!("LOOK_{}", name.to_uppercase()));
         if let Some(value) = set.ok().and_then(|v| v.parse().ok()) {
@@ -128,7 +129,7 @@ fn run() -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| format!("{out}: {e}"))?;
     let mut studio = Studio {
         drawer,
-        words: Words::new(),
+        words,
         scene: Scene::default(),
         out: out.clone(),
         wide,
@@ -148,7 +149,7 @@ fn run() -> Result<(), String> {
 
 struct Studio {
     drawer: Drawer,
-    words: Words,
+    words: Arc<Words>,
     scene: Scene,
     out: String,
     wide: u32,
@@ -159,6 +160,13 @@ impl Studio {
     /// Every look that somebody asked the recorder for, as soon as it is written down.
     fn asked(&mut self, mut record: Record) -> Result<(), String> {
         while let Some(which) = record.asked(&mut self.scene) {
+            if which == 0 {
+                let camera = self.scene.camera.ok_or("a look without a camera")?;
+                let scene = &mut self.scene;
+                let ready = self.drawer.ready(scene, &camera, self.wide, self.high);
+                self.drawer.draw(&self.scene, &ready);
+                continue;
+            }
             let view = View {
                 name: which.to_string(),
                 second: 0.,
@@ -216,6 +224,10 @@ impl Studio {
         let mut drawn = self.drawer.draw(&self.scene, &ready);
         // How light it is, and how far its colors lie apart where no words are.
         let spread = told(&drawn.picture).1;
+        if !self.scene.lit.is_empty() {
+            let picture = &mut drawn.picture;
+            self.drawer.light_up(&self.scene, &ready, picture);
+        }
         // Whoever looks from elsewhere doesn't look at the player's screen.
         if view.at.is_empty() {
             self.words

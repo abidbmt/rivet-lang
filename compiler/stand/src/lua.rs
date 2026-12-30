@@ -22,6 +22,7 @@ pub const NIL: c_int = 0;
 pub const BOOLEAN: c_int = 1;
 pub const NUMBER: c_int = 3;
 pub const STRING: c_int = 5;
+pub const TABLE: c_int = 6;
 pub const ALL: c_int = -1;
 
 /// The globals, as a place on the stack.
@@ -37,6 +38,7 @@ unsafe extern "C-unwind" {
     pub fn rivet_seeks_method(l: State, level: c_int) -> c_int;
     pub fn rivet_may_seek_method(l: State, level: c_int) -> c_int;
     pub fn rivet_is_used(l: State, level: c_int) -> c_int;
+    pub fn rivet_marks(l: State, arg: c_int, marks: c_int);
     pub fn lua_settop(l: State, idx: c_int);
     pub fn lua_pushvalue(l: State, idx: c_int);
     pub fn lua_insert(l: State, idx: c_int);

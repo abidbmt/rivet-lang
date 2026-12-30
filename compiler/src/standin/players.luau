@@ -760,7 +760,7 @@ return function(S, options)
 	local WIDEST, CORNERS, TRIANGLES = 2048, 60000, 20000
 	local Content = I.Content
 
-	local shapes = setmetatable({}, { __mode = "k" }) -- what a mesh kept apart from its maker looks like
+	local shapes = S.by_instance() -- what a mesh kept apart from its maker looks like
 	local function shape_in(content)
 		return shapes[content] or rec[content.Object].shape
 	end
@@ -1149,7 +1149,7 @@ return function(S, options)
 		joined += 1
 		local through = line(joined)
 		local side = {
-			name = p.Name, p = p, number = joined, services = {}, tags = {}, tag_added = {}, tag_removed = {},
+			name = p.Name, p = p, number = joined, services = rivet_native.for_the_world({}), tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
 			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
 			shown = lane("shown", joined, true, through), down = lane("down", joined, true, through),

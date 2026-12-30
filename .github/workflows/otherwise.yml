@@ -10,7 +10,7 @@ name: otherwise
 #
 # And how many shots count when a line stops: with five lucks, since one passes and the next doesn't.
 #
-# And 946 files of questions that others asked Roblox, asked of our test server (tests/standin/outside.py). They come from
+# And 1,047 files of questions that others asked Roblox, asked of our test server (tests/standin/outside.py). They come from
 # another repository, so no pull request waits for them.
 on:
   schedule:

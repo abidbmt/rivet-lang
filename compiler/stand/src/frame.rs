@@ -271,8 +271,10 @@ impl Frame {
         };
         let r = n.sqrt();
         let mut q = [0.0; 4];
-        q[i] = r / 2.0;
-        let r = 0.5 / r;
+        // Of the two that say the same turn it is this one. Nobody sees which, but where two turns lie half a turn apart:
+        // there it says which way `lerp` goes (`tests/standin/learned.luau`).
+        q[i] = -r / 2.0;
+        let r = -0.5 / r;
         q[3] = (at(k, j) - at(j, k)) * r;
         q[j] = (at(j, i) + at(i, j)) * r;
         q[k] = (at(k, i) + at(i, k)) * r;
@@ -310,7 +312,12 @@ impl Frame {
         let p = add(p, by(sub(o.place(), p), t));
         let (from, to) = (self.quat(), o.quat());
         let mut c = (from[0] * to[0] + from[1] * to[1]) + (from[2] * to[2] + from[3] * to[3]);
-        let side = if c < 0.0 { -1.0 } else { 1.0 };
+        // A zero with a minus is below zero too: so it is between two turns whose numbers are all exact.
+        let side = if c < 0.0 || c.to_bits() == (-0.0_f32).to_bits() {
+            -1.0
+        } else {
+            1.0
+        };
         c *= side;
         let (mut a, mut b) = (1.0 - t, t);
         let far = f64::from(c) < 0.9998104;
@@ -357,38 +364,40 @@ impl Frame {
     /// What an Attachment keeps: its place and two axes, each for itself. An axis with next to no length stays the one it had,
     /// and so does one that is the same but for the sign of a zero. The third follows from them, so nothing in it is mirrored.
     pub fn for_attachment(&self, old: &Frame) -> Frame {
-        // One that is no number has no length to measure: it stays as it is.
-        let long = |v: Vector, old: Vector| {
-            let length = dot(v, v).sqrt();
-            let v = if length < 1e-4 {
-                unit(old)
-            } else if length.is_nan() {
-                v
-            } else {
-                unit(v)
-            };
-            if v == old { old } else { v }
-        };
-        let x = long(self.axis(0), old.axis(0));
-        let square = |y: Vector| sub(y, by(x, dot(x, y)));
-        let short = |y: Vector| dot(y, y).sqrt() < 1e-4;
-        // Where the new x leaves the old y. One that x now lies on goes a quarter turn with it, about the old z.
-        let left = square(old.axis(1));
-        let left = if x == old.axis(0) {
-            old.axis(1)
-        } else if short(left) {
-            unit(add(cross(old.axis(2), x), [0.0; 3]))
+        // The same first axis leaves the second where it is, to the last digit.
+        let first = if long(self.axis(0), old.axis(0)) == old.axis(0) {
+            *old
         } else {
-            unit(left)
+            old.with_axis(self.axis(0))
         };
-        let y = square(self.axis(1));
-        let y = if short(y) { left } else { long(y, left) };
-        let place = if self.place() == old.place() {
-            old.place()
+        let turned = first.with_second_axis(self.axis(1));
+        let same = self.place() == old.place();
+        turned.moved_to(if same { old.place() } else { self.place() })
+    }
+    /// An Attachment whose `Axis` is set, and its second axis where that leaves it. One that the first now lies on goes a
+    /// quarter turn with it, about the old z.
+    pub fn with_axis(&self, x: Vector) -> Frame {
+        let x = long(x, self.axis(0));
+        let y = square(self.axis(1), x);
+        let y = if short(y) {
+            twice_unit(add(cross(self.axis(2), x), [0.0; 3]))
         } else {
-            self.place()
+            twice_unit(y)
         };
-        Frame::by_axes(place, x, y, cross(x, y))
+        Frame::by_axes(self.place(), x, y, cross(x, y))
+    }
+    /// An Attachment whose `SecondaryAxis` is set. One that lies on the first turns nothing.
+    pub fn with_second_axis(&self, y: Vector) -> Frame {
+        let x = self.axis(0);
+        let y = square(y, x);
+        if short(y) {
+            return *self;
+        }
+        let y = long(y, self.axis(1));
+        if y == self.axis(1) {
+            return *self;
+        }
+        Frame::by_axes(self.place(), x, y, cross(x, y))
     }
     /// How far its axes are from being one long and square to each other.
     pub fn bent(&self) -> f64 {
@@ -408,6 +417,36 @@ impl Frame {
             .reduce(|a, b| if b > a { b } else { a })
             .unwrap_or(0.0)
     }
+}
+
+/// An Attachment's axes are made one long twice: the last digit of what comes out says so.
+fn twice_unit(v: Vector) -> Vector {
+    let once = unit(v);
+    // Nothing is left of one too long to measure, and one without end is no number.
+    if dot(once, once) > 0.0 {
+        unit(once)
+    } else {
+        once
+    }
+}
+/// What an Attachment makes of an axis: one long, or the one it had where it has next to no length or is the same but for the
+/// sign of a zero. One that is no number has no length to measure, and stays as it is.
+fn long(v: Vector, old: Vector) -> Vector {
+    let length = dot(v, v).sqrt();
+    let v = if length < 1e-4 {
+        unit(old)
+    } else if length.is_nan() {
+        v
+    } else {
+        twice_unit(v)
+    };
+    if v == old { old } else { v }
+}
+fn square(y: Vector, x: Vector) -> Vector {
+    sub(y, by(x, dot(x, y)))
+}
+fn short(v: Vector) -> bool {
+    dot(v, v).sqrt() < 1e-4
 }
 
 fn quat_unit(q: [f32; 4]) -> [f32; 4] {

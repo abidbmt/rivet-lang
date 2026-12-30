@@ -48,6 +48,8 @@ pub struct Part {
     pub mirrors: f32,
     /// The color that shows where its picture is clear, if one does.
     pub paint: Option<Vec3>,
+    /// Of a screen: how much the light of the world counts on it, and how bright it is by itself.
+    pub shown: Option<[f32; 2]>,
 }
 
 /// A skin over bones, and by how much each bone has moved from where the skin was made around it.
@@ -129,6 +131,25 @@ pub struct Sign {
     pub svg: String,
 }
 
+/// A screen on a side of a block, turned to whoever sees it.
+#[derive(Clone, Debug)]
+pub struct Sheet {
+    pub placed: Placed,
+    pub size: [f32; 2],
+    pub shown: [f32; 2],
+    pub on_top: bool,
+    pub svg: String,
+}
+
+/// What a `Highlight` lights up: which parts, and the color and the clearness of what fills and what lines them.
+#[derive(Clone, Debug)]
+pub struct Lit {
+    pub behind: bool,
+    pub fill: [f32; 4],
+    pub line: [f32; 4],
+    pub parts: Vec<String>,
+}
+
 #[derive(Clone, Default)]
 pub struct Scene {
     pub parts: BTreeMap<String, Part>,
@@ -153,6 +174,8 @@ pub struct Scene {
     /// What a skeleton holds in its hands.
     pub held: Vec<Part>,
     pub signs: Vec<Sign>,
+    pub sheets: Vec<Sheet>,
+    pub lit: Vec<Lit>,
     /// All that lies on the player's screen, as a picture.
     pub screen: String,
     pub corrections: Vec<[f32; 6]>,
@@ -321,12 +344,16 @@ impl Record {
         }
     }
 
-    /// Goes on until the next look that somebody asked for, and says which it is.
+    /// Goes on until the next look that somebody asked for, and says which it is: 0 is one that nobody will see (`WARM` in
+    /// `seen.luau`).
     pub fn asked(&mut self, scene: &mut Scene) -> Option<usize> {
         while let Some((from, to)) = self.next() {
             let line = &self.text[from..to];
             if let Some(which) = line.strip_prefix("A\t") {
                 return which.trim().parse().ok();
+            }
+            if line.starts_with("a\t") {
+                return Some(0);
             }
             read_line(line, scene);
         }
@@ -400,6 +427,7 @@ fn limbs(f: &[&str], s: &mut Scene) {
                 casts: true,
                 mirrors: 0.,
                 paint: None,
+                shown: None,
             });
         }
     }
@@ -426,6 +454,8 @@ fn read_line(line: &str, s: &mut Scene) {
             s.moved.clear();
             s.held.clear();
             s.signs.clear();
+            s.sheets.clear();
+            s.lit.clear();
             let now = s.second;
             s.flights.retain(|flight| !flight.over(now));
         }
@@ -462,6 +492,27 @@ fn read_line(line: &str, s: &mut Scene) {
                 on_top: f[2] == "1",
                 svg: f[3].into(),
             });
+        }
+        "q" if f.len() >= 4 => {
+            if let [wide, high, influence, bright, on_top] = numbers(f[2])[..] {
+                s.sheets.push(Sheet {
+                    placed: placed(f[1]),
+                    size: [wide, high],
+                    shown: [influence, bright],
+                    on_top: on_top == 1.,
+                    svg: f[3].into(),
+                });
+            }
+        }
+        "h" if f.len() >= 5 => {
+            if let (Ok(fill), Ok(line)) = (numbers(f[2]).try_into(), numbers(f[3]).try_into()) {
+                s.lit.push(Lit {
+                    behind: f[1] == "1",
+                    fill,
+                    line,
+                    parts: f[4].split(' ').map(String::from).collect(),
+                });
+            }
         }
         "C" => {
             let n = numbers(f[1]);
@@ -538,6 +589,7 @@ fn read_line(line: &str, s: &mut Scene) {
                         .get(14)
                         .filter(|v| !v.is_empty())
                         .map(|v| three(&numbers(v))),
+                    shown: None,
                 },
             );
         }
@@ -563,6 +615,7 @@ fn read_line(line: &str, s: &mut Scene) {
                 casts: f[7] != "0",
                 mirrors: 0.,
                 paint: None,
+                shown: None,
             };
             let bones = f[9]
                 .split(',')
@@ -644,6 +697,20 @@ mod tests {
         let one = made(&["M", "made|2", &worn, "like|1", "100 1 100"]);
         let up = one.corners[0].up;
         assert!((up - Vec3::new(10., 1., 0.).normalize()).length() < 1e-5);
+    }
+
+    /// Whatever is told anew with each look is gone with the next one.
+    #[test]
+    fn screens_and_highlights_last_for_one_look() {
+        let mut s = Scene::default();
+        read_line("q\t1 2 3 1 0 0 0 1 0\t4 2 0 1.5 1\t<svg/>", &mut s);
+        read_line("h\t1\t1 0 0 0.5\t1 1 1 0\t7 12", &mut s);
+        assert_eq!(s.sheets[0].size, [4., 2.]);
+        assert_eq!(s.sheets[0].shown, [0., 1.5]);
+        assert!(s.sheets[0].on_top && s.lit[0].behind);
+        assert_eq!(s.lit[0].parts, ["7", "12"]);
+        read_line("T\t2.00\t", &mut s);
+        assert!(s.sheets.is_empty() && s.lit.is_empty());
     }
 
     #[test]

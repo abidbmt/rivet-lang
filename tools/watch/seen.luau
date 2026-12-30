@@ -253,6 +253,50 @@ return function(S, sides)
 		last.at, last.now = at, now
 	end
 
+	-- A picture (`Decal`) or a screen (`SurfaceGui`) on one side of a block, as somebody before that side sees it: its right,
+	-- its upper edge, how wide and high it is, and how far the side is from the middle. On top and below its upper edge lies
+	-- toward `z`, as with our own materials, which was read off plates.
+	local X, Y, Z = vector.create(1, 0, 0), vector.create(0, 1, 0), vector.create(0, 0, 1)
+	local SIDES = {
+		Front = { -X, Y, -Z }, Back = { X, Y, Z }, Right = { -Z, Y, X }, Left = { Z, Y, -X }, Top = { -X, Z, Y }, Bottom = { X, Z, -Y },
+	}
+	local function on_side(up, r, off: number)
+		local at, size = up.props.CFrame, up.props.Size or vector.create(4, 1, 2)
+		if at == nil then
+			return nil
+		end
+		local side = SIDES[if r.props.Face then r.props.Face.Name else "Front"]
+		local function along(way): number
+			return math.abs(vector.dot(way, size))
+		end
+		local middle = side[3] * (along(side[3]) / 2 + off)
+		return at * S.CFrame.fromMatrix(middle, side[1], side[2], side[3]), along(side[1]), along(side[2])
+	end
+	local function is_block(up): boolean
+		return up.class.name == "Part" and (up.props.Shape == nil or up.props.Shape.Name == "Block") and mesh_under(up) == nil
+	end
+
+	-- A mark lies flat on its block, which itself often isn't seen.
+	local function mark(i, r, now: number)
+		local up = rec[r.parent]
+		local picture = string.match(tostring(r.props.Texture or r.props.TextureContent or r.props.ColorMapContent or ""), "%d+$")
+		local clear = 1 - (1 - (r.props.Transparency or 0)) * (1 - (r.props.LocalTransparencyModifier or 0))
+		if picture == nil or clear >= 0.99 then
+			return
+		end
+		local at, wide, high = on_side(up, r, 0.002)
+		if at == nil then
+			return
+		end
+		local said = table.concat({ placed(at), string.format("%.4f %.4f 0.0010", wide, high), tinted(r.props.Color3 or S.Color3.new(1, 1, 1)),
+			string.format("%.2f", clear), "Sheet", "", "Plastic", (string.gsub(tostring(r.props.Name), "%s", " ")), "0", "", by_number(`{picture}\t\t\t`) }, "\t")
+		if was[i] == nil or was[i].said ~= said then
+			was[i] = { said = said }
+			say("+", id_of(i), said)
+		end
+		was[i].now = now
+	end
+
 	local function where_point(i)
 		local r = rec[i]
 		if r == nil or r.parent == nil then
@@ -359,7 +403,7 @@ return function(S, sides)
 		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i), worn_over)
 	end
 
-	local billboards, flies, ribbons = {}, {}, {}
+	local billboards, sheets, lit_up, flies, ribbons = {}, {}, {}, {}, {}
 
 	local function world(top, now: number, eye)
 		local function walk(list)
@@ -383,6 +427,12 @@ return function(S, sides)
 						local q = base.Position
 						say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0")
 					end
+				elseif c.name == "Decal" and is_a(rec[r.parent].class, "BasePart") and is_block(rec[r.parent]) then
+					mark(i, r, now)
+				elseif c.name == "SurfaceGui" then
+					table.insert(sheets, i)
+				elseif c.name == "Highlight" and r.props.Enabled ~= false then
+					table.insert(lit_up, i)
 				elseif c.name == "Beam" and r.props.Enabled ~= false or c.name == "Trail" then
 					table.insert(ribbons, i)
 				elseif c.name == "BillboardGui" then
@@ -486,6 +536,8 @@ return function(S, sides)
 				end
 			elseif r.class.name == "BillboardGui" then
 				table.insert(billboards, i)
+			elseif r.class.name == "SurfaceGui" then
+				table.insert(sheets, i)
 			end
 		end
 		table.sort(tops, function(a, b)
@@ -551,6 +603,68 @@ return function(S, sides)
 					say("B", string.format("%.0f %.0f %d %d %.1f", left, top, w, h, depth), if r.props.AlwaysOnTop then 1 else 0, picture)
 				end
 			end
+		end
+	end
+
+	-- The block that a screen lies on, if it is seen.
+	local function under(r)
+		local to = r.props.Adornee
+		local up = rec[if to == nil or to == NIL then r.parent else to]
+		return if up ~= nil and is_a(up.class, "BasePart") and is_block(up) and r.props.Enabled ~= false then up else nil
+	end
+
+	-- The screens on things (q): where each lies, how wide and high it is, how much of the light counts, and its picture.
+	local function screens(side, said)
+		local eye = camera_of(side).CFrame
+		for _, i in sheets do
+			local r = rec[i]
+			local up = under(r)
+			local at, wide, high
+			if up ~= nil then
+				at, wide, high = on_side(up, r, 0.004 + (r.props.ZOffset or 0) * 0.001)
+			end
+			if at == nil or vector.dot(eye.Position - at.Position, -at.LookVector) <= 0 or vector.magnitude(eye.Position - at.Position) > math.min(SEEN, if (r.props.MaxDistance or 0) > 0 then r.props.MaxDistance else SEEN) then
+				continue
+			end
+			local size = r.props.CanvasSize or S.Vector2.new(800, 600)
+			if r.props.SizingMode and r.props.SizingMode.Name == "PixelsPerStud" then
+				size = S.Vector2.new(wide, high) * (r.props.PixelsPerStud or 50)
+			end
+			local w, h = math.clamp(math.round(size.X), 1, 4096), math.clamp(math.round(size.Y), 1, 4096)
+			local laid = try(`the screen {r.props.Name}`, layout.lay, i, { size = S.Vector2.new(w, h), insets = { 0, 0, 0, 0 } })
+			local picture = laid and try("its picture", function()
+				return svg(shown.draw(laid, { w = w, h = h, insets = { 0, 0, 0, 0 } }, {}, {}))
+			end)
+			if picture ~= nil then
+				say("q", placed(at), string.format("%.4f %.4f %.3f %.3f %d", wide, high, r.props.LightInfluence or 1, r.props.Brightness or 1, if r.props.AlwaysOnTop then 1 else 0), picture)
+			end
+		end
+	end
+
+	-- What a `Highlight` lights up (h): its parts, how they are filled and lined, and whether what stands before them hides it.
+	local function highlights()
+		for _, i in lit_up do
+			local p = rec[i].props
+			local fill, line = p.FillTransparency or 0.5, p.OutlineTransparency or 0
+			local to = p.Adornee
+			if to == nil or to == NIL then
+				to = rec[i].parent
+			end
+			if rec[to] == nil or fill >= 0.99 and line >= 0.99 then
+				continue
+			end
+			local parts = {}
+			local function walk(k)
+				if is_a(rec[k].class, "BasePart") then
+					table.insert(parts, tostring(id_of(k)))
+				end
+				for _, kid in rec[k].kids do
+					walk(kid)
+				end
+			end
+			walk(to)
+			say("h", if p.DepthMode and p.DepthMode.Name == "Occluded" then 1 else 0, `{tinted(p.FillColor or S.Color3.new(1, 0, 0))} {string.format("%.3f", fill)}`,
+				`{tinted(p.OutlineColor or S.Color3.new(1, 1, 1))} {string.format("%.3f", line)}`, table.concat(parts, " "))
 		end
 	end
 
@@ -963,7 +1077,7 @@ return function(S, sides)
 	-- What has a picture in Roblox and none in ours was left out without a word: crypt's outlines, bullet marks, the screens in
 	-- the F-16. Every class that is met is in one of these two lists, or its name goes into the record (Q), once a run.
 	local DRAWN = {
-		"BasePart", "Bone", "DataModelMesh", "SurfaceAppearance", "Light", "Beam", "Trail", "ParticleEmitter", "BillboardGui", "ScreenGui",
+		"BasePart", "Bone", "DataModelMesh", "SurfaceAppearance", "Light", "Beam", "Trail", "ParticleEmitter", "Highlight", "BillboardGui", "ScreenGui",
 		"Frame", "ScrollingFrame", "CanvasGroup", "TextLabel", "TextButton", "TextBox", "ImageLabel", "ImageButton", "InputActionLabel",
 		"UICorner", "UIGradient", "UIStroke", "UIScale", "Sky", "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "SunRaysEffect",
 	}
@@ -994,7 +1108,9 @@ return function(S, sides)
 		local function walk(list)
 			for _, i in list do
 				local r = rec[i]
-				if kind_of(r.class) ~= "passed over" then
+				-- A mark and a screen are drawn on a block, and not yet on any other shape.
+				local flat = r.class.name == "Decal" and is_block(rec[r.parent]) or r.class.name == "SurfaceGui" and (r.props.Enabled == false or under(r) ~= nil)
+				if flat or kind_of(r.class) ~= "passed over" then
 					walk(r.kids)
 				elseif r.props.Enabled ~= false and r.props.Visible ~= false and (r.props.Transparency or 0) ~= 1 then
 					local one = met[r.class.name] or { count = 0, name = tostring(r.props.Name or r.class.name) }
@@ -1018,6 +1134,8 @@ return function(S, sides)
 
 	local function look(side, now: number)
 		table.clear(billboards)
+		table.clear(sheets)
+		table.clear(lit_up)
 		local camera = camera_of(side)
 		-- A request to the PC may put the camera elsewhere than the game does (`job.py`).
 		local own = camera.CFrame
@@ -1039,6 +1157,8 @@ return function(S, sides)
 		-- Whoever looks from elsewhere looks at the world, and not through what lies over the player's eyes.
 		local said = if S.bare then {} else screen(side)
 		try("the signs", signs, side, said)
+		try("the screens on things", screens, side, said)
+		try("the highlights", highlights)
 		look_for_new()
 		try("the sounds", sounds, side)
 		try("what flies", flown, side, now)
@@ -1077,6 +1197,11 @@ return function(S, sides)
 		end
 		return asked and asked[n]
 	end
+
+	-- The drawer's first picture takes 5 seconds longer than any other, since all pictures and shapes have to come to it. So it
+	-- gets one look early (a), which nobody sees, and makes ready while the game plays on.
+	local WARM = 3 -- seconds
+	local warmed = false
 
 	-- The look of this moment, and which of those that somebody asked for it is.
 	local function written(side, which: number?)
@@ -1122,6 +1247,12 @@ return function(S, sides)
 		end
 		try("the trails", leave, (I.frame() - begun) * I.FRAME)
 		local which = if S.asked then is_asked((I.frame() - begun) // EVERY) else nil
+		if S.asked and which == nil and not warmed and not S.still and (I.frame() - begun) * I.FRAME >= WARM then
+			warmed = true
+			written(side, nil)
+			say("a", string.rep(" ", 4096))
+			return
+		end
 		-- The look before each of them too: so whoever draws knows what moves.
 		if S.asked and which == nil and not is_asked((I.frame() - begun) // EVERY + 1) then
 			say("T", string.format("%.2f", (I.frame() - begun) * I.FRAME), if side.gap then `{side.gap[1]} {side.gap[2]}` else "")

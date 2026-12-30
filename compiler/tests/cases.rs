@@ -1042,7 +1042,7 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("order", 15),
         ("json", 0),
         ("saves", 3),
-        ("worked", 21),
+        ("worked", 23),
         ("types", 67),
         ("called", 31),
         ("texts", 0),
@@ -1084,6 +1084,7 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("tables", 345),
         ("small", 30),
         ("heard", 0),
+        ("turned", 0),
         ("odds", 10),
         ("bent", 10),
         ("rounds", 0),
@@ -1102,6 +1103,8 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("stats", 11),
         ("fields", 7),
         ("strays", 120),
+        ("forgotten", 0),
+        ("learned", 79),
     ];
     let wrong: Vec<String> = std::thread::scope(|threads| {
         let asked: Vec<_> = files

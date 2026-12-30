@@ -110,7 +110,7 @@ return function(S, rec, data, fail, gap, own_sources)
 			r.root = root_in(body)
 		elseif r.class.is.BasePart then
 			humanoids(body, function(h)
-				h.waits = h.waits or setmetatable({}, { __mode = "k" })
+				h.waits = h.waits or S.by_instance()
 				h.waits[i] = not ROOTS[r.props.Name] or nil
 				if not ROOTS[r.props.Name] then
 					return
@@ -259,7 +259,11 @@ return function(S, rec, data, fail, gap, own_sources)
 		end
 		local get, set = S.inside.get, S.inside.set
 		for _, one in all do
-			set(i, r, one[1], grown(get(i, r, one[1]), by ^ one[2]))
+			if one[2] == 0 then
+				S.inside.changed(i, one[1]) -- told of twice
+			else
+				set(i, r, one[1], grown(get(i, r, one[1]), by ^ one[2]))
+			end
 		end
 		if c == "SpecialMesh" and get(i, r, "MeshType") == S.Enum.MeshType.FileMesh then
 			set(i, r, "Scale", get(i, r, "Scale") * by)
