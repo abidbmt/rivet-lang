@@ -277,6 +277,9 @@ struct Ranges {
     back_bends: number = 0
     foot_turns: number = 0
     legs: number = 100
+
+    -- How far the right knee is behind its hip once he is down on it, in centimetres.
+    knee_back: number = -100
 }
 
 -- Around the bone, and across it.
@@ -324,6 +327,10 @@ fn ranged(seconds: number, legs: fn(number) -> WalkHands) -> Ranges {
         let at = |joint: int| pose.joints[joint].Position
         most.legs = math.min(most.legs, between(at(15), at(16), at(19), at(20)))
         most.legs = math.min(most.legs, between(at(14), at(15), at(18), at(19)))
+
+        if tick > RATE {
+            most.knee_back = math.max(most.knee_back, 100 * (at(19) - at(18)).Dot(-pose.joints[1].LookVector) / METRE)
+        }
     }
 
     most
@@ -365,5 +372,11 @@ test("no joint goes further than a real one, and the legs stay out of each other
         expect(most.neck_bends < if string.find(name, "lies") != nil { 84 } else { 55 })
         expect(most.foot_turns < if string.find(name, "knee") != nil or string.find(name, "lies") != nil { 70 } else { 35 })
         expect(most.legs > 1)
+
+        -- The knee that he kneels on stays ahead of him, however steep he looks up.
+        if name == "aims up on the knee" {
+            print("the knee {math.round(most.knee_back)} cm behind the hip")
+            expect(most.knee_back < 0)
+        }
     }
 }

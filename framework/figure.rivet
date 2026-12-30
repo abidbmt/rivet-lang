@@ -189,7 +189,7 @@ pub fn from_eye(body: Stance, goals: Goals, eye: CFrame, aims: number, easy: num
     -- The shoulders lie behind the stock: turned a little to the right, and more with the sight at the eye.
     let pitch = math.deg(near.body.pitch)
     let bend = (10 + 4 * math.min(moves, 1)) * (1 - 0.85 * easy) + math.lerp(35 * hunch(body.how.walking), 45, goals.creeps) * down * (1 - 0.8 * goals.tall) + 14 * runs
-    let nods = pitch * (if pitch > 0 { 0.65 } else { 0.2 * aims * (1 - down) }) + 6 * (1 - down) * math.min(below, 1)
+    let nods = pitch * (if pitch > 0 { 0.65 * (1 - down) } else { 0.2 * aims * (1 - down) }) + 0.9 * down * math.max(pitch - 15, 0) + 6 * (1 - down) * math.min(below, 1)
     goals.chest = yaw * turned(0, 0, near.body.lean * -24) * turned(nods - bend, math.lerp(math.lerp(-8, -17, down), -24, aims) + 11 * runs + 5 * twist * moves, math.lerp(-1, 10 * (1 - math.abs(near.body.lean)), aims))
     goals.shrugs = math.lerp(0.65, 0.95, aims) * stands
     goals.tucks = aims * stands
@@ -211,7 +211,7 @@ fn bowed(pitch: number) -> number {
 -- from the knee: he straightens his back for it, as no neck bends so far. In studs.
 fn stoops(near: Person, aims: number) -> number {
     let kneels = eased(near.body.crouch) * (1 - math.min(near.body.prone * 3, 1))
-    bowed(near.body.pitch) * aims - STRAIGHTENS * smooth(0.6, 0.95, near.body.pitch) * kneels
+    bowed(near.body.pitch) * aims - STRAIGHTENS * smooth(0.25, 0.8, near.body.pitch) * kneels
 }
 
 -- The eye of somebody else, for `from_eye`: `leans` from -1 to 1, and what they bow by.

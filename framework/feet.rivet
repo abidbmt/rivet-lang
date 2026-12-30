@@ -56,6 +56,9 @@ pub struct Foot {
     hinge: Vector3 = Vector3.zero
     ankle: Vector3 = Vector3.zero
 
+    -- How much nearer the foot of the knee is than for one who looks straight ahead, in studs.
+    nearer: number = 0
+
     -- How far its knee is down on the ground, 0 to 1.
     kneels: number = 0
 
@@ -300,8 +303,14 @@ let UPRIGHT_BY = 1.86
 -- How far out the foot goes of one who leans as far as he can, in studs.
 let LEANS_OUT = 1.05
 
--- How much nearer the foot of the knee comes, in studs.
-let COMES_NEARER = 1.1
+-- How much nearer the foot of the knee comes, in studs, and how fast it slides there, in studs a second.
+let COMES_NEARER = 1.75
+let SLIDES = 5
+
+-- The hips go forward under one on the knee who looks up by `pitch`, and the foot has to stay under them.
+fn comes_nearer(pitch: number) -> number {
+    COMES_NEARER * math.clamp((pitch - 0.1) / 0.77, 0, 1)
+}
 
 -- 1 for one as low as the library has him, and less for who kneels higher.
 pub fn hunch(how: Walking) -> number {
@@ -318,7 +327,7 @@ pub fn standing(side: number, down: number, hips: number, spins: number = 0, hun
     -- The middle of the hips on the knee: behind the eyes, as far as the back is bent.
     let middle = CFrame.Angles(0, -hips, 0) * Vector3(0.83 * hips - 0.3 * hunched, 0, 1.94 - UPRIGHT_BY * (1 - hunched))
 
-    let out = CFrame.Angles(0, -hips, 0) * Vector3(side * LEANS_OUT * math.max(leans * side, 0) * (1 - down * (if side < 0 { 1 } else { 0.2 })), 0, if side > 0 { -COMES_NEARER * down * math.clamp((pitch - 0.35) / 0.45, 0, 1) } else { 0 })
+    let out = CFrame.Angles(0, -hips, 0) * Vector3(side * LEANS_OUT * math.max(leans * side, 0) * (1 - down * (if side < 0 { 1 } else { 0.2 })), 0, if side > 0 { -comes_nearer(pitch) * down } else { 0 })
 
     if side < 0 {
         (out + Vector3(-0.5, 0, -0.55 + 0.35 * spins).Lerp(middle + Vector3(-0.5, 0, -2.2).Lerp(TURNS_LEFT, spins), down), 0.05)
@@ -629,12 +638,24 @@ struct Frame[G] {
 
 fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     let Frame(feet, body, field, speed, down, dt, turn) = now
-    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, shorter_way(feet.hips - body.near.body.yaw), feet.spins, hunch(body.how.walking), body.near.body.lean, body.near.body.pitch)
+    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, shorter_way(feet.hips - body.near.body.yaw), feet.spins, hunch(body.how.walking), body.near.body.lean)
 
     -- Who turns on the spot puts a foot where he will stand when it comes down.
     let leads = CFrame.Angles(0, feet.turning * feet.spins * math.clamp(foot.remains, 0.04, 0.16), 0)
     let turn = if feet.stops and feet.known { leads * turn } else { turn }
-    let home = (body.rest?.feet ?? body.feet) + turn * stand
+    let ahead = CFrame.Angles(0, body.near.body.yaw, 0).LookVector
+    let nearer = if foot.side > 0 and feet.kneels { comes_nearer(body.near.body.pitch) * if feet.stops { 1 } else { down } } else { 0 }
+
+    if foot.step >= 0 or not feet.known {
+        foot.nearer = nearer
+    } else if foot.nearer != nearer {
+        -- The foot behind slides along on its toes, and doesn't step.
+        let slides = math.clamp(nearer - foot.nearer, -SLIDES * dt, SLIDES * dt)
+        foot.nearer += slides
+        foot.print = placed(field, foot.print.Position + ahead * slides, foot.print.Rotation, body.feet.Y, Vector3.zero, body.step())
+    }
+
+    let home = (body.rest?.feet ?? body.feet) + turn * stand + ahead * foot.nearer
 
     if not feet.known {
         foot.print = placed(field, home, turn * CFrame.Angles(0, out, 0), body.feet.Y, Vector3.zero, body.step())
