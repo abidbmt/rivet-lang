@@ -297,8 +297,13 @@ fn through_air(c: vec3f, far: f32, way: vec3f) -> vec3f {
     let left = left_of(far);
     return mix(air_light(way, left), c, left);
   }
+  return mix(c, W.fog.rgb, fogged(far));
+}
+
+// How much of what lies so far is hidden in a game's own fog, which there is only without an `Atmosphere`.
+fn fogged(far: f32) -> f32 {
   let deep = clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0);
-  return mix(c, W.fog.rgb, deep / (0.711 + 0.289 * deep));
+  return deep / (0.711 + 0.289 * deep);
 }
 
 fn dice(p: vec2f) -> vec2f {
@@ -463,6 +468,8 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   if (W.air.w > 0.0) {
     let left = left_of(far);
     seen = mix(air_light(-to_eye / far, left) * hides, c, left);
+  } else {
+    seen = mix(c, W.fog.rgb * hides, fogged(far));
   }
   // What only adds is added to the picture's roots, and where its own picture hides little its color counts for less, too:
   // read off the sun on the F-16's sea, whose dark waves stay dark, and off the beams on the crypt's stairs.
