@@ -1159,9 +1159,10 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     for (question, roblox) in read("roblox").lines().filter_map(|l| l.split_once(" =")) {
         let answer = ours.get(question).map_or("(nothing)", |a| a.trim());
         let rounded = headed || ["surface", "games", "casts"].contains(&name);
-        // A processor by ARM gives `0 / 0` the other sign.
+        // A processor by ARM gives `0 / 0` the other sign, and Windows writes it `-nan(ind)`.
+        let no_sign = |s: &str| s.replace("(ind)", "").replace("-nan", "nan");
         let same = same_answer(roblox.trim(), answer, rounded)
-            || elsewhere && roblox.trim().replace("-nan", "nan") == answer.replace("-nan", "nan");
+            || elsewhere && no_sign(roblox.trim()) == no_sign(answer);
         if known.contains(&question) || same {
             continue;
         } else if answer.contains("the stand-in") {
