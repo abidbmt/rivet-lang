@@ -607,7 +607,11 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
     let studio = top.join("studio.sh");
     std::fs::write(
         &studio,
-        format!("#!/bin/sh\necho \"$@\" > '{}'\n", opened.display()),
+        // Moved there whole: a file is there, and empty, before anything is written into it.
+        format!(
+            "#!/bin/sh\necho \"$@\" > '{0}.part'\nmv '{0}.part' '{0}'\n",
+            opened.display()
+        ),
     )
     .unwrap();
     use std::os::unix::fs::PermissionsExt;
