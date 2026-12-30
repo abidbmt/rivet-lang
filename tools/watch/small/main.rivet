@@ -1,0 +1,46 @@
+-- One of each kind of thing that the picture tool writes down, for `python3 tools/watch.py --tries`.
+asset struct Sounds {
+    @id("rbxasset://sounds/action_jump.mp3")
+    jump: Sound
+}
+
+client input struct Keys {
+    @keys(.E, .ButtonX, touch: nil)
+    jump: bool
+
+    @keys(.S, .ButtonB, touch: nil)
+    back: bool
+}
+
+Part(Name: "Floor", Anchored: true, Size: Vector3(100, 1, 100), Parent: workspace)
+let lamp = Part(Name: "Lamp", Anchored: true, Position: Vector3(0, 5, -20), Parent: workspace)
+PointLight(Parent: lamp)
+ParticleEmitter(Parent: lamp)
+Sounds.of(lamp).jump.Play()
+
+BillboardGui(Size: UDim2.fromOffset(100, 40), Parent: lamp) {
+    TextLabel(Text: "a sign", Size: UDim2.fromScale(1, 1))
+}
+
+on Players.PlayerAdded {
+    await task.wait(0.5)
+    print("from here on")
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+    var jumps = 0
+
+    ScreenGui(Name: "Small", Parent: gui) {
+        TextLabel(Text: "jumps: {jumps}", Size: UDim2.fromOffset(200, 40))
+    }
+
+    on Keys.jump.Pressed {
+        jumps += 1
+    }
+
+    on Keys.back.Pressed {
+        jumps -= 1
+    }
+}

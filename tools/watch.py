@@ -271,7 +271,7 @@ return S
         put("server.luau", "\t\t\tS.sides.frame()\n", BEGINS + "\t\t\tS.sides.frame()\n")
         with open("job.luau", "w") as f:
             f.write(f"{asked['eye'] or 'local eye = nil'}\nreturn {{ eye = eye, from = {json.dumps(asked['from'] or None) if asked['from'] else 'nil'}, bare = {str(bool(asked.get('bare'))).lower()}, asked = {luau_list(asked.get('looks'))} }}\n")
-        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nlocal job = require("./job")\nS.eye, S.from, S.bare, S.asked = job.eye, job.from, job.bare, job.asked\n')
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nlocal job = require("./job")\nS.eye, S.from, S.watch_bare, S.asked = job.eye, job.from, job.bare, job.asked\n')
     if os.environ.get("WATCH_STILL"):
         shutil.copy(os.path.join(HERE, "still.luau"), ".")
         put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.still = require("./still")\n')
@@ -281,33 +281,82 @@ return S
         # A flash lives for two or three frames.
         put("seen.luau", "local EVERY = 6 --", f"local EVERY = {1 if alone['name'] == 'flies' else 3} --")
         shutil.copy(os.path.join(HERE, "alone.luau"), ".")
-        put("server.luau", "S.print = roblox_print\n", "S.print = roblox_print\nS.bare = true\n"
+        put("server.luau", "S.print = roblox_print\n", "S.print = roblox_print\nS.watch_bare = true\n"
             f'S.alone = require("./alone")(S, {{ name = {name}, which = {alone["which"]}, count = {alone["count"]}, from = {alone["from"]} }})\n')
     playing = os.environ.get("WATCH_HANDS")
     if playing:
         # A film shows twenty moments a second, each one as the game had it.
         put("seen.luau", "local EVERY = 6 --", "local EVERY = 3 --")
-        shutil.copy(os.path.join(HERE, "hands.luau"), ".")
+        shutil.copy(os.path.join(HERE, "hands.luau"), "watch-hands.luau")
         put("server.luau", "\t\t\tS.sides.frame()\n",
-            '\t\t\tS.hands = S.hands or require("./hands")(S, S.sides)\n\t\t\tS.hands()\n\t\t\tS.sides.frame()\n')
+            '\t\t\tS.watch_hands = S.watch_hands or require("./watch-hands")(S, S.sides)\n\t\t\tS.watch_hands()\n\t\t\tS.sides.frame()\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
     return timed, playing
 
 
+# Each way of watching, by what `change` reads.
+WAYS = {
+    "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".",
+    "WATCH_ALONE": '{"name": "Lamp", "which": 1, "count": 1, "from": 0}',
+    "WATCH_JOB": '{"eye": "local function eye(_, CFrame) return CFrame.new(0, 5, 0) end", "from": "from here on", "bare": true, "looks": [0.5]}',
+}
+
+
+def watch_by(way, value=None):
+    for other in filter(None, WAYS):
+        os.environ.pop(other, None)
+    if way:
+        os.environ[way] = value or WAYS[way]
+
+
+def tries():
+    """`--tries`: a small game with one of each kind of thing, played for two seconds in each way of watching. `--fits`
+    sees only whether the texts are there: on 30 December 2026 two changes that fitted broke every picture together."""
+    global CACHE
+    wrong = []
+    for way in WAYS:
+        with tempfile.TemporaryDirectory() as CACHE:
+            hands = None
+            if way == "WATCH_HANDS":
+                hands = os.path.join(CACHE, "hands")
+                os.mkdir(hands)
+                for n in range(1, 60):
+                    with open(os.path.join(hands, f"{n}.json"), "w") as f:
+                        json.dump([["wait", 0.5], ["press", "E"], ["mouse", 10, 0, 0.1]], f)
+            watch_by(way, hands)
+            folder = copy_of(os.path.join(HERE, "small"), None, 2, way == "WATCH_WALLS")
+            record = folder + ".seen"
+            said = play_it(folder, record)
+            seen = open(record, errors="replace").read().split("\n") if os.path.exists(record) else []
+        words = "\n".join(line for line in seen if line.startswith("W\t"))
+        wants = {
+            "it plays to its end": "ok    watched" in said,
+            "nothing stops while it is written down": not any(line.startswith("!") for line in seen),
+        }
+        if way == "WATCH_BY":
+            wants["times"] = any(line.startswith("w\t") for line in seen)
+        else:
+            for sign, what in {"T": "a look", "+": "a part", "Y": "a light", "f": "particles"}.items():
+                wants[what] = any(line.startswith(sign + "\t") for line in seen)
+            wants["the sign on the lamp"] = "a sign" in words
+            wants["the screen, where one looks through the player's eyes"] = ("jumps: " in words) == (way not in ("WATCH_ALONE", "WATCH_JOB"))
+            wants["a key"] = way != "WATCH_HANDS" or "jumps: 1" in words
+        for what, there in wants.items():
+            if not there:
+                wrong.append(f"{way or 'a film'}: {what}? No.")
+        if not all(wants.values()):
+            wrong += [line for line in seen if line.startswith("!")][:3] + [said[-1500:]]
+    if wrong:
+        sys.exit("tools/watch.py --tries, a small game played in each way of watching:\n" + "\n".join(wrong))
+
+
 def fits():
     """`--fits`: whether every text that this file changes in the test server is still there, in each way of watching.
     The test server's own checks don't run this file, and once it was found broken by whoever wanted a picture."""
-    every = {
-        "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".",
-        "WATCH_ALONE": '{"name": null, "which": 1, "count": 1, "from": 0}', "WATCH_JOB": '{"eye": null, "from": "now"}',
-    }
-    for way, value in every.items():
-        for other in every:
-            os.environ.pop(other, None) if other else None
-        if way:
-            os.environ[way] = value
+    for way in WAYS:
+        watch_by(way)
         with tempfile.TemporaryDirectory() as folder:
             for file in glob.glob(os.path.join(STANDIN, "*.luau")):
                 shutil.copy(file, folder)
@@ -793,6 +842,8 @@ def main():
         luau(sys.argv[2:])
     if sys.argv[1:2] == ["--fits"]:
         return fits()
+    if sys.argv[1:2] == ["--tries"]:
+        return tries()
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game", nargs="?")
     ask.add_argument("--play", help="`first`, `walls`, or a file")

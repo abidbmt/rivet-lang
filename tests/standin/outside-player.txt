@@ -24,7 +24,7 @@ docs_run_service_frames :: render-stepped positive :: the first picture of a tes
 docs_text_channel :: (channel|service)-received true true => \1-received true false :: whether a text of `TextChatMessageProperties` can be written hangs on a setting that no script can read, so it says that it can't say, and their function ends there
 errors :: (error error-level2|xpcall-traceback|traceback-plain|traceback-level) .* => \1 .* :: Studio keeps each function by itself. Here, as on Roblox's servers, a small one is put into the one that calls it, so the lists of callers are shorter
 float_flush :: path :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
-gui_layout_text :: (.*(?:bounds|size|card)) .* => \1 .* :: a letter's width is known to about 3 in 100 (`tests/screens/letters.py`), and where a line ends hangs on it
+gui_layout_text :: (.*(?:bounds|size|card)) .* => \1 .* :: recorded at a device scale of 1.5, as `text_legacy_wrap` is
 humanoid_move_to :: (reach|step|clock) .* => \1 .* :: nobody walks on a test player's side, and a run says beforehand that `MoveToFinished` never comes there
 logservice :: (.*);Instance\),(.*) => \1;nil\),\2 :: the third thing that `ScriptContext.Error` gives is the script, and a test's program isn't in the game's tree
 logservice :: print-and-warns :: their question prints by Roblox's own `print`. Ours is put in its place, so that its answers don't lie in the log
@@ -35,7 +35,7 @@ studio_float_flush ::  :: numbers under 1e-38, which a player's Windows keeps, a
 studio_place_web_answers :: unpublished :: a test's place has a number, as every one that is played
 studio_terrain_surface :: flat at once :: a player's machine finds the ground that its own script laid only a frame later. Here the server lays the ground
 studio_text_chat_legacy :: display-system-message(-no-metadata)? error .* => display-system-message.* ok Instance :: their place had the old chat. Ours has the new one, and with the old one it says that it can't say
-text_face_load :: SourceSans label: 114 54 fits true => SourceSans label: 116 54 fits true :: a letter's width is known to about 3 in 100 (`tests/screens/letters.py`)
+text_face_load :: SourceSans label: 114 54 fits true => SourceSans label: 116 54 fits true :: recorded at a device scale of 1.5, as `text_legacy_wrap` is
 text_legacy_wrap :: (Legacy .* wide): .* => \1: .* :: recorded on a screen with a device scale of 1.5: letters stand on whole dots of it, two thirds of a pixel. A test player's screen has a scale of 1
 text_wrap_bounds :: (clips .*): .* => \1: .* :: recorded at a device scale of 1.5, as `text_legacy_wrap` is
 topbar_gamepad :: (.*) (TopbarInset|GetInsetArea) .* => \1 \2 .* :: another machine: a gamepad, and a screen of 800 by 600

@@ -182,7 +182,7 @@ for i, gui in trees do
 		objects += 1
 		local p, s = x.AbsolutePosition, x.AbsoluteSize
 		local far = math.max(math.abs(p.X - at.x), math.abs(p.Y - at.y), math.abs(s.X - at.w), math.abs(s.Y - at.h))
-		-- A text's width is known to about 3 in 100, and what hangs on it no better.
+		-- What hangs on a width of text is a pixel or two off now and then: letters that stand beside certain others move.
 		if far > 4 then
 			wrong += 1
 			table.insert(bad, `{path(x)}: Roblox {p.X // 0.1 / 10},{p.Y // 0.1 / 10} {s.X // 0.1 / 10}x{s.Y // 0.1 / 10}, here {at.x // 0.1 / 10},{at.y // 0.1 / 10} {at.w // 0.1 / 10}x{at.h // 0.1 / 10}`)

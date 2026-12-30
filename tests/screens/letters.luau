@@ -27,16 +27,21 @@ for c = 0x410, 0x44F do
 	table.insert(more, utf8.char(c))
 end
 
+-- A space at a text's end doesn't count, so it is asked between two bars. A letter alone: Garamond joins two of `a`
+-- into one narrower sign.
+local function whole_wide(letter: string, font: Enum.Font, size: number): number
+	return math.round(
+		if letter == " " then (TextService:GetTextSize("|" .. string.rep(letter, 20) .. "|", size, font, ANY).X
+			- TextService:GetTextSize("||", size, font, ANY).X) / 20
+			else TextService:GetTextSize(letter, size, font, ANY).X
+	)
+end
+
 local function wide(letter: string, font: Enum.Font): number
 	local low, high = 0, 10
 
 	for _, size in SIZES do
-		-- A space at a text's end doesn't count, so it is asked between two bars. A letter alone: Garamond joins two of `a`
-		-- into one narrower sign.
-		local w = if letter == " " then (TextService:GetTextSize("|" .. string.rep(letter, 20) .. "|", size, font, ANY).X
-			- TextService:GetTextSize("||", size, font, ANY).X) / 20
-			else TextService:GetTextSize(letter, size, font, ANY).X
-		local whole = math.round(w)
+		local whole = whole_wide(letter, font, size)
 		low = math.max(low, (whole - 1) / size)
 		high = math.min(high, whole / size)
 	end
@@ -56,6 +61,30 @@ for _, font in Enum.Font:GetEnumItems() do
 	end
 
 	print("font", font.Name, table.concat(out, " "))
+	-- A font is drawn to look well at each size, so some letters are a pixel narrower or wider there than their share.
+	local sizes = {}
+
+	for size = 5, 60 do
+		local less, wider = "", ""
+
+		for n, letter in plain do
+			local off = whole_wide(letter, font, size) - math.ceil(out[n] * size / 10000 - 0.1)
+
+			if off < 0 then
+				less ..= letter
+			elseif off > 0 then
+				wider ..= letter
+			end
+
+			if math.abs(off) > 1 then
+				print("far", font.Name, size, letter, off)
+			end
+		end
+
+		table.insert(sizes, { less, wider })
+	end
+
+	print("sizes", font.Name, game:GetService("HttpService"):JSONEncode(sizes))
 	task.wait()
 end
 
