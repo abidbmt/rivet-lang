@@ -184,7 +184,7 @@ pub fn eye_of(body: Stance, leans: number, bow: Vector3) -> CFrame {
     let near = body.near
     let speed = flat_speed(near)
     let lower = RUNS_LOW * smooth(1.5, 4, speed) * (1 - eased(near.body.crouch))
-    let bob = Vector3(0, (rise_at(near.body.stride + body.ahead, speed, near.body.aside()) - lower) * METRE, 0)
+    let bob = Vector3(0, (rise_at(near.body.stride + body.ahead, speed, near.body.aside()) - lower) * METRE * (1 - math.min(near.body.prone * 3, 1)), 0)
     let at = near.body.eye(body.feet, leans, body.how.walking) + bob + CFrame.Angles(0, near.body.yaw, 0) * bow
     CFrame(at) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(-leans * body.how.walking.lean_tilt))
 }
@@ -348,6 +348,7 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
 
     -- The shoulder goes along with a hand that reaches far, and up with the stock.
     let reach = hand.Position - rest
+    var bears = bears
     let far = math.max(reach.Magnitude - (UPPER_ARM + FOREARM) * 0.86, 0)
     var shoulder = rest + reach.Unit * math.min(far * 1.25, SHOULDER_GIVES) + (planted?.ahead ?? Vector3.zero) + chest.VectorToWorldSpace(Vector3(-0.1, 0.22, -0.12) * shrugs) + chest.UpVector * 0.10
 
@@ -360,6 +361,8 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
 
     -- Who lies still stands on both elbows, and the shoulder comes as near to the hand as that takes.
     if let low = rests {
+        -- A hand right under the shoulder has its elbow anywhere.
+        bears *= eased(((hand.Position - shoulder) * Vector3(1, 0, 1)).Magnitude / 1.1 - 0.25)
         let (_, apart) = stands_at(shoulder, hand.Position, low, side)
         let way = (hand.Position - shoulder) * Vector3(1, 0, 1)
         shoulder += way.Unit * (math.clamp(apart, 0, SHOULDER_BEARS) * bears)
@@ -874,6 +877,9 @@ let ROCKS = 12
 let ROCKS_BACK = 2.5
 let ROCKS_MOST = 0.16
 
+-- And the share of it for who kneels or stands: the hips give more slowly than the arms.
+let ROCKS_UP = 0.45
+
 -- What shots and hits do for a moment.
 fn shaken(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
     figure.hit = settled(figure.hit, 11, 0.55, Vector3.zero, dt)
@@ -919,7 +925,7 @@ fn shaken(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
         figure.shot = nil
         shift_gun(goals, goals.gun * CFrame(EYE) * figure.line * CFrame(-EYE))
         kick.speed += Vector3(math.lerp(1.3, 2.6, lies), 0.2, math.lerp(5.5, 4, lies))
-        figure.rocks.speed += Vector3(0, 0, ROCKS_BACK * lies)
+        figure.rocks.speed += Vector3(0, 0, ROCKS_BACK * math.lerp(ROCKS_UP, 1, lies))
         return
     }
 
@@ -1285,8 +1291,22 @@ fn hold_up[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number)
 
         let free = laid_on(free_hand(eye, near.body, hold, body.how, over.feet), field, near.body, over.feet)
         goals.left = goals.left.Lerp(free.at, free.by)
+
+        if near.body.prone > 0.2 and not (near.arms.grip is .Ready) {
+            over_earth(figure, goals, over.feet.Y)
+        }
+
         ease(figure, goals, does(near, grasp != nil), dt)
     }
+}
+
+-- Who lies has the pouches under the chest, in the earth: the hand and the magazine in it go along over the ground.
+fn over_earth(figure: Drawn, goals: Goals, ground: number) {
+    let low = math.min(goals.left.Position.Y, (goals.left * Vector3(0, -0.5, 0)).Y) - ground
+    let lift = Vector3(0, math.log(1 + math.exp((0.22 - low) * 12)) / 12, 0)
+    let held = math.clamp(figure.pose.magazine.Position.Magnitude / 0.4, 0, 1)
+    goals.left += lift
+    figure.pose.magazine += goals.gun.VectorToObjectSpace(lift * held)
 }
 
 -- Shot down: from the pose that is there to where the server says the body lies.

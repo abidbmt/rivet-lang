@@ -552,7 +552,12 @@ fn over_edge[G: Ground](body: Walker, ground: G, hands: WalkHands, lean: number,
         return high
     }
 
-    if (edge_high(body, ground, math.max(climbs, 0), lean, 0.04, how) ?? 9) > most { 0 } else { nil }
+    if (edge_high(body, ground, math.max(climbs, 0), lean, 0.04, how) ?? 9) > most {
+        return 0
+    }
+
+    -- Close behind it, who looks a little too steeply down stands up for it all the same.
+    if high <= most + 0.3 { stands } else { nil }
 }
 
 -- The crouch that has the eye so high over the feet, in metres: `eased` the other way round.

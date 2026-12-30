@@ -63,13 +63,24 @@ fn in_wall[G: Ground](ground: G, at: Vector3, round: number, feet: Vector3) -> b
     ground.blocked(at, round, feet.Y + OVER, feet.Y + OVER + 0.1)
 }
 
--- How far it is free from `from` to `to`, 0 to 1. Halved six times, so that it comes without a jump.
+-- How far it is free from `from` to `to`, 0 to 1: by places a stud apart, or a leg would be behind a thin wall. Then halved
+-- six times, so that it comes without a jump.
 fn clear_to[G: Ground](ground: G, from: Vector3, to: Vector3, round: number, feet: Vector3) -> number {
-    if not in_wall(ground, to, round, feet) {
-        return 1
+    let steps = math.ceil((to - from).Magnitude)
+    var (free, wall) = (0.0, 2.0)
+
+    for step in 1..steps {
+        if in_wall(ground, from.Lerp(to, step / steps), round, feet) {
+            wall = step / steps
+            break
+        }
+
+        free = step / steps
     }
 
-    var (free, wall) = (0.0, 1.0)
+    if wall > 1 {
+        return 1
+    }
 
     for _ in 1..6 {
         let middle = (free + wall) / 2
@@ -154,14 +165,13 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
     let hip_at = hip.Lerp(body.feet - ahead * HIPS_BEHIND + out * THIGH_AT.X, on_elbows)
     let wants = hip_at - ahead * (straight * 0.975 - up) + out * wide + right_of(along) * (crawl.aside * goes)
 
-    -- At a wall the leg comes in beside the other one, and if that isn't enough, he draws it up.
+    -- With a wall behind he draws the leg up as far as it takes, and at one beside him it comes in beside the other leg. In
+    -- this order, or the foot would leap from the one to the other.
     let beside = wants - out * (wide + 0.12)
-    let comes_in = clear_to(ground, beside, wants, LEG_ROUND, body.feet)
-
-    let lies = if comes_in > 0 { beside.Lerp(wants, comes_in) } else {
-        let near_hip = beside + ahead * (straight * 0.6)
-        near_hip.Lerp(beside, clear_to(ground, near_hip, beside, LEG_ROUND, body.feet))
-    }
+    let near_hip = beside + ahead * (straight * 0.6)
+    let drawn = near_hip.Lerp(beside, clear_to(ground, near_hip, beside, LEG_ROUND, body.feet))
+    let outside = drawn + out * (wide + 0.12)
+    let lies = drawn.Lerp(outside, clear_to(ground, drawn, outside, LEG_ROUND, body.feet))
 
     let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * on_elbows, lies.Z)
 

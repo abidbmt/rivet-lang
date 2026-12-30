@@ -779,8 +779,10 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
             foot.looked = t > 0.8
         }
 
-        turn_foot(foot, math.rad(curve(swing.pitch, t)), 60, dt)
-        foot.lift = math.lerp(curve(swing.lift, t) * METRE, foot.lift, math.exp(-50 * dt))
+        -- It comes off the ground slowly at first, or the heel would be up by 6 centimetres in one frame.
+        let quick = math.clamp(t / 0.25, 0, 1)
+        turn_foot(foot, math.rad(curve(swing.pitch, t)), math.lerp(9, 60, quick), dt)
+        foot.lift = math.lerp(curve(swing.lift, t) * METRE, foot.lift, math.exp(-math.lerp(9, 50, quick) * dt))
     } else {
         let rest = if foot.side > 0 { -1.3 * down } else { 0 }
         turn_foot(foot, rest, 14, dt)
