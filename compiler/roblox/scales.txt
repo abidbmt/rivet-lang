@@ -1,87 +1,88 @@
--- Roblox 0.751.0.7511605: what grows with its model (`Model:ScaleTo`), and by which power, asked of a server by
--- tools/roblox-values.py; do not edit. Of a CFrame it is the place, and of a UDim2 the share.
+-- Roblox 0.753.0.7530003: what grows with its model (`Model:ScaleTo`), and by which power, asked of a server by
+-- tools/roblox-values.py; do not edit. Of a CFrame it is the place, and of a UDim2 the share. They stand in the order
+-- in which `Changed` tells of them, and what it tells of twice has a 0 behind it.
 Accessory: AttachmentPoint 1
 Accoutrement: AttachmentPoint 1
-AirController: BalanceMaxTorque 3 LinearImpulse 1 MoveMaxForce 3 TurnMaxTorque 3
+AirController: TurnMaxTorque 3 BalanceMaxTorque 3 LinearImpulse 1 MoveMaxForce 3
 AlignOrientation: MaxTorque 3
-AlignPosition: MaxAxesForce 3 MaxForce 3 MaxVelocity 1
+AlignPosition: MaxForce 3 MaxAxesForce 3 MaxVelocity 1
 AngularVelocity: MaxTorque 3
 AnimationConstraint: MaxForce 3 MaxTorque 3 Transform 1
 Attachment: CFrame 1
-BallSocketConstraint: MaxFrictionTorque 3 Radius 1
+BallSocketConstraint: Radius 1 MaxFrictionTorque 3
 Beam: CurveSize0 1 CurveSize1 1 Width0 1 Width1 1
-BillboardGui: DistanceStep 1 MaxDistance 1 Size 1 StudsOffset 1 StudsOffsetWorldSpace 1
+BillboardGui: DistanceStep 1 MaxDistance 1 StudsOffset 1 StudsOffsetWorldSpace 1 Size 1
 BlockMesh: Offset 1
 BodyAngularVelocity: MaxTorque 3 P 2
 BodyForce: Force 3
-BodyGyro: D 2.5 MaxTorque 3 P 2
-BodyPosition: D 2.5 MaxForce 3 P 2
-BodyThrust: Force 3 Location 1
-BodyVelocity: MaxForce 3 P 2 Velocity 1
+BodyGyro: MaxTorque 3 P 2 D 2.5
+BodyPosition: MaxForce 3 P 2 D 2.5
+BodyThrust: Location 1 Force 3
+BodyVelocity: Velocity 1 MaxForce 3 P 2
 Bone: CFrame 1
-ClickDetector: MaxActivationDistance 1
+ClickDetector: MaxActivationDistance 1 MaxActivationDistance 0
 ClimbController: BalanceMaxTorque 3 MoveMaxForce 3
 ControllerManager: BaseMoveSpeed 1
 ControllerPartSensor: SearchDistance 1
-CornerWedgePart: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+CornerWedgePart: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 CylinderMesh: Offset 1
-CylindricalConstraint: LowerLimit 1 MotorMaxForce 3 MotorMaxTorque 3 ServoMaxForce 3 ServoMaxTorque 3 Size 1 Speed 1 TargetPosition 1 UpperLimit 1 Velocity 1
+CylindricalConstraint: Size 1 LowerLimit 1 UpperLimit 1 MotorMaxForce 3 Velocity 1 ServoMaxForce 3 Speed 1 TargetPosition 1 MotorMaxTorque 3 ServoMaxTorque 3
 Dialog: TriggerOffset 1
-DigitsRigDescription: Index1TposeAdjustment 1 Index2TposeAdjustment 1 Index3TposeAdjustment 1 IndexRange 1 Middle1TposeAdjustment 1 Middle2TposeAdjustment 1 Middle3TposeAdjustment 1 MiddleRange 1 Pinky1TposeAdjustment 1 Pinky2TposeAdjustment 1 Pinky3TposeAdjustment 1 PinkyRange 1 Ring1TposeAdjustment 1 Ring2TposeAdjustment 1 Ring3TposeAdjustment 1 RingRange 1 Thumb1TposeAdjustment 1 Thumb2TposeAdjustment 1 Thumb3TposeAdjustment 1 ThumbRange 1
-DragDetector: DragFrame 1 MaxActivationDistance 1 MaxDragTranslation 1 MinDragTranslation 1
+DigitsRigDescription: Thumb1TposeAdjustment 1 Thumb2TposeAdjustment 1 Thumb3TposeAdjustment 1 Index1TposeAdjustment 1 Index2TposeAdjustment 1 Index3TposeAdjustment 1 Middle1TposeAdjustment 1 Middle2TposeAdjustment 1 Middle3TposeAdjustment 1 Ring1TposeAdjustment 1 Ring2TposeAdjustment 1 Ring3TposeAdjustment 1 Pinky1TposeAdjustment 1 Pinky2TposeAdjustment 1 Pinky3TposeAdjustment 1 ThumbRange 1 IndexRange 1 MiddleRange 1 RingRange 1 PinkyRange 1
+DragDetector: MaxActivationDistance 1 MaxActivationDistance 0 MinDragTranslation 1 MaxDragTranslation 1 DragFrame 1
 Explosion: BlastPressure 2 BlastRadius 1
 FileMesh: Offset 1 Scale 1
 Fire: Heat 1 Size 1
 Flag: Grip 1
-FlagStand: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+FlagStand: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 Glue: C0 1 C1 1
 GroundController: BalanceMaxTorque 3 GroundOffset 1 StandForce 3 StandSpeed 1
 Hat: AttachmentPoint 1
-HingeConstraint: MotorMaxTorque 3 Radius 1 ServoMaxTorque 3
-Humanoid: CameraOffset 1 HealthDisplayDistance 1 HipHeight 1 JumpHeight 1 JumpPower 0.5 NameDisplayDistance 1 WalkSpeed 1
-HumanoidRigDescription: ChestTposeAdjustment 1 HeadBaseTposeAdjustment 1 LeftAnkleTposeAdjustment 1 LeftClavicleTposeAdjustment 1 LeftElbowTposeAdjustment 1 LeftHipTposeAdjustment 1 LeftKneeTposeAdjustment 1 LeftShoulderTposeAdjustment 1 LeftToeBaseTposeAdjustment 1 LeftWristTposeAdjustment 1 NeckTposeAdjustment 1 OriginOffset 1 RightAnkleTposeAdjustment 1 RightClavicleTposeAdjustment 1 RightElbowTposeAdjustment 1 RightHipTposeAdjustment 1 RightKneeTposeAdjustment 1 RightShoulderTposeAdjustment 1 RightToeBaseTposeAdjustment 1 RightWristTposeAdjustment 1 RootTposeAdjustment 1 SpineTposeAdjustment 1 WaistTposeAdjustment 1
+HingeConstraint: Radius 1 MotorMaxTorque 3 ServoMaxTorque 3
+Humanoid: HipHeight 1 WalkSpeed 1 JumpPower 0.5 JumpHeight 1 NameDisplayDistance 1 HealthDisplayDistance 1 CameraOffset 1
+HumanoidRigDescription: RootTposeAdjustment 1 WaistTposeAdjustment 1 SpineTposeAdjustment 1 ChestTposeAdjustment 1 NeckTposeAdjustment 1 HeadBaseTposeAdjustment 1 LeftClavicleTposeAdjustment 1 LeftShoulderTposeAdjustment 1 LeftElbowTposeAdjustment 1 LeftWristTposeAdjustment 1 RightClavicleTposeAdjustment 1 RightShoulderTposeAdjustment 1 RightElbowTposeAdjustment 1 RightWristTposeAdjustment 1 LeftHipTposeAdjustment 1 LeftKneeTposeAdjustment 1 LeftAnkleTposeAdjustment 1 LeftToeBaseTposeAdjustment 1 RightHipTposeAdjustment 1 RightKneeTposeAdjustment 1 RightAnkleTposeAdjustment 1 RightToeBaseTposeAdjustment 1
 IKControl: EndEffectorOffset 1 Offset 1
-IntersectOperation: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+IntersectOperation: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 LineForce: Magnitude 1 MaxForce 3
-LinearVelocity: LineVelocity 1 MaxAxesForce 3 MaxForce 3 MaxPlanarAxesForce 3 PlaneVelocity 1 VectorVelocity 1
+LinearVelocity: MaxForce 3 MaxPlanarAxesForce 3 MaxAxesForce 3 LineVelocity 1 PlaneVelocity 1 VectorVelocity 1
 ManualGlue: C0 1 C1 1
 ManualWeld: C0 1 C1 1
-MeshPart: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+MeshPart: PivotOffset 1 Size 1 AssemblyLinearVelocity 1
 Motor6D: C0 1 C1 1
 Motor: C0 1 C1 1
-NegateOperation: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
-Part: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
-PartOperation: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
-ParticleEmitter: Acceleration 1 Size 1 Speed 1
-PrismaticConstraint: LowerLimit 1 MotorMaxForce 3 ServoMaxForce 3 Size 1 Speed 1 TargetPosition 1 UpperLimit 1 Velocity 1
+NegateOperation: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
+Part: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
+PartOperation: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
+ParticleEmitter: Speed 1 Acceleration 1 Size 1
+PrismaticConstraint: Size 1 LowerLimit 1 UpperLimit 1 MotorMaxForce 3 Velocity 1 ServoMaxForce 3 Speed 1 TargetPosition 1
 ProceduralModel: Size 1
 ProximityPrompt: MaxActivationDistance 1
-RocketPropulsion: MaxSpeed 1 MaxThrust 3 MaxTorque 3 ThrustD 2.5 ThrustP 2 TurnD 2.5 TurnP 2
+RocketPropulsion: MaxSpeed 1 MaxThrust 3 ThrustP 2 ThrustD 2.5 TurnP 2 TurnD 2.5 MaxTorque 3
 RodConstraint: Length 1 Thickness 1
-RopeConstraint: Length 1 Thickness 1 WinchForce 3 WinchSpeed 1 WinchTarget 1
+RopeConstraint: Thickness 1 Length 1 WinchForce 3 WinchSpeed 1 WinchTarget 1
 Rotate: C0 1 C1 1
 RotateP: C0 1 C1 1
 RotateV: C0 1 C1 1
-Seat: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
-SkateboardPlatform: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+Seat: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
+SkateboardPlatform: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 Smoke: RiseVelocity 1 Size 1
 Snap: C0 1 C1 1
-Sound: RollOffMaxDistance 1 RollOffMinDistance 1
-SpawnLocation: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+Sound: RollOffMinDistance 1 RollOffMaxDistance 1
+SpawnLocation: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 SpecialMesh: Offset 1
-SpringConstraint: Damping 2.5 FreeLength 1 MaxForce 3 MaxLength 1 MinLength 1 Radius 1 Stiffness 2 Thickness 1
+SpringConstraint: Radius 1 Thickness 1 MaxLength 1 MinLength 1 Damping 2.5 FreeLength 1 MaxForce 3 Stiffness 2
 SurfaceGui: PixelsPerStud -1
 SwimController: PitchMaxTorque 3 RollMaxTorque 3
 Texture: OffsetStudsU 1 OffsetStudsV 1 StudsPerTileU 1 StudsPerTileV 1
 Tool: Grip 1
 Torque: Torque 3
-TorsionSpringConstraint: Damping 2.5 MaxTorque 3 Radius 1 Stiffness 2
+TorsionSpringConstraint: Radius 1 Damping 2.5 MaxTorque 3 Stiffness 2
 Trail: MaxLength 1 MinLength 1
-TrussPart: AssemblyLinearVelocity 1 PivotOffset 1
-UnionOperation: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+TrussPart: PivotOffset 1 AssemblyLinearVelocity 1
+UnionOperation: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 UniversalConstraint: Radius 1
 VectorForce: Force 3
-VehicleSeat: AssemblyLinearVelocity 1 MaxSpeed 1 PivotOffset 1 Size 1 Torque 3
+VehicleSeat: Size 1 PivotOffset 1 MaxSpeed 1 Torque 3 AssemblyLinearVelocity 1
 VelocityMotor: C0 1 C1 1
-WedgePart: AssemblyLinearVelocity 1 PivotOffset 1 Size 1
+WedgePart: Size 1 PivotOffset 1 AssemblyLinearVelocity 1
 Weld: C0 1 C1 1

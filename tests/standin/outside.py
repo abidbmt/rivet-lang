@@ -3,14 +3,15 @@
 
     python3 tests/standin/outside.py [name ...]
 
-r-engine (https://github.com/anime-vanguards/roblox-engine-emulator) is a Roblox server by others, under the GNU GPL. Its makers wrote 946
+r-engine (https://github.com/anime-vanguards/roblox-engine-emulator) is a Roblox server by others, under the GNU GPL. Its makers wrote 1,047
 files of questions and what Roblox Studio 0.751 answered in December 2026. This fetches them beside, never into this
 repository, runs each on the stand-in (`rivet standin`), and lists each answer that is wrong and has no reason in
 outside.txt. Where Roblox's own server answers otherwise than Studio, outside-server.txt says what, and that counts: a
 test server stands for the server. An answer such as "the stand-in can't say" is honest and only counted; the files
 are run with `--!gaps aloud`, so that one that is caught without a word is seen too. A file stops at the first thing
 that the stand-in says it doesn't have; what comes after it was never asked, and a file that gave no answer at all is
-listed. Exits 1 when a wrong answer has no reason, or a reason has no wrong answer any more.
+listed. Exits 1 when a wrong answer has no reason, or a reason has no wrong answer any more (one that begins with "now
+and then" may have none).
 
 Needs $RIVET (or `rivet`) and the Luau that it names, as `cargo test` does. All of it takes about a minute on four cores.
 """
@@ -24,7 +25,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-COMMIT = "b893c182430e3db635942dbcc95135e61425f9ec"
+COMMIT = "8cc8cd31e2da89ea6656e9e81cf44c2d0c0125a8"
 FROM = os.environ.get("R_ENGINE") or os.path.expanduser(f"~/.cache/rivet-outside/{COMMIT}")
 SAYS_SO = re.compile(r"the stand-in|which is no number")
 GAP = "--gap-- "
@@ -64,8 +65,7 @@ def ask(name, prelude, folder, rivet):
         said, wrong = runs.communicate(timeout=60)
     except subprocess.TimeoutExpired:
         os.killpg(runs.pid, signal.SIGKILL)
-        runs.communicate()
-        return []
+        said, wrong = runs.communicate()
     with open(at[:-5] + ".out", "wb") as f:
         f.write(said + wrong)
     return lines(said.decode("utf-8", "replace"))
@@ -193,8 +193,8 @@ def main():
             total["wrong"] += 1
             at = next((k for k, (x, y) in enumerate(zip(theirs, ours)) if x != y), 0)
             print(f"{name}\n  Roblox:   {theirs[max(0, at - 60):at + 120]}\n  stand-in: {ours[max(0, at - 60):at + 120]}")
-    for k, (name, start, _) in enumerate(reasons):
-        if name in names and k not in used:
+    for k, (name, start, why) in enumerate(reasons):
+        if name in names and k not in used and not why.startswith("now and then: "):
             bad += 1
             print(f"outside.txt gives a reason for nothing: {name} :: {start}")
     print(", ".join(f"{n} {what}" for what, n in total.most_common()))
