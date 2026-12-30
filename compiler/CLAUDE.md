@@ -10,7 +10,7 @@ Only one thread at a time changes the core (`check.rs`, `luau.rs`, `typed.rs`, `
 eval "$(sh ../tools/build-luau.sh)"          # Luau for the tests, once a session
 cargo build --release
 RIVET_CASES=patterns cargo test --test cases # the cases with that in their name
-cargo fmt && cargo clippy --all-targets -- -D warnings
+cargo fmt && cargo clippy --all-targets -- -D warnings   # never with `| tail` behind it: that hides a failure
 cargo test                                   # everything, once, at the end; then only what failed
 python3 ../tools/luau-diff.py beacons        # what this checkout does to a program's Luau, against main
 ```
