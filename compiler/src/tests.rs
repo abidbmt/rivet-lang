@@ -944,10 +944,29 @@ pub fn merge(
 }
 
 /// What Luau printed, out then errors, with its lines ended by `\n`: Luau on
-/// Windows ends them with `\r\n`.
+/// Windows ends them with `\r\n`. An error of the script's ends Luau with 1.
+/// Any other end is Luau's own: what it hadn't printed is lost, and a last
+/// line says so (`DIED`).
 pub fn printed(out: &std::process::Output) -> String {
-    lf(&String::from_utf8_lossy(&out.stdout)) + &lf(&String::from_utf8_lossy(&out.stderr))
+    let said =
+        lf(&String::from_utf8_lossy(&out.stdout)) + &lf(&String::from_utf8_lossy(&out.stderr));
+    if out.status.success() || out.status.code() == Some(1) {
+        return said;
+    }
+    #[cfg(unix)]
+    let killed = std::os::unix::process::ExitStatusExt::signal(&out.status) == Some(9);
+    #[cfg(not(unix))]
+    let killed = false;
+    let why = if killed {
+        ": most often the computer ended it because no memory was left. Run this test by itself"
+    } else {
+        ""
+    };
+    format!("{said}\n{DIED}: {}{why}\n", out.status)
 }
+
+/// How the line begins that says that the Luau program itself came to an end.
+pub const DIED: &str = "Luau itself stopped here";
 
 /// `\r\n` as `\n`.
 pub fn lf(text: &str) -> String {
@@ -1088,6 +1107,9 @@ fn run_each(
         Ok(module.map.translate(&text, &chunk))
     };
     let list = go(&[], false)?;
+    if let Some(died) = list.lines().find(|l| l.starts_with(DIED)) {
+        return Err(died.to_string());
+    }
     let names: Vec<&str> = list.lines().collect();
     let outcomes = crate::cores::on_each(names.len(), |i| {
         if stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
@@ -2643,5 +2665,25 @@ mod pool {
     #[test]
     fn a_few_tests_stay_on_one_server() {
         assert_eq!(Pool::new(vec![2, 0, 1]).take(), [2, 0, 1]);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod ends {
+    use super::*;
+
+    fn after(line: &str) -> String {
+        let out = Command::new("sh").args(["-c", line]).output().unwrap();
+        printed(&out)
+    }
+
+    #[test]
+    fn a_luau_that_was_ended_from_outside_says_so() {
+        let killed = after("echo before; kill -9 $$");
+        assert!(killed.starts_with("before\n"), "{killed}");
+        assert!(killed.contains(DIED), "{killed}");
+        assert!(killed.contains("no memory was left"), "{killed}");
+        assert_eq!(after("echo fine"), "fine\n");
+        assert_eq!(after("echo its own error; exit 1"), "its own error\n");
     }
 }

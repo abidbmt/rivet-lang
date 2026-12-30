@@ -1,0 +1,16 @@
+given-name-errors.rivet:3:1: error[no-name]: `Frame` is a name that Roblox or Rivet gives, and nothing is written to it
+  3 | Frame = 3
+    | ^^^^^
+   help: take a name of your own: `var mine = ...`
+given-name-errors.rivet:4:1: error[no-name]: `math` is a name that Roblox or Rivet gives, and nothing is written to it
+  4 | math += 1
+    | ^^^^
+   help: take a name of your own: `var mine = ...`
+given-name-errors.rivet:5:1: error[no-name]: `workspace` is a name that Roblox or Rivet gives, and nothing is written to it
+  5 | workspace = nil
+    | ^^^^^^^^^
+   help: take a name of your own: `var mine = ...`
+given-name-errors.rivet:8:5: error[no-name]: `print` is a name that Roblox or Rivet gives, and nothing is written to it
+  8 |     print = 5
+    |     ^^^^^
+   help: take a name of your own: `var mine = ...`

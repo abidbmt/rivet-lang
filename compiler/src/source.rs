@@ -185,16 +185,16 @@ impl SourceFile {
     /// (`every`, `Players.playing()`, `pad.players()`), as a game's files
     /// have them.
     pub fn alone(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
-        use crate::framework::{FILES, GIVEN};
+        use crate::framework::GIVEN;
         /// Puts what `text` uses into `out`, each file after those it uses.
         fn used(text: &str, seen: &mut Vec<String>, out: &mut Vec<(String, String)>) {
             for u in crate::project::uses_of(text).unwrap_or_default() {
-                if let Some((f, t)) = FILES.iter().find(|(f, _)| *f == u.file)
-                    && !seen.contains(&u.file)
+                if !seen.contains(&u.file)
+                    && let Some(t) = crate::framework::text(&u.file)
                 {
-                    seen.push(u.file);
-                    used(t, seen, out);
-                    out.push((f.to_string(), t.to_string()));
+                    seen.push(u.file.clone());
+                    used(&t, seen, out);
+                    out.push((u.file, t.into_owned()));
                 }
             }
         }

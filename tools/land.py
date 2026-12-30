@@ -116,6 +116,20 @@ def unsaid(pr, files):
     return None
 
 
+def settled(n):
+    """The pull request, once GitHub knows its newest push and whether it conflicts. For half a minute after a push it still
+    names the commit before, whose failed checks would then count for this one."""
+    for _ in range(40):
+        pr = get(f"repos/{REPO}/pulls/{n}")
+        if pr["state"] != "open":
+            return pr
+        pushed = get(f"repos/{REPO}/git/ref/heads/{pr['head']['ref']}")["object"]["sha"]
+        if pr["head"]["sha"] == pushed and pr["mergeable"] is not None:
+            return pr
+        time.sleep(3)
+    sys.exit(f"#{n}: GitHub still doesn't say whether its newest push conflicts with main. Run this again in a minute.")
+
+
 def message_of(n):
     """The squash commit's message: each commit's text, trailers once at the end."""
     commits = [c["commit"]["message"].strip() for c in get(f"repos/{REPO}/pulls/{n}/commits?per_page=100")
@@ -135,13 +149,9 @@ def main():
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
         sys.exit(__doc__)
     n = int(sys.argv[1])
-    pr = get(f"repos/{REPO}/pulls/{n}")
+    pr = settled(n)
     if pr["state"] != "open" or pr["base"]["ref"] != "main":
         sys.exit(f"#{n} is {'merged' if pr.get('merged_at') else pr['state']}, into {pr['base']['ref']}.")
-    # GitHub works out whether it conflicts after each push to either side.
-    while pr["mergeable"] is None:
-        time.sleep(3)
-        pr = get(f"repos/{REPO}/pulls/{n}")
     if not pr["mergeable"]:
         sys.exit(f"#{n} conflicts with main: git fetch origin main && git merge origin/main, settle it, push, and run this again.")
     files = [f["filename"] for f in get(f"repos/{REPO}/pulls/{n}/files?per_page=100")]
