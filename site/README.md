@@ -15,6 +15,8 @@ python3 site/page.py publish      # builds and checks main's newest green commit
 python3 site/page.py published    # after them: writes down what is published now
 ```
 
+On a machine that hasn't published before, first `rustup target add wasm32-unknown-unknown` in this repository, for the playground's compiler.
+
 `publish` needs a checkout with nothing uncommitted, and comes back to its branch by itself. It takes the newest commit of main whose checks have passed, and names the changes to the docs that came after it. Then make the two calls it prints, `read_file` and `publish_files`: they are tools of the session's, which no script can call.
 
 To see a change of your own before it lands:
