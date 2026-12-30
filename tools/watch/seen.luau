@@ -37,6 +37,11 @@ return function(S, sides)
 		local p, r, u = at.Position, at.RightVector, at.UpVector
 		return string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.4f %.4f %.4f", p.X, p.Y, p.Z, r.X, r.Y, r.Z, u.X, u.Y, u.Z)
 	end
+	-- A move is about the world's middle. Of a man 700 metres from there, one more in the fourth place of a turn is 7 cm.
+	local function moves(at): string
+		local p, r, u = at.Position, at.RightVector, at.UpVector
+		return string.format("%.4f %.4f %.4f %.8f %.8f %.8f %.8f %.8f %.8f", p.X, p.Y, p.Z, r.X, r.Y, r.Z, u.X, u.Y, u.Z)
+	end
 	local function tinted(c): string
 		return string.format("%.3f %.3f %.3f", c.R, c.G, c.B)
 	end
@@ -262,7 +267,7 @@ return function(S, sides)
 	local function skins(r, named, base): number
 		local moved, count = {}, 0
 		for name, bone in named do
-			table.insert(moved, `{name} {placed(bone.at * bone.rest:Inverse())}`)
+			table.insert(moved, `{name} {moves(bone.at * bone.rest:Inverse())}`)
 		end
 		local bones = table.concat(moved, ",")
 		for _, k in rec[r.parent].kids do
@@ -959,7 +964,8 @@ return function(S, sides)
 		try("what flies", flown, side, now)
 		try("the beams", beams, now)
 		if S.still ~= nil then
-			local env = { game = side.game, workspace = side.services.Workspace }
+			-- Its own `pcall` too: the server's ends the test at whatever the server doesn't know.
+			local env = { game = side.game, workspace = side.services.Workspace, pcall = pcall }
 			setmetatable(env, { __index = function(_, k)
 				return if S[k] ~= nil then S[k] else getfenv(0)[k]
 			end })

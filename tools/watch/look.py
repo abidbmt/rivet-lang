@@ -108,6 +108,21 @@ def card_takes(paths):
     return [float(each @ asked_of_the_card(counted(path))) for path in paths]
 
 
+def read_past(missing):
+    """What a picture was drawn without, each with the reason why that is known (`look/missing.tsv`). Anything else stops here,
+    and no picture comes out: for a day "missing Weapon/carbine" stood under each picture of the farm, and nobody read it."""
+    known = {row[0]: row[1] for row in csv.reader(open(os.path.join(HERE, "missing.tsv")), delimiter="\t")}
+    whole = {one: next((name for name in (one, one.split("|")[0]) if name in known), None) for one in missing}
+    if unknown := sorted(one for one, name in whole.items() if name is None):
+        sys.exit("Not drawn, since its file isn't here: " + ", ".join(unknown) + ".\nBring the file, or write into tools/look/missing.tsv why it may be missing and what one sees instead.")
+    return [f"{name}: {known[name]}" for name in sorted(set(whole.values()))]
+
+
+def missing_in(said):
+    """The names after `missing` in what the drawer printed."""
+    return {line.split("\t")[3] for line in said.splitlines() if line.startswith("missing\t")}
+
+
 class Drawing:
     """Draws every look that is asked for of a record, from when the game begins until `end`."""
 
@@ -131,7 +146,7 @@ class Drawing:
                 drawn.append({"n": int(word[1]), "t": float(word[2]), "light": float(word[3]), "spread": float(word[4])})
             elif word[0] == "missing":
                 missing.add(word[3])
-        return drawn, sorted(missing)
+        return drawn, read_past(missing)
 
 
 def main():

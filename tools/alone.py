@@ -261,7 +261,7 @@ def draw(ask, seen, folder):
         said, _ = one.communicate()
         if one.returncode:
             sys.exit("tools/look stopped:\n" + said)
-        missing |= {line.split("\t")[3] for line in said.splitlines() if line.startswith("missing")} - {"SmoothPlastic"}
+        missing |= look.missing_in(said)
 
     sheet = Image.new("RGB", (WIDE * 2, (HIGH + 34) * 4), (24, 24, 24))
     pen, letters = ImageDraw.Draw(sheet), ImageFont.load_default(22)
@@ -274,8 +274,8 @@ def draw(ask, seen, folder):
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", ask.out + ".mp4"], check=True)
     print(f"{seen.name}: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} studs. {ask.out}.jpg and {ask.out}.mp4, {frames / RATE:.1f} s"
           + (", at a third of its speed" if flies else ""))
-    if missing:
-        print("drawn without a picture that only Roblox has: " + ", ".join(sorted(missing)))
+    for one in look.read_past(missing - {"SmoothPlastic"}):
+        print(f"not in the picture, {one}")
 
 
 if __name__ == "__main__":
