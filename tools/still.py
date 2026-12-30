@@ -14,6 +14,10 @@
     python3 tools/still.py page out farm:studio:real:ours ...  a page that lays the pictures beside each other: a divider to pull, a
                                                              blink, the difference dot by dot. `real` and `ours` are folders with
                                                              `1` to `6`, taken from `studio` or from the `app`
+    python3 tools/still.py spots real ours out               marks where the pictures of two folders differ most and cuts each spot out
+                                                             of both at full size, `out/1.jpg`. Look at every one, and write
+                                                             why it differs into `look/causes.tsv`: `page` refuses a pair
+                                                             with a spot that nobody has a cause for
     python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
                                                              the numbers of `look/src/tune.rs` come. A number behind it
                                                              begins with that card
@@ -27,7 +31,7 @@ On the PC: press Play. After `STILL PICTURE NOW 7` in the output the seventh pic
 gets the attribute `Taken` with 7, or 20 seconds pass. `STILL OVER` says whether anything moved meanwhile. Our side gives the shapes that the game makes itself, since
 they come from the same code; where each thing is, how large, in which color and with which pictures, the light, every lamp and
 what the game does to the whole picture come from Roblox. A shape that the game made there and not here is printed: that is a difference too."""
-import base64, collections, gzip, io, json, os, re, shutil, subprocess, sys, time
+import base64, collections, glob, gzip, io, json, os, re, shutil, subprocess, sys, time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -96,12 +100,6 @@ NAMES = {"farm": "Farm", "evening": "Evening", "road": "Road", "flight": "F-16",
 WITHOUT = ["Clouds, since they drift by a clock that nobody can read. The farm's clouds are part of its sky and are there.",
            "Flames, smoke, sparks, trails and glows that move. They run by a clock that nobody can stop, so they are switched off. The light of a flame stays.",
            "Whatever stands on a screen: buttons, numbers, names over heads, the F-16's own screens. Only Roblox's own button stands at the top left of the app's pictures, and it isn't counted."]
-# The biggest faults of ours, for whoever looks at the pairs. One that is mended goes.
-KNOWN = ["The clouds on the evening and the road. Roblox puts a sky of its own there. That picture is Roblox's and may not be copied, so ours draws the same sky without clouds.",
-         "Shadows seen from far away. Roblox's end softly, ours are too sharp: the racer's track from far off.",
-         "The light inside a house or a vault. Ours lets a little sky shine where a roof keeps it out: the crypt, and the farm's house.",
-         "Roblox's own materials, such as its grass and its metal. Ours have the right color and picture, but are flat where Roblox's have bumps.",
-         "The grass beside the road and the ivy at the farm's house are a little too bright."]
 # Roblox's own button in the app's picture: left, top, right, bottom, of a picture 2560 wide. It isn't the game's.
 BUTTON = (0, 0, 190, 70)
 
@@ -110,8 +108,9 @@ def page(out, *sets):
     """A folder with a page and its pictures, each pair with how far off it is."""
     from PIL import Image
     import numpy as np
+    import spots
     os.makedirs(out, exist_ok=True)
-    pairs, games = [], []
+    pairs, games, causes, open_ones = [], [], spots.causes(), []
     for one in sets:
         game, source, *folders = one.split(":")
         if all(g["id"] != game for g in games):
@@ -136,15 +135,27 @@ def page(out, *sets):
             small = io.BytesIO()
             both[0].resize((320, 180)).save(small, "JPEG", quality=80)
             pair["small"] = "data:image/jpeg;base64," + base64.b64encode(small.getvalue()).decode()
+            lacks = os.path.join(folders[1], "without.tsv")
+            if os.path.exists(lacks):
+                with open(lacks) as f:
+                    pair["lacks"] = [reason for one, _, reason in (line.rstrip("\n").partition("\t") for line in f) if one == str(view)]
+            pair["spots"] = []
+            for spot in spots.find(*both, *spots.owners(files[1]), [BUTTON] if source == "app" else []):
+                cause = spots.cause(causes, f"{game} {view}", spot)
+                if cause is None:
+                    open_ones.append(f"{game} {source} {view}: {spot.said()}")
+                pair["spots"].append([spot.x, spot.y, spot.wide, cause])
             pairs.append(pair)
             print(f"{game} {source} {view}: {pair['off']:.2f} % off, {pair['seen']:.1f} % of the dots by more than a tenth", flush=True)
+    if open_ones:
+        sys.exit("No page, since nobody has said yet why these spots differ. Look at each (`still.py spots`), and write its cause into tools/look/causes.tsv:\n" + "\n".join(open_ones))
     wide, tall = both[0].size
     sources = [{"id": id, "name": name} for id, name in (("studio", "Roblox Studio"), ("app", "the Roblox app")) if any(p["from"] == id for p in pairs)]
     said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.1f} % off."
     if len(sources) > 1:
         said += " Studio and the app are two runs of the game, so a soldier may stand elsewhere in the other one. Each is laid beside our drawing of its own moment."
     with open(os.path.join(out, "pairs.json"), "w") as f:
-        json.dump({"said": said, "wide": wide, "tall": tall, "from": sources, "without": WITHOUT, "known": KNOWN, "games": games, "pairs": pairs}, f, indent=1)
+        json.dump({"said": said, "wide": wide, "tall": tall, "from": sources, "without": WITHOUT, "games": games, "pairs": pairs}, f, indent=1)
     shutil.copyfile(os.path.join(TOOLS, "watch", "still.html"), os.path.join(out, "index.html"))
 
 
@@ -205,9 +216,12 @@ def measure(out, keep=None):
         views = os.path.join(out, f"cards-{part}.views")
         with open(views, "w") as f:
             f.writelines(f"{n} {n}\n" for n in cards[part::3])
-        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", views], stdout=subprocess.DEVNULL))
-    if any([d.wait() for d in drawing]):
+        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", views], stdout=subprocess.PIPE, text=True))
+    said = [d.communicate()[0] for d in drawing]
+    if any(d.returncode for d in drawing):
         sys.exit("tools/look stopped")
+    for one in look.read_past(look.missing_in("".join(said))):
+        print(f"not on the cards, {one}")
     off = {}
     for n in cards:
         # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
@@ -360,6 +374,17 @@ def moment_of(mine, lines, pictures, out):
     return len(made), camera.split()[-2:], alone
 
 
+def too_coarse(lines):
+    """Whether its poses are written down with four digits only, as before 30 December. They turn a man about the world's middle:
+    90 metres away he was up to 4 dots off, and 700 metres away his arms and legs up to 12 cm."""
+    return any(line.startswith("B ") and len(line.split()[6].partition(".")[2]) < 6 for line in lines)
+
+
+def left_in(lines):
+    """What the template of a new place brings and a game's own place takes away. On 30 December its ground lay in the F-16's sky."""
+    return any(line.startswith("K ") and line.split("\t")[4:5] == ["Baseplate"] for line in lines)
+
+
 def draw(stills, seen_from, record, out):
     """Each moment as `out/<its number>.jpg`, all from one record, `out/row.seen` with `out/row.views`: it has one look for
     each, at the second of its number. `seen_from` has the view of each, 0 being beside somebody."""
@@ -383,7 +408,24 @@ def draw(stills, seen_from, record, out):
         f.write(f"T\t{max(stills) + 1}.00\t\n")
     with open(views, "w") as f:
         f.writelines(f"{which} {which}\n" for which in sorted(stills))
-    subprocess.run([look.program(), record + ".files", row, out, *size, views], check=True)
+    drew = subprocess.run([look.program(), record + ".files", row, out, *size, views], stdout=subprocess.PIPE, text=True)
+    print(drew.stdout, end="")
+    if drew.returncode:
+        sys.exit("tools/look stopped")
+    try:
+        without = look.read_past(look.missing_in(drew.stdout) | {what.split(": ")[1].partition(",")[0] for what in alone})
+    except SystemExit:
+        for picture in glob.glob(os.path.join(out, "*.jpg")):
+            os.remove(picture)
+        raise
+    for one in without:
+        print(f"not in the picture, {one}")
+    # Which picture lacks what, for the page.
+    lacks = {which: {line for line in drew.stdout.splitlines() if line.startswith(f"missing\t{which}\t")} for which in stills}
+    with open(os.path.join(out, "without.tsv"), "w") as f:
+        for which, lines in sorted(lacks.items()):
+            gone = look.missing_in("\n".join(lines)) | {what.split(": ")[1].partition(",")[0] for what, there in alone.items() if which in there}
+            f.writelines(f"{which}\t{one.split(': ', 1)[1]}\n" for one in look.read_past(gone))
     for what, there in alone.items():
         print(f"{what}: in {'all' if len(there) == len(stills) else ', '.join(map(str, there))}")
 
@@ -394,6 +436,9 @@ def main():
         place(*rest)
     elif what == "page" and len(rest) >= 2:
         page(*rest)
+    elif what == "spots" and len(rest) == 3:
+        import spots
+        spots.folder(*rest)
     elif what == "app" and len(rest) >= 2:
         app(*rest)
     elif what == "cards" and 1 <= len(rest) <= 2:
@@ -404,6 +449,10 @@ def main():
         stills, seen_from = told(rest[1])
         if without := [n for n, lines in stills.items() if not any(line.startswith("Z ") for line in lines)]:
             sys.exit(f"Moment {', '.join(map(str, without))} says nothing of its light, so the two wouldn't be of one state: build the place again.")
+        if any(map(too_coarse, stills.values())):
+            sys.exit("An older place wrote its poses down too roughly, so nobody would stand as he stood there: build the place again.")
+        if any(map(left_in, stills.values())):
+            sys.exit("The template's Baseplate lies in it, which the game itself takes away: build the place again.")
         draw(stills, seen_from, ours(rest[0]), rest[2])
     elif what == "try" and len(rest) == 2:
         record = ours(rest[0])

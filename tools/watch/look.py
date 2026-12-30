@@ -8,6 +8,7 @@ It also guesses how long a graphics card draws a view, from what `tools/look` co
 says how far off that is: each of seven games guessed from the six others."""
 import csv, glob, os, re, subprocess, sys
 import xml.etree.ElementTree as xml
+import shapes
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "look")
 PICTURES = (".jpg", ".jpeg", ".png")
@@ -15,7 +16,7 @@ PICTURES = (".jpg", ".jpeg", ".png")
 
 def pictures(homes):
     """The file behind each id. An id means the same picture everywhere, so another game of ours may have it."""
-    out = {}
+    out = {os.path.splitext(name)[0]: os.path.join(shapes.PICTURES, name) for name in os.listdir(shapes.PICTURES)}
     root = os.path.dirname(os.path.dirname(HERE))
     others = sorted(glob.glob(os.path.join(root, "examples/*")) + glob.glob(os.path.join(root, "kits/*")))
     for home in [one for one in others if one not in homes] + list(homes):
@@ -44,9 +45,19 @@ def materials(homes):
                     yield [said["Name"], *ids, said.get("StudsPerTile", "8"), said.get("MaterialPattern", "0")]
 
 
+def from_roblox(homes):
+    """The shapes of each `.rbxm` that an asset struct names, as `shapes.py` fetched them. Without them the drawer says what is missing."""
+    for home in homes:
+        for path in sorted(glob.glob(os.path.join(home, "*.rivet"))):
+            for struct, body in re.findall(r"asset struct (\w+) \{\n(.*?)\n\}", open(path).read(), re.S):
+                for file, field in re.findall(r'@file\("([^"]+\.rbxm)"[^)]*\)\s+(\w+):', body):
+                    if os.path.exists(at := shapes.lies(os.path.join(home, file))):
+                        yield [f"{struct}/{field}", at]
+
+
 def files(homes, models):
     """What `look` has to know of a game before it is played."""
-    rows = [["model", name, path] for name, path in models.items()]
+    rows = [["model", name, path] for name, path in [*models.items(), *from_roblox(homes)]]
     rows += [["picture", id, path] for id, path in pictures(homes).items()]
     rows += [["material", *one] for one in materials(homes)]
     return "".join("Q\t" + "\t".join(row) + "\n" for row in rows)
@@ -97,6 +108,21 @@ def card_takes(paths):
     return [float(each @ asked_of_the_card(counted(path))) for path in paths]
 
 
+def read_past(missing):
+    """What a picture was drawn without, each with the reason why that is known (`look/missing.tsv`). Anything else stops here,
+    and no picture comes out: for a day "missing Weapon/carbine" stood under each picture of the farm, and nobody read it."""
+    known = {row[0]: row[1] for row in csv.reader(open(os.path.join(HERE, "missing.tsv")), delimiter="\t")}
+    whole = {one: next((name for name in (one, one.split("|")[0]) if name in known), None) for one in missing}
+    if unknown := sorted(one for one, name in whole.items() if name is None):
+        sys.exit("Not drawn, since its file isn't here: " + ", ".join(unknown) + ".\nBring the file, or write into tools/look/missing.tsv why it may be missing and what one sees instead.")
+    return [f"{name}: {known[name]}" for name in sorted(set(whole.values()))]
+
+
+def missing_in(said):
+    """The names after `missing` in what the drawer printed."""
+    return {line.split("\t")[3] for line in said.splitlines() if line.startswith("missing\t")}
+
+
 class Drawing:
     """Draws every look that is asked for of a record, from when the game begins until `end`."""
 
@@ -120,7 +146,7 @@ class Drawing:
                 drawn.append({"n": int(word[1]), "t": float(word[2]), "light": float(word[3]), "spread": float(word[4])})
             elif word[0] == "missing":
                 missing.add(word[3])
-        return drawn, sorted(missing)
+        return drawn, read_past(missing)
 
 
 def main():

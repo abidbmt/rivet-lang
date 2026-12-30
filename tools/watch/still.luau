@@ -10,6 +10,13 @@ return function(put: (string) -> ())
 		return string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.4f %.4f %.4f", at.X, at.Y, at.Z, r.X, r.Y, r.Z, u.X, u.Y, u.Z)
 	end
 
+	-- A move is about the world's middle. Of a man 700 metres from there, one more in the fourth place of a turn is 7 cm: the
+	-- evening's soldiers stood otherwise than in Roblox.
+	local function moves(at: CFrame): string
+		local r, u = at.RightVector, at.UpVector
+		return string.format("%.4f %.4f %.4f %.8f %.8f %.8f %.8f %.8f %.8f", at.X, at.Y, at.Z, r.X, r.Y, r.Z, u.X, u.Y, u.Z)
+	end
+
 	-- The shapes of the game's own files, by the names above them, as `seen-files.luau` counts them.
 	-- And where each lies from the part whose bones move it, since the stand-in server knows no weld.
 	local shapes: { [string]: string } = {}
@@ -151,7 +158,7 @@ return function(put: (string) -> ())
 						if bone:IsA("Bone") then
 							local rests = still * bone.CFrame
 							local at = on * bone.CFrame * bone.Transform
-							table.insert(moved, `{bone.Name} {placed(at * rests:Inverse())}`)
+							table.insert(moved, `{bone.Name} {moves(at * rests:Inverse())}`)
 							walk(bone, at, rests)
 						end
 					end
