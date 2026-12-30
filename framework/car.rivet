@@ -1155,6 +1155,9 @@ pub struct Land: CarGround {
     feels: fn(CarTouch, BasePart, Vector3)
     pushes: fn(CarTouch, BasePart)
 
+    -- Where a part lies is asked at the moment of the cast that met it, which goes back no more than this does.
+    touches: fn(CFrame, Vector3, BasePart, RaycastResult) -> Vector3
+
     -- The folders with what stands in the world, and Roblox's terrain besides.
     fn of(world: [Instance], holds: (fn(Enum.Material) -> (number, number, number))? = nil) -> Land {
         let wheels = RaycastParams.new()
@@ -1175,6 +1178,7 @@ pub struct Land: CarGround {
             server: RunService.IsServer(),
             feels: feel_loose,
             pushes: push_loose,
+            touches: middle_of_touch,
         )
 
         if let terrain = workspace.Terrain {
@@ -1226,7 +1230,7 @@ pub struct Land: CarGround {
         -- From where it touched as it grew to the same place on the whole hull.
         let grown = math.lerp(CORE, 1, math.min(hit.Distance / -LOOK.Y, 1))
         let part = hit.Instance
-        let corner = middle_of_touch(at, size * METRE * grown / 2, part, hit)
+        let corner = self.touches(at, size * METRE * grown / 2, part, hit)
         let place = at * (corner / grown)
         let touch = CarTouch(at: place / METRE, normal: hit.Normal, deep: (hit.Position - place).Dot(hit.Normal) / METRE)
 
