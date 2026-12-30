@@ -470,6 +470,8 @@ pub synced var numbers = Handling(
 
 `Walking` has the legs, `Aiming` how still the gun is, `Shooting` the rounds and the kick, and `Gun` what a gun measures and how long its magazine takes. Another rifle is another `Gun` and another `Shooting`.
 
+Others see a whole body under the eye, and it has to fit there. With `crouch_down: 0.63, crouch_rises: 0.19` in `Walking` it kneels with a straight back; with the default of 0.7 it bends far over.
+
 ## Over a wall
 
 Who crouches behind a wall sees stone, and standing up shows half a man. With `over_edge` in `Walking`, a crouched player who aims comes up until the eye is that far over what is ahead, and goes down again when they let go:

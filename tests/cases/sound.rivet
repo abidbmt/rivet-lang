@@ -277,6 +277,32 @@ test("a recording for a yard and a room plays there") {
     expect(lines[3] == "room")
 }
 
+-- From the ground up to a gun that stands, behind garden walls as high as a chest.
+client remote fn listen_behind_low_walls() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    let floor = -1.5 * METRE
+    wall(Vector3(0, floor - 0.5, 0), Vector3(60, 1, 60))
+
+    for side in [-20, 20] {
+        wall(Vector3(side, floor + 0.6 * METRE, 0), Vector3(2, 1.2 * METRE, 40))
+        wall(Vector3(0, floor + 0.6 * METRE, side), Vector3(40, 1.2 * METRE, 2))
+    }
+
+    told([0.3, 0.9, 1.5].map(|high| {
+        play(TAIL, ear + Vector3(3, floor + high * METRE, 0))
+        if heard[heard.len()].recording == TAIL { "field" } else { "yard" }
+    }))
+}
+
+test("a shot from low behind garden walls rings as one from the shoulder does") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_behind_low_walls(ana)
+    await task.wait(1)
+    expect(lines.len() == 3)
+    expect(lines.all(|line| line == "field"))
+}
+
 client remote fn listen_for_what_gives_way() {
     let wind = keep(OPEN)
     let made = SoundService.GetChildren()

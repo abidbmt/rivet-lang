@@ -46,6 +46,7 @@ let MOST_WALLS = 2.0
 let TOUCHES = 0.3 * STUDS   -- so near the place a sound comes from, it is what the sound was made on
 let WALL = 1.6 * STUDS      -- as long and as high as that, or sound bends round it
 let ROUND = 2 * STUDS       -- and round the edge of a larger one, when the way is clear so far beside it
+let HEAD_HIGH = 1.8         -- metres over the ground from which one looks whether a place under the sky has walls round it
 let CORNER = 0.4            -- seconds in which whoever goes behind a wall is behind it by two thirds
 let BENT = 0.3              -- as so much wall it is then
 
@@ -508,6 +509,11 @@ client fn walls_round(at: Vector3) -> (number, number) {
     (closed / 8, far / 8)
 }
 
+-- How high over the ground a point is, in studs, when it is lower than a head.
+client fn over_ground(at: Vector3) -> number? {
+    workspace.Raycast(at, Vector3(0, -HEAD_HIGH * STUDS, 0), solid)?.Distance
+}
+
 client fn under_roof(at: Vector3) -> bool {
     still_part(at, Vector3(0, 9 * STUDS, 0)) != nil
 }
@@ -526,11 +532,16 @@ client fn fits(recording: Recording, at: Vector3) -> Recording {
         return recording
     }
 
-    let (closed, _) = walls_round(at)
+    let roofed = under_roof(at)
+
+    -- A place rings the same for who lies in it as for who stands: under the sky the walls are looked for from the
+    -- height of a head. A shot from low behind a garden wall was heard as in a yard, and the next one, standing, was not.
+    let from = if roofed { at } else { at + Vector3(0, HEAD_HIGH * STUDS - (over_ground(at) ?? (HEAD_HIGH * STUDS)), 0) }
+    let (closed, _) = walls_round(from)
 
     if closed < 0.5 {
         recording
-    } else if under_roof(at) {
+    } else if roofed {
         inside ?? recording
     } else {
         between ?? recording
@@ -1083,7 +1094,10 @@ client fn start(next: RivetWaiting, now: number) {
 
     let (from, to) = take_of(recording, load(recording.file).TimeLength)
     let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
-    let early = math.min(math.min(left_out() + BLOCK, DROPS) * speed, from)
+
+    -- In a full fight Roblox leaves out more than it says, so what is known of long enough before gets all the silence.
+    let spare = math.max(next.due - told, BLOCK)
+    let early = math.min(math.min(left_out() + spare, DROPS) * speed, from)
     player.PlaybackRegion = NumberRange(from - early, to)
     player.PlaybackSpeed = speed
     player.TimePosition = from - early

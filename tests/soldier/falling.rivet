@@ -1,0 +1,135 @@
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, GRIP, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling}
+use rivet.walk.{Limits, WalkHands, Walking, walk}
+
+-- A soldier who is shot, from each way of standing and going, to each side, and at several moments of a step: the rifle
+-- doesn't hang in the air, no arm goes where a shoulder doesn't let it, and he is down as soon as people are.
+
+let how = Handling(walking: Walking(run_speed: 4.8, over_edge: 0.13, eye_prone: 0.4, lie_off: 1))
+
+let CHEST = 3
+let HEAD = 5
+let HIPS = 1
+let LEFT_WRIST = 9
+let RIGHT_WRIST = 13
+
+-- The most that was seen, in metres, seconds and degrees.
+struct Fell {
+    -- How high the rifle was while no hand held it, and how long it took to the ground from there.
+    loose_at: number = 0
+    loose_for: number = 0
+
+    -- How high its upper end is once he lies.
+    rests: number = 0
+
+    -- How high a hand is from a tenth of a second after he is down.
+    flung: number = 0
+
+    -- How far an upper arm was behind the back.
+    behind: number = 0
+
+    -- When he was down.
+    down: number = 0
+
+    -- How deep the toes were in the ground.
+    deep: number = 0
+}
+
+fn shot_down(hands: WalkHands, way: Vector3, steps: int, most: Fell) {
+    let ground = Boxes(ground: "grass", stops: |_| true)
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    hands.there = true
+
+    for _ in 1..steps {
+        walk(near.body, ground, hands, how.walking, Limits())
+        let _ = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+    }
+
+    near.posture = .Lies(way, lives: false)
+    var down: number? = nil
+    var loose = 0.0
+
+    for frame in 1..120 {
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+        let at = |joint: int| pose.joints[joint].Position / METRE
+        let gun = [pose.gun * Vector3(0, 0.40, 1.15) / METRE, pose.gun * Vector3(0, 0.545, -2.2) / METRE]
+        let held = ((pose.gun * GRIP).Position / METRE - at(RIGHT_WRIST)).Magnitude < 0.2
+        let high = (gun[1].Y + gun[2].Y) / 2
+
+        if not held {
+            most.loose_at = math.max(most.loose_at, high)
+
+            if high > 0.06 {
+                loose += 1 / 60
+            }
+        }
+
+        for shoulder in [7, 11] {
+            let arm = pose.joints[CHEST].VectorToObjectSpace((at(shoulder + 1) - at(shoulder)).Unit)
+            most.behind = math.max(most.behind, math.deg(math.asin(math.clamp(arm.Z, -1, 1))))
+        }
+
+        if down == nil and at(HIPS).Y < 0.2 and at(HEAD).Y < 0.3 {
+            down = frame / 60
+        }
+
+        if frame / 60 > (down ?? 9) + 0.1 {
+            most.flung = math.max(most.flung, at(LEFT_WRIST).Y, at(RIGHT_WRIST).Y)
+        }
+
+        if frame > 90 {
+            most.rests = math.max(most.rests, gun[1].Y, gun[2].Y)
+        }
+
+        most.deep = math.max(most.deep, -at(17).Y, -at(21).Y)
+    }
+
+    most.loose_for = math.max(most.loose_for, loose)
+    most.down = math.max(most.down, down ?? 9)
+}
+
+test("a rifle stays in the hand of who is shot until he is down, and never hangs in the air") {
+    let stands: [(string, WalkHands)] = [
+        ("stands", WalkHands()),
+        ("walks", WalkHands(walk: Vector2(0, 1))),
+        ("runs", WalkHands(walk: Vector2(0, 1), run: true)),
+        ("goes back", WalkHands(walk: Vector2(0, -1))),
+        ("goes aside", WalkHands(walk: Vector2(1, 0))),
+        ("aims", WalkHands(aim: true)),
+        ("kneels", WalkHands(crouch: true)),
+        ("lies", WalkHands(prone: true)),
+    ]
+
+    for (name, hands) in stands {
+        let most = Fell()
+
+        for way in [-Vector3.zAxis, Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis] {
+            for steps in [168, 175, 182, 189] {
+                shot_down(hands, way, steps, most)
+            }
+        }
+
+        let cm = |metres: number| math.round(metres * 100)
+        print("{name}: the rifle is loose at {cm(most.loose_at)} cm for {cm(most.loose_for) / 100} s and rests at {cm(most.rests)}, an arm {math.round(most.behind)} degrees behind the back, down after {cm(most.down) / 100} s, a hand then {cm(most.flung)} cm high, the toes {cm(most.deep)} cm deep")
+
+        -- What falls from a quarter of a metre is down in 0.23 seconds.
+        expect(most.loose_at < 0.25)
+        expect(most.loose_for < 0.23)
+        expect(most.rests < 0.06)
+
+        -- A shoulder that nothing forces goes back by 60 degrees.
+        expect(most.behind < 45)
+
+        -- 0.7 seconds from the loss of balance to the hips on the ground (Hsiao and Robinovitch 1998), and the head after them.
+        expect(most.down < 0.95)
+        expect(most.deep < 0.02)
+
+        -- An arm falls with him, and isn't flung up as he lands. A hand on the chest of who lies on his back is this high.
+        expect(most.flung < 0.35)
+    }
+}

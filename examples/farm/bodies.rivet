@@ -5,7 +5,8 @@ use others.{stance_of}
 use rivet.each.{each}
 use soldier.{fallen}
 use view.{away, shown}
-use war_kit.noises.{cry_out, forget_gone, hear_breath, hear_change, hear_step}
+use rivet.shapes.{Part}
+use war_kit.noises.{come_down, cry_out, forget_gone, hear_breath, hear_change, hear_step}
 
 -- What a player hears of the men on the farm, themself among them.
 pub client fn hear_bodies() {
@@ -34,9 +35,15 @@ client {
             return
         }
 
-        if let Struck(of, _, _, _, _, dead) = sound {
+        if let Struck(of, _, _, _, part, dead) = sound {
             if let man = screen.at.thing(of) {
-                cry_out(of, dead, of == screen.own()?.id, man.near.body.at)
+                let body = man.near.body
+                let mine = of == screen.own()?.id
+                cry_out(of, dead, mine, body.at, head: part == .Head)
+
+                if dead and body.prone < 0.5 {
+                    come_down(field, of, mine, body.at, shown.body.at)
+                }
             }
         }
     })

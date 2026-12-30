@@ -124,6 +124,10 @@ pub synced var numbers = Numbers(
         walking: Walking(
             run_speed: 4.8,
 
+            -- On the knee with a straight back over the heel, as riflemen kneel. Going low stays as low as it was.
+            crouch_down: 0.63,
+            crouch_rises: 0.19,
+
             -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
             climb_up_in: 1.1,
             lean_in: 0.36,

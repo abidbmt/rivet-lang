@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use rivet.boxes.{Boxes}
 use rivet.figure.{Drawn, draw_body}
 use rivet.metre.{METRE}
-use rivet.person.{Person, Stance}
+use rivet.person.{Person, Rest, STOPS, Stance}
 use rivet.rifle.{Gun, Handling, MIDDLE, Rifle, RifleHands, handle}
 use rivet.skeleton.{ARM_AT, COLLAR_AT, mirrored}
 use rivet.walk.{Limits, WalkHands, Walking, walk}
@@ -108,8 +108,262 @@ test("on the ground, and on the way there and back, no arm is stretched") {
     for (name, from, legs) in ways {
         let most = moved(6, from, legs)
         told(name, most)
-        expect(most.left < 20 and most.right < 17)
-        expect(most.left_elbow < 140 and most.right_elbow < 130)
+        expect(most.left < 16 and most.right < 15)
+
+        -- On the way down the left arm reaches for the ground, and is straight for a moment.
+        expect(most.left_elbow < if from < 3 { 178 } else { 140 })
+        expect(most.right_elbow < 130)
         expect(most.stock < 52)
+    }
+}
+
+-- The same for the balance of a body as others see it: how far the hips are beside the feet, in centimetres, how far the
+-- right knee opens, in degrees, how high the right elbow is over its shoulder, and how far the hand at the grip is from it.
+struct Balance {
+    off: number = 0
+    knee: number = 0
+    elbow: number = -100
+    reach: number = 0
+}
+
+fn level(at: Vector3) -> Vector3 {
+    Vector3(at.X, 0, at.Z)
+}
+
+-- How far a point is beside the line between two others, in centimetres.
+fn beside(at: Vector3, from: Vector3, to: Vector3) -> number {
+    let line = level(to - from)
+    let off = level(at - from)
+    let share = math.clamp(off.Dot(line) / math.max(line.Dot(line), 0.01), 0, 1)
+    (off - line * share).Magnitude / METRE * 100
+}
+
+fn balanced(seconds: number, from: number, legs: fn(number) -> WalkHands, wall: number = 0) -> Balance {
+    let ground: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+
+    if wall > 0 {
+        ground.box(0, 0, -0.9, wide: 6, high: wall, deep: 0.4, stuff: "wall")
+    }
+
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(how.shooting)
+    let holds = RifleHands()
+    let figure = Drawn()
+    let most = Balance()
+
+    -- Others hear a tenth of a second before they draw it where somebody comes to rest, so he walks once before.
+    let ahead = 6
+    let words: [(Vector3, Vector3, number)] = []
+    let first = Person()
+
+    for tick in 1..math.floor(seconds * RATE) + ahead {
+        let asks = legs(tick / RATE)
+        asks.there = true
+        walk(first.body, ground, asks, how.walking, Limits())
+        words.push((first.body.at, level(first.body.velocity), first.body.crouch))
+    }
+
+    for tick in 1..math.floor(seconds * RATE) {
+        let now = tick / RATE
+        let asks = legs(now)
+        asks.there = true
+        walk(near.body, ground, asks, how.walking, Limits())
+        let _ = handle(rifle, ground, near.body, near.arms, asks, holds, how, Limits(), 1, tick)
+        let (at, goes, crouch) = words[tick + ahead]
+        let (_, before, _) = words[tick + ahead - 3]
+        let speed = goes.Magnitude / METRE
+        let stops = speed < 0.3 or (before.Magnitude / METRE - speed) * RATE / 3 > STOPS
+        let rest = if stops and near.body.climb == nil { Rest(feet: at + goes * (speed * how.walking.stop_in / how.walking.walk_speed / 2 / math.max(speed, 0.01)), kneels: crouch > 0.99) } else { nil }
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how, rest: rest), ground, 1 / RATE)
+
+        if now < from {
+            continue
+        }
+
+        let joint = |i: int| pose.joints[i].Position
+        most.off = math.max(most.off, beside(joint(1), joint(16), joint(20)))
+        most.knee = math.max(most.knee, math.deg((joint(18) - joint(19)).Angle(joint(20) - joint(19))))
+        most.elbow = math.max(most.elbow, (joint(12).Y - joint(11).Y) / METRE * 100)
+        most.reach = math.max(most.reach, (joint(13) - joint(11)).Magnitude / METRE * 100)
+    }
+
+    most
+}
+
+fn turns(by: number, crouch: bool = false, walk: Vector2 = Vector2.zero, at: number = 1.5) -> fn(number) -> WalkHands {
+    |now| WalkHands(yaw: math.rad(by) * math.clamp((now - at) / 0.4, 0, 1), crouch: crouch, walk: walk)
+}
+
+fn changes(at: number, from: number, to: number, aim: bool) -> fn(number) -> WalkHands {
+    |now| WalkHands(walk: Vector2(if now < at { from } else { to }, 0), aim: aim)
+}
+
+test("the feet are under the hips of whoever turns, steps to the other side or stops") {
+    let ways: [(string, number, fn(number) -> WalkHands)] = [
+        ("turns on his feet to the left", 18, turns(180)),
+        ("turns on his feet to the right", 18, turns(-180)),
+        ("turns on his knee to the left", 30, turns(180, crouch: true)),
+        ("turns on his knee to the right", 29, turns(-180, crouch: true)),
+        ("aims and goes to the other side", 27, changes(2.6, 1, -1, true)),
+        ("aims and goes back again", 23, changes(2.3, -1, 1, true)),
+        ("goes to the other side", 24, changes(2, -1, 1, false)),
+        ("goes to the other side in the next step", 23, changes(2.3, 1, -1, false)),
+        ("walks and turns round", 37, turns(180, walk: Vector2(0, 1), at: 2.2)),
+        ("walks and turns round to the right", 37, turns(-180, walk: Vector2(0, 1), at: 2.2)),
+        ("walks and turns round a corner", 37, turns(-90, walk: Vector2(0, 1), at: 2.4)),
+        ("stops", 23, |now| WalkHands(walk: if now < 2.4 { Vector2(0, 1) } else { Vector2.zero })),
+    ]
+
+    for (name, off, legs) in ways {
+        let most = balanced(3.6, 1.4, legs)
+        print("{name}: the hips {math.round(most.off)} cm beside the feet, the knee {math.round(most.knee)} degrees")
+        expect(most.off < off)
+    }
+
+    for by in [90, -90, 180, -180] {
+        let most = balanced(3.2, 1.4, turns(by, crouch: true))
+        print("on his knee by {by}: it opens to {math.round(most.knee)} degrees")
+        expect(most.knee < 95)
+    }
+}
+
+test("the elbow hangs when the rifle points down, and in a climb the rifle is close") {
+    let down = |crouch: bool| |now: number| WalkHands(crouch: crouch, aim: true, pitch: math.rad(-48) * math.clamp(now - 0.6, 0, 1))
+
+    for crouch in [false, true] {
+        let most = balanced(2.6, 1, down(crouch))
+        print("points down, crouch {crouch}: the elbow {math.round(most.elbow)} cm over the shoulder")
+        expect(most.elbow < 2)
+    }
+
+    var pressed = false
+
+    let climbs = balanced(2.4, 1.2, |now| {
+        let asks = WalkHands(walk: Vector2(0, 1))
+
+        if now > 1 and not pressed {
+            pressed = true
+            asks.climb.press()
+        }
+
+        asks
+    }, wall: 1.15)
+
+    print("climbs: the hand at the grip {math.round(climbs.reach)} cm from its shoulder")
+    expect(climbs.reach < 45)
+}
+
+-- How far apart two bones are at the closest, in centimetres.
+fn between(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> number {
+    var least = math.huge
+
+    for i in 0..8 {
+        let at = a.Lerp(b, i / 8)
+        let line = d - c
+        let share = math.clamp((at - c).Dot(line) / line.Dot(line), 0, 1)
+        least = math.min(least, (at - c - line * share).Magnitude)
+    }
+
+    least / METRE * 100
+}
+
+-- What the joints do, in degrees: how far the head is turned and bent against the chest, the chest against the hips, and
+-- a foot against its shin. And how close the shins and the thighs come to each other, in centimetres.
+struct Ranges {
+    neck_turns: number = 0
+    neck_bends: number = 0
+    back_turns: number = 0
+    back_bends: number = 0
+    foot_turns: number = 0
+    legs: number = 100
+}
+
+-- Around the bone, and across it.
+fn turned_and_bent(from: CFrame, to: CFrame) -> (number, number) {
+    let by = from.Rotation.Inverse() * to.Rotation
+    let bent = by.UpVector.Angle(Vector3.yAxis)
+    let straight = if bent > 1e-3 { CFrame.fromAxisAngle(Vector3.yAxis.Cross(by.UpVector).Unit, bent) } else { CFrame() }
+    let looks = (straight.Inverse() * by).LookVector
+    (math.deg(math.abs(math.atan2(-looks.X, -looks.Z))), math.deg(bent))
+}
+
+-- As high on the knee as a man is there. Much lower no body fits between the eyes and the ground.
+let upright = Handling(
+    walking: Walking(run_speed: 4.8, over_edge: 0.13, eye_prone: 0.4, lie_off: 1, crouch_down: 0.63, crouch_rises: 0.19),
+    gun: Gun(lying_move: Vector3(-0.1, 0.1, 0.3)),
+)
+
+fn ranged(seconds: number, legs: fn(number) -> WalkHands) -> Ranges {
+    let ground: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(upright.shooting)
+    let holds = RifleHands()
+    let figure = Drawn()
+    let most = Ranges()
+
+    for tick in 1..math.floor(seconds * RATE) {
+        let asks = legs(tick / RATE)
+        asks.there = true
+        walk(near.body, ground, asks, upright.walking, Limits())
+        let _ = handle(rifle, ground, near.body, near.arms, asks, holds, upright, Limits(), 1, tick)
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: upright), ground, 1 / RATE)
+        let (neck_turns, neck_bends) = turned_and_bent(pose.joints[CHEST], pose.joints[5])
+        let (back_turns, back_bends) = turned_and_bent(pose.joints[1], pose.joints[CHEST])
+        most.neck_turns = math.max(most.neck_turns, neck_turns)
+        most.neck_bends = math.max(most.neck_bends, neck_bends)
+        most.back_turns = math.max(most.back_turns, back_turns)
+        most.back_bends = math.max(most.back_bends, back_bends)
+
+        for foot in [16, 20] {
+            let (foot_turns, _) = turned_and_bent(pose.joints[foot - 1], pose.joints[foot])
+            most.foot_turns = math.max(most.foot_turns, foot_turns)
+        }
+
+        let at = |joint: int| pose.joints[joint].Position
+        most.legs = math.min(most.legs, between(at(15), at(16), at(19), at(20)))
+        most.legs = math.min(most.legs, between(at(14), at(15), at(18), at(19)))
+    }
+
+    most
+}
+
+-- A neck turns by 60 degrees and bends by 50, a back turns by 45 and bends by 80 (the American surgeons' tables, AAOS).
+-- A foot turns by some 35 with its shin.
+test("no joint goes further than a real one, and the legs stay out of each other") {
+    let looks = |pitch: number, lean: number, crouch: bool| |now: number| WalkHands(aim: true, crouch: crouch, pitch: math.rad(pitch) * math.clamp(now - 0.6, 0, 1), lean: if now > 1 { lean } else { 0 })
+
+    let ways: [(string, fn(number) -> WalkHands)] = [
+        ("stands", |_| WalkHands()),
+        ("aims up", looks(50, 0, false)),
+        ("aims down", looks(-50, 0, false)),
+        ("aims up on the knee", looks(50, 0, true)),
+        ("aims down on the knee", looks(-50, 0, true)),
+        ("leans to the left", looks(0, -1, false)),
+        ("leans to the right", looks(0, 1, false)),
+        ("leans to the left on the knee", looks(0, -1, true)),
+        ("leans to the right on the knee", looks(0, 1, true)),
+        ("walks", |_| WalkHands(walk: Vector2(0, 1))),
+        ("runs", |_| WalkHands(walk: Vector2(0, 1), run: true)),
+        ("goes to the left", |_| WalkHands(walk: Vector2(-1, 0))),
+        ("goes to the right", |_| WalkHands(walk: Vector2(1, 0))),
+        ("turns round", turns(180)),
+        ("turns round to the right", turns(-180)),
+        ("turns round on the knee", turns(180, crouch: true)),
+        ("turns round on the knee to the right", turns(-180, crouch: true)),
+        ("lies down and gets up", |now| WalkHands(prone: now > 1 and now < 3)),
+    ]
+
+    for (name, legs) in ways {
+        let most = ranged(4, legs)
+        print("{name}: the neck turns {math.round(most.neck_turns)} and bends {math.round(most.neck_bends)}, the back {math.round(most.back_turns)} and {math.round(most.back_bends)}, a foot {math.round(most.foot_turns)}, the legs {math.round(most.legs)} cm apart")
+        expect(most.neck_turns < 60)
+        expect(most.back_turns < 45 and most.back_bends < 60)
+
+        -- Who lies looks ahead with the whole neck bent back, and rolls over an elbow on his way.
+        expect(most.neck_bends < if string.find(name, "lies") != nil { 84 } else { 55 })
+        expect(most.foot_turns < if string.find(name, "knee") != nil or string.find(name, "lies") != nil { 70 } else { 35 })
+        expect(most.legs > 1)
     }
 }

@@ -3,7 +3,7 @@
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
 use rivet.steps.{down_at, hips_to, hips_turned, run_share, shuffles}
-use rivet.walk.{Climbing, Ground, Walker}
+use rivet.walk.{Climbing, Ground, Walker, Walking}
 use rivet.person.{Rest, STOPS, Stance}
 use rivet.skeleton.{ANKLE_AT, HEEL_AT, curve, mirrored}
 use rivet.swings.{AHEAD, BACK, BRAKE_RUN, BRAKE_WALK, FOLLOW_RUN, FOLLOW_WALK, KNEE_AHEAD, KNEE_BACK, KNEE_BEHIND, LEFT, RIGHT, STAIRS_DOWN, STAIRS_UP, Swing}
@@ -75,6 +75,16 @@ pub struct Feet {
     turning: number = 0
     backwards: bool = false
 
+    -- From 0 to 1, how much he turns round on the spot: then he steps quickly, and on a knee he comes off it.
+    spins: number = 0
+
+    -- Whether the foot that goes first in such a turn has.
+    led: bool = false
+
+    -- For how many seconds more the feet go by where the hips are, and not only by the strides.
+    unsteady: number = 0
+    yaw: number = 0
+
     -- Whether it comes to rest, or stands: then the feet go to where they stand, not on with the stride.
     stops: bool = true
 
@@ -144,8 +154,10 @@ let STAIRS_HELD: [number] = [-15, -5, -3, -3, -3, -3, -4, -7, -10, -15, -28]
 -- Hips that turn faster than this, in radians a second, make quick steps.
 let TURNS = 4
 
--- Nobody turns the hips faster than this, in radians a second.
+-- Nobody who walks turns the hips faster than this, in radians a second. On the spot they go round with the shoulders: no
+-- back is twisted by more than some 60 degrees, and a player looks behind himself in half a second.
 let FASTEST = 5
+let FASTEST_THERE = 9
 
 -- A foot on the ground turns on its ball when the hips are turned so far from it, in radians, and so fast at most.
 let TWIST = 0.75
@@ -153,6 +165,18 @@ let PIVOTS = 9
 
 -- How far beside the foot that stands the other one passes it, at least, in studs.
 let ROOM = 0.45
+
+-- How far beside his feet the hips of one are who steps to that side, in studs, when the next foot goes at the latest.
+let TIPS = 0.4
+
+-- The same for one who stops, whose foot in the air then comes down as soon as it can.
+let TIPS_OVER = 0.5
+
+-- Who turns: how many seconds ahead the feet look for the hips, how far those may be beside them then, in studs, and how
+-- many seconds a step takes.
+let SOON = 0.1
+let LEAVES = 0.35
+let SWINGS = 0.24
 
 -- How many more strides the feet make on stairs, for each of the body's.
 let MORE = 0.7
@@ -180,6 +204,10 @@ let APART = 0.7
 -- never cross: how far apart they are then, and how far ahead and behind at most, in studs.
 let CLOSES = 0.3
 let SHUFFLES = 0.7
+
+-- Where the feet of one are who turns round while he is down: off the knee, on both soles, under the hips.
+let TURNS_LEFT = Vector3(-0.55, 0, -0.9)
+let TURNS_RIGHT = Vector3(0.5, 0, -0.3)
 
 -- How far off its place a foot may stay, in studs, when he kneels.
 let NEAR = 0.6
@@ -259,17 +287,43 @@ fn over_edges[G: Ground](field: G, from: CFrame, to: CFrame) -> number {
     math.min(most, 1.6)
 }
 
+-- How far one on the knee bends forward: as much as the eye is too low for a straight back over the heel. From the ground
+-- to the hips and from there to the neck, and from the neck to the eye, in metres; and in degrees, the most he bends.
+let ON_HEEL = 0.34
+let TO_NECK = 0.61
+let NECK_TO_EYE = 0.16
+let KNEELS_BENT = 40
+
+-- How much nearer under the eyes the hips are of one who is upright there, in studs.
+let UPRIGHT_BY = 1.86
+
+-- How far out the foot goes of one who leans as far as he can, in studs.
+let LEANS_OUT = 1.05
+
+-- How much nearer the foot of the knee comes, in studs.
+let COMES_NEARER = 1.1
+
+-- 1 for one as low as the library has him, and less for who kneels higher.
+pub fn hunch(how: Walking) -> number {
+    let high = how.eye_high - how.crouch_down - NECK_TO_EYE - ON_HEEL
+    math.clamp(math.deg(math.acos(math.clamp(high / TO_NECK, 0, 1))) / KNEELS_BENT, 0.2, 1)
+}
+
 -- Where a foot stands when nothing moves, as the hips see it, against the body's middle, and which way it points: apart,
 -- the left one ahead. On the knee he sits on the right foot, right under its hip, and the left shin is upright. `hips` is
--- how far the hips are turned from the look.
-pub fn standing(side: number, down: number, hips: number) -> (Vector3, number) {
-    -- The middle of the hips on the knee: behind the eyes, since the back is bent.
-    let middle = CFrame.Angles(0, -hips, 0) * Vector3(0.83 * hips - 0.3, 0, 1.94)
+-- how far the hips are turned from the look, and `hunched` how far he bends on the knee, from `hunch`. Who `leans` to a
+-- side, from -1 to 1, puts the foot of that side out under him, or he would fall over. On the knee
+-- the foot behind goes along to the right, and comes nearer when he looks up by `pitch` and straightens his back.
+pub fn standing(side: number, down: number, hips: number, spins: number = 0, hunched: number = 1, leans: number = 0, pitch: number = 0) -> (Vector3, number) {
+    -- The middle of the hips on the knee: behind the eyes, as far as the back is bent.
+    let middle = CFrame.Angles(0, -hips, 0) * Vector3(0.83 * hips - 0.3 * hunched, 0, 1.94 - UPRIGHT_BY * (1 - hunched))
+
+    let out = CFrame.Angles(0, -hips, 0) * Vector3(side * LEANS_OUT * math.max(leans * side, 0) * (1 - down * (if side < 0 { 1 } else { 0.2 })), 0, if side > 0 { -COMES_NEARER * down * math.clamp((pitch - 0.35) / 0.45, 0, 1) } else { 0 })
 
     if side < 0 {
-        (Vector3(-0.5, 0, -0.55).Lerp(middle + Vector3(-0.5, 0, -2.2), down), 0.05)
+        (out + Vector3(-0.5, 0, -0.55 + 0.35 * spins).Lerp(middle + Vector3(-0.5, 0, -2.2).Lerp(TURNS_LEFT, spins), down), 0.05)
     } else {
-        (Vector3(0.55, 0, 0.65).Lerp(middle + Vector3(0.44, 0, 0.51), down), -0.3)
+        (out + Vector3(0.55, 0, 0.65 - 0.45 * spins).Lerp(middle + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3)
     }
 }
 
@@ -340,9 +394,14 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
         goal = feet.hips
     }
 
-    let (goes, turning) = hips_turned(shorter_way(goal - feet.hips), feet.turning, 10, FASTEST, dt)
+    let (answer, fastest) = if moves { (10, FASTEST) } else { (16, FASTEST_THERE) }
+    let (goes, turning) = hips_turned(shorter_way(goal - feet.hips), feet.turning, answer, fastest, dt)
     feet.hips += goes
     feet.turning = turning
+    let spins = if moves { 0 } else { eased((math.abs(turning) - 1.5) / 2) }
+    feet.spins = math.max(spins, feet.spins - 5 * dt)
+    let leader = if turning > 0 { feet.right } else { feet.left }
+    feet.led = feet.spins > 0 and (feet.led or leader.step >= 0)
     feet.walks += ((if moves { 1 } else { 0 }) - feet.walks) * (1 - math.exp(-12 * dt))
 
     -- Going down, the feet go at once to where the knee needs them.
@@ -358,6 +417,16 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
         feet.gains = feet.gains.Lerp((flat - feet.way) / dt, 1 - math.exp(-30 * dt))
     }
 
+    -- Whoever turns puts his feet where the hips are for a while, and not where his strides say.
+    let looks = if feet.known and dt > 0 { shorter_way(near.body.yaw - feet.yaw) / dt } else { 0 }
+    feet.yaw = near.body.yaw
+
+    if math.abs(looks) > 1.5 and moves {
+        feet.unsteady = 0.5
+    } else {
+        feet.unsteady -= dt
+    }
+
     feet.way = flat
     let body = if body.rest == nil and feet.kneels { brought_to_rest(feet, body, speed) } else { body }
     feet.throws -= dt
@@ -366,6 +435,10 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
     let stood = feet.stops
     feet.stops = speed < 0.3 or body.rest != nil
     keep_ahead(feet, near.body.stride, speed)
+
+    if feet.unsteady > 0 {
+        in_step_again(feet, near.body, dt)
+    }
 
     if feet.known and stood and not feet.stops {
         set_off(feet, near.body)
@@ -382,7 +455,10 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
     )
 
     -- Who turns round goes first with the foot on that side, or it would step across the other.
-    if feet.turning < -0.3 and not feet.kneels {
+    -- Down on a knee the hips are far behind the head and swing the other way, so the other foot goes first.
+    let right_first = if feet.kneels { feet.spins > 0 and feet.turning > 0.3 } else { feet.turning < -0.3 }
+
+    if right_first {
         one_foot(feet.right, feet.left, now)
         one_foot(feet.left, feet.right, now)
     } else {
@@ -410,6 +486,15 @@ fn keep_ahead(feet: Feet, stride: number, speed: number) {
         let off = feet.ahead - math.round(feet.ahead)
         feet.ahead = if math.abs(off) > 1e-3 { feet.ahead - math.clamp(off, -0.15 * gone, 0.15 * gone) } else { 0 }
     }
+}
+
+-- Who steps where the hips are gets the count of his strides from his feet meanwhile, so that he goes on in step.
+fn in_step_again(feet: Feet, body: Walker, dt: number) {
+    let lead = if feet.left.step >= 0 { feet.left } else if feet.right.step >= 0 { feet.right } else { return }
+    let share = down_at(feet.way.Magnitude / METRE, body.aside())
+    let phase = share + (1 - share) * lead.step - if lead.side < 0 { 0 } else { 0.5 }
+    let off = phase - body.stride - feet.ahead
+    feet.ahead += math.clamp(off - math.round(off), -4 * dt, 4 * dt)
 }
 
 -- One who sets off goes first with the foot on that side, or, straight ahead and back, with the one left behind.
@@ -506,7 +591,7 @@ fn along(foot: Foot, t: number, speed: number) -> number {
 
 -- The recorded step for a foot that comes to rest and goes `off` from here to there, as the hips see it, in studs.
 fn step_to_rest(feet: Feet, foot: Foot, off: Vector3, first: bool, speed: number) -> Swing {
-    if feet.kneels {
+    if feet.kneels and feet.spins < 0.3 {
         return if foot.side < 0 {
             KNEE_AHEAD
         } else if first and speed < 0.3 {
@@ -544,7 +629,11 @@ struct Frame[G] {
 
 fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     let Frame(feet, body, field, speed, down, dt, turn) = now
-    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, shorter_way(feet.hips - body.near.body.yaw))
+    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, shorter_way(feet.hips - body.near.body.yaw), feet.spins, hunch(body.how.walking), body.near.body.lean, body.near.body.pitch)
+
+    -- Who turns on the spot puts a foot where he will stand when it comes down.
+    let leads = CFrame.Angles(0, feet.turning * feet.spins * math.clamp(foot.remains, 0.04, 0.16), 0)
+    let turn = if feet.stops and feet.known { leads * turn } else { turn }
     let home = (body.rest?.feet ?? body.feet) + turn * stand
 
     if not feet.known {
@@ -554,12 +643,12 @@ fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     }
 
     let home_far = Vector3(foot.print.X - home.X, 0, foot.print.Z - home.Z).Magnitude
-    let kneels = if foot.side > 0 and speed < 0.1 and home_far <= NEAR { smooth_down(down) } else { 0 }
+    let kneels = if foot.side > 0 and speed < 0.1 and home_far <= NEAR { smooth_down(down) * (1 - feet.spins) } else { 0 }
     foot.kneels += math.clamp(kneels - foot.kneels, -5 * dt, 4 * dt)
     let was = math.max(foot.step, 0)
     foot.lands = false
 
-    if foot.step < 0 and not feet.kneels {
+    if foot.step < 0 and (not feet.kneels or feet.spins > 0) {
         pivot(foot, feet.hips, dt)
     }
 
@@ -570,7 +659,7 @@ fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
         step_foot(foot, other, now, out)
     }
 
-    carry_foot(foot, was, speed, dt)
+    carry_foot(foot, was, speed, feet.spins, dt)
 
     if foot.step >= 0 and other.step < 0 and not feet.kneels {
         go_round(foot, other, turn.RightVector, dt)
@@ -588,6 +677,16 @@ fn pivot(foot: Foot, hips: number, dt: number) {
     }
 }
 
+-- The same for hips that had to go along with the shoulders, faster than the feet knew.
+pub fn turn_along(feet: Feet, hips: CFrame, dt: number) {
+    let yaw = math.atan2(-hips.LookVector.X, -hips.LookVector.Z)
+
+    if math.abs(shorter_way(yaw - feet.hips)) > 0.1 {
+        pivot(feet.left, yaw, 2.5 * dt)
+        pivot(feet.right, yaw, 2.5 * dt)
+    }
+}
+
 -- A foot in the air goes round the one that stands, on its own side, and never through it.
 fn go_round(foot: Foot, other: Foot, right: Vector3, dt: number) {
     let off = foot.print.Position - other.print.Position
@@ -595,6 +694,28 @@ fn go_round(foot: Foot, other: Foot, right: Vector3, dt: number) {
     let past = math.abs(off.Dot(right.Cross(Vector3.yAxis)))
     let push = math.clamp(ROOM - across, 0, 12 * dt) * eased(1.4 - past)
     foot.print += right * (foot.side * push)
+}
+
+-- How far a point is beside the feet, in studs: 0 anywhere between them.
+fn off_feet(feet: Feet, at: Vector3) -> number {
+    let from = feet.left.print.Position
+    let line = (feet.right.print.Position - from) * Vector3(1, 0, 1)
+    let off = (at - from) * Vector3(1, 0, 1)
+    let share = math.clamp(off.Dot(line) / math.max(line.Dot(line), 0.01), 0, 1)
+    (off - line * share).Magnitude
+}
+
+-- How far a foot is from where it would come down now, under hips that turn and go on.
+fn out_of_place[G: Ground](foot: Foot, now: Frame[G], hips: Vector3) -> number {
+    let turn = now.turn * CFrame.Angles(0, math.clamp(now.feet.turning * SWINGS, -1.2, 1.2), 0)
+    let place = hips + now.feet.way * SWINGS + turn.RightVector * (foot.side * 0.3)
+    ((foot.print.Position - place) * Vector3(1, 0, 1)).Magnitude
+}
+
+-- Whether the hips are so far past the foot that stands that the other one has to come down at once.
+fn tips_over(feet: Feet, body: Stance, stands: Foot) -> bool {
+    let off = body.feet + feet.under - stands.print.Position
+    stands.step < 0 and Vector3(off.X, 0, off.Z).Magnitude > TIPS_OVER
 }
 
 -- A step of one who walks or runs.
@@ -636,7 +757,25 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
     -- A runner's foot that came down late stays until he is past it: lifted ahead of him, it would throw his knee up.
     let past = runs < 0.5 or (foot.print.Position - body.feet - feet.under).Dot(way) < 0
 
-    if foot.step < 0 and not alone and ((phase >= share and left > 0.1 and past) or crossed or foot.far or foot.print.Y > body.feet.Y + 1) {
+    -- Side-stepping, the foot on that side goes as soon as the hips leave both behind: any later, he tips over them.
+    -- The other one waits for it meanwhile, or it would cross.
+    let hips = body.feet + feet.under
+    let leading = way.Dot(turn.RightVector) * foot.side
+    let small = shuffles(speed, down) > 0.5
+    let tips = small and leading > 0.6 and other.step < 0 and (hips - foot.print.Position).Dot(way) > TIPS
+    let waits = small and leading < -0.6 and other.step < 0 and (hips - other.print.Position).Dot(way) > 0 and (other.print.Position - foot.print.Position).Dot(way) < 0.6
+
+    -- Who turns doesn't go by his strides: whenever the hips leave the feet, the one goes that is further from its place.
+    let free = feet.unsteady > 0
+
+    let begins = if free {
+        let soon = hips + velocity * SOON
+        other.step < 0 and off_feet(feet, soon) > LEAVES and out_of_place(foot, now, hips) >= out_of_place(other, now, hips)
+    } else {
+        not alone and not waits and ((phase >= share and left > 0.1 and past) or crossed or tips or foot.far)
+    }
+
+    if foot.step < 0 and (begins or not alone and foot.print.Y > body.feet.Y + 1) {
         foot.step = 0
         foot.remains = 1
         foot.from = foot.print
@@ -648,10 +787,14 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
     if foot.step >= 0 {
         -- It is down when its phase begins, or as soon as a leg can be.
         let hangs = feet.flies > (if brakes { 0.04 } else { FLIES }) and foot.step > other.step
-        let quickest = (1 - foot.step) * if hangs { 0.1 } else if round or speed < 2.4 { 0.16 } else { 0.26 }
-        foot.remains = math.min(foot.remains - dt, if swings { left } else { 0 })
+        let quickest = (1 - foot.step) * if hangs or brakes and tips_over(feet, body, other) { 0.1 } else if round or speed < 2.4 { 0.16 } else { 0.26 }
+        foot.remains = if free { math.min(foot.remains, (1 - foot.step) * SWINGS) } else { math.min(foot.remains - dt, if swings { left } else { 0 }) }
 
         -- The other leg can't stay behind any longer.
+        if brakes and tips_over(feet, body, other) {
+            foot.remains = 0
+        }
+
         if hangs {
             foot.remains = 0
 
@@ -659,14 +802,14 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
             if brakes and foot.looked and foot.stairs == 0 {
                 foot.to = foot.print.Lerp(foot.to, 0.3)
             }
-        } else if math.abs(feet.turning) > TURNS {
+        } else if not free and math.abs(feet.turning) > TURNS {
             foot.remains = 0
         } else if other.far and runs < 1 {
             foot.remains = math.min(foot.remains, 0.14)
         }
 
         let in_time = math.max(foot.remains, quickest)
-        let lands_at = if swings { math.clamp(in_time - left, 0, 0.3) } else { in_time + phase * each / (speed * METRE) }
+        let lands_at = if free { 0 } else if swings { math.clamp(in_time - left, 0, 0.3) } else { in_time + phase * each / (speed * METRE) }
         foot.step = math.min(foot.step + (1 - foot.step) * dt / math.max(in_time, dt), 1)
 
         -- It lands ahead of the hip by as much as it will leave behind it.
@@ -750,18 +893,23 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
 
     if foot.step < 0 {
         -- One after the other: the second goes when the first is all but down, the knee's sooner.
-        let waits = other.step >= 0 and other.remains > (if feet.kneels and foot.side > 0 { 0.21 } else { 0.05 }) and not foot.short
+        let quick = feet.kneels and feet.spins > 0.3
+        let waits = other.step >= 0 and (if quick { other.step < 0.3 } else { other.remains > (if feet.kneels and foot.side > 0 { 0.21 } else { 0.05 + 0.07 * feet.spins }) }) and not foot.short
         let last = feet.kneels and foot.side > 0 and speed > 0.3 and other.step < 0 and (other.print.Position - print.Position).Dot(feet.way) < 0
-        let far = if feet.kneels { NEAR } else if foot.short or feet.throws > -1 { 0.3 } else if feet.crouched > 0.01 { 0.4 } else { 0.95 }
+        let far = if feet.spins > 0.3 { 0.35 } else if feet.kneels { NEAR } else if foot.short or feet.throws > -1 { 0.3 } else if body.near.body.lean * foot.side > 0.5 { 0.5 } else if feet.crouched > 0.01 { 0.4 } else { 0.95 }
 
-        if not waits and not last and (off.Magnitude > far or turned > 0.5) {
+        -- Turning on a knee, the foot that the hips swing to goes at once, and the other one after it.
+        let leads = feet.kneels and feet.spins > 0.2 and not feet.led and foot.side * feet.turning > 0
+        let follows = feet.kneels and feet.spins > 0 and not feet.led and not leads
+
+        if leads or not waits and not last and not follows and (off.Magnitude > far or turned > 0.5) {
             let first = speed > 0.3 and other.swing == nil
             let swing = step_to_rest(feet, foot, CFrame.Angles(0, -feet.hips, 0) * off, first, speed)
             foot.step = 0
             foot.from = print
             foot.swing = swing
             foot.looked = false
-            foot.remains = swing.seconds * if catches(feet, foot.side) { 0.45 } else if rushes { 0.7 } else { 0.9 }
+            foot.remains = swing.seconds * if catches(feet, foot.side) { 0.45 } else if rushes { 0.7 } else { 0.9 } * (1 - 0.45 * feet.spins)
             foot.pitch += foot.heel
             foot.heel = 0
         }
@@ -769,6 +917,11 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
 
     if foot.step >= 0 {
         let swing = foot.swing ?? return
+
+        if speed > 0.05 and not feet.kneels and tips_over(feet, body, other) {
+            foot.remains = math.min(foot.remains, (1 - foot.step) * 0.14)
+        }
+
         foot.step = math.min(foot.step + (1 - foot.step) * dt / math.max(foot.remains, dt), 1)
         foot.remains = math.max(foot.remains - dt, 0)
         let t = foot.step
@@ -784,13 +937,13 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
         turn_foot(foot, math.rad(curve(swing.pitch, t)), math.lerp(9, 60, quick), dt)
         foot.lift = math.lerp(curve(swing.lift, t) * METRE, foot.lift, math.exp(-math.lerp(9, 50, quick) * dt))
     } else {
-        let rest = if foot.side > 0 { -1.3 * down } else { 0 }
+        let rest = if foot.side > 0 { -1.3 * down * (1 - feet.spins) } else { 0 }
         turn_foot(foot, rest, 14, dt)
     }
 }
 
 -- On to where the foot is to land, from where it was in its step, `was`.
-fn carry_foot(foot: Foot, was: number, speed: number, dt: number) {
+fn carry_foot(foot: Foot, was: number, speed: number, spins: number, dt: number) {
     if foot.step >= 0 {
         -- On from where it is, so that a new place to land never makes it jump.
         let t = foot.step
@@ -800,7 +953,7 @@ fn carry_foot(foot: Foot, was: number, speed: number, dt: number) {
         -- No faster than a leg swings, or turns: then it lands later.
         let far = Vector3(foot.to.X - foot.print.X, 0, foot.to.Z - foot.print.Z).Magnitude
         let turn = math.abs(shorter_way(math.atan2(-foot.to.LookVector.X, -foot.to.LookVector.Z) - math.atan2(-foot.print.LookVector.X, -foot.print.LookVector.Z)))
-        let share = math.clamp(math.min(share, (14 + 2.4 * speed * METRE) * dt / math.max(far, 1e-3), 16 * dt / math.max(turn, 1e-3)), 0, 1)
+        let share = math.clamp(math.min(share, (14 + 10 * spins + 2.4 * speed * METRE) * dt / math.max(far, 1e-3), 16 * dt / math.max(turn, 1e-3)), 0, 1)
         let there = foot.print.Lerp(foot.to, share)
         foot.print = there
 
@@ -832,7 +985,7 @@ pub fn climb_feet[G: Ground](feet: Feet, body: Stance, field: G, climb: Climbing
     let age = if gone < up { gone / up * 0.65 } else { 0.65 + (gone - up) / over_in * 0.5 }
     let dt = dt * if gone < up { 0.65 / up } else { 0.5 / over_in }
     let turn = CFrame.Angles(0, near.body.yaw, 0)
-    let on_top = CFrame(over + turn * Vector3(-0.35, 0, 0.4)) * turn
+    let on_top = CFrame(over + turn * Vector3(-0.1, 0, 0.2)) * turn
     let (goes, turning) = hips_turned(shorter_way(near.body.yaw - feet.hips), feet.turning, 10, FASTEST * 2.4, dt)
     feet.hips += goes
     feet.turning = turning

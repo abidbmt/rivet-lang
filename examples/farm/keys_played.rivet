@@ -1,14 +1,17 @@
-use rivet.sound.{heard}
+use rivet.sound.{HeardSound, heard}
+use rivet.person.{Person}
 use rivet.walk.{ahead_of, right_of}
 use rivet.bullet.{shot}
 use arena.{arena}
+use field.{field}
 use harm.{launch}
 use numbers.{METRE, numbers}
 use played.{can_play}
 use soldier.{Soldier}
 use sounds.{SOUNDS}
+use war_kit.noises.{hear_step}
 use war_kit.shapes.{Bits}
-use war_kit.sounds.{BIRD, BREATH, CASE, CREAK, CROW, FLY, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, WHINE}
+use war_kit.sounds.{BIRD, BREATH, CASE, CREAK, CROW, DEATH, FLY, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, PAIN, SELECT, WHINE}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
@@ -224,6 +227,125 @@ test("who stands beside somebody hears them walk, shoot, load and cry out") {
     await task.wait(1)
     expect((await hears(ben)).contains("cry"))
     expect((await hears(ana)).contains("cry there"))
+}
+
+-- What she was given from others since the last time she was asked, by name.
+client var asked: [HeardSound] = []
+
+client remote fn heard_since() -> [string] {
+    let new = heard.filter(|it| it.at != nil and not asked.contains(it))
+    asked = heard.copy()
+
+    new.map(|it| {
+        if [ON_GRASS.walk, ON_GRASS.run, ON_STONE.walk, ON_STONE.run].contains(it.recording) {
+            "foot"
+        } else if it.recording == PAIN {
+            "cry"
+        } else if it.recording == DEATH {
+            "death"
+        } else if it.recording == MAG_IN {
+            "magazine in"
+        } else if it.recording == CASE {
+            if it.walls > 0 { "case under the ground" } else { "case" }
+        } else {
+            "other"
+        }
+    })
+}
+
+-- As a report of 30 December 2026 had it: who comes to rest makes his strides shorter and shorter, and the count of them
+-- goes on in each frame. All in one frame here.
+client remote fn come_to_rest() {
+    let of = Person()
+    of.body.at = OPEN * METRE + Vector3(6, 0, 0)
+
+    for _ in 1..10 {
+        of.body.stride += 0.5
+        hear_step(field, numbers.man.walking, 99, of, false, OPEN * METRE)
+    }
+}
+
+test("whoever comes to rest puts a foot down once, and doesn't rattle") {
+    let (ana, _) = await alone()
+    await heard_since(ana)
+    come_to_rest(ana)
+    await task.wait(0.5)
+    let feet = (await heard_since(ana)).count(|it| it == "foot")
+    expect(feet == 1)
+}
+
+test("whoever stops, crawls, is hit twice or falls at his magazine sounds like one man") {
+    let (ana, me) = await alone()
+    let ben = await join("Ben")
+    await can_play(ben)
+    let man = arena.of(ben)[1]
+    man.near.side = me.near.side
+    man.near.body.at = (OPEN + Vector3(5, 0, 0)) * METRE
+    await task.wait(1)
+
+    -- However he comes to a stop, the last feet aren't a rattle: five a second at most.
+    for walks in [0.5, 0.63, 0.71, 0.87] {
+        hold(ben, .W)
+        await task.wait(walks)
+        release(ben, .W)
+        await heard_since(ana)
+        await task.wait(0.4)
+        let feet = (await heard_since(ana)).count(|it| it == "foot")
+        assert(feet <= 2, "{feet} feet in the 0.4 s after {walks} s of walking")
+    }
+
+    -- Down on the ground, and over it.
+    press(ben, .X)
+    await task.wait(2.5)
+    expect((await heard_since(ana)).contains("foot"))
+    hold(ben, .W)
+    await task.wait(3)
+    release(ben, .W)
+    expect((await heard_since(ana)).count(|it| it == "foot") >= 3)
+    press(ben, .X)
+    await task.wait(2.5)
+
+    -- Two bullets at once are one cry, and a man who falls puts no magazine in.
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+
+    let hit = |high: number, aside: number| {
+        let from = man.near.body.at + Vector3(0, 1.7, 8) * METRE
+        let to = man.near.body.at + (Vector3(0, high, 0) + right_of(man.near.body.yaw) * aside) * METRE
+        launch(enemy, shot(from, (to - from).Unit, numbers.man.shooting.cartridge))
+    }
+
+    man.near.body.at = (OPEN + Vector3(5, 0, 0)) * METRE
+    man.near.body.yaw = 0
+    man.own().rifle.rounds = 10
+    await task.wait(0.5)
+    await heard_since(ana)
+    press(ben, .R)
+    await task.wait(0.8)
+    hit(0.75, 0.1)
+    await task.wait(0.1)
+    hit(0.75, 0.1)
+    await task.wait(0.2)
+    let struck = await heard_since(ana)
+    expect(struck.count(|it| it == "cry") == 1)
+    hit(1.2, 0)
+    hit(1.2, 0)
+    await task.wait(2)
+    let fell = await heard_since(ana)
+    expect(fell.count(|it| it == "death") == 1 and fell.contains("foot") and not fell.contains("magazine in"))
+}
+
+test("a case falls on the ground, also from a gun that lies on it") {
+    let (ana, man) = await alone()
+    await task.wait(1)
+    press(ana, .X)
+    await task.wait(2.5)
+    expect(man.near.body.prone > 0.9)
+    await heard_since(ana)
+    press(ana, .MouseLeftButton)
+    await task.wait(1)
+    let after_it = await heard_since(ana)
+    expect(after_it.contains("case") and not after_it.contains("case under the ground"))
 }
 
 -- How many clouds of chips fly on her screen.

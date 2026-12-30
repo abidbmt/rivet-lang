@@ -6,8 +6,11 @@ use rivet.walk.{Ground, ahead_of}
 use rivet.skeleton.{ARM_AT, COLLAR_AT, FOREARM, SHIN, THIGH, THIGH_AT, UPPER_ARM, limb, mirrored}
 
 -- A body that falls. The hips drop first and the trunk goes over after them, along a way worked out from how the
--- body stood to where the server says it lies. The arms, the legs and the gun hang from that by rods, and fall by
--- themselves. Every screen plays it alone.
+-- body stood to where the server says it lies. The arms and the legs hang from that by rods, and fall by themselves.
+-- The gun hangs in the right hand until the body is down, and drops out of it. Every screen plays it alone.
+--
+-- How long it takes: from the loss of balance to the hips on the ground young adults took some 0.7 seconds (Hsiao and
+-- Robinovitch 1998), and filmed falls of old people 0.58 from where they began to go down (Choi and others 2015).
 
 -- The points of a body and its gun, in this order. The first five are the trunk's.
 let LEFT_HIP = 1
@@ -51,11 +54,15 @@ pub struct Fall {
     -- Which way each part of the arms and legs has its right, so that none spins about itself.
     rights: [Vector3]
 
-    -- The gun: which way its right was, and how the butt and the muzzle lie from the hand that holds it.
+    -- The gun: which way its right is, how far it has turned onto its side, and the right hand as it holds it, or `nil`
+    -- once it has let go. How it held it then, and when it let go.
     gun_right: Vector3 = Vector3.xAxis
-    held: [Vector3] = []
+    flat: number = 0
+    grip: CFrame? = nil
+    round: CFrame = CFrame()
+    let_go: number = -1
 
-    -- Where its two ends come to lie, beside him.
+    -- Where the arm goes down with it, beside him: its two ends. Nothing for who lay already.
     beside: [Vector3] = []
 
     -- The trunk as it stood and as it lies, from the hips up; how the hips went then, and how fast it goes over.
@@ -80,13 +87,22 @@ let SHOULDERS = 1.45
 let FALL = 9.81 * METRE
 let DT = 1 / 60
 
+-- How far behind the back an upper arm goes, as a share of its length: 45 degrees when it hangs, 25 out to the side, and
+-- hardly at all over the head. A shoulder that nothing forces goes to 60 (the American surgeons' tables, AAOS).
+let BEHIND_SIDE = 0.42
+let BEHIND_HANGS = 0.28
+
+-- Shoulders and elbows aren't free hinges: what an arm keeps of its own way in a step, against going along with the trunk,
+-- as he is hit. It goes to all of it until he is down.
+let LOOSE = 0.8
+
 -- The butt's lower end, and the muzzle, against the gun's middle.
 let BUTT_AT = Vector3(0, 0.40, 1.15)
 let MUZZLE_AT = Vector3(0, 0.545, -2.2)
 let GUN_LONG = (BUTT_AT - MUZZLE_AT).Magnitude
 
-fn rods() -> [Rod] {
-    [
+fn rods(grip: Vector3?) -> [Rod] {
+    let all = [
         Rod(a: LEFT_SHOULDER, b: LEFT_ELBOW, long: UPPER_ARM),
         Rod(a: RIGHT_SHOULDER, b: RIGHT_ELBOW, long: UPPER_ARM),
         Rod(a: LEFT_ELBOW, b: LEFT_HAND, long: FOREARM),
@@ -105,7 +121,20 @@ fn rods() -> [Rod] {
         Rod(a: HEAD, b: BUTT, long: 0.8, apart: true),
         Rod(a: HEAD, b: MUZZLE, long: 0.8, apart: true),
     ]
+
+    -- The gun turns in the hand, and no further than a wrist does: it stays within 70 degrees of the forearm.
+    if let grip = grip {
+        let far = (MUZZLE_AT - grip).Magnitude
+        all.push(Rod(a: RIGHT_HAND, b: BUTT, long: (BUTT_AT - grip).Magnitude))
+        all.push(Rod(a: RIGHT_HAND, b: MUZZLE, long: far))
+        all.push(Rod(a: RIGHT_ELBOW, b: MUZZLE, long: math.sqrt(FOREARM * FOREARM + far * far + 2 * FOREARM * far * math.cos(math.rad(70))), apart: true))
+    }
+
+    all
 }
+
+-- The rods that go once the hand opens.
+let HAND_RODS = 3
 
 -- How thick the body is round each point.
 let ROUND: [number] = [0.42, 0.42, 0.40, 0.40, 0.42, 0.20, 0.20, 0.16, 0.16, 0.26, 0.26, 0.20, 0.20, 0.12, 0.12]
@@ -183,19 +212,21 @@ fn trunk_of(at: [Vector3]) -> CFrame {
     limb(pelvis, (at[LEFT_SHOULDER] + at[RIGHT_SHOULDER]) / 2 - pelvis, at[RIGHT_SHOULDER] - at[LEFT_SHOULDER])
 }
 
--- Where the gun lies: along the legs, on the side where it already is unless a wall stands there.
-fn beside[G: Ground](field: G, feet: Vector3, down: CFrame, gun: CFrame, along: number) -> [Vector3] {
+-- Where the gun comes down, in the hand: on the right arm's side unless a wall stands there. It points past the head when
+-- it pointed that way, and along the legs otherwise.
+fn beside[G: Ground](field: G, feet: Vector3, down: CFrame, gun: CFrame) -> [Vector3] {
     let up = Vector3(down.UpVector.X, 0, down.UpVector.Z).Unit
     let out = up.Cross(Vector3.yAxis)
-    var side = if (gun.Position - feet).Dot(out) < 0 { -1 } else { 1 }
+    var side = if down.RightVector.Dot(out) < 0 { -1 } else { 1 }
+    let points = if gun.LookVector.Dot(up) < 0 { -1 } else { 1 }
+    let along = if points > 0 { 4.9 } else { 3.3 }
 
     if field.blocked(feet + up * along + out * (1.6 * side), 0.5, feet.Y + 1.3, feet.Y + 2) {
         side = -side
     }
 
-    let points = if gun.LookVector.Dot(up) < 0 { -1 } else { 1 }
     let ahead = (up * points + out * (0.3 * side)).Unit
-    let middle = feet + up * along + out * (1.75 * side)
+    let middle = feet + up * along + out * (1.6 * side)
     [middle - ahead * 1.15, middle + ahead * 2.2]
 }
 
@@ -215,12 +246,15 @@ pub fn begin[G: Ground](field: G, joints: [CFrame], was: [Vector3], dt: number, 
 
     -- The gun goes on with the hand that holds it.
     let hand = at[RIGHT_HAND]
-    let held = [gun * BUTT_AT, gun * MUZZLE_AT]
 
-    for end in held {
+    for end in [gun * BUTT_AT, gun * MUZZLE_AT] {
         at.push(end)
         before.push(end - (hand - before[RIGHT_HAND]))
     }
+
+    -- It is in the hand, or slung or put away, and falls by itself.
+    let grip = gun.ToObjectSpace(joints[13])
+    let holds = grip.Position.Magnitude < 1
 
     let lies = resting(field, feet, way, yaw, kneels)
     lies.push(Vector3(0, lies[RIGHT_HAND].Y - ROUND[RIGHT_HAND] + ROUND[BUTT], 0))
@@ -233,20 +267,21 @@ pub fn begin[G: Ground](field: G, joints: [CFrame], was: [Vector3], dt: number, 
     let forwards = stood.LookVector.Dot(down.UpVector) > 0.3
 
     Fall(
-        beside: beside(field, feet, down, gun, if forwards { 3.3 } else { 1.5 }),
+        beside: if stood.UpVector.Y > 0.5 { beside(field, feet, down, gun) } else { [] },
         at: at,
         before: before,
         last: at.copy(),
         lies: lies,
-        rods: rods(),
+        rods: rods(if holds { grip.Position } else { nil }),
         rights: [7, 8, 11, 12, 14, 15, 18, 19].map(|i| joints[i].RightVector),
         gun_right: gun.RightVector,
-        held: held.map(|end| end - hand),
+        grip: if holds { grip } else { nil },
+        round: grip,
         stood: stood,
         down: down,
         goes: Vector3(goes.X, 0, goes.Z),
-        kneels: (at[LEFT_ANKLE] + at[RIGHT_ANKLE]) / 2 * 0.5 + stood.Position * 0.5 + down.UpVector * 0.9 + goes * 0.10,
-        lasts: 0.62 + (if forwards { 0.42 - 0.012 * goes.Magnitude } else { 0.28 }) * high + 0.08 * math.sin(feet.X * 5.3 + feet.Z * 9.1),
+        kneels: (at[LEFT_ANKLE] + at[RIGHT_ANKLE]) / 2 * 0.5 + stood.Position * 0.5 + down.UpVector * 0.9 + goes * 0.14,
+        lasts: 0.62 + (if forwards { 0.20 - 0.008 * goes.Magnitude } else { 0.28 }) * high + 0.08 * math.sin(feet.X * 5.3 + feet.Z * 9.1),
         high: high,
         forwards: forwards,
         head: stood.PointToObjectSpace(at[HEAD]),
@@ -292,7 +327,7 @@ fn trunk_at(fall: Fall, age: number) -> [Vector3] {
         -- A run throws the trunk over sooner.
         let fast = math.clamp(fall.goes.Magnitude / (5 * METRE), 0, 1)
         let waits = 0.2 * (1 - fast)
-        over = 0.18 * eased(age / first) + 0.82 * dropped_by(math.max((age - waits) / (fall.lasts * (1 - 0.2 * fast) - waits), 0), 2 - 0.4 * fast, 0.035)
+        over = 0.18 * eased(age / first) + 0.82 * dropped_by(math.max((age - waits) / (fall.lasts * (1 - 0.08 * fast) - waits), 0), 2 - 0.2 * fast, 0.035)
     } else {
         let glides = fall.goes * (0.22 * (1 - math.exp(-age / 0.22)))
         level = (from + glides).Lerp(to, eased(age / (fall.lasts * 1.05)))
@@ -329,27 +364,66 @@ fn shift_gun(fall: Fall, off: Vector3) {
     }
 }
 
--- The gun doesn't go through the trunk.
+-- The gun doesn't go through the trunk: it is pushed ahead of it, and off to its side once the body is over.
 fn clear_gun(fall: Fall) {
     let trunk = trunk_of(fall.at)
     let thick = math.lerp(0.5, 0.25, eased(fall.age / fall.lasts))
     var deep = 0.0
+    var out = 0.0
 
     for share in [0, 0.25, 0.5, 0.75, 1] {
         let p: Vector3 = trunk.PointToObjectSpace(fall.at[BUTT].Lerp(fall.at[MUZZLE], share))
 
-        if math.abs(p.X) < 0.75 and p.Y > -0.4 and p.Y < 2.9 and p.Z > -thick and p.Z < 1.3 {
+        if math.abs(p.X) < 0.75 and p.Y > -0.4 and p.Y < 2.9 and p.Z > -thick and p.Z < 0.5 {
             deep = math.max(deep, p.Z + thick)
+            out = math.max(out, 0.75 - math.abs(p.X))
         }
     }
 
-    shift_gun(fall, trunk.LookVector * math.min(deep, 0.16))
+    if trunk.UpVector.Y > 0.5 or trunk.LookVector.Y < 0 {
+        shift_gun(fall, trunk.LookVector * math.min(deep, 0.16))
+    } else {
+        let side: Vector3 = trunk.RightVector * if trunk.PointToObjectSpace(fall.at[BUTT].Lerp(fall.at[MUZZLE], 0.4)).X < 0 { -1 } else { 1 }
+        shift_gun(fall, Vector3(side.X, 0, side.Z) * math.min(out, 0.12))
+    }
+}
+
+-- What a shoulder doesn't let an arm do: go far behind the back. Nor does the arm go into the trunk.
+fn hold_arms(fall: Fall) {
+    let trunk = trunk_of(fall.at)
+
+    for (i, side) in [-1, 1].enumerate() {
+        let shoulder = Vector3(side * SHOULDERS / 2, 2.18, 0)
+
+        for place in [LEFT_ELBOW, LEFT_HAND] {
+            let p = trunk.PointToObjectSpace(fall.at[place + i - 1])
+            let way = p - shoulder
+            let behind = math.max(way.Magnitude, 0.3) * BEHIND_SIDE - BEHIND_HANGS * way.Y
+            var x = p.X
+            var z = math.min(p.Z, math.max(behind, 0))
+
+            if x * side < 0.55 and p.Y < 2.3 and p.Y > -0.4 and z > -0.35 {
+                -- Out by the side or over the front, whichever is nearer.
+                if x * side > 0.2 {
+                    x = side * math.min(x * side + 0.1, 0.55)
+                } else {
+                    z = math.max(z - 0.1, -0.35)
+                }
+            }
+
+            -- Moved, and not thrown.
+            let off = trunk.VectorToWorldSpace(Vector3(x - p.X, 0, z - p.Z))
+            fall.at[place + i - 1] += off
+            fall.before[place + i - 1] += off
+        }
+    }
 }
 
 fn step(fall: Fall, floor: number) {
     let age = fall.age + DT
     fall.age = age
     fall.last = fall.at.copy()
+    let was = trunk_of(fall.at)
     let trunk = trunk_at(fall, age)
 
     for (i, p) in trunk.enumerate() {
@@ -364,12 +438,31 @@ fn step(fall: Fall, floor: number) {
     let trails = eased((age - 0.34) / 0.5) * 0.09
     let drag = math.lerp(0.985, 0.86, eased(after / 0.4))
 
-    -- The hand keeps the gun until the arm is down.
-    let keeps = age < fall.lasts * if fall.forwards { 0.2 } else { 0.18 }
+    -- The hand keeps the gun until the body is down.
+    if fall.grip != nil and age > fall.lasts * 0.95 {
+        fall.grip = nil
+        fall.let_go = age
+
+        for _ in 1..HAND_RODS {
+            fall.rods.pop()
+        }
+    }
+
+    let loose = math.lerp(LOOSE, 1, eased(age / (fall.lasts * 0.8)))
+    let goes_along = trunk_of(fall.at) * was.Inverse()
 
     for i in TRUNK + 1..MUZZLE {
         let p = fall.at[i]
-        let gone = (p - fall.before[i]) * if i >= BUTT { 0.99 } else { drag }
+        let went = p - fall.before[i]
+        var gone = went * if i >= BUTT { 0.99 } else { drag }
+
+        -- Where the falling trunk whips an arm or the gun up, that ends at once: nothing lifts them on.
+        if i >= BUTT {
+            gone = Vector3(gone.X, math.min(gone.Y, 0), gone.Z)
+        } else if i < LEFT_KNEE {
+            gone = (goes_along * p - p).Lerp(Vector3(gone.X, math.min(went.Y * 0.985, 0), gone.Z), loose)
+        }
+
         fall.before[i] = p
         var pull = Vector3.zero
 
@@ -388,38 +481,24 @@ fn step(fall: Fall, floor: number) {
             pull = (lies - p) * much
         }
 
-        -- A gun let go isn't thrown.
-        let most = if i >= BUTT and not keeps { 0.10 } else { 1 }
-        let flat = Vector3(gone.X, 0, gone.Z)
-        let slows = math.min(most / math.max(flat.Magnitude, 1e-4), 1)
-        fall.at[i] = p + Vector3(gone.X * slows, if most < 1 { math.min(gone.Y, 0) } else { gone.Y }, gone.Z * slows) - Vector3(0, FALL * DT * DT, 0) + pull
+        fall.at[i] = p + gone - Vector3(0, FALL * DT * DT, 0) + pull
     }
 
-    if keeps {
-        let turn = fall.stood.Rotation.Inverse()
-        let now = trunk_of(fall.at).Rotation
-
-        for i in 0..1 {
-            fall.at[BUTT + i] = fall.at[BUTT + i].Lerp(fall.at[RIGHT_HAND] + now * (turn * fall.held[i + 1]), 0.5)
-        }
-    }
-
-    -- Let go, the gun drops beside him, and stays.
-    let loose = age - fall.lasts * if fall.forwards { 0.2 } else { 0.18 }
-
-    if loose > 0.8 {
-        for i in BUTT..MUZZLE {
-            fall.at[i] = fall.last[i]
-            fall.before[i] = fall.last[i]
-        }
-    } else if loose > 0 {
-        let share = math.clamp(3.2 * DT * (loose / 0.4) / math.max(0.8 - loose, 0.1), 0, 1)
+    if fall.grip != nil {
+        -- The arm goes down beside him, and the gun with it.
+        let share = 4 * DT * eased((age - 0.1) / 0.3)
 
         for (i, end) in fall.beside.enumerate() {
             let p = fall.at[BUTT + i - 1]
             let goes = Vector3(end.X - p.X, 0, end.Z - p.Z) * share
             fall.at[BUTT + i - 1] = p + goes
             fall.before[BUTT + i - 1] += goes
+        }
+    } else if age - fall.let_go > 0.8 {
+        -- It lies, and stays.
+        for i in BUTT..MUZZLE {
+            fall.at[i] = fall.last[i]
+            fall.before[i] = fall.last[i]
         }
     }
 
@@ -436,7 +515,12 @@ fn step(fall: Fall, floor: number) {
             let far = way.Magnitude
 
             if far > 1e-4 and (not rod.apart or far < rod.long) {
-                let off = way * ((far - rod.long) / far)
+                var off = way * ((far - rod.long) / far)
+
+                -- The head pushes the gun aside, not up.
+                if rod.a == HEAD {
+                    off = Vector3(off.X, 0, off.Z)
+                }
 
                 if rod.a <= TRUNK {
                     fall.at[rod.b] = b - off
@@ -446,6 +530,8 @@ fn step(fall: Fall, floor: number) {
                 }
             }
         }
+
+        hold_arms(fall)
 
         -- Knees don't bend backwards.
         let ahead = (fall.at[RIGHT_HIP] - fall.at[LEFT_HIP]).Cross((fall.at[LEFT_SHOULDER] + fall.at[RIGHT_SHOULDER]) / 2 - fall.at[LEFT_HIP]) * -1
@@ -477,15 +563,44 @@ fn step(fall: Fall, floor: number) {
     }
 }
 
+fn gun_at(fall: Fall, butt: Vector3, muzzle: Vector3) -> CFrame {
+    let ahead = (muzzle - butt).Unit
+    let right = (fall.gun_right - ahead * fall.gun_right.Dot(ahead)).Unit
+    let turn = CFrame.fromMatrix(Vector3.zero, right, right.Cross(ahead), ahead * -1)
+    turn + (butt - turn * BUTT_AT)
+}
+
+-- Which way the gun's right is: as it was, and once it meets the ground it goes over onto the side that is lower. The hand
+-- that holds it is at its grip.
+fn roll_gun(fall: Fall) {
+    let ahead = (fall.at[MUZZLE] - fall.at[BUTT]).Unit
+    let low = math.min(fall.at[BUTT].Y - fall.lies[BUTT].Y, fall.at[MUZZLE].Y - fall.lies[MUZZLE].Y)
+
+    if low < 0.3 {
+        fall.flat = math.min(fall.flat + DT / 0.25, 1)
+    }
+
+    let side = fall.gun_right.Lerp(Vector3.yAxis * if fall.gun_right.Y < 0 { -1 } else { 1 }, eased(fall.flat) * 0.3)
+    fall.gun_right = (side - ahead * side.Dot(ahead)).Unit
+
+    if let grip = fall.grip {
+        fall.at[RIGHT_HAND] = gun_at(fall, fall.at[BUTT], fall.at[MUZZLE]) * grip.Position
+    }
+}
+
 pub fn fall_on(fall: Fall, dt: number, floor: number) {
     fall.owed += dt
 
     while fall.owed >= DT and not fall.still {
         fall.owed -= DT
         step(fall, floor)
+        roll_gun(fall)
         fall.still = fall.age > 2.8
     }
 }
+
+-- The ball of the foot, from the ankle.
+let BALL_AT = Vector3(0.122, -0.354, -0.478)
 
 -- The joints, from the points.
 pub fn joints_of(fall: Fall) -> [CFrame] {
@@ -518,7 +633,10 @@ pub fn joints_of(fall: Fall) -> [CFrame] {
         joints.push(chest.Rotation + chest * mirrored(COLLAR_AT, side))
         joints.push(upper)
         joints.push(fore)
-        joints.push(fore.Rotation + hand)
+
+        -- The hand that holds the gun is round its grip, and loosens afterwards.
+        let holds = if side < 0 { 0 } else if fall.grip != nil { 1 } else { 1 - eased((fall.age - fall.let_go) / 0.3) }
+        joints.push((if holds > 0 { fore.Rotation.Lerp(dropped(fall).Rotation * fall.round.Rotation, holds) } else { fore.Rotation }) + hand)
     }
 
     for side in [-1, 1] {
@@ -530,12 +648,28 @@ pub fn joints_of(fall: Fall) -> [CFrame] {
         let shin = follows(fall, 6 + 2 * i, knee, ankle, thigh)
         joints.push(thigh)
         joints.push(shin)
-        let foot = shin.Rotation * CFrame.Angles(-0.5, 0.35 * -side, 0) + ankle
+        let foot = toes_up(fall, i, shin.Rotation * CFrame.Angles(-0.5, 0.35 * -side, 0) + ankle)
         joints.push(foot)
-        joints.push(foot * CFrame(mirrored(Vector3(0.122, -0.354, -0.478), side)))
+        joints.push(foot * CFrame(mirrored(BALL_AT, side)))
     }
 
     joints
+}
+
+-- A foot turned about its ankle until its ball is on the ground, and not in it: the left one for 0, the right for 1.
+pub fn toes_up(fall: Fall, i: int, foot: CFrame) -> CFrame {
+    let ground = fall.lies[LEFT_ANKLE + i].Y - ROUND[LEFT_ANKLE]
+    let ball: Vector3 = foot.VectorToWorldSpace(mirrored(BALL_AT, i * 2 - 1))
+    let least = math.min(ground + 0.05 - foot.Y, 0)
+
+    if ball.Y >= least {
+        return foot
+    }
+
+    let flat = Vector3(ball.X, 0, ball.Z)
+    let way = if flat.Magnitude > 0.05 { flat.Unit } else { Vector3(foot.LookVector.X, 0, foot.LookVector.Z).Unit }
+    let to = way * math.sqrt(math.max(ball.Magnitude * ball.Magnitude - least * least, 0)) + Vector3(0, least, 0)
+    CFrame.fromAxisAngle(ball.Cross(to).Unit, ball.Angle(to)) * foot.Rotation + foot.Position
 }
 
 -- The upper bone of an arm or a leg. Its right goes slowly to the hinge of the bend, the more bent the sooner.
@@ -560,15 +694,8 @@ fn follows(fall: Fall, i: int, from: Vector3, to: Vector3, upper: CFrame) -> CFr
     now
 }
 
--- The gun, between its two ends. It comes to lie on its side.
+-- The gun, between its two ends.
 pub fn dropped(fall: Fall) -> CFrame {
     let left = if fall.still { 1 } else { fall.owed / DT }
-    let butt = fall.last[BUTT].Lerp(fall.at[BUTT], left)
-    let muzzle = fall.last[MUZZLE].Lerp(fall.at[MUZZLE], left)
-    let ahead = (muzzle - butt).Unit
-    let flat = eased((fall.age - fall.lasts * 0.4) / 0.4)
-    let side = fall.gun_right.Lerp(Vector3.yAxis, flat)
-    let right = (side - ahead * side.Dot(ahead)).Unit
-    let turn = CFrame.fromMatrix(Vector3.zero, right, right.Cross(ahead), ahead * -1)
-    turn + (butt - turn * BUTT_AT)
+    gun_at(fall, fall.last[BUTT].Lerp(fall.at[BUTT], left), fall.last[MUZZLE].Lerp(fall.at[MUZZLE], left))
 }

@@ -140,6 +140,9 @@ pub struct Gun {
     -- In the right hand alone, over a wall, and by how much in a run, from 0 to 1.
     one_turn: Vector3 = Vector3(36, 10, 2)
     one_move: Vector3 = Vector3(1.0, -1.1, 0.25)
+
+    -- And over a wall: drawn in to the right side of the chest, which comes down over the edge.
+    climb_move: Vector3 = Vector3(0.75, -1.15, 0.95)
     one_handed: number = 0
 
     -- While nothing is aimed at, the muzzle is down, the stock still at the shoulder: both added to `hip`.
@@ -1071,7 +1074,7 @@ pub fn free_hand(eye: CFrame, body: Walker, hold: Hold, how: Handling, feet: Vec
     let climb = body.climb ?? return FreeHand(at: side, by: by, open: 0.16 + 0.16 * math.sin(body.stride * TAU + 1.2))
     let holds = on_wall(climb.share(how.walking)) * how.aiming.weight
     let ahead = ahead_of(body.yaw)
-    let edge = climb.over - ahead * 0.2 - right_of(body.yaw) * 1.05 + Vector3(0, 0.07, 0)
+    let edge = climb.over - ahead * 0.2 - right_of(body.yaw) * 1.2 + Vector3(0, 0.07, 0)
     let on_edge = hand_at(edge, ahead + right_of(body.yaw) * 0.35, Vector3(0, -1, 0))
     FreeHand(at: side.Lerp(on_edge, holds), by: math.max(by, holds), open: holds)
 }
@@ -1204,7 +1207,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         gun.up_move * up +
         rest_move +
         gun.lying_move * eased(body.prone) * loose +
-        gun.low_move.Lerp(gun.one_move, single) * low +
+        gun.low_move.Lerp(if body.climb == nil { gun.one_move } else { gun.climb_move }, single) * low +
         Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(0.85, 0.425, calm)) +
         Vector3(tip * 0.051, -0.0255 * math.abs(tip), 0) * loose +
         Vector3(0.0425 * math.sin(phase), 0.02125 - 0.06375 * down, 0.034 * math.sin(phase - 0.5)) * runs

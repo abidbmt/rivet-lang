@@ -66,6 +66,9 @@ fn much(now: number) -> WalkHands {
     )
 }
 
+-- Who aims steeply down stoops as others see him, by so much at most, in metres: or he would stand on his toes.
+let STOOPS = 0.1
+
 test("others see the rifle where its owner has it") {
     var most = 0.0
     var turned = 0.0
@@ -75,7 +78,7 @@ test("others see the rifle where its owner has it") {
             let theirs = now.seen.gun * MIDDLE
             let far = (theirs.Position - now.gun.Position).Magnitude / METRE
             let turn = math.deg(theirs.LookVector.Angle(now.gun.LookVector))
-            most = math.max(most, far)
+            most = math.max(most, if now.near.body.pitch < -0.35 { far - STOOPS } else { far })
             turned = math.max(turned, turn)
 
             -- Its magazine and its stock lie on the ground, and never in it.
