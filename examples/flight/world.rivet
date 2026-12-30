@@ -222,7 +222,8 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
 -- After the camera has its place: the clouds, the sun on the sea, and how thick the air is.
 pub client fn show_air(eye: CFrame) {
     let misty = show_clouds(eye)
-    show_glint(eye.Position + origin, origin, 1 - misty)
+    let camera = workspace.CurrentCamera ?? return
+    show_glint(eye + origin, camera.FieldOfView, camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1), origin, 1 - misty)
     Lighting.FogEnd = math.exp(math.lerp(math.log(SEES), math.log(700), math.min(misty * 1.3, 1)))
     Lighting.FogColor = HAZE.Lerp(CLOUD, misty)
 }

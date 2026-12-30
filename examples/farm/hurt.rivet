@@ -41,18 +41,32 @@ pub client fn unhurt() {
     pressed = 0
 }
 
--- Each frame, with whether they watch a death again.
+-- Each frame, with whether they watch a death again. The screen works its edges out again each time that one of
+-- these is set, to the same number too, so each is set only when it is another.
 pub client fn ache(dt: number, away: bool) {
-    blow = math.max(0, blow - dt / BLOW)
-    shows = if away { 0 } else { math.min((wound + blow) * 0.6, 1) }
-    felt = if away { 0 } else { math.max(0, felt - dt / FELT) }
+    if blow > 0 {
+        blow = math.max(0, blow - dt / BLOW)
+    }
+
+    let sees = if away { 0 } else { math.min((wound + blow) * 0.6, 1) }
+
+    if shows != sees {
+        shows = sees
+    }
+
+    if felt > 0 {
+        felt = if away { 0 } else { math.max(0, felt - dt / FELT) }
+    }
 
     if felt > 0 {
         way = way_to(came)
     }
 
     let shaken = if away { 0 } else { screen.own()?.near.arms.shaken ?? 0 }
-    pressed = toward(pressed, shaken, dt / if shaken > pressed { PRESSED_IN } else { LETS_GO_IN })
+
+    if pressed != shaken {
+        pressed = toward(pressed, shaken, dt / if shaken > pressed { PRESSED_IN } else { LETS_GO_IN })
+    }
 }
 
 -- The way to a place as the player looks now: to the right and ahead.

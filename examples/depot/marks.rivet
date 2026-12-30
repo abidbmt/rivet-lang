@@ -118,7 +118,11 @@ client let boards: [Board] = []
 -- Each sign, where it hangs on the screen now.
 pub client fn draw_boards() {
     let camera = workspace.CurrentCamera ?? return
-    is_far = eye.height > FAR
+    let far = eye.height > FAR
+
+    if is_far != far {
+        is_far = far
+    }
 
     for board in boards {
         let gui = if board.base_of == my_side { over } else { under }
