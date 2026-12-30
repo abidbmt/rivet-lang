@@ -1855,6 +1855,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		end
 		local buttons, prompts, near, seen = {}, {}, {}, {}
 		local reached, why, why_not, unsure
+		local bodiless = false
 		local function spot(): (vector?, vector?)
 			local body = rec[p].props.Character
 			local function at(name: string): vector?
@@ -1903,6 +1904,9 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 				why = nil
 			end
 			near = reach.prompts(side, here)
+			for _, one in if here == nil then reach.prompts(side, vector.zero) else {} do
+				bodiless = bodiless or one.i.ActionText == words
+			end
 			local off_too = why_not
 			why_not = nil
 			for _, one in near do
@@ -1920,6 +1924,11 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		end)
 		if unsure ~= nil then
 			gap(unsure)
+		end
+		if #buttons == 0 and here == nil and bodiless then
+			error(
+				`{side.name} has no body to stand at the prompt "{words}" with: \`join("{side.name}", at: Vector3(0, 5, 0))\` gives one`, 0
+			)
 		end
 		if #buttons > 0 and reached == nil and why ~= nil then
 			error(`{side.name} can't press "{words}": the button {why}`, 0)

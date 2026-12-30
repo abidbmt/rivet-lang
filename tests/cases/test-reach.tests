@@ -39,4 +39,6 @@ FAIL  a prompt while the game shows none
 skip  two prompts in one place
       runs on Roblox, with --roblox: the stand-in server can't say which of two prompts in one place Roblox shows, "Open" or "Lock", at test-reach.rivet:160
 ok    who walks away while they hold it opens nothing
-18 tests: 8 passed, 8 failed, 2 on Roblox not run
+FAIL  somebody without a body stands at no prompt
+      stopped with an error: test-reach.rivet:183: Ana has no body to stand at the prompt "Open" with: `join("Ana", at: Vector3(0, 5, 0))` gives one
+19 tests: 8 passed, 9 failed, 2 on Roblox not run

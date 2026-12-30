@@ -175,3 +175,10 @@ test("who walks away while they hold it opens nothing") {
     ana.Character!.PivotTo(CFrame(50, 5, 0))
     await task.wait(1)
 }
+
+test("somebody without a body stands at no prompt") {
+    let ana = await join("Ana")
+    door(Vector3(8, 5, 0))
+    await task.wait(0.1)
+    press(ana, "Open")
+}

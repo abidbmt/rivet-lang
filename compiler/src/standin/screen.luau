@@ -206,7 +206,6 @@ return function(S, letters)
 	-----------------------------------------------------------------------
 
 	local TEXT = { TextLabel = true, TextButton = true, TextBox = true }
-	M.OLD_FONT = "can't say how wide text in `Enum.Font.Legacy` is, which a label has that was given no font"
 
 	-- `screen`: `size`, a Vector2; `insets`, what the device itself covers, as `{ left, top, right, bottom }`; `top`, how
 	-- high Roblox's top bar is; `larger`, what is added to each text's size; `longer`, by what share words are longer.
@@ -308,9 +307,12 @@ return function(S, letters)
 			local least = if bound then bound.MinTextSize else 1
 			local most = if bound then bound.MaxTextSize else 100
 			local line_high = x.LineHeight
-			local tall = if font == "Legacy" then 1.5 else 1 -- of the one old font, each line is half as high again
+			-- The old font, which a label has that was given none, is Arial half as large again as `TextSize` says. One that
+			-- fills its box (`TextScaled`) is as large as it says (0.753, 2026-12-30, `tests/standin/oldfont.luau`).
+			local larger = if font == "Legacy" and not x.TextScaled then 1.5 else 1
+			font = if font == "Legacy" then "Arial" else font
 			local function high_of(lines, size: number): number
-				return size * tall + (#lines - 1) * size * tall * line_high
+				return size + (#lines - 1) * size * line_high
 			end
 			if x.TextScaled then
 				local low, high = 1, math.max(1, math.floor(math.min(100, most * scale)))
@@ -327,9 +329,9 @@ return function(S, letters)
 				if best_lines == nil then
 					best_lines, best_wide = broken(runs, font, best, w)
 				end
-				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = best * (tall - 1), step = best * tall * line_high, boxes = boxes }
+				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, step = best * line_high, boxes = boxes }
 			end
-			local size = math.max(1, math.floor(math.clamp(x.TextSize + more_text, least, math.max(least, most)) * scale + 0.01))
+			local size = math.max(1, math.floor(math.clamp(x.TextSize + more_text, least, math.max(least, most)) * scale * larger + 0.01))
 			local lines, wide = broken(runs, font, size, if x.TextWrapped and w < math.huge then w else nil)
 			local high = high_of(lines, size)
 			-- A wrapped text's lines past its box's end aren't drawn.
@@ -341,7 +343,7 @@ return function(S, letters)
 					high = high_of(lines, size)
 				end
 			end
-			return { size = size, lines = lines, wide = wide, high = high, font = font, lead = size * (tall - 1), step = size * tall * line_high, left_out = left_out, boxes = boxes }
+			return { size = size, lines = lines, wide = wide, high = high, font = font, lead = size - size / larger, step = size * line_high, left_out = left_out, boxes = boxes }
 		end
 
 		local content_of, size_of
@@ -508,9 +510,6 @@ return function(S, letters)
 			local p = parts_of(x)
 			local need_w, need_h = 0, 0
 			if TEXT[x.ClassName] then
-				if x.Font == Enum.Font.Legacy and x.Text ~= "" and not lost then
-					table.insert(unsure, M.OLD_FONT)
-				end
 				local said = text_in(x, if x.TextWrapped then by.room_w else math.huge, math.huge, scale, true)
 				need_w, need_h = said.wide, said.high
 			end

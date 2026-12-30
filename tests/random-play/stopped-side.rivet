@@ -1,9 +1,12 @@
+-- Her side asks for what Roblox hasn't told anybody: where something stands that was taken off its screen.
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
     let label = TextLabel(Text: "hi", Size: UDim2(1, 0, 1, 0))
-    ScreenGui(Name: "Screen", Parent: gui)
-    print("{label.TextBounds.X}")
+    label.Parent = ScreenGui(Name: "Screen", Parent: gui)
+    print("{label.AbsoluteSize.X}")
+    label.Parent = nil
+    print("{label.AbsolutePosition.X}")
 }
 
 test("a player comes") {

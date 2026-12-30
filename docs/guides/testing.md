@@ -396,7 +396,7 @@ Only in a test:
 | `await her_bag(ana)` | a client remote that gives back a value: what Ana's side holds. Only a test can call one |
 | `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text |
 | `press(ana, "Buy")` | Ana moves her mouse to the button on her screen that says so, itself or with a label on it, and clicks, after scrolling to it where a list hides it. The test fails, and says why, when none does or two do, and when no player could: another lies over it, it has no size, is cut off or beside the screen, or the game holds the mouse |
-| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when Roblox wouldn't show it to her: too far, behind a wall, or switched off. If she is moved away while she holds it, nothing is triggered |
+| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when Roblox wouldn't show it to her: too far, behind a wall, or switched off, or when she joined without `at:` and has no body. If she is moved away while she holds it, nothing is triggered |
 | `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go: for what a client reads each frame with `GetState()` |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 

@@ -3409,8 +3409,6 @@ local function laid(i, r, key: string)
 		local lost = not in_game(i)
 		if lost and r.off_screen and key == "TextFits" then
 			gap("can't say whether a text fits that was taken off its screen")
-		elseif not lost and at.said.font == "Legacy" and get(i, r, "Text") ~= "" then
-			gap(layout.OLD_FONT)
 		elseif lost and key == "TextFits" then
 			return false
 		elseif key == "TextBounds" then

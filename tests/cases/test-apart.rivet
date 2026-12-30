@@ -58,8 +58,9 @@ client remote fn text(on_screen: bool) {
 }
 
 client remote fn old_font() {
-    let label = TextLabel(Text: "the lazy dog", Parent: await screen())
-    print(label.TextBounds.X)
+    let plain = TextLabel(Text: "the lazy dog", TextSize: 14, Size: UDim2.fromOffset(300, 50), Parent: await screen())
+    let arial = TextLabel(Text: "the lazy dog", Font: .Arial, TextSize: 21, Size: UDim2.fromOffset(300, 50), Parent: plain.Parent)
+    print("{plain.Font} {plain.TextSize}, as Arial at 21: {plain.TextBounds == arial.TextBounds}, {plain.TextBounds.Y} high")
 }
 
 client remote fn taken_off() {
@@ -107,7 +108,7 @@ test("a text on no screen has no size") {
     await task.wait(0.1)
 }
 
-test("how wide the old font is isn't known") {
+test("the old font is Arial, half as large again") {
     old_font(await join("Ana"))
     await task.wait(0.1)
 }
