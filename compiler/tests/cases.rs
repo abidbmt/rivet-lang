@@ -1135,8 +1135,9 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
         own
     };
     // What the system prints is Roblox's only where the system is.
+    let elsewhere = !cfg!(all(target_os = "linux", target_arch = "x86_64"));
     let mut known = beside("otherwise.txt");
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    if elsewhere {
         known += &beside("elsewhere.txt");
     }
     let known: Vec<&str> = known
@@ -1158,7 +1159,10 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     for (question, roblox) in read("roblox").lines().filter_map(|l| l.split_once(" =")) {
         let answer = ours.get(question).map_or("(nothing)", |a| a.trim());
         let rounded = headed || ["surface", "games", "casts"].contains(&name);
-        if known.contains(&question) || same_answer(roblox.trim(), answer, rounded) {
+        // A processor by ARM gives `0 / 0` the other sign.
+        let same = same_answer(roblox.trim(), answer, rounded)
+            || elsewhere && roblox.trim().replace("-nan", "nan") == answer.replace("-nan", "nan");
+        if known.contains(&question) || same {
             continue;
         } else if answer.contains("the stand-in") {
             unknown += 1;
