@@ -921,7 +921,9 @@ return function(S, sides)
 		local function place(i)
 			local r = rec[i]
 			if is_a(r.class, "BasePart") then
-				return r.props.CFrame
+				-- A soldier's meshes go where his `RootPart` goes, which stood at the middle of his file.
+				local root = r.props.Anchored ~= true and r.parent and I.methods.FindFirstChild(r.parent, "RootPart")
+				return if root and root ~= i then rec[root].props.CFrame * r.props.CFrame else r.props.CFrame
 			end
 			local ok, at = pcall(I.methods.GetPivot, i)
 			if ok then

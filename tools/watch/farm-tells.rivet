@@ -3,10 +3,12 @@ use numbers.{METRE}
 
 -- What no screen shows, for whoever plays with `tools/play.py`: which of their shots the server counted, and what hit them.
 arena.overheard.push(|_, noise| {
-    if let Struck(of, by, number, _, part, dead) = noise {
+    if let Struck(of, by, number, muzzle, part, dead) = noise {
         let man = arena.at.thing(of) ?? return
         let from = arena.at.thing(by)
-        let away = if from == nil { 0 } else { math.round((man.near.body.at - from.near.body.at).Magnitude / METRE) }
+
+        -- As the screen counts it (death.rivet, again.rivet): from where the bullet left the gun, not from the shooter's feet.
+        let away = math.round((man.near.body.at - muzzle).Magnitude / METRE)
 
         if from?.player != nil {
             let whose = if from!.near.side == man.near.side { "one of your own side" } else { "an enemy" }

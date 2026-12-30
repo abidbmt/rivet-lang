@@ -85,7 +85,7 @@ pub fn in_step(phase: number, most: Vector2, gait: number) -> number {
 -- nearly where the look is and no foot past the other.
 pub fn hips_to(way: number, backwards: bool = false, shuffles: number = 0) -> number {
     let there = if backwards { (way + TAU) % TAU - math.pi } else { way }
-    math.clamp(there, -1.15 + 0.6 * shuffles, 1 - 0.6 * shuffles)
+    math.clamp(there, -1.15 + 0.6 * shuffles, 0.75 - 0.35 * shuffles)
 }
 
 -- The hips on their way to where they are to point, `off` radians from where they are: how far they turn in `dt` seconds,

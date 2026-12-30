@@ -241,11 +241,12 @@ fn told(off: Off) -> string {
 }
 
 -- 95 of 100 frames as they were: the eye within 3 cm, the gun within 1.5 cm, both within so many degrees, and the
--- others within a hand's width. All of it at 60 frames a second. With fewer, less is known of what lay between two,
--- and least of the others: a chest goes up and down in each stride.
+-- others within twelve centimetres: their hips go over their feet, and a replay finds the first steps anew. All of it at
+-- 60 frames a second. With fewer, less is known of what lay between two, and least of the others: a chest goes up and
+-- down in each stride.
 fn is_exact(off: Off, turned: number) -> bool {
     let more = math.max(of_100(off.apart, 50), 1)
-    of_100(off.eye, 95) < 0.03 * more and of_100(off.eye_turned, 95) < turned * more and of_100(off.gun, 95) < 0.015 * more and of_100(off.gun_turned, 95) < turned * more and of_100(off.others, 95) < 0.085 * more * more
+    of_100(off.eye, 95) < 0.03 * more and of_100(off.eye_turned, 95) < turned * more and of_100(off.gun, 95) < 0.015 * more and of_100(off.gun_turned, 95) < turned * more and of_100(off.others, 95) < 0.12 * more * more
 }
 
 -- How many seconds of the fight were held against the replay.

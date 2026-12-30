@@ -4,6 +4,7 @@ ok    under fire that doesn't end, most other sounds are as loud as ever
 ok    no sound turns others down by more than 10 decibels
 ok    a growl that comes every second hushes nobody
 ok    a recording for a yard and a room plays there
+ok    a shot from low behind garden walls rings as one from the shoulder does
 ok    all else gives way to a loud sound and comes back
 ok    a game puts the ears at a head, and ends one sound of one body
 ok    inside something, what is outside is dull, and what is aboard is not
@@ -15,4 +16,4 @@ ok    the silence before a take goes first, since Roblox leaves out a sound's fi
 ok    each player plays once unheard, since its first sound begins at a wrong place
 ok    a sound goes to a player that has played its file, since the next one after a change begins at a wrong place
 ok    a recording says how many decibels it loses each time the distance doubles
-17 tests: 17 passed, 0 failed
+18 tests: 18 passed, 0 failed

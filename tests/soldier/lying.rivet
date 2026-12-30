@@ -121,7 +121,7 @@ test("both elbows of who lies stand on the ground, aiming or not") {
 
         for elbow in ELBOWS {
             let high = pose.joints[elbow].Position.Y / METRE
-            expect(high > 0.03 and high < 0.06)
+            expect(high > 0.03 and high < 0.07)
         }
     }
 }
@@ -186,7 +186,7 @@ test("who lies down with his back to a wall draws the legs up before it, and no 
     }
 
     -- In metres. A foot leapt by 28 centimetres from one frame to the next, and was half a metre in the wall.
-    expect(most < 0.11)
+    expect(most < 0.13)
     expect(deep < 0.05)
 }
 

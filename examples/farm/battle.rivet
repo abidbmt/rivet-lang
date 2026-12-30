@@ -1042,3 +1042,61 @@ test("two of a player's side go with them, in sight and not before their rifle")
     print("of {stops * 2} times one is near {near} times, in sight {shown} times, before the rifle {in_the_way} times")
     expect(near >= 7 and shown >= 5 and in_the_way <= 1)
 }
+
+-- How long a bot lets somebody be whom he sees and doesn't hit, in the middle and at most, in seconds. Neither can die, and
+-- the other one only stands there.
+test fn silences(bot: Bot, other: Soldier, spot: int, at: Vector3, far: number, seconds: number) -> (number, number) {
+    let gaps: [number] = []
+    var shots = bot.man.own().rifle.shots
+    var last = 0
+
+    for step in 1..math.floor(seconds * RATE) {
+        other.kept().health = 10000
+        bot.man.kept().health = 100
+        bot.man.own().rifle.rounds = 30
+        bot.man.near.body.at = at
+        bot.goal = spot
+        bot.plan = .Hold
+        bot.ends.lasts(1)
+        other.near.body.at = at + Vector3(0, 0, far) * METRE
+        await task.wait(1 / RATE)
+
+        if bot.man.own().rifle.shots > shots {
+            shots = bot.man.own().rifle.shots
+
+            -- Within a burst the finger goes as fast as it can.
+            if last > 0 and step - last > 0.25 * RATE {
+                gaps.push((step - last) / RATE)
+            }
+
+            last = step
+        }
+    }
+
+    gaps.push(seconds - last / RATE)
+    (middle(gaps), gaps.least(|gap| -gap) ?? 0)
+}
+
+test("a bot doesn't let somebody be who stands two metres before him") {
+    numbers.fighting.a_side = 1
+    let other = arena.add()
+    other.near.side = .South
+    other.kept().home = Vector3(50, 0, 50) * METRE
+    start(other)
+    other.hands.legs.there = true
+    await task.wait(1.5)
+    remove_bot(.South)
+    let bot = bots.find(|bot| bot.man.near.side == .North)!
+    let ways = ways_of(field)
+
+    -- Over the yard's wall, behind which he could duck, and in the open yard.
+    for (what, from, fars) in [("over the wall", Vector3(8, 0, 9.2), [2, 4, 8, 12]), ("in the open", Vector3(4, 0, -2), [2, 4, 8])] {
+        let spot = ways.nearest(from * METRE)
+
+        for far in fars {
+            let (half, most) = await silences(bot, other, spot, ways.spots[spot].at, far, 20)
+            print("{what}, at {far} metres: he waits {short(half)} seconds in the middle and {short(most)} at most")
+            expect(far > 4 or most < 0.6)
+        }
+    }
+}

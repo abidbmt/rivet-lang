@@ -37,12 +37,17 @@ let HIPS_BEHIND = 2.67
 let BACK = NECK_AT.Y + CHEST_AT.Y + BELLY_AT.Y
 
 -- How high the hips are by the share of the way: up on all fours first, while the hands go down, and then flat.
-let HIPS_AT = Way(keys: [(0, 1.1), (0.3, 1.5), (0.5, 1.35), (0.92, HIPS_LIE), (1, HIPS_LIE)])
+let HIPS_AT = Way(keys: [(0, 1.2), (0.22, 1.75), (0.5, 1.6), (0.92, HIPS_LIE), (1, HIPS_LIE)])
 
 -- How far the back is over, and how far each foot has gone back.
 let BACK_OVER = Way(keys: [(0, 0), (0.32, 1)])
-let FIRST_LEG = Way(keys: [(0.2, 0), (0.7, 1)])
-let OTHER_LEG = Way(keys: [(0.3, 0), (0.96, 1)])
+let FOOT_AHEAD = Way(keys: [(0.02, 0), (0.6, 1)])
+let KNEE_DOWN = Way(keys: [(0.3, 0), (0.92, 1)])
+
+-- On the way the right shin lies behind its knee, which stands under the hip: from when to when it comes there, and how
+-- far its ankle is behind the hip then, in studs.
+let ON_FOURS = Way(keys: [(0, 0), (0.2, 1)])
+let SHIN_BEHIND = 0.75
 
 -- As high as `step_high` of `rivet.walk`: what is lower he lies over, and what is higher is a wall.
 let OVER = 1.25
@@ -115,11 +120,11 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
     let swings = off * 0.5 - SLANTS * (1 - on_elbows)
     let rolls = math.sin(phase) * on_elbows
 
-    -- Beside a wall the hips stay with the legs, which have their room.
+    -- Beside a wall the hips stay with the legs, which have their room. Behind one that is no better either way.
     let hips_go = |share: number| Vector3(neck.X, body.feet.Y, neck.Z) - ahead_of(near.body.along + swings * share) * BACK
     var follows = 1.0
 
-    if in_wall(ground, hips_go(follows), HIPS_ROUND, body.feet) {
+    if in_wall(ground, hips_go(1), HIPS_ROUND, body.feet) and not in_wall(ground, hips_go(0), HIPS_ROUND, body.feet) {
         var least = 0.0
 
         for _ in 1..6 {
@@ -172,17 +177,28 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
     -- With a wall behind he draws the leg up as far as it takes, and at one beside him it comes in beside the other leg. In
     -- this order, or the foot would leap from the one to the other.
     let beside = wants - out * (wide + 0.12)
-    let near_hip = beside + ahead * (straight * 0.6)
+    let under_hip = hip_at + ahead * 0.3
+    let behind = beside + ahead * (straight * 0.6)
+    let near_hip = under_hip.Lerp(behind, clear_to(ground, under_hip, behind, LEG_ROUND, body.feet))
     let drawn = near_hip.Lerp(beside, clear_to(ground, near_hip, beside, LEG_ROUND, body.feet))
     let outside = drawn + out * (wide + 0.12)
     let lies = drawn.Lerp(outside, clear_to(ground, drawn, outside, LEG_ROUND, body.feet))
 
     let flat = Vector3(lies.X, under(ground, lies, body.feet) + ANKLE_LIES + 0.12 * high * on_elbows, lies.Z)
 
-    -- One after the other they go back, each out to its side and a little over the ground: right under the hip there is no
-    -- room for a leg.
-    let gone = if side > 0 { FIRST_LEG.at(near.body.prone) } else { OTHER_LEG.at(near.body.prone) }
-    let ankle = from.Position.Lerp(flat, gone) + (out * 1.2 + Vector3(0, 0.15, 0)) * math.sin(gone * math.pi)
+    -- One after the other they go back, first the one whose foot stands ahead, or the chest would come down on its knee.
+    -- Each goes out to its side and a little over the ground: right under the hip there is no room for a leg.
+    let gone = if side > 0 { KNEE_DOWN.at(near.body.prone) } else { FOOT_AHEAD.at(near.body.prone) }
+    var starts = from.Position
+
+    if side > 0 and gone < 1 {
+        let there = hip - ahead * SHIN_BEHIND + out * 0.1
+        let fours = under_hip.Lerp(there, clear_to(ground, under_hip, there, LEG_ROUND, body.feet))
+        let stood = Vector3(fours.X, under(ground, fours, body.feet) + ANKLE_LIES + 0.2, fours.Z)
+        starts = starts.Lerp(stood, ON_FOURS.at(near.body.prone))
+    }
+
+    let ankle = starts.Lerp(flat, gone) + (out * 1.2 + Vector3(0, 0.15, 0)) * math.sin(gone * math.pi)
 
     -- The knee goes round the line from the hip to the ankle: up or ahead of it on the knee, and out to the side on the
     -- ground, as low as it may.
@@ -193,7 +209,9 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
     let front = bends.Cross(line) * side
     let least = under(ground, knee, body.feet) + KNEE_LIES
     let turn = math.asin(math.clamp((middle.Y - least) / math.max(-front.Y, 0.01), 0, 1))
-    let turn = math.lerp(1.4, turn, eased(gone * 1.4))
+
+    -- The left knee is up when he goes down, and the right one is on the ground already.
+    let turn = if side > 0 { turn } else { math.lerp(1.4, turn, eased(gone * 1.4)) }
     let knee_at = |turn: number| middle + bends * math.cos(turn) + front * math.sin(turn)
     var knee = knee_at(turn)
 

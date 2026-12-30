@@ -908,9 +908,9 @@ client fn show_noise(take: Take, noise: Noise, me: int) {
 
     play_noise(noise, me)
 
-    if let Struck(of, _, _, from, _, dead) = noise {
+    if let Struck(of, _, _, from, part, dead) = noise {
         if let man = scene.thing(of, take.view ?? return) {
-            cry_out(of, dead, of == me, man.near.body.at)
+            cry_out(of, dead, of == me, man.near.body.at, head: part == .Head)
             let chest = man.near.body.at + Vector3.yAxis * (1.2 * METRE)
             hand?.wounds(chest, chest - from)
         }
@@ -1191,6 +1191,9 @@ client fn put_away(take: Take) {
 
 -- The camera and the gun as the player's own screen drew them.
 client fn look_as_seen(take: Take, seen: Seen, dt: number) -> Eye {
+    -- The camera first: where the red dot stands in the glass is worked out from it.
+    let sees = put_eye(take, seen.eye, seen.view)
+
     if take.held > 0 {
         put_away(take)
     } else if take.ahead == nil {
@@ -1200,7 +1203,7 @@ client fn look_as_seen(take: Take, seen: Seen, dt: number) -> Eye {
         let _ = hand?.sounds(seen.near.arms)
     }
 
-    put_eye(take, seen.eye, seen.view)
+    sees
 }
 
 -- At the end the eye turns to the other one, and nearer. Whose head was struck looks from just below it: along the

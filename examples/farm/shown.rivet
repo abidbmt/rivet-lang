@@ -24,7 +24,7 @@ use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{soil_at}
 use war_kit.country.{startle}
 use war_kit.measure.{answered}
-use war_kit.sounds.{CASE, SELECT, WHINE}
+use war_kit.sounds.{CASE, GEAR_RUN, SELECT, WHINE}
 use war_kit.uniforms.{Side, bare_hands, make_own_bodies, own_body_of}
 use war_kit.{Stuff}
 
@@ -232,10 +232,14 @@ pub client fn play_noise(noise: Noise, me: int?) {
         Shot(of, number, from, way) => show_shot(of, of == me, number, from, way)
         Dry(of) if of == me => play(SOUNDS.dry)
         Climb(of) if of == me => play(SOUNDS.cloth, loud: 2)
+        Climb(of) => if let gun = gun_of(of) { play(GEAR_RUN, gun.Position, by: of) }
         Switch(of) if of == me => play(SELECT)
         _ => {}
     }
 }
+
+-- How loud a case is that falls on soil or grass, beside one on stone.
+client let ON_SOIL = 0.35
 
 -- A shot: from one's own gun, or from another's.
 client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector3) {
@@ -245,11 +249,16 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
         hand.fires(number)
         blow_up(site, from, way)
 
-        -- The case lands to the right, half a second later.
-        let lands = from + way.Cross(Vector3.yAxis).Unit * METRE - Vector3.yAxis * (1.4 * METRE)
+        -- The case flies up a little, and lands to the right: the lower the gun, the sooner, and on grass one hardly hears
+        -- it.
+        let beside = from + way.Cross(Vector3.yAxis).Unit * METRE
 
-        after(0.5) {
-            play(CASE, lands)
+        if let ground = field.struck(beside, beside - Vector3.yAxis * (6 * METRE)) {
+            let high = (beside.Y - ground.at.Y) / METRE
+
+            after(0.12 + math.sqrt(2 * (high + 0.07) / 9.81)) {
+                play(CASE, ground.at + Vector3.yAxis * (0.05 * METRE), loud: if ground.stuff == .Ground { ON_SOIL } else { 1 })
+            }
         }
 
         return
@@ -422,4 +431,51 @@ test("a player's own hands stay on the rifle and in their sleeves, and all of it
     print(again)
     expect(again.seen and again.torn < 0.03)
     expect((again.rifle - stands.rifle).Magnitude < 0.1)
+}
+
+-- Whether the red dot is in the glass of the rifle that is drawn: else it is put away.
+client remote fn dot_shows() -> bool {
+    let hand = hand ?? return false
+    (hand.dot.Position - hand.root.Position).Magnitude < METRE
+}
+
+test("who dies aiming sees the red dot again where it was") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    hold(ana, .MouseRightButton)
+    await task.wait(6)
+    expect(await dot_shows(ana))
+
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+    let from = chest + Vector3(0, 0, -9) * METRE
+
+    for _ in 1..2 {
+        launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+        await task.wait(0.2)
+    }
+
+    expect(fallen(man.near))
+    release(ana, .MouseRightButton)
+    await task.wait(1)
+    press(ana, .K)
+    await task.wait(1.5)
+    var lit = 0
+
+    for _ in 1..20 {
+        await task.wait(0.1)
+        lit += if await dot_shows(ana) { 1 } else { 0 }
+    }
+
+    print("the dot was in the glass {lit} of 20 times")
+    expect(lit == 20)
 }

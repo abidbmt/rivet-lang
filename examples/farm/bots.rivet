@@ -1436,6 +1436,15 @@ fn turn_to(bot: Bot, now: Now, off: Vector3) -> (number, number) {
     ((to - bot.look.at).Magnitude, miss)
 }
 
+-- Within so many metres an enemy is dealt with before anything else: he can shoot as soon as they stop, so nobody ducks for
+-- a breath, and between two bursts there is only the time to see that he still stands, in seconds.
+let CLOSE = 5
+let CLOSE_WAITS = (0.1, 0.3)
+
+fn is_close(bot: Bot, known: Known) -> bool {
+    (known.at - bot.man.near.body.at).Magnitude < CLOSE * METRE
+}
+
 -- Down behind what is there, up to fire. Whether they are behind the goal's cover, and whether down behind it.
 fn take_cover(bot: Bot, now: Now) -> (bool, bool) {
     let fighting = numbers.fighting
@@ -1447,6 +1456,10 @@ fn take_cover(bot: Bot, now: Now) -> (bool, bool) {
         if bot.turns.over() {
             bot.down = not bot.down
             bot.turns.lasts((if bot.down { fighting.hide_for } else { fighting.show_for }) * luck.NextNumber(0.6, 1.5))
+        }
+
+        if is_close(bot, now.known!) {
+            bot.down = false
         }
 
         let low = math.max(bot.nerve.ducks.left(), bot.nerve.hurt.left())
@@ -1593,7 +1606,8 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
         bot.burst -= 1
 
         if bot.burst == 0 {
-            bot.waits = math.floor(RATE * luck.NextNumber(0.35, 0.9) * (if known.seen { 1 } else { 1.8 }))
+            let (least, most) = if is_close(bot, known) { CLOSE_WAITS } else { (0.35, 0.9) }
+            bot.waits = math.floor(RATE * luck.NextNumber(least, most) * (if known.seen { 1 } else { 1.8 }))
         }
     }
 }

@@ -1,9 +1,10 @@
 use lib.{Field}
 use rivet.metre.{METRE}
 use rivet.person.{Person}
-use rivet.sound.{play}
+use rivet.rifle.{Grip}
+use rivet.sound.{Recording, play, stop}
 use rivet.walk.{Walker, Walking}
-use sounds.{BREATH, Boots, DEATH, GEAR_RUN, GEAR_WALK, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, ON_WOOD, PAIN, RELOADING}
+use sounds.{BOLT_HOME, BREATH, Boots, DEATH, GEAR_RUN, GEAR_WALK, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, ON_WOOD, PAIN, RELOADING}
 
 -- What a player hears of the soldiers, themself among them: boots, gear, breath and voices. A game goes through its
 -- soldiers in each frame and says who each is.
@@ -12,6 +13,11 @@ let RUNS = 0.62             -- of a run's loudness: from here on the foot comes 
 let GEAR = 18               -- metres from which gear is heard
 let OUT_OF_BREATH = 0.35    -- how tired one has to be to hear it
 let SAYS_AGAIN = 20         -- seconds between two shouts of the same side
+let CRIES_AGAIN = 1.2       -- and between two cries of the same man, who has one mouth
+let QUICKEST = 0.2          -- seconds between two feet of one man: whoever stops makes his last steps shorter and shorter
+let CRAWLS = 0.3            -- of a boot's loudness: a body pulled over the ground
+let DRAGS = 0.75            -- and so much slower it goes than a foot that comes down
+let LANDS = 0.75            -- seconds after a deadly hit that a man who stood meets the ground
 
 -- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
 pub fn heard_as(body: Walker, how: Walking) -> (number, number) {
@@ -22,8 +28,21 @@ pub fn heard_as(body: Walker, how: Walking) -> (number, number) {
 
 -- The steps each soldier has gone, as this screen shows them.
 client let paces: [int: int] = [:]
+client let stepped: [int: number] = [:]
 
-client let changing: Set[int] = Set([])
+-- How low each was: 0 on his feet, 1 on a knee, 2 on the ground.
+client let lows: [int: int] = [:]
+
+-- When each last cried out.
+client let cried: [int: number] = [:]
+
+-- Who changes a magazine: since when, and up to which second of it they were heard.
+struct Change {
+    clock: number
+    heard: number = 0
+}
+
+client let changing: [int: Change] = [:]
 client var breathes_at = 0.0
 client var shouted_at = -math.huge
 
@@ -44,44 +63,83 @@ client fn voice_of(id: int) -> number {
     0.92 + id * 7 % 5 * 0.04
 }
 
--- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room. `ear` is where the
--- player's own soldier stands.
+-- Boots and gear, from their place, or in the player's own head. A share of 1 is a run.
+client fn sounds_of(boot: Recording, gear: Recording, loud: (number, number), speed: number, id: int, mine: bool, at: Vector3, ear: Vector3) {
+    let (of_boot, of_gear) = loud
+
+    if mine {
+        play(boot, loud: 0.3 * of_boot ^ 0.5, speed: speed)
+        play(gear, loud: 0.2 * of_gear)
+        return
+    }
+
+    let far = (at - ear).Magnitude / METRE
+
+    if far < 8 + 42 * of_boot {
+        play(boot, at, loud: of_boot, speed: speed, by: id)
+    }
+
+    if far < GEAR {
+        play(gear, at + Vector3.yAxis * METRE * 0.6, loud: of_gear, by: id)
+    }
+}
+
+-- Down on a knee or on the ground and up again: cloth and gear, and on the ground the body itself.
+client fn hear_down(boots: Boots, id: int, body: Walker, mine: bool, ear: Vector3) {
+    let low = if body.prone > 0.6 { 2 } else if body.crouch > 0.6 or body.prone > 0.3 { 1 } else { 0 }
+    let was = lows[id] ?? low
+    lows[id] = low
+
+    if low == 2 and was < 2 {
+        sounds_of(boots.run, GEAR_RUN, (0.4, 0.8), DRAGS, id, mine, body.at, ear)
+    } else if low != was {
+        sounds_of(boots.walk, GEAR_WALK, (0.05, 0.6), 1, id, mine, body.at, ear)
+    }
+}
+
+-- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room, a pull of who crawls as far
+-- as that. `ear` is where the player's own soldier stands.
 pub client fn hear_step(field: Field, how: Walking, id: int, near: Person, mine: bool, ear: Vector3) {
     let body = near.body
     let gone = math.floor(body.stride * 2)
     let before = paces[id] ?? gone
     paces[id] = gone
 
-    if gone == before or near.posture is .Lies {
+    if near.posture is .Lies {
+        lows.remove(id)
         return
     }
 
-    let (carries, loud) = heard_as(body, how)
     let boots = ground_under(field, body.at)
-    let runs = loud > RUNS
-    let boot = if runs { boots.run } else { boots.walk }
-    let gear = if runs { GEAR_RUN } else { GEAR_WALK }
+    hear_down(boots, id, body, mine, ear)
+    let now = os.clock()
 
-    if mine {
-        play(boot, loud: 0.3 * loud ^ 0.5)
-        play(gear, loud: 0.2 * loud)
+    if gone == before or now - (stepped[id] ?? -math.huge) < QUICKEST {
         return
     }
 
-    let far = (body.at - ear).Magnitude / METRE
+    stepped[id] = now
 
-    if far < carries {
-        play(boot, body.at, loud: loud, by: id)
+    if body.prone > 0.5 {
+        sounds_of(boots.walk, GEAR_WALK, (CRAWLS, CRAWLS), DRAGS, id, mine, body.at, ear)
+        return
     }
 
-    if far < GEAR {
-        play(gear, body.at + Vector3.yAxis * METRE, loud: loud, by: id)
+    let (_, loud) = heard_as(body, how)
+
+    if loud > RUNS {
+        sounds_of(boots.run, GEAR_RUN, (loud, loud), 1, id, mine, body.at, ear)
+    } else {
+        sounds_of(boots.walk, GEAR_WALK, (loud, loud), 1, id, mine, body.at, ear)
     }
 }
 
 -- The next step of everybody is the first: they are elsewhere now.
 pub client fn forget_steps() {
     paces.clear()
+    stepped.clear()
+    lows.clear()
+    cried.clear()
 }
 
 -- Nothing is kept of whoever isn't there any more.
@@ -89,40 +147,53 @@ pub client fn forget_gone(there: fn(int) -> bool) {
     for (id, _) in paces {
         if not there(id) {
             paces.remove(id)
+            stepped.remove(id)
+            lows.remove(id)
+            cried.remove(id)
         }
     }
 
-    for id in changing {
+    for (id, _) in changing {
         if not there(id) {
             changing.remove(id)
         }
     }
 }
 
+-- What a change of magazine sounds like from beside it, at the moments at which `rivet.hands` moves the magazine.
+client fn change_of(empty: bool) -> [(Recording, number)] {
+    if empty { [(MAG_OUT, 0.27), (MAG_IN, 1.53), (BOLT_HOME, 2.19)] } else { [(MAG_OUT, 0.43), (MAG_IN, 1.71)] }
+}
+
 -- Who changes the magazine is heard at it from close by, and tells their own side, `ours`. `feet` is where they stand
--- then.
+-- then. Whoever falls or stops at it is not heard at it any more.
 pub client fn hear_change(id: int, near: Person, ours: bool, feet: fn() -> Vector3) {
-    if near.arms.grip is not .Reloading {
+    let empty = if let Reloading(empty) = near.arms.grip { empty } else {
         changing.remove(id)
         return
     }
 
-    if changing.has(id) {
+    if near.posture is .Lies {
+        changing.remove(id)
         return
     }
 
-    changing.add(id)
-    let hands = || feet() + Vector3.yAxis * (1.2 * METRE)
-
-    after(0.4) {
-        play(MAG_OUT, hands(), by: id)
-    }
-
-    after(1.85) {
-        play(MAG_IN, hands(), by: id)
-    }
-
     let now = os.clock()
+    let high = if near.body.prone > 0.5 { 0.3 } else if near.body.crouch > 0.5 { 0.8 } else { 1.2 }
+    let hands = || feet() + Vector3.yAxis * (high * METRE)
+
+    if let began = changing[id] {
+        for (sound, at) in change_of(empty) {
+            if at > began.heard and at <= now - began.clock {
+                play(sound, hands(), by: id)
+            }
+        }
+
+        began.heard = now - began.clock
+        return
+    }
+
+    changing[id] = Change(clock: now)
 
     if ours and now - shouted_at > SAYS_AGAIN {
         shouted_at = now
@@ -143,13 +214,33 @@ pub client fn hear_breath(tired: number) {
     play(BREATH, loud: 0.4 + 0.6 * hard)
 }
 
--- Whoever is hit cries out, `at` where they stand.
-pub client fn cry_out(id: int, dead: bool, mine: bool, at: Vector3) {
+-- Whoever is hit cries out, `at` where they stand, and once for two bullets at once. A cry of death ends what they said.
+-- Who is hit in the head says nothing.
+pub client fn cry_out(id: int, dead: bool, mine: bool, at: Vector3, head: bool = false) {
+    let now = os.clock()
+
+    if dead or head {
+        stop(PAIN, id)
+        stop(RELOADING, id)
+    }
+
+    if dead and head or not dead and now - (cried[id] ?? -math.huge) < CRIES_AGAIN {
+        return
+    }
+
+    cried[id] = now
     let cry = if dead { DEATH } else { PAIN }
 
     if mine {
-        play(cry, loud: 0.5)
+        play(cry, loud: 0.5, by: id)
     } else {
         play(cry, at + Vector3.yAxis * (1.5 * METRE), speed: voice_of(id), by: id)
+    }
+}
+
+-- Who stood and is dead comes down on the ground a moment later, with all that hangs on him.
+pub client fn come_down(field: Field, id: int, mine: bool, at: Vector3, ear: Vector3) {
+    after(LANDS) {
+        sounds_of(ground_under(field, at).run, GEAR_RUN, (0.7, 1), DRAGS, id, mine, at, ear)
     }
 }

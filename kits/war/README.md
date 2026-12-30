@@ -22,7 +22,7 @@ let grey = dressed(.South)
 | [shapes.rivet](shapes.rivet) | The shapes themselves, and a copy of one where it stands |
 | [uniforms.rivet](uniforms.rivet) | The two sides, and what their soldiers wear |
 | [clips.rivet](clips.rivet) | What the hands do with the rifle |
-| [takes.rivet](takes.rivet) | Where each sound lies in the one uploaded file |
+| [takes.rivet](takes.rivet) | Where each sound lies in the uploaded files, one for guns and one for bodies |
 | [sounds.rivet](sounds.rivet) | Every sound both games play, how loud it is and what gives way to it |
 | [noises.rivet](noises.rivet) | What one hears of soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
 | [country.rivet](country.rivet) | A place when nobody shoots: wind, leaves, birds that stop at the first shot |

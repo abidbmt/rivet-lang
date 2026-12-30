@@ -787,14 +787,15 @@ test("a frame of no length, and a number that is none, leave no trace in a soldi
 test("whoever crouches behind a stone wall is hidden by it") {
     let near = Near(body: Walker(crouch: 1))
 
-    for look in [-0.6, 0, 0.6] {
+    -- Who looks up by more than 20 degrees straightens his back for it, and a hand's breadth of his helmet shows.
+    for (look, shows) in [(-0.6, 0.0), (0.0, 0.0), (0.35, 0.0), (0.6, 0.11)] {
         near.body.pitch = look
 
         for limb in shapes(Stance(feet: Vector3.zero, near: near.person(), how: numbers.man), field) {
             let turn = limb.at
             let half = limb.size / 2
             let top = turn.Y + math.abs(turn.RightVector.Y) * half.X + math.abs(turn.UpVector.Y) * half.Y + math.abs(turn.LookVector.Y) * half.Z
-            expect(top < 1.15 * METRE)
+            expect(top < (1.15 + shows) * METRE)
         }
     }
 }
