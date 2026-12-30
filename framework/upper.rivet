@@ -175,7 +175,8 @@ pub fn hand_crawls(phase: number, goes: number) -> CFrame {
 -- On the elbows, both hands on the gun: it lies across them before the chest, and goes from side to side with the elbow that
 -- is ahead. Each number of it is one wave a stride and one of half its length, worked out so that neither elbow slips on the
 -- ground and no wrist bends too far. For somebody at (0, 0, 0) who looks along -Z, `goes` from 0 at rest to 1.
-pub fn across_hands(crawl: Crawl, goes: number) -> CFrame {
+-- With a wall ahead it lies all `across`, from 0 to 1.
+pub fn across_hands(crawl: Crawl, goes: number, across: number = 0) -> CFrame {
     let phase = crawl.phase
     let much = goes * crawl.ahead
     let (c, s) = (math.cos(phase) * much, math.sin(phase) * much)
@@ -186,13 +187,15 @@ pub fn across_hands(crawl: Crawl, goes: number) -> CFrame {
         Vector3(-0.01, -0.023, -0.001) * s +
         Vector3(0.034, 0, 0.124) * cc +
         Vector3(0.005, -0.004, 0) * ss +
-        Vector3(0.05, -0.2, -0.35) * (1 - goes)
+        Vector3(0.05, -0.2, -0.35) * (1 - goes) +
+        Vector3(0.15, 0, 0.3) * across
 
     let turn = Vector3(15.5, 35.8, 41.7) +
         Vector3(-1, -8.4, 1.3) * c +
         Vector3(-1.5, -1.8, 5.7) * s +
         Vector3(0.6, 1.3, 0.9) * cc +
-        Vector3(-0.5, -1.2, 0) * ss
+        Vector3(-0.5, -1.2, 0) * ss +
+        Vector3(-6, 38, 0) * across
 
     CFrame(at) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 }

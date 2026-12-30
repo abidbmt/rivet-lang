@@ -656,7 +656,7 @@ client fn flame(count: int, color: Color3, wide: number, long: number, spread: n
         size: (wide, wide * 0.6),
         long: long,
         lasts: (0.045, 0.045),
-        speed: (5, 9),
+        speed: (3, 5),
         spread: spread,
         bright: bright,
     )
@@ -682,7 +682,8 @@ client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flar
 }
 
 -- What only adds light is lost before a bright sky, so by day the flame covers what is behind it.
-client let BY_DAY = flash_of(1, 0.25, 60)
+-- And by day a brake leaves little of it: near by it is a hand wide.
+client let BY_DAY = flash_of(0.55, 0.25, 60)
 
 -- Its light is dim and ends near the man, or nobody could say whose gun it was.
 client let BY_NIGHT = flash_of(1, 1, 35, Flare(color: Color3.fromRGB(255, 212, 168), bright: 0.4, reach: 10 * METRE, lasts: 0.045))
@@ -709,6 +710,29 @@ client let BREATH = Effect(
     no_smaller: 60 * METRE,
 )
 
+-- The empty case: a glint of brass that flies out to the right and falls.
+client let BRASS = Effect(
+    matters: .Little,
+    bursts: [
+        Burst(
+            count: 1,
+            picture: SMOKE,
+            color: Color3.fromRGB(196, 158, 84),
+            size: (0.16, 0.16),
+            long: 1,
+            lasts: (0.45, 0.45),
+            speed: (11, 15),
+            spread: 14,
+            falls: 35,
+        ),
+    ],
+)
+
+-- An empty case leaves a gun whose own frame is `gun`.
+pub client fn brass(gun: CFrame) {
+    show(BRASS, gun * Vector3(0.12, 0.5, 0.05), (gun.RightVector * 2 + gun.UpVector + gun.LookVector * 0.2).Unit)
+}
+
 -- Somebody else's gun fires, with its muzzle at `muzzle`. `sees` is the game's own rule, from the eye to there: nothing
 -- shows of a gun it hides, for a glow round a corner would tell where somebody is whom nobody can see.
 -- By `night` it shines, and lights what is about it.
@@ -720,7 +744,7 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
     }
 
     show(BREATH, muzzle.Position + muzzle.LookVector * 0.5 * METRE, muzzle.LookVector)
-    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.25, muzzle.LookVector)
+    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.12, muzzle.LookVector)
 }
 
 -- A bullet that goes into somebody: dust out of the cloth, and blood, back the way it came, gone in half a second. It is

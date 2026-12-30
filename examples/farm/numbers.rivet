@@ -1,7 +1,7 @@
 -- Every number that tunes how the farm feels, each under its name. They can be changed while the game
 -- runs: the server and every player follow. Lengths are metres, times seconds, turns degrees.
 
-use rivet.rifle.{Aiming, Handling, Shooting}
+use rivet.rifle.{Gun, Aiming, Handling, Shooting}
 use rivet.walk.{Walking}
 
 pub let METRE = 1 / 0.28    -- studs
@@ -143,6 +143,10 @@ pub synced var numbers = Numbers(
             stride: 1,
             shaken_by: 0.55,
             calm_in: 3.5,
+        ),
+        gun: Gun(
+            -- Lying and not aiming he has it nearly at the eye, or his left elbow couldn't stand on the ground.
+            lying_move: Vector3(-0.1, 0.1, 0.05),
         ),
         shooting: Shooting(
             kick_sight: 52,

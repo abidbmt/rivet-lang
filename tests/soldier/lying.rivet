@@ -2,15 +2,19 @@ use rivet.boxes.{Boxes}
 use rivet.figure.{Drawn, Pose, draw_body, shot_by}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
-use rivet.rifle.{Handling}
+use rivet.rifle.{Gun, Handling}
 use rivet.walk.{Limits, WalkHands, Walker, Walking, walk}
 
 -- Who lies: the gun and the head at a shot, and the legs and the gun beside walls.
 
-let how = Handling(walking: Walking(eye_prone: 0.4, lie_off: 1))
+let how = Handling(
+    walking: Walking(eye_prone: 0.4, lie_off: 1),
+    gun: Gun(lying_move: Vector3(-0.1, 0.1, 0.05)),
+)
 
 let CHEST = 3
 let HEAD = 5
+let ELBOWS = [8, 12]
 let LEGS = [15, 16, 19, 20]
 
 test("a shot pushes who lies back, the gun first and then the head, and they come back") {
@@ -99,4 +103,55 @@ test("beside walls no leg and no muzzle is in them, however one lies down") {
     expect(lay > 50)
     expect(deepest[1] < 3)
     expect(deepest[2] < 6)
+}
+
+test("both elbows of who lies stand on the ground, aiming or not") {
+    for aims in [false, true] {
+        let near = Person(body: Walker(crouch: 1, prone: 1))
+        near.arms.grip = .Ready
+        near.arms.aims = aims
+        let figure = Drawn()
+        let ground = Boxes(ground: "grass", stops: |_| true)
+        var pose = Pose()
+
+        for _ in 1..90 {
+            pose = draw_body(figure, Stance(feet: Vector3.zero, near: near, how: how), ground, 1 / 60)
+        }
+
+        for elbow in ELBOWS {
+            let high = pose.joints[elbow].Position.Y / METRE
+            expect(high > 0.03 and high < 0.06)
+        }
+    }
+}
+
+test("no gun goes into a wall that one crawls against, or beside which one gets up") {
+    -- How far the gun is in a wall ahead, and in one on the right, in metres.
+    let deepest = |wall: Vector3, moves: fn(int) -> WalkHands| {
+        let field: Boxes[string] = Boxes(ground: "grass", stops: |_| true)
+        field.box(wall.X, 0, wall.Z, wide: if wall.X > 0 { 0.4 } else { 6 }, high: 1.15, deep: if wall.X > 0 { 6 } else { 0.4 }, stuff: "wall")
+        let near = Person(body: Walker(crouch: 1, prone: 1))
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        var most = 0.0
+
+        for i in 1..300 {
+            let hands = moves(i)
+            walk(near.body, field, hands, how.walking, Limits())
+            near.arms.low = near.body.crawls(hands)
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), field, 1 / 60)
+
+            if i > 20 {
+                for part in [how.gun.muzzle, Vector3(0, 0.3, -0.6)] {
+                    let at = pose.gun * part / METRE
+                    most = math.max(most, if wall.X > 0 { at.X - wall.X + 0.2 } else { wall.Z + 0.2 - at.Z })
+                }
+            }
+        }
+
+        most
+    }
+
+    expect(deepest(Vector3(0, 0, -1.6), |_| WalkHands(there: true, crouch: true, prone: true, walk: Vector2(0, 1))) < 0.03)
+    expect(deepest(Vector3(0.48, 0, 0), |i| WalkHands(there: true, crouch: true, prone: i < 60)) < 0.03)
 }
