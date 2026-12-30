@@ -106,7 +106,7 @@ pub(crate) fn blocks(p: &Program) -> Vec<&Block> {
                     exprs.extend(arm.guard);
                 }
             }
-            exprs.extend(p.children(e));
+            p.each_child(e, |c| exprs.push(c));
         }
     }
     let mut out = Vec::new();
@@ -152,9 +152,7 @@ fn reachable(p: &Program) -> Vec<TExprId> {
         if std::mem::replace(&mut seen[e as usize], true) {
             return;
         }
-        for c in p.children(e) {
-            visit(p, c, seen, out);
-        }
+        p.each_child(e, |c| visit(p, c, seen, out));
         // A `match`'s guards and values run too, though no block holds them.
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for arm in arms {

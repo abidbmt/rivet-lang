@@ -715,9 +715,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             }
             _ => {}
         }
-        for c in self.p.children(e) {
-            self.expr(c, here, after, false);
-        }
+        self.p.each_child(e, |c| self.expr(c, here, after, false));
         // Each block of an `if` or `match` tells what its own lines change,
         // unless a loop around them does.
         for b in self.p.inner_blocks(e) {

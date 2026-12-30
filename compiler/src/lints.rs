@@ -2515,9 +2515,7 @@ fn expr_blocks<'a>(p: &'a Program, e: TExprId, out: &mut Vec<&'a Block>) {
             }
         }
     }
-    for c in p.children(e) {
-        expr_blocks(p, c, out);
-    }
+    p.each_child(e, |c| expr_blocks(p, c, out));
 }
 
 /// The expressions a statement holds itself, not inside its blocks.

@@ -219,9 +219,7 @@ fn parents(p: &Program, blocks: &[&Block], storage: &Storage) -> Parents {
     let mut out: Vec<(TExprId, Parent)> = Vec::with_capacity(p.exprs.len());
     fn visit(p: &Program, e: TExprId, parent: Parent, out: &mut Vec<(TExprId, Parent)>) {
         out.push((e, parent));
-        for c in p.children(e) {
-            visit(p, c, Parent::Expr(e), out);
-        }
+        p.each_child(e, |c| visit(p, c, Parent::Expr(e), out));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for arm in arms {
                 for pat in &arm.pats {
@@ -275,9 +273,7 @@ fn parents(p: &Program, blocks: &[&Block], storage: &Storage) -> Parents {
 fn each_ref(p: &Program, b: &Block, later: bool, f: &mut dyn FnMut(TExprId, bool)) {
     fn expr(p: &Program, e: TExprId, later: bool, f: &mut dyn FnMut(TExprId, bool)) {
         f(e, later);
-        for c in p.children(e) {
-            expr(p, c, later, f);
-        }
+        p.each_child(e, |c| expr(p, c, later, f));
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             for arm in arms {
                 for pat in &arm.pats {
