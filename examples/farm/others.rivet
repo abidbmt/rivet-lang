@@ -17,6 +17,10 @@ pub client fn stance_of(man: Soldier) -> Stance {
     stood(man, numbers.man, screen.shown, screen.near(man).person())
 }
 
+-- How this frame drew the soldiers that it worked out one by one, for whoever asks later in the same frame. main.rivet
+-- empties it at the frame's end.
+pub client let drawn_as: [int: Stance] = [:]
+
 -- What a frame draws the soldiers by, who are shown as they were at a moment.
 pub client fn drawing(moment: number, dt: number) -> Drawing[Field, Near] {
     Drawing(
@@ -39,7 +43,11 @@ pub client fn draw_others(dt: number, ahead: Ahead? = nil) {
 
     each(screen.things(), |man| {
         if man.id != me?.id {
-            draw_man(man, now, || stance_of(man))
+            draw_man(man, now, || {
+                let stance = stance_of(man)
+                drawn_as[man.id] = stance
+                stance
+            })
         }
     })
 

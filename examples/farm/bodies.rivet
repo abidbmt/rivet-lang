@@ -1,7 +1,7 @@
 use arena.{heard, screen}
 use field.{field}
 use numbers.{numbers}
-use others.{stance_of}
+use others.{drawn_as, stance_of}
 use rivet.each.{each}
 use rivet.others.{body_seen}
 use soldier.{fallen}
@@ -16,7 +16,7 @@ pub client fn hear_bodies() {
 
     each(screen.things(), |man| {
         let mine = man.id == me?.id
-        let near = if mine { shown.person() } else { stance_of(man).near }
+        let near = if mine { shown.person() } else { (drawn_as[man.id] ?? stance_of(man)).near }
         let feet = if mine { own_body_of(man.near.side).drawn.feet.landed } else { body_seen(man.id)?.landed() }
         hear_step(field, numbers.man.walking, man.id, near, mine, shown.body.at, feet: feet)
 

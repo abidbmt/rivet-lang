@@ -9,7 +9,7 @@ use dressed.{lay_ground}
 use grass.{draw_grass}
 use sides.{enlist, fill}
 use soldier.{start}
-use others.{draw_others}
+use others.{draw_others, drawn_as}
 use remember.{remember}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
@@ -62,6 +62,7 @@ client {
         }
 
         draw_shots(dt)
+        drawn_as.clear()
         drawn(dt)
     }
 
