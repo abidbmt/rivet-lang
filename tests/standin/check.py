@@ -84,7 +84,7 @@ def answers(text):
     file on each side, and without what Roblox's Output says beside them."""
     return [
         re.sub(r"^([^=]*= (?:stops: )?)\S*:\d+: ", r"\1", line)
-        for line in text.split("\n")
+        for line in text.removesuffix("\n").split("\n")
         if not line.startswith(("[ERROR] ", "[WARNING] ", "    "))
     ]
 

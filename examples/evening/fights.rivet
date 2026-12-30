@@ -41,6 +41,9 @@ fn attack(evening: Evening, squads: int, theirs: int, puts: fn(Trooper, Vector3)
 
 -- Whether a player's machine is told of a man, once both have stood there for so many tenths of a second.
 fn is_told(player: Player, at: Vector3, man: Trooper, stands: Vector3, tenths: int) -> bool {
+    -- A test server on Roblox has no side of theirs that says it listens, and until then nobody is told anything.
+    arena.meet(player)
+
     for _ in 1..tenths {
         arena.of(player)[1].near.body.at = at
         arena.at.thing(man.id)!.near.body.at = stands
