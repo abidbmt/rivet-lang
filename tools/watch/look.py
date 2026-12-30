@@ -57,7 +57,7 @@ def from_roblox(homes):
 
 def files(homes, models):
     """What `look` has to know of a game before it is played."""
-    rows = [["model", name, path] for name, path in [*models.items(), *from_roblox(homes)]]
+    rows = [["model", name, path] for name, path in {**models, **dict(from_roblox(homes))}.items()]
     rows += [["picture", id, path] for id, path in pictures(homes).items()]
     rows += [["material", *one] for one in materials(homes)]
     return "".join("Q\t" + "\t".join(row) + "\n" for row in rows)

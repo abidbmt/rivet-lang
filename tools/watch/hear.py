@@ -1,6 +1,6 @@
 """What `seen.luau` wrote down of the sounds, mixed under the film: each as loud and as fast as the game played it, from
 the side it came from. Left out: how a wall dulls, how a room rings and what a head does to two ears."""
-import glob, json, os, re, subprocess, tomllib
+import functools, glob, json, os, re, subprocess, tomllib
 
 import numpy as np
 
@@ -22,6 +22,7 @@ def files_of(folders):
     return out
 
 
+@functools.lru_cache(4)
 def recording(path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
@@ -124,3 +125,59 @@ def mix(record, folders, out):
     tenth = RATE // 10
     level = np.sqrt((whole[:len(whole) // tenth * tenth].reshape(-1, tenth * 2) ** 2).mean(axis=1))
     return dict(sounds=len(sounds), level=[float(v) for v in level], limited=float((gain < 0.7).mean()), missing=missing)
+
+
+WAYS = ["ahead", "ahead to the right", "right", "behind to the right", "behind", "behind to the left", "left", "ahead to the left"]
+
+
+def takes_of(folders):
+    """What each stretch of a file with many sounds is, by where it begins: a game names them, `CRACK_AT = [(1.2, 1.5)]`."""
+    out = {}
+    for folder in folders:
+        for path in glob.glob(os.path.join(folder, "*.rivet")):
+            for name, pairs in re.findall(r"^(?:pub )?(?:client )?let (\w+)_AT\b[^=]*=\s*\[(.*?)\]", open(path).read(), re.M | re.S):
+                for begins in re.findall(r"\(\s*([\d.]+),", pairs):
+                    out[round(float(begins), 2)] = name.lower().replace("_", " ")
+    return out
+
+
+def heard(record, folders, since, until, metre=1 / 0.28):
+    """What began to sound between two seconds, the loudest first: `crack, left, 40 m, -18 dB, 3 times`. How loud
+    it is counts from the loudest that a file can be, as the player hears it."""
+    sounds, ears, _ = read(record)
+    where, takes, each = files_of(folders), takes_of(folders), {}
+    for one in sounds:
+        if not since < one.at <= until:
+            continue
+        file = where.get(re.sub(r"\D", "", one.asset))
+        # A game may begin a breath early, so that the first of it isn't lost: up to 0.06 s.
+        ahead_of = [begins for begins in takes if -0.01 < begins - one.first < 0.06]
+        name = (takes[min(ahead_of)] if ahead_of else None) or ("/".join(file.split("/")[-2:]) if file else one.asset)
+        t, _, _, place = max(one.marks, key=lambda mark: mark[1])
+        if file and (file, one.first) not in LOUD:
+            tenth, whole = RATE // 10, recording(file)
+            whole = whole[int(one.first * RATE):int(one.last * RATE)]
+            whole = whole[:max(len(whole) // tenth, 1) * tenth]
+            whole = np.pad(whole, (0, -len(whole) % tenth))
+            LOUD[file, one.first] = float(np.sqrt((whole.reshape(-1, tenth) ** 2).mean(axis=1)).max()) if len(whole) else 0
+        loud = max(mark[1] for mark in one.marks) * LOUD.get((file, one.first), 0.2)
+        way = ""
+        if place is not None and ears:
+            ear = ears[max(0, np.searchsorted([e[0] for e in ears], t, "right") - 1)][1]
+            off = np.array(place) - ear[:3]
+            far, right = float(np.linalg.norm(off)), ear[3:6]
+            ahead = np.cross(ear[6:9], right)
+            if far > 1:
+                way = f"{WAYS[int(np.round(np.arctan2(off @ right, off @ ahead) / (np.pi / 4))) % 8]}, {far / metre:.0f} m, "
+        was = each.setdefault((name, way.split(",")[0]), [0, 0, ""])
+        was[0] += 1
+        if loud >= was[1]:
+            was[1:] = loud, way
+    out = []
+    for (name, _), (times, loud, way) in sorted(each.items(), key=lambda one: -one[1][1]):
+        if loud > 0.0005:
+            out.append(f"{name}, {way}{20 * np.log10(loud):.0f} dB" + (f", {times} times" if times > 1 else ""))
+    return out
+
+
+LOUD = {}
