@@ -27,7 +27,7 @@ On the PC: press Play. After `STILL PICTURE NOW 7` in the output the seventh pic
 gets the attribute `Taken` with 7, or 20 seconds pass. `STILL OVER` says whether anything moved meanwhile. Our side gives the shapes that the game makes itself, since
 they come from the same code; where each thing is, how large, in which color and with which pictures, the light, every lamp and
 what the game does to the whole picture come from Roblox. A shape that the game made there and not here is printed: that is a difference too."""
-import base64, collections, gzip, io, json, os, re, shutil, subprocess, sys, time
+import base64, collections, glob, gzip, io, json, os, re, shutil, subprocess, sys, time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -205,9 +205,12 @@ def measure(out, keep=None):
         views = os.path.join(out, f"cards-{part}.views")
         with open(views, "w") as f:
             f.writelines(f"{n} {n}\n" for n in cards[part::3])
-        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", views], stdout=subprocess.DEVNULL))
-    if any([d.wait() for d in drawing]):
+        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", views], stdout=subprocess.PIPE, text=True))
+    said = [d.communicate()[0] for d in drawing]
+    if any(d.returncode for d in drawing):
         sys.exit("tools/look stopped")
+    for one in look.read_past(look.missing_in("".join(said))):
+        print(f"not on the cards, {one}")
     off = {}
     for n in cards:
         # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
@@ -360,6 +363,17 @@ def moment_of(mine, lines, pictures, out):
     return len(made), camera.split()[-2:], alone
 
 
+def too_coarse(lines):
+    """Whether its poses are written down with four digits only, as before 30 December. They turn a man about the world's middle:
+    90 metres away he was up to 4 dots off, and 700 metres away his arms and legs up to 12 cm."""
+    return any(line.startswith("B ") and len(line.split()[6].partition(".")[2]) < 6 for line in lines)
+
+
+def left_in(lines):
+    """What the template of a new place brings and a game's own place takes away. On 30 December its ground lay in the F-16's sky."""
+    return any(line.startswith("K ") and line.split("\t")[4:5] == ["Baseplate"] for line in lines)
+
+
 def draw(stills, seen_from, record, out):
     """Each moment as `out/<its number>.jpg`, all from one record, `out/row.seen` with `out/row.views`: it has one look for
     each, at the second of its number. `seen_from` has the view of each, 0 being beside somebody."""
@@ -383,7 +397,18 @@ def draw(stills, seen_from, record, out):
         f.write(f"T\t{max(stills) + 1}.00\t\n")
     with open(views, "w") as f:
         f.writelines(f"{which} {which}\n" for which in sorted(stills))
-    subprocess.run([look.program(), record + ".files", row, out, *size, views], check=True)
+    drew = subprocess.run([look.program(), record + ".files", row, out, *size, views], stdout=subprocess.PIPE, text=True)
+    print(drew.stdout, end="")
+    if drew.returncode:
+        sys.exit("tools/look stopped")
+    try:
+        without = look.read_past(look.missing_in(drew.stdout) | {what.split(": ")[1].partition(",")[0] for what in alone})
+    except SystemExit:
+        for picture in glob.glob(os.path.join(out, "*.jpg")):
+            os.remove(picture)
+        raise
+    for one in without:
+        print(f"not in the picture, {one}")
     for what, there in alone.items():
         print(f"{what}: in {'all' if len(there) == len(stills) else ', '.join(map(str, there))}")
 
@@ -404,6 +429,10 @@ def main():
         stills, seen_from = told(rest[1])
         if without := [n for n, lines in stills.items() if not any(line.startswith("Z ") for line in lines)]:
             sys.exit(f"Moment {', '.join(map(str, without))} says nothing of its light, so the two wouldn't be of one state: build the place again.")
+        if any(map(too_coarse, stills.values())):
+            sys.exit("An older place wrote its poses down too roughly, so nobody would stand as he stood there: build the place again.")
+        if any(map(left_in, stills.values())):
+            sys.exit("The template's Baseplate lies in it, which the game itself takes away: build the place again.")
         draw(stills, seen_from, ours(rest[0]), rest[2])
     elif what == "try" and len(rest) == 2:
         record = ours(rest[0])
