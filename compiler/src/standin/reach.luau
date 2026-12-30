@@ -60,7 +60,7 @@ return function(S)
 		end)
 		local all = {}
 		for _, one in guis do
-			for _, node in S.drawn(S.laid_out(one.gui, side)) do
+			for _, node in S.layout().drawn(S.laid_out(one.gui, side)) do
 				table.insert(all, { node = node, gui = one.gui, order = one.order })
 			end
 		end

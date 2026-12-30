@@ -10,6 +10,7 @@ Which signs no font has comes from signs.txt, what signs.luau said on a player's
 own Roblox: a server lacks fonts that a player's Roblox fetches, and would say
 that ★ is missing too.
 """
+import json
 import os
 import subprocess
 import sys
@@ -21,15 +22,21 @@ ran = subprocess.run(
     [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), os.path.join(HERE, "letters.luau")],
     capture_output=True, text=True,
 )
-fonts, more = [], None
+fonts, sizes, more = [], [], None
 for line in ran.stdout.splitlines():
     what, _, rest = line.partition(" ")
     if what == "font":
         name, _, widths = rest.partition(" ")
         fonts.append((name, widths))
+    elif what == "sizes":
+        name, _, off = rest.partition(" ")
+        # The old font is Arial, half as large again: screen.luau asks for that.
+        if name != "Legacy":
+            text = "\n".join("\t".join(pair) for pair in json.loads(off))
+            sizes.append((name, text.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t").replace("\n", "\\n")))
     elif what == "more":
         more = rest
-if ran.returncode != 0 or not fonts or more is None:
+if ran.returncode != 0 or not fonts or not sizes or more is None:
     sys.exit(f"the letters were not measured:\n{ran.stdout}{ran.stderr}")
 with open(os.path.join(HERE, "signs.txt")) as f:
     said = f.read().split("; lacks ")[1].split()
@@ -41,5 +48,8 @@ with open(os.path.join(ROOT, "compiler", "src", "standin", "letters.luau"), "w")
     f.write("return {\n\tfonts = {\n")
     for name, widths in fonts:
         f.write(f'\t\t{name} = "{widths}",\n')
+    f.write("\t},\n\t-- At each size from 5 to 60 the letters that are a pixel narrower than that, and those that are one wider.\n\tsizes = {\n")
+    for name, off in sizes:
+        f.write(f'\t\t{name} = "{off}",\n')
     f.write(f'\t}},\n\tmore = "{more}",\n\tlacks = "{lacks}",\n}}\n')
 print(f"{len(fonts)} fonts")

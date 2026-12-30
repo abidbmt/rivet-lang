@@ -3316,6 +3316,10 @@ local LAID = {
 	AbsoluteWindowSize = true, TextBounds = true, TextFits = true,
 }
 local layout = nil
+function S.layout()
+	layout = layout or require("./screen")(S, require("./letters"))
+	return layout
+end
 local function laid_out(root, side, asked: boolean?)
 	local r = rec[root]
 	if asked then
@@ -3328,11 +3332,7 @@ local function laid_out(root, side, asked: boolean?)
 		if asked and r.asked > 100 then
 			gap("can't say where things lie on a screen that is asked more than 100 times between two pictures while it changes: Roblox stops laying it out anew")
 		end
-		if layout == nil then
-			layout = require("./screen")(S, require("./letters"))
-			S.drawn = layout.drawn
-		end
-		r.laid = layout.lay(root, S.screen_of(root, side), is_a(r.class, "GuiObject") and not in_game(root))
+		r.laid = S.layout().lay(root, S.screen_of(root, side), is_a(r.class, "GuiObject") and not in_game(root))
 		r.laid_at = stir
 		-- A canvas that became smaller than it is scrolled holds the scrolling in.
 		for list, to in r.laid.held do

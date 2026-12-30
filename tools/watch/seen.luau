@@ -1009,7 +1009,7 @@ return function(S, sides)
 			one.said = set
 			say("F", id_of(i), set)
 		end
-		local size = if is_a(from.class, "BasePart") then from.props.Size else S.Vector3.zero
+		local size = if is_a(from.class, "BasePart") then from.props.Size or vector.create(4, 1, 2) else S.Vector3.zero
 		say("f", id_of(i), count, string.format("%.4f %.4f", long, till), placed(at), string.format("%.3f %.3f %.3f", size.X, size.Y, size.Z))
 	end
 
@@ -1155,7 +1155,7 @@ return function(S, sides)
 		try("the ground", ground, side)
 		try("the world", world, side.services.Workspace, now, camera.CFrame.Position)
 		-- Whoever looks from elsewhere looks at the world, and not through what lies over the player's eyes.
-		local said = if S.bare then {} else screen(side)
+		local said = if S.watch_bare then {} else screen(side)
 		try("the signs", signs, side, said)
 		try("the screens on things", screens, side, said)
 		try("the highlights", highlights)
@@ -1234,7 +1234,7 @@ return function(S, sides)
 		end
 		if begun == nil then
 			begun = I.frame()
-			layout = require("./screen")(S, require("./letters"))
+			layout = S.layout()
 			shown = require("./shown")(S, function()
 				return false
 			end)

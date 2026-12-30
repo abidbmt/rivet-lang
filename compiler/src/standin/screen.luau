@@ -17,7 +17,7 @@ return function(S, letters)
 	-- Text
 	-----------------------------------------------------------------------
 
-	local fonts: { [string]: { number } } = {}
+	local fonts: { [string]: any } = {}
 	local others: { [number]: number } = {}
 
 	for at, wide in string.gmatch(letters.more, "(%d+):(%d+)") do
@@ -54,26 +54,41 @@ return function(S, letters)
 		end
 	end
 
-	local function font_of(name: string): { number }
+	local function font_of(name: string)
 		local font = fonts[name]
 		if font == nil then
-			font = {}
-			for wide in string.gmatch(letters.fonts[name] or letters.fonts.BuilderSans, "%d+") do
-				table.insert(font, tonumber(wide))
+			name = if letters.fonts[name] then name else "BuilderSans"
+			font = { name = name, shares = {}, off = {} }
+			for wide in string.gmatch(letters.fonts[name], "%d+") do
+				table.insert(font.shares, tonumber(wide))
 			end
 			fonts[name] = font
 		end
 		return font
 	end
 
-	-- Roblox gives each letter whole pixels, rounded up from a tenth on (`tests/screens/labels.luau`). At sizes under 20 some
-	-- letters are a pixel narrower than that.
-	local function letter_wide(font: { number }, code: number, size: number): number
-		local share = if code >= 32 and code <= 126 then font[code - 31] else (others[code] or if lacks(code) then 4750 elseif code > 0x2E80 then 10000 else 5600)
-		return math.ceil(share * size / 10000 - 0.1)
+	-- Roblox gives each letter whole pixels, rounded up from a tenth on. A font is drawn to look well at each size, so some
+	-- letters are a pixel narrower or wider there: `letters.sizes` has them (`tests/screens/labels.luau`).
+	local function sized(font, size: number): { [number]: number }
+		local off = font.off[size]
+		if off == nil then
+			off = {}
+			font.lines = font.lines or string.split(letters.sizes[font.name] or "", "\n")
+			for n, some in string.split(font.lines[size - 4] or "", "\t") do
+				for _, code in utf8.codes(some) do
+					off[code] = n * 2 - 3
+				end
+			end
+			font.off[size] = off
+		end
+		return off
+	end
+	local function letter_wide(font, code: number, size: number): number
+		local share = if code >= 32 and code <= 126 then font.shares[code - 31] else (others[code] or if lacks(code) then 4750 elseif code > 0x2E80 then 10000 else 5600)
+		return math.ceil(share * size / 10000 - 0.1) + (sized(font, size)[code] or 0)
 	end
 
-	local function wide_of(text: string, font: { number }, size: number): number
+	local function wide_of(text: string, font, size: number): number
 		local wide = 0
 		for _, code in utf8.codes(text) do
 			wide += letter_wide(font, code, size)

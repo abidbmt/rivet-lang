@@ -309,3 +309,24 @@ test("endless") {
         ]
     );
 }
+
+/// `tools/watch.py` writes down what a player sees for the pictures and films,
+/// by changing the test server's own text: a small game is played in each way
+/// that it can be watched. It stands in for Luau with a shell's script, which
+/// Windows doesn't run.
+#[cfg(unix)]
+#[test]
+fn a_player_can_be_watched_in_every_way() {
+    let watch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/watch.py");
+    let out = Command::new("python3")
+        .arg(watch)
+        .arg("--tries")
+        .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
+        .output()
+        .expect("python3 runs tools/watch.py");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

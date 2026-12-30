@@ -987,8 +987,8 @@ FAIL  a card titled Pages
       UIListLayout
       TextLabel  text "Pages"  size {0, 0}, {0, 0}
 
-  wrong  every device: "Pages" is cut off by the screen's left edge: 16 of its 31 pixels
-  wrong  every device: "Pages" runs out of its box: it is 31 wide, and the box 0
+  wrong  every device: "Pages" is cut off by the screen's left edge: 16 of its 32 pixels
+  wrong  every device: "Pages" runs out of its box: it is 32 wide, and the box 0
   wrong  every device with the largest text and longer words: "Paagees" is under Roblox's own buttons, in the corner
   small  every device: "Pages" is 12 high, too small to read there
 

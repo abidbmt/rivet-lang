@@ -25,7 +25,7 @@ return function(S, heard)
 	local TEXT = { TextLabel = true, TextButton = true, TextBox = true }
 
 	local function drawn(laid)
-		return S.drawn(laid)
+		return S.layout().drawn(laid)
 	end
 
 	local function words_of(said): string
@@ -217,7 +217,7 @@ return function(S, heard)
 			end
 			local side, far = past(seen, clip)
 			local long = if side == "left" or side == "right" then seen[3] - seen[1] else seen[4] - seen[2]
-			-- A letter's width is known to about 3 in 100.
+			-- Letters that stand beside certain others move, which nobody here knows: up to 3 in 100 of a text of some length.
 			if side ~= nil and far > math.max(2, if box then long * 0.03 else 0) then
 				-- What a player reads past an edge is lost, and a picture may be meant to run over it.
 				if not is_picture(x) then
