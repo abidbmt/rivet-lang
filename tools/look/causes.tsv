@@ -8,7 +8,9 @@ evening	^Built/kit\|Wall|^Grown/kit\|(Rough|Sward)|^Shapes/kit\|(SwardB|GrassA)	
 evening	Oak1Leaves|TreeLeaves	*	The leaves of trees. In Roblox some light comes through them, in ours they are more even.
 evening	TreeWood	*	A tree's trunk. The shadow of its crown lies a little elsewhere on it.
 evening	Sacks	*	Wet sacks shine toward the sky in Roblox, in ours they are matt.
-evening	truck\|Wheel	*	The inside of the truck's wheel is open in ours.
+evening 1	MeshGun	light	The rim of the sight stands in a little more light in ours.
+evening 6	truck\|Hull	*	The edge of a shadow on the truck's cab lies a little elsewhere.
+evening	truck\|Wheel	*	The hollow of a wheel is darker in Roblox, and its dust greyer.
 evening	ValleyCloth	*	The weave of the huts' walls is too plain to see in ours, and their windows let more light in.
 evening	^(Grown|Shapes)/kit\|(Rough|Grass|Low|Sward|Hedge|Nettles)	*	Tall grass and hedges. In Roblox the tips of the blades are lighter and the gaps between them darker.
 farm 2	LogEnds|TreeWood	*	Light and shadow under the leaves of a hedge fall elsewhere in ours.
