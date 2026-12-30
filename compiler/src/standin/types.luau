@@ -119,6 +119,8 @@ return function(I)
 		local kind = T.kind(v)
 		if want == "bool" and kind == "double" then
 			return v ~= 0
+		elseif want == "bool" and kind == "string" and (string.lower(v) == "true" or string.lower(v) == "false") then
+			return string.lower(v) == "true"
 		elseif want == "Function" and kind == "null" then
 			gap("can't say what a method does that gets this for a function")
 		elseif want == "Dictionary" and kind == "Array" and next(v) == nil then
@@ -241,6 +243,11 @@ return function(I)
 		return if type(v) == "number" then v elseif type(v) == "string" then tonumber(v) or 0 else 0
 	end
 
+	-- A whole number of 32 bits, and what a machine makes of one that is too large for it, or none.
+	function T.int(v: number): number
+		return if v ~= v or math.abs(v) >= 2147483648 then -2147483648 elseif v >= 0 then math.floor(v) else math.ceil(v)
+	end
+
 	-- A number as Roblox writes one of 32 bits, and one in a list.
 	function T.long(x: number): string
 		return string.format("%.9g", x)
@@ -263,37 +270,43 @@ return function(I)
 	function T.params(name: string, start: { [string]: any }, shown: { string }, limits: { [string]: { number } })
 		local m = T.typed(name)
 		local LISTS = { FilterDescendantsInstances = true, ExcludeInstances = true, IncludeInstances = true }
-		local function listed(v: any): { any }
+		-- What stands in a list goes into `out` one by one, so that what came before a wrong entry stays, as on Roblox. As far
+		-- as the list goes, holes left out; what stands under a name is no part of it.
+		local function listed(v: any, out: { any }, deep: number, above: { [any]: boolean })
 			if type(v) ~= "table" or I.typeof(v) ~= "table" then
 				fail("Invalid value type; expected a table")
+			elseif above[v] then
+				fail("Tables cannot be cyclic")
+			elseif deep > 298 then
+				fail("Tables are too deeply nested")
 			end
-			-- As far as the list goes, holes left out; what stands under a name is no part of it.
-			local out = {}
+			above[v] = true
 			for n = 1, #v do
 				local i = v[n]
 				if i == nil then
 					continue
 				elseif I.typeof(i) == "table" then
-					for _, x in listed(i) do
-						table.insert(out, x)
-					end
+					listed(i, out, deep + 1, above)
 				elseif I.typeof(i) ~= "Instance" then
 					fail("Invalid value type; table must only contain Instances and other tables")
 				else
 					table.insert(out, i)
 				end
 			end
-			return out
+			above[v] = nil
 		end
 		local function add(p, more)
-			local kept = rawget(p, "kept")
+			if I.typeof(p) ~= name then
+				fail(`invalid argument #1 to 'AddToFilter' ({name} expected, got {I.typeof(p)})`)
+			end
+			local list = rawget(p, "kept").FilterDescendantsInstances
 			if I.typeof(more) == "Instance" then
-				more = { more }
+				table.insert(list, more)
 			elseif I.typeof(more) ~= "table" then
 				fail("Expected a table or Instance")
+			else
+				listed(more, list, 1, {})
 			end
-			more = listed(more)
-			table.move(more, 1, #more, #kept.FilterDescendantsInstances + 1, kept.FilterDescendantsInstances)
 		end
 		m.__index = function(p, k)
 			local kept = rawget(p, "kept")
@@ -311,7 +324,10 @@ return function(I)
 			local kept = rawget(p, "kept")
 			if LISTS[k] then
 				if v ~= nil or k == "FilterDescendantsInstances" then
-					v = listed(v)
+					kept[k] = {}
+					-- The list that is set is one deeper than the table that `AddToFilter` is given.
+					listed(v, kept[k], 2, {})
+					return
 				end
 			elseif start[k] == nil then
 				fail(`{k} is not a valid member of {name}`)
@@ -320,16 +336,23 @@ return function(I)
 			elseif type(start[k]) == "boolean" then
 				v = v ~= nil and v ~= false
 			elseif type(start[k]) == "number" then
-				v = T.number(v)
 				local range = limits[k]
 				if range == nil then
-					v = I.f32(v)
-				elseif range[3] == 1 then
-					v = if v >= 0 then math.floor(v) else math.ceil(v)
-				elseif v < range[1] or v > range[2] then
-					fail(string.format("%s outside bounds: Expected %g - %f, got %f", k, range[1], range[2], v))
+					v = T.int(T.number(v))
 				else
-					v = I.f32(v)
+					local given = tonumber(v)
+					if type(v) ~= "number" and type(v) ~= "string" or given == nil then
+						fail(`invalid argument #3 (number expected, got {I.typeof(v)})`)
+					end
+					v = I.f32(given)
+					local got = if v ~= v then "-nan" else string.format("%f", v)
+					if range[2] == nil then
+						if not (v >= range[1] and v < math.huge) then
+							fail(`{k} must be finite and greater than or equal to {range[1]}, got {got}`)
+						end
+					elseif not (v >= range[1] and v < range[2] + 2e-4) then
+						fail(string.format("%s outside bounds: Expected %g - %f, got %s", k, range[1], range[2], got))
+					end
 				end
 			elseif type(v) ~= "string" and type(v) ~= "number" then
 				fail(`invalid argument #3 (string expected, got {I.typeof(v)})`)
@@ -367,7 +390,7 @@ return function(I)
 			local out = {}
 			for _, k in shown do
 				local v = kept[k]
-				table.insert(out, `{k}={if type(v) == "number" then T.short(v) else tostring(v)}`)
+				table.insert(out, `{k}={if type(v) == "number" then T.long(v) else tostring(v)}`)
 			end
 			local list = kept.FilterDescendantsInstances
 			table.insert(out, `FilterDescendantsInstances=\{{if #list == 0 then "" elseif #list == 1 then list[1].Name else `{#list} instances...`}}`)

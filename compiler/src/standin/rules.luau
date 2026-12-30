@@ -21,12 +21,19 @@ return function(S, rec, data, fail, gap, own_sources)
 		.. "NavigationLink NavigationMeshConfiguration NavigationModifier RealtimeMedia; RobloxScript: AnimationBinding "
 		.. "AvatarAbilityRules CustomFaceControls Noise RTAnimationTracker RelativeGui StateMachineDefinition TrackerStreamAnimation "
 		.. "VideoDeviceInput; Plugin: PluginAction PluginCapabilities StandalonePluginScripts; LocalUser: DebuggerWatch; "
-		.. "WritePlayer: Player")
+		.. "WritePlayer: Player; RobloxEngine: CSGDictionaryService FlyweightService NonReplicatedCSGDictionaryService")
+	local SECOND = pairs_of("made: HeightmapImporterService MemoryStoreService ProximityPromptService TestService VirtualInputManager")
 	function S.not_made(name: string)
 		if S.LACKS[name] then
 			fail(`The current thread cannot create '{name}' (lacking capability {S.LACKS[name]})`)
 		elseif name == "ParabolaAdornment" then
 			fail("ParabolaAdornment may only be instantiated by CoreScripts at this time")
+		elseif name == "AuroraScript" then
+			fail("This type can not be instantiated")
+		elseif name == "InternalSyncItem" then
+			fail("Internal Permission is required for this feature.")
+		elseif SECOND[name] then
+			gap(`doesn't make a second \`{name}\`, which Roblox does`)
 		elseif string.find(data.others, ` {name} `, 1, true) then
 			gap(`doesn't know \`{name}\`, since no file of the game writes that name out`)
 		end
@@ -47,11 +54,13 @@ return function(S, rec, data, fail, gap, own_sources)
 		local only = ONLY_IN[c.name]
 		if only ~= nil then
 			for _, one in only[1] do
-				if up.is[one] then
+				if up.is[one] and (one ~= "Part" or up.name == "Part") then
 					return
 				end
 			end
 			fail(only[2])
+		elseif up.name == "TextChannelWindow" and not (c.is.LuaSourceContainer or c.is.UICorner or c.is.UIAspectRatioConstraint or c.is.UISizeConstraint) then
+			fail("TextChannelWindow only accepts Script, LocalScript, ModuleScript, UICorner, UIAspectRatioConstraint, or UISizeConstraint as children")
 		elseif NOWHERE[c.name] then
 			fail(`The Parent property of {NOWHERE[c.name]} is locked, current parent: NULL, new parent {called}`)
 		elseif c.name == "SurfaceAppearance" and up.is.BasePart and not up.is.MeshPart then

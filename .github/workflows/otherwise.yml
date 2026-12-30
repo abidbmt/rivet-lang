@@ -9,6 +9,9 @@ name: otherwise
 # request, where it is always the same ones. On 2026-12-29 a dozen lucks found five tests that passed by luck alone.
 #
 # And how many shots count when a line stops: with five lucks, since one passes and the next doesn't.
+#
+# And 946 files of questions that others asked Roblox, asked of our test server (tests/standin/outside.py). They come from
+# another repository, so no pull request waits for them.
 on:
   schedule:
     - cron: "10 1 * * *"
@@ -142,3 +145,10 @@ jobs:
           echo "The same here: python3 tools/pauses.py 5 $luck" | tee -a "$GITHUB_STEP_SUMMARY"
           (cd compiler && cargo build)
           RIVET=compiler/target/debug/rivet python3 tools/pauses.py 5 "$luck" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: What others asked Roblox, asked of our test server
+        if: always()
+        shell: bash
+        run: |
+          echo "The same here: python3 tests/standin/outside.py" | tee -a "$GITHUB_STEP_SUMMARY"
+          RIVET=compiler/target/debug/rivet python3 tests/standin/outside.py | tee -a "$GITHUB_STEP_SUMMARY"

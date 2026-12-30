@@ -209,6 +209,23 @@ return function(S)
 		local now = rec[i].props.PlaybackState
 		return now == State.Playing or now == State.Delayed or now == State.Paused
 	end
+	-- Out of its place in the list, which the last one takes (`tests/standin/order.luau`).
+	local function out_of(playing: { any }, at: number?)
+		if at ~= nil then
+			local last = table.remove(playing)
+			if at <= #playing then
+				playing[at] = last
+			end
+		end
+	end
+	local function bare(tween): boolean
+		for name in tween.goals do
+			if not tween.gone[name] and not tween.taken[name] then
+				return false
+			end
+		end
+		return true
+	end
 	class_methods.TweenBase = {
 		-- Again from where its properties are now, over its whole time, unless
 		-- it was paused.
@@ -221,31 +238,35 @@ return function(S)
 			if props.PlaybackState ~= State.Paused then
 				tween.t, tween.from, tween.gone = 0, nil, {}
 			end
-			local playing = rec[i].side.tweens or {}
-			rec[i].side.tweens = playing
+			local side = rec[i].side
+			local playing, lost = side.tweens or {}, side.lost_tweens or {}
+			side.tweens, side.lost_tweens = playing, lost
 			local mine = moves[props.Instance] or {}
 			moves[props.Instance] = mine
 			for name in tween.goals do
 				-- Whoever moves it now, or did before it was paused, loses it at the next step, whatever becomes of either
-				-- until then (`tests/standin/order.luau`).
+				-- until then (`tests/standin/order.luau`). One that has nothing left goes out of the list at once.
 				local other = mine[name]
-				if other ~= nil and other ~= i and going(other) then
-					tweens[other].taken[name] = true
-					if table.find(playing, other) == nil then
-						table.insert(playing, other)
+				if other ~= nil and other ~= i then
+					if going(other) then
+						tweens[other].taken[name] = true
+						if bare(tweens[other]) and table.find(lost, other) == nil then
+							table.insert(lost, other)
+						end
+					end
+					if not tweens[other].running or bare(tweens[other]) then
+						out_of(playing, table.find(playing, other))
 					end
 				end
 				mine[name] = i
 			end
-			local at = table.find(playing, i)
-			if at ~= nil then
-				table.remove(playing, at)
-			end
+			out_of(playing, table.find(playing, i))
 			table.insert(playing, i)
 			to_state(i, if tween.t < props.TweenInfo.DelayTime then State.Delayed else State.Playing)
 		end,
 		Pause = function(i)
-			if tweens[i].running then
+			-- One that still waits for its delay goes on.
+			if tweens[i].running and rec[i].props.PlaybackState ~= State.Delayed then
 				tweens[i].running = false
 				to_state(i, State.Paused)
 			end
@@ -258,27 +279,31 @@ return function(S)
 		end,
 	}
 
-	local function step(i)
-		local tween, props = tweens[i], rec[i].props
-		local of, info = props.Instance, props.TweenInfo
-		-- A property a later tween took is that one's; with none left, this
-		-- one is over.
-		local left, had = {}, false
+	-- A property a later tween took is that one's; with none left, this one is over.
+	local function robbed(i): boolean
+		local tween = tweens[i]
 		for name in tween.taken do
 			tween.gone[name] = true
 		end
 		tween.taken = {}
+		if next(tween.gone) ~= nil and bare(tween) and going(i) then
+			ended(i, State.Cancelled)
+			return true
+		end
+		return false
+	end
+
+	local function step(i)
+		local tween, props = tweens[i], rec[i].props
+		local of, info = props.Instance, props.TweenInfo
+		if robbed(i) or not tween.running then
+			return
+		end
+		local left = {}
 		for name, goal in tween.goals do
-			had = true
 			if not tween.gone[name] then
 				left[name] = goal
 			end
-		end
-		if had and next(left) == nil and going(i) then
-			ended(i, State.Cancelled)
-			return
-		elseif not tween.running then
-			return
 		end
 		tween.t += I.FRAME
 		local long = info.Time * (if info.Reverses then 2 else 1)
@@ -324,26 +349,30 @@ return function(S)
 	-- Each frame, after what waited for it and before its `Heartbeat`, the last one to play first
 	-- (`tests/standin/order.luau`). One that began in this frame moves by the whole of it.
 	function S.tween(side)
+		local lost = side.lost_tweens
+		if lost ~= nil then
+			side.lost_tweens = nil
+			for _, i in lost do
+				robbed(i)
+			end
+		end
 		local playing = side.tweens
 		if playing == nil then
 			return
 		end
-		side.tweens = nil
-		local still = {}
 		for k = #playing, 1, -1 do
 			local i = playing[k]
-			step(i)
-			if tweens[i].running then
-				table.insert(still, 1, i)
+			-- One that is over goes out where the walk comes to it. One that is paused keeps its place.
+			if i ~= nil then
+				step(i)
+				if not tweens[i].running and rec[i].props.PlaybackState ~= State.Paused then
+					out_of(playing, table.find(playing, i))
+				end
 			end
 		end
-		-- Those that began meanwhile come after.
-		for _, i in side.tweens or {} do
-			if table.find(still, i) == nil then
-				table.insert(still, i)
-			end
+		if #playing == 0 then
+			side.tweens = nil
 		end
-		side.tweens = if #still > 0 then still else nil
 	end
 
 	-----------------------------------------------------------------------
@@ -404,6 +433,11 @@ return function(S)
 		params = rawget(params or S.OverlapParams.new(), "kept")
 		local listed = params.FilterDescendantsInstances
 		local include = params.FilterType == Enum.RaycastFilterType.Include
+		if params.BruteForceAllSlow then
+			gap("can't look with `BruteForceAllSlow`, which finds parts that nothing else finds")
+		elseif params.Tolerance ~= 0 then
+			gap("can't look with a `Tolerance`, which leaves out what is only just touched")
+		end
 		local function visit(i)
 			local r = rec[i]
 			local collides = get(i, r, "CanCollide")
@@ -417,12 +451,29 @@ return function(S)
 					end
 					return false
 				end
-				local skipped = params.ExcludeInstances ~= nil and within(params.ExcludeInstances)
-					or params.IncludeInstances ~= nil and not within(params.IncludeInstances)
+				-- Of these two lists, the one that names the nearest thing above counts.
+				local without, only = params.ExcludeInstances, params.IncludeInstances
+				local skipped = only ~= nil
+				if without ~= nil or only ~= nil then
+					local p = i
+					while p ~= nil do
+						if without ~= nil and table.find(without, p) ~= nil then
+							skipped = true
+							break
+						elseif only ~= nil and table.find(only, p) ~= nil then
+							skipped = false
+							break
+						end
+						p = rec[p].parent
+					end
+				end
 				if not skipped and within(listed) == include and meets(I.where_part(i, r, "CFrame"), bounds(i, r)) then
 					table.insert(out, i)
 				end
 			end
+		end
+		if math.max(math.abs(about.x), math.abs(about.y), math.abs(about.z)) > 33554432 then
+			gap("can't say what Roblox finds more than 33 million studs from the middle: its own list of what lies where ends there")
 		end
 		-- What has no width finds what it stands in, but nothing if it lies exactly at 0 (`tests/standin/nearest.luau`).
 		local low, high = about - span, about + span
@@ -445,6 +496,9 @@ return function(S)
 		local half = vector.max(size, vector.zero) / 2
 		local x, y, z = vector.create(at[4], at[7], at[10]), vector.create(at[5], at[8], at[11]), vector.create(at[6], at[9], at[12])
 		local span = vector.abs(x) * half.x + vector.abs(y) * half.y + vector.abs(z) * half.z
+		if span ~= span or at.Position ~= at.Position or math.max(span.x, span.y, span.z) == math.huge then
+			gap("can't say what lies in a box without an end, or one whose place or size is no number")
+		end
 		return parts(world, params, at.Position, span, vector.magnitude(half), function(part, its)
 			return boxes_touch(at, half, part, its)
 		end)
@@ -467,30 +521,96 @@ return function(S)
 	-- Collision groups
 	-----------------------------------------------------------------------
 
-	local groups = { "Default" }
+	-- 32 of them, each at its own place. One that goes leaves its place to the next one that comes. The parts of the
+	-- world and `PhysicsService` name the same ones; a WorldModel has its own.
+	local groups: { [number]: string } = { "Default" }
 	local apart: { [string]: boolean } = {}
-	local function registered(name: string): boolean
-		return table.find(groups, name) ~= nil
+	local function place_of(name: string): number?
+		for n = 1, 32 do
+			if groups[n] == name then
+				return n
+			end
+		end
+		return nil
+	end
+	local function checked(name: string)
+		if name == "" then
+			fail("Collision group requires a valid name.")
+		elseif #name > 100 then
+			fail("Collision group name length cannot exceed 100 chars")
+		elseif name == "Default" then
+			fail("Can not use/change the Default collision group.")
+		end
 	end
 	-- A name nobody registered meets every group.
 	function S.groups_meet(a: string, b: string): boolean
 		return apart[`{a}\0{b}`] == nil
 	end
-	class_methods.PhysicsService = {
+	-- What `was` met, `now` meets; without one, everything.
+	local function moved(was: string, now: string?)
+		for n = 1, 32 do
+			local other = groups[n]
+			if other ~= nil and apart[`{was}\0{other}`] then
+				apart[`{was}\0{other}`], apart[`{other}\0{was}`] = nil, nil
+				if now ~= nil then
+					other = if other == was then now else other
+					apart[`{now}\0{other}`], apart[`{other}\0{now}`] = true, true
+				end
+			end
+		end
+	end
+	local by_groups = {
 		RegisterCollisionGroup = function(_, name: string)
-			if name == "" then
-				fail("Collision group requires a valid name.")
-			elseif #name > 100 then
-				fail("Collision group name length cannot exceed 100 chars")
-			elseif not registered(name) then
-				table.insert(groups, name)
+			checked(name)
+			local free
+			for n = 32, 1, -1 do
+				free = if groups[n] == nil then n else free
+			end
+			if free == nil then
+				fail("Cannot register more than 32 collision groups in this world.")
+			elseif place_of(name) == nil then
+				groups[free] = name
 			end
 		end,
+		UnregisterCollisionGroup = function(_, name: string)
+			checked(name)
+			local at = place_of(name)
+			if at ~= nil then
+				moved(name)
+				groups[at] = nil
+			end
+		end,
+		-- A part keeps the name that it was given.
+		RenameCollisionGroup = function(_, name: string, new: string)
+			checked(name)
+			checked(new)
+			local at = place_of(name)
+			if at ~= nil and place_of(new) == nil then
+				moved(name, new)
+				groups[at] = new
+			end
+		end,
+		-- `mask` has a bit for the place of each group that it meets.
+		GetRegisteredCollisionGroups = function()
+			local out = {}
+			for n = 1, 32 do
+				if groups[n] ~= nil then
+					local mask = -1
+					for m = 1, 32 do
+						if groups[m] ~= nil and not S.groups_meet(groups[n], groups[m]) then
+							mask -= 2 ^ (m - 1)
+						end
+					end
+					table.insert(out, { mask = if mask < -2147483648 then mask + 4294967296 else mask, name = groups[n] })
+				end
+			end
+			return out
+		end,
 		IsCollisionGroupRegistered = function(_, name: string)
-			return registered(name)
+			return place_of(name) ~= nil
 		end,
 		CollisionGroupSetCollidable = function(_, a: string, b: string, meet: boolean)
-			if not registered(a) or not registered(b) then
+			if place_of(a) == nil or place_of(b) == nil then
 				fail("Both collision groups must be registered.")
 			end
 			apart[`{a}\0{b}`] = if meet then nil else true
@@ -503,6 +623,16 @@ return function(S)
 			return 32
 		end,
 	}
+	class_methods.PhysicsService = by_groups
+	class_methods.Workspace = class_methods.Workspace or {}
+	for name, call in by_groups do
+		class_methods.Workspace[name] = function(i, ...)
+			if not rec[i].class.is.WorldRoot then
+				fail(`Expected ':' not '.' calling member function {name}`)
+			end
+			return call(i, ...)
+		end
+	end
 
 	-----------------------------------------------------------------------
 	-- BindableEvents and BindableFunctions
@@ -512,7 +642,7 @@ return function(S)
 	-- and any other table's keys become text. What has no place in an event goes as nil (`S.NOWHERE`).
 	local WORDS = {
 		CFrame = "CoordinateFrame", EnumItem = "token", Enum = "null", Enums = "null", userdata = "null",
-		buffer = "Buffer", BrickColor = "int", ["function"] = "Function", table = "Table",
+		buffer = "Buffer", BrickColor = "int", ["function"] = "Function", table = "Table", InstanceHandle = "InstanceRef",
 	}
 	local function key_of(k: any): string
 		local t = S.typeof(k)
@@ -530,11 +660,19 @@ return function(S)
 		elseif t == "DateTime" then
 			return `<DateTime> ({k.UnixTimestampMillis})`
 		end
-		return `<{WORDS[t] or t}> ({tostring(k)})`
+		local ok, text = pcall(tostring, k)
+		if text == "'__tostring' must return a string" then
+			fail(text)
+		elseif not ok then
+			error(text, 0) -- the game's own `__tostring` failed
+		end
+		return `<{WORDS[t] or t}> ({text})`
 	end
 	S.key_of = key_of
 	local COPIED = { RaycastParams = true, OverlapParams = true }
-	local function sent(v: any, within: any): any
+	-- `room` is what Roblox's own Luau stack has left, which holds 300: a place for each value, one for each list on the way
+	-- down and two for each table with names. The first table goes always.
+	local function sent(v: any, within: any, room: number, further: boolean?): any
 		local t = S.typeof(v)
 		if S.NOWHERE[t] then
 			return nil
@@ -549,28 +687,37 @@ return function(S)
 		elseif t ~= "table" then
 			return I.types.read(v)
 		elseif within[v] then
-			fail("tables cannot be cyclic")
+			fail(if room < 0 then "Max lua stack size reached" else "tables cannot be cyclic")
+		elseif room < 0 and further then
+			fail("Max lua stack size reached")
 		end
 		within[v] = true
 		local out = table.create(#v)
 		if #v > 0 then
 			for n = 1, #v do
-				out[n] = sent(v[n], within)
+				out[n] = sent(v[n], within, room - 1, true)
 			end
 		else
 			for k, x in v do
-				out[key_of(k)] = sent(x, within)
+				local named = key_of(k)
+				if next(v) == nil then
+					fail("invalid key to 'next'") -- its name emptied the table
+				end
+				out[named] = sent(x, within, room - 2, true)
 			end
 		end
 		within[v] = nil
 		return out
 	end
-	local function all_sent(...: any): ...any
+	local function sent_with(room: number, ...: any): ...any
 		local values = table.pack(...)
 		for n = 1, values.n do
-			values[n] = sent(values[n], {})
+			values[n] = sent(values[n], {}, room - values.n)
 		end
 		return table.unpack(values, 1, values.n)
+	end
+	local function all_sent(...: any): ...any
+		return sent_with(299, ...)
 	end
 	class_methods.BindableEvent = {
 		Fire = function(i, ...)
@@ -597,7 +744,7 @@ return function(S)
 				local e = got[2]
 				error(if type(e) == "table" and e.rivet_gap ~= nil then e elseif type(e) == "string" or type(e) == "number" then tostring(e) else "", 0)
 			end
-			return all_sent(table.unpack(got, 2, got.n))
+			return sent_with(300, table.unpack(got, 2, got.n))
 		end,
 	}
 

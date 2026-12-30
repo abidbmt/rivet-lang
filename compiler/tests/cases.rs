@@ -1032,6 +1032,7 @@ fn the_stand_in_answers_as_roblox_did_or_says_that_it_cant() {
         ("rigs", 7),
         ("ends", 2),
         ("places", 1),
+        ("edges", 1),
     ];
     let wrong: Vec<String> = std::thread::scope(|threads| {
         let asked: Vec<_> = files
