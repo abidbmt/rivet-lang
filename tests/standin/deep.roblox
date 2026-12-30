@@ -1,0 +1,20 @@
+defer
+80 thread 80
+defer in pcall
+80 true thread thread: x 80
+value
+80
+part
+80
+part's name
+80
+attribute
+80
+attribute's own
+80
+child
+80
+event
+80
+waits
+1

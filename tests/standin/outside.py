@@ -132,7 +132,8 @@ def compare(theirs, ours):
             continue
         if heard:
             unsure.add(line)
-        heard = False
+        # A thread that stops there says it once more, before the answer that it leaves unfinished.
+        heard = heard and SAYS_SO.search(line) is not None
         told.append(line)
     ours = [placed(line, theirs) for line in told]
     for what, a, b, c, d in difflib.SequenceMatcher(None, theirs, ours, autojunk=False).get_opcodes():

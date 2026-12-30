@@ -358,6 +358,7 @@ return function(S, I)
 		"PluginOrOpenCloud BaseWrap CageMeshContent CageMeshId CageOrigin ImportOrigin",
 		"PluginOrOpenCloud WrapLayer BindOffset ReferenceMeshContent ReferenceMeshId ReferenceOrigin",
 		"RobloxEngine PartOperation TriangleCount",
+		"RobloxEngine Player AgeChecked HasRobloxSubscription Presence User",
 		"RobloxEngine AudioPlayer IsPlaying",
 		"RobloxEngine AudioRecorder IsRecording",
 		"RobloxEngine AudioTextToSpeech IsPlaying",
@@ -398,7 +399,7 @@ return function(S, I)
 	end
 	function taken(c, key: string, v: any, rule: any): any
 		if c.is.TextChatMessageProperties and (key == "Text" or key == "PrefixText" or key == "Translation") then
-			gap(`can't say whether \`{c.name}.{key}\` can be written: that hangs on a setting of the place`)
+			gap(`can't say whether \`{c.name}.{key}\` can be written: not where the place has \`TextChatService.PlatformIntegratedChat\` on, and no script can read that`)
 		elseif c.is.HumanoidDescription and string.sub(key, -9) == "Accessory" and string.find(tostring(v), "[^%d,]") ~= nil then
 			gap(`can't say what becomes of \`{c.name}.{key}\` from a text that isn't numbers with commas`)
 		end
@@ -485,11 +486,12 @@ return function(S, I)
 			return S.Enum.MeshType.FileMesh -- whatever it was, once its mesh or its picture is another
 		elseif of == "Content" and type(v) == "string" then
 			return if v == "" then S.content() else S.content(nil, v)
-		elseif from == "Content" and of ~= "Content" and v ~= nil and v ~= I.NIL and rawget(v, "Object") == nil then
+		elseif from == "Content" and of ~= "Content" and v ~= nil and v ~= I.NIL and (type(v) == "string" or rawget(v, "Object") == nil) then
+			local uri = if type(v) == "string" then v else v.Uri or "" -- a text, as the place's file has it
 			if of == "number" or of == "int" then
-				return tonumber(string.match(v.Uri or "", "^rbxassetid://(%d+)$")) or not quiet and gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)
+				return tonumber(string.match(uri, "^rbxassetid://(%d+)$")) or not quiet and gap(`can't say \`{r.class.name}.{key}\` after the game set \`{by}\``)
 			end
-			return v.Uri or ""
+			return uri
 		elseif quiet then
 			return nil
 		end

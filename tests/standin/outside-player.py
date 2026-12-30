@@ -9,6 +9,8 @@ The player's half of `outside.py`: r-engine's makers wrote down what a client an
 taken from Roblox's documentation, some with a program of their own that drives a client. The header of each file says
 which, and it is told apart here, since only the first is Roblox's word. Nothing of theirs comes into this repository.
 "Wrong after a gap" stands below something in the same file that the stand-in says it lacks, and may only follow from it.
+What stays otherwise has its reason in `outside.txt`, or, for a player's side alone, in `outside-player.txt`. Answers from
+Studio's edit mode, where no game runs, are only counted: no test player's side is like it.
 
 A file runs as the program of the one player of a test, whose screen is 1920 x 1080 as in their recordings. What the
 stand-in says it doesn't have is counted by itself, as is what a file never reached after it stopped.
@@ -56,7 +58,7 @@ WAITS = """do
 		print(if waited > 125 then "--late--" else "--done--")
 	end"""
 # What the player's side itself uses of Roblox, so that it stands in the file's list of classes.
-USES = '"Camera" "PlayerScripts" "UserInputService" "VRService" "GuiService" "RemoteEvent" "UnreliableRemoteEvent" ' \
+USES = 'Enum.MessageType "Camera" "PlayerScripts" "UserInputService" "VRService" "GuiService" "RemoteEvent" "UnreliableRemoteEvent" ' \
     '"InputContext" "InputAction" "ScreenGui" Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType ' \
     'Enum.MouseBehavior Enum.PreferredInput'
 
@@ -86,11 +88,12 @@ def template(folder):
     os.remove(os.path.join(folder, "side/data.luau"))
     os.remove(os.path.join(folder, "side/client.luau"))
     # `rivet standin <file>` finds which classes a file uses. This stands in for its Luau, and puts the file on the side.
+    # Their own prints went another way than Roblox's log, which some of the files listen to.
     put = os.path.join(folder, "put.sh")
     with open(put, "w") as f:
         f.write(f"""#!/bin/sh
-sed -e '1s|^local rivet_require = require local rivet_s = require("./server") rivet_s\\.asking[a-z_., ]* = "aloud"\\(, [a-z]*\\)\\{{0,1\\}} |return function(rivet_s) require("./server").asked = coroutine.running() |' \\
-    -e '1s| return rivet_s.run(function() | return (function() |' -e '$s|^end)$|end)() end|' task.luau > client.luau
+sed -e '1s|^local rivet_require = require local rivet_s = require("./server") rivet_s\\.asking[a-z_., ]* = "aloud"\\(, [a-z]*\\)\\{{0,1\\}} |return function(rivet_s) require("./server").asked = coroutine.running() local rivet_aloud = require("./server").aloud |' \\
+    -e '1s| return rivet_s.run(function() | return (function() local print = rivet_aloud |' -e '$s|^end)$|end)() end|' task.luau > client.luau
 grep -q '^return function(rivet_s) .* return (function() ' client.luau || {{ echo "{BROKEN}"; exit 1; }}
 cp "{folder}"/side/*.luau .
 exec "{LUAU}" -O2 task1.luau
@@ -163,8 +166,12 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
         answers = dict(zip(names, pool.map(lambda n: ask(n, prelude, folder, put), names)))
     # What `outside.py` found for the server's half holds here too: its reasons, and where Studio isn't as Roblox's server.
-    with open(os.path.join(HERE, "outside.txt"), encoding="utf-8") as f:
-        reasons = [line.rstrip("\n").split(" :: ") for line in f if " :: " in line]
+    reasons, own = [], 0
+    for file in ("outside-player.txt", "outside.txt"):
+        with open(os.path.join(HERE, file), encoding="utf-8") as f:
+            reasons += [line.rstrip("\n").split(" :: ") for line in f if " :: " in line]
+        own = own or len(reasons)
+    used = set()
     servers = SERVER["server_answers"]()
     total, rows = collections.defaultdict(collections.Counter), []
     for name in names:
@@ -179,7 +186,11 @@ def main():
         for k, line in enumerate(ours):
             begun.setdefault(line, k)
         for a, b in wrong:
-            if any(SERVER["fits"](reason, name, a, b) for reason in reasons):
+            why = next((k for k, reason in enumerate(reasons) if SERVER["fits"](reason, name, a, b)), None)
+            if whose == "Studio's edit mode":
+                what = "of a game that doesn't run"
+            elif why is not None:
+                used.add(why)
                 what = "otherwise, with a reason"
             elif any(b in answers_there for _, _, answers_there in servers.get(name, [])):
                 what = "as Roblox's server, not as Studio"
@@ -193,6 +204,9 @@ def main():
         if count["never asked"]:
             rows.append((name, whose, "never asked", str(count["never asked"]), stop))
         rows += [(name, whose, "not known", "", o) for o in ours if SAYS_SO.search(o) and not o.startswith("[error]")]
+    idle = [k for k in range(own) if reasons[k][0] in names and k not in used and not reasons[k][2].startswith("now and then: ")]
+    for k in idle:
+        print(f"outside-player.txt gives a reason for nothing: {reasons[k][0]} :: {reasons[k][1]}")
     for whose, count in total.items():
         print(f"{whose}: " + ", ".join(f"{n} {what}" for what, n in count.most_common()))
     if out:
@@ -202,6 +216,7 @@ def main():
         for name, whose, what, a, b in rows:
             if what.startswith("wrong"):
                 print(f"{name} ({whose})\n  Roblox:   {a[:180]}\n  stand-in: {b[:180]}")
+    sys.exit(1 if idle or any(what.startswith("wrong") for _, _, what, _, _ in rows) else 0)
 
 
 main()

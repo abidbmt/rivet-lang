@@ -1,0 +1,43 @@
+-- What a player's own side answers as Roblox's app does, where its server answers otherwise or not at all
+-- (`tests/standin/outside-player.txt`).
+
+client remote fn touched() -> string {
+    let part = Part(Parent: workspace)
+    let before = part.GetChildren().len()
+
+    on part.Touched |_| {
+        print("touched")
+    }
+
+    let during = part.GetChildren().map(|x| x.Name).join(" ")
+    part.Destroy()
+    "{before} {during}"
+}
+
+client remote fn stores() -> string {
+    match catch DataStoreService.GetDataStore("a") {
+        Ok(_) => "a store"
+        Err(why) => why
+    }
+}
+
+client remote fn states() -> string {
+    let body = Humanoid()
+    var heard = ""
+
+    on body.StateEnabledChanged |state, is_on| {
+        heard += "{state} {is_on}, "
+    }
+
+    body.SetStateEnabled(.Jumping, false)
+    body.SetStateEnabled(.Jumping, false)
+    await task.wait()
+    heard
+}
+
+test("a player's side") {
+    let ana = await join("Ana")
+    expect((await touched(ana)) == "0 TouchInterest")
+    expect((await stores(ana)) == "DataStore can't be accessed from client")
+    expect((await states(ana)) == "Enum.HumanoidStateType.Jumping false, Enum.HumanoidStateType.Jumping false, ")
+}

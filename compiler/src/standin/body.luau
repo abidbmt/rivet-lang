@@ -45,6 +45,11 @@ return function(S)
 		end
 		return nil
 	end
+	-- A player's copy of what the server has, which gets there as the server left it.
+	local function copied(i): boolean
+		local side = rec[i].side
+		return side ~= I.server and side.origin[i] ~= nil
+	end
 	local function in_workspace(i): boolean
 		while i ~= nil do
 			local r = rec[i]
@@ -141,7 +146,7 @@ return function(S)
 			local t = make("TouchTransmitter", nil, true)
 			rec[t].props.Name = "TouchInterest"
 			set_parent(t, handle)
-		elseif not there and has ~= nil then
+		elseif not there and has ~= nil and (rec[handle].touches or 0) == 0 then
 			methods.Destroy(has)
 		end
 	end
@@ -188,7 +193,7 @@ return function(S)
 	local function body_sized(hum)
 		local h = rec[hum]
 		local model = h.parent
-		if h.side ~= I.server or model == nil or not in_workspace(model) or not is_r15(hum) or not get(hum, h, "AutomaticScalingEnabled") then
+		if copied(hum) or model == nil or not in_workspace(model) or not is_r15(hum) or not get(hum, h, "AutomaticScalingEnabled") then
 			return
 		end
 		for _, limb in rec[model].kids do
@@ -302,7 +307,7 @@ return function(S)
 	-- A tool or a hat that came or went, by itself (`asked`: it was in `old`) or with what it is in.
 	local function thing_moved(thing, asked: boolean, was_there: boolean, old)
 		local r = rec[thing]
-		if r.side ~= I.server then
+		if copied(thing) then
 			return
 		end
 		local parent = r.parent
@@ -350,8 +355,8 @@ return function(S)
 		end
 	end
 
-	-- After `i` got another parent, with all that is in it. A player's side does the limbs and the colours itself, and
-	-- gets the rest from the server.
+	-- After `i` got another parent, with all that is in it. A player's side does the limbs and the colours itself, and the
+	-- rest where it made the body or the hat: what the server has gets there as the server left it.
 	function S.body_moved(i, old, all: { any }, was_there: boolean)
 		local r = rec[i]
 		local parent = r.parent
@@ -378,12 +383,12 @@ return function(S)
 			paint(i, parent)
 		elseif class.name == "NumberValue" and parent ~= nil and rec[parent].class.name == "Humanoid" then
 			body_sized(parent)
-		elseif class.name == "Humanoid" and r.side == I.server then
+		elseif class.name == "Humanoid" and not copied(i) then
 			r.limbs = nil
 			if parent ~= nil then
 				known_limbs(i, parent)
 			end
-			-- Where another Humanoid is left in it, everything stays on.
+			-- Where another Humanoid is left in it, everything stays on, and on a player's side every hat does.
 			for _, p in { if old ~= nil and kid_of(old, "Humanoid") == nil then old else nil, parent } do
 				for _, k in table.clone(rec[p].kids) do
 					local its = rec[k].class.name
@@ -391,7 +396,9 @@ return function(S)
 					local handle = if hat then kid_of(k, "BasePart", "Handle") else nil
 					if its == "Tool" and p == old then
 						thing_moved(k, true, was_there, nil)
-					elseif hat and p == old and held[k] ~= nil and not held[k].aside then
+					elseif hat and p == old and held[k] ~= nil and (r.side ~= I.server or held[k].aside) then
+						continue
+					elseif hat and p == old and held[k] ~= nil then
 						let_go(k)
 						if handle ~= nil and in_workspace(p) then
 							lies(handle, true)
@@ -409,7 +416,7 @@ return function(S)
 				limbs(model)
 				body_sized(d)
 				-- A body from elsewhere in the game: its Humanoid puts on what isn't on yet, unless it is of the new kind.
-				if d ~= i and was_there and not in_workspace(old) and r.side == I.server and not is_r15(d) then
+				if d ~= i and was_there and not in_workspace(old) and not copied(i) and not is_r15(d) then
 					for _, k in table.clone(rec[model].kids) do
 						local handle = if rec[k].class.is.Accoutrement and held[k] == nil then kid_of(k, "BasePart", "Handle") else nil
 						if handle ~= nil then

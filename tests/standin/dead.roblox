@@ -1,0 +1,30 @@
+at its end spawn true | itself dead
+at its end defer true | itself dead
+at its end delay false | cannot delay non-suspended coroutine with arguments dead
+at its end cancel true dead
+at its end resume true | false | cannot resume dead coroutine dead
+at its end close true | true dead
+by an error spawn false | cannot spawn non-suspended coroutine with arguments dead
+by an error defer true | itself dead
+by an error delay false | cannot delay non-suspended coroutine with arguments dead
+by an error cancel true dead
+by an error resume true | false | cannot resume dead coroutine dead
+by an error close true | false | oh dead
+closed as it began spawn true | itself dead
+closed as it began defer true | itself dead
+closed as it began delay false | cannot delay non-suspended coroutine with arguments dead
+closed as it began cancel true dead
+closed as it began resume true | false | cannot resume dead coroutine dead
+closed as it began close true | true dead
+closed as it waited spawn true | itself dead
+closed as it waited defer true | itself dead
+closed as it waited delay false | cannot delay non-suspended coroutine with arguments dead
+closed as it waited cancel true dead
+closed as it waited resume true | false | cannot resume dead coroutine dead
+closed as it waited close true | true dead
+cancelled spawn true | itself dead
+cancelled defer true | itself dead
+cancelled delay false | cannot delay non-suspended coroutine with arguments dead
+cancelled cancel true dead
+cancelled resume true | false | cannot resume dead coroutine dead
+cancelled close true | true dead

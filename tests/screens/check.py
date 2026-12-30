@@ -25,8 +25,13 @@ def read(*path):
         return f.read()
 
 
-text = f"""local RIVET_LAY = (function() {read(STANDIN, "screen.luau")} end)()(
-	{{ Enum = Enum, Vector2 = Vector2, UDim2 = UDim2 }}, (function() {read(STANDIN, "letters.luau")} end)())
+# What the layout takes from the test server itself.
+scrolled = re.search(r"^function S(\.scrolled\(.*?^end)$", read(STANDIN, "server.luau"), re.M | re.S)
+if scrolled is None:
+    sys.exit("server.luau has no `function S.scrolled` at the left any more, which screen.luau needs: give it what it needs now")
+text = f"""local RIVET_S = {{ Enum = Enum, Vector2 = Vector2, UDim2 = UDim2 }}
+function RIVET_S{scrolled[1]}
+local RIVET_LAY = (function() {read(STANDIN, "screen.luau")} end)()(RIVET_S, (function() {read(STANDIN, "letters.luau")} end)())
 local RIVET_TREES, RIVET_SEED, RIVET_SHOW = {int(trees)}, {int(seed)}, {int(shown)}
 {read(HERE, "trees.luau")}"""
 with tempfile.TemporaryDirectory() as folder:

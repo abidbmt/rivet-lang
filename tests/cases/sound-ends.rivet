@@ -5,6 +5,10 @@ asset struct Heard {
 
 let world = Part(Anchored: true, Parent: workspace)
 
+-- The file of the first sound comes a few frames late, and of each one after it at once.
+let first = Heard.lid.Clone()!
+first.Parent = world
+
 -- Off Roblox a file's length isn't known: it is a second, or what the attribute says. On Roblox it is the file's own.
 fn lid(name: string, said: [string]) -> Sound {
     let sound = Heard.lid.Clone()!
@@ -38,6 +42,7 @@ fn lid(name: string, said: [string]) -> Sound {
 }
 
 test("a sound plays to its end, and Ended says so") {
+    await task.wait(0.5)
     let said: [string] = []
     let sound = lid("it", said)
     sound.Parent = world
@@ -99,6 +104,7 @@ test("a looped sound goes round until it is stopped") {
 }
 
 test("a sound plays from where the game set it, and a copy goes on by itself") {
+    await task.wait(0.5)
     let said: [string] = []
     let sound = lid("it", said)
     sound.Parent = world
