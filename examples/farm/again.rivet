@@ -10,7 +10,7 @@ use aimed.{Aim, aim_at, last_aims}
 use arena.{arena, screen}
 use death.{darken, darkness, dim}
 use rivet.person.{Person, Stance, stood}
-use rivet.others.{Ahead, Drawing, cut_to, draw_man, draw_only, hide_man}
+use rivet.others.{Ahead, Drawing, body_seen, cut_to, draw_man, draw_only, hide_man}
 use field.{field}
 use keys.{Keys}
 use numbers.{METRE, numbers}
@@ -1390,7 +1390,7 @@ client fn draw_scene(now: Showing, take: Take, dt: number) {
         }
 
         draw_there(picture, man)
-        hear_step(field, numbers.man.walking, man.id, man.near.person(), false, picture.eye.from)
+        hear_step(field, numbers.man.walking, man.id, man.near.person(), false, picture.eye.from, feet: body_seen(man.id)?.landed())
 
         if man.id == picture.other {
             found = stance_there(picture, man)

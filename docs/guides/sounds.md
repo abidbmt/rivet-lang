@@ -93,7 +93,7 @@ end
 | `warns` | metres: nearer than this it says `.Much`, as a step behind you does | 0 |
 | `hushes` | by how many decibels all else gives way to it for a moment, as to a shot: at most 10 | 0 |
 | `hush_others` | as a `.Danger`: the others hush for it, and it is louder the more of them there are | `true` |
-| `between_walls`, `in_room` | the recording that plays instead between walls under the sky, and in a room | |
+| `between_walls`, `in_room` | the recording that plays instead between walls under the sky, and in a room; at a door two of them play, each in part | |
 
 A stud is 0.28 metres, as Roblox counts. A place is in studs, as everywhere in Roblox.
 
@@ -128,6 +128,8 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is. [Who gives way](#who-gives-way) says how far and how often.
 
+At the ear the crack is by far the louder of the two: 20 decibels at its peak where the gun is 50 metres off, 31 where it is 100, as [measured beside a rifle's line of fire](https://eprints.soton.ac.uk/390601). A click of a few milliseconds is lost under the gun however high its peak, so record or build one with what the ground and walls give back of it, a tenth of a second and more. `play_shot` makes it quieter by how far off the bullet passes, to 6 decibels less at 5 metres and 13 at 15. With `near: 400, carries: 44` it also fades out before the 40 metres at which it ends.
+
 That is right for what comes now and then. A growl before each enemy's blow comes every second in a crowd: give it `hush_others: false`. It still always plays, and nothing gives way to it.
 
 ## The player's own shot
@@ -157,6 +159,8 @@ client fn fired() {
     play(TAIL)
 }
 ```
+
+Within 2 metres of an opening both ring, the room and what is before it, and each step changes their shares a little. No shot rings twice over: they are at most two, and together as strong as one. A single long wall in a field makes no yard.
 
 A sound that `hushes`, even by 1, gives way to no other, so the shot doesn't take its own tail away.
 

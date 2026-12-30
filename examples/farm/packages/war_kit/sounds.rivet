@@ -1,6 +1,6 @@
 use rivet.hands.{GunSounds}
 use rivet.sound.{Gunshot, Recording, Says, load_sounds}
-use takes.{BIRD_AT, BODY_AT, BOLT_HOME_AT, BREATH_AT, CASE_AT, CLOTH_AT, CRACK_AT, CREAK_AT, CROW_AT, DEATH_AT, DRY_AT, EARTH_AT, EJECT_AT, FLY_AT, GEAR_AT, GEAR_RUN_AT, GEAR_WALK_AT, GRASS_RUN_AT, GRASS_WALK_AT, LEAVES_AT, MAG_IN_AT, MAG_OUT_AT, MAG_TAP_AT, OWN_AT, PAIN_AT, RELOADING_AT, RING_OPEN_AT, RING_ROOM_AT, RING_YARD_AT, SELECT_AT, STEEL_AT, STONE_AT, STONE_RUN_AT, STONE_WALK_AT, TAIL_OPEN_AT, TAIL_ROOM_AT, TAIL_YARD_AT, WHINE_AT, WIND_AT, WOOD_AT, WOOD_RUN_AT, WOOD_WALK_AT}
+use takes.{BIRD_AT, BODY_AT, BOLT_HOME_AT, BREATH_AT, BULLET_AT, CASE_AT, CLOTH_AT, CRACK_AT, CREAK_AT, CROW_AT, DEATH_AT, DRY_AT, EARTH_AT, EJECT_AT, FLY_AT, GEAR_AT, GEAR_RUN_AT, GEAR_WALK_AT, GRASS_RUN_AT, GRASS_WALK_AT, LEAVES_AT, MAG_IN_AT, MAG_OUT_AT, MAG_TAP_AT, OWN_AT, PAIN_AT, RELOADING_AT, RING_OPEN_AT, RING_ROOM_AT, RING_YARD_AT, SELECT_AT, STEEL_AT, STONE_AT, STONE_RUN_AT, STONE_WALK_AT, TAIL_OPEN_AT, TAIL_ROOM_AT, TAIL_YARD_AT, WHINE_AT, WIND_AT, WOOD_AT, WOOD_RUN_AT, WOOD_WALK_AT}
 
 -- Each recording is some stretches of a file. Shots and steps have a short file each, since they come 50 a second and a sound
 -- deep in a long file holds up all others.
@@ -8,6 +8,9 @@ use takes.{BIRD_AT, BODY_AT, BOLT_HOME_AT, BREATH_AT, CASE_AT, CLOTH_AT, CRACK_A
 asset struct Heard {
     @id(109532047340728)
     guns: Sound
+
+    @id(123882764483387)
+    cracks: Sound
 
     @id(72707596276070)
     bodies: Sound
@@ -49,6 +52,13 @@ pub client fn rings(loud: number) -> Recording {
     answers(some(Heard.guns, RING_OPEN_AT, loud, near: 12, carries: 900), RING_YARD_AT, RING_ROOM_AT)
 }
 
+-- What a bullet that passes close sounds like with what the ground gives back of it, which is heard over the gun.
+-- With `carries` it fades from where the bullet passes at two thirds of that many metres, and doesn't end at once at 40.
+pub client fn bullet(loud: number, carries: number, hushes: number) -> Recording {
+    some(Heard.cracks, BULLET_AT, loud, near: 400, carries: carries, says: .Some, hushes: hushes)
+}
+
+-- The bare click of one.
 pub client fn crack(loud: number) -> Recording {
     some(Heard.guns, CRACK_AT, loud, near: 400, carries: 900, says: .Some, hushes: 5)
 }
@@ -125,7 +135,7 @@ pub client let CROW = some(Heard.sheet, CROW_AT, 0.5, near: 15, carries: 200)
 pub client let CREAK = some(Heard.sheet, CREAK_AT, 0.4, near: 3, carries: 45)
 pub client let FLY = some(Heard.sheet, FLY_AT, 0.4, near: 1.5, carries: 10)
 
--- All three files are there before the first shot.
+-- All four files are there before the first shot.
 client {
-    load_sounds([Heard.guns, Heard.bodies, Heard.sheet].map(|file| Recording(file: file)))
+    load_sounds([Heard.guns, Heard.cracks, Heard.bodies, Heard.sheet].map(|file| Recording(file: file)))
 }

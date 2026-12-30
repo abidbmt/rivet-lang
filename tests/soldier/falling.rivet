@@ -1,7 +1,8 @@
 use rivet.boxes.{Boxes}
+use rivet.fall.{resting}
 use rivet.figure.{Drawn, GRIP, draw_body}
 use rivet.metre.{METRE}
-use rivet.person.{Person, Stance}
+use rivet.person.{Person, Stance, falls}
 use rivet.rifle.{Handling}
 use rivet.walk.{Limits, WalkHands, Walking, walk}
 
@@ -25,14 +26,18 @@ struct Fell {
     -- How high its upper end is once he lies.
     rests: number = 0
 
-    -- How high a hand is from a tenth of a second after he is down.
+    -- How high a hand is from a third of a second after he is down: what falls from 60 centimetres needs that.
     flung: number = 0
 
     -- How far an upper arm was behind the back.
     behind: number = 0
 
-    -- When he was down.
+    -- When his hips were down, and when all of him was.
+    sat: number = 0
     down: number = 0
+
+    -- How many stayed propped up on an arm or a leg.
+    props: int = 0
 
     -- How deep the toes were in the ground.
     deep: number = 0
@@ -51,6 +56,7 @@ fn shot_down(hands: WalkHands, way: Vector3, steps: int, most: Fell) {
     }
 
     near.posture = .Lies(way, lives: false)
+    var sat: number? = nil
     var down: number? = nil
     var loose = 0.0
 
@@ -74,11 +80,16 @@ fn shot_down(hands: WalkHands, way: Vector3, steps: int, most: Fell) {
             most.behind = math.max(most.behind, math.deg(math.asin(math.clamp(arm.Z, -1, 1))))
         }
 
-        if down == nil and at(HIPS).Y < 0.2 and at(HEAD).Y < 0.3 {
+        if sat == nil and at(HIPS).Y < 0.25 {
+            sat = frame / 60
+        }
+
+        -- The head may lie on his own arm.
+        if down == nil and at(HIPS).Y < 0.2 and at(HEAD).Y < 0.4 {
             down = frame / 60
         }
 
-        if frame / 60 > (down ?? 9) + 0.1 {
+        if frame / 60 > (down ?? 9) + 0.35 {
             most.flung = math.max(most.flung, at(LEFT_WRIST).Y, at(RIGHT_WRIST).Y)
         }
 
@@ -90,7 +101,13 @@ fn shot_down(hands: WalkHands, way: Vector3, steps: int, most: Fell) {
     }
 
     most.loose_for = math.max(most.loose_for, loose)
-    most.down = math.max(most.down, down ?? 9)
+    most.sat = math.max(most.sat, sat ?? 9)
+
+    if let down = down {
+        most.down = math.max(most.down, down)
+    } else {
+        most.props += 1
+    }
 }
 
 test("a rifle stays in the hand of who is shot until he is down, and never hangs in the air") {
@@ -115,21 +132,267 @@ test("a rifle stays in the hand of who is shot until he is down, and never hangs
         }
 
         let cm = |metres: number| math.round(metres * 100)
-        print("{name}: the rifle is loose at {cm(most.loose_at)} cm for {cm(most.loose_for) / 100} s and rests at {cm(most.rests)}, an arm {math.round(most.behind)} degrees behind the back, down after {cm(most.down) / 100} s, a hand then {cm(most.flung)} cm high, the toes {cm(most.deep)} cm deep")
+        print("{name}: the rifle is loose at {cm(most.loose_at)} cm for {cm(most.loose_for) / 100} s and rests at {cm(most.rests)}, an arm {math.round(most.behind)} degrees behind the back, sits after {cm(most.sat) / 100} s, down after {cm(most.down) / 100} s, {most.props} propped up, a hand then {cm(most.flung)} cm high, the toes {cm(most.deep)} cm deep")
 
-        -- What falls from a quarter of a metre is down in 0.23 seconds.
-        expect(most.loose_at < 0.25)
-        expect(most.loose_for < 0.23)
-        expect(most.rests < 0.06)
+        -- What falls from 30 centimetres is down in 0.25 seconds, and a little later when it slides down his side. Now and
+        -- then it stays lying across him.
+        expect(most.loose_at < 0.32)
+        expect(most.loose_for < 0.3)
+        expect(most.rests < 0.25)
 
         -- A shoulder that nothing forces goes back by 60 degrees.
-        expect(most.behind < 45)
+        expect(most.behind < 60)
 
-        -- 0.7 seconds from the loss of balance to the hips on the ground (Hsiao and Robinovitch 1998), and the head after them.
-        expect(most.down < 0.95)
+        -- 0.7 seconds from the loss of balance to the hips on the ground (Hsiao and Robinovitch 1998), after some tenths
+        -- in which the legs still hold. Who goes down on his knees first takes longer, and the head comes last.
+        expect(most.sat < 1.45)
+        expect(most.down < 1.6)
+        expect(most.props <= 1)
         expect(most.deep < 0.02)
 
         -- An arm falls with him, and isn't flung up as he lands. A hand on the chest of who lies on his back is this high.
         expect(most.flung < 0.35)
+    }
+}
+
+-- How the middle of the trunk goes after a hit: its place in each frame, in metres, and the last pose.
+struct Went {
+    trunk: [Vector3] = []
+    head: [Vector3] = []
+    joints: [Vector3] = []
+
+    -- How long he still moved after his hips and his chest were down, how far an ankle rose in that time, and how far
+    -- the rifle ends from where the hand let it go.
+    moved: number = 0
+    lifts: number = 0
+    gun_off: number = 0
+
+    -- How far an ankle was above the hips, when, and how far the trunk turned about itself in a tenth of a second.
+    foot_up: number = 0
+    foot_at: number = 0
+    spins: number = 0
+
+    -- When the hips and the chest were down.
+    down: number = 9
+}
+
+fn goes_down(hands: WalkHands, way: Vector3, steps: int, lives: bool = false) -> Went {
+    let ground = Boxes(ground: "grass", stops: |_| true)
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    hands.there = true
+
+    for _ in 1..steps {
+        walk(near.body, ground, hands, how.walking, Limits())
+        let _ = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+    }
+
+    near.posture = .Lies(way, lives: lives)
+    let went = Went()
+    let feet = near.body.at
+
+    var down: number? = nil
+    var lowest = [9.0, 9.0]
+    var let_go: Vector3? = nil
+    var was: [Vector3] = []
+    let turns: [CFrame] = []
+
+    for frame in 1..200 {
+        let pose = draw_body(figure, Stance(feet: feet, near: near, how: how), ground, 1 / 60)
+        went.trunk.push((pose.joints[HIPS].Position + pose.joints[CHEST].Position) / 2 / METRE)
+        went.head.push(pose.joints[HEAD].Position / METRE)
+        let now = pose.joints.map(|joint| (joint.Position - feet) / METRE)
+
+        if down == nil and now[HIPS].Y < 0.24 and now[CHEST].Y < 0.24 {
+            down = frame / 60
+            went.down = frame / 60
+        }
+
+        for ankle in [16, 20] {
+            if now[ankle].Y - now[HIPS].Y > went.foot_up {
+                went.foot_up = now[ankle].Y - now[HIPS].Y
+                went.foot_at = frame / 60
+            }
+        }
+
+        turns.push(pose.joints[HIPS])
+
+        if frame > 6 and frame < 60 {
+            let turned = turns[frame - 6].Rotation.Inverse() * turns[frame].Rotation
+            let (_, angle) = turned.ToAxisAngle()
+            went.spins = math.max(went.spins, math.deg(math.abs(angle)))
+        }
+
+        if let down = down {
+            for (i, ankle) in [16, 20].enumerate() {
+                lowest[i] = math.min(lowest[i], now[ankle].Y)
+                went.lifts = math.max(went.lifts, now[ankle].Y - lowest[i])
+            }
+
+            for (i, joint) in now.enumerate() {
+                if (joint - was[i]).Magnitude > 0.003 {
+                    went.moved = frame / 60 - down
+                }
+            }
+        }
+
+        let grip = ((pose.gun * GRIP).Position - feet) / METRE
+
+        if let_go == nil and (grip - now[RIGHT_WRIST]).Magnitude > 0.2 {
+            let_go = grip
+        }
+
+        went.gun_off = (grip - (let_go ?? grip)).Magnitude
+        was = now
+        went.joints = now
+    }
+
+    went
+}
+
+test("the trunk of who is hit in the head drops as a thing does") {
+    for (name, hands) in [("stands", WalkHands()), ("runs", WalkHands(walk: Vector2(0, 1), run: true))] {
+        for way in [Vector3.zAxis, -Vector3.zAxis, Vector3.xAxis] {
+            let went = goes_down(hands, way * 2, 180)
+            let line: [string] = []
+
+            for i in 1..10 {
+                line.push("{math.round(went.trunk[i * 6].Y * 100)}/{math.round(went.head[i * 6].Y * 100)}")
+            }
+
+            -- The most it gains in a tenth of a second.
+            var pulls = 0.0
+
+            for i in 1..40 {
+                let gains = (went.trunk[i].Y - 2 * went.trunk[i + 6].Y + went.trunk[i + 12].Y) * -100
+                pulls = math.max(pulls, gains)
+            }
+
+            print("{name} {way}: trunk/head {line.join(" ")}, pulls {math.round(pulls * 10) / 10}, hips end {went.joints[HIPS]}")
+            expect(pulls > 8)
+            expect(pulls < 13)
+        }
+    }
+}
+
+test("who is shot from another side, or in another step, lies another way, and the same shot lays him the same") {
+    let far = |a: Went, b: Went| {
+        var most = 0.0
+
+        for (i, joint) in a.joints.enumerate() {
+            most = math.max(most, (joint - b.joints[i]).Magnitude)
+        }
+
+        most
+    }
+
+    for hands in [WalkHands(), WalkHands(walk: Vector2(0, 1)), WalkHands(crouch: true)] {
+        let first = goes_down(hands, Vector3.zAxis, 180)
+        let aside = goes_down(hands, Vector3(0.5, 0, 0.87), 180)
+        let head = goes_down(hands, Vector3.zAxis * 2, 180)
+        print("aside {far(first, aside)}, the head {far(first, head)}")
+        expect(far(first, goes_down(hands, Vector3.zAxis, 180)) < 0.001)
+        expect(far(first, aside) > 0.1)
+
+        -- Who kneels has no legs under him that could hold.
+        expect(far(first, head) > 0.1 or hands.crouch)
+    }
+}
+
+let HITS: [(string, WalkHands)] = [
+    ("stands", WalkHands()),
+    ("walks", WalkHands(walk: Vector2(0, 1))),
+    ("runs", WalkHands(walk: Vector2(0, 1), run: true)),
+    ("goes back", WalkHands(walk: Vector2(0, -1))),
+    ("goes aside", WalkHands(walk: Vector2(1, 0))),
+    ("kneels", WalkHands(crouch: true)),
+]
+
+test("who is down lies still soon: no leg rises again, and the rifle stays where it fell") {
+    for (name, hands) in HITS {
+        var moved = 0.0
+        var lifts = 0.0
+        var gun_off = 0.0
+
+        for way in [-Vector3.zAxis, Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis] {
+            for steps in [168, 175, 182, 189] {
+                let went = goes_down(hands, way, steps)
+                moved = math.max(moved, went.moved)
+                lifts = math.max(lifts, went.lifts)
+                gun_off = math.max(gun_off, went.gun_off)
+            }
+        }
+
+        print("{name}: moves for {math.round(moved * 100) / 100} s more, an ankle rises by {math.round(lifts * 100)} cm, the rifle goes {math.round(gun_off * 100)} cm")
+
+        -- Limp hips and knees still go open and slide: who lies still at once looks switched off.
+        expect(moved < 1.1)
+        expect(lifts < 0.03)
+        expect(gun_off < 0.5)
+    }
+}
+
+test("who is wounded and lives is drawn where a bullet meets him") {
+    for (name, hands) in HITS {
+        var hips = 0.0
+        var head = 0.0
+
+        for way in [-Vector3.zAxis, Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis] {
+            for steps in [168, 175, 182, 189] {
+                let went = goes_down(hands, way, steps, lives: true)
+                let ground = Boxes(ground: "grass", stops: |_| true)
+                let near = Person()
+
+                for _ in 1..steps {
+                    walk(near.body, ground, hands, how.walking, Limits())
+                }
+
+                let body = Stance(feet: near.body.at, near: near, how: how)
+                let (feet, up, kneels) = falls(body, way)
+                let lies = resting(ground, feet, up, near.body.yaw, kneels)
+                hips = math.max(hips, ((lies[1] + lies[2]) / 2 - near.body.at - went.joints[HIPS] * METRE).Magnitude / METRE)
+                head = math.max(head, (lies[5] - near.body.at - went.joints[HEAD] * METRE).Magnitude / METRE)
+            }
+        }
+
+        print("{name}: the hips {math.round(hips * 100)} cm off, the head {math.round(head * 100)}")
+        expect(hips < 0.2)
+        expect(head < 0.25)
+    }
+}
+
+test("who is shot in a run goes down forwards, and no foot is thrown up over him") {
+    let runs = WalkHands(walk: Vector2(0, 1), run: true)
+
+    for (name, way) in [("from behind", -Vector3.zAxis), ("from the front", Vector3.zAxis), ("from the side", Vector3.xAxis)] {
+        var foot = 0.0
+        var late = 0
+
+        -- Each moment of two steps.
+        for steps in 160..199 {
+            let went = goes_down(runs, way, steps)
+            foot = math.max(foot, went.foot_up)
+
+            if went.down > 1.4 {
+                late += 1
+            }
+
+            expect(went.joints[HIPS].Z < -0.4)
+        }
+
+        print("{name}: a foot is {math.round(foot * 100)} cm above the hips at most, {late} of 40 are down late or lean on an arm")
+        expect(foot < 0.45)
+        expect(late <= 2)
+    }
+}
+
+test("who stands and is shot from behind doesn't stay on his knees") {
+    for steps in 160..199 {
+        let went = goes_down(WalkHands(), -Vector3.zAxis, steps)
+        expect(went.down < 0.9)
+
+        -- The hips don't turn over between the legs.
+        expect(went.spins < 90)
     }
 }

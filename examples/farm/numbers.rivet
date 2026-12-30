@@ -80,7 +80,7 @@ pub struct Fighting {
     fires_first: number = 1.8
 
     -- About how long whoever is on the way stops to fire at somebody they see, and how long they then go on, in seconds.
-    halts_for: number = 1.4
+    halts_for: number = 1.7
     halts_every: number = 3
 
     -- So many go with each player of theirs.
@@ -123,6 +123,9 @@ pub synced var numbers = Numbers(
     man: Handling(
         walking: Walking(
             run_speed: 4.8,
+
+            -- Who runs with a rifle and a load brakes with a step, and is 1.2 metres further when he stands.
+            run_stops_in: 0.65,
 
             -- On the knee with a straight back over the heel, as riflemen kneel. Going low stays as low as it was.
             crouch_down: 0.63,

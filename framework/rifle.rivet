@@ -134,8 +134,8 @@ pub struct Gun {
     behind_lens: number = 0.527
 
     -- Lowered, to run and to climb: across the chest, below where one looks for people.
-    low_turn: Vector3 = Vector3(22, 48, -14)
-    low_move: Vector3 = Vector3(0.85, -0.85, 0.05)
+    low_turn: Vector3 = Vector3(34, 55, 55)
+    low_move: Vector3 = Vector3(0.7, -1.45, 0.3)
 
     -- In the right hand alone, over a wall, and by how much in a run, from 0 to 1.
     one_turn: Vector3 = Vector3(36, 10, 2)
@@ -150,7 +150,7 @@ pub struct Gun {
     ready_move: Vector3 = Vector3(0, -0.087, 0.04)
 
     -- The same with no enemy near: close before the chest, slanting to the left hip.
-    easy_turn: Vector3 = Vector3(-52, 42, 14)
+    easy_turn: Vector3 = Vector3(-52, 30, -25)
     easy_move: Vector3 = Vector3(0.12, -0.4, -0.36)
 
     -- Higher against the eye while its owner lies, so that its magazine stands on the ground.

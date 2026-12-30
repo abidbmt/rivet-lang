@@ -60,6 +60,9 @@ pub struct Stance {
     -- How many strides the feet are ahead of the count of `near`: see `keep_ahead` in feet.rivet.
     ahead: number = 0
 
+    -- How much they go up and down as a runner, 0 to 1, while they go over from a walk; without it their speed says so.
+    runs: number? = nil
+
     -- Where who stands or stops comes to rest: the last word tells it before the body is drawn there.
     rest: Rest? = nil
 
@@ -170,10 +173,10 @@ fn rests_at[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, i: int, mom
     }
 
     -- The walk's own numbers say how fast it stops.
-    let seconds = speed * how.walking.stop_in / how.walking.walk_speed
+    let further = how.walking.stops_after(speed) / math.max(speed, 0.01)
 
     Rest(
-        feet: near.body.at + Vector3(near.body.velocity.X, 0, near.body.velocity.Z) * (seconds / 2),
+        feet: near.body.at + Vector3(near.body.velocity.X, 0, near.body.velocity.Z) * further,
         kneels: near.body.crouch > 0.99 or near.body.crouch > before.body.crouch,
     )
 }

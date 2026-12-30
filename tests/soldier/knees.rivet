@@ -1,0 +1,109 @@
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, draw_body}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling}
+use rivet.walk.{Limits, WalkHands, walk}
+
+-- How fast a knee bends and stretches. A leg whose foot is moved without any thought of it snaps: it is straight in one
+-- frame and bent by 20 degrees in the next, and one sees that sooner than anything else about a walk.
+--
+-- 49 recordings of people who walk, run, stop, turn and go to a side (the Open Motion Project, ACCAD, and 100STYLE), at 30
+-- pictures a second: below 700 degrees a second in 99 of 100 pictures, and 850 at most. A soldier runs faster than they
+-- do.
+
+let ground = Boxes(ground: "grass", stops: |_| true)
+let how = Handling()
+
+let HIPS = [14, 18]
+
+-- What the knees do meanwhile, in degrees a second over two frames, from the least on. `asks` moves the hands on.
+fn knees(seconds: number, from: number, asks: fn(number, WalkHands)) -> [number] {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    let hands = WalkHands(there: true)
+    let bends = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    let fast: [number] = []
+
+    for i in 1..math.floor(seconds * 60) {
+        asks(i / 60, hands)
+        walk(near.body, ground, hands, how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        for (n, hip) in HIPS.enumerate() {
+            let at = |k: int| pose.joints[hip + k].Position
+            let bent = math.deg((at(1) - at(0)).Angle(at(2) - at(1)))
+            bends[n] = [bends[n][2], bends[n][3], bent]
+
+            if i / 60 > from {
+                fast.push(math.abs(bent - bends[n][1]) * 30)
+            }
+        }
+    }
+
+    fast.sort(|a, b| a < b)
+    fast
+}
+
+test("no knee snaps, whichever way somebody walks, sets off, stops or turns") {
+    let ahead = Vector2(0, 1)
+
+    let ways: [(string, number, fn(number, WalkHands))] = [
+        ("walks", 850, |_, hands| { hands.walk = ahead }),
+        ("runs", 1100, |_, hands| {
+            hands.walk = ahead
+            hands.run = true
+        }),
+        ("aims", 850, |_, hands| {
+            hands.walk = ahead
+            hands.aim = true
+        }),
+        ("goes back", 850, |_, hands| { hands.walk = -ahead }),
+        ("goes aside", 850, |_, hands| { hands.walk = Vector2(1, 0) }),
+        ("creeps", 850, |_, hands| {
+            hands.walk = ahead
+            hands.crouch = true
+        }),
+        ("sets off and stops", 900, |t, hands| { hands.walk = if t % 1.7 < 0.9 { ahead } else { Vector2.zero } }),
+        ("sets off aside and stops", 850, |t, hands| { hands.walk = if t % 1.7 < 0.9 { Vector2(-1, 0) } else { Vector2.zero } }),
+        ("turns", 850, |t, hands| { hands.yaw = math.clamp((t - 1) / 0.3, 0, 1) * 1.5 }),
+    ]
+
+    for (what, most, asks) in ways {
+        let fast = knees(6, 0.5, asks)
+        print("who {what}: {math.round(fast[math.floor(fast.len() * 0.99)])} degrees a second, {math.round(fast[fast.len()])} at most")
+        expect(fast[fast.len()] < most)
+    }
+}
+
+test("nor does one when somebody does something else every half second") {
+    var middle = 0.0
+
+    for seed in 1..12 {
+        let luck = Random.new(seed)
+        let ways = [Vector2.zero, Vector2.zero, Vector2(0, 1), Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)]
+        var next = 0.0
+        var turns = 0.0
+
+        let fast = knees(20, 0.5, |t, hands| {
+            if t >= next {
+                next = t + luck.NextNumber(0.15, 0.9)
+                turns = if luck.NextNumber() < 0.5 { luck.NextNumber(-8, 8) } else { 0 }
+                hands.walk = ways[luck.NextInteger(1, 7)]
+                hands.crouch = luck.NextNumber() < 0.25
+                hands.run = luck.NextNumber() < 0.3
+                hands.aim = luck.NextNumber() < 0.3
+            }
+
+            hands.yaw += turns / 60
+        })
+
+        middle += fast[math.floor(fast.len() * 0.99)] / 12
+    }
+
+    print("{math.round(middle)} degrees a second")
+
+    -- It was 1010 before the feet had any weight. Real knees were never seen above 850, and nobody was seen to change his
+    -- mind like that.
+    expect(middle < 870)
+}

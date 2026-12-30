@@ -15,6 +15,7 @@ let OUT_OF_BREATH = 0.35    -- how tired one has to be to hear it
 let SAYS_AGAIN = 20         -- seconds between two shouts of the same side
 let CRIES_AGAIN = 1.2       -- and between two cries of the same man, who has one mouth
 let QUICKEST = 0.2          -- seconds between two feet of one man: whoever stops makes his last steps shorter and shorter
+let BOTH = 0.13             -- seconds in which two feet that are seen to come down sound as one
 let CRAWLS = 0.3            -- of a boot's loudness: a body pulled over the ground
 let DRAGS = 0.75            -- and so much slower it goes than a foot that comes down
 let LANDS = 0.75            -- seconds after a deadly hit that a man who stood meets the ground
@@ -28,6 +29,7 @@ pub fn heard_as(body: Walker, how: Walking) -> (number, number) {
 
 -- The steps each soldier has gone, as this screen shows them.
 client let paces: [int: int] = [:]
+client let landed: [int: int] = [:]
 client let stepped: [int: number] = [:]
 
 -- How low each was: 0 on his feet, 1 on a knee, 2 on the ground.
@@ -97,13 +99,28 @@ client fn hear_down(boots: Boots, id: int, body: Walker, mine: bool, ear: Vector
     }
 }
 
--- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room, a pull of who crawls as far
--- as that. `ear` is where the player's own soldier stands.
-pub client fn hear_step(field: Field, how: Walking, id: int, near: Person, mine: bool, ear: Vector3) {
-    let body = near.body
+-- Whether a foot came down since the last frame: by the feet on the screen, or else by the strides of the walk.
+client fn steps_again(id: int, body: Walker, feet: int?) -> bool {
     let gone = math.floor(body.stride * 2)
     let before = paces[id] ?? gone
     paces[id] = gone
+
+    if let feet = feet {
+        let was = landed[id] ?? feet
+        landed[id] = feet
+        feet > was
+    } else {
+        landed.remove(id)
+        gone != before
+    }
+}
+
+-- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room, a pull of who crawls as far
+-- as that. `ear` is where the player's own soldier stands. `feet` is how often a foot of the body on the screen has come
+-- down: who sets off, turns or stops steps out of the even count that the walk keeps, and is heard as he is seen.
+pub client fn hear_step(field: Field, how: Walking, id: int, near: Person, mine: bool, ear: Vector3, feet: int? = nil) {
+    let body = near.body
+    let comes = steps_again(id, body, if body.prone > 0.5 { nil } else { feet })
 
     if near.posture is .Lies {
         lows.remove(id)
@@ -114,7 +131,7 @@ pub client fn hear_step(field: Field, how: Walking, id: int, near: Person, mine:
     hear_down(boots, id, body, mine, ear)
     let now = os.clock()
 
-    if gone == before or now - (stepped[id] ?? -math.huge) < QUICKEST {
+    if not comes or now - (stepped[id] ?? -math.huge) < if feet == nil { QUICKEST } else { BOTH } {
         return
     }
 
@@ -138,6 +155,7 @@ pub client fn hear_step(field: Field, how: Walking, id: int, near: Person, mine:
 pub client fn forget_steps() {
     paces.clear()
     stepped.clear()
+    landed.clear()
     lows.clear()
     cried.clear()
 }
@@ -148,6 +166,7 @@ pub client fn forget_gone(there: fn(int) -> bool) {
         if not there(id) {
             paces.remove(id)
             stepped.remove(id)
+            landed.remove(id)
             lows.remove(id)
             cried.remove(id)
         }
