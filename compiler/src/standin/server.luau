@@ -1735,6 +1735,24 @@ local UDim2, UD2 = record_type("UDim2", { "X", "Y" }, function(xs, xo, ys, yo)
 	end
 	return { X = UDim.new(xs, xo), Y = UDim.new(ys, yo) }
 end)
+do
+	-- The same at once, for the numbers that nearly every game gives it.
+	local any = UDim2.new
+	rawset(UDim2, "new", function(xs, xo, ys, yo)
+		if
+			type(xs) == "number" and type(xo) == "number" and type(ys) == "number" and type(yo) == "number"
+			and xo % 1 == 0 and yo % 1 == 0 and math.abs(xo) < 2147483648 and math.abs(yo) < 2147483648
+		then
+			local x, y = setmetatable({ Scale = f32(xs), Offset = xo }, UD), setmetatable({ Scale = f32(ys), Offset = yo }, UD)
+			return table.freeze(setmetatable({ X = table.freeze(x), Y = table.freeze(y) }, UD2))
+		end
+		return any(xs, xo, ys, yo)
+	end)
+end
+UD2.__eq = function(a, b)
+	local ax, bx, ay, by = a.X, b.X, a.Y, b.Y
+	return ax.Scale == bx.Scale and ax.Offset == bx.Offset and ay.Scale == by.Scale and ay.Offset == by.Offset
+end
 UD2.__index = function(u, k)
 	if k == "Width" then
 		return u.X
@@ -1875,6 +1893,13 @@ do
 	NumberSequenceKeypoint, NKM = record_type("NumberSequenceKeypoint", { "Time", "Value", "Envelope" }, function(t, v, e)
 		return { Time = f32(t), Value = f32(v), Envelope = f32(e or 0) }
 	end)
+	-- The same without a list of the fields: a game makes forty for one look at a beam.
+	rawset(NumberSequenceKeypoint, "new", function(t, v, e)
+		return table.freeze(setmetatable({ Time = f32(t), Value = f32(v), Envelope = f32(e or 0) }, NKM))
+	end)
+	NKM.__eq = function(a, b)
+		return a.Time == b.Time and a.Value == b.Value and a.Envelope == b.Envelope
+	end
 	NKM.__tostring = function(v)
 		return `{short(v.Time)} {short(v.Value)} {short(v.Envelope)} `
 	end
@@ -3122,7 +3147,7 @@ function get(i, r, key: string)
 	if rule ~= nil and rule.plain then
 		local v = r.props[key]
 		local kind = type(v)
-		if kind == "number" or kind == "vector" or kind == "boolean" then
+		if kind == "number" or kind == "vector" or kind == "boolean" or kind == "userdata" then
 			return v
 		end
 	end
@@ -3669,40 +3694,139 @@ instance_meta.__index = function(i, key)
 	end
 	fail(`{key} is not a valid member of {c.name} "{full_name(i)}"`)
 end
+do
+	-- Most of what a game sets needs only a part of `set`, while nobody listens. These two do that part and say whether they
+	-- did. Whatever `set` learns to do for a property they skip is kept out of them here.
+	-- What other properties said of this one is let go of, where any does.
+	local function clear(r, key: string)
+		local moves = r.class.moves
+		if moves == nil or moves[key] ~= nil then
+			S.values.clear(r, key)
+		end
+	end
+	-- A part's or a bone's frame, as frames are.
+	function S.placed(i, r, key: string, v: any): boolean
+		local props, is, part = r.props, r.class.is, key == "CFrame"
+		local old = props[key]
+		if
+			old == nil or r.side ~= current or not (if part then is.BasePart else is.Bone)
+			or next(r.signals) ~= nil or next(r.prop_signals) ~= nil or not frames.sound(v)
+		then
+			return false
+		end
+		local other = old ~= v
+		if other then
+			props[key] = v
+		end
+		clear(r, key)
+		if part then
+			if current ~= server and current.moved ~= nil then
+				current.moved(i)
+			end
+			if r.near ~= nil then
+				S.near.moved(r)
+			end
+			if other and S.grid.on then
+				S.grid.changed(i, r, key)
+			end
+		end
+		if other then
+			S.stirred(i, r, key)
+		end
+		return true
+	end
+
+	-- What a property takes that needs no more than to be kept: a kind of Luau's, the metatable of a value of ours, or false.
+	local OWN_WAY = {
+		Name = true, Parent = true, ClassName = true, Archivable = true, Anchored = true, AutoPlay = true, AspectRatio = true,
+		FillDirectionMaxCells = true, CanvasPosition = true, Text = true,
+	}
+	local OWN_WAYS = {
+		"Humanoid", "SpecialMesh", "InputContext", "Sound", "HumanoidDescription", "TextChatMessageProperties", "Terrain", "Player",
+		"Camera", "ValueBase",
+	}
+	local function kind_of(c, key: string, rule): any
+		local is, of = c.is, rule.of
+		if
+			c.kind[key] ~= "p" or OWN_WAY[key] or rule.set ~= nil or rule.get ~= nil or rule.fixed or rule.odd or S.bends[key]
+			or is.BasePart and S.grid.told[key] or S.is_bodily(c.name)
+		then
+			return false
+		end
+		for _, name in OWN_WAYS do
+			if is[name] then
+				return false
+			end
+		end
+		if of == "number" then
+			return if c.ty[key] == "n" then "number" else false
+		elseif of == "bool" then
+			return "boolean"
+		elseif of == "string" then
+			return "string"
+		elseif of == "UDim2" then
+			return UD2
+		elseif of == "NumberSequence" then
+			return getmetatable(NumberSequence.new(0))
+		elseif of == "Color3" then
+			return getmetatable(Color3.new())
+		end
+		return false
+	end
+	-- `kind`: Luau's name for what `v` is, and for a table its metatable.
+	function S.kept_plainly(i, r, key: string, v: any, kind: any): boolean
+		local rule = r.class.rules[key]
+		if rule == nil then
+			return false
+		end
+		local plain = rule.plain_kind
+		if plain == nil then
+			plain = kind_of(r.class, key, rule)
+			rule.plain_kind = plain
+		end
+		if plain ~= kind or r.side ~= current or r.side.heard_guis ~= nil or next(r.signals) ~= nil or next(r.prop_signals) ~= nil then
+			return false
+		end
+		local props = r.props
+		local old = props[key]
+		if type(old) ~= type(v) then
+			return false
+		elseif old ~= v then
+			if kind == "string" then
+				return false
+			elseif rule.hold ~= nil then
+				v = rule.hold(v, old)
+			elseif kind == "number" and not rule.double then
+				v = f32(v)
+			end
+		end
+		clear(r, key)
+		if old ~= v then
+			props[key] = v
+			S.stirred(i, r, key)
+		end
+		return true
+	end
+end
 instance_meta.__newindex = function(i, key, v)
 	-- Roblox takes `0 / 0` without a word: a part is then a million studs down. A test says it, at the line.
 	local sum = v
 	local kind_of_v = type(v)
 	if kind_of_v == "userdata" then
-		-- Four of five times a game sets anything it is one of these, a frame as frames are, and nobody listens. Then this
-		-- is all that `set` below would do.
-		local r = rec[i]
-		local old = r.props[key]
-		if
-			(key == "CFrame" and r.class.is.BasePart or key == "Transform" and r.class.is.Bone)
-			and old ~= nil and r.side == current and next(r.signals) == nil and next(r.prop_signals) == nil and frames.sound(v)
-		then
-			r.props[key] = if old == v then old else v
-			S.values.clear(r, key)
-			if key == "CFrame" then
-				if current ~= server and current.moved ~= nil then
-					current.moved(i)
-				end
-				if r.near ~= nil then
-					S.near.moved(r)
-				end
-			end
-			if old ~= v then
-				if S.grid.on and key == "CFrame" then
-					S.grid.changed(i, r, key)
-				end
-				S.stirred(i, r, key)
-			end
+		if (key == "CFrame" or key == "Transform") and S.placed(i, rec[i], key, v) then
 			return
 		end
 		sum = if getmetatable(v) == CF and frames.unsure(v) then 0 / 0 else 0
-	elseif kind_of_v == "table" and getmetatable(v) == UD2 then
-		sum = v.X.Scale + v.X.Offset + v.Y.Scale + v.Y.Offset
+	else
+		if kind_of_v == "table" then
+			kind_of_v = getmetatable(v)
+			if kind_of_v == UD2 then
+				sum = v.X.Scale + v.X.Offset + v.Y.Scale + v.Y.Offset
+			end
+		end
+		if sum == sum and kind_of_v ~= nil and S.kept_plainly(i, rec[i], key, v, kind_of_v) then
+			return
+		end
 	end
 	if sum ~= sum then
 		if S.asking == "aloud" then
@@ -4402,9 +4526,12 @@ function methods.BulkMoveTo(_, parts: { any }, places: { any }, mode: any)
 	end
 	for k = 1, many do
 		if parts[k] ~= nil then
-			S.with_others = mode == S.Enum.BulkMoveMode.FireCFrameChanged
-			set(parts[k], rec[parts[k]], "CFrame", places[k])
-			S.with_others = nil
+			local p = parts[k]
+			if not S.placed(p, rec[p], "CFrame", places[k]) then
+				S.with_others = mode == S.Enum.BulkMoveMode.FireCFrameChanged
+				set(p, rec[p], "CFrame", places[k])
+				S.with_others = nil
+			end
 		end
 	end
 end
