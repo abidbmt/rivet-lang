@@ -161,7 +161,9 @@ Bring the whole output of both sides as `{0}-output.txt`, each line with its tim
 
 
 class Job:
-    def __init__(self, path):
+    def __init__(self, path, given=True):
+        """`given`: somebody gets it. What is only drawn here is for nobody, and to look up whom takes up to a second."""
+        self.given = given
         self.path = os.path.abspath(path)
         self.name = os.path.basename(path).removesuffix(".md")
         self.text = open(path, encoding="utf-8").read()
@@ -197,7 +199,7 @@ class Job:
         for name in ("Film", "Camera", "Stills"):
             if self.runs and name in self.fields:
                 lacks(f"`Run:` is for numbers alone, and `{name}:` is there too.")
-        if (said := self.fields.get("For")) and not known_thread(said):
+        if self.given and (said := self.fields.get("For")) and not known_thread(said):
             lacks(f"`For:` names no thread: {said!r} is no title in {THREADS}, and no id.")
         if self.place and not re.fullmatch(rf"{TOP}/\S+\.rbxlx?", self.place):
             lacks(f"`Place:` is one path under {TOP}/ that ends in .rbxl, and nothing else on its line.")

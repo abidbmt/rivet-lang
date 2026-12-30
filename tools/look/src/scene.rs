@@ -207,6 +207,16 @@ impl Scene {
             .unwrap_or(usual)
     }
 
+    /// Only what `Words` lays over a picture, so that the scene can go on meanwhile.
+    pub fn words(&self) -> Scene {
+        Scene {
+            signs: self.signs.clone(),
+            screen: self.screen.clone(),
+            size: self.size,
+            ..Default::default()
+        }
+    }
+
     pub fn three(&self, name: &str, usual: Vec3) -> Vec3 {
         match self.light.get(name).map(Vec::as_slice) {
             Some([x, y, z, ..]) => Vec3::new(*x, *y, *z),

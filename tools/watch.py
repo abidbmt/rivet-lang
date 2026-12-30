@@ -195,7 +195,9 @@ def luau(args):
         os.execv(real, [real, *args])
     timed, playing = change()
     put("task.luau", "os.clock() - started < 240", "os.clock() - started < 7200")
-    run = subprocess.Popen([real, *([] if timed else ["--codegen"]), args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
+    # What the compiler asks of this Luau, which is the quickest way for a test, or machine code for all of it.
+    ways = [] if timed else args[:-1] or ["--codegen"]
+    run = subprocess.Popen([real, *ways, args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
     places = set()
     with open(os.environ["WATCH_RECORD"], "w") as record:
         for line in run.stdout:
@@ -452,10 +454,16 @@ def moments(record, starts):
     return times, missing, zero, asked
 
 
-def stills(job, record, folder, out, times, missing, zero, asked, drawn):
-    """A request's six moments in one picture, and which of them show nothing: those it asks for, and those between them."""
+def in_the_way(job, record, folder):
+    """What hides each asked look of a record, and what is drawn as a box there."""
     import faults
 
+    times, _, _, asked = moments(record, job.starts)
+    return faults.stills(record, models(folder), {times[i] for i in asked.values()}, job.on, job.far) if asked else ({}, set())
+
+
+def stills(job, record, out, times, missing, zero, asked, drawn, seen, boxes):
+    """A request's six moments in one picture, and which of them show nothing: those it asks for, and those between them."""
     shots = [os.path.join(record + ".shots", f"{one['n']}.jpg") for one in drawn]
     # Each of them as it was drawn, beside the picture of all.
     apart = os.path.splitext(out)[0]
@@ -470,7 +478,6 @@ def stills(job, record, folder, out, times, missing, zero, asked, drawn):
     wrong, more = [], []
     if gone := [zeroed[i] for i in asked.values() if i in missing]:
         wrong.append(f"No `{job.on}` is on the player's side at {', '.join(gone)} s: the camera stays with the game.")
-    seen, boxes = faults.stills(record, models(folder), {times[i] for i in asked.values()}, job.on, job.far)
     more += [f"`{one}` is drawn as a box, since its shape isn't here: what it hides may be seen on the PC." for one in sorted(boxes)]
     for look in drawn:
         said = seen.get(look["t"], [])
@@ -501,6 +508,8 @@ def check(job, game, play, out):
         # The drawing begins with the game: each look is drawn while the game goes on to the next.
         drawing = Drawing(record, homes(folder), models(folder), record + ".shots", size) if looks else None
         said = play_it(folder, record)
+        # The last pictures are still being drawn, so this costs no time.
+        seen, boxes = in_the_way(job, record, folder) if drawing else ({}, set())
         drawn, unknown = drawing.end() if drawing else ([], [])
         unbound = set(re.findall(r"no action is bound to `\.(\w+)`", said)) - skip
         if not unbound:
@@ -529,7 +538,7 @@ def check(job, game, play, out):
     if times[-1] - zero < job.until - 0.5:
         wrong.append(f"The game stopped at {times[-1] - zero:.1f} s, before {job.until:g} s:\n" + ran_not(said))
     elif not job.runs:
-        dark, more = stills(job, record, folder, out, times, missing, zero, asked, drawn)
+        dark, more = stills(job, record, out, times, missing, zero, asked, drawn, seen, boxes)
         more += [f"Not in the picture, {one}." for one in unknown]
         takes = card_takes([os.path.join(record + ".shots", f"{look['n']}.count") for look in drawn])
         more.append(f"The graphics card of the owner's PC would take about {', '.join(f'{ms:.1f}' for ms in takes)} ms for these: "
@@ -599,7 +608,7 @@ def six(ask, game):
         ask_the_pc(ask, game, None)
         ask.send = f"the six of examples/{name}/pictures.txt"
         return ask_the_pc(ask, game, None)
-    job = jobs.Job(ask.job)
+    job = jobs.Job(ask.job, given=False)
     if job.wrong:
         sys.exit("\n".join(job.wrong))
     out = os.path.join(os.path.abspath(ask.out or os.path.join(game, "build")), "six.jpg")
@@ -790,7 +799,7 @@ def main():
     ask.add_argument("--seconds", type=int, default=180)
     ask.add_argument("--no-film", action="store_true", help="only what went wrong, in words")
     ask.add_argument("--out", help="the folder the film goes to: the game's build/ by default")
-    ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
+    ask.add_argument("--sounds", nargs="*", help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
     ask.add_argument("--job", nargs="?", const="", help="a request to the owner's PC: checks it here. Alone: how one is written")
     ask.add_argument("--six", nargs="?", const="", metavar="VERSION", help="the game's six fixed pictures (its pictures.txt), "
@@ -845,7 +854,8 @@ def main():
     print(f"drawn in {time.time() - began:.0f} s")
     film = os.path.join(out, name)
     sheet(film, ask.seconds)
-    heard = with_sound(record, film, ask.sounds)
+    # Looked for here, since it takes the project's folder 7 seconds to say, and only a film has sound.
+    heard = with_sound(record, film, glob.glob(SOUNDS) if ask.sounds is None else ask.sounds)
     for one in tell(record, film, said, ask.seconds, heard, faults_in(record, folder)):
         print("  " + one)
     print(f"{film}.mp4, .jpg and .txt")

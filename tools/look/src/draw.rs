@@ -167,6 +167,8 @@ struct Call {
     leaves: bool,
     flies: bool,
     glass: bool,
+    /// The `One::kind` that they all are, where it matters.
+    kind: usize,
 }
 
 /// What a graphics card had to do for a picture, asked of the driver itself: how many triangles were in sight, and how
@@ -206,8 +208,24 @@ pub struct Drawn {
     pub light: Option<Vec<u8>>,
 }
 
-/// A picture before its light: its shadows are drawn, and what is seen is sorted.
+/// A picture that the device is drawing. Until somebody waits for it, the next one can be made ready beside it.
+pub struct Drawing {
+    device: wgpu::Device,
+    until: wgpu::SubmissionIndex,
+    wide: u32,
+    high: u32,
+    picture: wgpu::Buffer,
+    far: Option<wgpu::Buffer>,
+    light: Option<wgpu::Buffer>,
+    count: Option<(Vec<&'static str>, wgpu::Buffer)>,
+    of_lamps: u64,
+}
+
+/// A picture before its light: what is seen is sorted, and its shadows are drawn with it when it is first drawn.
 pub struct Ready {
+    /// The driver lets nobody make or drop a view while it draws, so whatever is asked of it for a picture is asked at once:
+    /// asked for in two halves, the second one kept the next picture from being made ready beside it.
+    shadows: Mutex<Option<wgpu::CommandBuffer>>,
     world: World,
     world_b: wgpu::Buffer,
     corners: wgpu::Buffer,
@@ -284,6 +302,20 @@ pub struct Drawer {
     sheets: Vec<Part>,
 }
 
+/// One way to draw, for any kind of thing (`One::kind`, and `shown` in `scene.wgsl`), and the same for one kind alone, where
+/// there is much of it: the driver then leaves out all that only the others need.
+struct Kinds {
+    any: wgpu::RenderPipeline,
+    alone: Vec<(usize, wgpu::RenderPipeline)>,
+}
+
+impl Kinds {
+    fn of(&self, kind: usize) -> &wgpu::RenderPipeline {
+        let alone = self.alone.iter().find(|(of, _)| *of == kind);
+        alone.map_or(&self.any, |(_, with)| with)
+    }
+}
+
 struct Pipes {
     all: wgpu::BindGroupLayout,
     dark: wgpu::BindGroupLayout,
@@ -296,14 +328,14 @@ struct Pipes {
     glow: wgpu::BindGroupLayout,
     bright: wgpu::RenderPipeline,
     soft: wgpu::RenderPipeline,
-    seen: wgpu::RenderPipeline,
+    seen: Kinds,
     clear: wgpu::RenderPipeline,
     /// Glass: what of the light behind it comes through, and then what it adds.
     glass: [wgpu::RenderPipeline; 2],
     near: wgpu::RenderPipeline,
     hides: wgpu::RenderPipeline,
-    leafy: wgpu::RenderPipeline,
-    rims: wgpu::RenderPipeline,
+    leafy: Kinds,
+    rims: Kinds,
     flying: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
@@ -479,11 +511,12 @@ fn mixed(picture: &mut RgbaImage, x: i64, y: i64, with: &[f32; 4], share: f32) {
     }
 }
 
-fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
+fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool, kind: usize) {
     if let Some(last) = list.last_mut()
         && last.corners == *corners
         && last.ones.end == one
         && last.leaves == leaves
+        && last.kind == kind
         && !last.flies
         && !last.glass
     {
@@ -496,6 +529,7 @@ fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool) {
         leaves,
         flies: false,
         glass: false,
+        kind,
     });
 }
 
@@ -1421,14 +1455,19 @@ impl Drawer {
             }
         }
         let out = self.give(&mut todo, &to);
-        self.queue.submit([todo.finish()]);
-        let bytes = self.taken(&out, wide * 4);
+        let until = self.queue.submit([todo.finish()]);
+        let bytes = taken(&self.device, &until, &out, wide * 4);
         let dots = bytes.as_chunks::<4>().0.iter();
         dots.map(|b| u32::from_le_bytes(*b)).collect()
     }
 
     /// The picture, in the light of `tune`.
     pub fn draw(&self, scene: &Scene, ready: &Ready) -> Drawn {
+        self.begin(scene, ready).end()
+    }
+
+    /// The same picture, for whoever doesn't wait for it yet.
+    pub fn begin(&self, scene: &Scene, ready: &Ready) -> Drawing {
         let tune = self.tune;
         let light = |name: &str| linear(scene.three(name, Vec3::ZERO));
         let has_air = scene.light.contains_key("Atmosphere.Density");
@@ -1613,16 +1652,16 @@ impl Drawer {
                 for (k, sun) in suns.iter().enumerate() {
                     // From far away only what is large still throws a shadow that one sees.
                     if sees(sun, at, far) && far > [0., 0.6, 2.5][k] {
-                        call(&mut calls.suns[k], lies, n, leaves);
+                        call(&mut calls.suns[k], lies, n, leaves, 0);
                         calls.stirred[k] |= moved;
                     }
                 }
                 if sees(&above, at, far) && far > 1. {
-                    call(&mut calls.above, lies, n, leaves);
+                    call(&mut calls.above, lies, n, leaves, 0);
                 }
                 for (k, lamp) in lamp_views.iter().enumerate() {
                     if sees(lamp, at, far) {
-                        call(&mut calls.lamps[k], lies, n, leaves);
+                        call(&mut calls.lamps[k], lies, n, leaves, 0);
                     }
                 }
                 let all = every.iter().filter(|lamp| sees(lamp, at, far));
@@ -1632,7 +1671,8 @@ impl Drawer {
         // The near ones first: a dot that something hides is then never colored.
         firm.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, lies, n, leaves) in firm {
-            call(&mut calls.seen, lies, n, leaves);
+            let kind = ones[n as usize].kind.x as usize;
+            call(&mut calls.seen, lies, n, leaves, kind);
         }
         clear.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, corners, n) in clear {
@@ -1643,6 +1683,7 @@ impl Drawer {
                     leaves: false,
                     flies: true,
                     glass: false,
+                    kind: 5,
                 });
             } else if panes.contains(&n) {
                 calls.clear.push(Call {
@@ -1651,9 +1692,11 @@ impl Drawer {
                     leaves: false,
                     flies: false,
                     glass: true,
+                    kind: 0,
                 });
             } else {
-                call(&mut calls.clear, &corners, n, holed.contains(&n));
+                let kind = ones[n as usize].kind.x as usize;
+                call(&mut calls.clear, &corners, n, holed.contains(&n), kind);
             }
         }
     }
@@ -1714,8 +1757,8 @@ impl Drawer {
                 color: wide(linear(bar.color), 1.),
                 kind: Vec4::new(0., 0., 1., 0.9),
             });
-            call(&mut calls.seen, &self.lies["Cylinder"], n, false);
-            call(&mut calls.suns[0], &self.lies["Cylinder"], n, false);
+            call(&mut calls.seen, &self.lies["Cylinder"], n, false, 0);
+            call(&mut calls.suns[0], &self.lies["Cylinder"], n, false, 0);
             let end = Placed {
                 at: bar.to,
                 right: Vec3::X,
@@ -1728,7 +1771,7 @@ impl Drawer {
                 at: end.at.extend(0.),
                 ..ones[n as usize]
             });
-            call(&mut calls.seen, &self.lies["Ball"], n + 1, false);
+            call(&mut calls.seen, &self.lies["Ball"], n + 1, false, 0);
         }
     }
 
@@ -1785,20 +1828,20 @@ impl Drawer {
             } else {
                 &mut calls.seen
             };
-            call(list, &corners, n, leaves);
+            call(list, &corners, n, leaves, kind.x as usize);
             if skin.part.casts && skin.part.clear < 0.5 {
                 // An arm may reach out of where the skin was made.
                 let (at, far) = (skin.part.placed.at, skin.part.size.length());
                 let (suns, lamps) = from.split_at(calls.suns.len());
                 for (k, sun) in suns.iter().enumerate() {
                     if sees(sun, at, far) {
-                        call(&mut calls.suns[k], &corners, n, false);
+                        call(&mut calls.suns[k], &corners, n, false, 0);
                         calls.stirred[k] = true;
                     }
                 }
                 for (k, lamp) in lamps.iter().enumerate() {
                     if sees(lamp, at, far) {
-                        call(&mut calls.lamps[k], &corners, n, false);
+                        call(&mut calls.lamps[k], &corners, n, false, 0);
                     }
                 }
                 let all = every.iter().filter(|lamp| sees(lamp, at, far));
@@ -2004,8 +2047,8 @@ impl Drawer {
             let first = (&self.pipes.lamp, sees);
             self.soften(&mut todo, [&from, &made, &to], first, soft, dots);
         }
-        self.queue.submit([todo.finish()]);
         Ready {
+            shadows: Mutex::new(Some(todo.finish())),
             world,
             world_b,
             corners,
@@ -2056,7 +2099,7 @@ impl Drawer {
         pass(made, to, softer, Vec4::new(0., 1., soft, dots as f32));
     }
 
-    fn shade(&self, ready: &Ready, world: &World, grade_of: &Grade, far: bool) -> Drawn {
+    fn shade(&self, ready: &Ready, world: &World, grade_of: &Grade, far: bool) -> Drawing {
         let Ready {
             corners,
             threes,
@@ -2105,10 +2148,12 @@ impl Drawer {
             for c in calls.seen.iter().filter(|c| !c.leaves) {
                 pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
-            pass.set_pipeline(&self.pipes.seen);
             Count::begin(&self.count, &mut pass, "seen");
-            for c in &calls.seen {
-                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+            for same in calls.seen.chunk_by(|a, b| a.kind == b.kind) {
+                pass.set_pipeline(self.pipes.seen.of(same[0].kind));
+                for c in same {
+                    pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+                }
             }
             Count::end(&self.count, &mut pass);
             if let Some((_, ground, count)) = &self.ground
@@ -2130,29 +2175,27 @@ impl Drawer {
             Count::end(&self.count, &mut pass);
             // What of the leaves is there for certain, and then their soft rims, among all else that one sees through.
             pass.set_vertex_buffer(0, corners.slice(..));
-            pass.set_pipeline(&self.pipes.leafy);
             Count::begin(&self.count, &mut pass, "leaves");
             for c in calls.clear.iter().filter(|c| c.leaves) {
+                pass.set_pipeline(self.pipes.leafy.of(c.kind));
                 pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             Count::end(&self.count, &mut pass);
             pass.set_vertex_buffer(0, corners.slice(..));
             let kind = |c: &Call| match (c.flies, c.leaves, c.glass) {
                 (true, ..) => ("smoke", &self.pipes.flying),
-                (_, true, _) => ("rims", &self.pipes.rims),
+                (_, true, _) => ("rims", self.pipes.rims.of(c.kind)),
                 (.., true) => ("panes", &self.pipes.glass[1]),
                 _ => ("glass", &self.pipes.clear),
             };
             for run in calls.clear.chunk_by(|a, b| kind(a).0 == kind(b).0) {
-                let (what, with) = kind(&run[0]);
-                Count::begin(&self.count, &mut pass, what);
-                pass.set_pipeline(with);
+                Count::begin(&self.count, &mut pass, kind(&run[0]).0);
                 for c in run {
                     if c.glass {
                         pass.set_pipeline(&self.pipes.glass[0]);
                         pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
-                        pass.set_pipeline(with);
                     }
+                    pass.set_pipeline(kind(c).1);
                     pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
                 }
                 Count::end(&self.count, &mut pass);
@@ -2225,43 +2268,19 @@ impl Drawer {
             todo.copy_buffer_to_buffer(&there, 0, &here, 0, size);
             (whats, here)
         });
-        self.queue.submit([todo.finish()]);
-        let count = counted.map(|(whats, here)| {
-            let mut all = Counted::new();
-            for (what, n) in whats.iter().zip(
-                self.taken(&here, whats.len() as u32 * 24)
-                    .as_chunks::<8>()
-                    .0
-                    .as_chunks::<3>()
-                    .0,
-            ) {
-                let of = all.entry(what).or_default();
-                // Three corners for each triangle, also where two triangles share one.
-                for ((sum, n), times) in of.iter_mut().zip(n).zip([3, 1, 1]) {
-                    *sum += times * u64::from_le_bytes(*n);
-                }
-            }
-            all.insert("all lamps", [ready.calls.of_lamps, 0, 0]);
-            all
-        });
-        let picture = RgbaImage::from_raw(wide, high, self.taken(&picture, wide * 4))
-            .expect("as many as its size says");
-        let far = depths.map(|d| {
-            let deep = self.taken(&d, wide * 4);
-            let deep = deep
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|b| f32::from_le_bytes(*b));
-            // From how deep a point is in the picture to studs.
-            deep.map(|z| NEAR / (z + NEAR / FAR)).collect()
-        });
-        let light = light.map(|l| self.taken(&l, wide * 8));
-        Drawn {
-            count,
+        let shadows = ready.shadows.lock().unwrap().take();
+        Drawing {
+            device: self.device.clone(),
+            until: self
+                .queue
+                .submit(shadows.into_iter().chain([todo.finish()])),
+            wide,
+            high,
             picture,
-            far,
+            far: depths,
             light,
+            count: counted,
+            of_lamps: calls.of_lamps,
         }
     }
 
@@ -2353,22 +2372,65 @@ impl Drawer {
         );
         out
     }
+}
 
-    /// Its bytes, of which each row has `long`.
-    fn taken(&self, from: &wgpu::Buffer, long: u32) -> Vec<u8> {
-        from.slice(..)
-            .map_async(wgpu::MapMode::Read, |r| r.expect("the picture is there"));
-        self.device
-            .poll(wgpu::PollType::Wait)
-            .expect("the device draws");
-        let row = long.next_multiple_of(256) as usize;
-        let bytes = from.slice(..).get_mapped_range();
-        bytes
-            .chunks(row)
-            .flat_map(|r| &r[..long as usize])
-            .copied()
-            .collect()
+impl Drawing {
+    /// Waits until it is drawn.
+    pub fn end(self) -> Drawn {
+        let taken = |from: &wgpu::Buffer, long| taken(&self.device, &self.until, from, long);
+        let count = self.count.as_ref().map(|(whats, here)| {
+            let mut all = Counted::new();
+            let counts = taken(here, whats.len() as u32 * 24);
+            let counts = counts.as_chunks::<8>().0.as_chunks::<3>().0;
+            for (what, n) in whats.iter().zip(counts) {
+                let of = all.entry(what).or_default();
+                // Three corners for each triangle, also where two triangles share one.
+                for ((sum, n), times) in of.iter_mut().zip(n).zip([3, 1, 1]) {
+                    *sum += times * u64::from_le_bytes(*n);
+                }
+            }
+            all.insert("all lamps", [self.of_lamps, 0, 0]);
+            all
+        });
+        let (wide, high) = (self.wide, self.high);
+        let picture = RgbaImage::from_raw(wide, high, taken(&self.picture, wide * 4))
+            .expect("as many as its size says");
+        let far = self.far.as_ref().map(|d| {
+            let deep = taken(d, wide * 4);
+            let deep = deep.as_chunks::<4>().0.iter();
+            // From how deep a point is in the picture to studs.
+            deep.map(|b| NEAR / (f32::from_le_bytes(*b) + NEAR / FAR))
+                .collect()
+        });
+        let light = self.light.as_ref().map(|l| taken(l, wide * 8));
+        Drawn {
+            count,
+            picture,
+            far,
+            light,
+        }
     }
+}
+
+/// A buffer's bytes, of which each row has `long`, once the device has done what it was given `until` then.
+fn taken(
+    device: &wgpu::Device,
+    until: &wgpu::SubmissionIndex,
+    from: &wgpu::Buffer,
+    long: u32,
+) -> Vec<u8> {
+    from.slice(..)
+        .map_async(wgpu::MapMode::Read, |r| r.expect("the picture is there"));
+    device
+        .poll(wgpu::PollType::WaitForSubmissionIndex(until.clone()))
+        .expect("the device draws");
+    let row = long.next_multiple_of(256) as usize;
+    let bytes = from.slice(..).get_mapped_range();
+    bytes
+        .chunks(row)
+        .flat_map(|r| &r[..long as usize])
+        .copied()
+        .collect()
 }
 
 fn depth(
@@ -2660,6 +2722,8 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         from: &'a [wgpu::VertexBufferLayout<'a>],
         vs: &'a str,
         fs: Option<&'a str>,
+        /// Which kind of thing alone it draws, if it doesn't draw all.
+        kind: Option<usize>,
         format: Option<Format>,
         /// Writes how near it is, and is compared with what does.
         depth: Option<(bool, wgpu::CompareFunction)>,
@@ -2688,6 +2752,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 })
             })
             .collect();
+        let only: Vec<_> = w.kind.iter().map(|k| ("KIND", *k as f64)).collect();
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(w.vs),
             layout: Some(&layout),
@@ -2723,7 +2788,10 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             fragment: w.fs.map(|fs| wgpu::FragmentState {
                 module: w.module,
                 entry_point: Some(fs),
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &only,
+                    ..Default::default()
+                },
                 targets: &targets,
             }),
             multiview: None,
@@ -2731,19 +2799,28 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         })
     };
     use wgpu::CompareFunction::{Greater, GreaterEqual, Less};
-    let seen = |vs, fs, from, depth, blend| {
+    let of_kind = |kind, vs, fs, from, depth, blend| {
         pipe(Want {
             module: &scene,
             groups: &[&all, &dark],
             from,
             vs,
             fs: Some(fs),
+            kind,
             format: Some(Format::Rgba16Float),
             depth: Some(depth),
             samples: 4,
             blend,
             outside: (vs == "vs" || vs == "vs_hides") && fs != "fs_flying",
         })
+    };
+    let seen = |vs, fs, from, depth, blend| of_kind(None, vs, fs, from, depth, blend);
+    let each = |fs, alone: &[usize], depth, blend| {
+        let of = |kind| of_kind(kind, "vs", fs, &corner, depth, blend);
+        Kinds {
+            any: of(None),
+            alone: alone.iter().map(|k| (*k, of(Some(*k)))).collect(),
+        }
     };
     let shadow = |vs, fs, from, outside| {
         pipe(Want {
@@ -2752,6 +2829,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from,
             vs,
             fs,
+            kind: None,
             format: None,
             depth: Some((true, Less)),
             samples: 1,
@@ -2766,6 +2844,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from,
             vs,
             fs: Some(fs),
+            kind: None,
             format: Some(Format::R32Uint),
             depth: Some((true, Greater)),
             samples: 1,
@@ -2780,6 +2859,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from: &[],
             vs: "vs_all",
             fs: Some(fs),
+            kind: None,
             format: Some(Format::Rgba16Float),
             depth: None,
             samples: 1,
@@ -2794,6 +2874,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from: &[],
             vs: "vs_all",
             fs: Some(fs),
+            kind: None,
             format: Some(Format::Rgba32Float),
             depth: None,
             samples: 1,
@@ -2816,14 +2897,14 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     };
     use wgpu::BlendFactor::{One as Whole, Src, Zero};
     Pipes {
-        seen: seen("vs", "fs", &corner, (true, Greater), None),
+        seen: each("fs", &[0, 1, 2, 4], (true, Greater), None),
         near: seen("vs_near", "fs_near", &soil, (true, Greater), None),
         hides: seen("vs_hides", "fs_near", &corner, (true, Greater), None),
         clear: seen("vs", "fs", &corner, (false, Greater), over),
         glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
             .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),
-        leafy: seen("vs", "fs_leafy", &corner, (true, Greater), over),
-        rims: seen("vs", "fs_rims", &corner, (false, Greater), over),
+        leafy: each("fs_leafy", &[2, 6], (true, Greater), over),
+        rims: each("fs_rims", &[2, 6], (false, Greater), over),
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),
         ground: seen("vs_ground", "fs_ground", &soil, (true, Greater), None),
         sky: seen("vs_all", "fs_sky", &[], (false, GreaterEqual), None),
@@ -2838,6 +2919,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from: &[],
             vs: "vs_all",
             fs: Some("fs_last"),
+            kind: None,
             format: Some(Format::Rgba8Unorm),
             depth: None,
             samples: 1,
@@ -2850,6 +2932,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from: &[],
             vs: "vs_all",
             fs: Some("fs_far"),
+            kind: None,
             format: Some(Format::R32Float),
             depth: None,
             samples: 1,
