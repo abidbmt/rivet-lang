@@ -38,6 +38,7 @@ const SOFT = 1024.0;
 @group(1) @binding(2) var roof: texture_depth_2d;
 @group(1) @binding(3) var aired: texture_cube<f32>; // the sky with its haze, more and more washed out (`skies.rs`)
 @group(1) @binding(4) var held_: sampler;
+@group(1) @binding(5) var first: texture_depth_2d; // how far off what one sees is
 
 struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec4f };
 // Taken where a thing covers the picture's point, so that no color runs out over its edge.
@@ -133,6 +134,9 @@ fn lamp_seen(l: Lamp, w: vec3f, n: vec3f) -> f32 {
 
 // How much of the sun a place sees. `shade.wgsl` says what is known of what stands over it.
 fn sun_seen(w: vec3f) -> f32 {
+  // Farther from the eye no shadow of the sun falls: read off the racer's pier, whose shadow on the sea ends in a circle.
+  let ends = smoothstep(572.0, 612.0, length(W.eye.xyz - w));
+  if (ends >= 1.0) { return 1.0; }
   for (var k = 0; k < 3; k++) {
     let c = W.suns[k] * vec4f(w, 1.0);
     let uv = c.xy * vec2f(0.5, -0.5) + 0.5;
@@ -142,15 +146,16 @@ fn sun_seen(w: vec3f) -> f32 {
     let i = vec2i(floor(at));
     let f = fract(at);
     let high = mix(
-      mix(textureLoad(sun_dark, i, k, 0).rg, textureLoad(sun_dark, i + vec2i(1, 0), k, 0).rg, f.x),
-      mix(textureLoad(sun_dark, i + vec2i(0, 1), k, 0).rg, textureLoad(sun_dark, i + vec2i(1, 1), k, 0).rg, f.x), f.y);
+      mix(textureLoad(sun_dark, i, k, 0).rgb, textureLoad(sun_dark, i + vec2i(1, 0), k, 0).rgb, f.x),
+      mix(textureLoad(sun_dark, i + vec2i(0, 1), k, 0).rgb, textureLoad(sun_dark, i + vec2i(1, 1), k, 0).rgb, f.x), f.y);
     let own = exp(W.reach.w * (0.5 - c.z));
     // In parts of itself, or the squares grow too large to count with.
     let mean = high.x / own;
     let over = mean - 1.0;
     if (over <= 0.0) { return 1.0; }
     let spread = max(high.y / own / own - mean * mean, 1e-5);
-    return 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
+    let guess = 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
+    return mix(guess * (1.0 - smoothstep(1.0, 1.04, high.z / own)), 1.0, ends);
   }
   return 1.0;
 }
@@ -160,7 +165,7 @@ fn sun_seen(w: vec3f) -> f32 {
 fn open(w: vec3f, n: vec3f) -> f32 {
   var hidden = 0.0;
   for (var i = 0; i < 16; i++) {
-    let r = 0.4 + 0.85 * f32(i);
+    let r = 0.4 + 2.1 * f32(i);
     let a = f32(i) * 2.39996;
     let q = w + n * 0.3 + vec3f(cos(a) * r, 0.0, sin(a) * r);
     let c = W.above * vec4f(q, 1.0);
@@ -171,6 +176,49 @@ fn open(w: vec3f, n: vec3f) -> f32 {
     hidden += clamp((over - 0.3) / (0.5 + r * 0.6), 0.0, 1.0);
   }
   return 1.0 - hidden / 16.0;
+}
+
+// Where things touch, or lie close beside one another, less light of the sky comes in between. A place looks about in 20 ways,
+// as far as 3 studs, for what the eye sees standing there. What stands next to it takes `TAKES` of the light from that way, and
+// what is `REACHES` studs away takes e times less. Read off the foot of a step in the racer, the shade under its car, and the
+// gaps in the farm's walls.
+const TAKES = 0.6;
+const REACHES = 3.0;
+fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
+  // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
+  let piece = cross(dpdx(w), dpdy(w));
+  let up = select(smooth_up, normalize(piece) * sign(dot(piece, smooth_up)), dot(piece, piece) > 0.0);
+  // How deep one dot of the picture reaches into what it shows, more so where one looks along it.
+  let toward = W.eye.xyz - w;
+  let deep = 0.001 * dot(toward, toward) / max(abs(dot(toward, up)), 0.001);
+  let fades = (1.0 - smoothstep(0.15, 0.6, deep)) * (1.0 - smoothstep(50.0, 80.0, length(toward)));
+  if (fades <= 0.0) { return 1.0; }
+  let size = vec2f(textureDimensions(first));
+  let side = normalize(cross(up, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.7)));
+  let over = cross(up, side);
+  // Off the thing itself: 14,000 studs from the middle of the world a place is known to a few hundredths only.
+  let from_ = W.view * vec4f(w + up * (0.02 + 6e-6 * length(W.eye.xyz)), 1.0);
+  var hidden = 0.0;
+  for (var i = 0; i < 20; i++) {
+    let t = (f32(i) + 0.5) / 20.0;
+    let a = f32(i) * 2.39996;
+    let way = (side * cos(a) + over * sin(a)) * sqrt(t) + up * sqrt(1.0 - t);
+    let on = W.view * vec4f(way, 0.0);
+    let shift = fract(f32(i) * 0.618);
+    for (var k = 0; k < 6; k++) {
+      let far = 3.0 * pow((f32(k) + shift + 0.2) / 6.0, 2.0);
+      let c = from_ + on * far;
+      let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
+      if (c.w < 0.1 || any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { break; }
+      let there = 0.1 / max(1.0 - textureLoad(first, vec2i(uv * size), 0) * (1.0 - 1e-6), 1e-9);
+      let before = c.w - there - 1.5 * deep;
+      if (before > 0.0 && before < 1.5 + far) {
+        hidden += exp(-far / REACHES);
+        break;
+      }
+    }
+  }
+  return 1.0 - TAKES * fades * hidden / 20.0;
 }
 
 // Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.
@@ -243,13 +291,16 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Under the open sky each of the three colors is the larger one of the two.
   var light = mix(W.inside.rgb * W.tune[0].y, max(W.inside.rgb, W.outside.rgb) * W.tune[0].z, held);
   light += sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z;
+  // Leaves and grass take no part in it: the evening's grass is as light at its foot as above.
+  let near = select(1.0, touched(w, up), sky_share == 1.0);
+  light *= near;
   var c = matt * light;
 
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
   let share = thrown_back(rough, nv);
   let mirrored = mix(vec3f(0.04), base, metals) * share.x + share.y;
-  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
+  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z * near;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
@@ -264,6 +315,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (part == 7) { return sky_at(turned, washed(rough)); }
     if (part == 8) { return vec3f(length(W.eye.xyz - w), dot(-v, vec3f(0.0, 1.0, 0.0)), dot(-v, W.way.xyz)); }
     if (part == 9) { return sky_seen(-v, 0.0); }
+    if (part == 11) { return vec3f(near); }
     if (part == 10) { return vec3f(nv, nl, dot(v, W.way.xyz)); }
     return up;
   }

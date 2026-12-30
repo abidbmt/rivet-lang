@@ -1,6 +1,8 @@
 // The sun's shadows as Roblox draws them. Each dot keeps e to the height of what stands nearest to the sun, and the square
 // of it, softened over the dots around. A place then guesses from the two how much of what lies over it stands before the
 // sun. Where nothing throws a shadow it keeps 0: so a thin thing close before a wall that throws none loses its own.
+// The guess alone leaves bright lines where something high and something low both stand over a place. So a third number says
+// how high the lowest of the dots around is: what lies below that has all of its sun covered.
 
 // What stands higher counts as this high, 65 studs in the near pictures. Without it light leaks in a thin line where the
 // shadow of something high goes over into that of something lower. Of 3 to 8, this comes nearest to the racer in Studio.
@@ -23,12 +25,14 @@ struct Pass {
 // Two by two dots of what the sun sees become one.
 @fragment fn fs_two(@builtin(position) at: vec4f) -> @location(0) vec4f {
   var sum = vec2f(0.0);
+  var low = 1e30;
   for (var i = 0; i < 4; i++) {
     let far = textureLoad(deep_, vec2i(at.xy) * 2 + vec2i(i & 1, i >> 1u), 0);
     let high = select(exp(min(P.step.w * (0.5 - far), HIGHEST)), 0.0, far >= 1.0);
     sum += vec2f(high, high * high);
+    low = min(low, high);
   }
-  return vec4f(sum / 4.0, 0.0, 0.0);
+  return vec4f(sum / 4.0, low, 0.0);
 }
 
 // The same for a lamp: how far what it sees is, and the square of it, in parts of its range.
@@ -48,12 +52,15 @@ struct Pass {
   let on = vec2i(at.xy);
   let wide = i32(ceil(P.step.z * 2.6));
   var sum = vec2f(0.0);
+  var low = 1e30;
   var all = 0.0;
   for (var i = -wide; i <= wide; i++) {
     let k = exp(-0.5 * f32(i * i) / (P.step.z * P.step.z));
     let there = clamp(on + i * vec2i(P.step.xy), vec2i(0), vec2i(i32(P.step.w) - 1));
-    sum += k * textureLoad(from_, there, 0).rg;
+    let one = textureLoad(from_, there, 0).rgb;
+    sum += k * one.rg;
+    low = min(low, one.b);
     all += k;
   }
-  return vec4f(sum / all, 0.0, 0.0);
+  return vec4f(sum / all, low, 0.0);
 }

@@ -288,6 +288,9 @@ def told(path):
     """What Studio's output says: {which moment: its lines}, and {which moment: its view}. Each line stands there once, and has the
     next number."""
     out, lines, view, views = collections.defaultdict(list), [], 1, {}
+    # The app's own file cuts what is longer. The racer was drawn without its warm tint for it, and nobody was told.
+    if max((len(line.rstrip(b"\n")) for line in open(path, "rb")), default=0) == 1022:
+        sys.exit(f"{path} has lines that were cut at 1022 characters: what they say behind that is lost. Take the record whole.")
     for line in open(path, errors="replace"):
         _, mark, said = line.rstrip("\n").partition("STILL ")
         what, _, rest = said.partition(" ")

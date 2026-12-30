@@ -41,8 +41,9 @@ const ROOF: u32 = 1024;
 /// Studs by which a triangle of a skin may be longer than it was made. A soldier far away has few of them, and one under the
 /// arm grows by one stud when he raises his gun.
 const TORN: f32 = 1.5;
-/// How many lamps throw a shadow.
-const SHADED: usize = 10;
+/// How many lamps throw a shadow, of those that reach what is seen: the card keeps 256 pictures in one row, six for each. Ten,
+/// counted from the eye on, left the far niches of the crypt light, and in Roblox they are black.
+const SHADED: usize = 42;
 const LAMPS: usize = 64;
 
 #[repr(C)]
@@ -1068,11 +1069,11 @@ impl Drawer {
             );
 
         let every: Vec<_> = match self.count {
-            Some(_) => lamps(&scene.lamps, eye, usize::MAX).1,
+            Some(_) => lamps(&scene.lamps, eye, usize::MAX, None).1,
             None => vec![],
         };
         let every: Vec<_> = every.iter().map(planes).collect();
-        let (lamps, lamp_views) = lamps(&scene.lamps, eye, SHADED);
+        let (lamps, lamp_views) = lamps(&scene.lamps, eye, SHADED, Some(&planes(&shut)));
         let mut calls = Calls {
             lamps: vec![vec![]; lamp_views.len()],
             ..Default::default()
@@ -1107,6 +1108,7 @@ impl Drawer {
         let softness = scene.number("ShadowSoftness", 0.2);
         self.shadows(
             world,
+            &shut,
             &lamps,
             &lamp_views,
             &ones,
@@ -1551,6 +1553,7 @@ impl Drawer {
     fn shadows(
         &self,
         world: World,
+        shut: &Mat4,
         lamps: &[Shine],
         lamp_views: &[Mat4],
         ones: &[One],
@@ -1600,11 +1603,13 @@ impl Drawer {
         let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
         let deep = Format::Depth32Float;
         let sun_t = self.texture([SUN, SUN, 3], 1, deep, both);
-        let soft_t = self.texture([SOFT, SOFT, 3], 1, Format::Rg32Float, both);
+        let soft_t = self.texture([SOFT, SOFT, 3], 1, Format::Rgba32Float, both);
         let sides = faces.len().max(2) as u32;
         let lamp_t = self.texture([LAMP, LAMP, sides], 1, deep, both);
-        let lamp_soft_t = self.texture([LAMP / 2, LAMP / 2, sides], 1, Format::Rg32Float, both);
+        let lamp_soft_t = self.texture([LAMP / 2, LAMP / 2, sides], 1, Format::Rgba32Float, both);
         let roof_t = self.texture([ROOF, ROOF, 1], 1, deep, both);
+        // How far off what one sees is, before anything of it is lit.
+        let first_t = self.texture([wide, high, 1], 1, deep, both);
         let layered = |t: &wgpu::Texture| {
             t.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -1619,10 +1624,11 @@ impl Drawer {
                 ..Default::default()
             })
         };
-        let (sun_v, lamp_v, roof_v) = (
+        let (sun_v, lamp_v, roof_v, first_v) = (
             layered(&soft_t),
             layered(&lamp_soft_t),
             roof_t.create_view(&Default::default()),
+            first_t.create_view(&Default::default()),
         );
         let aired_v = self.aired.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::Cube),
@@ -1636,6 +1642,7 @@ impl Drawer {
                 View(&roof_v),
                 View(&aired_v),
                 Sampler(&self.held),
+                View(&first_v),
             ],
         );
 
@@ -1651,6 +1658,8 @@ impl Drawer {
             shadows.push((layer(&lamp_t, k), &faces[k], list, false, "lamp"));
         }
         shadows.push((layer(&roof_t, 0), &world.above, &calls.above, true, "roof"));
+        // Leaves and grass darken nothing beside them: seen in the evening's grass.
+        shadows.push((layer(&first_t, 0), shut, &calls.seen, true, "first"));
         for (target, from, list, soil, what) in &shadows {
             let from = self.buffer(bytemuck::bytes_of(*from), Use::UNIFORM);
             let only = self.bind(&self.pipes.one, &[from.as_entire_binding()]);
@@ -1687,7 +1696,7 @@ impl Drawer {
         }
 
         if world.way.y > 0. {
-            let made = self.texture([SOFT, SOFT, 1], 1, Format::Rg32Float, both);
+            let made = self.texture([SOFT, SOFT, 1], 1, Format::Rgba32Float, both);
             let made = made.create_view(&Default::default());
             for (k, wide) in SUNS.into_iter().enumerate() {
                 let dot = wide * 2. / SOFT as f32;
@@ -1699,7 +1708,7 @@ impl Drawer {
             }
         }
         // Six pictures for each lamp that throws a shadow.
-        let made = self.texture([LAMP / 2, LAMP / 2, 1], 1, Format::Rg32Float, both);
+        let made = self.texture([LAMP / 2, LAMP / 2, 1], 1, Format::Rgba32Float, both);
         let made = made.create_view(&Default::default());
         let ranges = lamps
             .iter()
@@ -2089,7 +2098,12 @@ fn sun_view(middle: Vec3, way: Vec3, wide: f32) -> Mat4 {
         * look
 }
 
-fn lamps(all: &[Lamp], eye: Vec3, shaded: usize) -> (Vec<Shine>, Vec<Mat4>) {
+fn lamps(
+    all: &[Lamp],
+    eye: Vec3,
+    shaded: usize,
+    seen: Option<&[Vec4; 6]>,
+) -> (Vec<Shine>, Vec<Mat4>) {
     let mut near: Vec<&Lamp> = all
         .iter()
         .filter(|l| l.bright > 0. && (l.at - eye).length() < 200. + l.range)
@@ -2109,7 +2123,10 @@ fn lamps(all: &[Lamp], eye: Vec3, shaded: usize) -> (Vec<Shine>, Vec<Mat4>) {
         .iter()
         .map(|l| {
             let mut first = -1.;
-            if l.casts && views.len() / 6 < shaded {
+            if l.casts
+                && views.len() / 6 < shaded
+                && seen.is_none_or(|seen| sees(seen, l.at, l.range))
+            {
                 first = views.len() as f32;
                 let flat =
                     Mat4::perspective_rh(2. * LAMP_SEES.atan(), 1., LAMP_NEAR, l.range.max(1.));
@@ -2270,6 +2287,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (each, picture(deep, D::D2)),
         (each, picture(float, D::Cube)),
         (each, smooth),
+        (each, picture(deep, D::D2)),
     ]);
     let one = group(&[(To::VERTEX, uniform)]);
     let last = group(&[
@@ -2449,7 +2467,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             from: &[],
             vs: "vs_all",
             fs: Some(fs),
-            format: Some(Format::Rg32Float),
+            format: Some(Format::Rgba32Float),
             depth: None,
             samples: 1,
             blend: None,
