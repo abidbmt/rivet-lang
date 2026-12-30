@@ -61,6 +61,17 @@ The same questions for Rivet's stand-in server (`compiler/src/standin/`, where `
 | `rights` | What a script may read and not write |
 | `marks` | Marked-up text (`<b>`), right and wrong, and who tells of it |
 | `miscalled` | A name called that is no function, what `debug.info` says of Roblox's functions, options that a store can't use, what always lies in a service |
+| `begins` | What each service is like in a new game before a script sets anything |
+| `singles` | What Roblox gives as a 32-bit number, to its last bit, and what a `Ray` can do |
+| `wrongly` | What a signal, a colour, a region, a `Random` or an `Enum` says when a script calls it wrongly, and which of their names a script may read |
+| `made` | Which of 978 classes a script may make |
+| `sounds` | Which of Roblox's own sounds are there, how long each is, when it has loaded and whom it tells |
+| `stored` | What a data store takes, keeps and gives back: keys and values of every kind, sorted lists, users and metadata, a function that changes a value |
+| `limited` | Numbers without an end, huge or below zero in every kind of value and property that holds several |
+| `tagged` | Tags asked wrongly, and which text Roblox makes of each kind of value |
+| `stats` | The tree of numbers that `Stats` holds on a server |
+| `fields` | Every kind of value: its fields read and set by right, small and wrong names, its methods called on something else, two reads of the same method |
+| `strays` | `debug` and `Debris` asked with too little or of the wrong thing, where a `ScrollingFrame` is held, the ground's slots, callbacks that only a client may set, pictures of keys, the order of parts that came in together |
 
 From `properties` on the stand-in may also say that it doesn't know, which is honest: a test that gets there stops with "the stand-in server can't ...". `cases.rs` counts these, and their number only goes down. In `surface`, `games`, `casts` and from `wakes` on the last digit of a number may be off by one. The files from `wakes` on begin with the lines of `head.luau`, and [otherwise.txt](otherwise.txt) says of each question that isn't held to Roblox's answer why. [elsewhere.txt](elsewhere.txt) has those that plain Luau itself answers otherwise on macOS or Windows: they are compared on Linux only. Each was asked twice on Roblox: what it answers otherwise the second time is no rule.
 
@@ -70,7 +81,7 @@ From `properties` on the stand-in may also say that it doesn't know, which is ho
 
 ## Known to be otherwise
 
-- Errors say other words when a field of a value is set, a `CFrame` can be read with a number, and an event, a method or a `UDim2`'s side that is read twice is the same key of a table. Rivet's own code can do none of these: the compiler refuses them, or warns.
+- A `UDim2`'s side or a `Rect`'s corner that is read twice is the same key of a table, and on Roblox another one.
 - `setfenv` isn't there.
 - An error that Roblox raises itself has no `file:line:` before it, unless it is of Luau's own kind (`invalid argument #1`, `attempt to`). Whoever catches it here gets the same words. Where nobody does, the stand-in says where the game called.
 - The test place has a Baseplate and a Camera of its own.

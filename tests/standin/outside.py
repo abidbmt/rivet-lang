@@ -19,6 +19,7 @@ import concurrent.futures
 import difflib
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -57,13 +58,17 @@ def ask(name, prelude, folder, rivet):
     at = os.path.join(folder, name + ".luau")
     with open(at, "w", encoding="utf-8") as f:
         f.write(prelude + text)
+    # In a group of its own: what never ends is stopped with the Luau that Rivet started for it.
+    runs = subprocess.Popen([rivet, "standin", at], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, start_new_session=True)
     try:
-        done = subprocess.run([rivet, "standin", at], capture_output=True, timeout=60, cwd=folder)
+        said, wrong = runs.communicate(timeout=60)
     except subprocess.TimeoutExpired:
+        os.killpg(runs.pid, signal.SIGKILL)
+        runs.communicate()
         return []
     with open(at[:-5] + ".out", "wb") as f:
-        f.write(done.stdout + done.stderr)
-    return lines(done.stdout.decode("utf-8", "replace"))
+        f.write(said + wrong)
+    return lines(said.decode("utf-8", "replace"))
 
 
 def near(a, b):
@@ -99,7 +104,7 @@ def on_the_server(studio, changes):
 def placed(line, theirs):
     """What stopped a file, as Studio's record says it: by its line in the file, not in the task that we make of it."""
     stop = re.match(r"\[error\] \./task\.luau:(\d+): (.*)", line)
-    said = stop and next((t for t in theirs if re.fullmatch(r"probe-error @\d+: " + re.escape(stop[2]), t)), None)
+    said = stop and next((t for t in theirs if re.fullmatch(r"probe-error (@\d+: )?" + re.escape(stop[2]), t)), None)
     return said or line
 
 

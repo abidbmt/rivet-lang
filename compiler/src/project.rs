@@ -1791,6 +1791,81 @@ pub fn baseplate() -> Dom {
         },
     );
     dom.add(part, Some(workspace));
+    // What else a file doesn't say comes from Roblox's oldest defaults too: a
+    // chat that no longer runs, a jump by its old measure, dead bodies that
+    // fall apart. These are what a new place of Studio's has (the first
+    // version of one, read on a server of Roblox 0.751, 2026-12-30). Streaming
+    // stays off: it changes how a game must be written.
+    for (service, settings) in [
+        ("Workspace", vec![("StreamOutBehavior", Value::Enum(2))]),
+        ("Players", vec![("RespawnTime", Value::Float32(3.))]),
+        (
+            "StarterPlayer",
+            vec![
+                ("CameraMaxZoomDistance", Value::Float32(128.)),
+                ("CharacterBreakJointsOnDeath", Value::Bool(false)),
+                ("CharacterUseJumpPower", Value::Bool(false)),
+            ],
+        ),
+        ("StarterGui", vec![("ScreenOrientation", Value::Enum(4))]),
+        (
+            "SoundService",
+            vec![
+                ("DefaultListenerLocation", Value::Enum(3)),
+                ("RespectFilteringEnabled", Value::Bool(true)),
+            ],
+        ),
+        ("Chat", vec![("BubbleChatEnabled", Value::Bool(true))]),
+        (
+            "MaterialService",
+            vec![("Use2022MaterialsXml", Value::Bool(true))],
+        ),
+        ("TextChatService", vec![("ChatVersion", Value::Enum(1))]),
+        ("VoiceChatService", vec![("UseAudioApi", Value::Enum(2))]),
+    ] {
+        let at = dom.service(service);
+        for (name, value) in settings {
+            dom.instances[at].set(name, value);
+        }
+    }
+    let mut terrain = Instance::new("Terrain", "Terrain");
+    terrain.set("Decoration", Value::Bool(true));
+    terrain.set(
+        "WaterColor",
+        Value::Color3([12. / 255., 84. / 255., 92. / 255.]),
+    );
+    // Six bytes of nothing, then a colour for each kind of ground: grass,
+    // slate, concrete, brick, sand, wood planks, rock, glacier, snow,
+    // sandstone, mud, basalt, ground, cracked lava, asphalt, cobblestone, ice,
+    // leafy grass, salt, limestone and pavement.
+    let mut colors = vec![0; 6];
+    for color in [
+        0x6f7e3eu32,
+        0x585956,
+        0x989898,
+        0x8a6149,
+        0xcfcba7,
+        0xac946c,
+        0x636466,
+        0xdde4e5,
+        0xebfdff,
+        0x947c5f,
+        0x797062,
+        0x4b4a4a,
+        0x8c8268,
+        0xff1843,
+        0x505454,
+        0x868676,
+        0xccd2df,
+        0x6a8640,
+        0xfffffe,
+        0xfff3c0,
+        0x8f9087,
+    ] {
+        colors.extend_from_slice(&color.to_be_bytes()[1..]);
+    }
+    terrain.set("MaterialColors", Value::String(colors));
+    dom.add(terrain, Some(workspace));
     // Without a Sky Roblox draws no Atmosphere, and says nothing (seen in
     // Studio 0.752, 2026-12-24).
     let lighting = dom.service("Lighting");
@@ -1799,7 +1874,10 @@ pub fn baseplate() -> Dom {
     // (Studio, 2026-12-24). These are the owner's template's, so a game
     // looks the same built into it or not.
     let grey = Value::Color3([70. / 255.; 3]);
+    let fog = Value::Color3([192. / 255.; 3]);
     for (name, value) in [
+        ("FogColor", fog),
+        ("GeographicLatitude", Value::Float32(0.)),
         ("LightingStyle", Value::Enum(0)),
         ("PrioritizeLightingQuality", Value::Bool(true)),
         ("Technology", Value::Enum(3)),

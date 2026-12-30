@@ -140,14 +140,23 @@ rights :: MeshPart.RenderFidelity written :: a task has the rights of Open Cloud
 rights :: MeshPart.RenderFidelity put back :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Decal.NormalMapContent written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Decal.NormalMapContent put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.FallenPartsDestroyHeight written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Workspace.FallenPartsDestroyHeight put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.StreamingEnabled written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Workspace.StreamingEnabled put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.FallHeightEnabled written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Workspace.FallHeightEnabled put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Workspace.AuthorityMode written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Workspace.AuthorityMode put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: TextChatService.CreateDefaultCommands written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: TextChatService.CreateDefaultCommands put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Chat.LoadDefaultChat written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Chat.LoadDefaultChat put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Lighting.LightingStyle written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Lighting.LightingStyle put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Lighting.LightAttenuationMode written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Lighting.LightAttenuationMode put back :: a task has the rights of Open Cloud, a script in a game hasn't
+rights :: Lighting.PrioritizeLightingQuality written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Lighting.PrioritizeLightingQuality put back :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: UnionOperation.SmoothingAngle written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: UnionOperation.SmoothingAngle put back :: a task has the rights of Open Cloud, a script in a game hasn't
@@ -155,3 +164,4 @@ rights :: UnionOperation.RenderFidelity written :: a task has the rights of Open
 rights :: UnionOperation.RenderFidelity put back :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Script.RunContext written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Script.RunContext put back :: a task has the rights of Open Cloud, a script in a game hasn't
+tagged :: GetAllTags in its order :: Roblox gives the tags in an order of its own, which nobody can count on

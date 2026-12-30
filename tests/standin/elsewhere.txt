@@ -20,5 +20,7 @@ library :: luau: math log exp :: how "not a number" is printed
 library :: luau: os.date more :: the system's name for the time zone
 library :: luau: tostring -nan :: how "not a number" is printed, and the question has it in its name
 reasons :: r62 format nan :: how "not a number" is printed
+singles :: AngleBetween :: the last digit, on Windows
+singles :: Ray: as a text, down :: a number too small for its usual form is worked out as it is, not as 0
 types :: tween info :: how "not a number" is printed
 wakes :: for again: bent: ortho :: how "not a number" is printed

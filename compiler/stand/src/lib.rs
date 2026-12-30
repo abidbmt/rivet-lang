@@ -315,7 +315,7 @@ unsafe extern "C-unwind" fn point_to_object(l: State) -> c_int {
     unsafe { with_vector(l, |a, v| a.inverse().turn(sub(v, a.place()))) }
 }
 unsafe extern "C-unwind" fn vector_to_world(l: State) -> c_int {
-    unsafe { with_vector(l, |a, v| a.turn(v)) }
+    unsafe { with_vector(l, |a, v| a.moved_to([0.0; 3]).apply(v)) } // never -0
 }
 unsafe extern "C-unwind" fn vector_to_object(l: State) -> c_int {
     unsafe { with_vector(l, |a, v| a.inverse().turn(v)) }
@@ -415,23 +415,51 @@ fields! {
     c"ZVector", c"ZVector" => field_z_axis, a_vector, |f| f.axis(2);
 }
 
-/// `frame[4]`, one of its twelve numbers; `frame.Rotation`; and its methods,
-/// which lie in the second upvalue. The other fields come without a call.
+/// Hands on what it was called with to the method that lies in its upvalue.
+unsafe extern "C-unwind" fn handed_on(l: State) -> c_int {
+    unsafe {
+        let n = lua_gettop(l);
+        lua_pushvalue(l, upvalue(1));
+        lua_insert(l, 1);
+        lua_call(l, n, ALL);
+        lua_gettop(l)
+    }
+}
+/// Gives the method on top of the stack, as Roblox does for its own values: `v.Dot`, read without a call, is another
+/// function each time, though each does the same. It is named as it was read, by the text at `key`, and keeps that text.
+unsafe fn as_method(l: State, key: c_int, level: c_int) -> c_int {
+    unsafe {
+        if rivet_may_seek_method(l, level) == 0 {
+            lua_pushvalue(l, key);
+            let name = lua_tolstring(l, -1, std::ptr::null_mut());
+            lua_pushcclosurek(l, handed_on, name, 2, std::ptr::null());
+        }
+    }
+    1
+}
+/// `rivet_native.as_method(name, f)`: the same for an `__index` in Luau, which hands on what this gives.
+unsafe extern "C-unwind" fn method(l: State) -> c_int {
+    unsafe {
+        lua_settop(l, 2);
+        if lua_type(l, 2) == NIL {
+            return 1;
+        }
+        as_method(l, 1, 2)
+    }
+}
+
+/// `frame.Rotation`, and its methods, which lie in the second upvalue. The other fields come without a call.
 unsafe extern "C-unwind" fn index(l: State) -> c_int {
     unsafe {
         let Some(f) = frame(l, 1) else {
             return slowly(l);
         };
-        if let Some(k) = number(l, 2) {
-            match f.0.get((k as usize).wrapping_sub(1)) {
-                Some(n) => lua_pushnumber(l, f64::from(*n)),
-                None => lua_pushnil(l),
-            }
-            return 1;
+        if number(l, 2).is_some() {
+            return slowly(l);
         }
         lua_pushvalue(l, 2);
         if lua_rawget(l, upvalue(2)) != NIL {
-            return 1;
+            return as_method(l, 2, 1);
         }
         lua_settop(l, 2);
         match text(l, 2) {
@@ -551,7 +579,7 @@ unsafe extern "C-unwind" fn of_vector(l: State) -> c_int {
             }
             lua_pushvalue(l, 2);
             if lua_rawget(l, upvalue(1)) != NIL {
-                return 1;
+                return as_method(l, 2, 1);
             }
         }
         // As Luau itself says it.
@@ -664,6 +692,7 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"vectors", vectors),
         (c"by_colon", by_colon),
         (c"seeks_method", seeks_method),
+        (c"as_method", method),
         (c"is_used", is_used),
     ];
     unsafe {

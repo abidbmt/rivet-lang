@@ -5,7 +5,7 @@
 //! stand-in can't give as Roblox would is a gap: the test is set aside for
 //! `--roblox`, never given another answer.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
@@ -338,8 +338,13 @@ pub fn task_file_with(module: &crate::luau::Luau, sides: Option<&Sides>, head: &
         _ => String::new(),
     };
     let luck = luck + &played_on(&std::env::var("RIVET_PLAYER").unwrap_or_default());
+    let authority = if module.authority {
+        "rivet_s.authority = true "
+    } else {
+        ""
+    };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{luck}{head}{with}local {} = {} return rivet_s.run(function() {text}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {packages}{kept}{authority}{luck}{head}{with}local {} = {} return rivet_s.run(function() {text}end)\n",
         names.join(", "),
         values.join(", "),
     )
@@ -560,6 +565,9 @@ return function(globals)
 end
 "#;
 
+/// Before a line of `begins.txt` that holds only with Server Authority.
+const AUTHORITY: &str = "authority ";
+
 /// What each property is before a game sets it, how far it goes and what
 /// changes with it, as Roblox's own server said (`tools/roblox-values.py`):
 /// the lines of each class, ` Size = 4 1.2 2 | 0.001..2048 > Mass`.
@@ -567,14 +575,34 @@ fn values() -> &'static HashMap<&'static str, String> {
     static VALUES: OnceLock<HashMap<&'static str, String>> = OnceLock::new();
     VALUES.get_or_init(|| {
         let mut out: HashMap<&'static str, String> = HashMap::new();
+        // What the services of a new game are like is a file of its own: the place's file says it.
+        let mut begins: BTreeMap<&str, &str> = include_str!("../roblox/begins.txt")
+            .lines()
+            .filter(|l| !l.starts_with("--") && !l.starts_with(AUTHORITY))
+            .filter_map(|l| l.split_once(" = "))
+            .collect();
+        let mut add = |class, line: String| {
+            let lines = out.entry(class).or_default();
+            lines.push('\n');
+            lines.push_str(&line);
+        };
         for line in include_str!("../roblox/values.txt").lines() {
             if let Some((class, rest)) = line.split_once('.')
                 && !line.starts_with("--")
             {
-                let lines = out.entry(class).or_default();
-                lines.push('\n');
-                lines.push_str(rest);
+                let (key, limits) = rest.split_once(' ').unwrap_or((rest, ""));
+                add(
+                    class,
+                    match begins.remove(&line[..class.len() + 1 + key.len()]) {
+                        Some(value) => format!("{key} = {value} {limits}"),
+                        None => rest.to_string(),
+                    },
+                );
             }
+        }
+        for (name, value) in begins {
+            let (class, key) = name.split_once('.').expect("a class and its property");
+            add(class, format!("{key} = {value}"));
         }
         out
     })
@@ -636,6 +664,13 @@ fn services(words: &BTreeSet<&str>) -> String {
     known.extend(["Connection", "EventInstance"]);
     let known: Vec<&str> = known.into_iter().collect();
     out.push_str(&format!(" }},\n\twords = \" {} \",\n", known.join(" ")));
+    out.push_str("\tauthority = {");
+    let begins = include_str!("../roblox/begins.txt").lines();
+    for line in begins.filter_map(|l| l.strip_prefix(AUTHORITY)) {
+        let (name, value) = line.split_once(" = ").expect("a property and its value");
+        out.push_str(&format!(" [{name:?}] = {value:?},"));
+    }
+    out.push_str(" },\n");
     out
 }
 
@@ -714,6 +749,9 @@ pub fn data(module: &str) -> String {
         ("DataStoreService", "DataStore"),
         ("DataStoreService", "OrderedDataStore"),
         ("DataStoreService", "DataStoreKeyInfo"),
+        ("DataStoreService", "DataStorePages"),
+        ("GuiService", "ScreenshotHud"),
+        ("Stats", "StatsItem"),
         ("TextChatService", "ChatWindowConfiguration"),
         ("TextChatService", "ChatInputBarConfiguration"),
         ("TextChatService", "BubbleChatConfiguration"),
@@ -950,7 +988,10 @@ pub fn ask_file(text: &str, luau: &Path) -> Result<String, String> {
     } else {
         "true"
     };
-    run_file_using(text, &format!("rivet_s.asking = {how} "), "", &[], luau)
+    // `--!authority server`: as in a game whose `rivet.toml` asks for Server Authority.
+    let authority = text.contains("--!authority server");
+    let head = format!("rivet_s.asking, rivet_s.authority = {how}, {authority} ");
+    run_file_using(text, &head, "", &[], luau)
 }
 
 /// `run_file`, with Luau that runs before the task (`head`), the names of
