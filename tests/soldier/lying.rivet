@@ -1,5 +1,5 @@
 use rivet.boxes.{Boxes}
-use rivet.figure.{Drawn, Pose, draw_body, shot_by}
+use rivet.figure.{Drawn, Pose, draw_body, shot_by, struck_by}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
 use rivet.rifle.{Gun, Handling}
@@ -12,6 +12,7 @@ let how = Handling(
     gun: Gun(lying_move: Vector3(-0.1, 0.1, 0.05)),
 )
 
+let HIPS = 1
 let CHEST = 3
 let HEAD = 5
 let ELBOWS = [8, 12]
@@ -187,4 +188,49 @@ test("who lies down with his back to a wall draws the legs up before it, and no 
     -- In metres. A foot leapt by 28 centimetres from one frame to the next, and was half a metre in the wall.
     expect(most < 0.11)
     expect(deep < 0.05)
+}
+
+test("who is hit while lying sinks down behind the gun, from wherever it comes, and nothing humps up") {
+    for way in [Vector3.zAxis, -Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis] {
+        for number in [1, 2] {
+            let near = Person(body: Walker(crouch: 1, prone: 1))
+            near.arms.grip = .Ready
+            near.arms.aims = true
+            let figure = Drawn()
+            let ground = Boxes(ground: "grass", stops: |_| true)
+            let draw = || draw_body(figure, Stance(feet: Vector3.zero, near: near, how: how), ground, 1 / 60)
+            var pose = Pose()
+
+            for _ in 1..60 {
+                pose = draw()
+            }
+
+            let first = pose
+            let was = [HIPS, CHEST, HEAD].map(|joint| first.joints[joint].Position.Y / METRE)
+            var (up, low, head) = (0.0, 9.0, 9.0)
+            struck_by(figure, way, number)
+
+            for _ in 1..240 {
+                pose = draw()
+
+                for (i, joint) in [HIPS, CHEST, HEAD].enumerate() {
+                    up = math.max(up, pose.joints[joint].Position.Y / METRE - was[i])
+                }
+
+                head = math.min(head, pose.joints[HEAD].Position.Y / METRE - was[3])
+
+                for joint in [HEAD, 8, 12] {
+                    low = math.min(low, pose.joints[joint].Position.Y / METRE)
+                }
+
+                low = math.min(low, (pose.gun * how.gun.muzzle).Y / METRE)
+            }
+
+            -- In metres: the back humped up by 0.3 before.
+            expect(up < 0.05)
+            expect(head < -0.08)
+            expect(low > 0.02)
+            expect((pose.joints[HEAD].Position - first.joints[HEAD].Position).Magnitude < 0.02 * METRE)
+        }
+    }
 }
