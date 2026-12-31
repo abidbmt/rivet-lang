@@ -212,6 +212,15 @@ let SWINGS = 0.24
 -- How many more strides the feet make on stairs, for each of the body's.
 let MORE = 0.7
 
+-- Who leans into the rifle has more of himself ahead of his hips than behind them. So the feet come down further ahead under
+-- him when he steps to a side or backwards, in studs, or he would topple over his toes.
+let UNDER_ASIDE = 0.5
+let UNDER_BACKWARDS = 0.25
+
+pub fn further_ahead(body: Stance, aside: number, backs: number) -> number {
+    if body.how.by_hand { UNDER_ASIDE * aside + UNDER_BACKWARDS * backs * (1 - aside) } else { 0 }
+}
+
 -- Hips that turn faster than this turn him round.
 let ROUND = 1.5
 
@@ -621,6 +630,14 @@ let FOOT_ROLLS = 9
 
 -- How much further to a side both feet come down, in studs: his weight is over them on the average, or he would tip over.
 let SIDE_AHEAD = 0.1
+
+-- In small steps to a side one foot leads and the other follows, by as much as one step goes to the side: how much further on
+-- his way a foot comes down, in studs, which goes `across` to the right.
+pub fn leads_by(across: number, side: number, each: number, wide: number, small: number) -> number {
+    let leads = math.clamp((each / 2 * math.abs(across) + CLOSES - 2 * wide) / math.max(2 * math.abs(across), 0.1), 0, SHUFFLES)
+    side * math.sign(across) * leads * small + math.abs(across) * SIDE_AHEAD
+}
+
 let FOOT_TURNS_FASTER = 220
 let FOOT_LIFTS = 2.4 * METRE
 let FOOT_LIFTS_FASTER = 45 * METRE
@@ -909,14 +926,11 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
             let goes = velocity + feet.gains * math.min(in_time + 0.1, 0.25)
             let way = goes / math.max(goes.Magnitude, velocity.Magnitude)
             let wide = math.lerp(0.3, 0.42, down)
-            let beside = turn * Vector3(foot.side * wide, 0, 0.05)
+            let beside = turn * Vector3(foot.side * wide, 0, 0.05 - further_ahead(body, aside, foot.backs))
             let gone = goes_on(feet, if round { in_time } else { math.min(in_time - lands_at, 0.5) }, brakes and body.rest == nil and speed > 0.5)
             let ahead = body.feet + feet.under * (1 - 0.45 * down) + gone + way * (share * each * lands_ahead(runs, foot.backs) + foot.stairs * (if foot.from.Y > foot.to.Y { 0.2 } else { 0.3 }))
 
-            -- In small steps to a side one foot leads and the other follows, by as much as one step goes to the side.
-            let across = way.Dot(turn.RightVector)
-            let leads = math.clamp((each / 2 * math.abs(across) + CLOSES - 2 * wide) / math.max(2 * math.abs(across), 0.1), 0, SHUFFLES)
-            let leads = way * (foot.side * math.sign(across) * leads * shuffles(speed, down) + math.abs(across) * SIDE_AHEAD)
+            let leads = way * leads_by(way.Dot(turn.RightVector), foot.side, each, wide, shuffles(speed, down))
 
             -- Never across the other foot, turning or in small steps, or the legs would cross.
             let between = (ahead + beside + leads - other.print.Position).Dot(turn.RightVector) * foot.side
