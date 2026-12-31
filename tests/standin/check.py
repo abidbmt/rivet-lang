@@ -44,7 +44,7 @@ HEADED = [
     "wakes", "instances", "tweens", "library", "values", "letters", "pivots", "screens", "services", "odd", "clones",
     "clocks", "chance", "daily", "shops", "turns", "fights", "numbers", "kinds", "nearest", "rigs", "ends", "places",
     "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "turned", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
-    "canvas", "ordered", "hid", "together",
+    "canvas", "ordered", "hid", "together", "cars",
 ]
 OR_SAYS_SO += HEADED
 if twice := {n for n in OR_SAYS_SO + PROBES if (OR_SAYS_SO + PROBES).count(n) > 1}:
