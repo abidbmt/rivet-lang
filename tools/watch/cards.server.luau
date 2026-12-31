@@ -100,11 +100,25 @@ for n, middle in { [104] = Vector3.new(0, 0, 0), [105] = Vector3.new(-512, 0, 25
 		end, stripes)
 	end
 end
--- The stone alone, over the whole picture, and once laid plainly.
-for n, middle in { [112] = Vector3.new(0, 0, 0), [113] = Vector3.new(128, 0, 0), [114] = Vector3.new(-512, 0, 256), [115] = Vector3.new(-388, 64, 420), [116] = Vector3.new(0, 0, 192) } do
+-- The stone alone, over the whole picture, seen from high up. The first lies where the farm's pictures see the ground, the second
+-- where the evening's do, the third is the farm's and all round it, the fourth has eight steps, each a cell higher than the one
+-- before, and the last is laid plainly.
+local function steps(x: number): number
+	return 4 * math.clamp(x // 40 + 4, 0, 7)
+end
+for n, one in {
+	[112] = { Vector3.new(0, 0, 64), 164, 96 },
+	[113] = { Vector3.new(-2448, 0, 124), 84, 48 },
+	[114] = { Vector3.new(0, 0, 64), 164, 96 },
+	[115] = { Vector3.new(-1000, 64, 420), 84, 48 },
+	[116] = { Vector3.new(512, 0, 64), 24, 16 },
+} :: { [number]: any } do
 	if ONLY[n] then
-		ground(middle, 24, 16, 4, function()
-			return 0
+		if n < 115 and (ONLY[55] or ONLY[56] or ONLY[57] or ONLY[104] or ONLY[105] or ONLY[106]) then
+			warn(`STILL WRONG card {n} lies on the same ground as an older one: build a place for each`)
+		end
+		ground(one[1], one[2], one[3], if n == 115 then 11 else 4, function(x)
+			return if n == 115 then steps(x) else 0
 		end, function()
 			return if n == 116 then 55 else 53
 		end)
