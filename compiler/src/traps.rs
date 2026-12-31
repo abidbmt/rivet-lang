@@ -292,13 +292,12 @@ pub fn in_place(dir: &Path, luau: &Path, patience: Duration) -> Option<Vec<Strin
     let level = crate::Level::O1;
     let only = Some("what rivet place looks at");
     left()?;
-    let mut plan = crate::plan_tests_of(&file, level, false, only).ok()??;
+    let mut plan = crate::played_tests(&file, level, only).ok()??;
     plan.keep(dir).ok()?;
     let (module, names) = plan.roblox.as_ref()?;
     left()?;
-    let client = crate::compile_test_sides(&file, level).ok()?.client;
     let sides = crate::standin::Sides {
-        client: client.as_ref(),
+        client: plan.client.as_ref(),
         patience: Some(left()?),
         ..Default::default()
     };

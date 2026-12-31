@@ -213,6 +213,24 @@ fn coverage_counts_the_players_side() {
     assert!(said.contains("\ncoverage: 3 of 3 lines ran"), "{said}");
 }
 
+/// One test alone, or with its lines counted, packs what it sends as both
+/// sides read it: its server and its players come from one compile.
+#[test]
+fn one_test_alone_passes_as_it_does_among_all() {
+    let program = "tests/players/right/packed.rivet";
+    for args in [
+        &["--only", "near"][..],
+        &["--only", "farther"],
+        &["--coverage"],
+    ] {
+        let (passed, said) = rivet_test(args, program);
+        assert!(passed, "{args:?}: {said}");
+        // `twice` ran, and so did its line.
+        let all = "on the players' sides, coverage: 8 of 8 lines ran";
+        assert!(args.len() == 2 || said.contains(all), "{said}");
+    }
+}
+
 #[test]
 fn a_network_is_a_ping_and_a_loss() {
     for (args, why) in [

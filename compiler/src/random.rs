@@ -1317,7 +1317,7 @@ pub fn run(
             .or_default()
             .push_str("\ntest(\"rivet:here\") {\n    print(\"{Players.GetPlayers().len()}\")\n}\n");
         let new = with_text(file, &more);
-        let diags = match crate::plan_tests(&new, level, false) {
+        let diags = match crate::played_tests(&new, level, None) {
             Ok(Some(plan)) => break (new, plan),
             Ok(None) => return Err("the game has nothing to play".into()),
             Err(diags) => diags,
@@ -1370,9 +1370,7 @@ pub fn run(
         plan.keep(dir)?;
     }
     let (module, _) = plan.roblox.as_ref().ok_or("the game has nothing to play")?;
-    let client = crate::compile_test_sides(&played_file, level)
-        .map_err(|d| crate::diag::render_all(&d, &played_file))?
-        .client;
+    let client = &plan.client;
     let built = Built::new(module, client.as_ref(), luau, "")?;
     let game_name = game.map_or(file.name.clone(), |g| g.display().to_string());
     if run.minutes.is_some() {
@@ -2200,7 +2198,7 @@ fn fails_too(
         text.insert_str(end, "\n    await task.wait(3)");
     }
     let new = with_text(file, &HashMap::from([(part, format!("\n{text}"))]));
-    let Ok(Some(mut plan)) = crate::plan_tests(&new, level, false) else {
+    let Ok(Some(mut plan)) = crate::played_tests(&new, level, None) else {
         return false;
     };
     if let Some(dir) = game
@@ -2214,11 +2212,8 @@ fn fails_too(
     let Some(i) = names.iter().position(|n| n.starts_with("random play ")) else {
         return false;
     };
-    let Ok(sides) = crate::compile_test_sides(&new, level) else {
-        return false;
-    };
     let sides = crate::standin::Sides {
-        client: sides.client.as_ref(),
+        client: plan.client.as_ref(),
         network: crate::standin::Network {
             ping: short.ping,
             loss: short.loss,

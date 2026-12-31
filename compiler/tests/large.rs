@@ -77,7 +77,7 @@ fn holds(name: &str, files: &[(String, String)], tests: usize) {
             });
         }
         s.spawn(|| {
-            let plan = rivet::plan_tests(&file, Level::O1, false)
+            let plan = rivet::played_tests(&file, Level::O1, None)
                 .unwrap_or_else(|d| refused(d))
                 .expect("it has tests");
             let mut said = Vec::new();
@@ -85,12 +85,8 @@ fn holds(name: &str, files: &[(String, String)], tests: usize) {
                 said.extend(rivet::tests::run(module, &luau_binary()).unwrap());
             }
             if let Some((module, names)) = &plan.roblox {
-                let client = rivet::compile_test_sides(&file, Level::O1)
-                    .ok()
-                    .unwrap()
-                    .client;
                 let sides = rivet::standin::Sides {
-                    client: client.as_ref(),
+                    client: plan.client.as_ref(),
                     ..Default::default()
                 };
                 let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());

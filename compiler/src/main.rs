@@ -1160,18 +1160,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             };
             Ok(shown.into_iter().map(outcome).collect())
         };
-        // The stories, the tests and the players' side are each written for
-        // themselves, side by side: one test of a big game waited for all three.
-        let (stories, plan, client) = std::thread::scope(|s| {
+        // The stories are written and shown beside the tests: one test of a big
+        // game waited for them.
+        let (stories, plan) = std::thread::scope(|s| {
             let stories = s.spawn(show_stories);
-            let client = s.spawn(|| checked.sides(level, false).map(|s| s.client));
             let plan = checked.tests(level, coverage, only);
-            let ended = "the compiler doesn't panic";
-            (
-                stories.join().expect(ended),
-                plan,
-                client.join().expect(ended),
-            )
+            (stories.join().expect("the compiler doesn't panic"), plan)
         });
         let stories = stories?;
         let Some(mut plan) = plan.map_err(|d| rivet::diag::render_all(&d, &f))? else {
@@ -1231,9 +1225,8 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         let on = match &plan.roblox {
             Some((module, names)) => {
                 // Each player who joins has the client's program running too.
-                let client = client.map_err(|d| rivet::diag::render_all(&d, &f))?;
                 let sides = rivet::standin::Sides {
-                    client: client.as_ref(),
+                    client: plan.client.as_ref(),
                     network: run.network,
                     coverage,
                     ..Default::default()
@@ -1263,7 +1256,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     (stand_in, real)
                 });
                 let (stand_in, counted) = stand_in?;
-                side_lines = counted.client.zip(client.map(|c| c.map));
+                side_lines = counted.client.zip(plan.client.as_ref().map(|c| &c.map));
                 // Lines are the program's in both, so they are one count.
                 lines = match (lines, counted.server) {
                     (Some(a), Some(b)) => Some(a.with(b)),
@@ -1348,7 +1341,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         if let Some((lines, map)) = side_lines {
             print!(
                 "on the players' sides, {}",
-                rivet::tests::coverage_report(&lines, &f, &map)
+                rivet::tests::coverage_report(&lines, &f, map)
             );
         }
         Ok(outcomes.iter().all(|o| o.passed))
