@@ -444,7 +444,7 @@ the bag of someone who has everything
       Frame  size {1, -52}, {0, 44}
         TextLabel  text "What you carry"  size {1, 0}, {0, 0}
       TextButton  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
-      ScrollingFrame  at {0, 0}, {0, 52}  size {0.45, -10}, {1, -52}
+      ScrollingFrame  at {0, 0}, {0, 54}  size {0.45, -10}, {1, -54}
         UIListLayout
         UIPadding
         TextLabel  text "Found in this visit"  size {1, 0}, {0, 0}
@@ -473,7 +473,7 @@ the bag of someone who has everything
           UIPadding
         TextButton  text "Walker's ring"  size {1, 0}, {0, 34}
           UIPadding
-      ScrollingFrame  at {0.45, 10}, {0, 52}  size {0.55, -10}, {1, -52}
+      ScrollingFrame  at {0.45, 10}, {0, 54}  size {0.55, -10}, {1, -54}
         UIListLayout
         UIPadding
         TextLabel  text "Whetted edge"  size {1, 0}, {0, 0}
@@ -492,10 +492,10 @@ an empty bag
       Frame  size {1, -52}, {0, 44}
         TextLabel  text "What you carry"  size {1, 0}, {0, 0}
       TextButton  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
-      ScrollingFrame  at {0, 0}, {0, 52}  size {0.45, -10}, {1, -52}
+      ScrollingFrame  at {0, 0}, {0, 54}  size {0.45, -10}, {1, -54}
         UIListLayout
         UIPadding
-      ScrollingFrame  at {0.45, 10}, {0, 52}  size {0.55, -10}, {1, -52}
+      ScrollingFrame  at {0.45, 10}, {0, 54}  size {0.55, -10}, {1, -54}
         UIListLayout
         UIPadding
         TextLabel  text "You carry nothing yet. A chest at the end of a crypt mends that."  size {1, 0}, {0, 0}

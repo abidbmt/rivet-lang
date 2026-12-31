@@ -48,6 +48,7 @@ the map of an officer
       TextButton  text "Fold it"  at {1, 0}, {0, 0}  size {0, 0}, {0, 34}
         UICorner
         UIPadding
+        UISizeConstraint
       Frame  size {1, -140}, {0, 66}
         TextLabel  text "Rasmus Zeller, officer, Heron. It is 19:00. By what you see, you stand at the mill by the stream."  size {1, 0}, {0, 0}
       Frame  at {0.5, 0}, {0, 72}  size {1, 0}, {1, -270}
@@ -84,66 +85,85 @@ the map of an officer
             TextButton  text "Fox"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "Heron"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "Badger"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "Owl"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
           Frame  size {1, 0}, {0, 0}
             UIListLayout
             TextButton  text "Go there"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "Hold this"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "5 min"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "10 min"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "15 min"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "30 min"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
             TextButton  text "Send"  size {0, 0}, {0, 34}
               UICorner
               UIPadding
+              UISizeConstraint
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextButton  text "Mark enemy"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Mark meeting"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Mark danger"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Rub out"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextButton  text "Be officer"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be squad leader"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be medic"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be rifleman"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
 
   small  computer: "Heron: there by 19:20 ?" is 17 high, too small to read there
   small  computer: "× enemy" is 16 high, too small to read there
@@ -163,6 +183,7 @@ the map of a leader
       TextButton  text "Fold it"  at {1, 0}, {0, 0}  size {0, 0}, {0, 34}
         UICorner
         UIPadding
+        UISizeConstraint
       Frame  size {1, -140}, {0, 66}
         TextLabel  text "Rasmus Zeller, squad leader, Heron. It is 19:00. By what you see, you stand at the mill by the stream."  size {1, 0}, {0, 0}
       Frame  at {0.5, 0}, {0, 72}  size {1, 0}, {1, -270}
@@ -197,49 +218,63 @@ the map of a leader
           TextButton  text "Understood"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Radio: we are here"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Radio: enemy here"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Radio: this is ours"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Radio: we need a medic here"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Radio: our leader is down, what do we do?"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextButton  text "Mark enemy"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Mark meeting"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Mark danger"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Rub out"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextButton  text "Be officer"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be squad leader"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be medic"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be rifleman"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
 
   small  computer: "Heron: there by 19:20 ?" is 17 high, too small to read there
   small  computer: "× enemy" is 16 high, too small to read there
@@ -259,6 +294,7 @@ the map of a rifleman
       TextButton  text "Fold it"  at {1, 0}, {0, 0}  size {0, 0}, {0, 34}
         UICorner
         UIPadding
+        UISizeConstraint
       Frame  size {1, -140}, {0, 66}
         TextLabel  text "Rasmus Zeller, rifleman, Heron. It is 19:00. By what you see, you stand at the mill by the stream."  size {1, 0}, {0, 0}
       Frame  at {0.5, 0}, {0, 72}  size {1, 0}, {1, -270}
@@ -293,29 +329,37 @@ the map of a rifleman
           TextButton  text "Mark enemy"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Mark meeting"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Mark danger"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Rub out"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextButton  text "Be officer"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be squad leader"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be medic"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
           TextButton  text "Be rifleman"  size {0, 0}, {0, 34}
             UICorner
             UIPadding
+            UISizeConstraint
 
   small  computer: "Heron: there by 19:20 ?" is 17 high, too small to read there
   small  computer: "× enemy" is 16 high, too small to read there

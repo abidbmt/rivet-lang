@@ -211,9 +211,8 @@ end
 
 local part = make("Part", { Anchored = true }, workspace)
 for _, font in FONTS do
-	game:GetService("TextService"):GetTextBoundsAsync(make("GetTextBoundsParams", { Text = "a", Size = 20, Width = 1000, Font = Font.fromEnum(font) }, nil))
+	loaded(font)
 end
-task.wait(0.5)
 local screens = {}
 for i = 1, RIVET_TREES do
 	local size = one_of(SIZE)
@@ -269,7 +268,7 @@ for _, s in screens do
 			local at = laid.at[x]
 			local p, a = x.AbsolutePosition, x.AbsoluteSize
 			count += 1
-			if math.max(math.abs(p.X - at.x), math.abs(p.Y - at.y), math.abs(a.X - at.w), math.abs(a.Y - at.h)) > 4 then
+			if math.max(math.abs(p.X - at.x), math.abs(p.Y - at.y), math.abs(a.X - at.w), math.abs(a.Y - at.h)) > 0.1 then
 				wrong += 1
 				if not any then
 					by_kind[kinds[x]] = (by_kind[kinds[x]] or 0) + 1

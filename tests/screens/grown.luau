@@ -237,6 +237,16 @@ for _, axis in { "Y", "X" } do
 		end
 	end
 end
+-- Rows that fit to the dot, as `1/3, -8` with a gap of 12 does, in rooms of all widths.
+for _ = 1, 60 do
+	local n, gap, room = roll:NextInteger(2, 9), roll:NextInteger(1, 4), roll:NextInteger(100, 900)
+	compare(`{n} beside each other in {room}, each {gap * (n - 1)} narrower than its share, gap {gap * n}`, frame(box(), UDim2.fromOffset(room, room)), function(a)
+		list(a, 0, { Wraps = true, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, gap * n) })
+		for _ = 1, n do
+			frame(a, UDim2.new(1 / n, -gap * (n - 1), 0, 7))
+		end
+	end)
+end
 -- Lists that scroll and keep their size, with shares in them.
 for _, axis in { "Y", "X" } do
 	along = axis

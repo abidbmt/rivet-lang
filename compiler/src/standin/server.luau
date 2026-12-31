@@ -52,7 +52,7 @@ local touched = nil
 
 local own_source = debug.info(1, "s")
 local own_sources = { [own_source] = true }
-for _, name in { "near", "screen", "shown", "limits", "letters" } do
+for _, name in { "near", "screen", "shown", "limits", "letters", "marks" } do
 	own_sources[(string.gsub(own_source, "server", name))] = true
 end
 
@@ -3319,7 +3319,7 @@ S.IN_TEXT = { TextBounds = true, TextFits = true }
 S.NOT_LAID = { TextFits = false, AbsoluteRotation = 0 }
 local layout = nil
 function S.layout()
-	layout = layout or require("./screen")(S, require("./letters"))
+	layout = layout or require("./screen")(S, require("./letters"), function() return require("./marks") end)
 	return layout
 end
 local function laid_out(root, side, asked: boolean?)
@@ -3471,10 +3471,16 @@ local function laid(i, r, key: string)
 		elseif key == "TextBounds" then
 			if at.said.cut then
 				gap("can't say the `TextBounds` of a text that its `TextTruncate` cuts off")
+			elseif at.said.unsure then
+				gap(layout.how_wide(at.said.unsure))
 			end
 			return Vector2.new(at.said.wide, at.said.high)
 		end
-		return at.said.wide <= at.said.room_w + 0.5 and at.said.high <= at.said.room_h + 0.5 and (at.said.left_out or 0) == 0
+		local fits = layout.fits(at.said)
+		if fits == nil then
+			gap(layout.how_wide(at.said.unsure))
+		end
+		return fits
 	end
 	return Vector2.new(at.w, at.h)
 end
@@ -7949,8 +7955,10 @@ S.story_shown = function(root)
 			before[x][f.kind] = true
 		end
 		print(`--rivet-screen--\n{if hard then "hard" else "plain"}`)
-		for _, what in at.unsure do
-			print(`unsure\t{what}`)
+		for _, list in { at.unsure, at.doubts } do
+			for _, what in list do
+				print(`unsure\t{what}`)
+			end
 		end
 		for _, line in shown.said(found) do
 			print(`{if line.kind == "covered" then "covered" elseif line.soft then "soft" else "fault"}\t{line.text}{if line.more > 0 then ` ({line.more} more like it)` else ""}`)

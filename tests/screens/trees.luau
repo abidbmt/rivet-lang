@@ -142,11 +142,8 @@ end
 
 local part = make("Part", { Anchored = true }, workspace)
 for _, font in FONTS do
-	local params = Instance.new("GetTextBoundsParams")
-	params.Text, params.Size, params.Width, params.Font = "a", 20, 1000, Font.fromEnum(font)
-	game:GetService("TextService"):GetTextBoundsAsync(params)
+	loaded(font)
 end
-task.wait(0.5)
 
 local SIZE = Vector2.new(844, 390)
 local trees = {}
@@ -184,7 +181,7 @@ for i, gui in trees do
 			local up = laid.at[x.Parent] or laid.folds[x.Parent]
 			local is, here = (x :: any).AbsoluteContentSize, up.content
 			layouts += 1
-			if here == nil or math.abs(is.X - here.X) > 4 or math.abs(is.Y - here.Y) > 4 then
+			if here == nil or math.abs(is.X - here.X) > 0.1 or math.abs(is.Y - here.Y) > 0.1 then
 				off_layouts += 1
 				if #bad < 4 then
 					table.insert(bad, `{path(x)}: its content: Roblox {is.X // 0.1 / 10}x{is.Y // 0.1 / 10}, here {here and here.X}x{here and here.Y}`)
@@ -205,7 +202,7 @@ for i, gui in trees do
 			if not x.Visible and laid.at[x] ~= nil and laid.at[x].lost == "place" then
 				local is, here = x.AbsoluteSize, laid.at[x]
 				hiddens += 1
-				if math.abs(is.X - here.w) > 4 or math.abs(is.Y - here.h) > 4 then
+				if math.abs(is.X - here.w) > 0.1 or math.abs(is.Y - here.h) > 0.1 then
 					off_hiddens += 1
 					table.insert(bad, `{path(x)}: hidden: Roblox {is.X // 0.1 / 10}x{is.Y // 0.1 / 10}, here {here.w // 0.1 / 10}x{here.h // 0.1 / 10}`)
 				end
@@ -216,15 +213,14 @@ for i, gui in trees do
 		objects += 1
 		local p, s = x.AbsolutePosition, x.AbsoluteSize
 		local far = math.max(math.abs(p.X - at.x), math.abs(p.Y - at.y), math.abs(s.X - at.w), math.abs(s.Y - at.h))
-		-- What hangs on a width of text is a pixel or two off now and then: letters that stand beside certain others move.
-		if far > 4 then
+		if far > 0.1 then
 			wrong += 1
 			table.insert(bad, `{path(x)}: Roblox {p.X // 0.1 / 10},{p.Y // 0.1 / 10} {s.X // 0.1 / 10}x{s.Y // 0.1 / 10}, here {at.x // 0.1 / 10},{at.y // 0.1 / 10} {at.w // 0.1 / 10}x{at.h // 0.1 / 10}`)
 		end
 		if at.said ~= nil then
 			texts += 1
 			local b = x.TextBounds
-			if math.abs(b.Y - at.said.high) > 2 or math.abs(b.X - at.said.wide) > math.max(6, b.X * 0.05) then
+			if math.abs(b.Y - at.said.high) > 0.01 or math.abs(b.X - at.said.wide) > 0.01 then
 				off_texts += 1
 				if #bad < 4 then
 					table.insert(bad, `{path(x)} text: Roblox {b.X}x{b.Y}, here {at.said.wide}x{at.said.high} (size {x.TextSize} in {s.X}x{s.Y}, wraps {x.TextWrapped} scaled {x.TextScaled})`)
