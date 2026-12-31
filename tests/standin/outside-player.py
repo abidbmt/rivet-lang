@@ -26,11 +26,10 @@ import signal
 import subprocess
 import sys
 
+import outside
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-# `outside.py` runs itself when it is read, so its last line is left out.
-with open(os.path.join(HERE, "outside.py"), encoding="utf-8") as f:
-    SERVER = {"__file__": os.path.join(HERE, "outside.py"), "__name__": "outside"}
-    exec(compile(f.read().replace("\nmain()\n", "\n"), "outside.py", "exec"), SERVER)
+SERVER = vars(outside)
 SAYS_SO, GAP, FROM, lines = (SERVER[name] for name in ("SAYS_SO", "GAP", "FROM", "lines"))
 HOME = os.path.join(FROM, "tools/parity")
 RIVET = os.environ.get("RIVET", "rivet")
@@ -83,6 +82,10 @@ def template(folder):
     assert text.count("task.wait(7.125)") == 1 and text.count(start) == 1
     text = text.replace("task.wait(7.125)", WAITS)
     text = text.replace(start, start + 'rivet_s.asking = "aloud" rivet_s.machine = { screen = { 1920, 1080 } } ')
+    # An error of one thread ends a test of ours. On Roblox the file goes on, and so it does here.
+    ends = "\tif rivet_failed == nil then\n\t\trivet_failed = message\n\tend\n"
+    assert text.count(ends) == 1
+    text = text.replace(ends, "")
     with open(task, "w") as f:
         f.write(text)
     os.remove(os.path.join(folder, "side/data.luau"))
@@ -185,7 +188,7 @@ def main():
             text = f.read()
         whose, theirs = source(text), lines(text)
         ours = [re.sub(r"^\[error\] \./client\.luau:", "[error] ./task.luau:", line) for line in answers[name] if line not in ("--done--",)]
-        count, wrong = SERVER["compare"](theirs, ours)
+        count, wrong = SERVER["compare"](theirs, ours, SERVER["left_out"](text))
         total[whose] += count
         begun = {}
         gap = next((k for k, line in enumerate(ours) if line.startswith(GAP)), len(ours))
