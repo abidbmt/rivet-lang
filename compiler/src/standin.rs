@@ -728,8 +728,12 @@ pub fn data(module: &str) -> String {
     }
     // A few names have a `_` in them. Most of a large game's million words are the same few thousand, so they are sorted
     // only once they are told apart.
-    let mut words: HashSet<&str> = module.split(|c: char| !c.is_ascii_alphanumeric()).collect();
-    words.extend(module.split(|c: char| !c.is_ascii_alphanumeric() && c != '_'));
+    let mut words: crate::fast::HashSet<&str> = Default::default();
+    for word in module.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+        if words.insert(word) && word.contains('_') {
+            words.extend(word.split('_'));
+        }
+    }
     let words: BTreeSet<&str> = words.into_iter().collect();
     // A service, whichever way it is named: `game.Chat`, or one name in a list. And all of them for whoever looks through
     // `game`.
