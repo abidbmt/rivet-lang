@@ -133,7 +133,9 @@ class Drawing:
         open(record, "w").close()
         self.out = out
         self.run = subprocess.Popen([program(), record + ".files", record, out, *map(str, size)],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, "LOOK_COUNT": "1"})
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, "LOOK_COUNT": "1"},
+                                    # The game goes first: it runs on one core, and until its first picture nothing else can go on.
+                                    preexec_fn=lambda: os.nice(10))
 
     def end(self):
         """The game is over. What was drawn: [{n, t, light, spread}], and what is missing in it."""
