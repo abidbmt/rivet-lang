@@ -18,8 +18,11 @@ Read this before you try a way to find something out, and add yours when it fail
 | The same | By its mass | Parts of one size and different weight went alike | Impossible | 0.753, 2026-12-31 | The same |
 | The last digit of a falling part's speed | `speed + gravity * time` | Half of the parts were off by one last digit | Impossible | 0.753, 2026-12-31 | By way of the force: mass times gravity, times the time, times one over the mass, each rounded |
 | Where a part is when its pace changes within a step | Moving it by the time that passed | A third of the runs were off by a last digit | Impossible | 0.753, 2026-12-31 | Mixing the two places by the share of the time that passed |
+| Whether a part lands the same way twice | Two servers, their results side by side | They differ by studs, which looks like chance. They had begun on different ones of four steps | Impossible | 0.753, 2026-12-31 | Eight servers, sorted by the step they began on: with the same one, every bit is the same |
 | Whether our answers are Roblox's | Looking for each of Roblox's answers among ours | What came twice, in another order, or after the end passed | Impossible | 2026-12-31 | Every line counts in both directions, and `tests/standin/planted.py` plants faults |
 | What only a player's side can say | A server, or a task | It has no player's machine | Impossible | 0.753, 2026-12-31 | The recordings of others (`tests/standin/outside-player.py`), and the real app, which [tests/player](../tests/player/README.md) asks |
 | How long Roblox lets a script run that never ends | The stand-in's own run of the question | It takes longer than a run waits | Impossible | 2026-12-31 | Nothing yet |
 
 **A rule counts as found only on new data.** Fit it on some, then hold it to parts, seeds and settings that it has never seen, and say how many. What is read off the run itself, such as how many steps a frame took, is named beside the result. A rule that fits only nearly is called near, with its largest fault, and never the same.
+
+**"Roblox isn't repeatable" is a finding like any other.** Before it is said: eight runs, sorted by what each began with. A named cause that nobody has tried is not a cause yet.
