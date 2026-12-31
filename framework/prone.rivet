@@ -24,6 +24,11 @@ use rivet.walk.{Ground, ahead_of, right_of, shorter}
 
 -- How high the joints are over the ground they lie on, in studs.
 let HIPS_LIE = 0.46
+
+-- And how much higher for bodies that go by hand (`Handling.by_hand`): over the kit before their belly, which was in the
+-- ground.
+let OVER_KIT = 0.48
+let OVER_KIT_ON_ELBOWS = 0.36
 let KNEE_LIES = 0.27
 let ANKLE_LIES = 0.3
 
@@ -111,7 +116,8 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
 
     -- Each time that a knee is drawn up it lifts the hips on its own side.
     let lifts = HIPS_UP * METRE * (0.6 + 0.4 * math.cos(2 * phase - 0.6)) * on_elbows
-    let low = under(ground, body.feet + back, body.feet) + HIPS_AT.at(near.body.prone) + lifts
+    let kit = if body.how.by_hand { math.lerp(OVER_KIT, OVER_KIT_ON_ELBOWS, on_elbows) * math.clamp(near.body.prone * 2 - 1, 0, 1) } else { 0 }
+    let low = under(ground, body.feet + back, body.feet) + HIPS_AT.at(near.body.prone) + lifts + kit
     let neck = head * -HEAD_AT
     let tilt = math.asin(math.clamp((neck.Y - low) / BACK, -0.75, 0.75))
 
@@ -147,7 +153,7 @@ pub fn trunk[G: Ground](body: Stance, ground: G, head: CFrame, chest: CFrame, hi
     let over = BACK_OVER.at(near.body.prone)
     let sways = 0.12 * rolls
     let hips_roll = math.lerp(-0.14 * rolls, 0.24 * math.cos(phase - 0.3), on_elbows)
-    (chest.Rotation.Lerp(flat(swings * follows + sways, 0.25, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, -0.35, hips_roll), over))
+    (chest.Rotation.Lerp(flat(swings * follows + sways, 0.25, 0.16 * rolls), over), hips.Rotation.Lerp(flat(off * 0.12 - sways, if body.how.by_hand { -0.25 } else { -0.35 }, hips_roll), over))
 }
 
 -- A leg on the ground: the knee, the ankle and the foot. `from` is the foot's ankle on the knee.
