@@ -3,7 +3,7 @@ FAIL  too wide for a phone
     TextLabel  text "Everybody waits for the last two players"  at {0.5, -400}, {0, 100}  size {0, 800}, {0, 40}
 
   wrong  phone upright: "Everybody waits for the last two players" is cut off by the screen's left edge: 76 of its 511 pixels
-  wrong  phone with the largest text and longer words: "Eeveeryybody waaiits foor thhee laast tw..." is cut off by the screen's left edge: 86 of its 907 pixels
+  wrong  phone with the largest text and longer words: "Eeveeryybody waaiits foor thhee laast tw..." is cut off by the screen's left edge: 85 of its 906 pixels
   wrong  phone with the largest text and longer words: "Eeveeryybody waaiits foor thhee laast tw..." is under the touch button "Uuse"
 
 FAIL  words out of their box, and one on the other

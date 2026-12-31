@@ -7,14 +7,14 @@ Lays screens as somebody would write them (written.luau) and random ones
 (trees.luau) out on a real server, thousands of small ones with what grows and
 what scrolls (grown.luau) or what a list puts in order (ordered.luau), thousands
 of labels in six fonts (labels.luau) and of those that grow (texts.luau), 4,000
-texts of many languages in every font (words.luau) and 6,000 in boxes that may be
-narrower than their words (narrow.luau), by its engine and by
-compiler/src/standin/screen.luau, and lists where they differ, by as little as a
-pixel.
+texts of many languages in every font (words.luau), 6,000 in boxes that may be
+narrower than their words (narrow.luau) and 4,000 labels that grow against walls
+(walls.luau), by its engine and by compiler/src/standin/screen.luau, and lists
+where they differ, by as little as a pixel.
 Exits 1 when more than 2 written screens in 100 do, 7 objects of the random ones,
 0.5 small cases or lists, or 1 label or text of any other kind. On 2026-12-31, on
-Roblox 0.753, it was 0.3, 6.0, 0, 0, 0.2 (labels), 0 (that grow), 0.3 (languages)
-and 0.3 (narrow). Of the small cases 27 in 100 aren't known, of the lists 20, of
+Roblox 0.753, it was 0.3, 5.9, 0, 0, 0.2 (labels), 0 (that grow), 0.3 (languages),
+0.3 (narrow) and 0 (walls). Of the small cases 27 in 100 aren't known, of the lists 20, of
 the random screens 6, of the texts of many languages 6 and of the written screens
 none: why, `screen.luau` says (`unsure`).
 """
@@ -70,7 +70,8 @@ with concurrent.futures.ThreadPoolExecutor() as both:
     written = both.submit(laid_out, "written.luau", r"(\d+) of (\d+) screens, (\d+) not known")
     by_language = both.submit(laid_out, "words.luau", r"(\d+) texts of many languages, (\d+) otherwise")
     narrow = both.submit(laid_out, "narrow.luau", r"(\d+) texts in narrow boxes, (\d+) otherwise")
-for one in (by_chance, small, ordered, grown_texts, in_boxes, written, by_language, narrow):
+    walls = both.submit(laid_out, "walls.luau", r"(\d+) labels in small rooms, (\d+) otherwise")
+for one in (by_chance, small, ordered, grown_texts, in_boxes, written, by_language, narrow, walls):
     print(one.result()[0])
 objects, wrong, texts, off = by_chance.result()[1]
 cases, otherwise = small.result()[1]
@@ -80,13 +81,14 @@ lists, unordered = ordered.result()[1]
 growing, ungrown = grown_texts.result()[1]
 words, unread = by_language.result()[1]
 held, unheld = narrow.result()[1]
+walled, unwalled = walls.result()[1]
 sys.exit(
     1
     if wrong > objects * 0.07
     or off > texts * 0.06
     or otherwise > cases * 0.005
     or unordered > lists * 0.005
-    or max(unlike / labels, ungrown / growing, unread / words, unheld / held) > 0.01
+    or max(unlike / labels, ungrown / growing, unread / words, unheld / held, unwalled / walled) > 0.01
     or elsewhere + unknown > screens * 0.02
     else 0
 )

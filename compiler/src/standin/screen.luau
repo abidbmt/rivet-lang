@@ -593,12 +593,13 @@ return function(S, letters, read_letters: () -> any)
 		return `can't say how wide "{sign}" is on a player's screen`
 	end
 	-- Whether a text finds room, or nothing when that hangs on such a sign. Of a text that isn't wrapped only the width
-	-- counts, unless it is rich, and a rich one's box counts as whole pixels wide, rounded up (0.753, 2026-12-31).
+	-- counts, unless it is rich or grows, and a rich one's box counts as whole pixels wide, rounded up (0.753, 2026-12-31).
 	function M.fits(said): boolean?
 		local function does(one): boolean
 			local x = said.of
+			local both = x.RichText or x.TextWrapped or x.TextScaled or x.AutomaticSize ~= S.Enum.AutomaticSize.None
 			return one.wide <= (if x.RichText then math.ceil(said.room_w - A_HAIR) else said.room_w) + A_HAIR
-				and (one.high <= said.room_h + A_HAIR or not (x.RichText or x.TextWrapped or x.TextScaled))
+				and (one.high <= said.room_h + A_HAIR or not both)
 				and (one.left_out or 0) == 0
 		end
 		if said.unsure == nil then
@@ -803,7 +804,8 @@ return function(S, letters, read_letters: () -> any)
 				end
 				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, step = best * line_high, left_out = left_out, boxes = boxes }
 			end
-			local size = math.clamp(math.floor(f32(f32(x.TextSize + more_text) * f32(scale))), least, math.max(least, most))
+			local size = math.floor(f32(f32(x.TextSize + more_text) * f32(scale)))
+			size = if bound then math.clamp(size, least, math.max(least, most)) else size
 			-- Under a `UIScale` a rich text's is divided by it and taken times it again, in 32 bits: 52 at 1.31 is 51.99999, and
 			-- what is behind the point falls away (0.753, 2026-12-31).
 			size = math.max(1, math.floor((if x.RichText then f32(f32(size / f32(scale)) * f32(scale)) else size) * larger))
@@ -1078,7 +1080,7 @@ return function(S, letters, read_letters: () -> any)
 					inside = if in_cell then math.max(inside, need) else inside
 					by.w, by.at_w, by.item_w, by.grow_w = inside, inside, inside, inside
 					by.shape_w, by.shape_h = nil, nil
-					wide = if once_w or single then base_w else math.max(base_w, (content_of(x, inner, by)))
+					wide = if once_w or single then base_w else math.max(base_w, (content_of(x, inner, by, true)))
 				end
 				if auto_h then
 					local _, need = content_of(x, inner, by)
@@ -1091,7 +1093,7 @@ return function(S, letters, read_letters: () -> any)
 					by.h, by.at_h, by.item_h, by.grow_h = inside, inside, inside, inside
 					by.shape_w, by.shape_h = nil, nil
 					if not (once_h or single) then
-						_, need = content_of(x, inner, by)
+						_, need = content_of(x, inner, by, true)
 					end
 					high = if once_h or single then base_h else math.max(base_h, need)
 				end
@@ -1240,12 +1242,13 @@ return function(S, letters, read_letters: () -> any)
 		-- How much room what is in an object needs inside its padding. `by` has the room (`room_w`) and what the shares in it
 		-- are shares of: `w` for sizes and gaps, `at_w` for places, `item_w` for a list's items and a grid's cells, `grow_w` for
 		-- the size of what grows itself.
-		content_of = function(x, scale: number, by): (number, number)
+		content_of = function(x, scale: number, by, again: boolean?): (number, number)
 			local p = parts_of(x)
 			local need_w, need_h = 0, 0
-			if TEXT[x.ClassName] then
+			if TEXT[x.ClassName] and not again then
 				-- A wrapped text grows by the lines that find room, and always by one.
-				local said = text_in(x, by.room_w, by.room_h, scale)
+				local own = if p.UIScale then p.UIScale.Scale else 1
+				local said = text_in(x, if x.AutomaticSize == Enum.AutomaticSize.Y then by.room_w else by.room_w / own, by.room_h / own, scale)
 				need_w, need_h = said.wide, said.high
 				if said.unsure ~= nil and (x.AutomaticSize ~= Enum.AutomaticSize.Y or said.least.high ~= said.most.high) and not table.find(unsure, M.how_wide(said.unsure)) then
 					table.insert(unsure, M.how_wide(said.unsure))
@@ -1352,7 +1355,16 @@ return function(S, letters, read_letters: () -> any)
 			end
 			if TEXT[x.ClassName] then
 				local left, top, right, bottom = padding(x, w, h, scale)
-				local said = text_in(x, w - left - right, h - top - bottom, scale)
+				-- For its text one that grew has room up to the wall it grows to, or to its `MinSize`, though it may be larger: it
+				-- is broken there, and `TextFits` asks for that (0.753, 2026-12-31).
+				local room_w, room_h = w - left - right, h - top - bottom
+				if grew ~= nil then
+					local bound = parts_of(x).UISizeConstraint
+					local by = if bound == nil then Vector2.zero else bound.MinSize * scale
+					room_w = if grew.in_w ~= nil then math.max(grew.room_w or room_w, by.X) / larger else room_w
+					room_h = (if grew.in_h ~= nil then math.max(grew.room_h or room_h, by.Y) else room_h) / larger
+				end
+				local said = text_in(x, room_w, room_h, scale)
 				here.said = said
 				-- Nothing but spaces has no width, unless the label grows (0.753, 2026-12-31).
 				if x.AutomaticSize == Enum.AutomaticSize.None and not x.RichText and not x.TextScaled and string.find(x.Text, "^%s*[ \t]$") then
@@ -1364,15 +1376,8 @@ return function(S, letters, read_letters: () -> any)
 				said.y = py + top + if down == Enum.TextYAlignment.Top then 0 elseif down == Enum.TextYAlignment.Bottom then free_h else free_h / 2
 				said.side = if side == Enum.TextXAlignment.Left then 0 elseif side == Enum.TextXAlignment.Right then 1 else 0.5
 				said.box_w, said.box_h = w - left - right, h - top - bottom
-				said.room_w, said.room_h = said.box_w, said.box_h
-				said.cut = x.TextTruncate ~= Enum.TextTruncate.None and not x.TextScaled and (said.left_out > 0 or said.wide > said.room_w + 0.01)
-				-- For `TextFits` one that grew has room up to the wall it grows to, or to its `MinSize`, though it may be larger.
-				if grew ~= nil then
-					local bound = parts_of(x).UISizeConstraint
-					local by = if bound == nil then Vector2.zero else bound.MinSize * scale
-					said.room_w = if grew.in_w ~= nil then math.max(grew.room_w or said.room_w, by.X) else said.room_w
-					said.room_h = if grew.in_h ~= nil then math.max(grew.room_h or said.room_h, by.Y) else said.room_h
-				end
+				said.cut = x.TextTruncate ~= Enum.TextTruncate.None and not x.TextScaled and (said.left_out > 0 or said.wide > said.box_w + 0.01)
+				said.room_w, said.room_h = room_w, room_h
 				if M.fits(said) == nil and not table.find(doubts, M.how_wide(said.unsure)) then
 					table.insert(doubts, M.how_wide(said.unsure))
 				end
