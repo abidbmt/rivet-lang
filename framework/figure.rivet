@@ -1105,6 +1105,10 @@ struct ByHand {
     -- The speed that says which movement it is, in metres a second: from one to another it takes a moment.
     speed: number = 0
 
+    -- How far his weight tips him over, X ahead and Z to the right, in radians, and which way he went a frame ago.
+    tips: Spring = Spring()
+    went: Vector3 = Vector3.zero
+
     -- Of each foot: where it stands, and how far that is from where the movement has it.
     left: Stood = Stood()
     right: Stood = Stood()
@@ -1743,17 +1747,20 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     mine.legs += math.clamp(legs - mine.legs, if first { -1 } else { -dt / BY_HAND_IN }, if first { 1 } else { dt / BY_HAND_IN })
     mine.arms += math.clamp(arms - mine.arms, if first { -1 } else { -dt / ARMS_IN }, if first { 1 } else { dt / ARMS_IN })
 
-    if mine.legs <= 0 {
+    tip_over(mine, feet.way, hips, if climbs or first { 0 } else { 1 }, dt)
+    let tips = mine.tips.at * eased(mine.arms)
+
+    if mine.legs <= 0 and (climbs or tips.Magnitude < 0.004) {
         return
     }
 
     mine.speed = if first or mine.legs <= dt / BY_HAND_IN { speed } else { mine.speed + math.clamp(speed - mine.speed, -GOES_ALONG * dt, GOES_ALONG * dt) }
     let pose = figure.pose
-    let was = pose.joints
+    let was = tipped(pose.joints, tips * 0.6, hips, false)
     let stride = near.body.stride + feet.ahead
     let moment = pose_at(mine.speed, near.body.crouch, stride)
     let place = hips + Vector3(body.feet.X, figure.height, body.feet.Z)
-    let made = moment.placed(place)
+    let made = tipped(moment.placed(place), tips, hips, true)
 
     -- The head stays over the same place on the ground.
     let gap = hips.VectorToObjectSpace((was[5].Position - made[5].Position) * Vector3(1, 0, 1))
@@ -1797,6 +1804,45 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     }
 
     put_on(pose, joints, made, held)
+}
+
+-- What starts or stops him doesn't reach all of him at once: who gathers speed leans into it with his feet behind him, who
+-- brakes has them ahead and leans back, and then he swings through and comes to rest.
+let TIPS = 0.5                 -- how much of the lean that the push would need
+let TIPS_AT_MOST = 0.24        -- radians
+let TIPS_ANSWER = 11           -- radians a second
+let TIPS_DAMPING = 0.55
+let TIPS_DOWN = 0.3            -- how much lower he comes when he leans back, for each radian, in metres
+let FALLS_BY = 9.81            -- metres in a second, each second
+
+fn tip_over(mine: ByHand, way: Vector3, hips: CFrame, much: number, dt: number) {
+    let push = hips.VectorToObjectSpace((way - mine.went) / METRE / math.max(dt, 1e-3)) / FALLS_BY * (TIPS * much)
+    mine.went = way
+    let to = Vector3(-push.Z, 0, push.X)
+    mine.tips = settled(mine.tips, TIPS_ANSWER, TIPS_DAMPING, if to.Magnitude > TIPS_AT_MOST { to.Unit * TIPS_AT_MOST } else { to }, dt)
+}
+
+-- A body tipped about its head, which stays where it is and looks where it looked. The feet go along, or stay.
+fn tipped(joints: [CFrame], tips: Vector3, hips: CFrame, feet: bool) -> [CFrame] {
+    let turn = hips * CFrame.Angles(-tips.X, 0, -tips.Z) * hips.Inverse()
+    let head = joints[5].Position
+    let lower = Vector3(0, math.max(-tips.X, 0) * TIPS_DOWN * METRE, 0)
+
+    let out: [CFrame] = []
+
+    for (i, joint) in joints.enumerate() {
+        let at = head + turn * (joint.Position - head) - lower
+
+        out.push(if i == 5 {
+            joint - lower
+        } else if i == 16 or i == 17 or i > 19 {
+            if feet { joint + (at - joint.Position) * Vector3(1, 0, 1) } else { joint }
+        } else {
+            (turn * joint).Rotation + at
+        })
+    }
+
+    out
 }
 
 -- The joints of the rules with those of a movement over them: of the hips and legs `share`, of what is above them `held`.

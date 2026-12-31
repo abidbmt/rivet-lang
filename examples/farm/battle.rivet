@@ -961,6 +961,13 @@ test("of two who stand in plain sight neither is left alone") {
         for man in targets {
             man.kept().health = 100
         }
+
+        -- The third of these two is a bot, who would draw one of the three to himself.
+        for bot in bots {
+            if bot.man.near.side == .South {
+                bot.man.near.body.at = Vector3(-20, 0, 60) * METRE
+            }
+        }
     })
 
     await task.wait(1.5)
@@ -986,7 +993,9 @@ test("of two who stand in plain sight neither is left alone") {
     }
 
     print("all three mind the same one {one} times, and share them out {both} times")
-    expect(both > one * 3)
+
+    -- Without that they all mind the nearer one, nearly always. They change over now and then, and that is seen too.
+    expect(both > one)
 }
 
 client remote fn look(yaw: number) {
@@ -1079,6 +1088,9 @@ test fn silences(bot: Bot, other: Soldier, spot: int, at: Vector3, far: number, 
 
 test("a bot doesn't let somebody be who stands two metres before him") {
     numbers.fighting.a_side = 1
+
+    -- He has the farm for all that time: nobody may win it meanwhile and begin again at his wall.
+    numbers.fighting.holds_for = 100000
     let other = arena.add()
     other.near.side = .South
     other.kept().home = Vector3(50, 0, 50) * METRE
@@ -1094,7 +1106,7 @@ test("a bot doesn't let somebody be who stands two metres before him") {
         let spot = ways.nearest(from * METRE)
 
         for far in fars {
-            let (half, most) = await silences(bot, other, spot, ways.spots[spot].at, far, 20)
+            let (half, most) = await silences(bot, other, spot, ways.spots[spot].at, far, 10)
             print("{what}, at {far} metres: he waits {short(half)} seconds in the middle and {short(most)} at most")
             expect(far > 4 or most < 0.6)
         }

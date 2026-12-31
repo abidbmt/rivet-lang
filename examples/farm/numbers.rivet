@@ -127,6 +127,8 @@ pub synced var numbers = Numbers(
 
             -- Who runs with a rifle and a load brakes with a step, and is 1.2 metres further when he stands.
             run_stops_in: 0.65,
+            full_speed_in: 0.38,
+            stop_in: 0.3,
 
             -- On the knee with a straight back over the heel, as riflemen kneel. Going low stays as low as it was.
             crouch_down: 0.63,
