@@ -431,3 +431,26 @@ test("who halts from a run doesn't hang in the air before he brakes") {
     print("in the air for {most} frames of 60 in a second at most, as he brakes")
     expect(most <= 8)
 }
+
+test("on one knee, that knee is on the ground") {
+    for aims in [false, true] {
+        for looks in [0.0, 0.7, -0.7] {
+            let near = Person()
+            near.arms.grip = .Ready
+            near.arms.aims = aims
+            let figure = Drawn()
+            var knee = 0.0
+            var foot = 0.0
+
+            for i in 1..150 {
+                walk(near.body, ground, WalkHands(there: true, walk: Vector2.zero, aim: aims, crouch: i > 30, yaw: looks), how.walking, Limits())
+                let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+                knee = pose.joints[19].Position.Y / METRE
+                foot = (pose.joints[1].Position.Y - pose.joints[20].Position.Y) / METRE
+            }
+
+            print(string.format("aims %s, looks %.1f: the knee's joint is %.3f m up, the hips %.3f above the heel", if aims { "y" } else { "n" }, looks, knee, foot))
+            expect(knee > 0.055 and knee < 0.09)
+        }
+    }
+}
