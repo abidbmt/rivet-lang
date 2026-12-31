@@ -29,11 +29,12 @@ concurrency:
   cancel-in-progress: true
 
 # As in `tests`: nothing here reads the debug information. The compiler is built without optimizing it, in a third of the
-# time, since the tests here take only 20 seconds. `_CL_` tells Microsoft's compiler to build several files at once.
+# time, since the tests here take only 20 seconds. `_CL_` tells Microsoft's compiler to build several files at once, with
+# a `-` because Git's shell takes `/MP` for a path.
 env:
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_PROFILE_DEV_OPT_LEVEL: 0
-  _CL_: /MP
+  _CL_: -MP
 
 jobs:
   standin:
