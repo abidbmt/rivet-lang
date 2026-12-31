@@ -1186,7 +1186,7 @@ impl Drawer {
                     let mut share = [0.; 3];
                     share[k] = 1.;
                     soil.push(Soil {
-                        at: ground.corners[*i as usize].0.into(),
+                        at: (ground.corners[*i as usize].0 + Vec3::Y * self.measured.higher).into(),
                         up: ups[*i as usize].normalize_or(Vec3::Y).into(),
                         share,
                         layer: looks.map(|l| l.0),

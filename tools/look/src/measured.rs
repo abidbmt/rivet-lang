@@ -7,11 +7,19 @@
 //! Where a block of concrete or slate begins Roblox throws anew at each start. `LOOK_MEASURED=<file>` puts that in, a row for
 //! each block, `x y z<tab>across down`: its middle in studs, and where in the bands it begins. A picture drawn so has a count of
 //! its own, never the one that says how near our drawing is (`tools/CLAUDE.md`): it shows what is off besides these.
+//!
+//! In the app the ground lies 1/64 stud higher than in Studio. `LOOK_APP=1` draws it so, for a picture beside one from there.
 
 use glam::{Vec2, Vec3};
 use std::collections::HashMap;
 
+/// One step of the 256 in which Roblox keeps how full a block of 4 studs is: the app counts each block one step fuller than
+/// Studio does. Read off the farm and the evening, flat and sloped ground, right to a twentieth of a dot.
+const STEP: f32 = 4. / 256.;
+
 pub struct Measured {
+    /// How much higher the ground lies than in Studio.
+    pub higher: f32,
     ground: HashMap<[i32; 3], u32>,
     begins: HashMap<[i32; 3], Vec2>,
 }
@@ -23,9 +31,18 @@ impl Measured {
         } else {
             corners(include_str!("../ground.txt"))
         };
+        let higher = if std::env::var("LOOK_APP").is_ok() {
+            STEP
+        } else {
+            0.
+        };
         let Ok(path) = std::env::var("LOOK_MEASURED") else {
             let begins = HashMap::new();
-            return Ok(Measured { ground, begins });
+            return Ok(Measured {
+                higher,
+                ground,
+                begins,
+            });
         };
         println!("measured\t{path}");
         let rows = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
@@ -40,7 +57,11 @@ impl Measured {
             };
             begins.insert(middle(Vec3::new(x, y, z)), Vec2::new(across, down));
         }
-        Ok(Measured { ground, begins })
+        Ok(Measured {
+            higher,
+            ground,
+            begins,
+        })
     }
 
     /// The number of a corner of the ground, counted in cells of 4 studs.
