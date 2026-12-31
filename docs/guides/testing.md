@@ -386,7 +386,7 @@ Only in a test:
 | | |
 |---|---|
 | `await join("Ana")` | Ana joins, with no character: her saves load, and `PlayerAdded`, `.added` and `Players.entered` handlers run |
-| `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins with a character standing there |
+| `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins and gets a character standing there. As on Roblox it comes a frame after `PlayerAdded`, so a handler of that finds none yet, and also after one that the handler loads itself, unless `Players.CharacterAutoLoads` is false |
 | `await join("Cy", loading: 8)` | Cy joins still loading, or watching a pre-roll ad: `PlayerAdded` runs at once, `on Players.entered` after 8 seconds |
 | `await leave(ana)` | Ana leaves; waits until her saves are written |
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
@@ -396,8 +396,8 @@ Only in a test:
 | `await her_bag(ana)` | a client remote that gives back a value: what Ana's side holds. Only a test can call one |
 | `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text |
 | `press(ana, "Buy")` | Ana moves her mouse to the button on her screen that says so, itself or with a label on it, and clicks, after scrolling to it where a list hides it. The test fails, and says why, when none does or two do, and when no player could: another lies over it, it has no size, is cut off or beside the screen, or the game holds the mouse |
-| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when Roblox wouldn't show it to her: too far, behind a wall, or switched off, or when she joined without `at:` and has no body. If she is moved away while she holds it, nothing is triggered |
-| `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go: for what a client reads each frame with `GetState()` |
+| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when Roblox wouldn't show it to her: too far, switched off, or behind a wall from her head and from everywhere her camera can turn to about it, 12.5 studs out as it begins, or when she joined without `at:` and has no body. If she is moved away while she holds it, nothing is triggered |
+| `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go: for what a client reads each frame with `GetState()`, `IsKeyDown` or `IsMouseButtonPressed` |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 
 The same name joins again as the same player, so a save loads back. A test's saves are removed after it.
@@ -529,8 +529,9 @@ It gives back what a remote can: numbers, texts, structs, lists, or several valu
 
 On the stand-in she is a real `Player` in `Players`, with a `Backpack`, a `StarterGear` and a `PlayerGui`, and each new body brings what `StarterPack` and `StarterGui` hold. The rest of her nobody can make without a player:
 
-- **Her body** has a root, a head and a Humanoid with an Animator, and an empty `Animate`. Asked for a limb or its `RigType`, the test is `skip`. A game or a test that puts a `StarterCharacter` into `StarterPlayer` gives everybody that body, as on Roblox. It doesn't walk: a test moves it with `PivotTo`. Another comes only by `LoadCharacterAsync`, where the old one stood.
-- **Her hands** press the game's own actions, buttons and prompts. `InputBegan` isn't told of it, and a run names each line that listens to it.
+- **Her body** has a root, a head and a Humanoid with an Animator, beside what `StarterCharacterScripts` holds and an empty `Health` and `Animate`. Asked for a limb or its `RigType`, the test is `skip`. A game or a test that puts a `StarterCharacter` into `StarterPlayer` gives everybody that body, as on Roblox. It doesn't walk or fall: a test moves it with `PivotTo`. The server says that its parts are loose and hers (`Anchored`, `GetNetworkOwner`). With `--roblox`, where things fall and nobody plays, they are anchored and nobody's. Another comes only by `LoadCharacterAsync`, where the old one stood, which is out of the world at once and destroyed a second later.
+- **She heals** as on Roblox: a hundredth of `MaxHealth` each second, for as long as she lives. A script of the game's own named `Health` in `StarterCharacterScripts` ends that.
+- **Her hands** press the game's own actions, buttons and prompts. `InputBegan` isn't told of it, and a run names each line that listens to it. What a held key does when a menu opens over it, and whether the dead can use a prompt, was never seen on Roblox: here the key stays down, and they can.
 - **How her side answers** is held against recordings of Studio's play mode and Roblox's own pages, not against the app, which only a player runs.
 
 With `--roblox` a real server has no player either: there she is a table that knows a player's most used names, and any other name stops the test.

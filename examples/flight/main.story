@@ -538,7 +538,8 @@ whose work is in the game
         UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "3maze, Airborne Sound, BlueZone, Digital Rain Lab, Fascinated Sound, FLYSOUND, Gamemaster Audio, Ivo Vicic, Justsoundeffects, Mechanical Wave, Olivier Girardot, Pole Position Production, ShapingWaves, Sound Ex Machina, Soundopolis, Soundrangers, Stefano Cremona, Timothy McHugh, toneglowlibraries"  size {1, 0}, {0, 0}
+          TextLabel  text "3maze, Airborne Sound, BlueZone, Digital Rain Lab, Fascinated Sound, FLYSOUND, Gamemaster Audio, Ivo Vicic, Justsoundeffects, Mechanical Wave,"  size {1, 0}, {0, 0}
+          TextLabel  text "Olivier Girardot, Pole Position Production, ShapingWaves, Sound Ex Machina, Soundopolis, Soundrangers, Stefano Cremona, Timothy McHugh, toneglowlibraries"  size {1, 0}, {0, 0}
           TextLabel  text "The F-16's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout

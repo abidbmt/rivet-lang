@@ -136,6 +136,59 @@ test("a prompt behind a wall") {
     press(ana, "Open")
 }
 
+-- Her camera begins behind her, on the far side of these walls: only what she sees of a door from where she stands and
+-- all around her counts.
+test fn walled(way: Vector3) {
+    let ana = await join("Ana", at: Vector3(0, 50, 0))
+    door(Vector3(0, 50, 0) + way * 8)
+    let size = Vector3(60, 60, 60) - way.Abs() * 59
+    Part(Name: "Wall", Anchored: true, Position: Vector3(0, 50, 0) + way * 5, Size: size, Parent: workspace)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("a prompt behind a wall ahead") {
+    await walled(Vector3(0, 0, -1))
+}
+
+test("a prompt behind a wall behind her") {
+    await walled(Vector3(0, 0, 1))
+}
+
+test("a prompt behind a wall at her left") {
+    await walled(Vector3(-1, 0, 0))
+}
+
+test("a prompt over a roof") {
+    await walled(Vector3(0, 1, 0))
+}
+
+test("a prompt over a low wall is pressed") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0))
+    Part(Name: "Wall", Anchored: true, Position: Vector3(4, 5, 0), Size: Vector3(1, 8, 60), Parent: workspace)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("a prompt over a low wall under a low roof") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0))
+    Part(Name: "Wall", Anchored: true, Position: Vector3(4, 5, 0), Size: Vector3(1, 8, 60), Parent: workspace)
+    Part(Name: "Roof", Anchored: true, Position: Vector3(0, 9.5, 0), Size: Vector3(60, 1, 60), Parent: workspace)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
+test("a prompt behind a wall behind a clear one") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    door(Vector3(8, 5, 0))
+    Part(Name: "Clear", Anchored: true, Transparency: 1, Position: Vector3(3, 5, 0), Size: Vector3(1, 60, 60), Parent: workspace)
+    Part(Name: "Wall", Anchored: true, Position: Vector3(5, 5, 0), Size: Vector3(1, 60, 60), Parent: workspace)
+    await task.wait(0.1)
+    press(ana, "Open")
+}
+
 test("a prompt behind a wall that needs no sight is pressed") {
     let ana = await join("Ana", at: Vector3(0, 5, 0))
     door(Vector3(8, 5, 0)).RequiresLineOfSight = false

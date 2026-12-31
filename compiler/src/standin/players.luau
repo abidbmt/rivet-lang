@@ -293,6 +293,7 @@ return function(S, options)
 	local shown = {} -- what holds them: the services shown, and each player
 	-- What a test player's own fields say to every client.
 	local FIELDS = { "Character", "Team", "Neutral", "DisplayName", "Presence" }
+	table.move(S.AS_ALL, 1, #S.AS_ALL, #FIELDS + 1, FIELDS)
 	local people = {} -- each player the sides know, with what they were sent
 
 	local function on_show(i): boolean
@@ -554,7 +555,7 @@ return function(S, options)
 		for _, tag in op.tags do
 			I.add_tag(i, tag)
 		end
-		r.bare = rec[op.i].bare
+		r.bare, r.stands = rec[op.i].bare, rec[op.i].stands
 		met(side, op.i, i)
 		if op.refs then
 			for _, ref in op.refs do
@@ -713,13 +714,16 @@ return function(S, options)
 			if old ~= nil and old ~= I.NIL then
 				fire(i, "CharacterRemoving", old)
 			end
+			if v ~= nil then
+				fire(i, "CharacterAdded", v)
+			end
 			set(i, r, "Character", v)
 			if v ~= nil and i == side.player and side.started then
 				new_screens(side)
 			end
-			if v ~= nil then
-				fire(i, "CharacterAdded", v)
-			end
+		elseif table.find(S.AS_ALL, op.key) ~= nil then
+			r.props[op.key] = v -- some of them no script may set
+			I.changed(i, op.key)
 		else
 			set(i, r, op.key, v)
 		end
@@ -757,6 +761,9 @@ return function(S, options)
 	-----------------------------------------------------------------------
 	-- What a client has that a server hasn't
 	-----------------------------------------------------------------------
+
+	-- A mouse's buttons by the names that an action's binding has for them.
+	local MOUSE_KEYS = { MouseButton1 = "MouseLeftButton", MouseButton2 = "MouseRightButton", MouseButton3 = "MouseMiddleButton" }
 
 	-- Events of Roblox's that this file fires, and those only a player at
 	-- their screen causes, whom no test has.
@@ -1054,13 +1061,19 @@ return function(S, options)
 				local free = rec[i].props.MouseBehavior == S.Enum.MouseBehavior.Default
 				return if free then Vector2.new(0, 0) else rec[i].side.mouse_went or Vector2.new(0, 0)
 			end,
-			-- Only keys that steer are known: what a test's `hold` did to an action, told by its first binding.
+			-- What a test holds (`press`, `hold`, `release`). A gamepad's buttons have a question of their own.
 			IsKeyDown = function(i, key)
 				local down = rec[i].side.keys_down
-				return down ~= nil and down[key] == true
+				local held = down ~= nil and down[key.Name] == true
+				if held and string.find(S.PAD_KEYS, ` {key.Name} `, 1, true) then
+					gap("can't say whether `IsKeyDown` knows a gamepad's button")
+				end
+				return held
 			end,
-			IsMouseButtonPressed = function()
-				return false
+			IsMouseButtonPressed = function(i, button)
+				local down = rec[i].side.keys_down
+				local key = MOUSE_KEYS[button.Name]
+				return down ~= nil and key ~= nil and down[key] == true
 			end,
 			GetFocusedTextBox = I.class_methods.UserInputService.GetFocusedTextBox,
 			-- The space bar's name is a blank, as a player's Roblox showed it.
@@ -1395,7 +1408,9 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			new_screens(side)
 		end
 		side.started = true
-		if options.client ~= nil then
+		if type(options.client) == "string" then
+			error(options.client, 0) -- its Luau can't be read
+		elseif options.client ~= nil then
 			follow(side)
 			I.loading = true
 			I.resume_on(side, coroutine.create(options.client), globals(side))
@@ -1675,19 +1690,12 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		return side ~= nil and not stopped(side)
 	end
 
-	-- Which keys a test holds, off or on: Roblox knows them by `IsKeyDown` whatever the actions hear.
-	local function keys_go(side, action, value)
-		side.keys_down = side.keys_down or {}
-		for _, binding in rec[action].kids do
-			local by = rec[binding].props
-			if by.Up ~= nil or by.Right ~= nil then
-				for key, far in { Up = value.Y, Down = -value.Y, Right = value.X, Left = -value.X } do
-					if by[key] ~= nil then
-						side.keys_down[by[key]] = far > 0.5
-					end
-				end
-				return
-			end
+	-- A key goes down or up under a test's hand: Roblox knows it by `IsKeyDown` whatever the actions hear.
+	function sides_api.holds(p, key: string, down: boolean)
+		local side = side_of[p]
+		if side ~= nil then
+			side.keys_down = side.keys_down or {}
+			side.keys_down[key] = down or nil
 		end
 	end
 
@@ -1782,9 +1790,6 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		I.on(side, function()
 			local context = methods.FindFirstChild(side.services.ReplicatedStorage, struct)
 			local action = context and methods.FindFirstChild(context, name)
-			if action ~= nil and rec[action].class.name == "InputAction" and type(value) ~= "boolean" then
-				keys_go(side, action, if type(value) == "number" then Vector2.new(0, value) else value)
-			end
 			if not quiet and action ~= nil and rec[action].class.name == "InputAction" and rec[context].props.Enabled ~= false and rec[action].props.Enabled ~= false then
 				side.pressed, side.aimed = true, aimed
 				S.hands.act(action, value, true)

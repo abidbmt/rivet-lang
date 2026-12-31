@@ -1,0 +1,24 @@
+-- A screen that only a call of the server makes is a screen all the same.
+
+var n = 0
+
+client remote fn show() {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    let g = ScreenGui(Name: "shop", Parent: gui)
+    let b = TextButton(Text: "Buy", Size: UDim2.fromOffset(100, 40), Parent: g)
+    on b.Activated { bought() }
+}
+
+server remote fn bought(from: Player) {
+    n += 1
+}
+
+test("a button made on call") {
+    let ana = await join("Ana")
+    show(ana)
+    await task.wait(0.5)
+    press(ana, "Buy")
+    await task.wait(0.2)
+    expect(n == 1)
+}

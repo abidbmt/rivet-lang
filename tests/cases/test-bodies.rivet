@@ -1,0 +1,109 @@
+-- What Roblox gives a player beside the body: when it comes, what is in it, and that it heals.
+
+on Players.PlayerAdded |player| {
+    print("{player.Name} joined with {if player.Character == nil { "no body" } else { "a body" }}")
+
+    on player.CharacterAdded |body| {
+        print("{player.Name} has a body in {body.Parent?.Name ?? "nothing"}")
+    }
+
+    on player.CharacterRemoving {
+        print("{player.Name} loses a body")
+    }
+
+    if player.Name == "Bea" {
+        await player.LoadCharacterAsync()
+    }
+}
+
+on workspace.ChildAdded |it| {
+    if it is Model {
+        print("{it.Name} is in the world")
+    }
+}
+
+fn person(player: Player) -> Humanoid {
+    player.Character!.Humanoid
+}
+
+test("a body comes after its player joined") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let body = ana.Character!
+    let names = body.GetChildren().map(|it| "{it.ClassName} {it.Name}")
+    print(names.join(", "))
+    print("{person(ana).DisplayName}, {body.Clone()?.Name ?? "can't be cloned"}")
+}
+
+test("a game that loads a body as its player joins gives them two") {
+    let bea = await join("Bea", at: Vector3(0, 5, 0))
+    expect(bea.Character!.GetPivot().Position == Vector3(0, 5, 0))
+}
+
+test("a game that loads its players itself gives them one") {
+    Players.CharacterAutoLoads = false
+    let bea = await join("Bea", at: Vector3(0, 5, 0))
+    expect(bea.Character!.GetPivot().Position == Vector3(0, 5, 0))
+}
+
+test("a hurt player heals a hundredth each second") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let man = person(ana)
+    man.MaxHealth = 200
+    man.Health = 50
+
+    on man.HealthChanged |health| {
+        print("{math.round(health)}")
+    }
+
+    await task.wait(3.3)
+    man.Health = 199.5
+    await task.wait(3)
+    expect(man.Health == 200)
+}
+
+test("the dead don't heal") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    person(ana).Health = 0
+    await task.wait(3)
+    expect(person(ana).Health == 0)
+}
+
+test("a game's own Health takes the place of Roblox's") {
+    let scripts = StarterPlayer.FindFirstChildOfClass("StarterCharacterScripts")!
+    Script(Name: "Health", Parent: scripts)
+    Folder(Name: "Marks", Parent: scripts)
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    expect(ana.Character!.FindFirstChild("Marks") != nil)
+    person(ana).Health = 50
+    await task.wait(3)
+    expect(person(ana).Health == 50)
+}
+
+-- With `--roblox` physics runs and nobody plays, so there the body is anchored and nobody's, and these two fail.
+test("a body stands where it was put, loose") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let root = ana.Character!.HumanoidRootPart
+    expect(not root.Anchored)
+    root.Anchored = true
+    root.Anchored = false
+    root.CFrame = CFrame(3, 5, 0)
+    await task.wait(0.5)
+    expect(root.Position == Vector3(3, 5, 0))
+}
+
+test("a body is the player's own, which a real server can't say of somebody who isn't there") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let root = ana.Character!.HumanoidRootPart
+    expect(root.GetNetworkOwner() == ana)
+    expect(ana.Character!.Head!.AssemblyRootPart == root)
+}
+
+test("the old body is out of the world at once, and destroyed a second on") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let old = ana.Character!
+    await ana.LoadCharacterAsync()
+    expect(old.Parent == nil)
+    expect(old.FindFirstChild("Head") != nil)
+    await task.wait(1.1)
+    expect(old.FindFirstChild("Head") == nil)
+}

@@ -166,7 +166,7 @@ test("lava burns while you stand in it, and stops once you step out") {
     await task.wait(0.1)
     let left = humanoid.Health
     await task.wait(1)
-    expect(humanoid.Health == left)
+    expect(humanoid.Health >= left)
 }
 
 test("a new body leaves the pool to the old one") {
@@ -192,6 +192,6 @@ test("the pool heals only while you stand in it, sparkling") {
     await task.wait(0.1)
     let healed = humanoid.Health
     await task.wait(1)
-    expect(humanoid.Health == healed)
+    expect(humanoid.Health < healed + 2)        -- Roblox heals one a second by itself
     expect(bo.Character!.HumanoidRootPart.FindFirstChild("Sparkles") == nil)
 }

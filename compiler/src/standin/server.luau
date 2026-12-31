@@ -3297,7 +3297,7 @@ end
 -- Where a part is, when Roblox's physics can't have moved it. In random play
 -- a loose part stays where the game put it, so the game goes on.
 local function where_part(i, r, prop: string)
-	if S.random_fires == nil and r.props.Anchored ~= true and in_game(i) and not (r.side ~= server and r.side.own_body(i)) then
+	if S.random_fires == nil and r.props.Anchored ~= true and not r.stands and in_game(i) and not (r.side ~= server and r.side.own_body(i)) then
 		local p = i
 		while p ~= nil and not rec[p].top do
 			if rec[p].class.name == "Workspace" then
@@ -3313,8 +3313,10 @@ end
 -- screen out as Roblox does.
 local LAID = {
 	AbsolutePosition = true, AbsoluteSize = true, AbsoluteContentSize = true, AbsoluteCanvasSize = true,
-	AbsoluteWindowSize = true, TextBounds = true, TextFits = true,
+	AbsoluteWindowSize = true, TextBounds = true, TextFits = true, AbsoluteRotation = true, AbsoluteCellSize = true, AbsoluteCellCount = true,
 }
+S.IN_TEXT = { TextBounds = true, TextFits = true }
+S.NOT_LAID = { TextFits = false, AbsoluteRotation = 0 }
 local layout = nil
 function S.layout()
 	layout = layout or require("./screen")(S, require("./letters"))
@@ -3387,7 +3389,11 @@ function S.laid_in(i, from: any): any
 	return top
 end
 local function laid(i, r, key: string)
-	local none = if key == "TextFits" then false else Vector2.zero
+	local none = if S.NOT_LAID[key] ~= nil then S.NOT_LAID[key] else Vector2.zero
+	if key == "AbsoluteCellSize" then
+		local cell = get(i, r, "CellSize")
+		none = Vector2.new(cell.X.Offset, cell.Y.Offset)
+	end
 	local root = i
 	if not is_a(r.class, "LayerCollector") then
 		root = S.laid_in(i)
@@ -3399,11 +3405,23 @@ local function laid(i, r, key: string)
 	if all.unsure[1] ~= nil and root ~= i then
 		gap(all.unsure[1])
 	end
+	if S.IN_TEXT[key] and not S.telling and (r.prop_signals.TextBounds or r.prop_signals.TextFits or r.side.watched_all and r.side.watched_all[i]) then
+		S.tell_moved(r.side, root, i)
+	end
 	if is_a(r.class, "UILayout") then
 		local up = r.parent and (all.at[r.parent] or all.folds[r.parent])
-		return up and up.content or none
+		return up and (if key == "AbsoluteCellSize" then up.cell elseif key == "AbsoluteCellCount" then up.cells else up.content) or none
 	end
 	local at = all.at[i]
+	local up = at
+	while up ~= nil do
+		if up.lost == "size" and key ~= "TextBounds" then
+			gap("can't say how large an object is that is hidden in a list that wraps or flexes: Roblox leaves it as it was when it was last shown")
+		elseif up.lost and key == "AbsolutePosition" then
+			gap("can't say where an object stands that is hidden in a list or grid: Roblox leaves it where it last stood")
+		end
+		up = up.up
+	end
 	if at == nil then
 		return none
 	elseif key == "AbsolutePosition" then
@@ -3417,6 +3435,8 @@ local function laid(i, r, key: string)
 			end
 		end
 		return Vector2.new(at.x - all.zero.X, at.y - all.zero.Y)
+	elseif key == "AbsoluteRotation" then
+		return if is_a(rec[root].class, "GuiObject") then at.turn - get(root, rec[root], "Rotation") else at.turn or 0
 	elseif key == "AbsoluteCanvasSize" then
 		return at.canvas
 	elseif key == "AbsoluteWindowSize" then
@@ -4917,17 +4937,19 @@ function S.was_laid(i, r, key: string): any
 	local root = if is_a(r.class, "LayerCollector") then i else S.laid_in(i)
 	local last = rec[root].laid
 	local on = if is_a(r.class, "UILayout") then r.parent else i
-	if (last == nil or on == nil or last.at[on] == nil and last.folds[on] == nil) and (not in_game(root) or r.made > (r.side.made_then or 0)) then
-		return if key == "TextFits" then false else Vector2.zero
+	if (last == nil or on == nil or last.at[on] == nil and last.folds[on] == nil) and (not S.lays(i) or r.made > (r.side.made_then or 0)) then
+		return if S.NOT_LAID[key] ~= nil then S.NOT_LAID[key] else Vector2.zero
 	end
 	return get(i, r, key)
 end
--- Whether a picture, or a question about something on the screen `asked`, lays it out anew.
+-- Whether a picture, or a question about something on the screen `asked`, lays it out anew. No picture does with a screen
+-- that is switched off (0.753, 2026-12-30, `tests/cases/test-apart.rivet`).
 function S.lays(i, asked: any): boolean
+	local root = if is_a(rec[i].class, "LayerCollector") then i else S.laid_in(i)
 	if asked == nil then
-		return in_game(i)
+		return in_game(i) and not (is_a(rec[root].class, "LayerCollector") and get(root, rec[root], "Enabled") == false)
 	end
-	return (if is_a(rec[i].class, "LayerCollector") then i else S.laid_in(i)) == asked
+	return root == asked
 end
 -- Where `i` stands on its screen, for the order in which things are told: its number among its kind, from the top down.
 function S.way_down(i): { number }
@@ -4940,11 +4962,14 @@ function S.way_down(i): { number }
 	return way
 end
 -- Once a frame: what lies elsewhere on the screen than it did tells whoever listens, from the outside in
--- (r-engine's `ui_signals`, from Studio's play mode).
-function S.tell_moved(side, only: any)
+-- (r-engine's `ui_signals`, from Studio's play mode). A question tells of all sizes on the screen that it asks about, and of
+-- how a text lies in its room only for the text that is asked (0.753, 2026-12-30, `tests/cases/test-apart.rivet`).
+function S.tell_moved(side, only: any, text: any)
 	local moved = {}
+	local was_telling = S.telling
+	S.telling = true
 	for s, w in side.watched or {} do
-		if w[4] ~= stir and S.lays(w[1], only) then
+		if w[4] ~= stir and S.lays(w[1], only) and (only == nil or not S.IN_TEXT[w[2]] or w[1] == text) then
 			local now = get(w[1], rec[w[1]], w[2])
 			w[4] = stir
 			if now ~= w[3] then
@@ -4958,9 +4983,10 @@ function S.tell_moved(side, only: any)
 	for i, was in side.watched_all or {} do
 		local s = rec[i].signals.Changed
 		if was.stir ~= stir and S.lays(i, only) then
-			was.stir = stir
+			local later = only ~= nil and i ~= text and was.TextBounds ~= nil
+			was.stir = if later then was.stir else stir
 			for _, key in S.LAID_ORDER do
-				if was[key] ~= nil then
+				if was[key] ~= nil and not (later and S.IN_TEXT[key]) then
 					local now = get(i, rec[i], key)
 					if now ~= was[key] then
 						was[key] = now
@@ -4981,6 +5007,7 @@ function S.tell_moved(side, only: any)
 		end
 	end
 	side.held = nil
+	S.telling = was_telling
 	if #moved > 1 then
 		for _, m in moved do
 			m.way = S.way_down(m.i)
@@ -5009,7 +5036,8 @@ function S.tell_moved(side, only: any)
 	end
 end
 S.LAID_ORDER = {
-	"AbsolutePosition", "AbsoluteSize", "CanvasPosition", "AbsoluteContentSize", "AbsoluteCanvasSize", "AbsoluteWindowSize", "TextBounds", "TextFits",
+	"AbsolutePosition", "AbsoluteSize", "AbsoluteRotation", "CanvasPosition", "AbsoluteContentSize", "AbsoluteCellSize", "AbsoluteCellCount",
+	"AbsoluteCanvasSize", "AbsoluteWindowSize", "TextBounds", "TextFits",
 }
 -- `Changed` tells it too.
 function S.watch_laid(i, r)
@@ -5866,7 +5894,7 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		-- its size corner to corner can't be met.
 		local props = r.props
 		local c, s = props.CFrame, props.Size
-		if c ~= nil and s ~= nil and props.Anchored == true then
+		if c ~= nil and s ~= nil and (props.Anchored == true or r.stands) then
 			local to = c.Position - origin
 			local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
 			local near = vector.magnitude(s) * 0.5001 + 0.05 + reach
@@ -6681,6 +6709,11 @@ class_methods.AnalyticsService = {
 	LogProgressionEvent = function() end,
 }
 
+-- What of a player follows from `StarterPlayer`, until a script sets it.
+S.AS_ALL = {
+	"AutoJumpEnabled", "CameraMaxZoomDistance", "CameraMinZoomDistance", "CameraMode", "DevCameraOcclusionMode",
+	"DevComputerMovementMode", "DevTouchMovementMode", "HealthDisplayDistance", "NameDisplayDistance",
+}
 S.PAD_KEYS = " ButtonA ButtonB ButtonBack ButtonCenter ButtonDown ButtonL1 ButtonL2 ButtonL3 ButtonLeft ButtonR1 "
 	.. "ButtonR2 ButtonR3 ButtonRight ButtonSelect ButtonStart ButtonUp ButtonX ButtonY DPadDown DPadLeft "
 	.. "DPadRight DPadUp Thumbstick1 Thumbstick2 "

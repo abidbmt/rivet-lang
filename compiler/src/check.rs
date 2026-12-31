@@ -18545,6 +18545,7 @@ impl<'a> Checker<'a> {
         }
         let k = self.p.input_plays.len() as u32;
         self.p.input_plays.push(moves);
+        self.p.input_keys.push(None);
         self.plays.push((k, key.span, what, false));
         self.p.add(
             TExprKind::Play(Play::Input(InputVerb::Pose, k), vec![who, at]),
@@ -18774,6 +18775,7 @@ impl<'a> Checker<'a> {
         }
         let k = self.p.input_plays.len() as u32;
         self.p.input_plays.push(moves);
+        self.p.input_keys.push((!touch).then(|| what.clone()));
         self.plays.push((k, key.span, what, touch));
         self.p
             .add(TExprKind::Play(Play::Input(verb, k), values), UNIT, span)
@@ -22559,7 +22561,9 @@ impl<'a> Checker<'a> {
         let prompts = crate::roblox::api()
             .class("ProximityPrompt")
             .is_some_and(|c| self.p.types.find(&Ty::Class(c as u32)).is_some());
-        if !crate::luau::has_client(&self.p) && !prompts {
+        // What the server calls on a client runs there too, without a line of the client's own.
+        let called = (self.p.fns.iter()).any(|f| f.side == Side::Client && f.remote != Remote::No);
+        if !crate::luau::has_client(&self.p) && !prompts && !called {
             for span in presses {
                 self.diags.push(
                     Diagnostic::new(span, "no player sees a button: the game has no client code, nor a touch button with these words")

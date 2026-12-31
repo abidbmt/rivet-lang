@@ -18,11 +18,11 @@ where a shell went in
   ScreenGui  "Picture"
     UIScale
     Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
-      Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
-        UIPadding
-        UIListLayout
-        TextLabel  text "Driver, gunner and commander out. We can't drive or fire."  size {1, 0}, {0, 70}
-        TextLabel  text "We were hit: solid shell, 154 m, front right corner, 12 mm at 47°, stayed inside."  size {1, 0}, {0, 44}
+    Frame  at {1, -16}, {0.36, 60}  size {0.34, 0}, {0, 0}
+      UIPadding
+      UIListLayout
+      TextLabel  text "Driver, gunner and commander out. We can't drive or fire."  size {1, 0}, {0, 0}
+      TextLabel  text "We were hit: solid shell, 154 m, front right corner, 12 mm at 47°, stayed inside."  size {1, 0}, {0, 0}
 the driver's dials, and an engine that boils
   ScreenGui  "Dashboard"
     UIScale
@@ -648,7 +648,8 @@ whose work is in the game
         UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic, Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"  size {1, 0}, {0, 0}
+          TextLabel  text "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic,"  size {1, 0}, {0, 0}
+          TextLabel  text "Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"  size {1, 0}, {0, 0}
           TextLabel  text "The road's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
@@ -665,7 +666,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Rob Tuytel"  size {1, 0}, {0, 0}
-          TextLabel  text "rock 08, cut into stones · broken wall, changed · grey roof 01, changed · forrest ground 01, changed · brown mud 03, changed · grass path 3, changed · brown mud 02, changed. CC0"  size {1, 0}, {0, 0}
+          TextLabel  text "rock 08, cut into stones · broken wall, changed · grey roof 01, changed · forrest ground 01, changed · brown mud 03, changed · grass path 3,"  size {1, 0}, {0, 0}
+          TextLabel  text "changed · brown mud 02, changed. CC0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Dario Barresi, Dimitrios Savva"  size {1, 0}, {0, 0}

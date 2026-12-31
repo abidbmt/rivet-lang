@@ -1,5 +1,26 @@
 -- How large a player's screen says that things are which lie on no screen, in a Folder, or on a sign. Each number is what
 -- Roblox's own server gave for the same Instances (0.753, 30 December 2026).
+client var said: [string] = []
+
+client fn say(line: string) {
+    said.push(line)
+}
+
+client remote fn all_said() -> [string] {
+    said
+}
+
+-- What her side said, line by line.
+test fn check(ana: Player, lines: [string]) {
+    let all = await all_said(ana)
+
+    for (i, line) in lines.enumerate() {
+        expect(all[i] == line)
+    }
+
+    expect(all.len() == lines.len())
+}
+
 client fn box(parent: Instance?, w: number, h: number, x: number, y: number) -> Frame {
     Frame(Size: UDim2.fromOffset(w, h), Position: UDim2.fromOffset(x, y), Parent: parent)
 }
@@ -19,18 +40,18 @@ client remote fn alone() {
     let inside = box(half, 0, 0, 0, 0)
     inside.Size = UDim2.fromScale(1, 0.5)
     inside.Position = UDim2.fromScale(0.5, 1)
-    print("a share of nothing: {words(half.AbsoluteSize)} at {words(half.AbsolutePosition)}")
-    print("in it: {words(inside.AbsoluteSize)} at {words(inside.AbsolutePosition)}")
+    say("a share of nothing: {words(half.AbsoluteSize)} at {words(half.AbsolutePosition)}")
+    say("in it: {words(inside.AbsoluteSize)} at {words(inside.AbsolutePosition)}")
 
     let grows = box(nil, 0, 0, 0, 0)
     grows.AutomaticSize = .XY
     box(grows, 30, 40, 5, 6)
-    print("grows: {words(grows.AbsoluteSize)}")
+    say("grows: {words(grows.AbsoluteSize)}")
 
     let nowhere = Frame(Size: UDim2.fromScale(1, 1), Parent: ScreenGui())
-    print("on a screen that is nowhere: {words(nowhere.AbsoluteSize)}")
+    say("on a screen that is nowhere: {words(nowhere.AbsoluteSize)}")
     let on_sign = Frame(Size: UDim2.fromScale(1, 1), Parent: SurfaceGui(CanvasSize: Vector2(300, 200)))
-    print("on a sign: {words(on_sign.AbsoluteSize)}")
+    say("on a sign: {words(on_sign.AbsoluteSize)}")
 }
 
 client remote fn in_a_folder(listed: bool) {
@@ -44,7 +65,7 @@ client remote fn in_a_folder(listed: bool) {
     UIPadding(PaddingLeft: UDim(0, 7), PaddingTop: UDim(0, 9), Parent: around)
     let beside = box(around, 10, 10, 0, 0)
     let inside = box(Folder(Parent: around), 50, 60, 3, 4)
-    print("around {words(around.AbsoluteSize)}, beside {words(beside.AbsolutePosition)}, inside {words(inside.AbsolutePosition)}")
+    say("around {words(around.AbsoluteSize)}, beside {words(beside.AbsolutePosition)}, inside {words(inside.AbsolutePosition)}")
 }
 
 client remote fn text(on_screen: bool) {
@@ -54,20 +75,20 @@ client remote fn text(on_screen: bool) {
         label.Parent = await screen()
     }
 
-    print("wider than 0: {label.TextBounds.X > 0}, {label.TextBounds.Y} high, fits: {label.TextFits}")
+    say("wider than 0: {label.TextBounds.X > 0}, {label.TextBounds.Y} high, fits: {label.TextFits}")
 }
 
 client remote fn old_font() {
     let plain = TextLabel(Text: "the lazy dog", TextSize: 14, Size: UDim2.fromOffset(300, 50), Parent: await screen())
     let arial = TextLabel(Text: "the lazy dog", Font: .Arial, TextSize: 21, Size: UDim2.fromOffset(300, 50), Parent: plain.Parent)
-    print("{plain.Font} {plain.TextSize}, as Arial at 21: {plain.TextBounds == arial.TextBounds}, {plain.TextBounds.Y} high")
+    say("{plain.Font} {plain.TextSize}, as Arial at 21: {plain.TextBounds == arial.TextBounds}, {plain.TextBounds.Y} high")
 }
 
 client remote fn taken_off() {
     let frame = box(await screen(), 40, 40, 11, 12)
     frame.Parent = nil
-    print(words(frame.AbsoluteSize))
-    print(words(frame.AbsolutePosition))
+    say(words(frame.AbsoluteSize))
+    say(words(frame.AbsolutePosition))
 }
 
 -- Roblox tells of a size when it lays something out: at the first question about it, or at a picture if a screen shows it.
@@ -79,19 +100,115 @@ client remote fn told(on_screen: bool, asked_before: bool) {
     }
 
     on frame.Changed |name| {
-        print(name)
+        say(name)
     }
 
     await task.wait()
-    print("a picture was drawn")
+    say("a picture was drawn")
     let _ = frame.AbsoluteSize
     await task.wait()
-    print("it was asked")
+    say("it was asked")
+}
+
+-- A screen that is switched off is laid out only when something asks, and a text measured only when it is asked itself.
+client remote fn switched_off(enabled: bool) {
+    let shown = await screen()
+    shown.Enabled = enabled
+    let frame = box(shown, 30, 20, 0, 0)
+    let one = TextLabel(Text: "sample", Font: .SourceSans, TextSize: 20, Size: UDim2.fromOffset(200, 80), Parent: shown)
+    let other = TextLabel(Text: "words", Font: .SourceSans, TextSize: 20, Size: UDim2.fromOffset(200, 80), Parent: shown)
+    let _ = (one.TextBounds, other.TextBounds)
+    await task.wait(0.1)
+    let told: [string] = []
+
+    on frame.GetPropertyChangedSignal("AbsoluteSize") {
+        told.push("the frame's size")
+    }
+
+    on one.GetPropertyChangedSignal("TextBounds") {
+        told.push("one text")
+    }
+
+    on other.GetPropertyChangedSignal("TextBounds") {
+        told.push("the other")
+    }
+
+    frame.Size = UDim2.fromOffset(60, 20)
+    one.TextSize = 30
+    other.TextSize = 30
+    let _ = frame.AbsoluteSize
+    await task.wait(0)
+    say("shown {enabled}, the frame asked: {told.join(", ")}")
+    await task.wait(0.1)
+    let _ = one.TextBounds
+    await task.wait(0.1)
+    say("and one text: {told.join(", ")}")
+    let _ = other.TextBounds
+    await task.wait(0.1)
+    say("and the other: {told.join(", ")}")
+}
+
+client remote fn turned() {
+    let outer = box(await screen(), 30, 20, 0, 0)
+    let inner = box(Folder(Parent: outer), 10, 10, 0, 0)
+
+    on inner.GetPropertyChangedSignal("AbsoluteRotation") {
+        say("turned to {inner.AbsoluteRotation}")
+    }
+
+    outer.Rotation = -200
+    inner.Rotation = -200
+    await task.wait(0.1)
+    let alone = box(nil, 10, 10, 0, 0)
+    alone.Rotation = 33
+    say("alone: {alone.AbsoluteRotation}")
+}
+
+client fn grid(count: int, max: int, way: Enum.FillDirection, scale: number) -> UIGridLayout {
+    let around = box(await screen(), 200, 100, 0, 0)
+    UIScale(Scale: scale, Parent: around)
+    let made = UIGridLayout(CellSize: UDim2.fromOffset(40, 20), CellPadding: UDim2.fromOffset(5, 5), FillDirection: way, FillDirectionMaxCells: max, Parent: around)
+
+    for _ in 1..count {
+        Frame(Parent: around)
+    }
+
+    made
+}
+
+client fn cells(what: UIGridLayout) {
+    let count = what.AbsoluteCellCount
+    let size = what.AbsoluteCellSize
+    say("{count.X} by {count.Y} cells of {string.format("%.2f by %.2f", size.X, size.Y)}: {words(what.AbsoluteContentSize)}")
+}
+
+client remote fn grids() {
+    cells(await grid(4, 0, .Horizontal, 1))
+    cells(await grid(7, 0, .Horizontal, 1))
+    cells(await grid(7, 0, .Vertical, 1))
+    cells(await grid(7, 3, .Vertical, 1))
+    cells(await grid(0, 0, .Horizontal, 1))
+    let shares = await grid(7, 2, .Horizontal, 1.5)
+    cells(shares)
+    shares.CellSize = UDim2.fromScale(0.3, 0.55)
+    cells(shares)
+    UIAspectRatioConstraint(AspectRatio: 1, Parent: shares)
+    cells(shares)
+    cells(UIGridLayout())
 }
 
 test("what lies on no screen") {
-    alone(await join("Ana"))
+    let ana = await join("Ana")
+    alone(ana)
     await task.wait(0.1)
+
+    await check(ana, [
+        "a share of nothing: 3 4 at 0 0",
+        "in it: 3 2 at 1.5 4",
+        "grows: 35 46",
+        "on a screen that is nowhere: 800 600",
+        "on a sign: 300 200",
+    ])
 }
 
 test("what lies in a folder") {
@@ -99,6 +216,11 @@ test("what lies in a folder") {
     in_a_folder(ana, false)
     in_a_folder(ana, true)
     await task.wait(0.1)
+
+    await check(ana, [
+        "around 60 73, beside 7 9, inside 10 13",
+        "around 60 73, beside 7 9, inside 10 13",
+    ])
 }
 
 test("a text on no screen has no size") {
@@ -106,15 +228,26 @@ test("a text on no screen has no size") {
     text(ana, false)
     text(ana, true)
     await task.wait(0.1)
+
+    await check(ana, [
+        "wider than 0: false, 0 high, fits: false",
+        "wider than 0: true, 20 high, fits: true",
+    ])
 }
 
 test("the old font is Arial, half as large again") {
-    old_font(await join("Ana"))
+    let ana = await join("Ana")
+    old_font(ana)
     await task.wait(0.1)
+
+    await check(ana, [
+        "Enum.Font.Legacy 14, as Arial at 21: true, 21 high",
+    ])
 }
 
 test("where something stood that was taken off isn't known") {
-    taken_off(await join("Ana"))
+    let ana = await join("Ana")
+    taken_off(ana)
     await task.wait(0.1)
 }
 
@@ -127,4 +260,65 @@ test("when a size is told") {
             await task.wait(0.3)
         }
     }
+
+    await check(ana, [
+        "AbsolutePosition",
+        "AbsoluteSize",
+        "a picture was drawn",
+        "it was asked",
+        "a picture was drawn",
+        "it was asked",
+        "a picture was drawn",
+        "AbsoluteSize",
+        "it was asked",
+        "a picture was drawn",
+        "it was asked",
+    ])
+}
+
+test("a screen that is switched off tells only who asks") {
+    let ana = await join("Ana")
+
+    for enabled in [true, false] {
+        switched_off(ana, enabled)
+        await task.wait(0.6)
+    }
+
+    await check(ana, [
+        "shown true, the frame asked: the frame's size, one text, the other",
+        "and one text: the frame's size, one text, the other",
+        "and the other: the frame's size, one text, the other",
+        "shown false, the frame asked: the frame's size",
+        "and one text: the frame's size, one text",
+        "and the other: the frame's size, one text, the other",
+    ])
+}
+
+test("how far something is turned") {
+    let ana = await join("Ana")
+    turned(ana)
+    await task.wait(0.3)
+
+    await check(ana, [
+        "turned to -400",
+        "alone: 0",
+    ])
+}
+
+test("a grid's cells") {
+    let ana = await join("Ana")
+    grids(ana)
+    await task.wait(0.3)
+
+    await check(ana, [
+        "4 by 1 cells of 40.00 by 20.00: 175 20",
+        "4 by 2 cells of 40.00 by 20.00: 175 45",
+        "2 by 4 cells of 40.00 by 20.00: 85 95",
+        "3 by 3 cells of 40.00 by 20.00: 130 70",
+        "0 by 0 cells of 40.00 by 20.00: 0 0",
+        "2 by 4 cells of 40.00 by 20.00: 127.5 142.5",
+        "2 by 4 cells of 60.00 by 55.00: 187.5 352.5",
+        "2 by 4 cells of 55.00 by 55.00: 172.5 352.5",
+        "0 by 0 cells of 100.00 by 100.00: 0 0",
+    ])
 }

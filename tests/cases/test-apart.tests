@@ -3,6 +3,9 @@ ok    what lies in a folder
 ok    a text on no screen has no size
 ok    the old font is Arial, half as large again
 part  where something stood that was taken off isn't known
-      Ana's side stopped early: at test-apart.rivet:70 the stand-in can't say where an object stands that was taken off its screen
+      Ana's side stopped early: at test-apart.rivet:91 the stand-in can't say where an object stands that was taken off its screen
 ok    when a size is told
-6 tests: 5 passed, 0 failed, 1 in part
+ok    a screen that is switched off tells only who asks
+ok    how far something is turned
+ok    a grid's cells
+9 tests: 8 passed, 0 failed, 1 in part

@@ -1,0 +1,51 @@
+-- A key that a test holds is down, whatever the game does with it. And a screen may be made by a call alone.
+
+client input struct Keys {
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
+    fire: bool
+
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+}
+
+client var ran: [string] = []
+
+client remote fn keys_down() -> string {
+    let input = UserInputService
+    "shift {input.IsKeyDown(.LeftShift)}, W {input.IsKeyDown(.W)}, S {input.IsKeyDown(.S)}, left {input.IsMouseButtonPressed(.MouseButton1)}, right {input.IsMouseButtonPressed(.MouseButton2)}"
+}
+
+client remote fn has_run() -> [string] {
+    ran
+}
+
+client remote fn fires_on_the_way() -> bool {
+    Keys.fire.GetState() and Keys.walk.GetState() != Vector2.zero
+}
+
+client {
+    on Keys.run.Pressed { ran.push("runs, shift {UserInputService.IsKeyDown(.LeftShift)}") }
+    on Keys.run.Released { ran.push("walks, shift {UserInputService.IsKeyDown(.LeftShift)}") }
+}
+
+test("keys that are held") {
+    let ana = await join("Ana")
+    expect(await keys_down(ana) == "shift false, W false, S false, left false, right false")
+    hold(ana, .LeftShift)
+    hold(ana, .S)
+    hold(ana, .MouseLeftButton)
+    expect(await keys_down(ana) == "shift true, W false, S true, left true, right false")
+    expect(await fires_on_the_way(ana))
+    release(ana, .S)
+    release(ana, .MouseLeftButton)
+    expect(await keys_down(ana) == "shift true, W false, S false, left false, right false")
+    expect(not await fires_on_the_way(ana))
+    release(ana, .LeftShift)
+    press(ana, .LeftShift)
+    expect(await keys_down(ana) == "shift false, W false, S false, left false, right false")
+    let all = await has_run(ana)
+    expect(all.join("; ") == "runs, shift true; walks, shift false; runs, shift true; walks, shift false")
+}

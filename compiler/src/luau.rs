@@ -12744,8 +12744,12 @@ impl Writer<'_> {
                             InputVerb::Pose => "pose",
                         };
                         let value = args.get(1).cloned().unwrap_or_else(|| "nil".into());
+                        let key = match &self.p.input_keys[*k as usize] {
+                            Some(key) => format!(", \"{key}\""),
+                            None => String::new(),
+                        };
                         format!(
-                            "rivet_play.input({}, \"{verb}\", {{{}}}, {value})",
+                            "rivet_play.input({}, \"{verb}\", {{{}}}, {value}{key})",
                             args[0],
                             moves.join(", ")
                         )

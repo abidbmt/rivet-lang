@@ -87,7 +87,7 @@ return function(S)
 		local at = laid.at[button]
 		if at == nil or not at.shown then
 			return nil, "isn't shown"
-		elseif at.w <= 0 or at.h <= 0 then
+		elseif at.w < 0.5 or at.h < 0.5 then
 			return nil, `has no size: it is {math.round(at.w)} by {math.round(at.h)}`
 		end
 		local screen, cut = side.screen, at.up.cut
@@ -246,22 +246,69 @@ return function(S)
 		return found
 	end
 
-	-- What lies between two places, but for the player and what the prompt hangs on.
-	local function between(side, from: vector, one)
+	-- What lies between two places, but for what a look leaves out: what nobody sees or runs into, and what is under
+	-- `least`, how clear a part may be and still hides what is behind it.
+	local function between(side, from: vector, to: vector, left_out: { any }, least: number)
+		local how = S.RaycastParams.new()
+		how.FilterType = Enum.RaycastFilterType.Exclude
+		how.FilterDescendantsInstances = left_out
+		while true do
+			local hit = I.class_methods.WorldRoot.Raycast(side.services.Workspace, from, to - from, how)
+			if hit == nil or hit.Instance.Transparency < least and hit.Instance.CanCollide then
+				return hit
+			end
+			how:AddToFilter(hit.Instance)
+		end
+	end
+
+	-- What hides a prompt from a player, or nil. Their camera must see it (create.roblox.com/docs, `RequiresLineOfSight`,
+	-- read 2026-12-30). They turn it about their head and bring it close as they like, so it is looked for from the head
+	-- and from all around it, as far out as the camera begins and wherever nothing pulls it in, in 5 heights of 8. A game
+	-- that holds the camera says where it is.
+	local BEGINS = 12.5
+	local AROUND = {}
+	for _, up in { 0, 30, 55, 80, -30 } do
+		for k = 0, 7 do
+			local flat, turn = math.cos(math.rad(up)), math.rad(k * 45)
+			table.insert(AROUND, vector.create(flat * math.sin(turn), math.sin(math.rad(up)), flat * math.cos(turn)))
+		end
+	end
+	local function wall_before(side, one, head: vector?)
 		local on = rec[one.i].parent
 		local left_out = { on }
 		if is_a(rec[on].class, "Attachment") then
 			table.insert(left_out, rec[on].parent)
 		end
-		local body = rec[side.player].props.Character
+		local player = side.player
+		local body = rec[player].props.Character
+		local own = {}
 		if body ~= nil and body ~= I.NIL then
 			table.insert(left_out, body)
+			own[1] = body
 		end
-		local how = S.RaycastParams.new()
-		how.FilterType = Enum.RaycastFilterType.Exclude
-		how.FilterDescendantsInstances = left_out
-		local hit = I.class_methods.WorldRoot.Raycast(side.services.Workspace, from, one.at - from, how)
-		return hit and hit.Instance
+		local camera = side.services.Workspace.CurrentCamera
+		if camera.CameraType == Enum.CameraType.Scriptable or head == nil then
+			local hit = between(side, camera.CFrame.Position, one.at, left_out, 1)
+			return hit and hit.Instance
+		end
+		local first = between(side, head, one.at, left_out, 1)
+		local least, most = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
+		if first == nil and least <= 1 or player.CameraMode == Enum.CameraMode.LockFirstPerson then
+			return first and first.Instance
+		end
+		local far, hides = math.clamp(BEGINS, least, math.max(least, most)), first
+		for _, way in AROUND do
+			local stop = between(side, head, head + way * far, own, 0.25)
+			local free = if stop ~= nil then math.max(stop.Distance - 0.5, 0) else far
+			for _, part in { 1, 0.5 } do
+				local hit = between(side, head + way * free * part, one.at, left_out, 1)
+				if hit == nil then
+					return nil
+				end
+				hides = hides or hit
+			end
+		end
+		return hides.Instance
 	end
 
 	-- Why Roblox shows a player no such prompt though they stand near enough, or nil. A player turns to what they press,
@@ -275,12 +322,8 @@ return function(S)
 		local camera = side.services.Workspace.CurrentCamera
 		local held = camera.CameraType == Enum.CameraType.Scriptable
 		if one.i.RequiresLineOfSight then
-			-- The camera sees it, or the head does: who plays can turn the one about the other.
-			local wall = between(side, camera.CFrame.Position, one)
-			if wall ~= nil and not held and head ~= nil then
-				wall = between(side, head, one)
-			end
-			if wall ~= nil and wall.Transparency < 1 and wall.CanCollide then
+			local wall = wall_before(side, one, head)
+			if wall ~= nil then
 				return `\`{wall.Name}\` stands between, and \`RequiresLineOfSight\` is true`
 			end
 		end
