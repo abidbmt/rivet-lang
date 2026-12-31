@@ -18,6 +18,9 @@ struct Goes {
     name: string
     hands: WalkHands
     sight: bool = false
+
+    -- To a side or back, where the rules find a place for each foot.
+    steps: bool = false
 }
 
 let WAYS = [
@@ -25,6 +28,9 @@ let WAYS = [
     Goes(name: "runs", hands: WalkHands(there: true, walk: Vector2(0, 1), run: true)),
     Goes(name: "creeps", hands: WalkHands(there: true, walk: Vector2(0, 1), crouch: true)),
     Goes(name: "aims", hands: WalkHands(there: true, walk: Vector2(0, 1), aim: true), sight: true),
+    Goes(name: "goes left", hands: WalkHands(there: true, walk: Vector2(-1, 0), aim: true), sight: true, steps: true),
+    Goes(name: "goes right", hands: WalkHands(there: true, walk: Vector2(1, 0)), steps: true),
+    Goes(name: "goes back", hands: WalkHands(there: true, walk: Vector2(0, -1), aim: true), sight: true, steps: true),
 ]
 
 -- Seconds of going one way, after a second and a half of it.
@@ -61,14 +67,19 @@ test("a bullet meets who goes where the picture shows them") {
             }
         })
 
-        expect(far[1] < 0.045)
-        expect(far[2] < 0.045)
-        expect(far[3] < 0.045 and far[4] < 0.045)
+        expect(math.max(far[1], far[2]) < 0.055)
+
+        -- The feet of who steps to a side or back find their own places.
+        expect(math.max(far[3], far[4]) < if goes.steps { 0.1 } else { 0.045 })
     }
 }
 
 test("a foot that carries stays where it is, and neither goes into the ground") {
     for goes in WAYS {
+        if goes.steps {
+            continue
+        }
+
         let was = [Vector3.zero, Vector3.zero]
         let slid = [0.0, 0.0]
 

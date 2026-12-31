@@ -18,7 +18,7 @@ use rivet.bullet.{Limb}
 use rivet.spring.{Spring, eased}
 use rivet.person.{Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
-use rivet.feet.{Feet, HIPS, forth, goes_back, hunch, lands_ahead, lifted, rolled, standing, stands_for, way_of}
+use rivet.feet.{Feet, HIPS, forth, further_ahead, goes_back, hunch, lands_ahead, leads_by, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
 use rivet.by_hand.{LANDS, coming_up, going_down, pose_at}
@@ -228,7 +228,8 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
             let ahead = if swings { lands - share + forth(t, speed, backs) - t * (1 - share) } else { lands - phase }
             let (pitch, lift) = if swings { lifted(t, speed, runs, down, backs) } else { (rolled(t, runs, backs), 0) }
             let under = Vector3(hips.X - body.feet.X, 0, hips.Z - body.feet.Z) * (1 - 0.45 * down)
-            let print = body.feet + under + flat.Unit * (ahead * stride) + turn * Vector3(side * 0.42, lift, 0)
+            let leads = if body.how.by_hand { leads_by(flat.Unit.Dot(turn.RightVector), side, stride, 0.3, shuffles(speed, down)) } else { 0 }
+            let print = body.feet + under + flat.Unit * (ahead * stride + leads) + turn * Vector3(side * 0.42, lift, -further_ahead(body, aside, backs))
             ankle = (turn * CFrame.Angles(pitch * math.lerp(1 - aside, 1, backs), 0, 0) + print) * mirrored(ANKLE_AT, side)
         }
 
