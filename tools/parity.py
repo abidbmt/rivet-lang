@@ -62,12 +62,14 @@ def main():
             for line in text.splitlines():
                 if found := re.search(r"the stand-in(?: server)? (.*)", line):
                     stops[stop(found[1]) + "  (an answer of ours)"] += 1
-        files = glob.glob(os.path.join(outside.FROM, "asked*", "*.out"))
-        for at in files:
+        # Most files are asked twice, of a server and of a player: one that stops both times at the same thing counts once.
+        files = set()
+        for at in glob.glob(os.path.join(outside.FROM, "asked*", "*.out")):
             with open(at, encoding="utf-8", errors="replace") as f:
                 gaps = [line.rstrip("\n").removeprefix("Player1: ") for line in f if outside.GAP in line]
             if gaps:
-                stops[stop(gaps[-1]) + "  (a file of others)"] += 1
+                files.add((os.path.basename(at), stop(gaps[-1])))
+        stops.update(what + "  (a file of others)" for _, what in files)
         for what, n in stops.most_common(40):
             print(f"{n:6}  {what}")
         return

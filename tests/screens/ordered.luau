@@ -26,7 +26,7 @@ end
 
 local NONE = Enum.UIFlexAlignment.None
 local FLEX = Enum.UIFlexAlignment:GetEnumItems()
-local SIZES = { UDim2.fromOffset(80, 60), UDim2.fromOffset(30, 20), UDim2.fromScale(0.5, 0.5), UDim2.new(0.25, 10, 0, 40), UDim2.new(1, 0, 0, 30) }
+local SIZES = { UDim2.fromOffset(80, 60), UDim2.fromOffset(30, 20), UDim2.fromScale(0.5, 0.5), UDim2.new(0.25, 10, 0, 40), UDim2.new(1, 0, 0, 30), UDim2.new(0.3, 0, 1.2, 0) }
 
 local cases = {}
 -- The last 600 are books with pages, and boxes with two of a kind.
@@ -44,7 +44,7 @@ for i = 1, 3600 do
 	if kind == "list" then
 		local flexes = some(0.6)
 		make("UIListLayout", {
-			FillDirection = pick(Enum.FillDirection:GetEnumItems()), Padding = UDim.new(0, pick({ 0, 7 })), Wraps = some(0.25),
+			FillDirection = pick(Enum.FillDirection:GetEnumItems()), Padding = UDim.new(pick({ 0, 0, 0.15 }), pick({ 0, 7 })), Wraps = some(0.25),
 			HorizontalFlex = if flexes then pick(FLEX) else NONE, VerticalFlex = if flexes and some(0.5) then pick(FLEX) else NONE,
 			HorizontalAlignment = pick(Enum.HorizontalAlignment:GetEnumItems()), VerticalAlignment = pick(Enum.VerticalAlignment:GetEnumItems()),
 			ItemLineAlignment = if some(0.15) then pick(Enum.ItemLineAlignment:GetEnumItems()) else Enum.ItemLineAlignment.Automatic,

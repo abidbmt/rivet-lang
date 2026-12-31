@@ -185,6 +185,8 @@ local HELD: { [string]: (any) -> () } = {
 	["a list across"] = function(b) list(b, 0, { FillDirection = if along == "Y" then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical }) end,
 	["a row that wraps"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 4) }) end,
 	["a column that wraps"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Vertical, Wraps = true, Padding = UDim.new(0, 4) }) end,
+	["a row that wraps, a share between"] = function(b) list(b, 0.1, { FillDirection = Enum.FillDirection.Horizontal, Wraps = true }) end,
+	["a column that wraps, a share between"] = function(b) list(b, 0.1, { FillDirection = Enum.FillDirection.Vertical, Wraps = true }) end,
 	["a row that wraps and stretches"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, ItemLineAlignment = Enum.ItemLineAlignment.Stretch }) end,
 	["a row that shares its room"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill }) end,
 	["a column that fills across"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Vertical, HorizontalFlex = Enum.UIFlexAlignment.Fill }) end,

@@ -44,7 +44,7 @@
 -- Change first: The numbers are the game's own, in its step. `Press(keep: 0.35)` is how long a press waits for its
 -- turn.
 
-use rivet.laws.{Laws, laws_are, passes}
+use rivet.laws.{Laws, laws_are, pace, passes}
 use rivet.motion.{turn_between, turned}
 use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, RivetShown, run_on}
 use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
@@ -95,6 +95,14 @@ let WATCHES = 4
 -- less than this part of the time that it has.
 let IN_A_FRAME = 8
 let SPARE = 0.3
+
+-- A server that asks for more than one step in each frame for longer than this can't keep up, in seconds. Then it does no
+-- more in one than it needs for this part of the speed that it can reach.
+let EVEN_AFTER = 0.5
+let EVENLY = 0.9
+
+-- And that until it left no step out for so many seconds.
+let EVEN_FOR = 1
 
 -- Which hands go in each message: this frame's, and so many steps' before it again, so one lost message
 -- costs nothing. They fill no more than MOST_BYTES.
@@ -1663,6 +1671,12 @@ fn rests_of(name: string) -> string {
     "Rests_of_{letters}"
 }
 
+-- And the one that tells them how fast the server gets on.
+fn speed_of(name: string) -> string {
+    let (letters, _) = string.gsub(name, "%W", "_")
+    "Speed_of_{letters}"
+}
+
 -- Runs it for each. An error in one ends that `spawn`, and another goes on with those after it: who has a `place` or
 -- a step that stops is left out, and nobody else. Each is named once.
 fn each[T](stopped: [int: bool], all: [T], id: fn(T) -> int, run: fn(T)) {
@@ -1790,8 +1804,22 @@ pub struct Host[N, O, K, H, E] {
     began: int = 0
     stood: int = -1
 
-    -- How long a step takes on this machine, in seconds.
+    -- How long a step takes on this machine, and all else in a frame, in seconds.
     takes: number = 0
+    beside: number = 0
+
+    -- The steps of the frame before, and how long each frame has asked for more than one by now, in seconds.
+    did: int = 0
+    behind: number = 0
+
+    -- For so many more seconds it does no more steps in a frame than it needs.
+    even: number = 0
+
+    -- How fast the world's time goes beside the clock on the wall (`rivet.laws`).
+    pace: number = 1
+
+    -- How fast time goes here: 1, or less while this machine can't keep up. Every screen goes along.
+    speed: number = 1
     next_id: int = 1
 
     -- The sheets, kept from step to step, how many this step uses, and the message that is being put together.
@@ -2076,17 +2104,20 @@ pub struct Host[N, O, K, H, E] {
     fn frame(self, dt: number) {
         self.time += dt
         let due = math.floor(self.time * RATE + 1e-6) - self.at.tick
+        let fits = self.fitting(due, dt)
 
-        if due > IN_A_FRAME {
-            let most = if self.takes * RATE < SPARE { RATE } else { IN_A_FRAME }
+        if due > fits {
+            let most = if self.takes * RATE < SPARE { RATE } else { fits }
 
             if due > most {
                 self.time = (self.at.tick + most) / RATE
             }
 
             -- The hands that came meanwhile say nothing of how early they come, whether they are read before these steps
-            -- or after them.
-            self.stood = self.at.tick + math.min(due, most)
+            -- or after them. A server that only goes slower didn't stand still, and its screens know of it.
+            if due > IN_A_FRAME {
+                self.stood = self.at.tick + math.min(due, most)
+            }
         }
 
         if self.at.tick < self.stood {
@@ -2095,11 +2126,54 @@ pub struct Host[N, O, K, H, E] {
             }
         }
 
-        for n in 1..math.min(due, IN_A_FRAME) {
+        self.did = math.min(due, fits)
+
+        for n in 1..self.did {
             let began = os.clock()
             self.turn(first: n == 1)
             self.takes += (os.clock() - began - self.takes) / 20
         }
+    }
+
+    -- How many steps this frame may have. A server that can't keep up only makes each frame longer with many of them, and
+    -- everybody sees the game go on in leaps. So it does the fewest that lose little against the most, and the game goes
+    -- slower and evenly, on every screen too: `speed` says how much slower.
+    fn fitting(self, due: int, dt: number) -> int {
+        self.behind = if due > 1 { self.behind + dt } else { 0 }
+
+        if self.behind >= EVEN_AFTER {
+            self.even = EVEN_FOR
+        }
+
+        -- In a frame that is late nothing was idle: what its steps didn't take, the rest of the place took. All in the world's
+        -- own time, of which less goes by in slow motion.
+        let takes = self.takes * self.pace
+        let beside = math.max(dt - self.did * takes, 0)
+
+        if self.even <= 0 {
+            self.beside = beside
+            return IN_A_FRAME
+        }
+
+        self.beside += (beside - self.beside) / 4
+        let reaches = |steps: int| math.min(steps / RATE / (steps * takes + self.beside), 1)
+        var steps = 1
+
+        while reaches(steps) < reaches(IN_A_FRAME) * EVENLY {
+            steps += 1
+        }
+
+        let speed = reaches(steps)
+        let fits = if speed < 1 { steps } else { math.min(steps + 1, IN_A_FRAME) }
+        self.even = if due > fits { EVEN_FOR } else { self.even - dt }
+
+        if self.even <= 0 or speed == 1 {
+            self.speed = 1
+        } else if math.abs(speed - self.speed) > 0.05 {
+            self.speed = speed
+        }
+
+        fits
     }
 
     -- One step of everything. `first` is the first one of a frame.
@@ -2916,9 +2990,15 @@ pub struct Host[N, O, K, H, E] {
 
         let frames = RivetFrames()
         let rests = rests_of(name)
+        let speed = speed_of(name)
 
         on RunService.Heartbeat until life |told| {
             let dt = passes(frames.length(told, os.clock()))
+            self.pace = pace()
+
+            if self.speed != (ReplicatedStorage.GetAttribute(speed) ?? 1) {
+                ReplicatedStorage.SetAttribute(speed, self.speed)
+            }
 
             if self.rests != (ReplicatedStorage.GetAttribute(rests) == true) {
                 ReplicatedStorage.SetAttribute(rests, self.rests)
@@ -3503,6 +3583,7 @@ pub struct Screen[N, O, K, H, E] {
 
         let frames = RivetFrames()
         let rests = rests_of(name)
+        let speed = speed_of(name)
 
         on RunService.PreRender until life |told| {
             if let camera = workspace.CurrentCamera {
@@ -3514,7 +3595,7 @@ pub struct Screen[N, O, K, H, E] {
 
             -- The host rests, and so does this side: both go on from the same step.
             if ReplicatedStorage.GetAttribute(rests) != true {
-                self.frame(dt)
+                self.frame(dt * (ReplicatedStorage.GetAttribute(speed) as? number ?? 1))
             }
         }
     }

@@ -1,4 +1,6 @@
 -- The server's half of the questions in client.luau: what a player's side needs a server for. kit.luau stands before it.
+-- The place is built on whatever lies in the private one, and the farm switches bodies off: so nobody had one once.
+game:GetService("Players").CharacterAutoLoads = true
 local Players, Replicated, Run = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService")
 
 

@@ -6,6 +6,7 @@
     python3 tests/player/ask.py go <out folder>        puts it into the private place, waits until everything is written down
                                                        there, and writes real.txt
     python3 tests/player/ask.py beside                 what differs, group by group
+    python3 tests/player/ask.py told <answers> ...     joins the rounds that were asked and leaves out what is about whoever played
 
 README.md says what is asked. `go` needs somebody who opens the app at the private place, and **that is the owner's PC and
 account: it waits for their yes, each time.** The place asks once in each server, begins by itself and needs nobody but for
@@ -15,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,11 +27,12 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests/standin")]
 SOUND = "rbxassetid://9120386436"  # 0.419 seconds, one of Roblox's own
 STORE = "asked in the app"
+SCREEN = "screen = { 2560, 1440 }"  # where the real app was asked
 SERVICES = ["LocalPlayer", "Humanoid", "Camera", "Workspace", "Players", "Lighting", "GuiService", "UserInputService", "StarterGui",
             "StarterPlayer", "SoundService", "RunService", "TextChatService", "ReplicatedStorage", "VRService", "Teams"]
 # What says something else each time, or is about whoever plays: it isn't written down.
 NOT_THESE = {"UserId", "Name", "DisplayName", "AccountAge", "FollowUserId", "CharacterAppearanceId", "JobId", "UniqueId", "HistoryId", "LocaleId",
-             "HasVerifiedBadge", "MembershipType", "SystemLocaleId", "PartyId", "Parent", "Character", "Archivable", "ClassName"}
+             "HasVerifiedBadge", "MembershipType", "SystemLocaleId", "PartyId", "User", "AgeChecked", "HasRobloxSubscription", "DeviceTrustLevel", "Parent", "Character", "Archivable", "ClassName"}
 
 
 def read(name):
@@ -137,7 +140,8 @@ def here(only):
         with open(task) as f:
             code = f.read()
         join = '\trivet_play.join("Player1"'
-        assert code.count(join) == 1
+        assert code.count(join) == 1 and code.count("screen = { 1920, 1080 }") == 1
+        code = code.replace("screen = { 1920, 1080 }", SCREEN)
         code = code.replace(join, f"\ttask.spawn(function()\n{read('kit.luau')}\n{read('server.luau').replace("home.Parent = Replicated", ANSWERS + "home.Parent = Replicated")}\nend)\n{join}").replace("waited > 125", "waited > 900")
         with open(task, "w") as f:
             f.write(code)
@@ -150,7 +154,7 @@ def here(only):
     return ran.stdout + ran.stderr
 
 
-def build(out, key):
+def build(out, key, only=None):
     import places
     folder = os.path.join(places.CACHE, "asked")
     shutil.rmtree(folder, ignore_errors=True)
@@ -162,8 +166,15 @@ def build(out, key):
 local store = game:GetService("DataStoreService"):GetDataStore({json.dumps(STORE)})
 local KEY = {json.dumps(key)}
 function S.keep(name, lines)
+	local all = `{{name}}\\n{{table.concat(lines, "\\n")}}\\n`
+	-- A data store refuses bytes that are no text, and the whole group with them.
+	if not utf8.len(all) then
+		all = string.gsub(all, "[\\128-\\255]", function(c)
+			return string.format("\\\\x%02x", string.byte(c))
+		end)
+	end
 	for i = 1, 5 do
-		if pcall(store.SetAsync, store, `{{KEY}} {{name}}`, `{{name}}\\n{{table.concat(lines, "\\n")}}\\n`) then
+		if pcall(store.SetAsync, store, `{{KEY}} {{name}}`, all) then
 			print(`ASKED KEPT {{name}} {{#lines}}`)
 			return true
 		end
@@ -185,21 +196,61 @@ print("ASKED BEGINS")
 local call = game:GetService("ReplicatedStorage"):WaitForChild("Asked"):WaitForChild("Go")
 all(function(name, lines)
 	call:InvokeServer("said", name, lines)
-end)
+end, ONLY)
 line.Text = "All asked. Close the app."
 print("ASKED OVER")
 """
+    tail = tail.replace("ONLY", luau(only) if only else "nil")
     # The first lines of a program say what is there when it begins, so nothing waits before them.
     tail = ("local shown_line\nlocal all = ask_all(names, faces, function(what)\n\tprint(`ASKED NOW {what}`)\n\tif shown_line then\n\t\tshown_line.Text = what\n\tend\nend, falling)\n"
             + tail.replace('print("ASKED BEGINS")', 'shown_line = line\nprint("ASKED BEGINS")'))
+    # The template is what lies in the private place, so the two scripts that measured the last game are still in it. They
+    # ran beside the questions once, and their table lay over the screen (2026-12-31).
     for where, text in (("ServerScriptService/Asked.server.luau", f"{read('kit.luau')}{keep}{read('server.luau')}"),
-                        ("StarterPlayer/StarterPlayerScripts/Asked.client.luau", client(tail))):
+                        ("StarterPlayer/StarterPlayerScripts/Asked.client.luau", client(tail)),
+                        ("ReplicatedFirst/Measured.client.luau", "-- nothing\n"),
+                        ("ServerScriptService/Measured.server.luau", "-- nothing\n")):
         path = os.path.join(folder, "place", where)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write("--!nocheck\n" + text)
     places.place(os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet"), folder, places.fresh_template(), True)
-    shutil.copyfile(os.path.join(folder, "build/place.rbxl"), out)
+    readied(os.path.join(folder, "build/place.rbxl"), out)
+
+
+def readied(place, out):
+    """Turns `Workspace.StreamingEnabled` on in a place file, which `rivet place` leaves as the template has it, and stops
+    where the template brought a program along that would run beside the questions."""
+    sys.path.insert(0, os.path.join(ROOT, "tools/watch"))
+    from shapes import unpacked
+    with open(place, "rb") as f:
+        data = f.read()
+    at, of, new, others = 32, {}, None, set()
+    while at < len(data):
+        kind, packed, size = data[at:at + 4], *struct.unpack_from("<II", data, at + 4)
+        end = at + 16 + (packed or size)
+        if kind in (b"INST", b"PROP"):
+            body = unpacked(data[at + 16:end]) if packed else data[at + 16:end]
+            which, long = struct.unpack_from("<II", body)
+            name, rest = body[8:8 + long], body[8 + long:]
+            if kind == b"INST":
+                of[which] = name
+            elif of.get(which) == b"Workspace" and name == b"StreamingEnabled":
+                body = body[:-1] + b"\1"
+                new = data[:at] + kind + struct.pack("<III", 0, len(body), 0) + body + data[end:]
+            elif of.get(which) in (b"Script", b"LocalScript") and name == b"Name":
+                i = 1
+                while i < len(rest):
+                    n, = struct.unpack_from("<I", rest, i)
+                    others.add(rest[i + 4:i + 4 + n].decode())
+                    i += 4 + n
+        at = end
+    if others - {"Asked", "Measured", "start"}:
+        sys.exit(f"the template brings programs along: {', '.join(sorted(others - {'Asked', 'Measured', 'start'}))}. Leave them out in `build`")
+    if new is None:
+        sys.exit("the template says nothing of StreamingEnabled")
+    with open(out, "wb") as f:
+        f.write(new)
 
 
 GROUPS = re.findall(r'^ask\("([^"]+)"', read("client.luau"), re.M) + ["leaving"]
@@ -231,6 +282,8 @@ def groups(text):
     out, name = {}, None
     for line in text.split("\n"):
         line = line.removeprefix("Player1: ")
+        if line.startswith("--gap--") or re.match(r"\./\w+\.luau:\d+", line):
+            continue  # what our own side lacks, and where it stopped, said between two answers
         if line in GROUPS:
             name = line
         elif " :: " in line and line.split(" :: ")[0] in GROUPS:
@@ -241,11 +294,47 @@ def groups(text):
     return out
 
 
+# What is too long for here and compared elsewhere: letters go into `letters.luau`, and where parts fall waits until a game
+# needs falling. Whoever asks keeps the whole answers.
+LONG = {"letters", "falls", "free fall"}
+
+
+def told(files):
+    """Of each group the round that says most, without what is about whoever played: this repository is public."""
+    best, whose = {}, set()
+    for file in files:
+        with open(file, encoding="utf-8") as f:
+            text = f.read()
+        whose |= set(re.findall(r"Players\.(\w+)\.PlayerScripts", text))
+        for name, lines in groups(text).items():
+            lost = sum("nobody" in line for line in lines)
+            if name not in LONG and (name not in best or (-lost, len(lines)) > best[name][0]):
+                best[name] = (-lost, len(lines)), lines
+    out = []
+    for name in GROUPS:
+        lines = best.get(name, (0, []))[1]
+        lines = [line for line in lines if not line.startswith("the keys' names") and not re.match(rf"[\w.]+\.({'|'.join(NOT_THESE)}): ", line)]
+        out += [name, *lines] if lines else []
+    said = "\n".join(out) + "\n"
+    for who in whose:
+        said = said.replace(who, "Player1")
+    return said
+
+
+NUMBER = re.compile(r"-?\d+\.?\d*(?:e-?\d+)?")
+
+
+def same(a, b):
+    """Whether two answers are one but for the last digits of a number: a place on a screen of 2,560 has seven."""
+    return a == b or (a is not None and b is not None and NUMBER.sub("#", a) == NUMBER.sub("#", b)
+                      and all(abs(float(x) - float(y)) <= max(1e-3, abs(float(x)) * 1e-6) for x, y in zip(NUMBER.findall(a), NUMBER.findall(b))))
+
+
 def beside():
     real, ours = groups(read("real.txt")), groups(read("ours.txt"))
     for name in GROUPS:
         a, b = (dict(line.partition(": ")[::2] for line in all_.get(name, [])) for all_ in (real, ours))
-        other = [k for k in {**a, **b} if a.get(k) != b.get(k)]
+        other = [k for k in {**a, **b} if not same(a.get(k), b.get(k))]
         print(f"\n## {name}: {len(a)} answers, {len(other)} otherwise")
         for k in other:
             print(f"{k}\n    Roblox: {a.get(k, '(nothing)')[:600]}\n    ours:   {b.get(k, '(nothing)')[:600]}")
@@ -265,6 +354,9 @@ if __name__ == "__main__":
         build(more[0], "asked by hand")
     elif what == "go":
         go(more[0])
+    elif what == "told":
+        with open(os.path.join(HERE, "real.txt"), "w", encoding="utf-8") as to:
+            to.write(told(more))
     elif what == "beside":
         beside()
     else:
