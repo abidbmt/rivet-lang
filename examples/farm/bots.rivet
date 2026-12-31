@@ -170,8 +170,13 @@ pub fn begin_with(seed: int) {
 pub let keeps_on: [int: int] = [:]
 
 -- How near a bot comes to anybody else, and how near he stands to a player, who has his rifle right before the eyes else.
+-- On the way they pass other soldiers closer: a gate is as wide as two of them, and with a metre round each of them all
+-- waited before it. He goes round somebody from so many times that far.
 let CLEAR = 1 * METRE
 let CLEAR_OF_PLAYER = 2 * METRE
+let CLOSE_BY = 0.75 * METRE
+let ROUND = 1.2
+let ROUND_PLAYER = 1.5
 
 -- Seconds it takes a runner to stop.
 let STOPS = 0.27
@@ -1213,9 +1218,15 @@ fn round_others(bot: Bot, way: Vector3) -> Vector3 {
         let to = off.Unit
         let closes = (body.velocity - other.near.body.velocity).Dot(to)
         let far = off.Magnitude - math.max(closes, 0) * STOPS
-        let clear = if other.player != nil and way == Vector3.zero { CLEAR_OF_PLAYER } else { CLEAR }
+        let goes_on = way != Vector3.zero
 
-        if far > clear * 1.5 {
+        let (clear, from) = if other.player != nil {
+            (if goes_on { CLEAR } else { CLEAR_OF_PLAYER }, ROUND_PLAYER)
+        } else {
+            (if goes_on { CLOSE_BY } else { CLEAR }, ROUND)
+        }
+
+        if far > clear * from {
             continue
         }
 
@@ -1235,6 +1246,13 @@ fn round_others(bot: Bot, way: Vector3) -> Vector3 {
         }
 
         goes -= to * math.max(1 - far / clear, 0) * 2
+    }
+
+    -- Nobody runs back from another soldier who comes the other way: that one goes round him.
+    let back = goes.Dot(way)
+
+    if back < 0 and not bot.beside.any(|other| other.player != nil) {
+        goes -= way * back
     }
 
     if goes.Magnitude > 1 { goes.Unit } else { goes }
@@ -1367,6 +1385,11 @@ fn begin_again(bot: Bot, now: Now, ways: Ways) {
         }
     } else {
         bot.stuck = 0
+
+        -- Who had to wait may stand elsewhere than when he set off, with a wall between him and the gate.
+        if now.way != Vector3.zero and bot.goes == Vector3.zero {
+            bot.from = ways.nearest(at)
+        }
     }
 
     bot.was = at
