@@ -9,6 +9,7 @@ use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, light_at}
 use rivet.hands.{Carbine, Clips, Hand, SIZE, brass, by_feel, flash, load_of, take_up}
+use rivet.laws.{gravity, takes, world_clock}
 use rivet.own_body.{draw_own}
 use rivet.figure.{Pose}
 use rivet.person.{Stance}
@@ -76,7 +77,7 @@ client fn draw_me(hand: Hand, dt: number) {
     }
 
     let rifle = man.own().rifle
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders, free, worn: true)
+    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, world_clock() - hand.shot_at, shoulders, free, worn: true)
     let pose = wear(man.near.side, Stance(feet: stands_at, near: shown.person(), how: numbers.man), eye, dt) ?? return
 
     if fallen(man.near) {
@@ -96,7 +97,7 @@ pub client fn draw_gun(dt: number) {
 
 client fn hear_hands(hand: Hand, rifle: Rifle) {
     if hand.sounds(shown.arms) {
-        after(0.4) {
+        after(takes(0.4)) {
             say("The magazine: {by_feel(rifle, numbers.man.shooting)}", 2.4)
         }
     }
@@ -145,7 +146,7 @@ client fn strikes(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
         play(WHINE, at)
     }
 
-    let now = os.clock()
+    let now = world_clock()
     dust.retain(|one| one.clock > now - 12)
     dust.push(Dust(clock: now, kind: kind, stuff: stuff, at: at, side: side, glances: glances))
 }
@@ -256,7 +257,7 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
         if let ground = field.struck(beside, beside - Vector3.yAxis * (6 * METRE)) {
             let high = (beside.Y - ground.at.Y) / METRE
 
-            after(0.12 + math.sqrt(2 * (high + 0.07) / 9.81)) {
+            after(takes(0.12 + math.sqrt(2 * (high + 0.07) / math.max(gravity(), 0.1)))) {
                 play(CASE, ground.at + Vector3.yAxis * (0.05 * METRE), loud: if ground.stuff == .Ground { ON_SOIL } else { 1 })
             }
         }

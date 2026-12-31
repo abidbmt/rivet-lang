@@ -2,6 +2,7 @@
 -- runs: the server and every player follow. Lengths are metres, times seconds, turns degrees.
 
 use rivet.rifle.{Gun, Aiming, Handling, Shooting}
+use rivet.laws.{Laws}
 use rivet.walk.{Walking}
 
 pub let METRE = 1 / 0.28    -- studs
@@ -116,6 +117,9 @@ pub struct Numbers {
     harm: Harm = Harm()
     fighting: Fighting = Fighting()
     looking: Looking = Looking()
+
+    -- How strongly everything falls, and how fast time runs.
+    world: Laws = Laws()
 }
 
 pub synced var numbers = Numbers(
@@ -167,4 +171,5 @@ pub synced var numbers = Numbers(
             climb: 28.3,
         ),
     ),
+    world: Laws(gravity: 9.81, pace: 1.0),
 )

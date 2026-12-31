@@ -17,6 +17,7 @@
 
 use rivet.effect.{Burst, Effect, Flare, Happening, SMOKE, Scar, puff, show}
 use rivet.figure.{GRIP}
+use rivet.laws.{pace, world_clock}
 use rivet.metre.{METRE}
 use rivet.reload.{FRONT, Grasp, grasp_of}
 use rivet.rifle.{Arms, FreeHand, Grip, Gun, MIDDLE, Rifle, Shooting}
@@ -355,12 +356,12 @@ pub struct Hand {
     -- How far the elbows hang behind the hands, and where the gun was, from the shoulders, a frame ago.
     slack: Spring = Spring()
     lay: Vector3? = nil
-    drawn: number = os.clock()
+    drawn: number = 0
 
     -- The scope, where the gun was drawn for it, and when.
     scope: Scope = Scope()
     lies: CFrame = CFrame()
-    looked: number = os.clock()
+    looked: number = 0
 
     -- Where the model is, its joints as shown, and how a soldier's wrists lie against the hands' own: turned about the forearm.
     at: CFrame = CFrame()
@@ -451,7 +452,7 @@ pub struct Hand {
 
         if name_of(arms.grip) != self.plays {
             self.plays = name_of(arms.grip)
-            self.changed = os.clock()
+            self.changed = world_clock()
             self.from = []
 
             for (i, was) in self.was.enumerate() {
@@ -459,7 +460,7 @@ pub struct Hand {
             }
         }
 
-        let t = (os.clock() - self.changed) * 17
+        let t = (world_clock() - self.changed) * 17
         let left = (1 + t) * math.exp(-t)
 
         if left > 0.01 and self.from.len() > 0 {
@@ -502,8 +503,8 @@ pub struct Hand {
             joints[i] *= CFrame.Angles(math.rad(5) * pulls, 0, 0)
         }
 
-        let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
-        self.drawn = os.clock()
+        let dt = math.clamp(world_clock() - self.drawn, 1e-5, 0.1)
+        self.drawn = world_clock()
 
         if let body = shoulders {
             -- The hand with the magazine hangs on the body, and the gun works against it.
@@ -531,8 +532,8 @@ pub struct Hand {
 
     -- After `hold_up`, for a rifle that has a scope: `scoped` when it is folded in, and `through` from `at_scope`.
     fn look_through(self, scoped: bool, through: number, how: Gun) {
-        let dt = math.clamp(os.clock() - self.looked, 0, 0.1)
-        self.looked = os.clock()
+        let dt = math.clamp(world_clock() - self.looked, 0, 0.1)
+        self.looked = world_clock()
 
         if self.scope.draw(self.lies, how, scoped, through, dt) {
             -- The flash too: four times nearer it would fill the picture.
@@ -587,13 +588,14 @@ pub struct Hand {
 
     -- A shot leaves this gun, the player's so-manyth.
     fn fires(self, number: int) {
-        self.shot_at = os.clock()
+        self.shot_at = world_clock()
         self.bright = 0.4 + 0.6 * math.random() ^ 3
         play(self.recorded.own_shot)
         play(self.recorded.tail)
         play(self.recorded.bolt)
         self.flash.Face.Picture.ImageRectOffset = Vector2(number % 3 * 256, number // 3 % 2 * 256)
         self.flash.Face.Picture.Rotation = number * 77 % 360
+        self.flash.Smoke.TimeScale = math.min(pace(), 1)
         self.flash.Smoke.Emit(1)
     }
 
@@ -666,19 +668,19 @@ client fn flame(count: int, color: Color3, wide: number, long: number, spread: n
     )
 }
 
--- The flash of somebody else's gun: a tongue of flame along the barrel, short ones out of the brake to all sides, each
--- time others, and a hot middle, which is most of it for whoever it points at. Of all that a shot shows it says where it
--- came from, so it goes last when there is too much. From afar it is still a few pixels, as the man himself is, and the
--- haze takes both.
+-- The flash of somebody else's gun: a tongue of flame along the barrel, thin ones out of the brake to all sides, each
+-- time others, and a small hot middle. Whoever it points at sees a ragged star: with a larger middle it was a pale ball.
+-- Of all that a shot shows it says where it came from, so it goes last when there is too much. From afar it is still a few
+-- pixels, as the man himself is, and the haze takes both.
 client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flare? = nil) -> Effect {
     let fire = Color3.fromRGB(255, 196, 95)
 
     Effect(
         matters: .Much,
         bursts: [
-            flame(2, fire, wide, 1, 5, bright),
-            flame(5, fire, wide * 0.7, 1, 75, bright),
-            flame(3, Color3.fromRGB(255, 240, 200), wide, 0, 0, bright),
+            flame(1, fire, wide, 1, 5, bright),
+            flame(8, fire, wide * 0.5, 2, 80, bright),
+            flame(1, Color3.fromRGB(255, 240, 200), wide * 0.45, 0, 0, bright),
         ],
         flare: flare,
         no_smaller: no_smaller * METRE,
@@ -793,7 +795,11 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
     let idle = read(clips.idle)
     let holds = pose(idle, 0)
 
+    let now = world_clock()
+
     let made = Hand(
+        drawn: now,
+        looked: now,
         carbine: carbine,
         recorded: sounds,
         root: root,

@@ -1193,6 +1193,7 @@ print(part_top(pad))
 `on` runs a block each time an event fires, `after(n)` once later, `every(n)` every `n` seconds, and `spawn` on a thread of its own.
 A wait is written with `await`.
 `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
+What moves in a world that slow motion or another gravity may change takes its time from `passes(dt)` and `world_clock()` of `rivet.laws` instead ([slow motion](guides/laws.md)).
 
 ```rivet
 on Players.entered |player| {

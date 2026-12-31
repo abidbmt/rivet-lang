@@ -188,10 +188,18 @@ fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
 // a gun's shadow is nearly gone and a house's is whole.
 const LOW = array<f32, 3>(0.01, 0.01, 0.03);
 
+// Farther from the eye no shadow of the sun falls: read off the racer's pier, whose shadow on the sea ends in a circle.
+fn unshaded(w: vec3f) -> f32 { return smoothstep(572.0, 612.0, length(W.eye.xyz - w)); }
+// What lies farther off as a whole gets a part of the sun's light on the side that is turned away from it, too, in the square of its
+// color: read off the racer's piers, sails and islands from 620 to 3,000 studs off, right within a fiftieth at each slant. An
+// island whose box begins 594 studs from the eye has none, one that begins at 614 has it. Nor has the depot, which takes all
+// from its sky: that it is the less, the more a game takes, is a guess.
+const BEHIND = 0.19;
+var<private> behind: f32 = 0.0;
+
 // How much of the sun a place sees. `shade.wgsl` says what is known of what stands over it.
 fn sun_seen(w: vec3f) -> f32 {
-  // Farther from the eye no shadow of the sun falls: read off the racer's pier, whose shadow on the sea ends in a circle.
-  let ends = smoothstep(572.0, 612.0, length(W.eye.xyz - w));
+  let ends = unshaded(w);
   if (ends >= 1.0) { return 1.0; }
   for (var k = 0; k < 3; k++) {
     let c = W.suns[k] * vec4f(w, 1.0);
@@ -292,13 +300,17 @@ fn sky_at(way: vec3f, blur: f32) -> vec3f {
 }
 
 // How many times the sky is halved before something so rough mirrors it. A rough thing mirrors a wide piece of it, and 10
-// times halved each of its six sides is one dot. Read off eight balls that mirror nothing but the sky.
+// times halved each of its six sides is one dot. Read off eight balls that mirror nothing but the sky. What is rougher still
+// mirrors as wide a piece as a matt thing takes its light from: the depot's floors were too blue without it.
 fn washed(rough: f32) -> f32 { return max(10.0 + log2(1.6 * rough * rough), 0.0); }
 
+// The sky's matt light. Roblox keeps six colors of it, one for each way along the axes, and mixes them by the squares of `n`: a
+// white ball in it has hardly another color from side to side than six colors give, right to 1 in 100 (card 19).
 fn sky_on(n: vec3f) -> vec3f {
   let a = &W.around;
-  return max(a[0].rgb + a[1].rgb * n.y + a[2].rgb * n.z + a[3].rgb * n.x + a[4].rgb * n.x * n.y + a[5].rgb * n.y * n.z
-    + a[6].rgb * (3.0 * n.z * n.z - 1.0) + a[7].rgb * n.x * n.z + a[8].rgb * (n.x * n.x - n.y * n.y), vec3f(0.0));
+  let m = n * abs(n);
+  return max(a[0].rgb + a[1].rgb * m.y + a[2].rgb * m.z + a[3].rgb * m.x + a[6].rgb * (3.0 * n.z * n.z - 1.0)
+    + a[8].rgb * (n.x * n.x - n.y * n.y), vec3f(0.0));
 }
 
 // What the picture keeps is the root of the light, and things one sees through are mixed there: measured on cards with a
@@ -357,11 +369,11 @@ fn left_of(far: f32) -> f32 {
 }
 
 // How much of a metal's shine the sun gives beside what `EnvironmentSpecularScale` lets through: the more, the farther the thing
-// leans from the middle between sun and eye, and none in the glint itself. Read off the road's gravel, which has some metal in
+// leans from the middle between sun and eye, and next to none in the glint itself. Read off the road's gravel, which has some metal in
 // its picture, in six pictures toward the sun and away from it. By how the ground lies, not by its bumps. Matter that is no metal
 // doesn't have it: the depot got worse.
 fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
-  return min(1.5 * pow(1.0 - clamp(dot(up, normalize(v + l)), 0.0, 1.0), 2.9), 1.0);
+  return min(1.5 * pow(1.0 - clamp(dot(up, normalize(v + l)), 0.0, 1.0), 2.9) + 0.06, 1.0);
 }
 
 // Things far away get plain light in place of the sky's: read off the F-16's sea and land, 9,000 studs and more below it, which
@@ -373,7 +385,11 @@ const PLAINER = 1.35;
 
 var<private> plain: bool = false; // whether this dot wears a picture, but is too far away for the one of its gloss
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
-const WITH_SKY = vec3f(0.970, 0.966, 0.975); // how much of its light the sun keeps where a game takes all its sky's
+const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
+// How long the way that a place faces is, as it comes out between two corners that face different ways. Roblox doesn't make it as
+// long as one before it weighs the sun with it: read off the road's far oaks, flat pictures whose left and right side look apart,
+// which were up to 17 of 100 too light in their middle and right at both edges.
+var<private> long: f32 = 1.0;
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32, shines_: f32) -> vec3f {
   let rough = abs(shine);
   // A metal gives back its color in place of a matt thing's light only as far as the game lets things mirror the sky. The
@@ -399,9 +415,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
   var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
-  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
+  c += mirrored * mix(sky_at(turned, washed(rough)), sky_on(turned), smoothstep(0.6, 0.9, rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
-  let nl = max(dot(n, W.way.xyz), 0.0);
+  let nl = max(dot(n, W.way.xyz), 0.0) * long;
   let part = i32(W.tune[4].w);
   if (part > 0) { // one part of the light alone, for whoever looks for what is wrong with the whole
     let sunny = nl * sun_seen(w);
@@ -418,10 +434,13 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (part == 10) { return vec3f(nv, nl, dot(v, W.way.xyz)); }
     return up;
   }
+  if (nl <= 0.0 && W.sun.w > 0.0) {
+    c -= matt * W.sun.rgb * W.sun.rgb / W.sun.w * dot(n, W.way.xyz) * behind * (1.0 - W.more.z);
+  }
   if (nl > 0.0 && W.sun.w > 0.0) {
-    // The more light a game takes from its sky, the whiter its sun is, and a matt thing gives a little less of it back:
-    // `ColorShift_Top` does nothing at an `EnvironmentDiffuseScale` of 1. Read off matt white cards in the sun, and off the
-    // depot, whose walls at a share of 0.9 were 3 to 7 % too dark.
+    // The more light a game takes from its sky, the whiter its sun is: `ColorShift_Top` does nothing at an
+    // `EnvironmentDiffuseScale` of 1. A matt thing gives a little less of it back where it mirrors the sky. The one was read off
+    // matt white cards, the other off the depot's floor and the road's.
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
@@ -429,7 +448,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     // grass and hedges from both sides. What is firm shines the same all around.
     let mirrors = mix(vec3f(0.04), base, metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)));
     let glints = select(select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0), PLAIN_SHINE.y, plain);
-    c += got * (mix(W.sun.rgb, WITH_SKY * white, W.more.z) * matt
+    c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * matt
       + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, mirrors), shines_ > 0.5) * W.tune[1].w * glints);
   }
   // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
@@ -587,10 +606,14 @@ const DULL = 1024.0;
 // hedges, whose sunny sides were up to 14 of 100 too dark. They begin to shine between 1,150 and 1,250 studs, in one step. How
 // rough, and how much stronger than plain matter near by.
 const PLAIN_SHINE = vec2f(0.8, 1.6);
-fn shines_at(q: One, kind: i32) -> f32 {
+// How far off the nearest corner, edge or side of a thing's box lies.
+fn off_whole(q: One) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
+  return length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * vec3f(q.x.w, q.y.w, q.z.w), vec3f(0.0)));
+}
+fn shines_at(q: One, kind: i32) -> f32 {
   let size = vec3f(q.x.w, q.y.w, q.z.w);
-  let far = length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * size, vec3f(0.0)));
+  let far = off_whole(q);
   return select(0.0, 1.0, (kind != 0 && kind != 2 && kind != 6) || far < DULL || length(size) > 10.0 * far);
 }
 
@@ -603,11 +626,13 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let to_eye = W.eye.xyz - f.w;
   let far = length(to_eye);
   let v = to_eye / far;
+  long = min(length(f.n), 1.0);
   var up = normalize(f.n);
   var base = f.c.rgb;
   var rough = -q.mat.w; // below 0 for a plain material
   var metal = 0.0;
   let kind = select(i32(q.mat.x), KIND, KIND >= 0);
+  behind = select(0.0, BEHIND, off_whole(q) > 604.0);
   var side = 1.0;
   var there = f.c.a;
   if (dot(up, v) < 0.0 && !front) { side = -1.0; }

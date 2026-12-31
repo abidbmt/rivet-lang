@@ -1,0 +1,140 @@
+use rivet.act.{RATE}
+use rivet.bullet.{Cartridge, fly, shot}
+use rivet.effect.{Burst, Effect, show}
+use rivet.laws.{EARTH, Laws, falls_in, laws_are, world_clock}
+use rivet.walk.{WalkHands}
+use arena.{arena}
+use falling.{goes_down}
+use field.{METRE}
+use played.{play}
+use soldier.{stand}
+
+-- The world's laws, on both sides, for these tests alone.
+synced var laws = Laws()
+
+laws_are(|| laws)
+
+client {
+    laws_are(|| laws)
+}
+
+let MOON = 1.62
+
+-- How many steps somebody falls who steps off so many metres.
+test fn steps_down(ana: Player, high: number) -> int {
+    let man = arena.of(ana)[1]
+    stand(man, Vector3(-20, high, 0))
+    let from = arena.at.tick
+
+    while man.near.body.at.Y > 0 {
+        await task.wait(1 / RATE)
+    }
+
+    arena.at.tick - from
+}
+
+test("off a wall one falls as long as a thing does, on the Earth and on the moon") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+
+    for gravity in [EARTH, MOON] {
+        laws.gravity = gravity
+        await task.wait(0.2)
+        let took = await steps_down(ana, 2.9) / RATE
+        print("at {gravity} m/s² 2.9 metres take {took} s")
+        expect(math.abs(took - math.sqrt(2 * 2.9 / gravity)) < 0.06)
+        expect(math.abs(falls_in(0.769) - took) < 0.06)
+    }
+}
+
+test("who is shot goes down more slowly on the moon, and is down there too") {
+    let down = || goes_down(WalkHands(), Vector3.zAxis * 2, 180, frames: 500).down
+    let earth = down()
+    laws.gravity = MOON
+    let moon = down()
+    print("down after {earth} s, on the moon after {moon} s")
+    expect(moon > earth * 1.7 and moon < earth * 3)
+}
+
+test("a bullet drops a sixth as far on the moon") {
+    let drops = || {
+        let flight = shot(Vector3.zero, -Vector3.zAxis, Cartridge(speed: 880))
+
+        for _ in 1..18 {
+            fly(flight)
+        }
+
+        -flight.at.Y / METRE
+    }
+
+    let earth = drops()
+    laws.gravity = MOON
+    let moon = drops()
+    expect(math.abs(moon / earth - MOON / EARTH) < 0.01)
+}
+
+test("at half speed people go half as far in a second, and a tenth at a tenth") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let man = arena.of(ana)[1]
+    let went: [number] = []
+
+    for pace in [1, 0.5, 0.1] {
+        laws.pace = pace
+        stand(man, Vector3(-20, 0, 8))
+        play(ana, Vector2(0, 1), false, false, 0, false, false)
+        await task.wait(1.5 / pace)
+        let from = man.near.body.at
+        let tick = arena.at.tick
+        await task.wait(1)
+        went.push((man.near.body.at - from).Magnitude / METRE)
+        expect(math.abs(arena.at.tick - tick - RATE * pace) <= 2)
+    }
+
+    print("in a second {went.map(|far| "{math.round(far * 100) / 100} m").join(", ")}")
+    expect(math.abs(went[2] / went[1] - 0.5) < 0.05)
+    expect(math.abs(went[3] / went[1] - 0.1) < 0.03)
+}
+
+test("the world's own clock goes as fast as the world, and nearly stands where that stands") {
+    for (pace, goes) in [(1.0, 1.0), (0.5, 0.5), (0.0, 0.0), (2.0, 2.0)] {
+        laws.pace = pace
+        let from = world_clock()
+        await task.wait(1)
+        expect(math.abs(world_clock() - from - goes) < 0.05)
+    }
+}
+
+client let DUST = Effect(matters: .Some, bursts: [Burst(count: 3, falls: 10, lasts: (0.5, 0.5))])
+
+-- How fast the particles go that are thrown now, and how strongly they are pulled.
+client remote fn dust() -> (number, number) {
+    show(DUST, Vector3.zero)
+    await task.wait(0.1)
+
+    var found = (0.0, 0.0)
+
+    for part in workspace.GetDescendants() {
+        if let dust = part as? ParticleEmitter {
+            found = (dust.TimeScale, dust.Acceleration.Y)
+        }
+    }
+
+    found
+}
+
+test("particles go as slowly as the world, and fall as strongly") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let (goes, falls) = await dust(ana)
+    expect(goes == 1 and falls == -10)
+    laws.gravity = EARTH / 2
+    laws.pace = 0.25
+    await task.wait(0.3)
+    let (goes, falls) = await dust(ana)
+    expect(goes == 0.25 and falls == -5)
+    laws.pace = 3
+    await task.wait(0.3)
+    let (goes, falls) = await dust(ana)
+    expect(goes == 1 and falls == -5)
+}

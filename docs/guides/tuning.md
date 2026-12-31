@@ -101,7 +101,7 @@ Two things to know:
 
 Someone who only plays has no `rivet dev`. `rivet place my-game --sliders` makes a place that carries the panel itself: they open the file in Studio, press Play, and turn numbers with nothing else running.
 
-They see plain names and few of them, at most eight, so the game says which in its `rivet.toml`:
+They see plain names and few of them, at most ten, so the game says which in its `rivet.toml`:
 
 ```toml
 [sliders]

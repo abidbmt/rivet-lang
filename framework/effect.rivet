@@ -16,6 +16,8 @@
 --
 -- Change first: `matters`, then how many sparks, how wide the smoke, `Flare.lasts`, and `shake`.
 
+use rivet.laws.{EARTH, gravity, pace, world_clock}
+
 -- What goes first when there is too much to show. A warning never goes.
 pub enum Matters {
     Little
@@ -158,6 +160,9 @@ struct RivetJet {
 
     -- By how much its particles are larger than the burst says.
     big: number = 1
+
+    -- How strongly they fall, against the Earth.
+    pulled: number = 1
 }
 
 -- What a burst's emitters look like, `count` left out. A burst that is made anew each time looks as the last one did.
@@ -223,6 +228,9 @@ client var marks_in_all = 0
 client let looks: [RivetLook] = []
 client var alive = 0
 client var begun = 0
+
+-- How fast the particles go, from 0 to 1.
+client var runs = 1.0
 client var turns = 0
 
 -- Holds the lights and what the particles come from, each on an attachment of its own.
@@ -403,6 +411,7 @@ client fn jet_of(burst: Burst, now: number) -> RivetJet {
 
     let at = holder()
     let jet = RivetJet(at: at, emitter: emitter_of(burst, at))
+    jet.emitter.TimeScale = runs
     jets.push(jet)
     jet
 }
@@ -410,7 +419,7 @@ client fn jet_of(burst: Burst, now: number) -> RivetJet {
 -- Something at `at`, out along `way`. `who` is whom it happened to, whose `flinch` starts; `shake` is for how it concerns
 -- this player, when that isn't as the effect says.
 pub client fn show(effect: Effect, at: Vector3, way: Vector3 = Vector3.yAxis, who: int? = nil, shake: number? = nil) -> Happening {
-    let now = os.clock()
+    let now = world_clock()
     let made = Happening(effect: effect, at: at, since: now, who: who)
     let camera = workspace.CurrentCamera
     let off = at - (camera?.CFrame.Position ?? at)
@@ -459,6 +468,7 @@ client fn burst_out(made: Happening, way: Vector3, now: number, share: number, b
     let up = if way.Magnitude > 0 { way.Unit } else { Vector3.yAxis }
     let aside = up.Cross(if math.abs(up.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis }).Unit
     let frame = CFrame.fromMatrix(made.at, aside, up)
+    let pulled = gravity() / EARTH
 
     for burst in made.effect.bursts {
         -- As its part of the room fills up, there are fewer, and then none.
@@ -469,7 +479,9 @@ client fn burst_out(made: Happening, way: Vector3, now: number, share: number, b
         }
 
         let (_, long) = burst.lasts
-        let till = now + (burst.like?.Lifetime.Max ?? long)
+
+        -- Roblox slows particles, and makes none faster.
+        let till = now + (burst.like?.Lifetime.Max ?? long) * math.max(pace(), 1)
         let jet = jet_of(burst, now)
         jet.free = till
         jet.at.CFrame = frame
@@ -482,6 +494,11 @@ client fn burst_out(made: Happening, way: Vector3, now: number, share: number, b
         if jet.light != light and by_the_light(burst) {
             jet.light = light
             jet.emitter.Color = colors(burst, light)
+        }
+
+        if jet.pulled != pulled {
+            jet.pulled = pulled
+            jet.emitter.Acceleration = (burst.like?.Acceleration ?? Vector3(0, -burst.falls, 0)) * pulled
         }
 
         jet.emitter.Emit(count)
@@ -610,7 +627,7 @@ client fn forget(mark: RivetMarked) {
 
 -- What nothing needs any more, a few times a second and a few at a time.
 client fn tidy() {
-    let now = os.clock()
+    let now = world_clock()
 
     for list in marks {
         list.retain(|mark| {
@@ -645,7 +662,7 @@ client fn tidy() {
 -- a flash of white.
 pub client fn flinch(who: int, fades: number = 14) -> number {
     let since = hits[who] ?? return 0
-    math.exp(-fades * (os.clock() - since))
+    math.exp(-fades * (world_clock() - since))
 }
 
 -- How much of the usual picture the camera sees: 1, or less through a sight.
@@ -661,7 +678,7 @@ pub client fn shaken() -> CFrame {
         return CFrame.identity
     }
 
-    let now = os.clock()
+    let now = world_clock()
     var (nod, roll) = (0.0, 0.0)
 
     for throw in throws {
@@ -686,7 +703,7 @@ pub struct Moments[E] {
         gathered = list
         by()
         gathered = nil
-        let now = os.clock()
+        let now = world_clock()
 
         self.shown.retain(|one| {
             let (_, _, since) = one
@@ -711,8 +728,19 @@ pub struct Moments[E] {
 
 client {
     on RunService.PreRender {
-        let now = os.clock()
+        let now = world_clock()
         begun = 0
+        let runs_now = math.min(pace(), 1)
+
+        if runs_now != runs {
+            runs = runs_now
+
+            for look in looks {
+                for jet in look.jets {
+                    jet.emitter.TimeScale = runs
+                }
+            }
+        }
 
         flights.retain(|flight| {
             if flight.till <= now {

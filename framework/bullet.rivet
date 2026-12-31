@@ -17,9 +17,9 @@
 
 use rivet.act.{Thing}
 use rivet.boxes.{Boxes, Struck, meets}
+use rivet.laws.{gravity}
 use rivet.metre.{METRE}
 
-let FALL = 9.80665
 let SOUND = 340.3
 let AIR = 1.225
 let SLICE = 1 / 240
@@ -64,10 +64,10 @@ pub struct Flight {
 }
 
 -- What the air and the ground do to it, in metres a second each second.
-fn pull(velocity: Vector3, drag_g7: number) -> Vector3 {
+fn pull(velocity: Vector3, drag_g7: number, falls: Vector3) -> Vector3 {
     let speed = velocity.Magnitude
     let hold = AIR * math.pi / 8 / (drag_g7 * 703.07)
-    velocity * (-hold * speed * drag(speed)) - Vector3(0, FALL, 0)
+    velocity * (-hold * speed * drag(speed)) + falls
 }
 
 pub fn shot(from: Vector3, way: Vector3, of: Cartridge) -> Flight {
@@ -76,11 +76,13 @@ pub fn shot(from: Vector3, way: Vector3, of: Cartridge) -> Flight {
 
 -- Moves it on by one step of the game, a sixtieth of a second.
 pub fn fly(flight: Flight) {
+    let falls = Vector3(0, -gravity(), 0)
+
     for _ in 1..4 {
         let velocity = flight.velocity / METRE
-        let middle = velocity + pull(velocity, flight.drag_g7) * (SLICE / 2)
+        let middle = velocity + pull(velocity, flight.drag_g7, falls) * (SLICE / 2)
         flight.at += middle * (SLICE * METRE)
-        flight.velocity += pull(middle, flight.drag_g7) * (SLICE * METRE)
+        flight.velocity += pull(middle, flight.drag_g7, falls) * (SLICE * METRE)
     }
 }
 

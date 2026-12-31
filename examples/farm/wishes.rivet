@@ -1,5 +1,6 @@
 use rivet.act.{RATE}
 use rivet.boxes.{Box}
+use rivet.laws.{EARTH, Laws}
 use rivet.steer.{turn_on}
 use rivet.walk.{ahead_of, right_of}
 use again.{leaders, leads}
@@ -28,6 +29,8 @@ let WISHES = [
     Wish(word: "calm", says: "the bots don't fire"),
     Wish(word: "safe", says: "nothing hurts you"),
     Wish(word: "full", says: "all magazines are full"),
+    Wish(word: "slow", says: "everything at a quarter of the speed. slow 10 is a tenth"),
+    Wish(word: "moon", says: "everything falls as on the moon"),
     Wish(word: "again", says: "your last 8 seconds, again and again. I opens the sliders, Enter stops"),
     Wish(word: "back", says: "undoes the last one"),
 ]
@@ -162,6 +165,19 @@ fn wish(player: Player, text: string) -> string {
         "full" => {
             me.own().rifle = me.own().rifle.again(numbers.man.shooting)
             "All your magazines are full."
+        }
+        "slow" => {
+            let was = numbers.world
+            let share = math.clamp(far ?? 4, 1, 1000)
+            numbers.world = Laws(gravity: was.gravity, pace: 1 / share)
+            undo.push(("slow", || { numbers.world = was }))
+            "Everything goes {share} times as slowly. You look round as fast as ever."
+        }
+        "moon" => {
+            let was = numbers.world
+            numbers.world = Laws(gravity: 1.62, pace: was.pace)
+            undo.push(("moon", || { numbers.world = was }))
+            "Everything falls as on the moon."
         }
         "again" => {
             repeat(player)
@@ -456,6 +472,22 @@ client remote fn plays_again() -> bool {
 
 client remote fn end_it() {
     stop_repeating()
+}
+
+test("slow and moon change the world for everybody, and back puts each right again") {
+    let ana = await join("Ana")
+    await task.wait(9)
+    leaders.push(ana.UserId)
+    await asks(ana, "slow 10")
+    await asks(ana, "moon")
+    expect(numbers.world.pace == 0.1 and numbers.world.gravity == 1.62)
+    let tick = arena.at.tick
+    await task.wait(2)
+    expect(math.abs(arena.at.tick - tick - 12) <= 1)
+
+    await asks(ana, "back")
+    await asks(ana, "back")
+    expect(numbers.world.pace == 1 and numbers.world.gravity == EARTH)
 }
 
 test("the last seconds play again and again, with the same shots, by the numbers of now") {

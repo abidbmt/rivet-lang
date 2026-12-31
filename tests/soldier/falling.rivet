@@ -176,7 +176,7 @@ struct Went {
     down: number = 9
 }
 
-fn goes_down(hands: WalkHands, way: Vector3, steps: int, lives: bool = false) -> Went {
+pub fn goes_down(hands: WalkHands, way: Vector3, steps: int, lives: bool = false, frames: int = 200) -> Went {
     let ground = Boxes(ground: "grass", stops: |_| true)
     let near = Person()
     near.arms.grip = .Ready
@@ -198,7 +198,7 @@ fn goes_down(hands: WalkHands, way: Vector3, steps: int, lives: bool = false) ->
     var was: [Vector3] = []
     let turns: [CFrame] = []
 
-    for frame in 1..200 {
+    for frame in 1..frames {
         let pose = draw_body(figure, Stance(feet: feet, near: near, how: how), ground, 1 / 60)
         went.trunk.push((pose.joints[HIPS].Position + pose.joints[CHEST].Position) / 2 / METRE)
         went.head.push(pose.joints[HEAD].Position / METRE)
