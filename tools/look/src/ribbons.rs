@@ -43,6 +43,11 @@ pub struct Ribbon {
     front: f32,
 }
 
+/// From how far away on a beam has a tenth of its `Segments`, between whose ends all it says of itself is laid evenly. Read off the
+/// sun's road on the F-16's sea, 9,900 studs away, whose 60 are 6. The road's wires have all of theirs up to 540 studs. Where
+/// between the two it changes is a guess, taken from the light, which changes there for whole things.
+const FEWER: f32 = 1024.;
+
 impl Ribbon {
     /// Of a line of the record, whose first word says which of the two it is.
     pub fn read(f: &[&str]) -> Option<Ribbon> {
@@ -109,13 +114,24 @@ impl Ribbon {
                 ];
                 let straight = (b.at - a.at).normalize_or(Vec3::X);
                 let mut before = a.at;
-                for k in 0..=*pieces {
-                    let t = k as f32 / *pieces as f32;
+                let on = (eye - a.at).dot(straight).clamp(0., a.at.distance(b.at));
+                let pieces = if eye.distance(a.at + straight * on) > FEWER {
+                    pieces.div_ceil(10)
+                } else {
+                    *pieces
+                };
+                for k in 0..=pieces {
+                    let t = k as f32 / pieces as f32;
                     let s = 1. - t;
-                    let at = p[0] * s * s * s
-                        + p[1] * 3. * s * s * t
-                        + p[2] * 3. * s * t * t
-                        + p[3] * t * t * t;
+                    // One that isn't bent is laid evenly, which the curve wouldn't do: read off the same sea.
+                    let at = if bends[0] == 0. && bends[1] == 0. {
+                        a.at.lerp(b.at, t)
+                    } else {
+                        p[0] * s * s * s
+                            + p[1] * 3. * s * s * t
+                            + p[2] * 3. * s * t * t
+                            + p[3] * t * t * t
+                    };
                     let way =
                         (p[1] - p[0]) * s * s + (p[2] - p[1]) * 2. * s * t + (p[3] - p[2]) * t * t;
                     let up = a.up.lerp(b.up, t).normalize_or(a.up);

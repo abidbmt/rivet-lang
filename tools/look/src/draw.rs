@@ -1932,6 +1932,7 @@ impl Drawer {
                 self.thrown.as_entire_binding(),
                 View(&self.worn_colors.large.view),
                 View(&self.worn_bumps.large.view),
+                View(&self.worn_colors.huge.view),
             ],
         );
         let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
@@ -2681,6 +2682,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (each, picture(float, D::Cube)),
         (each, picture(float, D::D2Array)),
         (each, row),
+        (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
     ]);
