@@ -187,9 +187,20 @@ def theirs(game):
     return [(whose, how) for which, whose, how, _ in rows if which in ("*", game)]
 
 
-def far(real, ours, whose, names, left):
+BUTTON = (0, 0, 190, 70)        # Roblox's own, at the top left of the app's pictures: how far it goes in 2560 x 1440
+
+
+def without_button(off, folder):
+    """The app's pictures have Roblox's own button, which is no part of the game. `off` counts nothing there."""
+    if os.path.basename(folder.rstrip("/")).endswith("app"):
+        left, top, right, bottom = (n * off.shape[1] // 2560 for n in BUTTON)
+        off[top:bottom, left:right] = 0
+    return off
+
+
+def far(real, ours, whose, names, left, folder=""):
     """How far a pair is off, in hundredths of the way from black to white: dot by dot, and with only the mean of what is `left`."""
-    off = (np.asarray(ours, np.float32) - np.asarray(real, np.float32)) / 2.55
+    off = without_button((np.asarray(ours, np.float32) - np.asarray(real, np.float32)) / 2.55, folder)
     each = np.abs(off).mean(2)
     fair = each.copy()
     tall, wide = each.shape
@@ -213,5 +224,5 @@ def off(game, real, ours):
         whose, names = owners(mine)
         if whose is None:
             raise SystemExit(f"{mine} has no list of whose its dots are: draw it with LOOK_WHOSE=1.")
-        all_.append((name, *far(*(Image.open(p).convert("RGB") for p in (there, mine)), whose, names, left)))
+        all_.append((name, *far(*(Image.open(p).convert("RGB") for p in (there, mine)), whose, names, left, real)))
     return all_
