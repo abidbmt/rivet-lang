@@ -69,15 +69,19 @@ def brought():
 
 
 def own_materials():
-    """Roblox's own concrete and slate, and the small picture of dice that says how they are laid: only for a drawing with what was read
-    off Roblox's pictures (`LOOK_MEASURED`), since without it nobody knows where a piece begins, and it stays plain."""
-    if not os.environ.get("LOOK_MEASURED"):
-        return []
-    three = {name: [os.path.join(THEIRS, f"materials/{name.lower()}-{what}.png") for what in ("color", "bumps", "rough")] for name in ("Concrete", "Slate")}
+    """The small picture of dice that says how a material lies that nobody shall see repeat. And Roblox's own concrete and slate, but
+    only for a drawing with what was read off Roblox's pictures (`LOOK_MEASURED`): without it nobody knows where a piece begins, and
+    it stays plain."""
     field = os.path.join(THEIRS, "noise.png")
-    if missing := [path for path in [field, *sum(three.values(), [])] if not os.path.exists(path)]:
-        print(f"This machine has no pictures of Roblox's own ({missing[0]}): concrete and slate stay plain, so don't compare it with a drawing that has them", file=sys.stderr)
+    if not os.path.exists(field):
+        print(f"This machine has no pictures of Roblox's own ({field}): what lies scattered repeats, and concrete and slate stay plain, so don't compare it with a drawing that has them", file=sys.stderr)
         return []
+    if not os.environ.get("LOOK_MEASURED"):
+        return [["field", field]]
+    three = {name: [os.path.join(THEIRS, f"materials/{name.lower()}-{what}.png") for what in ("color", "bumps", "rough")] for name in ("Concrete", "Slate")}
+    if missing := [path for path in sum(three.values(), []) if not os.path.exists(path)]:
+        print(f"This machine has no pictures of Roblox's own ({missing[0]}): concrete and slate stay plain, so don't compare it with a drawing that has them", file=sys.stderr)
+        return [["field", field]]
     rows = [["field", field]]
     for name, paths in three.items():
         rows += [["picture", path, path] for path in paths] + [["material", name, *paths, "8", "bands"]]
