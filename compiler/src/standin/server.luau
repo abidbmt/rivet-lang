@@ -8101,38 +8101,26 @@ do
 		local parts = string.split(FAMILIES[item.Name] or item.Name, " ")
 		return { `rbxasset://fonts/families/{parts[1]}.json`, Enum.FontWeight[parts[2] or "Regular"], Enum.FontStyle[parts[3] or "Normal"] }
 	end
-	-- The `Enum.Font` it is, or `Unknown`, and the nearest of its family.
+	-- The `Enum.Font` it is, or `Unknown`.
 	local function which(family: string, weight, style)
-		local near, far = nil, math.huge
 		for _, item in Enum.Font:GetEnumItems() do
 			if item.Name ~= "Unknown" then
 				local of = of_enum(item)
-				if of[1] == family then
-					local off = math.abs(of[2].Value - weight.Value) + if of[3] == style then 0 else 50
-					if off == 0 then
-						return item, item
-					elseif off < far then
-						near, far = item, off
-					end
+				if of[1] == family and of[2] == weight and of[3] == style then
+					return item
 				end
 			end
 		end
-		return Enum.Font.Unknown, near or Enum.Font.Unknown
+		return Enum.Font.Unknown
 	end
 	local known = {}
-	local function found(f)
+	-- The `Enum.Font` that a font is.
+	Font.kind = function(f)
 		local called = `{f.Family} {f.Weight.Value} {f.Style.Value}`
 		if known[called] == nil then
-			known[called] = { which(f.Family, f.Weight, f.Style) }
+			known[called] = which(f.Family, f.Weight, f.Style)
 		end
 		return known[called]
-	end
-	-- The `Enum.Font` that a font is, and the nearest to it, by which a screen is laid out.
-	Font.kind = function(f)
-		return found(f)[1]
-	end
-	Font.nearest = function(f)
-		return found(f)[2]
 	end
 	Font.new = function(family: string, ...)
 		local n, weight, style = select("#", ...), ...

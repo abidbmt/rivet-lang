@@ -507,12 +507,15 @@ return function(S, heard)
 				end
 				local color = if x.ClassName == "TextBox" and x.Text == "" then x.PlaceholderColor3 else x.TextColor3
 				put(`<g font-family="{face}" font-size="{n(said.size * 0.86)}" font-weight="{weight}" fill="{hex(color)}" fill-opacity="{n((1 - x.TextTransparency) * node.see)}"{holds}>`)
-				for i, line in said.lines do
+				local top = said.y
+				for _, line in said.lines do
 					local at = said.x + (said.wide - line.ink) * said.side
-					local base = said.y + (i - 1) * said.step + said.size * 0.77
+					local base = top + line.up
+					top += line.tall * x.LineHeight
 					for _, piece in line.pieces do
 						local look = piece.run
 						local own = (if look.color then ` fill="{safe_text(look.color)}"` else "") .. (if look.bold then ` font-weight="700"` else "") .. (if look.italic then ` font-style="italic"` else "")
+							.. (if look.drawn ~= said.size then ` font-size="{n(look.drawn * 0.86)}"` else "") .. (if look.font ~= said.font then ` font-family="{family(look.font)}"` else "")
 						local text = string.gsub(piece.text, "%s+$", "")
 						if text ~= "" then
 							local rest = #piece.text - #text
