@@ -155,7 +155,7 @@ end)
 
 ## When it is sent
 
-Once the code running now is done, each `synced var` that changed goes to every client, packed as a remote's values are, and only if it differs from what was sent last. So five changes in one handler send once, and a change back to the same value sends nothing. A player who joins gets each one at once.
+Once the code running now is done, each `synced var` that changed goes to every client, packed as a remote's values are, and only if it differs from what was sent last. So five changes in one handler send once, and a change back to the same value sends nothing. Several that changed are sent one after another, in the order in which they first changed. A player who joins gets each one at once.
 
 ## What a client can't do
 
