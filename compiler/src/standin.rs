@@ -50,6 +50,7 @@ pub const PLAYERS: &str = include_str!("standin/players.luau");
 /// of Roblox's fonts, and says what is wrong with it on a device.
 const SCREEN: &str = include_str!("standin/screen.luau");
 const LETTERS: &str = include_str!("standin/letters.luau");
+const MARKS: &str = include_str!("standin/marks.luau");
 const SHOWN: &str = include_str!("standin/shown.luau");
 
 /// The network between the server and each player's side in a test
@@ -1191,6 +1192,7 @@ pub fn write_files(
             ("reach.luau", REACH),
             ("screen.luau", SCREEN),
             ("letters.luau", LETTERS),
+            ("marks.luau", MARKS),
         ] {
             write(name, &own(name, text))?;
         }
@@ -1684,6 +1686,7 @@ pub fn stories(
     let mut beside = vec![
         ("screen.luau".to_string(), own("screen.luau", SCREEN)),
         ("letters.luau".to_string(), own("letters.luau", LETTERS)),
+        ("marks.luau".to_string(), own("marks.luau", MARKS)),
         ("shown.luau".to_string(), own("shown.luau", SHOWN)),
     ];
     let mut uses = format!("{ON_A_SIDE}{ON_A_SCREEN}");
@@ -2569,6 +2572,7 @@ mod tests {
             ("players", PLAYERS),
             ("screen", SCREEN),
             ("letters", LETTERS),
+            ("marks", MARKS),
             ("shown", SHOWN),
         ];
         let files = files.map(|(name, text)| (name, text.replace("S.inside.", "I.")));
