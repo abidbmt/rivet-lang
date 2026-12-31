@@ -14,6 +14,7 @@ evening 2	truck\|Hull|^Kit/man	*	A wide piece of ground, truck and men, each off
 evening 6	^$	*	The ground on slanted land. Its grain is sharper in Roblox, in ours it is drawn out sideways.
 road 3	^$	*	Bare earth and turf. The grass is lighter in the shade in Roblox, and the grain of the earth a little finer.
 evening	Sacks	*	Wet sacks shine toward the sky in Roblox, in ours they are matt.
+evening	SandbagsSack	*	The sandbags. Their upper sides are a little darker in ours. Nobody knows why yet.
 evening 1	MeshGun	light	The rim of the sight stands in a little more light in ours.
 evening 1	MeshGun	shape	The rim of the sight. It is smooth in Roblox and a little lumpy in ours, since we have the picture of its bumps only small and squeezed.
 evening 6	truck\|Hull	*	The edge of a shadow on the truck's cab lies a little elsewhere.
