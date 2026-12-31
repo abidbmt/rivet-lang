@@ -160,11 +160,11 @@ fn ending(bytes: &[u8]) -> &'static str {
 
 /// Lays the pictures that nobody has looked at into a folder, with a page
 /// that shows them all, and gives the page.
-fn lay(new: &[Picture]) -> Result<PathBuf, String> {
-    // Not named by the word itself, which only the page's end says.
-    let name = hash(word(new).as_bytes());
+fn lay(dir: &Path, new: &[Picture]) -> Result<PathBuf, String> {
+    // Each game and each set of pictures has a folder of its own. Its name
+    // doesn't give away the word, which only the page's end says.
+    let name = hash(format!("{} {}", dir.display(), word(new)).as_bytes());
     let to = std::env::temp_dir().join(format!("rivet-look-{}", &name[..6]));
-    let _ = std::fs::remove_dir_all(&to);
     let write = |name: &str, bytes: &[u8]| {
         std::fs::write(to.join(name), bytes)
             .map_err(|e| format!("{}: {e}", to.join(name).display()))
@@ -206,7 +206,7 @@ pub fn look(dir: &Path) -> Result<String, String> {
             1 => "one picture".to_string(),
             n => format!("{n} pictures"),
         },
-        lay(&new)?.display(),
+        lay(dir, &new)?.display(),
         dir.display()
     ))
 }
