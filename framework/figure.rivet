@@ -737,8 +737,9 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
 
     -- Who lies still stands on both elbows, and the shoulder comes as near to the hand as that takes.
     if let low = rests {
-        -- A hand right under the shoulder has its elbow anywhere.
-        bears *= eased(((hand.Position - shoulder) * Vector3(1, 0, 1)).Magnitude / 1.1 - 0.25)
+        -- A hand right under the shoulder has its elbow anywhere, and with a hand behind it, at a pouch, he doesn't stand on it.
+        let ahead = Vector3.yAxis.Cross(chest.RightVector)
+        bears *= eased((hand.Position - shoulder).Dot(ahead) / 1.1 - 0.25)
         let (_, apart) = stands_at(shoulder, hand.Position, low, side)
         let way = (hand.Position - shoulder) * Vector3(1, 0, 1)
         shoulder += way.Unit * (math.clamp(apart, 0, SHOULDER_BEARS) * bears)
