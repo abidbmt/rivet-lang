@@ -1,0 +1,25 @@
+# What was tried to find out what Roblox does, and failed
+
+Read this before you try a way to find something out, and add yours when it fails: what, why, with which version, and which kind of limit it met. What was found stands elsewhere: [tests/standin](../tests/standin/README.md) has each question with Roblox's answer, [roblox.md](roblox.md) and [luau.md](luau.md) what its pages say, and `python3 tools/parity.py` counts what is still unknown.
+
+**Four kinds of limit, never mixed:**
+
+- **Impossible**: it can't be done that way, whoever tries.
+- **Law unclear**: it can be done, and nobody has said with authority whether it may be.
+- **A provider's rule**: Roblox's or another service's terms forbid it, or its key doesn't reach that far.
+- **Own caution**: Claude chose not to. Another choice is possible, and the reason stands beside it.
+
+**An entry is opened again only for something new:** a new version, a new source, or a wider task. Name it in the entry. Going around a limit comes first: what doesn't need the blocked step goes on.
+
+| What was to be found | The way | Why it failed | Kind | Version, day | What worked instead |
+|---|---|---|---|---|---|
+| How a loose part moves | A Luau execution task (`tools/roblox-run.py`) | It runs no physics: a part stood still for two seconds, and `PostSimulation` never fired | Impossible | 0.753, 2026-12-31 | A server of the Game Server API: `tools/roblox-server.py` |
+| How often a second Roblox moves a part | By its speed, or its speed over its smallest side | Right for cubes, wrong for long boxes and slanting ways | Impossible | 0.753, 2026-12-31 | How much of the box still overlaps itself after a move |
+| The same | By its mass | Parts of one size and different weight went alike | Impossible | 0.753, 2026-12-31 | The same |
+| The last digit of a falling part's speed | `speed + gravity * time` | Half of the parts were off by one last digit | Impossible | 0.753, 2026-12-31 | By way of the force: mass times gravity, times the time, times one over the mass, each rounded |
+| Where a part is when its pace changes within a step | Moving it by the time that passed | A third of the runs were off by a last digit | Impossible | 0.753, 2026-12-31 | Mixing the two places by the share of the time that passed |
+| Whether our answers are Roblox's | Looking for each of Roblox's answers among ours | What came twice, in another order, or after the end passed | Impossible | 2026-12-31 | Every line counts in both directions, and `tests/standin/planted.py` plants faults |
+| What only a player's side can say | A server, or a task | It has no player's machine | Impossible | 0.753, 2026-12-31 | The recordings of others (`tests/standin/outside-player.py`), and the real app |
+| How long Roblox lets a script run that never ends | The stand-in's own run of the question | It takes longer than a run waits | Impossible | 2026-12-31 | Nothing yet |
+
+**A rule counts as found only on new data.** Fit it on some, then hold it to parts, seeds and settings that it has never seen, and say how many. What is read off the run itself, such as how many steps a frame took, is named beside the result. A rule that fits only nearly is called near, with its largest fault, and never the same.
