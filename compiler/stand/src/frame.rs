@@ -13,7 +13,7 @@ pub struct Frame(pub [f32; 12]);
 
 const NONE: Vector = [0.0; 3];
 /// How far a part and an Attachment let a frame be `bent`: 1e-5 and the last digit of it (`tests/standin/pivots.luau`).
-const STRAIGHT: f64 = 1.05e-5;
+const STRAIGHT: f64 = 1.003e-5;
 
 pub fn zip(a: Vector, b: Vector, f: fn(f32, f32) -> f32) -> Vector {
     [f(a[0], b[0]), f(a[1], b[1]), f(a[2], b[2])]

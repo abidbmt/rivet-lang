@@ -137,13 +137,33 @@ return function(S, I)
 	-- Physics moves a loose part and says how fast it goes. An anchored one keeps what a game gives it.
 	function get.BasePart_AssemblyLinearVelocity(i, r)
 		I.where_part(i, r, "AssemblyLinearVelocity")
+		if r.named ~= nil then
+			r = rec[S.together.root(i)]
+		end
 		return kept(r, "AssemblyLinearVelocity") or vector.zero
 	end
 	function get.BasePart_AssemblyAngularVelocity(i, r)
 		I.where_part(i, r, "AssemblyAngularVelocity")
+		if r.named ~= nil then
+			r = rec[S.together.root(i)]
+		end
 		return kept(r, "AssemblyAngularVelocity") or vector.zero
 	end
 
+	-- All that hang together go as fast as their root.
+	for _, key in { "AssemblyLinearVelocity", "AssemblyAngularVelocity" } do
+		set[`BasePart_{key}`] = function(i, r, v)
+			if r.named ~= nil then
+				local root = S.together.root(i)
+				if root ~= i then
+					I.set(root, rec[root], key, v)
+					return nil
+				end
+			end
+			S.together.sped(r)
+			return key, v
+		end
+	end
 	W.tells_in_world.BasePart_AssemblyLinearVelocity = "AssemblyLinearVelocity Velocity"
 	W.tells_in_world.BasePart_AssemblyAngularVelocity = "AssemblyAngularVelocity RotVelocity"
 
@@ -202,6 +222,9 @@ return function(S, I)
 		return kept(r, "CustomPhysicalProperties") or S.PhysicalProperties.new(I.get(i, r, "Material"))
 	end
 	function get.BasePart_Mass(i, r)
+		if r.props.Massless == true and r.named ~= nil and r.side == I.server and S.together.root(i) ~= i then
+			return 0
+		end
 		local solid = SOLID[r.class.name]
 		local own = kept(r, "CustomPhysicalProperties")
 		local dense = if own ~= nil then own.Density else S.materials[I.get(i, r, "Material").Name][1]
@@ -221,21 +244,39 @@ return function(S, I)
 	-- An anchored part in the Workspace is a body of its own, that nothing moves. Which loose ones hang together only
 	-- Roblox's physics says.
 	local function body(i, r, key: string)
-		if not in_world(i) then
+		if S.together.world_of(i) == nil then
 			return "alone"
 		elseif r.props.Anchored == true then
 			return "anchored"
 		end
-		return I.needs_physics(`say which loose parts hang together (\`{r.class.name}.{key}\`)`)
+		if r.side ~= I.server or r.stands then
+			return I.needs_physics(`say which loose parts hang together (\`{r.class.name}.{key}\`)`)
+		end
+		return "loose"
 	end
 	function get.BasePart_AssemblyMass(i, r)
-		return if body(i, r, "AssemblyMass") == "anchored" then math.huge else get.BasePart_Mass(i, r)
+		local how = body(i, r, "AssemblyMass")
+		if how == "alone" then
+			return get.BasePart_Mass(i, r)
+		elseif how == "anchored" then
+			return math.huge
+		end
+		local sum = 0
+		for k, p in S.together.all(i) do
+			local its = rec[p]
+			if k == 1 and its.props.Anchored == true then
+				return math.huge
+			elseif k == 1 or its.props.Massless ~= true then
+				sum += get.BasePart_Mass(p, its)
+			end
+		end
+		return f32(sum)
 	end
 	function get.BasePart_AssemblyRootPart(i, r)
 		if r.stands and in_world(i) then
 			return I.methods.FindFirstChild(r.parent, "HumanoidRootPart")
 		end
-		return if body(i, r, "AssemblyRootPart") == "anchored" then i else nil
+		return if body(i, r, "AssemblyRootPart") == "alone" then nil else S.together.root(i)
 	end
 	local function middle(i, r): vector
 		if SOLID[r.class.name] ~= true or r.class.kind.Shape ~= nil and string.find(I.get(i, r, "Shape").Name, "Wedge", 1, true) then
@@ -247,9 +288,23 @@ return function(S, I)
 		return middle(i, r)
 	end
 	function get.BasePart_AssemblyCenterOfMass(i, r)
-		body(i, r, "AssemblyCenterOfMass")
-		middle(i, r)
-		return at_of(r).Position
+		local all = if body(i, r, "AssemblyCenterOfMass") == "alone" then { i } else S.together.all(i)
+		middle(all[1], rec[all[1]])
+		if #all == 1 then
+			return I.get(all[1], rec[all[1]], "CFrame").Position
+		end
+		-- Kept as the root sees it, so asking for it puts no part in its place.
+		local sum, at, seen = 0, vector.zero, S.together.seen(all)
+		for k, p in all do
+			local its = rec[p]
+			middle(p, its)
+			if k == 1 or its.props.Massless ~= true then
+				local mass = get.BasePart_Mass(p, its)
+				sum += mass
+				at += seen[p].Position * mass
+			end
+		end
+		return I.get(all[1], rec[all[1]], "CFrame") * (at / sum)
 	end
 	-- The size of the box round a part: a ball is as wide as its narrowest side, a cylinder as its narrower one.
 	local function extents(i, r): vector
@@ -423,6 +478,18 @@ return function(S, I)
 		return size
 	end
 	local function move_all(i, by: vector)
+		if rec[i].side == I.server then
+			local parts = {}
+			for _, p in I.methods.GetDescendants(i) do
+				if rec[p].class.is.BasePart then
+					table.insert(parts, p)
+				end
+			end
+			S.together.shift(parts, function(cf)
+				return cf + by
+			end)
+			return
+		end
 		for _, p in I.methods.GetDescendants(i) do
 			local r = rec[p]
 			if r.class.is.BasePart then
@@ -447,10 +514,20 @@ return function(S, I)
 			return
 		end
 		-- Where Roblox moves it, it lets go of what is outside.
-		for _, joint in I.methods.GetDescendants(place) do
+		local joints = {}
+		if rec[i].side == I.server then
+			for _, p in I.methods.GetDescendants(i) do
+				for _, joint in S.together.named_last(p) do
+					table.insert(joints, joint)
+				end
+			end
+		else
+			joints = I.methods.GetDescendants(place)
+		end
+		for _, joint in joints do
 			local its = rec[joint]
 			local is = its.class.is
-			if is.JointInstance or is.WeldConstraint then
+			if (is.JointInstance or is.WeldConstraint) and its.parent ~= nil then
 				local a, b = kept(its, "Part0"), kept(its, "Part1")
 				if a ~= nil and b ~= nil and I.methods.IsDescendantOf(a, i) ~= I.methods.IsDescendantOf(b, i) then
 					if is.JointInstance then
@@ -501,6 +578,26 @@ return function(S, I)
 		return I.get(i, rec[i], "Mass")
 	end
 
+	local part = {}
+	I.class_methods.BasePart = part
+	function part.GetRootPart(i)
+		return I.get(i, rec[i], "AssemblyRootPart")
+	end
+	-- A player's own side doesn't work out yet what hangs together there.
+	local function asked_there(i, key: string)
+		if rec[i].side ~= I.server then
+			I.needs_physics(`say what a part hangs on (\`{rec[i].class.name}:{key}\`)`)
+		end
+	end
+	function part.GetConnectedParts(i, deep: boolean?): { any }
+		asked_there(i, "GetConnectedParts")
+		return S.together.beside(i, deep == true)
+	end
+	function part.GetJoints(i): { any }
+		asked_there(i, "GetJoints")
+		return table.clone(rec[i].ties or {})
+	end
+
 	function get.Humanoid_RootPart(_, r)
 		return r.root
 	end
@@ -509,10 +606,11 @@ return function(S, I)
 	for _, class in { "JointInstance", "WeldConstraint", "RigidConstraint" } do
 		get[class .. "_Active"] = S.holds
 	end
-	-- What moves a body on a player's side is Roblox's physics.
+	-- What moves a body is Roblox's physics.
 	for name, key in { ControllerBase = "Active", RopeConstraint = "Length" } do
 		get[`{name}_{key}`] = function(i, r)
-			if r.side ~= I.server and (key == "Active" and r.parent ~= nil or key == "Length" and I.get(i, r, "WinchEnabled")) then
+			local runs = r.side ~= I.server or S.together.steps > 0 and I.in_game(i)
+			if runs and (key == "Active" and r.parent ~= nil or key == "Length" and I.get(i, r, "WinchEnabled")) then
 				return I.needs_physics(`say \`{r.class.name}.{key}\``)
 			end
 			return kept(r, key) or select(2, S.values.start(r.class, key))
@@ -1253,5 +1351,6 @@ return function(S, I)
 		end,
 	}
 
+	S.worked_set = set
 	return W
 end

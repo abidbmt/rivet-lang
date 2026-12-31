@@ -155,3 +155,9 @@ rights :: UnionOperation.RenderFidelity put back :: a task has the rights of Ope
 rights :: Script.RunContext written :: a task has the rights of Open Cloud, a script in a game hasn't
 rights :: Script.RunContext put back :: a task has the rights of Open Cloud, a script in a game hasn't
 tagged :: GetAllTags in its order :: Roblox gives the tags in an order of its own, which nobody can count on
+turns :: sums: s presim order :: a task runs in a place where physics stands still, so these never come: they do in a game that runs, as `docs_run_service_frames` and others of r-engine's show
+wakes :: frames: task.wait beside heartbeat :: a task runs in a place where physics stands still, so these never come: they do in a game that runs, as `docs_run_service_frames` and others of r-engine's show
+wakes :: frames: stepped args :: a task runs in a place where physics stands still, so these never come: they do in a game that runs, as `docs_run_service_frames` and others of r-engine's show
+wakes :: frames: heartbeat args :: a task runs in a place where physics stands still, so these never come: they do in a game that runs, as `docs_run_service_frames` and others of r-engine's show
+together :: kept 10 :: OURS, TO MEND: the fifth digit of a joint, whose part in the middle of a body was given a `Position` (2 of 30)
+together :: kept 11 :: OURS, TO MEND: the fifth digit of a joint, whose part in the middle of a body was given a `Position` (2 of 30)

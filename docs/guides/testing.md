@@ -780,7 +780,7 @@ It is asked off Roblox and in Studio. A live game asks nothing, so it costs noth
 
 ## Tests that need physics
 
-The stand-in runs no physics, so `rivet test` lists a test that needs it as `skip`, and `rivet test --roblox` runs it, on a server where parts fall and touch. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
+The stand-in runs no physics, so `rivet test` lists a test that needs it as `skip`, and `rivet test --roblox` runs it, on a server where parts fall and touch. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is once a moment has passed, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
 
 ```rivet,new
 test("a ball falls onto the floor") {
