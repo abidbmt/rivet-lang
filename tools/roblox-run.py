@@ -53,7 +53,16 @@ def key_header():
     return {"x-api-key": key} if key else {}
 
 
+def stopped():
+    """While `tools/roblox-stopped` is there, nothing is asked with the key: whoever told us to stop takes the file away."""
+    file = os.path.join(TOOLS, "roblox-stopped")
+    if os.path.exists(file):
+        with open(file, encoding="utf-8") as f:
+            sys.exit(f.read().strip())
+
+
 def request(method, url, body=None, content_type=None):
+    stopped()
     headers = {"Accept": "application/json", **key_header()}
     if content_type:
         headers["Content-Type"] = content_type
