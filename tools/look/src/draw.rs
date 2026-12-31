@@ -865,7 +865,8 @@ impl Drawer {
                 self.missing
                     .insert(format!("the picture {name}, which flies"), 1);
             }
-            let picture = own.or_else(|| flies::own("smoke_main"));
+            // Smoke stands in for what isn't here, but not for a flame: that was a white ball on each torch.
+            let picture = own.or_else(|| flies::own("smoke_main").filter(|_| name != "fire_main"));
             let layer = picture.map(|picture| {
                 self.worn_colors
                     .add(&self.device, &self.queue, vec![(picture, None)])[0]
@@ -1788,14 +1789,14 @@ impl Drawer {
         let mut out = vec![];
         let flights = scene.flights.iter().map(|flight| {
             let e = &flight.emitter;
-            let how = [e.bright, e.glows, e.lit];
+            let how = [e.bright, e.glows, e.lit, 1.];
             (&e.picture, how, flight.corners(scene.second, eye))
         });
         let ribbons = scene.ribbons.iter().map(|ribbon| {
-            let how = [ribbon.bright, ribbon.glows, ribbon.lit];
+            let how = [ribbon.bright, ribbon.glows, ribbon.lit, 0.];
             (&ribbon.picture, how, ribbon.corners(eye))
         });
-        for (picture, [bright, glows, lit], (far, corners)) in flights.chain(ribbons) {
+        for (picture, [bright, glows, lit, fades], (far, corners)) in flights.chain(ribbons) {
             let Some(Some(layer)) = self.colored.get(picture) else {
                 continue;
             };
@@ -1812,7 +1813,7 @@ impl Drawer {
                 at: Vec4::new(0., 0., 0., bright),
                 color: Vec4::ONE,
                 kind: Vec4::new(5., *layer as f32, glows, lit),
-                begins: Vec4::ZERO,
+                begins: Vec4::new(fades, 0., 0., 0.),
             });
         }
         out

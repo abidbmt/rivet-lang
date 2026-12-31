@@ -431,16 +431,16 @@ def measure(out, keep=None):
     limits = os.path.join(here, "off.json")
     cards = sorted(int(name[:-4]) for name in os.listdir(here) if name.endswith(".jpg"))
     # Studio wrote the first ones down, each in the second that is its number. The later ones our own test server wrote down, and
-    # `here.views` says when each stood.
-    later = dict(line.split() for line in open(os.path.join(here, "here.views")))
-    asked = [("cards", [f"{n} {n}" for n in cards if str(n) not in later][part::3]) for part in range(3)]
-    asked.append(("here", [f"{n} {second}" for n, second in later.items()]))
-    for name in ("cards", "here"):
+    # `here.views` and `puffs.views` say when each stood.
+    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs")}
+    asked = [("cards", [f"{n} {n}" for n in cards if not any(str(n) in views for views in later.values())][part::3]) for part in range(3)]
+    asked += [(name, [f"{n} {second}" for n, second in views.items()]) for name, views in later.items()]
+    for name in ("cards", *later):
         record = os.path.join(out, name + ".seen")
         with gzip.open(os.path.join(here, name + ".seen.gz")) as f, open(record, "wb") as to:
             to.write(f.read())
         with open(record + ".files", "w") as f:
-            f.write(look.files([war, os.path.join(ROOT, "examples/farm")], watch.models(war)))
+            f.write(look.files([war, *(os.path.join(ROOT, "examples", game) for game in ("farm", "flight", "road"))], watch.models(war)))
     drawing = []
     for part, (name, views) in enumerate(asked):
         record, list_ = os.path.join(out, name + ".seen"), os.path.join(out, f"cards-{part}.views")
@@ -455,10 +455,13 @@ def measure(out, keep=None):
     off = {}
     for n in cards:
         # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
-        size = (32, 18) if 55 <= n < 100 else (640, 360)
+        size = (32, 18) if 55 <= n < 58 else (640, 360)
         own = next(os.path.join(out, f"{n}{end}") for end in (".png", ".jpg") if os.path.exists(os.path.join(out, f"{n}{end}")))
         real, mine = (Image.open(path).convert("RGB").resize(size, Image.BOX) for path in (os.path.join(here, f"{n}.jpg"), own))
         off[str(n)] = round(float(np.abs(np.asarray(real, float) - np.asarray(mine, float)).mean()) / 2.55, 2)
+    # Cards 58 to 60 lay in a folder for a day and said that all smoke is twice as large. So whoever measures hears which wait.
+    if waits := [n for n, (day, _, _) in known_cards().items() if day and n not in cards]:
+        print(f"Taken in Studio and not held against ours here: cards {', '.join(map(str, waits))}")
     was = json.load(open(limits)) if os.path.exists(limits) else {}
     print(" ".join(f"{n}:{v:.2f}" for n, v in off.items()))
     print(f"In the mean {sum(off.values()) / len(off):.2f} % off, before {sum(was.values()) / max(len(was), 1):.2f} %")

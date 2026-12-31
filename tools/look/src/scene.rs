@@ -541,6 +541,8 @@ fn read_line(line: &str, s: &mut Scene) {
                 s.flights.push(flight);
             }
         }
+        // An emitter that is gone takes with it what flew: no puff of card 58 is left on card 59, though they live 100 seconds.
+        "x" => s.flights.retain(|flight| flight.id != f[1]),
         "k" if f.len() >= 3 => {
             let (now, pace) = (s.second, f[2].parse().unwrap_or(1.));
             s.paces.insert(f[1].into(), pace);

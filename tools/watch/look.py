@@ -63,7 +63,9 @@ THEIRS = os.environ.get("LOOK_THEIRS", "/mnt/project-files/anvil/theirs/drawn")
 def brought():
     """Those of Roblox's own pictures that are on this machine, by the address that a game has for them. None on GitHub's machines."""
     found = sorted(glob.glob(os.path.join(THEIRS, "textures/**/*.png"), recursive=True))
-    return {"rbxasset://" + os.path.relpath(path, THEIRS)[: -len(".png")].replace(os.sep, "/"): path for path in found}
+    named = {"rbxasset://" + os.path.relpath(path, THEIRS)[: -len(".png")].replace(os.sep, "/"): path for path in found}
+    # What flies is written down by its bare name (`fire_main`).
+    return {os.path.basename(name) if "/particles/" in name else name: path for name, path in named.items()}
 
 
 def own_materials():

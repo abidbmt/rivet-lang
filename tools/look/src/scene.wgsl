@@ -80,7 +80,9 @@ fn place(p: vec3f, q: One) -> vec3f {
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
   o.shine = -1.0;
-  if (whole_beyond(q, o.w, DULL)) { o.shine = corner_shine(q, normalize(o.n), normalize(W.eye.xyz - o.w)); }
+  // What flies tells here how large it is.
+  if (q.mat.x == 5.0) { o.shine = length(v.n) * q.begins.x; }
+  if (q.mat.x != 5.0 && whole_beyond(q, o.w, DULL)) { o.shine = corner_shine(q, normalize(o.n), normalize(W.eye.xyz - o.w)); }
   return o;
 }
 
@@ -800,16 +802,23 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
   // Its picture is taken as coarse as its longer way on the screen asks for: read off the waves on the F-16's sea, which are
   // beams that one sees flat. Leaves and what is worn are sharper than that.
   let t = coarse_at(f.uv, i32(q.mat.y), longer(dpdx(f.uv), dpdy(f.uv)));
-  let shown = t.a * f.c.a;
+  var shown = t.a * f.c.a;
   if (shown < 0.002) { discard; }
-  var light = W.outside.rgb * W.tune[0].z + sky_at(vec3f(0.0, 1.0, 0.0), 8.0) * W.tune[0].w * W.more.z * W.reach.z;
-  light += W.sun.rgb * W.tune[0].x * 0.5;
+  // A puff fades out before what is less than its `Size` behind it.
+  if (f.shine > 0.0) {
+    let dot = first[u32(f.at.y) * u32(W.size.z) + u32(f.at.x)];
+    let there = 0.1 / max(1.0 - dot * (1.0 - 1e-6), 1e-9);
+    shown *= clamp((there - (W.view * vec4f(f.w, 1.0)).w) / f.shine, 0.0, 1.0);
+  }
+  var light = 0.93 * W.outside.rgb * W.tune[0].z + sky_at(vec3f(0.0, 1.0, 0.0), 8.0) * W.tune[0].w * W.more.z * W.reach.z;
+  light += W.sun.rgb * W.tune[0].x * 0.95;
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
     let share = length(l.at.xyz - f.w) / l.at.w;
     if (share < 1.0) { light += l.color.rgb * l.color.w * W.tune[3].y * (1.0 - smoothstep(0.709, 0.9916, share)); }
   }
-  let c = light_of(written(t.rgb)) * f.c.rgb * mix(vec3f(q.p.w), light, q.mat.w);
+  // A `LightInfluence` of a quarter counts for a half, and of a half for seven tenths: its root. Read off five puffs of card 59.
+  let c = light_of(written(t.rgb)) * f.c.rgb * mix(vec3f(q.p.w), light, sqrt(q.mat.w));
   let hides = 1.0 - q.mat.z;
   // The haze is mixed in after the roots are taken, unlike on solid things: read off the clouds' shadows on the F-16's sea.
   var seen = kept(c);
