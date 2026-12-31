@@ -341,9 +341,12 @@ fn sky_seen(way: vec3f, blur: f32) -> vec3f {
 }
 
 // The air before a thing has the color of the sky behind it: rather sharp where the air hides all, and the more washed out
-// the more one still sees of the thing. Near a thing it is the mean of the whole sky, and with an `Offset` of 1 everywhere.
+// the more one still sees of the thing. Near a thing it is all but the mean of the whole sky, and with an `Offset` of 1 everywhere.
+// How wide it is washed goes by about the square of what is left, not by a step for each part of it: read off the depot's ground,
+// 60 to 1,600 studs off in four of its views, where steeply below one the air was too blue.
+const WASH = vec2f(5.53, 2.5);
 fn air_light(way: vec3f, left: f32) -> vec3f {
-  let washed = 6.4 * (left + W.more.x * (1.0 - left));
+  let washed = max(WASH.x + WASH.y * log2(max(left + W.more.x * (1.0 - left), 0.001)), 0.0);
   return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb;
 }
 
@@ -370,7 +373,7 @@ const PLAINER = 1.35;
 
 var<private> plain: bool = false; // whether this dot wears a picture, but is too far away for the one of its gloss
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
-const WITH_SKY = vec3f(0.965, 0.96, 0.945); // how much of its light the sun keeps where a game takes all its sky's
+const WITH_SKY = vec3f(0.970, 0.966, 0.975); // how much of its light the sun keeps where a game takes all its sky's
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32, shines_: f32) -> vec3f {
   let rough = abs(shine);
   // A metal gives back its color in place of a matt thing's light only as far as the game lets things mirror the sky. The
